@@ -57,6 +57,9 @@ const (
 	serviceIssueTimeout   serviceIssue = "timeout"
 )
 
+// knativeRevisionLabel is set by Knative on every revision pod; workload-common has no Knative dependency.
+const knativeRevisionLabel = "serving.knative.dev/revision"
+
 func Calculate(input Input) Result {
 	if input.MarkedForDeletion {
 		return Result{Phase: statuscontract.Deleting}
@@ -71,7 +74,7 @@ func Calculate(input Input) Result {
 	allReady := allPodsReady(input.Pods)
 	issue, failed := analyzeConditions(input.Service.Conditions)
 	updating := ready != "" && (ready != created || input.BuildError != nil)
-	failureMessage := failureMessage(input.BuildError, input.RevisionFailure, issue, failed, updating)
+	failureMessage := failureMessage(input.BuildError, input.RevisionFailure, issue, failed, updating, crashLoopMessage(input.Pods, created))
 
 	phase := statuscontract.Pending
 	switch {
@@ -132,7 +135,7 @@ func analyzeConditions(conditions []ServiceCondition) (serviceIssue, bool) {
 	return issue, failed
 }
 
-func failureMessage(buildError *string, revisionFailure string, issue serviceIssue, failed, updating bool) string {
+func failureMessage(buildError *string, revisionFailure string, issue serviceIssue, failed, updating bool, crashMessage string) string {
 	if buildError != nil {
 		message := normalizePrerequisiteError(*buildError)
 		if updating {
@@ -147,7 +150,10 @@ func failureMessage(buildError *string, revisionFailure string, issue serviceIss
 	message := "Timed out waiting for the workload to become ready."
 	switch issue {
 	case serviceIssueTimeout:
-		if revisionFailure != "" {
+		// Live pod evidence first; the Revision diagnostic covers pods that were already deleted.
+		if crashMessage != "" {
+			message = crashMessage
+		} else if revisionFailure != "" {
 			message = revisionFailure
 		}
 	case serviceIssueImagePull:
@@ -159,6 +165,28 @@ func failureMessage(buildError *string, revisionFailure string, issue serviceIss
 		return "Workload is ready. Update failed: " + message
 	}
 	return message
+}
+
+// crashLoopMessage describes the first restarted, non-ready container of a current-revision pod, or returns "".
+func crashLoopMessage(pods []corev1.Pod, revision string) string {
+	for i := range pods {
+		if revision == "" || pods[i].Labels[knativeRevisionLabel] != revision {
+			continue
+		}
+		for _, status := range pods[i].Status.ContainerStatuses {
+			// A crash-looping container is Running or Terminated between back-offs, so restarts on a
+			// non-ready container count as evidence, not only the CrashLoopBackOff waiting reason.
+			if status.RestartCount == 0 || status.Ready {
+				continue
+			}
+			message := fmt.Sprintf("Container %q keeps crashing: restarted %d times", status.Name, status.RestartCount)
+			if terminated := status.LastTerminationState.Terminated; terminated != nil {
+				message += fmt.Sprintf(", last exit code %d (%s)", terminated.ExitCode, terminated.Reason)
+			}
+			return message + "."
+		}
+	}
+	return ""
 }
 
 func normalizePrerequisiteError(message string) string {
