@@ -183,6 +183,11 @@ docs/ProjectsMetricsV1Response.md
 docs/ProjectsMetricsV1ResponseDataInner.md
 docs/ProjectsResourcesResetRequest.md
 docs/ProjectsV1API.md
+docs/QuotaOwnership.md
+docs/QuotaOwnershipPool.md
+docs/QuotaSnapshot.md
+docs/QuotaSnapshotPool.md
+docs/QuotaSnapshotResource.md
 docs/QuotaStatus.md
 docs/QuotaStatusNodePool.md
 docs/QuotaStatusResource.md
@@ -396,6 +401,11 @@ model_project_v1_status_request.go
 model_projects_metrics_v1_response.go
 model_projects_metrics_v1_response_data_inner.go
 model_projects_resources_reset_request.go
+model_quota_ownership.go
+model_quota_ownership_pool.go
+model_quota_snapshot.go
+model_quota_snapshot_pool.go
+model_quota_snapshot_resource.go
 model_quota_status.go
 model_quota_status_node_pool.go
 model_quota_status_resource.go
