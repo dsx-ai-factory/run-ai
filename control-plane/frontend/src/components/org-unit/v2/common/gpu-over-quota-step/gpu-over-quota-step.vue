@@ -20,6 +20,7 @@
       @update:model-value="handleTabChange"
     >
       <org-unit-over-quota-settings
+        :read-only-message="readOnlyMessage"
         :read-only="readOnly"
         v-model:limit="limit"
         v-model:is-over-quota-enabled="isOverQuotaEnabled"
@@ -80,6 +81,7 @@ export interface Props {
   clusterId: string;
   nodePoolsMinimal?: NodepoolMinimal[];
   readOnly?: boolean;
+  readOnlyMessage?: string;
 }
 
 const props = withDefaults(defineProps<Props>(), {
