@@ -53,7 +53,7 @@
         </q-card-section>
 
         <q-card-section class="row justify-end q-py-sm">
-          <q-btn flat color="primary" label="APPLY" :disable="isSubmitDisabled" @click="handleApplyClick" />
+          <q-btn flat color="primary" label="APPLY" :disable="disabled || isSubmitDisabled" @click="handleApplyClick" />
         </q-card-section>
       </q-card>
     </q-menu>
