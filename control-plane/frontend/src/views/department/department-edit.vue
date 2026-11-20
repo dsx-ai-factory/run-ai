@@ -8,6 +8,7 @@
     :is="ENABLE_ORG_UNIT_FORMS_V3 ? DepartmentEditFormV3 : DepartmentEditFormV2"
     v-if="!initialLoading && department"
     :key="formKey"
+    :initial-step="quotaRefreshStep"
     ref="editFormRef"
     :department="department"
     :is-new-department="isNewDepartment"
@@ -90,6 +91,7 @@ const nodePoolTotals = ref<INodePoolTotals>({});
 // Computed
 const editFormRef = ref<InstanceType<typeof DepartmentEditFormV2> | null>(null);
 const quotaRefreshKey = ref(0);
+const quotaRefreshStep = ref<string>();
 const formKey = computed(() => `${route.query.t?.toString() || "default"}-${quotaRefreshKey.value}`);
 let refreshRequest = 0;
 let disposed = false;
@@ -97,7 +99,14 @@ const invalidateQuotaRefresh = () => {
   refreshRequest++;
 };
 const refreshRoute = () => JSON.stringify([route.name, route.params, route.query]);
-watch(refreshRoute, invalidateQuotaRefresh, { flush: "sync" });
+watch(
+  refreshRoute,
+  () => {
+    invalidateQuotaRefresh();
+    quotaRefreshStep.value = undefined;
+  },
+  { flush: "sync" },
+);
 const refreshQuotaObject = async (discardUnsaved = false, editState = editFormRef.value?.getEditState()) => {
   const request = ++refreshRequest;
   const routeState = refreshRoute();
@@ -107,6 +116,7 @@ const refreshQuotaObject = async (discardUnsaved = false, editState = editFormRe
   try {
     const loaded = await orgUnitService.getDepartment(departmentId.value);
     if (!isCurrent() || editState !== form?.getEditState() || (!discardUnsaved && form?.hasUnsavedChanges())) return;
+    quotaRefreshStep.value = form?.getActiveStep();
     department.value = initializeDepartmentNodePools(loaded);
     quotaRefreshKey.value++;
   } catch (error) {
@@ -523,6 +533,7 @@ onUnmounted(() => {
 
 const clearFormState = async (): Promise<void> => {
   invalidateQuotaRefresh();
+  quotaRefreshStep.value = undefined;
   initialLoading.value = true;
   department.value = null;
   nodePoolTotals.value = {};
