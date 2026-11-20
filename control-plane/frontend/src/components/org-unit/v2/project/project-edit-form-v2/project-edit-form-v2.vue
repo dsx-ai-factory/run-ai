@@ -40,6 +40,12 @@
     <runai-wizard-layout ref="wizardLayoutRef" :steps="wizardSteps" :active-step="activeStep" @step-click="onStepClick">
       <!-- Main Content -->
       <template #default>
+        <runai-section-title
+          v-if="!isNewProject && isQuotaStep && quotaSource.management.value.source === 'kubernetes'"
+          title="Quotas are read-only"
+          tooltip-text="These quotas are managed by Kubernetes. Edit them in Kubernetes, or switch Quota source to Run:ai to edit them here."
+          class="q-mb-md"
+        />
         <!-- Step 1: Project Name & Description -->
         <scope-name-step
           v-if="currentStep?.name === EStepNames.ScopeName"
@@ -166,6 +172,7 @@ import OrgUnitQuotaSource from "@/components/org-unit/v2/common/org-unit-quota-s
 import { useQuotaSource } from "@/composables/org-unit/use-quota-source.composable";
 import { ResourceType, Action } from "@/swagger-models/authorization-client";
 import { RunaiFormWrapper } from "@/components/common/runai-form-wrapper";
+import { RunaiSectionTitle } from "@/components/common/runai-section-title";
 import { RunaiWizardLayout } from "@/components/common/runai-wizard-layout/";
 import { useWizardLayout } from "@/composables/use-wizard-layout.composable";
 import { OrgUnitWizardSummary } from "@/components/org-unit/v2/wizard-summary";
