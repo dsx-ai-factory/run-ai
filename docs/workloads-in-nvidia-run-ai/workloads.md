@@ -328,27 +328,6 @@ To create a new workload:
    * [Via YAML](submit-via-yaml.md) - Submission of a range of supported workload types using a standard Kubernetes YAML
 3. Click **CREATE WORKLOAD**
 
-### Selecting a GPU model with the API
-
-For NVIDIA GPUs using the default `nvidia.com/gpu.product` label, copy the model from the node pool’s `gpuTypes` into `gpuType`. For other accelerators, or when using a custom model label, set `accelerator.deviceLabelKey` to the model label key on the node and `gpuType` to the exact value of that label.
-
-To request two H100 GPUs, include these fields in the workload spec:
-
-```json
-{
-  "compute": { "gpuDevicesRequest": 2 },
-  "gpuType": "NVIDIA-H100-80GB-HBM3"
-}
-```
-
-The default resource is `nvidia.com/gpu` and the default NVIDIA model label is `nvidia.com/gpu.product`. Omit the model to allow any model. On a supported update, set `gpuType` to `any` to clear a previous model.
-
-For a custom whole-device accelerator, set `accelerator.resourceName` to its Kubernetes resource name. For example, `vendor.example/device` with `compute.gpuDevicesRequest: 2` puts two devices under that exact name in both container requests and limits. To select a model, supply `gpuType` and the existing node label key in `accelerator.deviceLabelKey`.
-
-The inventory check looks for the model label in the selected project pools, including pools with a GPU limit of zero. An omitted or empty pool list uses the project defaults. A missing model returns a warning and submission preserves the placement requirement. For a resource-only request, the control plane accepts the request with `GPU_INVENTORY_UNAVAILABLE` because its node inventory cannot verify the resource.
-
-If your scheduler groups resource names together, use a model label or a dedicated node pool to select the intended hardware.
-
 ## Stopping a Workload
 
 Stopping one or more workloads kills their pods and releases the associated resources.
