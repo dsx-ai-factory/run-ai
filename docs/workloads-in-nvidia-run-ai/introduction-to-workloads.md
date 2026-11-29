@@ -27,8 +27,6 @@ The workload, defined by the AI practitioner, consists of:
 
 NVIDIA Run:ai’s core mission is to optimize AI resource usage at scale. This is achieved through efficient [scheduling and orchestrating](../platform-management/runai-scheduler/scheduling/how-the-scheduler-works.md) of all cluster workloads using the NVIDIA Run:ai [Scheduler](../platform-management/runai-scheduler/scheduling/concepts-and-principles.md). The Scheduler allows the prioritization of workloads across different departments and projects within the organization at large scales, based on the resource distribution set by the system administrator.
 
-Each workload can also be tuned for how it is scheduled and placed. You can set its resource requirements, scheduling behavior, GPU sharing, and placement. See [Optimize Workload Scheduling and Placement](../platform-management/runai-scheduler/optimize-workload-scheduling-and-placement/README.md).
-
 ## Workloads in NVIDIA Run:ai
 
 NVIDIA Run:ai supports three kinds of workloads: native workloads, supported workload types, and externally submitted Kubernetes workloads. They differ in how they are submitted and in how much of the platform they can use. For more details, see [Workload Types](workload-types/workload-types.md). For a comparison of the capabilities that each kind supports, see [Supported features](workload-types/supported-features.md).

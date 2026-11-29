@@ -16,7 +16,7 @@ NVIDIA Run:ai supports native training workloads and additional supported worklo
 
 ### Performance and Optimizations
 
-* **Flexible resource allocation** - Assign GPU, CPU, and memory resources to standard and distributed training workloads. See [Configure CPU and memory requests](../../platform-management/runai-scheduler/optimize-workload-scheduling-and-placement/configure-cpu-and-memory-requests.md).
+* **Flexible resource allocation** - Assign GPU, CPU, and memory resources to standard and distributed training workloads. See [CPU compute and memory allocation](../../platform-management/runai-scheduler/resource-optimization/allocation-of-cpu-and-memory.md).
 * **GPU sharing** - Allocate fractional GPUs according to training workload requirements, and set how workloads share the GPU compute with [GPU compute mode](../../platform-management/runai-scheduler/optimize-workload-scheduling-and-placement/gpu-sharing/configure-gpu-compute-mode.md). See [Request GPU memory fractions](../../platform-management/runai-scheduler/optimize-workload-scheduling-and-placement/gpu-sharing/request-gpu-memory-fractions.md).
 * **Priority and scheduling** - By default, training workloads are assigned low priority and are preemptible, allowing them to use resources beyond their project's deserved quota when available. See [Configure priority and preemption](../../platform-management/runai-scheduler/optimize-workload-scheduling-and-placement/configure-priority-and-preemption.md).
 * **Gang scheduling** - Schedules the pods of a distributed training workload together, so that the workload starts only when the resources for the required pods are available. See [Gang scheduling](../../platform-management/runai-scheduler/scheduling/concepts-and-principles.md#gang-scheduling).

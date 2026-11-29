@@ -10,14 +10,14 @@ NVIDIA Run:ai supports three kinds of workloads: native workloads, supported wor
 
 NVIDIA Run:ai workloads are ready-to-use workload types provided natively in the platform, including Workspaces, Training, and Inference. Native workloads include built-in support for orchestration, scheduling, and policy controls, ensuring optimization, governance, and security standards. These workloads are fully integrated and immediately available as part of the platform. For more details on feature support, see [Supported features](supported-features.md).
 
-## ML Lifecycle and Workload Mapping
+### ML Lifecycle and Workload Mapping
 In the world of machine learning (ML), the journey from raw data to actionable insights is a complex process that spans multiple stages. Each stage of the AI lifecycle requires different tools, resources, and frameworks to ensure optimal performance. NVIDIA Run:ai simplifies this process by offering specialized workload types tailored to each phase, facilitating a smooth transition across various stages of the ML workflows.
 
 The ML lifecycle usually begins with the experimental work on data and exploration of different modeling techniques to identify the best approach for accurate predictions. At this stage, resource consumption is usually moderate as experimentation is done on a smaller scale. As confidence grows in the model's potential and its accuracy, the demand for compute resources increases. This is especially true during the training phase, where vast amounts of data need to be processed, particularly with complex models such as large language models (LLMs), with their huge parameter sizes, that often require distributed training across multiple GPUs to handle the intensive computational load.
 
 Finally, once the model is ready, it moves to the inference stage, where it is deployed to make predictions on new, unseen data. NVIDIA Run:ai's workload types are designed to correspond with the natural stages of this lifecycle. They are structured to align with the specific resource and framework requirements of each phase, ensuring that AI researchers and data scientists can focus on advancing their models without worrying about infrastructure management.
 
-## Workspaces: The Experimentation Phase
+### Workspaces: The Experimentation Phase
 
 The **Workspace** is where data scientists conduct initial research, experiment with different data sets, and test various algorithms. This is the most flexible stage in the ML lifecycle, where models and data are explored, tuned, and refined. The value of workspaces lies in the flexibility they offer, allowing the researcher to iterate quickly without being constrained by rigid infrastructure.
 
@@ -32,7 +32,7 @@ The **Workspace** is where data scientists conduct initial research, experiment 
 
 See [Running workspaces](../using-workspaces/running-workspace.md) to learn more about how to submit a workspace via the NVIDIA Run:ai platform. For quick starts, see [Running Jupyter Notebook using workspaces](../using-workspaces/quick-starts/jupyter-quickstart.md).
 
-## Training: Scaling Resources for Model Development
+### Training: Scaling Resources for Model Development
 
 As models mature and the need for more robust data processing and model training increases, NVIDIA Run:ai facilitates this shift through the Training workload. This phase is resource-intensive, often requiring distributed computing and high-performance clusters to process vast data sets and train models.
 
@@ -53,7 +53,7 @@ Multi-GPU training and distributed training are two distinct concepts. Multi-GPU
 
 </Note>
 
-## Inference: Deploying and Serving Models
+### Inference: Deploying and Serving Models
 
 Once a model is trained and validated, it moves to the Inference stage, where it is deployed to make predictions (usually in a production environment). This phase is all about efficiency and responsiveness, as the model needs to serve real-time or batch predictions to end-users or other systems.
 
@@ -68,12 +68,11 @@ See [Deploy a custom inference workload](../using-inference/nvidia-run-ai-infere
 
 ## Supported Workload Types
 
-Supported workload types are workloads from the ML and Kubernetes ecosystem, such as Kubeflow, Ray, Tekton, NVIDIA NIM, and NVIDIA Dynamo, that are already registered in the platform and ready to use. They are managed through Karta and receive the same scheduling, orchestration, and monitoring as native workloads. They are submitted as Kubernetes YAML manifests, not through the native workload forms, and workload templates and workload assets are not available for them. Administrators can register additional workload types.
+Supported workload types are workloads from the ML and Kubernetes ecosystem, such as Kubeflow, Ray, Tekton, NVIDIA NIM, and NVIDIA Dynamo, that are already registered in the platform and ready to use. The [overview](../supported-workload-types/overview.md) describes what the platform offers for them, and the [list of supported workload types](../supported-workload-types/list-of-supported-workload-types.md) shows which types are registered and the default category and priority of each.
 
-* [Overview](../supported-workload-types/overview.md)
-* [List of supported workload types](../supported-workload-types/list-of-supported-workload-types.md)
-* [Submit supported workload types via YAML](../submit-via-yaml.md)
-* [Extending workload support with Karta](../supported-workload-types/extending-workload-support/README.md)
+NVIDIA Run:ai manages these workloads through Karta, so the platform schedules, orchestrates, and monitors them. Instead of the native workload forms, you submit them as Kubernetes YAML manifests. For the steps, see [Submit supported workload types via YAML](../submit-via-yaml.md). Workload templates and workload assets are not available for them.
+
+If a framework or controller that your teams use is not registered yet, administrators can add it as a new workload type. See [Extending workload support with Karta](../supported-workload-types/extending-workload-support/README.md).
 
 ## Externally Submitted Kubernetes Workloads
 

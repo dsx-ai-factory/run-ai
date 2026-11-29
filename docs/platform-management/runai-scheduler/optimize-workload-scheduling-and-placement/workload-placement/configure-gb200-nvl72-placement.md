@@ -1,6 +1,8 @@
 # Configure GB200 NVL72 Placement
 
-Influence how the Scheduler places a distributed workload in a GB200 NVL72 node pool, and set the MNNVL behavior for each workload. For the prerequisites and how the platform configures MNNVL domains, refer to [Using GB200 NVL72 and Multi-Node NVLink Domains](../../../aiinitiatives/resources/using-gb200.md).
+Control how the Scheduler places a distributed workload in a GB200 NVL72 node pool, and how the Multi-Node NVLink (MNNVL) feature is applied to it. You can confine the workload to a single MNNVL domain, prefer or require a custom topology, and turn the MNNVL behavior on or off for each workload. These settings apply to distributed workloads, such as distributed training and distributed inference, which benefit most from the accelerated GPU networking of GB200 NVL72.
+
+For the prerequisites and how the platform configures MNNVL domains, refer to [Using GB200 NVL72 and Multi-Node NVLink Domains](../../../aiinitiatives/resources/using-gb200.md).
 
 ## Fine-Tuning Distributed Workload Constraints
 

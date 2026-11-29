@@ -66,6 +66,14 @@ To request hardware managed via Kubernetes [Dynamic Resource Allocation (DRA)](.
 
 For gang-scheduled workloads (for example, distributed training or distributed inference), you can override the cluster-wide grace period before the Scheduler evicts a stale pod group by adding the `kai.scheduler/staleness-grace-period` annotation under `metadata.annotations` in the manifest. For the accepted values and an example, see [Configure stale gang eviction](../platform-management/runai-scheduler/optimize-workload-scheduling-and-placement/configure-stale-gang-eviction.md). For how stale gang eviction works, see [Stale Gang Eviction](../platform-management/runai-scheduler/scheduling/concepts-and-principles.md#stale-gang-eviction).
 
+## Setting Topology-Aware Placement
+
+For distributed workloads, you can require or prefer a topology level, such as a rack, for all the pods of the workload by adding annotations to the manifest. See [Configure workload-based placement](../platform-management/runai-scheduler/optimize-workload-scheduling-and-placement/workload-placement/configure-workload-based-placement.md). To place groups of workers together in segments, supported for PyTorchJob and LeaderWorkerSet, see [Configure segment-based placement](../platform-management/runai-scheduler/optimize-workload-scheduling-and-placement/workload-placement/configure-segment-based-placement.md).
+
+## Setting Spectrum-X Networking
+
+To attach Spectrum-X networks to a workload, add the network annotation, the Linux capability, and the extended resource to the manifest. See [Enabling Spectrum-X networking](../platform-management/runai-scheduler/optimize-workload-scheduling-and-placement/spectrum-x-networking.md#configuring-supported-workload-types-via-yaml).
+
 ## Creating a New Workload
 
 1. To create a workload, go to Workload manager → Workloads.

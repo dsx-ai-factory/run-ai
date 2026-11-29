@@ -137,7 +137,7 @@ Manually configure the settings below as needed.
 
 ### Setting Up Compute Resources
 
-For details on requesting CPU and memory, GPU memory fractions, and the GPU compute mode, see [Configure CPU and memory requests](../../../platform-management/runai-scheduler/optimize-workload-scheduling-and-placement/configure-cpu-and-memory-requests.md), [Request GPU memory fractions](../../../platform-management/runai-scheduler/optimize-workload-scheduling-and-placement/gpu-sharing/request-gpu-memory-fractions.md), and [Configure GPU compute mode](../../../platform-management/runai-scheduler/optimize-workload-scheduling-and-placement/gpu-sharing/configure-gpu-compute-mode.md).
+For details on requesting CPU and memory, GPU memory fractions, and the GPU compute mode, see [CPU compute and memory allocation](../../../platform-management/runai-scheduler/resource-optimization/allocation-of-cpu-and-memory.md), [Request GPU memory fractions](../../../platform-management/runai-scheduler/optimize-workload-scheduling-and-placement/gpu-sharing/request-gpu-memory-fractions.md), and [Configure GPU compute mode](../../../platform-management/runai-scheduler/optimize-workload-scheduling-and-placement/gpu-sharing/configure-gpu-compute-mode.md).
 
 <Note>
 

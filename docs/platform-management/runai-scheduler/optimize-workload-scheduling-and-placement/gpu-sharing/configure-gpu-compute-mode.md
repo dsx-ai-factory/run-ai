@@ -1,8 +1,8 @@
 # Configure GPU Compute Mode
 
-Set how a workload shares GPU compute with the other workloads on the same GPU. For how the modes work and how to choose between them, refer to [GPU compute modes](../../resource-optimization/compute-modes.md).
+Set how a workload shares GPU compute with the other workloads on the same GPU. With time-slicing, the workloads take turns on the GPU. With SM-sharing, the workloads run at the same time on separate streaming multiprocessors. The compute mode is set in addition to a GPU memory fraction, and it is available for all workload types.
 
-The compute mode is set per workload with the `nvidia.com/container.<container-name>.gpu-compute.mode` annotation, whether you submit through the UI, the CLI, the API, or directly in YAML. Set this in addition to the [GPU memory fraction](../../resource-optimization/memory-fractions.md) or [dynamic GPU memory fraction](../../resource-optimization/dynamic-memory-fractions.md) request - the compute mode has no effect without a memory fraction already requested on the same container. After the workload is submitted, the compute mode is visible in the workload's [YAML tab](../../../../workloads-in-nvidia-run-ai/workloads.md#yaml). For a full step-by-step walkthrough of each interface, refer to [Launching Workloads with GPU Compute Modes](../../resource-optimization/quick-starts/compute-modes-quickstart.md).
+For how the modes work and how to choose between them, refer to [GPU compute modes](../../resource-optimization/compute-modes.md).
 
 ## Annotation Reference
 

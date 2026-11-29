@@ -1,6 +1,8 @@
 # Configure Workload-Based Placement
 
-Override the automatic topology-aware scheduling for a distributed workload. For how topology-aware scheduling works and how administrators configure it, refer to [Network topology-aware scheduling](../../../aiinitiatives/resources/topology-aware-scheduling/README.md) and [Workload-based topology placement](../../../aiinitiatives/resources/topology-aware-scheduling/workload-level-topology.md).
+Override the automatic topology-aware scheduling of a distributed workload. By default, the platform places all the pods of a distributed workload according to the network topology of the node pool, so that the pods run close to each other in the network. You can require or prefer a specific topology level, such as a rack, for an individual workload. This applies to distributed workloads: native distributed training and distributed inference workloads, and supported workload types.
+
+For how topology-aware scheduling works and how administrators configure it, refer to [Network topology-aware scheduling](../../../aiinitiatives/resources/topology-aware-scheduling/README.md) and [Workload-based topology placement](../../../aiinitiatives/resources/topology-aware-scheduling/workload-level-topology.md).
 
 ## Fine-tuning Topology-Aware Scheduling per Workload
 

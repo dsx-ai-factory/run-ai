@@ -1,6 +1,8 @@
 # Request GPU Memory Fractions
 
-Request a portion of GPU memory, or an absolute amount of GPU memory, for a workload, with or without a memory Limit. For how GPU memory fractions work and their prerequisites, refer to [GPU memory fractions](../../resource-optimization/memory-fractions.md) and [dynamic GPU memory fractions](../../resource-optimization/dynamic-memory-fractions.md).
+Request a portion of a GPU's memory, or an absolute amount of GPU memory, instead of a whole GPU, so that several workloads can share the same GPU. You can request the memory on one GPU or on multiple GPUs, and add a memory Limit so that the workload can use more than its Request when the GPU has memory to spare. For native workloads, you set the request in the compute resources of the workload. For supported workload types, and for workloads submitted outside of NVIDIA Run:ai, you set it with annotations in the YAML manifest.
+
+For how GPU memory fractions work and their prerequisites, refer to [GPU memory fractions](../../resource-optimization/memory-fractions.md) and [dynamic GPU memory fractions](../../resource-optimization/dynamic-memory-fractions.md).
 
 ## GPU Memory Fractions
 

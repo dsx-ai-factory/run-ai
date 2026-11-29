@@ -16,7 +16,7 @@ NVIDIA Run:ai supports a wide range of workload types, from native workloads to 
 
 ### Performance and Optimizations
 
-* **Flexible resource allocation** - Assign GPU, CPU, and memory resources to inference workloads. See [Configure CPU and memory requests](../../platform-management/runai-scheduler/optimize-workload-scheduling-and-placement/configure-cpu-and-memory-requests.md).
+* **Flexible resource allocation** - Assign GPU, CPU, and memory resources to inference workloads. See [CPU compute and memory allocation](../../platform-management/runai-scheduler/resource-optimization/allocation-of-cpu-and-memory.md).
 * **GPU sharing** - Allocate fractional GPUs to inference workloads, and set how workloads share the GPU compute with [GPU compute mode](../../platform-management/runai-scheduler/optimize-workload-scheduling-and-placement/gpu-sharing/configure-gpu-compute-mode.md). See [Request GPU memory fractions](../../platform-management/runai-scheduler/optimize-workload-scheduling-and-placement/gpu-sharing/request-gpu-memory-fractions.md).
 * **Topology-aware scheduling** - Optimizes placement of distributed inference workloads, reducing communication overhead and improving workload efficiency. You can override the topology-aware scheduling per workload. See [Configure workload-based placement](../../platform-management/runai-scheduler/optimize-workload-scheduling-and-placement/workload-placement/configure-workload-based-placement.md).
 * **Gang scheduling** - Schedules related pods together (for example, multi-pod inference workloads such as Dynamo deployments).

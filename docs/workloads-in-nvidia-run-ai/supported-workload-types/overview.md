@@ -24,14 +24,6 @@ Feature availability differs by workload type. For a breakdown of the capabiliti
 
 ## Getting Started
 
-To learn about the supported workload types and their defaults, refer to [Supported workload types](list-of-supported-workload-types.md).
+Start with the [list of supported workload types](list-of-supported-workload-types.md) to see which types are registered and their defaults, and then [submit one via YAML](../submit-via-yaml.md). If your teams use a framework that is not registered yet, administrators can add it by [extending workload support with Karta](extending-workload-support/README.md).
 
-To submit a supported workload type, refer to [Submit supported workload types via YAML](../submit-via-yaml.md).
-
-Administrators can register additional workload types. Refer to [Extending workload support with Karta](extending-workload-support/README.md).
-
-For end-to-end examples, refer to the following tutorials:
-
-* [NVIDIA Dynamo Aggregated Inference Deployment](../tutorials/inference-tutorials/aggregated-dynamo.md)
-* [NVIDIA Dynamo Disaggregated Inference Deployment](../tutorials/inference-tutorials/disaggregated-dynamo.md)
-* [Model-Free NIM Service Deployment](../tutorials/inference-tutorials/nim-service.md)
+To see a supported workload type running from start to finish, follow the tutorials for [NVIDIA Dynamo aggregated inference](../tutorials/inference-tutorials/aggregated-dynamo.md), [NVIDIA Dynamo disaggregated inference](../tutorials/inference-tutorials/disaggregated-dynamo.md), or [model-free NIM service deployment](../tutorials/inference-tutorials/nim-service.md).

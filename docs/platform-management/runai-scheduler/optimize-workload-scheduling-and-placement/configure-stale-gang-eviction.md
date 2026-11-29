@@ -1,6 +1,8 @@
 # Configure Stale Gang Eviction
 
-Set how long the Scheduler waits before it evicts the remaining pods of a stale gang. For how stale gang eviction works, the default behavior, and how administrators set the cluster-wide default grace period, refer to [Stale gang eviction](../scheduling/concepts-and-principles.md#stale-gang-eviction).
+Gang-scheduled workloads, such as distributed training and distributed inference workloads, run as a group of pods that must run together. When some of the pods fail or stop while the rest keep running, the gang becomes stale, and the Scheduler evicts the remaining pods after a grace period. During the grace period, the workload's controller can recover the missing pods. You can set a different grace period for an individual workload, or disable stale gang eviction for it.
+
+For how stale gang eviction works, the default behavior, and how administrators set the cluster-wide default grace period, refer to [Stale gang eviction](../scheduling/concepts-and-principles.md#stale-gang-eviction).
 
 ## Setting the Grace Period for a Workload
 

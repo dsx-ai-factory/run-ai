@@ -1,8 +1,6 @@
 # Enabling Spectrum-X Networking for NVIDIA Run:ai Workloads
 
-NVIDIA Spectrum-X is an AI-optimized Ethernet networking platform designed to deliver high throughput and predictable performance for large-scale, multi-node GPU workloads.
-
-Leveraging Spectrum-X with NVIDIA Run:ai extends these benefits into day-to-day AI operations. NVIDIA Run:ai streamlines workload submission and management, enabling workloads to be scheduled in a way that takes advantage of Spectrum-X–enabled infrastructure and improves scale-out efficiency. At the same time, administrators can define policies and apply best practices that direct eligible workloads to the appropriate network configuration, helping maintain consistent operations aligned with network capabilities designed for AI at scale. See [NVIDIA Spectrum-X Ethernet Networking Platform](https://www.nvidia.com/en-eu/networking/spectrumx/) for more details.
+Attach NVIDIA Spectrum-X networks to a workload so that it uses Spectrum-X, an AI-optimized Ethernet networking platform designed to deliver high throughput and predictable performance for large-scale, multi-node GPU workloads. NVIDIA Run:ai can schedule such workloads to take advantage of Spectrum-X-enabled infrastructure and improve scale-out efficiency, and administrators can define policies that direct eligible workloads to the appropriate network configuration. You can configure Spectrum-X for native workloads and for supported workload types. See [NVIDIA Spectrum-X Ethernet Networking Platform](https://www.nvidia.com/en-eu/networking/spectrumx/) for more details.
 
 ## Prerequisites
 

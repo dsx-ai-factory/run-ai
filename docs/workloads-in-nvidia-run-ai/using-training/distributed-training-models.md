@@ -213,7 +213,7 @@ Manually configure the settings below as needed. The changes will apply to this 
     * **Maximum** - Enter a value equal to or greater than the total number of workers, up to 10,000.
 
     The workload can use more or fewer workers within this range based on available resources. If the number of active workers falls below the defined minimum, the workload will stop or remain pending until resources become available.
-6. Set the **CPU resources** (see [Configure CPU and memory requests](../../platform-management/runai-scheduler/optimize-workload-scheduling-and-placement/configure-cpu-and-memory-requests.md))
+6. Set the **CPU resources** (see [CPU compute and memory allocation](../../platform-management/runai-scheduler/resource-optimization/allocation-of-cpu-and-memory.md))
    * Set **CPU compute resources** per pod by choosing the unit (**cores** or **millicores**):
      * **Request** - The minimum amount of CPU compute provisioned per pod. Each running pod receives this amount of CPU compute.
      * **Limit** - The maximum amount of CPU compute a pod can use. Each pod receives **at most** this amount of CPU compute. By default, the limit is set to **Auto** which means that the pod may consume up to the node's maximum available CPU compute resources.

@@ -1,6 +1,8 @@
 # Label a Workload as Background
 
-Label a workload so that the NVIDIA Run:ai Scheduler treats it as a background workload. For what background workloads are and how to create the project that runs them, refer to [Background workloads](../scheduling/background-workloads.md).
+Label a workload as a background workload, such as a health check, diagnostics, or monitoring agent, so that the Scheduler does not count it when it plans resources for AI workloads. The Scheduler runs the workload on resources that no AI workload needs, and evicts it when an AI workload needs those resources. Any workload type can be a background workload, and you label native workloads and supported workload types as described on this page.
+
+For what background workloads are and how to create the project that runs them, refer to [Background workloads](../scheduling/background-workloads.md).
 
 ## Label the Workloads
 

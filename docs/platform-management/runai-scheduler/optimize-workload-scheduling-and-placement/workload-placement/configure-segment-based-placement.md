@@ -1,6 +1,8 @@
 # Configure Segment-Based Placement
 
-Divide the workers of a distributed workload into segments and set the topology constraint for each segment. For how segment-based placement works, refer to [Segment-based topology placement](../../../aiinitiatives/resources/topology-aware-scheduling/segment-based-topology-placement.md).
+Divide the workers of a distributed workload into fixed-size segments, and set a topology constraint for each segment so that the workers of a segment are placed close together. Use it when groups of workers communicate more often within the group than across groups, for example in tensor-parallel training. Segment-based placement is supported for native distributed training workloads that use the PyTorch framework, and for PyTorchJob and LeaderWorkerSet as supported workload types.
+
+For how segment-based placement works, refer to [Segment-based topology placement](../../../aiinitiatives/resources/topology-aware-scheduling/segment-based-topology-placement.md).
 
 ## Fine-tuning Topology-Aware Scheduling per Segment
 

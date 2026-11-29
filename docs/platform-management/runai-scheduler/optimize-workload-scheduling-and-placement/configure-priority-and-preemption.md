@@ -1,6 +1,8 @@
 # Configure Priority and Preemption
 
-Set the priority and preemptibility of a workload when you submit it. For how priority and preemptibility work, the defaults for each workload type, and how administrators change the defaults, refer to [Workload priority and preemption](../scheduling/workload-priority-control.md).
+Set the priority and preemptibility of a workload when you submit it. Priority determines the workload's position in the project scheduling queue, and preemptibility determines whether the workload can use resources beyond the project's quota and whether higher priority workloads can interrupt it. Each workload type has a default for both, and you can override the default for an individual workload. You can set priority and preemptibility for native workloads and for supported workload types.
+
+For how priority and preemptibility work, the defaults for each workload type, and how administrators change the defaults, refer to [Workload priority and preemption](../scheduling/workload-priority-control.md).
 
 ## Setting Priority and Preemptibility During Workload Submission
 
