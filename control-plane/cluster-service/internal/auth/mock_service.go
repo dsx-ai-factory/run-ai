@@ -35,7 +35,6 @@ func (m MockService) AuthorizeMiddleware(next http.Handler, _ string, _ string, 
 		scopes := &authorization_api.PermittedScopes{
 			System: ptr.To(runaictx.IsManagementTenant(r.Context())),
 		}
-		// A tenant caller is permitted on its own tenant, as an admin of that tenant would be.
 		if tenantID, err := runaictx.ParseTenantId(r.Context()); err == nil {
 			scopes.Tenants = []string{tenantID}
 		}
@@ -58,8 +57,6 @@ func (m MockService) SetServiceAccountPermissions(_ context.Context, _ string, _
 	return nil
 }
 
-// CreateInternalAccessRule accepts every rule: cluster-service creates one per
-// cluster client and the tests do not read them back.
 func (m MockService) CreateInternalAccessRule(_ context.Context) authorization_api.ApiCreateInternalAccessRuleRequest {
 	return authorization_api.ApiCreateInternalAccessRuleRequest{ApiService: m}
 }

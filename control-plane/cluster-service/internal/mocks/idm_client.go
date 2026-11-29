@@ -18,15 +18,11 @@ import (
 	iamutils "github.com/dsx-ai-factory/run-ai/control-plane/identity-manager/pkg/client/utils"
 )
 
-// IdmClient is a stateful in-process stand-in for identity-manager. It keeps the
-// internal clients that cluster-service creates per cluster, so lookups by filter
-// and deletes behave like the real service. Methods that cluster-service does not
-// call come from the embedded interface and fail loudly if a test reaches one.
 type IdmClient struct {
 	idm_client.IIdm
 
 	mu      sync.Mutex
-	clients map[string]idm.Client // keyed by client id
+	clients map[string]idm.Client
 }
 
 func NewIdmClient() *IdmClient {
@@ -55,8 +51,6 @@ func (m *IdmClient) CreateInternalClient(_ context.Context, req idm.ClientCreati
 	return &idm.CreateInternalClient201Response{Id: &id}, &http.Response{StatusCode: http.StatusCreated}, nil
 }
 
-// GetInternalClientByFilter understands the "attr:value attr:value" filter that
-// cluster-service builds and returns the clients matching every pair.
 func (m *IdmClient) GetInternalClientByFilter(_ context.Context, filter string) ([]idm.Client, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -104,8 +98,6 @@ func (m *IdmClient) AppendRedirectUriToInternalClient(_ context.Context, client 
 	return nil
 }
 
-// MintInstallerBootstrapToken returns a deterministic token per cluster, so a
-// test can tell tokens of different clusters apart.
 func (m *IdmClient) MintInstallerBootstrapToken(_ context.Context, _ string, clusterID string) (string, error) {
 	return "bootstrap-token-" + clusterID, nil
 }
@@ -119,8 +111,6 @@ func matchesAll(c idm.Client, wanted map[string]string) bool {
 	return true
 }
 
-// toSnake turns "WorkloadsAuth" into "workloads_auth", the form Keycloak client
-// attributes use.
 func toSnake(s string) string {
 	var b strings.Builder
 	for i, r := range s {

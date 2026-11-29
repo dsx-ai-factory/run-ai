@@ -11,9 +11,6 @@ import (
 	metrics_api "github.com/dsx-ai-factory/run-ai/control-plane/metrics-service/pkg/client/generated"
 )
 
-// TenantSettingsClient stands in for the backend settings and metrics-service
-// lookups. Tenants have no metric store configured, so the cluster control plane
-// config carries no remote write.
 type TenantSettingsClient struct{}
 
 func (TenantSettingsClient) GetOPRSetting(_ context.Context) (bool, error) { return false, nil }

@@ -13,9 +13,6 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// The installer reads the control plane config of its own cluster with its bootstrap
-// token. Token validation happens upstream, so here the service must return the config
-// of the requested cluster.
 func TestGetClusterControlPlaneConfig(t *testing.T) {
 	t.Parallel()
 	client, tenantID := tenantClient(t)

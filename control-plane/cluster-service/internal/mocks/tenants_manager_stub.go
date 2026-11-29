@@ -15,9 +15,6 @@ import (
 	"time"
 )
 
-// StartTenantsManagerStub serves the one tenants-manager endpoint that cluster-service
-// calls through a concrete generated client, so it cannot be swapped for an in-process
-// fake. Every tenant id resolves to a ready tenant. It returns the stub's base URL.
 func StartTenantsManagerStub() (string, error) {
 	listener, err := (&net.ListenConfig{}).Listen(context.Background(), "tcp", "127.0.0.1:0")
 	if err != nil {

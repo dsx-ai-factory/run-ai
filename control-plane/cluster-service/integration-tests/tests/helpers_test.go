@@ -17,14 +17,10 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// nextTenantID hands every test its own tenant, so tests run in parallel without
-// seeing each other's clusters.
 var nextTenantID atomic.Int32
 
 func init() { nextTenantID.Store(1000) }
 
-// tenantClient returns a client whose requests carry the identity headers that the
-// gateway sets in production, for a fresh tenant.
 func tenantClient(t *testing.T) (*openapi.APIClient, int32) {
 	t.Helper()
 	tenantID := nextTenantID.Add(1)
@@ -42,7 +38,6 @@ func uniqueName(prefix string) string {
 	return fmt.Sprintf("%s-%s", prefix, uuid.NewString()[:8])
 }
 
-// createCluster creates a cluster and deletes it when the test ends.
 func createCluster(t *testing.T, client *openapi.APIClient, name, version string) *openapi.DisplayedCluster {
 	t.Helper()
 	req := openapi.ClusterCreationRequest{Name: name, Version: &version}

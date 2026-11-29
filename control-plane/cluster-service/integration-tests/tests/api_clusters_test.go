@@ -85,8 +85,6 @@ func TestUpdateClusterLiveness(t *testing.T) {
 	require.Equal(t, timeTag, got.LastLiveness.Get().UnixMilli())
 }
 
-// The agent reports its status through cluster-info; the service must store it and
-// serve it back on the cluster.
 func TestUpdateClusterInfo(t *testing.T) {
 	t.Parallel()
 	client, _ := tenantClient(t)
