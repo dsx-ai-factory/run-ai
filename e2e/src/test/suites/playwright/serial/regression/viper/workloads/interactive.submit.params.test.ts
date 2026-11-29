@@ -4,6 +4,7 @@
  */
 
 import { expect } from 'chai';
+import { nfsTest } from '../../../../../../helpers/nfsShare';
 import {
     config,
     crds,
@@ -27,7 +28,7 @@ import {
     shouldRunTests,
     supportedFrom,
     SupportedVersions,
-    unsupportedPlatformsAsync
+    unsupportedPlatforms
 } from '../../../../../../../modules/helpers/utils/SupporetedEnvsUtils';
 import { test, TestInfo } from '@playwright/test';
 import {
@@ -108,7 +109,19 @@ test.describe(`Submit interactive jobs by CLI: ${tags.tool.api} ${tags.resource.
 
             test.afterEach(async function () {
                 try {
-                    await operations.deleteWorkloads([workload]);
+                    if (submitFlags[SubmitFlagsMerged.nfs]) {
+                        runaiCliV2.delete(
+                            { [DeleteFlagsMerged.project]: projectName } as Partial<typeof DeleteFlagsMerged>,
+                            jobName,
+                            cliV2WorkloadType.workspace
+                        );
+                        await waitUtils.waitForCondition(
+                            async () => (await kubeCli.listPodsOfJob(namespace, jobName)).length === 0,
+                            `workspace ${jobName} to release its NFS mount`
+                        );
+                    } else {
+                        await operations.deleteWorkloads([workload]);
+                    }
                 } catch {
                     logger.error(`Failed to delete workload ${jobName} in namespace ${namespace}`);
                 }
@@ -207,15 +220,10 @@ test.describe(`Submit interactive jobs by CLI: ${tags.tool.api} ${tags.resource.
             });
 
             test.describe('volume (interactive job)', function () {
-                // if this case fails, it might be because the nfs server is not available
-                // check with devops if the nfs server is up (3.235.197.16/sgw-2023-03-08-f99b5)
-                test('should be able to mount the volume content to file system', async function ({}, testInfo: TestInfo) {
-                    await skipRedirectedGap(
-                        testInfo,
-                        'CLI exec cannot locate the redirected workspace workload'
-                    );
-                    await unsupportedPlatformsAsync([Platform.RKE2])(async function () {
-                        submitFlags[SubmitFlagsMerged.nfs] = 'server=3.235.197.16,path=/sgw-2023-03-08-f99b5,mountpath=/volume1path';
+                unsupportedPlatforms([Platform.RKE2])(() =>
+                    nfsTest('should be able to mount the volume content to file system', async function ({ nfsShare }) {
+                        submitFlags[SubmitFlagsMerged.nfs] =
+                            `server=${nfsShare.server},path=${nfsShare.path},mountpath=/volume1path`;
                         submitFlags[SubmitFlagsMerged.command] = '-- sleep infinity';
                         submitFlags[SubmitFlagsMerged.imagePullPolicy] = 'IfNotPresent';
                         runaiCliV2.submit(submitFlags, workload.name, cliV2WorkloadType.workspace);
@@ -229,6 +237,7 @@ test.describe(`Submit interactive jobs by CLI: ${tags.tool.api} ${tags.resource.
                         expect(pods.length).to.equal(1);
                         const execFlag = {
                             [execFlags.project]: projectName,
+                            [execFlags.pod]: pods[0].metadata.name,
                             [execFlags.command]: 'ls /volume1path'
                         } as Partial<typeof execFlags>;
                         const resultLs = runaiCliV2.exec(
@@ -238,8 +247,8 @@ test.describe(`Submit interactive jobs by CLI: ${tags.tool.api} ${tags.resource.
                         );
                         logger.debug(`result of ls /volume1path: ${resultLs.stdout}`);
                         expect(resultLs.stdout.trim()).to.include('succeeded.txt');
-                    });
-                });
+                    })
+                );
             });
 
             test.describe('cpu', function () {
