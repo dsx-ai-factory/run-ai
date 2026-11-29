@@ -24,8 +24,7 @@ const GatewayClusterRequiredMessage = "requires a Gateway cluster, but this clus
 
 // PrimaryContainerPortMessage is returned when a load-aware serving Service does
 // not target a port of the primary leader container, for example when it targets
-// the leader's auth proxy sidecar. The endpoint picker sends requests to that
-// port directly.
+// a sidecar. The endpoint picker sends requests to that port directly.
 const PrimaryContainerPortMessage = "distributed inference target port must address the primary leader container directly; proxy routing is unsupported"
 
 // Defaults are cluster administrator choices shared by supported workload

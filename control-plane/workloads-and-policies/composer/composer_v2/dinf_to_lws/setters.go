@@ -22,19 +22,13 @@ import (
 
 const servingPortServicePort = int32(80)
 
-// lwsNetworkingCookie carries serving-port composition context. servingURL is
-// resolved by the setter and consumed by the follow-up sidecar composition step.
+// lwsNetworkingCookie carries serving-port composition context.
 type lwsNetworkingCookie struct {
 	config       composer.ClusterStorageConfig
 	projectName  string
 	workloadName string
 	lwsName      string
 	serviceName  string
-	servingURL   string
-	// loadAwareRouting gives a protected serving port's Service an authorization
-	// block, so the networking plugin's standalone auth proxy runs the auth check
-	// instead of the leader sidecar.
-	loadAwareRouting bool
 }
 
 func servingPortToLWS(src *composer.ServingPortInfo, target any, rawCookie any) *workloadsApi.Error {
@@ -53,23 +47,20 @@ func servingPortToLWS(src *composer.ServingPortInfo, target any, rawCookie any) 
 		return workloadsApi.NewError(http.StatusInternalServerError, "servingPortToLWS: projected port is missing")
 	}
 
-	authEnabled := src.AuthInfo.AuthorizationType != nil &&
-		*src.AuthInfo.AuthorizationType != composer.ConnectionAuthorizationType_PUBLIC
+	// The networking plugin puts its standalone auth proxy in front of a Service
+	// with an authorization block, so the Service targets the model port.
 	service := workloadsManagerApi.NewNetworkingService()
-	if authEnabled && cookie.loadAwareRouting {
-		authorization, err := standaloneAuthorization(src.AuthInfo)
+	if src.AuthInfo.AuthorizationType != nil &&
+		*src.AuthInfo.AuthorizationType != composer.ConnectionAuthorizationType_PUBLIC {
+		authorization, err := servingPortAuthorization(src.AuthInfo)
 		if err != nil {
 			return err
 		}
 		service.SetAuthorization(*authorization)
 	}
-	targetPort := *port
-	if authEnabled && !service.HasAuthorization() {
-		targetPort = composer.Oauth2ContainerDefaultPort
-	}
 	servicePort := workloadsManagerApi.NewServicePort(servingPortServicePort)
 	servicePort.SetName("serving-port")
-	servicePort.SetTargetPort(targetPort)
+	servicePort.SetTargetPort(*port)
 	servicePort.SetProtocol(workloadsManagerApi.SERVICEPROTOCOL_TCP)
 	serviceSpec := workloadsManagerApi.NewServiceSpec(
 		cookie.serviceName,
@@ -92,9 +83,8 @@ func servingPortToLWS(src *composer.ServingPortInfo, target any, rawCookie any) 
 	endpoint := workloadsManagerApi.NetworkingEndpoint{
 		Services: []workloadsManagerApi.NetworkingService{*service},
 	}
-	exposeExternally := convutils.Deref(src.ExposedExternally, true)
-	urlString := convutils.Deref(src.ExposedUrl, "")
-	if exposeExternally {
+	if convutils.Deref(src.ExposedExternally, true) {
+		urlString := convutils.Deref(src.ExposedUrl, "")
 		if urlString == "" {
 			autoURL, err := composer.ComposeAutoExposedURL(
 				cookie.config.ClusterDomain(),
@@ -121,10 +111,7 @@ func servingPortToLWS(src *composer.ServingPortInfo, target any, rawCookie any) 
 			return err
 		}
 		endpoint.SetExternalAccess(*externalAccess)
-	} else {
-		urlString = fmt.Sprintf("http://%s.%s.svc.cluster.local/", cookie.serviceName, lwsTarget.LeaderWorkerSet.Namespace)
 	}
-	cookie.servingURL = urlString
 	lwsTarget.Config.Networking = append(lwsTarget.Config.Networking, endpoint)
 
 	leaderContainer := &lwsTarget.LeaderWorkerSet.Spec.LeaderWorkerTemplate.LeaderTemplate.Spec.Containers[0]
@@ -145,10 +132,10 @@ func servingPortToLWS(src *composer.ServingPortInfo, target any, rawCookie any) 
 	return nil
 }
 
-// standaloneAuthorization is the networking auth block of a protected serving
-// port behind the standalone auth proxy. The proxy keeps the JSON errors the
-// leader sidecar returns, so API clients get the same responses.
-func standaloneAuthorization(auth composer.PortAuthInfo) (*workloadsManagerApi.Workloadv2Authorization, *workloadsApi.Error) {
+// servingPortAuthorization is the networking auth block of a protected serving
+// port. The standalone auth proxy returns JSON errors, which API clients of a
+// model expect.
+func servingPortAuthorization(auth composer.PortAuthInfo) (*workloadsManagerApi.Workloadv2Authorization, *workloadsApi.Error) {
 	authorization := workloadsManagerApi.NewWorkloadv2Authorization()
 	switch convutils.Deref(auth.AuthorizationType, "") {
 	case composer.ConnectionAuthorizationType_AUTHENTICATED_USERS:
@@ -166,7 +153,7 @@ func standaloneAuthorization(auth composer.PortAuthInfo) (*workloadsManagerApi.W
 		}
 	default:
 		return nil, workloadsApi.NewError(http.StatusBadRequest,
-			fmt.Sprintf("servingPort: authorization type %q is not supported with load-aware routing", convutils.Deref(auth.AuthorizationType, "")))
+			fmt.Sprintf("servingPort: authorization type %q is not supported", convutils.Deref(auth.AuthorizationType, "")))
 	}
 	authorization.SetForceJsonResponse(true)
 	return authorization, nil

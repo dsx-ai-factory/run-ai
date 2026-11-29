@@ -479,7 +479,7 @@ var _ = Describe("WorkloadsV2Impl", func() {
 				})
 
 				var configuration *models.WorkloadConfiguration
-				manifest, configuration = composeDistributedInferenceForTest(nil, true)
+				manifest, configuration = composeDistributedInferenceForTest(nil)
 				networking = *configuration.Networking
 			})
 
@@ -541,11 +541,12 @@ var _ = Describe("WorkloadsV2Impl", func() {
 				})
 
 				It("rejects a serving topology that submission rejects", func() {
-					authenticated := workloadsApi.DISTRIBUTEDINFERENCESERVINGPORTACCESSAUTHORIZATIONTYPEENUM_AUTHENTICATED_USERS
-					protectedManifest, protectedConfiguration := composeDistributedInferenceForTest(&authenticated, false)
+					rejectedManifest, rejectedConfiguration := composeDistributedInferenceForTest(nil)
+					rejectedNetworking := []api.NetworkingEndpoint(*rejectedConfiguration.Networking)
+					undeclaredPort := int32(9000)
+					(*rejectedNetworking[0].Services)[0].Spec.Ports[0].TargetPort = &undeclaredPort
 
-					protectedNetworking := []api.NetworkingEndpoint(*protectedConfiguration.Networking)
-					resp := dryRun(protectedManifest, &protectedNetworking)
+					resp := dryRun(rejectedManifest, &rejectedNetworking)
 					Expect(resp.Code).To(Equal(http.StatusBadRequest), resp.Body.String())
 					Expect(resp.Body.String()).To(ContainSubstring(inferenceendpoint.PrimaryContainerPortMessage))
 					Expect(queuedRecords()).To(BeEmpty())

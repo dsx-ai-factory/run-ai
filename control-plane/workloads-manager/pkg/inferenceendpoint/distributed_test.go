@@ -83,7 +83,7 @@ var _ = Describe("Distributed inference endpoint intent", func() {
 		Expect(string(raw)).To(MatchJSON(`{"epp":{"profile":"gie-v1.5"}}`))
 	})
 
-	composeNativeOnPort := func(authorizationType *workloadsapi.DistributedInferenceServingPortAccessAuthorizationTypeEnum, loadAwareRouting bool, servingPort int32) (*lwsv1.LeaderWorkerSet, api.NetworkingEndpoint) {
+	composeNativeOnPort := func(authorizationType *workloadsapi.DistributedInferenceServingPortAccessAuthorizationTypeEnum, servingPort int32) (*lwsv1.LeaderWorkerSet, api.NetworkingEndpoint) {
 		config := &composer.StaticClusterStorageConfig{}
 		config.SetIngressEnabled(false)
 		config.SetGatewayAPIEnabled(true)
@@ -100,11 +100,8 @@ var _ = Describe("Distributed inference endpoint intent", func() {
 		port.SetExposedUrl("https://model.example.com")
 		if authorizationType != nil {
 			port.SetAuthorizationType(*authorizationType)
-			config.SetOauth2ProxyImage("example.com/oauth2-proxy:1")
-			config.SetOauth2ProxyOidcIssuerUrl("https://auth.example.com")
 		}
 		spec.SetServingPort(*port)
-		spec.SetLoadAwareRouting(loadAwareRouting)
 		builder := dinf_to_lws.NewDistributedInferenceToLWSComposer("model", "project", "project", "user", nil, nil, composer.FieldsComposerOptions{}, nil).
 			WithLeaderWorkerSetName("model-1234").WithClusterStorageConfig(config)
 		target := dinf_to_lws.NewMinimalLeaderWorkerSetTarget()
@@ -116,12 +113,12 @@ var _ = Describe("Distributed inference endpoint intent", func() {
 		Expect(json.Unmarshal(raw, &resolved)).To(Succeed())
 		return &target.LeaderWorkerSet, resolved
 	}
-	composeNative := func(authorizationType *workloadsapi.DistributedInferenceServingPortAccessAuthorizationTypeEnum, loadAwareRouting bool) (*lwsv1.LeaderWorkerSet, api.NetworkingEndpoint) {
-		return composeNativeOnPort(authorizationType, loadAwareRouting, 8000)
+	composeNative := func(authorizationType *workloadsapi.DistributedInferenceServingPortAccessAuthorizationTypeEnum) (*lwsv1.LeaderWorkerSet, api.NetworkingEndpoint) {
+		return composeNativeOnPort(authorizationType, 8000)
 	}
 
 	It("accepts the resolved output of the native distributed-inference composer", func() {
-		composed, resolved := composeNative(nil, true)
+		composed, resolved := composeNative(nil)
 		intent, err := BuildDistributedInferenceIntent(composed, resolved, defaults)
 		Expect(err).NotTo(HaveOccurred())
 		setRoute()
@@ -130,9 +127,9 @@ var _ = Describe("Distributed inference endpoint intent", func() {
 		Expect(intent).To(Equal(expected))
 	})
 
-	It("accepts the protected load-aware output of the native composer, which uses the standalone auth proxy", func() {
+	It("accepts the protected output of the native composer, which uses the standalone auth proxy", func() {
 		authenticated := workloadsapi.DISTRIBUTEDINFERENCESERVINGPORTACCESSAUTHORIZATIONTYPEENUM_AUTHENTICATED_USERS
-		composed, resolved := composeNative(&authenticated, true)
+		composed, resolved := composeNative(&authenticated)
 		service := (*resolved.Services)[0]
 		Expect(service.Authorization).NotTo(BeNil())
 		Expect(*service.Spec.Ports[0].TargetPort).To(BeEquivalentTo(8000))
@@ -145,9 +142,9 @@ var _ = Describe("Distributed inference endpoint intent", func() {
 		Expect(raw).To(MatchJSON(`{"epp":{"profile":"gie-v1.5"}}`))
 	})
 
-	It("accepts a protected load-aware model that listens on the default port of the auth proxy sidecar", func() {
+	It("accepts a protected model that listens on the default oauth2-proxy port", func() {
 		authenticated := workloadsapi.DISTRIBUTEDINFERENCESERVINGPORTACCESSAUTHORIZATIONTYPEENUM_AUTHENTICATED_USERS
-		composed, resolved := composeNativeOnPort(&authenticated, true, composer.Oauth2ContainerDefaultPort)
+		composed, resolved := composeNativeOnPort(&authenticated, composer.Oauth2ContainerDefaultPort)
 		service := (*resolved.Services)[0]
 		Expect(service.Authorization).NotTo(BeNil())
 		Expect(*service.Spec.Ports[0].TargetPort).To(Equal(composer.Oauth2ContainerDefaultPort))
@@ -155,15 +152,6 @@ var _ = Describe("Distributed inference endpoint intent", func() {
 
 		_, err := BuildDistributedInferenceIntent(composed, resolved, defaults)
 		Expect(err).NotTo(HaveOccurred())
-	})
-
-	It("rejects a serving Service that targets the auth proxy sidecar", func() {
-		authenticated := workloadsapi.DISTRIBUTEDINFERENCESERVINGPORTACCESSAUTHORIZATIONTYPEENUM_AUTHENTICATED_USERS
-		composed, resolved := composeNative(&authenticated, false)
-		Expect(*(*resolved.Services)[0].Spec.Ports[0].TargetPort).To(Equal(composer.Oauth2ContainerDefaultPort))
-
-		_, err := BuildDistributedInferenceIntent(composed, resolved, defaults)
-		Expect(err).To(MatchError(ContainSubstring(PrimaryContainerPortMessage)))
 	})
 
 	It("accepts additional bound selectors that the leader template carries", func() {

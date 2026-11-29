@@ -49,7 +49,6 @@ func inferenceIntegrationClusterForTest() *clustersapi.DisplayedCluster {
 // and returns its LWS as a manifest and its networking as the persisted configuration.
 func composeDistributedInferenceForTest(
 	authorizationType *workloadsapi.DistributedInferenceServingPortAccessAuthorizationTypeEnum,
-	loadAwareRouting bool,
 ) (map[string]interface{}, *models.WorkloadConfiguration) {
 	config := &composer.StaticClusterStorageConfig{}
 	config.SetIngressEnabled(false)
@@ -67,11 +66,8 @@ func composeDistributedInferenceForTest(
 	port.SetExposedUrl("https://model.example.com")
 	if authorizationType != nil {
 		port.SetAuthorizationType(*authorizationType)
-		config.SetOauth2ProxyImage("example.com/oauth2-proxy:1")
-		config.SetOauth2ProxyOidcIssuerUrl("https://auth.example.com")
 	}
 	spec.SetServingPort(*port)
-	spec.SetLoadAwareRouting(loadAwareRouting)
 	builder := dinf_to_lws.NewDistributedInferenceToLWSComposer("model", "project", "runai-project", "user", nil, nil, composer.FieldsComposerOptions{}, nil).
 		WithLeaderWorkerSetName("model-1234").WithClusterStorageConfig(config)
 	target := dinf_to_lws.NewMinimalLeaderWorkerSetTarget()
@@ -208,7 +204,7 @@ var _ = Describe("inference routing", func() {
 
 	Context("applying the intent", func() {
 		It("leaves the configuration unchanged when the workload did not opt in", func() {
-			manifest, configuration := composeDistributedInferenceForTest(nil, true)
+			manifest, configuration := composeDistributedInferenceForTest(nil)
 			before, err := json.Marshal(configuration)
 			Expect(err).NotTo(HaveOccurred())
 
@@ -221,7 +217,7 @@ var _ = Describe("inference routing", func() {
 		})
 
 		It("sets the inference block on the serving endpoint", func() {
-			manifest, configuration := composeDistributedInferenceForTest(nil, true)
+			manifest, configuration := composeDistributedInferenceForTest(nil)
 			Expect(applyInferenceRouting(inferenceRoutingDistributedInference, defaults, manifest, configuration, "model")).To(BeNil())
 
 			access := (*configuration.Networking)[0].ExternalAccess
@@ -231,9 +227,9 @@ var _ = Describe("inference routing", func() {
 			Expect(raw).To(MatchJSON(`{"epp":{"profile":"gie-v1.5"}}`))
 		})
 
-		It("sets the inference block on a composed protected load-aware serving port", func() {
+		It("sets the inference block on a composed protected serving port", func() {
 			authenticated := workloadsapi.DISTRIBUTEDINFERENCESERVINGPORTACCESSAUTHORIZATIONTYPEENUM_AUTHENTICATED_USERS
-			manifest, configuration := composeDistributedInferenceForTest(&authenticated, true)
+			manifest, configuration := composeDistributedInferenceForTest(&authenticated)
 			Expect((*(*configuration.Networking)[0].Services)[0].Authorization).NotTo(BeNil())
 
 			Expect(applyInferenceRouting(inferenceRoutingDistributedInference, defaults, manifest, configuration, "model")).To(BeNil())
@@ -242,10 +238,10 @@ var _ = Describe("inference routing", func() {
 			Expect(raw).To(MatchJSON(`{"epp":{"profile":"gie-v1.5"}}`))
 		})
 
-		It("rejects a composed serving port that targets the auth proxy sidecar", func() {
-			authenticated := workloadsapi.DISTRIBUTEDINFERENCESERVINGPORTACCESSAUTHORIZATIONTYPEENUM_AUTHENTICATED_USERS
-			manifest, configuration := composeDistributedInferenceForTest(&authenticated, false)
-			Expect(*(*(*configuration.Networking)[0].Services)[0].Spec.Ports[0].TargetPort).To(Equal(composer.Oauth2ContainerDefaultPort))
+		It("rejects a serving port that the primary leader container does not declare", func() {
+			manifest, configuration := composeDistributedInferenceForTest(nil)
+			undeclaredPort := int32(9000)
+			(*(*configuration.Networking)[0].Services)[0].Spec.Ports[0].TargetPort = &undeclaredPort
 
 			err := applyInferenceRouting(inferenceRoutingDistributedInference, defaults, manifest, configuration, "model")
 			Expect(err).NotTo(BeNil())
@@ -253,7 +249,7 @@ var _ = Describe("inference routing", func() {
 		})
 
 		It("rejects a workload without one serving endpoint", func() {
-			manifest, _ := composeDistributedInferenceForTest(nil, true)
+			manifest, _ := composeDistributedInferenceForTest(nil)
 			err := applyInferenceRouting(inferenceRoutingDistributedInference, defaults, manifest, &models.WorkloadConfiguration{}, "model")
 			Expect(err).NotTo(BeNil())
 			Expect(err.Code).To(BeEquivalentTo(http.StatusBadRequest))
