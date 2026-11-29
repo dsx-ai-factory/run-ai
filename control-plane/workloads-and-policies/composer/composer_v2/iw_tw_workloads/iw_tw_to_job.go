@@ -454,9 +454,9 @@ func (itc *InterTrainToJobComposer) processAffinityFields(_ context.Context, src
 
 		hasGPUSelection := src.GpuType.Get() != nil || src.Accelerator.Get() != nil
 		nodePoolsInfo := &composer.NodePoolsInfo{
-			RequestedNodePools:   src.NodePools,
-			ActualNodePools:      itc.ActualNodePools,
-			PreserveRequirements: hasGPUSelection,
+			RequestedNodePools:                src.NodePools,
+			ActualNodePools:                   itc.ActualNodePools,
+			EnforcePoolAndAffinityConstraints: hasGPUSelection,
 		}
 
 		runner.Batch(

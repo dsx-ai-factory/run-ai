@@ -113,9 +113,9 @@ func (dinfComposer *DistributedInferenceToLWSComposer) processPlacementFields(
 
 		hasGPUSelection := src.GpuType.Get() != nil || src.Accelerator.Get() != nil
 		nodePoolsInfo := &composer.NodePoolsInfo{
-			RequestedNodePools:   nodePools,
-			ActualNodePools:      dinfComposer.ActualNodePools,
-			PreserveRequirements: hasGPUSelection,
+			RequestedNodePools:                nodePools,
+			ActualNodePools:                   dinfComposer.ActualNodePools,
+			EnforcePoolAndAffinityConstraints: hasGPUSelection,
 		}
 		runner := &composer.StepRunner{}
 		runner.Batch(

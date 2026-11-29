@@ -926,7 +926,7 @@ func NodePoolsToK8s(src *NodePoolsInfo, target any, _ any) *workloadsApi.Error {
 	}
 
 	if len(matchExpressionsToAdd) == 0 {
-		if src.PreserveRequirements {
+		if src.EnforcePoolAndAffinityConstraints {
 			return workloadsApi.NewError(http.StatusBadRequest, "all requested node pools are being deleted")
 		}
 		return nil
@@ -935,7 +935,7 @@ func NodePoolsToK8s(src *NodePoolsInfo, target any, _ any) *workloadsApi.Error {
 	if *targetPtr == nil {
 		*targetPtr = &corev1.NodeAffinity{}
 	}
-	if src.PreserveRequirements {
+	if src.EnforcePoolAndAffinityConstraints {
 		intersectNodePools(*targetPtr, matchExpressionsToAdd)
 	} else {
 		addNodePoolMatchExpressionsToNodeAffinity(*targetPtr, matchExpressionsToAdd)

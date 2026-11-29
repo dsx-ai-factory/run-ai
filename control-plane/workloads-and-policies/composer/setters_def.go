@@ -123,9 +123,12 @@ type FnPodAffinitySetter func(*workloadsApi.PodAffinity, any, any) *workloadsApi
 
 // NodePoolsInfo contains the requested node pools and the actual node pools from the cluster
 type NodePoolsInfo struct {
-	PreserveRequirements bool
-	RequestedNodePools   []string
-	ActualNodePools      []clusterApi.Nodepool
+	// EnforcePoolAndAffinityConstraints keeps existing required node affinity when adding
+	// pool constraints for GPU selection, even when both use the same label key.
+	// It also enforces a lone default pool and rejects the request if all selected pools are deleting.
+	EnforcePoolAndAffinityConstraints bool
+	RequestedNodePools                []string
+	ActualNodePools                   []clusterApi.Nodepool
 }
 
 type FnNodePoolsSetter func(*NodePoolsInfo, any, any) *workloadsApi.Error

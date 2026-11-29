@@ -1064,9 +1064,9 @@ func (dkc *DistributedToKubeflowComposer) processAffinityFields(_ context.Contex
 
 		hasGPUSelection := src.GpuType.Get() != nil || src.Accelerator.Get() != nil
 		nodePoolsInfo := &composer.NodePoolsInfo{
-			RequestedNodePools:   src.NodePools,
-			ActualNodePools:      dkc.ActualNodePools,
-			PreserveRequirements: hasGPUSelection,
+			RequestedNodePools:                src.NodePools,
+			ActualNodePools:                   dkc.ActualNodePools,
+			EnforcePoolAndAffinityConstraints: hasGPUSelection,
 		}
 
 		runner.Batch(

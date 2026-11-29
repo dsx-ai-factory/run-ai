@@ -132,9 +132,9 @@ var _ = Describe("GPU selection", func() {
 		pool.SetName("retiring")
 		pool.SetPhase(clusterapi.NODEPOOLPHASE_DELETING)
 		input := &NodePoolsInfo{
-			RequestedNodePools:   []string{"retiring"},
-			ActualNodePools:      []clusterapi.Nodepool{pool},
-			PreserveRequirements: true,
+			RequestedNodePools:                []string{"retiring"},
+			ActualNodePools:                   []clusterapi.Nodepool{pool},
+			EnforcePoolAndAffinityConstraints: true,
 		}
 		var affinity *corev1.NodeAffinity
 		err := NodePoolsToK8s(input, &affinity, nil)

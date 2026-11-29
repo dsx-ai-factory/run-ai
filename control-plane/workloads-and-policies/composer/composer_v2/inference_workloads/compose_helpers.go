@@ -314,7 +314,9 @@ func (itc *InferenceToKnativeComposer) processPlacementFields(
 		)
 		if hasGPUSelection {
 			requested := &composer.NodePoolsInfo{
-				RequestedNodePools: src.NodePools, ActualNodePools: itc.ActualNodePools, PreserveRequirements: true,
+				RequestedNodePools:                src.NodePools,
+				ActualNodePools:                   itc.ActualNodePools,
+				EnforcePoolAndAffinityConstraints: true,
 			}
 			runner.Run(itc.fc.ComposeNodePools(requested, &podSpec.Affinity.NodeAffinity, composer.NodePoolsToK8s, nil))
 		}
