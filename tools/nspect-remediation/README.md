@@ -1,0 +1,138 @@
+# nSpect Go dependency remediation
+
+The `nSpect Go remediation` workflow prepares one dependency-only PR per nSpect
+Action Item ID. It runs on a GitHub Actions runner; it needs no resident service
+or model subscription. Issue content is parsed as data, never executed as shell
+commands or agent instructions.
+
+## Operation
+
+- Every 30 minutes, scan open container CVE action items in the tracker. This also
+  catches issues updated by scanner workflows using `GITHUB_TOKEN`.
+- Handle `opened`, `edited`, `labeled`, and `reopened` issue events immediately for
+  findings in the code repository.
+- Accept `repository_dispatch` with event type `nspect-go-remediation` and a
+  `client_payload` containing `repository` and `issue_number`. Only the configured
+  tracker and the code repository are accepted. The scanner can use this for
+  immediate cross-repository execution; polling requires no tracker changes.
+- Provide a manual `workflow_dispatch`: supply a tracker issue number or leave it
+  empty to scan all open findings. Manual runs default to plan only. Enable
+  `publish` to apply changes and open/update PRs.
+
+Schedules and dispatches become available after the workflow is merged into the
+default branch. Automatic events publish changes; merging PRs remains a human
+decision. No auto-approval or auto-merge is configured.
+
+## Credentials and configuration
+
+The workflow reuses the repository's existing credentials:
+
+- `GH_TOKEN`: read tracker issues and write the remediation status comment.
+- `GIT_HUB_OSS`: push branches, create/update PRs, and request team reviews in the
+  code repository. The token must have Contents and Pull requests write access.
+  An appropriately scoped GitHub App token is preferable to a personal token.
+- `NSPECT_GO_READ_TOKEN`: read-only access to private Go dependency repositories,
+  needed only for modules with private dependencies. Without it those modules
+  may fail validation and are reported for human follow-up; public modules can
+  still be remediated.
+
+Organization SSO must authorize the credentials for their repositories. Go
+processes receive dependency-fetch credentials but not the tracker or PR API
+tokens. Command diagnostics redact token values.
+
+The optional repository variable `NSPECT_TRACKER_REPOSITORY` overrides the default
+tracker name, which is the code repository's full name followed by `-internal`.
+No second workflow needs to be installed in the tracker.
+
+## Remediation rules
+
+The parser accepts the nSpect-managed section and its JSON metadata, Go package
+rows, and an unambiguous fixed version. Multiple rows for the same module are
+deduplicated. Multiple packages can share a fixed version. Ambiguous lists of
+different fixes, missing fixes, non-Go packages, major module-path migrations,
+and local/fork replacements of the vulnerable package need human review.
+
+Discovery uses all tracked `go.mod` files, including nested third-party and
+integration-test modules. Vendor directories and service templates are skipped.
+Already fixed requirements are skipped. Active same-path version replacements
+are checked and upgraded too, without downgrading the requirement.
+
+Updates run in a disposable clone. Local replacement dependencies are processed
+before their consumers. Each updated module runs:
+
+```sh
+GOTOOLCHAIN=auto GOWORK=off go mod tidy
+GOTOOLCHAIN=auto GOWORK=off go list -m -json all
+GOTOOLCHAIN=auto GOWORK=off go build ./...
+```
+
+The resolved graph must no longer select the target below the scanner's fixed
+version. Failed updates are rolled back, and dependent updates are blocked. A
+tidy/build failure is retried on a separate unchanged base clone to distinguish
+existing failures from regressions. Other requirements, major/minor transitive
+changes, large dependency updates, and Go/toolchain/replace changes are flagged.
+The existing PR pipeline performs service tests, lint, build, and validation.
+
+Only `go.mod` and `go.sum` changes can be published. The branch is
+`nspect/<hash-of-action-item-id>`. A finding fingerprint and base commit avoid
+repeating completed work. Concurrency is serialized per action item; branch
+updates use a lease. Human commits stop branch replacement, and human notes
+outside the generated PR section are preserved. A push that succeeded before PR
+creation failed can be resumed. Closed or merged PRs are never duplicated.
+
+Successful modules are published even if others fail, with `[partial]` in the
+title. If none succeed, only the tracker comment is updated. Partial PRs never
+close an issue. For same-repository complete fixes, the PR uses a closing
+reference. For private tracker issues, the tracker comment links the PR without
+exposing private issue identifiers or compiler output in a public PR. nSpect's
+next container scan remains the authority on whether the shipped image is fixed.
+
+## Local use and examples
+
+Requires Python 3.10+, Go, Git, and `gh` for authenticated Git transport. The
+Python implementation has no third-party runtime dependencies. Go automatically
+downloads the toolchain required by each module.
+
+Read an API-format issue snapshot and produce a plan:
+
+```sh
+python3 tools/nspect-remediation/remediate.py \
+  --issue-file /tmp/nspect-issue.json --output /tmp/nspect-plan.json
+```
+
+Run tidy/build without publishing:
+
+```sh
+python3 tools/nspect-remediation/remediate.py \
+  --issue-file /tmp/nspect-issue.json --apply --output /tmp/nspect-result.json
+```
+
+For live operation, set `NSPECT_TRACKER_TOKEN` and `NSPECT_PUBLISH_TOKEN` in the
+environment, then pass `--issue <number> --apply --publish`. Set `GH_TOKEN` for
+`gh`'s Git credential helper as well. `--tracker <owner/repository>` and
+`--repository <owner/repository>` override repository selection. An offline
+snapshot can be published with `--skip-tracker-comment` when tracker writes are
+handled separately. Output JSON includes detailed validation diagnostics and
+should be kept private.
+
+Run the reproducible end-to-end example and regression suite:
+
+```sh
+python3 -m unittest discover -s tools/nspect-remediation -v
+```
+
+The integration example creates a local Go module proxy with vulnerable and fixed
+versions, nested modules, an already fixed module, a breaking update, and a
+preexisting build failure. It uses real `go mod tidy`, graph verification,
+`go build`, signed-off Git commits, and pushes to a temporary bare repository.
+A simulated GitHub API verifies that two full runs update one PR and one status
+comment, preserve human notes, and omit private tracker details from the PR.
+The test workflow runs this example on implementation PRs without credentials.
+
+For an opt-in live example before merging the implementation, put
+`Example finding: GHSA-...` (with a real advisory ID) on its own line in the
+implementation PR body and apply the `nspect-example` label. The test workflow
+then uses the PR's tool against a separate checkout of the default branch and
+publishes the real remediation result using repository credentials. This is
+restricted to same-repository PRs; fork code never receives the credentials.
+Removing the label prevents subsequent pushes from repeating the example.
