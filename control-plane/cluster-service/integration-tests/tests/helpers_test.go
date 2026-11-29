@@ -45,7 +45,10 @@ func createCluster(t *testing.T, client *openapi.APIClient, name, version string
 	require.NoError(t, err)
 	require.Equal(t, http.StatusCreated, resp.StatusCode)
 	t.Cleanup(func() {
-		_, _, _ = client.ClustersAPI.DeleteCluster(context.Background(), cluster.Uuid).Execute()
+		_, resp, err := client.ClustersAPI.DeleteCluster(context.Background(), cluster.Uuid).Execute()
+		if err != nil && (resp == nil || resp.StatusCode != http.StatusNotFound) {
+			t.Errorf("delete cluster %s during cleanup: %v", cluster.Uuid, err)
+		}
 	})
 	return cluster
 }

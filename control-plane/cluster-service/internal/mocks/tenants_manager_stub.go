@@ -13,6 +13,8 @@ import (
 	"net/http"
 	"strconv"
 	"time"
+
+	"github.com/dsx-ai-factory/run-ai/runai-common-packages/logging"
 )
 
 func StartTenantsManagerStub() (string, error) {
@@ -30,7 +32,7 @@ func StartTenantsManagerStub() (string, error) {
 		}
 		now := time.Now().UTC()
 		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(map[string]any{
+		err = json.NewEncoder(w).Encode(map[string]any{
 			"id":           id,
 			"uuid":         fmt.Sprintf("00000000-0000-0000-0000-%012d", id),
 			"name":         fmt.Sprintf("tenant-%d", id),
@@ -38,10 +40,17 @@ func StartTenantsManagerStub() (string, error) {
 			"status":       "Ready",
 			"createdAt":    now,
 			"updatedAt":    now,
-			"contractType": "Standard",
+			"contractType": "normal",
 		})
+		if err != nil {
+			logging.Errorf("tenants-manager stub failed to encode tenant %d: %v", id, err)
+		}
 	})
 
-	go func() { _ = http.Serve(listener, mux) }()
+	go func() {
+		if err := http.Serve(listener, mux); err != nil {
+			logging.Errorf("tenants-manager stub stopped serving: %v", err)
+		}
+	}()
 	return "http://" + listener.Addr().String(), nil
 }
