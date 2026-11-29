@@ -7,12 +7,12 @@ Use the Settings endpoints to retrieve settings and update a setting by its key.
 
 Settings are grouped by area:
 
-* **Clusters**
-* **Node pools**
-* **Org units**
-* **Authorization**
-* **Security**
-* **Workloads**
-* **Data volumes**
-* **Notifications**
-* **Branding**
+* **Clusters** - Enable GPU profiling metrics, which appear in the Nodes table and the Workload Metrics tab.
+* **Node pools** - Enable manual over quota for projects, and resource quota based on CPU resources.
+* **Org units** - Limit projects from exceeding the quota of their department.
+* **Authorization** - Enable scoped authorization.
+* **Security** - Set the automatic redirect to the SSO login page, the browser session idle timeout, and the URL users are redirected to after logging out.
+* **Workloads** - Enable policies, flexible workload submission, GPU resource optimization, AI application submission, and submission of supported workload types via YAML.
+* **Data volumes** - Enable the creation of data volumes to share data across scopes.
+* **Notifications** - Set the system notification message that is displayed to all users.
+* **Branding** - Upload the logo that is displayed in the platform interface.
