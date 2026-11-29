@@ -103,9 +103,9 @@ paths:
     x-internal: true
     $ref: "./resources/NodepoolsMinimalInternal.yaml"
 
-  /internal/clusters/{clusterUuid}/gpu-placement/match:
+  /internal/clusters/{clusterUuid}/nodes:
     x-internal: true
-    $ref: "./resources/internal/GpuPlacementMatch.yaml"
+    $ref: "./resources/internal/NodesInternal.yaml"
 
   /internal/clusters/{clusterUuid}/nodes/{nodeName}:
     x-internal: true

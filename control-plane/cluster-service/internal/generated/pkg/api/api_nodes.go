@@ -262,14 +262,14 @@ func (c *NodesAPIController) Routes() Routes {
 			),
 			////////////////////////////// RUNAI END (11.5) ///////////////////////////////
 		},
-		"MatchGpuPlacement": Route{
-			strings.ToUpper("Post"),
-			"/internal/clusters/{clusterUuid}/gpu-placement/match",
+		"GetNodesInternal": Route{
+			strings.ToUpper("Get"),
+			"/internal/clusters/{clusterUuid}/nodes",
 			////////////////////////////// RUNAI START (11.4) ///////////////////////////////
 			BuildHandlerChain(
 				func(next http.HandlerFunc) http.HandlerFunc {
 					////////////////////////////// RUNAI END (11.4) ///////////////////////////////
-					return c.MatchGpuPlacement
+					return c.GetNodesInternal
 					////////////////////////////// RUNAI START (11.5) ///////////////////////////////
 				},
 			),
@@ -875,41 +875,74 @@ func (c *NodesAPIController) SyncNumaNodes(w http.ResponseWriter, r *http.Reques
 
 }
 
-// MatchGpuPlacement - Check whether any node in the supplied pools matches the placement labels
-func (c *NodesAPIController) MatchGpuPlacement(w http.ResponseWriter, r *http.Request) {
+// GetNodesInternal - List nodes in a cluster
+func (c *NodesAPIController) GetNodesInternal(w http.ResponseWriter, r *http.Request) {
+	query, err := parseQuery(r.URL.RawQuery)
+	if err != nil {
+		c.errorHandler(w, r, &ParsingError{Err: err}, nil, nil)
+		return
+	}
 	clusterUuidParam := chi.URLParam(r, "clusterUuid")
 	if clusterUuidParam == "" {
 		c.errorHandler(w, r, &RequiredError{"clusterUuid"}, nil, nil)
 		return
 	}
-	var gpuPlacementMatchParam GpuPlacementMatch
-	//////////////////////////////////// RUNAI START (12) ///////////////////////////////////////////
-	// payloadBody is a per-request local slice, never a shared controller field,
-	// so concurrent requests on the singleton controller cannot race on it.
-	payloadBody, readError := io.ReadAll(r.Body)
-	if readError != nil {
-		// Handle the error
-		http.Error(w, "Failed to read request body", http.StatusServiceUnavailable)
-		return
+	var nodePoolIdsParam []string
+	if query.Has("nodePoolIds") {
+		nodePoolIdsParam = strings.Split(query.Get("nodePoolIds"), ",")
+		////////////////////////// RUNAI START (17) /////////////////////////////////
+		if len(nodePoolIdsParam) == 1 && nodePoolIdsParam[0] == "" {
+			nodePoolIdsParam = []string{}
+		}
+		////////////////////////// RUNAI END /////////////////////////////////
 	}
-	jsonReader := bytes.NewReader(payloadBody)
-	d := json.NewDecoder(jsonReader)
-	//d := json.NewDecoder(r.Body)
-	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
-	d.DisallowUnknownFields()
-	if err := d.Decode(&gpuPlacementMatchParam); err != nil {
-		c.errorHandler(w, r, &ParsingError{Err: err}, nil, payloadBody)
-		return
+	var labelKeyParam *string
+	if query.Has("labelKey") {
+		param := query.Get("labelKey")
+
+		labelKeyParam = &param
+	} else {
 	}
-	if err := AssertGpuPlacementMatchRequired(gpuPlacementMatchParam); err != nil {
-		c.errorHandler(w, r, err, nil, nil)
-		return
+	var labelValueParam *string
+	if query.Has("labelValue") {
+		param := query.Get("labelValue")
+
+		labelValueParam = &param
+	} else {
 	}
-	if err := AssertGpuPlacementMatchConstraints(gpuPlacementMatchParam); err != nil {
-		c.errorHandler(w, r, err, nil, nil)
-		return
+	var offsetParam int32
+	if query.Has("offset") {
+		param, err := parseNumericParameter[int32](
+			query.Get("offset"),
+			WithParse[int32](parseInt32),
+		)
+		if err != nil {
+			c.errorHandler(w, r, &ParsingError{Param: "offset", Err: err}, nil, nil)
+			return
+		}
+
+		offsetParam = param
+	} else {
 	}
-	result, err := c.service.MatchGpuPlacement(r.Context(), clusterUuidParam, gpuPlacementMatchParam)
+	var limitParam int32
+	if query.Has("limit") {
+		param, err := parseNumericParameter[int32](
+			query.Get("limit"),
+			WithParse[int32](parseInt32),
+			WithMinimum[int32](1),
+			WithMaximum[int32](500),
+		)
+		if err != nil {
+			c.errorHandler(w, r, &ParsingError{Param: "limit", Err: err}, nil, nil)
+			return
+		}
+
+		limitParam = param
+	} else {
+		var param int32 = 50
+		limitParam = param
+	}
+	result, err := c.service.GetNodesInternal(r.Context(), clusterUuidParam, nodePoolIdsParam, labelKeyParam, labelValueParam, offsetParam, limitParam)
 	// If an error occurred, encode the error with the status code
 	if err != nil {
 		c.errorHandler(w, r, err, &result, nil)

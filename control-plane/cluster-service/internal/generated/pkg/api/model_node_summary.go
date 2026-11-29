@@ -15,28 +15,30 @@ package api
 ////////////////////////// RUNAI START (18.1) ////////////////////////////
 import runaihttp "github.com/dsx-ai-factory/run-ai/runai-common-packages/runaihttp"
 
-var dummyGpuPlacementMatch = runaihttp.AssertPattern
+var dummyNodeSummary = runaihttp.AssertPattern
 
 ////////////////////////// RUNAI END ////////////////////////////
 
-type GpuPlacementMatch struct {
+type NodeSummary struct {
 
+	// The name of the node.
 	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
-	//NodePoolIds []string `json:"nodePoolIds"`
-	NodePoolIds []string `json:"nodePoolIds" gorm:"serializer:json; type:jsonb;not null;"`
+	//Name string `json:"name"`
+	Name string `json:"name" gorm:"not null;"`
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
 
+	// The NodePool id
 	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
-	//Labels map[string]string `json:"labels"`
-	Labels map[string]string `json:"labels" gorm:"serializer:json; type:jsonb;not null;"`
+	//NodePoolId string `json:"nodePoolId"`
+	NodePoolId string `json:"nodePoolId" gorm:"not null;"`
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
 }
 
-// AssertGpuPlacementMatchRequired checks if the required fields are not zero-ed
-func AssertGpuPlacementMatchRequired(obj GpuPlacementMatch) error {
+// AssertNodeSummaryRequired checks if the required fields are not zero-ed
+func AssertNodeSummaryRequired(obj NodeSummary) error {
 	elements := map[string]interface{}{
-		"nodePoolIds": obj.NodePoolIds,
-		"labels":      obj.Labels,
+		"name":       obj.Name,
+		"nodePoolId": obj.NodePoolId,
 	}
 	for name, el := range elements {
 		if isZero := IsZeroValue(el); isZero {
@@ -47,17 +49,14 @@ func AssertGpuPlacementMatchRequired(obj GpuPlacementMatch) error {
 	return nil
 }
 
-// AssertGpuPlacementMatchConstraints checks if the values respects the defined constraints
-func AssertGpuPlacementMatchConstraints(obj GpuPlacementMatch) error {
+// AssertNodeSummaryConstraints checks if the values respects the defined constraints
+func AssertNodeSummaryConstraints(obj NodeSummary) error {
 	//////////////////////// RUNAI START (18.2) //////////////////////////
 	//////////////////////// RUNAI END //////////////////////////
 	//////////////////////// RUNAI START (2.1) //////////////////////////
 
 	//////////////////////// RUNAI END //////////////////////////
 	//////////////////////// RUNAI START (18.2) //////////////////////////
-	if minPropertiesErr := runaihttp.AssertMinItems(obj.Labels, "Labels", 1); minPropertiesErr != nil {
-		return &ParsingError{Param: "Labels", Err: minPropertiesErr}
-	}
 	//////////////////////// RUNAI END //////////////////////////
 	//////////////////////// RUNAI START (2.1) //////////////////////////
 

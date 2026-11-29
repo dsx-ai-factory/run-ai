@@ -7,7 +7,6 @@ package dao
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"net/http"
 	"strings"
@@ -721,24 +720,24 @@ func readNodeLabelOptions(query orm.DB) ([]string, *api.Error) {
 	return options, nil
 }
 
-// Match the model labels used by pod affinity on one node, including busy nodes.
-func MatchGPUPlacement(ctx context.Context, tenantID int32, clusterID string, placement api.GpuPlacementMatch) (bool, *api.Error) {
-	if len(placement.NodePoolIds) == 0 || len(placement.Labels) == 0 {
-		return false, nil
+func ListClusterNodes(
+	ctx context.Context, tenantID int32, clusterID string, poolIDs []string, labelKey, labelValue *string, offset, limit int32,
+) ([]api.NodeSummary, *api.Error) {
+	query := runaidb.DB().WithContext(ctx).Table(models.NodeTable).
+		Select("node.name, pool.id::text AS node_pool_id").
+		Joins(`JOIN nodepools AS pool ON pool.tenant_id = node.tenant_id
+			AND pool.cluster_id::text = node.cluster_uuid AND pool.name = node.node_pool`).
+		Where("node.tenant_id = ? AND node.cluster_uuid = ?", tenantID, clusterID).
+		Where("pool.deleted_at IS NULL AND pool.phase IS DISTINCT FROM ?", api.NODEPOOLPHASE_DELETING)
+	if poolIDs != nil {
+		query = query.Where("pool.id::text = ANY(?)", pq.Array(poolIDs))
 	}
-	labels, err := json.Marshal(placement.Labels)
-	if err != nil {
-		return false, api.NewError(http.StatusBadRequest, "Invalid placement labels", err)
+	if labelKey != nil {
+		query = query.Where("node.labels ->> ?::text = ?", labelKey, labelValue)
 	}
-	const query = `SELECT EXISTS (
-      SELECT 1 FROM node n JOIN nodepools np
-        ON np.tenant_id = n.tenant_id AND np.cluster_id::text = n.cluster_uuid AND np.name = n.node_pool
-      WHERE n.tenant_id = ? AND n.cluster_uuid = ? AND np.deleted_at IS NULL AND np.phase IS DISTINCT FROM ?
-        AND np.id::text = ANY(?) AND n.labels::jsonb @> ?::jsonb
-    )`
-	var matches bool
-	if _, err := runaidb.DB().WithContext(ctx).Raw(query, tenantID, clusterID, api.NODEPOOLPHASE_DELETING, pq.Array(placement.NodePoolIds), string(labels)).Scan(&matches); err != nil {
-		return false, api.NewError(http.StatusInternalServerError, "Failed to check GPU placement", err)
+	nodes := []api.NodeSummary{}
+	if _, err := query.Order("node.name").Offset(int(offset)).Limit(int(limit)).Scan(&nodes); err != nil {
+		return nil, api.NewError(http.StatusInternalServerError, "Failed to list cluster nodes", err)
 	}
-	return matches, nil
+	return nodes, nil
 }

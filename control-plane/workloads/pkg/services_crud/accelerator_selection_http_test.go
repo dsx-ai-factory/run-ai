@@ -71,28 +71,26 @@ type placementLookup struct {
 	err         error
 }
 
-func (c *placementLookup) MatchGPUPlacement(_ context.Context, clusterID string, pools []string, labels map[string]string) (bool, error) {
-	c.selectors = append(c.selectors, labels)
+func (c *placementLookup) GetNodesInternal(
+	_ context.Context, clusterID string, pools []string, labelKey, labelValue string, offset, limit int32,
+) ([]clusterapi.NodeSummary, error) {
+	GinkgoHelper()
+	Expect(offset).To(BeZero())
+	Expect(limit).To(Equal(int32(1)))
+	c.selectors = append(c.selectors, map[string]string{labelKey: labelValue})
 	c.poolIDCalls = append(c.poolIDCalls, slices.Clone(pools))
 	if c.err != nil {
-		return false, c.err
+		return nil, c.err
 	}
-	if clusterID != c.clusterID || !slices.Contains(pools, "eligible") {
-		return false, nil
-	}
-	for _, node := range c.nodes {
-		matches := true
-		for key, value := range labels {
-			if node[key] != value {
-				matches = false
-				break
+	Expect(clusterID).To(Equal(c.clusterID))
+	if slices.Contains(pools, "eligible") {
+		for _, labels := range c.nodes {
+			if value, ok := labels[labelKey]; ok && value == labelValue {
+				return []clusterapi.NodeSummary{{Name: "worker-07", NodePoolId: "eligible"}}, nil
 			}
 		}
-		if matches {
-			return true, nil
-		}
 	}
-	return false, nil
+	return []clusterapi.NodeSummary{}, nil
 }
 
 var _ = Describe("GPU selection over the workload HTTP API", func() {
@@ -252,13 +250,14 @@ var _ = Describe("GPU selection over the workload HTTP API", func() {
 	)
 
 	DescribeTable("checks H100 in selected or default pools even when the project GPU limit is zero",
-		func(selected []string, expectWarning bool) {
+		func(selected, expectedPoolIDs []string, expectWarning bool) {
 			spec := map[string]any{"image": "ubuntu", "compute": map[string]int{"gpuDevicesRequest": 1}, "gpuType": "H100"}
 			if selected != nil {
 				spec["nodePools"] = selected
 			}
 			created := submit("trainings", "h100-placement", spec)
 			Expect(created.Spec.GetGpuType()).To(Equal("H100"))
+			Expect(inventory.poolIDCalls).To(Equal([][]string{expectedPoolIDs}))
 			wantPools := selected
 			if len(wantPools) == 0 {
 				wantPools = []string{"cpu", "h100"}
@@ -277,12 +276,25 @@ var _ = Describe("GPU selection over the workload HTTP API", func() {
 				Expect(created.Warnings).To(BeEmpty())
 			}
 		},
-		Entry("selected zero-limit H100 pool", []string{"h100"}, false),
-		Entry("H100 in the second selected pool", []string{"cpu", "h100"}, false),
-		Entry("omitted pools use both project defaults", []string(nil), false),
-		Entry("empty pools use both project defaults", []string{}, false),
-		Entry("H100 exists only outside the selected pool", []string{"cpu"}, true),
+		Entry("selected zero-limit H100 pool", []string{"h100"}, []string{"eligible"}, false),
+		Entry("H100 in the second selected pool", []string{"cpu", "h100"}, []string{"eligible", "other"}, false),
+		Entry("omitted pools use both project defaults", []string(nil), []string{"eligible", "other"}, false),
+		Entry("empty pools use both project defaults", []string{}, []string{"eligible", "other"}, false),
+		Entry("H100 exists only outside the selected pool", []string{"cpu"}, []string{"other"}, true),
 	)
+
+	It("skips inventory when no project default resolves to a pool ID", func() {
+		projectInfo, err := projects.GetProjectById(ctx, project.ProjectIdStr)
+		Expect(err).To(BeNil())
+		projectInfo.Resources = nil
+		projects.WithProject(project.ProjectIdStr, *projectInfo)
+		created := submit("trainings", "no-eligible-default", map[string]any{
+			"image": "ubuntu", "compute": map[string]int{"gpuDevicesRequest": 1}, "gpuType": "H100",
+		})
+		Expect(inventory.poolIDCalls).To(BeEmpty())
+		Expect(created.Warnings).To(HaveLen(1))
+		Expect(created.Warnings[0].Code).To(Equal(gpuTypeNotFound))
+	})
 
 	DescribeTable("scopes inventory to the submitting project's pool IDs",
 		func(requested []string, expectedCalls [][]string) {

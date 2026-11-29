@@ -1871,6 +1871,19 @@ export interface GetNodepoolsMinimalInternal200Response {
     'nodepools'?: Array<NodepoolMinimal>;
 }
 /**
+ * 
+ * @export
+ * @interface GetNodesInternal200Response
+ */
+export interface GetNodesInternal200Response {
+    /**
+     * 
+     * @type {Array<NodeSummary>}
+     * @memberof GetNodesInternal200Response
+     */
+    'nodes': Array<NodeSummary>;
+}
+/**
  * GET/PUT/PATCH Cluster Configuration Response
  * @export
  * @interface GetPutPatchClusterConfigResponse
@@ -1962,25 +1975,6 @@ export interface GpuInfo {
      * @memberof GpuInfo
      */
     'gpuMemoryBytes'?: number;
-}
-/**
- * 
- * @export
- * @interface GpuPlacementMatch
- */
-export interface GpuPlacementMatch {
-    /**
-     * 
-     * @type {Array<string>}
-     * @memberof GpuPlacementMatch
-     */
-    'nodePoolIds': Array<string>;
-    /**
-     * 
-     * @type {{ [key: string]: string; }}
-     * @memberof GpuPlacementMatch
-     */
-    'labels': { [key: string]: string; };
 }
 /**
  * Defines the placement strategy for GPU pods within the node pool.
@@ -3599,6 +3593,25 @@ export interface NodeStatusConditionDetails {
      * @memberof NodeStatusConditionDetails
      */
     'message'?: string;
+}
+/**
+ * 
+ * @export
+ * @interface NodeSummary
+ */
+export interface NodeSummary {
+    /**
+     * The name of the node.
+     * @type {string}
+     * @memberof NodeSummary
+     */
+    'name': string;
+    /**
+     * The NodePool id
+     * @type {string}
+     * @memberof NodeSummary
+     */
+    'nodePoolId': string;
 }
 /**
  * 
@@ -10237,6 +10250,69 @@ export const NodesApiAxiosParamCreator = function (configuration?: Configuration
             };
         },
         /**
+         * Returns nodes in active node pools for the current tenant and cluster, ordered by node name.
+         * @summary List nodes in a cluster
+         * @param {string} clusterUuid The Universally Unique Identifier (UUID) of the cluster.
+         * @param {Array<string>} [nodePoolIds] Comma-separated node pool IDs. Omit to list all pools in the cluster. An explicitly empty filter matches no nodes.
+         * @param {string} [labelKey] Exact node label key to match. Supply together with labelValue.
+         * @param {string} [labelValue] Exact, case-sensitive value of labelKey. An empty value matches nodes that carry the key with an empty value.
+         * @param {number} [offset] The offset of the first item returned in the collection.
+         * @param {number} [limit] The maximum number of entries to return.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getNodesInternal: async (clusterUuid: string, nodePoolIds?: Array<string>, labelKey?: string, labelValue?: string, offset?: number, limit?: number, options: AxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'clusterUuid' is not null or undefined
+            assertParamExists('getNodesInternal', 'clusterUuid', clusterUuid)
+            const localVarPath = `/internal/clusters/{clusterUuid}/nodes`
+                .replace(`{${"clusterUuid"}}`, encodeURIComponent(String(clusterUuid)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+            if (nodePoolIds) {
+                localVarQueryParameter['nodePoolIds'] = nodePoolIds.join(COLLECTION_FORMATS.csv);
+            }
+
+            if (labelKey !== undefined) {
+                localVarQueryParameter['labelKey'] = labelKey;
+            }
+
+            if (labelValue !== undefined) {
+                localVarQueryParameter['labelValue'] = labelValue;
+            }
+
+            if (offset !== undefined) {
+                localVarQueryParameter['offset'] = offset;
+            }
+
+            if (limit !== undefined) {
+                localVarQueryParameter['limit'] = limit;
+            }
+
+
+    
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
          * Retrieve a list of nodes from all the Kubernetes clusters of the tenant.
          * @summary Get a list of nodes.
          * @param {Array<string>} [filterBy] Filter results by a parameter. Use the format field-name operator value. Operators are &#x3D;&#x3D; Equals, !&#x3D; Not equals, &lt;&#x3D; Less than or equal, &gt;&#x3D; Greater than or equal, &#x3D;@ contains, !@ Does not contains, &#x3D;^ Starts with and &#x3D;$ Ends with. Dates are in ISO 8601 timestamp format and available for operators &#x3D;&#x3D;, !&#x3D;, &lt;&#x3D; and &gt;&#x3D;.
@@ -10294,50 +10370,6 @@ export const NodesApiAxiosParamCreator = function (configuration?: Configuration
             setSearchParams(localVarUrlObj, localVarQueryParameter);
             let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
             localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
-
-            return {
-                url: toPathString(localVarUrlObj),
-                options: localVarRequestOptions,
-            };
-        },
-        /**
-         * 
-         * @summary Check whether any node in the supplied pools matches the placement labels
-         * @param {string} clusterUuid The Universally Unique Identifier (UUID) of the cluster.
-         * @param {GpuPlacementMatch} gpuPlacementMatch 
-         * @param {*} [options] Override http request option.
-         * @throws {RequiredError}
-         */
-        matchGpuPlacement: async (clusterUuid: string, gpuPlacementMatch: GpuPlacementMatch, options: AxiosRequestConfig = {}): Promise<RequestArgs> => {
-            // verify required parameter 'clusterUuid' is not null or undefined
-            assertParamExists('matchGpuPlacement', 'clusterUuid', clusterUuid)
-            // verify required parameter 'gpuPlacementMatch' is not null or undefined
-            assertParamExists('matchGpuPlacement', 'gpuPlacementMatch', gpuPlacementMatch)
-            const localVarPath = `/internal/clusters/{clusterUuid}/gpu-placement/match`
-                .replace(`{${"clusterUuid"}}`, encodeURIComponent(String(clusterUuid)));
-            // use dummy base URL string because the URL constructor only accepts absolute URLs.
-            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
-            let baseOptions;
-            if (configuration) {
-                baseOptions = configuration.baseOptions;
-            }
-
-            const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
-            const localVarHeaderParameter = {} as any;
-            const localVarQueryParameter = {} as any;
-
-            // authentication bearerAuth required
-            // http bearer authentication required
-            await setBearerAuthToObject(localVarHeaderParameter, configuration)
-
-
-    
-            localVarHeaderParameter['Content-Type'] = 'application/json';
-
-            setSearchParams(localVarUrlObj, localVarQueryParameter);
-            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
-            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
-            localVarRequestOptions.data = serializeDataIfNeeded(gpuPlacementMatch, localVarRequestOptions, configuration)
 
             return {
                 url: toPathString(localVarUrlObj),
@@ -10610,6 +10642,22 @@ export const NodesApiFp = function(configuration?: Configuration) {
             return createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration);
         },
         /**
+         * Returns nodes in active node pools for the current tenant and cluster, ordered by node name.
+         * @summary List nodes in a cluster
+         * @param {string} clusterUuid The Universally Unique Identifier (UUID) of the cluster.
+         * @param {Array<string>} [nodePoolIds] Comma-separated node pool IDs. Omit to list all pools in the cluster. An explicitly empty filter matches no nodes.
+         * @param {string} [labelKey] Exact node label key to match. Supply together with labelValue.
+         * @param {string} [labelValue] Exact, case-sensitive value of labelKey. An empty value matches nodes that carry the key with an empty value.
+         * @param {number} [offset] The offset of the first item returned in the collection.
+         * @param {number} [limit] The maximum number of entries to return.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async getNodesInternal(clusterUuid: string, nodePoolIds?: Array<string>, labelKey?: string, labelValue?: string, offset?: number, limit?: number, options?: AxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<GetNodesInternal200Response>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.getNodesInternal(clusterUuid, nodePoolIds, labelKey, labelValue, offset, limit, options);
+            return createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration);
+        },
+        /**
          * Retrieve a list of nodes from all the Kubernetes clusters of the tenant.
          * @summary Get a list of nodes.
          * @param {Array<string>} [filterBy] Filter results by a parameter. Use the format field-name operator value. Operators are &#x3D;&#x3D; Equals, !&#x3D; Not equals, &lt;&#x3D; Less than or equal, &gt;&#x3D; Greater than or equal, &#x3D;@ contains, !@ Does not contains, &#x3D;^ Starts with and &#x3D;$ Ends with. Dates are in ISO 8601 timestamp format and available for operators &#x3D;&#x3D;, !&#x3D;, &lt;&#x3D; and &gt;&#x3D;.
@@ -10623,18 +10671,6 @@ export const NodesApiFp = function(configuration?: Configuration) {
          */
         async getTenantNodes(filterBy?: Array<string>, sortBy?: NodeFilterSortFields, sortOrder?: 'asc' | 'desc', offset?: number, limit?: number, search?: string, options?: AxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<Nodes>> {
             const localVarAxiosArgs = await localVarAxiosParamCreator.getTenantNodes(filterBy, sortBy, sortOrder, offset, limit, search, options);
-            return createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration);
-        },
-        /**
-         * 
-         * @summary Check whether any node in the supplied pools matches the placement labels
-         * @param {string} clusterUuid The Universally Unique Identifier (UUID) of the cluster.
-         * @param {GpuPlacementMatch} gpuPlacementMatch 
-         * @param {*} [options] Override http request option.
-         * @throws {RequiredError}
-         */
-        async matchGpuPlacement(clusterUuid: string, gpuPlacementMatch: GpuPlacementMatch, options?: AxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<boolean>> {
-            const localVarAxiosArgs = await localVarAxiosParamCreator.matchGpuPlacement(clusterUuid, gpuPlacementMatch, options);
             return createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration);
         },
         /**
@@ -10795,6 +10831,21 @@ export const NodesApiFactory = function (configuration?: Configuration, basePath
             return localVarFp.getNodeTelemetry(telemetryType, clusterId, nodepoolName, groupBy, tenantId, options).then((request) => request(axios, basePath));
         },
         /**
+         * Returns nodes in active node pools for the current tenant and cluster, ordered by node name.
+         * @summary List nodes in a cluster
+         * @param {string} clusterUuid The Universally Unique Identifier (UUID) of the cluster.
+         * @param {Array<string>} [nodePoolIds] Comma-separated node pool IDs. Omit to list all pools in the cluster. An explicitly empty filter matches no nodes.
+         * @param {string} [labelKey] Exact node label key to match. Supply together with labelValue.
+         * @param {string} [labelValue] Exact, case-sensitive value of labelKey. An empty value matches nodes that carry the key with an empty value.
+         * @param {number} [offset] The offset of the first item returned in the collection.
+         * @param {number} [limit] The maximum number of entries to return.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getNodesInternal(clusterUuid: string, nodePoolIds?: Array<string>, labelKey?: string, labelValue?: string, offset?: number, limit?: number, options?: any): AxiosPromise<GetNodesInternal200Response> {
+            return localVarFp.getNodesInternal(clusterUuid, nodePoolIds, labelKey, labelValue, offset, limit, options).then((request) => request(axios, basePath));
+        },
+        /**
          * Retrieve a list of nodes from all the Kubernetes clusters of the tenant.
          * @summary Get a list of nodes.
          * @param {Array<string>} [filterBy] Filter results by a parameter. Use the format field-name operator value. Operators are &#x3D;&#x3D; Equals, !&#x3D; Not equals, &lt;&#x3D; Less than or equal, &gt;&#x3D; Greater than or equal, &#x3D;@ contains, !@ Does not contains, &#x3D;^ Starts with and &#x3D;$ Ends with. Dates are in ISO 8601 timestamp format and available for operators &#x3D;&#x3D;, !&#x3D;, &lt;&#x3D; and &gt;&#x3D;.
@@ -10808,17 +10859,6 @@ export const NodesApiFactory = function (configuration?: Configuration, basePath
          */
         getTenantNodes(filterBy?: Array<string>, sortBy?: NodeFilterSortFields, sortOrder?: 'asc' | 'desc', offset?: number, limit?: number, search?: string, options?: any): AxiosPromise<Nodes> {
             return localVarFp.getTenantNodes(filterBy, sortBy, sortOrder, offset, limit, search, options).then((request) => request(axios, basePath));
-        },
-        /**
-         * 
-         * @summary Check whether any node in the supplied pools matches the placement labels
-         * @param {string} clusterUuid The Universally Unique Identifier (UUID) of the cluster.
-         * @param {GpuPlacementMatch} gpuPlacementMatch 
-         * @param {*} [options] Override http request option.
-         * @throws {RequiredError}
-         */
-        matchGpuPlacement(clusterUuid: string, gpuPlacementMatch: GpuPlacementMatch, options?: any): AxiosPromise<boolean> {
-            return localVarFp.matchGpuPlacement(clusterUuid, gpuPlacementMatch, options).then((request) => request(axios, basePath));
         },
         /**
          * Use to sync the nodes in the cluster
@@ -10993,6 +11033,23 @@ export class NodesApi extends BaseAPI {
     }
 
     /**
+     * Returns nodes in active node pools for the current tenant and cluster, ordered by node name.
+     * @summary List nodes in a cluster
+     * @param {string} clusterUuid The Universally Unique Identifier (UUID) of the cluster.
+     * @param {Array<string>} [nodePoolIds] Comma-separated node pool IDs. Omit to list all pools in the cluster. An explicitly empty filter matches no nodes.
+     * @param {string} [labelKey] Exact node label key to match. Supply together with labelValue.
+     * @param {string} [labelValue] Exact, case-sensitive value of labelKey. An empty value matches nodes that carry the key with an empty value.
+     * @param {number} [offset] The offset of the first item returned in the collection.
+     * @param {number} [limit] The maximum number of entries to return.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     * @memberof NodesApi
+     */
+    public getNodesInternal(clusterUuid: string, nodePoolIds?: Array<string>, labelKey?: string, labelValue?: string, offset?: number, limit?: number, options?: AxiosRequestConfig) {
+        return NodesApiFp(this.configuration).getNodesInternal(clusterUuid, nodePoolIds, labelKey, labelValue, offset, limit, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
      * Retrieve a list of nodes from all the Kubernetes clusters of the tenant.
      * @summary Get a list of nodes.
      * @param {Array<string>} [filterBy] Filter results by a parameter. Use the format field-name operator value. Operators are &#x3D;&#x3D; Equals, !&#x3D; Not equals, &lt;&#x3D; Less than or equal, &gt;&#x3D; Greater than or equal, &#x3D;@ contains, !@ Does not contains, &#x3D;^ Starts with and &#x3D;$ Ends with. Dates are in ISO 8601 timestamp format and available for operators &#x3D;&#x3D;, !&#x3D;, &lt;&#x3D; and &gt;&#x3D;.
@@ -11007,19 +11064,6 @@ export class NodesApi extends BaseAPI {
      */
     public getTenantNodes(filterBy?: Array<string>, sortBy?: NodeFilterSortFields, sortOrder?: 'asc' | 'desc', offset?: number, limit?: number, search?: string, options?: AxiosRequestConfig) {
         return NodesApiFp(this.configuration).getTenantNodes(filterBy, sortBy, sortOrder, offset, limit, search, options).then((request) => request(this.axios, this.basePath));
-    }
-
-    /**
-     * 
-     * @summary Check whether any node in the supplied pools matches the placement labels
-     * @param {string} clusterUuid The Universally Unique Identifier (UUID) of the cluster.
-     * @param {GpuPlacementMatch} gpuPlacementMatch 
-     * @param {*} [options] Override http request option.
-     * @throws {RequiredError}
-     * @memberof NodesApi
-     */
-    public matchGpuPlacement(clusterUuid: string, gpuPlacementMatch: GpuPlacementMatch, options?: AxiosRequestConfig) {
-        return NodesApiFp(this.configuration).matchGpuPlacement(clusterUuid, gpuPlacementMatch, options).then((request) => request(this.axios, this.basePath));
     }
 
     /**

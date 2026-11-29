@@ -237,6 +237,8 @@ func (smc *SimpleMock) WithNodeNetworkTopologyLabelValues(clusterUuid string, no
 	return smc
 }
 
-func (smc *SimpleMock) MatchGPUPlacement(ctx context.Context, clusterID string, poolIDs []string, labels map[string]string) (bool, error) {
-	return false, nil
+func (smc *SimpleMock) GetNodesInternal(
+	ctx context.Context, clusterID string, poolIDs []string, labelKey, labelValue string, offset, limit int32,
+) ([]openapi.NodeSummary, error) {
+	return []openapi.NodeSummary{}, nil
 }

@@ -94,7 +94,6 @@ func resolveWorkloadAccelerators(
 		if validationErr != nil {
 			return nil, workloadsApi.NewSubmissionErrorV2(http.StatusBadRequest, role.field+"."+validationErr.Message)
 		}
-		labels := map[string]string{requirement.Key: model}
 		warning := workloadsApi.SubmissionWarning{
 			Field: role.field + ".gpuType", Code: gpuTypeNotFound,
 			Message: fmt.Sprintf("No node with label %s=%s was found in the selected project pools.", requirement.Key, model),
@@ -104,11 +103,11 @@ func resolveWorkloadAccelerators(
 			warning.Code = gpuInventoryUnavailable
 			warning.Message = unavailableInventoryMessage
 		} else if pools := resolveProjectNodePoolIDs(project, role.pools); len(pools) > 0 {
-			matches, err := clusterservice.Get().MatchGPUPlacement(ctx, clusterID, pools, labels)
+			nodes, err := clusterservice.Get().GetNodesInternal(ctx, clusterID, pools, requirement.Key, model, 0, 1)
 			if err != nil {
 				warning.Code = gpuInventoryUnavailable
 				warning.Message = unavailableInventoryMessage
-			} else if matches {
+			} else if len(nodes) > 0 {
 				continue
 			}
 		}

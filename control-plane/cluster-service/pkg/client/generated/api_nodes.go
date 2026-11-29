@@ -162,6 +162,21 @@ type NodesAPI interface {
 	GetNodeTelemetryExecute(r ApiGetNodeTelemetryRequest) (*TelemetryResponse, *http.Response, error)
 
 	/*
+		GetNodesInternal List nodes in a cluster
+
+		Returns nodes in active node pools for the current tenant and cluster, ordered by node name.
+
+		@param ctx context.Context - for authentication, logging, cancellation, deadlines, tracing, etc. Passed from http.Request or context.Background().
+		@param clusterUuid The Universally Unique Identifier (UUID) of the cluster.
+		@return ApiGetNodesInternalRequest
+	*/
+	GetNodesInternal(ctx context.Context, clusterUuid string) ApiGetNodesInternalRequest
+
+	// GetNodesInternalExecute executes the request
+	//  @return GetNodesInternal200Response
+	GetNodesInternalExecute(r ApiGetNodesInternalRequest) (*GetNodesInternal200Response, *http.Response, error)
+
+	/*
 		GetTenantNodes Get a list of nodes.
 
 		Retrieve a list of nodes from all the Kubernetes clusters of the tenant.
@@ -174,19 +189,6 @@ type NodesAPI interface {
 	// GetTenantNodesExecute executes the request
 	//  @return Nodes
 	GetTenantNodesExecute(r ApiGetTenantNodesRequest) (*Nodes, *http.Response, error)
-
-	/*
-		MatchGpuPlacement Check whether any node in the supplied pools matches the placement labels
-
-		@param ctx context.Context - for authentication, logging, cancellation, deadlines, tracing, etc. Passed from http.Request or context.Background().
-		@param clusterUuid The Universally Unique Identifier (UUID) of the cluster.
-		@return ApiMatchGpuPlacementRequest
-	*/
-	MatchGpuPlacement(ctx context.Context, clusterUuid string) ApiMatchGpuPlacementRequest
-
-	// MatchGpuPlacementExecute executes the request
-	//  @return bool
-	MatchGpuPlacementExecute(r ApiMatchGpuPlacementRequest) (bool, *http.Response, error)
 
 	/*
 		SyncNodes Sync the nodes in the cluster.
@@ -1896,6 +1898,188 @@ func (a *NodesAPIService) GetNodeTelemetryExecute(r ApiGetNodeTelemetryRequest) 
 	return localVarReturnValue, localVarHTTPResponse, nil
 }
 
+type ApiGetNodesInternalRequest struct {
+	ctx         context.Context
+	ApiService  NodesAPI
+	clusterUuid string
+	nodePoolIds *[]string
+	labelKey    *string
+	labelValue  *string
+	offset      *int32
+	limit       *int32
+}
+
+// Comma-separated node pool IDs. Omit to list all pools in the cluster. An explicitly empty filter matches no nodes.
+func (r ApiGetNodesInternalRequest) NodePoolIds(nodePoolIds []string) ApiGetNodesInternalRequest {
+	r.nodePoolIds = &nodePoolIds
+	return r
+}
+
+// Exact node label key to match. Supply together with labelValue.
+func (r ApiGetNodesInternalRequest) LabelKey(labelKey string) ApiGetNodesInternalRequest {
+	r.labelKey = &labelKey
+	return r
+}
+
+// Exact, case-sensitive value of labelKey. An empty value matches nodes that carry the key with an empty value.
+func (r ApiGetNodesInternalRequest) LabelValue(labelValue string) ApiGetNodesInternalRequest {
+	r.labelValue = &labelValue
+	return r
+}
+
+// The offset of the first item returned in the collection.
+func (r ApiGetNodesInternalRequest) Offset(offset int32) ApiGetNodesInternalRequest {
+	r.offset = &offset
+	return r
+}
+
+// The maximum number of entries to return.
+func (r ApiGetNodesInternalRequest) Limit(limit int32) ApiGetNodesInternalRequest {
+	r.limit = &limit
+	return r
+}
+
+func (r ApiGetNodesInternalRequest) Execute() (*GetNodesInternal200Response, *http.Response, error) {
+	return r.ApiService.GetNodesInternalExecute(r)
+}
+
+/*
+GetNodesInternal List nodes in a cluster
+
+Returns nodes in active node pools for the current tenant and cluster, ordered by node name.
+
+	@param ctx context.Context - for authentication, logging, cancellation, deadlines, tracing, etc. Passed from http.Request or context.Background().
+	@param clusterUuid The Universally Unique Identifier (UUID) of the cluster.
+	@return ApiGetNodesInternalRequest
+*/
+func (a *NodesAPIService) GetNodesInternal(ctx context.Context, clusterUuid string) ApiGetNodesInternalRequest {
+	return ApiGetNodesInternalRequest{
+		ApiService:  a,
+		ctx:         ctx,
+		clusterUuid: clusterUuid,
+	}
+}
+
+// Execute executes the request
+//  @return GetNodesInternal200Response
+///////// RUNAI (remove isResponseFile filter on pointer)//////////
+func (a *NodesAPIService) GetNodesInternalExecute(r ApiGetNodesInternalRequest) (*GetNodesInternal200Response, *http.Response, error) {
+	var (
+		localVarHTTPMethod  = http.MethodGet
+		localVarPostBody    interface{}
+		formFiles           []formFile
+		localVarReturnValue *GetNodesInternal200Response
+	)
+	///////////////////////////
+
+	localBasePath, err := a.client.cfg.ServerURLWithContext(r.ctx, "NodesAPIService.GetNodesInternal")
+	if err != nil {
+		return localVarReturnValue, nil, &GenericOpenAPIError{error: err.Error()}
+	}
+
+	localVarPath := localBasePath + "/internal/clusters/{clusterUuid}/nodes"
+	localVarPath = strings.Replace(localVarPath, "{"+"clusterUuid"+"}", url.PathEscape(parameterValueToString(r.clusterUuid, "clusterUuid")), -1)
+
+	localVarHeaderParams := make(map[string]string)
+	localVarQueryParams := url.Values{}
+	localVarFormParams := url.Values{}
+	if strlen(r.clusterUuid) < 1 {
+		return localVarReturnValue, nil, reportError("clusterUuid must have at least 1 elements")
+	}
+
+	if r.nodePoolIds != nil {
+		parameterAddToHeaderOrQuery(localVarQueryParams, "nodePoolIds", r.nodePoolIds, "form", "csv")
+	}
+	if r.labelKey != nil {
+		parameterAddToHeaderOrQuery(localVarQueryParams, "labelKey", r.labelKey, "form", "")
+	}
+	if r.labelValue != nil {
+		parameterAddToHeaderOrQuery(localVarQueryParams, "labelValue", r.labelValue, "form", "")
+	}
+	if r.offset != nil {
+		parameterAddToHeaderOrQuery(localVarQueryParams, "offset", r.offset, "form", "")
+	}
+	if r.limit != nil {
+		parameterAddToHeaderOrQuery(localVarQueryParams, "limit", r.limit, "form", "")
+	} else {
+		var defaultValue int32 = 50
+		r.limit = &defaultValue
+	}
+	// to determine the Content-Type header
+	localVarHTTPContentTypes := []string{}
+
+	// set Content-Type header
+	localVarHTTPContentType := selectHeaderContentType(localVarHTTPContentTypes)
+	if localVarHTTPContentType != "" {
+		localVarHeaderParams["Content-Type"] = localVarHTTPContentType
+	}
+
+	// to determine the Accept header
+	localVarHTTPHeaderAccepts := []string{"application/json"}
+
+	// set Accept header
+	localVarHTTPHeaderAccept := selectHeaderAccept(localVarHTTPHeaderAccepts)
+	if localVarHTTPHeaderAccept != "" {
+		localVarHeaderParams["Accept"] = localVarHTTPHeaderAccept
+	}
+	req, err := a.client.prepareRequest(r.ctx, localVarPath, localVarHTTPMethod, localVarPostBody, localVarHeaderParams, localVarQueryParams, localVarFormParams, formFiles)
+	if err != nil {
+		return localVarReturnValue, nil, err
+	}
+
+	localVarHTTPResponse, err := a.client.callAPI(req)
+	if err != nil || localVarHTTPResponse == nil {
+		return localVarReturnValue, localVarHTTPResponse, err
+	}
+
+	localVarBody, err := io.ReadAll(localVarHTTPResponse.Body)
+	localVarHTTPResponse.Body.Close()
+	localVarHTTPResponse.Body = io.NopCloser(bytes.NewBuffer(localVarBody))
+	if err != nil {
+		return localVarReturnValue, localVarHTTPResponse, err
+	}
+
+	if localVarHTTPResponse.StatusCode >= 300 {
+		newErr := &GenericOpenAPIError{
+			body:  localVarBody,
+			error: localVarHTTPResponse.Status,
+		}
+		if localVarHTTPResponse.StatusCode == 400 {
+			var v Error
+			err = a.client.decode(&v, localVarBody, localVarHTTPResponse.Header.Get("Content-Type"))
+			if err != nil {
+				newErr.error = err.Error()
+				return localVarReturnValue, localVarHTTPResponse, newErr
+			}
+			newErr.error = formatErrorMessage(localVarHTTPResponse.Status, &v)
+			newErr.model = v
+			return localVarReturnValue, localVarHTTPResponse, newErr
+		}
+		if localVarHTTPResponse.StatusCode == 500 {
+			var v Error
+			err = a.client.decode(&v, localVarBody, localVarHTTPResponse.Header.Get("Content-Type"))
+			if err != nil {
+				newErr.error = err.Error()
+				return localVarReturnValue, localVarHTTPResponse, newErr
+			}
+			newErr.error = formatErrorMessage(localVarHTTPResponse.Status, &v)
+			newErr.model = v
+		}
+		return localVarReturnValue, localVarHTTPResponse, newErr
+	}
+
+	err = a.client.decode(&localVarReturnValue, localVarBody, localVarHTTPResponse.Header.Get("Content-Type"))
+	if err != nil {
+		newErr := &GenericOpenAPIError{
+			body:  localVarBody,
+			error: err.Error(),
+		}
+		return localVarReturnValue, localVarHTTPResponse, newErr
+	}
+
+	return localVarReturnValue, localVarHTTPResponse, nil
+}
+
 type ApiGetTenantNodesRequest struct {
 	ctx        context.Context
 	ApiService NodesAPI
@@ -2093,144 +2277,6 @@ func (a *NodesAPIService) GetTenantNodesExecute(r ApiGetTenantNodesRequest) (*No
 			return localVarReturnValue, localVarHTTPResponse, newErr
 		}
 		if localVarHTTPResponse.StatusCode == 503 {
-			var v Error
-			err = a.client.decode(&v, localVarBody, localVarHTTPResponse.Header.Get("Content-Type"))
-			if err != nil {
-				newErr.error = err.Error()
-				return localVarReturnValue, localVarHTTPResponse, newErr
-			}
-			newErr.error = formatErrorMessage(localVarHTTPResponse.Status, &v)
-			newErr.model = v
-		}
-		return localVarReturnValue, localVarHTTPResponse, newErr
-	}
-
-	err = a.client.decode(&localVarReturnValue, localVarBody, localVarHTTPResponse.Header.Get("Content-Type"))
-	if err != nil {
-		newErr := &GenericOpenAPIError{
-			body:  localVarBody,
-			error: err.Error(),
-		}
-		return localVarReturnValue, localVarHTTPResponse, newErr
-	}
-
-	return localVarReturnValue, localVarHTTPResponse, nil
-}
-
-type ApiMatchGpuPlacementRequest struct {
-	ctx               context.Context
-	ApiService        NodesAPI
-	clusterUuid       string
-	gpuPlacementMatch *GpuPlacementMatch
-}
-
-func (r ApiMatchGpuPlacementRequest) GpuPlacementMatch(gpuPlacementMatch GpuPlacementMatch) ApiMatchGpuPlacementRequest {
-	r.gpuPlacementMatch = &gpuPlacementMatch
-	return r
-}
-
-func (r ApiMatchGpuPlacementRequest) Execute() (bool, *http.Response, error) {
-	return r.ApiService.MatchGpuPlacementExecute(r)
-}
-
-/*
-MatchGpuPlacement Check whether any node in the supplied pools matches the placement labels
-
-	@param ctx context.Context - for authentication, logging, cancellation, deadlines, tracing, etc. Passed from http.Request or context.Background().
-	@param clusterUuid The Universally Unique Identifier (UUID) of the cluster.
-	@return ApiMatchGpuPlacementRequest
-*/
-func (a *NodesAPIService) MatchGpuPlacement(ctx context.Context, clusterUuid string) ApiMatchGpuPlacementRequest {
-	return ApiMatchGpuPlacementRequest{
-		ApiService:  a,
-		ctx:         ctx,
-		clusterUuid: clusterUuid,
-	}
-}
-
-// Execute executes the request
-//  @return bool
-///////// RUNAI (remove isResponseFile filter on pointer)//////////
-func (a *NodesAPIService) MatchGpuPlacementExecute(r ApiMatchGpuPlacementRequest) (bool, *http.Response, error) {
-	var (
-		localVarHTTPMethod  = http.MethodPost
-		localVarPostBody    interface{}
-		formFiles           []formFile
-		localVarReturnValue bool
-	)
-	///////////////////////////
-
-	localBasePath, err := a.client.cfg.ServerURLWithContext(r.ctx, "NodesAPIService.MatchGpuPlacement")
-	if err != nil {
-		return localVarReturnValue, nil, &GenericOpenAPIError{error: err.Error()}
-	}
-
-	localVarPath := localBasePath + "/internal/clusters/{clusterUuid}/gpu-placement/match"
-	localVarPath = strings.Replace(localVarPath, "{"+"clusterUuid"+"}", url.PathEscape(parameterValueToString(r.clusterUuid, "clusterUuid")), -1)
-
-	localVarHeaderParams := make(map[string]string)
-	localVarQueryParams := url.Values{}
-	localVarFormParams := url.Values{}
-	if strlen(r.clusterUuid) < 1 {
-		return localVarReturnValue, nil, reportError("clusterUuid must have at least 1 elements")
-	}
-	if r.gpuPlacementMatch == nil {
-		return localVarReturnValue, nil, reportError("gpuPlacementMatch is required and must be specified")
-	}
-
-	// to determine the Content-Type header
-	localVarHTTPContentTypes := []string{"application/json"}
-
-	// set Content-Type header
-	localVarHTTPContentType := selectHeaderContentType(localVarHTTPContentTypes)
-	if localVarHTTPContentType != "" {
-		localVarHeaderParams["Content-Type"] = localVarHTTPContentType
-	}
-
-	// to determine the Accept header
-	localVarHTTPHeaderAccepts := []string{"application/json"}
-
-	// set Accept header
-	localVarHTTPHeaderAccept := selectHeaderAccept(localVarHTTPHeaderAccepts)
-	if localVarHTTPHeaderAccept != "" {
-		localVarHeaderParams["Accept"] = localVarHTTPHeaderAccept
-	}
-	// body params
-	localVarPostBody = r.gpuPlacementMatch
-	req, err := a.client.prepareRequest(r.ctx, localVarPath, localVarHTTPMethod, localVarPostBody, localVarHeaderParams, localVarQueryParams, localVarFormParams, formFiles)
-	if err != nil {
-		return localVarReturnValue, nil, err
-	}
-
-	localVarHTTPResponse, err := a.client.callAPI(req)
-	if err != nil || localVarHTTPResponse == nil {
-		return localVarReturnValue, localVarHTTPResponse, err
-	}
-
-	localVarBody, err := io.ReadAll(localVarHTTPResponse.Body)
-	localVarHTTPResponse.Body.Close()
-	localVarHTTPResponse.Body = io.NopCloser(bytes.NewBuffer(localVarBody))
-	if err != nil {
-		return localVarReturnValue, localVarHTTPResponse, err
-	}
-
-	if localVarHTTPResponse.StatusCode >= 300 {
-		newErr := &GenericOpenAPIError{
-			body:  localVarBody,
-			error: localVarHTTPResponse.Status,
-		}
-		if localVarHTTPResponse.StatusCode == 400 {
-			var v Error
-			err = a.client.decode(&v, localVarBody, localVarHTTPResponse.Header.Get("Content-Type"))
-			if err != nil {
-				newErr.error = err.Error()
-				return localVarReturnValue, localVarHTTPResponse, newErr
-			}
-			newErr.error = formatErrorMessage(localVarHTTPResponse.Status, &v)
-			newErr.model = v
-			return localVarReturnValue, localVarHTTPResponse, newErr
-		}
-		if localVarHTTPResponse.StatusCode == 500 {
 			var v Error
 			err = a.client.decode(&v, localVarBody, localVarHTTPResponse.Header.Get("Content-Type"))
 			if err != nil {
