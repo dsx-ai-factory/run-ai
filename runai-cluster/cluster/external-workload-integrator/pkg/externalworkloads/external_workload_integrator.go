@@ -51,6 +51,12 @@ type GetOriginalWorkloadNameUidHandler interface {
 	GetOriginalWorkloadNameUid(object client.Object) (types.UID, string, error)
 }
 
+type OwnedWorkloadHandler interface {
+	// IsWorkloadAsWell - some owned objects are workloads of their own as well, besides being part of their top
+	// owner's workload. for example - each pod of a workflow is an attempt of a task, with its own status.
+	IsWorkloadAsWell(object client.Object) bool
+}
+
 type AdditionalObjectHandler interface {
 	// AdditionalHandler - some types require additional handling of the object itself - regardless of the external-workload
 	AdditionalHandler(ctx context.Context, object client.Object, topOwner *metav1.PartialObjectMetadata,

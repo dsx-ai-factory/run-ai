@@ -245,25 +245,25 @@ func (h *ExternalWorkloadHandler) HandleWorkloadAddUpdateEvent(ctx context.Conte
 	}
 
 	err := h.handleOwnedObject(ctx, object, addedResource)
-	// A workflow pod is handled twice. As an owned object it stays a child of its Workflow's ExternalWorkload, so the
-	// workflow keeps its pods and status. As a top-owned object it gets an ExternalWorkload of its own, the task
-	// attempt's row in the grid. The second handling runs even if the first failed, and both errors are returned, so
-	// the event is retried.
-	if isWorkflowPod(object, gvk) {
-		if attemptErr := h.handleTopOwnedObject(ctx, object, addedResource); attemptErr != nil {
-			err = multierror.Append(err, attemptErr)
+	// An owned object that is a workload as well is handled twice. As an owned object it stays a child of its top
+	// owner's ExternalWorkload, so the top owner keeps it in its status. As a top-owned object it gets an
+	// ExternalWorkload of its own, e.g. a workflow task attempt's row in the grid. The second handling runs even if the
+	// first failed, and both errors are returned, so the event is retried.
+	if h.isWorkloadAsWell(object, gvk) {
+		if workloadErr := h.handleTopOwnedObject(ctx, object, addedResource); workloadErr != nil {
+			err = multierror.Append(err, workloadErr)
 		}
 	}
 	return err
 }
 
-// isWorkflowPod reports whether the object is a pod of a Run:ai workflow. Such a pod is an attempt of a
-// task, with its own status: it stays part of the workflow's workload, and is also a workload of its own.
-func isWorkflowPod(object client.Object, gvk schema.GroupVersionKind) bool {
-	if gvk.Group != "" || gvk.Kind != "Pod" {
+func (h *ExternalWorkloadHandler) isWorkloadAsWell(object client.Object, gvk schema.GroupVersionKind) bool {
+	gvkHandler, found := h.supportedGVKsHandlers[gvk]
+	if !found {
 		return false
 	}
-	return object.GetLabels()[constants.WorkflowLabelKey] != ""
+	ownedWorkloadHandler, ok := gvkHandler.(OwnedWorkloadHandler)
+	return ok && ownedWorkloadHandler.IsWorkloadAsWell(object)
 }
 
 func (h *ExternalWorkloadHandler) createChildId(object client.Object) *v1alpha1.ChildId {

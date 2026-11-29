@@ -42,6 +42,16 @@ func (h *ArgoWorkflowTopOwnerHandler) GetObject(ctx context.Context, name, names
 	})
 }
 
+// ShouldTriggerTopOwnerHandlerAsWell - since we look at pods to calculate the requested pods and resources of the
+// workflow, in case of a pod event, we need to trigger the workflow handler as well
+func (h *ArgoWorkflowTopOwnerHandler) ShouldTriggerTopOwnerHandlerAsWell(triggeredOwnedObject client.Object) bool {
+	switch triggeredOwnedObject.(type) {
+	case *corev1.Pod:
+		return true
+	}
+	return false
+}
+
 func (h *ArgoWorkflowTopOwnerHandler) Parse(ctx context.Context, object client.Object,
 	externalWorkload *v1alpha1.ExternalWorkload) error {
 	marshaled, err := json.Marshal(object)
