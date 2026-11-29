@@ -1,4 +1,6 @@
-Use these endpoints to retrieve data about workload pods from your NVIDIA Run:ai platform. You can list and count pods, and retrieve the pods of a specific workload or inference revision.
+A workload runs in one or more pods. The Pods endpoints retrieve data about the workload pods of your NVIDIA Run:ai platform.
+
+Use the Pods endpoints to list and count pods, and to retrieve the pods of a specific workload or inference revision.
 
 ## Pod Metrics
 

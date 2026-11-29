@@ -1,8 +1,6 @@
-Projects implement resource allocation policies and create segregation between
-different initiatives. It can represent a team, an individual, or an initiative that
-shares resources or has a specific resources budget (quota).
-See [Projects](/run-ai/self-hosted/documentation/platform-management/manage-ai-initiatives/organization/projects)
-for more information.
+Projects implement resource allocation policies and create segregation between different initiatives. A Project can represent a team, an individual, or an initiative that shares resources or has a specific resources budget (quota).
+A Project can have its own GPU and CPU quotas, scheduling rules, and permissions, and can be grouped under a Department. Projects are manifested as Kubernetes namespaces.
+For further information see, [Projects](/run-ai/self-hosted/documentation/platform-management/manage-ai-initiatives/organization/projects).
 
 Use the Projects endpoints to create, list, retrieve, update, delete, and count projects.
 

@@ -1,3 +1,5 @@
 AI applications represent a high-level logical grouping of all Kubernetes resources (workloads, services, ConfigMaps, etc.) that together deliver a functional AI solution, such as a Retrieval-Augmented Generation (RAG) system or an image classification service.
+AI applications are deployed with Helm charts into an NVIDIA Run:ai project. NVIDIA Run:ai groups the related workloads and resources into one AI application, and shows resource consumption, status, and health at the AI application level.
+For further information see, [Introduction to AI Applications](/run-ai/self-hosted/documentation/ai-applications/introduction-to-ai-applications).
 
-Use these endpoints to create AI applications, list them, count them, retrieve one, and delete one. You can also upload a packaged Helm chart archive (.tgz) and reference it by `chartId` when creating an AI application.
+Use the AI Applications endpoints to create, list, count, retrieve, and delete AI applications, and to upload a packaged Helm chart archive (.tgz). Reference the uploaded archive by `chartId` when creating an AI application.

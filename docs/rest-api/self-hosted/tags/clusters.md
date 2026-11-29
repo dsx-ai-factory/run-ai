@@ -1,3 +1,5 @@
+A cluster is a set of node pools and nodes that you add to the NVIDIA Run:ai platform. Each NVIDIA Run:ai Kubernetes cluster reports its status to the platform.
+
 Use the Clusters endpoints to create, list, retrieve, update, and delete NVIDIA Run:ai Kubernetes clusters.
 
 ## Installation Instructions
