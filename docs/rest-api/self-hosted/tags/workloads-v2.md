@@ -2,4 +2,4 @@ Workloads V2 covers workloads that originate from third-party ML frameworks, too
 Each submission combines the user's Kubernetes manifest with NVIDIA Run:ai scheduling metadata, enabling consistent orchestration, monitoring, and governance.
 For further information see, [Extending workload support](/run-ai/self-hosted/documentation/workloads-in-nvidia-run-ai/workload-types/extending-workload-support).
 
-Use the Workloads V2 endpoints to create, retrieve, update, and delete workloads. Updating a workload changes the specification of an existing workload.
+Use the Workloads V2 endpoints to create, retrieve, update the specification of, and delete workloads.

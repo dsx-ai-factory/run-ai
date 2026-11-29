@@ -3,4 +3,4 @@ A PVC data source is based on a Kubernetes Persistent Volume Claim, which reques
 
 For further information see, [Data Sources](/run-ai/self-hosted/documentation/workloads-in-nvidia-run-ai/assets/datasources).
 
-Use the PVC endpoints to create, list, retrieve, update, and delete PVC data sources, and to retrieve the history of a PVC data source, including its events.
+Use the PVC endpoints to create, list, retrieve, update, and delete PVC data sources, and to retrieve their history and events.
