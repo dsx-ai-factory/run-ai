@@ -3026,9 +3026,10 @@ components:
           nullable: true
           example: nvidia.com/gpu
         deviceLabelKey:
-          description: Node label key for gpuType. Defaults to nvidia.com/gpu.product for nvidia.com/gpu. Required when selecting a model for a custom resource.
+          description: Node label key for gpuType. Defaults to nvidia.com/gpu.product for nvidia.com/gpu. Required when selecting a model for a custom resource. The 63-character limit includes the prefix and slash.
           type: string
           nullable: true
+          maxLength: 63
           example: nvidia.com/gpu.product
     Annotation:
       description: Annotation details to be populated into the container.
@@ -3506,8 +3507,8 @@ components:
         key:
           description: The label key that the selector applies to (mandatory).
           type: string
-          pattern: ^$|^([^\x2F]{1,253}\x2F)?[^\x2F]{1,63}$
-          maxLength: 317
+          pattern: .*
+          maxLength: 63
         operator:
           $ref: '#/components/schemas/MatchExpressionOperator'
         values:

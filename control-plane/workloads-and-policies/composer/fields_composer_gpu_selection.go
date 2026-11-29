@@ -44,6 +44,9 @@ func ResolveGPUSelection(model *string, accelerator *workloadsApi.AcceleratorSel
 		strings.HasPrefix(resourceName, corev1.DefaultResourceRequestsPrefix) || len(validation.IsQualifiedName(corev1.DefaultResourceRequestsPrefix+resourceName)) > 0 {
 		return "", nil, workloadsApi.NewError(http.StatusBadRequest, fmt.Sprintf("accelerator.resourceName %q is not a Kubernetes extended resource name", resourceName))
 	}
+	if labelKey != nil && len(*labelKey) > 63 {
+		return "", nil, workloadsApi.NewError(http.StatusBadRequest, "accelerator.deviceLabelKey must be at most 63 characters including the prefix and slash")
+	}
 	if labelKey != nil && len(validation.IsQualifiedName(*labelKey)) > 0 {
 		return "", nil, workloadsApi.NewError(http.StatusBadRequest, "accelerator.deviceLabelKey must be a valid Kubernetes label key")
 	}

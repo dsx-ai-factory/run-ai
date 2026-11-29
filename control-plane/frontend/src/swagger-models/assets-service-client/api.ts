@@ -37,7 +37,7 @@ export interface AcceleratorSelection {
      */
     'resourceName'?: string | null;
     /**
-     * Node label key for gpuType. Defaults to nvidia.com/gpu.product for nvidia.com/gpu. Required when selecting a model for a custom resource.
+     * Node label key for gpuType. Defaults to nvidia.com/gpu.product for nvidia.com/gpu. Required when selecting a model for a custom resource. The 63-character limit includes the prefix and slash.
      * @type {string}
      * @memberof AcceleratorSelection
      */

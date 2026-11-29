@@ -5,7 +5,7 @@
 Name | Type | Description | Notes
 ------------ | ------------- | ------------- | -------------
 **ResourceName** | Pointer to **NullableString** | Kubernetes extended resource name. Defaults to nvidia.com/gpu. | [optional] 
-**DeviceLabelKey** | Pointer to **NullableString** | Node label key for gpuType. Defaults to nvidia.com/gpu.product for nvidia.com/gpu. Required when selecting a model for a custom resource. | [optional] 
+**DeviceLabelKey** | Pointer to **NullableString** | Node label key for gpuType. Defaults to nvidia.com/gpu.product for nvidia.com/gpu. Required when selecting a model for a custom resource. The 63-character limit includes the prefix and slash. | [optional] 
 
 ## Methods
 

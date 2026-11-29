@@ -7594,7 +7594,9 @@ components:
         deviceLabelKey:
           description: Node label key for gpuType. Defaults to nvidia.com/gpu.product
             for nvidia.com/gpu. Required when selecting a model for a custom resource.
+            The 63-character limit includes the prefix and slash.
           example: nvidia.com/gpu.product
+          maxLength: 63
           nullable: true
           type: string
       type: object
@@ -8478,8 +8480,8 @@ components:
       properties:
         key:
           description: The label key that the selector applies to (mandatory).
-          maxLength: 317
-          pattern: "^$|^([^\\x2F]{1,253}\\x2F)?[^\\x2F]{1,63}$"
+          maxLength: 63
+          pattern: .*
           type: string
         operator:
           $ref: '#/components/schemas/MatchExpressionOperator'

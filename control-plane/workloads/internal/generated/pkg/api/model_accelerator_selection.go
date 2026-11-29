@@ -29,7 +29,7 @@ type AcceleratorSelection struct {
 	ResourceName *string `json:"resourceName,omitempty" gorm:""`
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
 
-	// Node label key for gpuType. Defaults to nvidia.com/gpu.product for nvidia.com/gpu. Required when selecting a model for a custom resource.
+	// Node label key for gpuType. Defaults to nvidia.com/gpu.product for nvidia.com/gpu. Required when selecting a model for a custom resource. The 63-character limit includes the prefix and slash.
 	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
 	//DeviceLabelKey *string `json:"deviceLabelKey,omitempty"`
 	DeviceLabelKey *string `json:"deviceLabelKey,omitempty" gorm:""`
@@ -49,6 +49,9 @@ func AssertAcceleratorSelectionConstraints(obj AcceleratorSelection) error {
 
 	//////////////////////// RUNAI END //////////////////////////
 	//////////////////////// RUNAI START (18.2) //////////////////////////
+	if maxLengthErr := runaihttp.AssertMaxLength(obj.DeviceLabelKey, "DeviceLabelKey", 63); maxLengthErr != nil {
+		return &ParsingError{Param: "DeviceLabelKey", Err: maxLengthErr}
+	}
 	//////////////////////// RUNAI END //////////////////////////
 	//////////////////////// RUNAI START (2.1) //////////////////////////
 

@@ -30,7 +30,13 @@ type acceleratorSpec interface {
 	UnsetAccelerator()
 }
 
-func resolveWorkloadAccelerators(ctx context.Context, getProject func() *orgapi.Project, clusterID string, spec *workloadsApi.SupersetSpec, master *workloadsApi.MasterSpec) ([]workloadsApi.SubmissionWarning, *workloadsApi.SubmissionErrorV2) {
+func resolveWorkloadAccelerators(
+	ctx context.Context,
+	getProject func() *orgapi.Project,
+	clusterID string,
+	spec *workloadsApi.SupersetSpec,
+	master *workloadsApi.MasterSpec,
+) ([]workloadsApi.SubmissionWarning, *workloadsApi.SubmissionErrorV2) {
 	if spec == nil {
 		return nil, nil
 	}

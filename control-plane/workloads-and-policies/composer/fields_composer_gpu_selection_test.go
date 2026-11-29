@@ -7,6 +7,7 @@ package composer
 
 import (
 	"reflect"
+	"strings"
 	"testing"
 
 	clusterapi "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/client/generated"
@@ -100,6 +101,7 @@ func TestGPUSelectionIntersectsPoolAndEmptySelectors(t *testing.T) {
 func TestGPUSelectionRejectsMalformedNamesAndUnknownKeys(t *testing.T) {
 	for _, tc := range []struct{ resource, key, model string }{
 		{"cpu", "", ""}, {"kubernetes.io/fake", "", ""}, {"requests.vendor.example/device", "", ""}, {"vendor.example/device", "", "Model-X"}, {"vendor.example/device", "invalid key", "Model-X"}, {NvidiaResourceName, "", "bad.model/"},
+		{"vendor.example/device", "a/" + strings.Repeat("x", 62), "Model-X"},
 	} {
 		acc := &api.AcceleratorSelection{}
 		acc.SetResourceName(tc.resource)

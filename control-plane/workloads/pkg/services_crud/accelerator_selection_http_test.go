@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"slices"
+	"strings"
 
 	clusterapi "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/client/generated"
 	orgapi "github.com/dsx-ai-factory/run-ai/control-plane/org-unit-service/pkg/client/generated"
@@ -355,6 +356,32 @@ var _ = Describe("GPU selection over the workload HTTP API", func() {
 		},
 		Entry("explicit custom model label", customLabel, customLabel, false),
 		Entry("valid unavailable label is preserved with a warning", "lab.example.com/model", "lab.example.com/model", true),
+	)
+
+	DescribeTable("limits the full device label key including the prefix",
+		func(length, status int) {
+			const prefix = "vendor.example/"
+			key := prefix + strings.Repeat("a", length-len(prefix))
+			inventory.nodes = append(inventory.nodes, map[string]string{key: "Model-X"})
+			raw := request(http.MethodPost, "/api/v1/workloads/trainings", map[string]any{
+				"name": "device-key-length", "clusterId": project.ClusterId, "projectId": project.ProjectIdStr,
+				"spec": map[string]any{
+					"image": "ubuntu", "compute": map[string]int{"gpuDevicesRequest": 1}, "gpuType": "Model-X",
+					"accelerator": map[string]string{"resourceName": customResource, "deviceLabelKey": key},
+				},
+			}, status)
+			if status == http.StatusBadRequest {
+				Expect(recorder.createdIDs).To(BeEmpty())
+				Expect(inventory.selectors).To(BeEmpty())
+				return
+			}
+			var created workloadsapi.SupersetWorkload
+			Expect(json.Unmarshal(raw, &created)).To(Succeed())
+			Expect(created.Warnings).To(BeEmpty())
+			assertPlacement(customResource, key, "Model-X", 1)
+		},
+		Entry("accepts 63 characters", 63, http.StatusAccepted),
+		Entry("rejects 64 characters", 64, http.StatusBadRequest),
 	)
 
 	It("accepts an ordinary GPU count without querying inventory or issuing a warning", func() {
