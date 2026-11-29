@@ -107,7 +107,14 @@ const subject = ref<ISelectOption | null>(
   subjectOptions.value.find((option) => option.value === SubjectTypeExtended.User) ?? null,
 );
 const subjects = ref<ISelectOption[]>([]);
-const { roleOptions, canAssignRoles, loadRoles, validateRole, loading: rolesLoading } = useAccessRuleRoles();
+// The design offers the default administrator role plus the tenant's custom roles, not the other built-in ones.
+const {
+  roleOptions,
+  canAssignRoles,
+  loadRoles,
+  validateRole,
+  loading: rolesLoading,
+} = useAccessRuleRoles((role) => role.custom || role.name === props.defaultRole);
 const role = ref<ISelectOption | null>(null);
 const rolesError = ref("");
 // A retried save skips the subjects whose access rule already exists.

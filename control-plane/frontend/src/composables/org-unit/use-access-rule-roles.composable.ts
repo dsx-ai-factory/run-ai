@@ -6,12 +6,12 @@ import { computed } from "vue";
 import { useRoleStore } from "@/stores/role.store";
 import { usePermissionStore } from "@/stores/permissions.store/index";
 import { rolesService } from "@/services/control-plane/rbac/roles.service/roles.service";
-import { Action, ResourceType } from "@/swagger-models/authorization-client/index";
+import { Action, ResourceType, type Role } from "@/swagger-models/authorization-client/index";
 import type { ISelectOption } from "@/models/global.model";
 import { errorMessages } from "@/common/error-message.constant";
 
 // Only the roles the signed-in user is allowed to assign, not every role in the system.
-export function useAccessRuleRoles() {
+export function useAccessRuleRoles(isOffered: (role: Role) => boolean = () => true) {
   const roleStore = useRoleStore();
   const permissionStore = usePermissionStore();
   const canReadRoles = computed(() => permissionStore.hasPermission(ResourceType.Roles, Action.Read));
@@ -23,7 +23,9 @@ export function useAccessRuleRoles() {
       ? rolesService.toSelectOptions(
           roleStore.roleList.filter(
             (role) =>
-              role.effectiveEnabled !== false && rolesService.isPermittedRole(role, permissionStore.permissionsList),
+              role.effectiveEnabled !== false &&
+              isOffered(role) &&
+              rolesService.isPermittedRole(role, permissionStore.permissionsList),
           ),
         )
       : [],

@@ -49,6 +49,22 @@ beforeEach(() => {
   vi.restoreAllMocks();
 });
 describe("scheduling department administrator role selection", () => {
+  it("offers only the roles the caller allows", async () => {
+    usePermissionStore().setPermissions([
+      { displayName: "Test", groupId: "iam", resourceType: ResourceType.Roles, actions: [Action.Read] },
+      { displayName: "Test", groupId: "iam", resourceType: ResourceType.AccessRules, actions: [Action.Create] },
+      { displayName: "Test", groupId: "iam", resourceType: ResourceType.Department, actions: [Action.Read] },
+    ]);
+    vi.spyOn(rolesService, "list").mockResolvedValue([...roles, { ...roles[0], id: 4, name: "Viewer" }]);
+    const accessRuleRoles = useAccessRuleRoles((role) => role.custom || role.name === "Department administrator");
+    await accessRuleRoles.loadRoles();
+
+    expect(accessRuleRoles.roleOptions.value.map((option) => option.label).sort()).toEqual([
+      "Custom reader",
+      "Department administrator",
+    ]);
+  });
+
   it("loads API roles and offers eligible built-in and custom roles", async () => {
     usePermissionStore().setPermissions([
       { displayName: "Test", groupId: "iam", resourceType: ResourceType.Roles, actions: [Action.Read] },
