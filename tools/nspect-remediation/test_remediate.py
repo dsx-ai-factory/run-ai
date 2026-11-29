@@ -331,6 +331,33 @@ class GoFlowTests(unittest.TestCase):
         self.assertIn("budget exhausted", modules["independent"].reason)
         self.assertIn("v1.0.0", (work / "independent/go.mod").read_text())
 
+    def test_publication_failure_preserves_validation_and_updates_tracker(self):
+        self.module("independent")
+        self.commit()
+        snapshot = self.directory / "issue.json"
+        snapshot.write_text(json.dumps(issue()))
+        output = self.directory / "result.json"
+        client = FakeGitHub(self.root)
+        original_request = client.request
+
+        def request(method, path, data=None):
+            if method == "GET" and path == "repos/example/repo":
+                return {"default_branch": "main"}
+            return original_request(method, path, data)
+
+        with patch.object(client, "request", side_effect=request), \
+                patch.object(r, "GitHub", return_value=client), \
+                patch.object(r, "publish", side_effect=RuntimeError("Permission denied")), \
+                patch.object(sys, "argv", ["remediate.py", "--root", str(self.root), "--repository", "example/repo",
+                                            "--tracker", "example/tracker", "--issue-file", str(snapshot),
+                                            "--issue", "7", "--apply", "--publish", "--output", str(output)]):
+            with self.assertRaisesRegex(RuntimeError, "Permission denied"):
+                r.main()
+        saved = json.loads(output.read_text())[0]
+        self.assertEqual(saved["status"], "publish-failed")
+        self.assertEqual(saved["modules"][0]["status"], "updated")
+        self.assertIn("publication failed", client.comments[0]["body"])
+
 
 if __name__ == "__main__":
     unittest.main()
