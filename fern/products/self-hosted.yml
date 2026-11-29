@@ -410,6 +410,8 @@ navigation:
         path: ../../docs/workloads-in-nvidia-run-ai/workload-assets/data-volumes.md
       - page: Compute Resources
         path: ../../docs/workloads-in-nvidia-run-ai/workload-assets/compute-resources.md
+      - page: Resource Claim Templates
+        path: ../../docs/workloads-in-nvidia-run-ai/workload-assets/resource-claim-templates.md
       - page: Credentials
         path: ../../docs/workloads-in-nvidia-run-ai/workload-assets/credentials.md
     - section: Workload Templates
