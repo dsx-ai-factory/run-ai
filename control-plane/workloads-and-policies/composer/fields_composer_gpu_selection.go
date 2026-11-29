@@ -7,7 +7,6 @@ package composer
 
 import (
 	"fmt"
-	"maps"
 	"net/http"
 	"slices"
 	"strings"
@@ -76,17 +75,6 @@ func (fc *FieldsComposer) ComposeGPUPlacement(model *string, accelerator *worklo
 		}
 		if requirement != nil && !fc.Options.NodeAffinitySupported {
 			return workloadsApi.NewError(http.StatusBadRequest, "GPU model selection requires node affinity support")
-		}
-
-		if fc.WorkloadType == Inference {
-			// Knative installations require affinity support but may disable
-			// podspec-nodeselector. Preserve existing equalities in required affinity.
-			for _, key := range slices.Sorted(maps.Keys(pod.NodeSelector)) {
-				intersectGPURequirement(pod, corev1.NodeSelectorRequirement{
-					Key: key, Operator: corev1.NodeSelectorOpIn, Values: []string{pod.NodeSelector[key]},
-				})
-			}
-			pod.NodeSelector = nil
 		}
 
 		if requirement != nil {

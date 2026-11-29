@@ -52,6 +52,45 @@ var _ = Describe("GPU selection in Knative inference", func() {
 		Expect(err.Message).To(ContainSubstring("duplicates"))
 	})
 
+	It("preserves the nodeType selector when requiring a GPU model", func() {
+		cfg := config.FromContextOrDefaults(context.Background())
+		cfg.Features.PodSpecNodeSelector = config.Enabled
+		cfg.Features.PodSpecAffinity = config.Enabled
+		ctx := config.ToContext(context.Background(), cfg)
+
+		c := NewInferenceToKnativeComposer("infer", "p1", "runai-p1", "user", nil, composer.FieldsComposerOptions{NodeAffinitySupported: true})
+		var spec workloadsApi.InferenceSpecSpec
+		Expect(json.Unmarshal([]byte(`{"nodeType":"research","gpuType":"H100"}`), &spec)).To(Succeed())
+		target := NewMinimalKnativeServiceTarget()
+		podSpec := &target.Service.Spec.Template.Spec.PodSpec
+		podSpec.Containers = []corev1.Container{{Name: "main", Image: "example.com/test:latest"}}
+		Expect(c.processPlacementFields(ctx, &spec, target)()).To(BeNil())
+		Expect(serving.ValidatePodSpec(ctx, *podSpec).Filter(apis.ErrorLevel)).To(BeNil())
+
+		const nodeTypeLabel = "run.ai/node-type"
+		Expect(podSpec.NodeSelector).To(Equal(map[string]string{nodeTypeLabel: "research"}))
+		terms := podSpec.Affinity.NodeAffinity.RequiredDuringSchedulingIgnoredDuringExecution.NodeSelectorTerms
+		Expect(terms).To(HaveLen(1))
+		Expect(terms[0].MatchExpressions).To(ConsistOf(corev1.NodeSelectorRequirement{
+			Key: composer.NvidiaProductLabel, Operator: corev1.NodeSelectorOpIn, Values: []string{"H100"},
+		}))
+
+		placement := nodeaffinity.GetRequiredNodeAffinity(&corev1.Pod{Spec: *podSpec})
+		for _, tc := range []struct {
+			labels  map[string]string
+			matches bool
+		}{
+			{map[string]string{nodeTypeLabel: "research", composer.NvidiaProductLabel: "H100"}, true},
+			{map[string]string{nodeTypeLabel: "research"}, false},
+			{map[string]string{composer.NvidiaProductLabel: "H100"}, false},
+		} {
+			node := &corev1.Node{ObjectMeta: metav1.ObjectMeta{Labels: tc.labels}}
+			matches, err := placement.Match(node)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(matches).To(Equal(tc.matches), "node labels: %v", tc.labels)
+		}
+	})
+
 	It("admits the Pod with nodeSelector disabled and requires the selected pool and model", func() {
 		options := composer.FieldsComposerOptions{NodeAffinitySupported: true}
 		c := NewInferenceToKnativeComposer("infer", "p1", "runai-p1", "user", nil, options)
