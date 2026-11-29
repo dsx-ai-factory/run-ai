@@ -17,7 +17,8 @@ commands or agent instructions.
   immediate cross-repository execution; polling requires no tracker changes.
 - Provide a manual `workflow_dispatch`: supply a tracker issue number or leave it
   empty to scan all open findings. Manual runs default to plan only. Enable
-  `publish` to apply changes and open/update PRs.
+  `publish` to apply changes and open/update PRs. Manual publishing retries even
+  unchanged inputs, allowing transient failures in partial fixes to be retried.
 
 Schedules and dispatches become available after the workflow is merged into the
 default branch. Automatic events publish changes; merging PRs remains a human
@@ -72,6 +73,10 @@ tidy/build failure is retried on a separate unchanged base clone to distinguish
 existing failures from regressions. Other requirements, major/minor transitive
 changes, large dependency updates, and Go/toolchain/replace changes are flagged.
 The existing PR pipeline performs service tests, lint, build, and validation.
+Validation has a 90-minute total budget and a 10-minute per-command timeout by
+default. Remaining modules are reported when the budget expires, so successful
+changes can still become a partial PR before the Actions job deadline. Override
+these limits with `--budget-seconds` and `--timeout`.
 
 Only `go.mod` and `go.sum` changes can be published. The branch is
 `nspect/<hash-of-action-item-id>`. A finding fingerprint and base commit avoid
@@ -113,7 +118,8 @@ environment, then pass `--issue <number> --apply --publish`. Set `GH_TOKEN` for
 `--repository <owner/repository>` override repository selection. An offline
 snapshot can be published with `--skip-tracker-comment` when tracker writes are
 handled separately. Output JSON includes detailed validation diagnostics and
-should be kept private.
+should be kept private. Pass `--retry` to retry an existing PR even when the
+finding inputs and base commit have not changed.
 
 Run the reproducible end-to-end example and regression suite:
 
