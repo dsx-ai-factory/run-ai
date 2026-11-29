@@ -245,6 +245,10 @@ func (h *ExternalWorkloadHandler) HandleWorkloadAddUpdateEvent(ctx context.Conte
 	}
 
 	err := h.handleOwnedObject(ctx, object, addedResource)
+	// A workflow pod is handled twice. As an owned object it stays a child of its Workflow's ExternalWorkload, so the
+	// workflow keeps its pods and status. As a top-owned object it gets an ExternalWorkload of its own, the task
+	// attempt's row in the grid. The second handling runs even if the first failed, and both errors are returned, so
+	// the event is retried.
 	if isWorkflowPod(object, gvk) {
 		if attemptErr := h.handleTopOwnedObject(ctx, object, addedResource); attemptErr != nil {
 			err = multierror.Append(err, attemptErr)
