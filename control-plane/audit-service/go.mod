@@ -20,7 +20,7 @@ require (
 	github.com/dsx-ai-factory/run-ai/runai-common-packages/runaipubsub v1.6.13
 	github.com/dsx-ai-factory/run-ai/runai-common-packages/tracing v1.0.36
 	github.com/go-chi/chi/v5 v5.5.0
-	github.com/gocarina/gocsv v0.0.0-20261129191412-b52c1f1ff322
+	github.com/gocarina/gocsv v0.0.0-20261129215959-9e826906d645
 	github.com/google/uuid v1.6.0
 	github.com/pkg/errors v0.9.1
 	github.com/rs/zerolog v1.35.1
