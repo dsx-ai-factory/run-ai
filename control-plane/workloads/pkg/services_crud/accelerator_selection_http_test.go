@@ -30,6 +30,7 @@ import (
 	workloadtest "github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/test"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/testing_crud"
 	"github.com/dsx-ai-factory/run-ai/runai-application-packages/testutils"
+	policyapi "github.com/dsx-ai-factory/run-ai/runai-clients/policy-service-client/generated"
 	manager "github.com/dsx-ai-factory/run-ai/runai-clients/workloads-manager-client/generated"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/common/cluster-capabilities/checker"
 	checkerCluster "github.com/dsx-ai-factory/run-ai/runai-cluster/common/cluster-capabilities/clients/cluster"
@@ -153,7 +154,8 @@ var _ = Describe("GPU selection over the workload HTTP API", func() {
 		workloadsMgr.SetMock(recorder)
 		settings := &backendMock.TenantSettingsClient{}
 		router = api.NewRouter(api.NewWorkspacesAPIController(NewWorkspacesService(settings)), api.NewTrainingsAPIController(NewTrainingsService(settings)),
-			api.NewInferencesAPIController(NewInferencesService(settings)), api.NewWorkloadTemplatesAPIController(NewTemplatesService()))
+			api.NewInferencesAPIController(NewInferencesService(settings)), api.NewWorkloadTemplatesAPIController(NewTemplatesService()),
+			api.NewDistributedAPIController(NewDistributedService(settings)))
 		DeferCleanup(func() {
 			Expect(dao_crud.DbDeleteWorkloadV2Snapshots(ctx, project.TenantId, recorder.createdIDs, nil)).To(BeNil())
 			workloadtest.CleanTables()
@@ -180,7 +182,7 @@ var _ = Describe("GPU selection over the workload HTTP API", func() {
 		return created
 	}
 
-	assertPlacement := func(resource, key, model string, devices int64) []corev1.NodeSelectorTerm {
+	submittedTemplate := func() corev1.PodTemplateSpec {
 		GinkgoHelper()
 		var manifest struct {
 			Spec struct{ Template corev1.PodTemplateSpec }
@@ -189,7 +191,12 @@ var _ = Describe("GPU selection over the workload HTTP API", func() {
 		raw, err := json.Marshal(recorder.getResponse.Workload.WorkloadManifest)
 		Expect(err).NotTo(HaveOccurred())
 		Expect(json.Unmarshal(raw, &manifest)).To(Succeed())
-		template := manifest.Spec.Template
+		return manifest.Spec.Template
+	}
+
+	assertPlacement := func(resource, key, model string, devices int64) []corev1.NodeSelectorTerm {
+		GinkgoHelper()
+		template := submittedTemplate()
 		Expect(template.Spec.Containers).NotTo(BeEmpty())
 		for _, list := range []corev1.ResourceList{template.Spec.Containers[0].Resources.Requests, template.Spec.Containers[0].Resources.Limits} {
 			quantity, ok := list[corev1.ResourceName(resource)]
@@ -470,6 +477,125 @@ var _ = Describe("GPU selection over the workload HTTP API", func() {
 		Expect(updated.Spec.GetGpuType()).To(Equal("Model-X"))
 		Expect(updated.Spec.Accelerator.Get().GetDeviceLabelKey()).To(Equal(customLabel))
 		assertPlacement(customResource, customLabel, "Model-X", 1)
+	})
+
+	DescribeTable("preserves user affinity during GPU placement", func(terms []any, operators []corev1.NodeSelectorOperator) {
+		submit("trainings", "affinity", map[string]any{
+			"image": "ubuntu", "gpuType": "H100", "nodePools": []string{"h100"},
+			"compute":              map[string]int{"gpuDevicesRequest": 1},
+			"nodeAffinityRequired": map[string]any{"nodeSelectorTerms": terms},
+		})
+		result := submittedTemplate().Spec.Affinity.NodeAffinity.RequiredDuringSchedulingIgnoredDuringExecution.NodeSelectorTerms
+		Expect(result).To(HaveLen(1))
+		expressions := result[0].MatchExpressions
+		Expect(expressions).To(ContainElement(corev1.NodeSelectorRequirement{Key: nvidiaLabel, Operator: corev1.NodeSelectorOpIn, Values: []string{"H100"}}))
+		Expect(expressions).To(ContainElement(corev1.NodeSelectorRequirement{Key: "pool", Operator: corev1.NodeSelectorOpIn, Values: []string{"h100"}}))
+		if len(operators) == 0 {
+			Expect(expressions).To(ContainElement(corev1.NodeSelectorRequirement{Key: "rack", Operator: corev1.NodeSelectorOpIn, Values: []string{"north"}}))
+		}
+		for _, operator := range operators {
+			Expect(expressions).To(ContainElement(corev1.NodeSelectorRequirement{Key: corev1.LabelHostname, Operator: operator}))
+		}
+	},
+		Entry("empty list remains unschedulable", []any{}, []corev1.NodeSelectorOperator{corev1.NodeSelectorOpExists, corev1.NodeSelectorOpDoesNotExist}),
+		Entry("empty term remains unschedulable", []any{map[string]any{}}, []corev1.NodeSelectorOperator{corev1.NodeSelectorOpExists, corev1.NodeSelectorOpDoesNotExist}),
+		Entry("drops an empty alternative beside a rack constraint", []any{
+			map[string]any{}, map[string]any{"matchExpressions": []any{map[string]any{"key": "rack", "operator": "In", "values": []string{"north"}}}},
+		}, []corev1.NodeSelectorOperator{}),
+	)
+
+	It("uses the saved pools on an image update and project defaults on an explicit reset", func() {
+		created := submit("inferences", "reset-pools", map[string]any{
+			"image": "ubuntu", "servingPort": map[string]int{"container": 8080}, "gpuType": "H100",
+			"compute": map[string]int{"gpuDevicesRequest": 1}, "nodePools": []string{"cpu"},
+		})
+		path := "/api/v1/workloads/inferences/" + created.WorkloadId
+		request(http.MethodPatch, path, map[string]any{"spec": map[string]string{"image": "ubuntu:next"}}, http.StatusAccepted)
+		Expect(submittedTemplate().Annotations).To(HaveKeyWithValue("runai-nodepools", "cpu"))
+
+		raw := request(http.MethodPatch, path, map[string]any{"spec": map[string]any{"nodePools": []string{}}}, http.StatusAccepted)
+		var updated workloadsapi.SupersetWorkload
+		Expect(json.Unmarshal(raw, &updated)).To(Succeed())
+		Expect(updated.Spec.NodePools).To(Equal([]string{"cpu", "h100"}))
+		Expect(updated.Warnings).To(BeEmpty())
+		Expect(inventory.poolIDCalls).To(Equal([][]string{{"other"}, {"eligible", "other"}}))
+		Expect(assertPlacement(nvidia, nvidiaLabel, "H100", 1)).To(HaveLen(2))
+		Expect(submittedTemplate().Annotations).To(HaveKeyWithValue("runai-nodepools", "cpu h100"))
+	})
+
+	It("preserves a locked resource-only accelerator across an image update", func() {
+		var policy policyapi.InferencePolicyDefaultsAndRulesV2
+		Expect(json.Unmarshal([]byte(`{"defaults":{"accelerator":{"resourceName":"vendor.example/device","deviceLabelKey":"vendor.example/model"}},"rules":{"accelerator":{"canEdit":false}}}`), &policy)).To(Succeed())
+		policies.SetMock(policies.SimpleMockClientFactory{SimpleMockClient: policies.SimpleMockClient{EffectiveInferencePolicyV2: &policy}})
+		created := submit("inferences", "locked-accelerator", map[string]any{
+			"image": "ubuntu", "servingPort": map[string]int{"container": 8080}, "compute": map[string]int{"gpuDevicesRequest": 1},
+		})
+		Expect(created.Spec.Accelerator.Get().GetDeviceLabelKey()).To(Equal(customLabel))
+		request(http.MethodPatch, "/api/v1/workloads/inferences/"+created.WorkloadId, map[string]any{"spec": map[string]string{"image": "ubuntu:next"}}, http.StatusAccepted)
+		assertPlacement(customResource, "", "", 1)
+	})
+
+	It("checks a template node type on submission and a saved node type on update", func() {
+		setNodeTypeSupport := func(supported bool) {
+			cluster := workloadtest.BuildDisplayedClusterWithKnative(project.ClusterId, "3.1.0", true, true, supported)
+			checkerCluster.SetMock(checkerCluster.NewSimpleMockClient().WithCluster(project.ClusterId, cluster))
+			checker.InitClusterCapabilitiesChecker("", workloadtest.GetDefaultClustersCacheConfig(), "")
+		}
+		raw := request(http.MethodPost, "/api/v1/workload-templates/inferences", map[string]any{
+			"meta": map[string]string{"name": "research", "scopeType": "project", "scopeId": project.ProjectIdStr},
+			"spec": map[string]any{"image": "ubuntu", "nodeType": "research", "servingPort": map[string]int{"container": 8080}},
+		}, http.StatusOK)
+		var template api.InferenceTemplate
+		Expect(json.Unmarshal(raw, &template)).To(Succeed())
+		body := map[string]any{"name": "templated", "projectId": project.ProjectIdStr, "clusterId": project.ClusterId, "templateId": template.Meta.Id,
+			"spec": map[string]any{"gpuType": "H100", "compute": map[string]int{"gpuDevicesRequest": 1}}}
+		const path = "/api/v1/workloads/inferences"
+		setNodeTypeSupport(false)
+		Expect(string(request(http.MethodPost, path, body, http.StatusBadRequest))).To(ContainSubstring("node type"))
+		setNodeTypeSupport(true)
+		var created workloadsapi.SupersetWorkload
+		Expect(json.Unmarshal(request(http.MethodPost, path, body, http.StatusAccepted), &created)).To(Succeed())
+		Expect(submittedTemplate().Spec.NodeSelector).To(HaveKeyWithValue("run.ai/node-type", "research"))
+		setNodeTypeSupport(false)
+		Expect(string(request(http.MethodPatch, path+"/"+created.WorkloadId, map[string]any{"spec": map[string]string{"image": "ubuntu:next"}}, http.StatusBadRequest))).To(ContainSubstring("node type"))
+	})
+
+	It("uses the worker pools for a separate PyTorch master", func() {
+		raw := request(http.MethodPost, "/api/v1/workloads/distributed", map[string]any{
+			"name": "master-pool", "projectId": project.ProjectIdStr, "clusterId": project.ClusterId, "masterSpecSameAsWorker": false,
+			"spec":       map[string]any{"distributedFramework": "PyTorch", "numWorkers": 1, "image": "ubuntu", "nodePools": []string{"cpu"}},
+			"masterSpec": map[string]any{"image": "ubuntu", "gpuType": "H100", "compute": map[string]int{"gpuDevicesRequest": 1}},
+		}, http.StatusAccepted)
+		var created workloadsapi.SupersetWorkload
+		Expect(json.Unmarshal(raw, &created)).To(Succeed())
+		Expect(created.Warnings).To(HaveLen(1))
+		Expect(created.Warnings[0].Field).To(Equal("masterSpec.gpuType"))
+		Expect(inventory.poolIDCalls).To(Equal([][]string{{"other"}}))
+		var manifest struct {
+			Spec struct {
+				PytorchReplicaSpecs map[string]struct{ Template corev1.PodTemplateSpec }
+			}
+		}
+		data, err := json.Marshal(recorder.getResponse.Workload.WorkloadManifest)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(json.Unmarshal(data, &manifest)).To(Succeed())
+		master := manifest.Spec.PytorchReplicaSpecs["Master"].Template
+		Expect(master.Annotations).To(HaveKeyWithValue("runai-nodepools", "cpu"))
+		terms := master.Spec.Affinity.NodeAffinity.RequiredDuringSchedulingIgnoredDuringExecution.NodeSelectorTerms
+		Expect(terms).To(HaveLen(1))
+		Expect(terms[0].MatchExpressions).To(ContainElement(corev1.NodeSelectorRequirement{Key: "pool", Operator: corev1.NodeSelectorOpIn, Values: []string{"cpu"}}))
+	})
+
+	It("checks the MPI worker only when the launcher inherits its spec", func() {
+		raw := request(http.MethodPost, "/api/v1/workloads/distributed", map[string]any{
+			"name": "mpi-worker", "projectId": project.ProjectIdStr, "clusterId": project.ClusterId, "masterSpecSameAsWorker": true,
+			"spec": map[string]any{"distributedFramework": "MPI", "numWorkers": 1, "image": "ubuntu", "gpuType": "unavailable", "compute": map[string]int{"gpuDevicesRequest": 1}},
+		}, http.StatusAccepted)
+		var created workloadsapi.SupersetWorkload
+		Expect(json.Unmarshal(raw, &created)).To(Succeed())
+		Expect(created.Warnings).To(HaveLen(1))
+		Expect(created.Warnings[0].Field).To(Equal("spec.gpuType"))
+		Expect(inventory.poolIDCalls).To(HaveLen(1))
 	})
 
 	It("checks the saved GPU type when only the inference node pools change", func() {

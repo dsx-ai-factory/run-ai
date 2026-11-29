@@ -63,7 +63,7 @@ func ResolveGPUSelection(model *string, accelerator *workloadsApi.AcceleratorSel
 }
 
 // ComposeGPUPlacement intersects the resolved device predicate with each existing
-// alternative. A present empty selector or term matches no nodes and stays empty.
+// alternative while preserving explicitly unsatisfiable placement.
 func (fc *FieldsComposer) ComposeGPUPlacement(model *string, accelerator *workloadsApi.AcceleratorSelection, pools []string, pod *corev1.PodSpec, meta *metav1.ObjectMeta) func() *workloadsApi.Error {
 	return func() *workloadsApi.Error {
 		if model == nil && accelerator == nil {
@@ -77,6 +77,7 @@ func (fc *FieldsComposer) ComposeGPUPlacement(model *string, accelerator *worklo
 			return workloadsApi.NewError(http.StatusBadRequest, "GPU model selection requires node affinity support")
 		}
 
+		normalizeGPUSelectorTerms(pod.Affinity)
 		if requirement != nil {
 			intersectGPURequirement(pod, *requirement)
 		}
@@ -84,6 +85,27 @@ func (fc *FieldsComposer) ComposeGPUPlacement(model *string, accelerator *worklo
 			metav1.SetMetaDataAnnotation(meta, commonconstants.AnnotationNodepools, strings.Join(pools, " "))
 		}
 		return nil
+	}
+}
+
+// Empty alternatives match no nodes. Snapshot restore adds its agent selector to
+// each term, so an entirely empty selector needs an explicitly impossible term.
+func normalizeGPUSelectorTerms(affinity *corev1.Affinity) {
+	if affinity == nil || affinity.NodeAffinity == nil {
+		return
+	}
+	required := affinity.NodeAffinity.RequiredDuringSchedulingIgnoredDuringExecution
+	if required == nil {
+		return
+	}
+	required.NodeSelectorTerms = slices.DeleteFunc(required.NodeSelectorTerms, func(term corev1.NodeSelectorTerm) bool {
+		return len(term.MatchExpressions) == 0 && len(term.MatchFields) == 0
+	})
+	if len(required.NodeSelectorTerms) == 0 {
+		required.NodeSelectorTerms = []corev1.NodeSelectorTerm{{MatchExpressions: []corev1.NodeSelectorRequirement{
+			{Key: corev1.LabelHostname, Operator: corev1.NodeSelectorOpExists},
+			{Key: corev1.LabelHostname, Operator: corev1.NodeSelectorOpDoesNotExist},
+		}}}
 	}
 }
 
@@ -101,16 +123,8 @@ func intersectGPURequirement(pod *corev1.PodSpec, requirement corev1.NodeSelecto
 		}
 		return
 	}
-	if len(affinity.RequiredDuringSchedulingIgnoredDuringExecution.NodeSelectorTerms) == 0 {
-		// An explicit empty selector matches nothing. The cluster's affinity
-		// merger preserves an empty term across snapshot restoration.
-		affinity.RequiredDuringSchedulingIgnoredDuringExecution.NodeSelectorTerms = []corev1.NodeSelectorTerm{{}}
-	}
 	for i := range affinity.RequiredDuringSchedulingIgnoredDuringExecution.NodeSelectorTerms {
 		term := &affinity.RequiredDuringSchedulingIgnoredDuringExecution.NodeSelectorTerms[i]
-		if len(term.MatchExpressions) == 0 && len(term.MatchFields) == 0 {
-			continue
-		}
 		found := slices.ContainsFunc(term.MatchExpressions, func(expr corev1.NodeSelectorRequirement) bool {
 			return expr.Key == requirement.Key && expr.Operator == requirement.Operator && slices.Equal(expr.Values, requirement.Values)
 		})

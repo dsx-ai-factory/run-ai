@@ -143,14 +143,6 @@ func UpdateInferenceSpec(ctx context.Context, workloadId string, tenantSettingsC
 		return api.Response(int(checkErr.Code), checkErr), nil
 	}
 
-	err := services_utils.CheckKnativeAvailable(ctx, clusterId, services_utils.KnativeFeatures{
-		ScaleToZero: isScaleToZeroWorkload(request.Spec.Autoscaling),
-		NodeType:    isNodeTypeConfigured(request.Spec.NodeType), //nolint:staticcheck // NodeType is deprecated but still supported for backward compatibility
-	})
-	if err != nil {
-		return api.Response(int(err.Code), err), nil
-	}
-
 	logging.WithCtx(runaictx.LoggerHook(ctx)).Infof("Updating inference spec for workload id <%s>", workloadId)
 
 	// For native path (workload from DB)
@@ -167,6 +159,10 @@ func UpdateInferenceSpec(ctx context.Context, workloadId string, tenantSettingsC
 			apiErr := NewSubmissionErrorWithDetails(copyErr.Code, copyErr.Message, copyErr.Details)
 			apiErr = redactSensitiveValuesFromResponse(apiErr, sensitiveRequestValues)
 			return api.Response(int(apiErr.Code), apiErr), nil
+		}
+
+		if err := checkInferenceKnativeFeatures(ctx, clusterId, nativeWorkload.Spec); err != nil {
+			return api.Response(int(err.Code), err), nil
 		}
 
 		// validate policy
@@ -229,6 +225,18 @@ func UpdateInferenceSpec(ctx context.Context, workloadId string, tenantSettingsC
 		apiErr := NewSubmissionErrorWithDetails(copyErr.Code, copyErr.Message, copyErr.Details)
 		return api.Response(int(apiErr.Code), apiErr), nil
 	}
+	if err := checkInferenceKnativeFeatures(ctx, clusterId, mergedWorkload.Spec); err != nil {
+		return api.Response(int(err.Code), err), nil
+	}
+	var defaultsProject *orgUnitApi.Project
+	if pools := request.Spec.NodePools; pools != nil && len(*pools) == 0 {
+		project, err := orgUnit.Get().GetProjectById(ctx, mergedWorkload.ProjectId)
+		if err != nil {
+			return api.Response(int(err.Code), workloadsApi.NewSubmissionErrorV2(err.Code, err.Message)), nil
+		}
+		defaultsProject = project
+		mergedWorkload.Spec.NodePools = getDefaultNodepools(project)
+	}
 	if _, policyErr := validatePolicy(ctx, mergedWorkload); policyErr != nil {
 		policyErr = redactSensitiveValuesFromResponse(policyErr, sensitiveRequestValues)
 		return api.Response(int(policyErr.Code), policyErr), nil
@@ -237,6 +245,9 @@ func UpdateInferenceSpec(ctx context.Context, workloadId string, tenantSettingsC
 	if request.Spec.GpuType != nil || request.Spec.Accelerator != nil || request.Spec.NodePools != nil {
 		var selectionErr *workloadsApi.SubmissionErrorV2
 		getProject := func() *orgUnitApi.Project {
+			if defaultsProject != nil {
+				return defaultsProject
+			}
 			project, _ := orgUnit.Get().GetProjectById(ctx, mergedWorkload.ProjectId)
 			return project
 		}

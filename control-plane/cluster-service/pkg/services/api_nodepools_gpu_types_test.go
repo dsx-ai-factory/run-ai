@@ -193,6 +193,11 @@ var _ = Describe("Nodepool gpu types", Ordered, func() {
 		check(testCtx, clusterID, nil, h100, false)
 		check(testCtx, otherCluster.ID.String(), []string{poolID}, h100, false)
 		check(context.WithValue(testCtx, runaictx.CfTenantId, "715"), clusterID, []string{poolID}, h100, false)
+
+		Expect(dao.SetNodepoolPhase(testCtx, tenantId, "gpu-types-test-user", poolID, api.NODEPOOLPHASE_DELETING)).To(Succeed())
+		check(testCtx, clusterID, []string{poolID, hiddenID}, h100, false)
+		put("active-h100", "hidden-placement", h100)
+		check(testCtx, clusterID, []string{poolID, hiddenID}, h100, true)
 	})
 	AfterAll(func() {
 		for _, id := range createdIds {

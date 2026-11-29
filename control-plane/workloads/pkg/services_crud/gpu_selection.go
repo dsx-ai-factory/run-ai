@@ -41,6 +41,10 @@ func resolveWorkloadAccelerators(ctx context.Context, getProject func() *orgapi.
 	}
 	roles := []roleSpec{{"spec", spec, spec.NodePools}}
 	if master != nil {
+		if len(master.NodePools) == 0 && (master.GpuType.Get() != nil || master.Accelerator.Get() != nil) {
+			// Separate masters use the worker's selected pools for inventory and placement.
+			master.NodePools = spec.NodePools
+		}
 		roles = append(roles, roleSpec{"masterSpec", master, master.NodePools})
 	}
 	if leader := spec.Leader.Get(); leader != nil {
@@ -60,7 +64,7 @@ func resolveWorkloadAccelerators(ctx context.Context, getProject func() *orgapi.
 		}
 		selection, _ := role.spec.GetAcceleratorOk()
 		if selection != nil {
-			// Validate explicit fields before clearing an unused model key.
+			// Validate explicit fields even when no model predicate will be emitted.
 			if _, _, err := composer.ResolveGPUSelection(nil, selection); err != nil {
 				return nil, workloadsApi.NewSubmissionErrorV2(http.StatusBadRequest, role.field+"."+err.Message)
 			}
@@ -74,7 +78,6 @@ func resolveWorkloadAccelerators(ctx context.Context, getProject func() *orgapi.
 				role.spec.UnsetAccelerator()
 				continue
 			}
-			selection.UnsetDeviceLabelKey()
 			warnings = append(warnings, workloadsApi.SubmissionWarning{
 				Field: role.field + ".accelerator.resourceName", Code: gpuInventoryUnavailable,
 				Message: "Project inventory cannot verify a resource-only request. The requested resource was preserved.",

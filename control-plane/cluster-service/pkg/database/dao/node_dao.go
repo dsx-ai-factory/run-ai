@@ -733,11 +733,11 @@ func MatchGPUPlacement(ctx context.Context, tenantID int32, clusterID string, pl
 	const query = `SELECT EXISTS (
       SELECT 1 FROM node n JOIN nodepools np
         ON np.tenant_id = n.tenant_id AND np.cluster_id::text = n.cluster_uuid AND np.name = n.node_pool
-      WHERE n.tenant_id = ? AND n.cluster_uuid = ? AND np.deleted_at IS NULL
+      WHERE n.tenant_id = ? AND n.cluster_uuid = ? AND np.deleted_at IS NULL AND np.phase IS DISTINCT FROM ?
         AND np.id::text = ANY(?) AND n.labels::jsonb @> ?::jsonb
     )`
 	var matches bool
-	if _, err := runaidb.DB().WithContext(ctx).Raw(query, tenantID, clusterID, pq.Array(placement.NodePoolIds), string(labels)).Scan(&matches); err != nil {
+	if _, err := runaidb.DB().WithContext(ctx).Raw(query, tenantID, clusterID, api.NODEPOOLPHASE_DELETING, pq.Array(placement.NodePoolIds), string(labels)).Scan(&matches); err != nil {
 		return false, api.NewError(http.StatusInternalServerError, "Failed to check GPU placement", err)
 	}
 	return matches, nil
