@@ -1,0 +1,139 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
+name: nSpect Go remediation
+
+on:
+  schedule:
+    # Also catches scanner changes made with GITHUB_TOKEN, which emit no issue event.
+    - cron: '17,47 * * * *'
+  issues:
+    types: [opened, edited, labeled, reopened]
+  repository_dispatch:
+    types: [nspect-go-remediation]
+  workflow_dispatch:
+    inputs:
+      issue:
+        description: 'Tracker issue number; empty scans all open nSpect container findings'
+        type: string
+        default: ''
+      publish:
+        description: 'Push dependency changes and create/update PRs (otherwise plan only)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  discover:
+    if: >-
+      github.event_name != 'issues' ||
+      (contains(github.event.issue.labels.*.name, 'nspect-action-item') &&
+       contains(github.event.issue.labels.*.name, 'nspect-type-container_cve'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.findings.outputs.matrix }}
+      publish: ${{ steps.findings.outputs.publish }}
+    steps:
+      - name: Find current action items
+        id: findings
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          TRACKER: ${{ vars.NSPECT_TRACKER_REPOSITORY || format('{0}-internal', github.repository) }}
+          MANUAL_ISSUE: ${{ inputs.issue }}
+          MANUAL_PUBLISH: ${{ inputs.publish }}
+        with:
+          github-token: ${{ secrets.GH_TOKEN }}
+          script: |
+            const { createHash } = require('crypto');
+            let repository = process.env.TRACKER;
+            let number;
+            if (context.eventName === 'issues') {
+              repository = context.payload.repository.full_name;
+              number = context.payload.issue.number;
+            } else if (context.eventName === 'repository_dispatch') {
+              const payload = context.payload.client_payload || {};
+              if (payload.repository !== repository && payload.repository !== context.payload.repository.full_name) {
+                throw new Error('Dispatch source is not the configured tracker or this repository');
+              }
+              repository = payload.repository;
+              number = Number(payload.issue_number);
+            } else if (process.env.MANUAL_ISSUE) {
+              number = Number(process.env.MANUAL_ISSUE);
+            }
+            if (number !== undefined && (!Number.isSafeInteger(number) || number <= 0)) {
+              throw new Error('Issue number must be a positive integer');
+            }
+            const [owner, repo] = repository.split('/');
+            const issues = number
+              ? [(await github.rest.issues.get({owner, repo, issue_number: number})).data]
+              : await github.paginate(github.rest.issues.listForRepo, {
+                  owner, repo, state: 'open', labels: 'nspect-action-item,nspect-type-container_cve', per_page: 100,
+                });
+            const include = [];
+            const seen = new Set();
+            for (const issue of issues) {
+              const labels = new Set(issue.labels.map(label => label.name));
+              if (issue.state !== 'open' || issue.pull_request ||
+                  !labels.has('nspect-action-item') || !labels.has('nspect-type-container_cve')) continue;
+              const metadata = (issue.body || '').match(/<!-- nspect-action-item:\s*(\{.*?\})\s*-->/s);
+              let action = `${repository}:${issue.number}`;
+              try { action = JSON.parse(metadata?.[1] || '{}').action_item_id || action; } catch { /* Python reports malformed input. */ }
+              const key = createHash('sha256').update(String(action)).digest('hex').slice(0, 24);
+              if (seen.has(key)) continue;
+              seen.add(key);
+              include.push({repository, issue: issue.number, key});
+            }
+            if (include.length > 256) throw new Error('More than 256 findings; run batches manually before enabling the sweep');
+            core.setOutput('matrix', JSON.stringify({include}));
+            core.setOutput('publish', context.eventName !== 'workflow_dispatch' || process.env.MANUAL_PUBLISH === 'true');
+            core.info(`Selected ${include.length} nSpect action items`);
+
+  remediate:
+    needs: discover
+    if: needs.discover.outputs.matrix != '{"include":[]}'
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix: ${{ fromJSON(needs.discover.outputs.matrix) }}
+    concurrency:
+      group: nspect-remediation-${{ matrix.key }}
+      cancel-in-progress: false
+    permissions:
+      contents: read
+    steps:
+      - uses: step-security/harden-runner@ab7a9404c0f3da075243ca237b5fac12c98deaa5 # v2
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@9f698171ed81b15d1823a05fc7211befd50c8ae0 # v6
+        with:
+          # Always remediate the default branch, never a dispatch caller's ref.
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.x'
+          cache: false
+      - name: Prepare remediation
+        env:
+          GH_TOKEN: ${{ secrets.GIT_HUB_OSS }}
+          NSPECT_PUBLISH_TOKEN: ${{ secrets.GIT_HUB_OSS }}
+          NSPECT_TRACKER_TOKEN: ${{ secrets.GH_TOKEN }}
+          NSPECT_GO_CREDENTIAL: ${{ secrets.NSPECT_GO_READ_TOKEN }}
+          GOPRIVATE: github.com/run-ai/*
+          TRACKER: ${{ matrix.repository }}
+          ISSUE: ${{ matrix.issue }}
+          PUBLISH: ${{ needs.discover.outputs.publish }}
+        run: |
+          set -euo pipefail
+          args=()
+          if [ "$PUBLISH" = true ]; then
+            args+=(--apply --publish)
+          fi
+          python3 tools/nspect-remediation/remediate.py \
+            --tracker "$TRACKER" --issue "$ISSUE" \
+            --output "$RUNNER_TEMP/nspect-report.json" "${args[@]}"
