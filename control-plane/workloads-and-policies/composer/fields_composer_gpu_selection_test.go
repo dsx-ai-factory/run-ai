@@ -6,125 +6,139 @@
 package composer
 
 import (
-	"reflect"
+	"net/http"
 	"strings"
-	"testing"
 
 	clusterapi "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/client/generated"
 	api "github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/client/generated"
 	"github.com/dsx-ai-factory/run-ai/runai-application-packages/convutils"
+	. "github.com/onsi/ginkgo/v2"
+	. "github.com/onsi/gomega"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-	"k8s.io/apimachinery/pkg/labels"
 	"k8s.io/component-helpers/scheduling/corev1/nodeaffinity"
 )
 
-func TestGPUSelectionChoosesResourceAndModelInMixedPool(t *testing.T) {
+var _ = Describe("GPU selection", func() {
 	const customResource = "vendor.example/device"
 	const customLabel = "hardware.example.com/model"
-	customNode := corev1.Node{ObjectMeta: metav1.ObjectMeta{Labels: map[string]string{customLabel: "Model-X"}}}
-	h100 := corev1.Node{ObjectMeta: metav1.ObjectMeta{Labels: map[string]string{NvidiaProductLabel: "H100"}}}
-	a100 := corev1.Node{ObjectMeta: metav1.ObjectMeta{Labels: map[string]string{NvidiaProductLabel: "A100"}}}
-	acc := &api.AcceleratorSelection{}
-	acc.SetResourceName(customResource)
-	customModel := *acc
-	customModel.SetDeviceLabelKey(customLabel)
-	for _, tc := range []struct {
-		name     string
-		model    *string
-		acc      *api.AcceleratorSelection
-		resource string
-		matches  []bool
-	}{
-		{"nvidia-default", convutils.Ref("H100"), nil, NvidiaResourceName, []bool{false, true, false}},
-		{"custom-resource-only-has-no-model-affinity", nil, acc, customResource, []bool{true, true, true}},
-		{"custom-model", convutils.Ref("Model-X"), &customModel, customResource, []bool{true, false, false}},
-		{"custom-absent", convutils.Ref("Model-Y"), &customModel, customResource, []bool{false, false, false}},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			fc := FieldsComposer{Options: FieldsComposerOptions{NodeAffinitySupported: tc.model != nil}}
-			var pod corev1.Pod
-			if err := fc.ComposeGPUPlacement(tc.model, tc.acc, nil, &pod.Spec, &pod.ObjectMeta)(); err != nil {
-				t.Fatal(err.Message)
-			}
-			snapshot := pod.DeepCopy()
-			if err := fc.ComposeGPUPlacement(tc.model, tc.acc, nil, &pod.Spec, &pod.ObjectMeta)(); err != nil || !reflect.DeepEqual(snapshot, &pod) {
-				t.Fatal("placement changed on repeat", err)
-			}
-			var resources corev1.ResourceRequirements
-			if err := WholeGpusToK8sResources(&GpuSizingInfo{NumDevices: convutils.Ref(int32(2))}, &resources, tc.acc); err != nil {
-				t.Fatal(err.Message)
-			}
-			for _, list := range []corev1.ResourceList{resources.Requests, resources.Limits} {
-				q := list[corev1.ResourceName(tc.resource)]
-				if len(list) != 1 || q.Value() != 2 {
-					t.Fatalf("unexpected resources %v", list)
-				}
-			}
-			if len(pod.Spec.NodeSelector) != 0 {
-				t.Fatalf("GPU placement added a nodeSelector: %v", pod.Spec.NodeSelector)
-			}
-			for i, node := range []corev1.Node{customNode, h100, a100} {
-				node.Name = "gpu-node"
-				match, err := nodeaffinity.GetRequiredNodeAffinity(&pod).Match(&node)
-				if err != nil || match != tc.matches[i] {
-					t.Errorf("labels %v match=%v err=%v", node.Labels, match, err)
-				}
-			}
-		})
-	}
-}
 
-func TestGPUSelectionIntersectsPoolAndEmptySelectors(t *testing.T) {
-	require := func(key, value string) corev1.NodeSelectorRequirement {
+	accelerator := func(resourceName, labelKey string) *api.AcceleratorSelection {
+		selection := &api.AcceleratorSelection{}
+		selection.SetResourceName(resourceName)
+		if labelKey != "" {
+			selection.SetDeviceLabelKey(labelKey)
+		}
+		return selection
+	}
+
+	nodeMatches := func(pod *corev1.Pod, name string, labels map[string]string) bool {
+		GinkgoHelper()
+		node := corev1.Node{ObjectMeta: metav1.ObjectMeta{Name: name, Labels: labels}}
+		matches, err := nodeaffinity.GetRequiredNodeAffinity(pod).Match(&node)
+		Expect(err).NotTo(HaveOccurred())
+		return matches
+	}
+
+	DescribeTable("applies model affinity idempotently in a mixed pool",
+		func(model *string, selection *api.AcceleratorSelection, expectedNodes []string) {
+			fc := FieldsComposer{Options: FieldsComposerOptions{NodeAffinitySupported: model != nil}}
+			var pod corev1.Pod
+			place := fc.ComposeGPUPlacement(model, selection, nil, &pod.Spec, &pod.ObjectMeta)
+			Expect(place()).To(BeNil())
+			original := pod.DeepCopy()
+			Expect(place()).To(BeNil())
+			Expect(&pod).To(Equal(original))
+			Expect(pod.Spec.NodeSelector).To(BeEmpty())
+
+			nodes := map[string]map[string]string{
+				"custom": {customLabel: "Model-X"},
+				"h100":   {NvidiaProductLabel: "H100"},
+				"a100":   {NvidiaProductLabel: "A100"},
+			}
+			var matchingNodes []string
+			for name, labels := range nodes {
+				if nodeMatches(&pod, name, labels) {
+					matchingNodes = append(matchingNodes, name)
+				}
+			}
+			Expect(matchingNodes).To(ConsistOf(expectedNodes))
+		},
+		Entry("NVIDIA model uses the product label", convutils.Ref("H100"), nil, []string{"h100"}),
+		Entry("resource alone permits every model", nil, accelerator(customResource, ""), []string{"custom", "h100", "a100"}),
+		Entry("custom model uses its configured key", convutils.Ref("Model-X"), accelerator(customResource, customLabel), []string{"custom"}),
+		Entry("missing model matches no node", convutils.Ref("Model-Y"), accelerator(customResource, customLabel), []string{}),
+	)
+
+	DescribeTable("writes the whole-device quantity to requests and limits",
+		func(selection *api.AcceleratorSelection, expectedResource corev1.ResourceName) {
+			var resources corev1.ResourceRequirements
+			sizing := &GpuSizingInfo{NumDevices: convutils.Ref(int32(2))}
+			Expect(WholeGpusToK8sResources(sizing, &resources, selection)).To(BeNil())
+			Expect(resources.Requests).To(HaveLen(1))
+			Expect(resources.Requests).To(HaveKey(expectedResource))
+			quantity := resources.Requests[expectedResource]
+			Expect(quantity.Value()).To(Equal(int64(2)))
+			Expect(resources.Limits).To(Equal(resources.Requests))
+		},
+		Entry("default resource", nil, corev1.ResourceName(NvidiaResourceName)),
+		Entry("custom resource", accelerator(customResource, ""), corev1.ResourceName(customResource)),
+	)
+
+	requirement := func(key, value string) corev1.NodeSelectorRequirement {
 		return corev1.NodeSelectorRequirement{Key: key, Operator: corev1.NodeSelectorOpIn, Values: []string{value}}
 	}
-	fc := FieldsComposer{Options: FieldsComposerOptions{NodeAffinitySupported: true}}
-	for _, terms := range [][]corev1.NodeSelectorTerm{nil, {{}}, {{MatchExpressions: []corev1.NodeSelectorRequirement{require("rack", "north")}}, {MatchExpressions: []corev1.NodeSelectorRequirement{require("rack", "south")}}}} {
-		pod := corev1.Pod{Spec: corev1.PodSpec{Affinity: &corev1.Affinity{NodeAffinity: &corev1.NodeAffinity{RequiredDuringSchedulingIgnoredDuringExecution: &corev1.NodeSelector{NodeSelectorTerms: terms}}}}}
-		if err := fc.ComposeGPUPlacement(convutils.Ref("A100"), nil, []string{"h100-pool"}, &pod.Spec, &pod.ObjectMeta)(); err != nil {
-			t.Fatal(err.Message)
-		}
-		intersectNodePools(pod.Spec.Affinity.NodeAffinity, []corev1.NodeSelectorRequirement{require(NvidiaProductLabel, "H100")})
-		for _, model := range []string{"A100", "H100"} {
-			for _, rack := range []string{"north", "south", "other"} {
-				node := corev1.Node{ObjectMeta: metav1.ObjectMeta{Labels: labels.Set{"rack": rack, NvidiaProductLabel: model}}}
-				match, err := nodeaffinity.GetRequiredNodeAffinity(&pod).Match(&node)
-				if err != nil || match {
-					t.Fatalf("conflict or empty selector matched %v, err=%v", node.Labels, err)
+
+	DescribeTable("keeps unsatisfiable selectors unschedulable when intersecting node pools",
+		func(terms []corev1.NodeSelectorTerm, poolModel string) {
+			fc := FieldsComposer{Options: FieldsComposerOptions{NodeAffinitySupported: true}}
+			affinity := &corev1.NodeAffinity{RequiredDuringSchedulingIgnoredDuringExecution: &corev1.NodeSelector{NodeSelectorTerms: terms}}
+			var pod corev1.Pod
+			pod.Spec.Affinity = &corev1.Affinity{NodeAffinity: affinity}
+			Expect(fc.ComposeGPUPlacement(convutils.Ref("A100"), nil, []string{"gpu-pool"}, &pod.Spec, &pod.ObjectMeta)()).To(BeNil())
+			intersectNodePools(affinity, []corev1.NodeSelectorRequirement{requirement(NvidiaProductLabel, poolModel)})
+			for _, model := range []string{"A100", "H100"} {
+				for _, rack := range []string{"north", "south", "other"} {
+					labels := map[string]string{"rack": rack, NvidiaProductLabel: model, corev1.LabelHostname: "gpu-node"}
+					Expect(nodeMatches(&pod, "gpu-node", labels)).To(BeFalse(), "node labels: %v", labels)
 				}
 			}
-		}
-	}
-}
+		},
+		Entry("empty required selector", []corev1.NodeSelectorTerm(nil), "A100"),
+		Entry("empty alternative", []corev1.NodeSelectorTerm{{}}, "A100"),
+		Entry("conflicting pool model in both rack alternatives", []corev1.NodeSelectorTerm{
+			{MatchExpressions: []corev1.NodeSelectorRequirement{requirement("rack", "north")}},
+			{MatchExpressions: []corev1.NodeSelectorRequirement{requirement("rack", "south")}},
+		}, "H100"),
+	)
 
-func TestGPUSelectionRejectsMalformedNamesAndUnknownKeys(t *testing.T) {
-	for _, tc := range []struct{ resource, key, model string }{
-		{"cpu", "", ""}, {"kubernetes.io/fake", "", ""}, {"requests.vendor.example/device", "", ""}, {"vendor.example/device", "", "Model-X"}, {"vendor.example/device", "invalid key", "Model-X"}, {NvidiaResourceName, "", "bad.model/"},
-		{"vendor.example/device", "a/" + strings.Repeat("x", 62), "Model-X"},
-	} {
-		acc := &api.AcceleratorSelection{}
-		acc.SetResourceName(tc.resource)
-		if tc.key != "" {
-			acc.SetDeviceLabelKey(tc.key)
-		}
-		var model *string
-		if tc.model != "" {
-			model = &tc.model
-		}
-		if _, _, err := ResolveGPUSelection(model, acc); err == nil {
-			t.Errorf("accepted invalid selection %+v", tc)
-		}
-	}
-}
+	DescribeTable("rejects invalid resource or model selections",
+		func(resourceName, labelKey string, model *string) {
+			_, _, err := ResolveGPUSelection(model, accelerator(resourceName, labelKey))
+			Expect(err).NotTo(BeNil())
+			Expect(err.Code).To(Equal(int32(http.StatusBadRequest)))
+		},
+		Entry("built-in resource", "cpu", "", nil),
+		Entry("reserved namespace", "kubernetes.io/fake", "", nil),
+		Entry("resource with a requests prefix", "requests.vendor.example/device", "", nil),
+		Entry("custom model without a label key", customResource, "", convutils.Ref("Model-X")),
+		Entry("malformed custom key", customResource, "invalid key", convutils.Ref("Model-X")),
+		Entry("malformed model value", NvidiaResourceName, "", convutils.Ref("bad.model/")),
+		Entry("qualified key exceeding 63 characters", customResource, "a/"+strings.Repeat("x", 62), convutils.Ref("Model-X")),
+	)
 
-func TestGPUSelectionRejectsOnlyDeletingPools(t *testing.T) {
-	pool := clusterapi.Nodepool{}
-	pool.SetName("retiring")
-	pool.SetPhase(clusterapi.NODEPOOLPHASE_DELETING)
-	input := &NodePoolsInfo{RequestedNodePools: []string{"retiring"}, ActualNodePools: []clusterapi.Nodepool{pool}, PreserveRequirements: true}
-	var affinity *corev1.NodeAffinity
-	if err := NodePoolsToK8s(input, &affinity, nil); err == nil || err.Code != 400 {
-		t.Fatalf("expected a bad request when every explicitly selected pool is being deleted, got %v", err)
-	}
-}
+	It("rejects placement when every requested pool is being deleted", func() {
+		pool := clusterapi.Nodepool{}
+		pool.SetName("retiring")
+		pool.SetPhase(clusterapi.NODEPOOLPHASE_DELETING)
+		input := &NodePoolsInfo{
+			RequestedNodePools:   []string{"retiring"},
+			ActualNodePools:      []clusterapi.Nodepool{pool},
+			PreserveRequirements: true,
+		}
+		var affinity *corev1.NodeAffinity
+		err := NodePoolsToK8s(input, &affinity, nil)
+		Expect(err).NotTo(BeNil())
+		Expect(err.Code).To(Equal(int32(http.StatusBadRequest)))
+	})
+})

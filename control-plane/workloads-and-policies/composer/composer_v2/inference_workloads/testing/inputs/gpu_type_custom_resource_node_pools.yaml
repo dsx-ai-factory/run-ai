@@ -1,0 +1,13 @@
+image: my-llm:latest
+servingPort:
+  container: 8080
+  authorizationType: public
+gpuType: Model-X
+accelerator:
+  resourceName: vendor.example/device
+  deviceLabelKey: hardware.example.com/model
+compute:
+  gpuDevicesRequest: 2
+nodePools:
+  - default
+  - research
