@@ -24,7 +24,19 @@ import (
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
+	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 )
+
+// annotationsCopyInspector always updates the existing object, with the annotations of the reconciled object
+type annotationsCopyInspector struct{}
+
+func (annotationsCopyInspector) DeepCopySpec(from, to client.Object) {
+	to.SetAnnotations(from.GetAnnotations())
+}
+
+func (annotationsCopyInspector) IsUpToDate(_, _ client.Object) bool {
+	return false
+}
 
 var _ = Describe("CommonHandler", func() {
 	var (
@@ -439,6 +451,95 @@ var _ = Describe("CommonHandler", func() {
 			Expect(err).NotTo(HaveOccurred())
 			Expect(found).To(BeTrue())
 			Expect(na).To(Equal(nodeAffinityInstruction()))
+		})
+	})
+
+	Context("CreateOrUpdateObjectIfAnnotationMatches", func() {
+		const (
+			ownerAnnotation = "example.com/owner-id"
+			ownerId         = "owner-id"
+			otherOwnerId    = "other-owner-id"
+			updatedKey      = "example.com/updated"
+		)
+
+		var (
+			fakeClient client.Client
+			handler    *CommonHandler
+			jobGVK     schema.GroupVersionKind
+			objectKey  types.NamespacedName
+		)
+
+		newJob := func(annotations map[string]string) *unstructured.Unstructured {
+			job := &unstructured.Unstructured{}
+			job.SetGroupVersionKind(jobGVK)
+			job.SetName(objectKey.Name)
+			job.SetNamespace(objectKey.Namespace)
+			job.SetAnnotations(annotations)
+			return job
+		}
+
+		// reconciles a job that is marked with updatedKey, so an update of the existing job can be detected
+		reconcile := func(annotationValue string) error {
+			return handler.CreateOrUpdateObjectIfAnnotationMatches(
+				newJob(map[string]string{ownerAnnotation: ownerId, updatedKey: "true"}), ownerAnnotation, annotationValue)
+		}
+
+		clusterAnnotations := func() map[string]string {
+			job := newJob(nil)
+			Expect(fakeClient.Get(context.Background(), objectKey, job)).To(Succeed())
+			return job.GetAnnotations()
+		}
+
+		BeforeEach(func() {
+			jobGVK = schema.GroupVersionKind{Group: "batch", Version: "v1", Kind: "Job"}
+			objectKey = types.NamespacedName{Name: "job", Namespace: "test-namespace"}
+			fakeClient = fake.NewClientBuilder().Build()
+			handler = &CommonHandler{
+				runaiClient:     fakeClient,
+				cachedClient:    fakeClient,
+				gvk:             jobGVK,
+				isUnstructured:  true,
+				objectInspector: annotationsCopyInspector{},
+			}
+		})
+
+		It("should create the object when it does not exist", func() {
+			Expect(reconcile(ownerId)).To(Succeed())
+
+			Expect(clusterAnnotations()).To(HaveKeyWithValue(ownerAnnotation, ownerId))
+		})
+
+		It("should update the existing object when the annotation has the same value", func() {
+			Expect(fakeClient.Create(context.Background(), newJob(map[string]string{ownerAnnotation: ownerId}))).To(Succeed())
+
+			Expect(reconcile(ownerId)).To(Succeed())
+
+			Expect(clusterAnnotations()).To(HaveKey(updatedKey))
+		})
+
+		It("should update the existing object when it does not have the annotation", func() {
+			Expect(fakeClient.Create(context.Background(), newJob(nil))).To(Succeed())
+
+			Expect(reconcile(ownerId)).To(Succeed())
+
+			Expect(clusterAnnotations()).To(HaveKey(updatedKey))
+		})
+
+		It("should update the existing object when no annotation value is given", func() {
+			Expect(fakeClient.Create(context.Background(), newJob(map[string]string{ownerAnnotation: otherOwnerId}))).To(Succeed())
+
+			Expect(reconcile("")).To(Succeed())
+
+			Expect(clusterAnnotations()).To(HaveKey(updatedKey))
+		})
+
+		It("should not update the existing object when the annotation has a different value", func() {
+			Expect(fakeClient.Create(context.Background(), newJob(map[string]string{ownerAnnotation: otherOwnerId}))).To(Succeed())
+
+			err := reconcile(ownerId)
+
+			Expect(err).To(MatchError(ContainSubstring("already exists in the cluster with a different " + ownerAnnotation + " (" + otherOwnerId + ")")))
+			Expect(clusterAnnotations()).To(Equal(map[string]string{ownerAnnotation: otherOwnerId}))
 		})
 	})
 
