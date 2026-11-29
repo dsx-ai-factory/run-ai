@@ -121,7 +121,8 @@ func (dinfComposer *DistributedInferenceToLWSComposer) processPlacementFields(
 		runner.Batch(
 			dinfComposer.fc.ComposeNodeAffinity(src.NodeAffinityRequired.Get(), &target.Spec.Affinity.NodeAffinity, composer.NodeAffinityRequiredToK8s, hasGPUSelection),
 			dinfComposer.fc.ComposePodAffinity(src.PodAffinity.Get(), &target.Spec.Affinity.PodAffinity, composer.PodAffinityToK8s, dinfComposer.fc.WorkloadName),
-			dinfComposer.fc.ComposeGPUPlacement(src.GpuType.Get(), src.Accelerator.Get(), nodePools, &target.Spec, &target.ObjectMeta),
+			dinfComposer.fc.ComposeGPUPlacement(src.GpuType.Get(), src.Accelerator.Get(), nodePools,
+				composer.PodPlacementTarget{Spec: &target.Spec, Metadata: &target.ObjectMeta}, composer.GPUPlacementToK8s, nil),
 			dinfComposer.fc.ComposeNodePools(nodePoolsInfo, &target.Spec.Affinity.NodeAffinity, composer.NodePoolsToK8s, nil),
 		)
 

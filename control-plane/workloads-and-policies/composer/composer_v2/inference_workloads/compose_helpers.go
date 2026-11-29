@@ -43,7 +43,7 @@ func inferenceServingURL(config composer.ClusterStorageConfig, projectName, work
 }
 
 func (itc *InferenceToKnativeComposer) processComputeFields(
-	ctx context.Context,
+	_ context.Context,
 	src *workloadsApi.WorkspaceSpecSpecAllOfCompute, accelerator *workloadsApi.AcceleratorSelection,
 	target *KnativeServiceTarget,
 ) func() *workloadsApi.Error {
@@ -68,15 +68,12 @@ func (itc *InferenceToKnativeComposer) processComputeFields(
 			itc.fc.ComposeCpuMemoryRequest(src.CpuMemoryRequest.Get(), &container.Resources.Requests, composer.StringToK8sResourceList, composer.ResourceMemory),
 			itc.fc.ComposeCpuMemoryLimit(src.CpuMemoryLimit.Get(), src.CpuMemoryRequest.Get(), &container.Resources.Limits, composer.StringToK8sResourceList, composer.ResourceMemory),
 
-			itc.fc.ComposeGpuRequestsAndLimits(ctx, src.GpuDevicesRequest.Get(), src.GpuRequestType.Get(),
-				src.GpuMemoryPortionRequest.Get(), src.GpuMemoryPortionLimit.Get(),
-				src.GpuMemoryRequest.Get(), src.GpuMemoryLimit.Get(), composer.WholeGpusToK8sResources,
-				&container.Resources, accelerator, &sizingInfo),
+			itc.fc.ComposeContainerGPUSizing(src, accelerator, &container.Resources, composer.WholeGpusToK8sResources, nil, &sizingInfo),
 		)
 
 		if accelerator != nil {
-			runner.Run(itc.fc.ComposeExtendedResources(itemized.ExtendedResourceNickPrefix, src.ExtendedResources,
-				&container.Resources, composer.ExtendedResourcesToK8sResources, accelerator))
+			runner.Run(itc.fc.ComposeContainerExtendedResources(itemized.ExtendedResourceNickPrefix, src.ExtendedResources, &sizingInfo,
+				&container.Resources, composer.ExtendedResourcesToK8sResources, nil))
 		}
 		if sizingInfo.MemoryLimit != nil || sizingInfo.PortionLimit != nil {
 			itc.WorkloadRequirements.GpuOptimization = true
@@ -310,7 +307,8 @@ func (itc *InferenceToKnativeComposer) processPlacementFields(
 			itc.fc.ComposePreemptibility(ctx, src.Preemptibility.Get(), &podMeta.Labels, composer.PreemptibilityToK8sLabel, nil),
 			itc.fc.ComposeNodeAffinity(src.NodeAffinityRequired.Get(), &podSpec.Affinity.NodeAffinity, composer.NodeAffinityRequiredToK8s, hasGPUSelection),
 			itc.fc.ComposePodAffinity(src.PodAffinity.Get(), &podSpec.Affinity.PodAffinity, composer.PodAffinityToK8s, itc.fc.WorkloadName),
-			itc.fc.ComposeGPUPlacement(src.GpuType.Get(), src.Accelerator.Get(), src.NodePools, podSpec, podMeta),
+			itc.fc.ComposeGPUPlacement(src.GpuType.Get(), src.Accelerator.Get(), src.NodePools,
+				composer.PodPlacementTarget{Spec: podSpec, Metadata: podMeta}, composer.GPUPlacementToK8s, nil),
 		)
 		if hasGPUSelection {
 			requested := &composer.NodePoolsInfo{

@@ -238,6 +238,43 @@ var _ = Describe("GPU selection over the workload HTTP API", func() {
 		Expect(problem.Message).To(Equal(`spec.accelerator.resourceName "vendor.example/bad:name" is not a Kubernetes extended resource name`))
 	})
 
+	DescribeTable("rejects invalid sizing for an explicit accelerator at submission",
+		func(compute map[string]any, expectedMessage string) {
+			raw := request(http.MethodPost, "/api/v1/workloads/trainings", map[string]any{
+				"name": "invalid-sizing", "clusterId": project.ClusterId, "projectId": project.ProjectIdStr,
+				"spec": map[string]any{"image": "ubuntu", "compute": compute, "accelerator": map[string]string{"resourceName": customResource}},
+			}, http.StatusBadRequest)
+			var problem workloadsapi.SubmissionErrorV2
+			Expect(json.Unmarshal(raw, &problem)).To(Succeed())
+			Expect(problem.Message).To(ContainSubstring(expectedMessage))
+			Expect(recorder.createdIDs).To(BeEmpty())
+		},
+		Entry("fractional custom device", map[string]any{"gpuMemoryPortionRequest": 0.5}, "non-default accelerator resources require whole GPU units"),
+		Entry("custom device with a memory request", map[string]any{"gpuMemoryRequest": "1Gi"}, "non-default accelerator resources require whole GPU units"),
+		Entry("custom device also listed as an extended resource", map[string]any{
+			"gpuDevicesRequest": 1, "extendedResources": []map[string]string{{"resource": customResource, "quantity": "2"}},
+		}, `compute.extendedResources duplicates the requested accelerator resource "vendor.example/device"`),
+	)
+
+	DescribeTable("accepts the extended resource quantity when no explicit accelerator count conflicts",
+		func(explicit bool, resourceName string, devices int) {
+			spec := map[string]any{"image": "ubuntu", "compute": map[string]any{
+				"gpuDevicesRequest": devices, "extendedResources": []map[string]string{{"resource": resourceName, "quantity": "2"}},
+			}}
+			if explicit {
+				spec["accelerator"] = map[string]string{"resourceName": resourceName}
+			}
+			submit("trainings", "extended-quantity", spec)
+			resources := submittedTemplate().Spec.Containers[0].Resources
+			for _, list := range []corev1.ResourceList{resources.Requests, resources.Limits} {
+				quantity := list[corev1.ResourceName(resourceName)]
+				Expect(quantity.Value()).To(Equal(int64(2)))
+			}
+		},
+		Entry("legacy NVIDIA request without a model or accelerator", false, nvidia, 1),
+		Entry("explicit custom resource with zero whole devices", true, customResource, 0),
+	)
+
 	DescribeTable("rejects invalid explicit device label keys before model selection",
 		func(resource, model, key string) {
 			accelerator := map[string]string{"deviceLabelKey": key}

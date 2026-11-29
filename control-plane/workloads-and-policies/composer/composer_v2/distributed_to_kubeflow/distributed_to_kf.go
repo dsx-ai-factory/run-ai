@@ -823,7 +823,7 @@ func activeNonEmptyAnnotationValue(annotations []workloadsApi.Annotation, name s
 	return &value
 }
 
-func (dkc *DistributedToKubeflowComposer) processComputeFields(ctx context.Context, src *workloadsApi.WorkspaceSpecSpecAllOfCompute, accelerator *workloadsApi.AcceleratorSelection,
+func (dkc *DistributedToKubeflowComposer) processComputeFields(_ context.Context, src *workloadsApi.WorkspaceSpecSpecAllOfCompute, accelerator *workloadsApi.AcceleratorSelection,
 	replicaSpec *corev1.PodTemplateSpec, sizingInfo *composer.GpuSizingInfo,
 ) func() *workloadsApi.Error {
 	return func() *workloadsApi.Error {
@@ -848,13 +848,10 @@ func (dkc *DistributedToKubeflowComposer) processComputeFields(ctx context.Conte
 			dkc.fc.ComposeCpuMemoryRequest(src.CpuMemoryRequest.Get(), &container.Resources.Requests, composer.StringToK8sResourceList, composer.ResourceMemory),
 			dkc.fc.ComposeCpuMemoryLimit(src.CpuMemoryLimit.Get(), src.CpuMemoryRequest.Get(), &container.Resources.Limits, composer.StringToK8sResourceList, composer.ResourceMemory),
 
-			dkc.fc.ComposeGpuRequestsAndLimits(ctx, src.GpuDevicesRequest.Get(), src.GpuRequestType.Get(),
-				src.GpuMemoryPortionRequest.Get(), src.GpuMemoryPortionLimit.Get(),
-				src.GpuMemoryRequest.Get(), src.GpuMemoryLimit.Get(), composer.WholeGpusToK8sResources,
-				&container.Resources, accelerator, sizingInfo),
+			dkc.fc.ComposeContainerGPUSizing(src, accelerator, &container.Resources, composer.WholeGpusToK8sResources, nil, sizingInfo),
 
-			dkc.fc.ComposeExtendedResources(replicaBasedItemPrefix(itemized.ExtendedResourceNickPrefix, nil), src.ExtendedResources,
-				&container.Resources, composer.ExtendedResourcesToK8sResources, accelerator),
+			dkc.fc.ComposeContainerExtendedResources(replicaBasedItemPrefix(itemized.ExtendedResourceNickPrefix, nil), src.ExtendedResources, sizingInfo,
+				&container.Resources, composer.ExtendedResourcesToK8sResources, nil),
 		)
 
 		if sizingInfo.MemoryLimit != nil || sizingInfo.PortionLimit != nil {
@@ -1072,7 +1069,8 @@ func (dkc *DistributedToKubeflowComposer) processAffinityFields(_ context.Contex
 		runner.Batch(
 			dkc.fc.ComposeNodeAffinity(src.NodeAffinityRequired.Get(), &podSpec.Affinity.NodeAffinity, composer.NodeAffinityRequiredToK8s, hasGPUSelection),
 			dkc.fc.ComposePodAffinity(src.PodAffinity.Get(), &podSpec.Affinity.PodAffinity, composer.PodAffinityToK8s, dkc.fc.WorkloadName),
-			dkc.fc.ComposeGPUPlacement(src.GpuType.Get(), src.Accelerator.Get(), src.NodePools, podSpec, &replicaSpec.ObjectMeta),
+			dkc.fc.ComposeGPUPlacement(src.GpuType.Get(), src.Accelerator.Get(), src.NodePools,
+				composer.PodPlacementTarget{Spec: podSpec, Metadata: &replicaSpec.ObjectMeta}, composer.GPUPlacementToK8s, nil),
 			dkc.fc.ComposeNodePools(nodePoolsInfo, &podSpec.Affinity.NodeAffinity, composer.NodePoolsToK8s, nil),
 			// Match workload-controller BuildAnnotationsAndLabels: stamp runai-nodepools
 			// on the pod template whenever node pools were requested.

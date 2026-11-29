@@ -91,11 +91,13 @@ type EnvVarInfo struct {
 type FnEnvVarSetter func([]EnvVarInfo, any, any) *workloadsApi.Error
 
 type GpuSizingInfo struct {
-	NumDevices     *int32
-	MemoryRequest  *string
-	MemoryLimit    *string
-	PortionRequest *float64
-	PortionLimit   *float64
+	ResourceName        string
+	NumDevices          *int32
+	MemoryRequest       *string
+	MemoryLimit         *string
+	PortionRequest      *float64
+	PortionLimit        *float64
+	explicitAccelerator bool
 }
 
 func (gsi *GpuSizingInfo) IsGpuRequested() bool {
@@ -118,6 +120,13 @@ type FnRequestedPodsSetter func(*workloadsApi.RequestedPods, any, any) *workload
 ////////////////////////////////////////////////////////////////
 
 type FnNodeAffinitySetter func([][]corev1.NodeSelectorRequirement, any, any) *workloadsApi.Error
+
+type GPUPlacementInfo struct {
+	ModelRequirement *corev1.NodeSelectorRequirement
+	NodePools        []string
+}
+
+type FnGPUPlacementSetter func(*GPUPlacementInfo, any, any) *workloadsApi.Error
 
 type FnPodAffinitySetter func(*workloadsApi.PodAffinity, any, any) *workloadsApi.Error
 

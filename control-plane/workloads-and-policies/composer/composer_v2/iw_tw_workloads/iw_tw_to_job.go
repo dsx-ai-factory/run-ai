@@ -264,7 +264,7 @@ func (itc *InterTrainToJobComposer) Compose(ctx context.Context, src *workloadsA
 	}
 }
 
-func (itc *InterTrainToJobComposer) processComputeFields(ctx context.Context, src *workloadsApi.WorkspaceSpecSpecAllOfCompute, accelerator *workloadsApi.AcceleratorSelection,
+func (itc *InterTrainToJobComposer) processComputeFields(_ context.Context, src *workloadsApi.WorkspaceSpecSpecAllOfCompute, accelerator *workloadsApi.AcceleratorSelection,
 	target *BatchJobTarget,
 ) func() *workloadsApi.Error {
 	return func() *workloadsApi.Error {
@@ -292,13 +292,10 @@ func (itc *InterTrainToJobComposer) processComputeFields(ctx context.Context, sr
 			itc.fc.ComposeCpuMemoryRequest(src.CpuMemoryRequest.Get(), &container.Resources.Requests, composer.StringToK8sResourceList, composer.ResourceMemory),
 			itc.fc.ComposeCpuMemoryLimit(src.CpuMemoryLimit.Get(), src.CpuMemoryRequest.Get(), &container.Resources.Limits, composer.StringToK8sResourceList, composer.ResourceMemory),
 
-			itc.fc.ComposeGpuRequestsAndLimits(ctx, src.GpuDevicesRequest.Get(), src.GpuRequestType.Get(),
-				src.GpuMemoryPortionRequest.Get(), src.GpuMemoryPortionLimit.Get(),
-				src.GpuMemoryRequest.Get(), src.GpuMemoryLimit.Get(), composer.WholeGpusToK8sResources,
-				&container.Resources, accelerator, &sizingInfo),
+			itc.fc.ComposeContainerGPUSizing(src, accelerator, &container.Resources, composer.WholeGpusToK8sResources, nil, &sizingInfo),
 
-			itc.fc.ComposeExtendedResources(replicaBasedItemPrefix(itemized.ExtendedResourceNickPrefix, nil), src.ExtendedResources,
-				&container.Resources, composer.ExtendedResourcesToK8sResources, accelerator),
+			itc.fc.ComposeContainerExtendedResources(replicaBasedItemPrefix(itemized.ExtendedResourceNickPrefix, nil), src.ExtendedResources, &sizingInfo,
+				&container.Resources, composer.ExtendedResourcesToK8sResources, nil),
 		)
 
 		if sizingInfo.MemoryLimit != nil || sizingInfo.PortionLimit != nil {
@@ -462,7 +459,8 @@ func (itc *InterTrainToJobComposer) processAffinityFields(_ context.Context, src
 		runner.Batch(
 			itc.fc.ComposeNodeAffinity(src.NodeAffinityRequired.Get(), &podSpec.Affinity.NodeAffinity, composer.NodeAffinityRequiredToK8s, hasGPUSelection),
 			itc.fc.ComposePodAffinity(src.PodAffinity.Get(), &podSpec.Affinity.PodAffinity, composer.PodAffinityToK8s, itc.fc.WorkloadName),
-			itc.fc.ComposeGPUPlacement(src.GpuType.Get(), src.Accelerator.Get(), src.NodePools, podSpec, &target.Job.Spec.Template.ObjectMeta),
+			itc.fc.ComposeGPUPlacement(src.GpuType.Get(), src.Accelerator.Get(), src.NodePools,
+				composer.PodPlacementTarget{Spec: podSpec, Metadata: &target.Job.Spec.Template.ObjectMeta}, composer.GPUPlacementToK8s, nil),
 			itc.fc.ComposeNodePools(nodePoolsInfo, &podSpec.Affinity.NodeAffinity, composer.NodePoolsToK8s, nil),
 		)
 

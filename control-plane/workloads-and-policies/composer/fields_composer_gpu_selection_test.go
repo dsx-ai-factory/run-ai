@@ -44,7 +44,8 @@ var _ = Describe("GPU selection", func() {
 		func(model *string, selection *api.AcceleratorSelection, expectedNodes []string) {
 			fc := FieldsComposer{Options: FieldsComposerOptions{NodeAffinitySupported: model != nil}}
 			var pod corev1.Pod
-			place := fc.ComposeGPUPlacement(model, selection, nil, &pod.Spec, &pod.ObjectMeta)
+			target := PodPlacementTarget{Spec: &pod.Spec, Metadata: &pod.ObjectMeta}
+			place := fc.ComposeGPUPlacement(model, selection, nil, target, GPUPlacementToK8s, nil)
 			Expect(place()).To(BeNil())
 			original := pod.DeepCopy()
 			Expect(place()).To(BeNil())
@@ -72,9 +73,13 @@ var _ = Describe("GPU selection", func() {
 
 	DescribeTable("writes the whole-device quantity to requests and limits",
 		func(selection *api.AcceleratorSelection, expectedResource corev1.ResourceName) {
+			var fc FieldsComposer
+			var compute api.WorkspaceSpecSpecAllOfCompute
+			compute.SetGpuDevicesRequest(2)
+			var sizing GpuSizingInfo
 			var resources corev1.ResourceRequirements
-			sizing := &GpuSizingInfo{NumDevices: convutils.Ref(int32(2))}
-			Expect(WholeGpusToK8sResources(sizing, &resources, selection)).To(BeNil())
+			Expect(fc.ComposeContainerGPUSizing(&compute, selection, &resources, WholeGpusToK8sResources, nil, &sizing)()).To(BeNil())
+			Expect(sizing.ResourceName).To(Equal(string(expectedResource)))
 			Expect(resources.Requests).To(HaveLen(1))
 			Expect(resources.Requests).To(HaveKey(expectedResource))
 			quantity := resources.Requests[expectedResource]
@@ -89,13 +94,37 @@ var _ = Describe("GPU selection", func() {
 		return corev1.NodeSelectorRequirement{Key: key, Operator: corev1.NodeSelectorOpIn, Values: []string{value}}
 	}
 
+	DescribeTable("validates the model before passing placement to the setter",
+		func(supported bool) {
+			fc := FieldsComposer{Options: FieldsComposerOptions{NodeAffinitySupported: supported}}
+			pools := []string{"research", "default"}
+			var placement *GPUPlacementInfo
+			setter := func(src *GPUPlacementInfo, _, _ any) *api.Error {
+				placement = src
+				return nil
+			}
+			err := fc.ComposeGPUPlacement(convutils.Ref("Model-X"), accelerator(customResource, customLabel), pools, nil, setter, nil)()
+			if !supported {
+				Expect(err).NotTo(BeNil())
+				Expect(err.Code).To(Equal(int32(http.StatusBadRequest)))
+				Expect(placement).To(BeNil())
+				return
+			}
+			Expect(err).To(BeNil())
+			Expect(placement).To(Equal(&GPUPlacementInfo{ModelRequirement: convutils.Ref(requirement(customLabel, "Model-X")), NodePools: pools}))
+		},
+		Entry("supported node affinity", true),
+		Entry("unsupported node affinity", false),
+	)
+
 	DescribeTable("keeps unsatisfiable selectors unschedulable when intersecting node pools",
 		func(terms []corev1.NodeSelectorTerm, poolModel string) {
 			fc := FieldsComposer{Options: FieldsComposerOptions{NodeAffinitySupported: true}}
 			affinity := &corev1.NodeAffinity{RequiredDuringSchedulingIgnoredDuringExecution: &corev1.NodeSelector{NodeSelectorTerms: terms}}
 			var pod corev1.Pod
 			pod.Spec.Affinity = &corev1.Affinity{NodeAffinity: affinity}
-			Expect(fc.ComposeGPUPlacement(convutils.Ref("A100"), nil, []string{"gpu-pool"}, &pod.Spec, &pod.ObjectMeta)()).To(BeNil())
+			target := PodPlacementTarget{Spec: &pod.Spec, Metadata: &pod.ObjectMeta}
+			Expect(fc.ComposeGPUPlacement(convutils.Ref("A100"), nil, []string{"gpu-pool"}, target, GPUPlacementToK8s, nil)()).To(BeNil())
 			intersectNodePools(affinity, []corev1.NodeSelectorRequirement{requirement(NvidiaProductLabel, poolModel)})
 			for _, model := range []string{"A100", "H100"} {
 				for _, rack := range []string{"north", "south", "other"} {

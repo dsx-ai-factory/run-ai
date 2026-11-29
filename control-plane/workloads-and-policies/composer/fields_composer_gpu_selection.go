@@ -8,14 +8,10 @@ package composer
 import (
 	"fmt"
 	"net/http"
-	"slices"
-	"strings"
 
 	workloadsApi "github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/client/generated"
 	"github.com/dsx-ai-factory/run-ai/runai-application-packages/convutils"
-	commonconstants "github.com/dsx-ai-factory/run-ai/runai-cluster/common/constants"
 	corev1 "k8s.io/api/core/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/util/validation"
 	k8shelper "k8s.io/kubernetes/pkg/apis/core/v1/helper"
 )
@@ -65,9 +61,10 @@ func ResolveGPUSelection(model *string, accelerator *workloadsApi.AcceleratorSel
 	return resourceName, &corev1.NodeSelectorRequirement{Key: *labelKey, Operator: corev1.NodeSelectorOpIn, Values: []string{*model}}, nil
 }
 
-// ComposeGPUPlacement intersects the resolved device predicate with each existing
-// alternative while preserving explicitly unsatisfiable placement.
-func (fc *FieldsComposer) ComposeGPUPlacement(model *string, accelerator *workloadsApi.AcceleratorSelection, pools []string, pod *corev1.PodSpec, meta *metav1.ObjectMeta) func() *workloadsApi.Error {
+// ComposeGPUPlacement resolves the model label and the selected pools for the workload.
+func (fc *FieldsComposer) ComposeGPUPlacement(model *string, accelerator *workloadsApi.AcceleratorSelection, pools []string,
+	target any, setter FnGPUPlacementSetter, cookie any,
+) func() *workloadsApi.Error {
 	return func() *workloadsApi.Error {
 		if model == nil && accelerator == nil {
 			return nil
@@ -80,85 +77,6 @@ func (fc *FieldsComposer) ComposeGPUPlacement(model *string, accelerator *worklo
 			return workloadsApi.NewError(http.StatusBadRequest, "GPU model selection requires node affinity support")
 		}
 
-		normalizeGPUSelectorTerms(pod.Affinity)
-		if requirement != nil {
-			intersectGPURequirement(pod, *requirement)
-		}
-		if len(pools) > 0 {
-			metav1.SetMetaDataAnnotation(meta, commonconstants.AnnotationNodepools, strings.Join(pools, " "))
-		}
-		return nil
+		return setter(&GPUPlacementInfo{ModelRequirement: requirement, NodePools: pools}, target, cookie)
 	}
-}
-
-// Empty alternatives match no nodes. Snapshot restore adds its agent selector to
-// each term, so an entirely empty selector needs an explicitly impossible term.
-func normalizeGPUSelectorTerms(affinity *corev1.Affinity) {
-	if affinity == nil || affinity.NodeAffinity == nil {
-		return
-	}
-	required := affinity.NodeAffinity.RequiredDuringSchedulingIgnoredDuringExecution
-	if required == nil {
-		return
-	}
-	required.NodeSelectorTerms = slices.DeleteFunc(required.NodeSelectorTerms, func(term corev1.NodeSelectorTerm) bool {
-		return len(term.MatchExpressions) == 0 && len(term.MatchFields) == 0
-	})
-	if len(required.NodeSelectorTerms) == 0 {
-		required.NodeSelectorTerms = []corev1.NodeSelectorTerm{{MatchExpressions: []corev1.NodeSelectorRequirement{
-			{Key: corev1.LabelHostname, Operator: corev1.NodeSelectorOpExists},
-			{Key: corev1.LabelHostname, Operator: corev1.NodeSelectorOpDoesNotExist},
-		}}}
-	}
-}
-
-func intersectGPURequirement(pod *corev1.PodSpec, requirement corev1.NodeSelectorRequirement) {
-	if pod.Affinity == nil {
-		pod.Affinity = &corev1.Affinity{}
-	}
-	if pod.Affinity.NodeAffinity == nil {
-		pod.Affinity.NodeAffinity = &corev1.NodeAffinity{}
-	}
-	affinity := pod.Affinity.NodeAffinity
-	if affinity.RequiredDuringSchedulingIgnoredDuringExecution == nil {
-		affinity.RequiredDuringSchedulingIgnoredDuringExecution = &corev1.NodeSelector{
-			NodeSelectorTerms: []corev1.NodeSelectorTerm{{MatchExpressions: []corev1.NodeSelectorRequirement{requirement}}},
-		}
-		return
-	}
-	for i := range affinity.RequiredDuringSchedulingIgnoredDuringExecution.NodeSelectorTerms {
-		term := &affinity.RequiredDuringSchedulingIgnoredDuringExecution.NodeSelectorTerms[i]
-		found := slices.ContainsFunc(term.MatchExpressions, func(expr corev1.NodeSelectorRequirement) bool {
-			return expr.Key == requirement.Key && expr.Operator == requirement.Operator && slices.Equal(expr.Values, requirement.Values)
-		})
-		if !found {
-			term.MatchExpressions = append(term.MatchExpressions, requirement)
-		}
-	}
-}
-
-// intersectNodePools combines pool alternatives with user constraints. Each
-// original term stays intact, including conflicting values on the same key.
-func intersectNodePools(affinity *corev1.NodeAffinity, pools []corev1.NodeSelectorRequirement) {
-	required := affinity.RequiredDuringSchedulingIgnoredDuringExecution
-	if required == nil {
-		required = &corev1.NodeSelector{}
-		for _, pool := range pools {
-			required.NodeSelectorTerms = append(required.NodeSelectorTerms, corev1.NodeSelectorTerm{MatchExpressions: []corev1.NodeSelectorRequirement{pool}})
-		}
-		affinity.RequiredDuringSchedulingIgnoredDuringExecution = required
-		return
-	}
-	terms := make([]corev1.NodeSelectorTerm, 0, len(pools)*len(required.NodeSelectorTerms))
-	for _, term := range required.NodeSelectorTerms {
-		if len(term.MatchFields) == 0 && len(term.MatchExpressions) == 0 {
-			terms = append(terms, term)
-			continue
-		}
-		for _, pool := range pools {
-			exprs := append(slices.Clone(term.MatchExpressions), pool)
-			terms = append(terms, corev1.NodeSelectorTerm{MatchExpressions: exprs, MatchFields: term.MatchFields})
-		}
-	}
-	required.NodeSelectorTerms = terms
 }
