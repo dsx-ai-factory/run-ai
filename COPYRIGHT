@@ -12424,7 +12424,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 Copyright Jonathan Picques - MIT
 License Text(https://spdx.org/licenses/MIT.html)
 Components:
-  github.com/gocarina/gocsv v0.0.0-20261129191412-b52c1f1ff322
+  github.com/gocarina/gocsv v0.0.0-20261129215959-9e826906d645
 
 The MIT License (MIT)
 
@@ -18937,7 +18937,6 @@ here rather than reproduced with unresolved placeholders.]
 Copyright the authors of github.com/aws/smithy-go/ptr, github.com/awslabs/operatorpkg, github.com/russellhaering/goxmldsig and 4 others - Apache-2.0
 License Text(https://spdx.org/licenses/Apache-2.0.html)
 Components:
-  github.com/aws/smithy-go/ptr v1.28.10
   github.com/aws/smithy-go/ptr v1.28.11
   github.com/aws/smithy-go/ptr v1.28.5
   github.com/awslabs/operatorpkg v0.0.0-20261030165915-63f6f735c934
@@ -19981,7 +19980,6 @@ Copyright the authors of github.com/go-sql-driver/mysql - MPL-2.0
 License Text(https://spdx.org/licenses/MPL-2.0.html)
 Components:
   github.com/go-sql-driver/mysql v1.10.1
-  github.com/go-sql-driver/mysql v1.10.2
   github.com/go-sql-driver/mysql v1.11.0
 
 Mozilla Public License Version 2.0
@@ -21765,7 +21763,6 @@ Copyright The github.com/redis/go-redis Authors - BSD-2-Clause
 License Text(https://spdx.org/licenses/BSD-2-Clause.html)
 Components:
   github.com/redis/go-redis/v9 v9.23.0
-  github.com/redis/go-redis/v9 v9.24.0
   github.com/redis/go-redis/v9 v9.24.1
 
 Copyright (c) 2013 The github.com/redis/go-redis Authors.
@@ -22536,7 +22533,6 @@ Components:
   golang.org/x/exp v0.0.0-20261128033645-f63ec7c7eed0
   golang.org/x/exp/slices v0.0.0-20260410095643-746e56fc9e2f
   golang.org/x/exp/slices v0.0.0-20261014143641-f0251eb4aa3e
-  golang.org/x/exp/slices v0.0.0-20261124000051-d6646c509b6d
   golang.org/x/exp/slices v0.0.0-20261128033645-f63ec7c7eed0
   golang.org/x/mod/semver v0.42.0
   golang.org/x/mod/semver v0.43.0
@@ -26288,7 +26284,6 @@ Copyright 2014-2015 Stripe, Inc.
 --------------------------------------------------------------------------------
 NOTICE of github.com/aws/smithy-go, github.com/awslabs/operatorpkg
 Components:
-  github.com/aws/smithy-go v1.28.10
   github.com/aws/smithy-go v1.28.11
   github.com/aws/smithy-go v1.28.5
   github.com/awslabs/operatorpkg v0.0.0-20261030165915-63f6f735c934
