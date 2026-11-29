@@ -1,0 +1,83 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
+name: Test nSpect Go remediation
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled]
+    paths:
+      - 'tools/nspect-remediation/**'
+      - '.github/workflows/nspect-go-remediation*.yaml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@9f698171ed81b15d1823a05fc7211befd50c8ae0 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.x'
+          cache: false
+      - name: Exercise parser, real Go updates, rollback, and repeated PR publishing
+        run: python3 -m unittest discover -s tools/nspect-remediation -v
+
+  live-example:
+    # Maintainers explicitly opt in by labeling a same-repository implementation
+    # PR `nspect-example` and putting `Example finding: GHSA-...` in its body.
+    # Fork code never receives these credentials.
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      contains(github.event.pull_request.labels.*.name, 'nspect-example')
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    concurrency:
+      group: nspect-live-example
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@9f698171ed81b15d1823a05fc7211befd50c8ae0 # v6
+        with:
+          path: remediator
+          persist-credentials: false
+      - uses: actions/checkout@9f698171ed81b15d1823a05fc7211befd50c8ae0 # v6
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          path: source
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.x'
+          cache: false
+      - name: Remediate a real finding using this PR's implementation
+        env:
+          GH_TOKEN: ${{ secrets.GIT_HUB_OSS }}
+          NSPECT_PUBLISH_TOKEN: ${{ secrets.GIT_HUB_OSS }}
+          NSPECT_TRACKER_TOKEN: ${{ secrets.GH_TOKEN }}
+          NSPECT_GO_CREDENTIAL: ${{ secrets.NSPECT_GO_READ_TOKEN }}
+          NSPECT_TRACKER_REPOSITORY: ${{ vars.NSPECT_TRACKER_REPOSITORY || format('{0}-internal', github.repository) }}
+          GOPRIVATE: github.com/run-ai/*
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          python3 - <<'PY'
+          import os
+          import re
+          import subprocess
+          import sys
+          match = re.search(r'^Example finding: ((?:GHSA-[a-z0-9]{4}-[a-z0-9]{4}-[a-z0-9]{4}|CVE-\d{4}-\d{4,}))\s*$', os.environ['PR_BODY'], re.M)
+          if not match:
+              raise SystemExit('Add an Example finding: GHSA-... line to the PR body before labeling it')
+          subprocess.run([
+              sys.executable, 'remediator/tools/nspect-remediation/remediate.py',
+              '--root', 'source', '--finding', match[1], '--apply', '--publish',
+              '--output', os.path.join(os.environ['RUNNER_TEMP'], 'nspect-example.json'),
+          ], check=True)
+          PY
