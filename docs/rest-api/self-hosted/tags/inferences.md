@@ -2,8 +2,4 @@ Inference workloads deploy trained models into a production environment to gener
 Inference workloads can serve models with NVIDIA NIM, vLLM, or custom inference servers, as single-node or distributed multi-node deployments.
 For further information see, [NVIDIA Run:ai Inference Overview](/run-ai/self-hosted/documentation/workloads-in-nvidia-run-ai/using-inference/inference-overview).
 
-Use the Inferences endpoints to create, retrieve, update, and delete inference workloads.
-
-## Inference Metrics
-
-Retrieve metrics data for an inference workload and for its pods.
+Use the Inferences endpoints to create, retrieve, update, and delete inference workloads. You can also retrieve metrics data for an inference workload and for its pods.

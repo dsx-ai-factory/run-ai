@@ -6,10 +6,7 @@ For further information see, [Node Pools](/run-ai/self-hosted/documentation/plat
 
 Use the Node Pools endpoints to create, list, retrieve, update, patch, delete, and count node pools.
 
-## Minimal Node Pool Data
+The endpoints are grouped as follows:
 
-The minimal data endpoints return only the essential node pool data needed for common operations, such as workload submission.
-
-## Node Pool Metrics
-
-Retrieve metrics data for a node pool.
+* **Minimal Data** - Return only the essential node pool data needed for common operations, such as workload submission.
+* **Metrics** - Retrieve metrics data for a node pool.

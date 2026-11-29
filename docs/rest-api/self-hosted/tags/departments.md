@@ -4,10 +4,7 @@ For further information see, [Working with Departments](/run-ai/self-hosted/docu
 
 Use the Departments endpoints to create, list, retrieve, update, delete, and count departments.
 
-## Department Resources
+The endpoints are grouped as follows:
 
-Update the resources of a department, or patch only the node pools included in the request while the other node pools stay unchanged. You can also list and count the node pool resources of departments, and patch node pool resource quotas for multiple departments in a single batch request.
-
-## Department Telemetry and Metrics
-
-Retrieve telemetry for departments, and retrieve metrics data for a single department for use in reporting and analysis tools.
+* **Resources** - Update the resources of a department, or patch only the node pools included in the request while the other node pools stay unchanged. You can also list and count the node pool resources of departments, and patch node pool resource quotas for multiple departments in a single batch request.
+* **Telemetry and Metrics** - Retrieve telemetry for departments, and retrieve metrics data for a single department for use in reporting and analysis tools.

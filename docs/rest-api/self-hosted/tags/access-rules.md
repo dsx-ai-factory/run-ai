@@ -7,10 +7,7 @@ For further information see, [Access rules](/run-ai/self-hosted/documentation/pl
 
 Use the Access Rules endpoints to bind a role to a subject in a scope, and to list, retrieve, count, and delete access rules.
 
-## Batch Operations
+The endpoints are grouped as follows:
 
-Create or delete multiple access rules in a single batch request.
-
-## Rules for Authenticated Users
-
-Create an access rule for all authenticated users and service accounts for a given role and scope.
+* **Batch Operations** - Create or delete multiple access rules in a single batch request.
+* **Rules for Authenticated Users** - Create an access rule for all authenticated users and service accounts for a given role and scope.

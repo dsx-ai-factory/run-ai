@@ -3,8 +3,6 @@ For further information see, [General Settings](/run-ai/self-hosted/documentatio
 
 Use the Settings endpoints to retrieve settings and update a setting by its key.
 
-## Settings Areas
-
 Settings are grouped by area:
 
 * **Clusters** - Enable GPU profiling metrics, which appear in the Nodes table and the Workload Metrics tab.

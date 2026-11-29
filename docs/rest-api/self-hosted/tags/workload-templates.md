@@ -4,10 +4,7 @@ For further information see, [Workload Templates](/run-ai/self-hosted/documentat
 
 Use the Workload Templates endpoints to create, list, count, retrieve, update, and delete templates.
 
-## Templates by Type
+The endpoints are grouped as follows:
 
-Create, list, and retrieve templates for workspaces, trainings, distributed trainings, and inferences, and delete them. For workspace, training, and distributed training templates, you can also update them with patch or full update requests.
-
-## Template Names
-
-Check whether a template name is available under a given scope.
+* **Templates by Type** - Create, list, and retrieve templates for workspaces, trainings, distributed trainings, and inferences, and delete them. For workspace, training, and distributed training templates, you can also update them with patch or full update requests.
+* **Template Names** - Check whether a template name is available under a given scope.

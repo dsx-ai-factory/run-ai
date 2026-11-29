@@ -3,7 +3,7 @@ For further information see, [Credentials](/run-ai/self-hosted/documentation/wor
 
 Use the Credentials endpoints to list all credentials, and to create, list, retrieve, update, and delete credentials of each type.
 
-## Credential Types
+The credential types are:
 
 * **Access key** - An S3-compatible access key.
 * **Password** - A user ID and password.

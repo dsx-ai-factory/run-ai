@@ -5,14 +5,8 @@ Workload properties define the behavioral and scheduling characteristics of a wo
 
 Use the Workload Properties endpoints to manage workload types and to view workload categories and priorities.
 
-## Workload Types
+The endpoints are grouped as follows:
 
-List, retrieve, and update workload types, for example to change the default category or priority of a type. You can also create and delete workload types.
-
-## Workload Categories
-
-List and retrieve workload categories.
-
-## Workload Priorities
-
-List workload priorities.
+* **Types** - List, retrieve, and update workload types, for example to change the default category or priority of a type. You can also create and delete workload types.
+* **Categories** - List and retrieve workload categories.
+* **Priorities** - List workload priorities.
