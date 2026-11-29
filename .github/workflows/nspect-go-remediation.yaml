@@ -45,7 +45,7 @@ jobs:
           MANUAL_ISSUE: ${{ inputs.issue }}
           MANUAL_PUBLISH: ${{ inputs.publish }}
         with:
-          github-token: ${{ secrets.GH_TOKEN }}
+          github-token: ${{ secrets.NSPECT_TRACKER_TOKEN || secrets.NSPECT_PUBLISH_TOKEN || secrets.GH_TOKEN }}
           script: |
             const { createHash } = require('crypto');
             let repository = process.env.TRACKER;
@@ -120,9 +120,9 @@ jobs:
           cache: false
       - name: Prepare remediation
         env:
-          GH_TOKEN: ${{ secrets.NSPECT_PUBLISH_TOKEN || secrets.DEVOPS_RUNAI_AUTOTAG_TOKEN }}
-          NSPECT_PUBLISH_TOKEN: ${{ secrets.NSPECT_PUBLISH_TOKEN || secrets.DEVOPS_RUNAI_AUTOTAG_TOKEN }}
-          NSPECT_TRACKER_TOKEN: ${{ secrets.GH_TOKEN }}
+          GH_TOKEN: ${{ secrets.NSPECT_PUBLISH_TOKEN }}
+          NSPECT_PUBLISH_TOKEN: ${{ secrets.NSPECT_PUBLISH_TOKEN }}
+          NSPECT_TRACKER_TOKEN: ${{ secrets.NSPECT_TRACKER_TOKEN || secrets.NSPECT_PUBLISH_TOKEN || secrets.GH_TOKEN }}
           NSPECT_GO_CREDENTIAL: ${{ secrets.NSPECT_GO_READ_TOKEN }}
           GOPRIVATE: github.com/run-ai/*
           TRACKER: ${{ matrix.repository }}
@@ -133,6 +133,10 @@ jobs:
           set -euo pipefail
           args=()
           if [ "$PUBLISH" = true ]; then
+            if [ -z "$NSPECT_PUBLISH_TOKEN" ]; then
+              echo '::error::Configure NSPECT_PUBLISH_TOKEN with Contents/Pull requests write access and tracker Issues write access before publishing.'
+              exit 1
+            fi
             args+=(--apply --publish)
             if [ "$RETRY" = true ]; then
               args+=(--retry)
