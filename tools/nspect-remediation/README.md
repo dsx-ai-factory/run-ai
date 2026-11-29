@@ -29,8 +29,10 @@ decision. No auto-approval or auto-merge is configured.
 The workflow reuses the repository's existing credentials:
 
 - `GH_TOKEN`: read tracker issues and write the remediation status comment.
-- `GIT_HUB_OSS`: push branches, create/update PRs, and request team reviews in the
-  code repository. The token must have Contents and Pull requests write access.
+- `NSPECT_PUBLISH_TOKEN`, falling back to `DEVOPS_RUNAI_AUTOTAG_TOKEN`: push
+  branches, create/update PRs, and request team reviews in the code repository.
+  The token must have Contents and Pull requests write access. The existing
+  `GIT_HUB_OSS` token belongs to the legacy organization and cannot push here.
   An appropriately scoped GitHub App token is preferable to a personal token.
 - `NSPECT_GO_READ_TOKEN`: read-only access to private Go dependency repositories,
   needed only for modules with private dependencies. Without it those modules
@@ -40,6 +42,12 @@ The workflow reuses the repository's existing credentials:
 Organization SSO must authorize the credentials for their repositories. Go
 processes receive dependency-fetch credentials but not the tracker or PR API
 tokens. Command diagnostics redact token values.
+
+The issue-reference validator recognizes `nspect/` branches only when opened by
+the configured automation account (`devops-runai` by default). Set the repository
+variable `NSPECT_BOT_LOGIN` if a different personal/service account publishes the
+PRs. GitHub App bot accounts already use the validator's bot exemption. This does
+not approve or merge dependency PRs.
 
 The optional repository variable `NSPECT_TRACKER_REPOSITORY` overrides the default
 tracker name, which is the code repository's full name followed by `-internal`.
