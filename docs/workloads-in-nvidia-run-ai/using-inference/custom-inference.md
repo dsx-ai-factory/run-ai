@@ -6,7 +6,7 @@ An inference workload provides the setup and configuration needed to deploy your
 
 The inference workload is assigned to a project and is affected by the project’s quota.
 
-To learn more about the inference workload type in NVIDIA Run:ai and determine that it is the most suitable workload type for your goals, see [Workload types and features](../workload-types/native-workloads.md).
+To learn more about the inference workload type in NVIDIA Run:ai and determine that it is the most suitable workload type for your goals, see [Workload types and features](../workload-types/workload-types.md).
 
 <figure><img src="../../assets/inference-no-jobs.png" alt=""/><figcaption></figcaption></figure>
 
@@ -204,10 +204,10 @@ Manually configure the settings below as needed. The changes will apply to this 
 **Configure compute resources**
 
 1. Set the number of **GPU devices** per pod (physical GPUs).
-2. Enable **GPU fractioning** to set the GPU memory per device using either a fraction of a GPU device’s memory **(% of device)** or a GPU memory unit **(MB/GB)**:
+2. Enable **GPU fractioning** to set the GPU memory per device using either a fraction of a GPU device’s memory **(% of device)** or a GPU memory unit **(MB/GB)** (see [Request GPU memory fractions](../../platform-management/runai-scheduler/optimize-workload-scheduling-and-placement/gpu-sharing/request-gpu-memory-fractions.md) and [Configure GPU compute mode](../../platform-management/runai-scheduler/optimize-workload-scheduling-and-placement/gpu-sharing/configure-gpu-compute-mode.md)):
    * **Request** - The minimum GPU memory allocated per device. Each pod in the workload receives at least this amount per device it uses.
    * **Limit** - The maximum GPU memory allocated per device. Each pod in the workload receives **at most** this amount of GPU memory for each device(s) the pod utilizes. This is disabled by default, to enable see the above note.
-3. Set the **CPU resources**
+3. Set the **CPU resources** (see [CPU compute and memory allocation](../../platform-management/runai-scheduler/resource-optimization/allocation-of-cpu-and-memory.md))
    * Set **CPU compute resources** per pod by choosing the unit (**cores** or **millicores**):
      * **Request** - The minimum amount of CPU compute provisioned per pod. Each running pod receives this amount of CPU compute.
      * **Limit** - The maximum amount of CPU compute a pod can use. Each pod receives **at most** this amount of CPU compute. By default, the limit is set to **Auto** which means that the pod may consume up to the node's maximum available CPU compute resources.

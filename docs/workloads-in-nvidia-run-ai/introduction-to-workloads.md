@@ -14,7 +14,7 @@ A typical AI initiative progresses through several key stages, each with distinc
 
 ## What Is a Workload?
 
-A workload runs in the cluster, is associated with a namespace, and operates to fulfill its targets, whether that is running to completion for a [batch job](workload-types/native-workloads.md#training-scaling-resources-for-model-development), allocating resources for [experimentation](workload-types/native-workloads.md#workspaces-the-experimentation-phase) in an integrated development environment (IDE)/notebook, or serving [inference](workload-types/native-workloads.md#inference-deploying-and-serving-models) requests in production.
+A workload runs in the cluster, is associated with a namespace, and operates to fulfill its targets, whether that is running to completion for a [batch job](workload-types/workload-types.md#training-scaling-resources-for-model-development), allocating resources for [experimentation](workload-types/workload-types.md#workspaces-the-experimentation-phase) in an integrated development environment (IDE)/notebook, or serving [inference](workload-types/workload-types.md#inference-deploying-and-serving-models) requests in production.
 
 The workload, defined by the AI practitioner, consists of:
 
@@ -28,16 +28,21 @@ The workload, defined by the AI practitioner, consists of:
 NVIDIA Run:ai’s core mission is to optimize AI resource usage at scale. This is achieved through efficient [scheduling and orchestrating](../platform-management/runai-scheduler/scheduling/how-the-scheduler-works.md) of all cluster workloads using the NVIDIA Run:ai [Scheduler](../platform-management/runai-scheduler/scheduling/concepts-and-principles.md). The Scheduler allows the prioritization of workloads across different departments and projects within the organization at large scales, based on the resource distribution set by the system administrator.
 
 ## Workloads in NVIDIA Run:ai
-Workloads in NVIDIA Run:ai can be either built into the platform or brought in from any ML framework, tool, or the broader Kubernetes ecosystem. All workloads benefit from platform-level features such as scheduling, monitoring, and orchestration. For a list of feature support across workloads, see [Supported features](workload-types/supported-features.md).
 
-### NVIDIA Run:ai Native Workloads
+NVIDIA Run:ai supports three kinds of workloads: native workloads, supported workload types, and externally submitted Kubernetes workloads. They differ in how they are submitted and in how much of the platform they can use. For more details, see [Workload Types](workload-types/workload-types.md). For a comparison of the capabilities that each kind supports, see [Supported features](workload-types/supported-features.md).
 
-These are the native platform workload types provided by NVIDIA Run:ai - Workspaces, Training, and Inference. They are submitted directly from the NVIDIA Run:ai platform and are represented by Kubernetes Custom Resource Definitions (CRDs) and APIs. Native workloads include built-in support for orchestration, scheduling, and policy controls, ensuring optimization, governance, and security standards. These workloads are fully integrated and immediately available as part of the platform. See [NVIDIA Run:ai native workloads](workload-types/native-workloads.md) for more details.
+### Native Workloads
 
-### Extending Supported Workload Types with Karta
+Workspaces, Training, and Inference are the workload types built into the platform. They are submitted from the NVIDIA Run:ai UI, API, or CLI and are fully integrated with orchestration, scheduling, and policy controls. See [Native workloads](workload-types/workload-types.md#native-workloads).
 
-NVIDIA Run:ai enables support for workload types that originate from any ML framework, tool, or the broader Kubernetes ecosystem. These workloads can be managed and monitored directly through the NVIDIA Run:ai platform, allowing seamless integration with external tools and providing teams flexibility to deploy and scale various ML frameworks alongside NVIDIA Run:ai native workloads.
+### Supported Workload Types
 
-Some workload types are already available in the platform, ready to use with default category and priority mappings applied. See [Supported workload types](workload-types/supported-workload-types.md) for a full list.
+Supported workload types are workloads from the ML and Kubernetes ecosystem that are registered in the platform through Karta and submitted as Kubernetes YAML manifests. Administrators can register additional workload types, see [Extending workload support with Karta](supported-workload-types/extending-workload-support/README.md). For more details, see the [Supported workload types overview](supported-workload-types/overview.md) and the [list of supported workload types](supported-workload-types/list-of-supported-workload-types.md).
 
-Administrators can extend workload support by introducing new workload types at any time using the [Workload Types](api:main-api:POST/api/v1/workload-types) API. The Karta infrastructure interprets and manages these workloads, enabling advanced orchestration, scheduling, and monitoring. See [Extending workload support with Karta](workload-types/extending-workload-support/) for more details.
+### Externally Submitted Kubernetes Workloads
+
+Kubernetes workloads that are submitted directly to the cluster, outside of NVIDIA Run:ai, are scheduled and monitored by the platform with a subset of the scheduling capabilities. See [Externally submitted Kubernetes workloads](workload-types/supported-features.md#externally-submitted-kubernetes-workloads).
+
+## AI Applications
+
+An AI application groups the workloads and other Kubernetes resources that together deliver one AI solution, such as a Retrieval-Augmented Generation (RAG) system. The workloads in an AI application are scheduled, managed, and monitored like any other workload, and NVIDIA Run:ai shows their status and resource use together at the application level. See [Introduction to AI applications](../ai-applications/introduction-to-ai-applications.md) for more details.

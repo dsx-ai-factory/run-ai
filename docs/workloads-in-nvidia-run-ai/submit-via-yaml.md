@@ -2,7 +2,7 @@
 
 This guide describes how to run supported workload types using the NVIDIA Run:ai UI by submitting a YAML manifest directly.
 
-To learn more about workload types in NVIDIA Run:ai and determine what is the most suitable workload type for your goals, see [Workload types and features](workload-types/supported-workload-types.md).
+To learn more about workload types in NVIDIA Run:ai and determine what is the most suitable workload type for your goals, see [Workload types and features](workload-types/workload-types.md).
 
 <Note>
 
@@ -28,9 +28,9 @@ Via YAML submission is enabled by default. If you do not see it in the menu, con
 
 ## Supported Workload Types
 
-Supported workload types include a broad range of workloads from the ML and Kubernetes ecosystem that are already registered as workload types in the platform and ready to use. See [Supported workload types](workload-types/supported-workload-types.md) for more details.
+Supported workload types include a broad range of workloads from the ML and Kubernetes ecosystem that are already registered as workload types in the platform and ready to use. See [Supported workload types](supported-workload-types/list-of-supported-workload-types.md) for more details.
 
-* Your administrator can also register additional workload types for your organization. See [Registering new workload types](workload-types/extending-workload-support/#registering-new-workload-types) for more details.
+* Your administrator can also register additional workload types for your organization. See [Registering new workload types](supported-workload-types/extending-workload-support/README.md#registering-new-workload-types) for more details.
 * By default, workload types are grouped into Build, Train and Deploy categories. These categories determine how the workload is scheduled and prioritized within a project and how they are grouped for monitoring and reporting.
 
 <Note>
@@ -42,11 +42,11 @@ Some supported workload types require additional installation or cluster prepara
 </Note>
 
 ## Workload Priority and Preemption
-By default, supported workload types are assigned a priority and preemptibility based on their workload type. These defaults determine how workloads are scheduled relative to others within the same project, whether they can use over-quota resources, and whether they may be interrupted once running. You can override the defaults by configuring priority and preemptibility. For more details on the default values per workload type, see [Workload types default](workload-types/supported-workload-types.md#workload-types-defaults).
+By default, supported workload types are assigned a priority and preemptibility based on their workload type. These defaults determine how workloads are scheduled relative to others within the same project, whether they can use over-quota resources, and whether they may be interrupted once running. You can override the defaults by configuring priority and preemptibility. For more details on the default values per workload type, see [Workload types default](supported-workload-types/list-of-supported-workload-types.md#workload-types-and-defaults). To set the priority and preemptibility of a workload, see [Configure priority and preemption](../platform-management/runai-scheduler/optimize-workload-scheduling-and-placement/configure-priority-and-preemption.md).
 
 ## Setting GPU Fractions
 
-To enable GPU fractions for workloads submitted via YAML, use the following annotations to define the GPU fraction configuration. You can configure `gpu-fraction`, `gpu-memory`, or the NVIDIA-native `nvidia.com/container.<container-name>.gpu-memory.request` alternative. For concept details, deployment considerations, and a full example, see [GPU Fractions](../platform-management/runai-scheduler/resource-optimization/memory-fractions.md#setting-gpu-memory-fractions-via-yaml).
+To enable GPU fractions for workloads submitted via YAML, use the following annotations to define the GPU fraction configuration. You can configure `gpu-fraction`, `gpu-memory`, or the NVIDIA-native `nvidia.com/container.<container-name>.gpu-memory.request` alternative. For concept details, deployment considerations, and a full example, see [GPU Fractions](../platform-management/runai-scheduler/optimize-workload-scheduling-and-placement/gpu-sharing/request-gpu-memory-fractions.md#setting-gpu-memory-fractions-via-yaml). To set the GPU compute mode, see [Configure GPU compute mode](../platform-management/runai-scheduler/optimize-workload-scheduling-and-placement/gpu-sharing/configure-gpu-compute-mode.md).
 
 GPU fractions can be assigned to only one container in the pod. By default, GPU fraction allocation is applied to the first container (index 0) in the pod. Set the `gpu-fraction-container-name` annotation to specify which container should consume the fractional GPU resources. The specified container can be the main container, a sidecar, or an init container, any container other than the default first container.
 
@@ -64,15 +64,15 @@ To request hardware managed via Kubernetes [Dynamic Resource Allocation (DRA)](.
 
 ## Setting Stale Gang Eviction Timeout
 
-For gang-scheduled workloads (for example, distributed training or distributed inference), set the `kai.scheduler/staleness-grace-period` annotation to override the cluster-wide default grace period before the Scheduler evicts a stale pod group. For concept details, see [Stale Gang Eviction](../platform-management/runai-scheduler/scheduling/concepts-and-principles.md#stale-gang-eviction).
+For gang-scheduled workloads (for example, distributed training or distributed inference), you can override the cluster-wide grace period before the Scheduler evicts a stale pod group by adding the `kai.scheduler/staleness-grace-period` annotation under `metadata.annotations` in the manifest. For the accepted values and an example, see [Configure stale gang eviction](../platform-management/runai-scheduler/optimize-workload-scheduling-and-placement/configure-stale-gang-eviction.md). For how stale gang eviction works, see [Stale Gang Eviction](../platform-management/runai-scheduler/scheduling/concepts-and-principles.md#stale-gang-eviction).
 
-```yaml
-metadata:
-  annotations:
-    kai.scheduler/staleness-grace-period: "1m"
-```
+## Setting Topology-Aware Placement
 
-The value is a duration string, a number followed by a unit (`s`, `m`, or `h`), for example `30s`, `5m`, or `1h`. An invalid value is ignored, and the cluster-wide default applies. A negative value disables stale gang eviction for that pod group entirely.
+For distributed workloads, you can require or prefer a topology level, such as a rack, for all the pods of the workload by adding annotations to the manifest. See [Configure workload-based placement](../platform-management/runai-scheduler/optimize-workload-scheduling-and-placement/workload-placement/configure-workload-based-placement.md). To place groups of workers together in segments, supported for PyTorchJob and LeaderWorkerSet, see [Configure segment-based placement](../platform-management/runai-scheduler/optimize-workload-scheduling-and-placement/workload-placement/configure-segment-based-placement.md).
+
+## Setting Spectrum-X Networking
+
+To attach Spectrum-X networks to a workload, add the network annotation, the Linux capability, and the extended resource to the manifest. See [Enabling Spectrum-X networking](../platform-management/runai-scheduler/optimize-workload-scheduling-and-placement/spectrum-x-networking.md#configuring-supported-workload-types-via-yaml).
 
 ## Creating a New Workload
 
@@ -114,7 +114,7 @@ The value is a duration string, a number followed by a unit (`s`, `m`, or `h`), 
     * **Not required** - The workload will not use MNNVL acceleration, even if MNNVL-capable nodes are available.
     * **Required** - The workload will require MNNVL-capable nodes. Scheduling may be restricted to compatible nodes, and if none are available, the workload may remain pending.
 
-    For more information, see [Using GB200 NVL72 and Multi-Node NVLink Domains](../platform-management/aiinitiatives/resources/using-gb200.md).
+    For more information, see [Configure GB200 NVL72 placement](../platform-management/runai-scheduler/optimize-workload-scheduling-and-placement/workload-placement/configure-gb200-nvl72-placement.md) and [Using GB200 NVL72 and Multi-Node NVLink Domains](../platform-management/aiinitiatives/resources/using-gb200.md).
 9. Click **CREATE WORKLOAD**
 
 ## Managing and Monitoring
@@ -151,7 +151,7 @@ spec:
                   number: 8000
 ```
 
-For the full workload setup, refer to the [aggregated Dynamo tutorial](../tutorials/inference-tutorials/aggregated-dynamo.md).
+For the full workload setup, refer to the [aggregated Dynamo tutorial](tutorials/inference-tutorials/aggregated-dynamo.md).
 
 Once the workload is running, the **Connections** column shows the endpoint URL directly if there is one, or the number of endpoints if there are multiple. See [Connections associated with the workload](workloads.md#connections-associated-with-the-workload) for more details.
 
@@ -260,7 +260,7 @@ Failed to read request body
 
 **Workload type (GVK) not found or not ready in the cluster**
 
-**Description**: NVIDIA Run:ai can’t map your manifest’s **GVK** (group/version/kind) to a workload type that is registered and ready in the selected cluster. See [Supported workload types](workload-types/supported-workload-types.md).
+**Description**: NVIDIA Run:ai can’t map your manifest’s **GVK** (group/version/kind) to a workload type that is registered and ready in the selected cluster. See [Supported workload types](supported-workload-types/list-of-supported-workload-types.md).
 
 ```
 failed to extract resource info: <error>

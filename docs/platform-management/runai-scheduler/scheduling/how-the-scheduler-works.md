@@ -164,8 +164,8 @@ The Scheduler constantly re-calculates the fairshare of each project and departm
 A queue, representing a scheduler-managed object for each project or department per node pool, can be in one of 3 states:
 
 * **In-quota**: The queue’s allocated resources ≤ queue deserved quota. The Scheduler’s first priority is to ensure each queue receives its deserved quota.
-* **Over quota but below fairshare**: The queue’s deserved quota < queue’s allocated resources &lt;= queue’s fairshare. The Scheduler tries to find and allocate more resources to queues that need resources beyond their deserved quota and up to their fairshare.
-* **Over-fairshare and over quota**: The queue’s fairshare < queue’s allocated resources. The Scheduler tries to allocate resources to queues that need even more resources beyond their fairshare.
+* **Over quota but below fairshare**: The queue’s deserved quota &lt; queue’s allocated resources &lt;= queue’s fairshare. The Scheduler tries to find and allocate more resources to queues that need resources beyond their deserved quota and up to their fairshare.
+* **Over-fairshare and over quota**: The queue’s fairshare &lt; queue’s allocated resources. The Scheduler tries to allocate resources to queues that need even more resources beyond their fairshare.
 
 When re-balancing resources between queues of different projects and departments, the Scheduler goes in the opposite direction, i.e. first take resources from over-fairshare queues, then from over quota queues, and finally, in some scenarios, even from queues that are below their deserved quota (for example, if a workload is partially in-quota and partially over-quota, in this case it is considered over-quota and may be preempted and its resources reclaimed).
 
@@ -188,4 +188,4 @@ The NVIDIA Run:ai platform administrator can configure how historical usage data
 Now that you have gained insights into how the Scheduler dynamically balances workloads to optimize cluster utilization and maintain fairness across projects and departments, you can [submit workloads](../../../workloads-in-nvidia-run-ai/workloads.md). Before submitting your workloads, it’s important to familiarize yourself with the following key topics:
 
 * [Introduction to workloads](../../../workloads-in-nvidia-run-ai/introduction-to-workloads.md) - Learn what workloads are and what is supported for both NVIDIA Run:ai and third-party workloads.
-* [NVIDIA Run:ai workload types](../../../workloads-in-nvidia-run-ai/workload-types/supported-workload-types.md) - Explore the various NVIDIA Run:ai workload types available and understand their specific purposes to enable you to choose the most appropriate workload type for your needs.
+* [NVIDIA Run:ai workload types](../../../workloads-in-nvidia-run-ai/supported-workload-types/list-of-supported-workload-types.md) - Explore the various NVIDIA Run:ai workload types available and understand their specific purposes to enable you to choose the most appropriate workload type for your needs.

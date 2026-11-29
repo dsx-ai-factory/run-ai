@@ -6,6 +6,8 @@ The Scheduler is platform-agnostic, supporting native Kubernetes workloads, NVID
 
 To better understand the logic driving these allocation decisions, get to know the key concepts, resource management and scheduling principles of the Scheduler.
 
+To apply these capabilities to an individual workload, see [Optimize workload scheduling and placement](../optimize-workload-scheduling-and-placement/README.md).
+
 ## Workloads, Pod Groups and Sub Groups
 
 ### Workloads and Pod Groups
@@ -129,7 +131,7 @@ NVIDIA Run:ai supports scheduling workloads using different priority and preempt
 
 * Workload's priority and preemption are two distinct parameters set in a workload. Workload's priority sets the scheduling precedence within a project, while workload's preemption sets whether the workload is preemptible, non-preemptible, or semi-preemptible.
 * High priority workloads (pods) can preempt [lower priority workloads](concepts-and-principles.md#preemption-of-lower-priority-workloads-within-a-project) (pods) within the same scheduling queue (project), according to their preemption policy (i.e. if preemptible).
-* If no explicit preemption policy parameter is set, the NVIDIA Run:ai Scheduler implicitly assumes any PriorityClass >= 100 is non-preemptible and any PriorityClass < 100 is preemptible.
+* If no explicit preemption policy parameter is set, the NVIDIA Run:ai Scheduler implicitly assumes any PriorityClass >= 100 is non-preemptible and any PriorityClass &lt; 100 is preemptible.
 * Cross project and cross department workload preemptions are referred to as [resource reclaim](concepts-and-principles.md#reclaim-of-resources-between-projects-and-departments) and are based on [fairness](concepts-and-principles.md#fairness-fair-resource-distribution) between queues rather than the priority of the workloads.
 
 To make it easier for users to submit workloads, NVIDIA Run:ai preconfigured several Kubernetes PriorityClass objects. The NVIDIA Run:ai preset PriorityClass objects have their ‘preemptionPolicy’ always set to ‘PreemptLowerPriority’, regardless of their actual NVIDIA Run:ai preemption policy within the NVIDIA Run:ai platform.
@@ -171,10 +173,7 @@ During the grace period, the running pods are not evicted. If enough pods return
 The grace period has a cluster-wide default and can be overridden per workload:
 
 * **Cluster-wide default** - Configured with the `defaultStalenessGracePeriod` [advanced cluster configuration](../../../installation-and-configuration/configuration/cluster-config.md) parameter. Default: 60 seconds.
-* **Per-workload override** - Set the `kai.scheduler/staleness-grace-period` annotation on the workload. The value is a duration string, a number followed by a unit (`s`, `m`, or `h`), for example `30s`, `5m`, or `1h`:
-  * An invalid value is ignored, and the cluster-wide default applies.
-  * A negative value disables stale gang eviction for that pod group entirely.
-  * If the annotation is not set, the cluster-wide default applies.
+* **Per-workload override** - When you submit a workload, you can set a different grace period for it, or disable stale gang eviction for it. If you do not set one, the cluster-wide default applies. For the annotation, the accepted values, and the submission methods, refer to [Configure stale gang eviction](../optimize-workload-scheduling-and-placement/configure-stale-gang-eviction.md).
 
 ### Placement Strategy - Bin-Pack and Spread
 
@@ -219,7 +218,7 @@ In both scenarios, the platform schedules the workloads, accounts for the reques
 
 #### Extended-Resource Translation
 
-A translation layer in the Scheduler translates legacy extended-resource requests (for example, `nvidia.com/gpu: 2`) into DRA `ResourceClaim` requests automatically, so [NVIDIA Run:ai native workloads](../../../workloads-in-nvidia-run-ai/workload-types/native-workloads.md) and [supported workload types](../../../workloads-in-nvidia-run-ai/workload-types/supported-workload-types.md) can use DRA without submitting a claim directly.
+A translation layer in the Scheduler translates legacy extended-resource requests (for example, `nvidia.com/gpu: 2`) into DRA `ResourceClaim` requests automatically, so [NVIDIA Run:ai native workloads](../../../workloads-in-nvidia-run-ai/workload-types/workload-types.md) and [supported workload types](../../../workloads-in-nvidia-run-ai/supported-workload-types/list-of-supported-workload-types.md) can use DRA without submitting a claim directly.
 
 Workloads that request extended resources and workloads that submit DRA claims can run in the same cluster when extended-resource translation is enabled. Translation requires all of the following:
 

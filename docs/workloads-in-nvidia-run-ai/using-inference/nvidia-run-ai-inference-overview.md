@@ -16,11 +16,16 @@ NVIDIA Run:ai supports a wide range of workload types, from native workloads to 
 
 ### Performance and Optimizations
 
-* **Topology-aware scheduling** - Optimizes placement of distributed inference workloads, reducing communication overhead and improving workload efficiency.
+* **Flexible resource allocation** - Assign GPU, CPU, and memory resources to inference workloads. See [CPU compute and memory allocation](../../platform-management/runai-scheduler/resource-optimization/allocation-of-cpu-and-memory.md).
+* **GPU sharing** - Allocate fractional GPUs to inference workloads, and set how workloads share the GPU compute with [GPU compute mode](../../platform-management/runai-scheduler/optimize-workload-scheduling-and-placement/gpu-sharing/configure-gpu-compute-mode.md). See [Request GPU memory fractions](../../platform-management/runai-scheduler/optimize-workload-scheduling-and-placement/gpu-sharing/request-gpu-memory-fractions.md).
+* **Topology-aware scheduling** - Optimizes placement of distributed inference workloads, reducing communication overhead and improving workload efficiency. You can override the topology-aware scheduling per workload. See [Configure workload-based placement](../../platform-management/runai-scheduler/optimize-workload-scheduling-and-placement/workload-placement/configure-workload-based-placement.md).
 * **Gang scheduling** - Schedules related pods together (for example, multi-pod inference workloads such as Dynamo deployments).
-* **Automatic MNNVL support** - Optimizes placement for Multi-Node NVLink systems when available.
-* **Priority and scheduling** - Uses workload priority and advanced scheduling strategies to enhance performance and reduce latency
+* **Automatic MNNVL support** - Optimizes placement of distributed inference workloads on Multi-Node NVLink systems when available. See [Configure GB200 NVL72 placement](../../platform-management/runai-scheduler/optimize-workload-scheduling-and-placement/workload-placement/configure-gb200-nvl72-placement.md).
+* **Spectrum-X networking** - Attach Spectrum-X networks to an inference workload to use Spectrum-X-enabled infrastructure. See [Enabling Spectrum-X networking](../../platform-management/runai-scheduler/optimize-workload-scheduling-and-placement/spectrum-x-networking.md).
+* **Priority and scheduling** - By default, inference workloads are assigned very high priority and are non-preemptible, to maintain consistent performance and reduce latency. See [Configure priority and preemption](../../platform-management/runai-scheduler/optimize-workload-scheduling-and-placement/configure-priority-and-preemption.md).
 * **Dynamic autoscaling** - Defines minimum and maximum replicas and set metric-based thresholds to handle fluctuating demand, with scaling conditions triggered by latency, throughput, or concurrency, or other custom metrics.
+
+To apply these capabilities to an individual workload, see [Optimize Workload Scheduling and Placement](../../platform-management/runai-scheduler/optimize-workload-scheduling-and-placement/README.md).
 
 ### Lifecycle Management
 
@@ -48,7 +53,7 @@ NVIDIA Run:ai supports multiple native inference workload types to accommodate d
 
 ### Additional Supported Inference Workloads
 
-NVIDIA Run:ai supports a broad range of workloads from the ML and Kubernetes ecosystem that are already registered as workload types in the platform and ready to use. These workloads can then be submitted using [via YAML](../submit-via-yaml.md) and managed with the same orchestration, monitoring, and scheduling capabilities as native workloads. See [Supported workload types](../workload-types/supported-workload-types.md) for the full list of supported inference workload types. Key workload types include the following:
+NVIDIA Run:ai supports a broad range of workloads from the ML and Kubernetes ecosystem that are already registered as workload types in the platform and ready to use. These workloads can then be submitted using [via YAML](../submit-via-yaml.md) and managed with the same orchestration, monitoring, and scheduling capabilities as native workloads. See [Supported workload types](../supported-workload-types/list-of-supported-workload-types.md) for the full list of supported inference workload types. Key workload types include the following:
 
 * [**NVIDIA NIM Services**](https://docs.nvidia.com/nim-operator/latest/service.html) - NVIDIA NIM workloads are deployed and managed using the NVIDIA NIM Operator and exposed through a dedicated [NVIDIA NIM](api:main-api:POST/api/v2/workloads/nim-services) API. This enables standardized, production-ready deployment of optimized inference services while allowing NVIDIA Run:ai to handle scheduling, resource management, and observability.
 * [**DynamoGraphDeployment**](https://docs.nvidia.com/dynamo/latest/index.html) - Dynamo workloads are deployed using the NVIDIA Dynamo Operator, which manages graph-based, distributed inference pipelines. NVIDIA Run:ai integrates with the operator to schedule and manage Dynamo-based inference workloads across the cluster.
@@ -56,7 +61,7 @@ NVIDIA Run:ai supports a broad range of workloads from the ML and Kubernetes eco
 
 ### Extending Inference Workload Support
 
-For emerging ML frameworks, tools, or Kubernetes resources, Karta provides a declarative way to extend platform support. Administrators can register new workload types via the [Workload Types](api:main-api:POST/api/v1/workload-types) API, making them available across the organization without requiring platform updates or code changes. Once registered, these workloads can then be submitted using [via YAML](../submit-via-yaml.md) and managed with the same orchestration, monitoring, and scheduling capabilities as native workloads. See [Extending workload support with Karta](../workload-types/extending-workload-support/) for more details.
+For emerging ML frameworks, tools, or Kubernetes resources, Karta provides a declarative way to extend platform support. Administrators can register new workload types via the [Workload Types](api:main-api:POST/api/v1/workload-types) API, making them available across the organization without requiring platform updates or code changes. Once registered, these workloads can then be submitted using [via YAML](../submit-via-yaml.md) and managed with the same orchestration, monitoring, and scheduling capabilities as native workloads. See [Extending workload support with Karta](../supported-workload-types/extending-workload-support/) for more details.
 
 ## Observability and Metrics
 

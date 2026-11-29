@@ -1,6 +1,6 @@
-# NVIDIA Dynamo Disaggregated Inference Deployment
+# NVIDIA Dynamo Aggregated Inference Deployment
 
-This tutorial demonstrates how to run a multi-node, [disaggregated](https://docs.nvidia.com/dynamo/design-docs/disaggregated-serving) inference workload using the RedHatAI/Llama-3.3-70B-Instruct-FP8-dynamic model with [NVIDIA Dynamo](https://docs.nvidia.com/dynamo/getting-started/quickstart), vLLM, and [NVIDIA Grove](https://developer.nvidia.com/grove) on the NVIDIA Run:ai platform. You can use this workflow as a reference and adapt it for your own models, container images, and hardware configurations.
+This tutorial demonstrates how to run a single-node, aggregated inference workload using the RedHatAI/Llama-3.3-70B-Instruct-FP8-dynamic model with [NVIDIA Dynamo](https://docs.nvidia.com/dynamo/getting-started/quickstart) and vLLM on the NVIDIA Run:ai platform. You can use this workflow as a reference and adapt it for your own models, container images, and hardware configurations.
 
 <Note>
 
@@ -14,7 +14,7 @@ In this tutorial, you will learn how to:
 
 * Set up environment prerequisites for Dynamo-based inference workload
 * Create a user access key for API integrations with NVIDIA Run:ai
-* Submit and run a multi-node inference workload through the NVIDIA Run:ai user interface, API, or CLI
+* Submit and run a single-node inference workload through the NVIDIA Run:ai user interface, API or CLI
 * Access the inference endpoint to send requests
 
 ## Prerequisites
@@ -56,11 +56,7 @@ When migrating from v1alpha1, update the manifest structure, including `services
 Before you start, make sure the following requirements are met:
 
 * Your administrator has:
-  * Created a [project](../../platform-management/aiinitiatives/organization/projects.md) for you.
-  * Enabled network topology-aware scheduling in the relevant [node pool](../../platform-management/aiinitiatives/resources/node-pools.md#adding-a-new-node-pool), allowing the NVIDIA Run:ai Scheduler to place distributed pods close to each other in the network for optimal performance. For more details, see [Accelerating workloads with network topology-aware scheduling](../../platform-management/aiinitiatives/resources/topology-aware-scheduling/README.md).
-  * For GB200 NVL72 and Multi-Node NVLink (MNNVL) systems:
-    * Enabled GB200 NVL72 and Multi-Node NVLink (MNNVL) support in the relevant [node pool](../../platform-management/aiinitiatives/resources/node-pools.md#adding-a-new-node-pool), ensuring that distributed workloads can leverage high-bandwidth interconnects and topology-aware scheduling. For more details, see [Using GB200 NVL72 and Multi-Node NVLink domains](../../platform-management/aiinitiatives/resources/using-gb200.md).
-    * Enabled GPU network acceleration in the cluster configuration by setting the appropriate flag, `anyworkload-controller.GPUNetworkAccelerationEnabled=true`. For details on how to configure this value using Helm or `runaiconfig`, see [Advanced cluster configurations](../../installation-and-configuration/configuration/cluster-config.md).
+  * Created a [project](../../../platform-management/aiinitiatives/organization/projects.md) for you.
 * You have:
   * Access to the model if you are using a gated Hugging Face model that requires an `HF_TOKEN`. Generate a token from your [Hugging Face account](https://huggingface.co/) and provide it to the workload as an environment variable. The model used in this tutorial is not gated and does not require authentication.
 
@@ -76,7 +72,7 @@ Browse to the provided NVIDIA Run:ai user interface and log in with your credent
 
 <Tab title="API">
 
-To use the API, you will need to obtain a token as shown in [Creating a user access key](disaggregated-dynamo.md#step-2-creating-a-user-access-key).
+To use the API, you will need to obtain a token as shown in [Creating a user access key](aggregated-dynamo.md#step-2-creating-a-user-access-key).
 
 </Tab>
 
@@ -142,7 +138,7 @@ The first time a workload is launched using a new PVC, it will take longer to st
 
 1. To create a PVC, go to Workload manager → Data sources.
 2. Click +**NEW DATA SOURCE** and select **PVC** from the dropdown menu.
-3. Within the new form, set the [scope](../../workloads-in-nvidia-run-ai/workload-assets/overview.md#asset-scope).
+3. Within the new form, set the [scope](../../workload-assets/overview.md#asset-scope).
 
 <Note>
 
@@ -169,7 +165,7 @@ After creating the data source, wait for the PVC to be provisioned. The PVC clai
 Copy the following command to your terminal. Make sure to update the following parameters:
 
 * `<COMPANY-URL>` - The link to the NVIDIA Run:ai user interface.
-* `<TOKEN>` - The API access token obtained in [Step 2](disaggregated-dynamo.md#step-2-creating-a-user-access-key).
+* `<TOKEN>` - The API access token obtained in [Step 2](aggregated-dynamo.md#step-2-creating-a-user-access-key).
 
 For all other parameters within the JSON body, refer to the [PVC](api:main-api:POST/api/v1/asset/datasource/pvc) API.
 
@@ -205,21 +201,18 @@ curl -L 'https://<COMPANY-URL>/api/v1/asset/datasource/pvc' \
 
 ## Step 4: Creating the Workload
 
-The configuration below submits a DynamoGraphDeployment that defines a disaggregated, multi-node inference pipeline composed of multiple Dynamo components, each responsible for a distinct stage of inference execution.
+The configuration below submits a DynamoGraphDeployment that defines a single-node, aggregated inference workload, where request handling, prefill, and decode are executed within a single Dynamo service on one node.
 
 ### How the Configuration Works
 
 * Defines a Dynamo-based inference workload that is registered and managed by NVIDIA Run:ai.
 * Uses vLLM as the backend framework for model execution.
-* Deploys a single frontend service that exposes an HTTP endpoint for inference requests.
-* Deploys two worker components:
-  * `VllmPrefillWorker` for the prefill stage
-  * `VllmDecodeWorker` for the decode stage
-* Configures the workload as a disaggregated, multi-node deployment, where prefill and decode run as independent worker components and can be scheduled on different nodes.
-* Each worker runs as one replica and requests 8 GPUs per replica, enabling parallel execution across stages.
-* Configures shared memory (80 Gi) for each worker to support performance-sensitive inference execution.
+* Deploys a frontend service that exposes an HTTP endpoint for inference requests.
+* Deploys a single worker replica (`VllmPrefillWorker`) that executes model inference on GPUs.
+* Configures the workload as a single-node, aggregated deployment, where all inference runs within one worker replica on one node.
+* The worker requests 4 GPUs, demonstrating how to run an aggregated inference workload for a large model on a single node.
 
-For more details, see the [NVIDIA Dynamo documentation](https://docs.nvidia.com/dynamo/kubernetes-deployment/multinode/multinode-deployments).
+For more details, see the [NVIDIA Dynamo documentation](https://docs.nvidia.com/dynamo/kubernetes-deployment/deployment-guide).
 
 ### Submitting the Workload
 
@@ -230,15 +223,15 @@ For more details, see the [NVIDIA Dynamo documentation](https://docs.nvidia.com/
 1. To create a workload, go to Workload manager → Workloads.
 2. Click **+ NEW WORKLOAD** and select **Via YAML** from the dropdown.
 3. In the YAML submission form, select the **cluster** where the workload will run.
-4. Upload or paste your YAML manifest. To upload a file, click **UPLOAD YAML FILE** and choose your YAML. To **paste the YAML**, insert it directly into the editor. Before submitting, update the following fields in the manifest:
-   * `<pvc-claim-name>` - The claim name associated with the PVC created in [Step 3](disaggregated-dynamo.md#step-3-creating-a-pvc-data-source).
+4. Upload or paste your YAML manifest. To upload a file, click **UPLOAD YAML FILE** and choose your YAML. To paste the YAML, insert it directly into the editor. Before submitting, update the following fields in the manifest:
+   * `<pvc-claim-name>` - The claim name associated with the PVC created in [Step 3](aggregated-dynamo.md#step-3-creating-a-pvc-data-source).
    * `<your-hf-token>` - Required only for gated Hugging Face models. Generate a token from your [Hugging Face account](https://huggingface.co/) and provide it to the workload as an environment variable.
 
 ```yaml
 apiVersion: nvidia.com/v1beta1
 kind: DynamoGraphDeployment
 metadata:
-  name: llama3-70b-disagg-mn
+  name: llama3-70b-agg
 spec:
   backendFramework: vllm
   components:
@@ -264,9 +257,9 @@ spec:
           persistentVolumeClaim:
             claimName: <pvc-claim-name>
   - name: VllmPrefillWorker
-    type: prefill
+    type: worker
     replicas: 1
-    sharedMemorySize: 80Gi
+    sharedMemorySize: 20Gi
     podTemplate:
       spec:
         containers:
@@ -282,57 +275,7 @@ spec:
           - --served-model-name
           - RedHatAI/Llama-3.3-70B-Instruct-FP8-dynamic
           - --tensor-parallel-size
-          - '8'
-          - --data-parallel-size
-          - '1'
-          - --disable-log-requests
-          - --gpu-memory-utilization
-          - '0.95'
-          - --no-enable-prefix-caching
-          - --block-size
-          - '128'
-          - --disaggregation-mode
-          - prefill
-          - --kv-transfer-config
-          - '{"kv_connector":"NixlConnector","kv_role":"kv_producer"}'
-          workingDir: /workspace/examples/backends/vllm
-          env:
-          - name: HF_HOME
-            value: /opt/models
-          - name: HF_TOKEN
-            value: <your-hf-token>
-          resources:
-            limits:
-              nvidia.com/gpu: '8'
-            requests:
-              nvidia.com/gpu: '8'
-          volumeMounts:
-          - name: model-cache
-            mountPath: /opt/models
-        volumes:
-        - name: model-cache
-          persistentVolumeClaim:
-            claimName: <pvc-claim-name>
-  - name: VllmDecodeWorker
-    type: decode
-    replicas: 1
-    sharedMemorySize: 80Gi
-    podTemplate:
-      spec:
-        containers:
-        - name: main
-          image: nvcr.io/nvidia/ai-dynamo/vllm-runtime:1.6.2
-          command:
-          - python3
-          - -m
-          - dynamo.vllm
-          args:
-          - --model
-          - RedHatAI/Llama-3.3-70B-Instruct-FP8-dynamic
-          - --served-model-name
-          - RedHatAI/Llama-3.3-70B-Instruct-FP8-dynamic
-          - --tensor-parallel-size
-          - '8'
+          - '4'
           - --data-parallel-size
           - '1'
           - --disable-log-requests
@@ -341,10 +284,6 @@ spec:
           - --no-enable-prefix-caching
           - --block-size
           - '128'
-          - --disaggregation-mode
-          - decode
-          - --kv-transfer-config
-          - '{"kv_connector":"NixlConnector","kv_role":"kv_consumer"}'
           workingDir: /workspace/examples/backends/vllm
           env:
           - name: HF_HOME
@@ -353,9 +292,9 @@ spec:
             value: <your-hf-token>
           resources:
             limits:
-              nvidia.com/gpu: '8'
+              nvidia.com/gpu: '4'
             requests:
-              nvidia.com/gpu: '8'
+              nvidia.com/gpu: '4'
           volumeMounts:
           - name: model-cache
             mountPath: /opt/models
@@ -366,7 +305,7 @@ spec:
 ```
 
 5. Select a **project**. If the `namespace` is not defined in the YAML, select a **project** from the submission form.
-6. Set **Multi-Node NVLink (MNNVL) acceleration** to **Required**. The workload requires MNNVL-capable nodes for high-bandwidth, low-latency GPU communication. If no MNNVL-capable nodes are available, the workload will remain pending.
+6. Set **Multi-Node NVLink (MNNVL) acceleration** to **Not required**. The workload will not use MNNVL acceleration, even if MNNVL-capable nodes are available.
 7. Click **CREATE WORKLOAD**
 
 </Tab>
@@ -376,28 +315,25 @@ spec:
 Copy the following command to your terminal. Make sure to update the following parameters. For more details, see [Workload V2](api:main-api:POST/api/v2/workloads) API:
 
 * `<COMPANY-URL>` - The link to the NVIDIA Run:ai user interface.
-* `<TOKEN>` - The API access token obtained in [Step 2](disaggregated-dynamo.md#step-2-creating-a-user-access-key).
+* `<TOKEN>` - The API access token obtained in [Step 2](aggregated-dynamo.md#step-2-creating-a-user-access-key).
 * `<PROJECT-ID>` - The ID of the Project the workload is running on. You can get the Project ID via the [Get Projects](api:main-api:GET/api/v1/org-unit/projects) API.
-* `<pvc-claim-name>` - The claim name associated with the PVC created in [Step 3](disaggregated-dynamo.md#step-3-creating-a-pvc-data-source).
+* `<pvc-claim-name>` - The claim name associated with the PVC created in [Step 3](aggregated-dynamo.md#step-3-creating-a-pvc-data-source).
 * `<your-hf-token>` - Required only for gated Hugging Face models. Generate a token from your [Hugging Face account](https://huggingface.co/) and provide it to the workload as an environment variable.
 
 ```bash
 curl -L 'https://<COMPANY-URL>/api/v2/workloads' \
-  -H 'Content-Type: application/json' \
-  -H 'Authorization: Bearer <TOKEN>' \
-  -d '{
+-H 'Content-Type: application/json' \
+-H 'Authorization: Bearer <TOKEN>' \
+-d '{
   "metadata": {
-    "name": "llama3-70b-disagg-mn",
-    "projectId": "<PROJECT-ID>",
-    "configuration": {
-      "mnnvl": "Required"
-    }
+    "name": "llama3-70b-agg",
+    "projectId": "<PROJECT-ID>"
   },
   "manifest": {
     "apiVersion": "nvidia.com/v1beta1",
     "kind": "DynamoGraphDeployment",
     "metadata": {
-      "name": "llama3-70b-disagg-mn"
+      "name": "llama3-70b-agg"
     },
     "spec": {
       "backendFramework": "vllm",
@@ -444,9 +380,9 @@ curl -L 'https://<COMPANY-URL>/api/v2/workloads' \
         },
         {
           "name": "VllmPrefillWorker",
-          "type": "prefill",
+          "type": "worker",
           "replicas": 1,
-          "sharedMemorySize": "80Gi",
+          "sharedMemorySize": "20Gi",
           "podTemplate": {
             "spec": {
               "containers": [
@@ -464,81 +400,7 @@ curl -L 'https://<COMPANY-URL>/api/v2/workloads' \
                     "--served-model-name",
                     "RedHatAI/Llama-3.3-70B-Instruct-FP8-dynamic",
                     "--tensor-parallel-size",
-                    "8",
-                    "--data-parallel-size",
-                    "1",
-                    "--disable-log-requests",
-                    "--gpu-memory-utilization",
-                    "0.95",
-                    "--no-enable-prefix-caching",
-                    "--block-size",
-                    "128",
-                    "--disaggregation-mode",
-                    "prefill",
-                    "--kv-transfer-config",
-                    "{\"kv_connector\":\"NixlConnector\",\"kv_role\":\"kv_producer\"}"
-                  ],
-                  "workingDir": "/workspace/examples/backends/vllm",
-                  "env": [
-                    {
-                      "name": "HF_HOME",
-                      "value": "/opt/models"
-                    },
-                    {
-                      "name": "HF_TOKEN",
-                      "value": "<your-hf-token>"
-                    }
-                  ],
-                  "resources": {
-                    "limits": {
-                      "nvidia.com/gpu": "8"
-                    },
-                    "requests": {
-                      "nvidia.com/gpu": "8"
-                    }
-                  },
-                  "volumeMounts": [
-                    {
-                      "name": "model-cache",
-                      "mountPath": "/opt/models"
-                    }
-                  ]
-                }
-              ],
-              "volumes": [
-                {
-                  "name": "model-cache",
-                  "persistentVolumeClaim": {
-                    "claimName": "<pvc-claim-name>"
-                  }
-                }
-              ]
-            }
-          }
-        },
-        {
-          "name": "VllmDecodeWorker",
-          "type": "decode",
-          "replicas": 1,
-          "sharedMemorySize": "80Gi",
-          "podTemplate": {
-            "spec": {
-              "containers": [
-                {
-                  "name": "main",
-                  "image": "nvcr.io/nvidia/ai-dynamo/vllm-runtime:1.6.2",
-                  "command": [
-                    "python3",
-                    "-m",
-                    "dynamo.vllm"
-                  ],
-                  "args": [
-                    "--model",
-                    "RedHatAI/Llama-3.3-70B-Instruct-FP8-dynamic",
-                    "--served-model-name",
-                    "RedHatAI/Llama-3.3-70B-Instruct-FP8-dynamic",
-                    "--tensor-parallel-size",
-                    "8",
+                    "4",
                     "--data-parallel-size",
                     "1",
                     "--disable-log-requests",
@@ -546,11 +408,7 @@ curl -L 'https://<COMPANY-URL>/api/v2/workloads' \
                     "0.90",
                     "--no-enable-prefix-caching",
                     "--block-size",
-                    "128",
-                    "--disaggregation-mode",
-                    "decode",
-                    "--kv-transfer-config",
-                    "{\"kv_connector\":\"NixlConnector\",\"kv_role\":\"kv_consumer\"}"
+                    "128"
                   ],
                   "workingDir": "/workspace/examples/backends/vllm",
                   "env": [
@@ -565,10 +423,10 @@ curl -L 'https://<COMPANY-URL>/api/v2/workloads' \
                   ],
                   "resources": {
                     "limits": {
-                      "nvidia.com/gpu": "8"
+                      "nvidia.com/gpu": "4"
                     },
                     "requests": {
-                      "nvidia.com/gpu": "8"
+                      "nvidia.com/gpu": "4"
                     }
                   },
                   "volumeMounts": [
@@ -594,24 +452,25 @@ curl -L 'https://<COMPANY-URL>/api/v2/workloads' \
     }
   }
 }'
+
 ```
 
 </Tab>
 
 <Tab title="CLI v2">
 
-Follow the below steps. For more details, see [CLI reference](../../reference/cli/runai/runai_workload_submit.md):
+Copy the following command to your terminal. For more details, see [CLI reference](../../../reference/cli/runai/runai_workload_submit.md):
 
 1.  Save the following YAML file. Before submitting, update the following fields in the manifest:
 
-    * `<pvc-claim-name>` - The claim name associated with the PVC created in [Step 3](disaggregated-dynamo.md#step-3-creating-a-pvc-data-source).
+    * `<pvc-claim-name>` - The claim name associated with the PVC created in [Step 3](aggregated-dynamo.md#step-3-creating-a-pvc-data-source).
     * `<your-hf-token>` - Required only for gated Hugging Face models. Generate a token from your [Hugging Face account](https://huggingface.co/) and provide it to the workload as an environment variable.
 
     ```yaml
     apiVersion: nvidia.com/v1beta1
     kind: DynamoGraphDeployment
     metadata:
-      name: llama3-70b-disagg-mn
+      name: llama3-70b-agg
     spec:
       backendFramework: vllm
       components:
@@ -637,9 +496,9 @@ Follow the below steps. For more details, see [CLI reference](../../reference/cl
               persistentVolumeClaim:
                 claimName: <pvc-claim-name>
       - name: VllmPrefillWorker
-        type: prefill
+        type: worker
         replicas: 1
-        sharedMemorySize: 80Gi
+        sharedMemorySize: 20Gi
         podTemplate:
           spec:
             containers:
@@ -655,57 +514,7 @@ Follow the below steps. For more details, see [CLI reference](../../reference/cl
               - --served-model-name
               - RedHatAI/Llama-3.3-70B-Instruct-FP8-dynamic
               - --tensor-parallel-size
-              - '8'
-              - --data-parallel-size
-              - '1'
-              - --disable-log-requests
-              - --gpu-memory-utilization
-              - '0.95'
-              - --no-enable-prefix-caching
-              - --block-size
-              - '128'
-              - --disaggregation-mode
-              - prefill
-              - --kv-transfer-config
-              - '{"kv_connector":"NixlConnector","kv_role":"kv_producer"}'
-              workingDir: /workspace/examples/backends/vllm
-              env:
-              - name: HF_HOME
-                value: /opt/models
-              - name: HF_TOKEN
-                value: <your-hf-token>
-              resources:
-                limits:
-                  nvidia.com/gpu: '8'
-                requests:
-                  nvidia.com/gpu: '8'
-              volumeMounts:
-              - name: model-cache
-                mountPath: /opt/models
-            volumes:
-            - name: model-cache
-              persistentVolumeClaim:
-                claimName: <pvc-claim-name>
-      - name: VllmDecodeWorker
-        type: decode
-        replicas: 1
-        sharedMemorySize: 80Gi
-        podTemplate:
-          spec:
-            containers:
-            - name: main
-              image: nvcr.io/nvidia/ai-dynamo/vllm-runtime:1.6.2
-              command:
-              - python3
-              - -m
-              - dynamo.vllm
-              args:
-              - --model
-              - RedHatAI/Llama-3.3-70B-Instruct-FP8-dynamic
-              - --served-model-name
-              - RedHatAI/Llama-3.3-70B-Instruct-FP8-dynamic
-              - --tensor-parallel-size
-              - '8'
+              - '4'
               - --data-parallel-size
               - '1'
               - --disable-log-requests
@@ -714,10 +523,6 @@ Follow the below steps. For more details, see [CLI reference](../../reference/cl
               - --no-enable-prefix-caching
               - --block-size
               - '128'
-              - --disaggregation-mode
-              - decode
-              - --kv-transfer-config
-              - '{"kv_connector":"NixlConnector","kv_role":"kv_consumer"}'
               workingDir: /workspace/examples/backends/vllm
               env:
               - name: HF_HOME
@@ -726,9 +531,9 @@ Follow the below steps. For more details, see [CLI reference](../../reference/cl
                 value: <your-hf-token>
               resources:
                 limits:
-                  nvidia.com/gpu: '8'
+                  nvidia.com/gpu: '4'
                 requests:
-                  nvidia.com/gpu: '8'
+                  nvidia.com/gpu: '4'
               volumeMounts:
               - name: model-cache
                 mountPath: /opt/models
@@ -742,8 +547,7 @@ Follow the below steps. For more details, see [CLI reference](../../reference/cl
     ```bash
     runai workload submit \
       --file <name>.yaml \
-      --project <project-name> \
-      --mnnvl Required
+      --project <project-name>
     ```
 
 </Tab>
@@ -755,8 +559,8 @@ Follow the below steps. For more details, see [CLI reference](../../reference/cl
 To expose the frontend in Dynamo v1beta1, create a separate Ingress. Update the following fields:
 
 * `<INGRESS-CLASS>` - The ingress controller class name configured in your cluster (for example, `haproxy`). Contact your administrator to obtain the correct value.
-* `<DEPLOYMENT-PREFIX>` - A unique prefix for the deployment endpoint (for example, `llama3-disagg`).
-* `<INFERENCE-DOMAIN>` - The suffix including the cluster [FQDN](../../installation-and-configuration/system-requirements/networking-setup.md#fqdn-and-dns). Combined with the prefix, this forms the full hostname for the workload endpoint (for example, `inference.mycorp.com` if your DNS wildcard covers `*.inference.mycorp.com`). You can retrieve the cluster domain via the [Get Clusters Minimal](api:main-api:GET/api/v1/clusters/minimal) API - use the `domain` field in the response.
+* `<DEPLOYMENT-PREFIX>` - A unique prefix for the deployment endpoint (for example, `llama3-agg`).
+* `<INFERENCE-DOMAIN>` - The suffix including the cluster [FQDN](../../../installation-and-configuration/system-requirements/networking-setup.md#fqdn-and-dns). Combined with the prefix, this forms the full hostname for the workload endpoint (for example, `inference.mycorp.com` if your DNS wildcard covers `*.inference.mycorp.com`). You can retrieve the cluster domain via the [Get Clusters Minimal](api:main-api:GET/api/v1/clusters/minimal) API - use the `domain` field in the response.
 * `<tls-secret-name>` - The name of a TLS Secret in the workload namespace that covers the endpoint hostname.
 
 Save the following as `ingress.yaml`:
@@ -765,7 +569,7 @@ Save the following as `ingress.yaml`:
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
-  name: llama3-70b-disagg-mn
+  name: llama3-70b-agg
 spec:
   ingressClassName: <INGRESS-CLASS>
   tls:
@@ -780,7 +584,7 @@ spec:
         pathType: Prefix
         backend:
           service:
-            name: llama3-70b-disagg-mn-frontend
+            name: llama3-70b-agg-frontend
             port:
               number: 8000
 ```
@@ -793,7 +597,7 @@ kubectl apply --namespace <project-namespace> -f ingress.yaml
 
 ## Step 5: Verifying the Workload Status
 
-After submitting the workload, wait for it to reach the Running status in the [Workloads](../../workloads-in-nvidia-run-ai/workloads.md) table. A workload becomes Ready to accept inference requests only after all its pods have fully initialized, including model loading.
+After submitting the workload, wait for it to reach the Running status in the [Workloads](../../workloads.md) table. A workload becomes Ready to accept inference requests only after all its pods have fully initialized, including model loading.
 
 Large models may require several minutes to load their weights, especially when the model is stored on a PVC. During this time, the workload may remain in **Initializing** even though pods are already running.
 
@@ -803,7 +607,7 @@ Once the workload reaches **Running** and shows an available **Connection**, you
 
 ## Step 6: Accessing the Inference Workload
 
-You can programmatically consume an inference workload via API by making direct calls to the serving endpoint, typically from other workloads or external integrations. Once an inference workload is deployed, the serving endpoint URL appears in the **Connections** column of the [Workloads](../../workloads-in-nvidia-run-ai/workloads.md) table. To retrieve the service endpoint programmatically, use the [Get Workloads](api:main-api:GET/api/v1/workloads) API. The endpoint URL will be available in the response body under `endpoints`.
+You can programmatically consume an inference workload via API by making direct calls to the serving endpoint, typically from other workloads or external integrations. Once an inference workload is deployed, the serving endpoint URL appears in the **Connections** column of the [Workloads](../../workloads.md) table. To retrieve the service endpoint programmatically, use the [Get Workloads](api:main-api:GET/api/v1/workloads) API. The endpoint URL will be available in the response body under `endpoints`.
 
 <Note>
 
