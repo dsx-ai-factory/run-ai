@@ -59,9 +59,9 @@ jobs:
           cache: false
       - name: Remediate a real finding using this PR's implementation
         env:
-          GH_TOKEN: ${{ secrets.NSPECT_PUBLISH_TOKEN || secrets.DEVOPS_RUNAI_AUTOTAG_TOKEN }}
-          NSPECT_PUBLISH_TOKEN: ${{ secrets.NSPECT_PUBLISH_TOKEN || secrets.DEVOPS_RUNAI_AUTOTAG_TOKEN }}
-          NSPECT_TRACKER_TOKEN: ${{ secrets.GH_TOKEN }}
+          GH_TOKEN: ${{ secrets.NSPECT_PUBLISH_TOKEN }}
+          NSPECT_PUBLISH_TOKEN: ${{ secrets.NSPECT_PUBLISH_TOKEN }}
+          NSPECT_TRACKER_TOKEN: ${{ secrets.NSPECT_TRACKER_TOKEN || secrets.NSPECT_PUBLISH_TOKEN || secrets.GH_TOKEN }}
           NSPECT_GO_CREDENTIAL: ${{ secrets.NSPECT_GO_READ_TOKEN }}
           NSPECT_TRACKER_REPOSITORY: ${{ vars.NSPECT_TRACKER_REPOSITORY || format('{0}-internal', github.repository) }}
           GOPRIVATE: github.com/run-ai/*
@@ -72,12 +72,16 @@ jobs:
           import re
           import subprocess
           import sys
+          if not os.environ.get('NSPECT_PUBLISH_TOKEN'):
+              raise SystemExit('Configure NSPECT_PUBLISH_TOKEN with PR-write and tracker-comment access before running the live example')
           match = re.search(r'^Example finding: ((?:GHSA-[a-z0-9]{4}-[a-z0-9]{4}-[a-z0-9]{4}|CVE-\d{4}-\d{4,}))\s*$', os.environ['PR_BODY'], re.M)
           if not match:
               raise SystemExit('Add an Example finding: GHSA-... line to the PR body before labeling it')
-          subprocess.run([
+          args = [
               sys.executable, 'remediator/tools/nspect-remediation/remediate.py',
               '--root', 'source', '--finding', match[1], '--apply', '--publish',
               '--output', os.path.join(os.environ['RUNNER_TEMP'], 'nspect-example.json'),
-          ], check=True)
+          ]
+          subprocess.run(args + ['--retry'], check=True)
+          subprocess.run(args, check=True)
           PY
