@@ -34,14 +34,16 @@ var snapshotFixtureId = uuid.MustParse("11111111-1111-1111-1111-111111111111")
 
 func newSnapshotFixture() *models_crud.WorkloadV2Snapshot {
 	return &models_crud.WorkloadV2Snapshot{
-		ID:           snapshotFixtureId,
-		TenantId:     1,
-		ClusterId:    "cluster-1",
-		DepartmentId: "dep-1",
-		ProjectId:    "p1",
-		WorkloadType: "workspace",
-		Name:         "wl",
-		Namespace:    "runai-p1",
+		SnapshotBase: models_crud.SnapshotBase{
+			ID:           snapshotFixtureId,
+			TenantId:     1,
+			ClusterId:    "cluster-1",
+			DepartmentId: "dep-1",
+			ProjectId:    "p1",
+			WorkloadType: "workspace",
+			Name:         "wl",
+			Namespace:    "runai-p1",
+		},
 	}
 }
 
@@ -74,13 +76,15 @@ var _ = Describe("DbUpsertWorkflowSnapshot", func() {
 
 	newWorkflowSnapshotFixture := func() *models_crud.WorkflowSnapshot {
 		return &models_crud.WorkflowSnapshot{
-			ID:           snapshotFixtureId,
-			TenantId:     1,
-			ClusterId:    "cluster-1",
-			ProjectId:    "p1",
-			WorkloadType: "Workflow",
-			Name:         "wf",
-			Namespace:    "runai-p1",
+			SnapshotBase: models_crud.SnapshotBase{
+				ID:           snapshotFixtureId,
+				TenantId:     1,
+				ClusterId:    "cluster-1",
+				ProjectId:    "p1",
+				WorkloadType: "Workflow",
+				Name:         "wf",
+				Namespace:    "runai-p1",
+			},
 		}
 	}
 
