@@ -99,6 +99,10 @@ class FakeGitHub:
 
     def request(self, method, path, data=None):
         self.requests.append((method, path, data))
+        if "/compare/" in path:
+            left, right = path.split("/compare/")[1].split("...")
+            messages = [m for m in r.checked(["git", "log", "--format=%B%x00", f"{left}..{right}"], self.remote).split("\0") if m.strip()]
+            return {"total_commits": len(messages), "commits": [{"commit": {"message": m}} for m in messages]}
         if "/requested_reviewers" in path:
             return {}
         if "/pulls" in path:
