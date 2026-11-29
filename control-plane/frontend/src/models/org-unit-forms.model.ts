@@ -10,6 +10,7 @@ import type { IRunaiWizardLayoutStep } from "./runai-wizard-layout.model";
  */
 export enum EOrgUnitFormTooltip {
   ProjectCannotBeModified = "This can't be modified once a project has been created.",
+  DepartmentScopeLockedV3 = "This can't be modified once a node pool has been created.",
   StepsDisabledUntilScopeComplete = "Complete the first step to enable the steps that follow",
   GpuQuotaAvailabilityProject = "Unassigned: The number of GPUs not assigned as quota to subordinate projects. Total: The total GPU quota assigned to the department in this node pool.",
   GpuQuotaAvailabilityDepartment = "Unassigned: The number of GPUs not assigned to subordinate projects. Total: The total number of GPUs assigned to the department in this node pool.",
@@ -17,6 +18,8 @@ export enum EOrgUnitFormTooltip {
   NodePoolsPriorityOrderReadOnly = "The node pool order can't be changed in view mode",
   DepartmentAdministrators = "Department administrators can manage the department and its projects. Adding them here enables an access rule scoped to the department. It can be edited later in the department.",
 }
+
+export const DEPARTMENT_ADMINISTRATOR_ROLE = "Department administrator";
 
 /**
  * Text labels for GPU quota legend
@@ -53,8 +56,9 @@ export interface ISaveOrgUnitPayload<T> {
   action: ESaveOrgUnitAction;
   onComplete?: () => void;
   onError?: () => void;
-  // Runs once a create succeeds and before the page moves on, so follow-up requests finish first.
-  onCreated?: (saved: T) => Promise<void>;
+  // Runs once a save succeeds and before the page moves on, so follow-up requests finish first.
+  // Rejecting keeps the page open (no navigation) so the form can offer a retry.
+  onSaved?: (saved: T) => Promise<void>;
 }
 
 /**

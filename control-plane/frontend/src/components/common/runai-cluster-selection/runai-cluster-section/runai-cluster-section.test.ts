@@ -19,6 +19,7 @@ interface IClusterSelectionSectionProps {
   clusterId: string;
   entityName: string;
   disabled?: boolean;
+  disabledTooltipText?: string;
   knativeRequired?: boolean;
   clusterConnectivityRequired?: boolean;
 }
@@ -56,6 +57,15 @@ describe("cluster-selection-section", () => {
   it("displays tooltip when disabled and tooltip text is provided", () => {
     factory({ clusterId: "1", entityName: "data-source", disabled: true });
     expect(wrapper.findComponent(RunaiClusterDropdown).vm.displayTooltip).toBe(true);
+  });
+
+  it("keeps today's locked tooltip unless another text is passed", () => {
+    factory({ clusterId: "1", entityName: "department", disabled: true });
+    expect(wrapper.findComponent(RunaiClusterDropdown).props("disabledTooltipText")).toBe("This can't be modified");
+    wrapper.unmount();
+
+    factory({ clusterId: "1", entityName: "department", disabled: true, disabledTooltipText: "Locked after creation" });
+    expect(wrapper.findComponent(RunaiClusterDropdown).props("disabledTooltipText")).toBe("Locked after creation");
   });
 
   it("does not display tooltip when not disabled", () => {

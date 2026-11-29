@@ -12,7 +12,7 @@
     </template>
     <div class="row">
       <div class="col-7">
-        <runai-tooltip-wrapper :display-tooltip="isInputDisabled" tooltip-text="This can't be modified">
+        <runai-tooltip-wrapper :display-tooltip="isInputDisabled" :tooltip-text="disabledTooltipText">
           <runai-name-validation
             aid="department-name-input"
             :disable="isInputDisabled"
@@ -78,6 +78,10 @@ export default defineComponent({
     isEditMode: {
       type: Boolean as PropType<boolean>,
       default: false,
+    },
+    disabledTooltipText: {
+      type: String as PropType<string>,
+      default: "This can't be modified",
     },
   },
   data() {

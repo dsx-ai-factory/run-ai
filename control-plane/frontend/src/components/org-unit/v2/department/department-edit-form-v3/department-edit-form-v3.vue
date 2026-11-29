@@ -7,7 +7,9 @@
   <runai-form-wrapper
     ref="formWrapperRef"
     :form-state="{}"
-    :init-dirty="unsavedGuard.isAnyStepDirty.value || isScopeNameDirty || isNodePoolOrderDirty"
+    :init-dirty="
+      unsavedGuard.isAnyStepDirty.value || isScopeNameDirty || isNodePoolOrderDirty || hasUnsavedAdministrators
+    "
     full-width
     class="department-edit-form-v3"
   >
@@ -48,10 +50,11 @@
           :is-new-department="isNewDepartment"
           :cluster-id="localDepartment.clusterId"
           :read-only="readOnly"
+          :locked-tooltip="EOrgUnitFormTooltip.DepartmentScopeLockedV3"
           @update-scope="handleScopeUpdate"
         />
         <runai-expansion-item
-          v-if="isNewDepartment && localDepartment.clusterId"
+          v-if="localDepartment.clusterId && !readOnly"
           label="Administrators"
           default-opened
           disable-closing
@@ -61,9 +64,10 @@
             ref="administratorsRef"
             title="Set the department administrator(s)"
             :tooltip="EOrgUnitFormTooltip.DepartmentAdministrators"
-            default-role="Department administrator"
+            :default-role="DEPARTMENT_ADMINISTRATOR_ROLE"
             :disable="isDepartmentSubmitting"
-            @update:count="administratorsCount = $event"
+            @update:count="pendingAdministratorsCount = $event"
+            @update:has-unsaved="hasUnsavedAdministrators = $event"
           />
         </runai-expansion-item>
       </template>
@@ -100,7 +104,7 @@
         v-else-if="currentStep?.name === EStepNames.AccessRules"
         :form-options="accessRulesFormOptions"
         @access-rules-created="handleAccessRulesCreated"
-        @access-rule-deleted="accessRulesCount = Math.max(0, accessRulesCount - 1)"
+        @access-rule-deleted="handleAccessRuleDeleted"
       />
 
       <template #content-footer>
@@ -123,7 +127,9 @@
         <org-unit-wizard-summary-v3
           :entity-type="EQuotaEntity.department"
           :cluster-name="clusterName"
-          :administrators-count="isAdministratorsCountKnown ? administratorsCount : undefined"
+          :administrators-count="
+            isAdministratorsCountKnown ? savedAdministratorsCount + pendingAdministratorsCount : undefined
+          "
           :scheduling-rules="localDepartment.schedulingRules"
           :access-rules-count="accessRulesCount"
         />
@@ -169,6 +175,7 @@ import {
 import { EQuotaEntity } from "@/models/resource.model";
 import { EAccessRuleModalPage } from "@/models/access-rule.model";
 import {
+  DEPARTMENT_ADMINISTRATOR_ROLE,
   EOrgUnitFormTooltip,
   ESaveOrgUnitAction,
   EStepNames,
@@ -238,8 +245,9 @@ const isNodePoolOrderDirty = computed(
 
 const accessRulesCount = ref(0);
 const administratorsRef = ref<InstanceType<typeof OrgUnitAdministratorsFields> | null>(null);
-const administratorsCount = ref(0);
-// Known for a department created in this form; an existing department's administrators aren't loaded.
+const savedAdministratorsCount = ref(0);
+const pendingAdministratorsCount = ref(0);
+const hasUnsavedAdministrators = ref(false);
 const isAdministratorsCountKnown = ref(props.isNewDepartment);
 const clusterName = computed(() =>
   localDepartment.value.clusterId
@@ -390,8 +398,19 @@ NODE_POOL_STEPS.forEach((stepName) =>
   }),
 );
 
+const currentDepartmentId = (): string | undefined => (localDepartment.value as Department).id;
+
+// The Access rules step can add or remove Department administrator rules too, so the summary reloads the count.
 const handleAccessRulesCreated = (createdAccessRules: AccessRulesBatchCreateResponse): void => {
   accessRulesCount.value += createdAccessRules?.succeeded?.length ?? 0;
+  const id = currentDepartmentId();
+  if (id) loadAdministratorsCount(id);
+};
+
+const handleAccessRuleDeleted = (): void => {
+  accessRulesCount.value = Math.max(0, accessRulesCount.value - 1);
+  const id = currentDepartmentId();
+  if (id) loadAdministratorsCount(id);
 };
 
 const completeStepAndContinue = (): void => {
@@ -449,70 +468,98 @@ const handleNext = async (): Promise<void> => {
   });
 };
 
-const createAdministrators = async (
+const reloadCounts = async (scopeId: string): Promise<void> => {
+  await Promise.all([loadAccessRulesCount(scopeId), loadAdministratorsCount(scopeId)]);
+};
+
+// Rejects when some administrators couldn't be saved, which keeps the page open on Step 1 for a retry.
+const saveAdministrators = async (
   saved: Department | DepartmentCreationRequest,
-  { refreshAccessRulesCount }: { refreshAccessRulesCount: boolean },
+  { refreshCounts }: { refreshCounts: boolean },
 ): Promise<void> => {
   if (!administratorsRef.value?.hasAdministrator) return;
   const scopeId = (saved as Department).id;
   try {
     await administratorsRef.value.save({ scopeId, scopeType: ScopeType.Department, clusterId: saved.clusterId });
     $q.notify(alertUtil.getSuccess("Administrator saved"));
-  } catch {
-    isAdministratorsCountKnown.value = false;
+  } catch (error) {
     $q.notify(alertUtil.getError("Administrator couldn't be saved"));
+    await reloadCounts(scopeId);
+    throw error;
   }
-  if (refreshAccessRulesCount) await loadAccessRulesCount(scopeId);
+  if (refreshCounts) await reloadCounts(scopeId);
 };
 
 const isAdministratorsValid = (): boolean => administratorsRef.value?.validate().valid ?? true;
 
-const proceedWithSaveAndClose = (): void => {
-  submittingAction.value = "close";
-  emit("on-save", {
-    department: localDepartment.value,
-    action: ESaveOrgUnitAction.Close,
-    onCreated: (saved) => createAdministrators(saved, { refreshAccessRulesCount: false }),
-    onComplete: () => {
-      submittingAction.value = null;
-    },
-    onError: () => {
-      submittingAction.value = null;
-    },
+// Resolves only when the department and its new administrators are all saved.
+const saveScopeStep = (action: ESaveOrgUnitAction, { refreshCounts }: { refreshCounts: boolean }): Promise<void> =>
+  new Promise((resolve, reject) => {
+    let isAdministratorsFailed = false;
+    emit("on-save", {
+      department: localDepartment.value,
+      action,
+      onSaved: async (saved) => {
+        try {
+          await saveAdministrators(saved, { refreshCounts });
+        } catch (error) {
+          isAdministratorsFailed = true;
+          throw error;
+        }
+      },
+      onComplete: () => (isAdministratorsFailed ? reject(new Error("Some administrators weren't saved")) : resolve()),
+      onError: () => reject(new Error("The department wasn't saved")),
+    });
   });
+
+const proceedWithSaveAndClose = async (): Promise<void> => {
+  submittingAction.value = "close";
+  await saveScopeStep(ESaveOrgUnitAction.Close, { refreshCounts: false }).catch(() => undefined);
+  submittingAction.value = null;
+};
+
+// Step 1's buttons save Step 1 itself, so only they skip its guard; the last step's close still asks first.
+const runUnlessStep1 = async (action: () => Promise<void>): Promise<void> => {
+  if (isFirstStep.value) await action();
+  else await runGuardedAction(action);
 };
 
 const handleSubmitAndClose = async (): Promise<void> => {
-  await runGuardedAction(async () => {
+  await runUnlessStep1(async () => {
     if (!(await validate()) || !isAdministratorsValid()) return;
 
     if (props.isNewDepartment && storageUtil.get<boolean>(DEPARTMENT_CREATION_WARNING_DIALOG_DONT_SHOW) !== true) {
       showWarningDialog.value = true;
       return;
     }
-    proceedWithSaveAndClose();
+    await proceedWithSaveAndClose();
   });
 };
 
 const handleSubmitAndContinue = async (): Promise<void> => {
-  await runGuardedAction(async () => {
-    if (!(await validate()) || !isAdministratorsValid()) return;
+  if (!(await validate()) || !isAdministratorsValid()) return;
 
-    submittingAction.value = "continue";
-    emit("on-save", {
-      department: localDepartment.value,
-      action: ESaveOrgUnitAction.Continue,
-      onCreated: (saved) => createAdministrators(saved, { refreshAccessRulesCount: true }),
-      onComplete: () => {
-        submittingAction.value = null;
-        handleNext();
-      },
-      onError: () => {
-        submittingAction.value = null;
-      },
-    });
-  });
+  submittingAction.value = "continue";
+  const isSaved = await saveScopeStep(ESaveOrgUnitAction.Continue, { refreshCounts: true }).then(
+    () => true,
+    () => false,
+  );
+  submittingAction.value = null;
+  if (isSaved) completeStepAndContinue();
 };
+
+unsavedGuard.registerStepGuard(EStepNames.ScopeName, {
+  isDirty: () => !props.isNewDepartment && (isScopeNameDirty.value || hasUnsavedAdministrators.value),
+  save: async () => {
+    if (!isAdministratorsValid()) throw new Error("The administrators are incomplete");
+    await saveScopeStep(ESaveOrgUnitAction.Save, { refreshCounts: true });
+  },
+  discard: () => {
+    localDepartment.value.name = initialScopeName.value;
+    localDepartment.value.description = initialScopeDescription.value;
+    administratorsRef.value?.reset();
+  },
+});
 
 const loadAccessRulesCount = async (departmentId: string): Promise<void> => {
   try {
@@ -523,6 +570,26 @@ const loadAccessRulesCount = async (departmentId: string): Promise<void> => {
       $q.notify(new ErrorAlert({ generalMessage: "Failed to fetch access rules count" }).getNotification(error));
     }
     accessRulesCount.value = 0;
+  }
+};
+
+// Loads can overlap (mount, then quick rule changes), so only the latest response is applied.
+let administratorsCountRequest = 0;
+
+const loadAdministratorsCount = async (id: string): Promise<void> => {
+  const request = ++administratorsCountRequest;
+  const filterBy = [
+    filterUtil.getEqualsFilterString(AccessRulesSortFilterFields.ScopeType, ScopeType.Department),
+    filterUtil.getEqualsFilterString(AccessRulesSortFilterFields.ScopeId, id),
+    filterUtil.getEqualsFilterString(AccessRulesSortFilterFields.RoleName, DEPARTMENT_ADMINISTRATOR_ROLE),
+  ];
+  try {
+    const count = await accessRuleService.getAccessRulesCount(filterBy);
+    if (request !== administratorsCountRequest) return;
+    savedAdministratorsCount.value = count;
+    isAdministratorsCountKnown.value = true;
+  } catch {
+    if (request === administratorsCountRequest) isAdministratorsCountKnown.value = false;
   }
 };
 
@@ -559,9 +626,9 @@ onMounted(async () => {
     wizard.markStepComplete(EStepNames.ScopeName);
   }
 
-  const departmentId = (localDepartment.value as Department).id;
-  if (departmentId) {
-    await loadAccessRulesCount(departmentId);
+  const id = currentDepartmentId();
+  if (id) {
+    await Promise.all([loadAccessRulesCount(id), loadAdministratorsCount(id)]);
   }
 });
 </script>

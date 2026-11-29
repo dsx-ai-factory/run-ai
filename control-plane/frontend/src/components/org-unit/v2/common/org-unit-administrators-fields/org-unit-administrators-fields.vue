@@ -26,7 +26,7 @@
         label="Subject"
         class="subject-select"
         :disable="disable"
-        @update:model-value="subjects = []"
+        @update:model-value="onSubjectTypeChange"
       />
       <subject-addable-multi-select
         v-if="subject && subject.value !== SubjectTypeExtended.AllAuthenticatedUsers"
@@ -64,7 +64,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useAccessRuleRoles } from "@/composables/node-pool/use-access-rule-roles.composable";
 import { useAuthStore } from "@/stores/auth.store/index";
 import { errorMessages } from "@/common/error-message.constant";
@@ -98,7 +98,7 @@ export interface IProps {
 
 const props = withDefaults(defineProps<IProps>(), { disable: false });
 
-const emit = defineEmits<{ "update:count": [count: number] }>();
+const emit = defineEmits<{ "update:count": [count: number]; "update:has-unsaved": [hasUnsaved: boolean] }>();
 
 const administrator = ref(false);
 const authStore = useAuthStore();
@@ -111,16 +111,35 @@ const { roleOptions, canAssignRoles, loadRoles, validateRole, loading: rolesLoad
 const role = ref<ISelectOption | null>(null);
 const rolesError = ref("");
 // A retried save skips the subjects whose access rule already exists.
-const completedSubjects = new Set<string>();
+const completedSubjects = ref(new Set<string>());
 
 const isAllAuthenticatedUsers = computed(() => subject.value?.value === SubjectTypeExtended.AllAuthenticatedUsers);
 
-const count = computed(() => {
+const unsavedCount = computed(() => {
   if (!administrator.value) return 0;
-  return isAllAuthenticatedUsers.value ? 1 : subjects.value.length;
+  if (isAllAuthenticatedUsers.value) return 1;
+  return subjects.value.filter((selected) => !completedSubjects.value.has(String(selected.value))).length;
 });
 
+// Counts only what a save would still create with the default role, so a parent can add it to the administrators
+// already saved. A destroyed card creates nothing, so it reports nothing left on its way out.
+const count = computed(() => (role.value?.label === props.defaultRole ? unsavedCount.value : 0));
+
 watch(count, (value) => emit("update:count", value), { immediate: true });
+watch(
+  () => unsavedCount.value > 0,
+  (hasUnsaved) => emit("update:has-unsaved", hasUnsaved),
+  { immediate: true },
+);
+onBeforeUnmount(() => {
+  emit("update:count", 0);
+  emit("update:has-unsaved", false);
+});
+
+function onSubjectTypeChange(): void {
+  subjects.value = [];
+  completedSubjects.value = new Set();
+}
 
 watch(
   roleOptions,
@@ -159,15 +178,16 @@ async function save(scope: IAdministratorsScope): Promise<void> {
   const rule = { ...scope, roleId: Number(role.value.value) };
   if (isAllAuthenticatedUsers.value) {
     await accessRuleService.createAuthenticatedUsersAccessRule(rule);
+    reset();
     return;
   }
   const failedSubjects: string[] = [];
   for (const selected of subjects.value) {
     const subjectId = String(selected.value);
-    if (completedSubjects.has(subjectId)) continue;
+    if (completedSubjects.value.has(subjectId)) continue;
     try {
       await accessRuleService.createAccessRule({ ...rule, subjectId, subjectType: subject.value.value as SubjectType });
-      completedSubjects.add(subjectId);
+      completedSubjects.value = new Set(completedSubjects.value).add(subjectId);
     } catch {
       failedSubjects.push(subjectId);
     }
@@ -175,9 +195,16 @@ async function save(scope: IAdministratorsScope): Promise<void> {
   if (failedSubjects.length) {
     throw new Error(`Couldn't add ${failedSubjects.join(", ")} as administrator`);
   }
+  reset();
 }
 
-defineExpose({ validate, save, hasAdministrator: computed(() => administrator.value) });
+function reset(): void {
+  administrator.value = false;
+  subjects.value = [];
+  completedSubjects.value = new Set();
+}
+
+defineExpose({ validate, save, reset, hasAdministrator: computed(() => administrator.value) });
 </script>
 
 <style scoped lang="scss">

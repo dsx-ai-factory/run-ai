@@ -107,6 +107,36 @@ describe("OrgUnitAdministratorsFields", () => {
     expect(wrapper.emitted("update:count")?.at(-1)).toEqual([0]);
   });
 
+  it("counts only administrators with the default role", async () => {
+    await addAdministrator();
+    await selectSubjects("ada@run.ai");
+    expect(wrapper.emitted("update:count")?.at(-1)).toEqual([1]);
+
+    wrapper.findAllComponents(RunaiSelect)[1].vm.$emit("update:modelValue", { label: "Viewer", value: 3 });
+    await flushPromises();
+
+    expect(wrapper.emitted("update:count")?.at(-1)).toEqual([0]);
+    expect(wrapper.emitted("update:has-unsaved")?.at(-1)).toEqual([true]);
+  });
+
+  it("reports nothing left to save once it's removed from the page", async () => {
+    const onCount = vi.fn();
+    wrapper.unmount();
+    wrapper = mount(OrgUnitAdministratorsFields, {
+      attachTo: document.body,
+      props: { title: "Admins", tooltip: "Help", defaultRole: "Department administrator", "onUpdate:count": onCount },
+      global: { plugins: [Quasar, createPinia()] },
+    });
+    await addAdministrator();
+    await selectSubjects("ada@run.ai");
+    expect(onCount).toHaveBeenLastCalledWith(1);
+
+    wrapper.unmount();
+
+    expect(onCount).toHaveBeenLastCalledWith(0);
+    wrapper = mountFields();
+  });
+
   it("creates one access rule per subject and skips the saved ones on retry", async () => {
     await addAdministrator();
     await selectSubjects("ada@run.ai", "grace@run.ai");
@@ -115,10 +145,16 @@ describe("OrgUnitAdministratorsFields", () => {
       .mockRejectedValueOnce(new Error("failed"));
 
     await expect(wrapper.vm.save(SCOPE)).rejects.toThrow("Couldn't add grace@run.ai as administrator");
+    await flushPromises();
+    expect(wrapper.emitted("update:count")?.at(-1)).toEqual([1]);
+
     await wrapper.vm.save(SCOPE);
+    await flushPromises();
 
     const subjectIds = vi.mocked(accessRuleService.createAccessRule).mock.calls.map(([rule]) => rule.subjectId);
     expect(subjectIds).toEqual(["ada@run.ai", "grace@run.ai", "grace@run.ai"]);
+    expect(wrapper.find(".administrator-rule").exists()).toBe(false);
+    expect(wrapper.emitted("update:count")?.at(-1)).toEqual([0]);
     expect(vi.mocked(accessRuleService.createAccessRule).mock.calls[0][0]).toMatchObject({
       ...SCOPE,
       roleId: 7,
@@ -150,6 +186,8 @@ describe("OrgUnitAdministratorsFields", () => {
     expect(wrapper.findComponent(SubjectAddableMultiSelect).exists()).toBe(false);
     expect(wrapper.emitted("update:count")?.at(-1)).toEqual([1]);
     await wrapper.vm.save(SCOPE);
+    await flushPromises();
     expect(accessRuleService.createAuthenticatedUsersAccessRule).toHaveBeenCalledWith({ ...SCOPE, roleId: 7 });
+    expect(wrapper.emitted("update:count")?.at(-1)).toEqual([0]);
   });
 });
