@@ -22,7 +22,10 @@ import (
 	"k8s.io/utils/ptr"
 
 	"github.com/dsx-ai-factory/run-ai/control-plane/org-unit-service/generated/pkg/api"
+	"github.com/dsx-ai-factory/run-ai/control-plane/org-unit-service/pkg/database/dao"
+	"github.com/dsx-ai-factory/run-ai/control-plane/org-unit-service/pkg/database/models"
 	"github.com/dsx-ai-factory/run-ai/control-plane/org-unit-service/pkg/services"
+	"github.com/dsx-ai-factory/run-ai/runai-common-packages/runaidb"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 )
@@ -238,7 +241,7 @@ var _ = Describe("Org unit tests", Ordered, func() {
 				}
 			}
 			Expect(depADefaultRes.Gpu.Deserved).To(Equal(float64(0)))
-			Expect(depADefaultRes.Gpu.Limit).To(BeNil())
+			Expect(depADefaultRes.Gpu.Limit).To(Equal(ptr.To(float64(2))), "QUOTAS_TO_DEFAULT keeps GPU limits")
 			Expect(depADefaultRes.Cpu).ToNot(BeNil())
 			Expect(depADefaultRes.Cpu.Deserved).To(Equal(ptr.To(-1.0)))
 			Expect(depADefaultRes.Cpu.Limit).To(Equal(ptr.To(-1.0)))
@@ -265,7 +268,7 @@ var _ = Describe("Org unit tests", Ordered, func() {
 				}
 			}
 			Expect(depBDefaultRes.Gpu.Deserved).To(Equal(float64(0)))
-			Expect(depBDefaultRes.Gpu.Limit).To(BeNil())
+			Expect(depBDefaultRes.Gpu.Limit).To(Equal(ptr.To(float64(2))), "QUOTAS_TO_DEFAULT keeps GPU limits")
 			Expect(depBDefaultRes.Cpu).ToNot(BeNil())
 			Expect(depBDefaultRes.Cpu.Deserved).To(Equal(ptr.To(-1.0)))
 			Expect(depBDefaultRes.Cpu.Limit).To(Equal(ptr.To(-1.0)))
@@ -534,9 +537,9 @@ var _ = Describe("Org unit tests", Ordered, func() {
 					}
 				}
 				if p.ParentId == depA.Id {
-					// deserved & limit - nil, OQ unchanged
+					// GPU deserved 0 and GPU limit kept, CPU and memory quota and limit cleared, OQ unchanged
 					Expect(defaultRes.Gpu.Deserved).To(Equal(float64(0)))
-					Expect(defaultRes.Gpu.Limit).To(BeNil())
+					Expect(defaultRes.Gpu.Limit).To(Equal(ptr.To(float64(3))))
 					Expect(defaultRes.Gpu.OverQuotaWeight).To(Equal(ptr.To(float64(5))))
 					Expect(defaultRes.Cpu).ToNot(BeNil())
 					Expect(defaultRes.Cpu.Deserved).To(Equal(ptr.To(-1.0)))
@@ -996,9 +999,9 @@ var _ = Describe("Org unit tests", Ordered, func() {
 				for _, p := range response.Body.(api.GetProjects200Response).Projects {
 					for _, r := range p.Resources {
 						if r.NodePool.Id == fmt.Sprint(defaultNodePoolId) || r.NodePool.Id == nodePoolId2 {
-							// deserved & limit - nil
+							// GPU deserved 0 and GPU limit kept, CPU and memory cleared
 							Expect(r.Gpu.Deserved).To(Equal(float64(0)))
-							Expect(r.Gpu.Limit).To(BeNil())
+							Expect(r.Gpu.Limit).To(Equal(ptr.To(float64(3))))
 							Expect(r.Cpu).To(BeNil())
 							Expect(r.Memory).To(BeNil())
 						} else {
@@ -1015,6 +1018,62 @@ var _ = Describe("Org unit tests", Ordered, func() {
 					}
 				}
 			})
+		})
+
+		It("NodepoolResetResources NEGATIVE_WEIGHTS_TO_DEFAULT sets the negative weights on the target nodepool to the default", func() {
+			setGpuWeight := func(table string, orgUnitId string, nodePoolId string, weight *float64) {
+				_, err := runaidb.DB().Exec(fmt.Sprintf(`UPDATE resources SET gpu_over_quota_weight = ? FROM %s
+					WHERE %s.org_unit_data_id = resources.org_unit_data_id AND %s.id = ? AND resources.node_pool_id = ?`, table, table, table),
+					weight, orgUnitId, nodePoolId)
+				Expect(err).To(BeNil())
+			}
+			gpuWeight := func(resources []api.Resources, nodePoolId string) float64 {
+				for _, r := range resources {
+					if r.NodePool.Id == nodePoolId {
+						Expect(r.Gpu.OverQuotaWeight).ToNot(BeNil())
+						return *r.Gpu.OverQuotaWeight
+					}
+				}
+				Fail("no resources for nodepool " + nodePoolId)
+				return 0
+			}
+			departmentGpuWeight := func(departmentId string, nodePoolId string) float64 {
+				res, err := departmentApiService.GetDepartment(ctx, departmentId)
+				Expect(err).To(BeNil())
+				Expect(res.Code).To(Equal(http.StatusOK))
+				return gpuWeight(res.Body.(api.Department).Resources, nodePoolId)
+			}
+			projectGpuWeight := func(projectId string, nodePoolId string) float64 {
+				res, err := projectApiService.GetProject(ctx, projectId)
+				Expect(err).To(BeNil())
+				Expect(res.Code).To(Equal(http.StatusOK))
+				return gpuWeight(res.Body.(api.Project).Resources, nodePoolId)
+			}
+			defaultNodePool := fmt.Sprint(defaultNodePoolId)
+
+			setGpuWeight(models.DepartmentTable, depA.Id, nodePoolId2, ptr.To(0.0))
+			setGpuWeight(models.DepartmentTable, depB.Id, nodePoolId2, ptr.To(-1.0))
+			setGpuWeight(models.DepartmentTable, depB.Id, defaultNodePool, ptr.To(-1.0))
+			setGpuWeight(models.ProjectTable, projA.Id, nodePoolId2, ptr.To(-1.0))
+			setGpuWeight(models.ProjectTable, projB.Id, nodePoolId2, ptr.To(7.0))
+			dao.InvalidateAllCache(ctx, TestTenant, clusterId)
+
+			Expect(dao.NodepoolResetResources(ctx, TestTenant, clusterId, nodePoolId2,
+				api.NODEPOOLRESOURCESRESETACTION_NEGATIVE_WEIGHTS_TO_DEFAULT)).To(Succeed())
+
+			Expect(departmentGpuWeight(depA.Id, nodePoolId2)).To(Equal(float64(0)))
+			Expect(departmentGpuWeight(depB.Id, nodePoolId2)).To(Equal(models.DefaultOverQuotaWeight))
+			Expect(departmentGpuWeight(depB.Id, defaultNodePool)).To(Equal(float64(-1)))
+			Expect(projectGpuWeight(projA.Id, nodePoolId2)).To(Equal(models.DefaultOverQuotaWeight))
+			Expect(projectGpuWeight(projB.Id, nodePoolId2)).To(Equal(float64(7)))
+
+			setGpuWeight(models.DepartmentTable, depA.Id, nodePoolId2, ptr.To(-1.0))
+			setGpuWeight(models.DepartmentTable, depB.Id, nodePoolId2, ptr.To(5.0))
+			dao.InvalidateAllCache(ctx, TestTenant, clusterId)
+			Expect(dao.NodepoolResetResources(ctx, TestTenant, clusterId, nodePoolId2,
+				api.NODEPOOLRESOURCESRESETACTION_NEGATIVE_WEIGHTS_TO_DEFAULT)).To(Succeed())
+			Expect(departmentGpuWeight(depA.Id, nodePoolId2)).To(Equal(models.DefaultOverQuotaWeight))
+			Expect(departmentGpuWeight(depB.Id, nodePoolId2)).To(Equal(float64(5)))
 		})
 
 		Context("test invalid requests", func() {
