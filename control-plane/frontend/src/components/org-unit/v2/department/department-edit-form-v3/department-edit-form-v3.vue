@@ -198,6 +198,7 @@ import { filterUtil } from "@/utils/filter.util/filter.util";
 import { ErrorAlert } from "@/utils/error-alert.util";
 import { alertUtil } from "@/utils/alert.util/alert.util";
 import { filterDepartmentFormV3Steps } from "@/utils/wizard-steps.util/wizard-steps.util";
+import { resourceUtil } from "@/utils/resource.util/resource.util";
 import { DEPARTMENT_CREATION_WARNING_DIALOG_DONT_SHOW } from "@/common/storage.constant";
 
 export interface Props {
@@ -305,8 +306,16 @@ const wizardSteps = computed<IRunaiWizardLayoutStep[]>(() =>
 
 const isNodePoolStep = computed(() => NODE_POOL_STEPS.includes(currentStep.value?.name ?? ""));
 
+// The backend never adds pools created after the department was saved, so they follow the saved order.
+const departmentNodePools = computed<string[]>(() => {
+  const saved = localDepartment.value.defaultNodePools ?? [];
+  const savedNames = new Set(saved);
+  const added = props.nodePoolsMinimal.map(({ name }) => name).filter((name) => name && !savedNames.has(name));
+  return [...saved, ...resourceUtil.sortNodePoolNames(added)];
+});
+
 const stepNodePools = computed<string[]>(() => {
-  const ordered = localDepartment.value.defaultNodePools ?? [];
+  const ordered = departmentNodePools.value;
   if (currentStep.value?.name !== EStepNames.CPUQuota) return ordered;
   return ordered.filter((name) => cpuQuotaPoolNames.value.has(name));
 });
@@ -370,7 +379,7 @@ const handleScopeUpdate = (scope: { clusterId: string }): void => {
 const handleNodePoolsReorder = (reorderedStepPools: string[]): void => {
   const stepPools = new Set(reorderedStepPools);
   let next = 0;
-  localDepartment.value.defaultNodePools = (localDepartment.value.defaultNodePools ?? []).map((name) =>
+  localDepartment.value.defaultNodePools = departmentNodePools.value.map((name) =>
     stepPools.has(name) ? reorderedStepPools[next++] : name,
   );
 };

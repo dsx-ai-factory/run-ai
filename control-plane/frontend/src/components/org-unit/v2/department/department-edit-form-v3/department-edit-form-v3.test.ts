@@ -600,6 +600,25 @@ describe("DepartmentEditFormV3", () => {
   describe("node pool reorder", () => {
     const reordered = [mockCpuDisabledNodePool.name, mockCpuEnabledNodePool.name];
 
+    it("lists pools created after the department was saved after its saved order, without changing it", async () => {
+      const wrapper = await mountAtStep(EStepNames.GpuQuota, {
+        isNewDepartment: false,
+        department: { ...twoPoolDepartment, defaultNodePools: [mockCpuDisabledNodePool.name] },
+      });
+      const list = wrapper.findComponent(NodePoolsPriorityList);
+
+      expect(list.props("nodePools")).toEqual([mockCpuDisabledNodePool.name, mockCpuEnabledNodePool.name]);
+      expect(wrapper.findComponent(RunaiFormWrapper).props("initDirty")).toBe(false);
+
+      list.vm.$emit("update:node-pools", [mockCpuEnabledNodePool.name, mockCpuDisabledNodePool.name]);
+      await clickStep(wrapper, EStepNames.SchedulingRules);
+      wrapper.findComponent(UnsavedChangesDialog).vm.$emit("save");
+      await flushPromises();
+
+      const [payload] = wrapper.emitted("on-save")?.[0] as [ISaveOrgUnitPayload<Department>];
+      expect(payload.department?.defaultNodePools).toEqual([mockCpuEnabledNodePool.name, mockCpuDisabledNodePool.name]);
+    });
+
     const reorderThenOpenSchedulingRules = async (isNewDepartment: boolean) => {
       const wrapper = await mountAtStep(EStepNames.GpuQuota, { isNewDepartment });
 
