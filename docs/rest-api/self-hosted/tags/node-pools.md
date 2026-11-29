@@ -13,7 +13,3 @@ The minimal data endpoints return only the essential node pool data needed for c
 ## Node Pool Metrics
 
 Retrieve metrics data for a node pool.
-
-## Deprecated Endpoints
-
-The endpoints under `/api/v1/clusters/{clusterId}/node-pools` are deprecated. Use `/api/v1/node-pools` instead.
