@@ -128,11 +128,15 @@ jobs:
           TRACKER: ${{ matrix.repository }}
           ISSUE: ${{ matrix.issue }}
           PUBLISH: ${{ needs.discover.outputs.publish }}
+          RETRY: ${{ github.event_name == 'workflow_dispatch' }}
         run: |
           set -euo pipefail
           args=()
           if [ "$PUBLISH" = true ]; then
             args+=(--apply --publish)
+            if [ "$RETRY" = true ]; then
+              args+=(--retry)
+            fi
           fi
           python3 tools/nspect-remediation/remediate.py \
             --tracker "$TRACKER" --issue "$ISSUE" \
