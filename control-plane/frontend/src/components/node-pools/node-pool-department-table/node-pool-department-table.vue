@@ -123,27 +123,20 @@
                       }}</q-tooltip></q-icon
                     >
                   </div>
-                  <template v-if="col.name === 'result'">
-                    <div class="simulation-control">
-                      Simulate workload demand
-                      <q-toggle
-                        v-model="simulation"
-                        dense
-                        size="35px"
-                        :disable="!canView || capacity == null || !hasVisibleDepartments"
-                        :aria-describedby="capacity == null ? capacityHintId : undefined"
-                        aid="simulate-demand"
-                        aria-label="Simulate workload demand"
-                      />
-                    </div>
-                    <div v-if="capacity == null" :id="capacityHintId" class="simulation-capacity-hint">
-                      Simulation needs the node pool’s GPU capacity.
-                    </div>
-                  </template>
+                  <div v-if="col.name === 'result'" class="simulation-control">
+                    Simulate workload demand
+                    <q-toggle
+                      v-model="simulation"
+                      dense
+                      size="35px"
+                      :disable="!canView || capacity == null || !hasVisibleDepartments"
+                      aid="simulate-demand"
+                      aria-label="Simulate workload demand"
+                    />
+                  </div>
                 </template>
-              </q-th>
-            </q-tr></template
-          >
+              </q-th> </q-tr
+          ></template>
           <template #body="{ row }">
             <q-tr v-if="row.pageEnd" :key="row.key" class="department-page-end" aria-hidden="true">
               <q-td :colspan="columns.length"
@@ -518,7 +511,6 @@ function updateFilters(value: IFilterBy) {
 const panelVisible = computed(() => props.canView && props.settingsOpen);
 const columns = computed(() => departmentTableColumns(props.draft.mode, maxAllocation.value, ranked.value));
 const simulation = ref(false);
-const capacityHintId = useId();
 const settingsPanelId = useId();
 const settingsTrigger = ref<QBtn>();
 const tableContent = ref<HTMLElement>();
@@ -1121,11 +1113,6 @@ async function quotaContext(row: IDepartmentSchedulingEdit) {
 .simulation-control :deep(.q-toggle__inner) {
   padding-top: 3px;
   padding-bottom: 0;
-}
-.simulation-capacity-hint {
-  color: var(--b-text-sub);
-  font-weight: 400;
-  margin-top: 4px;
 }
 .simulation-control :deep(.q-toggle__inner--truthy .q-toggle__track) {
   background: var(--interactive-primary-default-bg);

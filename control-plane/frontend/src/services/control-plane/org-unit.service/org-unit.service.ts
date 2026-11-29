@@ -818,11 +818,17 @@ async function simulateNodePoolFairShare(
   }
 }
 
-async function getDepartmentSubordinateGpuQuota(
-  departmentId: string,
-  scope: { nodePoolId?: string; nodePoolName?: string; clusterId?: string; emptyChildrenAsZero?: boolean },
-): Promise<number | null | undefined> {
-  const department = await orgUnitService.getDepartment(departmentId);
+interface DepartmentQuotaScope {
+  nodePoolId?: string;
+  nodePoolName?: string;
+  clusterId?: string;
+  emptyChildrenAsZero?: boolean;
+}
+
+export function departmentSubordinateGpuQuota(
+  department: Department,
+  scope: DepartmentQuotaScope,
+): number | null | undefined {
   if (scope.clusterId && department.clusterId !== scope.clusterId)
     throw new Error("Department does not belong to this cluster.");
   const aggregate = department.projectsAggregatedResources?.find((resource) =>
@@ -837,4 +843,8 @@ async function getDepartmentSubordinateGpuQuota(
   )
     return 0;
   return quota;
+}
+
+async function getDepartmentSubordinateGpuQuota(departmentId: string, scope: DepartmentQuotaScope) {
+  return departmentSubordinateGpuQuota(await orgUnitService.getDepartment(departmentId), scope);
 }

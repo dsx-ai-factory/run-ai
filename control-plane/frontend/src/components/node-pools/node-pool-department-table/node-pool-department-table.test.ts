@@ -139,16 +139,13 @@ describe("simulation capacity", () => {
     vi.useRealTimers();
   });
 
-  it("explains the disabled switch when capacity is unknown and skips simulation requests", async () => {
+  it("disables the switch when capacity is unknown and skips simulation requests", async () => {
     wrapper = renderSimulation();
     const toggle = wrapper.get('[role="switch"]');
     expect(toggle.isVisible()).toBe(true);
     expect(toggle.attributes("aria-checked")).toBe("false");
     expect(toggle.attributes("aria-disabled")).toBe("true");
-    const description = wrapper.get(`[id="${toggle.attributes("aria-describedby")}"]`);
-    expect(description.text()).toBe(hint);
-    expect(description.isVisible()).toBe(true);
-    expect(toggle.element.closest("th")?.contains(description.element)).toBe(true);
+    expect(wrapper.text()).not.toContain(hint);
     await toggle.trigger("click");
     await vi.advanceTimersByTimeAsync(500);
     expect(wrapper.find(".demand-slider").exists()).toBe(false);
@@ -351,7 +348,7 @@ describe("simulation capacity", () => {
     await wrapper.setProps({ capacity: undefined });
     expect(toggle.attributes("aria-checked")).toBe("false");
     expect(toggle.attributes("aria-disabled")).toBe("true");
-    expect(wrapper.get(`[id="${toggle.attributes("aria-describedby")}"]`).text()).toBe(hint);
+    expect(wrapper.text()).not.toContain(hint);
     expect(wrapper.find(".demand-slider").exists()).toBe(false);
     expect(wrapper.get(".result-bar").classes()).not.toContain("simulation-bar");
     expect(wrapper.find(".quota-marker").exists()).toBe(true);
