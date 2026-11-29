@@ -225,6 +225,19 @@ var _ = Describe("GPU selection over the workload HTTP API", func() {
 		return required.NodeSelectorTerms
 	}
 
+	It("returns the resource name validation error for an invalid accelerator", func() {
+		raw := request(http.MethodPost, "/api/v1/workloads/trainings", map[string]any{
+			"name": "invalid-resource", "clusterId": project.ClusterId, "projectId": project.ProjectIdStr,
+			"spec": map[string]any{
+				"image": "ubuntu", "compute": map[string]int{"gpuDevicesRequest": 1},
+				"accelerator": map[string]string{"resourceName": "vendor.example/bad:name"},
+			},
+		}, http.StatusBadRequest)
+		var problem workloadsapi.SubmissionErrorV2
+		Expect(json.Unmarshal(raw, &problem)).To(Succeed())
+		Expect(problem.Message).To(Equal(`spec.accelerator.resourceName "vendor.example/bad:name" is not a Kubernetes extended resource name`))
+	})
+
 	DescribeTable("rejects invalid explicit device label keys before model selection",
 		func(resource, model, key string) {
 			accelerator := map[string]string{"deviceLabelKey": key}

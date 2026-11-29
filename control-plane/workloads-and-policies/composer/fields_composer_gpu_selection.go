@@ -17,6 +17,7 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/util/validation"
+	k8shelper "k8s.io/kubernetes/pkg/apis/core/v1/helper"
 )
 
 const NvidiaProductLabel = "nvidia.com/gpu.product"
@@ -40,8 +41,7 @@ func ResolveGPUSelection(model *string, accelerator *workloadsApi.AcceleratorSel
 		resourceName = convutils.Deref(accelerator.ResourceName.Get(), NvidiaResourceName)
 		labelKey = accelerator.DeviceLabelKey.Get()
 	}
-	if !strings.Contains(resourceName, "/") || strings.Contains(resourceName, corev1.ResourceDefaultNamespacePrefix) ||
-		strings.HasPrefix(resourceName, corev1.DefaultResourceRequestsPrefix) || len(validation.IsQualifiedName(corev1.DefaultResourceRequestsPrefix+resourceName)) > 0 {
+	if !k8shelper.IsExtendedResourceName(corev1.ResourceName(resourceName)) {
 		return "", nil, workloadsApi.NewError(http.StatusBadRequest, fmt.Sprintf("accelerator.resourceName %q is not a Kubernetes extended resource name", resourceName))
 	}
 	if labelKey != nil && len(*labelKey) > 63 {
