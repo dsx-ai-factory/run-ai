@@ -84,6 +84,17 @@ class ParsingTests(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertEqual(output, "absent\n<redacted>\n")
 
+    def test_progress_on_stderr_does_not_corrupt_machine_readable_output(self):
+        for exit_code in (0, 1):
+            with self.subTest(exit_code=exit_code):
+                script = "import sys; print('{}'); print('download progress', file=sys.stderr); sys.exit(int(sys.argv[1]))"
+                code, output = r.command([sys.executable, "-c", script, str(exit_code)], Path.cwd(), split_stderr=True)
+                self.assertEqual(code, exit_code)
+                if code:
+                    self.assertIn("download progress", output)
+                else:
+                    self.assertEqual(json.loads(output), {})
+
 
 class FakeGitHub:
     def __init__(self, remote):
