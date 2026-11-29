@@ -161,7 +161,7 @@ def parse_issue(issue):
                    {p: fixed for p in sorted(packages)}, teams, components)
 
 
-def command(args, cwd, timeout=300, go=False):
+def command(args, cwd, timeout=300, go=False, split_stderr=False):
     env = os.environ.copy()
     if go:
         # Build processes do not need GitHub write credentials.
@@ -177,9 +177,10 @@ def command(args, cwd, timeout=300, go=False):
                        GIT_CONFIG_KEY_1=f"url.https://x-access-token:{credential}@github.com/.insteadOf",
                        GIT_CONFIG_VALUE_1="git@github.com:")
     with subprocess.Popen(args, cwd=cwd, env=env, text=True, start_new_session=True,
-                          stdout=subprocess.PIPE, stderr=subprocess.STDOUT) as process:
+                          stdout=subprocess.PIPE,
+                          stderr=subprocess.PIPE if split_stderr else subprocess.STDOUT) as process:
         try:
-            output, _ = process.communicate(timeout=timeout)
+            output, diagnostics = process.communicate(timeout=timeout)
         except subprocess.TimeoutExpired:
             # Go spawns compilers and Git processes. End the complete command,
             # so a timeout cannot leave children using a deleted checkout.
@@ -189,14 +190,16 @@ def command(args, cwd, timeout=300, go=False):
                 pass
             process.communicate()
             return 124, f"Command timed out after {timeout}s"
+        if process.returncode and diagnostics:
+            output += diagnostics
         for name, value in os.environ.items():
             if ("TOKEN" in name or "CREDENTIAL" in name) and len(value) >= 8:
                 output = output.replace(value, "<redacted>")
         return process.returncode, output
 
 
-def checked(args, cwd, timeout=300, go=False):
-    code, output = command(args, cwd, timeout, go)
+def checked(args, cwd, timeout=300, go=False, split_stderr=False):
+    code, output = command(args, cwd, timeout, go, split_stderr)
     if code:
         raise RuntimeError(f"{args[0]} {args[1]} failed ({code}): {output[-4000:]}")
     return output
@@ -358,7 +361,7 @@ def dependency_warnings(before, after, targets):
 
 def verify(root, module, finding, timeout):
     cwd = root / module.path
-    raw = checked(["go", "list", "-m", "-json", "all"], cwd, timeout, go=True)
+    raw = checked(["go", "list", "-m", "-json", "all"], cwd, timeout, go=True, split_stderr=True)
     decoder, remaining, selected = json.JSONDecoder(), raw.lstrip(), {}
     while remaining:
         item, end = decoder.raw_decode(remaining)
