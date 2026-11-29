@@ -63,7 +63,7 @@ redirects:
     destination: /run-ai/self-hosted/documentation/scheduling/gpu-sharing/compute-modes
     permanent: true
   - source: /self-hosted/documentation/ai-applications/ai-applications
-    destination: /run-ai/self-hosted/documentation/workloads-in-nvidia-run-ai/ai-applications/submit-ai-applications
+    destination: /run-ai/self-hosted/documentation/ai-applications/submit-ai-applications
     permanent: true
   - source: /run-ai/self-hosted/documentation/platform-management/authentication/cluster-authentication
     destination: /run-ai/self-hosted/documentation/installation-and-configuration/config/cluster-authentication
@@ -74,12 +74,6 @@ redirects:
   - source: /run-ai/self-hosted/documentation/platform-management/authentication/permissions
     destination: /run-ai/self-hosted/documentation/platform-management/authentication/roles/permissions
     permanent: true
-  - source: /run-ai/self-hosted/documentation/ai-applications/introduction-to-ai-applications
-    destination: /run-ai/self-hosted/documentation/workloads-in-nvidia-run-ai/ai-applications/introduction-to-ai-applications
-    permanent: true
-  - source: /run-ai/self-hosted/documentation/ai-applications/submit-ai-applications
-    destination: /run-ai/self-hosted/documentation/workloads-in-nvidia-run-ai/ai-applications/submit-ai-applications
-    permanent: true
   - source: /run-ai/self-hosted/documentation/platform-management/manage-ai-initiatives/resources/mig-profiles
     destination: /run-ai/self-hosted/documentation/scheduling/gpu-sharing/mig-profiles
     permanent: true
@@ -87,7 +81,7 @@ redirects:
     destination: /run-ai/self-hosted/documentation/scheduling/hardware-aware-scheduling/numa-aware-scheduling
     permanent: true
   - source: /run-ai/self-hosted/documentation/platform-management/manage-ai-initiatives/resources/spectrum-x-networking
-    destination: /run-ai/self-hosted/documentation/scheduling/optimize-workload-scheduling-and-placement/spectrum-x-networking
+    destination: /run-ai/self-hosted/documentation/workloads-in-nvidia-run-ai/optimize-workload-scheduling-and-placement/spectrum-x-networking
     permanent: true
   - source: /run-ai/self-hosted/documentation/platform-management/manage-ai-initiatives/resources/topology-aware-scheduling
     destination: /run-ai/self-hosted/documentation/scheduling/hardware-aware-scheduling/topology-aware-scheduling
@@ -162,7 +156,7 @@ redirects:
     destination: /run-ai/self-hosted/documentation/workloads-in-nvidia-run-ai/supported-workload-types/tutorials/openshell-on-runai
     permanent: true
   - source: /run-ai/self-hosted/documentation/tutorials/blueprint-tutorials/rag-blueprint-deployment
-    destination: /run-ai/self-hosted/documentation/workloads-in-nvidia-run-ai/ai-applications/tutorials/rag-blueprint-deployment
+    destination: /run-ai/self-hosted/documentation/ai-applications/tutorials/rag-blueprint-deployment
     permanent: true
   - source: /run-ai/self-hosted/documentation/tutorials/inference-tutorials/aggregated-dynamo
     destination: /run-ai/self-hosted/documentation/workloads-in-nvidia-run-ai/using-inference/tutorials/aggregated-dynamo
