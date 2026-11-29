@@ -16,11 +16,12 @@ import (
 )
 
 const (
-	snapshotUpsertUpdate = "UPDATE workloads_v2_snapshots SET created_at=?,created_by=?,updated_at=?,updated_by=?,tenant_id=?,cluster_id=?,department_id=?,project_id=?,workload_type=?,requested_name=?,name=?,namespace=?,spec=?,master_spec=?,master_same_as_worker=?,assets_mapping=? WHERE id = ?"
-	snapshotGetSelect    = "SELECT * FROM workloads_v2_snapshots WHERE tenant_id = ? AND id = ? AND workload_type = ? ORDER BY workloads_v2_snapshots.id LIMIT ?"
-	snapshotGetScoped    = "SELECT * FROM workloads_v2_snapshots WHERE tenant_id = ? AND id = ? AND workload_type = ? AND ((false or project_id IN ( 'p1'))) ORDER BY workloads_v2_snapshots.id LIMIT ?"
-	snapshotDeleteOne    = "DELETE FROM workloads_v2_snapshots WHERE tenant_id = ? AND id = ?"
-	snapshotDeleteMany   = "DELETE FROM workloads_v2_snapshots WHERE tenant_id = ? AND id IN (?,?)"
+	snapshotUpsert = "INSERT INTO workloads_v2_snapshots (id,created_at,created_by,updated_at,updated_by,tenant_id,cluster_id,department_id,project_id,workload_type,requested_name,name,namespace,spec,master_spec,master_same_as_worker,assets_mapping) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) " +
+		"ON CONFLICT (id) WHERE snapshot_kind = 'typed_spec' DO UPDATE SET created_at=excluded.created_at,created_by=excluded.created_by,updated_at=excluded.updated_at,updated_by=excluded.updated_by,tenant_id=excluded.tenant_id,cluster_id=excluded.cluster_id,department_id=excluded.department_id,project_id=excluded.project_id,workload_type=excluded.workload_type,requested_name=excluded.requested_name,name=excluded.name,namespace=excluded.namespace,spec=excluded.spec,master_spec=excluded.master_spec,master_same_as_worker=excluded.master_same_as_worker,assets_mapping=excluded.assets_mapping,update_count=excluded.update_count"
+	snapshotGetSelect  = "SELECT * FROM workloads_v2_snapshots WHERE snapshot_kind = 'typed_spec' AND tenant_id = ? AND id = ? AND workload_type = ? ORDER BY workloads_v2_snapshots.id LIMIT ?"
+	snapshotGetScoped  = "SELECT * FROM workloads_v2_snapshots WHERE snapshot_kind = 'typed_spec' AND tenant_id = ? AND id = ? AND workload_type = ? AND ((false or project_id IN ( 'p1'))) ORDER BY workloads_v2_snapshots.id LIMIT ?"
+	snapshotDeleteOne  = "DELETE FROM workloads_v2_snapshots WHERE snapshot_kind = 'typed_spec' AND tenant_id = ? AND id = ?"
+	snapshotDeleteMany = "DELETE FROM workloads_v2_snapshots WHERE snapshot_kind = 'typed_spec' AND tenant_id = ? AND id IN (?,?)"
 )
 
 type snapshotRow struct {
@@ -49,7 +50,7 @@ var _ = Describe("DbUpsertWorkloadV2Snapshot", func() {
 	It("upserts the snapshot", func() {
 		m := setupDaoMock(GinkgoT())
 		m.ExpectTransaction().Begin()
-		m.ExpectExec(snapshotUpsertUpdate).Returns(1)
+		m.ExpectExec(snapshotUpsert).Returns(1)
 		m.ExpectTransaction().Commit()
 
 		apiErr := DbUpsertWorkloadV2Snapshot(testCtx(1), newSnapshotFixture())
@@ -60,7 +61,7 @@ var _ = Describe("DbUpsertWorkloadV2Snapshot", func() {
 	It("returns an error when the upsert fails", func() {
 		m := setupDaoMock(GinkgoT())
 		m.ExpectTransaction().Begin()
-		m.ExpectExec(snapshotUpsertUpdate).ReturnsError(errors.New("boom"))
+		m.ExpectExec(snapshotUpsert).ReturnsError(errors.New("boom"))
 		m.ExpectTransaction().Rollback()
 
 		apiErr := DbUpsertWorkloadV2Snapshot(testCtx(1), newSnapshotFixture())

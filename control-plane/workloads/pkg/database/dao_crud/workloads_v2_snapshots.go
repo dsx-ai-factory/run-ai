@@ -19,8 +19,12 @@ import (
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/logging"
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/runaictx"
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/runaidb"
+	"github.com/dsx-ai-factory/run-ai/runai-common-packages/runaidb/orm/clause"
 	"gorm.io/gorm"
 )
+
+// The literal predicate also identifies the partial unique index when PostgreSQL prepares the upsert.
+const typedSnapshotPredicate = "snapshot_kind = 'typed_spec'"
 
 func DbUpsertWorkloadV2Snapshot(ctx context.Context, snapshot *models_crud.WorkloadV2Snapshot) *api.Error {
 	dbErr := api.NewError(http.StatusServiceUnavailable, fmt.Sprintf("Failed to upsert V2 workload snapshot %s", snapshot.ID), nil)
@@ -29,7 +33,18 @@ func DbUpsertWorkloadV2Snapshot(ctx context.Context, snapshot *models_crud.Workl
 	stored.Spec = gpucompat.LegacyWorkloadSpec(snapshot.Spec)
 	stored.MasterSpec = gpucompat.LegacyMasterSpec(snapshot.MasterSpec)
 
-	_, err := runaidb.DB().WithContext(ctx).Table(models_crud.WorkloadV2SnapshotsTableName).Save(&stored)
+	// This writer has no queue count for the submitted spec. Use the same default
+	// for a replacement as for an insert so the spec never inherits an earlier count.
+	_, err := runaidb.DB().WithContext(ctx).Table(models_crud.WorkloadV2SnapshotsTableName).
+		Clauses(clause.OnConflict{
+			Columns:     []clause.Column{{Name: models_crud.WorkloadV2SnapshotsColumnId}},
+			TargetWhere: clause.Where{Exprs: []clause.Expression{clause.Expr{SQL: typedSnapshotPredicate}}},
+			DoUpdates: clause.AssignmentColumns([]string{
+				"created_at", "created_by", "updated_at", "updated_by", "tenant_id", "cluster_id",
+				"department_id", "project_id", "workload_type", "requested_name", "name", "namespace",
+				"spec", "master_spec", "master_same_as_worker", "assets_mapping", "update_count",
+			}),
+		}).Create(&stored)
 	if err != nil {
 		logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("Failed to upsert V2 workload snapshot %s, err %v", snapshot.ID, err)
 		return dbErr.WithDetails(err)
@@ -51,6 +66,7 @@ func DbGetWorkloadV2Snapshot(ctx context.Context, tenantId uint, workloadType st
 
 	result := runaidb.DB().WithContext(ctx).
 		Model(snapshot).
+		Where(typedSnapshotPredicate).
 		Where(fmt.Sprintf("%s = ?", models_crud.WorkloadV2SnapshotsColumnTenantId), tenantId).
 		Where(fmt.Sprintf("%s = ?", models_crud.WorkloadV2SnapshotsColumnId), workloadId).
 		Where(fmt.Sprintf("%s = ?", models_crud.WorkloadV2SnapshotsColumnType), workloadType)
@@ -74,6 +90,7 @@ func DbDeleteWorkloadV2Snapshot(ctx context.Context, tenantId uint, workloadId s
 
 	result := runaidb.DB().WithContext(ctx).
 		Table(models_crud.WorkloadV2SnapshotsTableName).
+		Where(typedSnapshotPredicate).
 		Where(fmt.Sprintf("%s = ?", models_crud.WorkloadV2SnapshotsColumnTenantId), tenantId).
 		Where(fmt.Sprintf("%s = ?", models_crud.WorkloadV2SnapshotsColumnId), workloadId)
 
@@ -97,6 +114,7 @@ func DbDeleteWorkloadV2Snapshots(ctx context.Context, tenantId uint, workloadIds
 
 	result := runaidb.DB().WithContext(ctx).
 		Table(models_crud.WorkloadV2SnapshotsTableName).
+		Where(typedSnapshotPredicate).
 		Where(fmt.Sprintf("%s = ?", models_crud.WorkloadV2SnapshotsColumnTenantId), tenantId).
 		Where(fmt.Sprintf("%s IN ?", models_crud.WorkloadV2SnapshotsColumnId), workloadIds)
 
