@@ -642,6 +642,11 @@ def main():
     base = checked(["git", "rev-parse", "HEAD"], root).strip()
     metadata = write_client.request("GET", f"repos/{args.repository}") if args.publish else {}
     results = []
+
+    def save(records):
+        args.output.parent.mkdir(parents=True, exist_ok=True)
+        args.output.write_text(json.dumps(records, indent=2) + "\n")
+
     for issue in issues:
         if issue.get("state", "open") != "open" or "pull_request" in issue:
             continue
@@ -671,26 +676,37 @@ def main():
                 if args.apply:
                     clone(root, baseline)
                     execute(work, baseline, modules, finding, args.timeout, args.budget_seconds)
+                summary = report(finding, modules)
+                prepared = {"finding": asdict(finding), "modules": [asdict(m) for m in modules.values()],
+                            "url": None, "summary": summary}
+                save(results + [prepared])
                 pr = None
                 if args.publish and any(m.status == "updated" for m in modules.values()):
-                    pr = publish(write_client, work, args.repository, metadata["default_branch"], finding, modules,
-                                 args.tracker, number)
-                summary = report(finding, modules)
+                    try:
+                        pr = publish(write_client, work, args.repository, metadata["default_branch"], finding, modules,
+                                     args.tracker, number)
+                    except RuntimeError as exc:
+                        prepared.update(status="publish-failed", reason=str(exc))
+                        save(results + [prepared])
+                        print(summary, flush=True)
+                        if not args.skip_tracker_comment:
+                            message = f"Prepared dependency changes, but publication failed: {exc}\n\n" + summary
+                            upsert_comment(read_client, args.tracker, number, message[:60000], finding.key)
+                        raise
                 if args.publish and not args.skip_tracker_comment:
                     message = (f"Prepared {pr['html_url']}\n\n" if pr else "No publishable changes. Human review may be needed.\n\n") + summary
                     if args.tracker != args.repository:
                         message += private_details(modules)
                     message = message[:60000]
                     upsert_comment(read_client, args.tracker, number, message, finding.key)
-                results.append({"finding": asdict(finding), "modules": [asdict(m) for m in modules.values()],
-                                "url": pr["html_url"] if pr else None, "summary": summary})
+                prepared["url"] = pr["html_url"] if pr else None
+                results.append(prepared)
         except NeedsHuman as exc:
             results.append({"status": "needs-human", "reason": str(exc)})
             if args.publish and not args.skip_tracker_comment:
                 key = hashlib.sha256(f"{args.tracker}:{number}".encode()).hexdigest()[:24]
                 upsert_comment(read_client, args.tracker, number, f"Needs human remediation: {exc}", key)
-    args.output.parent.mkdir(parents=True, exist_ok=True)
-    args.output.write_text(json.dumps(results, indent=2) + "\n")
+    save(results)
     for result in results:
         print(result.get("summary") or json.dumps(result))
     if args.finding and not results:
