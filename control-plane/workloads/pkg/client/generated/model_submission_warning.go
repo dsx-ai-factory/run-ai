@@ -24,8 +24,11 @@ var _ MappedNullable = &SubmissionWarning{}
 
 // SubmissionWarning struct for SubmissionWarning
 type SubmissionWarning struct {
-	Code    string `json:"code"`
-	Field   string `json:"field"`
+	// GPU_TYPE_NOT_FOUND_IN_PROJECT_POOLS means the selected project pools have no node with the requested model label. GPU_INVENTORY_UNAVAILABLE means inventory could not verify the request, including a resource requested without a model.
+	Code string `json:"code"`
+	// Path to the workload request field that triggered the warning.
+	Field string `json:"field"`
+	// Human-readable explanation of the warning.
 	Message string `json:"message"`
 }
 

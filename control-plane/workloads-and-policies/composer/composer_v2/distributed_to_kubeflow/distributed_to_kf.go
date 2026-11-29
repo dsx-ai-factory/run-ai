@@ -1062,14 +1062,15 @@ func (dkc *DistributedToKubeflowComposer) processAffinityFields(_ context.Contex
 			podSpec.Affinity = &corev1.Affinity{}
 		}
 
+		hasGPUSelection := src.GpuType.Get() != nil || src.Accelerator.Get() != nil
 		nodePoolsInfo := &composer.NodePoolsInfo{
 			RequestedNodePools:   src.NodePools,
 			ActualNodePools:      dkc.ActualNodePools,
-			PreserveRequirements: src.GpuType.Get() != nil || src.Accelerator.Get() != nil,
+			PreserveRequirements: hasGPUSelection,
 		}
 
 		runner.Batch(
-			dkc.fc.ComposeNodeAffinity(src.NodeAffinityRequired.Get(), &podSpec.Affinity.NodeAffinity, composer.NodeAffinityRequiredToK8s, src.GpuType.Get() != nil || src.Accelerator.Get() != nil),
+			dkc.fc.ComposeNodeAffinity(src.NodeAffinityRequired.Get(), &podSpec.Affinity.NodeAffinity, composer.NodeAffinityRequiredToK8s, hasGPUSelection),
 			dkc.fc.ComposePodAffinity(src.PodAffinity.Get(), &podSpec.Affinity.PodAffinity, composer.PodAffinityToK8s, dkc.fc.WorkloadName),
 			dkc.fc.ComposeGPUPlacement(src.GpuType.Get(), src.Accelerator.Get(), src.NodePools, podSpec, &replicaSpec.ObjectMeta),
 			dkc.fc.ComposeNodePools(nodePoolsInfo, &podSpec.Affinity.NodeAffinity, composer.NodePoolsToK8s, nil),

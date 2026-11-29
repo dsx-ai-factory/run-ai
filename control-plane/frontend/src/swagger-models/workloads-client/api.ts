@@ -894,7 +894,7 @@ export interface AcceleratorSelection {
      */
     'resourceName'?: string | null;
     /**
-     * Node label key for gpuType. Defaults to nvidia.com/gpu.product for NVIDIA.
+     * Node label key for gpuType. Defaults to nvidia.com/gpu.product for nvidia.com/gpu. Required when selecting a model for a custom resource.
      * @type {string}
      * @memberof AcceleratorSelection
      */
@@ -3555,7 +3555,7 @@ export interface DistributedInferenceLeaderDefaultsFieldsLeader {
      */
     'environmentVariables'?: EnvironmentVariablesDefaults | null;
     /**
-     * Exact device model label value required on the workload\'s nodes. Use any for no model restriction.
+     * Exact device model label value required on the workload\'s nodes. Only the lowercase value any clears the model restriction.
      * @type {string}
      * @memberof DistributedInferenceLeaderDefaultsFieldsLeader
      */
@@ -3836,7 +3836,7 @@ export interface DistributedInferenceLeaderSpecFieldsLeader {
      */
     'environmentVariables'?: Array<EnvironmentVariable> | null;
     /**
-     * Exact device model label value required on the workload\'s nodes. Use any for no model restriction.
+     * Exact device model label value required on the workload\'s nodes. Only the lowercase value any clears the model restriction.
      * @type {string}
      * @memberof DistributedInferenceLeaderSpecFieldsLeader
      */
@@ -3977,7 +3977,7 @@ export interface DistributedInferenceLeaderTemplateSpecFieldsLeader {
      */
     'environmentVariables'?: Array<EnvironmentVariable> | null;
     /**
-     * Exact device model label value required on the workload\'s nodes. Use any for no model restriction.
+     * Exact device model label value required on the workload\'s nodes. Only the lowercase value any clears the model restriction.
      * @type {string}
      * @memberof DistributedInferenceLeaderTemplateSpecFieldsLeader
      */
@@ -4099,7 +4099,7 @@ export interface DistributedInferenceLeaderWorkerDefaultsV2 {
      */
     'environmentVariables'?: EnvironmentVariablesDefaults | null;
     /**
-     * Exact device model label value required on the workload\'s nodes. Use any for no model restriction.
+     * Exact device model label value required on the workload\'s nodes. Only the lowercase value any clears the model restriction.
      * @type {string}
      * @memberof DistributedInferenceLeaderWorkerDefaultsV2
      */
@@ -4587,7 +4587,7 @@ export interface DistributedInferenceLeaderWorkerSpec {
      */
     'environmentVariables'?: Array<EnvironmentVariable> | null;
     /**
-     * Exact device model label value required on the workload\'s nodes. Use any for no model restriction.
+     * Exact device model label value required on the workload\'s nodes. Only the lowercase value any clears the model restriction.
      * @type {string}
      * @memberof DistributedInferenceLeaderWorkerSpec
      */
@@ -4819,7 +4819,7 @@ export interface DistributedInferenceLeaderWorkerTemplateSpec {
      */
     'environmentVariables'?: Array<EnvironmentVariable> | null;
     /**
-     * Exact device model label value required on the workload\'s nodes. Use any for no model restriction.
+     * Exact device model label value required on the workload\'s nodes. Only the lowercase value any clears the model restriction.
      * @type {string}
      * @memberof DistributedInferenceLeaderWorkerTemplateSpec
      */
@@ -5795,7 +5795,7 @@ export interface DistributedInferenceWorkerDefaultsFieldsWorker {
      */
     'environmentVariables'?: EnvironmentVariablesDefaults | null;
     /**
-     * Exact device model label value required on the workload\'s nodes. Use any for no model restriction.
+     * Exact device model label value required on the workload\'s nodes. Only the lowercase value any clears the model restriction.
      * @type {string}
      * @memberof DistributedInferenceWorkerDefaultsFieldsWorker
      */
@@ -6076,7 +6076,7 @@ export interface DistributedInferenceWorkerSpecFieldsWorker {
      */
     'environmentVariables'?: Array<EnvironmentVariable> | null;
     /**
-     * Exact device model label value required on the workload\'s nodes. Use any for no model restriction.
+     * Exact device model label value required on the workload\'s nodes. Only the lowercase value any clears the model restriction.
      * @type {string}
      * @memberof DistributedInferenceWorkerSpecFieldsWorker
      */
@@ -6217,7 +6217,7 @@ export interface DistributedInferenceWorkerTemplateSpecFieldsWorker {
      */
     'environmentVariables'?: Array<EnvironmentVariable> | null;
     /**
-     * Exact device model label value required on the workload\'s nodes. Use any for no model restriction.
+     * Exact device model label value required on the workload\'s nodes. Only the lowercase value any clears the model restriction.
      * @type {string}
      * @memberof DistributedInferenceWorkerTemplateSpecFieldsWorker
      */
@@ -6432,7 +6432,7 @@ export interface DistributedSpecSpec {
      */
     'exposedUrls'?: Array<ExposedUrl> | null;
     /**
-     * Exact device model label value required on the workload\'s nodes. Use any for no model restriction.
+     * Exact device model label value required on the workload\'s nodes. Only the lowercase value any clears the model restriction.
      * @type {string}
      * @memberof DistributedSpecSpec
      */
@@ -6698,7 +6698,7 @@ export interface DistributedSpecSpecAllOf {
      */
     'exposedUrls'?: Array<ExposedUrl> | null;
     /**
-     * Exact device model label value required on the workload\'s nodes. Use any for no model restriction.
+     * Exact device model label value required on the workload\'s nodes. Only the lowercase value any clears the model restriction.
      * @type {string}
      * @memberof DistributedSpecSpecAllOf
      */
@@ -7180,7 +7180,7 @@ export interface DistributedTemplateSpec {
      */
     'exposedUrls'?: Array<ExposedUrl> | null;
     /**
-     * Exact device model label value required on the workload\'s nodes. Use any for no model restriction.
+     * Exact device model label value required on the workload\'s nodes. Only the lowercase value any clears the model restriction.
      * @type {string}
      * @memberof DistributedTemplateSpec
      */
@@ -7440,7 +7440,7 @@ export interface DistributedTemplateSpecAllOf {
      */
     'exposedUrls'?: Array<ExposedUrl> | null;
     /**
-     * Exact device model label value required on the workload\'s nodes. Use any for no model restriction.
+     * Exact device model label value required on the workload\'s nodes. Only the lowercase value any clears the model restriction.
      * @type {string}
      * @memberof DistributedTemplateSpecAllOf
      */
@@ -10268,7 +10268,7 @@ export interface InferenceSpecSpec {
      */
     'exposedUrls'?: Array<ExposedUrl> | null;
     /**
-     * Exact device model label value required on the workload\'s nodes. Use any for no model restriction.
+     * Exact device model label value required on the workload\'s nodes. Only the lowercase value any clears the model restriction.
      * @type {string}
      * @memberof InferenceSpecSpec
      */
@@ -10456,7 +10456,7 @@ export interface InferenceSpecSpecAllOf {
      */
     'exposedUrls'?: Array<ExposedUrl> | null;
     /**
-     * Exact device model label value required on the workload\'s nodes. Use any for no model restriction.
+     * Exact device model label value required on the workload\'s nodes. Only the lowercase value any clears the model restriction.
      * @type {string}
      * @memberof InferenceSpecSpecAllOf
      */
@@ -10879,7 +10879,7 @@ export interface InferenceTemplateSpec {
      */
     'exposedUrls'?: Array<ExposedUrl> | null;
     /**
-     * Exact device model label value required on the workload\'s nodes. Use any for no model restriction.
+     * Exact device model label value required on the workload\'s nodes. Only the lowercase value any clears the model restriction.
      * @type {string}
      * @memberof InferenceTemplateSpec
      */
@@ -11061,7 +11061,7 @@ export interface InferenceTemplateSpecAllOf {
      */
     'exposedUrls'?: Array<ExposedUrl> | null;
     /**
-     * Exact device model label value required on the workload\'s nodes. Use any for no model restriction.
+     * Exact device model label value required on the workload\'s nodes. Only the lowercase value any clears the model restriction.
      * @type {string}
      * @memberof InferenceTemplateSpecAllOf
      */
@@ -11358,7 +11358,7 @@ export interface InferenceUpdateSpecSpec {
      */
     'environmentVariables'?: Array<EnvironmentVariable> | null;
     /**
-     * Exact device model label value required on the workload\'s nodes. Use any for no model restriction.
+     * Exact device model label value required on the workload\'s nodes. Only the lowercase value any clears the model restriction.
      * @type {string}
      * @memberof InferenceUpdateSpecSpec
      */
@@ -11492,7 +11492,7 @@ export interface InferenceUpdateSpecSpecAllOf {
      */
     'environmentVariables'?: Array<EnvironmentVariable> | null;
     /**
-     * Exact device model label value required on the workload\'s nodes. Use any for no model restriction.
+     * Exact device model label value required on the workload\'s nodes. Only the lowercase value any clears the model restriction.
      * @type {string}
      * @memberof InferenceUpdateSpecSpecAllOf
      */
@@ -12123,7 +12123,7 @@ export interface MasterSpec {
      */
     'exposedUrls'?: Array<ExposedUrl> | null;
     /**
-     * Exact device model label value required on the workload\'s nodes. Use any for no model restriction.
+     * Exact device model label value required on the workload\'s nodes. Only the lowercase value any clears the model restriction.
      * @type {string}
      * @memberof MasterSpec
      */
@@ -12339,7 +12339,7 @@ export interface MasterTemplateSpec {
      */
     'exposedUrls'?: Array<ExposedUrl> | null;
     /**
-     * Exact device model label value required on the workload\'s nodes. Use any for no model restriction.
+     * Exact device model label value required on the workload\'s nodes. Only the lowercase value any clears the model restriction.
      * @type {string}
      * @memberof MasterTemplateSpec
      */
@@ -16764,19 +16764,19 @@ export interface SubmissionErrorV2 {
  */
 export interface SubmissionWarning {
     /**
-     * 
+     * GPU_TYPE_NOT_FOUND_IN_PROJECT_POOLS means the selected project pools have no node with the requested model label. GPU_INVENTORY_UNAVAILABLE means inventory could not verify the request, including a resource requested without a model.
      * @type {string}
      * @memberof SubmissionWarning
      */
     'code': string;
     /**
-     * 
+     * Path to the workload request field that triggered the warning.
      * @type {string}
      * @memberof SubmissionWarning
      */
     'field': string;
     /**
-     * 
+     * Human-readable explanation of the warning.
      * @type {string}
      * @memberof SubmissionWarning
      */
@@ -16971,7 +16971,7 @@ export interface SupersetDefaults {
      */
     'exposedUrls'?: ExposedUrlsDefaults | null;
     /**
-     * Exact device model label value required on the workload\'s nodes. Use any for no model restriction.
+     * Exact device model label value required on the workload\'s nodes. Only the lowercase value any clears the model restriction.
      * @type {string}
      * @memberof SupersetDefaults
      */
@@ -17219,7 +17219,7 @@ export interface SupersetDefaultsAllOf {
      */
     'exposedUrls'?: ExposedUrlsDefaults | null;
     /**
-     * Exact device model label value required on the workload\'s nodes. Use any for no model restriction.
+     * Exact device model label value required on the workload\'s nodes. Only the lowercase value any clears the model restriction.
      * @type {string}
      * @memberof SupersetDefaultsAllOf
      */
@@ -18814,7 +18814,7 @@ export interface SupersetSpec {
      */
     'exposedUrls'?: Array<ExposedUrl> | null;
     /**
-     * Exact device model label value required on the workload\'s nodes. Use any for no model restriction.
+     * Exact device model label value required on the workload\'s nodes. Only the lowercase value any clears the model restriction.
      * @type {string}
      * @memberof SupersetSpec
      */
@@ -19068,7 +19068,7 @@ export interface SupersetSpecAllOf {
      */
     'exposedUrls'?: Array<ExposedUrl> | null;
     /**
-     * Exact device model label value required on the workload\'s nodes. Use any for no model restriction.
+     * Exact device model label value required on the workload\'s nodes. Only the lowercase value any clears the model restriction.
      * @type {string}
      * @memberof SupersetSpecAllOf
      */
@@ -20557,7 +20557,7 @@ export interface TrainingSpecSpec {
      */
     'exposedUrls'?: Array<ExposedUrl> | null;
     /**
-     * Exact device model label value required on the workload\'s nodes. Use any for no model restriction.
+     * Exact device model label value required on the workload\'s nodes. Only the lowercase value any clears the model restriction.
      * @type {string}
      * @memberof TrainingSpecSpec
      */
@@ -20781,7 +20781,7 @@ export interface TrainingSpecSpecAllOf {
      */
     'exposedUrls'?: Array<ExposedUrl> | null;
     /**
-     * Exact device model label value required on the workload\'s nodes. Use any for no model restriction.
+     * Exact device model label value required on the workload\'s nodes. Only the lowercase value any clears the model restriction.
      * @type {string}
      * @memberof TrainingSpecSpecAllOf
      */
@@ -21130,7 +21130,7 @@ export interface TrainingTemplateSpec {
      */
     'exposedUrls'?: Array<ExposedUrl> | null;
     /**
-     * Exact device model label value required on the workload\'s nodes. Use any for no model restriction.
+     * Exact device model label value required on the workload\'s nodes. Only the lowercase value any clears the model restriction.
      * @type {string}
      * @memberof TrainingTemplateSpec
      */
@@ -21348,7 +21348,7 @@ export interface TrainingTemplateSpecAllOf {
      */
     'exposedUrls'?: Array<ExposedUrl> | null;
     /**
-     * Exact device model label value required on the workload\'s nodes. Use any for no model restriction.
+     * Exact device model label value required on the workload\'s nodes. Only the lowercase value any clears the model restriction.
      * @type {string}
      * @memberof TrainingTemplateSpecAllOf
      */
@@ -21859,7 +21859,7 @@ export interface UnifiedPolicyInfoPerReplicaTypeDefaults {
      */
     'exposedUrls'?: ExposedUrlsDefaults | null;
     /**
-     * Exact device model label value required on the workload\'s nodes. Use any for no model restriction.
+     * Exact device model label value required on the workload\'s nodes. Only the lowercase value any clears the model restriction.
      * @type {string}
      * @memberof UnifiedPolicyInfoPerReplicaTypeDefaults
      */
@@ -22448,7 +22448,7 @@ export interface UnifiedSpecMaster {
      */
     'exposedUrls'?: Array<ExposedUrl> | null;
     /**
-     * Exact device model label value required on the workload\'s nodes. Use any for no model restriction.
+     * Exact device model label value required on the workload\'s nodes. Only the lowercase value any clears the model restriction.
      * @type {string}
      * @memberof UnifiedSpecMaster
      */
@@ -22752,7 +22752,7 @@ export interface UnifiedSpecWorker {
      */
     'exposedUrls'?: Array<ExposedUrl> | null;
     /**
-     * Exact device model label value required on the workload\'s nodes. Use any for no model restriction.
+     * Exact device model label value required on the workload\'s nodes. Only the lowercase value any clears the model restriction.
      * @type {string}
      * @memberof UnifiedSpecWorker
      */
@@ -26578,7 +26578,7 @@ export interface WorkspaceSpecSpec {
      */
     'exposedUrls'?: Array<ExposedUrl> | null;
     /**
-     * Exact device model label value required on the workload\'s nodes. Use any for no model restriction.
+     * Exact device model label value required on the workload\'s nodes. Only the lowercase value any clears the model restriction.
      * @type {string}
      * @memberof WorkspaceSpecSpec
      */
@@ -26790,7 +26790,7 @@ export interface WorkspaceSpecSpecAllOf {
      */
     'exposedUrls'?: Array<ExposedUrl> | null;
     /**
-     * Exact device model label value required on the workload\'s nodes. Use any for no model restriction.
+     * Exact device model label value required on the workload\'s nodes. Only the lowercase value any clears the model restriction.
      * @type {string}
      * @memberof WorkspaceSpecSpecAllOf
      */
@@ -27366,7 +27366,7 @@ export interface WorkspaceTemplateSpec {
      */
     'exposedUrls'?: Array<ExposedUrl> | null;
     /**
-     * Exact device model label value required on the workload\'s nodes. Use any for no model restriction.
+     * Exact device model label value required on the workload\'s nodes. Only the lowercase value any clears the model restriction.
      * @type {string}
      * @memberof WorkspaceTemplateSpec
      */
@@ -27572,7 +27572,7 @@ export interface WorkspaceTemplateSpecAllOf {
      */
     'exposedUrls'?: Array<ExposedUrl> | null;
     /**
-     * Exact device model label value required on the workload\'s nodes. Use any for no model restriction.
+     * Exact device model label value required on the workload\'s nodes. Only the lowercase value any clears the model restriction.
      * @type {string}
      * @memberof WorkspaceTemplateSpecAllOf
      */

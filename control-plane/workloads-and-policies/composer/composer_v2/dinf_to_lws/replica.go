@@ -111,14 +111,15 @@ func (dinfComposer *DistributedInferenceToLWSComposer) processPlacementFields(
 			target.Spec.Affinity = &corev1.Affinity{}
 		}
 
+		hasGPUSelection := src.GpuType.Get() != nil || src.Accelerator.Get() != nil
 		nodePoolsInfo := &composer.NodePoolsInfo{
 			RequestedNodePools:   nodePools,
 			ActualNodePools:      dinfComposer.ActualNodePools,
-			PreserveRequirements: src.GpuType.Get() != nil || src.Accelerator.Get() != nil,
+			PreserveRequirements: hasGPUSelection,
 		}
 		runner := &composer.StepRunner{}
 		runner.Batch(
-			dinfComposer.fc.ComposeNodeAffinity(src.NodeAffinityRequired.Get(), &target.Spec.Affinity.NodeAffinity, composer.NodeAffinityRequiredToK8s, src.GpuType.Get() != nil || src.Accelerator.Get() != nil),
+			dinfComposer.fc.ComposeNodeAffinity(src.NodeAffinityRequired.Get(), &target.Spec.Affinity.NodeAffinity, composer.NodeAffinityRequiredToK8s, hasGPUSelection),
 			dinfComposer.fc.ComposePodAffinity(src.PodAffinity.Get(), &target.Spec.Affinity.PodAffinity, composer.PodAffinityToK8s, dinfComposer.fc.WorkloadName),
 			dinfComposer.fc.ComposeGPUPlacement(src.GpuType.Get(), src.Accelerator.Get(), nodePools, &target.Spec, &target.ObjectMeta),
 			dinfComposer.fc.ComposeNodePools(nodePoolsInfo, &target.Spec.Affinity.NodeAffinity, composer.NodePoolsToK8s, nil),

@@ -23095,7 +23095,7 @@ components:
           type: string
         deviceLabelKey:
           description: Node label key for gpuType. Defaults to nvidia.com/gpu.product
-            for NVIDIA.
+            for nvidia.com/gpu. Required when selecting a model for a custom resource.
           example: nvidia.com/gpu.product
           nullable: true
           type: string
@@ -23171,7 +23171,7 @@ components:
       type: integer
     GpuType:
       description: Exact device model label value required on the workload's nodes.
-        Use any for no model restriction.
+        Only the lowercase value any clears the model restriction.
       example: NVIDIA-H100-80GB-HBM3
       maxLength: 63
       minLength: 1
@@ -33135,14 +33135,21 @@ components:
     SubmissionWarning:
       example:
         code: code
-        field: field
+        field: spec.gpuType
         message: message
       properties:
         code:
+          description: "GPU_TYPE_NOT_FOUND_IN_PROJECT_POOLS means the selected project\
+            \ pools have no node with the requested model label. GPU_INVENTORY_UNAVAILABLE\
+            \ means inventory could not verify the request, including a resource requested\
+            \ without a model."
           type: string
         field:
+          description: Path to the workload request field that triggered the warning.
+          example: spec.gpuType
           type: string
         message:
+          description: Human-readable explanation of the warning.
           type: string
       required:
       - code
@@ -33161,10 +33168,10 @@ components:
         actualPhase: Creating
         warnings:
         - code: code
-          field: field
+          field: spec.gpuType
           message: message
         - code: code
-          field: field
+          field: spec.gpuType
           message: message
         name: my-workload-name
         clusterId: 71f69d83-ba66-4822-adf5-55ce55efd210
@@ -39299,10 +39306,10 @@ components:
           actualPhase: Creating
           warnings:
           - code: code
-            field: field
+            field: spec.gpuType
             message: message
           - code: code
-            field: field
+            field: spec.gpuType
             message: message
           name: my-workload-name
           clusterId: 71f69d83-ba66-4822-adf5-55ce55efd210
@@ -44590,10 +44597,10 @@ components:
           actualPhase: Creating
           warnings:
           - code: code
-            field: field
+            field: spec.gpuType
             message: message
           - code: code
-            field: field
+            field: spec.gpuType
             message: message
           name: my-workload-name
           clusterId: 71f69d83-ba66-4822-adf5-55ce55efd210
@@ -50839,10 +50846,10 @@ components:
           actualPhase: Creating
           warnings:
           - code: code
-            field: field
+            field: spec.gpuType
             message: message
           - code: code
-            field: field
+            field: spec.gpuType
             message: message
           name: my-workload-name
           clusterId: 71f69d83-ba66-4822-adf5-55ce55efd210
@@ -54016,10 +54023,10 @@ components:
           actualPhase: Creating
           warnings:
           - code: code
-            field: field
+            field: spec.gpuType
             message: message
           - code: code
-            field: field
+            field: spec.gpuType
             message: message
           name: my-workload-name
           clusterId: 71f69d83-ba66-4822-adf5-55ce55efd210
@@ -55659,7 +55666,7 @@ components:
           type: array
         gpuType:
           description: Exact device model label value required on the workload's nodes.
-            Use any for no model restriction.
+            Only the lowercase value any clears the model restriction.
           example: NVIDIA-H100-80GB-HBM3
           maxLength: 63
           minLength: 1
@@ -58758,7 +58765,7 @@ components:
           type: array
         gpuType:
           description: Exact device model label value required on the workload's nodes.
-            Use any for no model restriction.
+            Only the lowercase value any clears the model restriction.
           example: NVIDIA-H100-80GB-HBM3
           maxLength: 63
           minLength: 1

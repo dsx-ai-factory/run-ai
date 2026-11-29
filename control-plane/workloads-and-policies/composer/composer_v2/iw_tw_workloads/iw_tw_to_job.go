@@ -452,14 +452,15 @@ func (itc *InterTrainToJobComposer) processAffinityFields(_ context.Context, src
 			podSpec.Affinity = &corev1.Affinity{}
 		}
 
+		hasGPUSelection := src.GpuType.Get() != nil || src.Accelerator.Get() != nil
 		nodePoolsInfo := &composer.NodePoolsInfo{
 			RequestedNodePools:   src.NodePools,
 			ActualNodePools:      itc.ActualNodePools,
-			PreserveRequirements: src.GpuType.Get() != nil || src.Accelerator.Get() != nil,
+			PreserveRequirements: hasGPUSelection,
 		}
 
 		runner.Batch(
-			itc.fc.ComposeNodeAffinity(src.NodeAffinityRequired.Get(), &podSpec.Affinity.NodeAffinity, composer.NodeAffinityRequiredToK8s, src.GpuType.Get() != nil || src.Accelerator.Get() != nil),
+			itc.fc.ComposeNodeAffinity(src.NodeAffinityRequired.Get(), &podSpec.Affinity.NodeAffinity, composer.NodeAffinityRequiredToK8s, hasGPUSelection),
 			itc.fc.ComposePodAffinity(src.PodAffinity.Get(), &podSpec.Affinity.PodAffinity, composer.PodAffinityToK8s, itc.fc.WorkloadName),
 			itc.fc.ComposeGPUPlacement(src.GpuType.Get(), src.Accelerator.Get(), src.NodePools, podSpec, &target.Job.Spec.Template.ObjectMeta),
 			itc.fc.ComposeNodePools(nodePoolsInfo, &podSpec.Affinity.NodeAffinity, composer.NodePoolsToK8s, nil),

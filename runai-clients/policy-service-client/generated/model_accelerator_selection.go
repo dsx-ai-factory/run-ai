@@ -24,7 +24,7 @@ var _ MappedNullable = &AcceleratorSelection{}
 type AcceleratorSelection struct {
 	// Kubernetes extended resource name. Defaults to nvidia.com/gpu.
 	ResourceName NullableString `json:"resourceName,omitempty"`
-	// Node label key for gpuType. Defaults to nvidia.com/gpu.product for NVIDIA.
+	// Node label key for gpuType. Defaults to nvidia.com/gpu.product for nvidia.com/gpu. Required when selecting a model for a custom resource.
 	DeviceLabelKey NullableString `json:"deviceLabelKey,omitempty"`
 }
 

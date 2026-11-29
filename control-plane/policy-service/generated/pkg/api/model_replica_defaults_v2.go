@@ -87,7 +87,7 @@ type ReplicaDefaultsV2 struct {
 	ExposedUrls *ExposedUrlsDefaults `json:"exposedUrls,omitempty" gorm:"serializer:json; type:jsonb;"`
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
 
-	// Exact device model label value required on the workload's nodes. Use any for no model restriction.
+	// Exact device model label value required on the workload's nodes. Only the lowercase value any clears the model restriction.
 	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
 	//GpuType *string `json:"gpuType,omitempty"`
 	GpuType *string `json:"gpuType,omitempty" gorm:""`

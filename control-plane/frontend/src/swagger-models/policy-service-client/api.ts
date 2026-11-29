@@ -37,7 +37,7 @@ export interface AcceleratorSelection {
      */
     'resourceName'?: string | null;
     /**
-     * Node label key for gpuType. Defaults to nvidia.com/gpu.product for NVIDIA.
+     * Node label key for gpuType. Defaults to nvidia.com/gpu.product for nvidia.com/gpu. Required when selecting a model for a custom resource.
      * @type {string}
      * @memberof AcceleratorSelection
      */
@@ -1935,7 +1935,7 @@ export interface DistributedInferenceLeaderDefaultsFieldsLeader {
      */
     'environmentVariables'?: EnvironmentVariablesDefaults | null;
     /**
-     * Exact device model label value required on the workload\'s nodes. Use any for no model restriction.
+     * Exact device model label value required on the workload\'s nodes. Only the lowercase value any clears the model restriction.
      * @type {string}
      * @memberof DistributedInferenceLeaderDefaultsFieldsLeader
      */
@@ -2216,7 +2216,7 @@ export interface DistributedInferenceLeaderWorkerDefaultsV2 {
      */
     'environmentVariables'?: EnvironmentVariablesDefaults | null;
     /**
-     * Exact device model label value required on the workload\'s nodes. Use any for no model restriction.
+     * Exact device model label value required on the workload\'s nodes. Only the lowercase value any clears the model restriction.
      * @type {string}
      * @memberof DistributedInferenceLeaderWorkerDefaultsV2
      */
@@ -3561,7 +3561,7 @@ export interface DistributedInferenceWorkerDefaultsFieldsWorker {
      */
     'environmentVariables'?: EnvironmentVariablesDefaults | null;
     /**
-     * Exact device model label value required on the workload\'s nodes. Use any for no model restriction.
+     * Exact device model label value required on the workload\'s nodes. Only the lowercase value any clears the model restriction.
      * @type {string}
      * @memberof DistributedInferenceWorkerDefaultsFieldsWorker
      */
@@ -3973,7 +3973,7 @@ export interface DistributedPolicyDefaultsV2Worker {
      */
     'exposedUrls'?: ExposedUrlsDefaults | null;
     /**
-     * Exact device model label value required on the workload\'s nodes. Use any for no model restriction.
+     * Exact device model label value required on the workload\'s nodes. Only the lowercase value any clears the model restriction.
      * @type {string}
      * @memberof DistributedPolicyDefaultsV2Worker
      */
@@ -5416,7 +5416,7 @@ export interface FallbackPolicyDefaultsAndRulesDefaults {
      */
     'exposedUrls'?: ExposedUrlsDefaults | null;
     /**
-     * Exact device model label value required on the workload\'s nodes. Use any for no model restriction.
+     * Exact device model label value required on the workload\'s nodes. Only the lowercase value any clears the model restriction.
      * @type {string}
      * @memberof FallbackPolicyDefaultsAndRulesDefaults
      */
@@ -7539,7 +7539,7 @@ export interface InferencePolicyDefaultsAndRulesV2Defaults {
      */
     'exposedUrls'?: ExposedUrlsDefaults | null;
     /**
-     * Exact device model label value required on the workload\'s nodes. Use any for no model restriction.
+     * Exact device model label value required on the workload\'s nodes. Only the lowercase value any clears the model restriction.
      * @type {string}
      * @memberof InferencePolicyDefaultsAndRulesV2Defaults
      */
@@ -7914,7 +7914,7 @@ export interface InferencePolicyDefaultsV2 {
      */
     'exposedUrls'?: ExposedUrlsDefaults | null;
     /**
-     * Exact device model label value required on the workload\'s nodes. Use any for no model restriction.
+     * Exact device model label value required on the workload\'s nodes. Only the lowercase value any clears the model restriction.
      * @type {string}
      * @memberof InferencePolicyDefaultsV2
      */
@@ -8102,7 +8102,7 @@ export interface InferencePolicyDefaultsV2AllOf {
      */
     'exposedUrls'?: ExposedUrlsDefaults | null;
     /**
-     * Exact device model label value required on the workload\'s nodes. Use any for no model restriction.
+     * Exact device model label value required on the workload\'s nodes. Only the lowercase value any clears the model restriction.
      * @type {string}
      * @memberof InferencePolicyDefaultsV2AllOf
      */
@@ -13719,7 +13719,7 @@ export interface ReplicaDefaultsV2 {
      */
     'exposedUrls'?: ExposedUrlsDefaults | null;
     /**
-     * Exact device model label value required on the workload\'s nodes. Use any for no model restriction.
+     * Exact device model label value required on the workload\'s nodes. Only the lowercase value any clears the model restriction.
      * @type {string}
      * @memberof ReplicaDefaultsV2
      */
@@ -15565,7 +15565,7 @@ export interface SupersetDefaults {
      */
     'exposedUrls'?: ExposedUrlsDefaults | null;
     /**
-     * Exact device model label value required on the workload\'s nodes. Use any for no model restriction.
+     * Exact device model label value required on the workload\'s nodes. Only the lowercase value any clears the model restriction.
      * @type {string}
      * @memberof SupersetDefaults
      */
@@ -15813,7 +15813,7 @@ export interface SupersetDefaultsAllOf {
      */
     'exposedUrls'?: ExposedUrlsDefaults | null;
     /**
-     * Exact device model label value required on the workload\'s nodes. Use any for no model restriction.
+     * Exact device model label value required on the workload\'s nodes. Only the lowercase value any clears the model restriction.
      * @type {string}
      * @memberof SupersetDefaultsAllOf
      */
@@ -17773,7 +17773,7 @@ export interface TrainingPolicyDefaultsAndRulesV2Defaults {
      */
     'exposedUrls'?: ExposedUrlsDefaults | null;
     /**
-     * Exact device model label value required on the workload\'s nodes. Use any for no model restriction.
+     * Exact device model label value required on the workload\'s nodes. Only the lowercase value any clears the model restriction.
      * @type {string}
      * @memberof TrainingPolicyDefaultsAndRulesV2Defaults
      */
@@ -18220,7 +18220,7 @@ export interface TrainingPolicyDefaultsV2 {
      */
     'exposedUrls'?: ExposedUrlsDefaults | null;
     /**
-     * Exact device model label value required on the workload\'s nodes. Use any for no model restriction.
+     * Exact device model label value required on the workload\'s nodes. Only the lowercase value any clears the model restriction.
      * @type {string}
      * @memberof TrainingPolicyDefaultsV2
      */
@@ -18444,7 +18444,7 @@ export interface TrainingPolicyDefaultsV2AllOf {
      */
     'exposedUrls'?: ExposedUrlsDefaults | null;
     /**
-     * Exact device model label value required on the workload\'s nodes. Use any for no model restriction.
+     * Exact device model label value required on the workload\'s nodes. Only the lowercase value any clears the model restriction.
      * @type {string}
      * @memberof TrainingPolicyDefaultsV2AllOf
      */
@@ -19360,7 +19360,7 @@ export interface WorkspacePolicyDefaultsAndRulesV2Defaults {
      */
     'exposedUrls'?: ExposedUrlsDefaults | null;
     /**
-     * Exact device model label value required on the workload\'s nodes. Use any for no model restriction.
+     * Exact device model label value required on the workload\'s nodes. Only the lowercase value any clears the model restriction.
      * @type {string}
      * @memberof WorkspacePolicyDefaultsAndRulesV2Defaults
      */
@@ -19783,7 +19783,7 @@ export interface WorkspacePolicyDefaultsV2 {
      */
     'exposedUrls'?: ExposedUrlsDefaults | null;
     /**
-     * Exact device model label value required on the workload\'s nodes. Use any for no model restriction.
+     * Exact device model label value required on the workload\'s nodes. Only the lowercase value any clears the model restriction.
      * @type {string}
      * @memberof WorkspacePolicyDefaultsV2
      */
@@ -19995,7 +19995,7 @@ export interface WorkspacePolicyDefaultsV2AllOf {
      */
     'exposedUrls'?: ExposedUrlsDefaults | null;
     /**
-     * Exact device model label value required on the workload\'s nodes. Use any for no model restriction.
+     * Exact device model label value required on the workload\'s nodes. Only the lowercase value any clears the model restriction.
      * @type {string}
      * @memberof WorkspacePolicyDefaultsV2AllOf
      */

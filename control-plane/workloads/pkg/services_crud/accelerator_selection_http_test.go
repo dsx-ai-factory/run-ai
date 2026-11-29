@@ -13,6 +13,7 @@ import (
 	"net/http/httptest"
 	"slices"
 
+	clusterapi "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/client/generated"
 	orgapi "github.com/dsx-ai-factory/run-ai/control-plane/org-unit-service/pkg/client/generated"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-and-policies/clients/authorization"
 	clusterMock "github.com/dsx-ai-factory/run-ai/control-plane/workloads-and-policies/clients/clusterservice"
@@ -61,14 +62,16 @@ func (m *gpuManifestRecorder) UpdateWorkloadInternal(_ context.Context, _ string
 
 type placementLookup struct {
 	clusterMock.ClientInterface
-	clusterID string
-	nodes     []map[string]string
-	selectors []map[string]string
-	err       error
+	clusterID   string
+	nodes       []map[string]string
+	selectors   []map[string]string
+	poolIDCalls [][]string
+	err         error
 }
 
 func (c *placementLookup) MatchGPUPlacement(_ context.Context, clusterID string, pools []string, labels map[string]string) (bool, error) {
 	c.selectors = append(c.selectors, labels)
+	c.poolIDCalls = append(c.poolIDCalls, slices.Clone(pools))
 	if c.err != nil {
 		return false, c.err
 	}
@@ -97,6 +100,7 @@ var _ = Describe("GPU selection over the workload HTTP API", func() {
 		project   *testutils.RandomValues
 		recorder  *gpuManifestRecorder
 		inventory *placementLookup
+		projects  *org_unit.SimpleMock
 	)
 	const customResource = "vendor.example/device"
 	const customLabel = "vendor.example/model"
@@ -140,7 +144,8 @@ var _ = Describe("GPU selection over the workload HTTP API", func() {
 			resource.Gpu.SetLimit(0)
 			projectInfo.Resources = append(projectInfo.Resources, resource)
 		}
-		org_unit.SetMock(org_unit.NewSimpleMock().WithRandoms(project).WithProject(project.ProjectIdStr, projectInfo))
+		projects = org_unit.NewSimpleMock().WithRandoms(project).WithProject(project.ProjectIdStr, projectInfo)
+		org_unit.SetMock(projects)
 		recorder = &gpuManifestRecorder{workloadsMgrMock: workloadsMgrMock{createResponse: &manager.WorkloadV2{
 			Metadata:     manager.WorkloadV2Metadata{ProjectId: project.ProjectIdStr, ProjectName: GetProjectResponse(*project).Name, TenantId: int32(project.TenantId), ClusterId: project.ClusterId, DepartmentId: project.DepartmentId, CreatedBy: workloadtest.TestUser},
 			DesiredPhase: manager.DESIREDPHASE_RUNNING,
@@ -234,7 +239,7 @@ var _ = Describe("GPU selection over the workload HTTP API", func() {
 		},
 		Entry("empty key with an otherwise discoverable model", customResource, "Model-X", ""),
 		Entry("empty key without a model", customResource, "", ""),
-		Entry("malformed key with Any", customResource, "any", "invalid key"),
+		Entry("malformed key with any", customResource, "any", "invalid key"),
 		Entry("malformed key without a resource or model", "", "", "invalid key"),
 	)
 
@@ -269,6 +274,48 @@ var _ = Describe("GPU selection over the workload HTTP API", func() {
 		Entry("omitted pools use both project defaults", []string(nil), false),
 		Entry("empty pools use both project defaults", []string{}, false),
 		Entry("H100 exists only outside the selected pool", []string{"cpu"}, true),
+	)
+
+	DescribeTable("scopes inventory to the submitting project's pool IDs",
+		func(requested []string, expectedCalls [][]string) {
+			const foreignName = "foreign-h100"
+			const foreignID = "other-project-pool-id"
+			clusterPools, err := inventory.GetNodePoolsInternalByCluster(ctx, project.ClusterId)
+			Expect(err).NotTo(HaveOccurred())
+			clusterPools.Nodepools = append(clusterPools.Nodepools, clusterapi.Nodepool{
+				Name: foreignName, Id: foreignID, LabelKey: "pool", LabelValue: foreignName,
+			})
+			pool := orgapi.NewResourcesNodePool(foreignID)
+			pool.SetName(foreignName)
+			resource := orgapi.Resources{}
+			resource.SetNodePool(*pool)
+			otherProject := orgapi.Project{Id: "other-project", ClusterId: project.ClusterId, Resources: []orgapi.Resources{resource}}
+			projects.WithProject(otherProject.Id, otherProject)
+
+			created := submit("trainings", "project-scoped-inventory", map[string]any{
+				"image": "ubuntu", "compute": map[string]int{"gpuDevicesRequest": 1}, "gpuType": "H100", "nodePools": requested,
+			})
+			Expect(inventory.poolIDCalls).To(Equal(expectedCalls))
+			Expect(created.Warnings).To(HaveLen(1))
+			Expect(created.Warnings[0].Code).To(Equal(gpuTypeNotFound))
+		},
+		Entry("only a foreign pool skips inventory", []string{"foreign-h100"}, [][]string(nil)),
+		Entry("mixed pools send only the project's CPU pool ID", []string{"foreign-h100", "cpu"}, [][]string{{"other"}}),
+	)
+
+	DescribeTable("preserves case-sensitive model labels",
+		func(model string) {
+			inventory.nodes = append(inventory.nodes, map[string]string{nvidiaLabel: model})
+			created := submit("trainings", "exact-model", map[string]any{
+				"image": "ubuntu", "compute": map[string]int{"gpuDevicesRequest": 1}, "gpuType": model,
+			})
+			Expect(created.Spec.GetGpuType()).To(Equal(model))
+			Expect(inventory.selectors).To(Equal([]map[string]string{{nvidiaLabel: model}}))
+			Expect(created.Warnings).To(BeEmpty())
+			assertPlacement(nvidia, nvidiaLabel, model, 1)
+		},
+		Entry("Any", "Any"),
+		Entry("ANY", "ANY"),
 	)
 
 	It("requires an explicit label key for a non-NVIDIA model", func() {

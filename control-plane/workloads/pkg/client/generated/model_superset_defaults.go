@@ -61,7 +61,7 @@ type SupersetDefaults struct {
 	DistributedFramework NullableDistributedFramework         `json:"distributedFramework,omitempty"`
 	EnvironmentVariables NullableEnvironmentVariablesDefaults `json:"environmentVariables,omitempty"`
 	ExposedUrls          NullableExposedUrlsDefaults          `json:"exposedUrls,omitempty"`
-	// Exact device model label value required on the workload's nodes. Use any for no model restriction.
+	// Exact device model label value required on the workload's nodes. Only the lowercase value any clears the model restriction.
 	GpuType NullableString `json:"gpuType,omitempty"`
 	// Docker image name. For more information, see [Images](https://kubernetes.io/docs/concepts/containers/images). The image name is mandatory for creating a workload.
 	Image            NullableString                   `json:"image,omitempty" validate:"regexp=.*"`

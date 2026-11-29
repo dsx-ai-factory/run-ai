@@ -10,7 +10,6 @@ import (
 	"fmt"
 	"net/http"
 	"slices"
-	"strings"
 
 	orgapi "github.com/dsx-ai-factory/run-ai/control-plane/org-unit-service/pkg/client/generated"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-and-policies/composer"
@@ -66,7 +65,7 @@ func resolveWorkloadAccelerators(ctx context.Context, getProject func() *orgapi.
 				return nil, workloadsApi.NewSubmissionErrorV2(http.StatusBadRequest, role.field+"."+err.Message)
 			}
 		}
-		if strings.EqualFold(model, "any") {
+		if model == "any" {
 			role.spec.UnsetGpuType()
 			model = ""
 		}
@@ -95,7 +94,7 @@ func resolveWorkloadAccelerators(ctx context.Context, getProject func() *orgapi.
 		if project == nil {
 			warning.Code = gpuInventoryUnavailable
 			warning.Message = unavailableInventoryMessage
-		} else if pools := selectedGPUPoolIDs(project, role.pools); len(pools) > 0 {
+		} else if pools := resolveProjectNodePoolIDs(project, role.pools); len(pools) > 0 {
 			matches, err := clusterservice.Get().MatchGPUPlacement(ctx, clusterID, pools, labels)
 			if err != nil {
 				warning.Code = gpuInventoryUnavailable
@@ -109,14 +108,14 @@ func resolveWorkloadAccelerators(ctx context.Context, getProject func() *orgapi.
 	return warnings, nil
 }
 
-func selectedGPUPoolIDs(project *orgapi.Project, names []string) []string {
-	if len(names) == 0 {
-		names = getDefaultNodepools(project)
+func resolveProjectNodePoolIDs(project *orgapi.Project, requestedPoolNames []string) []string {
+	if len(requestedPoolNames) == 0 {
+		requestedPoolNames = getDefaultNodepools(project)
 	}
 	var ids []string
 	for _, resource := range project.Resources {
 		pool := resource.NodePool.Get()
-		if pool != nil && pool.Id != "" && slices.Contains(names, pool.GetName()) {
+		if pool != nil && pool.Id != "" && slices.Contains(requestedPoolNames, pool.GetName()) {
 			ids = append(ids, pool.Id)
 		}
 	}

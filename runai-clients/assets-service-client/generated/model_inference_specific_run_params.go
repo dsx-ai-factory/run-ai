@@ -40,7 +40,7 @@ type InferenceSpecificRunParams struct {
 	Command NullableString `json:"command,omitempty" validate:"regexp=.*"`
 	// Set of environment variables to populate into the container running the workspace.
 	EnvironmentVariables []EnvironmentVariableOfAsset `json:"environmentVariables,omitempty"`
-	// Exact device model label value required on the workload's nodes. Use any for no model restriction.
+	// Exact device model label value required on the workload's nodes. Only the lowercase value any clears the model restriction.
 	GpuType NullableString `json:"gpuType,omitempty"`
 	// A list of references to Kubernetes secrets in the same namespace used for pulling container images.
 	ImagePullSecrets []ImagePullSecret `json:"imagePullSecrets,omitempty"`

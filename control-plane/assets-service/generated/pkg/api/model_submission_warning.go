@@ -22,16 +22,19 @@ var dummySubmissionWarning = runaihttp.AssertPattern
 
 type SubmissionWarning struct {
 
+	// GPU_TYPE_NOT_FOUND_IN_PROJECT_POOLS means the selected project pools have no node with the requested model label. GPU_INVENTORY_UNAVAILABLE means inventory could not verify the request, including a resource requested without a model.
 	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
 	//Code string `json:"code"`
 	Code string `json:"code" gorm:"not null;"`
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
 
+	// Path to the workload request field that triggered the warning.
 	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
 	//Field string `json:"field"`
 	Field string `json:"field" gorm:"not null;"`
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
 
+	// Human-readable explanation of the warning.
 	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
 	//Message string `json:"message"`
 	Message string `json:"message" gorm:"not null;"`

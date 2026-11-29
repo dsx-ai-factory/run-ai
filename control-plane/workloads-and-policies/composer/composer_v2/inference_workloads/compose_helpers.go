@@ -303,15 +303,16 @@ func (itc *InferenceToKnativeComposer) processPlacementFields(
 			podSpec.Affinity = &corev1.Affinity{}
 		}
 
+		hasGPUSelection := src.GpuType.Get() != nil || src.Accelerator.Get() != nil
 		runner := &composer.StepRunner{}
 		runner.Batch(
 			itc.fc.CopyString(src.NodeType.Get(), &podSpec.NodeSelector, composer.StringToMapString, "run.ai/node-type"), //nolint:staticcheck // NodeType is deprecated but still supported for backward compatibility
 			itc.fc.ComposePreemptibility(ctx, src.Preemptibility.Get(), &podMeta.Labels, composer.PreemptibilityToK8sLabel, nil),
-			itc.fc.ComposeNodeAffinity(src.NodeAffinityRequired.Get(), &podSpec.Affinity.NodeAffinity, composer.NodeAffinityRequiredToK8s, src.GpuType.Get() != nil || src.Accelerator.Get() != nil),
+			itc.fc.ComposeNodeAffinity(src.NodeAffinityRequired.Get(), &podSpec.Affinity.NodeAffinity, composer.NodeAffinityRequiredToK8s, hasGPUSelection),
 			itc.fc.ComposePodAffinity(src.PodAffinity.Get(), &podSpec.Affinity.PodAffinity, composer.PodAffinityToK8s, itc.fc.WorkloadName),
 			itc.fc.ComposeGPUPlacement(src.GpuType.Get(), src.Accelerator.Get(), src.NodePools, podSpec, podMeta),
 		)
-		if src.GpuType.Get() != nil || src.Accelerator.Get() != nil {
+		if hasGPUSelection {
 			requested := &composer.NodePoolsInfo{
 				RequestedNodePools: src.NodePools, ActualNodePools: itc.ActualNodePools, PreserveRequirements: true,
 			}

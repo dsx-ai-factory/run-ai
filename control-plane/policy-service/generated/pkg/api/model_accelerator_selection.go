@@ -29,7 +29,7 @@ type AcceleratorSelection struct {
 	ResourceName *string `json:"resourceName,omitempty" gorm:""`
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
 
-	// Node label key for gpuType. Defaults to nvidia.com/gpu.product for NVIDIA.
+	// Node label key for gpuType. Defaults to nvidia.com/gpu.product for nvidia.com/gpu. Required when selecting a model for a custom resource.
 	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
 	//DeviceLabelKey *string `json:"deviceLabelKey,omitempty"`
 	DeviceLabelKey *string `json:"deviceLabelKey,omitempty" gorm:""`

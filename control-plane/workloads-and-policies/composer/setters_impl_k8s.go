@@ -740,7 +740,8 @@ func UrlsToK8sContainers(info *ExposedUrlInfo, target any, _ any) *workloadsApi.
 }
 
 func NodeAffinityRequiredToK8s(src [][]corev1.NodeSelectorRequirement, target any, cookie any) *workloadsApi.Error {
-	if len(src) == 0 && cookie != true {
+	preserveEmptySelector, _ := cookie.(bool)
+	if len(src) == 0 && !preserveEmptySelector {
 		return nil
 	}
 
