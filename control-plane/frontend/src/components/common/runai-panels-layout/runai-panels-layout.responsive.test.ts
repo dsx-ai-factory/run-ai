@@ -88,11 +88,25 @@ describe("responsive panel layout", () => {
   it("expands for keyboard focus and keeps the rail expanded while focused", async () => {
     Screen.width = 1024;
     const wrapper = render({ collapseLeftOnSmallScreen: true });
-    await wrapper.get(".panel-left button").trigger("focusin");
+    const step = wrapper.get<HTMLButtonElement>(".panel-left button");
+    step.element.focus();
+    await step.trigger("focusin");
     await wrapper.get(".panel-left").trigger("mouseenter");
     await wrapper.get(".panel-left").trigger("mouseleave");
     expect(wrapper.get(".panel-left").text()).toBe("Step title");
-    await wrapper.get(".panel-left button").trigger("focusout");
+    await step.trigger("focusout");
+    expect(wrapper.get(".panel-left").text()).toBe("Icon");
+  });
+
+  it("collapses once the pointer leaves after a click, even though the clicked step keeps focus", async () => {
+    Screen.width = 1024;
+    const wrapper = render({ collapseLeftOnSmallScreen: true });
+    const step = wrapper.get<HTMLButtonElement>(".panel-left button");
+    await wrapper.get(".panel-left").trigger("mouseenter");
+    step.element.focus();
+    vi.spyOn(step.element, "matches").mockReturnValue(false);
+    await step.trigger("focusin");
+    await wrapper.get(".panel-left").trigger("mouseleave");
     expect(wrapper.get(".panel-left").text()).toBe("Icon");
   });
 
@@ -162,6 +176,7 @@ describe("responsive panel layout", () => {
     const rail = wrapper.get(".panel-left");
     expect(rail.attributes("tabindex")).toBe("0");
     expect(wrapper.get(".wizard-step-title").isVisible()).toBe(false);
+    (rail.element as HTMLElement).focus();
     await rail.trigger("focusin");
     expect(wrapper.get(".wizard-step-title").isVisible()).toBe(true);
     expect(wrapper.find(".panel-left .runai-panel-container--transparent").exists()).toBe(false);

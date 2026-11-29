@@ -23,7 +23,7 @@
         aria-label="Form summary"
         @mouseenter="leftHovered = true"
         @mouseleave="leftHovered = false"
-        @focusin="leftFocused = true"
+        @focusin="onLeftFocusIn"
         @focusout="onLeftFocusOut"
       >
         <div class="panel-left-content">
@@ -86,6 +86,11 @@ const collapseLeft = computed(() => props.collapseLeftOnSmallScreen && $q.screen
 const leftHovered = ref(false);
 const leftFocused = ref(false);
 const expandLeft = computed(() => collapseLeft.value && (leftHovered.value || leftFocused.value));
+
+// A click leaves focus on the clicked step, so only keyboard focus keeps the rail open once the pointer leaves.
+const onLeftFocusIn = (event: FocusEvent) => {
+  leftFocused.value = (event.target as Element).matches(":focus-visible");
+};
 
 const onLeftFocusOut = (event: FocusEvent) => {
   leftFocused.value = (event.currentTarget as HTMLElement).contains(event.relatedTarget as Node | null);
