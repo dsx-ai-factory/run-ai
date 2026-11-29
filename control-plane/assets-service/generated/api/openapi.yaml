@@ -21935,28 +21935,6 @@ components:
           nullable: true
           type: array
       type: object
-    AcceleratorSelection:
-      description: Accelerator resource and optional device model label key for workload
-        placement.
-      example:
-        resourceName: nvidia.com/gpu
-        deviceLabelKey: nvidia.com/gpu.product
-      nullable: true
-      properties:
-        resourceName:
-          description: Kubernetes extended resource name. Defaults to nvidia.com/gpu.
-          example: nvidia.com/gpu
-          nullable: true
-          type: string
-        deviceLabelKey:
-          description: Node label key for gpuType. Defaults to nvidia.com/gpu.product
-            for nvidia.com/gpu. Required when selecting a model for a custom resource.
-            The 63-character limit includes the prefix and slash.
-          example: nvidia.com/gpu.product
-          maxLength: 63
-          nullable: true
-          type: string
-      type: object
     Annotation:
       description: Annotation details to be populated into the container.
       example:
@@ -22026,14 +22004,6 @@ components:
       format: int32
       nullable: true
       type: integer
-    GpuType:
-      description: Exact device model label value required on the workload's nodes.
-        Only the lowercase value any clears the model restriction.
-      example: NVIDIA-H100-80GB-HBM3
-      maxLength: 63
-      minLength: 1
-      nullable: true
-      type: string
     ImagePullSecret:
       description: A reference to a secret in the same namespace used to pull container
         images.
@@ -22861,8 +22831,6 @@ components:
       - $ref: '#/components/schemas/SpecificRunConnections'
       - nullable: true
         properties:
-          accelerator:
-            $ref: '#/components/schemas/AcceleratorSelection'
           annotations:
             $ref: '#/components/schemas/Annotations'
           args:
@@ -22879,8 +22847,6 @@ components:
             $ref: '#/components/schemas/Completions'
           environmentVariables:
             $ref: '#/components/schemas/EnvironmentVariablesOfAsset'
-          gpuType:
-            $ref: '#/components/schemas/GpuType'
           imagePullSecrets:
             $ref: '#/components/schemas/ImagePullSecrets'
           labels:
@@ -23023,10 +22989,6 @@ components:
         podAffinity:
           type: Required
           key: key
-        gpuType: NVIDIA-H100-80GB-HBM3
-        accelerator:
-          resourceName: nvidia.com/gpu
-          deviceLabelKey: nvidia.com/gpu.product
         nodeAffinityRequired:
           nodeSelectorTerms:
           - matchExpressions:
@@ -23460,10 +23422,6 @@ components:
           podAffinity:
             type: Required
             key: key
-          gpuType: NVIDIA-H100-80GB-HBM3
-          accelerator:
-            resourceName: nvidia.com/gpu
-            deviceLabelKey: nvidia.com/gpu.product
           nodeAffinityRequired:
             nodeSelectorTerms:
             - matchExpressions:
@@ -23881,10 +23839,6 @@ components:
             podAffinity:
               type: Required
               key: key
-            gpuType: NVIDIA-H100-80GB-HBM3
-            accelerator:
-              resourceName: nvidia.com/gpu
-              deviceLabelKey: nvidia.com/gpu.product
             nodeAffinityRequired:
               nodeSelectorTerms:
               - matchExpressions:
@@ -24306,10 +24260,6 @@ components:
               podAffinity:
                 type: Required
                 key: key
-              gpuType: NVIDIA-H100-80GB-HBM3
-              accelerator:
-                resourceName: nvidia.com/gpu
-                deviceLabelKey: nvidia.com/gpu.product
               nodeAffinityRequired:
                 nodeSelectorTerms:
                 - matchExpressions:
@@ -24682,10 +24632,6 @@ components:
           podAffinity:
             type: Required
             key: key
-          gpuType: NVIDIA-H100-80GB-HBM3
-          accelerator:
-            resourceName: nvidia.com/gpu
-            deviceLabelKey: nvidia.com/gpu.product
           nodeAffinityRequired:
             nodeSelectorTerms:
             - matchExpressions:
@@ -25322,10 +25268,6 @@ components:
                 podAffinity:
                   type: Required
                   key: key
-                gpuType: NVIDIA-H100-80GB-HBM3
-                accelerator:
-                  resourceName: nvidia.com/gpu
-                  deviceLabelKey: nvidia.com/gpu.product
                 nodeAffinityRequired:
                   nodeSelectorTerms:
                   - matchExpressions:
@@ -25698,10 +25640,6 @@ components:
             podAffinity:
               type: Required
               key: key
-            gpuType: NVIDIA-H100-80GB-HBM3
-            accelerator:
-              resourceName: nvidia.com/gpu
-              deviceLabelKey: nvidia.com/gpu.product
             nodeAffinityRequired:
               nodeSelectorTerms:
               - matchExpressions:
@@ -26189,10 +26127,6 @@ components:
                   podAffinity:
                     type: Required
                     key: key
-                  gpuType: NVIDIA-H100-80GB-HBM3
-                  accelerator:
-                    resourceName: nvidia.com/gpu
-                    deviceLabelKey: nvidia.com/gpu.product
                   nodeAffinityRequired:
                     nodeSelectorTerms:
                     - matchExpressions:
@@ -26565,10 +26499,6 @@ components:
               podAffinity:
                 type: Required
                 key: key
-              gpuType: NVIDIA-H100-80GB-HBM3
-              accelerator:
-                resourceName: nvidia.com/gpu
-                deviceLabelKey: nvidia.com/gpu.product
               nodeAffinityRequired:
                 nodeSelectorTerms:
                 - matchExpressions:
@@ -27039,10 +26969,6 @@ components:
                   podAffinity:
                     type: Required
                     key: key
-                  gpuType: NVIDIA-H100-80GB-HBM3
-                  accelerator:
-                    resourceName: nvidia.com/gpu
-                    deviceLabelKey: nvidia.com/gpu.product
                   nodeAffinityRequired:
                     nodeSelectorTerms:
                     - matchExpressions:
@@ -27415,10 +27341,6 @@ components:
               podAffinity:
                 type: Required
                 key: key
-              gpuType: NVIDIA-H100-80GB-HBM3
-              accelerator:
-                resourceName: nvidia.com/gpu
-                deviceLabelKey: nvidia.com/gpu.product
               nodeAffinityRequired:
                 nodeSelectorTerms:
                 - matchExpressions:
@@ -27902,10 +27824,6 @@ components:
                 podAffinity:
                   type: Required
                   key: key
-                gpuType: NVIDIA-H100-80GB-HBM3
-                accelerator:
-                  resourceName: nvidia.com/gpu
-                  deviceLabelKey: nvidia.com/gpu.product
                 nodeAffinityRequired:
                   nodeSelectorTerms:
                   - matchExpressions:
@@ -28278,10 +28196,6 @@ components:
             podAffinity:
               type: Required
               key: key
-            gpuType: NVIDIA-H100-80GB-HBM3
-            accelerator:
-              resourceName: nvidia.com/gpu
-              deviceLabelKey: nvidia.com/gpu.product
             nodeAffinityRequired:
               nodeSelectorTerms:
               - matchExpressions:
@@ -28769,10 +28683,6 @@ components:
                   podAffinity:
                     type: Required
                     key: key
-                  gpuType: NVIDIA-H100-80GB-HBM3
-                  accelerator:
-                    resourceName: nvidia.com/gpu
-                    deviceLabelKey: nvidia.com/gpu.product
                   nodeAffinityRequired:
                     nodeSelectorTerms:
                     - matchExpressions:
@@ -29145,10 +29055,6 @@ components:
               podAffinity:
                 type: Required
                 key: key
-              gpuType: NVIDIA-H100-80GB-HBM3
-              accelerator:
-                resourceName: nvidia.com/gpu
-                deviceLabelKey: nvidia.com/gpu.product
               nodeAffinityRequired:
                 nodeSelectorTerms:
                 - matchExpressions:
@@ -29619,10 +29525,6 @@ components:
                   podAffinity:
                     type: Required
                     key: key
-                  gpuType: NVIDIA-H100-80GB-HBM3
-                  accelerator:
-                    resourceName: nvidia.com/gpu
-                    deviceLabelKey: nvidia.com/gpu.product
                   nodeAffinityRequired:
                     nodeSelectorTerms:
                     - matchExpressions:
@@ -29995,10 +29897,6 @@ components:
               podAffinity:
                 type: Required
                 key: key
-              gpuType: NVIDIA-H100-80GB-HBM3
-              accelerator:
-                resourceName: nvidia.com/gpu
-                deviceLabelKey: nvidia.com/gpu.product
               nodeAffinityRequired:
                 nodeSelectorTerms:
                 - matchExpressions:
@@ -31170,6 +31068,28 @@ components:
       - projectId
       - workloadType
       type: object
+    AcceleratorSelection:
+      description: Accelerator resource and optional device model label key for workload
+        placement.
+      example:
+        resourceName: nvidia.com/gpu
+        deviceLabelKey: nvidia.com/gpu.product
+      nullable: true
+      properties:
+        resourceName:
+          description: Kubernetes extended resource name. Defaults to nvidia.com/gpu.
+          example: nvidia.com/gpu
+          nullable: true
+          type: string
+        deviceLabelKey:
+          description: Node label key for gpuType. Defaults to nvidia.com/gpu.product
+            for nvidia.com/gpu. Required when selecting a model for a custom resource.
+            The 63-character limit includes the prefix and slash.
+          example: nvidia.com/gpu.product
+          maxLength: 63
+          nullable: true
+          type: string
+      type: object
     EnvironmentVariableSecret:
       description: Details of the secret and key use to populate the environment variable
       example:
@@ -31285,6 +31205,14 @@ components:
       maxItems: 1000
       nullable: true
       type: array
+    GpuType:
+      description: Exact device model label value required on the workload's nodes.
+        Only the lowercase value any clears the model restriction.
+      example: NVIDIA-H100-80GB-HBM3
+      maxLength: 63
+      minLength: 1
+      nullable: true
+      type: string
     Privileged:
       description: "Allow the container running the workload to operate in privileged\
         \ mode, granting it elevated access to the host system. When enabled, the\

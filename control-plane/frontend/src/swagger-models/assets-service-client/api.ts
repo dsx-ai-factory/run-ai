@@ -10022,12 +10022,6 @@ export interface SpecificRunParams {
      */
     'connections'?: Array<SpecificRunConnectionInfo> | null;
     /**
-     * 
-     * @type {AcceleratorSelection}
-     * @memberof SpecificRunParams
-     */
-    'accelerator'?: AcceleratorSelection | null;
-    /**
      * Set of annotations to populate into the container running the workload.
      * @type {Array<Annotation>}
      * @memberof SpecificRunParams
@@ -10075,12 +10069,6 @@ export interface SpecificRunParams {
      * @memberof SpecificRunParams
      */
     'environmentVariables'?: Array<EnvironmentVariableOfAsset> | null;
-    /**
-     * Exact device model label value required on the workload\'s nodes. Only the lowercase value any clears the model restriction.
-     * @type {string}
-     * @memberof SpecificRunParams
-     */
-    'gpuType'?: string | null;
     /**
      * A list of references to Kubernetes secrets in the same namespace used for pulling container images.
      * @type {Array<ImagePullSecret>}
@@ -10204,12 +10192,6 @@ export interface SpecificRunParams {
  */
 export interface SpecificRunParamsAllOf {
     /**
-     * 
-     * @type {AcceleratorSelection}
-     * @memberof SpecificRunParamsAllOf
-     */
-    'accelerator'?: AcceleratorSelection | null;
-    /**
      * Set of annotations to populate into the container running the workload.
      * @type {Array<Annotation>}
      * @memberof SpecificRunParamsAllOf
@@ -10257,12 +10239,6 @@ export interface SpecificRunParamsAllOf {
      * @memberof SpecificRunParamsAllOf
      */
     'environmentVariables'?: Array<EnvironmentVariableOfAsset> | null;
-    /**
-     * Exact device model label value required on the workload\'s nodes. Only the lowercase value any clears the model restriction.
-     * @type {string}
-     * @memberof SpecificRunParamsAllOf
-     */
-    'gpuType'?: string | null;
     /**
      * A list of references to Kubernetes secrets in the same namespace used for pulling container images.
      * @type {Array<ImagePullSecret>}
