@@ -158,6 +158,37 @@ func (h *CommonHandler) CreateOrUpdateObjects(objects []client.Object) (map[stri
 	return h.CreateOrUpdateObjectsIgnoreConflicts(objects, "")
 }
 
+// CreateOrUpdateObjectIfAnnotationMatches creates the object in the cluster, or updates the existing object.
+// this function update existing only if its annotation "annotationName" has the value "annotationValue"
+// (see isAnnotationMatching), else, existing is not changed and an error is returned
+func (h *CommonHandler) CreateOrUpdateObjectIfAnnotationMatches(objectToReconcile client.Object, annotationName, annotationValue string) error {
+	existingObject, err := h.getObjectByGVK(objectToReconcile.GetName(), objectToReconcile.GetNamespace(),
+		objectToReconcile.GetObjectKind().GroupVersionKind())
+	if err != nil && !errors.IsNotFound(err) {
+		log.Error().Msgf("Failed getting %s <%s>, error: %s",
+			h.objectTypeStr(), objectToReconcile.GetName(), err.Error())
+		return err
+	}
+
+	if err == nil && !isAnnotationMatching(existingObject, annotationName, annotationValue) {
+		return fmt.Errorf("%s <%s/%s> already exists in the cluster with a different %s (%s)",
+			objectToReconcile.GetObjectKind().GroupVersionKind().Kind, existingObject.GetNamespace(), existingObject.GetName(),
+			annotationName, existingObject.GetAnnotations()[annotationName])
+	}
+
+	return h.CreateOrUpdateObject(objectToReconcile, "")
+}
+
+// isAnnotationMatching returns whether the annotation "annotationName" of the object has the value "annotationValue".
+// if the value is missing on either side there is nothing to compare, so it is treated as matching.
+func isAnnotationMatching(object client.Object, annotationName, annotationValue string) bool {
+	objectValue := object.GetAnnotations()[annotationName]
+	if objectValue == "" || annotationValue == "" {
+		return true
+	}
+	return objectValue == annotationValue
+}
+
 // ProjectToNamespaceList returns a map from project ID to namespace.
 func (h *CommonHandler) ProjectToNamespaceList() (map[string]string, error) {
 	projectIdToNamespace := map[string]string{}
