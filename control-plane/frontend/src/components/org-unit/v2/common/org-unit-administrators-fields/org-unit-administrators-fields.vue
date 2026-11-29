@@ -65,7 +65,7 @@
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
-import { useAccessRuleRoles } from "@/composables/node-pool/use-access-rule-roles.composable";
+import { useAccessRuleRoles } from "@/composables/org-unit/use-access-rule-roles.composable";
 import { useAuthStore } from "@/stores/auth.store/index";
 import { errorMessages } from "@/common/error-message.constant";
 import { accessRuleService } from "@/services/control-plane/rbac/access-rule.service/access-rule.service";

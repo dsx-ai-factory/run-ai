@@ -16,7 +16,7 @@ vi.mock("@/services/control-plane/org-unit.service/org-unit.service", () => ({
   },
 }));
 vi.mock("@/stores/permissions.store/index", () => ({ usePermissionStore: () => ({ hasPermission: () => true }) }));
-vi.mock("@/composables/node-pool/use-access-rule-roles.composable", async () => {
+vi.mock("@/composables/org-unit/use-access-rule-roles.composable", async () => {
   const { ref } = await import("vue");
   return {
     useAccessRuleRoles: () => ({

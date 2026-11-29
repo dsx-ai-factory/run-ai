@@ -13,7 +13,7 @@ import { ScopeType, SubjectTypeExtended } from "@/swagger-models/authorization-c
 import { accessRuleService } from "@/services/control-plane/rbac/access-rule.service/access-rule.service";
 import OrgUnitAdministratorsFields from "./org-unit-administrators-fields.vue";
 
-vi.mock("@/composables/node-pool/use-access-rule-roles.composable", async () => {
+vi.mock("@/composables/org-unit/use-access-rule-roles.composable", async () => {
   const { ref } = await import("vue");
   return {
     useAccessRuleRoles: () => ({

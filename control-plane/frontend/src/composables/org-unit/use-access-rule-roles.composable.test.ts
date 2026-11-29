@@ -4,7 +4,7 @@
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createPinia, setActivePinia } from "pinia";
-import { useAccessRuleRoles } from "@/composables/node-pool/use-access-rule-roles.composable";
+import { useAccessRuleRoles } from "@/composables/org-unit/use-access-rule-roles.composable";
 import { useRoleStore } from "@/stores/role.store";
 import { usePermissionStore } from "@/stores/permissions.store/index";
 import { rolesService } from "@/services/control-plane/rbac/roles.service/roles.service";

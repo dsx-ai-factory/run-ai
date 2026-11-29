@@ -10,7 +10,7 @@ import { Action, ResourceType } from "@/swagger-models/authorization-client/inde
 import type { ISelectOption } from "@/models/global.model";
 import { errorMessages } from "@/common/error-message.constant";
 
-// Eligible administrator roles for department creation from node-pool scheduling.
+// Only the roles the signed-in user is allowed to assign, not every role in the system.
 export function useAccessRuleRoles() {
   const roleStore = useRoleStore();
   const permissionStore = usePermissionStore();
