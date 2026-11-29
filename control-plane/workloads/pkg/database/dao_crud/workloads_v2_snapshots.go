@@ -24,7 +24,7 @@ import (
 )
 
 // The literal predicate also identifies the partial unique index when PostgreSQL prepares the upsert.
-const typedSnapshotPredicate = "snapshot_kind = 'typed_spec'"
+const supersetSpecSnapshotPredicate = "snapshot_kind = 'superset_spec'"
 
 func DbUpsertWorkloadV2Snapshot(ctx context.Context, snapshot *models_crud.WorkloadV2Snapshot) *api.Error {
 	dbErr := api.NewError(http.StatusServiceUnavailable, fmt.Sprintf("Failed to upsert V2 workload snapshot %s", snapshot.ID), nil)
@@ -36,7 +36,7 @@ func DbUpsertWorkloadV2Snapshot(ctx context.Context, snapshot *models_crud.Workl
 	_, err := runaidb.DB().WithContext(ctx).Table(models_crud.WorkloadV2SnapshotsTableName).
 		Clauses(clause.OnConflict{
 			Columns:     []clause.Column{{Name: models_crud.WorkloadV2SnapshotsColumnId}},
-			TargetWhere: clause.Where{Exprs: []clause.Expression{clause.Expr{SQL: typedSnapshotPredicate}}},
+			TargetWhere: clause.Where{Exprs: []clause.Expression{clause.Expr{SQL: supersetSpecSnapshotPredicate}}},
 			DoUpdates: clause.AssignmentColumns([]string{
 				"created_at", "created_by", "updated_at", "updated_by", "tenant_id", "cluster_id",
 				"department_id", "project_id", "workload_type", "requested_name", "name", "namespace",
@@ -69,7 +69,7 @@ func DbGetWorkloadV2Snapshot(ctx context.Context, tenantId uint, workloadType st
 
 	result := runaidb.DB().WithContext(ctx).
 		Model(snapshot).
-		Where(typedSnapshotPredicate).
+		Where(supersetSpecSnapshotPredicate).
 		Where(fmt.Sprintf("%s = ?", models_crud.WorkloadV2SnapshotsColumnTenantId), tenantId).
 		Where(fmt.Sprintf("%s = ?", models_crud.WorkloadV2SnapshotsColumnId), workloadId).
 		Where(fmt.Sprintf("%s = ?", models_crud.WorkloadV2SnapshotsColumnType), workloadType)
@@ -93,7 +93,7 @@ func DbDeleteWorkloadV2Snapshot(ctx context.Context, tenantId uint, workloadId s
 
 	result := runaidb.DB().WithContext(ctx).
 		Table(models_crud.WorkloadV2SnapshotsTableName).
-		Where(typedSnapshotPredicate).
+		Where(supersetSpecSnapshotPredicate).
 		Where(fmt.Sprintf("%s = ?", models_crud.WorkloadV2SnapshotsColumnTenantId), tenantId).
 		Where(fmt.Sprintf("%s = ?", models_crud.WorkloadV2SnapshotsColumnId), workloadId)
 
@@ -117,7 +117,7 @@ func DbDeleteWorkloadV2Snapshots(ctx context.Context, tenantId uint, workloadIds
 
 	result := runaidb.DB().WithContext(ctx).
 		Table(models_crud.WorkloadV2SnapshotsTableName).
-		Where(typedSnapshotPredicate).
+		Where(supersetSpecSnapshotPredicate).
 		Where(fmt.Sprintf("%s = ?", models_crud.WorkloadV2SnapshotsColumnTenantId), tenantId).
 		Where(fmt.Sprintf("%s IN ?", models_crud.WorkloadV2SnapshotsColumnId), workloadIds)
 

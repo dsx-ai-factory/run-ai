@@ -17,7 +17,7 @@ import (
 	. "github.com/onsi/gomega"
 )
 
-var _ = Describe("Typed snapshot update counts", func() {
+var _ = Describe("SupersetSpec snapshot update counts", func() {
 	ctx := context.Background()
 	var snapshot models_crud.WorkloadV2Snapshot
 
