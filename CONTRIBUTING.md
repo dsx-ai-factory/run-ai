@@ -78,7 +78,7 @@ fix/airgap-registry-secret-upgrade
 
 - **One concern per PR.** Don't bundle unrelated fixes or refactors together; reviewers can approve a focused change much faster than a mixed one.
 - **Add tests for new behavior.** Tests live alongside the code they cover, inside the service you're changing.
-- **Application E2E tests** live under `e2e/`. See [Contributing E2E changes](e2e/README.md#contributing-e2e-changes) for combined product/test PRs, local checks, API-client generation, and handover rules.
+- **Application E2E tests** live under `e2e/`. See [Contributing E2E changes](e2e/README.md#contributing-e2e-changes) for product/test PRs, local checks, API-client generation, and test selection.
 - **Update docs if user-facing.** Documentation source lives under [`docs/`](docs/); see [Documentation Contributions](#documentation-contributions) below.
 
 ### Step 4: Test Locally
