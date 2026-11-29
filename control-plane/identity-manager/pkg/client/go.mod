@@ -5,9 +5,9 @@ go 1.27.4
 require (
 	github.com/dsx-ai-factory/run-ai/runai-application-packages/client-utils v1.0.6
 	github.com/dsx-ai-factory/run-ai/runai-application-packages/old-auth-token-middleware v1.0.1
-	github.com/dsx-ai-factory/run-ai/runai-common-packages/logging v1.0.22
-	github.com/dsx-ai-factory/run-ai/runai-common-packages/runaictx v1.1.14
-	github.com/dsx-ai-factory/run-ai/runai-common-packages/tracing v1.0.35
+	github.com/dsx-ai-factory/run-ai/runai-common-packages/logging v1.0.23
+	github.com/dsx-ai-factory/run-ai/runai-common-packages/runaictx v1.1.15
+	github.com/dsx-ai-factory/run-ai/runai-common-packages/tracing v1.0.36
 	github.com/pkg/errors v0.9.1
 	github.com/stretchr/testify v1.12.1
 	k8s.io/utils v0.0.0-20261023123148-ca04ba58ecab
