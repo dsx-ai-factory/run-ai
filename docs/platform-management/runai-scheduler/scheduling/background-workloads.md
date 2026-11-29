@@ -53,10 +53,14 @@ These settings mean the project is never entitled to resources of its own, but c
 
 ### Label the Workloads
 
-Add the `kai.scheduler/background` label to each background workload, and submit it under the project created for background workloads. For the label, the ways to set it, and the considerations for background workloads, refer to [Label a workload as background](../optimize-workload-scheduling-and-placement/label-a-workload-as-background.md).
+Add the `kai.scheduler/background` label to each background workload, and submit it under the project created for background workloads. For the label and the ways to set it, refer to [Label a workload as background](../optimize-workload-scheduling-and-placement/label-a-workload-as-background.md).
 
 ## Deployment Considerations
 
+* **Resource types** - Background workloads can use CPU or GPU resources. GPU background workloads must request whole GPUs.
+* **Preemptibility** - Background workloads must be preemptible. Any [workload priority](workload-priority-control.md) can be used, as long as the workload's preemptibility is set to preemptible. Non-preemptible and semi-preemptible workloads require in-quota resources, and a background workload project has no quota, so those workloads are never scheduled.
+* **Termination grace period** - Set a short termination grace period. A background workload is evicted whenever an AI workload needs its resources. A long grace period delays the AI workload while the background workload shuts down. A short period, such as 5 seconds, keeps that delay small.
+* **Controller** - Use a controller that recreates pods. Any workload type can be a background workload. Because background workloads are evicted as a normal part of operation, submit them through a controller, such as a DaemonSet or Deployment, that recreates the pod after eviction.
 * **Pending state** - Expect background workloads to sit in `Pending` state. When the cluster is fully used by AI workloads, background workloads remain pending until resources free up. This is the intended behavior.
 
 ## Using CLI

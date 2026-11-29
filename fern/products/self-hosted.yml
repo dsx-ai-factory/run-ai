@@ -569,6 +569,8 @@ navigation:
         contents:
         - page: Request GPU Memory Fractions
           path: ../../docs/platform-management/runai-scheduler/optimize-workload-scheduling-and-placement/gpu-sharing/request-gpu-memory-fractions.md
+        - page: Request Dynamic GPU Memory Fractions
+          path: ../../docs/platform-management/runai-scheduler/optimize-workload-scheduling-and-placement/gpu-sharing/request-dynamic-gpu-memory-fractions.md
         - page: Configure GPU Compute Mode
           path: ../../docs/platform-management/runai-scheduler/optimize-workload-scheduling-and-placement/gpu-sharing/configure-gpu-compute-mode.md
       - section: Workload Placement

@@ -131,7 +131,7 @@ NVIDIA Run:ai supports scheduling workloads using different priority and preempt
 
 * Workload's priority and preemption are two distinct parameters set in a workload. Workload's priority sets the scheduling precedence within a project, while workload's preemption sets whether the workload is preemptible, non-preemptible, or semi-preemptible.
 * High priority workloads (pods) can preempt [lower priority workloads](concepts-and-principles.md#preemption-of-lower-priority-workloads-within-a-project) (pods) within the same scheduling queue (project), according to their preemption policy (i.e. if preemptible).
-* If no explicit preemption policy parameter is set, the NVIDIA Run:ai Scheduler implicitly assumes any PriorityClass >= 100 is non-preemptible and any PriorityClass < 100 is preemptible.
+* If no explicit preemption policy parameter is set, the NVIDIA Run:ai Scheduler implicitly assumes any PriorityClass >= 100 is non-preemptible and any PriorityClass &lt; 100 is preemptible.
 * Cross project and cross department workload preemptions are referred to as [resource reclaim](concepts-and-principles.md#reclaim-of-resources-between-projects-and-departments) and are based on [fairness](concepts-and-principles.md#fairness-fair-resource-distribution) between queues rather than the priority of the workloads.
 
 To make it easier for users to submit workloads, NVIDIA Run:ai preconfigured several Kubernetes PriorityClass objects. The NVIDIA Run:ai preset PriorityClass objects have their ‘preemptionPolicy’ always set to ‘PreemptLowerPriority’, regardless of their actual NVIDIA Run:ai preemption policy within the NVIDIA Run:ai platform.

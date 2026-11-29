@@ -16,7 +16,7 @@ To learn more about the workspace workload type in NVIDIA Run:ai and determine t
 ## Workload Priority and Preemption
 By default, workspaces are assigned a **High** priority and are **non-preemptible**. These defaults ensure that workspaces are scheduled ahead of lower-priority workloads and are not interrupted once running. Workspaces run strictly within the project’s deserved quota and do not consume over-quota resources.
 
-You can override the defaults by configuring priority and preemptibility. To set them on a workload, see [Configure priority and preemption](../../platform-management/runai-scheduler/optimize-workload-scheduling-and-placement/configure-priority-and-preemption.md). For more details, see [Workload priority and preemption](../../platform-management/runai-scheduler/scheduling/workload-priority-control.md).
+You can override the defaults by configuring priority and preemptibility. For more details, see [Workload priority and preemption](../../platform-management/runai-scheduler/scheduling/workload-priority-control.md).
 
 ## Workload Policies
 

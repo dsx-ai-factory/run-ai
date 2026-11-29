@@ -37,10 +37,3 @@ metadata:
 spec:
   terminationGracePeriodSeconds: 5
 ```
-
-## Deployment Considerations
-
-* **Resource types** - Background workloads can use CPU or GPU resources. GPU background workloads must request whole GPUs.
-* **Preemptibility** - Background workloads must be preemptible. Any [workload priority](../scheduling/workload-priority-control.md) can be used, as long as the workload's preemptibility is set to preemptible. Non-preemptible and semi-preemptible workloads require in-quota resources, and a background workload project has no quota, so those workloads are never scheduled.
-* **Termination grace period** - Set a short termination grace period. A background workload is evicted whenever an AI workload needs its resources. A long grace period delays the AI workload while the background workload shuts down. A short period, such as 5 seconds, keeps that delay small.
-* **Controller** - Use a controller that recreates pods. Any workload type can be a background workload. Because background workloads are evicted as a normal part of operation, submit them through a controller, such as a DaemonSet or Deployment, that recreates the pod after eviction.
