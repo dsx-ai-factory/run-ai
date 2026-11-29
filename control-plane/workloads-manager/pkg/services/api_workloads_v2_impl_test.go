@@ -547,7 +547,7 @@ var _ = Describe("WorkloadsV2Impl", func() {
 					protectedNetworking := []api.NetworkingEndpoint(*protectedConfiguration.Networking)
 					resp := dryRun(protectedManifest, &protectedNetworking)
 					Expect(resp.Code).To(Equal(http.StatusBadRequest), resp.Body.String())
-					Expect(resp.Body.String()).To(ContainSubstring(inferenceendpoint.SidecarAuthProxyMessage))
+					Expect(resp.Body.String()).To(ContainSubstring(inferenceendpoint.PrimaryContainerPortMessage))
 					Expect(queuedRecords()).To(BeEmpty())
 				})
 			})

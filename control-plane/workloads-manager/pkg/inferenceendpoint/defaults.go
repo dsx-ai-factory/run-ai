@@ -22,11 +22,11 @@ const EPPProfileGIEv15 = "gie-v1.5"
 // that has no administrator-enabled Gateway, for example an Ingress-only cluster.
 const GatewayClusterRequiredMessage = "requires a Gateway cluster, but this cluster has no administrator-enabled Gateway"
 
-// SidecarAuthProxyMessage is returned when a load-aware serving Service targets
-// the leader's auth proxy sidecar. The endpoint picker sends requests to the
-// model port directly, so a protected load-aware workload uses the standalone
-// auth proxy, which runs before the endpoint picker.
-const SidecarAuthProxyMessage = "the serving port targets the auth proxy sidecar; a protected load-aware workload uses the standalone auth proxy"
+// PrimaryContainerPortMessage is returned when a load-aware serving Service does
+// not target a port of the primary leader container, for example when it targets
+// the leader's auth proxy sidecar. The endpoint picker sends requests to that
+// port directly.
+const PrimaryContainerPortMessage = "distributed inference target port must address the primary leader container directly; proxy routing is unsupported"
 
 // Defaults are cluster administrator choices shared by supported workload
 // adapters. They do not establish runtime, authentication or URL compatibility.

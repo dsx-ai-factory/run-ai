@@ -249,7 +249,7 @@ var _ = Describe("inference routing", func() {
 
 			err := applyInferenceRouting(inferenceRoutingDistributedInference, defaults, manifest, configuration, "model")
 			Expect(err).NotTo(BeNil())
-			Expect(err.Message).To(ContainSubstring(inferenceendpoint.SidecarAuthProxyMessage))
+			Expect(err.Message).To(ContainSubstring(inferenceendpoint.PrimaryContainerPortMessage))
 		})
 
 		It("rejects a workload without one serving endpoint", func() {
