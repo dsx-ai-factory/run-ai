@@ -454,7 +454,7 @@ class GitHub:
 
     def request(self, method, path, data=None):
         headers = {"Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28",
-                   "User-Agent": "nspect-go-remediation"}
+                   "User-Agent": "nspect-go-remediation", "Content-Type": "application/json"}
         if self.token:
             headers["Authorization"] = "Bearer " + self.token
         request = urllib.request.Request("https://api.github.com/" + path, method=method,
