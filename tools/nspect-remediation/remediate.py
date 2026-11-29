@@ -11,6 +11,7 @@ import json
 import os
 from pathlib import Path
 import re
+import signal
 import subprocess
 import tempfile
 import time
@@ -175,16 +176,23 @@ def command(args, cwd, timeout=300, go=False):
                        GIT_CONFIG_VALUE_0="https://github.com/",
                        GIT_CONFIG_KEY_1=f"url.https://x-access-token:{credential}@github.com/.insteadOf",
                        GIT_CONFIG_VALUE_1="git@github.com:")
-    try:
-        result = subprocess.run(args, cwd=cwd, env=env, text=True,
-                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=timeout)
-        output = result.stdout
+    with subprocess.Popen(args, cwd=cwd, env=env, text=True, start_new_session=True,
+                          stdout=subprocess.PIPE, stderr=subprocess.STDOUT) as process:
+        try:
+            output, _ = process.communicate(timeout=timeout)
+        except subprocess.TimeoutExpired:
+            # Go spawns compilers and Git processes. End the complete command,
+            # so a timeout cannot leave children using a deleted checkout.
+            try:
+                os.killpg(process.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            process.communicate()
+            return 124, f"Command timed out after {timeout}s"
         for name, value in os.environ.items():
             if ("TOKEN" in name or "CREDENTIAL" in name) and len(value) >= 8:
                 output = output.replace(value, "<redacted>")
-        return result.returncode, output
-    except subprocess.TimeoutExpired:
-        return 124, f"Command timed out after {timeout}s"
+        return process.returncode, output
 
 
 def checked(args, cwd, timeout=300, go=False):
@@ -367,11 +375,24 @@ def verify(root, module, finding, timeout):
             raise NeedsHuman(f"Resolved {package} remains below {fixed}")
 
 
-def execute(root, baseline, modules, finding, timeout):
+def execute(root, baseline, modules, finding, timeout, budget=5400):
     order = ordered_modules(modules)
+    deadline = time.monotonic() + budget
+
+    def remaining_timeout():
+        return max(1, min(timeout, int(deadline - time.monotonic())))
+
+    def run_go(args, cwd):
+        if time.monotonic() >= deadline:
+            raise RuntimeError("Run time budget exhausted; retry the remaining modules")
+        return checked(args, cwd, remaining_timeout(), go=True)
+
     for name in order:
         module = modules[name]
         if module.status != "pending":
+            continue
+        if time.monotonic() >= deadline:
+            module.status, module.reason = "blocked", "Run time budget exhausted; retry remaining modules"
             continue
         print(f"Validating {module.path}", flush=True)
         blocked = [d for d in module.dependencies if modules[d].status in {"failed", "blocked"}]
@@ -390,13 +411,13 @@ def execute(root, baseline, modules, finding, timeout):
                     old = replacement["Old"]
                     old_key = old["Path"] + ("@" + old["Version"] if old.get("Version") else "")
                     flags += [f"-dropreplace={old_key}", f"-replace={package}={package}@{update['to']}"]
-                checked(["go", "mod", "edit", *flags], root / name, timeout, go=True)
+                run_go(["go", "mod", "edit", *flags], root / name)
             operation = "tidy"
-            checked(["go", "mod", "tidy"], root / name, timeout, go=True)
+            run_go(["go", "mod", "tidy"], root / name)
             operation = "verify"
-            verify(root, module, finding, timeout)
+            verify(root, module, finding, remaining_timeout())
             operation = "build"
-            checked(["go", "build", "./..."], root / name, timeout, go=True)
+            run_go(["go", "build", "./..."], root / name)
             after = mod_json(root / name / "go.mod")
             module.warnings = dependency_warnings(spec, after, finding.fixes)
             module.status, module.reason = "updated", "Tidy, resolved-version verification, and build passed"
@@ -405,15 +426,23 @@ def execute(root, baseline, modules, finding, timeout):
             module.status = "failed"
             module.reason = f"{operation} failed: {exc}"
             if operation in {"tidy", "build"}:
+                if time.monotonic() >= deadline:
+                    module.warnings.append("Baseline comparison unavailable: run time budget exhausted")
+                    continue
                 baseline_before = snapshot(baseline)
-                base_code, base_log = command(["go", "mod", "tidy"], baseline / name, timeout, go=True)
+                base_code, base_log = command(["go", "mod", "tidy"], baseline / name, remaining_timeout(), go=True)
                 baseline_tidy_failed = base_code != 0
                 if operation == "build" and not baseline_tidy_failed:
-                    base_code, base_log = command(["go", "build", "./..."], baseline / name, timeout, go=True)
+                    if time.monotonic() >= deadline:
+                        base_code, base_log = 124, "Run time budget exhausted before baseline build"
+                    else:
+                        base_code, base_log = command(["go", "build", "./..."], baseline / name, remaining_timeout(), go=True)
                 restore(baseline, baseline_before)
                 classification = "also fails on unchanged base" if base_code else "passes on unchanged base; introduced by update"
                 if operation == "build" and baseline_tidy_failed:
                     classification = "unchanged base cannot tidy; build comparison unavailable"
+                if base_code == 124:
+                    classification = "unchanged base timed out; comparison inconclusive"
                 module.warnings.append(f"Baseline: {classification}")
                 if base_code:
                     module.warnings.append("Baseline output: " + base_log[-2000:])
@@ -583,10 +612,14 @@ def main():
     parser.add_argument("--issue-file", type=Path, help="Read an API-format issue snapshot for an offline run")
     parser.add_argument("--apply", action="store_true", help="Run tidy/build in a temporary checkout")
     parser.add_argument("--publish", action="store_true", help="Push a branch, upsert its PR, and update the tracking issue")
+    parser.add_argument("--retry", action="store_true", help="Retry unchanged inputs, including previously partial fixes")
     parser.add_argument("--skip-tracker-comment", action="store_true", help="Publish from an issue snapshot when tracker writes are handled separately")
     parser.add_argument("--output", type=Path, default=Path("nspect-report.json"))
     parser.add_argument("--timeout", type=int, default=600)
+    parser.add_argument("--budget-seconds", type=int, default=5400, help="Total validation budget; successful modules are still published when exhausted")
     args = parser.parse_args()
+    if args.timeout <= 0 or args.budget_seconds < 0:
+        parser.error("--timeout must be positive and --budget-seconds must be nonnegative")
     if args.publish and not args.apply:
         parser.error("--publish requires --apply")
     if args.finding and not re.fullmatch(r"(?:GHSA-[a-z0-9]{4}-[a-z0-9]{4}-[a-z0-9]{4}|CVE-\d{4}-\d{4,})", args.finding):
@@ -623,7 +656,7 @@ def main():
             finding = parse_issue(issue)
             if args.finding and finding.finding_id != args.finding:
                 continue
-            if args.publish:
+            if args.publish and not args.retry:
                 branch = "nspect/" + finding.key
                 prs = write_client.pages(f"repos/{args.repository}/pulls?state=open&head={args.repository.split('/')[0]}:{branch}")
                 if any(state_marker(finding, base) in (p.get("body") or "") for p in prs):
@@ -637,7 +670,7 @@ def main():
                 modules = discover(work, finding)
                 if args.apply:
                     clone(root, baseline)
-                    execute(work, baseline, modules, finding, args.timeout)
+                    execute(work, baseline, modules, finding, args.timeout, args.budget_seconds)
                 pr = None
                 if args.publish and any(m.status == "updated" for m in modules.values()):
                     pr = publish(write_client, work, args.repository, metadata["default_branch"], finding, modules,
