@@ -154,11 +154,22 @@ func initServices(ctx context.Context) *services.ClusterServiceServices {
 	serviceConfig := runai_config.Get[*config.Service]()
 
 	idmClient := idm_client.NewIdmClient(authConfig.IdmServiceUrl)
+	if serviceConfig.UseMocks {
+		idmClient = mocks.NewIdmClient()
+	}
 	orgUnitClient := org_unit_client.NewOrgUnitClient(appConfig.OrgUnitServiceUrl)
 	authorizationClient := authorization_client.NewAuthorizationClient()
 	tenantSettingsClient := clients.NewTenantSettingsClient(backendConfig.TempBackendSettingsUrl)
+	tenantsManagerUrl := appConfig.TenantsManagerServiceUrl
+	if serviceConfig.UseMocks {
+		tenantSettingsClient = mocks.TenantSettingsClient{}
+		var err error
+		if tenantsManagerUrl, err = mocks.StartTenantsManagerStub(); err != nil {
+			logging.Fatalf("Failed to start tenants-manager stub: %v", err)
+		}
+	}
 	tmClient := tm_client.NewAPIClient(&tm_client.Configuration{
-		Servers: tm_client.ServerConfigurations{{URL: appConfig.TenantsManagerServiceUrl}},
+		Servers: tm_client.ServerConfigurations{{URL: tenantsManagerUrl}},
 	})
 
 	clusterAuthnManager := authn.NewAuthnManager(idmClient)

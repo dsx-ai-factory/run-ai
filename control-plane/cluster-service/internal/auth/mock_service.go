@@ -32,9 +32,14 @@ func (m MockService) AuthorizeMiddleware(next http.Handler, _ string, _ string, 
 			http.Error(w, `{"message": "forbidden"}`, http.StatusForbidden)
 			return
 		}
-		ctx := context.WithValue(r.Context(), structs.PermittedScopesKey, &authorization_api.PermittedScopes{
+		scopes := &authorization_api.PermittedScopes{
 			System: ptr.To(runaictx.IsManagementTenant(r.Context())),
-		})
+		}
+		// A tenant caller is permitted on its own tenant, as an admin of that tenant would be.
+		if tenantID, err := runaictx.ParseTenantId(r.Context()); err == nil {
+			scopes.Tenants = []string{tenantID}
+		}
+		ctx := context.WithValue(r.Context(), structs.PermittedScopesKey, scopes)
 		next.ServeHTTP(w, r.WithContext(ctx))
 	}
 }
@@ -51,4 +56,22 @@ func (m MockService) GetGroupsForTenant(_ context.Context, _ string) ([]string, 
 
 func (m MockService) SetServiceAccountPermissions(_ context.Context, _ string, _ string, _ authorization_api.InternalCreateAccessRuleRequestScope, _ authorization_api.AllowedInternalCreateRoles) error {
 	return nil
+}
+
+// CreateInternalAccessRule accepts every rule: cluster-service creates one per
+// cluster client and the tests do not read them back.
+func (m MockService) CreateInternalAccessRule(_ context.Context) authorization_api.ApiCreateInternalAccessRuleRequest {
+	return authorization_api.ApiCreateInternalAccessRuleRequest{ApiService: m}
+}
+
+func (m MockService) CreateInternalAccessRuleExecute(_ authorization_api.ApiCreateInternalAccessRuleRequest) (*authorization_api.AccessRule, *http.Response, error) {
+	return &authorization_api.AccessRule{}, &http.Response{StatusCode: http.StatusCreated}, nil
+}
+
+func (m MockService) DeleteScopeAccessRules(_ context.Context) authorization_api.ApiDeleteScopeAccessRulesRequest {
+	return authorization_api.ApiDeleteScopeAccessRulesRequest{ApiService: m}
+}
+
+func (m MockService) DeleteScopeAccessRulesExecute(_ authorization_api.ApiDeleteScopeAccessRulesRequest) (*http.Response, error) {
+	return &http.Response{StatusCode: http.StatusNoContent}, nil
 }
