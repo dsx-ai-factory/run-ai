@@ -43,11 +43,11 @@ Organization SSO must authorize the credentials for their repositories. Go
 processes receive dependency-fetch credentials but not the tracker or PR API
 tokens. Command diagnostics redact token values.
 
-The issue-reference validator recognizes `nspect/` branches only when opened by
-the configured automation account (`devops-runai` by default). Set the repository
-variable `NSPECT_BOT_LOGIN` if a different personal/service account publishes the
-PRs. GitHub App bot accounts already use the validator's bot exemption. This does
-not approve or merge dependency PRs.
+Repository issue-approval and linkage checks still apply to service-account PRs.
+Reviewers can link private tracker issues from the issue's Development panel
+without putting private identifiers into the public PR. GitHub App bot accounts
+use the validator's existing bot behavior. This tool does not approve or merge
+dependency PRs or change the repository's review policy.
 
 The optional repository variable `NSPECT_TRACKER_REPOSITORY` overrides the default
 tracker name, which is the code repository's full name followed by `-internal`.
