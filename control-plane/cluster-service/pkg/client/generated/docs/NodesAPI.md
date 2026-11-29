@@ -780,7 +780,7 @@ import (
 
 func main() {
 	clusterUuid := "9f55255e-11ed-47c7-acef-fc4054768dbc" // string | The Universally Unique Identifier (UUID) of the cluster.
-	gpuPlacementMatch := *openapiclient.NewGpuPlacementMatch([]string{"NodePoolIds_example"}, map[string]string{"key": "Inner_example"}) // GpuPlacementMatch |
+	gpuPlacementMatch := *openapiclient.NewGpuPlacementMatch([]string{"NodePoolIds_example"}, map[string]string{"key": "Inner_example"}) // GpuPlacementMatch | 
 
 	configuration := openapiclient.NewConfiguration()
 	apiClient := openapiclient.NewAPIClient(configuration)
@@ -800,7 +800,7 @@ func main() {
 Name | Type | Description  | Notes
 ------------- | ------------- | ------------- | -------------
 **ctx** | **context.Context** | context for authentication, logging, cancellation, deadlines, tracing, etc.
-**clusterUuid** | **string** | The Universally Unique Identifier (UUID) of the cluster. |
+**clusterUuid** | **string** | The Universally Unique Identifier (UUID) of the cluster. | 
 
 ### Other Parameters
 
@@ -810,7 +810,7 @@ Other parameters are passed through a pointer to a apiMatchGpuPlacementRequest s
 Name | Type | Description  | Notes
 ------------- | ------------- | ------------- | -------------
 
- **gpuPlacementMatch** | [**GpuPlacementMatch**](GpuPlacementMatch.md) |  |
+ **gpuPlacementMatch** | [**GpuPlacementMatch**](GpuPlacementMatch.md) |  | 
 
 ### Return type
 

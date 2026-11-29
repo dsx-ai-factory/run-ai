@@ -13,12 +13,10 @@ fields:
           - WorkspaceTemplateSpec
           - WorkspaceDefaults
           - WorkspaceRules
-          - WorkspaceRunParamsSpec
           - TrainingSpec
           - TrainingTemplateSpec
           - TrainingDefaults
           - TrainingRules
-          - TrainingRunParamsSpec
           - DistributedSpec
           - DistributedTemplateSpec
           - MasterSpec
@@ -30,14 +28,13 @@ fields:
           - InferenceUpdateSpec
           - InferenceDefaults
           - InferenceRules
-          - InferenceRunParamsSpec
           - DinfLeaderWorkerSpec
           - DinfLeaderWorkerTemplateSpec
           - DinfLeaderWorkerDefaults
           - DinfLeaderWorkerRules
           - SpecificRunParamsSpec
-          - SpecificRunParamsRules
           - AssetsEnvSpecAndRunParams
+          - WorkflowTaskSpec
   args:
     name: "args"
     variants:
@@ -53,12 +50,10 @@ fields:
           - WorkspaceTemplateSpec
           - WorkspaceDefaults
           - WorkspaceRules
-          - WorkspaceRunParamsSpec
           - TrainingSpec
           - TrainingTemplateSpec
           - TrainingDefaults
           - TrainingRules
-          - TrainingRunParamsSpec
           - DistributedSpec
           - DistributedTemplateSpec
           - MasterSpec
@@ -70,14 +65,13 @@ fields:
           - InferenceUpdateSpec
           - InferenceDefaults
           - InferenceRules
-          - InferenceRunParamsSpec
           - DinfLeaderWorkerSpec
           - DinfLeaderWorkerTemplateSpec
           - DinfLeaderWorkerDefaults
           - DinfLeaderWorkerRules
           - SpecificRunParamsSpec
-          - SpecificRunParamsRules
           - AssetsEnvSpecAndRunParams
+          - WorkflowTaskSpec
   image:
     name: "image"
     variants:
@@ -115,6 +109,7 @@ fields:
           - DinfLeaderWorkerDefaults
           - DinfLeaderWorkerRules
           - AssetsEnvSpecOnly
+          - WorkflowTaskSpec
   imagePullPolicy:
     name: "imagePullPolicy"
     variants:
@@ -152,6 +147,7 @@ fields:
           - DinfLeaderWorkerDefaults
           - DinfLeaderWorkerRules
           - AssetsEnvSpecOnly
+          - WorkflowTaskSpec
   environmentVariables:
     name: environmentVariables
     variants:
@@ -189,14 +185,11 @@ fields:
           - DinfLeaderWorkerTemplateSpec
           - DinfLeaderWorkerDefaults
           - DinfLeaderWorkerRules
-          - SpecificRunParamsRules
+          - WorkflowTaskSpec
       - spec: ../../../../../assets-service/swagger/source/schemas/Common/EnvironmentVariablesOfAsset.yaml
         name: assets
         targets:
           - SpecificRunParamsSpec
-          - WorkspaceRunParamsSpec
-          - TrainingRunParamsSpec
-          - InferenceRunParamsSpec
           - AssetsEnvSpecAndRunParams
   workingDir:
     name: "workingDir"
@@ -232,6 +225,7 @@ fields:
           - DinfLeaderWorkerDefaults
           - DinfLeaderWorkerRules
           - AssetsEnvSpecOnly
+          - WorkflowTaskSpec
   createHomeDir:
     name: "createHomeDir"
     variants:
@@ -266,6 +260,7 @@ fields:
           - DinfLeaderWorkerDefaults
           - DinfLeaderWorkerRules
           - AssetsEnvSpecOnly
+          - WorkflowTaskSpec
   stdin:
     name: stdin
     variants:
@@ -291,6 +286,7 @@ fields:
           - ReplicaRules
           - ReplicaDefaults
           - AssetsEnvSpecOnly
+          - WorkflowTaskSpec
   tty:
     name: tty
     variants:
@@ -316,6 +312,7 @@ fields:
           - ReplicaRules
           - ReplicaDefaults
           - AssetsEnvSpecOnly
+          - WorkflowTaskSpec
   probes:
     name: "probes"
     variants:
@@ -353,6 +350,7 @@ fields:
           - DinfLeaderWorkerDefaults
           - DinfLeaderWorkerRules
           - AssetsEnvSpecOnly
+          - WorkflowTaskSpec
   gpuType:
     name: "gpuType"
     variants:
@@ -367,12 +365,10 @@ fields:
           - WorkspaceTemplateSpec
           - WorkspaceDefaults
           - WorkspaceRules
-          - WorkspaceRunParamsSpec
           - TrainingSpec
           - TrainingTemplateSpec
           - TrainingDefaults
           - TrainingRules
-          - TrainingRunParamsSpec
           - DistributedSpec
           - DistributedTemplateSpec
           - MasterSpec
@@ -384,13 +380,11 @@ fields:
           - InferenceUpdateSpec
           - InferenceDefaults
           - InferenceRules
-          - InferenceRunParamsSpec
           - DinfLeaderWorkerSpec
           - DinfLeaderWorkerTemplateSpec
           - DinfLeaderWorkerDefaults
           - DinfLeaderWorkerRules
           - SpecificRunParamsSpec
-          - SpecificRunParamsRules
   accelerator:
     name: "accelerator"
     variants:
@@ -405,12 +399,10 @@ fields:
           - WorkspaceTemplateSpec
           - WorkspaceDefaults
           - WorkspaceRules
-          - WorkspaceRunParamsSpec
           - TrainingSpec
           - TrainingTemplateSpec
           - TrainingDefaults
           - TrainingRules
-          - TrainingRunParamsSpec
           - DistributedSpec
           - DistributedTemplateSpec
           - MasterSpec
@@ -422,13 +414,11 @@ fields:
           - InferenceUpdateSpec
           - InferenceDefaults
           - InferenceRules
-          - InferenceRunParamsSpec
           - DinfLeaderWorkerSpec
           - DinfLeaderWorkerTemplateSpec
           - DinfLeaderWorkerDefaults
           - DinfLeaderWorkerRules
           - SpecificRunParamsSpec
-          - SpecificRunParamsRules
   nodeType:
     name: "nodeType"
     variants:
@@ -443,12 +433,10 @@ fields:
           - WorkspaceTemplateSpec
           - WorkspaceDefaults
           - WorkspaceRules
-          - WorkspaceRunParamsSpec
           - TrainingSpec
           - TrainingTemplateSpec
           - TrainingDefaults
           - TrainingRules
-          - TrainingRunParamsSpec
           - DistributedSpec
           - DistributedTemplateSpec
           - MasterSpec
@@ -460,13 +448,11 @@ fields:
           - InferenceUpdateSpec
           - InferenceDefaults
           - InferenceRules
-          - InferenceRunParamsSpec
           - DinfLeaderWorkerSpec
           - DinfLeaderWorkerTemplateSpec
           - DinfLeaderWorkerDefaults
           - DinfLeaderWorkerRules
           - SpecificRunParamsSpec
-          - SpecificRunParamsRules
   nodePools:
     name: "nodePools"
     variants:
@@ -481,12 +467,10 @@ fields:
           - WorkspaceTemplateSpec
           - WorkspaceDefaults
           - WorkspaceRules
-          - WorkspaceRunParamsSpec
           - TrainingSpec
           - TrainingTemplateSpec
           - TrainingDefaults
           - TrainingRules
-          - TrainingRunParamsSpec
           - DistributedSpec
           - DistributedTemplateSpec
           - MasterSpec
@@ -498,7 +482,6 @@ fields:
           - InferenceUpdateSpec
           - InferenceDefaults
           - InferenceRules
-          - InferenceRunParamsSpec
           - NimServiceSpec
           - NimServiceDefaults
           - NimServiceRules
@@ -506,7 +489,8 @@ fields:
           - DinfCommonDefaults
           - DinfCommonRules
           - SpecificRunParamsSpec
-          - SpecificRunParamsRules
+          - WorkflowGroupFieldsSpec
+          - WorkflowFieldsSpec
   nodeAffinityRequired:
     name: "nodeAffinityRequired"
     variants:
@@ -521,8 +505,6 @@ fields:
           - WorkspaceTemplateSpec
           - WorkspaceDefaults
           - WorkspaceRules
-          - WorkspaceRunParamsSpec
-          - TrainingRunParamsSpec
           - TrainingSpec
           - TrainingTemplateSpec
           - TrainingDefaults
@@ -538,13 +520,12 @@ fields:
           - InferenceUpdateSpec
           - InferenceDefaults
           - InferenceRules
-          - InferenceRunParamsSpec
           - DinfLeaderWorkerSpec
           - DinfLeaderWorkerTemplateSpec
           - DinfLeaderWorkerDefaults
           - DinfLeaderWorkerRules
           - SpecificRunParamsSpec
-          - SpecificRunParamsRules
+          - WorkflowPlacementProfileSpec
   podAffinity:
     name: "podAffinity"
     variants:
@@ -559,12 +540,10 @@ fields:
           - WorkspaceTemplateSpec
           - WorkspaceDefaults
           - WorkspaceRules
-          - WorkspaceRunParamsSpec
           - TrainingSpec
           - TrainingTemplateSpec
           - TrainingDefaults
           - TrainingRules
-          - TrainingRunParamsSpec
           - DistributedSpec
           - DistributedTemplateSpec
           - MasterSpec
@@ -576,13 +555,11 @@ fields:
           - InferenceUpdateSpec
           - InferenceDefaults
           - InferenceRules
-          - InferenceRunParamsSpec
           - DinfLeaderWorkerSpec
           - DinfLeaderWorkerTemplateSpec
           - DinfLeaderWorkerDefaults
           - DinfLeaderWorkerRules
           - SpecificRunParamsSpec
-          - SpecificRunParamsRules
   category:
     name: "category"
     variants:
@@ -597,12 +574,10 @@ fields:
           - WorkspaceTemplateSpec
           - WorkspaceDefaults
           - WorkspaceRules
-          - WorkspaceRunParamsSpec
           - TrainingSpec
           - TrainingTemplateSpec
           - TrainingDefaults
           - TrainingRules
-          - TrainingRunParamsSpec
           - DistributedSpec
           - DistributedTemplateSpec
           - MasterSpec
@@ -614,7 +589,6 @@ fields:
           - InferenceUpdateSpec
           - InferenceDefaults
           - InferenceRules
-          - InferenceRunParamsSpec
           - DinfCommonSpec
           - DinfCommonDefaults
           - DinfCommonRules
@@ -622,7 +596,7 @@ fields:
           - NimServiceDefaults
           - NimServiceRules
           - SpecificRunParamsSpec
-          - SpecificRunParamsRules
+          - WorkflowFieldsSpec
   preemptibility:
     name: "preemptibility"
     variants:
@@ -637,12 +611,10 @@ fields:
           - WorkspaceTemplateSpec
           - WorkspaceDefaults
           - WorkspaceRules
-          - WorkspaceRunParamsSpec
           - TrainingSpec
           - TrainingTemplateSpec
           - TrainingDefaults
           - TrainingRules
-          - TrainingRunParamsSpec
           - DistributedSpec
           - DistributedTemplateSpec
           - MasterSpec
@@ -654,7 +626,6 @@ fields:
           - InferenceUpdateSpec
           - InferenceDefaults
           - InferenceRules
-          - InferenceRunParamsSpec
           - DinfCommonSpec
           - DinfCommonDefaults
           - DinfCommonRules
@@ -662,7 +633,7 @@ fields:
           - NimServiceDefaults
           - NimServiceRules
           - SpecificRunParamsSpec
-          - SpecificRunParamsRules
+          - WorkflowFieldsSpec
   priorityClass:
     name: "priorityClass"
     variants:
@@ -678,12 +649,10 @@ fields:
           - WorkspaceTemplateSpec
           - WorkspaceDefaults
           - WorkspaceRules
-          - WorkspaceRunParamsSpec
           - TrainingSpec
           - TrainingTemplateSpec
           - TrainingDefaults
           - TrainingRules
-          - TrainingRunParamsSpec
           - DistributedSpec
           - DistributedTemplateSpec
           - ReplicaDefaults
@@ -693,7 +662,6 @@ fields:
           - InferenceUpdateSpec
           - InferenceDefaults
           - InferenceRules
-          - InferenceRunParamsSpec
           - DinfCommonSpec
           - DinfCommonDefaults
           - DinfCommonRules
@@ -701,7 +669,7 @@ fields:
           - NimServiceDefaults
           - NimServiceRules
           - SpecificRunParamsSpec
-          - SpecificRunParamsRules
+          - WorkflowFieldsSpec
       - name: masterPriorityClass
         spec: resources/PriorityClassMaster.yaml
         defaults: resources/PriorityClass.yaml
@@ -723,21 +691,17 @@ fields:
           - WorkspaceTemplateSpec
           - WorkspaceDefaults
           - WorkspaceRules
-          - WorkspaceRunParamsSpec
           - TrainingSpec
           - TrainingTemplateSpec
           - TrainingDefaults
           - TrainingRules
-          - TrainingRunParamsSpec
           - DistributedSpec
           - DistributedTemplateSpec
           - MasterSpec
           - MasterTemplateSpec
           - ReplicaDefaults
           - ReplicaRules
-          - InferenceRunParamsSpec
           - SpecificRunParamsSpec
-          - SpecificRunParamsRules
   autoDeletionTimeAfterCompletion:
     name: autoDeletionTimeAfterCompletionSeconds
     variants:
@@ -753,19 +717,15 @@ fields:
           - WorkspaceTemplateSpec
           - WorkspaceDefaults
           - WorkspaceRules
-          - WorkspaceRunParamsSpec
           - TrainingSpec
           - TrainingTemplateSpec
           - TrainingDefaults
           - TrainingRules
-          - TrainingRunParamsSpec
           - DistributedSpec
           - DistributedTemplateSpec
           - ReplicaDefaults
           - ReplicaRules
-          - InferenceRunParamsSpec
           - SpecificRunParamsSpec
-          - SpecificRunParamsRules
       - name: masterAutoDeletionTimeAfterCompletion
         spec: advanced/AutoDeletionTimeAfterPreemptionMaster.yaml
         defaults: advanced/AutoDeletionTimeAfterPreemption.yaml
@@ -788,19 +748,16 @@ fields:
           - WorkspaceTemplateSpec
           - WorkspaceDefaults
           - WorkspaceRules
-          - WorkspaceRunParamsSpec
           - TrainingSpec
           - TrainingTemplateSpec
           - TrainingDefaults
           - TrainingRules
-          - TrainingRunParamsSpec
           - DistributedSpec
           - DistributedTemplateSpec
           - ReplicaDefaults
           - ReplicaRules
-          - InferenceRunParamsSpec
           - SpecificRunParamsSpec
-          - SpecificRunParamsRules
+          - WorkflowTaskSpec
       - name: masterTerminationGracePeriod
         spec: advanced/TerminationGracePeriodMaster.yaml
         defaults: advanced/TerminationGracePeriod.yaml
@@ -822,12 +779,10 @@ fields:
           - TrainingTemplateSpec
           - TrainingDefaults
           - TrainingRules
-          - TrainingRunParamsSpec
           - WorkspaceSpec
           - WorkspaceTemplateSpec
           - WorkspaceDefaults
           - WorkspaceRules
-          - WorkspaceRunParamsSpec
           - DistributedSpec
           - DistributedTemplateSpec
           - MasterSpec
@@ -838,7 +793,6 @@ fields:
           - InferenceTemplateSpec
           - InferenceDefaults
           - InferenceRules
-          - InferenceRunParamsSpec
           - NimServiceSpec
           - NimServiceDefaults
           - NimServiceRules
@@ -847,7 +801,7 @@ fields:
           - DinfLeaderWorkerDefaults
           - DinfLeaderWorkerRules
           - SpecificRunParamsSpec
-          - SpecificRunParamsRules
+          - WorkflowTaskSpec
   labels:
     name: labels
     variants:
@@ -862,12 +816,10 @@ fields:
           - TrainingTemplateSpec
           - TrainingDefaults
           - TrainingRules
-          - TrainingRunParamsSpec
           - WorkspaceSpec
           - WorkspaceTemplateSpec
           - WorkspaceDefaults
           - WorkspaceRules
-          - WorkspaceRunParamsSpec
           - DistributedSpec
           - DistributedTemplateSpec
           - MasterSpec
@@ -881,13 +833,12 @@ fields:
           - NimServiceSpec
           - NimServiceDefaults
           - NimServiceRules
-          - InferenceRunParamsSpec
           - DinfLeaderWorkerSpec
           - DinfLeaderWorkerTemplateSpec
           - DinfLeaderWorkerDefaults
           - DinfLeaderWorkerRules
           - SpecificRunParamsSpec
-          - SpecificRunParamsRules
+          - WorkflowTaskSpec
   imagePullSecrets:
     name: imagePullSecrets
     variants:
@@ -901,11 +852,9 @@ fields:
           - TrainingSpec
           - TrainingDefaults
           - TrainingRules
-          - TrainingRunParamsSpec
           - WorkspaceSpec
           - WorkspaceDefaults
           - WorkspaceRules
-          - WorkspaceRunParamsSpec
           - DistributedSpec
           - MasterSpec
           - ReplicaDefaults
@@ -914,7 +863,6 @@ fields:
           - InferenceUpdateSpec
           - InferenceDefaults
           - InferenceRules
-          - InferenceRunParamsSpec
           - NimServiceSpec
           - NimServiceDefaults
           - NimServiceRules
@@ -922,7 +870,7 @@ fields:
           - DinfLeaderWorkerDefaults
           - DinfLeaderWorkerRules
           - SpecificRunParamsSpec
-          - SpecificRunParamsRules
+          - WorkflowTaskSpec
   tolerations:
     name: tolerations
     variants:
@@ -937,12 +885,10 @@ fields:
           - TrainingTemplateSpec
           - TrainingDefaults
           - TrainingRules
-          - TrainingRunParamsSpec
           - WorkspaceSpec
           - WorkspaceTemplateSpec
           - WorkspaceDefaults
           - WorkspaceRules
-          - WorkspaceRunParamsSpec
           - DistributedSpec
           - DistributedTemplateSpec
           - MasterSpec
@@ -953,7 +899,6 @@ fields:
           - InferenceTemplateSpec
           - InferenceDefaults
           - InferenceRules
-          - InferenceRunParamsSpec
           - NimServiceSpec
           - NimServiceDefaults
           - NimServiceRules
@@ -962,7 +907,7 @@ fields:
           - DinfLeaderWorkerDefaults
           - DinfLeaderWorkerRules
           - SpecificRunParamsSpec
-          - SpecificRunParamsRules
+          - WorkflowPlacementProfileSpec
 
   backoffLimit:
     name: backoffLimit
@@ -979,19 +924,15 @@ fields:
           - WorkspaceTemplateSpec
           - WorkspaceDefaults
           - WorkspaceRules
-          - WorkspaceRunParamsSpec
           - TrainingSpec
           - TrainingTemplateSpec
           - TrainingDefaults
           - TrainingRules
-          - TrainingRunParamsSpec
           - DistributedSpec
           - DistributedTemplateSpec
           - ReplicaDefaults
           - ReplicaRules
-          - InferenceRunParamsSpec
           - SpecificRunParamsSpec
-          - SpecificRunParamsRules
       - name: masterBackoffLimit
         spec: advanced/BackoffLimitMaster.yaml
         defaults: advanced/BackoffLimit.yaml
@@ -1013,9 +954,7 @@ fields:
           - TrainingTemplateSpec
           - TrainingDefaults
           - TrainingRules
-          - TrainingRunParamsSpec
           - SpecificRunParamsSpec
-          - SpecificRunParamsRules
   parallelism:
     name: "parallelism"
     variants:
@@ -1030,9 +969,7 @@ fields:
           - TrainingTemplateSpec
           - TrainingDefaults
           - TrainingRules
-          - TrainingRunParamsSpec
           - SpecificRunParamsSpec
-          - SpecificRunParamsRules
   restartPolicy:
     name: "restartPolicy"
     variants:
@@ -1044,21 +981,17 @@ fields:
           - TrainingTemplateSpec
           - TrainingDefaults
           - TrainingRules
-          - TrainingRunParamsSpec
           - WorkspaceSpec
           - WorkspaceTemplateSpec
           - WorkspaceDefaults
           - WorkspaceRules
-          - WorkspaceRunParamsSpec
           - DistributedSpec
           - DistributedTemplateSpec
           - MasterSpec
           - MasterTemplateSpec
           - ReplicaDefaults
           - ReplicaRules
-          - InferenceRunParamsSpec
           - SpecificRunParamsSpec
-          - SpecificRunParamsRules
       - name: dinf
         spec: distributed_inferences/DistributedInferenceRestartPolicy.yaml
         defaults: distributed_inferences/DistributedInferenceRestartPolicy.yaml
@@ -1292,6 +1225,7 @@ fields:
           - StorageFieldsSpec
           - StorageFieldsDefaults
           - StorageFieldsRules
+          - WorkflowTaskSpec
   nfs:
     name: "storage.nfs"
     variants:
@@ -1389,6 +1323,7 @@ fields:
           - StorageFieldsSpec
           - StorageFieldsDefaults
           - StorageFieldsRules
+          - WorkflowTaskSpec
   secretVolume:
     name: "storage.secretVolume"
     variants:
@@ -1424,6 +1359,7 @@ fields:
           - StorageFieldsSpec
           - StorageFieldsDefaults
           - StorageFieldsRules
+          - WorkflowTaskSpec
   emptyDirVolume:
     name: "storage.emptyDirVolume"
     variants:
@@ -1459,6 +1395,7 @@ fields:
           - StorageFieldsSpec
           - StorageFieldsDefaults
           - StorageFieldsRules
+          - WorkflowTaskSpec
   s3:
     name: "storage.s3"
     variants:
@@ -1486,6 +1423,10 @@ fields:
           - StorageFieldsSpec
           - StorageFieldsDefaults
           - StorageFieldsRules
+      - name: workflow
+        spec: workflows/WorkflowS3Items.yaml
+        targets:
+          - WorkflowStorageProfileSpec
   nimCache:
     name: "modelStore.nimCache"
     variants:
@@ -1539,6 +1480,7 @@ fields:
           - DinfLeaderWorkerDefaults
           - DinfLeaderWorkerRules
           - AssetsEnvSpecOnly
+          - WorkflowTaskSpec
   capabilities:
     name: "security.capabilities"
     variants:
@@ -1572,6 +1514,7 @@ fields:
           - DinfLeaderWorkerDefaults
           - DinfLeaderWorkerRules
           - AssetsEnvSpecOnly
+          - WorkflowTaskSpec
   seccompProfileType:
     name: "security.seccompProfileType"
     variants:
@@ -1605,6 +1548,7 @@ fields:
           - DinfLeaderWorkerDefaults
           - DinfLeaderWorkerRules
           - AssetsEnvSpecOnly
+          - WorkflowTaskSpec
   runAsNonRoot:
     name: "security.runAsNonRoot"
     variants:
@@ -1638,6 +1582,7 @@ fields:
           - DinfLeaderWorkerDefaults
           - DinfLeaderWorkerRules
           - AssetsEnvSpecOnly
+          - WorkflowTaskSpec
   readOnlyRootFilesystem:
     name: "security.readOnlyRootFilesystem"
     variants:
@@ -1671,6 +1616,7 @@ fields:
           - DinfLeaderWorkerDefaults
           - DinfLeaderWorkerRules
           - AssetsEnvSpecOnly
+          - WorkflowTaskSpec
   runAsUid:
     name: security.runAsUid
     variants:
@@ -1706,12 +1652,9 @@ fields:
           - DinfLeaderWorkerTemplateSpec
           - DinfLeaderWorkerDefaults
           - DinfLeaderWorkerRules
-          - TrainingRunParamsSpec
-          - WorkspaceRunParamsSpec
-          - InferenceRunParamsSpec
           - SpecificRunParamsSpec
-          - SpecificRunParamsRules
           - AssetsEnvSpecAndRunParams
+          - WorkflowTaskSpec
   runAsGid:
     name: security.runAsGid
     variants:
@@ -1747,12 +1690,9 @@ fields:
           - DinfLeaderWorkerTemplateSpec
           - DinfLeaderWorkerDefaults
           - DinfLeaderWorkerRules
-          - TrainingRunParamsSpec
-          - WorkspaceRunParamsSpec
-          - InferenceRunParamsSpec
           - SpecificRunParamsSpec
-          - SpecificRunParamsRules
           - AssetsEnvSpecAndRunParams
+          - WorkflowTaskSpec
   supplementalGroups:
     name: security.supplementalGroups
     variants:
@@ -1785,12 +1725,9 @@ fields:
           - DinfLeaderWorkerTemplateSpec
           - DinfLeaderWorkerDefaults
           - DinfLeaderWorkerRules
-          - TrainingRunParamsSpec
-          - WorkspaceRunParamsSpec
-          - InferenceRunParamsSpec
           - SpecificRunParamsSpec
-          - SpecificRunParamsRules
           - AssetsEnvSpecAndRunParams
+          - WorkflowTaskSpec
   hostIpc:
     name: security.hostIpc
     variants:
@@ -1824,6 +1761,7 @@ fields:
           - DinfLeaderWorkerDefaults
           - DinfLeaderWorkerRules
           - AssetsEnvSpecOnly
+          - WorkflowTaskSpec
   hostNetwork:
     name: security.hostNetwork
     variants:
@@ -1857,6 +1795,7 @@ fields:
           - DinfLeaderWorkerDefaults
           - DinfLeaderWorkerRules
           - AssetsEnvSpecOnly
+          - WorkflowTaskSpec
   allowPrivilegeEscalation:
     name: security.allowPrivilegeEscalation
     variants:
@@ -1882,6 +1821,7 @@ fields:
           - ReplicaDefaults
           - ReplicaRules
           - AssetsEnvSpecOnly
+          - WorkflowTaskSpec
   privileged:
     name: security.privileged
     variants:
@@ -1910,6 +1850,7 @@ fields:
           - DinfLeaderWorkerSpec
           - DinfLeaderWorkerDefaults
           - DinfLeaderWorkerRules
+          - WorkflowTaskSpec
   gpuDevicesRequest:
     name: compute.gpuDevicesRequest
     variants:
@@ -1947,6 +1888,7 @@ fields:
           - DinfLeaderWorkerDefaults
           - DinfLeaderWorkerRules
           - AssetsComputeSpec
+          - WorkflowComputeProfileSpec
   gpuRequestType:
     name: compute.gpuRequestType
     variants:
@@ -1984,6 +1926,7 @@ fields:
           - DinfLeaderWorkerDefaults
           - DinfLeaderWorkerRules
           - AssetsComputeSpec
+          - WorkflowComputeProfileSpec
   gpuComputeMode:
     name: compute.gpuComputeMode
     variants:
@@ -2021,6 +1964,7 @@ fields:
           - DinfLeaderWorkerDefaults
           - DinfLeaderWorkerRules
           - AssetsComputeSpec
+          - WorkflowComputeProfileSpec
   gpuMemoryPortionRequest:
     name: compute.gpuMemoryPortionRequest
     variants:
@@ -2058,6 +2002,7 @@ fields:
           - DinfLeaderWorkerDefaults
           - DinfLeaderWorkerRules
           - AssetsComputeSpec
+          - WorkflowComputeProfileSpec
   gpuPortionRequest:
     name: compute.gpuPortionRequest
     variants:
@@ -2134,6 +2079,7 @@ fields:
           - DinfLeaderWorkerDefaults
           - DinfLeaderWorkerRules
           - AssetsComputeSpec
+          - WorkflowComputeProfileSpec
   gpuPortionLimit:
     name: compute.gpuPortionLimit
     variants:
@@ -2210,6 +2156,7 @@ fields:
           - DinfLeaderWorkerDefaults
           - DinfLeaderWorkerRules
           - AssetsComputeSpec
+          - WorkflowComputeProfileSpec
   gpuMemoryLimit:
     name: compute.gpuMemoryLimit
     variants:
@@ -2247,6 +2194,7 @@ fields:
           - DinfLeaderWorkerDefaults
           - DinfLeaderWorkerRules
           - AssetsComputeSpec
+          - WorkflowComputeProfileSpec
   cpuCoreRequest:
     name: compute.cpuCoreRequest
     variants:
@@ -2284,6 +2232,7 @@ fields:
           - DinfLeaderWorkerDefaults
           - DinfLeaderWorkerRules
           - AssetsComputeSpec
+          - WorkflowComputeProfileSpec
   cpuCoreLimit:
     name: compute.cpuCoreLimit
     variants:
@@ -2321,6 +2270,7 @@ fields:
           - DinfLeaderWorkerDefaults
           - DinfLeaderWorkerRules
           - AssetsComputeSpec
+          - WorkflowComputeProfileSpec
   cpuMemoryRequest:
     name: compute.cpuMemoryRequest
     variants:
@@ -2358,6 +2308,7 @@ fields:
           - DinfLeaderWorkerDefaults
           - DinfLeaderWorkerRules
           - AssetsComputeSpec
+          - WorkflowComputeProfileSpec
   cpuMemoryLimit:
     name: compute.cpuMemoryLimit
     variants:
@@ -2395,6 +2346,7 @@ fields:
           - DinfLeaderWorkerDefaults
           - DinfLeaderWorkerRules
           - AssetsComputeSpec
+          - WorkflowComputeProfileSpec
   largeShmRequest:
     name: compute.largeShmRequest
     variants:
@@ -2429,6 +2381,7 @@ fields:
           - DinfLeaderWorkerDefaults
           - DinfLeaderWorkerRules
           - AssetsComputeSpec
+          - WorkflowComputeProfileSpec
   extendedResources:
     name: compute.extendedResources
     variants:
@@ -2463,6 +2416,13 @@ fields:
           - DinfLeaderWorkerDefaults
           - DinfLeaderWorkerRules
           - AssetsComputeSpec
+          - WorkflowComputeProfileSpec
+  ephemeralStorageRequest:
+    name: compute.ephemeralStorageRequest
+    variants:
+      - spec: workflows/WorkflowEphemeralStorageRequest.yaml
+        targets:
+          - WorkflowComputeProfileSpec
   numWorkers:
     name: numWorkers
     variants:
@@ -2670,6 +2630,94 @@ fields:
           - NimServiceDefaults
           - NimServiceRules
 
+  loadAwareRouting:
+    name: loadAwareRouting
+    variants:
+      - spec: inferences/LoadAwareRouting.yaml
+        defaults: inferences/LoadAwareRouting.yaml
+        rules: ../policy_rules/BooleanRules.yaml
+        internal: true
+        targets:
+          - DinfCommonSpec
+          - DinfCommonDefaults
+          - DinfCommonRules
+          - NimServiceSpec
+          - NimServiceDefaults
+          - NimServiceRules
+
+  name:
+    name: name
+    variants:
+      - name: group
+        spec: workflows/GroupName.yaml
+        targets:
+          - WorkflowGroupFieldsSpec
+      - name: task
+        spec: workflows/TaskName.yaml
+        targets:
+          - WorkflowTaskSpec
+      - name: profile
+        spec: workflows/WorkflowProfileName.yaml
+        targets:
+          - WorkflowComputeProfileSpec
+          - WorkflowPlacementProfileSpec
+
+  dependsOn:
+    name: dependsOn
+    variants:
+      - spec: workflows/GroupDependsOn.yaml
+        targets:
+          - WorkflowGroupFieldsSpec
+
+  leader:
+    name: leader
+    variants:
+      - spec: workflows/GroupLeader.yaml
+        targets:
+          - WorkflowGroupFieldsSpec
+
+  synchronizedStart:
+    name: synchronizedStart
+    variants:
+      - spec: workflows/SynchronizedStart.yaml
+        targets:
+          - WorkflowGroupFieldsSpec
+
+  computeRef:
+    name: computeRef
+    variants:
+      - spec: workflows/WorkflowProfileName.yaml
+        targets:
+          - WorkflowTaskSpec
+
+  placementRef:
+    name: placementRef
+    variants:
+      - spec: workflows/WorkflowProfileName.yaml
+        targets:
+          - WorkflowTaskSpec
+
+  storageRef:
+    name: storageRef
+    variants:
+      - spec: workflows/WorkflowS3StorageRefs.yaml
+        targets:
+          - WorkflowTaskSpec
+
+  retry:
+    name: retry
+    variants:
+      - spec: workflows/TaskRetry.yaml
+        targets:
+          - WorkflowTaskSpec
+
+  successExitCodes:
+    name: successExitCodes
+    variants:
+      - spec: workflows/TaskSuccessExitCodes.yaml
+        targets:
+          - WorkflowTaskSpec
+
 targets:
   SupersetSpec:
     type: spec
@@ -2757,13 +2805,6 @@ targets:
         refFile: compute/SupersetRulesAllOfCompute.yaml
       security:
         refFile: security/SupersetRulesAllOfSecurity.yaml
-  TrainingRunParamsSpec:
-    type: spec
-    skeleton: TrainingSpecificRunParams.yaml
-    path: assets-service/swagger/source/schemas/Training/TrainingSpecificRunParams.yaml
-    nameChange:
-      # in specific run params, no need for the section itself
-      security: {}
   WorkspaceSpec:
     type: spec
     skeleton: Empty.yaml
@@ -2790,13 +2831,6 @@ targets:
         refFile: compute/SupersetRulesAllOfCompute.yaml
       security:
         refFile: security/SupersetRulesAllOfSecurity.yaml
-  WorkspaceRunParamsSpec:
-    type: spec
-    skeleton: WorkspaceSpecificRunParams.yaml
-    path: assets-service/swagger/source/schemas/Workspace/WorkspaceSpecificRunParams.yaml
-    nameChange:
-      # in specific run params, no need for the section itself
-      security: {}
   InferenceSpec:
     type: spec
     skeleton: InferenceSpecSpec.yaml
@@ -2825,13 +2859,6 @@ targets:
     extractFields:
       compute:
         refFile: compute/SupersetRulesAllOfCompute.yaml
-  InferenceRunParamsSpec:
-    type: spec
-    skeleton: InferenceSpecificRunParams.yaml
-    path: assets-service/swagger/source/schemas/Inference/InferenceSpecificRunParams.yaml
-    nameChange:
-      # in specific run params, no need for the section itself
-      security: {}
   DinfCommonSpec:
     type: spec
     skeleton: DistributedInferenceCommonSpec.yaml
@@ -2894,13 +2921,6 @@ targets:
     nameChange:
       # in specific run params, no need for the section itself
       security: {}
-  SpecificRunParamsRules:
-    type: rules
-    skeleton: SpecificRunParamsRules.yaml
-    path: assets-service/swagger/source/schemas/Workload/SpecificRunParamsRules.yaml
-    nameChange:
-      # in specific run params, no need for the section itself
-      security: {}
   StorageFieldsSpec:
     type: spec
     comment: "frontend only"
@@ -2942,3 +2962,32 @@ targets:
     nameChange:
       # in assets spec fields, no need for the section itself
       compute: {}
+  WorkflowFieldsSpec:
+    type: spec
+    path: infra/openapi/docs/schemas/workflows/WorkflowFields.yaml
+    nullable: false
+  WorkflowGroupFieldsSpec:
+    type: spec
+    path: infra/openapi/docs/schemas/workflows/WorkflowGroupFields.yaml
+    nullable: false
+  WorkflowTaskSpec:
+    type: spec
+    path: infra/openapi/docs/schemas/workflows/WorkflowTask.yaml
+    nullable: false
+  WorkflowComputeProfileSpec:
+    type: spec
+    path: infra/openapi/docs/schemas/workflows/WorkflowComputeProfile.yaml
+    nullable: false
+    nameChange:
+      # in a compute profile, no need for the section itself
+      compute: {}
+  WorkflowPlacementProfileSpec:
+    type: spec
+    path: infra/openapi/docs/schemas/workflows/WorkflowPlacementProfile.yaml
+    nullable: false
+  WorkflowStorageProfileSpec:
+    type: spec
+    path: infra/openapi/docs/schemas/workflows/WorkflowStorageProfile.yaml
+    nameChange:
+      # in the storage profile, no need for the section itself
+      storage: {}

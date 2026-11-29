@@ -10124,6 +10124,14 @@ components:
       nullable: true
       pattern: .*
       type: string
+    LoadAwareRouting:
+      default: false
+      description: "Route requests to the serving port through the endpoint picker,\
+        \ which picks a Pod by load. It can be set only when the workload is created.\
+        \ Requires cluster version 3.1.0 or later, with the inference endpoint controller\
+        \ enabled and an administrator-enabled Gateway on the cluster."
+      nullable: true
+      type: boolean
     NodePools:
       description: A prioritized list of node pools for the scheduler to run the workload
         on. The scheduler will always try to use the first node pool before moving
@@ -10315,6 +10323,10 @@ components:
         properties:
           category:
             $ref: '#/components/schemas/Category'
+          loadAwareRouting:
+            allOf:
+            - $ref: '#/components/schemas/LoadAwareRouting'
+            x-internal: true
           nodePools:
             $ref: '#/components/schemas/NodePools'
           preemptibility:
@@ -14086,6 +14098,10 @@ components:
         properties:
           category:
             $ref: '#/components/schemas/StringRules'
+          loadAwareRouting:
+            allOf:
+            - $ref: '#/components/schemas/BooleanRules'
+            x-internal: true
           nodePools:
             $ref: '#/components/schemas/ArrayRules'
           preemptibility:
@@ -62185,6 +62201,10 @@ components:
             $ref: '#/components/schemas/ImagePullSecretsDefaults'
           labels:
             $ref: '#/components/schemas/LabelsDefaults'
+          loadAwareRouting:
+            allOf:
+            - $ref: '#/components/schemas/LoadAwareRouting'
+            x-internal: true
           modelStore:
             $ref: '#/components/schemas/NimServiceDefaults_allOf_modelStore'
           multiNode:
@@ -62314,6 +62334,10 @@ components:
             $ref: '#/components/schemas/ImagePullSecretsRules'
           labels:
             $ref: '#/components/schemas/InstancesRules'
+          loadAwareRouting:
+            allOf:
+            - $ref: '#/components/schemas/BooleanRules'
+            x-internal: true
           modelStore:
             $ref: '#/components/schemas/NimServiceRules_allOf_modelStore'
           multiNode:

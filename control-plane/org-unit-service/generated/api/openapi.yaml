@@ -7860,6 +7860,7 @@ components:
       enum:
       - CPU_QUOTAS_TO_DEFAULT
       - LIMITS_TO_DEFAULT
+      - NEGATIVE_WEIGHTS_TO_DEFAULT
       type: string
     OrgUnitsNodepoolResourcesResetRequest:
       example:
@@ -10843,7 +10844,7 @@ components:
         adjustableWeights:
           type: boolean
         limits:
-          description: Whether GPU limits apply. Only allowed when quota is true.
+          description: Whether GPU limits apply.
           type: boolean
       required:
       - adjustableWeights

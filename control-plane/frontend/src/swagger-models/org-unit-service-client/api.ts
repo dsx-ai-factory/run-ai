@@ -2433,7 +2433,7 @@ export interface FairShareSimulationNodePoolSchedulingCapabilities {
      */
     'adjustableWeights': boolean;
     /**
-     * Whether GPU limits apply. Only allowed when quota is true.
+     * Whether GPU limits apply.
      * @type {boolean}
      * @memberof FairShareSimulationNodePoolSchedulingCapabilities
      */
@@ -2713,7 +2713,7 @@ export interface FairShareSimulationSchedulingCapabilities {
      */
     'adjustableWeights': boolean;
     /**
-     * Whether GPU limits apply. Only allowed when quota is true.
+     * Whether GPU limits apply.
      * @type {boolean}
      * @memberof FairShareSimulationSchedulingCapabilities
      */
@@ -3805,7 +3805,8 @@ export interface NodeTypesPerWorkload {
 
 export const NodepoolResourcesResetAction = {
     CpuQuotasToDefault: 'CPU_QUOTAS_TO_DEFAULT',
-    LimitsToDefault: 'LIMITS_TO_DEFAULT'
+    LimitsToDefault: 'LIMITS_TO_DEFAULT',
+    NegativeWeightsToDefault: 'NEGATIVE_WEIGHTS_TO_DEFAULT'
 } as const;
 
 export type NodepoolResourcesResetAction = typeof NodepoolResourcesResetAction[keyof typeof NodepoolResourcesResetAction];

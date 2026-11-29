@@ -3697,6 +3697,7 @@ components:
       enum:
         - CPU_QUOTAS_TO_DEFAULT
         - LIMITS_TO_DEFAULT
+        - NEGATIVE_WEIGHTS_TO_DEFAULT
     OrgUnitsNodepoolResourcesResetRequest:
       type: object
       required:
@@ -5535,7 +5536,7 @@ components:
           type: boolean
         limits:
           type: boolean
-          description: Whether GPU limits apply. Only allowed when quota is true.
+          description: Whether GPU limits apply.
     FairShareSimulationNodePool:
       type: object
       description: The node pool to simulate, saved or not.
