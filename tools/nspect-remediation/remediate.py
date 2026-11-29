@@ -694,15 +694,21 @@ def main():
                         print(summary, flush=True)
                         if not args.skip_tracker_comment:
                             message = f"Prepared dependency changes, but publication failed: {exc}\n\n" + summary
-                            upsert_comment(read_client, args.tracker, number, message[:60000], finding.key)
+                            try:
+                                upsert_comment(read_client, args.tracker, number, message[:60000], finding.key)
+                            except RuntimeError as tracker_error:
+                                prepared["tracker_error"] = str(tracker_error)
+                                save(results + [prepared])
+                                print(f"Tracker notification failed: {tracker_error}", flush=True)
                         raise
+                prepared["url"] = pr["html_url"] if pr else None
+                save(results + [prepared])
                 if args.publish and not args.skip_tracker_comment:
                     message = (f"Prepared {pr['html_url']}\n\n" if pr else "No publishable changes. Human review may be needed.\n\n") + summary
                     if args.tracker != args.repository:
                         message += private_details(modules)
                     message = message[:60000]
                     upsert_comment(read_client, args.tracker, number, message, finding.key)
-                prepared["url"] = pr["html_url"] if pr else None
                 results.append(prepared)
         except NeedsHuman as exc:
             results.append({"status": "needs-human", "reason": str(exc)})
