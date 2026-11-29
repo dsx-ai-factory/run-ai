@@ -545,8 +545,13 @@ def publish(client, root, repository, base_branch, finding, modules, source_repo
         actual = checked(["git", "rev-parse", "FETCH_HEAD"], root).strip()
         if actual != expected:
             raise NeedsHuman("Remediation branch moved during validation; retry against its latest state")
-        commits = checked(["git", "log", "--format=%B%x00", f"{base}..FETCH_HEAD"], root)
-        if any("Nspect-Remediation: " + finding.key not in msg for msg in commits.split("\0") if msg.strip()):
+        # Actions checkouts are shallow. Let GitHub compare ancestry rather than
+        # mistaking missing local history for human commits on an older branch.
+        comparison = client.request("GET", f"repos/{repository}/compare/{base}...{expected}")
+        commits = comparison["commits"]
+        if comparison["total_commits"] != len(commits) or any(
+            "Nspect-Remediation: " + finding.key not in commit["commit"]["message"] for commit in commits
+        ):
             raise NeedsHuman("Human commits found on the remediation branch; refusing to overwrite")
     checked(["git", "add", "--", *changed], root)
     checked(["git", "-c", "user.name=nSpect remediation", "-c", "user.email=nspect-remediation@users.noreply.github.com",
