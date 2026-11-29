@@ -64,15 +64,7 @@ To request hardware managed via Kubernetes [Dynamic Resource Allocation (DRA)](.
 
 ## Setting Stale Gang Eviction Timeout
 
-For gang-scheduled workloads (for example, distributed training or distributed inference), set the `kai.scheduler/staleness-grace-period` annotation to override the cluster-wide default grace period before the Scheduler evicts a stale pod group. For concept details, see [Stale Gang Eviction](../platform-management/runai-scheduler/scheduling/concepts-and-principles.md#stale-gang-eviction).
-
-```yaml
-metadata:
-  annotations:
-    kai.scheduler/staleness-grace-period: "1m"
-```
-
-The value is a duration string, a number followed by a unit (`s`, `m`, or `h`), for example `30s`, `5m`, or `1h`. An invalid value is ignored, and the cluster-wide default applies. A negative value disables stale gang eviction for that pod group entirely.
+For gang-scheduled workloads (for example, distributed training or distributed inference), you can override the cluster-wide grace period before the Scheduler evicts a stale pod group by adding the `kai.scheduler/staleness-grace-period` annotation under `metadata.annotations` in the manifest. For the accepted values and an example, see [Configure stale gang eviction](../platform-management/runai-scheduler/optimize-workload-scheduling-and-placement/configure-stale-gang-eviction.md). For how stale gang eviction works, see [Stale Gang Eviction](../platform-management/runai-scheduler/scheduling/concepts-and-principles.md#stale-gang-eviction).
 
 ## Creating a New Workload
 
@@ -151,7 +143,7 @@ spec:
                   number: 8000
 ```
 
-For the full workload setup, refer to the [aggregated Dynamo tutorial](../tutorials/inference-tutorials/aggregated-dynamo.md).
+For the full workload setup, refer to the [aggregated Dynamo tutorial](tutorials/inference-tutorials/aggregated-dynamo.md).
 
 Once the workload is running, the **Connections** column shows the endpoint URL directly if there is one, or the number of endpoints if there are multiple. See [Connections associated with the workload](workloads.md#connections-associated-with-the-workload) for more details.
 

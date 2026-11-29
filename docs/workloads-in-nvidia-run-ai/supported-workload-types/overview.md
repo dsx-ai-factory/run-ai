@@ -19,20 +19,8 @@ Feature availability differs by workload type. For a breakdown of the capabiliti
 * **Policies and access control** - Workload policies and role-based access control apply to supported workload types. Workload templates and workload assets are not available for them.
 * **Default categories** - Each workload type belongs to a Build, Train, or Deploy category by default. The category determines the default priority and preemptibility. Administrators can change the default mapping. Refer to [Workload priority and preemption](../../platform-management/runai-scheduler/scheduling/workload-priority-control.md).
 * **Submission with YAML** - Submit a Kubernetes YAML manifest from the NVIDIA Run:ai UI, or submit it outside of NVIDIA Run:ai, for example with `kubectl`.
+* **Scheduling and placement configuration** - Set priority and preemptibility, GPU memory fractions and compute mode, topology-aware placement, GB200 NVL72 placement, and Spectrum-X networking in the YAML manifest. Segment-based placement is supported for PyTorchJob and LeaderWorkerSet. See [Optimize Workload Scheduling and Placement](../../platform-management/runai-scheduler/optimize-workload-scheduling-and-placement/README.md).
 * **Extensibility with Karta** - Administrators register new workload types by defining how NVIDIA Run:ai interprets the workload structure, maps its status for monitoring, and applies optimization instructions such as gang scheduling.
-
-## Optimize Scheduling and Placement
-
-Supported workload types are configured in the YAML manifest. The following pages describe the fields and annotations that apply:
-
-* [Configure priority and preemption](../../platform-management/runai-scheduler/optimize-workload-scheduling-and-placement/configure-priority-and-preemption.md) - Override the default priority and preemptibility of the workload type.
-* [Request GPU memory fractions](../../platform-management/runai-scheduler/optimize-workload-scheduling-and-placement/gpu-sharing/request-gpu-memory-fractions.md) and [Configure GPU compute mode](../../platform-management/runai-scheduler/optimize-workload-scheduling-and-placement/gpu-sharing/configure-gpu-compute-mode.md) - Request a portion of GPU memory and set how workloads share GPU compute.
-* [Configure workload-based placement](../../platform-management/runai-scheduler/optimize-workload-scheduling-and-placement/workload-placement/configure-workload-based-placement.md) - Override the topology-aware scheduling of a distributed workload.
-* [Configure segment-based placement](../../platform-management/runai-scheduler/optimize-workload-scheduling-and-placement/workload-placement/configure-segment-based-placement.md) - Group workers into segments that are placed together. Supported for PyTorchJob and LeaderWorkerSet.
-* [Configure GB200 NVL72 placement](../../platform-management/runai-scheduler/optimize-workload-scheduling-and-placement/workload-placement/configure-gb200-nvl72-placement.md) - Set the placement and the Multi-Node NVLink behavior in GB200 NVL72 node pools.
-* [Enabling Spectrum-X networking](../../platform-management/runai-scheduler/optimize-workload-scheduling-and-placement/spectrum-x-networking.md) - Attach Spectrum-X networks to the workload.
-
-For all workload-level scheduling and placement pages, see [Optimize workload scheduling and placement](../../platform-management/runai-scheduler/optimize-workload-scheduling-and-placement/README.md).
 
 ## Getting Started
 

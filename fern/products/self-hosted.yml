@@ -560,6 +560,8 @@ navigation:
       contents:
       - page: Configure Priority and Preemption
         path: ../../docs/platform-management/runai-scheduler/optimize-workload-scheduling-and-placement/configure-priority-and-preemption.md
+      - page: Configure Stale Gang Eviction
+        path: ../../docs/platform-management/runai-scheduler/optimize-workload-scheduling-and-placement/configure-stale-gang-eviction.md
       - page: Label a Workload as Background
         path: ../../docs/platform-management/runai-scheduler/optimize-workload-scheduling-and-placement/label-a-workload-as-background.md
       - page: Configure CPU and Memory Requests

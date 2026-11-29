@@ -25,7 +25,7 @@ You can override the defaults by configuring priority and preemptibility. To set
 
 Distributed inference workloads run as a gang: the leader and all worker pods must be scheduled and running together for the workload to make progress. If one or more pods fail while the rest continue running, the pod group becomes stale, and the Scheduler evicts the remaining pods after a grace period unless enough pods return to a running state in time. For more details, see [Stale gang eviction](../../platform-management/runai-scheduler/scheduling/concepts-and-principles.md#stale-gang-eviction).
 
-By default, the grace period is set at the cluster level. You can override it per workload with the `kai.scheduler/staleness-grace-period` annotation, set under [Setting Up General Settings](#setting-up-general-settings) → **annotations(s)**.
+By default, the grace period is set at the cluster level. To override the grace period for a workload, see [Configure stale gang eviction](../../platform-management/runai-scheduler/optimize-workload-scheduling-and-placement/configure-stale-gang-eviction.md).
 
 ## Workload Policies
 

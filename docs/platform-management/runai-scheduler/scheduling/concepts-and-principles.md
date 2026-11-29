@@ -173,10 +173,7 @@ During the grace period, the running pods are not evicted. If enough pods return
 The grace period has a cluster-wide default and can be overridden per workload:
 
 * **Cluster-wide default** - Configured with the `defaultStalenessGracePeriod` [advanced cluster configuration](../../../installation-and-configuration/configuration/cluster-config.md) parameter. Default: 60 seconds.
-* **Per-workload override** - Set the `kai.scheduler/staleness-grace-period` annotation on the workload. The value is a duration string, a number followed by a unit (`s`, `m`, or `h`), for example `30s`, `5m`, or `1h`:
-  * An invalid value is ignored, and the cluster-wide default applies.
-  * A negative value disables stale gang eviction for that pod group entirely.
-  * If the annotation is not set, the cluster-wide default applies.
+* **Per-workload override** - When you submit a workload, you can set a different grace period for it, or disable stale gang eviction for it. If you do not set one, the cluster-wide default applies. For the annotation, the accepted values, and the submission methods, refer to [Configure stale gang eviction](../optimize-workload-scheduling-and-placement/configure-stale-gang-eviction.md).
 
 ### Placement Strategy - Bin-Pack and Spread
 
