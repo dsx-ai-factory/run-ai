@@ -1,0 +1,18 @@
+groups:
+- name: main
+  tasks:
+  - image: busybox:1.37
+    command: "true"
+- name: a
+  tasks:
+  - name: b-c
+    image: busybox:1.37
+    command: "true"
+  - name: d
+    image: busybox:1.37
+    command: "true"
+- name: a-b
+  tasks:
+  - name: c
+    image: busybox:1.37
+    command: "true"

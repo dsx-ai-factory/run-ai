@@ -6,6 +6,10 @@
 package workflows
 
 import (
+	"fmt"
+	"net/http"
+	"slices"
+
 	"github.com/argoproj/argo-workflows/v4/pkg/apis/workflow"
 	wfv1 "github.com/argoproj/argo-workflows/v4/pkg/apis/workflow/v1alpha1"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-and-policies/composer"
@@ -15,8 +19,15 @@ import (
 )
 
 const (
-	helloWorldTemplate = "hello-world"
-	helloWorldImage    = "busybox:1.37"
+	mainTemplate  = "main"
+	mainContainer = "main"
+
+	// Argo's templates share one namespace, and their names allow only letters, digits and '-', so the user's names
+	// alone could give a group and a task, or the tasks of two groups, the same template name: group 'a' with task
+	// 'b-c', and group 'a-b' with task 'c'. The prefixes keep groups apart from tasks, and the group's index keeps
+	// apart the tasks of different groups.
+	groupTemplatePrefix = "group-"
+	taskTemplatePrefix  = "task-"
 
 	// The cluster's integrator identifies the pods of a Run:ai workflow by this label.
 	workflowPodLabel = "run.ai/workflow"
@@ -38,10 +49,14 @@ func NewWorkflowComposer(workloadType string, workloadName string, projectName s
 	}
 }
 
-// Compose translates the workflow spec into an Argo Workflow. Until the composer translates the spec's groups and
-// tasks, it sets only the workflow's metadata, and the workflow runs a single placeholder task.
+// Compose translates the workflow spec into an Argo Workflow. Each group becomes a DAG template, with a container
+// template for each of its tasks, and the workflow's main DAG runs the groups by their dependencies.
 func (wc *WorkflowComposer) Compose(src *workloadsApi.WorkflowSpecSpec, target *wfv1.Workflow) func() *workloadsApi.Error {
 	return func() *workloadsApi.Error {
+		if validationErr := validateWorkflowSpec(src); validationErr != nil {
+			return validationErr
+		}
+
 		meta := &target.ObjectMeta
 
 		runner := &composer.StepRunner{}
@@ -59,19 +74,100 @@ func (wc *WorkflowComposer) Compose(src *workloadsApi.WorkflowSpecSpec, target *
 		)
 
 		target.Spec = wfv1.WorkflowSpec{
-			Entrypoint:  helloWorldTemplate,
+			Entrypoint:  mainTemplate,
 			PodMetadata: &wfv1.Metadata{Labels: map[string]string{workflowPodLabel: wc.fc.WorkloadName}},
-			Templates: []wfv1.Template{{
-				Name: helloWorldTemplate,
-				Container: &corev1.Container{
-					Name:    "main",
-					Image:   helloWorldImage,
-					Command: []string{"sh", "-c"},
-					Args:    []string{"echo this is temporary until we develop the full composer"},
-				},
-			}},
 		}
+		runner.Run(wc.composeTemplates(src, &target.Spec))
 
 		return runner.Error()
 	}
+}
+
+func (wc *WorkflowComposer) composeTemplates(src *workloadsApi.WorkflowSpecSpec, target *wfv1.WorkflowSpec) func() *workloadsApi.Error {
+	return func() *workloadsApi.Error {
+		main := wfv1.Template{Name: mainTemplate, DAG: &wfv1.DAGTemplate{}}
+		var groupsTemplates []wfv1.Template
+
+		for groupIndex := range src.Groups {
+			group := &src.Groups[groupIndex]
+			groupTemplate := wfv1.Template{Name: groupTemplatePrefix + groupName(group), DAG: &wfv1.DAGTemplate{}}
+			main.DAG.Tasks = append(main.DAG.Tasks, wfv1.DAGTask{
+				Name:         groupName(group),
+				Template:     groupTemplate.Name,
+				Dependencies: groupDependencies(group),
+			})
+
+			var tasksTemplates []wfv1.Template
+			for taskIndex := range group.Tasks {
+				taskTemplate, taskErr := wc.composeTaskTemplate(groupIndex, group, &group.Tasks[taskIndex], target)
+				if taskErr != nil {
+					return taskErr
+				}
+				groupTemplate.DAG.Tasks = append(groupTemplate.DAG.Tasks, wfv1.DAGTask{
+					Name:     taskName(group, &group.Tasks[taskIndex]),
+					Template: taskTemplate.Name,
+				})
+				tasksTemplates = append(tasksTemplates, *taskTemplate)
+			}
+
+			groupsTemplates = append(groupsTemplates, groupTemplate)
+			groupsTemplates = append(groupsTemplates, tasksTemplates...)
+		}
+
+		target.Templates = append([]wfv1.Template{main}, groupsTemplates...)
+		return nil
+	}
+}
+
+func (wc *WorkflowComposer) composeTaskTemplate(groupIndex int, group *workloadsApi.WorkflowGroupsInner,
+	task *workloadsApi.WorkflowTask, workflowSpec *wfv1.WorkflowSpec,
+) (*wfv1.Template, *workloadsApi.Error) {
+	name := taskName(group, task)
+	template := &wfv1.Template{
+		Name:      fmt.Sprintf("%s%d-%s", taskTemplatePrefix, groupIndex, name),
+		Container: &corev1.Container{Name: mainContainer},
+	}
+	container := template.Container
+
+	runner := &composer.StepRunner{}
+	runner.Batch(
+		wc.fc.ComposeLabels(task.Labels, &template.Metadata.Labels, composer.MapToMapString, nil),
+		wc.fc.ComposeAnnotations(task.Annotations, &template.Metadata.Annotations, composer.MapToMapString, nil),
+
+		wc.fc.CopyString(task.Image.Get(), &container.Image, composer.StringToString, nil),
+		wc.fc.CopyString(composer.EnumToString(task.ImagePullPolicy.Get()), &container.ImagePullPolicy, composer.StringToString, nil),
+		wc.fc.CopyString(task.Command.Get(), &container.Command, composer.UnixStrToStringArray, nil),
+		wc.fc.CopyString(task.Args.Get(), &container.Args, composer.UnixStrToStringArray, nil),
+		wc.fc.ComposeEnvironmentVariables(nil, task.EnvironmentVariables, &container.Env, composer.EnvVarsToK8sEnv, nil, nil),
+		wc.fc.CopyString(task.WorkingDir.Get(), &container.WorkingDir, composer.StringToString, nil),
+
+		wc.fc.ComposeImagePullSecrets(nil, task.ImagePullSecrets, workflowSpec, imagePullSecretsToWorkflow, nil),
+	)
+	if err := runner.Error(); err != nil {
+		return nil, workloadsApi.NewError(err.Code, fmt.Sprintf("group '%s', task '%s': %s", groupName(group), name, err.Message))
+	}
+	return template, nil
+}
+
+func groupDependencies(group *workloadsApi.WorkflowGroupsInner) []string {
+	var dependencies []string
+	for _, dependency := range group.DependsOn {
+		dependencies = append(dependencies, convutils.Deref(dependency, ""))
+	}
+	return dependencies
+}
+
+// imagePullSecretsToWorkflow adds a task's image pull secrets to the workflow's, since an Argo template can't set its
+// own.
+func imagePullSecretsToWorkflow(src []string, target any, _ any) *workloadsApi.Error {
+	workflowSpec, ok := target.(*wfv1.WorkflowSpec)
+	if !ok {
+		return workloadsApi.NewError(http.StatusInternalServerError, fmt.Sprintf("imagePullSecretsToWorkflow: target type %T is not *wfv1.WorkflowSpec", target))
+	}
+	for _, name := range src {
+		if !slices.ContainsFunc(workflowSpec.ImagePullSecrets, func(secret corev1.LocalObjectReference) bool { return secret.Name == name }) {
+			workflowSpec.ImagePullSecrets = append(workflowSpec.ImagePullSecrets, corev1.LocalObjectReference{Name: name})
+		}
+	}
+	return nil
 }

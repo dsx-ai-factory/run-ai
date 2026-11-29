@@ -49,8 +49,9 @@ func createWorkflowRequest(name, projectId, clusterId, priorityClassName, catego
 			Groups: []api.WorkflowGroupsInner{{
 				Name: convutils.Ref("hello"),
 				Tasks: []api.WorkflowTask{{
-					Name:  convutils.Ref("hello"),
-					Image: convutils.Ref("busybox:1.37"),
+					Name:    convutils.Ref("hello"),
+					Image:   convutils.Ref("busybox:1.37"),
+					Command: convutils.Ref("echo"),
 				}},
 			}},
 		},
