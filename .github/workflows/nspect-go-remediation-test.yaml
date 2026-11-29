@@ -59,8 +59,8 @@ jobs:
           cache: false
       - name: Remediate a real finding using this PR's implementation
         env:
-          GH_TOKEN: ${{ secrets.GIT_HUB_OSS }}
-          NSPECT_PUBLISH_TOKEN: ${{ secrets.GIT_HUB_OSS }}
+          GH_TOKEN: ${{ secrets.NSPECT_PUBLISH_TOKEN || secrets.DEVOPS_RUNAI_AUTOTAG_TOKEN }}
+          NSPECT_PUBLISH_TOKEN: ${{ secrets.NSPECT_PUBLISH_TOKEN || secrets.DEVOPS_RUNAI_AUTOTAG_TOKEN }}
           NSPECT_TRACKER_TOKEN: ${{ secrets.GH_TOKEN }}
           NSPECT_GO_CREDENTIAL: ${{ secrets.NSPECT_GO_READ_TOKEN }}
           NSPECT_TRACKER_REPOSITORY: ${{ vars.NSPECT_TRACKER_REPOSITORY || format('{0}-internal', github.repository) }}
