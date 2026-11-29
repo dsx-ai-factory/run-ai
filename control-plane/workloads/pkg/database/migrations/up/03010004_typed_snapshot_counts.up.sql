@@ -12,3 +12,19 @@ ALTER TABLE workloads_v2_snapshots
 -- This index remains the conflict target for typed writes after the primary key changes.
 CREATE UNIQUE INDEX workloads_v2_snapshots_typed_id
     ON workloads_v2_snapshots (id) WHERE snapshot_kind = 'typed_spec';
+
+-- During a rolling upgrade the old typed writer replaces the spec without
+-- setting update_count. Its replacement must not inherit the previous count.
+CREATE FUNCTION clear_legacy_typed_snapshot_count() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+    NEW.update_count := 0;
+    RETURN NEW;
+END;
+$$;
+
+CREATE TRIGGER clear_legacy_typed_snapshot_count
+    BEFORE UPDATE OF spec, master_spec, master_same_as_worker, assets_mapping ON workloads_v2_snapshots
+    FOR EACH ROW WHEN (OLD.snapshot_kind = 'typed_spec'
+                       AND OLD.update_count > 0 AND NEW.update_count = OLD.update_count)
+    EXECUTE FUNCTION clear_legacy_typed_snapshot_count();

@@ -23,6 +23,7 @@ import (
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/runaictx"
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/runaidb"
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/runaidb/orm"
+	"github.com/dsx-ai-factory/run-ai/runai-common-packages/runaidb/orm/clause"
 	"golang.org/x/exp/slices"
 )
 
@@ -66,7 +67,11 @@ func DbUpdateWorkloadOptimistic(ctx context.Context, record *models.WorkloadsQue
 func DbUpsertWorkload(ctx context.Context, qRecord *models.WorkloadsQueueRecord) *api.Error {
 	dbErr := api.NewError(http.StatusServiceUnavailable, fmt.Sprintf("Failed to upsert %s", qRecord.DebugInfo()), nil)
 
-	_, err := runaidb.DB().WithContext(ctx).Table(models.WorkloadsQueueTableName).Save(&qRecord)
+	// The trigger assigns the count. Reading it from this write keeps it paired
+	// with this configuration even if another request updates the same row.
+	_, err := runaidb.DB().WithContext(ctx).Table(models.WorkloadsQueueTableName).
+		Clauses(clause.Returning{Columns: []clause.Column{{Name: models.WorkloadsQueueColumnUpdateCount}}}).
+		Save(qRecord)
 	if err != nil {
 		logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("%s: %v", dbErr.Message, err)
 		return dbErr.WithDetails(err)

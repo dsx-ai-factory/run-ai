@@ -1431,6 +1431,12 @@ components:
       properties:
         id:
           $ref: '#/components/schemas/WorkloadId'
+        updateCount:
+          type: integer
+          format: int64
+          description: Queue count assigned when workloads-manager saves a typed workload submitted through the internal create or update endpoint.
+          x-go-pointer: true
+          x-internal: true
         gvk:
           $ref: '#/components/schemas/GVK'
         projectName:

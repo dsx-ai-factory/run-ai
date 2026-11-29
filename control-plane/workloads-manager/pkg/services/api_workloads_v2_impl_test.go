@@ -2318,6 +2318,7 @@ var _ = Describe("WorkloadsV2Impl", func() {
 			id, payload := createWorkloadForTest(router, randoms, &toCreate)
 			Expect(payload.Metadata.Priority).To(Equal(convutils.Ref("high")))
 			Expect(payload.Metadata.Category).To(Equal(convutils.Ref("train")))
+			Expect(payload.Metadata.UpdateCount).To(BeNil())
 
 			// Agent syncs creation (update count 1)
 			updates := getUpdatesForTest(router, randoms, 0, 50, emptyClusterReports)
@@ -2339,6 +2340,7 @@ var _ = Describe("WorkloadsV2Impl", func() {
 			updatedPayload := updateWorkloadForTest(router, randoms, id, &toUpdate)
 			Expect(updatedPayload.Metadata.Priority).To(Equal(convutils.Ref("medium")))
 			Expect(updatedPayload.Metadata.Category).To(Equal(convutils.Ref("workspace")))
+			Expect(updatedPayload.Metadata.UpdateCount).To(BeNil())
 
 			// Agent receives update #2 with new manifest
 			updates = getUpdatesForTest(router, randoms, 1, 50, emptyClusterReports)
@@ -2624,7 +2626,7 @@ var _ = Describe("WorkloadsV2Impl", func() {
 			Expect(updateResp.Body.String()).To(ContainSubstring("Training"))
 		})
 
-		It("should allow update of v1-cast workload whose workloadKind is not in the immutable allowlist", func() {
+		It("returns the queue count on internal create and update of a mutable v1-cast workload", func() {
 			jobManifest := map[string]interface{}{
 				"apiVersion": "batch/v1",
 				"kind":       "Job",
@@ -2660,7 +2662,12 @@ var _ = Describe("WorkloadsV2Impl", func() {
 				Manifest: jobManifest,
 			}
 			// Use internal endpoint so TranslatedFromV1 is set to true
-			id, _ := createInternalWorkloadForTest(router, randoms, &toCreate)
+			id, created := createInternalWorkloadForTest(router, randoms, &toCreate)
+			ctx := setContext(randoms.TenantIdStr, adminUser, nil)
+			createdRow, dbErr := dao.DbGetWorkload(ctx, id, nil)
+			Expect(dbErr).To(BeNil())
+			Expect(createdRow.UpdateCount).To(BeNumerically(">", 0))
+			Expect(created.Metadata.UpdateCount).To(HaveValue(Equal(createdRow.UpdateCount)))
 
 			toUpdate := api.WorkloadV2UpdateRequest{
 				Metadata: api.WorkloadV2MetadataUpdateParams{},
@@ -2668,6 +2675,12 @@ var _ = Describe("WorkloadsV2Impl", func() {
 			}
 			updateResp := tryToUpdateInternalWorkloadForTest(router, randoms, id, &toUpdate)
 			Expect(updateResp.Code).To(Equal(http.StatusAccepted))
+			var updated api.WorkloadV2
+			Expect(json.Unmarshal(updateResp.Body.Bytes(), &updated)).To(Succeed())
+			updatedRow, dbErr := dao.DbGetWorkload(ctx, id, nil)
+			Expect(dbErr).To(BeNil())
+			Expect(updatedRow.UpdateCount).To(BeNumerically(">", createdRow.UpdateCount))
+			Expect(updated.Metadata.UpdateCount).To(HaveValue(Equal(updatedRow.UpdateCount)))
 		})
 
 		It("should reject a public update of an internally created workload", func() {

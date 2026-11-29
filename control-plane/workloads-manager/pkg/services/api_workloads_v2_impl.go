@@ -107,11 +107,9 @@ type CreateWorkloadV2Options struct {
 	TrustedNIMService bool
 }
 
-// Public v2/YAML and in-process NIM updates use skipAuth=false and recordAction=true.
-// Delegated v1 any-workload updates use skipAuth=true and recordAction=false because workloads already did both.
 type updateWorkloadV2Options struct {
-	skipAuth     bool
-	recordAction bool
+	translatedFromV1 bool
+	recordAction     bool
 }
 
 func NewWorkloadsV2Impl() *WorkloadsV2Impl {
@@ -437,7 +435,9 @@ func (w *WorkloadsV2Impl) CreateWorkloadV2WithDryRun(ctx context.Context, reques
 	}
 
 	responsePayload := qRecord.ToWorkloadV2()
-	if !options.TranslatedFromV1 {
+	if options.TranslatedFromV1 {
+		responsePayload.Metadata.UpdateCount = &qRecord.UpdateCount
+	} else {
 		redactWorkloadV2SensitiveValues(&responsePayload)
 	}
 
@@ -704,9 +704,9 @@ func (w *WorkloadsV2Impl) UpdateWorkloadV2(ctx context.Context, workloadId strin
 }
 
 func (w *WorkloadsV2Impl) UpdateWorkloadInternal(ctx context.Context, workloadId string, request api.WorkloadV2UpdateRequest) (*api.WorkloadV2, *api.Error) {
-	// The originating typed-V1 API already authorized the request. This trusted path mirrors
-	// CreateWorkloadInternal while retaining the provenance, GVK, and immutability checks below.
-	return w.updateWorkloadV2(ctx, workloadId, request, updateWorkloadV2Options{skipAuth: true})
+	// The typed v1 API handles authorization and action recording. The internal
+	// update still validates provenance, GVK and immutability.
+	return w.updateWorkloadV2(ctx, workloadId, request, updateWorkloadV2Options{translatedFromV1: true})
 }
 
 func (w *WorkloadsV2Impl) updateWorkloadV2(ctx context.Context, workloadId string, request api.WorkloadV2UpdateRequest, options updateWorkloadV2Options, modifiers ...RecordModifier) (*api.WorkloadV2, *api.Error) {
@@ -716,7 +716,7 @@ func (w *WorkloadsV2Impl) updateWorkloadV2(ctx context.Context, workloadId strin
 		return nil, api.NewError(http.StatusBadRequest, fmt.Sprintf("manifest validation failed: %v", err), nil)
 	}
 	// Only the internal update path may carry the field; it is resolved with the configuration below.
-	if routingErr := validateInferenceRoutingOrigin(request.Metadata.Configuration, options.skipAuth); routingErr != nil {
+	if routingErr := validateInferenceRoutingOrigin(request.Metadata.Configuration, options.translatedFromV1); routingErr != nil {
 		return nil, SubmissionErrorToApiError(routingErr)
 	}
 
@@ -794,7 +794,7 @@ func (w *WorkloadsV2Impl) updateWorkloadV2(ctx context.Context, workloadId strin
 		ProjectId:    *orgUnitApi.NewNullableString(&project.Id),
 	}
 
-	if !options.skipAuth {
+	if !options.translatedFromV1 {
 		_, authErr := validateCreationAuth(ctx, ancestors, project.Id)
 		if authErr != nil {
 			return nil, authErr
@@ -885,7 +885,7 @@ func (w *WorkloadsV2Impl) updateWorkloadV2(ctx context.Context, workloadId strin
 		if routingErr := validateInferenceRoutingUnchanged(qRecord.Configuration, inferenceRouting); routingErr != nil {
 			return nil, SubmissionErrorToApiError(routingErr)
 		}
-		trustedConvertedFromNative := options.skipAuth && qRecord.TranslatedFromV1 && isConvertedFromNativeWorkload(manifestResourceInfo.Labels)
+		trustedConvertedFromNative := options.translatedFromV1 && qRecord.TranslatedFromV1 && isConvertedFromNativeWorkload(manifestResourceInfo.Labels)
 		routingAdapter := inferenceRoutingAdapterFor(trustedConvertedFromNative, false, manifestResourceInfo)
 		inferenceDefaults, routingErr := resolveInferenceRoutingDefaultsForUpdate(ctx, inferenceRouting, qRecord.ClusterId, routingAdapter)
 		if routingErr != nil {
@@ -950,7 +950,9 @@ func (w *WorkloadsV2Impl) updateWorkloadV2(ctx context.Context, workloadId strin
 	}
 
 	responsePayload := qRecord.ToWorkloadV2()
-	if !options.skipAuth {
+	if options.translatedFromV1 {
+		responsePayload.Metadata.UpdateCount = &qRecord.UpdateCount
+	} else {
 		redactWorkloadV2SensitiveValues(&responsePayload)
 	}
 

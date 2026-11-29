@@ -77,33 +77,37 @@ var _ = Describe("DbUpdateWorkloadOptimistic", func() {
 })
 
 var _ = Describe("DbUpsertWorkload", func() {
-	It("saves an existing workload", func() {
+	type returnedCount struct{ UpdateCount int64 }
+
+	It("returns the assigned count when updating an existing workload", func() {
 		mocker := setupSQLMock(GinkgoT())
 		record := testQueueRecord()
 		mocker.ExpectTransaction().Begin()
-		mocker.ExpectExec(sqlSaveWorkload).Returns(1)
+		mocker.ExpectQuery(sqlSaveWorkload + " RETURNING update_count").Returns([]returnedCount{{130}})
 		mocker.ExpectTransaction().Commit()
 
 		Expect(DbUpsertWorkload(ctxWithTenant(), record)).To(BeNil())
+		Expect(record.UpdateCount).To(Equal(int64(130)))
 	})
 
-	It("inserts a workload without an ID", func() {
+	It("returns the assigned count when inserting a workload without an ID", func() {
 		mocker := setupSQLMock(GinkgoT())
 		record := testQueueRecord()
 		record.ID = ""
 		mocker.ExpectTransaction().Begin()
-		mocker.ExpectExec(sqlInsertWorkload).Returns(1)
+		mocker.ExpectQuery(sqlInsertWorkload + " RETURNING update_count").Returns([]returnedCount{{120}})
 		mocker.ExpectTransaction().Commit()
 
 		Expect(DbUpsertWorkload(ctxWithTenant(), record)).To(BeNil())
 		Expect(record.ID).ToNot(BeEmpty())
+		Expect(record.UpdateCount).To(Equal(int64(120)))
 	})
 
 	It("returns a 503 when the save fails", func() {
 		mocker := setupSQLMock(GinkgoT())
 		record := testQueueRecord()
 		mocker.ExpectTransaction().Begin()
-		mocker.ExpectExec(sqlSaveWorkload).ReturnsError(errors.New("boom"))
+		mocker.ExpectQuery(sqlSaveWorkload + " RETURNING update_count").ReturnsError(errors.New("boom"))
 		mocker.ExpectTransaction().Rollback()
 
 		err := DbUpsertWorkload(ctxWithTenant(), record)

@@ -26,8 +26,10 @@ var _ MappedNullable = &WorkloadV2MetadataAutoFill{}
 // WorkloadV2MetadataAutoFill struct for WorkloadV2MetadataAutoFill
 type WorkloadV2MetadataAutoFill struct {
 	// A unique ID of the workload.
-	Id  string `json:"id"`
-	Gvk GVK    `json:"gvk"`
+	Id string `json:"id"`
+	// Queue count assigned when workloads-manager saves a typed workload submitted through the internal create or update endpoint.
+	UpdateCount *int64 `json:"updateCount,omitempty"`
+	Gvk         GVK    `json:"gvk"`
 	// The name of the project
 	ProjectName string `json:"projectName" validate:"regexp=^[a-z0-9]([a-z0-9-]*[a-z0-9])?$"`
 	// The id of the cluster.
@@ -104,6 +106,38 @@ func (o *WorkloadV2MetadataAutoFill) GetIdOk() (*string, bool) {
 // SetId sets field value
 func (o *WorkloadV2MetadataAutoFill) SetId(v string) {
 	o.Id = v
+}
+
+// GetUpdateCount returns the UpdateCount field value if set, zero value otherwise.
+func (o *WorkloadV2MetadataAutoFill) GetUpdateCount() int64 {
+	if o == nil || IsNil(o.UpdateCount) {
+		var ret int64
+		return ret
+	}
+	return *o.UpdateCount
+}
+
+// GetUpdateCountOk returns a tuple with the UpdateCount field value if set, nil otherwise
+// and a boolean to check if the value has been set.
+func (o *WorkloadV2MetadataAutoFill) GetUpdateCountOk() (*int64, bool) {
+	if o == nil || IsNil(o.UpdateCount) {
+		return nil, false
+	}
+	return o.UpdateCount, true
+}
+
+// HasUpdateCount returns a boolean if a field has been set.
+func (o *WorkloadV2MetadataAutoFill) HasUpdateCount() bool {
+	if o != nil && !IsNil(o.UpdateCount) {
+		return true
+	}
+
+	return false
+}
+
+// SetUpdateCount gets a reference to the given int64 and assigns it to the UpdateCount field.
+func (o *WorkloadV2MetadataAutoFill) SetUpdateCount(v int64) {
+	o.UpdateCount = &v
 }
 
 // GetGvk returns the Gvk field value
@@ -443,6 +477,9 @@ func (o WorkloadV2MetadataAutoFill) MarshalJSON() ([]byte, error) {
 func (o WorkloadV2MetadataAutoFill) ToMap() (map[string]interface{}, error) {
 	toSerialize := map[string]interface{}{}
 	toSerialize["id"] = o.Id
+	if !IsNil(o.UpdateCount) {
+		toSerialize["updateCount"] = o.UpdateCount
+	}
 	toSerialize["gvk"] = o.Gvk
 	toSerialize["projectName"] = o.ProjectName
 	toSerialize["clusterId"] = o.ClusterId

@@ -256,7 +256,7 @@ var _ = Describe("inference service validations", Ordered, func() {
 	})
 
 	Context("update spec", func() {
-		It("returns a populated response for an any-workload inference update", func() {
+		DescribeTable("returns a populated response for an any-workload inference update", func(returnedCount *int64, expectedCount int64) {
 			displayedCluster := testing.BuildDisplayedCluster(randoms.ClusterId, "3.0.0", convutils.Ref(true))
 			checkerClusterClient.SetMock(checkerClusterClient.NewSimpleMockClient().
 				WithCluster(randoms.ClusterId, displayedCluster))
@@ -278,6 +278,7 @@ var _ = Describe("inference service validations", Ordered, func() {
 
 			snapshot := workloadV2SnapshotForTest(workloadID, api.WORKLOADTYPE_INFERENCE, randoms)
 			snapshot.Name = "inference-v2"
+			snapshot.UpdateCount = 120
 			snapshot.RequestedName = "inference-v2"
 			snapshot.Namespace = "runai-project"
 			snapshot.Spec = spec
@@ -294,8 +295,11 @@ var _ = Describe("inference service validations", Ordered, func() {
 			Expect(updatedWorkload.Metadata.Id).To(Equal(snapshot.ID.String()))
 			updatedWorkload.Metadata.Name = "workloads-manager-name"
 			updatedWorkload.Metadata.CreatedBy = "workloads-manager-user"
+			current := workloadsMgrApi.NewWorkloadV2GetResponse(*updatedWorkload)
+			current.Workload.Metadata.UpdateCount = nil
+			updatedWorkload.Metadata.UpdateCount = returnedCount
 			mgr := &workloadsMgrMock{
-				getResponse:    workloadsMgrApi.NewWorkloadV2GetResponse(*updatedWorkload),
+				getResponse:    current,
 				updateResponse: updatedWorkload,
 			}
 			originalWorkloadsManager := workloadsMgrClient.Get()
@@ -318,6 +322,10 @@ var _ = Describe("inference service validations", Ordered, func() {
 			Expect(response.DesiredPhase).To(Equal(workloadsApi.WORKLOADDESIREDPHASE_RUNNING))
 			Expect(response.Spec).NotTo(BeNil())
 			Expect(response.Spec.Autoscaling.Get().MinReplicas.Get()).To(Equal(convutils.Ref(int32(1))))
+			saved, dbErr := dao_crud.DbGetWorkloadV2Snapshot(ctx, randoms.TenantId, Inference, workloadID.String(), nil)
+			Expect(dbErr).To(BeNil())
+			Expect(saved.UpdateCount).To(Equal(expectedCount))
+			Expect(saved.Spec.Autoscaling.Get().MinReplicas.Get()).To(Equal(convutils.Ref(int32(1))))
 
 			body, marshalErr := json.Marshal(response)
 			Expect(marshalErr).NotTo(HaveOccurred())
@@ -325,7 +333,10 @@ var _ = Describe("inference service validations", Ordered, func() {
 			Expect(json.Unmarshal(body, &generatedClientResponse)).To(Succeed())
 			Expect(generatedClientResponse.DesiredPhase).To(Equal(workloadsApi.WORKLOADDESIREDPHASE_RUNNING))
 			expectWorkloadActions(ctx, workloadID.String(), "update")
-		})
+		},
+			Entry("stores the assigned count", convutils.Ref(int64(130)), int64(130)),
+			Entry("stores an unknown count when an older manager omits it", (*int64)(nil), int64(0)),
+		)
 
 		It("should be reflected in get", func() {
 			createResponse, _ := inferencesService.CreateInference(ctx, creationRequest)

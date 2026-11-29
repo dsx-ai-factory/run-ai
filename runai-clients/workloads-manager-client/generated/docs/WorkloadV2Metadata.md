@@ -11,6 +11,7 @@ Name | Type | Description | Notes
 **Preemptibility** | Pointer to [**NullablePreemptibility**](Preemptibility.md) |  | [optional] 
 **Configuration** | Pointer to [**WorkloadV2Configuration**](WorkloadV2Configuration.md) |  | [optional] 
 **Id** | **string** | A unique ID of the workload. | 
+**UpdateCount** | Pointer to **int64** | Queue count assigned when workloads-manager saves a typed workload submitted through the internal create or update endpoint. | [optional] 
 **Gvk** | [**GVK**](GVK.md) |  | 
 **ProjectName** | **string** | The name of the project | 
 **ClusterId** | **string** | The id of the cluster. | 
@@ -232,6 +233,31 @@ and a boolean to check if the value has been set.
 
 SetId sets Id field to given value.
 
+
+### GetUpdateCount
+
+`func (o *WorkloadV2Metadata) GetUpdateCount() int64`
+
+GetUpdateCount returns the UpdateCount field if non-nil, zero value otherwise.
+
+### GetUpdateCountOk
+
+`func (o *WorkloadV2Metadata) GetUpdateCountOk() (*int64, bool)`
+
+GetUpdateCountOk returns a tuple with the UpdateCount field if it's non-nil, zero value otherwise
+and a boolean to check if the value has been set.
+
+### SetUpdateCount
+
+`func (o *WorkloadV2Metadata) SetUpdateCount(v int64)`
+
+SetUpdateCount sets UpdateCount field to given value.
+
+### HasUpdateCount
+
+`func (o *WorkloadV2Metadata) HasUpdateCount() bool`
+
+HasUpdateCount returns a boolean if a field has been set.
 
 ### GetGvk
 

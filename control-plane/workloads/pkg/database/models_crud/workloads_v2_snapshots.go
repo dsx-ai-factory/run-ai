@@ -20,7 +20,8 @@ const (
 )
 
 type WorkloadV2Snapshot struct {
-	ID uuid.UUID `gorm:"type:uuid;primaryKey"`
+	ID          uuid.UUID `gorm:"type:uuid;primaryKey"`
+	UpdateCount int64
 
 	CreatedAt time.Time
 	CreatedBy string

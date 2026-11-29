@@ -701,6 +701,7 @@ var _ = Describe("distributed inference service validations", Ordered, func() {
 
 			snapshot := workloadV2SnapshotForTest(workloadID, api.WORKLOADTYPE_DISTRIBUTED_INFERENCE, randoms)
 			snapshot.Name = "distributed-inference-v2"
+			snapshot.UpdateCount = 120
 			snapshot.RequestedName = "distributed-inference-v2"
 			snapshot.Namespace = "runai-project"
 			snapshot.Spec = spec
@@ -717,8 +718,11 @@ var _ = Describe("distributed inference service validations", Ordered, func() {
 			Expect(updatedWorkload.Metadata.Id).To(Equal(snapshot.ID.String()))
 			updatedWorkload.Metadata.Name = "workloads-manager-name"
 			updatedWorkload.Metadata.CreatedBy = "workloads-manager-user"
+			current := workloadsMgrApi.NewWorkloadV2GetResponse(*updatedWorkload)
+			current.Workload.Metadata.UpdateCount = nil
+			updatedWorkload.Metadata.SetUpdateCount(130)
 			mgr := &workloadsMgrMock{
-				getResponse:    workloadsMgrApi.NewWorkloadV2GetResponse(*updatedWorkload),
+				getResponse:    current,
 				updateResponse: updatedWorkload,
 			}
 			originalWorkloadsManager := workloadsMgrClient.Get()
@@ -739,6 +743,10 @@ var _ = Describe("distributed inference service validations", Ordered, func() {
 			Expect(response.DesiredPhase).To(Equal(workloadsApi.WORKLOADDESIREDPHASE_RUNNING))
 			Expect(response.Spec).NotTo(BeNil())
 			Expect(response.Spec.Replicas.Get()).To(Equal(convutils.Ref(int32(3))))
+			saved, dbErr := dao_crud.DbGetWorkloadV2Snapshot(ctx, randoms.TenantId, DistributedInference, workloadID.String(), nil)
+			Expect(dbErr).To(BeNil())
+			Expect(saved.UpdateCount).To(Equal(int64(130)))
+			Expect(saved.Spec.Replicas.Get()).To(Equal(convutils.Ref(int32(3))))
 
 			body, marshalErr := json.Marshal(response)
 			Expect(marshalErr).NotTo(HaveOccurred())

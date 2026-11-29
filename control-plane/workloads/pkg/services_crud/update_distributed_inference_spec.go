@@ -228,6 +228,7 @@ func UpdateDistributedInferenceSpec(ctx context.Context, workloadId string, tena
 	// the workload update already succeeded in workloads-manager, so a snapshot failure must
 	// not turn a successful update into an error response - log it and preserve the success.
 	snapshot.Spec = mergedWorkload.Spec
+	snapshot.UpdateCount = updatedWorkload.Metadata.GetUpdateCount()
 	response := workloadFromV2Snapshot(snapshot, workloadsApi.WorkloadDesiredPhase(updatedWorkload.DesiredPhase))
 	if updatedBy := runaictx.GetString(ctx, runaictx.CfSubjectID); updatedBy != nil {
 		snapshot.UpdatedBy = *updatedBy

@@ -3445,6 +3445,13 @@ components:
           description: A unique ID of the workload.
           format: uuid
           type: string
+        updateCount:
+          description: Queue count assigned when workloads-manager saves a typed workload
+            submitted through the internal create or update endpoint.
+          format: int64
+          type: integer
+          x-go-pointer: true
+          x-internal: true
         gvk:
           $ref: '#/components/schemas/GVK'
         projectName:
@@ -3529,6 +3536,7 @@ components:
       - $ref: '#/components/schemas/WorkloadV2MetadataAutoFill'
       example:
         departmentName: default
+        updateCount: 0
         updatedBy: user@run.ai
         configuration:
           mnnvl: mnnvl
@@ -3898,6 +3906,7 @@ components:
                   image: nginx:latest
         metadata:
           departmentName: default
+          updateCount: 0
           updatedBy: user@run.ai
           configuration:
             mnnvl: mnnvl
@@ -4376,6 +4385,7 @@ components:
                     image: nginx:latest
           metadata:
             departmentName: default
+            updateCount: 0
             updatedBy: user@run.ai
             configuration:
               mnnvl: mnnvl
@@ -7027,6 +7037,7 @@ components:
       example:
         metadata:
           departmentName: default
+          updateCount: 0
           updatedBy: user@run.ai
           configuration:
             mnnvl: mnnvl

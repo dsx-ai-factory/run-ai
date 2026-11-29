@@ -33,8 +33,6 @@ func DbUpsertWorkloadV2Snapshot(ctx context.Context, snapshot *models_crud.Workl
 	stored.Spec = gpucompat.LegacyWorkloadSpec(snapshot.Spec)
 	stored.MasterSpec = gpucompat.LegacyMasterSpec(snapshot.MasterSpec)
 
-	// This writer has no queue count for the submitted spec. Use the same default
-	// for a replacement as for an insert so the spec never inherits an earlier count.
 	_, err := runaidb.DB().WithContext(ctx).Table(models_crud.WorkloadV2SnapshotsTableName).
 		Clauses(clause.OnConflict{
 			Columns:     []clause.Column{{Name: models_crud.WorkloadV2SnapshotsColumnId}},
@@ -44,6 +42,11 @@ func DbUpsertWorkloadV2Snapshot(ctx context.Context, snapshot *models_crud.Workl
 				"department_id", "project_id", "workload_type", "requested_name", "name", "namespace",
 				"spec", "master_spec", "master_same_as_worker", "assets_mapping", "update_count",
 			}),
+			// Older manager responses have no count. Preserve their native writes with
+			// count zero; counted responses can only advance the snapshot.
+			Where: clause.Where{Exprs: []clause.Expression{clause.Expr{
+				SQL: "excluded.update_count = 0 OR excluded.update_count > workloads_v2_snapshots.update_count",
+			}}},
 		}).Create(&stored)
 	if err != nil {
 		logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("Failed to upsert V2 workload snapshot %s, err %v", snapshot.ID, err)

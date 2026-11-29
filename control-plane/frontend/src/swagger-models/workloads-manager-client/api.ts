@@ -2238,6 +2238,12 @@ export interface WorkloadV2Metadata {
      */
     'id': string;
     /**
+     * Queue count assigned when workloads-manager saves a typed workload submitted through the internal create or update endpoint.
+     * @type {number}
+     * @memberof WorkloadV2Metadata
+     */
+    'updateCount'?: number;
+    /**
      * 
      * @type {GVK}
      * @memberof WorkloadV2Metadata
@@ -2322,6 +2328,12 @@ export interface WorkloadV2MetadataAutoFill {
      * @memberof WorkloadV2MetadataAutoFill
      */
     'id': string;
+    /**
+     * Queue count assigned when workloads-manager saves a typed workload submitted through the internal create or update endpoint.
+     * @type {number}
+     * @memberof WorkloadV2MetadataAutoFill
+     */
+    'updateCount'?: number;
     /**
      * 
      * @type {GVK}
