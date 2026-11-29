@@ -26,8 +26,8 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
-// workloadAsWellLabels are the labels that make an owned pod a workload of its own as well
-var workloadAsWellLabels = sets.New(constants.WorkflowLabelKey)
+// separateWorkloadLabels are the labels that make an owned pod a separate workload as well
+var separateWorkloadLabels = sets.New(constants.WorkflowLabelKey)
 
 type PodTopOwnerHandler struct {
 	cachedClient client.Client
@@ -63,7 +63,7 @@ func (h *PodTopOwnerHandler) Parse(ctx context.Context, object client.Object,
 
 	setPodObservedStatus(&pod.Status, &externalWorkload.Status.ObservedStatus)
 
-	if h.IsWorkloadAsWell(pod) {
+	if h.IsSeparateWorkload(pod) {
 		setWorkflowTaskFields(pod, externalWorkload)
 		// the workload id labels of such a pod belong to its top owner's workload; they're set when it's handled as owned
 		return nil
@@ -71,11 +71,11 @@ func (h *PodTopOwnerHandler) Parse(ctx context.Context, object client.Object,
 	return h.addTopOwnerWorkloadIdLabelIfNeeded(ctx, pod, pod.UID, pod.Annotations)
 }
 
-func (h *PodTopOwnerHandler) IsWorkloadAsWell(object client.Object) bool {
+func (h *PodTopOwnerHandler) IsSeparateWorkload(object client.Object) bool {
 	if len(object.GetOwnerReferences()) == 0 {
 		return false
 	}
-	for label := range workloadAsWellLabels {
+	for label := range separateWorkloadLabels {
 		if object.GetLabels()[label] != "" {
 			return true
 		}
