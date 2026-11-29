@@ -3,8 +3,4 @@ A role represents a collection of permission sets that determine what actions ca
 NVIDIA Run:ai provides a list of predefined roles that cover common operational needs, such as managing workloads, projects, or data and storage.
 Administrators can also use this API to create custom roles by combining specific permission sets to match their organization's access model.
 
-Use the Roles endpoints to create, list, retrieve, update, and delete roles.
-
-## Enabling and Disabling Roles
-
-Enable or disable a role. Disabled roles cannot be assigned to users and do not grant any permissions.
+Use the Roles endpoints to create, list, retrieve, update, and delete roles. You can also enable or disable a role. Disabled roles cannot be assigned to users and do not grant any permissions.
