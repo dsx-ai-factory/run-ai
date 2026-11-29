@@ -7,6 +7,7 @@ package services_crud
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 
 	clientsclusterservice "github.com/dsx-ai-factory/run-ai/control-plane/workloads-and-policies/clients/clusterservice"
@@ -17,6 +18,7 @@ import (
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/clients/org_unit"
 	workloadsMgrClient "github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/clients/workloads_mgr"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/database/dao"
+	"github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/database/models"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/database/models_crud"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/services"
 	testing "github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/test"
@@ -75,7 +77,8 @@ var _ = Describe("workflows service validations", func() {
 
 	countActions := func() int64 {
 		var count int64
-		Expect(runaidb.DB().Table("workloads_action_history").Where("tenant_id = ?", randoms.TenantId).Count(&count)).To(Succeed())
+		Expect(runaidb.DB().Model(&models.WorkloadActionHistory{}).
+			Where(fmt.Sprintf("%s = ?", dao.TenantIdColumn), randoms.TenantId).Count(&count)).To(Succeed())
 		return count
 	}
 
@@ -167,7 +170,8 @@ var _ = Describe("workflows service validations", func() {
 			Expect(response.Code).To(Equal(http.StatusAccepted))
 
 			var snapshot models_crud.WorkflowSnapshot
-			Expect(runaidb.DB().Table(models_crud.WorkloadV2SnapshotsTableName).Where("id = ?", managerWorkloadId).First(&snapshot)).To(Succeed())
+			Expect(runaidb.DB().Table(models_crud.WorkloadV2SnapshotsTableName).
+				Where(fmt.Sprintf("%s = ?", models_crud.WorkloadV2SnapshotsColumnId), managerWorkloadId).First(&snapshot)).To(Succeed())
 			Expect(snapshot.WorkloadType).To(Equal(Workflow))
 			Expect(snapshot.Name).To(Equal("wf-1"))
 			Expect(snapshot.Namespace).To(Equal(RunaiNsPrefix + "project-1"))
