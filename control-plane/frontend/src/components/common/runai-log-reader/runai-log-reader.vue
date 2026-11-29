@@ -138,12 +138,7 @@ export default defineComponent({
       }
     },
     handleInitLogReader(): void {
-      // The old socket shuts down asynchronously; its late messages and close must not reach the new stream.
-      if (this.wsSubscription) {
-        this.wsSubscription.onMessage = () => {};
-        this.wsSubscription.onClose = () => {};
-      }
-      this.wsSubscription?.unsubscribe();
+      this.unsubscribe();
       this.isLoading = true;
       this.$emit("connecting", true);
       this.lines = [];
@@ -152,9 +147,6 @@ export default defineComponent({
       this.errorOccurred = false;
       // A new stream drops the old stream's partial line and in-flight reads.
       this.remainderLine = "";
-      this.streamId++;
-      this.pendingReads = 0;
-      this.pendingClose = null;
 
       const cluster = this.clusterStore.getClusterById(this.clusterId);
       if (!cluster) {
@@ -220,6 +212,12 @@ export default defineComponent({
       // Don't emit error immediately - let onClose handle it based on whether we have logs
     },
     onClose(closeEvent: CloseEvent): void {
+      // A critical close discards unread data, so don't wait for in-flight reads; invalidate them instead.
+      if (CRITICAL_ERROR_CODES.includes(closeEvent.code)) {
+        this.streamId++;
+        this.pendingReads = 0;
+        this.pendingClose = null;
+      }
       // Finish decoding binary messages before finalizing; the last read calls onClose again.
       if (this.pendingReads > 0) {
         this.pendingClose = closeEvent;
@@ -287,6 +285,15 @@ export default defineComponent({
       this.autoScroll();
     },
     unsubscribe(): void {
+      // The socket shuts down asynchronously; its late messages, close and in-flight reads must be dropped.
+      if (this.wsSubscription) {
+        this.wsSubscription.onMessage = () => {};
+        this.wsSubscription.onError = () => {};
+        this.wsSubscription.onClose = () => {};
+      }
+      this.streamId++;
+      this.pendingReads = 0;
+      this.pendingClose = null;
       this.wsSubscription?.unsubscribe();
     },
   },
@@ -312,7 +319,7 @@ export default defineComponent({
     },
   },
   unmounted() {
-    this.wsSubscription?.unsubscribe();
+    this.unsubscribe();
   },
 });
 </script>
