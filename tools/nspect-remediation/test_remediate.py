@@ -321,6 +321,16 @@ class GoFlowTests(unittest.TestCase):
         self.assertEqual(modules["a"].status, "blocked")
         self.assertEqual(modules["other"].status, "pending")
 
+    def test_budget_exhaustion_reports_remaining_modules_without_mutation(self):
+        self.module("independent")
+        self.commit()
+        work, baseline = self.workspaces()
+        modules = r.discover(work, self.finding)
+        r.execute(work, baseline, modules, self.finding, 60, budget=0)
+        self.assertEqual(modules["independent"].status, "blocked")
+        self.assertIn("budget exhausted", modules["independent"].reason)
+        self.assertIn("v1.0.0", (work / "independent/go.mod").read_text())
+
 
 if __name__ == "__main__":
     unittest.main()
