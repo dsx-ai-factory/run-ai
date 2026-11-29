@@ -11,7 +11,8 @@ import { defineComponent, h } from "vue";
 import { usePermissionStore } from "@/stores/permissions.store";
 import { useClusterStore } from "@/stores/cluster.store";
 import { accessRuleService } from "@/services/control-plane/rbac/access-rule.service/access-rule.service";
-import { ResourceType, ScopeType } from "@/swagger-models/authorization-client";
+import { ResourceType, ScopeType, type AccessRule } from "@/swagger-models/authorization-client";
+import { rolesService } from "@/services/control-plane/rbac/roles.service/roles.service";
 import { OrgUnitWizardSummaryV3 } from "@/components/org-unit/v2/wizard-summary-v3";
 import { storageUtil } from "@/utils/storage.util";
 import DepartmentEditFormV3 from "./department-edit-form-v3.vue";
@@ -43,13 +44,20 @@ import {
 
 const mockRouteQuery: { stepName?: string } = {};
 
-const isAdministratorsQuery = (filterBy?: string[]) =>
-  !!filterBy?.some((filter) => filter.includes(DEPARTMENT_ADMINISTRATOR_ROLE));
+const rule = (id: number, roleName: string, roleId = 7) =>
+  ({ id, roleId, roleName, subjectId: `user-${id}@run.ai`, scopeType: ScopeType.Department }) as AccessRule;
 
-const mockCounts = (administratorsCount: number, accessRulesCount: number) =>
-  vi
-    .mocked(accessRuleService.getAccessRulesCount)
-    .mockImplementation(async (filterBy) => (isAdministratorsQuery(filterBy) ? administratorsCount : accessRulesCount));
+const administratorRules = (count: number) =>
+  Array.from({ length: count }, (_, index) => rule(index + 1, DEPARTMENT_ADMINISTRATOR_ROLE));
+
+const mockCounts = (administratorsCount: number, accessRulesCount: number) => {
+  vi.mocked(accessRuleService.getAllAccessRules).mockResolvedValue(administratorRules(administratorsCount));
+  vi.mocked(accessRuleService.getAccessRulesCount).mockResolvedValue(accessRulesCount);
+};
+
+vi.mock("@/services/control-plane/rbac/roles.service/roles.service", () => ({
+  rolesService: { list: vi.fn().mockResolvedValue([]) },
+}));
 
 vi.mock("vue-router", () => ({
   useRoute: () => ({ query: mockRouteQuery, params: {}, name: "department-new", meta: {} }),
@@ -61,7 +69,11 @@ vi.mock("@/services/control-plane/org-unit.service/org-unit.service", () => ({
 }));
 
 vi.mock("@/services/control-plane/rbac/access-rule.service/access-rule.service", () => ({
-  accessRuleService: { getAccessRulesCount: vi.fn().mockResolvedValue(3) },
+  accessRuleService: {
+    getAccessRulesCount: vi.fn().mockResolvedValue(3),
+    getAllAccessRules: vi.fn().mockResolvedValue([]),
+    deleteAccessRule: vi.fn().mockResolvedValue(undefined),
+  },
 }));
 
 const twoPoolDepartment = {
@@ -78,7 +90,8 @@ const administrators = {
 
 const AdministratorsFieldsStub = defineComponent({
   name: "OrgUnitAdministratorsFields",
-  emits: ["update:count", "update:has-unsaved"],
+  emits: ["update:count", "update:has-unsaved", "delete-existing"],
+  props: { existingAdministrators: { type: Array, default: () => [] } },
   setup(_, { expose }) {
     expose({
       validate: () => administrators.validation,
@@ -214,6 +227,7 @@ describe("DepartmentEditFormV3", () => {
   describe("administrators", () => {
     afterEach(() => {
       vi.mocked(accessRuleService.getAccessRulesCount).mockResolvedValue(3);
+      vi.mocked(accessRuleService.getAllAccessRules).mockResolvedValue([]);
     });
 
     const createFromStep1 = async () => {
@@ -407,21 +421,78 @@ describe("DepartmentEditFormV3", () => {
         mockCounts(4, 7);
       });
 
-      it("counts this department's Department administrator rules", async () => {
+      it("lists and counts this department's administrator rules", async () => {
         const wrapper = await mountEdit();
 
-        const administratorsCall = vi
-          .mocked(accessRuleService.getAccessRulesCount)
-          .mock.calls.find(([filterBy]) => isAdministratorsQuery(filterBy));
-        expect(administratorsCall?.[0]).toEqual(
-          expect.arrayContaining([
-            expect.stringContaining(ScopeType.Department),
-            expect.stringContaining("dep-9"),
-            expect.stringContaining(DEPARTMENT_ADMINISTRATOR_ROLE),
-          ]),
-        );
+        expect(vi.mocked(accessRuleService.getAllAccessRules).mock.calls.at(-1)?.[0]).toEqual([
+          expect.stringContaining(ScopeType.Department),
+          expect.stringContaining("dep-9"),
+        ]);
         expect(administratorsCount(wrapper)).toBe(4);
+        expect(wrapper.findComponent(AdministratorsFieldsStub).props("existingAdministrators")).toHaveLength(4);
         expect(wrapper.findComponent(OrgUnitWizardSummaryV3).props("accessRulesCount")).toBe(7);
+      });
+
+      it("counts custom roles that can update projects, not other roles", async () => {
+        const projectPermission = (actions: string[]) => [{ resourceType: ResourceType.Project, actions }];
+        vi.mocked(rolesService.list).mockResolvedValueOnce([
+          { id: 50, name: "Department lead", custom: true, permissions: projectPermission(["read", "update"]) },
+          { id: 51, name: "Project reader", custom: true, permissions: projectPermission(["read"]) },
+          { id: 52, name: "Editor", custom: false, permissions: projectPermission(["read", "update"]) },
+        ] as never);
+        vi.mocked(accessRuleService.getAllAccessRules).mockResolvedValue([
+          rule(1, DEPARTMENT_ADMINISTRATOR_ROLE),
+          rule(2, "Department lead", 50),
+          rule(3, "Project reader", 51),
+          rule(4, "Editor", 52),
+        ]);
+        const wrapper = await mountEdit();
+
+        expect(administratorsCount(wrapper)).toBe(2);
+      });
+
+      it("shows the count as not set when the user can't read roles", async () => {
+        const wrapper = await mountAtStep(EStepNames.AccessRules, {
+          isNewDepartment: false,
+          department: { ...twoPoolDepartment, id: "dep-9" },
+        });
+        expect(administratorsCount(wrapper)).toBe(4);
+        vi.mocked(usePermissionStore().hasPermission).mockImplementation((resource) => resource !== ResourceType.Roles);
+
+        wrapper.findComponent(AccessRulesStep).vm.$emit("access-rule-deleted");
+        await flushPromises();
+
+        expect(administratorsCount(wrapper)).toBeUndefined();
+      });
+
+      it("keeps the list when a delete fails", async () => {
+        const wrapper = await mountEdit();
+        vi.mocked(accessRuleService.deleteAccessRule).mockRejectedValueOnce(new Error("failed"));
+        const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+        vi.mocked(accessRuleService.getAllAccessRules).mockClear();
+
+        wrapper
+          .findComponent(AdministratorsFieldsStub)
+          .vm.$emit("delete-existing", rule(2, DEPARTMENT_ADMINISTRATOR_ROLE));
+        await flushPromises();
+
+        expect(accessRuleService.getAllAccessRules).not.toHaveBeenCalled();
+        expect(administratorsCount(wrapper)).toBe(4);
+        errorSpy.mockRestore();
+      });
+
+      it("deletes an administrator from the list right away and reloads the counts", async () => {
+        const wrapper = await mountEdit();
+        mockCounts(3, 6);
+
+        wrapper
+          .findComponent(AdministratorsFieldsStub)
+          .vm.$emit("delete-existing", rule(2, DEPARTMENT_ADMINISTRATOR_ROLE));
+        await flushPromises();
+
+        expect(accessRuleService.deleteAccessRule).toHaveBeenCalledWith(2);
+        expect(administratorsCount(wrapper)).toBe(3);
+        expect(wrapper.findComponent(OrgUnitWizardSummaryV3).props("accessRulesCount")).toBe(6);
       });
 
       it("shows the count as not set when a reload fails", async () => {
@@ -430,10 +501,7 @@ describe("DepartmentEditFormV3", () => {
           department: { ...twoPoolDepartment, id: "dep-9" },
         });
         expect(administratorsCount(wrapper)).toBe(4);
-        vi.mocked(accessRuleService.getAccessRulesCount).mockImplementation(async (filterBy) => {
-          if (isAdministratorsQuery(filterBy)) throw new Error("failed");
-          return 7;
-        });
+        vi.mocked(accessRuleService.getAllAccessRules).mockRejectedValue(new Error("failed"));
 
         wrapper.findComponent(AccessRulesStep).vm.$emit("access-rule-deleted");
         await flushPromises();
@@ -488,14 +556,14 @@ describe("DepartmentEditFormV3", () => {
           isNewDepartment: false,
           department: { ...twoPoolDepartment, id: "dep-9" },
         });
-        let answerFirst: (count: number) => void = () => undefined;
-        vi.mocked(accessRuleService.getAccessRulesCount)
-          .mockImplementationOnce(() => new Promise<number>((resolve) => (answerFirst = resolve)))
-          .mockResolvedValueOnce(6);
+        let answerFirst: (rules: AccessRule[]) => void = () => undefined;
+        vi.mocked(accessRuleService.getAllAccessRules)
+          .mockImplementationOnce(() => new Promise<AccessRule[]>((resolve) => (answerFirst = resolve)))
+          .mockResolvedValueOnce(administratorRules(6));
         wrapper.findComponent(AccessRulesStep).vm.$emit("access-rules-created", { succeeded: [{}] });
         wrapper.findComponent(AccessRulesStep).vm.$emit("access-rule-deleted");
         await flushPromises();
-        answerFirst(1);
+        answerFirst(administratorRules(1));
         await flushPromises();
 
         expect(administratorsCount(wrapper)).toBe(6);

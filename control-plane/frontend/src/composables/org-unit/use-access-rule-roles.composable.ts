@@ -6,9 +6,20 @@ import { computed } from "vue";
 import { useRoleStore } from "@/stores/role.store";
 import { usePermissionStore } from "@/stores/permissions.store/index";
 import { rolesService } from "@/services/control-plane/rbac/roles.service/roles.service";
-import { Action, ResourceType, type Role } from "@/swagger-models/authorization-client/index";
+import { Action, PermissionAction, ResourceType, type Role } from "@/swagger-models/authorization-client/index";
 import type { ISelectOption } from "@/models/global.model";
 import { errorMessages } from "@/common/error-message.constant";
+
+export function isOrgUnitAdministratorRole(role: Role, defaultRole: string): boolean {
+  if (role.name === defaultRole) return true;
+  return (
+    role.custom &&
+    role.permissions.some(
+      (permission) =>
+        permission.resourceType === ResourceType.Project && permission.actions.includes(PermissionAction.Update),
+    )
+  );
+}
 
 // Only the roles the signed-in user is allowed to assign, not every role in the system.
 export function useAccessRuleRoles(isOffered: (role: Role) => boolean = () => true) {

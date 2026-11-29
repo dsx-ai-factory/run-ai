@@ -4,7 +4,7 @@
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createPinia, setActivePinia } from "pinia";
-import { useAccessRuleRoles } from "@/composables/org-unit/use-access-rule-roles.composable";
+import { isOrgUnitAdministratorRole, useAccessRuleRoles } from "@/composables/org-unit/use-access-rule-roles.composable";
 import { useRoleStore } from "@/stores/role.store";
 import { usePermissionStore } from "@/stores/permissions.store/index";
 import { rolesService } from "@/services/control-plane/rbac/roles.service/roles.service";
@@ -48,6 +48,20 @@ beforeEach(() => {
   setActivePinia(createPinia());
   vi.restoreAllMocks();
 });
+describe("isOrgUnitAdministratorRole", () => {
+  const withProjectActions = (role: Role, actions: string[]): Role =>
+    ({ ...role, permissions: [{ resourceType: ResourceType.Project, actions }] }) as Role;
+
+  it.each([
+    ["the default administrator role", roles[0], true],
+    ["a custom role that can update projects", withProjectActions(roles[1], ["read", "update"]), true],
+    ["a custom role that only reads projects", withProjectActions(roles[1], ["read"]), false],
+    ["a built-in role that can update projects", withProjectActions({ ...roles[0], name: "Editor" }, ["update"]), false],
+  ])("%s → %s", (_, role, expected) => {
+    expect(isOrgUnitAdministratorRole(role, "Department administrator")).toBe(expected);
+  });
+});
+
 describe("scheduling department administrator role selection", () => {
   it("offers only the roles the caller allows", async () => {
     usePermissionStore().setPermissions([

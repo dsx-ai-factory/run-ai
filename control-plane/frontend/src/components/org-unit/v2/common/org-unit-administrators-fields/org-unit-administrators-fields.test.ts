@@ -12,6 +12,7 @@ import { SubjectAddableMultiSelect } from "@/components/rbac/common/subject-adda
 import { ScopeType, SubjectTypeExtended } from "@/swagger-models/authorization-client";
 import { accessRuleService } from "@/services/control-plane/rbac/access-rule.service/access-rule.service";
 import OrgUnitAdministratorsFields from "./org-unit-administrators-fields.vue";
+import { AccessRuleItem } from "@/components/rbac/access-rule/access-rule-management-modal/access-rule-item";
 
 vi.mock("@/composables/org-unit/use-access-rule-roles.composable", async () => {
   const { ref } = await import("vue");
@@ -45,7 +46,7 @@ const mountFields = () =>
   mount(OrgUnitAdministratorsFields, {
     attachTo: document.body,
     props: { title: "Set the department administrator(s)", tooltip: "Help", defaultRole: "Department administrator" },
-    global: { plugins: [Quasar, createPinia()] },
+    global: { plugins: [Quasar, createPinia()], directives: { permission: {} } },
   });
 
 let wrapper: ReturnType<typeof mountFields>;
@@ -107,16 +108,33 @@ describe("OrgUnitAdministratorsFields", () => {
     expect(wrapper.emitted("update:count")?.at(-1)).toEqual([0]);
   });
 
-  it("counts only administrators with the default role", async () => {
+  it("doesn't count subjects until a role is chosen", async () => {
     await addAdministrator();
     await selectSubjects("ada@run.ai");
     expect(wrapper.emitted("update:count")?.at(-1)).toEqual([1]);
 
-    wrapper.findAllComponents(RunaiSelect)[1].vm.$emit("update:modelValue", { label: "Viewer", value: 3 });
+    wrapper.findAllComponents(RunaiSelect)[1].vm.$emit("update:modelValue", null);
     await flushPromises();
 
     expect(wrapper.emitted("update:count")?.at(-1)).toEqual([0]);
     expect(wrapper.emitted("update:has-unsaved")?.at(-1)).toEqual([true]);
+  });
+
+  it("lists the existing administrators and asks the parent to delete one", async () => {
+    const rule = {
+      id: 11,
+      subjectId: "ada@run.ai",
+      subjectType: "user",
+      roleName: "Department administrator",
+      scopeType: "department",
+    };
+    await wrapper.setProps({ existingAdministrators: [rule] as never });
+
+    const rows = wrapper.findAllComponents(AccessRuleItem);
+    expect(rows).toHaveLength(1);
+    rows[0].vm.$emit("delete-rule");
+
+    expect(wrapper.emitted("delete-existing")?.[0]).toEqual([rule]);
   });
 
   it("reports nothing left to save once it's removed from the page", async () => {
@@ -125,7 +143,7 @@ describe("OrgUnitAdministratorsFields", () => {
     wrapper = mount(OrgUnitAdministratorsFields, {
       attachTo: document.body,
       props: { title: "Admins", tooltip: "Help", defaultRole: "Department administrator", "onUpdate:count": onCount },
-      global: { plugins: [Quasar, createPinia()] },
+      global: { plugins: [Quasar, createPinia()], directives: { permission: {} } },
     });
     await addAdministrator();
     await selectSubjects("ada@run.ai");

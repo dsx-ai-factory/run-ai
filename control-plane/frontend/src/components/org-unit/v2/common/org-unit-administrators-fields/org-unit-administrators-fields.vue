@@ -6,6 +6,21 @@
 <template>
   <div class="org-unit-administrators-fields">
     <runai-section-title flat class="administrator-title" :title="title" :tooltip-text="tooltip" />
+    <template v-if="existingAdministrators.length">
+      <div class="existing-administrators">
+        <access-rule-item
+          v-for="rule in existingAdministrators"
+          :key="rule.id"
+          :access-rule="rule"
+          :display-config="existingDisplayConfig"
+          :page="
+            rule.scopeType === ScopeTypeValues.Project ? EAccessRuleModalPage.Project : EAccessRuleModalPage.Department
+          "
+          @delete-rule="!disable && emit('delete-existing', rule)"
+        />
+      </div>
+      <q-separator />
+    </template>
     <div v-if="administrator" class="administrator-rule">
       <runai-btn
         icon-button
@@ -65,22 +80,24 @@
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
-import { useAccessRuleRoles } from "@/composables/org-unit/use-access-rule-roles.composable";
+import { isOrgUnitAdministratorRole, useAccessRuleRoles } from "@/composables/org-unit/use-access-rule-roles.composable";
 import { useAuthStore } from "@/stores/auth.store/index";
 import { errorMessages } from "@/common/error-message.constant";
 import { accessRuleService } from "@/services/control-plane/rbac/access-rule.service/access-rule.service";
-import type { ScopeType, SubjectType } from "@/swagger-models/authorization-client/index";
-import { SubjectTypeExtended } from "@/swagger-models/authorization-client/index";
+import type { AccessRule, SubjectType } from "@/swagger-models/authorization-client/index";
+import { ScopeType as ScopeTypeValues, SubjectTypeExtended } from "@/swagger-models/authorization-client/index";
+import { AccessRuleItem } from "@/components/rbac/access-rule/access-rule-management-modal/access-rule-item/";
+import { accessRuleUtil } from "@/utils/rbac.util/access-rule.util/access-rule.util";
 import RunaiBtn from "@/components/common/runai-btn/runai-btn.vue";
 import { RunaiSectionTitle } from "@/components/common/runai-section-title/index";
 import { RunaiSelect } from "@/components/common/runai-select/index";
 import { SubjectAddableMultiSelect } from "@/components/rbac/common/subject-addable-multi-select/index";
-import { subjectTypeOptions, subjectTypeOptionsWithSSO } from "@/models/access-rule.model/index";
+import { EAccessRuleModalPage, subjectTypeOptions, subjectTypeOptionsWithSSO } from "@/models/access-rule.model/index";
 import type { ISelectOption } from "@/models/global.model";
 
 export interface IAdministratorsScope {
   scopeId: string;
-  scopeType: typeof ScopeType.Department | typeof ScopeType.Project;
+  scopeType: typeof ScopeTypeValues.Department | typeof ScopeTypeValues.Project;
   clusterId: string;
 }
 
@@ -94,11 +111,18 @@ export interface IProps {
   tooltip: string;
   defaultRole: string;
   disable?: boolean;
+  existingAdministrators?: AccessRule[];
 }
 
-const props = withDefaults(defineProps<IProps>(), { disable: false });
+const props = withDefaults(defineProps<IProps>(), { disable: false, existingAdministrators: () => [] });
 
-const emit = defineEmits<{ "update:count": [count: number]; "update:has-unsaved": [hasUnsaved: boolean] }>();
+const emit = defineEmits<{
+  "update:count": [count: number];
+  "update:has-unsaved": [hasUnsaved: boolean];
+  "delete-existing": [rule: AccessRule];
+}>();
+
+const existingDisplayConfig = accessRuleUtil.getAccessRuleModalDisplayConfig(EAccessRuleModalPage.Department);
 
 const administrator = ref(false);
 const authStore = useAuthStore();
@@ -107,14 +131,13 @@ const subject = ref<ISelectOption | null>(
   subjectOptions.value.find((option) => option.value === SubjectTypeExtended.User) ?? null,
 );
 const subjects = ref<ISelectOption[]>([]);
-// The design offers the default administrator role plus the tenant's custom roles, not the other built-in ones.
 const {
   roleOptions,
   canAssignRoles,
   loadRoles,
   validateRole,
   loading: rolesLoading,
-} = useAccessRuleRoles((role) => role.custom || role.name === props.defaultRole);
+} = useAccessRuleRoles((role) => isOrgUnitAdministratorRole(role, props.defaultRole));
 const role = ref<ISelectOption | null>(null);
 const rolesError = ref("");
 // A retried save skips the subjects whose access rule already exists.
@@ -128,9 +151,9 @@ const unsavedCount = computed(() => {
   return subjects.value.filter((selected) => !completedSubjects.value.has(String(selected.value))).length;
 });
 
-// Counts only what a save would still create with the default role, so a parent can add it to the administrators
-// already saved. A destroyed card creates nothing, so it reports nothing left on its way out.
-const count = computed(() => (role.value?.label === props.defaultRole ? unsavedCount.value : 0));
+// Counts only what a save would still create, so a parent can add it to the administrators already saved.
+// A destroyed card creates nothing, so it reports nothing left on its way out.
+const count = computed(() => (role.value ? unsavedCount.value : 0));
 
 watch(count, (value) => emit("update:count", value), { immediate: true });
 watch(
@@ -215,6 +238,10 @@ defineExpose({ validate, save, reset, hasAdministrator: computed(() => administr
 </script>
 
 <style scoped lang="scss">
+.existing-administrators {
+  padding: var(--space-m) 0;
+}
+
 .administrator-rule {
   position: relative;
   box-shadow: inset 0 0 0 1px var(--border-subtle);
