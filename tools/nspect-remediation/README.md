@@ -26,18 +26,24 @@ decision. No auto-approval or auto-merge is configured.
 
 ## Credentials and configuration
 
-The workflow reuses the repository's existing credentials:
+Configure `NSPECT_PUBLISH_TOKEN` before enabling unattended publishing:
 
-- `GH_TOKEN`: read tracker issues and write the remediation status comment.
-- `NSPECT_PUBLISH_TOKEN`, falling back to `DEVOPS_RUNAI_AUTOTAG_TOKEN`: push
-  branches, create/update PRs, and request team reviews in the code repository.
-  The token must have Contents and Pull requests write access. The existing
-  `GIT_HUB_OSS` token belongs to the legacy organization and cannot push here.
-  An appropriately scoped GitHub App token is preferable to a personal token.
+- `NSPECT_PUBLISH_TOKEN`: Contents and Pull requests write access to the code
+  repository, and Issues read/write access to the private tracker. Use an
+  organization-authorized service credential scoped to these repositories.
+- Optional `NSPECT_TRACKER_TOKEN`: separate tracker Issues read/write credential.
+  When absent, tracker access uses `NSPECT_PUBLISH_TOKEN`, then the existing
+  read-only `GH_TOKEN` for plan-only runs.
 - `NSPECT_GO_READ_TOKEN`: read-only access to private Go dependency repositories,
   needed only for modules with private dependencies. Without it those modules
   may fail validation and are reported for human follow-up; public modules can
   still be remediated.
+
+The live example confirmed that `GIT_HUB_OSS` cannot push here,
+`DEVOPS_RUNAI_AUTOTAG_TOKEN` can push but cannot create PRs, and the existing
+`GH_TOKEN` can read the tracker but cannot comment. They are not silently reused
+as publishing credentials. Publish runs fail before module validation when
+`NSPECT_PUBLISH_TOKEN` is missing. Plan-only runs still work with `GH_TOKEN`.
 
 Organization SSO must authorize the credentials for their repositories. Go
 processes receive dependency-fetch credentials but not the tracker or PR API
@@ -149,4 +155,6 @@ implementation PR body and apply the `nspect-example` label. The test workflow
 then uses the PR's tool against a separate checkout of the default branch and
 publishes the real remediation result using repository credentials. This is
 restricted to same-repository PRs; fork code never receives the credentials.
+It forces one complete publication attempt, then repeats the same input to check
+that the existing PR is reused. The dedicated publisher secret must be configured.
 Removing the label prevents subsequent pushes from repeating the example.
