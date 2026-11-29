@@ -392,18 +392,36 @@ describe("scheduling department table", () => {
       wrapper.unmount();
     }
   });
-  it("clamps demand and immediately corrects the native handle without changing the pool scale", async () => {
+  it("shows demand beyond a finite maximum and caps the result as limits change", async () => {
+    vi.useFakeTimers();
+    const transport = vi
+      .mocked(simulateNodePool)
+      .mockReset()
+      .mockResolvedValue({
+        orgUnits: [
+          {
+            id: "a",
+            demand: { gpu: 8 },
+            fairShare: { gpu: 8 },
+            guaranteed: { gpu: 3 },
+            overQuota: { gpu: 5 },
+            unmet: { gpu: 0 },
+            weightShareInRank: 1,
+          },
+        ],
+      });
+    const currentDraft = {
+      ...draft,
+      mode: ESchedulingMode.Guaranteed,
+      maxAllocation: true,
+      departments: { a: { id: "a", limit: 8 } },
+    };
     const wrapper = mount(Table, {
       props: {
+        poolId: "17",
         rows,
-        draft: {
-          ...draft,
-          mode: ESchedulingMode.Guaranteed,
-          automaticWeights: false,
-          maxAllocation: true,
-          departments: { a: { id: "a", limit: 50 } },
-        },
-        capacity: 64,
+        draft: currentDraft,
+        capacity: 16,
         aggregates: {},
         ranks: ["MediumLow"],
         readonly: false,
@@ -412,28 +430,41 @@ describe("scheduling department table", () => {
       global: {
         plugins: [Quasar, createTestingPinia({ createSpy: vi.fn })],
         directives: { "click-outside": {}, permission: {} },
+        stubs: { QTooltip: { template: "<div><slot /></div>" } },
       },
     });
     try {
-      await wrapper.findComponent(QToggle).vm.$emit("update:modelValue", true);
-      await wrapper.vm.$nextTick();
+      await wrapper.get('[role="switch"]').trigger("click");
+      await vi.advanceTimersByTimeAsync(300);
       const input = wrapper.get('input[type="range"]');
-      await input.setValue("64");
-      expect((input.element as HTMLInputElement).value).toBe("50");
-      expect(input.attributes("max")).toBe("64");
-      await input.setValue("64");
-      expect((input.element as HTMLInputElement).value).toBe("50");
-      await wrapper.setProps({
-        draft: {
-          ...draft,
-          mode: ESchedulingMode.Guaranteed,
-          maxAllocation: true,
-          departments: { a: { id: "a", limit: 12 } },
-        },
-      });
-      expect((input.element as HTMLInputElement).value).toBe("12");
+      const markerPosition = () =>
+        (wrapper.get(".max-allocation-marker").element.parentElement as HTMLElement).style.getPropertyValue(
+          "--max-allocation",
+        );
+      const width = (part: string) => (wrapper.get(part).element as HTMLElement).style.width;
+      expect(markerPosition()).toBe("50%");
+      await input.setValue("12");
+      await vi.advanceTimersByTimeAsync(300);
+      expect(transport.mock.calls.at(-1)?.[1].orgUnits[0].demand?.gpu).toBe(12);
+      expect(width(".allocated")).toBe("50%");
+      expect(width(".unmet")).toBe("25%");
+      expect(wrapper.get(".demand-chip").text()).toBe("12 GPUs");
+      expect(wrapper.text()).toContain("Expected over-quota GPU allocation 5");
+      expect(wrapper.text()).toContain("Unmet GPU demand 4");
+      for (const limit of [4, 0]) {
+        await wrapper.setProps({ draft: { ...currentDraft, departments: { a: { id: "a", limit } } } });
+        expect(markerPosition()).toBe(`${(limit / 16) * 100}%`);
+        expect(width(".allocated")).toBe(`${(limit / 16) * 100}%`);
+        expect(width(".unmet")).toBe(`${((12 - limit) / 16) * 100}%`);
+        expect((input.element as HTMLInputElement).value).toBe("12");
+      }
+      await wrapper.setProps({ draft: { ...currentDraft, departments: { a: { id: "a", limit: -1 } } } });
+      expect(wrapper.find(".max-allocation-marker").exists()).toBe(false);
+      await wrapper.setProps({ draft: { ...currentDraft, maxAllocation: false } });
+      expect(wrapper.find(".max-allocation-marker").exists()).toBe(false);
     } finally {
       wrapper.unmount();
+      vi.useRealTimers();
     }
   });
   it("commits integer demand on change, keeps drag previews local, and preserves demand across modes", async () => {
@@ -485,7 +516,6 @@ describe("scheduling department table", () => {
       const input = wrapper.get('input[type="range"]');
       expect(input.attributes("step")).toBe("1");
       expect(input.attributes("max")).toBe("65");
-      expect(input.attributes("aria-valuemax")).toBe("40");
       expect((input.element as HTMLInputElement).value).toBe("33");
       const chip = wrapper.get(".demand-chip");
       expect(chip.text()).toBe("33 GPUs");
@@ -497,13 +527,13 @@ describe("scheduling department table", () => {
       expect(chip.text()).toBe("1 GPU");
       (input.element as HTMLInputElement).value = "45.7";
       await input.trigger("input");
-      expect((input.element as HTMLInputElement).value).toBe("40");
-      expect(chip.text()).toBe("40 GPUs");
+      expect((input.element as HTMLInputElement).value).toBe("46");
+      expect(chip.text()).toBe("46 GPUs");
       await vi.advanceTimersByTimeAsync(600);
       expect(transport).toHaveBeenCalledTimes(1);
       await input.trigger("change");
       await vi.advanceTimersByTimeAsync(300);
-      expect(transport.mock.calls.at(-1)?.[1].orgUnits[0].demand).toEqual({ gpu: 40 });
+      expect(transport.mock.calls.at(-1)?.[1].orgUnits[0].demand).toEqual({ gpu: 46 });
       // A native keyboard change also commits without requiring a drag/input event.
       (input.element as HTMLInputElement).value = "39";
       await input.trigger("change");
@@ -532,8 +562,8 @@ describe("scheduling department table", () => {
             fairShare: { gpu: 1.4 },
             guaranteed: { gpu: 0.6 },
             overQuota: { gpu: 0.8 },
-            unmet: { gpu: 1.4 },
-            demand: { gpu: 2.8 },
+            unmet: { gpu: 1.1 },
+            demand: { gpu: 2.5 },
             weightShareInRank: 0.12345,
           },
         ],
@@ -567,7 +597,7 @@ describe("scheduling department table", () => {
       expect(wrapper.get(".allocated").text()).toBe("1");
       expect(wrapper.get(".unmet").text()).toBe("2");
       expect(parseFloat((wrapper.get(".allocated").element as HTMLElement).style.width)).toBeCloseTo(28, 8);
-      expect(parseFloat((wrapper.get(".unmet").element as HTMLElement).style.width)).toBeCloseTo(28, 8);
+      expect(parseFloat((wrapper.get(".unmet").element as HTMLElement).style.width)).toBeCloseTo(22, 8);
       const entries = wrapper.findAll(".result-tooltip-description").map((entry) => entry.text());
       expect(entries).toEqual([
         "Guaranteed GPU allocation 0.6",

@@ -231,6 +231,7 @@
                   :tabindex="simulation ? undefined : 0"
                   class="result-bar"
                   :class="{ 'simulation-bar': simulation }"
+                  :style="{ '--max-allocation': maxAllocationPosition(row) }"
                   :aria-busy="simulation && simulationStatus === 'loading'"
                 >
                   <simulation-result-bar
@@ -279,6 +280,11 @@
                       </div>
                     </div>
                   </template>
+                  <span
+                    v-if="simulation && maxAllocationPosition(row)"
+                    class="max-allocation-marker"
+                    aria-hidden="true"
+                  />
                   <input
                     v-if="simulation"
                     @input="previewDemand(row, $event)"
@@ -286,9 +292,8 @@
                     type="range"
                     step="1"
                     min="0"
-                    :max="capacity ?? 0"
+                    :max="maximumDemand"
                     :value="sliderDemand(row)"
-                    :aria-valuemax="maximumDemand(row)"
                     :aria-valuetext="demandText(row)"
                     :disabled="!canView || capacity == null"
                     :aria-label="`Simulated GPU demand for ${row.name}`"
@@ -674,19 +679,16 @@ watch(
   { immediate: true },
 );
 watch(
-  () => [props.capacity, maxAllocation.value, baseline.value, props.draft.departments],
+  () => props.capacity,
   () => {
     if (props.capacity == null) {
       simulation.value = false;
       return;
     }
     for (const values of [demand.value, demandPreview.value])
-      for (const id of Object.keys(values)) {
-        const row = effectiveDepartmentEdit(baseline.value, props.draft.departments, id);
-        values[id] = clampDemand(row, values[id]);
-      }
+      for (const id of Object.keys(values)) values[id] = clampDemand(values[id]);
   },
-  { deep: true, flush: "sync" },
+  { flush: "sync" },
 );
 const visibleDepartmentIds = computed(() => matchingRows.value.flatMap((row) => ("id" in row ? [row.id] : [])));
 const hasVisibleDepartments = computed(() => visibleDepartmentIds.value.length > 0);
@@ -716,12 +718,36 @@ const scenario = computed(() =>
     : undefined,
 );
 const {
-  results: simulationResults,
+  results: serverResults,
   status: simulationStatus,
   message: simulationMessage,
   retry: retrySimulation,
   canRetry: canRetrySimulation,
 } = useNodePoolSimulation(scenario);
+// The API reports demand after applying limits. Keep the slider's full demand for the bar and legend.
+const simulationResults = computed(() => {
+  if (!serverResults.value) return;
+  return Object.fromEntries(
+    Object.entries(serverResults.value).map(([id, result]) => {
+      const row = effectiveDepartmentEdit(baseline.value, props.draft.departments, id);
+      const requested = requestedDemand(id);
+      const limit = maxAllocation.value && row.limit != null && row.limit >= 0 ? row.limit : Infinity;
+      const allocated = Math.min(result.allocated, limit, requested);
+      const guaranteed = Math.min(result.guaranteed, allocated);
+      return [
+        id,
+        {
+          ...result,
+          allocated,
+          guaranteed,
+          demand: requested,
+          unmet: requested - allocated,
+          overQuota: allocated - guaranteed,
+        },
+      ] as const;
+    }),
+  );
+});
 type LegendMarker = "guaranteed" | "over-quota" | "weight" | "maximum" | "unmet" | "demand";
 function resultLegend(row: IDepartmentSchedulingEdit) {
   const entries: { label: string; value: string | number; kind: LegendMarker }[] = [];
@@ -804,23 +830,19 @@ function percentage(row: IDepartmentSchedulingEdit) {
   if (value > 0 && value < 0.1) return "<0.1%";
   return `${formatUtil.roundToDecimal(value, 2)}%`;
 }
-function maximumDemand(row: IDepartmentSchedulingEdit) {
-  const capacity = Number.isFinite(props.capacity) ? Math.max(0, props.capacity ?? 0) : 0;
-  return Math.floor(
-    maxAllocation.value && row.limit != null && row.limit >= 0 ? Math.min(capacity, row.limit) : capacity,
-  );
+function maxAllocationPosition(row: IDepartmentSchedulingEdit) {
+  if (!maxAllocation.value || row.limit == null || row.limit < 0 || !props.capacity) return;
+  return `${Math.min(100, (row.limit / props.capacity) * 100)}%`;
 }
-function clampDemand(row: IDepartmentSchedulingEdit, value: number) {
-  return Math.min(maximumDemand(row), Math.max(0, Number.isFinite(value) ? Math.round(value) : 0));
+const maximumDemand = computed(() => Math.max(0, Math.floor(props.capacity ?? 0)));
+function clampDemand(value: number) {
+  return Math.min(maximumDemand.value, Math.max(0, Number.isFinite(value) ? Math.round(value) : 0));
+}
+function requestedDemand(id: string) {
+  return demandPreview.value[id] ?? demand.value[id] ?? defaultSimulationDemand(props.capacity ?? 0);
 }
 function sliderDemand(row: IDepartmentSchedulingEdit) {
-  return clampDemand(
-    row,
-    demandPreview.value[row.id] ??
-      demand.value[row.id] ??
-      simulationResults.value?.[row.id]?.demand ??
-      defaultSimulationDemand(props.capacity ?? 0),
-  );
+  return clampDemand(requestedDemand(row.id));
 }
 function demandText(row: IDepartmentSchedulingEdit) {
   const value = sliderDemand(row);
@@ -828,13 +850,13 @@ function demandText(row: IDepartmentSchedulingEdit) {
 }
 function previewDemand(row: IDepartmentSchedulingEdit, event: Event) {
   const input = event.target as HTMLInputElement;
-  const value = clampDemand(row, Number(input.value));
+  const value = clampDemand(Number(input.value));
   input.value = String(value);
   demandPreview.value[row.id] = value;
 }
 function setDemand(row: IDepartmentSchedulingEdit, event: Event) {
   const input = event.target as HTMLInputElement;
-  const value = clampDemand(row, Number(input.value));
+  const value = clampDemand(Number(input.value));
   input.value = String(value);
   demand.value[row.id] = value;
   delete demandPreview.value[row.id];
@@ -1331,6 +1353,15 @@ async function quotaContext(row: IDepartmentSchedulingEdit) {
   border-inline: 1px solid var(--text-inverse);
   background: repeating-linear-gradient(to bottom, var(--b-text-main) 0 3px, var(--text-inverse) 3px 6px);
 }
+.max-allocation-marker {
+  position: absolute;
+  inset-block: 0;
+  left: clamp(0px, calc(var(--max-allocation) - 2px), calc(100% - 4px));
+  width: 4px;
+  border-inline: 1px solid var(--text-inverse);
+  pointer-events: none;
+}
+.max-allocation-marker,
 .result-tooltip-line.marker-maximum::before {
   background: repeating-linear-gradient(to bottom, #{$orange-7} 0 3px, var(--text-inverse) 3px 6px);
 }
