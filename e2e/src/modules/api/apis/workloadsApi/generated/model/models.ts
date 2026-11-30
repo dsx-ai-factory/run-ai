@@ -329,7 +329,6 @@ export * from './listApplications200Response';
 export * from './listCategories200Response';
 export * from './listPods200Response';
 export * from './listWorkloadTypes200Response';
-export * from './manifestSnapshotRequest';
 export * from './masterSpec';
 export * from './masterSpecSecurity';
 export * from './masterSpecStorage';
@@ -1014,7 +1013,6 @@ import { ListApplications200Response } from './listApplications200Response';
 import { ListCategories200Response } from './listCategories200Response';
 import { ListPods200Response } from './listPods200Response';
 import { ListWorkloadTypes200Response } from './listWorkloadTypes200Response';
-import { ManifestSnapshotRequest } from './manifestSnapshotRequest';
 import { MasterSpec } from './masterSpec';
 import { MasterSpecSecurity } from './masterSpecSecurity';
 import { MasterSpecStorage } from './masterSpecStorage';
@@ -1738,7 +1736,6 @@ let typeMap: {[index: string]: any} = {
     "ListCategories200Response": ListCategories200Response,
     "ListPods200Response": ListPods200Response,
     "ListWorkloadTypes200Response": ListWorkloadTypes200Response,
-    "ManifestSnapshotRequest": ManifestSnapshotRequest,
     "MasterSpec": MasterSpec,
     "MasterSpecSecurity": MasterSpecSecurity,
     "MasterSpecStorage": MasterSpecStorage,

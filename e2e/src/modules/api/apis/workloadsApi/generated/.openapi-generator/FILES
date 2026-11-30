@@ -352,7 +352,6 @@ model/listApplications200Response.ts
 model/listCategories200Response.ts
 model/listPods200Response.ts
 model/listWorkloadTypes200Response.ts
-model/manifestSnapshotRequest.ts
 model/masterSpec.ts
 model/masterSpecSecurity.ts
 model/masterSpecStorage.ts
