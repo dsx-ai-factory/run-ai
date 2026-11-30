@@ -5,7 +5,10 @@
 import type { DepartmentNodePoolResources } from "@/swagger-models/org-unit-service-client";
 import type { Nodepool } from "@/swagger-models/cluster-service-client/index";
 import { clusterService } from "@/services/control-plane/cluster.service/cluster.service";
-import { orgUnitService } from "@/services/control-plane/org-unit.service/org-unit.service";
+import {
+  departmentSubordinateGpuQuota,
+  orgUnitService,
+} from "@/services/control-plane/org-unit.service/org-unit.service";
 import { filterUtil } from "@/utils/filter.util/filter.util";
 import { metricUtil } from "@/utils/metric.util/index";
 import { MetricsType, type MetricsResponse } from "@/swagger-models/cluster-service-client/index";
@@ -63,14 +66,24 @@ export function schedulingSnapshotTotals(rows: DepartmentNodePoolResources[], ra
     { rawWeightsAvailable },
   );
 }
-export async function loadChildQuotaSum(scope: ISchedulingScope, departmentId: string): Promise<number> {
-  const value = await orgUnitService.getDepartmentSubordinateGpuQuota(departmentId, {
+export async function loadDepartmentQuota(scope: ISchedulingScope, departmentId: string) {
+  const department = await orgUnitService.getDepartment(departmentId);
+  const childQuotaSum = departmentSubordinateGpuQuota(department, {
     nodePoolId: scope.poolId,
     clusterId: scope.clusterId,
     emptyChildrenAsZero: true,
   });
-  if (value == null || !Number.isFinite(value) || value < 0) throw new Error("Project quota totals are unavailable.");
-  return value;
+  if (childQuotaSum == null || !Number.isFinite(childQuotaSum) || childQuotaSum < 0)
+    throw new Error("Project quota totals are unavailable.");
+
+  const status = department.status?.nodePoolQuotaStatuses?.find((entry) => entry.nodePoolId === scope.poolId);
+  const allocation = status?.allocatedNonPreemptible;
+  // The API omits zero-valued GPU counts inside a reported resource allocation.
+  const usage = allocation ? (allocation.gpu ?? 0) : department.children?.length === 0 ? 0 : undefined;
+  return {
+    childQuotaSum,
+    nonPreemptibleUsage: usage != null && Number.isFinite(usage) && usage >= 0 ? usage : undefined,
+  };
 }
 function telemetryResources(response: MetricsResponse): INodePoolSummaryResources {
   const values = metricUtil.mapMeasurementsToMap(response)[MetricsType.TotalGpu];

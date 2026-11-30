@@ -20066,7 +20066,7 @@ paths:
       x-service: workloads
       x-internal: true
       x-test-coverage:
-        - control-plane/workloads/pkg/services_crud/workflow_service_test.go
+        - control-plane/workloads/pkg/services_crud/workflows_service_test.go
       x-authorize:
         resource-type: workflows
         action: create
@@ -20100,7 +20100,7 @@ paths:
       x-service: workloads
       x-internal: true
       x-test-coverage:
-        - control-plane/workloads/pkg/services_crud/workflow_service_test.go
+        - control-plane/workloads/pkg/services_crud/workflows_service_test.go
       x-authorize:
         resource-type: workflows
         action: delete
@@ -20129,7 +20129,7 @@ paths:
       x-service: workloads
       x-internal: true
       x-test-coverage:
-        - control-plane/workloads/pkg/services_crud/workflow_service_test.go
+        - control-plane/workloads/pkg/services_crud/workflows_service_test.go
       x-authorize:
         resource-type: workflows
         action: read
@@ -47889,6 +47889,7 @@ components:
         - nodepools-minimal
         - clusters-minimal
         - users-minimal
+        - workflows
     PermissionAction:
       type: string
       enum:
