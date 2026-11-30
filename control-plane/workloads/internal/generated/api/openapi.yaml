@@ -31357,6 +31357,10 @@ components:
       description: "The relative weight of each routing signal, used only with the\
         \ custom profile. Only the ratios matter; 0 turns a signal off. At least one\
         \ weight must be above 0."
+      example:
+        kvCache: 60
+        prefixCache: 14
+        queue: 8
       nullable: true
       properties:
         queue:
@@ -31399,6 +31403,14 @@ components:
         \ settings can be set only when the workload is created. Requires cluster\
         \ version 3.1.0 or later, with the inference endpoint controller enabled and\
         \ an administrator-enabled Gateway on the cluster."
+      example:
+        profile: balanced
+        weights:
+          kvCache: 60
+          prefixCache: 14
+          queue: 8
+        enabled: false
+        modelServer: vllm
       nullable: true
       properties:
         enabled:
@@ -31579,9 +31591,7 @@ components:
           priorityClass:
             $ref: '#/components/schemas/PriorityClass'
           requestRouting:
-            allOf:
-            - $ref: '#/components/schemas/RequestRouting'
-            x-internal: true
+            $ref: '#/components/schemas/RequestRouting'
           restartPolicy:
             $ref: '#/components/schemas/DistributedInferenceRestartPolicy'
           servingPort:
@@ -31741,12 +31751,12 @@ components:
       example:
         maxReplicas: 1
         initialReplicas: 0
-        scaleToZeroRetentionSeconds: 2542
-        metricThresholdPercentage: 8.928199
+        scaleToZeroRetentionSeconds: 729
+        metricThresholdPercentage: 60.025127
         minReplicas: 0
         activationReplicas: 1
-        scaleDownDelaySeconds: 3348
-        metricThreshold: 2
+        scaleDownDelaySeconds: 1492
+        metricThreshold: 1
         metric: http_requests_total
         initializationTimeoutSeconds: 1
         concurrencyHardLimit: 0
@@ -31868,10 +31878,10 @@ components:
       type: integer
     SupersetServingPort:
       example:
-        container: 1
+        container: 7
         protocol: protocol
         clusterLocalAccessOnly: true
-        port: 1
+        port: 6
         authorizedGroups:
         - authorizedGroups
         - authorizedGroups
@@ -32436,22 +32446,29 @@ components:
         autoscaling:
           maxReplicas: 1
           initialReplicas: 0
-          scaleToZeroRetentionSeconds: 2542
-          metricThresholdPercentage: 8.928199
+          scaleToZeroRetentionSeconds: 729
+          metricThresholdPercentage: 60.025127
           minReplicas: 0
           activationReplicas: 1
-          scaleDownDelaySeconds: 3348
-          metricThreshold: 2
+          scaleDownDelaySeconds: 1492
+          metricThreshold: 1
           metric: http_requests_total
           initializationTimeoutSeconds: 1
           concurrencyHardLimit: 0
         maxReplicas: null
-        requestRouting: ""
+        requestRouting:
+          profile: balanced
+          weights:
+            kvCache: 60
+            prefixCache: 14
+            queue: 8
+          enabled: false
+          modelServer: vllm
         servingPort:
-          container: 1
+          container: 7
           protocol: protocol
           clusterLocalAccessOnly: true
-          port: 1
+          port: 6
           authorizedGroups:
           - authorizedGroups
           - authorizedGroups
@@ -35653,22 +35670,29 @@ components:
           autoscaling:
             maxReplicas: 1
             initialReplicas: 0
-            scaleToZeroRetentionSeconds: 2542
-            metricThresholdPercentage: 8.928199
+            scaleToZeroRetentionSeconds: 729
+            metricThresholdPercentage: 60.025127
             minReplicas: 0
             activationReplicas: 1
-            scaleDownDelaySeconds: 3348
-            metricThreshold: 2
+            scaleDownDelaySeconds: 1492
+            metricThreshold: 1
             metric: http_requests_total
             initializationTimeoutSeconds: 1
             concurrencyHardLimit: 0
           maxReplicas: null
-          requestRouting: ""
+          requestRouting:
+            profile: balanced
+            weights:
+              kvCache: 60
+              prefixCache: 14
+              queue: 8
+            enabled: false
+            modelServer: vllm
           servingPort:
-            container: 1
+            container: 7
             protocol: protocol
             clusterLocalAccessOnly: true
-            port: 1
+            port: 6
             authorizedGroups:
             - authorizedGroups
             - authorizedGroups
@@ -37614,22 +37638,29 @@ components:
             autoscaling:
               maxReplicas: 1
               initialReplicas: 0
-              scaleToZeroRetentionSeconds: 2542
-              metricThresholdPercentage: 8.928199
+              scaleToZeroRetentionSeconds: 729
+              metricThresholdPercentage: 60.025127
               minReplicas: 0
               activationReplicas: 1
-              scaleDownDelaySeconds: 3348
-              metricThreshold: 2
+              scaleDownDelaySeconds: 1492
+              metricThreshold: 1
               metric: http_requests_total
               initializationTimeoutSeconds: 1
               concurrencyHardLimit: 0
             maxReplicas: null
-            requestRouting: ""
+            requestRouting:
+              profile: balanced
+              weights:
+                kvCache: 60
+                prefixCache: 14
+                queue: 8
+              enabled: false
+              modelServer: vllm
             servingPort:
-              container: 1
+              container: 7
               protocol: protocol
               clusterLocalAccessOnly: true
-              port: 1
+              port: 6
               authorizedGroups:
               - authorizedGroups
               - authorizedGroups
@@ -39586,22 +39617,29 @@ components:
               autoscaling:
                 maxReplicas: 1
                 initialReplicas: 0
-                scaleToZeroRetentionSeconds: 2542
-                metricThresholdPercentage: 8.928199
+                scaleToZeroRetentionSeconds: 729
+                metricThresholdPercentage: 60.025127
                 minReplicas: 0
                 activationReplicas: 1
-                scaleDownDelaySeconds: 3348
-                metricThreshold: 2
+                scaleDownDelaySeconds: 1492
+                metricThreshold: 1
                 metric: http_requests_total
                 initializationTimeoutSeconds: 1
                 concurrencyHardLimit: 0
               maxReplicas: null
-              requestRouting: ""
+              requestRouting:
+                profile: balanced
+                weights:
+                  kvCache: 60
+                  prefixCache: 14
+                  queue: 8
+                enabled: false
+                modelServer: vllm
               servingPort:
-                container: 1
+                container: 7
                 protocol: protocol
                 clusterLocalAccessOnly: true
-                port: 1
+                port: 6
                 authorizedGroups:
                 - authorizedGroups
                 - authorizedGroups
@@ -41545,22 +41583,29 @@ components:
               autoscaling:
                 maxReplicas: 1
                 initialReplicas: 0
-                scaleToZeroRetentionSeconds: 2542
-                metricThresholdPercentage: 8.928199
+                scaleToZeroRetentionSeconds: 729
+                metricThresholdPercentage: 60.025127
                 minReplicas: 0
                 activationReplicas: 1
-                scaleDownDelaySeconds: 3348
-                metricThreshold: 2
+                scaleDownDelaySeconds: 1492
+                metricThreshold: 1
                 metric: http_requests_total
                 initializationTimeoutSeconds: 1
                 concurrencyHardLimit: 0
               maxReplicas: null
-              requestRouting: ""
+              requestRouting:
+                profile: balanced
+                weights:
+                  kvCache: 60
+                  prefixCache: 14
+                  queue: 8
+                enabled: false
+                modelServer: vllm
               servingPort:
-                container: 1
+                container: 7
                 protocol: protocol
                 clusterLocalAccessOnly: true
-                port: 1
+                port: 6
                 authorizedGroups:
                 - authorizedGroups
                 - authorizedGroups
@@ -50056,7 +50101,14 @@ components:
         preemptibility: preemptible
         startupPolicy: LeaderCreated
         leader: "{}"
-        requestRouting: ""
+        requestRouting:
+          profile: balanced
+          weights:
+            kvCache: 60
+            prefixCache: 14
+            queue: 8
+          enabled: false
+          modelServer: vllm
         servingPort:
           protocol: http
           port: 8080
@@ -50112,7 +50164,14 @@ components:
           preemptibility: preemptible
           startupPolicy: LeaderCreated
           leader: "{}"
-          requestRouting: ""
+          requestRouting:
+            profile: balanced
+            weights:
+              kvCache: 60
+              prefixCache: 14
+              queue: 8
+            enabled: false
+            modelServer: vllm
           servingPort:
             protocol: http
             port: 8080
@@ -50154,7 +50213,14 @@ components:
           preemptibility: preemptible
           startupPolicy: LeaderCreated
           leader: "{}"
-          requestRouting: ""
+          requestRouting:
+            profile: balanced
+            weights:
+              kvCache: 60
+              prefixCache: 14
+              queue: 8
+            enabled: false
+            modelServer: vllm
           servingPort:
             protocol: http
             port: 8080
@@ -51370,12 +51436,12 @@ components:
         autoscaling:
           maxReplicas: 1
           initialReplicas: 0
-          scaleToZeroRetentionSeconds: 2542
-          metricThresholdPercentage: 8.928199
+          scaleToZeroRetentionSeconds: 729
+          metricThresholdPercentage: 60.025127
           minReplicas: 0
           activationReplicas: 1
-          scaleDownDelaySeconds: 3348
-          metricThreshold: 2
+          scaleDownDelaySeconds: 1492
+          metricThreshold: 1
           metric: http_requests_total
           initializationTimeoutSeconds: 1
           concurrencyHardLimit: 0
@@ -52337,12 +52403,12 @@ components:
           autoscaling:
             maxReplicas: 1
             initialReplicas: 0
-            scaleToZeroRetentionSeconds: 2542
-            metricThresholdPercentage: 8.928199
+            scaleToZeroRetentionSeconds: 729
+            metricThresholdPercentage: 60.025127
             minReplicas: 0
             activationReplicas: 1
-            scaleDownDelaySeconds: 3348
-            metricThreshold: 2
+            scaleDownDelaySeconds: 1492
+            metricThreshold: 1
             metric: http_requests_total
             initializationTimeoutSeconds: 1
             concurrencyHardLimit: 0
@@ -53297,12 +53363,12 @@ components:
           autoscaling:
             maxReplicas: 1
             initialReplicas: 0
-            scaleToZeroRetentionSeconds: 2542
-            metricThresholdPercentage: 8.928199
+            scaleToZeroRetentionSeconds: 729
+            metricThresholdPercentage: 60.025127
             minReplicas: 0
             activationReplicas: 1
-            scaleDownDelaySeconds: 3348
-            metricThreshold: 2
+            scaleDownDelaySeconds: 1492
+            metricThreshold: 1
             metric: http_requests_total
             initializationTimeoutSeconds: 1
             concurrencyHardLimit: 0
@@ -53686,12 +53752,12 @@ components:
           autoscaling:
             maxReplicas: 1
             initialReplicas: 0
-            scaleToZeroRetentionSeconds: 2542
-            metricThresholdPercentage: 8.928199
+            scaleToZeroRetentionSeconds: 729
+            metricThresholdPercentage: 60.025127
             minReplicas: 0
             activationReplicas: 1
-            scaleDownDelaySeconds: 3348
-            metricThreshold: 2
+            scaleDownDelaySeconds: 1492
+            metricThreshold: 1
             metric: http_requests_total
             initializationTimeoutSeconds: 1
             concurrencyHardLimit: 0
@@ -75641,22 +75707,29 @@ components:
           autoscaling:
             maxReplicas: 1
             initialReplicas: 0
-            scaleToZeroRetentionSeconds: 2542
-            metricThresholdPercentage: 8.928199
+            scaleToZeroRetentionSeconds: 729
+            metricThresholdPercentage: 60.025127
             minReplicas: 0
             activationReplicas: 1
-            scaleDownDelaySeconds: 3348
-            metricThreshold: 2
+            scaleDownDelaySeconds: 1492
+            metricThreshold: 1
             metric: http_requests_total
             initializationTimeoutSeconds: 1
             concurrencyHardLimit: 0
           maxReplicas: null
-          requestRouting: ""
+          requestRouting:
+            profile: balanced
+            weights:
+              kvCache: 60
+              prefixCache: 14
+              queue: 8
+            enabled: false
+            modelServer: vllm
           servingPort:
-            container: 1
+            container: 7
             protocol: protocol
             clusterLocalAccessOnly: true
-            port: 1
+            port: 6
             authorizedGroups:
             - authorizedGroups
             - authorizedGroups
@@ -77570,22 +77643,29 @@ components:
           autoscaling:
             maxReplicas: 1
             initialReplicas: 0
-            scaleToZeroRetentionSeconds: 2542
-            metricThresholdPercentage: 8.928199
+            scaleToZeroRetentionSeconds: 729
+            metricThresholdPercentage: 60.025127
             minReplicas: 0
             activationReplicas: 1
-            scaleDownDelaySeconds: 3348
-            metricThreshold: 2
+            scaleDownDelaySeconds: 1492
+            metricThreshold: 1
             metric: http_requests_total
             initializationTimeoutSeconds: 1
             concurrencyHardLimit: 0
           maxReplicas: null
-          requestRouting: ""
+          requestRouting:
+            profile: balanced
+            weights:
+              kvCache: 60
+              prefixCache: 14
+              queue: 8
+            enabled: false
+            modelServer: vllm
           servingPort:
-            container: 1
+            container: 7
             protocol: protocol
             clusterLocalAccessOnly: true
-            port: 1
+            port: 6
             authorizedGroups:
             - authorizedGroups
             - authorizedGroups
@@ -79544,22 +79624,29 @@ components:
             autoscaling:
               maxReplicas: 1
               initialReplicas: 0
-              scaleToZeroRetentionSeconds: 2542
-              metricThresholdPercentage: 8.928199
+              scaleToZeroRetentionSeconds: 729
+              metricThresholdPercentage: 60.025127
               minReplicas: 0
               activationReplicas: 1
-              scaleDownDelaySeconds: 3348
-              metricThreshold: 2
+              scaleDownDelaySeconds: 1492
+              metricThreshold: 1
               metric: http_requests_total
               initializationTimeoutSeconds: 1
               concurrencyHardLimit: 0
             maxReplicas: null
-            requestRouting: ""
+            requestRouting:
+              profile: balanced
+              weights:
+                kvCache: 60
+                prefixCache: 14
+                queue: 8
+              enabled: false
+              modelServer: vllm
             servingPort:
-              container: 1
+              container: 7
               protocol: protocol
               clusterLocalAccessOnly: true
-              port: 1
+              port: 6
               authorizedGroups:
               - authorizedGroups
               - authorizedGroups
@@ -81473,22 +81560,29 @@ components:
             autoscaling:
               maxReplicas: 1
               initialReplicas: 0
-              scaleToZeroRetentionSeconds: 2542
-              metricThresholdPercentage: 8.928199
+              scaleToZeroRetentionSeconds: 729
+              metricThresholdPercentage: 60.025127
               minReplicas: 0
               activationReplicas: 1
-              scaleDownDelaySeconds: 3348
-              metricThreshold: 2
+              scaleDownDelaySeconds: 1492
+              metricThreshold: 1
               metric: http_requests_total
               initializationTimeoutSeconds: 1
               concurrencyHardLimit: 0
             maxReplicas: null
-            requestRouting: ""
+            requestRouting:
+              profile: balanced
+              weights:
+                kvCache: 60
+                prefixCache: 14
+                queue: 8
+              enabled: false
+              modelServer: vllm
             servingPort:
-              container: 1
+              container: 7
               protocol: protocol
               clusterLocalAccessOnly: true
-              port: 1
+              port: 6
               authorizedGroups:
               - authorizedGroups
               - authorizedGroups
@@ -83426,22 +83520,29 @@ components:
             autoscaling:
               maxReplicas: 1
               initialReplicas: 0
-              scaleToZeroRetentionSeconds: 2542
-              metricThresholdPercentage: 8.928199
+              scaleToZeroRetentionSeconds: 729
+              metricThresholdPercentage: 60.025127
               minReplicas: 0
               activationReplicas: 1
-              scaleDownDelaySeconds: 3348
-              metricThreshold: 2
+              scaleDownDelaySeconds: 1492
+              metricThreshold: 1
               metric: http_requests_total
               initializationTimeoutSeconds: 1
               concurrencyHardLimit: 0
             maxReplicas: null
-            requestRouting: ""
+            requestRouting:
+              profile: balanced
+              weights:
+                kvCache: 60
+                prefixCache: 14
+                queue: 8
+              enabled: false
+              modelServer: vllm
             servingPort:
-              container: 1
+              container: 7
               protocol: protocol
               clusterLocalAccessOnly: true
-              port: 1
+              port: 6
               authorizedGroups:
               - authorizedGroups
               - authorizedGroups
@@ -85355,22 +85456,29 @@ components:
             autoscaling:
               maxReplicas: 1
               initialReplicas: 0
-              scaleToZeroRetentionSeconds: 2542
-              metricThresholdPercentage: 8.928199
+              scaleToZeroRetentionSeconds: 729
+              metricThresholdPercentage: 60.025127
               minReplicas: 0
               activationReplicas: 1
-              scaleDownDelaySeconds: 3348
-              metricThreshold: 2
+              scaleDownDelaySeconds: 1492
+              metricThreshold: 1
               metric: http_requests_total
               initializationTimeoutSeconds: 1
               concurrencyHardLimit: 0
             maxReplicas: null
-            requestRouting: ""
+            requestRouting:
+              profile: balanced
+              weights:
+                kvCache: 60
+                prefixCache: 14
+                queue: 8
+              enabled: false
+              modelServer: vllm
             servingPort:
-              container: 1
+              container: 7
               protocol: protocol
               clusterLocalAccessOnly: true
-              port: 1
+              port: 6
               authorizedGroups:
               - authorizedGroups
               - authorizedGroups
@@ -131876,12 +131984,12 @@ components:
         autoscaling:
           maxReplicas: 1
           initialReplicas: 0
-          scaleToZeroRetentionSeconds: 2542
-          metricThresholdPercentage: 8.928199
+          scaleToZeroRetentionSeconds: 729
+          metricThresholdPercentage: 60.025127
           minReplicas: 0
           activationReplicas: 1
-          scaleDownDelaySeconds: 3348
-          metricThreshold: 2
+          scaleDownDelaySeconds: 1492
+          metricThreshold: 1
           metric: http_requests_total
           initializationTimeoutSeconds: 1
           concurrencyHardLimit: 0
@@ -132843,12 +132951,12 @@ components:
           autoscaling:
             maxReplicas: 1
             initialReplicas: 0
-            scaleToZeroRetentionSeconds: 2542
-            metricThresholdPercentage: 8.928199
+            scaleToZeroRetentionSeconds: 729
+            metricThresholdPercentage: 60.025127
             minReplicas: 0
             activationReplicas: 1
-            scaleDownDelaySeconds: 3348
-            metricThreshold: 2
+            scaleDownDelaySeconds: 1492
+            metricThreshold: 1
             metric: http_requests_total
             initializationTimeoutSeconds: 1
             concurrencyHardLimit: 0
@@ -133771,12 +133879,12 @@ components:
           autoscaling:
             maxReplicas: 1
             initialReplicas: 0
-            scaleToZeroRetentionSeconds: 2542
-            metricThresholdPercentage: 8.928199
+            scaleToZeroRetentionSeconds: 729
+            metricThresholdPercentage: 60.025127
             minReplicas: 0
             activationReplicas: 1
-            scaleDownDelaySeconds: 3348
-            metricThreshold: 2
+            scaleDownDelaySeconds: 1492
+            metricThreshold: 1
             metric: http_requests_total
             initializationTimeoutSeconds: 1
             concurrencyHardLimit: 0
@@ -134734,12 +134842,12 @@ components:
           autoscaling:
             maxReplicas: 1
             initialReplicas: 0
-            scaleToZeroRetentionSeconds: 2542
-            metricThresholdPercentage: 8.928199
+            scaleToZeroRetentionSeconds: 729
+            metricThresholdPercentage: 60.025127
             minReplicas: 0
             activationReplicas: 1
-            scaleDownDelaySeconds: 3348
-            metricThreshold: 2
+            scaleDownDelaySeconds: 1492
+            metricThreshold: 1
             metric: http_requests_total
             initializationTimeoutSeconds: 1
             concurrencyHardLimit: 0
@@ -135662,12 +135770,12 @@ components:
           autoscaling:
             maxReplicas: 1
             initialReplicas: 0
-            scaleToZeroRetentionSeconds: 2542
-            metricThresholdPercentage: 8.928199
+            scaleToZeroRetentionSeconds: 729
+            metricThresholdPercentage: 60.025127
             minReplicas: 0
             activationReplicas: 1
-            scaleDownDelaySeconds: 3348
-            metricThreshold: 2
+            scaleDownDelaySeconds: 1492
+            metricThreshold: 1
             metric: http_requests_total
             initializationTimeoutSeconds: 1
             concurrencyHardLimit: 0
@@ -136623,12 +136731,12 @@ components:
             autoscaling:
               maxReplicas: 1
               initialReplicas: 0
-              scaleToZeroRetentionSeconds: 2542
-              metricThresholdPercentage: 8.928199
+              scaleToZeroRetentionSeconds: 729
+              metricThresholdPercentage: 60.025127
               minReplicas: 0
               activationReplicas: 1
-              scaleDownDelaySeconds: 3348
-              metricThreshold: 2
+              scaleDownDelaySeconds: 1492
+              metricThreshold: 1
               metric: http_requests_total
               initializationTimeoutSeconds: 1
               concurrencyHardLimit: 0
@@ -137551,12 +137659,12 @@ components:
             autoscaling:
               maxReplicas: 1
               initialReplicas: 0
-              scaleToZeroRetentionSeconds: 2542
-              metricThresholdPercentage: 8.928199
+              scaleToZeroRetentionSeconds: 729
+              metricThresholdPercentage: 60.025127
               minReplicas: 0
               activationReplicas: 1
-              scaleDownDelaySeconds: 3348
-              metricThreshold: 2
+              scaleDownDelaySeconds: 1492
+              metricThreshold: 1
               metric: http_requests_total
               initializationTimeoutSeconds: 1
               concurrencyHardLimit: 0
@@ -138509,12 +138617,12 @@ components:
             autoscaling:
               maxReplicas: 1
               initialReplicas: 0
-              scaleToZeroRetentionSeconds: 2542
-              metricThresholdPercentage: 8.928199
+              scaleToZeroRetentionSeconds: 729
+              metricThresholdPercentage: 60.025127
               minReplicas: 0
               activationReplicas: 1
-              scaleDownDelaySeconds: 3348
-              metricThreshold: 2
+              scaleDownDelaySeconds: 1492
+              metricThreshold: 1
               metric: http_requests_total
               initializationTimeoutSeconds: 1
               concurrencyHardLimit: 0
@@ -139437,12 +139545,12 @@ components:
             autoscaling:
               maxReplicas: 1
               initialReplicas: 0
-              scaleToZeroRetentionSeconds: 2542
-              metricThresholdPercentage: 8.928199
+              scaleToZeroRetentionSeconds: 729
+              metricThresholdPercentage: 60.025127
               minReplicas: 0
               activationReplicas: 1
-              scaleDownDelaySeconds: 3348
-              metricThreshold: 2
+              scaleDownDelaySeconds: 1492
+              metricThreshold: 1
               metric: http_requests_total
               initializationTimeoutSeconds: 1
               concurrencyHardLimit: 0
@@ -140396,12 +140504,12 @@ components:
           autoscaling:
             maxReplicas: 1
             initialReplicas: 0
-            scaleToZeroRetentionSeconds: 2542
-            metricThresholdPercentage: 8.928199
+            scaleToZeroRetentionSeconds: 729
+            metricThresholdPercentage: 60.025127
             minReplicas: 0
             activationReplicas: 1
-            scaleDownDelaySeconds: 3348
-            metricThreshold: 2
+            scaleDownDelaySeconds: 1492
+            metricThreshold: 1
             metric: http_requests_total
             initializationTimeoutSeconds: 1
             concurrencyHardLimit: 0
@@ -141342,12 +141450,12 @@ components:
           autoscaling:
             maxReplicas: 1
             initialReplicas: 0
-            scaleToZeroRetentionSeconds: 2542
-            metricThresholdPercentage: 8.928199
+            scaleToZeroRetentionSeconds: 729
+            metricThresholdPercentage: 60.025127
             minReplicas: 0
             activationReplicas: 1
-            scaleDownDelaySeconds: 3348
-            metricThreshold: 2
+            scaleDownDelaySeconds: 1492
+            metricThreshold: 1
             metric: http_requests_total
             initializationTimeoutSeconds: 1
             concurrencyHardLimit: 0
@@ -142292,12 +142400,12 @@ components:
           autoscaling:
             maxReplicas: 1
             initialReplicas: 0
-            scaleToZeroRetentionSeconds: 2542
-            metricThresholdPercentage: 8.928199
+            scaleToZeroRetentionSeconds: 729
+            metricThresholdPercentage: 60.025127
             minReplicas: 0
             activationReplicas: 1
-            scaleDownDelaySeconds: 3348
-            metricThreshold: 2
+            scaleDownDelaySeconds: 1492
+            metricThreshold: 1
             metric: http_requests_total
             initializationTimeoutSeconds: 1
             concurrencyHardLimit: 0
@@ -142429,7 +142537,14 @@ components:
         preemptibility: preemptible
         startupPolicy: LeaderCreated
         leader: "{}"
-        requestRouting: ""
+        requestRouting:
+          profile: balanced
+          weights:
+            kvCache: 60
+            prefixCache: 14
+            queue: 8
+          enabled: false
+          modelServer: vllm
         servingPort:
           protocol: http
           port: 8080
@@ -142487,7 +142602,14 @@ components:
           preemptibility: preemptible
           startupPolicy: LeaderCreated
           leader: "{}"
-          requestRouting: ""
+          requestRouting:
+            profile: balanced
+            weights:
+              kvCache: 60
+              prefixCache: 14
+              queue: 8
+            enabled: false
+            modelServer: vllm
           servingPort:
             protocol: http
             port: 8080
@@ -142513,7 +142635,14 @@ components:
           preemptibility: preemptible
           startupPolicy: LeaderCreated
           leader: "{}"
-          requestRouting: ""
+          requestRouting:
+            profile: balanced
+            weights:
+              kvCache: 60
+              prefixCache: 14
+              queue: 8
+            enabled: false
+            modelServer: vllm
           servingPort:
             protocol: http
             port: 8080
@@ -142568,7 +142697,14 @@ components:
           preemptibility: preemptible
           startupPolicy: LeaderCreated
           leader: "{}"
-          requestRouting: ""
+          requestRouting:
+            profile: balanced
+            weights:
+              kvCache: 60
+              prefixCache: 14
+              queue: 8
+            enabled: false
+            modelServer: vllm
           servingPort:
             protocol: http
             port: 8080
@@ -142594,7 +142730,14 @@ components:
           preemptibility: preemptible
           startupPolicy: LeaderCreated
           leader: "{}"
-          requestRouting: ""
+          requestRouting:
+            profile: balanced
+            weights:
+              kvCache: 60
+              prefixCache: 14
+              queue: 8
+            enabled: false
+            modelServer: vllm
           servingPort:
             protocol: http
             port: 8080
@@ -142647,7 +142790,14 @@ components:
             preemptibility: preemptible
             startupPolicy: LeaderCreated
             leader: "{}"
-            requestRouting: ""
+            requestRouting:
+              profile: balanced
+              weights:
+                kvCache: 60
+                prefixCache: 14
+                queue: 8
+              enabled: false
+              modelServer: vllm
             servingPort:
               protocol: http
               port: 8080
@@ -142673,7 +142823,14 @@ components:
             preemptibility: preemptible
             startupPolicy: LeaderCreated
             leader: "{}"
-            requestRouting: ""
+            requestRouting:
+              profile: balanced
+              weights:
+                kvCache: 60
+                prefixCache: 14
+                queue: 8
+              enabled: false
+              modelServer: vllm
             servingPort:
               protocol: http
               port: 8080
@@ -142723,7 +142880,14 @@ components:
             preemptibility: preemptible
             startupPolicy: LeaderCreated
             leader: "{}"
-            requestRouting: ""
+            requestRouting:
+              profile: balanced
+              weights:
+                kvCache: 60
+                prefixCache: 14
+                queue: 8
+              enabled: false
+              modelServer: vllm
             servingPort:
               protocol: http
               port: 8080
@@ -142749,7 +142913,14 @@ components:
             preemptibility: preemptible
             startupPolicy: LeaderCreated
             leader: "{}"
-            requestRouting: ""
+            requestRouting:
+              profile: balanced
+              weights:
+                kvCache: 60
+                prefixCache: 14
+                queue: 8
+              enabled: false
+              modelServer: vllm
             servingPort:
               protocol: http
               port: 8080
@@ -142799,7 +142970,14 @@ components:
           preemptibility: preemptible
           startupPolicy: LeaderCreated
           leader: "{}"
-          requestRouting: ""
+          requestRouting:
+            profile: balanced
+            weights:
+              kvCache: 60
+              prefixCache: 14
+              queue: 8
+            enabled: false
+            modelServer: vllm
           servingPort:
             protocol: http
             port: 8080
@@ -142836,7 +143014,14 @@ components:
           preemptibility: preemptible
           startupPolicy: LeaderCreated
           leader: "{}"
-          requestRouting: ""
+          requestRouting:
+            profile: balanced
+            weights:
+              kvCache: 60
+              prefixCache: 14
+              queue: 8
+            enabled: false
+            modelServer: vllm
           servingPort:
             protocol: http
             port: 8080
@@ -142877,7 +143062,14 @@ components:
           preemptibility: preemptible
           startupPolicy: LeaderCreated
           leader: "{}"
-          requestRouting: ""
+          requestRouting:
+            profile: balanced
+            weights:
+              kvCache: 60
+              prefixCache: 14
+              queue: 8
+            enabled: false
+            modelServer: vllm
           servingPort:
             protocol: http
             port: 8080
@@ -143416,9 +143608,7 @@ components:
           priorityClass:
             $ref: '#/components/schemas/PriorityClass'
           requestRouting:
-            allOf:
-            - $ref: '#/components/schemas/RequestRouting'
-            x-internal: true
+            $ref: '#/components/schemas/RequestRouting'
           restartPolicy:
             $ref: '#/components/schemas/DistributedInferenceRestartPolicy'
           servingPort:
@@ -144639,9 +144829,7 @@ components:
           priorityClass:
             $ref: '#/components/schemas/StringRules'
           requestRouting:
-            allOf:
-            - $ref: '#/components/schemas/RequestRoutingRules'
-            x-internal: true
+            $ref: '#/components/schemas/RequestRoutingRules'
           restartPolicy:
             $ref: '#/components/schemas/DistributedInferenceRestartPolicyRules'
           servingPort:
@@ -153130,12 +153318,12 @@ components:
         autoscaling:
           maxReplicas: 1
           initialReplicas: 0
-          scaleToZeroRetentionSeconds: 2542
-          metricThresholdPercentage: 8.928199
+          scaleToZeroRetentionSeconds: 729
+          metricThresholdPercentage: 60.025127
           minReplicas: 0
           activationReplicas: 1
-          scaleDownDelaySeconds: 3348
-          metricThreshold: 2
+          scaleDownDelaySeconds: 1492
+          metricThreshold: 1
           metric: http_requests_total
           initializationTimeoutSeconds: 1
           concurrencyHardLimit: 0

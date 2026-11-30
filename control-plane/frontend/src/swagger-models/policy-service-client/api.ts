@@ -1576,7 +1576,7 @@ export interface DistributedInferenceCommonDefaultsV2 {
      * @type {RequestRouting}
      * @memberof DistributedInferenceCommonDefaultsV2
      */
-    'requestRouting'?: RequestRouting;
+    'requestRouting'?: RequestRouting | null;
     /**
      * 
      * @type {DistributedInferenceRestartPolicy}
@@ -1643,7 +1643,7 @@ export interface DistributedInferenceCommonDefaultsV2AllOf {
      * @type {RequestRouting}
      * @memberof DistributedInferenceCommonDefaultsV2AllOf
      */
-    'requestRouting'?: RequestRouting;
+    'requestRouting'?: RequestRouting | null;
     /**
      * 
      * @type {DistributedInferenceRestartPolicy}
@@ -1692,7 +1692,7 @@ export interface DistributedInferenceCommonRulesV2 {
      * @type {RequestRoutingRules}
      * @memberof DistributedInferenceCommonRulesV2
      */
-    'requestRouting'?: RequestRoutingRules;
+    'requestRouting'?: RequestRoutingRules | null;
     /**
      * 
      * @type {DistributedInferenceRestartPolicyRules}
@@ -1759,7 +1759,7 @@ export interface DistributedInferenceCommonRulesV2AllOf {
      * @type {RequestRoutingRules}
      * @memberof DistributedInferenceCommonRulesV2AllOf
      */
-    'requestRouting'?: RequestRoutingRules;
+    'requestRouting'?: RequestRoutingRules | null;
     /**
      * 
      * @type {DistributedInferenceRestartPolicyRules}
@@ -1808,7 +1808,7 @@ export interface DistributedInferenceDefaultsV2 {
      * @type {RequestRouting}
      * @memberof DistributedInferenceDefaultsV2
      */
-    'requestRouting'?: RequestRouting;
+    'requestRouting'?: RequestRouting | null;
     /**
      * 
      * @type {DistributedInferenceRestartPolicy}
@@ -2715,7 +2715,7 @@ export interface DistributedInferencePolicyDefaultsAndRulesV2Defaults {
      * @type {RequestRouting}
      * @memberof DistributedInferencePolicyDefaultsAndRulesV2Defaults
      */
-    'requestRouting'?: RequestRouting;
+    'requestRouting'?: RequestRouting | null;
     /**
      * 
      * @type {DistributedInferenceRestartPolicy}
@@ -2794,7 +2794,7 @@ export interface DistributedInferencePolicyDefaultsAndRulesV2Rules {
      * @type {RequestRoutingRules}
      * @memberof DistributedInferencePolicyDefaultsAndRulesV2Rules
      */
-    'requestRouting'?: RequestRoutingRules;
+    'requestRouting'?: RequestRoutingRules | null;
     /**
      * 
      * @type {DistributedInferenceRestartPolicyRules}
@@ -3032,7 +3032,7 @@ export interface DistributedInferenceRulesV2 {
      * @type {RequestRoutingRules}
      * @memberof DistributedInferenceRulesV2
      */
-    'requestRouting'?: RequestRoutingRules;
+    'requestRouting'?: RequestRoutingRules | null;
     /**
      * 
      * @type {DistributedInferenceRestartPolicyRules}
@@ -5245,7 +5245,7 @@ export interface FallbackPolicyDefaultsAndRulesDefaults {
      * @type {RequestRouting}
      * @memberof FallbackPolicyDefaultsAndRulesDefaults
      */
-    'requestRouting'?: RequestRouting;
+    'requestRouting'?: RequestRouting | null;
     /**
      * 
      * @type {string}
@@ -5559,7 +5559,7 @@ export interface FallbackPolicyDefaultsAndRulesRules {
      * @type {RequestRoutingRules}
      * @memberof FallbackPolicyDefaultsAndRulesRules
      */
-    'requestRouting'?: RequestRoutingRules;
+    'requestRouting'?: RequestRoutingRules | null;
     /**
      * 
      * @type {StringRules}
@@ -9774,7 +9774,7 @@ export interface NimServiceDefaults {
      * @type {RequestRouting}
      * @memberof NimServiceDefaults
      */
-    'requestRouting'?: RequestRouting;
+    'requestRouting'?: RequestRouting | null;
     /**
      * 
      * @type {NimServiceDefaultsAllOfSecurity}
@@ -9907,7 +9907,7 @@ export interface NimServiceDefaultsAllOf {
      * @type {RequestRouting}
      * @memberof NimServiceDefaultsAllOf
      */
-    'requestRouting'?: RequestRouting;
+    'requestRouting'?: RequestRouting | null;
     /**
      * 
      * @type {NimServiceDefaultsAllOfSecurity}
@@ -10315,7 +10315,7 @@ export interface NimServicePolicyDefaultsAndRulesDefaults {
      * @type {RequestRouting}
      * @memberof NimServicePolicyDefaultsAndRulesDefaults
      */
-    'requestRouting'?: RequestRouting;
+    'requestRouting'?: RequestRouting | null;
     /**
      * 
      * @type {NimServiceDefaultsAllOfSecurity}
@@ -10448,7 +10448,7 @@ export interface NimServicePolicyDefaultsAndRulesRules {
      * @type {RequestRoutingRules}
      * @memberof NimServicePolicyDefaultsAndRulesRules
      */
-    'requestRouting'?: RequestRoutingRules;
+    'requestRouting'?: RequestRoutingRules | null;
     /**
      * 
      * @type {NimServiceRulesAllOfSecurity}
@@ -10631,7 +10631,7 @@ export interface NimServiceRules {
      * @type {RequestRoutingRules}
      * @memberof NimServiceRules
      */
-    'requestRouting'?: RequestRoutingRules;
+    'requestRouting'?: RequestRoutingRules | null;
     /**
      * 
      * @type {NimServiceRulesAllOfSecurity}
@@ -10764,7 +10764,7 @@ export interface NimServiceRulesAllOf {
      * @type {RequestRoutingRules}
      * @memberof NimServiceRulesAllOf
      */
-    'requestRouting'?: RequestRoutingRules;
+    'requestRouting'?: RequestRoutingRules | null;
     /**
      * 
      * @type {NimServiceRulesAllOfSecurity}
@@ -15571,7 +15571,7 @@ export interface SupersetDefaults {
      * @type {RequestRouting}
      * @memberof SupersetDefaults
      */
-    'requestRouting'?: RequestRouting;
+    'requestRouting'?: RequestRouting | null;
     /**
      * 
      * @type {string}
@@ -16409,7 +16409,7 @@ export interface SupersetRules {
      * @type {RequestRoutingRules}
      * @memberof SupersetRules
      */
-    'requestRouting'?: RequestRoutingRules;
+    'requestRouting'?: RequestRoutingRules | null;
     /**
      * 
      * @type {StringRules}

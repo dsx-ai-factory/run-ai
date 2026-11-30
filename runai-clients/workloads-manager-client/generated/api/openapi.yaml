@@ -6617,9 +6617,7 @@ components:
           replicas:
             $ref: '#/components/schemas/NimServiceReplicas'
           requestRouting:
-            allOf:
-            - $ref: '#/components/schemas/RequestRouting'
-            x-internal: true
+            $ref: '#/components/schemas/RequestRouting'
           security:
             $ref: '#/components/schemas/NimServiceSpec_allOf_security'
           servingPort:
@@ -6630,7 +6628,14 @@ components:
       example:
         image: python:3.8
         imagePullPolicy: Always
-        requestRouting: ""
+        requestRouting:
+          profile: balanced
+          weights:
+            kvCache: 60
+            prefixCache: 14
+            queue: 8
+          enabled: false
+          modelServer: vllm
         servingPort:
           serviceType: ClusterIP
           port: 8000
@@ -6888,7 +6893,14 @@ components:
         spec:
           image: python:3.8
           imagePullPolicy: Always
-          requestRouting: ""
+          requestRouting:
+            profile: balanced
+            weights:
+              kvCache: 60
+              prefixCache: 14
+              queue: 8
+            enabled: false
+            modelServer: vllm
           servingPort:
             serviceType: ClusterIP
             port: 8000
@@ -7501,7 +7513,14 @@ components:
         spec:
           image: python:3.8
           imagePullPolicy: Always
-          requestRouting: ""
+          requestRouting:
+            profile: balanced
+            weights:
+              kvCache: 60
+              prefixCache: 14
+              queue: 8
+            enabled: false
+            modelServer: vllm
           servingPort:
             serviceType: ClusterIP
             port: 8000
@@ -7826,7 +7845,14 @@ components:
         spec:
           image: python:3.8
           imagePullPolicy: Always
-          requestRouting: ""
+          requestRouting:
+            profile: balanced
+            weights:
+              kvCache: 60
+              prefixCache: 14
+              queue: 8
+            enabled: false
+            modelServer: vllm
           servingPort:
             serviceType: ClusterIP
             port: 8000

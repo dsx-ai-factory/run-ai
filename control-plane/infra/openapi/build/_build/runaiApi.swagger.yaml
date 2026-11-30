@@ -20828,6 +20828,32 @@ components:
         - `cacheAffinity`: Keeps requests that share a prompt beginning on the same replica, unless it is overloaded. For long system prompts, RAG and multi-turn chat.
         - `custom`: Set the weights yourself. For experts with measured traffic.
       nullable: true
+    RequestRoutingWeights:
+      description: The relative weight of each routing signal, used only with the custom profile. Only the ratios matter; 0 turns a signal off. At least one weight must be above 0.
+      type: object
+      nullable: true
+      properties:
+        queue:
+          description: Prefer replicas with fewer queued requests.
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 100
+          nullable: true
+        kvCache:
+          description: Prefer replicas with more free KV cache.
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 100
+          nullable: true
+        prefixCache:
+          description: Prefer replicas that already hold the beginning of the prompt.
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 100
+          nullable: true
     RequestRoutingModelServer:
       type: string
       enum:
@@ -20840,6 +20866,22 @@ components:
         - `vllm`: vLLM, in a version that exports vllm:kv_cache_usage_perc. (Default)
         - `sglang`: SGLang, run with --enable-metrics.
       nullable: true
+    RequestRouting:
+      description: 'Load-aware routing for the serving endpoint: the endpoint picker sends each request to a replica chosen by its load and cache state. The settings can be set only when the workload is created. Requires cluster version 3.1.0 or later, with the inference endpoint controller enabled and an administrator-enabled Gateway on the cluster.'
+      type: object
+      nullable: true
+      properties:
+        enabled:
+          description: Turns load-aware routing on.
+          type: boolean
+          default: false
+          nullable: true
+        profile:
+          $ref: '#/components/schemas/RequestRoutingProfile'
+        weights:
+          $ref: '#/components/schemas/RequestRoutingWeights'
+        modelServer:
+          $ref: '#/components/schemas/RequestRoutingModelServer'
     DistributedInferenceRestartPolicy:
       description: |
         Determines the behavior when a pod fails.
@@ -20975,6 +21017,8 @@ components:
               $ref: '#/components/schemas/Preemptibility'
             priorityClass:
               $ref: '#/components/schemas/PriorityClass'
+            requestRouting:
+              $ref: '#/components/schemas/RequestRouting'
             restartPolicy:
               $ref: '#/components/schemas/DistributedInferenceRestartPolicy'
             servingPort:
@@ -22225,6 +22269,8 @@ components:
               $ref: '#/components/schemas/Preemptibility'
             priorityClass:
               $ref: '#/components/schemas/PriorityClass'
+            requestRouting:
+              $ref: '#/components/schemas/RequestRouting'
             restartPolicy:
               $ref: '#/components/schemas/DistributedInferenceRestartPolicy'
             servingPort:
@@ -23374,6 +23420,16 @@ components:
         - $ref: '#/components/schemas/RequestRoutingModelServerOptions'
       nullable: true
       type: object
+    RequestRoutingRules:
+      properties:
+        enabled:
+          $ref: '#/components/schemas/BooleanRules'
+        profile:
+          $ref: '#/components/schemas/RequestRoutingProfileRules'
+        modelServer:
+          $ref: '#/components/schemas/RequestRoutingModelServerRules'
+      nullable: true
+      type: object
     DistributedInferenceRestartPolicyOptions:
       properties:
         options:
@@ -23483,6 +23539,8 @@ components:
               $ref: '#/components/schemas/PreemptibilityRules'
             priorityClass:
               $ref: '#/components/schemas/StringRules'
+            requestRouting:
+              $ref: '#/components/schemas/RequestRoutingRules'
             restartPolicy:
               $ref: '#/components/schemas/DistributedInferenceRestartPolicyRules'
             servingPort:
@@ -25449,6 +25507,8 @@ components:
               $ref: '#/components/schemas/Probes'
             replicas:
               $ref: '#/components/schemas/NimServiceReplicas'
+            requestRouting:
+              $ref: '#/components/schemas/RequestRouting'
             security:
               nullable: true
               properties:
@@ -25661,6 +25721,8 @@ components:
               $ref: '#/components/schemas/ProbesRules'
             replicas:
               $ref: '#/components/schemas/IntegerRules'
+            requestRouting:
+              $ref: '#/components/schemas/RequestRoutingRules'
             security:
               nullable: true
               properties:
@@ -34618,6 +34680,8 @@ components:
               $ref: '#/components/schemas/Probes'
             replicas:
               $ref: '#/components/schemas/NimServiceReplicas'
+            requestRouting:
+              $ref: '#/components/schemas/RequestRouting'
             security:
               nullable: true
               properties:

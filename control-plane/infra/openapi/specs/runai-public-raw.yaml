@@ -39573,9 +39573,7 @@ components:
             priorityClass:
               $ref: '#/components/schemas/PriorityClass'
             requestRouting:
-              allOf:
-                - $ref: '#/components/schemas/RequestRouting'
-              x-internal: true
+              $ref: '#/components/schemas/RequestRouting'
             restartPolicy:
               $ref: '#/components/schemas/DistributedInferenceRestartPolicy'
             servingPort:
@@ -41074,9 +41072,7 @@ components:
             priorityClass:
               $ref: '#/components/schemas/PriorityClass'
             requestRouting:
-              allOf:
-                - $ref: '#/components/schemas/RequestRouting'
-              x-internal: true
+              $ref: '#/components/schemas/RequestRouting'
             restartPolicy:
               $ref: '#/components/schemas/DistributedInferenceRestartPolicy'
             servingPort:
@@ -42415,9 +42411,7 @@ components:
             priorityClass:
               $ref: '#/components/schemas/StringRules'
             requestRouting:
-              allOf:
-                - $ref: '#/components/schemas/RequestRoutingRules'
-              x-internal: true
+              $ref: '#/components/schemas/RequestRoutingRules'
             restartPolicy:
               $ref: '#/components/schemas/DistributedInferenceRestartPolicyRules'
             servingPort:
@@ -44657,9 +44651,7 @@ components:
             replicas:
               $ref: '#/components/schemas/NimServiceReplicas'
             requestRouting:
-              allOf:
-                - $ref: '#/components/schemas/RequestRouting'
-              x-internal: true
+              $ref: '#/components/schemas/RequestRouting'
             security:
               nullable: true
               properties:
@@ -44873,9 +44865,7 @@ components:
             replicas:
               $ref: '#/components/schemas/IntegerRules'
             requestRouting:
-              allOf:
-                - $ref: '#/components/schemas/RequestRoutingRules'
-              x-internal: true
+              $ref: '#/components/schemas/RequestRoutingRules'
             security:
               nullable: true
               properties:
@@ -58705,9 +58695,7 @@ components:
             replicas:
               $ref: '#/components/schemas/NimServiceReplicas'
             requestRouting:
-              allOf:
-                - $ref: '#/components/schemas/RequestRouting'
-              x-internal: true
+              $ref: '#/components/schemas/RequestRouting'
             security:
               nullable: true
               properties:

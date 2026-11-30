@@ -14,9 +14,7 @@ allOf:
     priorityClass:
       $ref: ../../../../../infra/openapi/docs/schemas/workloads_spec/resources/PriorityClass.yaml
     requestRouting:
-      allOf:
-      - $ref: ../../../../../infra/openapi/docs/schemas/workloads_spec/inferences/RequestRouting.yaml
-      x-internal: true
+      $ref: ../../../../../infra/openapi/docs/schemas/workloads_spec/inferences/RequestRouting.yaml
     restartPolicy:
       $ref: ../../../../../infra/openapi/docs/schemas/workloads_spec/distributed_inferences/DistributedInferenceRestartPolicy.yaml
     servingPort:

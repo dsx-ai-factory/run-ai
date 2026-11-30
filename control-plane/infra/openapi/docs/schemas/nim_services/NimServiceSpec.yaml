@@ -86,9 +86,7 @@ allOf:
     replicas:
       $ref: ../workloads_spec/nim_services/NimServiceReplicas.yaml
     requestRouting:
-      allOf:
-      - $ref: ../workloads_spec/inferences/RequestRouting.yaml
-      x-internal: true
+      $ref: ../workloads_spec/inferences/RequestRouting.yaml
     security:
       nullable: true
       properties:

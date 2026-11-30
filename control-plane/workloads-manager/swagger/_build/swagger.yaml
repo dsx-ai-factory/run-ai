@@ -2796,9 +2796,7 @@ components:
             replicas:
               $ref: '#/components/schemas/NimServiceReplicas'
             requestRouting:
-              allOf:
-                - $ref: '#/components/schemas/RequestRouting'
-              x-internal: true
+              $ref: '#/components/schemas/RequestRouting'
             security:
               nullable: true
               properties:

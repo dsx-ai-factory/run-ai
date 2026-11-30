@@ -1150,7 +1150,7 @@ export interface NimServiceSpec {
      * @type {RequestRouting}
      * @memberof NimServiceSpec
      */
-    'requestRouting'?: RequestRouting;
+    'requestRouting'?: RequestRouting | null;
     /**
      * 
      * @type {NimServiceSpecAllOfSecurity}
@@ -1283,7 +1283,7 @@ export interface NimServiceSpecAllOf {
      * @type {RequestRouting}
      * @memberof NimServiceSpecAllOf
      */
-    'requestRouting'?: RequestRouting;
+    'requestRouting'?: RequestRouting | null;
     /**
      * 
      * @type {NimServiceSpecAllOfSecurity}

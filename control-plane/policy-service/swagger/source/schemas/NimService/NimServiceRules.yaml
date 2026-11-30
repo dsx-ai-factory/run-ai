@@ -90,9 +90,7 @@ allOf:
     replicas:
       $ref: ../../../../../infra/openapi/docs/schemas/policy_rules/IntegerRules.yaml
     requestRouting:
-      allOf:
-      - $ref: ../../../../../infra/openapi/docs/schemas/workloads_spec/inferences/RequestRoutingRules.yaml
-      x-internal: true
+      $ref: ../../../../../infra/openapi/docs/schemas/workloads_spec/inferences/RequestRoutingRules.yaml
     security:
       nullable: true
       properties:

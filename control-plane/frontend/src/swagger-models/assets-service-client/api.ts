@@ -3681,7 +3681,7 @@ export interface DistributedInferenceCommonSpec {
      * @type {RequestRouting}
      * @memberof DistributedInferenceCommonSpec
      */
-    'requestRouting'?: RequestRouting;
+    'requestRouting'?: RequestRouting | null;
     /**
      * 
      * @type {DistributedInferenceRestartPolicy}
@@ -3748,7 +3748,7 @@ export interface DistributedInferenceCommonSpecAllOf {
      * @type {RequestRouting}
      * @memberof DistributedInferenceCommonSpecAllOf
      */
-    'requestRouting'?: RequestRouting;
+    'requestRouting'?: RequestRouting | null;
     /**
      * 
      * @type {DistributedInferenceRestartPolicy}
@@ -10552,7 +10552,7 @@ export interface SupersetSpec {
      * @type {RequestRouting}
      * @memberof SupersetSpec
      */
-    'requestRouting'?: RequestRouting;
+    'requestRouting'?: RequestRouting | null;
     /**
      * 
      * @type {string}

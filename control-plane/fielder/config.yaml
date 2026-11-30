@@ -2568,7 +2568,6 @@ fields:
       - spec: inferences/RequestRouting.yaml
         defaults: inferences/RequestRouting.yaml
         rules: inferences/RequestRoutingRules.yaml
-        internal: true
         targets:
           - DinfCommonSpec
           - DinfCommonDefaults

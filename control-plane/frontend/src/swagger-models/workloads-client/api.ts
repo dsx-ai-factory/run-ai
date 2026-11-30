@@ -3185,7 +3185,7 @@ export interface DistributedInferenceCommonDefaultsV2 {
      * @type {RequestRouting}
      * @memberof DistributedInferenceCommonDefaultsV2
      */
-    'requestRouting'?: RequestRouting;
+    'requestRouting'?: RequestRouting | null;
     /**
      * 
      * @type {DistributedInferenceRestartPolicy}
@@ -3252,7 +3252,7 @@ export interface DistributedInferenceCommonRulesV2 {
      * @type {RequestRoutingRules}
      * @memberof DistributedInferenceCommonRulesV2
      */
-    'requestRouting'?: RequestRoutingRules;
+    'requestRouting'?: RequestRoutingRules | null;
     /**
      * 
      * @type {DistributedInferenceRestartPolicyRules}
@@ -3319,7 +3319,7 @@ export interface DistributedInferenceCommonRulesV2AllOf {
      * @type {RequestRoutingRules}
      * @memberof DistributedInferenceCommonRulesV2AllOf
      */
-    'requestRouting'?: RequestRoutingRules;
+    'requestRouting'?: RequestRoutingRules | null;
     /**
      * 
      * @type {DistributedInferenceRestartPolicyRules}
@@ -3368,7 +3368,7 @@ export interface DistributedInferenceCommonSpec {
      * @type {RequestRouting}
      * @memberof DistributedInferenceCommonSpec
      */
-    'requestRouting'?: RequestRouting;
+    'requestRouting'?: RequestRouting | null;
     /**
      * 
      * @type {DistributedInferenceRestartPolicy}
@@ -3435,7 +3435,7 @@ export interface DistributedInferenceCommonSpecAllOf {
      * @type {RequestRouting}
      * @memberof DistributedInferenceCommonSpecAllOf
      */
-    'requestRouting'?: RequestRouting;
+    'requestRouting'?: RequestRouting | null;
     /**
      * 
      * @type {DistributedInferenceRestartPolicy}
@@ -5259,7 +5259,7 @@ export interface DistributedInferenceSpecSpec {
      * @type {RequestRouting}
      * @memberof DistributedInferenceSpecSpec
      */
-    'requestRouting'?: RequestRouting;
+    'requestRouting'?: RequestRouting | null;
     /**
      * 
      * @type {DistributedInferenceRestartPolicy}
@@ -5535,7 +5535,7 @@ export interface DistributedInferenceTemplateSpec {
      * @type {RequestRouting}
      * @memberof DistributedInferenceTemplateSpec
      */
-    'requestRouting'?: RequestRouting;
+    'requestRouting'?: RequestRouting | null;
     /**
      * 
      * @type {DistributedInferenceRestartPolicy}
@@ -16764,7 +16764,7 @@ export interface SupersetDefaults {
      * @type {RequestRouting}
      * @memberof SupersetDefaults
      */
-    'requestRouting'?: RequestRouting;
+    'requestRouting'?: RequestRouting | null;
     /**
      * 
      * @type {string}
@@ -17583,7 +17583,7 @@ export interface SupersetRules {
      * @type {RequestRoutingRules}
      * @memberof SupersetRules
      */
-    'requestRouting'?: RequestRoutingRules;
+    'requestRouting'?: RequestRoutingRules | null;
     /**
      * 
      * @type {StringRules}
@@ -18559,7 +18559,7 @@ export interface SupersetSpec {
      * @type {RequestRouting}
      * @memberof SupersetSpec
      */
-    'requestRouting'?: RequestRouting;
+    'requestRouting'?: RequestRouting | null;
     /**
      * 
      * @type {string}
@@ -21601,7 +21601,7 @@ export interface UnifiedPolicyInfoPerReplicaTypeDefaults {
      * @type {RequestRouting}
      * @memberof UnifiedPolicyInfoPerReplicaTypeDefaults
      */
-    'requestRouting'?: RequestRouting;
+    'requestRouting'?: RequestRouting | null;
     /**
      * 
      * @type {string}
@@ -21915,7 +21915,7 @@ export interface UnifiedPolicyInfoPerReplicaTypeRules {
      * @type {RequestRoutingRules}
      * @memberof UnifiedPolicyInfoPerReplicaTypeRules
      */
-    'requestRouting'?: RequestRoutingRules;
+    'requestRouting'?: RequestRoutingRules | null;
     /**
      * 
      * @type {StringRules}
@@ -22458,7 +22458,7 @@ export interface UnifiedSpecWorker {
      * @type {RequestRouting}
      * @memberof UnifiedSpecWorker
      */
-    'requestRouting'?: RequestRouting;
+    'requestRouting'?: RequestRouting | null;
     /**
      * 
      * @type {string}

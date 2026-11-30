@@ -14,9 +14,7 @@ allOf:
     priorityClass:
       $ref: ../resources/PriorityClass.yaml
     requestRouting:
-      allOf:
-      - $ref: ../inferences/RequestRouting.yaml
-      x-internal: true
+      $ref: ../inferences/RequestRouting.yaml
     restartPolicy:
       $ref: ./DistributedInferenceRestartPolicy.yaml
     servingPort:

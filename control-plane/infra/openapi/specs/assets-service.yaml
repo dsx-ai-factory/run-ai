@@ -8798,9 +8798,7 @@ components:
             priorityClass:
               $ref: '#/components/schemas/PriorityClass'
             requestRouting:
-              allOf:
-                - $ref: '#/components/schemas/RequestRouting'
-              x-internal: true
+              $ref: '#/components/schemas/RequestRouting'
             restartPolicy:
               $ref: '#/components/schemas/DistributedInferenceRestartPolicy'
             servingPort:
