@@ -46,11 +46,13 @@ export interface Props {
   isLastStep: boolean;
   submittingAction?: SubmittingAction;
   readOnly?: boolean;
+  omitEntityWhenSaving?: boolean;
 }
 
 const props = withDefaults(defineProps<Props>(), {
   submittingAction: null,
   readOnly: false,
+  omitEntityWhenSaving: false,
 });
 
 // --- Emits ---
@@ -65,18 +67,16 @@ const showSecondaryButton = computed(() => {
   return props.isFirstStep || !props.isLastStep;
 });
 
-const secondaryLabel = computed(() => {
-  if (props.isFirstStep) {
-    const action = props.isNewEntity ? "Create" : "Save";
-    return `${action} ${props.entityType} & Close`;
-  }
-  return "Close";
+const firstStepAction = computed(() => {
+  if (props.isNewEntity) return `Create ${props.entityType}`;
+  return props.omitEntityWhenSaving ? "Save" : `Save ${props.entityType}`;
 });
+
+const secondaryLabel = computed(() => (props.isFirstStep ? `${firstStepAction.value} & Close` : "Close"));
 
 const primaryLabel = computed(() => {
   if (props.isFirstStep) {
-    const action = props.isNewEntity ? "Create" : "Save";
-    return `${action} ${props.entityType} & Continue`;
+    return `${firstStepAction.value} & Continue`;
   }
 
   if (!props.isLastStep) {

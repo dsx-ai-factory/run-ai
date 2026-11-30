@@ -119,6 +119,7 @@
           :is-first-step="isFirstStep"
           :is-last-step="isLastStep"
           :submitting-action="submittingAction"
+          omit-entity-when-saving
           :read-only="readOnly"
           @close="handleClose"
           @next="handleNext"

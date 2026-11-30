@@ -8,16 +8,29 @@
     <runai-section-title flat class="administrator-title" :title="title" :tooltip-text="tooltip" />
     <template v-if="existingAdministrators.length">
       <div class="existing-administrators">
-        <access-rule-item
+        <card-item
           v-for="rule in existingAdministrators"
           :key="rule.id"
-          :access-rule="rule"
-          :display-config="existingDisplayConfig"
-          :page="
-            rule.scopeType === ScopeTypeValues.Project ? EAccessRuleModalPage.Project : EAccessRuleModalPage.Department
-          "
-          @delete-rule="!disable && emit('delete-existing', rule)"
-        />
+          tight-spacing
+          delete-button-tooltip="Delete administrator"
+          :disabled-delete-button="disable"
+          :permission-config="{ resourceType: ResourceType.AccessRules, action: Action.Delete }"
+          :aid="`existing-administrator-${rule.id}`"
+          @delete="emit('delete-existing', rule)"
+        >
+          <template #summary>
+            <div class="existing-administrator row items-center no-wrap">
+              <runai-ellipsis-text-with-tooltip
+                class="existing-administrator-col text-b-subtitle2"
+                :text="`Role: ${rule.roleName}`"
+              />
+              <runai-ellipsis-text-with-tooltip
+                class="existing-administrator-col text-b-subtitle2"
+                :text="`Subject: ${accessRuleUtil.formatSubject(rule)}`"
+              />
+            </div>
+          </template>
+        </card-item>
       </div>
       <q-separator />
     </template>
@@ -84,20 +97,21 @@ import { isOrgUnitAdministratorRole, useAccessRuleRoles } from "@/composables/or
 import { useAuthStore } from "@/stores/auth.store/index";
 import { errorMessages } from "@/common/error-message.constant";
 import { accessRuleService } from "@/services/control-plane/rbac/access-rule.service/access-rule.service";
-import type { AccessRule, SubjectType } from "@/swagger-models/authorization-client/index";
-import { ScopeType as ScopeTypeValues, SubjectTypeExtended } from "@/swagger-models/authorization-client/index";
-import { AccessRuleItem } from "@/components/rbac/access-rule/access-rule-management-modal/access-rule-item/";
+import type { AccessRule, ScopeType, SubjectType } from "@/swagger-models/authorization-client/index";
+import { Action, ResourceType, SubjectTypeExtended } from "@/swagger-models/authorization-client/index";
+import { CardItem } from "@/components/common/card-item";
+import { RunaiEllipsisTextWithTooltip } from "@/components/common/runai-ellipsis-text-with-tooltip";
 import { accessRuleUtil } from "@/utils/rbac.util/access-rule.util/access-rule.util";
 import RunaiBtn from "@/components/common/runai-btn/runai-btn.vue";
 import { RunaiSectionTitle } from "@/components/common/runai-section-title/index";
 import { RunaiSelect } from "@/components/common/runai-select/index";
 import { SubjectAddableMultiSelect } from "@/components/rbac/common/subject-addable-multi-select/index";
-import { EAccessRuleModalPage, subjectTypeOptions, subjectTypeOptionsWithSSO } from "@/models/access-rule.model/index";
+import { subjectTypeOptions, subjectTypeOptionsWithSSO } from "@/models/access-rule.model/index";
 import type { ISelectOption } from "@/models/global.model";
 
 export interface IAdministratorsScope {
   scopeId: string;
-  scopeType: typeof ScopeTypeValues.Department | typeof ScopeTypeValues.Project;
+  scopeType: typeof ScopeType.Department | typeof ScopeType.Project;
   clusterId: string;
 }
 
@@ -121,8 +135,6 @@ const emit = defineEmits<{
   "update:has-unsaved": [hasUnsaved: boolean];
   "delete-existing": [rule: AccessRule];
 }>();
-
-const existingDisplayConfig = accessRuleUtil.getAccessRuleModalDisplayConfig(EAccessRuleModalPage.Department);
 
 const administrator = ref(false);
 const authStore = useAuthStore();
@@ -240,6 +252,17 @@ defineExpose({ validate, save, reset, hasAdministrator: computed(() => administr
 <style scoped lang="scss">
 .existing-administrators {
   padding: var(--space-m) 0;
+}
+
+.existing-administrator {
+  padding-right: 32px;
+}
+
+.existing-administrator-col {
+  flex: 1 1 0;
+  min-width: 0;
+  margin-top: var(--space-2xs);
+  padding-right: 12px;
 }
 
 .administrator-rule {

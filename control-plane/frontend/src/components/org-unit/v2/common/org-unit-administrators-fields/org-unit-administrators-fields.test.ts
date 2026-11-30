@@ -12,7 +12,7 @@ import { SubjectAddableMultiSelect } from "@/components/rbac/common/subject-adda
 import { ScopeType, SubjectTypeExtended } from "@/swagger-models/authorization-client";
 import { accessRuleService } from "@/services/control-plane/rbac/access-rule.service/access-rule.service";
 import OrgUnitAdministratorsFields from "./org-unit-administrators-fields.vue";
-import { AccessRuleItem } from "@/components/rbac/access-rule/access-rule-management-modal/access-rule-item";
+import { CardItem } from "@/components/common/card-item";
 
 vi.mock("@/composables/org-unit/use-access-rule-roles.composable", async () => {
   const { ref } = await import("vue");
@@ -120,21 +120,30 @@ describe("OrgUnitAdministratorsFields", () => {
     expect(wrapper.emitted("update:has-unsaved")?.at(-1)).toEqual([true]);
   });
 
-  it("lists the existing administrators and asks the parent to delete one", async () => {
+  it("lists the existing administrators as role and subject rows and asks the parent to delete one", async () => {
     const rule = {
       id: 11,
-      subjectId: "ada@run.ai",
-      subjectType: "user",
+      subjectId: "ml-team",
+      subjectType: "group",
       roleName: "Department administrator",
       scopeType: "department",
     };
     await wrapper.setProps({ existingAdministrators: [rule] as never });
 
-    const rows = wrapper.findAllComponents(AccessRuleItem);
+    const rows = wrapper.findAllComponents(CardItem);
     expect(rows).toHaveLength(1);
-    rows[0].vm.$emit("delete-rule");
+    expect(rows[0].text()).toContain("Role: Department administrator");
+    expect(rows[0].text()).toContain("Subject: Group - ml-team");
+    expect(rows[0].props("deleteButtonTooltip")).toBe("Delete administrator");
 
+    rows[0].vm.$emit("delete");
     expect(wrapper.emitted("delete-existing")?.[0]).toEqual([rule]);
+  });
+
+  it("disables deleting existing administrators while disabled", async () => {
+    await wrapper.setProps({ disable: true, existingAdministrators: [{ id: 11, subjectId: "ada" }] as never });
+
+    expect(wrapper.findComponent(CardItem).props("disabledDeleteButton")).toBe(true);
   });
 
   it("reports nothing left to save once it's removed from the page", async () => {

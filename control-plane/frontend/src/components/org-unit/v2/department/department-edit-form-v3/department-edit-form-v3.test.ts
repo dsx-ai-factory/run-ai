@@ -819,6 +819,13 @@ describe("DepartmentEditFormV3", () => {
     });
   });
 
+  it("labels Step 1's save buttons without the entity name, as in the design", async () => {
+    const wrapper = mountForm({ isNewDepartment: false }, { ScopeNameStep: true });
+    await flushPromises();
+
+    expect(wrapper.findComponent(OrgUnitFormFooter).props("omitEntityWhenSaving")).toBe(true);
+  });
+
   it("moves past Step 1 only once the department is saved", async () => {
     const wrapper = mountForm({ isNewDepartment: false }, { ScopeNameStep: true });
     await flushPromises();
