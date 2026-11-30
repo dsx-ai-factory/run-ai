@@ -90,8 +90,36 @@ func TestUpdateClusterInfo(t *testing.T) {
 	client, _ := tenantClient(t)
 	cluster := createCluster(t, client, uniqueName("cluster-info"), "1.0.0")
 
+	transition := time.Now().UTC().Truncate(time.Second)
+	platformType, kubeVersion, ingressClass := "ocp", "v1.30.0", "nginx"
+	operands := map[string]openapi.ClusterReportedStatusOperandsValue{
+		"runai-agent": {Ready: true, LastTransitionTime: &transition},
+	}
+	dependencies := openapi.ClusterDependenciesStatus{
+		Required: map[string]openapi.ClusterDependencyStatus{"prometheus": {Available: true}},
+		Optional: map[string]openapi.ClusterDependencyStatus{"knative": {Available: false}},
+	}
+	status := openapi.ClusterReportedStatus{
+		Conditions: []openapi.ClusterReportedStatusConditionsInner{{
+			Type: "Available", Status: "True", Reason: "AllGood", Message: "all operands ready", LastTransitionTime: transition,
+		}},
+		Operands: &operands,
+		Platform: *openapi.NewNullableClusterReportedStatusPlatform(&openapi.ClusterReportedStatusPlatform{
+			Type:        *openapi.NewNullableString(&platformType),
+			KubeVersion: *openapi.NewNullableString(&kubeVersion),
+		}),
+		Config: *openapi.NewNullableClusterReportedConfig(&openapi.ClusterReportedConfig{
+			IngressClass: *openapi.NewNullableString(&ingressClass),
+		}),
+		Dependencies: &dependencies,
+	}
+
 	resp, err := client.ClustersAPI.UpdateClusterInfo(context.Background(), cluster.Uuid).
-		ClusterInfoSyncRequest(openapi.ClusterInfoSyncRequest{Domain: "synced.example.com", Version: "2.5.0"}).Execute()
+		ClusterInfoSyncRequest(openapi.ClusterInfoSyncRequest{
+			Domain:  "synced.example.com",
+			Version: "2.5.0",
+			Status:  *openapi.NewNullableClusterReportedStatus(&status),
+		}).Execute()
 	require.NoError(t, err)
 	require.Contains(t, []int{http.StatusOK, http.StatusNoContent}, resp.StatusCode)
 
@@ -99,6 +127,20 @@ func TestUpdateClusterInfo(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, "synced.example.com", got.GetDomain())
 	require.Equal(t, "2.5.0", got.GetVersion())
+
+	reported := got.GetStatus()
+	require.Len(t, reported.Conditions, 1)
+	require.Equal(t, "Available", reported.Conditions[0].Type)
+	require.Equal(t, "True", reported.Conditions[0].Status)
+	require.Contains(t, reported.GetOperands(), "runai-agent")
+	require.True(t, reported.GetOperands()["runai-agent"].Ready)
+	require.Equal(t, platformType, reported.Platform.Get().GetType())
+	require.Equal(t, kubeVersion, reported.Platform.Get().GetKubeVersion())
+	require.Equal(t, ingressClass, reported.Config.Get().GetIngressClass())
+	require.Contains(t, reported.Dependencies.Required, "prometheus")
+	require.True(t, reported.Dependencies.Required["prometheus"].Available)
+	require.Contains(t, reported.Dependencies.Optional, "knative")
+	require.False(t, reported.Dependencies.Optional["knative"].Available)
 }
 
 func TestGetClusters(t *testing.T) {
