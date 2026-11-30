@@ -19,8 +19,26 @@ import (
 )
 
 func TestRunaiInitCACanUpdateServingDeployments(t *testing.T) {
-	chart := chartInitCARole(t)
-	assertServingDeploymentUpdate(t, chart.Rules)
+	clusterRole := chartRBACRole(t, "ClusterRole", "runai-init-ca")
+	for _, rule := range clusterRole.Rules {
+		if containsString(rule.Resources, "deployments") && containsString(rule.Verbs, "update") {
+			t.Fatal("ClusterRole runai-init-ca grants deployment update in every namespace")
+		}
+	}
+
+	namespaced := chartRBACRole(t, "Role", "runai-init-ca")
+	if namespaced.Namespace != "runai" {
+		t.Fatalf("Role namespace = %q, want runai", namespaced.Namespace)
+	}
+	assertServingDeploymentUpdate(t, namespaced.Rules)
+
+	binding := chartRoleBinding(t, "runai-init-ca")
+	if binding.Namespace != "runai" || binding.RoleRef.Kind != "Role" || binding.RoleRef.Name != "runai-init-ca" {
+		t.Fatalf("RoleBinding = %#v", binding.RoleRef)
+	}
+	if len(binding.Subjects) != 1 || binding.Subjects[0].Name != "init-ca" || binding.Subjects[0].Namespace != "runai" {
+		t.Fatalf("RoleBinding subjects = %#v", binding.Subjects)
+	}
 
 	scheme := runtime.NewScheme()
 	if err := rbacv1.AddToScheme(scheme); err != nil {
@@ -39,23 +57,42 @@ func TestRunaiInitCACanUpdateServingDeployments(t *testing.T) {
 	}
 }
 
-func chartInitCARole(t *testing.T) rbacv1.ClusterRole {
+func chartRBACRole(t *testing.T, kind, name string) rbacv1.Role {
 	t.Helper()
 	raw, err := os.ReadFile(baseYAMLRelPath)
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, section := range strings.Split(string(raw), "---") {
-		var role rbacv1.ClusterRole
+		var role rbacv1.Role
 		if err := yaml.Unmarshal([]byte(section), &role); err != nil {
 			continue
 		}
-		if role.Name == "runai-init-ca" && len(role.Rules) > 0 {
+		if role.Kind == kind && role.Name == name && len(role.Rules) > 0 {
 			return role
 		}
 	}
-	t.Fatal("ClusterRole runai-init-ca was not found in base.yaml")
-	return rbacv1.ClusterRole{}
+	t.Fatalf("%s %s was not found in base.yaml", kind, name)
+	return rbacv1.Role{}
+}
+
+func chartRoleBinding(t *testing.T, name string) rbacv1.RoleBinding {
+	t.Helper()
+	raw, err := os.ReadFile(baseYAMLRelPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, section := range strings.Split(string(raw), "---") {
+		var binding rbacv1.RoleBinding
+		if err := yaml.Unmarshal([]byte(section), &binding); err != nil {
+			continue
+		}
+		if binding.Kind == "RoleBinding" && binding.Name == name {
+			return binding
+		}
+	}
+	t.Fatalf("RoleBinding %s was not found in base.yaml", name)
+	return rbacv1.RoleBinding{}
 }
 
 func assertServingDeploymentUpdate(t *testing.T, rules []rbacv1.PolicyRule) {
