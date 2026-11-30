@@ -334,21 +334,26 @@
   </section>
 </template>
 <script setup lang="ts">
+import {
+  ESchedulingMode,
+  isSupportedSchedulingMode,
+  getGpuSchedulingFields,
+  type IGpuSchedulingFields,
+} from "@/models/scheduling-mode.model";
 import { EResourceEditorKind } from "@/models/node-pool-scheduling.model";
-import { ENodePoolSchedulingMode as ESchedulingMode, isSupportedSchedulingMode } from "@/models/node-pool.model";
 
 import { NotificationAlertBar, ENotificationBarVariant } from "@/components/common/notification-alert-bar/index";
 import SchedulingResultHover from "./scheduling-result-hover.vue";
-import { SimulationResultBar } from "@/components/node-pools/simulation-result-bar";
-import { SchedulingFilters } from "@/components/node-pools/scheduling-filters";
+import { SimulationResultBar } from "@/components/org-unit/v2/common/simulation-result-bar";
+import { SchedulingFilters } from "@/components/org-unit/v2/common/scheduling-filters";
 import { computed, nextTick, ref, useId, watch } from "vue";
 import { QBtn, Intersection as vIntersection } from "quasar";
 import { RunaiPageActions } from "@/components/common/runai-page-actions/index";
 import { RunaiEllipsisTextWithTooltip } from "@/components/common/runai-ellipsis-text-with-tooltip/index";
 import { RunaiActionButton } from "@/components/common/runai-page-actions/runai-action-button/index";
 import type { IFilterBy } from "@/models/filter.model";
-import { matchesSchedulingFilters } from "@/components/node-pools/scheduling-filters/scheduling-filters.util";
-import { useNodePoolSimulation } from "@/composables/node-pool/use-node-pool-simulation.composable";
+import { matchesSchedulingFilters } from "@/components/org-unit/v2/common/scheduling-filters/scheduling-filters.util";
+import { useNodePoolSimulation } from "@/composables/org-unit/use-node-pool-simulation.composable";
 import { defaultSimulationDemand } from "@/utils/node-pool-scheduling.util/node-pool-simulation.util";
 import { integerSimulationValues } from "@/utils/node-pool-scheduling.util/node-pool-simulation-display.util";
 import { formatUtil } from "@/utils/format.util/format.util";
@@ -358,7 +363,7 @@ import {
   schedulingColumnOrder,
   rankedDepartmentRows,
   previewDepartmentWeightPercentage,
-} from "@/components/node-pools/node-pool-department-table/node-pool-department-table.util";
+} from "@/components/org-unit/v2/common/node-pool-department-table/node-pool-department-table.util";
 import RunaiBtn from "@/components/common/runai-btn/runai-btn.vue";
 import { SchedulingMoveToRankDialog as MoveToRankModal } from "@/components/node-pools/scheduling-move-to-rank-dialog";
 import { ENTITY_PRIORITY_DEFAULT_VALUE } from "@/models/org-unit.model";
@@ -458,10 +463,14 @@ const baseline = computed(() => {
 const selected = ref(new Set<string>());
 const expanded = ref(new Set<string>([ENTITY_PRIORITY_DEFAULT_VALUE]));
 const showMove = ref(false);
-const maxAllocation = computed(() => isSupportedSchedulingMode(props.draft.mode) && !!props.draft.maxAllocation);
-const ranked = computed(
-  () => isSupportedSchedulingMode(props.draft.mode) && !!toSchedulingCapabilities(props.draft).ranks,
+// Before a mode is chosen the table shows weights only.
+const gpuFields = computed<IGpuSchedulingFields>(() =>
+  isSupportedSchedulingMode(props.draft.mode)
+    ? getGpuSchedulingFields(toSchedulingCapabilities(props.draft))
+    : { ...getGpuSchedulingFields({ quota: false, ranks: false, limits: false }), weight: true },
 );
+const maxAllocation = computed(() => gpuFields.value.maxGpuAllocation);
+const ranked = computed(() => gpuFields.value.rank);
 const automatic = computed(() => props.draft.mode === ESchedulingMode.Guaranteed && props.draft.automaticWeights);
 const hasMore = computed(() => props.departmentPages?.nextOffset != null);
 const completeEffectiveRows = computed(() =>
@@ -509,7 +518,7 @@ function updateFilters(value: IFilterBy) {
   if (value.searchTerm !== props.searchTerm) emit("search", value.searchTerm ?? "");
 }
 const panelVisible = computed(() => props.canView && props.settingsOpen);
-const columns = computed(() => departmentTableColumns(props.draft.mode, maxAllocation.value, ranked.value));
+const columns = computed(() => departmentTableColumns(gpuFields.value));
 const simulation = ref(false);
 const settingsPanelId = useId();
 const settingsTrigger = ref<QBtn>();
@@ -558,7 +567,7 @@ const headerTooltips = computed<Record<string, string>>(() => ({
   result:
     "View a visual summary of each department’s resource settings. Turn on Simulate workload demand to see how GPUs would be allocated based on real-time demand.",
 }));
-const order = (name: string) => schedulingColumnOrder(name, props.draft.mode, ranked.value);
+const order = (name: string) => schedulingColumnOrder(name, gpuFields.value);
 const effectiveRows = computed(() => {
   const source = filters.value.advancedFilters?.length ? (props.baselineRows ?? props.rows) : props.rows;
   const visible = new Map(source.map((row) => [row.orgUnitId, row]));

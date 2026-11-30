@@ -2,8 +2,7 @@
  * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
  * SPDX-License-Identifier: Apache-2.0
  */
-import { isSupportedSchedulingMode } from "@/models/node-pool.model";
-import { ENodePoolSchedulingMode as ESchedulingMode } from "@/models/node-pool.model";
+import { ESchedulingMode, isSupportedSchedulingMode } from "@/models/scheduling-mode.model";
 import type { Nodepool, NodepoolUpdateFields } from "@/swagger-models/cluster-service-client/index";
 import type { NodePoolResourcesPatchRequest } from "@/swagger-models/org-unit-service-client/index";
 import { ENTITY_PRIORITY_SELECT_OPTIONS } from "@/models/org-unit.model";

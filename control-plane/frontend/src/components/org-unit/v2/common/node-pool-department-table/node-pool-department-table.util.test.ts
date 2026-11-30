@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 import { describe, expect, it } from "vitest";
-import { previewDepartmentWeightPercentage } from "@/components/node-pools/node-pool-department-table/node-pool-department-table.util";
+import { previewDepartmentWeightPercentage } from "@/components/org-unit/v2/common/node-pool-department-table/node-pool-department-table.util";
 
 describe("unapplied weight percentages", () => {
   it("includes hidden peers and leaves applied weights unchanged", () => {

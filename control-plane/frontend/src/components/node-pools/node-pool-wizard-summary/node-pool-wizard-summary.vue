@@ -46,14 +46,13 @@
   </div>
 </template>
 <script setup lang="ts">
+import { SCHEDULING_MODE_DESCRIPTIONS, getSchedulingMode } from "@/models/scheduling-mode.model";
 import { computed } from "vue";
 import { RunaiTooltip } from "@/components/common/runai-tooltip";
 import { nodePoolUtil } from "@/utils/node-pool.util/node-pool.util";
 import { memoryFormat } from "@/utils/format.util";
 import {
-  getSchedulingMode,
   NETWORK_ACCELERATION_LABELS,
-  SCHEDULING_MODE_DESCRIPTIONS,
   type INodePoolSummaryConfiguration,
   type INodePoolSummaryResources,
 } from "@/models/node-pool.model";

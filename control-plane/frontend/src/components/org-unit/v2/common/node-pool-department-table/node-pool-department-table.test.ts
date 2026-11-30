@@ -2,7 +2,7 @@
  * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
  * SPDX-License-Identifier: Apache-2.0
  */
-import { ENodePoolSchedulingMode as ESchedulingMode } from "@/models/node-pool.model";
+import { ESchedulingMode } from "@/models/scheduling-mode.model";
 import { flushPromises, mount } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createTestingPinia } from "@pinia/testing";
@@ -17,8 +17,8 @@ vi.mock("@/services/control-plane/org-unit.service/org-unit.service", async (imp
   return { ...original, orgUnitService: { ...original.orgUnitService, simulateNodePoolFairShare: vi.fn() } };
 });
 const simulateNodePool = orgUnitService.simulateNodePoolFairShare;
-import Table from "@/components/node-pools/node-pool-department-table/node-pool-department-table.vue";
-import { SchedulingFilters } from "@/components/node-pools/scheduling-filters";
+import Table from "@/components/org-unit/v2/common/node-pool-department-table/node-pool-department-table.vue";
+import { SchedulingFilters } from "@/components/org-unit/v2/common/scheduling-filters";
 import { DepartmentResourceEditor } from "@/components/node-pools/department-resource-editor";
 
 describe("rank group identity after filtering", () => {

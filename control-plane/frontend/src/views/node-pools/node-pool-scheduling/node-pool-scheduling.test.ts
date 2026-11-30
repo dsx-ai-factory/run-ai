@@ -2,6 +2,7 @@
  * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
  * SPDX-License-Identifier: Apache-2.0
  */
+import { PROPORTIONAL_CAPABILITIES } from "@/models/scheduling-mode.model";
 import { mount, flushPromises } from "@vue/test-utils";
 import { createMemoryHistory, createRouter, RouterView } from "vue-router";
 import { createTestingPinia } from "@pinia/testing";
@@ -14,8 +15,8 @@ import { clusterService } from "@/services/control-plane/cluster.service/cluster
 import { orgUnitService } from "@/services/control-plane/org-unit.service/org-unit.service";
 import { nodePoolUtil } from "@/utils/node-pool.util/node-pool.util";
 const { createNodePoolDraft } = nodePoolUtil;
-import { NodePoolDepartmentTable as Table } from "@/components/node-pools/node-pool-department-table";
-import { GUARANTEED_QUOTA_CAPABILITIES, PROPORTIONAL_CAPABILITIES } from "@/models/node-pool.model";
+import { NodePoolDepartmentTable as Table } from "@/components/org-unit/v2/common/node-pool-department-table";
+import { GUARANTEED_QUOTA_CAPABILITIES } from "@/models/node-pool.model";
 import type { Nodepool } from "@/swagger-models/cluster-service-client";
 import { ForbiddenError, NotFoundError } from "@/models/http-response.model";
 import { requestToLeave } from "@/services/infra/router.service/router.service";

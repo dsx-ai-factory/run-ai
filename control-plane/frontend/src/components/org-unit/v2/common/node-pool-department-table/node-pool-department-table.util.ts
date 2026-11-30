@@ -2,33 +2,40 @@
  * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
  * SPDX-License-Identifier: Apache-2.0
  */
+import type { IGpuSchedulingFields } from "@/models/scheduling-mode.model";
 import type { QTableColumn } from "quasar";
-import { ENodePoolSchedulingMode as ESchedulingMode } from "@/models/node-pool.model";
 import { entityPriorityMap } from "@/models/org-unit.model";
 import { weightPercentage, type IDepartmentSchedulingEdit } from "@/models/node-pool-scheduling.model";
 import { completePeerSchedulingTotals } from "@/utils/node-pool-scheduling.util/node-pool-scheduling-totals.util";
 
-export function departmentTableColumns(
-  mode: ESchedulingMode | undefined,
-  maxAllocation: boolean,
-  ranked: boolean,
-): QTableColumn[] {
+export function departmentTableColumns(fields: IGpuSchedulingFields): QTableColumn[] {
   return [
     { name: "selection", label: "", field: "id", align: "left" },
-    ...(mode === ESchedulingMode.Guaranteed
+    ...(fields.guaranteedGpus
       ? [{ name: "quota", label: "Guaranteed GPUs", field: "quota", align: "left" as const }]
       : []),
-    { name: "department", label: ranked ? "Rank" : "Department", field: "name", align: "left" },
-    { name: "weight", label: ranked ? "Weight within rank" : "Weight", field: "weight", align: "left" },
-    ...(maxAllocation ? [{ name: "limit", label: "Max GPU allocation", field: "limit", align: "left" as const }] : []),
+    { name: "department", label: fields.rank ? "Rank" : "Department", field: "name", align: "left" },
+    ...(fields.weight
+      ? [
+          {
+            name: "weight",
+            label: fields.rank ? "Weight within rank" : "Weight",
+            field: "weight",
+            align: "left" as const,
+          },
+        ]
+      : []),
+    ...(fields.maxGpuAllocation
+      ? [{ name: "limit", label: "Max GPU allocation", field: "limit", align: "left" as const }]
+      : []),
     { name: "result", label: "Result", field: "id", align: "left" },
   ];
 }
-export function schedulingColumnOrder(name: string, mode: ESchedulingMode | undefined, ranked: boolean) {
+export function schedulingColumnOrder(name: string, fields: IGpuSchedulingFields) {
   const order = [
-    ...(mode === ESchedulingMode.Guaranteed ? ["quota"] : []),
-    ...(ranked ? ["department"] : []),
-    "weight",
+    ...(fields.guaranteedGpus ? ["quota"] : []),
+    ...(fields.rank ? ["department"] : []),
+    ...(fields.weight ? ["weight"] : []),
     "limit",
   ];
   const index = order.indexOf(name);

@@ -2,7 +2,7 @@
  * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
  * SPDX-License-Identifier: Apache-2.0
  */
-import { ENodePoolSchedulingMode as ESchedulingMode } from "@/models/node-pool.model";
+import { ESchedulingMode } from "@/models/scheduling-mode.model";
 import { BadRequestError, ForbiddenError } from "@/models/http-response.model";
 import { describe, expect, it, vi, afterEach } from "vitest";
 import { effectScope, ref, nextTick } from "vue";
@@ -11,7 +11,7 @@ import {
   mapSimulationResponse,
   defaultSimulationDemand,
 } from "@/utils/node-pool-scheduling.util/node-pool-simulation.util";
-import { useNodePoolSimulation as useSimulation } from "@/composables/node-pool/use-node-pool-simulation.composable";
+import { useNodePoolSimulation as useSimulation } from "@/composables/org-unit/use-node-pool-simulation.composable";
 import { orgUnitService } from "@/services/control-plane/org-unit.service/org-unit.service";
 vi.mock("@/services/control-plane/org-unit.service/org-unit.service", () => ({
   orgUnitService: { simulateNodePoolFairShare: vi.fn() },

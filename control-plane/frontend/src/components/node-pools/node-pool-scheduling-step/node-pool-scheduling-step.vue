@@ -230,13 +230,10 @@
 </template>
 
 <script setup lang="ts">
+import { ESchedulingMode, getSchedulingMode, isSupportedSchedulingMode } from "@/models/scheduling-mode.model";
 import { ENABLE_NON_QUOTA_SCHEDULING_MODES } from "@/constants/node-pool.constants";
 import { useNodePoolTopologySupport } from "@/composables/node-pool/use-node-pool-topology-support.composable";
-import {
-  NODE_POOL_IMMUTABLE_TOOLTIP,
-  getNodePoolWizardSteps,
-  ENodePoolSchedulingMode as ESchedulingMode,
-} from "@/models/node-pool.model";
+import { NODE_POOL_IMMUTABLE_TOOLTIP, getNodePoolWizardSteps } from "@/models/node-pool.model";
 
 import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { buildSchedulingSave } from "@/utils/node-pool-scheduling.util/node-pool-scheduling-save.util";
@@ -249,7 +246,7 @@ import { extractErrorMessages } from "@/utils/error-alert.util";
 import { schedulingDurationToFields } from "@/utils/node-pool-scheduling.util/scheduling-duration.util";
 import NotificationAlertBar from "@/components/common/notification-alert-bar/notification-alert-bar.vue";
 import { ENotificationBarVariant } from "@/components/common/notification-alert-bar/notification-alert-bar.model";
-import { NodePoolDepartmentTable } from "@/components/node-pools/node-pool-department-table";
+import { NodePoolDepartmentTable } from "@/components/org-unit/v2/common/node-pool-department-table";
 import { NodePoolSchedulingSettings } from "@/components/node-pools/node-pool-scheduling-settings";
 import { NodePoolNewDepartmentDialog } from "@/components/node-pools/node-pool-new-department-dialog";
 import { useNodePoolSchedulingDraft } from "@/composables/node-pool/use-node-pool-scheduling-draft.composable";
@@ -272,7 +269,7 @@ import RunaiSectionTitle from "@/components/common/runai-section-title/runai-sec
 import RunaiBtn from "@/components/common/runai-btn/runai-btn.vue";
 import { RunaiSegmentedButton } from "@/components/common/runai-segmented-button";
 import NodePoolWizardSummary from "../node-pool-wizard-summary/node-pool-wizard-summary.vue";
-import { isSupportedSchedulingMode, getSchedulingMode, type INodePoolSummaryResources } from "@/models/node-pool.model";
+import { type INodePoolSummaryResources } from "@/models/node-pool.model";
 import type { Nodepool, SchedulingCapabilitiesNullable } from "@/swagger-models/cluster-service-client";
 
 const props = withDefaults(
