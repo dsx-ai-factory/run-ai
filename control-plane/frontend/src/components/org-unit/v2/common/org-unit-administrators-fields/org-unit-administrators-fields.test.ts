@@ -62,6 +62,12 @@ const addAdministrator = async () => {
   await flushPromises();
 };
 
+const findSelect = (aid: string) => {
+  const select = wrapper.findAllComponents(RunaiSelect).find((candidate) => candidate.vm.$attrs.aid === aid);
+  if (!select) throw new Error(`No select with aid ${aid}`);
+  return select;
+};
+
 const selectSubjects = async (...ids: string[]) => {
   wrapper.findComponent(SubjectAddableMultiSelect).vm.$emit(
     "update:selected-subjects",
@@ -96,7 +102,8 @@ describe("OrgUnitAdministratorsFields", () => {
   it("opens a rule for users with the default role selected", async () => {
     await addAdministrator();
 
-    const [subject, role] = wrapper.findAllComponents(RunaiSelect);
+    const subject = findSelect("administrator-subject-type");
+    const role = findSelect("administrator-role");
     expect(subject.props("modelValue")).toMatchObject({ value: SubjectTypeExtended.User });
     expect(role.props("modelValue")).toMatchObject({ label: "Department administrator", value: 7 });
   });
@@ -144,7 +151,7 @@ describe("OrgUnitAdministratorsFields", () => {
     await selectSubjects("ada@run.ai");
     expect(wrapper.emitted("update:count")?.at(-1)).toEqual([1]);
 
-    wrapper.findAllComponents(RunaiSelect)[1].vm.$emit("update:modelValue", null);
+    findSelect("administrator-role").vm.$emit("update:modelValue", null);
     await flushPromises();
 
     expect(wrapper.emitted("update:count")?.at(-1)).toEqual([0]);
@@ -254,9 +261,10 @@ describe("OrgUnitAdministratorsFields", () => {
 
   it("creates a single rule for all authenticated users", async () => {
     await addAdministrator();
-    wrapper
-      .findAllComponents(RunaiSelect)[0]
-      .vm.$emit("update:modelValue", { label: "All", value: SubjectTypeExtended.AllAuthenticatedUsers });
+    findSelect("administrator-subject-type").vm.$emit("update:modelValue", {
+      label: "All",
+      value: SubjectTypeExtended.AllAuthenticatedUsers,
+    });
     await flushPromises();
 
     expect(wrapper.findComponent(SubjectAddableMultiSelect).exists()).toBe(false);

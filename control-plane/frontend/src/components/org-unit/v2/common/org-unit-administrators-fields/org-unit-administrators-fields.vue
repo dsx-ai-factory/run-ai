@@ -38,7 +38,7 @@
       <runai-btn
         icon-button
         aid="remove-administrator"
-        icon="ph-bold ph-x"
+        :icon="closeIcon"
         size="sm"
         tooltip="Remove administrator"
         class="remove-administrator"
@@ -53,6 +53,7 @@
         hide-bottom-space
         label="Subject"
         class="subject-select"
+        aid="administrator-subject-type"
         :disable="disable"
         @update:model-value="onSubjectTypeChange"
       />
@@ -72,6 +73,7 @@
         :disable="disable || !canAssignRoles || rolesLoading || !!rolesError"
         label="Role"
         class="role-select"
+        aid="administrator-role"
       />
       <p v-if="rolesError" role="alert" class="text-negative">
         {{ rolesError }} <runai-btn aid="retry-administrator-roles" flat label="Retry" @click="loadRoleOptions" />
@@ -84,7 +86,7 @@
       v-else
       flat
       color="primary"
-      icon="ph-bold ph-plus"
+      :icon="addIcon"
       label="Administrator"
       class="add-administrator"
       aid="add-administrator"
@@ -113,6 +115,7 @@ import { RunaiSelect } from "@/components/common/runai-select/index";
 import { SubjectAddableMultiSelect } from "@/components/rbac/common/subject-addable-multi-select/index";
 import { subjectTypeOptions, subjectTypeOptionsWithSSO } from "@/models/access-rule.model/index";
 import type { ISelectOption } from "@/models/global.model";
+import { runaiIcons, toQuasarIconName } from "@/plugins/runai-icons.catalog";
 
 export interface IAdministratorsScope {
   scopeId: string;
@@ -125,7 +128,7 @@ export interface IAdministratorsValidation {
   message?: string;
 }
 
-export interface IProps {
+export interface Props {
   title: string;
   tooltip: string;
   defaultRole: string;
@@ -133,7 +136,7 @@ export interface IProps {
   existingAdministrators?: AccessRule[];
 }
 
-const props = withDefaults(defineProps<IProps>(), { disable: false, existingAdministrators: () => [] });
+const props = withDefaults(defineProps<Props>(), { disable: false, existingAdministrators: () => [] });
 
 const emit = defineEmits<{
   "update:count": [count: number];
@@ -141,6 +144,8 @@ const emit = defineEmits<{
   "delete-existing": [rule: AccessRule];
 }>();
 
+const addIcon = toQuasarIconName(runaiIcons.action.add);
+const closeIcon = toQuasarIconName(runaiIcons.action.close);
 const administrator = ref(false);
 const authStore = useAuthStore();
 const subjectOptions = computed(() => (authStore.isSSO ? subjectTypeOptionsWithSSO : subjectTypeOptions));
@@ -315,6 +320,10 @@ defineExpose({ validate, save, reset, hasPendingAdministrators: computed(() => u
     width: 90%;
   }
 
+  .subject-select + .role-select {
+    margin-block-start: var(--space-2xl);
+  }
+
   // runai-btn renders more than one root node, so scoped classes don't reach its button.
   :deep(.remove-administrator) {
     position: absolute;
@@ -335,9 +344,9 @@ defineExpose({ validate, save, reset, hasPendingAdministrators: computed(() => u
   padding: 0 var(--space-s);
 
   .q-icon {
-    width: 20px;
-    height: 20px;
-    font-size: 20px;
+    width: var(--icon-size-default);
+    height: var(--icon-size-default);
+    font-size: var(--icon-size-default);
     margin-right: var(--space-s);
   }
 }
