@@ -248,6 +248,9 @@
           "404": {
             "$ref": "#/components/responses/404NotFound"
           },
+          "409": {
+            "$ref": "#/components/responses/409Conflict"
+          },
           "500": {
             "$ref": "#/components/responses/500InternalServerError"
           },

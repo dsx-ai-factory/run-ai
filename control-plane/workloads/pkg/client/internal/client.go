@@ -220,6 +220,21 @@ func (wc *WorkloadsClient) CreateWorkloadActions(ctx context.Context, actions op
 	return openapi.NewError(http.StatusServiceUnavailable, fmt.Sprintf("failed to request workloads service to create workload actions: %v", err))
 }
 
+func (wc *WorkloadsClient) SaveManifestSnapshot(ctx context.Context, workloadId string, updateCount int64, snapshot openapi.ManifestSnapshotRequest) *openapi.Error {
+	request := wc.ApiClient.WorkloadsAPI.InternalSaveManifestSnapshot(ctx, workloadId, updateCount).ManifestSnapshotRequest(snapshot)
+	response, err := request.Execute()
+	if response != nil {
+		defer response.Body.Close()
+		if response.StatusCode == http.StatusNoContent && err == nil {
+			return nil
+		}
+		if response.StatusCode == http.StatusConflict {
+			return openapi.NewError(http.StatusConflict, "A different snapshot already exists for this workload and update count")
+		}
+	}
+	return openapi.NewError(http.StatusServiceUnavailable, "Workloads-service could not confirm the manifest snapshot was saved")
+}
+
 func (wc *WorkloadsClient) PatchWorkload(ctx context.Context, workloadId string, fields openapi.WorkloadPatchFields) *openapi.Error {
 	request := wc.ApiClient.WorkloadsAPI.InternalPatchWorkloadPhase(ctx, workloadId)
 

@@ -13,10 +13,11 @@ import (
 )
 
 const (
-	WorkloadV2SnapshotsTableName      = "workloads_v2_snapshots"
-	WorkloadV2SnapshotsColumnTenantId = "tenant_id"
-	WorkloadV2SnapshotsColumnId       = "id"
-	WorkloadV2SnapshotsColumnType     = "workload_type"
+	WorkloadV2SnapshotsTableName         = "workloads_v2_snapshots"
+	WorkloadV2SnapshotsColumnTenantId    = "tenant_id"
+	WorkloadV2SnapshotsColumnId          = "id"
+	WorkloadV2SnapshotsColumnUpdateCount = "update_count"
+	WorkloadV2SnapshotsColumnType        = "workload_type"
 )
 
 type WorkloadV2Snapshot struct {

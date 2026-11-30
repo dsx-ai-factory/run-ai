@@ -30,7 +30,7 @@ func nativeSnapshotOnConflict(additionalColumns ...string) clause.OnConflict {
 	columns := []string{
 		"created_at", "created_by", "updated_at", "updated_by", "tenant_id", "cluster_id",
 		"department_id", "project_id", "workload_type", "requested_name", "name", "namespace",
-		"spec", "assets_mapping", "update_count",
+		"spec", "assets_mapping", models_crud.WorkloadV2SnapshotsColumnUpdateCount,
 	}
 	return clause.OnConflict{
 		Columns:     []clause.Column{{Name: models_crud.WorkloadV2SnapshotsColumnId}},

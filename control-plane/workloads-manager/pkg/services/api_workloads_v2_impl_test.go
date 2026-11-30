@@ -42,6 +42,7 @@ import (
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/common/cluster-capabilities/checker"
 	checkerClusterClient "github.com/dsx-ai-factory/run-ai/runai-cluster/common/cluster-capabilities/clients/cluster"
 	cache "github.com/dsx-ai-factory/run-ai/runai-common-packages/cache/v2"
+	"github.com/dsx-ai-factory/run-ai/runai-common-packages/runaidb"
 	kartav1alpha1 "github.com/run-ai/karta/pkg/api/runai/v1alpha1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 )
@@ -127,6 +128,16 @@ var defaultPrioritiesAndCategories = workloadsApi.GetAvailablePrioritiesAndCateg
 		{Name: "inference"},
 		{Name: "default-category"},
 	},
+}
+
+type manifestSnapshotTestClient struct {
+	*workloads.SimpleMock
+	save func(context.Context, string, int64, workloadsApi.ManifestSnapshotRequest) *workloadsApi.Error
+}
+
+func (c *manifestSnapshotTestClient) SaveManifestSnapshot(ctx context.Context, id string, count int64, request workloadsApi.ManifestSnapshotRequest) *workloadsApi.Error {
+	Expect(c.save).NotTo(BeNil(), "unexpected call to save a manifest snapshot")
+	return c.save(ctx, id, count, request)
 }
 
 type PriorityPreemptCombo struct {
@@ -261,6 +272,149 @@ var _ = Describe("WorkloadsV2Impl", func() {
 		cleanTables()
 	})
 
+	Context("archiving the outgoing public YAML configuration", func() {
+		var ctx context.Context
+		var id string
+		var previous *models.WorkloadsQueueRecord
+		var archive *manifestSnapshotTestClient
+		var update api.WorkloadV2UpdateRequest
+
+		current := func() *models.WorkloadsQueueRecord {
+			row, err := dao.DbGetWorkload(ctx, id, nil)
+			Expect(err).To(BeNil())
+			return row
+		}
+
+		BeforeEach(func() {
+			ctx = setContext(randoms.TenantIdStr, adminUser, nil)
+			id, _ = createWorkloadForTest(router, randoms, &api.WorkloadV2CreateRequest{
+				Metadata: api.WorkloadV2MetadataCreateParams{
+					Name: "archive-test", ProjectId: randoms.ProjectIdStr,
+					Priority: convutils.Ref("high"), Category: convutils.Ref("train"),
+				},
+				Manifest: sampleManifest,
+			})
+			// The archive must keep plugin fields written by another manager version
+			// and numbers too large for a float64 to represent.
+			_, err := runaidb.DB().Exec("ALTER SEQUENCE workloads_queue_sequence RESTART WITH 120")
+			Expect(err).NotTo(HaveOccurred())
+			_, err = runaidb.DB().Exec(`UPDATE workloads_queue SET configuration =
+				configuration || '{"extraPlugin":{"value":9007199254740993}}'::jsonb WHERE id = ?`, id)
+			Expect(err).NotTo(HaveOccurred())
+			previous = current()
+			Expect(previous.UpdateCount).To(Equal(int64(120)))
+			_, err = runaidb.DB().Exec("ALTER SEQUENCE workloads_queue_sequence RESTART WITH 130")
+			Expect(err).NotTo(HaveOccurred())
+
+			sampleManifest["spec"].(map[string]interface{})["replicas"] = 3
+			update = api.WorkloadV2UpdateRequest{Manifest: sampleManifest}
+			archive = &manifestSnapshotTestClient{SimpleMock: defaultWorkloadsMock}
+			workloads.SetMock(archive)
+		})
+
+		It("archives 120 with the same key and payload after a lost acknowledgment, then replaces it with 130", func() {
+			var first *workloadsApi.ManifestSnapshotRequest
+			calls := 0
+			archive.save = func(callCtx context.Context, workloadID string, count int64, snapshot workloadsApi.ManifestSnapshotRequest) *workloadsApi.Error {
+				calls++
+				_, bounded := callCtx.Deadline()
+				Expect(bounded).To(BeTrue())
+				Expect(workloadID).To(Equal(id))
+				Expect(count).To(Equal(int64(120)))
+				Expect(current().UpdateCount).To(Equal(count))
+				Expect(snapshot.ProjectId).To(Equal(previous.ProjectId))
+				Expect(snapshot.RawManifest).To(MatchJSON(gojsonq.ToBytes(previous.RawManifest)))
+				Expect(snapshot.EffectiveManifest).To(MatchJSON(gojsonq.ToBytes(previous.EffectiveManifest)))
+				Expect(snapshot.Configuration).To(HaveValue(ContainSubstring("9007199254740993")))
+				if calls == 1 {
+					first = &snapshot
+					return workloadsApi.NewError(http.StatusServiceUnavailable, "snapshot acknowledgment lost")
+				}
+				Expect(snapshot).To(Equal(*first))
+				return nil
+			}
+
+			Expect(tryToUpdateWorkloadForTest(router, randoms, id, &update).Code).To(Equal(http.StatusServiceUnavailable))
+			Expect(current().UpdateCount).To(Equal(int64(120)))
+			Expect(current().RawManifest).To(Equal(previous.RawManifest))
+			updateWorkloadForTest(router, randoms, id, &update)
+			Expect(calls).To(Equal(2))
+			Expect(current().UpdateCount).To(Equal(int64(130)))
+			Expect(current().RawManifest["spec"]).To(HaveKeyWithValue("replicas", json.Number("3")))
+		})
+
+		It("leaves 120 available to the agent when workloads-service cannot save the archive", func() {
+			archive.save = func(context.Context, string, int64, workloadsApi.ManifestSnapshotRequest) *workloadsApi.Error {
+				return workloadsApi.NewError(http.StatusServiceUnavailable, "database unavailable")
+			}
+			Expect(tryToUpdateWorkloadForTest(router, randoms, id, &update).Code).To(Equal(http.StatusServiceUnavailable))
+			Expect(current().UpdateCount).To(Equal(int64(120)))
+			Expect(current().EffectiveManifest).To(Equal(previous.EffectiveManifest))
+		})
+
+		It("rejects the first PUT if a competing PUT already replaced the archived count", func() {
+			calls := 0
+			archive.save = func(_ context.Context, workloadID string, count int64, _ workloadsApi.ManifestSnapshotRequest) *workloadsApi.Error {
+				calls++
+				Expect(count).To(Equal(int64(120)))
+				if calls == 1 {
+					// Hold the first PUT at the service boundary until the second PUT commits.
+					var winner map[string]interface{}
+					Expect(json.Unmarshal([]byte(sampleManifestSpec), &winner)).To(Succeed())
+					winner["spec"].(map[string]interface{})["replicas"] = 4
+					updateWorkloadForTest(router, randoms, workloadID, &api.WorkloadV2UpdateRequest{Manifest: winner})
+				}
+				return nil
+			}
+			Expect(tryToUpdateWorkloadForTest(router, randoms, id, &update).Code).To(Equal(http.StatusConflict))
+			Expect(calls).To(Equal(2))
+			Expect(current().UpdateCount).To(Equal(int64(130)))
+			Expect(current().RawManifest["spec"]).To(HaveKeyWithValue("replicas", json.Number("4")))
+		})
+
+		It("preserves a delete that commits during archiving and rejects a later PUT before archiving", func() {
+			calls := 0
+			archive.save = func(_ context.Context, workloadID string, _ int64, _ workloadsApi.ManifestSnapshotRequest) *workloadsApi.Error {
+				calls++
+				deleteWorkloadForTest(router, randoms, workloadID)
+				return nil
+			}
+			Expect(tryToUpdateWorkloadForTest(router, randoms, id, &update).Code).To(Equal(http.StatusConflict))
+			Expect(tryToUpdateWorkloadForTest(router, randoms, id, &update).Code).To(Equal(http.StatusConflict))
+			Expect(calls).To(Equal(1))
+			Expect(current().DesiredPhase).To(Equal(string(api.DESIREDPHASE_DELETED)))
+			Expect(current().RawManifest).To(Equal(previous.RawManifest))
+		})
+
+		It("keeps the committed replacement if deletion read the old workload first", func() {
+			archive.save = func(context.Context, string, int64, workloadsApi.ManifestSnapshotRequest) *workloadsApi.Error {
+				return nil
+			}
+			updateWorkloadForTest(router, randoms, id, &update)
+			previous.DesiredPhase = string(api.DESIREDPHASE_DELETED)
+			Expect(dao.DbMarkWorkloadDeleted(ctx, previous)).To(BeNil())
+			Expect(current().DesiredPhase).To(Equal(string(api.DESIREDPHASE_DELETED)))
+			Expect(current().RawManifest["spec"]).To(HaveKeyWithValue("replicas", json.Number("3")))
+		})
+
+		It("continues to accept a repeated delete for a soft-deleted queue row", func() {
+			deleteWorkloadForTest(router, randoms, id)
+			_, err := runaidb.DB().Exec("UPDATE workloads_queue SET deleted_at = now() WHERE id = ?", id)
+			Expect(err).NotTo(HaveOccurred())
+			deleteWorkloadForTest(router, randoms, id)
+			Expect(current().DeletedAt.Valid).To(BeTrue())
+			Expect(current().DesiredPhase).To(Equal(string(api.DESIREDPHASE_DELETED)))
+			Expect(current().RawManifest).To(Equal(previous.RawManifest))
+		})
+
+		It("preserves the existing update behavior for rows with unknown submission origin", func() {
+			_, err := runaidb.DB().Exec("UPDATE workloads_queue SET input_request_path = NULL WHERE id = ?", id)
+			Expect(err).NotTo(HaveOccurred())
+			updateWorkloadForTest(router, randoms, id, &update)
+			Expect(current().RawManifest["spec"]).To(HaveKeyWithValue("replicas", json.Number("3")))
+		})
+	})
+
 	Context("workload action history", func() {
 		It("records create, update, and delete once", func() {
 			recorder := &capturingWorkloadActionRecorder{}
@@ -314,6 +468,7 @@ var _ = Describe("WorkloadsV2Impl", func() {
 		})
 
 		It("does not duplicate v1 actions handled through internal manager paths", func() {
+			workloads.SetMock(&manifestSnapshotTestClient{SimpleMock: defaultWorkloadsMock})
 			recorder := &capturingWorkloadActionRecorder{}
 			impl.workloadActionRecorder = recorder
 			id, _ := createInternalWorkloadForTest(router, randoms, &api.WorkloadV2CreateRequest{

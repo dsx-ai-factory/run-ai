@@ -80,6 +80,22 @@ func DbUpsertWorkload(ctx context.Context, qRecord *models.WorkloadsQueueRecord)
 	return nil
 }
 
+func DbMarkWorkloadDeleted(ctx context.Context, record *models.WorkloadsQueueRecord) *api.Error {
+	// A PUT can finish after deletion read the row. Save only the deletion fields
+	// so the previously read configuration cannot overwrite the replacement.
+	n, err := runaidb.DB().WithContext(ctx).Unscoped().Model(record).
+		Where("id = ? AND tenant_id = ?", record.ID, record.TenantId).
+		Select("desired_phase", "updated_at", "updated_by").
+		Clauses(clause.Returning{}).Updates(record)
+	if err != nil {
+		return api.NewError(http.StatusServiceUnavailable, "could not mark workload for deletion", nil)
+	}
+	if n == 0 {
+		return api.NewError(http.StatusNotFound, "workload no longer exists", nil)
+	}
+	return nil
+}
+
 func DbGetWorkload(ctx context.Context, workloadId string, permittedScopes *authorization.PermittedScopes) (*models.WorkloadsQueueRecord, *api.Error) {
 	dbErr := api.NewError(http.StatusServiceUnavailable, fmt.Sprintf("Failed to get by id: %s", workloadId), nil)
 

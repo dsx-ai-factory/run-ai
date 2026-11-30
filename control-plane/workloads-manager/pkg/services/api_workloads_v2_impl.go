@@ -801,6 +801,18 @@ func (w *WorkloadsV2Impl) updateWorkloadV2(ctx context.Context, workloadId strin
 		}
 	}
 
+	var outgoing *models.WorkloadsQueueRecord
+	if !options.translatedFromV1 && !qRecord.TranslatedFromV1 && strings.TrimSuffix(qRecord.InputRequestPath, "/") == PublicWorkloadsAPIPath {
+		if qRecord.DesiredPhase == string(api.DESIREDPHASE_DELETED) || qRecord.DeletedAt.Valid {
+			return nil, api.NewError(http.StatusConflict, "workload is being deleted", nil)
+		}
+		// Keep the outgoing audit fields while constructing the replacement. The
+		// archive reads the original JSONB directly from this version of the row.
+		outgoing = qRecord
+		replacement := *qRecord
+		qRecord = &replacement
+	}
+
 	// Merge metadata: use new values if provided, otherwise keep existing values
 	mergedMetadata := api.WorkloadV2MetadataCreateParams{
 		Name:     qRecord.Name,
@@ -941,7 +953,11 @@ func (w *WorkloadsV2Impl) updateWorkloadV2(ctx context.Context, workloadId strin
 		qRecord.Configuration.PodOwnershipLabelsStamped = true
 	}
 
-	dbErr = dao.DbUpsertWorkload(ctx, qRecord)
+	if outgoing != nil {
+		dbErr = archiveAndReplaceWorkload(ctx, outgoing, qRecord)
+	} else {
+		dbErr = dao.DbUpsertWorkload(ctx, qRecord)
+	}
 	if dbErr != nil {
 		return nil, dbErr
 	}
@@ -979,7 +995,7 @@ func (w *WorkloadsV2Impl) DeleteWorkloadV2(ctx context.Context, workloadId strin
 	qRecord.UpdatedBy = subjectId
 	qRecord.UpdatedAt = time.Now()
 
-	delErr := dao.DbUpsertWorkload(ctx, qRecord)
+	delErr := dao.DbMarkWorkloadDeleted(ctx, qRecord)
 	if delErr != nil {
 		return nil, delErr
 	}
@@ -1039,7 +1055,7 @@ func (w *WorkloadsV2Impl) ProcessBatch(ctx context.Context, batch api.WorkloadsV
 			qRecord.UpdatedBy = subjectId
 			qRecord.UpdatedAt = time.Now()
 
-			if delErr := dao.DbUpsertWorkload(ctx, qRecord); delErr != nil {
+			if delErr := dao.DbMarkWorkloadDeleted(ctx, qRecord); delErr != nil {
 				response.Failed = append(response.Failed, api.BatchResponseFailureItem{
 					Id:      id,
 					Code:    delErr.Code,
