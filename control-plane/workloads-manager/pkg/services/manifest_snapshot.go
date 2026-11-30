@@ -39,8 +39,8 @@ func archiveAndReplaceWorkload(ctx context.Context, outgoing, replacement *model
 	defer cancel()
 	snapshotCtx = context.WithValue(snapshotCtx, workloadsApi.ContextAccessToken, ctx.Value(middlewares.ContextJwtToken))
 	if saveErr := workloadsClient.Get().SaveManifestSnapshot(snapshotCtx, outgoing.ID, outgoing.UpdateCount, request); saveErr != nil {
-		logging.WithCtx(runaictx.LoggerHook(ctx)).Warnf("Could not confirm manifest snapshot for workload %s at update count %d: workloads-service status %d",
-			outgoing.ID, outgoing.UpdateCount, saveErr.Code)
+		logging.WithCtx(runaictx.LoggerHook(ctx)).Warnf("Could not confirm manifest snapshot for workload %s at update count %d: %s",
+			outgoing.ID, outgoing.UpdateCount, saveErr.Message)
 		return api.NewError(http.StatusServiceUnavailable, "could not confirm the outgoing workload snapshot was saved", nil)
 	}
 	return dao.DbReplaceWorkloadConfiguration(ctx, replacement, outgoing.UpdateCount)

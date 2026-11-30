@@ -223,16 +223,15 @@ func (wc *WorkloadsClient) CreateWorkloadActions(ctx context.Context, actions op
 func (wc *WorkloadsClient) SaveManifestSnapshot(ctx context.Context, workloadId string, updateCount int64, snapshot openapi.ManifestSnapshotRequest) *openapi.Error {
 	request := wc.ApiClient.WorkloadsAPI.InternalSaveManifestSnapshot(ctx, workloadId, updateCount).ManifestSnapshotRequest(snapshot)
 	response, err := request.Execute()
-	if response != nil {
-		defer response.Body.Close()
-		if response.StatusCode == http.StatusNoContent && err == nil {
-			return nil
-		}
-		if response.StatusCode == http.StatusConflict {
-			return openapi.NewError(http.StatusConflict, "A different snapshot already exists for this workload and update count")
-		}
+	if response == nil {
+		return openapi.NewError(http.StatusServiceUnavailable, "no HTTP response from workloads-service")
 	}
-	return openapi.NewError(http.StatusServiceUnavailable, "Workloads-service could not confirm the manifest snapshot was saved")
+	defer response.Body.Close()
+	if response.StatusCode == http.StatusNoContent && err == nil {
+		return nil
+	}
+	// The response body can include submitted manifest values. Report only the HTTP status.
+	return openapi.NewError(int32(response.StatusCode), fmt.Sprintf("workloads-service returned HTTP %d", response.StatusCode))
 }
 
 func (wc *WorkloadsClient) PatchWorkload(ctx context.Context, workloadId string, fields openapi.WorkloadPatchFields) *openapi.Error {

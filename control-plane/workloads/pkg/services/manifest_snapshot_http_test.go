@@ -8,7 +8,9 @@ package services
 import (
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"sync/atomic"
+	"testing"
 	"time"
 
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads/internal/generated/pkg/api"
@@ -21,7 +23,26 @@ import (
 	"github.com/google/uuid"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+	"github.com/stretchr/testify/require"
 )
+
+func TestManifestSnapshotClientPreservesUpstreamStatus(t *testing.T) {
+	for _, status := range []int{http.StatusBadRequest, http.StatusNotFound, http.StatusConflict, http.StatusOK} {
+		t.Run(http.StatusText(status), func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				http.Error(w, "private response body", status)
+			}))
+			t.Cleanup(server.Close)
+
+			client := workloadsClient.NewWorkloadsClient(server.URL)
+			err := client.SaveManifestSnapshot(t.Context(), uuid.NewString(), 1, workloadsAPI.ManifestSnapshotRequest{})
+			require.NotNil(t, err)
+			require.EqualValues(t, status, err.Code)
+			require.Contains(t, err.Message, strconv.Itoa(status))
+			require.NotContains(t, err.Message, "private response body")
+		})
+	}
+}
 
 var _ = Describe("Manifest snapshot HTTP API", func() {
 	It("acknowledges a retry after the connection drops following a committed save", func() {
@@ -54,6 +75,7 @@ var _ = Describe("Manifest snapshot HTTP API", func() {
 		saveErr := client.SaveManifestSnapshot(ctx, workloadID, 120, request)
 		Expect(saveErr).NotTo(BeNil())
 		Expect(saveErr.Code).To(Equal(int32(http.StatusServiceUnavailable)))
+		Expect(saveErr.Message).To(ContainSubstring("no HTTP response"))
 
 		var archivedNumber string
 		Expect(runaidb.DB().Actual().Raw(`SELECT spec #>> '{raw_manifest,sequence}' FROM workloads_v2_snapshots

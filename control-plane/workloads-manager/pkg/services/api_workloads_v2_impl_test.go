@@ -296,15 +296,10 @@ var _ = Describe("WorkloadsV2Impl", func() {
 			})
 			// The archive must keep plugin fields written by another manager version
 			// and numbers too large for a float64 to represent.
-			_, err := runaidb.DB().Exec("ALTER SEQUENCE workloads_queue_sequence RESTART WITH 120")
-			Expect(err).NotTo(HaveOccurred())
-			_, err = runaidb.DB().Exec(`UPDATE workloads_queue SET configuration =
+			_, err := runaidb.DB().Exec(`UPDATE workloads_queue SET configuration =
 				configuration || '{"extraPlugin":{"value":9007199254740993}}'::jsonb WHERE id = ?`, id)
 			Expect(err).NotTo(HaveOccurred())
 			previous = current()
-			Expect(previous.UpdateCount).To(Equal(int64(120)))
-			_, err = runaidb.DB().Exec("ALTER SEQUENCE workloads_queue_sequence RESTART WITH 130")
-			Expect(err).NotTo(HaveOccurred())
 
 			sampleManifest["spec"].(map[string]interface{})["replicas"] = 3
 			update = api.WorkloadV2UpdateRequest{Manifest: sampleManifest}
@@ -312,7 +307,7 @@ var _ = Describe("WorkloadsV2Impl", func() {
 			workloads.SetMock(archive)
 		})
 
-		It("archives 120 with the same key and payload after a lost acknowledgment, then replaces it with 130", func() {
+		It("retries the same snapshot after a lost acknowledgment and advances the queue once confirmed", func() {
 			var first *workloadsApi.ManifestSnapshotRequest
 			calls := 0
 			archive.save = func(callCtx context.Context, workloadID string, count int64, snapshot workloadsApi.ManifestSnapshotRequest) *workloadsApi.Error {
@@ -320,7 +315,7 @@ var _ = Describe("WorkloadsV2Impl", func() {
 				_, bounded := callCtx.Deadline()
 				Expect(bounded).To(BeTrue())
 				Expect(workloadID).To(Equal(id))
-				Expect(count).To(Equal(int64(120)))
+				Expect(count).To(Equal(previous.UpdateCount))
 				Expect(current().UpdateCount).To(Equal(count))
 				Expect(snapshot.ProjectId).To(Equal(previous.ProjectId))
 				Expect(snapshot.RawManifest).To(MatchJSON(gojsonq.ToBytes(previous.RawManifest)))
@@ -335,40 +330,43 @@ var _ = Describe("WorkloadsV2Impl", func() {
 			}
 
 			Expect(tryToUpdateWorkloadForTest(router, randoms, id, &update).Code).To(Equal(http.StatusServiceUnavailable))
-			Expect(current().UpdateCount).To(Equal(int64(120)))
+			Expect(current().UpdateCount).To(Equal(previous.UpdateCount))
 			Expect(current().RawManifest).To(Equal(previous.RawManifest))
 			updateWorkloadForTest(router, randoms, id, &update)
 			Expect(calls).To(Equal(2))
-			Expect(current().UpdateCount).To(Equal(int64(130)))
+			Expect(current().UpdateCount).To(BeNumerically(">", previous.UpdateCount))
 			Expect(current().RawManifest["spec"]).To(HaveKeyWithValue("replicas", json.Number("3")))
 		})
 
-		It("leaves 120 available to the agent when workloads-service cannot save the archive", func() {
+		It("returns service unavailable and keeps the outgoing configuration when workloads-service rejects the archive", func() {
 			archive.save = func(context.Context, string, int64, workloadsApi.ManifestSnapshotRequest) *workloadsApi.Error {
-				return workloadsApi.NewError(http.StatusServiceUnavailable, "database unavailable")
+				return workloadsApi.NewError(http.StatusBadRequest, "snapshot validation failed")
 			}
 			Expect(tryToUpdateWorkloadForTest(router, randoms, id, &update).Code).To(Equal(http.StatusServiceUnavailable))
-			Expect(current().UpdateCount).To(Equal(int64(120)))
+			Expect(current().UpdateCount).To(Equal(previous.UpdateCount))
 			Expect(current().EffectiveManifest).To(Equal(previous.EffectiveManifest))
 		})
 
 		It("rejects the first PUT if a competing PUT already replaced the archived count", func() {
 			calls := 0
+			var winningCount int64
 			archive.save = func(_ context.Context, workloadID string, count int64, _ workloadsApi.ManifestSnapshotRequest) *workloadsApi.Error {
 				calls++
-				Expect(count).To(Equal(int64(120)))
+				Expect(count).To(Equal(previous.UpdateCount))
 				if calls == 1 {
 					// Hold the first PUT at the service boundary until the second PUT commits.
 					var winner map[string]interface{}
 					Expect(json.Unmarshal([]byte(sampleManifestSpec), &winner)).To(Succeed())
 					winner["spec"].(map[string]interface{})["replicas"] = 4
 					updateWorkloadForTest(router, randoms, workloadID, &api.WorkloadV2UpdateRequest{Manifest: winner})
+					winningCount = current().UpdateCount
 				}
 				return nil
 			}
 			Expect(tryToUpdateWorkloadForTest(router, randoms, id, &update).Code).To(Equal(http.StatusConflict))
 			Expect(calls).To(Equal(2))
-			Expect(current().UpdateCount).To(Equal(int64(130)))
+			Expect(winningCount).To(BeNumerically(">", previous.UpdateCount))
+			Expect(current().UpdateCount).To(Equal(winningCount))
 			Expect(current().RawManifest["spec"]).To(HaveKeyWithValue("replicas", json.Number("4")))
 		})
 
