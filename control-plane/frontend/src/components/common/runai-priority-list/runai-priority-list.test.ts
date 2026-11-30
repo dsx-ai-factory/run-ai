@@ -134,7 +134,7 @@ describe("RunaiPriorityList", () => {
   });
 
   it("disables dragging and every arrow when reordering is disabled", async () => {
-    const wrapper = mountList({ disableReorder: true, disableReorderTooltip: "Reorder in the GPU quota step" });
+    const wrapper = mountList({ disableReorder: true, disableReorderTooltip: "Reorder in the GPU allocation step" });
 
     expect(wrapper.findComponent(VueDraggable).props("disabled")).toBe(true);
 
@@ -146,12 +146,21 @@ describe("RunaiPriorityList", () => {
     expect(wrapper.emitted("update:items")).toBeUndefined();
   });
 
+  it("hides the arrows, stops dragging and drops the disabled reason when reordering is hidden", () => {
+    const wrapper = mountList({ hideReorder: true, disableReorder: true, disableReorderTooltip: "Go to another step" });
+
+    expect(wrapper.find(".item-arrows").exists()).toBe(false);
+    expect(wrapper.findComponent(VueDraggable).props("disabled")).toBe(true);
+    expect(wrapper.findAllComponents(QItem)[0].get(".item-select").attributes("aria-describedby")).toBeUndefined();
+    expect(wrapper.text()).not.toContain("Go to another step");
+  });
+
   it("tells keyboard users why reordering is disabled", () => {
-    const wrapper = mountList({ disableReorder: true, disableReorderTooltip: "Reorder in the GPU quota step" });
+    const wrapper = mountList({ disableReorder: true, disableReorderTooltip: "Reorder in the GPU allocation step" });
 
     const reasonId = wrapper.findAllComponents(QItem)[0].get(".item-select").attributes("aria-describedby");
     expect(reasonId).toBeTruthy();
-    expect(wrapper.find(`[id="${reasonId}"]`).text()).toBe("Reorder in the GPU quota step");
+    expect(wrapper.find(`[id="${reasonId}"]`).text()).toBe("Reorder in the GPU allocation step");
   });
 
   it("keeps focus on the moved item and announces its new position", async () => {

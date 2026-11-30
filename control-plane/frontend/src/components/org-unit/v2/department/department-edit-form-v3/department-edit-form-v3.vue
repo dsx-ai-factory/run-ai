@@ -7,9 +7,12 @@
   <runai-form-wrapper
     ref="formWrapperRef"
     :form-state="{}"
-    :init-dirty="unsavedGuard.isAnyStepDirty.value || isScopeNameDirty || isNodePoolOrderDirty"
+    :init-dirty="
+      unsavedGuard.isAnyStepDirty.value || isScopeNameDirty || isNodePoolOrderDirty || hasUnsavedAdministrators
+    "
     full-width
     class="department-edit-form-v3"
+    :class="{ 'department-edit-form-v3--compact': isCompactLayout }"
   >
     <unsaved-changes-dialog
       v-model="unsavedDialogModel"
@@ -40,24 +43,46 @@
       :hide-right-breakpoint="WIDE_LAYOUT_MIN_WIDTH"
       @step-click="onStepClick"
     >
-      <scope-name-step
-        v-if="currentStep?.name === EStepNames.ScopeName"
-        v-model:name="localDepartment.name"
-        v-model:description="localDepartment.description"
-        :department="localDepartment"
-        :is-new-department="isNewDepartment"
-        :cluster-id="localDepartment.clusterId"
-        :read-only="readOnly"
-        @update-scope="handleScopeUpdate"
-      />
+      <template v-if="currentStep?.name === EStepNames.ScopeName">
+        <scope-name-step
+          v-model:name="localDepartment.name"
+          v-model:description="localDepartment.description"
+          :department="localDepartment"
+          :is-new-department="isNewDepartment"
+          :cluster-id="localDepartment.clusterId"
+          :read-only="readOnly"
+          :locked-tooltip="EOrgUnitFormTooltip.DepartmentScopeLockedV3"
+          @update-scope="handleScopeUpdate"
+        />
+        <runai-expansion-item
+          v-if="localDepartment.clusterId && !readOnly"
+          label="Administrators"
+          default-opened
+          disable-closing
+          prevent-top-padding-when-open
+        >
+          <org-unit-administrators-fields
+            ref="administratorsRef"
+            title="Set the department administrator(s)"
+            :tooltip="EOrgUnitFormTooltip.DepartmentAdministrators"
+            :default-role="DEPARTMENT_ADMINISTRATOR_ROLE"
+            :disable="isDepartmentSubmitting"
+            :existing-administrators="savedAdministrators"
+            @delete-existing="deleteAdministrator"
+            @update:count="pendingAdministratorsCount = $event"
+            @update:has-unsaved="hasUnsavedAdministrators = $event"
+          />
+        </runai-expansion-item>
+      </template>
 
       <node-pools-priority-list
         v-else-if="isNodePoolStep"
         v-model="selectedNodePool"
         class="node-pool-step"
         :node-pools="stepNodePools"
-        :disable-reorder="readOnly || isDepartmentSubmitting"
-        :disable-reorder-tooltip="readOnly ? EOrgUnitFormTooltip.NodePoolsPriorityOrderReadOnly : undefined"
+        :hide-reorder="readOnly"
+        :disable-reorder="!isReorderStep || isDepartmentSubmitting"
+        :disable-reorder-tooltip="isReorderStep ? undefined : EOrgUnitFormTooltip.NodePoolsReorderOnGpuStep"
         @update:node-pools="handleNodePoolsReorder"
       >
         <runai-expansion-item :label="currentStep?.title" default-opened disable-closing>
@@ -83,7 +108,7 @@
         v-else-if="currentStep?.name === EStepNames.AccessRules"
         :form-options="accessRulesFormOptions"
         @access-rules-created="handleAccessRulesCreated"
-        @access-rule-deleted="accessRulesCount = Math.max(0, accessRulesCount - 1)"
+        @access-rule-deleted="handleAccessRuleDeleted"
       />
 
       <template #content-footer>
@@ -94,6 +119,7 @@
           :is-first-step="isFirstStep"
           :is-last-step="isLastStep"
           :submitting-action="submittingAction"
+          omit-entity-when-saving
           :read-only="readOnly"
           @close="handleClose"
           @next="handleNext"
@@ -105,6 +131,10 @@
       <template #right-sidebar>
         <org-unit-wizard-summary-v3
           :entity-type="EQuotaEntity.department"
+          :cluster-name="clusterName"
+          :administrators-count="
+            isAdministratorsCountKnown ? savedAdministrators.length + pendingAdministratorsCount : undefined
+          "
           :scheduling-rules="localDepartment.schedulingRules"
           :access-rules-count="accessRulesCount"
         />
@@ -118,6 +148,7 @@ import { computed, onMounted, ref, watch } from "vue";
 import { useRoute } from "vue-router";
 import { useQuasar } from "quasar";
 import { usePermissionStore } from "@/stores/permissions.store";
+import { useClusterStore } from "@/stores/cluster.store";
 import { RunaiFormWrapper } from "@/components/common/runai-form-wrapper";
 import { RunaiWizardLayout } from "@/components/common/runai-wizard-layout/";
 import { RunaiExpansionItem } from "@/components/common/runai-expansion-item";
@@ -130,9 +161,11 @@ import { NodePoolsPriorityList } from "@/components/org-unit/v2/common/node-pool
 import { SchedulingRulesStep } from "@/components/org-unit/v2/common/scheduling-rules-step";
 import { AccessRulesStep } from "@/components/org-unit/v2/common/access-rules-step";
 import { ScopeNameStep } from "@/components/org-unit/v2/department/steps/scope-name-step";
+import { OrgUnitAdministratorsFields } from "@/components/org-unit/v2/common/org-unit-administrators-fields";
 import { useWizardLayout } from "@/composables/use-wizard-layout.composable";
 import { provideUnsavedChangesGuard } from "@/composables/org-unit/use-unsaved-changes-guard.composable";
 import { provideWizardPreview } from "@/composables/org-unit/use-wizard-preview.composable";
+import { isOrgUnitAdministratorRole } from "@/composables/org-unit/use-access-rule-roles.composable";
 import type {
   Department,
   DepartmentCreationRequest,
@@ -142,12 +175,17 @@ import type {
 import type { NodepoolMinimal } from "@/swagger-models/cluster-service-client";
 import {
   AccessRulesSortFilterFields,
+  Action,
+  ResourceType,
   ScopeType,
+  type AccessRule,
   type AccessRulesBatchCreateResponse,
+  type Role,
 } from "@/swagger-models/authorization-client";
 import { EQuotaEntity } from "@/models/resource.model";
 import { EAccessRuleModalPage } from "@/models/access-rule.model";
 import {
+  DEPARTMENT_ADMINISTRATOR_ROLE,
   EOrgUnitFormTooltip,
   ESaveOrgUnitAction,
   EStepNames,
@@ -156,11 +194,14 @@ import {
 } from "@/models/org-unit-forms.model";
 import type { IRunaiWizardLayoutStep } from "@/models/runai-wizard-layout.model";
 import { accessRuleService } from "@/services/control-plane/rbac/access-rule.service/access-rule.service";
+import { rolesService } from "@/services/control-plane/rbac/roles.service/roles.service";
 import { deepCopy } from "@/utils/common.util";
 import { storageUtil } from "@/utils/storage.util";
 import { filterUtil } from "@/utils/filter.util/filter.util";
 import { ErrorAlert } from "@/utils/error-alert.util";
+import { alertUtil } from "@/utils/alert.util/alert.util";
 import { filterDepartmentFormV3Steps } from "@/utils/wizard-steps.util/wizard-steps.util";
+import { resourceUtil } from "@/utils/resource.util/resource.util";
 import { DEPARTMENT_CREATION_WARNING_DIALOG_DONT_SHOW } from "@/common/storage.constant";
 
 export interface Props {
@@ -192,7 +233,9 @@ const WIDE_LAYOUT_MIN_WIDTH = 1680;
 
 const route = useRoute();
 const $q = useQuasar();
+const isCompactLayout = computed(() => $q.screen.width < WIDE_LAYOUT_MIN_WIDTH);
 const permissionStore = usePermissionStore();
+const clusterStore = useClusterStore();
 
 const localDepartment = ref<Department | DepartmentCreationRequest>(deepCopy(props.department));
 const formWrapperRef = ref<InstanceType<typeof RunaiFormWrapper> | null>(null);
@@ -209,11 +252,30 @@ const isScopeNameDirty = computed(
 );
 
 const initialNodePoolOrder = ref<string[]>([...(props.department.defaultNodePools ?? [])]);
+// The backend never adds pools created after the department was saved, so they follow the saved order.
+function withClusterPools(saved: string[]): string[] {
+  const savedNames = new Set(saved);
+  const added = props.nodePoolsMinimal.map(({ name }) => name).filter((name) => name && !savedNames.has(name));
+  return [...saved, ...resourceUtil.sortNodePoolNames(added)];
+}
+
 const isNodePoolOrderDirty = computed(
-  () => (localDepartment.value.defaultNodePools ?? []).join() !== initialNodePoolOrder.value.join(),
+  () =>
+    withClusterPools(localDepartment.value.defaultNodePools ?? []).join() !==
+    withClusterPools(initialNodePoolOrder.value).join(),
 );
 
 const accessRulesCount = ref(0);
+const administratorsRef = ref<InstanceType<typeof OrgUnitAdministratorsFields> | null>(null);
+const savedAdministrators = ref<AccessRule[]>([]);
+const pendingAdministratorsCount = ref(0);
+const hasUnsavedAdministrators = ref(false);
+const isAdministratorsCountKnown = ref(props.isNewDepartment);
+const clusterName = computed(() =>
+  localDepartment.value.clusterId
+    ? (clusterStore.getClusterById(localDepartment.value.clusterId)?.name ?? localDepartment.value.clusterId)
+    : "None",
+);
 const submittingAction = ref<SubmittingAction>(null);
 const showWarningDialog = ref(false);
 
@@ -232,7 +294,7 @@ const getInitialSteps = (): IRunaiWizardLayoutStep[] =>
     }),
   );
 
-// Links built for today's form can still point at its GPU over quota step, which the GPU quota step replaces.
+// Links built for today's form can still point at its GPU over quota step, which the GPU allocation step replaces.
 const LEGACY_STEP_NAMES = new Map<string, string>([[EStepNames.OverQuota, EStepNames.GpuQuota]]);
 
 const resolveInitialStep = (requested: string | undefined): string | undefined => {
@@ -256,9 +318,12 @@ const wizardSteps = computed<IRunaiWizardLayoutStep[]>(() =>
 );
 
 const isNodePoolStep = computed(() => NODE_POOL_STEPS.includes(currentStep.value?.name ?? ""));
+const isReorderStep = computed(() => currentStep.value?.name === EStepNames.GpuQuota);
+
+const departmentNodePools = computed<string[]>(() => withClusterPools(localDepartment.value.defaultNodePools ?? []));
 
 const stepNodePools = computed<string[]>(() => {
-  const ordered = localDepartment.value.defaultNodePools ?? [];
+  const ordered = departmentNodePools.value;
   if (currentStep.value?.name !== EStepNames.CPUQuota) return ordered;
   return ordered.filter((name) => cpuQuotaPoolNames.value.has(name));
 });
@@ -318,13 +383,9 @@ const handleScopeUpdate = (scope: { clusterId: string }): void => {
   emit("update-scope", scope);
 };
 
-// The CPU quota step lists only CPU quota pools, so the other pools keep their places in the full order.
-const handleNodePoolsReorder = (reorderedStepPools: string[]): void => {
-  const stepPools = new Set(reorderedStepPools);
-  let next = 0;
-  localDepartment.value.defaultNodePools = (localDepartment.value.defaultNodePools ?? []).map((name) =>
-    stepPools.has(name) ? reorderedStepPools[next++] : name,
-  );
+// Reordering happens only in the GPU allocation step, which lists every pool.
+const handleNodePoolsReorder = (reordered: string[]): void => {
+  localDepartment.value.defaultNodePools = [...reordered];
 };
 
 // Resolves only once the update succeeds, so a failed save keeps the order unsaved and the user on the step.
@@ -358,8 +419,19 @@ NODE_POOL_STEPS.forEach((stepName) =>
   }),
 );
 
+const currentDepartmentId = (): string | undefined => (localDepartment.value as Department).id;
+
+// The Access rules step can add or remove administrator rules too, so the summary reloads them.
 const handleAccessRulesCreated = (createdAccessRules: AccessRulesBatchCreateResponse): void => {
   accessRulesCount.value += createdAccessRules?.succeeded?.length ?? 0;
+  const id = currentDepartmentId();
+  if (id) loadAdministrators(id);
+};
+
+const handleAccessRuleDeleted = (): void => {
+  accessRulesCount.value = Math.max(0, accessRulesCount.value - 1);
+  const id = currentDepartmentId();
+  if (id) loadAdministrators(id);
 };
 
 const completeStepAndContinue = (): void => {
@@ -417,52 +489,107 @@ const handleNext = async (): Promise<void> => {
   });
 };
 
-const proceedWithSaveAndClose = (): void => {
-  submittingAction.value = "close";
-  emit("on-save", {
-    department: localDepartment.value,
-    action: ESaveOrgUnitAction.Close,
-    onComplete: () => {
-      submittingAction.value = null;
-    },
-    onError: () => {
-      submittingAction.value = null;
-    },
-  });
+const reloadCounts = async (scopeId: string): Promise<void> => {
+  await Promise.all([loadAccessRulesCount(scopeId), loadAdministrators(scopeId)]);
 };
 
+// Rejects when some administrators couldn't be saved, which keeps the page open on Step 1 for a retry.
+const saveAdministrators = async (
+  saved: Department | DepartmentCreationRequest,
+  { refreshCounts }: { refreshCounts: boolean },
+): Promise<void> => {
+  if (!administratorsRef.value?.hasPendingAdministrators) return;
+  const scopeId = (saved as Department).id;
+  try {
+    await administratorsRef.value.save({ scopeId, scopeType: ScopeType.Department, clusterId: saved.clusterId });
+    $q.notify(alertUtil.getSuccess("Administrator saved"));
+  } catch (error) {
+    $q.notify(alertUtil.getError("Administrator couldn't be saved"));
+    await reloadCounts(scopeId);
+    throw error;
+  }
+  if (refreshCounts) await reloadCounts(scopeId);
+};
+
+const isAdministratorsValid = (): boolean => administratorsRef.value?.validate().valid ?? true;
+
+// Resolves only when the department and its new administrators are all saved.
+const saveScopeStep = (action: ESaveOrgUnitAction, { refreshCounts }: { refreshCounts: boolean }): Promise<void> =>
+  new Promise((resolve, reject) => {
+    let isAdministratorsFailed = false;
+    emit("on-save", {
+      department: localDepartment.value,
+      action,
+      onSaved: async (saved) => {
+        try {
+          await saveAdministrators(saved, { refreshCounts });
+        } catch (error) {
+          isAdministratorsFailed = true;
+          throw error;
+        }
+      },
+      onComplete: () => (isAdministratorsFailed ? reject(new Error("Some administrators weren't saved")) : resolve()),
+      onError: () => reject(new Error("The department wasn't saved")),
+    });
+  });
+
+const proceedWithSaveAndClose = async (): Promise<void> => {
+  submittingAction.value = "close";
+  await saveScopeStep(ESaveOrgUnitAction.Close, { refreshCounts: false }).catch(() => undefined);
+  submittingAction.value = null;
+};
+
+// Step 1's buttons save Step 1 itself, so only they skip its guard; the last step's close still asks first.
+const runUnlessStep1 = async (action: () => Promise<void>): Promise<void> => {
+  if (isFirstStep.value) await action();
+  else await runGuardedAction(action);
+};
+
+const isSaving = (): boolean => !!submittingAction.value || props.isDepartmentSubmitting;
+
 const handleSubmitAndClose = async (): Promise<void> => {
-  await runGuardedAction(async () => {
-    if (!(await validate())) return;
+  if (isSaving()) return;
+  await runUnlessStep1(async () => {
+    if (!(await validate()) || !isAdministratorsValid()) return;
 
     if (props.isNewDepartment && storageUtil.get<boolean>(DEPARTMENT_CREATION_WARNING_DIALOG_DONT_SHOW) !== true) {
       showWarningDialog.value = true;
       return;
     }
-    proceedWithSaveAndClose();
+    await proceedWithSaveAndClose();
   });
 };
 
 const handleSubmitAndContinue = async (): Promise<void> => {
-  await runGuardedAction(async () => {
-    if (!(await validate())) return;
+  if (isSaving()) return;
+  if (!(await validate()) || !isAdministratorsValid()) return;
 
-    submittingAction.value = "continue";
-    emit("on-save", {
-      department: localDepartment.value,
-      action: ESaveOrgUnitAction.Continue,
-      onComplete: () => {
-        submittingAction.value = null;
-        handleNext();
-      },
-      onError: () => {
-        submittingAction.value = null;
-      },
-    });
-  });
+  submittingAction.value = "continue";
+  const isSaved = await saveScopeStep(ESaveOrgUnitAction.Continue, { refreshCounts: true }).then(
+    () => true,
+    () => false,
+  );
+  submittingAction.value = null;
+  if (isSaved) completeStepAndContinue();
 };
 
+unsavedGuard.registerStepGuard(EStepNames.ScopeName, {
+  isDirty: () => !props.isNewDepartment && (isScopeNameDirty.value || hasUnsavedAdministrators.value),
+  save: async () => {
+    if (!isAdministratorsValid()) throw new Error("The administrators are incomplete");
+    await saveScopeStep(ESaveOrgUnitAction.Save, { refreshCounts: true });
+  },
+  discard: () => {
+    localDepartment.value.name = initialScopeName.value;
+    localDepartment.value.description = initialScopeDescription.value;
+    administratorsRef.value?.reset();
+  },
+});
+
+const canReadAccessRules = (): boolean => permissionStore.hasPermission(ResourceType.AccessRules, Action.Read);
+
 const loadAccessRulesCount = async (departmentId: string): Promise<void> => {
+  if (!canReadAccessRules()) return;
   try {
     const filterBy = [filterUtil.getEqualsFilterString(AccessRulesSortFilterFields.ScopeId, departmentId)];
     accessRulesCount.value = await accessRuleService.getAccessRulesCount(filterBy);
@@ -472,6 +599,73 @@ const loadAccessRulesCount = async (departmentId: string): Promise<void> => {
     }
     accessRulesCount.value = 0;
   }
+};
+
+// Loads can overlap (mount, then quick rule changes), so only the latest response is applied.
+let administratorsRequest = 0;
+// Read from the API rather than the role store, which can hold a search-filtered subset from the Roles page.
+let allRolesRequest: Promise<Role[]> | null = null;
+
+const loadAllRoles = (): Promise<Role[]> => {
+  allRolesRequest ??= rolesService.list().catch((error) => {
+    allRolesRequest = null;
+    throw error;
+  });
+  return allRolesRequest;
+};
+
+const loadAdministrators = async (id: string): Promise<void> => {
+  const request = ++administratorsRequest;
+  if (!canReadAccessRules()) {
+    savedAdministrators.value = [];
+    isAdministratorsCountKnown.value = false;
+    return;
+  }
+  const filterBy = [
+    filterUtil.getEqualsFilterString(AccessRulesSortFilterFields.ScopeType, ScopeType.Department),
+    filterUtil.getEqualsFilterString(AccessRulesSortFilterFields.ScopeId, id),
+  ];
+  const canReadRoles = permissionStore.hasPermission(ResourceType.Roles, Action.Read);
+  try {
+    const [roles, rules] = await Promise.all([
+      canReadRoles ? loadAllRoles().catch(() => null) : null,
+      accessRuleService.getAllAccessRules(filterBy),
+    ]);
+    if (request !== administratorsRequest) return;
+    const administratorRoleIds = new Set(
+      (roles ?? [])
+        .filter((role) => isOrgUnitAdministratorRole(role, DEPARTMENT_ADMINISTRATOR_ROLE))
+        .map(({ id }) => id),
+    );
+    savedAdministrators.value = rules.filter(
+      (rule) => rule.roleName === DEPARTMENT_ADMINISTRATOR_ROLE || administratorRoleIds.has(rule.roleId),
+    );
+    // Without the roles, custom administrator roles can't be told apart, so the count isn't reliable.
+    isAdministratorsCountKnown.value = roles !== null;
+  } catch {
+    if (request !== administratorsRequest) return;
+    savedAdministrators.value = [];
+    isAdministratorsCountKnown.value = false;
+  }
+};
+
+const deletingAdministrators = new Set<number>();
+
+const deleteAdministrator = async (rule: AccessRule): Promise<void> => {
+  const id = currentDepartmentId();
+  if (!id || props.isDepartmentSubmitting || deletingAdministrators.has(rule.id)) return;
+  deletingAdministrators.add(rule.id);
+  try {
+    await accessRuleService.deleteAccessRule(rule.id);
+    $q.notify(alertUtil.getSuccess("Access rule deleted"));
+    savedAdministrators.value = savedAdministrators.value.filter(({ id: ruleId }) => ruleId !== rule.id);
+  } catch (error) {
+    $q.notify(new ErrorAlert({ generalMessage: "Failed to delete access rule" }).getNotification(error));
+    return;
+  } finally {
+    deletingAdministrators.delete(rule.id);
+  }
+  await reloadCounts(id);
 };
 
 watch(
@@ -507,9 +701,9 @@ onMounted(async () => {
     wizard.markStepComplete(EStepNames.ScopeName);
   }
 
-  const departmentId = (localDepartment.value as Department).id;
-  if (departmentId) {
-    await loadAccessRulesCount(departmentId);
+  const id = currentDepartmentId();
+  if (id) {
+    await Promise.all([loadAccessRulesCount(id), loadAdministrators(id)]);
   }
 });
 </script>
@@ -517,6 +711,11 @@ onMounted(async () => {
 <style scoped lang="scss">
 .department-edit-form-v3 {
   padding: 0 var(--space-l) var(--space-xl);
+
+  // The design's collapsed layout puts the stepper at the screen edge, with 4px on the right (no token for 4px).
+  &--compact {
+    padding-inline: 0 4px;
+  }
 }
 
 .node-pool-step {

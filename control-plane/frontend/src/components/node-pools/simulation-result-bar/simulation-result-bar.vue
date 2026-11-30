@@ -18,10 +18,10 @@
       >
         <span ref="allocatedLabel" class="segment-value">{{ display.allocated }}</span>
       </span>
+      <span class="allocation-marker" aria-hidden="true" />
       <span ref="unmetSegment" class="unmet" :style="{ width: `${width(unmet)}%` }">
         <span ref="unmetLabel" class="segment-value">{{ display.unmet }}</span>
       </span>
-      <span class="allocation-marker" aria-hidden="true" :style="{ left: `${width(allocated)}%` }" />
     </div>
   </div>
 </template>
@@ -86,6 +86,7 @@ onMounted(() => {
 }
 .allocated {
   flex: 0 0 auto;
+  max-width: var(--max-allocation, 100%);
   background: linear-gradient(to right, $blue-5 var(--guaranteed-share), $blue-3 var(--guaranteed-share));
   overflow: hidden;
 }
@@ -102,19 +103,18 @@ onMounted(() => {
   visibility: hidden;
 }
 .allocation-marker {
-  position: absolute;
-  top: 50%;
-  width: 4px;
+  position: relative;
+  align-self: center;
+  flex: 0 0 4px;
+  margin-right: -4px;
   height: 38px;
   border-inline: 1px solid var(--text-inverse);
   background: repeating-linear-gradient(to bottom, var(--b-text-main) 0 3px, var(--text-inverse) 3px 6px);
-  transform: translate(-3px, -50%);
-  transition: left 180ms ease-out;
+  transform: translateX(-3px);
 }
 @media (prefers-reduced-motion: reduce) {
   .allocated,
-  .unmet,
-  .allocation-marker {
+  .unmet {
     transition: none;
   }
 }

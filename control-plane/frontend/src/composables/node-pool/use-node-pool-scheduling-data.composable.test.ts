@@ -39,7 +39,7 @@ vi.mock("@/stores/auth.store/index", () => ({ useAuthStore: () => ({ currentUser
 import { clusterService } from "@/services/control-plane/cluster.service/cluster.service";
 import { orgUnitService } from "@/services/control-plane/org-unit.service/org-unit.service";
 import {
-  loadChildQuotaSum,
+  loadDepartmentQuota,
   loadNodePoolGpuLimits,
   loadSchedulingTotals,
   loadSchedulingDepartmentPage,
@@ -112,20 +112,46 @@ describe("scoped scheduling reads", () => {
   });
   it("treats an explicit empty department child list as zero project quota", async () => {
     vi.mocked(orgUnitService.getDepartment).mockResolvedValue({ clusterId: "c", children: [] } as never);
-    expect(await loadChildQuotaSum({ poolId: "p", clusterId: "c" }, "empty")).toBe(0);
+    expect(await loadDepartmentQuota({ poolId: "p", clusterId: "c" }, "empty")).toEqual({
+      childQuotaSum: 0,
+      nonPreemptibleUsage: 0,
+    });
   });
   it.each([undefined, null, [{ id: "child", name: "Child" }]])(
     "keeps missing aggregates unavailable when the child list is not explicitly empty (%s)",
     async (children) => {
       vi.mocked(orgUnitService.getDepartment).mockResolvedValue({ clusterId: "c", children } as never);
-      await expect(loadChildQuotaSum({ poolId: "p", clusterId: "c" }, "unknown")).rejects.toThrow(
+      await expect(loadDepartmentQuota({ poolId: "p", clusterId: "c" }, "unknown")).rejects.toThrow(
         "Project quota totals are unavailable.",
       );
     },
   );
+  it.each([
+    { allocation: { gpu: 1.25 }, usage: 1.25 },
+    { allocation: { gpu: 0 }, usage: 0 },
+    { allocation: {}, usage: 0 },
+    { allocation: undefined, usage: undefined },
+  ])("reads non-preemptible allocation for the selected pool ($allocation)", async ({ allocation, usage }) => {
+    vi.mocked(orgUnitService.getDepartment).mockResolvedValue({
+      clusterId: "c",
+      children: [{ id: "child" }],
+      projectsAggregatedResources: [{ nodePool: { id: "p" }, gpu: { deserved: 2 } }],
+      status: {
+        quotaStatus: { allocatedNonPreemptible: { gpu: 90 } },
+        nodePoolQuotaStatuses: [
+          { nodePoolId: "other", allocatedNonPreemptible: { gpu: 80 } },
+          { nodePoolId: "p", allocated: { gpu: 9 }, allocatedNonPreemptible: allocation },
+        ],
+      },
+    } as never);
+    expect(await loadDepartmentQuota({ poolId: "p", clusterId: "c" }, "dept")).toEqual({
+      childQuotaSum: 2,
+      nonPreemptibleUsage: usage,
+    });
+  });
   it("checks the department cluster before accepting an empty child list", async () => {
     vi.mocked(orgUnitService.getDepartment).mockResolvedValue({ clusterId: "other", children: [] } as never);
-    await expect(loadChildQuotaSum({ poolId: "p", clusterId: "c" }, "other")).rejects.toThrow(
+    await expect(loadDepartmentQuota({ poolId: "p", clusterId: "c" }, "other")).rejects.toThrow(
       "Department does not belong to this cluster.",
     );
   });
@@ -138,13 +164,16 @@ describe("scoped scheduling reads", () => {
         { nodePool: { id: "p" }, gpu: { deserved: 7 } },
       ],
     } as never);
-    expect(await loadChildQuotaSum({ poolId: "p", clusterId: "c" }, "known")).toBe(7);
+    expect(await loadDepartmentQuota({ poolId: "p", clusterId: "c" }, "known")).toEqual({
+      childQuotaSum: 7,
+      nonPreemptibleUsage: undefined,
+    });
     vi.mocked(orgUnitService.getDepartment).mockResolvedValue({
       clusterId: "c",
       children: [{ id: "child", name: "Child" }],
       projectsAggregatedResources: [{ nodePool: { id: "p" }, gpu: { deserved: -1 } }],
     } as never);
-    await expect(loadChildQuotaSum({ poolId: "p", clusterId: "c" }, "unlimited")).rejects.toThrow(
+    await expect(loadDepartmentQuota({ poolId: "p", clusterId: "c" }, "unlimited")).rejects.toThrow(
       "Project quota totals are unavailable.",
     );
   });
@@ -154,14 +183,17 @@ describe("scoped scheduling reads", () => {
       children: [],
       projectsAggregatedResources: [{ nodePool: { id: "p" }, gpu: { deserved: 5 } }],
     } as never);
-    expect(await loadChildQuotaSum({ poolId: "p", clusterId: "c" }, "known")).toBe(5);
+    expect(await loadDepartmentQuota({ poolId: "p", clusterId: "c" }, "known")).toEqual({
+      childQuotaSum: 5,
+      nonPreemptibleUsage: 0,
+    });
     for (const deserved of [-1, NaN, Infinity]) {
       vi.mocked(orgUnitService.getDepartment).mockResolvedValue({
         clusterId: "c",
         children: [],
         projectsAggregatedResources: [{ nodePool: { id: "p" }, gpu: { deserved } }],
       } as never);
-      await expect(loadChildQuotaSum({ poolId: "p", clusterId: "c" }, "invalid")).rejects.toThrow(
+      await expect(loadDepartmentQuota({ poolId: "p", clusterId: "c" }, "invalid")).rejects.toThrow(
         "Project quota totals are unavailable.",
       );
     }

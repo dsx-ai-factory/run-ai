@@ -57,11 +57,19 @@ describe("NodePoolsPriorityList", () => {
     expect(wrapper.emitted("update:node-pools")).toEqual([[reordered]]);
   });
 
+  it("hides reordering and switches to the read-only help text", () => {
+    const wrapper = mountList({ hideReorder: true });
+
+    const list = wrapper.findComponent(RunaiPriorityList);
+    expect(list.props("hideReorder")).toBe(true);
+    expect(list.props("tooltip")).toBe(EOrgUnitFormTooltip.NodePoolsPriorityOrderReadOnly);
+  });
+
   it("passes the disabled reorder state and tooltip to the list", () => {
-    const wrapper = mountList({ disableReorder: true, disableReorderTooltip: "Reorder in the GPU quota step" });
+    const wrapper = mountList({ disableReorder: true, disableReorderTooltip: "Reorder in the GPU allocation step" });
 
     const list = wrapper.findComponent(RunaiPriorityList);
     expect(list.props("disableReorder")).toBe(true);
-    expect(list.props("disableReorderTooltip")).toBe("Reorder in the GPU quota step");
+    expect(list.props("disableReorderTooltip")).toBe("Reorder in the GPU allocation step");
   });
 });

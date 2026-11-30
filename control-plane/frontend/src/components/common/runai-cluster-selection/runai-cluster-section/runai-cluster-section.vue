@@ -22,7 +22,7 @@
           :disabled="disabled"
           :cluster-id="clusterId"
           @update:cluster-id="onClusterChanged"
-          disabled-tooltip-text="This can't be modified"
+          :disabled-tooltip-text="disabledTooltipText"
           :disabled-cluster-options="disabledClusterOptions"
         />
       </div>
@@ -64,6 +64,10 @@ export default defineComponent({
     disabled: {
       type: Boolean as PropType<boolean>,
       default: false,
+    },
+    disabledTooltipText: {
+      type: String as PropType<string>,
+      default: "This can't be modified",
     },
     /**
      * A mapping of cluster IDs to their corresponding disable reasons.

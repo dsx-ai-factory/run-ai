@@ -4,21 +4,30 @@
  */
 
 import { flushPromises, mount } from "@vue/test-utils";
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { afterEach, describe, it, expect, vi, beforeEach } from "vitest";
 import { createTestingPinia } from "@pinia/testing";
 import { Notify, Quasar } from "quasar";
-import { ResourceType } from "@/swagger-models/authorization-client";
-import { storageUtil } from "@/utils/storage.util";
+import { defineComponent, h } from "vue";
 import { usePermissionStore } from "@/stores/permissions.store";
+import { useClusterStore } from "@/stores/cluster.store";
+import { accessRuleService } from "@/services/control-plane/rbac/access-rule.service/access-rule.service";
+import { ResourceType, ScopeType, type AccessRule } from "@/swagger-models/authorization-client";
+import { rolesService } from "@/services/control-plane/rbac/roles.service/roles.service";
+import { OrgUnitWizardSummaryV3 } from "@/components/org-unit/v2/wizard-summary-v3";
+import { storageUtil } from "@/utils/storage.util";
 import DepartmentEditFormV3 from "./department-edit-form-v3.vue";
 import { ScopeNameStep } from "@/components/org-unit/v2/department/steps/scope-name-step";
+import { RunaiClusterSection } from "@/components/common/runai-cluster-selection/runai-cluster-section";
+import { DepartmentNameSection } from "@/components/department/department-edit-form/department-name-section";
 import { SchedulingRulesStep } from "@/components/org-unit/v2/common/scheduling-rules-step";
 import { AccessRulesStep } from "@/components/org-unit/v2/common/access-rules-step";
 import { NodePoolsPriorityList } from "@/components/org-unit/v2/common/node-pools-priority-list";
 import { UnsavedChangesDialog } from "@/components/org-unit/v2/common/unsaved-changes-dialog";
+import { useUnsavedChangesGuard } from "@/composables/org-unit/use-unsaved-changes-guard.composable";
 import { RunaiFormWrapper } from "@/components/common/runai-form-wrapper";
 import { OrgUnitFormFooter } from "@/components/org-unit/v2/org-unit-form-footer";
 import {
+  DEPARTMENT_ADMINISTRATOR_ROLE,
   EOrgUnitFormTooltip,
   EStepNames,
   ESaveOrgUnitAction,
@@ -35,6 +44,21 @@ import {
 
 const mockRouteQuery: { stepName?: string } = {};
 
+const rule = (id: number, roleName: string, roleId = 7) =>
+  ({ id, roleId, roleName, subjectId: `user-${id}@run.ai`, scopeType: ScopeType.Department }) as AccessRule;
+
+const administratorRules = (count: number) =>
+  Array.from({ length: count }, (_, index) => rule(index + 1, DEPARTMENT_ADMINISTRATOR_ROLE));
+
+const mockCounts = (administratorsCount: number, accessRulesCount: number) => {
+  vi.mocked(accessRuleService.getAllAccessRules).mockResolvedValue(administratorRules(administratorsCount));
+  vi.mocked(accessRuleService.getAccessRulesCount).mockResolvedValue(accessRulesCount);
+};
+
+vi.mock("@/services/control-plane/rbac/roles.service/roles.service", () => ({
+  rolesService: { list: vi.fn().mockResolvedValue([]) },
+}));
+
 vi.mock("vue-router", () => ({
   useRoute: () => ({ query: mockRouteQuery, params: {}, name: "department-new", meta: {} }),
   useRouter: () => ({ push: vi.fn(), back: vi.fn(), replace: vi.fn() }),
@@ -45,7 +69,11 @@ vi.mock("@/services/control-plane/org-unit.service/org-unit.service", () => ({
 }));
 
 vi.mock("@/services/control-plane/rbac/access-rule.service/access-rule.service", () => ({
-  accessRuleService: { getAccessRulesCount: vi.fn().mockResolvedValue(3) },
+  accessRuleService: {
+    getAccessRulesCount: vi.fn().mockResolvedValue(3),
+    getAllAccessRules: vi.fn().mockResolvedValue([]),
+    deleteAccessRule: vi.fn().mockResolvedValue(undefined),
+  },
 }));
 
 const twoPoolDepartment = {
@@ -53,9 +81,34 @@ const twoPoolDepartment = {
   defaultNodePools: [mockCpuEnabledNodePool.name, mockCpuDisabledNodePool.name],
 } as Department;
 
+const administrators = {
+  validation: { valid: true } as { valid: boolean; message?: string },
+  hasPending: true,
+  save: vi.fn(),
+  reset: vi.fn(),
+};
+
+const AdministratorsFieldsStub = defineComponent({
+  name: "OrgUnitAdministratorsFields",
+  emits: ["update:count", "update:has-unsaved", "delete-existing"],
+  props: { existingAdministrators: { type: Array, default: () => [] } },
+  setup(_, { expose }) {
+    expose({
+      validate: () => administrators.validation,
+      save: (scope: unknown) => administrators.save(scope),
+      reset: () => administrators.reset(),
+      get hasPendingAdministrators() {
+        return administrators.hasPending;
+      },
+    });
+    return () => h("div", { class: "administrators-fields-stub" });
+  },
+});
+
 const mountForm = (props: Record<string, unknown> = {}, stubs: Record<string, unknown> = {}) => {
   const pinia = createTestingPinia({ createSpy: vi.fn });
   vi.mocked(usePermissionStore(pinia).hasPermission).mockReturnValue(true);
+  vi.mocked(useClusterStore(pinia).getClusterById).mockReturnValue({ uuid: "cluster-1", name: "tokyo" } as never);
 
   return mount(DepartmentEditFormV3, {
     props: {
@@ -65,9 +118,10 @@ const mountForm = (props: Record<string, unknown> = {}, stubs: Record<string, un
       ...props,
     },
     global: {
-      plugins: [Quasar, pinia],
+      plugins: [[Quasar, { plugins: { Notify } }], pinia],
       mocks: { $route: { query: {} }, $router: { push: vi.fn() } },
       stubs: {
+        OrgUnitAdministratorsFields: AdministratorsFieldsStub,
         RunaiFormWrapper: RunaiFormWrapperStub,
         SchedulingRulesStep: true,
         AccessRulesStep: true,
@@ -98,6 +152,9 @@ describe("DepartmentEditFormV3", () => {
   beforeEach(() => {
     delete mockRouteQuery.stepName;
     vi.clearAllMocks();
+    administrators.validation = { valid: true };
+    administrators.hasPending = true;
+    administrators.save.mockReset().mockResolvedValue(undefined);
   });
 
   it("shows the six steps with Steps 2–6 disabled until Step 1 is done", async () => {
@@ -107,8 +164,8 @@ describe("DepartmentEditFormV3", () => {
     const steps = wizardSteps(wrapper);
     expect(steps.map((step) => step.title)).toEqual([
       "Cluster & name",
-      "GPU quota",
-      "CPU quota",
+      "GPU allocation",
+      "CPU allocation",
       "Projects",
       "Scheduling rules",
       "Access rules",
@@ -131,14 +188,14 @@ describe("DepartmentEditFormV3", () => {
     });
   });
 
-  it("hides the CPU quota step when no node pool has CPU quota on", async () => {
+  it("hides the CPU allocation step when no node pool has CPU quota on", async () => {
     const wrapper = mountForm({ nodePoolsMinimal: [mockCpuDisabledNodePool] });
     await flushPromises();
 
     expect(wizardSteps(wrapper).map((step) => step.name)).not.toContain(EStepNames.CPUQuota);
   });
 
-  it("keeps the GPU quota step when no node pool has quota on", async () => {
+  it("keeps the GPU allocation step when no node pool has quota on", async () => {
     const noQuotaPool = {
       ...mockCpuDisabledNodePool,
       schedulingCapabilities: { ...mockCpuDisabledNodePool.schedulingCapabilities, quota: false },
@@ -167,8 +224,433 @@ describe("DepartmentEditFormV3", () => {
     expect(panel.props("modelValue")).toBe(mockCpuEnabledNodePool.name);
   });
 
+  describe("administrators", () => {
+    afterEach(() => {
+      vi.mocked(accessRuleService.getAccessRulesCount).mockResolvedValue(3);
+      vi.mocked(accessRuleService.getAllAccessRules).mockResolvedValue([]);
+    });
+
+    const createFromStep1 = async () => {
+      const wrapper = mountForm({}, { ScopeNameStep: true });
+      await flushPromises();
+      wrapper.findComponent(OrgUnitFormFooter).vm.$emit("submit-and-continue");
+      await flushPromises();
+      return wrapper;
+    };
+
+    it("shows the administrators card when creating and editing, not in view mode", async () => {
+      const wrapper = mountForm();
+      await flushPromises();
+      expect(wrapper.find(".administrators-fields-stub").exists()).toBe(true);
+
+      const editWrapper = mountForm({ isNewDepartment: false });
+      await flushPromises();
+      expect(editWrapper.find(".administrators-fields-stub").exists()).toBe(true);
+
+      const viewWrapper = mountForm({ isNewDepartment: false, readOnly: true });
+      await flushPromises();
+      expect(viewWrapper.find(".administrators-fields-stub").exists()).toBe(false);
+    });
+
+    it("doesn't save or announce administrators when none are pending", async () => {
+      administrators.hasPending = false;
+      const wrapper = mountForm({ isNewDepartment: false }, { ScopeNameStep: true });
+      await flushPromises();
+      wrapper.findComponent(OrgUnitFormFooter).vm.$emit("submit-and-continue");
+      await flushPromises();
+      const [payload] = wrapper.emitted("on-save")?.[0] as [ISaveOrgUnitPayload<Department>];
+      const notify = vi.spyOn(Notify, "create");
+
+      await payload.onSaved?.({ ...twoPoolDepartment, id: "dep-9" } as Department);
+
+      expect(administrators.save).not.toHaveBeenCalled();
+      expect(notify).not.toHaveBeenCalled();
+    });
+
+    it("doesn't load access rules the user can't read", async () => {
+      const wrapper = await mountAtStep(EStepNames.AccessRules, {
+        isNewDepartment: false,
+        department: { ...twoPoolDepartment, id: "dep-9" },
+      });
+      vi.mocked(usePermissionStore().hasPermission).mockImplementation(
+        (resource) => resource !== ResourceType.AccessRules,
+      );
+      vi.mocked(accessRuleService.getAllAccessRules).mockClear();
+      vi.mocked(accessRuleService.getAccessRulesCount).mockClear();
+
+      wrapper.findComponent(AccessRulesStep).vm.$emit("access-rule-deleted");
+      await flushPromises();
+
+      expect(accessRuleService.getAllAccessRules).not.toHaveBeenCalled();
+      expect(wrapper.findComponent(OrgUnitWizardSummaryV3).props("administratorsCount")).toBeUndefined();
+    });
+
+    it("treats administrators that aren't saved yet as unsaved changes", async () => {
+      const wrapper = mountForm({ isNewDepartment: false });
+      await flushPromises();
+      const initDirty = () => wrapper.findComponent(RunaiFormWrapper).props("initDirty");
+      expect(initDirty()).toBe(false);
+
+      wrapper.findComponent(AdministratorsFieldsStub).vm.$emit("update:has-unsaved", true);
+      await flushPromises();
+
+      expect(initDirty()).toBe(true);
+    });
+
+    it("doesn't create the department while the administrators are incomplete", async () => {
+      administrators.validation = { valid: false, message: "Select at least one subject." };
+      const wrapper = await createFromStep1();
+
+      expect(wrapper.emitted("on-save")).toBeUndefined();
+    });
+
+    it("creates the administrators once the department exists, then reloads both counts", async () => {
+      const wrapper = await createFromStep1();
+      const [payload] = wrapper.emitted("on-save")?.[0] as [ISaveOrgUnitPayload<Department>];
+      mockCounts(1, 2);
+
+      await payload.onSaved?.({ ...mockDepartment, id: "dep-9", clusterId: "cluster-1" } as Department);
+      await flushPromises();
+
+      expect(administrators.save).toHaveBeenCalledWith({
+        scopeId: "dep-9",
+        scopeType: ScopeType.Department,
+        clusterId: "cluster-1",
+      });
+      expect(wrapper.findComponent(OrgUnitWizardSummaryV3).props()).toMatchObject({
+        accessRulesCount: 2,
+        administratorsCount: 1,
+      });
+    });
+
+    it("doesn't reload the access rules count when creating and closing", async () => {
+      const wrapper = mountForm({}, { ScopeNameStep: true });
+      await flushPromises();
+      vi.spyOn(storageUtil, "get").mockReturnValue(true);
+      wrapper.findComponent(OrgUnitFormFooter).vm.$emit("submit-and-close");
+      await flushPromises();
+      const [payload] = wrapper.emitted("on-save")?.[0] as [ISaveOrgUnitPayload<Department>];
+      vi.mocked(accessRuleService.getAccessRulesCount).mockClear();
+
+      await payload.onSaved?.({ ...mockDepartment, id: "dep-9", clusterId: "cluster-1" } as Department);
+
+      expect(administrators.save).toHaveBeenCalled();
+      expect(accessRuleService.getAccessRulesCount).not.toHaveBeenCalled();
+    });
+
+    it.each(["submit-and-continue", "submit-and-close"])(
+      "stays on Step 1 with the counts reloaded when administrators fail on %s",
+      async (event) => {
+        vi.spyOn(storageUtil, "get").mockReturnValue(true);
+        administrators.save.mockRejectedValueOnce(new Error("Couldn't add grace@run.ai as administrator"));
+        const wrapper = mountForm({}, { ScopeNameStep: true });
+        await flushPromises();
+        wrapper.findComponent(OrgUnitFormFooter).vm.$emit(event);
+        await flushPromises();
+        const [payload] = wrapper.emitted("on-save")?.[0] as [ISaveOrgUnitPayload<Department>];
+        mockCounts(1, 1);
+
+        await expect(payload.onSaved?.({ ...mockDepartment, id: "dep-9" } as Department)).rejects.toThrow();
+        await wrapper.setProps({ isNewDepartment: false, department: { ...twoPoolDepartment, id: "dep-9" } });
+        payload.onComplete?.();
+        await flushPromises();
+
+        expect(wrapper.findComponent({ name: "RunaiWizardLayout" }).props("activeStep")).toBe(EStepNames.ScopeName);
+        expect(wizardSteps(wrapper)[0].done).toBe(false);
+        expect(wrapper.findComponent(OrgUnitFormFooter).props("submittingAction")).toBeNull();
+        expect(wrapper.findComponent(OrgUnitWizardSummaryV3).props("administratorsCount")).toBe(1);
+      },
+    );
+
+    describe("leaving Step 1 of an existing department", () => {
+      const editStep1 = async () => {
+        const wrapper = mountForm({ isNewDepartment: false }, { ScopeNameStep: true });
+        await flushPromises();
+        return wrapper;
+      };
+      const isDialogOpen = (wrapper: ReturnType<typeof mountForm>) =>
+        wrapper.findComponent(UnsavedChangesDialog).props("modelValue");
+
+      it("asks to save a changed name before opening another step", async () => {
+        const wrapper = await editStep1();
+        wrapper.findComponent(ScopeNameStep).vm.$emit("update:name", "renamed");
+        await clickStep(wrapper, EStepNames.GpuQuota);
+
+        expect(isDialogOpen(wrapper)).toBe(true);
+        wrapper.findComponent(UnsavedChangesDialog).vm.$emit("save");
+        await flushPromises();
+        const [payload] = wrapper.emitted("on-save")?.[0] as [ISaveOrgUnitPayload<Department>];
+        expect(payload).toMatchObject({ action: ESaveOrgUnitAction.Save, department: { name: "renamed" } });
+
+        payload.onComplete?.();
+        await flushPromises();
+        expect(wrapper.findComponent({ name: "RunaiWizardLayout" }).props("activeStep")).toBe(EStepNames.GpuQuota);
+      });
+
+      it("asks about administrators that aren't saved yet, and discarding restores the name", async () => {
+        const wrapper = await editStep1();
+        wrapper.findComponent(AdministratorsFieldsStub).vm.$emit("update:has-unsaved", true);
+        wrapper.findComponent(ScopeNameStep).vm.$emit("update:name", "renamed");
+        await clickStep(wrapper, EStepNames.GpuQuota);
+        expect(isDialogOpen(wrapper)).toBe(true);
+
+        wrapper.findComponent(UnsavedChangesDialog).vm.$emit("discard");
+        await flushPromises();
+
+        expect(administrators.reset).toHaveBeenCalled();
+        expect(wrapper.emitted("on-save")).toBeUndefined();
+        expect(wrapper.findComponent({ name: "RunaiWizardLayout" }).props("activeStep")).toBe(EStepNames.GpuQuota);
+        await clickStep(wrapper, EStepNames.ScopeName);
+        expect(wrapper.findComponent(ScopeNameStep).props("name")).toBe(mockDepartment.name);
+      });
+
+      it("still asks before the last step's close saves the department", async () => {
+        const DirtyAccessRulesStep = defineComponent({
+          name: "AccessRulesStep",
+          setup() {
+            useUnsavedChangesGuard().registerStepGuard(EStepNames.AccessRules, {
+              isDirty: () => true,
+              save: vi.fn(),
+              discard: vi.fn(),
+            });
+            return () => h("div");
+          },
+        });
+        const wrapper = mountForm(
+          { isNewDepartment: false },
+          { ScopeNameStep: true, AccessRulesStep: DirtyAccessRulesStep },
+        );
+        await flushPromises();
+        await clickStep(wrapper, EStepNames.AccessRules);
+
+        wrapper.findComponent(OrgUnitFormFooter).vm.$emit("submit-and-close");
+        await flushPromises();
+
+        expect(isDialogOpen(wrapper)).toBe(true);
+        expect(wrapper.emitted("on-save")).toBeUndefined();
+      });
+
+      it("doesn't ask when Step 1's own save buttons are used", async () => {
+        const wrapper = await editStep1();
+        wrapper.findComponent(ScopeNameStep).vm.$emit("update:name", "renamed");
+        wrapper.findComponent(OrgUnitFormFooter).vm.$emit("submit-and-continue");
+        await flushPromises();
+
+        expect(isDialogOpen(wrapper)).toBe(false);
+        expect(wrapper.emitted("on-save")).toHaveLength(1);
+      });
+    });
+
+    describe("editing an existing department", () => {
+      const mountEdit = async () => {
+        const wrapper = mountForm({ isNewDepartment: false, department: { ...twoPoolDepartment, id: "dep-9" } });
+        await flushPromises();
+        return wrapper;
+      };
+      const administratorsCount = (wrapper: ReturnType<typeof mountForm>) =>
+        wrapper.findComponent(OrgUnitWizardSummaryV3).props("administratorsCount");
+
+      beforeEach(() => {
+        mockCounts(4, 7);
+      });
+
+      it("lists and counts this department's administrator rules", async () => {
+        const wrapper = await mountEdit();
+
+        expect(vi.mocked(accessRuleService.getAllAccessRules).mock.calls.at(-1)?.[0]).toEqual([
+          expect.stringContaining(ScopeType.Department),
+          expect.stringContaining("dep-9"),
+        ]);
+        expect(administratorsCount(wrapper)).toBe(4);
+        expect(wrapper.findComponent(AdministratorsFieldsStub).props("existingAdministrators")).toHaveLength(4);
+        expect(wrapper.findComponent(OrgUnitWizardSummaryV3).props("accessRulesCount")).toBe(7);
+      });
+
+      it("counts custom roles that can update projects, not other roles", async () => {
+        const projectPermission = (actions: string[]) => [{ resourceType: ResourceType.Project, actions }];
+        vi.mocked(rolesService.list).mockResolvedValueOnce([
+          { id: 50, name: "Department lead", custom: true, permissions: projectPermission(["read", "update"]) },
+          { id: 51, name: "Project reader", custom: true, permissions: projectPermission(["read"]) },
+          { id: 52, name: "Editor", custom: false, permissions: projectPermission(["read", "update"]) },
+        ] as never);
+        vi.mocked(accessRuleService.getAllAccessRules).mockResolvedValue([
+          rule(1, DEPARTMENT_ADMINISTRATOR_ROLE),
+          rule(2, "Department lead", 50),
+          rule(3, "Project reader", 51),
+          rule(4, "Editor", 52),
+        ]);
+        const wrapper = await mountEdit();
+
+        expect(administratorsCount(wrapper)).toBe(2);
+      });
+
+      it("shows the count as not set when the user can't read roles", async () => {
+        const wrapper = await mountAtStep(EStepNames.AccessRules, {
+          isNewDepartment: false,
+          department: { ...twoPoolDepartment, id: "dep-9" },
+        });
+        expect(administratorsCount(wrapper)).toBe(4);
+        vi.mocked(usePermissionStore().hasPermission).mockImplementation((resource) => resource !== ResourceType.Roles);
+
+        wrapper.findComponent(AccessRulesStep).vm.$emit("access-rule-deleted");
+        await flushPromises();
+
+        expect(administratorsCount(wrapper)).toBeUndefined();
+      });
+
+      it("keeps the list when a delete fails", async () => {
+        const wrapper = await mountEdit();
+        vi.mocked(accessRuleService.deleteAccessRule).mockRejectedValueOnce(new Error("failed"));
+        const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+        vi.mocked(accessRuleService.getAllAccessRules).mockClear();
+
+        wrapper
+          .findComponent(AdministratorsFieldsStub)
+          .vm.$emit("delete-existing", rule(2, DEPARTMENT_ADMINISTRATOR_ROLE));
+        await flushPromises();
+
+        expect(accessRuleService.getAllAccessRules).not.toHaveBeenCalled();
+        expect(administratorsCount(wrapper)).toBe(4);
+        errorSpy.mockRestore();
+      });
+
+      it("deletes an administrator from the list right away and reloads the counts", async () => {
+        const wrapper = await mountEdit();
+        mockCounts(3, 6);
+
+        wrapper
+          .findComponent(AdministratorsFieldsStub)
+          .vm.$emit("delete-existing", rule(2, DEPARTMENT_ADMINISTRATOR_ROLE));
+        await flushPromises();
+
+        expect(accessRuleService.deleteAccessRule).toHaveBeenCalledWith(2);
+        expect(administratorsCount(wrapper)).toBe(3);
+        expect(wrapper.findComponent(OrgUnitWizardSummaryV3).props("accessRulesCount")).toBe(6);
+      });
+
+      it("shows the count as not set when a reload fails", async () => {
+        const wrapper = await mountAtStep(EStepNames.AccessRules, {
+          isNewDepartment: false,
+          department: { ...twoPoolDepartment, id: "dep-9" },
+        });
+        expect(administratorsCount(wrapper)).toBe(4);
+        vi.mocked(accessRuleService.getAllAccessRules).mockRejectedValue(new Error("failed"));
+
+        wrapper.findComponent(AccessRulesStep).vm.$emit("access-rule-deleted");
+        await flushPromises();
+
+        expect(administratorsCount(wrapper)).toBeUndefined();
+      });
+
+      it("adds the administrators not saved yet to the saved count", async () => {
+        const wrapper = await mountEdit();
+        wrapper.findComponent(AdministratorsFieldsStub).vm.$emit("update:count", 2);
+        await flushPromises();
+
+        expect(administratorsCount(wrapper)).toBe(6);
+      });
+
+      it("saves new administrators with the department and then reloads the counts", async () => {
+        const wrapper = await mountEdit();
+        wrapper.findComponent(OrgUnitFormFooter).vm.$emit("submit-and-continue");
+        await flushPromises();
+        const [payload] = wrapper.emitted("on-save")?.[0] as [ISaveOrgUnitPayload<Department>];
+        mockCounts(5, 8);
+
+        await payload.onSaved?.({ ...twoPoolDepartment, id: "dep-9", clusterId: "cluster-1" } as Department);
+        await flushPromises();
+
+        expect(administrators.save).toHaveBeenCalledWith({
+          scopeId: "dep-9",
+          scopeType: ScopeType.Department,
+          clusterId: "cluster-1",
+        });
+        expect(administratorsCount(wrapper)).toBe(5);
+      });
+
+      it("reloads the count after an access rule is added or removed", async () => {
+        const wrapper = await mountAtStep(EStepNames.AccessRules, {
+          isNewDepartment: false,
+          department: { ...twoPoolDepartment, id: "dep-9" },
+        });
+        mockCounts(5, 8);
+        wrapper.findComponent(AccessRulesStep).vm.$emit("access-rules-created", { succeeded: [{}] });
+        await flushPromises();
+        expect(administratorsCount(wrapper)).toBe(5);
+
+        mockCounts(4, 8);
+        wrapper.findComponent(AccessRulesStep).vm.$emit("access-rule-deleted");
+        await flushPromises();
+        expect(administratorsCount(wrapper)).toBe(4);
+      });
+
+      it("keeps the latest count when an earlier request answers last", async () => {
+        const wrapper = await mountAtStep(EStepNames.AccessRules, {
+          isNewDepartment: false,
+          department: { ...twoPoolDepartment, id: "dep-9" },
+        });
+        let answerFirst: (rules: AccessRule[]) => void = () => undefined;
+        vi.mocked(accessRuleService.getAllAccessRules)
+          .mockImplementationOnce(() => new Promise<AccessRule[]>((resolve) => (answerFirst = resolve)))
+          .mockResolvedValueOnce(administratorRules(6));
+        wrapper.findComponent(AccessRulesStep).vm.$emit("access-rules-created", { succeeded: [{}] });
+        wrapper.findComponent(AccessRulesStep).vm.$emit("access-rule-deleted");
+        await flushPromises();
+        answerFirst(administratorRules(1));
+        await flushPromises();
+
+        expect(administratorsCount(wrapper)).toBe(6);
+      });
+
+      it("locks the cluster and name with the design's tooltip", async () => {
+        const wrapper = await mountEdit();
+
+        expect(wrapper.findComponent(ScopeNameStep).props("isNewDepartment")).toBe(false);
+        expect(wrapper.findComponent(RunaiClusterSection).props()).toMatchObject({
+          disabled: true,
+          disabledTooltipText: EOrgUnitFormTooltip.DepartmentScopeLockedV3,
+        });
+        expect(wrapper.findComponent(DepartmentNameSection).props()).toMatchObject({
+          isEditMode: true,
+          disabledTooltipText: EOrgUnitFormTooltip.DepartmentScopeLockedV3,
+        });
+      });
+    });
+
+    it("shows the cluster name and the administrators count in the summary", async () => {
+      const wrapper = mountForm({ department: { ...twoPoolDepartment, id: undefined } });
+      await flushPromises();
+      wrapper.findComponent(AdministratorsFieldsStub).vm.$emit("update:count", 5);
+      await flushPromises();
+
+      expect(wrapper.findComponent(OrgUnitWizardSummaryV3).props()).toMatchObject({
+        clusterName: "tokyo",
+        administratorsCount: 5,
+      });
+    });
+  });
+
   describe("node pool reorder", () => {
     const reordered = [mockCpuDisabledNodePool.name, mockCpuEnabledNodePool.name];
+
+    it("lists pools created after the department was saved after its saved order, without changing it", async () => {
+      const wrapper = await mountAtStep(EStepNames.GpuQuota, {
+        isNewDepartment: false,
+        department: { ...twoPoolDepartment, defaultNodePools: [mockCpuDisabledNodePool.name] },
+      });
+      const list = wrapper.findComponent(NodePoolsPriorityList);
+
+      expect(list.props("nodePools")).toEqual([mockCpuDisabledNodePool.name, mockCpuEnabledNodePool.name]);
+      expect(wrapper.findComponent(RunaiFormWrapper).props("initDirty")).toBe(false);
+
+      list.vm.$emit("update:node-pools", [mockCpuEnabledNodePool.name, mockCpuDisabledNodePool.name]);
+      await clickStep(wrapper, EStepNames.SchedulingRules);
+      wrapper.findComponent(UnsavedChangesDialog).vm.$emit("save");
+      await flushPromises();
+
+      const [payload] = wrapper.emitted("on-save")?.[0] as [ISaveOrgUnitPayload<Department>];
+      expect(payload.department?.defaultNodePools).toEqual([mockCpuEnabledNodePool.name, mockCpuDisabledNodePool.name]);
+    });
 
     const reorderThenOpenSchedulingRules = async (isNewDepartment: boolean) => {
       const wrapper = await mountAtStep(EStepNames.GpuQuota, { isNewDepartment });
@@ -266,9 +748,23 @@ describe("DepartmentEditFormV3", () => {
       expect(isDirty()).toBe(false);
     });
 
-    it("keeps node pools without CPU quota in place when reordering in the CPU quota step", async () => {
+    it("doesn't count a reorder that ends where it started as unsaved when pools were added later", async () => {
+      const wrapper = await mountAtStep(EStepNames.GpuQuota, {
+        isNewDepartment: false,
+        department: { ...twoPoolDepartment, defaultNodePools: [mockCpuDisabledNodePool.name] },
+      });
+      const list = wrapper.findComponent(NodePoolsPriorityList);
+
+      list.vm.$emit("update:node-pools", [mockCpuEnabledNodePool.name, mockCpuDisabledNodePool.name]);
+      list.vm.$emit("update:node-pools", [mockCpuDisabledNodePool.name, mockCpuEnabledNodePool.name]);
+      await flushPromises();
+
+      expect(wrapper.findComponent(RunaiFormWrapper).props("initDirty")).toBe(false);
+    });
+
+    it("shows the order set in GPU allocation in the CPU allocation step, with only its pools", async () => {
       const h100Pool = { ...mockCpuEnabledNodePool, id: "pool-3", name: "h100-pool" };
-      const wrapper = await mountAtStep(EStepNames.CPUQuota, {
+      const wrapper = await mountAtStep(EStepNames.GpuQuota, {
         isNewDepartment: false,
         department: {
           ...mockDepartment,
@@ -279,32 +775,54 @@ describe("DepartmentEditFormV3", () => {
 
       wrapper
         .findComponent(NodePoolsPriorityList)
-        .vm.$emit("update:node-pools", [h100Pool.name, mockCpuEnabledNodePool.name]);
+        .vm.$emit("update:node-pools", [h100Pool.name, mockCpuDisabledNodePool.name, mockCpuEnabledNodePool.name]);
       await flushPromises();
+      await clickStep(wrapper, EStepNames.CPUQuota);
+      wrapper.findComponent(UnsavedChangesDialog).vm.$emit("save");
+      await flushPromises();
+      const [payload] = wrapper.emitted("on-save")?.[0] as [ISaveOrgUnitPayload<Department>];
+      payload.onComplete?.();
+      await flushPromises();
+
       expect(wrapper.findComponent(NodePoolsPriorityList).props("nodePools")).toEqual([
         h100Pool.name,
         mockCpuEnabledNodePool.name,
       ]);
-
-      await clickStep(wrapper, EStepNames.GpuQuota);
-      wrapper.findComponent(UnsavedChangesDialog).vm.$emit("save");
-      await flushPromises();
-
-      const [payload] = wrapper.emitted("on-save")?.[0] as [ISaveOrgUnitPayload<Department>];
-      expect(payload.department?.defaultNodePools).toEqual([
-        h100Pool.name,
-        mockCpuDisabledNodePool.name,
-        mockCpuEnabledNodePool.name,
-      ]);
     });
 
-    it("disables reordering with an explanation in view mode", async () => {
+    it("hides reordering in view mode, also where it would be disabled", async () => {
+      const wrapper = await mountAtStep(EStepNames.CPUQuota, { isNewDepartment: false, readOnly: true });
+
+      expect(wrapper.findComponent(NodePoolsPriorityList).props("hideReorder")).toBe(true);
+    });
+
+    it("uses the compact side padding below 1680px", async () => {
+      const wrapper = await mountAtStep(EStepNames.GpuQuota, { isNewDepartment: false });
+
+      expect(wrapper.find(".department-edit-form-v3").classes()).toContain("department-edit-form-v3--compact");
+    });
+
+    it("hides reordering in view mode", async () => {
       const wrapper = await mountAtStep(EStepNames.GpuQuota, { isNewDepartment: false, readOnly: true });
 
+      expect(wrapper.findComponent(NodePoolsPriorityList).props("hideReorder")).toBe(true);
+    });
+
+    it("allows reordering only in the GPU allocation step", async () => {
+      const wrapper = await mountAtStep(EStepNames.GpuQuota, { isNewDepartment: false });
       expect(wrapper.findComponent(NodePoolsPriorityList).props()).toMatchObject({
-        disableReorder: true,
-        disableReorderTooltip: EOrgUnitFormTooltip.NodePoolsPriorityOrderReadOnly,
+        hideReorder: false,
+        disableReorder: false,
+        disableReorderTooltip: undefined,
       });
+
+      for (const step of [EStepNames.CPUQuota, EStepNames.Projects]) {
+        await clickStep(wrapper, step);
+        expect(wrapper.findComponent(NodePoolsPriorityList).props()).toMatchObject({
+          disableReorder: true,
+          disableReorderTooltip: EOrgUnitFormTooltip.NodePoolsReorderOnGpuStep,
+        });
+      }
     });
   });
 
@@ -346,6 +864,26 @@ describe("DepartmentEditFormV3", () => {
       expect(wrapper.findComponent({ name: "RunaiWizardLayout" }).props("activeStep")).toBe(want);
       if (isNew) expect(wizardSteps(wrapper)[0].done).toBe(false);
     });
+  });
+
+  it("labels Step 1's save buttons without the entity name, as in the design", async () => {
+    const wrapper = mountForm({ isNewDepartment: false }, { ScopeNameStep: true });
+    await flushPromises();
+
+    expect(wrapper.findComponent(OrgUnitFormFooter).props("omitEntityWhenSaving")).toBe(true);
+  });
+
+  it("ignores a second Step 1 save while the first is running", async () => {
+    vi.spyOn(storageUtil, "get").mockReturnValue(true);
+    const wrapper = mountForm({ isNewDepartment: false }, { ScopeNameStep: true });
+    await flushPromises();
+
+    wrapper.findComponent(OrgUnitFormFooter).vm.$emit("submit-and-continue");
+    await flushPromises();
+    wrapper.findComponent(OrgUnitFormFooter).vm.$emit("submit-and-close");
+    await flushPromises();
+
+    expect(wrapper.emitted("on-save")).toHaveLength(1);
   });
 
   it("moves past Step 1 only once the department is saved", async () => {

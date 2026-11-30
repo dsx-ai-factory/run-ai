@@ -744,6 +744,9 @@ async function save(destination: "close" | "continue" = "close") {
   :deep(.runai-segment--selected:hover:not(.runai-segment--disabled)) {
     background: var(--bg-primary-pressed);
   }
+  :deep(.runai-segment:hover .mode-guarantee-warning) {
+    background-color: var(--bg-primary-default);
+  }
   :deep(.mode-icon) {
     grid-column: 1;
     color: var(--b-text-sub);
