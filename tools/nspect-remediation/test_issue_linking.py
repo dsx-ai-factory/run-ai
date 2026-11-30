@@ -107,6 +107,16 @@ class IssueLinkingTests(unittest.TestCase):
         r.refresh_issue_check(self.client, "example/repo", self.pr, self.link())
         self.assertEqual(len([call for call in self.client.calls if call[0] == "PATCH"]), 2)
 
+    def test_later_maintainer_approval_refreshes_validation_without_changing_issue_labels(self):
+        r.refresh_issue_check(self.client, "example/repo", self.pr, self.link())
+        self.client.approved = True
+        r.refresh_issue_check(self.client, "example/repo", self.pr, self.link())
+        r.refresh_issue_check(self.client, "example/repo", self.pr, self.link())
+        self.assertEqual(len([call for call in self.client.calls if call[0] == "PATCH"]), 2)
+        self.assertEqual(len(self.mutations()), 1)
+        self.assertIn("nspect-issue-link-verified: approved:", self.pr["body"])
+        self.assertFalse(any("/labels" in path for _, path, _ in self.client.calls))
+
     def test_reports_existing_maintainer_approval(self):
         self.client.approved = True
         self.assertFalse(self.link()["approval_required"])
