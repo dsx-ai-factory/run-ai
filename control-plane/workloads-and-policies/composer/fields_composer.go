@@ -69,10 +69,17 @@ type FieldsComposerOptions struct {
 
 	// Cluster-version-gated options. Only capabilities introduced in cluster version >= 2.22
 	// belong here; anything older is always-on (min supported cluster is 2.22).
-	EmptyDirAsVolumeSupported        bool
-	FlexiblePriorityClassesSupported bool
-	GitSyncWithSshKeySupported       bool
-	GpuComputeModeSupported          bool
+	// DistributedInferenceStandaloneAuthProxySupported is set from
+	// checker.MinVersionDistributedInferenceStandaloneAuthProxy (cluster >= 3.1.0). When true,
+	// the DistributedInference composer puts every protected serving port behind the networking
+	// plugin's standalone auth proxy. When false (older cluster), a protected serving port keeps
+	// the oauth2-proxy sidecar on the leader, because the standalone proxy of a LeaderWorkerSet
+	// workload does not start there. Load-aware routing uses the standalone proxy either way.
+	DistributedInferenceStandaloneAuthProxySupported bool
+	EmptyDirAsVolumeSupported                        bool
+	FlexiblePriorityClassesSupported                 bool
+	GitSyncWithSshKeySupported                       bool
+	GpuComputeModeSupported                          bool
 	// GpuMemoryLimitAnnotationsSupported is set from checker.MinVersionGpuMemoryLimitAnnotations
 	// (cluster >= 3.0.0). When true, the composer emits the per-container CUDA/KAI GPU
 	// memory limit annotations (nvidia.com/container.<name>.gpu-memory.limit and
@@ -99,20 +106,21 @@ func OptionsForPolicy() FieldsComposerOptions {
 		NormalizeServingPortAuthType: false,
 		ClusterOriginatedWorkload:    false,
 
-		EmptyDirAsVolumeSupported:            true,
-		FlexiblePriorityClassesSupported:     true,
-		GitSyncWithSshKeySupported:           true,
-		GpuMemoryLimitAnnotationsSupported:   true,
-		GpuMemoryRequestAnnotationsSupported: true,
-		GpuComputeModeSupported:              true,
-		LauncherCreationPolicySupported:      true,
-		NodeAffinitySupported:                true,
-		OAuth2ProxyTemplatesSupported:        true,
-		PreemptibilitySupported:              true,
-		UserCredentialsSupported:             true,
-		VolumeDefaultModeSupported:           true,
-		WorkloadV2NetworkingSupported:        true,
-		WorkloadV2ServiceSpecLabelsSupported: true,
+		DistributedInferenceStandaloneAuthProxySupported: true,
+		EmptyDirAsVolumeSupported:                        true,
+		FlexiblePriorityClassesSupported:                 true,
+		GitSyncWithSshKeySupported:                       true,
+		GpuMemoryLimitAnnotationsSupported:               true,
+		GpuMemoryRequestAnnotationsSupported:             true,
+		GpuComputeModeSupported:                          true,
+		LauncherCreationPolicySupported:                  true,
+		NodeAffinitySupported:                            true,
+		OAuth2ProxyTemplatesSupported:                    true,
+		PreemptibilitySupported:                          true,
+		UserCredentialsSupported:                         true,
+		VolumeDefaultModeSupported:                       true,
+		WorkloadV2NetworkingSupported:                    true,
+		WorkloadV2ServiceSpecLabelsSupported:             true,
 	}
 }
 

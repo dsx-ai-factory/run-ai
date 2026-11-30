@@ -68,6 +68,9 @@ func composeDistributedInferenceForTest(
 		port.SetAuthorizationType(*authorizationType)
 	}
 	spec.SetServingPort(*port)
+	// The intent is built only for a workload with load-aware routing, whose protected
+	// serving port uses the standalone auth proxy on every cluster version.
+	spec.SetLoadAwareRouting(true)
 	builder := dinf_to_lws.NewDistributedInferenceToLWSComposer("model", "project", "runai-project", "user", nil, nil, composer.FieldsComposerOptions{}, nil).
 		WithLeaderWorkerSetName("model-1234").WithClusterStorageConfig(config)
 	target := dinf_to_lws.NewMinimalLeaderWorkerSetTarget()
