@@ -6,6 +6,9 @@
 import { describe, vi, it, expect, afterEach, beforeEach } from "vitest";
 import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
 import { Quasar } from "quasar";
+import { reactive } from "vue";
+import { departmentRoutes } from "@/router/department.routes/department.routes";
+import { Action } from "@/swagger-models/authorization-client";
 import DepartmentEdit from "@/views/department/department-edit.vue";
 import { orgUnitService } from "@/services/control-plane/org-unit.service/org-unit.service";
 import { clusterService } from "@/services/control-plane/cluster.service/cluster.service";
@@ -71,12 +74,19 @@ vi.mock("@/services/control-plane/rbac/access-rule.service/access-rule.service",
   },
 }));
 
-const editAccess = vi.hoisted(() => ({ canEdit: true, canEditDepartment: vi.fn() }));
+const editAccess = vi.hoisted(() => ({
+  canEdit: true,
+  canEditDepartment: vi.fn(),
+  options: {} as { onRetried?: () => void },
+}));
 vi.mock("@/composables/org-unit/use-department-edit-access.composable", () => ({
-  useDepartmentEditAccess: () => ({
-    loadEditAccess: vi.fn().mockResolvedValue(undefined),
-    canEditDepartment: editAccess.canEditDepartment,
-  }),
+  useDepartmentEditAccess: (options: { onRetried?: () => void } = {}) => {
+    editAccess.options = options;
+    return {
+      loadEditAccess: vi.fn().mockResolvedValue(true),
+      canEditDepartment: editAccess.canEditDepartment,
+    };
+  },
 }));
 
 const mockRouter = {
@@ -85,15 +95,16 @@ const mockRouter = {
   replace: vi.fn(),
 };
 
-const createMockRoute = (overrides = {}) => ({
-  name: DEPARTMENT_ROUTE_NAMES.DEPARTMENT_NEW,
-  params: { id: "" },
-  query: { clusterId: "test-cluster-id" },
-  meta: {
-    backPageName: DEPARTMENT_ROUTE_NAMES.DEPARTMENT_INDEX,
-  },
-  ...overrides,
-});
+const createMockRoute = (overrides = {}) =>
+  reactive({
+    name: DEPARTMENT_ROUTE_NAMES.DEPARTMENT_NEW as string,
+    params: { id: "" } as Record<string, string>,
+    query: { clusterId: "test-cluster-id" } as Record<string, string>,
+    meta: {
+      backPageName: DEPARTMENT_ROUTE_NAMES.DEPARTMENT_INDEX,
+    },
+    ...overrides,
+  });
 
 let mockRoute = createMockRoute();
 
@@ -285,6 +296,69 @@ describe("DepartmentEdit", () => {
       await mountComponent({ ...editRoute, name: DEPARTMENT_ROUTE_NAMES.DEPARTMENT_VIEW });
 
       expect(viewOnlySections()).toBe(false);
+    });
+
+    it("reloads and rechecks access when the URL moves to another department", async () => {
+      await mountComponent(editRoute);
+      editAccess.canEdit = false;
+
+      mockRoute.params.id = "other-department";
+      await flushPromises();
+
+      expect(orgUnitService.getDepartment).toHaveBeenLastCalledWith("other-department");
+      expect(editAccess.canEditDepartment).toHaveBeenLastCalledWith({
+        id: "other-department",
+        clusterId: mockDepartment.clusterId,
+      });
+      expect(mockRouter.replace).toHaveBeenCalledWith(
+        expect.objectContaining({ name: DEPARTMENT_ROUTE_NAMES.DEPARTMENT_VIEW }),
+      );
+    });
+
+    it("rechecks access when the route switches from view to edit", async () => {
+      editAccess.canEdit = false;
+      await mountComponent({ ...editRoute, name: DEPARTMENT_ROUTE_NAMES.DEPARTMENT_VIEW });
+
+      mockRoute.name = DEPARTMENT_ROUTE_NAMES.DEPARTMENT_EDIT;
+      await flushPromises();
+
+      expect(mockRouter.replace).toHaveBeenCalledWith(
+        expect.objectContaining({ name: DEPARTMENT_ROUTE_NAMES.DEPARTMENT_VIEW }),
+      );
+    });
+
+    it("returns to edit once a retried access check allows it", async () => {
+      editAccess.canEdit = false;
+      await mountComponent(editRoute);
+      mockRoute.name = DEPARTMENT_ROUTE_NAMES.DEPARTMENT_VIEW;
+      await flushPromises();
+
+      editAccess.canEdit = true;
+      editAccess.options.onRetried?.();
+      await flushPromises();
+
+      expect(mockRouter.replace).toHaveBeenLastCalledWith(
+        expect.objectContaining({ name: DEPARTMENT_ROUTE_NAMES.DEPARTMENT_EDIT }),
+      );
+    });
+
+    it("stops the page loading after switching between view and edit", async () => {
+      await mountComponent(editRoute);
+      const appStore = useAppStore();
+      vi.mocked(appStore.setPageLoading).mockClear();
+
+      mockRoute.name = DEPARTMENT_ROUTE_NAMES.DEPARTMENT_VIEW;
+      await flushPromises();
+
+      expect(appStore.setPageLoading).toHaveBeenLastCalledWith(false);
+    });
+
+    it("lets readers open the edit route, so the view can send them to review", () => {
+      const editRouteRecord = departmentRoutes.children?.find(
+        (route) => route.name === DEPARTMENT_ROUTE_NAMES.DEPARTMENT_EDIT,
+      );
+
+      expect(editRouteRecord?.meta?.minPermittedActions).toEqual([Action.Read]);
     });
 
     it("doesn't check edit access on the view route", async () => {

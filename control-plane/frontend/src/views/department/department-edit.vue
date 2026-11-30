@@ -66,7 +66,8 @@ import { VIEW_ONLY_SECTIONS_KEY } from "@/components/common/runai-view-only-badg
 
 const route = useRoute();
 const router = useRouter();
-const { loadEditAccess, canEditDepartment } = useDepartmentEditAccess();
+const { loadEditAccess, canEditDepartment } = useDepartmentEditAccess({ onRetried: () => returnToEditIfAllowed() });
+const redirectedFromEdit = ref(false);
 const $q = useQuasar();
 const appStore = useAppStore();
 const authStore = useAuthStore();
@@ -406,10 +407,20 @@ const onSave = async (payload: ISaveOrgUnitPayload<Department | DepartmentCreati
 };
 
 // Lifecycle
+const canEditLoadedDepartment = (): boolean =>
+  !!department.value && canEditDepartment({ id: departmentId.value, clusterId: department.value.clusterId });
+
 const redirectToViewIfNotEditable = async (): Promise<void> => {
-  if (route.name !== DEPARTMENT_ROUTE_NAMES.DEPARTMENT_EDIT || !department.value) return;
-  if (canEditDepartment({ id: departmentId.value, clusterId: department.value.clusterId })) return;
+  if (route.name !== DEPARTMENT_ROUTE_NAMES.DEPARTMENT_EDIT || !department.value || canEditLoadedDepartment()) return;
+  redirectedFromEdit.value = true;
   await router.replace({ name: DEPARTMENT_ROUTE_NAMES.DEPARTMENT_VIEW, params: route.params, query: route.query });
+};
+
+const returnToEditIfAllowed = async (): Promise<void> => {
+  if (!redirectedFromEdit.value || route.name !== DEPARTMENT_ROUTE_NAMES.DEPARTMENT_VIEW || !canEditLoadedDepartment())
+    return;
+  redirectedFromEdit.value = false;
+  await router.replace({ name: DEPARTMENT_ROUTE_NAMES.DEPARTMENT_EDIT, params: route.params, query: route.query });
 };
 
 onMounted(async () => {
@@ -439,6 +450,32 @@ const clearFormState = async (): Promise<void> => {
   await loadDepartment(clusterId.value);
   initialLoading.value = false;
 };
+
+// The router reuses this view across departments and between edit and view, so onMounted runs only once.
+watch(
+  () => route.params.id,
+  async (newId, oldId) => {
+    if (!newId || !oldId || newId === oldId) return;
+    redirectedFromEdit.value = false;
+    initialLoading.value = true;
+    department.value = null;
+    nodePoolTotals.value = {};
+    await nextTick();
+    initClusterId();
+    await loadDepartment(clusterId.value);
+    await redirectToViewIfNotEditable();
+    initialLoading.value = false;
+  },
+);
+
+// The router turns page loading on for every route name change, and only onMounted turns it off.
+watch(
+  () => route.name,
+  async (name) => {
+    if (name === DEPARTMENT_ROUTE_NAMES.DEPARTMENT_EDIT) await redirectToViewIfNotEditable();
+    appStore.setPageLoading(false);
+  },
+);
 
 // Reset form when tour timestamp changes (for Help menu tour start)
 watch(
