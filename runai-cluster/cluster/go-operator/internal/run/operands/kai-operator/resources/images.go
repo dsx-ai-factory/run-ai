@@ -24,8 +24,8 @@ func convertImage(image *runaicommon.Image) *kaicommon.Image {
 		Name:       image.Name,
 		Tag:        image.Tag,
 	}
-	// KAI's Image has no digest field, so a pin travels on the tag. A digest with
-	// no tag renders an invalid reference rather than being silently dropped.
+	// KAI's Image has no digest field, so a pin travels on the tag; TagWithDigest
+	// supplies a valid placeholder tag when only a digest was configured.
 	if ptr.Deref(image.Digest, "") != "" {
 		converted.Tag = ptr.To(image.TagWithDigest())
 	}

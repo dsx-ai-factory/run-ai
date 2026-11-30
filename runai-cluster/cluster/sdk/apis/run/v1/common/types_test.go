@@ -123,8 +123,19 @@ var _ = Describe("common", func() {
 		})
 
 		It("renders the tag with the digest for APIs that carry no digest field", func() {
-			Expect(newImage(nil).tag()).To(Equal("3.0.20"))
-			Expect(newImage(ptr.To(digest)).tag()).To(Equal("3.0.20@" + digest))
+			Expect(newImage(nil).TagWithDigest()).To(Equal("3.0.20"))
+			Expect(newImage(ptr.To(digest)).TagWithDigest()).To(Equal("3.0.20@" + digest))
 		})
+
+		// Those APIs render repository/name:tag, so "@digest" alone would produce
+		// repository/name:@digest, which is not a valid reference.
+		DescribeTable("never renders a bare @digest as a tag",
+			func(tag *string) {
+				image := &Image{Tag: tag, Digest: ptr.To(digest)}
+				Expect(image.TagWithDigest()).To(Equal(DigestOnlyTag + "@" + digest))
+			},
+			Entry("when the tag is unset", nil),
+			Entry("when the tag is empty", ptr.To("")),
+		)
 	})
 })

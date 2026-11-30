@@ -195,6 +195,20 @@ var _ = Describe("KAIConfigForRunaiConfig", func() {
 		Expect(image.Tag).To(Equal(ptr.To("custom-tag@" + digest)))
 	})
 
+	// KAI renders repository/name:tag, so a digest alone must not become
+	// repository/name:@sha256:..., which is not a valid reference.
+	It("gives a digest-only image a valid tag", func() {
+		digest := "sha256:" + strings.Repeat("d", 64)
+		runaiConfig := defaultRunaiConfig()
+		runaiConfig.Spec.RunAIScheduler.Image = &runaicommon.Image{Digest: ptr.To(digest)}
+		runaiConfig.SetDefaultsWhereNeeded()
+
+		image := buildKAIConfig(runaiConfig).Spec.Scheduler.Service.Image
+		Expect(image).NotTo(BeNil())
+		Expect(image.Tag).To(Equal(ptr.To(runaicommon.DigestOnlyTag + "@" + digest)))
+		Expect(*image.Tag).NotTo(HavePrefix("@"))
+	})
+
 	It("preserves an explicit image even when it matches the former stock tuple", func() {
 		runaiConfig := defaultRunaiConfig()
 		runaiConfig.Spec.Internal.Global.ImageRegistry = "runai.example.com/stock"

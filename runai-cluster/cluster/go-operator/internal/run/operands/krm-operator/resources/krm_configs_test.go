@@ -21,6 +21,7 @@ import (
 
 	clustercommonconstants "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants"
 	runaiv1 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1"
+	runaicommon "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1/common"
 	runv1internal "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1/runai-internal"
 )
 
@@ -137,6 +138,16 @@ var _ = Describe("KRMConfigForRunaiConfig", func() {
 			Expect(runaiConfig.Spec.NodePoolController.Image.Tag).To(Equal(ptr.To("3.0.20")))
 
 			Expect(krmConfigFor(runaiConfig).Spec.NodePoolController.Service.Image).To(BeNil())
+		})
+
+		It("gives a digest-only image a valid tag when no default version is set", func() {
+			runaiConfig := defaultRunaiConfig()
+			runaiConfig.Spec.PodGroupAssigner.Image.Tag = ptr.To("")
+			runaiConfig.Spec.PodGroupAssigner.Image.Digest = ptr.To(digest)
+
+			image := krmConfigFor(runaiConfig).Spec.PodGroupAssigner.Service.Image
+			Expect(image).NotTo(BeNil())
+			Expect(image.Tag).To(Equal(ptr.To(runaicommon.DigestOnlyTag + "@" + digest)))
 		})
 
 		It("never sends the registry or name, which are KRM's", func() {

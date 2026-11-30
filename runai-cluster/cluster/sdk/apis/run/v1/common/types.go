@@ -108,7 +108,19 @@ func (i *Image) Reference() string {
 	return fmt.Sprintf("%s/%s:%s", *i.Registry, *i.Name, i.tag())
 }
 
+// DigestOnlyTag stands in for the tag of an image pinned by digest alone, for APIs
+// whose image type can only render repository/name:tag. The runtime pulls by
+// digest and ignores the tag; the placeholder is deliberately not a real tag, so a
+// runtime that ignored the digest would fail to pull instead of running a mutable image.
+const DigestOnlyTag = "pinned-by-digest"
+
+// TagWithDigest returns the tag with the digest appended, for APIs that carry no
+// separate digest field. A digest without a tag gets DigestOnlyTag, so the result
+// is always a valid tag reference.
 func (i *Image) TagWithDigest() string {
+	if ptr.Deref(i.Tag, "") == "" && ptr.Deref(i.Digest, "") != "" {
+		return DigestOnlyTag + "@" + *i.Digest
+	}
 	return i.tag()
 }
 
