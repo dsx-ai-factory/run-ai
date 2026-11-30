@@ -21,7 +21,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted, watch, nextTick } from "vue";
+import { ref, computed, onMounted, onUnmounted, watch, nextTick, provide } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useQuasar } from "quasar";
 import { DEPARTMENT_ROUTE_NAMES } from "@/router/department.routes/department.routes.names";
@@ -62,6 +62,7 @@ import { ESaveOrgUnitAction, type ISaveOrgUnitPayload, type INodePoolTotals } fr
 import type { INodePoolsNameAndId } from "@/models/node-pool.model";
 import { ENABLE_ORG_UNIT_FORMS_V3 } from "@/constants/org-unit.constants";
 import { useDepartmentEditAccess } from "@/composables/org-unit/use-department-edit-access.composable";
+import { VIEW_ONLY_SECTIONS_KEY } from "@/components/common/runai-view-only-badge";
 
 const route = useRoute();
 const router = useRouter();
@@ -93,6 +94,13 @@ const isNewDepartment = computed(() => {
 const departmentId = computed(() => route.params.id as string);
 const isCpuEnabled = computed(() => settingStore.isCPUResourcesQuotaEnabled);
 const isReadOnly = computed(() => route.name === DEPARTMENT_ROUTE_NAMES.DEPARTMENT_VIEW);
+const isViewOnly = computed(
+  () =>
+    isReadOnly.value &&
+    !!department.value &&
+    !canEditDepartment({ id: departmentId.value, clusterId: department.value.clusterId }),
+);
+provide(VIEW_ONLY_SECTIONS_KEY, isViewOnly);
 
 // Methods
 const initClusterId = (): void => {

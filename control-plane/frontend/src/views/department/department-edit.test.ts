@@ -42,13 +42,25 @@ vi.mock("@/constants/org-unit.constants", () => ({
     return orgUnitFormsV3Gate.enabled;
   },
 }));
-vi.mock("@/components/org-unit/v2/department/department-edit-form-v3", () => ({
-  DepartmentEditFormV3: {
-    name: "DepartmentEditFormV3",
-    props: ["department", "isNewDepartment", "isDepartmentSubmitting", "nodePoolsMinimal", "readOnly", "nodePoolTotals"],
-    template: "<div />",
-  },
-}));
+vi.mock("@/components/org-unit/v2/department/department-edit-form-v3", async () => {
+  const { inject } = await import("vue");
+  const { VIEW_ONLY_SECTIONS_KEY } = await import("@/components/common/runai-view-only-badge");
+  return {
+    DepartmentEditFormV3: {
+      name: "DepartmentEditFormV3",
+      props: [
+        "department",
+        "isNewDepartment",
+        "isDepartmentSubmitting",
+        "nodePoolsMinimal",
+        "readOnly",
+        "nodePoolTotals",
+      ],
+      setup: () => ({ viewOnlySections: inject(VIEW_ONLY_SECTIONS_KEY, null) }),
+      template: "<div />",
+    },
+  };
+});
 vi.mock("@/services/control-plane/org-unit.service/org-unit.service");
 vi.mock("@/services/control-plane/cluster.service/cluster.service");
 vi.mock("@/services/infra/router.service/router.service");
@@ -245,6 +257,25 @@ describe("DepartmentEdit", () => {
         params: editRoute.params,
         query: editRoute.query,
       });
+    });
+
+    const viewOnlySections = () =>
+      (wrapper.findComponent({ name: "DepartmentEditFormV3" }).vm as unknown as { viewOnlySections: boolean })
+        .viewOnlySections;
+
+    it("marks the view form view-only when the user can't edit the department", async () => {
+      orgUnitFormsV3Gate.enabled = true;
+      editAccess.canEdit = false;
+      await mountComponent({ ...editRoute, name: DEPARTMENT_ROUTE_NAMES.DEPARTMENT_VIEW });
+
+      expect(viewOnlySections()).toBe(true);
+    });
+
+    it("doesn't mark the view form view-only for a user who can edit the department", async () => {
+      orgUnitFormsV3Gate.enabled = true;
+      await mountComponent({ ...editRoute, name: DEPARTMENT_ROUTE_NAMES.DEPARTMENT_VIEW });
+
+      expect(viewOnlySections()).toBe(false);
     });
 
     it("doesn't check edit access on the view route", async () => {

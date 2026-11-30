@@ -7,7 +7,8 @@ import { flushPromises, mount } from "@vue/test-utils";
 import { afterEach, describe, it, expect, vi, beforeEach } from "vitest";
 import { createTestingPinia } from "@pinia/testing";
 import { Notify, Quasar } from "quasar";
-import { defineComponent, h } from "vue";
+import { defineComponent, h, inject, ref } from "vue";
+import { RunaiViewOnlyBadge, VIEW_ONLY_SECTIONS_KEY } from "@/components/common/runai-view-only-badge";
 import { usePermissionStore } from "@/stores/permissions.store";
 import { useClusterStore } from "@/stores/cluster.store";
 import { accessRuleService } from "@/services/control-plane/rbac/access-rule.service/access-rule.service";
@@ -105,7 +106,11 @@ const AdministratorsFieldsStub = defineComponent({
   },
 });
 
-const mountForm = (props: Record<string, unknown> = {}, stubs: Record<string, unknown> = {}) => {
+const mountForm = (
+  props: Record<string, unknown> = {},
+  stubs: Record<string, unknown> = {},
+  provide: Record<symbol, unknown> = {},
+) => {
   const pinia = createTestingPinia({ createSpy: vi.fn });
   vi.mocked(usePermissionStore(pinia).hasPermission).mockReturnValue(true);
   vi.mocked(useClusterStore(pinia).getClusterById).mockReturnValue({ uuid: "cluster-1", name: "tokyo" } as never);
@@ -119,6 +124,7 @@ const mountForm = (props: Record<string, unknown> = {}, stubs: Record<string, un
     },
     global: {
       plugins: [[Quasar, { plugins: { Notify } }], pinia],
+      provide,
       mocks: { $route: { query: {} }, $router: { push: vi.fn() } },
       stubs: {
         OrgUnitAdministratorsFields: AdministratorsFieldsStub,
@@ -950,5 +956,35 @@ describe("DepartmentEditFormV3", () => {
 
     expect(wrapper.findComponent(AccessRulesStep).exists()).toBe(true);
     expect(wrapper.findComponent(OrgUnitFormFooter).props("isLastStep")).toBe(true);
+  });
+
+  describe("view-only badge", () => {
+    const AccessRulesStepProbe = defineComponent({
+      setup: () => ({ viewOnly: inject(VIEW_ONLY_SECTIONS_KEY, null) }),
+      template: '<div class="access-rules-probe">{{ viewOnly }}</div>',
+    });
+
+    const mountViewOnlyAt = async (stepName: EStepNames) => {
+      mockRouteQuery.stepName = stepName;
+      const wrapper = mountForm(
+        { isNewDepartment: false, readOnly: true },
+        { AccessRulesStep: AccessRulesStepProbe },
+        { [VIEW_ONLY_SECTIONS_KEY as symbol]: ref(true) },
+      );
+      await flushPromises();
+      return wrapper;
+    };
+
+    it("marks the department's sections view-only", async () => {
+      const wrapper = await mountViewOnlyAt(EStepNames.GpuQuota);
+
+      expect(wrapper.findComponent(RunaiViewOnlyBadge).exists()).toBe(true);
+    });
+
+    it("keeps access rules editable, since they follow their own permission", async () => {
+      const wrapper = await mountViewOnlyAt(EStepNames.AccessRules);
+
+      expect(wrapper.find(".access-rules-probe").text()).toBe("false");
+    });
   });
 });
