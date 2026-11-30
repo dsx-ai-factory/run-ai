@@ -21,6 +21,7 @@ import (
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/cleaners"
 	clients "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/clients/backend"
 	clients_cache "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/clients/cache"
+	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/clients/tenantsmanager"
 	workloads_clients "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/clients/workloads"
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/services"
 	status_post_update_handlers "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/services/cluster-config/status-post-update-handlers"
@@ -160,17 +161,13 @@ func initServices(ctx context.Context) *services.ClusterServiceServices {
 	orgUnitClient := org_unit_client.NewOrgUnitClient(appConfig.OrgUnitServiceUrl)
 	authorizationClient := authorization_client.NewAuthorizationClient()
 	tenantSettingsClient := clients.NewTenantSettingsClient(backendConfig.TempBackendSettingsUrl)
-	tenantsManagerUrl := appConfig.TenantsManagerServiceUrl
+	tmClient := tenantsmanager.New(tm_client.NewAPIClient(&tm_client.Configuration{
+		Servers: tm_client.ServerConfigurations{{URL: appConfig.TenantsManagerServiceUrl}},
+	}))
 	if serviceConfig.UseMocks {
 		tenantSettingsClient = mocks.TenantSettingsClient{}
-		var err error
-		if tenantsManagerUrl, err = mocks.StartTenantsManagerStub(); err != nil {
-			logging.Fatalf("Failed to start tenants-manager stub: %v", err)
-		}
+		tmClient = mocks.TenantsManagerClient{}
 	}
-	tmClient := tm_client.NewAPIClient(&tm_client.Configuration{
-		Servers: tm_client.ServerConfigurations{{URL: tenantsManagerUrl}},
-	})
 
 	clusterAuthnManager := authn.NewAuthnManager(idmClient)
 	clusterAuthzManager := authz.NewAuthzManager(authorizationClient)
