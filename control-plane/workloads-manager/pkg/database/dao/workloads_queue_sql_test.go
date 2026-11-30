@@ -11,6 +11,7 @@ import (
 
 	authorization "github.com/dsx-ai-factory/run-ai/control-plane/authorization/pkg/client/generated"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-manager/pkg/database/models"
+	"github.com/dsx-ai-factory/run-ai/runai-common-packages/logging"
 	dbtesting "github.com/dsx-ai-factory/run-ai/runai-common-packages/runaidb/testing"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -113,6 +114,32 @@ var _ = Describe("DbUpsertWorkload", func() {
 		err := DbUpsertWorkload(ctxWithTenant(), record)
 		Expect(err).ToNot(BeNil())
 		Expect(int(err.Code)).To(Equal(http.StatusServiceUnavailable))
+	})
+})
+
+type serializationFailure struct{ error }
+
+func (serializationFailure) SQLState() string { return "40001" }
+
+var _ = Describe("DbMarkWorkloadDeleted", func() {
+	It("logs the workload ID and SQLSTATE while keeping row details private", func() {
+		mocker := setupSQLMock(GinkgoT())
+		record := testQueueRecord()
+		_, logs := logging.GetDebugWriter(&logging.Config{LogLevel: "error"})
+		DeferCleanup(func() { logging.Init(nil) })
+		driverMessage := "database error containing row data"
+		mocker.ExpectTransaction().Begin()
+		mocker.ExpectQuery("UPDATE workloads_queue SET updated_at=?,updated_by=?,desired_phase=? WHERE (id = ? AND tenant_id = ?) AND id = ? RETURNING *").
+			ReturnsError(serializationFailure{errors.New(driverMessage)})
+		mocker.ExpectTransaction().Rollback()
+
+		err := DbMarkWorkloadDeleted(ctxWithTenant(), record)
+		Expect(err).ToNot(BeNil())
+		Expect(int(err.Code)).To(Equal(http.StatusServiceUnavailable))
+		Expect(err.Message).To(Equal("could not mark workload for deletion"))
+		Expect(err.Details).To(BeEmpty())
+		Expect(logs.LogEvents).To(ContainElement(And(ContainSubstring(record.ID), ContainSubstring("SQLSTATE 40001"))))
+		Expect(logs.LogEvents).NotTo(ContainElement(ContainSubstring(driverMessage)))
 	})
 })
 
