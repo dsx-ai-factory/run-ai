@@ -476,6 +476,13 @@ class GitHub:
                     continue
                 raise RuntimeError(f"GitHub {method} {path.split('?')[0]} returned HTTP {exc.code}") from exc
 
+    def graphql(self, query, variables):
+        result = self.request("POST", "graphql", {"query": query, "variables": variables})
+        if result.get("errors") or result.get("data") is None:
+            # GraphQL error messages can contain private repository/issue names.
+            raise RuntimeError("GitHub issue-link API failed; verify schema support and access to both repositories")
+        return result["data"]
+
     def pages(self, path):
         items, page = [], 1
         while True:
@@ -530,6 +537,88 @@ def upsert_comment(client, repo, issue_number, body, key):
             client.request("PATCH", f"repos/{repo}/issues/comments/{matches[0]['id']}", {"body": body})
     else:
         client.request("POST", f"repos/{repo}/issues/{issue_number}/comments", {"body": body})
+
+
+def closing_issue_ids(client, pr_id):
+    ids, cursor = set(), None
+    while True:
+        result = client.graphql("""
+            query RemediationIssueLinks($id: ID!, $cursor: String) {
+              node(id: $id) {
+                ... on PullRequest {
+                  closingIssuesReferences(first: 100, after: $cursor) {
+                    nodes { id }
+                    pageInfo { hasNextPage endCursor }
+                  }
+                }
+              }
+            }
+        """, {"id": pr_id, "cursor": cursor})
+        node = result.get("node")
+        if not node or "closingIssuesReferences" not in node:
+            raise RuntimeError("Cannot verify the PR's formal issue links with the tracker credential")
+        connection = node["closingIssuesReferences"]
+        ids.update(issue["id"] for issue in connection["nodes"])
+        if not connection["pageInfo"]["hasNextPage"]:
+            return ids
+        cursor = connection["pageInfo"]["endCursor"]
+
+
+def ensure_issue_link(client, repository, pr, source_repo, source_number):
+    issue = client.request("GET", f"repos/{source_repo}/issues/{source_number}")
+    if issue.get("state") != "open" or "pull_request" in issue:
+        raise RuntimeError("The tracking issue must be open before linking the PR")
+    issue_id = issue["node_id"]
+    pr_id = pr.get("node_id")
+    if not pr_id:
+        pr_id = client.request("GET", f"repos/{repository}/pulls/{pr['number']}")["node_id"]
+    linked = closing_issue_ids(client, pr_id)
+    if linked - {issue_id}:
+        raise RuntimeError("PR already links another issue; a reviewer must resolve the links before proceeding")
+    created = not linked
+    if created:
+        client.graphql("""
+            mutation LinkRemediationIssue($issueId: ID!, $pullRequestIds: [ID!]!) {
+              addCloseIssueReferences(input: {issueId: $issueId, pullRequestIds: $pullRequestIds}) {
+                issue { id }
+              }
+            }
+        """, {"issueId": issue_id, "pullRequestIds": [pr_id]})
+        for attempt in range(3):
+            if closing_issue_ids(client, pr_id) == {issue_id}:
+                break
+            if attempt == 2:
+                raise RuntimeError("GitHub did not confirm exactly one formal issue link after linking")
+            time.sleep(1)
+    labels = {label["name"] for label in issue.get("labels", [])}
+    return {"status": "verified", "created": created, "approval_required": "issue/approved" not in labels,
+            "repository": source_repo, "number": source_number}
+
+
+def link_remediation_pr(client, repository, pr, source_repo, source_number, partial):
+    if partial:
+        return {"status": "blocked", "reason": "Partial fixes need a scoped tracking issue before a closing link is safe"}
+    return ensure_issue_link(client, repository, pr, source_repo, source_number)
+
+
+def issue_link_summary(link):
+    if link["status"] != "verified":
+        return "Formal issue linking blocked: " + link["reason"]
+    if link["approval_required"]:
+        return "Formal issue link verified. A maintainer must add issue/approved to the linked issue."
+    return "Formal issue link verified; the linked issue has maintainer approval."
+
+
+def refresh_issue_check(client, repository, pr, link):
+    marker = "<!-- nspect-issue-link-verified:"
+    if link["status"] != "verified" or (not link["created"] and marker in (pr.get("body") or "")):
+        return
+    # Linking from the issue does not reliably emit pull_request.edited. A real
+    # body edit reruns the existing validator after the formal link is visible.
+    body = re.sub(r"\n?<!-- nspect-issue-link-verified: \d+ -->", "", pr.get("body") or "").rstrip()
+    body += f"\n\n{marker} {time.time_ns()} -->\n"
+    client.request("PATCH", f"repos/{repository}/pulls/{pr['number']}", {"body": body})
+    pr["body"] = body
 
 
 def publish(client, root, repository, base_branch, finding, modules, source_repo, source_number):
@@ -667,8 +756,23 @@ def main():
             if args.publish and not args.retry:
                 branch = "nspect/" + finding.key
                 prs = write_client.pages(f"repos/{args.repository}/pulls?state=open&head={args.repository.split('/')[0]}:{branch}")
-                if any(state_marker(finding, base) in (p.get("body") or "") for p in prs):
-                    results.append({"status": "unchanged", "url": prs[0]["html_url"]})
+                cached = next((p for p in prs if state_marker(finding, base) in (p.get("body") or "")), None)
+                if cached:
+                    record = {"status": "unchanged", "url": cached["html_url"]}
+                    save(results + [record])
+                    try:
+                        partial = bool(re.search(r"^### (?:Failed|Blocked) \(", cached.get("body") or "", re.M))
+                        record["issue_link"] = link_remediation_pr(
+                            read_client, args.repository, cached, args.tracker, number, partial)
+                        refresh_issue_check(write_client, args.repository, cached, record["issue_link"])
+                    except RuntimeError as exc:
+                        record.update(status="linking-failed", reason=str(exc))
+                        save(results + [record])
+                        raise
+                    if record["issue_link"]["status"] != "verified":
+                        record["status"] = "linking-blocked"
+                    record["summary"] = f"Reused {cached['html_url']}. " + issue_link_summary(record["issue_link"])
+                    results.append(record)
                     continue
             with tempfile.TemporaryDirectory(prefix="nspect-") as directory:
                 work, baseline = Path(directory) / "work", Path(directory) / "baseline"
@@ -685,15 +789,32 @@ def main():
                 save(results + [prepared])
                 pr = None
                 if args.publish and any(m.status == "updated" for m in modules.values()):
+                    phase = "publication"
                     try:
                         pr = publish(write_client, work, args.repository, metadata["default_branch"], finding, modules,
                                      args.tracker, number)
+                        prepared["url"] = pr["html_url"] if pr else None
+                        save(results + [prepared])
+                        if pr:
+                            phase = "issue linking"
+                            partial = any(m.status in {"failed", "blocked"} for m in modules.values())
+                            prepared["issue_link"] = link_remediation_pr(
+                                read_client, args.repository, pr, args.tracker, number, partial)
+                            refresh_issue_check(write_client, args.repository, pr, prepared["issue_link"])
+                            if prepared["issue_link"]["status"] != "verified":
+                                prepared["status"] = "linking-blocked"
+                            else:
+                                prepared["status"] = "pending-approval" if prepared["issue_link"]["approval_required"] else "published"
+                            summary += "\n\n" + issue_link_summary(prepared["issue_link"])
+                            prepared["summary"] = summary
                     except RuntimeError as exc:
-                        prepared.update(status="publish-failed", reason=str(exc))
+                        prepared.update(status="linking-failed" if phase == "issue linking" else "publish-failed", reason=str(exc))
                         save(results + [prepared])
                         print(summary, flush=True)
                         if not args.skip_tracker_comment:
-                            message = f"Prepared dependency changes, but publication failed: {exc}\n\n" + summary
+                            message = f"Prepared dependency changes, but {phase} failed: {exc}\n\n" + summary
+                            if prepared["url"]:
+                                message = f"PR: {prepared['url']}\n\n" + message
                             try:
                                 upsert_comment(read_client, args.tracker, number, message[:60000], finding.key)
                             except RuntimeError as tracker_error:
@@ -718,6 +839,8 @@ def main():
     save(results)
     for result in results:
         print(result.get("summary") or json.dumps(result))
+    if any(result.get("status") == "linking-blocked" for result in results):
+        raise RuntimeError("Formal issue linking requires human action; see the remediation report")
     if args.finding and not results:
         raise NeedsHuman("No matching open finding found in the tracker")
 
