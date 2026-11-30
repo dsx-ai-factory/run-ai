@@ -12,6 +12,7 @@
     "
     full-width
     class="department-edit-form-v3"
+    :class="{ 'department-edit-form-v3--compact': isCompactLayout }"
   >
     <unsaved-changes-dialog
       v-model="unsavedDialogModel"
@@ -79,8 +80,9 @@
         v-model="selectedNodePool"
         class="node-pool-step"
         :node-pools="stepNodePools"
-        :disable-reorder="readOnly || isDepartmentSubmitting"
-        :disable-reorder-tooltip="readOnly ? EOrgUnitFormTooltip.NodePoolsPriorityOrderReadOnly : undefined"
+        :hide-reorder="readOnly"
+        :disable-reorder="!isReorderStep || isDepartmentSubmitting"
+        :disable-reorder-tooltip="isReorderStep ? undefined : EOrgUnitFormTooltip.NodePoolsReorderOnGpuStep"
         @update:node-pools="handleNodePoolsReorder"
       >
         <runai-expansion-item :label="currentStep?.title" default-opened disable-closing>
@@ -230,6 +232,7 @@ const WIDE_LAYOUT_MIN_WIDTH = 1680;
 
 const route = useRoute();
 const $q = useQuasar();
+const isCompactLayout = computed(() => $q.screen.width < WIDE_LAYOUT_MIN_WIDTH);
 const permissionStore = usePermissionStore();
 const clusterStore = useClusterStore();
 
@@ -281,7 +284,7 @@ const getInitialSteps = (): IRunaiWizardLayoutStep[] =>
     }),
   );
 
-// Links built for today's form can still point at its GPU over quota step, which the GPU quota step replaces.
+// Links built for today's form can still point at its GPU over quota step, which the GPU allocation step replaces.
 const LEGACY_STEP_NAMES = new Map<string, string>([[EStepNames.OverQuota, EStepNames.GpuQuota]]);
 
 const resolveInitialStep = (requested: string | undefined): string | undefined => {
@@ -305,6 +308,7 @@ const wizardSteps = computed<IRunaiWizardLayoutStep[]>(() =>
 );
 
 const isNodePoolStep = computed(() => NODE_POOL_STEPS.includes(currentStep.value?.name ?? ""));
+const isReorderStep = computed(() => currentStep.value?.name === EStepNames.GpuQuota);
 
 // The backend never adds pools created after the department was saved, so they follow the saved order.
 const departmentNodePools = computed<string[]>(() => {
@@ -375,13 +379,9 @@ const handleScopeUpdate = (scope: { clusterId: string }): void => {
   emit("update-scope", scope);
 };
 
-// The CPU quota step lists only CPU quota pools, so the other pools keep their places in the full order.
-const handleNodePoolsReorder = (reorderedStepPools: string[]): void => {
-  const stepPools = new Set(reorderedStepPools);
-  let next = 0;
-  localDepartment.value.defaultNodePools = departmentNodePools.value.map((name) =>
-    stepPools.has(name) ? reorderedStepPools[next++] : name,
-  );
+// Reordering happens only in the GPU allocation step, which lists every pool.
+const handleNodePoolsReorder = (reordered: string[]): void => {
+  localDepartment.value.defaultNodePools = [...reordered];
 };
 
 // Resolves only once the update succeeds, so a failed save keeps the order unsaved and the user on the step.
@@ -695,6 +695,11 @@ onMounted(async () => {
 <style scoped lang="scss">
 .department-edit-form-v3 {
   padding: 0 var(--space-l) var(--space-xl);
+
+  // The design's collapsed layout puts the stepper at the screen edge, with 4px on the right (no token for 4px).
+  &--compact {
+    padding-inline: 0 4px;
+  }
 }
 
 .node-pool-step {

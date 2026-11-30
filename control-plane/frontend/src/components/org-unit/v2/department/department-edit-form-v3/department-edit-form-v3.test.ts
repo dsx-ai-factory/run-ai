@@ -164,8 +164,8 @@ describe("DepartmentEditFormV3", () => {
     const steps = wizardSteps(wrapper);
     expect(steps.map((step) => step.title)).toEqual([
       "Cluster & name",
-      "GPU quota",
-      "CPU quota",
+      "GPU allocation",
+      "CPU allocation",
       "Projects",
       "Scheduling rules",
       "Access rules",
@@ -188,14 +188,14 @@ describe("DepartmentEditFormV3", () => {
     });
   });
 
-  it("hides the CPU quota step when no node pool has CPU quota on", async () => {
+  it("hides the CPU allocation step when no node pool has CPU quota on", async () => {
     const wrapper = mountForm({ nodePoolsMinimal: [mockCpuDisabledNodePool] });
     await flushPromises();
 
     expect(wizardSteps(wrapper).map((step) => step.name)).not.toContain(EStepNames.CPUQuota);
   });
 
-  it("keeps the GPU quota step when no node pool has quota on", async () => {
+  it("keeps the GPU allocation step when no node pool has quota on", async () => {
     const noQuotaPool = {
       ...mockCpuDisabledNodePool,
       schedulingCapabilities: { ...mockCpuDisabledNodePool.schedulingCapabilities, quota: false },
@@ -715,9 +715,9 @@ describe("DepartmentEditFormV3", () => {
       expect(isDirty()).toBe(false);
     });
 
-    it("keeps node pools without CPU quota in place when reordering in the CPU quota step", async () => {
+    it("shows the order set in GPU allocation in the CPU allocation step, with only its pools", async () => {
       const h100Pool = { ...mockCpuEnabledNodePool, id: "pool-3", name: "h100-pool" };
-      const wrapper = await mountAtStep(EStepNames.CPUQuota, {
+      const wrapper = await mountAtStep(EStepNames.GpuQuota, {
         isNewDepartment: false,
         department: {
           ...mockDepartment,
@@ -728,32 +728,54 @@ describe("DepartmentEditFormV3", () => {
 
       wrapper
         .findComponent(NodePoolsPriorityList)
-        .vm.$emit("update:node-pools", [h100Pool.name, mockCpuEnabledNodePool.name]);
+        .vm.$emit("update:node-pools", [h100Pool.name, mockCpuDisabledNodePool.name, mockCpuEnabledNodePool.name]);
       await flushPromises();
+      await clickStep(wrapper, EStepNames.CPUQuota);
+      wrapper.findComponent(UnsavedChangesDialog).vm.$emit("save");
+      await flushPromises();
+      const [payload] = wrapper.emitted("on-save")?.[0] as [ISaveOrgUnitPayload<Department>];
+      payload.onComplete?.();
+      await flushPromises();
+
       expect(wrapper.findComponent(NodePoolsPriorityList).props("nodePools")).toEqual([
         h100Pool.name,
         mockCpuEnabledNodePool.name,
       ]);
-
-      await clickStep(wrapper, EStepNames.GpuQuota);
-      wrapper.findComponent(UnsavedChangesDialog).vm.$emit("save");
-      await flushPromises();
-
-      const [payload] = wrapper.emitted("on-save")?.[0] as [ISaveOrgUnitPayload<Department>];
-      expect(payload.department?.defaultNodePools).toEqual([
-        h100Pool.name,
-        mockCpuDisabledNodePool.name,
-        mockCpuEnabledNodePool.name,
-      ]);
     });
 
-    it("disables reordering with an explanation in view mode", async () => {
+    it("hides reordering in view mode, also where it would be disabled", async () => {
+      const wrapper = await mountAtStep(EStepNames.CPUQuota, { isNewDepartment: false, readOnly: true });
+
+      expect(wrapper.findComponent(NodePoolsPriorityList).props("hideReorder")).toBe(true);
+    });
+
+    it("uses the compact side padding below 1680px", async () => {
+      const wrapper = await mountAtStep(EStepNames.GpuQuota, { isNewDepartment: false });
+
+      expect(wrapper.find(".department-edit-form-v3").classes()).toContain("department-edit-form-v3--compact");
+    });
+
+    it("hides reordering in view mode", async () => {
       const wrapper = await mountAtStep(EStepNames.GpuQuota, { isNewDepartment: false, readOnly: true });
 
+      expect(wrapper.findComponent(NodePoolsPriorityList).props("hideReorder")).toBe(true);
+    });
+
+    it("allows reordering only in the GPU allocation step", async () => {
+      const wrapper = await mountAtStep(EStepNames.GpuQuota, { isNewDepartment: false });
       expect(wrapper.findComponent(NodePoolsPriorityList).props()).toMatchObject({
-        disableReorder: true,
-        disableReorderTooltip: EOrgUnitFormTooltip.NodePoolsPriorityOrderReadOnly,
+        hideReorder: false,
+        disableReorder: false,
+        disableReorderTooltip: undefined,
       });
+
+      for (const step of [EStepNames.CPUQuota, EStepNames.Projects]) {
+        await clickStep(wrapper, step);
+        expect(wrapper.findComponent(NodePoolsPriorityList).props()).toMatchObject({
+          disableReorder: true,
+          disableReorderTooltip: EOrgUnitFormTooltip.NodePoolsReorderOnGpuStep,
+        });
+      }
     });
   });
 

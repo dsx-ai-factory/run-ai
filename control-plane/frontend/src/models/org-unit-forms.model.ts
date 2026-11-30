@@ -14,8 +14,9 @@ export enum EOrgUnitFormTooltip {
   StepsDisabledUntilScopeComplete = "Complete the first step to enable the steps that follow",
   GpuQuotaAvailabilityProject = "Unassigned: The number of GPUs not assigned as quota to subordinate projects. Total: The total GPU quota assigned to the department in this node pool.",
   GpuQuotaAvailabilityDepartment = "Unassigned: The number of GPUs not assigned to subordinate projects. Total: The total number of GPUs assigned to the department in this node pool.",
-  NodePoolsPriorityOrder = "Set the default order in which workloads are scheduled onto node pools. Workloads try the first (top) pool, then move to the next available one. Use the arrows to reorder. Workload submitters can override this order",
-  NodePoolsPriorityOrderReadOnly = "The node pool order can't be changed in view mode",
+  NodePoolsPriorityOrder = "Use the arrows to set the default order by which workloads are scheduled onto node pools. Workloads try the first (top) pool and then move to the next available one. Workload submitters can override this order.",
+  NodePoolsPriorityOrderReadOnly = "The default order by which workloads are scheduled onto node pools. Workloads try the first (top) pool and then move to the next available one. Workload submitters can override this order.",
+  NodePoolsReorderOnGpuStep = "To reorder node pools, go to the GPU allocation step",
   DepartmentAdministrators = "Department administrators can manage the department and its projects. Adding them here enables an access rule scoped to the department. It can be edited later in the department.",
 }
 
@@ -99,8 +100,8 @@ export const DEPARTMENT_FORM_WIZARD_STEPS: IRunaiWizardLayoutStep[] = [
 
 export const DEPARTMENT_FORM_V3_WIZARD_STEPS: IRunaiWizardLayoutStep[] = [
   { name: EStepNames.ScopeName, title: "Cluster & name", done: false, disabled: false, editTitle: "Description" },
-  { name: EStepNames.GpuQuota, title: "GPU quota", done: false, disabled: true, editTitle: "GPU quota" },
-  { name: EStepNames.CPUQuota, title: "CPU quota", done: false, disabled: true, editTitle: "CPU quota" },
+  { name: EStepNames.GpuQuota, title: "GPU allocation", done: false, disabled: true, editTitle: "GPU allocation" },
+  { name: EStepNames.CPUQuota, title: "CPU allocation", done: false, disabled: true, editTitle: "CPU allocation" },
   { name: EStepNames.Projects, title: "Projects", done: false, disabled: true, editTitle: "Projects" },
   {
     name: EStepNames.SchedulingRules,
