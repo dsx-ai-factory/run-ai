@@ -1426,4 +1426,15 @@ describe("the department being edited", () => {
     withRows.unmount();
     withoutRows.unmount();
   });
+
+  it("warns when the total assigned quota exceeds the node pool's total", () => {
+    const guaranteed: SchedulingDraft = { ...draft, mode: ESchedulingMode.Guaranteed, automaticWeights: true };
+    const over = mountWith({ draft: guaranteed, capacity: 4, aggregates: { all: { weightsSum: 6, deservedSum: 6 } } });
+    const within = mountWith({ draft: guaranteed, capacity: 8, aggregates: { all: { weightsSum: 6, deservedSum: 6 } } });
+
+    expect(over.find(".quota-warning").text()).toContain("exceeds the node pool's total by 2 GPUs");
+    expect(within.find(".quota-warning").exists()).toBe(false);
+    over.unmount();
+    within.unmount();
+  });
 });
