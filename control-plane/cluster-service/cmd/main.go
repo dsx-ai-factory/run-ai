@@ -155,9 +155,6 @@ func initServices(ctx context.Context) *services.ClusterServiceServices {
 	serviceConfig := runai_config.Get[*config.Service]()
 
 	idmClient := idm_client.NewIdmClient(authConfig.IdmServiceUrl)
-	if serviceConfig.UseMocks {
-		idmClient = mocks.NewIdmClient()
-	}
 	orgUnitClient := org_unit_client.NewOrgUnitClient(appConfig.OrgUnitServiceUrl)
 	authorizationClient := authorization_client.NewAuthorizationClient()
 	tenantSettingsClient := clients.NewTenantSettingsClient(backendConfig.TempBackendSettingsUrl)
@@ -165,6 +162,7 @@ func initServices(ctx context.Context) *services.ClusterServiceServices {
 		Servers: tm_client.ServerConfigurations{{URL: appConfig.TenantsManagerServiceUrl}},
 	}))
 	if serviceConfig.UseMocks {
+		idmClient = mocks.NewIdmClient()
 		tenantSettingsClient = mocks.TenantSettingsClient{}
 		tmClient = mocks.TenantsManagerClient{}
 	}

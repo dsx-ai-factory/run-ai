@@ -25,7 +25,7 @@ type IdmClient struct {
 	clients map[string]idm.Client
 }
 
-func NewIdmClient() *IdmClient {
+func NewIdmClient() idm_client.IIdm {
 	return &IdmClient{clients: map[string]idm.Client{}}
 }
 
