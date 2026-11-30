@@ -146,6 +146,12 @@ var _ = Describe("ExternalWorkloadsCachedClient", func() {
 			Expect(ShouldDropByLabel(obj)).To(BeTrue())
 		})
 
+		It("ShouldDropByLabel matches an auth proxy Deployment that its WorkloadRunner owns", func() {
+			obj := makeUnstructured(makeGVK("apps", "v1", "Deployment"))
+			obj.SetLabels(map[string]string{endpoints.AuthProxyWorkloadRunnerLabel: "llama3"})
+			Expect(ShouldDropByLabel(obj)).To(BeTrue())
+		})
+
 		It("ShouldDropByLabel ignores objects without the label", func() {
 			plain := makeUnstructured(makeGVK("apps", "v1", "Deployment"))
 			Expect(ShouldDropByLabel(plain)).To(BeFalse())

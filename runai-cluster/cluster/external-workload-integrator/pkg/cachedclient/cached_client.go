@@ -46,6 +46,7 @@ var kindsToDrop = map[schema.GroupKind]bool{
 // so it must not get an ExternalWorkload of its own.
 var labelsToDrop = []string{
 	endpoints.InferenceEndpointLabel,
+	endpoints.AuthProxyWorkloadRunnerLabel,
 }
 
 // ShouldDropByLabel returns true if the object carries a label from labelsToDrop.

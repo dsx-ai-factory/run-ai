@@ -22,9 +22,13 @@ import (
 	networkingv1 "k8s.io/api/networking/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
+	"k8s.io/apimachinery/pkg/runtime/schema"
+	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/apimachinery/pkg/util/intstr"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
+	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
 	gatewayv1 "sigs.k8s.io/gateway-api/apis/v1"
 )
 
@@ -710,5 +714,147 @@ var _ = Describe("HandleAdditionalResources (endpoints path)", func() {
 		ingressList := &networkingv1.IngressList{}
 		Expect(k8sClient.List(ctx, ingressList)).To(Succeed())
 		Expect(ingressList.Items).To(BeEmpty())
+	})
+})
+
+var _ = Describe("Auth proxy owner (endpoints path)", func() {
+	const (
+		primaryName   = "llama-chat"
+		serviceName   = "llama-chat-leader"
+		authProxyName = serviceName + AuthProxySuffix
+		ingressName   = "llama-chat-ing"
+	)
+	var (
+		leaderWorkerSetGVK = schema.GroupVersionKind{
+			Group: constants.LwsGroup, Version: constants.LwsVersion, Kind: constants.LwsKind,
+		}
+		deploymentGVK = appsv1.SchemeGroupVersion.WithKind("Deployment")
+	)
+	var (
+		ctx       context.Context
+		k8sClient client.Client
+		plugin    *Plugin
+		state     *reconcile.State
+		cfg       *endpoints.Config
+		runner    *dromosv1alpha1.WorkloadRunner
+	)
+
+	BeforeEach(func() {
+		ctx = context.Background()
+		scheme := newTestScheme()
+		scheme.AddKnownTypeWithName(leaderWorkerSetGVK, &unstructured.Unstructured{})
+		// testutil.WithSSASupport is left out on purpose: it turns an apply into an
+		// Update, which replaces ownerReferences. The fake client's own apply merges
+		// them by UID, as the API server does, and the owner move depends on that.
+		k8sClient = fake.NewClientBuilder().
+			WithScheme(scheme).
+			WithInterceptorFuncs(interceptor.Funcs{Create: createWithUID}).
+			Build()
+		plugin = newOwnershipTestPlugin(k8sClient)
+		state = reconcile.New()
+		cfg = &endpoints.Config{Endpoints: []endpoints.Endpoint{{
+			Services: []endpoints.Service{{
+				Create: newTestService(serviceName, 8000),
+				Auth:   &endpoints.AuthConfig{AuthorizationType: endpoints.AuthorizationTypeAuthenticatedUsers},
+			}},
+			ExternalAccess: &endpoints.ExternalAccess{
+				Ingress: newTestIngress(ingressName, "llama-chat.example.com", "/"),
+			},
+		}}}
+		runner = runnerFromEndpoints(cfg)
+	})
+
+	// createPrimaryResource creates the workload's primary resource the way the
+	// WorkloadRunner controller does: controlled by the WorkloadRunner.
+	createPrimaryResource := func(gvk schema.GroupVersionKind) *unstructured.Unstructured {
+		primary := &unstructured.Unstructured{}
+		primary.SetGroupVersionKind(gvk)
+		primary.SetNamespace(testNamespace)
+		primary.SetName(primaryName)
+		primary.SetOwnerReferences([]metav1.OwnerReference{ownerReferenceFor(
+			dromosv1alpha1.GroupVersion.String(), dromosv1alpha1.WorkloadRunnerKind, runner.Name, runner.UID, true,
+		)})
+		Expect(k8sClient.Create(ctx, primary)).To(Succeed())
+		return primary
+	}
+	get := func(name string, object client.Object) client.Object {
+		ExpectWithOffset(1, k8sClient.Get(ctx, client.ObjectKey{Namespace: testNamespace, Name: name}, object)).To(Succeed())
+		return object
+	}
+	ownerUIDs := func(object client.Object) []types.UID {
+		uids := []types.UID{}
+		for _, ref := range object.GetOwnerReferences() {
+			uids = append(uids, ref.UID)
+		}
+		return uids
+	}
+	expectAuthProxyOwnedByRunner := func() {
+		proxy := get(authProxyName, &appsv1.Deployment{})
+		ExpectWithOffset(1, ownerUIDs(proxy)).To(ConsistOf(runner.UID), "the WorkloadRunner alone owns the auth proxy Deployment")
+		ExpectWithOffset(1, proxy.GetOwnerReferences()[0].Kind).To(Equal(dromosv1alpha1.WorkloadRunnerKind))
+		ExpectWithOffset(1, proxy.GetLabels()).To(HaveKeyWithValue(endpoints.AuthProxyWorkloadRunnerLabel, runner.Name))
+		proxyService := get(authProxyName, &corev1.Service{})
+		ExpectWithOffset(1, ownerUIDs(proxyService)).To(ConsistOf(runner.UID), "the WorkloadRunner alone owns the auth proxy Service")
+	}
+	expectOwnedByPrimary := func(primary *unstructured.Unstructured, objects ...client.Object) {
+		for _, object := range objects {
+			ExpectWithOffset(1, ownerUIDs(object)).To(ConsistOf(primary.GetUID()),
+				"the primary resource alone owns %T %s", object, object.GetName())
+		}
+	}
+
+	It("makes the WorkloadRunner the owner of the auth proxy of a LeaderWorkerSet workload", func() {
+		leaderWorkerSet := createPrimaryResource(leaderWorkerSetGVK)
+
+		Expect(plugin.HandleAdditionalResources(ctx, runner, leaderWorkerSet, nil, k8sClient, state)).To(Succeed())
+
+		Expect(state.PluginIssues(plugin)).To(BeEmpty())
+		expectAuthProxyOwnedByRunner()
+		expectOwnedByPrimary(leaderWorkerSet,
+			get(serviceName, &corev1.Service{}), get(ingressName, &networkingv1.Ingress{}))
+
+		By("passing the ownership check of the WorkloadRunner-owned auth proxy on the next reconcile")
+		state = reconcile.New()
+		Expect(plugin.HandleAdditionalResources(ctx, runner, leaderWorkerSet, nil, k8sClient, state)).To(Succeed())
+		Expect(state.PluginIssues(plugin)).To(BeEmpty())
+		expectAuthProxyOwnedByRunner()
+	})
+
+	It("keeps the primary resource as the owner of the auth proxy of other workloads", func() {
+		deployment := createPrimaryResource(deploymentGVK)
+
+		Expect(plugin.HandleAdditionalResources(ctx, runner, deployment, nil, k8sClient, state)).To(Succeed())
+
+		Expect(state.PluginIssues(plugin)).To(BeEmpty())
+		proxy := get(authProxyName, &appsv1.Deployment{})
+		Expect(proxy.GetLabels()).NotTo(HaveKey(endpoints.AuthProxyWorkloadRunnerLabel))
+		expectOwnedByPrimary(deployment, proxy, get(authProxyName, &corev1.Service{}),
+			get(serviceName, &corev1.Service{}), get(ingressName, &networkingv1.Ingress{}))
+	})
+
+	It("moves an auth proxy that the LeaderWorkerSet owns to the WorkloadRunner", func() {
+		leaderWorkerSet := createPrimaryResource(leaderWorkerSetGVK)
+
+		By("creating and re-applying the auth proxy with the LeaderWorkerSet as owner, as earlier versions did")
+		endpoint := &cfg.Endpoints[0]
+		upstreamURL := fmt.Sprintf(upstreamURLFormat, serviceName, testNamespace, 8000)
+		for range 2 {
+			Expect(plugin.createOrUpdateEndpointAuthProxy(
+				ctx, runner, endpoint, firstService(endpoint), authProxyName, upstreamURL, 0, leaderWorkerSet, k8sClient,
+			)).To(Succeed())
+		}
+		expectOwnedByPrimary(leaderWorkerSet,
+			get(authProxyName, &appsv1.Deployment{}), get(authProxyName, &corev1.Service{}))
+
+		Expect(plugin.HandleAdditionalResources(ctx, runner, leaderWorkerSet, nil, k8sClient, state)).To(Succeed())
+
+		Expect(state.PluginIssues(plugin)).To(BeEmpty())
+		expectAuthProxyOwnedByRunner()
+
+		By("passing the ownership check of the moved auth proxy on the next reconcile")
+		state = reconcile.New()
+		Expect(plugin.HandleAdditionalResources(ctx, runner, leaderWorkerSet, nil, k8sClient, state)).To(Succeed())
+		Expect(state.PluginIssues(plugin)).To(BeEmpty())
+		expectAuthProxyOwnedByRunner()
 	})
 })

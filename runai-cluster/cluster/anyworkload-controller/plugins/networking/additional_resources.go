@@ -18,6 +18,7 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	networkingv1 "k8s.io/api/networking/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -295,6 +296,16 @@ func (p *Plugin) setOwnerAndApply(
 		"resourceName", resource.GetName(),
 		"ownerRefs", fmt.Sprintf("%v", resource.GetOwnerReferences()))
 
+	// A live object with another owner passed the ownership check above, so that
+	// owner belongs to this WorkloadRunner and the WorkloadRunner can take over.
+	if live != nil && isWorkloadRunner(owner) && hasOwnerOtherThan(live, owner) {
+		if err := p.replaceOwnerReferences(
+			ctx, k8sClient, live, resource.GetOwnerReferences(), resourceType,
+		); err != nil {
+			return err
+		}
+	}
+
 	resource.SetManagedFields(nil)
 	if p.enforceOwnership && live == nil {
 		// Consume the observed absence with Create so a same-name object that
@@ -352,6 +363,50 @@ func (p *Plugin) setOwnerAndApply(
 			"ownerRefs", fmt.Sprintf("%v", verified.GetOwnerReferences()))
 	}
 
+	return nil
+}
+
+func isWorkloadRunner(object client.Object) bool {
+	_, ok := object.(*dromosv1alpha1.WorkloadRunner)
+	return ok
+}
+
+func hasOwnerOtherThan(object client.Object, owner client.Object) bool {
+	for _, ref := range object.GetOwnerReferences() {
+		if ref.UID != owner.GetUID() {
+			return true
+		}
+	}
+	return false
+}
+
+// replaceOwnerReferences makes ownerReferences the only owner references of
+// live, an object that was owned through another object of the WorkloadRunner
+// before the WorkloadRunner became its direct owner. The server-side apply
+// cannot remove the former reference: ownerReferences merge by UID, and the
+// reference written when the plugin created the object belongs to the field
+// manager of that create, so the apply would add a second reference. With two
+// owner references and no controller the ownership check fails on the next
+// reconcile, and the scheduler can still group the Pods by the former owner.
+func (p *Plugin) replaceOwnerReferences(
+	ctx context.Context,
+	k8sClient client.Client,
+	live client.Object,
+	ownerReferences []metav1.OwnerReference,
+	resourceType string,
+) error {
+	validated := live.DeepCopyObject().(client.Object)
+	live.SetOwnerReferences(ownerReferences)
+	// The optimistic lock binds the patch to the version whose ownership was validated.
+	if err := k8sClient.Patch(
+		ctx, live, client.MergeFromWithOptions(validated, client.MergeFromWithOptimisticLock{}),
+		client.FieldOwner(PluginName),
+	); err != nil {
+		if apierrors.IsConflict(err) {
+			return ownershipEnforcementError("replace owner references of "+resourceType, err)
+		}
+		return fmt.Errorf("failed to replace owner references of %s: %w", resourceType, err)
+	}
 	return nil
 }
 

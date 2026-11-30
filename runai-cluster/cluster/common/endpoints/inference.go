@@ -26,6 +26,11 @@ var InferenceEndpointGVK = schema.GroupVersionKind{Group: "inference.platform.ru
 // match EndpointLabel in that controller, which is a separate Go module.
 const InferenceEndpointLabel = "inference.platform.run.ai/endpoint"
 
+// AuthProxyWorkloadRunnerLabel is set by the networking plugin on an auth proxy Deployment that the
+// WorkloadRunner owns directly; the value is the WorkloadRunner name. No workload object is above such a
+// Deployment, so without the label the external-workload-integrator reports it as a workload of its own.
+const AuthProxyWorkloadRunnerLabel = "run.ai/auth-proxy-workload-runner"
+
 // InferenceConfig is the externalAccess.inference block. It carries only the
 // InferenceEndpoint fields that the networking plugin cannot derive from the
 // endpoint's Service and HTTPRoute. The epp value stays JSON so consumers share

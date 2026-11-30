@@ -17,11 +17,14 @@ import (
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/dromos/pkg/reconcile/issue"
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
+	"k8s.io/apimachinery/pkg/runtime/schema"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/log"
 )
 
 var ErrServiceMissingCreateAndRef = errors.New("endpoint service must set either create or ref")
+
+var leaderWorkerSetGroupKind = schema.GroupKind{Group: constants.LwsGroup, Kind: constants.LwsKind}
 
 func (p *Plugin) handleEndpointsAdditionalResources(
 	ctx context.Context,
@@ -166,6 +169,20 @@ func isOwnedBy(obj client.Object, owner client.Object) bool {
 	return false
 }
 
+// authProxyOwner returns the owner of the auth proxy of an endpoint without
+// inference routing: the owner of the endpoint's other networking resources,
+// except when that owner is a LeaderWorkerSet. The scheduler puts every Pod
+// below a LeaderWorkerSet into the LeaderWorkerSet's PodGroup, which has no
+// subgroup for the proxy Pod, so the proxy Pod is never scheduled. The
+// scheduler does not group Pods by a WorkloadRunner, so with the WorkloadRunner
+// as owner the proxy Pod is grouped by its own Deployment.
+func authProxyOwner(runner *dromosv1alpha1.WorkloadRunner, owner client.Object) client.Object {
+	if owner.GetObjectKind().GroupVersionKind().GroupKind() == leaderWorkerSetGroupKind {
+		return runner
+	}
+	return owner
+}
+
 func (p *Plugin) reconcileEndpoint(
 	ctx context.Context,
 	runner *dromosv1alpha1.WorkloadRunner,
@@ -216,7 +233,7 @@ func (p *Plugin) reconcileEndpoint(
 		authProxyName := getEndpointAuthProxyName(workloadServiceName)
 		upstreamURL := fmt.Sprintf(upstreamURLFormat, workloadServiceName, runner.Namespace, workloadServicePort)
 		if err := p.createOrUpdateEndpointAuthProxy(
-			ctx, runner, endpoint, svc, authProxyName, upstreamURL, 0, owner, k8sClient,
+			ctx, runner, endpoint, svc, authProxyName, upstreamURL, 0, authProxyOwner(runner, owner), k8sClient,
 		); err != nil {
 			return fmt.Errorf("reconcile auth proxy: %w", p.cleanupAfterOwnershipError(
 				ctx, runner, err, p.buildEndpointExternalAccessResources(runner, endpoint),
@@ -285,13 +302,16 @@ func (p *Plugin) createOrUpdateEndpointAuthProxy(
 	if err != nil {
 		return fmt.Errorf("build auth proxy deployment: %w", err)
 	}
+	// The workload is already reported through its own object; either label
+	// keeps the external-workload-integrator from reporting the proxy too.
+	if deployment.Labels == nil {
+		deployment.Labels = map[string]string{}
+	}
 	if owner.GetObjectKind().GroupVersionKind() == endpoints.InferenceEndpointGVK {
-		// The workload is already reported through its own object; the label
-		// keeps the external-workload-integrator from reporting the proxy too.
-		if deployment.Labels == nil {
-			deployment.Labels = map[string]string{}
-		}
 		deployment.Labels[endpoints.InferenceEndpointLabel] = owner.GetName()
+	}
+	if isWorkloadRunner(owner) {
+		deployment.Labels[endpoints.AuthProxyWorkloadRunnerLabel] = runner.Name
 	}
 	authSvc := p.buildAuthProxyService(runner, authProxyName)
 	if err := p.reconcileCreatedService(ctx, runner, owner, authSvc, k8sClient, "auth proxy service"); err != nil {
