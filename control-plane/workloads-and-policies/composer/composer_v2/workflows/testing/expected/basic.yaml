@@ -27,19 +27,10 @@ Workflow:
         tasks:
         - arguments: {}
           name: hello
-          template: group-hello
-      inputs: {}
-      metadata: {}
-      name: main
-      outputs: {}
-    - dag:
-        tasks:
-        - arguments: {}
-          name: hello
           template: task-0-hello
       inputs: {}
       metadata: {}
-      name: group-hello
+      name: main
       outputs: {}
     - container:
         args:

@@ -104,27 +104,33 @@ func (wc *WorkflowComposer) composeTemplates(src *workloadsApi.WorkflowSpecSpec,
 
 		for groupIndex := range src.Groups {
 			group := &src.Groups[groupIndex]
-			groupTemplate := wfv1.Template{Name: groupTemplatePrefix + groupName(group), DAG: &wfv1.DAGTemplate{}}
-			main.DAG.Tasks = append(main.DAG.Tasks, wfv1.DAGTask{
-				Name:         groupName(group),
-				Template:     groupTemplate.Name,
-				Dependencies: groupDependencies(group),
-			})
-
 			var tasksTemplates []wfv1.Template
 			for taskIndex := range group.Tasks {
 				taskTemplate, taskErr := wc.composeTaskTemplate(groupIndex, group, &group.Tasks[taskIndex], target)
 				if taskErr != nil {
 					return taskErr
 				}
-				groupTemplate.DAG.Tasks = append(groupTemplate.DAG.Tasks, wfv1.DAGTask{
-					Name:     taskName(group, &group.Tasks[taskIndex]),
-					Template: taskTemplate.Name,
-				})
 				tasksTemplates = append(tasksTemplates, *taskTemplate)
 			}
 
-			groupsTemplates = append(groupsTemplates, groupTemplate)
+			groupTask := wfv1.DAGTask{Name: groupName(group), Dependencies: groupDependencies(group)}
+			// The integrator parses the group and the task from Argo's node name, which is the path of DAG tasks to the
+			// task: a single task is its own group, <workflow>.<task>, and only a group of several tasks gets a DAG
+			// template, whose tasks are <workflow>.<group>.<task>.
+			if len(tasksTemplates) == 1 {
+				groupTask.Template = tasksTemplates[0].Name
+			} else {
+				groupTemplate := wfv1.Template{Name: groupTemplatePrefix + groupName(group), DAG: &wfv1.DAGTemplate{}}
+				for taskIndex := range group.Tasks {
+					groupTemplate.DAG.Tasks = append(groupTemplate.DAG.Tasks, wfv1.DAGTask{
+						Name:     taskName(group, &group.Tasks[taskIndex]),
+						Template: tasksTemplates[taskIndex].Name,
+					})
+				}
+				groupTask.Template = groupTemplate.Name
+				groupsTemplates = append(groupsTemplates, groupTemplate)
+			}
+			main.DAG.Tasks = append(main.DAG.Tasks, groupTask)
 			groupsTemplates = append(groupsTemplates, tasksTemplates...)
 		}
 

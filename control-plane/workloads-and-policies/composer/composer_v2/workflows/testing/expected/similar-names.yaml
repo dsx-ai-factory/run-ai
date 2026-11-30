@@ -27,25 +27,16 @@ Workflow:
         tasks:
         - arguments: {}
           name: main
-          template: group-main
+          template: task-0-main
         - arguments: {}
           name: a
           template: group-a
         - arguments: {}
           name: a-b
-          template: group-a-b
+          template: task-2-c
       inputs: {}
       metadata: {}
       name: main
-      outputs: {}
-    - dag:
-        tasks:
-        - arguments: {}
-          name: main
-          template: task-0-main
-      inputs: {}
-      metadata: {}
-      name: group-main
       outputs: {}
     - container:
         command:
@@ -88,15 +79,6 @@ Workflow:
       inputs: {}
       metadata: {}
       name: task-1-d
-      outputs: {}
-    - dag:
-        tasks:
-        - arguments: {}
-          name: c
-          template: task-2-c
-      inputs: {}
-      metadata: {}
-      name: group-a-b
       outputs: {}
     - container:
         command:

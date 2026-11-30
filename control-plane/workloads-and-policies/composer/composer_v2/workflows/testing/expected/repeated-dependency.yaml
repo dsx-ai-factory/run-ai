@@ -27,28 +27,19 @@ Workflow:
         tasks:
         - arguments: {}
           name: prepare
-          template: group-prepare
+          template: task-0-prepare
         - arguments: {}
           name: train
-          template: group-train
+          template: task-1-train
         - arguments: {}
           dependencies:
           - train
           - prepare
           name: evaluate
-          template: group-evaluate
+          template: task-2-evaluate
       inputs: {}
       metadata: {}
       name: main
-      outputs: {}
-    - dag:
-        tasks:
-        - arguments: {}
-          name: prepare
-          template: task-0-prepare
-      inputs: {}
-      metadata: {}
-      name: group-prepare
       outputs: {}
     - container:
         command:
@@ -61,15 +52,6 @@ Workflow:
       metadata: {}
       name: task-0-prepare
       outputs: {}
-    - dag:
-        tasks:
-        - arguments: {}
-          name: train
-          template: task-1-train
-      inputs: {}
-      metadata: {}
-      name: group-train
-      outputs: {}
     - container:
         command:
         - echo
@@ -80,15 +62,6 @@ Workflow:
       inputs: {}
       metadata: {}
       name: task-1-train
-      outputs: {}
-    - dag:
-        tasks:
-        - arguments: {}
-          name: evaluate
-          template: task-2-evaluate
-      inputs: {}
-      metadata: {}
-      name: group-evaluate
       outputs: {}
     - container:
         command:
