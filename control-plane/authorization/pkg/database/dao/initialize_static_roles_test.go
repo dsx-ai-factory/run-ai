@@ -20,48 +20,33 @@ import (
 	"gorm.io/gorm"
 )
 
-// withRolePermissionSets returns a copy of roles in which the named role holds the given permission sets.
-func withRolePermissionSets(roles []models.Role, name string, sets []models.PermissionSet) []models.Role {
-	out := make([]models.Role, 0, len(roles))
-	for _, role := range roles {
-		if role.Name == name {
-			role.PermissionSets = &sets
-		}
-		out = append(out, role)
-	}
-	return out
-}
-
-// getRoleByName lists roles including internal ones, as GET /roles?includeInternal=true does.
-func getRoleByName(name string) models.Role {
-	roles, err := DbGetRoles(context.Background(), "", 100, 0, "", "", nil, "", true)
-	Expect(err).To(BeNil())
-	for _, role := range *roles {
-		if role.Name == name {
-			return role
-		}
-	}
-	Fail("role not found: " + name)
-	return models.Role{}
-}
-
 var _ = Describe("Initialize static roles and permission sets tests", Ordered, func() {
 	Context("init roles and permission set on upgrade", func() {
 		// this is a test for permission sets, for running init roles twice
 		var installerIdBeforeUpgrade uint
 
 		BeforeAll(func() {
-			// Pre-upgrade state of the installer service account: it also held cluster and
-			// cluster-config edit plus minimal users read, before being reduced to cluster-config read.
+			// The suite init already stored the reduced installer service account, so first write its
+			// pre-upgrade state (also held cluster and cluster-config edit plus minimal users read);
+			// otherwise the second init below has nothing to reduce.
 			realRoles := RolesMigrated
-			RolesMigrated = withRolePermissionSets(realRoles, static_roles.InstallerServiceAccount.Name, []models.PermissionSet{
-				{Name: static_permission_sets.ClusterConfigEdit.Name},
-				{Name: static_permission_sets.ClusterEdit.Name},
-				{Name: static_permission_sets.UsersMinimalRead.Name},
-			})
+			preUpgradeRoles := []models.Role{}
+			for i := range realRoles {
+				if realRoles[i].Name == static_roles.InstallerServiceAccount.Name {
+					role := realRoles[i]
+					role.PermissionSets = &[]models.PermissionSet{
+						{Name: static_permission_sets.ClusterConfigEdit.Name},
+						{Name: static_permission_sets.ClusterEdit.Name},
+						{Name: static_permission_sets.UsersMinimalRead.Name},
+					}
+					preUpgradeRoles = append(preUpgradeRoles, role)
+				} else {
+					preUpgradeRoles = append(preUpgradeRoles, realRoles[i])
+				}
+			}
+			RolesMigrated = preUpgradeRoles
 			InitStaticRoles()
 			RolesMigrated = realRoles
-			installerIdBeforeUpgrade = getRoleByName(static_roles.InstallerServiceAccount.Name).ID
 
 			newLegacyRoles := []models.Role{}
 			for i := range LegacyRoles {
@@ -86,17 +71,20 @@ var _ = Describe("Initialize static roles and permission sets tests", Ordered, f
 
 			newRoles := []models.Role{}
 			for i := range RolesMigrated {
-				if RolesMigrated[i].Name == "System administrator" {
-					role := RolesMigrated[i]
+				role := RolesMigrated[i]
+				switch role.Name {
+				case "System administrator":
 					role.PermissionSets = &[]models.PermissionSet{
 						{Name: static_permission_sets.AccountEdit.Name},
 						{Name: static_permission_sets.ClusterEdit.Name},
 						{Name: static_permission_sets.WorkloadRead.Name},
 					}
-					newRoles = append(newRoles, role)
-				} else {
-					newRoles = append(newRoles, RolesMigrated[i])
+				case "Installer service account":
+					role.PermissionSets = &[]models.PermissionSet{
+						{Name: static_permission_sets.ClusterConfigRead.Name},
+					}
 				}
+				newRoles = append(newRoles, role)
 			}
 			RolesMigrated = newRoles
 		})
@@ -128,9 +116,13 @@ var _ = Describe("Initialize static roles and permission sets tests", Ordered, f
 
 		It("test after init that new roles have permission set", func() {
 			// before second run - System administrator has 31 permission sets
-			roles, err := DbGetRoles(context.Background(), "", 100, 0, "", "", nil, "", false)
+			roles, err := DbGetRoles(context.Background(), "", 100, 0, "", "", nil, "", true)
 			Expect(err).To(BeNil())
 			for _, role := range *roles {
+				if role.Name == "Installer service account" {
+					Expect(len(*role.PermissionSets)).To(Equal(3))
+					installerIdBeforeUpgrade = role.ID
+				}
 				if role.Name == "System administrator" {
 					Expect(len(*role.PermissionSets)).To(Equal(31))
 					for _, permission := range role.Permissions {
@@ -166,26 +158,23 @@ var _ = Describe("Initialize static roles and permission sets tests", Ordered, f
 					}
 				}
 			}
-			Expect(*getRoleByName(static_roles.InstallerServiceAccount.Name).PermissionSets).To(HaveLen(3))
 			InitStaticRoles()
-
-			// the installer service account is reduced in place to cluster-config read only
-			installer := getRoleByName(static_roles.InstallerServiceAccount.Name)
-			Expect(installer.ID).To(Equal(installerIdBeforeUpgrade))
-			Expect(*installer.PermissionSets).To(HaveLen(1))
-			Expect((*installer.PermissionSets)[0].Name).To(Equal(static_permission_sets.ClusterConfigRead.Name))
-			Expect((*installer.PermissionSets)[0].Permissions).To(HaveLen(1))
-			clusterConfig := (*installer.PermissionSets)[0].Permissions[0]
-			Expect(clusterConfig.ResourceType).To(Equal(api.RESOURCETYPE_CLUSTER_CONFIG))
-			Expect(clusterConfig.Read).To(BeTrue())
-			Expect(clusterConfig.Create).To(BeFalse())
-			Expect(clusterConfig.Update).To(BeFalse())
-			Expect(clusterConfig.Delete).To(BeFalse())
-
 			// before second run - System administrator has 3 permission sets
-			roles, err = DbGetRoles(context.Background(), "", 100, 0, "", "", nil, "", false)
+			roles, err = DbGetRoles(context.Background(), "", 100, 0, "", "", nil, "", true)
 			Expect(err).To(BeNil())
 			for _, role := range *roles {
+				if role.Name == "Installer service account" {
+					// reduced in place to cluster-config read only
+					Expect(role.ID).To(Equal(installerIdBeforeUpgrade))
+					Expect(len(*role.PermissionSets)).To(Equal(1))
+					Expect((*role.PermissionSets)[0].Name).To(Equal(static_permission_sets.ClusterConfigRead.Name))
+					Expect(role.Permissions).To(HaveLen(1))
+					Expect(role.Permissions[0].ResourceType).To(Equal(api.RESOURCETYPE_CLUSTER_CONFIG))
+					Expect(role.Permissions[0].Read).To(BeTrue())
+					Expect(role.Permissions[0].Create).To(BeFalse())
+					Expect(role.Permissions[0].Update).To(BeFalse())
+					Expect(role.Permissions[0].Delete).To(BeFalse())
+				}
 				if role.Name == "System administrator" {
 					Expect(len(*role.PermissionSets)).To(Equal(3))
 					for _, permission := range role.Permissions {
