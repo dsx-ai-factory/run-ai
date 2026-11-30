@@ -61,9 +61,11 @@ import { ErrorAlert } from "@/utils/error-alert.util";
 import { ESaveOrgUnitAction, type ISaveOrgUnitPayload, type INodePoolTotals } from "@/models/org-unit-forms.model";
 import type { INodePoolsNameAndId } from "@/models/node-pool.model";
 import { ENABLE_ORG_UNIT_FORMS_V3 } from "@/constants/org-unit.constants";
+import { useDepartmentEditAccess } from "@/composables/org-unit/use-department-edit-access.composable";
 
 const route = useRoute();
 const router = useRouter();
+const { loadEditAccess, canEditDepartment } = useDepartmentEditAccess();
 const $q = useQuasar();
 const appStore = useAppStore();
 const authStore = useAuthStore();
@@ -384,10 +386,17 @@ const onSave = async (payload: ISaveOrgUnitPayload<Department | DepartmentCreati
 };
 
 // Lifecycle
+const redirectToViewIfNotEditable = async (): Promise<void> => {
+  if (route.name !== DEPARTMENT_ROUTE_NAMES.DEPARTMENT_EDIT || !department.value) return;
+  if (canEditDepartment({ id: departmentId.value, clusterId: department.value.clusterId })) return;
+  await router.replace({ name: DEPARTMENT_ROUTE_NAMES.DEPARTMENT_VIEW, params: route.params, query: route.query });
+};
+
 onMounted(async () => {
   initClusterId();
   try {
-    await loadDepartment(clusterId.value);
+    await Promise.all([loadDepartment(clusterId.value), loadEditAccess()]);
+    await redirectToViewIfNotEditable();
   } catch (err) {
     console.log(err);
     appStore.setFallback(true);

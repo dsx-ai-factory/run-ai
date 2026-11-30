@@ -16,6 +16,7 @@ import type { DepartmentNodePoolResources } from "@/swagger-models/org-unit-serv
 import { orgUnitService } from "@/services/control-plane/org-unit.service/org-unit.service";
 import { ENTITY_PRIORITY_SELECT_OPTIONS } from "@/models/org-unit.model";
 import { useNodePoolWizardData } from "./use-node-pool-wizard-data.composable";
+import { isDepartmentInScopes } from "@/composables/org-unit/use-department-edit-access.composable";
 import {
   loadChildQuotaSum,
   loadNodePoolGpuLimits,
@@ -44,8 +45,14 @@ export function useNodePoolSchedulingData(poolId: Ref<string>) {
   }
   const totalsComplete = computed(() => coversCluster(departmentScopes.value[Action.Read]));
   function canEditDepartment(id: string): boolean {
-    const scopes = departmentScopes.value[Action.Update];
-    return permissions.value.edit && (coversCluster(scopes) || !!scopes?.departments?.includes(id));
+    return (
+      permissions.value.edit &&
+      isDepartmentInScopes(
+        departmentScopes.value[Action.Update],
+        { id, clusterId: snapshot.value?.clusterId },
+        authStore.currentUser.tenantId,
+      )
+    );
   }
   const permissions = computed(() => ({
     view: permissionStore.hasPermission(ResourceType.Department, Action.Read),

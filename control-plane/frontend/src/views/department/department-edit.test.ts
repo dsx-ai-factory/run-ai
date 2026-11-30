@@ -58,9 +58,18 @@ vi.mock("@/services/control-plane/rbac/access-rule.service/access-rule.service",
   },
 }));
 
+const editAccess = vi.hoisted(() => ({ canEdit: true, canEditDepartment: vi.fn() }));
+vi.mock("@/composables/org-unit/use-department-edit-access.composable", () => ({
+  useDepartmentEditAccess: () => ({
+    loadEditAccess: vi.fn().mockResolvedValue(undefined),
+    canEditDepartment: editAccess.canEditDepartment,
+  }),
+}));
+
 const mockRouter = {
   push: vi.fn(),
   back: vi.fn(),
+  replace: vi.fn(),
 };
 
 const createMockRoute = (overrides = {}) => ({
@@ -137,6 +146,8 @@ describe("DepartmentEdit", () => {
       ],
     });
     vi.mocked(requestToLeave).mockResolvedValue(true);
+    editAccess.canEdit = true;
+    editAccess.canEditDepartment.mockImplementation(() => editAccess.canEdit);
   });
 
   afterEach(() => {
@@ -205,6 +216,42 @@ describe("DepartmentEdit", () => {
 
       const form = wrapper.findComponent({ name: "DepartmentEditFormV2" });
       expect(form.props("isNewDepartment")).toBe(false);
+    });
+  });
+
+  describe("Edit access", () => {
+    const editRoute = {
+      name: DEPARTMENT_ROUTE_NAMES.DEPARTMENT_EDIT,
+      params: { id: DEPARTMENT_ID },
+      query: { clusterId: CLUSTER_ID },
+    };
+
+    it("stays on the edit route when the department is in the user's edit scope", async () => {
+      await mountComponent(editRoute);
+
+      expect(editAccess.canEditDepartment).toHaveBeenCalledWith({
+        id: DEPARTMENT_ID,
+        clusterId: mockDepartment.clusterId,
+      });
+      expect(mockRouter.replace).not.toHaveBeenCalled();
+    });
+
+    it("opens the view route when the department is out of the user's edit scope", async () => {
+      editAccess.canEdit = false;
+      await mountComponent(editRoute);
+
+      expect(mockRouter.replace).toHaveBeenCalledWith({
+        name: DEPARTMENT_ROUTE_NAMES.DEPARTMENT_VIEW,
+        params: editRoute.params,
+        query: editRoute.query,
+      });
+    });
+
+    it("doesn't check edit access on the view route", async () => {
+      editAccess.canEdit = false;
+      await mountComponent({ ...editRoute, name: DEPARTMENT_ROUTE_NAMES.DEPARTMENT_VIEW });
+
+      expect(mockRouter.replace).not.toHaveBeenCalled();
     });
   });
 

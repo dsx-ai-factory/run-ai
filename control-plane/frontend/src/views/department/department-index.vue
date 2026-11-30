@@ -27,6 +27,7 @@
               :available-edit-steps="availableEditSteps"
               :available-review-steps="availableReviewSteps"
               :loading-steps="loadingNodepoolCapabilities"
+              :can-edit="canEditSelectedDepartment"
               @open-access-rule-modal="openAccessRuleModal"
               @open-delete-modal="openDeleteModal"
               @edit-department="editDepartment"
@@ -186,6 +187,7 @@ import {
 import { ENABLE_ORG_UNIT_FORMS_V3 } from "@/constants/org-unit.constants";
 import { DEPARTMENT_FORM_WIZARD_STEPS } from "@/models/org-unit-forms.model";
 import { useNodepoolSchedulingCapabilities } from "@/composables/org-unit/use-nodepool-scheduling-capabilities.composable";
+import { useDepartmentEditAccess } from "@/composables/org-unit/use-department-edit-access.composable";
 
 const DEFAULT_WORKLOADS_MODAL_OPTIONS: IWorkloadListModalOptions = {
   entityFilter: "",
@@ -266,6 +268,7 @@ export default defineComponent({
       capabilitiesByClusterId: nodepoolCapabilitiesByClusterId,
       loadCapabilities: loadNodepoolCapabilities,
     } = useNodepoolSchedulingCapabilities();
+    const { loadEditAccess, canEditDepartment } = useDepartmentEditAccess();
 
     const checkIfOnlyDefaultNodePool = async (): Promise<void> => {
       //we want to check if there is only default node pool only if we not all clusters selected.
@@ -443,10 +446,13 @@ export default defineComponent({
       loadingNodepoolCapabilities,
       nodepoolCapabilitiesByClusterId,
       loadNodepoolCapabilities,
+      loadEditAccess,
+      canEditDepartment,
     };
   },
   async created() {
     this.appStore.setPageLoading(false);
+    await this.loadEditAccess();
   },
   computed: {
     Action(): typeof Action {
@@ -454,6 +460,13 @@ export default defineComponent({
     },
     ResourceType(): typeof ResourceType {
       return ResourceType;
+    },
+    canEditSelectedDepartment(): boolean {
+      if (!this.selectedDepartment) return false;
+      return this.canEditDepartment({
+        id: String(this.selectedDepartment.id),
+        clusterId: this.selectedDepartment.clusterId,
+      });
     },
     primaryBtnTooltip(): string | undefined {
       return undefined;
