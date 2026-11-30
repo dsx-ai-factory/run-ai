@@ -25,6 +25,12 @@ func New(api *tmclient.APIClient) Client {
 	return &apiClient{api: api}
 }
 
+func NewFromURL(url string) Client {
+	return New(tmclient.NewAPIClient(&tmclient.Configuration{
+		Servers: tmclient.ServerConfigurations{{URL: url}},
+	}))
+}
+
 func (c *apiClient) GetTenantByIdInternal(ctx context.Context, tenantID int32) (*tmclient.Tenant, *http.Response, error) {
 	req := c.api.TenantsAPI.GetTenantByIdInternal(ctx, tenantID)
 	return c.api.TenantsAPI.GetTenantByIdInternalExecute(req)

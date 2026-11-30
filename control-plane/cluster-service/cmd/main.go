@@ -32,7 +32,6 @@ import (
 	clustersync "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/sync"
 	idm_client "github.com/dsx-ai-factory/run-ai/control-plane/identity-manager/pkg/client"
 	org_unit_client "github.com/dsx-ai-factory/run-ai/control-plane/org-unit-service/pkg/client"
-	tm_client "github.com/dsx-ai-factory/run-ai/control-plane/tenants-manager/pkg/client/generated"
 
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/pubsub"
 
@@ -158,13 +157,11 @@ func initServices(ctx context.Context) *services.ClusterServiceServices {
 	orgUnitClient := org_unit_client.NewOrgUnitClient(appConfig.OrgUnitServiceUrl)
 	authorizationClient := authorization_client.NewAuthorizationClient()
 	tenantSettingsClient := clients.NewTenantSettingsClient(backendConfig.TempBackendSettingsUrl)
-	tmClient := tenantsmanager.New(tm_client.NewAPIClient(&tm_client.Configuration{
-		Servers: tm_client.ServerConfigurations{{URL: appConfig.TenantsManagerServiceUrl}},
-	}))
+	tmClient := tenantsmanager.NewFromURL(appConfig.TenantsManagerServiceUrl)
 	if serviceConfig.UseMocks {
 		idmClient = mocks.NewIdmClient()
-		tenantSettingsClient = mocks.TenantSettingsClient{}
-		tmClient = mocks.TenantsManagerClient{}
+		tenantSettingsClient = mocks.NewTenantSettingsClient()
+		tmClient = mocks.NewTenantsManagerClient()
 	}
 
 	clusterAuthnManager := authn.NewAuthnManager(idmClient)

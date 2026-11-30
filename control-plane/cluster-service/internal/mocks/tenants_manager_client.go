@@ -11,10 +11,13 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/clients/tenantsmanager"
 	tmclient "github.com/dsx-ai-factory/run-ai/control-plane/tenants-manager/pkg/client/generated"
 )
 
 type TenantsManagerClient struct{}
+
+func NewTenantsManagerClient() tenantsmanager.Client { return TenantsManagerClient{} }
 
 func (TenantsManagerClient) GetTenantByIdInternal(_ context.Context, tenantID int32) (*tmclient.Tenant, *http.Response, error) {
 	now := time.Now().UTC()
