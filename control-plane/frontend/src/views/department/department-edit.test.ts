@@ -390,6 +390,67 @@ describe("DepartmentEdit", () => {
       });
     });
 
+    it("runs the form's follow-up for a created department before navigating away", async () => {
+      await mountComponent();
+
+      const form = wrapper.findComponent({ name: "DepartmentEditFormV2" });
+      const steps: string[] = [];
+      vi.mocked(mockRouter.push).mockImplementationOnce(() => {
+        steps.push("navigate");
+        return Promise.resolve();
+      });
+      const onSaved = vi.fn(async (saved: Department) => {
+        steps.push(`created ${saved.id}`);
+      });
+
+      form.vm.$emit("on-save", {
+        department: { name: "New Department", clusterId: CLUSTER_ID },
+        action: ESaveOrgUnitAction.Close,
+        onSaved,
+      });
+      await flushPromises();
+
+      expect(steps).toEqual([`created ${DEPARTMENT_ID}`, "navigate"]);
+    });
+
+    it("stays open after creating with Close when the form's follow-up fails", async () => {
+      await mountComponent();
+      const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+      const onComplete = vi.fn();
+
+      wrapper.findComponent({ name: "DepartmentEditFormV2" }).vm.$emit("on-save", {
+        department: { name: "New Department", clusterId: CLUSTER_ID },
+        action: ESaveOrgUnitAction.Close,
+        onSaved: vi.fn().mockRejectedValue(new Error("administrators failed")),
+        onComplete,
+      });
+      await flushPromises();
+
+      expect(orgUnitService.createDepartment).toHaveBeenCalledTimes(1);
+      expect(mockRouter.push).not.toHaveBeenCalled();
+      expect(onComplete).toHaveBeenCalled();
+      errorSpy.mockRestore();
+    });
+
+    it("reports the department as created even when the form's follow-up fails", async () => {
+      await mountComponent();
+
+      const form = wrapper.findComponent({ name: "DepartmentEditFormV2" });
+      const onComplete = vi.fn();
+      const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+      form.vm.$emit("on-save", {
+        department: { name: "New Department", clusterId: CLUSTER_ID },
+        action: ESaveOrgUnitAction.Continue,
+        onSaved: vi.fn().mockRejectedValue(new Error("follow-up failed")),
+        onComplete,
+      });
+      await flushPromises();
+
+      expect(onComplete).toHaveBeenCalled();
+      expect(orgUnitService.createDepartment).toHaveBeenCalledTimes(1);
+      consoleError.mockRestore();
+    });
+
     it("does not navigate after create with Continue action", async () => {
       await mountComponent();
 
@@ -490,6 +551,69 @@ describe("DepartmentEdit", () => {
       expect(orgUnitService.updateDepartment).toHaveBeenCalled();
       expect(notifyMock).toHaveBeenCalled();
       expect(onCompleteMock).toHaveBeenCalled();
+    });
+
+    it("runs the form's follow-up after an update too, before navigating", async () => {
+      await mountComponent({
+        name: DEPARTMENT_ROUTE_NAMES.DEPARTMENT_EDIT,
+        params: { id: DEPARTMENT_ID },
+      });
+
+      const form = wrapper.findComponent({ name: "DepartmentEditFormV2" });
+      const steps: string[] = [];
+      vi.mocked(mockRouter.push).mockImplementationOnce(() => {
+        steps.push("navigate");
+        return Promise.resolve();
+      });
+      const onSaved = vi.fn(async () => {
+        steps.push("saved");
+      });
+      form.vm.$emit("on-save", { department: mockDepartment, action: ESaveOrgUnitAction.Close, onSaved });
+      await flushPromises();
+
+      expect(orgUnitService.updateDepartment).toHaveBeenCalled();
+      expect(steps).toEqual(["saved", "navigate"]);
+    });
+
+    it("stays open when the form's follow-up fails after a Close save", async () => {
+      await mountComponent({
+        name: DEPARTMENT_ROUTE_NAMES.DEPARTMENT_EDIT,
+        params: { id: DEPARTMENT_ID },
+      });
+      const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+
+      const form = wrapper.findComponent({ name: "DepartmentEditFormV2" });
+      const onComplete = vi.fn();
+      form.vm.$emit("on-save", {
+        department: mockDepartment,
+        action: ESaveOrgUnitAction.Close,
+        onSaved: vi.fn().mockRejectedValue(new Error("administrators failed")),
+        onComplete,
+      });
+      await flushPromises();
+
+      expect(mockRouter.push).not.toHaveBeenCalled();
+      expect(onComplete).toHaveBeenCalled();
+      errorSpy.mockRestore();
+    });
+
+    it("doesn't run the follow-up when the save fails", async () => {
+      await mountComponent({
+        name: DEPARTMENT_ROUTE_NAMES.DEPARTMENT_EDIT,
+        params: { id: DEPARTMENT_ID },
+      });
+      vi.mocked(orgUnitService.updateDepartment).mockRejectedValueOnce(new Error("failed"));
+      const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+
+      const form = wrapper.findComponent({ name: "DepartmentEditFormV2" });
+      const onSaved = vi.fn();
+      const onError = vi.fn();
+      form.vm.$emit("on-save", { department: mockDepartment, action: ESaveOrgUnitAction.Save, onSaved, onError });
+      await flushPromises();
+
+      expect(onSaved).not.toHaveBeenCalled();
+      expect(onError).toHaveBeenCalled();
+      errorSpy.mockRestore();
     });
 
     it("navigates after update with Close action", async () => {

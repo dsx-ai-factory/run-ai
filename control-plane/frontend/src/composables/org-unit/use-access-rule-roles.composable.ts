@@ -6,12 +6,23 @@ import { computed } from "vue";
 import { useRoleStore } from "@/stores/role.store";
 import { usePermissionStore } from "@/stores/permissions.store/index";
 import { rolesService } from "@/services/control-plane/rbac/roles.service/roles.service";
-import { Action, ResourceType } from "@/swagger-models/authorization-client/index";
+import { Action, PermissionAction, ResourceType, type Role } from "@/swagger-models/authorization-client/index";
 import type { ISelectOption } from "@/models/global.model";
 import { errorMessages } from "@/common/error-message.constant";
 
-// Eligible administrator roles for department creation from node-pool scheduling.
-export function useAccessRuleRoles() {
+export function isOrgUnitAdministratorRole(role: Role, defaultRole: string): boolean {
+  if (role.name === defaultRole) return true;
+  return (
+    role.custom &&
+    role.permissions.some(
+      (permission) =>
+        permission.resourceType === ResourceType.Project && permission.actions.includes(PermissionAction.Update),
+    )
+  );
+}
+
+// Only the roles the signed-in user is allowed to assign, not every role in the system.
+export function useAccessRuleRoles(isOffered: (role: Role) => boolean = () => true) {
   const roleStore = useRoleStore();
   const permissionStore = usePermissionStore();
   const canReadRoles = computed(() => permissionStore.hasPermission(ResourceType.Roles, Action.Read));
@@ -23,13 +34,16 @@ export function useAccessRuleRoles() {
       ? rolesService.toSelectOptions(
           roleStore.roleList.filter(
             (role) =>
-              role.effectiveEnabled !== false && rolesService.isPermittedRole(role, permissionStore.permissionsList),
+              role.effectiveEnabled !== false &&
+              isOffered(role) &&
+              rolesService.isPermittedRole(role, permissionStore.permissionsList),
           ),
         )
       : [],
   );
+  // The Roles page can leave a search-filtered list in the store, so this always reloads the full list.
   async function loadRoles() {
-    if (canReadRoles.value && roleStore.roleList.length === 0) await roleStore.loadRoles();
+    if (canReadRoles.value) await roleStore.loadRoles();
   }
   function validateRole(option: ISelectOption | null | undefined): boolean | string {
     if (!option) return errorMessages.ROLE_TYPE_NOT_EMPTY;

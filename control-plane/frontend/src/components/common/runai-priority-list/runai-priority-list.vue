@@ -20,7 +20,7 @@
     <vue-draggable
       :model-value="items"
       target=".priority-list-items"
-      :disabled="disableReorder"
+      :disabled="disableReorder || hideReorder"
       :animation="150"
       force-fallback
       filter=".item-arrows"
@@ -52,7 +52,7 @@
             :aria-describedby="showDisabledReason ? disabledReasonId : undefined"
             @click="emit('update:model-value', item)"
           >
-            <q-badge class="item-number" :aid="`${aid}-item-number-${item}`">{{ index + 1 }}</q-badge>
+            <q-badge class="item-number text-b-body1-bold" :aid="`${aid}-item-number-${item}`">{{ index + 1 }}</q-badge>
             <span
               class="item-title ellipsis-2-lines"
               :class="item === modelValue ? 'text-b-subtitle1' : 'text-b-subtitle2 text-b-sub'"
@@ -69,7 +69,7 @@
           >
             {{ item }}
           </q-tooltip>
-          <div class="item-arrows column no-wrap">
+          <div v-if="!hideReorder" class="item-arrows column no-wrap">
             <runai-btn
               icon-button
               :icon="moveUpIcon"
@@ -115,11 +115,13 @@ export interface Props {
   tooltip?: string;
   disableReorder?: boolean;
   disableReorderTooltip?: string;
+  hideReorder?: boolean;
   aid?: string;
 }
 
 const props = withDefaults(defineProps<Props>(), {
   disableReorder: false,
+  hideReorder: false,
   aid: "runai-priority-list",
 });
 
@@ -137,7 +139,7 @@ const itemsAtDragStart = ref<string[]>([]);
 const rowRefs = new Map<string, HTMLElement>();
 // Disabled buttons can't take focus, so keyboard users get the reason from the items instead of the tooltip.
 const disabledReasonId = useId();
-const showDisabledReason = computed(() => props.disableReorder && !!props.disableReorderTooltip);
+const showDisabledReason = computed(() => props.disableReorder && !props.hideReorder && !!props.disableReorderTooltip);
 const arrowDisabledTooltip = computed(() => (props.disableReorder ? props.disableReorderTooltip : undefined));
 
 const setRowRef = (item: string, row: Element | ComponentPublicInstance | null): void => {
@@ -151,7 +153,7 @@ const announceMove = (item: string, to: number): void => {
 };
 
 const move = (from: number, to: number): void => {
-  if (props.disableReorder || to < 0 || to >= props.items.length) return;
+  if (props.disableReorder || props.hideReorder || to < 0 || to >= props.items.length) return;
   const reordered = [...props.items];
   const [moved] = reordered.splice(from, 1);
   reordered.splice(to, 0, moved);
@@ -289,12 +291,9 @@ const showTitleTooltipIfTruncated = (event: Event, item: string): void => {
   height: 18px;
   min-height: 18px;
   padding: 0;
-  border-radius: 4px;
+  border-radius: var(--b-border-radius-radius-xs);
   background: var(--b-bg-secondary-default);
   color: var(--text-tertiary);
-  font-size: 10px;
-  font-weight: 700;
-  line-height: 15px;
 }
 
 .item-title {

@@ -363,7 +363,7 @@ const handleSaveError = (error: unknown): void => {
 // ==================== Main Save Handler ====================
 
 const onSave = async (payload: ISaveOrgUnitPayload<Department | DepartmentCreationRequest>) => {
-  const { department: departmentData, action, onComplete, onError } = payload;
+  const { department: departmentData, action, onComplete, onSaved, onError } = payload;
 
   if (!departmentData) return;
 
@@ -373,7 +373,15 @@ const onSave = async (payload: ISaveOrgUnitPayload<Department | DepartmentCreati
     const preparedDepartment = prepareDepartmentForSave(departmentData);
 
     const savedDepartment = await saveDepartment(preparedDepartment);
-    handleSaveSuccess(savedDepartment, action);
+    let isFollowUpFailed = false;
+    try {
+      await onSaved?.(savedDepartment);
+    } catch (error) {
+      // The department is saved by now, so this isn't a failed save, but the form stays open for a retry.
+      isFollowUpFailed = true;
+      console.error("Department saved, but its follow-up failed:", error);
+    }
+    handleSaveSuccess(savedDepartment, isFollowUpFailed ? ESaveOrgUnitAction.Save : action);
     onComplete?.();
   } catch (error: unknown) {
     handleSaveError(error);

@@ -10,11 +10,14 @@
       aid="node-pools-priority-list"
       title="Node pools"
       subtitle="Priority order"
-      :tooltip="EOrgUnitFormTooltip.NodePoolsPriorityOrder"
+      :tooltip="
+        hideReorder ? EOrgUnitFormTooltip.NodePoolsPriorityOrderReadOnly : EOrgUnitFormTooltip.NodePoolsPriorityOrder
+      "
       :items="nodePools"
       :model-value="modelValue"
       :disable-reorder="disableReorder"
       :disable-reorder-tooltip="disableReorderTooltip"
+      :hide-reorder="hideReorder"
       @update:model-value="emit('update:model-value', $event)"
       @update:items="emit('update:node-pools', $event)"
     />
@@ -34,10 +37,12 @@ export interface Props {
   modelValue: string;
   disableReorder?: boolean;
   disableReorderTooltip?: string;
+  hideReorder?: boolean;
 }
 
 const props = withDefaults(defineProps<Props>(), {
   disableReorder: false,
+  hideReorder: false,
 });
 
 const emit = defineEmits<{
