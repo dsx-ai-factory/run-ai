@@ -24,8 +24,14 @@ class LinkGitHub(r.GitHub):
         self.mutation_error = False
         self.prs = []
         self.comments = []
+        self.scoped = {}
+        self.extra_issues = []
+        self.lose_create_response = False
+        self.remove_link = True
 
     def pages(self, path):
+        if path == "repos/example/tracker/issues?state=all":
+            return list(self.scoped.values()) + self.extra_issues
         return self.comments if path.endswith("/comments") else self.prs
 
     def request(self, method, path, data=None):
@@ -37,18 +43,37 @@ class LinkGitHub(r.GitHub):
             return {}
         if method == "PATCH" and path == "repos/example/repo/pulls/1":
             return data
+        if path == "repos/example/tracker/issues" and method == "POST":
+            number = len(self.scoped) + 8
+            issue = {"number": number, "node_id": f"example-scope-{number}", "state": "open", "labels": [], **data}
+            self.scoped[number] = issue
+            if self.lose_create_response:
+                self.lose_create_response = False
+                raise RuntimeError("Issue created but response lost")
+            return issue
+        if path.startswith("repos/example/tracker/issues/") and path.rsplit("/", 1)[1].isdigit():
+            number = int(path.rsplit("/", 1)[1])
+            if number in self.scoped:
+                if method == "PATCH":
+                    self.scoped[number].update(data)
+                return self.scoped[number]
         if path == "repos/example/tracker/issues/7":
             return {"node_id": "example-issue", "state": "open" if self.open else "closed",
                     "labels": [{"name": "issue/approved"}] if self.approved else []}
         if path != "graphql":
             raise AssertionError((method, path))
+        if "mutation MoveRemediationIssue" in data["query"]:
+            self.assert_link_variables(data["variables"])
+            if self.remove_link:
+                self.links.discard(data["variables"]["issueId"])
+            return {"data": {"removeCloseIssueReferences": {"issue": {"id": data["variables"]["issueId"]}}}}
         if "mutation LinkRemediationIssue" in data["query"]:
             if self.mutation_error:
                 return {"errors": [{"message": "A private issue identifier must not appear in diagnostics"}]}
             self.assert_link_variables(data["variables"])
             if self.apply_mutation:
-                self.links.add("example-issue")
-            return {"data": {"addCloseIssueReferences": {"issue": {"id": "example-issue"}}}}
+                self.links.add(data["variables"]["issueId"])
+            return {"data": {"addCloseIssueReferences": {"issue": {"id": data["variables"]["issueId"]}}}}
         if not self.readable:
             return {"data": {"node": None}}
         offset = int(data["variables"]["cursor"] or 0)
@@ -58,10 +83,17 @@ class LinkGitHub(r.GitHub):
             "pageInfo": {"hasNextPage": len(self.links) > offset + 100, "endCursor": str(offset + 100)},
         }}}}
 
-    @staticmethod
-    def assert_link_variables(variables):
-        if variables != {"issueId": "example-issue", "pullRequestIds": ["example-pr"]}:
+    def assert_link_variables(self, variables):
+        allowed_ids = {"example-issue"} | {issue["node_id"] for issue in self.scoped.values()}
+        if variables["issueId"] not in allowed_ids or variables["pullRequestIds"] != ["example-pr"]:
             raise AssertionError(variables)
+
+
+def partial_report(updated=("fixed-module",), failed=("remaining-module",)):
+    finding = r.parse_issue(fixtures.issue())
+    modules = {name: r.Module(name, status="updated", reason="Build passed") for name in updated}
+    modules.update({name: r.Module(name, status="failed", reason="Validation failed") for name in failed})
+    return "<!-- nspect-report:start -->\n" + r.report(finding, modules) + "\n\n" + r.state_marker(finding, "example-base") + "\n<!-- nspect-report:end -->"
 
 
 class IssueLinkingTests(unittest.TestCase):
@@ -160,6 +192,133 @@ class IssueLinkingTests(unittest.TestCase):
         self.assertEqual(len(self.mutations()), 1)
 
 
+class ScopedTrackingTests(unittest.TestCase):
+    def setUp(self):
+        self.client = LinkGitHub()
+        self.pr = {"node_id": "example-pr", "number": 1, "html_url": "https://github.com/example/repo/pull/1",
+                   "body": partial_report()}
+
+    def link(self, partial=True):
+        return r.link_remediation_pr(self.client, "example/repo", self.pr, "example/tracker", 7, partial)
+
+    def creations(self):
+        return [data for method, path, data in self.client.calls
+                if method == "POST" and path == "repos/example/tracker/issues"]
+
+    def test_partial_fix_links_only_its_scoped_issue_and_leaves_original_open(self):
+        self.client.approved = True
+        result = self.link()
+        self.assertTrue(result["scoped"])
+        self.assertTrue(result["approval_required"])
+        self.assertEqual(self.client.links, {"example-scope-8"})
+        self.assertTrue(self.client.open)
+        self.assertIn("fixed-module", self.client.scoped[8]["body"])
+        self.assertIn("remaining-module", self.client.scoped[8]["body"])
+        self.assertIn("https://github.com/example/tracker/issues/7", self.client.scoped[8]["body"])
+        self.assertNotIn("labels", self.creations()[0])
+        self.assertFalse(any(method == "PATCH" and path.endswith("/issues/7") for method, path, _ in self.client.calls))
+
+    def test_rerun_reuses_scoped_issue_and_preserves_human_notes(self):
+        self.link()
+        self.client.scoped[8]["body"] += "\nHuman review notes."
+        self.link()
+        self.assertEqual(len(self.creations()), 1)
+        self.assertTrue(self.client.scoped[8]["body"].endswith("Human review notes."))
+        self.assertEqual(self.client.links, {"example-scope-8"})
+
+    def test_lost_creation_response_does_not_create_a_second_issue(self):
+        self.client.lose_create_response = True
+        with self.assertRaisesRegex(RuntimeError, "response lost"):
+            self.link()
+        self.link()
+        self.assertEqual(len(self.creations()), 1)
+        self.assertEqual(self.client.links, {"example-scope-8"})
+
+    def test_closed_scoped_issue_is_not_reopened_or_replaced(self):
+        self.link()
+        self.client.scoped[8]["state"] = "closed"
+        with self.assertRaisesRegex(RuntimeError, "refusing to reopen"):
+            self.link()
+        self.assertEqual(len(self.creations()), 1)
+        self.assertEqual(self.client.scoped[8]["state"], "closed")
+
+    def test_scope_expansion_requires_maintainer_to_remove_approval(self):
+        self.link()
+        self.client.scoped[8]["labels"] = [{"name": "issue/approved"}]
+        self.client.scoped[8]["body"] += "\nHuman review notes."
+        old_body = self.client.scoped[8]["body"]
+        self.pr["body"] = partial_report(updated=("fixed-module", "another-fixed-module"))
+        with self.assertRaisesRegex(RuntimeError, "maintainer must remove approval"):
+            self.link()
+        self.assertEqual(self.client.scoped[8]["body"], old_body)
+        self.client.scoped[8]["labels"] = []
+        result = self.link()
+        self.assertTrue(result["approval_required"])
+        self.assertIn("another-fixed-module", self.client.scoped[8]["body"])
+        self.assertTrue(self.client.scoped[8]["body"].endswith("Human review notes."))
+        self.assertEqual(len(self.creations()), 1)
+
+    def test_later_complete_fix_keeps_using_its_existing_scoped_issue(self):
+        self.link()
+        self.pr["body"] = partial_report(updated=("fixed-module", "remaining-module"), failed=())
+        result = self.link(partial=False)
+        self.assertTrue(result["scoped"])
+        self.assertEqual(len(self.creations()), 1)
+        self.assertEqual(self.client.links, {"example-scope-8"})
+        self.assertTrue(self.client.open)
+
+    def test_full_fix_without_scoped_issue_links_original(self):
+        self.pr["body"] = partial_report(failed=())
+        result = self.link(partial=False)
+        self.assertFalse(result["scoped"])
+        self.assertEqual(self.creations(), [])
+        self.assertEqual(self.client.links, {"example-issue"})
+
+    def test_full_to_partial_moves_original_closing_link_to_scoped_issue(self):
+        self.pr["body"] = partial_report(failed=())
+        self.link(partial=False)
+        self.pr["body"] = partial_report()
+        result = self.link()
+        self.assertTrue(result["scoped"])
+        self.assertEqual(self.client.links, {"example-scope-8"})
+        self.assertTrue(self.client.open)
+        moves = [data for method, path, data in self.client.calls
+                 if path == "graphql" and "mutation MoveRemediationIssue" in data["query"]]
+        self.assertEqual(moves[0]["variables"]["issueId"], "example-issue")
+
+    def test_unremovable_original_closing_keyword_requires_review(self):
+        self.client.links = {"example-issue"}
+        self.client.remove_link = False
+        with self.assertRaisesRegex(RuntimeError, "original closing link remains"):
+            self.link()
+        self.assertEqual(self.client.links, {"example-issue"})
+
+    def test_unexpected_existing_issue_link_is_not_removed(self):
+        self.client.links = {"unexpected-issue"}
+        with self.assertRaisesRegex(RuntimeError, "another issue"):
+            self.link()
+        self.assertEqual(self.client.links, {"unexpected-issue"})
+
+    def test_duplicate_scope_markers_require_review(self):
+        self.link()
+        self.client.scoped[9] = {**self.client.scoped[8], "number": 9, "node_id": "example-scope-9"}
+        with self.assertRaisesRegex(RuntimeError, "Multiple scoped"):
+            self.link()
+        self.assertEqual(len(self.creations()), 1)
+
+    def test_missing_report_does_not_create_an_issue(self):
+        self.pr["body"] = "No managed report."
+        with self.assertRaisesRegex(RuntimeError, "managed remediation report"):
+            self.link()
+        self.assertEqual(self.creations(), [])
+
+    def test_closed_original_does_not_create_an_issue(self):
+        self.client.open = False
+        with self.assertRaisesRegex(RuntimeError, "original finding must remain open"):
+            self.link()
+        self.assertEqual(self.creations(), [])
+
+
 class AgentLinkingFlowTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory(prefix="nspect-link-flow-")
@@ -214,6 +373,38 @@ class AgentLinkingFlowTests(unittest.TestCase):
         self.assertEqual(result["status"], "linking-failed")
         self.assertEqual(result["url"], self.pr["html_url"])
         self.assertIn("issue linking failed", self.client.comments[0]["body"])
+
+    def test_partial_fix_is_mergeable_after_scoped_issue_approval_without_closing_original(self):
+        self.pr["body"] = partial_report()
+        modules = {"fixed-module": r.Module("fixed-module", status="updated", reason="Build passed"),
+                   "remaining-module": r.Module("remaining-module", status="failed", reason="Validation failed")}
+        with patch.object(r, "GitHub", return_value=self.client), patch.object(sys, "argv", self.args), \
+                patch.object(r, "discover", return_value=modules), patch.object(r, "execute"), \
+                patch.object(r, "publish", return_value=self.pr):
+            r.main()
+        result = json.loads(self.output.read_text())[0]
+        self.assertEqual(result["status"], "pending-approval")
+        self.assertTrue(result["issue_link"]["scoped"])
+        self.assertEqual(result["issue_link"]["number"], 8)
+        self.assertEqual(self.client.links, {"example-scope-8"})
+        self.assertTrue(self.client.open)
+
+    def test_cached_partial_reuses_scope_and_observes_its_approval_without_rebuilding(self):
+        base = r.checked(["git", "rev-parse", "HEAD"], self.root).strip()
+        self.client.prs = [{**self.pr, "body": partial_report().replace("example-base", base)}]
+        with patch.object(r, "GitHub", return_value=self.client), patch.object(sys, "argv", self.args), \
+                patch.object(r, "execute", side_effect=AssertionError("Must not rebuild")), \
+                patch.object(r, "publish", side_effect=AssertionError("Must not republish")):
+            r.main()
+            self.client.scoped[8]["labels"] = [{"name": "issue/approved"}]
+            r.main()
+        result = json.loads(self.output.read_text())[0]
+        self.assertEqual(result["status"], "unchanged")
+        self.assertTrue(result["issue_link"]["scoped"])
+        self.assertFalse(result["issue_link"]["approval_required"])
+        self.assertEqual(len(self.client.scoped), 1)
+        self.assertEqual(self.client.links, {"example-scope-8"})
+        self.assertTrue(self.client.open)
 
 
 if __name__ == "__main__":
