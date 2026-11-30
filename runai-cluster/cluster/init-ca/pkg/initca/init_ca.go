@@ -7,8 +7,16 @@ package initca
 
 import (
 	"context"
+	"crypto/sha256"
+	"crypto/x509"
+	"encoding/hex"
+	"encoding/pem"
 	"log"
+	"time"
 
+	corev1 "k8s.io/api/core/v1"
+	k8serr "k8s.io/apimachinery/pkg/api/errors"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/kubernetes"
 	"k8s.io/client-go/rest"
 
@@ -38,7 +46,20 @@ const (
 	accessruleControllerDeploymentName    = accessruleControllerServiceName
 	applicationControllerDeploymentName   = applicationControllerServiceName
 	agentDeploymentName                   = agentServiceName
+
+	// Renew only once the serving certificate is inside this window.
+	// The certificate is also the webhook CA, so replacing it earlier
+	// makes Fail-closed admission reject requests until every server rolls.
+	renewBefore = 30 * 24 * time.Hour
+	// rolledCertAnnotation is the serving certificate the deployment last rolled to.
+	rolledCertAnnotation = "init-ca.run.ai/serving-cert-sha256"
 )
+
+type servingService struct {
+	service    string
+	secret     string
+	deployment string
+}
 
 func InitCA(ctx context.Context, conf *rest.Config, webhooksPath string) error {
 	log.Printf("Run::AI init-ca")
@@ -65,108 +86,149 @@ func InitCA(ctx context.Context, conf *rest.Config, webhooksPath string) error {
 
 	log.Printf("Signing certificates")
 	certSigner := certificates.NewSigner(conf)
-	webhookCertificates, err := signCertificates(
-		ctx, kbClient, certSigner)
+	return rotateCertificates(ctx, kbClient, certSigner, webhooksPath, deployVersion)
+}
+
+func servingServices() []servingService {
+	return []servingService{
+		{admissionControllerServiceName, admissionControllerSecretName, admissionControllerDeploymentName},
+		{anyworkloadControllerServiceName, anyworkloadControllerSecretName, anyworkloadControllerDeploymentName},
+		{accessruleControllerServiceName, accessruleControllerSecretName, accessruleControllerDeploymentName},
+		{applicationControllerServiceName, applicationControllerSecretName, applicationControllerDeploymentName},
+		{adviceRestartControllerServiceName, adviceRestartControllerSecretName, adviceRestartControllerDeploymentName},
+		{agentServiceName, agentSecretName, agentDeploymentName},
+	}
+}
+
+func rotateCertificates(
+	ctx context.Context, client kubernetes.Interface, certSigner certificates.CASigner,
+	webhooksPath, deployVersion string,
+) error {
+	webhookCertificates, err := signCertificates(ctx, client, certSigner)
 	if err != nil {
 		return err
 	}
-
-	return webhooks.ApplyWebhooks(
-		ctx, kbClient,
-		webhooksPath, deployVersion,
-		webhookCertificates,
-	)
+	if err := webhooks.ApplyWebhooks(ctx, client, webhooksPath, deployVersion, webhookCertificates); err != nil {
+		return err
+	}
+	return rollServingCertificates(ctx, client)
 }
 
 func signCertificates(ctx context.Context, client kubernetes.Interface, certSigner certificates.CASigner) (
-	webhookCertificates *webhooks.WebhookCertificates,
-	err error,
+	*webhooks.WebhookCertificates, error,
 ) {
-	webhookCertificates = &webhooks.WebhookCertificates{}
-
-	if webhookCertificates.AdmissionControllerCertificateDetails, err = certSigner.Sign(
-		ctx, admissionControllerServiceName, admissionControllerSecretName, namespace, true,
-	); err != nil {
-		log.Printf("Failed to sign certificate: %v", err)
-		return webhookCertificates, err
+	webhookCertificates := &webhooks.WebhookCertificates{}
+	for _, svc := range servingServices() {
+		details, err := ensureServingCert(ctx, client, certSigner, svc.service, svc.secret)
+		if err != nil {
+			log.Printf("Failed to sign certificate for %s: %v", svc.service, err)
+			return webhookCertificates, err
+		}
+		assignServingCert(webhookCertificates, svc.service, details)
 	}
-	log.Printf("Signed certificate for admission controller")
-
-	if webhookCertificates.AnyworkloadControllerCertificateDetails, err = certSigner.Sign(
-		ctx, anyworkloadControllerServiceName, anyworkloadControllerSecretName, namespace, true,
-	); err != nil {
-		log.Printf("Failed to sign certificate for anyworkload controller: %v", err)
-		return webhookCertificates, err
-	}
-	log.Printf("Signed certificate for anyworkload controller")
-
-	if webhookCertificates.AccessruleControllerCertificateDetails, err = certSigner.Sign(
-		ctx, accessruleControllerServiceName, accessruleControllerSecretName, namespace, true,
-	); err != nil {
-		log.Printf("Failed to sign certificate for accessrule-controller: %v", err)
-		return webhookCertificates, err
-	}
-	log.Printf("Signed certificate for accessrule-controller")
-
-	if webhookCertificates.ApplicationControllerCertificateDetails, err = certSigner.Sign(
-		ctx, applicationControllerServiceName, applicationControllerSecretName, namespace, true,
-	); err != nil {
-		log.Printf("Failed to sign certificate for application-controller: %v", err)
-		return webhookCertificates, err
-	}
-	log.Printf("Signed certificate for application-controller")
-
-	if webhookCertificates.AdviceRestartControllerCertificateDetails, err = certSigner.Sign(
-		ctx, adviceRestartControllerServiceName, adviceRestartControllerSecretName, namespace, true,
-	); err != nil {
-		log.Printf("Failed to sign certificate for advice-restart-controller: %v", err)
-		return webhookCertificates, err
-	}
-	log.Printf("Signed certificate for advice-restart-controller")
-
-	if webhookCertificates.AgentCertificateDetails, err = certSigner.Sign(
-		ctx, agentServiceName, agentSecretName, namespace, true,
-	); err != nil {
-		log.Printf("Failed to sign certificate for agent: %v", err)
-		return webhookCertificates, err
-	}
-	log.Printf("Signed certificate for agent")
-
-	log.Printf("Restarting admission controller")
-	if err = rolloutRestartDeployment(ctx, client, admissionControllerDeploymentName, namespace); err != nil {
-		log.Printf("Failed to restart deployment: %v", err)
-		return webhookCertificates, err
-	}
-
-	log.Printf("Restarting anyworkload-controller")
-	if err = rolloutRestartDeployment(ctx, client, anyworkloadControllerDeploymentName, namespace); err != nil {
-		log.Printf("Failed to restart deployment: %v", err)
-		return webhookCertificates, err
-	}
-
-	log.Printf("Restarting accessrule-controller")
-	if err = rolloutRestartDeployment(ctx, client, accessruleControllerDeploymentName, namespace); err != nil {
-		log.Printf("Failed to restart deployment: %v", err)
-		return webhookCertificates, err
-	}
-
-	log.Printf("Restarting application-controller")
-	if err = rolloutRestartDeployment(ctx, client, applicationControllerDeploymentName, namespace); err != nil {
-		log.Printf("Failed to restart deployment: %v", err)
-		return webhookCertificates, err
-	}
-
-	log.Printf("Restarting advice-restart-controller")
-	if err = rolloutRestartDeployment(ctx, client, adviceRestartControllerDeploymentName, namespace); err != nil {
-		log.Printf("Failed to restart deployment: %v", err)
-		return webhookCertificates, err
-	}
-
-	log.Printf("Restarting agent")
-	if err = rolloutRestartDeployment(ctx, client, agentDeploymentName, namespace); err != nil {
-		log.Printf("Failed to restart deployment: %v", err)
-		return webhookCertificates, err
-	}
-
 	return webhookCertificates, nil
+}
+
+func assignServingCert(dst *webhooks.WebhookCertificates, serviceName string, details *certificates.CertificateDetails) {
+	switch serviceName {
+	case admissionControllerServiceName:
+		dst.AdmissionControllerCertificateDetails = details
+	case anyworkloadControllerServiceName:
+		dst.AnyworkloadControllerCertificateDetails = details
+	case accessruleControllerServiceName:
+		dst.AccessruleControllerCertificateDetails = details
+	case applicationControllerServiceName:
+		dst.ApplicationControllerCertificateDetails = details
+	case adviceRestartControllerServiceName:
+		dst.AdviceRestartControllerCertificateDetails = details
+	case agentServiceName:
+		dst.AgentCertificateDetails = details
+	}
+}
+
+func ensureServingCert(
+	ctx context.Context, client kubernetes.Interface, certSigner certificates.CASigner,
+	serviceName, secretName string,
+) (*certificates.CertificateDetails, error) {
+	secret, err := client.CoreV1().Secrets(namespace).Get(ctx, secretName, metav1.GetOptions{})
+	if err != nil && !k8serr.IsNotFound(err) {
+		return nil, err
+	}
+	if err == nil && servingCertReusable(
+		secret.Data[corev1.TLSCertKey], secret.Data[corev1.TLSPrivateKeyKey], serviceName, namespace, time.Now(),
+	) {
+		log.Printf("Keeping certificate for %s", serviceName)
+		return certificates.NewCertificateDetails(append([]byte(nil), secret.Data[corev1.TLSCertKey]...)), nil
+	}
+
+	details, err := certSigner.Sign(ctx, serviceName, secretName, namespace, true)
+	if err != nil {
+		return nil, err
+	}
+	log.Printf("Signed certificate for %s", serviceName)
+	return details, nil
+}
+
+func rollServingCertificates(ctx context.Context, client kubernetes.Interface) error {
+	for _, svc := range servingServices() {
+		secret, err := client.CoreV1().Secrets(namespace).Get(ctx, svc.secret, metav1.GetOptions{})
+		if k8serr.IsNotFound(err) {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		sum := certSum(secret.Data[corev1.TLSCertKey])
+		deployment, err := client.AppsV1().Deployments(namespace).Get(ctx, svc.deployment, metav1.GetOptions{})
+		if k8serr.IsNotFound(err) {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		if deployment.Spec.Template.Annotations[rolledCertAnnotation] == sum {
+			continue
+		}
+		log.Printf("Restarting %s", svc.deployment)
+		if err := rolloutRestartDeployment(ctx, client, svc.deployment, namespace, sum); err != nil {
+			log.Printf("Failed to restart deployment %s: %v", svc.deployment, err)
+			return err
+		}
+	}
+	return nil
+}
+
+func certSum(cert []byte) string {
+	sum := sha256.Sum256(cert)
+	return hex.EncodeToString(sum[:])
+}
+
+// servingCertReusable reports whether the stored certificate can keep serving.
+// The same bytes are the webhook CA bundle, so replacing a current certificate
+// makes Fail-closed admission reject requests until the servers roll.
+func servingCertReusable(certPEM, keyPEM []byte, serviceName, namespaceName string, now time.Time) bool {
+	if len(certPEM) == 0 || len(keyPEM) == 0 {
+		return false
+	}
+	block, _ := pem.Decode(certPEM)
+	if block == nil {
+		return false
+	}
+	cert, err := x509.ParseCertificate(block.Bytes)
+	if err != nil {
+		return false
+	}
+	if now.Before(cert.NotBefore) || !cert.NotAfter.After(now.Add(renewBefore)) {
+		return false
+	}
+	want := serviceName + "." + namespaceName + ".svc"
+	if cert.Subject.CommonName == want {
+		return true
+	}
+	for _, name := range cert.DNSNames {
+		if name == want {
+			return true
+		}
+	}
+	return false
 }
