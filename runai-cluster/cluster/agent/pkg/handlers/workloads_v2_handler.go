@@ -367,7 +367,14 @@ func (w *WorkloadsV2Handler) DeleteAnyWorkloadObjects(objectNames []types.Namesp
 			continue
 		}
 
-		innerErr = w.deleteObject(object)
+		innerErr = w.deleteObject(object, deletePreconditionsOf(object))
+
+		if errors.IsNotFound(innerErr) || errors.IsConflict(innerErr) {
+			// there is no longer an object of this workload in the cluster.
+			// it is reported as not found, which is how the control plane recognizes a workload that is gone
+			perObjectError[idx] = errors.NewNotFound(schema.GroupResource{Resource: w.gvk.Kind}, objectName.Name)
+			continue
+		}
 		if innerErr != nil {
 			err = multierror.Append(err, innerErr)
 			perObjectError[idx] = multierror.Append(perObjectError[idx], innerErr)
@@ -376,6 +383,18 @@ func (w *WorkloadsV2Handler) DeleteAnyWorkloadObjects(objectNames []types.Namesp
 	}
 
 	return perObjectError, err
+}
+
+// deletePreconditionsOf returns delete preconditions that tie a delete request to this exact object, and not to
+// another object that has its name
+func deletePreconditionsOf(object client.Object) client.Preconditions {
+	preconditions := client.Preconditions{}
+
+	if uid := object.GetUID(); uid != "" {
+		preconditions.UID = &uid
+	}
+
+	return preconditions
 }
 
 // objectOfDifferentWorkloadError is used when a workload deletion finds an object with the same name that belongs to
