@@ -144,7 +144,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from "vue";
+import { computed, inject, onMounted, provide, ref, watch } from "vue";
 import { useRoute } from "vue-router";
 import { useQuasar } from "quasar";
 import { usePermissionStore } from "@/stores/permissions.store";
@@ -203,6 +203,7 @@ import { alertUtil } from "@/utils/alert.util/alert.util";
 import { filterDepartmentFormV3Steps } from "@/utils/wizard-steps.util/wizard-steps.util";
 import { resourceUtil } from "@/utils/resource.util/resource.util";
 import { DEPARTMENT_CREATION_WARNING_DIALOG_DONT_SHOW } from "@/common/storage.constant";
+import { VIEW_ONLY_SECTIONS_KEY } from "@/components/common/runai-view-only-badge";
 
 export interface Props {
   department: Department | DepartmentCreationRequest;
@@ -319,6 +320,12 @@ const wizardSteps = computed<IRunaiWizardLayoutStep[]>(() =>
 
 const isNodePoolStep = computed(() => NODE_POOL_STEPS.includes(currentStep.value?.name ?? ""));
 const isReorderStep = computed(() => currentStep.value?.name === EStepNames.GpuQuota);
+// Access rules follow their own permission and stay editable while the department itself is view-only.
+const isDepartmentViewOnly = inject(VIEW_ONLY_SECTIONS_KEY, null);
+provide(
+  VIEW_ONLY_SECTIONS_KEY,
+  computed(() => !!isDepartmentViewOnly?.value && currentStep.value?.name !== EStepNames.AccessRules),
+);
 
 const departmentNodePools = computed<string[]>(() => withClusterPools(localDepartment.value.defaultNodePools ?? []));
 

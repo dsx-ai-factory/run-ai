@@ -21,7 +21,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted, watch, nextTick } from "vue";
+import { ref, computed, onMounted, onUnmounted, watch, nextTick, provide } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useQuasar } from "quasar";
 import { DEPARTMENT_ROUTE_NAMES } from "@/router/department.routes/department.routes.names";
@@ -61,9 +61,13 @@ import { ErrorAlert } from "@/utils/error-alert.util";
 import { ESaveOrgUnitAction, type ISaveOrgUnitPayload, type INodePoolTotals } from "@/models/org-unit-forms.model";
 import type { INodePoolsNameAndId } from "@/models/node-pool.model";
 import { ENABLE_ORG_UNIT_FORMS_V3 } from "@/constants/org-unit.constants";
+import { useDepartmentEditAccess } from "@/composables/org-unit/use-department-edit-access.composable";
+import { VIEW_ONLY_SECTIONS_KEY } from "@/components/common/runai-view-only-badge";
 
 const route = useRoute();
 const router = useRouter();
+const { loadEditAccess, canEditDepartment } = useDepartmentEditAccess({ onRetried: () => returnToEditIfAllowed() });
+const redirectedFromEdit = ref(false);
 const $q = useQuasar();
 const appStore = useAppStore();
 const authStore = useAuthStore();
@@ -91,6 +95,17 @@ const isNewDepartment = computed(() => {
 const departmentId = computed(() => route.params.id as string);
 const isCpuEnabled = computed(() => settingStore.isCPUResourcesQuotaEnabled);
 const isReadOnly = computed(() => route.name === DEPARTMENT_ROUTE_NAMES.DEPARTMENT_VIEW);
+const isViewOnly = computed(
+  () =>
+    isReadOnly.value &&
+    !!department.value &&
+    !canEditDepartment({ id: departmentId.value, clusterId: department.value.clusterId }),
+);
+// Only the V3 form leaves the access rules step out, so the V2 form must not get the badge.
+provide(
+  VIEW_ONLY_SECTIONS_KEY,
+  computed(() => ENABLE_ORG_UNIT_FORMS_V3 && isViewOnly.value),
+);
 
 // Methods
 const initClusterId = (): void => {
@@ -392,10 +407,27 @@ const onSave = async (payload: ISaveOrgUnitPayload<Department | DepartmentCreati
 };
 
 // Lifecycle
+const canEditLoadedDepartment = (): boolean =>
+  !!department.value && canEditDepartment({ id: departmentId.value, clusterId: department.value.clusterId });
+
+const redirectToViewIfNotEditable = async (): Promise<void> => {
+  if (route.name !== DEPARTMENT_ROUTE_NAMES.DEPARTMENT_EDIT || !department.value || canEditLoadedDepartment()) return;
+  redirectedFromEdit.value = true;
+  await router.replace({ name: DEPARTMENT_ROUTE_NAMES.DEPARTMENT_VIEW, params: route.params, query: route.query });
+};
+
+const returnToEditIfAllowed = async (): Promise<void> => {
+  if (!redirectedFromEdit.value || route.name !== DEPARTMENT_ROUTE_NAMES.DEPARTMENT_VIEW || !canEditLoadedDepartment())
+    return;
+  redirectedFromEdit.value = false;
+  await router.replace({ name: DEPARTMENT_ROUTE_NAMES.DEPARTMENT_EDIT, params: route.params, query: route.query });
+};
+
 onMounted(async () => {
   initClusterId();
   try {
-    await loadDepartment(clusterId.value);
+    await Promise.all([loadDepartment(clusterId.value), loadEditAccess()]);
+    await redirectToViewIfNotEditable();
   } catch (err) {
     console.log(err);
     appStore.setFallback(true);
@@ -418,6 +450,32 @@ const clearFormState = async (): Promise<void> => {
   await loadDepartment(clusterId.value);
   initialLoading.value = false;
 };
+
+// The router reuses this view across departments and between edit and view, so onMounted runs only once.
+watch(
+  () => route.params.id,
+  async (newId, oldId) => {
+    if (!newId || !oldId || newId === oldId) return;
+    redirectedFromEdit.value = false;
+    initialLoading.value = true;
+    department.value = null;
+    nodePoolTotals.value = {};
+    await nextTick();
+    initClusterId();
+    await loadDepartment(clusterId.value);
+    await redirectToViewIfNotEditable();
+    initialLoading.value = false;
+  },
+);
+
+// The router turns page loading on for every route name change, and only onMounted turns it off.
+watch(
+  () => route.name,
+  async (name) => {
+    if (name === DEPARTMENT_ROUTE_NAMES.DEPARTMENT_EDIT) await redirectToViewIfNotEditable();
+    appStore.setPageLoading(false);
+  },
+);
 
 // Reset form when tour timestamp changes (for Help menu tour start)
 watch(

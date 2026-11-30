@@ -6,6 +6,9 @@
 import { describe, vi, it, expect, afterEach, beforeEach } from "vitest";
 import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
 import { Quasar } from "quasar";
+import { reactive } from "vue";
+import { departmentRoutes } from "@/router/department.routes/department.routes";
+import { Action } from "@/swagger-models/authorization-client";
 import DepartmentEdit from "@/views/department/department-edit.vue";
 import { orgUnitService } from "@/services/control-plane/org-unit.service/org-unit.service";
 import { clusterService } from "@/services/control-plane/cluster.service/cluster.service";
@@ -19,6 +22,7 @@ import { ESaveOrgUnitAction } from "@/models/org-unit-forms.model";
 import { requestToLeave } from "@/services/infra/router.service/router.service";
 import { orgUnitUtil } from "@/utils/org-unit.util";
 import { useAppStore } from "@/stores/app.store";
+import { RunaiViewOnlyBadge } from "@/components/common/runai-view-only-badge";
 
 // ============================================================================
 // Mock Data
@@ -42,13 +46,25 @@ vi.mock("@/constants/org-unit.constants", () => ({
     return orgUnitFormsV3Gate.enabled;
   },
 }));
-vi.mock("@/components/org-unit/v2/department/department-edit-form-v3", () => ({
-  DepartmentEditFormV3: {
-    name: "DepartmentEditFormV3",
-    props: ["department", "isNewDepartment", "isDepartmentSubmitting", "nodePoolsMinimal", "readOnly", "nodePoolTotals"],
-    template: "<div />",
-  },
-}));
+vi.mock("@/components/org-unit/v2/department/department-edit-form-v3", async () => {
+  const { inject } = await import("vue");
+  const { VIEW_ONLY_SECTIONS_KEY } = await import("@/components/common/runai-view-only-badge");
+  return {
+    DepartmentEditFormV3: {
+      name: "DepartmentEditFormV3",
+      props: [
+        "department",
+        "isNewDepartment",
+        "isDepartmentSubmitting",
+        "nodePoolsMinimal",
+        "readOnly",
+        "nodePoolTotals",
+      ],
+      setup: () => ({ viewOnlySections: inject(VIEW_ONLY_SECTIONS_KEY, null) }),
+      template: "<div />",
+    },
+  };
+});
 vi.mock("@/services/control-plane/org-unit.service/org-unit.service");
 vi.mock("@/services/control-plane/cluster.service/cluster.service");
 vi.mock("@/services/infra/router.service/router.service");
@@ -58,20 +74,37 @@ vi.mock("@/services/control-plane/rbac/access-rule.service/access-rule.service",
   },
 }));
 
+const editAccess = vi.hoisted(() => ({
+  canEdit: true,
+  canEditDepartment: vi.fn(),
+  options: {} as { onRetried?: () => void },
+}));
+vi.mock("@/composables/org-unit/use-department-edit-access.composable", () => ({
+  useDepartmentEditAccess: (options: { onRetried?: () => void } = {}) => {
+    editAccess.options = options;
+    return {
+      loadEditAccess: vi.fn().mockResolvedValue(true),
+      canEditDepartment: editAccess.canEditDepartment,
+    };
+  },
+}));
+
 const mockRouter = {
   push: vi.fn(),
   back: vi.fn(),
+  replace: vi.fn(),
 };
 
-const createMockRoute = (overrides = {}) => ({
-  name: DEPARTMENT_ROUTE_NAMES.DEPARTMENT_NEW,
-  params: { id: "" },
-  query: { clusterId: "test-cluster-id" },
-  meta: {
-    backPageName: DEPARTMENT_ROUTE_NAMES.DEPARTMENT_INDEX,
-  },
-  ...overrides,
-});
+const createMockRoute = (overrides = {}) =>
+  reactive({
+    name: DEPARTMENT_ROUTE_NAMES.DEPARTMENT_NEW as string,
+    params: { id: "" } as Record<string, string>,
+    query: { clusterId: "test-cluster-id" } as Record<string, string>,
+    meta: {
+      backPageName: DEPARTMENT_ROUTE_NAMES.DEPARTMENT_INDEX,
+    },
+    ...overrides,
+  });
 
 let mockRoute = createMockRoute();
 
@@ -137,6 +170,8 @@ describe("DepartmentEdit", () => {
       ],
     });
     vi.mocked(requestToLeave).mockResolvedValue(true);
+    editAccess.canEdit = true;
+    editAccess.canEditDepartment.mockImplementation(() => editAccess.canEdit);
   });
 
   afterEach(() => {
@@ -205,6 +240,132 @@ describe("DepartmentEdit", () => {
 
       const form = wrapper.findComponent({ name: "DepartmentEditFormV2" });
       expect(form.props("isNewDepartment")).toBe(false);
+    });
+  });
+
+  describe("Edit access", () => {
+    const editRoute = {
+      name: DEPARTMENT_ROUTE_NAMES.DEPARTMENT_EDIT,
+      params: { id: DEPARTMENT_ID },
+      query: { clusterId: CLUSTER_ID },
+    };
+
+    it("stays on the edit route when the department is in the user's edit scope", async () => {
+      await mountComponent(editRoute);
+
+      expect(editAccess.canEditDepartment).toHaveBeenCalledWith({
+        id: DEPARTMENT_ID,
+        clusterId: mockDepartment.clusterId,
+      });
+      expect(mockRouter.replace).not.toHaveBeenCalled();
+    });
+
+    it("opens the view route when the department is out of the user's edit scope", async () => {
+      editAccess.canEdit = false;
+      await mountComponent(editRoute);
+
+      expect(mockRouter.replace).toHaveBeenCalledWith({
+        name: DEPARTMENT_ROUTE_NAMES.DEPARTMENT_VIEW,
+        params: editRoute.params,
+        query: editRoute.query,
+      });
+    });
+
+    const viewOnlySections = () =>
+      (wrapper.findComponent({ name: "DepartmentEditFormV3" }).vm as unknown as { viewOnlySections: boolean })
+        .viewOnlySections;
+
+    it("marks the view form view-only when the user can't edit the department", async () => {
+      orgUnitFormsV3Gate.enabled = true;
+      editAccess.canEdit = false;
+      await mountComponent({ ...editRoute, name: DEPARTMENT_ROUTE_NAMES.DEPARTMENT_VIEW });
+
+      expect(viewOnlySections()).toBe(true);
+    });
+
+    it("doesn't show the view-only badge in the V2 form", async () => {
+      editAccess.canEdit = false;
+      await mountComponent({ ...editRoute, name: DEPARTMENT_ROUTE_NAMES.DEPARTMENT_VIEW });
+
+      expect(wrapper.findComponent({ name: "DepartmentEditFormV2" }).exists()).toBe(true);
+      expect(wrapper.findComponent(RunaiViewOnlyBadge).exists()).toBe(false);
+    });
+
+    it("doesn't mark the view form view-only for a user who can edit the department", async () => {
+      orgUnitFormsV3Gate.enabled = true;
+      await mountComponent({ ...editRoute, name: DEPARTMENT_ROUTE_NAMES.DEPARTMENT_VIEW });
+
+      expect(viewOnlySections()).toBe(false);
+    });
+
+    it("reloads and rechecks access when the URL moves to another department", async () => {
+      await mountComponent(editRoute);
+      editAccess.canEdit = false;
+
+      mockRoute.params.id = "other-department";
+      await flushPromises();
+
+      expect(orgUnitService.getDepartment).toHaveBeenLastCalledWith("other-department");
+      expect(editAccess.canEditDepartment).toHaveBeenLastCalledWith({
+        id: "other-department",
+        clusterId: mockDepartment.clusterId,
+      });
+      expect(mockRouter.replace).toHaveBeenCalledWith(
+        expect.objectContaining({ name: DEPARTMENT_ROUTE_NAMES.DEPARTMENT_VIEW }),
+      );
+    });
+
+    it("rechecks access when the route switches from view to edit", async () => {
+      editAccess.canEdit = false;
+      await mountComponent({ ...editRoute, name: DEPARTMENT_ROUTE_NAMES.DEPARTMENT_VIEW });
+
+      mockRoute.name = DEPARTMENT_ROUTE_NAMES.DEPARTMENT_EDIT;
+      await flushPromises();
+
+      expect(mockRouter.replace).toHaveBeenCalledWith(
+        expect.objectContaining({ name: DEPARTMENT_ROUTE_NAMES.DEPARTMENT_VIEW }),
+      );
+    });
+
+    it("returns to edit once a retried access check allows it", async () => {
+      editAccess.canEdit = false;
+      await mountComponent(editRoute);
+      mockRoute.name = DEPARTMENT_ROUTE_NAMES.DEPARTMENT_VIEW;
+      await flushPromises();
+
+      editAccess.canEdit = true;
+      editAccess.options.onRetried?.();
+      await flushPromises();
+
+      expect(mockRouter.replace).toHaveBeenLastCalledWith(
+        expect.objectContaining({ name: DEPARTMENT_ROUTE_NAMES.DEPARTMENT_EDIT }),
+      );
+    });
+
+    it("stops the page loading after switching between view and edit", async () => {
+      await mountComponent(editRoute);
+      const appStore = useAppStore();
+      vi.mocked(appStore.setPageLoading).mockClear();
+
+      mockRoute.name = DEPARTMENT_ROUTE_NAMES.DEPARTMENT_VIEW;
+      await flushPromises();
+
+      expect(appStore.setPageLoading).toHaveBeenLastCalledWith(false);
+    });
+
+    it("lets readers open the edit route, so the view can send them to review", () => {
+      const editRouteRecord = departmentRoutes.children?.find(
+        (route) => route.name === DEPARTMENT_ROUTE_NAMES.DEPARTMENT_EDIT,
+      );
+
+      expect(editRouteRecord?.meta?.minPermittedActions).toEqual([Action.Read]);
+    });
+
+    it("doesn't check edit access on the view route", async () => {
+      editAccess.canEdit = false;
+      await mountComponent({ ...editRoute, name: DEPARTMENT_ROUTE_NAMES.DEPARTMENT_VIEW });
+
+      expect(mockRouter.replace).not.toHaveBeenCalled();
     });
   });
 
