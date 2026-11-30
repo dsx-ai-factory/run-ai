@@ -14,7 +14,6 @@ import (
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-and-policies/composer"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-and-policies/itemized"
 	workloadsApi "github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/client/generated"
-	"github.com/dsx-ai-factory/run-ai/runai-application-packages/convutils"
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/resource"
 )
@@ -98,12 +97,4 @@ func (wc *WorkflowComposer) composeEphemeralStorageRequest(src *string, target a
 
 		return setter(src, target, cookie)
 	}
-}
-
-func computeProfilesByName(profiles []workloadsApi.WorkflowComputeProfile) map[string]*workloadsApi.WorkflowComputeProfile {
-	byName := make(map[string]*workloadsApi.WorkflowComputeProfile, len(profiles))
-	for index := range profiles {
-		byName[convutils.Deref(profiles[index].Name.Get(), "")] = &profiles[index]
-	}
-	return byName
 }

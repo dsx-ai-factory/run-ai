@@ -11,6 +11,7 @@ import (
 
 	"github.com/argoproj/argo-workflows/v4/pkg/apis/workflow"
 	wfv1 "github.com/argoproj/argo-workflows/v4/pkg/apis/workflow/v1alpha1"
+	clusterApi "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/client/generated"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-and-policies/composer"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-and-policies/composer/composer_v2"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-and-policies/itemized"
@@ -43,14 +44,21 @@ type WorkflowTarget struct {
 }
 
 type WorkflowComposer struct {
-	fc            *composer.FieldsComposer
-	assetsMapping []workloadsApi.AssetsMapping
+	fc              *composer.FieldsComposer
+	assetsMapping   []workloadsApi.AssetsMapping
+	actualNodePools []clusterApi.Nodepool
 
 	WorkloadRequirements composer.WorkloadRequirements
 }
 
+// workflowProfiles are the workflow's profiles by their names, which its tasks reference.
+type workflowProfiles struct {
+	compute   map[string]*workloadsApi.WorkflowComputeProfile
+	placement map[string]*workloadsApi.WorkflowPlacementProfile
+}
+
 func NewWorkflowComposer(workloadType string, workloadName string, projectName string, namespace string, requester string,
-	assetsMapping []workloadsApi.AssetsMapping, options composer.FieldsComposerOptions,
+	assetsMapping []workloadsApi.AssetsMapping, options composer.FieldsComposerOptions, actualNodePools []clusterApi.Nodepool,
 ) *WorkflowComposer {
 	return &WorkflowComposer{
 		fc: &composer.FieldsComposer{
@@ -62,7 +70,8 @@ func NewWorkflowComposer(workloadType string, workloadName string, projectName s
 			Options:           options,
 			ItemizedNumbering: make(itemized.ItemizedNumbering),
 		},
-		assetsMapping: assetsMapping,
+		assetsMapping:   assetsMapping,
+		actualNodePools: actualNodePools,
 	}
 }
 
@@ -105,13 +114,17 @@ func (wc *WorkflowComposer) composeTemplates(src *workloadsApi.WorkflowSpecSpec,
 	return func() *workloadsApi.Error {
 		main := wfv1.Template{Name: mainTemplate, DAG: &wfv1.DAGTemplate{}}
 		var groupsTemplates []wfv1.Template
-		computeProfiles := computeProfilesByName(src.Compute)
+		profiles := &workflowProfiles{
+			compute:   profilesByName(src.Compute, (*workloadsApi.WorkflowComputeProfile).GetName),
+			placement: profilesByName(src.Placement, (*workloadsApi.WorkflowPlacementProfile).GetName),
+		}
 
 		for groupIndex := range src.Groups {
 			group := &src.Groups[groupIndex]
+			nodePools := groupNodePools(src, group)
 			var tasksTemplates []wfv1.Template
 			for taskIndex := range group.Tasks {
-				taskTemplate, taskErr := wc.composeTaskTemplate(groupIndex, group, &group.Tasks[taskIndex], computeProfiles, target)
+				taskTemplate, taskErr := wc.composeTaskTemplate(groupIndex, group, &group.Tasks[taskIndex], nodePools, profiles, target)
 				if taskErr != nil {
 					return taskErr
 				}
@@ -145,7 +158,7 @@ func (wc *WorkflowComposer) composeTemplates(src *workloadsApi.WorkflowSpecSpec,
 }
 
 func (wc *WorkflowComposer) composeTaskTemplate(groupIndex int, group *workloadsApi.WorkflowGroupsInner,
-	task *workloadsApi.WorkflowTask, computeProfiles map[string]*workloadsApi.WorkflowComputeProfile, target *WorkflowTarget,
+	task *workloadsApi.WorkflowTask, nodePools []string, profiles *workflowProfiles, target *WorkflowTarget,
 ) (*wfv1.Template, *workloadsApi.Error) {
 	name := taskName(group, task)
 	template := &wfv1.Template{
@@ -174,12 +187,22 @@ func (wc *WorkflowComposer) composeTaskTemplate(groupIndex int, group *workloads
 	runner.Run(wc.fc.ComposeEnvVarsUsingCreds(envVarsUsingCreds,
 		&composer_v2.EnvVarUsingCredTarget{Config: &target.Config, EnvVars: &container.Env}, composer_v2.EnvVarsUsingCredSetter, credsCookie))
 	if computeRef := convutils.Deref(task.ComputeRef.Get(), ""); computeRef != "" {
-		runner.Run(wc.composeCompute(computeRef, computeProfiles[computeRef], template))
+		runner.Run(wc.composeCompute(computeRef, profiles.compute[computeRef], template))
 	}
+	placementRef := convutils.Deref(task.PlacementRef.Get(), "")
+	runner.Run(wc.composePlacement(nodePools, placementRef, profiles.placement[placementRef], template))
 	if err := runner.Error(); err != nil {
 		return nil, workloadsApi.NewError(err.Code, fmt.Sprintf("group '%s', task '%s': %s", groupName(group), name, err.Message))
 	}
 	return template, nil
+}
+
+func profilesByName[T any](profiles []T, name func(*T) string) map[string]*T {
+	byName := make(map[string]*T, len(profiles))
+	for index := range profiles {
+		byName[name(&profiles[index])] = &profiles[index]
+	}
+	return byName
 }
 
 func groupDependencies(group *workloadsApi.WorkflowGroupsInner) []string {

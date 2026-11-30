@@ -220,6 +220,19 @@ var _ = Describe("workflows service validations", func() {
 			Expect(string(manifest)).To(ContainSubstring(`"secretKeyRef":{"key":"password","name":"pc-wf-1-my-token-8a2e6d1b-3"}`))
 		})
 
+		It("places a group's tasks in the group's node pools", func() {
+			clusterservice.SetMock(clientsclusterservice.NewSimpleMock().WithDefaultNodePool(randoms.ClusterId).WithNodePools(randoms.ClusterId, "robotics"))
+			request := createWorkflowRequest("wf-1", randoms.ProjectIdStr, randoms.ClusterId, "", "")
+			request.Spec.Groups[0].NodePools = &[]string{"robotics"}
+
+			response, _ := workflowsService.CreateWorkflow(ctx, *request)
+			Expect(response.Code).To(Equal(http.StatusAccepted))
+
+			manifest, marshalErr := json.Marshal(managerMock.createRequest.Manifest)
+			Expect(marshalErr).NotTo(HaveOccurred())
+			Expect(string(manifest)).To(ContainSubstring(`"runai-nodepools":"robotics"`))
+		})
+
 		It("drops the portion limit of a whole GPU", func() {
 			request := createWorkflowRequest("wf-1", randoms.ProjectIdStr, randoms.ClusterId, "", "")
 			request.Spec.Compute = []api.WorkflowComputeProfile{{

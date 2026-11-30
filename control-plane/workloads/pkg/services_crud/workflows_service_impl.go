@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"slices"
 
+	clusterApi "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/client/generated"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-and-policies/composer/composer_v2/workflows"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-and-policies/gpucompat"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-and-policies/topology"
@@ -67,7 +68,8 @@ func createWorkflow(ctx context.Context, params *createWorkloadParams, spec *wor
 		return securityErr
 	}
 
-	if nodePoolsErr := validateWorkflowNodePools(ctx, params.Response.ClusterId, spec); nodePoolsErr != nil {
+	actualNodePools, nodePoolsErr := validateWorkflowNodePools(ctx, params.Response.ClusterId, spec)
+	if nodePoolsErr != nil {
 		return nodePoolsErr
 	}
 
@@ -78,7 +80,7 @@ func createWorkflow(ctx context.Context, params *createWorkloadParams, spec *wor
 
 	composed := &workflows.WorkflowTarget{}
 	workflowComposer := workflows.NewWorkflowComposer(params.WorkloadType, params.Response.Name, target.project.Name, target.namespace,
-		params.Response.CreatedBy, params.Response.AssetsMapping, options)
+		params.Response.CreatedBy, params.Response.AssetsMapping, options, actualNodePools)
 	if composerErr := workflowComposer.Compose(spec, composed)(); composerErr != nil {
 		return workloadsApi.NewSubmissionErrorV2(composerErr.Code, composerErr.Message)
 	}
@@ -208,10 +210,13 @@ func setTokenUIDGIDForWorkflowTasks(ctx context.Context, spec *workloadsApi.Work
 	return nil
 }
 
-func validateWorkflowNodePools(ctx context.Context, clusterId string, spec *workloadsApi.WorkflowSpecSpec) *workloadsApi.SubmissionErrorV2 {
+// validateWorkflowNodePools returns the cluster's node pools, after it verifies that the node pools of the workflow and
+// of its groups exist in the cluster.
+func validateWorkflowNodePools(ctx context.Context, clusterId string, spec *workloadsApi.WorkflowSpecSpec,
+) ([]clusterApi.Nodepool, *workloadsApi.SubmissionErrorV2) {
 	actualNodePools, nodePoolsFetchErr := getClusterNodePools(ctx, clusterId)
 	if nodePoolsFetchErr != nil {
-		return nodePoolsFetchErr
+		return nil, nodePoolsFetchErr
 	}
 
 	nodePools := slices.Clone(spec.NodePools)
@@ -219,9 +224,9 @@ func validateWorkflowNodePools(ctx context.Context, clusterId string, spec *work
 		nodePools = append(nodePools, group.NodePools...)
 	}
 	if _, checkErr := topology.CheckNodePoolsNames(ctx, actualNodePools, nodePools); checkErr != nil {
-		return NewSubmissionErrorWithDetails(http.StatusBadRequest, checkErr.Message, checkErr.Details)
+		return nil, NewSubmissionErrorWithDetails(http.StatusBadRequest, checkErr.Message, checkErr.Details)
 	}
-	return nil
+	return actualNodePools, nil
 }
 
 // applyWorkflowFields defaults and validates the workflow-level fields. The category, priority and preemptibility
