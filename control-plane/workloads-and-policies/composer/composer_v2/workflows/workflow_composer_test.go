@@ -72,6 +72,10 @@ var _ = Describe("workflow composer", func() {
 			specFname:     "user-credentials",
 			expectedFname: "user-credentials",
 		}),
+		Entry("a dependency listed more than once", composerTest{
+			specFname:     "repeated-dependency",
+			expectedFname: "repeated-dependency",
+		}),
 	)
 
 	DescribeTable("rejects an invalid workflow", func(specFname string, expectedError string) {

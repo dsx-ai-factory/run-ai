@@ -7,6 +7,7 @@ package workflows
 
 import (
 	"fmt"
+	"slices"
 
 	"github.com/argoproj/argo-workflows/v4/pkg/apis/workflow"
 	wfv1 "github.com/argoproj/argo-workflows/v4/pkg/apis/workflow/v1alpha1"
@@ -170,7 +171,9 @@ func (wc *WorkflowComposer) composeTaskTemplate(groupIndex int, group *workloads
 func groupDependencies(group *workloadsApi.WorkflowGroupsInner) []string {
 	var dependencies []string
 	for _, dependency := range group.DependsOn {
-		dependencies = append(dependencies, convutils.Deref(dependency, ""))
+		if name := convutils.Deref(dependency, ""); !slices.Contains(dependencies, name) {
+			dependencies = append(dependencies, name)
+		}
 	}
 	return dependencies
 }
