@@ -1,0 +1,126 @@
+/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+package networking
+
+import (
+	"context"
+	"errors"
+	"fmt"
+
+	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants"
+	dromosv1alpha1 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/dromos/api/v1alpha1"
+	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/workload-common/project"
+	commonconstants "github.com/dsx-ai-factory/run-ai/runai-cluster/common/constants"
+	appsv1 "k8s.io/api/apps/v1"
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
+	"k8s.io/apimachinery/pkg/runtime/schema"
+	"sigs.k8s.io/controller-runtime/pkg/client"
+)
+
+const (
+	// skipPodGrouperAnnotation makes the scheduler's pod-grouper ignore a Pod, so
+	// the Pod joins the PodGroup named by its pod-group-name annotation instead of
+	// the PodGroup the pod-grouper builds for the Pod's top owner.
+	skipPodGrouperAnnotation = "kai.scheduler/skip-podgrouper"
+
+	authProxyPodGroupDescription = "auth proxy pod group"
+)
+
+var (
+	// podGroupGVK is the scheduler's PodGroup. The plugin handles it as
+	// unstructured: a typed read through the manager client would start a
+	// cluster-wide PodGroup informer for the few PodGroups the plugin owns.
+	podGroupGVK = schema.GroupVersionKind{Group: "scheduling.run.ai", Version: "v2alpha2", Kind: "PodGroup"}
+
+	leaderWorkerSetGroupKind = schema.GroupKind{Group: constants.LwsGroup, Kind: constants.LwsKind}
+
+	errAuthProxyQueueNotFound = errors.New("queue not found")
+)
+
+// needsAuthProxyPodGroup reports whether the auth proxy owned by owner needs a
+// PodGroup of its own. The pod-grouper puts a Pod into the PodGroup of its top
+// owner, and the PodGroup of a LeaderWorkerSet has subgroups for the leader and
+// worker Pods only, so the scheduler never places the proxy Pod.
+func needsAuthProxyPodGroup(owner client.Object) bool {
+	return owner.GetObjectKind().GroupVersionKind().GroupKind() == leaderWorkerSetGroupKind
+}
+
+// getAuthProxyPodGroupName names the PodGroup after its auth proxy. The proxy
+// name is unique per proxy in the namespace and at most 63 characters, and it
+// cannot collide with the pod-grouper's own "pg-<owner>-<uid>" names.
+func getAuthProxyPodGroupName(authProxyName string) string {
+	return authProxyName
+}
+
+func newAuthProxyPodGroup(namespace, authProxyName string) *unstructured.Unstructured {
+	podGroup := &unstructured.Unstructured{}
+	podGroup.SetGroupVersionKind(podGroupGVK)
+	podGroup.SetNamespace(namespace)
+	podGroup.SetName(getAuthProxyPodGroupName(authProxyName))
+	return podGroup
+}
+
+// buildAuthProxyPodGroup builds the PodGroup the auth proxy Pod is scheduled
+// with. The queue is the project queue the namespace is labeled with. Priority
+// class and preemptibility come from the owner's labels, the first place the
+// pod-grouper reads them from for the workload's own PodGroups, so the proxy is
+// not preempted before the workload it fronts.
+func buildAuthProxyPodGroup(
+	ctx context.Context,
+	runner *dromosv1alpha1.WorkloadRunner,
+	owner client.Object,
+	authProxyName string,
+	k8sClient client.Client,
+) (*unstructured.Unstructured, error) {
+	queue, err := project.ProjectNameOfNamespace(ctx, k8sClient, runner.Namespace)
+	if err != nil {
+		return nil, fmt.Errorf("read the queue of namespace %s: %w", runner.Namespace, err)
+	}
+	if queue == "" {
+		return nil, fmt.Errorf("%w: namespace %s has no %s label",
+			errAuthProxyQueueNotFound, runner.Namespace, constants.RunaiQueueLabel)
+	}
+
+	spec := map[string]any{
+		"minMember": int64(1),
+		"queue":     queue,
+	}
+	if priorityClassName := owner.GetLabels()[constants.LabelPriorityClassName]; priorityClassName != "" {
+		spec["priorityClassName"] = priorityClassName
+	}
+	if preemptibility := owner.GetLabels()[constants.LabelPreemptibilityName]; preemptibility != "" {
+		spec["preemptibility"] = preemptibility
+	}
+
+	podGroup := newAuthProxyPodGroup(runner.Namespace, authProxyName)
+	podGroup.Object["spec"] = spec
+	return podGroup, nil
+}
+
+// joinAuthProxyPodGroup makes the auth proxy Pods join podGroupName.
+func joinAuthProxyPodGroup(deployment *appsv1.Deployment, podGroupName string) {
+	if deployment.Spec.Template.Annotations == nil {
+		deployment.Spec.Template.Annotations = map[string]string{}
+	}
+	deployment.Spec.Template.Annotations[skipPodGrouperAnnotation] = "true"
+	deployment.Spec.Template.Annotations[commonconstants.PodGroupAnnotationForPod] = podGroupName
+}
+
+func (p *Plugin) applyAuthProxyPodGroup(
+	ctx context.Context,
+	runner *dromosv1alpha1.WorkloadRunner,
+	owner client.Object,
+	podGroup *unstructured.Unstructured,
+	k8sClient client.Client,
+) error {
+	err := p.setOwnerAndApply(ctx, runner, k8sClient, owner, podGroup, authProxyPodGroupDescription)
+	if errors.Is(err, errOwnershipEventDrivenWait) {
+		// The plugin does not watch PodGroups, so no event follows a create or
+		// apply race on one. Report it as operational to get an ordinary retry.
+		return fmt.Errorf("%w: %w", errOwnershipOperational, err)
+	}
+	return err
+}
