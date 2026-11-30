@@ -244,7 +244,38 @@ func (h *ExternalWorkloadHandler) HandleWorkloadAddUpdateEvent(ctx context.Conte
 		return h.handleTopOwnedObject(ctx, object, addedResource)
 	}
 
-	return h.handleOwnedObject(ctx, object, addedResource)
+	err := h.handleOwnedObject(ctx, object, addedResource)
+	// An owned object that is a separate workload is handled twice. As an owned object it stays a child of its top
+	// owner's ExternalWorkload, so the top owner keeps it in its status. As a top-owned object it gets an
+	// ExternalWorkload of its own, e.g. a workflow task attempt's row in the grid. The second handling runs even if the
+	// first failed, and both errors are returned, so the event is retried.
+	if h.alsoTreatAsSeparateWorkload(ctx, object, gvk) {
+		if workloadErr := h.handleTopOwnedObject(ctx, object, addedResource); workloadErr != nil {
+			err = multierror.Append(err, workloadErr)
+		}
+	}
+	return err
+}
+
+func (h *ExternalWorkloadHandler) alsoTreatAsSeparateWorkload(ctx context.Context, object client.Object,
+	gvk schema.GroupVersionKind,
+) bool {
+	gvkHandler, found := h.supportedGVKsHandlers[gvk]
+	if !found {
+		return false
+	}
+	separateWorkloadHandler, ok := gvkHandler.(SeparateWorkloadHandler)
+	return ok && separateWorkloadHandler.IsSeparateWorkload(object) && !h.isPartOfDroppedWorkload(ctx, object)
+}
+
+// isPartOfDroppedWorkload applies the drop rules of handleOwnedObject: the objects of a workload that is reported
+// through its own object must not get an ExternalWorkload of their own, whatever labels they carry.
+func (h *ExternalWorkloadHandler) isPartOfDroppedWorkload(ctx context.Context, object client.Object) bool {
+	topOwnerMeta, _, err := h.getTopResourceOwnerWithHandler(ctx, object)
+	if isDroppedByLabel(err) {
+		return true
+	}
+	return topOwnerMeta != nil && cachedclient.ShouldDropWorkload(topOwnerMeta)
 }
 
 func (h *ExternalWorkloadHandler) createChildId(object client.Object) *v1alpha1.ChildId {

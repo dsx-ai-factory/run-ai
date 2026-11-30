@@ -8,10 +8,8 @@ package dinf_to_lws
 import (
 	"fmt"
 	"net/http"
-	"strings"
 
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-and-policies/composer"
-	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-and-policies/composer/init_containers"
 	workloadsApi "github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/client/generated"
 	"github.com/dsx-ai-factory/run-ai/runai-application-packages/convutils"
 )
@@ -43,20 +41,7 @@ func (dinfComposer *DistributedInferenceToLWSComposer) processNetworkingFields(
 			serviceName:  fmt.Sprintf("dinfw-%s-sp-0", dinfComposer.fc.WorkloadName),
 		}
 
-		runner := &composer.StepRunner{}
-
-		// Shared out-parameter: composeServingPort fills authInfo (and
-		// cookie.servingURL) during the first step; buildAuthProxySidecar
-		// reads both to build the oauth2-proxy sidecar. Closures capture the
-		// pointers so the batch sees consistent values at execution time.
-		authInfo := composer.PortAuthInfo{}
-
-		runner.Batch(
-			dinfComposer.composeServingPort(&projected, target, &cookie, &authInfo),
-			dinfComposer.buildAuthProxySidecar(&projected, target, &cookie, &authInfo),
-		)
-
-		return runner.Error()
+		return dinfComposer.composeServingPort(&projected, target, &cookie)()
 	}
 }
 
@@ -64,7 +49,6 @@ func (dinfComposer *DistributedInferenceToLWSComposer) composeServingPort(
 	src *workloadsApi.SupersetServingPort,
 	target *LeaderWorkerSetTarget,
 	cookie *lwsNetworkingCookie,
-	authInfo *composer.PortAuthInfo,
 ) func() *workloadsApi.Error {
 	return func() *workloadsApi.Error {
 		if src.Port.Get() == nil || *src.Port.Get() <= 0 {
@@ -83,44 +67,7 @@ func (dinfComposer *DistributedInferenceToLWSComposer) composeServingPort(
 			target,
 			servingPortToLWS,
 			cookie,
-			authInfo,
+			&composer.PortAuthInfo{},
 		)()
-	}
-}
-
-// buildAuthProxySidecar returns a batch step that installs an oauth2-proxy
-// sidecar next to the leader container when the serving port is not public.
-// No-op for public serving ports. Must run after composeServingPort so that
-// cookie.servingURL and authInfo have been populated.
-func (dinfComposer *DistributedInferenceToLWSComposer) buildAuthProxySidecar(
-	src *workloadsApi.SupersetServingPort,
-	target *LeaderWorkerSetTarget,
-	cookie *lwsNetworkingCookie,
-	authInfo *composer.PortAuthInfo,
-) func() *workloadsApi.Error {
-	return func() *workloadsApi.Error {
-		if authInfo.AuthorizationType == nil ||
-			*authInfo.AuthorizationType == composer.ConnectionAuthorizationType_PUBLIC {
-			return nil
-		}
-		port := src.Port.Get()
-		if port == nil {
-			return workloadsApi.NewError(http.StatusInternalServerError,
-				"servingPort: projected port is missing")
-		}
-		return init_containers.BuildOauth2ProxySidecar(
-			&target.LeaderWorkerSet.Spec.LeaderWorkerTemplate.LeaderTemplate.Spec,
-			init_containers.ServingProxySpec{
-				ContainerPort:                 *port,
-				ServingURL:                    cookie.servingURL,
-				CookiePrefix:                  cookie.serviceName,
-				AuthorizedUsers:               strings.Join(authInfo.AuthorizedUsers, ","),
-				AuthorizedGroups:              strings.Join(authInfo.AuthorizedGroups, ","),
-				WorkloadName:                  cookie.workloadName,
-				ProjectName:                   cookie.projectName,
-				Config:                        cookie.config,
-				OAuth2ProxyTemplatesSupported: dinfComposer.fc.Options.OAuth2ProxyTemplatesSupported,
-			},
-		)
 	}
 }
