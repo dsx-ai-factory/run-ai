@@ -6,6 +6,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { createPinia, setActivePinia } from "pinia";
 import {
+  EDIT_ACCESS_ERROR,
   isDepartmentInScopes,
   useDepartmentEditAccess,
 } from "@/composables/org-unit/use-department-edit-access.composable";
@@ -13,6 +14,12 @@ import { permissionService } from "@/services/authorization/permission.service/p
 import { useAuthStore } from "@/stores/auth.store";
 import { usePermissionStore } from "@/stores/permissions.store";
 import { Action, type PermittedScopes } from "@/swagger-models/authorization-client/index";
+
+const notify = vi.hoisted(() => vi.fn());
+vi.mock("quasar", async (importOriginal) => {
+  const original: Record<string, unknown> = await importOriginal();
+  return { ...original, useQuasar: () => ({ notify }) };
+});
 
 vi.mock("@/services/authorization/permission.service/permission.service", () => ({
   permissionService: { getPermittedScopesForAction: vi.fn() },
@@ -81,11 +88,34 @@ describe("useDepartmentEditAccess", () => {
     expect(canEditDepartment(DEPARTMENT)).toBe(false);
   });
 
-  it("falls back to the global permission when the scopes can't be loaded", async () => {
-    vi.mocked(permissionService.getPermittedScopesForAction).mockRejectedValue(new Error("boom"));
-    const { loadEditAccess, canEditDepartment } = useDepartmentEditAccess();
-    await loadEditAccess();
+  describe("when the scopes can't be loaded", () => {
+    type IRetryAction = { label?: string; handler?: () => Promise<void> };
+    const retryAction = () =>
+      (notify.mock.calls.at(-1)?.[0].actions as IRetryAction[]).find((action) => action.label === "Retry");
 
-    expect(canEditDepartment({ id: "5", clusterId: "cluster-b" })).toBe(true);
+    beforeEach(() => {
+      notify.mockClear();
+      vi.mocked(permissionService.getPermittedScopesForAction).mockRejectedValueOnce(new Error("boom"));
+    });
+
+    it("keeps every department in review and offers a retry", async () => {
+      const { loadEditAccess, canEditDepartment } = useDepartmentEditAccess();
+
+      expect(await loadEditAccess()).toBe(false);
+      expect(canEditDepartment(DEPARTMENT)).toBe(false);
+      expect(notify).toHaveBeenCalledWith(expect.objectContaining({ message: EDIT_ACCESS_ERROR }));
+      expect(retryAction()).toBeDefined();
+    });
+
+    it("restores edit access and tells the caller when the retry succeeds", async () => {
+      const onRetried = vi.fn();
+      const { loadEditAccess, canEditDepartment } = useDepartmentEditAccess({ onRetried });
+      await loadEditAccess();
+
+      await retryAction()?.handler?.();
+
+      expect(canEditDepartment(DEPARTMENT)).toBe(true);
+      expect(onRetried).toHaveBeenCalledOnce();
+    });
   });
 });

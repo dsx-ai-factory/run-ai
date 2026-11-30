@@ -4,6 +4,8 @@
  */
 
 import { computed, ref, type ComputedRef } from "vue";
+import { useQuasar } from "quasar";
+import { alertUtil } from "@/utils/alert.util";
 import { permissionService } from "@/services/authorization/permission.service/permission.service";
 import { useAuthStore } from "@/stores/auth.store";
 import { usePermissionStore } from "@/stores/permissions.store";
@@ -32,27 +34,49 @@ export function isDepartmentInScopes(
 
 export interface IUseDepartmentEditAccess {
   loadingEditAccess: ComputedRef<boolean>;
-  loadEditAccess: () => Promise<void>;
+  loadEditAccess: () => Promise<boolean>;
   canEditDepartment: (department: IDepartmentScope) => boolean;
 }
 
-export function useDepartmentEditAccess(): IUseDepartmentEditAccess {
+export interface IDepartmentEditAccessOptions {
+  onRetried?: () => void;
+}
+
+export const EDIT_ACCESS_ERROR = "Couldn't check your edit access. Departments are shown in review mode.";
+
+export function useDepartmentEditAccess(options: IDepartmentEditAccessOptions = {}): IUseDepartmentEditAccess {
+  const $q = useQuasar();
   const authStore = useAuthStore();
   const permissionStore = usePermissionStore();
   const updateScopes = ref<PermittedScopes>();
-  const scopesUnavailable = ref(false);
+  const scopesFailed = ref(false);
   const scopesLoaded = ref(false);
 
   const hasUpdatePermission = (): boolean => permissionStore.hasPermission(ResourceType.Department, Action.Update);
 
-  async function loadEditAccess(): Promise<void> {
-    if (!hasUpdatePermission()) return;
+  const retry = async (): Promise<void> => {
+    if (await loadEditAccess()) options.onRetried?.();
+  };
+
+  async function loadEditAccess(): Promise<boolean> {
+    if (!hasUpdatePermission()) return true;
     try {
       const scopes = await permissionService.getPermittedScopesForAction(ResourceType.Department, Action.Update);
       updateScopes.value = scopes[Action.Update];
-      scopesUnavailable.value = false;
+      scopesFailed.value = false;
+      return true;
     } catch {
-      scopesUnavailable.value = true;
+      scopesFailed.value = true;
+      $q.notify(
+        alertUtil.getError(EDIT_ACCESS_ERROR, {
+          timeout: 0,
+          actions: [
+            { label: "Retry", color: "white", handler: retry },
+            { icon: "ph-bold ph-x", color: "white", flat: true, round: true, size: "sm" },
+          ],
+        }),
+      );
+      return false;
     } finally {
       scopesLoaded.value = true;
     }
@@ -60,11 +84,11 @@ export function useDepartmentEditAccess(): IUseDepartmentEditAccess {
 
   const loadingEditAccess = computed(() => hasUpdatePermission() && !scopesLoaded.value);
 
-  // Without scopes, fall back to the global permission: the backend still rejects an edit out of scope.
-  // Callers that act on the answer before the scopes arrive should wait for loadingEditAccess.
+  // Before the scopes arrive, callers show a loading state; once known, an unknown scope means review only,
+  // so nobody edits a department only to have Save rejected.
   function canEditDepartment(department: IDepartmentScope): boolean {
-    if (!hasUpdatePermission()) return false;
-    if (!scopesLoaded.value || scopesUnavailable.value) return true;
+    if (!hasUpdatePermission() || scopesFailed.value) return false;
+    if (!scopesLoaded.value) return true;
     return isDepartmentInScopes(updateScopes.value, department, authStore.currentUser.tenantId);
   }
 
