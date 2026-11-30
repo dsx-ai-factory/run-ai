@@ -63,6 +63,8 @@ verification marker refreshes the PR body after linking, triggering the existing
 issue-reference check again. Existing links to other issues require human review;
 the agent does not silently remove them or link a second issue. Missing
 `issue/approved` is reported separately and must be resolved by a maintainer.
+When a later run observes approval being added or removed, it refreshes the
+validation marker again so the existing CI gate checks the new approval state.
 This tool does not approve issues, approve or merge PRs, or change review policy.
 
 The optional repository variable `NSPECT_TRACKER_REPOSITORY` overrides the default
