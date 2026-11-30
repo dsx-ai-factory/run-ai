@@ -26,7 +26,7 @@
               :cluster-id="clusterId"
               :available-edit-steps="availableEditSteps"
               :available-review-steps="availableReviewSteps"
-              :loading-steps="loadingNodepoolCapabilities"
+              :loading-steps="loadingNodepoolCapabilities || loadingEditAccess"
               :can-edit="canEditSelectedDepartment"
               @open-access-rule-modal="openAccessRuleModal"
               @open-delete-modal="openDeleteModal"
@@ -268,7 +268,7 @@ export default defineComponent({
       capabilitiesByClusterId: nodepoolCapabilitiesByClusterId,
       loadCapabilities: loadNodepoolCapabilities,
     } = useNodepoolSchedulingCapabilities();
-    const { loadEditAccess, canEditDepartment } = useDepartmentEditAccess();
+    const { loadingEditAccess, loadEditAccess, canEditDepartment } = useDepartmentEditAccess();
 
     const checkIfOnlyDefaultNodePool = async (): Promise<void> => {
       //we want to check if there is only default node pool only if we not all clusters selected.
@@ -446,6 +446,7 @@ export default defineComponent({
       loadingNodepoolCapabilities,
       nodepoolCapabilitiesByClusterId,
       loadNodepoolCapabilities,
+      loadingEditAccess,
       loadEditAccess,
       canEditDepartment,
     };

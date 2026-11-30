@@ -19,6 +19,7 @@ import { ESaveOrgUnitAction } from "@/models/org-unit-forms.model";
 import { requestToLeave } from "@/services/infra/router.service/router.service";
 import { orgUnitUtil } from "@/utils/org-unit.util";
 import { useAppStore } from "@/stores/app.store";
+import { RunaiViewOnlyBadge } from "@/components/common/runai-view-only-badge";
 
 // ============================================================================
 // Mock Data
@@ -269,6 +270,14 @@ describe("DepartmentEdit", () => {
       await mountComponent({ ...editRoute, name: DEPARTMENT_ROUTE_NAMES.DEPARTMENT_VIEW });
 
       expect(viewOnlySections()).toBe(true);
+    });
+
+    it("doesn't show the view-only badge in the V2 form", async () => {
+      editAccess.canEdit = false;
+      await mountComponent({ ...editRoute, name: DEPARTMENT_ROUTE_NAMES.DEPARTMENT_VIEW });
+
+      expect(wrapper.findComponent({ name: "DepartmentEditFormV2" }).exists()).toBe(true);
+      expect(wrapper.findComponent(RunaiViewOnlyBadge).exists()).toBe(false);
     });
 
     it("doesn't mark the view form view-only for a user who can edit the department", async () => {

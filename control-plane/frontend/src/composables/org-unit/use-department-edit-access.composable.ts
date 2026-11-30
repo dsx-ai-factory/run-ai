@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { ref } from "vue";
+import { computed, ref, type ComputedRef } from "vue";
 import { permissionService } from "@/services/authorization/permission.service/permission.service";
 import { useAuthStore } from "@/stores/auth.store";
 import { usePermissionStore } from "@/stores/permissions.store";
@@ -31,6 +31,7 @@ export function isDepartmentInScopes(
 }
 
 export interface IUseDepartmentEditAccess {
+  loadingEditAccess: ComputedRef<boolean>;
   loadEditAccess: () => Promise<void>;
   canEditDepartment: (department: IDepartmentScope) => boolean;
 }
@@ -40,6 +41,7 @@ export function useDepartmentEditAccess(): IUseDepartmentEditAccess {
   const permissionStore = usePermissionStore();
   const updateScopes = ref<PermittedScopes>();
   const scopesUnavailable = ref(false);
+  const scopesLoaded = ref(false);
 
   const hasUpdatePermission = (): boolean => permissionStore.hasPermission(ResourceType.Department, Action.Update);
 
@@ -51,15 +53,20 @@ export function useDepartmentEditAccess(): IUseDepartmentEditAccess {
       scopesUnavailable.value = false;
     } catch {
       scopesUnavailable.value = true;
+    } finally {
+      scopesLoaded.value = true;
     }
   }
 
+  const loadingEditAccess = computed(() => hasUpdatePermission() && !scopesLoaded.value);
+
   // Without scopes, fall back to the global permission: the backend still rejects an edit out of scope.
+  // Callers that act on the answer before the scopes arrive should wait for loadingEditAccess.
   function canEditDepartment(department: IDepartmentScope): boolean {
     if (!hasUpdatePermission()) return false;
-    if (scopesUnavailable.value) return true;
+    if (!scopesLoaded.value || scopesUnavailable.value) return true;
     return isDepartmentInScopes(updateScopes.value, department, authStore.currentUser.tenantId);
   }
 
-  return { loadEditAccess, canEditDepartment };
+  return { loadingEditAccess, loadEditAccess, canEditDepartment };
 }

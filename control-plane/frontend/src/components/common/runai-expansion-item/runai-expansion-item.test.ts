@@ -27,6 +27,7 @@ describe("runai-expansion-item", () => {
 
       expect(cmp.findComponent(RunaiViewOnlyBadge).exists()).toBe(true);
       expect(cmp.find(".runai-expansion-header").text()).toContain("View only");
+      expect(cmp.find(".runai-expansion-header").text()).toContain("You can only view this page");
     });
 
     it.each([

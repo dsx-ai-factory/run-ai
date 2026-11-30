@@ -60,6 +60,18 @@ describe("useDepartmentEditAccess", () => {
     expect(canEditDepartment({ id: "5", clusterId: "cluster-a" })).toBe(false);
   });
 
+  it("reports loading and keeps the global permission until the scopes arrive", async () => {
+    const { loadingEditAccess, loadEditAccess, canEditDepartment } = useDepartmentEditAccess();
+
+    expect(loadingEditAccess.value).toBe(true);
+    expect(canEditDepartment({ id: "5", clusterId: "cluster-a" })).toBe(true);
+
+    await loadEditAccess();
+
+    expect(loadingEditAccess.value).toBe(false);
+    expect(canEditDepartment({ id: "5", clusterId: "cluster-a" })).toBe(false);
+  });
+
   it("denies every department and skips the scopes request without Department update", async () => {
     canUpdate = false;
     const { loadEditAccess, canEditDepartment } = useDepartmentEditAccess();

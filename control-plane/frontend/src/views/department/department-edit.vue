@@ -100,7 +100,11 @@ const isViewOnly = computed(
     !!department.value &&
     !canEditDepartment({ id: departmentId.value, clusterId: department.value.clusterId }),
 );
-provide(VIEW_ONLY_SECTIONS_KEY, isViewOnly);
+// Only the V3 form leaves the access rules step out, so the V2 form must not get the badge.
+provide(
+  VIEW_ONLY_SECTIONS_KEY,
+  computed(() => ENABLE_ORG_UNIT_FORMS_V3 && isViewOnly.value),
+);
 
 // Methods
 const initClusterId = (): void => {

@@ -6,7 +6,7 @@
 import type { InjectionKey, Ref } from "vue";
 import RunaiViewOnlyBadge from "./runai-view-only-badge.vue";
 
-// Provided by a form to mark every section header inside it as view-only.
+// RunaiExpansionItem reads it to show the badge in its header.
 export const VIEW_ONLY_SECTIONS_KEY: InjectionKey<Ref<boolean>> = Symbol("view-only-sections");
 
 export { RunaiViewOnlyBadge };
