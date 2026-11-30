@@ -29,6 +29,22 @@ import (
 // InferenceEndpoint exists but its Ready condition is not yet true.
 const InferenceEndpointNotReadyReason = "InferenceEndpointNotReady"
 
+// InferenceEndpointReady reasons for a routing problem the user can act on or
+// pass to the administrator.
+const (
+	// RoutingComponentFailedReason: the EPP stopped serving after the endpoint was
+	// ready. The InferencePool fails closed, so the workload serves no requests.
+	RoutingComponentFailedReason = "RoutingComponentFailed"
+	// GatewayNotReadyReason: the Gateway has not accepted the endpoint's route.
+	GatewayNotReadyReason = "GatewayNotReady"
+)
+
+// InferenceEndpoint Ready reasons, as set by the inference endpoint controller.
+const (
+	inferenceEndpointReasonEppNotAvailable  = "EppNotAvailable"
+	inferenceEndpointReasonRouteNotAccepted = "RouteNotAccepted"
+)
+
 var errMultipleInferenceEndpoints = errors.New("at most one endpoint may set externalAccess.inference")
 
 // inferenceEndpointAvailable reports whether the InferenceEndpoint API is
@@ -524,10 +540,28 @@ func (p *Plugin) probeInferenceEndpoint(
 	if ready == nil || observed.ObservedGeneration != live.GetGeneration() || ready.ObservedGeneration != live.GetGeneration() {
 		return set(dromosv1alpha1.PluginPhaseInitializing, metav1.ConditionFalse, "Pending", "waiting for current InferenceEndpoint generation")
 	}
-	if ready.Status == metav1.ConditionTrue {
+	switch {
+	case ready.Status == metav1.ConditionTrue:
 		return set(dromosv1alpha1.PluginPhaseReady, metav1.ConditionTrue, "Ready", ready.Message)
+	case ready.Reason == inferenceEndpointReasonEppNotAvailable && inferenceEndpointWasServing(runner):
+		// A starting EPP is not a failure; one that stops serving is.
+		return set(dromosv1alpha1.PluginPhaseFailed, metav1.ConditionFalse, RoutingComponentFailedReason,
+			"Load-aware routing component failed: "+ready.Message)
+	case ready.Reason == inferenceEndpointReasonRouteNotAccepted:
+		return set(dromosv1alpha1.PluginPhaseInitializing, metav1.ConditionFalse, GatewayNotReadyReason,
+			"Load-aware routing is not active: the inference gateway is not ready. "+ready.Message)
 	}
 	return set(dromosv1alpha1.PluginPhaseInitializing, metav1.ConditionFalse, "EndpointNotReady", ready.Message)
+}
+
+// inferenceEndpointWasServing reports whether the runner's InferenceEndpoint was
+// ready, or had already failed, at the last status update.
+func inferenceEndpointWasServing(runner *dromosv1alpha1.WorkloadRunner) bool {
+	if runner == nil || runner.Status.Plugins[PluginName] == nil {
+		return false
+	}
+	previous := meta.FindStatusCondition(runner.Status.Plugins[PluginName].Conditions, endpoints.InferenceEndpointReadyCondition)
+	return previous != nil && (previous.Status == metav1.ConditionTrue || previous.Reason == RoutingComponentFailedReason)
 }
 
 // inferenceExternalAccessProbe reports the InferenceEndpoint in place of the
