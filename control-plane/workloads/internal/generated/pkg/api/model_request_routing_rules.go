@@ -28,6 +28,11 @@ type RequestRoutingRules struct {
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
 
 	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
+	//Profile *RequestRoutingProfileRules `json:"profile,omitempty"`
+	Profile *RequestRoutingProfileRules `json:"profile,omitempty" gorm:"serializer:json; type:jsonb;"`
+	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
+
+	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
 	//ModelServer *RequestRoutingModelServerRules `json:"modelServer,omitempty"`
 	ModelServer *RequestRoutingModelServerRules `json:"modelServer,omitempty" gorm:"serializer:json; type:jsonb;"`
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
@@ -37,6 +42,11 @@ type RequestRoutingRules struct {
 func AssertRequestRoutingRulesRequired(obj RequestRoutingRules) error {
 	if obj.Enabled != nil {
 		if err := AssertBooleanRulesRequired(*obj.Enabled); err != nil {
+			return err
+		}
+	}
+	if obj.Profile != nil {
+		if err := AssertRequestRoutingProfileRulesRequired(*obj.Profile); err != nil {
 			return err
 		}
 	}
@@ -57,6 +67,16 @@ func AssertRequestRoutingRulesConstraints(obj RequestRoutingRules) error {
 	//////////////////////// RUNAI END //////////////////////////
 	if obj.Enabled != nil {
 		if err := AssertBooleanRulesConstraints(*obj.Enabled); err != nil {
+			return err
+		}
+	}
+	//////////////////////// RUNAI START (18.2) //////////////////////////
+	//////////////////////// RUNAI END //////////////////////////
+	//////////////////////// RUNAI START (2.1) //////////////////////////
+
+	//////////////////////// RUNAI END //////////////////////////
+	if obj.Profile != nil {
+		if err := AssertRequestRoutingProfileRulesConstraints(*obj.Profile); err != nil {
 			return err
 		}
 	}

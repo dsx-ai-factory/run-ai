@@ -5,6 +5,7 @@
 Name | Type | Description | Notes
 ------------ | ------------- | ------------- | -------------
 **Enabled** | Pointer to [**NullableBooleanRules**](BooleanRules.md) |  | [optional] 
+**Profile** | Pointer to [**NullableRequestRoutingProfileRules**](RequestRoutingProfileRules.md) |  | [optional] 
 **ModelServer** | Pointer to [**NullableRequestRoutingModelServerRules**](RequestRoutingModelServerRules.md) |  | [optional] 
 
 ## Methods
@@ -61,6 +62,41 @@ HasEnabled returns a boolean if a field has been set.
 `func (o *RequestRoutingRules) UnsetEnabled()`
 
 UnsetEnabled ensures that no value is present for Enabled, not even an explicit nil
+### GetProfile
+
+`func (o *RequestRoutingRules) GetProfile() RequestRoutingProfileRules`
+
+GetProfile returns the Profile field if non-nil, zero value otherwise.
+
+### GetProfileOk
+
+`func (o *RequestRoutingRules) GetProfileOk() (*RequestRoutingProfileRules, bool)`
+
+GetProfileOk returns a tuple with the Profile field if it's non-nil, zero value otherwise
+and a boolean to check if the value has been set.
+
+### SetProfile
+
+`func (o *RequestRoutingRules) SetProfile(v RequestRoutingProfileRules)`
+
+SetProfile sets Profile field to given value.
+
+### HasProfile
+
+`func (o *RequestRoutingRules) HasProfile() bool`
+
+HasProfile returns a boolean if a field has been set.
+
+### SetProfileNil
+
+`func (o *RequestRoutingRules) SetProfileNil(b bool)`
+
+ SetProfileNil sets the value for Profile to be an explicit nil
+
+### UnsetProfile
+`func (o *RequestRoutingRules) UnsetProfile()`
+
+UnsetProfile ensures that no value is present for Profile, not even an explicit nil
 ### GetModelServer
 
 `func (o *RequestRoutingRules) GetModelServer() RequestRoutingModelServerRules`

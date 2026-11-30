@@ -163,6 +163,8 @@ Class | Method | HTTP request | Description
  - [RequestInfo](docs/RequestInfo.md)
  - [RequestRouting](docs/RequestRouting.md)
  - [RequestRoutingModelServer](docs/RequestRoutingModelServer.md)
+ - [RequestRoutingProfile](docs/RequestRoutingProfile.md)
+ - [RequestRoutingWeights](docs/RequestRoutingWeights.md)
  - [ResponseInfo](docs/ResponseInfo.md)
  - [RunState](docs/RunState.md)
  - [ServicePort](docs/ServicePort.md)

@@ -9,6 +9,8 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net/http"
+	"reflect"
 
 	clustersapi "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/client/generated"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-and-policies/composer"
@@ -26,7 +28,9 @@ const (
 	loadAwareRoutingUnavailableMessage          = "load-aware routing is not available on this cluster"
 	inferenceRoutingNetworkingOnlyUpdateMessage = "the networking of a workload with load-aware routing can change only through a workload update"
 	inferenceRoutingFixedAtCreationMessage      = "requestRouting settings can only be set when the workload is created"
-	requestRoutingRequiresEnabledMessage        = "modelServer requires requestRouting.enabled: true"
+	requestRoutingRequiresEnabledMessage        = "profile, weights and modelServer require requestRouting.enabled: true"
+	requestRoutingWeightsNeedCustomMessage      = "weights can only be used with profile: custom"
+	requestRoutingCustomNeedsWeightsMessage     = "profile custom needs weights with at least one weight above 0"
 	inferenceRoutingUnsupportedWorkloadMessage  = "load-aware routing is supported only for distributed inference and NIM service workloads"
 )
 
@@ -54,8 +58,39 @@ func inferenceRoutingAdapterFor(trustedConvertedFromNative, trustedNIMService bo
 	return inferenceRoutingUnsupported
 }
 
-// eppModelServerKey is the InferenceEndpoint spec.epp field that names the engine.
-const eppModelServerKey = "modelServer"
+// InferenceEndpoint spec.epp fields that the routing settings fill.
+const (
+	eppModelServerKey = "modelServer"
+	eppSchedulingKey  = "scheduling"
+	eppScorersKey     = "scorers"
+)
+
+// eppScorer is one entry of the InferenceEndpoint spec.epp.scheduling.scorers.
+type eppScorer struct {
+	Type   string `json:"type"`
+	Weight int32  `json:"weight"`
+}
+
+// InferenceEndpoint scorer types.
+const (
+	scorerQueue       = "queue"
+	scorerKVCache     = "kvCache"
+	scorerPrefixCache = "prefixCache"
+)
+
+// profileScorers are the weights of the fixed profiles. They are placeholders
+// until the routing benchmark sets them. Users see only the profile name, so
+// the weights can change between releases without changing the API.
+var profileScorers = map[api.RequestRoutingProfile][]eppScorer{
+	api.REQUESTROUTINGPROFILE_BALANCED:       {{scorerQueue, 30}, {scorerKVCache, 20}, {scorerPrefixCache, 10}},
+	api.REQUESTROUTINGPROFILE_LEAST_LOADED:   {{scorerQueue, 1}, {scorerKVCache, 1}, {scorerPrefixCache, 0}},
+	api.REQUESTROUTINGPROFILE_CACHE_AFFINITY: {{scorerQueue, 1}, {scorerKVCache, 1}, {scorerPrefixCache, 3}},
+}
+
+// controllerDefaultScorers are the weights the inference endpoint controller
+// applies when an InferenceEndpoint has no scorers, as endpoints created before
+// the routing profiles have.
+var controllerDefaultScorers = []eppScorer{{scorerQueue, 30}, {scorerKVCache, 20}, {scorerPrefixCache, 10}}
 
 // inferenceRoutingOptedIn reports whether the workload spec selects the inference
 // endpoint path.
@@ -67,13 +102,60 @@ func requestRoutingEnabled(requestRouting *api.RequestRouting) bool {
 	return requestRouting != nil && convutils.Deref(requestRouting.Enabled, false)
 }
 
-// validateRequestRouting rejects settings that only apply when routing is on,
-// so they are never silently ignored.
+// validateRequestRouting rejects settings that do not apply, so they are never
+// silently ignored. The schema enforces the enums and the weight range.
 func validateRequestRouting(requestRouting *api.RequestRouting) *api.SubmissionErrorV2 {
-	if requestRouting != nil && !requestRoutingEnabled(requestRouting) && requestRouting.ModelServer != nil {
-		return NewConfigurationError(requestRoutingRequiresEnabledMessage)
+	if requestRouting == nil {
+		return nil
+	}
+	if !requestRoutingEnabled(requestRouting) {
+		if requestRouting.Profile != nil || requestRouting.Weights != nil || requestRouting.ModelServer != nil {
+			return NewConfigurationError(requestRoutingRequiresEnabledMessage)
+		}
+		return nil
+	}
+	custom := effectiveProfile(requestRouting.Profile) == api.REQUESTROUTINGPROFILE_CUSTOM
+	if !custom && requestRouting.Weights != nil {
+		return NewConfigurationError(requestRoutingWeightsNeedCustomMessage)
+	}
+	if custom && !anyWeightAboveZero(requestRouting.Weights) {
+		return NewConfigurationError(requestRoutingCustomNeedsWeightsMessage)
 	}
 	return nil
+}
+
+func anyWeightAboveZero(weights *api.RequestRoutingWeights) bool {
+	if weights == nil {
+		return false
+	}
+	for _, weight := range []*int32{weights.Queue, weights.KvCache, weights.PrefixCache} {
+		if convutils.Deref(weight, 0) > 0 {
+			return true
+		}
+	}
+	return false
+}
+
+// effectiveProfile applies the balanced default.
+func effectiveProfile(profile *api.RequestRoutingProfile) api.RequestRoutingProfile {
+	if profile == nil {
+		return api.REQUESTROUTINGPROFILE_BALANCED
+	}
+	return *profile
+}
+
+// requestRoutingScorers returns the InferenceEndpoint scorers for a validated block.
+func requestRoutingScorers(requestRouting *api.RequestRouting) []eppScorer {
+	profile := effectiveProfile(requestRouting.Profile)
+	if profile != api.REQUESTROUTINGPROFILE_CUSTOM {
+		return profileScorers[profile]
+	}
+	weights := requestRouting.Weights
+	return []eppScorer{
+		{scorerQueue, convutils.Deref(weights.Queue, 0)},
+		{scorerKVCache, convutils.Deref(weights.KvCache, 0)},
+		{scorerPrefixCache, convutils.Deref(weights.PrefixCache, 0)},
+	}
 }
 
 // resolvedRequestRouting returns the block with its defaults filled in, so the
@@ -83,6 +165,7 @@ func resolvedRequestRouting(requestRouting *api.RequestRouting) *api.RequestRout
 		return nil
 	}
 	resolved := *requestRouting
+	resolved.Profile = convutils.Ref(effectiveProfile(requestRouting.Profile))
 	resolved.ModelServer = convutils.Ref(effectiveModelServer(requestRouting.ModelServer))
 	return &resolved
 }
@@ -197,17 +280,20 @@ func applyInferenceRouting(
 	if err != nil {
 		return NewConfigurationError(fmt.Sprintf("load-aware routing: %v", err))
 	}
-	setEppModelServer(inference, routing)
+	setEppRouting(inference, routing)
 	endpoint.ExternalAccess.Inference = inference
 	return nil
 }
 
-// setEppModelServer names the engine on the InferenceEndpoint. vllm is the
-// endpoint picker default, so it is left out and the endpoint stays as before.
-func setEppModelServer(inference *api.ExternalAccessInference, routing *api.WorkloadV2ConfigurationInferenceRouting) {
+// setEppRouting writes the routing settings onto the InferenceEndpoint: the
+// profile's scorers, and the engine unless it is the endpoint picker default vllm.
+// The scorers are resolved here, at creation, so a later change of the profile
+// weights does not change running workloads.
+func setEppRouting(inference *api.ExternalAccessInference, routing *api.WorkloadV2ConfigurationInferenceRouting) {
 	if routing == nil || routing.RequestRouting == nil {
 		return
 	}
+	inference.Epp[eppSchedulingKey] = map[string]interface{}{eppScorersKey: requestRoutingScorers(routing.RequestRouting)}
 	if modelServer := effectiveModelServer(routing.RequestRouting.ModelServer); modelServer != api.REQUESTROUTINGMODELSERVER_VLLM {
 		inference.Epp[eppModelServerKey] = string(modelServer)
 	}
@@ -222,10 +308,37 @@ func validateInferenceRoutingUnchanged(existing *models.WorkloadConfiguration, r
 	if (existingInference != nil) != inferenceRoutingOptedIn(routing) {
 		return NewConfigurationError(inferenceRoutingFixedAtCreationMessage)
 	}
-	if existingInference != nil && existingModelServer(existingInference) != effectiveModelServer(routing.RequestRouting.ModelServer) {
+	if existingInference == nil {
+		return nil
+	}
+	if existingModelServer(existingInference) != effectiveModelServer(routing.RequestRouting.ModelServer) {
+		return NewConfigurationError(inferenceRoutingFixedAtCreationMessage)
+	}
+	scorers, err := existingScorers(existingInference)
+	if err != nil {
+		return NewSubmissionError(http.StatusInternalServerError, "read the stored load-aware routing scorers", err)
+	}
+	if !reflect.DeepEqual(scorers, requestRoutingScorers(routing.RequestRouting)) {
 		return NewConfigurationError(inferenceRoutingFixedAtCreationMessage)
 	}
 	return nil
+}
+
+// existingScorers reads the scorers that the workload was created with.
+func existingScorers(inference *api.ExternalAccessInference) ([]eppScorer, error) {
+	scheduling, ok := inference.Epp[eppSchedulingKey].(map[string]interface{})
+	if !ok || scheduling[eppScorersKey] == nil {
+		return controllerDefaultScorers, nil
+	}
+	raw, err := json.Marshal(scheduling[eppScorersKey])
+	if err != nil {
+		return nil, fmt.Errorf("encode scorers: %w", err)
+	}
+	var scorers []eppScorer
+	if err := json.Unmarshal(raw, &scorers); err != nil {
+		return nil, fmt.Errorf("decode scorers: %w", err)
+	}
+	return scorers, nil
 }
 
 // existingModelServer reads the engine that the workload was created with.

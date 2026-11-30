@@ -504,7 +504,7 @@ var _ = Describe("WorkloadsV2Impl", func() {
 				Expect(*endpoints).To(HaveLen(1))
 				raw, err := json.Marshal((*endpoints)[0].ExternalAccess.Inference)
 				Expect(err).NotTo(HaveOccurred())
-				Expect(raw).To(MatchJSON(`{"epp":{"profile":"gie-v1.5"}}`))
+				Expect(raw).To(MatchJSON(`{"epp":{"profile":"gie-v1.5","scheduling":{"scorers":[{"type":"queue","weight":30},{"type":"kvCache","weight":20},{"type":"prefixCache","weight":10}]}}}`))
 			})
 
 			It("rejects an opt-in on a cluster without the integration", func() {
@@ -566,7 +566,7 @@ var _ = Describe("WorkloadsV2Impl", func() {
 			})
 
 			Context("update", func() {
-				const optedInBlock = `{"epp":{"profile":"gie-v1.5"}}`
+				const optedInBlock = `{"epp":{"profile":"gie-v1.5","scheduling":{"scorers":[{"type":"queue","weight":30},{"type":"kvCache","weight":20},{"type":"prefixCache","weight":10}]}}}`
 				var id string
 
 				clusterInferenceBlock := func() *api.ExternalAccessInference {

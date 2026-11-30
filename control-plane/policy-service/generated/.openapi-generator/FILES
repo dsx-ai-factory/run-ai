@@ -374,7 +374,12 @@ pkg/api/model_request_routing_model_server.go
 pkg/api/model_request_routing_model_server_options.go
 pkg/api/model_request_routing_model_server_options_options_inner.go
 pkg/api/model_request_routing_model_server_rules.go
+pkg/api/model_request_routing_profile.go
+pkg/api/model_request_routing_profile_options.go
+pkg/api/model_request_routing_profile_options_options_inner.go
+pkg/api/model_request_routing_profile_rules.go
 pkg/api/model_request_routing_rules.go
+pkg/api/model_request_routing_weights.go
 pkg/api/model_restart_policy.go
 pkg/api/model_restart_policy_options.go
 pkg/api/model_restart_policy_options_options_inner.go

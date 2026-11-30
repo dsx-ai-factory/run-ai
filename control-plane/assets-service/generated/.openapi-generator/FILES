@@ -323,6 +323,8 @@ pkg/api/model_repository_tags.go
 pkg/api/model_request_info.go
 pkg/api/model_request_routing.go
 pkg/api/model_request_routing_model_server.go
+pkg/api/model_request_routing_profile.go
+pkg/api/model_request_routing_weights.go
 pkg/api/model_resource_claim_template_workload.go
 pkg/api/model_resource_claim_template_workload_pod.go
 pkg/api/model_resource_claim_template_workloads_response.go

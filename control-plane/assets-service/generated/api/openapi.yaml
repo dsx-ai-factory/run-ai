@@ -31580,6 +31580,50 @@ components:
             if the number of workers is greater than 0.
           nullable: true
           type: object
+    RequestRoutingProfile:
+      description: |
+        How load-aware routing picks a replica for each request. Requires enabled to be true.
+
+        Possible values:
+        - `balanced`: Balances replica load and reuse of cached prompts. Good default for chat and assistants. (Default)
+        - `leastLoaded`: Sends each request to the least busy replica. For traffic with little prompt reuse.
+        - `cacheAffinity`: Keeps requests that share a prompt beginning on the same replica, unless it is overloaded. For long system prompts, RAG and multi-turn chat.
+        - `custom`: Set the weights yourself. For experts with measured traffic.
+      enum:
+      - balanced
+      - leastLoaded
+      - cacheAffinity
+      - custom
+      nullable: true
+      type: string
+    RequestRoutingWeights:
+      description: "The relative weight of each routing signal, used only with the\
+        \ custom profile. Only the ratios matter; 0 turns a signal off. At least one\
+        \ weight must be above 0."
+      nullable: true
+      properties:
+        queue:
+          description: Prefer replicas with fewer queued requests.
+          format: int32
+          maximum: 100
+          minimum: 0
+          nullable: true
+          type: integer
+        kvCache:
+          description: Prefer replicas with more free KV cache.
+          format: int32
+          maximum: 100
+          minimum: 0
+          nullable: true
+          type: integer
+        prefixCache:
+          description: Prefer replicas that already hold the beginning of the prompt.
+          format: int32
+          maximum: 100
+          minimum: 0
+          nullable: true
+          type: integer
+      type: object
     RequestRoutingModelServer:
       description: |
         The engine that serves the model, so that load-aware routing reads its metrics. Requires enabled to be true.
@@ -31605,6 +31649,10 @@ components:
           description: Turns load-aware routing on.
           nullable: true
           type: boolean
+        profile:
+          $ref: '#/components/schemas/RequestRoutingProfile'
+        weights:
+          $ref: '#/components/schemas/RequestRoutingWeights'
         modelServer:
           $ref: '#/components/schemas/RequestRoutingModelServer'
       type: object

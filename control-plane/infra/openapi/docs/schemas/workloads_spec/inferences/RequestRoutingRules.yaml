@@ -1,6 +1,8 @@
 properties:
   enabled:
     $ref: "../../policy_rules/BooleanRules.yaml"
+  profile:
+    $ref: "./RequestRoutingProfileRules.yaml"
   modelServer:
     $ref: "./RequestRoutingModelServerRules.yaml"
 nullable: true

@@ -78,6 +78,8 @@ pkg/api/model_pvc_volume_mode.go
 pkg/api/model_request_info.go
 pkg/api/model_request_routing.go
 pkg/api/model_request_routing_model_server.go
+pkg/api/model_request_routing_profile.go
+pkg/api/model_request_routing_weights.go
 pkg/api/model_response_info.go
 pkg/api/model_run_state.go
 pkg/api/model_service_port.go

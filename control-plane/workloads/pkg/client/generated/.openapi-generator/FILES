@@ -440,7 +440,12 @@ docs/RequestRoutingModelServer.md
 docs/RequestRoutingModelServerOptions.md
 docs/RequestRoutingModelServerOptionsOptionsInner.md
 docs/RequestRoutingModelServerRules.md
+docs/RequestRoutingProfile.md
+docs/RequestRoutingProfileOptions.md
+docs/RequestRoutingProfileOptionsOptionsInner.md
+docs/RequestRoutingProfileRules.md
 docs/RequestRoutingRules.md
+docs/RequestRoutingWeights.md
 docs/RequestedPods.md
 docs/ResourceClaimTemplateRef.md
 docs/ResourceClaimTemplateWorkload.md
@@ -1088,7 +1093,12 @@ model_request_routing_model_server.go
 model_request_routing_model_server_options.go
 model_request_routing_model_server_options_options_inner.go
 model_request_routing_model_server_rules.go
+model_request_routing_profile.go
+model_request_routing_profile_options.go
+model_request_routing_profile_options_options_inner.go
+model_request_routing_profile_rules.go
 model_request_routing_rules.go
+model_request_routing_weights.go
 model_requested_pods.go
 model_resource_claim_template_ref.go
 model_resource_claim_template_workload.go

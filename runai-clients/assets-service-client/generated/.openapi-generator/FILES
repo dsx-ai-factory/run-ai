@@ -315,6 +315,8 @@ docs/RepositoryTags.md
 docs/RequestInfo.md
 docs/RequestRouting.md
 docs/RequestRoutingModelServer.md
+docs/RequestRoutingProfile.md
+docs/RequestRoutingWeights.md
 docs/ResourceClaimTemplateWorkload.md
 docs/ResourceClaimTemplateWorkloadPod.md
 docs/ResourceClaimTemplateWorkloadsResponse.md
@@ -665,6 +667,8 @@ model_repository_tags.go
 model_request_info.go
 model_request_routing.go
 model_request_routing_model_server.go
+model_request_routing_profile.go
+model_request_routing_weights.go
 model_resource_claim_template_workload.go
 model_resource_claim_template_workload_pod.go
 model_resource_claim_template_workloads_response.go

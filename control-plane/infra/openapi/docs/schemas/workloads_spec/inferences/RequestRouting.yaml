@@ -10,5 +10,9 @@ properties:
     type: boolean
     default: false
     nullable: true
+  profile:
+    $ref: "./RequestRoutingProfile.yaml"
+  weights:
+    $ref: "./RequestRoutingWeights.yaml"
   modelServer:
     $ref: "./RequestRoutingModelServer.yaml"

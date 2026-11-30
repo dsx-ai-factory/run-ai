@@ -23,6 +23,7 @@ var _ MappedNullable = &RequestRoutingRules{}
 // RequestRoutingRules struct for RequestRoutingRules
 type RequestRoutingRules struct {
 	Enabled     NullableBooleanRules                   `json:"enabled,omitempty"`
+	Profile     NullableRequestRoutingProfileRules     `json:"profile,omitempty"`
 	ModelServer NullableRequestRoutingModelServerRules `json:"modelServer,omitempty"`
 }
 
@@ -86,6 +87,49 @@ func (o *RequestRoutingRules) UnsetEnabled() {
 	o.Enabled.Unset()
 }
 
+// GetProfile returns the Profile field value if set, zero value otherwise (both if not set or set to explicit null).
+func (o *RequestRoutingRules) GetProfile() RequestRoutingProfileRules {
+	if o == nil || IsNil(o.Profile.Get()) {
+		var ret RequestRoutingProfileRules
+		return ret
+	}
+	return *o.Profile.Get()
+}
+
+// GetProfileOk returns a tuple with the Profile field value if set, nil otherwise
+// and a boolean to check if the value has been set.
+// NOTE: If the value is an explicit nil, `nil, true` will be returned
+func (o *RequestRoutingRules) GetProfileOk() (*RequestRoutingProfileRules, bool) {
+	if o == nil {
+		return nil, false
+	}
+	return o.Profile.Get(), o.Profile.IsSet()
+}
+
+// HasProfile returns a boolean if a field has been set.
+func (o *RequestRoutingRules) HasProfile() bool {
+	if o != nil && o.Profile.IsSet() {
+		return true
+	}
+
+	return false
+}
+
+// SetProfile gets a reference to the given NullableRequestRoutingProfileRules and assigns it to the Profile field.
+func (o *RequestRoutingRules) SetProfile(v RequestRoutingProfileRules) {
+	o.Profile.Set(&v)
+}
+
+// SetProfileNil sets the value for Profile to be an explicit nil
+func (o *RequestRoutingRules) SetProfileNil() {
+	o.Profile.Set(nil)
+}
+
+// UnsetProfile ensures that no value is present for Profile, not even an explicit nil
+func (o *RequestRoutingRules) UnsetProfile() {
+	o.Profile.Unset()
+}
+
 // GetModelServer returns the ModelServer field value if set, zero value otherwise (both if not set or set to explicit null).
 func (o *RequestRoutingRules) GetModelServer() RequestRoutingModelServerRules {
 	if o == nil || IsNil(o.ModelServer.Get()) {
@@ -141,6 +185,9 @@ func (o RequestRoutingRules) ToMap() (map[string]interface{}, error) {
 	toSerialize := map[string]interface{}{}
 	if o.Enabled.IsSet() {
 		toSerialize["enabled"] = o.Enabled.Get()
+	}
+	if o.Profile.IsSet() {
+		toSerialize["profile"] = o.Profile.Get()
 	}
 	if o.ModelServer.IsSet() {
 		toSerialize["modelServer"] = o.ModelServer.Get()

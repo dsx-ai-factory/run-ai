@@ -24,7 +24,7 @@ import (
 
 const (
 	loadAwareRoutingUnavailableMessage   = "load-aware routing is not available on this cluster"
-	requestRoutingRequiresEnabledMessage = "modelServer requires requestRouting.enabled: true"
+	requestRoutingRequiresEnabledMessage = "profile, weights and modelServer require requestRouting.enabled: true"
 )
 
 // AnyWorkloadSubmitterDinf handles submission decisions for Distributed Inference workloads (LeaderWorkerSet).
@@ -90,7 +90,9 @@ func (s *AnyWorkloadSubmitterDinf) Create(ctx context.Context, wc *workloadConte
 	if metadataErr := composeDinfConnectionMetadata(ctx, wc, spec); metadataErr != nil {
 		return nil, metadataErr
 	}
-	setDinfInferenceRouting(spec, &target.Config)
+	if routingErr := setDinfInferenceRouting(spec, &target.Config); routingErr != nil {
+		return nil, routingErr
+	}
 
 	return &Submission{
 		Request: workloadMgrApi.WorkloadV2CreateRequest{
@@ -225,7 +227,9 @@ func (s *AnyWorkloadSubmitterDinf) Update(ctx context.Context, wc *workloadConte
 	// The update replaces the whole configuration, so it must carry the routing
 	// again; workloads-manager rejects an update whose opt-in differs from the
 	// one the workload was created with.
-	setDinfInferenceRouting(spec, &target.Config)
+	if routingErr := setDinfInferenceRouting(spec, &target.Config); routingErr != nil {
+		return nil, routingErr
+	}
 
 	return &Update{
 		Request: workloadMgrApi.WorkloadV2UpdateRequest{
@@ -259,10 +263,13 @@ func resolveDinfRequestRouting(spec *workloadsApi.SupersetSpec) *workloadsApi.Su
 		return nil
 	}
 	if !convutils.Deref(requestRouting.Enabled.Get(), false) {
-		if requestRouting.ModelServer.Get() != nil {
+		if requestRouting.Profile.Get() != nil || requestRouting.Weights.Get() != nil || requestRouting.ModelServer.Get() != nil {
 			return workloadsApi.NewSubmissionErrorV2(http.StatusBadRequest, requestRoutingRequiresEnabledMessage)
 		}
 		return nil
+	}
+	if requestRouting.Profile.Get() == nil {
+		requestRouting.SetProfile(workloadsApi.REQUESTROUTINGPROFILE_BALANCED)
 	}
 	if requestRouting.ModelServer.Get() == nil {
 		requestRouting.SetModelServer(workloadsApi.REQUESTROUTINGMODELSERVER_VLLM)
@@ -272,28 +279,31 @@ func resolveDinfRequestRouting(spec *workloadsApi.SupersetSpec) *workloadsApi.Su
 
 // setDinfInferenceRouting sets the inferenceRouting carrier on the request
 // configuration when the workload opts in.
-func setDinfInferenceRouting(spec *workloadsApi.DistributedInferenceSpecSpec, configuration *workloadMgrApi.WorkloadV2Configuration) {
-	if routing := dinfInferenceRouting(spec); routing != nil {
+func setDinfInferenceRouting(spec *workloadsApi.DistributedInferenceSpecSpec, configuration *workloadMgrApi.WorkloadV2Configuration) *workloadsApi.SubmissionErrorV2 {
+	routing, err := dinfInferenceRouting(spec)
+	if err != nil {
+		return workloadsApi.NewSubmissionErrorV2(http.StatusInternalServerError, fmt.Sprintf("failed to carry the load-aware routing settings: %v", err))
+	}
+	if routing != nil {
 		configuration.SetInferenceRouting(*routing)
 	}
+	return nil
 }
 
-// dinfInferenceRouting carries the policy-validated spec fields that workloads-manager
-// needs to build the InferenceEndpoint intent. It returns nil when the workload did
-// not opt in, so the request stays unchanged.
-func dinfInferenceRouting(spec *workloadsApi.DistributedInferenceSpecSpec) *workloadMgrApi.WorkloadV2ConfigurationInferenceRouting {
+// dinfInferenceRouting carries the policy-validated requestRouting block that
+// workloads-manager needs to build the InferenceEndpoint intent. It returns nil
+// when the workload did not opt in, so the request stays unchanged.
+func dinfInferenceRouting(spec *workloadsApi.DistributedInferenceSpecSpec) (*workloadMgrApi.WorkloadV2ConfigurationInferenceRouting, error) {
 	if !dinfLoadAwareRoutingRequested(spec) {
-		return nil
+		return nil, nil
 	}
-	source := spec.GetRequestRouting()
-	requestRouting := workloadMgrApi.RequestRouting{}
-	requestRouting.SetEnabled(true)
-	if modelServer := source.ModelServer.Get(); modelServer != nil {
-		requestRouting.SetModelServer(workloadMgrApi.RequestRoutingModelServer(*modelServer))
+	var requestRouting workloadMgrApi.RequestRouting
+	if err := convutils.CopySpecs(&requestRouting, spec.GetRequestRouting()); err != nil {
+		return nil, fmt.Errorf("copy requestRouting: %w", err)
 	}
 	routing := workloadMgrApi.NewWorkloadV2ConfigurationInferenceRouting()
 	routing.SetRequestRouting(requestRouting)
-	return routing
+	return routing, nil
 }
 
 func manifestName(manifest map[string]interface{}) (string, bool) {

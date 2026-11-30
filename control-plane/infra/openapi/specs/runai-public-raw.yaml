@@ -39299,6 +39299,61 @@ components:
             - $ref: '#/components/schemas/DistributedInferenceLeaderWorkerSpec1'
           nullable: true
           type: object
+    RequestRoutingProfile:
+      type: string
+      enum:
+        - balanced
+        - leastLoaded
+        - cacheAffinity
+        - custom
+      description: >
+        How load-aware routing picks a replica for each request. Requires
+        enabled to be true.
+
+
+        Possible values:
+
+        - `balanced`: Balances replica load and reuse of cached prompts. Good
+        default for chat and assistants. (Default)
+
+        - `leastLoaded`: Sends each request to the least busy replica. For
+        traffic with little prompt reuse.
+
+        - `cacheAffinity`: Keeps requests that share a prompt beginning on the
+        same replica, unless it is overloaded. For long system prompts, RAG and
+        multi-turn chat.
+
+        - `custom`: Set the weights yourself. For experts with measured traffic.
+      nullable: true
+    RequestRoutingWeights:
+      description: >-
+        The relative weight of each routing signal, used only with the custom
+        profile. Only the ratios matter; 0 turns a signal off. At least one
+        weight must be above 0.
+      type: object
+      nullable: true
+      properties:
+        queue:
+          description: Prefer replicas with fewer queued requests.
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 100
+          nullable: true
+        kvCache:
+          description: Prefer replicas with more free KV cache.
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 100
+          nullable: true
+        prefixCache:
+          description: Prefer replicas that already hold the beginning of the prompt.
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 100
+          nullable: true
     RequestRoutingModelServer:
       type: string
       enum:
@@ -39331,6 +39386,10 @@ components:
           type: boolean
           default: false
           nullable: true
+        profile:
+          $ref: '#/components/schemas/RequestRoutingProfile'
+        weights:
+          $ref: '#/components/schemas/RequestRoutingWeights'
         modelServer:
           $ref: '#/components/schemas/RequestRoutingModelServer'
     DistributedInferenceRestartPolicy:
@@ -42180,6 +42239,30 @@ components:
         - $ref: '#/components/schemas/PreemptibilityOptions'
       nullable: true
       type: object
+    RequestRoutingProfileOptions:
+      properties:
+        options:
+          type: array
+          items:
+            required:
+              - value
+            properties:
+              value:
+                $ref: '#/components/schemas/RequestRoutingProfile'
+              displayed:
+                description: Textual description of the value
+                type: string
+                nullable: true
+                pattern: .*
+          nullable: true
+      nullable: true
+      type: object
+    RequestRoutingProfileRules:
+      allOf:
+        - $ref: '#/components/schemas/StringRulesCommon'
+        - $ref: '#/components/schemas/RequestRoutingProfileOptions'
+      nullable: true
+      type: object
     RequestRoutingModelServerOptions:
       properties:
         options:
@@ -42208,6 +42291,8 @@ components:
       properties:
         enabled:
           $ref: '#/components/schemas/BooleanRules'
+        profile:
+          $ref: '#/components/schemas/RequestRoutingProfileRules'
         modelServer:
           $ref: '#/components/schemas/RequestRoutingModelServerRules'
       nullable: true

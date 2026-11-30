@@ -14898,6 +14898,18 @@ export interface RequestRouting {
     'enabled'?: boolean | null;
     /**
      * 
+     * @type {RequestRoutingProfile}
+     * @memberof RequestRouting
+     */
+    'profile'?: RequestRoutingProfile | null;
+    /**
+     * 
+     * @type {RequestRoutingWeights}
+     * @memberof RequestRouting
+     */
+    'weights'?: RequestRoutingWeights | null;
+    /**
+     * 
      * @type {RequestRoutingModelServer}
      * @memberof RequestRouting
      */
@@ -14987,6 +14999,91 @@ export interface RequestRoutingModelServerRules {
     'options'?: Array<RequestRoutingModelServerOptionsOptionsInner> | null;
 }
 /**
+ * How load-aware routing picks a replica for each request. Requires enabled to be true.  Possible values: - `balanced`: Balances replica load and reuse of cached prompts. Good default for chat and assistants. (Default) - `leastLoaded`: Sends each request to the least busy replica. For traffic with little prompt reuse. - `cacheAffinity`: Keeps requests that share a prompt beginning on the same replica, unless it is overloaded. For long system prompts, RAG and multi-turn chat. - `custom`: Set the weights yourself. For experts with measured traffic. 
+ * @export
+ * @enum {string}
+ */
+
+export const RequestRoutingProfile = {
+    Balanced: 'balanced',
+    LeastLoaded: 'leastLoaded',
+    CacheAffinity: 'cacheAffinity',
+    Custom: 'custom'
+} as const;
+
+export type RequestRoutingProfile = typeof RequestRoutingProfile[keyof typeof RequestRoutingProfile];
+
+
+/**
+ * 
+ * @export
+ * @interface RequestRoutingProfileOptions
+ */
+export interface RequestRoutingProfileOptions {
+    /**
+     * 
+     * @type {Array<RequestRoutingProfileOptionsOptionsInner>}
+     * @memberof RequestRoutingProfileOptions
+     */
+    'options'?: Array<RequestRoutingProfileOptionsOptionsInner> | null;
+}
+/**
+ * 
+ * @export
+ * @interface RequestRoutingProfileOptionsOptionsInner
+ */
+export interface RequestRoutingProfileOptionsOptionsInner {
+    /**
+     * 
+     * @type {RequestRoutingProfile}
+     * @memberof RequestRoutingProfileOptionsOptionsInner
+     */
+    'value': RequestRoutingProfile | null;
+    /**
+     * Textual description of the value
+     * @type {string}
+     * @memberof RequestRoutingProfileOptionsOptionsInner
+     */
+    'displayed'?: string | null;
+}
+/**
+ * 
+ * @export
+ * @interface RequestRoutingProfileRules
+ */
+export interface RequestRoutingProfileRules {
+    /**
+     * 
+     * @type {SourceOfRule}
+     * @memberof RequestRoutingProfileRules
+     */
+    'sourceOfRule'?: SourceOfRule | null;
+    /**
+     * Whether the field is mandatory, default to false.
+     * @type {boolean}
+     * @memberof RequestRoutingProfileRules
+     */
+    'required'?: boolean | null;
+    /**
+     * Whether the value of the field is editable, default to true
+     * @type {boolean}
+     * @memberof RequestRoutingProfileRules
+     */
+    'canEdit'?: boolean | null;
+    /**
+     * Blocks the field to prevent workloads from specifying any value for it.
+     * @type {boolean}
+     * @memberof RequestRoutingProfileRules
+     */
+    'blocked'?: boolean | null;
+    /**
+     * 
+     * @type {Array<RequestRoutingProfileOptionsOptionsInner>}
+     * @memberof RequestRoutingProfileRules
+     */
+    'options'?: Array<RequestRoutingProfileOptionsOptionsInner> | null;
+}
+/**
  * 
  * @export
  * @interface RequestRoutingRules
@@ -15000,10 +15097,41 @@ export interface RequestRoutingRules {
     'enabled'?: BooleanRules | null;
     /**
      * 
+     * @type {RequestRoutingProfileRules}
+     * @memberof RequestRoutingRules
+     */
+    'profile'?: RequestRoutingProfileRules | null;
+    /**
+     * 
      * @type {RequestRoutingModelServerRules}
      * @memberof RequestRoutingRules
      */
     'modelServer'?: RequestRoutingModelServerRules | null;
+}
+/**
+ * The relative weight of each routing signal, used only with the custom profile. Only the ratios matter; 0 turns a signal off. At least one weight must be above 0.
+ * @export
+ * @interface RequestRoutingWeights
+ */
+export interface RequestRoutingWeights {
+    /**
+     * Prefer replicas with fewer queued requests.
+     * @type {number}
+     * @memberof RequestRoutingWeights
+     */
+    'queue'?: number | null;
+    /**
+     * Prefer replicas with more free KV cache.
+     * @type {number}
+     * @memberof RequestRoutingWeights
+     */
+    'kvCache'?: number | null;
+    /**
+     * Prefer replicas that already hold the beginning of the prompt.
+     * @type {number}
+     * @memberof RequestRoutingWeights
+     */
+    'prefixCache'?: number | null;
 }
 /**
  * 

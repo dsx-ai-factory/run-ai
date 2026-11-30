@@ -585,7 +585,7 @@ var _ = Describe("NimServicesImpl", func() {
 			Expect(endpoint.ExternalAccess.Route).To(BeNil())
 			inference, err := json.Marshal(endpoint.ExternalAccess.Inference)
 			Expect(err).NotTo(HaveOccurred())
-			Expect(inference).To(MatchJSON(`{"epp": {"profile": "gie-v1.5"}}`))
+			Expect(inference).To(MatchJSON(`{"epp": {"profile": "gie-v1.5", "scheduling": {"scorers": [{"type": "queue", "weight": 30}, {"type": "kvCache", "weight": 20}, {"type": "prefixCache", "weight": 10}]}}}`))
 		})
 
 		It("keeps the networking of a public NIM that did not opt in", func() {
@@ -614,7 +614,7 @@ var _ = Describe("NimServicesImpl", func() {
 			Expect(*service.Authorization.AuthorizationType).To(Equal(api.AUTHORIZATIONTYPE_AUTHENTICATED_USERS))
 			inference, err := json.Marshal(endpoint.ExternalAccess.Inference)
 			Expect(err).NotTo(HaveOccurred())
-			Expect(inference).To(MatchJSON(`{"epp": {"profile": "gie-v1.5"}}`))
+			Expect(inference).To(MatchJSON(`{"epp": {"profile": "gie-v1.5", "scheduling": {"scorers": [{"type": "queue", "weight": 30}, {"type": "kvCache", "weight": 20}, {"type": "prefixCache", "weight": 10}]}}}`))
 		})
 
 		It("names the sglang engine on the inference endpoint and returns it on GET", func() {
@@ -625,12 +625,12 @@ var _ = Describe("NimServicesImpl", func() {
 
 			inference, err := json.Marshal(servingEndpoint(id).ExternalAccess.Inference)
 			Expect(err).NotTo(HaveOccurred())
-			Expect(inference).To(MatchJSON(`{"epp": {"profile": "gie-v1.5", "modelServer": "sglang"}}`))
+			Expect(inference).To(MatchJSON(`{"epp": {"profile": "gie-v1.5", "modelServer": "sglang", "scheduling": {"scorers": [{"type": "queue", "weight": 30}, {"type": "kvCache", "weight": 20}, {"type": "prefixCache", "weight": 10}]}}}`))
 
 			stored, getErr := nimServicesImpl.GetNimService(setContext(randoms.TenantIdStr, adminUser, []string{}), id)
 			Expect(getErr).To(BeNil())
 			Expect(stored.Spec.RequestRouting).To(Equal(&api.RequestRouting{
-				Enabled: convutils.Ref(true), ModelServer: convutils.Ref(api.REQUESTROUTINGMODELSERVER_SGLANG),
+				Enabled: convutils.Ref(true), Profile: convutils.Ref(api.REQUESTROUTINGPROFILE_BALANCED), ModelServer: convutils.Ref(api.REQUESTROUTINGMODELSERVER_SGLANG),
 			}))
 		})
 
@@ -641,8 +641,28 @@ var _ = Describe("NimServicesImpl", func() {
 			stored, getErr := nimServicesImpl.GetNimService(setContext(randoms.TenantIdStr, adminUser, []string{}), id)
 			Expect(getErr).To(BeNil())
 			Expect(stored.Spec.RequestRouting).To(Equal(&api.RequestRouting{
-				Enabled: convutils.Ref(true), ModelServer: convutils.Ref(api.REQUESTROUTINGMODELSERVER_VLLM),
+				Enabled: convutils.Ref(true), Profile: convutils.Ref(api.REQUESTROUTINGPROFILE_BALANCED), ModelServer: convutils.Ref(api.REQUESTROUTINGMODELSERVER_VLLM),
 			}))
+		})
+
+		It("writes custom weights onto the inference endpoint", func() {
+			setRoutingCluster(convutils.Ref(false))
+			spec := routedSpec()
+			spec.RequestRouting.Profile = convutils.Ref(api.REQUESTROUTINGPROFILE_CUSTOM)
+			spec.RequestRouting.Weights = &api.RequestRoutingWeights{Queue: convutils.Ref(int32(3)), KvCache: convutils.Ref(int32(2)), PrefixCache: convutils.Ref(int32(4))}
+			id, _ := createNimServiceForTest(router, randoms, createRequest("nim-custom", spec))
+
+			inference, err := json.Marshal(servingEndpoint(id).ExternalAccess.Inference)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(inference).To(MatchJSON(`{"epp": {"profile": "gie-v1.5", "scheduling": {"scorers": [{"type": "queue", "weight": 3}, {"type": "kvCache", "weight": 2}, {"type": "prefixCache", "weight": 4}]}}}`))
+		})
+
+		It("rejects weights with a fixed profile", func() {
+			setRoutingCluster(convutils.Ref(false))
+			spec := routedSpec()
+			spec.RequestRouting.Weights = &api.RequestRoutingWeights{Queue: convutils.Ref(int32(3))}
+			err := failToCreateNimServiceForTest(router, randoms, createRequest("nim-weights-balanced", spec), http.StatusBadRequest)
+			Expect(err.Message).To(Equal(requestRoutingWeightsNeedCustomMessage))
 		})
 
 		It("rejects modelServer when routing is not enabled", func() {
@@ -713,7 +733,9 @@ var _ = Describe("NimServicesImpl", func() {
 			endpoint := servingEndpoint(id)
 			Expect(*endpoint.Services).To(Equal([]api.NetworkingService{{Ref: &api.ServiceRef{Name: "nim-routed-update", Port: 8000}}}))
 			Expect(endpoint.ExternalAccess.Inference).NotTo(BeNil())
-			Expect(endpoint.ExternalAccess.Inference.Epp).To(Equal(map[string]interface{}{"profile": "gie-v1.5"}))
+			epp, err := json.Marshal(endpoint.ExternalAccess.Inference.Epp)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(epp).To(MatchJSON(`{"profile": "gie-v1.5", "scheduling": {"scorers": [{"type": "queue", "weight": 30}, {"type": "kvCache", "weight": 20}, {"type": "prefixCache", "weight": 10}]}}`))
 		})
 
 		DescribeTable("rejects an update that turns the routing on or off",

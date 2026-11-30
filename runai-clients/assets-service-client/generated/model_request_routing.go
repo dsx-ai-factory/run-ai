@@ -24,6 +24,8 @@ var _ MappedNullable = &RequestRouting{}
 type RequestRouting struct {
 	// Turns load-aware routing on.
 	Enabled     NullableBool                      `json:"enabled,omitempty"`
+	Profile     NullableRequestRoutingProfile     `json:"profile,omitempty"`
+	Weights     NullableRequestRoutingWeights     `json:"weights,omitempty"`
 	ModelServer NullableRequestRoutingModelServer `json:"modelServer,omitempty"`
 }
 
@@ -91,6 +93,92 @@ func (o *RequestRouting) UnsetEnabled() {
 	o.Enabled.Unset()
 }
 
+// GetProfile returns the Profile field value if set, zero value otherwise (both if not set or set to explicit null).
+func (o *RequestRouting) GetProfile() RequestRoutingProfile {
+	if o == nil || IsNil(o.Profile.Get()) {
+		var ret RequestRoutingProfile
+		return ret
+	}
+	return *o.Profile.Get()
+}
+
+// GetProfileOk returns a tuple with the Profile field value if set, nil otherwise
+// and a boolean to check if the value has been set.
+// NOTE: If the value is an explicit nil, `nil, true` will be returned
+func (o *RequestRouting) GetProfileOk() (*RequestRoutingProfile, bool) {
+	if o == nil {
+		return nil, false
+	}
+	return o.Profile.Get(), o.Profile.IsSet()
+}
+
+// HasProfile returns a boolean if a field has been set.
+func (o *RequestRouting) HasProfile() bool {
+	if o != nil && o.Profile.IsSet() {
+		return true
+	}
+
+	return false
+}
+
+// SetProfile gets a reference to the given NullableRequestRoutingProfile and assigns it to the Profile field.
+func (o *RequestRouting) SetProfile(v RequestRoutingProfile) {
+	o.Profile.Set(&v)
+}
+
+// SetProfileNil sets the value for Profile to be an explicit nil
+func (o *RequestRouting) SetProfileNil() {
+	o.Profile.Set(nil)
+}
+
+// UnsetProfile ensures that no value is present for Profile, not even an explicit nil
+func (o *RequestRouting) UnsetProfile() {
+	o.Profile.Unset()
+}
+
+// GetWeights returns the Weights field value if set, zero value otherwise (both if not set or set to explicit null).
+func (o *RequestRouting) GetWeights() RequestRoutingWeights {
+	if o == nil || IsNil(o.Weights.Get()) {
+		var ret RequestRoutingWeights
+		return ret
+	}
+	return *o.Weights.Get()
+}
+
+// GetWeightsOk returns a tuple with the Weights field value if set, nil otherwise
+// and a boolean to check if the value has been set.
+// NOTE: If the value is an explicit nil, `nil, true` will be returned
+func (o *RequestRouting) GetWeightsOk() (*RequestRoutingWeights, bool) {
+	if o == nil {
+		return nil, false
+	}
+	return o.Weights.Get(), o.Weights.IsSet()
+}
+
+// HasWeights returns a boolean if a field has been set.
+func (o *RequestRouting) HasWeights() bool {
+	if o != nil && o.Weights.IsSet() {
+		return true
+	}
+
+	return false
+}
+
+// SetWeights gets a reference to the given NullableRequestRoutingWeights and assigns it to the Weights field.
+func (o *RequestRouting) SetWeights(v RequestRoutingWeights) {
+	o.Weights.Set(&v)
+}
+
+// SetWeightsNil sets the value for Weights to be an explicit nil
+func (o *RequestRouting) SetWeightsNil() {
+	o.Weights.Set(nil)
+}
+
+// UnsetWeights ensures that no value is present for Weights, not even an explicit nil
+func (o *RequestRouting) UnsetWeights() {
+	o.Weights.Unset()
+}
+
 // GetModelServer returns the ModelServer field value if set, zero value otherwise (both if not set or set to explicit null).
 func (o *RequestRouting) GetModelServer() RequestRoutingModelServer {
 	if o == nil || IsNil(o.ModelServer.Get()) {
@@ -146,6 +234,12 @@ func (o RequestRouting) ToMap() (map[string]interface{}, error) {
 	toSerialize := map[string]interface{}{}
 	if o.Enabled.IsSet() {
 		toSerialize["enabled"] = o.Enabled.Get()
+	}
+	if o.Profile.IsSet() {
+		toSerialize["profile"] = o.Profile.Get()
+	}
+	if o.Weights.IsSet() {
+		toSerialize["weights"] = o.Weights.Get()
 	}
 	if o.ModelServer.IsSet() {
 		toSerialize["modelServer"] = o.ModelServer.Get()

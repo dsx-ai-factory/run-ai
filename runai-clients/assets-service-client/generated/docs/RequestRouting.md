@@ -5,6 +5,8 @@
 Name | Type | Description | Notes
 ------------ | ------------- | ------------- | -------------
 **Enabled** | Pointer to **NullableBool** | Turns load-aware routing on. | [optional] [default to false]
+**Profile** | Pointer to [**NullableRequestRoutingProfile**](RequestRoutingProfile.md) |  | [optional] 
+**Weights** | Pointer to [**NullableRequestRoutingWeights**](RequestRoutingWeights.md) |  | [optional] 
 **ModelServer** | Pointer to [**NullableRequestRoutingModelServer**](RequestRoutingModelServer.md) |  | [optional] 
 
 ## Methods
@@ -61,6 +63,76 @@ HasEnabled returns a boolean if a field has been set.
 `func (o *RequestRouting) UnsetEnabled()`
 
 UnsetEnabled ensures that no value is present for Enabled, not even an explicit nil
+### GetProfile
+
+`func (o *RequestRouting) GetProfile() RequestRoutingProfile`
+
+GetProfile returns the Profile field if non-nil, zero value otherwise.
+
+### GetProfileOk
+
+`func (o *RequestRouting) GetProfileOk() (*RequestRoutingProfile, bool)`
+
+GetProfileOk returns a tuple with the Profile field if it's non-nil, zero value otherwise
+and a boolean to check if the value has been set.
+
+### SetProfile
+
+`func (o *RequestRouting) SetProfile(v RequestRoutingProfile)`
+
+SetProfile sets Profile field to given value.
+
+### HasProfile
+
+`func (o *RequestRouting) HasProfile() bool`
+
+HasProfile returns a boolean if a field has been set.
+
+### SetProfileNil
+
+`func (o *RequestRouting) SetProfileNil(b bool)`
+
+ SetProfileNil sets the value for Profile to be an explicit nil
+
+### UnsetProfile
+`func (o *RequestRouting) UnsetProfile()`
+
+UnsetProfile ensures that no value is present for Profile, not even an explicit nil
+### GetWeights
+
+`func (o *RequestRouting) GetWeights() RequestRoutingWeights`
+
+GetWeights returns the Weights field if non-nil, zero value otherwise.
+
+### GetWeightsOk
+
+`func (o *RequestRouting) GetWeightsOk() (*RequestRoutingWeights, bool)`
+
+GetWeightsOk returns a tuple with the Weights field if it's non-nil, zero value otherwise
+and a boolean to check if the value has been set.
+
+### SetWeights
+
+`func (o *RequestRouting) SetWeights(v RequestRoutingWeights)`
+
+SetWeights sets Weights field to given value.
+
+### HasWeights
+
+`func (o *RequestRouting) HasWeights() bool`
+
+HasWeights returns a boolean if a field has been set.
+
+### SetWeightsNil
+
+`func (o *RequestRouting) SetWeightsNil(b bool)`
+
+ SetWeightsNil sets the value for Weights to be an explicit nil
+
+### UnsetWeights
+`func (o *RequestRouting) UnsetWeights()`
+
+UnsetWeights ensures that no value is present for Weights, not even an explicit nil
 ### GetModelServer
 
 `func (o *RequestRouting) GetModelServer() RequestRoutingModelServer`
