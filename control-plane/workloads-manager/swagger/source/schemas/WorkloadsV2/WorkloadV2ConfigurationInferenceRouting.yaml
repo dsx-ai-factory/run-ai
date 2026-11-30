@@ -6,5 +6,5 @@ description: >-
   create API; rejected in public workload submissions. Workloads Manager resolves them into externalAccess.inference
   on the serving endpoint.
 properties:
-  loadAwareRouting:
-    $ref: '../../../../../infra/openapi/docs/schemas/workloads_spec/inferences/LoadAwareRouting.yaml'
+  requestRouting:
+    $ref: '../../../../../infra/openapi/docs/schemas/workloads_spec/inferences/RequestRouting.yaml'

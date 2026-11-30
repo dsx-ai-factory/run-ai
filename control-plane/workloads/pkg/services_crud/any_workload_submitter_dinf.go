@@ -22,7 +22,10 @@ import (
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/common/cluster-capabilities/checker"
 )
 
-const loadAwareRoutingUnavailableMessage = "load-aware routing is not available on this cluster"
+const (
+	loadAwareRoutingUnavailableMessage   = "load-aware routing is not available on this cluster"
+	requestRoutingRequiresEnabledMessage = "modelServer requires requestRouting.enabled: true"
+)
 
 // AnyWorkloadSubmitterDinf handles submission decisions for Distributed Inference workloads (LeaderWorkerSet).
 type AnyWorkloadSubmitterDinf struct{}
@@ -238,7 +241,33 @@ func (s *AnyWorkloadSubmitterDinf) Update(ctx context.Context, wc *workloadConte
 // dinfLoadAwareRoutingRequested is the opt-in rule that workloads-manager applies
 // to inferenceRouting.
 func dinfLoadAwareRoutingRequested(spec *workloadsApi.DistributedInferenceSpecSpec) bool {
-	return spec != nil && convutils.Deref(spec.LoadAwareRouting.Get(), false)
+	if spec == nil {
+		return false
+	}
+	requestRouting := spec.GetRequestRouting()
+	return convutils.Deref(requestRouting.Enabled.Get(), false)
+}
+
+// resolveDinfRequestRouting rejects routing settings sent without routing turned
+// on, and fills in the engine default, so the stored spec shows the effective values.
+func resolveDinfRequestRouting(spec *workloadsApi.SupersetSpec) *workloadsApi.SubmissionErrorV2 {
+	if spec == nil {
+		return nil
+	}
+	requestRouting := spec.RequestRouting.Get()
+	if requestRouting == nil {
+		return nil
+	}
+	if !convutils.Deref(requestRouting.Enabled.Get(), false) {
+		if requestRouting.ModelServer.Get() != nil {
+			return workloadsApi.NewSubmissionErrorV2(http.StatusBadRequest, requestRoutingRequiresEnabledMessage)
+		}
+		return nil
+	}
+	if requestRouting.ModelServer.Get() == nil {
+		requestRouting.SetModelServer(workloadsApi.REQUESTROUTINGMODELSERVER_VLLM)
+	}
+	return nil
 }
 
 // setDinfInferenceRouting sets the inferenceRouting carrier on the request
@@ -256,10 +285,14 @@ func dinfInferenceRouting(spec *workloadsApi.DistributedInferenceSpecSpec) *work
 	if !dinfLoadAwareRoutingRequested(spec) {
 		return nil
 	}
-	routing := workloadMgrApi.NewWorkloadV2ConfigurationInferenceRouting()
-	if loadAwareRouting := spec.LoadAwareRouting.Get(); loadAwareRouting != nil {
-		routing.SetLoadAwareRouting(*loadAwareRouting)
+	source := spec.GetRequestRouting()
+	requestRouting := workloadMgrApi.RequestRouting{}
+	requestRouting.SetEnabled(true)
+	if modelServer := source.ModelServer.Get(); modelServer != nil {
+		requestRouting.SetModelServer(workloadMgrApi.RequestRoutingModelServer(*modelServer))
 	}
+	routing := workloadMgrApi.NewWorkloadV2ConfigurationInferenceRouting()
+	routing.SetRequestRouting(requestRouting)
 	return routing
 }
 

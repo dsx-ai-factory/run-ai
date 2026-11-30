@@ -1099,12 +1099,6 @@ export interface NimServiceSpec {
     'labels'?: Array<Label> | null;
     /**
      * 
-     * @type {boolean}
-     * @memberof NimServiceSpec
-     */
-    'loadAwareRouting'?: boolean;
-    /**
-     * 
      * @type {NimServiceSpecAllOfModelStore}
      * @memberof NimServiceSpec
      */
@@ -1151,6 +1145,12 @@ export interface NimServiceSpec {
      * @memberof NimServiceSpec
      */
     'replicas'?: number | null;
+    /**
+     * 
+     * @type {RequestRouting}
+     * @memberof NimServiceSpec
+     */
+    'requestRouting'?: RequestRouting;
     /**
      * 
      * @type {NimServiceSpecAllOfSecurity}
@@ -1232,12 +1232,6 @@ export interface NimServiceSpecAllOf {
     'labels'?: Array<Label> | null;
     /**
      * 
-     * @type {boolean}
-     * @memberof NimServiceSpecAllOf
-     */
-    'loadAwareRouting'?: boolean;
-    /**
-     * 
      * @type {NimServiceSpecAllOfModelStore}
      * @memberof NimServiceSpecAllOf
      */
@@ -1284,6 +1278,12 @@ export interface NimServiceSpecAllOf {
      * @memberof NimServiceSpecAllOf
      */
     'replicas'?: number | null;
+    /**
+     * 
+     * @type {RequestRouting}
+     * @memberof NimServiceSpecAllOf
+     */
+    'requestRouting'?: RequestRouting;
     /**
      * 
      * @type {NimServiceSpecAllOfSecurity}
@@ -1705,6 +1705,39 @@ export interface RequestInfo {
      */
     'afterUpdate': number;
 }
+/**
+ * Load-aware routing for the serving endpoint: the endpoint picker sends each request to a replica chosen by its load and cache state. The settings can be set only when the workload is created. Requires cluster version 3.1.0 or later, with the inference endpoint controller enabled and an administrator-enabled Gateway on the cluster.
+ * @export
+ * @interface RequestRouting
+ */
+export interface RequestRouting {
+    /**
+     * Turns load-aware routing on.
+     * @type {boolean}
+     * @memberof RequestRouting
+     */
+    'enabled'?: boolean | null;
+    /**
+     * 
+     * @type {RequestRoutingModelServer}
+     * @memberof RequestRouting
+     */
+    'modelServer'?: RequestRoutingModelServer | null;
+}
+/**
+ * The engine that serves the model, so that load-aware routing reads its metrics. Requires enabled to be true.  Possible values: - `vllm`: vLLM, in a version that exports vllm:kv_cache_usage_perc. (Default) - `sglang`: SGLang, run with --enable-metrics. 
+ * @export
+ * @enum {string}
+ */
+
+export const RequestRoutingModelServer = {
+    Vllm: 'vllm',
+    Sglang: 'sglang'
+} as const;
+
+export type RequestRoutingModelServer = typeof RequestRoutingModelServer[keyof typeof RequestRoutingModelServer];
+
+
 /**
  * The lowest and highest update counts included in this bulk of updates. for example, it is possible that agent requester for afterUpdate=10 and received a bulk of four updates - 12, 13, 16, 18. in this case lowestUpdate=12, highestUpdate=18.
  * @export
@@ -2139,11 +2172,11 @@ export interface WorkloadV2Configuration {
  */
 export interface WorkloadV2ConfigurationInferenceRouting {
     /**
-     * Route requests to the serving port through the endpoint picker, which picks a Pod by load. It can be set only when the workload is created. Requires cluster version 3.1.0 or later, with the inference endpoint controller enabled and an administrator-enabled Gateway on the cluster.
-     * @type {boolean}
+     * 
+     * @type {RequestRouting}
      * @memberof WorkloadV2ConfigurationInferenceRouting
      */
-    'loadAwareRouting'?: boolean | null;
+    'requestRouting'?: RequestRouting | null;
 }
 /**
  * 

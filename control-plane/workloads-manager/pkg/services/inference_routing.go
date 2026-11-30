@@ -25,7 +25,8 @@ const (
 	inferenceRoutingNotSubmittableMessage       = "metadata.configuration.inferenceRouting is set by the server and cannot be submitted"
 	loadAwareRoutingUnavailableMessage          = "load-aware routing is not available on this cluster"
 	inferenceRoutingNetworkingOnlyUpdateMessage = "the networking of a workload with load-aware routing can change only through a workload update"
-	inferenceRoutingFixedAtCreationMessage      = "load-aware routing is chosen when the workload is created and cannot be turned on or off by an update"
+	inferenceRoutingFixedAtCreationMessage      = "requestRouting settings can only be set when the workload is created"
+	requestRoutingRequiresEnabledMessage        = "modelServer requires requestRouting.enabled: true"
 	inferenceRoutingUnsupportedWorkloadMessage  = "load-aware routing is supported only for distributed inference and NIM service workloads"
 )
 
@@ -53,10 +54,45 @@ func inferenceRoutingAdapterFor(trustedConvertedFromNative, trustedNIMService bo
 	return inferenceRoutingUnsupported
 }
 
+// eppModelServerKey is the InferenceEndpoint spec.epp field that names the engine.
+const eppModelServerKey = "modelServer"
+
 // inferenceRoutingOptedIn reports whether the workload spec selects the inference
 // endpoint path.
 func inferenceRoutingOptedIn(routing *api.WorkloadV2ConfigurationInferenceRouting) bool {
-	return routing != nil && convutils.Deref(routing.LoadAwareRouting, false)
+	return routing != nil && requestRoutingEnabled(routing.RequestRouting)
+}
+
+func requestRoutingEnabled(requestRouting *api.RequestRouting) bool {
+	return requestRouting != nil && convutils.Deref(requestRouting.Enabled, false)
+}
+
+// validateRequestRouting rejects settings that only apply when routing is on,
+// so they are never silently ignored.
+func validateRequestRouting(requestRouting *api.RequestRouting) *api.SubmissionErrorV2 {
+	if requestRouting != nil && !requestRoutingEnabled(requestRouting) && requestRouting.ModelServer != nil {
+		return NewConfigurationError(requestRoutingRequiresEnabledMessage)
+	}
+	return nil
+}
+
+// resolvedRequestRouting returns the block with its defaults filled in, so the
+// stored spec shows the effective values. It returns nil when routing is off.
+func resolvedRequestRouting(requestRouting *api.RequestRouting) *api.RequestRouting {
+	if !requestRoutingEnabled(requestRouting) {
+		return nil
+	}
+	resolved := *requestRouting
+	resolved.ModelServer = convutils.Ref(effectiveModelServer(requestRouting.ModelServer))
+	return &resolved
+}
+
+// effectiveModelServer applies the vllm default.
+func effectiveModelServer(modelServer *api.RequestRoutingModelServer) api.RequestRoutingModelServer {
+	if modelServer == nil {
+		return api.REQUESTROUTINGMODELSERVER_VLLM
+	}
+	return *modelServer
 }
 
 // validateInferenceRoutingOrigin rejects inferenceRouting outside the internal API
@@ -98,6 +134,11 @@ func resolveInferenceRoutingDefaultsWith(
 	adapter inferenceRoutingAdapter,
 	resolve func(*clustersapi.ClusterReportedStatus) (*inferenceendpoint.Defaults, error),
 ) (*inferenceendpoint.Defaults, *api.SubmissionErrorV2) {
+	if routing != nil {
+		if err := validateRequestRouting(routing.RequestRouting); err != nil {
+			return nil, err
+		}
+	}
 	if !inferenceRoutingOptedIn(routing) {
 		return nil, nil
 	}
@@ -125,6 +166,7 @@ func resolveInferenceRoutingDefaultsWith(
 func applyInferenceRouting(
 	adapter inferenceRoutingAdapter,
 	defaults *inferenceendpoint.Defaults,
+	routing *api.WorkloadV2ConfigurationInferenceRouting,
 	manifest map[string]interface{},
 	configuration *models.WorkloadConfiguration,
 	workloadName string,
@@ -155,18 +197,43 @@ func applyInferenceRouting(
 	if err != nil {
 		return NewConfigurationError(fmt.Sprintf("load-aware routing: %v", err))
 	}
+	setEppModelServer(inference, routing)
 	endpoint.ExternalAccess.Inference = inference
 	return nil
 }
 
-// validateInferenceRoutingUnchanged keeps a workload on the routing path it was
+// setEppModelServer names the engine on the InferenceEndpoint. vllm is the
+// endpoint picker default, so it is left out and the endpoint stays as before.
+func setEppModelServer(inference *api.ExternalAccessInference, routing *api.WorkloadV2ConfigurationInferenceRouting) {
+	if routing == nil || routing.RequestRouting == nil {
+		return
+	}
+	if modelServer := effectiveModelServer(routing.RequestRouting.ModelServer); modelServer != api.REQUESTROUTINGMODELSERVER_VLLM {
+		inference.Epp[eppModelServerKey] = string(modelServer)
+	}
+}
+
+// validateInferenceRoutingUnchanged keeps a workload on the routing settings it was
 // created with. An update cannot add or remove the opt-in, because that would swap
-// the composed HTTPRoute and the InferenceEndpoint route on a running workload.
+// the composed HTTPRoute and the InferenceEndpoint route on a running workload, and
+// it cannot change the engine.
 func validateInferenceRoutingUnchanged(existing *models.WorkloadConfiguration, routing *api.WorkloadV2ConfigurationInferenceRouting) *api.SubmissionErrorV2 {
-	if hasInferenceRouting(existing) != inferenceRoutingOptedIn(routing) {
+	existingInference := existingInferenceRouting(existing)
+	if (existingInference != nil) != inferenceRoutingOptedIn(routing) {
+		return NewConfigurationError(inferenceRoutingFixedAtCreationMessage)
+	}
+	if existingInference != nil && existingModelServer(existingInference) != effectiveModelServer(routing.RequestRouting.ModelServer) {
 		return NewConfigurationError(inferenceRoutingFixedAtCreationMessage)
 	}
 	return nil
+}
+
+// existingModelServer reads the engine that the workload was created with.
+func existingModelServer(inference *api.ExternalAccessInference) api.RequestRoutingModelServer {
+	if modelServer, ok := inference.Epp[eppModelServerKey].(string); ok && modelServer != "" {
+		return api.RequestRoutingModelServer(modelServer)
+	}
+	return api.REQUESTROUTINGMODELSERVER_VLLM
 }
 
 // resolveNIMServiceInferenceRouting returns the NIM serving networking with the
@@ -185,22 +252,26 @@ func resolveNIMServiceInferenceRouting(
 	if err != nil {
 		return nil, err
 	}
-	if err := applyInferenceRouting(inferenceRoutingNIMService, defaults, nil, configuration, workloadName); err != nil {
+	if err := applyInferenceRouting(inferenceRoutingNIMService, defaults, routing, nil, configuration, workloadName); err != nil {
 		return nil, err
 	}
 	return configuration.Networking, nil
 }
 
 func hasInferenceRouting(configuration *models.WorkloadConfiguration) bool {
+	return existingInferenceRouting(configuration) != nil
+}
+
+func existingInferenceRouting(configuration *models.WorkloadConfiguration) *api.ExternalAccessInference {
 	if configuration == nil || configuration.Networking == nil {
-		return false
+		return nil
 	}
 	for _, endpoint := range *configuration.Networking {
 		if endpoint.ExternalAccess != nil && endpoint.ExternalAccess.Inference != nil {
-			return true
+			return endpoint.ExternalAccess.Inference
 		}
 	}
-	return false
+	return nil
 }
 
 // reportedClusterStatus drops the control-plane connection state, which is the

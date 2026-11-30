@@ -392,7 +392,7 @@ var _ = Describe("WorkloadsV2Impl", func() {
 	Context("inference routing carrier", func() {
 		optedIn := func() api.WorkloadV2Configuration {
 			return api.WorkloadV2Configuration{InferenceRouting: &api.WorkloadV2ConfigurationInferenceRouting{
-				LoadAwareRouting: convutils.Ref(true),
+				RequestRouting: &api.RequestRouting{Enabled: convutils.Ref(true)},
 			}}
 		}
 		queuedRecords := func() []models.WorkloadsQueueRecord {
@@ -441,7 +441,7 @@ var _ = Describe("WorkloadsV2Impl", func() {
 			createInternalWorkloadForTest(router, randoms, &api.WorkloadV2CreateRequest{
 				Metadata: api.WorkloadV2MetadataCreateParams{
 					Name: "not-opted-in", ProjectId: randoms.ProjectIdStr,
-					Configuration: api.WorkloadV2Configuration{InferenceRouting: &api.WorkloadV2ConfigurationInferenceRouting{LoadAwareRouting: convutils.Ref(false)}},
+					Configuration: api.WorkloadV2Configuration{InferenceRouting: &api.WorkloadV2ConfigurationInferenceRouting{RequestRouting: &api.RequestRouting{Enabled: convutils.Ref(false)}}},
 				},
 				Manifest: sampleManifest,
 			})

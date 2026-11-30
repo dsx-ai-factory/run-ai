@@ -77,12 +77,6 @@ type NimServiceSpec struct {
 	Labels *[]Label `json:"labels,omitempty" gorm:"serializer:json; type:jsonb;"`
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
 
-	// Route requests to the serving port through the endpoint picker, which picks a Pod by load. It can be set only when the workload is created. Requires cluster version 3.1.0 or later, with the inference endpoint controller enabled and an administrator-enabled Gateway on the cluster.
-	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
-	//LoadAwareRouting *bool `json:"loadAwareRouting,omitempty"`
-	LoadAwareRouting *bool `json:"loadAwareRouting,omitempty" gorm:""`
-	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
-
 	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
 	//ModelStore *NimServiceSpecAllOfModelStore `json:"modelStore,omitempty"`
 	ModelStore *NimServiceSpecAllOfModelStore `json:"modelStore,omitempty" gorm:"serializer:json; type:jsonb;"`
@@ -125,6 +119,11 @@ type NimServiceSpec struct {
 	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
 	//Replicas *int32 `json:"replicas,omitempty"`
 	Replicas *int32 `json:"replicas,omitempty" gorm:""`
+	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
+
+	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
+	//RequestRouting *RequestRouting `json:"requestRouting,omitempty"`
+	RequestRouting *RequestRouting `json:"requestRouting,omitempty" gorm:"serializer:json; type:jsonb;"`
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
 
 	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
@@ -196,6 +195,11 @@ func AssertNimServiceSpecRequired(obj NimServiceSpec) error {
 	}
 	if obj.Probes != nil {
 		if err := AssertProbesRequired(*obj.Probes); err != nil {
+			return err
+		}
+	}
+	if obj.RequestRouting != nil {
+		if err := AssertRequestRoutingRequired(*obj.RequestRouting); err != nil {
 			return err
 		}
 	}
@@ -339,11 +343,6 @@ func AssertNimServiceSpecConstraints(obj NimServiceSpec) error {
 	//////////////////////// RUNAI START (2.1) //////////////////////////
 
 	//////////////////////// RUNAI END //////////////////////////
-	//////////////////////// RUNAI START (18.2) //////////////////////////
-	//////////////////////// RUNAI END //////////////////////////
-	//////////////////////// RUNAI START (2.1) //////////////////////////
-
-	//////////////////////// RUNAI END //////////////////////////
 	if obj.ModelStore != nil {
 		if err := AssertNimServiceSpecAllOfModelStoreConstraints(*obj.ModelStore); err != nil {
 			return err
@@ -415,6 +414,16 @@ func AssertNimServiceSpecConstraints(obj NimServiceSpec) error {
 	//////////////////////// RUNAI START (2.1) //////////////////////////
 
 	//////////////////////// RUNAI END //////////////////////////
+	//////////////////////// RUNAI START (18.2) //////////////////////////
+	//////////////////////// RUNAI END //////////////////////////
+	//////////////////////// RUNAI START (2.1) //////////////////////////
+
+	//////////////////////// RUNAI END //////////////////////////
+	if obj.RequestRouting != nil {
+		if err := AssertRequestRoutingConstraints(*obj.RequestRouting); err != nil {
+			return err
+		}
+	}
 	//////////////////////// RUNAI START (18.2) //////////////////////////
 	//////////////////////// RUNAI END //////////////////////////
 	//////////////////////// RUNAI START (2.1) //////////////////////////

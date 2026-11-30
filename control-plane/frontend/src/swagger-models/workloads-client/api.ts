@@ -3163,12 +3163,6 @@ export interface DistributedInferenceCommonDefaultsV2 {
      */
     'category'?: string | null;
     /**
-     * 
-     * @type {boolean}
-     * @memberof DistributedInferenceCommonDefaultsV2
-     */
-    'loadAwareRouting'?: boolean;
-    /**
      * A prioritized list of node pools for the scheduler to run the workload on. The scheduler will always try to use the first node pool before moving to the next one if the first is not available.
      * @type {Array<string>}
      * @memberof DistributedInferenceCommonDefaultsV2
@@ -3186,6 +3180,12 @@ export interface DistributedInferenceCommonDefaultsV2 {
      * @memberof DistributedInferenceCommonDefaultsV2
      */
     'priorityClass'?: string | null;
+    /**
+     * 
+     * @type {RequestRouting}
+     * @memberof DistributedInferenceCommonDefaultsV2
+     */
+    'requestRouting'?: RequestRouting;
     /**
      * 
      * @type {DistributedInferenceRestartPolicy}
@@ -3231,12 +3231,6 @@ export interface DistributedInferenceCommonRulesV2 {
     'category'?: StringRules | null;
     /**
      * 
-     * @type {BooleanRules}
-     * @memberof DistributedInferenceCommonRulesV2
-     */
-    'loadAwareRouting'?: BooleanRules;
-    /**
-     * 
      * @type {ArrayRules}
      * @memberof DistributedInferenceCommonRulesV2
      */
@@ -3253,6 +3247,12 @@ export interface DistributedInferenceCommonRulesV2 {
      * @memberof DistributedInferenceCommonRulesV2
      */
     'priorityClass'?: StringRules | null;
+    /**
+     * 
+     * @type {RequestRoutingRules}
+     * @memberof DistributedInferenceCommonRulesV2
+     */
+    'requestRouting'?: RequestRoutingRules;
     /**
      * 
      * @type {DistributedInferenceRestartPolicyRules}
@@ -3298,12 +3298,6 @@ export interface DistributedInferenceCommonRulesV2AllOf {
     'category'?: StringRules | null;
     /**
      * 
-     * @type {BooleanRules}
-     * @memberof DistributedInferenceCommonRulesV2AllOf
-     */
-    'loadAwareRouting'?: BooleanRules;
-    /**
-     * 
      * @type {ArrayRules}
      * @memberof DistributedInferenceCommonRulesV2AllOf
      */
@@ -3320,6 +3314,12 @@ export interface DistributedInferenceCommonRulesV2AllOf {
      * @memberof DistributedInferenceCommonRulesV2AllOf
      */
     'priorityClass'?: StringRules | null;
+    /**
+     * 
+     * @type {RequestRoutingRules}
+     * @memberof DistributedInferenceCommonRulesV2AllOf
+     */
+    'requestRouting'?: RequestRoutingRules;
     /**
      * 
      * @type {DistributedInferenceRestartPolicyRules}
@@ -3346,12 +3346,6 @@ export interface DistributedInferenceCommonSpec {
      */
     'category'?: string | null;
     /**
-     * 
-     * @type {boolean}
-     * @memberof DistributedInferenceCommonSpec
-     */
-    'loadAwareRouting'?: boolean;
-    /**
      * A prioritized list of node pools for the scheduler to run the workload on. The scheduler will always try to use the first node pool before moving to the next one if the first is not available.
      * @type {Array<string>}
      * @memberof DistributedInferenceCommonSpec
@@ -3369,6 +3363,12 @@ export interface DistributedInferenceCommonSpec {
      * @memberof DistributedInferenceCommonSpec
      */
     'priorityClass'?: string | null;
+    /**
+     * 
+     * @type {RequestRouting}
+     * @memberof DistributedInferenceCommonSpec
+     */
+    'requestRouting'?: RequestRouting;
     /**
      * 
      * @type {DistributedInferenceRestartPolicy}
@@ -3413,12 +3413,6 @@ export interface DistributedInferenceCommonSpecAllOf {
      */
     'category'?: string | null;
     /**
-     * 
-     * @type {boolean}
-     * @memberof DistributedInferenceCommonSpecAllOf
-     */
-    'loadAwareRouting'?: boolean;
-    /**
      * A prioritized list of node pools for the scheduler to run the workload on. The scheduler will always try to use the first node pool before moving to the next one if the first is not available.
      * @type {Array<string>}
      * @memberof DistributedInferenceCommonSpecAllOf
@@ -3436,6 +3430,12 @@ export interface DistributedInferenceCommonSpecAllOf {
      * @memberof DistributedInferenceCommonSpecAllOf
      */
     'priorityClass'?: string | null;
+    /**
+     * 
+     * @type {RequestRouting}
+     * @memberof DistributedInferenceCommonSpecAllOf
+     */
+    'requestRouting'?: RequestRouting;
     /**
      * 
      * @type {DistributedInferenceRestartPolicy}
@@ -5237,12 +5237,6 @@ export interface DistributedInferenceSpecSpec {
      */
     'category'?: string | null;
     /**
-     * 
-     * @type {boolean}
-     * @memberof DistributedInferenceSpecSpec
-     */
-    'loadAwareRouting'?: boolean;
-    /**
      * A prioritized list of node pools for the scheduler to run the workload on. The scheduler will always try to use the first node pool before moving to the next one if the first is not available.
      * @type {Array<string>}
      * @memberof DistributedInferenceSpecSpec
@@ -5260,6 +5254,12 @@ export interface DistributedInferenceSpecSpec {
      * @memberof DistributedInferenceSpecSpec
      */
     'priorityClass'?: string | null;
+    /**
+     * 
+     * @type {RequestRouting}
+     * @memberof DistributedInferenceSpecSpec
+     */
+    'requestRouting'?: RequestRouting;
     /**
      * 
      * @type {DistributedInferenceRestartPolicy}
@@ -5513,12 +5513,6 @@ export interface DistributedInferenceTemplateSpec {
      */
     'category'?: string | null;
     /**
-     * 
-     * @type {boolean}
-     * @memberof DistributedInferenceTemplateSpec
-     */
-    'loadAwareRouting'?: boolean;
-    /**
      * A prioritized list of node pools for the scheduler to run the workload on. The scheduler will always try to use the first node pool before moving to the next one if the first is not available.
      * @type {Array<string>}
      * @memberof DistributedInferenceTemplateSpec
@@ -5536,6 +5530,12 @@ export interface DistributedInferenceTemplateSpec {
      * @memberof DistributedInferenceTemplateSpec
      */
     'priorityClass'?: string | null;
+    /**
+     * 
+     * @type {RequestRouting}
+     * @memberof DistributedInferenceTemplateSpec
+     */
+    'requestRouting'?: RequestRouting;
     /**
      * 
      * @type {DistributedInferenceRestartPolicy}
@@ -14885,6 +14885,127 @@ export interface RequestResourceQuantity {
     'request'?: string | null;
 }
 /**
+ * Load-aware routing for the serving endpoint: the endpoint picker sends each request to a replica chosen by its load and cache state. The settings can be set only when the workload is created. Requires cluster version 3.1.0 or later, with the inference endpoint controller enabled and an administrator-enabled Gateway on the cluster.
+ * @export
+ * @interface RequestRouting
+ */
+export interface RequestRouting {
+    /**
+     * Turns load-aware routing on.
+     * @type {boolean}
+     * @memberof RequestRouting
+     */
+    'enabled'?: boolean | null;
+    /**
+     * 
+     * @type {RequestRoutingModelServer}
+     * @memberof RequestRouting
+     */
+    'modelServer'?: RequestRoutingModelServer | null;
+}
+/**
+ * The engine that serves the model, so that load-aware routing reads its metrics. Requires enabled to be true.  Possible values: - `vllm`: vLLM, in a version that exports vllm:kv_cache_usage_perc. (Default) - `sglang`: SGLang, run with --enable-metrics. 
+ * @export
+ * @enum {string}
+ */
+
+export const RequestRoutingModelServer = {
+    Vllm: 'vllm',
+    Sglang: 'sglang'
+} as const;
+
+export type RequestRoutingModelServer = typeof RequestRoutingModelServer[keyof typeof RequestRoutingModelServer];
+
+
+/**
+ * 
+ * @export
+ * @interface RequestRoutingModelServerOptions
+ */
+export interface RequestRoutingModelServerOptions {
+    /**
+     * 
+     * @type {Array<RequestRoutingModelServerOptionsOptionsInner>}
+     * @memberof RequestRoutingModelServerOptions
+     */
+    'options'?: Array<RequestRoutingModelServerOptionsOptionsInner> | null;
+}
+/**
+ * 
+ * @export
+ * @interface RequestRoutingModelServerOptionsOptionsInner
+ */
+export interface RequestRoutingModelServerOptionsOptionsInner {
+    /**
+     * 
+     * @type {RequestRoutingModelServer}
+     * @memberof RequestRoutingModelServerOptionsOptionsInner
+     */
+    'value': RequestRoutingModelServer | null;
+    /**
+     * Textual description of the value
+     * @type {string}
+     * @memberof RequestRoutingModelServerOptionsOptionsInner
+     */
+    'displayed'?: string | null;
+}
+/**
+ * 
+ * @export
+ * @interface RequestRoutingModelServerRules
+ */
+export interface RequestRoutingModelServerRules {
+    /**
+     * 
+     * @type {SourceOfRule}
+     * @memberof RequestRoutingModelServerRules
+     */
+    'sourceOfRule'?: SourceOfRule | null;
+    /**
+     * Whether the field is mandatory, default to false.
+     * @type {boolean}
+     * @memberof RequestRoutingModelServerRules
+     */
+    'required'?: boolean | null;
+    /**
+     * Whether the value of the field is editable, default to true
+     * @type {boolean}
+     * @memberof RequestRoutingModelServerRules
+     */
+    'canEdit'?: boolean | null;
+    /**
+     * Blocks the field to prevent workloads from specifying any value for it.
+     * @type {boolean}
+     * @memberof RequestRoutingModelServerRules
+     */
+    'blocked'?: boolean | null;
+    /**
+     * 
+     * @type {Array<RequestRoutingModelServerOptionsOptionsInner>}
+     * @memberof RequestRoutingModelServerRules
+     */
+    'options'?: Array<RequestRoutingModelServerOptionsOptionsInner> | null;
+}
+/**
+ * 
+ * @export
+ * @interface RequestRoutingRules
+ */
+export interface RequestRoutingRules {
+    /**
+     * 
+     * @type {BooleanRules}
+     * @memberof RequestRoutingRules
+     */
+    'enabled'?: BooleanRules | null;
+    /**
+     * 
+     * @type {RequestRoutingModelServerRules}
+     * @memberof RequestRoutingRules
+     */
+    'modelServer'?: RequestRoutingModelServerRules | null;
+}
+/**
  * 
  * @export
  * @interface RequestedPods
@@ -16493,12 +16614,6 @@ export interface SupersetDefaults {
      */
     'category'?: string | null;
     /**
-     * 
-     * @type {boolean}
-     * @memberof SupersetDefaults
-     */
-    'loadAwareRouting'?: boolean;
-    /**
      * A prioritized list of node pools for the scheduler to run the workload on. The scheduler will always try to use the first node pool before moving to the next one if the first is not available.
      * @type {Array<string>}
      * @memberof SupersetDefaults
@@ -16516,6 +16631,12 @@ export interface SupersetDefaults {
      * @memberof SupersetDefaults
      */
     'priorityClass'?: string | null;
+    /**
+     * 
+     * @type {RequestRouting}
+     * @memberof SupersetDefaults
+     */
+    'requestRouting'?: RequestRouting;
     /**
      * 
      * @type {string}
@@ -17313,12 +17434,6 @@ export interface SupersetRules {
     'category'?: StringRules | null;
     /**
      * 
-     * @type {BooleanRules}
-     * @memberof SupersetRules
-     */
-    'loadAwareRouting'?: BooleanRules;
-    /**
-     * 
      * @type {ArrayRules}
      * @memberof SupersetRules
      */
@@ -17335,6 +17450,12 @@ export interface SupersetRules {
      * @memberof SupersetRules
      */
     'priorityClass'?: StringRules | null;
+    /**
+     * 
+     * @type {RequestRoutingRules}
+     * @memberof SupersetRules
+     */
+    'requestRouting'?: RequestRoutingRules;
     /**
      * 
      * @type {StringRules}
@@ -18288,12 +18409,6 @@ export interface SupersetSpec {
      */
     'category'?: string | null;
     /**
-     * 
-     * @type {boolean}
-     * @memberof SupersetSpec
-     */
-    'loadAwareRouting'?: boolean;
-    /**
      * A prioritized list of node pools for the scheduler to run the workload on. The scheduler will always try to use the first node pool before moving to the next one if the first is not available.
      * @type {Array<string>}
      * @memberof SupersetSpec
@@ -18311,6 +18426,12 @@ export interface SupersetSpec {
      * @memberof SupersetSpec
      */
     'priorityClass'?: string | null;
+    /**
+     * 
+     * @type {RequestRouting}
+     * @memberof SupersetSpec
+     */
+    'requestRouting'?: RequestRouting;
     /**
      * 
      * @type {string}
@@ -21330,12 +21451,6 @@ export interface UnifiedPolicyInfoPerReplicaTypeDefaults {
      */
     'category'?: string | null;
     /**
-     * 
-     * @type {boolean}
-     * @memberof UnifiedPolicyInfoPerReplicaTypeDefaults
-     */
-    'loadAwareRouting'?: boolean;
-    /**
      * A prioritized list of node pools for the scheduler to run the workload on. The scheduler will always try to use the first node pool before moving to the next one if the first is not available.
      * @type {Array<string>}
      * @memberof UnifiedPolicyInfoPerReplicaTypeDefaults
@@ -21353,6 +21468,12 @@ export interface UnifiedPolicyInfoPerReplicaTypeDefaults {
      * @memberof UnifiedPolicyInfoPerReplicaTypeDefaults
      */
     'priorityClass'?: string | null;
+    /**
+     * 
+     * @type {RequestRouting}
+     * @memberof UnifiedPolicyInfoPerReplicaTypeDefaults
+     */
+    'requestRouting'?: RequestRouting;
     /**
      * 
      * @type {string}
@@ -21645,12 +21766,6 @@ export interface UnifiedPolicyInfoPerReplicaTypeRules {
     'category'?: StringRules | null;
     /**
      * 
-     * @type {BooleanRules}
-     * @memberof UnifiedPolicyInfoPerReplicaTypeRules
-     */
-    'loadAwareRouting'?: BooleanRules;
-    /**
-     * 
      * @type {ArrayRules}
      * @memberof UnifiedPolicyInfoPerReplicaTypeRules
      */
@@ -21667,6 +21782,12 @@ export interface UnifiedPolicyInfoPerReplicaTypeRules {
      * @memberof UnifiedPolicyInfoPerReplicaTypeRules
      */
     'priorityClass'?: StringRules | null;
+    /**
+     * 
+     * @type {RequestRoutingRules}
+     * @memberof UnifiedPolicyInfoPerReplicaTypeRules
+     */
+    'requestRouting'?: RequestRoutingRules;
     /**
      * 
      * @type {StringRules}
@@ -22187,12 +22308,6 @@ export interface UnifiedSpecWorker {
      */
     'category'?: string | null;
     /**
-     * 
-     * @type {boolean}
-     * @memberof UnifiedSpecWorker
-     */
-    'loadAwareRouting'?: boolean;
-    /**
      * A prioritized list of node pools for the scheduler to run the workload on. The scheduler will always try to use the first node pool before moving to the next one if the first is not available.
      * @type {Array<string>}
      * @memberof UnifiedSpecWorker
@@ -22210,6 +22325,12 @@ export interface UnifiedSpecWorker {
      * @memberof UnifiedSpecWorker
      */
     'priorityClass'?: string | null;
+    /**
+     * 
+     * @type {RequestRouting}
+     * @memberof UnifiedSpecWorker
+     */
+    'requestRouting'?: RequestRouting;
     /**
      * 
      * @type {string}

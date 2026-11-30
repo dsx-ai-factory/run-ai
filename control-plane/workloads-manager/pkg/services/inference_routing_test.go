@@ -97,12 +97,56 @@ var _ = Describe("inference routing", func() {
 			Expect(inferenceRoutingOptedIn(routing)).To(Equal(expected))
 		},
 		Entry("no routing fields", nil, false),
-		Entry("loadAwareRouting false", &api.WorkloadV2ConfigurationInferenceRouting{LoadAwareRouting: ptr.To(false)}, false),
-		Entry("loadAwareRouting true", &api.WorkloadV2ConfigurationInferenceRouting{LoadAwareRouting: ptr.To(true)}, true),
+		Entry("enabled false", &api.WorkloadV2ConfigurationInferenceRouting{RequestRouting: &api.RequestRouting{Enabled: ptr.To(false)}}, false),
+		Entry("enabled true", &api.WorkloadV2ConfigurationInferenceRouting{RequestRouting: &api.RequestRouting{Enabled: ptr.To(true)}}, true),
+	)
+
+	DescribeTable("accepts modelServer only when routing is enabled",
+		func(requestRouting *api.RequestRouting, rejected bool) {
+			err := validateRequestRouting(requestRouting)
+			if !rejected {
+				Expect(err).To(BeNil())
+				return
+			}
+			Expect(err).NotTo(BeNil())
+			Expect(err.Code).To(BeEquivalentTo(http.StatusBadRequest))
+			Expect(err.Message).To(Equal(requestRoutingRequiresEnabledMessage))
+		},
+		Entry("no block", nil, false),
+		Entry("enabled false without modelServer", &api.RequestRouting{Enabled: ptr.To(false)}, false),
+		Entry("enabled true with modelServer", &api.RequestRouting{Enabled: ptr.To(true), ModelServer: ptr.To(api.REQUESTROUTINGMODELSERVER_SGLANG)}, false),
+		Entry("enabled false with modelServer", &api.RequestRouting{Enabled: ptr.To(false), ModelServer: ptr.To(api.REQUESTROUTINGMODELSERVER_SGLANG)}, true),
+		Entry("enabled missing with modelServer", &api.RequestRouting{ModelServer: ptr.To(api.REQUESTROUTINGMODELSERVER_VLLM)}, true),
+	)
+
+	DescribeTable("keeps the routing settings the workload was created with",
+		func(existingEpp map[string]interface{}, requested *api.RequestRouting, rejected bool) {
+			existing := &models.WorkloadConfiguration{}
+			if existingEpp != nil {
+				existing.Networking = &models.NetworkingConfiguration{{ExternalAccess: &api.ExternalAccess{Inference: &api.ExternalAccessInference{Epp: existingEpp}}}}
+			}
+			err := validateInferenceRoutingUnchanged(existing, &api.WorkloadV2ConfigurationInferenceRouting{RequestRouting: requested})
+			if !rejected {
+				Expect(err).To(BeNil())
+				return
+			}
+			Expect(err).NotTo(BeNil())
+			Expect(err.Message).To(Equal(inferenceRoutingFixedAtCreationMessage))
+		},
+		Entry("off stays off", nil, &api.RequestRouting{Enabled: ptr.To(false)}, false),
+		Entry("off cannot be turned on", nil, &api.RequestRouting{Enabled: ptr.To(true)}, true),
+		Entry("on cannot be turned off", map[string]interface{}{"profile": "gie-v1.5"}, &api.RequestRouting{Enabled: ptr.To(false)}, true),
+		Entry("vllm stays vllm when the engine is omitted", map[string]interface{}{"profile": "gie-v1.5"}, &api.RequestRouting{Enabled: ptr.To(true)}, false),
+		Entry("sglang stays sglang", map[string]interface{}{"profile": "gie-v1.5", "modelServer": "sglang"},
+			&api.RequestRouting{Enabled: ptr.To(true), ModelServer: ptr.To(api.REQUESTROUTINGMODELSERVER_SGLANG)}, false),
+		Entry("vllm cannot change to sglang", map[string]interface{}{"profile": "gie-v1.5"},
+			&api.RequestRouting{Enabled: ptr.To(true), ModelServer: ptr.To(api.REQUESTROUTINGMODELSERVER_SGLANG)}, true),
+		Entry("sglang cannot change to the vllm default", map[string]interface{}{"profile": "gie-v1.5", "modelServer": "sglang"},
+			&api.RequestRouting{Enabled: ptr.To(true)}, true),
 	)
 
 	It("accepts inferenceRouting only from the trusted internal caller", func() {
-		configuration := &api.WorkloadV2Configuration{InferenceRouting: &api.WorkloadV2ConfigurationInferenceRouting{LoadAwareRouting: ptr.To(true)}}
+		configuration := &api.WorkloadV2Configuration{InferenceRouting: &api.WorkloadV2ConfigurationInferenceRouting{RequestRouting: &api.RequestRouting{Enabled: ptr.To(true)}}}
 		Expect(validateInferenceRoutingOrigin(configuration, true)).To(BeNil())
 
 		err := validateInferenceRoutingOrigin(configuration, false)
@@ -116,7 +160,7 @@ var _ = Describe("inference routing", func() {
 
 	Context("resolving cluster defaults", func() {
 		var clusterMock *clusterservice.SimpleMock
-		optedIn := &api.WorkloadV2ConfigurationInferenceRouting{LoadAwareRouting: ptr.To(true)}
+		optedIn := &api.WorkloadV2ConfigurationInferenceRouting{RequestRouting: &api.RequestRouting{Enabled: ptr.To(true)}}
 
 		BeforeEach(func() {
 			clusterMock = clusterservice.NewSimpleMock()
@@ -125,10 +169,19 @@ var _ = Describe("inference routing", func() {
 
 		It("does not read the cluster when the workload did not opt in", func() {
 			// The mock has no cluster, so any lookup would fail.
-			resolved, err := resolveInferenceRoutingDefaults(context.Background(), &api.WorkloadV2ConfigurationInferenceRouting{LoadAwareRouting: ptr.To(false)},
+			resolved, err := resolveInferenceRoutingDefaults(context.Background(), &api.WorkloadV2ConfigurationInferenceRouting{RequestRouting: &api.RequestRouting{Enabled: ptr.To(false)}},
 				inferenceRoutingTestCluster, inferenceRoutingDistributedInference)
 			Expect(err).To(BeNil())
 			Expect(resolved).To(BeNil())
+		})
+
+		It("rejects modelServer without enabled before reading the cluster", func() {
+			// The mock has no cluster, so any lookup would fail with another message.
+			routing := &api.WorkloadV2ConfigurationInferenceRouting{RequestRouting: &api.RequestRouting{ModelServer: ptr.To(api.REQUESTROUTINGMODELSERVER_SGLANG)}}
+			resolved, err := resolveInferenceRoutingDefaults(context.Background(), routing, inferenceRoutingTestCluster, inferenceRoutingDistributedInference)
+			Expect(resolved).To(BeNil())
+			Expect(err).NotTo(BeNil())
+			Expect(err.Message).To(Equal(requestRoutingRequiresEnabledMessage))
 		})
 
 		It("resolves the administrator defaults on a cluster with the integration", func() {
@@ -208,7 +261,7 @@ var _ = Describe("inference routing", func() {
 			before, err := json.Marshal(configuration)
 			Expect(err).NotTo(HaveOccurred())
 
-			Expect(applyInferenceRouting(inferenceRoutingDistributedInference, nil, manifest, configuration, "model")).To(BeNil())
+			Expect(applyInferenceRouting(inferenceRoutingDistributedInference, nil, nil, manifest, configuration, "model")).To(BeNil())
 
 			after, err := json.Marshal(configuration)
 			Expect(err).NotTo(HaveOccurred())
@@ -218,7 +271,7 @@ var _ = Describe("inference routing", func() {
 
 		It("sets the inference block on the serving endpoint", func() {
 			manifest, configuration := composeDistributedInferenceForTest(nil)
-			Expect(applyInferenceRouting(inferenceRoutingDistributedInference, defaults, manifest, configuration, "model")).To(BeNil())
+			Expect(applyInferenceRouting(inferenceRoutingDistributedInference, defaults, nil, manifest, configuration, "model")).To(BeNil())
 
 			access := (*configuration.Networking)[0].ExternalAccess
 			Expect(access.HttpRoute).NotTo(BeNil())
@@ -227,12 +280,26 @@ var _ = Describe("inference routing", func() {
 			Expect(raw).To(MatchJSON(`{"epp":{"profile":"gie-v1.5"}}`))
 		})
 
+		DescribeTable("names the engine on the InferenceEndpoint only when it is not the vllm default",
+			func(modelServer *api.RequestRoutingModelServer, expected string) {
+				manifest, configuration := composeDistributedInferenceForTest(nil)
+				routing := &api.WorkloadV2ConfigurationInferenceRouting{RequestRouting: &api.RequestRouting{Enabled: ptr.To(true), ModelServer: modelServer}}
+				Expect(applyInferenceRouting(inferenceRoutingDistributedInference, defaults, routing, manifest, configuration, "model")).To(BeNil())
+				raw, err := json.Marshal((*configuration.Networking)[0].ExternalAccess.Inference)
+				Expect(err).NotTo(HaveOccurred())
+				Expect(raw).To(MatchJSON(expected))
+			},
+			Entry("omitted", nil, `{"epp":{"profile":"gie-v1.5"}}`),
+			Entry("vllm", ptr.To(api.REQUESTROUTINGMODELSERVER_VLLM), `{"epp":{"profile":"gie-v1.5"}}`),
+			Entry("sglang", ptr.To(api.REQUESTROUTINGMODELSERVER_SGLANG), `{"epp":{"profile":"gie-v1.5","modelServer":"sglang"}}`),
+		)
+
 		It("sets the inference block on a composed protected serving port", func() {
 			authenticated := workloadsapi.DISTRIBUTEDINFERENCESERVINGPORTACCESSAUTHORIZATIONTYPEENUM_AUTHENTICATED_USERS
 			manifest, configuration := composeDistributedInferenceForTest(&authenticated)
 			Expect((*(*configuration.Networking)[0].Services)[0].Authorization).NotTo(BeNil())
 
-			Expect(applyInferenceRouting(inferenceRoutingDistributedInference, defaults, manifest, configuration, "model")).To(BeNil())
+			Expect(applyInferenceRouting(inferenceRoutingDistributedInference, defaults, nil, manifest, configuration, "model")).To(BeNil())
 			raw, err := json.Marshal((*configuration.Networking)[0].ExternalAccess.Inference)
 			Expect(err).NotTo(HaveOccurred())
 			Expect(raw).To(MatchJSON(`{"epp":{"profile":"gie-v1.5"}}`))
@@ -243,14 +310,14 @@ var _ = Describe("inference routing", func() {
 			undeclaredPort := int32(9000)
 			(*(*configuration.Networking)[0].Services)[0].Spec.Ports[0].TargetPort = &undeclaredPort
 
-			err := applyInferenceRouting(inferenceRoutingDistributedInference, defaults, manifest, configuration, "model")
+			err := applyInferenceRouting(inferenceRoutingDistributedInference, defaults, nil, manifest, configuration, "model")
 			Expect(err).NotTo(BeNil())
 			Expect(err.Message).To(ContainSubstring(inferenceendpoint.PrimaryContainerPortMessage))
 		})
 
 		It("rejects a workload without one serving endpoint", func() {
 			manifest, _ := composeDistributedInferenceForTest(nil)
-			err := applyInferenceRouting(inferenceRoutingDistributedInference, defaults, manifest, &models.WorkloadConfiguration{}, "model")
+			err := applyInferenceRouting(inferenceRoutingDistributedInference, defaults, nil, manifest, &models.WorkloadConfiguration{}, "model")
 			Expect(err).NotTo(BeNil())
 			Expect(err.Code).To(BeEquivalentTo(http.StatusBadRequest))
 			Expect(err.Message).To(ContainSubstring("requires one serving port endpoint"))
@@ -275,7 +342,7 @@ var _ = Describe("inference routing", func() {
 
 		It("sets the inference block on the composed NIM serving endpoint", func() {
 			configuration := &models.WorkloadConfiguration{Networking: cloneNetworkingConfig(nimGatewayNetworking(publicServingPort("https://my-nim.example.com"), true))}
-			Expect(applyInferenceRouting(inferenceRoutingNIMService, defaults, nil, configuration, "my-nim")).To(BeNil())
+			Expect(applyInferenceRouting(inferenceRoutingNIMService, defaults, nil, nil, configuration, "my-nim")).To(BeNil())
 
 			raw, err := json.Marshal((*configuration.Networking)[0].ExternalAccess.Inference)
 			Expect(err).NotTo(HaveOccurred())
@@ -284,7 +351,7 @@ var _ = Describe("inference routing", func() {
 
 		It("rejects the composed path-based NIM endpoint", func() {
 			configuration := &models.WorkloadConfiguration{Networking: cloneNetworkingConfig(nimGatewayNetworking(publicServingPort("https://example.com/project/my-nim"), true))}
-			err := applyInferenceRouting(inferenceRoutingNIMService, defaults, nil, configuration, "my-nim")
+			err := applyInferenceRouting(inferenceRoutingNIMService, defaults, nil, nil, configuration, "my-nim")
 			Expect(err).NotTo(BeNil())
 			Expect(err.Code).To(BeEquivalentTo(http.StatusBadRequest))
 			Expect(err.Message).To(Equal("load-aware routing: NIM service requires a host-based URL; path-based URLs are not supported"))
@@ -292,7 +359,7 @@ var _ = Describe("inference routing", func() {
 
 		It("rejects NIM networking composed without the Service reference", func() {
 			configuration := &models.WorkloadConfiguration{Networking: cloneNetworkingConfig(nimGatewayNetworking(publicServingPort("https://my-nim.example.com"), false))}
-			err := applyInferenceRouting(inferenceRoutingNIMService, defaults, nil, configuration, "my-nim")
+			err := applyInferenceRouting(inferenceRoutingNIMService, defaults, nil, nil, configuration, "my-nim")
 			Expect(err).NotTo(BeNil())
 			Expect(err.Message).To(ContainSubstring("requires exactly one referenced serving Service"))
 		})

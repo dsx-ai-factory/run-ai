@@ -7,16 +7,16 @@ allOf:
   properties:
     category:
       $ref: ../resources/Category.yaml
-    loadAwareRouting:
-      allOf:
-      - $ref: ../inferences/LoadAwareRouting.yaml
-      x-internal: true
     nodePools:
       $ref: ../resources/NodePools.yaml
     preemptibility:
       $ref: ../advanced/Preemptibility.yaml
     priorityClass:
       $ref: ../resources/PriorityClass.yaml
+    requestRouting:
+      allOf:
+      - $ref: ../inferences/RequestRouting.yaml
+      x-internal: true
     restartPolicy:
       $ref: ./DistributedInferenceRestartPolicy.yaml
     servingPort:

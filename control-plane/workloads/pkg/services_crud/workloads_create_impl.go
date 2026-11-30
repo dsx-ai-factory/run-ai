@@ -253,6 +253,12 @@ func createWorkload(ctx context.Context, backendClient clients.TenantSettingsCli
 		return workloadsApi.NewSubmissionErrorV2(http.StatusBadRequest, scErr.Error())
 	}
 
+	if workloadType == string(api.WORKLOADTYPE_DISTRIBUTED_INFERENCE) {
+		if routingErr := resolveDinfRequestRouting(responseSpec); routingErr != nil {
+			return routingErr
+		}
+	}
+
 	assetsMapping, credentialsProcessErr := processCredentials(ctx, params.Response.ClusterId, specSecretReferences(responseSpec, responseMasterSpec)...)
 	if credentialsProcessErr != nil {
 		return credentialsProcessErr

@@ -469,6 +469,8 @@ Class | Method | HTTP request | Description
  - [Repositories](docs/Repositories.md)
  - [RepositoryTags](docs/RepositoryTags.md)
  - [RequestInfo](docs/RequestInfo.md)
+ - [RequestRouting](docs/RequestRouting.md)
+ - [RequestRoutingModelServer](docs/RequestRoutingModelServer.md)
  - [ResourceClaimTemplateWorkload](docs/ResourceClaimTemplateWorkload.md)
  - [ResourceClaimTemplateWorkloadPod](docs/ResourceClaimTemplateWorkloadPod.md)
  - [ResourceClaimTemplateWorkloadsResponse](docs/ResourceClaimTemplateWorkloadsResponse.md)

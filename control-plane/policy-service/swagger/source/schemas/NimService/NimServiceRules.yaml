@@ -67,10 +67,6 @@ allOf:
       $ref: ../../../../../infra/openapi/docs/schemas/workloads_spec/advanced/ImagePullSecretsRules.yaml
     labels:
       $ref: ../../../../../infra/openapi/docs/schemas/policy_rules/InstancesRules.yaml
-    loadAwareRouting:
-      allOf:
-      - $ref: ../../../../../infra/openapi/docs/schemas/policy_rules/BooleanRules.yaml
-      x-internal: true
     modelStore:
       nullable: true
       properties:
@@ -93,6 +89,10 @@ allOf:
       $ref: ../../../../../infra/openapi/docs/schemas/workloads_spec/container/ProbesRules.yaml
     replicas:
       $ref: ../../../../../infra/openapi/docs/schemas/policy_rules/IntegerRules.yaml
+    requestRouting:
+      allOf:
+      - $ref: ../../../../../infra/openapi/docs/schemas/workloads_spec/inferences/RequestRoutingRules.yaml
+      x-internal: true
     security:
       nullable: true
       properties:

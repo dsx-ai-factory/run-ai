@@ -73,6 +73,8 @@ docs/PvcAccessModes.md
 docs/PvcAddedAttrValue.md
 docs/PvcVolumeMode.md
 docs/RequestInfo.md
+docs/RequestRouting.md
+docs/RequestRoutingModelServer.md
 docs/ResponseInfo.md
 docs/RunState.md
 docs/ServicePort.md
@@ -189,6 +191,8 @@ model_pvc_access_modes.go
 model_pvc_added_attr_value.go
 model_pvc_volume_mode.go
 model_request_info.go
+model_request_routing.go
+model_request_routing_model_server.go
 model_response_info.go
 model_run_state.go
 model_service_port.go

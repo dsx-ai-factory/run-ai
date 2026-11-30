@@ -43,11 +43,6 @@ type DistributedInferenceCommonRulesV2 struct {
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
 
 	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
-	//LoadAwareRouting *BooleanRules `json:"loadAwareRouting,omitempty"`
-	LoadAwareRouting *BooleanRules `json:"loadAwareRouting,omitempty" gorm:"serializer:json; type:jsonb;"`
-	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
-
-	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
 	//NodePools *ArrayRules `json:"nodePools,omitempty"`
 	NodePools *ArrayRules `json:"nodePools,omitempty" gorm:"serializer:json; type:jsonb;"`
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
@@ -60,6 +55,11 @@ type DistributedInferenceCommonRulesV2 struct {
 	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
 	//PriorityClass *StringRules `json:"priorityClass,omitempty"`
 	PriorityClass *StringRules `json:"priorityClass,omitempty" gorm:"serializer:json; type:jsonb;"`
+	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
+
+	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
+	//RequestRouting *RequestRoutingRules `json:"requestRouting,omitempty"`
+	RequestRouting *RequestRoutingRules `json:"requestRouting,omitempty" gorm:"serializer:json; type:jsonb;"`
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
 
 	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
@@ -95,11 +95,6 @@ func AssertDistributedInferenceCommonRulesV2Required(obj DistributedInferenceCom
 			return err
 		}
 	}
-	if obj.LoadAwareRouting != nil {
-		if err := AssertBooleanRulesRequired(*obj.LoadAwareRouting); err != nil {
-			return err
-		}
-	}
 	if obj.NodePools != nil {
 		if err := AssertArrayRulesRequired(*obj.NodePools); err != nil {
 			return err
@@ -112,6 +107,11 @@ func AssertDistributedInferenceCommonRulesV2Required(obj DistributedInferenceCom
 	}
 	if obj.PriorityClass != nil {
 		if err := AssertStringRulesRequired(*obj.PriorityClass); err != nil {
+			return err
+		}
+	}
+	if obj.RequestRouting != nil {
+		if err := AssertRequestRoutingRulesRequired(*obj.RequestRouting); err != nil {
 			return err
 		}
 	}
@@ -175,16 +175,6 @@ func AssertDistributedInferenceCommonRulesV2Constraints(obj DistributedInference
 	//////////////////////// RUNAI START (2.1) //////////////////////////
 
 	//////////////////////// RUNAI END //////////////////////////
-	if obj.LoadAwareRouting != nil {
-		if err := AssertBooleanRulesConstraints(*obj.LoadAwareRouting); err != nil {
-			return err
-		}
-	}
-	//////////////////////// RUNAI START (18.2) //////////////////////////
-	//////////////////////// RUNAI END //////////////////////////
-	//////////////////////// RUNAI START (2.1) //////////////////////////
-
-	//////////////////////// RUNAI END //////////////////////////
 	if obj.NodePools != nil {
 		if err := AssertArrayRulesConstraints(*obj.NodePools); err != nil {
 			return err
@@ -207,6 +197,16 @@ func AssertDistributedInferenceCommonRulesV2Constraints(obj DistributedInference
 	//////////////////////// RUNAI END //////////////////////////
 	if obj.PriorityClass != nil {
 		if err := AssertStringRulesConstraints(*obj.PriorityClass); err != nil {
+			return err
+		}
+	}
+	//////////////////////// RUNAI START (18.2) //////////////////////////
+	//////////////////////// RUNAI END //////////////////////////
+	//////////////////////// RUNAI START (2.1) //////////////////////////
+
+	//////////////////////// RUNAI END //////////////////////////
+	if obj.RequestRouting != nil {
+		if err := AssertRequestRoutingRulesConstraints(*obj.RequestRouting); err != nil {
 			return err
 		}
 	}

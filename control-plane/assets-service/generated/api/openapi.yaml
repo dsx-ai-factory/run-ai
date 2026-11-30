@@ -31580,14 +31580,34 @@ components:
             if the number of workers is greater than 0.
           nullable: true
           type: object
-    LoadAwareRouting:
-      default: false
-      description: "Route requests to the serving port through the endpoint picker,\
-        \ which picks a Pod by load. It can be set only when the workload is created.\
-        \ Requires cluster version 3.1.0 or later, with the inference endpoint controller\
-        \ enabled and an administrator-enabled Gateway on the cluster."
+    RequestRoutingModelServer:
+      description: |
+        The engine that serves the model, so that load-aware routing reads its metrics. Requires enabled to be true.
+
+        Possible values:
+        - `vllm`: vLLM, in a version that exports vllm:kv_cache_usage_perc. (Default)
+        - `sglang`: SGLang, run with --enable-metrics.
+      enum:
+      - vllm
+      - sglang
       nullable: true
-      type: boolean
+      type: string
+    RequestRouting:
+      description: "Load-aware routing for the serving endpoint: the endpoint picker\
+        \ sends each request to a replica chosen by its load and cache state. The\
+        \ settings can be set only when the workload is created. Requires cluster\
+        \ version 3.1.0 or later, with the inference endpoint controller enabled and\
+        \ an administrator-enabled Gateway on the cluster."
+      nullable: true
+      properties:
+        enabled:
+          default: false
+          description: Turns load-aware routing on.
+          nullable: true
+          type: boolean
+        modelServer:
+          $ref: '#/components/schemas/RequestRoutingModelServer'
+      type: object
     DistributedInferenceRestartPolicy:
       default: RecreateGroupOnPodRestart
       description: |
@@ -31747,16 +31767,16 @@ components:
         properties:
           category:
             $ref: '#/components/schemas/Category'
-          loadAwareRouting:
-            allOf:
-            - $ref: '#/components/schemas/LoadAwareRouting'
-            x-internal: true
           nodePools:
             $ref: '#/components/schemas/NodePools'
           preemptibility:
             $ref: '#/components/schemas/Preemptibility'
           priorityClass:
             $ref: '#/components/schemas/PriorityClass'
+          requestRouting:
+            allOf:
+            - $ref: '#/components/schemas/RequestRouting'
+            x-internal: true
           restartPolicy:
             $ref: '#/components/schemas/DistributedInferenceRestartPolicy'
           servingPort:
@@ -32959,6 +32979,7 @@ components:
           initializationTimeoutSeconds: 1
           concurrencyHardLimit: 0
         maxReplicas: null
+        requestRouting: ""
         servingPort:
           container: 1
           protocol: protocol
@@ -33364,7 +33385,6 @@ components:
             name: storage-instance-a
             readOnly: true
             exclude: false
-        loadAwareRouting: ""
         ports:
         - container: 8080
           serviceType: LoadBalancer
@@ -35191,6 +35211,7 @@ components:
             initializationTimeoutSeconds: 1
             concurrencyHardLimit: 0
           maxReplicas: null
+          requestRouting: ""
           servingPort:
             container: 1
             protocol: protocol
@@ -35596,7 +35617,6 @@ components:
               name: storage-instance-a
               readOnly: true
               exclude: false
-          loadAwareRouting: ""
           ports:
           - container: 8080
             serviceType: LoadBalancer

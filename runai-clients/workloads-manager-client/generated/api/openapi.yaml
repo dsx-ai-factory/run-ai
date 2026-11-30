@@ -2157,14 +2157,37 @@ components:
           nullable: true
           type: boolean
       type: object
-    LoadAwareRouting:
-      default: false
-      description: "Route requests to the serving port through the endpoint picker,\
-        \ which picks a Pod by load. It can be set only when the workload is created.\
-        \ Requires cluster version 3.1.0 or later, with the inference endpoint controller\
-        \ enabled and an administrator-enabled Gateway on the cluster."
+    RequestRoutingModelServer:
+      description: |
+        The engine that serves the model, so that load-aware routing reads its metrics. Requires enabled to be true.
+
+        Possible values:
+        - `vllm`: vLLM, in a version that exports vllm:kv_cache_usage_perc. (Default)
+        - `sglang`: SGLang, run with --enable-metrics.
+      enum:
+      - vllm
+      - sglang
       nullable: true
-      type: boolean
+      type: string
+    RequestRouting:
+      description: "Load-aware routing for the serving endpoint: the endpoint picker\
+        \ sends each request to a replica chosen by its load and cache state. The\
+        \ settings can be set only when the workload is created. Requires cluster\
+        \ version 3.1.0 or later, with the inference endpoint controller enabled and\
+        \ an administrator-enabled Gateway on the cluster."
+      example:
+        enabled: false
+        modelServer: vllm
+      nullable: true
+      properties:
+        enabled:
+          default: false
+          description: Turns load-aware routing on.
+          nullable: true
+          type: boolean
+        modelServer:
+          $ref: '#/components/schemas/RequestRoutingModelServer'
+      type: object
     WorkloadV2ConfigurationInferenceRouting:
       additionalProperties: false
       description: Inference routing fields from the policy-validated workload spec.
@@ -2172,24 +2195,22 @@ components:
         public workload submissions. Workloads Manager resolves them into externalAccess.inference
         on the serving endpoint.
       example:
-        loadAwareRouting: false
+        requestRouting:
+          enabled: false
+          modelServer: vllm
       nullable: true
       properties:
-        loadAwareRouting:
-          default: false
-          description: "Route requests to the serving port through the endpoint picker,\
-            \ which picks a Pod by load. It can be set only when the workload is created.\
-            \ Requires cluster version 3.1.0 or later, with the inference endpoint\
-            \ controller enabled and an administrator-enabled Gateway on the cluster."
-          nullable: true
-          type: boolean
+        requestRouting:
+          $ref: '#/components/schemas/RequestRouting'
       type: object
     WorkloadV2Configuration:
       description: Specifies the features configuration to apply to a workload.
       example:
         mnnvl: mnnvl
         inferenceRouting:
-          loadAwareRouting: false
+          requestRouting:
+            enabled: false
+            modelServer: vllm
         pvcs:
         - metadata:
             name: my-pytorch-pvc
@@ -2542,7 +2563,9 @@ components:
         configuration:
           mnnvl: mnnvl
           inferenceRouting:
-            loadAwareRouting: false
+            requestRouting:
+              enabled: false
+              modelServer: vllm
           pvcs:
           - metadata:
               name: my-pytorch-pvc
@@ -2953,7 +2976,9 @@ components:
           configuration:
             mnnvl: mnnvl
             inferenceRouting:
-              loadAwareRouting: false
+              requestRouting:
+                enabled: false
+                modelServer: vllm
             pvcs:
             - metadata:
                 name: my-pytorch-pvc
@@ -3533,7 +3558,9 @@ components:
         configuration:
           mnnvl: mnnvl
           inferenceRouting:
-            loadAwareRouting: false
+            requestRouting:
+              enabled: false
+              modelServer: vllm
           pvcs:
           - metadata:
               name: my-pytorch-pvc
@@ -3902,7 +3929,9 @@ components:
           configuration:
             mnnvl: mnnvl
             inferenceRouting:
-              loadAwareRouting: false
+              requestRouting:
+                enabled: false
+                modelServer: vllm
             pvcs:
             - metadata:
                 name: my-pytorch-pvc
@@ -4380,7 +4409,9 @@ components:
             configuration:
               mnnvl: mnnvl
               inferenceRouting:
-                loadAwareRouting: false
+                requestRouting:
+                  enabled: false
+                  modelServer: vllm
               pvcs:
               - metadata:
                   name: my-pytorch-pvc
@@ -6477,10 +6508,6 @@ components:
             $ref: '#/components/schemas/ImagePullSecrets'
           labels:
             $ref: '#/components/schemas/Labels'
-          loadAwareRouting:
-            allOf:
-            - $ref: '#/components/schemas/LoadAwareRouting'
-            x-internal: true
           modelStore:
             $ref: '#/components/schemas/NimServiceSpec_allOf_modelStore'
           multiNode:
@@ -6497,6 +6524,10 @@ components:
             $ref: '#/components/schemas/Probes'
           replicas:
             $ref: '#/components/schemas/NimServiceReplicas'
+          requestRouting:
+            allOf:
+            - $ref: '#/components/schemas/RequestRouting'
+            x-internal: true
           security:
             $ref: '#/components/schemas/NimServiceSpec_allOf_security'
           servingPort:
@@ -6507,6 +6538,7 @@ components:
       example:
         image: python:3.8
         imagePullPolicy: Always
+        requestRouting: ""
         servingPort:
           serviceType: ClusterIP
           port: 8000
@@ -6555,7 +6587,6 @@ components:
         - name: billing
           exclude: false
           value: my-billing-unit
-        loadAwareRouting: ""
         priorityClass: null
         labels:
         - name: stage
@@ -6765,6 +6796,7 @@ components:
         spec:
           image: python:3.8
           imagePullPolicy: Always
+          requestRouting: ""
           servingPort:
             serviceType: ClusterIP
             port: 8000
@@ -6813,7 +6845,6 @@ components:
           - name: billing
             exclude: false
             value: my-billing-unit
-          loadAwareRouting: ""
           priorityClass: null
           labels:
           - name: stage
@@ -7031,7 +7062,9 @@ components:
           configuration:
             mnnvl: mnnvl
             inferenceRouting:
-              loadAwareRouting: false
+              requestRouting:
+                enabled: false
+                modelServer: vllm
             pvcs:
             - metadata:
                 name: my-pytorch-pvc
@@ -7371,6 +7404,7 @@ components:
         spec:
           image: python:3.8
           imagePullPolicy: Always
+          requestRouting: ""
           servingPort:
             serviceType: ClusterIP
             port: 8000
@@ -7419,7 +7453,6 @@ components:
           - name: billing
             exclude: false
             value: my-billing-unit
-          loadAwareRouting: ""
           priorityClass: null
           labels:
           - name: stage
@@ -7696,6 +7729,7 @@ components:
         spec:
           image: python:3.8
           imagePullPolicy: Always
+          requestRouting: ""
           servingPort:
             serviceType: ClusterIP
             port: 8000
@@ -7744,7 +7778,6 @@ components:
           - name: billing
             exclude: false
             value: my-billing-unit
-          loadAwareRouting: ""
           priorityClass: null
           labels:
           - name: stage

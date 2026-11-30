@@ -20812,6 +20812,18 @@ components:
             - $ref: '#/components/schemas/DistributedInferenceLeaderWorkerSpec1'
           nullable: true
           type: object
+    RequestRoutingModelServer:
+      type: string
+      enum:
+        - vllm
+        - sglang
+      description: |
+        The engine that serves the model, so that load-aware routing reads its metrics. Requires enabled to be true.
+
+        Possible values:
+        - `vllm`: vLLM, in a version that exports vllm:kv_cache_usage_perc. (Default)
+        - `sglang`: SGLang, run with --enable-metrics.
+      nullable: true
     DistributedInferenceRestartPolicy:
       description: |
         Determines the behavior when a pod fails.
@@ -23296,6 +23308,30 @@ components:
       allOf:
         - $ref: '#/components/schemas/StringRulesCommon'
         - $ref: '#/components/schemas/PreemptibilityOptions'
+      nullable: true
+      type: object
+    RequestRoutingModelServerOptions:
+      properties:
+        options:
+          type: array
+          items:
+            required:
+              - value
+            properties:
+              value:
+                $ref: '#/components/schemas/RequestRoutingModelServer'
+              displayed:
+                description: Textual description of the value
+                type: string
+                nullable: true
+                pattern: .*
+          nullable: true
+      nullable: true
+      type: object
+    RequestRoutingModelServerRules:
+      allOf:
+        - $ref: '#/components/schemas/StringRulesCommon'
+        - $ref: '#/components/schemas/RequestRoutingModelServerOptions'
       nullable: true
       type: object
     DistributedInferenceRestartPolicyOptions:

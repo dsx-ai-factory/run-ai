@@ -161,6 +161,8 @@ Class | Method | HTTP request | Description
  - [PvcAddedAttrValue](docs/PvcAddedAttrValue.md)
  - [PvcVolumeMode](docs/PvcVolumeMode.md)
  - [RequestInfo](docs/RequestInfo.md)
+ - [RequestRouting](docs/RequestRouting.md)
+ - [RequestRoutingModelServer](docs/RequestRoutingModelServer.md)
  - [ResponseInfo](docs/ResponseInfo.md)
  - [RunState](docs/RunState.md)
  - [ServicePort](docs/ServicePort.md)

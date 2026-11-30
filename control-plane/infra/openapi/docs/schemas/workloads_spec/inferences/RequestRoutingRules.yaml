@@ -1,0 +1,7 @@
+properties:
+  enabled:
+    $ref: "../../policy_rules/BooleanRules.yaml"
+  modelServer:
+    $ref: "./RequestRoutingModelServerRules.yaml"
+nullable: true
+type: object

@@ -4,7 +4,7 @@
 
 Name | Type | Description | Notes
 ------------ | ------------- | ------------- | -------------
-**LoadAwareRouting** | Pointer to **NullableBool** | Route requests to the serving port through the endpoint picker, which picks a Pod by load. It can be set only when the workload is created. Requires cluster version 3.1.0 or later, with the inference endpoint controller enabled and an administrator-enabled Gateway on the cluster. | [optional] [default to false]
+**RequestRouting** | Pointer to [**NullableRequestRouting**](RequestRouting.md) |  | [optional] 
 
 ## Methods
 
@@ -25,41 +25,41 @@ NewWorkloadV2ConfigurationInferenceRoutingWithDefaults instantiates a new Worklo
 This constructor will only assign default values to properties that have it defined,
 but it doesn't guarantee that properties required by API are set
 
-### GetLoadAwareRouting
+### GetRequestRouting
 
-`func (o *WorkloadV2ConfigurationInferenceRouting) GetLoadAwareRouting() bool`
+`func (o *WorkloadV2ConfigurationInferenceRouting) GetRequestRouting() RequestRouting`
 
-GetLoadAwareRouting returns the LoadAwareRouting field if non-nil, zero value otherwise.
+GetRequestRouting returns the RequestRouting field if non-nil, zero value otherwise.
 
-### GetLoadAwareRoutingOk
+### GetRequestRoutingOk
 
-`func (o *WorkloadV2ConfigurationInferenceRouting) GetLoadAwareRoutingOk() (*bool, bool)`
+`func (o *WorkloadV2ConfigurationInferenceRouting) GetRequestRoutingOk() (*RequestRouting, bool)`
 
-GetLoadAwareRoutingOk returns a tuple with the LoadAwareRouting field if it's non-nil, zero value otherwise
+GetRequestRoutingOk returns a tuple with the RequestRouting field if it's non-nil, zero value otherwise
 and a boolean to check if the value has been set.
 
-### SetLoadAwareRouting
+### SetRequestRouting
 
-`func (o *WorkloadV2ConfigurationInferenceRouting) SetLoadAwareRouting(v bool)`
+`func (o *WorkloadV2ConfigurationInferenceRouting) SetRequestRouting(v RequestRouting)`
 
-SetLoadAwareRouting sets LoadAwareRouting field to given value.
+SetRequestRouting sets RequestRouting field to given value.
 
-### HasLoadAwareRouting
+### HasRequestRouting
 
-`func (o *WorkloadV2ConfigurationInferenceRouting) HasLoadAwareRouting() bool`
+`func (o *WorkloadV2ConfigurationInferenceRouting) HasRequestRouting() bool`
 
-HasLoadAwareRouting returns a boolean if a field has been set.
+HasRequestRouting returns a boolean if a field has been set.
 
-### SetLoadAwareRoutingNil
+### SetRequestRoutingNil
 
-`func (o *WorkloadV2ConfigurationInferenceRouting) SetLoadAwareRoutingNil(b bool)`
+`func (o *WorkloadV2ConfigurationInferenceRouting) SetRequestRoutingNil(b bool)`
 
- SetLoadAwareRoutingNil sets the value for LoadAwareRouting to be an explicit nil
+ SetRequestRoutingNil sets the value for RequestRouting to be an explicit nil
 
-### UnsetLoadAwareRouting
-`func (o *WorkloadV2ConfigurationInferenceRouting) UnsetLoadAwareRouting()`
+### UnsetRequestRouting
+`func (o *WorkloadV2ConfigurationInferenceRouting) UnsetRequestRouting()`
 
-UnsetLoadAwareRouting ensures that no value is present for LoadAwareRouting, not even an explicit nil
+UnsetRequestRouting ensures that no value is present for RequestRouting, not even an explicit nil
 
 [[Back to Model list]](../README.md#documentation-for-models) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to README]](../README.md)
 

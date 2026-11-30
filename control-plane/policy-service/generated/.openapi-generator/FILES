@@ -369,6 +369,12 @@ pkg/api/model_related_urls_defaults.go
 pkg/api/model_related_urls_rules.go
 pkg/api/model_replica_defaults_v2.go
 pkg/api/model_replica_rules_v2.go
+pkg/api/model_request_routing.go
+pkg/api/model_request_routing_model_server.go
+pkg/api/model_request_routing_model_server_options.go
+pkg/api/model_request_routing_model_server_options_options_inner.go
+pkg/api/model_request_routing_model_server_rules.go
+pkg/api/model_request_routing_rules.go
 pkg/api/model_restart_policy.go
 pkg/api/model_restart_policy_options.go
 pkg/api/model_restart_policy_options_options_inner.go

@@ -191,11 +191,27 @@ const (
 	EnvoyPort = 8081
 )
 
+// ModelServer names the engine that serves the model. The endpoint picker reads
+// the load and cache metrics under that engine's names.
+// +kubebuilder:validation:Enum=vllm;sglang
+type ModelServer string
+
+const (
+	// ModelServerVLLM reads vLLM metrics (vllm:*), the endpoint picker default.
+	ModelServerVLLM ModelServer = "vllm"
+	// ModelServerSGLang reads SGLang metrics (sglang:*). The server must run with --enable-metrics.
+	ModelServerSGLang ModelServer = "sglang"
+)
+
 // EppSpec configures the endpoint picker the controller deploys.
 type EppSpec struct {
 	// profile selects a versioned configuration, image, startup flags and ports.
 	// +required
 	Profile EppProfile `json:"profile"`
+
+	// modelServer is the engine that serves the model. Omitted means vllm.
+	// +optional
+	ModelServer ModelServer `json:"modelServer,omitempty"`
 
 	// scheduling tunes pod selection.
 	// +optional

@@ -103,6 +103,9 @@ func (nsi *NimServicesImpl) CreateNimService(ctx context.Context, request api.Ni
 	if err := validateNimServingPortAuthFieldsConsistency(request.Spec.ServingPort); err != nil {
 		return nil, ToSubmissionError(err)
 	}
+	if routingErr := validateRequestRouting(request.Spec.RequestRouting); routingErr != nil {
+		return nil, routingErr
+	}
 	inferenceRouting := nimInferenceRouting(request.Spec)
 	if inferenceRouting != nil {
 		if err := validateNimInferenceRouting(request.Spec.ServingPort); err != nil {
@@ -150,7 +153,7 @@ func (nsi *NimServicesImpl) CreateNimService(ctx context.Context, request api.Ni
 	// Updates do not apply the project policy again, so persist the resolved routing
 	// fields; otherwise an opt-in from policy defaults would be lost on update.
 	if inferenceRouting != nil {
-		submittedSpec.LoadAwareRouting = inferenceRouting.LoadAwareRouting
+		submittedSpec.RequestRouting = inferenceRouting.RequestRouting
 	}
 	ctx, ctxErr := nsi.updateContextWithMergedSpec(ctx, &request.Metadata, submittedSpec)
 	if ctxErr != nil {
@@ -467,6 +470,9 @@ func (nsi *NimServicesImpl) UpdateNimServiceSpec(ctx context.Context, id string,
 	}
 	if err := validateNimServingPortAuthFieldsConsistency(mergedSpec.ServingPort); err != nil {
 		return nil, err
+	}
+	if routingErr := validateRequestRouting(mergedSpec.RequestRouting); routingErr != nil {
+		return nil, SubmissionErrorToApiError(routingErr)
 	}
 	inferenceRouting := nimInferenceRouting(mergedSpec)
 	if routingErr := validateInferenceRoutingUnchanged(qRecord.Configuration, inferenceRouting); routingErr != nil {

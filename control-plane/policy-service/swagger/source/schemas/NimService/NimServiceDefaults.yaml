@@ -63,10 +63,6 @@ allOf:
       $ref: ../../../../../infra/openapi/docs/schemas/workloads_spec/advanced/ImagePullSecretsDefaults.yaml
     labels:
       $ref: ../../../../../infra/openapi/docs/schemas/workloads_spec/advanced/LabelsDefaults.yaml
-    loadAwareRouting:
-      allOf:
-      - $ref: ../../../../../infra/openapi/docs/schemas/workloads_spec/inferences/LoadAwareRouting.yaml
-      x-internal: true
     modelStore:
       nullable: true
       properties:
@@ -89,6 +85,10 @@ allOf:
       $ref: ../../../../../infra/openapi/docs/schemas/workloads_spec/container/Probes.yaml
     replicas:
       $ref: ../../../../../infra/openapi/docs/schemas/workloads_spec/nim_services/NimServiceReplicas.yaml
+    requestRouting:
+      allOf:
+      - $ref: ../../../../../infra/openapi/docs/schemas/workloads_spec/inferences/RequestRouting.yaml
+      x-internal: true
     security:
       nullable: true
       properties:

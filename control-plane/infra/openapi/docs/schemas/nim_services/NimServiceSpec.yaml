@@ -63,10 +63,6 @@ allOf:
       $ref: ../workloads_spec/advanced/ImagePullSecrets.yaml
     labels:
       $ref: ../workloads_spec/advanced/Labels.yaml
-    loadAwareRouting:
-      allOf:
-      - $ref: ../workloads_spec/inferences/LoadAwareRouting.yaml
-      x-internal: true
     modelStore:
       nullable: true
       properties:
@@ -89,6 +85,10 @@ allOf:
       $ref: ../workloads_spec/container/Probes.yaml
     replicas:
       $ref: ../workloads_spec/nim_services/NimServiceReplicas.yaml
+    requestRouting:
+      allOf:
+      - $ref: ../workloads_spec/inferences/RequestRouting.yaml
+      x-internal: true
     security:
       nullable: true
       properties:

@@ -6376,12 +6376,6 @@
         "nullable": true,
         "pattern": ".*"
       },
-      "LoadAwareRouting": {
-        "description": "Route requests to the serving port through the endpoint picker, which picks a Pod by load. It can be set only when the workload is created. Requires cluster version 3.1.0 or later, with the inference endpoint controller enabled and an administrator-enabled Gateway on the cluster.",
-        "type": "boolean",
-        "default": false,
-        "nullable": true
-      },
       "NodePools": {
         "description": "A prioritized list of node pools for the scheduler to run the workload on. The scheduler will always try to use the first node pool before moving to the next one if the first is not available.",
         "type": "array",
@@ -6413,6 +6407,31 @@
         "type": "string",
         "nullable": true,
         "pattern": ".*"
+      },
+      "RequestRoutingModelServer": {
+        "type": "string",
+        "enum": [
+          "vllm",
+          "sglang"
+        ],
+        "description": "The engine that serves the model, so that load-aware routing reads its metrics. Requires enabled to be true.\n\nPossible values:\n- `vllm`: vLLM, in a version that exports vllm:kv_cache_usage_perc. (Default)\n- `sglang`: SGLang, run with --enable-metrics.\n",
+        "nullable": true
+      },
+      "RequestRouting": {
+        "description": "Load-aware routing for the serving endpoint: the endpoint picker sends each request to a replica chosen by its load and cache state. The settings can be set only when the workload is created. Requires cluster version 3.1.0 or later, with the inference endpoint controller enabled and an administrator-enabled Gateway on the cluster.",
+        "type": "object",
+        "nullable": true,
+        "properties": {
+          "enabled": {
+            "description": "Turns load-aware routing on.",
+            "type": "boolean",
+            "default": false,
+            "nullable": true
+          },
+          "modelServer": {
+            "$ref": "#/components/schemas/RequestRoutingModelServer"
+          }
+        }
       },
       "DistributedInferenceRestartPolicy": {
         "description": "Determines the behavior when a pod fails.\n- `RecreateGroupOnPodRestart`: Restarts all pods in the group if any pod fails.\n- `None`: No automatic restart behavior is applied.\n",
@@ -6573,14 +6592,6 @@
               "category": {
                 "$ref": "#/components/schemas/Category"
               },
-              "loadAwareRouting": {
-                "allOf": [
-                  {
-                    "$ref": "#/components/schemas/LoadAwareRouting"
-                  }
-                ],
-                "x-internal": true
-              },
               "nodePools": {
                 "$ref": "#/components/schemas/NodePools"
               },
@@ -6589,6 +6600,14 @@
               },
               "priorityClass": {
                 "$ref": "#/components/schemas/PriorityClass"
+              },
+              "requestRouting": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/RequestRouting"
+                  }
+                ],
+                "x-internal": true
               },
               "restartPolicy": {
                 "$ref": "#/components/schemas/DistributedInferenceRestartPolicy"
@@ -9078,6 +9097,56 @@
         "nullable": true,
         "type": "object"
       },
+      "RequestRoutingModelServerOptions": {
+        "properties": {
+          "options": {
+            "type": "array",
+            "items": {
+              "required": [
+                "value"
+              ],
+              "properties": {
+                "value": {
+                  "$ref": "#/components/schemas/RequestRoutingModelServer"
+                },
+                "displayed": {
+                  "description": "Textual description of the value",
+                  "type": "string",
+                  "nullable": true,
+                  "pattern": ".*"
+                }
+              }
+            },
+            "nullable": true
+          }
+        },
+        "nullable": true,
+        "type": "object"
+      },
+      "RequestRoutingModelServerRules": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/StringRulesCommon"
+          },
+          {
+            "$ref": "#/components/schemas/RequestRoutingModelServerOptions"
+          }
+        ],
+        "nullable": true,
+        "type": "object"
+      },
+      "RequestRoutingRules": {
+        "properties": {
+          "enabled": {
+            "$ref": "#/components/schemas/BooleanRules"
+          },
+          "modelServer": {
+            "$ref": "#/components/schemas/RequestRoutingModelServerRules"
+          }
+        },
+        "nullable": true,
+        "type": "object"
+      },
       "DistributedInferenceRestartPolicyOptions": {
         "properties": {
           "options": {
@@ -9241,14 +9310,6 @@
               "category": {
                 "$ref": "#/components/schemas/StringRules"
               },
-              "loadAwareRouting": {
-                "allOf": [
-                  {
-                    "$ref": "#/components/schemas/BooleanRules"
-                  }
-                ],
-                "x-internal": true
-              },
               "nodePools": {
                 "$ref": "#/components/schemas/ArrayRules"
               },
@@ -9257,6 +9318,14 @@
               },
               "priorityClass": {
                 "$ref": "#/components/schemas/StringRules"
+              },
+              "requestRouting": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/RequestRoutingRules"
+                  }
+                ],
+                "x-internal": true
               },
               "restartPolicy": {
                 "$ref": "#/components/schemas/DistributedInferenceRestartPolicyRules"
@@ -12566,14 +12635,6 @@
               "labels": {
                 "$ref": "#/components/schemas/LabelsDefaults"
               },
-              "loadAwareRouting": {
-                "allOf": [
-                  {
-                    "$ref": "#/components/schemas/LoadAwareRouting"
-                  }
-                ],
-                "x-internal": true
-              },
               "modelStore": {
                 "nullable": true,
                 "properties": {
@@ -12606,6 +12667,14 @@
               },
               "replicas": {
                 "$ref": "#/components/schemas/NimServiceReplicas"
+              },
+              "requestRouting": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/RequestRouting"
+                  }
+                ],
+                "x-internal": true
               },
               "security": {
                 "nullable": true,
@@ -12904,14 +12973,6 @@
               "labels": {
                 "$ref": "#/components/schemas/InstancesRules"
               },
-              "loadAwareRouting": {
-                "allOf": [
-                  {
-                    "$ref": "#/components/schemas/BooleanRules"
-                  }
-                ],
-                "x-internal": true
-              },
               "modelStore": {
                 "nullable": true,
                 "properties": {
@@ -12944,6 +13005,14 @@
               },
               "replicas": {
                 "$ref": "#/components/schemas/IntegerRules"
+              },
+              "requestRouting": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/RequestRoutingRules"
+                  }
+                ],
+                "x-internal": true
               },
               "security": {
                 "nullable": true,

@@ -2562,12 +2562,12 @@ fields:
           - NimServiceDefaults
           - NimServiceRules
 
-  loadAwareRouting:
-    name: loadAwareRouting
+  requestRouting:
+    name: requestRouting
     variants:
-      - spec: inferences/LoadAwareRouting.yaml
-        defaults: inferences/LoadAwareRouting.yaml
-        rules: ../policy_rules/BooleanRules.yaml
+      - spec: inferences/RequestRouting.yaml
+        defaults: inferences/RequestRouting.yaml
+        rules: inferences/RequestRoutingRules.yaml
         internal: true
         targets:
           - DinfCommonSpec

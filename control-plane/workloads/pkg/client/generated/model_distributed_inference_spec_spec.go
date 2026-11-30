@@ -24,16 +24,15 @@ var _ MappedNullable = &DistributedInferenceSpecSpec{}
 type DistributedInferenceSpecSpec struct {
 	// Specify the workload category assigned to the workload. Categories are used to classify and monitor different types of workloads within the NVIDIA Run:ai platform.
 	Category NullableString `json:"category,omitempty" validate:"regexp=.*"`
-	// Route requests to the serving port through the endpoint picker, which picks a Pod by load. It can be set only when the workload is created. Requires cluster version 3.1.0 or later, with the inference endpoint controller enabled and an administrator-enabled Gateway on the cluster.
-	LoadAwareRouting NullableBool `json:"loadAwareRouting,omitempty"`
 	// A prioritized list of node pools for the scheduler to run the workload on. The scheduler will always try to use the first node pool before moving to the next one if the first is not available.
 	NodePools      []string               `json:"nodePools,omitempty"`
 	Preemptibility NullablePreemptibility `json:"preemptibility,omitempty"`
 	// Specifies the priority class for the workload, which determines its scheduling behavior. Valid values are: very-low, low, medium-low, medium, medium-high, high, and very-high. Each workload type has a default priority. To view the default priority for each workload type, use the GET /workload-types endpoint. Once you change the priority from the default value defined for that workload type, the preemptibility field is not automatically updated. Make sure to set the desired preemptibility value.
-	PriorityClass NullableString                            `json:"priorityClass,omitempty" validate:"regexp=.*"`
-	RestartPolicy NullableDistributedInferenceRestartPolicy `json:"restartPolicy,omitempty"`
-	ServingPort   NullableDistributedInferenceServingPort   `json:"servingPort,omitempty"`
-	StartupPolicy NullableDistributedInferenceStartupPolicy `json:"startupPolicy,omitempty"`
+	PriorityClass  NullableString                            `json:"priorityClass,omitempty" validate:"regexp=.*"`
+	RequestRouting NullableRequestRouting                    `json:"requestRouting,omitempty"`
+	RestartPolicy  NullableDistributedInferenceRestartPolicy `json:"restartPolicy,omitempty"`
+	ServingPort    NullableDistributedInferenceServingPort   `json:"servingPort,omitempty"`
+	StartupPolicy  NullableDistributedInferenceStartupPolicy `json:"startupPolicy,omitempty"`
 	// Specifies the number of worker nodes to run. If set to 0, only the leader node will run, and no worker pods will be created. In this case, worker spec is not required.
 	Workers NullableInt32 `json:"workers,omitempty"`
 	// Specifies the number of leader-worker sets to deploy. Each replica represents a group consisting of one leader pod and multiple worker pods.  For example, setting replicas: 3 will create 3 independent groups, each with its own leader and corresponding set of workers.
@@ -118,49 +117,6 @@ func (o *DistributedInferenceSpecSpec) SetCategoryNil() {
 // UnsetCategory ensures that no value is present for Category, not even an explicit nil
 func (o *DistributedInferenceSpecSpec) UnsetCategory() {
 	o.Category.Unset()
-}
-
-// GetLoadAwareRouting returns the LoadAwareRouting field value if set, zero value otherwise (both if not set or set to explicit null).
-func (o *DistributedInferenceSpecSpec) GetLoadAwareRouting() bool {
-	if o == nil || IsNil(o.LoadAwareRouting.Get()) {
-		var ret bool
-		return ret
-	}
-	return *o.LoadAwareRouting.Get()
-}
-
-// GetLoadAwareRoutingOk returns a tuple with the LoadAwareRouting field value if set, nil otherwise
-// and a boolean to check if the value has been set.
-// NOTE: If the value is an explicit nil, `nil, true` will be returned
-func (o *DistributedInferenceSpecSpec) GetLoadAwareRoutingOk() (*bool, bool) {
-	if o == nil {
-		return nil, false
-	}
-	return o.LoadAwareRouting.Get(), o.LoadAwareRouting.IsSet()
-}
-
-// HasLoadAwareRouting returns a boolean if a field has been set.
-func (o *DistributedInferenceSpecSpec) HasLoadAwareRouting() bool {
-	if o != nil && o.LoadAwareRouting.IsSet() {
-		return true
-	}
-
-	return false
-}
-
-// SetLoadAwareRouting gets a reference to the given NullableBool and assigns it to the LoadAwareRouting field.
-func (o *DistributedInferenceSpecSpec) SetLoadAwareRouting(v bool) {
-	o.LoadAwareRouting.Set(&v)
-}
-
-// SetLoadAwareRoutingNil sets the value for LoadAwareRouting to be an explicit nil
-func (o *DistributedInferenceSpecSpec) SetLoadAwareRoutingNil() {
-	o.LoadAwareRouting.Set(nil)
-}
-
-// UnsetLoadAwareRouting ensures that no value is present for LoadAwareRouting, not even an explicit nil
-func (o *DistributedInferenceSpecSpec) UnsetLoadAwareRouting() {
-	o.LoadAwareRouting.Unset()
 }
 
 // GetNodePools returns the NodePools field value if set, zero value otherwise (both if not set or set to explicit null).
@@ -280,6 +236,49 @@ func (o *DistributedInferenceSpecSpec) SetPriorityClassNil() {
 // UnsetPriorityClass ensures that no value is present for PriorityClass, not even an explicit nil
 func (o *DistributedInferenceSpecSpec) UnsetPriorityClass() {
 	o.PriorityClass.Unset()
+}
+
+// GetRequestRouting returns the RequestRouting field value if set, zero value otherwise (both if not set or set to explicit null).
+func (o *DistributedInferenceSpecSpec) GetRequestRouting() RequestRouting {
+	if o == nil || IsNil(o.RequestRouting.Get()) {
+		var ret RequestRouting
+		return ret
+	}
+	return *o.RequestRouting.Get()
+}
+
+// GetRequestRoutingOk returns a tuple with the RequestRouting field value if set, nil otherwise
+// and a boolean to check if the value has been set.
+// NOTE: If the value is an explicit nil, `nil, true` will be returned
+func (o *DistributedInferenceSpecSpec) GetRequestRoutingOk() (*RequestRouting, bool) {
+	if o == nil {
+		return nil, false
+	}
+	return o.RequestRouting.Get(), o.RequestRouting.IsSet()
+}
+
+// HasRequestRouting returns a boolean if a field has been set.
+func (o *DistributedInferenceSpecSpec) HasRequestRouting() bool {
+	if o != nil && o.RequestRouting.IsSet() {
+		return true
+	}
+
+	return false
+}
+
+// SetRequestRouting gets a reference to the given NullableRequestRouting and assigns it to the RequestRouting field.
+func (o *DistributedInferenceSpecSpec) SetRequestRouting(v RequestRouting) {
+	o.RequestRouting.Set(&v)
+}
+
+// SetRequestRoutingNil sets the value for RequestRouting to be an explicit nil
+func (o *DistributedInferenceSpecSpec) SetRequestRoutingNil() {
+	o.RequestRouting.Set(nil)
+}
+
+// UnsetRequestRouting ensures that no value is present for RequestRouting, not even an explicit nil
+func (o *DistributedInferenceSpecSpec) UnsetRequestRouting() {
+	o.RequestRouting.Unset()
 }
 
 // GetRestartPolicy returns the RestartPolicy field value if set, zero value otherwise (both if not set or set to explicit null).
@@ -596,9 +595,6 @@ func (o DistributedInferenceSpecSpec) ToMap() (map[string]interface{}, error) {
 	if o.Category.IsSet() {
 		toSerialize["category"] = o.Category.Get()
 	}
-	if o.LoadAwareRouting.IsSet() {
-		toSerialize["loadAwareRouting"] = o.LoadAwareRouting.Get()
-	}
 	if o.NodePools != nil {
 		toSerialize["nodePools"] = o.NodePools
 	}
@@ -607,6 +603,9 @@ func (o DistributedInferenceSpecSpec) ToMap() (map[string]interface{}, error) {
 	}
 	if o.PriorityClass.IsSet() {
 		toSerialize["priorityClass"] = o.PriorityClass.Get()
+	}
+	if o.RequestRouting.IsSet() {
+		toSerialize["requestRouting"] = o.RequestRouting.Get()
 	}
 	if o.RestartPolicy.IsSet() {
 		toSerialize["restartPolicy"] = o.RestartPolicy.Get()

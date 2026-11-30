@@ -3659,12 +3659,6 @@ export interface DistributedInferenceCommonSpec {
      */
     'category'?: string | null;
     /**
-     * 
-     * @type {boolean}
-     * @memberof DistributedInferenceCommonSpec
-     */
-    'loadAwareRouting'?: boolean;
-    /**
      * A prioritized list of node pools for the scheduler to run the workload on. The scheduler will always try to use the first node pool before moving to the next one if the first is not available.
      * @type {Array<string>}
      * @memberof DistributedInferenceCommonSpec
@@ -3682,6 +3676,12 @@ export interface DistributedInferenceCommonSpec {
      * @memberof DistributedInferenceCommonSpec
      */
     'priorityClass'?: string | null;
+    /**
+     * 
+     * @type {RequestRouting}
+     * @memberof DistributedInferenceCommonSpec
+     */
+    'requestRouting'?: RequestRouting;
     /**
      * 
      * @type {DistributedInferenceRestartPolicy}
@@ -3726,12 +3726,6 @@ export interface DistributedInferenceCommonSpecAllOf {
      */
     'category'?: string | null;
     /**
-     * 
-     * @type {boolean}
-     * @memberof DistributedInferenceCommonSpecAllOf
-     */
-    'loadAwareRouting'?: boolean;
-    /**
      * A prioritized list of node pools for the scheduler to run the workload on. The scheduler will always try to use the first node pool before moving to the next one if the first is not available.
      * @type {Array<string>}
      * @memberof DistributedInferenceCommonSpecAllOf
@@ -3749,6 +3743,12 @@ export interface DistributedInferenceCommonSpecAllOf {
      * @memberof DistributedInferenceCommonSpecAllOf
      */
     'priorityClass'?: string | null;
+    /**
+     * 
+     * @type {RequestRouting}
+     * @memberof DistributedInferenceCommonSpecAllOf
+     */
+    'requestRouting'?: RequestRouting;
     /**
      * 
      * @type {DistributedInferenceRestartPolicy}
@@ -8976,6 +8976,39 @@ export interface RequestInfo {
     'afterUpdate': number;
 }
 /**
+ * Load-aware routing for the serving endpoint: the endpoint picker sends each request to a replica chosen by its load and cache state. The settings can be set only when the workload is created. Requires cluster version 3.1.0 or later, with the inference endpoint controller enabled and an administrator-enabled Gateway on the cluster.
+ * @export
+ * @interface RequestRouting
+ */
+export interface RequestRouting {
+    /**
+     * Turns load-aware routing on.
+     * @type {boolean}
+     * @memberof RequestRouting
+     */
+    'enabled'?: boolean | null;
+    /**
+     * 
+     * @type {RequestRoutingModelServer}
+     * @memberof RequestRouting
+     */
+    'modelServer'?: RequestRoutingModelServer | null;
+}
+/**
+ * The engine that serves the model, so that load-aware routing reads its metrics. Requires enabled to be true.  Possible values: - `vllm`: vLLM, in a version that exports vllm:kv_cache_usage_perc. (Default) - `sglang`: SGLang, run with --enable-metrics. 
+ * @export
+ * @enum {string}
+ */
+
+export const RequestRoutingModelServer = {
+    Vllm: 'vllm',
+    Sglang: 'sglang'
+} as const;
+
+export type RequestRoutingModelServer = typeof RequestRoutingModelServer[keyof typeof RequestRoutingModelServer];
+
+
+/**
  * 
  * @export
  * @interface ResourceClaimTemplateWorkload
@@ -10444,12 +10477,6 @@ export interface SupersetSpec {
      */
     'category'?: string | null;
     /**
-     * 
-     * @type {boolean}
-     * @memberof SupersetSpec
-     */
-    'loadAwareRouting'?: boolean;
-    /**
      * A prioritized list of node pools for the scheduler to run the workload on. The scheduler will always try to use the first node pool before moving to the next one if the first is not available.
      * @type {Array<string>}
      * @memberof SupersetSpec
@@ -10467,6 +10494,12 @@ export interface SupersetSpec {
      * @memberof SupersetSpec
      */
     'priorityClass'?: string | null;
+    /**
+     * 
+     * @type {RequestRouting}
+     * @memberof SupersetSpec
+     */
+    'requestRouting'?: RequestRouting;
     /**
      * 
      * @type {string}

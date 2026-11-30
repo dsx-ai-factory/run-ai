@@ -1727,11 +1727,30 @@
           }
         }
       },
-      "LoadAwareRouting": {
-        "description": "Route requests to the serving port through the endpoint picker, which picks a Pod by load. It can be set only when the workload is created. Requires cluster version 3.1.0 or later, with the inference endpoint controller enabled and an administrator-enabled Gateway on the cluster.",
-        "type": "boolean",
-        "default": false,
+      "RequestRoutingModelServer": {
+        "type": "string",
+        "enum": [
+          "vllm",
+          "sglang"
+        ],
+        "description": "The engine that serves the model, so that load-aware routing reads its metrics. Requires enabled to be true.\n\nPossible values:\n- `vllm`: vLLM, in a version that exports vllm:kv_cache_usage_perc. (Default)\n- `sglang`: SGLang, run with --enable-metrics.\n",
         "nullable": true
+      },
+      "RequestRouting": {
+        "description": "Load-aware routing for the serving endpoint: the endpoint picker sends each request to a replica chosen by its load and cache state. The settings can be set only when the workload is created. Requires cluster version 3.1.0 or later, with the inference endpoint controller enabled and an administrator-enabled Gateway on the cluster.",
+        "type": "object",
+        "nullable": true,
+        "properties": {
+          "enabled": {
+            "description": "Turns load-aware routing on.",
+            "type": "boolean",
+            "default": false,
+            "nullable": true
+          },
+          "modelServer": {
+            "$ref": "#/components/schemas/RequestRoutingModelServer"
+          }
+        }
       },
       "WorkloadV2ConfigurationInferenceRouting": {
         "type": "object",
@@ -1739,8 +1758,8 @@
         "additionalProperties": false,
         "description": "Inference routing fields from the policy-validated workload spec. Set only by the workloads service on the internal create API; rejected in public workload submissions. Workloads Manager resolves them into externalAccess.inference on the serving endpoint.",
         "properties": {
-          "loadAwareRouting": {
-            "$ref": "#/components/schemas/LoadAwareRouting"
+          "requestRouting": {
+            "$ref": "#/components/schemas/RequestRouting"
           }
         }
       },
@@ -3620,14 +3639,6 @@
               "labels": {
                 "$ref": "#/components/schemas/Labels"
               },
-              "loadAwareRouting": {
-                "allOf": [
-                  {
-                    "$ref": "#/components/schemas/LoadAwareRouting"
-                  }
-                ],
-                "x-internal": true
-              },
               "modelStore": {
                 "nullable": true,
                 "properties": {
@@ -3660,6 +3671,14 @@
               },
               "replicas": {
                 "$ref": "#/components/schemas/NimServiceReplicas"
+              },
+              "requestRouting": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/RequestRouting"
+                  }
+                ],
+                "x-internal": true
               },
               "security": {
                 "nullable": true,

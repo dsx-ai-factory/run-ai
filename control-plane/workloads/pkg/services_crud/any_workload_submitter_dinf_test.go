@@ -8,6 +8,7 @@ package services_crud
 import (
 	"context"
 	"encoding/json"
+	"net/http"
 	"testing"
 	"time"
 
@@ -180,11 +181,22 @@ func TestDinfInferenceRouting(t *testing.T) {
 		want   string
 	}{
 		{name: "no routing fields", mutate: func(*workloadsApi.DistributedInferenceSpecSpec) {}},
-		{name: "loadAwareRouting false", mutate: func(spec *workloadsApi.DistributedInferenceSpecSpec) { spec.SetLoadAwareRouting(false) }},
+		{name: "enabled false", mutate: func(spec *workloadsApi.DistributedInferenceSpecSpec) {
+			spec.SetRequestRouting(requestRoutingForTest(false, nil))
+		}},
 		{
-			name:   "loadAwareRouting true",
-			mutate: func(spec *workloadsApi.DistributedInferenceSpecSpec) { spec.SetLoadAwareRouting(true) },
-			want:   `{"loadAwareRouting":true}`,
+			name: "enabled true",
+			mutate: func(spec *workloadsApi.DistributedInferenceSpecSpec) {
+				spec.SetRequestRouting(requestRoutingForTest(true, nil))
+			},
+			want: `{"requestRouting":{"enabled":true}}`,
+		},
+		{
+			name: "enabled true with sglang",
+			mutate: func(spec *workloadsApi.DistributedInferenceSpecSpec) {
+				spec.SetRequestRouting(requestRoutingForTest(true, convutils.Ref(workloadsApi.REQUESTROUTINGMODELSERVER_SGLANG)))
+			},
+			want: `{"requestRouting":{"enabled":true,"modelServer":"sglang"}}`,
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -205,6 +217,57 @@ func TestDinfInferenceRouting(t *testing.T) {
 	}
 }
 
+func requestRoutingForTest(enabled bool, modelServer *workloadsApi.RequestRoutingModelServer) workloadsApi.RequestRouting {
+	requestRouting := workloadsApi.RequestRouting{}
+	requestRouting.SetEnabled(enabled)
+	if modelServer != nil {
+		requestRouting.SetModelServer(*modelServer)
+	}
+	return requestRouting
+}
+
+func TestResolveDinfRequestRouting(t *testing.T) {
+	vllm := workloadsApi.REQUESTROUTINGMODELSERVER_VLLM
+	sglang := workloadsApi.REQUESTROUTINGMODELSERVER_SGLANG
+	for _, tc := range []struct {
+		name         string
+		routing      *workloadsApi.RequestRouting
+		wantErr      string
+		wantResolved string
+	}{
+		{name: "no block"},
+		{name: "enabled false", routing: convutils.Ref(requestRoutingForTest(false, nil)), wantResolved: `{"enabled":false}`},
+		{name: "enabled true defaults the engine to vllm", routing: convutils.Ref(requestRoutingForTest(true, nil)), wantResolved: `{"enabled":true,"modelServer":"vllm"}`},
+		{name: "enabled true keeps sglang", routing: convutils.Ref(requestRoutingForTest(true, &sglang)), wantResolved: `{"enabled":true,"modelServer":"sglang"}`},
+		{name: "enabled false with modelServer", routing: convutils.Ref(requestRoutingForTest(false, &vllm)), wantErr: requestRoutingRequiresEnabledMessage},
+		{name: "enabled missing with modelServer", routing: &workloadsApi.RequestRouting{ModelServer: *workloadsApi.NewNullableRequestRoutingModelServer(&sglang)}, wantErr: requestRoutingRequiresEnabledMessage},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			spec := workloadsApi.NewSupersetSpec()
+			if tc.routing != nil {
+				spec.SetRequestRouting(*tc.routing)
+			}
+
+			err := resolveDinfRequestRouting(spec)
+
+			if tc.wantErr != "" {
+				require.NotNil(t, err)
+				require.EqualValues(t, http.StatusBadRequest, err.Code)
+				require.Equal(t, tc.wantErr, err.Message)
+				return
+			}
+			require.Nil(t, err)
+			if tc.wantResolved == "" {
+				require.Nil(t, spec.RequestRouting.Get())
+				return
+			}
+			raw, marshalErr := json.Marshal(spec.RequestRouting.Get())
+			require.NoError(t, marshalErr)
+			require.JSONEq(t, tc.wantResolved, string(raw))
+		})
+	}
+}
+
 func TestAnyWorkloadSubmitterDinfCreateCarriesInferenceRouting(t *testing.T) {
 	for _, tc := range []struct {
 		name    string
@@ -216,7 +279,7 @@ func TestAnyWorkloadSubmitterDinfCreateCarriesInferenceRouting(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			spec := newDinfSpecForTest()
 			if tc.optedIn {
-				spec.SetLoadAwareRouting(true)
+				spec.SetRequestRouting(requestRoutingForTest(true, nil))
 			}
 			wc, _ := newDinfCreateContextForTest(t, spec)
 
@@ -229,7 +292,8 @@ func TestAnyWorkloadSubmitterDinfCreateCarriesInferenceRouting(t *testing.T) {
 			require.Equal(t, tc.optedIn, configuration.HasInferenceRouting())
 			if tc.optedIn {
 				routing := configuration.GetInferenceRouting()
-				require.True(t, routing.GetLoadAwareRouting())
+				requestRouting := routing.GetRequestRouting()
+				require.True(t, requestRouting.GetEnabled())
 			}
 		})
 	}

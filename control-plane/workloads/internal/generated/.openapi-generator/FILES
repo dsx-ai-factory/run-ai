@@ -448,6 +448,12 @@ pkg/api/model_replica_type.go
 pkg/api/model_request_info.go
 pkg/api/model_request_resource_cores.go
 pkg/api/model_request_resource_quantity.go
+pkg/api/model_request_routing.go
+pkg/api/model_request_routing_model_server.go
+pkg/api/model_request_routing_model_server_options.go
+pkg/api/model_request_routing_model_server_options_options_inner.go
+pkg/api/model_request_routing_model_server_rules.go
+pkg/api/model_request_routing_rules.go
 pkg/api/model_requested_pods.go
 pkg/api/model_resource_claim_template_ref.go
 pkg/api/model_resource_claim_template_workload.go

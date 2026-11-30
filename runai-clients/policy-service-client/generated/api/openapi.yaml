@@ -10086,14 +10086,6 @@ components:
       nullable: true
       pattern: .*
       type: string
-    LoadAwareRouting:
-      default: false
-      description: "Route requests to the serving port through the endpoint picker,\
-        \ which picks a Pod by load. It can be set only when the workload is created.\
-        \ Requires cluster version 3.1.0 or later, with the inference endpoint controller\
-        \ enabled and an administrator-enabled Gateway on the cluster."
-      nullable: true
-      type: boolean
     NodePools:
       description: A prioritized list of node pools for the scheduler to run the workload
         on. The scheduler will always try to use the first node pool before moving
@@ -10138,6 +10130,34 @@ components:
       nullable: true
       pattern: .*
       type: string
+    RequestRoutingModelServer:
+      description: |
+        The engine that serves the model, so that load-aware routing reads its metrics. Requires enabled to be true.
+
+        Possible values:
+        - `vllm`: vLLM, in a version that exports vllm:kv_cache_usage_perc. (Default)
+        - `sglang`: SGLang, run with --enable-metrics.
+      enum:
+      - vllm
+      - sglang
+      nullable: true
+      type: string
+    RequestRouting:
+      description: "Load-aware routing for the serving endpoint: the endpoint picker\
+        \ sends each request to a replica chosen by its load and cache state. The\
+        \ settings can be set only when the workload is created. Requires cluster\
+        \ version 3.1.0 or later, with the inference endpoint controller enabled and\
+        \ an administrator-enabled Gateway on the cluster."
+      nullable: true
+      properties:
+        enabled:
+          default: false
+          description: Turns load-aware routing on.
+          nullable: true
+          type: boolean
+        modelServer:
+          $ref: '#/components/schemas/RequestRoutingModelServer'
+      type: object
     DistributedInferenceRestartPolicy:
       default: RecreateGroupOnPodRestart
       description: |
@@ -10285,16 +10305,16 @@ components:
         properties:
           category:
             $ref: '#/components/schemas/Category'
-          loadAwareRouting:
-            allOf:
-            - $ref: '#/components/schemas/LoadAwareRouting'
-            x-internal: true
           nodePools:
             $ref: '#/components/schemas/NodePools'
           preemptibility:
             $ref: '#/components/schemas/Preemptibility'
           priorityClass:
             $ref: '#/components/schemas/PriorityClass'
+          requestRouting:
+            allOf:
+            - $ref: '#/components/schemas/RequestRouting'
+            x-internal: true
           restartPolicy:
             $ref: '#/components/schemas/DistributedInferenceRestartPolicy'
           servingPort:
@@ -13968,6 +13988,29 @@ components:
         required: true
       nullable: true
       type: object
+    RequestRoutingModelServerOptions:
+      nullable: true
+      properties:
+        options:
+          items:
+            $ref: '#/components/schemas/RequestRoutingModelServerOptions_options_inner'
+          nullable: true
+          type: array
+      type: object
+    RequestRoutingModelServerRules:
+      allOf:
+      - $ref: '#/components/schemas/StringRulesCommon'
+      - $ref: '#/components/schemas/RequestRoutingModelServerOptions'
+      nullable: true
+      type: object
+    RequestRoutingRules:
+      nullable: true
+      properties:
+        enabled:
+          $ref: '#/components/schemas/BooleanRules'
+        modelServer:
+          $ref: '#/components/schemas/RequestRoutingModelServerRules'
+      type: object
     DistributedInferenceRestartPolicyOptions:
       nullable: true
       properties:
@@ -14052,16 +14095,16 @@ components:
         properties:
           category:
             $ref: '#/components/schemas/StringRules'
-          loadAwareRouting:
-            allOf:
-            - $ref: '#/components/schemas/BooleanRules'
-            x-internal: true
           nodePools:
             $ref: '#/components/schemas/ArrayRules'
           preemptibility:
             $ref: '#/components/schemas/PreemptibilityRules'
           priorityClass:
             $ref: '#/components/schemas/StringRules'
+          requestRouting:
+            allOf:
+            - $ref: '#/components/schemas/RequestRoutingRules'
+            x-internal: true
           restartPolicy:
             $ref: '#/components/schemas/DistributedInferenceRestartPolicyRules'
           servingPort:
@@ -61739,10 +61782,6 @@ components:
             $ref: '#/components/schemas/ImagePullSecretsDefaults'
           labels:
             $ref: '#/components/schemas/LabelsDefaults'
-          loadAwareRouting:
-            allOf:
-            - $ref: '#/components/schemas/LoadAwareRouting'
-            x-internal: true
           modelStore:
             $ref: '#/components/schemas/NimServiceDefaults_allOf_modelStore'
           multiNode:
@@ -61759,6 +61798,10 @@ components:
             $ref: '#/components/schemas/Probes'
           replicas:
             $ref: '#/components/schemas/NimServiceReplicas'
+          requestRouting:
+            allOf:
+            - $ref: '#/components/schemas/RequestRouting'
+            x-internal: true
           security:
             $ref: '#/components/schemas/NimServiceDefaults_allOf_security'
           servingPort:
@@ -61872,10 +61915,6 @@ components:
             $ref: '#/components/schemas/ImagePullSecretsRules'
           labels:
             $ref: '#/components/schemas/InstancesRules'
-          loadAwareRouting:
-            allOf:
-            - $ref: '#/components/schemas/BooleanRules'
-            x-internal: true
           modelStore:
             $ref: '#/components/schemas/NimServiceRules_allOf_modelStore'
           multiNode:
@@ -61892,6 +61931,10 @@ components:
             $ref: '#/components/schemas/ProbesRules'
           replicas:
             $ref: '#/components/schemas/IntegerRules'
+          requestRouting:
+            allOf:
+            - $ref: '#/components/schemas/RequestRoutingRules'
+            x-internal: true
           security:
             $ref: '#/components/schemas/NimServiceRules_allOf_security'
           servingPort:
@@ -75985,6 +76028,17 @@ components:
       properties:
         value:
           $ref: '#/components/schemas/Preemptibility'
+        displayed:
+          description: Textual description of the value
+          nullable: true
+          pattern: .*
+          type: string
+      required:
+      - value
+    RequestRoutingModelServerOptions_options_inner:
+      properties:
+        value:
+          $ref: '#/components/schemas/RequestRoutingModelServer'
         displayed:
           description: Textual description of the value
           nullable: true

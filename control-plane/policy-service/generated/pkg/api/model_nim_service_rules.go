@@ -68,11 +68,6 @@ type NimServiceRules struct {
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
 
 	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
-	//LoadAwareRouting *BooleanRules `json:"loadAwareRouting,omitempty"`
-	LoadAwareRouting *BooleanRules `json:"loadAwareRouting,omitempty" gorm:"serializer:json; type:jsonb;"`
-	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
-
-	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
 	//ModelStore *NimServiceRulesAllOfModelStore `json:"modelStore,omitempty"`
 	ModelStore *NimServiceRulesAllOfModelStore `json:"modelStore,omitempty" gorm:"serializer:json; type:jsonb;"`
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
@@ -110,6 +105,11 @@ type NimServiceRules struct {
 	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
 	//Replicas *IntegerRules `json:"replicas,omitempty"`
 	Replicas *IntegerRules `json:"replicas,omitempty" gorm:"serializer:json; type:jsonb;"`
+	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
+
+	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
+	//RequestRouting *RequestRoutingRules `json:"requestRouting,omitempty"`
+	RequestRouting *RequestRoutingRules `json:"requestRouting,omitempty" gorm:"serializer:json; type:jsonb;"`
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
 
 	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
@@ -175,11 +175,6 @@ func AssertNimServiceRulesRequired(obj NimServiceRules) error {
 			return err
 		}
 	}
-	if obj.LoadAwareRouting != nil {
-		if err := AssertBooleanRulesRequired(*obj.LoadAwareRouting); err != nil {
-			return err
-		}
-	}
 	if obj.ModelStore != nil {
 		if err := AssertNimServiceRulesAllOfModelStoreRequired(*obj.ModelStore); err != nil {
 			return err
@@ -217,6 +212,11 @@ func AssertNimServiceRulesRequired(obj NimServiceRules) error {
 	}
 	if obj.Replicas != nil {
 		if err := AssertIntegerRulesRequired(*obj.Replicas); err != nil {
+			return err
+		}
+	}
+	if obj.RequestRouting != nil {
+		if err := AssertRequestRoutingRulesRequired(*obj.RequestRouting); err != nil {
 			return err
 		}
 	}
@@ -335,16 +335,6 @@ func AssertNimServiceRulesConstraints(obj NimServiceRules) error {
 	//////////////////////// RUNAI START (2.1) //////////////////////////
 
 	//////////////////////// RUNAI END //////////////////////////
-	if obj.LoadAwareRouting != nil {
-		if err := AssertBooleanRulesConstraints(*obj.LoadAwareRouting); err != nil {
-			return err
-		}
-	}
-	//////////////////////// RUNAI START (18.2) //////////////////////////
-	//////////////////////// RUNAI END //////////////////////////
-	//////////////////////// RUNAI START (2.1) //////////////////////////
-
-	//////////////////////// RUNAI END //////////////////////////
 	if obj.ModelStore != nil {
 		if err := AssertNimServiceRulesAllOfModelStoreConstraints(*obj.ModelStore); err != nil {
 			return err
@@ -417,6 +407,16 @@ func AssertNimServiceRulesConstraints(obj NimServiceRules) error {
 	//////////////////////// RUNAI END //////////////////////////
 	if obj.Replicas != nil {
 		if err := AssertIntegerRulesConstraints(*obj.Replicas); err != nil {
+			return err
+		}
+	}
+	//////////////////////// RUNAI START (18.2) //////////////////////////
+	//////////////////////// RUNAI END //////////////////////////
+	//////////////////////// RUNAI START (2.1) //////////////////////////
+
+	//////////////////////// RUNAI END //////////////////////////
+	if obj.RequestRouting != nil {
+		if err := AssertRequestRoutingRulesConstraints(*obj.RequestRouting); err != nil {
 			return err
 		}
 	}
