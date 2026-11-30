@@ -72,11 +72,11 @@ Common optional variables:
 From `e2e/`:
 
 ```bash
-# Offline - no cluster required
-npm run test:unit
+# Offline checks used by public CI, no cluster required
+npm ci --ignore-scripts
+./node_modules/.bin/eslint . --ignore-path .eslintignore --ext .ts --quiet
 npm run typecheck
-npm run linter
-npm run format
+npm run test:unit
 
 # Or via Make (used in CI): lint + type-check
 make lint
@@ -98,6 +98,44 @@ npx playwright test -g "department"
 ```
 
 The runner uses the current kubeconfig context unless `KUBECONFIG_PATH` / `KUBECONFIG_CLUSTER_NAME` override it.
+
+## Contributing E2E changes
+
+This repository contains the application E2E tests for `main` and `release-3.0` under `e2e/`. Environment setup, credentials, and internal execution profiles stay in private CI.
+
+### Product and test changes
+
+When a product change needs an E2E update, submit both in the same PR against the same target branch. For example, a workspace submission change can update [the workloads service](../control-plane/workloads/) and [its workspace API tests](src/test/suites/playwright/parallel/viper/submitApi/workspaceApi.test.ts) together. Test-only PRs do not need a product change.
+
+Run the [local E2E checks](#how-to-run) before submitting. If you also change product code, run that service's checks as described in [CONTRIBUTING.md](../CONTRIBUTING.md#step-4-test-locally).
+
+API definition changes may also need [API-client regeneration](#api-client-development). CI uses the committed clients; it does not regenerate them.
+
+### PR test selection
+
+CI builds the selected public product commit and runs E2E code from that same commit, including test changes in the PR.
+
+| Change | Live E2E selection |
+| --- | --- |
+| Added or edited test files only | Changed parallel and serial tests supported by the PR environment and profile. |
+| Shared helpers, clients, dependencies, configuration, or deleted tests | The broader parallel and serial PR suites. |
+| Product code only | Tests selected by the product component labels. |
+| Product code and E2E together | Product component selection plus the changed tests. Shared E2E changes use the broader selection above. |
+| Only adding recognized skips or version/platform gates to existing tests | No live environment is needed. Public checks still apply. |
+| Removing a skip, changing a gate, or re-enabling a test | Live validation is required. |
+| E2E documentation only | No live environment is needed. |
+
+Test tags and version, platform, and profile restrictions still apply. A selected file does not guarantee every test inside it runs.
+
+Same-repository PRs trigger CI automatically. Fork PRs can run public checks without private credentials; live CI requires approval for the reviewed commit. See [CI for Contributors](../CONTRIBUTING.md#ci-for-contributors--what-runs-and-when) for the approval process.
+
+Offline checks do not run live E2E tests. When live validation is required, check that the selected tests ran at the expected commit and review the result and report link.
+
+### Broken tests, skips, and release fixes
+
+Fix product behavior and its matching E2E test together. Preserve intentional `test.skip`, `test.fixme`, and conditional skips for unsupported versions, platforms, or profiles. If a broken test needs a temporary skip, explain the failure, name its owner, and record the next action. Use a public issue when available; keep private ticket URLs and internal details out of public changes. Re-enabling the test needs live validation.
+
+For older releases, follow that release's contribution instructions and update its own test suite. A public backport does not update tests maintained in another repository.
 
 ## Layout
 
