@@ -12,16 +12,22 @@ import { SubjectAddableMultiSelect } from "@/components/rbac/common/subject-adda
 import { ScopeType, SubjectTypeExtended } from "@/swagger-models/authorization-client";
 import { accessRuleService } from "@/services/control-plane/rbac/access-rule.service/access-rule.service";
 import OrgUnitAdministratorsFields from "./org-unit-administrators-fields.vue";
+import RunaiBtn from "@/components/common/runai-btn/runai-btn.vue";
 import { CardItem } from "@/components/common/card-item";
+
+const { mockRoles, ROLE_OPTIONS } = vi.hoisted(() => {
+  const ROLE_OPTIONS = [
+    { label: "Viewer", value: 3 },
+    { label: "Department administrator", value: 7 },
+  ];
+  return { ROLE_OPTIONS, mockRoles: { options: ROLE_OPTIONS } };
+});
 
 vi.mock("@/composables/org-unit/use-access-rule-roles.composable", async () => {
   const { ref } = await import("vue");
   return {
     useAccessRuleRoles: () => ({
-      roleOptions: ref([
-        { label: "Viewer", value: 3 },
-        { label: "Department administrator", value: 7 },
-      ]),
+      roleOptions: ref(mockRoles.options),
       canAssignRoles: ref(true),
       loadRoles: vi.fn(),
       validateRole: (role: unknown) => !!role,
@@ -75,7 +81,10 @@ describe("OrgUnitAdministratorsFields", () => {
     wrapper = mountFields();
   });
 
-  afterEach(() => wrapper.unmount());
+  afterEach(() => {
+    wrapper.unmount();
+    mockRoles.options = ROLE_OPTIONS;
+  });
 
   it("starts without an administrator, which is valid and saves nothing", async () => {
     expect(wrapper.find(".administrator-rule").exists()).toBe(false);
@@ -106,6 +115,28 @@ describe("OrgUnitAdministratorsFields", () => {
 
     await wrapper.get('[aid="remove-administrator"]').trigger("click");
     expect(wrapper.emitted("update:count")?.at(-1)).toEqual([0]);
+  });
+
+  it("shows why the administrators can't be saved, until they change", async () => {
+    await addAdministrator();
+
+    expect(wrapper.vm.validate().valid).toBe(false);
+    await flushPromises();
+    expect(wrapper.get(".administrators-validation").text()).toBe("Select at least one subject.");
+
+    await selectSubjects("ada@run.ai");
+    expect(wrapper.find(".administrators-validation").exists()).toBe(false);
+  });
+
+  it("disables adding an administrator when no administrator role can be assigned", async () => {
+    mockRoles.options = [];
+    wrapper.unmount();
+    wrapper = mountFields();
+    await flushPromises();
+
+    const add = wrapper.findAllComponents(RunaiBtn).find((button) => button.props("aid") === "add-administrator");
+    expect(wrapper.get('[aid="add-administrator"]').attributes("disabled")).toBeDefined();
+    expect(add?.props("disabledTooltip")).toBe("You don't have permission to assign an administrator role.");
   });
 
   it("doesn't count subjects until a role is chosen", async () => {

@@ -498,7 +498,7 @@ const saveAdministrators = async (
   saved: Department | DepartmentCreationRequest,
   { refreshCounts }: { refreshCounts: boolean },
 ): Promise<void> => {
-  if (!administratorsRef.value?.hasAdministrator) return;
+  if (!administratorsRef.value?.hasPendingAdministrators) return;
   const scopeId = (saved as Department).id;
   try {
     await administratorsRef.value.save({ scopeId, scopeType: ScopeType.Department, clusterId: saved.clusterId });
@@ -586,7 +586,10 @@ unsavedGuard.registerStepGuard(EStepNames.ScopeName, {
   },
 });
 
+const canReadAccessRules = (): boolean => permissionStore.hasPermission(ResourceType.AccessRules, Action.Read);
+
 const loadAccessRulesCount = async (departmentId: string): Promise<void> => {
+  if (!canReadAccessRules()) return;
   try {
     const filterBy = [filterUtil.getEqualsFilterString(AccessRulesSortFilterFields.ScopeId, departmentId)];
     accessRulesCount.value = await accessRuleService.getAccessRulesCount(filterBy);
@@ -613,6 +616,11 @@ const loadAllRoles = (): Promise<Role[]> => {
 
 const loadAdministrators = async (id: string): Promise<void> => {
   const request = ++administratorsRequest;
+  if (!canReadAccessRules()) {
+    savedAdministrators.value = [];
+    isAdministratorsCountKnown.value = false;
+    return;
+  }
   const filterBy = [
     filterUtil.getEqualsFilterString(AccessRulesSortFilterFields.ScopeType, ScopeType.Department),
     filterUtil.getEqualsFilterString(AccessRulesSortFilterFields.ScopeId, id),

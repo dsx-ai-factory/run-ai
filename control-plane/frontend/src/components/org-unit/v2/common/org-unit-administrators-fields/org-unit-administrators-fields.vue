@@ -76,6 +76,9 @@
       <p v-if="rolesError" role="alert" class="text-negative">
         {{ rolesError }} <runai-btn aid="retry-administrator-roles" flat label="Retry" @click="loadRoleOptions" />
       </p>
+      <p v-if="validationMessage" role="alert" class="text-negative administrators-validation">
+        {{ validationMessage }}
+      </p>
     </div>
     <runai-btn
       v-else
@@ -85,7 +88,8 @@
       label="Administrator"
       class="add-administrator"
       aid="add-administrator"
-      :disable="disable || !canAssignRoles"
+      :disable="disable || !canAddAdministrator"
+      :disabled-tooltip="canAddAdministrator ? undefined : NO_ADMINISTRATOR_ROLE_TOOLTIP"
       @click="administrator = true"
     />
   </div>
@@ -153,6 +157,13 @@ const {
 } = useAccessRuleRoles((role) => isOrgUnitAdministratorRole(role, props.defaultRole));
 const role = ref<ISelectOption | null>(null);
 const rolesError = ref("");
+// barak:todo validate this text with UX
+const NO_ADMINISTRATOR_ROLE_TOOLTIP = "You don't have permission to assign an administrator role.";
+const canAddAdministrator = computed(
+  () => canAssignRoles.value && (rolesLoading.value || !!rolesError.value || roleOptions.value.length > 0),
+);
+const validationMessage = ref("");
+
 const isAllAuthenticatedUsers = computed(() => subject.value?.value === SubjectTypeExtended.AllAuthenticatedUsers);
 
 // Subjects that already hold the selected role here are listed above, so they aren't added or counted again.
@@ -179,6 +190,7 @@ const unsavedCount = computed(() => {
 const count = computed(() => (role.value ? unsavedCount.value : 0));
 
 watch(count, (value) => emit("update:count", value), { immediate: true });
+watch([subject, subjects, role, administrator], () => (validationMessage.value = ""));
 watch(
   () => unsavedCount.value > 0,
   (hasUnsaved) => emit("update:has-unsaved", hasUnsaved),
@@ -214,7 +226,7 @@ async function loadRoleOptions(): Promise<void> {
 
 onMounted(loadRoleOptions);
 
-function validate(): IAdministratorsValidation {
+function checkValidity(): IAdministratorsValidation {
   if (!administrator.value) return { valid: true };
   if (!canAssignRoles.value || rolesLoading.value || rolesError.value || validateRole(role.value) !== true) {
     return { valid: false };
@@ -223,6 +235,12 @@ function validate(): IAdministratorsValidation {
     return { valid: false, message: "Select at least one subject." };
   }
   return { valid: true };
+}
+
+function validate(): IAdministratorsValidation {
+  const result = checkValidity();
+  validationMessage.value = result.message ?? "";
+  return result;
 }
 
 async function save(scope: IAdministratorsScope): Promise<void> {
@@ -257,7 +275,7 @@ function reset(): void {
   subjects.value = [];
 }
 
-defineExpose({ validate, save, reset, hasAdministrator: computed(() => administrator.value) });
+defineExpose({ validate, save, reset, hasPendingAdministrators: computed(() => unsavedCount.value > 0) });
 </script>
 
 <style scoped lang="scss">
@@ -274,6 +292,10 @@ defineExpose({ validate, save, reset, hasAdministrator: computed(() => administr
   min-width: 0;
   margin-top: var(--space-2xs);
   padding-right: 12px;
+}
+
+.administrators-validation {
+  margin: var(--space-s) 0 0;
 }
 
 .administrator-rule {

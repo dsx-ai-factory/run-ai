@@ -83,7 +83,7 @@ const twoPoolDepartment = {
 
 const administrators = {
   validation: { valid: true } as { valid: boolean; message?: string },
-  hasAdministrator: true,
+  hasPending: true,
   save: vi.fn(),
   reset: vi.fn(),
 };
@@ -97,8 +97,8 @@ const AdministratorsFieldsStub = defineComponent({
       validate: () => administrators.validation,
       save: (scope: unknown) => administrators.save(scope),
       reset: () => administrators.reset(),
-      get hasAdministrator() {
-        return administrators.hasAdministrator;
+      get hasPendingAdministrators() {
+        return administrators.hasPending;
       },
     });
     return () => h("div", { class: "administrators-fields-stub" });
@@ -153,7 +153,7 @@ describe("DepartmentEditFormV3", () => {
     delete mockRouteQuery.stepName;
     vi.clearAllMocks();
     administrators.validation = { valid: true };
-    administrators.hasAdministrator = true;
+    administrators.hasPending = true;
     administrators.save.mockReset().mockResolvedValue(undefined);
   });
 
@@ -250,6 +250,39 @@ describe("DepartmentEditFormV3", () => {
       const viewWrapper = mountForm({ isNewDepartment: false, readOnly: true });
       await flushPromises();
       expect(viewWrapper.find(".administrators-fields-stub").exists()).toBe(false);
+    });
+
+    it("doesn't save or announce administrators when none are pending", async () => {
+      administrators.hasPending = false;
+      const wrapper = mountForm({ isNewDepartment: false }, { ScopeNameStep: true });
+      await flushPromises();
+      wrapper.findComponent(OrgUnitFormFooter).vm.$emit("submit-and-continue");
+      await flushPromises();
+      const [payload] = wrapper.emitted("on-save")?.[0] as [ISaveOrgUnitPayload<Department>];
+      const notify = vi.spyOn(Notify, "create");
+
+      await payload.onSaved?.({ ...twoPoolDepartment, id: "dep-9" } as Department);
+
+      expect(administrators.save).not.toHaveBeenCalled();
+      expect(notify).not.toHaveBeenCalled();
+    });
+
+    it("doesn't load access rules the user can't read", async () => {
+      const wrapper = await mountAtStep(EStepNames.AccessRules, {
+        isNewDepartment: false,
+        department: { ...twoPoolDepartment, id: "dep-9" },
+      });
+      vi.mocked(usePermissionStore().hasPermission).mockImplementation(
+        (resource) => resource !== ResourceType.AccessRules,
+      );
+      vi.mocked(accessRuleService.getAllAccessRules).mockClear();
+      vi.mocked(accessRuleService.getAccessRulesCount).mockClear();
+
+      wrapper.findComponent(AccessRulesStep).vm.$emit("access-rule-deleted");
+      await flushPromises();
+
+      expect(accessRuleService.getAllAccessRules).not.toHaveBeenCalled();
+      expect(wrapper.findComponent(OrgUnitWizardSummaryV3).props("administratorsCount")).toBeUndefined();
     });
 
     it("treats administrators that aren't saved yet as unsaved changes", async () => {

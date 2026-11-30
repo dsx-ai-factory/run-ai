@@ -32,7 +32,7 @@
             ref="administratorsRef"
             title="Set the department administrator(s)"
             :tooltip="EOrgUnitFormTooltip.DepartmentAdministrators"
-            default-role="Department administrator"
+            :default-role="DEPARTMENT_ADMINISTRATOR_ROLE"
             :disable="fieldsDisabled"
           />
         </fieldset>
@@ -71,7 +71,7 @@ import { RunaiBaseDialog } from "@/components/common/runai-base-dialog/index";
 import RunaiBtn from "@/components/common/runai-btn/runai-btn.vue";
 import { SchedulingDepartmentNameFields } from "@/components/node-pools/scheduling-department-name-fields";
 import { OrgUnitAdministratorsFields } from "@/components/org-unit/v2/common/org-unit-administrators-fields";
-import { EOrgUnitFormTooltip } from "@/models/org-unit-forms.model";
+import { DEPARTMENT_ADMINISTRATOR_ROLE, EOrgUnitFormTooltip } from "@/models/org-unit-forms.model";
 const props = defineProps<{ clusterId: string; clusterName?: string }>();
 const emit = defineEmits<{ close: []; created: [department: Department]; saving: [value: boolean] }>();
 const $q = useQuasar();
@@ -94,7 +94,6 @@ async function createDepartment() {
     if (!createdDepartment.value && !(await form.value?.validate())) return;
     const administrators = administratorsRef.value?.validate();
     if (administrators && !administrators.valid) {
-      if (administrators.message) saveError.value = administrators.message;
       return;
     }
     if (!createdDepartment.value) {
