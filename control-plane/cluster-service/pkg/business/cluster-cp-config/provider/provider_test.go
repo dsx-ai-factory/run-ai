@@ -107,7 +107,7 @@ var _ = Describe("ClusterControlPlaneConfigProvider", func() {
 			mocks.clusterOAuthClientGetter,
 			mocks.clusterAccessControlCreator,
 			mocks.tenantSettingsClient,
-			tenantsmanager.New(&tmclient.APIClient{
+			tenantsmanager.NewWithAPIClient(&tmclient.APIClient{
 				InternalAPI: mocks.tmInternalApi,
 				TenantsAPI:  mocks.tmTenantsApi,
 			}),

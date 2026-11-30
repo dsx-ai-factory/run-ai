@@ -21,12 +21,12 @@ type apiClient struct {
 	api *tmclient.APIClient
 }
 
-func New(api *tmclient.APIClient) Client {
+func NewWithAPIClient(api *tmclient.APIClient) Client {
 	return &apiClient{api: api}
 }
 
-func NewFromURL(url string) Client {
-	return New(tmclient.NewAPIClient(&tmclient.Configuration{
+func New(url string) Client {
+	return NewWithAPIClient(tmclient.NewAPIClient(&tmclient.Configuration{
 		Servers: tmclient.ServerConfigurations{{URL: url}},
 	}))
 }

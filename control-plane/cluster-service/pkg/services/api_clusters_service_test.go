@@ -173,7 +173,7 @@ func prepareMocksExt(mockClusterDeleter bool) {
 	clustersApiService = services.NewClustersApiService(mocks.clusterStateCalculator, mocks.idmClient,
 		clusterDeleter,
 		clusterInstaller,
-		tenantsmanager.New(&tm_client_api.APIClient{
+		tenantsmanager.NewWithAPIClient(&tm_client_api.APIClient{
 			InternalAPI: mocks.tmInternalApi,
 			TenantsAPI:  mocks.tmTenantsApi,
 		}), nodepoolService,

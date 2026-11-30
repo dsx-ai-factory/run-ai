@@ -157,7 +157,7 @@ func initServices(ctx context.Context) *services.ClusterServiceServices {
 	orgUnitClient := org_unit_client.NewOrgUnitClient(appConfig.OrgUnitServiceUrl)
 	authorizationClient := authorization_client.NewAuthorizationClient()
 	tenantSettingsClient := clients.NewTenantSettingsClient(backendConfig.TempBackendSettingsUrl)
-	tmClient := tenantsmanager.NewFromURL(appConfig.TenantsManagerServiceUrl)
+	tmClient := tenantsmanager.New(appConfig.TenantsManagerServiceUrl)
 	if serviceConfig.UseMocks {
 		idmClient = mocks.NewIdmClient()
 		tenantSettingsClient = mocks.NewTenantSettingsClient()
