@@ -21,7 +21,7 @@ const (
 
 type WorkloadV2Snapshot struct {
 	ID          uuid.UUID `gorm:"type:uuid;primaryKey"`
-	UpdateCount int64
+	UpdateCount int64     `gorm:"primaryKey;autoIncrement:false"`
 
 	CreatedAt time.Time
 	CreatedBy string
