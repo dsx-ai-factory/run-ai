@@ -34,7 +34,7 @@ import (
 	clusterinstallation "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/services/cluster-installation"
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/services/metrics"
 
-	tm_client "github.com/dsx-ai-factory/run-ai/control-plane/tenants-manager/pkg/client/generated"
+	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/clients/tenantsmanager"
 
 	authorization_utils "github.com/dsx-ai-factory/run-ai/control-plane/authorization/pkg/client/helpers"
 	pkgErrors "github.com/pkg/errors"
@@ -69,7 +69,7 @@ type ClustersApiService struct {
 	idmClient                       idm_client.IIdm
 	appConfig                       *cluster_config.App
 	asyncDeleteConfig               *cluster_config.AsyncClusterDelete
-	tmClient                        *tm_client.APIClient
+	tmClient                        tenantsmanager.Client
 	nodepoolsApiService             api.NodePoolsAPIServicer
 	clusterInstallService           clusterinstallation.ClusterInstallService
 	orgUnitClient                   org_unit_service_client.IOrgUnitClient
@@ -82,7 +82,7 @@ func NewClustersApiService(clusterStateCalculator clusterstatecalculator.Cluster
 	idmClient idm_client.IIdm,
 	clusterDeleter cluster_delete.ClusterDeleter,
 	clusterInstallService clusterinstallation.ClusterInstallService,
-	tmClient *tm_client.APIClient,
+	tmClient tenantsmanager.Client,
 	nodepoolsApiService api.NodePoolsAPIServicer,
 	orgUnitClient org_unit_service_client.IOrgUnitClient,
 	clusterAccessControlCreator ClusterAccessControlManager,
@@ -412,8 +412,7 @@ func (s *ClustersApiService) GetTenantDomainForClusterId(ctx context.Context, cl
 	if err != nil {
 		return "", fmt.Errorf("%s", err.Message)
 	}
-	req := s.tmClient.InternalAPI.GetTenantDomain(ctx, tenantId)
-	domain, resp, apiErr := s.tmClient.InternalAPI.GetTenantDomainExecute(req)
+	domain, resp, apiErr := s.tmClient.GetTenantDomain(ctx, tenantId)
 	if resp != nil && resp.StatusCode == http.StatusNotFound || apiErr != nil {
 		logging.Errorf("Failed to get tenant domain for tenantId %d, error: %v", tenantId, err)
 		return "", apiErr
