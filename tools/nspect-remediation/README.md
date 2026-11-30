@@ -33,7 +33,8 @@ Configure `NSPECT_PUBLISH_TOKEN` before enabling unattended publishing:
   organization-authorized service credential scoped to these repositories.
 - Optional `NSPECT_TRACKER_TOKEN`: separate tracker Issues read/write credential.
   When absent, tracker access uses `NSPECT_PUBLISH_TOKEN`, then the existing
-  read-only `GH_TOKEN` for plan-only runs.
+  read-only `GH_TOKEN` for plan-only runs. A separate tracker credential must also
+  be able to read the code repository's PRs to create and verify formal links.
 - `NSPECT_GO_READ_TOKEN`: read-only access to private Go dependency repositories,
   needed only for modules with private dependencies. Without it those modules
   may fail validation and are reported for human follow-up; public modules can
@@ -50,10 +51,19 @@ processes receive dependency-fetch credentials but not the tracker or PR API
 tokens. Command diagnostics redact token values.
 
 Repository issue-approval and linkage checks still apply to service-account PRs.
-Reviewers can link private tracker issues from the issue's Development panel
-without putting private identifiers into the public PR. GitHub App bot accounts
-use the validator's existing bot behavior. This tool does not approve or merge
-dependency PRs or change the repository's review policy.
+For complete fixes, the agent creates the formal Development-panel link using
+GitHub's `addCloseIssueReferences` GraphQL mutation, then reads the PR's
+`closingIssuesReferences` back to verify that exactly the intended issue is
+linked. Comments and mentions are not treated as formal links. The same check
+runs for cached PRs, repairing missing links without rebuilding. Link failures
+fail the workflow and preserve the created PR URL in the result report.
+
+Private issue identifiers stay out of the public PR body. A nonsensitive
+verification marker refreshes the PR body after linking, triggering the existing
+issue-reference check again. Existing links to other issues require human review;
+the agent does not silently remove them or link a second issue. Missing
+`issue/approved` is reported separately and must be resolved by a maintainer.
+This tool does not approve issues, approve or merge PRs, or change review policy.
 
 The optional repository variable `NSPECT_TRACKER_REPOSITORY` overrides the default
 tracker name, which is the code repository's full name followed by `-internal`.
@@ -101,10 +111,10 @@ creation failed can be resumed. Closed or merged PRs are never duplicated.
 
 Successful modules are published even if others fail, with `[partial]` in the
 title. If none succeed, only the tracker comment is updated. Partial PRs never
-close an issue. For same-repository complete fixes, the PR uses a closing
-reference. For private tracker issues, the tracker comment links the PR without
-exposing private issue identifiers or compiler output in a public PR. nSpect's
-next container scan remains the authority on whether the shipped image is fixed.
+close the original finding automatically: formal linking is blocked for human
+review because GitHub's formal closing link would close an unresolved finding
+when the PR merges. For complete fixes, the formal link closes the linked issue
+on merge. The next nSpect container scan must still verify the shipped image.
 
 ## Local use and examples
 
