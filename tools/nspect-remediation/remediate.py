@@ -595,18 +595,100 @@ def ensure_issue_link(client, repository, pr, source_repo, source_number):
             "repository": source_repo, "number": source_number}
 
 
+def scoped_issue_body(repository, pr, source_repo, source_number, marker):
+    match = re.search(r"<!-- nspect-report:start -->\s*(.*?)\s*<!-- nspect-report:end -->", pr.get("body") or "", re.S)
+    if not match:
+        raise RuntimeError("Cannot create a scoped issue without the PR's managed remediation report")
+    report_body = match[1].split(MARKER, 1)[0].strip()
+    updated = re.search(r"^### Updated \([1-9][0-9]*\)\s*\n(.*?)(?=^### |\Z)", report_body, re.M | re.S)
+    modules = sorted(re.findall(r"^- `([^`]+)`:", updated[1], re.M)) if updated else []
+    if not modules:
+        raise RuntimeError("A scoped issue must describe at least one successfully updated module")
+    targets = report_body.split("###", 1)[0].strip()
+    scope_hash = hashlib.sha256(json.dumps({"targets": targets, "modules": modules}, sort_keys=True).encode()).hexdigest()
+    source_url = f"https://github.com/{source_repo}/issues/{source_number}"
+    body = (f"{marker}\n\n<!-- nspect-partial-report:start -->\n"
+            f"<!-- nspect-partial-scope-hash: {scope_hash} -->\n\n"
+            f"Tracks only the dependency changes in {pr['html_url']}.\n\n"
+            f"Original nSpect finding: {source_url}\n\n"
+            "Merging the linked PR closes this scoped issue, not the original finding. "
+            "The original finding remains open for remaining work and container-scan verification. "
+            "A maintainer must review and approve this scoped issue separately.\n\n"
+            f"{report_body}\n<!-- nspect-partial-report:end -->")
+    return body, scope_hash
+
+
+def remediation_tracking_issue(client, repository, pr, source_repo, source_number, partial):
+    key = hashlib.sha256(f"{repository}:{pr['number']}".encode()).hexdigest()[:24]
+    marker = f"<!-- nspect-partial-scope: {key} -->"
+    # Use the authoritative issue listing: search indexing can lag a successful
+    # issue creation and cause duplicate issues after an interrupted run.
+    candidates = [issue for issue in client.pages(f"repos/{source_repo}/issues?state=all")
+                  if "pull_request" not in issue and issue.get("number") != source_number
+                  and marker in (issue.get("body") or "")]
+    if len(candidates) > 1:
+        raise RuntimeError("Multiple scoped tracking issues match this PR; human review is required")
+    if not candidates and not partial:
+        return source_number, False, None
+    source = client.request("GET", f"repos/{source_repo}/issues/{source_number}")
+    if source.get("state") != "open" or "pull_request" in source:
+        raise RuntimeError("The original finding must remain open before preparing a scoped tracking issue")
+    body, scope_hash = scoped_issue_body(repository, pr, source_repo, source_number, marker)
+    if not candidates:
+        issue = client.request("POST", f"repos/{source_repo}/issues", {
+            "title": f"Scoped Go dependency remediation ({repository}#{pr['number']})", "body": body,
+        })
+        return issue["number"], True, source["node_id"]
+    issue = client.request("GET", f"repos/{source_repo}/issues/{candidates[0]['number']}")
+    if issue.get("state") != "open" or "pull_request" in issue:
+        raise RuntimeError("The scoped tracking issue was closed; refusing to reopen or replace it automatically")
+    existing = issue.get("body") or ""
+    scope_marker = f"<!-- nspect-partial-scope-hash: {scope_hash} -->"
+    if scope_marker not in existing and any(label["name"] == "issue/approved" for label in issue.get("labels", [])):
+        raise RuntimeError("The approved scoped issue's scope changed; a maintainer must remove approval before it can be updated")
+    pattern = r"<!-- nspect-partial-report:start -->.*?<!-- nspect-partial-report:end -->"
+    generated = re.search(pattern, body, re.S)[0]
+    if not re.search(pattern, existing, re.S):
+        raise RuntimeError("The scoped issue's managed report is missing; human review is required")
+    updated = re.sub(pattern, lambda _: generated, existing, count=1, flags=re.S)
+    if updated != existing:
+        client.request("PATCH", f"repos/{source_repo}/issues/{issue['number']}", {"body": updated})
+    return issue["number"], True, source["node_id"]
+
+
 def link_remediation_pr(client, repository, pr, source_repo, source_number, partial):
-    if partial:
-        return {"status": "blocked", "reason": "Partial fixes need a scoped tracking issue before a closing link is safe"}
-    return ensure_issue_link(client, repository, pr, source_repo, source_number)
+    issue_number, scoped, original_id = remediation_tracking_issue(client, repository, pr, source_repo, source_number, partial)
+    if scoped:
+        pr_id = pr.get("node_id")
+        if not pr_id:
+            pr_id = client.request("GET", f"repos/{repository}/pulls/{pr['number']}")["node_id"]
+        linked = closing_issue_ids(client, pr_id)
+        if original_id in linked:
+            if linked != {original_id}:
+                raise RuntimeError("PR has multiple closing issues; human review is required before moving its original finding link")
+            client.graphql("""
+                mutation MoveRemediationIssue($issueId: ID!, $pullRequestIds: [ID!]!) {
+                  removeCloseIssueReferences(input: {issueId: $issueId, pullRequestIds: $pullRequestIds}) {
+                    issue { id }
+                  }
+                }
+            """, {"issueId": original_id, "pullRequestIds": [pr_id]})
+            if closing_issue_ids(client, pr_id):
+                raise RuntimeError("The original closing link remains; remove its closing keyword or resolve the link before merging a partial fix")
+    link = ensure_issue_link(client, repository, pr, source_repo, issue_number)
+    link["scoped"] = scoped
+    return link
 
 
 def issue_link_summary(link):
     if link["status"] != "verified":
         return "Formal issue linking blocked: " + link["reason"]
+    prefix = "Formal issue link verified."
+    if link.get("scoped"):
+        prefix = "Formal link to scoped tracking issue verified. The original finding remains open."
     if link["approval_required"]:
-        return "Formal issue link verified. A maintainer must add issue/approved to the linked issue."
-    return "Formal issue link verified; the linked issue has maintainer approval."
+        return prefix + " A maintainer must add issue/approved to the linked issue."
+    return prefix + " The linked issue has maintainer approval."
 
 
 def refresh_issue_check(client, repository, pr, link):
