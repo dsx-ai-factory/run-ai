@@ -35,6 +35,7 @@ import (
 	"github.com/google/uuid"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+	"github.com/stretchr/testify/mock"
 )
 
 // The Argo Workflow workload type's category and priority, as seeded by the database migrations.
@@ -264,6 +265,24 @@ var _ = Describe("workflows service validations", func() {
 			response, _ := workflowsService.CreateWorkflow(ctx, *request)
 			Expect(response.Code).To(Equal(http.StatusBadRequest))
 			Expect(response.Body.(*workloadsApi.SubmissionErrorV2).Message).To(ContainSubstring("compute[0].gpuMemoryPortionRequest"))
+			Expect(managerMock.createRequest).To(BeNil())
+		})
+
+		It("rejects a GPU limit when the tenant's GPU optimization setting is disabled", func() {
+			mockTenantSettingsClient.On("GetGpuResourceOptimization", mock.Anything).Return(false, nil).Once()
+			request := createWorkflowRequest("wf-1", randoms.ProjectIdStr, randoms.ClusterId, "", "")
+			request.Spec.Compute = []api.WorkflowComputeProfile{{
+				Name:                    convutils.Ref("half-gpu"),
+				GpuDevicesRequest:       convutils.Ref(int32(1)),
+				GpuMemoryPortionRequest: convutils.Ref(0.5),
+				GpuMemoryPortionLimit:   convutils.Ref(0.8),
+			}}
+			request.Spec.Groups[0].Tasks[0].ComputeRef = convutils.Ref("half-gpu")
+
+			response, _ := workflowsService.CreateWorkflow(ctx, *request)
+			Expect(response.Code).To(Equal(http.StatusBadRequest))
+			Expect(response.Body.(*workloadsApi.SubmissionErrorV2).Message).
+				To(Equal("gpuPortionLimit and gpuMemoryLimit require GPU Optimization settings to be enabled"))
 			Expect(managerMock.createRequest).To(BeNil())
 		})
 

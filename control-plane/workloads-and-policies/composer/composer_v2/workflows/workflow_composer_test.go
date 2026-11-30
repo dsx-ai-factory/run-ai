@@ -8,6 +8,7 @@ package workflows
 import (
 	"net/http"
 
+	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-and-policies/composer"
 	workloadsApi "github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/client/generated"
 	"github.com/dsx-ai-factory/run-ai/runai-application-packages/convutils"
 	"github.com/dsx-ai-factory/run-ai/runai-application-packages/testutils"
@@ -35,19 +36,27 @@ var _ = Describe("workflow composer", func() {
 		},
 	}
 
-	compose := func(specFname string) (*WorkflowTarget, *workloadsApi.Error) {
+	options := composer.FieldsComposerOptions{
+		UserCredentialsSupported:             true,
+		GpuMemoryLimitAnnotationsSupported:   true,
+		GpuMemoryRequestAnnotationsSupported: true,
+		GpuComputeModeSupported:              true,
+	}
+
+	compose := func(specFname string) (*WorkflowComposer, *WorkflowTarget, *workloadsApi.Error) {
 		specYaml, err := testutils.LoadInputFile(specFname, ".")
 		Expect(err).To(BeNil())
 
 		var spec workloadsApi.WorkflowSpecSpec
 		Expect(yaml.Unmarshal(specYaml, &spec)).To(Succeed())
 
+		workflowComposer := NewWorkflowComposer("Workflow", specFname, "test", "runai-test", "tester", assetsMapping, options)
 		target := &WorkflowTarget{}
-		return target, NewWorkflowComposer("Workflow", specFname, "test", "runai-test", "tester", assetsMapping).Compose(&spec, target)()
+		return workflowComposer, target, workflowComposer.Compose(&spec, target)()
 	}
 
 	DescribeTable("input VS expected tests", func(testDetails composerTest) {
-		target, composeErr := compose(testDetails.specFname)
+		_, target, composeErr := compose(testDetails.specFname)
 		Expect(composeErr).To(BeNil())
 
 		actualYaml, marshalErr := yaml.Marshal(target)
@@ -76,10 +85,31 @@ var _ = Describe("workflow composer", func() {
 			specFname:     "repeated-dependency",
 			expectedFname: "repeated-dependency",
 		}),
+		Entry("compute profiles", composerTest{
+			specFname:     "compute",
+			expectedFname: "compute",
+		}),
+		Entry("a profile named default, which only the tasks that reference it use", composerTest{
+			specFname:     "default-compute",
+			expectedFname: "default-compute",
+		}),
+		Entry("GPU fractions", composerTest{
+			specFname:     "gpu-fractions",
+			expectedFname: "gpu-fractions",
+		}),
+	)
+
+	DescribeTable("requires the GPU optimization setting", func(specFname string, required bool) {
+		workflowComposer, _, composeErr := compose(specFname)
+		Expect(composeErr).To(BeNil())
+		Expect(workflowComposer.WorkloadRequirements.GpuOptimization).To(Equal(required))
+	},
+		Entry("for a GPU limit", "gpu-fractions", true),
+		Entry("not without a GPU limit", "compute", false),
 	)
 
 	DescribeTable("rejects an invalid workflow", func(specFname string, expectedError string) {
-		_, composeErr := compose(specFname)
+		_, _, composeErr := compose(specFname)
 		Expect(composeErr).NotTo(BeNil())
 		Expect(composeErr.Code).To(Equal(int32(http.StatusBadRequest)))
 		Expect(composeErr.Message).To(Equal(expectedError))
@@ -171,6 +201,27 @@ var _ = Describe("workflow composer", func() {
 		Entry("an invalid field of a task",
 			"environment-variable-without-name",
 			"group 'prepare', task 'prepare': environmentVariables: name is required",
+		),
+		Entry("a reference to a compute profile that doesn't exist",
+			"unknown-compute-ref",
+			"group 'train', task 'train': computeRef: compute 'h100' doesn't exist",
+		),
+		Entry("a compute profile without a name",
+			"compute-without-name",
+			"compute[1]: value for 'name' must be provided",
+		),
+		Entry("a duplicate compute profile",
+			"duplicate-compute",
+			"compute 'cpu' is defined more than once",
+		),
+		Entry("an invalid compute profile",
+			"invalid-compute",
+			"group 'train', task 'train': compute 'cpu': cpuCoreLimit (1.0) should be no less than cpuCoreRequest (2.0)",
+		),
+		Entry("an invalid ephemeral storage request",
+			"invalid-ephemeral-storage",
+			"group 'train', task 'train': compute 'cpu': ephemeralStorageRequest does not comply with k8s resource units rules. "+
+				"for further details: https://kubernetes.io/docs/concepts/configuration/manage-resources-containers",
 		),
 	)
 })

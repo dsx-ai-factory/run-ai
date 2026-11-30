@@ -16,6 +16,7 @@ import (
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-and-policies/gpucompat"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-and-policies/topology"
 	workloadsApi "github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/client/generated"
+	clients "github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/clients/backend"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/database/dao"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/database/dao_crud"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/database/models_crud"
@@ -23,13 +24,16 @@ import (
 	"github.com/dsx-ai-factory/run-ai/runai-application-packages/convutils"
 	"github.com/dsx-ai-factory/run-ai/runai-application-packages/jsonutils/gojsonq"
 	workloadMgrApi "github.com/dsx-ai-factory/run-ai/runai-clients/workloads-manager-client/generated"
+	"github.com/dsx-ai-factory/run-ai/runai-cluster/common/cluster-capabilities/checker"
 	logging "github.com/dsx-ai-factory/run-ai/runai-common-packages/logging"
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/runaictx"
 )
 
 const workflowTypeGroup = "argoproj.io"
 
-func createWorkflow(ctx context.Context, params *createWorkloadParams, spec *workloadsApi.WorkflowSpecSpec) *workloadsApi.SubmissionErrorV2 {
+func createWorkflow(ctx context.Context, params *createWorkloadParams, spec *workloadsApi.WorkflowSpecSpec,
+	tenantSettingsClient clients.TenantSettingsClient,
+) *workloadsApi.SubmissionErrorV2 {
 	if err := validateWorkflowComputeProfiles(params.Spec); err != nil {
 		return workloadsApi.NewSubmissionErrorV2(http.StatusBadRequest, err.Error())
 	}
@@ -66,11 +70,19 @@ func createWorkflow(ctx context.Context, params *createWorkloadParams, spec *wor
 		return nodePoolsErr
 	}
 
+	options, optionsErr := determineComposerOptions(ctx, checker.NewClusterCapabilitiesChecker(params.Response.ClusterId))
+	if optionsErr != nil {
+		return optionsErr
+	}
+
 	composed := &workflows.WorkflowTarget{}
 	workflowComposer := workflows.NewWorkflowComposer(params.WorkloadType, params.Response.Name, target.project.Name, target.namespace,
-		params.Response.CreatedBy, params.Response.AssetsMapping)
+		params.Response.CreatedBy, params.Response.AssetsMapping, options)
 	if composerErr := workflowComposer.Compose(spec, composed)(); composerErr != nil {
 		return workloadsApi.NewSubmissionErrorV2(composerErr.Code, composerErr.Message)
+	}
+	if requirementsErr := validateRequirements(ctx, tenantSettingsClient, &workflowComposer.WorkloadRequirements); requirementsErr != nil {
+		return requirementsErr
 	}
 
 	manifest, manifestErr := gojsonq.LoadJson(composed.Workflow)

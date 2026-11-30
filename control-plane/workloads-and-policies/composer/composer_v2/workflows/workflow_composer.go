@@ -13,6 +13,7 @@ import (
 	wfv1 "github.com/argoproj/argo-workflows/v4/pkg/apis/workflow/v1alpha1"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-and-policies/composer"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-and-policies/composer/composer_v2"
+	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-and-policies/itemized"
 	workloadsApi "github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/client/generated"
 	"github.com/dsx-ai-factory/run-ai/runai-application-packages/convutils"
 	openapi "github.com/dsx-ai-factory/run-ai/runai-clients/workloads-manager-client/generated"
@@ -44,26 +45,29 @@ type WorkflowTarget struct {
 type WorkflowComposer struct {
 	fc            *composer.FieldsComposer
 	assetsMapping []workloadsApi.AssetsMapping
+
+	WorkloadRequirements composer.WorkloadRequirements
 }
 
 func NewWorkflowComposer(workloadType string, workloadName string, projectName string, namespace string, requester string,
-	assetsMapping []workloadsApi.AssetsMapping,
+	assetsMapping []workloadsApi.AssetsMapping, options composer.FieldsComposerOptions,
 ) *WorkflowComposer {
 	return &WorkflowComposer{
 		fc: &composer.FieldsComposer{
-			WorkloadType: workloadType,
-			WorkloadName: workloadName,
-			Namespace:    namespace,
-			SubmittedBy:  requester,
-			ProjectName:  projectName,
-			Options:      composer.FieldsComposerOptions{UserCredentialsSupported: true},
+			WorkloadType:      workloadType,
+			WorkloadName:      workloadName,
+			Namespace:         namespace,
+			SubmittedBy:       requester,
+			ProjectName:       projectName,
+			Options:           options,
+			ItemizedNumbering: make(itemized.ItemizedNumbering),
 		},
 		assetsMapping: assetsMapping,
 	}
 }
 
-// Compose translates the workflow spec into an Argo Workflow. Each group becomes a DAG template, with a container
-// template for each of its tasks, and the workflow's main DAG runs the groups by their dependencies.
+// Compose translates the workflow spec into an Argo Workflow. Each task becomes a container template, a group of several
+// tasks also becomes a DAG template of its tasks, and the workflow's main DAG runs the groups by their dependencies.
 func (wc *WorkflowComposer) Compose(src *workloadsApi.WorkflowSpecSpec, target *WorkflowTarget) func() *workloadsApi.Error {
 	return func() *workloadsApi.Error {
 		if validationErr := validateWorkflowSpec(src); validationErr != nil {
@@ -101,12 +105,13 @@ func (wc *WorkflowComposer) composeTemplates(src *workloadsApi.WorkflowSpecSpec,
 	return func() *workloadsApi.Error {
 		main := wfv1.Template{Name: mainTemplate, DAG: &wfv1.DAGTemplate{}}
 		var groupsTemplates []wfv1.Template
+		computeProfiles := computeProfilesByName(src.Compute)
 
 		for groupIndex := range src.Groups {
 			group := &src.Groups[groupIndex]
 			var tasksTemplates []wfv1.Template
 			for taskIndex := range group.Tasks {
-				taskTemplate, taskErr := wc.composeTaskTemplate(groupIndex, group, &group.Tasks[taskIndex], target)
+				taskTemplate, taskErr := wc.composeTaskTemplate(groupIndex, group, &group.Tasks[taskIndex], computeProfiles, target)
 				if taskErr != nil {
 					return taskErr
 				}
@@ -140,7 +145,7 @@ func (wc *WorkflowComposer) composeTemplates(src *workloadsApi.WorkflowSpecSpec,
 }
 
 func (wc *WorkflowComposer) composeTaskTemplate(groupIndex int, group *workloadsApi.WorkflowGroupsInner,
-	task *workloadsApi.WorkflowTask, target *WorkflowTarget,
+	task *workloadsApi.WorkflowTask, computeProfiles map[string]*workloadsApi.WorkflowComputeProfile, target *WorkflowTarget,
 ) (*wfv1.Template, *workloadsApi.Error) {
 	name := taskName(group, task)
 	template := &wfv1.Template{
@@ -168,6 +173,9 @@ func (wc *WorkflowComposer) composeTaskTemplate(groupIndex int, group *workloads
 	)
 	runner.Run(wc.fc.ComposeEnvVarsUsingCreds(envVarsUsingCreds,
 		&composer_v2.EnvVarUsingCredTarget{Config: &target.Config, EnvVars: &container.Env}, composer_v2.EnvVarsUsingCredSetter, credsCookie))
+	if computeRef := convutils.Deref(task.ComputeRef.Get(), ""); computeRef != "" {
+		runner.Run(wc.composeCompute(computeRef, computeProfiles[computeRef], template))
+	}
 	if err := runner.Error(); err != nil {
 		return nil, workloadsApi.NewError(err.Code, fmt.Sprintf("group '%s', task '%s': %s", groupName(group), name, err.Message))
 	}

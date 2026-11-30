@@ -1,0 +1,36 @@
+groups:
+- name: a
+  tasks:
+  - image: ubuntu:24.04
+    command: bash -c
+    args: "'echo start a; sleep 10; echo done a'"
+- name: b
+  dependsOn: [a]
+  tasks:
+  - image: ubuntu:24.04
+    computeRef: large
+    command: bash -c
+    args: "'echo start b; sleep 30; echo done b'"
+- name: c
+  dependsOn: [a]
+  tasks:
+  - image: ubuntu:24.04
+    command: bash -c
+    args: "'echo start c; sleep 30; echo done c'"
+- name: d
+  dependsOn: [b, c]
+  tasks:
+  - image: ubuntu:24.04
+    command: bash -c
+    args: "'echo start d; sleep 10; echo done d'"
+compute:
+- name: default
+  cpuCoreRequest: 1
+  cpuCoreLimit: 1
+  cpuMemoryRequest: 1Gi
+  cpuMemoryLimit: 1Gi
+- name: large
+  cpuCoreRequest: 2
+  cpuCoreLimit: 2
+  cpuMemoryRequest: 2Gi
+  cpuMemoryLimit: 2Gi
