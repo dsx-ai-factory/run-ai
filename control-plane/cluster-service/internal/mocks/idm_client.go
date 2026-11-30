@@ -9,6 +9,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"sync"
 	"unicode"
@@ -92,6 +93,13 @@ func (m *IdmClient) AppendRedirectUriToInternalClient(_ context.Context, client 
 	stored, ok := m.clients[client.ClientId]
 	if !ok {
 		return fmt.Errorf("client %s not found", client.ClientId)
+	}
+	if !strings.HasSuffix(uri, "/") {
+		uri += "/"
+	}
+	uri += "*"
+	if slices.Contains(stored.RedirectUris, uri) {
+		return nil
 	}
 	stored.RedirectUris = append(stored.RedirectUris, uri)
 	m.clients[client.ClientId] = stored
