@@ -876,10 +876,17 @@ rules:
   - apiGroups: [""]
     resources: ["configmaps"]
     verbs: ["get"]
+  # Roll these serving deployments after the webhook CA bundle is published.
   - apiGroups: ["apps"]
     resources: ["deployments"]
-    resourceNames: ["anyworkload-controller"]
-    verbs: ["get"]
+    resourceNames:
+      - runai-admission-controller
+      - anyworkload-controller
+      - accessrule-controller
+      - application-controller
+      - advice-restart-controller
+      - runai-agent
+    verbs: ["get", "update"]
   - apiGroups: ["certificates.k8s.io"]
     resources: ["certificatesigningrequests"]
     verbs: ["get", "watch", "list", "create", "update", "patch", "delete"]
