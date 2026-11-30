@@ -20,10 +20,49 @@ import (
 	"gorm.io/gorm"
 )
 
+// withRolePermissionSets returns a copy of roles in which the named role holds the given permission sets.
+func withRolePermissionSets(roles []models.Role, name string, sets []models.PermissionSet) []models.Role {
+	out := make([]models.Role, 0, len(roles))
+	for _, role := range roles {
+		if role.Name == name {
+			role.PermissionSets = &sets
+		}
+		out = append(out, role)
+	}
+	return out
+}
+
+// getRoleByName lists roles including internal ones, as GET /roles?includeInternal=true does.
+func getRoleByName(name string) models.Role {
+	roles, err := DbGetRoles(context.Background(), "", 100, 0, "", "", nil, "", true)
+	Expect(err).To(BeNil())
+	for _, role := range *roles {
+		if role.Name == name {
+			return role
+		}
+	}
+	Fail("role not found: " + name)
+	return models.Role{}
+}
+
 var _ = Describe("Initialize static roles and permission sets tests", Ordered, func() {
 	Context("init roles and permission set on upgrade", func() {
 		// this is a test for permission sets, for running init roles twice
+		var installerIdBeforeUpgrade uint
+
 		BeforeAll(func() {
+			// Pre-upgrade state of the installer service account: it also held cluster and
+			// cluster-config edit plus minimal users read, before being reduced to cluster-config read.
+			realRoles := RolesMigrated
+			RolesMigrated = withRolePermissionSets(realRoles, static_roles.InstallerServiceAccount.Name, []models.PermissionSet{
+				{Name: static_permission_sets.ClusterConfigEdit.Name},
+				{Name: static_permission_sets.ClusterEdit.Name},
+				{Name: static_permission_sets.UsersMinimalRead.Name},
+			})
+			InitStaticRoles()
+			RolesMigrated = realRoles
+			installerIdBeforeUpgrade = getRoleByName(static_roles.InstallerServiceAccount.Name).ID
+
 			newLegacyRoles := []models.Role{}
 			for i := range LegacyRoles {
 				if LegacyRoles[i].Name == "L1 researcher" {
@@ -127,7 +166,22 @@ var _ = Describe("Initialize static roles and permission sets tests", Ordered, f
 					}
 				}
 			}
+			Expect(*getRoleByName(static_roles.InstallerServiceAccount.Name).PermissionSets).To(HaveLen(3))
 			InitStaticRoles()
+
+			// the installer service account is reduced in place to cluster-config read only
+			installer := getRoleByName(static_roles.InstallerServiceAccount.Name)
+			Expect(installer.ID).To(Equal(installerIdBeforeUpgrade))
+			Expect(*installer.PermissionSets).To(HaveLen(1))
+			Expect((*installer.PermissionSets)[0].Name).To(Equal(static_permission_sets.ClusterConfigRead.Name))
+			Expect((*installer.PermissionSets)[0].Permissions).To(HaveLen(1))
+			clusterConfig := (*installer.PermissionSets)[0].Permissions[0]
+			Expect(clusterConfig.ResourceType).To(Equal(api.RESOURCETYPE_CLUSTER_CONFIG))
+			Expect(clusterConfig.Read).To(BeTrue())
+			Expect(clusterConfig.Create).To(BeFalse())
+			Expect(clusterConfig.Update).To(BeFalse())
+			Expect(clusterConfig.Delete).To(BeFalse())
+
 			// before second run - System administrator has 3 permission sets
 			roles, err = DbGetRoles(context.Background(), "", 100, 0, "", "", nil, "", false)
 			Expect(err).To(BeNil())
@@ -464,67 +518,5 @@ var _ = Describe("Installer service account role", func() {
 		for _, ps := range *static_roles.InstallerServiceAccount.PermissionSets {
 			Expect(registered[ps.Name]).To(BeTrue(), "permission set %q must be registered", ps.Name)
 		}
-	})
-})
-
-var _ = Describe("Installer service account reduced on upgrade", func() {
-	// Mirrors the System administrator upgrade case: a role that held broader permission sets
-	// before the upgrade must be reduced in place (same id) to cluster-config:read only.
-	findInstaller := func() models.Role {
-		roles, err := DbGetRoles(context.Background(), "", 100, 0, "", "", nil, "", true)
-		Expect(err).To(BeNil())
-		for _, role := range *roles {
-			if role.Name == static_roles.InstallerServiceAccount.Name {
-				return role
-			}
-		}
-		Fail("Installer service account role not found")
-		return models.Role{}
-	}
-
-	It("updates the role in place and drops the permissions removed from its definition", func() {
-		realRoles := RolesMigrated
-		DeferCleanup(func() { RolesMigrated = realRoles })
-
-		// Pre-upgrade state: the role also held cluster edit, cluster-config edit and minimal users read.
-		oldRoles := make([]models.Role, 0, len(realRoles))
-		for _, role := range realRoles {
-			if role.Name == static_roles.InstallerServiceAccount.Name {
-				role.PermissionSets = &[]models.PermissionSet{
-					{Name: static_permission_sets.ClusterConfigEdit.Name},
-					{Name: static_permission_sets.ClusterEdit.Name},
-					{Name: static_permission_sets.UsersMinimalRead.Name},
-				}
-			}
-			oldRoles = append(oldRoles, role)
-		}
-		RolesMigrated = oldRoles
-		InitStaticRoles()
-
-		before := findInstaller()
-		Expect(before.PermissionSets).NotTo(BeNil())
-		Expect(*before.PermissionSets).To(HaveLen(3))
-
-		// Upgrade: restore the real definition and initialize again.
-		RolesMigrated = realRoles
-		InitStaticRoles()
-
-		after := findInstaller()
-		Expect(after.ID).To(Equal(before.ID), "role must be updated in place")
-		Expect(after.PermissionSets).NotTo(BeNil())
-		Expect(*after.PermissionSets).To(HaveLen(1))
-		Expect((*after.PermissionSets)[0].Name).To(Equal(static_permission_sets.ClusterConfigRead.Name))
-
-		granted := map[api.ResourceType]models.RolePermission{}
-		for _, rp := range (*after.PermissionSets)[0].Permissions {
-			granted[rp.ResourceType] = rp
-		}
-		Expect(granted).To(HaveLen(1))
-		clusterConfig, ok := granted[api.RESOURCETYPE_CLUSTER_CONFIG]
-		Expect(ok).To(BeTrue(), "cluster-config must remain")
-		Expect(clusterConfig.Read).To(BeTrue())
-		Expect(clusterConfig.Create).To(BeFalse())
-		Expect(clusterConfig.Update).To(BeFalse())
-		Expect(clusterConfig.Delete).To(BeFalse())
 	})
 })
