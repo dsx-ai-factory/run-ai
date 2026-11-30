@@ -7,14 +7,14 @@ package workflows
 
 import (
 	"fmt"
-	"net/http"
-	"slices"
 
 	"github.com/argoproj/argo-workflows/v4/pkg/apis/workflow"
 	wfv1 "github.com/argoproj/argo-workflows/v4/pkg/apis/workflow/v1alpha1"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-and-policies/composer"
+	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-and-policies/composer/composer_v2"
 	workloadsApi "github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/client/generated"
 	"github.com/dsx-ai-factory/run-ai/runai-application-packages/convutils"
+	openapi "github.com/dsx-ai-factory/run-ai/runai-clients/workloads-manager-client/generated"
 	corev1 "k8s.io/api/core/v1"
 )
 
@@ -33,11 +33,21 @@ const (
 	workflowPodLabel = "run.ai/workflow"
 )
 
-type WorkflowComposer struct {
-	fc *composer.FieldsComposer
+// WorkflowTarget is the composed Argo Workflow, with the configuration for the WorkloadRunner's plugins, such as the
+// user credentials that the personal-credentials plugin copies to the workflow's namespace.
+type WorkflowTarget struct {
+	Workflow wfv1.Workflow
+	Config   openapi.WorkloadV2Configuration
 }
 
-func NewWorkflowComposer(workloadType string, workloadName string, projectName string, namespace string, requester string) *WorkflowComposer {
+type WorkflowComposer struct {
+	fc            *composer.FieldsComposer
+	assetsMapping []workloadsApi.AssetsMapping
+}
+
+func NewWorkflowComposer(workloadType string, workloadName string, projectName string, namespace string, requester string,
+	assetsMapping []workloadsApi.AssetsMapping,
+) *WorkflowComposer {
 	return &WorkflowComposer{
 		fc: &composer.FieldsComposer{
 			WorkloadType: workloadType,
@@ -45,19 +55,22 @@ func NewWorkflowComposer(workloadType string, workloadName string, projectName s
 			Namespace:    namespace,
 			SubmittedBy:  requester,
 			ProjectName:  projectName,
+			Options:      composer.FieldsComposerOptions{UserCredentialsSupported: true},
 		},
+		assetsMapping: assetsMapping,
 	}
 }
 
 // Compose translates the workflow spec into an Argo Workflow. Each group becomes a DAG template, with a container
 // template for each of its tasks, and the workflow's main DAG runs the groups by their dependencies.
-func (wc *WorkflowComposer) Compose(src *workloadsApi.WorkflowSpecSpec, target *wfv1.Workflow) func() *workloadsApi.Error {
+func (wc *WorkflowComposer) Compose(src *workloadsApi.WorkflowSpecSpec, target *WorkflowTarget) func() *workloadsApi.Error {
 	return func() *workloadsApi.Error {
 		if validationErr := validateWorkflowSpec(src); validationErr != nil {
 			return validationErr
 		}
 
-		meta := &target.ObjectMeta
+		wf := &target.Workflow
+		meta := &wf.ObjectMeta
 
 		runner := &composer.StepRunner{}
 		runner.Batch(
@@ -65,25 +78,25 @@ func (wc *WorkflowComposer) Compose(src *workloadsApi.WorkflowSpecSpec, target *
 			wc.fc.CopyBoolean(convutils.Ref(true), &meta.Labels, composer.BoolToMapString, composer.ConvertedFromNativeLabel),
 			wc.fc.CopyString(convutils.Ref(wc.fc.SubmittedBy), &meta.Annotations, composer.StringToMapString, composer.SubmittedByAnnotation),
 
-			wc.fc.CopyString(convutils.Ref(workflow.WorkflowKind), &target.Kind, composer.StringToString, nil),
-			wc.fc.CopyString(convutils.Ref(workflow.APIVersion), &target.APIVersion, composer.StringToString, nil),
+			wc.fc.CopyString(convutils.Ref(workflow.WorkflowKind), &wf.Kind, composer.StringToString, nil),
+			wc.fc.CopyString(convutils.Ref(workflow.APIVersion), &wf.APIVersion, composer.StringToString, nil),
 
 			wc.fc.CopyString(&wc.fc.Namespace, &meta.Namespace, composer.StringToString, nil),
 			wc.fc.CopyString(&wc.fc.WorkloadName, &meta.Name, composer.StringToString, nil),
 			wc.fc.ComposeNameAndTypeLabels(wc.fc.WorkloadName, wc.fc.WorkloadType, workflow.WorkflowKind, wc.fc.ProjectName, &meta.Labels, composer.MapToMapString, nil),
 		)
 
-		target.Spec = wfv1.WorkflowSpec{
+		wf.Spec = wfv1.WorkflowSpec{
 			Entrypoint:  mainTemplate,
 			PodMetadata: &wfv1.Metadata{Labels: map[string]string{workflowPodLabel: wc.fc.WorkloadName}},
 		}
-		runner.Run(wc.composeTemplates(src, &target.Spec))
+		runner.Run(wc.composeTemplates(src, target))
 
 		return runner.Error()
 	}
 }
 
-func (wc *WorkflowComposer) composeTemplates(src *workloadsApi.WorkflowSpecSpec, target *wfv1.WorkflowSpec) func() *workloadsApi.Error {
+func (wc *WorkflowComposer) composeTemplates(src *workloadsApi.WorkflowSpecSpec, target *WorkflowTarget) func() *workloadsApi.Error {
 	return func() *workloadsApi.Error {
 		main := wfv1.Template{Name: mainTemplate, DAG: &wfv1.DAGTemplate{}}
 		var groupsTemplates []wfv1.Template
@@ -114,13 +127,13 @@ func (wc *WorkflowComposer) composeTemplates(src *workloadsApi.WorkflowSpecSpec,
 			groupsTemplates = append(groupsTemplates, tasksTemplates...)
 		}
 
-		target.Templates = append([]wfv1.Template{main}, groupsTemplates...)
+		target.Workflow.Spec.Templates = append([]wfv1.Template{main}, groupsTemplates...)
 		return nil
 	}
 }
 
 func (wc *WorkflowComposer) composeTaskTemplate(groupIndex int, group *workloadsApi.WorkflowGroupsInner,
-	task *workloadsApi.WorkflowTask, workflowSpec *wfv1.WorkflowSpec,
+	task *workloadsApi.WorkflowTask, target *WorkflowTarget,
 ) (*wfv1.Template, *workloadsApi.Error) {
 	name := taskName(group, task)
 	template := &wfv1.Template{
@@ -128,6 +141,8 @@ func (wc *WorkflowComposer) composeTaskTemplate(groupIndex int, group *workloads
 		Container: &corev1.Container{Name: mainContainer},
 	}
 	container := template.Container
+	credsCookie := &composer_v2.PersonalCredsCookie{WorkloadName: wc.fc.WorkloadName}
+	var envVarsUsingCreds []composer.EnvVarInfo
 
 	runner := &composer.StepRunner{}
 	runner.Batch(
@@ -138,11 +153,14 @@ func (wc *WorkflowComposer) composeTaskTemplate(groupIndex int, group *workloads
 		wc.fc.CopyString(composer.EnumToString(task.ImagePullPolicy.Get()), &container.ImagePullPolicy, composer.StringToString, nil),
 		wc.fc.CopyString(task.Command.Get(), &container.Command, composer.UnixStrToStringArray, nil),
 		wc.fc.CopyString(task.Args.Get(), &container.Args, composer.UnixStrToStringArray, nil),
-		wc.fc.ComposeEnvironmentVariables(nil, task.EnvironmentVariables, &container.Env, composer.EnvVarsToK8sEnv, nil, nil),
+		wc.fc.ComposeEnvironmentVariables(wc.assetsMapping, task.EnvironmentVariables, &container.Env, composer.EnvVarsToK8sEnv, nil, &envVarsUsingCreds),
 		wc.fc.CopyString(task.WorkingDir.Get(), &container.WorkingDir, composer.StringToString, nil),
 
-		wc.fc.ComposeImagePullSecrets(nil, task.ImagePullSecrets, workflowSpec, imagePullSecretsToWorkflow, nil),
+		wc.fc.ComposeImagePullSecrets(wc.assetsMapping, task.ImagePullSecrets,
+			&imagePullSecretsTarget{spec: &target.Workflow.Spec, config: &target.Config}, imagePullSecretsToWorkflow, credsCookie),
 	)
+	runner.Run(wc.fc.ComposeEnvVarsUsingCreds(envVarsUsingCreds,
+		&composer_v2.EnvVarUsingCredTarget{Config: &target.Config, EnvVars: &container.Env}, composer_v2.EnvVarsUsingCredSetter, credsCookie))
 	if err := runner.Error(); err != nil {
 		return nil, workloadsApi.NewError(err.Code, fmt.Sprintf("group '%s', task '%s': %s", groupName(group), name, err.Message))
 	}
@@ -155,19 +173,4 @@ func groupDependencies(group *workloadsApi.WorkflowGroupsInner) []string {
 		dependencies = append(dependencies, convutils.Deref(dependency, ""))
 	}
 	return dependencies
-}
-
-// imagePullSecretsToWorkflow adds a task's image pull secrets to the workflow's, since an Argo template can't set its
-// own.
-func imagePullSecretsToWorkflow(src []string, target any, _ any) *workloadsApi.Error {
-	workflowSpec, ok := target.(*wfv1.WorkflowSpec)
-	if !ok {
-		return workloadsApi.NewError(http.StatusInternalServerError, fmt.Sprintf("imagePullSecretsToWorkflow: target type %T is not *wfv1.WorkflowSpec", target))
-	}
-	for _, name := range src {
-		if !slices.ContainsFunc(workflowSpec.ImagePullSecrets, func(secret corev1.LocalObjectReference) bool { return secret.Name == name }) {
-			workflowSpec.ImagePullSecrets = append(workflowSpec.ImagePullSecrets, corev1.LocalObjectReference{Name: name})
-		}
-	}
-	return nil
 }

@@ -118,10 +118,13 @@ func validateNoArgoTags(location string, task *workloadsApi.WorkflowTask) *workl
 		{field: "workingDir", value: task.WorkingDir.Get()},
 	}
 	for _, envVar := range task.EnvironmentVariables {
-		userStrings = append(userStrings, userString{
-			field: fmt.Sprintf("environmentVariables '%s'", convutils.Deref(envVar.Name.Get(), "")),
-			value: envVar.Value.Get(),
-		})
+		userStrings = append(userStrings,
+			userString{field: "environmentVariables: name", value: envVar.Name.Get()},
+			userString{
+				field: fmt.Sprintf("environmentVariables '%s'", convutils.Deref(envVar.Name.Get(), "")),
+				value: envVar.Value.Get(),
+			},
+		)
 	}
 	for _, annotation := range task.Annotations {
 		userStrings = append(userStrings, userString{

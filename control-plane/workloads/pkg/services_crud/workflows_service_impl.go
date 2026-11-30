@@ -12,7 +12,6 @@ import (
 	"net/http"
 	"slices"
 
-	wfv1 "github.com/argoproj/argo-workflows/v4/pkg/apis/workflow/v1alpha1"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-and-policies/composer/composer_v2/workflows"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-and-policies/gpucompat"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-and-policies/topology"
@@ -67,13 +66,14 @@ func createWorkflow(ctx context.Context, params *createWorkloadParams, spec *wor
 		return nodePoolsErr
 	}
 
-	workflow := &wfv1.Workflow{}
-	workflowComposer := workflows.NewWorkflowComposer(params.WorkloadType, params.Response.Name, target.project.Name, target.namespace, params.Response.CreatedBy)
-	if composerErr := workflowComposer.Compose(spec, workflow)(); composerErr != nil {
+	composed := &workflows.WorkflowTarget{}
+	workflowComposer := workflows.NewWorkflowComposer(params.WorkloadType, params.Response.Name, target.project.Name, target.namespace,
+		params.Response.CreatedBy, params.Response.AssetsMapping)
+	if composerErr := workflowComposer.Compose(spec, composed)(); composerErr != nil {
 		return workloadsApi.NewSubmissionErrorV2(composerErr.Code, composerErr.Message)
 	}
 
-	manifest, manifestErr := gojsonq.LoadJson(workflow)
+	manifest, manifestErr := gojsonq.LoadJson(composed.Workflow)
 	if manifestErr != nil {
 		return workloadsApi.NewSubmissionErrorV2(http.StatusInternalServerError, manifestErr.Error())
 	}
@@ -82,7 +82,7 @@ func createWorkflow(ctx context.Context, params *createWorkloadParams, spec *wor
 
 	submission := &Submission{
 		Request: workloadMgrApi.WorkloadV2CreateRequest{
-			Metadata: buildWorkflowV2Metadata(params, spec),
+			Metadata: buildWorkflowV2Metadata(params, spec, &composed.Config),
 			Manifest: manifest,
 		},
 	}
@@ -95,10 +95,13 @@ func createWorkflow(ctx context.Context, params *createWorkloadParams, spec *wor
 	return nil
 }
 
-func buildWorkflowV2Metadata(params *createWorkloadParams, spec *workloadsApi.WorkflowSpecSpec) workloadMgrApi.WorkloadV2MetadataCreateParams {
+func buildWorkflowV2Metadata(params *createWorkloadParams, spec *workloadsApi.WorkflowSpecSpec,
+	configuration *workloadMgrApi.WorkloadV2Configuration,
+) workloadMgrApi.WorkloadV2MetadataCreateParams {
 	metadata := workloadMgrApi.WorkloadV2MetadataCreateParams{
-		Name:      &params.Response.Name,
-		ProjectId: &params.Response.ProjectId,
+		Name:          &params.Response.Name,
+		ProjectId:     &params.Response.ProjectId,
+		Configuration: configuration,
 	}
 	if category := spec.Category.Get(); category != nil {
 		metadata.Category.Set(category)

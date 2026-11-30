@@ -8,8 +8,8 @@ package workflows
 import (
 	"net/http"
 
-	wfv1 "github.com/argoproj/argo-workflows/v4/pkg/apis/workflow/v1alpha1"
 	workloadsApi "github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/client/generated"
+	"github.com/dsx-ai-factory/run-ai/runai-application-packages/convutils"
 	"github.com/dsx-ai-factory/run-ai/runai-application-packages/testutils"
 	"github.com/ghodss/yaml"
 	. "github.com/onsi/ginkgo/v2"
@@ -22,15 +22,28 @@ type composerTest struct {
 }
 
 var _ = Describe("workflow composer", func() {
-	compose := func(specFname string) (*wfv1.Workflow, *workloadsApi.Error) {
+	assetsMapping := []workloadsApi.AssetsMapping{
+		{
+			Name: convutils.Ref("my-registry"),
+			Id:   convutils.Ref("4f1c2a7e-9b3d-4c8a-a6e2-1d5f0b9c3e74"),
+			Kind: convutils.Ref(workloadsApi.ASSETKIND_DOCKER_REGISTRY),
+		},
+		{
+			Name: convutils.Ref("my-token"),
+			Id:   convutils.Ref("8a2e6d1b-3f7c-4e9a-b5d0-6c4a2f8e1b93"),
+			Kind: convutils.Ref(workloadsApi.ASSETKIND_PASSWORD),
+		},
+	}
+
+	compose := func(specFname string) (*WorkflowTarget, *workloadsApi.Error) {
 		specYaml, err := testutils.LoadInputFile(specFname, ".")
 		Expect(err).To(BeNil())
 
 		var spec workloadsApi.WorkflowSpecSpec
 		Expect(yaml.Unmarshal(specYaml, &spec)).To(Succeed())
 
-		target := &wfv1.Workflow{}
-		return target, NewWorkflowComposer("Workflow", specFname, "test", "runai-test", "tester").Compose(&spec, target)()
+		target := &WorkflowTarget{}
+		return target, NewWorkflowComposer("Workflow", specFname, "test", "runai-test", "tester", assetsMapping).Compose(&spec, target)()
 	}
 
 	DescribeTable("input VS expected tests", func(testDetails composerTest) {
@@ -54,6 +67,10 @@ var _ = Describe("workflow composer", func() {
 		Entry("names that would give the same template name", composerTest{
 			specFname:     "similar-names",
 			expectedFname: "similar-names",
+		}),
+		Entry("user credentials", composerTest{
+			specFname:     "user-credentials",
+			expectedFname: "user-credentials",
 		}),
 	)
 
@@ -126,6 +143,10 @@ var _ = Describe("workflow composer", func() {
 		Entry("an Argo template tag in a user's string",
 			"argo-tag",
 			"group 'prepare', task 'prepare': args can't contain '{{'",
+		),
+		Entry("an Argo template tag in an environment variable's name",
+			"argo-tag-in-environment-variable-name",
+			"group 'prepare', task 'prepare': environmentVariables: name can't contain '{{'",
 		),
 		Entry("an invalid field of a task",
 			"environment-variable-without-name",
