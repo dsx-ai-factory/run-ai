@@ -1416,4 +1416,14 @@ describe("the department being edited", () => {
     expect(wrapper.findComponent(RunaiPageActions).props("showPrimaryBtn")).toBe(false);
     wrapper.unmount();
   });
+
+  it("shows placeholder rows while departments load, only when asked", () => {
+    const withRows = mountWith({ rows: [], loading: true, loadingRows: 5 });
+    const withoutRows = mountWith({ rows: [], loading: true });
+
+    expect(withRows.findAll(".scheduling-loading-row")).toHaveLength(5);
+    expect(withoutRows.find('[aid="scheduling-loading-rows"]').exists()).toBe(false);
+    withRows.unmount();
+    withoutRows.unmount();
+  });
 });

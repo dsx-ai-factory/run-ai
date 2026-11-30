@@ -98,6 +98,9 @@
             :department-id="currentDepartmentId() ?? ''"
             :node-pool-id="selectedNodePoolId"
             :node-pool-name="selectedNodePool"
+            :initial-capabilities="selectedNodePoolCapabilities"
+            :loading-rows="gpuTableRows"
+            @update:table-rows="gpuTableRows = Math.min($event, MAX_GPU_LOADING_ROWS)"
             :read-only="readOnly"
             :is-only-node-pool="isSingleNodePool"
             @update:guaranteed-gpus="setGuaranteedGpus"
@@ -355,6 +358,13 @@ const stepNodePools = computed<string[]>(() => {
 
 const selectedNodePool = ref("");
 const gpuAllocationRef = ref<InstanceType<typeof GpuAllocationStep>>();
+
+const MAX_GPU_LOADING_ROWS = 10;
+const gpuTableRows = ref(5);
+
+const selectedNodePoolCapabilities = computed(
+  () => props.nodePoolsMinimal.find((nodePool) => nodePool.name === selectedNodePool.value)?.schedulingCapabilities,
+);
 
 const selectedNodePoolId = computed(
   () => props.nodePoolsMinimal.find((nodePool) => nodePool.name === selectedNodePool.value)?.id ?? "",

@@ -4,11 +4,21 @@
 -->
 
 <template>
-  <div class="gpu-allocation-step" :aid="`department-gpu-allocation-${nodePoolName}`">
+  <div ref="stepRef" class="gpu-allocation-step" :aid="`department-gpu-allocation-${nodePoolName}`">
     <div class="capacity-overview">
       <div class="capacity-label text-b-subtitle1">Total node pool capacity</div>
       <div class="capacity" aid="pool-gpu-capacity">
-        <span class="capacity-number">{{ capacityLabel }}</span> <span class="capacity-unit">GPUs</span>
+        <q-skeleton
+          v-if="isCapacityLoading"
+          type="text"
+          width="72px"
+          height="32px"
+          aid="pool-gpu-capacity-loading"
+          aria-label="Loading node pool capacity"
+        />
+        <template v-else>
+          <span class="capacity-number">{{ capacityLabel }}</span> <span class="capacity-unit">GPUs</span>
+        </template>
       </div>
     </div>
     <runai-section-title flat class="capacity-description" :title="description" />
@@ -17,8 +27,7 @@
       }}<template #action><runai-btn aid="retry-gpu-allocation" flat label="Retry" @click="refresh" /></template
     ></q-banner>
     <node-pool-department-table
-      v-if="pool"
-      :pool-id="pool.id"
+      :pool-id="nodePoolId"
       :department-pages="departmentPages"
       :rows="rows"
       :baseline-rows="rows"
@@ -32,7 +41,7 @@
       :settings-open="showSettings"
       :can-discard="isDirty"
       :totals-complete="totalsComplete"
-      :raw-weights-available="pool.schedulingCapabilities?.adjustableWeights === true"
+      :raw-weights-available="capabilities?.adjustableWeights === true"
       :can-edit-department="canEditDepartment"
       :loading="loading"
       :has-error="!!loadError"
@@ -41,6 +50,7 @@
       :load-quota-context="loadQuotaContext"
       :current-department-id="departmentId"
       hide-new-department
+      :loading-rows="loadingRows"
       @edit="applyEdit"
       @search="search = $event"
       @filter-rank="rank = $event"
@@ -53,8 +63,8 @@
           v-if="showSettings"
           :draft="draft"
           readonly
-          :saved-max-allocation="!!pool.schedulingCapabilities?.limits"
-          :saved-cpu-quota="!!pool.schedulingCapabilities?.cpuQuota"
+          :saved-max-allocation="!!capabilities?.limits"
+          :saved-cpu-quota="!!capabilities?.cpuQuota"
           @close="showSettings = false"
       /></template>
     </node-pool-department-table>
@@ -75,7 +85,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, toRef, watch } from "vue";
+import { computed, nextTick, ref, toRef, watch } from "vue";
 import RunaiBtn from "@/components/common/runai-btn/runai-btn.vue";
 import { RunaiSectionTitle } from "@/components/common/runai-section-title";
 import { NodePoolDepartmentTable } from "@/components/org-unit/v2/common/node-pool-department-table";
@@ -95,6 +105,7 @@ import {
   DepartmentNodePoolResourcesFilterSortFields,
   type DepartmentNodePoolResources,
 } from "@/swagger-models/org-unit-service-client";
+import type { SchedulingCapabilitiesNullable } from "@/swagger-models/cluster-service-client";
 import { buildDepartmentSchedulingPatches } from "@/utils/node-pool-scheduling.util/node-pool-scheduling-save.util";
 import { extractErrorMessages } from "@/utils/error-alert.util";
 import { filterUtil } from "@/utils/filter.util/filter.util";
@@ -105,12 +116,17 @@ export interface Props {
   nodePoolName: string;
   readOnly?: boolean;
   isOnlyNodePool?: boolean;
+  // The pool's settings from the node pool list, so the columns are right before the pool itself loads.
+  initialCapabilities?: SchedulingCapabilitiesNullable;
+  // Rows the previous pool's table showed; pools list the same departments, so the placeholder keeps the height.
+  loadingRows?: number;
 }
 
-const props = withDefaults(defineProps<Props>(), { readOnly: false, isOnlyNodePool: false });
+const props = withDefaults(defineProps<Props>(), { readOnly: false, isOnlyNodePool: false, loadingRows: 5 });
 
 const emit = defineEmits<{
   "update:guaranteed-gpus": [nodePoolName: string, quota: number | undefined];
+  "update:table-rows": [count: number];
 }>();
 
 const {
@@ -136,6 +152,8 @@ const showSettings = ref(false);
 const saving = ref(false);
 const saveError = ref("");
 
+// Unknown capacity reads as Unlimited, so don't show that while the pool is still loading it.
+const isCapacityLoading = computed(() => loading.value && resources.value?.gpus == null);
 const capacityLabel = computed(() => (resources.value?.gpus != null ? String(resources.value.gpus) : "Unlimited"));
 const description = computed(() =>
   props.isOnlyNodePool
@@ -143,15 +161,17 @@ const description = computed(() =>
     : "Set how GPU capacity is split between departments in this node pool",
 );
 
+const capabilities = computed(() => pool.value?.schedulingCapabilities ?? props.initialCapabilities);
+
 const savedDraft = computed<SchedulingDraft>(() => {
-  const capabilities = pool.value?.schedulingCapabilities;
-  const mode = getSchedulingMode(capabilities);
+  const saved = capabilities.value;
+  const mode = getSchedulingMode(saved);
   return createSchedulingDraft({
     mode: isSupportedSchedulingMode(mode) ? mode : undefined,
-    automaticWeights: mode === ESchedulingMode.Guaranteed ? capabilities?.adjustableWeights === false : true,
-    cpuQuota: capabilities?.cpuQuota === true,
-    maxAllocation: capabilities?.limits === true,
-    capabilities,
+    automaticWeights: mode === ESchedulingMode.Guaranteed ? saved?.adjustableWeights === false : true,
+    cpuQuota: saved?.cpuQuota === true,
+    maxAllocation: saved?.limits === true,
+    capabilities: saved,
     departments: {},
   });
 });
@@ -187,6 +207,17 @@ watch(
   { immediate: true },
 );
 const rows = computed(() => (currentRow.value ? [currentRow.value, ...baselineRows.value] : baselineRows.value));
+
+const stepRef = ref<HTMLElement>();
+watch(
+  () => loading.value,
+  async (isLoading) => {
+    if (isLoading) return;
+    await nextTick();
+    const count = stepRef.value?.querySelectorAll(".scheduling-table tbody tr").length ?? 0;
+    if (count) emit("update:table-rows", count);
+  },
+);
 
 const isDirty = computed(() => Object.keys(draft.value.departments).length > 0);
 
@@ -240,9 +271,14 @@ const currentGuaranteedGpus = computed(() => {
     undefined
   );
 });
-watch(currentGuaranteedGpus, (quota) => emit("update:guaranteed-gpus", props.nodePoolName, quota), {
-  immediate: true,
-});
+// Until the rows load, the summary keeps the department's saved value for this pool.
+watch(
+  [currentGuaranteedGpus, loading],
+  ([quota, isLoading]) => {
+    if (!isLoading) emit("update:guaranteed-gpus", props.nodePoolName, quota);
+  },
+  { immediate: true },
+);
 
 async function validateProjectQuotas(): Promise<void> {
   if (!toSchedulingCapabilities(draft.value).quota) return;

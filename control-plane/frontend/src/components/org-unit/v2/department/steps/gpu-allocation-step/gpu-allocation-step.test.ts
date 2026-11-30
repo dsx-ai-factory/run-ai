@@ -126,6 +126,22 @@ describe("GpuAllocationStep", () => {
     expect(wrapper.text()).not.toContain("in this node pool");
   });
 
+  it("shows the table with the pool's columns before the pool itself loads", async () => {
+    setData({ snapshot: ref(undefined), baselineRows: ref([]), loading: ref(true) });
+    await mountStep({ initialCapabilities: POOL.schedulingCapabilities });
+
+    expect(table().exists()).toBe(true);
+    expect(table().props("draft")).toMatchObject({ mode: "Guaranteed quota", maxAllocation: true });
+  });
+
+  it("shows a placeholder, not Unlimited, while the pool's capacity loads", async () => {
+    setData({ resources: ref(undefined), loading: ref(true) });
+    await mountStep();
+
+    expect(wrapper.find('[aid="pool-gpu-capacity-loading"]').exists()).toBe(true);
+    expect(wrapper.find('[aid="pool-gpu-capacity"]').text()).not.toContain("Unlimited");
+  });
+
   it("reports the department's guaranteed GPUs as they're edited", async () => {
     await mountStep();
     table().vm.$emit("edit", { id: DEPARTMENT_ID, quota: 9 });

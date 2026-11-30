@@ -98,7 +98,7 @@
           :rows="canView && !resolvingFilters ? displayRows : []"
           :columns="columns"
           row-key="key"
-          :loading="loading || resolvingFilters"
+          :loading="(loading || resolvingFilters) && !showLoadingRows"
           :pagination="{ rowsPerPage: 0 }"
           hide-pagination
           :rows-per-page-options="[0]"
@@ -324,8 +324,18 @@
                     ? "No departments match your filters"
                     : "No departments yet"
               }}
-            </div></template
-          >
+            </div>
+            <div
+              v-else-if="showLoadingRows"
+              class="scheduling-loading-rows"
+              aid="scheduling-loading-rows"
+              aria-busy="true"
+              aria-label="Loading departments"
+            >
+              <div v-for="index in loadingRows" :key="index" class="scheduling-loading-row">
+                <q-skeleton type="rect" height="38px" />
+              </div></div
+          ></template>
         </q-table>
         <div v-if="simulation && simulationMessage" class="simulation-notice" role="alert">
           <span>{{ simulationMessage }}</span>
@@ -419,6 +429,7 @@ const props = withDefaults(
     loadQuotaContext?: (id: string) => Promise<IDepartmentValidationContext>;
     currentDepartmentId?: string;
     hideNewDepartment?: boolean;
+    loadingRows?: number;
   }>(),
   { totalsComplete: true, rawWeightsAvailable: true, canView: true },
 );
@@ -609,6 +620,10 @@ const effectiveRows = computed(() => {
         matchesSchedulingFilters(row, filters.value.advancedFilters ?? []),
     );
 });
+// The placeholder rows already show progress and keep the table's height, unlike the header's loading bar.
+const showLoadingRows = computed(
+  () => !!props.loadingRows && props.loading && !props.hasError && !displayRows.value.length,
+);
 const filtering = computed(() => !!(props.searchTerm || props.rankFilter || filters.value.advancedFilters?.length));
 const resolvingFilters = computed(() => filtering.value && hasMore.value && !props.hasError);
 const noMatchingDepartments = computed(
@@ -1419,5 +1434,23 @@ async function quotaContext(row: IDepartmentSchedulingEdit) {
 }
 .department-name-content .current-department-chip {
   color: var(--text-inverse);
+}
+.scheduling-loading-rows {
+  width: 100%;
+}
+// Quasar pads its no-data area; the placeholder rows fill it edge to edge like real rows.
+.scheduling-table :deep(.q-table__bottom--nodata:has(.scheduling-loading-rows)) {
+  padding: 0;
+}
+.scheduling-loading-row {
+  display: flex;
+  align-items: center;
+  height: 60px;
+  padding: 0 var(--space-m);
+  border-bottom: 1px solid var(--border-subtle);
+
+  .q-skeleton {
+    width: 100%;
+  }
 }
 </style>
