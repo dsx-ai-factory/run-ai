@@ -85,7 +85,12 @@
         :disable-reorder-tooltip="isReorderStep ? undefined : EOrgUnitFormTooltip.NodePoolsReorderOnGpuStep"
         @update:node-pools="handleNodePoolsReorder"
       >
-        <runai-expansion-item :label="currentStep?.title" default-opened disable-closing>
+        <runai-expansion-item
+          :label="currentStep?.title"
+          default-opened
+          disable-closing
+          :body-no-padding="currentStep?.name === EStepNames.GpuQuota"
+        >
           <gpu-allocation-step
             v-if="currentStep?.name === EStepNames.GpuQuota && currentDepartmentId() && selectedNodePoolId"
             ref="gpuAllocationRef"

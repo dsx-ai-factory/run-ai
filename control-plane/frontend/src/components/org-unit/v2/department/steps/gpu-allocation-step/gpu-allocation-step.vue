@@ -6,12 +6,12 @@
 <template>
   <div class="gpu-allocation-step" :aid="`department-gpu-allocation-${nodePoolName}`">
     <div class="capacity-overview">
-      <div class="text-b-subtitle1">Total node pool capacity</div>
+      <div class="capacity-label text-b-subtitle1">Total node pool capacity</div>
       <div class="capacity" aid="pool-gpu-capacity">
         <span class="capacity-number">{{ capacityLabel }}</span> <span class="capacity-unit">GPUs</span>
       </div>
-      <p class="capacity-description text-b-body1">{{ description }}</p>
     </div>
+    <runai-section-title flat class="capacity-description" :title="description" />
     <q-banner v-if="loadError" class="text-negative" role="alert"
       >{{ loadError
       }}<template #action><runai-btn aid="retry-gpu-allocation" flat label="Retry" @click="refresh" /></template
@@ -77,6 +77,7 @@
 <script setup lang="ts">
 import { computed, ref, toRef, watch } from "vue";
 import RunaiBtn from "@/components/common/runai-btn/runai-btn.vue";
+import { RunaiSectionTitle } from "@/components/common/runai-section-title";
 import { NodePoolDepartmentTable } from "@/components/org-unit/v2/common/node-pool-department-table";
 import { NodePoolSchedulingSettings } from "@/components/node-pools/node-pool-scheduling-settings";
 import { useNodePoolSchedulingData } from "@/composables/node-pool/use-node-pool-scheduling-data.composable";
@@ -297,29 +298,62 @@ defineExpose({ save, discard, isDirty, savesInFooter: computed(() => !props.read
   display: flex;
   flex-direction: column;
   gap: var(--space-m);
+
+  // The node pool flow keeps space under the table for its own footer; here the Save row follows directly.
+  :deep(.department-table-content) {
+    padding-bottom: 0;
+  }
 }
 
 .capacity-overview {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2xs);
+  gap: 2px;
+  padding: 18px 20px 0;
+}
+
+.capacity-label {
+  color: var(--b-text-sub);
+}
+
+.capacity {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-s);
 }
 
 .capacity-number {
   font-size: 24px;
-  font-weight: 500;
+  font-weight: 600;
   line-height: 32px;
+  letter-spacing: 0.0703px;
+  color: var(--b-text-main);
+}
+
+.capacity-unit {
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+  letter-spacing: -0.1504px;
 }
 
 .capacity-description {
-  margin: var(--space-2xs) 0 0;
+  padding: 0 17px;
 }
 
 .gpu-allocation-actions {
   gap: var(--space-m);
+  height: 60px;
+  margin-top: calc(-1 * var(--space-m));
+  padding: 0 var(--space-m);
 }
 
 .gpu-allocation-message {
   margin: 0;
+  padding: 0 var(--space-m) var(--space-m);
+}
+
+.gpu-allocation-actions .gpu-allocation-message {
+  padding: 0;
 }
 </style>
