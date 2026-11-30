@@ -86,6 +86,9 @@ func HandleTenantDeleteRequest(ctx context.Context, req *events.TenantDelete) er
 	if err := dao_crud.DeleteWorkloadsOfTenantId(ctx, req.TenantId); err != nil {
 		resultErr = multierror.Append(resultErr, err)
 	}
+	if err := dao_crud.DeleteWorkloadV2SnapshotsOfTenantId(ctx, req.TenantId); err != nil {
+		resultErr = multierror.Append(resultErr, err)
+	}
 
 	if err := dao.DeleteWorkloadsOfTenantId(ctx, req.TenantId); err != nil {
 		resultErr = multierror.Append(resultErr, err)
