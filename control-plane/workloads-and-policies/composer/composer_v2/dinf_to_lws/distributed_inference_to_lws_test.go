@@ -36,7 +36,7 @@ import (
 //   - overrideOptions : mutates the default FieldsComposerOptions before
 //     composing. Used to exercise feature-gated behavior against the same
 //     fixture (e.g. the pre-3.0.0 legacy env-var fallback for gpu
-//     memory/portion limits).
+//     memory/portion limits, or the pre-3.1.0 leader auth sidecar).
 //   - expectedCode   : when non-zero, asserts the compose error's Code
 //     field. Ignored on unmarshal errors (those don't carry a Code).
 //   - clusterConfig   : replaces the default legacy typed cluster storage
@@ -67,6 +67,14 @@ type ComposerTest struct {
 func disableGpuMemoryLimitAnnotations(o *composer.FieldsComposerOptions) {
 	o.GpuMemoryLimitAnnotationsSupported = false
 	o.GpuMemoryRequestAnnotationsSupported = false
+}
+
+// disableStandaloneAuthProxy composes for a cluster older than 3.1.0, whose
+// networking plugin cannot run the standalone auth proxy for a LeaderWorkerSet
+// workload, so a protected serving port falls back to the oauth2-proxy sidecar
+// on the leader.
+func disableStandaloneAuthProxy(o *composer.FieldsComposerOptions) {
+	o.DistributedInferenceStandaloneAuthProxySupported = false
 }
 
 // ComposerTests is the master table for the distributed-inference composer.
@@ -114,6 +122,83 @@ var ComposerTests = append([]TableEntry{
 	Entry("one basic distributed worker", ComposerTest{input: "dinfw_workers_one_basic_distributed"}),
 	Entry("two basic distributed workers", ComposerTest{input: "dinfw_workers_two_basic_distributed"}),
 	Entry("zero workers leader only", ComposerTest{input: "dinfw_workers_zero_leader_only"}),
+
+	// Protected serving port against both cluster-version paths. In >= 3.1.0
+	// (the entries above) the serving Service carries an authorization block
+	// and targets the model port, so the networking plugin's standalone auth
+	// proxy runs the auth check. The `_sidecar` entries re-compose the same
+	// fixtures with the capability disabled to lock in the pre-3.1.0 shape:
+	// oauth2-proxy sidecar, username-loader init container and auth volume
+	// on the leader, a Service that targets the sidecar port, and no
+	// authorization block.
+	Entry("all fields (leader sidecar, cluster < 3.1)", ComposerTest{
+		input:           "dinfw_all_fields",
+		expected:        "dinfw_all_fields_sidecar",
+		overrideOptions: disableStandaloneAuthProxy,
+	}),
+	Entry("serving port authenticated users (leader sidecar, cluster < 3.1)", ComposerTest{
+		input:           "dinfw_serving_port_authenticated_users",
+		expected:        "dinfw_serving_port_authenticated_users_sidecar",
+		overrideOptions: disableStandaloneAuthProxy,
+	}),
+	Entry("serving port authenticated with groups (leader sidecar, cluster < 3.1)", ComposerTest{
+		input:           "dinfw_serving_port_authenticated_with_groups",
+		expected:        "dinfw_serving_port_authenticated_with_groups_sidecar",
+		overrideOptions: disableStandaloneAuthProxy,
+	}),
+	Entry("serving port authenticated with users (leader sidecar, cluster < 3.1)", ComposerTest{
+		input:           "dinfw_serving_port_authenticated_with_users",
+		expected:        "dinfw_serving_port_authenticated_with_users_sidecar",
+		overrideOptions: disableStandaloneAuthProxy,
+	}),
+	Entry("serving port authorized groups (leader sidecar, cluster < 3.1)", ComposerTest{
+		input:           "dinfw_serving_port_authorized_groups",
+		expected:        "dinfw_serving_port_authorized_groups_sidecar",
+		overrideOptions: disableStandaloneAuthProxy,
+	}),
+	Entry("serving port authorized groups with users (leader sidecar, cluster < 3.1)", ComposerTest{
+		input:           "dinfw_serving_port_authorized_groups_with_users",
+		expected:        "dinfw_serving_port_authorized_groups_with_users_sidecar",
+		overrideOptions: disableStandaloneAuthProxy,
+	}),
+	Entry("serving port authorized users (leader sidecar, cluster < 3.1)", ComposerTest{
+		input:           "dinfw_serving_port_authorized_users",
+		expected:        "dinfw_serving_port_authorized_users_sidecar",
+		overrideOptions: disableStandaloneAuthProxy,
+	}),
+	Entry("serving port authorized users with groups (leader sidecar, cluster < 3.1)", ComposerTest{
+		input:           "dinfw_serving_port_authorized_users_with_groups",
+		expected:        "dinfw_serving_port_authorized_users_with_groups_sidecar",
+		overrideOptions: disableStandaloneAuthProxy,
+	}),
+	Entry("serving port multiple groups (leader sidecar, cluster < 3.1)", ComposerTest{
+		input:           "dinfw_serving_port_multiple_groups",
+		expected:        "dinfw_serving_port_multiple_groups_sidecar",
+		overrideOptions: disableStandaloneAuthProxy,
+	}),
+	Entry("serving port multiple users (leader sidecar, cluster < 3.1)", ComposerTest{
+		input:           "dinfw_serving_port_multiple_users",
+		expected:        "dinfw_serving_port_multiple_users_sidecar",
+		overrideOptions: disableStandaloneAuthProxy,
+	}),
+	Entry("serving port single group (leader sidecar, cluster < 3.1)", ComposerTest{
+		input:           "dinfw_serving_port_single_group",
+		expected:        "dinfw_serving_port_single_group_sidecar",
+		overrideOptions: disableStandaloneAuthProxy,
+	}),
+	Entry("serving port single user (leader sidecar, cluster < 3.1)", ComposerTest{
+		input:           "dinfw_serving_port_single_user",
+		expected:        "dinfw_serving_port_single_user_sidecar",
+		overrideOptions: disableStandaloneAuthProxy,
+	}),
+
+	// Load-aware routing sends requests to the leader's model port directly,
+	// so a protected serving port gets the standalone auth proxy even when
+	// the cluster capability is disabled.
+	Entry("serving port authorized users with load-aware routing uses the standalone auth proxy (cluster < 3.1)", ComposerTest{
+		input:           "dinfw_serving_port_authorized_users_load_aware",
+		overrideOptions: disableStandaloneAuthProxy,
+	}),
 
 	// GPU memory & portion request+limit against both cluster-version
 	// paths. In >= 3.0.0 the composer emits
@@ -206,12 +291,22 @@ var ComposerTests = append([]TableEntry{
 		input: "dinfw_generated_replica_labels_override",
 	}),
 
-	// authorizedUsers serving port + MNNVL Required label -> oauth2-proxy
-	// sidecar, username-loader init container, auth volume, networking
-	// endpoint, and MNNVL mode all in one shot.
+	// Internal-only (exposeExternally: false) authorizedUsers serving port
+	// + MNNVL Required label -> authorization block on the serving Service,
+	// networking endpoint without external access, and MNNVL mode all in
+	// one shot.
 	Entry("authenticated users serving port with mnnvl required", ComposerTest{
 		input:      "dinfw_authenticated_users_with_mnnvl",
 		workloadID: "workload-abcd",
+	}),
+	// Same internal-only fixture on a cluster without the standalone auth
+	// proxy -> oauth2-proxy sidecar with the in-cluster serving URL,
+	// username-loader init container and auth volume.
+	Entry("authenticated users serving port with mnnvl required (leader sidecar, cluster < 3.1)", ComposerTest{
+		input:           "dinfw_authenticated_users_with_mnnvl",
+		expected:        "dinfw_authenticated_users_with_mnnvl_sidecar",
+		workloadID:      "workload-abcd",
+		overrideOptions: disableStandaloneAuthProxy,
 	}),
 
 	// Public + exposeExternally -> external-access networking endpoint,
@@ -395,15 +490,16 @@ func runComposer(tc ComposerTest) {
 	}
 
 	options := composer.FieldsComposerOptions{
-		EmptyDirAsVolumeSupported:            true,
-		FlexiblePriorityClassesSupported:     true,
-		GpuMemoryLimitAnnotationsSupported:   true,
-		GpuMemoryRequestAnnotationsSupported: true,
-		NodeAffinitySupported:                true,
-		PreemptibilitySupported:              true,
-		UserCredentialsSupported:             true,
-		VolumeDefaultModeSupported:           true,
-		WorkloadV2NetworkingSupported:        true,
+		DistributedInferenceStandaloneAuthProxySupported: true,
+		EmptyDirAsVolumeSupported:                        true,
+		FlexiblePriorityClassesSupported:                 true,
+		GpuMemoryLimitAnnotationsSupported:               true,
+		GpuMemoryRequestAnnotationsSupported:             true,
+		NodeAffinitySupported:                            true,
+		PreemptibilitySupported:                          true,
+		UserCredentialsSupported:                         true,
+		VolumeDefaultModeSupported:                       true,
+		WorkloadV2NetworkingSupported:                    true,
 	}
 	if tc.overrideOptions != nil {
 		tc.overrideOptions(&options)
