@@ -232,6 +232,8 @@ func (p *Plugin) reconcileInferenceRouting(
 	if err != nil {
 		return fmt.Errorf("reconcile inference endpoint: %w", err)
 	}
+	// A public endpoint has no auth proxy: reconcileEndpointInference applied its
+	// InferenceEndpoint without routing.authProxy, and nothing else is needed.
 	// A nil endpoint is being deleted or was created by a concurrent reconcile;
 	// in the second case its watch event starts the reconcile that creates the proxy.
 	if authProxy == nil || inferenceEndpoint == nil {
