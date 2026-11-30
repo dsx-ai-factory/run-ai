@@ -6566,7 +6566,6 @@ SOFTWARE.
 Copyright by the Brotli Authors - MIT
 License Text(https://spdx.org/licenses/MIT.html)
 Components:
-  github.com/andybalholm/brotli v1.2.6
   github.com/andybalholm/brotli v1.2.8
   github.com/andybalholm/brotli v1.3.0
 
@@ -12065,7 +12064,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 Copyright Jonathan Picques - MIT
 License Text(https://spdx.org/licenses/MIT.html)
 Components:
-  github.com/gocarina/gocsv v0.0.0-20261121203658-07c44a65ffb9
+  github.com/gocarina/gocsv v0.0.0-20261129215959-9e826906d645
 
 The MIT License (MIT)
 
@@ -18130,7 +18129,7 @@ the license terms, and this copy of it was never filled in, so it is omitted
 here rather than reproduced with unresolved placeholders.]
 
 --------------------------------------------------------------------------------
-Copyright the authors of contrib.go.opencensus.io/exporter/ocagent, contrib.go.opencensus.io/exporter/prometheus, github.com/NVIDIA/k8s-nim-operator and 47 others - Apache-2.0
+Copyright the authors of contrib.go.opencensus.io/exporter/ocagent, contrib.go.opencensus.io/exporter/prometheus, github.com/NVIDIA/k8s-nim-operator and 45 others - Apache-2.0
 License Text(https://spdx.org/licenses/Apache-2.0.html)
 Components:
   contrib.go.opencensus.io/exporter/ocagent v0.7.1-0.20200907061046-05415f1de66d
@@ -18187,7 +18186,6 @@ Components:
   github.com/spiffe/go-spiffe/v2 v2.8.1
   go.opentelemetry.io/auto/sdk v1.2.1
   go.opentelemetry.io/auto/sdk v1.2.2
-  go.opentelemetry.io/contrib/detectors/gcp v1.44.0
   go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc v0.72.0
   go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp v0.71.0
   go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp v0.72.0
@@ -18197,7 +18195,6 @@ Components:
   go.opentelemetry.io/otel/log v1.47.0
   go.opentelemetry.io/otel/metric v1.47.0
   go.opentelemetry.io/otel/sdk v1.47.0
-  go.opentelemetry.io/otel/sdk/metric v1.47.0
   go.opentelemetry.io/otel/trace v1.47.0
   go.opentelemetry.io/proto/otlp v1.11.1
   knative.dev/networking/pkg v0.0.0-20260120131110-a7cdca238a0d
@@ -18587,10 +18584,8 @@ here rather than reproduced with unresolved placeholders.]
 Copyright the authors of github.com/aws/smithy-go/ptr, github.com/awslabs/operatorpkg, github.com/russellhaering/goxmldsig and 4 others - Apache-2.0
 License Text(https://spdx.org/licenses/Apache-2.0.html)
 Components:
-  github.com/aws/smithy-go/ptr v1.28.10
   github.com/aws/smithy-go/ptr v1.28.11
   github.com/aws/smithy-go/ptr v1.28.5
-  github.com/aws/smithy-go/ptr v1.28.9
   github.com/awslabs/operatorpkg v0.0.0-20261030165915-63f6f735c934
   github.com/russellhaering/goxmldsig v1.6.1
   github.com/santhosh-tekuri/jsonschema/v6 v6.0.2
@@ -21416,7 +21411,6 @@ Copyright The github.com/redis/go-redis Authors - BSD-2-Clause
 License Text(https://spdx.org/licenses/BSD-2-Clause.html)
 Components:
   github.com/redis/go-redis/v9 v9.23.0
-  github.com/redis/go-redis/v9 v9.24.0
   github.com/redis/go-redis/v9 v9.24.1
 
 Copyright (c) 2013 The github.com/redis/go-redis Authors.
@@ -21481,6 +21475,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 Copyright The Go Authors - Apache-2.0
 License Text(https://spdx.org/licenses/Apache-2.0.html)
 Components:
+  go.opentelemetry.io/contrib/detectors/gcp v1.44.0
   go.opentelemetry.io/contrib/detectors/gcp v1.47.0
   go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc v0.72.0
   go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp v0.69.0
@@ -21710,6 +21705,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 Copyright The Go Authors - Apache-2.0
 License Text(https://spdx.org/licenses/Apache-2.0.html)
 Components:
+  github.com/google/cel-go v0.29.0
   github.com/google/cel-go v0.29.2
 
 
@@ -22188,7 +22184,6 @@ Components:
   golang.org/x/exp v0.0.0-20261124000051-d6646c509b6d
   golang.org/x/exp v0.0.0-20261128033645-f63ec7c7eed0
   golang.org/x/exp/slices v0.0.0-20261014143641-f0251eb4aa3e
-  golang.org/x/exp/slices v0.0.0-20261124000051-d6646c509b6d
   golang.org/x/exp/slices v0.0.0-20261128033645-f63ec7c7eed0
   golang.org/x/mod/semver v0.42.0
   golang.org/x/mod/semver v0.43.0
@@ -22221,7 +22216,7 @@ Components:
   golang.org/x/time/rate v0.15.0
   golang.org/x/time/rate v0.16.0
   golang.org/x/tools v0.52.0
-  golang.org/x/tools v0.53.1-0.20261126161324-9b1bd87ef490
+  golang.org/x/tools v0.53.1-0.20261129163654-9aeae957707f
 
 Copyright 2009 The Go Authors.
 
@@ -25932,10 +25927,8 @@ Copyright 2014-2015 Stripe, Inc.
 --------------------------------------------------------------------------------
 NOTICE of github.com/aws/smithy-go, github.com/awslabs/operatorpkg
 Components:
-  github.com/aws/smithy-go v1.28.10
   github.com/aws/smithy-go v1.28.11
   github.com/aws/smithy-go v1.28.5
-  github.com/aws/smithy-go v1.28.9
   github.com/awslabs/operatorpkg v0.0.0-20261030165915-63f6f735c934
 
 Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
