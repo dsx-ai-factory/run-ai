@@ -468,8 +468,6 @@ var _ = Describe("Installer service account role", func() {
 })
 
 var _ = Describe("Installer service account reduced on upgrade", func() {
-	// Mirrors the System administrator upgrade case: a role that held broader permission sets
-	// before the upgrade must be reduced in place (same id) to cluster-config:read only.
 	findInstaller := func() models.Role {
 		roles, err := DbGetRoles(context.Background(), "", 100, 0, "", "", nil, "", true)
 		Expect(err).To(BeNil())
