@@ -426,6 +426,7 @@ async function submit(target: ENodePoolFormDestination) {
 
 .label-field + .label-field {
   margin-top: 30px;
+  margin-bottom: 10px;
 }
 .label-field.q-field--error {
   padding-bottom: 0;

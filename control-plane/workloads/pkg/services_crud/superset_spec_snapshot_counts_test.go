@@ -23,11 +23,13 @@ var _ = Describe("SupersetSpec snapshot update counts", func() {
 
 	BeforeEach(func() {
 		snapshot = models_crud.WorkloadV2Snapshot{
-			ID:           uuid.New(),
-			TenantId:     1,
-			ClusterId:    uuid.NewString(),
-			WorkloadType: "inference",
-			Spec:         workloadsApi.NewSupersetSpec(),
+			SnapshotBase: models_crud.SnapshotBase{
+				ID:           uuid.New(),
+				TenantId:     1,
+				ClusterId:    uuid.NewString(),
+				WorkloadType: "inference",
+			},
+			Spec: workloadsApi.NewSupersetSpec(),
 		}
 		DeferCleanup(func() {
 			Expect(dao_crud.DbDeleteWorkloadV2Snapshot(ctx, 1, snapshot.ID.String(), nil)).To(BeNil())
@@ -53,6 +55,28 @@ var _ = Describe("SupersetSpec snapshot update counts", func() {
 		expectStored(130, "second")
 		write(130, "duplicate")
 		expectStored(130, "second")
+	})
+
+	It("keeps the SupersetSpec when a Workflow snapshot is written for the same workload ID", func() {
+		snapshot.WorkloadType = DistributedInference
+		masterSameAsWorker := true
+		snapshot.MasterSameAsWorker = &masterSameAsWorker
+		write(120, "inference-image")
+
+		workflow := models_crud.WorkflowSnapshot{
+			SnapshotBase: snapshot.SnapshotBase,
+			Spec:         &workloadsApi.WorkflowSpecSpec{},
+		}
+		workflow.WorkloadType = Workflow
+		workflow.UpdateCount = 130
+		workflow.Spec.SetCategory("Deploy")
+		Expect(dao_crud.DbUpsertWorkflowSnapshot(ctx, &workflow)).To(BeNil())
+
+		stored, err := dao_crud.DbGetWorkloadV2Snapshot(ctx, 1, DistributedInference, snapshot.ID.String(), nil)
+		Expect(err).To(BeNil())
+		Expect(stored.UpdateCount).To(Equal(int64(120)))
+		Expect(stored.Spec.GetImage()).To(Equal("inference-image"))
+		Expect(stored.MasterSameAsWorker).To(HaveValue(BeTrue()))
 	})
 
 	It("uses zero when the manager omits the count and resumes tracking on the next counted response", func() {

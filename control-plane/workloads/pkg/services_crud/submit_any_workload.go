@@ -32,7 +32,7 @@ type workloadsServiceConnectionMetadata struct {
 
 // sendSubmissionToWorkloadMgr sends a prepared manifest to workloads-manager and writes the
 // returned workload id and desired phase back into params.Response. It returns the queue
-// update count for the typed snapshot.
+// update count for the workload snapshot.
 func sendSubmissionToWorkloadMgr(ctx context.Context, params *createWorkloadParams, submission *Submission) (int64, *workloadsApi.SubmissionErrorV2) {
 	workload, createErr := workloadsMgr.Get().CreateWorkloadV2(ctx, submission.Request)
 	if createErr != nil {

@@ -23,8 +23,26 @@ import (
 	"gorm.io/gorm"
 )
 
-// The literal predicate also identifies the partial unique index when PostgreSQL prepares the upsert.
-const supersetSpecSnapshotPredicate = "snapshot_kind = 'superset_spec'"
+// PostgreSQL uses this predicate to select the unique native snapshot index during upsert.
+const nativeSnapshotPredicate = "snapshot_kind IN ('superset_spec', 'workflow_spec')"
+
+func nativeSnapshotOnConflict(additionalColumns ...string) clause.OnConflict {
+	columns := []string{
+		"created_at", "created_by", "updated_at", "updated_by", "tenant_id", "cluster_id",
+		"department_id", "project_id", "workload_type", "requested_name", "name", "namespace",
+		"spec", "assets_mapping", "update_count",
+	}
+	return clause.OnConflict{
+		Columns:     []clause.Column{{Name: models_crud.WorkloadV2SnapshotsColumnId}},
+		TargetWhere: clause.Where{Exprs: []clause.Expression{clause.Expr{SQL: nativeSnapshotPredicate}}},
+		DoUpdates:   clause.AssignmentColumns(append(columns, additionalColumns...)),
+		// Older manager responses have no count. Counted responses can only advance the snapshot.
+		Where: clause.Where{Exprs: []clause.Expression{clause.Expr{
+			SQL: "excluded.snapshot_kind = workloads_v2_snapshots.snapshot_kind " +
+				"AND (excluded.update_count = 0 OR excluded.update_count > workloads_v2_snapshots.update_count)",
+		}}},
+	}
+}
 
 func DbUpsertWorkloadV2Snapshot(ctx context.Context, snapshot *models_crud.WorkloadV2Snapshot) *api.Error {
 	dbErr := api.NewError(http.StatusServiceUnavailable, fmt.Sprintf("Failed to upsert V2 workload snapshot %s", snapshot.ID), nil)
@@ -34,20 +52,7 @@ func DbUpsertWorkloadV2Snapshot(ctx context.Context, snapshot *models_crud.Workl
 	stored.MasterSpec = gpucompat.LegacyMasterSpec(snapshot.MasterSpec)
 
 	_, err := runaidb.DB().WithContext(ctx).Table(models_crud.WorkloadV2SnapshotsTableName).
-		Clauses(clause.OnConflict{
-			Columns:     []clause.Column{{Name: models_crud.WorkloadV2SnapshotsColumnId}},
-			TargetWhere: clause.Where{Exprs: []clause.Expression{clause.Expr{SQL: supersetSpecSnapshotPredicate}}},
-			DoUpdates: clause.AssignmentColumns([]string{
-				"created_at", "created_by", "updated_at", "updated_by", "tenant_id", "cluster_id",
-				"department_id", "project_id", "workload_type", "requested_name", "name", "namespace",
-				"spec", "master_spec", "master_same_as_worker", "assets_mapping", "update_count",
-			}),
-			// Older manager responses have no count. Preserve their native writes with
-			// count zero; counted responses can only advance the snapshot.
-			Where: clause.Where{Exprs: []clause.Expression{clause.Expr{
-				SQL: "excluded.update_count = 0 OR excluded.update_count > workloads_v2_snapshots.update_count",
-			}}},
-		}).Create(&stored)
+		Clauses(nativeSnapshotOnConflict("master_spec", "master_same_as_worker")).Create(&stored)
 	if err != nil {
 		logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("Failed to upsert V2 workload snapshot %s, err %v", snapshot.ID, err)
 		return dbErr.WithDetails(err)
@@ -55,6 +60,16 @@ func DbUpsertWorkloadV2Snapshot(ctx context.Context, snapshot *models_crud.Workl
 
 	stored.Spec, stored.MasterSpec = snapshot.Spec, snapshot.MasterSpec
 	*snapshot = stored
+
+	return nil
+}
+
+func DbUpsertWorkflowSnapshot(ctx context.Context, snapshot *models_crud.WorkflowSnapshot) *api.Error {
+	_, err := runaidb.DB().WithContext(ctx).Model(snapshot).Clauses(nativeSnapshotOnConflict()).Create(snapshot)
+	if err != nil {
+		logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("Failed to upsert workflow snapshot %s, err %v", snapshot.ID, err)
+		return api.NewError(http.StatusServiceUnavailable, fmt.Sprintf("Failed to upsert workflow snapshot %s", snapshot.ID), nil).WithDetails(err)
+	}
 
 	return nil
 }
@@ -69,7 +84,7 @@ func DbGetWorkloadV2Snapshot(ctx context.Context, tenantId uint, workloadType st
 
 	result := runaidb.DB().WithContext(ctx).
 		Model(snapshot).
-		Where(supersetSpecSnapshotPredicate).
+		Where("snapshot_kind = 'superset_spec'").
 		Where(fmt.Sprintf("%s = ?", models_crud.WorkloadV2SnapshotsColumnTenantId), tenantId).
 		Where(fmt.Sprintf("%s = ?", models_crud.WorkloadV2SnapshotsColumnId), workloadId).
 		Where(fmt.Sprintf("%s = ?", models_crud.WorkloadV2SnapshotsColumnType), workloadType)
@@ -93,7 +108,7 @@ func DbDeleteWorkloadV2Snapshot(ctx context.Context, tenantId uint, workloadId s
 
 	result := runaidb.DB().WithContext(ctx).
 		Table(models_crud.WorkloadV2SnapshotsTableName).
-		Where(supersetSpecSnapshotPredicate).
+		Where(nativeSnapshotPredicate).
 		Where(fmt.Sprintf("%s = ?", models_crud.WorkloadV2SnapshotsColumnTenantId), tenantId).
 		Where(fmt.Sprintf("%s = ?", models_crud.WorkloadV2SnapshotsColumnId), workloadId)
 
@@ -117,7 +132,7 @@ func DbDeleteWorkloadV2Snapshots(ctx context.Context, tenantId uint, workloadIds
 
 	result := runaidb.DB().WithContext(ctx).
 		Table(models_crud.WorkloadV2SnapshotsTableName).
-		Where(supersetSpecSnapshotPredicate).
+		Where(nativeSnapshotPredicate).
 		Where(fmt.Sprintf("%s = ?", models_crud.WorkloadV2SnapshotsColumnTenantId), tenantId).
 		Where(fmt.Sprintf("%s IN ?", models_crud.WorkloadV2SnapshotsColumnId), workloadIds)
 

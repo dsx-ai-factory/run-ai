@@ -86,7 +86,7 @@ export function useNodePoolSimulation(source: Ref<ISimulationScenario | undefine
       try {
         const response = await orgUnitService.simulateNodePoolFairShare(scenario.poolId, request, controller.signal);
         if (current !== revision) return;
-        const rows = mapSimulationResponse(response);
+        const rows = mapSimulationResponse(response, request.orgUnits);
         lastResultByMode.set(mode, { key, rows });
         results.value = rows;
         status.value = ESimulationStatus.Ready;
