@@ -802,7 +802,7 @@ func (w *WorkloadsV2Impl) updateWorkloadV2(ctx context.Context, workloadId strin
 	}
 
 	var outgoing *models.WorkloadsQueueRecord
-	if !options.translatedFromV1 && !qRecord.TranslatedFromV1 && strings.TrimSuffix(qRecord.InputRequestPath, "/") == PublicWorkloadsAPIPath {
+	if !options.translatedFromV1 && isPublicYAMLSubmission(qRecord) {
 		if qRecord.DesiredPhase == string(api.DESIREDPHASE_DELETED) || qRecord.DeletedAt.Valid {
 			return nil, api.NewError(http.StatusConflict, "workload is being deleted", nil)
 		}
@@ -954,7 +954,10 @@ func (w *WorkloadsV2Impl) updateWorkloadV2(ctx context.Context, workloadId strin
 	}
 
 	if outgoing != nil {
-		dbErr = archiveAndReplaceWorkload(ctx, outgoing, qRecord)
+		if archiveErr := archiveWorkloadManifest(ctx, outgoing); archiveErr != nil {
+			return nil, archiveErr
+		}
+		dbErr = dao.DbReplaceWorkloadConfiguration(ctx, qRecord, outgoing.UpdateCount)
 	} else {
 		dbErr = dao.DbUpsertWorkload(ctx, qRecord)
 	}
@@ -1741,8 +1744,8 @@ func (w *WorkloadsV2Impl) setWorkloadRunState(ctx context.Context, workloadId st
 	// The stored DesiredPhase only reflects run-state changes made through this API. It does not
 	// capture cluster-driven transitions (e.g. a workload suspended by the runtime-rules or one
 	// that has failed). We therefore consult the actual phase from the workloads service and gate
-	// suspend/resume on it, matching V1 behavior. When the actual phase is unavailable we fall back
-	// to DesiredPhase so the operation still works when the workloads service can't be reached.
+	// suspend/resume on it, matching V1 behavior. When the actual phase is unavailable we use
+	// DesiredPhase for this eligibility check.
 	// Temporary solution: actualPhase is fetched from the workloads service directly.
 	// This should be replaced once get logic is fully handled within the workloads-manager.
 	actualPhase := w.getActualPhase(ctx, workloadId)
@@ -1791,7 +1794,13 @@ func (w *WorkloadsV2Impl) setWorkloadRunState(ctx context.Context, workloadId st
 		return nil, patchErr
 	}
 
-	if request.Value == api.RUNSTATE_SUSPEND {
+	if isPublicYAMLSubmission(qRecord) {
+		if archiveErr := archiveWorkloadManifest(ctx, qRecord); archiveErr != nil {
+			return nil, archiveErr
+		}
+	}
+
+	if suspend {
 		qRecord.DesiredPhase = string(api.DESIREDPHASE_STOPPED)
 	} else {
 		qRecord.DesiredPhase = string(api.DESIREDPHASE_RUNNING)

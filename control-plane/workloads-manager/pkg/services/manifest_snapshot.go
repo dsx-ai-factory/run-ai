@@ -8,6 +8,7 @@ package services
 import (
 	"context"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-manager/internal/generated/pkg/api"
@@ -22,7 +23,11 @@ import (
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/runaictx"
 )
 
-func archiveAndReplaceWorkload(ctx context.Context, outgoing, replacement *models.WorkloadsQueueRecord) *api.Error {
+func isPublicYAMLSubmission(record *models.WorkloadsQueueRecord) bool {
+	return !record.TranslatedFromV1 && strings.TrimSuffix(record.InputRequestPath, "/") == PublicWorkloadsAPIPath
+}
+
+func archiveWorkloadManifest(ctx context.Context, outgoing *models.WorkloadsQueueRecord) *api.Error {
 	content, err := dao.DbGetManifestSnapshotContent(ctx, outgoing)
 	if err != nil {
 		return err
@@ -43,5 +48,5 @@ func archiveAndReplaceWorkload(ctx context.Context, outgoing, replacement *model
 			outgoing.ID, outgoing.UpdateCount, saveErr.Message)
 		return api.NewError(http.StatusServiceUnavailable, "could not confirm the outgoing workload snapshot was saved", nil)
 	}
-	return dao.DbReplaceWorkloadConfiguration(ctx, replacement, outgoing.UpdateCount)
+	return nil
 }

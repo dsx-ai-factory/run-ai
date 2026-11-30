@@ -3090,6 +3090,67 @@ var _ = Describe("SetWorkloadRunState", func() {
 		return id
 	}
 
+	DescribeTable("archives the outgoing configuration before changing run state",
+		func(action api.RunState, expectedPhase api.DesiredPhase) {
+			id := createRunningJob("job-archive")
+			if action == api.RUNSTATE_RESUME {
+				runStateForTest(router, randoms, id, api.WorkloadRunStateRequest{Value: api.RUNSTATE_SUSPEND})
+				workloadsMock.SetWorkloadPhase(id, workloadsApi.PHASE_STOPPED)
+			}
+			ctx := setContext(randoms.TenantIdStr, adminUser, nil)
+			readQueue := func() *models.WorkloadsQueueRecord {
+				row, err := dao.DbGetWorkload(ctx, id, nil)
+				Expect(err).To(BeNil())
+				return row
+			}
+			outgoing := readQueue()
+			calls := 0
+			workloads.SetMock(&manifestSnapshotTestClient{SimpleMock: workloadsMock, save: func(_ context.Context, workloadID string, count int64, snapshot workloadsApi.ManifestSnapshotRequest) *workloadsApi.Error {
+				calls++
+				Expect(workloadID).To(Equal(id))
+				Expect(count).To(Equal(outgoing.UpdateCount))
+				Expect(readQueue().UpdateCount).To(Equal(count))
+				Expect(snapshot.RawManifest).To(MatchJSON(gojsonq.ToBytes(outgoing.RawManifest)))
+				Expect(snapshot.EffectiveManifest).To(MatchJSON(gojsonq.ToBytes(outgoing.EffectiveManifest)))
+				Expect(snapshot.UpdatedAt).To(BeTemporally("==", outgoing.UpdatedAt))
+				if calls == 1 {
+					return workloadsApi.NewError(http.StatusServiceUnavailable, "archive unavailable")
+				}
+				return nil
+			}})
+
+			request := api.WorkloadRunStateRequest{Value: action}
+			Expect(tryRunStateForTest(router, randoms, id, request).Code).To(Equal(http.StatusServiceUnavailable))
+			Expect(readQueue()).To(Equal(outgoing))
+
+			runStateForTest(router, randoms, id, request)
+			Expect(calls).To(Equal(2))
+			updated := readQueue()
+			Expect(updated.UpdateCount).To(BeNumerically(">", outgoing.UpdateCount))
+			Expect(updated.DesiredPhase).To(Equal(string(expectedPhase)))
+			Expect(updated.RawManifest["spec"]).To(HaveKeyWithValue("suspend", action == api.RUNSTATE_SUSPEND))
+			Expect(updated.EffectiveManifest["spec"]).To(HaveKeyWithValue("suspend", action == api.RUNSTATE_SUSPEND))
+		},
+		Entry("suspend", api.RUNSTATE_SUSPEND, api.DESIREDPHASE_STOPPED),
+		Entry("resume", api.RUNSTATE_RESUME, api.DESIREDPHASE_RUNNING),
+	)
+
+	It("preserves a deletion committed while suspend is archiving", func() {
+		id := createRunningJob("job-suspend-delete")
+		workloads.SetMock(&manifestSnapshotTestClient{SimpleMock: workloadsMock, save: func(_ context.Context, workloadID string, _ int64, _ workloadsApi.ManifestSnapshotRequest) *workloadsApi.Error {
+			deleteWorkloadForTest(router, randoms, workloadID)
+			return nil
+		}})
+
+		resp := tryRunStateForTest(router, randoms, id, api.WorkloadRunStateRequest{Value: api.RUNSTATE_SUSPEND})
+		Expect(resp.Code).To(Equal(http.StatusConflict))
+		ctx := setContext(randoms.TenantIdStr, adminUser, nil)
+		stored, err := dao.DbGetWorkload(ctx, id, nil)
+		Expect(err).To(BeNil())
+		Expect(stored.DesiredPhase).To(Equal(string(api.DESIREDPHASE_DELETED)))
+		Expect(stored.RawManifest["spec"]).NotTo(HaveKey("suspend"))
+	})
+
 	Context("suspend", func() {
 		It("records an accepted suspend", func() {
 			recorder := &capturingWorkloadActionRecorder{}
@@ -3646,7 +3707,7 @@ var _ = Describe("ProcessBatch", func() {
 		router = createRouterForTest()
 	})
 
-	createJobForBatch := func(name string) string {
+	batchJobRequest := func(name string) *api.WorkloadV2CreateRequest {
 		manifestJSON := fmt.Sprintf(`{
 			"apiVersion": "batch/v1",
 			"kind": "Job",
@@ -3655,14 +3716,17 @@ var _ = Describe("ProcessBatch", func() {
 		}`, name)
 		var manifestMap map[string]interface{}
 		Expect(json.Unmarshal([]byte(manifestJSON), &manifestMap)).To(Succeed())
-		req := &api.WorkloadV2CreateRequest{
+		return &api.WorkloadV2CreateRequest{
 			Metadata: api.WorkloadV2MetadataCreateParams{
 				Name:      name,
 				ProjectId: randoms.ProjectIdStr,
 			},
 			Manifest: manifestMap,
 		}
-		id, _ := createWorkloadForTest(router, randoms, req)
+	}
+
+	createJobForBatch := func(name string) string {
+		id, _ := createWorkloadForTest(router, randoms, batchJobRequest(name))
 		// A freshly created workload is registered in the mock with actual phase Creating; a "running"
 		// job should be reported by the workloads service as Running so it is suspendable.
 		workloadsMock.SetWorkloadPhase(id, workloadsApi.PHASE_RUNNING)
@@ -3682,6 +3746,27 @@ var _ = Describe("ProcessBatch", func() {
 	}
 
 	Context("suspend action", func() {
+		It("reports an unconfirmed YAML archive per item and still suspends a native submission", func() {
+			yamlID := createJobForBatch("batch-archive-unavailable")
+			nativeID, _ := createInternalWorkloadForTest(router, randoms, batchJobRequest("batch-native"))
+			workloadsMock.SetWorkloadPhase(nativeID, workloadsApi.PHASE_RUNNING)
+			workloads.SetMock(&manifestSnapshotTestClient{SimpleMock: workloadsMock, save: func(_ context.Context, workloadID string, _ int64, _ workloadsApi.ManifestSnapshotRequest) *workloadsApi.Error {
+				Expect(workloadID).To(Equal(yamlID))
+				return workloadsApi.NewError(http.StatusServiceUnavailable, "archive unavailable")
+			}})
+
+			resp := batchForTest(api.WORKLOADSV2BATCHACTION_SUSPEND, []string{yamlID, nativeID})
+			Expect(resp.Code).To(Equal(http.StatusOK), resp.Body.String())
+			var result api.BatchResponse
+			Expect(json.Unmarshal(resp.Body.Bytes(), &result)).To(Succeed())
+			Expect(result.Succeeded).To(ConsistOf(nativeID))
+			Expect(result.Failed).To(HaveLen(1))
+			Expect(result.Failed[0].Id).To(Equal(yamlID))
+			Expect(result.Failed[0].Code).To(Equal(int32(http.StatusServiceUnavailable)))
+			Expect(getWorkloadForTest(router, randoms, yamlID).Workload.DesiredPhase).To(Equal(api.DESIREDPHASE_RUNNING))
+			Expect(getWorkloadForTest(router, randoms, nativeID).Workload.DesiredPhase).To(Equal(api.DESIREDPHASE_STOPPED))
+		})
+
 		It("should suspend a workload and set DesiredPhase=Stopped", func() {
 			id := createJobForBatch("batch-suspend-1")
 
