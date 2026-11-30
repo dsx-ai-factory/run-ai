@@ -692,7 +692,9 @@ func (h *CommonHandler) getObjectByGVK(name, namespace string, gvk schema.GroupV
 	return object, err
 }
 
-func (h *CommonHandler) deleteObject(object client.Object) error {
+// deleteObject deletes the object from the cluster.
+// extraOptions are added to the delete request, for example preconditions that tie the delete to a specific object.
+func (h *CommonHandler) deleteObject(object client.Object, extraOptions ...client.DeleteOption) error {
 	deleteOptions := &client.DeleteOptions{}
 	deleteOptionsMsg := ""
 	if h.deletePropagationOrphan {
@@ -703,7 +705,7 @@ func (h *CommonHandler) deleteObject(object client.Object) error {
 
 	log.Info().Msgf("%s <%s> does not exist in the control-plane anymore, deleting it from the cluster%s",
 		h.objectTypeStr(), object.GetName(), deleteOptionsMsg)
-	err := h.runaiClient.Delete(context.Background(), object, deleteOptions)
+	err := h.runaiClient.Delete(context.Background(), object, append([]client.DeleteOption{deleteOptions}, extraOptions...)...)
 	if err != nil && !errors.IsNotFound(err) {
 		log.Error().Msgf("Failed deleting %s <%s>, error: %s",
 			h.objectTypeStr(), object.GetName(), err.Error())

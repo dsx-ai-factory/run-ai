@@ -30,8 +30,10 @@ import (
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/schema"
+	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
+	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
 )
 
 var _ = Describe("WorkloadsV2Handler", func() {
@@ -1256,6 +1258,120 @@ var _ = Describe("WorkloadsV2Handler", func() {
 				runnerWorkload := &dromosv1alpha1.WorkloadRunner{}
 				err = fakeClient.Get(context.TODO(), client.ObjectKey{Name: "same-name-runner"}, runnerWorkload)
 				Expect(err).NotTo(HaveOccurred())
+			})
+
+			Context("when the runner in the cluster is not the one that the agent read", func() {
+				const (
+					runnerName     = "changed-runner"
+					readRunnerUID  = types.UID("uid-of-the-runner-that-was-read")
+					otherRunnerUID = types.UID("uid-of-another-runner")
+				)
+
+				var (
+					staleCache client.Client
+					cluster    client.Client
+				)
+
+				newRunner := func(uid types.UID, runnerWorkloadId string) *dromosv1alpha1.WorkloadRunner {
+					return &dromosv1alpha1.WorkloadRunner{
+						TypeMeta: metav1.TypeMeta{
+							Kind:       KindWorkloadRunner,
+							APIVersion: ApiVersionWorkloadRunner,
+						},
+						ObjectMeta: metav1.ObjectMeta{
+							Name: runnerName,
+							UID:  uid,
+							Annotations: map[string]string{
+								constants.ControlPlaneWorkloadIdAnnotationForWorkload: runnerWorkloadId,
+							},
+						},
+						Spec: dromosv1alpha1.WorkloadRunnerSpec{
+							Template: runtime.RawExtension{
+								Raw: []byte(`{"apiVersion":"batch/v1","kind":"Job","metadata":{"name":"changed-runner"}}`),
+							},
+						},
+					}
+				}
+
+				processDelete := func() ([]error, error) {
+					workloads = []workloadsManagerApi.WorkloadV2Update{
+						{
+							Id:           workloadId,
+							Name:         runnerName,
+							UpdateCount:  1,
+							ProjectId:    &projectId,
+							DesiredPhase: workloadsManagerApi.DESIREDPHASE_DELETED,
+							Gvk: workloadsManagerApi.GVK{
+								Group:   *workloadsManagerApi.NewNullableString(convutils.Ref("batch")),
+								Version: "v1",
+								Kind:    "Job",
+							},
+						},
+					}
+					wg.Add(1)
+
+					return handler.ProcessWorkloads(workloads, wg)
+				}
+
+				runnerInCluster := func() error {
+					return cluster.Get(context.TODO(), client.ObjectKey{Name: runnerName}, &dromosv1alpha1.WorkloadRunner{})
+				}
+
+				BeforeEach(func() {
+					// the agent cache holds the runner of the deleted workload, as it was when it was read
+					staleCache = fake.NewClientBuilder().WithScheme(fakeClient.Scheme()).Build()
+					Expect(staleCache.Create(context.TODO(), newRunner(readRunnerUID, workloadId))).To(Succeed())
+					handler.cachedClient = staleCache
+
+					// the API server rejects a delete whose UID precondition does not match the object.
+					// the fake client does not do it by itself
+					cluster = fake.NewClientBuilder().WithScheme(fakeClient.Scheme()).WithInterceptorFuncs(interceptor.Funcs{
+						Delete: func(ctx context.Context, c client.WithWatch, obj client.Object, opts ...client.DeleteOption) error {
+							options := &client.DeleteOptions{}
+							options.ApplyOptions(opts)
+
+							if options.Preconditions != nil && options.Preconditions.UID != nil {
+								current := &dromosv1alpha1.WorkloadRunner{}
+								if err := c.Get(ctx, client.ObjectKeyFromObject(obj), current); err != nil {
+									return err
+								}
+								if current.GetUID() != *options.Preconditions.UID {
+									return errors.NewConflict(schema.GroupResource{Resource: "workloadrunners"}, obj.GetName(),
+										fmt.Errorf("the UID in the precondition does not match the UID of the object"))
+								}
+							}
+
+							return c.Delete(ctx, obj, opts...)
+						},
+					}).Build()
+					handler.runaiClient = cluster
+				})
+
+				It("should not delete a runner that replaced it", func() {
+					Expect(cluster.Create(context.TODO(), newRunner(otherRunnerUID, "other-workload-id"))).To(Succeed())
+
+					perWorkloadErrors, processError := processDelete()
+
+					// the deleted workload is reported as not found, since its runner is no longer in the cluster
+					Expect(processError).ToNot(HaveOccurred())
+					Expect(perWorkloadErrors).To(HaveLen(1))
+					Expect(errors.IsNotFound(perWorkloadErrors[0])).To(BeTrue())
+					Expect(runnerInCluster()).To(Succeed())
+				})
+
+				It("should delete the runner that was read also when it changed since then", func() {
+					runner := newRunner(readRunnerUID, workloadId)
+					Expect(cluster.Create(context.TODO(), runner)).To(Succeed())
+					runner.Labels = map[string]string{"changed": "true"}
+					Expect(cluster.Update(context.TODO(), runner)).To(Succeed())
+
+					perWorkloadErrors, processError := processDelete()
+
+					Expect(processError).ToNot(HaveOccurred())
+					Expect(perWorkloadErrors).To(HaveLen(1))
+					Expect(perWorkloadErrors[0]).ToNot(HaveOccurred())
+					Expect(errors.IsNotFound(runnerInCluster())).To(BeTrue())
+				})
 			})
 
 			It("should not update a workload runner that belongs to a different workload id", func() {
