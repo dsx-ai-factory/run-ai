@@ -22,6 +22,7 @@
       search-tooltip-text="Search departments"
       hide-cluster-filter
       hide-columns-btn
+      :show-primary-btn="!hideNewDepartment"
       hide-export-csv
       :show-search="canView"
       :support-refresh="false"
@@ -187,7 +188,16 @@
                 :load-context="() => quotaContext(row)"
                 @apply="emit('edit', { id: row.id, quota: $event })"
               />
-              <q-td class="department-name"><runai-ellipsis-text-with-tooltip :text="row.name" /></q-td>
+              <q-td class="department-name"
+                ><div class="department-name-content">
+                  <runai-ellipsis-text-with-tooltip :text="row.name" /><span
+                    v-if="row.id === currentDepartmentId"
+                    class="current-department-chip text-b-body1"
+                    aid="current-department-chip"
+                    >Current</span
+                  >
+                </div></q-td
+              >
               <department-resource-editor
                 :id="row.id"
                 :kind="EResourceEditorKind.Weight"
@@ -407,6 +417,8 @@ const props = withDefaults(
     searchTerm?: string;
     rankFilter?: string;
     loadQuotaContext?: (id: string) => Promise<IDepartmentValidationContext>;
+    currentDepartmentId?: string;
+    hideNewDepartment?: boolean;
   }>(),
   { totalsComplete: true, rawWeightsAvailable: true, canView: true },
 );
@@ -579,7 +591,11 @@ const effectiveRows = computed(() => {
       (!props.searchTerm || knownRows.value[id].orgUnitName.toLowerCase().includes(props.searchTerm.toLowerCase()))
     )
       visible.set(id, knownRows.value[id]);
-  return [...visible.values()]
+  // The department being edited leads the table, and its rank group.
+  const ordered = [...visible.values()].sort(
+    (a, b) => Number(b.orgUnitId === props.currentDepartmentId) - Number(a.orgUnitId === props.currentDepartmentId),
+  );
+  return ordered
     .map((row) => ({
       key: row.orgUnitId,
       ...effectiveDepartmentEdit(baseline.value, props.draft.departments, row.orgUnitId),
@@ -863,6 +879,13 @@ function setDemand(row: IDepartmentSchedulingEdit, event: Event) {
   demand.value[row.id] = value;
   delete demandPreview.value[row.id];
 }
+watch(
+  () => knownRows.value[props.currentDepartmentId ?? ""]?.rank,
+  (rank) => {
+    if (rank) expanded.value = new Set([...expanded.value, rank]);
+  },
+  { immediate: true },
+);
 function toggle(rank: string) {
   const next = new Set(expanded.value);
   if (next.has(rank)) next.delete(rank);
@@ -1381,5 +1404,20 @@ async function quotaContext(row: IDepartmentSchedulingEdit) {
   background: var(--b-text-main);
   border: 2px solid var(--text-inverse);
   border-radius: 50%;
+}
+.department-name-content {
+  display: flex;
+  align-items: center;
+  gap: var(--space-s);
+  min-width: 0;
+}
+.current-department-chip {
+  flex: none;
+  padding: 0 var(--space-xs);
+  border-radius: var(--space-3xs);
+  background: var(--interactive-primary-default-bg);
+}
+.department-name-content .current-department-chip {
+  color: var(--text-inverse);
 }
 </style>

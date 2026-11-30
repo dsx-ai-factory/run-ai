@@ -1,0 +1,325 @@
+<!--
+  SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+  SPDX-License-Identifier: Apache-2.0
+-->
+
+<template>
+  <div class="gpu-allocation-step" :aid="`department-gpu-allocation-${nodePoolName}`">
+    <div class="capacity-overview">
+      <div class="text-b-subtitle1">Total node pool capacity</div>
+      <div class="capacity" aid="pool-gpu-capacity">
+        <span class="capacity-number">{{ capacityLabel }}</span> <span class="capacity-unit">GPUs</span>
+      </div>
+      <p class="capacity-description text-b-body1">{{ description }}</p>
+    </div>
+    <q-banner v-if="loadError" class="text-negative" role="alert"
+      >{{ loadError
+      }}<template #action><runai-btn aid="retry-gpu-allocation" flat label="Retry" @click="refresh" /></template
+    ></q-banner>
+    <node-pool-department-table
+      v-if="pool"
+      :pool-id="pool.id"
+      :department-pages="departmentPages"
+      :rows="rows"
+      :baseline-rows="rows"
+      :draft="draft"
+      :aggregates="aggregates"
+      :ranks="ranks"
+      :rank-counts="rankCounts"
+      :capacity="resources?.gpus"
+      :readonly="readOnly || saving"
+      :can-view="permissions.view"
+      :settings-open="showSettings"
+      :can-discard="isDirty"
+      :totals-complete="totalsComplete"
+      :raw-weights-available="pool.schedulingCapabilities?.adjustableWeights === true"
+      :can-edit-department="canEditDepartment"
+      :loading="loading"
+      :has-error="!!loadError"
+      :search-term="search"
+      :rank-filter="rank"
+      :load-quota-context="loadQuotaContext"
+      :current-department-id="departmentId"
+      hide-new-department
+      @edit="applyEdit"
+      @search="search = $event"
+      @filter-rank="rank = $event"
+      @discard="discard"
+      @advanced-settings="showSettings = !showSettings"
+      @close-settings="showSettings = false"
+    >
+      <template #settings
+        ><node-pool-scheduling-settings
+          v-if="showSettings"
+          :draft="draft"
+          readonly
+          :saved-max-allocation="!!pool.schedulingCapabilities?.limits"
+          :saved-cpu-quota="!!pool.schedulingCapabilities?.cpuQuota"
+          @close="showSettings = false"
+      /></template>
+    </node-pool-department-table>
+    <div v-if="showSaveButton" class="gpu-allocation-actions row items-center justify-end no-wrap">
+      <p v-if="message" class="gpu-allocation-message text-negative q-mb-none" role="alert">{{ message }}</p>
+      <runai-btn
+        aid="save-gpu-allocation"
+        flat
+        color="primary"
+        label="Save"
+        :loading="saving"
+        :disable="!isDirty || !!validationError || loading"
+        @click="saveFromCard"
+      />
+    </div>
+    <p v-else-if="message" class="gpu-allocation-message text-negative" role="alert">{{ message }}</p>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { computed, ref, toRef, watch } from "vue";
+import RunaiBtn from "@/components/common/runai-btn/runai-btn.vue";
+import { NodePoolDepartmentTable } from "@/components/org-unit/v2/common/node-pool-department-table";
+import { NodePoolSchedulingSettings } from "@/components/node-pools/node-pool-scheduling-settings";
+import { useNodePoolSchedulingData } from "@/composables/node-pool/use-node-pool-scheduling-data.composable";
+import {
+  createSchedulingDraft,
+  isDepartmentLimitBelowQuota,
+  toSchedulingCapabilities,
+  type IDepartmentSchedulingEdit,
+  type SchedulingDraft,
+} from "@/models/node-pool-scheduling.model";
+import { ESchedulingMode, getSchedulingMode, isSupportedSchedulingMode } from "@/models/scheduling-mode.model";
+import { ENTITY_PRIORITY_SELECT_OPTIONS } from "@/models/org-unit.model";
+import { orgUnitService } from "@/services/control-plane/org-unit.service/org-unit.service";
+import {
+  DepartmentNodePoolResourcesFilterSortFields,
+  type DepartmentNodePoolResources,
+} from "@/swagger-models/org-unit-service-client";
+import { buildDepartmentSchedulingPatches } from "@/utils/node-pool-scheduling.util/node-pool-scheduling-save.util";
+import { extractErrorMessages } from "@/utils/error-alert.util";
+import { filterUtil } from "@/utils/filter.util/filter.util";
+
+export interface Props {
+  departmentId: string;
+  nodePoolId: string;
+  nodePoolName: string;
+  readOnly?: boolean;
+  isOnlyNodePool?: boolean;
+}
+
+const props = withDefaults(defineProps<Props>(), { readOnly: false, isOnlyNodePool: false });
+
+const emit = defineEmits<{
+  "update:guaranteed-gpus": [nodePoolName: string, quota: number | undefined];
+}>();
+
+const {
+  snapshot: pool,
+  baselineRows,
+  departmentPages,
+  aggregates,
+  rankCounts,
+  resources,
+  permissions,
+  totalsComplete,
+  canEditDepartment,
+  loadError,
+  loading,
+  search,
+  rank,
+  refresh,
+  loadQuotaContext,
+} = useNodePoolSchedulingData(toRef(props, "nodePoolId"));
+
+const ranks = ENTITY_PRIORITY_SELECT_OPTIONS.map((option) => option.value).reverse();
+const showSettings = ref(false);
+const saving = ref(false);
+const saveError = ref("");
+
+const capacityLabel = computed(() => (resources.value?.gpus != null ? String(resources.value.gpus) : "Unlimited"));
+const description = computed(() =>
+  props.isOnlyNodePool
+    ? "Set how GPU capacity is split between departments"
+    : "Set how GPU capacity is split between departments in this node pool",
+);
+
+const savedDraft = computed<SchedulingDraft>(() => {
+  const capabilities = pool.value?.schedulingCapabilities;
+  const mode = getSchedulingMode(capabilities);
+  return createSchedulingDraft({
+    mode: isSupportedSchedulingMode(mode) ? mode : undefined,
+    automaticWeights: mode === ESchedulingMode.Guaranteed ? capabilities?.adjustableWeights === false : true,
+    cpuQuota: capabilities?.cpuQuota === true,
+    maxAllocation: capabilities?.limits === true,
+    capabilities,
+    departments: {},
+  });
+});
+const draft = ref<SchedulingDraft>(savedDraft.value);
+watch(savedDraft, (saved) => (draft.value = createSchedulingDraft(saved)));
+
+// The department being edited may sit beyond the loaded pages; fetch its row so it can lead the table.
+const currentRow = ref<DepartmentNodePoolResources>();
+watch(
+  [pool, baselineRows],
+  async ([loadedPool, loadedRows]) => {
+    if (!loadedPool || loadedRows.some((row) => row.orgUnitId === props.departmentId)) {
+      currentRow.value = undefined;
+      return;
+    }
+    try {
+      const page = await orgUnitService.getDepartmentNodePoolResources(
+        [
+          filterUtil.getEqualsFilterString(DepartmentNodePoolResourcesFilterSortFields.ClusterId, loadedPool.clusterId),
+          filterUtil.getEqualsFilterString(DepartmentNodePoolResourcesFilterSortFields.NodePoolId, loadedPool.id),
+          filterUtil.getEqualsFilterString(DepartmentNodePoolResourcesFilterSortFields.OrgUnitId, props.departmentId),
+        ],
+        DepartmentNodePoolResourcesFilterSortFields.OrgUnitId,
+        "asc",
+        0,
+        1,
+      );
+      if (loadedPool === pool.value) currentRow.value = page.nodePoolResources[0];
+    } catch {
+      currentRow.value = undefined;
+    }
+  },
+  { immediate: true },
+);
+const rows = computed(() => (currentRow.value ? [currentRow.value, ...baselineRows.value] : baselineRows.value));
+
+const isDirty = computed(() => Object.keys(draft.value.departments).length > 0);
+
+function applyEdit(edit: IDepartmentSchedulingEdit): void {
+  if (saving.value || props.readOnly) return;
+  const next = { ...draft.value.departments[edit.id], ...edit };
+  if (edit.weight !== undefined) delete next.weightFromQuota;
+  const saved = rows.value.find((row) => row.orgUnitId === edit.id);
+  if (saved) {
+    if (next.rank === saved.rank) delete next.rank;
+    if (next.quota === saved.resources.gpu?.deserved) delete next.quota;
+    if (pool.value?.schedulingCapabilities?.adjustableWeights && next.weight === saved.resources.gpu?.overQuotaWeight)
+      delete next.weight;
+    if ((next.limit ?? -1) === (saved.resources.gpu?.limit ?? -1)) delete next.limit;
+  }
+  if (Object.keys(next).length === 1) delete draft.value.departments[edit.id];
+  else draft.value.departments[edit.id] = next;
+}
+
+const validationError = computed(() => {
+  if (!pool.value) return "";
+  try {
+    buildDepartmentSchedulingPatches(pool.value, draft.value);
+  } catch (error) {
+    return extractErrorMessages(error).join("; ");
+  }
+  const capabilities = toSchedulingCapabilities(draft.value);
+  for (const edit of Object.values(draft.value.departments)) {
+    if (canEditDepartment(edit.id) === false)
+      return "You do not have permission to update one of the edited departments.";
+    const original = rows.value.find((row) => row.orgUnitId === edit.id)?.resources.gpu;
+    const quota = edit.quota ?? original?.deserved;
+    const limit = edit.limit === undefined ? original?.limit : edit.limit;
+    if (capabilities.quota && capabilities.limits && isDepartmentLimitBelowQuota(limit, quota))
+      return "Maximum allocation must be at least guaranteed GPUs.";
+  }
+  return "";
+});
+
+const message = computed(() => saveError.value || (isDirty.value ? validationError.value : ""));
+watch(draft, () => (saveError.value = ""), { deep: true });
+
+// Only the department's own row is shown without view access, so the form's footer saves it instead.
+const showSaveButton = computed(() => !props.readOnly && permissions.value.view);
+
+const currentGuaranteedGpus = computed(() => {
+  if (!toSchedulingCapabilities(draft.value).quota) return undefined;
+  return (
+    draft.value.departments[props.departmentId]?.quota ??
+    rows.value.find((row) => row.orgUnitId === props.departmentId)?.resources.gpu?.deserved ??
+    undefined
+  );
+});
+watch(currentGuaranteedGpus, (quota) => emit("update:guaranteed-gpus", props.nodePoolName, quota), {
+  immediate: true,
+});
+
+async function validateProjectQuotas(): Promise<void> {
+  if (!toSchedulingCapabilities(draft.value).quota) return;
+  for (const edit of Object.values(draft.value.departments)) {
+    if (edit.quota === undefined) continue;
+    const context = await loadQuotaContext(edit.id);
+    if (context.enforceChildQuota && (context.childQuotaSum == null || edit.quota < context.childQuotaSum))
+      throw new Error("Guaranteed GPUs cannot be below the child project quota sum.");
+  }
+}
+
+// Rejects with the reason when anything stays unsaved; saved rows leave the draft either way.
+async function save(): Promise<void> {
+  if (!pool.value || !isDirty.value) return;
+  if (validationError.value) throw new Error(validationError.value);
+  saving.value = true;
+  saveError.value = "";
+  try {
+    await validateProjectQuotas();
+    const patchRequests = buildDepartmentSchedulingPatches(pool.value, draft.value);
+    const result = await orgUnitService.batchPatchDepartmentNodePoolResources({ patchRequests });
+    const failed = result.failed ?? [];
+    const failedIds = new Set(failed.map((failure) => failure.payload?.orgUnitId));
+    for (const id of Object.keys(draft.value.departments)) if (!failedIds.has(id)) delete draft.value.departments[id];
+    await refresh();
+    if (failed.length) {
+      throw new Error(
+        `Some departments weren't saved: ${failed.map((failure) => failure.message || "unknown error").join("; ")}`,
+      );
+    }
+  } catch (error) {
+    saveError.value = extractErrorMessages(error, "Could not save GPU allocation.").join("; ");
+    throw error;
+  } finally {
+    saving.value = false;
+  }
+}
+
+async function saveFromCard(): Promise<void> {
+  await save().catch(() => undefined);
+}
+
+function discard(): void {
+  draft.value = createSchedulingDraft(savedDraft.value);
+  saveError.value = "";
+}
+
+defineExpose({ save, discard, isDirty, savesInFooter: computed(() => !props.readOnly && !permissions.value.view) });
+</script>
+
+<style scoped lang="scss">
+.gpu-allocation-step {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-m);
+}
+
+.capacity-overview {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2xs);
+}
+
+.capacity-number {
+  font-size: 24px;
+  font-weight: 500;
+  line-height: 32px;
+}
+
+.capacity-description {
+  margin: var(--space-2xs) 0 0;
+}
+
+.gpu-allocation-actions {
+  gap: var(--space-m);
+}
+
+.gpu-allocation-message {
+  margin: 0;
+}
+</style>

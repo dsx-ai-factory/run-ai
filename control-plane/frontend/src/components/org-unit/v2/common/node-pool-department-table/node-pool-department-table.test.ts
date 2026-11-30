@@ -1375,3 +1375,45 @@ describe("scheduling department table", () => {
     wrapper.unmount();
   });
 });
+
+describe("the department being edited", () => {
+  const twoRows: DepartmentNodePoolResources[] = [
+    rows[0],
+    { ...rows[0], id: "resource-b", orgUnitId: "b", orgUnitName: "Bravo" },
+  ];
+  const mountWith = (props: Record<string, unknown>) =>
+    mount(Table, {
+      props: {
+        poolId: "17",
+        rows: twoRows,
+        draft,
+        aggregates: { all: { weightsSum: 4, deservedSum: 6 } },
+        ranks: [],
+        readonly: false,
+        loading: false,
+        ...props,
+      },
+      global: {
+        plugins: [Quasar, createTestingPinia({ createSpy: vi.fn })],
+        directives: { "click-outside": {}, permission: {} },
+      },
+    });
+
+  it("leads the table with a Current chip", () => {
+    const wrapper = mountWith({ currentDepartmentId: "b" });
+
+    const names = wrapper.findAll(".department-name").map((cell) => cell.text());
+    expect(names[0]).toContain("Bravo");
+    expect(names[0]).toContain("Current");
+    expect(wrapper.findAll('[aid="current-department-chip"]')).toHaveLength(1);
+    wrapper.unmount();
+  });
+
+  it("hides the New department action when asked", () => {
+    const wrapper = mountWith({ hideNewDepartment: true });
+
+    expect(wrapper.find('[aid="new-department"]').exists()).toBe(false);
+    expect(wrapper.findComponent(RunaiPageActions).props("showPrimaryBtn")).toBe(false);
+    wrapper.unmount();
+  });
+});

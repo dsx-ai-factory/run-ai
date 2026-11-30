@@ -89,6 +89,27 @@ const administrators = {
   reset: vi.fn(),
 };
 
+const gpuStep = { dirty: false, savesInFooter: false, save: vi.fn(), discard: vi.fn() };
+
+const GpuAllocationStepStub = defineComponent({
+  name: "GpuAllocationStep",
+  emits: ["update:guaranteed-gpus"],
+  props: { departmentId: String, nodePoolId: String, nodePoolName: String, readOnly: Boolean },
+  setup(_, { expose }) {
+    expose({
+      save: () => gpuStep.save(),
+      discard: () => gpuStep.discard(),
+      get isDirty() {
+        return gpuStep.dirty;
+      },
+      get savesInFooter() {
+        return gpuStep.savesInFooter;
+      },
+    });
+    return () => h("div", { class: "gpu-allocation-step-stub" });
+  },
+});
+
 const AdministratorsFieldsStub = defineComponent({
   name: "OrgUnitAdministratorsFields",
   emits: ["update:count", "update:has-unsaved", "delete-existing"],
@@ -128,6 +149,7 @@ const mountForm = (
       mocks: { $route: { query: {} }, $router: { push: vi.fn() } },
       stubs: {
         OrgUnitAdministratorsFields: AdministratorsFieldsStub,
+        GpuAllocationStep: GpuAllocationStepStub,
         RunaiFormWrapper: RunaiFormWrapperStub,
         SchedulingRulesStep: true,
         AccessRulesStep: true,
@@ -985,6 +1007,78 @@ describe("DepartmentEditFormV3", () => {
       const wrapper = await mountViewOnlyAt(EStepNames.AccessRules);
 
       expect(wrapper.find(".access-rules-probe").text()).toBe("false");
+    });
+  });
+
+  describe("GPU allocation step", () => {
+    afterEach(() => {
+      gpuStep.dirty = false;
+      gpuStep.savesInFooter = false;
+      gpuStep.save.mockReset();
+      gpuStep.discard.mockReset();
+    });
+
+    const gpuStepStub = (wrapper: ReturnType<typeof mountForm>) => wrapper.findComponent(GpuAllocationStepStub);
+
+    it("shows the selected node pool's table for the department", async () => {
+      const wrapper = await mountAtStep(EStepNames.GpuQuota, { isNewDepartment: false });
+
+      expect(gpuStepStub(wrapper).props()).toMatchObject({
+        departmentId: twoPoolDepartment.id,
+        nodePoolId: mockCpuEnabledNodePool.id,
+        nodePoolName: mockCpuEnabledNodePool.name,
+      });
+    });
+
+    it("asks before switching node pools with unsaved table edits, and saves them first", async () => {
+      const wrapper = await mountAtStep(EStepNames.GpuQuota, { isNewDepartment: false });
+      gpuStep.dirty = true;
+
+      wrapper.findComponent(NodePoolsPriorityList).vm.$emit("update:modelValue", mockCpuDisabledNodePool.name);
+      await flushPromises();
+      expect(wrapper.findComponent(UnsavedChangesDialog).props("modelValue")).toBe(true);
+      expect(wrapper.findComponent(NodePoolsPriorityList).props("modelValue")).toBe(mockCpuEnabledNodePool.name);
+
+      wrapper.findComponent(UnsavedChangesDialog).vm.$emit("save");
+      await flushPromises();
+
+      expect(gpuStep.save).toHaveBeenCalledOnce();
+      expect(wrapper.findComponent(NodePoolsPriorityList).props("modelValue")).toBe(mockCpuDisabledNodePool.name);
+    });
+
+    it("switches node pools right away when the table has no edits", async () => {
+      const wrapper = await mountAtStep(EStepNames.GpuQuota, { isNewDepartment: false });
+
+      wrapper.findComponent(NodePoolsPriorityList).vm.$emit("update:modelValue", mockCpuDisabledNodePool.name);
+      await flushPromises();
+
+      expect(wrapper.findComponent(UnsavedChangesDialog).props("modelValue")).toBe(false);
+      expect(wrapper.findComponent(NodePoolsPriorityList).props("modelValue")).toBe(mockCpuDisabledNodePool.name);
+    });
+
+    it("saves the department's row from the footer when only that row is shown", async () => {
+      gpuStep.savesInFooter = true;
+      const wrapper = await mountAtStep(EStepNames.GpuQuota, { isNewDepartment: false });
+      await flushPromises();
+
+      expect(wrapper.findComponent(OrgUnitFormFooter).props("isFirstStep")).toBe(true);
+      wrapper.findComponent(OrgUnitFormFooter).vm.$emit("submit-and-continue");
+      await flushPromises();
+
+      expect(gpuStep.save).toHaveBeenCalledOnce();
+      expect(wizardSteps(wrapper).find((step) => step.name === EStepNames.GpuQuota)?.done).toBe(true);
+    });
+
+    it("lists each node pool's guaranteed GPUs in the summary as the table changes", async () => {
+      const wrapper = await mountAtStep(EStepNames.GpuQuota, { isNewDepartment: false });
+
+      gpuStepStub(wrapper).vm.$emit("update:guaranteed-gpus", mockCpuEnabledNodePool.name, 4);
+      await flushPromises();
+
+      expect(wrapper.findComponent(OrgUnitWizardSummaryV3).props("nodePoolResources")).toContainEqual({
+        name: mockCpuEnabledNodePool.name,
+        details: ["Guaranteed GPUs 4"],
+      });
     });
   });
 });

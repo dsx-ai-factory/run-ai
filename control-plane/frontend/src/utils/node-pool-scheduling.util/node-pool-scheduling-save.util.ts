@@ -55,6 +55,15 @@ export function buildSchedulingSave(pool: Nodepool, draft: SchedulingDraft) {
         : {}),
     },
   };
+  return { pool: poolUpdate, departments: buildDepartmentSchedulingPatches(pool, draft) };
+}
+
+// Department rows only, so callers without permission to update the pool can still save them.
+export function buildDepartmentSchedulingPatches(
+  pool: Nodepool,
+  draft: SchedulingDraft,
+): NodePoolResourcesPatchRequest[] {
+  const capabilities = toSchedulingCapabilities(draft);
   const departments: NodePoolResourcesPatchRequest[] = [];
   for (const edit of Object.values(draft.departments)) {
     const gpu: NonNullable<NonNullable<NodePoolResourcesPatchRequest["resources"]>["gpu"]> = {};
@@ -82,5 +91,5 @@ export function buildSchedulingSave(pool: Nodepool, draft: SchedulingDraft) {
         resources: { gpu },
       });
   }
-  return { pool: poolUpdate, departments };
+  return departments;
 }

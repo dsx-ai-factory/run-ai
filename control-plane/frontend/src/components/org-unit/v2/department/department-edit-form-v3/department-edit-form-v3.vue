@@ -77,7 +77,7 @@
 
       <node-pools-priority-list
         v-else-if="isNodePoolStep"
-        v-model="selectedNodePool"
+        v-model="guardedSelectedNodePool"
         class="node-pool-step"
         :node-pools="stepNodePools"
         :hide-reorder="readOnly"
@@ -86,7 +86,18 @@
         @update:node-pools="handleNodePoolsReorder"
       >
         <runai-expansion-item :label="currentStep?.title" default-opened disable-closing>
-          <div class="step-placeholder" :aid="`department-step-${currentStep?.name}-${selectedNodePool}`" />
+          <gpu-allocation-step
+            v-if="currentStep?.name === EStepNames.GpuQuota && currentDepartmentId() && selectedNodePoolId"
+            ref="gpuAllocationRef"
+            :key="selectedNodePoolId"
+            :department-id="currentDepartmentId() ?? ''"
+            :node-pool-id="selectedNodePoolId"
+            :node-pool-name="selectedNodePool"
+            :read-only="readOnly"
+            :is-only-node-pool="isSingleNodePool"
+            @update:guaranteed-gpus="setGuaranteedGpus"
+          />
+          <div v-else class="step-placeholder" :aid="`department-step-${currentStep?.name}-${selectedNodePool}`" />
         </runai-expansion-item>
       </node-pools-priority-list>
 
@@ -116,7 +127,7 @@
           v-if="showFooter"
           entity-type="Department"
           :is-new-entity="isNewDepartment"
-          :is-first-step="isFirstStep"
+          :is-first-step="isFirstStep || gpuAllocationSavesInFooter"
           :is-last-step="isLastStep"
           :submitting-action="submittingAction"
           omit-entity-when-saving
@@ -137,6 +148,7 @@
           "
           :scheduling-rules="localDepartment.schedulingRules"
           :access-rules-count="accessRulesCount"
+          :node-pool-resources="summaryNodePoolResources"
         />
       </template>
     </runai-wizard-layout>
@@ -158,6 +170,7 @@ import type { SubmittingAction } from "@/components/org-unit/v2/org-unit-form-fo
 import { OrgUnitCreationWarningDialog } from "@/components/org-unit/v2/common/org-unit-creation-warning-dialog";
 import { UnsavedChangesDialog } from "@/components/org-unit/v2/common/unsaved-changes-dialog";
 import { NodePoolsPriorityList } from "@/components/org-unit/v2/common/node-pools-priority-list";
+import { GpuAllocationStep } from "@/components/org-unit/v2/department/steps/gpu-allocation-step";
 import { SchedulingRulesStep } from "@/components/org-unit/v2/common/scheduling-rules-step";
 import { AccessRulesStep } from "@/components/org-unit/v2/common/access-rules-step";
 import { ScopeNameStep } from "@/components/org-unit/v2/department/steps/scope-name-step";
@@ -336,6 +349,44 @@ const stepNodePools = computed<string[]>(() => {
 });
 
 const selectedNodePool = ref("");
+const gpuAllocationRef = ref<InstanceType<typeof GpuAllocationStep>>();
+
+const selectedNodePoolId = computed(
+  () => props.nodePoolsMinimal.find((nodePool) => nodePool.name === selectedNodePool.value)?.id ?? "",
+);
+
+// Switching pools drops the table's edits, so it goes through the same unsaved-changes dialog as leaving the step.
+const guardedSelectedNodePool = computed({
+  get: () => selectedNodePool.value,
+  set: (name: string) => {
+    if (name === selectedNodePool.value) return;
+    runGuardedAction(() => {
+      selectedNodePool.value = name;
+    });
+  },
+});
+
+const gpuAllocationSavesInFooter = computed(
+  () => currentStep.value?.name === EStepNames.GpuQuota && !!gpuAllocationRef.value?.savesInFooter,
+);
+
+const guaranteedGpusByNodePool = ref<Record<string, number | undefined>>({});
+const setGuaranteedGpus = (nodePoolName: string, quota: number | undefined): void => {
+  guaranteedGpusByNodePool.value = { ...guaranteedGpusByNodePool.value, [nodePoolName]: quota };
+};
+
+const summaryNodePoolResources = computed(() =>
+  departmentNodePools.value.map((name) => {
+    const quotaPool = props.nodePoolsMinimal.find((nodePool) => nodePool.name === name)?.schedulingCapabilities?.quota;
+    const savedQuota = localDepartment.value.resources?.find((resource) => resource.nodePool?.name === name)?.gpu
+      ?.deserved;
+    const quota = name in guaranteedGpusByNodePool.value ? guaranteedGpusByNodePool.value[name] : savedQuota;
+    return {
+      name,
+      details: quotaPool !== false && quota != null ? [`Guaranteed GPUs ${quota === -1 ? "Unlimited" : quota}`] : [],
+    };
+  }),
+);
 
 watch(
   stepNodePools,
@@ -425,6 +476,19 @@ NODE_POOL_STEPS.forEach((stepName) =>
     discard: discardNodePoolOrder,
   }),
 );
+
+// Replaces the node pool order guard above for this step, so it saves and discards both.
+unsavedGuard.registerStepGuard(EStepNames.GpuQuota, {
+  isDirty: () => !!gpuAllocationRef.value?.isDirty || (!props.isNewDepartment && isNodePoolOrderDirty.value),
+  save: async () => {
+    await gpuAllocationRef.value?.save();
+    if (!props.isNewDepartment && isNodePoolOrderDirty.value) await saveNodePoolOrder();
+  },
+  discard: () => {
+    gpuAllocationRef.value?.discard();
+    discardNodePoolOrder();
+  },
+});
 
 const currentDepartmentId = (): string | undefined => (localDepartment.value as Department).id;
 
@@ -554,8 +618,21 @@ const runUnlessStep1 = async (action: () => Promise<void>): Promise<void> => {
 
 const isSaving = (): boolean => !!submittingAction.value || props.isDepartmentSubmitting;
 
+const saveGpuAllocationFromFooter = async (then: () => void | Promise<void>): Promise<void> => {
+  submittingAction.value = "continue";
+  try {
+    await gpuAllocationRef.value?.save();
+    await then();
+  } catch {
+    // The step shows why the save failed.
+  } finally {
+    submittingAction.value = null;
+  }
+};
+
 const handleSubmitAndClose = async (): Promise<void> => {
   if (isSaving()) return;
+  if (gpuAllocationSavesInFooter.value) return saveGpuAllocationFromFooter(() => emit("on-cancel"));
   await runUnlessStep1(async () => {
     if (!(await validate()) || !isAdministratorsValid()) return;
 
@@ -569,6 +646,7 @@ const handleSubmitAndClose = async (): Promise<void> => {
 
 const handleSubmitAndContinue = async (): Promise<void> => {
   if (isSaving()) return;
+  if (gpuAllocationSavesInFooter.value) return saveGpuAllocationFromFooter(completeStepAndContinue);
   if (!(await validate()) || !isAdministratorsValid()) return;
 
   submittingAction.value = "continue";

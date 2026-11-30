@@ -1,0 +1,194 @@
+/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
+import { Quasar } from "quasar";
+import { computed, defineComponent, h, ref } from "vue";
+import GpuAllocationStep from "./gpu-allocation-step.vue";
+import { orgUnitService } from "@/services/control-plane/org-unit.service/org-unit.service";
+import type { DepartmentNodePoolResources } from "@/swagger-models/org-unit-service-client";
+
+const DEPARTMENT_ID = "dep-1";
+const POOL = {
+  id: "pool-1",
+  name: "default",
+  clusterId: "cluster-1",
+  schedulingCapabilities: { quota: true, ranks: true, adjustableWeights: false, limits: true, cpuQuota: false },
+};
+
+const row = (orgUnitId: string, deserved = 0): DepartmentNodePoolResources =>
+  ({
+    orgUnitId,
+    orgUnitName: orgUnitId,
+    nodePoolId: POOL.id,
+    rank: "MEDIUM_LOW",
+    resources: { gpu: { deserved, overQuotaWeight: 2, limit: -1 } },
+  }) as unknown as DepartmentNodePoolResources;
+
+const data = vi.hoisted(() => ({
+  state: {} as Record<string, unknown>,
+}));
+
+vi.mock("@/composables/node-pool/use-node-pool-scheduling-data.composable", () => ({
+  useNodePoolSchedulingData: () => data.state,
+}));
+vi.mock("@/services/control-plane/org-unit.service/org-unit.service", () => ({
+  orgUnitService: {
+    getDepartmentNodePoolResources: vi.fn(),
+    batchPatchDepartmentNodePoolResources: vi.fn(),
+  },
+}));
+
+const TableStub = defineComponent({
+  name: "NodePoolDepartmentTable",
+  emits: ["edit", "discard"],
+  props: {
+    rows: { type: Array, default: () => [] },
+    currentDepartmentId: String,
+    hideNewDepartment: Boolean,
+    readonly: Boolean,
+    draft: Object,
+  },
+  setup: () => () => h("div", { class: "table-stub" }),
+});
+
+let wrapper: VueWrapper;
+
+const setData = (overrides: Record<string, unknown> = {}) => {
+  data.state = {
+    snapshot: ref(POOL),
+    baselineRows: ref([row(DEPARTMENT_ID, 5), row("dep-2", 2)]),
+    departmentPages: ref(undefined),
+    aggregates: ref({}),
+    rankCounts: ref({}),
+    resources: ref({ gpus: 16 }),
+    permissions: computed(() => ({ view: true, edit: true })),
+    totalsComplete: ref(true),
+    canEditDepartment: (id: string) => id === DEPARTMENT_ID,
+    loadError: ref(""),
+    loading: ref(false),
+    search: ref(""),
+    rank: ref(undefined),
+    refresh: vi.fn().mockResolvedValue(undefined),
+    loadQuotaContext: vi.fn().mockResolvedValue({ enforceChildQuota: false }),
+    ...overrides,
+  };
+};
+
+const mountStep = async (props: Record<string, unknown> = {}) => {
+  wrapper = mount(GpuAllocationStep, {
+    props: { departmentId: DEPARTMENT_ID, nodePoolId: POOL.id, nodePoolName: POOL.name, ...props },
+    global: { plugins: [Quasar], stubs: { NodePoolDepartmentTable: TableStub, NodePoolSchedulingSettings: true } },
+  });
+  await flushPromises();
+};
+
+const table = () => wrapper.findComponent(TableStub);
+const step = () => wrapper.vm as unknown as { save: () => Promise<void>; isDirty: boolean; savesInFooter: boolean };
+
+describe("GpuAllocationStep", () => {
+  beforeEach(() => {
+    setData();
+    vi.mocked(orgUnitService.batchPatchDepartmentNodePoolResources)
+      .mockReset()
+      .mockResolvedValue({ failed: [], totalFailed: 0 } as never);
+    vi.mocked(orgUnitService.getDepartmentNodePoolResources)
+      .mockReset()
+      .mockResolvedValue({ nodePoolResources: [row(DEPARTMENT_ID, 7)] } as never);
+  });
+
+  afterEach(() => wrapper?.unmount());
+
+  it("pins the department being edited and hides the New department action", async () => {
+    await mountStep();
+
+    expect(table().props("currentDepartmentId")).toBe(DEPARTMENT_ID);
+    expect(table().props("hideNewDepartment")).toBe(true);
+    expect(wrapper.find('[aid="pool-gpu-capacity"]').text()).toContain("16");
+  });
+
+  it("fetches the department's row when it isn't on the loaded pages", async () => {
+    setData({ baselineRows: ref([row("dep-2", 2)]) });
+    await mountStep();
+
+    expect(table().props("rows")?.[0]).toMatchObject({ orgUnitId: DEPARTMENT_ID });
+  });
+
+  it("shows Unlimited when the pool's total is unknown, and drops 'in this node pool' for the only pool", async () => {
+    setData({ resources: ref(undefined) });
+    await mountStep({ isOnlyNodePool: true });
+
+    expect(wrapper.find('[aid="pool-gpu-capacity"]').text()).toContain("Unlimited");
+    expect(wrapper.text()).toContain("Set how GPU capacity is split between departments");
+    expect(wrapper.text()).not.toContain("in this node pool");
+  });
+
+  it("reports the department's guaranteed GPUs as they're edited", async () => {
+    await mountStep();
+    table().vm.$emit("edit", { id: DEPARTMENT_ID, quota: 9 });
+    await flushPromises();
+
+    expect(wrapper.emitted("update:guaranteed-gpus")?.at(-1)).toEqual([POOL.name, 9]);
+  });
+
+  it("saves only department rows, then clears the draft", async () => {
+    await mountStep();
+    table().vm.$emit("edit", { id: DEPARTMENT_ID, quota: 9 });
+    await flushPromises();
+    expect(step().isDirty).toBe(true);
+
+    await wrapper.get('[aid="save-gpu-allocation"]').trigger("click");
+    await flushPromises();
+
+    expect(orgUnitService.batchPatchDepartmentNodePoolResources).toHaveBeenCalledWith({
+      patchRequests: [{ orgUnitId: DEPARTMENT_ID, nodePoolId: POOL.id, resources: { gpu: { deserved: 9 } } }],
+    });
+    expect(step().isDirty).toBe(false);
+  });
+
+  it("keeps only the failed rows unsaved and shows why", async () => {
+    vi.mocked(orgUnitService.batchPatchDepartmentNodePoolResources).mockResolvedValue({
+      totalFailed: 1,
+      failed: [{ payload: { orgUnitId: DEPARTMENT_ID }, message: "quota too low" }],
+    } as never);
+    await mountStep();
+    table().vm.$emit("edit", { id: DEPARTMENT_ID, quota: 9 });
+    await flushPromises();
+
+    await expect(step().save()).rejects.toThrow("quota too low");
+    await flushPromises();
+
+    expect(step().isDirty).toBe(true);
+    expect(wrapper.get('[role="alert"]').text()).toContain("quota too low");
+  });
+
+  it("blocks a save that edits a department the user can't update", async () => {
+    await mountStep();
+    table().vm.$emit("edit", { id: "dep-2", quota: 4 });
+    await flushPromises();
+
+    await expect(step().save()).rejects.toThrow("permission");
+    expect(orgUnitService.batchPatchDepartmentNodePoolResources).not.toHaveBeenCalled();
+  });
+
+  it("saves from the form's footer when the user can't view other departments", async () => {
+    setData({ permissions: computed(() => ({ view: false, edit: true })) });
+    await mountStep();
+
+    expect(wrapper.find('[aid="save-gpu-allocation"]').exists()).toBe(false);
+    expect(step().savesInFooter).toBe(true);
+  });
+
+  it("has nothing to save in view mode", async () => {
+    await mountStep({ readOnly: true });
+    table().vm.$emit("edit", { id: DEPARTMENT_ID, quota: 9 });
+    await flushPromises();
+
+    expect(table().props("readonly")).toBe(true);
+    expect(step().isDirty).toBe(false);
+    expect(wrapper.find('[aid="save-gpu-allocation"]').exists()).toBe(false);
+  });
+});
