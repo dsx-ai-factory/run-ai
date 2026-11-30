@@ -125,11 +125,11 @@ func (h *KNativeTopOwnerHandler) parseKNativeStatus(ctx context.Context, knative
 	}
 }
 
-// ShouldTriggerTopOwnerHandlerAsWell - since we look at pods to calculate status of the knative,
-// in case of a pod event, we need to trigger the knative handler as well
+// ShouldTriggerTopOwnerHandlerAsWell returns true for pod and revision events
+// because both can change the workload's reported status.
 func (h *KNativeTopOwnerHandler) ShouldTriggerTopOwnerHandlerAsWell(triggeredOwnedObject client.Object) bool {
 	switch triggeredOwnedObject.(type) {
-	case *corev1.Pod:
+	case *corev1.Pod, *servingv1.Revision:
 		return true
 	}
 	return false
