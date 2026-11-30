@@ -50,13 +50,10 @@ func CheckGpuFractioningReadiness(ctx context.Context, reader client.Reader) run
 		// Ready is also True when both fractioning daemons have no node to run on (their node selector
 		// matches none, e.g. no node meets the driver requirement). Then no node can run fractions:
 		// report that instead of "available", or every GPU node shows a missing fractions prerequisite.
-		if daemonsHaveNoTargetNodes(ctx, config) {
-			return runv1.PublicStatus{
-				Available: runv1.AvailableStatus(false),
-				Reason:    "GPU fractions are not deployed on any node: kai-gpu-fractioning has no target nodes",
-			}
+		if !daemonsHaveNoTargetNodes(ctx, config) {
+			return runv1.PublicStatus{Available: runv1.AvailableStatus(true)}
 		}
-		return runv1.PublicStatus{Available: runv1.AvailableStatus(true)}
+		reason = "GPU fractions are not deployed on any node: kai-gpu-fractioning has no target nodes"
 	}
 
 	if reason == "" {
@@ -82,12 +79,12 @@ type condition struct {
 	unreadable bool
 }
 
-// findCondition returns the status condition of the given type. Entries that are not objects, or whose
-// type is not a string, are skipped.
-func findCondition(config *unstructured.Unstructured, conditionType string) (condition, bool) {
+// findCondition returns the status condition of the given type, or nil when there is none. Entries that
+// are not objects, or whose type is not a string, are skipped.
+func findCondition(config *unstructured.Unstructured, conditionType string) *condition {
 	conditions, ok, err := unstructured.NestedSlice(config.Object, "status", "conditions")
 	if err != nil || !ok {
-		return condition{}, false
+		return nil
 	}
 	for _, c := range conditions {
 		condMap, ok := c.(map[string]interface{})
@@ -100,27 +97,30 @@ func findCondition(config *unstructured.Unstructured, conditionType string) (con
 		status, _, statusErr := unstructured.NestedString(condMap, "status")
 		reason, _, reasonErr := unstructured.NestedString(condMap, "reason")
 		message, _, messageErr := unstructured.NestedString(condMap, "message")
-		return condition{
+		return &condition{
 			status:     status,
 			reason:     reason,
 			message:    message,
 			unreadable: statusErr != nil || reasonErr != nil || messageErr != nil,
-		}, true
+		}
 	}
-	return condition{}, false
+	return nil
 }
 
 // daemonsHaveNoTargetNodes reports whether every fractioning daemon reports NoTargetNodes. An unreadable
 // daemon condition counts as not NoTargetNodes (fail open, like the rest of this check) and is logged.
 func daemonsHaveNoTargetNodes(ctx context.Context, config *unstructured.Unstructured) bool {
 	for _, conditionType := range fractioningDaemonConditions {
-		cond, found := findCondition(config, conditionType)
+		cond := findCondition(config, conditionType)
+		if cond == nil {
+			return false
+		}
 		if cond.unreadable {
 			log.FromContext(ctx).Info("ignoring unreadable GpuFractioningConfig condition",
 				"name", gpuFractioningConfigName, "condition", conditionType)
 			return false
 		}
-		if !found || cond.reason != noTargetNodesReason {
+		if cond.reason != noTargetNodesReason {
 			return false
 		}
 	}
@@ -130,8 +130,8 @@ func daemonsHaveNoTargetNodes(ctx context.Context, config *unstructured.Unstruct
 // readyCondition returns the Ready condition's status and message; found is false when there is no
 // Ready condition or its status is not a valid condition status.
 func readyCondition(config *unstructured.Unstructured) (status, message string, found bool) {
-	ready, found := findCondition(config, "Ready")
-	if !found || !validConditionStatuses[ready.status] {
+	ready := findCondition(config, "Ready")
+	if ready == nil || !validConditionStatuses[ready.status] {
 		return "", "", false
 	}
 	return ready.status, ready.message, true
