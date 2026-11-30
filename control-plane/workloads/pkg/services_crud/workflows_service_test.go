@@ -220,6 +220,25 @@ var _ = Describe("workflows service validations", func() {
 			Expect(string(manifest)).To(ContainSubstring(`"secretKeyRef":{"key":"password","name":"pc-wf-1-my-token-8a2e6d1b-3"}`))
 		})
 
+		It("drops the portion limit of a whole GPU", func() {
+			request := createWorkflowRequest("wf-1", randoms.ProjectIdStr, randoms.ClusterId, "", "")
+			request.Spec.Compute = []api.WorkflowComputeProfile{{
+				Name:                    convutils.Ref("gpu"),
+				GpuMemoryPortionRequest: convutils.Ref(1.0),
+				GpuMemoryPortionLimit:   convutils.Ref(1.0),
+			}}
+			request.Spec.Groups[0].Tasks[0].ComputeRef = convutils.Ref("gpu")
+
+			response, _ := workflowsService.CreateWorkflow(ctx, *request)
+			Expect(response.Code).To(Equal(http.StatusAccepted))
+
+			Expect(response.Body.(workloadsApi.Workflow).Spec.Compute[0].GpuMemoryPortionLimit.IsSet()).To(BeFalse())
+			manifest, marshalErr := json.Marshal(managerMock.createRequest.Manifest)
+			Expect(marshalErr).NotTo(HaveOccurred())
+			Expect(string(manifest)).To(ContainSubstring(`"nvidia.com/gpu":"1"`))
+			Expect(string(manifest)).NotTo(ContainSubstring("gpu-memory.portion.limit"))
+		})
+
 		It("returns the workloads-manager error and does not record the create", func() {
 			managerMock.returnErr = &workloads_mgr_api.Error{Code: http.StatusBadRequest, Message: "rejected by workloads-manager"}
 

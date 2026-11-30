@@ -37,6 +37,7 @@ func createWorkflow(ctx context.Context, params *createWorkloadParams, spec *wor
 	if err := validateWorkflowComputeProfiles(params.Spec); err != nil {
 		return workloadsApi.NewSubmissionErrorV2(http.StatusBadRequest, err.Error())
 	}
+	removeWholeGpuPortionLimits(spec)
 
 	target, targetErr := resolveSubmissionTarget(ctx, params.Response.ProjectId, params.Response.ClusterId)
 	if targetErr != nil {
@@ -165,6 +166,17 @@ func validateWorkflowComputeProfiles(spec map[string]interface{}) error {
 		}
 	}
 	return nil
+}
+
+// removeWholeGpuPortionLimits drops the portion limit of a profile that requests a whole GPU, because a whole GPU has
+// no GPU fraction, and KAI rejects a pod that has a portion limit without a GPU fraction.
+func removeWholeGpuPortionLimits(spec *workloadsApi.WorkflowSpecSpec) {
+	for index := range spec.Compute {
+		profile := &spec.Compute[index]
+		if convutils.Deref(profile.GpuMemoryPortionRequest.Get(), 0) == 1 && convutils.Deref(profile.GpuMemoryPortionLimit.Get(), 0) == 1 {
+			profile.GpuMemoryPortionLimit.Unset()
+		}
+	}
 }
 
 func workflowSecretReferences(spec *workloadsApi.WorkflowSpecSpec) []secretReferences {
