@@ -5,6 +5,7 @@
 import { mount } from "@vue/test-utils";
 import { QBtn, QMenu, Quasar } from "quasar";
 import { describe, expect, it, vi } from "vitest";
+import { defineComponent, h } from "vue";
 import EditableCellPopup from "./editable-cell-popup.vue";
 import OrgUnitEditableWeightCol from "../org-unit-editable-weight-col.vue";
 import OrgUnitGpuEditableQuotaCol from "../org-unit-gpu-editable-quota-col.vue";
@@ -79,6 +80,43 @@ describe("editable cell popup", () => {
     menu.vm.$emit("show");
     expect(wrapper.emitted("opened")).toHaveLength(1);
     wrapper.unmount();
+  });
+  it("re-places the menu as its content grows, so Apply stays on screen", async () => {
+    const updatePosition = vi.fn();
+    let onResize: (() => void) | undefined;
+    const observe = vi.fn();
+    const disconnect = vi.fn();
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(callback: () => void) {
+          onResize = callback;
+        }
+        observe = observe;
+        disconnect = disconnect;
+      },
+    );
+    const MenuStub = defineComponent({
+      emits: ["show", "hide", "before-show", "update:modelValue"],
+      setup(_, { expose, slots }) {
+        expose({ updatePosition });
+        return () => h("div", slots.default?.());
+      },
+    });
+    const wrapper = mount(EditableCellPopup, {
+      props: { title: "Guaranteed GPUs" },
+      global: { plugins: [Quasar], stubs: { QMenu: MenuStub } },
+    });
+
+    wrapper.findComponent(MenuStub).vm.$emit("show");
+    expect(observe).toHaveBeenCalledOnce();
+    onResize?.();
+    expect(updatePosition).toHaveBeenCalledOnce();
+
+    wrapper.findComponent(MenuStub).vm.$emit("hide");
+    expect(disconnect).toHaveBeenCalled();
+    wrapper.unmount();
+    vi.unstubAllGlobals();
   });
   it("exposes before-show separately without changing the opened lifecycle", async () => {
     const wrapper = mount(EditableCellPopup, {
