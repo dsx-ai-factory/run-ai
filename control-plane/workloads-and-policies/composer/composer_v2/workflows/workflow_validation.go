@@ -6,7 +6,9 @@
 package workflows
 
 import (
+	"encoding/json"
 	"fmt"
+	"maps"
 	"net/http"
 	"regexp"
 	"slices"
@@ -14,6 +16,7 @@ import (
 
 	workloadsApi "github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/client/generated"
 	"github.com/dsx-ai-factory/run-ai/runai-application-packages/convutils"
+	"github.com/dsx-ai-factory/run-ai/runai-application-packages/datastructs"
 )
 
 // namePattern is the pattern of group and task names. They become the names of Argo's DAG tasks, which can't begin
@@ -28,19 +31,22 @@ func validateWorkflowSpec(spec *workloadsApi.WorkflowSpecSpec) *workloadsApi.Err
 		return badRequest("groups: at least one group must be provided")
 	}
 
-	groupNames := make(map[string]bool, len(spec.Groups))
+	groupNames := datastructs.NewSet[string]()
 	for groupIndex := range spec.Groups {
 		group := &spec.Groups[groupIndex]
 		if err := validateGroup(groupIndex, group); err != nil {
 			return err
 		}
 		name := groupName(group)
-		if groupNames[name] {
+		if groupNames.Has(name) {
 			return badRequest(fmt.Sprintf("group '%s' is defined more than once", name))
 		}
-		groupNames[name] = true
+		groupNames.Add(name)
 	}
 
+	if err := validateNoArgoTags("", spec, "groups"); err != nil {
+		return err
+	}
 	return validateGroupDependencies(spec.Groups, groupNames)
 }
 
@@ -57,23 +63,23 @@ func validateGroup(groupIndex int, group *workloadsApi.WorkflowGroupsInner) *wor
 		return badRequest(location + ": at least one task must be provided")
 	}
 
-	taskNames := make(map[string]bool, len(group.Tasks))
+	taskNames := datastructs.NewSet[string]()
 	for taskIndex := range group.Tasks {
 		task := &group.Tasks[taskIndex]
 		if err := validateTask(group, taskIndex, task); err != nil {
 			return err
 		}
 		name := taskName(group, task)
-		if taskNames[name] {
+		if taskNames.Has(name) {
 			return badRequest(fmt.Sprintf("%s: task '%s' is defined more than once", location, name))
 		}
-		taskNames[name] = true
+		taskNames.Add(name)
 	}
 
-	if leader := convutils.Deref(group.Leader.Get(), ""); leader != "" && !taskNames[leader] {
+	if leader := convutils.Deref(group.Leader.Get(), ""); leader != "" && !taskNames.Has(leader) {
 		return badRequest(fmt.Sprintf("%s: leader '%s' is not a task of the group", location, leader))
 	}
-	return nil
+	return validateNoArgoTags(location, group, "tasks")
 }
 
 func validateTask(group *workloadsApi.WorkflowGroupsInner, taskIndex int, task *workloadsApi.WorkflowTask) *workloadsApi.Error {
@@ -106,50 +112,69 @@ func validateName(location, name string) *workloadsApi.Error {
 	return nil
 }
 
-func validateNoArgoTags(location string, task *workloadsApi.WorkflowTask) *workloadsApi.Error {
-	type userString struct {
-		field string
-		value *string
+// validateNoArgoTags checks every string of the value, rather than a list of its fields, so that the fields added to
+// the API are checked too. The excluded fields are checked separately, with their own location.
+func validateNoArgoTags(location string, value any, excludedFields ...string) *workloadsApi.Error {
+	data, err := json.Marshal(value)
+	if err != nil {
+		return workloadsApi.NewError(http.StatusInternalServerError, fmt.Sprintf("%s: failed to check for Argo template tags: %v", location, err))
 	}
-	userStrings := []userString{
-		{field: "image", value: task.Image.Get()},
-		{field: "command", value: task.Command.Get()},
-		{field: "args", value: task.Args.Get()},
-		{field: "workingDir", value: task.WorkingDir.Get()},
+	var fields map[string]any
+	if err = json.Unmarshal(data, &fields); err != nil {
+		return workloadsApi.NewError(http.StatusInternalServerError, fmt.Sprintf("%s: failed to check for Argo template tags: %v", location, err))
 	}
-	for _, envVar := range task.EnvironmentVariables {
-		userStrings = append(userStrings,
-			userString{field: "environmentVariables: name", value: envVar.Name.Get()},
-			userString{
-				field: fmt.Sprintf("environmentVariables '%s'", convutils.Deref(envVar.Name.Get(), "")),
-				value: envVar.Value.Get(),
-			},
-		)
-	}
-	for _, annotation := range task.Annotations {
-		userStrings = append(userStrings, userString{
-			field: fmt.Sprintf("annotations '%s'", convutils.Deref(annotation.Name.Get(), "")),
-			value: annotation.Value.Get(),
-		})
+	for _, field := range excludedFields {
+		delete(fields, field)
 	}
 
-	for _, userString := range userStrings {
-		if strings.Contains(convutils.Deref(userString.value, ""), argoTagPrefix) {
-			return badRequest(fmt.Sprintf("%s: %s can't contain '%s'", location, userString.field, argoTagPrefix))
+	path, found := findArgoTag("", fields)
+	if !found {
+		return nil
+	}
+	if location != "" {
+		path = location + ": " + path
+	}
+	return badRequest(fmt.Sprintf("%s can't contain '%s'", path, argoTagPrefix))
+}
+
+// findArgoTag returns the path of the first string, a key or a value, that contains an Argo template tag. The keys are
+// visited in sorted order, so that the same spec always gets the same error.
+func findArgoTag(path string, value any) (string, bool) {
+	switch typedValue := value.(type) {
+	case string:
+		return path, strings.Contains(typedValue, argoTagPrefix)
+	case []any:
+		for index, item := range typedValue {
+			if itemPath, found := findArgoTag(fmt.Sprintf("%s[%d]", path, index), item); found {
+				return itemPath, true
+			}
+		}
+	case map[string]any:
+		for _, key := range slices.Sorted(maps.Keys(typedValue)) {
+			keyPath := key
+			if path != "" {
+				keyPath = path + "." + key
+			}
+			if strings.Contains(key, argoTagPrefix) {
+				return keyPath, true
+			}
+			if itemPath, found := findArgoTag(keyPath, typedValue[key]); found {
+				return itemPath, true
+			}
 		}
 	}
-	return nil
+	return "", false
 }
 
 // validateGroupDependencies verifies that each group depends on existing groups, and that the dependencies have no
 // cycle, which Argo would only detect after the workflow was submitted.
-func validateGroupDependencies(groups []workloadsApi.WorkflowGroupsInner, groupNames map[string]bool) *workloadsApi.Error {
+func validateGroupDependencies(groups []workloadsApi.WorkflowGroupsInner, groupNames datastructs.Set[string]) *workloadsApi.Error {
 	dependencies := make(map[string][]string, len(groups))
 	for groupIndex := range groups {
 		name := groupName(&groups[groupIndex])
 		for _, dependency := range groups[groupIndex].DependsOn {
 			dependencyName := convutils.Deref(dependency, "")
-			if !groupNames[dependencyName] {
+			if !groupNames.Has(dependencyName) {
 				return badRequest(fmt.Sprintf("group '%s': dependsOn: group '%s' doesn't exist", name, dependencyName))
 			}
 			dependencies[name] = append(dependencies[name], dependencyName)
