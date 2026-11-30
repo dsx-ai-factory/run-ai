@@ -209,6 +209,80 @@ func (_c *ITenantsManager_GetTenantByIdInternal_Call) RunAndReturn(run func(ctx 
 	return _c
 }
 
+// GetTenantDomain provides a mock function for the type ITenantsManager
+func (_mock *ITenantsManager) GetTenantDomain(ctx context.Context, id int32) (string, *http.Response, error) {
+	ret := _mock.Called(ctx, id)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetTenantDomain")
+	}
+
+	var r0 string
+	var r1 *http.Response
+	var r2 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, int32) (string, *http.Response, error)); ok {
+		return returnFunc(ctx, id)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, int32) string); ok {
+		r0 = returnFunc(ctx, id)
+	} else {
+		r0 = ret.Get(0).(string)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, int32) *http.Response); ok {
+		r1 = returnFunc(ctx, id)
+	} else {
+		if ret.Get(1) != nil {
+			r1 = ret.Get(1).(*http.Response)
+		}
+	}
+	if returnFunc, ok := ret.Get(2).(func(context.Context, int32) error); ok {
+		r2 = returnFunc(ctx, id)
+	} else {
+		r2 = ret.Error(2)
+	}
+	return r0, r1, r2
+}
+
+// ITenantsManager_GetTenantDomain_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetTenantDomain'
+type ITenantsManager_GetTenantDomain_Call struct {
+	*mock.Call
+}
+
+// GetTenantDomain is a helper method to define mock.On call
+//   - ctx context.Context
+//   - id int32
+func (_e *ITenantsManager_Expecter) GetTenantDomain(ctx any, id any) *ITenantsManager_GetTenantDomain_Call {
+	return &ITenantsManager_GetTenantDomain_Call{Call: _e.mock.On("GetTenantDomain", ctx, id)}
+}
+
+func (_c *ITenantsManager_GetTenantDomain_Call) Run(run func(ctx context.Context, id int32)) *ITenantsManager_GetTenantDomain_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 int32
+		if args[1] != nil {
+			arg1 = args[1].(int32)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *ITenantsManager_GetTenantDomain_Call) Return(s string, response *http.Response, err error) *ITenantsManager_GetTenantDomain_Call {
+	_c.Call.Return(s, response, err)
+	return _c
+}
+
+func (_c *ITenantsManager_GetTenantDomain_Call) RunAndReturn(run func(ctx context.Context, id int32) (string, *http.Response, error)) *ITenantsManager_GetTenantDomain_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // ListAllTenantsInternal provides a mock function for the type ITenantsManager
 func (_mock *ITenantsManager) ListAllTenantsInternal(ctx context.Context) ([]openapi.Tenant, *http.Response, error) {
 	ret := _mock.Called(ctx)

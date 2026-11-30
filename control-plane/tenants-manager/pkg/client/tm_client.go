@@ -17,6 +17,7 @@ type ITenantsManager interface {
 	ListAllTenantsInternal(ctx context.Context) ([]openapi.Tenant, *http.Response, error)
 	GetTenantByIdInternal(ctx context.Context, id int32) (*openapi.Tenant, *http.Response, error)
 	GetAllLogos(ctx context.Context, offset int32, limit int32) (*openapi.TenantLogosResponse, *http.Response, error)
+	GetTenantDomain(ctx context.Context, id int32) (string, *http.Response, error)
 }
 
 type TenantsManagerClient struct {
@@ -55,4 +56,12 @@ func (t TenantsManagerClient) GetAllLogos(ctx context.Context, offset int32, lim
 		return nil, httpResponse, err
 	}
 	return logos, httpResponse, nil
+}
+
+func (t TenantsManagerClient) GetTenantDomain(ctx context.Context, id int32) (string, *http.Response, error) {
+	domain, httpResponse, err := t.apiClient.InternalAPI.GetTenantDomain(ctx, id).Execute()
+	if err != nil {
+		return "", httpResponse, err
+	}
+	return domain, httpResponse, nil
 }
