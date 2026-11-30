@@ -793,6 +793,8 @@ var _ = Describe("Auth proxy owner (endpoints path)", func() {
 		ExpectWithOffset(1, ownerUIDs(proxy)).To(ConsistOf(runner.UID), "the WorkloadRunner alone owns the auth proxy Deployment")
 		ExpectWithOffset(1, proxy.GetOwnerReferences()[0].Kind).To(Equal(dromosv1alpha1.WorkloadRunnerKind))
 		ExpectWithOffset(1, proxy.GetLabels()).To(HaveKeyWithValue(endpoints.AuthProxyWorkloadRunnerLabel, runner.Name))
+		ExpectWithOffset(1, proxy.(*appsv1.Deployment).Spec.Selector.MatchLabels).NotTo(
+			HaveKey(endpoints.AuthProxyWorkloadRunnerLabel), "the selector of an existing Deployment is immutable")
 		proxyService := get(authProxyName, &corev1.Service{})
 		ExpectWithOffset(1, ownerUIDs(proxyService)).To(ConsistOf(runner.UID), "the WorkloadRunner alone owns the auth proxy Service")
 	}

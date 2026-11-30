@@ -9,6 +9,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants"
 	endpoints "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/endpoints"
@@ -311,6 +312,9 @@ func (p *Plugin) createOrUpdateEndpointAuthProxy(
 		deployment.Labels[endpoints.InferenceEndpointLabel] = owner.GetName()
 	}
 	if isWorkloadRunner(owner) {
+		// Only on the Deployment's own labels: the builder shares one label map
+		// with the selector, and the selector of an existing Deployment is immutable.
+		deployment.Labels = maps.Clone(deployment.Labels)
 		deployment.Labels[endpoints.AuthProxyWorkloadRunnerLabel] = runner.Name
 	}
 	authSvc := p.buildAuthProxyService(runner, authProxyName)
