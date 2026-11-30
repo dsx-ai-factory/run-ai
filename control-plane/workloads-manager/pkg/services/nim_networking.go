@@ -157,11 +157,11 @@ func validateNimServingPortAuthSupportedForClusterVersion(ctx context.Context, c
 // NIM spec that opted in to load-aware routing, and nil otherwise, so a NIM that
 // did not opt in submits the same workload request as before.
 func nimInferenceRouting(spec api.NimServiceSpec) *api.WorkloadV2ConfigurationInferenceRouting {
-	requestRouting := resolvedRequestRouting(spec.RequestRouting)
-	if requestRouting == nil {
+	loadAwareRouting := resolvedLoadAwareRouting(spec.LoadAwareRouting)
+	if loadAwareRouting == nil {
 		return nil
 	}
-	return &api.WorkloadV2ConfigurationInferenceRouting{RequestRouting: requestRouting}
+	return &api.WorkloadV2ConfigurationInferenceRouting{LoadAwareRouting: loadAwareRouting}
 }
 
 // validateNimInferenceRouting rejects the serving port settings that the endpoint

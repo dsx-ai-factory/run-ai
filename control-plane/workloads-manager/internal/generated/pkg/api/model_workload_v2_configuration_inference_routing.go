@@ -24,15 +24,15 @@ var dummyWorkloadV2ConfigurationInferenceRouting = runaihttp.AssertPattern
 type WorkloadV2ConfigurationInferenceRouting struct {
 
 	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
-	//RequestRouting *RequestRouting `json:"requestRouting,omitempty"`
-	RequestRouting *RequestRouting `json:"requestRouting,omitempty" gorm:"serializer:json; type:jsonb;"`
+	//LoadAwareRouting *LoadAwareRouting `json:"loadAwareRouting,omitempty"`
+	LoadAwareRouting *LoadAwareRouting `json:"loadAwareRouting,omitempty" gorm:"serializer:json; type:jsonb;"`
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
 }
 
 // AssertWorkloadV2ConfigurationInferenceRoutingRequired checks if the required fields are not zero-ed
 func AssertWorkloadV2ConfigurationInferenceRoutingRequired(obj WorkloadV2ConfigurationInferenceRouting) error {
-	if obj.RequestRouting != nil {
-		if err := AssertRequestRoutingRequired(*obj.RequestRouting); err != nil {
+	if obj.LoadAwareRouting != nil {
+		if err := AssertLoadAwareRoutingRequired(*obj.LoadAwareRouting); err != nil {
 			return err
 		}
 	}
@@ -46,8 +46,8 @@ func AssertWorkloadV2ConfigurationInferenceRoutingConstraints(obj WorkloadV2Conf
 	//////////////////////// RUNAI START (2.1) //////////////////////////
 
 	//////////////////////// RUNAI END //////////////////////////
-	if obj.RequestRouting != nil {
-		if err := AssertRequestRoutingConstraints(*obj.RequestRouting); err != nil {
+	if obj.LoadAwareRouting != nil {
+		if err := AssertLoadAwareRoutingConstraints(*obj.LoadAwareRouting); err != nil {
 			return err
 		}
 	}

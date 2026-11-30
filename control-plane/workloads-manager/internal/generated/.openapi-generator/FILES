@@ -46,6 +46,10 @@ pkg/api/model_gvk.go
 pkg/api/model_image_pull_policy.go
 pkg/api/model_image_pull_secret.go
 pkg/api/model_label.go
+pkg/api/model_load_aware_routing.go
+pkg/api/model_load_aware_routing_model_server.go
+pkg/api/model_load_aware_routing_profile.go
+pkg/api/model_load_aware_routing_weights.go
 pkg/api/model_mnnvl_mode.go
 pkg/api/model_networking_endpoint.go
 pkg/api/model_networking_service.go
@@ -76,10 +80,6 @@ pkg/api/model_pvc_access_modes.go
 pkg/api/model_pvc_added_attr_value.go
 pkg/api/model_pvc_volume_mode.go
 pkg/api/model_request_info.go
-pkg/api/model_request_routing.go
-pkg/api/model_request_routing_model_server.go
-pkg/api/model_request_routing_profile.go
-pkg/api/model_request_routing_weights.go
 pkg/api/model_response_info.go
 pkg/api/model_run_state.go
 pkg/api/model_service_port.go

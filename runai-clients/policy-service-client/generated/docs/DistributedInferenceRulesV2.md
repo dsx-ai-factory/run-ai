@@ -5,10 +5,10 @@
 Name | Type | Description | Notes
 ------------ | ------------- | ------------- | -------------
 **Category** | Pointer to [**NullableStringRules**](StringRules.md) |  | [optional] 
+**LoadAwareRouting** | Pointer to [**NullableLoadAwareRoutingRules**](LoadAwareRoutingRules.md) |  | [optional] 
 **NodePools** | Pointer to [**NullableArrayRules**](ArrayRules.md) |  | [optional] 
 **Preemptibility** | Pointer to [**NullablePreemptibilityRules**](PreemptibilityRules.md) |  | [optional] 
 **PriorityClass** | Pointer to [**NullableStringRules**](StringRules.md) |  | [optional] 
-**RequestRouting** | Pointer to [**NullableRequestRoutingRules**](RequestRoutingRules.md) |  | [optional] 
 **RestartPolicy** | Pointer to [**NullableDistributedInferenceRestartPolicyRules**](DistributedInferenceRestartPolicyRules.md) |  | [optional] 
 **ServingPort** | Pointer to [**NullableDistributedInferenceServingPortRules**](DistributedInferenceServingPortRules.md) |  | [optional] 
 **StartupPolicy** | Pointer to [**NullableDistributedInferenceStartupPolicyFieldRulesStartupPolicy**](DistributedInferenceStartupPolicyFieldRulesStartupPolicy.md) |  | [optional] 
@@ -71,6 +71,41 @@ HasCategory returns a boolean if a field has been set.
 `func (o *DistributedInferenceRulesV2) UnsetCategory()`
 
 UnsetCategory ensures that no value is present for Category, not even an explicit nil
+### GetLoadAwareRouting
+
+`func (o *DistributedInferenceRulesV2) GetLoadAwareRouting() LoadAwareRoutingRules`
+
+GetLoadAwareRouting returns the LoadAwareRouting field if non-nil, zero value otherwise.
+
+### GetLoadAwareRoutingOk
+
+`func (o *DistributedInferenceRulesV2) GetLoadAwareRoutingOk() (*LoadAwareRoutingRules, bool)`
+
+GetLoadAwareRoutingOk returns a tuple with the LoadAwareRouting field if it's non-nil, zero value otherwise
+and a boolean to check if the value has been set.
+
+### SetLoadAwareRouting
+
+`func (o *DistributedInferenceRulesV2) SetLoadAwareRouting(v LoadAwareRoutingRules)`
+
+SetLoadAwareRouting sets LoadAwareRouting field to given value.
+
+### HasLoadAwareRouting
+
+`func (o *DistributedInferenceRulesV2) HasLoadAwareRouting() bool`
+
+HasLoadAwareRouting returns a boolean if a field has been set.
+
+### SetLoadAwareRoutingNil
+
+`func (o *DistributedInferenceRulesV2) SetLoadAwareRoutingNil(b bool)`
+
+ SetLoadAwareRoutingNil sets the value for LoadAwareRouting to be an explicit nil
+
+### UnsetLoadAwareRouting
+`func (o *DistributedInferenceRulesV2) UnsetLoadAwareRouting()`
+
+UnsetLoadAwareRouting ensures that no value is present for LoadAwareRouting, not even an explicit nil
 ### GetNodePools
 
 `func (o *DistributedInferenceRulesV2) GetNodePools() ArrayRules`
@@ -176,41 +211,6 @@ HasPriorityClass returns a boolean if a field has been set.
 `func (o *DistributedInferenceRulesV2) UnsetPriorityClass()`
 
 UnsetPriorityClass ensures that no value is present for PriorityClass, not even an explicit nil
-### GetRequestRouting
-
-`func (o *DistributedInferenceRulesV2) GetRequestRouting() RequestRoutingRules`
-
-GetRequestRouting returns the RequestRouting field if non-nil, zero value otherwise.
-
-### GetRequestRoutingOk
-
-`func (o *DistributedInferenceRulesV2) GetRequestRoutingOk() (*RequestRoutingRules, bool)`
-
-GetRequestRoutingOk returns a tuple with the RequestRouting field if it's non-nil, zero value otherwise
-and a boolean to check if the value has been set.
-
-### SetRequestRouting
-
-`func (o *DistributedInferenceRulesV2) SetRequestRouting(v RequestRoutingRules)`
-
-SetRequestRouting sets RequestRouting field to given value.
-
-### HasRequestRouting
-
-`func (o *DistributedInferenceRulesV2) HasRequestRouting() bool`
-
-HasRequestRouting returns a boolean if a field has been set.
-
-### SetRequestRoutingNil
-
-`func (o *DistributedInferenceRulesV2) SetRequestRoutingNil(b bool)`
-
- SetRequestRoutingNil sets the value for RequestRouting to be an explicit nil
-
-### UnsetRequestRouting
-`func (o *DistributedInferenceRulesV2) UnsetRequestRouting()`
-
-UnsetRequestRouting ensures that no value is present for RequestRouting, not even an explicit nil
 ### GetRestartPolicy
 
 `func (o *DistributedInferenceRulesV2) GetRestartPolicy() DistributedInferenceRestartPolicyRules`

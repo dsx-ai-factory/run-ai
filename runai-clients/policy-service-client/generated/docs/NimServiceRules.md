@@ -13,6 +13,7 @@ Name | Type | Description | Notes
 **ImagePullPolicy** | Pointer to [**NullableImagePullPolicyRules**](ImagePullPolicyRules.md) |  | [optional] 
 **ImagePullSecrets** | Pointer to [**NullableImagePullSecretsRules**](ImagePullSecretsRules.md) |  | [optional] 
 **Labels** | Pointer to [**NullableInstancesRules**](InstancesRules.md) |  | [optional] 
+**LoadAwareRouting** | Pointer to [**NullableLoadAwareRoutingRules**](LoadAwareRoutingRules.md) |  | [optional] 
 **ModelStore** | Pointer to [**NullableNimServiceRulesAllOfModelStore**](NimServiceRulesAllOfModelStore.md) |  | [optional] 
 **MultiNode** | Pointer to [**NullableNimServiceMultiNodeRules**](NimServiceMultiNodeRules.md) |  | [optional] 
 **NgcAuthSecret** | Pointer to [**NullableStringRules**](StringRules.md) |  | [optional] 
@@ -21,7 +22,6 @@ Name | Type | Description | Notes
 **PriorityClass** | Pointer to [**NullableStringRules**](StringRules.md) |  | [optional] 
 **Probes** | Pointer to [**NullableProbesRules**](ProbesRules.md) |  | [optional] 
 **Replicas** | Pointer to [**NullableIntegerRules**](IntegerRules.md) |  | [optional] 
-**RequestRouting** | Pointer to [**NullableRequestRoutingRules**](RequestRoutingRules.md) |  | [optional] 
 **Security** | Pointer to [**NullableNimServiceRulesAllOfSecurity**](NimServiceRulesAllOfSecurity.md) |  | [optional] 
 **ServingPort** | Pointer to [**NullableNimServiceServingPortRules**](NimServiceServingPortRules.md) |  | [optional] 
 **Tolerations** | Pointer to [**NullableTolerationsRules**](TolerationsRules.md) |  | [optional] 
@@ -360,6 +360,41 @@ HasLabels returns a boolean if a field has been set.
 `func (o *NimServiceRules) UnsetLabels()`
 
 UnsetLabels ensures that no value is present for Labels, not even an explicit nil
+### GetLoadAwareRouting
+
+`func (o *NimServiceRules) GetLoadAwareRouting() LoadAwareRoutingRules`
+
+GetLoadAwareRouting returns the LoadAwareRouting field if non-nil, zero value otherwise.
+
+### GetLoadAwareRoutingOk
+
+`func (o *NimServiceRules) GetLoadAwareRoutingOk() (*LoadAwareRoutingRules, bool)`
+
+GetLoadAwareRoutingOk returns a tuple with the LoadAwareRouting field if it's non-nil, zero value otherwise
+and a boolean to check if the value has been set.
+
+### SetLoadAwareRouting
+
+`func (o *NimServiceRules) SetLoadAwareRouting(v LoadAwareRoutingRules)`
+
+SetLoadAwareRouting sets LoadAwareRouting field to given value.
+
+### HasLoadAwareRouting
+
+`func (o *NimServiceRules) HasLoadAwareRouting() bool`
+
+HasLoadAwareRouting returns a boolean if a field has been set.
+
+### SetLoadAwareRoutingNil
+
+`func (o *NimServiceRules) SetLoadAwareRoutingNil(b bool)`
+
+ SetLoadAwareRoutingNil sets the value for LoadAwareRouting to be an explicit nil
+
+### UnsetLoadAwareRouting
+`func (o *NimServiceRules) UnsetLoadAwareRouting()`
+
+UnsetLoadAwareRouting ensures that no value is present for LoadAwareRouting, not even an explicit nil
 ### GetModelStore
 
 `func (o *NimServiceRules) GetModelStore() NimServiceRulesAllOfModelStore`
@@ -640,41 +675,6 @@ HasReplicas returns a boolean if a field has been set.
 `func (o *NimServiceRules) UnsetReplicas()`
 
 UnsetReplicas ensures that no value is present for Replicas, not even an explicit nil
-### GetRequestRouting
-
-`func (o *NimServiceRules) GetRequestRouting() RequestRoutingRules`
-
-GetRequestRouting returns the RequestRouting field if non-nil, zero value otherwise.
-
-### GetRequestRoutingOk
-
-`func (o *NimServiceRules) GetRequestRoutingOk() (*RequestRoutingRules, bool)`
-
-GetRequestRoutingOk returns a tuple with the RequestRouting field if it's non-nil, zero value otherwise
-and a boolean to check if the value has been set.
-
-### SetRequestRouting
-
-`func (o *NimServiceRules) SetRequestRouting(v RequestRoutingRules)`
-
-SetRequestRouting sets RequestRouting field to given value.
-
-### HasRequestRouting
-
-`func (o *NimServiceRules) HasRequestRouting() bool`
-
-HasRequestRouting returns a boolean if a field has been set.
-
-### SetRequestRoutingNil
-
-`func (o *NimServiceRules) SetRequestRoutingNil(b bool)`
-
- SetRequestRoutingNil sets the value for RequestRouting to be an explicit nil
-
-### UnsetRequestRouting
-`func (o *NimServiceRules) UnsetRequestRouting()`
-
-UnsetRequestRouting ensures that no value is present for RequestRouting, not even an explicit nil
 ### GetSecurity
 
 `func (o *NimServiceRules) GetSecurity() NimServiceRulesAllOfSecurity`

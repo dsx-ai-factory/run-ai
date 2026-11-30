@@ -22,7 +22,7 @@ var _ MappedNullable = &WorkloadV2ConfigurationInferenceRouting{}
 
 // WorkloadV2ConfigurationInferenceRouting Inference routing fields from the policy-validated workload spec. Set only by the workloads service on the internal create API; rejected in public workload submissions. Workloads Manager resolves them into externalAccess.inference on the serving endpoint.
 type WorkloadV2ConfigurationInferenceRouting struct {
-	RequestRouting NullableRequestRouting `json:"requestRouting,omitempty"`
+	LoadAwareRouting NullableLoadAwareRouting `json:"loadAwareRouting,omitempty"`
 }
 
 // NewWorkloadV2ConfigurationInferenceRouting instantiates a new WorkloadV2ConfigurationInferenceRouting object
@@ -42,47 +42,47 @@ func NewWorkloadV2ConfigurationInferenceRoutingWithDefaults() *WorkloadV2Configu
 	return &this
 }
 
-// GetRequestRouting returns the RequestRouting field value if set, zero value otherwise (both if not set or set to explicit null).
-func (o *WorkloadV2ConfigurationInferenceRouting) GetRequestRouting() RequestRouting {
-	if o == nil || IsNil(o.RequestRouting.Get()) {
-		var ret RequestRouting
+// GetLoadAwareRouting returns the LoadAwareRouting field value if set, zero value otherwise (both if not set or set to explicit null).
+func (o *WorkloadV2ConfigurationInferenceRouting) GetLoadAwareRouting() LoadAwareRouting {
+	if o == nil || IsNil(o.LoadAwareRouting.Get()) {
+		var ret LoadAwareRouting
 		return ret
 	}
-	return *o.RequestRouting.Get()
+	return *o.LoadAwareRouting.Get()
 }
 
-// GetRequestRoutingOk returns a tuple with the RequestRouting field value if set, nil otherwise
+// GetLoadAwareRoutingOk returns a tuple with the LoadAwareRouting field value if set, nil otherwise
 // and a boolean to check if the value has been set.
 // NOTE: If the value is an explicit nil, `nil, true` will be returned
-func (o *WorkloadV2ConfigurationInferenceRouting) GetRequestRoutingOk() (*RequestRouting, bool) {
+func (o *WorkloadV2ConfigurationInferenceRouting) GetLoadAwareRoutingOk() (*LoadAwareRouting, bool) {
 	if o == nil {
 		return nil, false
 	}
-	return o.RequestRouting.Get(), o.RequestRouting.IsSet()
+	return o.LoadAwareRouting.Get(), o.LoadAwareRouting.IsSet()
 }
 
-// HasRequestRouting returns a boolean if a field has been set.
-func (o *WorkloadV2ConfigurationInferenceRouting) HasRequestRouting() bool {
-	if o != nil && o.RequestRouting.IsSet() {
+// HasLoadAwareRouting returns a boolean if a field has been set.
+func (o *WorkloadV2ConfigurationInferenceRouting) HasLoadAwareRouting() bool {
+	if o != nil && o.LoadAwareRouting.IsSet() {
 		return true
 	}
 
 	return false
 }
 
-// SetRequestRouting gets a reference to the given NullableRequestRouting and assigns it to the RequestRouting field.
-func (o *WorkloadV2ConfigurationInferenceRouting) SetRequestRouting(v RequestRouting) {
-	o.RequestRouting.Set(&v)
+// SetLoadAwareRouting gets a reference to the given NullableLoadAwareRouting and assigns it to the LoadAwareRouting field.
+func (o *WorkloadV2ConfigurationInferenceRouting) SetLoadAwareRouting(v LoadAwareRouting) {
+	o.LoadAwareRouting.Set(&v)
 }
 
-// SetRequestRoutingNil sets the value for RequestRouting to be an explicit nil
-func (o *WorkloadV2ConfigurationInferenceRouting) SetRequestRoutingNil() {
-	o.RequestRouting.Set(nil)
+// SetLoadAwareRoutingNil sets the value for LoadAwareRouting to be an explicit nil
+func (o *WorkloadV2ConfigurationInferenceRouting) SetLoadAwareRoutingNil() {
+	o.LoadAwareRouting.Set(nil)
 }
 
-// UnsetRequestRouting ensures that no value is present for RequestRouting, not even an explicit nil
-func (o *WorkloadV2ConfigurationInferenceRouting) UnsetRequestRouting() {
-	o.RequestRouting.Unset()
+// UnsetLoadAwareRouting ensures that no value is present for LoadAwareRouting, not even an explicit nil
+func (o *WorkloadV2ConfigurationInferenceRouting) UnsetLoadAwareRouting() {
+	o.LoadAwareRouting.Unset()
 }
 
 func (o WorkloadV2ConfigurationInferenceRouting) MarshalJSON() ([]byte, error) {
@@ -95,8 +95,8 @@ func (o WorkloadV2ConfigurationInferenceRouting) MarshalJSON() ([]byte, error) {
 
 func (o WorkloadV2ConfigurationInferenceRouting) ToMap() (map[string]interface{}, error) {
 	toSerialize := map[string]interface{}{}
-	if o.RequestRouting.IsSet() {
-		toSerialize["requestRouting"] = o.RequestRouting.Get()
+	if o.LoadAwareRouting.IsSet() {
+		toSerialize["loadAwareRouting"] = o.LoadAwareRouting.Get()
 	}
 	return toSerialize, nil
 }

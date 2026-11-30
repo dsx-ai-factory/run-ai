@@ -36,9 +36,10 @@ type NimServiceSpec struct {
 	// A list of references to Kubernetes secrets in the same namespace used for pulling container images.
 	ImagePullSecrets []ImagePullSecret `json:"imagePullSecrets,omitempty"`
 	// Set of labels to populate into the container running the workload.
-	Labels     []Label                               `json:"labels,omitempty"`
-	ModelStore NullableNimServiceSpecAllOfModelStore `json:"modelStore,omitempty"`
-	MultiNode  NullableNimServiceMultiNode           `json:"multiNode,omitempty"`
+	Labels           []Label                               `json:"labels,omitempty"`
+	LoadAwareRouting NullableLoadAwareRouting              `json:"loadAwareRouting,omitempty"`
+	ModelStore       NullableNimServiceSpecAllOfModelStore `json:"modelStore,omitempty"`
+	MultiNode        NullableNimServiceMultiNode           `json:"multiNode,omitempty"`
 	// The name of a Kubernetes secret containing the NGC access credentials. The secret must contain a key named NGC_API_KEY with the API key as the value.
 	NgcAuthSecret NullableString `json:"ngcAuthSecret,omitempty" validate:"regexp=^[a-z0-9]([a-z0-9-]*[a-z0-9])?$"`
 	// A prioritized list of node pools for the scheduler to run the workload on. The scheduler will always try to use the first node pool before moving to the next one if the first is not available.
@@ -48,10 +49,9 @@ type NimServiceSpec struct {
 	PriorityClass NullableString `json:"priorityClass,omitempty" validate:"regexp=.*"`
 	Probes        NullableProbes `json:"probes,omitempty"`
 	// The number of replicas to deploy.
-	Replicas       NullableInt32                       `json:"replicas,omitempty"`
-	RequestRouting NullableRequestRouting              `json:"requestRouting,omitempty"`
-	Security       NullableNimServiceSpecAllOfSecurity `json:"security,omitempty"`
-	ServingPort    NullableNimServiceServingPort       `json:"servingPort,omitempty"`
+	Replicas    NullableInt32                       `json:"replicas,omitempty"`
+	Security    NullableNimServiceSpecAllOfSecurity `json:"security,omitempty"`
+	ServingPort NullableNimServiceServingPort       `json:"servingPort,omitempty"`
 	// Set of tolerations to apply to the workload.
 	Tolerations []Toleration `json:"tolerations,omitempty"`
 }
@@ -424,6 +424,49 @@ func (o *NimServiceSpec) SetLabels(v []Label) {
 	o.Labels = v
 }
 
+// GetLoadAwareRouting returns the LoadAwareRouting field value if set, zero value otherwise (both if not set or set to explicit null).
+func (o *NimServiceSpec) GetLoadAwareRouting() LoadAwareRouting {
+	if o == nil || IsNil(o.LoadAwareRouting.Get()) {
+		var ret LoadAwareRouting
+		return ret
+	}
+	return *o.LoadAwareRouting.Get()
+}
+
+// GetLoadAwareRoutingOk returns a tuple with the LoadAwareRouting field value if set, nil otherwise
+// and a boolean to check if the value has been set.
+// NOTE: If the value is an explicit nil, `nil, true` will be returned
+func (o *NimServiceSpec) GetLoadAwareRoutingOk() (*LoadAwareRouting, bool) {
+	if o == nil {
+		return nil, false
+	}
+	return o.LoadAwareRouting.Get(), o.LoadAwareRouting.IsSet()
+}
+
+// HasLoadAwareRouting returns a boolean if a field has been set.
+func (o *NimServiceSpec) HasLoadAwareRouting() bool {
+	if o != nil && o.LoadAwareRouting.IsSet() {
+		return true
+	}
+
+	return false
+}
+
+// SetLoadAwareRouting gets a reference to the given NullableLoadAwareRouting and assigns it to the LoadAwareRouting field.
+func (o *NimServiceSpec) SetLoadAwareRouting(v LoadAwareRouting) {
+	o.LoadAwareRouting.Set(&v)
+}
+
+// SetLoadAwareRoutingNil sets the value for LoadAwareRouting to be an explicit nil
+func (o *NimServiceSpec) SetLoadAwareRoutingNil() {
+	o.LoadAwareRouting.Set(nil)
+}
+
+// UnsetLoadAwareRouting ensures that no value is present for LoadAwareRouting, not even an explicit nil
+func (o *NimServiceSpec) UnsetLoadAwareRouting() {
+	o.LoadAwareRouting.Unset()
+}
+
 // GetModelStore returns the ModelStore field value if set, zero value otherwise (both if not set or set to explicit null).
 func (o *NimServiceSpec) GetModelStore() NimServiceSpecAllOfModelStore {
 	if o == nil || IsNil(o.ModelStore.Get()) {
@@ -758,49 +801,6 @@ func (o *NimServiceSpec) UnsetReplicas() {
 	o.Replicas.Unset()
 }
 
-// GetRequestRouting returns the RequestRouting field value if set, zero value otherwise (both if not set or set to explicit null).
-func (o *NimServiceSpec) GetRequestRouting() RequestRouting {
-	if o == nil || IsNil(o.RequestRouting.Get()) {
-		var ret RequestRouting
-		return ret
-	}
-	return *o.RequestRouting.Get()
-}
-
-// GetRequestRoutingOk returns a tuple with the RequestRouting field value if set, nil otherwise
-// and a boolean to check if the value has been set.
-// NOTE: If the value is an explicit nil, `nil, true` will be returned
-func (o *NimServiceSpec) GetRequestRoutingOk() (*RequestRouting, bool) {
-	if o == nil {
-		return nil, false
-	}
-	return o.RequestRouting.Get(), o.RequestRouting.IsSet()
-}
-
-// HasRequestRouting returns a boolean if a field has been set.
-func (o *NimServiceSpec) HasRequestRouting() bool {
-	if o != nil && o.RequestRouting.IsSet() {
-		return true
-	}
-
-	return false
-}
-
-// SetRequestRouting gets a reference to the given NullableRequestRouting and assigns it to the RequestRouting field.
-func (o *NimServiceSpec) SetRequestRouting(v RequestRouting) {
-	o.RequestRouting.Set(&v)
-}
-
-// SetRequestRoutingNil sets the value for RequestRouting to be an explicit nil
-func (o *NimServiceSpec) SetRequestRoutingNil() {
-	o.RequestRouting.Set(nil)
-}
-
-// UnsetRequestRouting ensures that no value is present for RequestRouting, not even an explicit nil
-func (o *NimServiceSpec) UnsetRequestRouting() {
-	o.RequestRouting.Unset()
-}
-
 // GetSecurity returns the Security field value if set, zero value otherwise (both if not set or set to explicit null).
 func (o *NimServiceSpec) GetSecurity() NimServiceSpecAllOfSecurity {
 	if o == nil || IsNil(o.Security.Get()) {
@@ -957,6 +957,9 @@ func (o NimServiceSpec) ToMap() (map[string]interface{}, error) {
 	if o.Labels != nil {
 		toSerialize["labels"] = o.Labels
 	}
+	if o.LoadAwareRouting.IsSet() {
+		toSerialize["loadAwareRouting"] = o.LoadAwareRouting.Get()
+	}
 	if o.ModelStore.IsSet() {
 		toSerialize["modelStore"] = o.ModelStore.Get()
 	}
@@ -980,9 +983,6 @@ func (o NimServiceSpec) ToMap() (map[string]interface{}, error) {
 	}
 	if o.Replicas.IsSet() {
 		toSerialize["replicas"] = o.Replicas.Get()
-	}
-	if o.RequestRouting.IsSet() {
-		toSerialize["requestRouting"] = o.RequestRouting.Get()
 	}
 	if o.Security.IsSet() {
 		toSerialize["security"] = o.Security.Get()

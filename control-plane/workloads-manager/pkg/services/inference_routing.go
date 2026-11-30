@@ -27,10 +27,10 @@ const (
 	inferenceRoutingNotSubmittableMessage       = "metadata.configuration.inferenceRouting is set by the server and cannot be submitted"
 	loadAwareRoutingUnavailableMessage          = "load-aware routing is not available on this cluster"
 	inferenceRoutingNetworkingOnlyUpdateMessage = "the networking of a workload with load-aware routing can change only through a workload update"
-	inferenceRoutingFixedAtCreationMessage      = "requestRouting settings can only be set when the workload is created"
-	requestRoutingRequiresEnabledMessage        = "profile, weights and modelServer require requestRouting.enabled: true"
-	requestRoutingWeightsNeedCustomMessage      = "weights can only be used with profile: custom"
-	requestRoutingCustomNeedsWeightsMessage     = "profile custom needs weights with at least one weight above 0"
+	inferenceRoutingFixedAtCreationMessage      = "loadAwareRouting settings can only be set when the workload is created"
+	loadAwareRoutingRequiresEnabledMessage      = "profile, weights and modelServer require loadAwareRouting.enabled: true"
+	loadAwareRoutingWeightsNeedCustomMessage    = "weights can only be used with profile: custom"
+	loadAwareRoutingCustomNeedsWeightsMessage   = "profile custom needs weights with at least one weight above 0"
 	inferenceRoutingUnsupportedWorkloadMessage  = "load-aware routing is supported only for distributed inference and NIM service workloads"
 )
 
@@ -81,10 +81,10 @@ const (
 // profileScorers are the weights of the fixed profiles. They are placeholders
 // until the routing benchmark sets them. Users see only the profile name, so
 // the weights can change between releases without changing the API.
-var profileScorers = map[api.RequestRoutingProfile][]eppScorer{
-	api.REQUESTROUTINGPROFILE_BALANCED:       {{scorerQueue, 30}, {scorerKVCache, 20}, {scorerPrefixCache, 10}},
-	api.REQUESTROUTINGPROFILE_LEAST_LOADED:   {{scorerQueue, 1}, {scorerKVCache, 1}, {scorerPrefixCache, 0}},
-	api.REQUESTROUTINGPROFILE_CACHE_AFFINITY: {{scorerQueue, 1}, {scorerKVCache, 1}, {scorerPrefixCache, 3}},
+var profileScorers = map[api.LoadAwareRoutingProfile][]eppScorer{
+	api.LOADAWAREROUTINGPROFILE_BALANCED:       {{scorerQueue, 30}, {scorerKVCache, 20}, {scorerPrefixCache, 10}},
+	api.LOADAWAREROUTINGPROFILE_LEAST_LOADED:   {{scorerQueue, 1}, {scorerKVCache, 1}, {scorerPrefixCache, 0}},
+	api.LOADAWAREROUTINGPROFILE_CACHE_AFFINITY: {{scorerQueue, 1}, {scorerKVCache, 1}, {scorerPrefixCache, 3}},
 }
 
 // controllerDefaultScorers are the weights the inference endpoint controller
@@ -95,36 +95,36 @@ var controllerDefaultScorers = []eppScorer{{scorerQueue, 30}, {scorerKVCache, 20
 // inferenceRoutingOptedIn reports whether the workload spec selects the inference
 // endpoint path.
 func inferenceRoutingOptedIn(routing *api.WorkloadV2ConfigurationInferenceRouting) bool {
-	return routing != nil && requestRoutingEnabled(routing.RequestRouting)
+	return routing != nil && loadAwareRoutingEnabled(routing.LoadAwareRouting)
 }
 
-func requestRoutingEnabled(requestRouting *api.RequestRouting) bool {
-	return requestRouting != nil && convutils.Deref(requestRouting.Enabled, false)
+func loadAwareRoutingEnabled(loadAwareRouting *api.LoadAwareRouting) bool {
+	return loadAwareRouting != nil && convutils.Deref(loadAwareRouting.Enabled, false)
 }
 
-// validateRequestRouting rejects settings that do not apply, so they are never
+// validateLoadAwareRouting rejects settings that do not apply, so they are never
 // silently ignored. The schema enforces the enums and the weight range.
-func validateRequestRouting(requestRouting *api.RequestRouting) *api.SubmissionErrorV2 {
-	if requestRouting == nil {
+func validateLoadAwareRouting(loadAwareRouting *api.LoadAwareRouting) *api.SubmissionErrorV2 {
+	if loadAwareRouting == nil {
 		return nil
 	}
-	if !requestRoutingEnabled(requestRouting) {
-		if requestRouting.Profile != nil || requestRouting.Weights != nil || requestRouting.ModelServer != nil {
-			return NewConfigurationError(requestRoutingRequiresEnabledMessage)
+	if !loadAwareRoutingEnabled(loadAwareRouting) {
+		if loadAwareRouting.Profile != nil || loadAwareRouting.Weights != nil || loadAwareRouting.ModelServer != nil {
+			return NewConfigurationError(loadAwareRoutingRequiresEnabledMessage)
 		}
 		return nil
 	}
-	custom := effectiveProfile(requestRouting.Profile) == api.REQUESTROUTINGPROFILE_CUSTOM
-	if !custom && requestRouting.Weights != nil {
-		return NewConfigurationError(requestRoutingWeightsNeedCustomMessage)
+	custom := effectiveProfile(loadAwareRouting.Profile) == api.LOADAWAREROUTINGPROFILE_CUSTOM
+	if !custom && loadAwareRouting.Weights != nil {
+		return NewConfigurationError(loadAwareRoutingWeightsNeedCustomMessage)
 	}
-	if custom && !anyWeightAboveZero(requestRouting.Weights) {
-		return NewConfigurationError(requestRoutingCustomNeedsWeightsMessage)
+	if custom && !anyWeightAboveZero(loadAwareRouting.Weights) {
+		return NewConfigurationError(loadAwareRoutingCustomNeedsWeightsMessage)
 	}
 	return nil
 }
 
-func anyWeightAboveZero(weights *api.RequestRoutingWeights) bool {
+func anyWeightAboveZero(weights *api.LoadAwareRoutingWeights) bool {
 	if weights == nil {
 		return false
 	}
@@ -136,21 +136,37 @@ func anyWeightAboveZero(weights *api.RequestRoutingWeights) bool {
 	return false
 }
 
+// applyLoadAwareRoutingDefaults fills the profile and engine defaults of an
+// enabled loadAwareRouting block in the mutated spec, before the policy check,
+// so the policy options rules apply to the defaulted values too.
+func applyLoadAwareRoutingDefaults(spec map[string]interface{}) {
+	block, ok := spec["loadAwareRouting"].(map[string]interface{})
+	if !ok || block["enabled"] != true {
+		return
+	}
+	if block["profile"] == nil {
+		block["profile"] = string(api.LOADAWAREROUTINGPROFILE_BALANCED)
+	}
+	if block["modelServer"] == nil {
+		block["modelServer"] = string(api.LOADAWAREROUTINGMODELSERVER_VLLM)
+	}
+}
+
 // effectiveProfile applies the balanced default.
-func effectiveProfile(profile *api.RequestRoutingProfile) api.RequestRoutingProfile {
+func effectiveProfile(profile *api.LoadAwareRoutingProfile) api.LoadAwareRoutingProfile {
 	if profile == nil {
-		return api.REQUESTROUTINGPROFILE_BALANCED
+		return api.LOADAWAREROUTINGPROFILE_BALANCED
 	}
 	return *profile
 }
 
-// requestRoutingScorers returns the InferenceEndpoint scorers for a validated block.
-func requestRoutingScorers(requestRouting *api.RequestRouting) []eppScorer {
-	profile := effectiveProfile(requestRouting.Profile)
-	if profile != api.REQUESTROUTINGPROFILE_CUSTOM {
+// loadAwareRoutingScorers returns the InferenceEndpoint scorers for a validated block.
+func loadAwareRoutingScorers(loadAwareRouting *api.LoadAwareRouting) []eppScorer {
+	profile := effectiveProfile(loadAwareRouting.Profile)
+	if profile != api.LOADAWAREROUTINGPROFILE_CUSTOM {
 		return profileScorers[profile]
 	}
-	weights := requestRouting.Weights
+	weights := loadAwareRouting.Weights
 	return []eppScorer{
 		{scorerQueue, convutils.Deref(weights.Queue, 0)},
 		{scorerKVCache, convutils.Deref(weights.KvCache, 0)},
@@ -158,22 +174,22 @@ func requestRoutingScorers(requestRouting *api.RequestRouting) []eppScorer {
 	}
 }
 
-// resolvedRequestRouting returns the block with its defaults filled in, so the
+// resolvedLoadAwareRouting returns the block with its defaults filled in, so the
 // stored spec shows the effective values. It returns nil when routing is off.
-func resolvedRequestRouting(requestRouting *api.RequestRouting) *api.RequestRouting {
-	if !requestRoutingEnabled(requestRouting) {
+func resolvedLoadAwareRouting(loadAwareRouting *api.LoadAwareRouting) *api.LoadAwareRouting {
+	if !loadAwareRoutingEnabled(loadAwareRouting) {
 		return nil
 	}
-	resolved := *requestRouting
-	resolved.Profile = convutils.Ref(effectiveProfile(requestRouting.Profile))
-	resolved.ModelServer = convutils.Ref(effectiveModelServer(requestRouting.ModelServer))
+	resolved := *loadAwareRouting
+	resolved.Profile = convutils.Ref(effectiveProfile(loadAwareRouting.Profile))
+	resolved.ModelServer = convutils.Ref(effectiveModelServer(loadAwareRouting.ModelServer))
 	return &resolved
 }
 
 // effectiveModelServer applies the vllm default.
-func effectiveModelServer(modelServer *api.RequestRoutingModelServer) api.RequestRoutingModelServer {
+func effectiveModelServer(modelServer *api.LoadAwareRoutingModelServer) api.LoadAwareRoutingModelServer {
 	if modelServer == nil {
-		return api.REQUESTROUTINGMODELSERVER_VLLM
+		return api.LOADAWAREROUTINGMODELSERVER_VLLM
 	}
 	return *modelServer
 }
@@ -218,7 +234,7 @@ func resolveInferenceRoutingDefaultsWith(
 	resolve func(*clustersapi.ClusterReportedStatus) (*inferenceendpoint.Defaults, error),
 ) (*inferenceendpoint.Defaults, *api.SubmissionErrorV2) {
 	if routing != nil {
-		if err := validateRequestRouting(routing.RequestRouting); err != nil {
+		if err := validateLoadAwareRouting(routing.LoadAwareRouting); err != nil {
 			return nil, err
 		}
 	}
@@ -282,6 +298,9 @@ func applyInferenceRouting(
 	}
 	setEppRouting(inference, routing)
 	endpoint.ExternalAccess.Inference = inference
+	if routing != nil {
+		configuration.LoadAwareRouting = resolvedLoadAwareRouting(routing.LoadAwareRouting)
+	}
 	return nil
 }
 
@@ -290,11 +309,11 @@ func applyInferenceRouting(
 // The scorers are resolved here, at creation, so a later change of the profile
 // weights does not change running workloads.
 func setEppRouting(inference *api.ExternalAccessInference, routing *api.WorkloadV2ConfigurationInferenceRouting) {
-	if routing == nil || routing.RequestRouting == nil {
+	if routing == nil || routing.LoadAwareRouting == nil {
 		return
 	}
-	inference.Epp[eppSchedulingKey] = map[string]interface{}{eppScorersKey: requestRoutingScorers(routing.RequestRouting)}
-	if modelServer := effectiveModelServer(routing.RequestRouting.ModelServer); modelServer != api.REQUESTROUTINGMODELSERVER_VLLM {
+	inference.Epp[eppSchedulingKey] = map[string]interface{}{eppScorersKey: loadAwareRoutingScorers(routing.LoadAwareRouting)}
+	if modelServer := effectiveModelServer(routing.LoadAwareRouting.ModelServer); modelServer != api.LOADAWAREROUTINGMODELSERVER_VLLM {
 		inference.Epp[eppModelServerKey] = string(modelServer)
 	}
 }
@@ -311,17 +330,51 @@ func validateInferenceRoutingUnchanged(existing *models.WorkloadConfiguration, r
 	if existingInference == nil {
 		return nil
 	}
-	if existingModelServer(existingInference) != effectiveModelServer(routing.RequestRouting.ModelServer) {
+	if existing.LoadAwareRouting != nil {
+		if !sameLoadAwareRouting(existing.LoadAwareRouting, routing.LoadAwareRouting) {
+			return NewConfigurationError(inferenceRoutingFixedAtCreationMessage)
+		}
+		return nil
+	}
+	// A record created before the selection was stored: compare with its endpoint.
+	if existingModelServer(existingInference) != effectiveModelServer(routing.LoadAwareRouting.ModelServer) {
 		return NewConfigurationError(inferenceRoutingFixedAtCreationMessage)
 	}
 	scorers, err := existingScorers(existingInference)
 	if err != nil {
 		return NewSubmissionError(http.StatusInternalServerError, "read the stored load-aware routing scorers", err)
 	}
-	if !reflect.DeepEqual(scorers, requestRoutingScorers(routing.RequestRouting)) {
+	if !reflect.DeepEqual(scorers, loadAwareRoutingScorers(routing.LoadAwareRouting)) {
 		return NewConfigurationError(inferenceRoutingFixedAtCreationMessage)
 	}
 	return nil
+}
+
+// sameLoadAwareRouting compares the user's selection, not the weights a fixed
+// profile resolves to, so a later change of the profile weights does not reject
+// an update that keeps the routing.
+func sameLoadAwareRouting(stored, requested *api.LoadAwareRouting) bool {
+	storedProfile := effectiveProfile(stored.Profile)
+	if storedProfile != effectiveProfile(requested.Profile) || effectiveModelServer(stored.ModelServer) != effectiveModelServer(requested.ModelServer) {
+		return false
+	}
+	return storedProfile != api.LOADAWAREROUTINGPROFILE_CUSTOM || reflect.DeepEqual(loadAwareRoutingScorers(stored), loadAwareRoutingScorers(requested))
+}
+
+// keepCreationRouting keeps an updated workload on the routing it was created
+// with: the stored selection and the scorers resolved at creation, which a later
+// change of the profile weights must not replace on a running workload.
+func keepCreationRouting(existing, updated *models.WorkloadConfiguration) {
+	existingInference, updatedInference := existingInferenceRouting(existing), existingInferenceRouting(updated)
+	if existingInference == nil || updatedInference == nil {
+		return
+	}
+	if scheduling, ok := existingInference.Epp[eppSchedulingKey]; ok {
+		updatedInference.Epp[eppSchedulingKey] = scheduling
+	} else {
+		delete(updatedInference.Epp, eppSchedulingKey)
+	}
+	updated.LoadAwareRouting = existing.LoadAwareRouting
 }
 
 // existingScorers reads the scorers that the workload was created with.
@@ -342,11 +395,11 @@ func existingScorers(inference *api.ExternalAccessInference) ([]eppScorer, error
 }
 
 // existingModelServer reads the engine that the workload was created with.
-func existingModelServer(inference *api.ExternalAccessInference) api.RequestRoutingModelServer {
+func existingModelServer(inference *api.ExternalAccessInference) api.LoadAwareRoutingModelServer {
 	if modelServer, ok := inference.Epp[eppModelServerKey].(string); ok && modelServer != "" {
-		return api.RequestRoutingModelServer(modelServer)
+		return api.LoadAwareRoutingModelServer(modelServer)
 	}
-	return api.REQUESTROUTINGMODELSERVER_VLLM
+	return api.LOADAWAREROUTINGMODELSERVER_VLLM
 }
 
 // resolveNIMServiceInferenceRouting returns the NIM serving networking with the
@@ -359,6 +412,7 @@ func resolveNIMServiceInferenceRouting(
 	clusterId string,
 	workloadName string,
 	networking *[]api.NetworkingEndpoint,
+	existing *models.WorkloadConfiguration,
 ) (*models.NetworkingConfiguration, *api.SubmissionErrorV2) {
 	configuration := &models.WorkloadConfiguration{Networking: cloneNetworkingConfig(networking)}
 	defaults, err := resolveInferenceRoutingDefaultsForUpdate(ctx, routing, clusterId, inferenceRoutingNIMService)
@@ -368,6 +422,7 @@ func resolveNIMServiceInferenceRouting(
 	if err := applyInferenceRouting(inferenceRoutingNIMService, defaults, routing, nil, configuration, workloadName); err != nil {
 		return nil, err
 	}
+	keepCreationRouting(existing, configuration)
 	return configuration.Networking, nil
 }
 

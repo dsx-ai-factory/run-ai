@@ -1,0 +1,9 @@
+properties:
+  enabled:
+    $ref: "../../policy_rules/BooleanRules.yaml"
+  profile:
+    $ref: "./LoadAwareRoutingProfileRules.yaml"
+  modelServer:
+    $ref: "./LoadAwareRoutingModelServerRules.yaml"
+nullable: true
+type: object

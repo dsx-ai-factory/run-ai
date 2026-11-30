@@ -552,7 +552,7 @@ var _ = Describe("NimServicesImpl", func() {
 		routedSpec := func() api.NimServiceSpec {
 			spec := sampleNimServiceSpec
 			spec.ServingPort = publicServingPort()
-			spec.RequestRouting = &api.RequestRouting{Enabled: convutils.Ref(true)}
+			spec.LoadAwareRouting = &api.LoadAwareRouting{Enabled: convutils.Ref(true)}
 			return spec
 		}
 		createRequest := func(name string, spec api.NimServiceSpec) *api.NimServiceCreateRequest {
@@ -620,7 +620,7 @@ var _ = Describe("NimServicesImpl", func() {
 		It("names the sglang engine on the inference endpoint and returns it on GET", func() {
 			setRoutingCluster(convutils.Ref(false))
 			spec := routedSpec()
-			spec.RequestRouting.ModelServer = convutils.Ref(api.REQUESTROUTINGMODELSERVER_SGLANG)
+			spec.LoadAwareRouting.ModelServer = convutils.Ref(api.LOADAWAREROUTINGMODELSERVER_SGLANG)
 			id, _ := createNimServiceForTest(router, randoms, createRequest("nim-sglang", spec))
 
 			inference, err := json.Marshal(servingEndpoint(id).ExternalAccess.Inference)
@@ -629,8 +629,8 @@ var _ = Describe("NimServicesImpl", func() {
 
 			stored, getErr := nimServicesImpl.GetNimService(setContext(randoms.TenantIdStr, adminUser, []string{}), id)
 			Expect(getErr).To(BeNil())
-			Expect(stored.Spec.RequestRouting).To(Equal(&api.RequestRouting{
-				Enabled: convutils.Ref(true), Profile: convutils.Ref(api.REQUESTROUTINGPROFILE_BALANCED), ModelServer: convutils.Ref(api.REQUESTROUTINGMODELSERVER_SGLANG),
+			Expect(stored.Spec.LoadAwareRouting).To(Equal(&api.LoadAwareRouting{
+				Enabled: convutils.Ref(true), Profile: convutils.Ref(api.LOADAWAREROUTINGPROFILE_BALANCED), ModelServer: convutils.Ref(api.LOADAWAREROUTINGMODELSERVER_SGLANG),
 			}))
 		})
 
@@ -640,16 +640,16 @@ var _ = Describe("NimServicesImpl", func() {
 
 			stored, getErr := nimServicesImpl.GetNimService(setContext(randoms.TenantIdStr, adminUser, []string{}), id)
 			Expect(getErr).To(BeNil())
-			Expect(stored.Spec.RequestRouting).To(Equal(&api.RequestRouting{
-				Enabled: convutils.Ref(true), Profile: convutils.Ref(api.REQUESTROUTINGPROFILE_BALANCED), ModelServer: convutils.Ref(api.REQUESTROUTINGMODELSERVER_VLLM),
+			Expect(stored.Spec.LoadAwareRouting).To(Equal(&api.LoadAwareRouting{
+				Enabled: convutils.Ref(true), Profile: convutils.Ref(api.LOADAWAREROUTINGPROFILE_BALANCED), ModelServer: convutils.Ref(api.LOADAWAREROUTINGMODELSERVER_VLLM),
 			}))
 		})
 
 		It("writes custom weights onto the inference endpoint", func() {
 			setRoutingCluster(convutils.Ref(false))
 			spec := routedSpec()
-			spec.RequestRouting.Profile = convutils.Ref(api.REQUESTROUTINGPROFILE_CUSTOM)
-			spec.RequestRouting.Weights = &api.RequestRoutingWeights{Queue: convutils.Ref(int32(3)), KvCache: convutils.Ref(int32(2)), PrefixCache: convutils.Ref(int32(4))}
+			spec.LoadAwareRouting.Profile = convutils.Ref(api.LOADAWAREROUTINGPROFILE_CUSTOM)
+			spec.LoadAwareRouting.Weights = &api.LoadAwareRoutingWeights{Queue: convutils.Ref(int32(3)), KvCache: convutils.Ref(int32(2)), PrefixCache: convutils.Ref(int32(4))}
 			id, _ := createNimServiceForTest(router, randoms, createRequest("nim-custom", spec))
 
 			inference, err := json.Marshal(servingEndpoint(id).ExternalAccess.Inference)
@@ -660,17 +660,17 @@ var _ = Describe("NimServicesImpl", func() {
 		It("rejects weights with a fixed profile", func() {
 			setRoutingCluster(convutils.Ref(false))
 			spec := routedSpec()
-			spec.RequestRouting.Weights = &api.RequestRoutingWeights{Queue: convutils.Ref(int32(3))}
+			spec.LoadAwareRouting.Weights = &api.LoadAwareRoutingWeights{Queue: convutils.Ref(int32(3))}
 			err := failToCreateNimServiceForTest(router, randoms, createRequest("nim-weights-balanced", spec), http.StatusBadRequest)
-			Expect(err.Message).To(Equal(requestRoutingWeightsNeedCustomMessage))
+			Expect(err.Message).To(Equal(loadAwareRoutingWeightsNeedCustomMessage))
 		})
 
 		It("rejects modelServer when routing is not enabled", func() {
 			setRoutingCluster(convutils.Ref(false))
 			spec := routedSpec()
-			spec.RequestRouting = &api.RequestRouting{ModelServer: convutils.Ref(api.REQUESTROUTINGMODELSERVER_SGLANG)}
+			spec.LoadAwareRouting = &api.LoadAwareRouting{ModelServer: convutils.Ref(api.LOADAWAREROUTINGMODELSERVER_SGLANG)}
 			err := failToCreateNimServiceForTest(router, randoms, createRequest("nim-engine-only", spec), http.StatusBadRequest)
-			Expect(err.Message).To(Equal(requestRoutingRequiresEnabledMessage))
+			Expect(err.Message).To(Equal(loadAwareRoutingRequiresEnabledMessage))
 		})
 
 		It("rejects an opt-in on a cluster without the integration", func() {
@@ -700,7 +700,7 @@ var _ = Describe("NimServicesImpl", func() {
 					Name:      "nim-direct",
 					ProjectId: randoms.ProjectIdStr,
 					Configuration: api.WorkloadV2Configuration{
-						InferenceRouting: &api.WorkloadV2ConfigurationInferenceRouting{RequestRouting: &api.RequestRouting{Enabled: convutils.Ref(true)}},
+						InferenceRouting: &api.WorkloadV2ConfigurationInferenceRouting{LoadAwareRouting: &api.LoadAwareRouting{Enabled: convutils.Ref(true)}},
 					},
 				},
 				Manifest: map[string]interface{}{
@@ -752,14 +752,14 @@ var _ = Describe("NimServicesImpl", func() {
 			Entry("opt out", func() api.NimServiceSpec {
 				spec := sampleNimServiceSpec
 				spec.ServingPort = publicServingPort()
-				spec.RequestRouting = &api.RequestRouting{Enabled: convutils.Ref(true)}
+				spec.LoadAwareRouting = &api.LoadAwareRouting{Enabled: convutils.Ref(true)}
 				return spec
-			}, api.NimServiceUpdateRequest{Spec: api.NimServiceSpec{RequestRouting: &api.RequestRouting{Enabled: convutils.Ref(false)}}}),
+			}, api.NimServiceUpdateRequest{Spec: api.NimServiceSpec{LoadAwareRouting: &api.LoadAwareRouting{Enabled: convutils.Ref(false)}}}),
 			Entry("opt in", func() api.NimServiceSpec {
 				spec := sampleNimServiceSpec
 				spec.ServingPort = publicServingPort()
 				return spec
-			}, api.NimServiceUpdateRequest{Spec: api.NimServiceSpec{RequestRouting: &api.RequestRouting{Enabled: convutils.Ref(true)}}}),
+			}, api.NimServiceUpdateRequest{Spec: api.NimServiceSpec{LoadAwareRouting: &api.LoadAwareRouting{Enabled: convutils.Ref(true)}}}),
 		)
 
 		It("keeps an opt-in from the project policy defaults on update", func() {
@@ -769,7 +769,7 @@ var _ = Describe("NimServicesImpl", func() {
 					EffectiveUpdatedAt: time.Now(),
 					EffectiveNimServicePolicy: &policiesApi.NimServicePolicyDefaultsAndRules{
 						Defaults: *policiesApi.NewNullableNimServiceDefaults(&policiesApi.NimServiceDefaults{
-							RequestRouting: *policiesApi.NewNullableRequestRouting(&policiesApi.RequestRouting{Enabled: *policiesApi.NewNullableBool(convutils.Ref(true))}),
+							LoadAwareRouting: *policiesApi.NewNullableLoadAwareRouting(&policiesApi.LoadAwareRouting{Enabled: *policiesApi.NewNullableBool(convutils.Ref(true))}),
 						}),
 					},
 				},

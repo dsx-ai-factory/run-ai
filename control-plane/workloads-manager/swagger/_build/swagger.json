@@ -1727,7 +1727,7 @@
           }
         }
       },
-      "RequestRoutingProfile": {
+      "LoadAwareRoutingProfile": {
         "type": "string",
         "enum": [
           "balanced",
@@ -1738,7 +1738,7 @@
         "description": "How load-aware routing picks a replica for each request. Requires enabled to be true.\n\nPossible values:\n- `balanced`: Balances replica load and reuse of cached prompts. Good default for chat and assistants. (Default)\n- `leastLoaded`: Sends each request to the least busy replica. For traffic with little prompt reuse.\n- `cacheAffinity`: Keeps requests that share a prompt beginning on the same replica, unless it is overloaded. For long system prompts, RAG and multi-turn chat.\n- `custom`: Set the weights yourself. For experts with measured traffic.\n",
         "nullable": true
       },
-      "RequestRoutingWeights": {
+      "LoadAwareRoutingWeights": {
         "description": "The relative weight of each routing signal, used only with the custom profile. Only the ratios matter; 0 turns a signal off. At least one weight must be above 0.",
         "type": "object",
         "nullable": true,
@@ -1769,7 +1769,7 @@
           }
         }
       },
-      "RequestRoutingModelServer": {
+      "LoadAwareRoutingModelServer": {
         "type": "string",
         "enum": [
           "vllm",
@@ -1778,7 +1778,7 @@
         "description": "The engine that serves the model, so that load-aware routing reads its metrics. Requires enabled to be true.\n\nPossible values:\n- `vllm`: vLLM, in a version that exports vllm:kv_cache_usage_perc. (Default)\n- `sglang`: SGLang, run with --enable-metrics.\n",
         "nullable": true
       },
-      "RequestRouting": {
+      "LoadAwareRouting": {
         "description": "Load-aware routing for the serving endpoint: the endpoint picker sends each request to a replica chosen by its load and cache state. The settings can be set only when the workload is created. Requires cluster version 3.1.0 or later, with the inference endpoint controller enabled and an administrator-enabled Gateway on the cluster.",
         "type": "object",
         "nullable": true,
@@ -1790,13 +1790,13 @@
             "nullable": true
           },
           "profile": {
-            "$ref": "#/components/schemas/RequestRoutingProfile"
+            "$ref": "#/components/schemas/LoadAwareRoutingProfile"
           },
           "weights": {
-            "$ref": "#/components/schemas/RequestRoutingWeights"
+            "$ref": "#/components/schemas/LoadAwareRoutingWeights"
           },
           "modelServer": {
-            "$ref": "#/components/schemas/RequestRoutingModelServer"
+            "$ref": "#/components/schemas/LoadAwareRoutingModelServer"
           }
         }
       },
@@ -1806,8 +1806,8 @@
         "additionalProperties": false,
         "description": "Inference routing fields from the policy-validated workload spec. Set only by the workloads service on the internal create API; rejected in public workload submissions. Workloads Manager resolves them into externalAccess.inference on the serving endpoint.",
         "properties": {
-          "requestRouting": {
-            "$ref": "#/components/schemas/RequestRouting"
+          "loadAwareRouting": {
+            "$ref": "#/components/schemas/LoadAwareRouting"
           }
         }
       },
@@ -3687,6 +3687,9 @@
               "labels": {
                 "$ref": "#/components/schemas/Labels"
               },
+              "loadAwareRouting": {
+                "$ref": "#/components/schemas/LoadAwareRouting"
+              },
               "modelStore": {
                 "nullable": true,
                 "properties": {
@@ -3719,9 +3722,6 @@
               },
               "replicas": {
                 "$ref": "#/components/schemas/NimServiceReplicas"
-              },
-              "requestRouting": {
-                "$ref": "#/components/schemas/RequestRouting"
               },
               "security": {
                 "nullable": true,

@@ -182,34 +182,34 @@ func TestDinfInferenceRouting(t *testing.T) {
 	}{
 		{name: "no routing fields", mutate: func(*workloadsApi.DistributedInferenceSpecSpec) {}},
 		{name: "enabled false", mutate: func(spec *workloadsApi.DistributedInferenceSpecSpec) {
-			spec.SetRequestRouting(requestRoutingForTest(false, nil))
+			spec.SetLoadAwareRouting(loadAwareRoutingForTest(false, nil))
 		}},
 		{
 			name: "enabled true",
 			mutate: func(spec *workloadsApi.DistributedInferenceSpecSpec) {
-				spec.SetRequestRouting(requestRoutingForTest(true, nil))
+				spec.SetLoadAwareRouting(loadAwareRoutingForTest(true, nil))
 			},
-			want: `{"requestRouting":{"enabled":true}}`,
+			want: `{"loadAwareRouting":{"enabled":true}}`,
 		},
 		{
 			name: "enabled true with sglang",
 			mutate: func(spec *workloadsApi.DistributedInferenceSpecSpec) {
-				spec.SetRequestRouting(requestRoutingForTest(true, convutils.Ref(workloadsApi.REQUESTROUTINGMODELSERVER_SGLANG)))
+				spec.SetLoadAwareRouting(loadAwareRoutingForTest(true, convutils.Ref(workloadsApi.LOADAWAREROUTINGMODELSERVER_SGLANG)))
 			},
-			want: `{"requestRouting":{"enabled":true,"modelServer":"sglang"}}`,
+			want: `{"loadAwareRouting":{"enabled":true,"modelServer":"sglang"}}`,
 		},
 		{
 			name: "enabled true with custom weights",
 			mutate: func(spec *workloadsApi.DistributedInferenceSpecSpec) {
-				routing := requestRoutingForTest(true, nil)
-				routing.SetProfile(workloadsApi.REQUESTROUTINGPROFILE_CUSTOM)
-				weights := workloadsApi.RequestRoutingWeights{}
+				routing := loadAwareRoutingForTest(true, nil)
+				routing.SetProfile(workloadsApi.LOADAWAREROUTINGPROFILE_CUSTOM)
+				weights := workloadsApi.LoadAwareRoutingWeights{}
 				weights.SetQueue(3)
 				weights.SetPrefixCache(4)
 				routing.SetWeights(weights)
-				spec.SetRequestRouting(routing)
+				spec.SetLoadAwareRouting(routing)
 			},
-			want: `{"requestRouting":{"enabled":true,"profile":"custom","weights":{"queue":3,"prefixCache":4}}}`,
+			want: `{"loadAwareRouting":{"enabled":true,"profile":"custom","weights":{"queue":3,"prefixCache":4}}}`,
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -231,55 +231,85 @@ func TestDinfInferenceRouting(t *testing.T) {
 	}
 }
 
-func requestRoutingForTest(enabled bool, modelServer *workloadsApi.RequestRoutingModelServer) workloadsApi.RequestRouting {
-	requestRouting := workloadsApi.RequestRouting{}
-	requestRouting.SetEnabled(enabled)
+func loadAwareRoutingForTest(enabled bool, modelServer *workloadsApi.LoadAwareRoutingModelServer) workloadsApi.LoadAwareRouting {
+	loadAwareRouting := workloadsApi.LoadAwareRouting{}
+	loadAwareRouting.SetEnabled(enabled)
 	if modelServer != nil {
-		requestRouting.SetModelServer(*modelServer)
+		loadAwareRouting.SetModelServer(*modelServer)
 	}
-	return requestRouting
+	return loadAwareRouting
 }
 
-func TestResolveDinfRequestRouting(t *testing.T) {
-	vllm := workloadsApi.REQUESTROUTINGMODELSERVER_VLLM
-	sglang := workloadsApi.REQUESTROUTINGMODELSERVER_SGLANG
+func TestApplyLoadAwareRoutingDefaults(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		spec map[string]interface{}
+		want map[string]interface{}
+	}{
+		{name: "no block", spec: map[string]interface{}{}, want: map[string]interface{}{}},
+		{
+			name: "routing off",
+			spec: map[string]interface{}{"loadAwareRouting": map[string]interface{}{"enabled": false}},
+			want: map[string]interface{}{"loadAwareRouting": map[string]interface{}{"enabled": false}},
+		},
+		{
+			name: "routing on",
+			spec: map[string]interface{}{"loadAwareRouting": map[string]interface{}{"enabled": true}},
+			want: map[string]interface{}{"loadAwareRouting": map[string]interface{}{"enabled": true, "profile": "balanced", "modelServer": "vllm"}},
+		},
+		{
+			name: "routing on with set values",
+			spec: map[string]interface{}{"loadAwareRouting": map[string]interface{}{"enabled": true, "profile": "custom", "modelServer": "sglang"}},
+			want: map[string]interface{}{"loadAwareRouting": map[string]interface{}{"enabled": true, "profile": "custom", "modelServer": "sglang"}},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			applyLoadAwareRoutingDefaults(tc.spec)
+			require.Equal(t, tc.want, tc.spec)
+		})
+	}
+}
+
+func TestResolveDinfLoadAwareRouting(t *testing.T) {
+	vllm := workloadsApi.LOADAWAREROUTINGMODELSERVER_VLLM
+	sglang := workloadsApi.LOADAWAREROUTINGMODELSERVER_SGLANG
 	for _, tc := range []struct {
 		name         string
-		routing      *workloadsApi.RequestRouting
+		routing      *workloadsApi.LoadAwareRouting
 		wantErr      string
 		wantResolved string
 	}{
 		{name: "no block"},
-		{name: "enabled false", routing: convutils.Ref(requestRoutingForTest(false, nil)), wantResolved: `{"enabled":false}`},
-		{name: "enabled true defaults the profile to balanced and the engine to vllm", routing: convutils.Ref(requestRoutingForTest(true, nil)), wantResolved: `{"enabled":true,"profile":"balanced","modelServer":"vllm"}`},
-		{name: "enabled true keeps sglang", routing: convutils.Ref(requestRoutingForTest(true, &sglang)), wantResolved: `{"enabled":true,"profile":"balanced","modelServer":"sglang"}`},
-		{name: "enabled true keeps the profile", routing: func() *workloadsApi.RequestRouting {
-			routing := requestRoutingForTest(true, nil)
-			routing.SetProfile(workloadsApi.REQUESTROUTINGPROFILE_CACHE_AFFINITY)
+		{name: "enabled false", routing: convutils.Ref(loadAwareRoutingForTest(false, nil)), wantResolved: `{"enabled":false}`},
+		{name: "enabled true defaults the profile to balanced and the engine to vllm", routing: convutils.Ref(loadAwareRoutingForTest(true, nil)), wantResolved: `{"enabled":true,"profile":"balanced","modelServer":"vllm"}`},
+		{name: "enabled true keeps sglang", routing: convutils.Ref(loadAwareRoutingForTest(true, &sglang)), wantResolved: `{"enabled":true,"profile":"balanced","modelServer":"sglang"}`},
+		{name: "enabled true keeps the profile", routing: func() *workloadsApi.LoadAwareRouting {
+			routing := loadAwareRoutingForTest(true, nil)
+			routing.SetProfile(workloadsApi.LOADAWAREROUTINGPROFILE_CACHE_AFFINITY)
 			return &routing
 		}(), wantResolved: `{"enabled":true,"profile":"cacheAffinity","modelServer":"vllm"}`},
-		{name: "enabled false with profile", routing: func() *workloadsApi.RequestRouting {
-			routing := requestRoutingForTest(false, nil)
-			routing.SetProfile(workloadsApi.REQUESTROUTINGPROFILE_BALANCED)
+		{name: "enabled false with profile", routing: func() *workloadsApi.LoadAwareRouting {
+			routing := loadAwareRoutingForTest(false, nil)
+			routing.SetProfile(workloadsApi.LOADAWAREROUTINGPROFILE_BALANCED)
 			return &routing
-		}(), wantErr: requestRoutingRequiresEnabledMessage},
-		{name: "enabled false with weights", routing: func() *workloadsApi.RequestRouting {
-			routing := requestRoutingForTest(false, nil)
-			weights := workloadsApi.RequestRoutingWeights{}
+		}(), wantErr: loadAwareRoutingRequiresEnabledMessage},
+		{name: "enabled false with weights", routing: func() *workloadsApi.LoadAwareRouting {
+			routing := loadAwareRoutingForTest(false, nil)
+			weights := workloadsApi.LoadAwareRoutingWeights{}
 			weights.SetQueue(1)
 			routing.SetWeights(weights)
 			return &routing
-		}(), wantErr: requestRoutingRequiresEnabledMessage},
-		{name: "enabled false with modelServer", routing: convutils.Ref(requestRoutingForTest(false, &vllm)), wantErr: requestRoutingRequiresEnabledMessage},
-		{name: "enabled missing with modelServer", routing: &workloadsApi.RequestRouting{ModelServer: *workloadsApi.NewNullableRequestRoutingModelServer(&sglang)}, wantErr: requestRoutingRequiresEnabledMessage},
+		}(), wantErr: loadAwareRoutingRequiresEnabledMessage},
+		{name: "enabled false with modelServer", routing: convutils.Ref(loadAwareRoutingForTest(false, &vllm)), wantErr: loadAwareRoutingRequiresEnabledMessage},
+		{name: "enabled missing with modelServer", routing: &workloadsApi.LoadAwareRouting{ModelServer: *workloadsApi.NewNullableLoadAwareRoutingModelServer(&sglang)}, wantErr: loadAwareRoutingRequiresEnabledMessage},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			spec := workloadsApi.NewSupersetSpec()
 			if tc.routing != nil {
-				spec.SetRequestRouting(*tc.routing)
+				spec.SetLoadAwareRouting(*tc.routing)
 			}
 
-			err := resolveDinfRequestRouting(spec)
+			err := resolveDinfLoadAwareRouting(spec)
 
 			if tc.wantErr != "" {
 				require.NotNil(t, err)
@@ -289,10 +319,10 @@ func TestResolveDinfRequestRouting(t *testing.T) {
 			}
 			require.Nil(t, err)
 			if tc.wantResolved == "" {
-				require.Nil(t, spec.RequestRouting.Get())
+				require.Nil(t, spec.LoadAwareRouting.Get())
 				return
 			}
-			raw, marshalErr := json.Marshal(spec.RequestRouting.Get())
+			raw, marshalErr := json.Marshal(spec.LoadAwareRouting.Get())
 			require.NoError(t, marshalErr)
 			require.JSONEq(t, tc.wantResolved, string(raw))
 		})
@@ -310,7 +340,7 @@ func TestAnyWorkloadSubmitterDinfCreateCarriesInferenceRouting(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			spec := newDinfSpecForTest()
 			if tc.optedIn {
-				spec.SetRequestRouting(requestRoutingForTest(true, nil))
+				spec.SetLoadAwareRouting(loadAwareRoutingForTest(true, nil))
 			}
 			wc, _ := newDinfCreateContextForTest(t, spec)
 
@@ -323,8 +353,8 @@ func TestAnyWorkloadSubmitterDinfCreateCarriesInferenceRouting(t *testing.T) {
 			require.Equal(t, tc.optedIn, configuration.HasInferenceRouting())
 			if tc.optedIn {
 				routing := configuration.GetInferenceRouting()
-				requestRouting := routing.GetRequestRouting()
-				require.True(t, requestRouting.GetEnabled())
+				loadAwareRouting := routing.GetLoadAwareRouting()
+				require.True(t, loadAwareRouting.GetEnabled())
 			}
 		})
 	}

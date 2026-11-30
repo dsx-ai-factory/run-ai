@@ -74,6 +74,11 @@ type NimServiceDefaults struct {
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
 
 	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
+	//LoadAwareRouting *LoadAwareRouting `json:"loadAwareRouting,omitempty"`
+	LoadAwareRouting *LoadAwareRouting `json:"loadAwareRouting,omitempty" gorm:"serializer:json; type:jsonb;"`
+	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
+
+	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
 	//ModelStore *NimServiceDefaultsAllOfModelStore `json:"modelStore,omitempty"`
 	ModelStore *NimServiceDefaultsAllOfModelStore `json:"modelStore,omitempty" gorm:"serializer:json; type:jsonb;"`
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
@@ -115,11 +120,6 @@ type NimServiceDefaults struct {
 	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
 	//Replicas *int32 `json:"replicas,omitempty"`
 	Replicas *int32 `json:"replicas,omitempty" gorm:""`
-	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
-
-	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
-	//RequestRouting *RequestRouting `json:"requestRouting,omitempty"`
-	RequestRouting *RequestRouting `json:"requestRouting,omitempty" gorm:"serializer:json; type:jsonb;"`
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
 
 	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
@@ -170,6 +170,11 @@ func AssertNimServiceDefaultsRequired(obj NimServiceDefaults) error {
 			return err
 		}
 	}
+	if obj.LoadAwareRouting != nil {
+		if err := AssertLoadAwareRoutingRequired(*obj.LoadAwareRouting); err != nil {
+			return err
+		}
+	}
 	if obj.ModelStore != nil {
 		if err := AssertNimServiceDefaultsAllOfModelStoreRequired(*obj.ModelStore); err != nil {
 			return err
@@ -182,11 +187,6 @@ func AssertNimServiceDefaultsRequired(obj NimServiceDefaults) error {
 	}
 	if obj.Probes != nil {
 		if err := AssertProbesRequired(*obj.Probes); err != nil {
-			return err
-		}
-	}
-	if obj.RequestRouting != nil {
-		if err := AssertRequestRoutingRequired(*obj.RequestRouting); err != nil {
 			return err
 		}
 	}
@@ -308,6 +308,16 @@ func AssertNimServiceDefaultsConstraints(obj NimServiceDefaults) error {
 	//////////////////////// RUNAI START (2.1) //////////////////////////
 
 	//////////////////////// RUNAI END //////////////////////////
+	if obj.LoadAwareRouting != nil {
+		if err := AssertLoadAwareRoutingConstraints(*obj.LoadAwareRouting); err != nil {
+			return err
+		}
+	}
+	//////////////////////// RUNAI START (18.2) //////////////////////////
+	//////////////////////// RUNAI END //////////////////////////
+	//////////////////////// RUNAI START (2.1) //////////////////////////
+
+	//////////////////////// RUNAI END //////////////////////////
 	if obj.ModelStore != nil {
 		if err := AssertNimServiceDefaultsAllOfModelStoreConstraints(*obj.ModelStore); err != nil {
 			return err
@@ -379,16 +389,6 @@ func AssertNimServiceDefaultsConstraints(obj NimServiceDefaults) error {
 	//////////////////////// RUNAI START (2.1) //////////////////////////
 
 	//////////////////////// RUNAI END //////////////////////////
-	//////////////////////// RUNAI START (18.2) //////////////////////////
-	//////////////////////// RUNAI END //////////////////////////
-	//////////////////////// RUNAI START (2.1) //////////////////////////
-
-	//////////////////////// RUNAI END //////////////////////////
-	if obj.RequestRouting != nil {
-		if err := AssertRequestRoutingConstraints(*obj.RequestRouting); err != nil {
-			return err
-		}
-	}
 	//////////////////////// RUNAI START (18.2) //////////////////////////
 	//////////////////////// RUNAI END //////////////////////////
 	//////////////////////// RUNAI START (2.1) //////////////////////////

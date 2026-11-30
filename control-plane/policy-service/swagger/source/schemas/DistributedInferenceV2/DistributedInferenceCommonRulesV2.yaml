@@ -7,14 +7,14 @@ allOf:
   properties:
     category:
       $ref: ../../../../../infra/openapi/docs/schemas/policy_rules/StringRules.yaml
+    loadAwareRouting:
+      $ref: ../../../../../infra/openapi/docs/schemas/workloads_spec/inferences/LoadAwareRoutingRules.yaml
     nodePools:
       $ref: ../../../../../infra/openapi/docs/schemas/policy_rules/ArrayRules.yaml
     preemptibility:
       $ref: ../../../../../infra/openapi/docs/schemas/workloads_spec/advanced/PreemptibilityRules.yaml
     priorityClass:
       $ref: ../../../../../infra/openapi/docs/schemas/policy_rules/StringRules.yaml
-    requestRouting:
-      $ref: ../../../../../infra/openapi/docs/schemas/workloads_spec/inferences/RequestRoutingRules.yaml
     restartPolicy:
       $ref: ../../../../../infra/openapi/docs/schemas/workloads_spec/distributed_inferences/DistributedInferenceRestartPolicyRules.yaml
     servingPort:

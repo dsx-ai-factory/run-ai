@@ -700,6 +700,92 @@ export interface Label {
     'exclude'?: boolean | null;
 }
 /**
+ * Load-aware routing for the serving endpoint: the endpoint picker sends each request to a replica chosen by its load and cache state. The settings can be set only when the workload is created. Requires cluster version 3.1.0 or later, with the inference endpoint controller enabled and an administrator-enabled Gateway on the cluster.
+ * @export
+ * @interface LoadAwareRouting
+ */
+export interface LoadAwareRouting {
+    /**
+     * Turns load-aware routing on.
+     * @type {boolean}
+     * @memberof LoadAwareRouting
+     */
+    'enabled'?: boolean | null;
+    /**
+     * 
+     * @type {LoadAwareRoutingProfile}
+     * @memberof LoadAwareRouting
+     */
+    'profile'?: LoadAwareRoutingProfile | null;
+    /**
+     * 
+     * @type {LoadAwareRoutingWeights}
+     * @memberof LoadAwareRouting
+     */
+    'weights'?: LoadAwareRoutingWeights | null;
+    /**
+     * 
+     * @type {LoadAwareRoutingModelServer}
+     * @memberof LoadAwareRouting
+     */
+    'modelServer'?: LoadAwareRoutingModelServer | null;
+}
+/**
+ * The engine that serves the model, so that load-aware routing reads its metrics. Requires enabled to be true.  Possible values: - `vllm`: vLLM, in a version that exports vllm:kv_cache_usage_perc. (Default) - `sglang`: SGLang, run with --enable-metrics. 
+ * @export
+ * @enum {string}
+ */
+
+export const LoadAwareRoutingModelServer = {
+    Vllm: 'vllm',
+    Sglang: 'sglang'
+} as const;
+
+export type LoadAwareRoutingModelServer = typeof LoadAwareRoutingModelServer[keyof typeof LoadAwareRoutingModelServer];
+
+
+/**
+ * How load-aware routing picks a replica for each request. Requires enabled to be true.  Possible values: - `balanced`: Balances replica load and reuse of cached prompts. Good default for chat and assistants. (Default) - `leastLoaded`: Sends each request to the least busy replica. For traffic with little prompt reuse. - `cacheAffinity`: Keeps requests that share a prompt beginning on the same replica, unless it is overloaded. For long system prompts, RAG and multi-turn chat. - `custom`: Set the weights yourself. For experts with measured traffic. 
+ * @export
+ * @enum {string}
+ */
+
+export const LoadAwareRoutingProfile = {
+    Balanced: 'balanced',
+    LeastLoaded: 'leastLoaded',
+    CacheAffinity: 'cacheAffinity',
+    Custom: 'custom'
+} as const;
+
+export type LoadAwareRoutingProfile = typeof LoadAwareRoutingProfile[keyof typeof LoadAwareRoutingProfile];
+
+
+/**
+ * The relative weight of each routing signal, used only with the custom profile. Only the ratios matter; 0 turns a signal off. At least one weight must be above 0.
+ * @export
+ * @interface LoadAwareRoutingWeights
+ */
+export interface LoadAwareRoutingWeights {
+    /**
+     * Prefer replicas with fewer queued requests.
+     * @type {number}
+     * @memberof LoadAwareRoutingWeights
+     */
+    'queue'?: number | null;
+    /**
+     * Prefer replicas with more free KV cache.
+     * @type {number}
+     * @memberof LoadAwareRoutingWeights
+     */
+    'kvCache'?: number | null;
+    /**
+     * Prefer replicas that already hold the beginning of the prompt.
+     * @type {number}
+     * @memberof LoadAwareRoutingWeights
+     */
+    'prefixCache'?: number | null;
+}
+/**
  * MNNVL (Multi-Node NVLink) mode: - Required: The workload is configured to use MNNVL acceleration. The workload type and at least one project’s node pool must support MNNVL, or the request fails. When set, the workload is scheduled only on compatible nodes, and may remain pending until sufficient MNNVL-capable capacity is available. - None: The workload will not use MNNVL acceleration, even if MNNVL-capable nodes are available. 
  * @export
  * @enum {string}
@@ -1099,6 +1185,12 @@ export interface NimServiceSpec {
     'labels'?: Array<Label> | null;
     /**
      * 
+     * @type {LoadAwareRouting}
+     * @memberof NimServiceSpec
+     */
+    'loadAwareRouting'?: LoadAwareRouting | null;
+    /**
+     * 
      * @type {NimServiceSpecAllOfModelStore}
      * @memberof NimServiceSpec
      */
@@ -1145,12 +1237,6 @@ export interface NimServiceSpec {
      * @memberof NimServiceSpec
      */
     'replicas'?: number | null;
-    /**
-     * 
-     * @type {RequestRouting}
-     * @memberof NimServiceSpec
-     */
-    'requestRouting'?: RequestRouting | null;
     /**
      * 
      * @type {NimServiceSpecAllOfSecurity}
@@ -1232,6 +1318,12 @@ export interface NimServiceSpecAllOf {
     'labels'?: Array<Label> | null;
     /**
      * 
+     * @type {LoadAwareRouting}
+     * @memberof NimServiceSpecAllOf
+     */
+    'loadAwareRouting'?: LoadAwareRouting | null;
+    /**
+     * 
      * @type {NimServiceSpecAllOfModelStore}
      * @memberof NimServiceSpecAllOf
      */
@@ -1278,12 +1370,6 @@ export interface NimServiceSpecAllOf {
      * @memberof NimServiceSpecAllOf
      */
     'replicas'?: number | null;
-    /**
-     * 
-     * @type {RequestRouting}
-     * @memberof NimServiceSpecAllOf
-     */
-    'requestRouting'?: RequestRouting | null;
     /**
      * 
      * @type {NimServiceSpecAllOfSecurity}
@@ -1704,92 +1790,6 @@ export interface RequestInfo {
      * @memberof RequestInfo
      */
     'afterUpdate': number;
-}
-/**
- * Load-aware routing for the serving endpoint: the endpoint picker sends each request to a replica chosen by its load and cache state. The settings can be set only when the workload is created. Requires cluster version 3.1.0 or later, with the inference endpoint controller enabled and an administrator-enabled Gateway on the cluster.
- * @export
- * @interface RequestRouting
- */
-export interface RequestRouting {
-    /**
-     * Turns load-aware routing on.
-     * @type {boolean}
-     * @memberof RequestRouting
-     */
-    'enabled'?: boolean | null;
-    /**
-     * 
-     * @type {RequestRoutingProfile}
-     * @memberof RequestRouting
-     */
-    'profile'?: RequestRoutingProfile | null;
-    /**
-     * 
-     * @type {RequestRoutingWeights}
-     * @memberof RequestRouting
-     */
-    'weights'?: RequestRoutingWeights | null;
-    /**
-     * 
-     * @type {RequestRoutingModelServer}
-     * @memberof RequestRouting
-     */
-    'modelServer'?: RequestRoutingModelServer | null;
-}
-/**
- * The engine that serves the model, so that load-aware routing reads its metrics. Requires enabled to be true.  Possible values: - `vllm`: vLLM, in a version that exports vllm:kv_cache_usage_perc. (Default) - `sglang`: SGLang, run with --enable-metrics. 
- * @export
- * @enum {string}
- */
-
-export const RequestRoutingModelServer = {
-    Vllm: 'vllm',
-    Sglang: 'sglang'
-} as const;
-
-export type RequestRoutingModelServer = typeof RequestRoutingModelServer[keyof typeof RequestRoutingModelServer];
-
-
-/**
- * How load-aware routing picks a replica for each request. Requires enabled to be true.  Possible values: - `balanced`: Balances replica load and reuse of cached prompts. Good default for chat and assistants. (Default) - `leastLoaded`: Sends each request to the least busy replica. For traffic with little prompt reuse. - `cacheAffinity`: Keeps requests that share a prompt beginning on the same replica, unless it is overloaded. For long system prompts, RAG and multi-turn chat. - `custom`: Set the weights yourself. For experts with measured traffic. 
- * @export
- * @enum {string}
- */
-
-export const RequestRoutingProfile = {
-    Balanced: 'balanced',
-    LeastLoaded: 'leastLoaded',
-    CacheAffinity: 'cacheAffinity',
-    Custom: 'custom'
-} as const;
-
-export type RequestRoutingProfile = typeof RequestRoutingProfile[keyof typeof RequestRoutingProfile];
-
-
-/**
- * The relative weight of each routing signal, used only with the custom profile. Only the ratios matter; 0 turns a signal off. At least one weight must be above 0.
- * @export
- * @interface RequestRoutingWeights
- */
-export interface RequestRoutingWeights {
-    /**
-     * Prefer replicas with fewer queued requests.
-     * @type {number}
-     * @memberof RequestRoutingWeights
-     */
-    'queue'?: number | null;
-    /**
-     * Prefer replicas with more free KV cache.
-     * @type {number}
-     * @memberof RequestRoutingWeights
-     */
-    'kvCache'?: number | null;
-    /**
-     * Prefer replicas that already hold the beginning of the prompt.
-     * @type {number}
-     * @memberof RequestRoutingWeights
-     */
-    'prefixCache'?: number | null;
 }
 /**
  * The lowest and highest update counts included in this bulk of updates. for example, it is possible that agent requester for afterUpdate=10 and received a bulk of four updates - 12, 13, 16, 18. in this case lowestUpdate=12, highestUpdate=18.
@@ -2226,10 +2226,10 @@ export interface WorkloadV2Configuration {
 export interface WorkloadV2ConfigurationInferenceRouting {
     /**
      * 
-     * @type {RequestRouting}
+     * @type {LoadAwareRouting}
      * @memberof WorkloadV2ConfigurationInferenceRouting
      */
-    'requestRouting'?: RequestRouting | null;
+    'loadAwareRouting'?: LoadAwareRouting | null;
 }
 /**
  * 

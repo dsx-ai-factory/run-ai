@@ -2157,7 +2157,7 @@ components:
           nullable: true
           type: boolean
       type: object
-    RequestRoutingProfile:
+    LoadAwareRoutingProfile:
       description: |
         How load-aware routing picks a replica for each request. Requires enabled to be true.
 
@@ -2173,7 +2173,7 @@ components:
       - custom
       nullable: true
       type: string
-    RequestRoutingWeights:
+    LoadAwareRoutingWeights:
       description: "The relative weight of each routing signal, used only with the\
         \ custom profile. Only the ratios matter; 0 turns a signal off. At least one\
         \ weight must be above 0."
@@ -2205,7 +2205,7 @@ components:
           nullable: true
           type: integer
       type: object
-    RequestRoutingModelServer:
+    LoadAwareRoutingModelServer:
       description: |
         The engine that serves the model, so that load-aware routing reads its metrics. Requires enabled to be true.
 
@@ -2217,7 +2217,7 @@ components:
       - sglang
       nullable: true
       type: string
-    RequestRouting:
+    LoadAwareRouting:
       description: "Load-aware routing for the serving endpoint: the endpoint picker\
         \ sends each request to a replica chosen by its load and cache state. The\
         \ settings can be set only when the workload is created. Requires cluster\
@@ -2239,11 +2239,11 @@ components:
           nullable: true
           type: boolean
         profile:
-          $ref: '#/components/schemas/RequestRoutingProfile'
+          $ref: '#/components/schemas/LoadAwareRoutingProfile'
         weights:
-          $ref: '#/components/schemas/RequestRoutingWeights'
+          $ref: '#/components/schemas/LoadAwareRoutingWeights'
         modelServer:
-          $ref: '#/components/schemas/RequestRoutingModelServer'
+          $ref: '#/components/schemas/LoadAwareRoutingModelServer'
       type: object
     WorkloadV2ConfigurationInferenceRouting:
       additionalProperties: false
@@ -2252,7 +2252,7 @@ components:
         public workload submissions. Workloads Manager resolves them into externalAccess.inference
         on the serving endpoint.
       example:
-        requestRouting:
+        loadAwareRouting:
           profile: balanced
           weights:
             kvCache: 60
@@ -2262,15 +2262,15 @@ components:
           modelServer: vllm
       nullable: true
       properties:
-        requestRouting:
-          $ref: '#/components/schemas/RequestRouting'
+        loadAwareRouting:
+          $ref: '#/components/schemas/LoadAwareRouting'
       type: object
     WorkloadV2Configuration:
       description: Specifies the features configuration to apply to a workload.
       example:
         mnnvl: mnnvl
         inferenceRouting:
-          requestRouting:
+          loadAwareRouting:
             profile: balanced
             weights:
               kvCache: 60
@@ -2630,7 +2630,7 @@ components:
         configuration:
           mnnvl: mnnvl
           inferenceRouting:
-            requestRouting:
+            loadAwareRouting:
               profile: balanced
               weights:
                 kvCache: 60
@@ -3048,7 +3048,7 @@ components:
           configuration:
             mnnvl: mnnvl
             inferenceRouting:
-              requestRouting:
+              loadAwareRouting:
                 profile: balanced
                 weights:
                   kvCache: 60
@@ -3635,7 +3635,7 @@ components:
         configuration:
           mnnvl: mnnvl
           inferenceRouting:
-            requestRouting:
+            loadAwareRouting:
               profile: balanced
               weights:
                 kvCache: 60
@@ -4011,7 +4011,7 @@ components:
           configuration:
             mnnvl: mnnvl
             inferenceRouting:
-              requestRouting:
+              loadAwareRouting:
                 profile: balanced
                 weights:
                   kvCache: 60
@@ -4496,7 +4496,7 @@ components:
             configuration:
               mnnvl: mnnvl
               inferenceRouting:
-                requestRouting:
+                loadAwareRouting:
                   profile: balanced
                   weights:
                     kvCache: 60
@@ -6600,6 +6600,8 @@ components:
             $ref: '#/components/schemas/ImagePullSecrets'
           labels:
             $ref: '#/components/schemas/Labels'
+          loadAwareRouting:
+            $ref: '#/components/schemas/LoadAwareRouting'
           modelStore:
             $ref: '#/components/schemas/NimServiceSpec_allOf_modelStore'
           multiNode:
@@ -6616,8 +6618,6 @@ components:
             $ref: '#/components/schemas/Probes'
           replicas:
             $ref: '#/components/schemas/NimServiceReplicas'
-          requestRouting:
-            $ref: '#/components/schemas/RequestRouting'
           security:
             $ref: '#/components/schemas/NimServiceSpec_allOf_security'
           servingPort:
@@ -6628,14 +6628,6 @@ components:
       example:
         image: python:3.8
         imagePullPolicy: Always
-        requestRouting:
-          profile: balanced
-          weights:
-            kvCache: 60
-            prefixCache: 14
-            queue: 8
-          enabled: false
-          modelServer: vllm
         servingPort:
           serviceType: ClusterIP
           port: 8000
@@ -6684,6 +6676,14 @@ components:
         - name: billing
           exclude: false
           value: my-billing-unit
+        loadAwareRouting:
+          profile: balanced
+          weights:
+            kvCache: 60
+            prefixCache: 14
+            queue: 8
+          enabled: false
+          modelServer: vllm
         priorityClass: null
         labels:
         - name: stage
@@ -6893,14 +6893,6 @@ components:
         spec:
           image: python:3.8
           imagePullPolicy: Always
-          requestRouting:
-            profile: balanced
-            weights:
-              kvCache: 60
-              prefixCache: 14
-              queue: 8
-            enabled: false
-            modelServer: vllm
           servingPort:
             serviceType: ClusterIP
             port: 8000
@@ -6949,6 +6941,14 @@ components:
           - name: billing
             exclude: false
             value: my-billing-unit
+          loadAwareRouting:
+            profile: balanced
+            weights:
+              kvCache: 60
+              prefixCache: 14
+              queue: 8
+            enabled: false
+            modelServer: vllm
           priorityClass: null
           labels:
           - name: stage
@@ -7166,7 +7166,7 @@ components:
           configuration:
             mnnvl: mnnvl
             inferenceRouting:
-              requestRouting:
+              loadAwareRouting:
                 profile: balanced
                 weights:
                   kvCache: 60
@@ -7513,14 +7513,6 @@ components:
         spec:
           image: python:3.8
           imagePullPolicy: Always
-          requestRouting:
-            profile: balanced
-            weights:
-              kvCache: 60
-              prefixCache: 14
-              queue: 8
-            enabled: false
-            modelServer: vllm
           servingPort:
             serviceType: ClusterIP
             port: 8000
@@ -7569,6 +7561,14 @@ components:
           - name: billing
             exclude: false
             value: my-billing-unit
+          loadAwareRouting:
+            profile: balanced
+            weights:
+              kvCache: 60
+              prefixCache: 14
+              queue: 8
+            enabled: false
+            modelServer: vllm
           priorityClass: null
           labels:
           - name: stage
@@ -7845,14 +7845,6 @@ components:
         spec:
           image: python:3.8
           imagePullPolicy: Always
-          requestRouting:
-            profile: balanced
-            weights:
-              kvCache: 60
-              prefixCache: 14
-              queue: 8
-            enabled: false
-            modelServer: vllm
           servingPort:
             serviceType: ClusterIP
             port: 8000
@@ -7901,6 +7893,14 @@ components:
           - name: billing
             exclude: false
             value: my-billing-unit
+          loadAwareRouting:
+            profile: balanced
+            weights:
+              kvCache: 60
+              prefixCache: 14
+              queue: 8
+            enabled: false
+            modelServer: vllm
           priorityClass: null
           labels:
           - name: stage

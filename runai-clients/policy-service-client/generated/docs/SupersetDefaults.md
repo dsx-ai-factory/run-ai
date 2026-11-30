@@ -9,10 +9,10 @@ Name | Type | Description | Notes
 **Leader** | Pointer to [**NullableDistributedInferenceLeaderWorkerDefaultsV2**](DistributedInferenceLeaderWorkerDefaultsV2.md) | Defines the pod specification for the leader. Must always be provided, regardless of the number of workers. | [optional] 
 **Worker** | Pointer to [**NullableDistributedInferenceLeaderWorkerDefaultsV2**](DistributedInferenceLeaderWorkerDefaultsV2.md) | Defines the pod specification for the workers. Required only if the number of workers is greater than 0. | [optional] 
 **Category** | Pointer to **NullableString** | Specify the workload category assigned to the workload. Categories are used to classify and monitor different types of workloads within the NVIDIA Run:ai platform. | [optional] 
+**LoadAwareRouting** | Pointer to [**NullableLoadAwareRouting**](LoadAwareRouting.md) |  | [optional] 
 **NodePools** | Pointer to **[]string** | A prioritized list of node pools for the scheduler to run the workload on. The scheduler will always try to use the first node pool before moving to the next one if the first is not available. | [optional] 
 **Preemptibility** | Pointer to [**NullablePreemptibility**](Preemptibility.md) |  | [optional] 
 **PriorityClass** | Pointer to **NullableString** | Specifies the priority class for the workload, which determines its scheduling behavior. Valid values are: very-low, low, medium-low, medium, medium-high, high, and very-high. Each workload type has a default priority. To view the default priority for each workload type, use the GET /workload-types endpoint. Once you change the priority from the default value defined for that workload type, the preemptibility field is not automatically updated. Make sure to set the desired preemptibility value. | [optional] 
-**RequestRouting** | Pointer to [**NullableRequestRouting**](RequestRouting.md) |  | [optional] 
 **RestartPolicy** | Pointer to **NullableString** |  | [optional] 
 **ServingPort** | Pointer to [**NullableSupersetServingPort**](SupersetServingPort.md) |  | [optional] 
 **StartupPolicy** | Pointer to [**NullableDistributedInferenceStartupPolicy**](DistributedInferenceStartupPolicy.md) |  | [optional] [default to DISTRIBUTEDINFERENCESTARTUPPOLICY_LEADER_CREATED]
@@ -250,6 +250,41 @@ HasCategory returns a boolean if a field has been set.
 `func (o *SupersetDefaults) UnsetCategory()`
 
 UnsetCategory ensures that no value is present for Category, not even an explicit nil
+### GetLoadAwareRouting
+
+`func (o *SupersetDefaults) GetLoadAwareRouting() LoadAwareRouting`
+
+GetLoadAwareRouting returns the LoadAwareRouting field if non-nil, zero value otherwise.
+
+### GetLoadAwareRoutingOk
+
+`func (o *SupersetDefaults) GetLoadAwareRoutingOk() (*LoadAwareRouting, bool)`
+
+GetLoadAwareRoutingOk returns a tuple with the LoadAwareRouting field if it's non-nil, zero value otherwise
+and a boolean to check if the value has been set.
+
+### SetLoadAwareRouting
+
+`func (o *SupersetDefaults) SetLoadAwareRouting(v LoadAwareRouting)`
+
+SetLoadAwareRouting sets LoadAwareRouting field to given value.
+
+### HasLoadAwareRouting
+
+`func (o *SupersetDefaults) HasLoadAwareRouting() bool`
+
+HasLoadAwareRouting returns a boolean if a field has been set.
+
+### SetLoadAwareRoutingNil
+
+`func (o *SupersetDefaults) SetLoadAwareRoutingNil(b bool)`
+
+ SetLoadAwareRoutingNil sets the value for LoadAwareRouting to be an explicit nil
+
+### UnsetLoadAwareRouting
+`func (o *SupersetDefaults) UnsetLoadAwareRouting()`
+
+UnsetLoadAwareRouting ensures that no value is present for LoadAwareRouting, not even an explicit nil
 ### GetNodePools
 
 `func (o *SupersetDefaults) GetNodePools() []string`
@@ -355,41 +390,6 @@ HasPriorityClass returns a boolean if a field has been set.
 `func (o *SupersetDefaults) UnsetPriorityClass()`
 
 UnsetPriorityClass ensures that no value is present for PriorityClass, not even an explicit nil
-### GetRequestRouting
-
-`func (o *SupersetDefaults) GetRequestRouting() RequestRouting`
-
-GetRequestRouting returns the RequestRouting field if non-nil, zero value otherwise.
-
-### GetRequestRoutingOk
-
-`func (o *SupersetDefaults) GetRequestRoutingOk() (*RequestRouting, bool)`
-
-GetRequestRoutingOk returns a tuple with the RequestRouting field if it's non-nil, zero value otherwise
-and a boolean to check if the value has been set.
-
-### SetRequestRouting
-
-`func (o *SupersetDefaults) SetRequestRouting(v RequestRouting)`
-
-SetRequestRouting sets RequestRouting field to given value.
-
-### HasRequestRouting
-
-`func (o *SupersetDefaults) HasRequestRouting() bool`
-
-HasRequestRouting returns a boolean if a field has been set.
-
-### SetRequestRoutingNil
-
-`func (o *SupersetDefaults) SetRequestRoutingNil(b bool)`
-
- SetRequestRoutingNil sets the value for RequestRouting to be an explicit nil
-
-### UnsetRequestRouting
-`func (o *SupersetDefaults) UnsetRequestRouting()`
-
-UnsetRequestRouting ensures that no value is present for RequestRouting, not even an explicit nil
 ### GetRestartPolicy
 
 `func (o *SupersetDefaults) GetRestartPolicy() string`

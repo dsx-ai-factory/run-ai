@@ -1,5 +1,0 @@
-allOf:
-  - $ref: "../../policy_rules/StringRulesCommon.yaml"
-  - $ref: "./RequestRoutingProfileOptions.yaml"
-nullable: true
-type: object

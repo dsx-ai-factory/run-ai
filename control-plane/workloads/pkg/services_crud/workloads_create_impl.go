@@ -185,6 +185,9 @@ func createWorkload(ctx context.Context, backendClient clients.TenantSettingsCli
 	if mutateErr != nil {
 		return mutateErr
 	}
+	if workloadType == string(api.WORKLOADTYPE_DISTRIBUTED_INFERENCE) {
+		applyLoadAwareRoutingDefaults(mutatedSpec)
+	}
 
 	// Even though the prepare for mutation is primarily needed for mutation function, we also need to call it before validateSpecAgainstPolicy.
 	// - Transforms itemized fields from policy format (with .instances and .attributes sections) to workload format (arrays)
@@ -254,7 +257,7 @@ func createWorkload(ctx context.Context, backendClient clients.TenantSettingsCli
 	}
 
 	if workloadType == string(api.WORKLOADTYPE_DISTRIBUTED_INFERENCE) {
-		if routingErr := resolveDinfRequestRouting(responseSpec); routingErr != nil {
+		if routingErr := resolveDinfLoadAwareRouting(responseSpec); routingErr != nil {
 			return routingErr
 		}
 	}

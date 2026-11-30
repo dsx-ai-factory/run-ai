@@ -31580,7 +31580,7 @@ components:
             if the number of workers is greater than 0.
           nullable: true
           type: object
-    RequestRoutingProfile:
+    LoadAwareRoutingProfile:
       description: |
         How load-aware routing picks a replica for each request. Requires enabled to be true.
 
@@ -31596,7 +31596,7 @@ components:
       - custom
       nullable: true
       type: string
-    RequestRoutingWeights:
+    LoadAwareRoutingWeights:
       description: "The relative weight of each routing signal, used only with the\
         \ custom profile. Only the ratios matter; 0 turns a signal off. At least one\
         \ weight must be above 0."
@@ -31628,7 +31628,7 @@ components:
           nullable: true
           type: integer
       type: object
-    RequestRoutingModelServer:
+    LoadAwareRoutingModelServer:
       description: |
         The engine that serves the model, so that load-aware routing reads its metrics. Requires enabled to be true.
 
@@ -31640,7 +31640,7 @@ components:
       - sglang
       nullable: true
       type: string
-    RequestRouting:
+    LoadAwareRouting:
       description: "Load-aware routing for the serving endpoint: the endpoint picker\
         \ sends each request to a replica chosen by its load and cache state. The\
         \ settings can be set only when the workload is created. Requires cluster\
@@ -31662,11 +31662,11 @@ components:
           nullable: true
           type: boolean
         profile:
-          $ref: '#/components/schemas/RequestRoutingProfile'
+          $ref: '#/components/schemas/LoadAwareRoutingProfile'
         weights:
-          $ref: '#/components/schemas/RequestRoutingWeights'
+          $ref: '#/components/schemas/LoadAwareRoutingWeights'
         modelServer:
-          $ref: '#/components/schemas/RequestRoutingModelServer'
+          $ref: '#/components/schemas/LoadAwareRoutingModelServer'
       type: object
     DistributedInferenceRestartPolicy:
       default: RecreateGroupOnPodRestart
@@ -31827,14 +31827,14 @@ components:
         properties:
           category:
             $ref: '#/components/schemas/Category'
+          loadAwareRouting:
+            $ref: '#/components/schemas/LoadAwareRouting'
           nodePools:
             $ref: '#/components/schemas/NodePools'
           preemptibility:
             $ref: '#/components/schemas/Preemptibility'
           priorityClass:
             $ref: '#/components/schemas/PriorityClass'
-          requestRouting:
-            $ref: '#/components/schemas/RequestRouting'
           restartPolicy:
             $ref: '#/components/schemas/DistributedInferenceRestartPolicy'
           servingPort:
@@ -33037,14 +33037,6 @@ components:
           initializationTimeoutSeconds: 1
           concurrencyHardLimit: 0
         maxReplicas: null
-        requestRouting:
-          profile: balanced
-          weights:
-            kvCache: 60
-            prefixCache: 14
-            queue: 8
-          enabled: false
-          modelServer: vllm
         servingPort:
           container: 7
           protocol: protocol
@@ -33450,6 +33442,14 @@ components:
             name: storage-instance-a
             readOnly: true
             exclude: false
+        loadAwareRouting:
+          profile: balanced
+          weights:
+            kvCache: 60
+            prefixCache: 14
+            queue: 8
+          enabled: false
+          modelServer: vllm
         ports:
         - container: 8080
           serviceType: LoadBalancer
@@ -35276,14 +35276,6 @@ components:
             initializationTimeoutSeconds: 1
             concurrencyHardLimit: 0
           maxReplicas: null
-          requestRouting:
-            profile: balanced
-            weights:
-              kvCache: 60
-              prefixCache: 14
-              queue: 8
-            enabled: false
-            modelServer: vllm
           servingPort:
             container: 7
             protocol: protocol
@@ -35689,6 +35681,14 @@ components:
               name: storage-instance-a
               readOnly: true
               exclude: false
+          loadAwareRouting:
+            profile: balanced
+            weights:
+              kvCache: 60
+              prefixCache: 14
+              queue: 8
+            enabled: false
+            modelServer: vllm
           ports:
           - container: 8080
             serviceType: LoadBalancer

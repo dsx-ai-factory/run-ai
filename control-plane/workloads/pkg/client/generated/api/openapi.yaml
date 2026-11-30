@@ -31337,7 +31337,7 @@ components:
             if the number of workers is greater than 0.
           nullable: true
           type: object
-    RequestRoutingProfile:
+    LoadAwareRoutingProfile:
       description: |
         How load-aware routing picks a replica for each request. Requires enabled to be true.
 
@@ -31353,7 +31353,7 @@ components:
       - custom
       nullable: true
       type: string
-    RequestRoutingWeights:
+    LoadAwareRoutingWeights:
       description: "The relative weight of each routing signal, used only with the\
         \ custom profile. Only the ratios matter; 0 turns a signal off. At least one\
         \ weight must be above 0."
@@ -31385,7 +31385,7 @@ components:
           nullable: true
           type: integer
       type: object
-    RequestRoutingModelServer:
+    LoadAwareRoutingModelServer:
       description: |
         The engine that serves the model, so that load-aware routing reads its metrics. Requires enabled to be true.
 
@@ -31397,7 +31397,7 @@ components:
       - sglang
       nullable: true
       type: string
-    RequestRouting:
+    LoadAwareRouting:
       description: "Load-aware routing for the serving endpoint: the endpoint picker\
         \ sends each request to a replica chosen by its load and cache state. The\
         \ settings can be set only when the workload is created. Requires cluster\
@@ -31419,11 +31419,11 @@ components:
           nullable: true
           type: boolean
         profile:
-          $ref: '#/components/schemas/RequestRoutingProfile'
+          $ref: '#/components/schemas/LoadAwareRoutingProfile'
         weights:
-          $ref: '#/components/schemas/RequestRoutingWeights'
+          $ref: '#/components/schemas/LoadAwareRoutingWeights'
         modelServer:
-          $ref: '#/components/schemas/RequestRoutingModelServer'
+          $ref: '#/components/schemas/LoadAwareRoutingModelServer'
       type: object
     DistributedInferenceRestartPolicy:
       default: RecreateGroupOnPodRestart
@@ -31584,14 +31584,14 @@ components:
         properties:
           category:
             $ref: '#/components/schemas/Category'
+          loadAwareRouting:
+            $ref: '#/components/schemas/LoadAwareRouting'
           nodePools:
             $ref: '#/components/schemas/NodePools'
           preemptibility:
             $ref: '#/components/schemas/Preemptibility'
           priorityClass:
             $ref: '#/components/schemas/PriorityClass'
-          requestRouting:
-            $ref: '#/components/schemas/RequestRouting'
           restartPolicy:
             $ref: '#/components/schemas/DistributedInferenceRestartPolicy'
           servingPort:
@@ -32456,14 +32456,6 @@ components:
           initializationTimeoutSeconds: 1
           concurrencyHardLimit: 0
         maxReplicas: null
-        requestRouting:
-          profile: balanced
-          weights:
-            kvCache: 60
-            prefixCache: 14
-            queue: 8
-          enabled: false
-          modelServer: vllm
         servingPort:
           container: 7
           protocol: protocol
@@ -32869,6 +32861,14 @@ components:
             name: storage-instance-a
             readOnly: true
             exclude: false
+        loadAwareRouting:
+          profile: balanced
+          weights:
+            kvCache: 60
+            prefixCache: 14
+            queue: 8
+          enabled: false
+          modelServer: vllm
         ports:
         - container: 8080
           serviceType: LoadBalancer
@@ -35680,14 +35680,6 @@ components:
             initializationTimeoutSeconds: 1
             concurrencyHardLimit: 0
           maxReplicas: null
-          requestRouting:
-            profile: balanced
-            weights:
-              kvCache: 60
-              prefixCache: 14
-              queue: 8
-            enabled: false
-            modelServer: vllm
           servingPort:
             container: 7
             protocol: protocol
@@ -36093,6 +36085,14 @@ components:
               name: storage-instance-a
               readOnly: true
               exclude: false
+          loadAwareRouting:
+            profile: balanced
+            weights:
+              kvCache: 60
+              prefixCache: 14
+              queue: 8
+            enabled: false
+            modelServer: vllm
           ports:
           - container: 8080
             serviceType: LoadBalancer
@@ -37648,14 +37648,6 @@ components:
               initializationTimeoutSeconds: 1
               concurrencyHardLimit: 0
             maxReplicas: null
-            requestRouting:
-              profile: balanced
-              weights:
-                kvCache: 60
-                prefixCache: 14
-                queue: 8
-              enabled: false
-              modelServer: vllm
             servingPort:
               container: 7
               protocol: protocol
@@ -38061,6 +38053,14 @@ components:
                 name: storage-instance-a
                 readOnly: true
                 exclude: false
+            loadAwareRouting:
+              profile: balanced
+              weights:
+                kvCache: 60
+                prefixCache: 14
+                queue: 8
+              enabled: false
+              modelServer: vllm
             ports:
             - container: 8080
               serviceType: LoadBalancer
@@ -39627,14 +39627,6 @@ components:
                 initializationTimeoutSeconds: 1
                 concurrencyHardLimit: 0
               maxReplicas: null
-              requestRouting:
-                profile: balanced
-                weights:
-                  kvCache: 60
-                  prefixCache: 14
-                  queue: 8
-                enabled: false
-                modelServer: vllm
               servingPort:
                 container: 7
                 protocol: protocol
@@ -40040,6 +40032,14 @@ components:
                   name: storage-instance-a
                   readOnly: true
                   exclude: false
+              loadAwareRouting:
+                profile: balanced
+                weights:
+                  kvCache: 60
+                  prefixCache: 14
+                  queue: 8
+                enabled: false
+                modelServer: vllm
               ports:
               - container: 8080
                 serviceType: LoadBalancer
@@ -41593,14 +41593,6 @@ components:
                 initializationTimeoutSeconds: 1
                 concurrencyHardLimit: 0
               maxReplicas: null
-              requestRouting:
-                profile: balanced
-                weights:
-                  kvCache: 60
-                  prefixCache: 14
-                  queue: 8
-                enabled: false
-                modelServer: vllm
               servingPort:
                 container: 7
                 protocol: protocol
@@ -42006,6 +41998,14 @@ components:
                   name: storage-instance-a
                   readOnly: true
                   exclude: false
+              loadAwareRouting:
+                profile: balanced
+                weights:
+                  kvCache: 60
+                  prefixCache: 14
+                  queue: 8
+                enabled: false
+                modelServer: vllm
               ports:
               - container: 8080
                 serviceType: LoadBalancer
@@ -50101,14 +50101,6 @@ components:
         preemptibility: preemptible
         startupPolicy: LeaderCreated
         leader: "{}"
-        requestRouting:
-          profile: balanced
-          weights:
-            kvCache: 60
-            prefixCache: 14
-            queue: 8
-          enabled: false
-          modelServer: vllm
         servingPort:
           protocol: http
           port: 8080
@@ -50126,6 +50118,14 @@ components:
         - my-node-pool-a
         - my-node-pool-b
         category: null
+        loadAwareRouting:
+          profile: balanced
+          weights:
+            kvCache: 60
+            prefixCache: 14
+            queue: 8
+          enabled: false
+          modelServer: vllm
         priorityClass: null
         worker: "{}"
         restartPolicy: RecreateGroupOnPodRestart
@@ -50164,14 +50164,6 @@ components:
           preemptibility: preemptible
           startupPolicy: LeaderCreated
           leader: "{}"
-          requestRouting:
-            profile: balanced
-            weights:
-              kvCache: 60
-              prefixCache: 14
-              queue: 8
-            enabled: false
-            modelServer: vllm
           servingPort:
             protocol: http
             port: 8080
@@ -50189,6 +50181,14 @@ components:
           - my-node-pool-a
           - my-node-pool-b
           category: null
+          loadAwareRouting:
+            profile: balanced
+            weights:
+              kvCache: 60
+              prefixCache: 14
+              queue: 8
+            enabled: false
+            modelServer: vllm
           priorityClass: null
           worker: "{}"
           restartPolicy: RecreateGroupOnPodRestart
@@ -50213,14 +50213,6 @@ components:
           preemptibility: preemptible
           startupPolicy: LeaderCreated
           leader: "{}"
-          requestRouting:
-            profile: balanced
-            weights:
-              kvCache: 60
-              prefixCache: 14
-              queue: 8
-            enabled: false
-            modelServer: vllm
           servingPort:
             protocol: http
             port: 8080
@@ -50238,6 +50230,14 @@ components:
           - my-node-pool-a
           - my-node-pool-b
           category: null
+          loadAwareRouting:
+            profile: balanced
+            weights:
+              kvCache: 60
+              prefixCache: 14
+              queue: 8
+            enabled: false
+            modelServer: vllm
           priorityClass: null
           worker: "{}"
           restartPolicy: RecreateGroupOnPodRestart
@@ -75717,14 +75717,6 @@ components:
             initializationTimeoutSeconds: 1
             concurrencyHardLimit: 0
           maxReplicas: null
-          requestRouting:
-            profile: balanced
-            weights:
-              kvCache: 60
-              prefixCache: 14
-              queue: 8
-            enabled: false
-            modelServer: vllm
           servingPort:
             container: 7
             protocol: protocol
@@ -76130,6 +76122,14 @@ components:
               name: storage-instance-a
               readOnly: true
               exclude: false
+          loadAwareRouting:
+            profile: balanced
+            weights:
+              kvCache: 60
+              prefixCache: 14
+              queue: 8
+            enabled: false
+            modelServer: vllm
           ports:
           - container: 8080
             serviceType: LoadBalancer
@@ -77653,14 +77653,6 @@ components:
             initializationTimeoutSeconds: 1
             concurrencyHardLimit: 0
           maxReplicas: null
-          requestRouting:
-            profile: balanced
-            weights:
-              kvCache: 60
-              prefixCache: 14
-              queue: 8
-            enabled: false
-            modelServer: vllm
           servingPort:
             container: 7
             protocol: protocol
@@ -78066,6 +78058,14 @@ components:
               name: storage-instance-a
               readOnly: true
               exclude: false
+          loadAwareRouting:
+            profile: balanced
+            weights:
+              kvCache: 60
+              prefixCache: 14
+              queue: 8
+            enabled: false
+            modelServer: vllm
           ports:
           - container: 8080
             serviceType: LoadBalancer
@@ -79634,14 +79634,6 @@ components:
               initializationTimeoutSeconds: 1
               concurrencyHardLimit: 0
             maxReplicas: null
-            requestRouting:
-              profile: balanced
-              weights:
-                kvCache: 60
-                prefixCache: 14
-                queue: 8
-              enabled: false
-              modelServer: vllm
             servingPort:
               container: 7
               protocol: protocol
@@ -80047,6 +80039,14 @@ components:
                 name: storage-instance-a
                 readOnly: true
                 exclude: false
+            loadAwareRouting:
+              profile: balanced
+              weights:
+                kvCache: 60
+                prefixCache: 14
+                queue: 8
+              enabled: false
+              modelServer: vllm
             ports:
             - container: 8080
               serviceType: LoadBalancer
@@ -81570,14 +81570,6 @@ components:
               initializationTimeoutSeconds: 1
               concurrencyHardLimit: 0
             maxReplicas: null
-            requestRouting:
-              profile: balanced
-              weights:
-                kvCache: 60
-                prefixCache: 14
-                queue: 8
-              enabled: false
-              modelServer: vllm
             servingPort:
               container: 7
               protocol: protocol
@@ -81983,6 +81975,14 @@ components:
                 name: storage-instance-a
                 readOnly: true
                 exclude: false
+            loadAwareRouting:
+              profile: balanced
+              weights:
+                kvCache: 60
+                prefixCache: 14
+                queue: 8
+              enabled: false
+              modelServer: vllm
             ports:
             - container: 8080
               serviceType: LoadBalancer
@@ -83530,14 +83530,6 @@ components:
               initializationTimeoutSeconds: 1
               concurrencyHardLimit: 0
             maxReplicas: null
-            requestRouting:
-              profile: balanced
-              weights:
-                kvCache: 60
-                prefixCache: 14
-                queue: 8
-              enabled: false
-              modelServer: vllm
             servingPort:
               container: 7
               protocol: protocol
@@ -83943,6 +83935,14 @@ components:
                 name: storage-instance-a
                 readOnly: true
                 exclude: false
+            loadAwareRouting:
+              profile: balanced
+              weights:
+                kvCache: 60
+                prefixCache: 14
+                queue: 8
+              enabled: false
+              modelServer: vllm
             ports:
             - container: 8080
               serviceType: LoadBalancer
@@ -85466,14 +85466,6 @@ components:
               initializationTimeoutSeconds: 1
               concurrencyHardLimit: 0
             maxReplicas: null
-            requestRouting:
-              profile: balanced
-              weights:
-                kvCache: 60
-                prefixCache: 14
-                queue: 8
-              enabled: false
-              modelServer: vllm
             servingPort:
               container: 7
               protocol: protocol
@@ -85879,6 +85871,14 @@ components:
                 name: storage-instance-a
                 readOnly: true
                 exclude: false
+            loadAwareRouting:
+              profile: balanced
+              weights:
+                kvCache: 60
+                prefixCache: 14
+                queue: 8
+              enabled: false
+              modelServer: vllm
             ports:
             - container: 8080
               serviceType: LoadBalancer
@@ -142537,14 +142537,6 @@ components:
         preemptibility: preemptible
         startupPolicy: LeaderCreated
         leader: "{}"
-        requestRouting:
-          profile: balanced
-          weights:
-            kvCache: 60
-            prefixCache: 14
-            queue: 8
-          enabled: false
-          modelServer: vllm
         servingPort:
           protocol: http
           port: 8080
@@ -142562,6 +142554,14 @@ components:
         - my-node-pool-a
         - my-node-pool-b
         category: null
+        loadAwareRouting:
+          profile: balanced
+          weights:
+            kvCache: 60
+            prefixCache: 14
+            queue: 8
+          enabled: false
+          modelServer: vllm
         priorityClass: null
         worker: "{}"
         restartPolicy: RecreateGroupOnPodRestart
@@ -142602,14 +142602,6 @@ components:
           preemptibility: preemptible
           startupPolicy: LeaderCreated
           leader: "{}"
-          requestRouting:
-            profile: balanced
-            weights:
-              kvCache: 60
-              prefixCache: 14
-              queue: 8
-            enabled: false
-            modelServer: vllm
           servingPort:
             protocol: http
             port: 8080
@@ -142627,6 +142619,14 @@ components:
           - my-node-pool-a
           - my-node-pool-b
           category: null
+          loadAwareRouting:
+            profile: balanced
+            weights:
+              kvCache: 60
+              prefixCache: 14
+              queue: 8
+            enabled: false
+            modelServer: vllm
           priorityClass: null
           worker: "{}"
           restartPolicy: RecreateGroupOnPodRestart
@@ -142635,14 +142635,6 @@ components:
           preemptibility: preemptible
           startupPolicy: LeaderCreated
           leader: "{}"
-          requestRouting:
-            profile: balanced
-            weights:
-              kvCache: 60
-              prefixCache: 14
-              queue: 8
-            enabled: false
-            modelServer: vllm
           servingPort:
             protocol: http
             port: 8080
@@ -142660,6 +142652,14 @@ components:
           - my-node-pool-a
           - my-node-pool-b
           category: null
+          loadAwareRouting:
+            profile: balanced
+            weights:
+              kvCache: 60
+              prefixCache: 14
+              queue: 8
+            enabled: false
+            modelServer: vllm
           priorityClass: null
           worker: "{}"
           restartPolicy: RecreateGroupOnPodRestart
@@ -142697,14 +142697,6 @@ components:
           preemptibility: preemptible
           startupPolicy: LeaderCreated
           leader: "{}"
-          requestRouting:
-            profile: balanced
-            weights:
-              kvCache: 60
-              prefixCache: 14
-              queue: 8
-            enabled: false
-            modelServer: vllm
           servingPort:
             protocol: http
             port: 8080
@@ -142722,6 +142714,14 @@ components:
           - my-node-pool-a
           - my-node-pool-b
           category: null
+          loadAwareRouting:
+            profile: balanced
+            weights:
+              kvCache: 60
+              prefixCache: 14
+              queue: 8
+            enabled: false
+            modelServer: vllm
           priorityClass: null
           worker: "{}"
           restartPolicy: RecreateGroupOnPodRestart
@@ -142730,14 +142730,6 @@ components:
           preemptibility: preemptible
           startupPolicy: LeaderCreated
           leader: "{}"
-          requestRouting:
-            profile: balanced
-            weights:
-              kvCache: 60
-              prefixCache: 14
-              queue: 8
-            enabled: false
-            modelServer: vllm
           servingPort:
             protocol: http
             port: 8080
@@ -142755,6 +142747,14 @@ components:
           - my-node-pool-a
           - my-node-pool-b
           category: null
+          loadAwareRouting:
+            profile: balanced
+            weights:
+              kvCache: 60
+              prefixCache: 14
+              queue: 8
+            enabled: false
+            modelServer: vllm
           priorityClass: null
           worker: "{}"
           restartPolicy: RecreateGroupOnPodRestart
@@ -142790,14 +142790,6 @@ components:
             preemptibility: preemptible
             startupPolicy: LeaderCreated
             leader: "{}"
-            requestRouting:
-              profile: balanced
-              weights:
-                kvCache: 60
-                prefixCache: 14
-                queue: 8
-              enabled: false
-              modelServer: vllm
             servingPort:
               protocol: http
               port: 8080
@@ -142815,6 +142807,14 @@ components:
             - my-node-pool-a
             - my-node-pool-b
             category: null
+            loadAwareRouting:
+              profile: balanced
+              weights:
+                kvCache: 60
+                prefixCache: 14
+                queue: 8
+              enabled: false
+              modelServer: vllm
             priorityClass: null
             worker: "{}"
             restartPolicy: RecreateGroupOnPodRestart
@@ -142823,14 +142823,6 @@ components:
             preemptibility: preemptible
             startupPolicy: LeaderCreated
             leader: "{}"
-            requestRouting:
-              profile: balanced
-              weights:
-                kvCache: 60
-                prefixCache: 14
-                queue: 8
-              enabled: false
-              modelServer: vllm
             servingPort:
               protocol: http
               port: 8080
@@ -142848,6 +142840,14 @@ components:
             - my-node-pool-a
             - my-node-pool-b
             category: null
+            loadAwareRouting:
+              profile: balanced
+              weights:
+                kvCache: 60
+                prefixCache: 14
+                queue: 8
+              enabled: false
+              modelServer: vllm
             priorityClass: null
             worker: "{}"
             restartPolicy: RecreateGroupOnPodRestart
@@ -142880,14 +142880,6 @@ components:
             preemptibility: preemptible
             startupPolicy: LeaderCreated
             leader: "{}"
-            requestRouting:
-              profile: balanced
-              weights:
-                kvCache: 60
-                prefixCache: 14
-                queue: 8
-              enabled: false
-              modelServer: vllm
             servingPort:
               protocol: http
               port: 8080
@@ -142905,6 +142897,14 @@ components:
             - my-node-pool-a
             - my-node-pool-b
             category: null
+            loadAwareRouting:
+              profile: balanced
+              weights:
+                kvCache: 60
+                prefixCache: 14
+                queue: 8
+              enabled: false
+              modelServer: vllm
             priorityClass: null
             worker: "{}"
             restartPolicy: RecreateGroupOnPodRestart
@@ -142913,14 +142913,6 @@ components:
             preemptibility: preemptible
             startupPolicy: LeaderCreated
             leader: "{}"
-            requestRouting:
-              profile: balanced
-              weights:
-                kvCache: 60
-                prefixCache: 14
-                queue: 8
-              enabled: false
-              modelServer: vllm
             servingPort:
               protocol: http
               port: 8080
@@ -142938,6 +142930,14 @@ components:
             - my-node-pool-a
             - my-node-pool-b
             category: null
+            loadAwareRouting:
+              profile: balanced
+              weights:
+                kvCache: 60
+                prefixCache: 14
+                queue: 8
+              enabled: false
+              modelServer: vllm
             priorityClass: null
             worker: "{}"
             restartPolicy: RecreateGroupOnPodRestart
@@ -142970,14 +142970,6 @@ components:
           preemptibility: preemptible
           startupPolicy: LeaderCreated
           leader: "{}"
-          requestRouting:
-            profile: balanced
-            weights:
-              kvCache: 60
-              prefixCache: 14
-              queue: 8
-            enabled: false
-            modelServer: vllm
           servingPort:
             protocol: http
             port: 8080
@@ -142995,6 +142987,14 @@ components:
           - my-node-pool-a
           - my-node-pool-b
           category: null
+          loadAwareRouting:
+            profile: balanced
+            weights:
+              kvCache: 60
+              prefixCache: 14
+              queue: 8
+            enabled: false
+            modelServer: vllm
           priorityClass: null
           worker: "{}"
           restartPolicy: RecreateGroupOnPodRestart
@@ -143014,14 +143014,6 @@ components:
           preemptibility: preemptible
           startupPolicy: LeaderCreated
           leader: "{}"
-          requestRouting:
-            profile: balanced
-            weights:
-              kvCache: 60
-              prefixCache: 14
-              queue: 8
-            enabled: false
-            modelServer: vllm
           servingPort:
             protocol: http
             port: 8080
@@ -143039,6 +143031,14 @@ components:
           - my-node-pool-a
           - my-node-pool-b
           category: null
+          loadAwareRouting:
+            profile: balanced
+            weights:
+              kvCache: 60
+              prefixCache: 14
+              queue: 8
+            enabled: false
+            modelServer: vllm
           priorityClass: null
           worker: "{}"
           restartPolicy: RecreateGroupOnPodRestart
@@ -143062,14 +143062,6 @@ components:
           preemptibility: preemptible
           startupPolicy: LeaderCreated
           leader: "{}"
-          requestRouting:
-            profile: balanced
-            weights:
-              kvCache: 60
-              prefixCache: 14
-              queue: 8
-            enabled: false
-            modelServer: vllm
           servingPort:
             protocol: http
             port: 8080
@@ -143087,6 +143079,14 @@ components:
           - my-node-pool-a
           - my-node-pool-b
           category: null
+          loadAwareRouting:
+            profile: balanced
+            weights:
+              kvCache: 60
+              prefixCache: 14
+              queue: 8
+            enabled: false
+            modelServer: vllm
           priorityClass: null
           worker: "{}"
           restartPolicy: RecreateGroupOnPodRestart
@@ -143601,14 +143601,14 @@ components:
         properties:
           category:
             $ref: '#/components/schemas/Category'
+          loadAwareRouting:
+            $ref: '#/components/schemas/LoadAwareRouting'
           nodePools:
             $ref: '#/components/schemas/NodePools'
           preemptibility:
             $ref: '#/components/schemas/Preemptibility'
           priorityClass:
             $ref: '#/components/schemas/PriorityClass'
-          requestRouting:
-            $ref: '#/components/schemas/RequestRouting'
           restartPolicy:
             $ref: '#/components/schemas/DistributedInferenceRestartPolicy'
           servingPort:
@@ -144681,6 +144681,46 @@ components:
             if the number of workers is greater than 0.
           nullable: true
           type: object
+    LoadAwareRoutingProfileOptions:
+      nullable: true
+      properties:
+        options:
+          items:
+            $ref: '#/components/schemas/LoadAwareRoutingProfileOptions_options_inner'
+          nullable: true
+          type: array
+      type: object
+    LoadAwareRoutingProfileRules:
+      allOf:
+      - $ref: '#/components/schemas/StringRulesCommon'
+      - $ref: '#/components/schemas/LoadAwareRoutingProfileOptions'
+      nullable: true
+      type: object
+    LoadAwareRoutingModelServerOptions:
+      nullable: true
+      properties:
+        options:
+          items:
+            $ref: '#/components/schemas/LoadAwareRoutingModelServerOptions_options_inner'
+          nullable: true
+          type: array
+      type: object
+    LoadAwareRoutingModelServerRules:
+      allOf:
+      - $ref: '#/components/schemas/StringRulesCommon'
+      - $ref: '#/components/schemas/LoadAwareRoutingModelServerOptions'
+      nullable: true
+      type: object
+    LoadAwareRoutingRules:
+      nullable: true
+      properties:
+        enabled:
+          $ref: '#/components/schemas/BooleanRules'
+        profile:
+          $ref: '#/components/schemas/LoadAwareRoutingProfileRules'
+        modelServer:
+          $ref: '#/components/schemas/LoadAwareRoutingModelServerRules'
+      type: object
     PreemptibilityOptions:
       nullable: true
       properties:
@@ -144697,46 +144737,6 @@ components:
       - $ref: '#/components/schemas/StringRulesCommon'
       - $ref: '#/components/schemas/PreemptibilityOptions'
       nullable: true
-      type: object
-    RequestRoutingProfileOptions:
-      nullable: true
-      properties:
-        options:
-          items:
-            $ref: '#/components/schemas/RequestRoutingProfileOptions_options_inner'
-          nullable: true
-          type: array
-      type: object
-    RequestRoutingProfileRules:
-      allOf:
-      - $ref: '#/components/schemas/StringRulesCommon'
-      - $ref: '#/components/schemas/RequestRoutingProfileOptions'
-      nullable: true
-      type: object
-    RequestRoutingModelServerOptions:
-      nullable: true
-      properties:
-        options:
-          items:
-            $ref: '#/components/schemas/RequestRoutingModelServerOptions_options_inner'
-          nullable: true
-          type: array
-      type: object
-    RequestRoutingModelServerRules:
-      allOf:
-      - $ref: '#/components/schemas/StringRulesCommon'
-      - $ref: '#/components/schemas/RequestRoutingModelServerOptions'
-      nullable: true
-      type: object
-    RequestRoutingRules:
-      nullable: true
-      properties:
-        enabled:
-          $ref: '#/components/schemas/BooleanRules'
-        profile:
-          $ref: '#/components/schemas/RequestRoutingProfileRules'
-        modelServer:
-          $ref: '#/components/schemas/RequestRoutingModelServerRules'
       type: object
     DistributedInferenceRestartPolicyOptions:
       nullable: true
@@ -144822,14 +144822,14 @@ components:
         properties:
           category:
             $ref: '#/components/schemas/StringRules'
+          loadAwareRouting:
+            $ref: '#/components/schemas/LoadAwareRoutingRules'
           nodePools:
             $ref: '#/components/schemas/ArrayRules'
           preemptibility:
             $ref: '#/components/schemas/PreemptibilityRules'
           priorityClass:
             $ref: '#/components/schemas/StringRules'
-          requestRouting:
-            $ref: '#/components/schemas/RequestRoutingRules'
           restartPolicy:
             $ref: '#/components/schemas/DistributedInferenceRestartPolicyRules'
           servingPort:
@@ -155783,32 +155783,32 @@ components:
         secretVolume:
           $ref: '#/components/schemas/SecretsRules'
       type: object
+    LoadAwareRoutingProfileOptions_options_inner:
+      properties:
+        value:
+          $ref: '#/components/schemas/LoadAwareRoutingProfile'
+        displayed:
+          description: Textual description of the value
+          nullable: true
+          pattern: .*
+          type: string
+      required:
+      - value
+    LoadAwareRoutingModelServerOptions_options_inner:
+      properties:
+        value:
+          $ref: '#/components/schemas/LoadAwareRoutingModelServer'
+        displayed:
+          description: Textual description of the value
+          nullable: true
+          pattern: .*
+          type: string
+      required:
+      - value
     PreemptibilityOptions_options_inner:
       properties:
         value:
           $ref: '#/components/schemas/Preemptibility'
-        displayed:
-          description: Textual description of the value
-          nullable: true
-          pattern: .*
-          type: string
-      required:
-      - value
-    RequestRoutingProfileOptions_options_inner:
-      properties:
-        value:
-          $ref: '#/components/schemas/RequestRoutingProfile'
-        displayed:
-          description: Textual description of the value
-          nullable: true
-          pattern: .*
-          type: string
-      required:
-      - value
-    RequestRoutingModelServerOptions_options_inner:
-      properties:
-        value:
-          $ref: '#/components/schemas/RequestRoutingModelServer'
         displayed:
           description: Textual description of the value
           nullable: true

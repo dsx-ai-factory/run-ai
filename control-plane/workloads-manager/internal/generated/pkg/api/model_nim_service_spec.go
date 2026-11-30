@@ -78,6 +78,11 @@ type NimServiceSpec struct {
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
 
 	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
+	//LoadAwareRouting *LoadAwareRouting `json:"loadAwareRouting,omitempty"`
+	LoadAwareRouting *LoadAwareRouting `json:"loadAwareRouting,omitempty" gorm:"serializer:json; type:jsonb;"`
+	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
+
+	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
 	//ModelStore *NimServiceSpecAllOfModelStore `json:"modelStore,omitempty"`
 	ModelStore *NimServiceSpecAllOfModelStore `json:"modelStore,omitempty" gorm:"serializer:json; type:jsonb;"`
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
@@ -119,11 +124,6 @@ type NimServiceSpec struct {
 	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
 	//Replicas *int32 `json:"replicas,omitempty"`
 	Replicas *int32 `json:"replicas,omitempty" gorm:""`
-	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
-
-	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
-	//RequestRouting *RequestRouting `json:"requestRouting,omitempty"`
-	RequestRouting *RequestRouting `json:"requestRouting,omitempty" gorm:"serializer:json; type:jsonb;"`
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
 
 	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
@@ -183,6 +183,11 @@ func AssertNimServiceSpecRequired(obj NimServiceSpec) error {
 			}
 		}
 	}
+	if obj.LoadAwareRouting != nil {
+		if err := AssertLoadAwareRoutingRequired(*obj.LoadAwareRouting); err != nil {
+			return err
+		}
+	}
 	if obj.ModelStore != nil {
 		if err := AssertNimServiceSpecAllOfModelStoreRequired(*obj.ModelStore); err != nil {
 			return err
@@ -195,11 +200,6 @@ func AssertNimServiceSpecRequired(obj NimServiceSpec) error {
 	}
 	if obj.Probes != nil {
 		if err := AssertProbesRequired(*obj.Probes); err != nil {
-			return err
-		}
-	}
-	if obj.RequestRouting != nil {
-		if err := AssertRequestRoutingRequired(*obj.RequestRouting); err != nil {
 			return err
 		}
 	}
@@ -343,6 +343,16 @@ func AssertNimServiceSpecConstraints(obj NimServiceSpec) error {
 	//////////////////////// RUNAI START (2.1) //////////////////////////
 
 	//////////////////////// RUNAI END //////////////////////////
+	if obj.LoadAwareRouting != nil {
+		if err := AssertLoadAwareRoutingConstraints(*obj.LoadAwareRouting); err != nil {
+			return err
+		}
+	}
+	//////////////////////// RUNAI START (18.2) //////////////////////////
+	//////////////////////// RUNAI END //////////////////////////
+	//////////////////////// RUNAI START (2.1) //////////////////////////
+
+	//////////////////////// RUNAI END //////////////////////////
 	if obj.ModelStore != nil {
 		if err := AssertNimServiceSpecAllOfModelStoreConstraints(*obj.ModelStore); err != nil {
 			return err
@@ -414,16 +424,6 @@ func AssertNimServiceSpecConstraints(obj NimServiceSpec) error {
 	//////////////////////// RUNAI START (2.1) //////////////////////////
 
 	//////////////////////// RUNAI END //////////////////////////
-	//////////////////////// RUNAI START (18.2) //////////////////////////
-	//////////////////////// RUNAI END //////////////////////////
-	//////////////////////// RUNAI START (2.1) //////////////////////////
-
-	//////////////////////// RUNAI END //////////////////////////
-	if obj.RequestRouting != nil {
-		if err := AssertRequestRoutingConstraints(*obj.RequestRouting); err != nil {
-			return err
-		}
-	}
 	//////////////////////// RUNAI START (18.2) //////////////////////////
 	//////////////////////// RUNAI END //////////////////////////
 	//////////////////////// RUNAI START (2.1) //////////////////////////

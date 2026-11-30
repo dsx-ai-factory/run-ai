@@ -8587,7 +8587,7 @@ components:
             - $ref: '#/components/schemas/DistributedInferenceLeaderWorkerSpec'
           nullable: true
           type: object
-    RequestRoutingProfile:
+    LoadAwareRoutingProfile:
       type: string
       enum:
         - balanced
@@ -8603,7 +8603,7 @@ components:
         - `cacheAffinity`: Keeps requests that share a prompt beginning on the same replica, unless it is overloaded. For long system prompts, RAG and multi-turn chat.
         - `custom`: Set the weights yourself. For experts with measured traffic.
       nullable: true
-    RequestRoutingWeights:
+    LoadAwareRoutingWeights:
       description: The relative weight of each routing signal, used only with the custom profile. Only the ratios matter; 0 turns a signal off. At least one weight must be above 0.
       type: object
       nullable: true
@@ -8629,7 +8629,7 @@ components:
           minimum: 0
           maximum: 100
           nullable: true
-    RequestRoutingModelServer:
+    LoadAwareRoutingModelServer:
       type: string
       enum:
         - vllm
@@ -8641,7 +8641,7 @@ components:
         - `vllm`: vLLM, in a version that exports vllm:kv_cache_usage_perc. (Default)
         - `sglang`: SGLang, run with --enable-metrics.
       nullable: true
-    RequestRouting:
+    LoadAwareRouting:
       description: 'Load-aware routing for the serving endpoint: the endpoint picker sends each request to a replica chosen by its load and cache state. The settings can be set only when the workload is created. Requires cluster version 3.1.0 or later, with the inference endpoint controller enabled and an administrator-enabled Gateway on the cluster.'
       type: object
       nullable: true
@@ -8652,11 +8652,11 @@ components:
           default: false
           nullable: true
         profile:
-          $ref: '#/components/schemas/RequestRoutingProfile'
+          $ref: '#/components/schemas/LoadAwareRoutingProfile'
         weights:
-          $ref: '#/components/schemas/RequestRoutingWeights'
+          $ref: '#/components/schemas/LoadAwareRoutingWeights'
         modelServer:
-          $ref: '#/components/schemas/RequestRoutingModelServer'
+          $ref: '#/components/schemas/LoadAwareRoutingModelServer'
     DistributedInferenceRestartPolicy:
       description: |
         Determines the behavior when a pod fails.
@@ -8791,14 +8791,14 @@ components:
           properties:
             category:
               $ref: '#/components/schemas/Category'
+            loadAwareRouting:
+              $ref: '#/components/schemas/LoadAwareRouting'
             nodePools:
               $ref: '#/components/schemas/NodePools'
             preemptibility:
               $ref: '#/components/schemas/Preemptibility'
             priorityClass:
               $ref: '#/components/schemas/PriorityClass'
-            requestRouting:
-              $ref: '#/components/schemas/RequestRouting'
             restartPolicy:
               $ref: '#/components/schemas/DistributedInferenceRestartPolicy'
             servingPort:

@@ -13,6 +13,7 @@ Name | Type | Description | Notes
 **ImagePullPolicy** | Pointer to [**NullableImagePullPolicy**](ImagePullPolicy.md) |  | [optional] 
 **ImagePullSecrets** | Pointer to [**[]ImagePullSecret**](ImagePullSecret.md) | A list of references to Kubernetes secrets in the same namespace used for pulling container images. | [optional] 
 **Labels** | Pointer to [**[]Label**](Label.md) | Set of labels to populate into the container running the workload. | [optional] 
+**LoadAwareRouting** | Pointer to [**NullableLoadAwareRouting**](LoadAwareRouting.md) |  | [optional] 
 **ModelStore** | Pointer to [**NullableNimServiceSpecAllOfModelStore**](NimServiceSpecAllOfModelStore.md) |  | [optional] 
 **MultiNode** | Pointer to [**NullableNimServiceMultiNode**](NimServiceMultiNode.md) |  | [optional] 
 **NgcAuthSecret** | Pointer to **NullableString** | The name of a Kubernetes secret containing the NGC access credentials. The secret must contain a key named NGC_API_KEY with the API key as the value. | [optional] 
@@ -21,7 +22,6 @@ Name | Type | Description | Notes
 **PriorityClass** | Pointer to **NullableString** | Specifies the priority class for the workload, which determines its scheduling behavior. Valid values are: very-low, low, medium-low, medium, medium-high, high, and very-high. Each workload type has a default priority. To view the default priority for each workload type, use the GET /workload-types endpoint. Once you change the priority from the default value defined for that workload type, the preemptibility field is not automatically updated. Make sure to set the desired preemptibility value. | [optional] 
 **Probes** | Pointer to [**NullableProbes**](Probes.md) |  | [optional] 
 **Replicas** | Pointer to **NullableInt32** | The number of replicas to deploy. | [optional] [default to 1]
-**RequestRouting** | Pointer to [**NullableRequestRouting**](RequestRouting.md) |  | [optional] 
 **Security** | Pointer to [**NullableNimServiceSpecAllOfSecurity**](NimServiceSpecAllOfSecurity.md) |  | [optional] 
 **ServingPort** | Pointer to [**NullableNimServiceServingPort**](NimServiceServingPort.md) |  | [optional] 
 **Tolerations** | Pointer to [**[]Toleration**](Toleration.md) | Set of tolerations to apply to the workload. | [optional] 
@@ -360,6 +360,41 @@ HasLabels returns a boolean if a field has been set.
 `func (o *NimServiceSpec) UnsetLabels()`
 
 UnsetLabels ensures that no value is present for Labels, not even an explicit nil
+### GetLoadAwareRouting
+
+`func (o *NimServiceSpec) GetLoadAwareRouting() LoadAwareRouting`
+
+GetLoadAwareRouting returns the LoadAwareRouting field if non-nil, zero value otherwise.
+
+### GetLoadAwareRoutingOk
+
+`func (o *NimServiceSpec) GetLoadAwareRoutingOk() (*LoadAwareRouting, bool)`
+
+GetLoadAwareRoutingOk returns a tuple with the LoadAwareRouting field if it's non-nil, zero value otherwise
+and a boolean to check if the value has been set.
+
+### SetLoadAwareRouting
+
+`func (o *NimServiceSpec) SetLoadAwareRouting(v LoadAwareRouting)`
+
+SetLoadAwareRouting sets LoadAwareRouting field to given value.
+
+### HasLoadAwareRouting
+
+`func (o *NimServiceSpec) HasLoadAwareRouting() bool`
+
+HasLoadAwareRouting returns a boolean if a field has been set.
+
+### SetLoadAwareRoutingNil
+
+`func (o *NimServiceSpec) SetLoadAwareRoutingNil(b bool)`
+
+ SetLoadAwareRoutingNil sets the value for LoadAwareRouting to be an explicit nil
+
+### UnsetLoadAwareRouting
+`func (o *NimServiceSpec) UnsetLoadAwareRouting()`
+
+UnsetLoadAwareRouting ensures that no value is present for LoadAwareRouting, not even an explicit nil
 ### GetModelStore
 
 `func (o *NimServiceSpec) GetModelStore() NimServiceSpecAllOfModelStore`
@@ -640,41 +675,6 @@ HasReplicas returns a boolean if a field has been set.
 `func (o *NimServiceSpec) UnsetReplicas()`
 
 UnsetReplicas ensures that no value is present for Replicas, not even an explicit nil
-### GetRequestRouting
-
-`func (o *NimServiceSpec) GetRequestRouting() RequestRouting`
-
-GetRequestRouting returns the RequestRouting field if non-nil, zero value otherwise.
-
-### GetRequestRoutingOk
-
-`func (o *NimServiceSpec) GetRequestRoutingOk() (*RequestRouting, bool)`
-
-GetRequestRoutingOk returns a tuple with the RequestRouting field if it's non-nil, zero value otherwise
-and a boolean to check if the value has been set.
-
-### SetRequestRouting
-
-`func (o *NimServiceSpec) SetRequestRouting(v RequestRouting)`
-
-SetRequestRouting sets RequestRouting field to given value.
-
-### HasRequestRouting
-
-`func (o *NimServiceSpec) HasRequestRouting() bool`
-
-HasRequestRouting returns a boolean if a field has been set.
-
-### SetRequestRoutingNil
-
-`func (o *NimServiceSpec) SetRequestRoutingNil(b bool)`
-
- SetRequestRoutingNil sets the value for RequestRouting to be an explicit nil
-
-### UnsetRequestRouting
-`func (o *NimServiceSpec) UnsetRequestRouting()`
-
-UnsetRequestRouting ensures that no value is present for RequestRouting, not even an explicit nil
 ### GetSecurity
 
 `func (o *NimServiceSpec) GetSecurity() NimServiceSpecAllOfSecurity`

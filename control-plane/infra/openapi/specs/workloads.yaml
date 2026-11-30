@@ -11186,7 +11186,7 @@ components:
             - $ref: '#/components/schemas/DistributedInferenceLeaderWorkerSpec'
           nullable: true
           type: object
-    RequestRoutingProfile:
+    LoadAwareRoutingProfile:
       type: string
       enum:
         - balanced
@@ -11202,7 +11202,7 @@ components:
         - `cacheAffinity`: Keeps requests that share a prompt beginning on the same replica, unless it is overloaded. For long system prompts, RAG and multi-turn chat.
         - `custom`: Set the weights yourself. For experts with measured traffic.
       nullable: true
-    RequestRoutingWeights:
+    LoadAwareRoutingWeights:
       description: The relative weight of each routing signal, used only with the custom profile. Only the ratios matter; 0 turns a signal off. At least one weight must be above 0.
       type: object
       nullable: true
@@ -11228,7 +11228,7 @@ components:
           minimum: 0
           maximum: 100
           nullable: true
-    RequestRoutingModelServer:
+    LoadAwareRoutingModelServer:
       type: string
       enum:
         - vllm
@@ -11240,7 +11240,7 @@ components:
         - `vllm`: vLLM, in a version that exports vllm:kv_cache_usage_perc. (Default)
         - `sglang`: SGLang, run with --enable-metrics.
       nullable: true
-    RequestRouting:
+    LoadAwareRouting:
       description: 'Load-aware routing for the serving endpoint: the endpoint picker sends each request to a replica chosen by its load and cache state. The settings can be set only when the workload is created. Requires cluster version 3.1.0 or later, with the inference endpoint controller enabled and an administrator-enabled Gateway on the cluster.'
       type: object
       nullable: true
@@ -11251,11 +11251,11 @@ components:
           default: false
           nullable: true
         profile:
-          $ref: '#/components/schemas/RequestRoutingProfile'
+          $ref: '#/components/schemas/LoadAwareRoutingProfile'
         weights:
-          $ref: '#/components/schemas/RequestRoutingWeights'
+          $ref: '#/components/schemas/LoadAwareRoutingWeights'
         modelServer:
-          $ref: '#/components/schemas/RequestRoutingModelServer'
+          $ref: '#/components/schemas/LoadAwareRoutingModelServer'
     DistributedInferenceRestartPolicy:
       description: |
         Determines the behavior when a pod fails.
@@ -11390,14 +11390,14 @@ components:
           properties:
             category:
               $ref: '#/components/schemas/Category'
+            loadAwareRouting:
+              $ref: '#/components/schemas/LoadAwareRouting'
             nodePools:
               $ref: '#/components/schemas/NodePools'
             preemptibility:
               $ref: '#/components/schemas/Preemptibility'
             priorityClass:
               $ref: '#/components/schemas/PriorityClass'
-            requestRouting:
-              $ref: '#/components/schemas/RequestRouting'
             restartPolicy:
               $ref: '#/components/schemas/DistributedInferenceRestartPolicy'
             servingPort:
@@ -15232,14 +15232,14 @@ components:
           properties:
             category:
               $ref: '#/components/schemas/Category'
+            loadAwareRouting:
+              $ref: '#/components/schemas/LoadAwareRouting'
             nodePools:
               $ref: '#/components/schemas/NodePools'
             preemptibility:
               $ref: '#/components/schemas/Preemptibility'
             priorityClass:
               $ref: '#/components/schemas/PriorityClass'
-            requestRouting:
-              $ref: '#/components/schemas/RequestRouting'
             restartPolicy:
               $ref: '#/components/schemas/DistributedInferenceRestartPolicy'
             servingPort:
@@ -16324,6 +16324,64 @@ components:
             - $ref: '#/components/schemas/DistributedInferenceLeaderWorkerRulesV2'
           nullable: true
           type: object
+    LoadAwareRoutingProfileOptions:
+      properties:
+        options:
+          type: array
+          items:
+            required:
+              - value
+            properties:
+              value:
+                $ref: '#/components/schemas/LoadAwareRoutingProfile'
+              displayed:
+                description: Textual description of the value
+                type: string
+                nullable: true
+                pattern: .*
+          nullable: true
+      nullable: true
+      type: object
+    LoadAwareRoutingProfileRules:
+      allOf:
+        - $ref: '#/components/schemas/StringRulesCommon'
+        - $ref: '#/components/schemas/LoadAwareRoutingProfileOptions'
+      nullable: true
+      type: object
+    LoadAwareRoutingModelServerOptions:
+      properties:
+        options:
+          type: array
+          items:
+            required:
+              - value
+            properties:
+              value:
+                $ref: '#/components/schemas/LoadAwareRoutingModelServer'
+              displayed:
+                description: Textual description of the value
+                type: string
+                nullable: true
+                pattern: .*
+          nullable: true
+      nullable: true
+      type: object
+    LoadAwareRoutingModelServerRules:
+      allOf:
+        - $ref: '#/components/schemas/StringRulesCommon'
+        - $ref: '#/components/schemas/LoadAwareRoutingModelServerOptions'
+      nullable: true
+      type: object
+    LoadAwareRoutingRules:
+      properties:
+        enabled:
+          $ref: '#/components/schemas/BooleanRules'
+        profile:
+          $ref: '#/components/schemas/LoadAwareRoutingProfileRules'
+        modelServer:
+          $ref: '#/components/schemas/LoadAwareRoutingModelServerRules'
+      nullable: true
+      type: object
     PreemptibilityOptions:
       properties:
         options:
@@ -16347,64 +16405,6 @@ components:
       allOf:
         - $ref: '#/components/schemas/StringRulesCommon'
         - $ref: '#/components/schemas/PreemptibilityOptions'
-      nullable: true
-      type: object
-    RequestRoutingProfileOptions:
-      properties:
-        options:
-          type: array
-          items:
-            required:
-              - value
-            properties:
-              value:
-                $ref: '#/components/schemas/RequestRoutingProfile'
-              displayed:
-                description: Textual description of the value
-                type: string
-                nullable: true
-                pattern: .*
-          nullable: true
-      nullable: true
-      type: object
-    RequestRoutingProfileRules:
-      allOf:
-        - $ref: '#/components/schemas/StringRulesCommon'
-        - $ref: '#/components/schemas/RequestRoutingProfileOptions'
-      nullable: true
-      type: object
-    RequestRoutingModelServerOptions:
-      properties:
-        options:
-          type: array
-          items:
-            required:
-              - value
-            properties:
-              value:
-                $ref: '#/components/schemas/RequestRoutingModelServer'
-              displayed:
-                description: Textual description of the value
-                type: string
-                nullable: true
-                pattern: .*
-          nullable: true
-      nullable: true
-      type: object
-    RequestRoutingModelServerRules:
-      allOf:
-        - $ref: '#/components/schemas/StringRulesCommon'
-        - $ref: '#/components/schemas/RequestRoutingModelServerOptions'
-      nullable: true
-      type: object
-    RequestRoutingRules:
-      properties:
-        enabled:
-          $ref: '#/components/schemas/BooleanRules'
-        profile:
-          $ref: '#/components/schemas/RequestRoutingProfileRules'
-        modelServer:
-          $ref: '#/components/schemas/RequestRoutingModelServerRules'
       nullable: true
       type: object
     DistributedInferenceRestartPolicyOptions:
@@ -16510,14 +16510,14 @@ components:
           properties:
             category:
               $ref: '#/components/schemas/StringRules'
+            loadAwareRouting:
+              $ref: '#/components/schemas/LoadAwareRoutingRules'
             nodePools:
               $ref: '#/components/schemas/ArrayRules'
             preemptibility:
               $ref: '#/components/schemas/PreemptibilityRules'
             priorityClass:
               $ref: '#/components/schemas/StringRules'
-            requestRouting:
-              $ref: '#/components/schemas/RequestRoutingRules'
             restartPolicy:
               $ref: '#/components/schemas/DistributedInferenceRestartPolicyRules'
             servingPort:

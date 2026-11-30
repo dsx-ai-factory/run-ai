@@ -63,6 +63,7 @@ func (nsi *NimServicesImpl) CreateNimService(ctx context.Context, request api.Ni
 	if mutateErr != nil {
 		return nil, mutateErr
 	}
+	applyLoadAwareRoutingDefaults(mutatedSpec)
 
 	// Even though the prepare for mutation is primarily needed for mutation function, we also need to call it before validateSpecAgainstPolicy.
 	// - Transforms itemized fields from policy format (with .instances and .attributes sections) to workload format (arrays)
@@ -103,7 +104,7 @@ func (nsi *NimServicesImpl) CreateNimService(ctx context.Context, request api.Ni
 	if err := validateNimServingPortAuthFieldsConsistency(request.Spec.ServingPort); err != nil {
 		return nil, ToSubmissionError(err)
 	}
-	if routingErr := validateRequestRouting(request.Spec.RequestRouting); routingErr != nil {
+	if routingErr := validateLoadAwareRouting(request.Spec.LoadAwareRouting); routingErr != nil {
 		return nil, routingErr
 	}
 	inferenceRouting := nimInferenceRouting(request.Spec)
@@ -153,7 +154,7 @@ func (nsi *NimServicesImpl) CreateNimService(ctx context.Context, request api.Ni
 	// Updates do not apply the project policy again, so persist the resolved routing
 	// fields; otherwise an opt-in from policy defaults would be lost on update.
 	if inferenceRouting != nil {
-		submittedSpec.RequestRouting = inferenceRouting.RequestRouting
+		submittedSpec.LoadAwareRouting = inferenceRouting.LoadAwareRouting
 	}
 	ctx, ctxErr := nsi.updateContextWithMergedSpec(ctx, &request.Metadata, submittedSpec)
 	if ctxErr != nil {
@@ -471,7 +472,7 @@ func (nsi *NimServicesImpl) UpdateNimServiceSpec(ctx context.Context, id string,
 	if err := validateNimServingPortAuthFieldsConsistency(mergedSpec.ServingPort); err != nil {
 		return nil, err
 	}
-	if routingErr := validateRequestRouting(mergedSpec.RequestRouting); routingErr != nil {
+	if routingErr := validateLoadAwareRouting(mergedSpec.LoadAwareRouting); routingErr != nil {
 		return nil, SubmissionErrorToApiError(routingErr)
 	}
 	inferenceRouting := nimInferenceRouting(mergedSpec)
@@ -512,7 +513,7 @@ func (nsi *NimServicesImpl) UpdateNimServiceSpec(ctx context.Context, id string,
 		if err != nil {
 			return nil, err
 		}
-		networking, routingErr := resolveNIMServiceInferenceRouting(ctx, inferenceRouting, qRecord.ClusterId, existingNimService.Metadata.Name, netCfg)
+		networking, routingErr := resolveNIMServiceInferenceRouting(ctx, inferenceRouting, qRecord.ClusterId, existingNimService.Metadata.Name, netCfg, qRecord.Configuration)
 		if routingErr != nil {
 			return nil, SubmissionErrorToApiError(routingErr)
 		}

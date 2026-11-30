@@ -894,6 +894,7 @@ func (w *WorkloadsV2Impl) updateWorkloadV2(ctx context.Context, workloadId strin
 		if routingErr := applyInferenceRouting(routingAdapter, inferenceDefaults, inferenceRouting, effectiveManifest, configuration, qRecord.Name); routingErr != nil {
 			return nil, SubmissionErrorToApiError(routingErr)
 		}
+		keepCreationRouting(qRecord.Configuration, configuration)
 		qRecord.Configuration = configuration
 	}
 

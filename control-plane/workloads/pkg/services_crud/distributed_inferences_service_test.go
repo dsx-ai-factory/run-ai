@@ -184,14 +184,14 @@ var _ = Describe("distributed inference service validations", Ordered, func() {
 				}
 			},
 			Entry("enabled true", "routing-native-load-aware", func(spec *api.DistributedInferenceSpecSpec) {
-				spec.RequestRouting = &api.RequestRouting{Enabled: convutils.Ref(true)}
+				spec.LoadAwareRouting = &api.LoadAwareRouting{Enabled: convutils.Ref(true)}
 			}, http.StatusBadRequest, loadAwareRoutingUnavailableMessage),
 			Entry("enabled false keeps native submission", "routing-native-not-opted-in", func(spec *api.DistributedInferenceSpecSpec) {
-				spec.RequestRouting = &api.RequestRouting{Enabled: convutils.Ref(false)}
+				spec.LoadAwareRouting = &api.LoadAwareRouting{Enabled: convutils.Ref(false)}
 			}, http.StatusAccepted, ""),
 			Entry("modelServer without enabled", "routing-native-engine-only", func(spec *api.DistributedInferenceSpecSpec) {
-				spec.RequestRouting = &api.RequestRouting{ModelServer: convutils.Ref(api.REQUESTROUTINGMODELSERVER_SGLANG)}
-			}, http.StatusBadRequest, requestRoutingRequiresEnabledMessage),
+				spec.LoadAwareRouting = &api.LoadAwareRouting{ModelServer: convutils.Ref(api.LOADAWAREROUTINGMODELSERVER_SGLANG)}
+			}, http.StatusBadRequest, loadAwareRoutingRequiresEnabledMessage),
 		)
 
 		It("should create distributed inference with security fields (hostIpc, hostNetwork) on leader and worker", func() {
@@ -811,8 +811,8 @@ var _ = Describe("distributed inference service validations", Ordered, func() {
 				Expect(marshalErr).NotTo(HaveOccurred())
 				Expect(raw).To(MatchJSON(expectedRouting))
 			},
-			Entry("opted in", func(spec *workloadsApi.SupersetSpec) { spec.SetRequestRouting(requestRoutingForTest(true, nil)) }, `{"requestRouting":{"enabled":true}}`),
-			Entry("not opted in", func(spec *workloadsApi.SupersetSpec) { spec.SetRequestRouting(requestRoutingForTest(false, nil)) }, ""),
+			Entry("opted in", func(spec *workloadsApi.SupersetSpec) { spec.SetLoadAwareRouting(loadAwareRoutingForTest(true, nil)) }, `{"loadAwareRouting":{"enabled":true}}`),
+			Entry("not opted in", func(spec *workloadsApi.SupersetSpec) { spec.SetLoadAwareRouting(loadAwareRoutingForTest(false, nil)) }, ""),
 		)
 
 		It("should update replicas field successfully", func() {

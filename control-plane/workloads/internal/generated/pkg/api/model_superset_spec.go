@@ -44,6 +44,11 @@ type SupersetSpec struct {
 	Category *string `json:"category,omitempty" gorm:"" validate:"regexp=.*"`
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
 
+	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
+	//LoadAwareRouting *LoadAwareRouting `json:"loadAwareRouting,omitempty"`
+	LoadAwareRouting *LoadAwareRouting `json:"loadAwareRouting,omitempty" gorm:"serializer:json; type:jsonb;"`
+	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
+
 	// A prioritized list of node pools for the scheduler to run the workload on. The scheduler will always try to use the first node pool before moving to the next one if the first is not available.
 	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
 	//NodePools *[]string `json:"nodePools,omitempty"`
@@ -59,11 +64,6 @@ type SupersetSpec struct {
 	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
 	//PriorityClass *string `json:"priorityClass,omitempty" validate:"regexp=.*"`
 	PriorityClass *string `json:"priorityClass,omitempty" gorm:"" validate:"regexp=.*"`
-	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
-
-	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
-	//RequestRouting *RequestRouting `json:"requestRouting,omitempty"`
-	RequestRouting *RequestRouting `json:"requestRouting,omitempty" gorm:"serializer:json; type:jsonb;"`
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
 
 	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
@@ -335,8 +335,8 @@ func AssertSupersetSpecRequired(obj SupersetSpec) error {
 			return err
 		}
 	}
-	if obj.RequestRouting != nil {
-		if err := AssertRequestRoutingRequired(*obj.RequestRouting); err != nil {
+	if obj.LoadAwareRouting != nil {
+		if err := AssertLoadAwareRoutingRequired(*obj.LoadAwareRouting); err != nil {
 			return err
 		}
 	}
@@ -475,6 +475,16 @@ func AssertSupersetSpecConstraints(obj SupersetSpec) error {
 
 	//////////////////////// RUNAI END //////////////////////////
 	//////////////////////// RUNAI START (18.2) //////////////////////////
+	//////////////////////// RUNAI END //////////////////////////
+	//////////////////////// RUNAI START (2.1) //////////////////////////
+
+	//////////////////////// RUNAI END //////////////////////////
+	if obj.LoadAwareRouting != nil {
+		if err := AssertLoadAwareRoutingConstraints(*obj.LoadAwareRouting); err != nil {
+			return err
+		}
+	}
+	//////////////////////// RUNAI START (18.2) //////////////////////////
 	if maxItemsErr := runaihttp.AssertMaxItems(obj.NodePools, "NodePools", 1000); maxItemsErr != nil {
 		return &ParsingError{Param: "NodePools", Err: maxItemsErr}
 	}
@@ -501,16 +511,6 @@ func AssertSupersetSpecConstraints(obj SupersetSpec) error {
 	//////////////////////// RUNAI START (2.1) //////////////////////////
 
 	//////////////////////// RUNAI END //////////////////////////
-	//////////////////////// RUNAI START (18.2) //////////////////////////
-	//////////////////////// RUNAI END //////////////////////////
-	//////////////////////// RUNAI START (2.1) //////////////////////////
-
-	//////////////////////// RUNAI END //////////////////////////
-	if obj.RequestRouting != nil {
-		if err := AssertRequestRoutingConstraints(*obj.RequestRouting); err != nil {
-			return err
-		}
-	}
 	//////////////////////// RUNAI START (18.2) //////////////////////////
 	if patternErr := runaihttp.AssertPattern(obj.RestartPolicy, "RestartPolicy", "/.*/"); patternErr != nil {
 		return &ParsingError{Param: "RestartPolicy", Err: patternErr}
