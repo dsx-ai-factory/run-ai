@@ -716,15 +716,15 @@ const {
   retry: retrySimulation,
   canRetry: canRetrySimulation,
 } = useNodePoolSimulation(scenario);
-// The API reports demand after applying limits. Keep the slider's full demand for the bar and legend.
+// A newly lowered maximum can take effect while the next simulation is pending.
 const simulationResults = computed(() => {
   if (!serverResults.value) return;
   return Object.fromEntries(
     Object.entries(serverResults.value).map(([id, result]) => {
       const row = effectiveDepartmentEdit(baseline.value, props.draft.departments, id);
-      const requested = requestedDemand(id);
       const limit = maxAllocation.value && row.limit != null && row.limit >= 0 ? row.limit : Infinity;
-      const allocated = Math.min(result.allocated, limit, requested);
+      if (result.allocated <= limit) return [id, result] as const;
+      const allocated = limit;
       const guaranteed = Math.min(result.guaranteed, allocated);
       return [
         id,
@@ -732,8 +732,7 @@ const simulationResults = computed(() => {
           ...result,
           allocated,
           guaranteed,
-          demand: requested,
-          unmet: requested - allocated,
+          unmet: result.demand - allocated,
           overQuota: allocated - guaranteed,
         },
       ] as const;
@@ -830,11 +829,13 @@ const maximumDemand = computed(() => Math.max(0, Math.floor(props.capacity ?? 0)
 function clampDemand(value: number) {
   return Math.min(maximumDemand.value, Math.max(0, Number.isFinite(value) ? Math.round(value) : 0));
 }
-function requestedDemand(id: string) {
-  return demandPreview.value[id] ?? demand.value[id] ?? defaultSimulationDemand(props.capacity ?? 0);
-}
-function sliderDemand(row: IDepartmentSchedulingEdit) {
-  return clampDemand(requestedDemand(row.id));
+function sliderDemand({ id }: IDepartmentSchedulingEdit) {
+  return clampDemand(
+    demandPreview.value[id] ??
+      demand.value[id] ??
+      serverResults.value?.[id]?.demand ??
+      defaultSimulationDemand(props.capacity ?? 0),
+  );
 }
 function demandText(row: IDepartmentSchedulingEdit) {
   const value = sliderDemand(row);

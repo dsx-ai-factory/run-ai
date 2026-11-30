@@ -391,22 +391,20 @@ describe("scheduling department table", () => {
   });
   it("shows demand beyond a finite maximum and caps the result as limits change", async () => {
     vi.useFakeTimers();
-    const transport = vi
-      .mocked(simulateNodePool)
-      .mockReset()
-      .mockResolvedValue({
-        orgUnits: [
-          {
-            id: "a",
-            demand: { gpu: 8 },
-            fairShare: { gpu: 8 },
-            guaranteed: { gpu: 3 },
-            overQuota: { gpu: 5 },
-            unmet: { gpu: 0 },
-            weightShareInRank: 1,
-          },
-        ],
-      });
+    const response = {
+      orgUnits: [
+        {
+          id: "a",
+          demand: { gpu: 8 },
+          fairShare: { gpu: 8 },
+          guaranteed: { gpu: 3 },
+          overQuota: { gpu: 5 },
+          unmet: { gpu: 0 },
+          weightShareInRank: 1,
+        },
+      ],
+    };
+    const transport = vi.mocked(simulateNodePool).mockReset().mockResolvedValue(response);
     const currentDraft = {
       ...draft,
       mode: ESchedulingMode.Guaranteed,
@@ -440,9 +438,21 @@ describe("scheduling department table", () => {
         );
       const width = (part: string) => (wrapper.get(part).element as HTMLElement).style.width;
       expect(markerPosition()).toBe("50%");
-      await input.setValue("12");
+      (input.element as HTMLInputElement).value = "12";
+      await input.trigger("input");
+      expect(wrapper.get(".demand-chip").text()).toBe("12 GPUs");
+      expect(width(".unmet")).toBe("0%");
+      expect(wrapper.text()).toContain("Simulated real-time GPU demand 8");
+      transport.mockImplementationOnce(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 100));
+        return response;
+      });
+      await input.trigger("change");
       await vi.advanceTimersByTimeAsync(300);
       expect(transport.mock.calls.at(-1)?.[1].orgUnits[0].demand?.gpu).toBe(12);
+      expect(width(".unmet")).toBe("0%");
+      expect(wrapper.text()).toContain("Simulated real-time GPU demand 8");
+      await vi.advanceTimersByTimeAsync(100);
       expect(width(".allocated")).toBe("50%");
       expect(width(".unmet")).toBe("25%");
       expect(wrapper.get(".demand-chip").text()).toBe("12 GPUs");
@@ -1093,7 +1103,7 @@ describe("scheduling department table", () => {
     expect(wrapper.get('[aid="advanced-settings"]').text()).toBe("Show settings");
     wrapper.unmount();
   });
-  it("renders API results, defaults demand to half capacity, and preserves drafts on errors", async () => {
+  it("renders the server’s default demand and preserves drafts on errors", async () => {
     vi.useFakeTimers();
     const transport = vi.mocked(simulateNodePool).mockResolvedValue({
       orgUnits: [
@@ -1109,7 +1119,7 @@ describe("scheduling department table", () => {
       ],
     });
     const wrapper = mount(Table, {
-      props: { poolId: "17", rows, draft, capacity: 144, aggregates: {}, ranks: [], readonly: true, loading: false },
+      props: { poolId: "17", rows, draft, capacity: 160, aggregates: {}, ranks: [], readonly: true, loading: false },
       global: {
         plugins: [Quasar, createTestingPinia({ createSpy: vi.fn })],
         directives: { "click-outside": {}, permission: {} },
@@ -1122,7 +1132,7 @@ describe("scheduling department table", () => {
     await vi.advanceTimersByTimeAsync(300);
     expect((wrapper.get(".demand-slider").element as HTMLInputElement).value).toBe("72");
     expect(wrapper.get(".allocated").text()).toBe("12");
-    expect(wrapper.get(".unmet").attributes("style")).toContain("41.666");
+    expect(wrapper.get(".unmet").attributes("style")).toContain("37.5");
     expect(wrapper.get(".demand-slider").attributes("disabled")).toBeUndefined();
     expect(wrapper.text()).toContain("25%");
     expect(wrapper.text()).not.toContain("mock results");
