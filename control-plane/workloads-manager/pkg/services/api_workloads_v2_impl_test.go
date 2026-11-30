@@ -338,14 +338,24 @@ var _ = Describe("WorkloadsV2Impl", func() {
 			Expect(current().RawManifest["spec"]).To(HaveKeyWithValue("replicas", json.Number("3")))
 		})
 
-		It("returns service unavailable and keeps the outgoing configuration when workloads-service rejects the archive", func() {
+		DescribeTable("keeps the outgoing configuration available for retry when workloads-service rejects the archive", func(status int32) {
 			archive.save = func(context.Context, string, int64, workloadsApi.ManifestSnapshotRequest) *workloadsApi.Error {
-				return workloadsApi.NewError(http.StatusBadRequest, "snapshot validation failed")
+				return workloadsApi.NewError(status, http.StatusText(int(status)))
 			}
 			Expect(tryToUpdateWorkloadForTest(router, randoms, id, &update).Code).To(Equal(http.StatusServiceUnavailable))
 			Expect(current().UpdateCount).To(Equal(previous.UpdateCount))
 			Expect(current().EffectiveManifest).To(Equal(previous.EffectiveManifest))
-		})
+			Expect(current().RawManifest).To(Equal(previous.RawManifest))
+			archive.save = func(_ context.Context, _ string, count int64, _ workloadsApi.ManifestSnapshotRequest) *workloadsApi.Error {
+				Expect(count).To(Equal(previous.UpdateCount))
+				return nil
+			}
+			updateWorkloadForTest(router, randoms, id, &update)
+			Expect(current().UpdateCount).To(BeNumerically(">", previous.UpdateCount))
+		},
+			Entry("invalid snapshot", int32(http.StatusBadRequest)),
+			Entry("workload scope unavailable before the creation notification arrives", int32(http.StatusForbidden)),
+		)
 
 		It("rejects the first PUT if a competing PUT already replaced the archived count", func() {
 			calls := 0
