@@ -611,12 +611,15 @@ def issue_link_summary(link):
 
 def refresh_issue_check(client, repository, pr, link):
     marker = "<!-- nspect-issue-link-verified:"
-    if link["status"] != "verified" or (not link["created"] and marker in (pr.get("body") or "")):
+    if link["status"] != "verified":
+        return
+    approval = "pending" if link["approval_required"] else "approved"
+    if not link["created"] and f"{marker} {approval}:" in (pr.get("body") or ""):
         return
     # Linking from the issue does not reliably emit pull_request.edited. A real
     # body edit reruns the existing validator after the formal link is visible.
-    body = re.sub(r"\n?<!-- nspect-issue-link-verified: \d+ -->", "", pr.get("body") or "").rstrip()
-    body += f"\n\n{marker} {time.time_ns()} -->\n"
+    body = re.sub(r"\n?<!-- nspect-issue-link-verified: (?:(?:pending|approved):)?\d+ -->", "", pr.get("body") or "").rstrip()
+    body += f"\n\n{marker} {approval}:{time.time_ns()} -->\n"
     client.request("PATCH", f"repos/{repository}/pulls/{pr['number']}", {"body": body})
     pr["body"] = body
 
