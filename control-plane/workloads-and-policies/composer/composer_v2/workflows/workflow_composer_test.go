@@ -8,6 +8,7 @@ package workflows
 import (
 	"net/http"
 
+	clusterApi "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/client/generated"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-and-policies/composer"
 	workloadsApi "github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/client/generated"
 	"github.com/dsx-ai-factory/run-ai/runai-application-packages/convutils"
@@ -41,6 +42,13 @@ var _ = Describe("workflow composer", func() {
 		GpuMemoryLimitAnnotationsSupported:   true,
 		GpuMemoryRequestAnnotationsSupported: true,
 		GpuComputeModeSupported:              true,
+		NodeAffinitySupported:                true,
+	}
+
+	actualNodePools := []clusterApi.Nodepool{
+		{Name: "cpu", LabelKey: "node-pool", LabelValue: "cpu"},
+		{Name: "robotics", LabelKey: "node-pool", LabelValue: "robotics"},
+		{Name: "robotics-spare", LabelKey: "node-pool", LabelValue: "robotics-spare"},
 	}
 
 	compose := func(specFname string) (*WorkflowComposer, *WorkflowTarget, *workloadsApi.Error) {
@@ -50,7 +58,7 @@ var _ = Describe("workflow composer", func() {
 		var spec workloadsApi.WorkflowSpecSpec
 		Expect(yaml.Unmarshal(specYaml, &spec)).To(Succeed())
 
-		workflowComposer := NewWorkflowComposer("Workflow", specFname, "test", "runai-test", "tester", assetsMapping, options)
+		workflowComposer := NewWorkflowComposer("Workflow", specFname, "test", "runai-test", "tester", assetsMapping, options, actualNodePools)
 		target := &WorkflowTarget{}
 		return workflowComposer, target, workflowComposer.Compose(&spec, target)()
 	}
@@ -96,6 +104,10 @@ var _ = Describe("workflow composer", func() {
 		Entry("GPU fractions", composerTest{
 			specFname:     "gpu-fractions",
 			expectedFname: "gpu-fractions",
+		}),
+		Entry("placement profiles in the groups' node pools", composerTest{
+			specFname:     "placement",
+			expectedFname: "placement",
 		}),
 	)
 
@@ -222,6 +234,22 @@ var _ = Describe("workflow composer", func() {
 			"invalid-ephemeral-storage",
 			"group 'train', task 'train': compute 'cpu': ephemeralStorageRequest does not comply with k8s resource units rules. "+
 				"for further details: https://kubernetes.io/docs/concepts/configuration/manage-resources-containers",
+		),
+		Entry("a reference to a placement profile that doesn't exist",
+			"unknown-placement-ref",
+			"group 'train', task 'train': placementRef: placement 'h100' doesn't exist",
+		),
+		Entry("a placement profile without a name",
+			"placement-without-name",
+			"placement[1]: value for 'name' must be provided",
+		),
+		Entry("a duplicate placement profile",
+			"duplicate-placement",
+			"placement 'h100' is defined more than once",
+		),
+		Entry("an invalid placement profile",
+			"invalid-placement",
+			"group 'train', task 'train': placement 'h100': nodeAffinityRequired: Values must be non-empty when Operator is In",
 		),
 	)
 })

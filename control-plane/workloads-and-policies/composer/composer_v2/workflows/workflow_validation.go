@@ -31,15 +31,20 @@ func validateWorkflowSpec(spec *workloadsApi.WorkflowSpecSpec) *workloadsApi.Err
 		return badRequest("groups: at least one group must be provided")
 	}
 
-	computeNames, computeErr := validateComputeProfiles(spec.Compute)
-	if computeErr != nil {
-		return computeErr
+	var profiles profileNames
+	var profilesErr *workloadsApi.Error
+	if profiles.compute, profilesErr = validateProfiles("compute", spec.Compute, (*workloadsApi.WorkflowComputeProfile).GetName); profilesErr != nil {
+		return profilesErr
+	}
+	if profiles.placement, profilesErr = validateProfiles("placement", spec.Placement, (*workloadsApi.WorkflowPlacementProfile).GetName); profilesErr != nil {
+		return profilesErr
 	}
 
 	groupNames := datastructs.NewSet[string]()
+	mainDAGTaskNames := datastructs.NewSet[string]()
 	for groupIndex := range spec.Groups {
 		group := &spec.Groups[groupIndex]
-		if err := validateGroup(groupIndex, group, computeNames); err != nil {
+		if err := validateGroup(groupIndex, group, profiles); err != nil {
 			return err
 		}
 		name := groupName(group)
@@ -47,6 +52,12 @@ func validateWorkflowSpec(spec *workloadsApi.WorkflowSpecSpec) *workloadsApi.Err
 			return badRequest(fmt.Sprintf("group '%s' is defined more than once", name))
 		}
 		groupNames.Add(name)
+
+		dagTaskName := mainDAGTaskName(group)
+		if mainDAGTaskNames.Has(dagTaskName) {
+			return badRequest(fmt.Sprintf("main DAG task '%s' is defined more than once by groups or single-task task names", dagTaskName))
+		}
+		mainDAGTaskNames.Add(dagTaskName)
 	}
 
 	if err := validateNoArgoTags("", spec, "groups"); err != nil {
@@ -55,22 +66,28 @@ func validateWorkflowSpec(spec *workloadsApi.WorkflowSpecSpec) *workloadsApi.Err
 	return validateGroupDependencies(spec.Groups, groupNames)
 }
 
-func validateComputeProfiles(profiles []workloadsApi.WorkflowComputeProfile) (datastructs.Set[string], *workloadsApi.Error) {
+// profileNames are the names of the workflow's profiles, which its tasks reference.
+type profileNames struct {
+	compute   datastructs.Set[string]
+	placement datastructs.Set[string]
+}
+
+func validateProfiles[T any](kind string, profiles []T, name func(*T) string) (datastructs.Set[string], *workloadsApi.Error) {
 	names := datastructs.NewSet[string]()
 	for index := range profiles {
-		name := convutils.Deref(profiles[index].Name.Get(), "")
-		if name == "" {
-			return nil, badRequest(fmt.Sprintf("compute[%d]: value for 'name' must be provided", index))
+		profileName := name(&profiles[index])
+		if profileName == "" {
+			return nil, badRequest(fmt.Sprintf("%s[%d]: value for 'name' must be provided", kind, index))
 		}
-		if names.Has(name) {
-			return nil, badRequest(fmt.Sprintf("compute '%s' is defined more than once", name))
+		if names.Has(profileName) {
+			return nil, badRequest(fmt.Sprintf("%s '%s' is defined more than once", kind, profileName))
 		}
-		names.Add(name)
+		names.Add(profileName)
 	}
 	return names, nil
 }
 
-func validateGroup(groupIndex int, group *workloadsApi.WorkflowGroupsInner, computeNames datastructs.Set[string]) *workloadsApi.Error {
+func validateGroup(groupIndex int, group *workloadsApi.WorkflowGroupsInner, profiles profileNames) *workloadsApi.Error {
 	name := groupName(group)
 	if name == "" {
 		return badRequest(fmt.Sprintf("groups[%d]: value for 'name' must be provided", groupIndex))
@@ -86,7 +103,7 @@ func validateGroup(groupIndex int, group *workloadsApi.WorkflowGroupsInner, comp
 	taskNames := datastructs.NewSet[string]()
 	for taskIndex := range group.Tasks {
 		task := &group.Tasks[taskIndex]
-		if err := validateTask(group, taskIndex, task, computeNames); err != nil {
+		if err := validateTask(group, taskIndex, task, profiles); err != nil {
 			return err
 		}
 		name := taskName(group, task)
@@ -103,7 +120,7 @@ func validateGroup(groupIndex int, group *workloadsApi.WorkflowGroupsInner, comp
 }
 
 func validateTask(group *workloadsApi.WorkflowGroupsInner, taskIndex int, task *workloadsApi.WorkflowTask,
-	computeNames datastructs.Set[string],
+	profiles profileNames,
 ) *workloadsApi.Error {
 	location := taskLocation(group, taskIndex, task)
 	if name := convutils.Deref(task.Name.Get(), ""); name != "" {
@@ -122,8 +139,11 @@ func validateTask(group *workloadsApi.WorkflowGroupsInner, taskIndex int, task *
 	if isBlank(task.Command.Get()) {
 		return badRequest(location + ": value for 'command' must be provided")
 	}
-	if computeRef := convutils.Deref(task.ComputeRef.Get(), ""); computeRef != "" && !computeNames.Has(computeRef) {
+	if computeRef := convutils.Deref(task.ComputeRef.Get(), ""); computeRef != "" && !profiles.compute.Has(computeRef) {
 		return badRequest(fmt.Sprintf("%s: computeRef: compute '%s' doesn't exist", location, computeRef))
+	}
+	if placementRef := convutils.Deref(task.PlacementRef.Get(), ""); placementRef != "" && !profiles.placement.Has(placementRef) {
+		return badRequest(fmt.Sprintf("%s: placementRef: placement '%s' doesn't exist", location, placementRef))
 	}
 
 	return validateNoArgoTags(location, task)
