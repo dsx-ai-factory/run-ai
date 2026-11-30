@@ -715,6 +715,20 @@ describe("DepartmentEditFormV3", () => {
       expect(isDirty()).toBe(false);
     });
 
+    it("doesn't count a reorder that ends where it started as unsaved when pools were added later", async () => {
+      const wrapper = await mountAtStep(EStepNames.GpuQuota, {
+        isNewDepartment: false,
+        department: { ...twoPoolDepartment, defaultNodePools: [mockCpuDisabledNodePool.name] },
+      });
+      const list = wrapper.findComponent(NodePoolsPriorityList);
+
+      list.vm.$emit("update:node-pools", [mockCpuEnabledNodePool.name, mockCpuDisabledNodePool.name]);
+      list.vm.$emit("update:node-pools", [mockCpuDisabledNodePool.name, mockCpuEnabledNodePool.name]);
+      await flushPromises();
+
+      expect(wrapper.findComponent(RunaiFormWrapper).props("initDirty")).toBe(false);
+    });
+
     it("shows the order set in GPU allocation in the CPU allocation step, with only its pools", async () => {
       const h100Pool = { ...mockCpuEnabledNodePool, id: "pool-3", name: "h100-pool" };
       const wrapper = await mountAtStep(EStepNames.GpuQuota, {
@@ -824,6 +838,19 @@ describe("DepartmentEditFormV3", () => {
     await flushPromises();
 
     expect(wrapper.findComponent(OrgUnitFormFooter).props("omitEntityWhenSaving")).toBe(true);
+  });
+
+  it("ignores a second Step 1 save while the first is running", async () => {
+    vi.spyOn(storageUtil, "get").mockReturnValue(true);
+    const wrapper = mountForm({ isNewDepartment: false }, { ScopeNameStep: true });
+    await flushPromises();
+
+    wrapper.findComponent(OrgUnitFormFooter).vm.$emit("submit-and-continue");
+    await flushPromises();
+    wrapper.findComponent(OrgUnitFormFooter).vm.$emit("submit-and-close");
+    await flushPromises();
+
+    expect(wrapper.emitted("on-save")).toHaveLength(1);
   });
 
   it("moves past Step 1 only once the department is saved", async () => {

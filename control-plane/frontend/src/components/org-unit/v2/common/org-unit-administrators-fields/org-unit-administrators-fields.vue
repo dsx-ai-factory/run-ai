@@ -96,6 +96,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { isOrgUnitAdministratorRole, useAccessRuleRoles } from "@/composables/org-unit/use-access-rule-roles.composable";
 import { useAuthStore } from "@/stores/auth.store/index";
 import { errorMessages } from "@/common/error-message.constant";
+import { extractErrorMessages } from "@/utils/error-alert.util/index";
 import { accessRuleService } from "@/services/control-plane/rbac/access-rule.service/access-rule.service";
 import type { AccessRule, ScopeType, SubjectType } from "@/swagger-models/authorization-client/index";
 import { Action, ResourceType, SubjectTypeExtended } from "@/swagger-models/authorization-client/index";
@@ -152,15 +153,25 @@ const {
 } = useAccessRuleRoles((role) => isOrgUnitAdministratorRole(role, props.defaultRole));
 const role = ref<ISelectOption | null>(null);
 const rolesError = ref("");
-// A retried save skips the subjects whose access rule already exists.
-const completedSubjects = ref(new Set<string>());
-
 const isAllAuthenticatedUsers = computed(() => subject.value?.value === SubjectTypeExtended.AllAuthenticatedUsers);
+
+// Subjects that already hold the selected role here are listed above, so they aren't added or counted again.
+const isAlreadyAdministrator = (subjectId: string): boolean =>
+  props.existingAdministrators.some(
+    (rule) =>
+      rule.subjectType === subject.value?.value &&
+      rule.subjectId === subjectId &&
+      rule.roleId === Number(role.value?.value),
+  );
+
+const pendingSubjects = computed(() =>
+  subjects.value.filter((selected) => !isAlreadyAdministrator(String(selected.value))),
+);
 
 const unsavedCount = computed(() => {
   if (!administrator.value) return 0;
   if (isAllAuthenticatedUsers.value) return 1;
-  return subjects.value.filter((selected) => !completedSubjects.value.has(String(selected.value))).length;
+  return pendingSubjects.value.length;
 });
 
 // Counts only what a save would still create, so a parent can add it to the administrators already saved.
@@ -180,7 +191,6 @@ onBeforeUnmount(() => {
 
 function onSubjectTypeChange(): void {
   subjects.value = [];
-  completedSubjects.value = new Set();
 }
 
 watch(
@@ -223,19 +233,21 @@ async function save(scope: IAdministratorsScope): Promise<void> {
     reset();
     return;
   }
-  const failedSubjects: string[] = [];
-  for (const selected of subjects.value) {
+  const failures: string[] = [];
+  const failedIds = new Set<string>();
+  for (const selected of pendingSubjects.value) {
     const subjectId = String(selected.value);
-    if (completedSubjects.value.has(subjectId)) continue;
     try {
       await accessRuleService.createAccessRule({ ...rule, subjectId, subjectType: subject.value.value as SubjectType });
-      completedSubjects.value = new Set(completedSubjects.value).add(subjectId);
-    } catch {
-      failedSubjects.push(subjectId);
+    } catch (error) {
+      failedIds.add(subjectId);
+      failures.push(`${subjectId}: ${extractErrorMessages(error, "unknown error").join(" ")}`);
     }
   }
-  if (failedSubjects.length) {
-    throw new Error(`Couldn't add ${failedSubjects.join(", ")} as administrator`);
+  if (failures.length) {
+    // Saved subjects become existing administrators, so only the failed ones stay selected for a retry.
+    subjects.value = subjects.value.filter((selected) => failedIds.has(String(selected.value)));
+    throw new Error(`Couldn't add as administrator: ${failures.join("; ")}`);
   }
   reset();
 }
@@ -243,7 +255,6 @@ async function save(scope: IAdministratorsScope): Promise<void> {
 function reset(): void {
   administrator.value = false;
   subjects.value = [];
-  completedSubjects.value = new Set();
 }
 
 defineExpose({ validate, save, reset, hasAdministrator: computed(() => administrator.value) });

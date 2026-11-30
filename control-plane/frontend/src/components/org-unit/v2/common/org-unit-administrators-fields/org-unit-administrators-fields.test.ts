@@ -171,7 +171,10 @@ describe("OrgUnitAdministratorsFields", () => {
       .mockResolvedValueOnce({} as never)
       .mockRejectedValueOnce(new Error("failed"));
 
-    await expect(wrapper.vm.save(SCOPE)).rejects.toThrow("Couldn't add grace@run.ai as administrator");
+    await expect(wrapper.vm.save(SCOPE)).rejects.toThrow("Couldn't add as administrator: grace@run.ai: failed");
+    expect(wrapper.findComponent(SubjectAddableMultiSelect).props("selectedSubjectsOptions")).toEqual([
+      { label: "grace@run.ai", value: "grace@run.ai" },
+    ]);
     await flushPromises();
     expect(wrapper.emitted("update:count")?.at(-1)).toEqual([1]);
 
@@ -187,6 +190,21 @@ describe("OrgUnitAdministratorsFields", () => {
       roleId: 7,
       subjectType: SubjectTypeExtended.User,
     });
+  });
+
+  it("doesn't add or count a subject who already holds the selected role here", async () => {
+    await wrapper.setProps({
+      existingAdministrators: [
+        { id: 1, subjectId: "ada@run.ai", subjectType: SubjectTypeExtended.User, roleId: 7 },
+      ] as never,
+    });
+    await addAdministrator();
+    await selectSubjects("ada@run.ai", "grace@run.ai");
+
+    expect(wrapper.emitted("update:count")?.at(-1)).toEqual([1]);
+    await wrapper.vm.save(SCOPE);
+    const subjectIds = vi.mocked(accessRuleService.createAccessRule).mock.calls.map(([rule]) => rule.subjectId);
+    expect(subjectIds).toEqual(["grace@run.ai"]);
   });
 
   it("keeps adding the other subjects when one fails", async () => {

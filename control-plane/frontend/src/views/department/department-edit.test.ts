@@ -413,6 +413,25 @@ describe("DepartmentEdit", () => {
       expect(steps).toEqual([`created ${DEPARTMENT_ID}`, "navigate"]);
     });
 
+    it("stays open after creating with Close when the form's follow-up fails", async () => {
+      await mountComponent();
+      const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+      const onComplete = vi.fn();
+
+      wrapper.findComponent({ name: "DepartmentEditFormV2" }).vm.$emit("on-save", {
+        department: { name: "New Department", clusterId: CLUSTER_ID },
+        action: ESaveOrgUnitAction.Close,
+        onSaved: vi.fn().mockRejectedValue(new Error("administrators failed")),
+        onComplete,
+      });
+      await flushPromises();
+
+      expect(orgUnitService.createDepartment).toHaveBeenCalledTimes(1);
+      expect(mockRouter.push).not.toHaveBeenCalled();
+      expect(onComplete).toHaveBeenCalled();
+      errorSpy.mockRestore();
+    });
+
     it("reports the department as created even when the form's follow-up fails", async () => {
       await mountComponent();
 

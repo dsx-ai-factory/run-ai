@@ -41,8 +41,9 @@ export function useAccessRuleRoles(isOffered: (role: Role) => boolean = () => tr
         )
       : [],
   );
+  // The Roles page can leave a search-filtered list in the store, so this always reloads the full list.
   async function loadRoles() {
-    if (canReadRoles.value && roleStore.roleList.length === 0) await roleStore.loadRoles();
+    if (canReadRoles.value) await roleStore.loadRoles();
   }
   function validateRole(option: ISelectOption | null | undefined): boolean | string {
     if (!option) return errorMessages.ROLE_TYPE_NOT_EMPTY;

@@ -63,6 +63,22 @@ describe("isOrgUnitAdministratorRole", () => {
 });
 
 describe("scheduling department administrator role selection", () => {
+  it("reloads the full role list even when the store already holds a filtered one", async () => {
+    usePermissionStore().setPermissions([
+      { displayName: "Test", groupId: "iam", resourceType: ResourceType.Roles, actions: [Action.Read] },
+      { displayName: "Test", groupId: "iam", resourceType: ResourceType.AccessRules, actions: [Action.Create] },
+      { displayName: "Test", groupId: "iam", resourceType: ResourceType.Department, actions: [Action.Read] },
+    ]);
+    useRoleStore().roles = [{ ...roles[1] }];
+    const list = vi.spyOn(rolesService, "list").mockResolvedValue(roles);
+    const accessRuleRoles = useAccessRuleRoles();
+
+    await accessRuleRoles.loadRoles();
+
+    expect(list).toHaveBeenCalledTimes(1);
+    expect(accessRuleRoles.roleOptions.value.map((option) => option.value)).toContain(1);
+  });
+
   it("offers only the roles the caller allows", async () => {
     usePermissionStore().setPermissions([
       { displayName: "Test", groupId: "iam", resourceType: ResourceType.Roles, actions: [Action.Read] },

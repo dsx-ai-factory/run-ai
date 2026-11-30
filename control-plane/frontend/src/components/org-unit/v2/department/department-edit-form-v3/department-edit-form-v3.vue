@@ -252,8 +252,17 @@ const isScopeNameDirty = computed(
 );
 
 const initialNodePoolOrder = ref<string[]>([...(props.department.defaultNodePools ?? [])]);
+// The backend never adds pools created after the department was saved, so they follow the saved order.
+function withClusterPools(saved: string[]): string[] {
+  const savedNames = new Set(saved);
+  const added = props.nodePoolsMinimal.map(({ name }) => name).filter((name) => name && !savedNames.has(name));
+  return [...saved, ...resourceUtil.sortNodePoolNames(added)];
+}
+
 const isNodePoolOrderDirty = computed(
-  () => (localDepartment.value.defaultNodePools ?? []).join() !== initialNodePoolOrder.value.join(),
+  () =>
+    withClusterPools(localDepartment.value.defaultNodePools ?? []).join() !==
+    withClusterPools(initialNodePoolOrder.value).join(),
 );
 
 const accessRulesCount = ref(0);
@@ -311,13 +320,7 @@ const wizardSteps = computed<IRunaiWizardLayoutStep[]>(() =>
 const isNodePoolStep = computed(() => NODE_POOL_STEPS.includes(currentStep.value?.name ?? ""));
 const isReorderStep = computed(() => currentStep.value?.name === EStepNames.GpuQuota);
 
-// The backend never adds pools created after the department was saved, so they follow the saved order.
-const departmentNodePools = computed<string[]>(() => {
-  const saved = localDepartment.value.defaultNodePools ?? [];
-  const savedNames = new Set(saved);
-  const added = props.nodePoolsMinimal.map(({ name }) => name).filter((name) => name && !savedNames.has(name));
-  return [...saved, ...resourceUtil.sortNodePoolNames(added)];
-});
+const departmentNodePools = computed<string[]>(() => withClusterPools(localDepartment.value.defaultNodePools ?? []));
 
 const stepNodePools = computed<string[]>(() => {
   const ordered = departmentNodePools.value;
@@ -542,7 +545,10 @@ const runUnlessStep1 = async (action: () => Promise<void>): Promise<void> => {
   else await runGuardedAction(action);
 };
 
+const isSaving = (): boolean => !!submittingAction.value || props.isDepartmentSubmitting;
+
 const handleSubmitAndClose = async (): Promise<void> => {
+  if (isSaving()) return;
   await runUnlessStep1(async () => {
     if (!(await validate()) || !isAdministratorsValid()) return;
 
@@ -555,6 +561,7 @@ const handleSubmitAndClose = async (): Promise<void> => {
 };
 
 const handleSubmitAndContinue = async (): Promise<void> => {
+  if (isSaving()) return;
   if (!(await validate()) || !isAdministratorsValid()) return;
 
   submittingAction.value = "continue";
