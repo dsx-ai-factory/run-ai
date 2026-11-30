@@ -1520,6 +1520,11 @@ postgresql:
   # problems on a specific cluster and you have confirmed the DB is not MD5.
   md5Guard:
     enabled: true
+    # Scheduling of the guard Job. Left empty, global.affinity and global.tolerations apply, as in the other hook Jobs.
+    # affinity replaces global.affinity; tolerations are added before global.tolerations.
+    nodeSelector: {}
+    tolerations: []
+    affinity: {}
   image:
     registry: docker.io
     repository: bitnamilegacy/postgresql

@@ -1,0 +1,104 @@
+suite: Test scram-md5-guard Job scheduling
+
+templates:
+  - templates/helm-hooks/scram-md5-guard/job.yaml
+
+tests:
+  - it: should render the default global affinity and no tolerations or nodeSelector
+    asserts:
+      - isKind:
+          of: Job
+      - equal:
+          path: spec.template.spec.affinity.nodeAffinity.preferredDuringSchedulingIgnoredDuringExecution[0].preference.matchExpressions[0].key
+          value: node-role.kubernetes.io/runai-system
+      - notExists:
+          path: spec.template.spec.tolerations
+      - notExists:
+          path: spec.template.spec.nodeSelector
+
+  - it: should apply global affinity and global tolerations, like the other hook Jobs
+    set:
+      global:
+        tolerations:
+          - key: node-role.kubernetes.io/control-plane
+            operator: Exists
+            effect: NoSchedule
+        affinity:
+          nodeAffinity:
+            requiredDuringSchedulingIgnoredDuringExecution:
+              nodeSelectorTerms:
+                - matchExpressions:
+                    - key: node-role.kubernetes.io/control-plane
+                      operator: Exists
+    asserts:
+      - equal:
+          path: spec.template.spec.tolerations
+          value:
+            - key: node-role.kubernetes.io/control-plane
+              operator: Exists
+              effect: NoSchedule
+      # Helm merges the value maps, so the default preferred term stays next to the required one (same as the other hooks).
+      - equal:
+          path: spec.template.spec.affinity.nodeAffinity.requiredDuringSchedulingIgnoredDuringExecution
+          value:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: node-role.kubernetes.io/control-plane
+                    operator: Exists
+
+  - it: should apply md5Guard nodeSelector, put md5Guard tolerations before the global ones and let md5Guard affinity replace the global one
+    set:
+      global:
+        tolerations:
+          - key: node-role.kubernetes.io/control-plane
+            operator: Exists
+            effect: NoSchedule
+      postgresql:
+        md5Guard:
+          nodeSelector:
+            example.com/system: "true"
+          tolerations:
+            - key: example.com/system
+              operator: Exists
+              effect: NoSchedule
+          affinity:
+            nodeAffinity:
+              requiredDuringSchedulingIgnoredDuringExecution:
+                nodeSelectorTerms:
+                  - matchExpressions:
+                      - key: example.com/system
+                        operator: In
+                        values: ["true"]
+    asserts:
+      - equal:
+          path: spec.template.spec.nodeSelector
+          value:
+            example.com/system: "true"
+      - equal:
+          path: spec.template.spec.tolerations
+          value:
+            - key: example.com/system
+              operator: Exists
+              effect: NoSchedule
+            - key: node-role.kubernetes.io/control-plane
+              operator: Exists
+              effect: NoSchedule
+      - equal:
+          path: spec.template.spec.affinity
+          value:
+            nodeAffinity:
+              requiredDuringSchedulingIgnoredDuringExecution:
+                nodeSelectorTerms:
+                  - matchExpressions:
+                      - key: example.com/system
+                        operator: In
+                        values: ["true"]
+
+  - it: should not render the Job when the guard is disabled
+    set:
+      postgresql:
+        md5Guard:
+          enabled: false
+    asserts:
+      - hasDocuments:
+          count: 0
