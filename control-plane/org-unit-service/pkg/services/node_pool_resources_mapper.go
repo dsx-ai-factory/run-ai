@@ -8,6 +8,7 @@ package services
 import (
 	cluster_openapi "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/client/generated"
 	"github.com/dsx-ai-factory/run-ai/control-plane/org-unit-service/generated/pkg/api"
+	"github.com/dsx-ai-factory/run-ai/control-plane/org-unit-service/pkg/database/dao"
 	"github.com/dsx-ai-factory/run-ai/control-plane/org-unit-service/pkg/database/models"
 	"k8s.io/utils/ptr"
 )
@@ -102,4 +103,25 @@ func MapModelDepartmentNodePoolResourcesToApi(nodePoolResources models.Departmen
 		Resources:    resources,
 	}
 	return response
+}
+
+// RankSumsResponse maps sums per rank and adds them up into the total, so a grouped request needs one query.
+func RankSumsResponse(rankSums []dao.NodePoolResourcesRankSums) ([]api.NodePoolResourcesRankSum, dao.NodePoolResourcesSums) {
+	ranks := make([]api.NodePoolResourcesRankSum, 0, len(rankSums))
+	var total dao.NodePoolResourcesSums
+	for _, sums := range rankSums {
+		ranks = append(ranks, api.NodePoolResourcesRankSum{
+			Rank:        sums.Rank,
+			Count:       sums.Count,
+			WeightsSum:  sums.WeightsSum,
+			DeservedSum: sums.DeservedSum,
+		})
+		total.WeightsSum += sums.WeightsSum
+		if total.DeservedSum < 0 || sums.DeservedSum < 0 {
+			total.DeservedSum = -1
+		} else {
+			total.DeservedSum += sums.DeservedSum
+		}
+	}
+	return ranks, total
 }

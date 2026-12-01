@@ -24,10 +24,12 @@ var _ MappedNullable = &SumResponse{}
 
 // SumResponse struct for SumResponse
 type SumResponse struct {
-	// The sum of the GPU over-quota weights the scheduler uses. When the node pool's weights aren't adjustable, each weight is the guaranteed GPU quota: a quota of 0 counts as 0.01, an unlimited quota counts as 0, and a quota that isn't set counts as 1.
+	// The sum of the GPU over-quota weights the scheduler uses. With adjustable weights, a weight that isn't set counts as 1. In a node pool with guaranteed quota and without adjustable weights, each weight follows the guaranteed GPU quota: a quota of 0 counts as 0.01, an unlimited quota counts as 0, and a quota that isn't set counts as 1.
 	WeightsSum float64 `json:"weightsSum"`
 	// The sum of the guaranteed GPU quotas, or -1 when any of them is unlimited.
 	DeservedSum float64 `json:"deservedSum"`
+	// The sums for each rank that has at least one row. Returned only when groupBy is rank.
+	Ranks []NodePoolResourcesRankSum `json:"ranks,omitempty"`
 }
 
 type _SumResponse SumResponse
@@ -99,6 +101,38 @@ func (o *SumResponse) SetDeservedSum(v float64) {
 	o.DeservedSum = v
 }
 
+// GetRanks returns the Ranks field value if set, zero value otherwise.
+func (o *SumResponse) GetRanks() []NodePoolResourcesRankSum {
+	if o == nil || IsNil(o.Ranks) {
+		var ret []NodePoolResourcesRankSum
+		return ret
+	}
+	return o.Ranks
+}
+
+// GetRanksOk returns a tuple with the Ranks field value if set, nil otherwise
+// and a boolean to check if the value has been set.
+func (o *SumResponse) GetRanksOk() ([]NodePoolResourcesRankSum, bool) {
+	if o == nil || IsNil(o.Ranks) {
+		return nil, false
+	}
+	return o.Ranks, true
+}
+
+// HasRanks returns a boolean if a field has been set.
+func (o *SumResponse) HasRanks() bool {
+	if o != nil && !IsNil(o.Ranks) {
+		return true
+	}
+
+	return false
+}
+
+// SetRanks gets a reference to the given []NodePoolResourcesRankSum and assigns it to the Ranks field.
+func (o *SumResponse) SetRanks(v []NodePoolResourcesRankSum) {
+	o.Ranks = v
+}
+
 func (o SumResponse) MarshalJSON() ([]byte, error) {
 	toSerialize, err := o.ToMap()
 	if err != nil {
@@ -111,6 +145,9 @@ func (o SumResponse) ToMap() (map[string]interface{}, error) {
 	toSerialize := map[string]interface{}{}
 	toSerialize["weightsSum"] = o.WeightsSum
 	toSerialize["deservedSum"] = o.DeservedSum
+	if !IsNil(o.Ranks) {
+		toSerialize["ranks"] = o.Ranks
+	}
 	return toSerialize, nil
 }
 

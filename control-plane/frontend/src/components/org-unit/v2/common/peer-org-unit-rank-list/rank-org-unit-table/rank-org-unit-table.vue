@@ -40,6 +40,7 @@ import type { IFilterBy } from "@/models/filter.model";
 import { ECustomCell, type ICellIconConfig, type ITableColumn } from "@/models/table.model";
 import type { DepartmentNodePoolResources, ProjectNodePoolResources } from "@/swagger-models/org-unit-service-client";
 import { EQuotaEntity } from "@/models/resource.model";
+import { schedulerWeight } from "../scheduler-weight.util";
 
 // Union type to support both project and department node pool resources
 export type OrgUnitNodePoolResources = ProjectNodePoolResources | DepartmentNodePoolResources;
@@ -109,7 +110,14 @@ const rowsWithPendingChanges = computed(() => {
     const serverWeight = orgUnit.resources?.gpu?.overQuotaWeight ?? null;
     const deserved = orgUnit.resources?.gpu?.deserved ?? null;
     const pendingChange = props.pendingWeightChanges?.get(orgUnit.orgUnitId);
-    const weight = pendingChange ? pendingChange.newWeight : serverWeight;
+    // The rank total counts the weight the scheduler uses; when weights follow the quota, the row's share must
+    // too, or a zero quota shows 0% of a total that includes it. An unlimited quota keeps the chart hidden.
+    const quotaWeight = deserved === -1 ? -1 : schedulerWeight(orgUnit.resources?.gpu, false);
+    const weight = pendingChange
+      ? pendingChange.newWeight
+      : props.isOverQuotaPriorityEnabled
+        ? serverWeight
+        : quotaWeight;
     const isCurrentOrgUnit = props.currentOrgUnitId === orgUnit.orgUnitId;
 
     return {

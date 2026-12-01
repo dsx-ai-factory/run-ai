@@ -2177,7 +2177,14 @@ func (c *DepartmentsAPIController) SumDepartmentNodePoolResources(w http.Respons
 		}
 		////////////////////////// RUNAI END /////////////////////////////////
 	}
-	result, err := c.service.SumDepartmentNodePoolResources(r.Context(), nodepoolIdParam, filterByParam)
+	var groupByParam string
+	if query.Has("groupBy") {
+		param := query.Get("groupBy")
+
+		groupByParam = param
+	} else {
+	}
+	result, err := c.service.SumDepartmentNodePoolResources(r.Context(), nodepoolIdParam, filterByParam, groupByParam)
 	// If an error occurred, encode the error with the status code
 	if err != nil {
 		c.errorHandler(w, r, err, &result, nil)

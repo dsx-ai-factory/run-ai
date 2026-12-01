@@ -37,6 +37,10 @@ const (
 	AgentDefaultOverQuotaWeight = 1.0
 )
 
+// AdjustableGpuWeightColumn is the GPU over-quota weight the scheduler uses when adjustable weights are
+// enabled: the stored weight, or the agent's default when none is stored. An explicit 0 stays 0.
+var AdjustableGpuWeightColumn = fmt.Sprintf("COALESCE(gpu_over_quota_weight, %g)", AgentDefaultOverQuotaWeight)
+
 // NonAdjustableGpuWeightColumn is the GPU over-quota weight the scheduler uses when adjustable
 // weights are disabled: deserved, floored at MinOverQuotaWeight for zero, none for unlimited,
 // and the agent's default when no quota is set.

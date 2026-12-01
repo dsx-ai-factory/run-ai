@@ -22,7 +22,7 @@ var dummySumResponse = runaihttp.AssertPattern
 
 type SumResponse struct {
 
-	// The sum of the GPU over-quota weights the scheduler uses. When the node pool's weights aren't adjustable, each weight is the guaranteed GPU quota: a quota of 0 counts as 0.01, an unlimited quota counts as 0, and a quota that isn't set counts as 1.
+	// The sum of the GPU over-quota weights the scheduler uses. With adjustable weights, a weight that isn't set counts as 1. In a node pool with guaranteed quota and without adjustable weights, each weight follows the guaranteed GPU quota: a quota of 0 counts as 0.01, an unlimited quota counts as 0, and a quota that isn't set counts as 1.
 	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
 	//WeightsSum float64 `json:"weightsSum"`
 	WeightsSum float64 `json:"weightsSum" gorm:"not null;"`
@@ -32,6 +32,12 @@ type SumResponse struct {
 	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
 	//DeservedSum float64 `json:"deservedSum"`
 	DeservedSum float64 `json:"deservedSum" gorm:"not null;"`
+	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
+
+	// The sums for each rank that has at least one row. Returned only when groupBy is rank.
+	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
+	//Ranks []NodePoolResourcesRankSum `json:"ranks,omitempty"`
+	Ranks []NodePoolResourcesRankSum `json:"ranks,omitempty" gorm:"serializer:json; type:jsonb;not null;"`
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
 }
 
@@ -47,6 +53,11 @@ func AssertSumResponseRequired(obj SumResponse) error {
 		}
 	}
 
+	for _, el := range obj.Ranks {
+		if err := AssertNodePoolResourcesRankSumRequired(el); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 
@@ -62,5 +73,15 @@ func AssertSumResponseConstraints(obj SumResponse) error {
 	//////////////////////// RUNAI START (2.1) //////////////////////////
 
 	//////////////////////// RUNAI END //////////////////////////
+	//////////////////////// RUNAI START (18.2) //////////////////////////
+	//////////////////////// RUNAI END //////////////////////////
+	//////////////////////// RUNAI START (2.1) //////////////////////////
+
+	//////////////////////// RUNAI END //////////////////////////
+	for _, el := range obj.Ranks {
+		if err := AssertNodePoolResourcesRankSumConstraints(el); err != nil {
+			return err
+		}
+	}
 	return nil
 }
