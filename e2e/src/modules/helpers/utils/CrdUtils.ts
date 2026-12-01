@@ -8,9 +8,74 @@ import { kubeCli } from '../../cli';
 import { flowRootState } from '../config/config';
 import { crds, logger, versionUtils, waitUtils } from '../index';
 
+import { Resource, Resources, Units } from '../../api/apis/orgUnitApi';
+import { SchedulingCapabilities } from '../../api/apis/clusterApi';
+import { mapValues } from 'lodash-es';
+import type {
+    OrgUnitSchedulingState,
+    QueueSchedulingState,
+    SchedulingResourceValues
+} from '../models/orgUnitScheduling';
+import { projectUtils } from '../index';
+
 const MiB_TO_MB_MULTIPLY_FACTOR = 1.048576; // (2^20 / 10^6)
 
 export class CrdUtils {
+    private schedulingResourceValues(resource?: Resource): SchedulingResourceValues {
+        return {
+            deserved: resource?.deserved ?? -1,
+            limit: resource?.limit ?? -1,
+            overQuotaWeight: resource?.overQuotaWeight ?? 1
+        };
+    }
+
+    private convertMemoryToMB(value: number, units: Units): number {
+        if (value < 0) {
+            return value;
+        }
+
+        switch (units) {
+            case Units.Mib:
+                return this.convertNumberFromMibToMB(value);
+            case Units.Mb:
+                return this.roundNumberToThreeDigitsAfterDecimal(value);
+            case Units.Gb:
+                return this.roundNumberToThreeDigitsAfterDecimal(value * 1000);
+            default:
+                throw new Error(`Unsupported memory unit: ${units}`);
+        }
+    }
+
+    getExpectedNodePoolSchedulingState(
+        orgUnitResources: Resources,
+        capabilities: SchedulingCapabilities
+    ): { entry: OrgUnitSchedulingState; queue: QueueSchedulingState } {
+        const resources = {
+            gpu: this.schedulingResourceValues(orgUnitResources.gpu),
+            cpu: this.schedulingResourceValues(orgUnitResources.cpu),
+            memory: this.schedulingResourceValues(orgUnitResources.memory)
+        };
+        const { memory } = resources;
+        const memoryUnits = orgUnitResources.memory?.units ?? Units.Mb;
+        if (!capabilities.adjustableWeights && memory.deserved >= 0) {
+            memory.overQuotaWeight = this.convertMemoryToMB(memory.overQuotaWeight, memoryUnits);
+        }
+        memory.deserved = this.convertMemoryToMB(memory.deserved, memoryUnits);
+        memory.limit = this.convertMemoryToMB(memory.limit, memoryUnits);
+        this.roundMemoryQuotaToThreeDigitsAfterDecimal(resources);
+        const priority = projectUtils.mapPriorityToNumber(orgUnitResources.rank || 'MediumLow');
+        return {
+            entry: { resources, priority },
+            queue: {
+                resources: mapValues(resources, ({ deserved, ...values }) => ({
+                    quota: deserved,
+                    ...values
+                })),
+                priority
+            }
+        };
+    }
+
     roundMemoryQuotaToThreeDigitsAfterDecimal(queuespec: any): any {
         if (!queuespec || !queuespec['memory']) {
             return queuespec;
@@ -74,7 +139,7 @@ export class CrdUtils {
         if (num === null || num <= 0) {
             return num;
         }
-        return Math.round(num * MiB_TO_MB_MULTIPLY_FACTOR * 1000) / 1000;
+        return this.roundNumberToThreeDigitsAfterDecimal(num * MiB_TO_MB_MULTIPLY_FACTOR);
     }
 
     roundNumberToThreeDigitsAfterDecimal(num: number): number {

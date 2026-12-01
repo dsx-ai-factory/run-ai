@@ -27,11 +27,45 @@ import { AccessRulesBatchCreateResponse } from '../../api/apis/authorizationApi/
 import { RoleCreationFieldsInternal } from '../../api/apis/authorizationApi/generated/model/roleCreationFieldsInternal';
 import { RolePermissionSet } from '../../api/apis/authorizationApi/generated/model/rolePermissionSet';
 import { ResourceType } from '../../api/apis/authorizationApi/generated/model/resourceType';
+import { GetPermittedScopesRequest } from '../../api/apis/authorizationApi/generated/model/getPermittedScopesRequest';
+import { PermittedScopes } from '../../api/apis/authorizationApi/generated/model/permittedScopes';
 
 export const aiPractitionerRoleName = 'AI practitioner';
 export const projectManagerRoleName = 'Project administrator';
 
 export class AuthorizationUtils {
+    async cleanupAccessRules(rules: AccessRule[]): Promise<void> {
+        await Promise.all(
+            [...rules].map(async (rule) => {
+                try {
+                    await this.deleteAccessRule(rule);
+                    const index = rules.indexOf(rule);
+                    if (index >= 0) {
+                        rules.splice(index, 1);
+                    }
+                } catch (error) {
+                    logger.error(`Failed to delete access rule ${rule.id}`, error);
+                }
+            })
+        );
+    }
+
+    async cleanupRoles(roleIds: number[]): Promise<void> {
+        await Promise.all(
+            [...roleIds].map(async (roleId) => {
+                try {
+                    await this.deleteRole(roleId);
+                    const index = roleIds.indexOf(roleId);
+                    if (index >= 0) {
+                        roleIds.splice(index, 1);
+                    }
+                } catch (error) {
+                    logger.error(`Failed to delete role ${roleId}`, error);
+                }
+            })
+        );
+    }
+
     async getRoles(
         token: string = flowRootState.users.system_administrator.accessToken,
         rolesApi = authorizationApi.rolesApi,
@@ -64,15 +98,7 @@ export class AuthorizationUtils {
         includeInternal?: boolean
     ): Promise<Role[]> {
         authorizationApi.rolesApi.accessToken = token;
-        const response = await rolesApi.getRoles(
-            null,
-            null,
-            null,
-            null,
-            filter,
-            null,
-            includeInternal
-        );
+        const response = await rolesApi.getRoles(null, null, null, null, filter, null, includeInternal);
         return response?.body.roles;
     }
 
@@ -299,7 +325,10 @@ export class AuthorizationUtils {
         const roles = await this.getRoles(accessToken);
         for (const roleName of roleNames) {
             const role = roles.find((r) => r.name === roleName);
-            if (!role) throw new Error(`role ${roleName} not defined!`);
+
+            if (!role) {
+                throw new Error(`role ${roleName} not defined!`);
+            }
 
             await this.createAccessRuleWithDefaults(
                 user.username,
@@ -327,6 +356,18 @@ export class AuthorizationUtils {
         expect(response.response.statusCode).equal(StatusCodes.OK);
 
         return response.body;
+    }
+
+    async getPermittedUpdateScopes(
+        resourceType: ResourceType,
+        accessToken: string
+    ): Promise<PermittedScopes> {
+        authorizationApi.permissionsApi.accessToken = accessToken;
+        const response = await authorizationApi.permissionsApi.getPermittedScopes({
+            resourceType,
+            action: GetPermittedScopesRequest.ActionEnum.Update
+        });
+        return response.body.update;
     }
 
     getActionsForResource(permissions: Permission[], resource: ResourceType): string[] {
@@ -371,7 +412,10 @@ export class AuthorizationUtils {
         writeResources: Set<ResourceType>
     ): Permission[] {
         return availablePermissions.flatMap((permission): Permission[] => {
-            if (!permission.actions?.length) return [];
+            if (!permission.actions?.length) {
+                return [];
+            }
+
             if (writeResources.has(permission.resourceType)) {
                 return [{ ...permission, actions: permission.actions } as Permission];
             }
