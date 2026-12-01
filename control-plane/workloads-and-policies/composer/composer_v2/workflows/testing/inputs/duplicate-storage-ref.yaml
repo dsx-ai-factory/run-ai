@@ -6,11 +6,11 @@ groups:
     storageRef:
     - name: data
       type: s3
-      outputs:
+      output:
         mountPath: /mnt/out
     - name: data
       type: s3
-      outputs:
+      output:
         mountPath: /mnt/out2
 storage:
   s3:

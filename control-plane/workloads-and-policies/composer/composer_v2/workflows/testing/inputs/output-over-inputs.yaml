@@ -6,7 +6,7 @@ groups:
     storageRef:
     - name: data
       type: s3
-      outputs:
+      output:
         mountPath: /mnt/out
 - name: train
   dependsOn: [prepare]
@@ -19,7 +19,7 @@ groups:
       inputs:
       - group: prepare
         mountPath: /mnt/in/prepare
-      outputs:
+      output:
         mountPath: /mnt
 storage:
   s3:

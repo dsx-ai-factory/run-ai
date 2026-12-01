@@ -241,9 +241,9 @@ var _ = Describe("workflows service validations", func() {
 				AccessKeySecret: convutils.Ref("robotics-s3"),
 			}}}
 			request.Spec.Groups[0].Tasks[0].StorageRef = &[]api.WorkflowS3StorageRef{{
-				Name:    convutils.Ref("data"),
-				Type:    convutils.Ref(api.WORKFLOWSTORAGETYPE_S3),
-				Outputs: &api.WorkflowS3StorageRefOutputs{MountPath: convutils.Ref("/mnt/out")},
+				Name:   convutils.Ref("data"),
+				Type:   convutils.Ref(api.WORKFLOWSTORAGETYPE_S3),
+				Output: &api.WorkflowS3StorageRefOutput{MountPath: convutils.Ref("/mnt/out")},
 			}}
 
 			response, _ := workflowsService.CreateWorkflow(ctx, *request)

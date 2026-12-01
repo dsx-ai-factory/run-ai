@@ -7,7 +7,7 @@ groups:
     storageRef:
     - name: data
       type: s3
-      outputs:
+      output:
         mountPath: /mnt/out
   - name: monitor
     image: busybox:1.37

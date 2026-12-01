@@ -23650,21 +23650,21 @@ export interface WorkflowS3StorageRef {
     'inputs'?: Array<WorkflowStorageRefInput> | null;
     /**
      * 
-     * @type {WorkflowS3StorageRefOutputs}
+     * @type {WorkflowS3StorageRefOutput}
      * @memberof WorkflowS3StorageRef
      */
-    'outputs'?: WorkflowS3StorageRefOutputs | null;
+    'output'?: WorkflowS3StorageRefOutput | null;
 }
 /**
- * The folder in which the task writes its outputs. Its files are kept in the storage, in a folder of the task\'s own.
+ * The folder in which the task writes its output. Its files are kept in the storage, in a folder of the task\'s own.
  * @export
- * @interface WorkflowS3StorageRefOutputs
+ * @interface WorkflowS3StorageRefOutput
  */
-export interface WorkflowS3StorageRefOutputs {
+export interface WorkflowS3StorageRefOutput {
     /**
      * The path of the folder in the task\'s container. (mandatory)
      * @type {string}
-     * @memberof WorkflowS3StorageRefOutputs
+     * @memberof WorkflowS3StorageRefOutput
      */
     'mountPath'?: string | null;
 }

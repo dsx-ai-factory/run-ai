@@ -787,7 +787,7 @@ Class | Method | HTTP request | Description
  - [WorkflowS3Common](docs/WorkflowS3Common.md)
  - [WorkflowS3Instance](docs/WorkflowS3Instance.md)
  - [WorkflowS3StorageRef](docs/WorkflowS3StorageRef.md)
- - [WorkflowS3StorageRefOutputs](docs/WorkflowS3StorageRefOutputs.md)
+ - [WorkflowS3StorageRefOutput](docs/WorkflowS3StorageRefOutput.md)
  - [WorkflowSpec](docs/WorkflowSpec.md)
  - [WorkflowSpecSpec](docs/WorkflowSpecSpec.md)
  - [WorkflowStorageProfile](docs/WorkflowStorageProfile.md)

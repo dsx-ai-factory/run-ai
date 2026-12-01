@@ -592,7 +592,7 @@ pkg/api/model_workflow_placement_profile.go
 pkg/api/model_workflow_s3_common.go
 pkg/api/model_workflow_s3_instance.go
 pkg/api/model_workflow_s3_storage_ref.go
-pkg/api/model_workflow_s3_storage_ref_outputs.go
+pkg/api/model_workflow_s3_storage_ref_output.go
 pkg/api/model_workflow_spec.go
 pkg/api/model_workflow_spec_spec.go
 pkg/api/model_workflow_storage_profile.go

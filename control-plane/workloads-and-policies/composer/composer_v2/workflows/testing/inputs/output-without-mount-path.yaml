@@ -6,7 +6,7 @@ groups:
     storageRef:
     - name: data
       type: s3
-      outputs: {}
+      output: {}
 storage:
   s3:
   - name: data

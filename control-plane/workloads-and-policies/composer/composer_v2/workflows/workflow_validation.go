@@ -204,8 +204,9 @@ func validateReservedMetadata(location string, task *workloadsApi.WorkflowTask) 
 
 // validateStorageRefs verifies that the task references existing storage, each once, and that the folders of its
 // inputs and outputs are apart: each output folder gets a volume of its own, and the inputs' folders get a volume
-// on the folder that contains them. It also verifies that the task writes its outputs to different buckets, because
-// all the outputs of a task get the same key, and in one bucket they would be written to the same folder.
+// on the folder that contains them. It also verifies that the task's outputs, each in another storage, are in different
+// buckets, because all the outputs of a task get the same key, and in one bucket they would be written to the same
+// folder.
 func validateStorageRefs(location string, task *workloadsApi.WorkflowTask, profiles profileNames) *workloadsApi.Error {
 	referenced := datastructs.NewSet[string]()
 	var outputFolders, inputFolders []string
@@ -228,8 +229,8 @@ func validateStorageRefs(location string, task *workloadsApi.WorkflowTask, profi
 		}
 		referenced.Add(name)
 
-		if outputs := ref.Outputs.Get(); outputs != nil {
-			mountPath, err := validateMountPath(refLocation+": outputs", outputs.MountPath.Get())
+		if output := ref.Output.Get(); output != nil {
+			mountPath, err := validateMountPath(refLocation+": output", output.MountPath.Get())
 			if err != nil {
 				return err
 			}
@@ -237,7 +238,7 @@ func validateStorageRefs(location string, task *workloadsApi.WorkflowTask, profi
 
 			if bucket, exists := profiles.s3Buckets[name]; exists {
 				if other, written := outputStorageByBucket[bucket]; written {
-					return badRequest(fmt.Sprintf("%s: storageRef: the task can't write outputs to both storage '%s' and storage '%s', "+
+					return badRequest(fmt.Sprintf("%s: storageRef: the task can't have an output in both storage '%s' and storage '%s', "+
 						"because they are the same bucket", location, other, name))
 				}
 				outputStorageByBucket[bucket] = name
@@ -350,11 +351,11 @@ func validateStorageInput(location, storage string, input *workloadsApi.Workflow
 			continue
 		}
 		for refIndex := range task.StorageRef {
-			if task.StorageRef[refIndex].GetName() == storage && task.StorageRef[refIndex].Outputs.Get() != nil {
+			if task.StorageRef[refIndex].GetName() == storage && task.StorageRef[refIndex].Output.Get() != nil {
 				return nil
 			}
 		}
-		return badRequest(fmt.Sprintf("%s: task '%s' of group '%s' doesn't write outputs to storage '%s'", location, inputTask, inputGroupName, storage))
+		return badRequest(fmt.Sprintf("%s: task '%s' of group '%s' has no output in storage '%s'", location, inputTask, inputGroupName, storage))
 	}
 	return badRequest(fmt.Sprintf("%s: task '%s' is not a task of group '%s'", location, inputTask, inputGroupName))
 }

@@ -6,7 +6,7 @@ groups:
     storageRef:
     - name: data
       type: s3
-      outputs:
+      output:
         mountPath: /mnt/out
 - name: hil
   dependsOn: [prepare]
@@ -21,11 +21,11 @@ groups:
       inputs:
       - group: prepare
         mountPath: /mnt/in/prepare
-      outputs:
+      output:
         mountPath: /mnt/out
     - name: logs
       type: s3
-      outputs:
+      output:
         mountPath: /mnt/logs/
   - name: monitor
     image: busybox:1.37
@@ -55,7 +55,7 @@ groups:
         mountPath: /mnt/logs-in/train
     - name: results
       type: s3
-      outputs:
+      output:
         mountPath: /mnt/results
 storage:
   s3:

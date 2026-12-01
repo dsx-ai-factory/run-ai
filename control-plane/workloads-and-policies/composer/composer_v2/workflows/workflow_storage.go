@@ -69,11 +69,11 @@ func (wc *WorkflowComposer) composeStorageRefs(group *workloadsApi.WorkflowGroup
 				return workloadsApi.NewError(err.Code, fmt.Sprintf("storage '%s': %s", ref.GetName(), err.Message))
 			}
 
-			if outputs := ref.Outputs.Get(); outputs != nil {
+			if output := ref.Output.Get(); output != nil {
 				name := fmt.Sprintf("%s%d", s3OutputsPrefix, refIndex)
-				mountPath := path.Clean(convutils.Deref(outputs.MountPath.Get(), ""))
+				mountPath := path.Clean(convutils.Deref(output.MountPath.Get(), ""))
 				if mountsPath(template.Container, mountPath) {
-					return badRequest(fmt.Sprintf("storageRef '%s': outputs: mountPath '%s' is already the mount path of another volume "+
+					return badRequest(fmt.Sprintf("storageRef '%s': output: mountPath '%s' is already the mount path of another volume "+
 						"of the task", ref.GetName(), mountPath))
 				}
 				addEmptyDirVolume(template, name, mountPath)

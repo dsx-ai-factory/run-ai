@@ -584,7 +584,7 @@ docs/WorkflowPlacementProfile.md
 docs/WorkflowS3Common.md
 docs/WorkflowS3Instance.md
 docs/WorkflowS3StorageRef.md
-docs/WorkflowS3StorageRefOutputs.md
+docs/WorkflowS3StorageRefOutput.md
 docs/WorkflowSpec.md
 docs/WorkflowSpecSpec.md
 docs/WorkflowStorageProfile.md
@@ -1223,7 +1223,7 @@ model_workflow_placement_profile.go
 model_workflow_s3_common.go
 model_workflow_s3_instance.go
 model_workflow_s3_storage_ref.go
-model_workflow_s3_storage_ref_outputs.go
+model_workflow_s3_storage_ref_output.go
 model_workflow_spec.go
 model_workflow_spec_spec.go
 model_workflow_storage_profile.go

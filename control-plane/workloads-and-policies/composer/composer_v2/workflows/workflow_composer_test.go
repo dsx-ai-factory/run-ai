@@ -296,9 +296,9 @@ var _ = Describe("workflow composer", func() {
 			"duplicate-storage-ref",
 			"group 'prepare', task 'prepare': storageRef: storage 'data' is referenced more than once",
 		),
-		Entry("a task that writes outputs to two storages of the same bucket",
+		Entry("a task with outputs in two storages of the same bucket",
 			"outputs-to-same-bucket",
-			"group 'prepare', task 'prepare': storageRef: the task can't write outputs to both storage 'data' and storage 'team-data', "+
+			"group 'prepare', task 'prepare': storageRef: the task can't have an output in both storage 'data' and storage 'team-data', "+
 				"because they are the same bucket",
 		),
 		Entry("a storage without a bucket",
@@ -314,9 +314,9 @@ var _ = Describe("workflow composer", func() {
 			"storage-session-token",
 			"group 'prepare', task 'prepare': storage 'data': awsSessionToken isn't supported in workflows",
 		),
-		Entry("outputs without a folder",
+		Entry("an output without a folder",
 			"output-without-mount-path",
-			"group 'prepare', task 'prepare': storageRef 'data': outputs: value for 'mountPath' must be provided",
+			"group 'prepare', task 'prepare': storageRef 'data': output: value for 'mountPath' must be provided",
 		),
 		Entry("an input in a relative folder",
 			"relative-mount-path",
@@ -324,7 +324,7 @@ var _ = Describe("workflow composer", func() {
 		),
 		Entry("an output folder that the task's own storage mounts",
 			"output-on-task-storage",
-			"group 'prepare', task 'prepare': storageRef 'data': outputs: mountPath '/mnt/out' is already the mount path of another "+
+			"group 'prepare', task 'prepare': storageRef 'data': output: mountPath '/mnt/out' is already the mount path of another "+
 				"volume of the task",
 		),
 		Entry("an input in a folder that the task's own storage mounts",
@@ -366,9 +366,9 @@ var _ = Describe("workflow composer", func() {
 			"input-from-unknown-task",
 			"group 'evaluate', task 'evaluate': storageRef 'data': inputs[0]: task 'robot' is not a task of group 'hil'",
 		),
-		Entry("an input from a task that doesn't write outputs to the storage",
+		Entry("an input from a task without an output in the storage",
 			"input-from-task-without-outputs",
-			"group 'evaluate', task 'evaluate': storageRef 'data': inputs[0]: task 'monitor' of group 'hil' doesn't write outputs to storage 'data'",
+			"group 'evaluate', task 'evaluate': storageRef 'data': inputs[0]: task 'monitor' of group 'hil' has no output in storage 'data'",
 		),
 	)
 })

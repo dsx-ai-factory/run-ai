@@ -5,7 +5,7 @@ groups:
     command: echo
     storageRef:
     - name: data
-      outputs:
+      output:
         mountPath: /mnt/out
 storage:
   s3:

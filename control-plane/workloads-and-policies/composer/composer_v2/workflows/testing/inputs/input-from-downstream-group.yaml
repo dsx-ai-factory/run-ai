@@ -17,7 +17,7 @@ groups:
     storageRef:
     - name: data
       type: s3
-      outputs:
+      output:
         mountPath: /mnt/out
 storage:
   s3:
