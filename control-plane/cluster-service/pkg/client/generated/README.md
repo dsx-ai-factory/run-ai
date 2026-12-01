@@ -142,6 +142,7 @@ Class | Method | HTTP request | Description
 *NodesAPI* | [**GetNodeLabelValues**](docs/NodesAPI.md#getnodelabelvalues) | **Get** /api/v1/clusters/{clusterUuid}/nodes/labels/values | Get node label values.
 *NodesAPI* | [**GetNodeMetrics**](docs/NodesAPI.md#getnodemetrics) | **Get** /api/v1/nodes/{nodeId}/metrics | Get the node metrics data.
 *NodesAPI* | [**GetNodeTelemetry**](docs/NodesAPI.md#getnodetelemetry) | **Get** /api/v1/nodes/telemetry | Get node telemetry data.
+*NodesAPI* | [**GetNodesInternal**](docs/NodesAPI.md#getnodesinternal) | **Get** /internal/clusters/{clusterUuid}/nodes | List nodes in a cluster
 *NodesAPI* | [**GetTenantNodes**](docs/NodesAPI.md#gettenantnodes) | **Get** /api/v1/nodes | Get a list of nodes.
 *NodesAPI* | [**SyncNodes**](docs/NodesAPI.md#syncnodes) | **Post** /api/v1/clusters/{clusterUuid}/nodes/sync | Sync the nodes in the cluster.
 *NodesAPI* | [**SyncNumaNodes**](docs/NodesAPI.md#syncnumanodes) | **Post** /api/v1/clusters/{clusterUuid}/nodes/numa/sync | Sync NUMA nodes in a cluster.
@@ -216,6 +217,7 @@ Class | Method | HTTP request | Description
  - [GetNodepoolsInternal200Response](docs/GetNodepoolsInternal200Response.md)
  - [GetNodepoolsMinimal200Response](docs/GetNodepoolsMinimal200Response.md)
  - [GetNodepoolsMinimalInternal200Response](docs/GetNodepoolsMinimalInternal200Response.md)
+ - [GetNodesInternal200Response](docs/GetNodesInternal200Response.md)
  - [GetPutPatchClusterConfigResponse](docs/GetPutPatchClusterConfigResponse.md)
  - [GpuInfo](docs/GpuInfo.md)
  - [GpuPodsPlacementStrategy](docs/GpuPodsPlacementStrategy.md)
@@ -261,6 +263,7 @@ Class | Method | HTTP request | Description
  - [NodePoolSettingsGetResponse](docs/NodePoolSettingsGetResponse.md)
  - [NodePoolSettingsKeyEnum](docs/NodePoolSettingsKeyEnum.md)
  - [NodeStatusConditionDetails](docs/NodeStatusConditionDetails.md)
+ - [NodeSummary](docs/NodeSummary.md)
  - [NodeTaint](docs/NodeTaint.md)
  - [NodeTelemetryType](docs/NodeTelemetryType.md)
  - [Nodepool](docs/Nodepool.md)
