@@ -201,8 +201,8 @@ function warningMessage(message: string) {
   if (message === "Guaranteed GPUs are below the child project quota sum.") return childQuotaMessage();
   if (message === "Assigned quota exceeds node pool capacity.")
     return quotaBudget.value
-      ? `The assigned quota exceeds the node pool’s total. To remain within the limit, enter a number up to ${quotaBudget.value.available} GPUs.`
-      : "The assigned quota exceeds the node pool’s total. Reduce the department’s quota to remain within the limit.";
+      ? `The department’s quota exceeds the node pool’s total. To remain within the limit, enter a number up to ${quotaBudget.value.available} GPUs.`
+      : "The department’s quota exceeds the node pool’s total. Reduce the department’s quota to remain within the limit.";
   return message;
 }
 const loading = ref(false);

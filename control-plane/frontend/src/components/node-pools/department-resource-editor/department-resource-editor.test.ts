@@ -400,3 +400,39 @@ describe("department resource editor", () => {
     wrapper.unmount();
   });
 });
+
+describe("quota over the node pool's total", () => {
+  const warningFor = async (context: Record<string, unknown>) => {
+    const wrapper = mount(Editor, {
+      props: { id: "a", kind: EResourceEditorKind.Quota, value: 1, loadContext: async () => context },
+      global: { plugins: [Quasar], stubs: { EditableCellPopup: popup } },
+    });
+    wrapper.getComponent(popup).vm.$emit("before-show");
+    await flushPromises();
+    await wrapper.getComponent(QInput).vm.$emit("update:modelValue", "20");
+    await flushPromises();
+    const text = wrapper.get("p.text-warning").text();
+    wrapper.unmount();
+    return text;
+  };
+
+  it("names the department and the largest quota that fits when the totals are known", async () => {
+    expect(
+      await warningFor({
+        childQuotaSum: 0,
+        capacity: 16,
+        finiteQuotaSum: 4,
+        unlimitedQuotaCount: 0,
+        totalsComplete: true,
+      }),
+    ).toBe(
+      "The department’s quota exceeds the node pool’s total. To remain within the limit, enter a number up to 13 GPUs.",
+    );
+  });
+
+  it("names the department without a number when the totals are unknown", async () => {
+    expect(await warningFor({ childQuotaSum: 0, capacity: 16 })).toBe(
+      "The department’s quota exceeds the node pool’s total. Reduce the department’s quota to remain within the limit.",
+    );
+  });
+});
