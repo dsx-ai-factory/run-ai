@@ -314,9 +314,7 @@ const emit = defineEmits<{
   search: [string];
   "filter-rank": [string | undefined];
 }>();
-useNodePoolErrorNotification(() => (props.loadError ? "Failed to load scheduling settings" : undefined), {
-  retry: () => emit("refresh"),
-});
+useNodePoolErrorNotification(() => (props.loadError ? "Failed to load scheduling settings" : undefined));
 const showSettings = ref(false);
 const showNewDepartment = ref(false);
 const modeExplanations: Record<string, string> = {

@@ -354,7 +354,7 @@ describe("scheduling route", () => {
   });
 
   it.each(["node pool lookup", "permission evaluation"])(
-    "offers Retry in a notification when scheduling fails with a %s error",
+    "shows a dismiss-only notification when scheduling fails with a %s error",
     async (failure) => {
       const message =
         failure === "node pool lookup" ? "Failed to retrieve node pools" : "Failed to evaluate subject test@example.com";
@@ -372,10 +372,13 @@ describe("scheduling route", () => {
         expect(notification?.textContent).not.toContain(message);
         expect(wrapper.find('[role="alert"]').exists()).toBe(false);
         expect(wrapper.get('[aid="reset-scheduling"]').attributes("disabled")).toBeUndefined();
-        clickNotificationRetry("Failed to load scheduling settings");
+        const buttons = notification?.querySelectorAll("button");
+        expect(buttons).toHaveLength(1);
+        expect(buttons?.[0].textContent).not.toContain("Retry");
+        buttons?.[0].click();
         await flushPromises();
         await vi.waitFor(() => expect(findNotification("Failed to load scheduling settings")).toBeUndefined());
-        expect(wrapper.text()).toContain("No departments yet");
+        expect(clusterService.getNodepool).toHaveBeenCalledTimes(1);
       } finally {
         wrapper.unmount();
       }
