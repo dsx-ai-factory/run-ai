@@ -24,7 +24,10 @@ var _ MappedNullable = &SumResponse{}
 
 // SumResponse struct for SumResponse
 type SumResponse struct {
+	// The sum of the GPU over-quota weights the scheduler uses. When the node pool's weights aren't adjustable, each weight is the guaranteed GPU quota, a quota of 0 counts as 0.01, and an unlimited quota counts as 0.
 	WeightsSum float64 `json:"weightsSum"`
+	// The sum of the guaranteed GPU quotas, or -1 when any of them is unlimited.
+	DeservedSum float64 `json:"deservedSum"`
 }
 
 type _SumResponse SumResponse
@@ -33,9 +36,10 @@ type _SumResponse SumResponse
 // This constructor will assign default values to properties that have it defined,
 // and makes sure properties required by API are set, but the set of arguments
 // will change when the set of required properties is changed
-func NewSumResponse(weightsSum float64) *SumResponse {
+func NewSumResponse(weightsSum float64, deservedSum float64) *SumResponse {
 	this := SumResponse{}
 	this.WeightsSum = weightsSum
+	this.DeservedSum = deservedSum
 	return &this
 }
 
@@ -71,6 +75,30 @@ func (o *SumResponse) SetWeightsSum(v float64) {
 	o.WeightsSum = v
 }
 
+// GetDeservedSum returns the DeservedSum field value
+func (o *SumResponse) GetDeservedSum() float64 {
+	if o == nil {
+		var ret float64
+		return ret
+	}
+
+	return o.DeservedSum
+}
+
+// GetDeservedSumOk returns a tuple with the DeservedSum field value
+// and a boolean to check if the value has been set.
+func (o *SumResponse) GetDeservedSumOk() (*float64, bool) {
+	if o == nil {
+		return nil, false
+	}
+	return &o.DeservedSum, true
+}
+
+// SetDeservedSum sets field value
+func (o *SumResponse) SetDeservedSum(v float64) {
+	o.DeservedSum = v
+}
+
 func (o SumResponse) MarshalJSON() ([]byte, error) {
 	toSerialize, err := o.ToMap()
 	if err != nil {
@@ -82,6 +110,7 @@ func (o SumResponse) MarshalJSON() ([]byte, error) {
 func (o SumResponse) ToMap() (map[string]interface{}, error) {
 	toSerialize := map[string]interface{}{}
 	toSerialize["weightsSum"] = o.WeightsSum
+	toSerialize["deservedSum"] = o.DeservedSum
 	return toSerialize, nil
 }
 
@@ -93,6 +122,7 @@ func (o *SumResponse) UnmarshalJSON(data []byte) (err error) {
 	// requiredProperties := []string{
 	//
 	//  	"weightsSum",
+	//  	"deservedSum",
 	// }
 
 	allProperties := make(map[string]interface{})

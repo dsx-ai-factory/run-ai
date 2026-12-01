@@ -22,6 +22,7 @@ var dummyDepartmentSumResponse = runaihttp.AssertPattern
 
 type DepartmentSumResponse struct {
 
+	// The sum of the GPU over-quota weights the scheduler uses. When the node pool's weights aren't adjustable, each weight is the guaranteed GPU quota, a quota of 0 counts as 0.01, and an unlimited quota counts as 0.
 	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
 	//WeightsSum float64 `json:"weightsSum"`
 	WeightsSum float64 `json:"weightsSum" gorm:"not null;"`

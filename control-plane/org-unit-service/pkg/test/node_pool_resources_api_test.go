@@ -8,6 +8,7 @@ package testing
 import (
 	"context"
 	"fmt"
+	"math"
 	"net/http"
 	"strings"
 
@@ -603,6 +604,41 @@ var _ = Describe("Project and Department nodepool resources API tests", Ordered,
 			weightsSum := response.Body.(api.SumResponse).WeightsSum
 			// When AdjustableWeights is false, WeightsSum should be calculated from Deserved, not OverQuotaWeight
 			Expect(weightsSum).To(Equal(float64(22)))
+			Expect(response.Body.(api.SumResponse).DeservedSum).To(Equal(float64(22)))
+		})
+
+		It("test project sums within a department and rank", func() {
+			parent := projects[0].ParentId
+			listResponse, err := projectApiService.GetProjectNodePoolResources(ctx, []string{fmt.Sprintf("clusterId==%v", cluster1Id), fmt.Sprintf("nodePoolId==%v", nodePoolId1), fmt.Sprintf("parentId==%v", parent)}, "", "", 0, 0, "")
+			Expect(err).To(BeNil())
+			rows := listResponse.Body.(api.GetProjectNodePoolResources200Response).NodePoolResources
+			Expect(rows).ToNot(BeEmpty())
+			rank := rows[0].Rank
+			wantDeserved, wantWeights, unlimited := float64(0), float64(0), false
+			for _, row := range rows {
+				if row.Rank != rank {
+					continue
+				}
+				deserved := ptr.Deref(row.Resources.Gpu.Deserved, -1)
+				unlimited = unlimited || deserved < 0
+				wantDeserved += math.Max(0, deserved)
+				switch {
+				case deserved == 0:
+					wantWeights += services.MinOverQuotaWeight
+				case deserved > 0:
+					wantWeights += deserved
+				}
+			}
+
+			response, err := projectApiService.SumProjectNodePoolResources(ctx, fmt.Sprint(nodePoolId1), []string{fmt.Sprintf("clusterId==%v", cluster1Id), fmt.Sprintf("parentId==%v", parent), fmt.Sprintf("rank==%v", rank)})
+			Expect(err).To(BeNil())
+			Expect(response.Code).To(Equal(http.StatusOK))
+			sums := response.Body.(api.SumResponse)
+			if unlimited {
+				wantDeserved = -1
+			}
+			Expect(sums.DeservedSum).To(BeNumerically("~", wantDeserved, 1e-9))
+			Expect(sums.WeightsSum).To(BeNumerically("~", wantWeights, 1e-9))
 		})
 
 		It("test projects get returns QuotaStatus after status update", func() {
@@ -1248,20 +1284,25 @@ var _ = Describe("Project and Department nodepool resources API tests", Ordered,
 			Expect(sumResponse.WeightsSum).To(Equal(float64(3)))
 		})
 
-		It("test sum uses deserved when adjustable weights is disabled", func() {
-			// nodePoolId1 has AdjustableWeights=false, so WeightsSum should equal DeservedSum
-			// departments[0] on nodePoolId1: Deserved=2, OverQuotaWeight=2
-			// departments[1] on nodePoolId1: Deserved=20, OverQuotaWeight=20
-			// departments[2] on nodePoolId1: Deserved=20, OverQuotaWeight=20
-			// defaultDepartment1 on nodePoolId1: Deserved=0
-			// Total Deserved = 2 + 20 + 20 + 0 = 42
+		It("test sum uses the effective weights when adjustable weights is disabled", func() {
+			// nodePoolId1 has AdjustableWeights=false: departments[0..2] have Deserved 2, 20 and 20, and the
+			// rest have Deserved 0, which the scheduler weights as MinOverQuotaWeight.
+			listResponse, err := departmentApiService.GetDepartmentNodePoolResources(ctx, []string{fmt.Sprintf("clusterId==%v", cluster1Id), fmt.Sprintf("nodePoolId==%v", nodePoolId1)}, "", "", 0, 0, "")
+			Expect(err).To(BeNil())
+			zeroQuotaCount := 0
+			for _, row := range listResponse.Body.(api.GetDepartmentNodePoolResources200Response).NodePoolResources {
+				if ptr.Deref(row.Resources.Gpu.Deserved, -1) == 0 {
+					zeroQuotaCount++
+				}
+			}
+			Expect(zeroQuotaCount).To(BeNumerically(">", 0))
+
 			response, err := departmentApiService.SumDepartmentNodePoolResources(ctx, fmt.Sprint(nodePoolId1), []string{fmt.Sprintf("clusterId==%v", cluster1Id)})
 			Expect(err).To(BeNil())
 			Expect(response.Code).To(Equal(http.StatusOK))
 			sumResponse := response.Body.(api.DepartmentSumResponse)
-			// When AdjustableWeights is false, both DeservedSum and WeightsSum should be calculated from Deserved
 			Expect(sumResponse.DeservedSum).To(Equal(float64(42)))
-			Expect(sumResponse.WeightsSum).To(Equal(float64(42)))
+			Expect(sumResponse.WeightsSum).To(BeNumerically("~", 42+float64(zeroQuotaCount)*services.MinOverQuotaWeight, 1e-9))
 		})
 	})
 

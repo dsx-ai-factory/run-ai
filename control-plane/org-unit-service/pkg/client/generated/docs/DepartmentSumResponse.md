@@ -4,7 +4,7 @@
 
 Name | Type | Description | Notes
 ------------ | ------------- | ------------- | -------------
-**WeightsSum** | **float64** |  | 
+**WeightsSum** | **float64** | The sum of the GPU over-quota weights the scheduler uses. When the node pool&#39;s weights aren&#39;t adjustable, each weight is the guaranteed GPU quota, a quota of 0 counts as 0.01, and an unlimited quota counts as 0. | 
 **DeservedSum** | **float64** |  | 
 
 ## Methods
