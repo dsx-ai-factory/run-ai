@@ -194,6 +194,12 @@ jobs:
               continue
             fi
             if [ "$TARGET" = "lint" ]; then
+              if [ "$SERVICE" = "control-plane/frontend" ]; then
+                # This fork-only job builds before linting in the same checkout.
+                # Exclude generated bundles from both ESLint invocations here;
+                # keep the shared config and internal CI lint behavior unchanged.
+                printf '\ndist/\n' >> .eslintignore
+              fi
               # golangci-lint (compiled with an older Go) may trigger Go's toolchain
               # management when go.mod requires a newer Go version (go 1.21+ feature).
               # That verification writes to the sumdb cache; fix permissions so the
