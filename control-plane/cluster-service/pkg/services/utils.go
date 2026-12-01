@@ -15,9 +15,9 @@ import (
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/services/metrics"
 
 	ext_api "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/api"
+	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/clients/tenantsmanager"
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/database/dao"
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/utils"
-	tmClient "github.com/dsx-ai-factory/run-ai/control-plane/tenants-manager/pkg/client/generated"
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/runaictx"
 
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/internal/generated/pkg/api"
@@ -99,9 +99,8 @@ func ParseAuthData(ctx context.Context) (int32, string, *api.Error) {
 	return tenantId, subjectId, nil
 }
 
-func isValidTenantId(ctx context.Context, tmClient *tmClient.APIClient, tenantID int32) (bool, *api.Error) {
-	tenantReq := tmClient.TenantsAPI.GetTenantByIdInternal(ctx, tenantID)
-	_, resp, err := tmClient.TenantsAPI.GetTenantByIdInternalExecute(tenantReq)
+func isValidTenantId(ctx context.Context, tmClient tenantsmanager.Client, tenantID int32) (bool, *api.Error) {
+	_, resp, err := tmClient.GetTenantByIdInternal(ctx, tenantID)
 	if resp != nil && resp.StatusCode == http.StatusNotFound {
 		return false, api.NewError(http.StatusBadRequest, "invalid tenant id", err)
 	}

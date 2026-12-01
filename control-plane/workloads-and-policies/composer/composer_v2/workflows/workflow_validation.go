@@ -41,6 +41,7 @@ func validateWorkflowSpec(spec *workloadsApi.WorkflowSpecSpec) *workloadsApi.Err
 	}
 
 	groupNames := datastructs.NewSet[string]()
+	mainDAGTaskNames := datastructs.NewSet[string]()
 	for groupIndex := range spec.Groups {
 		group := &spec.Groups[groupIndex]
 		if err := validateGroup(groupIndex, group, profiles); err != nil {
@@ -51,6 +52,12 @@ func validateWorkflowSpec(spec *workloadsApi.WorkflowSpecSpec) *workloadsApi.Err
 			return badRequest(fmt.Sprintf("group '%s' is defined more than once", name))
 		}
 		groupNames.Add(name)
+
+		dagTaskName := mainDAGTaskName(group)
+		if mainDAGTaskNames.Has(dagTaskName) {
+			return badRequest(fmt.Sprintf("main DAG task '%s' is defined more than once by groups or single-task task names", dagTaskName))
+		}
+		mainDAGTaskNames.Add(dagTaskName)
 	}
 
 	if err := validateNoArgoTags("", spec, "groups"); err != nil {

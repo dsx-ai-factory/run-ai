@@ -29,11 +29,11 @@ Workflow:
           name: prepare
           template: task-0-prepare
         - arguments: {}
-          name: train
-          template: task-1-train
+          name: fit
+          template: task-1-fit
         - arguments: {}
           dependencies:
-          - train
+          - fit
           - prepare
           name: evaluate
           template: task-2-evaluate
@@ -61,7 +61,7 @@ Workflow:
         resources: {}
       inputs: {}
       metadata: {}
-      name: task-1-train
+      name: task-1-fit
       outputs: {}
     - container:
         command:

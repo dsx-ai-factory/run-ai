@@ -114,6 +114,7 @@ func (wc *WorkflowComposer) composeTemplates(src *workloadsApi.WorkflowSpecSpec,
 	return func() *workloadsApi.Error {
 		main := wfv1.Template{Name: mainTemplate, DAG: &wfv1.DAGTemplate{}}
 		var groupsTemplates []wfv1.Template
+		mainDAGTaskNames := mainDAGTaskNames(src.Groups)
 		profiles := &workflowProfiles{
 			compute:   profilesByName(src.Compute, (*workloadsApi.WorkflowComputeProfile).GetName),
 			placement: profilesByName(src.Placement, (*workloadsApi.WorkflowPlacementProfile).GetName),
@@ -131,7 +132,7 @@ func (wc *WorkflowComposer) composeTemplates(src *workloadsApi.WorkflowSpecSpec,
 				tasksTemplates = append(tasksTemplates, *taskTemplate)
 			}
 
-			groupTask := wfv1.DAGTask{Name: groupName(group), Dependencies: groupDependencies(group)}
+			groupTask := wfv1.DAGTask{Name: mainDAGTaskNames[groupName(group)], Dependencies: groupDependencies(group, mainDAGTaskNames)}
 			// The integrator parses the group and the task from Argo's node name, which is the path of DAG tasks to the
 			// task: a single task is its own group, <workflow>.<task>, and only a group of several tasks gets a DAG
 			// template, whose tasks are <workflow>.<group>.<task>.
@@ -205,10 +206,28 @@ func profilesByName[T any](profiles []T, name func(*T) string) map[string]*T {
 	return byName
 }
 
-func groupDependencies(group *workloadsApi.WorkflowGroupsInner) []string {
+func mainDAGTaskNames(groups []workloadsApi.WorkflowGroupsInner) map[string]string {
+	names := make(map[string]string, len(groups))
+	for index := range groups {
+		group := &groups[index]
+		names[groupName(group)] = mainDAGTaskName(group)
+	}
+	return names
+}
+
+func mainDAGTaskName(group *workloadsApi.WorkflowGroupsInner) string {
+	if len(group.Tasks) == 1 {
+		return taskName(group, &group.Tasks[0])
+	}
+	return groupName(group)
+}
+
+func groupDependencies(group *workloadsApi.WorkflowGroupsInner, mainDAGTaskNames map[string]string) []string {
 	var dependencies []string
 	for _, dependency := range group.DependsOn {
-		if name := convutils.Deref(dependency, ""); !slices.Contains(dependencies, name) {
+		groupName := convutils.Deref(dependency, "")
+		name := mainDAGTaskNames[groupName]
+		if !slices.Contains(dependencies, name) {
 			dependencies = append(dependencies, name)
 		}
 	}

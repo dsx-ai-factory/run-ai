@@ -32,7 +32,7 @@ Workflow:
           name: a
           template: group-a
         - arguments: {}
-          name: a-b
+          name: c
           template: task-2-c
       inputs: {}
       metadata: {}

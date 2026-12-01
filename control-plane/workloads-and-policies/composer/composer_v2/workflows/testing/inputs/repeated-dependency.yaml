@@ -5,7 +5,8 @@ groups:
     command: echo prepare
 - name: train
   tasks:
-  - image: busybox:1.37
+  - name: fit
+    image: busybox:1.37
     command: echo train
 - name: evaluate
   dependsOn: [train, prepare, train, train]
