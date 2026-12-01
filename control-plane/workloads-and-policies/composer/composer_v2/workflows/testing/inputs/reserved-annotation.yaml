@@ -1,0 +1,8 @@
+groups:
+- name: prepare
+  tasks:
+  - image: busybox:1.37
+    command: echo
+    annotations:
+    - name: workflows.argoproj.io/node-name
+      value: other.prepare

@@ -19612,14 +19612,6 @@
         },
         "type": "object"
       },
-      "WorkflowStorageProfiles": {
-        "description": "Defines the workflow storage profiles.",
-        "type": "array",
-        "items": {
-          "$ref": "#/components/schemas/WorkflowStorageProfile"
-        },
-        "maxItems": 100
-      },
       "WorkflowSpecSpec": {
         "description": "The specifications of the workflow.",
         "type": "object",
@@ -19640,7 +19632,7 @@
                 "$ref": "#/components/schemas/WorkflowPlacementProfiles"
               },
               "storage": {
-                "$ref": "#/components/schemas/WorkflowStorageProfiles"
+                "$ref": "#/components/schemas/WorkflowStorageProfile"
               }
             }
           }

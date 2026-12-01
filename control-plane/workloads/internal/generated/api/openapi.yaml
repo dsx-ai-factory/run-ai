@@ -55692,12 +55692,6 @@ components:
           nullable: true
           type: array
       type: object
-    WorkflowStorageProfiles:
-      description: Defines the workflow storage profiles.
-      items:
-        $ref: '#/components/schemas/WorkflowStorageProfile'
-      maxItems: 100
-      type: array
     WorkflowSpecSpec:
       allOf:
       - $ref: '#/components/schemas/WorkflowFields'
@@ -55709,7 +55703,7 @@ components:
           placement:
             $ref: '#/components/schemas/WorkflowPlacementProfiles'
           storage:
-            $ref: '#/components/schemas/WorkflowStorageProfiles'
+            $ref: '#/components/schemas/WorkflowStorageProfile'
         type: object
       description: The specifications of the workflow.
       example:
@@ -61005,75 +60999,7 @@ components:
             key: key
           name: h100
         storage:
-        - s3:
-          - bucket: my-bucket
-            secretKeyOfAccessKeyId: AccessKeyId
-            accessKeySecret: my-access-key-secret
-            secretKeyOfSecretKey: SecretKey
-            name: h100
-            exclude: false
-            url: https://s3.amazonaws.com
-            awsSessionToken: awsSessionToken
-          - bucket: my-bucket
-            secretKeyOfAccessKeyId: AccessKeyId
-            accessKeySecret: my-access-key-secret
-            secretKeyOfSecretKey: SecretKey
-            name: h100
-            exclude: false
-            url: https://s3.amazonaws.com
-            awsSessionToken: awsSessionToken
-        - s3:
-          - bucket: my-bucket
-            secretKeyOfAccessKeyId: AccessKeyId
-            accessKeySecret: my-access-key-secret
-            secretKeyOfSecretKey: SecretKey
-            name: h100
-            exclude: false
-            url: https://s3.amazonaws.com
-            awsSessionToken: awsSessionToken
-          - bucket: my-bucket
-            secretKeyOfAccessKeyId: AccessKeyId
-            accessKeySecret: my-access-key-secret
-            secretKeyOfSecretKey: SecretKey
-            name: h100
-            exclude: false
-            url: https://s3.amazonaws.com
-            awsSessionToken: awsSessionToken
-        - s3:
-          - bucket: my-bucket
-            secretKeyOfAccessKeyId: AccessKeyId
-            accessKeySecret: my-access-key-secret
-            secretKeyOfSecretKey: SecretKey
-            name: h100
-            exclude: false
-            url: https://s3.amazonaws.com
-            awsSessionToken: awsSessionToken
-          - bucket: my-bucket
-            secretKeyOfAccessKeyId: AccessKeyId
-            accessKeySecret: my-access-key-secret
-            secretKeyOfSecretKey: SecretKey
-            name: h100
-            exclude: false
-            url: https://s3.amazonaws.com
-            awsSessionToken: awsSessionToken
-        - s3:
-          - bucket: my-bucket
-            secretKeyOfAccessKeyId: AccessKeyId
-            accessKeySecret: my-access-key-secret
-            secretKeyOfSecretKey: SecretKey
-            name: h100
-            exclude: false
-            url: https://s3.amazonaws.com
-            awsSessionToken: awsSessionToken
-          - bucket: my-bucket
-            secretKeyOfAccessKeyId: AccessKeyId
-            accessKeySecret: my-access-key-secret
-            secretKeyOfSecretKey: SecretKey
-            name: h100
-            exclude: false
-            url: https://s3.amazonaws.com
-            awsSessionToken: awsSessionToken
-        - s3:
+          s3:
           - bucket: my-bucket
             secretKeyOfAccessKeyId: AccessKeyId
             accessKeySecret: my-access-key-secret
@@ -66401,75 +66327,7 @@ components:
               key: key
             name: h100
           storage:
-          - s3:
-            - bucket: my-bucket
-              secretKeyOfAccessKeyId: AccessKeyId
-              accessKeySecret: my-access-key-secret
-              secretKeyOfSecretKey: SecretKey
-              name: h100
-              exclude: false
-              url: https://s3.amazonaws.com
-              awsSessionToken: awsSessionToken
-            - bucket: my-bucket
-              secretKeyOfAccessKeyId: AccessKeyId
-              accessKeySecret: my-access-key-secret
-              secretKeyOfSecretKey: SecretKey
-              name: h100
-              exclude: false
-              url: https://s3.amazonaws.com
-              awsSessionToken: awsSessionToken
-          - s3:
-            - bucket: my-bucket
-              secretKeyOfAccessKeyId: AccessKeyId
-              accessKeySecret: my-access-key-secret
-              secretKeyOfSecretKey: SecretKey
-              name: h100
-              exclude: false
-              url: https://s3.amazonaws.com
-              awsSessionToken: awsSessionToken
-            - bucket: my-bucket
-              secretKeyOfAccessKeyId: AccessKeyId
-              accessKeySecret: my-access-key-secret
-              secretKeyOfSecretKey: SecretKey
-              name: h100
-              exclude: false
-              url: https://s3.amazonaws.com
-              awsSessionToken: awsSessionToken
-          - s3:
-            - bucket: my-bucket
-              secretKeyOfAccessKeyId: AccessKeyId
-              accessKeySecret: my-access-key-secret
-              secretKeyOfSecretKey: SecretKey
-              name: h100
-              exclude: false
-              url: https://s3.amazonaws.com
-              awsSessionToken: awsSessionToken
-            - bucket: my-bucket
-              secretKeyOfAccessKeyId: AccessKeyId
-              accessKeySecret: my-access-key-secret
-              secretKeyOfSecretKey: SecretKey
-              name: h100
-              exclude: false
-              url: https://s3.amazonaws.com
-              awsSessionToken: awsSessionToken
-          - s3:
-            - bucket: my-bucket
-              secretKeyOfAccessKeyId: AccessKeyId
-              accessKeySecret: my-access-key-secret
-              secretKeyOfSecretKey: SecretKey
-              name: h100
-              exclude: false
-              url: https://s3.amazonaws.com
-              awsSessionToken: awsSessionToken
-            - bucket: my-bucket
-              secretKeyOfAccessKeyId: AccessKeyId
-              accessKeySecret: my-access-key-secret
-              secretKeyOfSecretKey: SecretKey
-              name: h100
-              exclude: false
-              url: https://s3.amazonaws.com
-              awsSessionToken: awsSessionToken
-          - s3:
+            s3:
             - bucket: my-bucket
               secretKeyOfAccessKeyId: AccessKeyId
               accessKeySecret: my-access-key-secret
@@ -71797,75 +71655,7 @@ components:
               key: key
             name: h100
           storage:
-          - s3:
-            - bucket: my-bucket
-              secretKeyOfAccessKeyId: AccessKeyId
-              accessKeySecret: my-access-key-secret
-              secretKeyOfSecretKey: SecretKey
-              name: h100
-              exclude: false
-              url: https://s3.amazonaws.com
-              awsSessionToken: awsSessionToken
-            - bucket: my-bucket
-              secretKeyOfAccessKeyId: AccessKeyId
-              accessKeySecret: my-access-key-secret
-              secretKeyOfSecretKey: SecretKey
-              name: h100
-              exclude: false
-              url: https://s3.amazonaws.com
-              awsSessionToken: awsSessionToken
-          - s3:
-            - bucket: my-bucket
-              secretKeyOfAccessKeyId: AccessKeyId
-              accessKeySecret: my-access-key-secret
-              secretKeyOfSecretKey: SecretKey
-              name: h100
-              exclude: false
-              url: https://s3.amazonaws.com
-              awsSessionToken: awsSessionToken
-            - bucket: my-bucket
-              secretKeyOfAccessKeyId: AccessKeyId
-              accessKeySecret: my-access-key-secret
-              secretKeyOfSecretKey: SecretKey
-              name: h100
-              exclude: false
-              url: https://s3.amazonaws.com
-              awsSessionToken: awsSessionToken
-          - s3:
-            - bucket: my-bucket
-              secretKeyOfAccessKeyId: AccessKeyId
-              accessKeySecret: my-access-key-secret
-              secretKeyOfSecretKey: SecretKey
-              name: h100
-              exclude: false
-              url: https://s3.amazonaws.com
-              awsSessionToken: awsSessionToken
-            - bucket: my-bucket
-              secretKeyOfAccessKeyId: AccessKeyId
-              accessKeySecret: my-access-key-secret
-              secretKeyOfSecretKey: SecretKey
-              name: h100
-              exclude: false
-              url: https://s3.amazonaws.com
-              awsSessionToken: awsSessionToken
-          - s3:
-            - bucket: my-bucket
-              secretKeyOfAccessKeyId: AccessKeyId
-              accessKeySecret: my-access-key-secret
-              secretKeyOfSecretKey: SecretKey
-              name: h100
-              exclude: false
-              url: https://s3.amazonaws.com
-              awsSessionToken: awsSessionToken
-            - bucket: my-bucket
-              secretKeyOfAccessKeyId: AccessKeyId
-              accessKeySecret: my-access-key-secret
-              secretKeyOfSecretKey: SecretKey
-              name: h100
-              exclude: false
-              url: https://s3.amazonaws.com
-              awsSessionToken: awsSessionToken
-          - s3:
+            s3:
             - bucket: my-bucket
               secretKeyOfAccessKeyId: AccessKeyId
               accessKeySecret: my-access-key-secret

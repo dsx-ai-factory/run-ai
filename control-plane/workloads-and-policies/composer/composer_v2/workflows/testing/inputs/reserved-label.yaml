@@ -1,0 +1,10 @@
+groups:
+- name: prepare
+  tasks:
+  - image: busybox:1.37
+    command: echo
+    labels:
+    - name: team
+      value: robotics
+    - name: run.ai/workflow
+      value: ""

@@ -23194,11 +23194,11 @@ export interface WorkflowSpecSpec {
      */
     'placement'?: Array<WorkflowPlacementProfile>;
     /**
-     * Defines the workflow storage profiles.
-     * @type {Array<WorkflowStorageProfile>}
+     * 
+     * @type {WorkflowStorageProfile}
      * @memberof WorkflowSpecSpec
      */
-    'storage'?: Array<WorkflowStorageProfile>;
+    'storage'?: WorkflowStorageProfile | null;
 }
 /**
  * 
@@ -23225,11 +23225,11 @@ export interface WorkflowSpecSpecAllOf {
      */
     'placement'?: Array<WorkflowPlacementProfile>;
     /**
-     * Defines the workflow storage profiles.
-     * @type {Array<WorkflowStorageProfile>}
+     * 
+     * @type {WorkflowStorageProfile}
      * @memberof WorkflowSpecSpecAllOf
      */
-    'storage'?: Array<WorkflowStorageProfile>;
+    'storage'?: WorkflowStorageProfile | null;
 }
 /**
  * 

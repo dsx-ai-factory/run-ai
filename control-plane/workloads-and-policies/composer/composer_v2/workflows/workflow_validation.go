@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"maps"
 	"net/http"
+	"path"
 	"regexp"
 	"slices"
 	"strings"
@@ -23,8 +24,13 @@ import (
 // with a digit.
 var namePattern = regexp.MustCompile(`^[a-z][-a-z0-9]{0,62}$`)
 
-// argoTagPrefix begins an Argo template tag. Argo replaces the tags in every string of a template, and has no escape.
-const argoTagPrefix = "{{"
+const (
+	// argoTagPrefix begins an Argo template tag. Argo replaces the tags in every string of a template, and has no escape.
+	argoTagPrefix = "{{"
+
+	// argoMetadataPrefix begins the keys of the labels and annotations by which Argo identifies a pod's workflow and node.
+	argoMetadataPrefix = "workflows.argoproj.io/"
+)
 
 func validateWorkflowSpec(spec *workloadsApi.WorkflowSpecSpec) *workloadsApi.Error {
 	if len(spec.Groups) == 0 {
@@ -38,6 +44,15 @@ func validateWorkflowSpec(spec *workloadsApi.WorkflowSpecSpec) *workloadsApi.Err
 	}
 	if profiles.placement, profilesErr = validateProfiles("placement", spec.Placement, (*workloadsApi.WorkflowPlacementProfile).GetName); profilesErr != nil {
 		return profilesErr
+	}
+	s3Storage := spec.GetStorage().S3
+	if profiles.s3, profilesErr = validateProfiles("storage.s3", s3Storage, (*workloadsApi.WorkflowS3Instance).GetName); profilesErr != nil {
+		return profilesErr
+	}
+	for index := range s3Storage {
+		if convutils.BoolIsTrue(s3Storage[index].Exclude.Get()) {
+			profiles.s3.Delete(s3Storage[index].GetName())
+		}
 	}
 
 	groupNames := datastructs.NewSet[string]()
@@ -63,13 +78,18 @@ func validateWorkflowSpec(spec *workloadsApi.WorkflowSpecSpec) *workloadsApi.Err
 	if err := validateNoArgoTags("", spec, "groups"); err != nil {
 		return err
 	}
-	return validateGroupDependencies(spec.Groups, groupNames)
+	if err := validateGroupDependencies(spec.Groups, groupNames); err != nil {
+		return err
+	}
+	return validateStorageInputs(spec.Groups)
 }
 
-// profileNames are the names of the workflow's profiles, which its tasks reference.
+// profileNames are the names of the workflow's profiles, which its tasks reference. An excluded storage has no name
+// here, because the composer drops it.
 type profileNames struct {
 	compute   datastructs.Set[string]
 	placement datastructs.Set[string]
+	s3        datastructs.Set[string]
 }
 
 func validateProfiles[T any](kind string, profiles []T, name func(*T) string) (datastructs.Set[string], *workloadsApi.Error) {
@@ -145,8 +165,196 @@ func validateTask(group *workloadsApi.WorkflowGroupsInner, taskIndex int, task *
 	if placementRef := convutils.Deref(task.PlacementRef.Get(), ""); placementRef != "" && !profiles.placement.Has(placementRef) {
 		return badRequest(fmt.Sprintf("%s: placementRef: placement '%s' doesn't exist", location, placementRef))
 	}
+	if err := validateStorageRefs(location, task, profiles.s3); err != nil {
+		return err
+	}
+	if err := validateReservedMetadata(location, task); err != nil {
+		return err
+	}
 
 	return validateNoArgoTags(location, task)
+}
+
+// validateReservedMetadata verifies that the task's labels and annotations don't replace those that identify the pod's
+// workflow and node, because Argo copies a template's labels and annotations over the pod's.
+func validateReservedMetadata(location string, task *workloadsApi.WorkflowTask) *workloadsApi.Error {
+	for index := range task.Labels {
+		name := convutils.Deref(task.Labels[index].Name.Get(), "")
+		if name == workflowPodLabel || strings.HasPrefix(name, argoMetadataPrefix) {
+			return badRequest(fmt.Sprintf("%s: labels: '%s' is reserved", location, name))
+		}
+	}
+	for index := range task.Annotations {
+		if name := convutils.Deref(task.Annotations[index].Name.Get(), ""); strings.HasPrefix(name, argoMetadataPrefix) {
+			return badRequest(fmt.Sprintf("%s: annotations: '%s' is reserved", location, name))
+		}
+	}
+	return nil
+}
+
+// validateStorageRefs verifies that the task references existing storage, each once, and that the folders of its
+// inputs and outputs are apart: each output folder gets a volume of its own, and the inputs' folders get a volume
+// on the folder that contains them.
+func validateStorageRefs(location string, task *workloadsApi.WorkflowTask, s3Storage datastructs.Set[string]) *workloadsApi.Error {
+	referenced := datastructs.NewSet[string]()
+	var outputFolders, inputFolders []string
+	for refIndex := range task.StorageRef {
+		ref := &task.StorageRef[refIndex]
+		name := ref.GetName()
+		if name == "" {
+			return badRequest(fmt.Sprintf("%s: storageRef[%d]: value for 'name' must be provided", location, refIndex))
+		}
+		refLocation := fmt.Sprintf("%s: storageRef '%s'", location, name)
+		if ref.Type.Get() == nil {
+			return badRequest(refLocation + ": value for 'type' must be provided")
+		}
+		if !s3Storage.Has(name) {
+			return badRequest(fmt.Sprintf("%s: storageRef: %s storage '%s' doesn't exist", location, *ref.Type.Get(), name))
+		}
+		if referenced.Has(name) {
+			return badRequest(fmt.Sprintf("%s: storageRef: storage '%s' is referenced more than once", location, name))
+		}
+		referenced.Add(name)
+
+		if outputs := ref.Outputs.Get(); outputs != nil {
+			mountPath, err := validateMountPath(refLocation+": outputs", outputs.MountPath.Get())
+			if err != nil {
+				return err
+			}
+			outputFolders = append(outputFolders, mountPath)
+		}
+		for inputIndex := range ref.Inputs {
+			input := &ref.Inputs[inputIndex]
+			inputLocation := fmt.Sprintf("%s: inputs[%d]", refLocation, inputIndex)
+			if convutils.Deref(input.Group.Get(), "") == "" {
+				return badRequest(inputLocation + ": value for 'group' must be provided")
+			}
+			mountPath, err := validateMountPath(inputLocation, input.MountPath.Get())
+			if err != nil {
+				return err
+			}
+			if path.Dir(mountPath) == "/" {
+				return badRequest(fmt.Sprintf("%s: mountPath '%s' can't be directly under '/', because its folder gets a volume, "+
+					"such as '/mnt/in' for '/mnt/in/prepare'", inputLocation, mountPath))
+			}
+			inputFolders = append(inputFolders, mountPath)
+		}
+	}
+
+	for index, output := range outputFolders {
+		for _, other := range outputFolders[index+1:] {
+			if foldersOverlap(output, other) {
+				return badRequest(fmt.Sprintf("%s: storageRef: the output folders '%s' and '%s' overlap", location, output, other))
+			}
+		}
+		for _, input := range inputFolders {
+			if foldersOverlap(output, path.Dir(input)) {
+				return badRequest(fmt.Sprintf("%s: storageRef: the output folder '%s' and the folder of input '%s' overlap", location, output, input))
+			}
+		}
+	}
+	for index, input := range inputFolders {
+		for _, other := range inputFolders[index+1:] {
+			if foldersOverlap(input, other) {
+				return badRequest(fmt.Sprintf("%s: storageRef: the input folders '%s' and '%s' overlap", location, input, other))
+			}
+		}
+	}
+	return nil
+}
+
+func validateMountPath(location string, mountPath *string) (string, *workloadsApi.Error) {
+	if isBlank(mountPath) {
+		return "", badRequest(location + ": value for 'mountPath' must be provided")
+	}
+	if !strings.HasPrefix(*mountPath, "/") {
+		return "", badRequest(fmt.Sprintf("%s: mountPath '%s' must be an absolute path", location, *mountPath))
+	}
+	cleanPath := path.Clean(*mountPath)
+	if cleanPath == "/" {
+		return "", badRequest(location + ": mountPath can't be '/'")
+	}
+	return cleanPath, nil
+}
+
+// foldersOverlap is whether the folders are the same, or one is in the other.
+func foldersOverlap(folder, other string) bool {
+	return folder == other || strings.HasPrefix(folder, other+"/") || strings.HasPrefix(other, folder+"/")
+}
+
+// validateStorageInputs verifies that each input of a task reads the outputs of a task that ends before the task starts,
+// which is a task of a group that the task's group depends on, directly or through other groups. It runs after the
+// groups' dependencies are verified, so they exist and have no cycle.
+func validateStorageInputs(groups []workloadsApi.WorkflowGroupsInner) *workloadsApi.Error {
+	groupsByName := profilesByName(groups, groupName)
+	for groupIndex := range groups {
+		group := &groups[groupIndex]
+		upstream := upstreamGroups(group, groupsByName)
+		for taskIndex := range group.Tasks {
+			task := &group.Tasks[taskIndex]
+			for refIndex := range task.StorageRef {
+				ref := &task.StorageRef[refIndex]
+				for inputIndex := range ref.Inputs {
+					input := &ref.Inputs[inputIndex]
+					location := fmt.Sprintf("%s: storageRef '%s': inputs[%d]", taskLocation(group, taskIndex, task), ref.GetName(), inputIndex)
+					if err := validateStorageInput(location, ref.GetName(), input, groupName(group), upstream, groupsByName); err != nil {
+						return err
+					}
+				}
+			}
+		}
+	}
+	return nil
+}
+
+func validateStorageInput(location, storage string, input *workloadsApi.WorkflowStorageRefInput, readingGroup string,
+	upstream datastructs.Set[string], groupsByName map[string]*workloadsApi.WorkflowGroupsInner,
+) *workloadsApi.Error {
+	inputGroupName := convutils.Deref(input.Group.Get(), "")
+	inputGroup, exists := groupsByName[inputGroupName]
+	if !exists {
+		return badRequest(fmt.Sprintf("%s: group '%s' doesn't exist", location, inputGroupName))
+	}
+	if !upstream.Has(inputGroupName) {
+		return badRequest(fmt.Sprintf("%s: group '%s' must be a group that group '%s' depends on, directly or through other groups",
+			location, inputGroupName, readingGroup))
+	}
+
+	inputTask := inputTaskName(inputGroup, input)
+	if inputTask == "" {
+		return badRequest(fmt.Sprintf("%s: value for 'task' must be provided when group '%s' has more than one task", location, inputGroupName))
+	}
+	for taskIndex := range inputGroup.Tasks {
+		task := &inputGroup.Tasks[taskIndex]
+		if taskName(inputGroup, task) != inputTask {
+			continue
+		}
+		for refIndex := range task.StorageRef {
+			if task.StorageRef[refIndex].GetName() == storage && task.StorageRef[refIndex].Outputs.Get() != nil {
+				return nil
+			}
+		}
+		return badRequest(fmt.Sprintf("%s: task '%s' of group '%s' doesn't write outputs to storage '%s'", location, inputTask, inputGroupName, storage))
+	}
+	return badRequest(fmt.Sprintf("%s: task '%s' is not a task of group '%s'", location, inputTask, inputGroupName))
+}
+
+// upstreamGroups are the groups that the group depends on, directly or through other groups.
+func upstreamGroups(group *workloadsApi.WorkflowGroupsInner, groupsByName map[string]*workloadsApi.WorkflowGroupsInner) datastructs.Set[string] {
+	upstream := datastructs.NewSet[string]()
+	pending := []*workloadsApi.WorkflowGroupsInner{group}
+	for len(pending) > 0 {
+		current := pending[len(pending)-1]
+		pending = pending[:len(pending)-1]
+		for _, dependency := range current.DependsOn {
+			name := convutils.Deref(dependency, "")
+			if !upstream.Has(name) {
+				upstream.Add(name)
+				pending = append(pending, groupsByName[name])
+			}
+		}
+	}
+	return upstream
 }
 
 func validateName(location, name string) *workloadsApi.Error {

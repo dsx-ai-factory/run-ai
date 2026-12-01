@@ -51,10 +51,12 @@ type WorkflowComposer struct {
 	WorkloadRequirements composer.WorkloadRequirements
 }
 
-// workflowProfiles are the workflow's profiles by their names, which its tasks reference.
+// workflowProfiles are the workflow's profiles and groups by their names, which its tasks reference.
 type workflowProfiles struct {
 	compute   map[string]*workloadsApi.WorkflowComputeProfile
 	placement map[string]*workloadsApi.WorkflowPlacementProfile
+	s3        map[string]*workloadsApi.WorkflowS3Instance
+	groups    map[string]*workloadsApi.WorkflowGroupsInner
 }
 
 func NewWorkflowComposer(workloadType string, workloadName string, projectName string, namespace string, requester string,
@@ -118,6 +120,8 @@ func (wc *WorkflowComposer) composeTemplates(src *workloadsApi.WorkflowSpecSpec,
 		profiles := &workflowProfiles{
 			compute:   profilesByName(src.Compute, (*workloadsApi.WorkflowComputeProfile).GetName),
 			placement: profilesByName(src.Placement, (*workloadsApi.WorkflowPlacementProfile).GetName),
+			s3:        profilesByName(src.GetStorage().S3, (*workloadsApi.WorkflowS3Instance).GetName),
+			groups:    profilesByName(src.Groups, groupName),
 		}
 
 		for groupIndex := range src.Groups {
@@ -192,6 +196,10 @@ func (wc *WorkflowComposer) composeTaskTemplate(groupIndex int, group *workloads
 	}
 	placementRef := convutils.Deref(task.PlacementRef.Get(), "")
 	runner.Run(wc.composePlacement(nodePools, placementRef, profiles.placement[placementRef], template))
+	runner.Batch(
+		wc.composeTaskStorage(task.Storage.Get(), template),
+		wc.composeStorageRefs(group, task, profiles, template),
+	)
 	if err := runner.Error(); err != nil {
 		return nil, workloadsApi.NewError(err.Code, fmt.Sprintf("group '%s', task '%s': %s", groupName(group), name, err.Message))
 	}
