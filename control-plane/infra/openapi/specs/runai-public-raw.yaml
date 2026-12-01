@@ -17683,10 +17683,7 @@ paths:
       operationId: internal_save_manifest_snapshot
       x-service: workloads
       x-internal: true
-      x-authorize:
-        resource-type: workloads
-        action: update
-        resource-id: workloadId
+      x-no-authorization: true
       x-test-coverage:
         - control-plane/workloads/pkg/services/manifest_snapshots_test.go
         - control-plane/workloads/pkg/services/manifest_snapshot_http_test.go
@@ -17713,10 +17710,6 @@ paths:
           description: The snapshot was saved or an identical snapshot already exists.
         '400':
           $ref: '#/components/responses/400BadRequest'
-        '401':
-          $ref: '#/components/responses/401Unauthorized'
-        '403':
-          $ref: '#/components/responses/403Forbidden'
         '409':
           $ref: '#/components/responses/409Conflict'
         '412':

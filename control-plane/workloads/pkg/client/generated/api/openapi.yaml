@@ -1712,24 +1712,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
           description: Bad request.
-        "401":
-          content:
-            application/json:
-              example:
-                code: 401
-                message: Issuer is not familiar.
-              schema:
-                $ref: '#/components/schemas/Error'
-          description: Unauthorized
-        "403":
-          content:
-            application/json:
-              example:
-                code: 403
-                message: You do not have sufficient permissions.
-              schema:
-                $ref: '#/components/schemas/Error'
-          description: Forbidden
         "409":
           content:
             application/json:
@@ -1761,10 +1743,7 @@ paths:
       tags:
       - Workloads
       x-service: workloads
-      x-authorize:
-        resource-type: workloads
-        action: update
-        resource-id: workloadId
+      x-no-authorization: true
       x-test-coverage:
       - control-plane/workloads/pkg/services/manifest_snapshots_test.go
       - control-plane/workloads/pkg/services/manifest_snapshot_http_test.go

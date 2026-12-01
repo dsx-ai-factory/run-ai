@@ -365,15 +365,6 @@ func (c *WorkloadsAPIController) Routes() Routes {
 			////////////////////////////// RUNAI START (11.4) ///////////////////////////////
 			BuildHandlerChain(
 				func(next http.HandlerFunc) http.HandlerFunc {
-					return c.authorizationClient.AuthorizeMiddleware(
-						next,
-						"workloads",
-						"update",
-						true,
-						"workloadId",
-					)
-				},
-				func(next http.HandlerFunc) http.HandlerFunc {
 					////////////////////////////// RUNAI END (11.4) ///////////////////////////////
 					return c.InternalSaveManifestSnapshot
 					////////////////////////////// RUNAI START (11.5) ///////////////////////////////
