@@ -279,3 +279,5 @@ reference for the reconciliation PRs (2..5).
 | `no-op.mk` | control-plane only | Service-level opt-out for `test`/`lint`/`build`/`validate`. (runai-cluster services tend to wire those targets directly into their own Makefile.) |
 | `testenv.mk` | runai-cluster only | Kubernetes envtest fixtures (Kind, kubebuilder, helm). Control-plane services don't use envtest. |
 | `Makefile` | control-plane only | Default `make` inside the dir → no-op. |
+
+<!-- CI test only (pr-fast force_build_all trigger) - DO NOT MERGE -->
