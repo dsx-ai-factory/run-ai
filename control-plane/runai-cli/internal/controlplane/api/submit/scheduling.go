@@ -10,7 +10,6 @@ import (
 	"strings"
 
 	"github.com/dsx-ai-factory/run-ai/control-plane/runai-cli/cmd/runaicli/node"
-	"github.com/dsx-ai-factory/run-ai/control-plane/runai-cli/cmd/runaicli/project"
 	"github.com/dsx-ai-factory/run-ai/control-plane/runai-cli/internal/completion"
 	"github.com/dsx-ai-factory/run-ai/control-plane/runai-cli/internal/consts"
 	"github.com/dsx-ai-factory/run-ai/control-plane/runai-cli/internal/controlplane/api/specset/schedulig/toleration"
@@ -37,14 +36,14 @@ func (s *Scheduling) GenerateTolerations() ([]openapi.Toleration, error) {
 
 // AcceleratorFlagSet adds the placement options shared by typed submissions and inference updates.
 func AcceleratorFlagSet(flags *pflag.FlagSet, scheduling *Scheduling, completions map[string]completion.CompletionFn) {
-	flags.StringVar(&scheduling.GpuType, "gpu-type", "", "Exact, case-sensitive GPU model label value. If the model is missing from the selected pools, submission still succeeds with a warning. Use lowercase any to clear the model restriction")
+	flags.StringVar(&scheduling.GpuType, "gpu-type", "", "Exact GPU model label value. Use 'any' to clear the selection")
 	flags.StringVar(&scheduling.Accelerator, "accelerator", "", "Kubernetes accelerator resource name (default nvidia.com/gpu)")
-	flags.StringVar(&scheduling.DeviceLabelKey, "device-label-key", "", "Node label key identifying the GPU model (up to 63 characters including the prefix and slash). Required to select a model with a resource other than nvidia.com/gpu")
+	flags.StringVar(&scheduling.DeviceLabelKey, "device-label-key", "", "Node label key for the GPU model. Required when selecting a model for a resource other than nvidia.com/gpu")
 	for _, name := range []string{"gpu-type", "accelerator", "device-label-key"} {
 		flag := flags.Lookup(name)
 		flag.Value = nonEmptyPlacementValue{flag.Value}
 	}
-	completions["gpu-type"] = project.GPUTypeCompletion()
+	completions["gpu-type"] = completion.GPUTypeCompletion()
 }
 
 type nonEmptyPlacementValue struct{ pflag.Value }

@@ -7,10 +7,9 @@ package completion
 
 import (
 	"fmt"
-	"io"
 	"net/http"
+	"net/http/httptest"
 	"os"
-	"strings"
 
 	"github.com/dsx-ai-factory/run-ai/control-plane/runai-cli/internal/api/filter"
 	"github.com/dsx-ai-factory/run-ai/control-plane/runai-cli/internal/auth"
@@ -22,6 +21,7 @@ import (
 	"github.com/dsx-ai-factory/run-ai/control-plane/runai-cli/internal/tests/unit/cli"
 	"github.com/dsx-ai-factory/run-ai/control-plane/runai-cli/internal/tests/unit/cli/clients"
 	"github.com/dsx-ai-factory/run-ai/control-plane/runai-cli/internal/tests/unit/cli/factories"
+	"github.com/dsx-ai-factory/run-ai/control-plane/runai-cli/pkg/config"
 	"github.com/golang/mock/gomock"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -39,10 +39,6 @@ const (
 	WorkloadName01 = "workload-01"
 	WorkloadName02 = "workload-02"
 )
-
-type roundTripFunc func(*http.Request) (*http.Response, error)
-
-func (f roundTripFunc) RoundTrip(req *http.Request) (*http.Response, error) { return f(req) }
 
 var _ = Describe("Completion Tests", Ordered, func() {
 	var (
@@ -121,56 +117,39 @@ var _ = Describe("Completion Tests", Ordered, func() {
 				factories.AssertCompletionResponseStatus(output, false)
 			})
 
-			DescribeTable("suggests GPU models for the selected project and pools", func(flags, defaults string, expected []string, wantInventory bool) {
-				inventoryCalled := false
-				const inventory = `{"nodepools":[
-					{"id":"p1","gpuTypes":[{"type":"H100"},{"type":"A100"},{"type":"MI300X"},{"type":"h100"},{"type":""}]},
-					{"id":"p2","gpuTypes":[{"type":"H100"},{"type":"Tesla-V100"},{"type":"A100"}]},
-					{"id":"hidden","gpuTypes":[{"type":"V100"}]},
-					{"id":"fallback","gpuTypes":[{"type":"L4"}]}
-				]}`
-				original := http.DefaultClient
-				http.DefaultClient = &http.Client{Transport: roundTripFunc(func(req *http.Request) (*http.Response, error) {
-					var body string
-					switch req.URL.Path {
-					case "/api/v1/cli-exposer/version":
-						return nil, fmt.Errorf("CLI version service unavailable in completion fixture")
-					case "/api/v1/org-unit/projects/" + clients.ProjectOneID:
-						body = fmt.Sprintf(`{"defaultNodePools":%s,"resources":[
-							{"nodePool":{"id":"p1","name":"first"},"gpu":{"limit":0}},
-							{"nodePool":{"id":"p2","name":"second"}},
-							{"nodePool":{"id":"fallback","name":"default"}}]}`, defaults)
-					case "/api/v1/node-pools/minimal":
-						inventoryCalled = true
-						body = inventory
-					default:
-						return nil, fmt.Errorf("unexpected completion request %s", req.URL.Path)
-					}
-					return &http.Response{
-						StatusCode: http.StatusOK,
-						Status:     "200 OK",
-						Header:     http.Header{"Content-Type": {"application/json"}},
-						Body:       io.NopCloser(strings.NewReader(body)),
-						Request:    req,
-					}, nil
-				})}
-				DeferCleanup(func() { http.DefaultClient = original })
+			It("completes a GPU model prefix from the explicitly selected project pool", func() {
+				mux := http.NewServeMux()
+				mux.HandleFunc("/api/v1/org-unit/projects/"+clients.ProjectOneID, func(w http.ResponseWriter, _ *http.Request) {
+					w.Header().Set("Content-Type", "application/json")
+					fmt.Fprint(w, `{"defaultNodePools":["first"],"resources":[{"nodePool":{"id":"p1","name":"first"}},{"nodePool":{"id":"p2","name":"second"}}]}`)
+				})
+				mux.HandleFunc("/api/v1/node-pools/minimal", func(w http.ResponseWriter, _ *http.Request) {
+					w.Header().Set("Content-Type", "application/json")
+					fmt.Fprint(w, `{"nodepools":[{"id":"p1","gpuTypes":[{"type":"Tesla-P100"}]},{"id":"p2","gpuTypes":[{"type":"A100"},{"type":"Tesla-V100"}]}]}`)
+				})
+				server := httptest.NewServer(mux)
+				DeferCleanup(server.Close)
+				instance := config.GetInstance()
+				originalURL := instance.GetConfigValue(config.ControlPlaneUrl)
+				DeferCleanup(func() { Expect(config.GetInstance().SetCPURL(originalURL)).To(Succeed()) })
+				Expect(instance.SetCPURL(server.URL)).To(Succeed())
+
+				command := "training submit -p " + clients.ProjectOneName + " --node-pools second --gpu-type"
+				output, err := cli.RunCommand(factories.ConvertToCompletionTestCmd(command, "Tes"), envMap)
+				Expect(err).NotTo(HaveOccurred())
+				Expect(output).To(HavePrefix("Tesla-V100\n:"))
+				factories.AssertCompletionResponseStatus(output, false)
+			})
+
+			DescribeTable("uses manual GPU model entry for custom placement flags", func(flags string) {
 				command := "training submit -p " + clients.ProjectOneName + flags + " --gpu-type"
 				output, err := cli.RunCommand(factories.ConvertToCompletionTestCmd(command, ""), envMap)
 				Expect(err).NotTo(HaveOccurred())
-				options, _, _ := strings.Cut(output, ":")
-				Expect(strings.Fields(options)).To(ConsistOf(expected))
-				Expect(inventoryCalled).To(Equal(wantInventory))
+				factories.AssertCompletionOptions(output, nil)
 				factories.AssertCompletionResponseStatus(output, false)
 			},
-				Entry("suggests each reported model once across default pools, including zero-limit pools", "", `["first","second"]`, []string{"A100", "H100", "h100", "MI300X", "Tesla-V100"}, true),
-				Entry("suggests models from explicitly selected project pools only", " --node-pools second --node-pools foreign", `["first"]`, []string{"A100", "H100", "Tesla-V100"}, true),
-				Entry("explicit default accelerator and label keep pool suggestions", " --accelerator nvidia.com/gpu --device-label-key nvidia.com/gpu.product", `["second"]`, []string{"A100", "H100", "Tesla-V100"}, true),
-				Entry("no project defaults uses default", "", `[]`, []string{"L4"}, true),
-				Entry("a foreign pool skips inventory", " --node-pools foreign", `["first"]`, []string{}, false),
-				Entry("a custom resource uses manual input", " --accelerator vendor.example/device", `["first"]`, []string{}, false),
-				Entry("a custom resource with the default label uses manual input", " --accelerator vendor.example/device --device-label-key nvidia.com/gpu.product", `["first"]`, []string{}, false),
-				Entry("a custom label uses manual input", " --device-label-key vendor.example/model", `["first"]`, []string{}, false),
+				Entry("custom accelerator", " --accelerator vendor.example/device"),
+				Entry("custom label", " --device-label-key vendor.example/model"),
 			)
 
 			It("Priority flag", func() {

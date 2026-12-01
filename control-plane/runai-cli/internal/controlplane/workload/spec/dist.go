@@ -127,7 +127,7 @@ func GenerateMasterSpec(gs *GeneralSpec, ctx context.Context, clusterId string, 
 // placement when the effective master compute explicitly asks for zero GPUs.
 func masterRequestsZeroGPUs(spec *GeneralFullSpec) bool {
 	compute := spec.Compute.Get()
-	if compute == nil || !(compute.HasGpuDevicesRequest() || compute.HasGpuPortionRequest() || compute.HasGpuMemoryPortionRequest()) {
+	if compute == nil || (!compute.HasGpuDevicesRequest() && !compute.HasGpuPortionRequest() && !compute.HasGpuMemoryPortionRequest()) {
 		return false
 	}
 	if compute.GetGpuDevicesRequest() > 0 || compute.GetGpuPortionRequest() > 0 || compute.GetGpuMemoryPortionRequest() > 0 || compute.GetGpuMemoryRequest() != "" {
