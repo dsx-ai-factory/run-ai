@@ -61,56 +61,24 @@ func (wc *WorkflowComposer) composeStorageRefs(group *workloadsApi.WorkflowGroup
 	profiles *workflowProfiles, template *wfv1.Template,
 ) func() *workloadsApi.Error {
 	return func() *workloadsApi.Error {
+		key := s3Key(groupName(group), taskName(group, task))
 		inputsVolumes := make(map[string]string)
+		runner := &composer.StepRunner{}
 		for refIndex := range task.StorageRef {
 			ref := &task.StorageRef[refIndex]
-			var bucket wfv1.S3Bucket
-			if err := wc.composeS3Bucket(profiles.s3[ref.GetName()], &bucket)(); err != nil {
+			bucket := &wfv1.S3Bucket{}
+			runner.Run(wc.composeS3Bucket(profiles.s3[ref.GetName()], bucket, s3BucketToArgo, nil))
+			if err := runner.Error(); err != nil {
 				return workloadsApi.NewError(err.Code, fmt.Sprintf("storage '%s': %s", ref.GetName(), err.Message))
 			}
 
-			if output := ref.Output.Get(); output != nil {
-				name := fmt.Sprintf("%s%d", s3OutputsPrefix, refIndex)
-				mountPath := path.Clean(convutils.Deref(output.MountPath.Get(), ""))
-				if mountsPath(template.Container, mountPath) {
-					return badRequest(fmt.Sprintf("storageRef '%s': output: mountPath '%s' is already the mount path of another volume "+
-						"of the task", ref.GetName(), mountPath))
-				}
-				addEmptyDirVolume(template, name, mountPath)
-				template.Outputs.Artifacts = append(template.Outputs.Artifacts, wfv1.Artifact{
-					Name: name,
-					Path: mountPath,
-					// The files are uploaded as they are, rather than as one archive, so that users can open each of them in
-					// the bucket.
-					Archive:          &wfv1.ArchiveStrategy{None: &wfv1.NoneStrategy{}},
-					ArtifactLocation: wfv1.ArtifactLocation{S3: &wfv1.S3Artifact{S3Bucket: bucket, Key: s3Key(groupName(group), taskName(group, task))}},
-				})
-			}
-
-			for inputIndex := range ref.Inputs {
-				input := &ref.Inputs[inputIndex]
-				mountPath := path.Clean(convutils.Deref(input.MountPath.Get(), ""))
-				// Argo downloads an input into the main container's volume that contains its path. Argo downloads the
-				// files readable only by root, so the Run:ai init container will mount this volume to make them readable
-				// by all users.
-				folder := path.Dir(mountPath)
-				if _, exists := inputsVolumes[folder]; !exists {
-					if mountsPath(template.Container, folder) {
-						return badRequest(fmt.Sprintf("storageRef '%s': inputs[%d]: mountPath '%s' can't be in folder '%s', because the "+
-							"folder gets a volume, and the task already mounts another volume on it", ref.GetName(), inputIndex, mountPath, folder))
-					}
-					inputsVolumes[folder] = fmt.Sprintf("%s%d", s3InputsPrefix, len(inputsVolumes))
-					addEmptyDirVolume(template, inputsVolumes[folder], folder)
-				}
-
-				inputGroup := convutils.Deref(input.Group.Get(), "")
-				template.Inputs.Artifacts = append(template.Inputs.Artifacts, wfv1.Artifact{
-					Name: fmt.Sprintf("%s%d-%d", s3InputsPrefix, refIndex, inputIndex),
-					Path: mountPath,
-					// A task that wrote nothing uploaded nothing, so its key doesn't exist, and the input is an empty folder.
-					Optional:         true,
-					ArtifactLocation: wfv1.ArtifactLocation{S3: &wfv1.S3Artifact{S3Bucket: bucket, Key: s3Key(inputGroup, inputTaskName(profiles.groups[inputGroup], input))}},
-				})
+			runner.Batch(
+				wc.composeStorageRefOutput(ref, refIndex, bucket, key, template.Container, template, s3OutputToTemplate, nil),
+				wc.composeStorageRefInputs(ref, refIndex, bucket, profiles.groups, inputsVolumes, template.Container, template,
+					s3InputsToTemplate, nil),
+			)
+			if err := runner.Error(); err != nil {
+				return err
 			}
 		}
 		return nil
@@ -118,7 +86,8 @@ func (wc *WorkflowComposer) composeStorageRefs(group *workloadsApi.WorkflowGroup
 }
 
 // composeS3Bucket composes the storage's bucket, with the credentials in the Secret that the storage names.
-func (wc *WorkflowComposer) composeS3Bucket(src *workloadsApi.WorkflowS3Instance, target *wfv1.S3Bucket) func() *workloadsApi.Error {
+func (wc *WorkflowComposer) composeS3Bucket(src *workloadsApi.WorkflowS3Instance, target any, setter fnS3BucketSetter, cookie any,
+) func() *workloadsApi.Error {
 	return func() *workloadsApi.Error {
 		if isBlank(src.Bucket.Get()) {
 			return badRequest("value for 'bucket' must be provided")
@@ -132,22 +101,77 @@ func (wc *WorkflowComposer) composeS3Bucket(src *workloadsApi.WorkflowS3Instance
 			return err
 		}
 
-		target.Bucket = *src.Bucket.Get()
-		target.Endpoint = endpoint
-		if insecure {
-			target.Insecure = convutils.Ref(true)
-		}
+		info := &s3BucketInfo{Bucket: *src.Bucket.Get(), Endpoint: endpoint, Insecure: insecure}
 		if secret := convutils.Deref(src.AccessKeySecret.Get(), ""); secret != "" {
-			target.AccessKeySecret = &corev1.SecretKeySelector{
-				LocalObjectReference: corev1.LocalObjectReference{Name: secret},
-				Key:                  convutils.Deref(src.SecretKeyOfAccessKeyId.Get(), composer.S3DefaultAccessKeyIdKey),
-			}
-			target.SecretKeySecret = &corev1.SecretKeySelector{
-				LocalObjectReference: corev1.LocalObjectReference{Name: secret},
-				Key:                  convutils.Deref(src.SecretKeyOfSecretKey.Get(), composer.S3DefaultSecretAccessKeyKey),
-			}
+			info.SecretName = secret
+			info.AccessKeyIdKey = convutils.Deref(src.SecretKeyOfAccessKeyId.Get(), composer.S3DefaultAccessKeyIdKey)
+			info.SecretAccessKeyKey = convutils.Deref(src.SecretKeyOfSecretKey.Get(), composer.S3DefaultSecretAccessKeyKey)
 		}
-		return nil
+		return setter(info, target, cookie)
+	}
+}
+
+// composeStorageRefOutput composes the folder in which the task writes its output, which Argo uploads to the task's key
+// in the bucket after the task ends. It takes the target's container to check the folder against the volumes that the
+// task already mounts.
+func (wc *WorkflowComposer) composeStorageRefOutput(ref *workloadsApi.WorkflowS3StorageRef, refIndex int, bucket *wfv1.S3Bucket,
+	key string, container *corev1.Container, target any, setter fnS3OutputSetter, cookie any,
+) func() *workloadsApi.Error {
+	return func() *workloadsApi.Error {
+		output := ref.Output.Get()
+		if output == nil {
+			return nil
+		}
+
+		mountPath := path.Clean(convutils.Deref(output.MountPath.Get(), ""))
+		if mountsPath(container, mountPath) {
+			return badRequest(fmt.Sprintf("storageRef '%s': output: mountPath '%s' is already the mount path of another volume "+
+				"of the task", ref.GetName(), mountPath))
+		}
+		return setter(&s3ArtifactInfo{Name: fmt.Sprintf("%s%d", s3OutputsPrefix, refIndex), Path: mountPath, Bucket: *bucket, Key: key},
+			target, cookie)
+	}
+}
+
+// composeStorageRefInputs composes the outputs of other tasks that the task reads, which Argo downloads from the bucket
+// before the task starts. It takes the target's container to check the folders against the volumes that the task
+// already mounts. A folder of inputs gets a single volume, also when inputs of the task's other storage refs are in it,
+// so inputsVolumes keeps the volumes of the folders across the task's storage refs.
+func (wc *WorkflowComposer) composeStorageRefInputs(ref *workloadsApi.WorkflowS3StorageRef, refIndex int, bucket *wfv1.S3Bucket,
+	groups map[string]*workloadsApi.WorkflowGroupsInner, inputsVolumes map[string]string, container *corev1.Container,
+	target any, setter fnS3InputsSetter, cookie any,
+) func() *workloadsApi.Error {
+	return func() *workloadsApi.Error {
+		if len(ref.Inputs) == 0 {
+			return nil
+		}
+
+		info := &s3InputsInfo{}
+		for inputIndex := range ref.Inputs {
+			input := &ref.Inputs[inputIndex]
+			mountPath := path.Clean(convutils.Deref(input.MountPath.Get(), ""))
+			// Argo downloads an input into the main container's volume that contains its path. Argo downloads the files
+			// readable only by root, so the Run:ai init container will mount this volume to make them readable by all
+			// users.
+			folder := path.Dir(mountPath)
+			if _, exists := inputsVolumes[folder]; !exists {
+				if mountsPath(container, folder) {
+					return badRequest(fmt.Sprintf("storageRef '%s': inputs[%d]: mountPath '%s' can't be in folder '%s', because the "+
+						"folder gets a volume, and the task already mounts another volume on it", ref.GetName(), inputIndex, mountPath, folder))
+				}
+				inputsVolumes[folder] = fmt.Sprintf("%s%d", s3InputsPrefix, len(inputsVolumes))
+				info.Folders = append(info.Folders, s3FolderInfo{VolumeName: inputsVolumes[folder], Path: folder})
+			}
+
+			inputGroup := convutils.Deref(input.Group.Get(), "")
+			info.Artifacts = append(info.Artifacts, s3ArtifactInfo{
+				Name:   fmt.Sprintf("%s%d-%d", s3InputsPrefix, refIndex, inputIndex),
+				Path:   mountPath,
+				Bucket: *bucket,
+				Key:    s3Key(inputGroup, inputTaskName(groups[inputGroup], input)),
+			})
+		}
+		return setter(info, target, cookie)
 	}
 }
 
@@ -190,9 +214,4 @@ func mountsPath(container *corev1.Container, mountPath string) bool {
 	return slices.ContainsFunc(container.VolumeMounts, func(mount corev1.VolumeMount) bool {
 		return path.Clean(mount.MountPath) == mountPath
 	})
-}
-
-func addEmptyDirVolume(template *wfv1.Template, name, mountPath string) {
-	template.Volumes = append(template.Volumes, corev1.Volume{Name: name, VolumeSource: corev1.VolumeSource{EmptyDir: &corev1.EmptyDirVolumeSource{}}})
-	template.Container.VolumeMounts = append(template.Container.VolumeMounts, corev1.VolumeMount{Name: name, MountPath: mountPath})
 }
