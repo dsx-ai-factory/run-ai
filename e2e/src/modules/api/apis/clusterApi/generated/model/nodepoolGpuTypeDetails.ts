@@ -29,10 +29,6 @@ export class NodepoolGpuTypeDetails {
     * Largest installed GPU count on a single node for this exact GPU type and per-device memory capacity. Not a sum across nodes or a free-device count. Omitted when per-node count evidence is unavailable.
     */
     'maxDevicesPerNode'?: number;
-    /**
-    * True when at least one node in this group has an nvidia.com/gpu.product label equal to the reported type. Omitted otherwise.
-    */
-    'hasNvidiaProductLabel'?: boolean;
 
     static discriminator: string | undefined = undefined;
 
@@ -56,11 +52,6 @@ export class NodepoolGpuTypeDetails {
             "name": "maxDevicesPerNode",
             "baseName": "maxDevicesPerNode",
             "type": "number"
-        },
-        {
-            "name": "hasNvidiaProductLabel",
-            "baseName": "hasNvidiaProductLabel",
-            "type": "boolean"
         }    ];
 
     static getAttributeTypeMap() {

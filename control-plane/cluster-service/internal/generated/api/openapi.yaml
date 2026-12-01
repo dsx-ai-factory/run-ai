@@ -8751,7 +8751,6 @@ components:
         maxDevicesPerNode: 8
         gpuMemoryBytes: 85899345920
         type: NVIDIA-H100-80GB-HBM3
-        hasNvidiaProductLabel: true
       properties:
         type:
           description: "The GPU model, as reported by the GPU vendor labels on the\
@@ -8779,10 +8778,6 @@ components:
           format: int64
           minimum: 1
           type: integer
-        hasNvidiaProductLabel:
-          description: True when at least one node in this group has an nvidia.com/gpu.product
-            label equal to the reported type. Omitted otherwise.
-          type: boolean
       required:
       - totalDevices
       - type
@@ -8981,12 +8976,10 @@ components:
           maxDevicesPerNode: 8
           gpuMemoryBytes: 85899345920
           type: NVIDIA-H100-80GB-HBM3
-          hasNvidiaProductLabel: true
         - totalDevices: 16
           maxDevicesPerNode: 8
           gpuMemoryBytes: 85899345920
           type: NVIDIA-H100-80GB-HBM3
-          hasNvidiaProductLabel: true
     NodepoolId:
       description: The NodePool id
       example: "5"
@@ -9015,12 +9008,10 @@ components:
           maxDevicesPerNode: 8
           gpuMemoryBytes: 85899345920
           type: NVIDIA-H100-80GB-HBM3
-          hasNvidiaProductLabel: true
         - totalDevices: 16
           maxDevicesPerNode: 8
           gpuMemoryBytes: 85899345920
           type: NVIDIA-H100-80GB-HBM3
-          hasNvidiaProductLabel: true
       properties:
         id:
           description: The NodePool id
@@ -11105,12 +11096,10 @@ components:
             maxDevicesPerNode: 8
             gpuMemoryBytes: 85899345920
             type: NVIDIA-H100-80GB-HBM3
-            hasNvidiaProductLabel: true
           - totalDevices: 16
             maxDevicesPerNode: 8
             gpuMemoryBytes: 85899345920
             type: NVIDIA-H100-80GB-HBM3
-            hasNvidiaProductLabel: true
         - schedulingConfiguration:
             numaAwareScheduling: true
             placementStrategy:
@@ -11215,12 +11204,10 @@ components:
             maxDevicesPerNode: 8
             gpuMemoryBytes: 85899345920
             type: NVIDIA-H100-80GB-HBM3
-            hasNvidiaProductLabel: true
           - totalDevices: 16
             maxDevicesPerNode: 8
             gpuMemoryBytes: 85899345920
             type: NVIDIA-H100-80GB-HBM3
-            hasNvidiaProductLabel: true
       properties:
         nodepools:
           items:
@@ -11246,12 +11233,10 @@ components:
             maxDevicesPerNode: 8
             gpuMemoryBytes: 85899345920
             type: NVIDIA-H100-80GB-HBM3
-            hasNvidiaProductLabel: true
           - totalDevices: 16
             maxDevicesPerNode: 8
             gpuMemoryBytes: 85899345920
             type: NVIDIA-H100-80GB-HBM3
-            hasNvidiaProductLabel: true
         - phase: Creating
           schedulingCapabilities:
             adjustableWeights: true
@@ -11268,12 +11253,10 @@ components:
             maxDevicesPerNode: 8
             gpuMemoryBytes: 85899345920
             type: NVIDIA-H100-80GB-HBM3
-            hasNvidiaProductLabel: true
           - totalDevices: 16
             maxDevicesPerNode: 8
             gpuMemoryBytes: 85899345920
             type: NVIDIA-H100-80GB-HBM3
-            hasNvidiaProductLabel: true
       properties:
         nodepools:
           items:
@@ -11402,12 +11385,10 @@ components:
             maxDevicesPerNode: 8
             gpuMemoryBytes: 85899345920
             type: NVIDIA-H100-80GB-HBM3
-            hasNvidiaProductLabel: true
           - totalDevices: 16
             maxDevicesPerNode: 8
             gpuMemoryBytes: 85899345920
             type: NVIDIA-H100-80GB-HBM3
-            hasNvidiaProductLabel: true
         - schedulingConfiguration:
             numaAwareScheduling: true
             placementStrategy:
@@ -11512,12 +11493,10 @@ components:
             maxDevicesPerNode: 8
             gpuMemoryBytes: 85899345920
             type: NVIDIA-H100-80GB-HBM3
-            hasNvidiaProductLabel: true
           - totalDevices: 16
             maxDevicesPerNode: 8
             gpuMemoryBytes: 85899345920
             type: NVIDIA-H100-80GB-HBM3
-            hasNvidiaProductLabel: true
       properties:
         nodepools:
           items:
@@ -11544,12 +11523,10 @@ components:
             maxDevicesPerNode: 8
             gpuMemoryBytes: 85899345920
             type: NVIDIA-H100-80GB-HBM3
-            hasNvidiaProductLabel: true
           - totalDevices: 16
             maxDevicesPerNode: 8
             gpuMemoryBytes: 85899345920
             type: NVIDIA-H100-80GB-HBM3
-            hasNvidiaProductLabel: true
         - phase: Creating
           schedulingCapabilities:
             adjustableWeights: true
@@ -11566,12 +11543,10 @@ components:
             maxDevicesPerNode: 8
             gpuMemoryBytes: 85899345920
             type: NVIDIA-H100-80GB-HBM3
-            hasNvidiaProductLabel: true
           - totalDevices: 16
             maxDevicesPerNode: 8
             gpuMemoryBytes: 85899345920
             type: NVIDIA-H100-80GB-HBM3
-            hasNvidiaProductLabel: true
       properties:
         nodepools:
           items:

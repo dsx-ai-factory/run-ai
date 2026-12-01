@@ -48,12 +48,6 @@ type NodepoolGpuTypeDetails struct {
 	//MaxDevicesPerNode int64 `json:"maxDevicesPerNode,omitempty"`
 	MaxDevicesPerNode int64 `json:"maxDevicesPerNode,omitempty" gorm:"not null;"`
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
-
-	// True when at least one node in this group has an nvidia.com/gpu.product label equal to the reported type. Omitted otherwise.
-	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
-	//HasNvidiaProductLabel bool `json:"hasNvidiaProductLabel,omitempty"`
-	HasNvidiaProductLabel bool `json:"hasNvidiaProductLabel,omitempty" gorm:"not null;"`
-	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
 }
 
 // AssertNodepoolGpuTypeDetailsRequired checks if the required fields are not zero-ed
@@ -97,11 +91,6 @@ func AssertNodepoolGpuTypeDetailsConstraints(obj NodepoolGpuTypeDetails) error {
 	if obj.MaxDevicesPerNode < 1 {
 		return &ParsingError{Param: "MaxDevicesPerNode", Err: errors.New(errMsgMinValueConstraint)}
 	}
-	//////////////////////// RUNAI START (18.2) //////////////////////////
-	//////////////////////// RUNAI END //////////////////////////
-	//////////////////////// RUNAI START (2.1) //////////////////////////
-
-	//////////////////////// RUNAI END //////////////////////////
 	//////////////////////// RUNAI START (18.2) //////////////////////////
 	//////////////////////// RUNAI END //////////////////////////
 	//////////////////////// RUNAI START (2.1) //////////////////////////

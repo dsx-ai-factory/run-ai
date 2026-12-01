@@ -6,6 +6,8 @@
 package project
 
 import (
+	"errors"
+	"io/fs"
 	"slices"
 
 	orgapi "github.com/dsx-ai-factory/run-ai/control-plane/org-unit-service/pkg/client/generated"
@@ -113,11 +115,22 @@ func GPUTypeCompletion() completion.CompletionFn {
 				continue
 			}
 			for _, gpu := range pool.GpuTypes {
-				if gpu.GetHasNvidiaProductLabel() && gpu.Type != "" {
+				if gpu.Type != "" {
 					models.Insert(gpu.Type)
 				}
 			}
 		}
-		return sets.List(models), nil
+		if models.Len() == 0 {
+			return nil, nil
+		}
+		values, err := cluster.GetNodeLabelValues(txn.GetCtx(), clusterID, key)
+		if errors.Is(err, fs.ErrPermission) {
+			// Reading node labels is optional for users submitting an exact model.
+			return nil, nil
+		}
+		if err != nil {
+			return nil, err
+		}
+		return sets.List(models.Intersection(sets.New(values...))), nil
 	})
 }

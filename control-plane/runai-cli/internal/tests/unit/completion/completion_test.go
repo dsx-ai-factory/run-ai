@@ -121,24 +121,19 @@ var _ = Describe("Completion Tests", Ordered, func() {
 				factories.AssertCompletionResponseStatus(output, false)
 			})
 
-			DescribeTable("suggests GPU models for the selected project and pools", func(flags, defaults string, expected []string, inventoryExpected bool) {
+			DescribeTable("suggests GPU models for the selected project and pools", func(flags, defaults string, expected []string, labelStatus int) {
 				inventoryCalled := false
+				labelsCalled := false
 				const inventory = `{"nodepools":[
-					{"id":"p1","gpuTypes":[
-						{"type":"H100","hasNvidiaProductLabel":true},
-						{"type":"A100","hasNvidiaProductLabel":true},
-						{"type":"other-vendor-model","hasNvidiaProductLabel":false},
-						{"type":"unverified-model"}]},
-					{"id":"p2","gpuTypes":[
-						{"type":"H100","hasNvidiaProductLabel":true},
-						{"type":"B200","hasNvidiaProductLabel":true},
-						{"type":"A100"}]},
-					{"id":"hidden","gpuTypes":[{"type":"V100","hasNvidiaProductLabel":true}]},
-					{"id":"fallback","gpuTypes":[{"type":"L4","hasNvidiaProductLabel":true}]}
+					{"id":"p1","gpuTypes":[{"type":"H100"},{"type":"A100"},{"type":"other-vendor-model"},{"type":"h100"}]},
+					{"id":"p2","gpuTypes":[{"type":"H100"},{"type":"B200"},{"type":"A100"}]},
+					{"id":"hidden","gpuTypes":[{"type":"V100"}]},
+					{"id":"fallback","gpuTypes":[{"type":"L4"}]}
 				]}`
 				original := http.DefaultClient
 				http.DefaultClient = &http.Client{Transport: roundTripFunc(func(req *http.Request) (*http.Response, error) {
 					var body string
+					status := http.StatusOK
 					switch req.URL.Path {
 					case "/api/v1/cli-exposer/version":
 						return nil, fmt.Errorf("CLI version service unavailable in completion fixture")
@@ -150,10 +145,25 @@ var _ = Describe("Completion Tests", Ordered, func() {
 					case "/api/v1/node-pools/minimal":
 						inventoryCalled = true
 						body = inventory
+					case "/api/v1/clusters/" + cli.ClusterOneUuid + "/nodes/labels/values":
+						labelsCalled = true
+						Expect(req.URL.Query().Get("key")).To(Equal("nvidia.com/gpu.product"))
+						status = labelStatus
+						if status == http.StatusForbidden {
+							body = `{"message":"nodes/read required"}`
+						} else {
+							body = `["A100","B200","H100","L4","V100"]`
+						}
 					default:
 						return nil, fmt.Errorf("unexpected completion request %s", req.URL.Path)
 					}
-					return &http.Response{StatusCode: http.StatusOK, Header: http.Header{"Content-Type": {"application/json"}}, Body: io.NopCloser(strings.NewReader(body)), Request: req}, nil
+					return &http.Response{
+						StatusCode: status,
+						Status:     fmt.Sprintf("%d %s", status, http.StatusText(status)),
+						Header:     http.Header{"Content-Type": {"application/json"}},
+						Body:       io.NopCloser(strings.NewReader(body)),
+						Request:    req,
+					}, nil
 				})}
 				DeferCleanup(func() { http.DefaultClient = original })
 				command := "training submit -p " + clients.ProjectOneName + flags + " --gpu-type"
@@ -161,14 +171,16 @@ var _ = Describe("Completion Tests", Ordered, func() {
 				Expect(err).NotTo(HaveOccurred())
 				options, _, _ := strings.Cut(output, ":")
 				Expect(strings.Fields(options)).To(ConsistOf(expected))
-				Expect(inventoryCalled).To(Equal(inventoryExpected))
+				Expect(inventoryCalled).To(Equal(labelStatus != 0))
+				Expect(labelsCalled).To(Equal(labelStatus != 0))
 				factories.AssertCompletionResponseStatus(output, false)
 			},
-				Entry("default NVIDIA requests use only verified product labels, including in a zero-limit pool", "", `["first","second"]`, []string{"A100", "B200", "H100"}, true),
-				Entry("explicit pools override defaults and exclude foreign pools", " --node-pools second --node-pools foreign", `["first"]`, []string{"B200", "H100"}, true),
-				Entry("no project defaults uses default", "", `[]`, []string{"L4"}, true),
-				Entry("a foreign pool skips inventory", " --node-pools foreign", `["first"]`, []string{}, false),
-				Entry("a custom label uses manual input", " --device-label-key vendor.example/model", `["first"]`, []string{}, false),
+				Entry("intersects default pools including zero-limit pools with exact NVIDIA label values", "", `["first","second"]`, []string{"A100", "B200", "H100"}, http.StatusOK),
+				Entry("includes matching model strings in explicitly selected project pools", " --node-pools second --node-pools foreign", `["first"]`, []string{"A100", "B200", "H100"}, http.StatusOK),
+				Entry("no project defaults uses default", "", `[]`, []string{"L4"}, http.StatusOK),
+				Entry("returns no suggestions when the node label lookup is forbidden", "", `["first"]`, []string{}, http.StatusForbidden),
+				Entry("a foreign pool skips inventory", " --node-pools foreign", `["first"]`, []string{}, 0),
+				Entry("a custom label uses manual input", " --device-label-key vendor.example/model", `["first"]`, []string{}, 0),
 			)
 
 			It("Priority flag", func() {
