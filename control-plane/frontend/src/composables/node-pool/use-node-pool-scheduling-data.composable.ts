@@ -235,8 +235,7 @@ export function useNodePoolSchedulingData(
       }
       // Keep already visible pages mounted until their replacement is ready.
       const previousRowCount = baselineRows.value.length;
-      const [total, firstPage, scopes, projects] = await Promise.all([
-        loadSchedulingTotals(scope),
+      const [firstPage, scopes, projects] = await Promise.all([
         loadSchedulingDepartmentPage(scope, 0),
         permissionService.getPermittedScopesForAction(ResourceType.Department),
         permissionService.getPermittedScopesForAction(ResourceType.Project).catch(() => ({})),
@@ -277,9 +276,17 @@ export function useNodePoolSchedulingData(
         }),
       );
       if (scopeVersion !== current) return;
+      // Every department has one of these ranks, so their sums make up the pool's total.
+      const total = perRank.reduce(
+        (sum, { totals }) => ({
+          weightsSum: sum.weightsSum + totals.weightsSum,
+          deservedSum: sum.deservedSum < 0 || totals.deservedSum < 0 ? -1 : sum.deservedSum + totals.deservedSum,
+        }),
+        { weightsSum: 0, deservedSum: 0 },
+      );
       // The server sums weights using the saved capability. Keep the other denominator unknown
       // until a complete peer snapshot or a finite quota sum supplies it.
-      function serverTotals(value: typeof total): ISchedulingTotals {
+      function serverTotals(value: { weightsSum: number; deservedSum: number }): ISchedulingTotals {
         return {
           ...value,
           rawWeightsSum: rawWeightsAvailable ? value.weightsSum : undefined,

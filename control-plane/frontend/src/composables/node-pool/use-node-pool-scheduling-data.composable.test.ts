@@ -376,8 +376,10 @@ describe("scoped scheduling reads", () => {
     let release!: (value: { weightsSum: number; deservedSum: number }) => void;
     vi.mocked(clusterService.getNodepool).mockResolvedValue({ id: "p", clusterId: "c", name: "pool" } as never);
     vi.mocked(clusterService.getNodepoolMetrics).mockResolvedValue({ measurements: [] });
-    vi.mocked(orgUnitService.getDepartmentNodePoolResources).mockResolvedValue({ nodePoolResources: [] });
-    vi.mocked(orgUnitService.countDepartmentNodePoolResources).mockResolvedValue(0);
+    vi.mocked(orgUnitService.getDepartmentNodePoolResources).mockResolvedValue({ nodePoolResources: [], next: 50 });
+    vi.mocked(orgUnitService.countDepartmentNodePoolResources).mockImplementation(async (filters) =>
+      filters?.includes("rank==High") ? 1 : 0,
+    );
     vi.mocked(orgUnitService.sumDepartmentNodePoolResources).mockImplementation(
       () =>
         new Promise((resolve) => {
@@ -474,7 +476,9 @@ describe("scoped scheduling reads", () => {
     vi.mocked(clusterService.getNodepool).mockResolvedValue({ id: "p", clusterId: "c", name: "pool" } as never);
     vi.mocked(clusterService.getNodepoolMetrics).mockResolvedValue({ measurements: [] });
     vi.mocked(orgUnitService.sumDepartmentNodePoolResources).mockResolvedValue({ weightsSum: 9, deservedSum: 27 });
-    vi.mocked(orgUnitService.countDepartmentNodePoolResources).mockResolvedValue(1);
+    vi.mocked(orgUnitService.countDepartmentNodePoolResources).mockImplementation(async (filters) =>
+      filters?.includes("rank==High") ? 1 : 0,
+    );
     const row = {
       id: "resource",
       orgUnitId: "visible",
@@ -502,8 +506,8 @@ describe("scoped scheduling reads", () => {
     expect(
       vi
         .mocked(orgUnitService.sumDepartmentNodePoolResources)
-        .mock.calls.filter(([, filters]) => filters?.some((value) => value.startsWith("rank=="))),
-    ).toHaveLength(9);
+        .mock.calls.map(([, filters]) => filters?.find((value) => value.startsWith("rank=="))),
+    ).toEqual(["rank==High"]);
     expect(data.canEditDepartment("visible")).toBe(true);
     expect(data.canEditDepartment("hidden")).toBe(false);
     expect(data.canResetResources.value).toBe(false);
