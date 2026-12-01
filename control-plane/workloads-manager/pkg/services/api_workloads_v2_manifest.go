@@ -23,6 +23,7 @@ import (
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants"
 	kartav1alpha1 "github.com/run-ai/karta/pkg/api/runai/v1alpha1"
 	"gopkg.in/yaml.v3"
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 )
 
 func (w *WorkloadsV2Impl) validateManifest(_ context.Context, manifest map[string]interface{}, manifestBase64Encoded string) (map[string]interface{}, *api.Error) {
@@ -320,5 +321,46 @@ func (w *WorkloadsV2Impl) validateSameGVK(manifest map[string]interface{}, resou
 		return api.NewValidationError(fmt.Sprintf("manifest GVK does not match the original workload: %v", err))
 	}
 
+	return nil
+}
+
+func validateSubmittedManifestIdentity(manifest, savedRaw, savedEffective map[string]any) *api.Error {
+	metadata, ok := manifest[k8sConstants.FieldMetadata].(map[string]any)
+	if !ok && manifest[k8sConstants.FieldMetadata] != nil {
+		return api.NewValidationError("manifest metadata must be an object")
+	}
+	rawMetadata, _ := savedRaw[k8sConstants.FieldMetadata].(map[string]any)
+	effectiveMetadata, _ := savedEffective[k8sConstants.FieldMetadata].(map[string]any)
+	for _, field := range []string{k8sConstants.FieldName, k8sConstants.FieldNamespace} {
+		value, provided := metadata[field]
+		if !provided {
+			continue
+		}
+		submitted, ok := value.(string)
+		if !ok {
+			return api.NewValidationError(fmt.Sprintf("manifest metadata.%s must be a string", field))
+		}
+		// A submitted name can differ from the assigned name. Use the assigned
+		// value only when the previous raw manifest left the field unspecified.
+		expected, specified := rawMetadata[field].(string)
+		if !specified {
+			expected, _ = effectiveMetadata[field].(string)
+		}
+		if submitted != expected {
+			return api.NewValidationError(fmt.Sprintf("manifest metadata.%s cannot be changed", field))
+		}
+	}
+	return nil
+}
+
+func validateEffectiveManifestIdentity(previous, updated map[string]any) *api.Error {
+	before := unstructured.Unstructured{Object: previous}
+	after := unstructured.Unstructured{Object: updated}
+	if before.GetName() != after.GetName() {
+		return api.NewValidationError("the update would change the effective manifest metadata.name")
+	}
+	if before.GetNamespace() != after.GetNamespace() {
+		return api.NewValidationError("the update would change the effective manifest metadata.namespace")
+	}
 	return nil
 }

@@ -63,7 +63,10 @@ delete:
 put:
   summary: Update workload spec.
   operationId: update_workload_v2
-  description: Update the specification of an existing workload.
+  description: >-
+    Update the specification of an existing workload. For workloads submitted through the public YAML API,
+    omit the manifest's metadata.name and metadata.namespace or keep their existing values.
+    Changing either field returns HTTP 400.
   x-service: workloads-manager
   x-test-coverage:
     - control-plane/workloads-manager/pkg/services/services_test.go
@@ -87,6 +90,8 @@ put:
         application/json:
           schema:
             $ref: '../schemas/WorkloadsV2/WorkloadV2.yaml'
+    400:
+      $ref: "../../../../infra/openapi/docs/responses/400BadRequest.yaml"
     401:
       $ref: "../../../../infra/openapi/docs/responses/401Unauthorized.yaml"
     403:

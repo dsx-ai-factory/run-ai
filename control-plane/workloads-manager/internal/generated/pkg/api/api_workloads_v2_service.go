@@ -97,6 +97,9 @@ func (s *WorkloadsV2APIService) UpdateWorkloadV2(ctx context.Context, workloadV2
 	// TODO: Uncomment the next line to return response Response(202, WorkloadV2{}) or use other options such as http.Ok ...
 	// return Response(202, WorkloadV2{}), nil
 
+	// TODO: Uncomment the next line to return response Response(400, Error{}) or use other options such as http.Ok ...
+	// return Response(400, Error{}), nil
+
 	// TODO: Uncomment the next line to return response Response(401, Error{}) or use other options such as http.Ok ...
 	// return Response(401, Error{}), nil
 
