@@ -8,6 +8,7 @@ Name | Type | Description | Notes
 **GpuMemoryBytes** | Pointer to **int64** | Memory of a single GPU device of this type, in bytes. Omitted when the node pool&#39;s nodes do not report GPU memory. | [optional] 
 **TotalDevices** | **int32** | Total number of GPU devices of this type across the node pool&#39;s nodes. | 
 **MaxDevicesPerNode** | Pointer to **int64** | Largest installed GPU count on a single node for this exact GPU type and per-device memory capacity. Not a sum across nodes or a free-device count. Omitted when per-node count evidence is unavailable. | [optional] 
+**HasNvidiaProductLabel** | Pointer to **bool** | True when at least one node in this group has an nvidia.com/gpu.product label equal to the reported type. Omitted otherwise. | [optional]
 
 ## Methods
 
@@ -117,6 +118,31 @@ SetMaxDevicesPerNode sets MaxDevicesPerNode field to given value.
 `func (o *NodepoolGpuTypeDetails) HasMaxDevicesPerNode() bool`
 
 HasMaxDevicesPerNode returns a boolean if a field has been set.
+
+### GetHasNvidiaProductLabel
+
+`func (o *NodepoolGpuTypeDetails) GetHasNvidiaProductLabel() bool`
+
+GetHasNvidiaProductLabel returns the HasNvidiaProductLabel field if non-nil, zero value otherwise.
+
+### GetHasNvidiaProductLabelOk
+
+`func (o *NodepoolGpuTypeDetails) GetHasNvidiaProductLabelOk() (*bool, bool)`
+
+GetHasNvidiaProductLabelOk returns a tuple with the HasNvidiaProductLabel field if it's non-nil, zero value otherwise
+and a boolean to check if the value has been set.
+
+### SetHasNvidiaProductLabel
+
+`func (o *NodepoolGpuTypeDetails) SetHasNvidiaProductLabel(v bool)`
+
+SetHasNvidiaProductLabel sets HasNvidiaProductLabel field to given value.
+
+### HasHasNvidiaProductLabel
+
+`func (o *NodepoolGpuTypeDetails) HasHasNvidiaProductLabel() bool`
+
+HasHasNvidiaProductLabel returns a boolean if a field has been set.
 
 
 [[Back to Model list]](../README.md#documentation-for-models) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to README]](../README.md)

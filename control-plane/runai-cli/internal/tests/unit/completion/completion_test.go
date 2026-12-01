@@ -123,7 +123,19 @@ var _ = Describe("Completion Tests", Ordered, func() {
 
 			DescribeTable("suggests GPU models for the selected project and pools", func(flags, defaults string, expected []string, inventoryExpected bool) {
 				inventoryCalled := false
-				const inventory = `{"nodepools":[{"id":"p1","gpuTypes":[{"type":"H100"},{"type":"A100"}]},{"id":"p2","gpuTypes":[{"type":"H100"},{"type":"B200"}]},{"id":"hidden","gpuTypes":[{"type":"V100"}]},{"id":"fallback","gpuTypes":[{"type":"L4"}]}]}`
+				const inventory = `{"nodepools":[
+					{"id":"p1","gpuTypes":[
+						{"type":"H100","hasNvidiaProductLabel":true},
+						{"type":"A100","hasNvidiaProductLabel":true},
+						{"type":"other-vendor-model","hasNvidiaProductLabel":false},
+						{"type":"unverified-model"}]},
+					{"id":"p2","gpuTypes":[
+						{"type":"H100","hasNvidiaProductLabel":true},
+						{"type":"B200","hasNvidiaProductLabel":true},
+						{"type":"A100"}]},
+					{"id":"hidden","gpuTypes":[{"type":"V100","hasNvidiaProductLabel":true}]},
+					{"id":"fallback","gpuTypes":[{"type":"L4","hasNvidiaProductLabel":true}]}
+				]}`
 				original := http.DefaultClient
 				http.DefaultClient = &http.Client{Transport: roundTripFunc(func(req *http.Request) (*http.Response, error) {
 					var body string
@@ -152,7 +164,7 @@ var _ = Describe("Completion Tests", Ordered, func() {
 				Expect(inventoryCalled).To(Equal(inventoryExpected))
 				factories.AssertCompletionResponseStatus(output, false)
 			},
-				Entry("project defaults include a zero-limit pool", "", `["first","second"]`, []string{"A100", "B200", "H100"}, true),
+				Entry("default NVIDIA requests use only verified product labels, including in a zero-limit pool", "", `["first","second"]`, []string{"A100", "B200", "H100"}, true),
 				Entry("explicit pools override defaults and exclude foreign pools", " --node-pools second --node-pools foreign", `["first"]`, []string{"B200", "H100"}, true),
 				Entry("no project defaults uses default", "", `[]`, []string{"L4"}, true),
 				Entry("a foreign pool skips inventory", " --node-pools foreign", `["first"]`, []string{}, false),

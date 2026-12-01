@@ -37,7 +37,7 @@ func (s *Scheduling) GenerateTolerations() ([]openapi.Toleration, error) {
 
 // AcceleratorFlagSet adds the placement options shared by typed submissions and inference updates.
 func AcceleratorFlagSet(flags *pflag.FlagSet, scheduling *Scheduling, completions map[string]completion.CompletionFn) {
-	flags.StringVar(&scheduling.GpuType, "gpu-type", "", "Exact, case-sensitive GPU model label value. Use lowercase any to clear the model restriction")
+	flags.StringVar(&scheduling.GpuType, "gpu-type", "", "Exact, case-sensitive GPU model label value. If the model is missing from the selected pools, submission still succeeds with a warning. Use lowercase any to clear the model restriction")
 	flags.StringVar(&scheduling.Accelerator, "accelerator", "", "Kubernetes accelerator resource name (default nvidia.com/gpu)")
 	flags.StringVar(&scheduling.DeviceLabelKey, "device-label-key", "", "Node label key identifying the GPU model (up to 63 characters including the prefix and slash). Required to select a model with a resource other than nvidia.com/gpu")
 	for _, name := range []string{"gpu-type", "accelerator", "device-label-key"} {

@@ -41,7 +41,7 @@ runai inference update <workload-name> -p <project-name> --max-replicas=5 --min-
       --gpu-memory-portion-request positiveFloat   GPU memory fraction to allocate per device (between 0 and 1, e.g. 0.5).
       --gpu-memory-request string                  Amount of GPU memory to allocate (e.g. 1G, 500M).
       --gpu-request-type string                    Type of GPU request: portion, memory
-      --gpu-type string                            Exact, case-sensitive GPU model label value. Use lowercase any to clear the model restriction
+      --gpu-type string                            Exact, case-sensitive GPU model label value. If the model is missing from the selected pools, submission still succeeds with a warning. Use lowercase any to clear the model restriction
   -h, --help[=true|false]                          help for update
   -i, --image string                               The container image to use for the workload.
       --image-pull-policy string                   Image pull policy for the container. Valid values: Always, IfNotPresent, Never.

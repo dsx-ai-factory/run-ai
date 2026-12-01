@@ -49,7 +49,7 @@ func getProjectNames(_ *cobra.Command) ([]string, error) {
 // GPUTypeCompletion suggests the model names advertised by the selected project’s pools.
 func GPUTypeCompletion() completion.CompletionFn {
 	return completion.GetFlagCompletionFn(completion.Project, initProjectInstance, func(cmd *cobra.Command) ([]string, error) {
-		// Pool gpuTypes describes the NVIDIA product label. Other labels require an exact value from the caller.
+		// Custom labels require an exact value from the caller.
 		key := cmd.Flag("device-label-key").Value.String()
 		resource := cmd.Flag("accelerator").Value.String()
 		if key == "" && (resource == "" || resource == clusterconstants.NvidiaGpuResourceName) {
@@ -113,7 +113,7 @@ func GPUTypeCompletion() completion.CompletionFn {
 				continue
 			}
 			for _, gpu := range pool.GpuTypes {
-				if gpu.Type != "" {
+				if gpu.GetHasNvidiaProductLabel() && gpu.Type != "" {
 					models.Insert(gpu.Type)
 				}
 			}

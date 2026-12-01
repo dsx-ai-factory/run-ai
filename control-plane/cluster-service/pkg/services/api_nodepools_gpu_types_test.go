@@ -270,6 +270,37 @@ var _ = Describe("Nodepool gpu types", Ordered, func() {
 	})
 
 	Context("metadata (minimal) endpoint", func() {
+		It("marks only product labels matching the reported GPU type within the same pool", func() {
+			const labelKey = "nvidia.com/gpu.product"
+			const poolName = "gpu-label-sources"
+			clusterID := cluster.ID.String()
+			createNodepool(clusterID, poolName)
+			for _, node := range []struct {
+				name    string
+				gpuType string
+				labels  map[string]string
+			}{
+				{"label-match", h100, map[string]string{labelKey: h100}},
+				{"same-model-without-label", h100, nil},
+				{"case-mismatch", v100, map[string]string{labelKey: "tesla-v100"}},
+				{"another-label-key", "OtherModel", map[string]string{"vendor.example/model": "OtherModel"}},
+			} {
+				response, err := nodeService.UpsertNode(testCtx, clusterID, node.name, api.NodeInfo{
+					Status: "Ready", NodePool: poolName, CreatedAt: time.Now(), Labels: node.labels,
+					GpuInfo: &api.GpuInfo{GpuType: node.gpuType, GpuCount: 1},
+				})
+				Expect(err).NotTo(HaveOccurred())
+				Expect(response.Code).To(Equal(http.StatusNoContent))
+			}
+			pools := listMinimal(clusterID)
+			Expect(gpuTypesOf(pools, poolName)).To(ConsistOf(
+				api.NodepoolGpuTypeDetails{Type: h100, HasNvidiaProductLabel: true, TotalDevices: 2, MaxDevicesPerNode: 1},
+				api.NodepoolGpuTypeDetails{Type: v100, TotalDevices: 1, MaxDevicesPerNode: 1},
+				api.NodepoolGpuTypeDetails{Type: "OtherModel", TotalDevices: 1, MaxDevicesPerNode: 1},
+			))
+			Expect(gpuTypesOf(pools, homogeneousPool)[0].HasNvidiaProductLabel).To(BeFalse())
+		})
+
 		It("reports the largest matching GPU count on one node instead of the pool total", func() {
 			body, err := json.Marshal(gpuTypesOf(listMinimal(cluster.ID.String()), homogeneousPool))
 			Expect(err).NotTo(HaveOccurred())

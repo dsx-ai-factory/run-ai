@@ -4175,6 +4175,12 @@ export interface NodepoolGpuTypeDetails {
      * @memberof NodepoolGpuTypeDetails
      */
     'maxDevicesPerNode'?: number;
+    /**
+     * True when at least one node in this group has an nvidia.com/gpu.product label equal to the reported type. Omitted otherwise.
+     * @type {boolean}
+     * @memberof NodepoolGpuTypeDetails
+     */
+    'hasNvidiaProductLabel'?: boolean;
 }
 /**
  * 

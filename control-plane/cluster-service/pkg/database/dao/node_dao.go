@@ -543,12 +543,13 @@ func NewNodepoolKey(clusterId, nodepoolName string) NodepoolKey {
 }
 
 type nodepoolGpuTypeRow struct {
-	ClusterUuid       string
-	NodePool          string
-	GpuType           string
-	GpuMemoryBytes    int64
-	TotalDevices      int32
-	MaxDevicesPerNode int64
+	ClusterUuid           string
+	NodePool              string
+	GpuType               string
+	GpuMemoryBytes        int64
+	TotalDevices          int32
+	MaxDevicesPerNode     int64
+	HasNvidiaProductLabel bool
 }
 
 // Grouping on memory as well as model is deliberate: a pool holding one model in two memory
@@ -576,7 +577,9 @@ func GetNodepoolsGpuTypes(ctx context.Context, tenantId int32, permittedScopes o
 	rows := []nodepoolGpuTypeRow{}
 	query := runaidb.DB().WithContext(ctx).
 		Table(models.NodeTable).
-		Select("cluster_uuid, node_pool, gpu_type, gpu_memory_bytes, COALESCE(SUM(gpu_count), 0) as total_devices, COALESCE(MAX(gpu_count), 0) as max_devices_per_node").
+		Select(`cluster_uuid, node_pool, gpu_type, gpu_memory_bytes,
+			COALESCE(SUM(gpu_count), 0) AS total_devices, COALESCE(MAX(gpu_count), 0) AS max_devices_per_node,
+			COALESCE(BOOL_OR(labels->>'nvidia.com/gpu.product' = gpu_type), FALSE) AS has_nvidia_product_label`).
 		Where("tenant_id = ?", tenantId).
 		Where("gpu_type <> ''").
 		Where("cluster_uuid IN ?", clusterUuids).
@@ -601,10 +604,11 @@ func GetNodepoolsGpuTypes(ctx context.Context, tenantId int32, permittedScopes o
 			continue
 		}
 		result[key] = append(result[key], api.NodepoolGpuTypeDetails{
-			Type:              row.GpuType,
-			GpuMemoryBytes:    row.GpuMemoryBytes,
-			TotalDevices:      row.TotalDevices,
-			MaxDevicesPerNode: row.MaxDevicesPerNode,
+			Type:                  row.GpuType,
+			GpuMemoryBytes:        row.GpuMemoryBytes,
+			TotalDevices:          row.TotalDevices,
+			MaxDevicesPerNode:     row.MaxDevicesPerNode,
+			HasNvidiaProductLabel: row.HasNvidiaProductLabel,
 		})
 	}
 

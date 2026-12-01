@@ -31,6 +31,8 @@ type NodepoolGpuTypeDetails struct {
 	TotalDevices int32 `json:"totalDevices"`
 	// Largest installed GPU count on a single node for this exact GPU type and per-device memory capacity. Not a sum across nodes or a free-device count. Omitted when per-node count evidence is unavailable.
 	MaxDevicesPerNode *int64 `json:"maxDevicesPerNode,omitempty"`
+	// True when at least one node in this group has an nvidia.com/gpu.product label equal to the reported type. Omitted otherwise.
+	HasNvidiaProductLabel *bool `json:"hasNvidiaProductLabel,omitempty"`
 }
 
 type _NodepoolGpuTypeDetails NodepoolGpuTypeDetails
@@ -166,6 +168,38 @@ func (o *NodepoolGpuTypeDetails) SetMaxDevicesPerNode(v int64) {
 	o.MaxDevicesPerNode = &v
 }
 
+// GetHasNvidiaProductLabel returns the HasNvidiaProductLabel field value if set, zero value otherwise.
+func (o *NodepoolGpuTypeDetails) GetHasNvidiaProductLabel() bool {
+	if o == nil || IsNil(o.HasNvidiaProductLabel) {
+		var ret bool
+		return ret
+	}
+	return *o.HasNvidiaProductLabel
+}
+
+// GetHasNvidiaProductLabelOk returns a tuple with the HasNvidiaProductLabel field value if set, nil otherwise
+// and a boolean to check if the value has been set.
+func (o *NodepoolGpuTypeDetails) GetHasNvidiaProductLabelOk() (*bool, bool) {
+	if o == nil || IsNil(o.HasNvidiaProductLabel) {
+		return nil, false
+	}
+	return o.HasNvidiaProductLabel, true
+}
+
+// HasHasNvidiaProductLabel returns a boolean if a field has been set.
+func (o *NodepoolGpuTypeDetails) HasHasNvidiaProductLabel() bool {
+	if o != nil && !IsNil(o.HasNvidiaProductLabel) {
+		return true
+	}
+
+	return false
+}
+
+// SetHasNvidiaProductLabel gets a reference to the given bool and assigns it to the HasNvidiaProductLabel field.
+func (o *NodepoolGpuTypeDetails) SetHasNvidiaProductLabel(v bool) {
+	o.HasNvidiaProductLabel = &v
+}
+
 func (o NodepoolGpuTypeDetails) MarshalJSON() ([]byte, error) {
 	toSerialize, err := o.ToMap()
 	if err != nil {
@@ -183,6 +217,9 @@ func (o NodepoolGpuTypeDetails) ToMap() (map[string]interface{}, error) {
 	toSerialize["totalDevices"] = o.TotalDevices
 	if !IsNil(o.MaxDevicesPerNode) {
 		toSerialize["maxDevicesPerNode"] = o.MaxDevicesPerNode
+	}
+	if !IsNil(o.HasNvidiaProductLabel) {
+		toSerialize["hasNvidiaProductLabel"] = o.HasNvidiaProductLabel
 	}
 	return toSerialize, nil
 }
