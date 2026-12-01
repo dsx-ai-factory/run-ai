@@ -127,7 +127,7 @@ Dependencies
 | `github.com/segmentio/asm/cpu/cpuid` | v1.2.1 | MIT-0 | https://pkg.go.dev/github.com/segmentio/asm@v1.2.1?tab=licenses |
 | `github.com/segmentio/asm/cpu/x86` | v1.2.1 | MIT-0 | https://pkg.go.dev/github.com/segmentio/asm@v1.2.1?tab=licenses |
 | `github.com/segmentio/kafka-go` | v0.4.51 | MIT | https://github.com/segmentio/kafka-go/blob/v0.4.51/LICENSE |
-| `github.com/shirou/gopsutil/v4` | v4.26.10 | BSD-3-Clause | https://pkg.go.dev/github.com/shirou/gopsutil/v4@v4.26.10?tab=licenses |
+| `github.com/shirou/gopsutil/v4` | v4.26.11 | BSD-3-Clause | https://pkg.go.dev/github.com/shirou/gopsutil/v4@v4.26.11?tab=licenses |
 | `github.com/shopspring/decimal` | v1.6.0 | MIT | https://github.com/shopspring/decimal/blob/v1.6.0/LICENSE |
 | `github.com/sirupsen/logrus` | v1.10.2 | MIT | https://github.com/sirupsen/logrus/blob/v1.10.2/LICENSE |
 | `github.com/sony/gobreaker` | v1.0.0 | MIT | https://github.com/sony/gobreaker/blob/v1.0.0/LICENSE |
