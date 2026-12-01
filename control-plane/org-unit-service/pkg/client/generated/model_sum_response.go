@@ -24,7 +24,7 @@ var _ MappedNullable = &SumResponse{}
 
 // SumResponse struct for SumResponse
 type SumResponse struct {
-	// The sum of the GPU over-quota weights the scheduler uses. When the node pool's weights aren't adjustable, each weight is the guaranteed GPU quota, a quota of 0 counts as 0.01, and an unlimited quota counts as 0.
+	// The sum of the GPU over-quota weights the scheduler uses. When the node pool's weights aren't adjustable, each weight is the guaranteed GPU quota: a quota of 0 counts as 0.01, an unlimited quota counts as 0, and a quota that isn't set counts as 1.
 	WeightsSum float64 `json:"weightsSum"`
 	// The sum of the guaranteed GPU quotas, or -1 when any of them is unlimited.
 	DeservedSum float64 `json:"deservedSum"`

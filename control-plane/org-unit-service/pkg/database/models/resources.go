@@ -33,12 +33,16 @@ const (
 	// MinOverQuotaWeight is the over-quota weight of a queue with deserved == 0 when
 	// adjustable weights are disabled, so the cluster scheduler can still fairshare/reclaim for it.
 	MinOverQuotaWeight = 0.01
+	// AgentDefaultOverQuotaWeight is the weight the cluster agent sends for a queue that has none.
+	AgentDefaultOverQuotaWeight = 1.0
 )
 
-// NonAdjustableGpuWeightColumn is the GPU over-quota weight the API reports when adjustable
-// weights are disabled: deserved, floored at MinOverQuotaWeight for zero, and none for unlimited.
+// NonAdjustableGpuWeightColumn is the GPU over-quota weight the scheduler uses when adjustable
+// weights are disabled: deserved, floored at MinOverQuotaWeight for zero, none for unlimited,
+// and the agent's default when no quota is set.
 var NonAdjustableGpuWeightColumn = fmt.Sprintf(
-	"CASE WHEN gpu_deserved = 0 THEN %g WHEN gpu_deserved > 0 THEN gpu_deserved ELSE 0 END", MinOverQuotaWeight)
+	"CASE WHEN gpu_deserved IS NULL THEN %g WHEN gpu_deserved = 0 THEN %g WHEN gpu_deserved > 0 THEN gpu_deserved ELSE 0 END",
+	AgentDefaultOverQuotaWeight, MinOverQuotaWeight)
 
 type Resources struct {
 	dbmodels.BaseModel
