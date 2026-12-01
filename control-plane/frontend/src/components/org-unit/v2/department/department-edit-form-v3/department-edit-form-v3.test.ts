@@ -818,6 +818,18 @@ describe("DepartmentEditFormV3", () => {
       ]);
     });
 
+    it("moves to the next step from view mode without saving", async () => {
+      const wrapper = await mountAtStep(EStepNames.ScopeName, { isNewDepartment: false, readOnly: true });
+      expect(wrapper.findComponent(OrgUnitFormFooter).props("continueInReadOnly")).toBe(true);
+
+      wrapper.findComponent(OrgUnitFormFooter).vm.$emit("next");
+      await flushPromises();
+
+      expect(wizardSteps(wrapper).find((step) => step.name === EStepNames.ScopeName)?.done).toBe(true);
+      expect(wrapper.findComponent(NodePoolsPriorityList).exists()).toBe(true);
+      expect(wrapper.emitted("on-save")).toBeUndefined();
+    });
+
     it("hides reordering in view mode, also where it would be disabled", async () => {
       const wrapper = await mountAtStep(EStepNames.CPUQuota, { isNewDepartment: false, readOnly: true });
 

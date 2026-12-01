@@ -5,8 +5,11 @@
 
 <template>
   <q-card-section class="row justify-end q-gutter-x-sm q-px-none">
-    <!-- Read-only mode: show only Close button -->
-    <template v-if="readOnly">
+    <template v-if="readOnly && continueInReadOnly && !isLastStep">
+      <q-btn flat aid="wizard-close-btn" color="primary" label="Close" @click="emit('close')" />
+      <q-btn aid="wizard-primary-btn" color="primary" label="Continue" @click="emit('next')" />
+    </template>
+    <template v-else-if="readOnly">
       <q-btn aid="wizard-close-btn" color="primary" label="Close" @click="emit('close')" />
     </template>
 
@@ -46,12 +49,14 @@ export interface Props {
   isLastStep: boolean;
   submittingAction?: SubmittingAction;
   readOnly?: boolean;
+  continueInReadOnly?: boolean;
   omitEntityWhenSaving?: boolean;
 }
 
 const props = withDefaults(defineProps<Props>(), {
   submittingAction: null,
   readOnly: false,
+  continueInReadOnly: false,
   omitEntityWhenSaving: false,
 });
 

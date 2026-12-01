@@ -140,6 +140,7 @@
           :submitting-action="submittingAction"
           omit-entity-when-saving
           :read-only="readOnly"
+          continue-in-read-only
           @close="handleClose"
           @next="handleNext"
           @submit-and-close="handleSubmitAndClose"
@@ -569,6 +570,7 @@ const handleClose = async (): Promise<void> => {
 };
 
 const handleNext = async (): Promise<void> => {
+  if (props.readOnly) return completeStepAndContinue();
   await runGuardedAction(async () => {
     if (!(await validate())) return;
     completeStepAndContinue();
