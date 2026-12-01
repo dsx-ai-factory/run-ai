@@ -21,7 +21,7 @@ require (
 	github.com/dsx-ai-factory/run-ai/runai-common-packages/metrics v1.2.6
 	github.com/dsx-ai-factory/run-ai/runai-common-packages/runaictx v1.1.7
 	github.com/dsx-ai-factory/run-ai/runai-common-packages/runaihttp v1.1.5
-	github.com/go-chi/chi/v5 v5.3.2
+	github.com/go-chi/chi/v5 v5.5.0
 	github.com/golang-jwt/jwt/v5 v5.3.1
 	github.com/golang/mock v1.6.0
 	github.com/google/uuid v1.6.0
