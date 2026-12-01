@@ -389,6 +389,17 @@ describe("department resource editor", () => {
     wrapper.findComponent(popup).vm.$emit("apply");
     expect(wrapper.emitted("apply")?.[0]).toEqual([0]);
   });
+  it("tells the user how far to lower a quota that exceeds the maximum allocation", async () => {
+    const wrapper = mount(Editor, {
+      props: { value: 2, kind: EResourceEditorKind.Quota, id: "a", limit: 4, context: { childQuotaSum: 0 } },
+      global: { plugins: [Quasar], stubs: { EditableCellPopup: popup } },
+    });
+    await wrapper.get("input").setValue("6");
+    expect(wrapper.getComponent(QInput).props("errorMessage")).toBe(
+      "The department’s quota is above its maximum GPU device allocation. To stay within the maximum, enter a number equal to or below 4 GPUs.",
+    );
+    wrapper.unmount();
+  });
   it("applies finite quota with saved unlimited maximum allocation", async () => {
     const wrapper = mount(Editor, {
       props: { value: 2, kind: EResourceEditorKind.Quota, id: "a", limit: -1, context: { childQuotaSum: 0 } },

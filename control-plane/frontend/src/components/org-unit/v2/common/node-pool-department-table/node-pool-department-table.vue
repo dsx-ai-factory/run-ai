@@ -24,11 +24,11 @@
       hide-columns-btn
       :show-primary-btn="!hideNewDepartment"
       hide-export-csv
-      :show-search="canView"
+      :show-search="canView && !ownRowOnly"
       :support-refresh="false"
       :primary-btn-disable="readonly"
       :selected-rows-amount="ranked ? selected.size : 0"
-      :disable-actions="readonly"
+      :disable-actions="readonly || ownRowOnly"
       @filters-changed="updateFilters"
       @selected-actions-close="selected = new Set()"
     >
@@ -49,7 +49,7 @@
       /></template>
       <template #right-actions>
         <q-btn
-          v-if="canView"
+          v-if="canView && !ownRowOnly"
           aid="reset-scheduling"
           flat
           stack
@@ -59,7 +59,7 @@
           :disable="readonly || loading || !canDiscard"
           @click="emit('discard')" />
         <q-btn
-          v-if="canView"
+          v-if="canView && !ownRowOnly"
           ref="settingsTrigger"
           aid="advanced-settings"
           flat
@@ -108,7 +108,7 @@
             ><q-tr>
               <q-th v-for="col in cols" :key="col.name" :class="`column-${col.name}`">
                 <template v-if="col.name === 'selection'">
-                  <q-icon name="ph-fill ph-question" size="20px"
+                  <q-icon name="ph-fill ph-question" size="20px" tabindex="0" role="img" aria-label="About selection"
                     ><q-tooltip class="scheduling-help-popup" max-width="340px">{{
                       headerTooltips.selection
                     }}</q-tooltip></q-icon
@@ -118,7 +118,13 @@
                   <div v-if="order(col.name)" :class="`column-order order-${col.name}`">{{ order(col.name) }}</div>
                   <div class="column-label">
                     {{ col.label }}
-                    <q-icon v-if="col.name !== 'department' || ranked" name="ph-bold ph-question" size="16px"
+                    <q-icon
+                      v-if="col.name !== 'department' || ranked"
+                      name="ph-bold ph-question"
+                      size="16px"
+                      tabindex="0"
+                      role="img"
+                      :aria-label="`About ${col.label}`"
                       ><q-tooltip class="scheduling-help-popup" max-width="340px">{{
                         headerTooltips[col.name]
                       }}</q-tooltip></q-icon
@@ -165,6 +171,11 @@
                   />
                   <span :class="{ 'rank-label-quota': draft.mode === ESchedulingMode.Guaranteed }"
                     >{{ row.name }} ({{ row.count }} {{ row.count === 1 ? "department" : "departments" }})</span
+                  ><span
+                    v-if="currentDepartmentRank === row.rank && !expanded.has(row.rank)"
+                    class="current-department-chip text-b-body1 q-ml-sm"
+                    aid="current-department-rank-chip"
+                    >Current</span
                   >
                 </div></q-td
               >
@@ -174,17 +185,21 @@
                 ><q-checkbox
                   v-if="ranked"
                   :model-value="selected.has(row.id)"
-                  :disable="readonly || canEditDepartment?.(row.id) === false"
+                  :disable="readonly || cannotEdit(row.id)"
                   :aria-label="`Select ${row.name}`"
                   @update:model-value="select(row.id, $event)"
-              /></q-td>
+                /><q-tooltip v-if="ranked && cannotEdit(row.id)">{{ NO_PERMISSION_TOOLTIP }}</q-tooltip></q-td
+              >
               <department-resource-editor
                 v-if="draft.mode === ESchedulingMode.Guaranteed"
                 :id="row.id"
                 :kind="EResourceEditorKind.Quota"
+                :department-name="row.name"
                 :value="row.quota"
                 :limit="maxAllocation ? row.limit : undefined"
-                :disabled="readonly || canEditDepartment?.(row.id) === false"
+                :class="{ 'resource-cell--no-permission': cannotEdit(row.id) }"
+                :disabled="readonly || cannotEdit(row.id)"
+                :disabled-tooltip="cannotEdit(row.id) ? NO_PERMISSION_TOOLTIP : ''"
                 :load-context="() => quotaContext(row)"
                 @apply="emit('edit', { id: row.id, quota: $event })"
               />
@@ -201,6 +216,7 @@
               <department-resource-editor
                 :id="row.id"
                 :kind="EResourceEditorKind.Weight"
+                :department-name="row.name"
                 :title="ranked ? 'Weight within rank' : 'Weight'"
                 :value="row.weight"
                 :display-value="percentage(row)"
@@ -208,21 +224,21 @@
                   !automatic && totalsComplete && hasMore && weightTotal(row) == null ? loadWeightPeers : undefined
                 "
                 :preview-weight-percentage="(weight) => previewWeightPercentage(row, weight)"
-                :disabled="readonly || automatic || canEditDepartment?.(row.id) === false"
-                :disabled-tooltip="
-                  automatic
-                    ? 'The department’s weight is proportional to its assigned GPU quota. To set a custom value, select Custom in Advanced settings.'
-                    : ''
-                "
+                :class="{ 'resource-cell--no-permission': cannotEdit(row.id) }"
+                :disabled="readonly || automatic || cannotEdit(row.id)"
+                :disabled-tooltip="cannotEdit(row.id) ? NO_PERMISSION_TOOLTIP : automatic ? automaticWeightTooltip : ''"
                 @apply="emit('edit', { id: row.id, weight: $event })"
               />
               <department-resource-editor
                 v-if="maxAllocation"
                 :id="row.id"
                 :kind="EResourceEditorKind.Limit"
+                :department-name="row.name"
                 :value="row.limit ?? -1"
                 :quota="draft.mode === ESchedulingMode.Guaranteed ? row.quota : undefined"
-                :disabled="readonly || canEditDepartment?.(row.id) === false"
+                :class="{ 'resource-cell--no-permission': cannotEdit(row.id) }"
+                :disabled="readonly || cannotEdit(row.id)"
+                :disabled-tooltip="cannotEdit(row.id) ? NO_PERMISSION_TOOLTIP : ''"
                 @apply="emit('edit', { id: row.id, limit: $event })"
               />
               <q-td class="result-cell">
@@ -430,6 +446,10 @@ const props = withDefaults(
     currentDepartmentId?: string;
     hideNewDepartment?: boolean;
     loadingRows?: number;
+    // Only the department being edited is visible, so there's nothing to group, search or filter.
+    ownRowOnly?: boolean;
+    // Settings can't be changed here, so help text mustn't send users to Advanced settings.
+    settingsReadonly?: boolean;
   }>(),
   { totalsComplete: true, rawWeightsAvailable: true, canView: true },
 );
@@ -578,11 +598,12 @@ const headerTooltips = computed<Record<string, string>>(() => ({
     "These GPUs are guaranteed to the department and allocated before any sharing whenever its workloads request them. Cluster conditions such as fragmentation can occasionally prevent the full quota from being allocated. Across all departments, quota cannot exceed the node pool capacity.",
   department:
     "The highest rank receives over-quota capacity first. Unused capacity flows down to the next rank, where it is distributed proportionally by weight within the rank. Select departments to move them to another rank.",
-  weight: automatic.value
-    ? "Automatic weight is derived from the department’s Guaranteed GPU quota. Zero-quota departments receive a small minimum weight. Custom weights can be set in Advanced settings."
-    : ranked.value
-      ? "The weight determines each department’s proportional share of the over-quota resources within its rank. Unused capacity flows down to the next rank, where it is distributed by weight."
-      : "The weight determines each department’s proportional share of the resources.",
+  weight:
+    automatic.value && !props.settingsReadonly
+      ? "Automatic weight is derived from the department’s Guaranteed GPU quota. Zero-quota departments receive a small minimum weight. Custom weights can be set in Advanced settings."
+      : ranked.value
+        ? "The weight determines each department’s proportional share of the over-quota resources within its rank. Unused capacity flows down to the next rank, where it is distributed by weight."
+        : "The weight determines each department’s proportional share of the resources.",
   limit:
     props.draft.mode === ESchedulingMode.Guaranteed
       ? "This is the upper limit of GPUs a department can consume from a node pool, combining assigned quota and over-quota."
@@ -637,8 +658,18 @@ const noMatchingDepartments = computed(
       !effectiveRows.value.length
     ),
 );
+const currentDepartmentRank = computed(
+  () => effectiveRows.value.find((row) => row.id === props.currentDepartmentId)?.rank,
+);
+const NO_PERMISSION_TOOLTIP = "You don’t have permission to perform this action";
+const cannotEdit = (id: string) => props.canEditDepartment?.(id) === false;
+const automaticWeightTooltip = computed(() =>
+  props.settingsReadonly
+    ? "The department’s weight is proportional to its assigned GPU quota. To set a custom value, contact your administrator."
+    : "The department’s weight is proportional to its assigned GPU quota. To set a custom value, select Custom in Advanced settings.",
+);
 const matchingRows = computed(() =>
-  ranked.value
+  ranked.value && !props.ownRowOnly
     ? rankedDepartmentRows(effectiveRows.value, {
         ranks: props.ranks,
         expanded: expanded.value,
@@ -1432,7 +1463,8 @@ async function quotaContext(row: IDepartmentSchedulingEdit) {
   border-radius: var(--space-3xs);
   background: var(--interactive-primary-default-bg);
 }
-.department-name-content .current-department-chip {
+// Beats the shared typography class, which sets the main text color.
+.scheduling-table .current-department-chip {
   color: var(--text-inverse);
 }
 .scheduling-loading-rows {
@@ -1452,5 +1484,8 @@ async function quotaContext(row: IDepartmentSchedulingEdit) {
   .q-skeleton {
     width: 100%;
   }
+}
+.resource-cell--no-permission :deep(.cell-trigger) {
+  color: var(--text-disabled);
 }
 </style>

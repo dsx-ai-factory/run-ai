@@ -10,6 +10,7 @@
       'resource-cell--warning': active && !loading && !validation.errors.length && validation.warnings.length > 0,
     }"
     :title="editorTitle"
+    :trigger-aria-label="departmentName ? `${editorTitle} for ${departmentName}` : undefined"
     :popup-class="`scheduling-resource-popup scheduling-resource-popup--${kind}`"
     :display-value="
       (kind === EResourceEditorKind.Limit && value == null) || (kind !== EResourceEditorKind.Weight && value === -1)
@@ -123,6 +124,7 @@ const props = defineProps<{
   value?: number;
   kind: EResourceEditorKind;
   title?: string;
+  departmentName?: string;
   quota?: number;
   displayValue?: string;
   previewWeightPercentage?: (weight: number) => number | undefined;
@@ -190,10 +192,14 @@ const errorMessage = computed(() =>
       if (message === "Weight must be a whole number from 0 to 20.") return "Enter a whole number from 0 to 20";
       if (message === "Guaranteed GPUs must be 0 or greater.") return "Enter a value equal to or above 0";
       if (message === "Guaranteed GPUs are below the child project quota sum.") return childQuotaMessage();
+      if (message === "Maximum allocation must be at least guaranteed GPUs.") return limitBelowQuotaMessage();
       return message;
     })
     .join(" "),
 );
+function limitBelowQuotaMessage() {
+  return `The department’s quota is above its maximum GPU device allocation. To stay within the maximum, enter a number equal to or below ${props.limit} GPUs.`;
+}
 function childQuotaMessage() {
   return `The department’s quota is less than the quota assigned to its subordinate projects. To remain within the limit, enter a number equal to or above ${context.value.childQuotaSum} GPUs.`;
 }

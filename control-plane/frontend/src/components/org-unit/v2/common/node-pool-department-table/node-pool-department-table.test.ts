@@ -7,7 +7,7 @@ import { flushPromises, mount } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createTestingPinia } from "@pinia/testing";
 import { QCheckbox, QToggle, QResizeObserver, Quasar } from "quasar";
-import type { SchedulingDraft } from "@/models/node-pool-scheduling.model";
+import { EResourceEditorKind, type SchedulingDraft } from "@/models/node-pool-scheduling.model";
 import type { DepartmentNodePoolResources } from "@/swagger-models/org-unit-service-client/index";
 import { SchedulingMoveToRankDialog as MoveToRankModal } from "@/components/node-pools/scheduling-move-to-rank-dialog";
 import { RunaiPageActions } from "@/components/common/runai-page-actions/index";
@@ -1436,5 +1436,41 @@ describe("the department being edited", () => {
     expect(within.find(".quota-warning").exists()).toBe(false);
     over.unmount();
     within.unmount();
+  });
+
+  it("moves the Current chip to its rank title when that rank collapses", async () => {
+    const wrapper = mountWith({ currentDepartmentId: "b", draft: { ...draft, mode: ESchedulingMode.Ranked } });
+
+    expect(wrapper.find('[aid="current-department-rank-chip"]').exists()).toBe(false);
+    await wrapper.get('[aid="rank-MediumLow"]').trigger("click");
+    expect(wrapper.get('[aid="current-department-rank-chip"]').text()).toBe("Current");
+    wrapper.unmount();
+  });
+
+  it("shows only the department's own row, without grouping, search or table actions", () => {
+    const wrapper = mountWith({
+      rows: [twoRows[1]],
+      currentDepartmentId: "b",
+      ownRowOnly: true,
+      draft: { ...draft, mode: ESchedulingMode.Ranked },
+    });
+
+    expect(wrapper.findAll(".rank-header")).toHaveLength(0);
+    expect(wrapper.findComponent(RunaiPageActions).props("showSearch")).toBe(false);
+    expect(wrapper.findComponent(RunaiPageActions).props("disableActions")).toBe(true);
+    wrapper.unmount();
+  });
+
+  it("greys out and explains rows the user can't edit", () => {
+    const wrapper = mountWith({ currentDepartmentId: "b", canEditDepartment: (id: string) => id === "b" });
+
+    const [current, other] = wrapper
+      .findAllComponents(DepartmentResourceEditor)
+      .filter((editor) => editor.props("kind") === EResourceEditorKind.Weight);
+    expect(current.props("disabled")).toBe(false);
+    expect(other.props("disabled")).toBe(true);
+    expect(other.props("disabledTooltip")).toBe("You don’t have permission to perform this action");
+    expect(other.classes()).toContain("resource-cell--no-permission");
+    wrapper.unmount();
   });
 });

@@ -10,6 +10,8 @@
       role="button"
       tabindex="0"
       :aria-disabled="disabled"
+      :aria-label="triggerAriaLabel"
+      aria-haspopup="dialog"
       @click.stop="handleTriggerClick"
       @keydown.enter.prevent="handleTriggerClick"
       @keydown.space.prevent="handleTriggerClick"
@@ -23,6 +25,8 @@
       anchor="bottom middle"
       self="top middle"
       class="editable-cell-popup-menu"
+      role="dialog"
+      :aria-label="title"
       :class="popupClass"
       @before-show="emit('before-show')"
       @show="handleMenuShow"
@@ -43,7 +47,7 @@
           />
         </q-card-section>
 
-        <q-card-section class="q-py-sm q-px-md">
+        <q-card-section class="q-py-sm q-px-md" @keydown.enter="preventInputEnter" @keyup.enter="handleInputEnter">
           <slot name="input"></slot>
         </q-card-section>
 
@@ -66,6 +70,7 @@ defineOptions({ name: "EditableCellPopup" });
 const props = withDefaults(
   defineProps<{
     title: string;
+    triggerAriaLabel?: string;
     popupClass?: string;
     canApply?: () => boolean;
     displayValue?: string | number;
@@ -112,6 +117,7 @@ let resizeObserver: ResizeObserver | undefined;
 const handleMenuShow = () => {
   emit("opened");
   const card = cardRef.value?.$el as HTMLElement | undefined;
+  card?.querySelector<HTMLElement>("input:not([disabled]), textarea:not([disabled])")?.focus();
   if (!card || typeof ResizeObserver === "undefined") return;
   resizeObserver?.disconnect();
   resizeObserver = new ResizeObserver(() => menuRef.value?.updatePosition());
@@ -125,6 +131,15 @@ const handleMenuHide = () => {
 };
 
 onBeforeUnmount(() => resizeObserver?.disconnect());
+
+const preventInputEnter = (event: KeyboardEvent) => {
+  if (event.target instanceof HTMLInputElement) event.preventDefault();
+};
+
+// Applies on keyup: closing returns focus to the cell, and an Enter keyup there would reopen the menu.
+const handleInputEnter = (event: KeyboardEvent) => {
+  if (event.target instanceof HTMLInputElement) handleApplyClick();
+};
 
 const handleApplyClick = () => {
   if (props.isSubmitDisabled || props.canApply?.() === false) return;

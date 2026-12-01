@@ -149,4 +149,35 @@ describe("editable cell popup", () => {
     expect(wrapper.emitted("apply")).toHaveLength(1);
     wrapper.unmount();
   });
+  it("focuses the input when it opens and applies on Enter", async () => {
+    const MenuStub = defineComponent({
+      emits: ["show"],
+      setup:
+        (_, { slots }) =>
+        () =>
+          h("div", slots.default?.()),
+    });
+    const wrapper = mount(EditableCellPopup, {
+      props: { title: "Guaranteed GPUs", triggerAriaLabel: "Guaranteed GPUs for research" },
+      slots: { input: '<input aria-label="value" />' },
+      attachTo: document.body,
+      global: {
+        plugins: [Quasar],
+        stubs: { QMenu: MenuStub },
+      },
+    });
+    expect(wrapper.get(".cell-trigger").attributes("aria-label")).toBe("Guaranteed GPUs for research");
+
+    wrapper.findComponent(MenuStub).vm.$emit("show");
+    const input = wrapper.get("input");
+    expect(document.activeElement).toBe(input.element);
+
+    await input.trigger("keyup", { key: "Enter" });
+    expect(wrapper.emitted("apply")).toHaveLength(1);
+
+    await wrapper.setProps({ isSubmitDisabled: true });
+    await input.trigger("keyup", { key: "Enter" });
+    expect(wrapper.emitted("apply")).toHaveLength(1);
+    wrapper.unmount();
+  });
 });

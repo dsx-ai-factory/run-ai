@@ -10,6 +10,7 @@ import { computed, defineComponent, h, ref } from "vue";
 import GpuAllocationStep from "./gpu-allocation-step.vue";
 import { orgUnitService } from "@/services/control-plane/org-unit.service/org-unit.service";
 import type { DepartmentNodePoolResources } from "@/swagger-models/org-unit-service-client";
+import type { SchedulingDraft } from "@/models/node-pool-scheduling.model";
 
 const DEPARTMENT_ID = "dep-1";
 const POOL = {
@@ -49,6 +50,7 @@ const TableStub = defineComponent({
     rows: { type: Array, default: () => [] },
     currentDepartmentId: String,
     hideNewDepartment: Boolean,
+    ownRowOnly: Boolean,
     readonly: Boolean,
     draft: Object,
   },
@@ -181,6 +183,36 @@ describe("GpuAllocationStep", () => {
     expect(wrapper.get('[role="alert"]').text()).toContain("quota too low");
   });
 
+  it("doesn't count the department twice when the list arrives after its own row", async () => {
+    const baselineRows = ref([row("dep-2", 2)]);
+    setData({ baselineRows });
+    await mountStep();
+
+    baselineRows.value = [row(DEPARTMENT_ID, 5), row("dep-2", 2)];
+    await flushPromises();
+
+    const ids = (table().props("rows") as DepartmentNodePoolResources[]).map((value) => value.orgUnitId);
+    expect(ids).toEqual([DEPARTMENT_ID, "dep-2"]);
+  });
+
+  it("keeps a failed row's edit after the reload that follows a partial save", async () => {
+    const snapshot = ref({ ...POOL });
+    setData({ snapshot, refresh: vi.fn(async () => (snapshot.value = { ...POOL })) });
+    vi.mocked(orgUnitService.batchPatchDepartmentNodePoolResources).mockResolvedValue({
+      totalFailed: 1,
+      failed: [{ payload: { orgUnitId: DEPARTMENT_ID }, message: "quota too low" }],
+    } as never);
+    await mountStep();
+    table().vm.$emit("edit", { id: DEPARTMENT_ID, quota: 9 });
+    await flushPromises();
+
+    await expect(step().save()).rejects.toThrow(`${DEPARTMENT_ID}: quota too low`);
+    await flushPromises();
+
+    expect((table().props("draft") as SchedulingDraft).departments[DEPARTMENT_ID]).toMatchObject({ quota: 9 });
+    expect(step().isDirty).toBe(true);
+  });
+
   it("blocks a save that edits a department the user can't update", async () => {
     await mountStep();
     table().vm.$emit("edit", { id: "dep-2", quota: 4 });
@@ -190,12 +222,21 @@ describe("GpuAllocationStep", () => {
     expect(orgUnitService.batchPatchDepartmentNodePoolResources).not.toHaveBeenCalled();
   });
 
-  it("saves from the form's footer when the user can't view other departments", async () => {
-    setData({ permissions: computed(() => ({ view: false, edit: true })) });
+  it("shows only the department's row and saves from the footer when the user can read only it", async () => {
+    setData({ totalsComplete: ref(false), baselineRows: ref([row(DEPARTMENT_ID, 5)]) });
     await mountStep();
 
+    expect(table().props("ownRowOnly")).toBe(true);
     expect(wrapper.find('[aid="save-gpu-allocation"]').exists()).toBe(false);
     expect(step().savesInFooter).toBe(true);
+  });
+
+  it("keeps the full table when the user can read other departments, even without the whole cluster", async () => {
+    setData({ totalsComplete: ref(false) });
+    await mountStep();
+
+    expect(table().props("ownRowOnly")).toBe(false);
+    expect(step().savesInFooter).toBe(false);
   });
 
   it("has nothing to save in view mode", async () => {

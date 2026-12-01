@@ -50,6 +50,8 @@
       :load-quota-context="loadQuotaContext"
       :current-department-id="departmentId"
       hide-new-department
+      :own-row-only="ownRowOnly"
+      settings-readonly
       :loading-rows="loadingRows"
       @edit="applyEdit"
       @search="search = $event"
@@ -154,7 +156,11 @@ const saveError = ref("");
 
 // Unknown capacity reads as Unlimited, so don't show that while the pool is still loading it.
 const isCapacityLoading = computed(() => loading.value && resources.value?.gpus == null);
-const capacityLabel = computed(() => (resources.value?.gpus != null ? String(resources.value.gpus) : "Unlimited"));
+// Unlimited means the total is unknown to this user; a failed load is not the same and reads as Unknown.
+const capacityLabel = computed(() => {
+  if (resources.value?.gpus != null) return String(resources.value.gpus);
+  return loadError.value ? "Unknown" : "Unlimited";
+});
 const description = computed(() =>
   props.isOnlyNodePool
     ? "Set how GPU capacity is split between departments"
@@ -176,7 +182,11 @@ const savedDraft = computed<SchedulingDraft>(() => {
   });
 });
 const draft = ref<SchedulingDraft>(savedDraft.value);
-watch(savedDraft, (saved) => (draft.value = createSchedulingDraft(saved)));
+// Reloading the same pool after a save returns a new object; only a different pool or new settings reset the edits.
+watch(
+  () => JSON.stringify([pool.value?.id, capabilities.value]),
+  () => (draft.value = createSchedulingDraft(savedDraft.value)),
+);
 
 // The department being edited may sit beyond the loaded pages; fetch its row so it can lead the table.
 const currentRow = ref<DepartmentNodePoolResources>();
@@ -206,7 +216,12 @@ watch(
   },
   { immediate: true },
 );
-const rows = computed(() => (currentRow.value ? [currentRow.value, ...baselineRows.value] : baselineRows.value));
+// The separately fetched row can arrive after the list already includes it; counting it twice skews the totals.
+const rows = computed(() =>
+  currentRow.value && !baselineRows.value.some((row) => row.orgUnitId === currentRow.value?.orgUnitId)
+    ? [currentRow.value, ...baselineRows.value]
+    : baselineRows.value,
+);
 
 const stepRef = ref<HTMLElement>();
 watch(
@@ -260,8 +275,15 @@ const validationError = computed(() => {
 const message = computed(() => saveError.value || (isDirty.value ? validationError.value : ""));
 watch(draft, () => (saveError.value = ""), { deep: true });
 
-// Only the department's own row is shown without view access, so the form's footer saves it instead.
-const showSaveButton = computed(() => !props.readOnly && permissions.value.view);
+// A user who can read only this department in the cluster sees just its row; the form's footer saves it then.
+const ownRowOnly = computed(
+  () =>
+    !loading.value &&
+    totalsComplete.value === false &&
+    rows.value.length > 0 &&
+    rows.value.every((row) => row.orgUnitId === props.departmentId),
+);
+const showSaveButton = computed(() => !props.readOnly && permissions.value.view && !ownRowOnly.value);
 
 const currentGuaranteedGpus = computed(() => {
   if (!toSchedulingCapabilities(draft.value).quota) return undefined;
@@ -306,7 +328,7 @@ async function save(): Promise<void> {
     await refresh();
     if (failed.length) {
       throw new Error(
-        `Some departments weren't saved: ${failed.map((failure) => failure.message || "unknown error").join("; ")}`,
+        `Some departments weren't saved: ${failed.map((failure) => `${departmentName(failure.payload?.orgUnitId)}: ${failure.message || "unknown error"}`).join("; ")}`,
       );
     }
   } catch (error) {
@@ -315,6 +337,10 @@ async function save(): Promise<void> {
   } finally {
     saving.value = false;
   }
+}
+
+function departmentName(id?: string): string {
+  return rows.value.find((row) => row.orgUnitId === id)?.orgUnitName ?? id ?? "Unknown department";
 }
 
 async function saveFromCard(): Promise<void> {
@@ -326,7 +352,7 @@ function discard(): void {
   saveError.value = "";
 }
 
-defineExpose({ save, discard, isDirty, savesInFooter: computed(() => !props.readOnly && !permissions.value.view) });
+defineExpose({ save, discard, isDirty, savesInFooter: computed(() => !props.readOnly && ownRowOnly.value) });
 </script>
 
 <style scoped lang="scss">
