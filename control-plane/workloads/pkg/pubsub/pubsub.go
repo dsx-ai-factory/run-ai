@@ -19,4 +19,5 @@ func Register() {
 	runaipubsub.SubscribeAsync[events.TenantDelete](common.HandleTenantDeleteRequest)
 	runaipubsub.SubscribeAsync[events.ClusterDelete](common.HandleClusterDeleteRequest)
 	runaipubsub.SubscribeAsync[events.ProjectDeleteRequest](common.HandleProjectDeleteRequest)
+	runaipubsub.SubscribeAsync[events.WorkloadSubmissionsDeleted](common.HandleWorkloadSubmissionsDeleted)
 }
