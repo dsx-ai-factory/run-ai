@@ -104,6 +104,7 @@
             :read-only="readOnly"
             :is-only-node-pool="isSingleNodePool"
             @update:department-values="setDepartmentValues"
+            @saved="gpuResourcesSavedVersion++"
           />
           <div v-else class="step-placeholder" :aid="`department-step-${currentStep?.name}-${selectedNodePool}`" />
         </runai-expansion-item>
@@ -467,20 +468,30 @@ const handleNodePoolsReorder = (reordered: string[]): void => {
   localDepartment.value.defaultNodePools = [...reordered];
 };
 
-// Resolves only once the update succeeds, so a failed save keeps the order unsaved and the user on the step.
-// The order is saved with the whole department, but the GPU allocation step saves GPU values on its own,
-// so the form's copy of them can be stale and would undo that save.
+// The GPU allocation step saves GPU values on its own, but every department update sends all pools' values,
+// so after such a save the form's copy is stale and the next update (name, scheduling rules, pool order)
+// would undo it. Each update first takes the saved values.
+const gpuResourcesSavedVersion = ref(0);
+let gpuResourcesSyncedVersion = 0;
 const syncSavedGpuResources = async (): Promise<void> => {
+  const version = gpuResourcesSavedVersion.value;
   const id = currentDepartmentId();
-  if (!id) return;
-  const saved = await orgUnitService.getDepartment(id);
-  const savedByPool = new Map(saved.resources.map((resource) => [resource.nodePool?.id, resource]));
-  localDepartment.value.resources = localDepartment.value.resources?.map((resource) => {
-    const savedResource = savedByPool.get(resource.nodePool?.id);
-    return savedResource ? { ...resource, gpu: savedResource.gpu, rank: savedResource.rank } : resource;
-  });
+  if (!id || gpuResourcesSyncedVersion >= version) return;
+  try {
+    const saved = await orgUnitService.getDepartment(id);
+    const savedByPool = new Map(saved.resources.map((resource) => [resource.nodePool?.id, resource]));
+    localDepartment.value.resources = localDepartment.value.resources?.map((resource) => {
+      const savedResource = savedByPool.get(resource.nodePool?.id);
+      return savedResource ? { ...resource, gpu: savedResource.gpu, rank: savedResource.rank } : resource;
+    });
+    gpuResourcesSyncedVersion = Math.max(gpuResourcesSyncedVersion, version);
+  } catch (error) {
+    $q.notify(alertUtil.getError("The department wasn't saved: its saved GPU allocation couldn't be loaded"));
+    throw error;
+  }
 };
 
+// Resolves only once the update succeeds, so a failed save keeps the order unsaved and the user on the step.
 const saveNodePoolOrder = async (): Promise<void> => {
   const savedOrder = [...(localDepartment.value.defaultNodePools ?? [])];
   await syncSavedGpuResources();
@@ -554,6 +565,11 @@ const handleSaveSchedulingRules = async (payload: {
 }): Promise<void> => {
   if (!(await validate())) return;
 
+  try {
+    await syncSavedGpuResources();
+  } catch {
+    return;
+  }
   localDepartment.value.schedulingRules = payload.schedulingRules ? deepCopy(payload.schedulingRules) : null;
   localDepartment.value.nodeTypes = payload.nodeTypes ? deepCopy(payload.nodeTypes) : undefined;
 
@@ -623,8 +639,12 @@ const saveAdministrators = async (
 const isAdministratorsValid = (): boolean => administratorsRef.value?.validate().valid ?? true;
 
 // Resolves only when the department and its new administrators are all saved.
-const saveScopeStep = (action: ESaveOrgUnitAction, { refreshCounts }: { refreshCounts: boolean }): Promise<void> =>
-  new Promise((resolve, reject) => {
+const saveScopeStep = async (
+  action: ESaveOrgUnitAction,
+  { refreshCounts }: { refreshCounts: boolean },
+): Promise<void> => {
+  await syncSavedGpuResources();
+  return new Promise((resolve, reject) => {
     let isAdministratorsFailed = false;
     emit("on-save", {
       department: localDepartment.value,
@@ -641,6 +661,7 @@ const saveScopeStep = (action: ESaveOrgUnitAction, { refreshCounts }: { refreshC
       onError: () => reject(new Error("The department wasn't saved")),
     });
   });
+};
 
 const proceedWithSaveAndClose = async (): Promise<void> => {
   submittingAction.value = "close";

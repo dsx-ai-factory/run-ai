@@ -2,7 +2,7 @@
  * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
  * SPDX-License-Identifier: Apache-2.0
  */
-import { ESchedulingMode, isSupportedSchedulingMode } from "@/models/scheduling-mode.model";
+import { ESchedulingMode, getGpuSchedulingFields, isSupportedSchedulingMode } from "@/models/scheduling-mode.model";
 import type { Nodepool, NodepoolUpdateFields } from "@/swagger-models/cluster-service-client/index";
 import type { NodePoolResourcesPatchRequest } from "@/swagger-models/org-unit-service-client/index";
 import { ENTITY_PRIORITY_SELECT_OPTIONS } from "@/models/org-unit.model";
@@ -63,15 +63,16 @@ export function buildDepartmentSchedulingPatches(
   pool: Nodepool,
   draft: SchedulingDraft,
 ): NodePoolResourcesPatchRequest[] {
-  const capabilities = toSchedulingCapabilities(draft);
+  // The same fields the table edits: a saved pool can leave a capability unset, which still shows its column.
+  const fields = getGpuSchedulingFields(toSchedulingCapabilities(draft));
   const departments: NodePoolResourcesPatchRequest[] = [];
   for (const edit of Object.values(draft.departments)) {
     const gpu: NonNullable<NonNullable<NodePoolResourcesPatchRequest["resources"]>["gpu"]> = {};
     const active = {
       id: edit.id,
-      ...(capabilities.adjustableWeights ? { weight: edit.weight } : {}),
-      ...(capabilities.quota ? { quota: edit.quota } : {}),
-      ...(capabilities.limits ? { limit: edit.limit } : {}),
+      ...(fields.weight && !fields.automaticWeight ? { weight: edit.weight } : {}),
+      ...(fields.guaranteedGpus ? { quota: edit.quota } : {}),
+      ...(fields.maxGpuAllocation ? { limit: edit.limit } : {}),
     };
     // The editor limits manual weights; an inherited quota can be fractional or exceed 20.
     const errors = validateDepartmentValues(edit.weightFromQuota ? { ...active, weight: undefined } : active);
@@ -80,7 +81,7 @@ export function buildDepartmentSchedulingPatches(
     if (active.quota !== undefined) gpu.deserved = active.quota;
     // Use the explicit unlimited sentinel. Null is omitted by the Go patch model.
     if (active.limit !== undefined) gpu.limit = active.limit ?? -1;
-    const rank = capabilities.ranks ? edit.rank : undefined;
+    const rank = fields.rank ? edit.rank : undefined;
     if (rank !== undefined && !ENTITY_PRIORITY_SELECT_OPTIONS.some((option) => option.value === rank))
       throw new Error("Select a valid rank.");
     if (Object.keys(gpu).length || rank !== undefined)

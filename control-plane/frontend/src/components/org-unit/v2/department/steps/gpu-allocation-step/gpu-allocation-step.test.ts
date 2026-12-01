@@ -248,6 +248,81 @@ describe("GpuAllocationStep", () => {
     expect(step().isDirty).toBe(true);
   });
 
+  it("keeps a failed row's edit when the reload brings changed pool settings", async () => {
+    const snapshot = ref<Record<string, unknown>>({ ...POOL });
+    const refresh = vi.fn(
+      async () => (snapshot.value = { ...POOL, schedulingConfiguration: { minGuaranteedRuntime: "10m" } }),
+    );
+    setData({ snapshot, refresh });
+    vi.mocked(orgUnitService.batchPatchDepartmentNodePoolResources).mockResolvedValue({
+      totalFailed: 1,
+      failed: [{ payload: { orgUnitId: DEPARTMENT_ID }, message: "quota too low" }],
+    } as never);
+    await mountStep();
+    table().vm.$emit("edit", { id: DEPARTMENT_ID, quota: 9 });
+    await flushPromises();
+
+    await expect(step().save()).rejects.toThrow("quota too low");
+    await flushPromises();
+
+    const draft = table().props("draft") as SchedulingDraft;
+    expect(draft.departments[DEPARTMENT_ID]).toMatchObject({ quota: 9 });
+    expect(draft.minimumRuntime).toMatchObject({ Minutes: 10 });
+  });
+
+  it("saves a quota edit when the saved pool leaves quota unset", async () => {
+    const pool = { ...POOL, schedulingCapabilities: { quota: null, ranks: true, adjustableWeights: false } };
+    setData({ snapshot: ref(pool) });
+    await mountStep();
+    table().vm.$emit("edit", { id: DEPARTMENT_ID, quota: 7 });
+    await flushPromises();
+
+    await step().save();
+
+    expect(orgUnitService.batchPatchDepartmentNodePoolResources).toHaveBeenCalledWith({
+      patchRequests: [{ orgUnitId: DEPARTMENT_ID, nodePoolId: POOL.id, resources: { gpu: { deserved: 7 } } }],
+    });
+  });
+
+  it("fetches the department's row when the reloaded pages no longer include it", async () => {
+    const snapshot = ref({ ...POOL });
+    const loading = ref(false);
+    const baselineRows = ref([row(DEPARTMENT_ID, 5), row("dep-2", 2)]);
+    setData({ snapshot, loading, baselineRows });
+    await mountStep();
+    expect(orgUnitService.getDepartmentNodePoolResources).not.toHaveBeenCalled();
+
+    loading.value = true;
+    snapshot.value = { ...POOL };
+    await flushPromises();
+    baselineRows.value = [row("dep-2", 2), row("dep-3", 1)];
+    loading.value = false;
+    await flushPromises();
+
+    expect((table().props("rows") as DepartmentNodePoolResources[])[0]).toMatchObject({ orgUnitId: DEPARTMENT_ID });
+  });
+
+  it("shows the department's saved value after a save when the pool object is reused", async () => {
+    const loading = ref(false);
+    const refresh = vi.fn(async () => {
+      loading.value = true;
+      await flushPromises();
+      loading.value = false;
+    });
+    setData({ baselineRows: ref([row("dep-2", 2)]), loading, refresh });
+    await mountStep();
+    expect((table().props("rows") as DepartmentNodePoolResources[])[0].resources.gpu?.deserved).toBe(7);
+
+    table().vm.$emit("edit", { id: DEPARTMENT_ID, quota: 9 });
+    vi.mocked(orgUnitService.getDepartmentNodePoolResources).mockResolvedValue({
+      nodePoolResources: [row(DEPARTMENT_ID, 9)],
+    } as never);
+    await step().save();
+    await flushPromises();
+
+    expect((table().props("rows") as DepartmentNodePoolResources[])[0].resources.gpu?.deserved).toBe(9);
+  });
+
   it("saves more than 100 rows in batches and keeps the rows of a failed batch for a retry", async () => {
     const many = Array.from({ length: 101 }, (_, i) => row(`dep-${i + 10}`, 1));
     setData({ baselineRows: ref([row(DEPARTMENT_ID, 5), ...many]), canEditDepartment: () => true });

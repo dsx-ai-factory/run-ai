@@ -102,6 +102,7 @@ import {
   NODE_POOL_RESOURCES_PATCH_BATCH_SIZE,
 } from "@/models/node-pool-scheduling.model";
 import { ENTITY_PRIORITY_SELECT_OPTIONS } from "@/models/org-unit.model";
+import { getGpuSchedulingFields } from "@/models/scheduling-mode.model";
 import { orgUnitService } from "@/services/control-plane/org-unit.service/org-unit.service";
 import type { IDepartmentPoolValues } from "@/components/org-unit/v2/common/node-pool-department-table/node-pool-department-table.util";
 import { savedSchedulingDraft } from "@/utils/node-pool-scheduling.util/saved-scheduling-draft.util";
@@ -132,6 +133,7 @@ const props = withDefaults(defineProps<Props>(), { readOnly: false, isOnlyNodePo
 const emit = defineEmits<{
   "update:department-values": [nodePoolName: string, values: IDepartmentPoolValues | undefined];
   "update:table-rows": [count: number];
+  saved: [];
 }>();
 
 const {
@@ -178,18 +180,27 @@ const savedDraft = computed<SchedulingDraft>(() =>
   savedSchedulingDraft(capabilities.value, pool.value?.schedulingConfiguration),
 );
 const draft = ref<SchedulingDraft>(savedDraft.value);
-// Reloading the same pool after a save returns a new object; only a different pool or new settings reset the edits.
+// Reloading the same pool after a save returns a new object; new settings refresh the draft's settings, and only
+// a different pool drops the department edits, so rejected and unsent ones stay for a retry.
 watch(
   () => JSON.stringify([pool.value?.id, capabilities.value, pool.value?.schedulingConfiguration]),
-  () => (draft.value = createSchedulingDraft(savedDraft.value)),
+  (_, previous) => {
+    const samePool = JSON.parse(previous ?? "[]")[0] === pool.value?.id;
+    const departments = samePool ? draft.value.departments : {};
+    draft.value = { ...createSchedulingDraft(savedDraft.value), departments };
+  },
 );
 
 // The department being edited may sit beyond the loaded pages; fetch its row so it can lead the table.
+// Checked after every completed load: a reload can replace the pages that held it, and with minimal pool
+// access the pool object is reused, so the pool alone doesn't show that a load happened.
 const currentRow = ref<DepartmentNodePoolResources>();
-// Keyed on the pool snapshot, which is replaced on every load and refresh, so each page of rows doesn't refetch it.
+let currentRowRequest = 0;
 watch(
-  pool,
-  async (loadedPool) => {
+  [pool, loading],
+  async ([loadedPool, isLoading]) => {
+    if (isLoading) return;
+    const request = ++currentRowRequest;
     if (!loadedPool || baselineRows.value.some((row) => row.orgUnitId === props.departmentId)) {
       currentRow.value = undefined;
       return;
@@ -206,9 +217,9 @@ watch(
         0,
         1,
       );
-      if (loadedPool === pool.value) currentRow.value = page.nodePoolResources[0];
+      if (request === currentRowRequest) currentRow.value = page.nodePoolResources[0];
     } catch {
-      currentRow.value = undefined;
+      if (request === currentRowRequest) currentRow.value = undefined;
     }
   },
   { immediate: true },
@@ -256,14 +267,14 @@ const validationError = computed(() => {
   } catch (error) {
     return extractErrorMessages(error).join("; ");
   }
-  const capabilities = toSchedulingCapabilities(draft.value);
+  const fields = getGpuSchedulingFields(toSchedulingCapabilities(draft.value));
   for (const edit of Object.values(draft.value.departments)) {
     if (canEditDepartment(edit.id) === false)
       return "You do not have permission to update one of the edited departments.";
     const original = rows.value.find((row) => row.orgUnitId === edit.id)?.resources.gpu;
     const quota = edit.quota ?? original?.deserved;
     const limit = edit.limit === undefined ? original?.limit : edit.limit;
-    if (capabilities.quota && capabilities.limits && isDepartmentLimitBelowQuota(limit, quota))
+    if (fields.guaranteedGpus && fields.maxGpuAllocation && isDepartmentLimitBelowQuota(limit, quota))
       return "Maximum allocation must be at least guaranteed GPUs.";
   }
   return "";
@@ -304,7 +315,7 @@ watch(
 );
 
 async function validateProjectQuotas(): Promise<void> {
-  if (!toSchedulingCapabilities(draft.value).quota) return;
+  if (!getGpuSchedulingFields(toSchedulingCapabilities(draft.value)).guaranteedGpus) return;
   for (const edit of Object.values(draft.value.departments)) {
     if (edit.quota === undefined) continue;
     const context = await loadQuotaContext(edit.id);
@@ -329,6 +340,7 @@ async function runSave(): Promise<void> {
   saving.value = true;
   saveError.value = "";
   const failed: FailedNodePoolResourcesPatchRequest[] = [];
+  let anyBatchSent = false;
   try {
     await validateProjectQuotas();
     const patchRequests = buildDepartmentSchedulingPatches(pool.value, draft.value);
@@ -336,14 +348,14 @@ async function runSave(): Promise<void> {
       for (let start = 0; start < patchRequests.length; start += NODE_POOL_RESOURCES_PATCH_BATCH_SIZE) {
         const batch = patchRequests.slice(start, start + NODE_POOL_RESOURCES_PATCH_BATCH_SIZE);
         const result = await orgUnitService.batchPatchDepartmentNodePoolResources({ patchRequests: batch });
+        anyBatchSent = true;
         const failedIds = new Set((result.failed ?? []).map((failure) => failure.payload?.orgUnitId));
         for (const row of batch) if (!failedIds.has(row.orgUnitId)) delete draft.value.departments[row.orgUnitId];
         failed.push(...(result.failed ?? []));
       }
-      const patched = new Set(patchRequests.map((row) => row.orgUnitId));
-      for (const id of Object.keys(draft.value.departments)) if (!patched.has(id)) delete draft.value.departments[id];
     } finally {
       await refresh();
+      if (anyBatchSent) emit("saved");
     }
     if (failed.length) {
       throw new Error(

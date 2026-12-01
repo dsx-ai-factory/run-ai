@@ -89,10 +89,12 @@ export function useNodePoolSchedulingData(
     }
   }
   // Rows arrive from pages across all ranks and from per-rank pages, so they can overlap.
-  function mergeRows(rows: DepartmentNodePoolResources[]) {
+  function mergeRows(rows: DepartmentNodePoolResources[]): number {
     const byId = new Map(baselineRows.value.map((row) => [row.orgUnitId, row]));
+    const before = byId.size;
     for (const row of rows) byId.set(row.orgUnitId, row);
     baselineRows.value = [...byId.values()];
+    return byId.size - before;
   }
   function completeIfAllLoaded(pool: Nodepool) {
     const total = Object.values(rankCounts.value).reduce((sum, count) => sum + count, 0);
@@ -132,14 +134,22 @@ export function useNodePoolSchedulingData(
     const offset = rankNextOffsets.has(rank) ? rankNextOffsets.get(rank) : 0;
     if (!pool || offset == null || nextOffset.value == null) return Promise.resolve(true);
     const current = scopeVersion;
-    const request = loadSchedulingDepartmentPage({ poolId: pool.id, clusterId: pool.clusterId, rank }, offset)
-      .then((page) => {
+    // The pages across all ranks may already hold this rank's first rows; a page of only those
+    // adds nothing to scroll to, so keep going until one does.
+    const loadUntilNewRows = async (from: number): Promise<boolean> => {
+      let next: number | undefined = from;
+      while (next != null) {
+        const page = await loadSchedulingDepartmentPage({ poolId: pool.id, clusterId: pool.clusterId, rank }, next);
         if (current !== scopeVersion) return false;
-        mergeRows(page.nodePoolResources);
-        rankNextOffsets.set(rank, page.next);
-        completeIfAllLoaded(pool);
-        return true;
-      })
+        const added = mergeRows(page.nodePoolResources);
+        next = page.next;
+        rankNextOffsets.set(rank, next);
+        if (added) break;
+      }
+      completeIfAllLoaded(pool);
+      return true;
+    };
+    const request = loadUntilNewRows(offset)
       .catch((error) => {
         if (current === scopeVersion)
           loadError.value = extractErrorMessages(error, "Failed to load departments.").join(" ");

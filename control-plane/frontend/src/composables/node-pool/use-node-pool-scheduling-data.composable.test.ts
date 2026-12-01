@@ -162,6 +162,45 @@ describe("scoped scheduling reads", () => {
     expect(pageCalls()).toBe(5);
   });
 
+  it("skips a rank page that only repeats rows the first page already loaded", async () => {
+    const rows = Array.from({ length: 120 }, (_, i) => ({
+      id: String(i),
+      orgUnitId: String(i),
+      orgUnitName: `Dept ${String(i).padStart(3, "0")}`,
+      clusterId: "c",
+      nodePoolId: "p",
+      nodePoolName: "pool",
+      rank: "Medium",
+      resources: { gpu: { overQuotaWeight: 1, deserved: 1 } },
+    }));
+    vi.mocked(clusterService.getNodepool).mockResolvedValue({
+      id: "p",
+      clusterId: "c",
+      name: "pool",
+      phase: "Empty",
+      schedulingCapabilities: { quota: true, ranks: true, adjustableWeights: true },
+    } as never);
+    vi.mocked(orgUnitService.getDepartmentNodePoolResources).mockImplementation(
+      async (_filters, _sort, _order, offset = 0, limit = 50) => ({
+        nodePoolResources: rows.slice(offset, offset + limit),
+        next: offset + limit < rows.length ? offset + limit : undefined,
+      }),
+    );
+    vi.mocked(orgUnitService.countDepartmentNodePoolResources).mockImplementation(async (filters) =>
+      filters?.includes("rank==Medium") ? rows.length : 0,
+    );
+    vi.mocked(orgUnitService.sumDepartmentNodePoolResources).mockResolvedValue({ weightsSum: 120, deservedSum: 120 });
+    const data = useNodePoolSchedulingData(ref("p"));
+    await flushPromises();
+    expect(data.baselineRows.value).toHaveLength(50);
+
+    await data.departmentPages.value.loadNext("Medium");
+    expect(data.baselineRows.value).toHaveLength(100);
+    await data.departmentPages.value.loadNext("Medium");
+    expect(data.baselineRows.value).toHaveLength(120);
+    expect(data.departmentPages.value.nextOffset).toBeUndefined();
+  });
+
   it("treats an explicit empty department child list as zero project quota", async () => {
     vi.mocked(orgUnitService.getDepartment).mockResolvedValue({ clusterId: "c", children: [] } as never);
     expect(await loadDepartmentQuota({ poolId: "p", clusterId: "c" }, "empty")).toEqual({

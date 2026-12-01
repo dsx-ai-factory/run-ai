@@ -94,11 +94,14 @@ const gpuStep = { dirty: false, savesInFooter: false, save: vi.fn(), discard: vi
 
 const GpuAllocationStepStub = defineComponent({
   name: "GpuAllocationStep",
-  emits: ["update:department-values"],
+  emits: ["update:department-values", "saved"],
   props: { departmentId: String, nodePoolId: String, nodePoolName: String, readOnly: Boolean },
-  setup(_, { expose }) {
+  setup(_, { expose, emit }) {
     expose({
-      save: () => gpuStep.save(),
+      save: async () => {
+        await gpuStep.save();
+        emit("saved");
+      },
       discard: () => gpuStep.discard(),
       get isDirty() {
         return gpuStep.dirty;
@@ -732,6 +735,38 @@ describe("DepartmentEditFormV3", () => {
         cpu: { deserved: 2000 },
       });
       gpuStep.dirty = false;
+    });
+
+    it.each([
+      {
+        name: "the name",
+        save: async (wrapper: ReturnType<typeof mountForm>) => {
+          await clickStep(wrapper, EStepNames.ScopeName);
+          wrapper.findComponent(ScopeNameStep).vm.$emit("update:name", "renamed");
+          wrapper.findComponent(OrgUnitFormFooter).vm.$emit("submit-and-continue");
+        },
+      },
+      {
+        name: "the scheduling rules",
+        save: async (wrapper: ReturnType<typeof mountForm>) => {
+          await clickStep(wrapper, EStepNames.SchedulingRules);
+          wrapper.findComponent(SchedulingRulesStep).vm.$emit("save-scheduling-rules", { schedulingRules: null });
+        },
+      },
+    ])("keeps the GPU values the step saved when it later saves $name", async ({ save }) => {
+      const wrapper = await mountAtStep(EStepNames.GpuQuota, { isNewDepartment: false });
+      vi.mocked(orgUnitService.getDepartment).mockResolvedValue({
+        ...twoPoolDepartment,
+        resources: [{ ...twoPoolDepartment.resources[0], gpu: { deserved: 22 } }],
+      });
+      wrapper.findComponent(GpuAllocationStepStub).vm.$emit("saved");
+      await flushPromises();
+
+      await save(wrapper);
+      await flushPromises();
+
+      const [payload] = wrapper.emitted("on-save")?.[0] as [ISaveOrgUnitPayload<Department>];
+      expect(payload.department?.resources[0]).toMatchObject({ gpu: { deserved: 22 }, cpu: { deserved: 2000 } });
     });
 
     it.each(["submit-and-continue", "submit-and-close"] as const)(
