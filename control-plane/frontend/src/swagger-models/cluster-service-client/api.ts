@@ -1871,6 +1871,19 @@ export interface GetNodepoolsMinimalInternal200Response {
     'nodepools'?: Array<NodepoolMinimal>;
 }
 /**
+ * 
+ * @export
+ * @interface GetNodesInternal200Response
+ */
+export interface GetNodesInternal200Response {
+    /**
+     * 
+     * @type {Array<NodeSummary>}
+     * @memberof GetNodesInternal200Response
+     */
+    'nodes': Array<NodeSummary>;
+}
+/**
  * GET/PUT/PATCH Cluster Configuration Response
  * @export
  * @interface GetPutPatchClusterConfigResponse
@@ -3580,6 +3593,25 @@ export interface NodeStatusConditionDetails {
      * @memberof NodeStatusConditionDetails
      */
     'message'?: string;
+}
+/**
+ * 
+ * @export
+ * @interface NodeSummary
+ */
+export interface NodeSummary {
+    /**
+     * The name of the node.
+     * @type {string}
+     * @memberof NodeSummary
+     */
+    'name': string;
+    /**
+     * The NodePool id
+     * @type {string}
+     * @memberof NodeSummary
+     */
+    'nodePoolId': string;
 }
 /**
  * 
@@ -10218,6 +10250,69 @@ export const NodesApiAxiosParamCreator = function (configuration?: Configuration
             };
         },
         /**
+         * Returns nodes in active node pools for the current tenant and cluster, ordered by node name.
+         * @summary List nodes in a cluster
+         * @param {string} clusterUuid The Universally Unique Identifier (UUID) of the cluster.
+         * @param {Array<string>} [nodePoolIds] Comma-separated node pool IDs. Omit to list all pools in the cluster. An explicitly empty filter matches no nodes.
+         * @param {string} [labelKey] Exact node label key to match. Supply together with labelValue.
+         * @param {string} [labelValue] Exact, case-sensitive value of labelKey. An empty value matches nodes that carry the key with an empty value.
+         * @param {number} [offset] The offset of the first item returned in the collection.
+         * @param {number} [limit] The maximum number of entries to return.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getNodesInternal: async (clusterUuid: string, nodePoolIds?: Array<string>, labelKey?: string, labelValue?: string, offset?: number, limit?: number, options: AxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'clusterUuid' is not null or undefined
+            assertParamExists('getNodesInternal', 'clusterUuid', clusterUuid)
+            const localVarPath = `/internal/clusters/{clusterUuid}/nodes`
+                .replace(`{${"clusterUuid"}}`, encodeURIComponent(String(clusterUuid)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+            if (nodePoolIds) {
+                localVarQueryParameter['nodePoolIds'] = nodePoolIds.join(COLLECTION_FORMATS.csv);
+            }
+
+            if (labelKey !== undefined) {
+                localVarQueryParameter['labelKey'] = labelKey;
+            }
+
+            if (labelValue !== undefined) {
+                localVarQueryParameter['labelValue'] = labelValue;
+            }
+
+            if (offset !== undefined) {
+                localVarQueryParameter['offset'] = offset;
+            }
+
+            if (limit !== undefined) {
+                localVarQueryParameter['limit'] = limit;
+            }
+
+
+    
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
          * Retrieve a list of nodes from all the Kubernetes clusters of the tenant.
          * @summary Get a list of nodes.
          * @param {Array<string>} [filterBy] Filter results by a parameter. Use the format field-name operator value. Operators are &#x3D;&#x3D; Equals, !&#x3D; Not equals, &lt;&#x3D; Less than or equal, &gt;&#x3D; Greater than or equal, &#x3D;@ contains, !@ Does not contains, &#x3D;^ Starts with and &#x3D;$ Ends with. Dates are in ISO 8601 timestamp format and available for operators &#x3D;&#x3D;, !&#x3D;, &lt;&#x3D; and &gt;&#x3D;.
@@ -10547,6 +10642,22 @@ export const NodesApiFp = function(configuration?: Configuration) {
             return createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration);
         },
         /**
+         * Returns nodes in active node pools for the current tenant and cluster, ordered by node name.
+         * @summary List nodes in a cluster
+         * @param {string} clusterUuid The Universally Unique Identifier (UUID) of the cluster.
+         * @param {Array<string>} [nodePoolIds] Comma-separated node pool IDs. Omit to list all pools in the cluster. An explicitly empty filter matches no nodes.
+         * @param {string} [labelKey] Exact node label key to match. Supply together with labelValue.
+         * @param {string} [labelValue] Exact, case-sensitive value of labelKey. An empty value matches nodes that carry the key with an empty value.
+         * @param {number} [offset] The offset of the first item returned in the collection.
+         * @param {number} [limit] The maximum number of entries to return.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async getNodesInternal(clusterUuid: string, nodePoolIds?: Array<string>, labelKey?: string, labelValue?: string, offset?: number, limit?: number, options?: AxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<GetNodesInternal200Response>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.getNodesInternal(clusterUuid, nodePoolIds, labelKey, labelValue, offset, limit, options);
+            return createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration);
+        },
+        /**
          * Retrieve a list of nodes from all the Kubernetes clusters of the tenant.
          * @summary Get a list of nodes.
          * @param {Array<string>} [filterBy] Filter results by a parameter. Use the format field-name operator value. Operators are &#x3D;&#x3D; Equals, !&#x3D; Not equals, &lt;&#x3D; Less than or equal, &gt;&#x3D; Greater than or equal, &#x3D;@ contains, !@ Does not contains, &#x3D;^ Starts with and &#x3D;$ Ends with. Dates are in ISO 8601 timestamp format and available for operators &#x3D;&#x3D;, !&#x3D;, &lt;&#x3D; and &gt;&#x3D;.
@@ -10718,6 +10829,21 @@ export const NodesApiFactory = function (configuration?: Configuration, basePath
          */
         getNodeTelemetry(telemetryType: NodeTelemetryType, clusterId?: string, nodepoolName?: string, groupBy?: Array<'ClusterId' | 'Nodepool' | 'Node'>, tenantId?: Array<string>, options?: any): AxiosPromise<TelemetryResponse> {
             return localVarFp.getNodeTelemetry(telemetryType, clusterId, nodepoolName, groupBy, tenantId, options).then((request) => request(axios, basePath));
+        },
+        /**
+         * Returns nodes in active node pools for the current tenant and cluster, ordered by node name.
+         * @summary List nodes in a cluster
+         * @param {string} clusterUuid The Universally Unique Identifier (UUID) of the cluster.
+         * @param {Array<string>} [nodePoolIds] Comma-separated node pool IDs. Omit to list all pools in the cluster. An explicitly empty filter matches no nodes.
+         * @param {string} [labelKey] Exact node label key to match. Supply together with labelValue.
+         * @param {string} [labelValue] Exact, case-sensitive value of labelKey. An empty value matches nodes that carry the key with an empty value.
+         * @param {number} [offset] The offset of the first item returned in the collection.
+         * @param {number} [limit] The maximum number of entries to return.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getNodesInternal(clusterUuid: string, nodePoolIds?: Array<string>, labelKey?: string, labelValue?: string, offset?: number, limit?: number, options?: any): AxiosPromise<GetNodesInternal200Response> {
+            return localVarFp.getNodesInternal(clusterUuid, nodePoolIds, labelKey, labelValue, offset, limit, options).then((request) => request(axios, basePath));
         },
         /**
          * Retrieve a list of nodes from all the Kubernetes clusters of the tenant.
@@ -10904,6 +11030,23 @@ export class NodesApi extends BaseAPI {
      */
     public getNodeTelemetry(telemetryType: NodeTelemetryType, clusterId?: string, nodepoolName?: string, groupBy?: Array<'ClusterId' | 'Nodepool' | 'Node'>, tenantId?: Array<string>, options?: AxiosRequestConfig) {
         return NodesApiFp(this.configuration).getNodeTelemetry(telemetryType, clusterId, nodepoolName, groupBy, tenantId, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * Returns nodes in active node pools for the current tenant and cluster, ordered by node name.
+     * @summary List nodes in a cluster
+     * @param {string} clusterUuid The Universally Unique Identifier (UUID) of the cluster.
+     * @param {Array<string>} [nodePoolIds] Comma-separated node pool IDs. Omit to list all pools in the cluster. An explicitly empty filter matches no nodes.
+     * @param {string} [labelKey] Exact node label key to match. Supply together with labelValue.
+     * @param {string} [labelValue] Exact, case-sensitive value of labelKey. An empty value matches nodes that carry the key with an empty value.
+     * @param {number} [offset] The offset of the first item returned in the collection.
+     * @param {number} [limit] The maximum number of entries to return.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     * @memberof NodesApi
+     */
+    public getNodesInternal(clusterUuid: string, nodePoolIds?: Array<string>, labelKey?: string, labelValue?: string, offset?: number, limit?: number, options?: AxiosRequestConfig) {
+        return NodesApiFp(this.configuration).getNodesInternal(clusterUuid, nodePoolIds, labelKey, labelValue, offset, limit, options).then((request) => request(this.axios, this.basePath));
     }
 
     /**

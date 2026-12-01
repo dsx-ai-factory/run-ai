@@ -25,6 +25,25 @@ import { DUMMY_BASE_URL, assertParamExists, setApiKeyToObject, setBasicAuthToObj
 import { BASE_PATH, COLLECTION_FORMATS, type RequestArgs, BaseAPI, RequiredError } from './base';
 
 /**
+ * Accelerator resource and optional device model label key for workload placement.
+ * @export
+ * @interface AcceleratorSelection
+ */
+export interface AcceleratorSelection {
+    /**
+     * Kubernetes extended resource name. Defaults to nvidia.com/gpu.
+     * @type {string}
+     * @memberof AcceleratorSelection
+     */
+    'resourceName'?: string | null;
+    /**
+     * Node label key for gpuType. Defaults to nvidia.com/gpu.product for nvidia.com/gpu. Required when selecting a model for a custom resource. The 63-character limit includes the prefix and slash.
+     * @type {string}
+     * @memberof AcceleratorSelection
+     */
+    'deviceLabelKey'?: string | null;
+}
+/**
  * 
  * @export
  * @interface AccessKey
@@ -3782,6 +3801,12 @@ export interface DistributedInferenceLeaderSpecFields {
  */
 export interface DistributedInferenceLeaderSpecFieldsLeader {
     /**
+     * 
+     * @type {AcceleratorSelection}
+     * @memberof DistributedInferenceLeaderSpecFieldsLeader
+     */
+    'accelerator'?: AcceleratorSelection | null;
+    /**
      * Set of annotations to populate into the container running the workload.
      * @type {Array<Annotation>}
      * @memberof DistributedInferenceLeaderSpecFieldsLeader
@@ -3817,6 +3842,12 @@ export interface DistributedInferenceLeaderSpecFieldsLeader {
      * @memberof DistributedInferenceLeaderSpecFieldsLeader
      */
     'environmentVariables'?: Array<EnvironmentVariable> | null;
+    /**
+     * Exact device model label value required on the workload\'s nodes. Only the lowercase value any clears the model restriction.
+     * @type {string}
+     * @memberof DistributedInferenceLeaderSpecFieldsLeader
+     */
+    'gpuType'?: string | null;
     /**
      * Docker image name. For more information, see [Images](https://kubernetes.io/docs/concepts/containers/images). The image name is mandatory for creating a workload.
      * @type {string}
@@ -3898,6 +3929,12 @@ export interface DistributedInferenceLeaderSpecFieldsLeader {
  */
 export interface DistributedInferenceLeaderWorkerSpec {
     /**
+     * 
+     * @type {AcceleratorSelection}
+     * @memberof DistributedInferenceLeaderWorkerSpec
+     */
+    'accelerator'?: AcceleratorSelection | null;
+    /**
      * Set of annotations to populate into the container running the workload.
      * @type {Array<Annotation>}
      * @memberof DistributedInferenceLeaderWorkerSpec
@@ -3933,6 +3970,12 @@ export interface DistributedInferenceLeaderWorkerSpec {
      * @memberof DistributedInferenceLeaderWorkerSpec
      */
     'environmentVariables'?: Array<EnvironmentVariable> | null;
+    /**
+     * Exact device model label value required on the workload\'s nodes. Only the lowercase value any clears the model restriction.
+     * @type {string}
+     * @memberof DistributedInferenceLeaderWorkerSpec
+     */
+    'gpuType'?: string | null;
     /**
      * Docker image name. For more information, see [Images](https://kubernetes.io/docs/concepts/containers/images). The image name is mandatory for creating a workload.
      * @type {string}
@@ -4418,6 +4461,12 @@ export interface DistributedInferenceWorkerSpecFields {
  */
 export interface DistributedInferenceWorkerSpecFieldsWorker {
     /**
+     * 
+     * @type {AcceleratorSelection}
+     * @memberof DistributedInferenceWorkerSpecFieldsWorker
+     */
+    'accelerator'?: AcceleratorSelection | null;
+    /**
      * Set of annotations to populate into the container running the workload.
      * @type {Array<Annotation>}
      * @memberof DistributedInferenceWorkerSpecFieldsWorker
@@ -4453,6 +4502,12 @@ export interface DistributedInferenceWorkerSpecFieldsWorker {
      * @memberof DistributedInferenceWorkerSpecFieldsWorker
      */
     'environmentVariables'?: Array<EnvironmentVariable> | null;
+    /**
+     * Exact device model label value required on the workload\'s nodes. Only the lowercase value any clears the model restriction.
+     * @type {string}
+     * @memberof DistributedInferenceWorkerSpecFieldsWorker
+     */
+    'gpuType'?: string | null;
     /**
      * Docker image name. For more information, see [Images](https://kubernetes.io/docs/concepts/containers/images). The image name is mandatory for creating a workload.
      * @type {string}
@@ -6814,6 +6869,12 @@ export interface Label {
  */
 export interface MasterSpec {
     /**
+     * 
+     * @type {AcceleratorSelection}
+     * @memberof MasterSpec
+     */
+    'accelerator'?: AcceleratorSelection | null;
+    /**
      * Set of annotations to populate into the container running the workload.
      * @type {Array<Annotation>}
      * @memberof MasterSpec
@@ -6875,6 +6936,12 @@ export interface MasterSpec {
      * @memberof MasterSpec
      */
     'exposedUrls'?: Array<ExposedUrl> | null;
+    /**
+     * Exact device model label value required on the workload\'s nodes. Only the lowercase value any clears the model restriction.
+     * @type {string}
+     * @memberof MasterSpec
+     */
+    'gpuType'?: string | null;
     /**
      * Docker image name. For more information, see [Images](https://kubernetes.io/docs/concepts/containers/images). The image name is mandatory for creating a workload.
      * @type {string}
@@ -10510,6 +10577,12 @@ export interface SupersetSpec {
      */
     'servingConfiguration'?: ServingConfiguration | null;
     /**
+     * 
+     * @type {AcceleratorSelection}
+     * @memberof SupersetSpec
+     */
+    'accelerator'?: AcceleratorSelection | null;
+    /**
      * Set of annotations to populate into the container running the workload.
      * @type {Array<Annotation>}
      * @memberof SupersetSpec
@@ -10581,6 +10654,12 @@ export interface SupersetSpec {
      * @memberof SupersetSpec
      */
     'exposedUrls'?: Array<ExposedUrl> | null;
+    /**
+     * Exact device model label value required on the workload\'s nodes. Only the lowercase value any clears the model restriction.
+     * @type {string}
+     * @memberof SupersetSpec
+     */
+    'gpuType'?: string | null;
     /**
      * Docker image name. For more information, see [Images](https://kubernetes.io/docs/concepts/containers/images). The image name is mandatory for creating a workload.
      * @type {string}
@@ -10746,6 +10825,12 @@ export interface SupersetSpec {
  */
 export interface SupersetSpecAllOf {
     /**
+     * 
+     * @type {AcceleratorSelection}
+     * @memberof SupersetSpecAllOf
+     */
+    'accelerator'?: AcceleratorSelection | null;
+    /**
      * Set of annotations to populate into the container running the workload.
      * @type {Array<Annotation>}
      * @memberof SupersetSpecAllOf
@@ -10823,6 +10908,12 @@ export interface SupersetSpecAllOf {
      * @memberof SupersetSpecAllOf
      */
     'exposedUrls'?: Array<ExposedUrl> | null;
+    /**
+     * Exact device model label value required on the workload\'s nodes. Only the lowercase value any clears the model restriction.
+     * @type {string}
+     * @memberof SupersetSpecAllOf
+     */
+    'gpuType'?: string | null;
     /**
      * Docker image name. For more information, see [Images](https://kubernetes.io/docs/concepts/containers/images). The image name is mandatory for creating a workload.
      * @type {string}

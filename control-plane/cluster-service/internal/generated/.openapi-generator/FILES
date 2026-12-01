@@ -83,6 +83,7 @@ pkg/api/model_get_nodepools_200_response.go
 pkg/api/model_get_nodepools_internal_200_response.go
 pkg/api/model_get_nodepools_minimal_200_response.go
 pkg/api/model_get_nodepools_minimal_internal_200_response.go
+pkg/api/model_get_nodes_internal_200_response.go
 pkg/api/model_get_put_patch_cluster_config_response.go
 pkg/api/model_gpu_info.go
 pkg/api/model_gpu_pods_placement_strategy.go
@@ -129,6 +130,7 @@ pkg/api/model_node_pool_setting.go
 pkg/api/model_node_pool_settings_get_response.go
 pkg/api/model_node_pool_settings_key_enum.go
 pkg/api/model_node_status_condition_details.go
+pkg/api/model_node_summary.go
 pkg/api/model_node_taint.go
 pkg/api/model_node_telemetry_type.go
 pkg/api/model_nodepool.go

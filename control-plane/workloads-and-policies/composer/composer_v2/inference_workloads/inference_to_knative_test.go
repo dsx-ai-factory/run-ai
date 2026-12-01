@@ -8,6 +8,7 @@ package inference_workloads
 import (
 	"context"
 	"fmt"
+	"net/http"
 	"os"
 
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-and-policies/composer"
@@ -22,7 +23,10 @@ import (
 	"github.com/dsx-ai-factory/run-ai/runai-application-packages/testutils"
 	openapi "github.com/dsx-ai-factory/run-ai/runai-clients/workloads-manager-client/generated"
 	corev1 "k8s.io/api/core/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/component-helpers/scheduling/corev1/nodeaffinity"
 	knapis "knative.dev/pkg/apis"
+	knconfig "knative.dev/serving/pkg/apis/config"
 	knserving "knative.dev/serving/pkg/apis/serving"
 )
 
@@ -33,7 +37,9 @@ type composerCase struct {
 	specFile                   string
 	expectedFile               string
 	expectErr                  string
+	expectErrCode              int32
 	assetsMapping              []workloadsApi.AssetsMapping
+	actualNodePools            []clustersApi.Nodepool
 	dataVolumeClaimNames       map[string]string
 	serviceSpecLabelsSupported *bool
 	// gpuMemoryLimitAnnotationsSupported gates the >= 3.0.0 CUDA/KAI
@@ -585,6 +591,45 @@ var _ = Describe("InferenceToKnativeComposer", func() {
 			},
 		}),
 
+		Entry("a GPU model rejects a duplicate device count in extended resources", composerCase{
+			specFile:      "gpu_type_duplicate_resource",
+			expectErr:     "duplicates the requested accelerator resource",
+			expectErrCode: http.StatusBadRequest,
+		}),
+
+		Entry("nodeType and gpuType both constrain the Knative pod", composerCase{
+			specFile:     "gpu_type_node_type",
+			expectedFile: "gpu_type_node_type",
+			assert: func(target *KnativeServiceTarget) {
+				const nodeTypeLabel = "run.ai/node-type"
+				assertKnativePlacement(target, knconfig.Enabled, []nodeMatch{
+					{map[string]string{nodeTypeLabel: "research", composer.NvidiaProductLabel: "H100"}, true},
+					{map[string]string{nodeTypeLabel: "research"}, false},
+					{map[string]string{composer.NvidiaProductLabel: "H100"}, false},
+				})
+			},
+		}),
+
+		Entry("a custom GPU model is required in each selected pool with nodeSelector disabled", composerCase{
+			specFile:     "gpu_type_custom_resource_node_pools",
+			expectedFile: "gpu_type_custom_resource_node_pools",
+			actualNodePools: []clustersApi.Nodepool{
+				{Name: "research", LabelKey: composer.NodePoolNameLabel, LabelValue: "research"},
+			},
+			assert: func(target *KnativeServiceTarget) {
+				const modelLabel = "hardware.example.com/model"
+				assertKnativePlacement(target, knconfig.Disabled, []nodeMatch{
+					{map[string]string{modelLabel: "Model-X", composer.NodePoolNameLabel: "research"}, true},
+					{map[string]string{modelLabel: "Model-Y", composer.NodePoolNameLabel: "research"}, false},
+					{map[string]string{composer.NodePoolNameLabel: "research"}, false},
+					{map[string]string{modelLabel: "Model-X"}, true},
+					{map[string]string{}, false},
+					{map[string]string{modelLabel: "Model-Y"}, false},
+					{map[string]string{modelLabel: "Model-X", composer.NodePoolNameLabel: "other"}, false},
+				})
+			},
+		}),
+
 		Entry("nodeType → NodeSelector entry", composerCase{
 			specFile:     "node_type",
 			expectedFile: "node_type",
@@ -706,6 +751,7 @@ func runCase(tc composerCase) {
 		infComposer.WithClusterStorageConfig(tc.clusterStorageConfig)
 	}
 	infComposer.WithDataVolumeClaimNames(tc.dataVolumeClaimNames)
+	infComposer.ActualNodePools = tc.actualNodePools
 	target := NewMinimalKnativeServiceTarget()
 
 	composerErr := infComposer.Compose(context.Background(), convutils.Ref(src), target)()
@@ -713,6 +759,9 @@ func runCase(tc composerCase) {
 	if tc.expectErr != "" {
 		Expect(composerErr).NotTo(BeNil(), "expected error: "+tc.expectErr)
 		Expect(composerErr.Message).To(ContainSubstring(tc.expectErr))
+		if tc.expectErrCode != 0 {
+			Expect(composerErr.Code).To(Equal(tc.expectErrCode))
+		}
 		return
 	}
 
@@ -760,6 +809,31 @@ func inferenceAuthTestConfigWithExternalAuth(enabled bool) composer.ClusterStora
 	config := inferenceAuthTestConfig().(composer.StaticClusterStorageConfig)
 	config.SetExternalAuthUrlEnabled(enabled)
 	return config
+}
+
+type nodeMatch struct {
+	labels  map[string]string
+	matches bool
+}
+
+func assertKnativePlacement(target *KnativeServiceTarget, nodeSelector knconfig.Flag, nodes []nodeMatch) {
+	GinkgoHelper()
+
+	podSpec := target.Service.Spec.Template.Spec.PodSpec
+	ctx := context.Background()
+	cfg := knconfig.FromContextOrDefaults(ctx)
+	cfg.Features.PodSpecAffinity = knconfig.Enabled
+	cfg.Features.PodSpecNodeSelector = nodeSelector
+	cfg.Features.PodSpecSchedulerName = knconfig.Enabled
+	Expect(knserving.ValidatePodSpec(knconfig.ToContext(ctx, cfg), podSpec).Filter(knapis.ErrorLevel)).To(BeNil())
+
+	placement := nodeaffinity.GetRequiredNodeAffinity(&corev1.Pod{Spec: podSpec})
+	for _, tc := range nodes {
+		node := &corev1.Node{ObjectMeta: metav1.ObjectMeta{Labels: tc.labels}}
+		matches, err := placement.Match(node)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(matches).To(Equal(tc.matches), "node labels: %v", tc.labels)
+	}
 }
 
 func assertInferenceAuthSidecar(target *KnativeServiceTarget, expectedArgs ...string) {

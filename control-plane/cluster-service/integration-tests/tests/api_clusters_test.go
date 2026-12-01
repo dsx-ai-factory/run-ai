@@ -180,3 +180,39 @@ func TestUpdateCluster(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, newName, got.Name)
 }
+
+func TestGetClustersCount(t *testing.T) {
+	t.Parallel()
+	client, _ := tenantClient(t)
+	createCluster(t, client, uniqueName("count-a"), "1.0.0")
+	createCluster(t, client, uniqueName("count-b"), "1.0.0")
+
+	counts, resp, err := client.ClustersAPI.GetClustersCount(context.Background()).GroupBy("subdomain").Execute()
+	require.NoError(t, err)
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+	var total int32
+	for _, c := range counts {
+		total += c.Count
+	}
+	require.EqualValues(t, 2, total)
+}
+
+func TestGetClustersMinimalData(t *testing.T) {
+	t.Parallel()
+	client, tenantID := tenantClient(t)
+	cluster := createCluster(t, client, uniqueName("minimal"), "1.0.0")
+	ctx := context.Background()
+
+	list, resp, err := client.ClustersAPI.GetClustersMinimalData(ctx).Execute()
+	require.NoError(t, err)
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+	require.Len(t, list.Clusters, 1)
+	require.Equal(t, cluster.Uuid, list.Clusters[0].Uuid)
+	require.Equal(t, cluster.Name, list.Clusters[0].Name)
+	require.Equal(t, tenantID, list.Clusters[0].TenantId)
+
+	one, resp, err := client.ClustersAPI.GetClusterMinimalDataById(ctx, cluster.Uuid).Execute()
+	require.NoError(t, err)
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+	require.Equal(t, cluster.Name, one.Name)
+}
