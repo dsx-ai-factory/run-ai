@@ -50,6 +50,7 @@ pkg/api/error.go
 pkg/api/helpers.go
 pkg/api/impl.go
 pkg/api/logger.go
+pkg/api/model_accelerator_selection.go
 pkg/api/model_access_key.go
 pkg/api/model_access_key_creation_request.go
 pkg/api/model_access_key_creation_spec.go

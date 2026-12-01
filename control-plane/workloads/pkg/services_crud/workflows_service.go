@@ -59,7 +59,7 @@ func (ws *WorkflowsService) CreateWorkflow(ctx context.Context, request api.Work
 		},
 	}
 
-	if createErr := createWorkflow(ctx, &createWorkloadParams, workflowSpec); createErr != nil {
+	if createErr := createWorkflow(ctx, &createWorkloadParams, workflowSpec, ws.TenantSettingsClient); createErr != nil {
 		return api.Response(int(createErr.Code), createErr), nil
 	}
 

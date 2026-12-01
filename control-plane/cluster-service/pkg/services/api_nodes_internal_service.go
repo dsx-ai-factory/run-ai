@@ -18,6 +18,8 @@ import (
 	"context"
 	"net/http"
 
+	"github.com/google/uuid"
+
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/internal/generated/pkg/api"
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/database/dao"
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/logging"
@@ -47,4 +49,28 @@ func (s *NodeService) GetNodeInternal(ctx context.Context, clusterUuid string, n
 		nodeName, clusterUuid)
 
 	return api.Response(http.StatusOK, nodeInternal), nil
+}
+
+func (s *NodeService) GetNodesInternal(
+	ctx context.Context, clusterUuid string, nodePoolIds []string, labelKey, labelValue *string, offset, limit int32,
+) (api.ImplResponse, error) {
+	tenantID, err := ParseTenantId(ctx)
+	if err != nil {
+		return NewErrorResponse(err), nil
+	}
+	clusterID, parseErr := uuid.Parse(clusterUuid)
+	if parseErr != nil {
+		return NewErrorResponse(api.NewError(http.StatusBadRequest, "Invalid cluster UUID", parseErr)), nil
+	}
+	if offset < 0 {
+		return NewErrorResponse(api.NewError(http.StatusBadRequest, "Offset must not be negative", nil)), nil
+	}
+	if (labelKey == nil) != (labelValue == nil) || (labelKey != nil && *labelKey == "") {
+		return NewErrorResponse(api.NewError(http.StatusBadRequest, "Supply a nonempty labelKey together with labelValue", nil)), nil
+	}
+	nodes, dbErr := dao.ListClusterNodes(ctx, tenantID, clusterID.String(), nodePoolIds, labelKey, labelValue, offset, limit)
+	if dbErr != nil {
+		return NewErrorResponse(dbErr), nil
+	}
+	return api.Response(http.StatusOK, api.GetNodesInternal200Response{Nodes: nodes}), nil
 }

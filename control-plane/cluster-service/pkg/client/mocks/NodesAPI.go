@@ -1186,6 +1186,133 @@ func (_c *NodesAPI_GetNodeTelemetryExecute_Call) RunAndReturn(run func(r openapi
 	return _c
 }
 
+// GetNodesInternal provides a mock function for the type NodesAPI
+func (_mock *NodesAPI) GetNodesInternal(ctx context.Context, clusterUuid string) openapi.ApiGetNodesInternalRequest {
+	ret := _mock.Called(ctx, clusterUuid)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetNodesInternal")
+	}
+
+	var r0 openapi.ApiGetNodesInternalRequest
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) openapi.ApiGetNodesInternalRequest); ok {
+		r0 = returnFunc(ctx, clusterUuid)
+	} else {
+		r0 = ret.Get(0).(openapi.ApiGetNodesInternalRequest)
+	}
+	return r0
+}
+
+// NodesAPI_GetNodesInternal_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetNodesInternal'
+type NodesAPI_GetNodesInternal_Call struct {
+	*mock.Call
+}
+
+// GetNodesInternal is a helper method to define mock.On call
+//   - ctx context.Context
+//   - clusterUuid string
+func (_e *NodesAPI_Expecter) GetNodesInternal(ctx any, clusterUuid any) *NodesAPI_GetNodesInternal_Call {
+	return &NodesAPI_GetNodesInternal_Call{Call: _e.mock.On("GetNodesInternal", ctx, clusterUuid)}
+}
+
+func (_c *NodesAPI_GetNodesInternal_Call) Run(run func(ctx context.Context, clusterUuid string)) *NodesAPI_GetNodesInternal_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *NodesAPI_GetNodesInternal_Call) Return(apiGetNodesInternalRequest openapi.ApiGetNodesInternalRequest) *NodesAPI_GetNodesInternal_Call {
+	_c.Call.Return(apiGetNodesInternalRequest)
+	return _c
+}
+
+func (_c *NodesAPI_GetNodesInternal_Call) RunAndReturn(run func(ctx context.Context, clusterUuid string) openapi.ApiGetNodesInternalRequest) *NodesAPI_GetNodesInternal_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// GetNodesInternalExecute provides a mock function for the type NodesAPI
+func (_mock *NodesAPI) GetNodesInternalExecute(r openapi.ApiGetNodesInternalRequest) (*openapi.GetNodesInternal200Response, *http.Response, error) {
+	ret := _mock.Called(r)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetNodesInternalExecute")
+	}
+
+	var r0 *openapi.GetNodesInternal200Response
+	var r1 *http.Response
+	var r2 error
+	if returnFunc, ok := ret.Get(0).(func(openapi.ApiGetNodesInternalRequest) (*openapi.GetNodesInternal200Response, *http.Response, error)); ok {
+		return returnFunc(r)
+	}
+	if returnFunc, ok := ret.Get(0).(func(openapi.ApiGetNodesInternalRequest) *openapi.GetNodesInternal200Response); ok {
+		r0 = returnFunc(r)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*openapi.GetNodesInternal200Response)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(openapi.ApiGetNodesInternalRequest) *http.Response); ok {
+		r1 = returnFunc(r)
+	} else {
+		if ret.Get(1) != nil {
+			r1 = ret.Get(1).(*http.Response)
+		}
+	}
+	if returnFunc, ok := ret.Get(2).(func(openapi.ApiGetNodesInternalRequest) error); ok {
+		r2 = returnFunc(r)
+	} else {
+		r2 = ret.Error(2)
+	}
+	return r0, r1, r2
+}
+
+// NodesAPI_GetNodesInternalExecute_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetNodesInternalExecute'
+type NodesAPI_GetNodesInternalExecute_Call struct {
+	*mock.Call
+}
+
+// GetNodesInternalExecute is a helper method to define mock.On call
+//   - r openapi.ApiGetNodesInternalRequest
+func (_e *NodesAPI_Expecter) GetNodesInternalExecute(r any) *NodesAPI_GetNodesInternalExecute_Call {
+	return &NodesAPI_GetNodesInternalExecute_Call{Call: _e.mock.On("GetNodesInternalExecute", r)}
+}
+
+func (_c *NodesAPI_GetNodesInternalExecute_Call) Run(run func(r openapi.ApiGetNodesInternalRequest)) *NodesAPI_GetNodesInternalExecute_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 openapi.ApiGetNodesInternalRequest
+		if args[0] != nil {
+			arg0 = args[0].(openapi.ApiGetNodesInternalRequest)
+		}
+		run(
+			arg0,
+		)
+	})
+	return _c
+}
+
+func (_c *NodesAPI_GetNodesInternalExecute_Call) Return(getNodesInternal200Response *openapi.GetNodesInternal200Response, response *http.Response, err error) *NodesAPI_GetNodesInternalExecute_Call {
+	_c.Call.Return(getNodesInternal200Response, response, err)
+	return _c
+}
+
+func (_c *NodesAPI_GetNodesInternalExecute_Call) RunAndReturn(run func(r openapi.ApiGetNodesInternalRequest) (*openapi.GetNodesInternal200Response, *http.Response, error)) *NodesAPI_GetNodesInternalExecute_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // GetTenantNodes provides a mock function for the type NodesAPI
 func (_mock *NodesAPI) GetTenantNodes(ctx context.Context) openapi.ApiGetTenantNodesRequest {
 	ret := _mock.Called(ctx)

@@ -47,6 +47,9 @@ type IClusterExternalClient interface {
 
 type IClusterClient interface {
 	IClusterExternalClient
+	GetNodesInternal(
+		ctx context.Context, clusterID string, poolIDs []string, labelKey, labelValue string, offset, limit int32,
+	) ([]openapi.NodeSummary, error)
 	GetNodePoolsMinimalForTenants(ctx context.Context, tenantIds []string) (*openapi.GetNodepoolsMinimalInternal200Response, error)
 	GetNodePoolsInternalByCluster(ctx context.Context, clusterId string) (*openapi.GetNodepoolsInternal200Response, error)
 	GetClustersCount(ctx context.Context, groupBy string) ([]openapi.ClustersCount, *openapi.Error)

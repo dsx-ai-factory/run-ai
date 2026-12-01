@@ -1,0 +1,16 @@
+groups:
+- name: a
+  dependsOn: [b]
+  tasks:
+  - image: busybox:1.37
+    command: "true"
+- name: b
+  dependsOn: [c]
+  tasks:
+  - image: busybox:1.37
+    command: "true"
+- name: c
+  dependsOn: [a]
+  tasks:
+  - image: busybox:1.37
+    command: "true"
