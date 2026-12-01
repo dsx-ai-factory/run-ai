@@ -1,0 +1,10 @@
+groups:
+- name: prepare
+  tasks:
+  - image: busybox:1.37
+    command: "true"
+- name: evaluate
+  dependsOn: [prepare, hil]
+  tasks:
+  - image: busybox:1.37
+    command: "true"

@@ -1,0 +1,4 @@
+groups:
+- name: prepare
+  tasks:
+  - command: "true"
