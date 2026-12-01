@@ -21,6 +21,7 @@ import (
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/cleaners"
 	clients "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/clients/backend"
 	clients_cache "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/clients/cache"
+	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/clients/tenantsmanager"
 	workloads_clients "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/clients/workloads"
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/services"
 	status_post_update_handlers "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/services/cluster-config/status-post-update-handlers"
@@ -31,7 +32,6 @@ import (
 	clustersync "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/sync"
 	idm_client "github.com/dsx-ai-factory/run-ai/control-plane/identity-manager/pkg/client"
 	org_unit_client "github.com/dsx-ai-factory/run-ai/control-plane/org-unit-service/pkg/client"
-	tm_client "github.com/dsx-ai-factory/run-ai/control-plane/tenants-manager/pkg/client/generated"
 
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/pubsub"
 
@@ -157,9 +157,12 @@ func initServices(ctx context.Context) *services.ClusterServiceServices {
 	orgUnitClient := org_unit_client.NewOrgUnitClient(appConfig.OrgUnitServiceUrl)
 	authorizationClient := authorization_client.NewAuthorizationClient()
 	tenantSettingsClient := clients.NewTenantSettingsClient(backendConfig.TempBackendSettingsUrl)
-	tmClient := tm_client.NewAPIClient(&tm_client.Configuration{
-		Servers: tm_client.ServerConfigurations{{URL: appConfig.TenantsManagerServiceUrl}},
-	})
+	tmClient := tenantsmanager.New(appConfig.TenantsManagerServiceUrl)
+	if serviceConfig.UseMocks {
+		idmClient = mocks.NewIdmClient()
+		tenantSettingsClient = mocks.NewTenantSettingsClient()
+		tmClient = mocks.NewTenantsManagerClient()
+	}
 
 	clusterAuthnManager := authn.NewAuthnManager(idmClient)
 	clusterAuthzManager := authz.NewAuthzManager(authorizationClient)
