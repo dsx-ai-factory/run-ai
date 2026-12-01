@@ -8,9 +8,11 @@ package spec
 import (
 	"context"
 	"encoding/json"
+	"strings"
 	"testing"
 
 	"github.com/dsx-ai-factory/run-ai/control-plane/runai-cli/internal/api"
+	openapi "github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/client/generated"
 	"github.com/onsi/gomega"
 	"github.com/spf13/cobra"
 )
@@ -143,4 +145,213 @@ func TestAcceleratorInferenceUpdate(t *testing.T) {
 	g.Expect(err).NotTo(gomega.HaveOccurred())
 	g.Expect(updated.GetGpuType()).To(gomega.Equal("any"))
 	g.Expect(updated.HasAccelerator()).To(gomega.BeFalse())
+}
+
+func TestDistributedInferenceWorkerGPUSelection(t *testing.T) {
+	const selected = "--gpu-type Model-X --accelerator nvidia.com/gpu --device-label-key lab.example/model"
+	const whole = `{"gpuDevicesRequest":1}`
+	const zero = `{"gpuDevicesRequest":0}`
+	const two = `{"gpuDevicesRequest":2}`
+	const fractional = `{"gpuDevicesRequest":1,"gpuMemoryPortionRequest":0.25,"gpuMemoryPortionLimit":0.5,"gpuComputeMode":"time-slicing"}`
+	const generic = `{"extendedResources":[{"resource":"nvidia.com/gpu","quantity":"1"}]}`
+	checkRole := func(t *testing.T, role *openapi.DistributedInferenceLeaderWorkerSpec, name, wantCompute, wantModel string) {
+		t.Helper()
+		g := gomega.NewWithT(t)
+		g.Expect(role).NotTo(gomega.BeNil(), name)
+		compute, err := json.Marshal(role.Compute.Get())
+		g.Expect(err).NotTo(gomega.HaveOccurred())
+		g.Expect(compute).To(gomega.MatchJSON(wantCompute), name)
+		g.Expect(role.HasGpuType()).To(gomega.Equal(wantModel != ""), name)
+		g.Expect(role.GetGpuType()).To(gomega.Equal(wantModel), name)
+		g.Expect(role.HasAccelerator()).To(gomega.Equal(wantModel == "Model-X"), name)
+		if wantModel == "Model-X" {
+			accelerator := role.GetAccelerator()
+			g.Expect(accelerator.GetDeviceLabelKey()).To(gomega.Equal("lab.example/model"), name)
+			g.Expect(accelerator.GetResourceName()).To(gomega.Equal("nvidia.com/gpu"), name)
+		}
+	}
+
+	for _, tc := range []struct {
+		name, leaderFlags, workerFlags, leaderCompute, workerCompute string
+		workerModel                                                  string
+	}{
+		{
+			name:          "inherit selection and size",
+			leaderFlags:   "--gpu-devices-request 1",
+			workerFlags:   "--workers 1",
+			leaderCompute: whole,
+			workerCompute: whole,
+			workerModel:   "Model-X",
+		},
+		{
+			name:          "inherit selection with a worker device count",
+			leaderFlags:   "--gpu-devices-request 1",
+			workerFlags:   "--workers 1 --worker-gpu-devices-request 2",
+			leaderCompute: whole,
+			workerCompute: two,
+			workerModel:   "Model-X",
+		},
+		{
+			name:          "independent worker with only an image",
+			leaderFlags:   "--gpu-devices-request 1",
+			workerFlags:   "--workers 1 --worker-as-leader=false --worker-image worker",
+			leaderCompute: whole,
+			workerCompute: "null",
+		},
+		{
+			name:          "independent worker with its own GPU count",
+			leaderFlags:   "--gpu-devices-request 1",
+			workerFlags:   "--workers 1 --worker-as-leader=false --worker-gpu-devices-request 2",
+			leaderCompute: whole,
+			workerCompute: two,
+		},
+		{
+			name:          "independent worker omits leader extended GPU resource",
+			leaderFlags:   "--extended-resource nvidia.com/gpu=1",
+			workerFlags:   "--workers 1 --worker-as-leader=false --worker-image worker",
+			leaderCompute: generic,
+			workerCompute: "null",
+		},
+		{
+			name:          "explicit zero creates a worker override when a template supplies the worker count",
+			leaderFlags:   "--template test-template --gpu-devices-request 1",
+			workerFlags:   "--worker-gpu-devices-request 0",
+			leaderCompute: whole,
+			workerCompute: zero,
+			workerModel:   "any",
+		},
+		{
+			name:          "independent worker explicitly asks for zero",
+			leaderFlags:   "--gpu-devices-request 1",
+			workerFlags:   "--workers 1 --worker-as-leader=false --worker-gpu-devices-request 0 --worker-cpu-core-request 2",
+			leaderCompute: whole,
+			workerCompute: `{"gpuDevicesRequest":0,"cpuCoreRequest":2}`,
+		},
+		{
+			name:          "CPU worker clears inherited fractional settings",
+			leaderFlags:   "--gpu-devices-request 1 --gpu-memory-portion-request 0.25 --gpu-memory-portion-limit 0.5 --gpu-compute-mode time-slicing",
+			workerFlags:   "--workers 1 --worker-gpu-devices-request 0",
+			leaderCompute: fractional,
+			workerCompute: zero,
+		},
+		{
+			name:          "zero device override with an explicit worker GPU extended resource",
+			leaderFlags:   "--template test-template --gpu-devices-request 1",
+			workerFlags:   "--workers 1 --worker-gpu-devices-request 0 --worker-extended-resource nvidia.com/gpu=1",
+			leaderCompute: whole,
+			workerCompute: `{"gpuDevicesRequest":0,"extendedResources":[{"resource":"nvidia.com/gpu","quantity":"1"}]}`,
+			workerModel:   "Model-X",
+		},
+		{
+			name:          "template supplies workers that explicitly opt out of leader settings",
+			leaderFlags:   "--template test-template --gpu-devices-request 1",
+			workerFlags:   "--worker-as-leader=false",
+			leaderCompute: whole,
+			workerCompute: "null",
+		},
+		{
+			name:          "independent worker preserves an unrelated network resource",
+			leaderFlags:   "--extended-resource nvidia.com/gpu=1 --extended-resource example.com/network=1",
+			workerFlags:   "--workers 1 --worker-as-leader=false",
+			leaderCompute: `{"extendedResources":[{"resource":"nvidia.com/gpu","quantity":"1"},{"resource":"example.com/network","quantity":"1"}]}`,
+			workerCompute: `{"extendedResources":[{"resource":"example.com/network","quantity":"1"}]}`,
+		},
+		{
+			name:          "CPU worker keeps an unrelated inherited extended resource",
+			leaderFlags:   "--extended-resource nvidia.com/gpu=1 --extended-resource example.com/network=1",
+			workerFlags:   "--workers 1 --worker-gpu-devices-request 0",
+			leaderCompute: `{"extendedResources":[{"resource":"nvidia.com/gpu","quantity":"1"},{"resource":"example.com/network","quantity":"1"}]}`,
+			workerCompute: `{"gpuDevicesRequest":0,"extendedResources":[{"resource":"example.com/network","quantity":"1"}]}`,
+		},
+		{
+			name:          "template can supply size to an inheriting worker",
+			leaderFlags:   "--template test-template",
+			workerFlags:   "--workers 1 --worker-image worker",
+			leaderCompute: "null",
+			workerCompute: "null",
+			workerModel:   "Model-X",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			g := gomega.NewWithT(t)
+			s := NewDistributedSpec(api.LWS)
+			cmd := &cobra.Command{Use: "submit"}
+			project := "project"
+			s.SetFlags(cmd, &project)
+			g.Expect(cmd.ParseFlags(strings.Fields(selected + " " + tc.leaderFlags + " " + tc.workerFlags))).To(gomega.Succeed())
+			generated, err := s.GenerateDistributedInferenceSpec(t.Context(), "cluster", nil)
+			g.Expect(err).NotTo(gomega.HaveOccurred())
+			checkRole(t, generated.Leader.Get(), "leader", tc.leaderCompute, "Model-X")
+			checkRole(t, generated.Worker.Get(), "worker", tc.workerCompute, tc.workerModel)
+		})
+	}
+}
+
+func TestWorkerZeroDevicesWithExplicitFractionalSizing(t *testing.T) {
+	for _, tc := range []struct {
+		name, flags, memory string
+		portion             float64
+	}{
+		{name: "memory portion", flags: "--worker-gpu-memory-portion-request 0.5", portion: 0.5},
+		{name: "VRAM", flags: "--worker-gpu-memory-request 2G", memory: "2G"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			g := gomega.NewWithT(t)
+			s := NewDistributedSpec(api.LWS)
+			cmd := &cobra.Command{Use: "submit"}
+			project := "project"
+			s.SetFlags(cmd, &project)
+			g.Expect(cmd.ParseFlags(strings.Fields("--template test-template --workers 1 --gpu-type H100 --gpu-devices-request 2 --worker-gpu-devices-request 0 " + tc.flags))).To(gomega.Succeed())
+			generated, err := s.GenerateDistributedInferenceSpec(t.Context(), "cluster", nil)
+			g.Expect(err).NotTo(gomega.HaveOccurred())
+			worker := generated.Worker.Get()
+			g.Expect(worker).NotTo(gomega.BeNil())
+			g.Expect(worker.GetGpuType()).To(gomega.Equal("H100"))
+			compute := worker.Compute.Get()
+			g.Expect(compute).NotTo(gomega.BeNil())
+			g.Expect(compute.GetGpuDevicesRequest()).To(gomega.BeZero())
+			g.Expect(compute.GetGpuMemoryPortionRequest()).To(gomega.Equal(tc.portion))
+			g.Expect(compute.GetGpuMemoryRequest()).To(gomega.Equal(tc.memory))
+		})
+	}
+}
+
+func TestDistributedInferenceWorkerCount(t *testing.T) {
+	for _, tc := range []struct {
+		name       string
+		flags      []string
+		wantCount  string
+		wantWorker bool
+	}{
+		{name: "leader-only default", wantCount: "0"},
+		{name: "explicit zero without a template", flags: []string{"--workers", "0"}, wantCount: "0"},
+		{name: "omitted count comes from template", flags: []string{"--template", "test-template"}, wantWorker: true},
+		{name: "explicit zero overrides template", flags: []string{"--template", "test-template", "--workers", "0"}, wantCount: "0"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			g := gomega.NewWithT(t)
+			s := NewDistributedSpec(api.LWS)
+			cmd := &cobra.Command{Use: "submit"}
+			project := "project"
+			s.SetFlags(cmd, &project)
+			args := append([]string{"--image", "leader-image", "--gpu-type", "H100", "--gpu-devices-request", "1", "--worker-as-leader=false"}, tc.flags...)
+			g.Expect(cmd.ParseFlags(args)).To(gomega.Succeed())
+			generated, err := s.GenerateDistributedInferenceSpec(t.Context(), "cluster", nil)
+			g.Expect(err).NotTo(gomega.HaveOccurred())
+			g.Expect(generated.Leader.Get().GetGpuType()).To(gomega.Equal("H100"))
+			g.Expect(generated.HasWorker()).To(gomega.Equal(tc.wantWorker))
+			payload, err := json.Marshal(generated)
+			g.Expect(err).NotTo(gomega.HaveOccurred())
+			var wire struct {
+				Workers json.RawMessage `json:"workers"`
+				Worker  json.RawMessage `json:"worker"`
+			}
+			g.Expect(json.Unmarshal(payload, &wire)).To(gomega.Succeed())
+			g.Expect(string(wire.Workers)).To(gomega.Equal(tc.wantCount))
+			if tc.wantWorker {
+				g.Expect(generated.Leader.Get().GetImage()).To(gomega.Equal("leader-image"))
+				g.Expect(wire.Worker).To(gomega.MatchJSON(`{}`), "the template supplies the independent worker image and settings")
+			}
+		})
+	}
 }

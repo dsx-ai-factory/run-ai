@@ -7,6 +7,7 @@ package nodepool
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"testing"
 
@@ -96,6 +97,36 @@ func TestGPUModels(t *testing.T) {
 			got, err := service.list(context.Background(), "cluster", "current", tc.options)
 			if err != nil || !slices.Equal(got, tc.want) {
 				t.Fatalf("got %v, %v; want %v", got, err, tc.want)
+			}
+		})
+	}
+}
+
+func TestGPUModelLookupFailures(t *testing.T) {
+	denied := errors.New("access denied")
+	for _, failure := range []string{"project resolution", "project details", "pool inventory"} {
+		t.Run(failure, func(t *testing.T) {
+			pools := cpmocks.NewMockNodepoolClient(gomock.NewController(t))
+			service := gpuModelService{pools: pools}
+			options := GPUModelOptions{}
+			switch failure {
+			case "project resolution":
+				options.ProjectName = ptr.To("other")
+				service.resolveProjectID = func(string) (string, error) { return "", denied }
+			case "project details":
+				service.projects = projectLookup(func(context.Context, string) (*orgapi.Project, error) { return nil, denied })
+			case "pool inventory":
+				resource := orgapi.Resources{}
+				resource.SetNodePool(orgapi.ResourcesNodePool{Id: "p1", Name: ptr.To("default")})
+				service.projects = projectLookup(func(context.Context, string) (*orgapi.Project, error) {
+					return &orgapi.Project{Resources: []orgapi.Resources{resource}}, nil
+				})
+				pools.EXPECT().GetNodepoolMinimalList(gomock.Any(), filter.NewBuilder().WithClusterID("cluster").StringList()).Return(nil, denied)
+			}
+
+			models, err := service.list(context.Background(), "cluster", "current", options)
+			if !errors.Is(err, denied) || len(models) != 0 {
+				t.Fatalf("got models %v and error %v, want no models and access denied", models, err)
 			}
 		})
 	}

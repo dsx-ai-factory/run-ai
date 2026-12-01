@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"strings"
 
 	"github.com/dsx-ai-factory/run-ai/control-plane/runai-cli/internal/api/filter"
 	"github.com/dsx-ai-factory/run-ai/control-plane/runai-cli/internal/auth"
@@ -117,15 +118,32 @@ var _ = Describe("Completion Tests", Ordered, func() {
 				factories.AssertCompletionResponseStatus(output, false)
 			})
 
-			It("completes a GPU model prefix from the explicitly selected project pool", func() {
+			DescribeTable("completes GPU models from the selected project pools", func(command, prefix string, models []string) {
+				Expect(clients.ProjectSet(clients.ProjectTwoName, envMap)).To(Succeed())
 				mux := http.NewServeMux()
 				mux.HandleFunc("/api/v1/org-unit/projects/"+clients.ProjectOneID, func(w http.ResponseWriter, _ *http.Request) {
 					w.Header().Set("Content-Type", "application/json")
-					fmt.Fprint(w, `{"defaultNodePools":["first"],"resources":[{"nodePool":{"id":"p1","name":"first"}},{"nodePool":{"id":"p2","name":"second"}}]}`)
+					fmt.Fprint(w, `{"defaultNodePools":["first"],"resources":[
+						{"nodePool":{"id":"p1","name":"first"}},
+						{"nodePool":{"id":"p2","name":"second"}},
+						{"nodePool":{"id":"p3","name":"legacy"}}
+					]}`)
 				})
-				mux.HandleFunc("/api/v1/node-pools/minimal", func(w http.ResponseWriter, _ *http.Request) {
+				mux.HandleFunc("/api/v1/org-unit/projects/"+clients.ProjectTwoID, func(w http.ResponseWriter, _ *http.Request) {
 					w.Header().Set("Content-Type", "application/json")
-					fmt.Fprint(w, `{"nodepools":[{"id":"p1","gpuTypes":[{"type":"Tesla-P100"}]},{"id":"p2","gpuTypes":[{"type":"A100"},{"type":"Tesla-V100"}]}]}`)
+					fmt.Fprint(w, `{"defaultNodePools":["second"],"resources":[{"nodePool":{"id":"p2","name":"second"}}]}`)
+				})
+				mux.HandleFunc("/api/v1/node-pools/minimal", func(w http.ResponseWriter, r *http.Request) {
+					if r.URL.Query().Get("filterBy") != "clusterId=="+cli.ClusterOneUuid {
+						http.Error(w, "expected the configured cluster filter", http.StatusBadRequest)
+						return
+					}
+					w.Header().Set("Content-Type", "application/json")
+					fmt.Fprint(w, `{"nodepools":[
+						{"id":"p1","gpuTypes":[{"type":"Tesla-P100"},{"type":"A100"}]},
+						{"id":"p2","gpuTypes":[{"type":"A100"},{"type":"Tesla-V100"}]},
+						{"id":"p3"}
+					]}`)
 				})
 				server := httptest.NewServer(mux)
 				DeferCleanup(server.Close)
@@ -134,12 +152,19 @@ var _ = Describe("Completion Tests", Ordered, func() {
 				DeferCleanup(func() { Expect(config.GetInstance().SetCPURL(originalURL)).To(Succeed()) })
 				Expect(instance.SetCPURL(server.URL)).To(Succeed())
 
-				command := "training submit -p " + clients.ProjectOneName + " --node-pools second --gpu-type"
-				output, err := cli.RunCommand(factories.ConvertToCompletionTestCmd(command, "Tes"), envMap)
+				output, err := cli.RunCommand(factories.ConvertToCompletionTestCmd(command+" --gpu-type", prefix), envMap)
 				Expect(err).NotTo(HaveOccurred())
-				Expect(output).To(HavePrefix("Tesla-V100\n:"))
+				Expect(output).To(HavePrefix(strings.Join(append(models, ":"), "\n")))
 				factories.AssertCompletionResponseStatus(output, false)
-			})
+			},
+				Entry("training with an explicit pool and prefix", "training submit -p "+clients.ProjectOneName+" --node-pools second", "Tes", []string{"Tesla-V100"}),
+				Entry("workspace with project override and default pools", "workspace submit -p "+clients.ProjectOneName, "", []string{"A100", "Tesla-P100"}),
+				Entry("inference update with the configured project", "inference update workload", "Tes", []string{"Tesla-V100"}),
+				Entry("distributed inference with multiple selected pools", "inference distributed submit -p "+clients.ProjectOneName+" --node-pools second --node-pools first", "", []string{"A100", "Tesla-P100", "Tesla-V100"}),
+				Entry("MPI with a prefix of the wrong case", "training mpi submit", "tes", []string{}),
+				Entry("PyTorch with a pool outside its project", "training pytorch submit --node-pools first", "", []string{}),
+				Entry("an older pool response without GPU inventory", "inference submit -p "+clients.ProjectOneName+" --node-pools legacy", "", []string{}),
+			)
 
 			DescribeTable("uses manual GPU model entry for custom placement flags", func(flags string) {
 				command := "training submit -p " + clients.ProjectOneName + flags + " --gpu-type"
