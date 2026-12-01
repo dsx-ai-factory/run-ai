@@ -206,6 +206,12 @@ func createWorkload(ctx context.Context, backendClient clients.TenantSettingsCli
 		return rebuildErr
 	}
 
+	if workloadType == Inference {
+		if err := checkInferenceKnativeFeatures(ctx, params.Response.ClusterId, responseSpec); err != nil {
+			return ToSubmissionError(err)
+		}
+	}
+
 	responseSpec, priorityClassError := applyPriorityClassLabelWorkaround(ctx, responseSpec, workloadType, params.Response.ClusterId)
 	if priorityClassError != nil {
 		return workloadsApi.NewSubmissionErrorV2(priorityClassError.Code, priorityClassError.Message)
@@ -297,6 +303,17 @@ func createWorkload(ctx context.Context, backendClient clients.TenantSettingsCli
 	}
 
 	setDefaultNodepoolsIfNecessary(ctx, &params.Response, project)
+
+	placementMaster := responseMasterSpec
+	if responseSpec.GetDistributedFramework() == workloadsApi.DISTRIBUTEDFRAMEWORK_MPI && masterSameAsWorker {
+		// Kubeflow strips inherited GPU fields from the CPU-only MPI launcher.
+		placementMaster = nil
+	}
+	warnings, selectionErr := resolveWorkloadAccelerators(ctx, func() *orgUnitApi.Project { return project }, params.Response.ClusterId, responseSpec, placementMaster)
+	if selectionErr != nil {
+		return selectionErr
+	}
+	params.Response.Warnings = warnings
 
 	clusterCapabilityChecker := checker.NewClusterCapabilitiesChecker(params.Response.ClusterId)
 	segmentRouting := segmentedDistributedRoutingDecision{}
@@ -957,8 +974,10 @@ func cleanEmptyArraysMap(aMap map[string]interface{}) {
 				}
 			}
 
-			// if nested map is empty remove it
-			if len(nestedMap) == 0 {
+			// An explicitly empty affinity matches no nodes. Keep its presence so GPU
+			// placement can distinguish it from an omitted affinity.
+			keepAffinity := key == "nodeAffinityRequired" && (aMap["gpuType"] != nil || aMap["accelerator"] != nil)
+			if len(nestedMap) == 0 && !keepAffinity {
 				delete(aMap, key)
 			}
 		}

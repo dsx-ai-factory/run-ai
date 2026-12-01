@@ -90,6 +90,12 @@ type Workflow struct {
 	ActualPhase Phase `json:"actualPhase,omitempty" gorm:"not null;"`
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
 
+	// Advisory messages returned when submitting the workload.
+	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
+	//Warnings []SubmissionWarning `json:"warnings,omitempty"`
+	Warnings []SubmissionWarning `json:"warnings,omitempty" gorm:"serializer:json; type:jsonb;not null;"`
+	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
+
 	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
 	//Spec WorkflowSpecSpec `json:"spec,omitempty"`
 	Spec WorkflowSpecSpec `json:"spec,omitempty" gorm:"serializer:json; type:jsonb;not null;"`
@@ -114,6 +120,11 @@ func AssertWorkflowRequired(obj Workflow) error {
 		}
 	}
 
+	for _, el := range obj.Warnings {
+		if err := AssertSubmissionWarningRequired(el); err != nil {
+			return err
+		}
+	}
 	if err := AssertWorkflowSpecSpecRequired(obj.Spec); err != nil {
 		return err
 	}
@@ -200,6 +211,16 @@ func AssertWorkflowConstraints(obj Workflow) error {
 	}
 
 	//////////////////////// RUNAI END //////////////////////////
+	//////////////////////// RUNAI START (18.2) //////////////////////////
+	//////////////////////// RUNAI END //////////////////////////
+	//////////////////////// RUNAI START (2.1) //////////////////////////
+
+	//////////////////////// RUNAI END //////////////////////////
+	for _, el := range obj.Warnings {
+		if err := AssertSubmissionWarningConstraints(el); err != nil {
+			return err
+		}
+	}
 	//////////////////////// RUNAI START (18.2) //////////////////////////
 	//////////////////////// RUNAI END //////////////////////////
 	//////////////////////// RUNAI START (2.1) //////////////////////////

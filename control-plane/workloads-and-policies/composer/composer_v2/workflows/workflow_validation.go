@@ -45,6 +45,7 @@ func validateWorkflowSpec(spec *workloadsApi.WorkflowSpecSpec) *workloadsApi.Err
 	if profiles.placement, profilesErr = validateProfiles("placement", spec.Placement, (*workloadsApi.WorkflowPlacementProfile).GetName); profilesErr != nil {
 		return profilesErr
 	}
+
 	s3Storage := spec.GetStorage().S3
 	if profiles.s3, profilesErr = validateProfiles("storage.s3", s3Storage, (*workloadsApi.WorkflowS3Instance).GetName); profilesErr != nil {
 		return profilesErr

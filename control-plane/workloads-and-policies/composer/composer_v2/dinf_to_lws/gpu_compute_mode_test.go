@@ -26,7 +26,7 @@ var _ = Describe("GPU mode annotation projection", func() {
 		c := NewDistributedInferenceToLWSComposer("example", "p1", "runai-p1", "user", nil, nil, options, nil)
 		for _, name := range []string{"leader-main", "worker-main"} {
 			target := &corev1.PodTemplateSpec{Spec: corev1.PodSpec{Containers: []corev1.Container{{Name: name}}}}
-			Expect(c.processComputeFields(context.Background(), &src, target)()).To(BeNil())
+			Expect(c.processComputeFields(context.Background(), &src, nil, target)()).To(BeNil())
 			Expect(target.Annotations).To(HaveKeyWithValue(fmt.Sprintf("nvidia.com/container.%s.gpu-compute.mode", name), mode))
 			Expect(target.Annotations).To(HaveKeyWithValue(composer.GpuFractionAnnotation, "0.25"))
 		}
