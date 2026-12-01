@@ -296,6 +296,11 @@ var _ = Describe("workflow composer", func() {
 			"duplicate-storage-ref",
 			"group 'prepare', task 'prepare': storageRef: storage 'data' is referenced more than once",
 		),
+		Entry("a task that writes outputs to two storages of the same bucket",
+			"outputs-to-same-bucket",
+			"group 'prepare', task 'prepare': storageRef: the task can't write outputs to both storage 'data' and storage 'team-data', "+
+				"because they are the same bucket",
+		),
 		Entry("a storage without a bucket",
 			"storage-without-bucket",
 			"group 'prepare', task 'prepare': storage 'data': value for 'bucket' must be provided",
@@ -316,6 +321,16 @@ var _ = Describe("workflow composer", func() {
 		Entry("an input in a relative folder",
 			"relative-mount-path",
 			"group 'train', task 'train': storageRef 'data': inputs[0]: mountPath 'mnt/in/prepare' must be an absolute path",
+		),
+		Entry("an output folder that the task's own storage mounts",
+			"output-on-task-storage",
+			"group 'prepare', task 'prepare': storageRef 'data': outputs: mountPath '/mnt/out' is already the mount path of another "+
+				"volume of the task",
+		),
+		Entry("an input in a folder that the task's own storage mounts",
+			"input-on-task-storage",
+			"group 'train', task 'train': storageRef 'data': inputs[0]: mountPath '/mnt/in/prepare' can't be in folder '/mnt/in', "+
+				"because the folder gets a volume, and the task already mounts another volume on it",
 		),
 		Entry("an input directly under the root folder",
 			"input-under-root",

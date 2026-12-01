@@ -66,7 +66,7 @@ Workflow:
               name: robotics-s3
             bucket: robotics-data
             endpoint: s3.amazonaws.com
-            key: '{{workflow.name}}/prepare/prepare/0/'
+            key: '{{workflow.namespace}}/{{workflow.name}}/prepare/prepare/0/'
             secretKeySecret:
               key: SecretKey
               name: robotics-s3
@@ -111,7 +111,7 @@ Workflow:
               name: robotics-s3
             bucket: robotics-data
             endpoint: s3.amazonaws.com
-            key: '{{workflow.name}}/prepare/prepare/0/'
+            key: '{{workflow.namespace}}/{{workflow.name}}/prepare/prepare/0/'
             secretKeySecret:
               key: SecretKey
               name: robotics-s3
@@ -129,7 +129,7 @@ Workflow:
               name: robotics-s3
             bucket: robotics-data
             endpoint: s3.amazonaws.com
-            key: '{{workflow.name}}/hil/train/0/'
+            key: '{{workflow.namespace}}/{{workflow.name}}/hil/train/0/'
             secretKeySecret:
               key: SecretKey
               name: robotics-s3
@@ -144,7 +144,7 @@ Workflow:
             bucket: logs
             endpoint: minio.storage:9000
             insecure: true
-            key: '{{workflow.name}}/hil/train/0/'
+            key: '{{workflow.namespace}}/{{workflow.name}}/hil/train/0/'
             secretKeySecret:
               key: password
               name: minio-creds
@@ -193,7 +193,7 @@ Workflow:
               name: robotics-s3
             bucket: robotics-data
             endpoint: s3.amazonaws.com
-            key: '{{workflow.name}}/hil/train/0/'
+            key: '{{workflow.namespace}}/{{workflow.name}}/hil/train/0/'
             secretKeySecret:
               key: SecretKey
               name: robotics-s3
@@ -206,7 +206,7 @@ Workflow:
               name: robotics-s3
             bucket: robotics-data
             endpoint: s3.amazonaws.com
-            key: '{{workflow.name}}/prepare/prepare/0/'
+            key: '{{workflow.namespace}}/{{workflow.name}}/prepare/prepare/0/'
             secretKeySecret:
               key: SecretKey
               name: robotics-s3
@@ -220,7 +220,7 @@ Workflow:
             bucket: logs
             endpoint: minio.storage:9000
             insecure: true
-            key: '{{workflow.name}}/hil/train/0/'
+            key: '{{workflow.namespace}}/{{workflow.name}}/hil/train/0/'
             secretKeySecret:
               key: password
               name: minio-creds
@@ -235,7 +235,7 @@ Workflow:
           s3:
             bucket: public-results
             endpoint: storage.example.com
-            key: '{{workflow.name}}/evaluate/evaluate/0/'
+            key: '{{workflow.namespace}}/{{workflow.name}}/evaluate/evaluate/0/'
       volumes:
       - emptyDir: {}
         name: s3-in-0

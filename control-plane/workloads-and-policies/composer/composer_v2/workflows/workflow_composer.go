@@ -51,12 +51,14 @@ type WorkflowComposer struct {
 	WorkloadRequirements composer.WorkloadRequirements
 }
 
-// workflowProfiles are the workflow's profiles and groups by their names, which its tasks reference.
+// workflowProfiles are the workflow's profiles by their names, which its tasks reference.
 type workflowProfiles struct {
 	compute   map[string]*workloadsApi.WorkflowComputeProfile
 	placement map[string]*workloadsApi.WorkflowPlacementProfile
 	s3        map[string]*workloadsApi.WorkflowS3Instance
-	groups    map[string]*workloadsApi.WorkflowGroupsInner
+	// groups aren't profiles. A storage input can leave out its task when the group it names has a single task, and
+	// the input's S3 key then needs the name of that task, which only its group has.
+	groups map[string]*workloadsApi.WorkflowGroupsInner
 }
 
 func NewWorkflowComposer(workloadType string, workloadName string, projectName string, namespace string, requester string,

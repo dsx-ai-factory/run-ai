@@ -50,9 +50,15 @@ func validateWorkflowSpec(spec *workloadsApi.WorkflowSpecSpec) *workloadsApi.Err
 	if profiles.s3, profilesErr = validateProfiles("storage.s3", s3Storage, (*workloadsApi.WorkflowS3Instance).GetName); profilesErr != nil {
 		return profilesErr
 	}
+	profiles.s3Buckets = make(map[string]string, len(s3Storage))
 	for index := range s3Storage {
-		if convutils.BoolIsTrue(s3Storage[index].Exclude.Get()) {
-			profiles.s3.Delete(s3Storage[index].GetName())
+		storage := &s3Storage[index]
+		if convutils.BoolIsTrue(storage.Exclude.Get()) {
+			profiles.s3.Delete(storage.GetName())
+			continue
+		}
+		if endpoint, _, err := s3Endpoint(storage.Url.Get()); err == nil && !isBlank(storage.Bucket.Get()) {
+			profiles.s3Buckets[storage.GetName()] = endpoint + "/" + *storage.Bucket.Get()
 		}
 	}
 
@@ -91,6 +97,9 @@ type profileNames struct {
 	compute   datastructs.Set[string]
 	placement datastructs.Set[string]
 	s3        datastructs.Set[string]
+	// s3Buckets are the endpoints and buckets of the storages by their names. A storage with an invalid url or without
+	// a bucket has none, because the composer rejects it with its own error.
+	s3Buckets map[string]string
 }
 
 func validateProfiles[T any](kind string, profiles []T, name func(*T) string) (datastructs.Set[string], *workloadsApi.Error) {
@@ -166,7 +175,7 @@ func validateTask(group *workloadsApi.WorkflowGroupsInner, taskIndex int, task *
 	if placementRef := convutils.Deref(task.PlacementRef.Get(), ""); placementRef != "" && !profiles.placement.Has(placementRef) {
 		return badRequest(fmt.Sprintf("%s: placementRef: placement '%s' doesn't exist", location, placementRef))
 	}
-	if err := validateStorageRefs(location, task, profiles.s3); err != nil {
+	if err := validateStorageRefs(location, task, profiles); err != nil {
 		return err
 	}
 	if err := validateReservedMetadata(location, task); err != nil {
@@ -195,10 +204,12 @@ func validateReservedMetadata(location string, task *workloadsApi.WorkflowTask) 
 
 // validateStorageRefs verifies that the task references existing storage, each once, and that the folders of its
 // inputs and outputs are apart: each output folder gets a volume of its own, and the inputs' folders get a volume
-// on the folder that contains them.
-func validateStorageRefs(location string, task *workloadsApi.WorkflowTask, s3Storage datastructs.Set[string]) *workloadsApi.Error {
+// on the folder that contains them. It also verifies that the task writes its outputs to different buckets, because
+// all the outputs of a task get the same key, and in one bucket they would be written to the same folder.
+func validateStorageRefs(location string, task *workloadsApi.WorkflowTask, profiles profileNames) *workloadsApi.Error {
 	referenced := datastructs.NewSet[string]()
 	var outputFolders, inputFolders []string
+	outputStorageByBucket := make(map[string]string)
 	for refIndex := range task.StorageRef {
 		ref := &task.StorageRef[refIndex]
 		name := ref.GetName()
@@ -209,7 +220,7 @@ func validateStorageRefs(location string, task *workloadsApi.WorkflowTask, s3Sto
 		if ref.Type.Get() == nil {
 			return badRequest(refLocation + ": value for 'type' must be provided")
 		}
-		if !s3Storage.Has(name) {
+		if !profiles.s3.Has(name) {
 			return badRequest(fmt.Sprintf("%s: storageRef: %s storage '%s' doesn't exist", location, *ref.Type.Get(), name))
 		}
 		if referenced.Has(name) {
@@ -223,6 +234,14 @@ func validateStorageRefs(location string, task *workloadsApi.WorkflowTask, s3Sto
 				return err
 			}
 			outputFolders = append(outputFolders, mountPath)
+
+			if bucket, exists := profiles.s3Buckets[name]; exists {
+				if other, written := outputStorageByBucket[bucket]; written {
+					return badRequest(fmt.Sprintf("%s: storageRef: the task can't write outputs to both storage '%s' and storage '%s', "+
+						"because they are the same bucket", location, other, name))
+				}
+				outputStorageByBucket[bucket] = name
+			}
 		}
 		for inputIndex := range ref.Inputs {
 			input := &ref.Inputs[inputIndex]

@@ -251,7 +251,7 @@ var _ = Describe("workflows service validations", func() {
 
 			manifest, marshalErr := json.Marshal(managerMock.createRequest.Manifest)
 			Expect(marshalErr).NotTo(HaveOccurred())
-			Expect(string(manifest)).To(ContainSubstring(`"key":"{{workflow.name}}/hello/hello/0/"`))
+			Expect(string(manifest)).To(ContainSubstring(`"key":"{{workflow.namespace}}/{{workflow.name}}/hello/hello/0/"`))
 		})
 
 		It("drops the portion limit of a whole GPU", func() {

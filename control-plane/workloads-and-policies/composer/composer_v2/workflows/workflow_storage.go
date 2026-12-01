@@ -9,6 +9,7 @@ import (
 	"fmt"
 	neturl "net/url"
 	"path"
+	"slices"
 	"strings"
 
 	wfv1 "github.com/argoproj/argo-workflows/v4/pkg/apis/workflow/v1alpha1"
@@ -71,6 +72,10 @@ func (wc *WorkflowComposer) composeStorageRefs(group *workloadsApi.WorkflowGroup
 			if outputs := ref.Outputs.Get(); outputs != nil {
 				name := fmt.Sprintf("%s%d", s3OutputsPrefix, refIndex)
 				mountPath := path.Clean(convutils.Deref(outputs.MountPath.Get(), ""))
+				if mountsPath(template.Container, mountPath) {
+					return badRequest(fmt.Sprintf("storageRef '%s': outputs: mountPath '%s' is already the mount path of another volume "+
+						"of the task", ref.GetName(), mountPath))
+				}
 				addEmptyDirVolume(template, name, mountPath)
 				template.Outputs.Artifacts = append(template.Outputs.Artifacts, wfv1.Artifact{
 					Name: name,
@@ -90,6 +95,10 @@ func (wc *WorkflowComposer) composeStorageRefs(group *workloadsApi.WorkflowGroup
 				// by all users.
 				folder := path.Dir(mountPath)
 				if _, exists := inputsVolumes[folder]; !exists {
+					if mountsPath(template.Container, folder) {
+						return badRequest(fmt.Sprintf("storageRef '%s': inputs[%d]: mountPath '%s' can't be in folder '%s', because the "+
+							"folder gets a volume, and the task already mounts another volume on it", ref.GetName(), inputIndex, mountPath, folder))
+					}
 					inputsVolumes[folder] = fmt.Sprintf("%s%d", s3InputsPrefix, len(inputsVolumes))
 					addEmptyDirVolume(template, inputsVolumes[folder], folder)
 				}
@@ -157,9 +166,10 @@ func s3Endpoint(url *string) (string, bool, *workloadsApi.Error) {
 	return parsed.Host, parsed.Scheme == "http", nil
 }
 
-// s3Key is the folder of the task's outputs in the bucket. Until tasks have replicas, each task has only replica 0.
+// s3Key is the folder of the task's outputs in the bucket. It begins with the namespace, because workflows of different
+// projects can have the same name and share a bucket. Until tasks have replicas, each task has only replica 0.
 func s3Key(group, task string) string {
-	return fmt.Sprintf("{{workflow.name}}/%s/%s/0/", group, task)
+	return fmt.Sprintf("{{workflow.namespace}}/{{workflow.name}}/%s/%s/0/", group, task)
 }
 
 // inputTaskName is the name of the task whose outputs the input reads, which the input can omit when the task is the
@@ -172,6 +182,14 @@ func inputTaskName(group *workloadsApi.WorkflowGroupsInner, input *workloadsApi.
 		return taskName(group, &group.Tasks[0])
 	}
 	return ""
+}
+
+// mountsPath is whether the container already mounts a volume on the path, such as one of the task's own storage, which
+// Kubernetes doesn't allow another volume to be mounted on.
+func mountsPath(container *corev1.Container, mountPath string) bool {
+	return slices.ContainsFunc(container.VolumeMounts, func(mount corev1.VolumeMount) bool {
+		return path.Clean(mount.MountPath) == mountPath
+	})
 }
 
 func addEmptyDirVolume(template *wfv1.Template, name, mountPath string) {
