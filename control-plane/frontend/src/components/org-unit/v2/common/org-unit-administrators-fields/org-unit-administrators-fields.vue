@@ -162,8 +162,7 @@ const {
 } = useAccessRuleRoles((role) => isOrgUnitAdministratorRole(role, props.defaultRole));
 const role = ref<ISelectOption | null>(null);
 const rolesError = ref("");
-// barak:todo validate this text with UX
-const NO_ADMINISTRATOR_ROLE_TOOLTIP = "You don't have permission to assign an administrator role.";
+const NO_ADMINISTRATOR_ROLE_TOOLTIP = "You don’t have permission to perform this action";
 const canAddAdministrator = computed(
   () => canAssignRoles.value && (rolesLoading.value || !!rolesError.value || roleOptions.value.length > 0),
 );
