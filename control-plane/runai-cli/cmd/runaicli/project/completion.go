@@ -6,8 +6,6 @@
 package project
 
 import (
-	"errors"
-	"io/fs"
 	"slices"
 
 	orgapi "github.com/dsx-ai-factory/run-ai/control-plane/org-unit-service/pkg/client/generated"
@@ -51,13 +49,11 @@ func getProjectNames(_ *cobra.Command) ([]string, error) {
 // GPUTypeCompletion suggests the model names advertised by the selected project’s pools.
 func GPUTypeCompletion() completion.CompletionFn {
 	return completion.GetFlagCompletionFn(completion.Project, initProjectInstance, func(cmd *cobra.Command) ([]string, error) {
-		// Custom labels require an exact value from the caller.
-		key := cmd.Flag("device-label-key").Value.String()
+		// Pool inventory reports model names without their resource or label keys.
 		resource := cmd.Flag("accelerator").Value.String()
-		if key == "" && (resource == "" || resource == clusterconstants.NvidiaGpuResourceName) {
-			key = clusterconstants.NvidiaGPUProduct
-		}
-		if key != clusterconstants.NvidiaGPUProduct {
+		label := cmd.Flag("device-label-key").Value.String()
+		if (resource != "" && resource != clusterconstants.NvidiaGpuResourceName) ||
+			(label != "" && label != clusterconstants.NvidiaGPUProduct) {
 			return nil, nil
 		}
 		cpURL := instance.GetConfigValue(config.ControlPlaneUrl)
@@ -120,17 +116,6 @@ func GPUTypeCompletion() completion.CompletionFn {
 				}
 			}
 		}
-		if models.Len() == 0 {
-			return nil, nil
-		}
-		values, err := cluster.GetNodeLabelValues(txn.GetCtx(), clusterID, key)
-		if errors.Is(err, fs.ErrPermission) {
-			// Reading node labels is optional for users submitting an exact model.
-			return nil, nil
-		}
-		if err != nil {
-			return nil, err
-		}
-		return sets.List(models.Intersection(sets.New(values...))), nil
+		return sets.List(models), nil
 	})
 }

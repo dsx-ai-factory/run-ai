@@ -113,26 +113,6 @@ var _ = Describe("Cluster Service Client", func() {
 		})
 	})
 
-	It("reads every page of values for the requested node label", func() {
-		const key = "nvidia.com/gpu.product"
-		values := make([]string, int(maxPageSize)+1)
-		for i := range values {
-			values[i] = fmt.Sprintf("model-%04d", i)
-		}
-		serve("/api/v1/clusters/"+clusterUuid+"/nodes/labels/values", func(offset, limit int32) any {
-			start, end := pageBounds(offset, limit, len(values))
-			return values[start:end]
-		})
-
-		got, err := clusterService.GetNodeLabelValues(context.Background(), clusterUuid, key)
-		Expect(err).NotTo(HaveOccurred())
-		Expect(got).To(Equal(values))
-		Expect(requestedQuery).To(HaveLen(2))
-		for _, query := range requestedQuery {
-			Expect(query.Get("key")).To(Equal(key))
-		}
-	})
-
 	Context("GetNodepoolList", func() {
 		It("collects every page of node pools", func() {
 			const totalNodepools = int(maxPageSize) + 2

@@ -8,7 +8,6 @@ package clients
 import (
 	"context"
 	"fmt"
-	"io/fs"
 	"net/http"
 
 	openapi "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/client/generated"
@@ -104,24 +103,6 @@ func (cs *ClusterService) GetNodepoolMinimalList(ctx context.Context, filters []
 	}
 
 	return &openapi.GetNodepoolsMinimal200Response{Nodepools: nodepools}, nil
-}
-
-func (cs *ClusterService) GetNodeLabelValues(ctx context.Context, clusterID, key string) ([]string, error) {
-	return fetchAllPages(func(offset int32) ([]string, error) {
-		values, response, err := cs.apiClient.NodesAPI.GetNodeLabelValues(ctx, clusterID).
-			Key(key).
-			Offset(offset).
-			Limit(maxPageSize).
-			Execute()
-		closeResponseBody(response)
-		if response != nil && response.StatusCode == http.StatusForbidden {
-			return nil, fmt.Errorf("read node label values: %w", fs.ErrPermission)
-		}
-		if err != nil {
-			return nil, clierrors.HandleResponseError(response, err)
-		}
-		return values, nil
-	})
 }
 
 func (cs *ClusterService) GetNodeList(ctx context.Context, clusterUuid string, offset, limit int32) (*openapi.Nodes, error) {
