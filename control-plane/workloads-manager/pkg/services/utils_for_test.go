@@ -21,6 +21,7 @@ import (
 	authorization_api "github.com/dsx-ai-factory/run-ai/control-plane/authorization/pkg/client/generated"
 	authorization_client "github.com/dsx-ai-factory/run-ai/control-plane/authorization/pkg/client/helpers"
 	clusterApi "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/client/generated"
+	workloadsApi "github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/client/generated"
 
 	"github.com/dsx-ai-factory/run-ai/runai-application-packages/convutils"
 	"github.com/dsx-ai-factory/run-ai/runai-application-packages/testutils"
@@ -31,6 +32,7 @@ import (
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/common/cluster-capabilities/checker"
 
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-manager/internal/generated/pkg/api"
+	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-manager/pkg/clients/workloads"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-manager/pkg/config"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-manager/pkg/database/models"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-manager/pkg/middleware"
@@ -135,6 +137,15 @@ func createWorkloadForTest(router chi.Router, randoms *testutils.RandomValues, r
 	Expect(result.Metadata.DeletedAt).To(BeNil())
 
 	return id, &result
+}
+
+// waitForCreationNotification waits until the workloads service mock is notified about the creation of the workload.
+// The notification is sent in the background after the workload is created, so it can arrive after the response.
+func waitForCreationNotification(workloadsMock *workloads.SimpleMock, id string) {
+	Eventually(func() *workloadsApi.Error {
+		_, err := workloadsMock.GetWorkload(context.Background(), id)
+		return err
+	}, "2s", "10ms").Should(BeNil(), "the workloads service was not notified about the creation of workload %s", id)
 }
 
 func tryToCreateInternalWorkloadForTest(router chi.Router, randoms *testutils.RandomValues, request *api.WorkloadV2CreateRequest) *httptest.ResponseRecorder {
