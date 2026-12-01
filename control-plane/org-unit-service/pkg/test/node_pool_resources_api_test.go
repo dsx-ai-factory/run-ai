@@ -619,7 +619,12 @@ var _ = Describe("Project and Department nodepool resources API tests", Ordered,
 				if row.Rank != rank {
 					continue
 				}
-				deserved := ptr.Deref(row.Resources.Gpu.Deserved, -1)
+				if row.Resources.Gpu.Deserved == nil {
+					unlimited = true
+					wantWeights += models.AgentDefaultOverQuotaWeight
+					continue
+				}
+				deserved := *row.Resources.Gpu.Deserved
 				unlimited = unlimited || deserved < 0
 				wantDeserved += math.Max(0, deserved)
 				switch {
