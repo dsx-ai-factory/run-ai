@@ -42,6 +42,7 @@
             class="locked-field"
             :class="field.size"
             :tooltip-text="NODE_POOL_IMMUTABLE_TOOLTIP"
+            follow-pointer
           >
             <q-input
               :label="field.label"

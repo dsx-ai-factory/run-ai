@@ -55,7 +55,7 @@
           size="sm"
           icon="ph-bold ph-arrow-counter-clockwise"
           label="Reset"
-          :disable="readonly || loading || !canDiscard"
+          :disable="readonly || loading"
           @click="emit('discard')" />
         <q-btn
           v-if="canView"
@@ -393,7 +393,6 @@ const props = withDefaults(
     readonly: boolean;
     canView?: boolean;
     settingsOpen?: boolean;
-    canDiscard?: boolean;
     totalsComplete?: boolean;
     rawWeightsAvailable?: boolean;
     canEditDepartment?: (id: string) => boolean;
@@ -546,10 +545,10 @@ const headerTooltips = computed<Record<string, string>>(() => ({
     "These GPUs are guaranteed to the department and allocated before any sharing whenever its workloads request them. Cluster conditions such as fragmentation can occasionally prevent the full quota from being allocated. Across all departments, quota cannot exceed the node pool capacity.",
   department:
     "The highest rank receives over-quota capacity first. Unused capacity flows down to the next rank, where it is distributed proportionally by weight within the rank. Select departments to move them to another rank.",
-  weight: automatic.value
-    ? "Automatic weight is derived from the department’s Guaranteed GPU quota. Zero-quota departments receive a small minimum weight. Custom weights can be set in Advanced settings."
-    : ranked.value
-      ? "The weight determines each department’s proportional share of the over-quota resources within its rank. Unused capacity flows down to the next rank, where it is distributed by weight."
+  weight: ranked.value
+    ? "The weight determines each department’s proportional share of the over-quota resources within its rank. Unused capacity flows down to the next rank, where it is distributed by weight."
+    : automatic.value
+      ? "Automatic weight is derived from the department’s Guaranteed GPU quota. Zero-quota departments receive a small minimum weight. Custom weights can be set in Advanced settings."
       : "The weight determines each department’s proportional share of the resources.",
   limit:
     props.draft.mode === ESchedulingMode.Guaranteed

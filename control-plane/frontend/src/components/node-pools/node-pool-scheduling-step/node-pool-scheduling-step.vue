@@ -113,11 +113,6 @@
               </div>
             </div>
             <div class="department-scheduling-body">
-              <q-banner v-if="loadError" class="text-negative q-ma-md" role="alert"
-                >{{ loadError
-                }}<template #action
-                  ><runai-btn aid="retry-departments" flat label="Retry" @click="emit('refresh')" /></template
-              ></q-banner>
               <div class="scheduling-content">
                 <node-pool-department-table
                   :pool-id="pool.id"
@@ -132,7 +127,6 @@
                   :readonly="saving || discarding || departmentsReadOnly"
                   :can-view="canViewDepartments"
                   :settings-open="showSettings"
-                  :can-discard="hasChanges"
                   :totals-complete="totalsComplete"
                   :raw-weights-available="pool.schedulingCapabilities?.adjustableWeights === true"
                   :can-edit-department="canEditDepartment"
@@ -239,12 +233,14 @@ import {
 } from "@/models/node-pool.model";
 
 import { computed, onBeforeUnmount, ref, watch } from "vue";
+import { useQuasar } from "quasar";
 import { buildSchedulingSave } from "@/utils/node-pool-scheduling.util/node-pool-scheduling-save.util";
 import {
   switchingToCustomWeights,
   useNodePoolSchedulingSave,
 } from "@/composables/node-pool/use-node-pool-scheduling-save.composable";
 import { isEqual } from "@/utils/common.util";
+import { alertUtil } from "@/utils/alert.util";
 import { extractErrorMessages } from "@/utils/error-alert.util";
 import { schedulingDurationToFields } from "@/utils/node-pool-scheduling.util/scheduling-duration.util";
 import NotificationAlertBar from "@/components/common/notification-alert-bar/notification-alert-bar.vue";
@@ -320,6 +316,21 @@ const emit = defineEmits<{
   search: [string];
   "filter-rank": [string | undefined];
 }>();
+const $q = useQuasar();
+watch(
+  () => !!props.loadError,
+  (hasError, _, onCleanup) => {
+    if (!hasError) return;
+    const notification = alertUtil.getError("Failed to load scheduling settings");
+    const dismiss = $q.notify({
+      ...notification,
+      timeout: 0,
+      actions: [{ label: "Retry", color: "white", handler: () => emit("refresh") }, ...(notification.actions ?? [])],
+    });
+    onCleanup(dismiss);
+  },
+  { immediate: true },
+);
 const showSettings = ref(false);
 const showNewDepartment = ref(false);
 const modeExplanations: Record<string, string> = {

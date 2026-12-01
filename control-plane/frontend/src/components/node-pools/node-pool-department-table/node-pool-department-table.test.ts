@@ -126,6 +126,31 @@ function renderSimulation(capacity?: number) {
   });
 }
 
+it("explains how weight within rank allocates unused GPUs when automatic weights are enabled", () => {
+  const wrapper = mount(Table, {
+    props: {
+      rows,
+      draft: { ...draft, mode: ESchedulingMode.Guaranteed, automaticWeights: true },
+      aggregates: {},
+      ranks: ["MediumLow"],
+      readonly: false,
+      loading: false,
+    },
+    global: {
+      plugins: [Quasar, createTestingPinia({ createSpy: vi.fn })],
+      directives: { "click-outside": {}, permission: {} },
+      stubs: { QTooltip: { template: "<div><slot /></div>" } },
+    },
+  });
+  try {
+    const weightHeader = wrapper.get("th.column-weight");
+    expect(weightHeader.text()).toContain("proportional share of the over-quota resources within its rank");
+    expect(weightHeader.text()).toContain("Unused capacity flows down to the next rank");
+  } finally {
+    wrapper.unmount();
+  }
+});
+
 describe("simulation capacity", () => {
   const hint = "Simulation needs the node pool’s GPU capacity.";
   let wrapper: ReturnType<typeof renderSimulation>;

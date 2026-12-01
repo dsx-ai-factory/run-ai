@@ -12,6 +12,7 @@ import NodePoolEdit from "../node-pool-edit/node-pool-edit.vue";
 import { NodePoolSchedulingStep as Step } from "@/components/node-pools/node-pool-scheduling-step";
 import { clusterService } from "@/services/control-plane/cluster.service/cluster.service";
 import { orgUnitService } from "@/services/control-plane/org-unit.service/org-unit.service";
+import { permissionService } from "@/services/authorization/permission.service/permission.service";
 import { nodePoolUtil } from "@/utils/node-pool.util/node-pool.util";
 const { createNodePoolDraft } = nodePoolUtil;
 import { NodePoolDepartmentTable as Table } from "@/components/node-pools/node-pool-department-table";
@@ -89,7 +90,11 @@ describe("scheduling route", () => {
       await flushPromises();
       const reset = wrapper.get('[aid="reset-scheduling"]');
       expect(reset.text()).toBe("Reset");
-      expect(reset.attributes("disabled")).toBeDefined();
+      expect(reset.attributes("disabled")).toBeUndefined();
+      await reset.trigger("click");
+      await flushPromises();
+      expect(wrapper.get('[aid="mode-proportional"]').attributes("aria-checked")).toBe("true");
+      expect(clusterService.getNodepool).toHaveBeenCalledTimes(1);
       await wrapper.get('[aid="advanced-settings"]').trigger("click");
       const table = wrapper.get(".department-table-content").element;
       table.scrollTop = 120;
@@ -108,7 +113,7 @@ describe("scheduling route", () => {
       expect(wrapper.get(".department-table-content").element).toBe(table);
       expect(table.scrollTop).toBe(120);
       expect(wrapper.get('[aid="advanced-settings"]').attributes("aria-expanded")).toBe("true");
-      expect(reset.attributes("disabled")).toBeDefined();
+      expect(reset.attributes("disabled")).toBeUndefined();
       expect(clusterService.getNodepool).toHaveBeenCalledTimes(1);
       expect(wrapper.get('[aid="mode-proportional"]').attributes("aria-checked")).toBe("true");
       expect(clusterService.patchNodepool).not.toHaveBeenCalled();
@@ -161,7 +166,7 @@ describe("scheduling route", () => {
       vi.mocked(clusterService.getNodepool).mockRejectedValueOnce(new Error("Connection interrupted"));
       await reset.trigger("click");
       await flushPromises();
-      expect(wrapper.text()).toContain("Connection interrupted");
+      expect(document.querySelector(".q-notification__message")?.textContent).toBe("Failed to load scheduling settings");
       expect(table.props("draft").departments.b.weight).toBe(6);
       expect(reset.attributes("disabled")).toBeUndefined();
       await reset.trigger("click");
@@ -170,7 +175,7 @@ describe("scheduling route", () => {
       expect(table.props("settingsOpen")).toBe(true);
       expect(table.props("draft").departments).toEqual({});
       expect(table.props("rows").map((r) => r.resources.gpu?.overQuotaWeight)).toEqual([8, 2]);
-      expect(reset.attributes("disabled")).toBeDefined();
+      expect(reset.attributes("disabled")).toBeUndefined();
       expect(clusterService.patchNodepool).toHaveBeenCalledTimes(1);
       expect(orgUnitService.batchPatchDepartmentNodePoolResources).toHaveBeenCalledTimes(1);
       expect(await requestToLeave()).toBe(true);
@@ -328,6 +333,41 @@ describe("scheduling route", () => {
     expect(wrapper.findComponent(Step).props("pool").id).toBe("one");
     wrapper.unmount();
   });
+
+  it.each(["node pool lookup", "permission evaluation"])(
+    "offers Retry in a notification when scheduling fails with a %s error",
+    async (failure) => {
+      const message =
+        failure === "node pool lookup" ? "Failed to retrieve node pools" : "Failed to evaluate subject test@example.com";
+      vi.mocked(clusterService.getNodepool).mockResolvedValue(pool);
+      const request =
+        failure === "node pool lookup"
+          ? orgUnitService.getDepartmentNodePoolResources
+          : permissionService.getPermittedScopesForAction;
+      vi.mocked(request).mockRejectedValueOnce(new Error(message));
+      const { wrapper } = await render(true, "editor");
+      try {
+        await flushPromises();
+        const notification = document.querySelector(".q-notification");
+        expect(notification?.querySelector(".q-notification__message")?.textContent).toBe(
+          "Failed to load scheduling settings",
+        );
+        expect(notification?.textContent).not.toContain(message);
+        expect(wrapper.find('[role="alert"]').exists()).toBe(false);
+        expect(wrapper.get('[aid="reset-scheduling"]').attributes("disabled")).toBeUndefined();
+        const retry = Array.from(notification?.querySelectorAll("button") ?? []).find(
+          (button) => button.textContent?.trim() === "Retry",
+        );
+        expect(retry).toBeDefined();
+        retry?.click();
+        await flushPromises();
+        await vi.waitFor(() => expect(document.querySelector(".q-notification__message")).toBeNull());
+        expect(wrapper.text()).toContain("No departments yet");
+      } finally {
+        wrapper.unmount();
+      }
+    },
+  );
 
   it.each([new ForbiddenError(), new NotFoundError()])(
     "removes the saved editor when refreshing the same pool returns $statusCode",
