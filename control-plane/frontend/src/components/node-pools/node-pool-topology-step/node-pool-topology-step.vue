@@ -36,6 +36,7 @@
               :network-topology-name="selectedTopologyName"
               :disable="busy || !canSave || !canReadTopologies"
               :can-create="canCreateTopology && canSave"
+              notify-load-error
               @select="draft.networkTopologyId = $event"
               @loaded="topologies = $event"
               @creating="topologyCreating = $event"

@@ -76,6 +76,14 @@ export function useNodePoolWizardData(poolId: Ref<string>, options: IWizardDataO
     }
   }
 
+  async function retryResources() {
+    const snapshot = pool.value;
+    if (!snapshot || disposed || loading.value || !telemetryError.value) return;
+    clearTimeout(retry);
+    telemetryError.value = "";
+    await refreshCapacity(snapshot, version, true);
+  }
+
   watch(poolId, refresh, { immediate: true, flush: "sync" });
   if (getCurrentScope())
     onScopeDispose(() => {
@@ -83,5 +91,5 @@ export function useNodePoolWizardData(poolId: Ref<string>, options: IWizardDataO
       version++;
       clearTimeout(retry);
     });
-  return { pool, resources, loading, loadError, telemetryError, refresh };
+  return { pool, resources, loading, loadError, telemetryError, refresh, retryResources };
 }

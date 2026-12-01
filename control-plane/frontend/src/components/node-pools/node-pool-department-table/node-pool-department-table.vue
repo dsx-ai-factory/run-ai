@@ -317,10 +317,6 @@
             </div></template
           >
         </q-table>
-        <div v-if="simulation && simulationMessage" class="simulation-notice" role="alert">
-          <span>{{ simulationMessage }}</span>
-          <runai-btn v-if="canRetrySimulation" flat label="Retry" aid="retry-simulation" @click="retrySimulation" />
-        </div>
       </div>
     </div>
     <move-to-rank-modal
@@ -349,6 +345,7 @@ import { RunaiActionButton } from "@/components/common/runai-page-actions/runai-
 import type { IFilterBy } from "@/models/filter.model";
 import { matchesSchedulingFilters } from "@/components/node-pools/scheduling-filters/scheduling-filters.util";
 import { useNodePoolSimulation } from "@/composables/node-pool/use-node-pool-simulation.composable";
+import { useNodePoolErrorNotification } from "@/composables/node-pool/use-node-pool-error-notification.composable";
 import { defaultSimulationDemand } from "@/utils/node-pool-scheduling.util/node-pool-simulation.util";
 import { integerSimulationValues } from "@/utils/node-pool-scheduling.util/node-pool-simulation-display.util";
 import { formatUtil } from "@/utils/format.util/format.util";
@@ -715,6 +712,10 @@ const {
   retry: retrySimulation,
   canRetry: canRetrySimulation,
 } = useNodePoolSimulation(scenario);
+useNodePoolErrorNotification(() => (simulation.value ? simulationMessage.value : undefined), {
+  retry: retrySimulation,
+  canRetry: () => canRetrySimulation.value,
+});
 // A newly lowered maximum can take effect while the next simulation is pending.
 const simulationResults = computed(() => {
   if (!serverResults.value) return;
@@ -1271,11 +1272,6 @@ async function quotaContext(row: IDepartmentSchedulingEdit) {
 }
 .scheduling-table :deep(.q-table__bottom:has(.scheduling-empty)) {
   padding: 0;
-}
-.simulation-notice {
-  color: var(--b-text-sub);
-  padding: 8px 16px;
-  font-size: 12px;
 }
 .quota-warning {
   border-radius: 0;

@@ -5,7 +5,7 @@
 import { ENodePoolSchedulingMode as ESchedulingMode } from "@/models/node-pool.model";
 import { mount, flushPromises } from "@vue/test-utils";
 import { describe, expect, it, vi } from "vitest";
-import { QInput, QOptionGroup, Quasar } from "quasar";
+import { Notify, QInput, QOptionGroup, Quasar, type QNotifyCreateOptions } from "quasar";
 import { RunaiToggle } from "@/components/common/runai-toggle/index";
 import { RunaiBaseDialog } from "@/components/common/runai-base-dialog/index";
 import Settings from "@/components/node-pools/node-pool-scheduling-settings/node-pool-scheduling-settings.vue";
@@ -109,21 +109,33 @@ describe("scheduling settings draft interactions", () => {
     const loadHasGpuLimits = vi.fn().mockRejectedValueOnce(new Error("Unavailable")).mockResolvedValueOnce(false);
     const wrapper = mount(Settings, {
       props: { draft, savedMaxAllocation: true, canResetResources: true, loadHasGpuLimits },
-      global: { plugins: [Quasar] },
+      global: { plugins: [[Quasar, { plugins: { Notify } }]] },
     });
-    const toggle = wrapper.findAllComponents(RunaiToggle).find((item) => item.props("aid") === "max-allocation-toggle");
-    if (!toggle) throw new Error("Maximum allocation toggle is missing");
-    toggle.vm.$emit("update:model-value", false);
-    await flushPromises();
-    expect(wrapper.emitted("patch")).toBeUndefined();
-    expect(wrapper.findComponent(RunaiBaseDialog).exists()).toBe(false);
-    expect(wrapper.get('[role="alert"]').text()).toContain("Unavailable");
-    expect(toggle.props("disable")).toBe(false);
-    toggle.vm.$emit("update:model-value", false);
-    await flushPromises();
-    expect(wrapper.emitted("patch")).toEqual([[{ maxAllocation: false }]]);
-    expect(wrapper.find('[role="alert"]').exists()).toBe(false);
-    wrapper.unmount();
+    const dismiss = vi.fn();
+    const notify = vi.spyOn(wrapper.vm.$q, "notify").mockReturnValue(dismiss);
+    try {
+      const toggle = wrapper
+        .findAllComponents(RunaiToggle)
+        .find((item) => item.props("aid") === "max-allocation-toggle");
+      if (!toggle) throw new Error("Maximum allocation toggle is missing");
+      toggle.vm.$emit("update:model-value", false);
+      await flushPromises();
+      expect(wrapper.emitted("patch")).toBeUndefined();
+      expect(wrapper.findComponent(RunaiBaseDialog).exists()).toBe(false);
+      expect(wrapper.find('[role="alert"]').exists()).toBe(false);
+      expect(toggle.props("disable")).toBe(false);
+      expect(notify).toHaveBeenCalledWith(
+        expect.objectContaining({ type: "negative", message: "Couldn’t check GPU allocation limits." }),
+      );
+      const notification = notify.mock.calls[0][0] as QNotifyCreateOptions;
+      notification.actions?.find((action) => action.label === "Retry")?.handler?.();
+      await flushPromises();
+      expect(loadHasGpuLimits).toHaveBeenCalledTimes(2);
+      expect(wrapper.emitted("patch")).toEqual([[{ maxAllocation: false }]]);
+    } finally {
+      wrapper.unmount();
+      notify.mockRestore();
+    }
   });
 
   it("ignores an old limit check after the user switches modes", async () => {

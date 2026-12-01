@@ -6,7 +6,7 @@ import { ENodePoolSchedulingMode as ESchedulingMode } from "@/models/node-pool.m
 import { flushPromises, mount } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createTestingPinia } from "@pinia/testing";
-import { QCheckbox, QToggle, QResizeObserver, Quasar } from "quasar";
+import { Notify, QCheckbox, QToggle, QResizeObserver, Quasar } from "quasar";
 import type { SchedulingDraft } from "@/models/node-pool-scheduling.model";
 import type { DepartmentNodePoolResources } from "@/swagger-models/org-unit-service-client/index";
 import { SchedulingMoveToRankDialog as MoveToRankModal } from "@/components/node-pools/scheduling-move-to-rank-dialog";
@@ -120,7 +120,7 @@ function renderSimulation(capacity?: number) {
       loading: false,
     },
     global: {
-      plugins: [Quasar, createTestingPinia({ createSpy: vi.fn })],
+      plugins: [[Quasar, { plugins: { Notify } }], createTestingPinia({ createSpy: vi.fn })],
       directives: { "click-outside": {}, permission: {} },
     },
   });
@@ -347,8 +347,23 @@ describe("simulation capacity", () => {
     await wrapper.setProps({ searchTerm: "no match" });
     expect(toggle.attributes("aria-disabled")).toBe("true");
     expect(toggle.attributes("aria-checked")).toBe("false");
-    expect(wrapper.find(".simulation-notice").exists()).toBe(false);
+    expect(document.querySelector(".q-notification")).toBeNull();
     await vi.advanceTimersByTimeAsync(500);
+    expect(simulateNodePool).not.toHaveBeenCalled();
+  });
+
+  it("shows local input guidance without Retry or a simulation request", async () => {
+    wrapper = renderSimulation(40);
+    await wrapper.setProps({ draft: { ...draft, departments: { a: { id: "a", weight: -1 } } } });
+    await wrapper.get('[role="switch"]').trigger("click");
+    await vi.advanceTimersByTimeAsync(300);
+
+    const notification = document.querySelector('.q-notification[role="alert"]');
+    expect(notification?.querySelector(".q-notification__message")?.textContent).toBe(
+      "Weight must be a whole number from 0 to 20.",
+    );
+    expect(notification?.textContent).not.toContain("Retry");
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false);
     expect(simulateNodePool).not.toHaveBeenCalled();
   });
 
@@ -1128,7 +1143,7 @@ describe("scheduling department table", () => {
     expect(wrapper.get('[aid="advanced-settings"]').text()).toBe("Show settings");
     wrapper.unmount();
   });
-  it("renders the server’s default demand and preserves drafts on errors", async () => {
+  it("renders the server’s default demand and retries a failure from its notification", async () => {
     vi.useFakeTimers();
     const transport = vi.mocked(simulateNodePool).mockResolvedValue({
       orgUnits: [
@@ -1146,7 +1161,7 @@ describe("scheduling department table", () => {
     const wrapper = mount(Table, {
       props: { poolId: "17", rows, draft, capacity: 160, aggregates: {}, ranks: [], readonly: true, loading: false },
       global: {
-        plugins: [Quasar, createTestingPinia({ createSpy: vi.fn })],
+        plugins: [[Quasar, { plugins: { Notify } }], createTestingPinia({ createSpy: vi.fn })],
         directives: { "click-outside": {}, permission: {} },
       },
     });
@@ -1165,13 +1180,27 @@ describe("scheduling department table", () => {
     expect(wrapper.text()).not.toContain("Previous results shown");
     expect(wrapper.text()).not.toContain("Calculating simulation");
     expect(wrapper.text()).not.toContain("Simulation results are not available yet");
-    transport.mockRejectedValue({ response: { status: 501 } });
+    transport.mockRejectedValueOnce({ response: { status: 501 } });
     await wrapper.setProps({ draft: { ...draft, departments: { a: { id: "a", weight: 8 } } } });
     await vi.advanceTimersByTimeAsync(300);
     expect(wrapper.find(".allocated").exists()).toBe(false);
-    expect(wrapper.get(".simulation-notice").text()).toContain("Simulation failed.");
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false);
+    const notification = document.querySelector('.q-notification[role="alert"]');
+    expect(notification?.querySelector(".q-notification__message")?.textContent).toBe("Simulation failed.");
+    const retry = Array.from(notification?.querySelectorAll("button") ?? []).find(
+      (button) => button.textContent?.trim() === "Retry",
+    );
+    expect(retry).toBeDefined();
     expect(wrapper.text()).not.toContain("Your changes are preserved");
     expect(wrapper.props("draft").departments.a.weight).toBe(8);
+    const request = transport.mock.lastCall?.[1];
+    const attempts = transport.mock.calls.length;
+    retry?.click();
+    await vi.advanceTimersByTimeAsync(500);
+    expect(transport).toHaveBeenCalledTimes(attempts + 1);
+    expect(transport.mock.lastCall?.[1]).toEqual(request);
+    expect(wrapper.get(".allocated").text()).toBe("12");
+    expect(document.querySelector(".q-notification__message")).toBeNull();
     wrapper.unmount();
     vi.useRealTimers();
   });

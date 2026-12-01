@@ -94,22 +94,17 @@ export function useNodePoolSimulation(source: Ref<ISimulationScenario | undefine
         if (current !== revision) return;
         results.value = undefined;
         lastResultByMode.delete(mode);
-        const failure = (error ?? {}) as {
+        const { statusCode, response } = (error ?? {}) as {
           statusCode?: number;
-          message?: string;
-          response?: { status?: number; data?: { message?: unknown } };
+          response?: { status?: number };
         };
-        const response = failure.response;
-        const code = failure.statusCode ?? response?.status;
-        const serverMessage = failure.statusCode ? failure.message : response?.data?.message;
+        const code = statusCode ?? response?.status;
         const unavailable = code === 404;
         status.value = unavailable ? ESimulationStatus.Unavailable : ESimulationStatus.Error;
         canRetry.value = code !== 400 && code !== 403;
         message.value =
           code === 400
-            ? typeof serverMessage === "string" && serverMessage.trim()
-              ? serverMessage
-              : "Simulation inputs are invalid."
+            ? "Simulation inputs are invalid."
             : code === 403
               ? "You’re missing permissions to simulate GPU allocation."
               : unavailable

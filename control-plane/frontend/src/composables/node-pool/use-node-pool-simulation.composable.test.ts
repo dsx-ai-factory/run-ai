@@ -182,11 +182,11 @@ describe("simulation contract", () => {
   it.each([
     {
       code: 400,
-      server: "Maximum allocation must be at least guaranteed GPUs.",
-      text: /Maximum allocation must be at least guaranteed GPUs/,
+      server: "Internal validation details",
+      text: /Simulation inputs are invalid/,
     },
     { code: 403, server: "internal authorization detail", text: /permission/i },
-  ])("shows actionable HTTP $code feedback without suggesting an identical retry", async ({ code, server, text }) => {
+  ])("uses safe HTTP $code feedback without suggesting an identical retry", async ({ code, server, text }) => {
     vi.useFakeTimers();
     const source = ref(scenario());
     const before = JSON.stringify(source.value);
@@ -200,13 +200,14 @@ describe("simulation contract", () => {
     if (!state) throw new Error("Simulation test scope is inactive.");
     await vi.advanceTimersByTimeAsync(300);
     expect(state.message.value).toMatch(text);
+    expect(state.message.value).not.toContain(server);
     expect(state.canRetry.value).toBe(false);
     expect(state.message.value).not.toContain("Try again");
     expect(JSON.stringify(source.value)).toBe(before);
     scope.stop();
   });
   it.each([new BadRequestError("Limit below quota"), new ForbiddenError()])(
-    "retains normalized service error feedback for $statusCode",
+    "uses safe feedback for a normalized $statusCode error",
     async (error) => {
       vi.useFakeTimers();
       const scope = effectScope();
@@ -214,7 +215,7 @@ describe("simulation contract", () => {
       if (!state) throw new Error("Missing scope");
       await vi.advanceTimersByTimeAsync(300);
       expect(state.canRetry.value).toBe(false);
-      expect(state.message.value).toMatch(error.statusCode === 400 ? /Limit below quota/ : /permission/i);
+      expect(state.message.value).toMatch(error.statusCode === 400 ? /Simulation inputs are invalid/ : /permission/i);
       scope.stop();
     },
   );
@@ -465,6 +466,7 @@ describe("simulation contract", () => {
     expect(state.results.value).toBeUndefined();
     expect(state.status.value).toBe(code === 404 ? "unavailable" : "error");
     expect(state.message.value).toBe(message);
+    expect(state.canRetry.value).toBe(code !== 400 && code !== 403);
     state.retry();
     await vi.advanceTimersByTimeAsync(300);
     expect(state.status.value).toBe("ready");

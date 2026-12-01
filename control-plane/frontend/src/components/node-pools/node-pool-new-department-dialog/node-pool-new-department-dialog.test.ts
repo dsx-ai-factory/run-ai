@@ -3,12 +3,13 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 import { mount, flushPromises, type VueWrapper } from "@vue/test-utils";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { createPinia } from "pinia";
-import { Quasar, Notify, QSelect } from "quasar";
+import { Quasar, Notify, QSelect, type QNotifyCreateOptions } from "quasar";
 import Dialog from "@/components/node-pools/node-pool-new-department-dialog/node-pool-new-department-dialog.vue";
 import { SchedulingDepartmentNameFields } from "@/components/node-pools/scheduling-department-name-fields";
 import { orgUnitService } from "@/services/control-plane/org-unit.service/org-unit.service";
+import { InternalServerError } from "@/models/http-response.model";
 vi.mock("@/services/control-plane/org-unit.service/org-unit.service", () => ({
   orgUnitService: {
     isDepartmentNameUnique: vi.fn().mockResolvedValue(true),
@@ -16,13 +17,14 @@ vi.mock("@/services/control-plane/org-unit.service/org-unit.service", () => ({
   },
 }));
 vi.mock("@/stores/permissions.store/index", () => ({ usePermissionStore: () => ({ hasPermission: () => true }) }));
+const loadRoles = vi.hoisted(() => vi.fn());
 vi.mock("@/composables/node-pool/use-access-rule-roles.composable", async () => {
   const { ref } = await import("vue");
   return {
     useAccessRuleRoles: () => ({
       roleOptions: ref([{ label: "Department administrator", value: 7 }]),
       canAssignRoles: ref(true),
-      loadRoles: vi.fn(),
+      loadRoles,
       validateRole: (role: unknown) => !!role,
       loading: ref(false),
     }),
@@ -44,6 +46,7 @@ vi.mock("@/services/control-plane/user.service/user.service", () => ({
 }));
 let wrapper: VueWrapper;
 beforeEach(() => {
+  loadRoles.mockReset().mockResolvedValue(undefined);
   vi.mocked(orgUnitService.isDepartmentNameUnique).mockReset().mockResolvedValue(true);
   vi.mocked(orgUnitService.createDepartment)
     .mockReset()
@@ -82,12 +85,55 @@ describe("new department creation", () => {
     expect(orgUnitService.createDepartment).not.toHaveBeenCalled();
     expect(wrapper.emitted("close")).toBeUndefined();
   });
+  it("uses safe copy when department name validation fails", async () => {
+    vi.mocked(orgUnitService.isDepartmentNameUnique).mockRejectedValue(
+      new InternalServerError("Database lookup failed"),
+    );
+    const name = await render();
+    const notify = vi.spyOn(wrapper.vm.$q, "notify").mockImplementation(() => () => {});
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    onTestFinished(() => {
+      notify.mockRestore();
+      log.mockRestore();
+    });
+    await name.setValue("department-preview");
+    await vi.waitFor(() => expect(notify).toHaveBeenCalled());
+    expect(notify).toHaveBeenCalledWith(
+      expect.objectContaining({ type: "negative", message: "Failed to validate department name" }),
+    );
+    expect(orgUnitService.createDepartment).not.toHaveBeenCalled();
+  });
   it("defaults the administrator row to the eligible API-backed department administrator role", async () => {
     await render();
     (document.querySelector('[aid="add-department-administrator"]') as HTMLButtonElement).click();
     await flushPromises();
     const role = wrapper.findAllComponents(RunaiSelect).find((select) => select.props("label") === "Role");
     expect(role?.props("modelValue")).toEqual({ label: "Department administrator", value: 7 });
+  });
+  it("puts the role-loading retry inside the dialog and keeps the notification dismissible", async () => {
+    loadRoles.mockRejectedValueOnce(new Error("Role service unavailable"));
+    await render();
+    const notify = vi.spyOn(wrapper.vm.$q, "notify").mockImplementation(() => () => {});
+    onTestFinished(() => notify.mockRestore());
+    (document.querySelector('[aid="add-department-administrator"]') as HTMLButtonElement).click();
+    await flushPromises();
+
+    const role = wrapper.findAllComponents(RunaiSelect).find((select) => select.props("label") === "Role");
+    expect(role?.props("disable")).toBe(true);
+    expect(document.querySelector(".new-department-form")?.textContent).not.toContain("Could not load roles");
+    expect(notify).toHaveBeenCalledWith(expect.objectContaining({ type: "negative", message: "Couldn’t load roles." }));
+    const notification = notify.mock.calls[0][0] as QNotifyCreateOptions;
+    const retry = document.querySelector<HTMLButtonElement>('.scheduling-new-department [aid="retry-department-roles"]');
+    expect(retry?.textContent).toContain("Retry loading roles");
+    expect(notification.actions?.some((action) => action.label === "Retry")).toBeFalsy();
+    retry?.focus();
+    expect(document.activeElement).toBe(retry);
+    retry?.click();
+    await flushPromises();
+
+    expect(loadRoles).toHaveBeenCalledTimes(2);
+    expect(role?.props("disable")).toBe(false);
+    expect(document.querySelector('[aid="create-department"]')).toBe(retry);
   });
   it("creates a real department and emits it for table refresh", async () => {
     const name = await render();
@@ -108,6 +154,7 @@ describe("new department creation", () => {
     vi.mocked(orgUnitService.createDepartment).mockRejectedValueOnce(new Error("Creation failed"));
     const name = await render();
     const notify = vi.spyOn(wrapper.vm.$q, "notify").mockImplementation(() => () => {});
+    onTestFinished(() => notify.mockRestore());
     await name.setValue("department-preview");
     await new Promise((resolve) => setTimeout(resolve, 350));
     (document.querySelector('[aid="create-department"]') as HTMLButtonElement).click();
@@ -133,6 +180,8 @@ describe("new department creation", () => {
         }),
     );
     const name = await render();
+    const notify = vi.spyOn(wrapper.vm.$q, "notify").mockImplementation(() => () => {});
+    onTestFinished(() => notify.mockRestore());
     await name.setValue("department-preview");
     await new Promise((resolve) => setTimeout(resolve, 350));
     (document.querySelector('[aid="add-department-administrator"]') as HTMLButtonElement).click();
@@ -159,9 +208,19 @@ describe("new department creation", () => {
     finishCreation();
     await flushPromises();
     expect(wrapper.emitted("close")).toBeUndefined();
-    expect(document.querySelector(".department-save-error")?.textContent).toContain("Department created");
+    const submit = document.querySelector<HTMLButtonElement>('[aid="create-department"]');
+    expect(submit?.textContent).toContain("Retry role assignments");
+    expect(document.querySelector(".department-save-error")).toBeNull();
+    expect(notify).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: "negative",
+        message: "Department created. Role assignments are incomplete.",
+      }),
+    );
+    const notification = notify.mock.calls[0][0] as QNotifyCreateOptions;
+    expect(notification.actions?.some((action) => action.label === "Retry")).toBeFalsy();
     expect(assignmentControls.every((select) => select.props("disable"))).toBe(true);
-    (document.querySelector('[aid="create-department"]') as HTMLButtonElement).click();
+    submit?.click();
     await flushPromises();
     expect(orgUnitService.createDepartment).toHaveBeenCalledTimes(1);
     expect(accessRuleService.createAccessRule).toHaveBeenCalledTimes(3);

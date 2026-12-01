@@ -25,7 +25,7 @@ vi.mock("@/services/control-plane/cluster.service/cluster.service", () => ({
 
 describe("shared node pool new/edit entry", () => {
   it.each(["identity", "scheduling", "topology"])(
-    "shows a retry screen at the direct %s URL for a deleted pool",
+    "offers Retry in a notification at the direct %s URL for an inaccessible pool",
     async (step) => {
       const poolId = "deleted-pool";
       const forbidden = new ForbiddenError();
@@ -42,22 +42,40 @@ describe("shared node pool new/edit entry", () => {
       });
       await router.isReady();
       const wrapper = mount(NodePoolApp, {
-        global: { plugins: [Quasar, createTestingPinia({ createSpy: vi.fn }), router] },
+        global: { plugins: [[Quasar, { plugins: { Notify } }], createTestingPinia({ createSpy: vi.fn }), router] },
       });
       try {
-        const retry = `[aid="retry-${step}-pool"]`;
+        const notifications = () =>
+          Array.from(document.querySelectorAll<HTMLElement>(".q-notification")).filter(
+            (notification) => !notification.classList.contains("q-notification--bottom-leave-active"),
+          );
         const save = `[aid="${step}-save-close"]`;
-        await vi.waitFor(() => expect(wrapper.get('[role="alert"]').text()).toContain(forbidden.message), {
-          timeout: 5000,
-        });
+        await vi.waitFor(
+          () =>
+            expect(notifications().at(-1)?.querySelector(".q-notification__message")?.textContent).toBe(
+              "Failed to load node pool",
+            ),
+          { timeout: 5000 },
+        );
+        const firstNotification = notifications().at(-1);
+        expect(firstNotification?.textContent).not.toContain(forbidden.message);
+        expect(wrapper.find('[role="alert"]').exists()).toBe(false);
         expect(wrapper.find(save).exists()).toBe(false);
         expect(useAppStore().setPageTitleOverride).toHaveBeenLastCalledWith(null);
         expect(await requestToLeave()).toBe(true);
 
-        await wrapper.get(retry).trigger("click");
+        const retry = Array.from(firstNotification?.querySelectorAll("button") ?? []).find(
+          (button) => button.textContent?.trim() === "Retry",
+        );
+        expect(retry).toBeDefined();
+        retry?.click();
         await flushPromises();
-        expect(wrapper.get('[role="alert"]').text()).toContain(notFound.message);
-        expect(wrapper.get(retry).isVisible()).toBe(true);
+        const latestNotification = notifications().at(-1);
+        expect(latestNotification).toBeDefined();
+        expect(latestNotification).not.toBe(firstNotification);
+        expect(latestNotification?.textContent).toContain("Failed to load node pool");
+        expect(latestNotification?.textContent).toContain("Retry");
+        expect(latestNotification?.textContent).not.toContain(notFound.message);
         expect(wrapper.find(save).exists()).toBe(false);
         expect(vi.mocked(clusterService.getNodepool).mock.calls).toEqual([[poolId], [poolId]]);
         expect(router.currentRoute.value.query.stepName).toBe(step);

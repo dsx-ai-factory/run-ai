@@ -173,7 +173,7 @@
     </runai-form-wrapper>
     <template #content-footer>
       <div class="scheduling-footer">
-        <p v-if="saveError || validationError" class="text-negative" role="alert">{{ saveError || validationError }}</p>
+        <p v-if="validationError" class="text-negative" role="alert">{{ validationError }}</p>
         <p
           v-else-if="
             saver.resetPending &&
@@ -233,15 +233,13 @@ import {
 } from "@/models/node-pool.model";
 
 import { computed, onBeforeUnmount, ref, watch } from "vue";
-import { useQuasar } from "quasar";
 import { buildSchedulingSave } from "@/utils/node-pool-scheduling.util/node-pool-scheduling-save.util";
 import {
   switchingToCustomWeights,
   useNodePoolSchedulingSave,
 } from "@/composables/node-pool/use-node-pool-scheduling-save.composable";
 import { isEqual } from "@/utils/common.util";
-import { alertUtil } from "@/utils/alert.util";
-import { extractErrorMessages } from "@/utils/error-alert.util";
+import { useNodePoolErrorNotification } from "@/composables/node-pool/use-node-pool-error-notification.composable";
 import { schedulingDurationToFields } from "@/utils/node-pool-scheduling.util/scheduling-duration.util";
 import NotificationAlertBar from "@/components/common/notification-alert-bar/notification-alert-bar.vue";
 import { ENotificationBarVariant } from "@/components/common/notification-alert-bar/notification-alert-bar.model";
@@ -316,21 +314,9 @@ const emit = defineEmits<{
   search: [string];
   "filter-rank": [string | undefined];
 }>();
-const $q = useQuasar();
-watch(
-  () => !!props.loadError,
-  (hasError, _, onCleanup) => {
-    if (!hasError) return;
-    const notification = alertUtil.getError("Failed to load scheduling settings");
-    const dismiss = $q.notify({
-      ...notification,
-      timeout: 0,
-      actions: [{ label: "Retry", color: "white", handler: () => emit("refresh") }, ...(notification.actions ?? [])],
-    });
-    onCleanup(dismiss);
-  },
-  { immediate: true },
-);
+useNodePoolErrorNotification(() => (props.loadError ? "Failed to load scheduling settings" : undefined), {
+  retry: () => emit("refresh"),
+});
 const showSettings = ref(false);
 const showNewDepartment = ref(false);
 const modeExplanations: Record<string, string> = {
@@ -535,6 +521,7 @@ function onDepartmentSaving(value: boolean) {
   emit("saving", saving.value || value);
 }
 const saveError = ref("");
+useNodePoolErrorNotification(() => saveError.value);
 const saver = useNodePoolSchedulingSave(() => props.pool);
 function usesWeightsWithoutQuota(capabilities?: SchedulingCapabilitiesNullable): boolean {
   return capabilities?.adjustableWeights === true && capabilities.quota === false;
@@ -571,7 +558,7 @@ const validationError = computed(() => {
     }
     return "";
   } catch (error) {
-    return extractErrorMessages(error).join("; ");
+    return error instanceof Error ? error.message : "Check the scheduling settings before saving.";
   }
 });
 watch(
@@ -608,29 +595,34 @@ async function save(destination: "close" | "continue" = "close") {
     if (draft.value.mode === ESchedulingMode.Guaranteed) {
       for (const edit of Object.values(draft.value.departments)) {
         if (edit.quota === undefined) continue;
-        if (!props.loadQuotaContext) throw new Error("Project quota validation is unavailable. Try again.");
-        const context = await props.loadQuotaContext(edit.id);
-        if (context.enforceChildQuota && (context.childQuotaSum == null || edit.quota < context.childQuotaSum))
-          throw new Error("Guaranteed GPUs cannot be below the child project quota sum.");
+        const context = await props.loadQuotaContext?.(edit.id).catch(() => undefined);
+        if (!context || (context.enforceChildQuota && context.childQuotaSum == null)) {
+          saveError.value = "Failed to validate project quotas. Save again to retry.";
+          return;
+        }
+        if (context.enforceChildQuota && context.childQuotaSum != null && edit.quota < context.childQuotaSum) {
+          saveError.value = "Guaranteed GPUs cannot be below the child project quota sum.";
+          return;
+        }
       }
     }
     const pool = await saver.save(draft.value);
     saving.value = false;
     emit("saving", false);
     emit("saved", pool, destination);
-  } catch (error) {
+  } catch {
     if (saver.savedPool) {
       needsSavedRefresh.value = true;
       emit("pool-saved", saver.savedPool);
     }
     saveError.value =
-      (saver.poolSettingsSaved && saver.resetPending
-        ? "Pool settings were saved. Retry to finish initializing weights for departments and projects. "
+      saver.poolSettingsSaved && saver.resetPending
+        ? "Pool settings were saved. Save again to finish initializing weights for departments and projects."
         : saver.poolSettingsSaved
-          ? "Pool settings were saved, but some department changes remain unsaved. "
+          ? "Pool settings were saved. Some department changes remain unsaved. Save again to finish."
           : saver.savedPool
-            ? "Current pool settings were not saved. Some changes were saved in an earlier attempt. "
-            : "") + extractErrorMessages(error, "Could not save scheduling.").join("; ");
+            ? "Current pool settings could not be saved. Some changes were saved in an earlier attempt."
+            : "Failed to save scheduling settings";
   } finally {
     saving.value = false;
     emit("saving", false);
