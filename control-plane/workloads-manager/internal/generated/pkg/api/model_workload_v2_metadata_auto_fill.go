@@ -35,7 +35,7 @@ type WorkloadV2MetadataAutoFill struct {
 	// Queue count assigned when workloads-manager saves a typed workload submitted through the internal create or update endpoint.
 	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
 	//UpdateCount int64 `json:"updateCount,omitempty"`
-	UpdateCount *int64 `json:"updateCount,omitempty" gorm:"not null;"`
+	UpdateCount int64 `json:"updateCount,omitempty" gorm:"not null;"`
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
 
 	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////

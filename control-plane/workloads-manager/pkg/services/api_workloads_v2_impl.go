@@ -108,8 +108,8 @@ type CreateWorkloadV2Options struct {
 }
 
 type updateWorkloadV2Options struct {
-	translatedFromV1 bool
-	recordAction     bool
+	translatedFromNative bool
+	recordAction         bool
 }
 
 func NewWorkloadsV2Impl() *WorkloadsV2Impl {
@@ -436,7 +436,7 @@ func (w *WorkloadsV2Impl) CreateWorkloadV2WithDryRun(ctx context.Context, reques
 
 	responsePayload := qRecord.ToWorkloadV2()
 	if options.TranslatedFromV1 {
-		responsePayload.Metadata.UpdateCount = &qRecord.UpdateCount
+		responsePayload.Metadata.UpdateCount = qRecord.UpdateCount
 	} else {
 		redactWorkloadV2SensitiveValues(&responsePayload)
 	}
@@ -706,7 +706,7 @@ func (w *WorkloadsV2Impl) UpdateWorkloadV2(ctx context.Context, workloadId strin
 func (w *WorkloadsV2Impl) UpdateWorkloadInternal(ctx context.Context, workloadId string, request api.WorkloadV2UpdateRequest) (*api.WorkloadV2, *api.Error) {
 	// The typed v1 API handles authorization and action recording. The internal
 	// update still validates provenance, GVK and immutability.
-	return w.updateWorkloadV2(ctx, workloadId, request, updateWorkloadV2Options{translatedFromV1: true})
+	return w.updateWorkloadV2(ctx, workloadId, request, updateWorkloadV2Options{translatedFromNative: true})
 }
 
 func (w *WorkloadsV2Impl) updateWorkloadV2(ctx context.Context, workloadId string, request api.WorkloadV2UpdateRequest, options updateWorkloadV2Options, modifiers ...RecordModifier) (*api.WorkloadV2, *api.Error) {
@@ -716,7 +716,7 @@ func (w *WorkloadsV2Impl) updateWorkloadV2(ctx context.Context, workloadId strin
 		return nil, api.NewError(http.StatusBadRequest, fmt.Sprintf("manifest validation failed: %v", err), nil)
 	}
 	// Only the internal update path may carry the field; it is resolved with the configuration below.
-	if routingErr := validateInferenceRoutingOrigin(request.Metadata.Configuration, options.translatedFromV1); routingErr != nil {
+	if routingErr := validateInferenceRoutingOrigin(request.Metadata.Configuration, options.translatedFromNative); routingErr != nil {
 		return nil, SubmissionErrorToApiError(routingErr)
 	}
 
@@ -794,7 +794,7 @@ func (w *WorkloadsV2Impl) updateWorkloadV2(ctx context.Context, workloadId strin
 		ProjectId:    *orgUnitApi.NewNullableString(&project.Id),
 	}
 
-	if !options.translatedFromV1 {
+	if !options.translatedFromNative {
 		_, authErr := validateCreationAuth(ctx, ancestors, project.Id)
 		if authErr != nil {
 			return nil, authErr
@@ -802,7 +802,7 @@ func (w *WorkloadsV2Impl) updateWorkloadV2(ctx context.Context, workloadId strin
 	}
 
 	var outgoing *models.WorkloadsQueueRecord
-	if !options.translatedFromV1 && isPublicYAMLSubmission(qRecord) {
+	if !options.translatedFromNative && isPublicYAMLSubmission(qRecord) {
 		if qRecord.DesiredPhase == string(api.DESIREDPHASE_DELETED) || qRecord.DeletedAt.Valid {
 			return nil, api.NewError(http.StatusConflict, "workload is being deleted", nil)
 		}
@@ -897,7 +897,7 @@ func (w *WorkloadsV2Impl) updateWorkloadV2(ctx context.Context, workloadId strin
 		if routingErr := validateInferenceRoutingUnchanged(qRecord.Configuration, inferenceRouting); routingErr != nil {
 			return nil, SubmissionErrorToApiError(routingErr)
 		}
-		trustedConvertedFromNative := options.translatedFromV1 && qRecord.TranslatedFromV1 && isConvertedFromNativeWorkload(manifestResourceInfo.Labels)
+		trustedConvertedFromNative := options.translatedFromNative && qRecord.TranslatedFromV1 && isConvertedFromNativeWorkload(manifestResourceInfo.Labels)
 		routingAdapter := inferenceRoutingAdapterFor(trustedConvertedFromNative, false, manifestResourceInfo)
 		inferenceDefaults, routingErr := resolveInferenceRoutingDefaultsForUpdate(ctx, inferenceRouting, qRecord.ClusterId, routingAdapter)
 		if routingErr != nil {
@@ -969,8 +969,8 @@ func (w *WorkloadsV2Impl) updateWorkloadV2(ctx context.Context, workloadId strin
 	}
 
 	responsePayload := qRecord.ToWorkloadV2()
-	if options.translatedFromV1 {
-		responsePayload.Metadata.UpdateCount = &qRecord.UpdateCount
+	if options.translatedFromNative {
+		responsePayload.Metadata.UpdateCount = qRecord.UpdateCount
 	} else {
 		redactWorkloadV2SensitiveValues(&responsePayload)
 	}

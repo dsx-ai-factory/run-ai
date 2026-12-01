@@ -16,16 +16,16 @@ import (
 )
 
 const (
-	nativeSnapshotConflict = "ON CONFLICT (id) WHERE snapshot_kind IN ('superset_spec', 'workflow_spec') DO UPDATE SET created_at=excluded.created_at,created_by=excluded.created_by,updated_at=excluded.updated_at,updated_by=excluded.updated_by,tenant_id=excluded.tenant_id,cluster_id=excluded.cluster_id,department_id=excluded.department_id,project_id=excluded.project_id,workload_type=excluded.workload_type,requested_name=excluded.requested_name,name=excluded.name,namespace=excluded.namespace,spec=excluded.spec,assets_mapping=excluded.assets_mapping,update_count=excluded.update_count"
+	nativeSnapshotConflict = "ON CONFLICT (id) WHERE snapshot_kind <> 'manifest' DO UPDATE SET created_at=excluded.created_at,created_by=excluded.created_by,updated_at=excluded.updated_at,updated_by=excluded.updated_by,tenant_id=excluded.tenant_id,cluster_id=excluded.cluster_id,department_id=excluded.department_id,project_id=excluded.project_id,workload_type=excluded.workload_type,requested_name=excluded.requested_name,name=excluded.name,namespace=excluded.namespace,spec=excluded.spec,assets_mapping=excluded.assets_mapping,update_count=excluded.update_count"
 	nativeCountGuard       = " WHERE excluded.snapshot_kind = workloads_v2_snapshots.snapshot_kind AND (excluded.update_count = 0 OR excluded.update_count > workloads_v2_snapshots.update_count)"
 	snapshotUpsert         = "INSERT INTO workloads_v2_snapshots (id,update_count,created_at,created_by,updated_at,updated_by,tenant_id,cluster_id,department_id,project_id,workload_type,requested_name,name,namespace,spec,master_spec,master_same_as_worker,assets_mapping,snapshot_kind) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) " +
 		nativeSnapshotConflict + ",master_spec=excluded.master_spec,master_same_as_worker=excluded.master_same_as_worker" + nativeCountGuard
 	workflowSnapshotUpsert = "INSERT INTO workloads_v2_snapshots (id,update_count,created_at,created_by,updated_at,updated_by,tenant_id,cluster_id,department_id,project_id,workload_type,requested_name,name,namespace,spec,assets_mapping,snapshot_kind) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) " +
 		nativeSnapshotConflict + nativeCountGuard
-	snapshotGetSelect  = "SELECT * FROM workloads_v2_snapshots WHERE snapshot_kind = 'superset_spec' AND tenant_id = ? AND id = ? AND workload_type = ? ORDER BY workloads_v2_snapshots.id LIMIT ?"
-	snapshotGetScoped  = "SELECT * FROM workloads_v2_snapshots WHERE snapshot_kind = 'superset_spec' AND tenant_id = ? AND id = ? AND workload_type = ? AND ((false or project_id IN ( 'p1'))) ORDER BY workloads_v2_snapshots.id LIMIT ?"
-	snapshotDeleteOne  = "DELETE FROM workloads_v2_snapshots WHERE snapshot_kind IN ('superset_spec', 'workflow_spec') AND tenant_id = ? AND id = ?"
-	snapshotDeleteMany = "DELETE FROM workloads_v2_snapshots WHERE snapshot_kind IN ('superset_spec', 'workflow_spec') AND tenant_id = ? AND id IN (?,?)"
+	snapshotGetSelect  = "SELECT * FROM workloads_v2_snapshots WHERE snapshot_kind = ? AND tenant_id = ? AND id = ? AND workload_type = ? ORDER BY workloads_v2_snapshots.id LIMIT ?"
+	snapshotGetScoped  = "SELECT * FROM workloads_v2_snapshots WHERE snapshot_kind = ? AND tenant_id = ? AND id = ? AND workload_type = ? AND ((false or project_id IN ( 'p1'))) ORDER BY workloads_v2_snapshots.id LIMIT ?"
+	snapshotDeleteOne  = "DELETE FROM workloads_v2_snapshots WHERE snapshot_kind <> 'manifest' AND tenant_id = ? AND id = ?"
+	snapshotDeleteMany = "DELETE FROM workloads_v2_snapshots WHERE snapshot_kind <> 'manifest' AND tenant_id = ? AND id IN (?,?)"
 )
 
 type snapshotRow struct {

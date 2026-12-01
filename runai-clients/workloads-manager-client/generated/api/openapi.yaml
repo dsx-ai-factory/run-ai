@@ -3396,6 +3396,11 @@ components:
       description: A unique ID of the workload.
       format: uuid
       type: string
+    UpdateCount:
+      description: the value of an update counter of a data in the system.
+      example: 12345
+      format: int64
+      type: integer
     GVK:
       description: "Specifies the Group, Version, and Kind (GVK) of the Kubernetes\
         \ resource that defines the workload."
@@ -3455,11 +3460,11 @@ components:
           format: uuid
           type: string
         updateCount:
+          allOf:
+          - $ref: '#/components/schemas/UpdateCount'
           description: Queue count assigned when workloads-manager saves a typed workload
             submitted through the internal create or update endpoint.
-          format: int64
-          type: integer
-          x-go-pointer: true
+          example: 12345
           x-internal: true
         gvk:
           $ref: '#/components/schemas/GVK'
@@ -3545,7 +3550,7 @@ components:
       - $ref: '#/components/schemas/WorkloadV2MetadataAutoFill'
       example:
         departmentName: default
-        updateCount: 0
+        updateCount: 12345
         updatedBy: user@run.ai
         configuration:
           mnnvl: mnnvl
@@ -3915,7 +3920,7 @@ components:
                   image: nginx:latest
         metadata:
           departmentName: default
-          updateCount: 0
+          updateCount: 12345
           updatedBy: user@run.ai
           configuration:
             mnnvl: mnnvl
@@ -4394,7 +4399,7 @@ components:
                     image: nginx:latest
           metadata:
             departmentName: default
-            updateCount: 0
+            updateCount: 12345
             updatedBy: user@run.ai
             configuration:
               mnnvl: mnnvl
@@ -4877,11 +4882,6 @@ components:
       required:
       - value
       type: object
-    UpdateCount:
-      description: the value of an update counter of a data in the system.
-      example: 12345
-      format: int64
-      type: integer
     ClusterSyncReportUpdate:
       description: success/failure report of a single update attempt of the cluster
       example:
@@ -7046,7 +7046,7 @@ components:
       example:
         metadata:
           departmentName: default
-          updateCount: 0
+          updateCount: 12345
           updatedBy: user@run.ai
           configuration:
             mnnvl: mnnvl

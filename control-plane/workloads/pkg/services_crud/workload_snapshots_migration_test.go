@@ -98,7 +98,7 @@ var _ = Describe("Workload snapshot migration", func() {
 		result := tx.Exec(`INSERT INTO workloads_v2_snapshots
 			(id, created_by, created_at, updated_by, updated_at, tenant_id, cluster_id, project_id, workload_type, name, snapshot_kind, update_count, spec)
 			VALUES (?, 'creator', now(), 'creator', now(), 1, gen_random_uuid(), 'project', 'Workspace', 'workspace', 'superset_spec', 130, '{}')
-			ON CONFLICT (id) WHERE snapshot_kind IN ('superset_spec', 'workflow_spec') DO NOTHING`, workflowID)
+			ON CONFLICT (id) WHERE snapshot_kind <> 'manifest' DO NOTHING`, workflowID)
 		Expect(result.Error).NotTo(HaveOccurred())
 		Expect(result.RowsAffected).To(BeZero())
 	})

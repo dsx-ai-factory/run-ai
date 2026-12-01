@@ -231,7 +231,7 @@ func (wc *WorkloadsClient) SaveManifestSnapshot(ctx context.Context, workloadId 
 		return nil
 	}
 	// The response body can include submitted manifest values. Report only the HTTP status.
-	return openapi.NewError(int32(response.StatusCode), fmt.Sprintf("workloads-service returned HTTP %d", response.StatusCode))
+	return openapi.NewError(int32(response.StatusCode), fmt.Sprintf("saving the manifest snapshot returned HTTP %d", response.StatusCode))
 }
 
 func (wc *WorkloadsClient) PatchWorkload(ctx context.Context, workloadId string, fields openapi.WorkloadPatchFields) *openapi.Error {

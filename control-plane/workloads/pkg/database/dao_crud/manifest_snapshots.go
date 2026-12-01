@@ -12,7 +12,6 @@ import (
 
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads/internal/generated/pkg/api"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/database/models_crud"
-	"github.com/dsx-ai-factory/run-ai/runai-application-packages/dbmodels"
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/logging"
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/runaictx"
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/runaidb"
@@ -23,34 +22,31 @@ import (
 )
 
 func DbSaveManifestSnapshot(ctx context.Context, tenantID uint, workloadID uuid.UUID, updateCount int64, request api.ManifestSnapshotRequest) *api.Error {
-	spec := dbmodels.JsonBMap{
-		"raw_manifest":       json.RawMessage(request.RawManifest),
-		"effective_manifest": json.RawMessage(request.EffectiveManifest),
-		"configuration":      nil,
+	row := models_crud.ManifestSnapshot{
+		ID:           workloadID,
+		UpdateCount:  updateCount,
+		SnapshotKind: models_crud.SnapshotKindManifest,
+		TenantId:     tenantID,
+		WorkloadType: request.WorkloadType,
+		ClusterId:    request.ClusterId,
+		DepartmentId: request.DepartmentId,
+		ProjectId:    request.ProjectId,
+		Name:         request.Name,
+		CreatedAt:    request.CreatedAt,
+		CreatedBy:    request.CreatedBy,
+		UpdatedAt:    request.UpdatedAt,
+		UpdatedBy:    request.UpdatedBy,
+		Spec: models_crud.ManifestSnapshotSpec{
+			RawManifest:       json.RawMessage(request.RawManifest),
+			EffectiveManifest: json.RawMessage(request.EffectiveManifest),
+		},
 	}
 	if request.Configuration != "" {
-		spec["configuration"] = json.RawMessage(request.Configuration)
-	}
-	row := map[string]any{
-		models_crud.WorkloadV2SnapshotsColumnId:          workloadID,
-		models_crud.WorkloadV2SnapshotsColumnUpdateCount: updateCount,
-		models_crud.WorkloadV2SnapshotsColumnTenantId:    tenantID,
-		models_crud.WorkloadV2SnapshotsColumnType:        request.WorkloadType,
-		"snapshot_kind": "manifest",
-		"cluster_id":    request.ClusterId,
-		"project_id":    request.ProjectId,
-		"department_id": request.DepartmentId,
-		"name":          request.Name,
-		"created_at":    request.CreatedAt,
-		"created_by":    request.CreatedBy,
-		"updated_at":    request.UpdatedAt,
-		"updated_by":    request.UpdatedBy,
-		"spec":          spec,
+		row.Spec.Configuration = json.RawMessage(request.Configuration)
 	}
 	// The raw manifest and plugin settings may contain sensitive values. Suppress expanded SQL in debug logs.
 	db := runaidb.DB().WithContext(ctx).Session(&orm.Session{Logger: logger.Discard})
-	table := models_crud.WorkloadV2SnapshotsTableName
-	rows, err := db.Table(table).Clauses(clause.OnConflict{
+	rows, err := db.Clauses(clause.OnConflict{
 		Columns: []clause.Column{
 			{Name: models_crud.WorkloadV2SnapshotsColumnId},
 			{Name: models_crud.WorkloadV2SnapshotsColumnUpdateCount},
@@ -58,9 +54,17 @@ func DbSaveManifestSnapshot(ctx context.Context, tenantID uint, workloadID uuid.
 		DoNothing: true,
 	}).Create(&row)
 	// A concurrent insert may have committed while this one was waiting. Read it in a fresh
-	// statement and acknowledge a retry only if the stored row matches, including its tenant.
+	// statement. Selecting the columns explicitly includes zero-valued metadata in the comparison.
 	if err == nil && rows == 0 {
-		err = db.Table(table).Where(row).Count(&rows)
+		err = db.Model(&models_crud.ManifestSnapshot{}).Where(&row,
+			models_crud.WorkloadV2SnapshotsColumnId, models_crud.WorkloadV2SnapshotsColumnUpdateCount,
+			models_crud.WorkloadV2SnapshotsColumnSnapshotKind, models_crud.WorkloadV2SnapshotsColumnTenantId,
+			models_crud.WorkloadV2SnapshotsColumnClusterId, models_crud.WorkloadV2SnapshotsColumnDepartmentId,
+			models_crud.WorkloadV2SnapshotsColumnProjectId, models_crud.WorkloadV2SnapshotsColumnType,
+			models_crud.WorkloadV2SnapshotsColumnName, models_crud.WorkloadV2SnapshotsColumnCreatedAt,
+			models_crud.WorkloadV2SnapshotsColumnCreatedBy, models_crud.WorkloadV2SnapshotsColumnUpdatedAt,
+			models_crud.WorkloadV2SnapshotsColumnUpdatedBy, models_crud.WorkloadV2SnapshotsColumnSpec,
+		).Count(&rows)
 	}
 	if err != nil {
 		logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("Failed to confirm manifest snapshot %s at count %d (database error type %T)", workloadID, updateCount, err)

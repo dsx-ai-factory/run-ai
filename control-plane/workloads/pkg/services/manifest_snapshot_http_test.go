@@ -42,7 +42,7 @@ func TestManifestSnapshotClientPreservesUpstreamStatus(t *testing.T) {
 			err := client.SaveManifestSnapshot(t.Context(), uuid.NewString(), 1, workloadsAPI.ManifestSnapshotRequest{})
 			require.NotNil(t, err)
 			require.EqualValues(t, status, err.Code)
-			require.Contains(t, err.Message, strconv.Itoa(status))
+			require.Contains(t, err.Message, "saving the manifest snapshot returned HTTP "+strconv.Itoa(status))
 			require.NotContains(t, err.Message, "private response body")
 		})
 	}

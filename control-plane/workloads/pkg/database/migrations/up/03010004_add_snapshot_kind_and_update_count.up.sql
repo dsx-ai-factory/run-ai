@@ -13,10 +13,11 @@ UPDATE workloads_v2_snapshots SET snapshot_kind = 'workflow_spec' WHERE workload
 
 -- A native workload keeps its current spec as its update count advances.
 CREATE UNIQUE INDEX workloads_v2_snapshots_native_spec_id
-    ON workloads_v2_snapshots (id) WHERE snapshot_kind IN ('superset_spec', 'workflow_spec');
+    ON workloads_v2_snapshots (id) WHERE snapshot_kind <> 'manifest';
 
--- During a rolling upgrade an older workloads-service replaces the spec without
--- setting update_count. Its replacement must not inherit the previous count.
+-- An older workloads-service can replace a native spec without sending its update_count.
+-- If the previous spec had count 120, keeping 120 would associate it with the replacement.
+-- Store 0 to indicate that the replacement spec's count is unknown.
 CREATE FUNCTION clear_legacy_native_spec_count() RETURNS trigger
 LANGUAGE plpgsql AS $$
 BEGIN

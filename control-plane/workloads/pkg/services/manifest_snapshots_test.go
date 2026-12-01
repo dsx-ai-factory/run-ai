@@ -78,6 +78,14 @@ var _ = Describe("Internal manifest snapshot save", func() {
 		Expect(save(ctx, 130, request)).To(Equal(http.StatusNoContent))
 	})
 
+	It("compares empty metadata when confirming a retry", func() {
+		Expect(save(ctx, 120, request)).To(Equal(http.StatusNoContent))
+		request.DepartmentId = ""
+		Expect(save(ctx, 120, request)).To(Equal(http.StatusConflict))
+		Expect(save(ctx, 130, request)).To(Equal(http.StatusNoContent))
+		Expect(save(ctx, 130, request)).To(Equal(http.StatusNoContent))
+	})
+
 	It("leaves a native snapshot at the same ID and count intact", func() {
 		_, err := runaidb.DB().Exec(`INSERT INTO workloads_v2_snapshots
 			(id, update_count, snapshot_kind, tenant_id, cluster_id, project_id, workload_type, name, created_by, created_at, updated_by, updated_at, spec)

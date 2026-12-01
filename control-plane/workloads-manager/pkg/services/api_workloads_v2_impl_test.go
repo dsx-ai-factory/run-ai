@@ -2482,7 +2482,6 @@ var _ = Describe("WorkloadsV2Impl", func() {
 			id, payload := createWorkloadForTest(router, randoms, &toCreate)
 			Expect(payload.Metadata.Priority).To(Equal(convutils.Ref("high")))
 			Expect(payload.Metadata.Category).To(Equal(convutils.Ref("train")))
-			Expect(payload.Metadata.UpdateCount).To(BeNil())
 
 			// Agent syncs creation (update count 1)
 			updates := getUpdatesForTest(router, randoms, 0, 50, emptyClusterReports)
@@ -2504,7 +2503,6 @@ var _ = Describe("WorkloadsV2Impl", func() {
 			updatedPayload := updateWorkloadForTest(router, randoms, id, &toUpdate)
 			Expect(updatedPayload.Metadata.Priority).To(Equal(convutils.Ref("medium")))
 			Expect(updatedPayload.Metadata.Category).To(Equal(convutils.Ref("workspace")))
-			Expect(updatedPayload.Metadata.UpdateCount).To(BeNil())
 
 			// Agent receives update #2 with new manifest
 			updates = getUpdatesForTest(router, randoms, 1, 50, emptyClusterReports)
@@ -2831,7 +2829,7 @@ var _ = Describe("WorkloadsV2Impl", func() {
 			createdRow, dbErr := dao.DbGetWorkload(ctx, id, nil)
 			Expect(dbErr).To(BeNil())
 			Expect(createdRow.UpdateCount).To(BeNumerically(">", 0))
-			Expect(created.Metadata.UpdateCount).To(HaveValue(Equal(createdRow.UpdateCount)))
+			Expect(created.Metadata.UpdateCount).To(Equal(createdRow.UpdateCount))
 
 			toUpdate := api.WorkloadV2UpdateRequest{
 				Metadata: api.WorkloadV2MetadataUpdateParams{},
@@ -2844,7 +2842,7 @@ var _ = Describe("WorkloadsV2Impl", func() {
 			updatedRow, dbErr := dao.DbGetWorkload(ctx, id, nil)
 			Expect(dbErr).To(BeNil())
 			Expect(updatedRow.UpdateCount).To(BeNumerically(">", createdRow.UpdateCount))
-			Expect(updated.Metadata.UpdateCount).To(HaveValue(Equal(updatedRow.UpdateCount)))
+			Expect(updated.Metadata.UpdateCount).To(Equal(updatedRow.UpdateCount))
 		})
 
 		It("should reject a public update of an internally created workload", func() {

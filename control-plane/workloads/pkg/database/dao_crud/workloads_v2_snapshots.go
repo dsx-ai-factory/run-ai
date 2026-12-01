@@ -24,13 +24,18 @@ import (
 )
 
 // PostgreSQL uses this predicate to select the unique native snapshot index during upsert.
-const nativeSnapshotPredicate = "snapshot_kind IN ('superset_spec', 'workflow_spec')"
+const nativeSnapshotPredicate = models_crud.WorkloadV2SnapshotsColumnSnapshotKind + " <> '" + models_crud.SnapshotKindManifest + "'"
 
 func nativeSnapshotOnConflict(additionalColumns ...string) clause.OnConflict {
 	columns := []string{
-		"created_at", "created_by", "updated_at", "updated_by", "tenant_id", "cluster_id",
-		"department_id", "project_id", "workload_type", "requested_name", "name", "namespace",
-		"spec", "assets_mapping", models_crud.WorkloadV2SnapshotsColumnUpdateCount,
+		models_crud.WorkloadV2SnapshotsColumnCreatedAt, models_crud.WorkloadV2SnapshotsColumnCreatedBy,
+		models_crud.WorkloadV2SnapshotsColumnUpdatedAt, models_crud.WorkloadV2SnapshotsColumnUpdatedBy,
+		models_crud.WorkloadV2SnapshotsColumnTenantId, models_crud.WorkloadV2SnapshotsColumnClusterId,
+		models_crud.WorkloadV2SnapshotsColumnDepartmentId, models_crud.WorkloadV2SnapshotsColumnProjectId,
+		models_crud.WorkloadV2SnapshotsColumnType, models_crud.WorkloadV2SnapshotsColumnRequestedName,
+		models_crud.WorkloadV2SnapshotsColumnName, models_crud.WorkloadV2SnapshotsColumnNamespace,
+		models_crud.WorkloadV2SnapshotsColumnSpec, models_crud.WorkloadV2SnapshotsColumnAssetsMapping,
+		models_crud.WorkloadV2SnapshotsColumnUpdateCount,
 	}
 	return clause.OnConflict{
 		Columns:     []clause.Column{{Name: models_crud.WorkloadV2SnapshotsColumnId}},
@@ -52,7 +57,7 @@ func DbUpsertWorkloadV2Snapshot(ctx context.Context, snapshot *models_crud.Workl
 	stored.MasterSpec = gpucompat.LegacyMasterSpec(snapshot.MasterSpec)
 
 	_, err := runaidb.DB().WithContext(ctx).Table(models_crud.WorkloadV2SnapshotsTableName).
-		Clauses(nativeSnapshotOnConflict("master_spec", "master_same_as_worker")).Create(&stored)
+		Clauses(nativeSnapshotOnConflict(models_crud.WorkloadV2SnapshotsColumnMasterSpec, models_crud.WorkloadV2SnapshotsColumnMasterSameAsWorker)).Create(&stored)
 	if err != nil {
 		logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("Failed to upsert V2 workload snapshot %s, err %v", snapshot.ID, err)
 		return dbErr.WithDetails(err)
@@ -84,7 +89,7 @@ func DbGetWorkloadV2Snapshot(ctx context.Context, tenantId uint, workloadType st
 
 	result := runaidb.DB().WithContext(ctx).
 		Model(snapshot).
-		Where("snapshot_kind = 'superset_spec'").
+		Where(models_crud.WorkloadV2SnapshotsColumnSnapshotKind+" = ?", models_crud.SnapshotKindSupersetSpec).
 		Where(fmt.Sprintf("%s = ?", models_crud.WorkloadV2SnapshotsColumnTenantId), tenantId).
 		Where(fmt.Sprintf("%s = ?", models_crud.WorkloadV2SnapshotsColumnId), workloadId).
 		Where(fmt.Sprintf("%s = ?", models_crud.WorkloadV2SnapshotsColumnType), workloadType)

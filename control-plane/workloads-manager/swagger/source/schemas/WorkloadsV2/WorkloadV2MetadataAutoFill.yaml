@@ -15,10 +15,10 @@ properties:
   id:
     $ref: '../../../../../infra/openapi/docs/schemas/workloads/WorkloadId.yaml'
   updateCount:
-    type: integer
-    format: int64
+    allOf:
+      - $ref: '../../../../../infra/openapi/docs/schemas/sync/UpdateCount.yaml'
     description: Queue count assigned when workloads-manager saves a typed workload submitted through the internal create or update endpoint.
-    x-go-pointer: true
+    example: 12345
     x-internal: true
   gvk:
     $ref: "./GVK.yaml"

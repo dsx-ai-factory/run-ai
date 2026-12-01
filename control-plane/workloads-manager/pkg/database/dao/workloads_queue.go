@@ -7,7 +7,6 @@ package dao
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"net/http"
 	"strconv"
@@ -89,13 +88,9 @@ func DbMarkWorkloadDeleted(ctx context.Context, record *models.WorkloadsQueueRec
 		Select("desired_phase", "updated_at", "updated_by").
 		Clauses(clause.Returning{}).Updates(record)
 	if err != nil {
-		diagnostic := fmt.Sprintf("%T", err)
-		var pgErr interface{ SQLState() string }
-		if errors.As(err, &pgErr) {
-			diagnostic = "SQLSTATE " + pgErr.SQLState()
-		}
-		logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("Could not mark workload %s for deletion: %s", record.ID, diagnostic)
-		return api.NewError(http.StatusServiceUnavailable, "could not mark workload for deletion", nil)
+		dbErr := api.NewError(http.StatusServiceUnavailable, "could not mark workload for deletion", err)
+		logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("Could not mark workload %s for deletion (HTTP %d)", record.ID, dbErr.Code)
+		return dbErr
 	}
 	if n == 0 {
 		return api.NewError(http.StatusNotFound, "workload no longer exists", nil)
