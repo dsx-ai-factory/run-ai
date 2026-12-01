@@ -546,12 +546,12 @@ var _ = Describe("Project and Department nodepool resources API tests", Ordered,
 		})
 
 		It("test sum weights", func() {
-			response, err := projectApiService.SumProjectNodePoolResources(ctx, fmt.Sprint(nodePoolId2), []string{fmt.Sprintf("clusterId==%v", cluster1Id), "rank==High"})
+			response, err := projectApiService.SumProjectNodePoolResources(ctx, fmt.Sprint(nodePoolId2), []string{fmt.Sprintf("clusterId==%v", cluster1Id), "rank==High"}, "")
 			Expect(err).To(BeNil())
 			weightsSum := response.Body.(api.SumResponse).WeightsSum
 			Expect(weightsSum).To(Equal(float64(30)))
 
-			response, err = projectApiService.SumProjectNodePoolResources(ctx, fmt.Sprint(nodePoolId2), []string{fmt.Sprintf("clusterId==%v", cluster1Id)})
+			response, err = projectApiService.SumProjectNodePoolResources(ctx, fmt.Sprint(nodePoolId2), []string{fmt.Sprintf("clusterId==%v", cluster1Id)}, "")
 			Expect(err).To(BeNil())
 			weightsSum = response.Body.(api.SumResponse).WeightsSum
 			Expect(weightsSum).To(Equal(float64(33)))
@@ -561,7 +561,7 @@ var _ = Describe("Project and Department nodepool resources API tests", Ordered,
 			// Baseline: sum for cluster1 + nodePoolId2 without any permitted-scopes restriction
 			baseResp, err := projectApiService.SumProjectNodePoolResources(ctx, fmt.Sprint(nodePoolId2), []string{
 				fmt.Sprintf("clusterId==%v", cluster1Id),
-			})
+			}, "")
 			Expect(err).To(BeNil())
 			Expect(baseResp.Code).To(Equal(http.StatusOK))
 			baseSum := baseResp.Body.(api.SumResponse).WeightsSum
@@ -574,7 +574,7 @@ var _ = Describe("Project and Department nodepool resources API tests", Ordered,
 			})
 			resp, err := projectApiService.SumProjectNodePoolResources(limitedCtx, fmt.Sprint(nodePoolId2), []string{
 				fmt.Sprintf("clusterId==%v", cluster1Id),
-			})
+			}, "")
 			Expect(err).To(BeNil())
 			Expect(resp.Code).To(Equal(http.StatusOK))
 			sum := resp.Body.(api.SumResponse).WeightsSum
@@ -586,7 +586,7 @@ var _ = Describe("Project and Department nodepool resources API tests", Ordered,
 			})
 			resp, err = projectApiService.SumProjectNodePoolResources(limitedCtx, fmt.Sprint(nodePoolId2), []string{
 				fmt.Sprintf("clusterId==%v", cluster1Id),
-			})
+			}, "")
 			Expect(err).To(BeNil())
 			Expect(resp.Code).To(Equal(http.StatusOK))
 			sum = resp.Body.(api.SumResponse).WeightsSum
@@ -598,7 +598,7 @@ var _ = Describe("Project and Department nodepool resources API tests", Ordered,
 			// projects[0] on nodePoolId1: Deserved=2, OverQuotaWeight=2
 			// projects[1] on nodePoolId1: Deserved=20, OverQuotaWeight=20
 			// Total Deserved = 2 + 20 = 22
-			response, err := projectApiService.SumProjectNodePoolResources(ctx, fmt.Sprint(nodePoolId1), []string{fmt.Sprintf("clusterId==%v", cluster1Id)})
+			response, err := projectApiService.SumProjectNodePoolResources(ctx, fmt.Sprint(nodePoolId1), []string{fmt.Sprintf("clusterId==%v", cluster1Id)}, "")
 			Expect(err).To(BeNil())
 			Expect(response.Code).To(Equal(http.StatusOK))
 			weightsSum := response.Body.(api.SumResponse).WeightsSum
@@ -635,7 +635,7 @@ var _ = Describe("Project and Department nodepool resources API tests", Ordered,
 				}
 			}
 
-			response, err := projectApiService.SumProjectNodePoolResources(ctx, fmt.Sprint(nodePoolId1), []string{fmt.Sprintf("clusterId==%v", cluster1Id), fmt.Sprintf("parentId==%v", parent), fmt.Sprintf("rank==%v", rank)})
+			response, err := projectApiService.SumProjectNodePoolResources(ctx, fmt.Sprint(nodePoolId1), []string{fmt.Sprintf("clusterId==%v", cluster1Id), fmt.Sprintf("parentId==%v", parent), fmt.Sprintf("rank==%v", rank)}, "")
 			Expect(err).To(BeNil())
 			Expect(response.Code).To(Equal(http.StatusOK))
 			sums := response.Body.(api.SumResponse)
@@ -1080,13 +1080,13 @@ var _ = Describe("Project and Department nodepool resources API tests", Ordered,
 		})
 
 		It("test sum deserved and weights", func() {
-			response, err := departmentApiService.SumDepartmentNodePoolResources(ctx, fmt.Sprint(nodePoolId2), []string{fmt.Sprintf("clusterId==%v", cluster1Id), "rank==High"})
+			response, err := departmentApiService.SumDepartmentNodePoolResources(ctx, fmt.Sprint(nodePoolId2), []string{fmt.Sprintf("clusterId==%v", cluster1Id), "rank==High"}, "")
 			Expect(err).To(BeNil())
 			sumResponse := response.Body.(api.DepartmentSumResponse)
 			Expect(sumResponse.DeservedSum).To(Equal(float64(30)))
 			Expect(sumResponse.WeightsSum).To(Equal(float64(30)))
 
-			response, err = departmentApiService.SumDepartmentNodePoolResources(ctx, fmt.Sprint(nodePoolId2), []string{fmt.Sprintf("clusterId==%v", cluster1Id)})
+			response, err = departmentApiService.SumDepartmentNodePoolResources(ctx, fmt.Sprint(nodePoolId2), []string{fmt.Sprintf("clusterId==%v", cluster1Id)}, "")
 			Expect(err).To(BeNil())
 			sumResponse = response.Body.(api.DepartmentSumResponse)
 			Expect(sumResponse.DeservedSum).To(Equal(float64(63)))
@@ -1142,7 +1142,7 @@ var _ = Describe("Project and Department nodepool resources API tests", Ordered,
 			// WeightsSum = 3 + 30 + 30 + 5 + 8 = 76
 			response, err := departmentApiService.SumDepartmentNodePoolResources(ctx, fmt.Sprint(nodePoolId2), []string{
 				fmt.Sprintf("clusterId==%v", cluster1Id),
-			})
+			}, "")
 			Expect(err).To(BeNil())
 			sumResponse := response.Body.(api.DepartmentSumResponse)
 			Expect(sumResponse.DeservedSum).To(Equal(float64(93)))
@@ -1178,7 +1178,7 @@ var _ = Describe("Project and Department nodepool resources API tests", Ordered,
 			// WeightsSum = 76 + 0 = 76 (unchanged)
 			response, err := departmentApiService.SumDepartmentNodePoolResources(ctx, fmt.Sprint(nodePoolId2), []string{
 				fmt.Sprintf("clusterId==%v", cluster1Id),
-			})
+			}, "")
 			Expect(err).To(BeNil())
 			sumResponse := response.Body.(api.DepartmentSumResponse)
 			Expect(sumResponse.DeservedSum).To(Equal(float64(108)))
@@ -1206,14 +1206,14 @@ var _ = Describe("Project and Department nodepool resources API tests", Ordered,
 			createdDeptNegative := createResponse.Body.(api.Department)
 
 			// Sum should be -1 for cluster1 + nodePoolId2 since one department has unlimited (-1)
-			response, err := departmentApiService.SumDepartmentNodePoolResources(ctx, fmt.Sprint(nodePoolId2), []string{fmt.Sprintf("clusterId==%v", cluster1Id)})
+			response, err := departmentApiService.SumDepartmentNodePoolResources(ctx, fmt.Sprint(nodePoolId2), []string{fmt.Sprintf("clusterId==%v", cluster1Id)}, "")
 			Expect(err).To(BeNil())
 			sumResponse := response.Body.(api.DepartmentSumResponse)
 			// departments[0]: 3, departments[1]: 30, departments[2]: 30, deptWithNegative: -1 (unlimited)
 			// DeservedSum should be -1 (unlimited) because at least one department is unlimited
-			// WeightsSum should still be calculated normally: 76
+			// WeightsSum: 76, plus the agent's default weight of 1 for deptWithNegative, which sets none
 			Expect(sumResponse.DeservedSum).To(Equal(float64(-1)))
-			Expect(sumResponse.WeightsSum).To(Equal(float64(76)))
+			Expect(sumResponse.WeightsSum).To(Equal(float64(77)))
 
 			// Create a department with gpu_deserved = 0 - should be included in sum normally
 			deptWithZero := fmt.Sprintf("dept-zero-%s", createDepartmentName())
@@ -1235,14 +1235,14 @@ var _ = Describe("Project and Department nodepool resources API tests", Ordered,
 			createdDeptZero := createResponse.Body.(api.Department)
 			departmentIds = append(departmentIds, createdDeptZero.Id)
 
-			// Adding deptWithZero: Deserved=0 (included), Weight=0 (included)
+			// Adding deptWithZero: Deserved=0 (included), no weight set, so the agent's default of 1
 			// But since deptWithNegative still exists with -1, DeservedSum should still be -1
-			// WeightsSum = 76 + 0 = 76
-			response, err = departmentApiService.SumDepartmentNodePoolResources(ctx, fmt.Sprint(nodePoolId2), []string{fmt.Sprintf("clusterId==%v", cluster1Id)})
+			// WeightsSum = 77 + 1 = 78
+			response, err = departmentApiService.SumDepartmentNodePoolResources(ctx, fmt.Sprint(nodePoolId2), []string{fmt.Sprintf("clusterId==%v", cluster1Id)}, "")
 			Expect(err).To(BeNil())
 			sumResponse = response.Body.(api.DepartmentSumResponse)
 			Expect(sumResponse.DeservedSum).To(Equal(float64(-1)))
-			Expect(sumResponse.WeightsSum).To(Equal(float64(76)))
+			Expect(sumResponse.WeightsSum).To(Equal(float64(78)))
 
 			// delete createdDeptNegative.Id
 			deleteResponse, err := departmentApiService.DeleteDepartment(ctx, createdDeptNegative.Id)
@@ -1252,15 +1252,15 @@ var _ = Describe("Project and Department nodepool resources API tests", Ordered,
 
 		It("test sum with permitted scopes", func() {
 			// Baseline: sum for cluster1 + nodePoolId2 without any permitted-scopes restriction
-			// After previous tests: DeservedSum=108, WeightsSum=76
+			// After previous tests: DeservedSum=108, WeightsSum=77 (76 plus 1 for deptWithZero, which sets no weight)
 			baseResp, err := departmentApiService.SumDepartmentNodePoolResources(ctx, fmt.Sprint(nodePoolId2), []string{
 				fmt.Sprintf("clusterId==%v", cluster1Id),
-			})
+			}, "")
 			Expect(err).To(BeNil())
 			Expect(baseResp.Code).To(Equal(http.StatusOK))
 			baseSumResponse := baseResp.Body.(api.DepartmentSumResponse)
 			Expect(baseSumResponse.DeservedSum).To(Equal(float64(108)))
-			Expect(baseSumResponse.WeightsSum).To(Equal(float64(76)))
+			Expect(baseSumResponse.WeightsSum).To(Equal(float64(77)))
 
 			// When only departments[1] is permitted, sum should include only its 30 deserved / 30 weight on nodePoolId2
 			limitedCtx := context.WithValue(ctx, authorization_utils.PermittedScopesKey, &authorization_api.PermittedScopes{
@@ -1268,7 +1268,7 @@ var _ = Describe("Project and Department nodepool resources API tests", Ordered,
 			})
 			resp, err := departmentApiService.SumDepartmentNodePoolResources(limitedCtx, fmt.Sprint(nodePoolId2), []string{
 				fmt.Sprintf("clusterId==%v", cluster1Id),
-			})
+			}, "")
 			Expect(err).To(BeNil())
 			Expect(resp.Code).To(Equal(http.StatusOK))
 			sumResponse := resp.Body.(api.DepartmentSumResponse)
@@ -1281,7 +1281,7 @@ var _ = Describe("Project and Department nodepool resources API tests", Ordered,
 			})
 			resp, err = departmentApiService.SumDepartmentNodePoolResources(limitedCtx, fmt.Sprint(nodePoolId2), []string{
 				fmt.Sprintf("clusterId==%v", cluster1Id),
-			})
+			}, "")
 			Expect(err).To(BeNil())
 			Expect(resp.Code).To(Equal(http.StatusOK))
 			sumResponse = resp.Body.(api.DepartmentSumResponse)
@@ -1302,12 +1302,122 @@ var _ = Describe("Project and Department nodepool resources API tests", Ordered,
 			}
 			Expect(zeroQuotaCount).To(BeNumerically(">", 0))
 
-			response, err := departmentApiService.SumDepartmentNodePoolResources(ctx, fmt.Sprint(nodePoolId1), []string{fmt.Sprintf("clusterId==%v", cluster1Id)})
+			response, err := departmentApiService.SumDepartmentNodePoolResources(ctx, fmt.Sprint(nodePoolId1), []string{fmt.Sprintf("clusterId==%v", cluster1Id)}, "")
 			Expect(err).To(BeNil())
 			Expect(response.Code).To(Equal(http.StatusOK))
 			sumResponse := response.Body.(api.DepartmentSumResponse)
 			Expect(sumResponse.DeservedSum).To(Equal(float64(42)))
 			Expect(sumResponse.WeightsSum).To(BeNumerically("~", 42+float64(zeroQuotaCount)*services.MinOverQuotaWeight, 1e-9))
+		})
+	})
+
+	Context("test sums of quota edge cases", func() {
+		edgeClusterId := uuid.New().String()
+		fixedPoolId := "40"
+		adjustablePoolId := "41"
+		pools := []clustersOpenapi.NodepoolMinimal{
+			{Name: "fixed", Id: fixedPoolId, Phase: ptr.To(clustersOpenapi.NODEPOOLPHASE_READY), SchedulingCapabilities: NpSchedCapabilitiesDefault(true, false)},
+			{Name: "adjustable", Id: adjustablePoolId, Phase: ptr.To(clustersOpenapi.NODEPOOLPHASE_READY), SchedulingCapabilities: NpSchedCapabilitiesDefault(true, true)},
+		}
+		// One rank holds the quotas 4, 0, unlimited and 1; the adjustable pool gives them the weights not set, 2, 0
+		// and 1.5. A second rank holds one quota of 3 with weight 3. A quota can't be NULL (the column is NOT NULL),
+		// but a weight can.
+		type edgeRow struct {
+			rank     string
+			deserved *float64
+			weight   *float64
+		}
+		rows := []edgeRow{
+			{"MediumLow", ptr.To(4.0), nil},
+			{"MediumLow", ptr.To(0.0), ptr.To(2.0)},
+			{"MediumLow", ptr.To(-1.0), ptr.To(0.0)},
+			{"MediumLow", ptr.To(1.0), ptr.To(1.5)},
+			{"High", ptr.To(3.0), ptr.To(3.0)},
+		}
+		edgeResources := func(row edgeRow) []api.ResourcesNullable {
+			return []api.ResourcesNullable{
+				{NodePool: &api.ResourcesNodePool{Id: fixedPoolId, Name: "fixed"}, Rank: ptr.To(row.rank), Gpu: api.ResourcesNullableGpu{Deserved: row.deserved}},
+				{NodePool: &api.ResourcesNodePool{Id: adjustablePoolId, Name: "adjustable"}, Rank: ptr.To(row.rank), Gpu: api.ResourcesNullableGpu{Deserved: row.deserved, OverQuotaWeight: row.weight}},
+			}
+		}
+		var parentId string
+
+		BeforeAll(func() {
+			clusterServiceClient.On("GetNodePoolsMinimalByCluster", mock.Anything, edgeClusterId).Return(&clustersOpenapi.GetNodepoolsMinimal200Response{Nodepools: pools}, nil)
+			for _, pool := range pools {
+				clusterServiceClient.On("GetNodepoolMinimal", mock.Anything, pool.Id).Return(&pool, nil)
+			}
+			unlimited := edgeRow{"MediumLow", ptr.To(-1.0), nil}
+			response, err := departmentApiService.CreateDepartment(ctx, getDepartmentResourcesCreateRequest(createDepartmentName(), edgeClusterId, edgeResources(unlimited)[:1]))
+			Expect(err).To(BeNil())
+			Expect(response.Code).To(Equal(http.StatusCreated))
+			parentId = response.Body.(api.Department).Id
+			departmentIds = append(departmentIds, parentId)
+			// The parent leaves the department sums, so its own rows don't change them.
+			for _, row := range rows {
+				response, err := departmentApiService.CreateDepartment(ctx, getDepartmentResourcesCreateRequest(createDepartmentName(), edgeClusterId, edgeResources(row)))
+				Expect(err).To(BeNil())
+				Expect(response.Code).To(Equal(http.StatusCreated), "%+v", response.Body)
+				departmentIds = append(departmentIds, response.Body.(api.Department).Id)
+
+				response, err = projectApiService.CreateProject(ctx, getProjectResourcesCreateRequest(createProjectName(), parentId, edgeClusterId, edgeResources(row)))
+				Expect(err).To(BeNil())
+				Expect(response.Code).To(Equal(http.StatusCreated), "%+v", response.Body)
+				projectIds = append(projectIds, response.Body.(api.Project).Id)
+			}
+		})
+
+		type sums struct {
+			weights, deserved float64
+			ranks             []api.NodePoolResourcesRankSum
+		}
+		sumBoth := func(poolId string, filterBy []string, groupBy string) []sums {
+			projectResponse, err := projectApiService.SumProjectNodePoolResources(ctx, poolId, append(filterBy, fmt.Sprintf("parentId==%s", parentId)), groupBy)
+			Expect(err).To(BeNil())
+			Expect(projectResponse.Code).To(Equal(http.StatusOK))
+			project := projectResponse.Body.(api.SumResponse)
+
+			departmentResponse, err := departmentApiService.SumDepartmentNodePoolResources(ctx, poolId, append(filterBy, fmt.Sprintf("orgUnitId!=%s", parentId)), groupBy)
+			Expect(err).To(BeNil())
+			Expect(departmentResponse.Code).To(Equal(http.StatusOK))
+			department := departmentResponse.Body.(api.DepartmentSumResponse)
+
+			return []sums{
+				{project.WeightsSum, project.DeservedSum, project.Ranks},
+				{department.WeightsSum, department.DeservedSum, department.Ranks},
+			}
+		}
+		clusterFilter := func() []string { return []string{fmt.Sprintf("clusterId==%s", edgeClusterId)} }
+
+		It("counts each quota's scheduler weight when weights aren't adjustable", func() {
+			for _, got := range sumBoth(fixedPoolId, append(clusterFilter(), "rank==MediumLow"), "") {
+				Expect(got.weights).To(BeNumerically("~", 4+models.MinOverQuotaWeight+0+1, 1e-9))
+				Expect(got.deserved).To(Equal(float64(-1)))
+				Expect(got.ranks).To(BeNil())
+			}
+		})
+
+		It("counts a missing adjustable weight as the agent's default and keeps an explicit 0", func() {
+			for _, got := range sumBoth(adjustablePoolId, append(clusterFilter(), "rank==MediumLow"), "") {
+				Expect(got.weights).To(BeNumerically("~", models.AgentDefaultOverQuotaWeight+2+0+1.5, 1e-9))
+				Expect(got.deserved).To(Equal(float64(-1)))
+			}
+		})
+
+		It("returns the sums for each rank and their total when grouped by rank", func() {
+			for _, got := range sumBoth(fixedPoolId, clusterFilter(), "rank") {
+				Expect(got.ranks).To(HaveLen(2))
+				Expect(got.ranks[0]).To(Equal(api.NodePoolResourcesRankSum{Rank: "High", Count: 1, WeightsSum: 3, DeservedSum: 3}))
+				Expect(got.ranks[1].Rank).To(Equal("MediumLow"))
+				Expect(got.ranks[1].Count).To(Equal(int64(4)))
+				Expect(got.ranks[1].WeightsSum).To(BeNumerically("~", 5.01, 1e-9))
+				Expect(got.ranks[1].DeservedSum).To(Equal(float64(-1)))
+				Expect(got.weights).To(BeNumerically("~", 8.01, 1e-9))
+				Expect(got.deserved).To(Equal(float64(-1)))
+			}
+			for _, got := range sumBoth(adjustablePoolId, clusterFilter(), "rank") {
+				Expect(got.weights).To(BeNumerically("~", 7.5, 1e-9))
+			}
 		})
 	})
 

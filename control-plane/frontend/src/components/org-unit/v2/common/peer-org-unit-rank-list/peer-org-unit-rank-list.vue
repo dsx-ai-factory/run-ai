@@ -105,6 +105,7 @@ import { EQuotaEntity } from "@/models/resource.model";
 import { ErrorAlert } from "@/utils/error-alert.util";
 import { useQuasar } from "quasar";
 import { useSettingStore } from "@/stores/setting.store";
+import { schedulerWeight } from "./scheduler-weight.util";
 
 export interface Props {
   entityType?: EQuotaEntity;
@@ -190,7 +191,7 @@ const adjustedRankTotalWeights = computed(() => {
   allLoadedOrgUnits.value.forEach((orgUnit) => {
     const pendingChange = pendingOrgUnitChanges.value.get(orgUnit.orgUnitId);
     const originalRank = orgUnit.rank;
-    const originalWeight = orgUnit.resources?.gpu?.overQuotaWeight ?? 0;
+    const originalWeight = schedulerWeight(orgUnit.resources?.gpu, isOverQuotaPriorityEnabled.value);
 
     if (pendingChange) {
       const newRank = pendingChange.newRank ?? originalRank;

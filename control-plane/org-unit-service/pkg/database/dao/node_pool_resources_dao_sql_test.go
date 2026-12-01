@@ -26,9 +26,10 @@ const (
 	sqlCountDeptNodePoolResources             = `SELECT count(*) FROM department_node_pool_resources_view WHERE tenant_id = ?`
 	sqlCountProjNodePoolResources             = `SELECT count(*) FROM project_node_pool_resources_view WHERE tenant_id = ?`
 	sqlCountProjNodePoolResourcesWithGpuLimit = `SELECT count(*) FROM project_node_pool_resources_view WHERE tenant_id = ? AND COALESCE(gpu_limit, -1) is distinct from ?`
-	sqlSumProjResourcesAdjustable             = `SELECT CASE WHEN COUNT(CASE WHEN gpu_deserved IS NULL OR gpu_deserved < 0 THEN 1 END) > 0 THEN -1 ELSE COALESCE(SUM(gpu_deserved), 0) END AS deserved_sum, COALESCE(SUM(gpu_over_quota_weight), 0) AS weights_sum FROM project_node_pool_resources_view WHERE tenant_id = ? AND node_pool_id = ?`
+	sqlSumProjResourcesAdjustable             = `SELECT CASE WHEN COUNT(CASE WHEN gpu_deserved IS NULL OR gpu_deserved < 0 THEN 1 END) > 0 THEN -1 ELSE COALESCE(SUM(gpu_deserved), 0) END AS deserved_sum, COALESCE(SUM(COALESCE(gpu_over_quota_weight, 1)), 0) AS weights_sum FROM project_node_pool_resources_view WHERE tenant_id = ? AND node_pool_id = ?`
 	sqlSumProjResourcesFixed                  = `SELECT CASE WHEN COUNT(CASE WHEN gpu_deserved IS NULL OR gpu_deserved < 0 THEN 1 END) > 0 THEN -1 ELSE COALESCE(SUM(gpu_deserved), 0) END AS deserved_sum, COALESCE(SUM(CASE WHEN gpu_deserved IS NULL THEN 1 WHEN gpu_deserved = 0 THEN 0.01 WHEN gpu_deserved > 0 THEN gpu_deserved ELSE 0 END), 0) AS weights_sum FROM project_node_pool_resources_view WHERE tenant_id = ? AND node_pool_id = ?`
-	sqlSumDeptResourcesAdjustable             = `SELECT CASE WHEN COUNT(CASE WHEN gpu_deserved IS NULL OR gpu_deserved < 0 THEN 1 END) > 0 THEN -1 ELSE COALESCE(SUM(gpu_deserved), 0) END AS deserved_sum, COALESCE(SUM(gpu_over_quota_weight), 0) AS weights_sum FROM department_node_pool_resources_view WHERE tenant_id = ? AND node_pool_id = ?`
+	sqlSumDeptResourcesAdjustable             = `SELECT CASE WHEN COUNT(CASE WHEN gpu_deserved IS NULL OR gpu_deserved < 0 THEN 1 END) > 0 THEN -1 ELSE COALESCE(SUM(gpu_deserved), 0) END AS deserved_sum, COALESCE(SUM(COALESCE(gpu_over_quota_weight, 1)), 0) AS weights_sum FROM department_node_pool_resources_view WHERE tenant_id = ? AND node_pool_id = ?`
+	sqlSumDeptResourcesByRank                 = `SELECT rank, COUNT(*) AS count, CASE WHEN COUNT(CASE WHEN gpu_deserved IS NULL OR gpu_deserved < 0 THEN 1 END) > 0 THEN -1 ELSE COALESCE(SUM(gpu_deserved), 0) END AS deserved_sum, COALESCE(SUM(CASE WHEN gpu_deserved IS NULL THEN 1 WHEN gpu_deserved = 0 THEN 0.01 WHEN gpu_deserved > 0 THEN gpu_deserved ELSE 0 END), 0) AS weights_sum FROM department_node_pool_resources_view WHERE tenant_id = ? AND node_pool_id = ? GROUP BY rank ORDER BY rank`
 	sqlSumDeptResourcesFixed                  = `SELECT CASE WHEN COUNT(CASE WHEN gpu_deserved IS NULL OR gpu_deserved < 0 THEN 1 END) > 0 THEN -1 ELSE COALESCE(SUM(gpu_deserved), 0) END AS deserved_sum, COALESCE(SUM(CASE WHEN gpu_deserved IS NULL THEN 1 WHEN gpu_deserved = 0 THEN 0.01 WHEN gpu_deserved > 0 THEN gpu_deserved ELSE 0 END), 0) AS weights_sum FROM department_node_pool_resources_view WHERE tenant_id = ? AND node_pool_id = ?`
 	sqlSelectDeptNodePoolPerPair              = `SELECT * FROM department_node_pool_resources_view WHERE tenant_id = ? AND org_unit_id = ? AND node_pool_id = ? ORDER BY department_node_pool_resources_view.id LIMIT ?`
 	sqlSelectProjNodePoolPerPair              = `SELECT * FROM project_node_pool_resources_view WHERE tenant_id = ? AND org_unit_id = ? AND node_pool_id = ? ORDER BY project_node_pool_resources_view.id LIMIT ?`
@@ -124,6 +125,20 @@ var _ = Describe("Node pool resources DAO SQL", func() {
 			Expect(err).NotTo(HaveOccurred())
 			Expect(got.DeservedSum).To(Equal(float64(3)))
 			Expect(got.WeightsSum).To(Equal(3.01))
+		})
+	})
+	Describe("SumDepartmentNodePoolResourcesByRank", func() {
+		It("groups the sums by rank", func() {
+			mocker := setupSQLMock()
+			want := []NodePoolResourcesRankSums{
+				{Rank: "High", Count: 1, NodePoolResourcesSums: NodePoolResourcesSums{DeservedSum: 3, WeightsSum: 3}},
+				{Rank: "Low", Count: 2, NodePoolResourcesSums: NodePoolResourcesSums{DeservedSum: -1, WeightsSum: 1.01}},
+			}
+			mocker.ExpectQuery(sqlSumDeptResourcesByRank, testTenantID, testNodePoolID).Returns(want)
+
+			got, err := SumDepartmentNodePoolResourcesByRank(context.Background(), testTenantID, testNodePoolID, nil, false, nil)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(got).To(Equal(want))
 		})
 	})
 	Describe("SumDepartmentNodePoolResources", func() {

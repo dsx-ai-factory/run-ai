@@ -1,0 +1,21 @@
+type: object
+required:
+  - rank
+  - count
+  - weightsSum
+  - deservedSum
+properties:
+  rank:
+    type: string
+  count:
+    type: integer
+    format: int64
+    description: The number of rows in the rank.
+  weightsSum:
+    type: number
+    format: double
+    description: The rank's sum of GPU over-quota weights, counted as in the total.
+  deservedSum:
+    type: number
+    format: double
+    description: The rank's sum of guaranteed GPU quotas, or -1 when any of them is unlimited.

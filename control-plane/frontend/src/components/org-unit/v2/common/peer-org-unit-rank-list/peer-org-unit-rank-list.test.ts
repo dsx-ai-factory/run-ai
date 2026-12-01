@@ -584,6 +584,35 @@ describe("PeerOrgUnitRankList", () => {
       expect(vm.getFilterByForRank(EEntityPriorityValue.Lowest).rowsNumber).toBe(3); // 2 + 1 = 3
     });
 
+    it("moves a zero-quota peer's scheduler weight with it when weights follow the quota", async () => {
+      const { useSettingStore } = await import("@/stores/setting.store");
+      vi.mocked(useSettingStore).mockReturnValueOnce({ isOverQuotaPriorityEnabled: false } as never);
+      const wrapper = await mountComponent({ currentOrgUnitId: undefined, currentOrgUnitRank: undefined });
+      const vm = wrapper.vm as unknown as {
+        rankTotalWeights: Map<string, number>;
+        allLoadedOrgUnits: Map<string, ProjectNodePoolResources>;
+        pendingOrgUnitChanges: Map<string, { originalRank?: string; newRank?: string }>;
+        adjustedRankTotalWeights: Map<string, number>;
+      };
+      const zeroQuota = (id: string) => ({
+        ...createMockProjectNodePoolResource(id, id, EEntityPriorityValue.Medium),
+        resources: { gpu: { deserved: 0, overQuotaWeight: 0 } },
+      });
+      vm.rankTotalWeights.set(EEntityPriorityValue.Medium, 0.02);
+      vm.rankTotalWeights.set(EEntityPriorityValue.Low, 0);
+      vm.allLoadedOrgUnits.set("p1", zeroQuota("p1"));
+      vm.allLoadedOrgUnits.set("p2", zeroQuota("p2"));
+
+      vm.pendingOrgUnitChanges.set("p1", {
+        originalRank: EEntityPriorityValue.Medium,
+        newRank: EEntityPriorityValue.Low,
+      });
+      await flushPromises();
+
+      expect(vm.adjustedRankTotalWeights.get(EEntityPriorityValue.Medium)).toBeCloseTo(0.01);
+      expect(vm.adjustedRankTotalWeights.get(EEntityPriorityValue.Low)).toBeCloseTo(0.01);
+    });
+
     it("returns adjusted count when multiple entities are moved", async () => {
       // Setup: 5 projects in Medium rank, 1 in Low rank
       mockCountProjectsNodePoolResources.mockImplementation((filters: string[]) => {

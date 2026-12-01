@@ -1188,7 +1188,7 @@ func (s *DepartmentApiService) CountDepartmentNodePoolResources(ctx context.Cont
 	return api.Response(http.StatusOK, api.CountResponse{Count: *nodePoolResourcesCount}), nil
 }
 
-func (s *DepartmentApiService) SumDepartmentNodePoolResources(ctx context.Context, nodePoolId string, filterBy []string) (api.ImplResponse, error) {
+func (s *DepartmentApiService) SumDepartmentNodePoolResources(ctx context.Context, nodePoolId string, filterBy []string, groupBy string) (api.ImplResponse, error) {
 	tenantId, err := services.ParseTenantId(ctx)
 	if err != nil {
 		return services.HandleError(err, http.StatusBadRequest, "Failed to parse tenant id"), nil
@@ -1211,6 +1211,15 @@ func (s *DepartmentApiService) SumDepartmentNodePoolResources(ctx context.Contex
 		return errResponse, nil
 	}
 	capabilities := ptr.Deref(nodePoolMetadata.SchedulingCapabilities, cluster_openapi.SchedulingCapabilities{})
+
+	if groupBy == "rank" {
+		rankSums, err := dao.SumDepartmentNodePoolResourcesByRank(ctx, *tenantId, nodePoolId, filters, capabilities.AdjustableWeights, permittedScopes)
+		if err != nil {
+			return services.HandleDbError(ctx, err, "Failed to get department nodePool resources"), nil
+		}
+		ranks, total := services.RankSumsResponse(rankSums)
+		return api.Response(http.StatusOK, api.DepartmentSumResponse{DeservedSum: total.DeservedSum, WeightsSum: total.WeightsSum, Ranks: ranks}), nil
+	}
 
 	sums, err := dao.SumDepartmentNodePoolResources(ctx, *tenantId, nodePoolId, filters, capabilities.AdjustableWeights, permittedScopes)
 	if err != nil {
