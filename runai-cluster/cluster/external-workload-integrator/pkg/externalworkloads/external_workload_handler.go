@@ -48,7 +48,6 @@ import (
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/apimachinery/pkg/types"
-	servingv1 "knative.dev/serving/pkg/apis/serving/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
@@ -689,15 +688,20 @@ func (h *ExternalWorkloadHandler) updateObservedStatusIfNeeded(ctx context.Conte
 }
 
 func (h *ExternalWorkloadHandler) GetFreshObject(ctx context.Context, key client.ObjectKey, gvk schema.GroupVersionKind) (client.Object, error) {
-	if gvk == servingv1.SchemeGroupVersion.WithKind("Revision") {
-		return utils.GetObject(ctx, h.cachedClient, key.Name, key.Namespace,
-			func() client.Object { return &servingv1.Revision{} })
+	if handler, found := h.supportedGVKsHandlers[gvk]; found {
+		return handler.GetObject(ctx, key.Name, key.Namespace)
 	}
-	gvkHandler, found := h.supportedGVKsHandlers[gvk]
-	if !found {
-		return nil, errors.NewNotFound(v1alpha1.Resource("GVKsHandler"), "")
+
+	obj, err := h.cachedClient.Scheme().New(gvk)
+	if err != nil {
+		return nil, fmt.Errorf("create object for %s: %w", gvk, err)
 	}
-	return gvkHandler.GetObject(ctx, key.Name, key.Namespace)
+	object, ok := obj.(client.Object)
+	if !ok {
+		return nil, fmt.Errorf("object for %s does not implement client.Object", gvk)
+	}
+	object.GetObjectKind().SetGroupVersionKind(gvk)
+	return utils.GetObject(ctx, h.cachedClient, key.Name, key.Namespace, func() client.Object { return object })
 }
 
 func (h *ExternalWorkloadHandler) parseObjectToExternalWorkload(ctx context.Context, object client.Object,
