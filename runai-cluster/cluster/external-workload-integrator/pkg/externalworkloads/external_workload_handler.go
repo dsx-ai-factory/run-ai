@@ -46,6 +46,7 @@ import (
 	"k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
+	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -693,6 +694,9 @@ func (h *ExternalWorkloadHandler) GetFreshObject(ctx context.Context, key client
 	}
 
 	obj, err := h.cachedClient.Scheme().New(gvk)
+	if runtime.IsNotRegisteredError(err) {
+		return nil, errors.NewNotFound(v1alpha1.Resource("GVKsHandler"), "")
+	}
 	if err != nil {
 		return nil, fmt.Errorf("create object for %s: %w", gvk, err)
 	}
