@@ -1362,11 +1362,13 @@ func (h *ExternalWorkloadHandler) createExternalWorkloadForRunner(ctx context.Co
 		return nil
 	}
 
-	// the workload object may have appeared since the runner was enqueued; its own handler
-	// creates the ExternalWorkload, and racing it here would produce a second one
-	key := client.ObjectKey{Name: template.GetName(), Namespace: runner.Namespace}
-	if child, getErr := h.GetFreshObject(ctx, key, gvk); getErr == nil && !utils.IsObjectNilOrEmpty(child) {
-		return nil
+	// Only registered workload handlers can create the ExternalWorkload when the template
+	// object appears; other registered Kubernetes kinds still need the runner fallback.
+	if _, supported := h.supportedGVKsHandlers[gvk]; supported {
+		key := client.ObjectKey{Name: template.GetName(), Namespace: runner.Namespace}
+		if child, getErr := h.GetFreshObject(ctx, key, gvk); getErr == nil && !utils.IsObjectNilOrEmpty(child) {
+			return nil
+		}
 	}
 
 	existing, err := utils.GetExternalWorkloadOfWorkloadRunner(ctx, string(runner.UID),
