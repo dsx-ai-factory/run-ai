@@ -21,6 +21,7 @@ import (
 	authorization_utils "github.com/dsx-ai-factory/run-ai/control-plane/authorization/pkg/client/helpers"
 	"github.com/dsx-ai-factory/run-ai/control-plane/org-unit-service/generated/pkg/api"
 	"github.com/dsx-ai-factory/run-ai/control-plane/org-unit-service/pkg/database/dao"
+	"github.com/dsx-ai-factory/run-ai/control-plane/org-unit-service/pkg/database/models"
 	"github.com/dsx-ai-factory/run-ai/control-plane/org-unit-service/pkg/services/fair_share_simulation"
 )
 
@@ -30,7 +31,7 @@ const (
 
 	maxSimulatedOrgUnits         = 500
 	defaultDemandShareOfCapacity = 0.5
-	agentDefaultOverQuotaWeight  = 1.0
+	agentDefaultOverQuotaWeight  = models.AgentDefaultOverQuotaWeight
 )
 
 type simulationScenario struct {

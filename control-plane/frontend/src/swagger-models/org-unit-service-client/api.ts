@@ -1882,7 +1882,7 @@ export interface DepartmentStatusUpdateRequest {
  */
 export interface DepartmentSumResponse {
     /**
-     * The sum of the GPU over-quota weights the scheduler uses. When the node pool\'s weights aren\'t adjustable, each weight is the guaranteed GPU quota, a quota of 0 counts as 0.01, and an unlimited quota counts as 0.
+     * The sum of the GPU over-quota weights the scheduler uses. When the node pool\'s weights aren\'t adjustable, each weight is the guaranteed GPU quota: a quota of 0 counts as 0.01, an unlimited quota counts as 0, and a quota that isn\'t set counts as 1.
      * @type {number}
      * @memberof DepartmentSumResponse
      */
@@ -7466,7 +7466,7 @@ export interface SubmissionError {
  */
 export interface SumResponse {
     /**
-     * The sum of the GPU over-quota weights the scheduler uses. When the node pool\'s weights aren\'t adjustable, each weight is the guaranteed GPU quota, a quota of 0 counts as 0.01, and an unlimited quota counts as 0.
+     * The sum of the GPU over-quota weights the scheduler uses. When the node pool\'s weights aren\'t adjustable, each weight is the guaranteed GPU quota: a quota of 0 counts as 0.01, an unlimited quota counts as 0, and a quota that isn\'t set counts as 1.
      * @type {number}
      * @memberof SumResponse
      */
