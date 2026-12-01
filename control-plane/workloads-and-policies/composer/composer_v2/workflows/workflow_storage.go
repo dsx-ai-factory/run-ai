@@ -28,22 +28,22 @@ const (
 	s3InputsPrefix  = "s3-in-"
 )
 
-// composeTaskStorage composes the task's own storage, which only the task uses.
-func (wc *WorkflowComposer) composeTaskStorage(src *workloadsApi.WorkflowTaskStorage, template *wfv1.Template) func() *workloadsApi.Error {
+// composeTaskStorage composes the task's own storage, which only the task uses, and its home directory.
+func (wc *WorkflowComposer) composeTaskStorage(src *workloadsApi.WorkflowTaskStorage, createHomeDir *bool, template *wfv1.Template,
+) func() *workloadsApi.Error {
 	return func() *workloadsApi.Error {
-		if src == nil {
-			return nil
-		}
-
 		volumesAndMounts := composer.VolumesAndMounts{}
 		var mountPropagation workloadsApi.HostPathMountPropagation
 		runner := &composer.StepRunner{}
-		runner.Batch(
-			wc.fc.ComposeHostPath(itemized.HostPathPrefix, src.HostPath, &volumesAndMounts, composer.MapHostPathToK8sVol, nil, &mountPropagation),
-			wc.fc.ComposeConfigMap(itemized.ConfigMapPrefix, src.ConfigMapVolume, &volumesAndMounts, composer.MapConfigMapToK8sVol, nil),
-			wc.fc.ComposeEmptyDir(itemized.EmptyDirPrefix, src.EmptyDirVolume, &volumesAndMounts, composer.MapEmptyDirToK8sVol, nil),
-			wc.fc.ComposeSecretVolume(itemized.SecretStoragePrefix, src.SecretVolume, &volumesAndMounts, composer.MapSecretToK8sVol, nil),
-		)
+		if src != nil {
+			runner.Batch(
+				wc.fc.ComposeHostPath(itemized.HostPathPrefix, src.HostPath, &volumesAndMounts, composer.MapHostPathToK8sVol, nil, &mountPropagation),
+				wc.fc.ComposeConfigMap(itemized.ConfigMapPrefix, src.ConfigMapVolume, &volumesAndMounts, composer.MapConfigMapToK8sVol, nil),
+				wc.fc.ComposeEmptyDir(itemized.EmptyDirPrefix, src.EmptyDirVolume, &volumesAndMounts, composer.MapEmptyDirToK8sVol, nil),
+				wc.fc.ComposeSecretVolume(itemized.SecretStoragePrefix, src.SecretVolume, &volumesAndMounts, composer.MapSecretToK8sVol, nil),
+			)
+		}
+		runner.Run(wc.fc.ComposeHomeDirectory(createHomeDir, &volumesAndMounts, composer.MapEmptyDirToK8sVol, nil))
 		if err := runner.Error(); err != nil {
 			return err
 		}

@@ -118,6 +118,14 @@ var _ = Describe("workflow composer", func() {
 			specFname:     "task-storage",
 			expectedFname: "task-storage",
 		}),
+		Entry("a category, and fields of a task's container and pod", composerTest{
+			specFname:     "task-fields",
+			expectedFname: "task-fields",
+		}),
+		Entry("a task's security", composerTest{
+			specFname:     "security",
+			expectedFname: "security",
+		}),
 	)
 
 	DescribeTable("requires the GPU optimization setting", func(specFname string, required bool) {
@@ -231,6 +239,14 @@ var _ = Describe("workflow composer", func() {
 			"environment-variable-without-name",
 			"group 'prepare', task 'prepare': environmentVariables: name is required",
 		),
+		Entry("a readiness probe without a port",
+			"readiness-probe-without-port",
+			"group 'serve', task 'serve': probes.readiness.handler.httpGet: port must be provided",
+		),
+		Entry("a privileged task that must run as non-root",
+			"privileged-non-root",
+			"group 'sim', task 'sim': runAsNonRoot can't be true when privileged is true",
+		),
 		Entry("a reference to a compute profile that doesn't exist",
 			"unknown-compute-ref",
 			"group 'train', task 'train': computeRef: compute 'h100' doesn't exist",
@@ -331,6 +347,11 @@ var _ = Describe("workflow composer", func() {
 			"input-on-task-storage",
 			"group 'train', task 'train': storageRef 'data': inputs[0]: mountPath '/mnt/in/prepare' can't be in folder '/mnt/in', "+
 				"because the folder gets a volume, and the task already mounts another volume on it",
+		),
+		Entry("an output folder that is the task's home directory",
+			"output-on-home-dir",
+			"group 'prepare', task 'prepare': storageRef 'data': output: mountPath '/home/runai-home' is already the mount path of "+
+				"another volume of the task",
 		),
 		Entry("an input directly under the root folder",
 			"input-under-root",

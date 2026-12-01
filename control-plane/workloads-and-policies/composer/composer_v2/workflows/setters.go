@@ -6,6 +6,7 @@
 package workflows
 
 import (
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"slices"
@@ -24,10 +25,21 @@ import (
 type fnS3BucketSetter func(*s3BucketInfo, any, any) *workloadsApi.Error
 type fnS3OutputSetter func(*s3ArtifactInfo, any, any) *workloadsApi.Error
 type fnS3InputsSetter func(*s3InputsInfo, any, any) *workloadsApi.Error
+type fnPodSpecPatchSetter func(*podSpecPatch, any, any) *workloadsApi.Error
 
 type imagePullSecretsTarget struct {
 	spec   *wfv1.WorkflowSpec
 	config *openapi.WorkloadV2Configuration
+}
+
+// podSpecPatch holds the fields of the task's pod that an Argo template has no field for, which Argo merges into the pod
+// from the template's podSpecPatch. Its fields are omitted when empty, because Argo merges every field of the patch into
+// the pod: a corev1.PodSpec, for example, would patch the pod's containers with null.
+type podSpecPatch struct {
+	HostIPC                       bool             `json:"hostIPC,omitempty"`
+	HostNetwork                   bool             `json:"hostNetwork,omitempty"`
+	DNSPolicy                     corev1.DNSPolicy `json:"dnsPolicy,omitempty"`
+	TerminationGracePeriodSeconds *int64           `json:"terminationGracePeriodSeconds,omitempty"`
 }
 
 type s3BucketInfo struct {
@@ -155,6 +167,21 @@ func s3InputsToTemplate(src *s3InputsInfo, target any, _ any) *workloadsApi.Erro
 			ArtifactLocation: wfv1.ArtifactLocation{S3: &wfv1.S3Artifact{S3Bucket: input.Bucket, Key: input.Key}},
 		})
 	}
+	return nil
+}
+
+func podSpecPatchToString(src *podSpecPatch, target any, _ any) *workloadsApi.Error {
+	patch, ok := target.(*string)
+	if !ok || patch == nil {
+		return workloadsApi.NewError(http.StatusInternalServerError,
+			fmt.Sprintf("podSpecPatchToString: target type %T is not a non-nil *string", target))
+	}
+
+	patchJson, err := json.Marshal(src)
+	if err != nil {
+		return workloadsApi.NewError(http.StatusInternalServerError, fmt.Sprintf("podSpecPatchToString: %v", err))
+	}
+	*patch = string(patchJson)
 	return nil
 }
 

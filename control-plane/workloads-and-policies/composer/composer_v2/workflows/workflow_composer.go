@@ -6,6 +6,7 @@
 package workflows
 
 import (
+	"context"
 	"fmt"
 	"slices"
 
@@ -104,6 +105,7 @@ func (wc *WorkflowComposer) Compose(src *workloadsApi.WorkflowSpecSpec, target *
 			wc.fc.CopyString(&wc.fc.Namespace, &meta.Namespace, composer.StringToString, nil),
 			wc.fc.CopyString(&wc.fc.WorkloadName, &meta.Name, composer.StringToString, nil),
 			wc.fc.ComposeNameAndTypeLabels(wc.fc.WorkloadName, wc.fc.WorkloadType, workflow.WorkflowKind, wc.fc.ProjectName, &meta.Labels, composer.MapToMapString, nil),
+			wc.fc.CopyString(src.Category.Get(), &meta.Labels, composer.StringToMapString, composer.WorkloadCategoryLabel),
 
 			wc.fc.CopyString(convutils.Ref(mainTemplate), &wf.Spec.Entrypoint, composer.StringToString, nil),
 			wc.fc.CopyString(&wc.fc.WorkloadName, &wf.Spec.PodMetadata.Labels, composer.StringToMapString, workflowPodLabel),
@@ -174,6 +176,7 @@ func (wc *WorkflowComposer) composeTaskTemplate(groupIndex int, group *workloads
 		container := template.Container
 		credsCookie := &composer_v2.PersonalCredsCookie{WorkloadName: wc.fc.WorkloadName}
 		var envVarsUsingCreds []composer.EnvVarInfo
+		var patch podSpecPatch
 
 		runner := &composer.StepRunner{}
 		runner.Batch(
@@ -187,26 +190,49 @@ func (wc *WorkflowComposer) composeTaskTemplate(groupIndex int, group *workloads
 			wc.fc.CopyString(task.Command.Get(), &container.Command, composer.UnixStrToStringArray, nil),
 			wc.fc.CopyString(task.Args.Get(), &container.Args, composer.UnixStrToStringArray, nil),
 			wc.fc.ComposeEnvironmentVariables(wc.assetsMapping, task.EnvironmentVariables, &container.Env, composer.EnvVarsToK8sEnv, nil, &envVarsUsingCreds),
+			// After the task's environment variables, so that a HOME that the task sets is kept.
+			wc.fc.ComposeHomeDirEnvVar(task.CreateHomeDir.Get(), &container.Env, composer.EnvVarsToK8sEnv, nil),
 			wc.fc.CopyString(task.WorkingDir.Get(), &container.WorkingDir, composer.StringToString, nil),
+			wc.fc.CopyBoolean(task.Stdin.Get(), &container.Stdin, composer.BoolToBool, nil),
+			wc.fc.CopyBoolean(task.Tty.Get(), &container.TTY, composer.BoolToBool, nil),
+			wc.fc.ComposeTerminationGracePeriod(context.TODO(), task.TerminationGracePeriodSeconds.Get(), &patch.TerminationGracePeriodSeconds,
+				composer.NonZeroIntToInt, nil),
 
 			wc.fc.ComposeImagePullSecrets(wc.assetsMapping, task.ImagePullSecrets,
 				&imagePullSecretsTarget{spec: &target.Workflow.Spec, config: &target.Config}, imagePullSecretsToWorkflow, credsCookie),
 		)
 		runner.Run(wc.fc.ComposeEnvVarsUsingCreds(envVarsUsingCreds,
 			&composer_v2.EnvVarUsingCredTarget{Config: &target.Config, EnvVars: &container.Env}, composer_v2.EnvVarsUsingCredSetter, credsCookie))
+		if probes := task.Probes.Get(); probes != nil {
+			runner.Run(wc.fc.ComposeReadinessProbe(probes.Readiness.Get(), &container.ReadinessProbe, composer.ProbeToK8s, nil))
+		}
+		runner.Run(wc.composeSecurity(task.Security.Get(), template, &patch))
 		if computeRef := convutils.Deref(task.ComputeRef.Get(), ""); computeRef != "" {
 			runner.Run(wc.composeCompute(computeRef, profiles.compute[computeRef], template))
 		}
 		placementRef := convutils.Deref(task.PlacementRef.Get(), "")
 		runner.Run(wc.composePlacement(nodePools, placementRef, profiles.placement[placementRef], template))
 		runner.Batch(
-			wc.composeTaskStorage(task.Storage.Get(), template),
+			wc.composeTaskStorage(task.Storage.Get(), task.CreateHomeDir.Get(), template),
 			wc.composeStorageRefs(group, task, profiles, template),
+			wc.composePodSpecPatch(&patch, &template.PodSpecPatch, podSpecPatchToString, nil),
 		)
 		if err := runner.Error(); err != nil {
 			return workloadsApi.NewError(err.Code, fmt.Sprintf("group '%s', task '%s': %s", groupName(group), name, err.Message))
 		}
 		return nil
+	}
+}
+
+// composePodSpecPatch composes the fields of the task's pod that the template has no field for, which Argo merges into
+// the pod.
+func (wc *WorkflowComposer) composePodSpecPatch(src *podSpecPatch, target any, setter fnPodSpecPatchSetter, cookie any,
+) func() *workloadsApi.Error {
+	return func() *workloadsApi.Error {
+		if composer.IsEmpty(*src) {
+			return nil
+		}
+		return setter(src, target, cookie)
 	}
 }
 
