@@ -223,7 +223,7 @@ replace sigs.k8s.io/controller-runtime => sigs.k8s.io/controller-runtime v0.23.3
 
 replace knative.dev/serving => knative.dev/serving v0.44.0
 
-replace knative.dev/pkg => knative.dev/pkg v0.0.0-20250424013628-d5e74d29daa3
+replace knative.dev/pkg => knative.dev/pkg v0.0.0-20260531000007-52dbd5ece63f
 
 replace knative.dev/networking => knative.dev/networking v0.0.0-20250117155906-67d1c274ba6a
 

@@ -269,7 +269,7 @@ replace (
 	k8s.io/kubelet => k8s.io/kubelet v0.35.4
 
 	knative.dev/networking => knative.dev/networking v0.0.0-20250117155906-67d1c274ba6a
-	knative.dev/pkg => knative.dev/pkg v0.0.0-20250424013628-d5e74d29daa3
+	knative.dev/pkg => knative.dev/pkg v0.0.0-20260531000007-52dbd5ece63f
 	knative.dev/serving => knative.dev/serving v0.44.0
 
 	sigs.k8s.io/controller-runtime => sigs.k8s.io/controller-runtime v0.23.3

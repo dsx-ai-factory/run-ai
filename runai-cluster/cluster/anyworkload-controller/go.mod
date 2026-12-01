@@ -205,7 +205,7 @@ require (
 	k8s.io/apimachinery v0.37.0
 	k8s.io/client-go v1.5.2
 	k8s.io/utils v0.0.0-20260626114624-be93311217bd
-	knative.dev/pkg v0.0.0-20260120122510-4a022ed9999a
+	knative.dev/pkg v0.0.0-20260531000007-52dbd5ece63f
 	sigs.k8s.io/controller-runtime v0.24.1
 	sigs.k8s.io/gateway-api v1.5.1
 	sigs.k8s.io/jobset v0.10.1
