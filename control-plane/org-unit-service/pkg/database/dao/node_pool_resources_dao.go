@@ -7,7 +7,6 @@ package dao
 
 import (
 	"context"
-	"fmt"
 	"time"
 
 	"k8s.io/utils/ptr"
@@ -207,31 +206,10 @@ func countNodePoolResources(
 	return &count, nil
 }
 
-type NodePoolResourcesSums struct {
-	DeservedSum float64
-	WeightsSum  float64
-}
-
-// deserved_sum is -1 if any value is unlimited.
-func nodePoolResourcesSumsSelect(nodePoolAdjustableWeights bool) string {
-	weight := models.NonAdjustableGpuWeightColumn
-	if nodePoolAdjustableWeights {
-		weight = "gpu_over_quota_weight"
-	}
-	return fmt.Sprintf(`
-		CASE 
-			WHEN COUNT(CASE WHEN gpu_deserved IS NULL OR gpu_deserved < 0 THEN 1 END) > 0 
-			THEN -1 
-			ELSE COALESCE(SUM(gpu_deserved), 0) 
-		END AS deserved_sum,
-		COALESCE(SUM(%s), 0) AS weights_sum
-	`, weight)
-}
-
-func SumProjectNodePoolResources(ctx context.Context, tenantId string, nodePoolId string,
+func SumProjectNodePoolResourcesGpuWeights(ctx context.Context, tenantId string, nodePoolId string,
 	filterBy []queryapi.Filter, nodePoolAdjustableWeights bool,
 	permittedScopes *openapi.PermittedScopes,
-) (*NodePoolResourcesSums, error) {
+) (*float64, error) {
 	query := runaidb.DB().WithContext(ctx).
 		Table(models.ProjectNodePoolResourcesView).
 		Where("tenant_id = ?", tenantId).
@@ -244,20 +222,32 @@ func SumProjectNodePoolResources(ctx context.Context, tenantId string, nodePoolI
 		}
 	}
 
-	query = applyParameterizedFilters(query, filterBy).Select(nodePoolResourcesSumsSelect(nodePoolAdjustableWeights))
+	query = applyParameterizedFilters(query, filterBy)
 
-	var sums NodePoolResourcesSums
-	if _, err := query.Scan(&sums); err != nil {
-		logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("Failed to get project node pool <%s> resources sums: %v", nodePoolId, err)
+	if nodePoolAdjustableWeights {
+		query = query.Select("COALESCE(SUM(gpu_over_quota_weight), 0)")
+	} else {
+		// if AdjustableWeights is off, we sum the gpu_deserved instead as weights_sum
+		query = query.Select("COALESCE(SUM(CASE WHEN gpu_deserved >= 0 THEN gpu_deserved ELSE 0 END), 0)")
+	}
+
+	var sum float64
+	if _, err := query.Scan(&sum); err != nil {
+		logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("Failed to get project node pool <%s> resources gpu weights sum: %v", nodePoolId, err)
 		return nil, err
 	}
-	return &sums, nil
+	return &sum, nil
+}
+
+type DepartmentNodePoolResourcesSums struct {
+	DeservedSum float64
+	WeightsSum  float64
 }
 
 func SumDepartmentNodePoolResources(ctx context.Context, tenantId string, nodePoolId string,
 	filterBy []queryapi.Filter, nodePoolAdjustableWeights bool,
 	permittedScopes *openapi.PermittedScopes,
-) (*NodePoolResourcesSums, error) {
+) (*DepartmentNodePoolResourcesSums, error) {
 	query := runaidb.DB().WithContext(ctx).
 		Table(models.DepartmentNodePoolResourcesView).
 		Where("tenant_id = ?", tenantId).
@@ -270,9 +260,31 @@ func SumDepartmentNodePoolResources(ctx context.Context, tenantId string, nodePo
 		}
 	}
 
-	query = applyParameterizedFilters(query, filterBy).Select(nodePoolResourcesSumsSelect(nodePoolAdjustableWeights))
+	query = applyParameterizedFilters(query, filterBy)
 
-	var sums NodePoolResourcesSums
+	if nodePoolAdjustableWeights {
+		query = query.Select(`
+			CASE 
+				WHEN COUNT(CASE WHEN gpu_deserved IS NULL OR gpu_deserved < 0 THEN 1 END) > 0 
+				THEN -1 
+				ELSE COALESCE(SUM(gpu_deserved), 0) 
+			END AS deserved_sum,
+			COALESCE(SUM(gpu_over_quota_weight), 0) AS weights_sum
+		`)
+	} else {
+		// if AdjustableWeights is off, we sum the gpu_deserved instead as weights_sum
+		// but deserved_sum returns -1 if any value is unlimited
+		query = query.Select(`
+			CASE 
+				WHEN COUNT(CASE WHEN gpu_deserved IS NULL OR gpu_deserved < 0 THEN 1 END) > 0 
+				THEN -1 
+				ELSE COALESCE(SUM(gpu_deserved), 0) 
+			END AS deserved_sum,
+			COALESCE(SUM(CASE WHEN gpu_deserved >= 0 THEN gpu_deserved ELSE 0 END), 0) AS weights_sum
+		`)
+	}
+
+	var sums DepartmentNodePoolResourcesSums
 	if _, err := query.Scan(&sums); err != nil {
 		logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("Failed to get department node pool <%s> resources sums: %v", nodePoolId, err)
 		return nil, err

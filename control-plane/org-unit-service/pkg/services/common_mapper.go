@@ -31,7 +31,10 @@ import (
 const (
 	defaultNodePoolName        = "default"
 	ResourcePriorityMinVersion = "2.20"
-	MinOverQuotaWeight         = models.MinOverQuotaWeight
+	// MinOverQuotaWeight is the floor applied to the API response value of
+	// OverQuotaWeight when adjustable weights are disabled and deserved == 0,
+	// so the cluster scheduler can still fairshare/reclaim for the queue.
+	MinOverQuotaWeight = 0.01
 )
 
 type QuotaStatus struct {
