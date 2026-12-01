@@ -4,13 +4,14 @@
 
 Name | Type | Description | Notes
 ------------ | ------------- | ------------- | -------------
-**WeightsSum** | **float64** |  | 
+**WeightsSum** | **float64** | The sum of the GPU over-quota weights the scheduler uses. When the node pool&#39;s weights aren&#39;t adjustable, each weight is the guaranteed GPU quota, a quota of 0 counts as 0.01, and an unlimited quota counts as 0. | 
+**DeservedSum** | **float64** | The sum of the guaranteed GPU quotas, or -1 when any of them is unlimited. | 
 
 ## Methods
 
 ### NewSumResponse
 
-`func NewSumResponse(weightsSum float64, ) *SumResponse`
+`func NewSumResponse(weightsSum float64, deservedSum float64, ) *SumResponse`
 
 NewSumResponse instantiates a new SumResponse object
 This constructor will assign default values to properties that have it defined,
@@ -43,6 +44,26 @@ and a boolean to check if the value has been set.
 `func (o *SumResponse) SetWeightsSum(v float64)`
 
 SetWeightsSum sets WeightsSum field to given value.
+
+
+### GetDeservedSum
+
+`func (o *SumResponse) GetDeservedSum() float64`
+
+GetDeservedSum returns the DeservedSum field if non-nil, zero value otherwise.
+
+### GetDeservedSumOk
+
+`func (o *SumResponse) GetDeservedSumOk() (*float64, bool)`
+
+GetDeservedSumOk returns a tuple with the DeservedSum field if it's non-nil, zero value otherwise
+and a boolean to check if the value has been set.
+
+### SetDeservedSum
+
+`func (o *SumResponse) SetDeservedSum(v float64)`
+
+SetDeservedSum sets DeservedSum field to given value.
 
 
 
