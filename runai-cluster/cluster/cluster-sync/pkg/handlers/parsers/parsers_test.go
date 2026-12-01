@@ -816,6 +816,99 @@ var _ = Describe("Parsers", Ordered, func() {
 			Expect(parsedNodeInfo.Status).To(Equal(parsers.ReadyPhase))
 		})
 
+		It("Parse Node To Update Info Request - Ready - DRA nvidia components pods running", func() {
+			draDriverPod := nvidiaComponentsPod.DeepCopy()
+			draDriverPod.Name = "nvidia-dra-driver-kubelet-plugin"
+			draDriverPod.UID = types.UID("dra-driver-pod-uid")
+			draDriverPod.Labels = map[string]string{
+				"app": "nvidia-dra-driver-kubelet-plugin",
+			}
+
+			dcgmExporterDraPod := nvidiaComponentsPod.DeepCopy()
+			dcgmExporterDraPod.Name = "nvidia-dcgm-exporter-dra"
+			dcgmExporterDraPod.UID = types.UID("dcgm-exporter-dra-pod-uid")
+			dcgmExporterDraPod.Labels = map[string]string{
+				"app": "nvidia-dcgm-exporter-dra",
+			}
+
+			fakeClientBuilder = fakerunaiclient.NewClientBuilder().WithScheme(scheme).WithObjects(draDriverPod, dcgmExporterDraPod)
+			fakeCachedClient = fakecachedclient.NewFakeCachedClient(fakeClientBuilder)
+			nodeParser = parsers.NewNodeParser(fakeCachedClient)
+
+			node.Status.Conditions = []corev1.NodeCondition{readyCondition}
+
+			parsedNodeInfo := nodeParser.ParseNodeToServerScheme(node)
+			Expect(parsedNodeInfo.Status).To(Equal(parsers.ReadyPhase))
+			Expect(parsedNodeInfo.Conditions).To(BeEmpty())
+		})
+
+		It("Parse Node To Update Info Request - Ready - DRA nvidia components pods with app.kubernetes.io/name labels", func() {
+			for _, draDriverLabel := range []string{"nvidia-dra-driver", "nvidia-dra-driver-gpu"} {
+				draDriverPod := nvidiaComponentsPod.DeepCopy()
+				draDriverPod.Name = draDriverLabel
+				draDriverPod.UID = types.UID("dra-driver-pod-uid-" + draDriverLabel)
+				draDriverPod.Labels = map[string]string{
+					"app.kubernetes.io/name": draDriverLabel,
+				}
+
+				dcgmExporterDraPod := nvidiaComponentsPod.DeepCopy()
+				dcgmExporterDraPod.Name = "dcgm-exporter-dra"
+				dcgmExporterDraPod.UID = types.UID("dcgm-exporter-dra-pod-uid-" + draDriverLabel)
+				dcgmExporterDraPod.Labels = map[string]string{
+					"app.kubernetes.io/name": "dcgm-exporter-dra",
+				}
+
+				fakeClientBuilder = fakerunaiclient.NewClientBuilder().WithScheme(scheme).WithObjects(draDriverPod, dcgmExporterDraPod)
+				fakeCachedClient = fakecachedclient.NewFakeCachedClient(fakeClientBuilder)
+				nodeParser = parsers.NewNodeParser(fakeCachedClient)
+
+				node.Status.Conditions = []corev1.NodeCondition{readyCondition}
+
+				parsedNodeInfo := nodeParser.ParseNodeToServerScheme(node)
+				Expect(parsedNodeInfo.Status).To(Equal(parsers.ReadyPhase))
+				Expect(parsedNodeInfo.Conditions).To(BeEmpty())
+			}
+		})
+
+		It("Parse Node To Update Info Request - Ready - DRA nvidia components deploy labels", func() {
+			fakeClientBuilder = fakerunaiclient.NewClientBuilder().WithScheme(scheme)
+			fakeCachedClient = fakecachedclient.NewFakeCachedClient(fakeClientBuilder)
+			nodeParser = parsers.NewNodeParser(fakeCachedClient)
+
+			node.Status.Conditions = []corev1.NodeCondition{readyCondition}
+			node.Labels["nvidia.com/gpu.deploy.dra-driver"] = "true"
+			node.Labels["nvidia.com/gpu.deploy.dcgm-exporter-dra"] = "true"
+
+			parsedNodeInfo := nodeParser.ParseNodeToServerScheme(node)
+			Expect(parsedNodeInfo.Status).To(Equal(parsers.ReadyPhase))
+			Expect(parsedNodeInfo.Conditions).To(BeEmpty())
+		})
+
+		It("Parse Node To Update Info Request - Not Ready - DRA nvidia components only dra-driver running", func() {
+			draDriverPod := nvidiaComponentsPod.DeepCopy()
+			draDriverPod.Name = "nvidia-dra-driver-kubelet-plugin"
+			draDriverPod.UID = types.UID("dra-driver-pod-uid")
+			draDriverPod.Labels = map[string]string{
+				"app": "nvidia-dra-driver-kubelet-plugin",
+			}
+
+			fakeClientBuilder = fakerunaiclient.NewClientBuilder().WithScheme(scheme).WithObjects(draDriverPod)
+			fakeCachedClient = fakecachedclient.NewFakeCachedClient(fakeClientBuilder)
+			nodeParser = parsers.NewNodeParser(fakeCachedClient)
+
+			node.Status.Conditions = []corev1.NodeCondition{readyCondition}
+
+			parsedNodeInfo := nodeParser.ParseNodeToServerScheme(node)
+			Expect(parsedNodeInfo.Status).To(Equal(parsers.NotReadyPhase))
+			Expect(parsedNodeInfo.Conditions).To(ConsistOf(
+				clustersvcswagger.NodeStatusConditionDetails{
+					Type:    parsers.MissingNvidiaDcgmExporter,
+					Reason:  parsers.MissingNvidiaDcgmExporter,
+					Message: utils.Ref("nvidia-dcgm-exporter pod is missing from node"),
+				},
+			))
+		})
+
 		It("Parse Node To Update Info Request - Not Ready - Missing nvidia components - pod running on a different node", func() {
 			nvidiaComponentsPod.Spec.NodeName = nvidiaComponentsPod.Spec.NodeName + "different-nodeeee"
 			fakeClientBuilder = fakerunaiclient.NewClientBuilder().WithScheme(scheme).WithObjects(nvidiaComponentsPod)

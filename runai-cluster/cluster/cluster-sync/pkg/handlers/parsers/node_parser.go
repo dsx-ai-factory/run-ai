@@ -370,11 +370,14 @@ func (nodeParser *NodeParser) isNodeLabeledWithNvidiaComponent(node *corev1.Node
 	dgxValue := "true"
 
 	var labelKeyFromConfig string
+	var draKey string
 	switch nvidiaComponentName {
 	case "container-toolkit":
 		labelKeyFromConfig = nodeParser.nodeLabelNvidiaContainerToolkit
+		draKey = "nvidia.com/gpu.deploy.dra-driver"
 	case "dcgm-exporter":
 		labelKeyFromConfig = nodeParser.nodeLabelNvidiaDcgmExporter
+		draKey = "nvidia.com/gpu.deploy.dcgm-exporter-dra"
 	}
 
 	if labelKeyFromConfig == dgxKey {
@@ -385,7 +388,7 @@ func (nodeParser *NodeParser) isNodeLabeledWithNvidiaComponent(node *corev1.Node
 		if value != dgxValue {
 			continue
 		}
-		if key == dgxKey {
+		if key == dgxKey || (draKey != "" && key == draKey) {
 			return true
 		}
 		if labelKeyFromConfig != "" && key == labelKeyFromConfig {
@@ -567,12 +570,23 @@ func getLabelSelectorsForNvidiaComponent(nvidiaComponentName string) []client.Li
 		fmt.Sprintf("nvidia-%s", nvidiaComponentName), fmt.Sprintf("nvidia-%s-daemonset", nvidiaComponentName),
 		fmt.Sprintf("%s-daemonset", nvidiaComponentName), nvidiaComponentName,
 	}
+	if nvidiaComponentName == "dcgm-exporter" {
+		appValues = append(appValues, "nvidia-dcgm-exporter-dra", "dcgm-exporter-dra")
+	}
 
 	result := []client.ListOption{}
 	for _, appValue := range appValues {
 		for _, appKey := range appKeys {
 			result = append(result, client.MatchingLabels{appKey: appValue})
 		}
+	}
+
+	if nvidiaComponentName == "container-toolkit" {
+		result = append(result,
+			client.MatchingLabels{"app": "nvidia-dra-driver-kubelet-plugin"},
+			client.MatchingLabels{"app.kubernetes.io/name": "nvidia-dra-driver"},
+			client.MatchingLabels{"app.kubernetes.io/name": "nvidia-dra-driver-gpu"},
+		)
 	}
 
 	return result
