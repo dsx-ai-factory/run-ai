@@ -10,13 +10,9 @@
       'resource-cell--warning': active && !loading && !validation.errors.length && validation.warnings.length > 0,
     }"
     :title="editorTitle"
-    :trigger-aria-label="departmentName ? `${editorTitle} for ${departmentName}` : undefined"
+    :trigger-aria-label="departmentName ? `${editorTitle} for ${departmentName}: ${shownValue}` : undefined"
     :popup-class="`scheduling-resource-popup scheduling-resource-popup--${kind}`"
-    :display-value="
-      (kind === EResourceEditorKind.Limit && value == null) || (kind !== EResourceEditorKind.Weight && value === -1)
-        ? 'Unlimited'
-        : (displayValue ?? value ?? 'Unknown')
-    "
+    :display-value="shownValue"
     :disabled="disabled"
     :disabled-tooltip="disabledTooltip"
     :is-submit-disabled="kind === EResourceEditorKind.Weight ? loading || unchangedInheritedWeight : applyDisabled"
@@ -143,6 +139,12 @@ const editorTitle = computed(
       : props.kind === EResourceEditorKind.Limit
         ? "Max GPU allocation"
         : "Guaranteed GPUs"),
+);
+const shownValue = computed(() =>
+  (props.kind === EResourceEditorKind.Limit && props.value == null) ||
+  (props.kind !== EResourceEditorKind.Weight && props.value === -1)
+    ? "Unlimited"
+    : String(props.displayValue ?? props.value ?? "Unknown"),
 );
 const rankedWeight = computed(() => props.title === "Weight within rank");
 const weightHelp = computed(

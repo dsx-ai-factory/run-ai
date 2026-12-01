@@ -69,18 +69,38 @@ export function rankedDepartmentRows<T extends IDepartmentSchedulingEdit>(
           count += (edit.rank === rank ? 1 : 0) - (original.rank === rank ? 1 : 0);
       }
     if (!count && !rows.length) return [];
-    const label = entityPriorityMap[rank] ?? rank;
     return [
       {
         key: `rank-${rank}`,
         group: true,
         rank,
-        name: label.charAt(0) + label.slice(1).toLowerCase(),
+        name: rankDisplayName(rank),
         count: Math.max(count, rows.length),
       },
       ...(expanded.has(rank) ? rows : []),
     ];
   });
+}
+export interface IDepartmentPoolValues {
+  quota?: number;
+  rank?: string;
+  weight?: number;
+  limit?: number | null;
+}
+// The summary lists only what the pool's scheduling mode lets the department set.
+export function departmentPoolSummary(fields: IGpuSchedulingFields, values: IDepartmentPoolValues): string[] {
+  const details: string[] = [];
+  if (fields.guaranteedGpus && values.quota != null)
+    details.push(`Guaranteed GPUs ${values.quota === -1 ? "Unlimited" : values.quota}`);
+  if (fields.rank && values.rank) details.push(`Rank ${rankDisplayName(values.rank)}`);
+  if (fields.weight && !fields.automaticWeight && values.weight != null) details.push(`Weight ${values.weight}`);
+  if (fields.maxGpuAllocation)
+    details.push(`Max GPU allocation ${values.limit == null || values.limit === -1 ? "Unlimited" : values.limit}`);
+  return details;
+}
+export function rankDisplayName(rank: string): string {
+  const label = entityPriorityMap[rank] ?? rank;
+  return label.charAt(0) + label.slice(1).toLowerCase();
 }
 export function previewDepartmentWeightPercentage(
   row: IDepartmentSchedulingEdit,

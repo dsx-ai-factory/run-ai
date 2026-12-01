@@ -215,10 +215,14 @@ export enum EResourceEditorKind {
 }
 
 export const DEPARTMENT_PAGE_SIZE = 50;
+export const DEPARTMENT_LOAD_ALL_PAGE_SIZE = 500;
+// The batch patch API accepts at most this many rows per request.
+export const NODE_POOL_RESOURCES_PATCH_BATCH_SIZE = 100;
 export interface IDepartmentPages {
   nextOffset?: number;
   loadingAll: boolean;
-  loadNext: () => Promise<boolean>;
+  // With a rank, loads that rank's next page; without one, the next page across all ranks.
+  loadNext: (rank?: string) => Promise<boolean>;
   loadAll: () => Promise<boolean>;
 }
 

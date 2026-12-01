@@ -99,15 +99,18 @@ import {
   toSchedulingCapabilities,
   type IDepartmentSchedulingEdit,
   type SchedulingDraft,
+  NODE_POOL_RESOURCES_PATCH_BATCH_SIZE,
 } from "@/models/node-pool-scheduling.model";
-import { ESchedulingMode, getSchedulingMode, isSupportedSchedulingMode } from "@/models/scheduling-mode.model";
 import { ENTITY_PRIORITY_SELECT_OPTIONS } from "@/models/org-unit.model";
 import { orgUnitService } from "@/services/control-plane/org-unit.service/org-unit.service";
+import type { IDepartmentPoolValues } from "@/components/org-unit/v2/common/node-pool-department-table/node-pool-department-table.util";
+import { savedSchedulingDraft } from "@/utils/node-pool-scheduling.util/saved-scheduling-draft.util";
 import {
   DepartmentNodePoolResourcesFilterSortFields,
   type DepartmentNodePoolResources,
+  type FailedNodePoolResourcesPatchRequest,
 } from "@/swagger-models/org-unit-service-client";
-import type { SchedulingCapabilitiesNullable } from "@/swagger-models/cluster-service-client";
+import type { Nodepool, NodepoolMinimal } from "@/swagger-models/cluster-service-client";
 import { buildDepartmentSchedulingPatches } from "@/utils/node-pool-scheduling.util/node-pool-scheduling-save.util";
 import { extractErrorMessages } from "@/utils/error-alert.util";
 import { filterUtil } from "@/utils/filter.util/filter.util";
@@ -119,7 +122,7 @@ export interface Props {
   readOnly?: boolean;
   isOnlyNodePool?: boolean;
   // The pool's settings from the node pool list, so the columns are right before the pool itself loads.
-  initialCapabilities?: SchedulingCapabilitiesNullable;
+  minimalNodePool?: NodepoolMinimal;
   // Rows the previous pool's table showed; pools list the same departments, so the placeholder keeps the height.
   loadingRows?: number;
 }
@@ -127,7 +130,7 @@ export interface Props {
 const props = withDefaults(defineProps<Props>(), { readOnly: false, isOnlyNodePool: false, loadingRows: 5 });
 
 const emit = defineEmits<{
-  "update:guaranteed-gpus": [nodePoolName: string, quota: number | undefined];
+  "update:department-values": [nodePoolName: string, values: IDepartmentPoolValues | undefined];
   "update:table-rows": [count: number];
 }>();
 
@@ -147,7 +150,9 @@ const {
   rank,
   refresh,
   loadQuotaContext,
-} = useNodePoolSchedulingData(toRef(props, "nodePoolId"));
+} = useNodePoolSchedulingData(toRef(props, "nodePoolId"), {
+  fallbackPool: () => props.minimalNodePool as Nodepool | undefined,
+});
 
 const ranks = ENTITY_PRIORITY_SELECT_OPTIONS.map((option) => option.value).reverse();
 const showSettings = ref(false);
@@ -167,33 +172,25 @@ const description = computed(() =>
     : "Set how GPU capacity is split between departments in this node pool",
 );
 
-const capabilities = computed(() => pool.value?.schedulingCapabilities ?? props.initialCapabilities);
+const capabilities = computed(() => pool.value?.schedulingCapabilities ?? props.minimalNodePool?.schedulingCapabilities);
 
-const savedDraft = computed<SchedulingDraft>(() => {
-  const saved = capabilities.value;
-  const mode = getSchedulingMode(saved);
-  return createSchedulingDraft({
-    mode: isSupportedSchedulingMode(mode) ? mode : undefined,
-    automaticWeights: mode === ESchedulingMode.Guaranteed ? saved?.adjustableWeights === false : true,
-    cpuQuota: saved?.cpuQuota === true,
-    maxAllocation: saved?.limits === true,
-    capabilities: saved,
-    departments: {},
-  });
-});
+const savedDraft = computed<SchedulingDraft>(() =>
+  savedSchedulingDraft(capabilities.value, pool.value?.schedulingConfiguration),
+);
 const draft = ref<SchedulingDraft>(savedDraft.value);
 // Reloading the same pool after a save returns a new object; only a different pool or new settings reset the edits.
 watch(
-  () => JSON.stringify([pool.value?.id, capabilities.value]),
+  () => JSON.stringify([pool.value?.id, capabilities.value, pool.value?.schedulingConfiguration]),
   () => (draft.value = createSchedulingDraft(savedDraft.value)),
 );
 
 // The department being edited may sit beyond the loaded pages; fetch its row so it can lead the table.
 const currentRow = ref<DepartmentNodePoolResources>();
+// Keyed on the pool snapshot, which is replaced on every load and refresh, so each page of rows doesn't refetch it.
 watch(
-  [pool, baselineRows],
-  async ([loadedPool, loadedRows]) => {
-    if (!loadedPool || loadedRows.some((row) => row.orgUnitId === props.departmentId)) {
+  pool,
+  async (loadedPool) => {
+    if (!loadedPool || baselineRows.value.some((row) => row.orgUnitId === props.departmentId)) {
       currentRow.value = undefined;
       return;
     }
@@ -285,19 +282,23 @@ const ownRowOnly = computed(
 );
 const showSaveButton = computed(() => !props.readOnly && permissions.value.view && !ownRowOnly.value);
 
-const currentGuaranteedGpus = computed(() => {
-  if (!toSchedulingCapabilities(draft.value).quota) return undefined;
-  return (
-    draft.value.departments[props.departmentId]?.quota ??
-    rows.value.find((row) => row.orgUnitId === props.departmentId)?.resources.gpu?.deserved ??
-    undefined
-  );
+const currentDepartmentValues = computed<IDepartmentPoolValues | undefined>(() => {
+  const row = rows.value.find((candidate) => candidate.orgUnitId === props.departmentId);
+  if (!row) return undefined;
+  const edit = draft.value.departments[props.departmentId];
+  const gpu = row.resources.gpu;
+  return {
+    quota: edit?.quota ?? gpu?.deserved ?? undefined,
+    rank: edit?.rank ?? row.rank,
+    weight: edit?.weight ?? gpu?.overQuotaWeight ?? undefined,
+    limit: edit?.limit !== undefined ? edit.limit : gpu?.limit,
+  };
 });
-// Until the rows load, the summary keeps the department's saved value for this pool.
+// Until the rows load, the summary keeps the department's saved values for this pool.
 watch(
-  [currentGuaranteedGpus, loading],
-  ([quota, isLoading]) => {
-    if (!isLoading) emit("update:guaranteed-gpus", props.nodePoolName, quota);
+  [currentDepartmentValues, loading],
+  ([values, isLoading]) => {
+    if (!isLoading) emit("update:department-values", props.nodePoolName, values);
   },
   { immediate: true },
 );
@@ -313,19 +314,37 @@ async function validateProjectQuotas(): Promise<void> {
 }
 
 // Rejects with the reason when anything stays unsaved; saved rows leave the draft either way.
-async function save(): Promise<void> {
+let pendingSave: Promise<void> | undefined;
+
+// The card's Save and the unsaved-changes dialog can both ask to save; they share one request.
+function save(): Promise<void> {
+  pendingSave ??= runSave().finally(() => (pendingSave = undefined));
+  return pendingSave;
+}
+
+// Saved rows leave the draft batch by batch, so failed rows and rows a failed request never sent stay for a retry.
+async function runSave(): Promise<void> {
   if (!pool.value || !isDirty.value) return;
   if (validationError.value) throw new Error(validationError.value);
   saving.value = true;
   saveError.value = "";
+  const failed: FailedNodePoolResourcesPatchRequest[] = [];
   try {
     await validateProjectQuotas();
     const patchRequests = buildDepartmentSchedulingPatches(pool.value, draft.value);
-    const result = await orgUnitService.batchPatchDepartmentNodePoolResources({ patchRequests });
-    const failed = result.failed ?? [];
-    const failedIds = new Set(failed.map((failure) => failure.payload?.orgUnitId));
-    for (const id of Object.keys(draft.value.departments)) if (!failedIds.has(id)) delete draft.value.departments[id];
-    await refresh();
+    try {
+      for (let start = 0; start < patchRequests.length; start += NODE_POOL_RESOURCES_PATCH_BATCH_SIZE) {
+        const batch = patchRequests.slice(start, start + NODE_POOL_RESOURCES_PATCH_BATCH_SIZE);
+        const result = await orgUnitService.batchPatchDepartmentNodePoolResources({ patchRequests: batch });
+        const failedIds = new Set((result.failed ?? []).map((failure) => failure.payload?.orgUnitId));
+        for (const row of batch) if (!failedIds.has(row.orgUnitId)) delete draft.value.departments[row.orgUnitId];
+        failed.push(...(result.failed ?? []));
+      }
+      const patched = new Set(patchRequests.map((row) => row.orgUnitId));
+      for (const id of Object.keys(draft.value.departments)) if (!patched.has(id)) delete draft.value.departments[id];
+    } finally {
+      await refresh();
+    }
     if (failed.length) {
       throw new Error(
         `Some departments weren't saved: ${failed.map((failure) => `${departmentName(failure.payload?.orgUnitId)}: ${failure.message || "unknown error"}`).join("; ")}`,

@@ -1243,6 +1243,49 @@ describe("scheduling department table", () => {
     wrapper.unmount();
   });
   it.each([
+    { rawWeightsAvailable: false, loadsAll: false, share: "25%" },
+    { rawWeightsAvailable: true, loadsAll: true, share: "Unknown" },
+  ])(
+    "loads every department for automatic percentages only when the server sums custom weights (raw $rawWeightsAvailable)",
+    ({ rawWeightsAvailable, loadsAll, share }) => {
+      vi.stubGlobal(
+        "IntersectionObserver",
+        class {
+          observe() {}
+          unobserve() {}
+          disconnect() {}
+        },
+      );
+      const loadAll = vi.fn().mockResolvedValue(true);
+      const automaticRows = [{ ...rows[0], resources: { gpu: { deserved: 2 } } }];
+      const wrapper = mount(Table, {
+        props: {
+          rows: automaticRows,
+          baselineRows: automaticRows,
+          draft: { ...draft, mode: ESchedulingMode.Guaranteed, automaticWeights: true },
+          rawWeightsAvailable,
+          departmentPages: { nextOffset: 50, loadingAll: false, loadNext: vi.fn(), loadAll },
+          aggregates: { MediumLow: { weightsSum: 8, deservedSum: 8, automaticWeightsSum: 8 } },
+          rankCounts: { MediumLow: 60 },
+          ranks: ["MediumLow"],
+          readonly: false,
+          loading: false,
+        },
+        global: {
+          plugins: [Quasar, createTestingPinia({ createSpy: vi.fn })],
+          directives: { "click-outside": {}, permission: {} },
+        },
+      });
+      const weight = wrapper
+        .findAllComponents(DepartmentResourceEditor)
+        .find((cell) => cell.props("kind") === EResourceEditorKind.Weight);
+      expect(loadAll).toHaveBeenCalledTimes(loadsAll ? 1 : 0);
+      expect(weight?.props("displayValue")).toBe(share);
+      wrapper.unmount();
+      vi.unstubAllGlobals();
+    },
+  );
+  it.each([
     { quotas: [2, 6], shares: ["25%", "75%"] },
     { quotas: [1, 10], shares: ["9.09%", "90.91%"] },
   ])("retains the displayed shares $shares when switching to Custom", async ({ quotas, shares }) => {
@@ -1447,7 +1490,7 @@ describe("the department being edited", () => {
     wrapper.unmount();
   });
 
-  it("shows only the department's own row, without grouping, search or table actions", () => {
+  it("shows only the department's own row with its rank, without grouping, search or filters", async () => {
     const wrapper = mountWith({
       rows: [twoRows[1]],
       currentDepartmentId: "b",
@@ -1456,8 +1499,15 @@ describe("the department being edited", () => {
     });
 
     expect(wrapper.findAll(".rank-header")).toHaveLength(0);
-    expect(wrapper.findComponent(RunaiPageActions).props("showSearch")).toBe(false);
-    expect(wrapper.findComponent(RunaiPageActions).props("disableActions")).toBe(true);
+    expect(wrapper.get('[aid="own-row-rank"]').text()).toBe("Medium low");
+    const actions = wrapper.findComponent(RunaiPageActions);
+    expect(actions.props("showSearch")).toBe(false);
+    expect(actions.props("disableActions")).toBe(false);
+    expect(wrapper.findComponent(SchedulingFilters).exists()).toBe(false);
+
+    wrapper.findComponent(QCheckbox).vm.$emit("update:model-value", true);
+    await flushPromises();
+    expect(actions.props("selectedRowsAmount")).toBe(1);
     wrapper.unmount();
   });
 
@@ -1471,6 +1521,33 @@ describe("the department being edited", () => {
     expect(other.props("disabled")).toBe(true);
     expect(other.props("disabledTooltip")).toBe("You don’t have permission to perform this action");
     expect(other.classes()).toContain("resource-cell--no-permission");
+    wrapper.unmount();
+  });
+
+  it.each([
+    {
+      name: "keeps a saved Custom pool's limits and automatic weights",
+      capabilities: { quota: true, ranks: false, adjustableWeights: false, limits: true },
+      columns: ["selection", "quota", "department", "weight", "limit", "result"],
+      weightDisabled: true,
+    },
+    {
+      name: "falls back to guaranteed quota when a saved pool omits the quota flag",
+      capabilities: { ranks: true, adjustableWeights: true, limits: false },
+      columns: ["selection", "quota", "department", "weight", "result"],
+      weightDisabled: false,
+    },
+  ])("$name", ({ capabilities, columns, weightDisabled }) => {
+    const wrapper = mountWith({ draft: { ...draft, mode: ESchedulingMode.Custom, capabilities } });
+
+    const table = wrapper.findComponent({ name: "QTable" });
+    expect((table.props("columns") as { name: string }[]).map((column) => column.name)).toEqual(columns);
+    const editors = wrapper.findAllComponents(DepartmentResourceEditor);
+    expect(editors.some((editor) => editor.props("kind") === EResourceEditorKind.Quota)).toBe(true);
+    expect(editors.find((editor) => editor.props("kind") === EResourceEditorKind.Weight)?.props("disabled")).toBe(
+      weightDisabled,
+    );
+    expect(editors.some((editor) => editor.props("kind") === EResourceEditorKind.Limit)).toBe(columns.includes("limit"));
     wrapper.unmount();
   });
 });

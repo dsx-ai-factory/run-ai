@@ -12,6 +12,8 @@ import { loadSchedulingResources } from "./node-pool-scheduling-data.util";
 
 interface IWizardDataOptions {
   retryCapacity?: boolean;
+  // Used when the full pool is forbidden, so users with minimal node pool access still get the step's data.
+  fallbackPool?: () => Nodepool | undefined;
   resetStep?: (poolChanged: boolean) => void;
   loadStep?: (pool: Nodepool) => Promise<void>;
 }
@@ -45,6 +47,16 @@ export function useNodePoolWizardData(poolId: Ref<string>, options: IWizardDataO
       retry = setTimeout(() => void refreshCapacity(snapshot, request, true), 5000);
   }
 
+  async function loadPool(id: string): Promise<Nodepool> {
+    try {
+      return await clusterService.getNodepool(id);
+    } catch (error) {
+      const fallback = error instanceof ForbiddenError ? options.fallbackPool?.() : undefined;
+      if (!fallback || fallback.id !== id) throw error;
+      return fallback;
+    }
+  }
+
   async function refresh() {
     if (disposed) return;
     clearTimeout(retry);
@@ -61,7 +73,7 @@ export function useNodePoolWizardData(poolId: Ref<string>, options: IWizardDataO
     loading.value = !!id;
     if (!id) return;
     try {
-      const snapshot = await clusterService.getNodepool(id);
+      const snapshot = await loadPool(id);
       if (request !== version) return;
       pool.value = snapshot;
       await Promise.all([refreshCapacity(snapshot, request), options.loadStep?.(snapshot)]);

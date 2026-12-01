@@ -400,6 +400,17 @@ describe("department resource editor", () => {
     );
     wrapper.unmount();
   });
+  it.each([
+    { kind: EResourceEditorKind.Quota, value: 3, label: "Guaranteed GPUs for Alpha: 3" },
+    { kind: EResourceEditorKind.Limit, value: -1, label: "Max GPU allocation for Alpha: Unlimited" },
+  ])("names the column, department and shown value for screen readers ($label)", ({ kind, value, label }) => {
+    const wrapper = mount(Editor, {
+      props: { id: "a", kind, value, departmentName: "Alpha" },
+      global: { plugins: [Quasar], stubs: { EditableCellPopup: popup } },
+    });
+    expect(wrapper.getComponent(popup).attributes("trigger-aria-label")).toBe(label);
+    wrapper.unmount();
+  });
   it("applies finite quota with saved unlimited maximum allocation", async () => {
     const wrapper = mount(Editor, {
       props: { value: 2, kind: EResourceEditorKind.Quota, id: "a", limit: -1, context: { childQuotaSum: 0 } },

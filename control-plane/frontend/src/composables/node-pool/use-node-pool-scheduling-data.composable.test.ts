@@ -81,7 +81,7 @@ describe("scoped scheduling reads", () => {
     vi.mocked(orgUnitService.getDepartmentNodePoolResources).mockImplementation(
       async (_filters, _sort, _order, offset, limit) => ({
         nodePoolResources: rows.slice(offset ?? 0, (offset ?? 0) + (limit ?? 50)),
-        next: (offset ?? 0) + DEPARTMENT_PAGE_SIZE < rows.length ? (offset ?? 0) + DEPARTMENT_PAGE_SIZE : undefined,
+        next: (offset ?? 0) + (limit ?? 50) < rows.length ? (offset ?? 0) + (limit ?? 50) : undefined,
       }),
     );
     vi.mocked(orgUnitService.countDepartmentNodePoolResources).mockImplementation(async (filters) =>
@@ -99,9 +99,8 @@ describe("scoped scheduling reads", () => {
     await Promise.all([data.departmentPages.value.loadAll(), data.departmentPages.value.loadNext()]);
     expect(data.baselineRows.value).toEqual(rows);
     expect(data.departmentPages.value.nextOffset).toBeUndefined();
-    expect(orgUnitService.getDepartmentNodePoolResources).toHaveBeenCalledTimes(
-      Math.ceil(rows.length / DEPARTMENT_PAGE_SIZE),
-    );
+    // One first page, one scrolled page, then the rest in one large page.
+    expect(orgUnitService.getDepartmentNodePoolResources).toHaveBeenCalledTimes(3);
     expect(data.aggregates.value.High.rawWeightsSum).toBe(316);
     const visibleRows = data.baselineRows.value;
     const refresh = data.refresh();
@@ -110,6 +109,59 @@ describe("scoped scheduling reads", () => {
     expect(data.baselineRows.value).toEqual(rows);
     expect(data.departmentPages.value.nextOffset).toBeUndefined();
   });
+  it("pages each rank on its own and knows every row is loaded once the ranks are complete", async () => {
+    const rows = Array.from({ length: 160 }, (_, i) => ({
+      id: String(i),
+      orgUnitId: String(i),
+      orgUnitName: `Dept ${String(i).padStart(3, "0")}`,
+      clusterId: "c",
+      nodePoolId: "p",
+      nodePoolName: "pool",
+      rank: i % 2 ? "Low" : "High",
+      resources: { gpu: { overQuotaWeight: 1, deserved: 1 } },
+    }));
+    vi.mocked(clusterService.getNodepool).mockResolvedValue({
+      id: "p",
+      clusterId: "c",
+      name: "pool",
+      phase: "Empty",
+      schedulingCapabilities: { quota: true, ranks: true, adjustableWeights: true },
+    } as never);
+    vi.mocked(orgUnitService.getDepartmentNodePoolResources).mockImplementation(
+      async (filters, _sort, _order, offset = 0, limit = 50) => {
+        const rank = filters?.find((filter) => filter.startsWith("rank=="))?.slice(6);
+        const matching = rows.filter((row) => !rank || row.rank === rank);
+        return {
+          nodePoolResources: matching.slice(offset, offset + limit),
+          next: offset + limit < matching.length ? offset + limit : undefined,
+        };
+      },
+    );
+    vi.mocked(orgUnitService.countDepartmentNodePoolResources).mockImplementation(async (filters) =>
+      filters?.some((filter) => filter === "rank==High" || filter === "rank==Low") ? 80 : 0,
+    );
+    vi.mocked(orgUnitService.sumDepartmentNodePoolResources).mockResolvedValue({ weightsSum: 80, deservedSum: 80 });
+    const pageCalls = () => vi.mocked(orgUnitService.getDepartmentNodePoolResources).mock.calls.length - callsBefore;
+    const callsBefore = vi.mocked(orgUnitService.getDepartmentNodePoolResources).mock.calls.length;
+    const data = useNodePoolSchedulingData(ref("p"));
+    await flushPromises();
+    const lowRows = () => data.baselineRows.value.filter((row) => row.rank === "Low").length;
+    expect(lowRows()).toBe(25);
+
+    await data.departmentPages.value.loadNext("Low");
+    expect(vi.mocked(orgUnitService.getDepartmentNodePoolResources).mock.calls.at(-1)?.[0]).toContain("rank==Low");
+    expect(lowRows()).toBe(50);
+    await data.departmentPages.value.loadNext("Low");
+    expect(lowRows()).toBe(80);
+    expect(data.departmentPages.value.nextOffset).toBeDefined();
+
+    await data.departmentPages.value.loadNext("High");
+    await data.departmentPages.value.loadNext("High");
+    expect(data.baselineRows.value).toHaveLength(160);
+    expect(data.departmentPages.value.nextOffset).toBeUndefined();
+    expect(pageCalls()).toBe(5);
+  });
+
   it("treats an explicit empty department child list as zero project quota", async () => {
     vi.mocked(orgUnitService.getDepartment).mockResolvedValue({ clusterId: "c", children: [] } as never);
     expect(await loadDepartmentQuota({ poolId: "p", clusterId: "c" }, "empty")).toEqual({

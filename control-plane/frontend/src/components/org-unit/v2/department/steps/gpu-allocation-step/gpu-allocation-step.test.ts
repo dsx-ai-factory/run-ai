@@ -130,10 +130,29 @@ describe("GpuAllocationStep", () => {
 
   it("shows the table with the pool's columns before the pool itself loads", async () => {
     setData({ snapshot: ref(undefined), baselineRows: ref([]), loading: ref(true) });
-    await mountStep({ initialCapabilities: POOL.schedulingCapabilities });
+    await mountStep({ minimalNodePool: POOL });
 
     expect(table().exists()).toBe(true);
     expect(table().props("draft")).toMatchObject({ mode: "Guaranteed quota", maxAllocation: true });
+  });
+
+  it("shows the pool's saved fairshare and minimum runtime in its settings", async () => {
+    setData({
+      snapshot: ref({
+        ...POOL,
+        schedulingConfiguration: {
+          timeBasedFairShare: { enabled: true, historicalUsageWeight: 3, windowDuration: "7d" },
+          minGuaranteedRuntime: "15m",
+        },
+      }),
+    });
+    await mountStep();
+
+    expect(table().props("draft")).toMatchObject({
+      timeFairshare: true,
+      historicalWeight: 3,
+      minimumRuntime: { Minutes: 15 },
+    });
   });
 
   it("shows a placeholder, not Unlimited, while the pool's capacity loads", async () => {
@@ -144,12 +163,15 @@ describe("GpuAllocationStep", () => {
     expect(wrapper.find('[aid="pool-gpu-capacity"]').text()).not.toContain("Unlimited");
   });
 
-  it("reports the department's guaranteed GPUs as they're edited", async () => {
+  it("reports the department's values as they're edited", async () => {
     await mountStep();
-    table().vm.$emit("edit", { id: DEPARTMENT_ID, quota: 9 });
+    table().vm.$emit("edit", { id: DEPARTMENT_ID, quota: 9, rank: "High" });
     await flushPromises();
 
-    expect(wrapper.emitted("update:guaranteed-gpus")?.at(-1)).toEqual([POOL.name, 9]);
+    expect(wrapper.emitted("update:department-values")?.at(-1)).toEqual([
+      POOL.name,
+      { quota: 9, rank: "High", weight: 2, limit: -1 },
+    ]);
   });
 
   it("saves only department rows, then clears the draft", async () => {
@@ -195,6 +217,19 @@ describe("GpuAllocationStep", () => {
     expect(ids).toEqual([DEPARTMENT_ID, "dep-2"]);
   });
 
+  it("fetches the department's own row once while more pages arrive", async () => {
+    const baselineRows = ref([row("dep-2", 2)]);
+    setData({ baselineRows });
+    await mountStep();
+
+    baselineRows.value = [row("dep-2", 2), row("dep-3", 1)];
+    await flushPromises();
+    baselineRows.value = [row("dep-2", 2), row("dep-3", 1), row("dep-4", 1)];
+    await flushPromises();
+
+    expect(orgUnitService.getDepartmentNodePoolResources).toHaveBeenCalledOnce();
+  });
+
   it("keeps a failed row's edit after the reload that follows a partial save", async () => {
     const snapshot = ref({ ...POOL });
     setData({ snapshot, refresh: vi.fn(async () => (snapshot.value = { ...POOL })) });
@@ -211,6 +246,43 @@ describe("GpuAllocationStep", () => {
 
     expect((table().props("draft") as SchedulingDraft).departments[DEPARTMENT_ID]).toMatchObject({ quota: 9 });
     expect(step().isDirty).toBe(true);
+  });
+
+  it("saves more than 100 rows in batches and keeps the rows of a failed batch for a retry", async () => {
+    const many = Array.from({ length: 101 }, (_, i) => row(`dep-${i + 10}`, 1));
+    setData({ baselineRows: ref([row(DEPARTMENT_ID, 5), ...many]), canEditDepartment: () => true });
+    vi.mocked(orgUnitService.batchPatchDepartmentNodePoolResources)
+      .mockResolvedValueOnce({ failed: [], totalFailed: 0 } as never)
+      .mockRejectedValueOnce(new Error("network"));
+    await mountStep();
+    for (const edit of many) table().vm.$emit("edit", { id: edit.orgUnitId, rank: "High" });
+    await flushPromises();
+
+    await expect(step().save()).rejects.toThrow("network");
+    await flushPromises();
+
+    const calls = vi.mocked(orgUnitService.batchPatchDepartmentNodePoolResources).mock.calls;
+    expect(calls.map(([request]) => request.patchRequests.length)).toEqual([100, 1]);
+    const left = Object.keys((table().props("draft") as SchedulingDraft).departments);
+    expect(left).toEqual([many[100].orgUnitId]);
+    expect(step().isDirty).toBe(true);
+  });
+
+  it("shares one request between saves that overlap", async () => {
+    let finish: (value: unknown) => void = () => undefined;
+    vi.mocked(orgUnitService.batchPatchDepartmentNodePoolResources).mockReturnValue(
+      new Promise((resolve) => (finish = resolve)) as never,
+    );
+    await mountStep();
+    table().vm.$emit("edit", { id: DEPARTMENT_ID, quota: 9 });
+    await flushPromises();
+
+    const first = step().save();
+    const second = step().save();
+    finish({ failed: [], totalFailed: 0 });
+    await Promise.all([first, second]);
+
+    expect(orgUnitService.batchPatchDepartmentNodePoolResources).toHaveBeenCalledOnce();
   });
 
   it("blocks a save that edits a department the user can't update", async () => {

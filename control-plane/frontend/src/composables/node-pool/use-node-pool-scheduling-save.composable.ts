@@ -7,7 +7,11 @@ import { clusterService } from "@/services/control-plane/cluster.service/cluster
 import { orgUnitService } from "@/services/control-plane/org-unit.service/org-unit.service";
 import { ResourcesResetAction } from "@/swagger-models/org-unit-service-client";
 import type { Nodepool, SchedulingCapabilitiesNullable } from "@/swagger-models/cluster-service-client/index";
-import { weightFromGuaranteedQuota, type SchedulingDraft } from "@/models/node-pool-scheduling.model";
+import {
+  NODE_POOL_RESOURCES_PATCH_BATCH_SIZE,
+  weightFromGuaranteedQuota,
+  type SchedulingDraft,
+} from "@/models/node-pool-scheduling.model";
 import { buildSchedulingSave } from "@/utils/node-pool-scheduling.util/node-pool-scheduling-save.util";
 export function switchingToCustomWeights(saved?: SchedulingCapabilitiesNullable, next?: SchedulingCapabilitiesNullable) {
   return (
@@ -142,8 +146,8 @@ export function useNodePoolSchedulingSave(getPool: () => Nodepool) {
           setPendingReset();
         }
         const pending = plan.departments.filter((row) => completed.get(row.orgUnitId) !== JSON.stringify(row));
-        for (let start = 0; start < pending.length; start += 100) {
-          const batch = pending.slice(start, start + 100);
+        for (let start = 0; start < pending.length; start += NODE_POOL_RESOURCES_PATCH_BATCH_SIZE) {
+          const batch = pending.slice(start, start + NODE_POOL_RESOURCES_PATCH_BATCH_SIZE);
           const result = await orgUnitService.batchPatchDepartmentNodePoolResources({ patchRequests: batch });
           const succeeded = new Set(
             (result.succeeded ?? []).filter((row) => row.nodePoolId === pool.id).map((row) => row.orgUnitId),

@@ -6,7 +6,11 @@ import { computed, getCurrentScope, onScopeDispose, ref, type Ref } from "vue";
 import { permissionService } from "@/services/authorization/permission.service/permission.service";
 import { useAuthStore } from "@/stores/auth.store/index";
 import type { PermittedScopes } from "@/swagger-models/authorization-client/index";
-import type { IDepartmentPages, ISchedulingTotals } from "@/models/node-pool-scheduling.model";
+import {
+  DEPARTMENT_LOAD_ALL_PAGE_SIZE,
+  type IDepartmentPages,
+  type ISchedulingTotals,
+} from "@/models/node-pool-scheduling.model";
 import { usePermissionStore } from "@/stores/permissions.store/index";
 import { useSettingStore } from "@/stores/setting.store/index";
 import { orgUnitSettingsService } from "@/services/control-plane/org-unit-settings.service/org-unit-settings.service";
@@ -27,7 +31,10 @@ import {
 } from "@/composables/node-pool/node-pool-scheduling-data.util";
 import { extractErrorMessages } from "@/utils/error-alert.util/index";
 
-export function useNodePoolSchedulingData(poolId: Ref<string>) {
+export function useNodePoolSchedulingData(
+  poolId: Ref<string>,
+  options: { fallbackPool?: () => Nodepool | undefined } = {},
+) {
   const permissionStore = usePermissionStore();
   const settingStore = useSettingStore();
   const authStore = useAuthStore();
@@ -68,6 +75,9 @@ export function useNodePoolSchedulingData(poolId: Ref<string>) {
   const nextOffset = ref<number>();
   const loadingAll = ref(false);
   let pendingPage: Promise<boolean> | undefined;
+  const pendingRanks = new Map<string, Promise<boolean>>();
+  // The next offset of each rank's own pages; undefined once a rank is fully loaded.
+  const rankNextOffsets = new Map<string, number | undefined>();
   let pendingAll: Promise<boolean> | undefined;
   let scopeVersion = 0;
   function applySnapshotTotals(pool: Nodepool) {
@@ -78,20 +88,30 @@ export function useNodePoolSchedulingData(poolId: Ref<string>) {
       Object.assign(aggregate, totals[rank] ?? empty);
     }
   }
-  function loadNext(): Promise<boolean> {
+  // Rows arrive from pages across all ranks and from per-rank pages, so they can overlap.
+  function mergeRows(rows: DepartmentNodePoolResources[]) {
+    const byId = new Map(baselineRows.value.map((row) => [row.orgUnitId, row]));
+    for (const row of rows) byId.set(row.orgUnitId, row);
+    baselineRows.value = [...byId.values()];
+  }
+  function completeIfAllLoaded(pool: Nodepool) {
+    const total = Object.values(rankCounts.value).reduce((sum, count) => sum + count, 0);
+    if (nextOffset.value == null || !total || baselineRows.value.length < total) return;
+    nextOffset.value = undefined;
+    applySnapshotTotals(pool);
+  }
+  function loadPage(offset: number, limit?: number): Promise<boolean> {
     if (pendingPage) return pendingPage;
     const pool = snapshot.value;
-    const offset = nextOffset.value;
-    if (!pool || offset == null) return Promise.resolve(true);
+    if (!pool) return Promise.resolve(true);
     const current = scopeVersion;
-    pendingPage = loadSchedulingDepartmentPage({ poolId: pool.id, clusterId: pool.clusterId }, offset)
+    pendingPage = loadSchedulingDepartmentPage({ poolId: pool.id, clusterId: pool.clusterId }, offset, limit)
       .then((page) => {
         if (current !== scopeVersion) return false;
-        const byId = new Map(baselineRows.value.map((row) => [row.orgUnitId, row]));
-        for (const row of page.nodePoolResources) byId.set(row.orgUnitId, row);
-        baselineRows.value = [...byId.values()];
-        nextOffset.value = page.next;
+        mergeRows(page.nodePoolResources);
+        if (nextOffset.value != null) nextOffset.value = page.next;
         if (page.next == null) applySnapshotTotals(pool);
+        else completeIfAllLoaded(pool);
         return true;
       })
       .catch((error) => {
@@ -104,6 +124,38 @@ export function useNodePoolSchedulingData(poolId: Ref<string>) {
       });
     return pendingPage;
   }
+  // Paging by rank fills the rank the user is looking at, where pages by name spread across every rank.
+  function loadRankPage(rank: string): Promise<boolean> {
+    const pending = pendingRanks.get(rank);
+    if (pending) return pending;
+    const pool = snapshot.value;
+    const offset = rankNextOffsets.has(rank) ? rankNextOffsets.get(rank) : 0;
+    if (!pool || offset == null || nextOffset.value == null) return Promise.resolve(true);
+    const current = scopeVersion;
+    const request = loadSchedulingDepartmentPage({ poolId: pool.id, clusterId: pool.clusterId, rank }, offset)
+      .then((page) => {
+        if (current !== scopeVersion) return false;
+        mergeRows(page.nodePoolResources);
+        rankNextOffsets.set(rank, page.next);
+        completeIfAllLoaded(pool);
+        return true;
+      })
+      .catch((error) => {
+        if (current === scopeVersion)
+          loadError.value = extractErrorMessages(error, "Failed to load departments.").join(" ");
+        return false;
+      })
+      .finally(() => {
+        if (current === scopeVersion) pendingRanks.delete(rank);
+      });
+    pendingRanks.set(rank, request);
+    return request;
+  }
+  function loadNext(rank?: string): Promise<boolean> {
+    if (rank && rank !== "all") return loadRankPage(rank);
+    const offset = nextOffset.value;
+    return offset == null ? Promise.resolve(true) : loadPage(offset);
+  }
   function loadAll(): Promise<boolean> {
     if (pendingAll) return pendingAll;
     if (nextOffset.value == null) return Promise.resolve(true);
@@ -111,7 +163,7 @@ export function useNodePoolSchedulingData(poolId: Ref<string>) {
     loadingAll.value = true;
     pendingAll = (async () => {
       while (current === scopeVersion && nextOffset.value != null) {
-        if (!(await loadNext())) return false;
+        if (!(await loadPage(nextOffset.value, DEPARTMENT_LOAD_ALL_PAGE_SIZE))) return false;
       }
       return current === scopeVersion;
     })().finally(() => {
@@ -138,6 +190,8 @@ export function useNodePoolSchedulingData(poolId: Ref<string>) {
     nextOffset.value = undefined;
     pendingPage = undefined;
     pendingAll = undefined;
+    pendingRanks.clear();
+    rankNextOffsets.clear();
     loadingAll.value = false;
     if (poolChanged) {
       search.value = "";
@@ -252,7 +306,12 @@ export function useNodePoolSchedulingData(poolId: Ref<string>) {
     loading,
     loadError,
     refresh,
-  } = useNodePoolWizardData(poolId, { retryCapacity: true, resetStep: resetScheduling, loadStep: loadScheduling });
+  } = useNodePoolWizardData(poolId, {
+    retryCapacity: true,
+    resetStep: resetScheduling,
+    loadStep: loadScheduling,
+    fallbackPool: options.fallbackPool,
+  });
   if (getCurrentScope())
     onScopeDispose(() => {
       scopeVersion++;

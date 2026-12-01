@@ -14,6 +14,7 @@ import { useClusterStore } from "@/stores/cluster.store";
 import { accessRuleService } from "@/services/control-plane/rbac/access-rule.service/access-rule.service";
 import { ResourceType, ScopeType, type AccessRule } from "@/swagger-models/authorization-client";
 import { rolesService } from "@/services/control-plane/rbac/roles.service/roles.service";
+import { orgUnitService } from "@/services/control-plane/org-unit.service/org-unit.service";
 import { OrgUnitWizardSummaryV3 } from "@/components/org-unit/v2/wizard-summary-v3";
 import { storageUtil } from "@/utils/storage.util";
 import DepartmentEditFormV3 from "./department-edit-form-v3.vue";
@@ -66,7 +67,7 @@ vi.mock("vue-router", () => ({
 }));
 
 vi.mock("@/services/control-plane/org-unit.service/org-unit.service", () => ({
-  orgUnitService: { isDepartmentNameUnique: vi.fn().mockResolvedValue(true) },
+  orgUnitService: { isDepartmentNameUnique: vi.fn().mockResolvedValue(true), getDepartment: vi.fn() },
 }));
 
 vi.mock("@/services/control-plane/rbac/access-rule.service/access-rule.service", () => ({
@@ -93,7 +94,7 @@ const gpuStep = { dirty: false, savesInFooter: false, save: vi.fn(), discard: vi
 
 const GpuAllocationStepStub = defineComponent({
   name: "GpuAllocationStep",
-  emits: ["update:guaranteed-gpus"],
+  emits: ["update:department-values"],
   props: { departmentId: String, nodePoolId: String, nodePoolName: String, readOnly: Boolean },
   setup(_, { expose }) {
     expose({
@@ -180,6 +181,9 @@ describe("DepartmentEditFormV3", () => {
   beforeEach(() => {
     delete mockRouteQuery.stepName;
     vi.clearAllMocks();
+    vi.mocked(orgUnitService.getDepartment).mockResolvedValue(twoPoolDepartment);
+    gpuStep.dirty = false;
+    gpuStep.savesInFooter = false;
     administrators.validation = { valid: true };
     administrators.hasPending = true;
     administrators.save.mockReset().mockResolvedValue(undefined);
@@ -708,6 +712,50 @@ describe("DepartmentEditFormV3", () => {
       expect(wrapper.findComponent(SchedulingRulesStep).exists()).toBe(true);
     });
 
+    it("keeps the GPU values the step just saved when it saves the order after them", async () => {
+      gpuStep.dirty = true;
+      vi.mocked(orgUnitService.getDepartment).mockResolvedValue({
+        ...twoPoolDepartment,
+        resources: [{ ...twoPoolDepartment.resources[0], gpu: { deserved: 22 }, rank: "High" }],
+      });
+      const wrapper = await reorderThenOpenSchedulingRules(false);
+
+      wrapper.findComponent(UnsavedChangesDialog).vm.$emit("save");
+      await flushPromises();
+
+      expect(gpuStep.save).toHaveBeenCalledOnce();
+      const [payload] = wrapper.emitted("on-save")?.[0] as [ISaveOrgUnitPayload<Department>];
+      expect(payload.department?.defaultNodePools).toEqual(reordered);
+      expect(payload.department?.resources[0]).toMatchObject({
+        gpu: { deserved: 22 },
+        rank: "High",
+        cpu: { deserved: 2000 },
+      });
+      gpuStep.dirty = false;
+    });
+
+    it.each(["submit-and-continue", "submit-and-close"] as const)(
+      "saves the order with the department's row from the footer's %s",
+      async (event) => {
+        gpuStep.savesInFooter = true;
+        const wrapper = await mountAtStep(EStepNames.GpuQuota, { isNewDepartment: false });
+        wrapper.findComponent(NodePoolsPriorityList).vm.$emit("update:node-pools", reordered);
+        await flushPromises();
+
+        wrapper.findComponent(OrgUnitFormFooter).vm.$emit(event);
+        await flushPromises();
+
+        expect(gpuStep.save).toHaveBeenCalledOnce();
+        const [payload] = wrapper.emitted("on-save")?.[0] as [ISaveOrgUnitPayload<Department>];
+        expect(payload.department?.defaultNodePools).toEqual(reordered);
+        expect(wrapper.emitted("on-cancel")).toBeUndefined();
+        payload.onComplete?.();
+        await flushPromises();
+        if (event === "submit-and-close") expect(wrapper.emitted("on-cancel")).toHaveLength(1);
+        else expect(wizardSteps(wrapper).find((step) => step.name === EStepNames.GpuQuota)?.done).toBe(true);
+      },
+    );
+
     it("stays on the step with the order unsaved when the save fails", async () => {
       const wrapper = await reorderThenOpenSchedulingRules(false);
 
@@ -1081,15 +1129,34 @@ describe("DepartmentEditFormV3", () => {
       expect(wizardSteps(wrapper).find((step) => step.name === EStepNames.GpuQuota)?.done).toBe(true);
     });
 
-    it("lists each node pool's guaranteed GPUs in the summary as the table changes", async () => {
-      const wrapper = await mountAtStep(EStepNames.GpuQuota, { isNewDepartment: false });
+    it.each([
+      {
+        name: "a guaranteed quota pool",
+        capabilities: mockCpuEnabledNodePool.schedulingCapabilities,
+        details: ["Guaranteed GPUs 4", "Rank High", "Weight 3", "Max GPU allocation Unlimited"],
+      },
+      {
+        name: "a Ranked pool",
+        capabilities: { quota: false, ranks: true, adjustableWeights: true, limits: false },
+        details: ["Rank High", "Weight 3"],
+      },
+    ])("lists the values $name supports in the summary as the table changes", async ({ capabilities, details }) => {
+      const wrapper = await mountAtStep(EStepNames.GpuQuota, {
+        isNewDepartment: false,
+        nodePoolsMinimal: [{ ...mockCpuEnabledNodePool, schedulingCapabilities: capabilities }, mockCpuDisabledNodePool],
+      });
 
-      gpuStepStub(wrapper).vm.$emit("update:guaranteed-gpus", mockCpuEnabledNodePool.name, 4);
+      gpuStepStub(wrapper).vm.$emit("update:department-values", mockCpuEnabledNodePool.name, {
+        quota: 4,
+        rank: "High",
+        weight: 3,
+        limit: -1,
+      });
       await flushPromises();
 
       expect(wrapper.findComponent(OrgUnitWizardSummaryV3).props("nodePoolResources")).toContainEqual({
         name: mockCpuEnabledNodePool.name,
-        details: ["Guaranteed GPUs 4"],
+        details,
       });
     });
   });

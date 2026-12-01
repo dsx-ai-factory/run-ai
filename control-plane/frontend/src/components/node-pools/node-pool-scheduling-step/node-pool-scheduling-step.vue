@@ -230,7 +230,7 @@
 </template>
 
 <script setup lang="ts">
-import { ESchedulingMode, getSchedulingMode, isSupportedSchedulingMode } from "@/models/scheduling-mode.model";
+import { ESchedulingMode } from "@/models/scheduling-mode.model";
 import { ENABLE_NON_QUOTA_SCHEDULING_MODES } from "@/constants/node-pool.constants";
 import { useNodePoolTopologySupport } from "@/composables/node-pool/use-node-pool-topology-support.composable";
 import { NODE_POOL_IMMUTABLE_TOOLTIP, getNodePoolWizardSteps } from "@/models/node-pool.model";
@@ -243,7 +243,7 @@ import {
 } from "@/composables/node-pool/use-node-pool-scheduling-save.composable";
 import { isEqual } from "@/utils/common.util";
 import { extractErrorMessages } from "@/utils/error-alert.util";
-import { schedulingDurationToFields } from "@/utils/node-pool-scheduling.util/scheduling-duration.util";
+import { savedSchedulingDraft } from "@/utils/node-pool-scheduling.util/saved-scheduling-draft.util";
 import NotificationAlertBar from "@/components/common/notification-alert-bar/notification-alert-bar.vue";
 import { ENotificationBarVariant } from "@/components/common/notification-alert-bar/notification-alert-bar.model";
 import { NodePoolDepartmentTable } from "@/components/org-unit/v2/common/node-pool-department-table";
@@ -386,26 +386,9 @@ const modeIcons: Record<string, string> = {
   [ESchedulingMode.Ranked]: "ph ph-ranking",
   [ESchedulingMode.Guaranteed]: "ph ph-shield-check",
 };
-const savedDraft = computed(() => {
-  const savedMode = getSchedulingMode(props.pool.schedulingCapabilities);
-  const mode = isSupportedSchedulingMode(savedMode) ? savedMode : undefined;
-  return createSchedulingDraft({
-    mode,
-    automaticWeights:
-      mode === ESchedulingMode.Guaranteed ? props.pool.schedulingCapabilities?.adjustableWeights === false : true,
-    cpuQuota: props.pool.schedulingCapabilities?.cpuQuota === true,
-    maxAllocation: props.pool.schedulingCapabilities?.limits === true,
-    timeFairshare: props.pool.schedulingConfiguration?.timeBasedFairShare?.enabled === true,
-    historicalWeight: props.pool.schedulingConfiguration?.timeBasedFairShare?.historicalUsageWeight ?? 1,
-    historicalWindow: schedulingDurationToFields(
-      props.pool.schedulingConfiguration?.timeBasedFairShare?.windowDuration ?? "7d",
-      false,
-    ),
-    minimumRuntime: schedulingDurationToFields(props.pool.schedulingConfiguration?.minGuaranteedRuntime),
-    capabilities: props.pool.schedulingCapabilities,
-    departments: {},
-  });
-});
+const savedDraft = computed(() =>
+  savedSchedulingDraft(props.pool.schedulingCapabilities, props.pool.schedulingConfiguration),
+);
 const { draft, requestMode } = useNodePoolSchedulingDraft(savedDraft.value);
 watch(
   () => draft.value.automaticWeights,

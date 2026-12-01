@@ -43,13 +43,17 @@ export function loadSchedulingTotals(scope: ISchedulingScope) {
   return orgUnitService.sumDepartmentNodePoolResources(scope.poolId, schedulingFilters(scope).slice(1));
 }
 
-export async function loadSchedulingDepartmentPage(scope: ISchedulingScope, offset: number) {
+export async function loadSchedulingDepartmentPage(
+  scope: ISchedulingScope,
+  offset: number,
+  limit = DEPARTMENT_PAGE_SIZE,
+) {
   const page = await orgUnitService.getDepartmentNodePoolResources(
     schedulingFilters(scope),
     "orgUnitName",
     "asc",
     offset,
-    DEPARTMENT_PAGE_SIZE,
+    limit,
   );
   if (page.next != null && page.next <= offset) throw new Error("Department pagination did not advance.");
   return page;
