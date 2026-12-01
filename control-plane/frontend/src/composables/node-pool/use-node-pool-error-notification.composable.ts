@@ -6,21 +6,12 @@ import { useQuasar } from "quasar";
 import { watch } from "vue";
 import { alertUtil } from "@/utils/alert.util";
 
-export function useNodePoolErrorNotification(
-  message: () => string | undefined,
-  { retry, canRetry }: { retry?: () => void; canRetry?: () => boolean } = {},
-) {
+export function useNodePoolErrorNotification(message: () => string | undefined) {
   const $q = useQuasar();
   watch(
-    [message, () => !!retry && (canRetry?.() ?? true)],
-    ([message, retryAvailable], _, onCleanup) => {
-      if (!message) return;
-      const notification = alertUtil.getError(message, { group: false });
-      if (retryAvailable && retry) {
-        notification.timeout = 0;
-        notification.actions = [{ label: "Retry", color: "white", handler: retry }, ...(notification.actions ?? [])];
-      }
-      onCleanup($q.notify(notification));
+    message,
+    (value, _, onCleanup) => {
+      if (value) onCleanup($q.notify(alertUtil.getError(value, { group: false })));
     },
     { immediate: true },
   );

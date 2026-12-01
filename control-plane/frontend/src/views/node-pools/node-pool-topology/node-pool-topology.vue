@@ -4,7 +4,7 @@
 -->
 <template>
   <div class="node-pool-topology-view">
-    <node-pool-wizard-load-state v-if="!pool" :loading="loading" :error="loadError" @retry="refresh" />
+    <node-pool-wizard-load-state v-if="!pool" :loading="loading" :error="loadError" />
     <node-pool-topology-step
       v-else
       :key="pool.id"
@@ -36,22 +36,24 @@ import { usePermissionStore } from "@/stores/permissions.store";
 import { useNodePoolStore } from "@/stores/node-pool.store";
 import { Action, ResourceType } from "@/swagger-models/authorization-client";
 import { alertUtil } from "@/utils/alert.util/alert.util";
+import { ErrorAlert } from "@/utils/error-alert.util";
 import type { Nodepool } from "@/swagger-models/cluster-service-client";
 
 const route = useRoute();
 const $q = useQuasar();
 const permissions = usePermissionStore();
 const poolId = computed(() => (typeof route.params.id === "string" ? route.params.id : ""));
-const { pool, resources, loading, loadError, telemetryError, refresh, retryResources } = useNodePoolWizardData(poolId);
+const { pool, resources, loading, loadError, telemetryError } = useNodePoolWizardData(poolId);
 const { saving, leaveApproved, openStep, finish } = useNodePoolWizardNavigation(pool);
 const supports = useNodePoolTopologySupport(() => pool.value?.clusterId);
 const canSave = computed(() => permissions.hasPermission(ResourceType.Nodepools, Action.Update));
 const canReadTopologies = computed(() => permissions.hasPermission(ResourceType.NetworkTopologies, Action.Read));
 const canCreateTopology = computed(() => permissions.hasPermission(ResourceType.NetworkTopologies, Action.Create));
 
-useNodePoolErrorNotification(
-  () => (pool.value && !loading.value && telemetryError.value ? "Node pool capacity is unavailable" : undefined),
-  { retry: retryResources },
+useNodePoolErrorNotification(() =>
+  pool.value && !loading.value && telemetryError.value
+    ? ErrorAlert.failedLoadingMessage("node pool capacity")
+    : undefined,
 );
 
 async function onSaved(saved: Nodepool) {

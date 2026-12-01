@@ -5,7 +5,7 @@
 import { mount, flushPromises, type VueWrapper } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { createPinia } from "pinia";
-import { Quasar, Notify, QSelect, type QNotifyCreateOptions } from "quasar";
+import { Quasar, Notify, QSelect } from "quasar";
 import Dialog from "@/components/node-pools/node-pool-new-department-dialog/node-pool-new-department-dialog.vue";
 import { SchedulingDepartmentNameFields } from "@/components/node-pools/scheduling-department-name-fields";
 import { orgUnitService } from "@/services/control-plane/org-unit.service/org-unit.service";
@@ -110,7 +110,7 @@ describe("new department creation", () => {
     const role = wrapper.findAllComponents(RunaiSelect).find((select) => select.props("label") === "Role");
     expect(role?.props("modelValue")).toEqual({ label: "Department administrator", value: 7 });
   });
-  it("puts the role-loading retry inside the dialog and keeps the notification dismissible", async () => {
+  it("lets the administrator section reopen after a role load failure with a dismiss-only notification", async () => {
     loadRoles.mockRejectedValueOnce(new Error("Role service unavailable"));
     await render();
     const notify = vi.spyOn(wrapper.vm.$q, "notify").mockImplementation(() => () => {});
@@ -120,20 +120,23 @@ describe("new department creation", () => {
 
     const role = wrapper.findAllComponents(RunaiSelect).find((select) => select.props("label") === "Role");
     expect(role?.props("disable")).toBe(true);
-    expect(document.querySelector(".new-department-form")?.textContent).not.toContain("Could not load roles");
-    expect(notify).toHaveBeenCalledWith(expect.objectContaining({ type: "negative", message: "Couldn’t load roles." }));
-    const notification = notify.mock.calls[0][0] as QNotifyCreateOptions;
-    const retry = document.querySelector<HTMLButtonElement>('.scheduling-new-department [aid="retry-department-roles"]');
-    expect(retry?.textContent).toContain("Retry loading roles");
-    expect(notification.actions?.some((action) => action.label === "Retry")).toBeFalsy();
-    retry?.focus();
-    expect(document.activeElement).toBe(retry);
-    retry?.click();
+    expect(document.querySelector(".new-department-form")?.textContent).not.toContain("Failed to load roles");
+    expect(notify).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: "negative",
+        message: "Failed to load roles",
+        actions: [expect.objectContaining({ icon: "ph-bold ph-x" })],
+      }),
+    );
+    expect(document.querySelector('[aid="create-department"]')?.textContent).toContain("Create department");
+    document.querySelector<HTMLButtonElement>('[aid="remove-department-administrator"]')?.click();
+    await flushPromises();
+    document.querySelector<HTMLButtonElement>('[aid="add-department-administrator"]')?.click();
     await flushPromises();
 
     expect(loadRoles).toHaveBeenCalledTimes(2);
-    expect(role?.props("disable")).toBe(false);
-    expect(document.querySelector('[aid="create-department"]')).toBe(retry);
+    const reopenedRole = wrapper.findAllComponents(RunaiSelect).find((select) => select.props("label") === "Role");
+    expect(reopenedRole?.props("disable")).toBe(false);
   });
   it("creates a real department and emits it for table refresh", async () => {
     const name = await render();
@@ -214,11 +217,10 @@ describe("new department creation", () => {
     expect(notify).toHaveBeenCalledWith(
       expect.objectContaining({
         type: "negative",
-        message: "Department created. Role assignments are incomplete.",
+        message: "Access rules couldn't be created",
+        actions: [expect.objectContaining({ icon: "ph-bold ph-x" })],
       }),
     );
-    const notification = notify.mock.calls[0][0] as QNotifyCreateOptions;
-    expect(notification.actions?.some((action) => action.label === "Retry")).toBeFalsy();
     expect(assignmentControls.every((select) => select.props("disable"))).toBe(true);
     submit?.click();
     await flushPromises();

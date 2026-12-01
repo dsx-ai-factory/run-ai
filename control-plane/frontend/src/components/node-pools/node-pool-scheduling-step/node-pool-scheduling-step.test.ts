@@ -435,7 +435,7 @@ describe("scheduling step with all modes enabled", () => {
     saveMocks.patchPool.mockRejectedValueOnce(new Error("latest pool update failed"));
     await wrapper.get('[aid="scheduling-save-close"]').trigger("click");
     await flushPromises();
-    expect(notificationText()).toContain("Current pool settings could not be saved");
+    expect(notificationText()).toContain("Update scheduling settings failed");
     expect(wrapper.get('[aid="mode-ranked"]').attributes("aria-checked")).toBe("true");
     expect(wrapper.findComponent(Table).props("draft").departments.a.weight).toBe(5);
     wrapper.unmount();
@@ -731,7 +731,7 @@ describe("scheduling step with all modes enabled", () => {
     expect(wrapper.emitted("pool-saved")).toBeUndefined();
     expect(saveMocks.patchDepartments).not.toHaveBeenCalled();
     expect(wrapper.find('[role="alert"]').exists()).toBe(false);
-    expect(notificationText()).toContain("Failed to save scheduling settings");
+    expect(notificationText()).toContain("Update scheduling settings failed");
     expect(notificationText()).not.toContain("pool update failed");
     expect(wrapper.get('[aid="mode-ranked"]').attributes("aria-checked")).toBe("true");
     wrapper.unmount();

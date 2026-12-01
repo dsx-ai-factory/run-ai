@@ -5,7 +5,7 @@
 import { ENodePoolSchedulingMode as ESchedulingMode } from "@/models/node-pool.model";
 import { mount, flushPromises } from "@vue/test-utils";
 import { describe, expect, it, vi } from "vitest";
-import { Notify, QInput, QOptionGroup, Quasar, type QNotifyCreateOptions } from "quasar";
+import { Notify, QInput, QOptionGroup, Quasar } from "quasar";
 import { RunaiToggle } from "@/components/common/runai-toggle/index";
 import { RunaiBaseDialog } from "@/components/common/runai-base-dialog/index";
 import Settings from "@/components/node-pools/node-pool-scheduling-settings/node-pool-scheduling-settings.vue";
@@ -105,7 +105,7 @@ describe("scheduling settings draft interactions", () => {
       wrapper.unmount();
     }
   });
-  it("keeps allocation enabled after a failed check and allows retry", async () => {
+  it("keeps allocation enabled after a failed check and lets the user use the toggle again", async () => {
     const loadHasGpuLimits = vi.fn().mockRejectedValueOnce(new Error("Unavailable")).mockResolvedValueOnce(false);
     const wrapper = mount(Settings, {
       props: { draft, savedMaxAllocation: true, canResetResources: true, loadHasGpuLimits },
@@ -125,10 +125,13 @@ describe("scheduling settings draft interactions", () => {
       expect(wrapper.find('[role="alert"]').exists()).toBe(false);
       expect(toggle.props("disable")).toBe(false);
       expect(notify).toHaveBeenCalledWith(
-        expect.objectContaining({ type: "negative", message: "Couldn’t check GPU allocation limits." }),
+        expect.objectContaining({
+          type: "negative",
+          message: "Failed to validate GPU allocation limits",
+          actions: [expect.objectContaining({ icon: "ph-bold ph-x" })],
+        }),
       );
-      const notification = notify.mock.calls[0][0] as QNotifyCreateOptions;
-      notification.actions?.find((action) => action.label === "Retry")?.handler?.();
+      toggle.vm.$emit("update:model-value", false);
       await flushPromises();
       expect(loadHasGpuLimits).toHaveBeenCalledTimes(2);
       expect(wrapper.emitted("patch")).toEqual([[{ maxAllocation: false }]]);

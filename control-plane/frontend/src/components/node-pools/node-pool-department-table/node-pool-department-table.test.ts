@@ -1143,7 +1143,7 @@ describe("scheduling department table", () => {
     expect(wrapper.get('[aid="advanced-settings"]').text()).toBe("Show settings");
     wrapper.unmount();
   });
-  it("renders the server’s default demand and retries a failure from its notification", async () => {
+  it("renders the server’s default demand and dismisses a failure without another request", async () => {
     vi.useFakeTimers();
     const transport = vi.mocked(simulateNodePool).mockResolvedValue({
       orgUnits: [
@@ -1187,20 +1187,23 @@ describe("scheduling department table", () => {
     expect(wrapper.find('[role="alert"]').exists()).toBe(false);
     const notification = document.querySelector('.q-notification[role="alert"]');
     expect(notification?.querySelector(".q-notification__message")?.textContent).toBe("Simulation failed.");
-    const retry = Array.from(notification?.querySelectorAll("button") ?? []).find(
-      (button) => button.textContent?.trim() === "Retry",
-    );
-    expect(retry).toBeDefined();
+    const actions = notification?.querySelectorAll("button");
+    expect(actions).toHaveLength(1);
+    expect(actions?.[0].querySelector(".ph-x")).not.toBeNull();
     expect(wrapper.text()).not.toContain("Your changes are preserved");
     expect(wrapper.props("draft").departments.a.weight).toBe(8);
-    const request = transport.mock.lastCall?.[1];
     const attempts = transport.mock.calls.length;
-    retry?.click();
+    actions?.[0].click();
     await vi.advanceTimersByTimeAsync(500);
-    expect(transport).toHaveBeenCalledTimes(attempts + 1);
-    expect(transport.mock.lastCall?.[1]).toEqual(request);
-    expect(wrapper.get(".allocated").text()).toBe("12");
+    expect(transport).toHaveBeenCalledTimes(attempts);
     expect(document.querySelector(".q-notification__message")).toBeNull();
+
+    wrapper.findComponent(QToggle).vm.$emit("update:modelValue", false);
+    await wrapper.vm.$nextTick();
+    wrapper.findComponent(QToggle).vm.$emit("update:modelValue", true);
+    await vi.advanceTimersByTimeAsync(300);
+    expect(transport).toHaveBeenCalledTimes(attempts + 1);
+    expect(wrapper.get(".allocated").text()).toBe("12");
     wrapper.unmount();
     vi.useRealTimers();
   });

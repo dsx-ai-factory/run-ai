@@ -104,6 +104,7 @@ import type { NetworkTopology, NetworkTopologyCreateRequest } from "@/swagger-mo
 import { clusterService } from "@/services/control-plane/cluster.service/cluster.service";
 import { filterUtil } from "@/utils/filter.util/filter.util";
 import { alertUtil } from "@/utils/alert.util";
+import { ErrorAlert } from "@/utils/error-alert.util";
 import type { ISelectOption } from "@/models/global.model";
 
 export default defineComponent({
@@ -168,10 +169,9 @@ export default defineComponent({
       }
     }
 
-    useNodePoolErrorNotification(() => (props.notifyLoadError && loadError.value ? loadError.value : undefined), {
-      retry: loadNetworkTopologies,
-      canRetry: () => !loadingNetworkTopologies.value && !creating.value,
-    });
+    useNodePoolErrorNotification(() =>
+      props.notifyLoadError && loadError.value ? ErrorAlert.failedLoadingMessage("network topologies") : undefined,
+    );
     return { networkTopologies, loadingNetworkTopologies, loadError, requestId, creating, loadNetworkTopologies };
   },
   computed: {

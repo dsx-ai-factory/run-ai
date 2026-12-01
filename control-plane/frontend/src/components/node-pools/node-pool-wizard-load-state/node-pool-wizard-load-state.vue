@@ -11,11 +11,11 @@
 import { RunaiDefaultLoader } from "@/components/common/runai-default-loader";
 import RunaiFormWrapper from "@/components/common/runai-form-wrapper/runai-form-wrapper.vue";
 import { useNodePoolErrorNotification } from "@/composables/node-pool/use-node-pool-error-notification.composable";
+import { ErrorAlert } from "@/utils/error-alert.util";
 
 const props = defineProps<{ loading: boolean; error: string }>();
-const emit = defineEmits<{ retry: [] }>();
 
-useNodePoolErrorNotification(() => (!props.loading && props.error ? "Failed to load node pool" : undefined), {
-  retry: () => emit("retry"),
-});
+useNodePoolErrorNotification(() =>
+  !props.loading && props.error ? ErrorAlert.failedLoadingMessage("node pool") : undefined,
+);
 </script>

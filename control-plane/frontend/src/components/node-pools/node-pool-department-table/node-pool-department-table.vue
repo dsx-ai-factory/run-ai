@@ -705,17 +705,8 @@ const scenario = computed(() =>
       }
     : undefined,
 );
-const {
-  results: serverResults,
-  status: simulationStatus,
-  message: simulationMessage,
-  retry: retrySimulation,
-  canRetry: canRetrySimulation,
-} = useNodePoolSimulation(scenario);
-useNodePoolErrorNotification(() => (simulation.value ? simulationMessage.value : undefined), {
-  retry: retrySimulation,
-  canRetry: () => canRetrySimulation.value,
-});
+const { results: serverResults, status: simulationStatus, message: simulationMessage } = useNodePoolSimulation(scenario);
+useNodePoolErrorNotification(() => (simulation.value ? simulationMessage.value : undefined));
 // A newly lowered maximum can take effect while the next simulation is pending.
 const simulationResults = computed(() => {
   if (!serverResults.value) return;

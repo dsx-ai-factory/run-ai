@@ -268,7 +268,7 @@ describe("network topology selection", () => {
     expect(wrapper.emitted("select")).toBeUndefined();
   });
 
-  it("keeps the saved topology and retries a wizard catalog failure from a notification", async () => {
+  it("keeps the saved topology when the wizard catalog notification is dismissed", async () => {
     vi.mocked(clusterService.getNetworkTopologies).mockRejectedValueOnce(new Error("offline"));
     mountComponent({
       networkTopologyId: "topology-1",
@@ -279,7 +279,8 @@ describe("network topology selection", () => {
     const findNotification = () =>
       Array.from(document.querySelectorAll(".q-notification")).find(
         (notification) =>
-          notification.querySelector(".q-notification__message")?.textContent === "Failed to load network topologies",
+          notification.querySelector(".q-notification__message")?.textContent ===
+          "Network topologies couldn't be loaded",
       );
     const notification = findNotification();
     expect(notification).toBeDefined();
@@ -288,14 +289,13 @@ describe("network topology selection", () => {
       value: "topology-1",
       label: "Saved Fabric",
     });
-    const retry = Array.from(notification?.querySelectorAll("button") ?? []).find(
-      (button) => button.textContent?.trim() === "Retry",
-    );
-    expect(retry).toBeDefined();
-    retry?.click();
-    await flushPromises();
+    const actions = notification?.querySelectorAll("button");
+    expect(actions).toHaveLength(1);
+    const dismiss = actions?.item(0);
+    expect(dismiss?.querySelector(".ph-x")).toBeTruthy();
+    dismiss?.click();
     await vi.waitFor(() => expect(findNotification()).toBeUndefined());
-    expect(wrapper.emitted("loaded")).toEqual([[[topology]]]);
+    expect(clusterService.getNetworkTopologies).toHaveBeenCalledOnce();
     expect(wrapper.emitted("select")).toBeUndefined();
   });
 

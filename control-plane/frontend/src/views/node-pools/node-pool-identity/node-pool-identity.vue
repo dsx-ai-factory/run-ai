@@ -3,7 +3,7 @@
   SPDX-License-Identifier: Apache-2.0
 -->
 <template>
-  <node-pool-wizard-load-state v-if="!pool" :loading="loading" :error="loadError" @retry="refresh" />
+  <node-pool-wizard-load-state v-if="!pool" :loading="loading" :error="loadError" />
   <runai-wizard-layout
     v-else
     class="identity-wizard"
@@ -121,7 +121,7 @@ import { nodePoolUtil } from "@/utils/node-pool.util/node-pool.util";
 
 const route = useRoute();
 const poolId = computed(() => String(route.params.id));
-const { pool, resources, loading, loadError, refresh } = useNodePoolWizardData(poolId);
+const { pool, resources, loading, loadError } = useNodePoolWizardData(poolId);
 const { saving, leaveApproved, openStep, finish } = useNodePoolWizardNavigation(pool);
 const supports = useNodePoolTopologySupport(() => pool.value?.clusterId);
 const permissions = usePermissionStore();

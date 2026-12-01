@@ -280,6 +280,7 @@ import { numericKeydown, numericPaste, numericBeforeInput } from "@/utils/numeri
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { QBtn } from "quasar";
 import { useNodePoolErrorNotification } from "@/composables/node-pool/use-node-pool-error-notification.composable";
+import { ErrorAlert } from "@/utils/error-alert.util";
 import { DOCS } from "@/constants/docs/index";
 import { SchedulingSectionTitle } from "@/components/node-pools/scheduling-section-title";
 import { SchedulingHelpTooltip } from "@/components/node-pools/scheduling-help-tooltip";
@@ -343,10 +344,9 @@ function setDuration(field: "historicalWindow" | "minimumRuntime", unit: string,
 const checkingLimits = ref(false);
 const resetPending = computed(() => checkingLimits.value || !!confirmation.value);
 const limitCheckFailed = ref(false);
-useNodePoolErrorNotification(() => (limitCheckFailed.value ? "Couldn’t check GPU allocation limits." : undefined), {
-  retry: () => setMax(false),
-  canRetry: () => !!props.loadHasGpuLimits && !resetPending.value,
-});
+useNodePoolErrorNotification(() =>
+  limitCheckFailed.value ? ErrorAlert.failedToValidateMessage("GPU allocation limits") : undefined,
+);
 let limitCheckVersion = 0;
 function invalidateLimitCheck() {
   limitCheckVersion++;

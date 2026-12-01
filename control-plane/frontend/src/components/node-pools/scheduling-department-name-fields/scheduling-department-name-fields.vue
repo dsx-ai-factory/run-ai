@@ -35,6 +35,7 @@ import { isValidEntityName } from "@/common/form.validators/index";
 import { errorMessages } from "@/common/error-message.constant";
 import { orgUnitService } from "@/services/control-plane/org-unit.service/org-unit.service";
 import { alertUtil } from "@/utils/alert.util";
+import { ErrorAlert } from "@/utils/error-alert.util";
 
 const props = defineProps<{ departmentName: string; description?: string; clusterId: string }>();
 const emit = defineEmits<{
@@ -46,7 +47,7 @@ async function isNameUnique(name: string): Promise<boolean | string> {
   try {
     return (await orgUnitService.isDepartmentNameUnique(props.clusterId, name)) || errorMessages.NAME_ALREADY_EXIST;
   } catch (error: unknown) {
-    $q.notify(alertUtil.getError("Failed to validate department name"));
+    $q.notify(alertUtil.getError(ErrorAlert.failedToValidateMessage("department name")));
     console.error(error);
     return false;
   }

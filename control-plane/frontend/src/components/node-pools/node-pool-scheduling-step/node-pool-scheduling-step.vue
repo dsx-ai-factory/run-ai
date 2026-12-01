@@ -239,6 +239,7 @@ import {
   useNodePoolSchedulingSave,
 } from "@/composables/node-pool/use-node-pool-scheduling-save.composable";
 import { isEqual } from "@/utils/common.util";
+import { ErrorAlert } from "@/utils/error-alert.util";
 import { useNodePoolErrorNotification } from "@/composables/node-pool/use-node-pool-error-notification.composable";
 import { schedulingDurationToFields } from "@/utils/node-pool-scheduling.util/scheduling-duration.util";
 import NotificationAlertBar from "@/components/common/notification-alert-bar/notification-alert-bar.vue";
@@ -314,7 +315,9 @@ const emit = defineEmits<{
   search: [string];
   "filter-rank": [string | undefined];
 }>();
-useNodePoolErrorNotification(() => (props.loadError ? "Failed to load scheduling settings" : undefined));
+useNodePoolErrorNotification(() =>
+  props.loadError ? ErrorAlert.failedLoadingMessage("scheduling settings") : undefined,
+);
 const showSettings = ref(false);
 const showNewDepartment = ref(false);
 const modeExplanations: Record<string, string> = {
@@ -556,7 +559,7 @@ const validationError = computed(() => {
     }
     return "";
   } catch (error) {
-    return error instanceof Error ? error.message : "Check the scheduling settings before saving.";
+    return error instanceof Error ? error.message : ErrorAlert.failedToValidateMessage("scheduling settings");
   }
 });
 watch(
@@ -595,7 +598,7 @@ async function save(destination: "close" | "continue" = "close") {
         if (edit.quota === undefined) continue;
         const context = await props.loadQuotaContext?.(edit.id).catch(() => undefined);
         if (!context || (context.enforceChildQuota && context.childQuotaSum == null)) {
-          saveError.value = "Failed to validate project quotas. Save again to retry.";
+          saveError.value = ErrorAlert.failedToValidateMessage("project quotas");
           return;
         }
         if (context.enforceChildQuota && context.childQuotaSum != null && edit.quota < context.childQuotaSum) {
@@ -615,12 +618,10 @@ async function save(destination: "close" | "continue" = "close") {
     }
     saveError.value =
       saver.poolSettingsSaved && saver.resetPending
-        ? "Pool settings were saved. Save again to finish initializing weights for departments and projects."
+        ? ErrorAlert.failedUpdateMessage("department and project weights")
         : saver.poolSettingsSaved
-          ? "Pool settings were saved. Some department changes remain unsaved. Save again to finish."
-          : saver.savedPool
-            ? "Current pool settings could not be saved. Some changes were saved in an earlier attempt."
-            : "Failed to save scheduling settings";
+          ? "Pool settings were saved, but some department changes remain unsaved."
+          : ErrorAlert.failedUpdateMessage("scheduling settings");
   } finally {
     saving.value = false;
     emit("saving", false);

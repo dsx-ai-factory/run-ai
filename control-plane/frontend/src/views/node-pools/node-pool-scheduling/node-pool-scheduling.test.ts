@@ -88,13 +88,11 @@ function findNotification(message: string) {
   );
 }
 
-function clickNotificationRetry(message: string) {
-  const notification = findNotification(message);
-  const retry = Array.from(notification?.querySelectorAll("button") ?? []).find(
-    (button) => button.textContent?.trim() === "Retry",
-  );
-  if (!retry) throw new Error(`Missing Retry action on notification: ${message}`);
-  retry.click();
+function dismissNotification(message: string) {
+  const buttons = findNotification(message)?.querySelectorAll("button");
+  expect(buttons).toHaveLength(1);
+  expect(buttons?.[0].querySelector(".ph-x")).not.toBeNull();
+  buttons?.[0].click();
 }
 
 beforeEach(() => vi.clearAllMocks());
@@ -177,14 +175,12 @@ describe("scheduling route", () => {
       table.vm.$emit("edit", { id: "b", weight: 6 });
       await wrapper.get('[aid="scheduling-save-continue"]').trigger("click");
       await flushPromises();
-      expect(
-        findNotification("Pool settings were saved. Some department changes remain unsaved. Save again to finish."),
-      ).toBeDefined();
+      expect(findNotification("Pool settings were saved, but some department changes remain unsaved.")).toBeDefined();
       const reset = wrapper.get('[aid="reset-scheduling"]');
       vi.mocked(clusterService.getNodepool).mockRejectedValueOnce(new Error("Connection interrupted"));
       await reset.trigger("click");
       await flushPromises();
-      expect(findNotification("Failed to load scheduling settings")).toBeDefined();
+      expect(findNotification("Scheduling settings couldn't be loaded")).toBeDefined();
       expect(table.props("draft").departments.b.weight).toBe(6);
       expect(reset.attributes("disabled")).toBeUndefined();
       await reset.trigger("click");
@@ -221,7 +217,7 @@ describe("scheduling route", () => {
     expect(wrapper.find(".runai-default-loader").exists()).toBe(false);
     expect(wrapper.findComponent(Step).props("pool").id).toBe("one");
     wrapper.unmount();
-    await vi.waitFor(() => expect(findNotification("Failed to load node pool")).toBeUndefined());
+    await vi.waitFor(() => expect(findNotification("Node pool couldn't be loaded")).toBeUndefined());
   });
 
   it.each(["loading", "error"])("allows header Close in the %s state", async (state) => {
@@ -339,17 +335,16 @@ describe("scheduling route", () => {
     wrapper.unmount();
   });
 
-  it("shows a load failure and retries without a stale screen", async () => {
-    vi.mocked(clusterService.getNodepool)
-      .mockRejectedValueOnce(new Error("Service unavailable"))
-      .mockResolvedValueOnce(pool);
+  it("dismisses a load failure without reloading or showing stale data", async () => {
+    vi.mocked(clusterService.getNodepool).mockRejectedValueOnce(new Error("Service unavailable"));
     const { wrapper } = await render();
     await flushPromises();
     expect(wrapper.find('[role="alert"]').exists()).toBe(false);
     expect(wrapper.findComponent(Step).exists()).toBe(false);
-    clickNotificationRetry("Failed to load node pool");
-    await flushPromises();
-    expect(wrapper.findComponent(Step).props("pool").id).toBe("one");
+    dismissNotification("Node pool couldn't be loaded");
+    await vi.waitFor(() => expect(findNotification("Node pool couldn't be loaded")).toBeUndefined());
+    expect(clusterService.getNodepool).toHaveBeenCalledTimes(1);
+    expect(wrapper.findComponent(Step).exists()).toBe(false);
     wrapper.unmount();
   });
 
@@ -367,17 +362,13 @@ describe("scheduling route", () => {
       const { wrapper } = await render(true, "editor");
       try {
         await flushPromises();
-        const notification = findNotification("Failed to load scheduling settings");
+        const notification = findNotification("Scheduling settings couldn't be loaded");
         expect(notification).toBeDefined();
         expect(notification?.textContent).not.toContain(message);
         expect(wrapper.find('[role="alert"]').exists()).toBe(false);
         expect(wrapper.get('[aid="reset-scheduling"]').attributes("disabled")).toBeUndefined();
-        const buttons = notification?.querySelectorAll("button");
-        expect(buttons).toHaveLength(1);
-        expect(buttons?.[0].textContent).not.toContain("Retry");
-        buttons?.[0].click();
-        await flushPromises();
-        await vi.waitFor(() => expect(findNotification("Failed to load scheduling settings")).toBeUndefined());
+        dismissNotification("Scheduling settings couldn't be loaded");
+        await vi.waitFor(() => expect(findNotification("Scheduling settings couldn't be loaded")).toBeUndefined());
         expect(clusterService.getNodepool).toHaveBeenCalledTimes(1);
       } finally {
         wrapper.unmount();
@@ -399,15 +390,13 @@ describe("scheduling route", () => {
       expect(wrapper.find('[role="alert"]').exists()).toBe(false);
       expect(useAppStore().setPageTitleOverride).toHaveBeenLastCalledWith(null);
 
-      clickNotificationRetry("Failed to load node pool");
-      await flushPromises();
-      expect(clusterService.getNodepool).toHaveBeenCalledTimes(3);
+      expect(clusterService.getNodepool).toHaveBeenCalledTimes(2);
       expect(clusterService.getNodepool).toHaveBeenLastCalledWith(pool.id);
-      expect(findNotification("Failed to load node pool")).toBeDefined();
+      expect(findNotification("Node pool couldn't be loaded")).toBeDefined();
       expect(wrapper.find('[aid="scheduling-save-close"]').exists()).toBe(false);
       expect(clusterService.updateNodepool).not.toHaveBeenCalled();
       wrapper.unmount();
-      await vi.waitFor(() => expect(findNotification("Failed to load node pool")).toBeUndefined());
+      await vi.waitFor(() => expect(findNotification("Node pool couldn't be loaded")).toBeUndefined());
     },
   );
 

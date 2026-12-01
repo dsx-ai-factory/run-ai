@@ -70,50 +70,48 @@ describe("topology route", () => {
     wrapper.unmount();
   });
 
-  it("loads a direct URL by saved pool ID and retries a failed read from a notification", async () => {
+  it("uses the standard notification when a saved pool cannot load", async () => {
     vi.mocked(clusterService.getNodepool).mockRejectedValueOnce(new Error("Unavailable upstream"));
     const { wrapper } = await render();
     try {
       const notification = document.querySelector(".q-notification");
-      expect(notification?.querySelector(".q-notification__message")?.textContent).toBe("Failed to load node pool");
+      expect(notification?.querySelector(".q-notification__message")?.textContent).toBe("Node pool couldn't be loaded");
       expect(notification?.textContent).not.toContain("Unavailable upstream");
       expect(wrapper.find('[role="alert"]').exists()).toBe(false);
-      const retry = Array.from(notification?.querySelectorAll("button") ?? []).find(
-        (button) => button.textContent?.trim() === "Retry",
-      );
-      expect(retry).toBeDefined();
-      retry?.click();
-      await flushPromises();
+      expect(wrapper.findComponent(Step).exists()).toBe(false);
+
+      const actions = notification?.querySelectorAll("button");
+      expect(actions).toHaveLength(1);
+      const dismiss = actions?.item(0);
+      expect(dismiss?.querySelector(".ph-x")).toBeTruthy();
+      dismiss?.click();
       await vi.waitFor(() => expect(document.querySelector(".q-notification")).toBeNull());
-      expect(wrapper.findComponent(Step).props("pool").id).toBe("one");
+      expect(clusterService.getNodepool).toHaveBeenCalledOnce();
     } finally {
       wrapper.unmount();
     }
   });
 
-  it("retries unavailable capacity without replacing the loaded topology editor", async () => {
-    const capacity = { nodes: 1, gpus: 8 };
-    vi.mocked(loadSchedulingResources)
-      .mockRejectedValueOnce(new Error("Metrics server unavailable"))
-      .mockResolvedValueOnce(capacity);
+  it("shows a dismissible capacity notification and keeps the loaded topology editor", async () => {
+    vi.mocked(loadSchedulingResources).mockRejectedValueOnce(new Error("Metrics server unavailable"));
     const { wrapper } = await render();
     try {
       const step = wrapper.getComponent(Step);
       const notification = document.querySelector(".q-notification");
       expect(notification?.querySelector(".q-notification__message")?.textContent).toBe(
-        "Node pool capacity is unavailable",
+        "Node pool capacity couldn't be loaded",
       );
+      expect(notification?.textContent).not.toContain("Metrics server unavailable");
       expect(wrapper.text()).not.toContain("Metrics server unavailable");
       expect(step.props("resources")).toBeUndefined();
-      const retry = Array.from(notification?.querySelectorAll("button") ?? []).find(
-        (button) => button.textContent?.trim() === "Retry",
-      );
-      expect(retry).toBeDefined();
-      retry?.click();
-      await flushPromises();
-      expect(wrapper.getComponent(Step).vm).toBe(step.vm);
-      expect(step.props("resources")).toEqual(capacity);
+      const actions = notification?.querySelectorAll("button");
+      expect(actions).toHaveLength(1);
+      const dismiss = actions?.item(0);
+      expect(dismiss?.querySelector(".ph-x")).toBeTruthy();
+      dismiss?.click();
       await vi.waitFor(() => expect(document.querySelector(".q-notification")).toBeNull());
+      expect(wrapper.getComponent(Step).vm).toBe(step.vm);
+      expect(loadSchedulingResources).toHaveBeenCalledOnce();
     } finally {
       wrapper.unmount();
     }

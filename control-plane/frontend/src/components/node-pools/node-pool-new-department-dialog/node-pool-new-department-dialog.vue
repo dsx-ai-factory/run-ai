@@ -82,7 +82,7 @@
             class="add-administrator"
             aid="add-department-administrator"
             :disable="!canAssignRoles"
-            @click="administrator = true"
+            @click="addAdministrator"
           />
         </fieldset>
       </q-form>
@@ -99,22 +99,23 @@
         :disable="saving"
         @click="emit('close')" /><runai-btn
         color="primary"
-        :label="primaryActionLabel"
-        :aid="showRoleLoadRetry ? 'retry-department-roles' : 'create-department'"
-        :loading="saving || (showRoleLoadRetry && roleOptionsLoading)"
-        :disable="!showRoleLoadRetry && !canCreateDepartment"
-        @click="showRoleLoadRetry ? loadRoleOptions() : createDepartment()"
+        :label="createdDepartment ? 'Retry role assignments' : 'Create department'"
+        aid="create-department"
+        :loading="saving"
+        :disable="!canCreateDepartment"
+        @click="createDepartment"
     /></template>
   </runai-base-dialog>
 </template>
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from "vue";
+import { computed, ref, watch } from "vue";
 import { useAccessRuleRoles } from "@/composables/node-pool/use-access-rule-roles.composable";
 import { useNodePoolErrorNotification } from "@/composables/node-pool/use-node-pool-error-notification.composable";
 import { useAuthStore } from "@/stores/auth.store/index";
 import { errorMessages } from "@/common/error-message.constant";
 import { QForm, useQuasar } from "quasar";
 import { alertUtil } from "@/utils/alert.util";
+import { ErrorAlert } from "@/utils/error-alert.util";
 import { orgUnitService } from "@/services/control-plane/org-unit.service/org-unit.service";
 import { accessRuleService } from "@/services/control-plane/rbac/access-rule.service/access-rule.service";
 import { usePermissionStore } from "@/stores/permissions.store/index";
@@ -140,7 +141,7 @@ const saving = ref(false);
 const missingSubject = ref(false);
 const roleAssignmentsFailed = ref(false);
 useNodePoolErrorNotification(() =>
-  roleAssignmentsFailed.value ? "Department created. Role assignments are incomplete." : undefined,
+  roleAssignmentsFailed.value ? ErrorAlert.failedCreateMessage("access rules") : undefined,
 );
 const createdDepartment = ref<Department>();
 const fieldsDisabled = computed(() => saving.value || !!createdDepartment.value);
@@ -165,28 +166,21 @@ watch(
 const roleLoadFailed = ref(false);
 const loadingRoleOptions = ref(false);
 const roleOptionsLoading = computed(() => loadingRoleOptions.value || rolesLoading.value);
-const showRoleLoadRetry = computed(() => administrator.value && canAssignRoles.value && roleLoadFailed.value);
-const primaryActionLabel = computed(() => {
-  if (showRoleLoadRetry.value) return "Retry loading roles";
-  return createdDepartment.value ? "Retry role assignments" : "Create department";
-});
-useNodePoolErrorNotification(() =>
-  showRoleLoadRetry.value && !loadingRoleOptions.value ? "Couldn’t load roles." : undefined,
-);
+useNodePoolErrorNotification(() => (administrator.value && roleLoadFailed.value ? "Failed to load roles" : undefined));
 const requiredSubject = (value: ISelectOption | null) => !!value || errorMessages.SUBJECT_NOT_EMPTY;
-async function loadRoleOptions() {
+async function addAdministrator() {
+  administrator.value = true;
   if (loadingRoleOptions.value) return;
+  roleLoadFailed.value = false;
   loadingRoleOptions.value = true;
   try {
     await loadRoles();
-    roleLoadFailed.value = false;
   } catch {
     roleLoadFailed.value = true;
   } finally {
     loadingRoleOptions.value = false;
   }
 }
-onMounted(loadRoleOptions);
 const form = ref<QForm>();
 async function createDepartment() {
   if (saving.value || !canCreateDepartment.value) return;
