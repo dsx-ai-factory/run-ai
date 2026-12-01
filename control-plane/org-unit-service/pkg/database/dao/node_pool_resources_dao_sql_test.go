@@ -26,10 +26,10 @@ const (
 	sqlCountDeptNodePoolResources             = `SELECT count(*) FROM department_node_pool_resources_view WHERE tenant_id = ?`
 	sqlCountProjNodePoolResources             = `SELECT count(*) FROM project_node_pool_resources_view WHERE tenant_id = ?`
 	sqlCountProjNodePoolResourcesWithGpuLimit = `SELECT count(*) FROM project_node_pool_resources_view WHERE tenant_id = ? AND COALESCE(gpu_limit, -1) is distinct from ?`
-	sqlSumProjGPUWeights                      = `SELECT COALESCE(SUM(gpu_over_quota_weight), 0) FROM project_node_pool_resources_view WHERE tenant_id = ? AND node_pool_id = ?`
-	sqlSumProjGPUDeserved                     = `SELECT COALESCE(SUM(CASE WHEN gpu_deserved >= 0 THEN gpu_deserved ELSE 0 END), 0) FROM project_node_pool_resources_view WHERE tenant_id = ? AND node_pool_id = ?`
+	sqlSumProjResourcesAdjustable             = `SELECT CASE WHEN COUNT(CASE WHEN gpu_deserved IS NULL OR gpu_deserved < 0 THEN 1 END) > 0 THEN -1 ELSE COALESCE(SUM(gpu_deserved), 0) END AS deserved_sum, COALESCE(SUM(gpu_over_quota_weight), 0) AS weights_sum FROM project_node_pool_resources_view WHERE tenant_id = ? AND node_pool_id = ?`
+	sqlSumProjResourcesFixed                  = `SELECT CASE WHEN COUNT(CASE WHEN gpu_deserved IS NULL OR gpu_deserved < 0 THEN 1 END) > 0 THEN -1 ELSE COALESCE(SUM(gpu_deserved), 0) END AS deserved_sum, COALESCE(SUM(CASE WHEN gpu_deserved = 0 THEN 0.01 WHEN gpu_deserved > 0 THEN gpu_deserved ELSE 0 END), 0) AS weights_sum FROM project_node_pool_resources_view WHERE tenant_id = ? AND node_pool_id = ?`
 	sqlSumDeptResourcesAdjustable             = `SELECT CASE WHEN COUNT(CASE WHEN gpu_deserved IS NULL OR gpu_deserved < 0 THEN 1 END) > 0 THEN -1 ELSE COALESCE(SUM(gpu_deserved), 0) END AS deserved_sum, COALESCE(SUM(gpu_over_quota_weight), 0) AS weights_sum FROM department_node_pool_resources_view WHERE tenant_id = ? AND node_pool_id = ?`
-	sqlSumDeptResourcesFixed                  = `SELECT CASE WHEN COUNT(CASE WHEN gpu_deserved IS NULL OR gpu_deserved < 0 THEN 1 END) > 0 THEN -1 ELSE COALESCE(SUM(gpu_deserved), 0) END AS deserved_sum, COALESCE(SUM(CASE WHEN gpu_deserved >= 0 THEN gpu_deserved ELSE 0 END), 0) AS weights_sum FROM department_node_pool_resources_view WHERE tenant_id = ? AND node_pool_id = ?`
+	sqlSumDeptResourcesFixed                  = `SELECT CASE WHEN COUNT(CASE WHEN gpu_deserved IS NULL OR gpu_deserved < 0 THEN 1 END) > 0 THEN -1 ELSE COALESCE(SUM(gpu_deserved), 0) END AS deserved_sum, COALESCE(SUM(CASE WHEN gpu_deserved = 0 THEN 0.01 WHEN gpu_deserved > 0 THEN gpu_deserved ELSE 0 END), 0) AS weights_sum FROM department_node_pool_resources_view WHERE tenant_id = ? AND node_pool_id = ?`
 	sqlSelectDeptNodePoolPerPair              = `SELECT * FROM department_node_pool_resources_view WHERE tenant_id = ? AND org_unit_id = ? AND node_pool_id = ? ORDER BY department_node_pool_resources_view.id LIMIT ?`
 	sqlSelectProjNodePoolPerPair              = `SELECT * FROM project_node_pool_resources_view WHERE tenant_id = ? AND org_unit_id = ? AND node_pool_id = ? ORDER BY project_node_pool_resources_view.id LIMIT ?`
 	sqlPatchResources                         = `UPDATE resources SET gpu_deserved=? WHERE id = ? AND node_pool_id = ?`
@@ -104,29 +104,33 @@ var _ = Describe("Node pool resources DAO SQL", func() {
 			Expect(*got).To(Equal(int64(1)))
 		})
 	})
-	Describe("SumProjectNodePoolResourcesGpuWeights", func() {
+	Describe("SumProjectNodePoolResources", func() {
 		It("adjustable", func() {
 			mocker := setupSQLMock()
-			mocker.ExpectQuery(sqlSumProjGPUWeights, testTenantID, testNodePoolID).Returns([]sumRow{{Sum: 8}})
+			mocker.ExpectQuery(sqlSumProjResourcesAdjustable, testTenantID, testNodePoolID).
+				Returns([]NodePoolResourcesSums{{DeservedSum: 5, WeightsSum: 8}})
 
-			got, err := SumProjectNodePoolResourcesGpuWeights(context.Background(), testTenantID, testNodePoolID, nil, true, nil)
+			got, err := SumProjectNodePoolResources(context.Background(), testTenantID, testNodePoolID, nil, true, nil)
 			Expect(err).NotTo(HaveOccurred())
-			Expect(*got).To(Equal(float64(8)))
+			Expect(got.DeservedSum).To(Equal(float64(5)))
+			Expect(got.WeightsSum).To(Equal(float64(8)))
 		})
-		It("deserved", func() {
+		It("fixed weights", func() {
 			mocker := setupSQLMock()
-			mocker.ExpectQuery(sqlSumProjGPUDeserved, testTenantID, testNodePoolID).Returns([]sumRow{{Sum: 3}})
+			mocker.ExpectQuery(sqlSumProjResourcesFixed, testTenantID, testNodePoolID).
+				Returns([]NodePoolResourcesSums{{DeservedSum: 3, WeightsSum: 3.01}})
 
-			got, err := SumProjectNodePoolResourcesGpuWeights(context.Background(), testTenantID, testNodePoolID, nil, false, nil)
+			got, err := SumProjectNodePoolResources(context.Background(), testTenantID, testNodePoolID, nil, false, nil)
 			Expect(err).NotTo(HaveOccurred())
-			Expect(*got).To(Equal(float64(3)))
+			Expect(got.DeservedSum).To(Equal(float64(3)))
+			Expect(got.WeightsSum).To(Equal(3.01))
 		})
 	})
 	Describe("SumDepartmentNodePoolResources", func() {
 		It("succeeds", func() {
 			mocker := setupSQLMock()
 			mocker.ExpectQuery(sqlSumDeptResourcesAdjustable, testTenantID, testNodePoolID).
-				Returns([]DepartmentNodePoolResourcesSums{{DeservedSum: 10, WeightsSum: 4}})
+				Returns([]NodePoolResourcesSums{{DeservedSum: 10, WeightsSum: 4}})
 
 			got, err := SumDepartmentNodePoolResources(context.Background(), testTenantID, testNodePoolID, nil, true, nil)
 			Expect(err).NotTo(HaveOccurred())
@@ -136,7 +140,7 @@ var _ = Describe("Node pool resources DAO SQL", func() {
 		It("fixed weights", func() {
 			mocker := setupSQLMock()
 			mocker.ExpectQuery(sqlSumDeptResourcesFixed, testTenantID, testNodePoolID).
-				Returns([]DepartmentNodePoolResourcesSums{{DeservedSum: 6, WeightsSum: 6}})
+				Returns([]NodePoolResourcesSums{{DeservedSum: 6, WeightsSum: 6}})
 
 			got, err := SumDepartmentNodePoolResources(context.Background(), testTenantID, testNodePoolID, nil, false, nil)
 			Expect(err).NotTo(HaveOccurred())

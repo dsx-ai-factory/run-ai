@@ -6,6 +6,8 @@
 package models
 
 import (
+	"fmt"
+
 	"github.com/dsx-ai-factory/run-ai/runai-application-packages/dbmodels"
 	"github.com/google/uuid"
 	"gorm.io/gorm"
@@ -27,7 +29,16 @@ const (
 
 	// NULL and -1 both mean unlimited, so filters and sorting treat them as one value.
 	gpuLimitOrUnlimitedColumn = "COALESCE(gpu_limit, -1)"
+
+	// MinOverQuotaWeight is the over-quota weight of a queue with deserved == 0 when
+	// adjustable weights are disabled, so the cluster scheduler can still fairshare/reclaim for it.
+	MinOverQuotaWeight = 0.01
 )
+
+// NonAdjustableGpuWeightColumn is the GPU over-quota weight the API reports when adjustable
+// weights are disabled: deserved, floored at MinOverQuotaWeight for zero, and none for unlimited.
+var NonAdjustableGpuWeightColumn = fmt.Sprintf(
+	"CASE WHEN gpu_deserved = 0 THEN %g WHEN gpu_deserved > 0 THEN gpu_deserved ELSE 0 END", MinOverQuotaWeight)
 
 type Resources struct {
 	dbmodels.BaseModel

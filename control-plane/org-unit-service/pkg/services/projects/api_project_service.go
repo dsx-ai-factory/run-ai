@@ -1200,13 +1200,13 @@ func (s *ProjectApiService) SumProjectNodePoolResources(ctx context.Context, nod
 	}
 	capabilities := ptr.Deref(nodePoolMetadata.SchedulingCapabilities, cluster_openapi.SchedulingCapabilities{})
 
-	gpuWeightSum, err := dao.SumProjectNodePoolResourcesGpuWeights(ctx, *tenantId, nodePoolId, filters, capabilities.AdjustableWeights, permittedScopes)
+	sums, err := dao.SumProjectNodePoolResources(ctx, *tenantId, nodePoolId, filters, capabilities.AdjustableWeights, permittedScopes)
 	if err != nil {
 		errResponse := services.HandleDbError(ctx, err, "Failed to get project nodePool resources")
 		return errResponse, nil
 	}
 
-	return api.Response(http.StatusOK, api.SumResponse{WeightsSum: *gpuWeightSum}), nil
+	return api.Response(http.StatusOK, api.SumResponse{DeservedSum: sums.DeservedSum, WeightsSum: sums.WeightsSum}), nil
 }
 
 func (s *ProjectApiService) getProjectsTelemetry(ctx context.Context, telemetryType string,

@@ -6,6 +6,9 @@ properties:
   weightsSum:
     type: number
     format: double
+    description: >-
+      The sum of the GPU over-quota weights the scheduler uses. When the node pool's weights aren't adjustable,
+      each weight is the guaranteed GPU quota, a quota of 0 counts as 0.01, and an unlimited quota counts as 0.
   deservedSum:
     type: number
     format: double
