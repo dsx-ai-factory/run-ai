@@ -167,6 +167,9 @@ func loadAwareRoutingScorers(loadAwareRouting *api.LoadAwareRouting) []eppScorer
 		return profileScorers[profile]
 	}
 	weights := loadAwareRouting.Weights
+	if weights == nil {
+		weights = &api.LoadAwareRoutingWeights{}
+	}
 	return []eppScorer{
 		{scorerQueue, convutils.Deref(weights.Queue, 0)},
 		{scorerKVCache, convutils.Deref(weights.KvCache, 0)},
@@ -323,6 +326,12 @@ func setEppRouting(inference *api.ExternalAccessInference, routing *api.Workload
 // the composed HTTPRoute and the InferenceEndpoint route on a running workload, and
 // it cannot change the engine.
 func validateInferenceRoutingUnchanged(existing *models.WorkloadConfiguration, routing *api.WorkloadV2ConfigurationInferenceRouting) *api.SubmissionErrorV2 {
+	// The comparison resolves the requested block, so it must be valid first.
+	if routing != nil {
+		if err := validateLoadAwareRouting(routing.LoadAwareRouting); err != nil {
+			return err
+		}
+	}
 	existingInference := existingInferenceRouting(existing)
 	if (existingInference != nil) != inferenceRoutingOptedIn(routing) {
 		return NewConfigurationError(inferenceRoutingFixedAtCreationMessage)

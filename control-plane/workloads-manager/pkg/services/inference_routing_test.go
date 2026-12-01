@@ -202,6 +202,15 @@ var _ = Describe("inference routing", func() {
 			Entry("custom weights equal to the stored scorers", customRouting(2, 2, 3), true),
 		)
 
+		It("rejects an invalid update block before it compares it", func() {
+			existing := created()
+			existing.LoadAwareRouting = customRouting(3, 2, 4)
+			requested := &api.LoadAwareRouting{Enabled: ptr.To(true), Profile: ptr.To(api.LOADAWAREROUTINGPROFILE_CUSTOM)}
+			err := validateInferenceRoutingUnchanged(existing, &api.WorkloadV2ConfigurationInferenceRouting{LoadAwareRouting: requested})
+			Expect(err).NotTo(BeNil())
+			Expect(err.Message).To(Equal(loadAwareRoutingCustomNeedsWeightsMessage))
+		})
+
 		It("keeps the creation-time scorers and selection when an update rebuilds the endpoint", func() {
 			manifest, updated := composeDistributedInferenceForTest(nil)
 			routing := &api.WorkloadV2ConfigurationInferenceRouting{LoadAwareRouting: &api.LoadAwareRouting{Enabled: ptr.To(true)}}
