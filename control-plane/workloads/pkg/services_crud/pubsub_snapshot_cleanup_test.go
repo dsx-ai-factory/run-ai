@@ -53,6 +53,6 @@ var _ = Describe("V2 snapshot cleanup", func() {
 		for _, snapshot := range actual {
 			actualIds = append(actualIds, snapshot.ID)
 		}
-		Expect(actualIds).To(ConsistOf(snapshots[3].ID))
+		Expect(actualIds).To(Equal([]uuid.UUID{snapshots[3].ID}))
 	})
 })
