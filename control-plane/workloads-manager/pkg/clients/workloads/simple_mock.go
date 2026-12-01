@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"regexp"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-and-policies/auth"
@@ -19,6 +20,10 @@ import (
 )
 
 type SimpleMock struct {
+	// lock guards ByWorkloadName and SyncIssuesByCluster. The service notifies about the creation of a workload
+	// and about sync issues in the background, so these calls run while the test goes on.
+	lock sync.Mutex
+
 	WorkloadTypes []workloadsApi.WorkloadTypeConfig
 
 	ByWorkloadName      map[string][]*workloadsApi.Workload
@@ -46,6 +51,9 @@ func NewSimpleMock() *SimpleMock {
 // CountWorkloads mock is based on the events that were sent to workloads service, which we
 // collect in ByWorkloadName. Supported filters are only name and projectId
 func (smc *SimpleMock) CountWorkloads(_ context.Context, filters []string, search string, includeDeleted bool, precise bool) (int64, *workloadsApi.Error) {
+	smc.lock.Lock()
+	defer smc.lock.Unlock()
+
 	projectId := ""
 	name := ""
 
@@ -94,6 +102,9 @@ func (smc *SimpleMock) CountWorkloads(_ context.Context, filters []string, searc
 // GetWorkload returns a single workload previously registered via CreateWorkload, matched by id.
 // It returns a 404 error when no such workload exists, mirroring the real workloads service.
 func (smc *SimpleMock) GetWorkload(_ context.Context, workloadId string) (*workloadsApi.WorkloadDetailed, *workloadsApi.Error) {
+	smc.lock.Lock()
+	defer smc.lock.Unlock()
+
 	for _, list := range smc.ByWorkloadName {
 		for _, wl := range list {
 			if wl.Id == workloadId {
@@ -111,6 +122,9 @@ func (smc *SimpleMock) GetWorkload(_ context.Context, workloadId string) (*workl
 // SetWorkloadPhase overrides the actual phase of a previously registered workload, identified
 // by its id. It is used by tests to simulate cluster-driven phase transitions.
 func (smc *SimpleMock) SetWorkloadPhase(workloadId string, phase workloadsApi.Phase) *SimpleMock {
+	smc.lock.Lock()
+	defer smc.lock.Unlock()
+
 	for _, list := range smc.ByWorkloadName {
 		for _, wl := range list {
 			if wl.Id == workloadId {
@@ -118,6 +132,24 @@ func (smc *SimpleMock) SetWorkloadPhase(workloadId string, phase workloadsApi.Ph
 			}
 		}
 	}
+	return smc
+}
+
+// CountNotifiedWorkloads returns the number of workloads of the given name that were registered via CreateWorkload.
+func (smc *SimpleMock) CountNotifiedWorkloads(name string) int {
+	smc.lock.Lock()
+	defer smc.lock.Unlock()
+
+	return len(smc.ByWorkloadName[name])
+}
+
+// ForgetWorkloads removes the workloads of the given name. It is used by tests to simulate workloads that were
+// removed from the workloads service.
+func (smc *SimpleMock) ForgetWorkloads(name string) *SimpleMock {
+	smc.lock.Lock()
+	defer smc.lock.Unlock()
+
+	delete(smc.ByWorkloadName, name)
 	return smc
 }
 
@@ -167,6 +199,9 @@ func (smc *SimpleMock) ListWorkloadTypes(_ context.Context, filters []string) (*
 }
 
 func (sm *SimpleMock) CreateWorkload(ctx context.Context, workload workloadsApi.WorkloadCreationFields) (*workloadsApi.Workload, *workloadsApi.Error) {
+	sm.lock.Lock()
+	defer sm.lock.Unlock()
+
 	currentTime := time.Now()
 
 	notifByName := sm.ByWorkloadName[workload.Name]
@@ -225,6 +260,9 @@ func (sm *SimpleMock) CreateWorkload(ctx context.Context, workload workloadsApi.
 }
 
 func (sm *SimpleMock) ProcessSyncReport(_ context.Context, clusterId string, report workloadsApi.ClusterSyncReport) *workloadsApi.Error {
+	sm.lock.Lock()
+	defer sm.lock.Unlock()
+
 	sm.SyncIssuesByCluster[clusterId] = &report
 
 	return nil
