@@ -504,7 +504,7 @@ func ApiResourcesFromModelSync(modelResources []models.Resources, nodePools map[
 			Gpu: api.ResourcesSyncGpu{
 				Deserved:        apiResourceFromModel.Gpu.Deserved,
 				Limit:           apiResourceFromModel.Gpu.Limit,
-				OverQuotaWeight: apiResourceFromModel.Gpu.OverQuotaWeight,
+				OverQuotaWeight: nonNegativeWeight(apiResourceFromModel.Gpu.OverQuotaWeight),
 			},
 			Cpu:      apiResourceFromModel.Cpu,
 			Rank:     rankValue,
@@ -519,6 +519,16 @@ func ApiResourcesFromModelSync(modelResources []models.Resources, nodePools map[
 		}
 	}
 	return apiResources
+}
+
+// nonNegativeWeight keeps a negative GPU weight, such as the default department's -1 or an unlimited quota's, from
+// reaching the scheduler, which gives such a queue no over-quota share and leaves GPUs unassigned. The sums and
+// the fair share simulation count it as 0 too. A weight that isn't set stays unset, so the agent sends its default.
+func nonNegativeWeight(weight *float64) *float64 {
+	if weight == nil || *weight >= 0 {
+		return weight
+	}
+	return ptr.To(0.0)
 }
 
 func ApiResourceFromModel(resources models.Resources, adjustableWeightsFlag, cpuQuotaFlag bool, returnClusterUnits bool) api.Resources {

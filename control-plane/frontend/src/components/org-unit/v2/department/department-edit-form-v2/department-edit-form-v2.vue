@@ -525,7 +525,7 @@ const handleSaveGpuQuota = async (payload: {
 const handleSaveGpuOverQuota = async (payload: {
   nodePoolName: string;
   limit: number | null;
-  overQuotaWeight?: number;
+  overQuotaWeight?: number | null;
   peerOrgUnitChanges?: Array<{
     orgUnitId: string;
     nodePoolId: string;

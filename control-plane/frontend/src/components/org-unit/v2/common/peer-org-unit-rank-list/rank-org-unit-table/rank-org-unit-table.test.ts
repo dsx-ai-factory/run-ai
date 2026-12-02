@@ -55,9 +55,10 @@ describe("RankOrgUnitTable", () => {
       department("b", { deserved: 0, overQuotaWeight: 0 }),
       department("c", { deserved: -1, overQuotaWeight: -1 }),
       department("d", { deserved: null, overQuotaWeight: null }),
+      department("e", { deserved: -5, overQuotaWeight: -5 }),
     ]);
 
-    expect(rows.map((row) => row.chartWeight)).toEqual([0.01, 0.01, -1, 1]);
+    expect(rows.map((row) => row.chartWeight)).toEqual([0.01, 0.01, -1, 1, 0]);
   });
 
   it("charts the weight the scheduler uses and keeps the stored weight for edits when weights are adjustable", () => {
