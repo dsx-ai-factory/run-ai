@@ -23,6 +23,7 @@ const (
 	GB  Units = "GB"
 	Mib Units = "Mib"
 
+	RankField                = "rank"
 	DefaultResourceRank      = "MediumLow"
 	DefaultResourceRankValue = 100
 	DefaultOverQuotaWeight   = float64(2)
