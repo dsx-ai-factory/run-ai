@@ -20,5 +20,6 @@ export enum ProjectNodePoolResourcesFilterSortFields {
     OrgUnitName = <any> 'orgUnitName',
     ClusterId = <any> 'clusterId',
     GpuDeserved = <any> 'gpuDeserved',
-    GpuOverQuotaWeight = <any> 'gpuOverQuotaWeight'
+    GpuOverQuotaWeight = <any> 'gpuOverQuotaWeight',
+    GpuLimit = <any> 'gpuLimit'
 }

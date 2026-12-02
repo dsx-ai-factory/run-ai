@@ -1,0 +1,132 @@
+Config: {}
+Workflow:
+  apiVersion: argoproj.io/v1alpha1
+  kind: Workflow
+  metadata:
+    annotations:
+      run.ai/submitted-by: tester
+    labels:
+      app: workflow
+      createdBy: Workflow
+      project: test
+      release: default-compute
+      run.ai/control-plane-managed: "true"
+      run.ai/converted-from-native: "true"
+      workloadKind: Workflow
+      workloadName: default-compute
+    name: default-compute
+    namespace: runai-test
+  spec:
+    arguments: {}
+    entrypoint: main
+    podMetadata:
+      labels:
+        run.ai/workflow: default-compute
+    schedulerName: runai-scheduler
+    templates:
+    - dag:
+        tasks:
+        - arguments: {}
+          name: a
+          template: task-0-a
+        - arguments: {}
+          dependencies:
+          - a
+          name: b
+          template: task-1-b
+        - arguments: {}
+          dependencies:
+          - a
+          name: c
+          template: task-2-c
+        - arguments: {}
+          dependencies:
+          - b
+          - c
+          name: d
+          template: task-3-d
+      inputs: {}
+      metadata: {}
+      name: main
+      outputs: {}
+    - container:
+        args:
+        - echo start a; sleep 10; echo done a
+        command:
+        - bash
+        - -c
+        env:
+        - name: RUNAI_WORKFLOW_ID
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.labels['run.ai/workload-id']
+        image: ubuntu:24.04
+        name: main
+        resources: {}
+      inputs: {}
+      metadata: {}
+      name: task-0-a
+      outputs: {}
+    - container:
+        args:
+        - echo start b; sleep 30; echo done b
+        command:
+        - bash
+        - -c
+        env:
+        - name: RUNAI_WORKFLOW_ID
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.labels['run.ai/workload-id']
+        image: ubuntu:24.04
+        name: main
+        resources:
+          limits:
+            cpu: "2"
+            memory: 2Gi
+          requests:
+            cpu: "2"
+            memory: 2Gi
+      inputs: {}
+      metadata: {}
+      name: task-1-b
+      outputs: {}
+    - container:
+        args:
+        - echo start c; sleep 30; echo done c
+        command:
+        - bash
+        - -c
+        env:
+        - name: RUNAI_WORKFLOW_ID
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.labels['run.ai/workload-id']
+        image: ubuntu:24.04
+        name: main
+        resources: {}
+      inputs: {}
+      metadata: {}
+      name: task-2-c
+      outputs: {}
+    - container:
+        args:
+        - echo start d; sleep 10; echo done d
+        command:
+        - bash
+        - -c
+        env:
+        - name: RUNAI_WORKFLOW_ID
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.labels['run.ai/workload-id']
+        image: ubuntu:24.04
+        name: main
+        resources: {}
+      inputs: {}
+      metadata: {}
+      name: task-3-d
+      outputs: {}
+  status:
+    finishedAt: null
+    startedAt: null

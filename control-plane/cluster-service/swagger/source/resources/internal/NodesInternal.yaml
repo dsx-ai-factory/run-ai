@@ -1,0 +1,56 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
+get:
+  summary: List nodes in a cluster
+  description: Returns nodes in active node pools for the current tenant and cluster, ordered by node name.
+  operationId: get_nodes_internal
+  x-internal: true
+  x-no-authorization: true
+  x-service: cluster-service
+  x-test-coverage:
+    - control-plane/cluster-service/pkg/services/api_nodepools_gpu_types_test.go
+  tags: [Nodes]
+  parameters:
+    - $ref: "../../../../../infra/openapi/docs/parameters/path/ClusterUuid.yaml"
+    - name: nodePoolIds
+      in: query
+      description: Comma-separated node pool IDs. Omit to list all pools in the cluster. An explicitly empty filter matches no nodes.
+      explode: false
+      schema:
+        type: array
+        items:
+          type: string
+    - name: labelKey
+      in: query
+      description: Exact node label key to match. Supply together with labelValue.
+      schema:
+        type: string
+        nullable: true
+        minLength: 1
+    - name: labelValue
+      in: query
+      description: Exact, case-sensitive value of labelKey. An empty value matches nodes that carry the key with an empty value.
+      allowEmptyValue: true
+      schema:
+        type: string
+        nullable: true
+    - $ref: "../../../../../infra/openapi/docs/parameters/query/optional/Offset.yaml"
+    - $ref: "../../../../../infra/openapi/docs/parameters/query/optional/Limit.yaml"
+  responses:
+    "200":
+      description: One page of matching nodes.
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [nodes]
+            properties:
+              nodes:
+                type: array
+                items:
+                  $ref: "../../schemas/Nodes/NodeSummary.yaml"
+    "400":
+      $ref: "../../../../../infra/openapi/docs/responses/400BadRequest.yaml"
+    "500":
+      $ref: "../../../../../infra/openapi/docs/responses/500InternalServerError.yaml"

@@ -198,6 +198,7 @@ Class | Method | HTTP request | Description
 
 ## Documentation For Models
 
+ - [AcceleratorSelection](docs/AcceleratorSelection.md)
  - [AccessKey](docs/AccessKey.md)
  - [AccessKeyCreationRequest](docs/AccessKeyCreationRequest.md)
  - [AccessKeyCreationSpec](docs/AccessKeyCreationSpec.md)
