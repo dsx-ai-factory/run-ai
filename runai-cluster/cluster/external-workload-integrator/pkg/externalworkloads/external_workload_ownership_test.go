@@ -418,6 +418,24 @@ var _ = Describe("ExternalWorkloadHandler.createExternalWorkloadForRunner", func
 		Expect(stored.Spec.DepartmentName).To(Equal("dept-1"))
 	})
 
+	It("creates an external workload for a failed runner whose existing template object has no handler", func() {
+		runner := failedRunner(runnerTemplate(testJobName, "v1", "ConfigMap", nil), map[string]string{
+			commonconstants.ControlPlaneWorkloadIdAnnotationForWorkload: testWorkload,
+		})
+		configMap := &corev1.ConfigMap{
+			ObjectMeta: metav1.ObjectMeta{Name: testJobName, Namespace: testRunnerNamespace},
+		}
+		handler, c := runnerHandler(configMap)
+
+		Expect(handler.createExternalWorkloadForRunner(ctx, runner)).To(Succeed())
+
+		stored := onlyExternalWorkload(c)
+		Expect(stored.Spec.OriginalWorkloadUID).To(Equal(testWlrUID))
+		Expect(stored.Spec.OriginalWorkloadName).To(Equal(configMap.Name))
+		Expect(stored.Spec.OriginalWorkloadKind).To(Equal("ConfigMap"))
+		Expect(stored.Labels[commonconstants.WorkloadRunnerNameLabel]).To(Equal(runner.Name))
+	})
+
 	// A zero createdAt is rejected by the control plane and fails the whole project's sync batch.
 	It("carries the runner creation timestamp", func() {
 		runner := failedRunner(pytorchTemplate(nil), map[string]string{

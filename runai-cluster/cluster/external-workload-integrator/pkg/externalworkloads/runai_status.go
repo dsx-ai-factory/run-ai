@@ -109,6 +109,9 @@ func (h *ExternalWorkloadHandler) applyInferenceStatus(ctx context.Context, obje
 			return fmt.Errorf("list Knative revision pods: %w", err)
 		}
 		input.Pods = pods.Items
+		input.RevisionFailure = h.getRevisionFailureMessage(ctx, client.ObjectKey{
+			Namespace: service.Namespace, Name: input.Service.LatestCreatedRevision,
+		})
 	}
 
 	phase, message := runaistatus.ComputeInferenceStatus(input)
@@ -121,6 +124,30 @@ func (h *ExternalWorkloadHandler) applyInferenceStatus(ctx context.Context, obje
 			latestReadyRevisionField:   input.Service.LatestReadyRevision,
 		})
 	return nil
+}
+
+func (h *ExternalWorkloadHandler) getRevisionFailureMessage(ctx context.Context, key client.ObjectKey) string {
+	revision := &servingv1.Revision{}
+	if err := h.cachedClient.Get(ctx, key, revision); err != nil {
+		if client.IgnoreNotFound(err) != nil {
+			log.Warn().Err(err).Str("revision", key.String()).
+				Msg("Failed to read optional Knative revision diagnostics")
+		}
+		return ""
+	}
+
+	condition := revision.Status.GetCondition(servingv1.RevisionConditionContainerHealthy)
+	if condition == nil || !condition.IsFalse() {
+		return ""
+	}
+	switch {
+	case condition.Reason == "":
+		return condition.Message
+	case condition.Message == "":
+		return condition.Reason
+	default:
+		return condition.Reason + ": " + condition.Message
+	}
 }
 
 func (h *ExternalWorkloadHandler) applyDistributedInferenceStatus(ctx context.Context, object client.Object,
