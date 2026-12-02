@@ -21,14 +21,6 @@ import (
 )
 
 func CreateInference(ctx context.Context, tenantSettingsClient clients.TenantSettingsClient, request api.InferenceCreationRequest) (api.ImplResponse, error) {
-	err := services_utils.CheckKnativeAvailable(ctx, request.ClusterId, services_utils.KnativeFeatures{
-		ScaleToZero: isScaleToZeroWorkload(request.Spec.Autoscaling),
-		NodeType:    isNodeTypeConfigured(request.Spec.NodeType), //nolint:staticcheck // NodeType is deprecated but still supported for backward compatibility
-	})
-	if err != nil {
-		return api.Response(int(err.Code), err), nil
-	}
-
 	spec, jsonErr := gojsonq.LoadJson(request.Spec)
 	if jsonErr != nil {
 		return api.Response(http.StatusBadRequest, jsonErr), nil
@@ -67,18 +59,11 @@ func CreateInference(ctx context.Context, tenantSettingsClient clients.TenantSet
 	return api.Response(http.StatusAccepted, createWorkloadParams.Response), nil
 }
 
-func isScaleToZeroWorkload(autoscaling *api.AutoScaling) bool {
-	if autoscaling == nil {
-		return false
-	}
-
-	return autoscaling.MinReplicas != nil && *autoscaling.MinReplicas == 0
-}
-
-func isNodeTypeConfigured(nodeType *string) bool {
-	if nodeType == nil {
-		return false
-	}
-
-	return *nodeType != ""
+func checkInferenceKnativeFeatures(ctx context.Context, clusterID string, spec *workloadApi.SupersetSpec) *api.Error {
+	scaling, _ := spec.GetAutoscalingOk()
+	minReplicas, _ := scaling.GetMinReplicasOk()
+	return services_utils.CheckKnativeAvailable(ctx, clusterID, services_utils.KnativeFeatures{
+		ScaleToZero: minReplicas != nil && *minReplicas == 0,
+		NodeType:    spec.GetNodeType() != "", //nolint:staticcheck // Supported for backward compatibility.
+	})
 }

@@ -27,6 +27,7 @@ api_workload.go
 api_workspaces.go
 client.go
 configuration.go
+docs/AcceleratorSelection.md
 docs/AccessKey.md
 docs/AccessKeyCreationRequest.md
 docs/AccessKeyCreationSpec.md
@@ -394,6 +395,7 @@ docs/WorkspacesAPI.md
 git_push.sh
 go.mod
 go.sum
+model_accelerator_selection.go
 model_access_key.go
 model_access_key_creation_request.go
 model_access_key_creation_spec.go

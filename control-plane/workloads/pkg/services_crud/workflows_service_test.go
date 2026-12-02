@@ -7,6 +7,7 @@ package services_crud
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
 
@@ -14,6 +15,7 @@ import (
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads/internal/generated/pkg/api"
 	bc_mocks "github.com/dsx-ai-factory/run-ai/control-plane/workloads/mocks/pkg/clients/backend"
 	workloadsApi "github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/client/generated"
+	"github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/clients/assets"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/clients/clusterservice"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/clients/org_unit"
 	workloadsMgrClient "github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/clients/workloads_mgr"
@@ -25,6 +27,7 @@ import (
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/testing_crud"
 	"github.com/dsx-ai-factory/run-ai/runai-application-packages/convutils"
 	"github.com/dsx-ai-factory/run-ai/runai-application-packages/testutils"
+	assetsApi "github.com/dsx-ai-factory/run-ai/runai-clients/assets-service-client/generated"
 	workloads_mgr_api "github.com/dsx-ai-factory/run-ai/runai-clients/workloads-manager-client/generated"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/common/cluster-capabilities/checker"
 	checkerClusterClient "github.com/dsx-ai-factory/run-ai/runai-cluster/common/cluster-capabilities/clients/cluster"
@@ -32,6 +35,7 @@ import (
 	"github.com/google/uuid"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+	"github.com/stretchr/testify/mock"
 )
 
 // The Argo Workflow workload type's category and priority, as seeded by the database migrations.
@@ -49,8 +53,9 @@ func createWorkflowRequest(name, projectId, clusterId, priorityClassName, catego
 			Groups: []api.WorkflowGroupsInner{{
 				Name: convutils.Ref("hello"),
 				Tasks: []api.WorkflowTask{{
-					Name:  convutils.Ref("hello"),
-					Image: convutils.Ref("busybox:1.37"),
+					Name:    convutils.Ref("hello"),
+					Image:   convutils.Ref("busybox:1.37"),
+					Command: convutils.Ref("echo"),
 				}},
 			}},
 		},
@@ -165,13 +170,15 @@ var _ = Describe("workflows service validations", func() {
 			Expect(actions[0].ProjectID).To(Equal(randoms.ProjectIdStr))
 		})
 
-		It("persists the workflow spec in a snapshot", func() {
+		It("saves the workflow spec with the manager-assigned update count", func() {
+			managerMock.createResponse.Metadata.SetUpdateCount(130)
 			response, _ := workflowsService.CreateWorkflow(ctx, *createWorkflowRequest("wf-1", randoms.ProjectIdStr, randoms.ClusterId, "", ""))
 			Expect(response.Code).To(Equal(http.StatusAccepted))
 
 			var snapshot models_crud.WorkflowSnapshot
 			Expect(runaidb.DB().Table(models_crud.WorkloadV2SnapshotsTableName).
-				Where(fmt.Sprintf("%s = ?", models_crud.WorkloadV2SnapshotsColumnId), managerWorkloadId).First(&snapshot)).To(Succeed())
+				Where("id = ? AND snapshot_kind = ?", managerWorkloadId, "workflow_spec").First(&snapshot)).To(Succeed())
+			Expect(snapshot.UpdateCount).To(Equal(int64(130)))
 			Expect(snapshot.WorkloadType).To(Equal(Workflow))
 			Expect(snapshot.Name).To(Equal("wf-1"))
 			Expect(snapshot.Namespace).To(Equal(RunaiNsPrefix + "project-1"))
@@ -179,6 +186,72 @@ var _ = Describe("workflows service validations", func() {
 			Expect(snapshot.Spec.Groups).To(HaveLen(1))
 			Expect(*snapshot.Spec.Groups[0].Name.Get()).To(Equal("hello"))
 			Expect(*snapshot.Spec.Category.Get()).To(Equal(workflowDefaultCategory))
+		})
+
+		It("references a user credential through the WorkloadRunner's copy of its secret", func() {
+			originalAssets := assets.Get()
+			DeferCleanup(func() { assets.SetMock(originalAssets) })
+			assets.SetMock(assets.NewSimpleMock().WithCredentials([]assetsApi.CredentialsListResponseEntry{{
+				Meta: assetsApi.AssetMeta{
+					Name:    "my-token",
+					Id:      "8a2e6d1b-3f7c-4e9a-b5d0-6c4a2f8e1b93",
+					Kind:    assetsApi.ASSETKIND_PASSWORD,
+					Private: *assetsApi.NewNullableBool(convutils.Ref(true)),
+				},
+			}}))
+
+			request := createWorkflowRequest("wf-1", randoms.ProjectIdStr, randoms.ClusterId, "", "")
+			request.Spec.Groups[0].Tasks[0].EnvironmentVariables = &[]api.EnvironmentVariable{{
+				Name: convutils.Ref("API_TOKEN"),
+				UserCredential: convutils.Ref(api.EnvironmentVariableUserCredential{
+					Name: convutils.Ref("my-token"),
+					Key:  convutils.Ref("password"),
+				}),
+			}}
+
+			response, _ := workflowsService.CreateWorkflow(ctx, *request)
+			Expect(response.Code).To(Equal(http.StatusAccepted))
+
+			configuration := managerMock.createRequest.Metadata.Configuration
+			Expect(configuration).NotTo(BeNil())
+			Expect(configuration.UserCredentials.Get().Sources).To(ConsistOf(
+				workloads_mgr_api.WorkloadV2UpdateConfigurationUserCredentialSource{Ref: "my-token-8a2e6d1b-3"},
+			))
+			manifest, marshalErr := json.Marshal(managerMock.createRequest.Manifest)
+			Expect(marshalErr).NotTo(HaveOccurred())
+			Expect(string(manifest)).To(ContainSubstring(`"secretKeyRef":{"key":"password","name":"pc-wf-1-my-token-8a2e6d1b-3"}`))
+		})
+
+		It("places a group's tasks in the group's node pools", func() {
+			clusterservice.SetMock(clientsclusterservice.NewSimpleMock().WithDefaultNodePool(randoms.ClusterId).WithNodePools(randoms.ClusterId, "robotics"))
+			request := createWorkflowRequest("wf-1", randoms.ProjectIdStr, randoms.ClusterId, "", "")
+			request.Spec.Groups[0].NodePools = &[]string{"robotics"}
+
+			response, _ := workflowsService.CreateWorkflow(ctx, *request)
+			Expect(response.Code).To(Equal(http.StatusAccepted))
+
+			manifest, marshalErr := json.Marshal(managerMock.createRequest.Manifest)
+			Expect(marshalErr).NotTo(HaveOccurred())
+			Expect(string(manifest)).To(ContainSubstring(`"runai-nodepools":"robotics"`))
+		})
+
+		It("drops the portion limit of a whole GPU", func() {
+			request := createWorkflowRequest("wf-1", randoms.ProjectIdStr, randoms.ClusterId, "", "")
+			request.Spec.Compute = []api.WorkflowComputeProfile{{
+				Name:                    convutils.Ref("gpu"),
+				GpuMemoryPortionRequest: convutils.Ref(1.0),
+				GpuMemoryPortionLimit:   convutils.Ref(1.0),
+			}}
+			request.Spec.Groups[0].Tasks[0].ComputeRef = convutils.Ref("gpu")
+
+			response, _ := workflowsService.CreateWorkflow(ctx, *request)
+			Expect(response.Code).To(Equal(http.StatusAccepted))
+
+			Expect(response.Body.(workloadsApi.Workflow).Spec.Compute[0].GpuMemoryPortionLimit.IsSet()).To(BeFalse())
+			manifest, marshalErr := json.Marshal(managerMock.createRequest.Manifest)
+			Expect(marshalErr).NotTo(HaveOccurred())
+			Expect(string(manifest)).To(ContainSubstring(`"nvidia.com/gpu":"1"`))
+			Expect(string(manifest)).NotTo(ContainSubstring("gpu-memory.portion.limit"))
 		})
 
 		It("returns the workloads-manager error and does not record the create", func() {
@@ -226,6 +299,24 @@ var _ = Describe("workflows service validations", func() {
 			response, _ := workflowsService.CreateWorkflow(ctx, *request)
 			Expect(response.Code).To(Equal(http.StatusBadRequest))
 			Expect(response.Body.(*workloadsApi.SubmissionErrorV2).Message).To(ContainSubstring("compute[0].gpuMemoryPortionRequest"))
+			Expect(managerMock.createRequest).To(BeNil())
+		})
+
+		It("rejects a GPU limit when the tenant's GPU optimization setting is disabled", func() {
+			mockTenantSettingsClient.On("GetGpuResourceOptimization", mock.Anything).Return(false, nil).Once()
+			request := createWorkflowRequest("wf-1", randoms.ProjectIdStr, randoms.ClusterId, "", "")
+			request.Spec.Compute = []api.WorkflowComputeProfile{{
+				Name:                    convutils.Ref("half-gpu"),
+				GpuDevicesRequest:       convutils.Ref(int32(1)),
+				GpuMemoryPortionRequest: convutils.Ref(0.5),
+				GpuMemoryPortionLimit:   convutils.Ref(0.8),
+			}}
+			request.Spec.Groups[0].Tasks[0].ComputeRef = convutils.Ref("half-gpu")
+
+			response, _ := workflowsService.CreateWorkflow(ctx, *request)
+			Expect(response.Code).To(Equal(http.StatusBadRequest))
+			Expect(response.Body.(*workloadsApi.SubmissionErrorV2).Message).
+				To(Equal("gpuPortionLimit and gpuMemoryLimit require GPU Optimization settings to be enabled"))
 			Expect(managerMock.createRequest).To(BeNil())
 		})
 

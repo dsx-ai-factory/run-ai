@@ -160,6 +160,8 @@ paths:
           $ref: '#/components/responses/403Forbidden'
         '404':
           $ref: '#/components/responses/404NotFound'
+        '409':
+          $ref: '#/components/responses/409Conflict'
         '500':
           $ref: '#/components/responses/500InternalServerError'
         '503':
@@ -1433,6 +1435,11 @@ components:
       description: A unique ID of the workload.
       type: string
       format: uuid
+    UpdateCount:
+      description: the value of an update counter of a data in the system.
+      type: integer
+      format: int64
+      example: 12345
     GVK:
       type: object
       description: Specifies the Group, Version, and Kind (GVK) of the Kubernetes resource that defines the workload.
@@ -1496,6 +1503,12 @@ components:
       properties:
         id:
           $ref: '#/components/schemas/WorkloadId'
+        updateCount:
+          allOf:
+            - $ref: '#/components/schemas/UpdateCount'
+          description: Queue count assigned when workloads-manager saves a typed workload submitted through the internal create or update endpoint.
+          example: 12345
+          x-internal: true
         gvk:
           $ref: '#/components/schemas/GVK'
         projectName:
@@ -1650,11 +1663,6 @@ components:
       properties:
         value:
           $ref: '#/components/schemas/RunState'
-    UpdateCount:
-      description: the value of an update counter of a data in the system.
-      type: integer
-      format: int64
-      example: 12345
     ClusterSyncReportUpdate:
       description: success/failure report of a single update attempt of the cluster
       properties:

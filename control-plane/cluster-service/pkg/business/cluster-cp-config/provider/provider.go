@@ -13,6 +13,7 @@ import (
 	"net/http"
 
 	backendclient "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/clients/backend"
+	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/clients/tenantsmanager"
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/config"
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/database/dao"
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/database/models"
@@ -46,14 +47,14 @@ type ClusterControlPlaneConfigProvider struct {
 	clusterAccessControlCreator ClusterAccessControlCreator
 
 	tenantSettingsClient backendclient.TenantSettingsClient
-	tmClient             *tmclient.APIClient
+	tmClient             tenantsmanager.Client
 }
 
 func NewClusterControlPlaneConfigProvider(
 	clusterOAuthClientGetter ClusterOAuthClientGetter,
 	clusterAccessControlCreator ClusterAccessControlCreator,
 	tenantSettingsClient backendclient.TenantSettingsClient,
-	tmClient *tmclient.APIClient,
+	tmClient tenantsmanager.Client,
 ) *ClusterControlPlaneConfigProvider {
 	return &ClusterControlPlaneConfigProvider{
 		clusterOAuthClientGetter:    clusterOAuthClientGetter,
@@ -64,8 +65,7 @@ func NewClusterControlPlaneConfigProvider(
 }
 
 func (p *ClusterControlPlaneConfigProvider) GetClusterControlPlaneConfig(ctx context.Context, tenantID int32, clusterUUID string) (*api.ClusterControlPlaneConfig, error) {
-	tenantReq := p.tmClient.TenantsAPI.GetTenantByIdInternal(ctx, tenantID)
-	tenant, resp, err := p.tmClient.TenantsAPI.GetTenantByIdInternalExecute(tenantReq)
+	tenant, resp, err := p.tmClient.GetTenantByIdInternal(ctx, tenantID)
 	if err != nil {
 		if resp != nil && resp.StatusCode == http.StatusNotFound {
 			return nil, errors.Join(errtypes.ErrNotFound, fmt.Errorf("tenant %d not found: %w", tenantID, err))

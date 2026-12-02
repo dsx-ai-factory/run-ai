@@ -209,6 +209,12 @@ func createWorkload(ctx context.Context, backendClient clients.TenantSettingsCli
 		return rebuildErr
 	}
 
+	if workloadType == Inference {
+		if err := checkInferenceKnativeFeatures(ctx, params.Response.ClusterId, responseSpec); err != nil {
+			return ToSubmissionError(err)
+		}
+	}
+
 	responseSpec, priorityClassError := applyPriorityClassLabelWorkaround(ctx, responseSpec, workloadType, params.Response.ClusterId)
 	if priorityClassError != nil {
 		return workloadsApi.NewSubmissionErrorV2(priorityClassError.Code, priorityClassError.Message)
@@ -306,6 +312,17 @@ func createWorkload(ctx context.Context, backendClient clients.TenantSettingsCli
 	}
 
 	setDefaultNodepoolsIfNecessary(ctx, &params.Response, project)
+
+	placementMaster := responseMasterSpec
+	if responseSpec.GetDistributedFramework() == workloadsApi.DISTRIBUTEDFRAMEWORK_MPI && masterSameAsWorker {
+		// Kubeflow strips inherited GPU fields from the CPU-only MPI launcher.
+		placementMaster = nil
+	}
+	warnings, selectionErr := resolveWorkloadAccelerators(ctx, func() *orgUnitApi.Project { return project }, params.Response.ClusterId, responseSpec, placementMaster)
+	if selectionErr != nil {
+		return selectionErr
+	}
+	params.Response.Warnings = warnings
 
 	clusterCapabilityChecker := checker.NewClusterCapabilitiesChecker(params.Response.ClusterId)
 	segmentRouting := segmentedDistributedRoutingDecision{}
@@ -453,11 +470,12 @@ func createWorkload(ctx context.Context, backendClient clients.TenantSettingsCli
 	}
 
 	if anyWorkloadSubmission != nil {
-		if submissionErr := sendSubmissionToWorkloadMgr(ctx, params, anyWorkloadSubmission); submissionErr != nil {
+		updateCount, submissionErr := sendSubmissionToWorkloadMgr(ctx, params, anyWorkloadSubmission)
+		if submissionErr != nil {
 			return submissionErr
 		}
 		sanitizeSegmentedNativeResponse(responseSpec, responseMasterSpec, segmentResponseState)
-		persistWorkloadV2Snapshot(ctx, wc)
+		persistWorkloadV2Snapshot(ctx, wc, updateCount)
 		return nil
 	}
 
@@ -559,12 +577,13 @@ func assignWorkloadIdentity(ctx context.Context, params *createWorkloadParams, t
 	return nil
 }
 
-func persistWorkloadV2Snapshot(ctx context.Context, wc *workloadContext) {
+func persistWorkloadV2Snapshot(ctx context.Context, wc *workloadContext, updateCount int64) {
 	if wc == nil || wc.create == nil || wc.create.createParams == nil || wc.create.createParams.Response.Spec == nil {
 		return
 	}
 
 	snapshot := NewWorkloadV2SnapshotFromWorkloadParams(wc.create.createParams, wc.create.assetsMapping, wc.create.namespace)
+	snapshot.UpdateCount = updateCount
 	// Note: Failing to persist the V2 workload snapshot here does not block or impact the main workload creation flow;
 	// the error is logged but not returned. However, it may have downstream impact: users who later attempt to make
 	// a copy of this V2 workload will rely on the snapshot's existence. If snapshot persistence fails, subsequent copy
@@ -966,8 +985,10 @@ func cleanEmptyArraysMap(aMap map[string]interface{}) {
 				}
 			}
 
-			// if nested map is empty remove it
-			if len(nestedMap) == 0 {
+			// An explicitly empty affinity matches no nodes. Keep its presence so GPU
+			// placement can distinguish it from an omitted affinity.
+			keepAffinity := key == "nodeAffinityRequired" && (aMap["gpuType"] != nil || aMap["accelerator"] != nil)
+			if len(nestedMap) == 0 && !keepAffinity {
 				delete(aMap, key)
 			}
 		}

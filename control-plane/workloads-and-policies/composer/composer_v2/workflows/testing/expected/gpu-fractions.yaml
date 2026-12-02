@@ -1,0 +1,70 @@
+Config: {}
+Workflow:
+  apiVersion: argoproj.io/v1alpha1
+  kind: Workflow
+  metadata:
+    annotations:
+      run.ai/submitted-by: tester
+    labels:
+      app: workflow
+      createdBy: Workflow
+      project: test
+      release: gpu-fractions
+      run.ai/control-plane-managed: "true"
+      run.ai/converted-from-native: "true"
+      workloadKind: Workflow
+      workloadName: gpu-fractions
+    name: gpu-fractions
+    namespace: runai-test
+  spec:
+    arguments: {}
+    entrypoint: main
+    podMetadata:
+      labels:
+        run.ai/workflow: gpu-fractions
+    templates:
+    - dag:
+        tasks:
+        - arguments: {}
+          name: portion
+          template: task-0-portion
+        - arguments: {}
+          name: memory
+          template: task-1-memory
+      inputs: {}
+      metadata: {}
+      name: main
+      outputs: {}
+    - container:
+        command:
+        - nvidia-smi
+        image: busybox:1.37
+        name: main
+        resources: {}
+      inputs: {}
+      metadata:
+        annotations:
+          gpu-fraction: "0.5"
+          gpu-fraction-container-name: main
+          gpu-fraction-num-devices: "1"
+          kai.scheduler/container.main.gpu-memory.portion.limit: "0.8"
+          nvidia.com/container.main.gpu-compute.mode: sm-sharing
+      name: task-0-portion
+      outputs: {}
+    - container:
+        command:
+        - nvidia-smi
+        image: busybox:1.37
+        name: main
+        resources: {}
+      inputs: {}
+      metadata:
+        annotations:
+          gpu-fraction-container-name: main
+          nvidia.com/container.main.gpu-memory.limit: 8Gi
+          nvidia.com/container.main.gpu-memory.request: 4Gi
+      name: task-1-memory
+      outputs: {}
+  status:
+    finishedAt: null
+    startedAt: null

@@ -55,6 +55,7 @@ import (
 
 	authorization_client "github.com/dsx-ai-factory/run-ai/control-plane/authorization/pkg/client"
 	authorization_api "github.com/dsx-ai-factory/run-ai/control-plane/authorization/pkg/client/generated"
+	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/clients/tenantsmanager"
 	idm_client_api "github.com/dsx-ai-factory/run-ai/control-plane/identity-manager/pkg/client/generated"
 	idm_client "github.com/dsx-ai-factory/run-ai/control-plane/identity-manager/pkg/client/mocks"
 	org_unit_client "github.com/dsx-ai-factory/run-ai/control-plane/org-unit-service/pkg/client/mocks"
@@ -172,10 +173,10 @@ func prepareMocksExt(mockClusterDeleter bool) {
 	clustersApiService = services.NewClustersApiService(mocks.clusterStateCalculator, mocks.idmClient,
 		clusterDeleter,
 		clusterInstaller,
-		&tm_client_api.APIClient{
+		tenantsmanager.NewWithAPIClient(&tm_client_api.APIClient{
 			InternalAPI: mocks.tmInternalApi,
 			TenantsAPI:  mocks.tmTenantsApi,
-		}, nodepoolService,
+		}), nodepoolService,
 		mocks.orgUnitClient,
 		mocks.clusterAccessControlCreator)
 

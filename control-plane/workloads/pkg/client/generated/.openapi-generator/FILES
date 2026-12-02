@@ -50,6 +50,7 @@ docs/AIApplicationVerbosity.md
 docs/AIApplicationsAPI.md
 docs/AIApplicationsForSync.md
 docs/AIApplicationsSortFilterFields.md
+docs/AcceleratorSelection.md
 docs/Action.md
 docs/ActionsSupport.md
 docs/ActivationReplicasField.md
@@ -341,6 +342,7 @@ docs/LoadAwareRoutingProfileOptionsOptionsInner.md
 docs/LoadAwareRoutingProfileRules.md
 docs/LoadAwareRoutingRules.md
 docs/LoadAwareRoutingWeights.md
+docs/ManifestSnapshotRequest.md
 docs/MasterSpec.md
 docs/MasterTemplateSpec.md
 docs/MatchExpression.md
@@ -501,6 +503,7 @@ docs/StringRulesCommon.md
 docs/StringRulesOptions.md
 docs/SubmissionError.md
 docs/SubmissionErrorV2.md
+docs/SubmissionWarning.md
 docs/SubmitWithAssetIds.md
 docs/SubmitWithTemplateId.md
 docs/SupersetDefaults.md
@@ -688,6 +691,7 @@ docs/WorkspacesAPI.md
 git_push.sh
 go.mod
 go.sum
+model_accelerator_selection.go
 model_action.go
 model_actions_support.go
 model_activation_replicas_field.go
@@ -997,6 +1001,7 @@ model_load_aware_routing_profile_options_options_inner.go
 model_load_aware_routing_profile_rules.go
 model_load_aware_routing_rules.go
 model_load_aware_routing_weights.go
+model_manifest_snapshot_request.go
 model_master_spec.go
 model_master_template_spec.go
 model_match_expression.go
@@ -1152,6 +1157,7 @@ model_string_rules_common.go
 model_string_rules_options.go
 model_submission_error.go
 model_submission_error_v2.go
+model_submission_warning.go
 model_submit_with_asset_ids.go
 model_submit_with_template_id.go
 model_superset_defaults.go
