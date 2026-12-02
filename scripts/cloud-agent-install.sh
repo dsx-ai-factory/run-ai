@@ -26,7 +26,13 @@ fi
 
 sudo update-alternatives --set iptables /usr/sbin/iptables-legacy 2>/dev/null || true
 sudo update-alternatives --set ip6tables /usr/sbin/ip6tables-legacy 2>/dev/null || true
-sudo usermod -aG docker "${USER:-ubuntu}" 2>/dev/null || true
+_runai_user="${USER:-ubuntu}"
+sudo usermod -aG docker "${_runai_user}" 2>/dev/null || true
+# Group membership does not apply to an already-running agent shell; grant socket ACL too.
+if [[ -S /var/run/docker.sock ]]; then
+  sudo setfacl -m "u:${_runai_user}:rw" /var/run/docker.sock 2>/dev/null || \
+    sudo chmod 666 /var/run/docker.sock 2>/dev/null || true
+fi
 
 if [[ -f /proc/sys/kernel/keys/maxkeys ]]; then
   cur_maxkeys=$(cat /proc/sys/kernel/keys/maxkeys)
@@ -103,6 +109,26 @@ if command -v docker >/dev/null; then
     sg docker -c "docker run --rm --platform linux/amd64 busybox true"
   fi
 fi
+
+if sg docker -c "docker image inspect redhat/ubi9-minimal:latest" >/dev/null 2>&1; then
+  :
+elif sg docker -c "docker pull docker.io/redhat/ubi9-minimal:latest"; then
+  :
+fi
+if sg docker -c "docker image inspect redhat/ubi9-minimal:latest" >/dev/null 2>&1; then
+  for ref in \
+    registry.access.redhat.com/ubi9/ubi-minimal:latest \
+    registry.access.redhat.com/ubi9/ubi-minimal:9.7 \
+    registry.access.redhat.com/ubi9/ubi-minimal; do
+    sg docker -c "docker tag redhat/ubi9-minimal:latest ${ref}" 2>/dev/null || true
+  done
+fi
+
+sudo tee /etc/profile.d/runai-cloud-agent.sh >/dev/null <<'EOF'
+# Cloud Agent defaults for local-dev.sh when Red Hat CDN/registry egress is blocked.
+export CLOUD_AGENT_USE_LOCAL_UBI=1
+export CLOUD_AGENT_SKIP_INGRESS=1
+EOF
 
 if [[ -n "${GITHUB_TOKEN:-}" ]]; then
   export GOPRIVATE="${GOPRIVATE:-github.com/run-ai/*}"

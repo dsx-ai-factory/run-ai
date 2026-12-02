@@ -27,4 +27,11 @@ start_dockerd() {
 }
 
 start_dockerd
+_runai_user="${USER:-ubuntu}"
+if [[ -S /var/run/docker.sock ]]; then
+  sudo setfacl -m "u:${_runai_user}:rw" /var/run/docker.sock 2>/dev/null || true
+fi
+if docker info >/dev/null 2>&1; then
+  exec docker info
+fi
 exec sg docker -c "docker info"
