@@ -4,7 +4,7 @@
  */
 
 import { expect } from 'chai';
-import { nfsTest } from '../../../../../../helpers/nfsShare';
+import { checkNfsMount, nfsTest } from '../../../../../../helpers/nfsShare';
 import {
     config,
     crds,
@@ -259,14 +259,13 @@ test.describe(`Submit training jobs by CLI: ${tags.runOn.k8sFlavCertKit} ${tags.
                     expect(pods.length).to.equal(1);
                     await waitUtils.waitForBackendWorkloadPhase(jobName, project.id, Phase.Running);
 
-                    const execFlag = {
-                        [execFlags.project]: projectName,
-                        [execFlags.pod]: pods[0].metadata.name,
-                        [execFlags.command]: 'ls /volume1path'
-                    } as Partial<typeof execFlags>;
-                    const resultLs = runaiCliV2.exec(execFlag, workload.name, cliV2WorkloadType.training);
-                    logger.debug(`result of ls /volume1path: ${resultLs.stdout}`);
-                    expect(resultLs.stdout.trim()).to.include('succeeded.txt');
+                    checkNfsMount(
+                        `${nfsShare.server}:${nfsShare.path}`,
+                        projectName,
+                        pods[0].metadata.name,
+                        jobName,
+                        cliV2WorkloadType.training
+                    );
                 })
             );
         });

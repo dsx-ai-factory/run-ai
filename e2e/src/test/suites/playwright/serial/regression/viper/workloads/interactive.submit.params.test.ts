@@ -4,7 +4,7 @@
  */
 
 import { expect } from 'chai';
-import { nfsTest } from '../../../../../../helpers/nfsShare';
+import { checkNfsMount, nfsTest } from '../../../../../../helpers/nfsShare';
 import {
     config,
     crds,
@@ -235,18 +235,13 @@ test.describe(`Submit interactive jobs by CLI: ${tags.tool.api} ${tags.resource.
                             `volume (interactive job) - pod for job name: ${jobName} namespace: ${namespace} is Running`
                         );
                         expect(pods.length).to.equal(1);
-                        const execFlag = {
-                            [execFlags.project]: projectName,
-                            [execFlags.pod]: pods[0].metadata.name,
-                            [execFlags.command]: 'ls /volume1path'
-                        } as Partial<typeof execFlags>;
-                        const resultLs = runaiCliV2.exec(
-                            execFlag,
+                        checkNfsMount(
+                            `${nfsShare.server}:${nfsShare.path}`,
+                            projectName,
+                            pods[0].metadata.name,
                             jobName,
                             cliV2WorkloadType.workspace
                         );
-                        logger.debug(`result of ls /volume1path: ${resultLs.stdout}`);
-                        expect(resultLs.stdout.trim()).to.include('succeeded.txt');
                     })
                 );
             });
