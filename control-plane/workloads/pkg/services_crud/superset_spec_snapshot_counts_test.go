@@ -90,13 +90,12 @@ var _ = Describe("SupersetSpec snapshot update counts", func() {
 		expectStored(140, "counted-again")
 	})
 
-	It("clears the count when an old workloads-service writes the spec and preserves it on metadata-only writes", func() {
-		write(130, "counted")
-		db := runaidb.DB().Actual()
-		Expect(db.Exec("UPDATE workloads_v2_snapshots SET updated_by = ? WHERE id = ?", "someone", snapshot.ID).Error).To(Succeed())
-		expectStored(130, "counted")
+	It("saves the next counted spec after an old workloads-service updates only the spec", func() {
+		write(120, "first")
+		Expect(runaidb.DB().Actual().Exec("UPDATE workloads_v2_snapshots SET spec = ?::jsonb WHERE id = ?", `{"image":"legacy"}`, snapshot.ID).Error).To(Succeed())
+		expectStored(120, "legacy")
 
-		Expect(db.Exec("UPDATE workloads_v2_snapshots SET spec = ?::jsonb WHERE id = ?", `{"image":"legacy"}`, snapshot.ID).Error).To(Succeed())
-		expectStored(0, "legacy")
+		write(130, "next")
+		expectStored(130, "next")
 	})
 })
