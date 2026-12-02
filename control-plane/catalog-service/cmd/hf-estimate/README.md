@@ -1,6 +1,6 @@
 # Estimate per-GPU memory from a Hugging Face model ID
 
-This Run:ai proof of concept answers “how much memory does each GPU need if I run this model across 1, 2, 4 or 8 GPUs?” It runs on a CPU before cluster selection. The estimator uses the Python 3.9+ standard library. The Go command exposes the same calculation through stdin and a loopback HTTP endpoint.
+This Run:ai proof of concept answers “how much memory does each GPU need if I run this model across 1, 2, 4 or 8 GPUs?” It runs on a CPU before cluster selection. One Go binary reads the Hub metadata and calculates the estimates in process. The CLI and loopback HTTP endpoint use the same Go implementation.
 
 From `control-plane/catalog-service` run
 
@@ -20,7 +20,7 @@ The response includes the resolved HF commit, runtime assumptions, and four `lay
 
 ## How Run:ai calculates the estimate
 
-The worker resolves the model ID once and reads the pinned config, optional weight index and Safetensors headers. It reads two HTTP byte ranges per shard and verifies the tensor names, dimensions, storage lengths and offsets. All four calculations reuse the same metadata. The runtime has no package dependency on hf-mem and makes no NIM or cluster calls.
+The Go client resolves the model ID once and reads the pinned config, optional weight index and Safetensors headers. It reads two HTTP byte ranges per shard and verifies the tensor names, dimensions, storage lengths and offsets. All four calculations reuse the same metadata. Only the optional comparison command uses hf-mem and raw NIM profiles.
 
 | Per-GPU component | Calculation |
 | --- | --- |
@@ -45,12 +45,13 @@ Public checkpoint `openai/gpt-oss-120b`, revision `b5c939de8f754692c1647ca79fbf8
 
 NIM publishes per-device minima for named profiles. The comparison takes the smallest published value for each TP at tag `2.0.13`, vLLM, MXFP4, PP 1, LoRA disabled. The profile metadata omits serving context, batch size and the exact HF commit. hf-mem 1.1.2 accepts the published device budget plus TP as an input and returns recommended capacity for the whole group. Its columns show that total divided by TP. For TP 2, 4 and 8, it also warns about 128-value kernel alignment. At TP 8 the default Run:ai figure is 2.87 GB below the published NIM minimum. These results have not been validated by loading the model on GPUs. [Raw NIM profiles](https://api.ngc.nvidia.com/v2/nim/openai/gpt-oss-120b/2.0.13/metadata) · [hf-mem](https://github.com/alvarobartt/hf-mem)
 
-To reproduce the comparison, pass a completed estimate into the separate reference script. Only this script needs hf-mem (Python 3.10+).
+To reproduce the comparison, pass a completed estimate into the separate Go comparison command. It runs the upstream hf-mem CLI as a reference. The Run:ai estimator and its tests run with Go alone.
 
 ```sh
 echo '{"model":"openai/gpt-oss-120b","revision":"b5c939de8f754692c1647ca79fbf85e8c1e70f8a"}' |
   /tmp/runai-hf-estimate > /tmp/runai-gpt-oss-estimate.json
-uv run --no-project --with hf-mem==1.1.2 python cmd/hf-estimate/compare.py < /tmp/runai-gpt-oss-estimate.json
+go build -o /tmp/runai-compare ./cmd/hf-estimate/compare
+uv run --no-project --with hf-mem==1.1.2 /tmp/runai-compare < /tmp/runai-gpt-oss-estimate.json
 ```
 
 ## Coverage and tests
@@ -59,5 +60,4 @@ The prototype recognizes public text-only Llama, Mistral, Qwen2, dense Qwen3, an
 
 ```sh
 go test ./cmd/hf-estimate
-(cd cmd/hf-estimate && python3 -B -S -m unittest -v)
 ```
