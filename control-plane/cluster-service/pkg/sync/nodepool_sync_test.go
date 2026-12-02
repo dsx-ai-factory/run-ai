@@ -7,225 +7,148 @@ package sync
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"net/http"
 	"testing"
-	"time"
 
-	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/internal/testutils"
-	bc_mocks "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/mocks/pkg/clients/backend"
-	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/config"
-	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/database/dao"
-	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/database/models"
-	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/services"
-	org_unit_service_client_mock "github.com/dsx-ai-factory/run-ai/control-plane/org-unit-service/pkg/client/mocks"
-	runai_config "github.com/dsx-ai-factory/run-ai/runai-common-packages/config"
-	"github.com/dsx-ai-factory/run-ai/runai-common-packages/logging"
-	"github.com/dsx-ai-factory/run-ai/runai-common-packages/runaictx"
-	"github.com/dsx-ai-factory/run-ai/runai-common-packages/runaidb"
 	"github.com/google/uuid"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
-	"github.com/stretchr/testify/mock"
-	"k8s.io/utils/ptr"
+
+	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/internal/generated/pkg/api"
+	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/config"
+	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/database/models"
+	runai_config "github.com/dsx-ai-factory/run-ai/runai-common-packages/config"
+	"github.com/dsx-ai-factory/run-ai/runai-common-packages/runaictx"
+	dbtesting "github.com/dsx-ai-factory/run-ai/runai-common-packages/runaidb/testing"
 )
 
-func TestDao(t *testing.T) {
+const (
+	sqlSelectTenantsWithClusters      = `SELECT DISTINCT tenant_id FROM clusters WHERE deleted_at IS NULL`
+	sqlSelectClustersWithoutDefaultNp = `SELECT clusters.created_at,clusters.updated_at,clusters.id,clusters.name,clusters.tenant_id,clusters.domain,clusters.deleted_at,clusters.last_liveness,clusters.status,clusters.version,clusters.delete_requested_at FROM clusters left join nodepools ON clusters.id = nodepools.cluster_id AND nodepools.is_default AND nodepools.deleted_at IS NULL WHERE clusters.tenant_id IN (%s) AND clusters.deleted_at IS NULL AND nodepools.id IS NULL AND clusters.deleted_at IS NULL`
+)
+
+type tenantRow struct {
+	TenantId string
+}
+
+type notification struct {
+	tenantId string
+	request  api.ClusterNotification
+}
+
+type nodePoolsServiceStub struct {
+	api.NodePoolsAPIServicer
+	notifications []notification
+	response      api.ImplResponse
+	err           error
+}
+
+func (s *nodePoolsServiceStub) ClusterNotification(ctx context.Context, request api.ClusterNotification) (api.ImplResponse, error) {
+	tenantId, _ := ctx.Value(runaictx.CfTenantId).(string)
+	s.notifications = append(s.notifications, notification{tenantId: tenantId, request: request})
+	return s.response, s.err
+}
+
+func TestNodepoolSync(t *testing.T) {
 	RegisterFailHandler(Fail)
 	defer runai_config.FlushAll()
 
-	// Register config types needed for tests
 	if err := runai_config.Register[*config.Sync](); err != nil {
 		t.Fatalf("Failed to register sync configuration: %v", err)
 	}
 
-	testutils.RegisterPostgresSuite(config.Schema, "file://../database/migrations")
-
 	RunSpecs(t, "Nodepool sync tests")
 }
 
-var _ = Describe("Nodepool sync tests", Ordered, func() {
-	clusterCountPerTenant := 3
-	tenantsCount := 3
+var _ = Describe("syncClustersDefaultNodepool", func() {
+	var (
+		ctx    context.Context
+		mocker dbtesting.Mocker
+		stub   *nodePoolsServiceStub
+		sync   *NodePoolsSync
+	)
 
-	// Configure sync settings for tests
-	syncConfig := runai_config.Get[*config.Sync]()
-	syncConfig.TenantsInChunk = tenantsCount
-	syncConfig.IntervalMinutes = 1
-	syncConfig.TenantsIntervalSeconds = 5
-	runai_config.Set(syncConfig)
-
-	tenantSettingsClient := &bc_mocks.TenantSettingsClient{}
-	orgClient := &org_unit_service_client_mock.IOrgUnitClient{}
-
-	ctx := context.Background()
-	ctx = context.WithValue(ctx, runaictx.CfSubjectID, "internal-NodePoolsSync")
-
-	orgClient.On("NodePoolCreated", mock.Anything, mock.Anything, mock.Anything, mock.Anything).Return(nil)
-	orgClient.On("NodePoolDeleted", mock.Anything, mock.Anything, mock.Anything).Return(nil)
-	orgClient.On("DefaultNodePoolCreated", mock.Anything, mock.Anything, mock.Anything).Return(nil)
-	nodepoolService := services.NewNodePoolsApiService(tenantSettingsClient, orgClient, nil)
-	nodepoolSyncService := NewNodePoolsSync(nodepoolService)
-
-	tenantIds := []string{}
-	createdClusters := []*models.Cluster{}
-	createdDefaultNodepools := []*models.Nodepool{}
-	createdNotDefaultNodepools := []*models.Nodepool{}
-
-	BeforeAll(func() {
-		logging.WithCtx(runaictx.LoggerHook(ctx)).Infof("Starting nodepool sync tests")
-
-		for i := 0; i < tenantsCount; i++ {
-			tenantIds = append(tenantIds, fmt.Sprintf("%d", i))
-			for j := 0; j < clusterCountPerTenant; j++ {
-				created, err := dao.CreateCluster(ctx, &models.Cluster{
-					ID:           uuid.New(),
-					Name:         fmt.Sprintf("Cluster-%d", j),
-					TenantId:     int32(i),
-					LastLiveness: ptr.To(time.Now()),
-				})
-
-				Expect(err).To(BeNil())
-				createdClusters = append(createdClusters, created)
-
-				createdNp, createErr := dao.CreateNodepool(ctx, models.Nodepool{
-					Name:        "default",
-					TenantId:    int32(i),
-					ClusterId:   created.ID,
-					ClusterName: created.Name,
-					IsDefault:   true,
-				})
-				Expect(createErr).To(BeNil())
-				createdDefaultNodepools = append(createdDefaultNodepools, &createdNp)
-
-				createdNotDefaultNp, createErr := dao.CreateNodepool(ctx, models.Nodepool{
-					Name:        "not-default",
-					TenantId:    int32(i),
-					LabelKey:    ptr.To("a"),
-					LabelValue:  ptr.To("b"),
-					ClusterId:   created.ID,
-					ClusterName: created.Name,
-					IsDefault:   false,
-				})
-				Expect(createErr).To(BeNil())
-				createdNotDefaultNodepools = append(createdNotDefaultNodepools, &createdNotDefaultNp)
-			}
-		}
+	BeforeEach(func() {
+		ctx = context.WithValue(context.Background(), runaictx.CfSubjectID, "internal-NodePoolsSync")
+		mocker = dbtesting.SetSQLMock(GinkgoT())
+		stub = &nodePoolsServiceStub{response: api.ImplResponse{Code: http.StatusAccepted}}
+		sync = NewNodePoolsSync(stub)
+		sync.SyncConfig = &config.Sync{TenantsInChunk: 2, TenantsIntervalSeconds: 1}
 	})
 
-	AfterAll(func() {
-		for _, np := range createdDefaultNodepools {
-			_, _ = runaidb.DB().Unscoped().Delete(np)
-		}
-		createdDefaultNodepools = []*models.Nodepool{}
-		for _, np := range createdNotDefaultNodepools {
-			_, _ = runaidb.DB().Unscoped().Delete(np)
-		}
-		createdNotDefaultNodepools = []*models.Nodepool{}
+	It("does nothing when no tenant has a connected cluster", func() {
+		mocker.ExpectQuery(sqlSelectTenantsWithClusters).Returns([]tenantRow{})
 
-		for _, cluster := range createdClusters {
-			_, _ = runaidb.DB().Unscoped().Delete(cluster)
-		}
-		createdClusters = []*models.Cluster{}
+		Expect(sync.syncClustersDefaultNodepool(ctx)).To(Succeed())
+		Expect(stub.notifications).To(BeEmpty())
 	})
 
-	It("Sanity, all clusters are well configured", func() {
-		clusters, err := getClustersWithoutDefaultNodepool(ctx, runaidb.DB(), tenantIds)
-		Expect(err).To(BeNil())
-		Expect(len(clusters)).To(Equal(0))
+	It("does nothing when every cluster has a default nodepool", func() {
+		mocker.ExpectQuery(sqlSelectTenantsWithClusters).Returns([]tenantRow{{TenantId: "1"}, {TenantId: "2"}})
+		mocker.ExpectQuery(clustersWithoutDefaultNpQuery("?,?"), "1", "2").Returns([]models.Cluster{})
 
-		err = nodepoolSyncService.syncClustersDefaultNodepool(ctx)
-		Expect(err).To(BeNil())
+		Expect(sync.syncClustersDefaultNodepool(ctx)).To(Succeed())
+		Expect(stub.notifications).To(BeEmpty())
 	})
 
-	It("1 cluster to be fixed, no default nodepool", func() {
-		newCluster, apiErr := dao.CreateCluster(ctx, &models.Cluster{
-			ID:           uuid.New(),
-			Name:         "test-cluster",
-			TenantId:     1,
-			LastLiveness: ptr.To(time.Now()),
-		})
-		Expect(apiErr).To(BeNil())
-		createdClusters = append(createdClusters, newCluster)
+	It("creates a default nodepool for every cluster missing one", func() {
+		cluster1 := models.Cluster{ID: uuid.New(), Name: "cluster-1", TenantId: 1}
+		cluster2 := models.Cluster{ID: uuid.New(), Name: "cluster-2", TenantId: 2}
+		mocker.ExpectQuery(sqlSelectTenantsWithClusters).Returns([]tenantRow{{TenantId: "1"}, {TenantId: "2"}})
+		mocker.ExpectQuery(clustersWithoutDefaultNpQuery("?,?"), "1", "2").Returns([]models.Cluster{cluster1, cluster2})
 
-		clusters, err := getClustersWithoutDefaultNodepool(ctx, runaidb.DB(), tenantIds)
-		Expect(err).To(BeNil())
-		Expect(len(clusters)).To(Equal(1))
-
-		err = nodepoolSyncService.syncClustersDefaultNodepool(ctx)
-		Expect(err).To(BeNil())
-
-		createdNp := &models.Nodepool{}
-		findErr := runaidb.DB().Table(models.NodepoolTable).
-			Where("name = 'default'").
-			Where("is_default").
-			Where("cluster_id = ?", newCluster.ID.String()).
-			First(createdNp)
-		Expect(findErr).To(BeNil())
-		Expect(createdNp.ID).To(Not(Equal(int32(0))))
-		createdDefaultNodepools = append(createdDefaultNodepools, createdNp)
-		orgClient.AssertCalled(GinkgoT(), "DefaultNodePoolCreated", mock.Anything, newCluster.ID.String(), fmt.Sprintf("%d", createdNp.ID))
-
-		clusters, err = getClustersWithoutDefaultNodepool(ctx, runaidb.DB(), tenantIds)
-		Expect(err).To(BeNil())
-		Expect(len(clusters)).To(Equal(0))
+		Expect(sync.syncClustersDefaultNodepool(ctx)).To(Succeed())
+		Expect(stub.notifications).To(Equal([]notification{
+			{tenantId: "1", request: api.ClusterNotification{Operation: api.NOTIFICATIONOPERATION_CREATE, Id: cluster1.ID.String(), Name: "cluster-1"}},
+			{tenantId: "2", request: api.ClusterNotification{Operation: api.NOTIFICATIONOPERATION_CREATE, Id: cluster2.ID.String(), Name: "cluster-2"}},
+		}))
 	})
 
-	It("1 cluster to be fixed, default nodepool deleted", func() {
-		lastCreatedDefaultNodepool := createdDefaultNodepools[len(createdDefaultNodepools)-1]
-		err := dao.DeleteNodepool(ctx, lastCreatedDefaultNodepool.TenantId, "", fmt.Sprintf("%d", lastCreatedDefaultNodepool.ID))
-		Expect(err).To(BeNil())
-		createdDefaultNodepools = createdDefaultNodepools[0 : len(createdDefaultNodepools)-1]
+	It("queries tenants in chunks", func() {
+		sync.SyncConfig.TenantsInChunk = 1
+		mocker.ExpectQuery(sqlSelectTenantsWithClusters).Returns([]tenantRow{{TenantId: "1"}, {TenantId: "2"}})
+		mocker.ExpectQuery(clustersWithoutDefaultNpQuery("?"), "1").Returns([]models.Cluster{})
+		mocker.ExpectQuery(clustersWithoutDefaultNpQuery("?"), "2").Returns([]models.Cluster{})
 
-		clusters, err := getClustersWithoutDefaultNodepool(ctx, runaidb.DB(), tenantIds)
-		Expect(err).To(BeNil())
-		Expect(len(clusters)).To(Equal(1))
-
-		err = nodepoolSyncService.syncClustersDefaultNodepool(ctx)
-		Expect(err).To(BeNil())
-
-		createdNp := &models.Nodepool{}
-		findErr := runaidb.DB().Table(models.NodepoolTable).
-			Where("name = 'default'").
-			Where("is_default").
-			Where("cluster_id = ?", lastCreatedDefaultNodepool.ClusterId.String()).
-			First(createdNp)
-		Expect(findErr).To(BeNil())
-		Expect(createdNp.ID).To(Not(Equal(int32(0))))
-		createdDefaultNodepools = append(createdDefaultNodepools, createdNp)
-		orgClient.AssertCalled(GinkgoT(), "DefaultNodePoolCreated", mock.Anything, lastCreatedDefaultNodepool.ClusterId.String(), fmt.Sprintf("%d", createdNp.ID))
-
-		clusters, err = getClustersWithoutDefaultNodepool(ctx, runaidb.DB(), tenantIds)
-		Expect(err).To(BeNil())
-		Expect(len(clusters)).To(Equal(0))
+		Expect(sync.syncClustersDefaultNodepool(ctx)).To(Succeed())
 	})
-	It("All clusters need to be fixed", func() {
-		for i, np := range createdDefaultNodepools {
-			// test both cases of hard and soft delete
-			if i%2 == 0 {
-				_, delErr := runaidb.DB().Unscoped().Delete(np, np.ID)
-				Expect(delErr).To(BeNil())
-			} else {
-				err := dao.DeleteNodepool(ctx, np.TenantId, "", fmt.Sprintf("%d", np.ID))
-				Expect(err).To(BeNil())
-			}
-		}
 
-		clusters, err := getClustersWithoutDefaultNodepool(ctx, runaidb.DB(), tenantIds)
-		Expect(err).To(BeNil())
-		Expect(len(clusters)).To(Equal(len(createdClusters))) // for each tenant there is a not connected cluster
-		createdDefaultNodepools = []*models.Nodepool{}
+	It("fails when the default nodepool notification returns an error", func() {
+		stub.err = errors.New("org unit down")
+		mocker.ExpectQuery(sqlSelectTenantsWithClusters).Returns([]tenantRow{{TenantId: "1"}, {TenantId: "2"}})
+		mocker.ExpectQuery(clustersWithoutDefaultNpQuery("?,?"), "1", "2").
+			Returns([]models.Cluster{{ID: uuid.New(), Name: "cluster-1", TenantId: 1}})
 
-		err = nodepoolSyncService.syncClustersDefaultNodepool(ctx)
-		Expect(err).To(BeNil())
+		Expect(sync.syncClustersDefaultNodepool(ctx)).NotTo(Succeed())
+	})
 
-		for _, cluster := range createdClusters {
-			if cluster.LastLiveness != nil {
-				orgClient.AssertCalled(GinkgoT(), "DefaultNodePoolCreated", mock.Anything, cluster.ID.String(), mock.Anything)
-			}
-		}
+	It("fails when the default nodepool notification is rejected", func() {
+		stub.response = api.ImplResponse{Code: http.StatusBadRequest}
+		mocker.ExpectQuery(sqlSelectTenantsWithClusters).Returns([]tenantRow{{TenantId: "1"}, {TenantId: "2"}})
+		mocker.ExpectQuery(clustersWithoutDefaultNpQuery("?,?"), "1", "2").
+			Returns([]models.Cluster{{ID: uuid.New(), Name: "cluster-1", TenantId: 1}})
 
-		clusters, err = getClustersWithoutDefaultNodepool(ctx, runaidb.DB(), tenantIds)
-		Expect(err).To(BeNil())
-		Expect(len(clusters)).To(Equal(0))
+		Expect(sync.syncClustersDefaultNodepool(ctx)).NotTo(Succeed())
+	})
+
+	It("fails when the tenants query fails", func() {
+		mocker.ExpectQuery(sqlSelectTenantsWithClusters).ReturnsError(errors.New("db down"))
+
+		Expect(sync.syncClustersDefaultNodepool(ctx)).NotTo(Succeed())
+		Expect(stub.notifications).To(BeEmpty())
+	})
+
+	It("fails when the clusters query fails", func() {
+		mocker.ExpectQuery(sqlSelectTenantsWithClusters).Returns([]tenantRow{{TenantId: "1"}, {TenantId: "2"}})
+		mocker.ExpectQuery(clustersWithoutDefaultNpQuery("?,?"), "1", "2").ReturnsError(errors.New("db down"))
+
+		Expect(sync.syncClustersDefaultNodepool(ctx)).NotTo(Succeed())
+		Expect(stub.notifications).To(BeEmpty())
 	})
 })
+
+func clustersWithoutDefaultNpQuery(tenantPlaceholders string) string {
+	return fmt.Sprintf(sqlSelectClustersWithoutDefaultNp, tenantPlaceholders)
+}

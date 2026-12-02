@@ -11,19 +11,17 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"sync"
 	"testing"
 
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/internal/generated/pkg/api"
-	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/internal/testutils"
 	pmocks "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/mocks/pkg/business/cluster-cp-config/provider"
 	bcmocks "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/mocks/pkg/clients/backend"
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/business/cluster-cp-config/provider"
 	errtypes "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/common/errors"
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/config"
-	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/database/dao"
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/database/models"
 	runai_config "github.com/dsx-ai-factory/run-ai/runai-common-packages/config"
+	dbtesting "github.com/dsx-ai-factory/run-ai/runai-common-packages/runaidb/testing"
 	"github.com/google/uuid"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -39,7 +37,7 @@ import (
 	authorization_client "github.com/dsx-ai-factory/run-ai/control-plane/authorization/pkg/client"
 )
 
-var once sync.Once
+const sqlSelectClusterMetadata = `SELECT id,name,tenant_id,created_at,version,delete_requested_at FROM clusters WHERE id = ? AND tenant_id = ? AND clusters.deleted_at IS NULL ORDER BY clusters.id LIMIT ?`
 
 func TestProvider(t *testing.T) {
 	RegisterFailHandler(Fail)
@@ -51,8 +49,6 @@ func TestProvider(t *testing.T) {
 	_ = runai_config.Register[*config.Environment]()
 	_ = runai_config.Register[*config.ImagePullSecret]()
 	_ = runai_config.Register[*authorization_client.Config]()
-
-	testutils.RegisterPostgresSuite(config.Schema, "file://../../../database/migrations")
 
 	RunSpecs(t, "ClusterControlPlaneConfigProvider Suite")
 }
@@ -75,20 +71,18 @@ var _ = Describe("ClusterControlPlaneConfigProvider", func() {
 		mocks *Mocks
 		p     *provider.ClusterControlPlaneConfigProvider
 
+		mocker dbtesting.Mocker
+
 		tenantID    int32 = 1
-		clusterUUID uuid.UUID
+		clusterUUID       = uuid.New()
 	)
 
 	BeforeEach(func() {
-		once.Do(func() {
-			authConfig := runai_config.Get[*config.Auth]()
-			authConfig.KeycloakExternalEndpoint = "keycloak"
-			runai_config.Set(authConfig)
+		authConfig := runai_config.Get[*config.Auth]()
+		authConfig.KeycloakExternalEndpoint = "keycloak"
+		runai_config.Set(authConfig)
 
-			cluster := createCluster()
-			clusterUUID = cluster.ID
-		})
-
+		mocker = dbtesting.SetSQLMock(GinkgoT())
 		mocks = initNaiveMocks()
 		installation := runai_config.Get[*config.Installation]()
 		installation.InstallationType = "selfhosted"
@@ -115,9 +109,12 @@ var _ = Describe("ClusterControlPlaneConfigProvider", func() {
 	})
 
 	cases := map[string]struct {
-		setup     func(*Mocks)
-		input     func() Input
-		assertion func(config *api.ClusterControlPlaneConfig, err error)
+		setup       func(*Mocks)
+		input       func() Input
+		clusterRows []models.Cluster
+		dbErr       error
+		skipDB      bool
+		assertion   func(config *api.ClusterControlPlaneConfig, err error)
 	}{
 		"success - full": {
 			setup: func(mocks *Mocks) {
@@ -330,30 +327,26 @@ var _ = Describe("ClusterControlPlaneConfigProvider", func() {
 			input: func() Input {
 				return Input{
 					tenantID:    tenantID,
-					clusterUUID: uuid.New().String(), // non-existing cluster
+					clusterUUID: clusterUUID.String(),
 				}
 			},
+			clusterRows: []models.Cluster{},
 			assertion: func(config *api.ClusterControlPlaneConfig, err error) {
 				Expect(err).NotTo(BeNil())
 				Expect(errors.Is(err, errtypes.ErrNotFound)).To(BeTrue())
 			},
 		},
-		"failure - cluster belongs to a different tenant": {
+		"failure - cluster query fails": {
 			input: func() Input {
-				otherTenantCluster, apiErr := dao.CreateCluster(context.Background(), &models.Cluster{
-					Name:     "other-tenant-cluster",
-					TenantId: tenantID + 1,
-				})
-				Expect(apiErr).To(BeNil())
-
 				return Input{
 					tenantID:    tenantID,
-					clusterUUID: otherTenantCluster.ID.String(),
+					clusterUUID: clusterUUID.String(),
 				}
 			},
+			dbErr: errors.New("db down"),
 			assertion: func(config *api.ClusterControlPlaneConfig, err error) {
 				Expect(err).NotTo(BeNil())
-				Expect(errors.Is(err, errtypes.ErrNotFound)).To(BeTrue())
+				Expect(errors.Is(err, errtypes.ErrNotFound)).To(BeFalse())
 			},
 		},
 		"failure - non-existing tenant": {
@@ -367,6 +360,7 @@ var _ = Describe("ClusterControlPlaneConfigProvider", func() {
 					clusterUUID: clusterUUID.String(),
 				}
 			},
+			skipDB: true,
 			assertion: func(config *api.ClusterControlPlaneConfig, err error) {
 				Expect(err).NotTo(BeNil())
 				Expect(errors.Is(err, errtypes.ErrNotFound)).To(BeTrue())
@@ -382,6 +376,17 @@ var _ = Describe("ClusterControlPlaneConfigProvider", func() {
 			}
 
 			input := c.input()
+			if !c.skipDB {
+				query := mocker.ExpectQuery(sqlSelectClusterMetadata, input.clusterUUID, input.tenantID, 1)
+				switch {
+				case c.dbErr != nil:
+					query.ReturnsError(c.dbErr)
+				case c.clusterRows != nil:
+					query.Returns(c.clusterRows)
+				default:
+					query.Returns([]models.Cluster{{ID: clusterUUID, Name: "name", TenantId: tenantID}})
+				}
+			}
 			config, err := p.GetClusterControlPlaneConfig(context.Background(), input.tenantID, input.clusterUUID)
 
 			c.assertion(config, err)
@@ -432,15 +437,4 @@ func initNaiveMocks() *Mocks {
 		}, nil, nil).Maybe()
 
 	return mocks
-}
-
-func createCluster() *models.Cluster {
-	cluster, apiErr := dao.CreateCluster(context.Background(), &models.Cluster{
-		Name:     "name",
-		TenantId: 1,
-	})
-	Expect(apiErr).To(BeNil())
-	Expect(cluster).NotTo(BeNil())
-
-	return cluster
 }
