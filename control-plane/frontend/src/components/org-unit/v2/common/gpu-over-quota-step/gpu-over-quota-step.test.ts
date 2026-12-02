@@ -162,7 +162,7 @@ vi.mock("@/components/org-unit/v2/common/peer-org-unit-rank-list", () => ({
 interface SaveOverQuotaPayload {
   nodePoolName: string;
   limit: number | null;
-  overQuotaWeight?: number;
+  overQuotaWeight?: number | null;
   peerOrgUnitChanges?: Array<{
     orgUnitId: string;
     nodePoolId: string;
@@ -678,6 +678,49 @@ describe("GpuOverQuotaStep", () => {
         expect(events).toBeDefined();
         const payload = events?.[0]?.[0] as SaveOverQuotaPayload;
         expect(payload.overQuotaWeight).toBeUndefined();
+      });
+
+      describe("selected node pool's adjustable weights", () => {
+        const pool = (adjustableWeights: boolean) =>
+          [{ id: "np-1", name: "default", schedulingCapabilities: { adjustableWeights } }] as NodepoolMinimal[];
+        const projectWithUnsetWeight = {
+          ...mockProject,
+          resources: [{ ...mockProject.resources?.[0], gpu: { deserved: 5, limit: 10, overQuotaWeight: null } }],
+        } as Project;
+        const savedWeight = async (orgUnit: Project, nodePoolsMinimal: NodepoolMinimal[], newLimit?: number) => {
+          const wrapper = mount(GpuOverQuotaStep, {
+            props: {
+              entityType: EQuotaEntity.project,
+              orgUnit,
+              parentOrgUnit: mockDepartment,
+              clusterId: "cluster-1",
+              nodePoolsMinimal,
+            },
+            global: { plugins: [Quasar] },
+          });
+          if (newLimit !== undefined) {
+            await wrapper.findComponent({ name: "OrgUnitOverQuotaSettings" }).vm.$emit("update:limit", newLimit);
+            await flushPromises();
+          }
+          await wrapper.find(".save-btn").trigger("click");
+          await flushPromises();
+          return (wrapper.emitted("save-over-quota")?.[0]?.[0] as SaveOverQuotaPayload).overQuotaWeight;
+        };
+
+        it("keeps a weight that isn't set when only the limit changes", async () => {
+          mockIsOverQuotaPriorityEnabled = true;
+          expect(await savedWeight(projectWithUnsetWeight, pool(true), 12)).toBeNull();
+        });
+
+        it("sends the weight in an adjustable pool when the tenant setting is off", async () => {
+          mockIsOverQuotaPriorityEnabled = false;
+          expect(await savedWeight(mockProject, pool(true))).toBe(2);
+        });
+
+        it("omits the weight in a pool without adjustable weights when the tenant setting is on", async () => {
+          mockIsOverQuotaPriorityEnabled = true;
+          expect(await savedWeight(mockProject, pool(false))).toBeUndefined();
+        });
       });
 
       it("omits overQuotaWeight when feature is off and user toggles over-quota off", async () => {

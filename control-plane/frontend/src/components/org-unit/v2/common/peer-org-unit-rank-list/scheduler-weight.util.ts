@@ -10,8 +10,8 @@ interface IGpuWeightFields {
 }
 
 // The weight the scheduler uses, as the server's rank weightsSum counts it: the cluster agent sends 1 for a missing
-// adjustable weight, and without adjustable weights the weight follows the quota.
+// adjustable weight, without adjustable weights the weight follows the quota, and a negative weight counts as 0.
 export function schedulerWeight(gpu: IGpuWeightFields | null | undefined, adjustableWeights: boolean): number {
-  if (adjustableWeights) return Math.max(0, gpu?.overQuotaWeight ?? 1);
-  return automaticWeightFromQuota(gpu?.deserved ?? undefined);
+  const weight = adjustableWeights ? (gpu?.overQuotaWeight ?? 1) : automaticWeightFromQuota(gpu?.deserved ?? undefined);
+  return Math.max(0, weight);
 }
