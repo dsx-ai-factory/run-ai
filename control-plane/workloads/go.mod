@@ -3,7 +3,6 @@ module github.com/dsx-ai-factory/run-ai/control-plane/workloads
 go 1.27.3
 
 require (
-	github.com/argoproj/argo-workflows/v4 v4.1.7
 	github.com/avast/retry-go/v4 v4.6.0
 	github.com/dsx-ai-factory/run-ai/control-plane/audit-service/pkg/client v1.0.7
 	github.com/dsx-ai-factory/run-ai/control-plane/authorization/pkg/client v0.0.0
@@ -50,7 +49,7 @@ require (
 	github.com/dsx-ai-factory/run-ai/runai-common-packages/tracing v1.0.29
 	github.com/dustin/go-humanize v1.0.1
 	github.com/ghodss/yaml v1.0.0
-	github.com/go-chi/chi/v5 v5.3.2
+	github.com/go-chi/chi/v5 v5.5.0
 	github.com/google/uuid v1.6.0
 	github.com/hashicorp/go-multierror v1.1.1
 	github.com/itchyny/gojq v0.12.19
@@ -85,6 +84,7 @@ require (
 	github.com/ThreeDotsLabs/watermill v1.3.5 // indirect
 	github.com/ThreeDotsLabs/watermill-redisstream v1.3.0 // indirect
 	github.com/andybalholm/brotli v1.2.8 // indirect
+	github.com/argoproj/argo-workflows/v4 v4.1.7 // indirect
 	github.com/asaskevich/govalidator v0.0.0-20230301143203-a9d515a09cc2 // indirect
 	github.com/aws/smithy-go v1.28.5 // indirect
 	github.com/beorn7/perks v1.0.1 // indirect
