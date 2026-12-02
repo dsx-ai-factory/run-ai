@@ -1,71 +1,63 @@
-# Hugging Face model memory estimate PoC
+# Estimate per-GPU memory from a Hugging Face model ID
 
-This development command runs the model-metadata stage of catalog right-sizing on a CPU. Give it a public Hub model ID or model URL. It returns an estimate before cluster selection. Both the JSON CLI and the loopback HTTP endpoint call the same worker. The command is opt-in and runs independently of the deployed catalog.
+This Run:ai proof of concept answers “how much memory does each GPU need if I run this model across 1, 2, 4 or 8 GPUs?” It runs on a CPU before cluster selection. The estimator uses the Python 3.9+ standard library. The Go command exposes the same calculation through stdin and a loopback HTTP endpoint.
 
-From `control-plane/catalog-service`:
+From `control-plane/catalog-service` run
 
 ```sh
-python3 -m venv /tmp/runai-hf-estimate-venv   # Python 3.10+
-. /tmp/runai-hf-estimate-venv/bin/activate
-python -m pip install -r cmd/hf-estimate/requirements.txt
 go build -o /tmp/runai-hf-estimate ./cmd/hf-estimate
-echo '{"model":"Qwen/Qwen2.5-7B-Instruct-AWQ","contextLength":4096}' | /tmp/runai-hf-estimate
+echo '{"model":"openai/gpt-oss-120b"}' | /tmp/runai-hf-estimate
 ```
 
-The response includes the resolved commit, estimator version, effective vLLM settings, weight bytes, KV cache bytes, single-GPU capacity estimate and warnings. Context defaults to the configured model maximum and includes prompt plus output tokens. Batch defaults to one. The PoC uses one pipeline stage, a scheduler sequence limit equal to batch size, a 2,048-token prefill budget and 90% memory utilization.
-
-## Evaluate raw NGC profiles
-
-The following example uses NVIDIA's published GPT-OSS-120B budgets directly. It selects vLLM, MXFP4, PP=1 profiles without LoRA, collapses duplicate budgets and compares them with the public HF checkpoint. This works without a Run:ai login, cluster or GPU.
+The only required field is `model`. By default, one sequence uses the model's full configured context, counting prompt and generated tokens together. Optional fields are `contextLength`, `batchSize` and `revision` (main or a full commit SHA). For the local API, start `/tmp/runai-hf-estimate -serve`, then run
 
 ```sh
-curl -fsSL 'https://api.ngc.nvidia.com/v2/nim/openai/gpt-oss-120b/2.0.13/metadata' |
-  jq '{
-    model: "openai/gpt-oss-120b",
-    revision: "b5c939de8f754692c1647ca79fbf85e8c1e70f8a",
-    contextLength: 4096,
-    batchSize: 1,
-    layouts: [.profiles[]
-      | select(.inference_backend == "vllm" and .precision == "mxfp4"
-               and .pipeline_parallel_size == 1 and .feat_lora == false)
-      | {tensorParallelSize: .tensor_parallel_size,
-         gpuMemoryPerDeviceBytes: (.min_vram_per_device_gb * 1000000000)}]
-      | unique_by([.tensorParallelSize, .gpuMemoryPerDeviceBytes])
-  }' > /tmp/runai-hf-layouts.json
-/tmp/runai-hf-estimate < /tmp/runai-hf-layouts.json
+curl -sS http://127.0.0.1:8081/api/v1/catalog/right-sizing/estimate \
+  -H 'Content-Type: application/json' -d '{"model":"openai/gpt-oss-120b"}'
 ```
 
-| TP | Published NIM minimum per device | hf-mem estimated capacity across all GPUs | Estimated memory fit |
-|---:|---:|---:|:---|
-| 1 | 72 GB | 80.82 GB | No |
-| 2 | 46 GB | 86.26 GB | Yes |
-| 4 | 25 GB | 89.43 GB | Yes |
-| 8 | 14 GB | 95.39 GB | Yes |
+The response includes the resolved HF commit, runtime assumptions, and four `layouts`. Each estimated layout reports `minimumGpuMemoryPerDeviceBytes` and its component bytes. The minimum is the capacity required **under the stated serving assumptions**. For example, `Qwen/Qwen2.5-7B-Instruct-AWQ` has 28 query heads. TP 1, 2 and 4 each get a number. TP 8 gets `reasonCode: unsupported_layout` because 28 heads cannot be evenly split eight ways.
 
-All values above use decimal GB. With no device budget the single-GPU estimate is 74.70 GB. Supplying a budget lets hf-mem infer hardware-dependent runtime costs, so the TP=1 candidate can differ from that baseline. A positive `memoryFits` means the estimated bytes fit the supplied budget. For TP=2, 4 and 8 hf-mem also warns that the quantized projection cannot split evenly into whole blocks. The response preserves those warnings. A serving test on the target engine and devices is still needed. The NIM metadata does not specify the HF commit, context or batch used for its published minimum.
+## How Run:ai calculates the estimate
 
-## Local API
+The worker resolves the model ID once and reads the pinned config, optional weight index and Safetensors headers. It reads two HTTP byte ranges per shard and verifies the tensor names, dimensions, storage lengths and offsets. All four calculations reuse the same metadata. The runtime has no package dependency on hf-mem and makes no NIM or cluster calls.
 
-Start the prototype with the same virtual environment active:
+| Per-GPU component | Calculation |
+| --- | --- |
+| Weights | Split each tensor along its physical parallel axis. Shard Q, output and FFN projections. Split K/V across at most the available KV heads and replicate them across surplus ranks. Count norms, routers and row-output biases in full on each rank. Pad vocabulary rows to 64 and count tied embeddings once. |
+| Packed weights | Count actual stored bytes, including AWQ scales/zeros and MXFP4 blocks/scales. Round each GPT-OSS expert's local FFN width up to a whole 32-value storage block, including the matching gate/up rows. All experts are resident. |
+| KV cache | `2 × batch × sum(retained tokens per layer) × local KV heads × head dimension × 2 bytes`. The first factor accounts for K and V. Round tokens up to blocks of 16. Full-attention layers retain the requested context. Sliding layers use up to `min(context, window − 1 + 2048)` tokens, including space for the active prefill chunk. |
+| Workspace | Use up to 2,048 prefill tokens. Model two hidden-state buffers plus the larger of local Q/K/V and gated-FFN intermediates at 2 bytes per element. Include routed inputs for active experts. Use the larger of that scratch allocation and one FP32 logits vector per sequence. Eager execution reuses scratch between layers. |
+| Runtime and capacity | Reserve 512 MiB per GPU and another 64 MiB per GPU for TP communication when TP > 1. Return `ceil((weights + KV + workspace + reserves) / 0.90)` using integer arithmetic. Both reserves and the utilization target are PoC assumptions. |
+
+The estimator models one pipeline stage, eager execution, native checkpoint precision, no expert parallelism, CPU offload, LoRA or graph capture. Kernel alignment beyond storage blocks, checkpoint loading peaks and hardware-specific runtime allocations can increase required capacity. Device fit requires validation with the intended engine and GPU. [vLLM parallel linear layers](https://docs.vllm.ai/en/stable/api/vllm/model_executor/layers/linear/)
+
+## Worked comparison
+
+Public checkpoint `openai/gpt-oss-120b`, revision `b5c939de8f754692c1647ca79fbf85e8c1e70f8a`, batch 1. Values are **decimal GB per GPU**. The 131,072-token columns use the model-ID-only default. The 4,096-token columns show the effect of a shorter context. [Checkpoint configuration](https://huggingface.co/openai/gpt-oss-120b/blob/b5c939de8f754692c1647ca79fbf85e8c1e70f8a/config.json)
+
+| TP | Run:ai at 131,072 | hf-mem at 131,072 | Run:ai at 4,096 | hf-mem at 4,096 | Raw NIM profile minimum |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 78.74 | 86.03 | 73.54 | 80.82 | 72 |
+| 2 | 39.81 | 45.73 | 37.21 | 43.13 | 46 |
+| 4 | 20.69 | 23.66 | 19.39 | 22.36 | 25 |
+| 8 | 11.13 | 12.58 | 10.47 | 11.92 | 14 |
+
+NIM publishes per-device minima for named profiles. The comparison takes the smallest published value for each TP at tag `2.0.13`, vLLM, MXFP4, PP 1, LoRA disabled. The profile metadata omits serving context, batch size and the exact HF commit. hf-mem 1.1.2 accepts the published device budget plus TP as an input and returns recommended capacity for the whole group. Its columns show that total divided by TP. For TP 2, 4 and 8, it also warns about 128-value kernel alignment. At TP 8 the default Run:ai figure is 2.87 GB below the published NIM minimum. These results have not been validated by loading the model on GPUs. [Raw NIM profiles](https://api.ngc.nvidia.com/v2/nim/openai/gpt-oss-120b/2.0.13/metadata) · [hf-mem](https://github.com/alvarobartt/hf-mem)
+
+To reproduce the comparison, pass a completed estimate into the separate reference script. Only this script needs hf-mem (Python 3.10+).
 
 ```sh
-/tmp/runai-hf-estimate -serve
+echo '{"model":"openai/gpt-oss-120b","revision":"b5c939de8f754692c1647ca79fbf85e8c1e70f8a"}' |
+  /tmp/runai-hf-estimate > /tmp/runai-gpt-oss-estimate.json
+uv run --no-project --with hf-mem==1.1.2 python cmd/hf-estimate/compare.py < /tmp/runai-gpt-oss-estimate.json
 ```
 
-Send the same JSON from another shell:
+## Coverage and tests
 
-```sh
-curl --fail-with-body -sS http://127.0.0.1:8081/api/v1/catalog/right-sizing/estimate \
-  -H 'Content-Type: application/json' --data-binary @/tmp/runai-hf-layouts.json
-```
-
-An unsupported or incomplete checkpoint returns `status: unavailable` and a reason. Malformed inputs return HTTP 400, inaccessible public models return 404, and transient dependency failures return 503. The loopback demo is for local development. The existing authenticated catalog service and the installed Run:ai CLI have separate entry points.
-
-## Scope
-
-The worker resolves `main` or a full commit SHA and reads public, root-level Safetensors metadata for text-only causal models. It reads the pinned config, weight index and tensor header ranges once per request, checks indexed shard and tensor coverage, and reuses the header snapshot for all requested layouts. Model code and weight payloads are unnecessary. The worker uses hf-mem 1.1.2 from the Python environment. Gated model credentials, persistent caching, multi-tenant authorization, deployment and runtime qualification are follow-up work.
+The prototype recognizes public text-only Llama, Mistral, Qwen2, dense Qwen3, and GPT-OSS checkpoints with supported tensor layouts. It handles FP16/BF16, GEMM-packed 4-bit AWQ with zero points, and GPT-OSS native MXFP4. Unsupported metadata gets an explicit reason. Gated credentials, offline caching, deployment and GPU qualification are outside this draft. The command runs independently of the installed Run:ai CLI and catalog service.
 
 ```sh
 go test ./cmd/hf-estimate
-(cd cmd/hf-estimate && python -B -m unittest -v)
+(cd cmd/hf-estimate && python3 -B -S -m unittest -v)
 ```

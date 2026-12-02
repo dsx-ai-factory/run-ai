@@ -38,19 +38,8 @@ func estimate(ctx context.Context, python string, input io.Reader) (int, []byte)
 	}
 	ctx, cancel := context.WithTimeout(ctx, 90*time.Second)
 	defer cancel()
-	// The parent owns cleanup even if the deadline kills the Python worker.
-	dir, err := os.MkdirTemp("", "runai-model-estimate-*")
-	if err != nil {
-		return problem(503, "worker_unavailable", "Could not create a temporary snapshot directory.")
-	}
-	defer func() {
-		if err := os.RemoveAll(dir); err != nil {
-			log.Printf("clean up model snapshot: %v", err)
-		}
-	}()
-	cmd := exec.CommandContext(ctx, python, "-I", "-c", worker)
-	cmd.Env = append(os.Environ(), "TMPDIR="+dir, "HF_HOME="+dir, "HF_TOKEN=", "HF_TOKEN_PATH="+os.DevNull,
-		"HF_HUB_CACHE="+dir, "HF_HUB_OFFLINE=1")
+	// The worker reads public Hub metadata and uses only the Python standard library.
+	cmd := exec.CommandContext(ctx, python, "-I", "-S", "-c", worker)
 	cmd.Stdin = bytes.NewReader(data)
 	cmd.Stderr = os.Stderr
 	output, err := cmd.Output()
@@ -71,7 +60,7 @@ func estimate(ctx context.Context, python string, input io.Reader) (int, []byte)
 			return 503, output
 		}
 	}
-	return problem(503, "worker_unavailable", "Check the Python interpreter and pinned hf-mem installation.")
+	return problem(503, "worker_unavailable", "Check the Python 3 interpreter.")
 }
 
 func handler(python string) http.Handler {
@@ -102,7 +91,7 @@ func handler(python string) http.Handler {
 }
 
 func main() {
-	python := flag.String("python", "python3", "Python interpreter with the pinned worker requirements installed")
+	python := flag.String("python", "python3", "Python 3.9+ standard-library interpreter")
 	serve := flag.Bool("serve", false, "serve the local catalog PoC API instead of reading one JSON request from stdin")
 	port := flag.Int("port", 8081, "loopback HTTP port")
 	flag.Parse()

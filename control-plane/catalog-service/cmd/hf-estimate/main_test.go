@@ -6,6 +6,7 @@ package main
 import (
 	"encoding/json"
 	"net/http/httptest"
+	"os/exec"
 	"strings"
 	"testing"
 )
@@ -35,5 +36,16 @@ func TestEstimateRoute(t *testing.T) {
 				t.Fatalf("got %d %s", response.Code, response.Body)
 			}
 		})
+	}
+}
+
+func TestInHouseSizing(t *testing.T) {
+	python, err := exec.LookPath("python3")
+	if err != nil {
+		t.Skip("Sizing worker tests require Python 3.9+")
+	}
+	out, err := exec.Command(python, "-B", "-S", "-m", "unittest", "test_estimate").CombinedOutput()
+	if err != nil {
+		t.Fatalf("sizing worker tests: %v\n%s", err, out)
 	}
 }
