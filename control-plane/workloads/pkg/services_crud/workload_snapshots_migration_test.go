@@ -84,16 +84,6 @@ var _ = Describe("Workload snapshot migration", func() {
 		Expect(ids).To(ConsistOf(workspaceID.String(), workflowID.String()))
 	})
 
-	It("clears the stored count when a legacy workflow writer replaces its spec", func() {
-		Expect(tx.Exec("UPDATE workloads_v2_snapshots SET update_count = 130 WHERE id = ?", workflowID).Error).To(Succeed())
-		Expect(tx.Exec(`UPDATE workloads_v2_snapshots SET spec = '{"groups":[]}' WHERE id = ?`, workflowID).Error).To(Succeed())
-
-		var count int64
-		Expect(tx.Raw(`SELECT update_count FROM workloads_v2_snapshots
-			WHERE id = ? AND snapshot_kind = 'workflow_spec'`, workflowID).Row().Scan(&count)).To(Succeed())
-		Expect(count).To(BeZero())
-	})
-
 	It("allows only one native spec per workload ID across both native kinds", func() {
 		result := tx.Exec(`INSERT INTO workloads_v2_snapshots
 			(id, created_by, created_at, updated_by, updated_at, tenant_id, cluster_id, project_id, workload_type, name, snapshot_kind, update_count, spec)

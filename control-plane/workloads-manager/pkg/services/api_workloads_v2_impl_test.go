@@ -418,7 +418,7 @@ var _ = Describe("WorkloadsV2Impl", func() {
 			Expect(current().UpdateCount).To(BeNumerically(">", previous.UpdateCount))
 		},
 			Entry("invalid snapshot", int32(http.StatusBadRequest)),
-			Entry("workload scope unavailable before the creation notification arrives", int32(http.StatusForbidden)),
+			Entry("conflicting snapshot for the same update count", int32(http.StatusConflict)),
 		)
 
 		It("rejects the first PUT if a competing PUT already replaced the archived count", func() {

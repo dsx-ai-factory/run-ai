@@ -7,8 +7,6 @@ BEGIN
     LOCK TABLE workloads_v2_snapshots IN ACCESS EXCLUSIVE MODE;
     DELETE FROM workloads_v2_snapshots WHERE snapshot_kind = 'manifest';
 
-    DROP TRIGGER clear_legacy_native_spec_count ON workloads_v2_snapshots;
-    DROP FUNCTION clear_legacy_native_spec_count();
     DROP INDEX workloads_v2_snapshots_native_spec_id;
 
     ALTER TABLE workloads_v2_snapshots

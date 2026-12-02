@@ -3,10 +3,7 @@ put:
   operationId: internal_save_manifest_snapshot
   x-service: workloads
   x-internal: true
-  x-authorize:
-    resource-type: workloads
-    action: update
-    resource-id: workloadId
+  x-no-authorization: true # workloads-manager authorizes the workload operation before archiving its configuration
   x-test-coverage:
     - control-plane/workloads/pkg/services/manifest_snapshots_test.go
     - control-plane/workloads/pkg/services/manifest_snapshot_http_test.go
@@ -32,10 +29,6 @@ put:
       description: The snapshot was saved or an identical snapshot already exists.
     400:
       $ref: '../../../../infra/openapi/docs/responses/400BadRequest.yaml'
-    401:
-      $ref: '../../../../infra/openapi/docs/responses/401Unauthorized.yaml'
-    403:
-      $ref: '../../../../infra/openapi/docs/responses/403Forbidden.yaml'
     409:
       $ref: '../../../../infra/openapi/docs/responses/409Conflict.yaml'
     412:
