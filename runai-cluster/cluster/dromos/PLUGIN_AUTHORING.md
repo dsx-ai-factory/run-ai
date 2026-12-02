@@ -14,7 +14,8 @@ plugin to start your own.
 
 ## Mental model
 
-A plugin can implement any combination of these interfaces.
+dromos exposes 6 hook points where a plugin can participate. A plugin
+implements as many or as few of these as it needs:
 
 | Interface | When invoked | Typical use |
 |---|---|---|
@@ -24,7 +25,6 @@ A plugin can implement any combination of these interfaces.
 | `ResourceMutatePlugin` | reconcile, multi-round | mutate the rendered child manifest until convergence |
 | `AdditionalResourcePlugin` | reconcile | create supporting K8s resources (Services, auth proxies, ComputeDomains, etc.) |
 | `StatusPlugin` | reconcile | report plugin-specific conditions and phase onto `WorkloadRunner.status` |
-| `PostPhasePlugin` | after Dromos saves status | act on the observed workload phase |
 
 The interface definitions are in
 [`pkg/plugin/framework/interface.go`](pkg/plugin/framework/interface.go).
@@ -153,7 +153,7 @@ of dromos in your `go.mod` and re-vet your plugin on each upgrade.
 
 ## Reference
 
-- [`pkg/plugin/framework/interface.go`](pkg/plugin/framework/interface.go) - the plugin interfaces and `PluginBuilder`.
+- [`pkg/plugin/framework/interface.go`](pkg/plugin/framework/interface.go) - the 6 plugin interfaces and `PluginBuilder`.
 - [`pkg/app/app.go`](pkg/app/app.go) - `RunController()`, the boot sequence.
 - [`plugins/mnnvl/`](plugins/mnnvl), [`plugins/storage/`](plugins/storage),
   [`../anyworkload-controller/plugins/networking/`](../anyworkload-controller/plugins/networking) - full working in-tree plugins.
