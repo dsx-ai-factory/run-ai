@@ -24,7 +24,7 @@ import (
 // with a digit.
 var namePattern = regexp.MustCompile(`^[a-z][-a-z0-9]{0,62}$`)
 
-var reservedLabels = []string{workflowPodLabel, workflowGroupLabel, workflowTaskLabel}
+var reservedLabels = datastructs.NewSet(workflowPodLabel, workflowGroupLabel, workflowTaskLabel)
 
 const (
 	// argoTagPrefix begins an Argo template tag. Argo replaces the tags in every string of a template, and has no escape.
@@ -192,7 +192,7 @@ func validateTask(group *workloadsApi.WorkflowGroupsInner, taskIndex int, task *
 func validateReservedMetadata(location string, task *workloadsApi.WorkflowTask) *workloadsApi.Error {
 	for index := range task.Labels {
 		name := convutils.Deref(task.Labels[index].Name.Get(), "")
-		if slices.Contains(reservedLabels, name) || strings.HasPrefix(name, argoMetadataPrefix) {
+		if reservedLabels.Has(name) || strings.HasPrefix(name, argoMetadataPrefix) {
 			return badRequest(fmt.Sprintf("%s: labels: '%s' is reserved", location, name))
 		}
 	}
