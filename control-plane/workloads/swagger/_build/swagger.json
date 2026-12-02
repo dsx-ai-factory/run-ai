@@ -19504,8 +19504,8 @@
             "maxItems": 1000,
             "nullable": true
           },
-          "outputs": {
-            "description": "The folder in which the task writes its outputs. Its files are kept in the storage, in a folder of the task's own.",
+          "output": {
+            "description": "The folder in which the task writes its output. Its files are kept in the storage, in a folder of the task's own.",
             "properties": {
               "mountPath": {
                 "$ref": "#/components/schemas/WorkflowS3MountPath"
@@ -19841,14 +19841,6 @@
         },
         "type": "object"
       },
-      "WorkflowStorageProfiles": {
-        "description": "Defines the workflow storage profiles.",
-        "type": "array",
-        "items": {
-          "$ref": "#/components/schemas/WorkflowStorageProfile"
-        },
-        "maxItems": 100
-      },
       "WorkflowSpecSpec": {
         "description": "The specifications of the workflow.",
         "type": "object",
@@ -19869,7 +19861,7 @@
                 "$ref": "#/components/schemas/WorkflowPlacementProfiles"
               },
               "storage": {
-                "$ref": "#/components/schemas/WorkflowStorageProfiles"
+                "$ref": "#/components/schemas/WorkflowStorageProfile"
               }
             }
           }

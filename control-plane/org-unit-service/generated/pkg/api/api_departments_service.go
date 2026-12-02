@@ -503,7 +503,7 @@ func (s *DepartmentsAPIService) BatchPatchDepartmentNodePoolResources(ctx contex
 }
 
 // SumDepartmentNodePoolResources - sum departments node pool resources
-func (s *DepartmentsAPIService) SumDepartmentNodePoolResources(ctx context.Context, nodepoolId string, filterBy []string) (ImplResponse, error) {
+func (s *DepartmentsAPIService) SumDepartmentNodePoolResources(ctx context.Context, nodepoolId string, filterBy []string, groupBy string) (ImplResponse, error) {
 	// TODO - update SumDepartmentNodePoolResources with the required logic for this service method.
 	// Add api_departments_service.go to the .openapi-generator-ignore to avoid overwriting this service implementation when updating open api generation.
 

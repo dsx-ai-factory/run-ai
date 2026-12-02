@@ -5111,6 +5111,7 @@ paths:
       parameters:
         - $ref: '#/components/parameters/NodepoolIdQuery'
         - $ref: '#/components/parameters/DepartmentNodePoolResourcesSumFilterBy'
+        - $ref: '#/components/parameters/NodePoolResourcesSumGroupBy'
       responses:
         '200':
           description: ok
@@ -5349,6 +5350,7 @@ paths:
       parameters:
         - $ref: '#/components/parameters/NodepoolIdQuery'
         - $ref: '#/components/parameters/ProjectNodePoolResourcesSumFilterBy'
+        - $ref: '#/components/parameters/NodePoolResourcesSumGroupBy'
       responses:
         '200':
           description: ok
@@ -32609,6 +32611,33 @@ components:
         totalRequested: 2
         totalSuccessful: 1
         totalFailed: 1
+    NodePoolResourcesRankSum:
+      type: object
+      required:
+        - rank
+        - count
+        - weightsSum
+        - deservedSum
+      properties:
+        rank:
+          type: string
+          description: >-
+            The rank the scheduler uses. A stored rank it doesn't know is
+            counted in the default rank.
+        count:
+          type: integer
+          format: int64
+          description: The number of rows in the rank.
+        weightsSum:
+          type: number
+          format: double
+          description: 'The rank''s sum of GPU over-quota weights, counted as in the total.'
+        deservedSum:
+          type: number
+          format: double
+          description: >-
+            The rank's sum of guaranteed GPU quotas, or -1 when any of them is
+            unlimited.
     DepartmentSumResponse:
       type: object
       required:
@@ -32618,9 +32647,23 @@ components:
         weightsSum:
           type: number
           format: double
+          description: >-
+            The sum of the GPU over-quota weights the scheduler uses. With
+            adjustable weights, a weight that isn't set counts as 1 and a
+            negative weight counts as 0. In a node pool with guaranteed quota
+            and without adjustable weights, each weight follows the guaranteed
+            GPU quota: a quota of 0 counts as 0.01, an unlimited quota counts as
+            0, and a quota that isn't set counts as 1.
         deservedSum:
           type: number
           format: double
+        ranks:
+          type: array
+          description: >-
+            The sums for each rank that has at least one row, or an empty list
+            when no row matches. Returned only when groupBy is rank.
+          items:
+            $ref: '#/components/schemas/NodePoolResourcesRankSum'
     FairShareSimulationResources:
       type: object
       required:
@@ -32981,10 +33024,31 @@ components:
       type: object
       required:
         - weightsSum
+        - deservedSum
       properties:
         weightsSum:
           type: number
           format: double
+          description: >-
+            The sum of the GPU over-quota weights the scheduler uses. With
+            adjustable weights, a weight that isn't set counts as 1 and a
+            negative weight counts as 0. In a node pool with guaranteed quota
+            and without adjustable weights, each weight follows the guaranteed
+            GPU quota: a quota of 0 counts as 0.01, an unlimited quota counts as
+            0, and a quota that isn't set counts as 1.
+        deservedSum:
+          type: number
+          format: double
+          description: >-
+            The sum of the guaranteed GPU quotas, or -1 when any of them is
+            unlimited.
+        ranks:
+          type: array
+          description: >-
+            The sums for each rank that has at least one row, or an empty list
+            when no row matches. Returned only when groupBy is rank.
+          items:
+            $ref: '#/components/schemas/NodePoolResourcesRankSum'
     ResourceV1Response:
       required:
         - deserved
@@ -54596,9 +54660,9 @@ components:
             $ref: '#/components/schemas/WorkflowStorageRefInput'
           maxItems: 1000
           nullable: true
-        outputs:
+        output:
           description: >-
-            The folder in which the task writes its outputs. Its files are kept
+            The folder in which the task writes its output. Its files are kept
             in the storage, in a folder of the task's own.
           properties:
             mountPath:
@@ -54835,12 +54899,6 @@ components:
         s3:
           $ref: '#/components/schemas/WorkflowS3Items'
       type: object
-    WorkflowStorageProfiles:
-      description: Defines the workflow storage profiles.
-      type: array
-      items:
-        $ref: '#/components/schemas/WorkflowStorageProfile'
-      maxItems: 100
     WorkflowSpecSpec:
       description: The specifications of the workflow.
       type: object
@@ -54855,7 +54913,7 @@ components:
             placement:
               $ref: '#/components/schemas/WorkflowPlacementProfiles'
             storage:
-              $ref: '#/components/schemas/WorkflowStorageProfiles'
+              $ref: '#/components/schemas/WorkflowStorageProfile'
     WorkflowSpec:
       description: The specifications of the workflow to be created.
       type: object
@@ -62802,6 +62860,15 @@ components:
         example:
           - orgUnitName!=some-name
       explode: false
+    NodePoolResourcesSumGroupBy:
+      name: groupBy
+      in: query
+      required: false
+      description: 'Also return the sums for each rank, in `ranks`.'
+      schema:
+        type: string
+        enum:
+          - rank
     ProjectNodePoolResourcesFilterBy:
       name: filterBy
       in: query

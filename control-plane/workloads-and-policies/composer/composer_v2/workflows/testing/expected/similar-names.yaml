@@ -22,6 +22,7 @@ Workflow:
     podMetadata:
       labels:
         run.ai/workflow: similar-names
+    schedulerName: runai-scheduler
     templates:
     - dag:
         tasks:
@@ -41,6 +42,11 @@ Workflow:
     - container:
         command:
         - "true"
+        env:
+        - name: RUNAI_WORKFLOW_ID
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.labels['run.ai/workload-id']
         image: busybox:1.37
         name: main
         resources: {}
@@ -63,6 +69,11 @@ Workflow:
     - container:
         command:
         - "true"
+        env:
+        - name: RUNAI_WORKFLOW_ID
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.labels['run.ai/workload-id']
         image: busybox:1.37
         name: main
         resources: {}
@@ -73,6 +84,11 @@ Workflow:
     - container:
         command:
         - "true"
+        env:
+        - name: RUNAI_WORKFLOW_ID
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.labels['run.ai/workload-id']
         image: busybox:1.37
         name: main
         resources: {}
@@ -83,6 +99,11 @@ Workflow:
     - container:
         command:
         - "true"
+        env:
+        - name: RUNAI_WORKFLOW_ID
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.labels['run.ai/workload-id']
         image: busybox:1.37
         name: main
         resources: {}
