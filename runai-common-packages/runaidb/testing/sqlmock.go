@@ -12,6 +12,7 @@ import (
 	"reflect"
 	"regexp"
 	"strings"
+	"time"
 
 	sqlmock "github.com/DATA-DOG/go-sqlmock"
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/runaidb/orm"
@@ -208,7 +209,7 @@ func collectFields(t reflect.Type, ns schema.NamingStrategy, path []int) []field
 				jsonSerialized = true
 			}
 		}
-		if !jsonSerialized && ft.Kind() == reflect.Struct {
+		if !jsonSerialized && ft.Kind() == reflect.Struct && !isColumnValueType(ft) {
 			if f.Anonymous {
 				entries = append(entries, collectFields(ft, ns, fieldPath)...)
 			}
@@ -221,6 +222,22 @@ func collectFields(t reflect.Type, ns schema.NamingStrategy, path []int) []field
 		entries = append(entries, fieldEntry{column: col, index: fieldPath, jsonSerialized: jsonSerialized})
 	}
 	return entries
+}
+
+var (
+	timeType   = reflect.TypeOf(time.Time{})
+	valuerType = reflect.TypeOf((*driver.Valuer)(nil)).Elem()
+)
+
+func isColumnValueType(t reflect.Type) bool {
+	return t == timeType || t.Implements(valuerType) || reflect.PointerTo(t).Implements(valuerType)
+}
+
+func toColumnValue(raw any) driver.Value {
+	if v, err := driver.DefaultParameterConverter.ConvertValue(raw); err == nil {
+		return v
+	}
+	return raw
 }
 
 // convertToMockRows reflects over a slice of structs and builds sqlmock.Rows with columns derived from gorm tags.
@@ -260,7 +277,7 @@ func convertToMockRows(rows any) *sqlmock.Rows {
 				}
 				vals[j] = b
 			} else {
-				vals[j] = raw
+				vals[j] = toColumnValue(raw)
 			}
 		}
 		mockRows.AddRow(vals...)

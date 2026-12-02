@@ -8,6 +8,7 @@ package testing_test
 import (
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/runaidb/orm"
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/runaidb/orm/clause"
@@ -263,4 +264,41 @@ func TestExpectQuery_JsonSerializerColumns(t *testing.T) {
 	require.Len(t, results, 1)
 	require.Equal(t, serviceLabels{Team: "core", Tier: "gold"}, results[0].Labels)
 	require.Equal(t, []servicePort{{Name: "http", Port: 80}, {Name: "grpc", Port: 8080}}, results[0].Ports)
+}
+
+type leaseModel struct {
+	ID         uint           `gorm:"column:id"`
+	Holder     string         `gorm:"column:holder"`
+	AcquiredAt time.Time      `gorm:"column:acquired_at"`
+	ReleasedAt *time.Time     `gorm:"column:released_at"`
+	DeletedAt  gorm.DeletedAt `gorm:"column:deleted_at"`
+}
+
+func (leaseModel) TableName() string { return "leases" }
+
+func TestExpectQuery_TimeAndValuerColumns(t *testing.T) {
+	db, mocker := dbtesting.NewMocker(t)
+
+	acquiredAt := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
+	releasedAt := acquiredAt.Add(time.Hour)
+	deletedAt := acquiredAt.Add(2 * time.Hour)
+
+	mocker.ExpectQuery("SELECT * FROM leases WHERE holder = ?", "worker").
+		Returns([]leaseModel{
+			{ID: 1, Holder: "worker", AcquiredAt: acquiredAt, ReleasedAt: &releasedAt, DeletedAt: gorm.DeletedAt{Time: deletedAt, Valid: true}},
+			{ID: 2, Holder: "worker", AcquiredAt: acquiredAt},
+		})
+
+	var results []leaseModel
+	err := db.Unscoped().Table("leases").Where("holder = ?", "worker").Find(&results)
+	require.NoError(t, err)
+	require.Len(t, results, 2)
+	require.True(t, acquiredAt.Equal(results[0].AcquiredAt))
+	require.NotNil(t, results[0].ReleasedAt)
+	require.True(t, releasedAt.Equal(*results[0].ReleasedAt))
+	require.True(t, results[0].DeletedAt.Valid)
+	require.True(t, deletedAt.Equal(results[0].DeletedAt.Time))
+	require.True(t, acquiredAt.Equal(results[1].AcquiredAt))
+	require.Nil(t, results[1].ReleasedAt)
+	require.False(t, results[1].DeletedAt.Valid)
 }
