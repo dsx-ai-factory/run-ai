@@ -1,0 +1,78 @@
+Config: {}
+Workflow:
+  apiVersion: argoproj.io/v1alpha1
+  kind: Workflow
+  metadata:
+    annotations:
+      run.ai/submitted-by: tester
+    labels:
+      app: workflow
+      createdBy: Workflow
+      project: test
+      release: task-storage
+      run.ai/control-plane-managed: "true"
+      run.ai/converted-from-native: "true"
+      workloadKind: Workflow
+      workloadName: task-storage
+    name: task-storage
+    namespace: runai-test
+  spec:
+    arguments: {}
+    entrypoint: main
+    podMetadata:
+      labels:
+        run.ai/workflow: task-storage
+    schedulerName: runai-scheduler
+    templates:
+    - dag:
+        tasks:
+        - arguments: {}
+          name: train
+          template: task-0-train
+      inputs: {}
+      metadata: {}
+      name: main
+      outputs: {}
+    - container:
+        args:
+        - train.py
+        command:
+        - python
+        env:
+        - name: RUNAI_WORKFLOW_ID
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.labels['run.ai/workload-id']
+        image: nvcr.io/nvidia/pytorch:25.01-py3
+        name: main
+        resources: {}
+        volumeMounts:
+        - mountPath: /mnt/datasets
+          name: host-path-datasets
+          readOnly: true
+        - mountPath: /etc/train
+          name: config-map-config
+        - mountPath: /scratch
+          name: empty-dir-scratch
+        - mountPath: /etc/hf
+          name: secret-token
+      inputs: {}
+      metadata: {}
+      name: task-0-train
+      outputs: {}
+      volumes:
+      - hostPath:
+          path: /datasets
+        name: host-path-datasets
+      - configMap:
+          name: train-config
+        name: config-map-config
+      - emptyDir:
+          sizeLimit: 10Gi
+        name: empty-dir-scratch
+      - name: secret-token
+        secret:
+          secretName: hf-token
+  status:
+    finishedAt: null
+    startedAt: null

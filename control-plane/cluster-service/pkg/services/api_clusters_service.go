@@ -495,6 +495,7 @@ func (s *ClustersApiService) GetClusterInstallInfoByUuid(ctx context.Context, cl
 		IngressClass:         ingressClass,
 		LastLiveness:         lastLiveness,
 		FipsMode:             installationConfig.FipsMode,
+		CustomCAEnabled:      installationConfig.CustomCAEnabled,
 		Host:                 tenantUrl,
 		BootstrapToken:       bootstrapToken,
 		Uuid:                 clusterUuid,

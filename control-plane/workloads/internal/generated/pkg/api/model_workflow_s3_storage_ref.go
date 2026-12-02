@@ -41,8 +41,8 @@ type WorkflowS3StorageRef struct {
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
 
 	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
-	//Outputs *WorkflowS3StorageRefOutputs `json:"outputs,omitempty"`
-	Outputs *WorkflowS3StorageRefOutputs `json:"outputs,omitempty" gorm:"serializer:json; type:jsonb;"`
+	//Output *WorkflowS3StorageRefOutput `json:"output,omitempty"`
+	Output *WorkflowS3StorageRefOutput `json:"output,omitempty" gorm:"serializer:json; type:jsonb;"`
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
 }
 
@@ -55,8 +55,8 @@ func AssertWorkflowS3StorageRefRequired(obj WorkflowS3StorageRef) error {
 			}
 		}
 	}
-	if obj.Outputs != nil {
-		if err := AssertWorkflowS3StorageRefOutputsRequired(*obj.Outputs); err != nil {
+	if obj.Output != nil {
+		if err := AssertWorkflowS3StorageRefOutputRequired(*obj.Output); err != nil {
 			return err
 		}
 	}
@@ -110,8 +110,8 @@ func AssertWorkflowS3StorageRefConstraints(obj WorkflowS3StorageRef) error {
 	//////////////////////// RUNAI START (2.1) //////////////////////////
 
 	//////////////////////// RUNAI END //////////////////////////
-	if obj.Outputs != nil {
-		if err := AssertWorkflowS3StorageRefOutputsConstraints(*obj.Outputs); err != nil {
+	if obj.Output != nil {
+		if err := AssertWorkflowS3StorageRefOutputConstraints(*obj.Output); err != nil {
 			return err
 		}
 	}
