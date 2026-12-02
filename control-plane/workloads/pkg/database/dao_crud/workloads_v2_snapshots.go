@@ -41,6 +41,16 @@ func DbUpsertWorkloadV2Snapshot(ctx context.Context, snapshot *models_crud.Workl
 	return nil
 }
 
+func DbUpsertWorkflowSnapshot(ctx context.Context, snapshot *models_crud.WorkflowSnapshot) *api.Error {
+	_, err := runaidb.DB().WithContext(ctx).Model(snapshot).Save(snapshot)
+	if err != nil {
+		logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("Failed to upsert workflow snapshot %s, err %v", snapshot.ID, err)
+		return api.NewError(http.StatusServiceUnavailable, fmt.Sprintf("Failed to upsert workflow snapshot %s", snapshot.ID), nil).WithDetails(err)
+	}
+
+	return nil
+}
+
 func DbGetWorkloadV2Snapshot(ctx context.Context, tenantId uint, workloadType string, workloadId string,
 	permittedScopes *authorization.PermittedScopes,
 ) (*models_crud.WorkloadV2Snapshot, *api.Error) {
@@ -108,5 +118,16 @@ func DbDeleteWorkloadV2Snapshots(ctx context.Context, tenantId uint, workloadIds
 		return dbErr.WithDetails(err)
 	}
 
+	return nil
+}
+
+func DeleteWorkloadV2SnapshotsOfTenantId(ctx context.Context, tenantId string) error {
+	query := runaidb.DB().WithContext(ctx).
+		Table(models_crud.WorkloadV2SnapshotsTableName).
+		Where(fmt.Sprintf("%s = ?", models_crud.WorkloadV2SnapshotsColumnTenantId), tenantId)
+
+	if _, err := query.Delete(&models_crud.WorkloadV2Snapshot{}); err != nil {
+		return fmt.Errorf("failed to delete V2 workload snapshots in tenant %s: %w", tenantId, err)
+	}
 	return nil
 }

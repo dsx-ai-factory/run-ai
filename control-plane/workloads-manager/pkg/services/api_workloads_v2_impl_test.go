@@ -12,6 +12,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"sync"
+	"time"
 
 	clustersapi "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/client/generated"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-and-policies/clients/policies"
@@ -26,6 +28,7 @@ import (
 
 	"github.com/dsx-ai-factory/run-ai/runai-application-packages/datastructs"
 	"github.com/go-chi/chi/v5"
+	"github.com/google/uuid"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
@@ -42,6 +45,8 @@ import (
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/common/cluster-capabilities/checker"
 	checkerClusterClient "github.com/dsx-ai-factory/run-ai/runai-cluster/common/cluster-capabilities/clients/cluster"
 	cache "github.com/dsx-ai-factory/run-ai/runai-common-packages/cache/v2"
+	"github.com/dsx-ai-factory/run-ai/runai-common-packages/runaidb"
+	"github.com/dsx-ai-factory/run-ai/runai-common-packages/runaidb/orm"
 	kartav1alpha1 "github.com/run-ai/karta/pkg/api/runai/v1alpha1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 )
@@ -541,13 +546,14 @@ var _ = Describe("WorkloadsV2Impl", func() {
 				})
 
 				It("rejects a serving topology that submission rejects", func() {
-					authenticated := workloadsApi.DISTRIBUTEDINFERENCESERVINGPORTACCESSAUTHORIZATIONTYPEENUM_AUTHENTICATED_USERS
-					protectedManifest, protectedConfiguration := composeDistributedInferenceForTest(&authenticated)
+					rejectedManifest, rejectedConfiguration := composeDistributedInferenceForTest(nil)
+					rejectedNetworking := []api.NetworkingEndpoint(*rejectedConfiguration.Networking)
+					undeclaredPort := int32(9000)
+					(*rejectedNetworking[0].Services)[0].Spec.Ports[0].TargetPort = &undeclaredPort
 
-					protectedNetworking := []api.NetworkingEndpoint(*protectedConfiguration.Networking)
-					resp := dryRun(protectedManifest, &protectedNetworking)
+					resp := dryRun(rejectedManifest, &rejectedNetworking)
 					Expect(resp.Code).To(Equal(http.StatusBadRequest), resp.Body.String())
-					Expect(resp.Body.String()).To(ContainSubstring(inferenceendpoint.AuthNotSupportedMessage))
+					Expect(resp.Body.String()).To(ContainSubstring(inferenceendpoint.PrimaryContainerPortMessage))
 					Expect(queuedRecords()).To(BeEmpty())
 				})
 			})
@@ -2917,6 +2923,7 @@ var _ = Describe("SetWorkloadRunState", func() {
 			Manifest: manifestMap,
 		}
 		id, _ := createWorkloadForTest(router, randoms, req)
+		waitForCreationNotification(workloadsMock, id)
 		// A freshly created workload is registered in the mock with actual phase Creating; a "running"
 		// job should be reported by the workloads service as Running so it is suspendable.
 		workloadsMock.SetWorkloadPhase(id, workloadsApi.PHASE_RUNNING)
@@ -2988,6 +2995,7 @@ var _ = Describe("SetWorkloadRunState", func() {
 				Manifest: manifest,
 			}
 			id, _ := createWorkloadForTest(router, randoms, request)
+			waitForCreationNotification(workloadsMock, id)
 			workloadsMock.SetWorkloadPhase(id, workloadsApi.PHASE_RUNNING)
 
 			runStateForTest(router, randoms, id, api.WorkloadRunStateRequest{Value: api.RUNSTATE_SUSPEND})
@@ -3496,6 +3504,7 @@ var _ = Describe("ProcessBatch", func() {
 			Manifest: manifestMap,
 		}
 		id, _ := createWorkloadForTest(router, randoms, req)
+		waitForCreationNotification(workloadsMock, id)
 		// A freshly created workload is registered in the mock with actual phase Creating; a "running"
 		// job should be reported by the workloads service as Running so it is suspendable.
 		workloadsMock.SetWorkloadPhase(id, workloadsApi.PHASE_RUNNING)
@@ -3626,6 +3635,415 @@ var _ = Describe("ProcessBatch", func() {
 			id := createJobForBatch("batch-unknown-action")
 			resp := batchForTest("fly", []string{id})
 			Expect(resp.Code).To(Equal(http.StatusBadRequest))
+		})
+	})
+})
+
+const (
+	uniqueNameMigrationFile = "../database/migrations/up/02260002_unique_workload_name.up.sql"
+
+	// the index that the migration adds, which guarantees that a project has a single record of a workload name
+	workloadsQueueUniqueNameIndex = "workloads_queue_unique_name"
+)
+
+var _ = Describe("unique workload name", func() {
+	const workloadName = "same-name"
+
+	var (
+		randoms       *testutils.RandomValues
+		otherProject  *testutils.RandomValues
+		router        chi.Router
+		workloadsMock *workloads.SimpleMock
+		ctx           context.Context
+	)
+
+	BeforeEach(func() {
+		cleanTables()
+		dao.RestartUpdateCountForTest()
+
+		randoms = testutils.NewRandomValues()
+		otherProject = randoms.CloneWithDifferentProject()
+
+		authMock.SetNoPermissions().AddPermittedTenants(randoms)
+
+		org_unit.SetMock(org_unit.NewSimpleMock().WithRandoms(randoms).WithRandoms(otherProject))
+
+		checkerClusterClient.SetMock(checkerClusterClient.NewSimpleMockClient().
+			WithCluster(randoms.ClusterId, clusterInfoOf(randoms, testutils.DefaultClusterVersionForTesting)))
+
+		checker.InitClusterCapabilitiesChecker("", defaultClusterCacheConfig(), "")
+
+		setting_pkg.Init(nil, nil)
+		setting_pkg.Register[*settings.YamlSubmission]()
+
+		workloadsMock = workloads.NewSimpleMock().
+			WithPrioritiesAndCategories(randoms.ClusterId, defaultPrioritiesAndCategories).
+			WithWorkloadType(batchJobWorkloadType(randoms.ClusterId, suspendDefinitionForBatchJob()))
+		workloads.SetMock(workloadsMock)
+
+		policies.SetMock(policies.SimpleMockClientFactory{})
+
+		csclient := clusterservice.NewSimpleMock()
+		csclient.WithDefaultNodePool(randoms.ClusterId)
+		clusters.SetMock(csclient)
+
+		router = createRouterForTest()
+
+		ctx = setContext(randoms.TenantIdStr, adminUser, nil)
+	})
+
+	AfterEach(func() {
+		cleanTables()
+	})
+
+	requestOf := func(name string, project *testutils.RandomValues) *api.WorkloadV2CreateRequest {
+		manifestJSON := fmt.Sprintf(`{
+			"apiVersion": "batch/v1",
+			"kind": "Job",
+			"metadata": {"name": %q},
+			"spec": {"template": {"spec": {"containers": [{"name": "c", "image": "img:latest"}]}}}
+		}`, name)
+
+		var manifest map[string]interface{}
+		Expect(json.Unmarshal([]byte(manifestJSON), &manifest)).To(Succeed())
+
+		return &api.WorkloadV2CreateRequest{
+			Metadata: api.WorkloadV2MetadataCreateParams{
+				Name:      name,
+				ProjectId: project.ProjectIdStr,
+			},
+			Manifest: manifest,
+		}
+	}
+
+	// waits until the workloads service is notified about the single workload of the name. The notification is sent
+	// in the background, so a test that does not wait for it leaves it to arrive during the next test.
+	waitForNotification := func(name string) {
+		Eventually(func() int {
+			return workloadsMock.CountNotifiedWorkloads(name)
+		}, "2s", "10ms").Should(Equal(1))
+	}
+
+	// creates a workload and waits until the workloads service is notified about it
+	createWorkload := func(name string) string {
+		id, _ := createWorkloadForTest(router, randoms, requestOf(name, randoms))
+		waitForNotification(name)
+
+		return id
+	}
+
+	tryToCreateWorkload := func(name string) *httptest.ResponseRecorder {
+		return tryToCreateWorkloadForTest(router, randoms, requestOf(name, randoms))
+	}
+
+	expectNameInUse := func(response *httptest.ResponseRecorder, name string) {
+		Expect(response.Code).To(Equal(http.StatusConflict), response.Body.String())
+
+		var submissionErrors []api.SubmissionErrorV2
+		Expect(json.Unmarshal(response.Body.Bytes(), &submissionErrors)).To(Succeed())
+		Expect(submissionErrors).To(HaveLen(1))
+		Expect(submissionErrors[0].Message).To(Equal(fmt.Sprintf("workload with name '%s' already exists in this project", name)))
+	}
+
+	// the cluster pulls the pending updates and reports that it processed them
+	clusterProcessesUpdates := func() {
+		updates := getUpdatesForTest(router, randoms, 0, 50, emptyClusterReports)
+		Expect(updates.Workloads).ToNot(BeEmpty())
+
+		report := api.ClusterSyncReport{}
+		for _, update := range updates.Workloads {
+			report.Updates = append(report.Updates, api.ClusterSyncReportUpdate{
+				Id:          update.Id,
+				UpdateCount: update.UpdateCount,
+			})
+		}
+
+		getUpdatesForTest(router, randoms, updates.ResponseInfo.HighestUpdate, 50, report)
+	}
+
+	recordOf := func(name string, createdAt time.Time) *models.WorkloadsQueueRecord {
+		return &models.WorkloadsQueueRecord{
+			ID: uuid.NewString(),
+
+			CreatedAt: createdAt,
+			CreatedBy: adminUser,
+			UpdatedAt: createdAt,
+			UpdatedBy: adminUser,
+
+			TenantId:       int32(randoms.TenantId),
+			ClusterId:      randoms.ClusterId,
+			DepartmentId:   randoms.DepartmentId,
+			DepartmentName: randoms.DepartmentId,
+			ProjectId:      randoms.ProjectIdStr,
+			ProjectName:    randoms.ProjectIdStr,
+
+			Name: name,
+
+			ResourceGroup:   "batch",
+			ResourceVersion: "v1",
+			ResourceKind:    "Job",
+
+			DesiredPhase: string(api.DESIREDPHASE_RUNNING),
+
+			RawManifest:       dbmodels.JsonBMap{},
+			EffectiveManifest: dbmodels.JsonBMap{},
+		}
+	}
+
+	Context("a name that is held by another record", func() {
+		It("is rejected, also when the workloads service does not know the workload that holds it", func() {
+			createWorkload(workloadName)
+
+			// the name check against the workloads service passes, as it does for simultaneous requests
+			workloadsMock.ForgetWorkloads(workloadName)
+
+			expectNameInUse(tryToCreateWorkload(workloadName), workloadName)
+
+			// the workloads service is not notified about the rejected workload
+			Consistently(func() int {
+				return workloadsMock.CountNotifiedWorkloads(workloadName)
+			}, "300ms", "20ms").Should(BeZero())
+		})
+
+		It("is rejected on the internal endpoint that v1 submissions go through", func() {
+			createWorkload(workloadName)
+			workloadsMock.ForgetWorkloads(workloadName)
+
+			response := tryToCreateInternalWorkloadForTest(router, randoms, requestOf(workloadName, randoms))
+
+			expectNameInUse(response, workloadName)
+		})
+
+		It("is accepted in another project", func() {
+			createWorkload(workloadName)
+			workloadsMock.ForgetWorkloads(workloadName)
+
+			response := tryToCreateWorkloadForTest(router, randoms, requestOf(workloadName, otherProject))
+
+			Expect(response.Code).To(Equal(http.StatusAccepted), response.Body.String())
+			waitForNotification(workloadName)
+		})
+	})
+
+	Context("simultaneous requests with the same name", func() {
+		const requests = 10
+
+		It("create a single record", func() {
+			results := make([]*api.Error, requests)
+
+			var wg sync.WaitGroup
+			for i := range requests {
+				wg.Add(1)
+				go func() {
+					defer GinkgoRecover()
+					defer wg.Done()
+
+					results[i] = dao.DbUpsertWorkload(ctx, recordOf(workloadName, time.Now()))
+				}()
+			}
+			wg.Wait()
+
+			created, conflicts := 0, 0
+			for _, result := range results {
+				switch {
+				case result == nil:
+					created++
+				case result.Code == http.StatusConflict:
+					conflicts++
+				}
+			}
+
+			Expect(created).To(Equal(1))
+			Expect(conflicts).To(Equal(requests - 1))
+		})
+
+		It("are all rejected but one, and the workloads service is notified about a single workload", func() {
+			responseCodes := make([]int, requests)
+
+			var wg sync.WaitGroup
+			for i := range requests {
+				wg.Add(1)
+				go func() {
+					defer GinkgoRecover()
+					defer wg.Done()
+
+					responseCodes[i] = tryToCreateWorkload(workloadName).Code
+				}()
+			}
+			wg.Wait()
+
+			accepted, conflicts := 0, 0
+			for _, code := range responseCodes {
+				switch code {
+				case http.StatusAccepted:
+					accepted++
+				case http.StatusConflict:
+					conflicts++
+				}
+			}
+
+			Expect(accepted).To(Equal(1))
+			Expect(conflicts).To(Equal(requests - 1))
+
+			waitForNotification(workloadName)
+			Consistently(func() int {
+				return workloadsMock.CountNotifiedWorkloads(workloadName)
+			}, "300ms", "20ms").Should(Equal(1))
+		})
+	})
+
+	Context("the name of a workload that is deleted", func() {
+		It("is released once the cluster reports that it deleted the workload", func() {
+			id := createWorkload(workloadName)
+			clusterProcessesUpdates()
+
+			deleteWorkloadForTest(router, randoms, id)
+			workloadsMock.ForgetWorkloads(workloadName)
+
+			// the cluster did not delete the workload yet
+			expectNameInUse(tryToCreateWorkload(workloadName), workloadName)
+
+			// the cluster deletes the workload and reports about it, which removes the record
+			clusterProcessesUpdates()
+
+			createWorkload(workloadName)
+		})
+	})
+
+	Context("migration of records that already share a name", func() {
+		// The migration is applied to a copy of the table in a schema of its own, inside a transaction that is
+		// rolled back, so the schema that the rest of the tests use is not changed.
+		const migrationSchema = "unique_name_migration_test"
+
+		type recordState struct {
+			ID               string
+			NameUniqueExempt bool
+			UpdateCount      int64
+		}
+
+		var tx orm.DB
+
+		exec := func(sql string) {
+			_, err := tx.Exec(sql)
+			Expect(err).ToNot(HaveOccurred(), sql)
+		}
+
+		insert := func(record *models.WorkloadsQueueRecord) error {
+			// a failed statement aborts the transaction, so each insert has a savepoint of its own
+			return tx.Transaction(func(savepoint orm.DB) error {
+				_, err := savepoint.Table(models.WorkloadsQueueTableName).Create(record)
+				return err
+			})
+		}
+
+		statesById := func() map[string]recordState {
+			var states []recordState
+			_, err := tx.Raw("SELECT id, name_unique_exempt, update_count FROM workloads_queue").Scan(&states)
+			Expect(err).ToNot(HaveOccurred())
+
+			result := make(map[string]recordState, len(states))
+			for _, state := range states {
+				result[state.ID] = state
+			}
+			return result
+		}
+
+		updateCountsById := func() map[string]int64 {
+			var states []recordState
+			_, err := tx.Raw("SELECT id, update_count FROM workloads_queue").Scan(&states)
+			Expect(err).ToNot(HaveOccurred())
+
+			result := make(map[string]int64, len(states))
+			for _, state := range states {
+				result[state.ID] = state.UpdateCount
+			}
+			return result
+		}
+
+		// the migration file is a single statement
+		runMigration := func() {
+			content, err := os.ReadFile(uniqueNameMigrationFile)
+			Expect(err).ToNot(HaveOccurred())
+
+			exec(string(content))
+		}
+
+		BeforeEach(func() {
+			tx = runaidb.DB().Begin()
+			DeferCleanup(func() {
+				_ = tx.Rollback()
+			})
+
+			// the table as it was before the migration, with its update count trigger
+			exec(fmt.Sprintf("CREATE SCHEMA %s", migrationSchema))
+			exec(fmt.Sprintf("SET LOCAL search_path TO %s, %s", migrationSchema, DB_SCHEMA_FOR_TEST))
+			exec(fmt.Sprintf("CREATE TABLE workloads_queue (LIKE %s.workloads_queue INCLUDING DEFAULTS INCLUDING CONSTRAINTS)", DB_SCHEMA_FOR_TEST))
+			exec("ALTER TABLE workloads_queue DROP COLUMN name_unique_exempt")
+			exec("CREATE TRIGGER workloads_queue_update_count_trigger BEFORE INSERT OR UPDATE ON workloads_queue " +
+				"FOR EACH ROW EXECUTE PROCEDURE workloads_queue_update_count()")
+		})
+
+		It("exempts all but the oldest record of each name, and does not send them to the cluster again", func() {
+			now := time.Now().Truncate(time.Microsecond)
+
+			oldest := recordOf(workloadName, now.Add(-3*time.Hour))
+			newer := recordOf(workloadName, now.Add(-2*time.Hour))
+			newest := recordOf(workloadName, now.Add(-1*time.Hour))
+			single := recordOf("another-name", now)
+
+			for _, record := range []*models.WorkloadsQueueRecord{newest, oldest, single, newer} {
+				Expect(insert(record)).To(Succeed())
+			}
+
+			updateCountsBeforeMigration := updateCountsById()
+
+			runMigration()
+
+			states := statesById()
+			Expect(states).To(HaveLen(4))
+
+			Expect(states[oldest.ID].NameUniqueExempt).To(BeFalse())
+			Expect(states[single.ID].NameUniqueExempt).To(BeFalse())
+			Expect(states[newer.ID].NameUniqueExempt).To(BeTrue())
+			Expect(states[newest.ID].NameUniqueExempt).To(BeTrue())
+
+			// a new update count sends the record to the cluster again
+			Expect(updateCountsById()).To(Equal(updateCountsBeforeMigration))
+
+			// the update count trigger is back in place
+			exec(fmt.Sprintf("UPDATE workloads_queue SET updated_by = 'someone' WHERE id = '%s'", single.ID))
+			Expect(updateCountsById()[single.ID]).To(BeNumerically(">", updateCountsBeforeMigration[single.ID]))
+
+			// the names are unique from now on
+			Expect(insert(recordOf(workloadName, now))).To(MatchError(ContainSubstring(workloadsQueueUniqueNameIndex)))
+			Expect(insert(recordOf("another-name", now))).To(MatchError(ContainSubstring(workloadsQueueUniqueNameIndex)))
+			Expect(insert(recordOf("new-name", now))).To(Succeed())
+		})
+
+		It("does nothing when it was already applied", func() {
+			now := time.Now().Truncate(time.Microsecond)
+
+			older := recordOf(workloadName, now.Add(-2*time.Hour))
+			newer := recordOf(workloadName, now.Add(-1*time.Hour))
+			Expect(insert(older)).To(Succeed())
+			Expect(insert(newer)).To(Succeed())
+
+			runMigration()
+
+			Expect(statesById()[older.ID].NameUniqueExempt).To(BeFalse())
+			Expect(statesById()[newer.ID].NameUniqueExempt).To(BeTrue())
+
+			// the oldest record is taken out of the index, so a new record can take the name.
+			// if the records were marked again, the new record would be marked as exempt
+			exec(fmt.Sprintf("UPDATE workloads_queue SET name_unique_exempt = TRUE WHERE id = '%s'", older.ID))
+			newest := recordOf(workloadName, now)
+			Expect(insert(newest)).To(Succeed())
+			statesAfterFirstRun := statesById()
+
+			runMigration()
+
+			Expect(statesById()).To(Equal(statesAfterFirstRun))
+			Expect(statesAfterFirstRun[newest.ID].NameUniqueExempt).To(BeFalse())
 		})
 	})
 })

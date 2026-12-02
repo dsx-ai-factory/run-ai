@@ -34,14 +34,16 @@ var snapshotFixtureId = uuid.MustParse("11111111-1111-1111-1111-111111111111")
 
 func newSnapshotFixture() *models_crud.WorkloadV2Snapshot {
 	return &models_crud.WorkloadV2Snapshot{
-		ID:           snapshotFixtureId,
-		TenantId:     1,
-		ClusterId:    "cluster-1",
-		DepartmentId: "dep-1",
-		ProjectId:    "p1",
-		WorkloadType: "workspace",
-		Name:         "wl",
-		Namespace:    "runai-p1",
+		SnapshotBase: models_crud.SnapshotBase{
+			ID:           snapshotFixtureId,
+			TenantId:     1,
+			ClusterId:    "cluster-1",
+			DepartmentId: "dep-1",
+			ProjectId:    "p1",
+			WorkloadType: "workspace",
+			Name:         "wl",
+			Namespace:    "runai-p1",
+		},
 	}
 }
 
@@ -64,6 +66,46 @@ var _ = Describe("DbUpsertWorkloadV2Snapshot", func() {
 		m.ExpectTransaction().Rollback()
 
 		apiErr := DbUpsertWorkloadV2Snapshot(testCtx(1), newSnapshotFixture())
+
+		Expect(apiErr).ToNot(BeNil())
+	})
+})
+
+var _ = Describe("DbUpsertWorkflowSnapshot", func() {
+	const workflowSnapshotUpsertUpdate = "UPDATE workloads_v2_snapshots SET created_at=?,created_by=?,updated_at=?,updated_by=?,tenant_id=?,cluster_id=?,department_id=?,project_id=?,workload_type=?,requested_name=?,name=?,namespace=?,spec=?,assets_mapping=? WHERE id = ?"
+
+	newWorkflowSnapshotFixture := func() *models_crud.WorkflowSnapshot {
+		return &models_crud.WorkflowSnapshot{
+			SnapshotBase: models_crud.SnapshotBase{
+				ID:           snapshotFixtureId,
+				TenantId:     1,
+				ClusterId:    "cluster-1",
+				ProjectId:    "p1",
+				WorkloadType: "Workflow",
+				Name:         "wf",
+				Namespace:    "runai-p1",
+			},
+		}
+	}
+
+	It("upserts the snapshot without the master spec columns", func() {
+		m := setupDaoMock(GinkgoT())
+		m.ExpectTransaction().Begin()
+		m.ExpectExec(workflowSnapshotUpsertUpdate).Returns(1)
+		m.ExpectTransaction().Commit()
+
+		apiErr := DbUpsertWorkflowSnapshot(testCtx(1), newWorkflowSnapshotFixture())
+
+		Expect(apiErr).To(BeNil())
+	})
+
+	It("returns an error when the upsert fails", func() {
+		m := setupDaoMock(GinkgoT())
+		m.ExpectTransaction().Begin()
+		m.ExpectExec(workflowSnapshotUpsertUpdate).ReturnsError(errors.New("boom"))
+		m.ExpectTransaction().Rollback()
+
+		apiErr := DbUpsertWorkflowSnapshot(testCtx(1), newWorkflowSnapshotFixture())
 
 		Expect(apiErr).ToNot(BeNil())
 	})
@@ -168,5 +210,29 @@ var _ = Describe("DbDeleteWorkloadV2Snapshots", func() {
 		apiErr := DbDeleteWorkloadV2Snapshots(testCtx(1), 1, []string{"a", "b"}, nil)
 
 		Expect(apiErr).ToNot(BeNil())
+	})
+})
+
+var _ = Describe("DeleteWorkloadV2SnapshotsOfTenantId", func() {
+	It("uses the event tenant rather than the context tenant", func() {
+		m := setupDaoMock(GinkgoT())
+		m.ExpectTransaction().Begin()
+		m.ExpectExec("DELETE FROM workloads_v2_snapshots WHERE tenant_id = ?", "1").Returns(3)
+		m.ExpectTransaction().Commit()
+
+		Expect(DeleteWorkloadV2SnapshotsOfTenantId(testCtx(2), "1")).To(Succeed())
+	})
+
+	It("preserves the database error", func() {
+		m := setupDaoMock(GinkgoT())
+		cause := errors.New("database unavailable")
+		m.ExpectTransaction().Begin()
+		m.ExpectExec("DELETE FROM workloads_v2_snapshots WHERE tenant_id = ?", "1").ReturnsError(cause)
+		m.ExpectTransaction().Rollback()
+
+		err := DeleteWorkloadV2SnapshotsOfTenantId(testCtx(1), "1")
+
+		Expect(err).To(MatchError(ContainSubstring("failed to delete V2 workload snapshots in tenant 1")))
+		Expect(errors.Is(err, cause)).To(BeTrue())
 	})
 })

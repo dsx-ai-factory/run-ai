@@ -44,7 +44,7 @@ type SupersetSpec struct {
 	Category *string `json:"category,omitempty" gorm:"" validate:"regexp=.*"`
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
 
-	// Route requests to the serving port through the endpoint picker, which picks a Pod by load. It can be set only when the workload is created.
+	// Route requests to the serving port through the endpoint picker, which picks a Pod by load. It can be set only when the workload is created. Requires cluster version 3.1.0 or later, with the inference endpoint controller enabled and an administrator-enabled Gateway on the cluster.
 	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
 	//LoadAwareRouting *bool `json:"loadAwareRouting,omitempty"`
 	LoadAwareRouting *bool `json:"loadAwareRouting,omitempty" gorm:""`
@@ -102,6 +102,11 @@ type SupersetSpec struct {
 	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
 	//ServingConfiguration *ServingConfiguration `json:"servingConfiguration,omitempty"`
 	ServingConfiguration *ServingConfiguration `json:"servingConfiguration,omitempty" gorm:"serializer:json; type:jsonb;"`
+	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
+
+	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
+	//Accelerator *AcceleratorSelection `json:"accelerator,omitempty"`
+	Accelerator *AcceleratorSelection `json:"accelerator,omitempty" gorm:"serializer:json; type:jsonb;"`
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
 
 	// Set of annotations to populate into the container running the workload.
@@ -171,6 +176,12 @@ type SupersetSpec struct {
 	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
 	//ExposedUrls *[]ExposedUrl `json:"exposedUrls,omitempty"`
 	ExposedUrls *[]ExposedUrl `json:"exposedUrls,omitempty" gorm:"serializer:json; type:jsonb;"`
+	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
+
+	// Exact device model label value required on the workload's nodes. Only the lowercase value any clears the model restriction.
+	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
+	//GpuType *string `json:"gpuType,omitempty"`
+	GpuType *string `json:"gpuType,omitempty" gorm:""`
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
 
 	// Docker image name. For more information, see [Images](https://kubernetes.io/docs/concepts/containers/images). The image name is mandatory for creating a workload.
@@ -348,6 +359,11 @@ func AssertSupersetSpecRequired(obj SupersetSpec) error {
 	}
 	if obj.ServingConfiguration != nil {
 		if err := AssertServingConfigurationRequired(*obj.ServingConfiguration); err != nil {
+			return err
+		}
+	}
+	if obj.Accelerator != nil {
+		if err := AssertAcceleratorSelectionRequired(*obj.Accelerator); err != nil {
 			return err
 		}
 	}
@@ -577,6 +593,16 @@ func AssertSupersetSpecConstraints(obj SupersetSpec) error {
 		}
 	}
 	//////////////////////// RUNAI START (18.2) //////////////////////////
+	//////////////////////// RUNAI END //////////////////////////
+	//////////////////////// RUNAI START (2.1) //////////////////////////
+
+	//////////////////////// RUNAI END //////////////////////////
+	if obj.Accelerator != nil {
+		if err := AssertAcceleratorSelectionConstraints(*obj.Accelerator); err != nil {
+			return err
+		}
+	}
+	//////////////////////// RUNAI START (18.2) //////////////////////////
 	if maxItemsErr := runaihttp.AssertMaxItems(obj.Annotations, "Annotations", 1000); maxItemsErr != nil {
 		return &ParsingError{Param: "Annotations", Err: maxItemsErr}
 	}
@@ -701,6 +727,17 @@ func AssertSupersetSpecConstraints(obj SupersetSpec) error {
 			}
 		}
 	}
+	//////////////////////// RUNAI START (18.2) //////////////////////////
+	if minLengthErr := runaihttp.AssertMinLength(obj.GpuType, "GpuType", 1); minLengthErr != nil {
+		return &ParsingError{Param: "GpuType", Err: minLengthErr}
+	}
+	if maxLengthErr := runaihttp.AssertMaxLength(obj.GpuType, "GpuType", 63); maxLengthErr != nil {
+		return &ParsingError{Param: "GpuType", Err: maxLengthErr}
+	}
+	//////////////////////// RUNAI END //////////////////////////
+	//////////////////////// RUNAI START (2.1) //////////////////////////
+
+	//////////////////////// RUNAI END //////////////////////////
 	//////////////////////// RUNAI START (18.2) //////////////////////////
 	if patternErr := runaihttp.AssertPattern(obj.Image, "Image", "/.*/"); patternErr != nil {
 		return &ParsingError{Param: "Image", Err: patternErr}

@@ -88,17 +88,18 @@ var _ = Describe("Initialize static roles and permission sets tests", Ordered, f
 		})
 
 		It("test after init that new roles have permission set", func() {
-			// before second run - System administrator has 30 permission sets
+			// before second run - System administrator has 31 permission sets
 			roles, err := DbGetRoles(context.Background(), "", 100, 0, "", "", nil, "", false)
 			Expect(err).To(BeNil())
 			for _, role := range *roles {
 				if role.Name == "System administrator" {
-					Expect(len(*role.PermissionSets)).To(Equal(30))
+					Expect(len(*role.PermissionSets)).To(Equal(31))
 					for _, permission := range role.Permissions {
 						switch permission.ResourceType {
 						case api.RESOURCETYPE_WORKLOADS,
 							api.RESOURCETYPE_WORKSPACES,
 							api.RESOURCETYPE_TRAININGS,
+							api.RESOURCETYPE_WORKFLOWS,
 							api.RESOURCETYPE_INFERENCES,
 							api.RESOURCETYPE_WORKLOAD_PROPERTIES,
 							api.RESOURCETYPE_PROJECT:
@@ -138,6 +139,7 @@ var _ = Describe("Initialize static roles and permission sets tests", Ordered, f
 						case api.RESOURCETYPE_WORKLOADS,
 							api.RESOURCETYPE_WORKSPACES,
 							api.RESOURCETYPE_TRAININGS,
+							api.RESOURCETYPE_WORKFLOWS,
 							api.RESOURCETYPE_INFERENCES,
 							api.RESOURCETYPE_WORKLOAD_PROPERTIES,
 							api.RESOURCETYPE_PROJECT:
@@ -443,5 +445,84 @@ var _ = Describe("System administrator cluster-config under CSP", func() {
 			}
 		}
 		Expect(found).To(BeTrue(), "Cluster config read should grant a cluster-config permission")
+	})
+})
+
+var _ = Describe("Installer service account role", func() {
+	// The installer service account is limited to reading cluster config (#5520).
+	It("holds only the Cluster config read permission set", func() {
+		Expect(static_roles.InstallerServiceAccount.PermissionSets).NotTo(BeNil())
+		Expect(*static_roles.InstallerServiceAccount.PermissionSets).To(HaveLen(1))
+		Expect((*static_roles.InstallerServiceAccount.PermissionSets)[0].Name).To(Equal(static_permission_sets.ClusterConfigRead.Name))
+	})
+
+	It("only references registered permission sets", func() {
+		registered := map[string]bool{}
+		for _, ps := range PermissionSets {
+			registered[ps.Name] = true
+		}
+		for _, ps := range *static_roles.InstallerServiceAccount.PermissionSets {
+			Expect(registered[ps.Name]).To(BeTrue(), "permission set %q must be registered", ps.Name)
+		}
+	})
+})
+
+var _ = Describe("Installer service account reduced on upgrade", func() {
+	findInstaller := func() models.Role {
+		roles, err := DbGetRoles(context.Background(), "", 100, 0, "", "", nil, "", true)
+		Expect(err).To(BeNil())
+		for _, role := range *roles {
+			if role.Name == static_roles.InstallerServiceAccount.Name {
+				return role
+			}
+		}
+		Fail("Installer service account role not found")
+		return models.Role{}
+	}
+
+	It("updates the role in place and drops the permissions removed from its definition", func() {
+		realRoles := RolesMigrated
+		DeferCleanup(func() { RolesMigrated = realRoles })
+
+		// Pre-upgrade state: the role also held cluster edit, cluster-config edit and minimal users read.
+		oldRoles := make([]models.Role, 0, len(realRoles))
+		for _, role := range realRoles {
+			if role.Name == static_roles.InstallerServiceAccount.Name {
+				role.PermissionSets = &[]models.PermissionSet{
+					{Name: static_permission_sets.ClusterConfigEdit.Name},
+					{Name: static_permission_sets.ClusterEdit.Name},
+					{Name: static_permission_sets.UsersMinimalRead.Name},
+				}
+			}
+			oldRoles = append(oldRoles, role)
+		}
+		RolesMigrated = oldRoles
+		InitStaticRoles()
+
+		before := findInstaller()
+		Expect(before.PermissionSets).NotTo(BeNil())
+		Expect(*before.PermissionSets).To(HaveLen(3))
+
+		// Upgrade: restore the real definition and initialize again.
+		RolesMigrated = realRoles
+		InitStaticRoles()
+
+		after := findInstaller()
+		Expect(after.ID).To(Equal(before.ID), "role must be updated in place")
+		Expect(after.PermissionSets).NotTo(BeNil())
+		Expect(*after.PermissionSets).To(HaveLen(1))
+		Expect((*after.PermissionSets)[0].Name).To(Equal(static_permission_sets.ClusterConfigRead.Name))
+
+		granted := map[api.ResourceType]models.RolePermission{}
+		for _, rp := range (*after.PermissionSets)[0].Permissions {
+			granted[rp.ResourceType] = rp
+		}
+		Expect(granted).To(HaveLen(1))
+		clusterConfig, ok := granted[api.RESOURCETYPE_CLUSTER_CONFIG]
+		Expect(ok).To(BeTrue(), "cluster-config must remain")
+		Expect(clusterConfig.Read).To(BeTrue())
+		Expect(clusterConfig.Create).To(BeFalse())
+		Expect(clusterConfig.Update).To(BeFalse())
+		Expect(clusterConfig.Delete).To(BeFalse())
 	})
 })

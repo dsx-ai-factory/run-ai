@@ -4,8 +4,8 @@ github.com/davecgh/go-spew v1.1.0/go.mod h1:J7Y8YcW2NihsgmVo/mv3lAwl/skON4iLHjSs
 github.com/davecgh/go-spew v1.1.1/go.mod h1:J7Y8YcW2NihsgmVo/mv3lAwl/skON4iLHjSsI+c5H38=
 github.com/dsx-ai-factory/run-ai/runai-common-packages/config v1.3.5 h1:CKsg/Xl+bn5WdmMEOLwm+2vHlLpWUQzjFNLVsNuKOug=
 github.com/dsx-ai-factory/run-ai/runai-common-packages/config v1.3.5/go.mod h1:zvNHdVPOMnoA4+xYZ8LjX6myhoaR3bBYCk1bVJ7fSpo=
-github.com/dsx-ai-factory/run-ai/runai-common-packages/logging v1.0.22 h1:LQ/yyG9WBX1eZFtj8TeOx3HCEFbw2/OSjrIKH6hFaC0=
-github.com/dsx-ai-factory/run-ai/runai-common-packages/logging v1.0.22/go.mod h1:8geNNnCkmW13Xhx+Xo5SXnLmr8VCcLr3LxpqP+0e7XY=
+github.com/dsx-ai-factory/run-ai/runai-common-packages/logging v1.0.23 h1:66mjkRUFuz5omZrFOCBP/fni8w7IDhu4Ai1begJwX9Y=
+github.com/dsx-ai-factory/run-ai/runai-common-packages/logging v1.0.23/go.mod h1:IetwOqYvllJWXhwPYDWNUrKvro2aRGFfKEua29gUms8=
 github.com/dustin/go-humanize v1.1.0 h1:dbKTrvD0klcbBV/h4AWJdMuZogJACoMlvWIWZ5b2xWg=
 github.com/dustin/go-humanize v1.1.0/go.mod h1:hc1CvRkJMsgxqjmjMQF3QNRAZBwY8AXBAzKYoSX9sFI=
 github.com/frankban/quicktest v1.14.6 h1:7Xjx+VpznH+oBnejlPUj8oUpdxnVs4f8XU8WnHkI4W8=

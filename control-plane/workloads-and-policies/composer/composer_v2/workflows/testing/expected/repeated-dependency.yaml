@@ -1,0 +1,79 @@
+Config: {}
+Workflow:
+  apiVersion: argoproj.io/v1alpha1
+  kind: Workflow
+  metadata:
+    annotations:
+      run.ai/submitted-by: tester
+    labels:
+      app: workflow
+      createdBy: Workflow
+      project: test
+      release: repeated-dependency
+      run.ai/control-plane-managed: "true"
+      run.ai/converted-from-native: "true"
+      workloadKind: Workflow
+      workloadName: repeated-dependency
+    name: repeated-dependency
+    namespace: runai-test
+  spec:
+    arguments: {}
+    entrypoint: main
+    podMetadata:
+      labels:
+        run.ai/workflow: repeated-dependency
+    templates:
+    - dag:
+        tasks:
+        - arguments: {}
+          name: prepare
+          template: task-0-prepare
+        - arguments: {}
+          name: fit
+          template: task-1-fit
+        - arguments: {}
+          dependencies:
+          - fit
+          - prepare
+          name: evaluate
+          template: task-2-evaluate
+      inputs: {}
+      metadata: {}
+      name: main
+      outputs: {}
+    - container:
+        command:
+        - echo
+        - prepare
+        image: busybox:1.37
+        name: main
+        resources: {}
+      inputs: {}
+      metadata: {}
+      name: task-0-prepare
+      outputs: {}
+    - container:
+        command:
+        - echo
+        - train
+        image: busybox:1.37
+        name: main
+        resources: {}
+      inputs: {}
+      metadata: {}
+      name: task-1-fit
+      outputs: {}
+    - container:
+        command:
+        - echo
+        - evaluate
+        image: busybox:1.37
+        name: main
+        resources: {}
+      inputs: {}
+      metadata: {}
+      name: task-2-evaluate
+      outputs: {}
+  status:
+    finishedAt: null
+    startedAt: null

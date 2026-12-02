@@ -4,7 +4,7 @@ go 1.27.4
 
 require (
 	github.com/dsx-ai-factory/run-ai/runai-common-packages/config v1.3.5
-	github.com/dsx-ai-factory/run-ai/runai-common-packages/logging v1.0.22
+	github.com/dsx-ai-factory/run-ai/runai-common-packages/logging v1.0.23
 	github.com/minio/minio-go/v7 v7.4.1
 )
 

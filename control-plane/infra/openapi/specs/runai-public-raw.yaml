@@ -1080,6 +1080,70 @@ paths:
           $ref: '#/components/responses/403Forbidden'
         '503':
           $ref: '#/components/responses/503ServiceUnavailable'
+  '/internal/clusters/{clusterUuid}/nodes':
+    x-internal: true
+    get:
+      summary: List nodes in a cluster
+      description: >-
+        Returns nodes in active node pools for the current tenant and cluster,
+        ordered by node name.
+      operationId: get_nodes_internal
+      x-internal: true
+      x-no-authorization: true
+      x-service: cluster-service
+      x-test-coverage:
+        - >-
+          control-plane/cluster-service/pkg/services/api_nodepools_gpu_types_test.go
+      tags:
+        - Nodes
+      parameters:
+        - $ref: '#/components/parameters/ClusterUuid'
+        - name: nodePoolIds
+          in: query
+          description: >-
+            Comma-separated node pool IDs. Omit to list all pools in the
+            cluster. An explicitly empty filter matches no nodes.
+          explode: false
+          schema:
+            type: array
+            items:
+              type: string
+        - name: labelKey
+          in: query
+          description: Exact node label key to match. Supply together with labelValue.
+          schema:
+            type: string
+            nullable: true
+            minLength: 1
+        - name: labelValue
+          in: query
+          description: >-
+            Exact, case-sensitive value of labelKey. An empty value matches
+            nodes that carry the key with an empty value.
+          allowEmptyValue: true
+          schema:
+            type: string
+            nullable: true
+        - $ref: '#/components/parameters/Offset'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: One page of matching nodes.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - nodes
+                properties:
+                  nodes:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/NodeSummary'
+        '400':
+          $ref: '#/components/responses/400BadRequest'
+        '500':
+          $ref: '#/components/responses/500InternalServerError'
   '/internal/clusters/{clusterUuid}/nodes/{nodeName}':
     x-internal: true
     get:
@@ -8409,475 +8473,6 @@ paths:
       responses:
         '204':
           $ref: '#/components/responses/204NoContent'
-        '401':
-          $ref: '#/components/responses/401Unauthorized'
-        '403':
-          $ref: '#/components/responses/403Forbidden'
-        '404':
-          $ref: '#/components/responses/404NotFound'
-        '503':
-          $ref: '#/components/responses/503ServiceUnavailable'
-  /api/v1/workspace:
-    post:
-      summary: Create workspace.
-      description: >-
-        Creates a workspace from a given set of assets. The set must include one
-        environment asset and can include one compute asset and multiple
-        datasource assets.
-      operationId: create_workspace
-      x-service: assets-service
-      x-no-authorization: true
-      x-internal: true
-      x-test-coverage:
-        - >-
-          control-plane/assets-service/pkg/services/api_workspaces_service_test.go
-      tags:
-        - Workspaces
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/WorkloadCreationRequest'
-      responses:
-        '200':
-          description: Request completed successfully.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Workspace'
-        '400':
-          $ref: '#/components/responses/400SubmissionErrorV2'
-        '401':
-          $ref: '#/components/responses/401Unauthorized'
-        '403':
-          $ref: '#/components/responses/403Forbidden'
-        '503':
-          $ref: '#/components/responses/503ServiceUnavailable'
-  /api/v2/workspace/merged:
-    get:
-      summary: Get merged workspace
-      description: >-
-        Get combined policy and specificRunParams data for workload creation
-        form
-      operationId: get_workspace_merged
-      x-service: assets-service
-      x-internal: true
-      x-test-coverage:
-        - control-plane/assets-service/pkg/services/api_workloads_merge_test.go
-        - e2e/src/test/suites/parallel/submitUI/connectToJupiterUI.test.ts
-      x-no-authorization: true
-      tags:
-        - Workspaces
-      parameters:
-        - $ref: '#/components/parameters/ProjectIdOptional'
-        - $ref: '#/components/parameters/WorkloadIdOptional'
-      responses:
-        '200':
-          description: Request completed successfully.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/WorkspaceV2'
-        '401':
-          $ref: '#/components/responses/401Unauthorized'
-        '403':
-          $ref: '#/components/responses/403Forbidden'
-        '404':
-          $ref: '#/components/responses/404NotFound'
-        '503':
-          $ref: '#/components/responses/503ServiceUnavailable'
-  /api/v2/workspace:
-    post:
-      summary: 'Create a workspace - assets based [Experimental]'
-      description: >-
-        Creates a workspace from a given set of assets. The set must include one
-        environment asset and can include one compute asset and multiple
-        datasource assets.
-      operationId: create_workspace_v2
-      x-service: assets-service
-      x-internal: true
-      x-no-authorization: true
-      x-test-coverage:
-        - >-
-          control-plane/assets-service/pkg/services/api_workspaces_service_test.go
-        - e2e/src/test/suites/parallel/submitUI/connectToJupiterUI.test.ts
-      tags:
-        - Workspaces
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/WorkspaceCreationRequestV2'
-      responses:
-        '200':
-          description: Request completed successfully.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/WorkspaceV2'
-        '400':
-          $ref: '#/components/responses/400SubmissionErrorV2'
-        '401':
-          $ref: '#/components/responses/401Unauthorized'
-        '403':
-          $ref: '#/components/responses/403Forbidden'
-        '503':
-          $ref: '#/components/responses/503ServiceUnavailable'
-  '/api/v2/workspace/{workloadId}':
-    get:
-      summary: 'Get workspace data - assets based [Experimental]'
-      description: >-
-        Retrieves the data of a training, i.e. its set of assets and specific
-        env.
-      operationId: get_workspace_by_id_v2
-      x-service: assets-service
-      x-internal: true
-      x-test-coverage:
-        - >-
-          control-plane/assets-service/pkg/services/api_workspaces_service_test.go
-        - e2e/src/test/suites/parallel/submitUI/connectToJupiterUI.test.ts
-      x-no-authorization: true
-      tags:
-        - Workspaces
-      parameters:
-        - $ref: '#/components/parameters/WorkloadId'
-      responses:
-        '200':
-          description: Request completed successfully.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/WorkspaceV2'
-        '401':
-          $ref: '#/components/responses/401Unauthorized'
-        '403':
-          $ref: '#/components/responses/403Forbidden'
-        '404':
-          $ref: '#/components/responses/404NotFound'
-        '503':
-          $ref: '#/components/responses/503ServiceUnavailable'
-  /api/v1/training:
-    post:
-      summary: Create training workload.
-      description: >-
-        Creates a training workload from a given set of assets. The set must
-        include one environment asset and can include one compute asset and
-        multiple datasource assets.
-      operationId: create_training
-      x-service: assets-service
-      x-no-authorization: true
-      x-internal: true
-      x-test-coverage:
-        - >-
-          control-plane/assets-service/pkg/services/api_workspaces_service_test.go
-        - e2e/src/test/suites/parallel/submitUI/distributedTrainingUI.test.ts
-      tags:
-        - Trainings
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/WorkloadCreationRequest'
-      responses:
-        '200':
-          description: Request completed successfully.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Training'
-        '400':
-          $ref: '#/components/responses/400SubmissionErrorV2'
-        '401':
-          $ref: '#/components/responses/401Unauthorized'
-        '403':
-          $ref: '#/components/responses/403Forbidden'
-        '503':
-          $ref: '#/components/responses/503ServiceUnavailable'
-  /api/v2/training/merged:
-    get:
-      summary: Get merged training
-      description: Get combined policy and workload data for training creation form
-      operationId: get_training_merged
-      x-service: assets-service
-      x-internal: true
-      x-test-coverage:
-        - control-plane/assets-service/pkg/services/api_workloads_merge_test.go
-        - e2e/src/test/suites/parallel/submitUI/distributedTrainingUI.test.ts
-      x-no-authorization: true
-      tags:
-        - Trainings
-      parameters:
-        - $ref: '#/components/parameters/ProjectIdOptional'
-        - $ref: '#/components/parameters/WorkloadIdOptional'
-        - $ref: '#/components/parameters/IsDistributedQuery'
-        - $ref: '#/components/parameters/IsDistributedInferenceQuery'
-      responses:
-        '200':
-          description: Request completed successfully.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/TrainingV2'
-        '401':
-          $ref: '#/components/responses/401Unauthorized'
-        '403':
-          $ref: '#/components/responses/403Forbidden'
-        '404':
-          $ref: '#/components/responses/404NotFound'
-        '503':
-          $ref: '#/components/responses/503ServiceUnavailable'
-  /api/v2/training:
-    post:
-      summary: 'Create a training - assets based [Experimental]'
-      description: >-
-        Creates a training from a given set of assets. The set must include one
-        environment asset and can include one compute asset and multiple
-        datasource assets.
-      operationId: create_training_v2
-      x-service: assets-service
-      x-internal: true
-      x-test-coverage:
-        - e2e/src/test/suites/parallel/submitUI/distributedTrainingUI.test.ts
-      x-no-authorization: true
-      tags:
-        - Trainings
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/TrainingCreationRequestV2'
-      responses:
-        '200':
-          description: Request completed successfully.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/TrainingV2'
-        '400':
-          $ref: '#/components/responses/400SubmissionErrorV2'
-        '401':
-          $ref: '#/components/responses/401Unauthorized'
-        '403':
-          $ref: '#/components/responses/403Forbidden'
-        '503':
-          $ref: '#/components/responses/503ServiceUnavailable'
-  '/api/v2/training/{workloadId}':
-    get:
-      summary: 'Get training data - assets based. [Experimental]'
-      description: >-
-        Retrieves the content of the training, i.e. its set of assets and
-        specific env.
-      operationId: get_training_by_id_v2
-      x-service: assets-service
-      x-internal: true
-      x-test-coverage:
-        - e2e/src/test/suites/parallel/submitUI/distributedTrainingUI.test.ts
-      x-no-authorization: true
-      tags:
-        - Trainings
-      parameters:
-        - $ref: '#/components/parameters/WorkloadId'
-      responses:
-        '200':
-          description: Request completed successfully.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/TrainingV2'
-        '401':
-          $ref: '#/components/responses/401Unauthorized'
-        '403':
-          $ref: '#/components/responses/403Forbidden'
-        '404':
-          $ref: '#/components/responses/404NotFound'
-        '503':
-          $ref: '#/components/responses/503ServiceUnavailable'
-  /api/v1/inference:
-    post:
-      summary: Create inference workload.
-      description: >-
-        Creates an inference workload from a given set of assets. The set must
-        include one environment asset and can include one compute asset and
-        multiple datasource assets.
-      operationId: create_inference
-      x-service: assets-service
-      x-test-coverage:
-        - >-
-          e2e/src/test/suites/playwright/parallel/viper/inference/inferenceLifecycle.test.ts
-      x-no-authorization: true
-      x-internal: true
-      tags:
-        - Inferences
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/WorkloadCreationRequest'
-      responses:
-        '200':
-          description: Request completed successfully.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Inference'
-        '400':
-          $ref: '#/components/responses/400BadRequest'
-        '401':
-          $ref: '#/components/responses/401Unauthorized'
-        '403':
-          $ref: '#/components/responses/403Forbidden'
-        '503':
-          $ref: '#/components/responses/503ServiceUnavailable'
-  '/api/v1/inference/{workloadId}':
-    get:
-      summary: Get inference content.
-      description: >-
-        Retrieves the data of an inference, i.e. its set of assets and specific
-        env.
-      operationId: get_inference_by_id
-      x-no-authorization: true
-      x-internal: true
-      x-service: assets-service
-      x-test-coverage:
-        - >-
-          e2e/src/test/suites/playwright/parallel/viper/inference/inferenceLifecycle.test.ts
-      tags:
-        - Inferences
-      parameters:
-        - $ref: '#/components/parameters/WorkloadId'
-      responses:
-        '200':
-          description: Request completed successfully.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Inference'
-        '401':
-          $ref: '#/components/responses/401Unauthorized'
-        '403':
-          $ref: '#/components/responses/403Forbidden'
-        '404':
-          $ref: '#/components/responses/404NotFound'
-        '503':
-          $ref: '#/components/responses/503ServiceUnavailable'
-    delete:
-      summary: Delete an inference workload.
-      description: 'Delete inference workload leftover from backend, by id.'
-      operationId: delete_inference_by_id
-      x-no-authorization: true
-      x-service: assets-service
-      x-internal: true
-      x-test-coverage:
-        - >-
-          control-plane/assets-service/pkg/services/api_inference_service_test.go
-      tags:
-        - Inferences
-      parameters:
-        - $ref: '#/components/parameters/WorkloadId'
-      responses:
-        '202':
-          $ref: '#/components/responses/202Accepted'
-        '401':
-          $ref: '#/components/responses/401Unauthorized'
-        '403':
-          $ref: '#/components/responses/403Forbidden'
-        '404':
-          $ref: '#/components/responses/404NotFound'
-        '503':
-          $ref: '#/components/responses/503ServiceUnavailable'
-  /api/v2/inference:
-    post:
-      summary: Create an inference - assets based.
-      description: >-
-        Creates an inference from a given set of assets. The set must include
-        one environment asset and can include one compute asset and multiple
-        datasource assets.
-      operationId: create_inference_v2
-      x-service: assets-service
-      x-no-authorization: true
-      x-internal: true
-      x-test-coverage:
-        - >-
-          control-plane/assets-service/pkg/services/api_inference_service_test.go
-      tags:
-        - Inferences
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/InferenceCreationRequestV2'
-      responses:
-        '200':
-          description: Request completed successfully.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/InferenceV2'
-        '400':
-          $ref: '#/components/responses/400SubmissionErrorV2'
-        '401':
-          $ref: '#/components/responses/401Unauthorized'
-        '403':
-          $ref: '#/components/responses/403Forbidden'
-        '503':
-          $ref: '#/components/responses/503ServiceUnavailable'
-  /api/v2/inference/merged:
-    get:
-      summary: Get merged inference workload
-      description: >-
-        Get combined policy and specificRunParams data for workload creation
-        form
-      operationId: get_inference_merged
-      x-service: assets-service
-      x-internal: true
-      x-test-coverage:
-        - control-plane/assets-service/pkg/services/api_workloads_merge_test.go
-      x-no-authorization: true
-      tags:
-        - Inferences
-      parameters:
-        - $ref: '#/components/parameters/ProjectIdOptional'
-        - $ref: '#/components/parameters/WorkloadIdOptional'
-      responses:
-        '200':
-          description: Request completed successfully.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/InferenceV2'
-        '401':
-          $ref: '#/components/responses/401Unauthorized'
-        '403':
-          $ref: '#/components/responses/403Forbidden'
-        '404':
-          $ref: '#/components/responses/404NotFound'
-        '503':
-          $ref: '#/components/responses/503ServiceUnavailable'
-  '/api/v2/inference/{workloadId}':
-    get:
-      summary: Get inference data - assets based.
-      description: >-
-        Retrieves the data of a training, i.e. its set of assets and specific
-        env.
-      operationId: get_inference_by_id_v2
-      x-service: assets-service
-      x-internal: true
-      x-test-coverage:
-        - >-
-          control-plane/assets-service/pkg/services/api_inference_service_test.go
-        - e2e/src/test/suites/parallel/submitUI/inferenceUI.test.ts
-      x-no-authorization: true
-      tags:
-        - Inferences
-      parameters:
-        - $ref: '#/components/parameters/WorkloadId'
-      responses:
-        '200':
-          description: Request completed successfully.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/InferenceV2'
         '401':
           $ref: '#/components/responses/401Unauthorized'
         '403':
@@ -18893,7 +18488,7 @@ paths:
   /api/v1/workloads/workspaces:
     post:
       summary: Create a workspace.
-      operationId: create_workspace1
+      operationId: create_workspace
       description: Create a new workspace in a specific project in the cluster.
       x-service: workloads
       x-test-coverage:
@@ -19115,7 +18710,7 @@ paths:
   /api/v1/workloads/trainings:
     post:
       summary: Create a training.
-      operationId: create_training1
+      operationId: create_training
       description: Create a training workload using container related fields.
       x-service: workloads
       x-test-coverage:
@@ -19805,7 +19400,7 @@ paths:
   /api/v1/workloads/inferences:
     post:
       summary: Create an inference.
-      operationId: create_inference1
+      operationId: create_inference
       description: Create an inference using container related fields.
       x-service: workloads
       x-test-coverage:
@@ -19826,7 +19421,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Inference1'
+                $ref: '#/components/schemas/Inference'
         '400':
           $ref: '#/components/responses/400BadRequest'
         '401':
@@ -19960,7 +19555,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Inference1'
+                $ref: '#/components/schemas/Inference'
         '401':
           $ref: '#/components/responses/401Unauthorized'
         '403':
@@ -19996,7 +19591,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Inference1'
+                $ref: '#/components/schemas/Inference'
         '401':
           $ref: '#/components/responses/401Unauthorized'
         '403':
@@ -20453,6 +20048,103 @@ paths:
                     example: 1
                   records:
                     $ref: '#/components/schemas/HistoryRecords'
+        '401':
+          $ref: '#/components/responses/401Unauthorized'
+        '403':
+          $ref: '#/components/responses/403Forbidden'
+        '404':
+          $ref: '#/components/responses/404NotFound'
+        '500':
+          $ref: '#/components/responses/500InternalServerError'
+        '503':
+          $ref: '#/components/responses/503ServiceUnavailable'
+  /api/v1/workflows:
+    post:
+      summary: Create a workflow.
+      operationId: create_workflow
+      description: Create a workflow using container related fields.
+      x-service: workloads
+      x-internal: true
+      x-test-coverage:
+        - control-plane/workloads/pkg/services_crud/workflows_service_test.go
+      x-authorize:
+        resource-type: workflows
+        action: create
+      tags:
+        - Workflows
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WorkflowCreationRequest'
+      responses:
+        '202':
+          description: Request completed successfully.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Workflow'
+        '400':
+          $ref: '#/components/responses/400SubmissionErrorV2'
+        '401':
+          $ref: '#/components/responses/401Unauthorized'
+        '403':
+          $ref: '#/components/responses/403Forbidden'
+        '503':
+          $ref: '#/components/responses/503ServiceUnavailable'
+  '/api/v1/workflows/{workloadId}':
+    delete:
+      summary: Delete a workflow.
+      operationId: delete_workflow
+      description: Delete a workflow using a workflow id.
+      x-service: workloads
+      x-internal: true
+      x-test-coverage:
+        - control-plane/workloads/pkg/services_crud/workflows_service_test.go
+      x-authorize:
+        resource-type: workflows
+        action: delete
+        resource-id: workloadId
+      tags:
+        - Workflows
+      parameters:
+        - $ref: '#/components/parameters/WorkloadId'
+      responses:
+        '202':
+          $ref: '#/components/responses/202Accepted'
+        '401':
+          $ref: '#/components/responses/401Unauthorized'
+        '403':
+          $ref: '#/components/responses/403Forbidden'
+        '404':
+          $ref: '#/components/responses/404NotFound'
+        '500':
+          $ref: '#/components/responses/500InternalServerError'
+        '503':
+          $ref: '#/components/responses/503ServiceUnavailable'
+    get:
+      summary: Get workflow data.
+      operationId: get_workflow
+      description: Retrieve workflow details using a workflow id.
+      x-service: workloads
+      x-internal: true
+      x-test-coverage:
+        - control-plane/workloads/pkg/services_crud/workflows_service_test.go
+      x-authorize:
+        resource-type: workflows
+        action: read
+        resource-id: workloadId
+      tags:
+        - Workflows
+      parameters:
+        - $ref: '#/components/parameters/WorkloadId'
+      responses:
+        '200':
+          description: Executed successfully.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Workflow'
         '401':
           $ref: '#/components/responses/401Unauthorized'
         '403':
@@ -27917,6 +27609,7 @@ components:
       type: object
       properties:
         inferenceEndpointSchemaVersion:
+          x-internal: true
           type: string
           nullable: true
           description: >-
@@ -28657,7 +28350,7 @@ components:
           type: boolean
           description: >-
             Whether to allow GPU, CPU and memory limits for the nodepool's
-            resources. Only allowed when quota=true.
+            resources. With quota=false, only GPU limits are allowed.
           example: false
           default: true
           nullable: true
@@ -28945,7 +28638,7 @@ components:
           type: boolean
           description: >-
             Whether to allow GPU, CPU and memory limits for the nodepool's
-            resources. Only allowed when quota=true.
+            resources. With quota=false, only GPU limits are allowed.
           example: false
           default: true
     NodepoolGPUNetworkAccelerationDetection:
@@ -29504,6 +29197,19 @@ components:
           $ref: '#/components/schemas/SchedulingCapabilities'
         gpuTypes:
           $ref: '#/components/schemas/NodepoolGpuTypes'
+    NodeSummary:
+      type: object
+      required:
+        - name
+        - nodePoolId
+      properties:
+        name:
+          type: string
+          description: The name of the node.
+          example: worker-07
+        nodePoolId:
+          $ref: '#/components/schemas/NodepoolId'
+      x-schema-name: NodeSummary
     NetworkTopologyLabelValuesOptional:
       type: array
       items:
@@ -32901,7 +32607,7 @@ components:
           type: boolean
         limits:
           type: boolean
-          description: Whether GPU limits apply. Only allowed when quota is true.
+          description: Whether GPU limits apply.
     FairShareSimulationNodePool:
       type: object
       description: 'The node pool to simulate, saved or not.'
@@ -39083,1533 +38789,6 @@ components:
       type: array
       items:
         $ref: '#/components/schemas/WorkloadStatusUpdate'
-    Namespace:
-      description: Namespace of the project in which the workload should be created.
-      type: string
-      minLength: 1
-    DistMaster:
-      description: |
-        Parameters which apply to the master in a distributed training.
-      nullable: true
-      type: object
-      properties:
-        assets:
-          $ref: '#/components/schemas/AssetsIds'
-        specificEnv:
-          $ref: '#/components/schemas/SpecificRunParams'
-    Distributed:
-      description: |
-        Parameters which apply to distributed training.
-      allOf:
-        - properties:
-            numWorkers:
-              type: integer
-            noMaster:
-              type: boolean
-              nullable: true
-            distFramework:
-              $ref: '#/components/schemas/DistributedFramework'
-            master:
-              $ref: '#/components/schemas/DistMaster'
-      nullable: true
-      type: object
-    WorkloadCreationRequest:
-      description: >-
-        Request to create a workload from a set of assets and an optional set of
-        specific env parameters.
-      required:
-        - name
-        - clusterId
-        - projectId
-        - namespace
-        - assets
-      properties:
-        name:
-          description: The name of the workload.
-          type: string
-          minLength: 1
-        clusterId:
-          $ref: '#/components/schemas/ClusterId'
-        projectId:
-          $ref: '#/components/schemas/ProjectIdAsNumber'
-        namespace:
-          $ref: '#/components/schemas/Namespace'
-        assets:
-          $ref: '#/components/schemas/AssetsIds'
-        specificEnv:
-          $ref: '#/components/schemas/SpecificRunParams'
-        distributed:
-          $ref: '#/components/schemas/Distributed'
-    ComplianceIssuesV2:
-      properties:
-        complianceIssues:
-          type: array
-          items:
-            type: object
-            required:
-              - details
-              - field
-            properties:
-              field:
-                type: string
-                example: compute.gpuDevicesRequest
-              details:
-                type: string
-                example: value must be no less than 3
-              rule:
-                $ref: '#/components/schemas/PolicyRuleEnum'
-      nullable: true
-      type: object
-    SubmissionErrorV2:
-      allOf:
-        - $ref: '#/components/schemas/Error'
-        - $ref: '#/components/schemas/ComplianceIssuesV2'
-    DepartmentId:
-      description: The id of the department.
-      type: string
-      minLength: 1
-      example: 2
-      pattern: .*
-    WorkloadDesiredPhase:
-      description: The desired phase of the workload.
-      type: string
-      enum:
-        - Running
-        - Stopped
-        - Deleted
-    Phase:
-      type: string
-      enum:
-        - Creating
-        - Initializing
-        - Resuming
-        - Pending
-        - Deleting
-        - Running
-        - Updating
-        - Stopped
-        - Stopping
-        - Degraded
-        - Failed
-        - Completed
-        - Terminating
-        - Unknown
-    WorkloadMeta:
-      required:
-        - name
-        - requestedName
-        - workloadId
-        - projectId
-        - clusterId
-        - createdBy
-        - createdAt
-        - desiredPhase
-      properties:
-        name:
-          $ref: '#/components/schemas/WorkloadName'
-        requestedName:
-          description: >-
-            The name as was requested for the workload. If useGivenNameAsPrefix,
-            in the creation request, is false, name and requestedName should be
-            identical. Otherwise, name should be composed of requestedName
-            followed by a suffix of random characters.
-          type: string
-        workloadId:
-          $ref: '#/components/schemas/WorkloadId'
-        projectId:
-          $ref: '#/components/schemas/ProjectId'
-        departmentId:
-          $ref: '#/components/schemas/DepartmentId'
-        clusterId:
-          $ref: '#/components/schemas/ClusterId'
-        createdBy:
-          description: The user who created the workload
-          type: string
-          example: test@lab.com
-        createdAt:
-          description: The creation time of the workload.
-          type: string
-          format: date-time
-          example: '2022-01-01T03:49:52.531Z'
-        deletedAt:
-          description: The deletion time of the workload.
-          type: string
-          nullable: true
-          format: date-time
-          example: '2022-01-01T03:49:52.531Z'
-        desiredPhase:
-          $ref: '#/components/schemas/WorkloadDesiredPhase'
-        actualPhase:
-          $ref: '#/components/schemas/Phase'
-    WorkspaceSpecificRunParams:
-      allOf:
-        - $ref: '#/components/schemas/SpecificRunConnections'
-        - $ref: '#/components/schemas/AllowOverQuota'
-        - nullable: true
-          properties:
-            annotations:
-              $ref: '#/components/schemas/Annotations'
-            args:
-              $ref: '#/components/schemas/Args'
-            autoDeletionTimeAfterCompletionSeconds:
-              $ref: '#/components/schemas/AutoDeletionTimeAfterPreemption'
-            backoffLimit:
-              $ref: '#/components/schemas/BackoffLimit'
-            category:
-              $ref: '#/components/schemas/Category'
-            command:
-              $ref: '#/components/schemas/Command'
-            environmentVariables:
-              $ref: '#/components/schemas/EnvironmentVariablesOfAsset'
-            imagePullSecrets:
-              $ref: '#/components/schemas/ImagePullSecrets'
-            labels:
-              $ref: '#/components/schemas/Labels'
-            nodeAffinityRequired:
-              $ref: '#/components/schemas/NodeAffinityRequired'
-            nodePools:
-              $ref: '#/components/schemas/NodePools'
-            nodeType:
-              $ref: '#/components/schemas/NodeType1'
-            podAffinity:
-              $ref: '#/components/schemas/PodAffinity'
-            preemptibility:
-              $ref: '#/components/schemas/Preemptibility'
-            priorityClass:
-              $ref: '#/components/schemas/PriorityClass'
-            restartPolicy:
-              $ref: '#/components/schemas/RestartPolicy'
-            runAsGid:
-              $ref: '#/components/schemas/RunAsGid'
-            runAsUid:
-              $ref: '#/components/schemas/RunAsUid'
-            supplementalGroups:
-              $ref: '#/components/schemas/SupplementalGroups'
-            terminateAfterPreemption:
-              $ref: '#/components/schemas/TerminateAfterPreemption'
-            terminationGracePeriodSeconds:
-              $ref: '#/components/schemas/TerminationGracePeriod'
-            tolerations:
-              $ref: '#/components/schemas/Tolerations'
-          type: object
-      nullable: true
-      type: object
-    DataVolume:
-      properties:
-        id:
-          description: The unique identifier of the data volume. (mandatory)
-          type: string
-          format: uuid
-          example: 123e4567-e89b-12d3-a456-426614174000
-          nullable: true
-        mountPath:
-          description: The path where the data volume will be mounted. (mandatory)
-          type: string
-          example: /mnt/data
-          nullable: true
-          pattern: .*
-          maxLength: 4096
-      nullable: true
-      type: object
-    SecretFieldsUpdatable:
-      properties:
-        mountPath:
-          description: >-
-            Local path within the workload to which the Secret will be mapped
-            to. (mandatory)
-          type: string
-          minLength: 1
-          nullable: true
-        defaultMode:
-          $ref: '#/components/schemas/DefaultMode'
-      nullable: true
-      type: object
-    SecretFieldsNonUpdatable:
-      properties:
-        secret:
-          description: The name of the Secret resource. (mandatory)
-          type: string
-          minLength: 1
-          nullable: true
-      nullable: true
-      type: object
-    Secret:
-      allOf:
-        - $ref: '#/components/schemas/SecretFieldsUpdatable'
-        - $ref: '#/components/schemas/SecretFieldsNonUpdatable'
-    DatasourceDefaults:
-      properties:
-        hostPath:
-          $ref: '#/components/schemas/HostPath'
-        nfs:
-          $ref: '#/components/schemas/Nfs'
-        pvc:
-          $ref: '#/components/schemas/Pvc'
-        git:
-          $ref: '#/components/schemas/GitCommon'
-        s3:
-          $ref: '#/components/schemas/S3Common'
-        dataVolume:
-          $ref: '#/components/schemas/DataVolume'
-        configMapVolume:
-          $ref: '#/components/schemas/ConfigMap'
-        secretVolume:
-          $ref: '#/components/schemas/Secret'
-      nullable: true
-      type: object
-    AssetsDefaults:
-      properties:
-        datasources:
-          $ref: '#/components/schemas/DatasourceDefaults'
-      nullable: true
-      type: object
-    SpecificRunParamAttrDefaults:
-      properties:
-        tolerations:
-          $ref: '#/components/schemas/Toleration'
-      nullable: true
-      type: object
-    AttributeDefaults:
-      properties:
-        assets:
-          $ref: '#/components/schemas/AssetsDefaults'
-        specificRunParams:
-          $ref: '#/components/schemas/SpecificRunParamAttrDefaults'
-      nullable: true
-      type: object
-    ProjectIdOptional:
-      description: The id of the project.
-      type: integer
-      format: int32
-      example: 1
-      nullable: true
-    SourceOfRule:
-      description: >-
-        This field is used by the system along with effective rules, in order to
-        specify the org unit from which this effective rule has been derived. It
-        should be left empty when sending apply policy requests.
-      required:
-        - scope
-      properties:
-        scope:
-          $ref: '#/components/schemas/ScopeType'
-        projectId:
-          $ref: '#/components/schemas/ProjectIdOptional'
-        departmentId:
-          $ref: '#/components/schemas/DepartmentIdOptional'
-        clusterId:
-          $ref: '#/components/schemas/ClusterIdOptional'
-        isFallback:
-          description: source of this rule is the fallback policy
-          type: boolean
-      example:
-        scope: project
-        projectId: 3
-      nullable: true
-      type: object
-    StringRulesCommon:
-      properties:
-        sourceOfRule:
-          $ref: '#/components/schemas/SourceOfRule'
-        required:
-          description: 'Whether the field is mandatory, default to false.'
-          type: boolean
-          nullable: true
-        canEdit:
-          description: 'Whether the value of the field is editable, default to true'
-          type: boolean
-          nullable: true
-        blocked:
-          description: >-
-            Blocks the field to prevent workloads from specifying any value for
-            it.
-          type: boolean
-          nullable: true
-      example:
-        required: true
-        canEdit: false
-        blocked: false
-    StringOption:
-      description: >-
-        One of the values that the field can be assigned to, when options police
-        is applied on the field.
-      required:
-        - value
-      properties:
-        value:
-          description: The value that the field should hold
-          type: string
-          pattern: .*
-        displayed:
-          description: >-
-            Textual description of the value. to be used by user interface
-            applications.
-          type: string
-          nullable: true
-          pattern: .*
-      example:
-        value: value
-        displayed: A description of the value.
-    StringRulesOptions:
-      properties:
-        options:
-          description: Set of options that the value of the field must be chosen from.
-          type: array
-          items:
-            $ref: '#/components/schemas/StringOption'
-          nullable: true
-    StringRules:
-      allOf:
-        - $ref: '#/components/schemas/StringRulesCommon'
-        - $ref: '#/components/schemas/StringRulesOptions'
-      nullable: true
-      type: object
-    DataVolumeRules:
-      properties:
-        id:
-          $ref: '#/components/schemas/StringRules'
-        mountPath:
-          $ref: '#/components/schemas/StringRules'
-      nullable: true
-      type: object
-    ItemRules:
-      properties:
-        sourceOfRule:
-          $ref: '#/components/schemas/SourceOfRule'
-        canAdd:
-          description: Whether it is permitted to add items. Default to true.
-          type: boolean
-          nullable: true
-        locked:
-          description: >-
-            Set of keys for items that are "locked", i.e. cannot be removed or
-            deleted.
-          type: array
-          items:
-            type: string
-          example:
-            - HOME
-            - USER
-      nullable: true
-      type: object
-    DataVolumesRules:
-      properties:
-        attributes:
-          $ref: '#/components/schemas/DataVolumeRules'
-        instances:
-          $ref: '#/components/schemas/ItemRules'
-      nullable: true
-      type: object
-    BooleanRules:
-      properties:
-        sourceOfRule:
-          $ref: '#/components/schemas/SourceOfRule'
-        required:
-          description: Whether the field is mandatory. default to false.
-          type: boolean
-          nullable: true
-        canEdit:
-          description: Whether the value of the field is editable. default to true
-          type: boolean
-          nullable: true
-      nullable: true
-      type: object
-    PvcAccessModesRules:
-      description: Rules for access mode(s) for a newly created PVC.
-      properties:
-        readWriteOnce:
-          $ref: '#/components/schemas/BooleanRules'
-        readOnlyMany:
-          $ref: '#/components/schemas/BooleanRules'
-        readWriteMany:
-          $ref: '#/components/schemas/BooleanRules'
-      nullable: true
-      type: object
-    ClaimInfoRules:
-      properties:
-        size:
-          $ref: '#/components/schemas/StringRules'
-        storageClass:
-          $ref: '#/components/schemas/StringRules'
-        accessModes:
-          $ref: '#/components/schemas/PvcAccessModesRules'
-      nullable: true
-      type: object
-    PvcRules:
-      properties:
-        claimName:
-          $ref: '#/components/schemas/StringRules'
-        path:
-          $ref: '#/components/schemas/StringRules'
-        readOnly:
-          $ref: '#/components/schemas/BooleanRules'
-        claimInfo:
-          $ref: '#/components/schemas/ClaimInfoRules'
-      nullable: true
-      type: object
-    PvcsRules:
-      properties:
-        attributes:
-          $ref: '#/components/schemas/PvcRules'
-        instances:
-          $ref: '#/components/schemas/ItemRules'
-      nullable: true
-      type: object
-    HostPathMountPropagationOptions:
-      properties:
-        options:
-          type: array
-          items:
-            required:
-              - value
-            properties:
-              value:
-                $ref: '#/components/schemas/HostPathMountPropagation'
-              displayed:
-                description: Textual description of the value
-                type: string
-                nullable: true
-                pattern: .*
-          nullable: true
-    HostPathMountPropagationRules:
-      allOf:
-        - $ref: '#/components/schemas/StringRulesCommon'
-        - $ref: '#/components/schemas/HostPathMountPropagationOptions'
-      nullable: true
-      type: object
-    HostPathRules:
-      properties:
-        path:
-          $ref: '#/components/schemas/StringRules'
-        readOnly:
-          $ref: '#/components/schemas/BooleanRules'
-        mountPath:
-          $ref: '#/components/schemas/StringRules'
-        mountPropagation:
-          $ref: '#/components/schemas/HostPathMountPropagationRules'
-      nullable: true
-      type: object
-    HostPathsRules:
-      properties:
-        attributes:
-          $ref: '#/components/schemas/HostPathRules'
-        instances:
-          $ref: '#/components/schemas/ItemRules'
-      nullable: true
-      type: object
-    NfsRules:
-      properties:
-        path:
-          $ref: '#/components/schemas/StringRules'
-        readOnly:
-          $ref: '#/components/schemas/BooleanRules'
-        server:
-          $ref: '#/components/schemas/StringRules'
-        mountPath:
-          $ref: '#/components/schemas/StringRules'
-      nullable: true
-      type: object
-    NfssRules:
-      properties:
-        attributes:
-          $ref: '#/components/schemas/NfsRules'
-        instances:
-          $ref: '#/components/schemas/ItemRules'
-      nullable: true
-      type: object
-    GitRules:
-      properties:
-        repository:
-          $ref: '#/components/schemas/StringRules'
-        branch:
-          $ref: '#/components/schemas/StringRules'
-        revision:
-          $ref: '#/components/schemas/StringRules'
-        path:
-          $ref: '#/components/schemas/StringRules'
-      nullable: true
-      type: object
-    GitsRules:
-      properties:
-        attributes:
-          $ref: '#/components/schemas/GitRules'
-        instances:
-          $ref: '#/components/schemas/ItemRules'
-      nullable: true
-      type: object
-    ConfigMapRules:
-      properties:
-        configMap:
-          $ref: '#/components/schemas/StringRules'
-        mountPath:
-          $ref: '#/components/schemas/StringRules'
-        subPath:
-          $ref: '#/components/schemas/StringRules'
-        defaultMode:
-          $ref: '#/components/schemas/StringRules'
-      nullable: true
-      type: object
-    ConfigMapsRules:
-      properties:
-        attributes:
-          $ref: '#/components/schemas/ConfigMapRules'
-        instances:
-          $ref: '#/components/schemas/ItemRules'
-      nullable: true
-      type: object
-    SecretRules:
-      properties:
-        secret:
-          $ref: '#/components/schemas/StringRules'
-        mountPath:
-          $ref: '#/components/schemas/StringRules'
-        defaultMode:
-          $ref: '#/components/schemas/StringRules'
-      nullable: true
-      type: object
-    SecretsRules:
-      properties:
-        attributes:
-          $ref: '#/components/schemas/SecretRules'
-        instances:
-          $ref: '#/components/schemas/ItemRules'
-      nullable: true
-      type: object
-    EmptyDirRules:
-      properties:
-        path:
-          $ref: '#/components/schemas/StringRules'
-        medium:
-          $ref: '#/components/schemas/StringRules'
-        sizeLimit:
-          $ref: '#/components/schemas/StringRules'
-      nullable: true
-      type: object
-    EmptyDirsRules:
-      properties:
-        attributes:
-          $ref: '#/components/schemas/EmptyDirRules'
-        instances:
-          $ref: '#/components/schemas/ItemRules'
-      nullable: true
-      type: object
-    S3Rules:
-      properties:
-        bucket:
-          $ref: '#/components/schemas/StringRules'
-        path:
-          $ref: '#/components/schemas/StringRules'
-        url:
-          $ref: '#/components/schemas/StringRules'
-      nullable: true
-      type: object
-    S3sRules:
-      properties:
-        attributes:
-          $ref: '#/components/schemas/S3Rules'
-        instances:
-          $ref: '#/components/schemas/ItemRules'
-      nullable: true
-      type: object
-    AssetsRules:
-      properties:
-        datasources:
-          properties:
-            dataVolume:
-              $ref: '#/components/schemas/DataVolumesRules'
-            pvc:
-              $ref: '#/components/schemas/PvcsRules'
-            hostPath:
-              $ref: '#/components/schemas/HostPathsRules'
-            nfs:
-              $ref: '#/components/schemas/NfssRules'
-            git:
-              $ref: '#/components/schemas/GitsRules'
-            configMapVolume:
-              $ref: '#/components/schemas/ConfigMapsRules'
-            secretVolume:
-              $ref: '#/components/schemas/SecretsRules'
-            emptyDirVolume:
-              $ref: '#/components/schemas/EmptyDirsRules'
-            s3:
-              $ref: '#/components/schemas/S3sRules'
-          nullable: true
-          type: object
-      nullable: true
-      type: object
-    InstancesRules:
-      properties:
-        instances:
-          $ref: '#/components/schemas/ItemRules'
-      nullable: true
-      type: object
-    DefaultFromRule:
-      properties:
-        field:
-          description: >-
-            The default of this field is taken from another field, with optional
-            factor. The specified field must belong to the same workload section
-            (compute, security, etc). For itemized field, the value of the field
-            will be taken from the same instance.
-          type: string
-          nullable: true
-          pattern: .*
-        factor:
-          description: >-
-            Multiple the value of the fromField by this factor to get the value
-            for this field For example, if factor is 2 and defaultFrom field has
-            value of 8, the calculated default will be determined to be 16.
-          type: number
-          format: double
-          nullable: true
-          default: 1
-      nullable: true
-      type: object
-    IntegerRules:
-      properties:
-        sourceOfRule:
-          $ref: '#/components/schemas/SourceOfRule'
-        required:
-          description: Whether the field is mandatory. default to false.
-          type: boolean
-          nullable: true
-        canEdit:
-          description: Whether the value of the field is editable. default to true
-          type: boolean
-          nullable: true
-        min:
-          description: The minimum value that the field can be assigned to.
-          type: integer
-          format: int32
-          nullable: true
-        max:
-          description: The maximum value that the field can be assigned to.
-          type: integer
-          format: int32
-          nullable: true
-        step:
-          description: >-
-            The minimal difference between two values the field can be assigned
-            to. For example, min=2, max=10, step=2 implies that the values the
-            field can hold are 2, 4, 6, 8 and 10.
-          type: integer
-          format: int32
-          nullable: true
-        defaultFrom:
-          $ref: '#/components/schemas/DefaultFromRule'
-      nullable: true
-      type: object
-    ImagePullSecretsRulesAttributes:
-      description: Rules for the attributes of imagePullSecrets
-      properties:
-        name:
-          $ref: '#/components/schemas/StringRules'
-        userCredentials:
-          $ref: '#/components/schemas/BooleanRules'
-      nullable: true
-      type: object
-    ImagePullSecretsRules:
-      properties:
-        attributes:
-          $ref: '#/components/schemas/ImagePullSecretsRulesAttributes'
-        instances:
-          $ref: '#/components/schemas/ItemRules'
-      nullable: true
-      type: object
-    ArbitraryRules:
-      properties:
-        sourceOfRule:
-          $ref: '#/components/schemas/SourceOfRule'
-        required:
-          description: Whether this arbitrary object is mandatory. default to false.
-          type: boolean
-          nullable: true
-        canEdit:
-          description: >-
-            Whether the value of the field, as a whole, is editable. default to
-            false.
-          type: boolean
-          nullable: true
-      nullable: true
-      type: object
-    ArrayRules:
-      properties:
-        sourceOfRule:
-          $ref: '#/components/schemas/SourceOfRule'
-        required:
-          description: >-
-            Whether this array is mandatory. Mandatory array must include at
-            least one item. default to false.
-          type: boolean
-          nullable: true
-        options:
-          description: >-
-            Set of options that the value of each item of the array must be
-            chosen from.
-          type: array
-          items:
-            $ref: '#/components/schemas/StringOption'
-        canEdit:
-          description: >-
-            Whether the value of the array, as a whole, is editable. default to
-            false.
-          type: boolean
-          nullable: true
-      nullable: true
-      type: object
-    PodAffinityTypeOptions:
-      properties:
-        options:
-          type: array
-          items:
-            required:
-              - value
-            properties:
-              value:
-                $ref: '#/components/schemas/PodAffinityType'
-              displayed:
-                description: Textual description of the value
-                type: string
-                nullable: true
-                pattern: .*
-          nullable: true
-      type: object
-    PodAffinityTypeRules:
-      allOf:
-        - $ref: '#/components/schemas/StringRulesCommon'
-        - $ref: '#/components/schemas/PodAffinityTypeOptions'
-      nullable: true
-      type: object
-    PodAffinityRules:
-      properties:
-        type:
-          $ref: '#/components/schemas/PodAffinityTypeRules'
-        key:
-          $ref: '#/components/schemas/StringRules'
-      nullable: true
-      type: object
-    PreemptibilityOptions:
-      properties:
-        options:
-          description: >-
-            Limit the permitted values for preemptibility to a given set of
-            values.
-          type: array
-          items:
-            required:
-              - value
-            properties:
-              value:
-                $ref: '#/components/schemas/Preemptibility'
-              displayed:
-                description: Textual description of the value
-                type: string
-                nullable: true
-                pattern: .*
-          nullable: true
-      nullable: true
-      type: object
-    PreemptibilityRules:
-      allOf:
-        - $ref: '#/components/schemas/StringRulesCommon'
-        - $ref: '#/components/schemas/PreemptibilityOptions'
-      nullable: true
-      type: object
-    RestartPolicyOptions:
-      properties:
-        options:
-          description: >-
-            Limit the permitted values for restartPolicy to a given set of
-            values.
-          type: array
-          items:
-            required:
-              - value
-            properties:
-              value:
-                $ref: '#/components/schemas/RestartPolicy'
-              displayed:
-                description: Textual description of the value
-                type: string
-                nullable: true
-                pattern: .*
-          nullable: true
-      nullable: true
-      type: object
-    RestartPolicyRule:
-      allOf:
-        - $ref: '#/components/schemas/StringRulesCommon'
-        - $ref: '#/components/schemas/RestartPolicyOptions'
-      nullable: true
-      type: object
-    IntegerRulesOptional:
-      properties:
-        sourceOfRule:
-          $ref: '#/components/schemas/SourceOfRule'
-        canEdit:
-          description: Whether the value of the field is editable. default to true
-          type: boolean
-          nullable: true
-        min:
-          description: The minimum value that the field can be assigned to.
-          type: integer
-          format: int32
-          nullable: true
-        max:
-          description: The maximum value that the field can be assigned to.
-          type: integer
-          format: int32
-          nullable: true
-        step:
-          description: >-
-            The minimal difference between two values the field can be assigned
-            to. For example, min=2, max=10, step=2 implies that the values the
-            field can hold are 2, 4, 6, 8 and 10.
-          type: integer
-          format: int32
-          nullable: true
-        defaultFrom:
-          $ref: '#/components/schemas/DefaultFromRule'
-      nullable: true
-      type: object
-    TolerationOperatorOptions:
-      properties:
-        options:
-          description: >-
-            Limit the permitted values for imagePullPolicy to a given set of
-            values.
-          type: array
-          items:
-            required:
-              - value
-            properties:
-              value:
-                $ref: '#/components/schemas/TolerationOperator'
-              displayed:
-                description: Textual description of the value
-                type: string
-                nullable: true
-                pattern: .*
-          nullable: true
-      nullable: true
-      type: object
-    TolerationOperatorRules:
-      allOf:
-        - $ref: '#/components/schemas/StringRulesCommon'
-        - $ref: '#/components/schemas/TolerationOperatorOptions'
-      nullable: true
-      type: object
-    TolerationEffectOptions:
-      properties:
-        options:
-          description: >-
-            Limit the permitted values for imagePullPolicy to a given set of
-            values.
-          type: array
-          items:
-            required:
-              - value
-            properties:
-              value:
-                $ref: '#/components/schemas/TolerationEffect'
-              displayed:
-                description: Textual description of the value
-                type: string
-                nullable: true
-                pattern: .*
-          nullable: true
-      nullable: true
-      type: object
-    TolerationEffectRules:
-      allOf:
-        - $ref: '#/components/schemas/StringRulesCommon'
-        - $ref: '#/components/schemas/TolerationEffectOptions'
-      nullable: true
-      type: object
-    TolerationRules:
-      description: Toleration details.
-      properties:
-        operator:
-          $ref: '#/components/schemas/TolerationOperatorRules'
-        key:
-          $ref: '#/components/schemas/StringRules'
-        value:
-          $ref: '#/components/schemas/StringRules'
-        effect:
-          $ref: '#/components/schemas/TolerationEffectRules'
-        seconds:
-          $ref: '#/components/schemas/IntegerRules'
-        exclude:
-          $ref: '#/components/schemas/BooleanRules'
-      nullable: true
-      type: object
-    TolerationsRules:
-      properties:
-        attributes:
-          $ref: '#/components/schemas/TolerationRules'
-        instances:
-          $ref: '#/components/schemas/ItemRules'
-      nullable: true
-      type: object
-    NumberRules:
-      properties:
-        sourceOfRule:
-          $ref: '#/components/schemas/SourceOfRule'
-        required:
-          description: Whether the field is mandatory. default to false.
-          type: boolean
-          nullable: true
-        canEdit:
-          description: Whether the value of the field is editable. default to true
-          type: boolean
-          nullable: true
-        min:
-          description: The minimum value that the field can be assigned to.
-          type: number
-          nullable: true
-        max:
-          description: The maximum value that the field can be assigned to.
-          type: number
-          nullable: true
-        step:
-          description: >-
-            The minimal difference between two values the field can be assigned
-            to. For example, min=2, max=3, step=0.25 implies that the values the
-            field can hold are 2, 2.25, 2.5 and 3.
-          type: number
-          nullable: true
-        defaultFrom:
-          $ref: '#/components/schemas/DefaultFromRule'
-      nullable: true
-      type: object
-    AutoScalingMetricOptions:
-      properties:
-        options:
-          type: array
-          items:
-            required:
-              - value
-            properties:
-              value:
-                $ref: '#/components/schemas/AutoScalingMetric'
-              displayed:
-                description: Textual description of the value
-                type: string
-                nullable: true
-                pattern: .*
-          nullable: true
-      nullable: true
-      type: object
-    AutoScalingMetricRules:
-      allOf:
-        - $ref: '#/components/schemas/StringRulesCommon'
-        - $ref: '#/components/schemas/AutoScalingMetricOptions'
-      nullable: true
-      type: object
-    AutoScalingRules:
-      properties:
-        metricThresholdPercentage:
-          $ref: '#/components/schemas/NumberRules'
-        minReplicas:
-          $ref: '#/components/schemas/IntegerRules'
-        maxReplicas:
-          $ref: '#/components/schemas/IntegerRules'
-        initialReplicas:
-          $ref: '#/components/schemas/IntegerRules'
-        activationReplicas:
-          $ref: '#/components/schemas/IntegerRules'
-        metric:
-          $ref: '#/components/schemas/AutoScalingMetricRules'
-        metricThreshold:
-          $ref: '#/components/schemas/IntegerRules'
-        concurrencyHardLimit:
-          $ref: '#/components/schemas/IntegerRules'
-        scaleToZeroRetentionSeconds:
-          $ref: '#/components/schemas/IntegerRules'
-        scaleDownDelaySeconds:
-          $ref: '#/components/schemas/IntegerRules'
-        initializationTimeoutSeconds:
-          allOf:
-            - $ref: '#/components/schemas/IntegerRules'
-          deprecated: true
-      nullable: true
-      type: object
-    ServingConfigurationRules:
-      properties:
-        initializationTimeoutSeconds:
-          $ref: '#/components/schemas/IntegerRules'
-        requestTimeoutSeconds:
-          $ref: '#/components/schemas/IntegerRules'
-      nullable: true
-      type: object
-    InferenceFieldsRules:
-      properties:
-        autoscaling:
-          $ref: '#/components/schemas/AutoScalingRules'
-        servingConfiguration:
-          $ref: '#/components/schemas/ServingConfigurationRules'
-      nullable: true
-      type: object
-    SpecificRunParamsRules:
-      allOf:
-        - nullable: true
-          properties:
-            annotations:
-              $ref: '#/components/schemas/InstancesRules'
-            args:
-              $ref: '#/components/schemas/StringRules'
-            autoDeletionTimeAfterCompletionSeconds:
-              $ref: '#/components/schemas/IntegerRules'
-            backoffLimit:
-              $ref: '#/components/schemas/IntegerRules'
-            category:
-              $ref: '#/components/schemas/StringRules'
-            command:
-              $ref: '#/components/schemas/StringRules'
-            completions:
-              $ref: '#/components/schemas/IntegerRules'
-            environmentVariables:
-              $ref: '#/components/schemas/InstancesRules'
-            imagePullSecrets:
-              $ref: '#/components/schemas/ImagePullSecretsRules'
-            labels:
-              $ref: '#/components/schemas/InstancesRules'
-            nodeAffinityRequired:
-              $ref: '#/components/schemas/ArbitraryRules'
-            nodePools:
-              $ref: '#/components/schemas/ArrayRules'
-            nodeType:
-              $ref: '#/components/schemas/StringRules'
-            parallelism:
-              $ref: '#/components/schemas/IntegerRules'
-            podAffinity:
-              $ref: '#/components/schemas/PodAffinityRules'
-            preemptibility:
-              $ref: '#/components/schemas/PreemptibilityRules'
-            priorityClass:
-              $ref: '#/components/schemas/StringRules'
-            restartPolicy:
-              $ref: '#/components/schemas/RestartPolicyRule'
-            runAsGid:
-              $ref: '#/components/schemas/IntegerRulesOptional'
-            runAsUid:
-              $ref: '#/components/schemas/IntegerRulesOptional'
-            supplementalGroups:
-              $ref: '#/components/schemas/StringRules'
-            terminateAfterPreemption:
-              $ref: '#/components/schemas/BooleanRules'
-            terminationGracePeriodSeconds:
-              $ref: '#/components/schemas/IntegerRules'
-            tolerations:
-              $ref: '#/components/schemas/TolerationsRules'
-          type: object
-        - $ref: '#/components/schemas/InferenceFieldsRules'
-      description: Rules which apply to specific workload.
-      nullable: true
-      type: object
-    Rules:
-      properties:
-        assets:
-          $ref: '#/components/schemas/AssetsRules'
-        specificRunParams:
-          $ref: '#/components/schemas/SpecificRunParamsRules'
-      nullable: true
-      type: object
-    PolicyInfo:
-      x-internal: true
-      allOf:
-        - type: object
-          nullable: true
-          properties:
-            attributeDefaults:
-              $ref: '#/components/schemas/AttributeDefaults'
-        - type: object
-          nullable: true
-          properties:
-            rules:
-              $ref: '#/components/schemas/Rules'
-      nullable: true
-      type: object
-    WorkspaceV2:
-      description: information about a workspace created based on assets.
-      required:
-        - meta
-        - assets
-      properties:
-        meta:
-          $ref: '#/components/schemas/WorkloadMeta'
-        assets:
-          $ref: '#/components/schemas/AssetsRef'
-        specificRunParams:
-          $ref: '#/components/schemas/WorkspaceSpecificRunParams'
-        policyInfo:
-          $ref: '#/components/schemas/PolicyInfo'
-    WorkloadCreationMeta:
-      required:
-        - name
-        - projectId
-        - clusterId
-      properties:
-        name:
-          $ref: '#/components/schemas/WorkloadName'
-        useGivenNameAsPrefix:
-          description: >-
-            When true, the requested name will be treated as a prefix. The final
-            name of the workload will be composed of the name followed by a
-            random set of characters.
-          type: boolean
-          example: true
-          default: false
-        projectId:
-          $ref: '#/components/schemas/ProjectId'
-        clusterId:
-          $ref: '#/components/schemas/ClusterId'
-    WorkspaceCreationRequestV2:
-      description: >-
-        Request to submit a workspace from a set of assets and an optional set
-        of specific run parameters.
-      required:
-        - meta
-        - assets
-      properties:
-        meta:
-          $ref: '#/components/schemas/WorkloadCreationMeta'
-        assets:
-          $ref: '#/components/schemas/AssetsIds'
-        specificRunParams:
-          $ref: '#/components/schemas/WorkspaceSpecificRunParams'
-    TrainingSpecificRunParams:
-      allOf:
-        - $ref: '#/components/schemas/SpecificRunConnections'
-        - $ref: '#/components/schemas/AllowOverQuota'
-        - nullable: true
-          properties:
-            annotations:
-              $ref: '#/components/schemas/Annotations'
-            args:
-              $ref: '#/components/schemas/Args'
-            autoDeletionTimeAfterCompletionSeconds:
-              $ref: '#/components/schemas/AutoDeletionTimeAfterPreemption'
-            backoffLimit:
-              $ref: '#/components/schemas/BackoffLimit'
-            category:
-              $ref: '#/components/schemas/Category'
-            command:
-              $ref: '#/components/schemas/Command'
-            completions:
-              $ref: '#/components/schemas/Completions'
-            environmentVariables:
-              $ref: '#/components/schemas/EnvironmentVariablesOfAsset'
-            imagePullSecrets:
-              $ref: '#/components/schemas/ImagePullSecrets'
-            labels:
-              $ref: '#/components/schemas/Labels'
-            nodeAffinityRequired:
-              $ref: '#/components/schemas/NodeAffinityRequired'
-            nodePools:
-              $ref: '#/components/schemas/NodePools'
-            nodeType:
-              $ref: '#/components/schemas/NodeType1'
-            parallelism:
-              $ref: '#/components/schemas/Parallelism'
-            podAffinity:
-              $ref: '#/components/schemas/PodAffinity'
-            preemptibility:
-              $ref: '#/components/schemas/Preemptibility'
-            priorityClass:
-              $ref: '#/components/schemas/PriorityClass'
-            restartPolicy:
-              $ref: '#/components/schemas/RestartPolicy'
-            runAsGid:
-              $ref: '#/components/schemas/RunAsGid'
-            runAsUid:
-              $ref: '#/components/schemas/RunAsUid'
-            supplementalGroups:
-              $ref: '#/components/schemas/SupplementalGroups'
-            terminateAfterPreemption:
-              $ref: '#/components/schemas/TerminateAfterPreemption'
-            terminationGracePeriodSeconds:
-              $ref: '#/components/schemas/TerminationGracePeriod'
-            tolerations:
-              $ref: '#/components/schemas/Tolerations'
-          type: object
-      nullable: true
-      type: object
-    DistributedNumWorkers:
-      description: number of worker replicas to process the workload.
-      type: integer
-      minimum: 1
-      example: 3
-    DistributedMasterData:
-      properties:
-        sameAsWorker:
-          description: >-
-            if true, indicates that the master should be identical to the
-            worker. In this case assets and specificRunParams should not be
-            provided.
-          type: boolean
-          example: true
-        assets:
-          $ref: '#/components/schemas/AssetsRefOptional'
-        specificRunParams:
-          $ref: '#/components/schemas/TrainingSpecificRunParams'
-        policyInfo:
-          $ref: '#/components/schemas/PolicyInfo'
-      nullable: true
-      type: object
-    DistributedData:
-      required:
-        - numWorkers
-        - distFramework
-      properties:
-        numWorkers:
-          $ref: '#/components/schemas/DistributedNumWorkers'
-        framework:
-          $ref: '#/components/schemas/DistributedFramework'
-        master:
-          $ref: '#/components/schemas/DistributedMasterData'
-      nullable: true
-      type: object
-    TrainingV2:
-      description: information about a training created based on assets.
-      required:
-        - meta
-        - assets
-      properties:
-        meta:
-          $ref: '#/components/schemas/WorkloadMeta'
-        assets:
-          $ref: '#/components/schemas/AssetsRef'
-        specificRunParams:
-          $ref: '#/components/schemas/TrainingSpecificRunParams'
-        policyInfo:
-          $ref: '#/components/schemas/PolicyInfo'
-        distributed:
-          $ref: '#/components/schemas/DistributedData'
-    OptionalAssetIds:
-      allOf:
-        - $ref: '#/components/schemas/AssetsIds'
-      nullable: true
-      type: object
-    DistributedMaster:
-      properties:
-        sameAsWorker:
-          description: >-
-            if true, indicates that the master should be identical to the
-            worker. In this case assets and specificRunParams should not be
-            provided.
-          type: boolean
-          example: true
-        assets:
-          $ref: '#/components/schemas/OptionalAssetIds'
-        specificRunParams:
-          $ref: '#/components/schemas/TrainingSpecificRunParams'
-      nullable: true
-      type: object
-    DistributedParams:
-      required:
-        - numWorkers
-        - distFramework
-      properties:
-        numWorkers:
-          $ref: '#/components/schemas/DistributedNumWorkers'
-        framework:
-          $ref: '#/components/schemas/DistributedFramework'
-        master:
-          $ref: '#/components/schemas/DistributedMaster'
-      nullable: true
-      type: object
-    TrainingCreationRequestV2:
-      description: >-
-        Request to submit a training from a set of assets and an optional set of
-        specific run parameters.
-      properties:
-        meta:
-          $ref: '#/components/schemas/WorkloadCreationMeta'
-        assets:
-          $ref: '#/components/schemas/AssetsIds'
-        specificRunParams:
-          $ref: '#/components/schemas/TrainingSpecificRunParams'
-        distributed:
-          $ref: '#/components/schemas/DistributedParams'
-    InferenceWorkload:
-      description: >-
-        An inference workload ready for submission at the cluster. Further
-        details at
-        https://github.com/dsx-ai-factory/run-ai/runai-cluster/tree/master/workload-controller/config/crd"
-      type: object
-    Inference:
-      required:
-        - meta
-        - spec
-      properties:
-        meta:
-          $ref: '#/components/schemas/WorkloadMetaV1'
-        spec:
-          $ref: '#/components/schemas/SpecificRunInfoFields'
-        workload:
-          $ref: '#/components/schemas/InferenceWorkload'
-        job:
-          $ref: '#/components/schemas/DisplayedJob'
-    InferenceSpecificRunParams:
-      allOf:
-        - $ref: '#/components/schemas/SpecificRunConnections'
-        - $ref: '#/components/schemas/SpecificRunAutoScaling'
-        - $ref: '#/components/schemas/SpecificRunServingPortAccess'
-        - nullable: true
-          properties:
-            annotations:
-              $ref: '#/components/schemas/Annotations'
-            args:
-              $ref: '#/components/schemas/Args'
-            autoDeletionTimeAfterCompletionSeconds:
-              $ref: '#/components/schemas/AutoDeletionTimeAfterPreemption'
-            backoffLimit:
-              $ref: '#/components/schemas/BackoffLimit'
-            category:
-              $ref: '#/components/schemas/Category'
-            command:
-              $ref: '#/components/schemas/Command'
-            environmentVariables:
-              $ref: '#/components/schemas/EnvironmentVariablesOfAsset'
-            imagePullSecrets:
-              $ref: '#/components/schemas/ImagePullSecrets'
-            labels:
-              $ref: '#/components/schemas/Labels'
-            nodeAffinityRequired:
-              $ref: '#/components/schemas/NodeAffinityRequired'
-            nodePools:
-              $ref: '#/components/schemas/NodePools'
-            nodeType:
-              $ref: '#/components/schemas/NodeType1'
-            podAffinity:
-              $ref: '#/components/schemas/PodAffinity'
-            preemptibility:
-              $ref: '#/components/schemas/Preemptibility'
-            priorityClass:
-              $ref: '#/components/schemas/PriorityClass'
-            restartPolicy:
-              $ref: '#/components/schemas/RestartPolicy'
-            runAsGid:
-              $ref: '#/components/schemas/RunAsGid'
-            runAsUid:
-              $ref: '#/components/schemas/RunAsUid'
-            supplementalGroups:
-              $ref: '#/components/schemas/SupplementalGroups'
-            terminateAfterPreemption:
-              $ref: '#/components/schemas/TerminateAfterPreemption'
-            terminationGracePeriodSeconds:
-              $ref: '#/components/schemas/TerminationGracePeriod'
-            tolerations:
-              $ref: '#/components/schemas/Tolerations'
-          type: object
-      nullable: true
-      type: object
-    InferenceCreationRequestV2:
-      description: >-
-        Request to submit an inference from a set of assets and an optional set
-        of specific env parameters.
-      required:
-        - meta
-        - assets
-      properties:
-        meta:
-          $ref: '#/components/schemas/WorkloadCreationMeta'
-        assets:
-          $ref: '#/components/schemas/AssetsIds'
-        specificRunParams:
-          $ref: '#/components/schemas/InferenceSpecificRunParams'
-    InferenceV2:
-      description: information about an inference created based on assets.
-      required:
-        - meta
-        - assets
-      properties:
-        meta:
-          $ref: '#/components/schemas/WorkloadMeta'
-        assets:
-          $ref: '#/components/schemas/AssetsRef'
-        specificRunParams:
-          $ref: '#/components/schemas/InferenceSpecificRunParams'
-        policyInfo:
-          $ref: '#/components/schemas/PolicyInfo'
-    ModelInferenceCreationRequest:
-      required:
-        - name
-        - clusterId
-        - projectId
-        - namespace
-        - modelId
-      properties:
-        name:
-          description: The name of the workload.
-          type: string
-          minLength: 1
-        clusterId:
-          $ref: '#/components/schemas/ClusterId'
-        projectId:
-          $ref: '#/components/schemas/ProjectIdAsNumber'
-        namespace:
-          $ref: '#/components/schemas/Namespace'
-        assets:
-          required:
-            - compute
-          properties:
-            compute:
-              $ref: '#/components/schemas/AssetId'
-        modelId:
-          description: The id of the model.
-          type: string
-          format: uuid
-          minLength: 1
-        specificEnv:
-          $ref: '#/components/schemas/SpecificRunParams'
-    ModelInference:
-      required:
-        - meta
-        - spec
-      properties:
-        meta:
-          $ref: '#/components/schemas/WorkloadMetaV1'
-        spec:
-          $ref: '#/components/schemas/SpecificRunInfoFields'
-        workload:
-          $ref: '#/components/schemas/InferenceWorkload'
-        job:
-          $ref: '#/components/schemas/DisplayedJob'
-    ModelInferenceCreationRequestV2:
-      description: >-
-        Request to submit a model-inference from a set of assets and an optional
-        set of specific run parameters.
-      required:
-        - meta
-        - assets
-      properties:
-        meta:
-          $ref: '#/components/schemas/WorkloadCreationMeta'
-        assets:
-          required:
-            - model
-            - compute
-          properties:
-            model:
-              $ref: '#/components/schemas/AssetId'
-            compute:
-              $ref: '#/components/schemas/AssetId'
-        specificRunParams:
-          $ref: '#/components/schemas/InferenceSpecificRunParams'
-    ModelInferenceV2:
-      description: information about a model-inference created based on assets.
-      required:
-        - meta
-        - assets
-      properties:
-        meta:
-          $ref: '#/components/schemas/WorkloadMeta'
-        assets:
-          $ref: '#/components/schemas/AssetsRef'
-        specificRunParams:
-          $ref: '#/components/schemas/InferenceSpecificRunParams'
     AssetCountResponse:
       required:
         - result
@@ -40762,6 +38941,30 @@ components:
         language:
           description: is the model a language model
           type: boolean
+    ComplianceIssuesV2:
+      properties:
+        complianceIssues:
+          type: array
+          items:
+            type: object
+            required:
+              - details
+              - field
+            properties:
+              field:
+                type: string
+                example: compute.gpuDevicesRequest
+              details:
+                type: string
+                example: value must be no less than 3
+              rule:
+                $ref: '#/components/schemas/PolicyRuleEnum'
+      nullable: true
+      type: object
+    SubmissionErrorV2:
+      allOf:
+        - $ref: '#/components/schemas/Error'
+        - $ref: '#/components/schemas/ComplianceIssuesV2'
     WorkloadType:
       description: the type of workload
       type: string
@@ -40794,6 +38997,27 @@ components:
           $ref: '#/components/schemas/WorkloadType'
         masterSameAsWorker:
           type: boolean
+    AcceleratorSelection:
+      description: >-
+        Accelerator resource and optional device model label key for workload
+        placement.
+      type: object
+      nullable: true
+      properties:
+        resourceName:
+          description: Kubernetes extended resource name. Defaults to nvidia.com/gpu.
+          type: string
+          nullable: true
+          example: nvidia.com/gpu
+        deviceLabelKey:
+          description: >-
+            Node label key for gpuType. Defaults to nvidia.com/gpu.product for
+            nvidia.com/gpu. Required when selecting a model for a custom
+            resource. The 63-character limit includes the prefix and slash.
+          type: string
+          nullable: true
+          maxLength: 63
+          example: nvidia.com/gpu.product
     EnvironmentVariableSecret:
       description: Details of the secret and key use to populate the environment variable
       properties:
@@ -40893,6 +39117,15 @@ components:
         $ref: '#/components/schemas/EnvironmentVariable'
       maxItems: 1000
       nullable: true
+    GpuType:
+      description: >-
+        Exact device model label value required on the workload's nodes. Only
+        the lowercase value any clears the model restriction.
+      type: string
+      nullable: true
+      minLength: 1
+      maxLength: 63
+      example: NVIDIA-H100-80GB-HBM3
     Privileged:
       description: >-
         Allow the container running the workload to operate in privileged mode,
@@ -41033,6 +39266,32 @@ components:
         $ref: '#/components/schemas/PvcInstance'
       maxItems: 1000
       nullable: true
+    SecretFieldsUpdatable:
+      properties:
+        mountPath:
+          description: >-
+            Local path within the workload to which the Secret will be mapped
+            to. (mandatory)
+          type: string
+          minLength: 1
+          nullable: true
+        defaultMode:
+          $ref: '#/components/schemas/DefaultMode'
+      nullable: true
+      type: object
+    SecretFieldsNonUpdatable:
+      properties:
+        secret:
+          description: The name of the Secret resource. (mandatory)
+          type: string
+          minLength: 1
+          nullable: true
+      nullable: true
+      type: object
+    Secret:
+      allOf:
+        - $ref: '#/components/schemas/SecretFieldsUpdatable'
+        - $ref: '#/components/schemas/SecretFieldsNonUpdatable'
     SecretInstance:
       allOf:
         - $ref: '#/components/schemas/StorageInstanceName'
@@ -41048,6 +39307,8 @@ components:
       nullable: true
     DistributedInferenceLeaderWorkerSpec:
       properties:
+        accelerator:
+          $ref: '#/components/schemas/AcceleratorSelection'
         annotations:
           $ref: '#/components/schemas/Annotations'
         args:
@@ -41092,6 +39353,8 @@ components:
           $ref: '#/components/schemas/CreateHomeDir'
         environmentVariables:
           $ref: '#/components/schemas/EnvironmentVariables'
+        gpuType:
+          $ref: '#/components/schemas/GpuType'
         image:
           $ref: '#/components/schemas/Image'
         imagePullPolicy:
@@ -41151,6 +39414,8 @@ components:
       description: >-
         Route requests to the serving port through the endpoint picker, which
         picks a Pod by load. It can be set only when the workload is created.
+        Requires cluster version 3.1.0 or later, with the inference endpoint
+        controller enabled and an administrator-enabled Gateway on the cluster.
       type: boolean
       default: false
       nullable: true
@@ -41329,7 +39594,9 @@ components:
             category:
               $ref: '#/components/schemas/Category'
             loadAwareRouting:
-              $ref: '#/components/schemas/LoadAwareRouting'
+              allOf:
+                - $ref: '#/components/schemas/LoadAwareRouting'
+              x-internal: true
             nodePools:
               $ref: '#/components/schemas/NodePools'
             preemptibility:
@@ -41733,6 +40000,23 @@ components:
       nullable: true
       default: /root/.ssh
       pattern: .*
+    DataVolume:
+      properties:
+        id:
+          description: The unique identifier of the data volume. (mandatory)
+          type: string
+          format: uuid
+          example: 123e4567-e89b-12d3-a456-426614174000
+          nullable: true
+        mountPath:
+          description: The path where the data volume will be mounted. (mandatory)
+          type: string
+          example: /mnt/data
+          nullable: true
+          pattern: .*
+          maxLength: 4096
+      nullable: true
+      type: object
     DataVolumeInstance:
       allOf:
         - $ref: '#/components/schemas/DataVolume'
@@ -41928,6 +40212,8 @@ components:
         - $ref: '#/components/schemas/InferenceFields'
         - nullable: true
           properties:
+            accelerator:
+              $ref: '#/components/schemas/AcceleratorSelection'
             annotations:
               $ref: '#/components/schemas/Annotations'
             args:
@@ -41986,6 +40272,8 @@ components:
               $ref: '#/components/schemas/EnvironmentVariables'
             exposedUrls:
               $ref: '#/components/schemas/ExposedUrls'
+            gpuType:
+              $ref: '#/components/schemas/GpuType'
             image:
               $ref: '#/components/schemas/Image'
             imagePullPolicy:
@@ -42148,6 +40436,8 @@ components:
     MasterSpec:
       nullable: true
       properties:
+        accelerator:
+          $ref: '#/components/schemas/AcceleratorSelection'
         annotations:
           $ref: '#/components/schemas/Annotations'
         args:
@@ -42200,6 +40490,8 @@ components:
           $ref: '#/components/schemas/EnvironmentVariables'
         exposedUrls:
           $ref: '#/components/schemas/ExposedUrls'
+        gpuType:
+          $ref: '#/components/schemas/GpuType'
         image:
           $ref: '#/components/schemas/Image'
         imagePullPolicy:
@@ -42439,6 +40731,12 @@ components:
           type: string
           minLength: 1
           format: date-time
+    ProjectIdOptional:
+      description: The id of the project.
+      type: integer
+      format: int32
+      example: 1
+      nullable: true
     PolicyName:
       description: A chosen name for the policy.
       type: string
@@ -42730,6 +41028,8 @@ components:
       type: object
     DistributedInferenceLeaderWorkerDefaultsV2:
       properties:
+        accelerator:
+          $ref: '#/components/schemas/AcceleratorSelection'
         annotations:
           $ref: '#/components/schemas/AnnotationsDefaults'
         args:
@@ -42742,6 +41042,8 @@ components:
           $ref: '#/components/schemas/CreateHomeDir'
         environmentVariables:
           $ref: '#/components/schemas/EnvironmentVariablesDefaults'
+        gpuType:
+          $ref: '#/components/schemas/GpuType'
         image:
           $ref: '#/components/schemas/Image'
         imagePullPolicy:
@@ -42805,7 +41107,9 @@ components:
             category:
               $ref: '#/components/schemas/Category'
             loadAwareRouting:
-              $ref: '#/components/schemas/LoadAwareRouting'
+              allOf:
+                - $ref: '#/components/schemas/LoadAwareRouting'
+              x-internal: true
             nodePools:
               $ref: '#/components/schemas/NodePools'
             preemptibility:
@@ -42925,6 +41229,8 @@ components:
         - $ref: '#/components/schemas/DistributedInferenceCommonDefaultsV2'
         - nullable: true
           properties:
+            accelerator:
+              $ref: '#/components/schemas/AcceleratorSelection'
             annotations:
               $ref: '#/components/schemas/AnnotationsDefaults'
             args:
@@ -42951,6 +41257,8 @@ components:
               $ref: '#/components/schemas/EnvironmentVariablesDefaults'
             exposedUrls:
               $ref: '#/components/schemas/ExposedUrlsDefaults'
+            gpuType:
+              $ref: '#/components/schemas/GpuType'
             image:
               $ref: '#/components/schemas/Image'
             imagePullPolicy:
@@ -43032,6 +41340,284 @@ components:
             workingDir:
               $ref: '#/components/schemas/WorkingDir'
           type: object
+    SourceOfRule:
+      description: >-
+        This field is used by the system along with effective rules, in order to
+        specify the org unit from which this effective rule has been derived. It
+        should be left empty when sending apply policy requests.
+      required:
+        - scope
+      properties:
+        scope:
+          $ref: '#/components/schemas/ScopeType'
+        projectId:
+          $ref: '#/components/schemas/ProjectIdOptional'
+        departmentId:
+          $ref: '#/components/schemas/DepartmentIdOptional'
+        clusterId:
+          $ref: '#/components/schemas/ClusterIdOptional'
+        isFallback:
+          description: source of this rule is the fallback policy
+          type: boolean
+      example:
+        scope: project
+        projectId: 3
+      nullable: true
+      type: object
+    DefaultFromRule:
+      properties:
+        field:
+          description: >-
+            The default of this field is taken from another field, with optional
+            factor. The specified field must belong to the same workload section
+            (compute, security, etc). For itemized field, the value of the field
+            will be taken from the same instance.
+          type: string
+          nullable: true
+          pattern: .*
+        factor:
+          description: >-
+            Multiple the value of the fromField by this factor to get the value
+            for this field For example, if factor is 2 and defaultFrom field has
+            value of 8, the calculated default will be determined to be 16.
+          type: number
+          format: double
+          nullable: true
+          default: 1
+      nullable: true
+      type: object
+    NumberRules:
+      properties:
+        sourceOfRule:
+          $ref: '#/components/schemas/SourceOfRule'
+        required:
+          description: Whether the field is mandatory. default to false.
+          type: boolean
+          nullable: true
+        canEdit:
+          description: Whether the value of the field is editable. default to true
+          type: boolean
+          nullable: true
+        min:
+          description: The minimum value that the field can be assigned to.
+          type: number
+          nullable: true
+        max:
+          description: The maximum value that the field can be assigned to.
+          type: number
+          nullable: true
+        step:
+          description: >-
+            The minimal difference between two values the field can be assigned
+            to. For example, min=2, max=3, step=0.25 implies that the values the
+            field can hold are 2, 2.25, 2.5 and 3.
+          type: number
+          nullable: true
+        defaultFrom:
+          $ref: '#/components/schemas/DefaultFromRule'
+      nullable: true
+      type: object
+    IntegerRules:
+      properties:
+        sourceOfRule:
+          $ref: '#/components/schemas/SourceOfRule'
+        required:
+          description: Whether the field is mandatory. default to false.
+          type: boolean
+          nullable: true
+        canEdit:
+          description: Whether the value of the field is editable. default to true
+          type: boolean
+          nullable: true
+        min:
+          description: The minimum value that the field can be assigned to.
+          type: integer
+          format: int32
+          nullable: true
+        max:
+          description: The maximum value that the field can be assigned to.
+          type: integer
+          format: int32
+          nullable: true
+        step:
+          description: >-
+            The minimal difference between two values the field can be assigned
+            to. For example, min=2, max=10, step=2 implies that the values the
+            field can hold are 2, 4, 6, 8 and 10.
+          type: integer
+          format: int32
+          nullable: true
+        defaultFrom:
+          $ref: '#/components/schemas/DefaultFromRule'
+      nullable: true
+      type: object
+    StringRulesCommon:
+      properties:
+        sourceOfRule:
+          $ref: '#/components/schemas/SourceOfRule'
+        required:
+          description: 'Whether the field is mandatory, default to false.'
+          type: boolean
+          nullable: true
+        canEdit:
+          description: 'Whether the value of the field is editable, default to true'
+          type: boolean
+          nullable: true
+        blocked:
+          description: >-
+            Blocks the field to prevent workloads from specifying any value for
+            it.
+          type: boolean
+          nullable: true
+      example:
+        required: true
+        canEdit: false
+        blocked: false
+    AutoScalingMetricOptions:
+      properties:
+        options:
+          type: array
+          items:
+            required:
+              - value
+            properties:
+              value:
+                $ref: '#/components/schemas/AutoScalingMetric'
+              displayed:
+                description: Textual description of the value
+                type: string
+                nullable: true
+                pattern: .*
+          nullable: true
+      nullable: true
+      type: object
+    AutoScalingMetricRules:
+      allOf:
+        - $ref: '#/components/schemas/StringRulesCommon'
+        - $ref: '#/components/schemas/AutoScalingMetricOptions'
+      nullable: true
+      type: object
+    AutoScalingRules:
+      properties:
+        metricThresholdPercentage:
+          $ref: '#/components/schemas/NumberRules'
+        minReplicas:
+          $ref: '#/components/schemas/IntegerRules'
+        maxReplicas:
+          $ref: '#/components/schemas/IntegerRules'
+        initialReplicas:
+          $ref: '#/components/schemas/IntegerRules'
+        activationReplicas:
+          $ref: '#/components/schemas/IntegerRules'
+        metric:
+          $ref: '#/components/schemas/AutoScalingMetricRules'
+        metricThreshold:
+          $ref: '#/components/schemas/IntegerRules'
+        concurrencyHardLimit:
+          $ref: '#/components/schemas/IntegerRules'
+        scaleToZeroRetentionSeconds:
+          $ref: '#/components/schemas/IntegerRules'
+        scaleDownDelaySeconds:
+          $ref: '#/components/schemas/IntegerRules'
+        initializationTimeoutSeconds:
+          allOf:
+            - $ref: '#/components/schemas/IntegerRules'
+          deprecated: true
+      nullable: true
+      type: object
+    ServingConfigurationRules:
+      properties:
+        initializationTimeoutSeconds:
+          $ref: '#/components/schemas/IntegerRules'
+        requestTimeoutSeconds:
+          $ref: '#/components/schemas/IntegerRules'
+      nullable: true
+      type: object
+    InferenceFieldsRules:
+      properties:
+        autoscaling:
+          $ref: '#/components/schemas/AutoScalingRules'
+        servingConfiguration:
+          $ref: '#/components/schemas/ServingConfigurationRules'
+      nullable: true
+      type: object
+    ArbitraryRules:
+      properties:
+        sourceOfRule:
+          $ref: '#/components/schemas/SourceOfRule'
+        required:
+          description: Whether this arbitrary object is mandatory. default to false.
+          type: boolean
+          nullable: true
+        canEdit:
+          description: >-
+            Whether the value of the field, as a whole, is editable. default to
+            false.
+          type: boolean
+          nullable: true
+      nullable: true
+      type: object
+    ItemRules:
+      properties:
+        sourceOfRule:
+          $ref: '#/components/schemas/SourceOfRule'
+        canAdd:
+          description: Whether it is permitted to add items. Default to true.
+          type: boolean
+          nullable: true
+        locked:
+          description: >-
+            Set of keys for items that are "locked", i.e. cannot be removed or
+            deleted.
+          type: array
+          items:
+            type: string
+          example:
+            - HOME
+            - USER
+      nullable: true
+      type: object
+    InstancesRules:
+      properties:
+        instances:
+          $ref: '#/components/schemas/ItemRules'
+      nullable: true
+      type: object
+    StringOption:
+      description: >-
+        One of the values that the field can be assigned to, when options police
+        is applied on the field.
+      required:
+        - value
+      properties:
+        value:
+          description: The value that the field should hold
+          type: string
+          pattern: .*
+        displayed:
+          description: >-
+            Textual description of the value. to be used by user interface
+            applications.
+          type: string
+          nullable: true
+          pattern: .*
+      example:
+        value: value
+        displayed: A description of the value.
+    StringRulesOptions:
+      properties:
+        options:
+          description: Set of options that the value of the field must be chosen from.
+          type: array
+          items:
+            $ref: '#/components/schemas/StringOption'
+          nullable: true
+    StringRules:
+      allOf:
+        - $ref: '#/components/schemas/StringRulesCommon'
+        - $ref: '#/components/schemas/StringRulesOptions'
+      nullable: true
+      type: object
     QuantityRules:
       properties:
         sourceOfRule:
@@ -43125,6 +41711,20 @@ components:
         - $ref: '#/components/schemas/GpuRequestOptions'
       nullable: true
       type: object
+    BooleanRules:
+      properties:
+        sourceOfRule:
+          $ref: '#/components/schemas/SourceOfRule'
+        required:
+          description: Whether the field is mandatory. default to false.
+          type: boolean
+          nullable: true
+        canEdit:
+          description: Whether the value of the field is editable. default to true
+          type: boolean
+          nullable: true
+      nullable: true
+      type: object
     SupersetRulesAllOfCompute:
       title: SupersetRulesAllOfCompute
       nullable: true
@@ -43191,6 +41791,54 @@ components:
         - $ref: '#/components/schemas/ImagePullPolicyOptions'
       nullable: true
       type: object
+    ImagePullSecretsRulesAttributes:
+      description: Rules for the attributes of imagePullSecrets
+      properties:
+        name:
+          $ref: '#/components/schemas/StringRules'
+        userCredentials:
+          $ref: '#/components/schemas/BooleanRules'
+      nullable: true
+      type: object
+    ImagePullSecretsRules:
+      properties:
+        attributes:
+          $ref: '#/components/schemas/ImagePullSecretsRulesAttributes'
+        instances:
+          $ref: '#/components/schemas/ItemRules'
+      nullable: true
+      type: object
+    PodAffinityTypeOptions:
+      properties:
+        options:
+          type: array
+          items:
+            required:
+              - value
+            properties:
+              value:
+                $ref: '#/components/schemas/PodAffinityType'
+              displayed:
+                description: Textual description of the value
+                type: string
+                nullable: true
+                pattern: .*
+          nullable: true
+      type: object
+    PodAffinityTypeRules:
+      allOf:
+        - $ref: '#/components/schemas/StringRulesCommon'
+        - $ref: '#/components/schemas/PodAffinityTypeOptions'
+      nullable: true
+      type: object
+    PodAffinityRules:
+      properties:
+        type:
+          $ref: '#/components/schemas/PodAffinityTypeRules'
+        key:
+          $ref: '#/components/schemas/StringRules'
+      nullable: true
+      type: object
     ProbeHandlerRules:
       properties:
         httpGet:
@@ -43225,6 +41873,61 @@ components:
       properties:
         readiness:
           $ref: '#/components/schemas/ProbeRules'
+      nullable: true
+      type: object
+    ArrayRules:
+      properties:
+        sourceOfRule:
+          $ref: '#/components/schemas/SourceOfRule'
+        required:
+          description: >-
+            Whether this array is mandatory. Mandatory array must include at
+            least one item. default to false.
+          type: boolean
+          nullable: true
+        options:
+          description: >-
+            Set of options that the value of each item of the array must be
+            chosen from.
+          type: array
+          items:
+            $ref: '#/components/schemas/StringOption'
+        canEdit:
+          description: >-
+            Whether the value of the array, as a whole, is editable. default to
+            false.
+          type: boolean
+          nullable: true
+      nullable: true
+      type: object
+    IntegerRulesOptional:
+      properties:
+        sourceOfRule:
+          $ref: '#/components/schemas/SourceOfRule'
+        canEdit:
+          description: Whether the value of the field is editable. default to true
+          type: boolean
+          nullable: true
+        min:
+          description: The minimum value that the field can be assigned to.
+          type: integer
+          format: int32
+          nullable: true
+        max:
+          description: The maximum value that the field can be assigned to.
+          type: integer
+          format: int32
+          nullable: true
+        step:
+          description: >-
+            The minimal difference between two values the field can be assigned
+            to. For example, min=2, max=10, step=2 implies that the values the
+            field can hold are 2, 4, 6, 8 and 10.
+          type: integer
+          format: int32
+          nullable: true
+        defaultFrom:
+          $ref: '#/components/schemas/DefaultFromRule'
       nullable: true
       type: object
     SeccompProfileTypeOptions:
@@ -43281,8 +41984,186 @@ components:
         - $ref: '#/components/schemas/UidGidSourceOptions'
       nullable: true
       type: object
+    ConfigMapRules:
+      properties:
+        configMap:
+          $ref: '#/components/schemas/StringRules'
+        mountPath:
+          $ref: '#/components/schemas/StringRules'
+        subPath:
+          $ref: '#/components/schemas/StringRules'
+        defaultMode:
+          $ref: '#/components/schemas/StringRules'
+      nullable: true
+      type: object
+    ConfigMapsRules:
+      properties:
+        attributes:
+          $ref: '#/components/schemas/ConfigMapRules'
+        instances:
+          $ref: '#/components/schemas/ItemRules'
+      nullable: true
+      type: object
+    EmptyDirRules:
+      properties:
+        path:
+          $ref: '#/components/schemas/StringRules'
+        medium:
+          $ref: '#/components/schemas/StringRules'
+        sizeLimit:
+          $ref: '#/components/schemas/StringRules'
+      nullable: true
+      type: object
+    EmptyDirsRules:
+      properties:
+        attributes:
+          $ref: '#/components/schemas/EmptyDirRules'
+        instances:
+          $ref: '#/components/schemas/ItemRules'
+      nullable: true
+      type: object
+    PvcAccessModesRules:
+      description: Rules for access mode(s) for a newly created PVC.
+      properties:
+        readWriteOnce:
+          $ref: '#/components/schemas/BooleanRules'
+        readOnlyMany:
+          $ref: '#/components/schemas/BooleanRules'
+        readWriteMany:
+          $ref: '#/components/schemas/BooleanRules'
+      nullable: true
+      type: object
+    ClaimInfoRules:
+      properties:
+        size:
+          $ref: '#/components/schemas/StringRules'
+        storageClass:
+          $ref: '#/components/schemas/StringRules'
+        accessModes:
+          $ref: '#/components/schemas/PvcAccessModesRules'
+      nullable: true
+      type: object
+    PvcRules:
+      properties:
+        claimName:
+          $ref: '#/components/schemas/StringRules'
+        path:
+          $ref: '#/components/schemas/StringRules'
+        readOnly:
+          $ref: '#/components/schemas/BooleanRules'
+        claimInfo:
+          $ref: '#/components/schemas/ClaimInfoRules'
+      nullable: true
+      type: object
+    PvcsRules:
+      properties:
+        attributes:
+          $ref: '#/components/schemas/PvcRules'
+        instances:
+          $ref: '#/components/schemas/ItemRules'
+      nullable: true
+      type: object
+    SecretRules:
+      properties:
+        secret:
+          $ref: '#/components/schemas/StringRules'
+        mountPath:
+          $ref: '#/components/schemas/StringRules'
+        defaultMode:
+          $ref: '#/components/schemas/StringRules'
+      nullable: true
+      type: object
+    SecretsRules:
+      properties:
+        attributes:
+          $ref: '#/components/schemas/SecretRules'
+        instances:
+          $ref: '#/components/schemas/ItemRules'
+      nullable: true
+      type: object
+    TolerationOperatorOptions:
+      properties:
+        options:
+          description: >-
+            Limit the permitted values for imagePullPolicy to a given set of
+            values.
+          type: array
+          items:
+            required:
+              - value
+            properties:
+              value:
+                $ref: '#/components/schemas/TolerationOperator'
+              displayed:
+                description: Textual description of the value
+                type: string
+                nullable: true
+                pattern: .*
+          nullable: true
+      nullable: true
+      type: object
+    TolerationOperatorRules:
+      allOf:
+        - $ref: '#/components/schemas/StringRulesCommon'
+        - $ref: '#/components/schemas/TolerationOperatorOptions'
+      nullable: true
+      type: object
+    TolerationEffectOptions:
+      properties:
+        options:
+          description: >-
+            Limit the permitted values for imagePullPolicy to a given set of
+            values.
+          type: array
+          items:
+            required:
+              - value
+            properties:
+              value:
+                $ref: '#/components/schemas/TolerationEffect'
+              displayed:
+                description: Textual description of the value
+                type: string
+                nullable: true
+                pattern: .*
+          nullable: true
+      nullable: true
+      type: object
+    TolerationEffectRules:
+      allOf:
+        - $ref: '#/components/schemas/StringRulesCommon'
+        - $ref: '#/components/schemas/TolerationEffectOptions'
+      nullable: true
+      type: object
+    TolerationRules:
+      description: Toleration details.
+      properties:
+        operator:
+          $ref: '#/components/schemas/TolerationOperatorRules'
+        key:
+          $ref: '#/components/schemas/StringRules'
+        value:
+          $ref: '#/components/schemas/StringRules'
+        effect:
+          $ref: '#/components/schemas/TolerationEffectRules'
+        seconds:
+          $ref: '#/components/schemas/IntegerRules'
+        exclude:
+          $ref: '#/components/schemas/BooleanRules'
+      nullable: true
+      type: object
+    TolerationsRules:
+      properties:
+        attributes:
+          $ref: '#/components/schemas/TolerationRules'
+        instances:
+          $ref: '#/components/schemas/ItemRules'
+      nullable: true
+      type: object
     DistributedInferenceLeaderWorkerRulesV2:
       properties:
+        accelerator:
+          $ref: '#/components/schemas/ArbitraryRules'
         annotations:
           $ref: '#/components/schemas/InstancesRules'
         args:
@@ -43295,6 +42176,8 @@ components:
           $ref: '#/components/schemas/BooleanRules'
         environmentVariables:
           $ref: '#/components/schemas/InstancesRules'
+        gpuType:
+          $ref: '#/components/schemas/StringRules'
         image:
           $ref: '#/components/schemas/StringRules'
         imagePullPolicy:
@@ -43376,6 +42259,33 @@ components:
             - $ref: '#/components/schemas/DistributedInferenceLeaderWorkerRulesV2'
           nullable: true
           type: object
+    PreemptibilityOptions:
+      properties:
+        options:
+          description: >-
+            Limit the permitted values for preemptibility to a given set of
+            values.
+          type: array
+          items:
+            required:
+              - value
+            properties:
+              value:
+                $ref: '#/components/schemas/Preemptibility'
+              displayed:
+                description: Textual description of the value
+                type: string
+                nullable: true
+                pattern: .*
+          nullable: true
+      nullable: true
+      type: object
+    PreemptibilityRules:
+      allOf:
+        - $ref: '#/components/schemas/StringRulesCommon'
+        - $ref: '#/components/schemas/PreemptibilityOptions'
+      nullable: true
+      type: object
     DistributedInferenceRestartPolicyOptions:
       properties:
         options:
@@ -43488,7 +42398,9 @@ components:
             category:
               $ref: '#/components/schemas/StringRules'
             loadAwareRouting:
-              $ref: '#/components/schemas/BooleanRules'
+              allOf:
+                - $ref: '#/components/schemas/BooleanRules'
+              x-internal: true
             nodePools:
               $ref: '#/components/schemas/ArrayRules'
             preemptibility:
@@ -43725,6 +42637,122 @@ components:
           $ref: '#/components/schemas/StringRules'
       type: object
       nullable: true
+    DataVolumeRules:
+      properties:
+        id:
+          $ref: '#/components/schemas/StringRules'
+        mountPath:
+          $ref: '#/components/schemas/StringRules'
+      nullable: true
+      type: object
+    DataVolumesRules:
+      properties:
+        attributes:
+          $ref: '#/components/schemas/DataVolumeRules'
+        instances:
+          $ref: '#/components/schemas/ItemRules'
+      nullable: true
+      type: object
+    GitRules:
+      properties:
+        repository:
+          $ref: '#/components/schemas/StringRules'
+        branch:
+          $ref: '#/components/schemas/StringRules'
+        revision:
+          $ref: '#/components/schemas/StringRules'
+        path:
+          $ref: '#/components/schemas/StringRules'
+      nullable: true
+      type: object
+    GitsRules:
+      properties:
+        attributes:
+          $ref: '#/components/schemas/GitRules'
+        instances:
+          $ref: '#/components/schemas/ItemRules'
+      nullable: true
+      type: object
+    HostPathMountPropagationOptions:
+      properties:
+        options:
+          type: array
+          items:
+            required:
+              - value
+            properties:
+              value:
+                $ref: '#/components/schemas/HostPathMountPropagation'
+              displayed:
+                description: Textual description of the value
+                type: string
+                nullable: true
+                pattern: .*
+          nullable: true
+    HostPathMountPropagationRules:
+      allOf:
+        - $ref: '#/components/schemas/StringRulesCommon'
+        - $ref: '#/components/schemas/HostPathMountPropagationOptions'
+      nullable: true
+      type: object
+    HostPathRules:
+      properties:
+        path:
+          $ref: '#/components/schemas/StringRules'
+        readOnly:
+          $ref: '#/components/schemas/BooleanRules'
+        mountPath:
+          $ref: '#/components/schemas/StringRules'
+        mountPropagation:
+          $ref: '#/components/schemas/HostPathMountPropagationRules'
+      nullable: true
+      type: object
+    HostPathsRules:
+      properties:
+        attributes:
+          $ref: '#/components/schemas/HostPathRules'
+        instances:
+          $ref: '#/components/schemas/ItemRules'
+      nullable: true
+      type: object
+    NfsRules:
+      properties:
+        path:
+          $ref: '#/components/schemas/StringRules'
+        readOnly:
+          $ref: '#/components/schemas/BooleanRules'
+        server:
+          $ref: '#/components/schemas/StringRules'
+        mountPath:
+          $ref: '#/components/schemas/StringRules'
+      nullable: true
+      type: object
+    NfssRules:
+      properties:
+        attributes:
+          $ref: '#/components/schemas/NfsRules'
+        instances:
+          $ref: '#/components/schemas/ItemRules'
+      nullable: true
+      type: object
+    S3Rules:
+      properties:
+        bucket:
+          $ref: '#/components/schemas/StringRules'
+        path:
+          $ref: '#/components/schemas/StringRules'
+        url:
+          $ref: '#/components/schemas/StringRules'
+      nullable: true
+      type: object
+    S3sRules:
+      properties:
+        attributes:
+          $ref: '#/components/schemas/S3Rules'
+        instances:
+          $ref: '#/components/schemas/ItemRules'
+      nullable: true
+      type: object
     SupersetRules:
       allOf:
         - $ref: '#/components/schemas/InferenceFieldsRules'
@@ -43733,6 +42761,8 @@ components:
         - $ref: '#/components/schemas/DistributedInferenceCommonRulesV2'
         - nullable: true
           properties:
+            accelerator:
+              $ref: '#/components/schemas/ArbitraryRules'
             annotations:
               $ref: '#/components/schemas/InstancesRules'
             args:
@@ -43759,6 +42789,8 @@ components:
               $ref: '#/components/schemas/InstancesRules'
             exposedUrls:
               $ref: '#/components/schemas/ExposedUrlsRules'
+            gpuType:
+              $ref: '#/components/schemas/StringRules'
             image:
               $ref: '#/components/schemas/StringRules'
             imagePullPolicy:
@@ -43942,6 +42974,8 @@ components:
       allOf:
         - nullable: true
           properties:
+            accelerator:
+              $ref: '#/components/schemas/AcceleratorSelection'
             annotations:
               $ref: '#/components/schemas/AnnotationsDefaults'
             args:
@@ -43964,6 +42998,8 @@ components:
               $ref: '#/components/schemas/EnvironmentVariablesDefaults'
             exposedUrls:
               $ref: '#/components/schemas/ExposedUrlsDefaults'
+            gpuType:
+              $ref: '#/components/schemas/GpuType'
             image:
               $ref: '#/components/schemas/Image'
             imagePullPolicy:
@@ -44031,10 +43067,39 @@ components:
             workingDir:
               $ref: '#/components/schemas/WorkingDir'
           type: object
+    RestartPolicyOptions:
+      properties:
+        options:
+          description: >-
+            Limit the permitted values for restartPolicy to a given set of
+            values.
+          type: array
+          items:
+            required:
+              - value
+            properties:
+              value:
+                $ref: '#/components/schemas/RestartPolicy'
+              displayed:
+                description: Textual description of the value
+                type: string
+                nullable: true
+                pattern: .*
+          nullable: true
+      nullable: true
+      type: object
+    RestartPolicyRule:
+      allOf:
+        - $ref: '#/components/schemas/StringRulesCommon'
+        - $ref: '#/components/schemas/RestartPolicyOptions'
+      nullable: true
+      type: object
     TrainingPolicyRulesV2:
       allOf:
         - nullable: true
           properties:
+            accelerator:
+              $ref: '#/components/schemas/ArbitraryRules'
             annotations:
               $ref: '#/components/schemas/InstancesRules'
             args:
@@ -44057,6 +43122,8 @@ components:
               $ref: '#/components/schemas/InstancesRules'
             exposedUrls:
               $ref: '#/components/schemas/ExposedUrlsRules'
+            gpuType:
+              $ref: '#/components/schemas/StringRules'
             image:
               $ref: '#/components/schemas/StringRules'
             imagePullPolicy:
@@ -44190,6 +43257,8 @@ components:
     ReplicaDefaultsV2:
       nullable: true
       properties:
+        accelerator:
+          $ref: '#/components/schemas/AcceleratorSelection'
         annotations:
           $ref: '#/components/schemas/AnnotationsDefaults'
         args:
@@ -44210,6 +43279,8 @@ components:
           $ref: '#/components/schemas/EnvironmentVariablesDefaults'
         exposedUrls:
           $ref: '#/components/schemas/ExposedUrlsDefaults'
+        gpuType:
+          $ref: '#/components/schemas/GpuType'
         image:
           $ref: '#/components/schemas/Image'
         imagePullPolicy:
@@ -44308,6 +43379,8 @@ components:
     ReplicaRulesV2:
       nullable: true
       properties:
+        accelerator:
+          $ref: '#/components/schemas/ArbitraryRules'
         annotations:
           $ref: '#/components/schemas/InstancesRules'
         args:
@@ -44328,6 +43401,8 @@ components:
           $ref: '#/components/schemas/InstancesRules'
         exposedUrls:
           $ref: '#/components/schemas/ExposedUrlsRules'
+        gpuType:
+          $ref: '#/components/schemas/StringRules'
         image:
           $ref: '#/components/schemas/StringRules'
         imagePullPolicy:
@@ -44536,6 +43611,8 @@ components:
       allOf:
         - nullable: true
           properties:
+            accelerator:
+              $ref: '#/components/schemas/AcceleratorSelection'
             annotations:
               $ref: '#/components/schemas/AnnotationsDefaults'
             args:
@@ -44556,6 +43633,8 @@ components:
               $ref: '#/components/schemas/EnvironmentVariablesDefaults'
             exposedUrls:
               $ref: '#/components/schemas/ExposedUrlsDefaults'
+            gpuType:
+              $ref: '#/components/schemas/GpuType'
             image:
               $ref: '#/components/schemas/Image'
             imagePullPolicy:
@@ -44625,6 +43704,8 @@ components:
       allOf:
         - nullable: true
           properties:
+            accelerator:
+              $ref: '#/components/schemas/ArbitraryRules'
             annotations:
               $ref: '#/components/schemas/InstancesRules'
             args:
@@ -44645,6 +43726,8 @@ components:
               $ref: '#/components/schemas/InstancesRules'
             exposedUrls:
               $ref: '#/components/schemas/ExposedUrlsRules'
+            gpuType:
+              $ref: '#/components/schemas/StringRules'
             image:
               $ref: '#/components/schemas/StringRules'
             imagePullPolicy:
@@ -44812,6 +43895,8 @@ components:
       allOf:
         - nullable: true
           properties:
+            accelerator:
+              $ref: '#/components/schemas/AcceleratorSelection'
             annotations:
               $ref: '#/components/schemas/AnnotationsDefaults'
             args:
@@ -44828,6 +43913,8 @@ components:
               $ref: '#/components/schemas/EnvironmentVariablesDefaults'
             exposedUrls:
               $ref: '#/components/schemas/ExposedUrlsDefaults'
+            gpuType:
+              $ref: '#/components/schemas/GpuType'
             image:
               $ref: '#/components/schemas/Image'
             imagePullPolicy:
@@ -44974,6 +44061,8 @@ components:
       allOf:
         - nullable: true
           properties:
+            accelerator:
+              $ref: '#/components/schemas/ArbitraryRules'
             annotations:
               $ref: '#/components/schemas/InstancesRules'
             args:
@@ -44990,6 +44079,8 @@ components:
               $ref: '#/components/schemas/InstancesRules'
             exposedUrls:
               $ref: '#/components/schemas/ExposedUrlsRules'
+            gpuType:
+              $ref: '#/components/schemas/StringRules'
             image:
               $ref: '#/components/schemas/StringRules'
             imagePullPolicy:
@@ -45569,7 +44660,9 @@ components:
             labels:
               $ref: '#/components/schemas/LabelsDefaults'
             loadAwareRouting:
-              $ref: '#/components/schemas/LoadAwareRouting'
+              allOf:
+                - $ref: '#/components/schemas/LoadAwareRouting'
+              x-internal: true
             modelStore:
               nullable: true
               properties:
@@ -45783,7 +44876,9 @@ components:
             labels:
               $ref: '#/components/schemas/InstancesRules'
             loadAwareRouting:
-              $ref: '#/components/schemas/BooleanRules'
+              allOf:
+                - $ref: '#/components/schemas/BooleanRules'
+              x-internal: true
             modelStore:
               nullable: true
               properties:
@@ -47098,6 +46193,12 @@ components:
       properties:
         description:
           $ref: '#/components/schemas/PolicyDescriptionOptional'
+    DepartmentId:
+      description: The id of the department.
+      type: string
+      minLength: 1
+      example: 2
+      pattern: .*
     WorkloadTypeAndScope:
       type: object
       description: >-
@@ -48788,6 +47889,7 @@ components:
         - nodepools-minimal
         - clusters-minimal
         - users-minimal
+        - workflows
     PermissionAction:
       type: string
       enum:
@@ -51823,6 +50925,23 @@ components:
           description: This permission includes resume as well as suspend.
           type: boolean
           example: true
+    Phase:
+      type: string
+      enum:
+        - Creating
+        - Initializing
+        - Resuming
+        - Pending
+        - Deleting
+        - Running
+        - Updating
+        - Stopped
+        - Stopping
+        - Degraded
+        - Failed
+        - Completed
+        - Terminating
+        - Unknown
     Condition1:
       type: object
       required:
@@ -53754,6 +52873,26 @@ components:
         - VLLM_PROMPT_TOKENS_PER_REQUEST_PERCENTILES
         - VLLM_GENERATION_TOKENS_PER_REQUEST_PERCENTILES
         - NVLINK_BANDWIDTH_TOTAL
+    WorkloadCreationMeta:
+      required:
+        - name
+        - projectId
+        - clusterId
+      properties:
+        name:
+          $ref: '#/components/schemas/WorkloadName'
+        useGivenNameAsPrefix:
+          description: >-
+            When true, the requested name will be treated as a prefix. The final
+            name of the workload will be composed of the name followed by a
+            random set of characters.
+          type: boolean
+          example: true
+          default: false
+        projectId:
+          $ref: '#/components/schemas/ProjectId'
+        clusterId:
+          $ref: '#/components/schemas/ClusterId'
     SubmitWithTemplateId:
       properties:
         templateId:
@@ -53814,6 +52953,8 @@ components:
       allOf:
         - nullable: true
           properties:
+            accelerator:
+              $ref: '#/components/schemas/AcceleratorSelection'
             annotations:
               $ref: '#/components/schemas/Annotations'
             args:
@@ -53866,6 +53007,8 @@ components:
               $ref: '#/components/schemas/EnvironmentVariables'
             exposedUrls:
               $ref: '#/components/schemas/ExposedUrls'
+            gpuType:
+              $ref: '#/components/schemas/GpuType'
             image:
               $ref: '#/components/schemas/Image'
             imagePullPolicy:
@@ -53970,12 +53113,94 @@ components:
         - $ref: '#/components/schemas/SubmitWithTemplateId'
         - $ref: '#/components/schemas/SubmitWithAssetIds'
         - $ref: '#/components/schemas/WorkspaceSpec'
+    WorkloadDesiredPhase:
+      description: The desired phase of the workload.
+      type: string
+      enum:
+        - Running
+        - Stopped
+        - Deleted
+    SubmissionWarning:
+      type: object
+      required:
+        - code
+        - field
+        - message
+      properties:
+        code:
+          description: >-
+            GPU_TYPE_NOT_FOUND_IN_PROJECT_POOLS means the selected project pools
+            have no node with the requested model label.
+            GPU_INVENTORY_UNAVAILABLE means inventory could not verify the
+            request, including a resource requested without a model.
+          type: string
+        field:
+          description: Path to the workload request field that triggered the warning.
+          type: string
+          example: spec.gpuType
+        message:
+          description: Human-readable explanation of the warning.
+          type: string
+    WorkloadMeta:
+      required:
+        - name
+        - requestedName
+        - workloadId
+        - projectId
+        - clusterId
+        - createdBy
+        - createdAt
+        - desiredPhase
+      properties:
+        name:
+          $ref: '#/components/schemas/WorkloadName'
+        requestedName:
+          description: >-
+            The name as was requested for the workload. If useGivenNameAsPrefix,
+            in the creation request, is false, name and requestedName should be
+            identical. Otherwise, name should be composed of requestedName
+            followed by a suffix of random characters.
+          type: string
+        workloadId:
+          $ref: '#/components/schemas/WorkloadId'
+        projectId:
+          $ref: '#/components/schemas/ProjectId'
+        departmentId:
+          $ref: '#/components/schemas/DepartmentId'
+        clusterId:
+          $ref: '#/components/schemas/ClusterId'
+        createdBy:
+          description: The user who created the workload
+          type: string
+          example: test@lab.com
+        createdAt:
+          description: The creation time of the workload.
+          type: string
+          format: date-time
+          example: '2022-01-01T03:49:52.531Z'
+        deletedAt:
+          description: The deletion time of the workload.
+          type: string
+          nullable: true
+          format: date-time
+          example: '2022-01-01T03:49:52.531Z'
+        desiredPhase:
+          $ref: '#/components/schemas/WorkloadDesiredPhase'
+        actualPhase:
+          $ref: '#/components/schemas/Phase'
+        warnings:
+          description: Advisory messages returned when submitting the workload.
+          type: array
+          items:
+            $ref: '#/components/schemas/SubmissionWarning'
     Workspace1:
       allOf:
         - $ref: '#/components/schemas/WorkloadMeta'
         - $ref: '#/components/schemas/WorkspaceSpec'
     DistributedInferenceLeaderWorkerSpec1:
       properties:
+        accelerator:
+          $ref: '#/components/schemas/AcceleratorSelection'
         annotations:
           $ref: '#/components/schemas/Annotations'
         args:
@@ -54020,6 +53245,8 @@ components:
           $ref: '#/components/schemas/CreateHomeDir'
         environmentVariables:
           $ref: '#/components/schemas/EnvironmentVariables'
+        gpuType:
+          $ref: '#/components/schemas/GpuType'
         image:
           $ref: '#/components/schemas/Image'
         imagePullPolicy:
@@ -54117,6 +53344,8 @@ components:
       allOf:
         - nullable: true
           properties:
+            accelerator:
+              $ref: '#/components/schemas/AcceleratorSelection'
             annotations:
               $ref: '#/components/schemas/Annotations'
             args:
@@ -54171,6 +53400,8 @@ components:
               $ref: '#/components/schemas/EnvironmentVariables'
             exposedUrls:
               $ref: '#/components/schemas/ExposedUrls'
+            gpuType:
+              $ref: '#/components/schemas/GpuType'
             image:
               $ref: '#/components/schemas/Image'
             imagePullPolicy:
@@ -54285,6 +53516,8 @@ components:
       allOf:
         - nullable: true
           properties:
+            accelerator:
+              $ref: '#/components/schemas/AcceleratorSelection'
             annotations:
               $ref: '#/components/schemas/Annotations'
             args:
@@ -54341,6 +53574,8 @@ components:
               $ref: '#/components/schemas/EnvironmentVariables'
             exposedUrls:
               $ref: '#/components/schemas/ExposedUrls'
+            gpuType:
+              $ref: '#/components/schemas/GpuType'
             image:
               $ref: '#/components/schemas/Image'
             imagePullPolicy:
@@ -54623,6 +53858,8 @@ components:
     InferenceSpecSpec:
       allOf:
         - properties:
+            accelerator:
+              $ref: '#/components/schemas/AcceleratorSelection'
             annotations:
               $ref: '#/components/schemas/Annotations'
             args:
@@ -54671,6 +53908,8 @@ components:
               $ref: '#/components/schemas/EnvironmentVariables'
             exposedUrls:
               $ref: '#/components/schemas/ExposedUrls'
+            gpuType:
+              $ref: '#/components/schemas/GpuType'
             image:
               $ref: '#/components/schemas/Image'
             imagePullPolicy:
@@ -54760,7 +53999,7 @@ components:
         - $ref: '#/components/schemas/SubmitWithTemplateId'
         - $ref: '#/components/schemas/SubmitWithAssetIds'
         - $ref: '#/components/schemas/InferenceSpec'
-    Inference1:
+    Inference:
       allOf:
         - $ref: '#/components/schemas/WorkloadMeta'
         - $ref: '#/components/schemas/InferenceSpec'
@@ -54779,6 +54018,8 @@ components:
           allOf:
             - nullable: true
               properties:
+                accelerator:
+                  $ref: '#/components/schemas/AcceleratorSelection'
                 args:
                   $ref: '#/components/schemas/Args'
                 category:
@@ -54823,6 +54064,8 @@ components:
                   $ref: '#/components/schemas/CreateHomeDir'
                 environmentVariables:
                   $ref: '#/components/schemas/EnvironmentVariables'
+                gpuType:
+                  $ref: '#/components/schemas/GpuType'
                 image:
                   $ref: '#/components/schemas/Image'
                 imagePullPolicy:
@@ -55094,6 +54337,488 @@ components:
           items:
             type: string
             format: uuid
+    WorkflowFields:
+      properties:
+        category:
+          $ref: '#/components/schemas/Category'
+        nodePools:
+          $ref: '#/components/schemas/NodePools'
+        preemptibility:
+          $ref: '#/components/schemas/Preemptibility'
+        priorityClass:
+          $ref: '#/components/schemas/PriorityClass'
+      type: object
+    GroupName:
+      description: >-
+        The name of the group. It must be unique in the workflow, and begin with
+        a letter. (mandatory)
+      type: string
+      minLength: 1
+      maxLength: 63
+      example: hil
+      nullable: true
+      pattern: '^[a-z][-a-z0-9]{0,62}$'
+    GroupDependsOn:
+      description: >-
+        The names of the groups that must finish successfully before this group
+        starts. If one of them fails, this group doesn't start.
+      type: array
+      items:
+        $ref: '#/components/schemas/GroupName'
+      maxItems: 1000
+      example:
+        - prepare
+      nullable: true
+    GroupLeader:
+      description: >-
+        The name of the group's lead task. When the leader ends, the group ends
+        with the leader's result, and the group's other tasks are stopped.
+        Without a leader, the group ends when all its tasks have ended, and
+        fails if any of them failed.
+      type: string
+      minLength: 1
+      maxLength: 63
+      example: train
+      nullable: true
+      pattern: '^[a-z][-a-z0-9]{0,62}$'
+    SynchronizedStartPort:
+      description: >-
+        The port that the tasks of the group use to reach each other before they
+        start. It must be a port that the group's tasks don't use. (mandatory
+        when enabled)
+      type: integer
+      format: int32
+      minimum: 1
+      maximum: 65535
+      example: 9900
+      nullable: true
+    SynchronizedStartTimeout:
+      description: >-
+        How long, in seconds, each task waits for the group's other tasks.
+        (mandatory when enabled)
+      type: integer
+      format: int32
+      minimum: 1
+      example: 600
+      nullable: true
+    SynchronizedStart:
+      description: >-
+        Makes all the tasks of the group start their commands at the same
+        moment, once all of them are ready.
+      properties:
+        enabled:
+          description: Turns on the synchronized start for the group. The default is false.
+          type: boolean
+          default: false
+          example: true
+          nullable: true
+        port:
+          $ref: '#/components/schemas/SynchronizedStartPort'
+        timeoutSeconds:
+          $ref: '#/components/schemas/SynchronizedStartTimeout'
+      nullable: true
+      type: object
+    WorkflowGroupFields:
+      properties:
+        dependsOn:
+          $ref: '#/components/schemas/GroupDependsOn'
+        leader:
+          $ref: '#/components/schemas/GroupLeader'
+        name:
+          $ref: '#/components/schemas/GroupName'
+        nodePools:
+          $ref: '#/components/schemas/NodePools'
+        synchronizedStart:
+          $ref: '#/components/schemas/SynchronizedStart'
+      type: object
+    WorkflowProfileName:
+      description: >-
+        The name of the profile, which tasks use to reference it. It must be
+        unique among the profiles of its kind. (mandatory)
+      type: string
+      minLength: 1
+      maxLength: 63
+      example: h100
+      nullable: true
+      pattern: .*
+    TaskName:
+      description: >-
+        The name of the task. It must be unique in its group, and begin with a
+        letter. It can be omitted in a group with a single task, which then
+        takes the group's name.
+      type: string
+      minLength: 1
+      maxLength: 63
+      example: train
+      nullable: true
+      pattern: '^[a-z][-a-z0-9]{0,62}$'
+    TaskRetryLimit:
+      description: >-
+        The maximum number of retries. The task is retried when it ends with one
+        of `onExitCodes`, when it's preempted, and after an infrastructure error
+        such as a lost node. 0 means that the task isn't retried, and fails on
+        its first failure or preemption.
+      type: integer
+      format: int32
+      minimum: 0
+      example: 3
+      nullable: true
+    TaskExitCodeFrom:
+      description: The first exit code of the range. (mandatory)
+      type: integer
+      format: int32
+      minimum: 0
+      maximum: 255
+      example: 5
+      nullable: true
+    TaskExitCodeTo:
+      description: The last exit code of the range. (mandatory)
+      type: integer
+      format: int32
+      minimum: 0
+      maximum: 255
+      example: 7
+      nullable: true
+    TaskExitCodeRange:
+      description: 'A range of exit codes, including both ends.'
+      properties:
+        from:
+          $ref: '#/components/schemas/TaskExitCodeFrom'
+        to:
+          $ref: '#/components/schemas/TaskExitCodeTo'
+      nullable: true
+      type: object
+    TaskRetry:
+      description: >-
+        When and how many times the task is retried. Each retry runs the task
+        again as a new attempt. Retrying a task that decides its group's result
+        restarts the whole group.
+      properties:
+        limit:
+          $ref: '#/components/schemas/TaskRetryLimit'
+        onExitCodes:
+          description: Ranges of exit codes that retry the task.
+          type: array
+          items:
+            $ref: '#/components/schemas/TaskExitCodeRange'
+          maxItems: 256
+          nullable: true
+      nullable: true
+      type: object
+    WorkflowStorageType:
+      description: The type of the storage. (mandatory)
+      type: string
+      enum:
+        - s3
+      example: s3
+      nullable: true
+    WorkflowS3MountPath:
+      description: The path of the folder in the task's container. (mandatory)
+      type: string
+      minLength: 1
+      maxLength: 4096
+      example: /mnt/data
+      nullable: true
+      pattern: .*
+    WorkflowStorageRefInput:
+      description: The outputs of another task that the task reads.
+      properties:
+        group:
+          $ref: '#/components/schemas/GroupName'
+        task:
+          $ref: '#/components/schemas/TaskName'
+        mountPath:
+          $ref: '#/components/schemas/WorkflowS3MountPath'
+      nullable: true
+      type: object
+    WorkflowS3StorageRef:
+      description: A storage of the workflow that the task uses.
+      properties:
+        name:
+          $ref: '#/components/schemas/WorkflowProfileName'
+        type:
+          $ref: '#/components/schemas/WorkflowStorageType'
+        inputs:
+          description: The outputs of other tasks that the task reads.
+          type: array
+          items:
+            $ref: '#/components/schemas/WorkflowStorageRefInput'
+          maxItems: 1000
+          nullable: true
+        outputs:
+          description: >-
+            The folder in which the task writes its outputs. Its files are kept
+            in the storage, in a folder of the task's own.
+          properties:
+            mountPath:
+              $ref: '#/components/schemas/WorkflowS3MountPath'
+          nullable: true
+          type: object
+      nullable: true
+      type: object
+    WorkflowS3StorageRefs:
+      description: >-
+        The storages of the workflow, in the workflow's `storage`, that the task
+        uses.
+      type: array
+      items:
+        $ref: '#/components/schemas/WorkflowS3StorageRef'
+      maxItems: 1000
+      nullable: true
+    TaskSuccessExitCodes:
+      description: >-
+        Ranges of exit codes that end the task as succeeded, in addition to 0. A
+        non-zero exit code that isn't in this list or in `retry.onExitCodes`
+        fails the task.
+      type: array
+      items:
+        $ref: '#/components/schemas/TaskExitCodeRange'
+      maxItems: 256
+      nullable: true
+    WorkflowTask:
+      properties:
+        annotations:
+          $ref: '#/components/schemas/Annotations'
+        args:
+          $ref: '#/components/schemas/Args'
+        command:
+          $ref: '#/components/schemas/Command'
+        computeRef:
+          $ref: '#/components/schemas/WorkflowProfileName'
+        createHomeDir:
+          $ref: '#/components/schemas/CreateHomeDir'
+        environmentVariables:
+          $ref: '#/components/schemas/EnvironmentVariables'
+        image:
+          $ref: '#/components/schemas/Image'
+        imagePullPolicy:
+          $ref: '#/components/schemas/ImagePullPolicy'
+        imagePullSecrets:
+          $ref: '#/components/schemas/ImagePullSecrets'
+        labels:
+          $ref: '#/components/schemas/Labels'
+        name:
+          $ref: '#/components/schemas/TaskName'
+        placementRef:
+          $ref: '#/components/schemas/WorkflowProfileName'
+        probes:
+          $ref: '#/components/schemas/Probes'
+        retry:
+          $ref: '#/components/schemas/TaskRetry'
+        security:
+          nullable: true
+          properties:
+            allowPrivilegeEscalation:
+              $ref: '#/components/schemas/AllowPrivilegeEscalation'
+            capabilities:
+              $ref: '#/components/schemas/Capabilities'
+            hostIpc:
+              $ref: '#/components/schemas/HostIpc'
+            hostNetwork:
+              $ref: '#/components/schemas/HostNetwork'
+            privileged:
+              allOf:
+                - $ref: '#/components/schemas/Privileged'
+              x-internal: true
+            readOnlyRootFilesystem:
+              $ref: '#/components/schemas/ReadOnlyRootFileSystem'
+            runAsGid:
+              $ref: '#/components/schemas/RunAsGid'
+            runAsNonRoot:
+              $ref: '#/components/schemas/RunAsNonRoot'
+            runAsUid:
+              $ref: '#/components/schemas/RunAsUid'
+            seccompProfileType:
+              $ref: '#/components/schemas/SeccompProfileType'
+            supplementalGroups:
+              $ref: '#/components/schemas/SupplementalGroups'
+            uidGidSource:
+              $ref: '#/components/schemas/UidGidSource'
+          type: object
+        stdin:
+          $ref: '#/components/schemas/Stdin'
+        storage:
+          nullable: true
+          properties:
+            configMapVolume:
+              $ref: '#/components/schemas/ConfigMapItems'
+            emptyDirVolume:
+              $ref: '#/components/schemas/EmptyDirItems'
+            hostPath:
+              $ref: '#/components/schemas/HostPathItems'
+            secretVolume:
+              $ref: '#/components/schemas/SecretItems'
+          type: object
+        storageRef:
+          $ref: '#/components/schemas/WorkflowS3StorageRefs'
+        successExitCodes:
+          $ref: '#/components/schemas/TaskSuccessExitCodes'
+        terminationGracePeriodSeconds:
+          $ref: '#/components/schemas/TerminationGracePeriod'
+        tty:
+          $ref: '#/components/schemas/Tty'
+        workingDir:
+          $ref: '#/components/schemas/WorkingDir'
+      type: object
+    WorkflowGroups:
+      description: Definitions of the workflow groups.
+      type: array
+      items:
+        allOf:
+          - $ref: '#/components/schemas/WorkflowGroupFields'
+          - type: object
+            properties:
+              tasks:
+                type: array
+                items:
+                  $ref: '#/components/schemas/WorkflowTask'
+                maxItems: 1000
+    WorkflowEphemeralStorageRequest:
+      description: >-
+        The amount of local disk space (ephemeral storage) to allocate for the
+        task (1G, 20M, etc.), including the space of its S3 inputs and outputs.
+        The task will not be scheduled unless a node can guarantee this amount
+        of disk space.
+      type: string
+      pattern: '^([+]?[0-9.]+)([eEinumkKMGTP]*[-+]?[0-9]*)$'
+      example: 50G
+      minLength: 1
+      maxLength: 63
+      nullable: true
+    WorkflowComputeProfile:
+      properties:
+        cpuCoreLimit:
+          $ref: '#/components/schemas/CpuCoreLimit'
+        cpuCoreRequest:
+          $ref: '#/components/schemas/CpuCoreRequest'
+        cpuMemoryLimit:
+          $ref: '#/components/schemas/CpuMemoryLimit'
+        cpuMemoryRequest:
+          $ref: '#/components/schemas/CpuMemoryRequest'
+        ephemeralStorageRequest:
+          $ref: '#/components/schemas/WorkflowEphemeralStorageRequest'
+        extendedResources:
+          $ref: '#/components/schemas/ExtendedResources'
+        gpuComputeMode:
+          $ref: '#/components/schemas/GpuComputeMode'
+        gpuDevicesRequest:
+          $ref: '#/components/schemas/GpuDevicesRequest'
+        gpuMemoryLimit:
+          $ref: '#/components/schemas/GpuMemoryLimit'
+        gpuMemoryPortionLimit:
+          $ref: '#/components/schemas/GpuMemoryPortionLimit'
+        gpuMemoryPortionRequest:
+          $ref: '#/components/schemas/GpuMemoryPortionRequest'
+        gpuMemoryRequest:
+          $ref: '#/components/schemas/GpuMemoryRequest'
+        gpuRequestType:
+          $ref: '#/components/schemas/GpuRequestType'
+        largeShmRequest:
+          $ref: '#/components/schemas/LargeShmRequest'
+        name:
+          $ref: '#/components/schemas/WorkflowProfileName'
+      type: object
+    WorkflowComputeProfiles:
+      description: Defines the workflow compute profiles.
+      type: array
+      items:
+        $ref: '#/components/schemas/WorkflowComputeProfile'
+      maxItems: 100
+    WorkflowPlacementProfile:
+      properties:
+        name:
+          $ref: '#/components/schemas/WorkflowProfileName'
+        nodeAffinityRequired:
+          $ref: '#/components/schemas/NodeAffinityRequired'
+        tolerations:
+          $ref: '#/components/schemas/Tolerations'
+      type: object
+    WorkflowPlacementProfiles:
+      description: Defines the workflow placement profiles.
+      type: array
+      items:
+        $ref: '#/components/schemas/WorkflowPlacementProfile'
+      maxItems: 100
+    WorkflowS3BucketName:
+      description: The name of the bucket. (mandatory)
+      type: string
+      minLength: 1
+      example: my-bucket
+      nullable: true
+      pattern: .*
+    WorkflowS3Url:
+      description: >-
+        The url of the S3 service provider. The default is the URL of the Amazon
+        AWS S3 service.
+      type: string
+      minLength: 1
+      example: 'https://s3.amazonaws.com'
+      nullable: true
+      pattern: .*
+    WorkflowS3Common:
+      properties:
+        name:
+          $ref: '#/components/schemas/WorkflowProfileName'
+        bucket:
+          $ref: '#/components/schemas/WorkflowS3BucketName'
+        url:
+          $ref: '#/components/schemas/WorkflowS3Url'
+      nullable: true
+      type: object
+    WorkflowS3Instance:
+      allOf:
+        - $ref: '#/components/schemas/WorkflowS3Common'
+        - $ref: '#/components/schemas/S3AccessKey'
+        - $ref: '#/components/schemas/ExcludeField'
+      nullable: true
+      type: object
+    WorkflowS3Items:
+      description: Set of S3 buckets that the tasks of the workflow can use.
+      type: array
+      items:
+        $ref: '#/components/schemas/WorkflowS3Instance'
+      nullable: true
+    WorkflowStorageProfile:
+      nullable: true
+      properties:
+        s3:
+          $ref: '#/components/schemas/WorkflowS3Items'
+      type: object
+    WorkflowStorageProfiles:
+      description: Defines the workflow storage profiles.
+      type: array
+      items:
+        $ref: '#/components/schemas/WorkflowStorageProfile'
+      maxItems: 100
+    WorkflowSpecSpec:
+      description: The specifications of the workflow.
+      type: object
+      allOf:
+        - $ref: '#/components/schemas/WorkflowFields'
+        - type: object
+          properties:
+            groups:
+              $ref: '#/components/schemas/WorkflowGroups'
+            compute:
+              $ref: '#/components/schemas/WorkflowComputeProfiles'
+            placement:
+              $ref: '#/components/schemas/WorkflowPlacementProfiles'
+            storage:
+              $ref: '#/components/schemas/WorkflowStorageProfiles'
+    WorkflowSpec:
+      description: The specifications of the workflow to be created.
+      type: object
+      properties:
+        spec:
+          $ref: '#/components/schemas/WorkflowSpecSpec'
+    WorkflowCreationRequest:
+      allOf:
+        - $ref: '#/components/schemas/WorkloadCreationMeta'
+        - $ref: '#/components/schemas/WorkflowSpec'
+    Workflow:
+      allOf:
+        - $ref: '#/components/schemas/WorkloadMeta'
+        - $ref: '#/components/schemas/WorkflowSpec'
     TemplateId:
       description: A unique ID of the template.
       type: string
@@ -55202,6 +54927,8 @@ components:
     MasterTemplateSpec:
       nullable: true
       properties:
+        accelerator:
+          $ref: '#/components/schemas/AcceleratorSelection'
         annotations:
           $ref: '#/components/schemas/Annotations'
         args:
@@ -55254,6 +54981,8 @@ components:
           $ref: '#/components/schemas/EnvironmentVariables'
         exposedUrls:
           $ref: '#/components/schemas/ExposedUrls'
+        gpuType:
+          $ref: '#/components/schemas/GpuType'
         image:
           $ref: '#/components/schemas/Image'
         imagePullPolicy:
@@ -55411,6 +55140,8 @@ components:
       allOf:
         - nullable: true
           properties:
+            accelerator:
+              $ref: '#/components/schemas/AcceleratorSelection'
             annotations:
               $ref: '#/components/schemas/Annotations'
             args:
@@ -55463,6 +55194,8 @@ components:
               $ref: '#/components/schemas/EnvironmentVariables'
             exposedUrls:
               $ref: '#/components/schemas/ExposedUrls'
+            gpuType:
+              $ref: '#/components/schemas/GpuType'
             image:
               $ref: '#/components/schemas/Image'
             imagePullPolicy:
@@ -55681,6 +55414,8 @@ components:
       allOf:
         - nullable: true
           properties:
+            accelerator:
+              $ref: '#/components/schemas/AcceleratorSelection'
             annotations:
               $ref: '#/components/schemas/Annotations'
             args:
@@ -55735,6 +55470,8 @@ components:
               $ref: '#/components/schemas/EnvironmentVariables'
             exposedUrls:
               $ref: '#/components/schemas/ExposedUrls'
+            gpuType:
+              $ref: '#/components/schemas/GpuType'
             image:
               $ref: '#/components/schemas/Image'
             imagePullPolicy:
@@ -55879,6 +55616,8 @@ components:
       allOf:
         - nullable: true
           properties:
+            accelerator:
+              $ref: '#/components/schemas/AcceleratorSelection'
             annotations:
               $ref: '#/components/schemas/Annotations'
             args:
@@ -55935,6 +55674,8 @@ components:
               $ref: '#/components/schemas/EnvironmentVariables'
             exposedUrls:
               $ref: '#/components/schemas/ExposedUrls'
+            gpuType:
+              $ref: '#/components/schemas/GpuType'
             image:
               $ref: '#/components/schemas/Image'
             imagePullPolicy:
@@ -56120,6 +55861,8 @@ components:
     InferenceTemplateSpec:
       allOf:
         - properties:
+            accelerator:
+              $ref: '#/components/schemas/AcceleratorSelection'
             annotations:
               $ref: '#/components/schemas/Annotations'
             args:
@@ -56168,6 +55911,8 @@ components:
               $ref: '#/components/schemas/EnvironmentVariables'
             exposedUrls:
               $ref: '#/components/schemas/ExposedUrls'
+            gpuType:
+              $ref: '#/components/schemas/GpuType'
             image:
               $ref: '#/components/schemas/Image'
             imagePullPolicy:
@@ -56298,6 +56043,8 @@ components:
         - $ref: '#/components/schemas/TemplateAssets'
     DistributedInferenceLeaderWorkerTemplateSpec:
       properties:
+        accelerator:
+          $ref: '#/components/schemas/AcceleratorSelection'
         annotations:
           $ref: '#/components/schemas/Annotations'
         args:
@@ -56342,6 +56089,8 @@ components:
           $ref: '#/components/schemas/CreateHomeDir'
         environmentVariables:
           $ref: '#/components/schemas/EnvironmentVariables'
+        gpuType:
+          $ref: '#/components/schemas/GpuType'
         image:
           $ref: '#/components/schemas/Image'
         imagePullPolicy:
@@ -56502,6 +56251,8 @@ components:
       nullable: true
     DistributedInferenceLeaderWorkerDefaultsV21:
       properties:
+        accelerator:
+          $ref: '#/components/schemas/AcceleratorSelection'
         annotations:
           $ref: '#/components/schemas/AnnotationsDefaults'
         args:
@@ -56514,6 +56265,8 @@ components:
           $ref: '#/components/schemas/CreateHomeDir'
         environmentVariables:
           $ref: '#/components/schemas/EnvironmentVariablesDefaults'
+        gpuType:
+          $ref: '#/components/schemas/GpuType'
         image:
           $ref: '#/components/schemas/Image'
         imagePullPolicy:
@@ -57867,20 +57620,6 @@ components:
         stage:
           type: string
           readOnly: true
-    GetEnableHybridSubmission:
-      type: object
-      properties:
-        value:
-          $ref: '#/components/schemas/GetEnableSettingsValue'
-        displayName:
-          type: string
-          readOnly: true
-        description:
-          type: string
-          readOnly: true
-        stage:
-          type: string
-          readOnly: true
     GetGpuOverProvisioning:
       type: object
       properties:
@@ -57916,8 +57655,6 @@ components:
           $ref: '#/components/schemas/GetEnablePolicies'
         workloadSubmissionV2Enabled:
           $ref: '#/components/schemas/GetWorkloadSubmissionV2Enabled'
-        enableHybridSubmission:
-          $ref: '#/components/schemas/GetEnableHybridSubmission'
         gpuOverProvisioning:
           $ref: '#/components/schemas/GetGpuOverProvisioning'
         applicationSubmission:
@@ -57927,7 +57664,6 @@ components:
       enum:
         - enablePolicies
         - workloadSubmissionV2Enabled
-        - enableHybridSubmission
         - gpuOverProvisioning
         - applicationSubmission
     GetWorkloadsSetting:
@@ -58007,11 +57743,6 @@ components:
         enabled:
           type: boolean
     WorkloadSubmissionV2EnabledSetting:
-      type: object
-      properties:
-        enabled:
-          type: boolean
-    EnableHybridSubmissionSetting:
       type: object
       properties:
         enabled:
@@ -59096,7 +58827,9 @@ components:
             labels:
               $ref: '#/components/schemas/Labels'
             loadAwareRouting:
-              $ref: '#/components/schemas/LoadAwareRouting'
+              allOf:
+                - $ref: '#/components/schemas/LoadAwareRouting'
+              x-internal: true
             modelStore:
               nullable: true
               properties:
@@ -63528,23 +63261,6 @@ components:
       schema:
         type: string
         format: uuid
-    ProjectIdOptional:
-      name: projectId
-      in: query
-      description: The id of the project
-      required: false
-      schema:
-        type: string
-        example: 4500001
-    WorkloadIdOptional:
-      name: workloadId
-      in: query
-      description: The id of the workload
-      required: false
-      schema:
-        type: string
-        format: uuid
-        example: d73a738f-fab3-430a-8fa3-5241493d7128
     AssetKind:
       name: kind
       in: query

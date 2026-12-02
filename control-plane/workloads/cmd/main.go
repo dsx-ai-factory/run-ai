@@ -14,6 +14,7 @@ import (
 	authorization_client "github.com/dsx-ai-factory/run-ai/control-plane/authorization/pkg/client"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-and-policies/clients/orgunit"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-and-policies/clients/policies"
+	"github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/database/go_migrations"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/metrics_exporter"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/services_crud"
 	runai_config "github.com/dsx-ai-factory/run-ai/runai-common-packages/config"
@@ -36,7 +37,6 @@ import (
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/runaihttp"
 
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/config"
-	"github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/database/go_migrations"
 	pubsub "github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/pubsub"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/router"
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/cache/v2"
@@ -101,9 +101,6 @@ func init() {
 	if err := setting.Register[*workload_settings.WorkloadSubmissionV2Enabled](); err != nil {
 		logging.Errorf("Failed to register WorkloadSubmissionV2Enabled setting: %v", err)
 	}
-	if err := setting.Register[*workload_settings.EnableHybridSubmission](); err != nil {
-		logging.Errorf("Failed to register EnableHybridSubmission setting: %v", err)
-	}
 	if err := setting.Register[*workload_settings.GpuOverProvisioning](); err != nil {
 		logging.Errorf("Failed to register GpuOverProvisioning setting: %v", err)
 	}
@@ -165,9 +162,6 @@ func runSettingsMigration() {
 	}
 	if err := setting.Migrate[*workload_settings.WorkloadSubmissionV2Enabled](); err != nil {
 		logging.Fatalf("failed to migrate WorkloadSubmissionV2Enabled: %v", err)
-	}
-	if err := setting.Migrate[*workload_settings.EnableHybridSubmission](); err != nil {
-		logging.Fatalf("failed to migrate EnableHybridSubmission: %v", err)
 	}
 	if err := setting.Migrate[*workload_settings.GpuOverProvisioning](); err != nil {
 		logging.Fatalf("failed to migrate GpuOverProvisioning: %v", err)

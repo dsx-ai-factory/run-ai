@@ -89,6 +89,7 @@ func RegisterSuspendDefCacheStore() {
 }
 
 type WorkloadsV2Impl struct {
+	credentialsClient      credentialAssetsClient
 	k8sUtil                *K8sResourceUtil
 	settingsManager        *settings.SettingsManager
 	gvkPluginFactory       *plugins.Factory
@@ -424,13 +425,22 @@ func (w *WorkloadsV2Impl) CreateWorkloadV2WithDryRun(ctx context.Context, reques
 		qRecord.Configuration.PodOwnershipLabelsStamped = true
 	}
 
+	// the record is saved before the workloads service is notified, so a request that loses the name to a
+	// simultaneous request does not leave a workload in the workloads service
+	dbErr := dao.DbUpsertWorkload(ctx, &qRecord)
+	if dbErr != nil {
+		// a unique index guarantees that a project has a single record of a workload name. ValidateWorkloadName
+		// can't guarantee it, simultaneous requests with the same name all pass it
+		if dbErr.Code == http.StatusConflict {
+			return nil, SingleError(newNameInUseError(name))
+		}
+
+		return nil, SingleError(ToSubmissionErrorV2(dbErr))
+	}
+
 	notificationCtx := context.WithoutCancel(ctx)
 	go notifyWorkloadCreated(notificationCtx, &qRecord)
 
-	dbErr := dao.DbUpsertWorkload(ctx, &qRecord)
-	if dbErr != nil {
-		return nil, SingleError(ToSubmissionErrorV2(dbErr))
-	}
 	if options.RecordAction && !options.DryRun {
 		w.recordAcceptedWorkloadAction(ctx, &qRecord, workloadsApi.WORKLOADACTIONTYPE_CREATE)
 	}
@@ -463,6 +473,9 @@ func (w *WorkloadsV2Impl) buildConfiguration(ctx context.Context, configParams a
 	}
 
 	if pc := configParams.UserCredentials; pc != nil && len(pc.Sources) > 0 {
+		if err := w.validateUserCredentials(ctx, pc.Sources); err != nil {
+			return nil, err
+		}
 		sources := make([]string, 0, len(pc.Sources))
 		for _, s := range pc.Sources {
 			sources = append(sources, s.Ref)
@@ -599,10 +612,14 @@ func (w *WorkloadsV2Impl) ValidateWorkloadName(ctx context.Context, name string,
 	}
 
 	if count != 0 {
-		return NewSubmissionErrorWithField(http.StatusConflict, fmt.Sprintf("workload with name '%s' already exists in this project", name), ErrorFieldName)
+		return newNameInUseError(name)
 	}
 
 	return nil
+}
+
+func newNameInUseError(name string) *api.SubmissionErrorV2 {
+	return NewSubmissionErrorWithField(http.StatusConflict, fmt.Sprintf("workload with name '%s' already exists in this project", name), ErrorFieldName)
 }
 
 // generateNameSuffix generates a suffix for workload names
