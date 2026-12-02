@@ -358,5 +358,5 @@ func getWorkflowSnapshot(ctx context.Context, workloadId string) (*models_crud.W
 		permittedScopes = nil
 	}
 
-	return dao_crud.DbGetWorkflowSnapshot(ctx, tenantId, Workflow, workloadId, permittedScopes)
+	return dao_crud.DbGetWorkflowSnapshot(ctx, tenantId, workloadId, permittedScopes)
 }
