@@ -9,6 +9,7 @@ import (
 	"net/http"
 
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads/internal/generated/pkg/api"
+	"github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/database/dao"
 	testing "github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/test"
 	"github.com/google/uuid"
 	. "github.com/onsi/ginkgo/v2"
@@ -107,6 +108,27 @@ var _ = Describe("Internal Enrich Ranking API tests", func() {
 			Expect(item.PendingWorkloadsCount).NotTo(BeNil())
 			Expect(*item.RunningWorkloadsCount).To(BeNumerically(">=", 0))
 			Expect(*item.PendingWorkloadsCount).To(BeNumerically(">=", 0))
+		})
+
+		It("should not count the tasks of a workflow", func() {
+			projectId := uuid.NewString()
+			clusterId := uuid.NewString()
+			task := func(phase api.Phase) api.WorkloadSyncFields {
+				workload := createWorkloadWithPhase(projectId, clusterId, phase, nil)
+				workload.Type = dao.WorkflowTaskType
+				return workload
+			}
+
+			syncWorkloads(projectId, []api.WorkloadSyncFields{
+				createWorkloadWithPhase(projectId, clusterId, api.PHASE_PENDING, nil),
+				task(api.PHASE_PENDING),
+				task(api.PHASE_RUNNING),
+			})
+
+			item := callEnrichmentAPIEventually(projectId, clusterId, nil, int32(1))
+
+			Expect(item.RunningWorkloadsCount).NotTo(BeNil())
+			Expect(*item.RunningWorkloadsCount).To(Equal(int32(0)))
 		})
 	})
 

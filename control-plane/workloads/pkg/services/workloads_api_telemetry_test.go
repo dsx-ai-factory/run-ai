@@ -42,6 +42,7 @@ var _ = Describe("Workloads API tests", Ordered, func() {
 		id6 := uuid.NewString()
 		id7 := uuid.NewString()
 		id8 := uuid.NewString()
+		taskId := uuid.NewString()
 		// Project with deleted workloads
 		workloadsService.SyncWorkloads(ctx, []string{}, api.WorkloadsSyncRequest{
 			ProjectId: "10",
@@ -66,6 +67,8 @@ var _ = Describe("Workloads API tests", Ordered, func() {
 				setupCustomWorkload(id4, AnotherProjectId, "AnotherProjectId", testing.ClusterUuid2, "2", "dep-2", InferenceType),
 				setupCustomWorkload(id5, AnotherProjectId, "AnotherProjectId", testing.ClusterUuid2, "1", "dep-1", DefaultType),
 				setupCustomWorkload(id6, AnotherProjectId, "AnotherProjectId", testing.ClusterUuid2, "2", "dep-2", DefaultType),
+				// A workflow task's row, with a pod of its own, which none of the telemetry counts.
+				setupCustomWorkload(taskId, AnotherProjectId, "AnotherProjectId", testing.ClusterUuid2, "1", "dep-1", dao.WorkflowTaskType),
 			},
 		})
 		Expect(apiResponse.Code).To(Equal(http.StatusNoContent))
@@ -89,6 +92,7 @@ var _ = Describe("Workloads API tests", Ordered, func() {
 		podId5 := uuid.NewString()
 		podId6 := uuid.NewString()
 		podId7 := uuid.NewString()
+		taskPodId := uuid.NewString()
 		allocatedGpu1 := 2.0
 		allocatedGpu2 := 1.0
 		nodepool1 := DefaultNodepool
@@ -103,6 +107,7 @@ var _ = Describe("Workloads API tests", Ordered, func() {
 				setupCustomPod(podId5, id3, AnotherProjectId, testing.ClusterUuid2, &nodepool2, &allocatedGpu1, &allocatedGpu1),
 				setupCustomPod(podId6, id4, AnotherProjectId, testing.ClusterUuid2, &nodepool2, &allocatedGpu1, &allocatedGpu1),
 				setupCustomPod(podId7, id5, AnotherProjectId, testing.ClusterUuid2, &nodepool2, &allocatedGpu1, &allocatedGpu1),
+				setupCustomPod(taskPodId, taskId, AnotherProjectId, testing.ClusterUuid2, &nodepool1, &allocatedGpu1, &allocatedGpu1),
 			},
 		})
 		Expect(apiPodResponse.Code).To(Equal(http.StatusNoContent))

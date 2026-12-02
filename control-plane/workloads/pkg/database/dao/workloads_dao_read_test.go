@@ -33,8 +33,8 @@ const (
 	wlReadCountFromMatViewSelect = "SELECT count(*) FROM workloads_materialized_wrapper_view WHERE tenant_id = ? AND deleted_at IS NULL"
 	wlReadCountFullSelect        = "SELECT count(*) FROM workloads_view WHERE tenant_id = ? AND ((false OR project_id IN ( 'p1'))) AND deleted_at IS NOT NULL AND name = ? AND (search_vector @@ to_tsquery('english', ? || ':*'))"
 
-	wlReadRankingProjectsSelect = "SELECT project_id, COUNT(*) FILTER (WHERE phase = 'Running') as running_count, COUNT(*) FILTER (WHERE phase = 'Pending') as pending_count FROM workloads_view WHERE tenant_id = ? AND cluster_id = ? AND phase IN ('Running', 'Pending') AND deleted_at IS NULL AND project_id IN (?,?) GROUP BY project_id"
-	wlReadRankingDeptsSelect    = "SELECT department_id, COUNT(*) FILTER (WHERE phase = 'Running' AND ?::text = ANY(current_nodepools)) as running_count, COUNT(*) FILTER (WHERE phase = 'Pending' AND cardinality(requested_nodepools) = 1 AND ?::text = ANY(requested_nodepools)) as pending_count FROM workloads_view WHERE tenant_id = ? AND cluster_id = ? AND phase IN ('Running', 'Pending') AND deleted_at IS NULL AND department_id IN (?) GROUP BY department_id"
+	wlReadRankingProjectsSelect = "SELECT project_id, COUNT(*) FILTER (WHERE phase = 'Running') as running_count, COUNT(*) FILTER (WHERE phase = 'Pending') as pending_count FROM workloads_view WHERE tenant_id = ? AND cluster_id = ? AND type <> ? AND phase IN ('Running', 'Pending') AND deleted_at IS NULL AND project_id IN (?,?) GROUP BY project_id"
+	wlReadRankingDeptsSelect    = "SELECT department_id, COUNT(*) FILTER (WHERE phase = 'Running' AND ?::text = ANY(current_nodepools)) as running_count, COUNT(*) FILTER (WHERE phase = 'Pending' AND cardinality(requested_nodepools) = 1 AND ?::text = ANY(requested_nodepools)) as pending_count FROM workloads_view WHERE tenant_id = ? AND cluster_id = ? AND type <> ? AND phase IN ('Running', 'Pending') AND deleted_at IS NULL AND department_id IN (?) GROUP BY department_id"
 
 	wlReadListSelect        = "SELECT * FROM workloads_view WHERE tenant_id = ? AND workloads_view.deleted_at IS NULL ORDER BY id DESC"
 	wlReadListMatViewSelect = "SELECT * FROM workloads_materialized_wrapper_view WHERE tenant_id = ? AND workloads_materialized_wrapper_view.deleted_at IS NULL ORDER BY id DESC"
@@ -46,11 +46,11 @@ const (
 	wlReadCountNodepoolSelect    = "SELECT count(*) FROM workloads_view WHERE tenant_id = ? AND deleted_at IS NULL AND EXISTS (SELECT 1 FROM unnest(current_nodepools) AS np WHERE np = ?)"
 	wlReadMatchAnyNodepoolClause = "EXISTS (SELECT 1 FROM unnest(current_nodepools) AS np WHERE np %s ?)"
 
-	wlReadTelemetryCountSelect       = "SELECT COUNT(id) as data FROM workloads_view WHERE tenant_id = ? AND deleted_at IS NULL"
-	wlReadTelemetryCountGroupsSelect = "SELECT COUNT(id) as data, cluster_id as group1_main_value, cluster_name as group1_secondary_value, project_id as group2_main_value FROM workloads_view WHERE tenant_id = ? AND deleted_at IS NULL AND ((false OR project_id IN ( 'p1'))) AND cluster_id = ? AND ? = ANY(current_nodepools) AND department_id = ? AND project_id = ? AND phase IN (?) GROUP BY cluster_id,cluster_name,project_id"
-	wlReadTelemetryCountPendingNpSel = "SELECT COUNT(id) as data FROM workloads_view WHERE tenant_id = ? AND deleted_at IS NULL AND array_length(requested_nodepools, 1) = 1 AND ? = ANY(requested_nodepools) AND phase IN (?)"
-	wlReadTelemetryGpuSelect         = "SELECT COALESCE(SUM(allocated_gpu), 0) as data FROM workloads_view WHERE tenant_id = ? AND deleted_at IS NULL"
-	wlReadTelemetryIdleGpuSelect     = "SELECT COALESCE(SUM(idle_allocated_gpus), 0) as data FROM workloads_view WHERE tenant_id = ? AND deleted_at IS NULL"
+	wlReadTelemetryCountSelect       = "SELECT COUNT(id) as data FROM workloads_view WHERE tenant_id = ? AND deleted_at IS NULL AND type <> ?"
+	wlReadTelemetryCountGroupsSelect = "SELECT COUNT(id) as data, cluster_id as group1_main_value, cluster_name as group1_secondary_value, project_id as group2_main_value FROM workloads_view WHERE tenant_id = ? AND deleted_at IS NULL AND type <> ? AND ((false OR project_id IN ( 'p1'))) AND cluster_id = ? AND ? = ANY(current_nodepools) AND department_id = ? AND project_id = ? AND phase IN (?) GROUP BY cluster_id,cluster_name,project_id"
+	wlReadTelemetryCountPendingNpSel = "SELECT COUNT(id) as data FROM workloads_view WHERE tenant_id = ? AND deleted_at IS NULL AND type <> ? AND array_length(requested_nodepools, 1) = 1 AND ? = ANY(requested_nodepools) AND phase IN (?)"
+	wlReadTelemetryGpuSelect         = "SELECT COALESCE(SUM(allocated_gpu), 0) as data FROM workloads_view WHERE tenant_id = ? AND deleted_at IS NULL AND type <> ?"
+	wlReadTelemetryIdleGpuSelect     = "SELECT COALESCE(SUM(idle_allocated_gpus), 0) as data FROM workloads_view WHERE tenant_id = ? AND deleted_at IS NULL AND type <> ?"
 
 	wlReadPhaseSelect            = "SELECT * FROM workloads WHERE tenant_id = ? AND id = ? ORDER BY workloads.id LIMIT ?"
 	wlReadPhaseWithClusterSelect = "SELECT * FROM workloads WHERE tenant_id = ? AND id = ? AND cluster_id = ? ORDER BY workloads.id LIMIT ?"
@@ -465,7 +465,7 @@ var _ = Describe("DbGetWorkloads", func() {
 var _ = Describe("DbGetWorkloadCount", func() {
 	It("returns the workload count", func() {
 		m := setupDaoMock(GinkgoT())
-		m.ExpectQuery(wlReadTelemetryCountSelect).Returns([]wlReadSimpleTelemetryRow{{Data: "9"}})
+		m.ExpectQuery(wlReadTelemetryCountSelect, 1, WorkflowTaskType).Returns([]wlReadSimpleTelemetryRow{{Data: "9"}})
 
 		values, apiErr := wlReadDao().DbGetWorkloadCount(testCtx(1), 1, "", "", "", "", nil, nil, nil, nil)
 
