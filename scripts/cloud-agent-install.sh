@@ -79,6 +79,21 @@ fi
 command -v make >/dev/null || sudo apt-get install -y -qq make
 command -v go >/dev/null || sudo apt-get install -y -qq golang-go
 
+if ! sg docker -c "docker buildx version" >/dev/null 2>&1; then
+  buildx_ver="v0.30.1"
+  arch="$(uname -m)"
+  case "${arch}" in
+    x86_64) arch=amd64 ;;
+    aarch64) arch=arm64 ;;
+  esac
+  mkdir -p "${HOME}/.docker/cli-plugins"
+  curl -fsSL "https://github.com/docker/buildx/releases/download/${buildx_ver}/buildx-${buildx_ver}.linux-${arch}" \
+    -o "${HOME}/.docker/cli-plugins/docker-buildx"
+  chmod +x "${HOME}/.docker/cli-plugins/docker-buildx"
+  sudo mkdir -p /usr/local/lib/docker/cli-plugins
+  sudo cp "${HOME}/.docker/cli-plugins/docker-buildx" /usr/local/lib/docker/cli-plugins/docker-buildx
+fi
+
 # QEMU binfmt for linux/amd64 image builds on arm64 hosts.
 if command -v docker >/dev/null; then
   sg docker -c "docker info >/dev/null 2>&1 || true" 2>/dev/null || true
@@ -87,6 +102,11 @@ if command -v docker >/dev/null; then
   elif sg docker -c "docker run --privileged --rm tonistiigi/binfmt --install amd64" 2>/dev/null; then
     sg docker -c "docker run --rm --platform linux/amd64 busybox true"
   fi
+fi
+
+if [[ -n "${GITHUB_TOKEN:-}" ]]; then
+  export GOPRIVATE="${GOPRIVATE:-github.com/run-ai/*}"
+  git config --global url."https://${GITHUB_TOKEN}@github.com/".insteadOf "https://github.com/" 2>/dev/null || true
 fi
 
 echo "cloud-agent-install: complete"
