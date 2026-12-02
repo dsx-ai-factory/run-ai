@@ -302,3 +302,19 @@ func TestExpectQuery_TimeAndValuerColumns(t *testing.T) {
 	require.Nil(t, results[1].ReleasedAt)
 	require.False(t, results[1].DeletedAt.Valid)
 }
+
+type leaseOwner struct {
+	Team string `json:"team"`
+}
+
+func TestExpectExec_StructArgSentAsJSON(t *testing.T) {
+	db, mocker := dbtesting.NewMocker(t)
+
+	owner := leaseOwner{Team: "core"}
+	mocker.ExpectTransaction().Begin()
+	mocker.ExpectExec("UPDATE leases SET owner=? WHERE id = ?", owner, 1).Returns(1)
+	mocker.ExpectTransaction().Commit()
+
+	_, err := db.Table("leases").Where("id = ?", 1).UpdateColumn("owner", owner)
+	require.NoError(t, err)
+}

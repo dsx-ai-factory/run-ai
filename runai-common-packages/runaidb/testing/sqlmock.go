@@ -51,7 +51,7 @@ func (f ErrorTranslatorFunc) Translate(err error) error {
 }
 
 func NewGormMocker(t TestingT) (*gorm.DB, Mocker) {
-	sqlDB, mock, err := sqlmock.New(sqlmock.QueryMatcherOption(queryMatcher))
+	sqlDB, mock, err := sqlmock.New(sqlmock.QueryMatcherOption(queryMatcher), sqlmock.ValueConverterOption(jsonFallbackConverter{}))
 	if err != nil {
 		t.Errorf("sqlmock: failed to create mock: %v", err)
 		return nil, nil
@@ -151,6 +151,15 @@ func (q *queryExpectation) Returns(rows any) {
 
 func (q *queryExpectation) ReturnsError(err error) {
 	q.exp.WillReturnError(err)
+}
+
+type jsonFallbackConverter struct{}
+
+func (jsonFallbackConverter) ConvertValue(v any) (driver.Value, error) {
+	if dv, err := driver.DefaultParameterConverter.ConvertValue(v); err == nil {
+		return dv, nil
+	}
+	return json.Marshal(v)
 }
 
 var dollarPlaceholder = regexp.MustCompile(`\$\d+`)
