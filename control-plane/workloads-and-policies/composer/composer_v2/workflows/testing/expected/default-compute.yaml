@@ -64,7 +64,10 @@ Workflow:
         name: main
         resources: {}
       inputs: {}
-      metadata: {}
+      metadata:
+        labels:
+          run.ai/workflow-group: a
+          run.ai/workflow-task: a
       name: task-0-a
       outputs: {}
     - container:
@@ -88,7 +91,10 @@ Workflow:
             cpu: "2"
             memory: 2Gi
       inputs: {}
-      metadata: {}
+      metadata:
+        labels:
+          run.ai/workflow-group: b
+          run.ai/workflow-task: b
       name: task-1-b
       outputs: {}
     - container:
@@ -106,7 +112,10 @@ Workflow:
         name: main
         resources: {}
       inputs: {}
-      metadata: {}
+      metadata:
+        labels:
+          run.ai/workflow-group: c
+          run.ai/workflow-task: c
       name: task-2-c
       outputs: {}
     - container:
@@ -124,7 +133,10 @@ Workflow:
         name: main
         resources: {}
       inputs: {}
-      metadata: {}
+      metadata:
+        labels:
+          run.ai/workflow-group: d
+          run.ai/workflow-task: d
       name: task-3-d
       outputs: {}
   status:

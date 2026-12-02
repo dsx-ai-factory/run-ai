@@ -55,6 +55,9 @@ Workflow:
           gpu-fraction-num-devices: "1"
           kai.scheduler/container.main.gpu-memory.portion.limit: "0.8"
           nvidia.com/container.main.gpu-compute.mode: sm-sharing
+        labels:
+          run.ai/workflow-group: portion
+          run.ai/workflow-task: portion
       name: task-0-portion
       outputs: {}
     - container:
@@ -74,6 +77,9 @@ Workflow:
           gpu-fraction-container-name: main
           nvidia.com/container.main.gpu-memory.limit: 8Gi
           nvidia.com/container.main.gpu-memory.request: 4Gi
+        labels:
+          run.ai/workflow-group: memory
+          run.ai/workflow-task: memory
       name: task-1-memory
       outputs: {}
   status:

@@ -48,7 +48,10 @@ Workflow:
         name: main
         resources: {}
       inputs: {}
-      metadata: {}
+      metadata:
+        labels:
+          run.ai/workflow-group: hello
+          run.ai/workflow-task: hello
       name: task-0-hello
       outputs: {}
   status:

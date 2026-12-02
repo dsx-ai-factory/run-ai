@@ -58,7 +58,10 @@ Workflow:
         - mountPath: /mnt/out
           name: s3-out-0
       inputs: {}
-      metadata: {}
+      metadata:
+        labels:
+          run.ai/workflow-group: prepare
+          run.ai/workflow-task: prepare
       name: task-0-prepare
       outputs:
         artifacts:
@@ -126,7 +129,10 @@ Workflow:
             secretKeySecret:
               key: SecretKey
               name: robotics-s3
-      metadata: {}
+      metadata:
+        labels:
+          run.ai/workflow-group: hil
+          run.ai/workflow-task: train
       name: task-1-train
       outputs:
         artifacts:
@@ -180,7 +186,10 @@ Workflow:
         name: main
         resources: {}
       inputs: {}
-      metadata: {}
+      metadata:
+        labels:
+          run.ai/workflow-group: hil
+          run.ai/workflow-task: monitor
       name: task-1-monitor
       outputs: {}
     - container:
@@ -245,7 +254,10 @@ Workflow:
             secretKeySecret:
               key: password
               name: minio-creds
-      metadata: {}
+      metadata:
+        labels:
+          run.ai/workflow-group: evaluate
+          run.ai/workflow-task: evaluate
       name: task-2-evaluate
       outputs:
         artifacts:

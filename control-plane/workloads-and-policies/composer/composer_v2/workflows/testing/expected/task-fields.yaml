@@ -70,7 +70,10 @@ Workflow:
         - mountPath: /home/runai-home
           name: user-data
       inputs: {}
-      metadata: {}
+      metadata:
+        labels:
+          run.ai/workflow-group: train
+          run.ai/workflow-task: train
       name: task-0-train
       outputs: {}
       podSpecPatch: '{"terminationGracePeriodSeconds":60}'
@@ -96,7 +99,10 @@ Workflow:
         - mountPath: /home/runai-home
           name: user-data
       inputs: {}
-      metadata: {}
+      metadata:
+        labels:
+          run.ai/workflow-group: evaluate
+          run.ai/workflow-task: evaluate
       name: task-1-evaluate
       outputs: {}
       volumes:

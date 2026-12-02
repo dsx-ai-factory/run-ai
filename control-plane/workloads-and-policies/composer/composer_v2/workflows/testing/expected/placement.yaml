@@ -69,6 +69,9 @@ Workflow:
       metadata:
         annotations:
           runai-nodepools: cpu
+        labels:
+          run.ai/workflow-group: prepare
+          run.ai/workflow-task: prepare
       name: task-0-prepare
       outputs: {}
     - dag:
@@ -125,6 +128,9 @@ Workflow:
       metadata:
         annotations:
           runai-nodepools: robotics robotics-spare
+        labels:
+          run.ai/workflow-group: hil
+          run.ai/workflow-task: train
       name: task-1-train
       outputs: {}
     - affinity:
@@ -182,6 +188,9 @@ Workflow:
       metadata:
         annotations:
           runai-nodepools: robotics robotics-spare
+        labels:
+          run.ai/workflow-group: hil
+          run.ai/workflow-task: robot
       name: task-1-robot
       outputs: {}
       tolerations:
@@ -220,6 +229,9 @@ Workflow:
       metadata:
         annotations:
           runai-nodepools: robotics robotics-spare
+        labels:
+          run.ai/workflow-group: hil
+          run.ai/workflow-task: monitor
       name: task-1-monitor
       outputs: {}
     - affinity:
@@ -248,6 +260,9 @@ Workflow:
       metadata:
         annotations:
           runai-nodepools: default
+        labels:
+          run.ai/workflow-group: evaluate
+          run.ai/workflow-task: evaluate
       name: task-2-evaluate
       outputs: {}
   status:
