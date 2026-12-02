@@ -7,6 +7,7 @@ package dao
 
 import (
 	"context"
+	"fmt"
 	"time"
 
 	"k8s.io/utils/ptr"
@@ -206,91 +207,114 @@ func countNodePoolResources(
 	return &count, nil
 }
 
-func SumProjectNodePoolResourcesGpuWeights(ctx context.Context, tenantId string, nodePoolId string,
-	filterBy []queryapi.Filter, nodePoolAdjustableWeights bool,
-	permittedScopes *openapi.PermittedScopes,
-) (*float64, error) {
+type NodePoolResourcesSums struct {
+	DeservedSum float64
+	WeightsSum  float64
+}
+
+type NodePoolResourcesRankSums struct {
+	Rank  string
+	Count int64
+	NodePoolResourcesSums
+}
+
+// deserved_sum is -1 if any value is unlimited.
+func nodePoolResourcesSumsSelect(nodePoolAdjustableWeights bool) string {
+	weight := models.NonAdjustableGpuWeightColumn
+	if nodePoolAdjustableWeights {
+		weight = models.AdjustableGpuWeightColumn
+	}
+	return fmt.Sprintf(`
+		CASE 
+			WHEN COUNT(CASE WHEN gpu_deserved IS NULL OR gpu_deserved < 0 THEN 1 END) > 0 
+			THEN -1 
+			ELSE COALESCE(SUM(gpu_deserved), 0) 
+		END AS deserved_sum,
+		COALESCE(SUM(%s), 0) AS weights_sum
+	`, weight)
+}
+
+func projectNodePoolResourcesSumQuery(ctx context.Context, tenantId string, nodePoolId string,
+	filterBy []queryapi.Filter, permittedScopes *openapi.PermittedScopes,
+) orm.DB {
 	query := runaidb.DB().WithContext(ctx).
 		Table(models.ProjectNodePoolResourcesView).
 		Where("tenant_id = ?", tenantId).
 		Where("node_pool_id = ?", nodePoolId)
 
-	if permittedScopes != nil {
-		tenantPermitted := IsTenantPermitted(tenantId, permittedScopes)
-		if !tenantPermitted {
-			query = query.Where(getPermittedScopesForProjectResources(*permittedScopes))
-		}
+	if permittedScopes != nil && !IsTenantPermitted(tenantId, permittedScopes) {
+		query = query.Where(getPermittedScopesForProjectResources(*permittedScopes))
 	}
-
-	query = applyParameterizedFilters(query, filterBy)
-
-	if nodePoolAdjustableWeights {
-		query = query.Select("COALESCE(SUM(gpu_over_quota_weight), 0)")
-	} else {
-		// if AdjustableWeights is off, we sum the gpu_deserved instead as weights_sum
-		query = query.Select("COALESCE(SUM(CASE WHEN gpu_deserved >= 0 THEN gpu_deserved ELSE 0 END), 0)")
-	}
-
-	var sum float64
-	if _, err := query.Scan(&sum); err != nil {
-		logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("Failed to get project node pool <%s> resources gpu weights sum: %v", nodePoolId, err)
-		return nil, err
-	}
-	return &sum, nil
+	return applyParameterizedFilters(query, filterBy)
 }
 
-type DepartmentNodePoolResourcesSums struct {
-	DeservedSum float64
-	WeightsSum  float64
-}
-
-func SumDepartmentNodePoolResources(ctx context.Context, tenantId string, nodePoolId string,
-	filterBy []queryapi.Filter, nodePoolAdjustableWeights bool,
-	permittedScopes *openapi.PermittedScopes,
-) (*DepartmentNodePoolResourcesSums, error) {
+func departmentNodePoolResourcesSumQuery(ctx context.Context, tenantId string, nodePoolId string,
+	filterBy []queryapi.Filter, permittedScopes *openapi.PermittedScopes,
+) orm.DB {
 	query := runaidb.DB().WithContext(ctx).
 		Table(models.DepartmentNodePoolResourcesView).
 		Where("tenant_id = ?", tenantId).
 		Where("node_pool_id = ?", nodePoolId)
 
-	if permittedScopes != nil {
-		tenantPermitted := IsTenantPermitted(tenantId, permittedScopes)
-		if !tenantPermitted {
-			query = query.Where(getPermittedScopesForDepartmentResources(*permittedScopes))
-		}
+	if permittedScopes != nil && !IsTenantPermitted(tenantId, permittedScopes) {
+		query = query.Where(getPermittedScopesForDepartmentResources(*permittedScopes))
 	}
+	return applyParameterizedFilters(query, filterBy)
+}
 
-	query = applyParameterizedFilters(query, filterBy)
-
-	if nodePoolAdjustableWeights {
-		query = query.Select(`
-			CASE 
-				WHEN COUNT(CASE WHEN gpu_deserved IS NULL OR gpu_deserved < 0 THEN 1 END) > 0 
-				THEN -1 
-				ELSE COALESCE(SUM(gpu_deserved), 0) 
-			END AS deserved_sum,
-			COALESCE(SUM(gpu_over_quota_weight), 0) AS weights_sum
-		`)
-	} else {
-		// if AdjustableWeights is off, we sum the gpu_deserved instead as weights_sum
-		// but deserved_sum returns -1 if any value is unlimited
-		query = query.Select(`
-			CASE 
-				WHEN COUNT(CASE WHEN gpu_deserved IS NULL OR gpu_deserved < 0 THEN 1 END) > 0 
-				THEN -1 
-				ELSE COALESCE(SUM(gpu_deserved), 0) 
-			END AS deserved_sum,
-			COALESCE(SUM(CASE WHEN gpu_deserved >= 0 THEN gpu_deserved ELSE 0 END), 0) AS weights_sum
-		`)
-	}
-
-	var sums DepartmentNodePoolResourcesSums
-	if _, err := query.Scan(&sums); err != nil {
-		logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("Failed to get department node pool <%s> resources sums: %v", nodePoolId, err)
+func sumNodePoolResources(ctx context.Context, query orm.DB, nodePoolId string, nodePoolAdjustableWeights bool,
+) (*NodePoolResourcesSums, error) {
+	var sums NodePoolResourcesSums
+	if _, err := query.Select(nodePoolResourcesSumsSelect(nodePoolAdjustableWeights)).Scan(&sums); err != nil {
+		logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("Failed to get node pool <%s> resources sums: %v", nodePoolId, err)
 		return nil, err
 	}
-
 	return &sums, nil
+}
+
+func sumNodePoolResourcesByRank(ctx context.Context, query orm.DB, nodePoolId string, nodePoolAdjustableWeights bool,
+) ([]NodePoolResourcesRankSums, error) {
+	var sums []NodePoolResourcesRankSums
+	query = query.Select(models.SchedulerRankColumn + " AS rank, COUNT(*) AS count, " + nodePoolResourcesSumsSelect(nodePoolAdjustableWeights)).
+		Group(models.SchedulerRankColumn).
+		Order(models.SchedulerRankColumn)
+	if _, err := query.Scan(&sums); err != nil {
+		logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("Failed to get node pool <%s> resources sums by rank: %v", nodePoolId, err)
+		return nil, err
+	}
+	return sums, nil
+}
+
+func SumProjectNodePoolResources(ctx context.Context, tenantId string, nodePoolId string,
+	filterBy []queryapi.Filter, nodePoolAdjustableWeights bool,
+	permittedScopes *openapi.PermittedScopes,
+) (*NodePoolResourcesSums, error) {
+	query := projectNodePoolResourcesSumQuery(ctx, tenantId, nodePoolId, filterBy, permittedScopes)
+	return sumNodePoolResources(ctx, query, nodePoolId, nodePoolAdjustableWeights)
+}
+
+func SumProjectNodePoolResourcesByRank(ctx context.Context, tenantId string, nodePoolId string,
+	filterBy []queryapi.Filter, nodePoolAdjustableWeights bool,
+	permittedScopes *openapi.PermittedScopes,
+) ([]NodePoolResourcesRankSums, error) {
+	query := projectNodePoolResourcesSumQuery(ctx, tenantId, nodePoolId, filterBy, permittedScopes)
+	return sumNodePoolResourcesByRank(ctx, query, nodePoolId, nodePoolAdjustableWeights)
+}
+
+func SumDepartmentNodePoolResources(ctx context.Context, tenantId string, nodePoolId string,
+	filterBy []queryapi.Filter, nodePoolAdjustableWeights bool,
+	permittedScopes *openapi.PermittedScopes,
+) (*NodePoolResourcesSums, error) {
+	query := departmentNodePoolResourcesSumQuery(ctx, tenantId, nodePoolId, filterBy, permittedScopes)
+	return sumNodePoolResources(ctx, query, nodePoolId, nodePoolAdjustableWeights)
+}
+
+func SumDepartmentNodePoolResourcesByRank(ctx context.Context, tenantId string, nodePoolId string,
+	filterBy []queryapi.Filter, nodePoolAdjustableWeights bool,
+	permittedScopes *openapi.PermittedScopes,
+) ([]NodePoolResourcesRankSums, error) {
+	query := departmentNodePoolResourcesSumQuery(ctx, tenantId, nodePoolId, filterBy, permittedScopes)
+	return sumNodePoolResourcesByRank(ctx, query, nodePoolId, nodePoolAdjustableWeights)
 }
 
 func getPermittedScopesForProjectResources(permittedScopes openapi.PermittedScopes) string {

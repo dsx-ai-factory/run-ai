@@ -39,6 +39,10 @@ func (sm *SimpleMock) CreateWorkloadActions(_ context.Context, request workloads
 	return nil
 }
 
+func (*SimpleMock) SaveManifestSnapshot(_ context.Context, _ string, _ int64, _ workloadsApi.ManifestSnapshotRequest) *workloadsApi.Error {
+	return nil
+}
+
 func NewSimpleMock() *SimpleMock {
 	return &SimpleMock{
 		WorkloadTypes:                make([]workloadsApi.WorkloadTypeConfig, 0),

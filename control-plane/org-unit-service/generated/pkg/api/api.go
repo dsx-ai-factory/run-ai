@@ -203,7 +203,7 @@ type DepartmentsAPIServicer interface {
 	GetDepartmentNodePoolResources(context.Context, []string, DepartmentNodePoolResourcesFilterSortFields, string, int32, int32, string) (ImplResponse, error)
 	CountDepartmentNodePoolResources(context.Context, []string, string) (ImplResponse, error)
 	BatchPatchDepartmentNodePoolResources(context.Context, BatchPatchNodePoolResourcesRequest) (ImplResponse, error)
-	SumDepartmentNodePoolResources(context.Context, string, []string) (ImplResponse, error)
+	SumDepartmentNodePoolResources(context.Context, string, []string, string) (ImplResponse, error)
 }
 
 // DepartmentsV1APIServicer defines the api actions for the DepartmentsV1API service
@@ -296,7 +296,7 @@ type ProjectsAPIServicer interface {
 	GetProjectNodePoolResources(context.Context, []string, ProjectNodePoolResourcesFilterSortFields, string, int32, int32, string) (ImplResponse, error)
 	CountProjectNodePoolResources(context.Context, []string, string) (ImplResponse, error)
 	BatchPatchProjectNodePoolResources(context.Context, BatchPatchNodePoolResourcesRequest) (ImplResponse, error)
-	SumProjectNodePoolResources(context.Context, string, []string) (ImplResponse, error)
+	SumProjectNodePoolResources(context.Context, string, []string, string) (ImplResponse, error)
 }
 
 // ProjectsV1APIServicer defines the api actions for the ProjectsV1API service

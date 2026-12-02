@@ -69,6 +69,9 @@ paths:
   /internal/workloads/{workloadId}:
     $ref: './resources/InternalWorkloadById.yaml'
 
+  /internal/workloads/{workloadId}/manifest-snapshots/{updateCount}:
+    $ref: './resources/InternalManifestSnapshot.yaml'
+
   /api/v1/workloads/count:
     $ref: './resources/WorkloadsCount.yaml'
 
