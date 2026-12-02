@@ -116,7 +116,6 @@ return `(nil, framework.ErrPluginDisabled)` to opt out at start time.
 | `MutatorPlugin` | admission webhook | mutate `WorkloadRunner` before persistence |
 | `ResourceMutatePlugin` | reconcile, multi-round | mutate the rendered child manifest until convergence |
 | `AdditionalResourcePlugin` | reconcile | create supporting K8s resources (Services, ConfigMaps, etc.) |
-| `ResourceWriteObserverPlugin` | after the main resource write attempt or an earlier failure | record the outcome on the runner before Dromos saves status |
 | `StatusPlugin` | reconcile | report plugin-specific conditions and phase onto status |
 | `PostPhasePlugin` | after Dromos saves status | act on the observed workload phase |
 

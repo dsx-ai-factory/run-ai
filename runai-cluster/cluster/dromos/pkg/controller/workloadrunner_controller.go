@@ -116,10 +116,8 @@ func (c *WorkloadRunnerController) Reconcile(ctx context.Context, req ctrl.Reque
 
 	state := reconsilestate.New()
 
-	writeState, specResult := c.reconcileSpec(ctx, &runner, state)
-	outcome := resourceWriteOutcome(writeState, specResult.Err, runner.Status.Conditions)
-	persistObserverStatus := c.pluginFramework.RunResourceWriteObservers(ctx, &runner, outcome)
-	statusResult := c.reconcileStatusAndRunPostPhase(ctx, &runner, specResult, state, persistObserverStatus)
+	specResult := c.reconcileSpec(ctx, &runner, state)
+	statusResult := c.reconcileStatusAndRunPostPhase(ctx, &runner, specResult, state)
 
 	if statusResult.ShortCircuitReconcileFlow() {
 		return statusResult.Result()

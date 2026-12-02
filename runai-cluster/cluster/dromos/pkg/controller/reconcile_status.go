@@ -34,27 +34,14 @@ func (c *WorkloadRunnerController) pluginStatusCheck(ctx context.Context, runner
 }
 
 // reconcileStatusAndRunPostPhase computes and persists the WorkloadRunner status, then runs the post-phase plugins
-func (c *WorkloadRunnerController) reconcileStatusAndRunPostPhase(
-	ctx context.Context,
-	runner *dromosv1alpha1.WorkloadRunner,
-	specResult reconcile.StepResult,
-	state *reconcile.State,
-	persistObserverStatus bool,
-) reconcile.StepResult {
+func (c *WorkloadRunnerController) reconcileStatusAndRunPostPhase(ctx context.Context, runner *dromosv1alpha1.WorkloadRunner, specResult reconcile.StepResult, state *reconcile.State) reconcile.StepResult {
 	logger := log.FromContext(ctx)
 
 	// Check if prerequisites failed (Karta missing, Karta not valid, etc.)
 	// If so, phase was already set by reconcileSpec - don't override it
 	prereqCond := meta.FindStatusCondition(runner.Status.Conditions, dromosv1alpha1.ConditionTypePrerequisitesPassed)
 	if prereqCond != nil && prereqCond.Status == metav1.ConditionFalse {
-		// A parse or lookup error can leave a previous prerequisite condition in place.
-		if specResult.Err != nil && !persistObserverStatus {
-			return specResult
-		}
-		reconcile.SetControllerIssues(ctx, runner, state)
-		if err := c.applyStatus(ctx, runner); err != nil {
-			return reconcile.WithError(err)
-		}
+		// Prerequisites not met - return the same result from reconcileSpec
 		return specResult
 	}
 

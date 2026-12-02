@@ -225,22 +225,6 @@ var _ = Describe("WorkloadRunnerController", Serial, Ordered, func() {
 				Expect(updated.Status.Issues[0].Description).To(ContainSubstring("Karta for GVK"))
 			})
 
-			It("reports the missing Karta for the attempted count", func() {
-				previous := runner.DeepCopy()
-				runner.Annotations[clusterconstants.AnnotationsBackendWorkloadCounter] = "130"
-				Expect(k8sClient.Patch(managerCtx, runner, client.MergeFrom(previous))).To(Succeed())
-
-				Eventually(func(g Gomega) {
-					g.Expect(k8sClient.Get(managerCtx, client.ObjectKeyFromObject(runner), runner)).To(Succeed())
-					result := persistedUpdateResult(g, runner)
-					g.Expect(result.UpdateCount).To(Equal(int64(130)))
-					g.Expect(result.State).To(Equal(workloadupdates.StateFailed))
-					g.Expect(result.Stage).To(Equal(workloadupdates.StageBeforeResourceWrite))
-					g.Expect(result.Reason).To(Equal(dromosv1alpha1.ReasonKartaNotFound))
-					g.Expect(result.SuccessfulResourceWriteUpdateCount).To(BeNil())
-				}, timeout, interval).Should(Succeed())
-			})
-
 			It("sets Failed condition True with KartaNotFound reason", func() {
 				updated := &dromosv1alpha1.WorkloadRunner{}
 
@@ -677,9 +661,8 @@ var _ = Describe("WorkloadRunnerController", Serial, Ordered, func() {
 		var runner *dromosv1alpha1.WorkloadRunner
 		var deployment *appsv1.Deployment
 		var karta *kartav1alpha1.Karta
-
-		BeforeEach(func() {
-			karta = &kartav1alpha1.Karta{
+		newDeploymentKarta := func() *kartav1alpha1.Karta {
+			return &kartav1alpha1.Karta{
 				ObjectMeta: metav1.ObjectMeta{
 					Name: "deployment-update-results",
 					Labels: map[string]string{
@@ -698,7 +681,10 @@ var _ = Describe("WorkloadRunnerController", Serial, Ordered, func() {
 					},
 				}},
 			}
-			karta = createKartaWithStatus(managerCtx, k8sClient, newKartaWithValidStatus(karta))
+		}
+
+		BeforeEach(func() {
+			karta = createKartaWithStatus(managerCtx, k8sClient, newKartaWithValidStatus(newDeploymentKarta()))
 
 			name := "update-results-" + rand.String(6)
 			deployment = &appsv1.Deployment{
@@ -772,6 +758,37 @@ var _ = Describe("WorkloadRunnerController", Serial, Ordered, func() {
 					"stage": "ResourceWrite",
 					"successfulResourceWriteUpdateCount": 130
 				}`))
+			}, timeout, interval).Should(Succeed())
+		})
+
+		It("leaves a count unreported while the Karta is missing and applies it once the Karta returns", func() {
+			deleteAndPollUntilDeleted(managerCtx, k8sClient, karta)
+			Eventually(func(g Gomega) {
+				g.Expect(k8sClient.Get(managerCtx, client.ObjectKeyFromObject(runner), runner)).To(Succeed())
+				cond := meta.FindStatusCondition(runner.Status.Conditions, dromosv1alpha1.ConditionTypePrerequisitesPassed)
+				g.Expect(cond).NotTo(BeNil())
+				g.Expect(cond.Reason).To(Equal(dromosv1alpha1.ReasonKartaNotFound))
+			}, timeout, interval).Should(Succeed())
+
+			previous := runner.DeepCopy()
+			runner.Annotations[clusterconstants.AnnotationsBackendWorkloadCounter] = "130"
+			Expect(k8sClient.Patch(managerCtx, runner, client.MergeFrom(previous))).To(Succeed())
+
+			Consistently(func(g Gomega) {
+				g.Expect(k8sClient.Get(managerCtx, client.ObjectKeyFromObject(runner), runner)).To(Succeed())
+				g.Expect(persistedUpdateResult(g, runner)).To(Equal(workloadupdates.Result{
+					UpdateCount: 120, State: workloadupdates.StateAccepted, Stage: workloadupdates.StageResourceWrite,
+					SuccessfulResourceWriteUpdateCount: ptr.To(int64(120)),
+				}))
+			}, time.Second*2, interval).Should(Succeed())
+
+			karta = createKartaWithStatus(managerCtx, k8sClient, newKartaWithValidStatus(newDeploymentKarta()))
+			Eventually(func(g Gomega) {
+				g.Expect(k8sClient.Get(managerCtx, client.ObjectKeyFromObject(runner), runner)).To(Succeed())
+				g.Expect(persistedUpdateResult(g, runner)).To(Equal(workloadupdates.Result{
+					UpdateCount: 130, State: workloadupdates.StateAccepted, Stage: workloadupdates.StageResourceWrite,
+					SuccessfulResourceWriteUpdateCount: ptr.To(int64(130)),
+				}))
 			}, timeout, interval).Should(Succeed())
 		})
 	})
@@ -1087,7 +1104,7 @@ func persistedUpdateResult(g Gomega, runner *dromosv1alpha1.WorkloadRunner) work
 	GinkgoHelper()
 	status := runner.Status.Plugins[workloadupdates.PluginName]
 	g.Expect(status).NotTo(BeNil())
-	g.Expect(status.Phase).To(BeZero())
+	g.Expect(status.Phase).To(Equal(dromosv1alpha1.PluginPhaseReady))
 	g.Expect(status.AdditionalInfo).NotTo(BeNil())
 	result, err := workloadupdates.FromAdditionalInfo(status.AdditionalInfo)
 	g.Expect(err).NotTo(HaveOccurred())

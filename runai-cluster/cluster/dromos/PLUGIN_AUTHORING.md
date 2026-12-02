@@ -23,7 +23,6 @@ A plugin can implement any combination of these interfaces.
 | `MutatorPlugin` | admission webhook | mutate `WorkloadRunner` before persistence |
 | `ResourceMutatePlugin` | reconcile, multi-round | mutate the rendered child manifest until convergence |
 | `AdditionalResourcePlugin` | reconcile | create supporting K8s resources (Services, auth proxies, ComputeDomains, etc.) |
-| `ResourceWriteObserverPlugin` | after the main resource write attempt or an earlier failure | record the outcome on the runner before Dromos saves status |
 | `StatusPlugin` | reconcile | report plugin-specific conditions and phase onto `WorkloadRunner.status` |
 | `PostPhasePlugin` | after Dromos saves status | act on the observed workload phase |
 
@@ -118,11 +117,6 @@ var _ framework.MutatorPlugin = &Plugin{}
 
 ## Status reporting
 
-`ResourceWriteObserverPlugin.ObserveResourceWrite(...)` receives the runner used for the attempt
-and its outcome. It can distinguish a failure before the write, acceptance or rejection by
-kube-apiserver, and an unconfirmed write such as a timeout. The observer can update the runner's
-status in memory and return true when Dromos should persist it.
-
 `StatusPlugin.Status(...)` receives a `PluginStatusSetter`. Use it to set conditions
 and the per-plugin phase on the `WorkloadRunner` status:
 
@@ -145,6 +139,11 @@ func (p *Plugin) Status(ctx context.Context, runner *v1alpha1.WorkloadRunner,
 
 For non-fatal issues during reconciliation, plugins can also report into `*reconcile.State`
 via `state.AddPluginIssue(...)` so they surface in `WorkloadRunner.status.plugins[name].issues`.
+
+Status plugins run after dromos applies the attached resource, in the same reconcile and on
+the same runner. `state.AttachedResourceApply()` carries that apply's error in `Err`, and is
+nil when the reconcile stopped before applying. Status plugins don't run when prerequisites
+fail, for example a missing or unready Karta.
 
 ## API stability
 
