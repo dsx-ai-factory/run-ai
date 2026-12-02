@@ -4,7 +4,7 @@
 
 Name | Type | Description | Notes
 ------------ | ------------- | ------------- | -------------
-**Rank** | **string** |  | 
+**Rank** | **string** | The rank the scheduler uses. A stored rank it doesn&#39;t know is counted in the default rank. | 
 **Count** | **int64** | The number of rows in the rank. | 
 **WeightsSum** | **float64** | The rank&#39;s sum of GPU over-quota weights, counted as in the total. | 
 **DeservedSum** | **float64** | The rank&#39;s sum of guaranteed GPU quotas, or -1 when any of them is unlimited. | 

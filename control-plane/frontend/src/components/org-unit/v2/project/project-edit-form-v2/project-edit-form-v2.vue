@@ -87,6 +87,7 @@
           :org-unit="createdLocalProject"
           :parent-org-unit="department"
           :cluster-id="localProject.clusterId || ''"
+          :node-pools-minimal="nodePoolsMinimal"
           @save-over-quota="handleSaveGpuOverQuota"
           @close="handleClose"
         />

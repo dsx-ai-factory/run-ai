@@ -22,6 +22,7 @@ var dummyNodePoolResourcesRankSum = runaihttp.AssertPattern
 
 type NodePoolResourcesRankSum struct {
 
+	// The rank the scheduler uses. A stored rank it doesn't know is counted in the default rank.
 	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
 	//Rank string `json:"rank"`
 	Rank string `json:"rank" gorm:"not null;"`

@@ -44,6 +44,7 @@
           :cluster-id="clusterId"
           :current-org-unit-id="currentOrgUnitId"
           :current-org-unit-rank="currentOrgUnitRank"
+          :adjustable-weights="selectedNodePoolAdjustableWeights"
           @current-entity-weight-changed="handleCurrentEntityWeightChanged"
           @pending-changes-update="handlePendingChangesUpdate"
         />
@@ -55,6 +56,7 @@
 <script setup lang="ts">
 import { computed, ref, watch, onBeforeUnmount, nextTick } from "vue";
 import type { Department, Project, Resources } from "@/swagger-models/org-unit-service-client";
+import type { NodepoolMinimal } from "@/swagger-models/cluster-service-client";
 import { NodePoolTabs } from "@/components/org-unit/v2/common/node-pool-tabs";
 import { useOrgUnitNodePools } from "@/composables/org-unit/use-org-unit-node-pools.composable";
 import { OrgUnitStepWrapper } from "@/components/org-unit/v2/common/org-unit-step-wrapper";
@@ -72,10 +74,12 @@ export interface Props {
   orgUnit: Project | Department; // The current entity being edited
   parentOrgUnit?: Department | null; // Parent department (only for projects)
   clusterId: string;
+  nodePoolsMinimal?: NodepoolMinimal[];
 }
 
 const props = withDefaults(defineProps<Props>(), {
   parentOrgUnit: null,
+  nodePoolsMinimal: undefined,
 });
 
 const emit = defineEmits<{
@@ -167,6 +171,12 @@ const currentOrgUnitRank = computed(() => {
   const resource = findResourceByNodePool(resources.value, id);
   return resource?.rank ?? undefined;
 });
+
+const selectedNodePoolAdjustableWeights = computed(
+  () =>
+    props.nodePoolsMinimal?.find((nodePool) => nodePool.id === selectedNodePoolId.value)?.schedulingCapabilities
+      ?.adjustableWeights,
+);
 
 // Parent ID for peer list - department ID for projects, cluster ID for departments
 const peerListParentId = computed(() => {

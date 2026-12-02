@@ -10,6 +10,7 @@ describe("schedulerWeight", () => {
     { name: "adjustable weight as stored", gpu: { overQuotaWeight: 3, deserved: 0 }, adjustable: true, want: 3 },
     { name: "adjustable explicit zero", gpu: { overQuotaWeight: 0 }, adjustable: true, want: 0 },
     { name: "adjustable missing weight", gpu: { overQuotaWeight: null }, adjustable: true, want: 1 },
+    { name: "adjustable negative weight", gpu: { overQuotaWeight: -1 }, adjustable: true, want: 0 },
     { name: "quota weight", gpu: { deserved: 4, overQuotaWeight: 9 }, adjustable: false, want: 4 },
     { name: "zero quota", gpu: { deserved: 0 }, adjustable: false, want: 0.01 },
     { name: "unlimited quota", gpu: { deserved: -1 }, adjustable: false, want: 0 },

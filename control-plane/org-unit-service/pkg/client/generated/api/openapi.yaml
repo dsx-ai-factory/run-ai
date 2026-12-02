@@ -10845,6 +10845,8 @@ components:
         rank: rank
       properties:
         rank:
+          description: The rank the scheduler uses. A stored rank it doesn't know
+            is counted in the default rank.
           type: string
         count:
           description: The number of rows in the rank.
@@ -10882,18 +10884,19 @@ components:
       properties:
         weightsSum:
           description: "The sum of the GPU over-quota weights the scheduler uses.\
-            \ With adjustable weights, a weight that isn't set counts as 1. In a node\
-            \ pool with guaranteed quota and without adjustable weights, each weight\
-            \ follows the guaranteed GPU quota: a quota of 0 counts as 0.01, an unlimited\
-            \ quota counts as 0, and a quota that isn't set counts as 1."
+            \ With adjustable weights, a weight that isn't set counts as 1 and a negative\
+            \ weight counts as 0. In a node pool with guaranteed quota and without\
+            \ adjustable weights, each weight follows the guaranteed GPU quota: a\
+            \ quota of 0 counts as 0.01, an unlimited quota counts as 0, and a quota\
+            \ that isn't set counts as 1."
           format: double
           type: number
         deservedSum:
           format: double
           type: number
         ranks:
-          description: The sums for each rank that has at least one row. Returned
-            only when groupBy is rank.
+          description: "The sums for each rank that has at least one row, or an empty\
+            \ list when no row matches. Returned only when groupBy is rank."
           items:
             $ref: '#/components/schemas/NodePoolResourcesRankSum'
           type: array
@@ -11348,10 +11351,11 @@ components:
       properties:
         weightsSum:
           description: "The sum of the GPU over-quota weights the scheduler uses.\
-            \ With adjustable weights, a weight that isn't set counts as 1. In a node\
-            \ pool with guaranteed quota and without adjustable weights, each weight\
-            \ follows the guaranteed GPU quota: a quota of 0 counts as 0.01, an unlimited\
-            \ quota counts as 0, and a quota that isn't set counts as 1."
+            \ With adjustable weights, a weight that isn't set counts as 1 and a negative\
+            \ weight counts as 0. In a node pool with guaranteed quota and without\
+            \ adjustable weights, each weight follows the guaranteed GPU quota: a\
+            \ quota of 0 counts as 0.01, an unlimited quota counts as 0, and a quota\
+            \ that isn't set counts as 1."
           format: double
           type: number
         deservedSum:
@@ -11360,8 +11364,8 @@ components:
           format: double
           type: number
         ranks:
-          description: The sums for each rank that has at least one row. Returned
-            only when groupBy is rank.
+          description: "The sums for each rank that has at least one row, or an empty\
+            \ list when no row matches. Returned only when groupBy is rank."
           items:
             $ref: '#/components/schemas/NodePoolResourcesRankSum'
           type: array

@@ -24,10 +24,10 @@ var _ MappedNullable = &DepartmentSumResponse{}
 
 // DepartmentSumResponse struct for DepartmentSumResponse
 type DepartmentSumResponse struct {
-	// The sum of the GPU over-quota weights the scheduler uses. With adjustable weights, a weight that isn't set counts as 1. In a node pool with guaranteed quota and without adjustable weights, each weight follows the guaranteed GPU quota: a quota of 0 counts as 0.01, an unlimited quota counts as 0, and a quota that isn't set counts as 1.
+	// The sum of the GPU over-quota weights the scheduler uses. With adjustable weights, a weight that isn't set counts as 1 and a negative weight counts as 0. In a node pool with guaranteed quota and without adjustable weights, each weight follows the guaranteed GPU quota: a quota of 0 counts as 0.01, an unlimited quota counts as 0, and a quota that isn't set counts as 1.
 	WeightsSum  float64 `json:"weightsSum"`
 	DeservedSum float64 `json:"deservedSum"`
-	// The sums for each rank that has at least one row. Returned only when groupBy is rank.
+	// The sums for each rank that has at least one row, or an empty list when no row matches. Returned only when groupBy is rank.
 	Ranks []NodePoolResourcesRankSum `json:"ranks,omitempty"`
 }
 

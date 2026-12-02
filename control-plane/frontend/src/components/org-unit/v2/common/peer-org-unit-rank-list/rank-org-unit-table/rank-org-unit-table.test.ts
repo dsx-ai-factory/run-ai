@@ -33,34 +33,72 @@ const department = (id: string, gpu: { deserved?: number | null; overQuotaWeight
     resources: { gpu },
   }) as DepartmentNodePoolResources;
 
-const rowWeights = (isOverQuotaPriorityEnabled: boolean, orgUnits: DepartmentNodePoolResources[]) =>
-  (
-    mount(RankOrgUnitTable, {
-      props: {
-        orgUnits,
-        nodePoolId: "np-1",
-        totalWeightInRank: 0.02,
-        entityType: EQuotaEntity.department,
-        isOverQuotaPriorityEnabled,
-      },
-    })
-      .findComponent({ name: "RunaiTable" })
-      .props("rows") as { weight: number | null }[]
-  ).map((row) => row.weight);
+interface IRow {
+  weight: number | null;
+  chartWeight: number | null;
+}
+
+const tableOf = (
+  props: { isOverQuotaPriorityEnabled: boolean; adjustableWeights?: boolean },
+  orgUnits: DepartmentNodePoolResources[],
+) =>
+  mount(RankOrgUnitTable, {
+    props: { orgUnits, nodePoolId: "np-1", totalWeightInRank: 0.02, entityType: EQuotaEntity.department, ...props },
+  }).findComponent({ name: "RunaiTable" });
+
+const rowsOf = (...args: Parameters<typeof tableOf>) => tableOf(...args).props("rows") as IRow[];
 
 describe("RankOrgUnitTable", () => {
-  it("weighs rows by quota when weights aren't adjustable, so zero-quota peers split the rank evenly", () => {
-    const weights = rowWeights(false, [
+  it("charts rows by quota when weights aren't adjustable, so zero-quota peers split the rank evenly", () => {
+    const rows = rowsOf({ isOverQuotaPriorityEnabled: false }, [
       department("a", { deserved: 0, overQuotaWeight: 0 }),
       department("b", { deserved: 0, overQuotaWeight: 0 }),
       department("c", { deserved: -1, overQuotaWeight: -1 }),
       department("d", { deserved: null, overQuotaWeight: null }),
     ]);
 
-    expect(weights).toEqual([0.01, 0.01, -1, 1]);
+    expect(rows.map((row) => row.chartWeight)).toEqual([0.01, 0.01, -1, 1]);
   });
 
-  it("keeps the stored weight when weights are adjustable", () => {
-    expect(rowWeights(true, [department("a", { deserved: 0, overQuotaWeight: 3 })])).toEqual([3]);
+  it("charts the weight the scheduler uses and keeps the stored weight for edits when weights are adjustable", () => {
+    const rows = rowsOf({ isOverQuotaPriorityEnabled: true }, [
+      department("a", { deserved: 0, overQuotaWeight: null }),
+      department("b", { deserved: 0, overQuotaWeight: 2 }),
+      department("c", { deserved: 0, overQuotaWeight: 0 }),
+      department("d", { deserved: -1, overQuotaWeight: -1 }),
+    ]);
+
+    expect(rows.map((row) => row.chartWeight)).toEqual([1, 2, 0, -1]);
+    expect(rows.map((row) => row.weight)).toEqual([null, 2, 0, -1]);
+  });
+
+  it("follows the node pool's adjustable weights over the tenant's setting", () => {
+    const zeroQuotaPeers = [
+      department("a", { deserved: 0, overQuotaWeight: 0 }),
+      department("b", { deserved: 0, overQuotaWeight: 0 }),
+    ];
+
+    const fixedPool = rowsOf({ isOverQuotaPriorityEnabled: true, adjustableWeights: false }, zeroQuotaPeers);
+    expect(fixedPool.map((row) => row.chartWeight)).toEqual([0.01, 0.01]);
+
+    const adjustablePool = rowsOf({ isOverQuotaPriorityEnabled: false, adjustableWeights: true }, [
+      department("a", { deserved: 4, overQuotaWeight: null }),
+    ]);
+    expect(adjustablePool.map((row) => row.chartWeight)).toEqual([1]);
+  });
+
+  it("charts a pending weight", () => {
+    const table = mount(RankOrgUnitTable, {
+      props: {
+        orgUnits: [department("a", { deserved: 0, overQuotaWeight: null })],
+        nodePoolId: "np-1",
+        totalWeightInRank: 5,
+        entityType: EQuotaEntity.department,
+        isOverQuotaPriorityEnabled: true,
+        pendingWeightChanges: new Map([["a", { newWeight: 5, originalWeight: null }]]),
+      },
+    }).findComponent({ name: "RunaiTable" });
+
+    expect(table.props("rows")).toMatchObject([{ weight: 5, chartWeight: 5 }]);
   });
 });

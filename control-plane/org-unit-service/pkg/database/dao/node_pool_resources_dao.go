@@ -275,9 +275,9 @@ func sumNodePoolResources(ctx context.Context, query orm.DB, nodePoolId string, 
 func sumNodePoolResourcesByRank(ctx context.Context, query orm.DB, nodePoolId string, nodePoolAdjustableWeights bool,
 ) ([]NodePoolResourcesRankSums, error) {
 	var sums []NodePoolResourcesRankSums
-	query = query.Select("rank, COUNT(*) AS count, " + nodePoolResourcesSumsSelect(nodePoolAdjustableWeights)).
-		Group("rank").
-		Order("rank")
+	query = query.Select(models.SchedulerRankColumn + " AS rank, COUNT(*) AS count, " + nodePoolResourcesSumsSelect(nodePoolAdjustableWeights)).
+		Group(models.SchedulerRankColumn).
+		Order(models.SchedulerRankColumn)
 	if _, err := query.Scan(&sums); err != nil {
 		logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("Failed to get node pool <%s> resources sums by rank: %v", nodePoolId, err)
 		return nil, err
