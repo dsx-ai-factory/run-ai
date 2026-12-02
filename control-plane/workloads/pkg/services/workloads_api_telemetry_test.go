@@ -42,7 +42,6 @@ var _ = Describe("Workloads API tests", Ordered, func() {
 		id6 := uuid.NewString()
 		id7 := uuid.NewString()
 		id8 := uuid.NewString()
-		taskId := uuid.NewString()
 		// Project with deleted workloads
 		workloadsService.SyncWorkloads(ctx, []string{}, api.WorkloadsSyncRequest{
 			ProjectId: "10",
@@ -67,8 +66,6 @@ var _ = Describe("Workloads API tests", Ordered, func() {
 				setupCustomWorkload(id4, AnotherProjectId, "AnotherProjectId", testing.ClusterUuid2, "2", "dep-2", InferenceType),
 				setupCustomWorkload(id5, AnotherProjectId, "AnotherProjectId", testing.ClusterUuid2, "1", "dep-1", DefaultType),
 				setupCustomWorkload(id6, AnotherProjectId, "AnotherProjectId", testing.ClusterUuid2, "2", "dep-2", DefaultType),
-				// A workflow task's row, with a pod of its own, which none of the telemetry counts.
-				setupCustomWorkload(taskId, AnotherProjectId, "AnotherProjectId", testing.ClusterUuid2, "1", "dep-1", dao.WorkflowTaskType),
 			},
 		})
 		Expect(apiResponse.Code).To(Equal(http.StatusNoContent))
@@ -92,7 +89,6 @@ var _ = Describe("Workloads API tests", Ordered, func() {
 		podId5 := uuid.NewString()
 		podId6 := uuid.NewString()
 		podId7 := uuid.NewString()
-		taskPodId := uuid.NewString()
 		allocatedGpu1 := 2.0
 		allocatedGpu2 := 1.0
 		nodepool1 := DefaultNodepool
@@ -107,7 +103,6 @@ var _ = Describe("Workloads API tests", Ordered, func() {
 				setupCustomPod(podId5, id3, AnotherProjectId, testing.ClusterUuid2, &nodepool2, &allocatedGpu1, &allocatedGpu1),
 				setupCustomPod(podId6, id4, AnotherProjectId, testing.ClusterUuid2, &nodepool2, &allocatedGpu1, &allocatedGpu1),
 				setupCustomPod(podId7, id5, AnotherProjectId, testing.ClusterUuid2, &nodepool2, &allocatedGpu1, &allocatedGpu1),
-				setupCustomPod(taskPodId, taskId, AnotherProjectId, testing.ClusterUuid2, &nodepool1, &allocatedGpu1, &allocatedGpu1),
 			},
 		})
 		Expect(apiPodResponse.Code).To(Equal(http.StatusNoContent))
@@ -887,6 +882,79 @@ var _ = Describe("Workloads API tests", Ordered, func() {
 		})
 	})
 
+})
+
+var _ = Describe("Workloads telemetry of workflows", Ordered, func() {
+	ctx := testing.SetContext(testing.TestTenant, testing.TestUser, []string{})
+	workloadsService := NewWorkloadsService()
+	podsService := NewPodsService(&bc_mocks.TenantSettingsClient{})
+	projectId := "20"
+	clusterId := uuid.NewString()
+
+	BeforeAll(func() {
+		// The workflow of countedWorkloadsCondition's example while b and c run: a has completed, b runs with 1 GPU and c
+		// with 3. The row of each task has its pod's UID as its ID, and the pods carry the workflow's ID. Another workflow
+		// is pending before Argo has created any of its pods. An Argo workflow that is submitted directly runs as well,
+		// with a pod of 2 GPUs that has no row of its own.
+		workflowId := uuid.NewString()
+		taskA, taskB, taskC := uuid.NewString(), uuid.NewString(), uuid.NewString()
+		argoWorkflowId, argoPodId := uuid.NewString(), uuid.NewString()
+		workload := func(id string, workloadType string, phase api.Phase) api.WorkloadSyncFields {
+			fields := setupCustomWorkload(id, projectId, "WorkflowsProject", clusterId, "1", "dep-1", workloadType)
+			fields.Phase = phase
+			return fields
+		}
+		apiResponse, _ := workloadsService.SyncWorkloads(ctx, []string{}, api.WorkloadsSyncRequest{
+			ProjectId: projectId,
+			Workloads: []api.WorkloadSyncFields{
+				workload(workflowId, dao.WorkflowType, api.PHASE_RUNNING),
+				workload(taskA, dao.WorkflowTaskType, api.PHASE_COMPLETED),
+				workload(taskB, dao.WorkflowTaskType, api.PHASE_RUNNING),
+				workload(taskC, dao.WorkflowTaskType, api.PHASE_RUNNING),
+				workload(uuid.NewString(), dao.WorkflowType, api.PHASE_PENDING),
+				workload(argoWorkflowId, dao.WorkflowType, api.PHASE_RUNNING),
+			},
+		})
+		Expect(apiResponse.Code).To(Equal(http.StatusNoContent))
+
+		nodepool := DefaultNodepool
+		noGpu, oneGpu, twoGpus, threeGpus, cpu := 0.0, 1.0, 2.0, 3.0, 1.0
+		apiResponse, _ = podsService.SyncWorkloadsPods(ctx, api.PodsSyncRequest{
+			ProjectId: projectId,
+			Pods: []api.PodSyncFields{
+				setupCustomPod(taskA, workflowId, projectId, clusterId, &nodepool, &noGpu, &cpu),
+				setupCustomPod(taskB, workflowId, projectId, clusterId, &nodepool, &oneGpu, &cpu),
+				setupCustomPod(taskC, workflowId, projectId, clusterId, &nodepool, &threeGpus, &cpu),
+				setupCustomPod(argoPodId, argoWorkflowId, projectId, clusterId, &nodepool, &twoGpus, &cpu),
+			},
+		})
+		Expect(apiResponse.Code).To(Equal(http.StatusNoContent))
+	})
+
+	AfterAll(func() {
+		testing.CleanTables()
+	})
+
+	telemetryValue := func(g Gomega, telemetryType api.WorkloadTelemetryType, phases []api.Phase) string {
+		apiResponse, _ := workloadsService.GetWorkloadsTelemetry(ctx, telemetryType, clusterId, "", "", "", nil, phases, nil)
+		g.Expect(apiResponse.Code).To(Equal(http.StatusOK))
+		values := httpResponseBodyToTelemetryResponse(apiResponse).Values
+		g.Expect(values).To(HaveLen(1))
+		return values[0].Value
+	}
+
+	It("counts the tasks of a workflow rather than the workflow, a workflow that has no pods yet, and a directly submitted Argo workflow", func() {
+		Eventually(func(g Gomega) {
+			// b, c and the Argo workflow, while the running workflow's own row is left out
+			g.Expect(telemetryValue(g, api.WORKLOADTELEMETRYTYPE_WORKLOADS_COUNT, []api.Phase{api.PHASE_RUNNING})).To(Equal("3"))
+			// the workflow that has no pods yet
+			g.Expect(telemetryValue(g, api.WORKLOADTELEMETRYTYPE_WORKLOADS_COUNT, []api.Phase{api.PHASE_PENDING})).To(Equal("1"))
+			// a, b, c, the pending workflow and the Argo workflow
+			g.Expect(telemetryValue(g, api.WORKLOADTELEMETRYTYPE_WORKLOADS_COUNT, []api.Phase{})).To(Equal("5"))
+			// the GPUs of b, c and the Argo workflow, each counted once
+			g.Expect(telemetryValue(g, api.WORKLOADTELEMETRYTYPE_GPU_ALLOCATION, []api.Phase{})).To(Equal("6.00"))
+		}, TimeoutWhenWaitingForView, IntervalWhenWaitingForView).Should(Succeed())
+	})
 })
 
 func validateClusterFilterAllocation(g Gomega, telemetryValues []api.TelemetryResponseValuesInner) {

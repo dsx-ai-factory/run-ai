@@ -9,6 +9,7 @@ import (
 	"net/http"
 
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads/internal/generated/pkg/api"
+	bc_mocks "github.com/dsx-ai-factory/run-ai/control-plane/workloads/mocks/pkg/clients/backend"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/database/dao"
 	testing "github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/test"
 	"github.com/google/uuid"
@@ -19,6 +20,7 @@ import (
 var _ = Describe("Internal Enrich Ranking API tests", func() {
 	ctx := testing.SetContext(testing.TestTenant2, testing.TestUser, []string{})
 	workloadsService := NewWorkloadsService()
+	podsService := NewPodsService(&bc_mocks.TenantSettingsClient{})
 
 	BeforeEach(func() {
 		ctx = testing.SetContext(testing.TestTenant2, testing.TestUser, []string{})
@@ -110,25 +112,38 @@ var _ = Describe("Internal Enrich Ranking API tests", func() {
 			Expect(*item.PendingWorkloadsCount).To(BeNumerically(">=", 0))
 		})
 
-		It("should not count the tasks of a workflow", func() {
-			projectId := uuid.NewString()
+		It("should count the tasks of a workflow rather than the workflow, a workflow that has no pods yet, and a directly submitted Argo workflow", func() {
+			projectId := "20"
 			clusterId := uuid.NewString()
-			task := func(phase api.Phase) api.WorkloadSyncFields {
-				workload := createWorkloadWithPhase(projectId, clusterId, phase, nil)
-				workload.Type = dao.WorkflowTaskType
+			withType := func(workload api.WorkloadSyncFields, workloadType string) api.WorkloadSyncFields {
+				workload.Type = workloadType
 				return workload
 			}
+			workflow := withType(createWorkloadWithPhase(projectId, clusterId, api.PHASE_RUNNING, nil), dao.WorkflowType)
+			runningTask := withType(createWorkloadWithPhase(projectId, clusterId, api.PHASE_RUNNING, nil), dao.WorkflowTaskType)
+			pendingTask := withType(createWorkloadWithPhase(projectId, clusterId, api.PHASE_PENDING, nil), dao.WorkflowTaskType)
+			workflowWithoutPods := withType(createWorkloadWithPhase(projectId, clusterId, api.PHASE_PENDING, nil), dao.WorkflowType)
+			argoWorkflow := withType(createWorkloadWithPhase(projectId, clusterId, api.PHASE_RUNNING, nil), dao.WorkflowType)
 
-			syncWorkloads(projectId, []api.WorkloadSyncFields{
-				createWorkloadWithPhase(projectId, clusterId, api.PHASE_PENDING, nil),
-				task(api.PHASE_PENDING),
-				task(api.PHASE_RUNNING),
+			syncWorkloads(projectId, []api.WorkloadSyncFields{workflow, runningTask, pendingTask, workflowWithoutPods, argoWorkflow})
+			// The row of each task has its pod's UID as its ID, and the pods carry the workflow's ID. The pod of the Argo
+			// workflow, which is submitted directly, has no row of its own.
+			apiResponse, _ := podsService.SyncWorkloadsPods(ctx, api.PodsSyncRequest{
+				ProjectId: projectId,
+				Pods: []api.PodSyncFields{
+					SetupBasePod(runningTask.Id, workflow.Id, projectId, clusterId),
+					SetupBasePod(pendingTask.Id, workflow.Id, projectId, clusterId),
+					SetupBasePod(uuid.NewString(), argoWorkflow.Id, projectId, clusterId),
+				},
 			})
+			Expect(apiResponse.Code).To(Equal(http.StatusNoContent))
 
-			item := callEnrichmentAPIEventually(projectId, clusterId, nil, int32(1))
+			// The pending task and the workflow that has no pods yet are pending. The running task and the Argo workflow
+			// are running, while the running workflow's own row is left out.
+			item := callEnrichmentAPIEventually(projectId, clusterId, nil, int32(2))
 
 			Expect(item.RunningWorkloadsCount).NotTo(BeNil())
-			Expect(*item.RunningWorkloadsCount).To(Equal(int32(0)))
+			Expect(*item.RunningWorkloadsCount).To(Equal(int32(2)))
 		})
 	})
 
