@@ -1,0 +1,243 @@
+<!--
+  SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+  SPDX-License-Identifier: Apache-2.0
+-->
+
+<template>
+  <div class="cpu-allocation-step" :aid="`department-cpu-allocation-${nodePoolName}`">
+    <div class="cpu-allocation-content">
+      <p class="cpu-allocation-description text-b-main text-body2">{{ description }}</p>
+      <cpu-quota-input
+        v-model="cpuQuota"
+        aid="cpu-quota-input"
+        :state="cpuQuotaState"
+        :message="cpuQuotaMessage"
+        :disable="readOnly || saving"
+      />
+      <cpu-memory-quota-input
+        v-model="memoryQuota"
+        aid="cpu-memory-quota-input"
+        :unit="memoryUnit"
+        :state="memoryQuotaState"
+        :message="memoryQuotaMessage"
+        :disable="readOnly || saving"
+        @update:unit="memoryUnit = $event"
+      />
+    </div>
+    <div v-if="showSaveButton" class="cpu-allocation-actions row items-center justify-end no-wrap">
+      <p v-if="message" class="cpu-allocation-message text-negative q-mb-none" role="alert">{{ message }}</p>
+      <runai-btn
+        aid="save-cpu-allocation"
+        flat
+        color="primary"
+        label="Save"
+        :loading="saving"
+        :disable="!isDirty || hasError"
+        @click="saveFromCard"
+      />
+    </div>
+    <p v-else-if="message" class="cpu-allocation-message text-negative" role="alert">{{ message }}</p>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { computed, ref, watch } from "vue";
+import RunaiBtn from "@/components/common/runai-btn/runai-btn.vue";
+import { CpuQuotaInput } from "@/components/org-unit/v2/common/cpu-quota-input";
+import { CpuMemoryQuotaInput } from "@/components/org-unit/v2/common/cpu-memory-quota-input";
+import { useCpuQuotaValidation } from "@/composables/org-unit/use-cpu-quota-validation.composable";
+import { CPU_VALUE_FACTOR, EQuotaEntity } from "@/models/resource.model";
+import { EQuotaInputState } from "@/models/org-unit.model";
+import type { INodePoolTotals } from "@/models/org-unit-forms.model";
+import { orgUnitService } from "@/services/control-plane/org-unit.service/org-unit.service";
+import { extractErrorMessages } from "@/utils/error-alert.util";
+import { Units } from "@/swagger-models/org-unit-service-client";
+import type { AggregatedResources, QuotaStatusNodePool, Resources } from "@/swagger-models/org-unit-service-client";
+
+export interface Props {
+  departmentId: string;
+  nodePoolId: string;
+  nodePoolName: string;
+  resources?: Resources[];
+  nodePoolQuotaStatuses?: QuotaStatusNodePool[] | null;
+  subordinateResources?: AggregatedResources[] | null;
+  nodePoolTotals?: INodePoolTotals | null;
+  readOnly?: boolean;
+  isOnlyNodePool?: boolean;
+}
+
+const props = withDefaults(defineProps<Props>(), {
+  resources: () => [],
+  nodePoolQuotaStatuses: null,
+  subordinateResources: null,
+  nodePoolTotals: null,
+  readOnly: false,
+  isOnlyNodePool: false,
+});
+
+const emit = defineEmits<{ saved: [] }>();
+
+interface ISnapshot {
+  cpu: number | null;
+  memory: number | null;
+  memoryUnit: Units;
+}
+
+const UNLIMITED = -1;
+const savedResource = computed(() => props.resources.find((resource) => resource.nodePool?.id === props.nodePoolId));
+const isUnlimited = (value: number | null | undefined) => value == null || value === -1;
+const resourcesSnapshot = computed<ISnapshot>(() => {
+  const cpu = savedResource.value?.cpu?.deserved;
+  const memory = savedResource.value?.memory?.deserved;
+  return {
+    cpu: isUnlimited(cpu) ? null : (cpu as number) / CPU_VALUE_FACTOR,
+    memory: isUnlimited(memory) ? null : (memory as number),
+    memoryUnit: savedResource.value?.memory?.units || Units.Mb,
+  };
+});
+
+// What this step last saved, until the form's copy of the department catches up with it.
+const savedSnapshot = ref<ISnapshot>();
+const snapshot = computed(() => savedSnapshot.value ?? resourcesSnapshot.value);
+
+const cpuQuota = ref<number | null>(null);
+const memoryQuota = ref<number | null>(null);
+const memoryUnit = ref<Units>(Units.Mb);
+const saving = ref(false);
+const message = ref("");
+
+function discard(): void {
+  cpuQuota.value = snapshot.value.cpu;
+  memoryQuota.value = snapshot.value.memory;
+  memoryUnit.value = snapshot.value.memoryUnit;
+  message.value = "";
+}
+watch(
+  resourcesSnapshot,
+  () => {
+    savedSnapshot.value = undefined;
+    discard();
+  },
+  { immediate: true, deep: true },
+);
+
+const nodePoolName = computed(() => props.nodePoolName);
+const { cpuQuotaState, cpuQuotaMessage, memoryQuotaState, memoryQuotaMessage } = useCpuQuotaValidation({
+  entityType: EQuotaEntity.department,
+  nodePoolName,
+  cpuQuota,
+  memoryQuota,
+  memoryUnit,
+  parentResources: () => null,
+  nodePoolQuotaStatuses: () => props.nodePoolQuotaStatuses,
+  subordinateResources: () => props.subordinateResources,
+  nodePoolTotals: () => props.nodePoolTotals,
+});
+
+const normalized = (value: number | null) => (isUnlimited(value) ? null : value);
+const isDirty = computed(
+  () =>
+    normalized(cpuQuota.value) !== snapshot.value.cpu ||
+    normalized(memoryQuota.value) !== snapshot.value.memory ||
+    memoryUnit.value !== snapshot.value.memoryUnit,
+);
+const hasError = computed(
+  () => cpuQuotaState.value === EQuotaInputState.Error || memoryQuotaState.value === EQuotaInputState.Error,
+);
+
+const description = computed(() =>
+  props.isOnlyNodePool
+    ? "Set the CPU quota for the department"
+    : "Set the CPU quota for the department in the selected node pool",
+);
+const savesInFooter = computed(() => !props.readOnly && props.isOnlyNodePool);
+const showSaveButton = computed(() => !props.readOnly && !savesInFooter.value);
+
+// The server skips a null quota instead of clearing it, so unlimited is sent as -1. Limits and weights aren't
+// sent: the server keeps the stored limit and derives a fixed weight from the quota.
+function patchRequest() {
+  const cpu = normalized(cpuQuota.value);
+  const memory = normalized(memoryQuota.value);
+  return {
+    orgUnitId: props.departmentId,
+    nodePoolId: props.nodePoolId,
+    resources: {
+      cpu: { deserved: cpu === null ? UNLIMITED : cpu * CPU_VALUE_FACTOR },
+      memory: { deserved: memory === null ? UNLIMITED : memory, units: memoryUnit.value },
+    },
+  };
+}
+
+async function save(): Promise<void> {
+  if (props.readOnly || !isDirty.value) return;
+  if (hasError.value) {
+    message.value = "Fix the CPU quota before saving.";
+    throw new Error(message.value);
+  }
+  saving.value = true;
+  message.value = "";
+  try {
+    const result = await orgUnitService.batchPatchDepartmentNodePoolResources({ patchRequests: [patchRequest()] });
+    const failure = result.failed?.[0];
+    if (failure) throw new Error(failure.message || "The CPU quota wasn't saved.");
+    savedSnapshot.value = {
+      cpu: normalized(cpuQuota.value),
+      memory: normalized(memoryQuota.value),
+      memoryUnit: memoryUnit.value,
+    };
+    emit("saved");
+  } catch (error) {
+    message.value = extractErrorMessages(error, "The CPU quota wasn't saved.").join("; ");
+    throw error;
+  } finally {
+    saving.value = false;
+  }
+}
+
+async function saveFromCard(): Promise<void> {
+  await save().catch(() => undefined);
+}
+
+defineExpose({ save, discard, isDirty, savesInFooter });
+</script>
+
+<style scoped lang="scss">
+.cpu-allocation-content {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-xl);
+  padding: var(--space-l) var(--space-m);
+}
+
+.cpu-allocation-description {
+  display: flex;
+  align-items: center;
+  min-height: 42px;
+  margin: 0;
+}
+
+.cpu-allocation-content :deep(.q-field) {
+  width: 180px;
+}
+
+.cpu-allocation-content :deep(.q-select) {
+  width: 60px;
+}
+
+.cpu-allocation-actions {
+  gap: var(--space-m);
+  height: 48px;
+  padding: 0 var(--space-m);
+  border-top: 1px solid var(--border-subtle);
+}
+
+.cpu-allocation-message {
+  margin: 0;
+  padding: 0 var(--space-m) var(--space-m);
+}
+
+.cpu-allocation-actions .cpu-allocation-message {
+  padding: 0;
+}
+</style>
