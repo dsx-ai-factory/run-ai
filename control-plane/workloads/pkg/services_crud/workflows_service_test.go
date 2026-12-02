@@ -170,13 +170,15 @@ var _ = Describe("workflows service validations", func() {
 			Expect(actions[0].ProjectID).To(Equal(randoms.ProjectIdStr))
 		})
 
-		It("persists the workflow spec in a snapshot", func() {
+		It("saves the workflow spec with the manager-assigned update count", func() {
+			managerMock.createResponse.Metadata.SetUpdateCount(130)
 			response, _ := workflowsService.CreateWorkflow(ctx, *createWorkflowRequest("wf-1", randoms.ProjectIdStr, randoms.ClusterId, "", ""))
 			Expect(response.Code).To(Equal(http.StatusAccepted))
 
 			var snapshot models_crud.WorkflowSnapshot
 			Expect(runaidb.DB().Table(models_crud.WorkloadV2SnapshotsTableName).
-				Where(fmt.Sprintf("%s = ?", models_crud.WorkloadV2SnapshotsColumnId), managerWorkloadId).First(&snapshot)).To(Succeed())
+				Where("id = ? AND snapshot_kind = ?", managerWorkloadId, "workflow_spec").First(&snapshot)).To(Succeed())
+			Expect(snapshot.UpdateCount).To(Equal(int64(130)))
 			Expect(snapshot.WorkloadType).To(Equal(Workflow))
 			Expect(snapshot.Name).To(Equal("wf-1"))
 			Expect(snapshot.Namespace).To(Equal(RunaiNsPrefix + "project-1"))

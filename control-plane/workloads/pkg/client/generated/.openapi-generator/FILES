@@ -331,6 +331,7 @@ docs/ListApplications200Response.md
 docs/ListCategories200Response.md
 docs/ListPods200Response.md
 docs/ListWorkloadTypes200Response.md
+docs/ManifestSnapshotRequest.md
 docs/MasterSpec.md
 docs/MasterTemplateSpec.md
 docs/MatchExpression.md
@@ -978,6 +979,7 @@ model_list_applications_200_response.go
 model_list_categories_200_response.go
 model_list_pods_200_response.go
 model_list_workload_types_200_response.go
+model_manifest_snapshot_request.go
 model_master_spec.go
 model_master_template_spec.go
 model_match_expression.go

@@ -1671,6 +1671,82 @@ paths:
       x-test-coverage:
       - control-plane/workloads/pkg/services/workloads_api_test.go
       x-no-authorization: true
+  /internal/workloads/{workloadId}/manifest-snapshots/{updateCount}:
+    put:
+      operationId: internal_save_manifest_snapshot
+      parameters:
+      - description: The  Universally Unique Identifier (UUID) of the workload.
+        explode: false
+        in: path
+        name: workloadId
+        required: true
+        schema:
+          format: uuid
+          type: string
+        style: simple
+      - description: Queue count assigned to the outgoing configuration.
+        explode: false
+        in: path
+        name: updateCount
+        required: true
+        schema:
+          format: int64
+          minimum: 1
+          type: integer
+        style: simple
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ManifestSnapshotRequest'
+        required: true
+      responses:
+        "204":
+          description: The snapshot was saved or an identical snapshot already exists.
+        "400":
+          content:
+            application/json:
+              example:
+                code: 400
+                message: Required parameter is missing
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Bad request.
+        "409":
+          content:
+            application/json:
+              example:
+                code: 409
+                message: Resource with this name already exists
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: The specified resource already exists
+        "412":
+          content:
+            application/json:
+              example:
+                code: 412
+                message: Precondition failed
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: The specified resource was not found.
+        "503":
+          content:
+            application/json:
+              example:
+                code: 503
+                message: Please try again in few minutes.
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: unexpected error
+      summary: Save the outgoing YAML configuration before its queue row is replaced.
+      tags:
+      - Workloads
+      x-service: workloads
+      x-no-authorization: true
+      x-test-coverage:
+      - control-plane/workloads/pkg/services/manifest_snapshots_test.go
+      - control-plane/workloads/pkg/services/manifest_snapshot_http_test.go
   /api/v1/workloads/count:
     get:
       description: Retrieve the number of workloads.
@@ -23751,6 +23827,69 @@ components:
           type: boolean
       required:
       - phase
+      type: object
+    ManifestSnapshotRequest:
+      example:
+        createdAt: 2000-01-23T04:56:07.000+00:00
+        updatedBy: updatedBy
+        effectiveManifest: effectiveManifest
+        createdBy: createdBy
+        configuration: configuration
+        departmentId: departmentId
+        name: name
+        rawManifest: rawManifest
+        clusterId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+        projectId: projectId
+        workloadType: workloadType
+        updatedAt: 2000-01-23T04:56:07.000+00:00
+      properties:
+        clusterId:
+          format: uuid
+          type: string
+        projectId:
+          type: string
+        departmentId:
+          type: string
+        workloadType:
+          description: Kubernetes kind from the outgoing queue record.
+          type: string
+        name:
+          type: string
+        createdAt:
+          format: date-time
+          type: string
+        createdBy:
+          type: string
+        updatedAt:
+          format: date-time
+          type: string
+        updatedBy:
+          type: string
+        rawManifest:
+          description: "Outgoing raw manifest encoded as a JSON object, preserving\
+            \ Kubernetes integer values."
+          format: json
+          type: string
+        effectiveManifest:
+          description: Outgoing effective manifest encoded as a JSON object.
+          format: json
+          type: string
+        configuration:
+          description: "Outgoing plugin settings encoded as a JSON object, when present."
+          format: json
+          type: string
+      required:
+      - clusterId
+      - createdAt
+      - createdBy
+      - departmentId
+      - effectiveManifest
+      - name
+      - projectId
+      - rawManifest
+      - updatedAt
+      - updatedBy
+      - workloadType
       type: object
     WorkloadTelemetryType:
       description: Select a telemetry type.

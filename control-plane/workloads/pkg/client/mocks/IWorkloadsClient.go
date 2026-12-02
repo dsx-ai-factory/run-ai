@@ -995,3 +995,74 @@ func (_c *IWorkloadsClient_ProcessSyncReport_Call) RunAndReturn(run func(ctx con
 	_c.Call.Return(run)
 	return _c
 }
+
+// SaveManifestSnapshot provides a mock function for the type IWorkloadsClient
+func (_mock *IWorkloadsClient) SaveManifestSnapshot(ctx context.Context, workloadId string, updateCount int64, snapshot openapi.ManifestSnapshotRequest) *openapi.Error {
+	ret := _mock.Called(ctx, workloadId, updateCount, snapshot)
+
+	if len(ret) == 0 {
+		panic("no return value specified for SaveManifestSnapshot")
+	}
+
+	var r0 *openapi.Error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int64, openapi.ManifestSnapshotRequest) *openapi.Error); ok {
+		r0 = returnFunc(ctx, workloadId, updateCount, snapshot)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*openapi.Error)
+		}
+	}
+	return r0
+}
+
+// IWorkloadsClient_SaveManifestSnapshot_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SaveManifestSnapshot'
+type IWorkloadsClient_SaveManifestSnapshot_Call struct {
+	*mock.Call
+}
+
+// SaveManifestSnapshot is a helper method to define mock.On call
+//   - ctx context.Context
+//   - workloadId string
+//   - updateCount int64
+//   - snapshot openapi.ManifestSnapshotRequest
+func (_e *IWorkloadsClient_Expecter) SaveManifestSnapshot(ctx any, workloadId any, updateCount any, snapshot any) *IWorkloadsClient_SaveManifestSnapshot_Call {
+	return &IWorkloadsClient_SaveManifestSnapshot_Call{Call: _e.mock.On("SaveManifestSnapshot", ctx, workloadId, updateCount, snapshot)}
+}
+
+func (_c *IWorkloadsClient_SaveManifestSnapshot_Call) Run(run func(ctx context.Context, workloadId string, updateCount int64, snapshot openapi.ManifestSnapshotRequest)) *IWorkloadsClient_SaveManifestSnapshot_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		var arg2 int64
+		if args[2] != nil {
+			arg2 = args[2].(int64)
+		}
+		var arg3 openapi.ManifestSnapshotRequest
+		if args[3] != nil {
+			arg3 = args[3].(openapi.ManifestSnapshotRequest)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *IWorkloadsClient_SaveManifestSnapshot_Call) Return(error *openapi.Error) *IWorkloadsClient_SaveManifestSnapshot_Call {
+	_c.Call.Return(error)
+	return _c
+}
+
+func (_c *IWorkloadsClient_SaveManifestSnapshot_Call) RunAndReturn(run func(ctx context.Context, workloadId string, updateCount int64, snapshot openapi.ManifestSnapshotRequest) *openapi.Error) *IWorkloadsClient_SaveManifestSnapshot_Call {
+	_c.Call.Return(run)
+	return _c
+}
