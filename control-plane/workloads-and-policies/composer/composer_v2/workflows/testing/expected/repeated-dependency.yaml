@@ -48,7 +48,9 @@ Workflow:
         - prepare
         env:
         - name: RUNAI_WORKFLOW_ID
-          value: 4f1e8c2a-7b3d-4a6e-9f0c-2d5b8e1a3c7f
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.labels['run.ai/workload-id']
         image: busybox:1.37
         name: main
         resources: {}
@@ -62,7 +64,9 @@ Workflow:
         - train
         env:
         - name: RUNAI_WORKFLOW_ID
-          value: 4f1e8c2a-7b3d-4a6e-9f0c-2d5b8e1a3c7f
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.labels['run.ai/workload-id']
         image: busybox:1.37
         name: main
         resources: {}
@@ -76,7 +80,9 @@ Workflow:
         - evaluate
         env:
         - name: RUNAI_WORKFLOW_ID
-          value: 4f1e8c2a-7b3d-4a6e-9f0c-2d5b8e1a3c7f
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.labels['run.ai/workload-id']
         image: busybox:1.37
         name: main
         resources: {}

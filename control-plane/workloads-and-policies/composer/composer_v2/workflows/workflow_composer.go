@@ -19,6 +19,7 @@ import (
 	workloadsApi "github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/client/generated"
 	"github.com/dsx-ai-factory/run-ai/runai-application-packages/convutils"
 	openapi "github.com/dsx-ai-factory/run-ai/runai-clients/workloads-manager-client/generated"
+	commonconstants "github.com/dsx-ai-factory/run-ai/runai-cluster/common/constants"
 	corev1 "k8s.io/api/core/v1"
 )
 
@@ -53,7 +54,6 @@ type WorkflowTarget struct {
 
 type WorkflowComposer struct {
 	fc              *composer.FieldsComposer
-	workloadId      string
 	assetsMapping   []workloadsApi.AssetsMapping
 	actualNodePools []clusterApi.Nodepool
 
@@ -71,9 +71,8 @@ type workflowProfiles struct {
 	groups map[string]*workloadsApi.WorkflowGroupsInner
 }
 
-func NewWorkflowComposer(workloadType string, workloadId string, workloadName string, projectName string, namespace string,
-	requester string, assetsMapping []workloadsApi.AssetsMapping, options composer.FieldsComposerOptions,
-	actualNodePools []clusterApi.Nodepool,
+func NewWorkflowComposer(workloadType string, workloadName string, projectName string, namespace string, requester string,
+	assetsMapping []workloadsApi.AssetsMapping, options composer.FieldsComposerOptions, actualNodePools []clusterApi.Nodepool,
 ) *WorkflowComposer {
 	return &WorkflowComposer{
 		fc: &composer.FieldsComposer{
@@ -85,7 +84,6 @@ func NewWorkflowComposer(workloadType string, workloadId string, workloadName st
 			Options:           options,
 			ItemizedNumbering: make(itemized.ItemizedNumbering),
 		},
-		workloadId:      workloadId,
 		assetsMapping:   assetsMapping,
 		actualNodePools: actualNodePools,
 	}
@@ -241,14 +239,16 @@ func (wc *WorkflowComposer) composeTaskTemplate(groupIndex int, group *workloads
 	}
 }
 
-// composeWorkflowIdEnvVar composes the workflow's ID in Run:ai into the task's environment variables.
+// composeWorkflowIdEnvVar composes the workflow's ID in Run:ai into the task's environment variables. Workloads-manager
+// assigns the ID only after the composer, and labels each template with it, so the task reads it from its pod's label,
+// which Argo copies from the template.
 func (wc *WorkflowComposer) composeWorkflowIdEnvVar(target any, setter composer.FnEnvVarSetter, cookie any) func() *workloadsApi.Error {
 	return func() *workloadsApi.Error {
-		if wc.workloadId == "" {
-			return nil
-		}
-		return setter([]composer.EnvVarInfo{{Name: workflowIdEnvVar, ValueType: composer.EnvValueText, ValueFrom: wc.workloadId}},
-			target, cookie)
+		return setter([]composer.EnvVarInfo{{
+			Name:      workflowIdEnvVar,
+			ValueType: composer.EnvValuePodFieldRef,
+			ValueFrom: fmt.Sprintf("metadata.labels['%s']", commonconstants.TopOwnerWorkloadIdLabel),
+		}}, target, cookie)
 	}
 }
 

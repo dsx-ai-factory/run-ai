@@ -79,8 +79,8 @@ func createWorkflow(ctx context.Context, params *createWorkloadParams, spec *wor
 	}
 
 	composed := &workflows.WorkflowTarget{}
-	workflowComposer := workflows.NewWorkflowComposer(params.WorkloadType, params.WorkloadId.String(), params.Response.Name,
-		target.project.Name, target.namespace, params.Response.CreatedBy, params.Response.AssetsMapping, options, actualNodePools)
+	workflowComposer := workflows.NewWorkflowComposer(params.WorkloadType, params.Response.Name, target.project.Name, target.namespace,
+		params.Response.CreatedBy, params.Response.AssetsMapping, options, actualNodePools)
 	if composerErr := workflowComposer.Compose(spec, composed)(); composerErr != nil {
 		return workloadsApi.NewSubmissionErrorV2(composerErr.Code, composerErr.Message)
 	}

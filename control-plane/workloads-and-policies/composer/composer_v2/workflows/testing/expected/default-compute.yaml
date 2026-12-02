@@ -57,7 +57,9 @@ Workflow:
         - -c
         env:
         - name: RUNAI_WORKFLOW_ID
-          value: 4f1e8c2a-7b3d-4a6e-9f0c-2d5b8e1a3c7f
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.labels['run.ai/workload-id']
         image: ubuntu:24.04
         name: main
         resources: {}
@@ -73,7 +75,9 @@ Workflow:
         - -c
         env:
         - name: RUNAI_WORKFLOW_ID
-          value: 4f1e8c2a-7b3d-4a6e-9f0c-2d5b8e1a3c7f
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.labels['run.ai/workload-id']
         image: ubuntu:24.04
         name: main
         resources:
@@ -95,7 +99,9 @@ Workflow:
         - -c
         env:
         - name: RUNAI_WORKFLOW_ID
-          value: 4f1e8c2a-7b3d-4a6e-9f0c-2d5b8e1a3c7f
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.labels['run.ai/workload-id']
         image: ubuntu:24.04
         name: main
         resources: {}
@@ -111,7 +117,9 @@ Workflow:
         - -c
         env:
         - name: RUNAI_WORKFLOW_ID
-          value: 4f1e8c2a-7b3d-4a6e-9f0c-2d5b8e1a3c7f
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.labels['run.ai/workload-id']
         image: ubuntu:24.04
         name: main
         resources: {}
