@@ -198,12 +198,6 @@ func validateEndpointServices(
 
 		if svc.Auth != nil {
 			errs = append(errs, validateEndpointAuthConfig(svc.Auth, svcPath.Child("auth"))...)
-			if endpoint.ExternalAccess == nil {
-				errs = append(errs, field.Required(
-					endpointPath.Child("externalAccess"),
-					"externalAccess is required when service auth is enabled",
-				))
-			}
 		}
 
 		name := endpointServiceName(svc)
