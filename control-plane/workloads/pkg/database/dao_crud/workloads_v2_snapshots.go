@@ -82,17 +82,19 @@ func DbUpsertWorkflowSnapshot(ctx context.Context, snapshot *models_crud.Workflo
 func DbGetWorkloadV2Snapshot(ctx context.Context, tenantId uint, workloadType string, workloadId string,
 	permittedScopes *authorization.PermittedScopes,
 ) (*models_crud.WorkloadV2Snapshot, *api.Error) {
-	return dbGetSnapshot[models_crud.WorkloadV2Snapshot](ctx, tenantId, workloadType, workloadId, permittedScopes)
+	return dbGetSnapshot[models_crud.WorkloadV2Snapshot](ctx, models_crud.SnapshotKindSupersetSpec, tenantId, workloadType, workloadId,
+		permittedScopes)
 }
 
 func DbGetWorkflowSnapshot(ctx context.Context, tenantId uint, workloadType string, workloadId string,
 	permittedScopes *authorization.PermittedScopes,
 ) (*models_crud.WorkflowSnapshot, *api.Error) {
-	return dbGetSnapshot[models_crud.WorkflowSnapshot](ctx, tenantId, workloadType, workloadId, permittedScopes)
+	return dbGetSnapshot[models_crud.WorkflowSnapshot](ctx, models_crud.SnapshotKindWorkflowSpec, tenantId, workloadType, workloadId,
+		permittedScopes)
 }
 
-func dbGetSnapshot[T models_crud.WorkloadV2Snapshot | models_crud.WorkflowSnapshot](ctx context.Context, tenantId uint,
-	workloadType string, workloadId string, permittedScopes *authorization.PermittedScopes,
+func dbGetSnapshot[T models_crud.WorkloadV2Snapshot | models_crud.WorkflowSnapshot](ctx context.Context, snapshotKind string,
+	tenantId uint, workloadType string, workloadId string, permittedScopes *authorization.PermittedScopes,
 ) (*T, *api.Error) {
 	dbErr := api.NewError(http.StatusServiceUnavailable, fmt.Sprintf("Failed to get V2 workload snapshot %s %s", workloadType, workloadId), nil)
 	notFoundErr := api.NewError(http.StatusNotFound, fmt.Sprintf("V2 workload snapshot %s %s not found", workloadType, workloadId), nil)
@@ -101,7 +103,7 @@ func dbGetSnapshot[T models_crud.WorkloadV2Snapshot | models_crud.WorkflowSnapsh
 
 	result := runaidb.DB().WithContext(ctx).
 		Model(snapshot).
-		Where(models_crud.WorkloadV2SnapshotsColumnSnapshotKind+" = ?", models_crud.SnapshotKindSupersetSpec).
+		Where(models_crud.WorkloadV2SnapshotsColumnSnapshotKind+" = ?", snapshotKind).
 		Where(fmt.Sprintf("%s = ?", models_crud.WorkloadV2SnapshotsColumnTenantId), tenantId).
 		Where(fmt.Sprintf("%s = ?", models_crud.WorkloadV2SnapshotsColumnId), workloadId).
 		Where(fmt.Sprintf("%s = ?", models_crud.WorkloadV2SnapshotsColumnType), workloadType)

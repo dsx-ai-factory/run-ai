@@ -117,7 +117,8 @@ var _ = Describe("DbUpsertWorkflowSnapshot", func() {
 var _ = Describe("DbGetWorkloadV2Snapshot", func() {
 	It("returns the snapshot", func() {
 		m := setupDaoMock(GinkgoT())
-		m.ExpectQuery(snapshotGetSelect).Returns([]snapshotRow{{ID: snapshotFixtureId, TenantId: 1, WorkloadType: "workspace", Name: "wl"}})
+		m.ExpectQuery(snapshotGetSelect, models_crud.SnapshotKindSupersetSpec, 1, snapshotFixtureId.String(), "workspace", 1).
+			Returns([]snapshotRow{{ID: snapshotFixtureId, TenantId: 1, WorkloadType: "workspace", Name: "wl"}})
 
 		snapshot, apiErr := DbGetWorkloadV2Snapshot(testCtx(1), 1, "workspace", snapshotFixtureId.String(), nil)
 
@@ -163,7 +164,8 @@ var _ = Describe("DbGetWorkloadV2Snapshot", func() {
 var _ = Describe("DbGetWorkflowSnapshot", func() {
 	It("returns the snapshot", func() {
 		m := setupDaoMock(GinkgoT())
-		m.ExpectQuery(snapshotGetSelect).Returns([]snapshotRow{{ID: snapshotFixtureId, TenantId: 1, WorkloadType: "Workflow", Name: "wf"}})
+		m.ExpectQuery(snapshotGetSelect, models_crud.SnapshotKindWorkflowSpec, 1, snapshotFixtureId.String(), "Workflow", 1).
+			Returns([]snapshotRow{{ID: snapshotFixtureId, TenantId: 1, WorkloadType: "Workflow", Name: "wf"}})
 
 		snapshot, apiErr := DbGetWorkflowSnapshot(testCtx(1), 1, "Workflow", snapshotFixtureId.String(), nil)
 

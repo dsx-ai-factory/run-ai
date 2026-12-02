@@ -36,6 +36,7 @@ const (
 	WorkloadV2SnapshotsColumnAssetsMapping      = "assets_mapping"
 
 	SnapshotKindSupersetSpec = "superset_spec"
+	SnapshotKindWorkflowSpec = "workflow_spec"
 	SnapshotKindManifest     = "manifest"
 )
 
