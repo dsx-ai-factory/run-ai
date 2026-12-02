@@ -257,6 +257,7 @@ export function useNodePoolSchedulingData(
       const snapshotTotals = rowsComplete ? schedulingSnapshotTotals(rows, rawWeightsAvailable) : undefined;
       const visibleCounts: Record<string, number> = {};
       for (const row of rows) visibleCounts[row.rank] = (visibleCounts[row.rank] ?? 0) + 1;
+      // barak:todo use the sum endpoint's groupBy=rank (#6386) once it's merged: one request instead of a count and a sum per rank.
       const perRank = await Promise.all(
         ranks.map(async (rank) => {
           if (snapshotTotals) {
