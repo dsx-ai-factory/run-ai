@@ -7,6 +7,7 @@ package workflows
 
 import (
 	"fmt"
+	"net"
 	neturl "net/url"
 	"path"
 	"slices"
@@ -188,6 +189,20 @@ func s3Endpoint(url *string) (string, bool, *workloadsApi.Error) {
 			"'https://%s'", *url, defaultS3Endpoint))
 	}
 	return parsed.Host, parsed.Scheme == "http", nil
+}
+
+// s3EndpointIdentity is the endpoint in one spelling, so that storages of the same bucket are found to be the same
+// however their urls spell the host: in lowercase, and without the port when it is the default port of the scheme.
+func s3EndpointIdentity(endpoint string, insecure bool) string {
+	host := neturl.URL{Host: strings.ToLower(endpoint)}
+	defaultPort := "443"
+	if insecure {
+		defaultPort = "80"
+	}
+	if port := host.Port(); port != "" && port != defaultPort {
+		return net.JoinHostPort(host.Hostname(), port)
+	}
+	return host.Hostname()
 }
 
 // s3Key is the folder of the task's outputs in the bucket. It begins with the namespace, because workflows of different

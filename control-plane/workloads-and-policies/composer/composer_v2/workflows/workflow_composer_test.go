@@ -317,6 +317,11 @@ var _ = Describe("workflow composer", func() {
 			"group 'prepare', task 'prepare': storageRef: the task can't have an output in both storage 'data' and storage 'team-data', "+
 				"because they are the same bucket",
 		),
+		Entry("a task with outputs in two storages of the same bucket, whose urls spell the host differently",
+			"outputs-to-same-bucket-spelled-differently",
+			"group 'prepare', task 'prepare': storageRef: the task can't have an output in both storage 'data' and storage 'team-data', "+
+				"because they are the same bucket",
+		),
 		Entry("a storage without a bucket",
 			"storage-without-bucket",
 			"group 'prepare', task 'prepare': storage 'data': value for 'bucket' must be provided",

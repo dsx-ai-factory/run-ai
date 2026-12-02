@@ -57,8 +57,8 @@ func validateWorkflowSpec(spec *workloadsApi.WorkflowSpecSpec) *workloadsApi.Err
 			profiles.s3.Delete(storage.GetName())
 			continue
 		}
-		if endpoint, _, err := s3Endpoint(storage.Url.Get()); err == nil && !isBlank(storage.Bucket.Get()) {
-			profiles.s3Buckets[storage.GetName()] = endpoint + "/" + *storage.Bucket.Get()
+		if endpoint, insecure, err := s3Endpoint(storage.Url.Get()); err == nil && !isBlank(storage.Bucket.Get()) {
+			profiles.s3Buckets[storage.GetName()] = s3EndpointIdentity(endpoint, insecure) + "/" + *storage.Bucket.Get()
 		}
 	}
 
@@ -97,8 +97,8 @@ type profileNames struct {
 	compute   datastructs.Set[string]
 	placement datastructs.Set[string]
 	s3        datastructs.Set[string]
-	// s3Buckets are the endpoints and buckets of the storages by their names. A storage with an invalid url or without
-	// a bucket has none, because the composer rejects it with its own error.
+	// s3Buckets are the endpoints, each in one spelling, and buckets of the storages by their names. A storage with an
+	// invalid url or without a bucket has none, because the composer rejects it with its own error.
 	s3Buckets map[string]string
 }
 
