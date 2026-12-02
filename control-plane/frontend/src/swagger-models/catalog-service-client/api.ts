@@ -509,6 +509,287 @@ export interface ModelError {
 /**
  * 
  * @export
+ * @interface ModelMemoryLayout
+ */
+export interface ModelMemoryLayout {
+    /**
+     * Number of tensor-parallel ranks.
+     * @type {number}
+     * @memberof ModelMemoryLayout
+     */
+    'tensorParallelSize': number;
+    /**
+     * Number of pipeline stages.
+     * @type {number}
+     * @memberof ModelMemoryLayout
+     */
+    'pipelineParallelSize': number;
+    /**
+     * Estimated or unavailable.
+     * @type {string}
+     * @memberof ModelMemoryLayout
+     */
+    'status': string;
+    /**
+     * Machine-readable reason for an unsupported layout.
+     * @type {string}
+     * @memberof ModelMemoryLayout
+     */
+    'reasonCode'?: string;
+    /**
+     * Explanation for an unsupported layout.
+     * @type {string}
+     * @memberof ModelMemoryLayout
+     */
+    'reason'?: string;
+    /**
+     * Weight storage for one rank.
+     * @type {number}
+     * @memberof ModelMemoryLayout
+     */
+    'weightsBytes'?: number | null;
+    /**
+     * Key and value cache per device.
+     * @type {number}
+     * @memberof ModelMemoryLayout
+     */
+    'kvCacheBytes'?: number | null;
+    /**
+     * Estimated peak scratch space per device.
+     * @type {number}
+     * @memberof ModelMemoryLayout
+     */
+    'workspaceBytes'?: number | null;
+    /**
+     * Per-device runtime reserve.
+     * @type {number}
+     * @memberof ModelMemoryLayout
+     */
+    'runtimeReserveBytes'?: number | null;
+    /**
+     * Per-device collective communication reserve.
+     * @type {number}
+     * @memberof ModelMemoryLayout
+     */
+    'collectiveReserveBytes'?: number | null;
+    /**
+     * Estimated total capacity required on each GPU under the returned runtime assumptions.
+     * @type {number}
+     * @memberof ModelMemoryLayout
+     */
+    'minimumGpuMemoryPerDeviceBytes'?: number | null;
+}
+/**
+ * 
+ * @export
+ * @interface ModelMemoryRequest
+ */
+export interface ModelMemoryRequest {
+    /**
+     * Public Hugging Face model ID or canonical Hub model URL.
+     * @type {string}
+     * @memberof ModelMemoryRequest
+     */
+    'model': string;
+    /**
+     * Main or a full lowercase commit SHA. Defaults to main.
+     * @type {string}
+     * @memberof ModelMemoryRequest
+     */
+    'revision'?: string | null;
+    /**
+     * Tokens per sequence, including prompt and output. Defaults to the model maximum.
+     * @type {number}
+     * @memberof ModelMemoryRequest
+     */
+    'contextLength'?: number | null;
+    /**
+     * Concurrent sequences, from 1 through 1024. Defaults to one.
+     * @type {number}
+     * @memberof ModelMemoryRequest
+     */
+    'batchSize'?: number | null;
+}
+/**
+ * 
+ * @export
+ * @interface ModelMemoryResponse
+ */
+export interface ModelMemoryResponse {
+    /**
+     * 
+     * @type {string}
+     * @memberof ModelMemoryResponse
+     */
+    'model': string;
+    /**
+     * Resolved Hub commit SHA, when available.
+     * @type {string}
+     * @memberof ModelMemoryResponse
+     */
+    'revision'?: string;
+    /**
+     * Estimated when at least one layout can be sized, otherwise unavailable.
+     * @type {string}
+     * @memberof ModelMemoryResponse
+     */
+    'status': string;
+    /**
+     * 
+     * @type {string}
+     * @memberof ModelMemoryResponse
+     */
+    'estimatorVersion': string;
+    /**
+     * 
+     * @type {ModelMemoryResponseRuntime}
+     * @memberof ModelMemoryResponse
+     */
+    'runtime'?: ModelMemoryResponseRuntime | null;
+    /**
+     * One result per TP size. Empty for unsupported checkpoint metadata.
+     * @type {Array<ModelMemoryLayout>}
+     * @memberof ModelMemoryResponse
+     */
+    'layouts': Array<ModelMemoryLayout>;
+    /**
+     * Machine-readable reason for an unavailable calculation.
+     * @type {string}
+     * @memberof ModelMemoryResponse
+     */
+    'reasonCode'?: string;
+    /**
+     * 
+     * @type {string}
+     * @memberof ModelMemoryResponse
+     */
+    'reason'?: string;
+}
+/**
+ * 
+ * @export
+ * @interface ModelMemoryResponseRuntime
+ */
+export interface ModelMemoryResponseRuntime {
+    /**
+     * Tokens per sequence.
+     * @type {number}
+     * @memberof ModelMemoryResponseRuntime
+     */
+    'contextLength': number;
+    /**
+     * Concurrent sequences.
+     * @type {number}
+     * @memberof ModelMemoryResponseRuntime
+     */
+    'batchSize': number;
+    /**
+     * Execution mode.
+     * @type {string}
+     * @memberof ModelMemoryResponseRuntime
+     */
+    'execution': string;
+    /**
+     * Bytes per KV element.
+     * @type {number}
+     * @memberof ModelMemoryResponseRuntime
+     */
+    'kvCacheBytesPerElement': number;
+    /**
+     * Prefill token budget.
+     * @type {number}
+     * @memberof ModelMemoryResponseRuntime
+     */
+    'maxNumBatchedTokens': number;
+    /**
+     * Tokens per KV block.
+     * @type {number}
+     * @memberof ModelMemoryResponseRuntime
+     */
+    'kvBlockTokens': number;
+    /**
+     * Fraction of device capacity available for serving.
+     * @type {number}
+     * @memberof ModelMemoryResponseRuntime
+     */
+    'gpuMemoryUtilization': number;
+    /**
+     * Expert parallel group size.
+     * @type {number}
+     * @memberof ModelMemoryResponseRuntime
+     */
+    'expertParallelSize': number;
+    /**
+     * Weights retain native storage precision.
+     * @type {boolean}
+     * @memberof ModelMemoryResponseRuntime
+     */
+    'nativeCheckpointPrecision': boolean;
+}
+/**
+ * 
+ * @export
+ * @interface ModelMemoryRuntime
+ */
+export interface ModelMemoryRuntime {
+    /**
+     * Tokens per sequence.
+     * @type {number}
+     * @memberof ModelMemoryRuntime
+     */
+    'contextLength': number;
+    /**
+     * Concurrent sequences.
+     * @type {number}
+     * @memberof ModelMemoryRuntime
+     */
+    'batchSize': number;
+    /**
+     * Execution mode.
+     * @type {string}
+     * @memberof ModelMemoryRuntime
+     */
+    'execution': string;
+    /**
+     * Bytes per KV element.
+     * @type {number}
+     * @memberof ModelMemoryRuntime
+     */
+    'kvCacheBytesPerElement': number;
+    /**
+     * Prefill token budget.
+     * @type {number}
+     * @memberof ModelMemoryRuntime
+     */
+    'maxNumBatchedTokens': number;
+    /**
+     * Tokens per KV block.
+     * @type {number}
+     * @memberof ModelMemoryRuntime
+     */
+    'kvBlockTokens': number;
+    /**
+     * Fraction of device capacity available for serving.
+     * @type {number}
+     * @memberof ModelMemoryRuntime
+     */
+    'gpuMemoryUtilization': number;
+    /**
+     * Expert parallel group size.
+     * @type {number}
+     * @memberof ModelMemoryRuntime
+     */
+    'expertParallelSize': number;
+    /**
+     * Weights retain native storage precision.
+     * @type {boolean}
+     * @memberof ModelMemoryRuntime
+     */
+    'nativeCheckpointPrecision': boolean;
+}
+/**
+ * 
+ * @export
  * @interface Recommendation
  */
 export interface Recommendation {
@@ -1908,6 +2189,117 @@ export class InferencesApi extends BaseAPI {
      */
     public searchHuggingFaceCatalog(query?: string, options?: AxiosRequestConfig) {
         return InferencesApiFp(this.configuration).searchHuggingFaceCatalog(query, options).then((request) => request(this.axios, this.basePath));
+    }
+}
+
+
+/**
+ * ModelMemoryApi - axios parameter creator
+ * @export
+ */
+export const ModelMemoryApiAxiosParamCreator = function (configuration?: Configuration) {
+    return {
+        /**
+         * Estimates memory in bytes for tensor-parallel sizes 1, 2, 4 and 8 using checkpoint metadata. Defaults to one sequence at the configured maximum context. Unsupported checkpoints or layouts include a reason.
+         * @summary Calculate per-GPU inference memory for a Hugging Face model.
+         * @param {ModelMemoryRequest} modelMemoryRequest 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        calculateModelMemory: async (modelMemoryRequest: ModelMemoryRequest, options: AxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'modelMemoryRequest' is not null or undefined
+            assertParamExists('calculateModelMemory', 'modelMemoryRequest', modelMemoryRequest)
+            const localVarPath = `/api/v1/catalog/right-sizing/estimate`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+
+    
+            localVarHeaderParameter['Content-Type'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+            localVarRequestOptions.data = serializeDataIfNeeded(modelMemoryRequest, localVarRequestOptions, configuration)
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+    }
+};
+
+/**
+ * ModelMemoryApi - functional programming interface
+ * @export
+ */
+export const ModelMemoryApiFp = function(configuration?: Configuration) {
+    const localVarAxiosParamCreator = ModelMemoryApiAxiosParamCreator(configuration)
+    return {
+        /**
+         * Estimates memory in bytes for tensor-parallel sizes 1, 2, 4 and 8 using checkpoint metadata. Defaults to one sequence at the configured maximum context. Unsupported checkpoints or layouts include a reason.
+         * @summary Calculate per-GPU inference memory for a Hugging Face model.
+         * @param {ModelMemoryRequest} modelMemoryRequest 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async calculateModelMemory(modelMemoryRequest: ModelMemoryRequest, options?: AxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ModelMemoryResponse>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.calculateModelMemory(modelMemoryRequest, options);
+            return createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration);
+        },
+    }
+};
+
+/**
+ * ModelMemoryApi - factory interface
+ * @export
+ */
+export const ModelMemoryApiFactory = function (configuration?: Configuration, basePath?: string, axios?: AxiosInstance) {
+    const localVarFp = ModelMemoryApiFp(configuration)
+    return {
+        /**
+         * Estimates memory in bytes for tensor-parallel sizes 1, 2, 4 and 8 using checkpoint metadata. Defaults to one sequence at the configured maximum context. Unsupported checkpoints or layouts include a reason.
+         * @summary Calculate per-GPU inference memory for a Hugging Face model.
+         * @param {ModelMemoryRequest} modelMemoryRequest 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        calculateModelMemory(modelMemoryRequest: ModelMemoryRequest, options?: any): AxiosPromise<ModelMemoryResponse> {
+            return localVarFp.calculateModelMemory(modelMemoryRequest, options).then((request) => request(axios, basePath));
+        },
+    };
+};
+
+/**
+ * ModelMemoryApi - object-oriented interface
+ * @export
+ * @class ModelMemoryApi
+ * @extends {BaseAPI}
+ */
+export class ModelMemoryApi extends BaseAPI {
+    /**
+     * Estimates memory in bytes for tensor-parallel sizes 1, 2, 4 and 8 using checkpoint metadata. Defaults to one sequence at the configured maximum context. Unsupported checkpoints or layouts include a reason.
+     * @summary Calculate per-GPU inference memory for a Hugging Face model.
+     * @param {ModelMemoryRequest} modelMemoryRequest 
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     * @memberof ModelMemoryApi
+     */
+    public calculateModelMemory(modelMemoryRequest: ModelMemoryRequest, options?: AxiosRequestConfig) {
+        return ModelMemoryApiFp(this.configuration).calculateModelMemory(modelMemoryRequest, options).then((request) => request(this.axios, this.basePath));
     }
 }
 

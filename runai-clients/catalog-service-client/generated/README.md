@@ -88,6 +88,7 @@ Class | Method | HTTP request | Description
 *ImagesAPI* | [**GetImageTags**](docs/ImagesAPI.md#getimagetags) | **Get** /api/v1/registries/{RegistryIntegrationId}/images/tags | Get the image&#39;s tags
 *ImagesAPI* | [**ListImages**](docs/ImagesAPI.md#listimages) | **Get** /api/v1/registries/{RegistryIntegrationId}/images | List images by registry-integration id
 *InferencesAPI* | [**SearchHuggingFaceCatalog**](docs/InferencesAPI.md#searchhuggingfacecatalog) | **Get** /api/v1/huggingface/catalog | Search Hugging Face models.
+*ModelMemoryAPI* | [**CalculateModelMemory**](docs/ModelMemoryAPI.md#calculatemodelmemory) | **Post** /api/v1/catalog/right-sizing/estimate | Calculate per-GPU inference memory for a Hugging Face model.
 *RegistriesAPI* | [**CreateRegistryIntegration**](docs/RegistriesAPI.md#createregistryintegration) | **Post** /api/v1/registries | Create registry integration
 *RegistriesAPI* | [**DeleteRegistryIntegration**](docs/RegistriesAPI.md#deleteregistryintegration) | **Delete** /api/v1/registries/{RegistryIntegrationId} | Delete registry integration
 *RegistriesAPI* | [**GetRegistryIntegrationById**](docs/RegistriesAPI.md#getregistryintegrationbyid) | **Get** /api/v1/registries/{RegistryIntegrationId} | Get registry integration by id
@@ -121,6 +122,10 @@ Class | Method | HTTP request | Description
  - [HuggingFaceModelSearchResults](docs/HuggingFaceModelSearchResults.md)
  - [ImageTags](docs/ImageTags.md)
  - [ImagesListResponse](docs/ImagesListResponse.md)
+ - [ModelMemoryLayout](docs/ModelMemoryLayout.md)
+ - [ModelMemoryRequest](docs/ModelMemoryRequest.md)
+ - [ModelMemoryResponse](docs/ModelMemoryResponse.md)
+ - [ModelMemoryRuntime](docs/ModelMemoryRuntime.md)
  - [Recommendation](docs/Recommendation.md)
  - [RecommendationAllocationType](docs/RecommendationAllocationType.md)
  - [RecommendationRequest](docs/RecommendationRequest.md)

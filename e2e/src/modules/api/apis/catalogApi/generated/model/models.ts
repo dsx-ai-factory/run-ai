@@ -20,6 +20,11 @@ export * from './huggingFaceModelSearchResults';
 export * from './imageTags';
 export * from './imagesListResponse';
 export * from './modelError';
+export * from './modelMemoryLayout';
+export * from './modelMemoryRequest';
+export * from './modelMemoryResponse';
+export * from './modelMemoryResponseRuntime';
+export * from './modelMemoryRuntime';
 export * from './recommendation';
 export * from './recommendationAllocationType';
 export * from './recommendationRequest';
@@ -69,6 +74,11 @@ import { HuggingFaceModelSearchResults } from './huggingFaceModelSearchResults';
 import { ImageTags } from './imageTags';
 import { ImagesListResponse } from './imagesListResponse';
 import { ModelError } from './modelError';
+import { ModelMemoryLayout } from './modelMemoryLayout';
+import { ModelMemoryRequest } from './modelMemoryRequest';
+import { ModelMemoryResponse } from './modelMemoryResponse';
+import { ModelMemoryResponseRuntime } from './modelMemoryResponseRuntime';
+import { ModelMemoryRuntime } from './modelMemoryRuntime';
 import { Recommendation } from './recommendation';
 import { RecommendationAllocationType } from './recommendationAllocationType';
 import { RecommendationRequest } from './recommendationRequest';
@@ -124,6 +134,11 @@ let typeMap: {[index: string]: any} = {
     "ImageTags": ImageTags,
     "ImagesListResponse": ImagesListResponse,
     "ModelError": ModelError,
+    "ModelMemoryLayout": ModelMemoryLayout,
+    "ModelMemoryRequest": ModelMemoryRequest,
+    "ModelMemoryResponse": ModelMemoryResponse,
+    "ModelMemoryResponseRuntime": ModelMemoryResponseRuntime,
+    "ModelMemoryRuntime": ModelMemoryRuntime,
     "Recommendation": Recommendation,
     "RecommendationRequest": RecommendationRequest,
     "RecommendationResponse": RecommendationResponse,

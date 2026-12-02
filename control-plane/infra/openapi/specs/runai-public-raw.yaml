@@ -27501,6 +27501,51 @@ paths:
           $ref: '#/components/responses/404NotFound'
         '503':
           $ref: '#/components/responses/503ServiceUnavailable'
+  /api/v1/catalog/right-sizing/estimate:
+    post:
+      summary: Calculate per-GPU inference memory for a Hugging Face model.
+      description: >-
+        Estimates memory in bytes for tensor-parallel sizes 1, 2, 4 and 8 using
+        checkpoint metadata. Defaults to one sequence at the configured maximum
+        context. Unsupported checkpoints or layouts include a reason.
+      operationId: calculate_model_memory
+      x-service: catalog-service
+      x-authorize:
+        resource-type: inferences
+        action: read
+      x-test-coverage:
+        - >-
+          control-plane/catalog-service/pkg/services/modelmemory/estimate_test.go
+        - control-plane/catalog-service/pkg/test/api_model_memory_test.go
+      tags:
+        - ModelMemory
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ModelMemoryRequest'
+      responses:
+        '200':
+          description: Calculated memory estimates or the reason sizing is unavailable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ModelMemoryResponse'
+        '400':
+          $ref: '#/components/responses/400BadRequest'
+        '401':
+          $ref: '#/components/responses/401Unauthorized'
+        '403':
+          $ref: '#/components/responses/403Forbidden'
+        '404':
+          $ref: '#/components/responses/404NotFound'
+        '413':
+          $ref: '#/components/responses/413RequestEntityTooLarge'
+        '415':
+          $ref: '#/components/responses/415UnsupportedMediaType'
+        '503':
+          $ref: '#/components/responses/503ServiceUnavailable'
 components:
   schemas:
     ClusterIdOptional:
@@ -61675,6 +61720,174 @@ components:
             One result per evaluated GPU type and per-device memory capacity.
             Empty when the cluster has no reported GPUs and no GPU type was
             requested.
+    ModelMemoryRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - model
+      properties:
+        model:
+          type: string
+          description: Public Hugging Face model ID or canonical Hub model URL.
+          example: openai/gpt-oss-120b
+        revision:
+          type: string
+          nullable: true
+          description: Main or a full lowercase commit SHA. Defaults to main.
+        contextLength:
+          type: integer
+          format: int64
+          nullable: true
+          minimum: 1
+          maximum: 2147483647
+          description: >-
+            Tokens per sequence, including prompt and output. Defaults to the
+            model maximum.
+        batchSize:
+          type: integer
+          format: int64
+          nullable: true
+          minimum: 1
+          maximum: 1024
+          description: 'Concurrent sequences, from 1 through 1024. Defaults to one.'
+    ModelMemoryRuntime:
+      type: object
+      required:
+        - contextLength
+        - batchSize
+        - execution
+        - kvCacheBytesPerElement
+        - maxNumBatchedTokens
+        - kvBlockTokens
+        - gpuMemoryUtilization
+        - expertParallelSize
+        - nativeCheckpointPrecision
+      properties:
+        contextLength:
+          type: integer
+          format: int64
+          description: Tokens per sequence.
+        batchSize:
+          type: integer
+          format: int64
+          description: Concurrent sequences.
+        execution:
+          type: string
+          description: Execution mode.
+        kvCacheBytesPerElement:
+          type: integer
+          format: int64
+          description: Bytes per KV element.
+        maxNumBatchedTokens:
+          type: integer
+          format: int64
+          description: Prefill token budget.
+        kvBlockTokens:
+          type: integer
+          format: int64
+          description: Tokens per KV block.
+        gpuMemoryUtilization:
+          type: number
+          format: double
+          description: Fraction of device capacity available for serving.
+        expertParallelSize:
+          type: integer
+          format: int64
+          description: Expert parallel group size.
+        nativeCheckpointPrecision:
+          type: boolean
+          description: Weights retain native storage precision.
+    ModelMemoryLayout:
+      type: object
+      required:
+        - tensorParallelSize
+        - pipelineParallelSize
+        - status
+      properties:
+        tensorParallelSize:
+          type: integer
+          format: int64
+          description: Number of tensor-parallel ranks.
+        pipelineParallelSize:
+          type: integer
+          format: int64
+          description: Number of pipeline stages.
+        status:
+          type: string
+          description: Estimated or unavailable.
+        reasonCode:
+          type: string
+          description: Machine-readable reason for an unsupported layout.
+        reason:
+          type: string
+          description: Explanation for an unsupported layout.
+        weightsBytes:
+          type: integer
+          format: int64
+          nullable: true
+          description: Weight storage for one rank.
+        kvCacheBytes:
+          type: integer
+          format: int64
+          nullable: true
+          description: Key and value cache per device.
+        workspaceBytes:
+          type: integer
+          format: int64
+          nullable: true
+          description: Estimated peak scratch space per device.
+        runtimeReserveBytes:
+          type: integer
+          format: int64
+          nullable: true
+          description: Per-device runtime reserve.
+        collectiveReserveBytes:
+          type: integer
+          format: int64
+          nullable: true
+          description: Per-device collective communication reserve.
+        minimumGpuMemoryPerDeviceBytes:
+          type: integer
+          format: int64
+          nullable: true
+          description: >-
+            Estimated total capacity required on each GPU under the returned
+            runtime assumptions.
+    ModelMemoryResponse:
+      type: object
+      required:
+        - model
+        - status
+        - estimatorVersion
+        - layouts
+      properties:
+        model:
+          type: string
+        revision:
+          type: string
+          description: 'Resolved Hub commit SHA, when available.'
+        status:
+          type: string
+          description: >-
+            Estimated when at least one layout can be sized, otherwise
+            unavailable.
+          example: estimated
+        estimatorVersion:
+          type: string
+        runtime:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/ModelMemoryRuntime'
+        layouts:
+          type: array
+          description: One result per TP size. Empty for unsupported checkpoint metadata.
+          items:
+            $ref: '#/components/schemas/ModelMemoryLayout'
+        reasonCode:
+          type: string
+          description: Machine-readable reason for an unavailable calculation.
+        reason:
+          type: string
     EnableNgcIntegrationSetting:
       type: object
       properties:

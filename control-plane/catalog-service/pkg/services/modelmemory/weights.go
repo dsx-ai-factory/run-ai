@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
 
-package main
+package modelmemory
 
 import (
 	"errors"
@@ -156,10 +156,11 @@ func (c modelConfig) geometry() (geometry, error) {
 	switch c.Family {
 	case "llama", "mistral", "qwen2", "qwen3":
 		q := c.Quant
-		if q.Method != "" && !(q.Method == "awq" && q.Bits == 4 && strings.EqualFold(q.Version, "gemm") && q.ZeroPoint) {
+		packedAWQ := q.Method == "awq" && q.Bits == 4 && strings.EqualFold(q.Version, "gemm") && q.ZeroPoint
+		if q.Method != "" && !packedAWQ {
 			return g, fmt.Errorf("unsupported checkpoint quantization: %s", q.Method)
 		}
-	case "gpt_oss":
+	case familyGPTOss:
 		if c.Quant.Method != "mxfp4" || c.Inner%32 != 0 || c.Hidden%32 != 0 {
 			return g, errors.New("GPT-OSS requires native 32-value MXFP4 blocks")
 		}
@@ -194,7 +195,7 @@ func planWeights(c modelConfig, g geometry, tensors map[string]tensor) ([]weight
 		p.projection(base+"self_attn.k_proj", g.kv*g.headDim, c.Hidden, kvProjection, c.Quant)
 		p.projection(base+"self_attn.v_proj", g.kv*g.headDim, c.Hidden, kvProjection, c.Quant)
 		p.projection(base+"self_attn.o_proj", c.Hidden, c.Heads*g.headDim, row, c.Quant)
-		if c.Family == "gpt_oss" {
+		if c.Family == familyGPTOss {
 			p.experts(base, c)
 		} else {
 			p.projection(base+"mlp.gate_proj", c.Inner, c.Hidden, column, c.Quant)

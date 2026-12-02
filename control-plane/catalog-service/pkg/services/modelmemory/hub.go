@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
 
-package main
+package modelmemory
 
 import (
 	"cmp"
@@ -11,11 +11,14 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"regexp"
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
+	"sync/atomic"
 
 	"github.com/dsx-ai-factory/run-ai/runai-application-packages/datastructs"
 )
@@ -81,7 +84,7 @@ func (h hubClient) get(ctx context.Context, url, interval string) (*http.Respons
 	}
 	resp, err := h.http.Do(req)
 	if err != nil {
-		return nil, &apiProblem{503, "hub_unavailable", "Could not fetch checkpoint metadata."}
+		return nil, &apiProblem{503, hubUnavailable, "Could not fetch checkpoint metadata."}
 	}
 	if resp.StatusCode >= 400 {
 		defer resp.Body.Close()
@@ -89,7 +92,7 @@ func (h hubClient) get(ctx context.Context, url, interval string) (*http.Respons
 		case 401, 403, 404:
 			return nil, &apiProblem{404, "model_unavailable", "Public checkpoint metadata is unavailable."}
 		default:
-			return nil, &apiProblem{503, "hub_unavailable", fmt.Sprintf("Hub returned HTTP %d.", resp.StatusCode)}
+			return nil, &apiProblem{503, hubUnavailable, fmt.Sprintf("Hub returned HTTP %d.", resp.StatusCode)}
 		}
 	}
 	return resp, nil
@@ -104,7 +107,7 @@ func (h hubClient) readJSON(ctx context.Context, url string, dest any) error {
 	const limit = 4 << 20
 	data, err := io.ReadAll(io.LimitReader(resp.Body, limit+1))
 	if err != nil {
-		return &apiProblem{503, "hub_unavailable", "Incomplete Hub response."}
+		return &apiProblem{503, hubUnavailable, "Incomplete Hub response."}
 	}
 	if len(data) > limit {
 		return errors.New("metadata JSON exceeds the size limit")
@@ -122,11 +125,11 @@ func (h hubClient) readRange(ctx context.Context, url string, start, end int64) 
 	total, ok := strings.CutPrefix(resp.Header.Get("Content-Range"), "bytes "+interval+"/")
 	size, err := strconv.ParseInt(total, 10, 64)
 	if resp.StatusCode != http.StatusPartialContent || !ok || err != nil || size <= end {
-		return nil, 0, errors.New("Hub did not return the requested header byte range")
+		return nil, 0, errors.New("expected a partial Hub response for the requested header range")
 	}
 	data, err := io.ReadAll(io.LimitReader(resp.Body, end-start+2))
 	if err != nil || int64(len(data)) != end-start+1 {
-		return nil, 0, errors.New("incomplete tensor header")
+		return nil, 0, &apiProblem{503, hubUnavailable, "Incomplete tensor header response."}
 	}
 	return data, size, nil
 }
@@ -175,21 +178,24 @@ func readTensorHeader(data []byte, payload int64, expected datastructs.Set[strin
 	return nil
 }
 
-func (h hubClient) snapshot(ctx context.Context, req estimateRequest) (checkpoint, error) {
-	var cp checkpoint
-	var info struct {
-		SHA      string `json:"sha"`
-		Siblings []struct {
-			Name string `json:"rfilename"`
-		} `json:"siblings"`
-	}
+type revisionInfo struct {
+	SHA      string `json:"sha"`
+	Siblings []struct {
+		Name string `json:"rfilename"`
+	} `json:"siblings"`
+}
+
+func (h hubClient) resolve(ctx context.Context, req estimateRequest) (revisionInfo, error) {
+	var info revisionInfo
 	err := h.readJSON(ctx, h.base+"/api/models/"+req.Model+"/revision/"+req.Revision, &info)
-	if err != nil {
-		return cp, err
+	if err == nil && (!shaPattern.MatchString(info.SHA) || (req.Revision != defaultRevision && req.Revision != info.SHA)) {
+		err = errors.New("unexpected Hub revision")
 	}
-	if !shaPattern.MatchString(info.SHA) || (req.Revision != "main" && req.Revision != info.SHA) {
-		return cp, errors.New("unexpected Hub revision")
-	}
+	return info, err
+}
+
+func (h hubClient) snapshot(ctx context.Context, req estimateRequest, info revisionInfo) (checkpoint, error) {
+	cp := checkpoint{revision: info.SHA}
 	files := datastructs.NewSet[string]()
 	for _, s := range info.Siblings {
 		files.Add(s.Name)
@@ -198,13 +204,12 @@ func (h hubClient) snapshot(ctx context.Context, req estimateRequest) (checkpoin
 		return cp, errors.New("missing model configuration")
 	}
 	base := h.base + "/" + req.Model + "/resolve/" + info.SHA + "/"
-	cp.revision = info.SHA
 	if err := h.readJSON(ctx, base+"config.json", &cp.config); err != nil {
 		return cp, err
 	}
 	c := cp.config
 	if !slices.ContainsFunc(c.Architectures, func(s string) bool { return strings.HasSuffix(s, "ForCausalLM") }) || c.Audio != nil || c.Vision != nil || c.Text != nil {
-		return cp, errors.New("the prototype supports text-only causal language models")
+		return cp, errors.New("supported checkpoints must be text-only causal language models")
 	}
 	shards := map[string]datastructs.Set[string]{}
 	const index = "model.safetensors.index.json"
@@ -230,35 +235,72 @@ func (h hubClient) snapshot(ctx context.Context, req estimateRequest) (checkpoin
 	if len(shards) == 0 || len(shards) > 256 {
 		return cp, errors.New("unsupported shard count")
 	}
-	cp.tensors = make(map[string]tensor)
-	var headerBytes int64
+	// Each shard is independent after resolving the manifest. Limit parallel
+	// transfers and charge each declared header against a shared byte budget
+	// before issuing its range request.
+	type shard struct {
+		file  string
+		names datastructs.Set[string]
+	}
+	jobs := make(chan shard, len(shards))
 	for file, names := range shards {
 		if !files.Has(file) {
 			return cp, errors.New("checkpoint shard is missing")
 		}
-		prefix, size, err := h.readRange(ctx, base+file, 0, 7)
-		if err != nil {
-			return cp, err
-		}
-		length := binary.LittleEndian.Uint64(prefix)
-		if length < 2 || length > 8<<20 || length > uint64(size-8) {
-			return cp, errors.New("invalid tensor header length")
-		}
-		n := int64(length)
-		headerBytes += n
-		if headerBytes > 64<<20 {
-			return cp, errors.New("total headers exceed size limit")
-		}
-		header, size2, err := h.readRange(ctx, base+file, 8, 7+n)
-		if err != nil {
-			return cp, err
-		}
-		if size != size2 {
-			return cp, errors.New("inconsistent shard size")
-		}
-		if err := readTensorHeader(header, size-n-8, names, cp.tensors); err != nil {
-			return cp, err
-		}
+		jobs <- shard{file, names}
 	}
-	return cp, nil
+	close(jobs)
+	ctx, cancel := context.WithCancelCause(ctx)
+	defer cancel(nil)
+	var workers sync.WaitGroup
+	var headerBytes atomic.Int64
+	var merge sync.Mutex
+	cp.tensors = make(map[string]tensor)
+	for range min(4, len(shards)) {
+		workers.Go(func() {
+			for job := range jobs {
+				if ctx.Err() != nil {
+					return
+				}
+				tensors, err := h.readShard(ctx, base+job.file, job.names, &headerBytes)
+				if err != nil {
+					cancel(err)
+					return
+				}
+				// The index assigns each name to one shard and readShard checks that exact set.
+				merge.Lock()
+				maps.Copy(cp.tensors, tensors)
+				merge.Unlock()
+			}
+		})
+	}
+	workers.Wait()
+	return cp, context.Cause(ctx)
+}
+
+func (h hubClient) readShard(ctx context.Context, url string, names datastructs.Set[string], headerBytes *atomic.Int64) (map[string]tensor, error) {
+	prefix, size, err := h.readRange(ctx, url, 0, 7)
+	if err != nil {
+		return nil, err
+	}
+	length := binary.LittleEndian.Uint64(prefix)
+	if length < 2 || length > 8<<20 || length > uint64(size-8) {
+		return nil, errors.New("invalid tensor header length")
+	}
+	n := int64(length)
+	if headerBytes.Add(n) > 64<<20 {
+		return nil, errors.New("total headers exceed size limit")
+	}
+	header, checkedSize, err := h.readRange(ctx, url, 8, 7+n)
+	if err != nil {
+		return nil, err
+	}
+	if size != checkedSize {
+		return nil, errors.New("inconsistent shard size")
+	}
+	tensors := make(map[string]tensor)
+	if err := readTensorHeader(header, size-n-8, names, tensors); err != nil {
+		return nil, err
+	}
+	return tensors, nil
 }

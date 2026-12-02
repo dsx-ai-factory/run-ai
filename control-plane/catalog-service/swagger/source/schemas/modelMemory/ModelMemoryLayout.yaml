@@ -1,0 +1,50 @@
+type: object
+required: [tensorParallelSize, pipelineParallelSize, status]
+properties:
+  tensorParallelSize:
+    type: integer
+    format: int64
+    description: Number of tensor-parallel ranks.
+  pipelineParallelSize:
+    type: integer
+    format: int64
+    description: Number of pipeline stages.
+  status:
+    type: string
+    description: Estimated or unavailable.
+  reasonCode:
+    type: string
+    description: Machine-readable reason for an unsupported layout.
+  reason:
+    type: string
+    description: Explanation for an unsupported layout.
+  weightsBytes:
+    type: integer
+    format: int64
+    nullable: true
+    description: Weight storage for one rank.
+  kvCacheBytes:
+    type: integer
+    format: int64
+    nullable: true
+    description: Key and value cache per device.
+  workspaceBytes:
+    type: integer
+    format: int64
+    nullable: true
+    description: Estimated peak scratch space per device.
+  runtimeReserveBytes:
+    type: integer
+    format: int64
+    nullable: true
+    description: Per-device runtime reserve.
+  collectiveReserveBytes:
+    type: integer
+    format: int64
+    nullable: true
+    description: Per-device collective communication reserve.
+  minimumGpuMemoryPerDeviceBytes:
+    type: integer
+    format: int64
+    nullable: true
+    description: Estimated total capacity required on each GPU under the returned runtime assumptions.

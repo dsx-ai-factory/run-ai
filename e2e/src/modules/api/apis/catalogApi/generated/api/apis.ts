@@ -6,6 +6,8 @@ export * from './imagesApi';
 import { ImagesApi } from './imagesApi';
 export * from './inferencesApi';
 import { InferencesApi } from './inferencesApi';
+export * from './modelMemoryApi';
+import { ModelMemoryApi } from './modelMemoryApi';
 export * from './registriesApi';
 import { RegistriesApi } from './registriesApi';
 export * from './rightSizingApi';
@@ -17,6 +19,6 @@ export { HttpError };
 
 export type { RequestFile } from '../model/models';
 
-export const APIS = [HealthApi, HelmReposApi, ImagesApi, InferencesApi, RegistriesApi, RightSizingApi, SettingsApi];
+export const APIS = [HealthApi, HelmReposApi, ImagesApi, InferencesApi, ModelMemoryApi, RegistriesApi, RightSizingApi, SettingsApi];
 
 

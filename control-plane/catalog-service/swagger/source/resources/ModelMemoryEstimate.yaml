@@ -1,0 +1,43 @@
+post:
+  summary: Calculate per-GPU inference memory for a Hugging Face model.
+  description: >-
+    Estimates memory in bytes for tensor-parallel sizes 1, 2, 4 and 8 using
+    checkpoint metadata. Defaults to one sequence at the configured maximum
+    context. Unsupported checkpoints or layouts include a reason.
+  operationId: calculate_model_memory
+  x-service: catalog-service
+  x-authorize:
+    resource-type: inferences
+    action: read
+  x-test-coverage:
+    - control-plane/catalog-service/pkg/services/modelmemory/estimate_test.go
+    - control-plane/catalog-service/pkg/test/api_model_memory_test.go
+  tags:
+    - ModelMemory
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: '../schemas/modelMemory/ModelMemoryRequest.yaml'
+  responses:
+    '200':
+      description: Calculated memory estimates or the reason sizing is unavailable.
+      content:
+        application/json:
+          schema:
+            $ref: '../schemas/modelMemory/ModelMemoryResponse.yaml'
+    '400':
+      $ref: '../../../../infra/openapi/docs/responses/400BadRequest.yaml'
+    '401':
+      $ref: '../../../../infra/openapi/docs/responses/401Unauthorized.yaml'
+    '403':
+      $ref: '../../../../infra/openapi/docs/responses/403Forbidden.yaml'
+    '404':
+      $ref: '../../../../infra/openapi/docs/responses/404NotFound.yaml'
+    '413':
+      $ref: '../../../../infra/openapi/docs/responses/413RequestEntityTooLarge.yaml'
+    '415':
+      $ref: '../../../../infra/openapi/docs/responses/415UnsupportedMediaType.yaml'
+    '503':
+      $ref: '../../../../infra/openapi/docs/responses/503ServiceUnavailable.yaml'

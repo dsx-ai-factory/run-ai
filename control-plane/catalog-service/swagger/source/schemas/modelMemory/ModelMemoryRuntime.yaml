@@ -1,0 +1,37 @@
+type: object
+required: [contextLength, batchSize, execution, kvCacheBytesPerElement, maxNumBatchedTokens, kvBlockTokens, gpuMemoryUtilization, expertParallelSize, nativeCheckpointPrecision]
+properties:
+  contextLength:
+    type: integer
+    format: int64
+    description: Tokens per sequence.
+  batchSize:
+    type: integer
+    format: int64
+    description: Concurrent sequences.
+  execution:
+    type: string
+    description: Execution mode.
+  kvCacheBytesPerElement:
+    type: integer
+    format: int64
+    description: Bytes per KV element.
+  maxNumBatchedTokens:
+    type: integer
+    format: int64
+    description: Prefill token budget.
+  kvBlockTokens:
+    type: integer
+    format: int64
+    description: Tokens per KV block.
+  gpuMemoryUtilization:
+    type: number
+    format: double
+    description: Fraction of device capacity available for serving.
+  expertParallelSize:
+    type: integer
+    format: int64
+    description: Expert parallel group size.
+  nativeCheckpointPrecision:
+    type: boolean
+    description: Weights retain native storage precision.

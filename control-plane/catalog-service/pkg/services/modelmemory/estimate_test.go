@@ -1,17 +1,22 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
 
-package main
+package modelmemory
 
 import (
+	"context"
 	"encoding/binary"
 	"encoding/json"
 	"fmt"
+	"github.com/dsx-ai-factory/run-ai/control-plane/catalog-service/internal/generated/pkg/api"
+	cachetesting "github.com/dsx-ai-factory/run-ai/runai-common-packages/cache/v2/testing"
 	"math"
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -67,20 +72,20 @@ var _ = Describe("Per-device estimates", func() {
 	It("calculates all four ranks from model metadata", func() {
 		result, err := calculate(req, cp)
 		Expect(err).NotTo(HaveOccurred())
-		Expect(result.Runtime.Context).To(Equal(int64(8192)))
+		Expect(result.Runtime.ContextLength).To(Equal(int64(8192)))
 		Expect(result.Layouts).To(HaveLen(4))
 		for i, r := range result.Layouts {
-			Expect(r.TP).To(Equal(int64(1 << i)))
+			Expect(r.TensorParallelSize).To(Equal(int64(1 << i)))
 			Expect(r.Status).To(Equal("estimated"))
 		}
-		Expect(result.Layouts[0].Weights).To(Equal(int64(78208)))
+		Expect(*result.Layouts[0].WeightsBytes).To(Equal(int64(78208)))
 		four := result.Layouts[2]
-		Expect(four.Weights).To(Equal(int64(20864)))
-		Expect(four.Cache).To(Equal(int64(262144)))
-		Expect(four.Workspace).To(Equal(int64(1048576)))
-		Expect(result.Layouts[3].Cache).To(Equal(four.Cache))
+		Expect(*four.WeightsBytes).To(Equal(int64(20864)))
+		Expect(*four.KvCacheBytes).To(Equal(int64(262144)))
+		Expect(*four.WorkspaceBytes).To(Equal(int64(1048576)))
+		Expect(*result.Layouts[3].KvCacheBytes).To(Equal(*four.KvCacheBytes))
 		subtotal := int64(20864 + 262144 + 1048576 + (512+64)*(1<<20))
-		Expect(four.Minimum).To(Equal((10*subtotal + 8) / 9))
+		Expect(*four.MinimumGpuMemoryPerDeviceBytes).To(Equal((10*subtotal + 8) / 9))
 	})
 	It("keeps supported ranks when heads cannot partition", func() {
 		cp.config.Heads = 4
@@ -90,7 +95,7 @@ var _ = Describe("Per-device estimates", func() {
 		Expect(err).NotTo(HaveOccurred())
 		Expect(result.Layouts[2].Status).To(Equal("estimated"))
 		Expect(result.Layouts[3].ReasonCode).To(Equal("unsupported_layout"))
-		Expect(result.Layouts[3].memoryComponents).To(BeNil())
+		Expect(result.Layouts[3].MinimumGpuMemoryPerDeviceBytes).To(BeNil())
 	})
 	It("rounds cache blocks across sequences and sliding layers", func() {
 		cp.config.LayerTypes = []string{"sliding_attention"}
@@ -99,7 +104,7 @@ var _ = Describe("Per-device estimates", func() {
 		req.Batch = 2
 		result, err := calculate(req, cp)
 		Expect(err).NotTo(HaveOccurred())
-		Expect(result.Layouts[0].Cache).To(Equal(int64(2 * 32 * 2 * 2 * 8 * 2)))
+		Expect(*result.Layouts[0].KvCacheBytes).To(Equal(int64(2 * 32 * 2 * 2 * 8 * 2)))
 		Expect(retainedTokens(cp.config, 8192)).To(Equal(int64(2176)))
 		cp.config.LayerTypes = nil
 		cp.config.Family = "mistral"
@@ -117,8 +122,8 @@ var _ = Describe("Per-device estimates", func() {
 		cp.fixtureTensor(base+"scales", "F16", 8, 64)
 		result, err := calculate(req, cp)
 		Expect(err).NotTo(HaveOccurred())
-		Expect(result.Layouts[0].Weights).To(Equal(int64(78208 - 16384 + 4096 + 256 + 1024)))
-		Expect(result.Layouts[2].Weights).To(Equal(int64(20864 - 4096 + (4096+256+1024)/4)))
+		Expect(*result.Layouts[0].WeightsBytes).To(Equal(int64(78208 - 16384 + 4096 + 256 + 1024)))
+		Expect(*result.Layouts[2].WeightsBytes).To(Equal(int64(20864 - 4096 + (4096+256+1024)/4)))
 	})
 	It("pads native MXFP4 experts and replicates the down projection bias", func() {
 		cp.config.Family = "gpt_oss"
@@ -146,7 +151,7 @@ var _ = Describe("Per-device estimates", func() {
 		const dense = 20864 - 12288 + 4 + 8*64*2 + 8*2
 		const gate = 8*64*2*17 + 8*64*2
 		const down = 8*64*17 + 8*64*2
-		Expect(result.Layouts[2].Weights).To(Equal(int64(dense + gate + down)))
+		Expect(*result.Layouts[2].WeightsBytes).To(Equal(int64(dense + gate + down)))
 	})
 	It("shares tied embeddings and replicates Qwen3 head norms", func() {
 		cp.config.Family = "qwen3"
@@ -155,8 +160,8 @@ var _ = Describe("Per-device estimates", func() {
 		cp.fixtureTensor(layer0+"self_attn.k_norm.weight", "F16", 8)
 		result, err := calculate(req, cp)
 		Expect(err).NotTo(HaveOccurred())
-		Expect(result.Layouts[0].Weights).To(Equal(int64(78208 + 32)))
-		Expect(result.Layouts[2].Weights).To(Equal(int64(20864 + 32)))
+		Expect(*result.Layouts[0].WeightsBytes).To(Equal(int64(78208 + 32)))
+		Expect(*result.Layouts[2].WeightsBytes).To(Equal(int64(20864 + 32)))
 	})
 	It("rejects incomplete, unknown or oversized metadata", func() {
 		cp.config.Quant.Method = "gptq"
@@ -179,50 +184,49 @@ var _ = Describe("Per-device estimates", func() {
 	})
 })
 
-func send(h http.Handler, media, body string) *httptest.ResponseRecorder {
-	req := httptest.NewRequest("POST", path, strings.NewReader(body))
-	req.Header.Set("Content-Type", media)
-	w := httptest.NewRecorder()
-	h.ServeHTTP(w, req)
-	return w
-}
-
-var _ = Describe("Model-only API", func() {
-	DescribeTable("rejects malformed requests", func(media, body string, status int) {
-		Expect(send(handler(hubClient{}), media, body).Code).To(Equal(status))
-	}, Entry("wrong media type", "text/plain", "{}", 415), Entry("invalid JSON", "application/json", "{", 400),
-		Entry("oversize body", "application/json", strings.Repeat(" ", limit)+"{}", 400),
-		Entry("unsafe model ID", "application/json", `{"model":"../tiny"}`, 400),
-		Entry("unknown fields", "application/json", `{"model":"example/tiny","layouts":[]}`, 400),
-		Entry("null batch", "application/json", `{"model":"example/tiny","batchSize":null}`, 400),
-		Entry("zero context", "application/json", `{"model":"example/tiny","contextLength":0}`, 400))
-
-	It("reads pinned JSON and two header ranges, exercising the full HTTP calculation", func() {
+var _ = Describe("Hub access", func() {
+	It("reuses revision-specific estimates and invalidates moving refs", func() {
 		cp := tinyCheckpoint()
-		filename := "model-00001-of-00001.safetensors"
+		files := [2]string{"model-00001-of-00002.safetensors", "model-00002-of-00002.safetensors"}
 		index := map[string]string{}
-		var payload int64
+		shards := [2]map[string]tensor{{}, {}}
+		var payloads [2]int64
 		for name, t := range cp.tensors {
+			i := len(index) % 2
 			size := t.Offsets[1]
-			t.Offsets = []int64{payload, payload + size}
-			payload += size
-			cp.tensors[name] = t
-			index[name] = filename
+			t.Offsets = []int64{payloads[i], payloads[i] + size}
+			payloads[i] += size
+			shards[i][name] = t
+			index[name] = files[i]
 		}
-		header, err := json.Marshal(cp.tensors)
-		Expect(err).NotTo(HaveOccurred())
-		n := len(header)
+		var headers [2][]byte
+		for i, shard := range shards {
+			header, err := json.Marshal(shard)
+			Expect(err).NotTo(HaveOccurred())
+			headers[i] = header
+		}
 		base := "/example/tiny/resolve/" + cp.revision + "/"
+		var shardReads atomic.Int64
+		var resolves int
+		sha := cp.revision
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			switch r.URL.Path {
 			case "/api/models/example/tiny/revision/main":
-				info := map[string]any{"sha": cp.revision, "siblings": []map[string]string{{"rfilename": filename}, {"rfilename": "config.json"}, {"rfilename": "model.safetensors.index.json"}}}
+				resolves++
+				info := map[string]any{"sha": sha, "siblings": []map[string]string{{"rfilename": files[0]}, {"rfilename": files[1]}, {"rfilename": "config.json"}, {"rfilename": "model.safetensors.index.json"}}}
 				_ = json.NewEncoder(w).Encode(info)
 			case base + "config.json":
 				_ = json.NewEncoder(w).Encode(cp.config)
 			case base + "model.safetensors.index.json":
 				_ = json.NewEncoder(w).Encode(map[string]any{"weight_map": index})
-			case base + filename:
+			case base + files[0], base + files[1]:
+				i := 0
+				if r.URL.Path == base+files[1] {
+					i = 1
+				}
+				header, payload := headers[i], payloads[i]
+				n := len(header)
+				shardReads.Add(1)
 				var data []byte
 				interval := strings.TrimPrefix(r.Header.Get("Range"), "bytes=")
 				switch interval {
@@ -242,18 +246,65 @@ var _ = Describe("Model-only API", func() {
 			}
 		}))
 		defer server.Close()
-		h := handler(hubClient{server.URL, server.Client()})
-		got := send(h, "application/json", `{"model":"https://huggingface.co/example/tiny"}`)
-		Expect(got.Code).To(Equal(200))
-		Expect(got.Body.String()).To(ContainSubstring(`"weightsBytes":20864`))
-		Expect(got.Body.String()).To(ContainSubstring(cp.revision))
-		var result struct {
-			Layouts []json.RawMessage `json:"layouts"`
-		}
-		Expect(json.Unmarshal(got.Body.Bytes(), &result)).To(Succeed())
-		Expect(result.Layouts).To(HaveLen(4))
-		Expect(send(h, "application/json", `{"model":"missing/model"}`).Code).To(Equal(404))
+		cachetesting.EnableCache()
+		DeferCleanup(cachetesting.DisableCache)
+		s := New(server.URL, server.Client(), time.Minute, time.Second, 2)
+		in := api.ModelMemoryRequest{Model: "https://huggingface.co/example/tiny"}
+		got, apiErr := s.Calculate(context.Background(), in)
+		Expect(apiErr).To(BeNil())
+		Expect(got.Layouts).To(HaveLen(4))
+		Expect(*got.Layouts[2].WeightsBytes).To(Equal(int64(20864)))
+		Expect(got.Revision).To(Equal(cp.revision))
+		Expect(shardReads.Load()).To(Equal(int64(4)))
+		_, apiErr = s.Calculate(context.Background(), in)
+		Expect(apiErr).To(BeNil())
+		Expect(resolves).To(Equal(2))
+		Expect(shardReads.Load()).To(Equal(int64(4)))
+		in.Revision = &cp.revision
+		_, apiErr = s.Calculate(context.Background(), in)
+		Expect(apiErr).To(BeNil())
+		Expect(resolves).To(Equal(2))
+		in.Revision = nil
+		in.ContextLength = ptr(32)
+		short, apiErr := s.Calculate(context.Background(), in)
+		Expect(apiErr).To(BeNil())
+		Expect(short.Runtime.ContextLength).To(Equal(int64(32)))
+		Expect(shardReads.Load()).To(Equal(int64(8)))
+		in.ContextLength = nil
+		sha = strings.Repeat("b", 40)
+		_, apiErr = s.Calculate(context.Background(), in)
+		Expect(apiErr.Code).To(Equal(int32(404)))
+		_, apiErr = s.Calculate(context.Background(), api.ModelMemoryRequest{Model: "missing/model"})
+		Expect(apiErr.Code).To(Equal(int32(404)))
+
 	})
+	It("propagates overload, cancellation and temporary upstream failures", func() {
+		reached := make(chan struct{})
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.URL.Path == "/api/models/example/transient/revision/main" {
+				w.WriteHeader(http.StatusTooManyRequests)
+				return
+			}
+			close(reached)
+			<-r.Context().Done()
+		}))
+		defer srv.Close()
+		s := New(srv.URL, srv.Client(), time.Minute, 2*time.Second, 1)
+		_, apiErr := s.Calculate(context.Background(), api.ModelMemoryRequest{Model: "example/transient"})
+		Expect(apiErr.Code).To(Equal(int32(503)))
+		ctx, cancel := context.WithCancel(context.Background())
+		defer cancel()
+		done := make(chan *api.Error, 1)
+		go func() { _, err := s.Calculate(ctx, api.ModelMemoryRequest{Model: "example/cancel"}); done <- err }()
+		Eventually(reached).Should(BeClosed())
+		_, apiErr = s.Calculate(context.Background(), api.ModelMemoryRequest{Model: "example/queued"})
+		Expect(apiErr.Code).To(Equal(int32(503)))
+		cancel()
+		Eventually(done).Should(Receive(HaveField("Code", int32(503))))
+		_, apiErr = s.Calculate(context.Background(), api.ModelMemoryRequest{Model: "example/transient"})
+		Expect(apiErr.Message).To(Equal("hub_unavailable"))
+	})
+
 	It("rejects an index mismatch, gaps and trailing payload", func() {
 		header := []byte(`{"weight":{"dtype":"F16","shape":[1],"data_offsets":[0,2]}}`)
 		Expect(readTensorHeader(header, 2, nil, map[string]tensor{})).To(Succeed())

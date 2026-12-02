@@ -104,7 +104,7 @@
       },
       {
         "inputFile": "../../specs/catalog-service.yaml",
-        "operationSelection": {"includeTags": ["RightSizing"]}
+        "operationSelection": {"includeTags": ["RightSizing", "ModelMemory"]}
       }
     ],
     "output": "../_build/runaiApi.swagger.yaml"

@@ -1516,6 +1516,92 @@ paths:
         action: read
       x-test-coverage:
       - control-plane/catalog-service/pkg/services/rightsizing/service_test.go
+  /api/v1/catalog/right-sizing/estimate:
+    post:
+      description: "Estimates memory in bytes for tensor-parallel sizes 1, 2, 4 and\
+        \ 8 using checkpoint metadata. Defaults to one sequence at the configured\
+        \ maximum context. Unsupported checkpoints or layouts include a reason."
+      operationId: calculate_model_memory
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ModelMemoryRequest'
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ModelMemoryResponse'
+          description: Calculated memory estimates or the reason sizing is unavailable.
+        "400":
+          content:
+            application/json:
+              example:
+                code: 400
+                message: Required parameter is missing
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Bad request.
+        "401":
+          content:
+            application/json:
+              example:
+                code: 401
+                message: Issuer is not familiar.
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              example:
+                code: 403
+                message: You do not have sufficient permissions.
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              example:
+                code: 404
+                message: Resource id not found.
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: The specified resource was not found
+        "413":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Request entity too large
+        "415":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Unsupported media type
+        "503":
+          content:
+            application/json:
+              example:
+                code: 503
+                message: Please try again in few minutes.
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: unexpected error
+      summary: Calculate per-GPU inference memory for a Hugging Face model.
+      tags:
+      - ModelMemory
+      x-service: catalog-service
+      x-authorize:
+        resource-type: inferences
+        action: read
+      x-test-coverage:
+      - control-plane/catalog-service/pkg/services/modelmemory/estimate_test.go
+      - control-plane/catalog-service/pkg/test/api_model_memory_test.go
 components:
   parameters:
     RegistryIntegrationId:
@@ -1676,6 +1762,18 @@ components:
           schema:
             $ref: '#/components/schemas/HttpResponse'
       description: Accepted.
+    "413RequestEntityTooLarge":
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+      description: Request entity too large
+    "415UnsupportedMediaType":
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+      description: Unsupported media type
     "204NoContent":
       description: No Content.
     "400BadSubmissionRequest":
@@ -1703,18 +1801,6 @@ components:
           schema:
             $ref: '#/components/schemas/Error'
       description: The specified resource was not found.
-    "413RequestEntityTooLarge":
-      content:
-        application/json:
-          schema:
-            $ref: '#/components/schemas/Error'
-      description: Request entity too large
-    "415UnsupportedMediaType":
-      content:
-        application/json:
-          schema:
-            $ref: '#/components/schemas/Error'
-      description: Unsupported media type
     "501NotImplemented":
       content:
         application/json:
@@ -2498,6 +2584,219 @@ components:
       - image
       - results
       - tag
+      type: object
+    ModelMemoryRequest:
+      additionalProperties: false
+      example:
+        contextLength: 171976545
+        model: openai/gpt-oss-120b
+        batchSize: 617
+        revision: revision
+      properties:
+        model:
+          description: Public Hugging Face model ID or canonical Hub model URL.
+          example: openai/gpt-oss-120b
+          type: string
+        revision:
+          description: Main or a full lowercase commit SHA. Defaults to main.
+          nullable: true
+          type: string
+        contextLength:
+          description: "Tokens per sequence, including prompt and output. Defaults\
+            \ to the model maximum."
+          format: int64
+          maximum: 2147483647
+          minimum: 1
+          nullable: true
+          type: integer
+        batchSize:
+          description: "Concurrent sequences, from 1 through 1024. Defaults to one."
+          format: int64
+          maximum: 1024
+          minimum: 1
+          nullable: true
+          type: integer
+      required:
+      - model
+      type: object
+    ModelMemoryRuntime:
+      properties:
+        contextLength:
+          description: Tokens per sequence.
+          format: int64
+          type: integer
+        batchSize:
+          description: Concurrent sequences.
+          format: int64
+          type: integer
+        execution:
+          description: Execution mode.
+          type: string
+        kvCacheBytesPerElement:
+          description: Bytes per KV element.
+          format: int64
+          type: integer
+        maxNumBatchedTokens:
+          description: Prefill token budget.
+          format: int64
+          type: integer
+        kvBlockTokens:
+          description: Tokens per KV block.
+          format: int64
+          type: integer
+        gpuMemoryUtilization:
+          description: Fraction of device capacity available for serving.
+          format: double
+          type: number
+        expertParallelSize:
+          description: Expert parallel group size.
+          format: int64
+          type: integer
+        nativeCheckpointPrecision:
+          description: Weights retain native storage precision.
+          type: boolean
+      required:
+      - batchSize
+      - contextLength
+      - execution
+      - expertParallelSize
+      - gpuMemoryUtilization
+      - kvBlockTokens
+      - kvCacheBytesPerElement
+      - maxNumBatchedTokens
+      - nativeCheckpointPrecision
+      type: object
+    ModelMemoryLayout:
+      example:
+        tensorParallelSize: 0
+        reason: reason
+        collectiveReserveBytes: 7
+        pipelineParallelSize: 6
+        kvCacheBytes: 5
+        reasonCode: reasonCode
+        weightsBytes: 1
+        workspaceBytes: 5
+        runtimeReserveBytes: 2
+        minimumGpuMemoryPerDeviceBytes: 9
+        status: status
+      properties:
+        tensorParallelSize:
+          description: Number of tensor-parallel ranks.
+          format: int64
+          type: integer
+        pipelineParallelSize:
+          description: Number of pipeline stages.
+          format: int64
+          type: integer
+        status:
+          description: Estimated or unavailable.
+          type: string
+        reasonCode:
+          description: Machine-readable reason for an unsupported layout.
+          type: string
+        reason:
+          description: Explanation for an unsupported layout.
+          type: string
+        weightsBytes:
+          description: Weight storage for one rank.
+          format: int64
+          nullable: true
+          type: integer
+        kvCacheBytes:
+          description: Key and value cache per device.
+          format: int64
+          nullable: true
+          type: integer
+        workspaceBytes:
+          description: Estimated peak scratch space per device.
+          format: int64
+          nullable: true
+          type: integer
+        runtimeReserveBytes:
+          description: Per-device runtime reserve.
+          format: int64
+          nullable: true
+          type: integer
+        collectiveReserveBytes:
+          description: Per-device collective communication reserve.
+          format: int64
+          nullable: true
+          type: integer
+        minimumGpuMemoryPerDeviceBytes:
+          description: Estimated total capacity required on each GPU under the returned
+            runtime assumptions.
+          format: int64
+          nullable: true
+          type: integer
+      required:
+      - pipelineParallelSize
+      - status
+      - tensorParallelSize
+      type: object
+    ModelMemoryResponse:
+      example:
+        reason: reason
+        estimatorVersion: estimatorVersion
+        runtime: ""
+        model: model
+        reasonCode: reasonCode
+        layouts:
+        - tensorParallelSize: 0
+          reason: reason
+          collectiveReserveBytes: 7
+          pipelineParallelSize: 6
+          kvCacheBytes: 5
+          reasonCode: reasonCode
+          weightsBytes: 1
+          workspaceBytes: 5
+          runtimeReserveBytes: 2
+          minimumGpuMemoryPerDeviceBytes: 9
+          status: status
+        - tensorParallelSize: 0
+          reason: reason
+          collectiveReserveBytes: 7
+          pipelineParallelSize: 6
+          kvCacheBytes: 5
+          reasonCode: reasonCode
+          weightsBytes: 1
+          workspaceBytes: 5
+          runtimeReserveBytes: 2
+          minimumGpuMemoryPerDeviceBytes: 9
+          status: status
+        revision: revision
+        status: estimated
+      properties:
+        model:
+          type: string
+        revision:
+          description: "Resolved Hub commit SHA, when available."
+          type: string
+        status:
+          description: "Estimated when at least one layout can be sized, otherwise\
+            \ unavailable."
+          example: estimated
+          type: string
+        estimatorVersion:
+          type: string
+        runtime:
+          allOf:
+          - $ref: '#/components/schemas/ModelMemoryRuntime'
+          nullable: true
+        layouts:
+          description: One result per TP size. Empty for unsupported checkpoint metadata.
+          items:
+            $ref: '#/components/schemas/ModelMemoryLayout'
+          type: array
+        reasonCode:
+          description: Machine-readable reason for an unavailable calculation.
+          type: string
+        reason:
+          type: string
+      required:
+      - estimatorVersion
+      - layouts
+      - model
+      - status
       type: object
     EnableNgcIntegrationSetting:
       example:

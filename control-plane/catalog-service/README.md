@@ -32,7 +32,7 @@ The service is responsible for:
   expose, seeded with built-in Helm-repo presets (`InitHelmRepoPresets`). Repos
   can be marked private.
 - **Inferences** — serving curated inference-catalog entries.
-- **Hugging Face** — model/catalog lookup against Hugging Face.
+- **Hugging Face** — model/catalog lookup and per-GPU inference memory calculations from checkpoint metadata. [Calculation API and worked examples](pkg/services/modelmemory/README.md)
 - **Settings** — the tenant-scoped `EnableNgcIntegration` feature setting,
   managed through the shared setting framework (backed by
   `temp-backend-settings`) and migrated on startup.

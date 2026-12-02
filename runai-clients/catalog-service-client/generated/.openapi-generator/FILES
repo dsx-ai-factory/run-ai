@@ -7,6 +7,7 @@ api_health.go
 api_helm_repos.go
 api_images.go
 api_inferences.go
+api_model_memory.go
 api_registries.go
 api_right_sizing.go
 api_settings.go
@@ -36,6 +37,11 @@ docs/ImageTags.md
 docs/ImagesAPI.md
 docs/ImagesListResponse.md
 docs/InferencesAPI.md
+docs/ModelMemoryAPI.md
+docs/ModelMemoryLayout.md
+docs/ModelMemoryRequest.md
+docs/ModelMemoryResponse.md
+docs/ModelMemoryRuntime.md
 docs/Recommendation.md
 docs/RecommendationAllocationType.md
 docs/RecommendationRequest.md
@@ -75,6 +81,10 @@ model_hugging_face_model_item.go
 model_hugging_face_model_search_results.go
 model_image_tags.go
 model_images_list_response.go
+model_model_memory_layout.go
+model_model_memory_request.go
+model_model_memory_response.go
+model_model_memory_runtime.go
 model_recommendation.go
 model_recommendation_allocation_type.go
 model_recommendation_request.go
@@ -93,6 +103,7 @@ test/api_health_test.go
 test/api_helm_repos_test.go
 test/api_images_test.go
 test/api_inferences_test.go
+test/api_model_memory_test.go
 test/api_registries_test.go
 test/api_right_sizing_test.go
 test/api_settings_test.go

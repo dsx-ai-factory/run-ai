@@ -1,12 +1,14 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
 
-package main
+package modelmemory
 
 import (
 	"errors"
 	"fmt"
 	"math"
+
+	"github.com/dsx-ai-factory/run-ai/control-plane/catalog-service/internal/generated/pkg/api"
 )
 
 const (
@@ -59,36 +61,6 @@ type memoryComponents struct {
 	Minimum    int64 `json:"minimumGpuMemoryPerDeviceBytes"`
 }
 
-type layout struct {
-	TP         int64  `json:"tensorParallelSize"`
-	PP         int    `json:"pipelineParallelSize"`
-	Status     string `json:"status"`
-	ReasonCode string `json:"reasonCode,omitempty"`
-	Reason     string `json:"reason,omitempty"`
-	*memoryComponents
-}
-
-type runtimeAssumptions struct {
-	Context         int64   `json:"contextLength"`
-	Batch           int64   `json:"batchSize"`
-	Execution       string  `json:"execution"`
-	KVBytes         int     `json:"kvCacheBytesPerElement"`
-	Prefill         int     `json:"maxNumBatchedTokens"`
-	Block           int     `json:"kvBlockTokens"`
-	Utilization     float64 `json:"gpuMemoryUtilization"`
-	ExpertParallel  int     `json:"expertParallelSize"`
-	NativePrecision bool    `json:"nativeCheckpointPrecision"`
-}
-
-type estimateResult struct {
-	Status   string             `json:"status"`
-	Model    string             `json:"model"`
-	Revision string             `json:"revision"`
-	Version  string             `json:"estimatorVersion"`
-	Runtime  runtimeAssumptions `json:"runtime"`
-	Layouts  []layout           `json:"layouts"`
-}
-
 func retainedTokens(c modelConfig, context int64) (int64, error) {
 	if c.LayerTypes != nil && int64(len(c.LayerTypes)) != c.Layers {
 		return 0, errors.New("unsupported attention layer schedule")
@@ -123,13 +95,13 @@ func retainedTokens(c modelConfig, context int64) (int64, error) {
 
 func perDevice(c modelConfig, g geometry, plan []weight, tp, context, batch, cacheTokens int64) (*memoryComponents, error) {
 	if c.Heads%tp != 0 {
-		return nil, fmt.Errorf("%d query heads cannot split evenly across TP %d.", c.Heads, tp)
+		return nil, fmt.Errorf("%d query heads cannot split evenly across TP %d", c.Heads, tp)
 	}
 	if max(g.kv, tp)%min(g.kv, tp) != 0 {
-		return nil, fmt.Errorf("%d KV heads cannot shard or replicate evenly across TP %d.", g.kv, tp)
+		return nil, fmt.Errorf("%d KV heads cannot shard or replicate evenly across TP %d", g.kv, tp)
 	}
 	if c.Inner%tp != 0 {
-		return nil, fmt.Errorf("FFN width %d cannot split evenly across TP %d.", c.Inner, tp)
+		return nil, fmt.Errorf("FFN width %d cannot split evenly across TP %d", c.Inner, tp)
 	}
 	var calc byteMath
 	weights, err := rankWeights(plan, tp, g.kv, &calc)
@@ -139,7 +111,7 @@ func perDevice(c modelConfig, g geometry, plan []weight, tp, context, batch, cac
 	localKV := max(1, g.kv/tp)
 	cache := calc.mul(2, batch, cacheTokens, localKV, g.headDim, 2)
 	localInner := c.Inner / tp
-	if c.Family == "gpt_oss" {
+	if c.Family == familyGPTOss {
 		localInner = ceilDiv(localInner, 32) * 32
 	}
 	attentionWidth := calc.mul(c.Heads/tp+2*localKV, g.headDim)
@@ -159,8 +131,8 @@ func perDevice(c modelConfig, g geometry, plan []weight, tp, context, batch, cac
 	return &memoryComponents{weights, cache, scratch, runtimeReserve, collective, minimum}, nil
 }
 
-func calculate(req estimateRequest, cp checkpoint) (estimateResult, error) {
-	var result estimateResult
+func calculate(req estimateRequest, cp checkpoint) (api.ModelMemoryResponse, error) {
+	var result api.ModelMemoryResponse
 	c := cp.config
 	g, err := c.geometry()
 	if err != nil {
@@ -181,20 +153,29 @@ func calculate(req estimateRequest, cp checkpoint) (estimateResult, error) {
 	if err != nil {
 		return result, err
 	}
-	result = estimateResult{Status: "unavailable", Model: req.Model, Revision: cp.revision, Version: "runai-tp-v1",
-		Runtime: runtimeAssumptions{Context: context, Batch: req.Batch, Execution: "eager", KVBytes: 2, Prefill: prefillTokens,
-			Block: cacheBlock, Utilization: 0.90, ExpertParallel: 1, NativePrecision: true}}
+	result = api.ModelMemoryResponse{
+		Status: statusUnavailable, Model: req.Model, Revision: cp.revision, EstimatorVersion: estimatorVersion,
+		Runtime: &api.ModelMemoryRuntime{ContextLength: context, BatchSize: req.Batch, Execution: "eager",
+			KvCacheBytesPerElement: 2, MaxNumBatchedTokens: prefillTokens, KvBlockTokens: cacheBlock,
+			GpuMemoryUtilization: 0.90, ExpertParallelSize: 1, NativeCheckpointPrecision: true},
+	}
 	for _, tp := range []int64{1, 2, 4, 8} {
-		components, err := perDevice(c, g, plan, tp, context, req.Batch, tokens)
-		r := layout{TP: tp, PP: 1, Status: "estimated", memoryComponents: components}
+		part, err := perDevice(c, g, plan, tp, context, req.Batch, tokens)
+		layout := api.ModelMemoryLayout{TensorParallelSize: tp, PipelineParallelSize: 1, Status: statusUnavailable}
 		if err != nil {
-			r.Status = "unavailable"
-			r.ReasonCode = "unsupported_layout"
-			r.Reason = err.Error()
+			layout.ReasonCode = "unsupported_layout"
+			layout.Reason = err.Error()
 		} else {
-			result.Status = "estimated"
+			result.Status = statusEstimated
+			layout.Status = statusEstimated
+			layout.WeightsBytes = &part.Weights
+			layout.KvCacheBytes = &part.Cache
+			layout.WorkspaceBytes = &part.Workspace
+			layout.RuntimeReserveBytes = &part.Runtime
+			layout.CollectiveReserveBytes = &part.Collective
+			layout.MinimumGpuMemoryPerDeviceBytes = &part.Minimum
 		}
-		result.Layouts = append(result.Layouts, r)
+		result.Layouts = append(result.Layouts, layout)
 	}
 	return result, nil
 }

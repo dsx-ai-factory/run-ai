@@ -7,6 +7,7 @@ package config
 
 import (
 	"log"
+	"time"
 
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/config"
 )
@@ -48,7 +49,30 @@ func (s *NGC) SetDefaults() {
 	s.RequestTimeoutSec = 30
 }
 
+type ModelMemory struct {
+	HubBaseURL            string `mapstructure:"hf_model_memory_hub_url" validate:"required,http_url"`
+	HubRequestTimeoutSec  int    `mapstructure:"hf_model_memory_hub_request_timeout_seconds" validate:"gt=0,lte=300"`
+	CalculationTimeoutSec int    `mapstructure:"hf_model_memory_timeout_seconds" validate:"gt=0,lte=600"`
+	CacheTTLSeconds       int    `mapstructure:"hf_model_memory_cache_ttl_seconds" validate:"gt=0"`
+	MaxConcurrent         int    `mapstructure:"hf_model_memory_max_concurrent" validate:"gte=1,lte=64"`
+}
+
+func (s *ModelMemory) SetDefaults() {
+	s.HubBaseURL = "https://huggingface.co"
+	s.HubRequestTimeoutSec = 15
+	s.CalculationTimeoutSec = 90
+	s.CacheTTLSeconds = 900
+	s.MaxConcurrent = 2
+}
+
+func (s *ModelMemory) Timeout() time.Duration {
+	return time.Duration(s.CalculationTimeoutSec) * time.Second
+}
+
 func Init() {
+	if err := config.Register[*ModelMemory](); err != nil {
+		log.Fatalf("Failed to register model memory configuration: %v", err)
+	}
 	err := config.Register[*Services]()
 	if err != nil {
 		log.Fatalf("Failed to register services config: %v", err)
