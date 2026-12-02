@@ -53,8 +53,8 @@ type InstallationData struct {
 	LastLiveness         *time.Time
 }
 
-// repoLookupTimeout bounds the index lookups done to pick the install repo, so an unreachable
-// repository cannot stall command generation.
+// repoLookupTimeout bounds every repository index lookup (both the step-1 version list and the install repo
+// choice), so an unreachable repository cannot stall either.
 const repoLookupTimeout = 10 * time.Second
 
 type HelmRepo struct {
@@ -182,6 +182,7 @@ func (v *ClusterInstallServiceImpl) GetClusterSupportedVersions(ctx context.Cont
 	}
 	if failed == len(results) {
 		// every repo failed (e.g. no credentials, or no outbound access): return the current version
+		logging.WithCtx(runaictx.LoggerHook(ctx)).Infof("GetClusterVersions - none of the %d configured repositories could be read, returning current cluster version:%s", len(results), curVersion)
 		return getCurrentVersionAsVersionList(curVersion, minVersion, maxVersion), nil
 	}
 
@@ -209,15 +210,19 @@ type repoVersions struct {
 }
 
 // fetchVersionLists reads the version list of every repo concurrently, so an unreachable one costs a single
-// timeout rather than one per repo. Results keep the order of urls.
+// timeout rather than one per repo. Each lookup is bounded by repoLookupTimeout, so one hung repo cannot block
+// the others (GetVersionListFromHelm honors ctx). Results keep the order of urls.
 func (v *ClusterInstallServiceImpl) fetchVersionLists(ctx context.Context, urls []string) []repoVersions {
+	ctx, cancel := context.WithTimeout(ctx, repoLookupTimeout)
+	defer cancel()
 	results := make([]repoVersions, len(urls))
 	var wg sync.WaitGroup
 	for i, url := range urls {
+		// logged here, not inside the goroutine: the logging package initializes lazily and is not goroutine-safe on first use
+		logging.WithCtx(runaictx.LoggerHook(ctx)).Infof("GetClusterVersions - trying to get versions list from %s ", url)
 		wg.Add(1)
 		go func(i int, url string) {
 			defer wg.Done()
-			logging.WithCtx(runaictx.LoggerHook(ctx)).Infof("GetClusterVersions - trying to get versions list from %s ", url)
 			list, err := v.helmAction.GetVersionListFromHelm(ctx, url)
 			results[i] = repoVersions{url: url, list: list, err: err}
 		}(i, url)
@@ -250,8 +255,6 @@ func (v *ClusterInstallServiceImpl) GetHelmRepoForVersion(ctx context.Context, i
 		return public
 	}
 
-	ctx, cancel := context.WithTimeout(ctx, repoLookupTimeout)
-	defer cancel()
 	results := v.fetchVersionLists(ctx, registryUrls(installationConfig))
 	listed := map[string]bool{}
 	for _, res := range results {

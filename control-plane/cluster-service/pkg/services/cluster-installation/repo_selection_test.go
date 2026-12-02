@@ -8,6 +8,7 @@ package cluster_installation_test
 import (
 	"context"
 	"errors"
+	"time"
 
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/config"
 	clusterinstallation "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/services/cluster-installation"
@@ -168,6 +169,42 @@ var _ = Describe("ClusterVersionList with two repositories", func() {
 
 		Expect(err).To(BeNil())
 		Expect(versions).To(Equal(map[string]string{"3.1": "3.1.0"}))
+	})
+
+	It("bounds every repository lookup with a deadline", func() {
+		var publicHadDeadline, privateHadDeadline bool
+		helmActions.On("GetVersionListFromHelm", mock.Anything, publicUrl).Return(
+			func(ctx context.Context, _ string) (clusterinstallation.VersionsList, error) {
+				_, publicHadDeadline = ctx.Deadline()
+				return publicVersions, nil
+			})
+		helmActions.On("GetVersionListFromHelm", mock.Anything, privateUrl).Return(
+			func(ctx context.Context, _ string) (clusterinstallation.VersionsList, error) {
+				_, privateHadDeadline = ctx.Deadline()
+				return privateVersions, nil
+			})
+
+		_, err := service.GetClusterSupportedVersions(context.Background(), newTwoRepoConfig())
+
+		Expect(err).To(BeNil())
+		Expect(publicHadDeadline).To(BeTrue())
+		Expect(privateHadDeadline).To(BeTrue())
+	})
+
+	It("does not let a hung repository block the version list", func() {
+		helmActions.On("GetVersionListFromHelm", mock.Anything, publicUrl).Return(publicVersions, nil)
+		helmActions.On("GetVersionListFromHelm", mock.Anything, privateUrl).Return(
+			func(ctx context.Context, _ string) (clusterinstallation.VersionsList, error) {
+				<-ctx.Done()
+				return nil, ctx.Err()
+			})
+		ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
+		defer cancel()
+
+		versions, err := service.GetClusterSupportedVersions(ctx, newTwoRepoConfig())
+
+		Expect(err).To(BeNil())
+		Expect(versions).To(Equal(map[string]string{"3.0": "3.0.2", "3.1": "3.1.0"}))
 	})
 
 	It("does not contact any repository when the private URL is blanked", func() {
