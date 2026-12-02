@@ -2,7 +2,7 @@
  * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
  * SPDX-License-Identifier: Apache-2.0
  */
-import { ENodePoolSchedulingMode as ESchedulingMode, isSupportedSchedulingMode } from "@/models/node-pool.model";
+import { ESchedulingMode, isSupportedSchedulingMode } from "@/models/scheduling-mode.model";
 import type { SchedulingCapabilitiesNullable } from "@/swagger-models/cluster-service-client/index";
 
 export const DEFAULT_DEPARTMENT_SCHEDULING_WEIGHT = 2;
@@ -13,9 +13,17 @@ export function weightFromGuaranteedQuota(quota: number): number {
   return quota === 0 ? 0.01 : quota;
 }
 
+// The weight the cluster agent sends for a department whose adjustable weight isn't set.
+export const UNSET_ADJUSTABLE_WEIGHT = 1;
+
 export function automaticWeightFromQuota(quota: number | undefined): number {
-  if (quota == null) return 1;
-  return quota === -1 ? 0 : weightFromGuaranteedQuota(quota);
+  if (quota == null) return UNSET_ADJUSTABLE_WEIGHT;
+  return quota < 0 ? 0 : weightFromGuaranteedQuota(quota);
+}
+
+// Matches the org-unit sums, so a rank's rows add up to the server's total.
+export function adjustableSchedulerWeight(weight: number | null | undefined): number {
+  return weight == null ? UNSET_ADJUSTABLE_WEIGHT : Math.max(0, weight);
 }
 
 export interface IDepartmentSchedulingEdit {
@@ -215,10 +223,14 @@ export enum EResourceEditorKind {
 }
 
 export const DEPARTMENT_PAGE_SIZE = 50;
+export const DEPARTMENT_LOAD_ALL_PAGE_SIZE = 500;
+// The batch patch API accepts at most this many rows per request.
+export const NODE_POOL_RESOURCES_PATCH_BATCH_SIZE = 100;
 export interface IDepartmentPages {
   nextOffset?: number;
   loadingAll: boolean;
-  loadNext: () => Promise<boolean>;
+  // With a rank, loads that rank's next page; without one, the next page across all ranks.
+  loadNext: (rank?: string) => Promise<boolean>;
   loadAll: () => Promise<boolean>;
 }
 
@@ -226,4 +238,7 @@ export interface ISchedulingScope {
   poolId: string;
   clusterId: string;
   rank?: string;
+}
+export enum ENodePoolResourcesGroupBy {
+  Rank = "rank",
 }

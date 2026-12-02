@@ -973,6 +973,16 @@ describe("DepartmentEdit", () => {
       expect(appStore.setPageTitleOverride).toHaveBeenCalledWith(`Edit department: ${mockDepartment.name}`);
     });
 
+    it("titles the view route as a review", async () => {
+      await mountComponent({
+        name: DEPARTMENT_ROUTE_NAMES.DEPARTMENT_VIEW,
+        params: { id: DEPARTMENT_ID },
+      });
+
+      const appStore = useAppStore(wrapper.vm.$pinia);
+      expect(appStore.setPageTitleOverride).toHaveBeenLastCalledWith(`Review department: ${mockDepartment.name}`);
+    });
+
     it("does not set pageTitleOverride for new department route", async () => {
       await mountComponent();
 

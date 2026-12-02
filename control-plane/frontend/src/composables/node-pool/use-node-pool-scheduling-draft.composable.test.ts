@@ -2,7 +2,7 @@
  * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
  * SPDX-License-Identifier: Apache-2.0
  */
-import { ENodePoolSchedulingMode as ESchedulingMode } from "@/models/node-pool.model";
+import { ESchedulingMode } from "@/models/scheduling-mode.model";
 import { describe, expect, it } from "vitest";
 import { createSchedulingDraft, toSchedulingCapabilities } from "@/models/node-pool-scheduling.model";
 import { useNodePoolSchedulingDraft } from "@/composables/node-pool/use-node-pool-scheduling-draft.composable";

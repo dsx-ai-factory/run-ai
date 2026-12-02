@@ -275,8 +275,7 @@
   </aside>
 </template>
 <script setup lang="ts">
-import { ENodePoolSchedulingMode as ESchedulingMode, isSupportedSchedulingMode } from "@/models/node-pool.model";
-
+import { ESchedulingMode, isSupportedSchedulingMode } from "@/models/scheduling-mode.model";
 import { numericKeydown, numericPaste, numericBeforeInput } from "@/utils/numeric-input.util/numeric-input.util";
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { QBtn } from "quasar";

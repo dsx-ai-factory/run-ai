@@ -2,17 +2,17 @@
  * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
  * SPDX-License-Identifier: Apache-2.0
  */
+import { PROPORTIONAL_CAPABILITIES } from "@/models/scheduling-mode.model";
 import { orgUnitService } from "@/services/control-plane/org-unit.service/org-unit.service";
 import type { clusterService } from "@/services/control-plane/cluster.service/cluster.service";
 import { mount, flushPromises } from "@vue/test-utils";
 import { Quasar } from "quasar";
 import * as nodePoolFlags from "@/constants/node-pool.constants";
-import { PROPORTIONAL_CAPABILITIES } from "@/models/node-pool.model";
 import { assert, beforeEach, describe, expect, it, vi } from "vitest";
 import { createTestingPinia } from "@pinia/testing";
 import { requestToLeave } from "@/services/infra/router.service/router.service";
 import { NodePoolSchedulingSettings as Settings } from "@/components/node-pools/node-pool-scheduling-settings";
-import { NodePoolDepartmentTable as Table } from "@/components/node-pools/node-pool-department-table";
+import { NodePoolDepartmentTable as Table } from "@/components/org-unit/v2/common/node-pool-department-table";
 import { RunaiBaseDialog } from "@/components/common/runai-base-dialog";
 import { RunaiSegmentedButton } from "@/components/common/runai-segmented-button";
 import NodePoolSchedulingStep from "./node-pool-scheduling-step.vue";

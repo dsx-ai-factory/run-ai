@@ -30,7 +30,7 @@ helm upgrade -i runai-cluster {{.RepositoryName }}/runai-cluster -n runai \
 --set controlPlane.url={{.Host}} \
 --set controlPlane.bootstrapToken={{.BootstrapToken}} \
 --set cluster.uid={{.Uuid}} \
---set cluster.url={{.RemoteClusterUrl}} --version="{{.Version}}" --create-namespace{{.IngressClassFlag}}{{.FipsModeFlag}}`)
+--set cluster.url={{.RemoteClusterUrl}} --version="{{.Version}}" --create-namespace{{.IngressClassFlag}}{{.FipsModeFlag}}{{.CustomCAFlag}}`)
 
 type InstallationData struct {
 	RepositoryName       string
@@ -46,6 +46,8 @@ type InstallationData struct {
 	IngressClassFlag     string
 	FipsMode             string
 	FipsModeFlag         string
+	CustomCAEnabled      bool
+	CustomCAFlag         string
 	LastLiveness         *time.Time
 }
 
@@ -68,6 +70,7 @@ func (v *ClusterInstallServiceImpl) GetInstallationString(data *InstallationData
 	data.RepositoryName = runaiRepoIdentifier
 	data.IngressClassFlag = buildIngressClassFlag(data.IngressClass, data.LastLiveness, data.Version)
 	data.FipsModeFlag = buildFipsModeFlag(data.FipsMode)
+	data.CustomCAFlag = buildCustomCAFlag(data.CustomCAEnabled)
 	var buf bytes.Buffer
 	_ = installationTemplate.Execute(&buf, data)
 	return buf.String()
@@ -78,6 +81,13 @@ func buildFipsModeFlag(fipsMode string) string {
 		return ""
 	}
 	return " \\\n--set global.fipsMode=" + fipsMode
+}
+
+func buildCustomCAFlag(customCAEnabled bool) string {
+	if !customCAEnabled {
+		return ""
+	}
+	return " \\\n--set global.customCA.enabled=true"
 }
 
 func buildIngressClassFlag(reportedIngressClass *string, lastLiveness *time.Time, desiredVersion string) string {

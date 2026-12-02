@@ -95,6 +95,7 @@ const isNewDepartment = computed(() => {
 const departmentId = computed(() => route.params.id as string);
 const isCpuEnabled = computed(() => settingStore.isCPUResourcesQuotaEnabled);
 const isReadOnly = computed(() => route.name === DEPARTMENT_ROUTE_NAMES.DEPARTMENT_VIEW);
+const loadedDepartmentName = ref("");
 const isViewOnly = computed(
   () =>
     isReadOnly.value &&
@@ -133,7 +134,7 @@ const loadNewDepartment = async (clusterIdParam: string): Promise<void> => {
 const loadExistingDepartment = async (): Promise<void> => {
   const loadedDepartment: Department = await orgUnitService.getDepartment(departmentId.value);
   department.value = deepCopy(loadedDepartment);
-  appStore.setPageTitleOverride(`Edit department: ${loadedDepartment.name}`);
+  loadedDepartmentName.value = loadedDepartment.name;
 };
 
 const loadNodepoolsSchedulingCapabilities = async (clusterIdToFilter: string): Promise<void> => {
@@ -467,6 +468,10 @@ watch(
     initialLoading.value = false;
   },
 );
+
+watch([isReadOnly, loadedDepartmentName], ([readOnly, name]) => {
+  if (name) appStore.setPageTitleOverride(`${readOnly ? "Review" : "Edit"} department: ${name}`);
+});
 
 // The router turns page loading on for every route name change, and only onMounted turns it off.
 watch(

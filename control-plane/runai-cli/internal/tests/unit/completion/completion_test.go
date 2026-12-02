@@ -7,7 +7,10 @@ package completion
 
 import (
 	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"os"
+	"strings"
 
 	"github.com/dsx-ai-factory/run-ai/control-plane/runai-cli/internal/api/filter"
 	"github.com/dsx-ai-factory/run-ai/control-plane/runai-cli/internal/auth"
@@ -19,6 +22,7 @@ import (
 	"github.com/dsx-ai-factory/run-ai/control-plane/runai-cli/internal/tests/unit/cli"
 	"github.com/dsx-ai-factory/run-ai/control-plane/runai-cli/internal/tests/unit/cli/clients"
 	"github.com/dsx-ai-factory/run-ai/control-plane/runai-cli/internal/tests/unit/cli/factories"
+	"github.com/dsx-ai-factory/run-ai/control-plane/runai-cli/pkg/config"
 	"github.com/golang/mock/gomock"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -113,6 +117,65 @@ var _ = Describe("Completion Tests", Ordered, func() {
 				factories.AssertCompletionOptions(output, nil)
 				factories.AssertCompletionResponseStatus(output, false)
 			})
+
+			DescribeTable("completes GPU models from the selected project pools", func(command, prefix string, models []string) {
+				Expect(clients.ProjectSet(clients.ProjectTwoName, envMap)).To(Succeed())
+				mux := http.NewServeMux()
+				mux.HandleFunc("/api/v1/org-unit/projects/"+clients.ProjectOneID, func(w http.ResponseWriter, _ *http.Request) {
+					w.Header().Set("Content-Type", "application/json")
+					fmt.Fprint(w, `{"defaultNodePools":["first"],"resources":[
+						{"nodePool":{"id":"p1","name":"first"}},
+						{"nodePool":{"id":"p2","name":"second"}},
+						{"nodePool":{"id":"p3","name":"legacy"}}
+					]}`)
+				})
+				mux.HandleFunc("/api/v1/org-unit/projects/"+clients.ProjectTwoID, func(w http.ResponseWriter, _ *http.Request) {
+					w.Header().Set("Content-Type", "application/json")
+					fmt.Fprint(w, `{"defaultNodePools":["second"],"resources":[{"nodePool":{"id":"p2","name":"second"}}]}`)
+				})
+				mux.HandleFunc("/api/v1/node-pools/minimal", func(w http.ResponseWriter, r *http.Request) {
+					if r.URL.Query().Get("filterBy") != "clusterId=="+cli.ClusterOneUuid {
+						http.Error(w, "expected the configured cluster filter", http.StatusBadRequest)
+						return
+					}
+					w.Header().Set("Content-Type", "application/json")
+					fmt.Fprint(w, `{"nodepools":[
+						{"id":"p1","gpuTypes":[{"type":"Tesla-P100"},{"type":"A100"}]},
+						{"id":"p2","gpuTypes":[{"type":"A100"},{"type":"Tesla-V100"}]},
+						{"id":"p3"}
+					]}`)
+				})
+				server := httptest.NewServer(mux)
+				DeferCleanup(server.Close)
+				instance := config.GetInstance()
+				originalURL := instance.GetConfigValue(config.ControlPlaneUrl)
+				DeferCleanup(func() { Expect(config.GetInstance().SetCPURL(originalURL)).To(Succeed()) })
+				Expect(instance.SetCPURL(server.URL)).To(Succeed())
+
+				output, err := cli.RunCommand(factories.ConvertToCompletionTestCmd(command+" --gpu-type", prefix), envMap)
+				Expect(err).NotTo(HaveOccurred())
+				Expect(output).To(HavePrefix(strings.Join(append(models, ":"), "\n")))
+				factories.AssertCompletionResponseStatus(output, false)
+			},
+				Entry("training with an explicit pool and prefix", "training submit -p "+clients.ProjectOneName+" --node-pools second", "Tes", []string{"Tesla-V100"}),
+				Entry("workspace with project override and default pools", "workspace submit -p "+clients.ProjectOneName, "", []string{"A100", "Tesla-P100"}),
+				Entry("inference update with the configured project", "inference update workload", "Tes", []string{"Tesla-V100"}),
+				Entry("distributed inference with multiple selected pools", "inference distributed submit -p "+clients.ProjectOneName+" --node-pools second --node-pools first", "", []string{"A100", "Tesla-P100", "Tesla-V100"}),
+				Entry("MPI with a prefix of the wrong case", "training mpi submit", "tes", []string{}),
+				Entry("PyTorch with a pool outside its project", "training pytorch submit --node-pools first", "", []string{}),
+				Entry("an older pool response without GPU inventory", "inference submit -p "+clients.ProjectOneName+" --node-pools legacy", "", []string{}),
+			)
+
+			DescribeTable("uses manual GPU model entry for custom placement flags", func(flags string) {
+				command := "training submit -p " + clients.ProjectOneName + flags + " --gpu-type"
+				output, err := cli.RunCommand(factories.ConvertToCompletionTestCmd(command, ""), envMap)
+				Expect(err).NotTo(HaveOccurred())
+				factories.AssertCompletionOptions(output, nil)
+				factories.AssertCompletionResponseStatus(output, false)
+			},
+				Entry("custom accelerator", " --accelerator vendor.example/device"),
+				Entry("custom label", " --device-label-key vendor.example/model"),
+			)
 
 			It("Priority flag", func() {
 				output, err := cli.RunCommand(factories.ConvertToCompletionTestCmd(PrioritiesCmdComplete, ""), envMap)

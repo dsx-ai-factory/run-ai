@@ -77,7 +77,7 @@
 
       <node-pools-priority-list
         v-else-if="isNodePoolStep"
-        v-model="selectedNodePool"
+        v-model="guardedSelectedNodePool"
         class="node-pool-step"
         :node-pools="stepNodePools"
         :hide-reorder="readOnly"
@@ -85,8 +85,28 @@
         :disable-reorder-tooltip="isReorderStep ? undefined : EOrgUnitFormTooltip.NodePoolsReorderOnGpuStep"
         @update:node-pools="handleNodePoolsReorder"
       >
-        <runai-expansion-item :label="currentStep?.title" default-opened disable-closing>
-          <div class="step-placeholder" :aid="`department-step-${currentStep?.name}-${selectedNodePool}`" />
+        <runai-expansion-item
+          :label="currentStep?.title"
+          default-opened
+          disable-closing
+          :body-no-padding="currentStep?.name === EStepNames.GpuQuota"
+        >
+          <gpu-allocation-step
+            v-if="currentStep?.name === EStepNames.GpuQuota && currentDepartmentId() && selectedNodePoolId"
+            ref="gpuAllocationRef"
+            :key="selectedNodePoolId"
+            :department-id="currentDepartmentId() ?? ''"
+            :node-pool-id="selectedNodePoolId"
+            :node-pool-name="selectedNodePool"
+            :minimal-node-pool="selectedNodePoolMinimal"
+            :loading-rows="gpuTableRows"
+            @update:table-rows="gpuTableRows = Math.min($event, MAX_GPU_LOADING_ROWS)"
+            :read-only="readOnly"
+            :is-only-node-pool="isSingleNodePool"
+            @update:department-values="setDepartmentValues"
+            @saved="gpuResourcesSavedVersion++"
+          />
+          <div v-else class="step-placeholder" :aid="`department-step-${currentStep?.name}-${selectedNodePool}`" />
         </runai-expansion-item>
       </node-pools-priority-list>
 
@@ -116,11 +136,12 @@
           v-if="showFooter"
           entity-type="Department"
           :is-new-entity="isNewDepartment"
-          :is-first-step="isFirstStep"
+          :is-first-step="isFirstStep || gpuAllocationSavesInFooter"
           :is-last-step="isLastStep"
           :submitting-action="submittingAction"
           omit-entity-when-saving
           :read-only="readOnly"
+          continue-in-read-only
           @close="handleClose"
           @next="handleNext"
           @submit-and-close="handleSubmitAndClose"
@@ -137,6 +158,7 @@
           "
           :scheduling-rules="localDepartment.schedulingRules"
           :access-rules-count="accessRulesCount"
+          :node-pool-resources="summaryNodePoolResources"
         />
       </template>
     </runai-wizard-layout>
@@ -158,6 +180,7 @@ import type { SubmittingAction } from "@/components/org-unit/v2/org-unit-form-fo
 import { OrgUnitCreationWarningDialog } from "@/components/org-unit/v2/common/org-unit-creation-warning-dialog";
 import { UnsavedChangesDialog } from "@/components/org-unit/v2/common/unsaved-changes-dialog";
 import { NodePoolsPriorityList } from "@/components/org-unit/v2/common/node-pools-priority-list";
+import { GpuAllocationStep } from "@/components/org-unit/v2/department/steps/gpu-allocation-step";
 import { SchedulingRulesStep } from "@/components/org-unit/v2/common/scheduling-rules-step";
 import { AccessRulesStep } from "@/components/org-unit/v2/common/access-rules-step";
 import { ScopeNameStep } from "@/components/org-unit/v2/department/steps/scope-name-step";
@@ -194,6 +217,12 @@ import {
 } from "@/models/org-unit-forms.model";
 import type { IRunaiWizardLayoutStep } from "@/models/runai-wizard-layout.model";
 import { accessRuleService } from "@/services/control-plane/rbac/access-rule.service/access-rule.service";
+import { orgUnitService } from "@/services/control-plane/org-unit.service/org-unit.service";
+import { getGpuSchedulingFields } from "@/models/scheduling-mode.model";
+import {
+  departmentPoolSummary,
+  type IDepartmentPoolValues,
+} from "@/components/org-unit/v2/common/node-pool-department-table/node-pool-department-table.util";
 import { rolesService } from "@/services/control-plane/rbac/roles.service/roles.service";
 import { deepCopy } from "@/utils/common.util";
 import { storageUtil } from "@/utils/storage.util";
@@ -336,6 +365,50 @@ const stepNodePools = computed<string[]>(() => {
 });
 
 const selectedNodePool = ref("");
+const gpuAllocationRef = ref<InstanceType<typeof GpuAllocationStep>>();
+
+const MAX_GPU_LOADING_ROWS = 10;
+const gpuTableRows = ref(5);
+
+const selectedNodePoolMinimal = computed(() =>
+  props.nodePoolsMinimal.find((nodePool) => nodePool.name === selectedNodePool.value),
+);
+
+const selectedNodePoolId = computed(() => selectedNodePoolMinimal.value?.id ?? "");
+
+// Switching pools drops the table's edits, so it goes through the same unsaved-changes dialog as leaving the step.
+const guardedSelectedNodePool = computed({
+  get: () => selectedNodePool.value,
+  set: (name: string) => {
+    if (name === selectedNodePool.value) return;
+    runGuardedAction(() => {
+      selectedNodePool.value = name;
+    });
+  },
+});
+
+const gpuAllocationSavesInFooter = computed(
+  () => currentStep.value?.name === EStepNames.GpuQuota && !!gpuAllocationRef.value?.savesInFooter,
+);
+
+const departmentValuesByNodePool = ref<Record<string, IDepartmentPoolValues | undefined>>({});
+const setDepartmentValues = (nodePoolName: string, values: IDepartmentPoolValues | undefined): void => {
+  departmentValuesByNodePool.value = { ...departmentValuesByNodePool.value, [nodePoolName]: values };
+};
+
+const summaryNodePoolResources = computed(() =>
+  departmentNodePools.value.map((name) => {
+    const capabilities = props.nodePoolsMinimal.find((nodePool) => nodePool.name === name)?.schedulingCapabilities;
+    const saved = localDepartment.value.resources?.find((resource) => resource.nodePool?.name === name);
+    const values = departmentValuesByNodePool.value[name] ?? {
+      quota: saved?.gpu?.deserved ?? undefined,
+      rank: saved?.rank ?? undefined,
+      weight: saved?.gpu?.overQuotaWeight ?? undefined,
+      limit: saved?.gpu?.limit,
+    };
+    return { name, details: departmentPoolSummary(getGpuSchedulingFields(capabilities), values) };
+  }),
+);
 
 watch(
   stepNodePools,
@@ -395,9 +468,33 @@ const handleNodePoolsReorder = (reordered: string[]): void => {
   localDepartment.value.defaultNodePools = [...reordered];
 };
 
+// The GPU allocation step saves GPU values on its own, but every department update sends all pools' values,
+// so after such a save the form's copy is stale and the next update (name, scheduling rules, pool order)
+// would undo it. Each update first takes the saved values.
+const gpuResourcesSavedVersion = ref(0);
+let gpuResourcesSyncedVersion = 0;
+const syncSavedGpuResources = async (): Promise<void> => {
+  const version = gpuResourcesSavedVersion.value;
+  const id = currentDepartmentId();
+  if (!id || gpuResourcesSyncedVersion >= version) return;
+  try {
+    const saved = await orgUnitService.getDepartment(id);
+    const savedByPool = new Map(saved.resources.map((resource) => [resource.nodePool?.id, resource]));
+    localDepartment.value.resources = localDepartment.value.resources?.map((resource) => {
+      const savedResource = savedByPool.get(resource.nodePool?.id);
+      return savedResource ? { ...resource, gpu: savedResource.gpu, rank: savedResource.rank } : resource;
+    });
+    gpuResourcesSyncedVersion = Math.max(gpuResourcesSyncedVersion, version);
+  } catch (error) {
+    $q.notify(alertUtil.getError("The department wasn't saved: its saved GPU allocation couldn't be loaded"));
+    throw error;
+  }
+};
+
 // Resolves only once the update succeeds, so a failed save keeps the order unsaved and the user on the step.
-const saveNodePoolOrder = (): Promise<void> => {
+const saveNodePoolOrder = async (): Promise<void> => {
   const savedOrder = [...(localDepartment.value.defaultNodePools ?? [])];
+  await syncSavedGpuResources();
   return new Promise((resolve, reject) => {
     emit("on-save", {
       department: localDepartment.value,
@@ -426,6 +523,21 @@ NODE_POOL_STEPS.forEach((stepName) =>
   }),
 );
 
+// Replaces the node pool order guard above for this step, so it saves and discards both.
+const saveGpuAllocationStep = async (): Promise<void> => {
+  await gpuAllocationRef.value?.save();
+  if (!props.isNewDepartment && isNodePoolOrderDirty.value) await saveNodePoolOrder();
+};
+
+unsavedGuard.registerStepGuard(EStepNames.GpuQuota, {
+  isDirty: () => !!gpuAllocationRef.value?.isDirty || (!props.isNewDepartment && isNodePoolOrderDirty.value),
+  save: saveGpuAllocationStep,
+  discard: () => {
+    gpuAllocationRef.value?.discard();
+    discardNodePoolOrder();
+  },
+});
+
 const currentDepartmentId = (): string | undefined => (localDepartment.value as Department).id;
 
 // The Access rules step can add or remove administrator rules too, so the summary reloads them.
@@ -453,6 +565,11 @@ const handleSaveSchedulingRules = async (payload: {
 }): Promise<void> => {
   if (!(await validate())) return;
 
+  try {
+    await syncSavedGpuResources();
+  } catch {
+    return;
+  }
   localDepartment.value.schedulingRules = payload.schedulingRules ? deepCopy(payload.schedulingRules) : null;
   localDepartment.value.nodeTypes = payload.nodeTypes ? deepCopy(payload.nodeTypes) : undefined;
 
@@ -490,6 +607,7 @@ const handleClose = async (): Promise<void> => {
 };
 
 const handleNext = async (): Promise<void> => {
+  if (props.readOnly) return completeStepAndContinue();
   await runGuardedAction(async () => {
     if (!(await validate())) return;
     completeStepAndContinue();
@@ -521,8 +639,12 @@ const saveAdministrators = async (
 const isAdministratorsValid = (): boolean => administratorsRef.value?.validate().valid ?? true;
 
 // Resolves only when the department and its new administrators are all saved.
-const saveScopeStep = (action: ESaveOrgUnitAction, { refreshCounts }: { refreshCounts: boolean }): Promise<void> =>
-  new Promise((resolve, reject) => {
+const saveScopeStep = async (
+  action: ESaveOrgUnitAction,
+  { refreshCounts }: { refreshCounts: boolean },
+): Promise<void> => {
+  await syncSavedGpuResources();
+  return new Promise((resolve, reject) => {
     let isAdministratorsFailed = false;
     emit("on-save", {
       department: localDepartment.value,
@@ -539,6 +661,7 @@ const saveScopeStep = (action: ESaveOrgUnitAction, { refreshCounts }: { refreshC
       onError: () => reject(new Error("The department wasn't saved")),
     });
   });
+};
 
 const proceedWithSaveAndClose = async (): Promise<void> => {
   submittingAction.value = "close";
@@ -554,8 +677,24 @@ const runUnlessStep1 = async (action: () => Promise<void>): Promise<void> => {
 
 const isSaving = (): boolean => !!submittingAction.value || props.isDepartmentSubmitting;
 
+const saveGpuAllocationFromFooter = async (
+  action: SubmittingAction,
+  then: () => void | Promise<void>,
+): Promise<void> => {
+  submittingAction.value = action;
+  try {
+    await saveGpuAllocationStep();
+    await then();
+  } catch {
+    // The step shows why the save failed.
+  } finally {
+    submittingAction.value = null;
+  }
+};
+
 const handleSubmitAndClose = async (): Promise<void> => {
   if (isSaving()) return;
+  if (gpuAllocationSavesInFooter.value) return saveGpuAllocationFromFooter("close", () => emit("on-cancel"));
   await runUnlessStep1(async () => {
     if (!(await validate()) || !isAdministratorsValid()) return;
 
@@ -569,6 +708,7 @@ const handleSubmitAndClose = async (): Promise<void> => {
 
 const handleSubmitAndContinue = async (): Promise<void> => {
   if (isSaving()) return;
+  if (gpuAllocationSavesInFooter.value) return saveGpuAllocationFromFooter("continue", completeStepAndContinue);
   if (!(await validate()) || !isAdministratorsValid()) return;
 
   submittingAction.value = "continue";

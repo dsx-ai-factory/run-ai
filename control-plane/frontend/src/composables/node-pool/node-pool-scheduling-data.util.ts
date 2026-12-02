@@ -13,7 +13,12 @@ import { filterUtil } from "@/utils/filter.util/filter.util";
 import { metricUtil } from "@/utils/metric.util/index";
 import { MetricsType, type MetricsResponse } from "@/swagger-models/cluster-service-client/index";
 import type { INodePoolSummaryResources } from "@/models/node-pool.model";
-import { DEPARTMENT_PAGE_SIZE, type ISchedulingScope } from "@/models/node-pool-scheduling.model";
+import {
+  adjustableSchedulerWeight,
+  DEPARTMENT_PAGE_SIZE,
+  ENodePoolResourcesGroupBy,
+  type ISchedulingScope,
+} from "@/models/node-pool-scheduling.model";
 import { completePeerSchedulingTotals } from "@/utils/node-pool-scheduling.util/node-pool-scheduling-totals.util";
 export function schedulingFilters(scope: ISchedulingScope) {
   const filters = [
@@ -40,16 +45,24 @@ export async function loadNodePoolGpuLimits(scope: ISchedulingScope): Promise<bo
 }
 export function loadSchedulingTotals(scope: ISchedulingScope) {
   // The sum endpoint takes pool scope as nodepoolId, and rejects nodePoolId filters.
-  return orgUnitService.sumDepartmentNodePoolResources(scope.poolId, schedulingFilters(scope).slice(1));
+  return orgUnitService.sumDepartmentNodePoolResources(
+    scope.poolId,
+    schedulingFilters(scope).slice(1),
+    ENodePoolResourcesGroupBy.Rank,
+  );
 }
 
-export async function loadSchedulingDepartmentPage(scope: ISchedulingScope, offset: number) {
+export async function loadSchedulingDepartmentPage(
+  scope: ISchedulingScope,
+  offset: number,
+  limit = DEPARTMENT_PAGE_SIZE,
+) {
   const page = await orgUnitService.getDepartmentNodePoolResources(
     schedulingFilters(scope),
     "orgUnitName",
     "asc",
     offset,
-    DEPARTMENT_PAGE_SIZE,
+    limit,
   );
   if (page.next != null && page.next <= offset) throw new Error("Department pagination did not advance.");
   return page;
@@ -60,7 +73,9 @@ export function schedulingSnapshotTotals(rows: DepartmentNodePoolResources[], ra
     rows.map((row) => ({
       id: row.orgUnitId,
       rank: row.rank,
-      weight: row.resources.gpu?.overQuotaWeight ?? undefined,
+      weight: rawWeightsAvailable
+        ? adjustableSchedulerWeight(row.resources.gpu?.overQuotaWeight)
+        : (row.resources.gpu?.overQuotaWeight ?? undefined),
       quota: row.resources.gpu?.deserved ?? undefined,
     })),
     { rawWeightsAvailable },

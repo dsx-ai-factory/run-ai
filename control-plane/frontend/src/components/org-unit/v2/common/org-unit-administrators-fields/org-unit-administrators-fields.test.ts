@@ -143,7 +143,7 @@ describe("OrgUnitAdministratorsFields", () => {
 
     const add = wrapper.findAllComponents(RunaiBtn).find((button) => button.props("aid") === "add-administrator");
     expect(wrapper.get('[aid="add-administrator"]').attributes("disabled")).toBeDefined();
-    expect(add?.props("disabledTooltip")).toBe("You don't have permission to assign an administrator role.");
+    expect(add?.props("disabledTooltip")).toBe("You don’t have permission to perform this action");
   });
 
   it("doesn't count subjects until a role is chosen", async () => {

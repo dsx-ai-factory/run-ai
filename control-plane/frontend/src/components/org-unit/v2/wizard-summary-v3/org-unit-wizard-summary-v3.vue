@@ -16,7 +16,12 @@
           <span class="text-b-overline-caps text-b-sub">{{ section.title }}</span>
           <runai-tooltip v-if="section.tooltip" :tooltip-text="section.tooltip" width="300px" />
         </div>
-        <span class="summary-section-value" :class="section.isCount ? 'text-b-h6-md' : 'text-b-body1'">
+        <div v-if="section.lines?.length" class="summary-section-lines column no-wrap text-b-body1">
+          <span v-for="(line, lineIndex) in section.lines" :key="lineIndex" class="summary-section-value">{{
+            line
+          }}</span>
+        </div>
+        <span v-else class="summary-section-value" :class="section.isCount ? 'text-b-h6-md' : 'text-b-body1'">
           {{ section.value }}
         </span>
       </section>
@@ -38,6 +43,12 @@ interface ISummarySection {
   value: string;
   tooltip?: string;
   isCount?: boolean;
+  lines?: string[];
+}
+
+export interface ISummaryNodePoolResources {
+  name: string;
+  details: string[];
 }
 
 export interface IProps {
@@ -46,6 +57,7 @@ export interface IProps {
   schedulingRules?: SchedulingRules | null;
   clusterName?: string;
   administratorsCount?: number;
+  nodePoolResources?: ISummaryNodePoolResources[];
 }
 
 const props = defineProps<IProps>();
@@ -74,6 +86,7 @@ const sections = computed<ISummarySection[]>(() => [
     title: "Resources",
     tooltip: "All the resources available for matching labeled nodes within the node pool",
     value: NOT_SET,
+    lines: props.nodePoolResources?.flatMap(({ name, details }) => [name, ...details]),
   },
   { aid: "projects", title: "Projects", value: NOT_SET, isCount: true },
   {

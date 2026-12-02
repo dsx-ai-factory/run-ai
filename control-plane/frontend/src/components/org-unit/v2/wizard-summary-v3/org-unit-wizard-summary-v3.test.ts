@@ -85,4 +85,17 @@ describe("OrgUnitWizardSummaryV3", () => {
       "Authorize access to this department",
     ]);
   });
+
+  it("lists each node pool with its GPU values under Resources", () => {
+    const wrapper = mountSummary({
+      nodePoolResources: [
+        { name: "default", details: ["Guaranteed GPUs 3"] },
+        { name: "np-2", details: [] },
+      ],
+    });
+
+    expect(
+      wrapper.findAll('[aid="wizard-summary-resources"] .summary-section-value').map((line) => line.text()),
+    ).toEqual(["default", "Guaranteed GPUs 3", "np-2"]);
+  });
 });

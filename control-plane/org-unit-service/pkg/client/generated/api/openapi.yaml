@@ -5290,6 +5290,16 @@ paths:
           maxItems: 10
           type: array
         style: form
+      - description: "Also return the sums for each rank, in `ranks`."
+        explode: true
+        in: query
+        name: groupBy
+        required: false
+        schema:
+          enum:
+          - rank
+          type: string
+        style: form
       responses:
         "200":
           content:
@@ -5762,6 +5772,16 @@ paths:
             type: string
           maxItems: 10
           type: array
+        style: form
+      - description: "Also return the sums for each rank, in `ranks`."
+        explode: true
+        in: query
+        name: groupBy
+        required: false
+        schema:
+          enum:
+          - rank
+          type: string
         style: form
       responses:
         "200":
@@ -7351,6 +7371,17 @@ components:
           type: string
         maxItems: 10
         type: array
+      style: form
+    NodePoolResourcesSumGroupBy:
+      description: "Also return the sums for each rank, in `ranks`."
+      explode: true
+      in: query
+      name: groupBy
+      required: false
+      schema:
+        enum:
+        - rank
+        type: string
       style: form
     ProjectNodePoolResourcesFilterBy:
       description: "Filter results by a parameter. Use the format field-name operator\
@@ -10806,17 +10837,69 @@ components:
       - totalRequested
       - totalSuccessful
       type: object
+    NodePoolResourcesRankSum:
+      example:
+        weightsSum: 5.962133916683182
+        deservedSum: 5.637376656633329
+        count: 1
+        rank: rank
+      properties:
+        rank:
+          description: The rank the scheduler uses. A stored rank it doesn't know
+            is counted in the default rank.
+          type: string
+        count:
+          description: The number of rows in the rank.
+          format: int64
+          type: integer
+        weightsSum:
+          description: "The rank's sum of GPU over-quota weights, counted as in the\
+            \ total."
+          format: double
+          type: number
+        deservedSum:
+          description: "The rank's sum of guaranteed GPU quotas, or -1 when any of\
+            \ them is unlimited."
+          format: double
+          type: number
+      required:
+      - count
+      - deservedSum
+      - rank
+      - weightsSum
+      type: object
     DepartmentSumResponse:
       example:
         weightsSum: 0.8008281904610115
         deservedSum: 6.027456183070403
+        ranks:
+        - weightsSum: 5.962133916683182
+          deservedSum: 5.637376656633329
+          count: 1
+          rank: rank
+        - weightsSum: 5.962133916683182
+          deservedSum: 5.637376656633329
+          count: 1
+          rank: rank
       properties:
         weightsSum:
+          description: "The sum of the GPU over-quota weights the scheduler uses.\
+            \ With adjustable weights, a weight that isn't set counts as 1 and a negative\
+            \ weight counts as 0. In a node pool with guaranteed quota and without\
+            \ adjustable weights, each weight follows the guaranteed GPU quota: a\
+            \ quota of 0 counts as 0.01, an unlimited quota counts as 0, and a quota\
+            \ that isn't set counts as 1."
           format: double
           type: number
         deservedSum:
           format: double
           type: number
+        ranks:
+          description: "The sums for each rank that has at least one row, or an empty\
+            \ list when no row matches. Returned only when groupBy is rank."
+          items:
+            $ref: '#/components/schemas/NodePoolResourcesRankSum'
+          type: array
       required:
       - deservedSum
       - weightsSum
@@ -11255,11 +11338,39 @@ components:
     SumResponse:
       example:
         weightsSum: 0.8008281904610115
+        deservedSum: 6.027456183070403
+        ranks:
+        - weightsSum: 5.962133916683182
+          deservedSum: 5.637376656633329
+          count: 1
+          rank: rank
+        - weightsSum: 5.962133916683182
+          deservedSum: 5.637376656633329
+          count: 1
+          rank: rank
       properties:
         weightsSum:
+          description: "The sum of the GPU over-quota weights the scheduler uses.\
+            \ With adjustable weights, a weight that isn't set counts as 1 and a negative\
+            \ weight counts as 0. In a node pool with guaranteed quota and without\
+            \ adjustable weights, each weight follows the guaranteed GPU quota: a\
+            \ quota of 0 counts as 0.01, an unlimited quota counts as 0, and a quota\
+            \ that isn't set counts as 1."
           format: double
           type: number
+        deservedSum:
+          description: "The sum of the guaranteed GPU quotas, or -1 when any of them\
+            \ is unlimited."
+          format: double
+          type: number
+        ranks:
+          description: "The sums for each rank that has at least one row, or an empty\
+            \ list when no row matches. Returned only when groupBy is rank."
+          items:
+            $ref: '#/components/schemas/NodePoolResourcesRankSum'
+          type: array
       required:
+      - deservedSum
       - weightsSum
       type: object
     ResourceV1Response:

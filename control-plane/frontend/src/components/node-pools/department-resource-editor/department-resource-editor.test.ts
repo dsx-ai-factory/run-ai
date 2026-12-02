@@ -389,6 +389,28 @@ describe("department resource editor", () => {
     wrapper.findComponent(popup).vm.$emit("apply");
     expect(wrapper.emitted("apply")?.[0]).toEqual([0]);
   });
+  it("tells the user how far to lower a quota that exceeds the maximum allocation", async () => {
+    const wrapper = mount(Editor, {
+      props: { value: 2, kind: EResourceEditorKind.Quota, id: "a", limit: 4, context: { childQuotaSum: 0 } },
+      global: { plugins: [Quasar], stubs: { EditableCellPopup: popup } },
+    });
+    await wrapper.get("input").setValue("6");
+    expect(wrapper.getComponent(QInput).props("errorMessage")).toBe(
+      "The department’s quota is above its maximum GPU device allocation. To stay within the maximum, enter a number equal to or below 4 GPUs.",
+    );
+    wrapper.unmount();
+  });
+  it.each([
+    { kind: EResourceEditorKind.Quota, value: 3, label: "Guaranteed GPUs for Alpha: 3" },
+    { kind: EResourceEditorKind.Limit, value: -1, label: "Max GPU allocation for Alpha: Unlimited" },
+  ])("names the column, department and shown value for screen readers ($label)", ({ kind, value, label }) => {
+    const wrapper = mount(Editor, {
+      props: { id: "a", kind, value, departmentName: "Alpha" },
+      global: { plugins: [Quasar], stubs: { EditableCellPopup: popup } },
+    });
+    expect(wrapper.getComponent(popup).attributes("trigger-aria-label")).toBe(label);
+    wrapper.unmount();
+  });
   it("applies finite quota with saved unlimited maximum allocation", async () => {
     const wrapper = mount(Editor, {
       props: { value: 2, kind: EResourceEditorKind.Quota, id: "a", limit: -1, context: { childQuotaSum: 0 } },
@@ -398,5 +420,41 @@ describe("department resource editor", () => {
     wrapper.findComponent(popup).vm.$emit("apply");
     expect(wrapper.emitted("apply")?.[0]).toEqual([5]);
     wrapper.unmount();
+  });
+});
+
+describe("quota over the node pool's total", () => {
+  const warningFor = async (context: Record<string, unknown>) => {
+    const wrapper = mount(Editor, {
+      props: { id: "a", kind: EResourceEditorKind.Quota, value: 1, loadContext: async () => context },
+      global: { plugins: [Quasar], stubs: { EditableCellPopup: popup } },
+    });
+    wrapper.getComponent(popup).vm.$emit("before-show");
+    await flushPromises();
+    await wrapper.getComponent(QInput).vm.$emit("update:modelValue", "20");
+    await flushPromises();
+    const text = wrapper.get("p.text-warning").text();
+    wrapper.unmount();
+    return text;
+  };
+
+  it("names the department and the largest quota that fits when the totals are known", async () => {
+    expect(
+      await warningFor({
+        childQuotaSum: 0,
+        capacity: 16,
+        finiteQuotaSum: 4,
+        unlimitedQuotaCount: 0,
+        totalsComplete: true,
+      }),
+    ).toBe(
+      "The department’s quota exceeds the node pool’s total. To remain within the limit, enter a number up to 13 GPUs.",
+    );
+  });
+
+  it("names the department without a number when the totals are unknown", async () => {
+    expect(await warningFor({ childQuotaSum: 0, capacity: 16 })).toBe(
+      "The department’s quota exceeds the node pool’s total. Reduce the department’s quota to remain within the limit.",
+    );
   });
 });

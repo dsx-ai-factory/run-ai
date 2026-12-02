@@ -2,9 +2,9 @@
  * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
  * SPDX-License-Identifier: Apache-2.0
  */
+import { PROPORTIONAL_CAPABILITIES, isProportional } from "@/models/scheduling-mode.model";
 import { describe, expect, it } from "vitest";
 import { nodePoolUtil } from "@/utils/node-pool.util/node-pool.util";
-import { isProportional, PROPORTIONAL_CAPABILITIES } from "@/models/node-pool.model";
 
 describe("node pool creation fields", () => {
   it("initializes independent drafts without sending omitted version-gated defaults", () => {

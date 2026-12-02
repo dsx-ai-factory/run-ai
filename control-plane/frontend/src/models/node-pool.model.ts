@@ -226,14 +226,6 @@ export const GUARANTEED_QUOTA_CAPABILITIES = Object.freeze({
   cpuQuota: false,
 } satisfies SchedulingCapabilitiesNullable);
 
-export const PROPORTIONAL_CAPABILITIES = Object.freeze({
-  limits: false,
-  adjustableWeights: true,
-  quota: false,
-  ranks: false,
-  cpuQuota: false,
-} satisfies SchedulingCapabilitiesNullable);
-
 // Mirror defaults applied to omitted fields by cluster-service's nodepoolSetDefaults.
 // Keep optional version-gated fields out of the create payload until explicitly selected.
 export const NODE_POOL_CONFIGURATION_DEFAULTS = {
@@ -244,14 +236,6 @@ export const NODE_POOL_CONFIGURATION_DEFAULTS = {
   cpuNodePlacement: PlacementStrategy.Binpack,
 } as const;
 
-export function isProportional(capabilities?: SchedulingCapabilitiesNullable): boolean {
-  return (
-    capabilities?.adjustableWeights === true &&
-    capabilities.quota === false &&
-    capabilities.ranks === false &&
-    capabilities.cpuQuota === false
-  );
-}
 export interface INodePoolSummaryConfiguration extends NodepoolCreateFields {
   clusterName?: string;
   networkTopologyName?: string | null;
@@ -269,38 +253,6 @@ export const NETWORK_ACCELERATION_LABELS: Record<NodepoolGPUNetworkAccelerationD
   [NodepoolGPUNetworkAccelerationDetection.Auto]: "Auto detect",
   [NodepoolGPUNetworkAccelerationDetection.Use]: "Is present",
   [NodepoolGPUNetworkAccelerationDetection.DontUse]: "Is not present",
-};
-
-export enum ENodePoolSchedulingMode {
-  Unknown = "Unknown",
-  Guaranteed = "Guaranteed quota",
-  Ranked = "Ranked",
-  Proportional = "Proportional",
-  Custom = "Custom",
-}
-
-export function isSupportedSchedulingMode(mode: ENodePoolSchedulingMode | undefined) {
-  return (
-    mode === ENodePoolSchedulingMode.Proportional ||
-    mode === ENodePoolSchedulingMode.Ranked ||
-    mode === ENodePoolSchedulingMode.Guaranteed
-  );
-}
-
-export function getSchedulingMode(capabilities?: SchedulingCapabilitiesNullable): ENodePoolSchedulingMode {
-  if (!capabilities) return ENodePoolSchedulingMode.Unknown;
-  if (capabilities.quota) return ENodePoolSchedulingMode.Guaranteed;
-  if (capabilities.quota === false && capabilities.ranks) return ENodePoolSchedulingMode.Ranked;
-  if (isProportional(capabilities)) return ENodePoolSchedulingMode.Proportional;
-  return ENodePoolSchedulingMode.Custom;
-}
-
-export const SCHEDULING_MODE_DESCRIPTIONS: Partial<Record<ENodePoolSchedulingMode, string>> = {
-  Ranked:
-    "Higher-ranked departments and projects receive GPU resources first. Remaining capacity goes to lower-ranked ones, in rank order.",
-  "Guaranteed quota":
-    "Each department has a guaranteed GPU quota. Any unused quota is redistributed by rank and weight.",
-  Proportional: "GPU resources are distributed proportionally according to each department's and project's weight.",
 };
 
 export const NODE_POOL_LABEL_REGEX = {

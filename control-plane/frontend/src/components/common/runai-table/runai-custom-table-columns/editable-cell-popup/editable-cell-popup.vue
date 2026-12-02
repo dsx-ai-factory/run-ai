@@ -10,6 +10,8 @@
       role="button"
       tabindex="0"
       :aria-disabled="disabled"
+      :aria-label="triggerAriaLabel"
+      aria-haspopup="dialog"
       @click.stop="handleTriggerClick"
       @keydown.enter.prevent="handleTriggerClick"
       @keydown.space.prevent="handleTriggerClick"
@@ -18,16 +20,19 @@
       <q-tooltip v-if="disabled && disabledTooltip" max-width="300px">{{ disabledTooltip }}</q-tooltip>
     </div>
     <q-menu
+      ref="menuRef"
       v-model="isOpen"
       anchor="bottom middle"
       self="top middle"
       class="editable-cell-popup-menu"
+      role="dialog"
+      :aria-label="title"
       :class="popupClass"
       @before-show="emit('before-show')"
-      @show="emit('opened')"
+      @show="handleMenuShow"
       @hide="handleMenuHide"
     >
-      <q-card class="popup-card">
+      <q-card ref="cardRef" class="popup-card">
         <q-card-section class="row justify-between items-center q-py-sm">
           <div class="text-weight-medium">
             <slot name="title">{{ title }}</slot>
@@ -42,7 +47,7 @@
           />
         </q-card-section>
 
-        <q-card-section class="q-py-sm q-px-md">
+        <q-card-section class="q-py-sm q-px-md" @keydown.enter="preventInputEnter" @keyup.enter="handleInputEnter">
           <slot name="input"></slot>
         </q-card-section>
 
@@ -55,7 +60,8 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, onBeforeUnmount, ref } from "vue";
+import { QCard, QMenu } from "quasar";
 
 export type EditableCellState = "default" | "active" | "warning" | "error";
 
@@ -64,6 +70,7 @@ defineOptions({ name: "EditableCellPopup" });
 const props = withDefaults(
   defineProps<{
     title: string;
+    triggerAriaLabel?: string;
     popupClass?: string;
     canApply?: () => boolean;
     displayValue?: string | number;
@@ -101,8 +108,37 @@ const handleTriggerClick = () => {
   isOpen.value = true;
 };
 
+const menuRef = ref<QMenu>();
+const cardRef = ref<QCard>();
+
+// Help text and validation load after the menu opens and make it taller. Quasar places the menu only when it
+// opens, so re-place it as it grows, or the Apply button can end up below the viewport.
+let resizeObserver: ResizeObserver | undefined;
+const handleMenuShow = () => {
+  emit("opened");
+  const card = cardRef.value?.$el as HTMLElement | undefined;
+  card?.querySelector<HTMLElement>("input:not([disabled]), textarea:not([disabled])")?.focus();
+  if (!card || typeof ResizeObserver === "undefined") return;
+  resizeObserver?.disconnect();
+  resizeObserver = new ResizeObserver(() => menuRef.value?.updatePosition());
+  resizeObserver.observe(card);
+};
+
 const handleMenuHide = () => {
+  resizeObserver?.disconnect();
+  resizeObserver = undefined;
   emit("reset");
+};
+
+onBeforeUnmount(() => resizeObserver?.disconnect());
+
+const preventInputEnter = (event: KeyboardEvent) => {
+  if (event.target instanceof HTMLInputElement) event.preventDefault();
+};
+
+// Applies on keyup: closing returns focus to the cell, and an Enter keyup there would reopen the menu.
+const handleInputEnter = (event: KeyboardEvent) => {
+  if (event.target instanceof HTMLInputElement) handleApplyClick();
 };
 
 const handleApplyClick = () => {
