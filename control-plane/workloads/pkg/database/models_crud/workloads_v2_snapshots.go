@@ -6,6 +6,7 @@
 package models_crud
 
 import (
+	"encoding/json"
 	"time"
 
 	workloadsApi "github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/client/generated"
@@ -13,11 +14,57 @@ import (
 )
 
 const (
-	WorkloadV2SnapshotsTableName      = "workloads_v2_snapshots"
-	WorkloadV2SnapshotsColumnTenantId = "tenant_id"
-	WorkloadV2SnapshotsColumnId       = "id"
-	WorkloadV2SnapshotsColumnType     = "workload_type"
+	WorkloadV2SnapshotsTableName                = "workloads_v2_snapshots"
+	WorkloadV2SnapshotsColumnId                 = "id"
+	WorkloadV2SnapshotsColumnUpdateCount        = "update_count"
+	WorkloadV2SnapshotsColumnSnapshotKind       = "snapshot_kind"
+	WorkloadV2SnapshotsColumnTenantId           = "tenant_id"
+	WorkloadV2SnapshotsColumnClusterId          = "cluster_id"
+	WorkloadV2SnapshotsColumnDepartmentId       = "department_id"
+	WorkloadV2SnapshotsColumnProjectId          = "project_id"
+	WorkloadV2SnapshotsColumnType               = "workload_type"
+	WorkloadV2SnapshotsColumnRequestedName      = "requested_name"
+	WorkloadV2SnapshotsColumnName               = "name"
+	WorkloadV2SnapshotsColumnNamespace          = "namespace"
+	WorkloadV2SnapshotsColumnCreatedAt          = "created_at"
+	WorkloadV2SnapshotsColumnCreatedBy          = "created_by"
+	WorkloadV2SnapshotsColumnUpdatedAt          = "updated_at"
+	WorkloadV2SnapshotsColumnUpdatedBy          = "updated_by"
+	WorkloadV2SnapshotsColumnSpec               = "spec"
+	WorkloadV2SnapshotsColumnMasterSpec         = "master_spec"
+	WorkloadV2SnapshotsColumnMasterSameAsWorker = "master_same_as_worker"
+	WorkloadV2SnapshotsColumnAssetsMapping      = "assets_mapping"
+
+	SnapshotKindSupersetSpec = "superset_spec"
+	SnapshotKindManifest     = "manifest"
 )
+
+type ManifestSnapshot struct {
+	ID           uuid.UUID `gorm:"type:uuid;primaryKey"`
+	UpdateCount  int64     `gorm:"primaryKey;autoIncrement:false"`
+	SnapshotKind string
+	TenantId     uint
+	ClusterId    string
+	DepartmentId string
+	ProjectId    string
+	WorkloadType string
+	Name         string
+	CreatedAt    time.Time `gorm:"autoCreateTime:false"`
+	CreatedBy    string
+	UpdatedAt    time.Time `gorm:"autoUpdateTime:false"`
+	UpdatedBy    string
+	Spec         ManifestSnapshotSpec `gorm:"serializer:json;type:jsonb"`
+}
+
+type ManifestSnapshotSpec struct {
+	RawManifest       json.RawMessage `json:"raw_manifest"`
+	EffectiveManifest json.RawMessage `json:"effective_manifest"`
+	Configuration     json.RawMessage `json:"configuration"`
+}
+
+func (ManifestSnapshot) TableName() string {
+	return WorkloadV2SnapshotsTableName
+}
 
 type WorkloadV2Snapshot struct {
 	SnapshotBase `gorm:"embedded"`
@@ -28,10 +75,12 @@ type WorkloadV2Snapshot struct {
 	MasterSameAsWorker *bool
 
 	AssetsMapping []workloadsApi.AssetsMapping `gorm:"serializer:json; type:jsonb"`
+	SnapshotKind  string                       `gorm:"default:superset_spec"`
 }
 
 type SnapshotBase struct {
-	ID uuid.UUID `gorm:"type:uuid;primaryKey"`
+	ID          uuid.UUID `gorm:"type:uuid;primaryKey"`
+	UpdateCount int64     `gorm:"primaryKey;autoIncrement:false"`
 
 	CreatedAt time.Time
 	CreatedBy string
@@ -63,6 +112,7 @@ type WorkflowSnapshot struct {
 	Spec *workloadsApi.WorkflowSpecSpec `gorm:"serializer:json; type:jsonb"`
 
 	AssetsMapping []workloadsApi.AssetsMapping `gorm:"serializer:json; type:jsonb"`
+	SnapshotKind  string                       `gorm:"default:workflow_spec"`
 }
 
 func (WorkflowSnapshot) TableName() string {

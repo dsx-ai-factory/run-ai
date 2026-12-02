@@ -105,11 +105,12 @@ func createWorkflow(ctx context.Context, params *createWorkloadParams, spec *wor
 			Manifest: manifest,
 		},
 	}
-	if submitErr := sendSubmissionToWorkloadMgr(ctx, params, submission); submitErr != nil {
+	updateCount, submitErr := sendSubmissionToWorkloadMgr(ctx, params, submission)
+	if submitErr != nil {
 		return submitErr
 	}
 
-	persistWorkflowSnapshot(ctx, params, spec, target.namespace)
+	persistWorkflowSnapshot(ctx, params, spec, target.namespace, updateCount)
 
 	return nil
 }
@@ -137,10 +138,11 @@ func buildWorkflowV2Metadata(params *createWorkloadParams, spec *workloadsApi.Wo
 
 // persistWorkflowSnapshot stores the workflow spec for a later get. Workloads-manager has already accepted the
 // workflow at this point, so a failure is logged and does not fail the submission.
-func persistWorkflowSnapshot(ctx context.Context, params *createWorkloadParams, spec *workloadsApi.WorkflowSpecSpec, namespace string) {
+func persistWorkflowSnapshot(ctx context.Context, params *createWorkloadParams, spec *workloadsApi.WorkflowSpecSpec, namespace string, updateCount int64) {
 	snapshot := &models_crud.WorkflowSnapshot{
 		SnapshotBase: models_crud.SnapshotBase{
 			ID:            params.WorkloadId,
+			UpdateCount:   updateCount,
 			CreatedAt:     params.Response.CreatedAt,
 			CreatedBy:     params.Response.CreatedBy,
 			UpdatedAt:     params.Response.CreatedAt,

@@ -172,13 +172,15 @@ var _ = Describe("workflows service validations", func() {
 			Expect(actions[0].ProjectID).To(Equal(randoms.ProjectIdStr))
 		})
 
-		It("persists the workflow spec in a snapshot", func() {
+		It("saves the workflow spec with the manager-assigned update count", func() {
+			managerMock.createResponse.Metadata.SetUpdateCount(130)
 			response, _ := workflowsService.CreateWorkflow(ctx, *createWorkflowRequest("wf-1", randoms.ProjectIdStr, randoms.ClusterId, "", ""))
 			Expect(response.Code).To(Equal(http.StatusAccepted))
 
 			var snapshot models_crud.WorkflowSnapshot
 			Expect(runaidb.DB().Table(models_crud.WorkloadV2SnapshotsTableName).
-				Where(fmt.Sprintf("%s = ?", models_crud.WorkloadV2SnapshotsColumnId), managerWorkloadId).First(&snapshot)).To(Succeed())
+				Where("id = ? AND snapshot_kind = ?", managerWorkloadId, "workflow_spec").First(&snapshot)).To(Succeed())
+			Expect(snapshot.UpdateCount).To(Equal(int64(130)))
 			Expect(snapshot.WorkloadType).To(Equal(Workflow))
 			Expect(snapshot.Name).To(Equal("wf-1"))
 			Expect(snapshot.Namespace).To(Equal(RunaiNsPrefix + "project-1"))
@@ -233,6 +235,27 @@ var _ = Describe("workflows service validations", func() {
 			manifest, marshalErr := json.Marshal(managerMock.createRequest.Manifest)
 			Expect(marshalErr).NotTo(HaveOccurred())
 			Expect(string(manifest)).To(ContainSubstring(`"runai-nodepools":"robotics"`))
+		})
+
+		It("uploads a task's outputs to the workflow's S3 storage", func() {
+			request := createWorkflowRequest("wf-1", randoms.ProjectIdStr, randoms.ClusterId, "", "")
+			request.Spec.Storage = &api.WorkflowStorageProfile{S3: &[]api.WorkflowS3Instance{{
+				Name:            convutils.Ref("data"),
+				Bucket:          convutils.Ref("robotics-data"),
+				AccessKeySecret: convutils.Ref("robotics-s3"),
+			}}}
+			request.Spec.Groups[0].Tasks[0].StorageRef = &[]api.WorkflowS3StorageRef{{
+				Name:   convutils.Ref("data"),
+				Type:   convutils.Ref(api.WORKFLOWSTORAGETYPE_S3),
+				Output: &api.WorkflowS3StorageRefOutput{MountPath: convutils.Ref("/mnt/out")},
+			}}
+
+			response, _ := workflowsService.CreateWorkflow(ctx, *request)
+			Expect(response.Code).To(Equal(http.StatusAccepted))
+
+			manifest, marshalErr := json.Marshal(managerMock.createRequest.Manifest)
+			Expect(marshalErr).NotTo(HaveOccurred())
+			Expect(string(manifest)).To(ContainSubstring(`"key":"{{workflow.namespace}}/{{workflow.name}}/hello/hello/0/"`))
 		})
 
 		It("drops the portion limit of a whole GPU", func() {
