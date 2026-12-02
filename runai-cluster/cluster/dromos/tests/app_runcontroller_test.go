@@ -33,6 +33,7 @@ import (
 )
 
 var _ = Describe("RunController", Serial, Ordered, func() {
+	const updateCountAnnotation = "example.com/update-count"
 	var (
 		managerCtx        context.Context
 		managerCancel     context.CancelFunc
@@ -81,6 +82,7 @@ var _ = Describe("RunController", Serial, Ordered, func() {
 			runControllerDone <- app.RunController(managerCtx,
 				app.WithRestConfig(cfg),
 				app.WithConfig(testConfig),
+				app.WithUpdateCountAnnotation(updateCountAnnotation),
 				app.WithManagerSetup(setup),
 			)
 		}()
@@ -191,7 +193,7 @@ var _ = Describe("RunController", Serial, Ordered, func() {
 				},
 			}
 			runner = &dromosv1alpha1.WorkloadRunner{
-				ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: setupNamespace, Annotations: map[string]string{dromosv1alpha1.AnnotationsBackendWorkloadCounter: "120"}},
+				ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: setupNamespace, Annotations: map[string]string{updateCountAnnotation: "120"}},
 				Spec:       dromosv1alpha1.WorkloadRunnerSpec{Template: marshalRawExtension(deployment)},
 			}
 			Expect(k8sClient.Create(managerCtx, runner)).To(Succeed())
@@ -214,7 +216,7 @@ var _ = Describe("RunController", Serial, Ordered, func() {
 			deployment.Spec.Selector.MatchLabels["app"] = "replacement"
 			deployment.Spec.Template.Labels["app"] = "replacement"
 			runner.Spec.Template = marshalRawExtension(deployment)
-			runner.Annotations[dromosv1alpha1.AnnotationsBackendWorkloadCounter] = "130"
+			runner.Annotations[updateCountAnnotation] = "130"
 			Expect(k8sClient.Patch(managerCtx, runner, client.MergeFrom(previous))).To(Succeed())
 
 			Eventually(func(g Gomega) {
@@ -234,7 +236,7 @@ var _ = Describe("RunController", Serial, Ordered, func() {
 
 		It("accepts a new count when only the counter annotation changes", func() {
 			previous := runner.DeepCopy()
-			runner.Annotations[dromosv1alpha1.AnnotationsBackendWorkloadCounter] = "130"
+			runner.Annotations[updateCountAnnotation] = "130"
 			Expect(k8sClient.Patch(managerCtx, runner, client.MergeFrom(previous))).To(Succeed())
 			Expect(runner.Generation).To(Equal(previous.Generation))
 

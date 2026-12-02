@@ -15,7 +15,32 @@ import (
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/utils/ptr"
+	"sigs.k8s.io/controller-runtime/pkg/event"
 )
+
+var _ = Describe("WorkloadRunner update predicate", func() {
+	DescribeTable("filters runner updates using the configured annotation", func(key string, generation int64, wantReconcile bool, wantCount string) {
+		const annotation = "example.com/update-count"
+		before := &dromosv1alpha1.WorkloadRunner{ObjectMeta: metav1.ObjectMeta{
+			Generation: 1, Annotations: map[string]string{annotation: "120"},
+		}}
+		after := before.DeepCopy()
+		after.Generation = generation
+		after.Annotations[annotation] = "130"
+
+		c := NewWorkloadRunnerController(nil, nil, nil)
+		if key != "" {
+			c.WithUpdateCountAnnotation(key)
+		}
+		Expect(c.runnerUpdated(event.UpdateEvent{ObjectOld: before, ObjectNew: after})).To(Equal(wantReconcile))
+		Expect(c.updateCountValue(after)).To(Equal(wantCount))
+	},
+		Entry("ignores annotation-only updates by default", "", int64(1), false, ""),
+		Entry("reconciles spec changes by default", "", int64(2), true, ""),
+		Entry("reconciles changes to the selected annotation", "example.com/update-count", int64(1), true, "130"),
+		Entry("ignores changes to other annotations", "example.com/another-count", int64(1), false, ""),
+	)
+})
 
 var _ = Describe("Workload update outcome", func() {
 	It("reports a preparation failure when a required plugin step times out before the workload write", func() {

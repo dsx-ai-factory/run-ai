@@ -44,11 +44,12 @@ type WorkloadRunnerController struct {
 	// should be accessed with watchMutex.
 	activeWatches map[schema.GroupVersionKind]bool
 	// watchMutex to protect watch gvk once.
-	watchMutex      sync.Mutex
-	pluginFramework *framework.Framework
-	kartaUtils      *kartautils.Factory
-	templateParser  *templateutils.Parser
-	name            string
+	watchMutex            sync.Mutex
+	pluginFramework       *framework.Framework
+	kartaUtils            *kartautils.Factory
+	templateParser        *templateutils.Parser
+	name                  string
+	updateCountAnnotation string
 }
 
 func NewWorkloadRunnerController(client client.Client, fw *framework.Framework, recorder record.EventRecorder) *WorkloadRunnerController {
@@ -70,20 +71,34 @@ func (c *WorkloadRunnerController) WithName(name string) *WorkloadRunnerControll
 	return c
 }
 
+// WithUpdateCountAnnotation selects the runner annotation to watch and report in status.updateResult.
+func (c *WorkloadRunnerController) WithUpdateCountAnnotation(key string) *WorkloadRunnerController {
+	c.updateCountAnnotation = key
+	return c
+}
+
+func (c *WorkloadRunnerController) updateCountValue(obj client.Object) string {
+	if c.updateCountAnnotation == "" {
+		return ""
+	}
+	return obj.GetAnnotations()[c.updateCountAnnotation]
+}
+
+func (c *WorkloadRunnerController) runnerUpdated(e event.UpdateEvent) bool {
+	if e.ObjectOld == nil || e.ObjectNew == nil {
+		return false
+	}
+	return e.ObjectOld.GetGeneration() != e.ObjectNew.GetGeneration() ||
+		c.updateCountValue(e.ObjectOld) != c.updateCountValue(e.ObjectNew)
+}
+
 func (c *WorkloadRunnerController) SetupWithManager(ctx context.Context, mgr ctrl.Manager) error {
 	c.manager = mgr
 
 	builder := ctrl.NewControllerManagedBy(mgr).
 		Named(c.name).
 		For(&dromosv1alpha1.WorkloadRunner{}, ctrlbuilder.WithPredicates(
-			predicate.Funcs{UpdateFunc: func(e event.UpdateEvent) bool {
-				if e.ObjectOld == nil || e.ObjectNew == nil {
-					return false
-				}
-				const counter = dromosv1alpha1.AnnotationsBackendWorkloadCounter
-				return e.ObjectOld.GetGeneration() != e.ObjectNew.GetGeneration() ||
-					e.ObjectOld.GetAnnotations()[counter] != e.ObjectNew.GetAnnotations()[counter]
-			}},
+			predicate.Funcs{UpdateFunc: c.runnerUpdated},
 			dromospredicates.ManagedByPredicate(""),
 		)).
 		Watches(&kartav1alpha1.Karta{},
@@ -125,7 +140,7 @@ func (c *WorkloadRunnerController) Reconcile(ctx context.Context, req ctrl.Reque
 
 	state := reconsilestate.New()
 
-	count, countErr := strconv.ParseInt(runner.Annotations[dromosv1alpha1.AnnotationsBackendWorkloadCounter], 10, 64)
+	count, countErr := strconv.ParseInt(c.updateCountValue(&runner), 10, 64)
 	trackingUpdate := countErr == nil && count > 0
 	stage, specResult := c.reconcileSpec(ctx, &runner, state)
 	if trackingUpdate {

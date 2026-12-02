@@ -92,6 +92,7 @@ var _ = Describe("WorkloadRunnerController", Serial, Ordered, func() {
 		)
 		fw := framework.NewFramework(registry, nil)
 		workloadCtrl := controller.NewWorkloadRunnerController(k8sManager.GetClient(), fw, k8sManager.GetEventRecorderFor("workloadrunner-controller-test")).WithName("workloadrunner-controller-test")
+		workloadCtrl.WithUpdateCountAnnotation(clusterconstants.AnnotationsBackendWorkloadCounter)
 		err = workloadCtrl.SetupWithManager(managerCtx, k8sManager)
 		Expect(err).NotTo(HaveOccurred())
 		setupWebhooks(fw, k8sClient, managerCtx, k8sManager)

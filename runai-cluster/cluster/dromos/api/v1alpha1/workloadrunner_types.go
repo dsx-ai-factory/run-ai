@@ -15,11 +15,7 @@ import (
 	gatewayv1 "sigs.k8s.io/gateway-api/apis/v1"
 )
 
-const (
-	WorkloadRunnerKind = "WorkloadRunner"
-	// AnnotationsBackendWorkloadCounter identifies the configuration delivered by the agent.
-	AnnotationsBackendWorkloadCounter = "run.ai/workload-update-counter"
-)
+const WorkloadRunnerKind = "WorkloadRunner"
 
 // WorkloadRunnerSpec defines the desired state of WorkloadRunner
 type WorkloadRunnerSpec struct {
@@ -297,7 +293,7 @@ type WorkloadRunnerStatus struct {
 
 // WorkloadRunnerUpdateResult describes the controller's attempt to apply a workload configuration.
 type WorkloadRunnerUpdateResult struct {
-	// UpdateCount is the value of run.ai/workload-update-counter for this attempt.
+	// UpdateCount is the positive, increasing count supplied for this WorkloadRunner update.
 	UpdateCount int64 `json:"updateCount"`
 	// State indicates whether the write of the main workload resource was accepted,
 	// the attempt failed, or the outcome is still pending.

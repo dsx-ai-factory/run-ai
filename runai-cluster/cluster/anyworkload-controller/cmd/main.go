@@ -26,6 +26,7 @@ import (
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/anyworkload-controller/plugins/personalcreds"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/anyworkload-controller/plugins/restartrules"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/anyworkload-controller/plugins/snapshots"
+	clusterconstants "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants"
 	scheme_init "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/scheme-init"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/dromos/pkg/app"
 	dromosconfig "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/dromos/pkg/config"
@@ -55,6 +56,7 @@ func run() error {
 
 	options := []app.Option{
 		app.WithScheme(scheme_init.Scheme()),
+		app.WithUpdateCountAnnotation(clusterconstants.AnnotationsBackendWorkloadCounter),
 		app.WithConfig(rcpconfig.Get[*dromosconfig.DromosConfig]()),
 		app.WithPlugins(networkingIntegration.Build, personalcreds.New, storage.New, nodeaffinity.New, mnnvl.NewBuilder(
 			mnnvl.WithPodAffinityProvider(mnnvlconv.ProvidePodAffinity),

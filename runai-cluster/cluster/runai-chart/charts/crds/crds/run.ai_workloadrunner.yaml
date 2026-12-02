@@ -6417,8 +6417,8 @@ spec:
                     format: int64
                     type: integer
                   updateCount:
-                    description: UpdateCount is the value of run.ai/workload-update-counter
-                      for this attempt.
+                    description: UpdateCount is the positive, increasing count supplied
+                      for this WorkloadRunner update.
                     format: int64
                     type: integer
                 required:
