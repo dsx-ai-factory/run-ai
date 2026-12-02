@@ -60,28 +60,31 @@ var _ = Describe("Controller certificates", func() {
 			}
 		}
 
-		_, err := signCertificates(context.Background(), client, signer)
+		_, err := signCertificates(context.Background(), client, signer, true)
 		Expect(err).NotTo(HaveOccurred())
 		Expect(signer.calls).To(HaveLen(6))
 	})
 
-	It("does not replace a certificate that is still valid", func() {
+	It("mints a new certificate on restart when the stored one is still valid", func() {
 		certPEM, keyPEM := mustServingMaterial(365 * 24 * time.Hour)
-		client := fake.NewSimpleClientset(&corev1.Secret{
-			ObjectMeta: metav1.ObjectMeta{Name: admissionControllerSecretName, Namespace: namespace},
-			Data:       map[string][]byte{"tls.crt": certPEM, "tls.key": keyPEM},
-		})
+		client := fake.NewSimpleClientset(
+			&corev1.Secret{
+				ObjectMeta: metav1.ObjectMeta{Name: admissionControllerSecretName, Namespace: namespace},
+				Data:       map[string][]byte{"tls.crt": certPEM, "tls.key": keyPEM},
+			},
+			servingDeployment(admissionControllerDeploymentName, certSum(certPEM), true),
+		)
 		signer := &recordingSigner{}
 
-		certs, err := signCertificates(context.Background(), client, signer)
+		certs, err := signCertificates(context.Background(), client, signer, true)
 		Expect(err).NotTo(HaveOccurred())
-		Expect(signer.calls).NotTo(ContainElement(signerCall{
-			serviceName: admissionControllerServiceName,
-			secretName:  admissionControllerSecretName,
-			namespace:   namespace,
-		}))
-		Expect(signer.calls).To(HaveLen(5))
-		Expect(certs.AdmissionControllerCertificateDetails.CaBundle).To(Equal(certPEM))
+		Expect(signer.calls).To(ContainElement(admissionSignerCall()))
+		Expect(string(certs.AdmissionControllerCertificateDetails.CaBundle)).To(ContainSubstring(string(certPEM)))
+		Expect(string(certs.AdmissionControllerCertificateDetails.CaBundle)).To(ContainSubstring("ca-bundle"))
+		secret, err := client.CoreV1().Secrets(namespace).Get(
+			context.Background(), admissionControllerSecretName, metav1.GetOptions{})
+		Expect(err).NotTo(HaveOccurred())
+		Expect(secret.Data[previousServingCertKey]).To(Equal(certPEM))
 	})
 
 	It("replaces a certificate that expires inside the renewal window", func() {
@@ -92,7 +95,7 @@ var _ = Describe("Controller certificates", func() {
 		})
 		signer := &recordingSigner{}
 
-		_, err := signCertificates(context.Background(), client, signer)
+		_, err := signCertificates(context.Background(), client, signer, true)
 		Expect(err).NotTo(HaveOccurred())
 		Expect(signer.calls).To(ContainElement(signerCall{
 			serviceName: admissionControllerServiceName,
@@ -142,7 +145,7 @@ var _ = Describe("Controller certificates", func() {
 		})
 		signer := &recordingSigner{}
 
-		_, err := signCertificates(context.Background(), client, signer)
+		_, err := signCertificates(context.Background(), client, signer, true)
 		Expect(err).NotTo(HaveOccurred())
 		for _, action := range client.Actions() {
 			Expect(action.GetResource().Resource).NotTo(Equal("pods"))
@@ -195,7 +198,7 @@ var _ = Describe("Controller certificates", func() {
 		})
 		signer := &recordingSigner{}
 
-		_, err := signCertificates(context.Background(), client, signer)
+		_, err := signCertificates(context.Background(), client, signer, true)
 		Expect(err).NotTo(HaveOccurred())
 		Expect(signer.calls).To(ContainElement(admissionSignerCall()))
 	})
@@ -209,21 +212,24 @@ var _ = Describe("Controller certificates", func() {
 		})
 		signer := &recordingSigner{}
 
-		_, err := signCertificates(context.Background(), client, signer)
+		_, err := signCertificates(context.Background(), client, signer, true)
 		Expect(err).NotTo(HaveOccurred())
 		Expect(signer.calls).To(ContainElement(admissionSignerCall()))
 	})
 
-	It("reuses a certificate whose DNS name matches when the common name does not", func() {
+	It("keeps a certificate whose DNS name matches while its rollout is unfinished", func() {
 		want := admissionControllerServiceName + "." + namespace + ".svc"
 		certPEM, keyPEM := mustMaterial("other.example", []string{want}, 365*24*time.Hour)
-		client := fake.NewSimpleClientset(&corev1.Secret{
-			ObjectMeta: metav1.ObjectMeta{Name: admissionControllerSecretName, Namespace: namespace},
-			Data:       map[string][]byte{"tls.crt": certPEM, "tls.key": keyPEM},
-		})
+		client := fake.NewSimpleClientset(
+			&corev1.Secret{
+				ObjectMeta: metav1.ObjectMeta{Name: admissionControllerSecretName, Namespace: namespace},
+				Data:       map[string][]byte{"tls.crt": certPEM, "tls.key": keyPEM},
+			},
+			servingDeployment(admissionControllerDeploymentName, "", false),
+		)
 		signer := &recordingSigner{}
 
-		certs, err := signCertificates(context.Background(), client, signer)
+		certs, err := signCertificates(context.Background(), client, signer, true)
 		Expect(err).NotTo(HaveOccurred())
 		Expect(signer.calls).NotTo(ContainElement(admissionSignerCall()))
 		Expect(certs.AdmissionControllerCertificateDetails.CaBundle).To(Equal(certPEM))
@@ -244,7 +250,7 @@ var _ = Describe("Controller certificates", func() {
 		)
 		signer := &recordingSigner{}
 
-		certs, err := signCertificates(context.Background(), client, signer)
+		certs, err := signCertificates(context.Background(), client, signer, true)
 		Expect(err).NotTo(HaveOccurred())
 		Expect(signer.calls).To(ContainElement(admissionSignerCall()))
 		Expect(string(certs.AdmissionControllerCertificateDetails.CaBundle)).To(ContainSubstring(string(certPEM)))
@@ -271,7 +277,7 @@ var _ = Describe("Controller certificates", func() {
 		)
 		signer := &recordingSigner{}
 
-		certs, err := signCertificates(context.Background(), client, signer)
+		certs, err := signCertificates(context.Background(), client, signer, true)
 		Expect(err).NotTo(HaveOccurred())
 		Expect(signer.calls).NotTo(ContainElement(admissionSignerCall()))
 		bundle := string(certs.AdmissionControllerCertificateDetails.CaBundle)
@@ -295,8 +301,9 @@ var _ = Describe("Controller certificates", func() {
 		)
 		signer := &recordingSigner{}
 
-		certs, err := signCertificates(context.Background(), client, signer)
+		certs, err := signCertificates(context.Background(), client, signer, false)
 		Expect(err).NotTo(HaveOccurred())
+		Expect(signer.calls).NotTo(ContainElement(admissionSignerCall()))
 		Expect(certs.AdmissionControllerCertificateDetails.CaBundle).To(Equal(currentPEM))
 		secret, err := client.CoreV1().Secrets(namespace).Get(
 			context.Background(), admissionControllerSecretName, metav1.GetOptions{})

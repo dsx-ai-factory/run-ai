@@ -116,7 +116,9 @@ func rotateCertificates(
 	ctx context.Context, client kubernetes.Interface, certSigner certificates.CASigner,
 	webhooksPath, deployVersion string, settleTimeout time.Duration,
 ) error {
-	webhookCertificates, err := signCertificates(ctx, client, certSigner)
+	// mint is true for this run, including a process restart. The republish
+	// below is the same run and must not sign a second certificate.
+	webhookCertificates, err := signCertificates(ctx, client, certSigner, true)
 	if err != nil {
 		return err
 	}
@@ -134,19 +136,21 @@ func rotateCertificates(
 	if err != nil || !changed || contextDone(ctx) {
 		return err
 	}
-	webhookCertificates, err = signCertificates(ctx, client, certSigner)
+	webhookCertificates, err = signCertificates(ctx, client, certSigner, false)
 	if err != nil {
 		return err
 	}
 	return webhooks.ApplyWebhooks(ctx, client, webhooksPath, deployVersion, webhookCertificates)
 }
 
-func signCertificates(ctx context.Context, client kubernetes.Interface, certSigner certificates.CASigner) (
+func signCertificates(
+	ctx context.Context, client kubernetes.Interface, certSigner certificates.CASigner, mint bool,
+) (
 	*webhooks.WebhookCertificates, error,
 ) {
 	webhookCertificates := &webhooks.WebhookCertificates{}
 	for _, svc := range servingServices() {
-		details, err := ensureServingCert(ctx, client, certSigner, svc)
+		details, err := ensureServingCert(ctx, client, certSigner, svc, mint)
 		if err != nil {
 			log.Printf("Failed to prepare certificate for %s: %v", svc.service, err)
 			return webhookCertificates, err
@@ -174,7 +178,7 @@ func assignServingCert(dst *webhooks.WebhookCertificates, serviceName string, de
 }
 
 func ensureServingCert(
-	ctx context.Context, client kubernetes.Interface, certSigner certificates.CASigner, svc servingService,
+	ctx context.Context, client kubernetes.Interface, certSigner certificates.CASigner, svc servingService, mint bool,
 ) (*certificates.CertificateDetails, error) {
 	secret, secretErr := client.CoreV1().Secrets(namespace).Get(ctx, svc.secret, metav1.GetOptions{})
 	if secretErr != nil && !k8serr.IsNotFound(secretErr) {
@@ -195,8 +199,12 @@ func ensureServingCert(
 		key = secret.Data[corev1.TLSPrivateKeyKey]
 		previous = secret.Data[previousServingCertKey]
 	}
-	if secretErr == nil && servingCertReusable(current, key, svc.service, namespace, time.Now()) {
-		if servingRolloutComplete(deploy, certSum(current)) {
+	reusable := secretErr == nil && servingCertReusable(current, key, svc.service, namespace, time.Now())
+	rolled := servingRolloutComplete(deploy, certSum(current))
+	// Restart mints a new leaf once the last one is already running.
+	// A restart during that rollout keeps the leaf already being rolled.
+	if reusable && (!mint || !rolled) {
+		if rolled {
 			if err := deletePreviousServingCert(ctx, client, secret); err != nil {
 				return nil, err
 			}
@@ -464,9 +472,10 @@ func patchSecretData(ctx context.Context, client kubernetes.Interface, name, op,
 	return err
 }
 
-// servingCertReusable reports whether the stored certificate can keep serving.
-// The same bytes are the webhook CA bundle, so replacing a current certificate
-// makes Fail-closed admission reject requests until the servers roll.
+// servingCertReusable reports whether the stored certificate can keep serving
+// while its deployment rolls. The next init-ca run still mints a replacement
+// after that rollout finishes. The same bytes are the webhook CA bundle, so
+// the replaced leaf stays published until the new pods are up.
 // The private key has to match, and the leaf has to verify as
 // service.namespace.svc. A matching Common Name is not enough when a DNS
 // SAN names a different host.
