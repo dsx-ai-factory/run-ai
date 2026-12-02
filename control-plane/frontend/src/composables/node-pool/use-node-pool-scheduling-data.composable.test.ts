@@ -44,8 +44,10 @@ import {
   loadSchedulingTotals,
   loadSchedulingDepartmentPage,
   loadSchedulingResources,
+  schedulingSnapshotTotals,
 } from "@/composables/node-pool/node-pool-scheduling-data.util";
-import { DEPARTMENT_PAGE_SIZE } from "@/models/node-pool-scheduling.model";
+import { DEPARTMENT_PAGE_SIZE, ENodePoolResourcesGroupBy } from "@/models/node-pool-scheduling.model";
+import type { DepartmentSumResponse } from "@/swagger-models/org-unit-service-client";
 import { useNodePoolSchedulingData } from "@/composables/node-pool/use-node-pool-scheduling-data.composable";
 import { permissionService } from "@/services/authorization/permission.service/permission.service";
 import { Action, ResourceType } from "@/swagger-models/authorization-client/index";
@@ -84,14 +86,20 @@ describe("scoped scheduling reads", () => {
         next: (offset ?? 0) + (limit ?? 50) < rows.length ? (offset ?? 0) + (limit ?? 50) : undefined,
       }),
     );
-    vi.mocked(orgUnitService.countDepartmentNodePoolResources).mockImplementation(async (filters) =>
-      filters?.includes("rank==High") ? rows.length : 0,
-    );
-    vi.mocked(orgUnitService.sumDepartmentNodePoolResources).mockResolvedValue({ weightsSum: 316, deservedSum: 0 });
+    vi.mocked(orgUnitService.sumDepartmentNodePoolResources).mockResolvedValue({
+      weightsSum: 316,
+      deservedSum: 0,
+      ranks: [{ rank: "High", count: rows.length, weightsSum: 316, deservedSum: 0 }],
+    });
+    vi.mocked(orgUnitService.countDepartmentNodePoolResources).mockClear();
+    vi.mocked(orgUnitService.sumDepartmentNodePoolResources).mockClear();
     const data = useNodePoolSchedulingData(ref("p"));
     await flushPromises();
     expect(data.baselineRows.value).toHaveLength(DEPARTMENT_PAGE_SIZE);
     expect(data.rankCounts.value.High).toBe(158);
+    expect(data.rankCounts.value.Low).toBe(0);
+    expect(orgUnitService.sumDepartmentNodePoolResources).toHaveBeenCalledTimes(1);
+    expect(orgUnitService.countDepartmentNodePoolResources).not.toHaveBeenCalled();
     expect(data.aggregates.value.High.rawWeightsSum).toBe(316);
     expect(orgUnitService.getDepartmentNodePoolResources).toHaveBeenCalledTimes(1);
     await Promise.all([data.departmentPages.value.loadNext(), data.departmentPages.value.loadNext()]);
@@ -137,10 +145,14 @@ describe("scoped scheduling reads", () => {
         };
       },
     );
-    vi.mocked(orgUnitService.countDepartmentNodePoolResources).mockImplementation(async (filters) =>
-      filters?.some((filter) => filter === "rank==High" || filter === "rank==Low") ? 80 : 0,
-    );
-    vi.mocked(orgUnitService.sumDepartmentNodePoolResources).mockResolvedValue({ weightsSum: 80, deservedSum: 80 });
+    vi.mocked(orgUnitService.sumDepartmentNodePoolResources).mockResolvedValue({
+      weightsSum: 160,
+      deservedSum: 160,
+      ranks: [
+        { rank: "High", count: 80, weightsSum: 80, deservedSum: 80 },
+        { rank: "Low", count: 80, weightsSum: 80, deservedSum: 80 },
+      ],
+    });
     const pageCalls = () => vi.mocked(orgUnitService.getDepartmentNodePoolResources).mock.calls.length - callsBefore;
     const callsBefore = vi.mocked(orgUnitService.getDepartmentNodePoolResources).mock.calls.length;
     const data = useNodePoolSchedulingData(ref("p"));
@@ -186,10 +198,11 @@ describe("scoped scheduling reads", () => {
         next: offset + limit < rows.length ? offset + limit : undefined,
       }),
     );
-    vi.mocked(orgUnitService.countDepartmentNodePoolResources).mockImplementation(async (filters) =>
-      filters?.includes("rank==Medium") ? rows.length : 0,
-    );
-    vi.mocked(orgUnitService.sumDepartmentNodePoolResources).mockResolvedValue({ weightsSum: 120, deservedSum: 120 });
+    vi.mocked(orgUnitService.sumDepartmentNodePoolResources).mockResolvedValue({
+      weightsSum: 120,
+      deservedSum: 120,
+      ranks: [{ rank: "Medium", count: rows.length, weightsSum: 120, deservedSum: 120 }],
+    });
     const data = useNodePoolSchedulingData(ref("p"));
     await flushPromises();
     expect(data.baselineRows.value).toHaveLength(50);
@@ -293,7 +306,11 @@ describe("scoped scheduling reads", () => {
     vi.mocked(orgUnitService.getDepartmentNodePoolResources).mockResolvedValue({ nodePoolResources: [] });
     vi.mocked(orgUnitService.sumDepartmentNodePoolResources).mockResolvedValue({ weightsSum: 10, deservedSum: 3 });
     expect(await loadSchedulingTotals({ poolId: "p", clusterId: "c" })).toEqual({ weightsSum: 10, deservedSum: 3 });
-    expect(vi.mocked(orgUnitService.sumDepartmentNodePoolResources).mock.calls.at(-1)).toEqual(["p", ["clusterId==c"]]);
+    expect(vi.mocked(orgUnitService.sumDepartmentNodePoolResources).mock.calls.at(-1)).toEqual([
+      "p",
+      ["clusterId==c"],
+      ENodePoolResourcesGroupBy.Rank,
+    ]);
   });
   it("uses zero capacity for confirmed Empty pools without metrics", async () => {
     vi.mocked(clusterService.getNodepoolMetrics).mockClear();
@@ -373,21 +390,11 @@ describe("scoped scheduling reads", () => {
     expect((await loadSchedulingResources({ clusterId: "c", name: "pool" })).gpus).toBe(0);
   });
   it("keeps totals when search changes during initial aggregate loading", async () => {
-    let release!: (value: { weightsSum: number; deservedSum: number }) => void;
+    let release!: (value: DepartmentSumResponse) => void;
     vi.mocked(clusterService.getNodepool).mockResolvedValue({ id: "p", clusterId: "c", name: "pool" } as never);
     vi.mocked(clusterService.getNodepoolMetrics).mockResolvedValue({ measurements: [] });
     vi.mocked(orgUnitService.getDepartmentNodePoolResources).mockResolvedValue({ nodePoolResources: [], next: 50 });
-    vi.mocked(orgUnitService.countDepartmentNodePoolResources).mockImplementation(async (filters) =>
-      filters?.includes("rank==High") ? 1 : 0,
-    );
-    vi.mocked(orgUnitService.sumDepartmentNodePoolResources).mockImplementation(
-      () =>
-        new Promise((resolve) => {
-          release = resolve;
-        }),
-    );
-    // All rank reads share a deferred promise so the full load remains pending.
-    const waiting = new Promise<{ weightsSum: number; deservedSum: number }>((resolve) => {
+    const waiting = new Promise<DepartmentSumResponse>((resolve) => {
       release = resolve;
     });
     vi.mocked(orgUnitService.sumDepartmentNodePoolResources).mockReturnValue(waiting);
@@ -395,7 +402,7 @@ describe("scoped scheduling reads", () => {
     await flushPromises();
     data.search.value = "changed";
     await flushPromises();
-    release({ weightsSum: 10, deservedSum: 3 });
+    release({ weightsSum: 10, deservedSum: 3, ranks: [{ rank: "High", count: 1, weightsSum: 10, deservedSum: 3 }] });
     await flushPromises();
     expect(data.aggregates.value.all?.weightsSum).toBe(10);
   });
@@ -475,10 +482,11 @@ describe("scoped scheduling reads", () => {
   it("preserves restricted read visibility and individual department edit scope", async () => {
     vi.mocked(clusterService.getNodepool).mockResolvedValue({ id: "p", clusterId: "c", name: "pool" } as never);
     vi.mocked(clusterService.getNodepoolMetrics).mockResolvedValue({ measurements: [] });
-    vi.mocked(orgUnitService.sumDepartmentNodePoolResources).mockResolvedValue({ weightsSum: 9, deservedSum: 27 });
-    vi.mocked(orgUnitService.countDepartmentNodePoolResources).mockImplementation(async (filters) =>
-      filters?.includes("rank==High") ? 1 : 0,
-    );
+    vi.mocked(orgUnitService.sumDepartmentNodePoolResources).mockResolvedValue({
+      weightsSum: 9,
+      deservedSum: 27,
+      ranks: [{ rank: "High", count: 1, weightsSum: 9, deservedSum: 27 }],
+    });
     const row = {
       id: "resource",
       orgUnitId: "visible",
@@ -503,11 +511,9 @@ describe("scoped scheduling reads", () => {
     expect(data.baselineRows.value.map((value) => value.orgUnitId)).toEqual(["visible"]);
     expect(data.totalsComplete.value).toBe(false);
     expect(data.aggregates.value.all).toMatchObject({ weightsSum: 9, deservedSum: 27 });
-    expect(
-      vi
-        .mocked(orgUnitService.sumDepartmentNodePoolResources)
-        .mock.calls.map(([, filters]) => filters?.find((value) => value.startsWith("rank=="))),
-    ).toEqual(["rank==High"]);
+    expect(vi.mocked(orgUnitService.sumDepartmentNodePoolResources).mock.calls).toEqual([
+      ["p", ["clusterId==c"], ENodePoolResourcesGroupBy.Rank],
+    ]);
     expect(data.canEditDepartment("visible")).toBe(true);
     expect(data.canEditDepartment("hidden")).toBe(false);
     expect(data.canResetResources.value).toBe(false);
@@ -584,6 +590,27 @@ describe("scoped scheduling reads", () => {
     expect(data.baselineRows.value).toEqual([]);
     expect(data.resources.value?.gpus).toBeUndefined();
     expect(data.loadError.value).toBe("");
+  });
+});
+
+describe("scheduling snapshot totals", () => {
+  const row = (orgUnitId: string, overQuotaWeight: number | null, deserved: number) => ({
+    id: orgUnitId,
+    orgUnitId,
+    orgUnitName: orgUnitId,
+    clusterId: "c",
+    nodePoolId: "p",
+    nodePoolName: "pool",
+    rank: "High",
+    resources: { gpu: { overQuotaWeight, deserved } },
+  });
+  it("counts adjustable weights the way the sum endpoint does", () => {
+    const rows = [row("unset", null, 3), row("negative", -1, -1), row("set", 2, 0)];
+    expect(schedulingSnapshotTotals(rows, true).High).toMatchObject({ rawWeightsSum: 3, deservedSum: -1 });
+  });
+  it("counts quota-based weights without adjustable weights", () => {
+    const rows = [row("zero", 0, 0), row("unlimited", -1, -1), row("five", 5, 5)];
+    expect(schedulingSnapshotTotals(rows, false).High).toMatchObject({ automaticWeightsSum: 5.01, deservedSum: -1 });
   });
 });
 

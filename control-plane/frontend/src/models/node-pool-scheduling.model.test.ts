@@ -11,6 +11,8 @@ import {
   validateDepartmentValues,
   isDepartmentLimitBelowQuota,
   schedulingTotalsWithEdits,
+  adjustableSchedulerWeight,
+  automaticWeightFromQuota,
 } from "@/models/node-pool-scheduling.model";
 describe("department scheduling validation", () => {
   it("recommends the maximum known project quota and non-preemptible usage floor", () => {
@@ -110,6 +112,27 @@ describe("primitive scheduling values without project context", () => {
   });
   it.each([NaN, Infinity, -1, 21, 1.5])("rejects an invalid weight %s consistently", (weight) => {
     expect(validateDepartmentValues({ id: "a", weight })).toEqual(["Weight must be a whole number from 0 to 20."]);
+  });
+});
+
+describe("scheduler weights", () => {
+  it.each([
+    { quota: undefined, weight: 1 },
+    { quota: 0, weight: 0.01 },
+    { quota: 4, weight: 4 },
+    { quota: -1, weight: 0 },
+    { quota: -5, weight: 0 },
+  ])("weights a quota of $quota as $weight", ({ quota, weight }) => {
+    expect(automaticWeightFromQuota(quota)).toBe(weight);
+  });
+  it.each([
+    { stored: null, weight: 1 },
+    { stored: undefined, weight: 1 },
+    { stored: 0, weight: 0 },
+    { stored: 2.5, weight: 2.5 },
+    { stored: -1, weight: 0 },
+  ])("counts a stored adjustable weight of $stored as $weight", ({ stored, weight }) => {
+    expect(adjustableSchedulerWeight(stored)).toBe(weight);
   });
 });
 

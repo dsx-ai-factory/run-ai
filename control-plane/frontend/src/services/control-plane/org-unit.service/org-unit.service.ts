@@ -51,6 +51,7 @@ import { orgUnitUtil } from "@/utils/org-unit.util";
 import { orgTreeService } from "../rbac/org-tree.service/org-tree.service";
 import type { PermittedScopes } from "@/swagger-models/authorization-client";
 import type { OrgUnit } from "@/swagger-models/org-unit-service-client";
+import type { ENodePoolResourcesGroupBy } from "@/models/node-pool-scheduling.model";
 
 export const orgUnitService = {
   getProjects,
@@ -671,9 +672,17 @@ async function batchPatchProjectNodePoolResources(
   }
 }
 
-async function sumDepartmentNodePoolResources(nodepoolId: string, filterBy?: Array<string>) {
+async function sumDepartmentNodePoolResources(
+  nodepoolId: string,
+  filterBy?: Array<string>,
+  groupBy?: ENodePoolResourcesGroupBy,
+) {
   try {
-    const response = await orgUnitServiceApi.departmentsApi.sumDepartmentNodePoolResources(nodepoolId, filterBy);
+    const response = await orgUnitServiceApi.departmentsApi.sumDepartmentNodePoolResources(
+      nodepoolId,
+      filterBy,
+      groupBy,
+    );
     return response.data;
   } catch (err: unknown) {
     throw httpService.handleHttpError(err);

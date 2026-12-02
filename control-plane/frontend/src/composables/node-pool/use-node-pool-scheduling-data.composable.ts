@@ -17,7 +17,6 @@ import { orgUnitSettingsService } from "@/services/control-plane/org-unit-settin
 import { Action, ResourceType } from "@/swagger-models/authorization-client/index";
 import type { Nodepool } from "@/swagger-models/cluster-service-client/index";
 import type { DepartmentNodePoolResources } from "@/swagger-models/org-unit-service-client/index";
-import { orgUnitService } from "@/services/control-plane/org-unit.service/org-unit.service";
 import { ENTITY_PRIORITY_SELECT_OPTIONS } from "@/models/org-unit.model";
 import { useNodePoolWizardData } from "./use-node-pool-wizard-data.composable";
 import { isDepartmentInScopes } from "@/composables/org-unit/use-department-edit-access.composable";
@@ -27,7 +26,6 @@ import {
   loadSchedulingDepartmentPage,
   schedulingSnapshotTotals,
   loadSchedulingTotals,
-  schedulingFilters,
 } from "@/composables/node-pool/node-pool-scheduling-data.util";
 import { extractErrorMessages } from "@/utils/error-alert.util/index";
 
@@ -257,26 +255,25 @@ export function useNodePoolSchedulingData(
       const snapshotTotals = rowsComplete ? schedulingSnapshotTotals(rows, rawWeightsAvailable) : undefined;
       const visibleCounts: Record<string, number> = {};
       for (const row of rows) visibleCounts[row.rank] = (visibleCounts[row.rank] ?? 0) + 1;
-      // barak:todo use the sum endpoint's groupBy=rank (#6386) once it's merged: one request instead of a count and a sum per rank.
-      const perRank = await Promise.all(
-        ranks.map(async (rank) => {
-          if (snapshotTotals) {
-            const totals = snapshotTotals[rank];
-            return {
-              count: visibleCounts[rank] ?? 0,
-              totals: {
-                deservedSum: totals?.deservedSum ?? 0,
-                weightsSum: (rawWeightsAvailable ? totals?.rawWeightsSum : totals?.automaticWeightsSum) ?? 0,
-              },
-            };
-          }
-          const rankScope = { ...scope, rank };
-          const count = await orgUnitService.countDepartmentNodePoolResources(schedulingFilters(rankScope));
-          const totals = count ? await loadSchedulingTotals(rankScope) : { weightsSum: 0, deservedSum: 0 };
-          return { count, totals };
-        }),
-      );
+      const serverRanks = snapshotTotals ? undefined : (await loadSchedulingTotals(scope)).ranks;
       if (scopeVersion !== current) return;
+      const perRank = ranks.map((rank) => {
+        if (snapshotTotals) {
+          const totals = snapshotTotals[rank];
+          return {
+            count: visibleCounts[rank] ?? 0,
+            totals: {
+              deservedSum: totals?.deservedSum ?? 0,
+              weightsSum: (rawWeightsAvailable ? totals?.rawWeightsSum : totals?.automaticWeightsSum) ?? 0,
+            },
+          };
+        }
+        const sums = serverRanks?.find((entry) => entry.rank === rank);
+        return {
+          count: sums?.count ?? 0,
+          totals: { weightsSum: sums?.weightsSum ?? 0, deservedSum: sums?.deservedSum ?? 0 },
+        };
+      });
       // Every department has one of these ranks, so their sums make up the pool's total.
       const total = perRank.reduce(
         (sum, { totals }) => ({

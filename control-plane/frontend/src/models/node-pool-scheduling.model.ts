@@ -13,9 +13,17 @@ export function weightFromGuaranteedQuota(quota: number): number {
   return quota === 0 ? 0.01 : quota;
 }
 
+// The weight the cluster agent sends for a department whose adjustable weight isn't set.
+export const UNSET_ADJUSTABLE_WEIGHT = 1;
+
 export function automaticWeightFromQuota(quota: number | undefined): number {
-  if (quota == null) return 1;
-  return quota === -1 ? 0 : weightFromGuaranteedQuota(quota);
+  if (quota == null) return UNSET_ADJUSTABLE_WEIGHT;
+  return quota < 0 ? 0 : weightFromGuaranteedQuota(quota);
+}
+
+// Matches the org-unit sums, so a rank's rows add up to the server's total.
+export function adjustableSchedulerWeight(weight: number | null | undefined): number {
+  return weight == null ? UNSET_ADJUSTABLE_WEIGHT : Math.max(0, weight);
 }
 
 export interface IDepartmentSchedulingEdit {
@@ -230,4 +238,7 @@ export interface ISchedulingScope {
   poolId: string;
   clusterId: string;
   rank?: string;
+}
+export enum ENodePoolResourcesGroupBy {
+  Rank = "rank",
 }

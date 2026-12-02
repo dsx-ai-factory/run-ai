@@ -35,8 +35,8 @@ export function completePeerSchedulingTotals(
     for (const key of new Set(["all", row.rank ?? ""])) {
       const total = totals[key] ?? (totals[key] = emptyTotal());
       if (row.id === excludeId) continue;
-      const weight = row.weight;
-      if (weight == null || !Number.isFinite(weight) || weight < 0) total.rawWeightsSum = undefined;
+      const weight = row.weight == null ? undefined : Math.max(0, row.weight);
+      if (weight == null || !Number.isFinite(weight)) total.rawWeightsSum = undefined;
       else if (total.rawWeightsSum !== undefined) total.rawWeightsSum += weight;
       const quota = row.quota;
       total.automaticWeightsSum += automaticWeightFromQuota(quota);

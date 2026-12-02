@@ -1285,6 +1285,47 @@ describe("scheduling department table", () => {
       vi.unstubAllGlobals();
     },
   );
+  it("weighs an unset adjustable weight as 1 and a negative one as 0, as the server sums them", () => {
+    const peers = [
+      {
+        ...rows[0],
+        orgUnitId: "unset",
+        orgUnitName: "Unset",
+        resources: { gpu: { overQuotaWeight: null, deserved: 0 } },
+      },
+      { ...rows[0], orgUnitId: "two", orgUnitName: "Two", resources: { gpu: { overQuotaWeight: 2, deserved: 0 } } },
+      {
+        ...rows[0],
+        orgUnitId: "negative",
+        orgUnitName: "Negative",
+        resources: { gpu: { overQuotaWeight: -1, deserved: 0 } },
+      },
+    ];
+    const wrapper = mount(Table, {
+      props: {
+        rows: peers,
+        baselineRows: peers,
+        draft: { mode: ESchedulingMode.Ranked, automaticWeights: false, cpuQuota: false, departments: {} },
+        rawWeightsAvailable: true,
+        totalsComplete: true,
+        aggregates: { MediumLow: { weightsSum: 3, deservedSum: 0, rawWeightsSum: 3 } },
+        rankCounts: { MediumLow: 3 },
+        ranks: ["MediumLow"],
+        readonly: false,
+        loading: false,
+      },
+      global: {
+        plugins: [Quasar, createTestingPinia({ createSpy: vi.fn })],
+        directives: { "click-outside": {}, permission: {} },
+      },
+    });
+    const shares = wrapper
+      .findAllComponents(DepartmentResourceEditor)
+      .filter((cell) => cell.props("kind") === EResourceEditorKind.Weight)
+      .map((cell) => cell.props("displayValue"));
+    expect(shares).toEqual(["33.33%", "66.67%", "0%"]);
+    wrapper.unmount();
+  });
   it.each([
     { quotas: [2, 6], shares: ["25%", "75%"] },
     { quotas: [1, 10], shares: ["9.09%", "90.91%"] },

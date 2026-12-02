@@ -415,6 +415,7 @@ import {
   DEPARTMENT_PAGE_SIZE,
   schedulingTotalsWithEdits,
   effectiveDepartmentEdit,
+  adjustableSchedulerWeight,
   automaticWeightFromQuota,
   weightFromGuaranteedQuota,
   weightPercentage,
@@ -499,7 +500,7 @@ const baseline = computed(() => {
           ? undefined
           : weightFromGuaranteedQuota(gpu.deserved)
         : props.rawWeightsAvailable
-          ? (gpu?.overQuotaWeight ?? undefined)
+          ? adjustableSchedulerWeight(gpu?.overQuotaWeight)
           : undefined,
       quota: gpu?.deserved ?? undefined,
       limit: gpu?.limit,
