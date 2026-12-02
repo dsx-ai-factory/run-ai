@@ -202,7 +202,11 @@ func (itc *InferenceToKnativeComposer) Compose(
 			return rc
 		}
 
-		runner.Run(itc.processStorageFields(ctx, src.Storage.Get(), target))
+		var largeShmRequest *bool
+		if compute := src.Compute.Get(); compute != nil {
+			largeShmRequest = compute.LargeShmRequest.Get()
+		}
+		runner.Run(itc.processStorageFields(ctx, src.Storage.Get(), largeShmRequest, target))
 
 		runner.Run(itc.processPlacementFields(ctx, src, target))
 		if convutils.HasValue(src.Probes) {
