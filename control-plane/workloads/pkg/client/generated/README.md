@@ -222,6 +222,7 @@ Class | Method | HTTP request | Description
 *WorkloadsAPI* | [**InternalEnrichOrgUnitRanking**](docs/WorkloadsAPI.md#internalenrichorgunitranking) | **Post** /internal/workloads/enrich-ranking | Enrich org unit ranking with workload counts (Internal API).
 *WorkloadsAPI* | [**InternalGetResourceClaimTemplateWorkloads**](docs/WorkloadsAPI.md#internalgetresourceclaimtemplateworkloads) | **Post** /internal/workloads/resource-claim-templates/workloads | List the workloads referencing a resource claim template (Internal API).
 *WorkloadsAPI* | [**InternalPatchWorkloadPhase**](docs/WorkloadsAPI.md#internalpatchworkloadphase) | **Patch** /internal/workloads/{workloadId} | patch the workload phase from the client.
+*WorkloadsAPI* | [**InternalSaveManifestSnapshot**](docs/WorkloadsAPI.md#internalsavemanifestsnapshot) | **Put** /internal/workloads/{workloadId}/manifest-snapshots/{updateCount} | Save the outgoing YAML configuration before its queue row is replaced.
 *WorkloadsAPI* | [**InternalSyncWorkloads**](docs/WorkloadsAPI.md#internalsyncworkloads) | **Post** /internal/workloads/sync | Sync workloads.
 *WorkloadsAPI* | [**PatchWorkloadPhase**](docs/WorkloadsAPI.md#patchworkloadphase) | **Patch** /api/v1/workloads/{workloadId} | patch the workload phase from the client.
 *WorkloadsAPI* | [**PostSyncPodgroupsBackwards**](docs/WorkloadsAPI.md#postsyncpodgroupsbackwards) | **Post** /v1/k8s/clusters/{clusterId}/podGroups/sync | Sync pod groups.
@@ -542,6 +543,7 @@ Class | Method | HTTP request | Description
  - [ListCategories200Response](docs/ListCategories200Response.md)
  - [ListPods200Response](docs/ListPods200Response.md)
  - [ListWorkloadTypes200Response](docs/ListWorkloadTypes200Response.md)
+ - [ManifestSnapshotRequest](docs/ManifestSnapshotRequest.md)
  - [MasterSpec](docs/MasterSpec.md)
  - [MasterTemplateSpec](docs/MasterTemplateSpec.md)
  - [MatchExpression](docs/MatchExpression.md)

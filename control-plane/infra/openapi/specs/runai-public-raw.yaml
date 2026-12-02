@@ -17677,6 +17677,45 @@ paths:
           $ref: '#/components/responses/500InternalServerError'
         '503':
           $ref: '#/components/responses/503ServiceUnavailable'
+  '/internal/workloads/{workloadId}/manifest-snapshots/{updateCount}':
+    put:
+      summary: Save the outgoing YAML configuration before its queue row is replaced.
+      operationId: internal_save_manifest_snapshot
+      x-service: workloads
+      x-internal: true
+      x-no-authorization: true
+      x-test-coverage:
+        - control-plane/workloads/pkg/services/manifest_snapshots_test.go
+        - control-plane/workloads/pkg/services/manifest_snapshot_http_test.go
+      tags:
+        - Workloads
+      parameters:
+        - $ref: '#/components/parameters/WorkloadId'
+        - name: updateCount
+          in: path
+          required: true
+          description: Queue count assigned to the outgoing configuration.
+          schema:
+            type: integer
+            format: int64
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ManifestSnapshotRequest'
+      responses:
+        '204':
+          description: The snapshot was saved or an identical snapshot already exists.
+        '400':
+          $ref: '#/components/responses/400BadRequest'
+        '409':
+          $ref: '#/components/responses/409Conflict'
+        '412':
+          $ref: '#/components/responses/412PreconditionFailed'
+        '503':
+          $ref: '#/components/responses/503ServiceUnavailable'
   /api/v1/workloads/count:
     get:
       summary: Count workloads.
@@ -23001,6 +23040,8 @@ paths:
           $ref: '#/components/responses/403Forbidden'
         '404':
           $ref: '#/components/responses/404NotFound'
+        '409':
+          $ref: '#/components/responses/409Conflict'
         '500':
           $ref: '#/components/responses/500InternalServerError'
         '503':
@@ -52470,6 +52511,57 @@ components:
         softDelete:
           type: boolean
           example: true
+    ManifestSnapshotRequest:
+      type: object
+      required:
+        - clusterId
+        - projectId
+        - departmentId
+        - workloadType
+        - name
+        - createdAt
+        - createdBy
+        - updatedAt
+        - updatedBy
+        - rawManifest
+        - effectiveManifest
+      properties:
+        clusterId:
+          type: string
+          format: uuid
+        projectId:
+          type: string
+        departmentId:
+          type: string
+        workloadType:
+          type: string
+          description: Kubernetes kind from the outgoing queue record.
+        name:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        createdBy:
+          type: string
+        updatedAt:
+          type: string
+          format: date-time
+        updatedBy:
+          type: string
+        rawManifest:
+          type: string
+          format: json
+          description: >-
+            Outgoing raw manifest encoded as a JSON object, preserving
+            Kubernetes integer values.
+        effectiveManifest:
+          type: string
+          format: json
+          description: Outgoing effective manifest encoded as a JSON object.
+        configuration:
+          type: string
+          format: json
+          description: 'Outgoing plugin settings encoded as a JSON object, when present.'
     WorkloadTelemetryType:
       type: string
       description: Select a telemetry type.
@@ -58333,6 +58425,14 @@ components:
       properties:
         id:
           $ref: '#/components/schemas/WorkloadId'
+        updateCount:
+          allOf:
+            - $ref: '#/components/schemas/UpdateCount'
+          description: >-
+            Queue count assigned when workloads-manager saves a typed workload
+            submitted through the internal create or update endpoint.
+          example: 12345
+          x-internal: true
         gvk:
           $ref: '#/components/schemas/GVK'
         projectName:
