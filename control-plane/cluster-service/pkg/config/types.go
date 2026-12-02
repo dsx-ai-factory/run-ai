@@ -99,6 +99,7 @@ type Installation struct {
 	ExcludeVersions                 []string `mapstructure:"cluster_installation_excluded_versions"`
 	InstallationType                string   `mapstructure:"installation_type" validate:"oneof=selfhosted launchpad airgap saas"` // OpenAPI ClusterControlPlaneConfig.installationType; enforced by runai config Register
 	FipsMode                        string   `mapstructure:"cluster_installation_fips_mode" validate:"oneof=off on only"`
+	CustomCAEnabled                 bool     `mapstructure:"cluster_installation_custom_ca_enabled"`
 }
 
 func (i *Installation) SetDefaults() {

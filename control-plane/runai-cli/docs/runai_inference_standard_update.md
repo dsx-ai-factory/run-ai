@@ -12,6 +12,13 @@ runai inference standard update [WORKLOAD_NAME] [flags]
 # Update a workload with a new image
 runai inference update <workload-name> -p <project-name> -i ubuntu
 
+# Select a GPU model for a workload that requests GPUs
+# If the selected pools do not report the model, the update still succeeds with a warning.
+runai inference update <workload-name> -p <project-name> --gpu-type <model>
+
+# Clear the GPU model selection
+runai inference update <workload-name> -p <project-name> --gpu-type any
+
 # Update a workload with a new autoscaling configuration
 runai inference update <workload-name> -p <project-name> --max-replicas=5 --min-replicas=3 --metric=concurrency --metric-threshold=10
 
@@ -20,6 +27,7 @@ runai inference update <workload-name> -p <project-name> --max-replicas=5 --min-
 ### Options
 
 ```
+      --accelerator string                         Kubernetes accelerator resource name (default nvidia.com/gpu)
       --activation-replicas int32                  The number of replicas to run when scaling-up from zero. Defaults to minReplicas, or to 1 if minReplicas is set to 0
   -c, --command[=true|false]                       If true, override the image's entrypoint with the command supplied after '--'
       --concurrency-hard-limit int32               The maximum number of requests allowed to flow to a single replica at any time. 0 means no limit
@@ -28,6 +36,7 @@ runai inference update <workload-name> -p <project-name> --max-replicas=5 --min-
       --cpu-memory-limit string                    Maximum memory allowed (e.g. 1G, 500M).
       --cpu-memory-request string                  Amount of memory to request (e.g. 1G, 500M).
       --create-home-dir[=true|false]               Create a temporary home directory for the container. Defaults to true when --run-as-user is set, false otherwise.
+      --device-label-key string                    Node label key for the GPU model. Required when selecting a model for a resource other than nvidia.com/gpu
       --environment string                         Specifies the environment asset to use for the workload.
   -e, --environment-variable stringArray           Set environment variables in the container. Format: --environment-variable name=value --environment-variable name-b=value-b.
       --exclude-node stringArray                   Nodes that will be excluded from use by the scheduler. Format: --exclude-node node-a --exclude-node node-b
@@ -39,6 +48,7 @@ runai inference update <workload-name> -p <project-name> --max-replicas=5 --min-
       --gpu-memory-portion-request positiveFloat   GPU memory fraction to allocate per device (between 0 and 1, e.g. 0.5).
       --gpu-memory-request string                  Amount of GPU memory to allocate (e.g. 1G, 500M).
       --gpu-request-type string                    Type of GPU request: portion, memory
+      --gpu-type string                            Exact GPU model label value. Use 'any' to clear the selection
   -h, --help[=true|false]                          help for update
   -i, --image string                               The container image to use for the workload.
       --image-pull-policy string                   Image pull policy for the container. Valid values: Always, IfNotPresent, Never.
