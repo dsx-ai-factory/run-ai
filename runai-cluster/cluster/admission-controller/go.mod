@@ -5,8 +5,8 @@ go 1.27.4
 require (
 	github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants v0.0.0-00010101000000-000000000000
 	github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/dra v0.0.0-00010101000000-000000000000
-	github.com/dsx-ai-factory/run-ai/runai-cluster/common/constants v0.0.0-20261201203829-8a50686cd1c3
-	github.com/dsx-ai-factory/run-ai/runai-cluster/common/priority v0.0.0-20261201203829-8a50686cd1c3
+	github.com/dsx-ai-factory/run-ai/runai-cluster/common/constants v0.0.0-20261202211201-47202d01ce6f
+	github.com/dsx-ai-factory/run-ai/runai-cluster/common/priority v0.0.0-20261202211201-47202d01ce6f
 	github.com/dsx-ai-factory/run-ai/runai-common-packages/fips v1.0.9
 	github.com/dyson/certman v0.2.1
 	github.com/golang/mock v1.6.0
@@ -83,7 +83,7 @@ require (
 	github.com/rs/zerolog v1.35.1 // indirect
 	github.com/sagikazarmark/locafero v0.12.0 // indirect
 	github.com/samber/lo v1.53.0 // indirect
-	github.com/spf13/afero v1.15.0 // indirect
+	github.com/spf13/afero v1.16.1 // indirect
 	github.com/spf13/cast v1.10.0 // indirect
 	github.com/spf13/cobra v1.10.2 // indirect
 	github.com/spf13/pflag v1.1.0 // indirect
