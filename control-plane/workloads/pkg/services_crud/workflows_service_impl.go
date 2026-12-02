@@ -335,7 +335,11 @@ func getWorkflow(ctx context.Context, workloadId string) (api.ImplResponse, erro
 
 func deleteWorkflow(ctx context.Context, workloadId string) (api.ImplResponse, error) {
 	if _, getErr := getWorkflowSnapshot(ctx, workloadId); getErr != nil {
-		return api.Response(int(getErr.Code), getErr), nil
+		if getErr.Code != http.StatusNotFound {
+			return api.Response(int(getErr.Code), getErr), nil
+		}
+		// A failure to save the snapshot doesn't fail the submission, so a workflow without a snapshot is still deleted.
+		logging.WithCtx(runaictx.LoggerHook(ctx)).Warnf("workflow snapshot of workload %s not found, deleting the workload without it", workloadId)
 	}
 
 	res, err := ChangeDesiredStates(ctx, []string{workloadId}, api.WORKLOADDESIREDPHASE_DELETED)
@@ -346,7 +350,7 @@ func deleteWorkflow(ctx context.Context, workloadId string) (api.ImplResponse, e
 }
 
 // getWorkflowSnapshot returns the snapshot of a workflow that was submitted through the workflows API. A workload of
-// another type has no workflow snapshot, so the workflows API doesn't get or delete it.
+// another type has no workflow snapshot, so the workflows API doesn't get it.
 func getWorkflowSnapshot(ctx context.Context, workloadId string) (*models_crud.WorkflowSnapshot, *api.Error) {
 	tenantId, apiErr := services_utils.ParseTenantId(ctx)
 	if apiErr != nil {

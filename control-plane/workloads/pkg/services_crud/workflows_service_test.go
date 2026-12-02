@@ -468,16 +468,10 @@ var _ = Describe("workflows service validations", func() {
 			Expect(managerMock.lastIds).To(ConsistOf(workloadId))
 		})
 
-		DescribeTable("doesn't get or delete a workload that is not a workflow",
+		DescribeTable("doesn't get a workload that is not a workflow",
 			func(insertWorkload func() string) {
-				workloadId := insertWorkload()
-
-				response, _ := workflowsService.GetWorkflow(ctx, workloadId)
+				response, _ := workflowsService.GetWorkflow(ctx, insertWorkload())
 				Expect(response.Code).To(Equal(http.StatusNotFound))
-
-				response, _ = workflowsService.DeleteWorkflow(ctx, workloadId)
-				Expect(response.Code).To(Equal(http.StatusNotFound))
-				Expect(managerMock.lastIds).To(BeEmpty())
 			},
 			Entry("a workload without a snapshot", func() string {
 				return insertV2Workload(randoms.TenantId, randoms.ClusterId, randoms.ProjectIdStr, false)
@@ -485,5 +479,30 @@ var _ = Describe("workflows service validations", func() {
 			Entry("a workload whose snapshot is of another type", func() string { return insertOtherWorkload() }),
 			Entry("an unknown ID", uuid.NewString),
 		)
+
+		DescribeTable("deletes a workload without a workflow snapshot through workloads-manager",
+			func(insertWorkload func() string) {
+				workloadId := insertWorkload()
+
+				response, err := workflowsService.DeleteWorkflow(ctx, workloadId)
+				Expect(err).NotTo(HaveOccurred())
+				Expect(response.Code).To(Equal(http.StatusAccepted))
+				Expect(managerMock.lastAction).To(Equal(workloads_mgr_api.WORKLOADSV2BATCHACTION_DELETE))
+				Expect(managerMock.lastIds).To(ConsistOf(workloadId))
+			},
+			Entry("a workflow whose snapshot was not saved", func() string {
+				workloadId := insertV2Workload(randoms.TenantId, randoms.ClusterId, randoms.ProjectIdStr, false)
+				_, updateErr := runaidb.DB().Table("workloads").Where("id = ?", workloadId).Update("type", Workflow)
+				Expect(updateErr).To(BeNil())
+				return workloadId
+			}),
+			Entry("a workload whose snapshot is of another type", func() string { return insertOtherWorkload() }),
+		)
+
+		It("doesn't delete an unknown ID", func() {
+			response, _ := workflowsService.DeleteWorkflow(ctx, uuid.NewString())
+			Expect(response.Code).To(Equal(http.StatusNotFound))
+			Expect(managerMock.lastIds).To(BeEmpty())
+		})
 	})
 })
