@@ -23,9 +23,12 @@ Workflow:
     arguments: {}
     entrypoint: main
     podMetadata:
+      annotations:
+        run.ai/submitted-by: tester
       labels:
         kai.scheduler/preemptibility: preemptible
         priorityClassName: train
+        run.ai/category: Train
         run.ai/workflow: task-fields
     schedulerName: runai-scheduler
     templates:

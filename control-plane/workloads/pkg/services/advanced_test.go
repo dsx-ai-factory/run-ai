@@ -157,6 +157,45 @@ var _ = Describe("Workloads-Pods API advanced tests", Ordered, func() {
 			Expect(workloadResponse.CompletedAt).ToNot(BeNil())
 			Expect(workloadResponse.CompletedAt.Unix()).To(Equal(workloadResponse.PhaseUpdatedAt.Unix()))
 		})
+		It("Workflow task gets its pod, which the workflow sums up as well", func() {
+			workflowId := testing.TestUuid1
+			taskId := testing.TestUuid2
+			workflow := SetupBaseWorkload(workflowId, DefaultProjectId, testing.ClusterUuid1)
+			workflow.Type = "Workflow"
+			task := SetupBaseWorkload(taskId, DefaultProjectId, testing.ClusterUuid1)
+			task.Type = dao.WorkflowTaskType
+			for _, workload := range []api.WorkloadSyncFields{workflow, task} {
+				apiResponse, _ := workloadsService.UpsertWorkload(ctx, workload.Id, workload)
+				Expect(apiResponse.Code).To(Equal(http.StatusNoContent))
+				createdWorkloadsIds = append(createdWorkloadsIds, workload.Id)
+			}
+
+			// The pods of a workflow's tasks carry the workflow's ID, and the UID of each of them is the ID of its
+			// task's row.
+			taskPod := SetupBasePod(taskId, workflowId, DefaultProjectId, testing.ClusterUuid1)
+			otherTaskPod := SetupBasePod(uuid.NewString(), workflowId, DefaultProjectId, testing.ClusterUuid1)
+			otherTaskPod.CurrentNodePool = pointer.String(OtherNodepool)
+			apiResponse, _ := podsService.SyncWorkloadsPods(ctx, api.PodsSyncRequest{
+				ProjectId: DefaultProjectId,
+				Pods:      []api.PodSyncFields{taskPod, otherTaskPod},
+			})
+			Expect(apiResponse.Code).To(Equal(http.StatusNoContent))
+			createdPods = append(createdPods, taskPod, otherTaskPod)
+
+			apiResponse, _ = workloadsService.GetWorkload(ctx, taskId)
+			Expect(apiResponse.Code).To(Equal(http.StatusOK))
+			taskResponse := httpResponseBodyToWorkloadResponse(apiResponse)
+			Expect(taskResponse.RunningPods).To(Equal(int32(1)))
+			Expect(*taskResponse.AllocatedResources.Gpu).To(Equal(float64(DefaultGPULimit)))
+			Expect(taskResponse.CurrentNodePools).To(ConsistOf(DefaultNodepool))
+
+			apiResponse, _ = workloadsService.GetWorkload(ctx, workflowId)
+			Expect(apiResponse.Code).To(Equal(http.StatusOK))
+			workflowResponse := httpResponseBodyToWorkloadResponse(apiResponse)
+			Expect(workflowResponse.RunningPods).To(Equal(int32(2)))
+			Expect(*workflowResponse.AllocatedResources.Gpu).To(Equal(float64(2 * DefaultGPULimit)))
+			Expect(workflowResponse.CurrentNodePools).To(ConsistOf(DefaultNodepool, OtherNodepool))
+		})
 	})
 
 	Context("Total pending time", func() {

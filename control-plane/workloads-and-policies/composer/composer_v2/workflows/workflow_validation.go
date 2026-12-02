@@ -15,6 +15,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-and-policies/composer"
 	workloadsApi "github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/client/generated"
 	"github.com/dsx-ai-factory/run-ai/runai-application-packages/convutils"
 	"github.com/dsx-ai-factory/run-ai/runai-application-packages/datastructs"
@@ -24,7 +25,10 @@ import (
 // with a digit.
 var namePattern = regexp.MustCompile(`^[a-z][-a-z0-9]{0,62}$`)
 
-var reservedLabels = datastructs.NewSet(workflowPodLabel, workflowGroupLabel, workflowTaskLabel)
+var (
+	reservedLabels      = datastructs.NewSet(workflowPodLabel, workflowGroupLabel, workflowTaskLabel, composer.WorkloadCategoryLabel)
+	reservedAnnotations = datastructs.NewSet(composer.SubmittedByAnnotation)
+)
 
 const (
 	// argoTagPrefix begins an Argo template tag. Argo replaces the tags in every string of a template, and has no escape.
@@ -188,7 +192,8 @@ func validateTask(group *workloadsApi.WorkflowGroupsInner, taskIndex int, task *
 }
 
 // validateReservedMetadata verifies that the task's labels and annotations don't replace those that identify the pod's
-// workflow, group, task and node, because Argo copies a template's labels and annotations over the pod's.
+// workflow, group, task and node, or those that give the task's row the workflow's category and submitter, because
+// Argo copies a template's labels and annotations over the pod's.
 func validateReservedMetadata(location string, task *workloadsApi.WorkflowTask) *workloadsApi.Error {
 	for index := range task.Labels {
 		name := convutils.Deref(task.Labels[index].Name.Get(), "")
@@ -197,7 +202,8 @@ func validateReservedMetadata(location string, task *workloadsApi.WorkflowTask) 
 		}
 	}
 	for index := range task.Annotations {
-		if name := convutils.Deref(task.Annotations[index].Name.Get(), ""); strings.HasPrefix(name, argoMetadataPrefix) {
+		name := convutils.Deref(task.Annotations[index].Name.Get(), "")
+		if reservedAnnotations.Has(name) || strings.HasPrefix(name, argoMetadataPrefix) {
 			return badRequest(fmt.Sprintf("%s: annotations: '%s' is reserved", location, name))
 		}
 	}

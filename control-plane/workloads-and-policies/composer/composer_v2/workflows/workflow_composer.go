@@ -127,6 +127,12 @@ func (wc *WorkflowComposer) Compose(src *workloadsApi.WorkflowSpecSpec, target *
 			wc.fc.CopyString(src.PriorityClass.Get(), &wf.Spec.PodMetadata.Labels, composer.StringToMapString, priorityClassLabel),
 			wc.fc.ComposePreemptibility(context.TODO(), src.Preemptibility.Get(), &wf.Spec.PodMetadata.Labels,
 				composer.PreemptibilityToK8sLabel, nil),
+			// The row of each task comes from its pod rather than from the control plane, so the pod carries the
+			// workflow's category and submitter as well. Without a category, both the workflow and its tasks get the
+			// default category of their kinds.
+			wc.fc.CopyString(src.Category.Get(), &wf.Spec.PodMetadata.Labels, composer.StringToMapString, composer.WorkloadCategoryLabel),
+			wc.fc.CopyString(convutils.Ref(wc.fc.SubmittedBy), &wf.Spec.PodMetadata.Annotations, composer.StringToMapString,
+				composer.SubmittedByAnnotation),
 		)
 		runner.Run(wc.composeTemplates(src, target))
 

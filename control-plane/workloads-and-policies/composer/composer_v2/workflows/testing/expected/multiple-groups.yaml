@@ -23,6 +23,8 @@ Workflow:
     - name: ngc-pull
     - name: robot-registry
     podMetadata:
+      annotations:
+        run.ai/submitted-by: tester
       labels:
         run.ai/workflow: multiple-groups
     schedulerName: runai-scheduler

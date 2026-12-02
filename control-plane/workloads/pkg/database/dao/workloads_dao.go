@@ -932,9 +932,9 @@ func (w *WorkloadsDao) buildTelemetryQuery(
 		Where("tenant_id = ?", tenantId).
 		Where("deleted_at IS NULL").
 		// Leave out the rows of workflow tasks. Besides the workflow's row, which already sums up the pods of all its
-		// tasks, each task has a row of its own. Counting both would count a workflow with four tasks as five
-		// workloads, and once a task's row gets its pod's statistics, the pod's GPUs twice. The grids aren't affected,
-		// since each of them lists either workflows or tasks.
+		// tasks, each task has a row of its own with the statistics of its pod. Counting both would count a workflow
+		// with four tasks as five workloads, and the GPUs of each task twice. The grids aren't affected, since each of
+		// them lists either workflows or tasks.
 		Where("type <> ?", WorkflowTaskType).
 		WithEnricher(querydbenrich.Filters(filterBy))
 
