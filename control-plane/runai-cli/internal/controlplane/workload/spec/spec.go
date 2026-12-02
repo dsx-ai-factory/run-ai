@@ -110,12 +110,13 @@ func (gfs *GeneralFullSpec) UnmarshalJSON(data []byte) error {
 
 // GeneralSpec using training spec that includes the workspace as well.
 type GeneralSpec struct {
-	fullSpec     GeneralFullSpec
-	flags        GeneralFlags
-	workloadType spectype.Workload
-	framework    api.Framework
-	grouper      *cliflags.FlagsByGroups
-	templateId   string
+	fullSpec              GeneralFullSpec
+	flags                 GeneralFlags
+	workloadType          spectype.Workload
+	framework             api.Framework
+	grouper               *cliflags.FlagsByGroups
+	templateId            string
+	templateWorkerCompute *openapi.WorkspaceSpecSpecAllOfCompute
 }
 
 func NewTrainingSpec() *GeneralSpec {
@@ -381,6 +382,16 @@ func (gs *GeneralSpec) SetCliCommandAsAnnotation(command string) {
 
 func (gs *GeneralSpec) GetTemplateName() string {
 	return gs.flags.General.Template
+}
+
+func (gs *GeneralSpec) SetTemplate(template *openapi.SupersetTemplate) {
+	gs.templateId = template.Meta.GetId()
+	spec := template.CombinedSpec
+	if spec == nil {
+		spec = template.Spec
+	}
+	worker := spec.GetWorker()
+	gs.templateWorkerCompute = worker.Compute.Get()
 }
 
 func (gs *GeneralSpec) SetTemplateId(templateId string) {

@@ -69,6 +69,7 @@ func TestAcceleratorWorkloadCommands(t *testing.T) {
 	const warning = "Warning (GPU_TYPE_NOT_FOUND_IN_PROJECT_POOLS, spec.gpuType): Model unavailable.\n"
 	for _, tc := range []struct {
 		name, command, route, wantRequest string
+		templateSpec                      string
 		quiet, rejected, noWarning        bool
 	}{
 		{
@@ -110,11 +111,20 @@ func TestAcceleratorWorkloadCommands(t *testing.T) {
 			wantRequest: `{"spec":{"leader":` + custom + `,"worker":` + custom + `}}`,
 		},
 		{
-			name:        "CPU worker clears template model without a leader model flag",
-			command:     "inference distributed submit demo --template gpu-template --worker-as-leader=false --worker-gpu-devices-request 0",
-			route:       "POST /api/v1/workloads/distributed-inferences",
-			wantRequest: `{"templateId":"template-id","spec":{"leader":{},"worker":{"gpuType":"any"}}}`,
-			noWarning:   true,
+			name:         "CPU worker clears template model without a leader model flag",
+			command:      "inference distributed submit demo --template gpu-template --worker-as-leader=false --worker-gpu-devices-request 0",
+			templateSpec: `{"worker":{"gpuType":"Tesla-T4","compute":{"gpuDevicesRequest":1}}}`,
+			route:        "POST /api/v1/workloads/distributed-inferences",
+			wantRequest:  `{"templateId":"template-id","spec":{"leader":{},"worker":{"gpuType":"any"}}}`,
+			noWarning:    true,
+		},
+		{
+			name:         "zero devices retains fractional template worker model",
+			command:      "inference distributed submit demo --template gpu-template --worker-as-leader=false --worker-gpu-devices-request 0",
+			templateSpec: `{"worker":{"gpuType":"Tesla-T4","compute":{"gpuDevicesRequest":1,"gpuMemoryPortionRequest":0.5}}}`,
+			route:        "POST /api/v1/workloads/distributed-inferences",
+			wantRequest:  `{"templateId":"template-id","spec":{"leader":{},"worker":{}}}`,
+			noWarning:    true,
 		},
 		{
 			name:        "independent inference worker",
@@ -168,7 +178,11 @@ func TestAcceleratorWorkloadCommands(t *testing.T) {
 			})
 			mux.HandleFunc("GET /api/v1/workload-templates", func(w http.ResponseWriter, _ *http.Request) {
 				w.Header().Set("Content-Type", "application/json")
-				fmt.Fprint(w, `{"entries":[{"meta":{"name":"gpu-template","id":"template-id","scopeType":"project"}}]}`)
+				spec := tc.templateSpec
+				if spec == "" {
+					spec = "{}"
+				}
+				fmt.Fprintf(w, `{"entries":[{"meta":{"name":"gpu-template","id":"template-id","scopeType":"project"},"spec":%s}]}`, spec)
 			})
 			mux.HandleFunc(tc.route, func(w http.ResponseWriter, r *http.Request) {
 				var body request

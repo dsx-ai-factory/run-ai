@@ -163,13 +163,23 @@ func GenerateWorkerSpec(gs *GeneralSpec, ctx context.Context, clusterId string, 
 		gs.fullSpec.UnsetGpuType()
 		gs.fullSpec.UnsetAccelerator()
 	}
-	if devices := originalFlags.Compute.WorkerGpuDevicesRequest.Get(); devices != nil && *devices == 0 && cpuOnly && gs.GetTemplateName() != "" {
+	devices := originalFlags.Compute.WorkerGpuDevicesRequest.Get()
+	if devices != nil && *devices == 0 && cpuOnly && gs.GetTemplateName() != "" &&
+		!inheritsFractionalGPU(gs.fullSpec.Compute.Get(), gs.templateWorkerCompute) {
 		// The API merges template fields before resolving "any". Omitting
 		// gpuType here would restore the template's model on a CPU worker.
 		gs.fullSpec.SetGpuType("any")
 	}
 	workerSpec := gs.fullSpec.DistributedSpecSpec
 	return &workerSpec, nil
+}
+
+// The API merges individual compute fields, so a zero device count can
+// coexist with a fractional GPU request inherited from the worker template.
+func inheritsFractionalGPU(override, template *openapi.WorkspaceSpecSpecAllOfCompute) bool {
+	return !override.HasGpuMemoryPortionRequest() && template.GetGpuMemoryPortionRequest() > 0 ||
+		!override.HasGpuPortionRequest() && template.GetGpuPortionRequest() > 0 ||
+		!override.HasGpuMemoryRequest() && template.GetGpuMemoryRequest() != ""
 }
 
 func updateWorkerSpec(gs *GeneralSpec) error {
