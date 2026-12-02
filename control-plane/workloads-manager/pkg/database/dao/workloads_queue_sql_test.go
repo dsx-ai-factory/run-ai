@@ -19,22 +19,21 @@ import (
 )
 
 const (
-	sqlUpdateWorkloadOptimistic    = `UPDATE workloads_queue SET desired_phase=?,effective_manifest=?,raw_manifest=?,updated_at=?,updated_by=? WHERE id = ? AND update_count = ? AND tenant_id = ?`
-	sqlMarkWorkloadDeleted         = `UPDATE workloads_queue SET updated_at=?,updated_by=?,desired_phase=? WHERE (id = ? AND tenant_id = ?) AND id = ? RETURNING *`
-	sqlSaveWorkload                = `UPDATE workloads_queue SET created_at=?,created_by=?,updated_at=?,updated_by=?,deleted_at=?,deleted_by=?,tenant_id=?,cluster_id=?,department_id=?,department_name=?,project_id=?,project_name=?,name=?,category=?,priority_class=?,preemptibility=?,configuration=?,resource_group=?,resource_version=?,resource_kind=?,desired_phase=?,translated_from_v1=?,raw_manifest=?,effective_manifest=?,update_count=?,input_request_path=?,input_request_body=? WHERE workloads_queue.deleted_at IS NULL AND id = ?`
-	sqlInsertWorkload              = `INSERT INTO workloads_queue (id,created_at,created_by,updated_at,updated_by,deleted_at,deleted_by,tenant_id,cluster_id,department_id,department_name,project_id,project_name,name,category,priority_class,preemptibility,configuration,resource_group,resource_version,resource_kind,desired_phase,translated_from_v1,raw_manifest,effective_manifest,update_count,input_request_path,input_request_body) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`
-	sqlGetWorkloadByID             = `SELECT * FROM workloads_queue WHERE workloads_queue.id = ? AND tenant_id = ? ORDER BY workloads_queue.id LIMIT ?`
-	sqlGetWorkloadScoped           = `SELECT * FROM workloads_queue WHERE workloads_queue.id = ? AND tenant_id = ? AND ((false or cluster_id IN ( 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa') or department_id IN ( 'dept-1') or project_id IN ( 'proj-1'))) ORDER BY workloads_queue.id LIMIT ?`
-	sqlGetWorkloadDenied           = `SELECT * FROM workloads_queue WHERE workloads_queue.id = ? AND tenant_id = ? AND (false) ORDER BY workloads_queue.id LIMIT ?`
-	sqlListByIDs                   = `SELECT * FROM workloads_queue WHERE id in (?,?) AND tenant_id = ? AND workloads_queue.deleted_at IS NULL`
-	sqlListByIDsSingle             = `SELECT * FROM workloads_queue WHERE id in (?) AND tenant_id = ? AND workloads_queue.deleted_at IS NULL`
-	sqlListByIDsScoped             = `SELECT * FROM workloads_queue WHERE id in (?) AND tenant_id = ? AND ((false or cluster_id IN ( 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa') or department_id IN ( 'dept-1') or project_id IN ( 'proj-1'))) AND workloads_queue.deleted_at IS NULL`
-	sqlListUpdates                 = `SELECT * FROM workloads_queue WHERE (workloads_queue.tenant_id = ? AND workloads_queue.cluster_id = ?) AND update_count > ? AND workloads_queue.deleted_at IS NULL ORDER BY update_count LIMIT ?`
-	sqlReturningDeletedSubmissions = " RETURNING id,input_request_path,translated_from_v1"
-	sqlDeleteWorkloadsTenant       = `DELETE FROM workloads_queue WHERE tenant_id = ?`
-	sqlDeleteWorkloadsCluster      = `DELETE FROM workloads_queue WHERE tenant_id = ? AND cluster_id = ?` + sqlReturningDeletedSubmissions
-	sqlDeleteWorkloadsDept         = `DELETE FROM workloads_queue WHERE tenant_id = ? AND department_id = ?` + sqlReturningDeletedSubmissions
-	sqlDeleteWorkloadsProject      = `DELETE FROM workloads_queue WHERE tenant_id = ? AND project_id = ?` + sqlReturningDeletedSubmissions
+	sqlUpdateWorkloadOptimistic = `UPDATE workloads_queue SET desired_phase=?,effective_manifest=?,raw_manifest=?,updated_at=?,updated_by=? WHERE id = ? AND update_count = ? AND tenant_id = ?`
+	sqlMarkWorkloadDeleted      = `UPDATE workloads_queue SET updated_at=?,updated_by=?,desired_phase=? WHERE (id = ? AND tenant_id = ?) AND id = ? RETURNING *`
+	sqlSaveWorkload             = `UPDATE workloads_queue SET created_at=?,created_by=?,updated_at=?,updated_by=?,deleted_at=?,deleted_by=?,tenant_id=?,cluster_id=?,department_id=?,department_name=?,project_id=?,project_name=?,name=?,category=?,priority_class=?,preemptibility=?,configuration=?,resource_group=?,resource_version=?,resource_kind=?,desired_phase=?,translated_from_v1=?,raw_manifest=?,effective_manifest=?,update_count=?,input_request_path=?,input_request_body=? WHERE workloads_queue.deleted_at IS NULL AND id = ?`
+	sqlInsertWorkload           = `INSERT INTO workloads_queue (id,created_at,created_by,updated_at,updated_by,deleted_at,deleted_by,tenant_id,cluster_id,department_id,department_name,project_id,project_name,name,category,priority_class,preemptibility,configuration,resource_group,resource_version,resource_kind,desired_phase,translated_from_v1,raw_manifest,effective_manifest,update_count,input_request_path,input_request_body) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`
+	sqlGetWorkloadByID          = `SELECT * FROM workloads_queue WHERE workloads_queue.id = ? AND tenant_id = ? ORDER BY workloads_queue.id LIMIT ?`
+	sqlGetWorkloadScoped        = `SELECT * FROM workloads_queue WHERE workloads_queue.id = ? AND tenant_id = ? AND ((false or cluster_id IN ( 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa') or department_id IN ( 'dept-1') or project_id IN ( 'proj-1'))) ORDER BY workloads_queue.id LIMIT ?`
+	sqlGetWorkloadDenied        = `SELECT * FROM workloads_queue WHERE workloads_queue.id = ? AND tenant_id = ? AND (false) ORDER BY workloads_queue.id LIMIT ?`
+	sqlListByIDs                = `SELECT * FROM workloads_queue WHERE id in (?,?) AND tenant_id = ? AND workloads_queue.deleted_at IS NULL`
+	sqlListByIDsSingle          = `SELECT * FROM workloads_queue WHERE id in (?) AND tenant_id = ? AND workloads_queue.deleted_at IS NULL`
+	sqlListByIDsScoped          = `SELECT * FROM workloads_queue WHERE id in (?) AND tenant_id = ? AND ((false or cluster_id IN ( 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa') or department_id IN ( 'dept-1') or project_id IN ( 'proj-1'))) AND workloads_queue.deleted_at IS NULL`
+	sqlListUpdates              = `SELECT * FROM workloads_queue WHERE (workloads_queue.tenant_id = ? AND workloads_queue.cluster_id = ?) AND update_count > ? AND workloads_queue.deleted_at IS NULL ORDER BY update_count LIMIT ?`
+	sqlDeleteWorkloadsTenant    = `DELETE FROM workloads_queue WHERE tenant_id = ?`
+	sqlDeleteWorkloadsCluster   = `DELETE FROM workloads_queue WHERE tenant_id = ? AND cluster_id = ?`
+	sqlDeleteWorkloadsDept      = `DELETE FROM workloads_queue WHERE tenant_id = ? AND department_id = ?`
+	sqlDeleteWorkloadsProject   = `DELETE FROM workloads_queue WHERE tenant_id = ? AND project_id = ?`
 )
 
 func expectOptimisticUpdate(mocker dbtesting.Mocker, record *models.WorkloadsQueueRecord) dbtesting.ExecExpectation {
@@ -317,45 +316,37 @@ var _ = Describe("CleanWorkloadsOfScope", func() {
 		mocker.ExpectExec(sqlDeleteWorkloadsTenant, testTenantID).Returns(2)
 		mocker.ExpectTransaction().Commit()
 
-		ids, err := CleanWorkloadsOfScope(ctxWithTenant(), testTenantID, nil, nil, nil)
-		Expect(err).To(BeNil())
-		Expect(ids).To(BeEmpty())
+		Expect(CleanWorkloadsOfScope(ctxWithTenant(), testTenantID, nil, nil, nil)).To(BeNil())
 	})
 
 	It("deletes by cluster", func() {
 		mocker := setupSQLMock(GinkgoT())
 		clusterID := testClusterID
 		mocker.ExpectTransaction().Begin()
-		mocker.ExpectQuery(sqlDeleteWorkloadsCluster, testTenantID, &clusterID).Returns([]deletedSubmission{{ID: testWorkloadID, InputRequestPath: "/api/v2/workloads"}})
+		mocker.ExpectExec(sqlDeleteWorkloadsCluster, testTenantID, &clusterID).Returns(1)
 		mocker.ExpectTransaction().Commit()
 
-		ids, err := CleanWorkloadsOfScope(ctxWithTenant(), testTenantID, &clusterID, nil, nil)
-		Expect(err).To(BeNil())
-		Expect(ids).To(Equal([]string{testWorkloadID}))
+		Expect(CleanWorkloadsOfScope(ctxWithTenant(), testTenantID, &clusterID, nil, nil)).To(BeNil())
 	})
 
 	It("deletes by department", func() {
 		mocker := setupSQLMock(GinkgoT())
 		departmentID := testDepartmentID
 		mocker.ExpectTransaction().Begin()
-		mocker.ExpectQuery(sqlDeleteWorkloadsDept, testTenantID, &departmentID).Returns([]deletedSubmission{{ID: testWorkloadID, InputRequestPath: "/api/v2/workloads"}})
+		mocker.ExpectExec(sqlDeleteWorkloadsDept, testTenantID, &departmentID).Returns(1)
 		mocker.ExpectTransaction().Commit()
 
-		ids, err := CleanWorkloadsOfScope(ctxWithTenant(), testTenantID, nil, &departmentID, nil)
-		Expect(err).To(BeNil())
-		Expect(ids).To(Equal([]string{testWorkloadID}))
+		Expect(CleanWorkloadsOfScope(ctxWithTenant(), testTenantID, nil, &departmentID, nil)).To(BeNil())
 	})
 
 	It("deletes by project", func() {
 		mocker := setupSQLMock(GinkgoT())
 		projectID := testProjectID
 		mocker.ExpectTransaction().Begin()
-		mocker.ExpectQuery(sqlDeleteWorkloadsProject, testTenantID, &projectID).Returns([]deletedSubmission{{ID: testWorkloadID, InputRequestPath: "/api/v2/workloads"}})
+		mocker.ExpectExec(sqlDeleteWorkloadsProject, testTenantID, &projectID).Returns(3)
 		mocker.ExpectTransaction().Commit()
 
-		ids, err := CleanWorkloadsOfScope(ctxWithTenant(), testTenantID, nil, nil, &projectID)
-		Expect(err).To(BeNil())
-		Expect(ids).To(Equal([]string{testWorkloadID}))
+		Expect(CleanWorkloadsOfScope(ctxWithTenant(), testTenantID, nil, nil, &projectID)).To(BeNil())
 	})
 
 	It("returns an error when the delete fails", func() {
@@ -364,8 +355,6 @@ var _ = Describe("CleanWorkloadsOfScope", func() {
 		mocker.ExpectExec(sqlDeleteWorkloadsTenant, testTenantID).ReturnsError(errors.New("boom"))
 		mocker.ExpectTransaction().Rollback()
 
-		ids, err := CleanWorkloadsOfScope(ctxWithTenant(), testTenantID, nil, nil, nil)
-		Expect(err).NotTo(BeNil())
-		Expect(ids).To(BeEmpty())
+		Expect(CleanWorkloadsOfScope(ctxWithTenant(), testTenantID, nil, nil, nil)).ToNot(BeNil())
 	})
 })

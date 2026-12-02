@@ -8,7 +8,6 @@ package dao_crud
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"net/http"
 
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads/internal/generated/pkg/api"
@@ -73,21 +72,6 @@ func DbSaveManifestSnapshot(ctx context.Context, tenantID uint, workloadID uuid.
 	}
 	if rows == 0 {
 		return api.NewError(http.StatusConflict, "A different snapshot exists for this workload ID and updateCount", nil)
-	}
-	return nil
-}
-
-func DbDeleteManifestSnapshots(ctx context.Context, tenantId string, workloadIds []string) error {
-	if len(workloadIds) == 0 {
-		return nil
-	}
-	_, err := runaidb.DB().WithContext(ctx).
-		Where(models_crud.WorkloadV2SnapshotsColumnTenantId+" = ?", tenantId).
-		Where(models_crud.WorkloadV2SnapshotsColumnId+" IN ?", workloadIds).
-		Where(models_crud.WorkloadV2SnapshotsColumnSnapshotKind+" = ?", models_crud.SnapshotKindManifest).
-		Delete(&models_crud.ManifestSnapshot{})
-	if err != nil {
-		return fmt.Errorf("delete manifest snapshots for tenant %s: %w", tenantId, err)
 	}
 	return nil
 }

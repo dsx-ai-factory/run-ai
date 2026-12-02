@@ -18,17 +18,6 @@ import (
 	"github.com/hashicorp/go-multierror"
 )
 
-func HandleWorkloadSubmissionsDeleted(ctx context.Context, event *events.WorkloadSubmissionsDeleted) error {
-	tenantId, err := runaictx.ParseTenantId(ctx)
-	if err != nil {
-		return fmt.Errorf("delete manifest snapshots: %w", err)
-	}
-	if event == nil || event.TenantId != tenantId {
-		return fmt.Errorf("delete manifest snapshots: event tenant differs from context tenant")
-	}
-	return dao_crud.DbDeleteManifestSnapshots(ctx, tenantId, event.WorkloadIds)
-}
-
 // HandleProjectDeleteRequest handles an incoming project deletion request
 func HandleProjectDeleteRequest(ctx context.Context, req *events.ProjectDeleteRequest) error {
 	logging.Infof("Handling project delete request: %v", req)

@@ -20,10 +20,9 @@ import (
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/runaidb/orm"
 )
 
-// DbApplyClusterReport returns the public YAML submission IDs removed by the committed report.
-func DbApplyClusterReport(ctx context.Context, clusterId string, clusterReports *api.ClusterSyncReport) ([]string, *api.Error) {
+func DbApplyClusterReport(ctx context.Context, clusterId string, clusterReports *api.ClusterSyncReport) *api.Error {
 	if len(clusterReports.Updates) == 0 {
-		return nil, nil
+		return nil
 	}
 
 	dbErr := api.NewError(http.StatusServiceUnavailable, fmt.Sprintf("Failed to update for cluster %s", clusterId), nil)
@@ -93,7 +92,6 @@ func DbApplyClusterReport(ctx context.Context, clusterId string, clusterReports 
 	//
 	//   delete the records that completed deletion processing from both tables
 	//
-	var deletedYAMLIDs []string
 	if len(deletedFromCluster) > 0 {
 		if _, err := tx.Table(models.SyncStatusTableName).
 			Where(fmt.Sprintf("%s in ?", models.SyncStatusColumnWorkloadId), deletedIds).
@@ -101,21 +99,19 @@ func DbApplyClusterReport(ctx context.Context, clusterId string, clusterReports 
 			logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("failed to delete sync status records: %s: %v", dbErr.Message, err)
 		}
 
-		queue := tx.Table(models.WorkloadsQueueTableName).
-			Where("tenant_id = ? AND cluster_id = ?", tenantId, clusterId).
-			Where(fmt.Sprintf("%s in ?", models.WorkloadsQueueColumnId), deletedIds)
-		deletedYAMLIDs, err = deleteWorkloadsReturningYAMLSubmissionIDs(queue)
-		if err != nil {
+		if _, err := tx.Table(models.WorkloadsQueueTableName).
+			Where(fmt.Sprintf("%s in ?", models.WorkloadsQueueColumnId), deletedIds).
+			Delete(deleteAll); err != nil {
 			logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("failed to delete workloads from queue: %s: %v", dbErr.Message, err)
 		}
 	}
 
 	if err := tx.Commit(); err != nil {
 		logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("%s: %v", dbErr.Message, err)
-		return nil, dbErr.WithDetails(err)
+		return dbErr.WithDetails(err)
 	}
 
 	committed = true
 
-	return deletedYAMLIDs, nil
+	return nil
 }

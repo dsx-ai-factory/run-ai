@@ -291,7 +291,6 @@ replace github.com/dsx-ai-factory/run-ai/control-plane/workloads-and-policies =>
 replace sigs.k8s.io/controller-runtime => sigs.k8s.io/controller-runtime v0.23.3
 
 replace (
-	github.com/dsx-ai-factory/run-ai/runai-application-packages/async-events => ../../runai-application-packages/async-events
 	github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants => ../../runai-cluster/cluster/common/constants
 	github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/extensions => ../../runai-cluster/cluster/common/extensions
 	github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/personalcreds => ../../runai-cluster/cluster/common/personalcreds

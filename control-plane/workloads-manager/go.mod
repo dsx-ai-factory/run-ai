@@ -365,8 +365,6 @@ replace github.com/dsx-ai-factory/run-ai/control-plane/workloads => ../workloads
 
 replace github.com/dsx-ai-factory/run-ai/control-plane/workloads-and-policies => ../workloads-and-policies
 
-replace github.com/dsx-ai-factory/run-ai/runai-application-packages/async-events => ../../runai-application-packages/async-events
-
 replace github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/dromos/api/v1alpha1 => ../../runai-cluster/cluster/dromos/api/v1alpha1
 
 replace github.com/kserve/kserve => ../workloads-and-policies/third_party/kserve

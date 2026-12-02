@@ -214,8 +214,8 @@ func listItemsForQuery(ids []string) string {
 	return strings.TrimSuffix(base, ",") + ")"
 }
 
-// CleanWorkloadsOfScope returns removed public YAML submission IDs for scopes within a tenant.
-func CleanWorkloadsOfScope(ctx context.Context, tenantId int32, clusterId *string, departmentId *string, projectId *string) ([]string, *api.Error) {
+// CleanWorkloadsOfScope is triggered by the cleanup pubsub notifications.
+func CleanWorkloadsOfScope(ctx context.Context, tenantId int32, clusterId *string, departmentId *string, projectId *string) *api.Error {
 	dbErr := api.NewError(http.StatusServiceUnavailable, fmt.Sprintf("Failed to cleanup records for tenant %d", tenantId), nil)
 
 	tx := runaidb.DB().WithContext(ctx).
@@ -234,43 +234,10 @@ func CleanWorkloadsOfScope(ctx context.Context, tenantId int32, clusterId *strin
 		tx = tx.Where(fmt.Sprintf("%s = ?", models.WorkloadsQueueColumnProjectId), projectId)
 	}
 
-	var ids []string
-	var err error
-	if clusterId == nil && departmentId == nil && projectId == nil {
-		// workloads-service handles TenantDelete and already removes all of the tenant's snapshots.
-		_, err = tx.Unscoped().Delete(deleteAll)
-	} else {
-		ids, err = deleteWorkloadsReturningYAMLSubmissionIDs(tx)
-	}
-	if err != nil {
+	if _, err := tx.Unscoped().Delete(deleteAll); err != nil {
 		logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("%s: %v", dbErr.Message, err)
-		return nil, dbErr.WithDetails(err)
+		return dbErr.WithDetails(err)
 	}
 
-	return ids, nil
-}
-
-type deletedSubmission struct {
-	ID               string
-	InputRequestPath string
-	TranslatedFromV1 bool
-}
-
-func deleteWorkloadsReturningYAMLSubmissionIDs(tx orm.DB) ([]string, error) {
-	var deleted []deletedSubmission
-	_, err := tx.Unscoped().Clauses(clause.Returning{Columns: []clause.Column{
-		{Name: models.WorkloadsQueueColumnId},
-		{Name: models.WorkloadsQueueColumnInputRequestPath},
-		{Name: models.WorkloadsQueueColumnTranslatedFromV1},
-	}}).Delete(&deleted)
-	if err != nil {
-		return nil, err
-	}
-	var ids []string
-	for _, row := range deleted {
-		if models.IsPublicYAMLSubmission(row.InputRequestPath, row.TranslatedFromV1) {
-			ids = append(ids, row.ID)
-		}
-	}
-	return ids, nil
+	return nil
 }

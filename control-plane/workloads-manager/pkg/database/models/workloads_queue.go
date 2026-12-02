@@ -9,7 +9,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"maps"
-	"strings"
 	"time"
 
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-manager/internal/generated/pkg/api"
@@ -21,7 +20,6 @@ import (
 )
 
 const (
-	PublicWorkloadsAPIPath                = "/api/v2/workloads"
 	WorkloadsQueueTableName               = "workloads_queue"
 	WorkloadsQueueColumnId                = "id"
 	WorkloadsQueueColumnUpdateCount       = "update_count"
@@ -35,12 +33,7 @@ const (
 	WorkloadsQueueColumnUpdatedAt         = "updated_at"
 	WorkloadsQueueColumnUpdatedBy         = "updated_by"
 	WorkloadsQueueColumnTranslatedFromV1  = "translated_from_v1"
-	WorkloadsQueueColumnInputRequestPath  = "input_request_path"
 )
-
-func IsPublicYAMLSubmission(inputRequestPath string, translatedFromV1 bool) bool {
-	return !translatedFromV1 && strings.TrimSuffix(inputRequestPath, "/") == PublicWorkloadsAPIPath
-}
 
 // MnnvlConfiguration represents MNNVL configuration
 type MnnvlConfiguration struct {
