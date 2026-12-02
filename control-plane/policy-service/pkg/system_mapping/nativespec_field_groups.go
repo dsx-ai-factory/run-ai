@@ -318,6 +318,7 @@ func nativeSpecFgFields() []SystemFgField {
 		{Name: "storage-Git-Branch", Formatter: keyValue, SpecRef: convutils.Ref("branch"), Type: api.MAPPINGFIELDTYPE_STRING, ItemSelectors: selGits},
 		{Name: "storage-Git-Revision", Formatter: keyValue, SpecRef: convutils.Ref("revision"), Type: api.MAPPINGFIELDTYPE_STRING, ItemSelectors: selGits},
 		{Name: "storage-Git-Path", Formatter: keyValue, SpecRef: convutils.Ref("path"), Type: api.MAPPINGFIELDTYPE_STRING, ItemSelectors: selGits},
+		{Name: "storage-Git-SizeLimit", Formatter: keyValue, SpecRef: convutils.Ref("sizeLimit"), Type: api.MAPPINGFIELDTYPE_QUANTITY, ItemSelectors: selGits},
 		{Name: "storage-Git-PasswordSecret", Formatter: keyValue, SpecRef: convutils.Ref("passwordSecret"), Type: api.MAPPINGFIELDTYPE_STRING, ItemSelectors: selGits},
 		{Name: "storage-Git-SecretKeyOfPassword", Formatter: keyValue, SpecRef: convutils.Ref("secretKeyOfPassword"), Type: api.MAPPINGFIELDTYPE_STRING, ItemSelectors: selGits},
 		{Name: "storage-Git-SecretKeyOfUser", Formatter: keyValue, SpecRef: convutils.Ref("secretKeyOfUser"), Type: api.MAPPINGFIELDTYPE_STRING, ItemSelectors: selGits},

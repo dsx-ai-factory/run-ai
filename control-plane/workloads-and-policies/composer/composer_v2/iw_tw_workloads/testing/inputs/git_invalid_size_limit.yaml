@@ -1,0 +1,7 @@
+image: ubuntu
+
+storage:
+  git:
+    - repository: "https://runai.public.github.com"
+      path: /container/my-repository
+      sizeLimit: lots

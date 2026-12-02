@@ -41,6 +41,11 @@ type GitRules struct {
 	//Path *StringRules `json:"path,omitempty"`
 	Path *StringRules `json:"path,omitempty" gorm:"serializer:json; type:jsonb;"`
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
+
+	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
+	//SizeLimit *QuantityRules `json:"sizeLimit,omitempty"`
+	SizeLimit *QuantityRules `json:"sizeLimit,omitempty" gorm:"serializer:json; type:jsonb;"`
+	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
 }
 
 // AssertGitRulesRequired checks if the required fields are not zero-ed
@@ -62,6 +67,11 @@ func AssertGitRulesRequired(obj GitRules) error {
 	}
 	if obj.Path != nil {
 		if err := AssertStringRulesRequired(*obj.Path); err != nil {
+			return err
+		}
+	}
+	if obj.SizeLimit != nil {
+		if err := AssertQuantityRulesRequired(*obj.SizeLimit); err != nil {
 			return err
 		}
 	}
@@ -107,6 +117,16 @@ func AssertGitRulesConstraints(obj GitRules) error {
 	//////////////////////// RUNAI END //////////////////////////
 	if obj.Path != nil {
 		if err := AssertStringRulesConstraints(*obj.Path); err != nil {
+			return err
+		}
+	}
+	//////////////////////// RUNAI START (18.2) //////////////////////////
+	//////////////////////// RUNAI END //////////////////////////
+	//////////////////////// RUNAI START (2.1) //////////////////////////
+
+	//////////////////////// RUNAI END //////////////////////////
+	if obj.SizeLimit != nil {
+		if err := AssertQuantityRulesConstraints(*obj.SizeLimit); err != nil {
 			return err
 		}
 	}

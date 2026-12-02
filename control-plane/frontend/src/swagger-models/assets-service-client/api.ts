@@ -5924,6 +5924,12 @@ export interface GitInstance {
      * @memberof GitInstance
      */
     'secretRef'?: GitSecretRef | null;
+    /**
+     * The maximum amount of local storage the Git repository volume may use, including anything the workload writes under the repository path. When exceeded, the kubelet evicts the pod. Specify using Kubernetes quantity format (e.g., 1G, 500Mi). If empty, the volume is unbounded.
+     * @type {string}
+     * @memberof GitInstance
+     */
+    'sizeLimit'?: string | null;
 }
 /**
  * 
@@ -5937,6 +5943,12 @@ export interface GitInstanceAllOf {
      * @memberof GitInstanceAllOf
      */
     'secretRef'?: GitSecretRef | null;
+    /**
+     * The maximum amount of local storage the Git repository volume may use, including anything the workload writes under the repository path. When exceeded, the kubelet evicts the pod. Specify using Kubernetes quantity format (e.g., 1G, 500Mi). If empty, the volume is unbounded.
+     * @type {string}
+     * @memberof GitInstanceAllOf
+     */
+    'sizeLimit'?: string | null;
 }
 /**
  * 
