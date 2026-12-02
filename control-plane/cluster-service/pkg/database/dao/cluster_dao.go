@@ -119,7 +119,7 @@ func GetClusters(ctx context.Context, tenantId int32, verbosity ext_api.Verbosit
 		}
 
 		if limit > 0 {
-			applyPaginationParam(query, offset, limit)
+			query = applyPaginationParam(query, offset, limit)
 		}
 
 		query = query.Where(GetPermittedScopesFilter(permittedScopes, "id"))
