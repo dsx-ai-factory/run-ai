@@ -339,6 +339,8 @@ test.describe(`Node Pool UI E2E Tests, tags: ${tags.tool.ui} ${tags.resource.wor
                     envTemplate: envTemplate,
                     computeTemplate: computeTemplate
                 });
+                // Preserve cleanup targets if a later submission or status wait fails.
+                currentWorkloadNames.push(workloadName);
                 logger.info(`Submitted ${i + 1} of ${count} workload ${workloadName}`);
             }
             for (const name of workloadNames) {
@@ -578,7 +580,6 @@ test.describe(`Node Pool UI E2E Tests, tags: ${tags.tool.ui} ${tags.resource.wor
         test('T4060005: Node pool with node affinity test', async function () {
             test.setTimeout(300 * 1000);
             videoName = 'T4060005-nodepool-node-affinity';
-            let workloadNames: string[] = [];
             const NODE_AFFINITY_LABEL_KEY = TEST_NODE_AFFINITY_LABEL_KEY;
             const NODE_AFFINITY_LABEL_VALUE = 'nodepooltest';
             const WORKLOAD_COUNT = 3;
@@ -634,7 +635,7 @@ test.describe(`Node Pool UI E2E Tests, tags: ${tags.tool.ui} ${tags.resource.wor
                 await loginAsUser(authPage, loginUi, flowRootState.users.l1_researcher);
                 await workloadPage.navigateToWorkloads();
 
-                workloadNames = await createAndWaitWorkloads(
+                currentWorkloadNames = await createAndWaitWorkloads(
                     hybridForm,
                     workloadPage,
                     WORKLOAD_COUNT,
@@ -648,7 +649,7 @@ test.describe(`Node Pool UI E2E Tests, tags: ${tags.tool.ui} ${tags.resource.wor
 
             await test.step('Check that all workloads are running on the node with affinity', async () => {
                 logger.info('Verifying all workloads run on the node with affinity label');
-                for (const workloadName of workloadNames) {
+                for (const workloadName of currentWorkloadNames) {
                     const nodeName = await workloadUtils.getNodeNameByJob(namespace, {
                         name: workloadName
                     } as any);
@@ -696,6 +697,16 @@ test.describe(`Node Pool UI E2E Tests, tags: ${tags.tool.ui} ${tags.resource.wor
                     };
                     await nodePoolPage.createBasicNodePool(nodePoolRequest);
                     expect(await nodePoolPage.isTableIncludeNodePool(nodePoolName)).toBe(true);
+                    await nodePoolUtils.waitForNodePoolCrdProperty(
+                        nodePoolName,
+                        'status',
+                        (status) =>
+                            status?.phase === NodePool.StatusEnum.Ready &&
+                            status.nodes?.some(
+                                (node) =>
+                                    node.name === workerNodeName && node.status === NodePool.StatusEnum.Ready
+                            )
+                    );
 
                     const createdNodePool = (await waitUtils.waitForObject(
                         async () => {
