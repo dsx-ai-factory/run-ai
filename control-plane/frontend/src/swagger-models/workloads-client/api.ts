@@ -23524,7 +23524,7 @@ export interface WorkflowGroupFields {
      */
     'leader'?: string | null;
     /**
-     * The name of the group. It must be unique in the workflow, and begin with a letter. (mandatory)
+     * The name of the group. It must be unique in the workflow, begin with a letter, and end with a letter or a digit. (mandatory)
      * @type {string}
      * @memberof WorkflowGroupFields
      */
@@ -23561,7 +23561,7 @@ export interface WorkflowGroupsInner {
      */
     'leader'?: string | null;
     /**
-     * The name of the group. It must be unique in the workflow, and begin with a letter. (mandatory)
+     * The name of the group. It must be unique in the workflow, begin with a letter, and end with a letter or a digit. (mandatory)
      * @type {string}
      * @memberof WorkflowGroupsInner
      */
@@ -23866,13 +23866,13 @@ export interface WorkflowStorageProfile {
  */
 export interface WorkflowStorageRefInput {
     /**
-     * The name of the group. It must be unique in the workflow, and begin with a letter. (mandatory)
+     * The name of the group. It must be unique in the workflow, begin with a letter, and end with a letter or a digit. (mandatory)
      * @type {string}
      * @memberof WorkflowStorageRefInput
      */
     'group'?: string | null;
     /**
-     * The name of the task. It must be unique in its group, and begin with a letter. It can be omitted in a group with a single task, which then takes the group\'s name.
+     * The name of the task. It must be unique in its group, begin with a letter, and end with a letter or a digit. It can be omitted in a group with a single task, which then takes the group\'s name.
      * @type {string}
      * @memberof WorkflowStorageRefInput
      */
@@ -23964,7 +23964,7 @@ export interface WorkflowTask {
      */
     'labels'?: Array<Label> | null;
     /**
-     * The name of the task. It must be unique in its group, and begin with a letter. It can be omitted in a group with a single task, which then takes the group\'s name.
+     * The name of the task. It must be unique in its group, begin with a letter, and end with a letter or a digit. It can be omitted in a group with a single task, which then takes the group\'s name.
      * @type {string}
      * @memberof WorkflowTask
      */

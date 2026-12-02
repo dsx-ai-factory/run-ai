@@ -54661,13 +54661,13 @@ components:
           type: string
       type: object
     GroupName:
-      description: "The name of the group. It must be unique in the workflow, and\
-        \ begin with a letter. (mandatory)"
+      description: "The name of the group. It must be unique in the workflow, begin\
+        \ with a letter, and end with a letter or a digit. (mandatory)"
       example: hil
       maxLength: 63
       minLength: 1
       nullable: true
-      pattern: "^[a-z][-a-z0-9]{0,62}$"
+      pattern: "^[a-z]([-a-z0-9]{0,61}[a-z0-9])?$"
       type: string
     GroupDependsOn:
       description: "The names of the groups that must finish successfully before this\
@@ -54688,7 +54688,7 @@ components:
       maxLength: 63
       minLength: 1
       nullable: true
-      pattern: "^[a-z][-a-z0-9]{0,62}$"
+      pattern: "^[a-z]([-a-z0-9]{0,61}[a-z0-9])?$"
       type: string
     SynchronizedStartPort:
       description: The port that the tasks of the group use to reach each other before
@@ -54764,16 +54764,16 @@ components:
           maxLength: 63
           minLength: 1
           nullable: true
-          pattern: "^[a-z][-a-z0-9]{0,62}$"
+          pattern: "^[a-z]([-a-z0-9]{0,61}[a-z0-9])?$"
           type: string
         name:
           description: "The name of the group. It must be unique in the workflow,\
-            \ and begin with a letter. (mandatory)"
+            \ begin with a letter, and end with a letter or a digit. (mandatory)"
           example: hil
           maxLength: 63
           minLength: 1
           nullable: true
-          pattern: "^[a-z][-a-z0-9]{0,62}$"
+          pattern: "^[a-z]([-a-z0-9]{0,61}[a-z0-9])?$"
           type: string
         nodePools:
           description: A prioritized list of node pools for the scheduler to run the
@@ -54802,14 +54802,14 @@ components:
       pattern: .*
       type: string
     TaskName:
-      description: "The name of the task. It must be unique in its group, and begin\
-        \ with a letter. It can be omitted in a group with a single task, which then\
-        \ takes the group's name."
+      description: "The name of the task. It must be unique in its group, begin with\
+        \ a letter, and end with a letter or a digit. It can be omitted in a group\
+        \ with a single task, which then takes the group's name."
       example: train
       maxLength: 63
       minLength: 1
       nullable: true
-      pattern: "^[a-z][-a-z0-9]{0,62}$"
+      pattern: "^[a-z]([-a-z0-9]{0,61}[a-z0-9])?$"
       type: string
     TaskRetryLimit:
       description: "The maximum number of retries. The task is retried when it ends\
@@ -54923,22 +54923,22 @@ components:
       properties:
         group:
           description: "The name of the group. It must be unique in the workflow,\
-            \ and begin with a letter. (mandatory)"
+            \ begin with a letter, and end with a letter or a digit. (mandatory)"
           example: hil
           maxLength: 63
           minLength: 1
           nullable: true
-          pattern: "^[a-z][-a-z0-9]{0,62}$"
+          pattern: "^[a-z]([-a-z0-9]{0,61}[a-z0-9])?$"
           type: string
         task:
-          description: "The name of the task. It must be unique in its group, and\
-            \ begin with a letter. It can be omitted in a group with a single task,\
-            \ which then takes the group's name."
+          description: "The name of the task. It must be unique in its group, begin\
+            \ with a letter, and end with a letter or a digit. It can be omitted in\
+            \ a group with a single task, which then takes the group's name."
           example: train
           maxLength: 63
           minLength: 1
           nullable: true
-          pattern: "^[a-z][-a-z0-9]{0,62}$"
+          pattern: "^[a-z]([-a-z0-9]{0,61}[a-z0-9])?$"
           type: string
         mountPath:
           description: The path of the folder in the task's container. (mandatory)
@@ -55478,14 +55478,14 @@ components:
           nullable: true
           type: array
         name:
-          description: "The name of the task. It must be unique in its group, and\
-            \ begin with a letter. It can be omitted in a group with a single task,\
-            \ which then takes the group's name."
+          description: "The name of the task. It must be unique in its group, begin\
+            \ with a letter, and end with a letter or a digit. It can be omitted in\
+            \ a group with a single task, which then takes the group's name."
           example: train
           maxLength: 63
           minLength: 1
           nullable: true
-          pattern: "^[a-z][-a-z0-9]{0,62}$"
+          pattern: "^[a-z]([-a-z0-9]{0,61}[a-z0-9])?$"
           type: string
         placementRef:
           description: "The name of the profile, which tasks use to reference it.\

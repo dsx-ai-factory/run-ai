@@ -85,10 +85,10 @@ type WorkflowTask struct {
 	Labels *[]Label `json:"labels,omitempty" gorm:"serializer:json; type:jsonb;"`
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
 
-	// The name of the task. It must be unique in its group, and begin with a letter. It can be omitted in a group with a single task, which then takes the group's name.
+	// The name of the task. It must be unique in its group, begin with a letter, and end with a letter or a digit. It can be omitted in a group with a single task, which then takes the group's name.
 	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
-	//Name *string `json:"name,omitempty" validate:"regexp=^[a-z][-a-z0-9]{0,62}$"`
-	Name *string `json:"name,omitempty" gorm:"" validate:"regexp=^[a-z][-a-z0-9]{0,62}$"`
+	//Name *string `json:"name,omitempty" validate:"regexp=^[a-z]([-a-z0-9]{0,61}[a-z0-9])?$"`
+	Name *string `json:"name,omitempty" gorm:"" validate:"regexp=^[a-z]([-a-z0-9]{0,61}[a-z0-9])?$"`
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
 
 	// The name of the profile, which tasks use to reference it. It must be unique among the profiles of its kind. (mandatory)
@@ -356,7 +356,7 @@ func AssertWorkflowTaskConstraints(obj WorkflowTask) error {
 		}
 	}
 	//////////////////////// RUNAI START (18.2) //////////////////////////
-	if patternErr := runaihttp.AssertPattern(obj.Name, "Name", "/^[a-z][-a-z0-9]{0,62}$/"); patternErr != nil {
+	if patternErr := runaihttp.AssertPattern(obj.Name, "Name", "/^[a-z]([-a-z0-9]{0,61}[a-z0-9])?$/"); patternErr != nil {
 		return &ParsingError{Param: "Name", Err: patternErr}
 	}
 	if minLengthErr := runaihttp.AssertMinLength(obj.Name, "Name", 1); minLengthErr != nil {

@@ -54465,14 +54465,14 @@ components:
       type: object
     GroupName:
       description: >-
-        The name of the group. It must be unique in the workflow, and begin with
-        a letter. (mandatory)
+        The name of the group. It must be unique in the workflow, begin with a
+        letter, and end with a letter or a digit. (mandatory)
       type: string
       minLength: 1
       maxLength: 63
       example: hil
       nullable: true
-      pattern: '^[a-z][-a-z0-9]{0,62}$'
+      pattern: '^[a-z]([-a-z0-9]{0,61}[a-z0-9])?$'
     GroupDependsOn:
       description: >-
         The names of the groups that must finish successfully before this group
@@ -54495,7 +54495,7 @@ components:
       maxLength: 63
       example: train
       nullable: true
-      pattern: '^[a-z][-a-z0-9]{0,62}$'
+      pattern: '^[a-z]([-a-z0-9]{0,61}[a-z0-9])?$'
     SynchronizedStartPort:
       description: >-
         The port that the tasks of the group use to reach each other before they
@@ -54558,15 +54558,15 @@ components:
       pattern: .*
     TaskName:
       description: >-
-        The name of the task. It must be unique in its group, and begin with a
-        letter. It can be omitted in a group with a single task, which then
-        takes the group's name.
+        The name of the task. It must be unique in its group, begin with a
+        letter, and end with a letter or a digit. It can be omitted in a group
+        with a single task, which then takes the group's name.
       type: string
       minLength: 1
       maxLength: 63
       example: train
       nullable: true
-      pattern: '^[a-z][-a-z0-9]{0,62}$'
+      pattern: '^[a-z]([-a-z0-9]{0,61}[a-z0-9])?$'
     TaskRetryLimit:
       description: >-
         The maximum number of retries. The task is retried when it ends with one
