@@ -7,7 +7,6 @@ package controller
 
 import (
 	"context"
-	"strconv"
 	"sync"
 
 	reconsilestate "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/dromos/pkg/reconcile"
@@ -24,7 +23,6 @@ import (
 	ctrlbuilder "sigs.k8s.io/controller-runtime/pkg/builder"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/controller"
-	"sigs.k8s.io/controller-runtime/pkg/event"
 	"sigs.k8s.io/controller-runtime/pkg/handler"
 	"sigs.k8s.io/controller-runtime/pkg/log"
 	"sigs.k8s.io/controller-runtime/pkg/predicate"
@@ -44,12 +42,11 @@ type WorkloadRunnerController struct {
 	// should be accessed with watchMutex.
 	activeWatches map[schema.GroupVersionKind]bool
 	// watchMutex to protect watch gvk once.
-	watchMutex            sync.Mutex
-	pluginFramework       *framework.Framework
-	kartaUtils            *kartautils.Factory
-	templateParser        *templateutils.Parser
-	name                  string
-	updateCountAnnotation string
+	watchMutex      sync.Mutex
+	pluginFramework *framework.Framework
+	kartaUtils      *kartautils.Factory
+	templateParser  *templateutils.Parser
+	name            string
 }
 
 func NewWorkloadRunnerController(client client.Client, fw *framework.Framework, recorder record.EventRecorder) *WorkloadRunnerController {
@@ -71,34 +68,13 @@ func (c *WorkloadRunnerController) WithName(name string) *WorkloadRunnerControll
 	return c
 }
 
-// WithUpdateCountAnnotation selects the runner annotation to watch and report in status.updateResult.
-func (c *WorkloadRunnerController) WithUpdateCountAnnotation(key string) *WorkloadRunnerController {
-	c.updateCountAnnotation = key
-	return c
-}
-
-func (c *WorkloadRunnerController) updateCountValue(obj client.Object) string {
-	if c.updateCountAnnotation == "" {
-		return ""
-	}
-	return obj.GetAnnotations()[c.updateCountAnnotation]
-}
-
-func (c *WorkloadRunnerController) runnerUpdated(e event.UpdateEvent) bool {
-	if e.ObjectOld == nil || e.ObjectNew == nil {
-		return false
-	}
-	return e.ObjectOld.GetGeneration() != e.ObjectNew.GetGeneration() ||
-		c.updateCountValue(e.ObjectOld) != c.updateCountValue(e.ObjectNew)
-}
-
 func (c *WorkloadRunnerController) SetupWithManager(ctx context.Context, mgr ctrl.Manager) error {
 	c.manager = mgr
 
 	builder := ctrl.NewControllerManagedBy(mgr).
 		Named(c.name).
 		For(&dromosv1alpha1.WorkloadRunner{}, ctrlbuilder.WithPredicates(
-			predicate.Funcs{UpdateFunc: c.runnerUpdated},
+			predicate.GenerationChangedPredicate{},
 			dromospredicates.ManagedByPredicate(""),
 		)).
 		Watches(&kartav1alpha1.Karta{},
@@ -140,14 +116,10 @@ func (c *WorkloadRunnerController) Reconcile(ctx context.Context, req ctrl.Reque
 
 	state := reconsilestate.New()
 
-	count, countErr := strconv.ParseInt(c.updateCountValue(&runner), 10, 64)
-	trackingUpdate := countErr == nil && count > 0
-	stage, specResult := c.reconcileSpec(ctx, &runner, state)
-	if trackingUpdate {
-		result := workloadUpdateResult(count, stage, specResult.Err, runner.Status.Conditions)
-		recordWorkloadUpdateResult(&runner.Status, result)
-	}
-	statusResult := c.reconcileStatusAndRunPostPhase(ctx, &runner, specResult, state, trackingUpdate)
+	writeState, specResult := c.reconcileSpec(ctx, &runner, state)
+	outcome := resourceWriteOutcome(writeState, specResult.Err, runner.Status.Conditions)
+	persistObserverStatus := c.pluginFramework.RunResourceWriteObservers(ctx, &runner, outcome)
+	statusResult := c.reconcileStatusAndRunPostPhase(ctx, &runner, specResult, state, persistObserverStatus)
 
 	if statusResult.ShortCircuitReconcileFlow() {
 		return statusResult.Result()

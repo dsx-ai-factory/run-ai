@@ -6383,48 +6383,6 @@ spec:
                 - Restarting
                 - Unknown
                 type: string
-              updateResult:
-                description: |-
-                  UpdateResult records the outcome for the latest update count attempted by the controller
-                  and the highest update count with a confirmed workload resource write.
-                properties:
-                  message:
-                    description: Message gives human-readable details about the outcome.
-                    type: string
-                  reason:
-                    description: Reason is a machine-readable identifier for the diagnostic.
-                    type: string
-                  stage:
-                    description: Stage identifies whether the controller reached the
-                      write to the main workload resource.
-                    enum:
-                    - BeforeResourceWrite
-                    - ResourceWrite
-                    type: string
-                  state:
-                    description: |-
-                      State indicates whether the write of the main workload resource was accepted,
-                      the attempt failed, or the outcome is still pending.
-                    enum:
-                    - Pending
-                    - Accepted
-                    - Failed
-                    type: string
-                  successfulResourceWriteUpdateCount:
-                    description: |-
-                      SuccessfulResourceWriteUpdateCount is the highest update count for which the Kubernetes API server
-                      confirmed a write to the main workload resource. Omitted until the first confirmed write.
-                    format: int64
-                    type: integer
-                  updateCount:
-                    description: UpdateCount is the positive, increasing count supplied
-                      for this WorkloadRunner update.
-                    format: int64
-                    type: integer
-                required:
-                - state
-                - updateCount
-                type: object
             type: object
         type: object
     served: true

@@ -40,6 +40,7 @@ type Framework struct {
 	mutatorPlugins             []MutatorPlugin
 	resourceMutatePlugins      []ResourceMutatePlugin
 	additionalResourcesPlugins []AdditionalResourcePlugin
+	resourceWriteObservers     []ResourceWriteObserverPlugin
 	statusPlugins              []StatusPlugin
 	postPhasePlugins           []PostPhasePlugin
 	config                     Config
@@ -59,6 +60,7 @@ func NewFramework(registry Registry, config *Config) *Framework {
 		mutatorPlugins:             []MutatorPlugin{},
 		resourceMutatePlugins:      []ResourceMutatePlugin{},
 		additionalResourcesPlugins: []AdditionalResourcePlugin{},
+		resourceWriteObservers:     []ResourceWriteObserverPlugin{},
 		statusPlugins:              []StatusPlugin{},
 		postPhasePlugins:           []PostPhasePlugin{},
 		config:                     *config,
@@ -85,6 +87,10 @@ func NewFramework(registry Registry, config *Config) *Framework {
 
 		if additionalResourcesPlugin, ok := plugin.(AdditionalResourcePlugin); ok {
 			f.additionalResourcesPlugins = append(f.additionalResourcesPlugins, additionalResourcesPlugin)
+		}
+
+		if observer, ok := plugin.(ResourceWriteObserverPlugin); ok {
+			f.resourceWriteObservers = append(f.resourceWriteObservers, observer)
 		}
 
 		if resourcesStatusPlugin, ok := plugin.(StatusPlugin); ok {
@@ -258,6 +264,17 @@ func (f *Framework) RunHandleAdditionalResources(
 	}
 
 	return nil
+}
+
+// RunResourceWriteObservers returns whether any observer has status to persist.
+func (f *Framework) RunResourceWriteObservers(ctx context.Context, runner *dromosv1alpha1.WorkloadRunner, outcome ResourceWriteOutcome) bool {
+	persistStatus := false
+	for _, observer := range f.resourceWriteObservers {
+		if observer.ObserveResourceWrite(ctx, runner, outcome) {
+			persistStatus = true
+		}
+	}
+	return persistStatus
 }
 
 // RunResourcesStatus runs all the resources status plugins to handle resources status.

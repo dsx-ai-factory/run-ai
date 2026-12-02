@@ -41,13 +41,12 @@ type SetupFunc func(ctx context.Context, mgr ctrl.Manager) error
 
 // opts is the internal options bag populated by Option values.
 type opts struct {
-	plugins               []framework.PluginBuilder
-	schemeBuilders        []func(*runtime.Scheme) error
-	scheme                *runtime.Scheme
-	config                *config.DromosConfig
-	restConfig            *rest.Config
-	managerSetup          []SetupFunc
-	updateCountAnnotation string
+	plugins        []framework.PluginBuilder
+	schemeBuilders []func(*runtime.Scheme) error
+	scheme         *runtime.Scheme
+	config         *config.DromosConfig
+	restConfig     *rest.Config
+	managerSetup   []SetupFunc
 }
 
 // Option configures RunController.
@@ -56,12 +55,6 @@ type Option func(*opts)
 // WithPlugins registers one or more plugin builders.
 func WithPlugins(builders ...framework.PluginBuilder) Option {
 	return func(o *opts) { o.plugins = append(o.plugins, builders...) }
-}
-
-// WithUpdateCountAnnotation enables reporting update results for runners carrying this annotation.
-// The consumer supplies a positive integer that increases with each update to a runner.
-func WithUpdateCountAnnotation(key string) Option {
-	return func(o *opts) { o.updateCountAnnotation = key }
 }
 
 // WithSchemeBuilders registers additional AddToScheme functions on top of
@@ -151,8 +144,7 @@ func RunController(ctx context.Context, options ...Option) error {
 	}
 
 	recorder := mgr.GetEventRecorderFor(controllerName)
-	workloadRunnerController := controller.NewWorkloadRunnerController(mgr.GetClient(), fw, recorder).
-		WithUpdateCountAnnotation(o.updateCountAnnotation)
+	workloadRunnerController := controller.NewWorkloadRunnerController(mgr.GetClient(), fw, recorder)
 	if err = workloadRunnerController.SetupWithManager(ctx, mgr); err != nil {
 		return fmt.Errorf("setup controller: %w", err)
 	}

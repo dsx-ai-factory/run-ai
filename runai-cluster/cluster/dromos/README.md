@@ -98,7 +98,7 @@ func (p *Plugin) WebhookMutate(_ context.Context, runner *v1alpha1.WorkloadRunne
 var _ framework.MutatorPlugin = &Plugin{}
 ```
 
-A single struct can implement any subset of the 6 interfaces - the framework
+A single struct can implement any subset of the interfaces - the framework
 type-asserts each one at startup and routes hooks accordingly. A builder may
 return `(nil, framework.ErrPluginDisabled)` to opt out at start time.
 
@@ -107,7 +107,7 @@ return `(nil, framework.ErrPluginDisabled)` to opt out at start time.
 > controller can reach, including the admission webhook path. **Only register
 > plugins you trust.**
 
-## The 6 hook interfaces
+## Plugin interfaces
 
 | Interface | When invoked | Use for |
 |---|---|---|
@@ -116,7 +116,9 @@ return `(nil, framework.ErrPluginDisabled)` to opt out at start time.
 | `MutatorPlugin` | admission webhook | mutate `WorkloadRunner` before persistence |
 | `ResourceMutatePlugin` | reconcile, multi-round | mutate the rendered child manifest until convergence |
 | `AdditionalResourcePlugin` | reconcile | create supporting K8s resources (Services, ConfigMaps, etc.) |
+| `ResourceWriteObserverPlugin` | after the main resource write attempt or an earlier failure | record the outcome on the runner before Dromos saves status |
 | `StatusPlugin` | reconcile | report plugin-specific conditions and phase onto status |
+| `PostPhasePlugin` | after Dromos saves status | act on the observed workload phase |
 
 ## API stability
 
@@ -131,5 +133,5 @@ specific version in your `go.mod` and re-vet on upgrade.
 - [`plugins/mnnvl/`](plugins/mnnvl), [`plugins/storage/`](plugins/storage),
   [`plugins/nodeaffinity/`](plugins/nodeaffinity),
   [`../anyworkload-controller/plugins/networking/`](../anyworkload-controller/plugins/networking) - working in-tree plugins.
-- [`pkg/plugin/framework/interface.go`](pkg/plugin/framework/interface.go) - the 6 plugin interfaces + PluginBuilder.
+- [`pkg/plugin/framework/interface.go`](pkg/plugin/framework/interface.go) - the plugin interfaces and `PluginBuilder`.
 - [`pkg/app/app.go`](pkg/app/app.go) - `RunController()`, the boot sequence.

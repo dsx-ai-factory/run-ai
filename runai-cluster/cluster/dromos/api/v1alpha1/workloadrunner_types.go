@@ -15,7 +15,9 @@ import (
 	gatewayv1 "sigs.k8s.io/gateway-api/apis/v1"
 )
 
-const WorkloadRunnerKind = "WorkloadRunner"
+const (
+	WorkloadRunnerKind = "WorkloadRunner"
+)
 
 // WorkloadRunnerSpec defines the desired state of WorkloadRunner
 type WorkloadRunnerSpec struct {
@@ -284,51 +286,7 @@ type WorkloadRunnerStatus struct {
 	// +kubebuilder:validation:Optional
 	// +kubebuilder:validation:MaxProperties=25
 	Plugins map[string]*PluginStatus `json:"plugins,omitempty"`
-
-	// UpdateResult records the outcome for the latest update count attempted by the controller
-	// and the highest update count with a confirmed workload resource write.
-	// +optional
-	UpdateResult *WorkloadRunnerUpdateResult `json:"updateResult,omitempty"`
 }
-
-// WorkloadRunnerUpdateResult describes the controller's attempt to apply a workload configuration.
-type WorkloadRunnerUpdateResult struct {
-	// UpdateCount is the positive, increasing count supplied for this WorkloadRunner update.
-	UpdateCount int64 `json:"updateCount"`
-	// State indicates whether the write of the main workload resource was accepted,
-	// the attempt failed, or the outcome is still pending.
-	State WorkloadRunnerUpdateState `json:"state"`
-	// Stage identifies whether the controller reached the write to the main workload resource.
-	// +optional
-	Stage WorkloadRunnerUpdateStage `json:"stage,omitempty"`
-	// Reason is a machine-readable identifier for the diagnostic.
-	// +optional
-	Reason string `json:"reason,omitempty"`
-	// Message gives human-readable details about the outcome.
-	// +optional
-	Message string `json:"message,omitempty"`
-	// SuccessfulResourceWriteUpdateCount is the highest update count for which the Kubernetes API server
-	// confirmed a write to the main workload resource. Omitted until the first confirmed write.
-	// +optional
-	SuccessfulResourceWriteUpdateCount *int64 `json:"successfulResourceWriteUpdateCount,omitempty"`
-}
-
-// +kubebuilder:validation:Enum=Pending;Accepted;Failed
-type WorkloadRunnerUpdateState string
-
-const (
-	UpdateStatePending  WorkloadRunnerUpdateState = "Pending"
-	UpdateStateAccepted WorkloadRunnerUpdateState = "Accepted"
-	UpdateStateFailed   WorkloadRunnerUpdateState = "Failed"
-)
-
-// +kubebuilder:validation:Enum=BeforeResourceWrite;ResourceWrite
-type WorkloadRunnerUpdateStage string
-
-const (
-	UpdateStageBeforeResourceWrite WorkloadRunnerUpdateStage = "BeforeResourceWrite"
-	UpdateStageResourceWrite       WorkloadRunnerUpdateStage = "ResourceWrite"
-)
 
 // +kubebuilder:validation:Enum=Creating;Pending;Initializing;Running;Stopped;Degraded;Failed;Completed;Suspended;Suspending;Resuming;Restarting;Unknown
 type WorkloadRunnerPhase string

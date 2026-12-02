@@ -9,6 +9,7 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/dromos/pkg/plugin/framework"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/dromos/pkg/reconcile"
 
 	dromosv1alpha1 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/dromos/api/v1alpha1"
@@ -32,14 +33,14 @@ func (c *WorkloadRunnerController) reconcileSpec(
 	ctx context.Context,
 	runner *dromosv1alpha1.WorkloadRunner,
 	state *reconcile.State,
-) (dromosv1alpha1.WorkloadRunnerUpdateStage, reconcile.StepResult) {
+) (framework.ResourceWriteState, reconcile.StepResult) {
 	logger := log.FromContext(ctx)
 
 	template, err := c.templateParser.Parse(runner.Spec.Template)
 	if err != nil {
 		logger.Error(err, "Failed to parse template for WorkloadRunner", "namespace", runner.Namespace, "name", runner.Name)
 		state.AddControllerIssue(runner, err, true, "failed to parse template for WorkloadRunner", issue.Internal)
-		return dromosv1alpha1.UpdateStageBeforeResourceWrite, reconcile.WithError(fmt.Errorf("failed to parse template: %w", err))
+		return framework.ResourceWriteNotAttempted, reconcile.WithError(fmt.Errorf("failed to parse template: %w", err))
 	}
 
 	gvk := template.GroupVersionKind()
@@ -66,15 +67,15 @@ func (c *WorkloadRunnerController) reconcileSpec(
 				kartaNotFoundMsg)
 			// In case of missing Karta, there is no need to requeue every x minutes.
 			// we are watching Karta cr, the runner will reconcile when we detect a change.
-			return dromosv1alpha1.UpdateStageBeforeResourceWrite, reconcile.DoNotRequeue()
+			return framework.ResourceWriteNotAttempted, reconcile.DoNotRequeue()
 		}
 		state.AddControllerIssue(runner, err, true, "failed to get Karta for GVK", issue.Internal)
-		return dromosv1alpha1.UpdateStageBeforeResourceWrite, reconcile.WithError(fmt.Errorf("failed to get Karta for GVK: %s: %w", gvk.String(), err))
+		return framework.ResourceWriteNotAttempted, reconcile.WithError(fmt.Errorf("failed to get Karta for GVK: %s: %w", gvk.String(), err))
 	}
 
 	if isValid, err := c.validateAttachedGVK(ctx, runner, gvk, karta); err != nil {
 		state.AddControllerIssue(runner, err, true, "error validating attached GVK", issue.Internal)
-		return dromosv1alpha1.UpdateStageBeforeResourceWrite, reconcile.WithError(err)
+		return framework.ResourceWriteNotAttempted, reconcile.WithError(err)
 	} else if !isValid {
 		logger.V(2).Info( //nolint:mnd // log verbosity level
 			"Warning: Attached GVK / its Karta is not valid, skipping reconciliation",
@@ -86,16 +87,16 @@ func (c *WorkloadRunnerController) reconcileSpec(
 		state.AddControllerIssue(runner, err, true, "Karta is not valid", issue.Internal)
 		runner.Status.Phase = dromosv1alpha1.WorkloadRunnerPhaseUnknown
 		runner.Status.ResourcePhase = dromosv1alpha1.WorkloadRunnerPhaseUnknown
-		return dromosv1alpha1.UpdateStageBeforeResourceWrite, reconcile.DoNotRequeue()
+		return framework.ResourceWriteNotAttempted, reconcile.DoNotRequeue()
 	}
 
 	if err = c.watchForGVK(ctx, gvk); err != nil {
 		logger.Error(err, "Failed to setup watch for WorkloadRunner", "namespace", runner.Namespace, "name", runner.Name)
 		state.AddControllerIssue(runner, err, true, "GVK watch failed", issue.Internal)
-		return dromosv1alpha1.UpdateStageBeforeResourceWrite, reconcile.WithError(fmt.Errorf("failed to setup watch: %w", err))
+		return framework.ResourceWriteNotAttempted, reconcile.WithError(fmt.Errorf("failed to setup watch: %w", err))
 	}
 
-	stage, err := c.buildResources(ctx, runner, template, karta, state)
+	writeState, err := c.buildResources(ctx, runner, template, karta, state)
 	if err != nil {
 		logger.Error(
 			err,
@@ -105,12 +106,12 @@ func (c *WorkloadRunnerController) reconcileSpec(
 		)
 		state.AddControllerIssue(runner, err, true, "failed to build resources for WorkloadRunner", issue.Internal)
 
-		return stage, reconcile.WithError(fmt.Errorf("failed to get/create attached resource: %w", err))
+		return writeState, reconcile.WithError(fmt.Errorf("failed to get/create attached resource: %w", err))
 	}
 
 	logger.Info("Successfully reconciled spec for WorkloadRunner", "namespace", runner.Namespace, "name", runner.Name)
 
-	return stage, reconcile.Continue()
+	return writeState, reconcile.Continue()
 }
 
 func (c *WorkloadRunnerController) watchForGVK(ctx context.Context, gvk schema.GroupVersionKind) error {
@@ -142,18 +143,18 @@ func (c *WorkloadRunnerController) buildResources(
 	template *unstructured.Unstructured,
 	karta *kartav1alpha1.Karta,
 	state *reconcile.State,
-) (dromosv1alpha1.WorkloadRunnerUpdateStage, error) {
+) (framework.ResourceWriteState, error) {
 	if err := c.pluginFramework.RunHandleAdditionalResources(ctx, runner, template, karta, c.client, state); err != nil {
-		return dromosv1alpha1.UpdateStageBeforeResourceWrite, fmt.Errorf("HandleAdditionalResources failed: %w", err)
+		return framework.ResourceWriteNotAttempted, fmt.Errorf("HandleAdditionalResources failed: %w", err)
 	}
 
 	if err := c.applyTemplateModification(ctx, runner, template, karta, state); err != nil {
-		return dromosv1alpha1.UpdateStageBeforeResourceWrite, fmt.Errorf("failed to create/update attached resource: %w", err)
+		return framework.ResourceWriteNotAttempted, fmt.Errorf("failed to create/update attached resource: %w", err)
 	}
 	if err := c.applyAttachedResource(ctx, template, state); err != nil {
-		return dromosv1alpha1.UpdateStageResourceWrite, fmt.Errorf("failed to create/update attached resource: %w", err)
+		return failedResourceWriteState(err), fmt.Errorf("failed to create/update attached resource: %w", err)
 	}
-	return dromosv1alpha1.UpdateStageResourceWrite, nil
+	return framework.ResourceWriteAccepted, nil
 }
 
 func (c *WorkloadRunnerController) applyAttachedResource(

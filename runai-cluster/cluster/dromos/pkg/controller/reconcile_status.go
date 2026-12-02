@@ -39,7 +39,7 @@ func (c *WorkloadRunnerController) reconcileStatusAndRunPostPhase(
 	runner *dromosv1alpha1.WorkloadRunner,
 	specResult reconcile.StepResult,
 	state *reconcile.State,
-	trackingUpdate bool,
+	persistObserverStatus bool,
 ) reconcile.StepResult {
 	logger := log.FromContext(ctx)
 
@@ -48,7 +48,7 @@ func (c *WorkloadRunnerController) reconcileStatusAndRunPostPhase(
 	prereqCond := meta.FindStatusCondition(runner.Status.Conditions, dromosv1alpha1.ConditionTypePrerequisitesPassed)
 	if prereqCond != nil && prereqCond.Status == metav1.ConditionFalse {
 		// A parse or lookup error can leave a previous prerequisite condition in place.
-		if specResult.Err != nil && !trackingUpdate {
+		if specResult.Err != nil && !persistObserverStatus {
 			return specResult
 		}
 		reconcile.SetControllerIssues(ctx, runner, state)

@@ -14,8 +14,7 @@ plugin to start your own.
 
 ## Mental model
 
-dromos exposes 6 hook points where a plugin can participate. A plugin
-implements as many or as few of these as it needs:
+A plugin can implement any combination of these interfaces.
 
 | Interface | When invoked | Typical use |
 |---|---|---|
@@ -24,7 +23,9 @@ implements as many or as few of these as it needs:
 | `MutatorPlugin` | admission webhook | mutate `WorkloadRunner` before persistence |
 | `ResourceMutatePlugin` | reconcile, multi-round | mutate the rendered child manifest until convergence |
 | `AdditionalResourcePlugin` | reconcile | create supporting K8s resources (Services, auth proxies, ComputeDomains, etc.) |
+| `ResourceWriteObserverPlugin` | after the main resource write attempt or an earlier failure | record the outcome on the runner before Dromos saves status |
 | `StatusPlugin` | reconcile | report plugin-specific conditions and phase onto `WorkloadRunner.status` |
+| `PostPhasePlugin` | after Dromos saves status | act on the observed workload phase |
 
 The interface definitions are in
 [`pkg/plugin/framework/interface.go`](pkg/plugin/framework/interface.go).
@@ -117,6 +118,11 @@ var _ framework.MutatorPlugin = &Plugin{}
 
 ## Status reporting
 
+`ResourceWriteObserverPlugin.ObserveResourceWrite(...)` receives the runner used for the attempt
+and its outcome. It can distinguish a failure before the write, acceptance or rejection by
+kube-apiserver, and an unconfirmed write such as a timeout. The observer can update the runner's
+status in memory and return true when Dromos should persist it.
+
 `StatusPlugin.Status(...)` receives a `PluginStatusSetter`. Use it to set conditions
 and the per-plugin phase on the `WorkloadRunner` status:
 
@@ -148,7 +154,7 @@ of dromos in your `go.mod` and re-vet your plugin on each upgrade.
 
 ## Reference
 
-- [`pkg/plugin/framework/interface.go`](pkg/plugin/framework/interface.go) - the 6 plugin interfaces and `PluginBuilder`.
+- [`pkg/plugin/framework/interface.go`](pkg/plugin/framework/interface.go) - the plugin interfaces and `PluginBuilder`.
 - [`pkg/app/app.go`](pkg/app/app.go) - `RunController()`, the boot sequence.
 - [`plugins/mnnvl/`](plugins/mnnvl), [`plugins/storage/`](plugins/storage),
   [`../anyworkload-controller/plugins/networking/`](../anyworkload-controller/plugins/networking) - full working in-tree plugins.

@@ -75,6 +75,31 @@ type AdditionalResourcePlugin interface {
 	) error
 }
 
+// ResourceWriteState describes how far an attempt to apply the attached resource got.
+type ResourceWriteState string
+
+const (
+	ResourceWriteNotAttempted ResourceWriteState = "NotAttempted"
+	ResourceWriteAccepted     ResourceWriteState = "Accepted"
+	ResourceWriteRejected     ResourceWriteState = "Rejected"
+	// A lost response may follow a committed write.
+	ResourceWriteUnconfirmed ResourceWriteState = "Unconfirmed"
+)
+
+type ResourceWriteOutcome struct {
+	State   ResourceWriteState
+	Reason  string
+	Message string
+}
+
+// ResourceWriteObserverPlugin sees the runner used for the attempt, including attempts
+// stopped before the attached resource was written. It may update runner.Status in memory
+// and return true to have the controller persist it even when a prerequisite fails.
+type ResourceWriteObserverPlugin interface {
+	Plugin
+	ObserveResourceWrite(ctx context.Context, runner *dromosv1alpha1.WorkloadRunner, outcome ResourceWriteOutcome) bool
+}
+
 // StatusPlugin is a plugin interface that lets plugins handle resources status by adding plugins dedicated conditions and phase.
 type StatusPlugin interface {
 	Plugin
