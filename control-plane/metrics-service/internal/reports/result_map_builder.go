@@ -104,12 +104,18 @@ func formatDecimalValue(value string) string {
 }
 
 func round(num float64, precision int) float64 {
+	// Rounding stays in float64: converting a large scaled value to int is
+	// out of range (and architecture-dependent), and NaN/Inf have no int form.
+	if math.IsNaN(num) || math.IsInf(num, 0) {
+		return num
+	}
 	pow := math.Pow(10, float64(precision))
-	return float64(roundToNearestInt(num*pow)) / pow
-}
-
-func roundToNearestInt(num float64) int {
-	return int(num + math.Copysign(0.5, num))
+	scaled := num * pow
+	if math.IsInf(scaled, 0) {
+		// Magnitude is so large the value has no fractional part to round.
+		return num
+	}
+	return math.Round(scaled) / pow
 }
 
 func (b *resultMapBuilder) extractLabelValues(neededLabels []string, metricLabels map[string]string, tenantId int32) (string, error) {

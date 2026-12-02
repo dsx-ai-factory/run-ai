@@ -6,6 +6,7 @@
 package reports
 
 import (
+	"math"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -256,6 +257,11 @@ func TestRound_AsExpected(t *testing.T) {
 		{1.655, 1.655, 3},
 		{1.156165, 1.1562, 4},
 		{1.4123123, 1.41231, 5},
+		{-1.655, -1.66, 2},
+		{1e15, 1e15, 4},
+		{-1e19, -1e19, 4},
+		{1.7e308, 1.7e308, 4},
+		{9007199254740993, 9007199254740992, 4},
 	}
 
 	for _, test := range tests {
@@ -264,19 +270,30 @@ func TestRound_AsExpected(t *testing.T) {
 	}
 }
 
-func TestRoundToNearestInt_AsExpected(t *testing.T) {
+func TestRound_NonFiniteValuesPassThrough(t *testing.T) {
+	assert.True(t, math.IsNaN(round(math.NaN(), 4)))
+	assert.True(t, math.IsInf(round(math.Inf(1), 4), 1))
+	assert.True(t, math.IsInf(round(math.Inf(-1), 4), -1))
+}
+
+func TestFormatDecimalValue_LargeAndNonFiniteValues(t *testing.T) {
 	tests := []struct {
-		value    float64
-		expected int
+		name     string
+		value    string
+		expected string
 	}{
-		{1.1, 1},
-		{1.4123123, 1},
-		{1.5, 2},
-		{1.655, 2},
+		{"above int64 after scaling", "1e15", "1000000000000000"},
+		{"far above int64", "1e19", "10000000000000000000"},
+		{"negative far above int64", "-1e19", "-10000000000000000000"},
+		{"large with fraction", "123456789012345.5", "123456789012345.5"},
+		{"NaN", "NaN", "NaN"},
+		{"positive infinity", "+Inf", "+Inf"},
+		{"negative infinity", "-Inf", "-Inf"},
 	}
 
 	for _, test := range tests {
-		val := roundToNearestInt(test.value)
-		assert.Equal(t, test.expected, val)
+		t.Run(test.name, func(t *testing.T) {
+			assert.Equal(t, test.expected, formatDecimalValue(test.value))
+		})
 	}
 }
