@@ -252,13 +252,48 @@ func dinfLoadAwareRoutingRequested(spec *workloadsApi.DistributedInferenceSpecSp
 	return convutils.Deref(loadAwareRouting.Enabled.Get(), false)
 }
 
-// applyLoadAwareRoutingDefaults fills the profile and engine defaults of an
-// enabled loadAwareRouting block in the mutated spec, before the policy check,
-// so the policy options rules apply to the defaulted values too.
-func applyLoadAwareRoutingDefaults(spec map[string]interface{}) {
+// loadAwareRoutingSettings are the keys that only apply while routing is enabled.
+var loadAwareRoutingSettings = []string{"profile", "weights", "modelServer"}
+
+// sentLoadAwareRoutingSettings returns the routing settings that the request
+// itself sets, before the template and the policy defaults are merged in.
+func sentLoadAwareRoutingSettings(spec map[string]interface{}) map[string]bool {
+	sent := map[string]bool{}
 	block, ok := spec["loadAwareRouting"].(map[string]interface{})
-	if !ok || block["enabled"] != true {
-		return
+	if !ok {
+		return sent
+	}
+	for _, key := range loadAwareRoutingSettings {
+		if block[key] != nil {
+			sent[key] = true
+		}
+	}
+	return sent
+}
+
+// normalizeLoadAwareRouting resolves the merged loadAwareRouting block before the
+// policy check, so the policy options rules apply to the defaulted values too.
+// Settings that came from a template or the policy defaults and do not apply are
+// dropped, so a project default never fails a workload that did not ask for it;
+// settings the request sent itself are still rejected when routing is off.
+func normalizeLoadAwareRouting(spec map[string]interface{}, sent map[string]bool) *workloadsApi.SubmissionErrorV2 {
+	block, ok := spec["loadAwareRouting"].(map[string]interface{})
+	if !ok {
+		return nil
+	}
+	if block["enabled"] != true {
+		for _, key := range loadAwareRoutingSettings {
+			if sent[key] {
+				return workloadsApi.NewSubmissionErrorV2(http.StatusBadRequest, loadAwareRoutingRequiresEnabledMessage)
+			}
+		}
+		for _, key := range loadAwareRoutingSettings {
+			delete(block, key)
+		}
+		if len(block) == 0 {
+			delete(spec, "loadAwareRouting")
+		}
+		return nil
 	}
 	if block["profile"] == nil {
 		block["profile"] = string(workloadsApi.LOADAWAREROUTINGPROFILE_BALANCED)
@@ -266,6 +301,10 @@ func applyLoadAwareRoutingDefaults(spec map[string]interface{}) {
 	if block["modelServer"] == nil {
 		block["modelServer"] = string(workloadsApi.LOADAWAREROUTINGMODELSERVER_VLLM)
 	}
+	if block["profile"] != string(workloadsApi.LOADAWAREROUTINGPROFILE_CUSTOM) && !sent["weights"] {
+		delete(block, "weights")
+	}
+	return nil
 }
 
 // resolveDinfLoadAwareRouting rejects routing settings sent without routing turned

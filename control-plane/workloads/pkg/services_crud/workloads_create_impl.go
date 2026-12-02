@@ -180,13 +180,17 @@ func createWorkload(ctx context.Context, backendClient clients.TenantSettingsCli
 		return ToSubmissionError(templateErr)
 	}
 
+	sentRoutingSettings := sentLoadAwareRoutingSettings(params.Spec)
+
 	// Mutate the workload (apply template + assets + policy defaults)
 	mutatedSpec, mutateErr := MutateWorkload(params.Spec, effectivePolicy.DefaultsV2, masterSameAsWorker, templateSpec, assetsSpec)
 	if mutateErr != nil {
 		return mutateErr
 	}
 	if workloadType == string(api.WORKLOADTYPE_DISTRIBUTED_INFERENCE) {
-		applyLoadAwareRoutingDefaults(mutatedSpec)
+		if routingErr := normalizeLoadAwareRouting(mutatedSpec, sentRoutingSettings); routingErr != nil {
+			return routingErr
+		}
 	}
 
 	// Even though the prepare for mutation is primarily needed for mutation function, we also need to call it before validateSpecAgainstPolicy.

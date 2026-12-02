@@ -235,18 +235,56 @@ var _ = Describe("inference routing", func() {
 		}))
 	})
 
-	DescribeTable("fills the profile and engine defaults before the policy check",
-		func(spec map[string]interface{}, expected map[string]interface{}) {
-			applyLoadAwareRoutingDefaults(spec)
-			Expect(spec).To(Equal(expected))
+	DescribeTable("resolves the merged block before the policy check",
+		func(request *api.LoadAwareRouting, merged map[string]interface{}, expected map[string]interface{}) {
+			Expect(normalizeLoadAwareRouting(merged, sentLoadAwareRoutingSettings(request))).To(BeNil())
+			Expect(merged).To(Equal(expected))
 		},
-		Entry("no block", map[string]interface{}{}, map[string]interface{}{}),
-		Entry("routing off", map[string]interface{}{"loadAwareRouting": map[string]interface{}{"enabled": false}},
+		Entry("no block", nil, map[string]interface{}{}, map[string]interface{}{}),
+		Entry("routing off", &api.LoadAwareRouting{Enabled: ptr.To(false)},
+			map[string]interface{}{"loadAwareRouting": map[string]interface{}{"enabled": false}},
 			map[string]interface{}{"loadAwareRouting": map[string]interface{}{"enabled": false}}),
-		Entry("routing on", map[string]interface{}{"loadAwareRouting": map[string]interface{}{"enabled": true}},
+		Entry("routing on", &api.LoadAwareRouting{Enabled: ptr.To(true)},
+			map[string]interface{}{"loadAwareRouting": map[string]interface{}{"enabled": true}},
 			map[string]interface{}{"loadAwareRouting": map[string]interface{}{"enabled": true, "profile": "balanced", "modelServer": "vllm"}}),
-		Entry("routing on with set values", map[string]interface{}{"loadAwareRouting": map[string]interface{}{"enabled": true, "profile": "leastLoaded", "modelServer": "sglang"}},
+		Entry("routing on with set values",
+			&api.LoadAwareRouting{Enabled: ptr.To(true), Profile: ptr.To(api.LOADAWAREROUTINGPROFILE_LEAST_LOADED), ModelServer: ptr.To(api.LOADAWAREROUTINGMODELSERVER_SGLANG)},
+			map[string]interface{}{"loadAwareRouting": map[string]interface{}{"enabled": true, "profile": "leastLoaded", "modelServer": "sglang"}},
 			map[string]interface{}{"loadAwareRouting": map[string]interface{}{"enabled": true, "profile": "leastLoaded", "modelServer": "sglang"}}),
+		Entry("policy profile default without a request block is dropped", nil,
+			map[string]interface{}{"loadAwareRouting": map[string]interface{}{"profile": "cacheAffinity"}},
+			map[string]interface{}{}),
+		Entry("policy defaults are dropped when the request turns routing off", &api.LoadAwareRouting{Enabled: ptr.To(false)},
+			map[string]interface{}{"loadAwareRouting": map[string]interface{}{"enabled": false, "profile": "cacheAffinity", "modelServer": "vllm", "weights": map[string]interface{}{"queue": 1}}},
+			map[string]interface{}{"loadAwareRouting": map[string]interface{}{"enabled": false}}),
+		Entry("policy defaults apply when the request turns routing on", &api.LoadAwareRouting{Enabled: ptr.To(true)},
+			map[string]interface{}{"loadAwareRouting": map[string]interface{}{"enabled": true, "profile": "cacheAffinity"}},
+			map[string]interface{}{"loadAwareRouting": map[string]interface{}{"enabled": true, "profile": "cacheAffinity", "modelServer": "vllm"}}),
+		Entry("policy weights are dropped for a profile other than custom",
+			&api.LoadAwareRouting{Enabled: ptr.To(true), Profile: ptr.To(api.LOADAWAREROUTINGPROFILE_LEAST_LOADED)},
+			map[string]interface{}{"loadAwareRouting": map[string]interface{}{"enabled": true, "profile": "leastLoaded", "weights": map[string]interface{}{"queue": 1}}},
+			map[string]interface{}{"loadAwareRouting": map[string]interface{}{"enabled": true, "profile": "leastLoaded", "modelServer": "vllm"}}),
+		Entry("policy weights stay for the custom profile",
+			&api.LoadAwareRouting{Enabled: ptr.To(true), Profile: ptr.To(api.LOADAWAREROUTINGPROFILE_CUSTOM)},
+			map[string]interface{}{"loadAwareRouting": map[string]interface{}{"enabled": true, "profile": "custom", "weights": map[string]interface{}{"queue": 1}}},
+			map[string]interface{}{"loadAwareRouting": map[string]interface{}{"enabled": true, "profile": "custom", "modelServer": "vllm", "weights": map[string]interface{}{"queue": 1}}}),
+		Entry("request weights stay for a profile other than custom, so they are rejected later",
+			&api.LoadAwareRouting{Enabled: ptr.To(true), Weights: &api.LoadAwareRoutingWeights{Queue: ptr.To(int32(1))}},
+			map[string]interface{}{"loadAwareRouting": map[string]interface{}{"enabled": true, "weights": map[string]interface{}{"queue": 1}}},
+			map[string]interface{}{"loadAwareRouting": map[string]interface{}{"enabled": true, "profile": "balanced", "modelServer": "vllm", "weights": map[string]interface{}{"queue": 1}}}),
+	)
+
+	DescribeTable("rejects request settings sent without routing turned on",
+		func(request *api.LoadAwareRouting, merged map[string]interface{}) {
+			err := normalizeLoadAwareRouting(merged, sentLoadAwareRoutingSettings(request))
+			Expect(err).NotTo(BeNil())
+			Expect(err.Code).To(BeEquivalentTo(http.StatusBadRequest))
+			Expect(err.Message).To(ContainSubstring(loadAwareRoutingRequiresEnabledMessage))
+		},
+		Entry("profile without enabled", &api.LoadAwareRouting{Profile: ptr.To(api.LOADAWAREROUTINGPROFILE_LEAST_LOADED)},
+			map[string]interface{}{"loadAwareRouting": map[string]interface{}{"profile": "leastLoaded"}}),
+		Entry("engine with routing off", &api.LoadAwareRouting{Enabled: ptr.To(false), ModelServer: ptr.To(api.LOADAWAREROUTINGMODELSERVER_SGLANG)},
+			map[string]interface{}{"loadAwareRouting": map[string]interface{}{"enabled": false, "modelServer": "sglang"}}),
 	)
 
 	DescribeTable("writes the profile's scorers onto the InferenceEndpoint",

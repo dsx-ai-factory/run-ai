@@ -784,6 +784,31 @@ var _ = Describe("NimServicesImpl", func() {
 			})
 			Expect(servingEndpoint(id).ExternalAccess.Inference).NotTo(BeNil())
 		})
+
+		DescribeTable("creates a NIM without routing when the project policy only defaults the profile",
+			func(name string, loadAwareRouting *api.LoadAwareRouting) {
+				setRoutingCluster(convutils.Ref(false))
+				policiesClient.SetMock(policiesClient.SimpleMockClientFactory{
+					SimpleMockClient: policiesClient.SimpleMockClient{
+						EffectiveUpdatedAt: time.Now(),
+						EffectiveNimServicePolicy: &policiesApi.NimServicePolicyDefaultsAndRules{
+							Defaults: *policiesApi.NewNullableNimServiceDefaults(&policiesApi.NimServiceDefaults{
+								LoadAwareRouting: *policiesApi.NewNullableLoadAwareRouting(&policiesApi.LoadAwareRouting{
+									Profile: *policiesApi.NewNullableLoadAwareRoutingProfile(convutils.Ref(policiesApi.LOADAWAREROUTINGPROFILE_CACHE_AFFINITY)),
+								}),
+							}),
+						},
+					},
+				})
+				spec := sampleNimServiceSpec
+				spec.ServingPort = publicServingPort()
+				spec.LoadAwareRouting = loadAwareRouting
+				id, _ := createNimServiceForTest(router, randoms, createRequest(name, spec))
+				Expect(servingEndpoint(id).ExternalAccess.Inference).To(BeNil())
+			},
+			Entry("routing not in the request", "nim-policy-profile-omitted", nil),
+			Entry("routing turned off in the request", "nim-policy-profile-off", &api.LoadAwareRouting{Enabled: convutils.Ref(false)}),
+		)
 	})
 
 	Context("composer failure", func() {

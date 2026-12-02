@@ -59,11 +59,14 @@ func (nsi *NimServicesImpl) CreateNimService(ctx context.Context, request api.Ni
 		return nil, ToSubmissionError(policyErr)
 	}
 
+	sentRoutingSettings := sentLoadAwareRoutingSettings(request.Spec.LoadAwareRouting)
 	mutatedSpec, mutateErr := MutateWorkload[api.NimServiceSpec](&request.Spec, nil /*template spec when supported*/, policyDefaults)
 	if mutateErr != nil {
 		return nil, mutateErr
 	}
-	applyLoadAwareRoutingDefaults(mutatedSpec)
+	if routingErr := normalizeLoadAwareRouting(mutatedSpec, sentRoutingSettings); routingErr != nil {
+		return nil, routingErr
+	}
 
 	// Even though the prepare for mutation is primarily needed for mutation function, we also need to call it before validateSpecAgainstPolicy.
 	// - Transforms itemized fields from policy format (with .instances and .attributes sections) to workload format (arrays)
