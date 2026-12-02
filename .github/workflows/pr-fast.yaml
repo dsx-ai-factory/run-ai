@@ -143,7 +143,7 @@ jobs:
     # build + test + lint + validate run sequentially in one job. Large services
     # (e.g. control-plane/frontend: ~7 min tests + ~15+ min full ESLint) do not
     # fit in 30 minutes and were being cancelled mid-lint.
-    timeout-minutes: 45
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
