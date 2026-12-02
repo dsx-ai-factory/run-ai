@@ -70,7 +70,7 @@ Dependencies
 | `github.com/segmentio/asm/internal/unsafebytes` | v1.2.1 | MIT-0 | https://pkg.go.dev/github.com/segmentio/asm@v1.2.1?tab=licenses |
 | `github.com/segmentio/asm/keyset` | v1.2.1 | MIT-0 | https://pkg.go.dev/github.com/segmentio/asm@v1.2.1?tab=licenses |
 | `github.com/segmentio/encoding` | v0.5.4 | MIT | https://github.com/segmentio/encoding/blob/v0.5.4/LICENSE |
-| `github.com/spf13/afero` | v1.15.0 | Apache-2.0 | https://github.com/spf13/afero/blob/v1.15.0/LICENSE.txt |
+| `github.com/spf13/afero` | v1.16.1 | Apache-2.0 | https://github.com/spf13/afero/blob/v1.16.1/LICENSE.txt |
 | `github.com/spf13/cast` | v1.10.0 | MIT | https://github.com/spf13/cast/blob/v1.10.0/LICENSE |
 | `github.com/spf13/cobra` | v1.10.2 | Apache-2.0 | https://github.com/spf13/cobra/blob/v1.10.2/LICENSE.txt |
 | `github.com/spf13/pflag` | v1.1.0 | BSD-3-Clause | https://github.com/spf13/pflag/blob/v1.1.0/LICENSE |
