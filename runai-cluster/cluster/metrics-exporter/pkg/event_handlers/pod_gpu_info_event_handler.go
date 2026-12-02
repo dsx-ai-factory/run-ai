@@ -21,7 +21,6 @@ type PodGpuInfoEventHandler struct {
 	draResolver pod_exporter.DRAGpuResolver
 }
 
-// NewPodGpuInfoEventHandler creates the handler. draResolver is optional: when nil, DRA GPUs are not counted.
 func NewPodGpuInfoEventHandler(k8sClient client.Client,
 	draResolver pod_exporter.DRAGpuResolver) *PodGpuInfoEventHandler {
 	return &PodGpuInfoEventHandler{k8sClient: k8sClient, draResolver: draResolver}

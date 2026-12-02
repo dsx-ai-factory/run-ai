@@ -17,6 +17,8 @@ import (
 
 	v1 "k8s.io/api/core/v1"
 	resourcev1 "k8s.io/api/resource/v1"
+	resourcev1beta1 "k8s.io/api/resource/v1beta1"
+	resourcev1beta2 "k8s.io/api/resource/v1beta2"
 	k8sschedulingv1 "k8s.io/api/scheduling/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	utilruntime "k8s.io/apimachinery/pkg/util/runtime"
@@ -26,14 +28,22 @@ import (
 
 var scheme = runtime.NewScheme()
 
+func registerSchemes(s *runtime.Scheme) {
+	utilruntime.Must(v1.AddToScheme(s))
+	// The DRA client falls back from v1 to v1beta2 and v1beta1 when a claim is not found. A version missing from
+	// the scheme makes that fallback fail with an error that is not "not found", and the client then keeps using
+	// that version, so later lookups keep failing even after the claim exists.
+	utilruntime.Must(resourcev1.AddToScheme(s))
+	utilruntime.Must(resourcev1beta2.AddToScheme(s))
+	utilruntime.Must(resourcev1beta1.AddToScheme(s))
+	utilruntime.Must(v2alpha2.AddToScheme(s))
+	utilruntime.Must(k8sschedulingv1.AddToScheme(s))
+	utilruntime.Must(kubeaischedv2alpha2.AddToScheme(s))
+	utilruntime.Must(kaiv2.AddToScheme(s))
+}
+
 func CreateControllerManager(metricsListenPort string, enableLeaderElection bool) (manager.Manager, error) {
-	utilruntime.Must(v1.AddToScheme(scheme))
-	// ResourceClaims and ResourceClaimTemplates are read to count the GPUs that pods request through DRA.
-	utilruntime.Must(resourcev1.AddToScheme(scheme))
-	utilruntime.Must(v2alpha2.AddToScheme(scheme))
-	utilruntime.Must(k8sschedulingv1.AddToScheme(scheme))
-	utilruntime.Must(kubeaischedv2alpha2.AddToScheme(scheme))
-	utilruntime.Must(kaiv2.AddToScheme(scheme))
+	registerSchemes(scheme)
 
 	mgr, err := ctrl.NewManager(ctrl.GetConfigOrDie(), ctrl.Options{
 		Scheme: scheme,

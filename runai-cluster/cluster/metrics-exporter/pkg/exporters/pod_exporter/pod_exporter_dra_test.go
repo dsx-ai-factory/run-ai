@@ -13,6 +13,8 @@ import (
 	"github.com/stretchr/testify/require"
 	v1 "k8s.io/api/core/v1"
 	resourcev1 "k8s.io/api/resource/v1"
+	resourcev1beta1 "k8s.io/api/resource/v1beta1"
+	resourcev1beta2 "k8s.io/api/resource/v1beta2"
 	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
@@ -28,7 +30,6 @@ import (
 
 const draTestPodUID = types.UID("dra-pod-uid")
 
-// draStubResolver returns a fixed GPU count. The first failures calls return an error.
 type draStubResolver struct {
 	gpus     int64
 	failures int
@@ -54,8 +55,6 @@ func draTemplateRef(name string) v1.PodResourceClaim {
 	return v1.PodResourceClaim{Name: name, ResourceClaimTemplateName: &templateName}
 }
 
-// newDRATestPod builds a pod of the given phase, scheduled to a node, with the given DRA claim references.
-// It has no GPU request in its spec, like a pod that uses DRA.
 func newDRATestPod(phase v1.PodPhase, claimRefs ...v1.PodResourceClaim) *v1.Pod {
 	pod := createPod()
 	pod.UID = draTestPodUID
@@ -68,7 +67,7 @@ func newDRATestPod(phase v1.PodPhase, claimRefs ...v1.PodResourceClaim) *v1.Pod 
 	return pod
 }
 
-func withSpecGpus(pod *v1.Pod, gpus string) *v1.Pod {
+func withFirstContainerGPURequest(pod *v1.Pod, gpus string) *v1.Pod {
 	pod.Spec.Containers[0].Resources.Requests = v1.ResourceList{
 		clustercommonconstants.NvidiaGpuResourceName: resource.MustParse(gpus),
 	}
@@ -111,7 +110,7 @@ func TestGetGpuNumDevicesDRA(t *testing.T) {
 		},
 		{
 			name:         "One GPU in the pod spec and a two-GPU claim: reports 3 devices",
-			pod:          withSpecGpus(newDRATestPod(v1.PodRunning, draClaimRef("claim")), "1"),
+			pod:          withFirstContainerGPURequest(newDRATestPod(v1.PodRunning, draClaimRef("claim")), "1"),
 			draGpus:      2,
 			want:         "3",
 			wantResolves: 1,
@@ -125,8 +124,8 @@ func TestGetGpuNumDevicesDRA(t *testing.T) {
 		},
 		{
 			name:         "Traditional two-GPU pod without claims: reports 2 devices and does not read DRA",
-			pod:          withSpecGpus(newDRATestPod(v1.PodRunning), "2"),
-			draGpus:      7, // must be ignored
+			pod:          withFirstContainerGPURequest(newDRATestPod(v1.PodRunning), "2"),
+			draGpus:      7,
 			want:         "2",
 			wantResolves: 0,
 		},
@@ -138,7 +137,7 @@ func TestGetGpuNumDevicesDRA(t *testing.T) {
 				pod.Annotations[numberOfDevicesAnnotationName] = "2"
 				return pod
 			}(),
-			draGpus:      7, // must be ignored
+			draGpus:      7,
 			want:         "2",
 			wantResolves: 0,
 		},
@@ -186,12 +185,10 @@ func TestGetGpuNumDevicesDRALookupFailureIsReturnedAndRecovers(t *testing.T) {
 	resolver := &draStubResolver{gpus: 2, failures: 1}
 	exporter := NewPodExporter(context.TODO(), nil, pod, WithDRAGpuResolver(resolver))
 
-	// The first reconcile must fail, so that it is retried and no wrong (zero) device count is exported.
 	numDevices, err := exporter.GetGpuNumDevices()
 	require.Error(t, err)
 	require.Equal(t, "", numDevices)
 
-	// The retry succeeds.
 	numDevices, err = exporter.GetGpuNumDevices()
 	require.NoError(t, err)
 	require.Equal(t, "2", numDevices)
@@ -222,10 +219,11 @@ func newDRATestClient(objects ...client.Object) client.Client {
 	scheme := runtime.NewScheme()
 	utilruntime.Must(v1.AddToScheme(scheme))
 	utilruntime.Must(resourcev1.AddToScheme(scheme))
+	utilruntime.Must(resourcev1beta2.AddToScheme(scheme))
+	utilruntime.Must(resourcev1beta1.AddToScheme(scheme))
 	return fake.NewClientBuilder().WithScheme(scheme).WithObjects(objects...).Build()
 }
 
-// The tests below use the real DRA parser over a fake cache, to cover how claims and templates are read.
 func TestGetGpuNumDevicesDRAWithRealParser(t *testing.T) {
 	existingClaim := &resourcev1.ResourceClaim{
 		ObjectMeta: metav1.ObjectMeta{Name: "existing", Namespace: podNamespace},

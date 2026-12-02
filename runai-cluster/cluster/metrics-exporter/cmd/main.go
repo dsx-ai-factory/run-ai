@@ -67,7 +67,6 @@ func main() {
 	if err != nil {
 		log.Fatalf("Unable to create kubernetes client, error: %v", err)
 	}
-	// Claims and templates are read through the manager's cache, instead of an API request for each pod.
 	draParser := dra.NewDRAParser(client, kubeClient)
 
 	objectReconcilers := []reconcilers.Reconciler{

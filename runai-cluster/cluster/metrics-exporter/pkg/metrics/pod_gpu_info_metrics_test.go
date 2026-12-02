@@ -25,7 +25,6 @@ const (
 	gpuInfoMetricName       = "runai_pod_gpu_info"
 )
 
-// gpuInfoStubResolver returns a fixed GPU count. The first failures calls return an error.
 type gpuInfoStubResolver struct {
 	gpus     int64
 	failures int
@@ -58,7 +57,6 @@ func newGpuInfoDRATestPod() *v1.Pod {
 	}
 }
 
-// gpuInfoSeriesOfTestPod returns the labels and value of every runai_pod_gpu_info series of the test pod.
 func gpuInfoSeriesOfTestPod(t *testing.T) []map[string]string {
 	t.Helper()
 	families, err := prometheus.DefaultGatherer.Gather()
@@ -109,11 +107,9 @@ func TestSetPodGpuInfoMetricsForDRAPodLookupFailureKeepsNoWrongSeries(t *testing
 	podExporter := pod_exporter.NewPodExporter(context.TODO(), nil, newGpuInfoDRATestPod(),
 		pod_exporter.WithDRAGpuResolver(resolver))
 
-	// Lookup failure: an error is returned, so the reconcile is retried, and no series with a wrong count exists.
 	require.Error(t, SetPodGpuInfoMetrics(podExporter))
 	require.Empty(t, gpuInfoSeriesOfTestPod(t))
 
-	// Recovery: the retry exports the real device count.
 	require.NoError(t, SetPodGpuInfoMetrics(podExporter))
 	series := gpuInfoSeriesOfTestPod(t)
 	require.Len(t, series, 1)
