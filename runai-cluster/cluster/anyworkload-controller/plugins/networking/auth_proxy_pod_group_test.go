@@ -69,6 +69,21 @@ func primaryResource(
 	return resource
 }
 
+// podTemplateWithPriority is a LeaderWorkerSet Pod template with the given
+// priority label and priority class; an empty value leaves the field unset.
+func podTemplateWithPriority(priorityLabel, priorityClassName string) map[string]any {
+	template := map[string]any{}
+	if priorityLabel != "" {
+		template["metadata"] = map[string]any{
+			"labels": map[string]any{constants.LabelPriorityClassName: priorityLabel},
+		}
+	}
+	if priorityClassName != "" {
+		template["spec"] = map[string]any{"priorityClassName": priorityClassName}
+	}
+	return template
+}
+
 func projectNamespace(queue string) *corev1.Namespace {
 	namespace := &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: testNamespace}}
 	if queue != "" {
@@ -210,6 +225,45 @@ var _ = Describe("Auth proxy PodGroup (endpoints path)", func() {
 			Expect(err).NotTo(HaveOccurred())
 			Expect(podGroup.Object["spec"]).To(Equal(map[string]any{"minMember": int64(1), "queue": testQueue}))
 		})
+
+		DescribeTable("resolves the priority class in the pod-grouper's order",
+			func(labels map[string]string, leaderWorkerTemplate map[string]any, expected string) {
+				live := workload.DeepCopy()
+				Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(workload), live)).To(Succeed())
+				live.SetLabels(labels)
+				Expect(unstructured.SetNestedMap(live.Object, leaderWorkerTemplate, "spec", "leaderWorkerTemplate")).To(Succeed())
+				Expect(k8sClient.Update(ctx, live)).To(Succeed())
+
+				Expect(reconcileRunner()).To(Succeed())
+
+				podGroup, err := getPodGroup()
+				Expect(err).NotTo(HaveOccurred())
+				Expect(podGroup.Object["spec"]).To(Equal(map[string]any{
+					"minMember":         int64(1),
+					"queue":             testQueue,
+					"priorityClassName": expected,
+				}))
+			},
+			Entry("the LeaderWorkerSet label wins over the leader Pod template",
+				map[string]string{constants.LabelPriorityClassName: "very-high"},
+				map[string]any{"leaderTemplate": podTemplateWithPriority("low", "medium")},
+				"very-high"),
+			Entry("the leader Pod template label when the LeaderWorkerSet has no label",
+				nil,
+				map[string]any{"leaderTemplate": podTemplateWithPriority("high", "medium")},
+				"high"),
+			Entry("the leader Pod template priority class when no label is set",
+				nil,
+				map[string]any{
+					"leaderTemplate": podTemplateWithPriority("", "medium"),
+					"workerTemplate": podTemplateWithPriority("", "low"),
+				},
+				"medium"),
+			Entry("the worker Pod template when the LeaderWorkerSet has no leader template",
+				nil,
+				map[string]any{"workerTemplate": podTemplateWithPriority("", "low")},
+				"low"),
+		)
 
 		It("moves an existing auth proxy without a PodGroup into its PodGroup", func() {
 			Expect(reconcileRunner()).To(Succeed())

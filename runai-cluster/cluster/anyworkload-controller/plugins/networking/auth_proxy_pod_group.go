@@ -37,6 +37,14 @@ var (
 
 	leaderWorkerSetGroupKind = schema.GroupKind{Group: constants.LwsGroup, Kind: constants.LwsKind}
 
+	// leaderPodTemplatePaths are the fields a LeaderWorkerSet builds its leader
+	// Pod from, in the order it uses them: the worker template is the leader
+	// template when no leader template is set.
+	leaderPodTemplatePaths = [][]string{
+		{"spec", "leaderWorkerTemplate", "leaderTemplate"},
+		{"spec", "leaderWorkerTemplate", "workerTemplate"},
+	}
+
 	errAuthProxyQueueNotFound = errors.New("queue not found")
 )
 
@@ -63,11 +71,50 @@ func newAuthProxyPodGroup(namespace, authProxyName string) *unstructured.Unstruc
 	return podGroup
 }
 
+// authProxyPriorityClassName resolves the priority class of the auth proxy
+// PodGroup in the order the pod-grouper uses for the workload's own PodGroups:
+// the owner's label, then the label and the priority class of the leader Pod
+// template. A LeaderWorkerSet that sets its priority only in the Pod template
+// would otherwise get a proxy at the scheduler's default priority, which can be
+// preempted before the workload it fronts.
+func authProxyPriorityClassName(owner client.Object) (string, error) {
+	if priorityClassName := owner.GetLabels()[constants.LabelPriorityClassName]; priorityClassName != "" {
+		return priorityClassName, nil
+	}
+	workload, ok := owner.(*unstructured.Unstructured)
+	if !ok {
+		return "", nil
+	}
+	for _, templatePath := range leaderPodTemplatePaths {
+		template, found, err := unstructured.NestedMap(workload.Object, templatePath...)
+		if err != nil {
+			return "", fmt.Errorf("read the leader Pod template of %s: %w", owner.GetName(), err)
+		}
+		if !found {
+			continue
+		}
+		priorityClassName, _, err := unstructured.NestedString(
+			template, "metadata", "labels", constants.LabelPriorityClassName,
+		)
+		if err != nil {
+			return "", fmt.Errorf("read the priority label of the leader Pod template of %s: %w", owner.GetName(), err)
+		}
+		if priorityClassName != "" {
+			return priorityClassName, nil
+		}
+		priorityClassName, _, err = unstructured.NestedString(template, "spec", "priorityClassName")
+		if err != nil {
+			return "", fmt.Errorf("read the priority class of the leader Pod template of %s: %w", owner.GetName(), err)
+		}
+		return priorityClassName, nil
+	}
+	return "", nil
+}
+
 // buildAuthProxyPodGroup builds the PodGroup the auth proxy Pod is scheduled
-// with. The queue is the project queue the namespace is labeled with. Priority
-// class and preemptibility come from the owner's labels, the first place the
-// pod-grouper reads them from for the workload's own PodGroups, so the proxy is
-// not preempted before the workload it fronts.
+// with. The queue is the project queue the namespace is labeled with. The
+// priority class is resolved by authProxyPriorityClassName. Preemptibility
+// comes from the owner's label, the first place the pod-grouper reads it from.
 func buildAuthProxyPodGroup(
 	ctx context.Context,
 	runner *dromosv1alpha1.WorkloadRunner,
@@ -88,7 +135,11 @@ func buildAuthProxyPodGroup(
 		"minMember": int64(1),
 		"queue":     queue,
 	}
-	if priorityClassName := owner.GetLabels()[constants.LabelPriorityClassName]; priorityClassName != "" {
+	priorityClassName, err := authProxyPriorityClassName(owner)
+	if err != nil {
+		return nil, err
+	}
+	if priorityClassName != "" {
 		spec["priorityClassName"] = priorityClassName
 	}
 	if preemptibility := owner.GetLabels()[constants.LabelPreemptibilityName]; preemptibility != "" {
