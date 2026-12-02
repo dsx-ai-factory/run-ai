@@ -31,8 +31,8 @@ Dependencies
 |---------|---------|---------|----------------|
 | `dario.cat/mergo` | v1.0.2 | BSD-3-Clause | https://pkg.go.dev/dario.cat/mergo@v1.0.2?tab=licenses |
 | `filippo.io/edwards25519` | v1.2.0 | BSD-3-Clause | https://pkg.go.dev/filippo.io/edwards25519@v1.2.0?tab=licenses |
-| `github.com/ClickHouse/ch-go` | v0.75.0 | Apache-2.0 | https://github.com/ClickHouse/ch-go/blob/v0.75.0/LICENSE |
-| `github.com/ClickHouse/clickhouse-go/v2` | v2.51.0 | Apache-2.0 | https://pkg.go.dev/github.com/ClickHouse/clickhouse-go/v2@v2.51.0?tab=licenses |
+| `github.com/ClickHouse/ch-go` | v0.76.0 | Apache-2.0 | https://github.com/ClickHouse/ch-go/blob/v0.76.0/LICENSE |
+| `github.com/ClickHouse/clickhouse-go/v2` | v2.52.0 | Apache-2.0 | https://pkg.go.dev/github.com/ClickHouse/clickhouse-go/v2@v2.52.0?tab=licenses |
 | `github.com/PaesslerAG/gval` | v1.2.4 | BSD-3-Clause | https://github.com/PaesslerAG/gval/blob/v1.2.4/LICENSE |
 | `github.com/PaesslerAG/jsonpath` | v0.1.1 | BSD-3-Clause | https://github.com/PaesslerAG/jsonpath/blob/v0.1.1/LICENSE |
 | `github.com/Rican7/retry` | v0.3.1 | MIT | https://github.com/Rican7/retry/blob/v0.3.1/LICENSE |
@@ -40,7 +40,7 @@ Dependencies
 | `github.com/ThreeDotsLabs/watermill-redisstream/pkg/redisstream` | v1.4.5 | MIT | https://github.com/ThreeDotsLabs/watermill-redisstream/blob/v1.4.5/LICENSE |
 | `github.com/andybalholm/brotli` | v1.3.0 | MIT | https://github.com/andybalholm/brotli/blob/v1.3.0/LICENSE |
 | `github.com/asaskevich/govalidator` | v0.0.0-20230301143203-a9d515a09cc2 | MIT | https://github.com/asaskevich/govalidator/blob/a9d515a09cc2/LICENSE |
-| `github.com/aws/smithy-go/ptr` | v1.28.11 | Apache-2.0 | https://github.com/aws/smithy-go/blob/v1.28.11/LICENSE |
+| `github.com/aws/smithy-go/ptr` | v1.28.13 | Apache-2.0 | https://github.com/aws/smithy-go/blob/v1.28.13/LICENSE |
 | `github.com/beorn7/perks/quantile` | v1.0.1 | MIT | https://github.com/beorn7/perks/blob/v1.0.1/LICENSE |
 | `github.com/cenkalti/backoff/v4` | v4.3.0 | MIT | https://pkg.go.dev/github.com/cenkalti/backoff/v4@v4.3.0?tab=licenses |
 | `github.com/cenkalti/backoff/v5` | v5.0.3 | MIT | https://pkg.go.dev/github.com/cenkalti/backoff/v5@v5.0.3?tab=licenses |
@@ -127,7 +127,7 @@ Dependencies
 | `github.com/segmentio/asm/cpu/cpuid` | v1.2.1 | MIT-0 | https://pkg.go.dev/github.com/segmentio/asm@v1.2.1?tab=licenses |
 | `github.com/segmentio/asm/cpu/x86` | v1.2.1 | MIT-0 | https://pkg.go.dev/github.com/segmentio/asm@v1.2.1?tab=licenses |
 | `github.com/segmentio/kafka-go` | v0.4.51 | MIT | https://github.com/segmentio/kafka-go/blob/v0.4.51/LICENSE |
-| `github.com/shirou/gopsutil/v4` | v4.26.10 | BSD-3-Clause | https://pkg.go.dev/github.com/shirou/gopsutil/v4@v4.26.10?tab=licenses |
+| `github.com/shirou/gopsutil/v4` | v4.26.11 | BSD-3-Clause | https://pkg.go.dev/github.com/shirou/gopsutil/v4@v4.26.11?tab=licenses |
 | `github.com/shopspring/decimal` | v1.6.0 | MIT | https://github.com/shopspring/decimal/blob/v1.6.0/LICENSE |
 | `github.com/sirupsen/logrus` | v1.10.2 | MIT | https://github.com/sirupsen/logrus/blob/v1.10.2/LICENSE |
 | `github.com/sony/gobreaker` | v1.0.0 | MIT | https://github.com/sony/gobreaker/blob/v1.0.0/LICENSE |
@@ -161,13 +161,13 @@ Dependencies
 | `go.uber.org/atomic` | v1.12.0 | MIT | https://pkg.go.dev/go.uber.org/atomic@v1.12.0?tab=licenses |
 | `go.yaml.in/yaml/v3` | v3.0.6 | MIT | https://pkg.go.dev/go.yaml.in/yaml/v3@v3.0.6?tab=licenses |
 | `golang.org/x/crypto` | v0.59.0 | BSD-3-Clause | https://pkg.go.dev/golang.org/x/crypto@v0.59.0?tab=licenses |
-| `golang.org/x/exp` | v0.0.0-20261128033645-f63ec7c7eed0 | BSD-3-Clause | https://pkg.go.dev/golang.org/x/exp@v0.0.0-20261128033645-f63ec7c7eed0?tab=licenses |
+| `golang.org/x/exp` | v0.0.0-20261201173642-769317750722 | BSD-3-Clause | https://pkg.go.dev/golang.org/x/exp@v0.0.0-20261201173642-769317750722?tab=licenses |
 | `golang.org/x/net` | v0.63.0 | BSD-3-Clause | https://pkg.go.dev/golang.org/x/net@v0.63.0?tab=licenses |
 | `golang.org/x/sync/semaphore` | v0.25.0 | BSD-3-Clause | https://pkg.go.dev/golang.org/x/sync@v0.25.0?tab=licenses |
 | `golang.org/x/sys` | v0.50.0 | BSD-3-Clause | https://pkg.go.dev/golang.org/x/sys@v0.50.0?tab=licenses |
 | `golang.org/x/text` | v0.44.0 | BSD-3-Clause | https://pkg.go.dev/golang.org/x/text@v0.44.0?tab=licenses |
-| `google.golang.org/genproto/googleapis/api/httpbody` | v0.0.0-20261123191846-1e707ab9fbc2 | Apache-2.0 | https://pkg.go.dev/google.golang.org/genproto/googleapis/api@v0.0.0-20261123191846-1e707ab9fbc2?tab=licenses |
-| `google.golang.org/genproto/googleapis/rpc` | v0.0.0-20261123191846-1e707ab9fbc2 | Apache-2.0 | https://pkg.go.dev/google.golang.org/genproto/googleapis/rpc@v0.0.0-20261123191846-1e707ab9fbc2?tab=licenses |
+| `google.golang.org/genproto/googleapis/api/httpbody` | v0.0.0-20261201194521-28d205f37f71 | Apache-2.0 | https://pkg.go.dev/google.golang.org/genproto/googleapis/api@v0.0.0-20261201194521-28d205f37f71?tab=licenses |
+| `google.golang.org/genproto/googleapis/rpc` | v0.0.0-20261201194521-28d205f37f71 | Apache-2.0 | https://pkg.go.dev/google.golang.org/genproto/googleapis/rpc@v0.0.0-20261201194521-28d205f37f71?tab=licenses |
 | `google.golang.org/grpc` | v1.85.0 | Apache-2.0 | https://pkg.go.dev/google.golang.org/grpc@v1.85.0?tab=licenses |
 | `google.golang.org/protobuf` | v1.36.12 | BSD-3-Clause | https://pkg.go.dev/google.golang.org/protobuf@v1.36.12?tab=licenses |
 | `gopkg.in/inf.v0` | v0.9.1 | BSD-3-Clause | https://pkg.go.dev/gopkg.in/inf.v0@v0.9.1?tab=licenses |
@@ -6685,7 +6685,7 @@ section 4(d) of the Apache License, Version 2.0 requires.
 
 --------------------------------------------------------------------------------
 Notice of:
-  - `github.com/aws/smithy-go` v1.28.11
+  - `github.com/aws/smithy-go` v1.28.13
 --------------------------------------------------------------------------------
 
 Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.

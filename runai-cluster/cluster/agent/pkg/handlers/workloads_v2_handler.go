@@ -283,7 +283,7 @@ func (w *WorkloadsV2Handler) ProcessWorkloads(workloads []workloadsManagerApi.Wo
 	metrics.GetMetricsExporter().AddResourceAction(w.MetricLabel(), metrics.ActionDelete, len(clusterUpdates.ToDelete))
 
 	if len(clusterUpdates.ToUpdate) > 0 {
-		_, perObjectError, innerErr := w.CreateOrUpdateObjects(clusterUpdates.ToUpdate)
+		perObjectError, innerErr := w.CreateOrUpdateAnyWorkloadObjects(clusterUpdates.ToUpdate)
 		if innerErr != nil {
 			err = multierror.Append(err, innerErr)
 		}
@@ -295,7 +295,12 @@ func (w *WorkloadsV2Handler) ProcessWorkloads(workloads []workloadsManagerApi.Wo
 	}
 
 	if len(clusterUpdates.ToDelete) > 0 {
-		perObjectError, innerErr := w.DeleteAnyWorkloadObjects(clusterUpdates.ToDelete, clusterUpdates.ToDeleteGvk)
+		toDeleteIds := make([]string, len(clusterUpdates.DeleteRef))
+		for idx, workloadIdx := range clusterUpdates.DeleteRef {
+			toDeleteIds[idx] = workloads[workloadIdx].Id
+		}
+
+		perObjectError, innerErr := w.DeleteAnyWorkloadObjects(clusterUpdates.ToDelete, clusterUpdates.ToDeleteGvk, toDeleteIds)
 		if innerErr != nil {
 			err = multierror.Append(err, innerErr)
 		}
@@ -309,7 +314,32 @@ func (w *WorkloadsV2Handler) ProcessWorkloads(workloads []workloadsManagerApi.Wo
 	return allObjectsErrors, err
 }
 
-func (w *WorkloadsV2Handler) DeleteAnyWorkloadObjects(objectNames []types.NamespacedName, objectsGVKs []schema.GroupVersionKind) ([]error, error) {
+// CreateOrUpdateAnyWorkloadObjects creates or updates the workload objects in the cluster. An object that already
+// exists is updated only when it belongs to the control-plane workload of the update, which is decided by the
+// workload id annotation that the agent stamps on the workload objects.
+func (w *WorkloadsV2Handler) CreateOrUpdateAnyWorkloadObjects(objects []client.Object) ([]error, error) {
+	var err error
+	perObjectError := make([]error, len(objects))
+
+	for idx, object := range objects {
+		workloadId := object.GetAnnotations()[constants.ControlPlaneWorkloadIdAnnotationForWorkload]
+		innerErr := w.CreateOrUpdateObjectIfAnnotationMatches(object, constants.ControlPlaneWorkloadIdAnnotationForWorkload, workloadId)
+		if innerErr != nil {
+			err = multierror.Append(err, innerErr)
+			perObjectError[idx] = multierror.Append(perObjectError[idx], innerErr)
+
+			log.Error().Msgf("Failed to reconcile workload <%s/%s>, error: %s",
+				object.GetNamespace(), object.GetName(), innerErr.Error())
+		}
+	}
+
+	return perObjectError, err
+}
+
+// DeleteAnyWorkloadObjects deletes the workload objects by name, but only when the object in the cluster belongs to
+// the control-plane workload that is being deleted, which is decided by the workload id annotation.
+// workloadIds[i] is the control-plane id of the workload named objectNames[i].
+func (w *WorkloadsV2Handler) DeleteAnyWorkloadObjects(objectNames []types.NamespacedName, objectsGVKs []schema.GroupVersionKind, workloadIds []string) ([]error, error) {
 	var err error
 	perObjectError := make([]error, len(objectNames))
 
@@ -332,7 +362,19 @@ func (w *WorkloadsV2Handler) DeleteAnyWorkloadObjects(objectNames []types.Namesp
 			continue
 		}
 
-		innerErr = w.deleteObject(object)
+		if idx < len(workloadIds) && !isAnnotationMatching(object, constants.ControlPlaneWorkloadIdAnnotationForWorkload, workloadIds[idx]) {
+			perObjectError[idx] = w.objectOfDifferentWorkloadError(object, workloadIds[idx])
+			continue
+		}
+
+		innerErr = w.deleteObject(object, deletePreconditionsOf(object))
+
+		if errors.IsNotFound(innerErr) || errors.IsConflict(innerErr) {
+			// there is no longer an object of this workload in the cluster.
+			// it is reported as not found, which is how the control plane recognizes a workload that is gone
+			perObjectError[idx] = errors.NewNotFound(schema.GroupResource{Resource: w.gvk.Kind}, objectName.Name)
+			continue
+		}
 		if innerErr != nil {
 			err = multierror.Append(err, innerErr)
 			perObjectError[idx] = multierror.Append(perObjectError[idx], innerErr)
@@ -341,6 +383,29 @@ func (w *WorkloadsV2Handler) DeleteAnyWorkloadObjects(objectNames []types.Namesp
 	}
 
 	return perObjectError, err
+}
+
+// deletePreconditionsOf returns delete preconditions that tie a delete request to this exact object, and not to
+// another object that has its name
+func deletePreconditionsOf(object client.Object) client.Preconditions {
+	preconditions := client.Preconditions{}
+
+	if uid := object.GetUID(); uid != "" {
+		preconditions.UID = &uid
+	}
+
+	return preconditions
+}
+
+// objectOfDifferentWorkloadError is used when a workload deletion finds an object with the same name that belongs to
+// a different control-plane workload. The object is left as is, and the deleted workload is reported as not found,
+// since it doesn't exist in the cluster.
+func (w *WorkloadsV2Handler) objectOfDifferentWorkloadError(object client.Object, workloadId string) error {
+	log.Info().Msgf("workload <%s/%s> was not deleted, it belongs to workload id %s and not to the deleted workload id %s",
+		object.GetNamespace(), object.GetName(),
+		object.GetAnnotations()[constants.ControlPlaneWorkloadIdAnnotationForWorkload], workloadId)
+
+	return errors.NewNotFound(schema.GroupResource{Resource: w.gvk.Kind}, object.GetName())
 }
 
 func (w *WorkloadsV2Handler) getWorkloadObject(objectName types.NamespacedName, gvk schema.GroupVersionKind) (client.Object, error) {

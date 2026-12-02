@@ -157,6 +157,7 @@ control-plane/infra/openapi/scripts/openapi-scanner @dsx-ai-factory/appsec-guild
 /runai-cluster/cluster/cluster-installer-helm/ @dsx-ai-factory/infra
 /runai-cluster/cluster/ocp-cluster-installer/ @dsx-ai-factory/infra
 /runai-cluster/cluster/runai-chart @dsx-ai-factory/infra
+/runai-cluster/cluster/runai-chart/templates/clusterroles/ @dsx-ai-factory/resource-mgmt
 /runai-cluster/cluster/runai-crd-upgrader/ @dsx-ai-factory/infra
 /runai-installer/ @dsx-ai-factory/infra
 
@@ -300,15 +301,23 @@ control-plane/infra/openapi/scripts/openapi-scanner @dsx-ai-factory/appsec-guild
 **/Makefile  @dsx-ai-factory/infra 
 
 # E2E rules follow the generic file rules so package and build files retain owners.
-# Pegasus owns all E2E code during the migration.
-/e2e/** @dsx-ai-factory/e2e
+# Either team can approve E2E files without a more specific owner.
+/e2e/** @dsx-ai-factory/infra @dsx-ai-factory/workloads
 
-# Future team ownership, enable when ownership is transferred from Pegasus.
-# /e2e/src/test/suites/playwright/parallel/phoenix/ @dsx-ai-factory/infra
-# /e2e/src/test/suites/playwright/serial/phoenix/ @dsx-ai-factory/infra
-# /e2e/src/test/suites/playwright/serial/regression/phoenix/ @dsx-ai-factory/infra
-# /e2e/src/test/suites/playwright/parallel/viper/ @dsx-ai-factory/workloads
-# /e2e/src/test/suites/playwright/serial/regression/viper/ @dsx-ai-factory/workloads
-# /e2e/src/test/suites/playwright/parallel/suricata/ @dsx-ai-factory/workloads
-# /e2e/src/test/suites/playwright/serial/regression/suricata/ @dsx-ai-factory/workloads
-# /e2e/src/test/suites/playwright/serial/regression/00-suricata-pre/ @dsx-ai-factory/workloads
+# Pegasus-owned E2E infrastructure.
+/e2e/playwright.config.ts @dsx-ai-factory/e2e
+/e2e/playwright-global-setup.ts @dsx-ai-factory/e2e
+/e2e/certificate_kit/ @dsx-ai-factory/e2e
+/e2e/src/test/suites/playwright/serial/envHealthCheck/ @dsx-ai-factory/e2e
+
+# Per-team Playwright parallel suites.
+/e2e/src/test/suites/playwright/parallel/phoenix/ @dsx-ai-factory/infra
+/e2e/src/test/suites/playwright/parallel/viper/ @dsx-ai-factory/workloads
+
+# Per-team Playwright serial suites.
+/e2e/src/test/suites/playwright/serial/phoenix/ @dsx-ai-factory/infra
+
+# Per-team Playwright serial regression suites.
+/e2e/src/test/suites/playwright/serial/regression/00-viper-pre/ @dsx-ai-factory/workloads
+/e2e/src/test/suites/playwright/serial/regression/phoenix/ @dsx-ai-factory/infra
+/e2e/src/test/suites/playwright/serial/regression/viper/ @dsx-ai-factory/workloads

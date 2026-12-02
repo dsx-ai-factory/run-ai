@@ -359,13 +359,21 @@ func (w *WorkloadsV2Impl) CreateWorkloadV2WithDryRun(ctx context.Context, reques
 		return nil, SingleError(NewConfigurationError(fmt.Sprintf("failed to apply networking ownership binding: %v", bindingErr)))
 	}
 
-	notificationCtx := context.WithoutCancel(ctx)
-	go notifyWorkloadCreated(notificationCtx, &qRecord)
-
+	// the record is saved before the workloads service is notified, so a request that loses the name to a
+	// simultaneous request does not leave a workload in the workloads service
 	dbErr := dao.DbUpsertWorkload(ctx, &qRecord)
 	if dbErr != nil {
+		// a unique index guarantees that a project has a single record of a workload name. ValidateWorkloadName
+		// can't guarantee it, simultaneous requests with the same name all pass it
+		if dbErr.Code == http.StatusConflict {
+			return nil, SingleError(newNameInUseError(name))
+		}
+
 		return nil, SingleError(ToSubmissionErrorV2(dbErr))
 	}
+
+	notificationCtx := context.WithoutCancel(ctx)
+	go notifyWorkloadCreated(notificationCtx, &qRecord)
 
 	responsePayload := qRecord.ToWorkloadV2()
 	if !options.TranslatedFromV1 {
@@ -531,10 +539,14 @@ func (w *WorkloadsV2Impl) ValidateWorkloadName(ctx context.Context, name string,
 	}
 
 	if count != 0 {
-		return NewSubmissionErrorWithField(http.StatusConflict, fmt.Sprintf("workload with name '%s' already exists in this project", name), ErrorFieldName)
+		return newNameInUseError(name)
 	}
 
 	return nil
+}
+
+func newNameInUseError(name string) *api.SubmissionErrorV2 {
+	return NewSubmissionErrorWithField(http.StatusConflict, fmt.Sprintf("workload with name '%s' already exists in this project", name), ErrorFieldName)
 }
 
 // generateNameSuffix generates a suffix for workload names
