@@ -12,10 +12,24 @@ fi
 # shellcheck source=/dev/null
 [ -f /etc/profile.d/runai-cloud-proxy.sh ] && . /etc/profile.d/runai-cloud-proxy.sh
 
+docker_group_cmd() {
+  if groups | grep -q '\bdocker\b'; then
+    "$@"
+  elif command -v sg >/dev/null 2>&1; then
+    sg docker -c "$*"
+  else
+    $SUDO "$@"
+  fi
+}
+
 docker_ready() {
-  docker info >/dev/null 2>&1 && return 0
+  docker_group_cmd docker info >/dev/null 2>&1 && return 0
   $SUDO docker info >/dev/null 2>&1
 }
+
+if [ -S /var/run/docker.sock ] && ! docker_ready; then
+  $SUDO rm -f /var/run/docker.sock
+fi
 
 if ! docker_ready; then
   if ! pgrep -x dockerd >/dev/null; then
