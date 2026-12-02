@@ -54,10 +54,22 @@ func DbUpsertWorkflowSnapshot(ctx context.Context, snapshot *models_crud.Workflo
 func DbGetWorkloadV2Snapshot(ctx context.Context, tenantId uint, workloadType string, workloadId string,
 	permittedScopes *authorization.PermittedScopes,
 ) (*models_crud.WorkloadV2Snapshot, *api.Error) {
+	return dbGetSnapshot[models_crud.WorkloadV2Snapshot](ctx, tenantId, workloadType, workloadId, permittedScopes)
+}
+
+func DbGetWorkflowSnapshot(ctx context.Context, tenantId uint, workloadType string, workloadId string,
+	permittedScopes *authorization.PermittedScopes,
+) (*models_crud.WorkflowSnapshot, *api.Error) {
+	return dbGetSnapshot[models_crud.WorkflowSnapshot](ctx, tenantId, workloadType, workloadId, permittedScopes)
+}
+
+func dbGetSnapshot[T models_crud.WorkloadV2Snapshot | models_crud.WorkflowSnapshot](ctx context.Context, tenantId uint,
+	workloadType string, workloadId string, permittedScopes *authorization.PermittedScopes,
+) (*T, *api.Error) {
 	dbErr := api.NewError(http.StatusServiceUnavailable, fmt.Sprintf("Failed to get V2 workload snapshot %s %s", workloadType, workloadId), nil)
 	notFoundErr := api.NewError(http.StatusNotFound, fmt.Sprintf("V2 workload snapshot %s %s not found", workloadType, workloadId), nil)
 
-	var snapshot models_crud.WorkloadV2Snapshot
+	var snapshot T
 
 	result := runaidb.DB().WithContext(ctx).
 		Model(snapshot).

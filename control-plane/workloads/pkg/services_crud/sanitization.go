@@ -40,6 +40,27 @@ func sanitizeWorkloadResponse(ctx context.Context, workload *workloadsApi.Supers
 	}
 }
 
+// sanitizeWorkflowResponse sanitizes each of the workflow's tasks as sanitizeWorkloadResponse sanitizes a workload.
+func sanitizeWorkflowResponse(ctx context.Context, workflow *workloadsApi.Workflow) {
+	if workflow.Spec == nil {
+		return
+	}
+
+	currentUser := runaictx.GetString(ctx, runaictx.CfSubjectID)
+	isCreator := currentUser != nil && *currentUser == workflow.CreatedBy
+	for groupIndex := range workflow.Spec.Groups {
+		tasks := workflow.Spec.Groups[groupIndex].Tasks
+		for taskIndex := range tasks {
+			task := &tasks[taskIndex]
+			task.EnvironmentVariables = redactPlaintextTokenValues(task.EnvironmentVariables)
+			if !isCreator {
+				task.EnvironmentVariables = sanitizeEnvironmentVariables(task.EnvironmentVariables)
+				task.ImagePullSecrets = sanitizeImagePullSecrets(task.ImagePullSecrets)
+			}
+		}
+	}
+}
+
 func redactWorkloadPlaintextTokenValues(workload *models_crud.Workload) {
 	if workload == nil {
 		return

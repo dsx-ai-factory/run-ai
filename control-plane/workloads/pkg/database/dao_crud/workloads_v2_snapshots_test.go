@@ -157,6 +157,30 @@ var _ = Describe("DbGetWorkloadV2Snapshot", func() {
 	})
 })
 
+var _ = Describe("DbGetWorkflowSnapshot", func() {
+	It("returns the snapshot", func() {
+		m := setupDaoMock(GinkgoT())
+		m.ExpectQuery(snapshotGetSelect).Returns([]snapshotRow{{ID: snapshotFixtureId, TenantId: 1, WorkloadType: "Workflow", Name: "wf"}})
+
+		snapshot, apiErr := DbGetWorkflowSnapshot(testCtx(1), 1, "Workflow", snapshotFixtureId.String(), nil)
+
+		Expect(apiErr).To(BeNil())
+		Expect(snapshot).ToNot(BeNil())
+		Expect(snapshot.Name).To(Equal("wf"))
+	})
+
+	It("returns a not found error when no row matches", func() {
+		m := setupDaoMock(GinkgoT())
+		m.ExpectQuery(snapshotGetSelect).Returns([]snapshotRow{})
+
+		snapshot, apiErr := DbGetWorkflowSnapshot(testCtx(1), 1, "Workflow", snapshotFixtureId.String(), nil)
+
+		Expect(snapshot).To(BeNil())
+		Expect(apiErr).ToNot(BeNil())
+		Expect(apiErr.Code).To(Equal(int32(404)))
+	})
+})
+
 var _ = Describe("DbDeleteWorkloadV2Snapshot", func() {
 	It("deletes the snapshot", func() {
 		m := setupDaoMock(GinkgoT())
