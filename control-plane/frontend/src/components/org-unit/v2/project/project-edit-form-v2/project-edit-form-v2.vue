@@ -87,6 +87,7 @@
           :org-unit="createdLocalProject"
           :parent-org-unit="department"
           :cluster-id="localProject.clusterId || ''"
+          :node-pools-minimal="nodePoolsMinimal"
           @save-over-quota="handleSaveGpuOverQuota"
           @close="handleClose"
         />
@@ -526,7 +527,7 @@ const savePeerOrgUnitBatch = async (
 const handleSaveGpuOverQuota = async (payload: {
   nodePoolName: string;
   limit: number | null;
-  overQuotaWeight?: number;
+  overQuotaWeight?: number | null;
   peerOrgUnitChanges?: Array<{
     orgUnitId: string;
     nodePoolId: string;

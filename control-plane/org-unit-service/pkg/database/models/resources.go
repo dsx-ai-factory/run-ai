@@ -6,6 +6,10 @@
 package models
 
 import (
+	"fmt"
+	"slices"
+	"strings"
+
 	"github.com/dsx-ai-factory/run-ai/runai-application-packages/dbmodels"
 	"github.com/google/uuid"
 	"gorm.io/gorm"
@@ -19,15 +23,69 @@ const (
 	GB  Units = "GB"
 	Mib Units = "Mib"
 
-	DefaultResourceRank    = "MediumLow"
-	DefaultOverQuotaWeight = float64(2)
+	RankField                = "rank"
+	DefaultResourceRank      = "MediumLow"
+	DefaultResourceRankValue = 100
+	DefaultOverQuotaWeight   = float64(2)
 
 	ResourcesNodePoolIdColumn   = "node_pool_id"
 	ResourcesNodePoolNameColumn = "node_pool_name"
 
 	// NULL and -1 both mean unlimited, so filters and sorting treat them as one value.
 	gpuLimitOrUnlimitedColumn = "COALESCE(gpu_limit, -1)"
+
+	// MinOverQuotaWeight is the over-quota weight of a queue with deserved == 0 when
+	// adjustable weights are disabled, so the cluster scheduler can still fairshare/reclaim for it.
+	MinOverQuotaWeight = 0.01
+	// AgentDefaultOverQuotaWeight is the weight the cluster agent sends for a queue that has none.
+	AgentDefaultOverQuotaWeight = 1.0
 )
+
+// RankValues are the ranks the scheduler knows, with the priority the cluster gets for each.
+var RankValues = map[string]int32{
+	"Highest":           255,
+	"VeryHigh":          240,
+	"High":              210,
+	"MediumHigh":        180,
+	"Medium":            150,
+	DefaultResourceRank: DefaultResourceRankValue,
+	"Low":               50,
+	"VeryLow":           20,
+	"Lowest":            1,
+}
+
+// SchedulerRankColumn is the rank the scheduler uses. A stored rank it doesn't know, such as one left by an
+// upgrade, is sent to the cluster as the default rank, so it competes there and is filtered and grouped there.
+var SchedulerRankColumn = schedulerRankColumn()
+
+func schedulerRankColumn() string {
+	ranks := make([]string, 0, len(RankValues))
+	for rank := range RankValues {
+		ranks = append(ranks, rank)
+	}
+	slices.Sort(ranks)
+	return fmt.Sprintf("CASE WHEN rank IN ('%s') THEN rank ELSE '%s' END", strings.Join(ranks, "', '"), DefaultResourceRank)
+}
+
+// SchedulerRank is SchedulerRankColumn for a rank that was already read.
+func SchedulerRank(rank string) string {
+	if _, known := RankValues[rank]; known {
+		return rank
+	}
+	return DefaultResourceRank
+}
+
+// AdjustableGpuWeightColumn is the GPU over-quota weight the scheduler uses when adjustable weights are
+// enabled: the stored weight, or the agent's default when none is stored. An explicit 0 stays 0, and a
+// negative weight, as the default department has, counts as 0.
+var AdjustableGpuWeightColumn = fmt.Sprintf("GREATEST(COALESCE(gpu_over_quota_weight, %g), 0)", AgentDefaultOverQuotaWeight)
+
+// NonAdjustableGpuWeightColumn is the GPU over-quota weight the scheduler uses when adjustable
+// weights are disabled: deserved, floored at MinOverQuotaWeight for zero, none for unlimited,
+// and the agent's default when no quota is set.
+var NonAdjustableGpuWeightColumn = fmt.Sprintf(
+	"CASE WHEN gpu_deserved IS NULL THEN %g WHEN gpu_deserved = 0 THEN %g WHEN gpu_deserved > 0 THEN gpu_deserved ELSE 0 END",
+	AgentDefaultOverQuotaWeight, MinOverQuotaWeight)
 
 type Resources struct {
 	dbmodels.BaseModel
