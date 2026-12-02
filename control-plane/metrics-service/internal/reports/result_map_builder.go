@@ -99,20 +99,17 @@ func formatDecimalValue(value string) string {
 	if err != nil {
 		return value
 	}
-	rounded := round(parsedNumber, metricValueDecimalPrecision)
+	rounded := roundToDecimalPlaces(parsedNumber, metricValueDecimalPrecision)
 	return strconv.FormatFloat(rounded, 'f', -1, 64)
 }
 
-func round(num float64, precision int) float64 {
-	// Rounding stays in float64: converting a large scaled value to int is
-	// out of range (and architecture-dependent), and NaN/Inf have no int form.
+func roundToDecimalPlaces(num float64, precision int) float64 {
 	if math.IsNaN(num) || math.IsInf(num, 0) {
 		return num
 	}
 	pow := math.Pow(10, float64(precision))
 	scaled := num * pow
 	if math.IsInf(scaled, 0) {
-		// Magnitude is so large the value has no fractional part to round.
 		return num
 	}
 	return math.Round(scaled) / pow

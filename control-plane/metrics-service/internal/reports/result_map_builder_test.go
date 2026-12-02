@@ -244,7 +244,7 @@ func TestFormatDecimalValue_LeavesTrailingZeroes(t *testing.T) {
 	}
 }
 
-func TestRound_AsExpected(t *testing.T) {
+func TestRoundToDecimalPlaces_AsExpected(t *testing.T) {
 	tests := []struct {
 		value     float64
 		expected  float64
@@ -265,15 +265,15 @@ func TestRound_AsExpected(t *testing.T) {
 	}
 
 	for _, test := range tests {
-		val := round(test.value, test.precision)
+		val := roundToDecimalPlaces(test.value, test.precision)
 		assert.Equal(t, test.expected, val)
 	}
 }
 
-func TestRound_NonFiniteValuesPassThrough(t *testing.T) {
-	assert.True(t, math.IsNaN(round(math.NaN(), 4)))
-	assert.True(t, math.IsInf(round(math.Inf(1), 4), 1))
-	assert.True(t, math.IsInf(round(math.Inf(-1), 4), -1))
+func TestRoundToDecimalPlaces_NonFiniteValuesPassThrough(t *testing.T) {
+	assert.True(t, math.IsNaN(roundToDecimalPlaces(math.NaN(), 4)))
+	assert.True(t, math.IsInf(roundToDecimalPlaces(math.Inf(1), 4), 1))
+	assert.True(t, math.IsInf(roundToDecimalPlaces(math.Inf(-1), 4), -1))
 }
 
 func TestFormatDecimalValue_LargeAndNonFiniteValues(t *testing.T) {
