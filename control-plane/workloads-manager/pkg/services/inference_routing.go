@@ -152,6 +152,17 @@ func sentLoadAwareRoutingSettings(loadAwareRouting *api.LoadAwareRouting) map[st
 	}
 }
 
+// rejectSentLoadAwareRoutingSettings rejects routing settings that the request
+// sent while routing is not turned on.
+func rejectSentLoadAwareRoutingSettings(sent map[string]bool) *api.SubmissionErrorV2 {
+	for _, key := range loadAwareRoutingSettings {
+		if sent[key] {
+			return NewConfigurationError(loadAwareRoutingRequiresEnabledMessage)
+		}
+	}
+	return nil
+}
+
 // normalizeLoadAwareRouting resolves the merged loadAwareRouting block before the
 // policy check, so the policy options rules apply to the defaulted values too.
 // Settings that came from the policy defaults and do not apply are dropped, so a
@@ -160,13 +171,13 @@ func sentLoadAwareRoutingSettings(loadAwareRouting *api.LoadAwareRouting) map[st
 func normalizeLoadAwareRouting(spec map[string]interface{}, sent map[string]bool) *api.SubmissionErrorV2 {
 	block, ok := spec["loadAwareRouting"].(map[string]interface{})
 	if !ok {
-		return nil
+		// The merge drops empty values, so a request that sent only empty settings
+		// has no block left; those settings still need routing turned on.
+		return rejectSentLoadAwareRoutingSettings(sent)
 	}
 	if block["enabled"] != true {
-		for _, key := range loadAwareRoutingSettings {
-			if sent[key] {
-				return NewConfigurationError(loadAwareRoutingRequiresEnabledMessage)
-			}
+		if err := rejectSentLoadAwareRoutingSettings(sent); err != nil {
+			return err
 		}
 		for _, key := range loadAwareRoutingSettings {
 			delete(block, key)

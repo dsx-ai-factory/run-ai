@@ -311,6 +311,12 @@ func TestNormalizeLoadAwareRouting(t *testing.T) {
 			wantErr: loadAwareRoutingRequiresEnabledMessage,
 		},
 		{
+			name:    "request empty weights that the merge removed, without routing on",
+			request: block{"loadAwareRouting": block{"weights": block{}}},
+			merged:  block{},
+			wantErr: loadAwareRoutingRequiresEnabledMessage,
+		},
+		{
 			name:    "request engine with routing off",
 			request: block{"loadAwareRouting": block{"enabled": false, "modelServer": "sglang"}},
 			merged:  block{"loadAwareRouting": block{"enabled": false, "modelServer": "sglang"}},

@@ -285,6 +285,8 @@ var _ = Describe("inference routing", func() {
 			map[string]interface{}{"loadAwareRouting": map[string]interface{}{"profile": "leastLoaded"}}),
 		Entry("engine with routing off", &api.LoadAwareRouting{Enabled: ptr.To(false), ModelServer: ptr.To(api.LOADAWAREROUTINGMODELSERVER_SGLANG)},
 			map[string]interface{}{"loadAwareRouting": map[string]interface{}{"enabled": false, "modelServer": "sglang"}}),
+		Entry("empty weights that the merge removed", &api.LoadAwareRouting{Weights: &api.LoadAwareRoutingWeights{}},
+			map[string]interface{}{}),
 	)
 
 	DescribeTable("writes the profile's scorers onto the InferenceEndpoint",
