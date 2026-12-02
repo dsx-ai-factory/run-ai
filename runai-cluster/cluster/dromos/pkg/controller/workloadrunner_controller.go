@@ -7,6 +7,7 @@ package controller
 
 import (
 	"context"
+	"strconv"
 	"sync"
 
 	reconsilestate "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/dromos/pkg/reconcile"
@@ -23,6 +24,7 @@ import (
 	ctrlbuilder "sigs.k8s.io/controller-runtime/pkg/builder"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/controller"
+	"sigs.k8s.io/controller-runtime/pkg/event"
 	"sigs.k8s.io/controller-runtime/pkg/handler"
 	"sigs.k8s.io/controller-runtime/pkg/log"
 	"sigs.k8s.io/controller-runtime/pkg/predicate"
@@ -74,7 +76,14 @@ func (c *WorkloadRunnerController) SetupWithManager(ctx context.Context, mgr ctr
 	builder := ctrl.NewControllerManagedBy(mgr).
 		Named(c.name).
 		For(&dromosv1alpha1.WorkloadRunner{}, ctrlbuilder.WithPredicates(
-			predicate.GenerationChangedPredicate{},
+			predicate.Funcs{UpdateFunc: func(e event.UpdateEvent) bool {
+				if e.ObjectOld == nil || e.ObjectNew == nil {
+					return false
+				}
+				const counter = dromosv1alpha1.AnnotationsBackendWorkloadCounter
+				return e.ObjectOld.GetGeneration() != e.ObjectNew.GetGeneration() ||
+					e.ObjectOld.GetAnnotations()[counter] != e.ObjectNew.GetAnnotations()[counter]
+			}},
 			dromospredicates.ManagedByPredicate(""),
 		)).
 		Watches(&kartav1alpha1.Karta{},
@@ -116,8 +125,14 @@ func (c *WorkloadRunnerController) Reconcile(ctx context.Context, req ctrl.Reque
 
 	state := reconsilestate.New()
 
-	specResult := c.reconcileSpec(ctx, &runner, state)
-	statusResult := c.reconcileStatusAndRunPostPhase(ctx, &runner, specResult, state)
+	count, countErr := strconv.ParseInt(runner.Annotations[dromosv1alpha1.AnnotationsBackendWorkloadCounter], 10, 64)
+	trackingUpdate := countErr == nil && count > 0
+	stage, specResult := c.reconcileSpec(ctx, &runner, state)
+	if trackingUpdate {
+		result := workloadUpdateResult(count, stage, specResult.Err, runner.Status.Conditions)
+		recordWorkloadUpdateResult(&runner.Status, result)
+	}
+	statusResult := c.reconcileStatusAndRunPostPhase(ctx, &runner, specResult, state, trackingUpdate)
 
 	if statusResult.ShortCircuitReconcileFlow() {
 		return statusResult.Result()

@@ -14,6 +14,7 @@ import (
 	"gomodules.xyz/jsonpatch/v2"
 	"k8s.io/apimachinery/pkg/api/errors"
 
+	clusterconstants "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants"
 	dromosv1alpha1 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/dromos/api/v1alpha1"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/dromos/pkg/controller"
 	internaltest "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/dromos/pkg/internaltest"
@@ -596,6 +597,9 @@ var _ = Describe("WorkloadRunnerController", Serial, Ordered, func() {
 			karta = createKartaWithStatus(managerCtx, k8sClient, newKartaWithValidStatus(karta))
 
 			runner = createWorkloadRunner(managerCtx, k8sClient, "runner-build-fail", testNamespace, newJobSet("jobset-build-fail"), nil)
+			before := runner.DeepCopy()
+			runner.Annotations[clusterconstants.AnnotationsBackendWorkloadCounter] = "120"
+			Expect(k8sClient.Patch(ctx, runner, client.MergeFrom(before))).To(Succeed())
 
 			updateJobSetStatus(managerCtx, k8sClient, "jobset-build-fail", testNamespace, []interface{}{
 				makeCondition("StartupPolicyCompleted", "True"),
@@ -603,11 +607,13 @@ var _ = Describe("WorkloadRunnerController", Serial, Ordered, func() {
 				makeCondition("Failed", "False"),
 			})
 
-			Eventually(func() bool {
+			Eventually(func(g Gomega) {
 				updated := &dromosv1alpha1.WorkloadRunner{}
-				_ = k8sClient.Get(ctx, client.ObjectKeyFromObject(runner), updated)
-				return updated.Status.Phase == dromosv1alpha1.WorkloadRunnerPhaseRunning
-			}, timeout, interval).Should(BeTrue())
+				g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(runner), updated)).To(Succeed())
+				g.Expect(updated.Status.Phase).To(Equal(dromosv1alpha1.WorkloadRunnerPhaseRunning))
+				g.Expect(updated.Status.UpdateResult).NotTo(BeNil())
+				g.Expect(updated.Status.UpdateResult.SuccessfulResourceWriteUpdateCount).To(HaveValue(Equal(int64(120))))
+			}, timeout, interval).Should(Succeed())
 
 			additionalResourcePlugin.SetError(fmt.Errorf("simulated ingress conflict"))
 
@@ -619,16 +625,22 @@ var _ = Describe("WorkloadRunnerController", Serial, Ordered, func() {
 				jobset := newJobSet("jobset-build-fail")
 				jobset.Spec.ReplicatedJobs[0].Replicas = int32(2)
 				current.Spec.Template = marshalRawExtension(jobset)
+				current.Annotations[clusterconstants.AnnotationsBackendWorkloadCounter] = "130"
 				return k8sClient.Update(ctx, current)
 			}, timeout, interval).Should(Succeed())
 
-			Eventually(func() bool {
+			Eventually(func(g Gomega) {
 				updated := &dromosv1alpha1.WorkloadRunner{}
-				if err := k8sClient.Get(ctx, client.ObjectKeyFromObject(runner), updated); err != nil {
-					return false
-				}
-				return updated.Status.Phase == dromosv1alpha1.WorkloadRunnerPhaseDegraded
-			}, timeout, interval).Should(BeTrue())
+				g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(runner), updated)).To(Succeed())
+				g.Expect(updated.Status.Phase).To(Equal(dromosv1alpha1.WorkloadRunnerPhaseDegraded))
+				result := updated.Status.UpdateResult
+				g.Expect(result).NotTo(BeNil())
+				g.Expect(result.SuccessfulResourceWriteUpdateCount).To(HaveValue(Equal(int64(120))))
+				g.Expect(result.UpdateCount).To(Equal(int64(130)))
+				g.Expect(result.State).To(Equal(dromosv1alpha1.UpdateStateFailed))
+				g.Expect(result.Stage).To(Equal(dromosv1alpha1.UpdateStageBeforeResourceWrite))
+				g.Expect(result.Message).To(ContainSubstring("simulated ingress conflict"))
+			}, timeout, interval).Should(Succeed())
 
 			updated := &dromosv1alpha1.WorkloadRunner{}
 			Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(runner), updated)).To(Succeed())
