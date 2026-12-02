@@ -490,6 +490,7 @@ test.describe(`Node Pool UI E2E Tests, tags: ${tags.tool.ui} ${tags.resource.wor
                     TEST_NODE_POOL_LABEL_KEY,
                     TEST_NODE_POOL_LABEL_VALUE
                 );
+                await waitUtils.waitForNodeLabel(TEST_NODE_POOL_LABEL_KEY, TEST_NODE_POOL_LABEL_VALUE);
             });
 
             await test.step('Fill node pool with workloads', async () => {
@@ -526,6 +527,7 @@ test.describe(`Node Pool UI E2E Tests, tags: ${tags.tool.ui} ${tags.resource.wor
                     TEST_NODE_POOL_LABEL_KEY,
                     TEST_NODE_POOL_LABEL_VALUE
                 );
+                await waitUtils.waitForNodeLabel(TEST_NODE_POOL_LABEL_KEY, TEST_NODE_POOL_LABEL_VALUE);
             });
 
             await test.step('Fill node pool with workloads', async () => {
@@ -603,6 +605,7 @@ test.describe(`Node Pool UI E2E Tests, tags: ${tags.tool.ui} ${tags.resource.wor
                     TEST_NODE_POOL_LABEL_KEY,
                     TEST_NODE_POOL_LABEL_VALUE
                 );
+                await waitUtils.waitForNodeLabel(TEST_NODE_POOL_LABEL_KEY, TEST_NODE_POOL_LABEL_VALUE);
             });
 
             await test.step('Add node affinity label for one of the 2 nodes', async () => {
@@ -666,6 +669,9 @@ test.describe(`Node Pool UI E2E Tests, tags: ${tags.tool.ui} ${tags.resource.wor
             let priorityNamespace: string;
             const customLabelKey = 'nodepool1';
             const customLabelValue = 'nptest1';
+            const workloadCount = 3;
+            // createAndWaitWorkloads uses the two-gpus compute template by default.
+            const gpuQuota = workloadCount * 2;
 
             await test.step('Setup: Label worker node for node pool affinity', async () => {
                 const nodes = await nodeUtils.getAllNodes();
@@ -673,9 +679,7 @@ test.describe(`Node Pool UI E2E Tests, tags: ${tags.tool.ui} ${tags.resource.wor
                 expect(workerNodeName).not.toBeUndefined();
 
                 await kubeCli.labelNode(workerNodeName, customLabelKey, customLabelValue);
-
-                const nodeLabels = await kubeCli.getNodeLabels(workerNodeName);
-                expect(nodeLabels[customLabelKey]).toBe(customLabelValue);
+                await waitUtils.waitForNodeLabel(customLabelKey, customLabelValue);
             });
 
             try {
@@ -713,7 +717,9 @@ test.describe(`Node Pool UI E2E Tests, tags: ${tags.tool.ui} ${tags.resource.wor
                     const departmentName = objectGenerator.generateNameByPrefix('dept-priority');
 
                     await departmentPage.goToPage();
-                    await departmentPage.createDepartment(departmentName, undefined, [{ [nodePoolName]: 3 }]);
+                    await departmentPage.createDepartment(departmentName, undefined, [
+                        { [nodePoolName]: gpuQuota }
+                    ]);
 
                     createdDepartment = (await waitUtils.waitForObject(
                         async () => {
@@ -736,7 +742,7 @@ test.describe(`Node Pool UI E2E Tests, tags: ${tags.tool.ui} ${tags.resource.wor
                     await projectPage.createProject(
                         priorityProjectName,
                         undefined,
-                        [{ [nodePoolName]: 3 }],
+                        [{ [nodePoolName]: gpuQuota }],
                         undefined,
                         undefined,
                         undefined,
@@ -767,7 +773,7 @@ test.describe(`Node Pool UI E2E Tests, tags: ${tags.tool.ui} ${tags.resource.wor
                     currentWorkloadNames = await createAndWaitWorkloads(
                         hybridForm,
                         workloadPage,
-                        3,
+                        workloadCount,
                         [nodePoolName],
                         priorityProjectName,
                         flowRootState.cluster.name,

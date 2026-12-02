@@ -22,6 +22,7 @@ import {
     InferenceWorkload,
     clusterUtils,
     nodeUtils,
+    nodePoolUtils,
     metricUtils,
     telemetryUtils,
     aiApplicationUtils
@@ -115,6 +116,15 @@ export class WaitUtils {
             `Wait for workloadOwnershipProtection to be ${isEnable ? 'enabled' : 'disabled'} and reported`,
             true,
             120
+        );
+    }
+
+    async waitForNodeLabel(key: string, value: string, timeout = 120): Promise<void> {
+        await nodePoolUtils.waitForClusterNodesProperty(
+            flowRootState.cluster.uuid,
+            `node label ${key}=${value}`,
+            (nodes) => nodes.some((node) => node.labels?.[key] === value),
+            timeout
         );
     }
 
