@@ -15,6 +15,8 @@ import (
 )
 
 const (
+	// Like the other telemetry queries, the pending time distribution leaves out the rows of workflow tasks
+	// (type <> 'Task'), because the workflow's row already counts as one pending workload.
 	ptdP95Select            = "SELECT COALESCE(PERCENTILE_CONT(0.95) WITHIN GROUP (ORDER BY EXTRACT(EPOCH FROM (NOW() - phase_updated_at))::BIGINT), 0) as p95_pending FROM workloads_view WHERE tenant_id = ? AND deleted_at IS NULL AND type <> ? AND cluster_id = ? AND phase IN (?)"
 	ptdP95NoClusterSelect   = "SELECT COALESCE(PERCENTILE_CONT(0.95) WITHIN GROUP (ORDER BY EXTRACT(EPOCH FROM (NOW() - phase_updated_at))::BIGINT), 0) as p95_pending FROM workloads_view WHERE tenant_id = ? AND deleted_at IS NULL AND type <> ? AND phase IN (?)"
 	ptdP95WithNodepoolSelec = "SELECT COALESCE(PERCENTILE_CONT(0.95) WITHIN GROUP (ORDER BY EXTRACT(EPOCH FROM (NOW() - phase_updated_at))::BIGINT), 0) as p95_pending FROM workloads_view WHERE tenant_id = ? AND deleted_at IS NULL AND type <> ? AND cluster_id = ? AND array_length(requested_nodepools, 1) = 1 AND ? = ANY(requested_nodepools) AND phase IN (?)"

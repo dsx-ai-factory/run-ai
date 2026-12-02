@@ -33,6 +33,8 @@ const (
 	wlReadCountFromMatViewSelect = "SELECT count(*) FROM workloads_materialized_wrapper_view WHERE tenant_id = ? AND deleted_at IS NULL"
 	wlReadCountFullSelect        = "SELECT count(*) FROM workloads_view WHERE tenant_id = ? AND ((false OR project_id IN ( 'p1'))) AND deleted_at IS NOT NULL AND name = ? AND (search_vector @@ to_tsquery('english', ? || ':*'))"
 
+	// The ranking leaves out the rows of workflow tasks (type <> 'Task'), because the workflow's row already counts as
+	// one running or pending workload.
 	wlReadRankingProjectsSelect = "SELECT project_id, COUNT(*) FILTER (WHERE phase = 'Running') as running_count, COUNT(*) FILTER (WHERE phase = 'Pending') as pending_count FROM workloads_view WHERE tenant_id = ? AND cluster_id = ? AND type <> ? AND phase IN ('Running', 'Pending') AND deleted_at IS NULL AND project_id IN (?,?) GROUP BY project_id"
 	wlReadRankingDeptsSelect    = "SELECT department_id, COUNT(*) FILTER (WHERE phase = 'Running' AND ?::text = ANY(current_nodepools)) as running_count, COUNT(*) FILTER (WHERE phase = 'Pending' AND cardinality(requested_nodepools) = 1 AND ?::text = ANY(requested_nodepools)) as pending_count FROM workloads_view WHERE tenant_id = ? AND cluster_id = ? AND type <> ? AND phase IN ('Running', 'Pending') AND deleted_at IS NULL AND department_id IN (?) GROUP BY department_id"
 
@@ -46,6 +48,8 @@ const (
 	wlReadCountNodepoolSelect    = "SELECT count(*) FROM workloads_view WHERE tenant_id = ? AND deleted_at IS NULL AND EXISTS (SELECT 1 FROM unnest(current_nodepools) AS np WHERE np = ?)"
 	wlReadMatchAnyNodepoolClause = "EXISTS (SELECT 1 FROM unnest(current_nodepools) AS np WHERE np %s ?)"
 
+	// The telemetry leaves out the rows of workflow tasks (type <> 'Task'), because the workflow's row already sums up
+	// the pods of all its tasks, and counting the tasks as well would count the workflow and its GPUs twice.
 	wlReadTelemetryCountSelect       = "SELECT COUNT(id) as data FROM workloads_view WHERE tenant_id = ? AND deleted_at IS NULL AND type <> ?"
 	wlReadTelemetryCountGroupsSelect = "SELECT COUNT(id) as data, cluster_id as group1_main_value, cluster_name as group1_secondary_value, project_id as group2_main_value FROM workloads_view WHERE tenant_id = ? AND deleted_at IS NULL AND type <> ? AND ((false OR project_id IN ( 'p1'))) AND cluster_id = ? AND ? = ANY(current_nodepools) AND department_id = ? AND project_id = ? AND phase IN (?) GROUP BY cluster_id,cluster_name,project_id"
 	wlReadTelemetryCountPendingNpSel = "SELECT COUNT(id) as data FROM workloads_view WHERE tenant_id = ? AND deleted_at IS NULL AND type <> ? AND array_length(requested_nodepools, 1) = 1 AND ? = ANY(requested_nodepools) AND phase IN (?)"
