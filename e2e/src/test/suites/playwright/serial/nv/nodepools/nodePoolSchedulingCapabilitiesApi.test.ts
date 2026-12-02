@@ -727,6 +727,10 @@ test.describe(`Node Pool Scheduling Capabilities API Tests, tags: ${tags.tool.ap
                 cpu: { ...resourceQuotas.cpu, overQuotaWeight: weights.custom },
                 memory: { ...resourceQuotas.memory, overQuotaWeight: weights.alternate }
             };
+            const updatedCustomWeights = {
+                ...customWeights,
+                gpu: { ...customWeights.gpu, overQuotaWeight: weights.alternate }
+            };
             const quotaDerivedWeights = {
                 gpu: { ...resourceQuotas.gpu, overQuotaWeight: gpuQuota },
                 cpu: { ...resourceQuotas.cpu, overQuotaWeight: cpuQuota },
@@ -1049,15 +1053,35 @@ test.describe(`Node Pool Scheduling Capabilities API Tests, tags: ${tags.tool.ap
                     for (const unit of targetHierarchy.units) {
                         await validateSchedulingResourcesForUnit(unit, targetPool, customWeights);
 
-                        const response = await orgUnitUtils.patchResources(unit, resources);
+                        const response = await orgUnitUtils.patchPoolResources(
+                            unit,
+                            targetPool,
+                            updatedCustomWeights
+                        );
                         expect(response.response.statusCode).toBe(StatusCodes.OK);
-                        await validateSchedulingResourcesForUnit(unit, targetPool, customWeights);
+                        await validateSchedulingResourcesForUnit(unit, targetPool, updatedCustomWeights);
                     }
                 });
 
                 await test.step('Accept omitted and quota-derived weights on the control pool', async () => {
-                    for (const request of [fullResources, quotaDerivedWeights]) {
-                        const resources = [orgUnitUtils.buildNodePoolResources(controlPool, request)];
+                    const initialResources = {
+                        gpu: { ...gpuAllocation, deserved: smallGpuQuota },
+                        cpu: { ...cpuAllocation, deserved: cpuQuota / 2 },
+                        memory: { ...memoryAllocation, deserved: memoryQuota / 2 }
+                    };
+                    const initialDerivedWeights = {
+                        gpu: { ...initialResources.gpu, overQuotaWeight: initialResources.gpu.deserved },
+                        cpu: { ...initialResources.cpu, overQuotaWeight: initialResources.cpu.deserved },
+                        memory: {
+                            ...initialResources.memory,
+                            overQuotaWeight: initialResources.memory.deserved
+                        }
+                    };
+                    for (const { initial, request } of [
+                        { initial: initialResources, request: fullResources },
+                        { initial: initialDerivedWeights, request: quotaDerivedWeights }
+                    ]) {
+                        const resources = [orgUnitUtils.buildNodePoolResources(controlPool, initial)];
                         controlHierarchy = await orgUnitUtils.createSchedulingHierarchy(
                             resources,
                             createdUnits
@@ -1066,9 +1090,17 @@ test.describe(`Node Pool Scheduling Capabilities API Tests, tags: ${tags.tool.ap
                         expect(controlHierarchy.project.statusCode).toBe(StatusCodes.CREATED);
 
                         for (const unit of controlHierarchy.units) {
-                            await validateSchedulingResourcesForUnit(unit, controlPool, quotaDerivedWeights);
+                            await validateSchedulingResourcesForUnit(
+                                unit,
+                                controlPool,
+                                initialDerivedWeights
+                            );
 
-                            const response = await orgUnitUtils.patchResources(unit, resources);
+                            const response = await orgUnitUtils.patchPoolResources(
+                                unit,
+                                controlPool,
+                                request
+                            );
                             expect(response.response.statusCode).toBe(StatusCodes.OK);
                             await validateSchedulingResourcesForUnit(unit, controlPool, quotaDerivedWeights);
                         }
@@ -1120,9 +1152,13 @@ test.describe(`Node Pool Scheduling Capabilities API Tests, tags: ${tags.tool.ap
                     for (const unit of targetHierarchy.units) {
                         await validateSchedulingResourcesForUnit(unit, targetPool, customWeights);
 
-                        const response = await orgUnitUtils.patchResources(unit, resources);
+                        const response = await orgUnitUtils.patchPoolResources(
+                            unit,
+                            targetPool,
+                            updatedCustomWeights
+                        );
                         expect(response.response.statusCode).toBe(StatusCodes.OK);
-                        await validateSchedulingResourcesForUnit(unit, targetPool, customWeights);
+                        await validateSchedulingResourcesForUnit(unit, targetPool, updatedCustomWeights);
                     }
                 });
 
@@ -1163,7 +1199,10 @@ test.describe(`Node Pool Scheduling Capabilities API Tests, tags: ${tags.tool.ap
                     orgUnitUtils.buildNodePoolResources(controlPool, mixedControlAllocation)
                 ];
                 const invalidResources = [
-                    resources[0],
+                    orgUnitUtils.buildNodePoolResources(targetPool, {
+                        ...mixedTargetAllocation,
+                        gpu: { deserved: gpuQuota + smallGpuQuota }
+                    }),
                     orgUnitUtils.buildNodePoolResources(controlPool, invalidControlAllocation)
                 ];
                 let hierarchy: SchedulingHierarchyCreation;
@@ -1188,11 +1227,25 @@ test.describe(`Node Pool Scheduling Capabilities API Tests, tags: ${tags.tool.ap
                             validateSchedulingResourcesForUnit(unit, controlPool, expectedControlAllocation)
                         ]);
 
-                        const response = await orgUnitUtils.patchResources(unit, resources);
+                        const updatedTargetAllocation = {
+                            ...mixedTargetAllocation,
+                            gpu: {
+                                deserved:
+                                    unit.kind === 'department' ? parentGpuAllocation.deserved : smallGpuQuota
+                            }
+                        };
+                        const updatedControlAllocation = {
+                            ...expectedControlAllocation,
+                            gpu: { ...expectedControlAllocation.gpu, limit: gpuLimit }
+                        };
+                        const response = await orgUnitUtils.patchResources(unit, [
+                            orgUnitUtils.buildNodePoolResources(targetPool, updatedTargetAllocation),
+                            orgUnitUtils.buildNodePoolResources(controlPool, updatedControlAllocation)
+                        ]);
                         expect(response.response.statusCode).toBe(StatusCodes.OK);
                         await Promise.all([
-                            validateSchedulingResourcesForUnit(unit, targetPool, mixedTargetAllocation),
-                            validateSchedulingResourcesForUnit(unit, controlPool, expectedControlAllocation)
+                            validateSchedulingResourcesForUnit(unit, targetPool, updatedTargetAllocation),
+                            validateSchedulingResourcesForUnit(unit, controlPool, updatedControlAllocation)
                         ]);
                     }
                 });
