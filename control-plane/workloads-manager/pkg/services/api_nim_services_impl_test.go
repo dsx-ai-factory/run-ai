@@ -1903,6 +1903,7 @@ var _ = Describe("NimServicesImpl", func() {
 		})
 
 		It("should update nim service with spec changes", func() {
+			workloads.SetMock(&manifestSnapshotTestClient{SimpleMock: defaultWorkloadsMock})
 			// Create initial NIM service
 			toCreate := api.NimServiceCreateRequest{
 				Metadata: api.NimServiceMetadataCreateParams{

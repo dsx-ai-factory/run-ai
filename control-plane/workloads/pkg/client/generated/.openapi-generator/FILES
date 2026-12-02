@@ -50,6 +50,7 @@ docs/AIApplicationVerbosity.md
 docs/AIApplicationsAPI.md
 docs/AIApplicationsForSync.md
 docs/AIApplicationsSortFilterFields.md
+docs/AcceleratorSelection.md
 docs/Action.md
 docs/ActionsSupport.md
 docs/ActivationReplicasField.md
@@ -330,6 +331,7 @@ docs/ListApplications200Response.md
 docs/ListCategories200Response.md
 docs/ListPods200Response.md
 docs/ListWorkloadTypes200Response.md
+docs/ManifestSnapshotRequest.md
 docs/MasterSpec.md
 docs/MasterTemplateSpec.md
 docs/MatchExpression.md
@@ -490,6 +492,7 @@ docs/StringRulesCommon.md
 docs/StringRulesOptions.md
 docs/SubmissionError.md
 docs/SubmissionErrorV2.md
+docs/SubmissionWarning.md
 docs/SubmitWithAssetIds.md
 docs/SubmitWithTemplateId.md
 docs/SupersetDefaults.md
@@ -582,7 +585,7 @@ docs/WorkflowPlacementProfile.md
 docs/WorkflowS3Common.md
 docs/WorkflowS3Instance.md
 docs/WorkflowS3StorageRef.md
-docs/WorkflowS3StorageRefOutputs.md
+docs/WorkflowS3StorageRefOutput.md
 docs/WorkflowSpec.md
 docs/WorkflowSpecSpec.md
 docs/WorkflowStorageProfile.md
@@ -677,6 +680,7 @@ docs/WorkspacesAPI.md
 git_push.sh
 go.mod
 go.sum
+model_accelerator_selection.go
 model_action.go
 model_actions_support.go
 model_activation_replicas_field.go
@@ -975,6 +979,7 @@ model_list_applications_200_response.go
 model_list_categories_200_response.go
 model_list_pods_200_response.go
 model_list_workload_types_200_response.go
+model_manifest_snapshot_request.go
 model_master_spec.go
 model_master_template_spec.go
 model_match_expression.go
@@ -1130,6 +1135,7 @@ model_string_rules_common.go
 model_string_rules_options.go
 model_submission_error.go
 model_submission_error_v2.go
+model_submission_warning.go
 model_submit_with_asset_ids.go
 model_submit_with_template_id.go
 model_superset_defaults.go
@@ -1219,7 +1225,7 @@ model_workflow_placement_profile.go
 model_workflow_s3_common.go
 model_workflow_s3_instance.go
 model_workflow_s3_storage_ref.go
-model_workflow_s3_storage_ref_outputs.go
+model_workflow_s3_storage_ref_output.go
 model_workflow_spec.go
 model_workflow_spec_spec.go
 model_workflow_storage_profile.go

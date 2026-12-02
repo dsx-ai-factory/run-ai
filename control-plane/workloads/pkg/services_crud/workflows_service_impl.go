@@ -12,11 +12,12 @@ import (
 	"net/http"
 	"slices"
 
-	wfv1 "github.com/argoproj/argo-workflows/v4/pkg/apis/workflow/v1alpha1"
+	clusterApi "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/client/generated"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-and-policies/composer/composer_v2/workflows"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-and-policies/gpucompat"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-and-policies/topology"
 	workloadsApi "github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/client/generated"
+	clients "github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/clients/backend"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/database/dao"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/database/dao_crud"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/database/models_crud"
@@ -24,16 +25,20 @@ import (
 	"github.com/dsx-ai-factory/run-ai/runai-application-packages/convutils"
 	"github.com/dsx-ai-factory/run-ai/runai-application-packages/jsonutils/gojsonq"
 	workloadMgrApi "github.com/dsx-ai-factory/run-ai/runai-clients/workloads-manager-client/generated"
+	"github.com/dsx-ai-factory/run-ai/runai-cluster/common/cluster-capabilities/checker"
 	logging "github.com/dsx-ai-factory/run-ai/runai-common-packages/logging"
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/runaictx"
 )
 
 const workflowTypeGroup = "argoproj.io"
 
-func createWorkflow(ctx context.Context, params *createWorkloadParams, spec *workloadsApi.WorkflowSpecSpec) *workloadsApi.SubmissionErrorV2 {
+func createWorkflow(ctx context.Context, params *createWorkloadParams, spec *workloadsApi.WorkflowSpecSpec,
+	tenantSettingsClient clients.TenantSettingsClient,
+) *workloadsApi.SubmissionErrorV2 {
 	if err := validateWorkflowComputeProfiles(params.Spec); err != nil {
 		return workloadsApi.NewSubmissionErrorV2(http.StatusBadRequest, err.Error())
 	}
+	removeWholeGpuPortionLimits(spec)
 
 	target, targetErr := resolveSubmissionTarget(ctx, params.Response.ProjectId, params.Response.ClusterId)
 	if targetErr != nil {
@@ -63,17 +68,27 @@ func createWorkflow(ctx context.Context, params *createWorkloadParams, spec *wor
 		return securityErr
 	}
 
-	if nodePoolsErr := validateWorkflowNodePools(ctx, params.Response.ClusterId, spec); nodePoolsErr != nil {
+	actualNodePools, nodePoolsErr := validateWorkflowNodePools(ctx, params.Response.ClusterId, spec)
+	if nodePoolsErr != nil {
 		return nodePoolsErr
 	}
 
-	workflow := &wfv1.Workflow{}
-	workflowComposer := workflows.NewWorkflowComposer(params.WorkloadType, params.Response.Name, target.project.Name, target.namespace, params.Response.CreatedBy)
-	if composerErr := workflowComposer.Compose(spec, workflow)(); composerErr != nil {
-		return workloadsApi.NewSubmissionErrorV2(composerErr.Code, composerErr.Message)
+	options, optionsErr := determineComposerOptions(ctx, checker.NewClusterCapabilitiesChecker(params.Response.ClusterId))
+	if optionsErr != nil {
+		return optionsErr
 	}
 
-	manifest, manifestErr := gojsonq.LoadJson(workflow)
+	composed := &workflows.WorkflowTarget{}
+	workflowComposer := workflows.NewWorkflowComposer(params.WorkloadType, params.Response.Name, target.project.Name, target.namespace,
+		params.Response.CreatedBy, params.Response.AssetsMapping, options, actualNodePools)
+	if composerErr := workflowComposer.Compose(spec, composed)(); composerErr != nil {
+		return workloadsApi.NewSubmissionErrorV2(composerErr.Code, composerErr.Message)
+	}
+	if requirementsErr := validateRequirements(ctx, tenantSettingsClient, &workflowComposer.WorkloadRequirements); requirementsErr != nil {
+		return requirementsErr
+	}
+
+	manifest, manifestErr := gojsonq.LoadJson(composed.Workflow)
 	if manifestErr != nil {
 		return workloadsApi.NewSubmissionErrorV2(http.StatusInternalServerError, manifestErr.Error())
 	}
@@ -82,23 +97,27 @@ func createWorkflow(ctx context.Context, params *createWorkloadParams, spec *wor
 
 	submission := &Submission{
 		Request: workloadMgrApi.WorkloadV2CreateRequest{
-			Metadata: buildWorkflowV2Metadata(params, spec),
+			Metadata: buildWorkflowV2Metadata(params, spec, &composed.Config),
 			Manifest: manifest,
 		},
 	}
-	if submitErr := sendSubmissionToWorkloadMgr(ctx, params, submission); submitErr != nil {
+	updateCount, submitErr := sendSubmissionToWorkloadMgr(ctx, params, submission)
+	if submitErr != nil {
 		return submitErr
 	}
 
-	persistWorkflowSnapshot(ctx, params, spec, target.namespace)
+	persistWorkflowSnapshot(ctx, params, spec, target.namespace, updateCount)
 
 	return nil
 }
 
-func buildWorkflowV2Metadata(params *createWorkloadParams, spec *workloadsApi.WorkflowSpecSpec) workloadMgrApi.WorkloadV2MetadataCreateParams {
+func buildWorkflowV2Metadata(params *createWorkloadParams, spec *workloadsApi.WorkflowSpecSpec,
+	configuration *workloadMgrApi.WorkloadV2Configuration,
+) workloadMgrApi.WorkloadV2MetadataCreateParams {
 	metadata := workloadMgrApi.WorkloadV2MetadataCreateParams{
-		Name:      &params.Response.Name,
-		ProjectId: &params.Response.ProjectId,
+		Name:          &params.Response.Name,
+		ProjectId:     &params.Response.ProjectId,
+		Configuration: configuration,
 	}
 	if category := spec.Category.Get(); category != nil {
 		metadata.Category.Set(category)
@@ -115,10 +134,11 @@ func buildWorkflowV2Metadata(params *createWorkloadParams, spec *workloadsApi.Wo
 
 // persistWorkflowSnapshot stores the workflow spec for a later get. Workloads-manager has already accepted the
 // workflow at this point, so a failure is logged and does not fail the submission.
-func persistWorkflowSnapshot(ctx context.Context, params *createWorkloadParams, spec *workloadsApi.WorkflowSpecSpec, namespace string) {
+func persistWorkflowSnapshot(ctx context.Context, params *createWorkloadParams, spec *workloadsApi.WorkflowSpecSpec, namespace string, updateCount int64) {
 	snapshot := &models_crud.WorkflowSnapshot{
 		SnapshotBase: models_crud.SnapshotBase{
 			ID:            params.WorkloadId,
+			UpdateCount:   updateCount,
 			CreatedAt:     params.Response.CreatedAt,
 			CreatedBy:     params.Response.CreatedBy,
 			UpdatedAt:     params.Response.CreatedAt,
@@ -152,6 +172,17 @@ func validateWorkflowComputeProfiles(spec map[string]interface{}) error {
 	return nil
 }
 
+// removeWholeGpuPortionLimits drops the portion limit of a profile that requests a whole GPU, because a whole GPU has
+// no GPU fraction, and KAI rejects a pod that has a portion limit without a GPU fraction.
+func removeWholeGpuPortionLimits(spec *workloadsApi.WorkflowSpecSpec) {
+	for index := range spec.Compute {
+		profile := &spec.Compute[index]
+		if convutils.Deref(profile.GpuMemoryPortionRequest.Get(), 0) == 1 && convutils.Deref(profile.GpuMemoryPortionLimit.Get(), 0) == 1 {
+			profile.GpuMemoryPortionLimit.Unset()
+		}
+	}
+}
+
 func workflowSecretReferences(spec *workloadsApi.WorkflowSpecSpec) []secretReferences {
 	var references []secretReferences
 	for _, group := range spec.Groups {
@@ -181,10 +212,13 @@ func setTokenUIDGIDForWorkflowTasks(ctx context.Context, spec *workloadsApi.Work
 	return nil
 }
 
-func validateWorkflowNodePools(ctx context.Context, clusterId string, spec *workloadsApi.WorkflowSpecSpec) *workloadsApi.SubmissionErrorV2 {
+// validateWorkflowNodePools returns the cluster's node pools, after it verifies that the node pools of the workflow and
+// of its groups exist in the cluster.
+func validateWorkflowNodePools(ctx context.Context, clusterId string, spec *workloadsApi.WorkflowSpecSpec,
+) ([]clusterApi.Nodepool, *workloadsApi.SubmissionErrorV2) {
 	actualNodePools, nodePoolsFetchErr := getClusterNodePools(ctx, clusterId)
 	if nodePoolsFetchErr != nil {
-		return nodePoolsFetchErr
+		return nil, nodePoolsFetchErr
 	}
 
 	nodePools := slices.Clone(spec.NodePools)
@@ -192,9 +226,9 @@ func validateWorkflowNodePools(ctx context.Context, clusterId string, spec *work
 		nodePools = append(nodePools, group.NodePools...)
 	}
 	if _, checkErr := topology.CheckNodePoolsNames(ctx, actualNodePools, nodePools); checkErr != nil {
-		return NewSubmissionErrorWithDetails(http.StatusBadRequest, checkErr.Message, checkErr.Details)
+		return nil, NewSubmissionErrorWithDetails(http.StatusBadRequest, checkErr.Message, checkErr.Details)
 	}
-	return nil
+	return actualNodePools, nil
 }
 
 // applyWorkflowFields defaults and validates the workflow-level fields. The category, priority and preemptibility

@@ -10,12 +10,15 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/http/httptest"
 	"time"
 
 	authorization_api "github.com/dsx-ai-factory/run-ai/control-plane/authorization/pkg/client/generated"
 	authorization_utils "github.com/dsx-ai-factory/run-ai/control-plane/authorization/pkg/client/helpers"
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/internal/generated/pkg/api"
 	bc_mocks "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/mocks/pkg/clients/backend"
+	clusterclient "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/client"
+	clusterapi "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/client/generated"
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/database/dao"
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/database/models"
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/services"
@@ -165,6 +168,94 @@ var _ = Describe("Nodepool gpu types", Ordered, func() {
 			&api.GpuInfo{GpuType: v100, GpuCount: 3, GpuMemoryBytes: v100Memory})
 	})
 
+	Context("internal cluster nodes list", func() {
+		const key = "vendor.example/model"
+		const modelFilter = "labelKey=" + key + "&labelValue=H100"
+		var clusterID, poolID, secondID string
+		var router http.Handler
+
+		BeforeAll(func() {
+			clusterID = cluster.ID.String()
+			poolID = createNodepool(clusterID, "placement")
+			secondID = createNodepool(clusterID, "second-placement")
+			createNodepool(otherCluster.ID.String(), "placement")
+			put := func(clusterID, name, pool string, labels map[string]string) {
+				GinkgoHelper()
+				res, err := nodeService.UpsertNode(testCtx, clusterID, name, api.NodeInfo{
+					Status: "Ready", CreatedAt: time.Now(), NodePool: pool, Labels: labels,
+				})
+				Expect(err).NotTo(HaveOccurred())
+				Expect(res.Code).To(Equal(http.StatusNoContent))
+			}
+			put(clusterID, "worker-07", "placement", map[string]string{key: "H100", "worker": ""})
+			put(clusterID, "worker-08", "second-placement", map[string]string{key: "H100"})
+			put(clusterID, "worker-09", "placement", map[string]string{key: "h100"})
+			put(clusterID, "worker-10", "placement", map[string]string{"another/model": "H100"})
+			put(otherCluster.ID.String(), "foreign-worker", "placement", map[string]string{key: "H100"})
+			router = api.NewRouter(api.NewNodesAPIController(nodeService))
+		})
+
+		get := func(ctx context.Context, clusterID, query string) *httptest.ResponseRecorder {
+			req := httptest.NewRequest(http.MethodGet, "/internal/clusters/"+clusterID+"/nodes?"+query, nil).WithContext(ctx)
+			response := httptest.NewRecorder()
+			router.ServeHTTP(response, req)
+			return response
+		}
+		list := func(ctx context.Context, clusterID, query string) []api.NodeSummary {
+			GinkgoHelper()
+			response := get(ctx, clusterID, query)
+			Expect(response.Code).To(Equal(http.StatusOK), response.Body.String())
+			var page api.GetNodesInternal200Response
+			Expect(json.Unmarshal(response.Body.Bytes(), &page)).To(Succeed())
+			Expect(page.Nodes).NotTo(BeNil())
+			return page.Nodes
+		}
+
+		It("returns the exact label matches in the current tenant, cluster and pools", func() {
+			first := api.NodeSummary{Name: "worker-07", NodePoolId: poolID}
+			second := api.NodeSummary{Name: "worker-08", NodePoolId: secondID}
+			Expect(list(testCtx, clusterID, modelFilter)).To(Equal([]api.NodeSummary{first, second}))
+			Expect(list(testCtx, clusterID, modelFilter+"&nodePoolIds="+secondID)).To(Equal([]api.NodeSummary{second}))
+			Expect(list(testCtx, clusterID, "labelKey=worker&labelValue=")).To(Equal([]api.NodeSummary{first}))
+			Expect(list(testCtx, clusterID, "nodePoolIds="+secondID)).To(Equal([]api.NodeSummary{second}))
+			Expect(list(testCtx, clusterID, modelFilter+"&nodePoolIds=")).To(BeEmpty())
+			Expect(list(testCtx, otherCluster.ID.String(), modelFilter+"&nodePoolIds="+poolID)).To(BeEmpty())
+			otherTenant := context.WithValue(testCtx, runaictx.CfTenantId, "715")
+			Expect(list(otherTenant, clusterID, "")).To(BeEmpty())
+		})
+
+		It("pages the matches in node-name order through the cluster client", func() {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				router.ServeHTTP(w, r.WithContext(testCtx))
+			}))
+			DeferCleanup(server.Close)
+			client := clusterclient.NewClusterClient(server.URL)
+			pools := []string{secondID, poolID}
+			Expect(client.GetNodesInternal(testCtx, clusterID, pools, key, "H100", 0, 1)).
+				To(Equal([]clusterapi.NodeSummary{{Name: "worker-07", NodePoolId: poolID}}))
+			Expect(client.GetNodesInternal(testCtx, clusterID, pools, key, "H100", 1, 1)).
+				To(Equal([]clusterapi.NodeSummary{{Name: "worker-08", NodePoolId: secondID}}))
+			Expect(client.GetNodesInternal(testCtx, clusterID, pools, key, "H100", 2, 1)).To(BeEmpty())
+			Expect(client.GetNodesInternal(testCtx, clusterID, []string{}, key, "H100", 0, 1)).To(BeEmpty())
+		})
+
+		DescribeTable("rejects incomplete label filters and invalid pagination", func(query string) {
+			Expect(get(testCtx, clusterID, query).Code).To(Equal(http.StatusBadRequest))
+		},
+			Entry("key alone", "labelKey=model"),
+			Entry("value alone", "labelValue=H100"),
+			Entry("empty key", "labelKey=&labelValue=H100"),
+			Entry("negative offset", "offset=-1"),
+			Entry("zero limit", "limit=0"),
+			Entry("limit over 500", "limit=501"),
+		)
+
+		It("excludes nodes in deleting pools", func() {
+			Expect(dao.SetNodepoolPhase(testCtx, tenantId, "gpu-types-test-user", poolID, api.NODEPOOLPHASE_DELETING)).To(Succeed())
+			nodes := list(testCtx, clusterID, modelFilter+"&nodePoolIds="+poolID+","+secondID)
+			Expect(nodes).To(Equal([]api.NodeSummary{{Name: "worker-08", NodePoolId: secondID}}))
+		})
+	})
 	AfterAll(func() {
 		for _, id := range createdIds {
 			Expect(dao.DeleteNodepool(testCtx, tenantId, "", id)).To(BeNil())
