@@ -35,6 +35,13 @@ const (
 
 	// The cluster's integrator identifies the pods of a Run:ai workflow by this label.
 	workflowPodLabel = "run.ai/workflow"
+
+	// The priority class and preemptibility are labels on the Workflow, where the cluster's integrator reads them, and
+	// on its pods, where KAI's pod-grouper reads them. The pod-grouper gives a pod without them the Workflow kind's
+	// defaults, and prefers the label over the pod's spec.priorityClassName.
+	priorityClassLabel = "priorityClassName"
+
+	workflowIdEnvVar = "RUNAI_WORKFLOW_ID"
 )
 
 // WorkflowTarget is the composed Argo Workflow, with the configuration for the WorkloadRunner's plugins, such as the
@@ -46,6 +53,7 @@ type WorkflowTarget struct {
 
 type WorkflowComposer struct {
 	fc              *composer.FieldsComposer
+	workloadId      string
 	assetsMapping   []workloadsApi.AssetsMapping
 	actualNodePools []clusterApi.Nodepool
 
@@ -63,8 +71,9 @@ type workflowProfiles struct {
 	groups map[string]*workloadsApi.WorkflowGroupsInner
 }
 
-func NewWorkflowComposer(workloadType string, workloadName string, projectName string, namespace string, requester string,
-	assetsMapping []workloadsApi.AssetsMapping, options composer.FieldsComposerOptions, actualNodePools []clusterApi.Nodepool,
+func NewWorkflowComposer(workloadType string, workloadId string, workloadName string, projectName string, namespace string,
+	requester string, assetsMapping []workloadsApi.AssetsMapping, options composer.FieldsComposerOptions,
+	actualNodePools []clusterApi.Nodepool,
 ) *WorkflowComposer {
 	return &WorkflowComposer{
 		fc: &composer.FieldsComposer{
@@ -76,6 +85,7 @@ func NewWorkflowComposer(workloadType string, workloadName string, projectName s
 			Options:           options,
 			ItemizedNumbering: make(itemized.ItemizedNumbering),
 		},
+		workloadId:      workloadId,
 		assetsMapping:   assetsMapping,
 		actualNodePools: actualNodePools,
 	}
@@ -106,9 +116,15 @@ func (wc *WorkflowComposer) Compose(src *workloadsApi.WorkflowSpecSpec, target *
 			wc.fc.CopyString(&wc.fc.WorkloadName, &meta.Name, composer.StringToString, nil),
 			wc.fc.ComposeNameAndTypeLabels(wc.fc.WorkloadName, wc.fc.WorkloadType, workflow.WorkflowKind, wc.fc.ProjectName, &meta.Labels, composer.MapToMapString, nil),
 			wc.fc.CopyString(src.Category.Get(), &meta.Labels, composer.StringToMapString, composer.WorkloadCategoryLabel),
+			wc.fc.CopyString(src.PriorityClass.Get(), &meta.Labels, composer.StringToMapString, priorityClassLabel),
+			wc.fc.ComposePreemptibility(context.TODO(), src.Preemptibility.Get(), &meta.Labels, composer.PreemptibilityToK8sLabel, nil),
 
 			wc.fc.CopyString(convutils.Ref(mainTemplate), &wf.Spec.Entrypoint, composer.StringToString, nil),
+			wc.fc.CopyString(convutils.Ref(composer.RunaiScheduler), &wf.Spec.SchedulerName, composer.StringToString, nil),
 			wc.fc.CopyString(&wc.fc.WorkloadName, &wf.Spec.PodMetadata.Labels, composer.StringToMapString, workflowPodLabel),
+			wc.fc.CopyString(src.PriorityClass.Get(), &wf.Spec.PodMetadata.Labels, composer.StringToMapString, priorityClassLabel),
+			wc.fc.ComposePreemptibility(context.TODO(), src.Preemptibility.Get(), &wf.Spec.PodMetadata.Labels,
+				composer.PreemptibilityToK8sLabel, nil),
 		)
 		runner.Run(wc.composeTemplates(src, target))
 
@@ -190,8 +206,9 @@ func (wc *WorkflowComposer) composeTaskTemplate(groupIndex int, group *workloads
 			wc.fc.CopyString(task.Command.Get(), &container.Command, composer.UnixStrToStringArray, nil),
 			wc.fc.CopyString(task.Args.Get(), &container.Args, composer.UnixStrToStringArray, nil),
 			wc.fc.ComposeEnvironmentVariables(wc.assetsMapping, task.EnvironmentVariables, &container.Env, composer.EnvVarsToK8sEnv, nil, &envVarsUsingCreds),
-			// After the task's environment variables, so that a HOME that the task sets is kept.
+			// After the task's environment variables, so that a variable that the task sets itself is kept.
 			wc.fc.ComposeHomeDirEnvVar(task.CreateHomeDir.Get(), &container.Env, composer.EnvVarsToK8sEnv, nil),
+			wc.composeWorkflowIdEnvVar(&container.Env, composer.EnvVarsToK8sEnv, nil),
 			wc.fc.CopyString(task.WorkingDir.Get(), &container.WorkingDir, composer.StringToString, nil),
 			wc.fc.CopyBoolean(task.Stdin.Get(), &container.Stdin, composer.BoolToBool, nil),
 			wc.fc.CopyBoolean(task.Tty.Get(), &container.TTY, composer.BoolToBool, nil),
@@ -221,6 +238,17 @@ func (wc *WorkflowComposer) composeTaskTemplate(groupIndex int, group *workloads
 			return workloadsApi.NewError(err.Code, fmt.Sprintf("group '%s', task '%s': %s", groupName(group), name, err.Message))
 		}
 		return nil
+	}
+}
+
+// composeWorkflowIdEnvVar composes the workflow's ID in Run:ai into the task's environment variables.
+func (wc *WorkflowComposer) composeWorkflowIdEnvVar(target any, setter composer.FnEnvVarSetter, cookie any) func() *workloadsApi.Error {
+	return func() *workloadsApi.Error {
+		if wc.workloadId == "" {
+			return nil
+		}
+		return setter([]composer.EnvVarInfo{{Name: workflowIdEnvVar, ValueType: composer.EnvValueText, ValueFrom: wc.workloadId}},
+			target, cookie)
 	}
 }
 

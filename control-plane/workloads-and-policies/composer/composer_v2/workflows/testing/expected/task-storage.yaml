@@ -22,6 +22,7 @@ Workflow:
     podMetadata:
       labels:
         run.ai/workflow: task-storage
+    schedulerName: runai-scheduler
     templates:
     - dag:
         tasks:
@@ -37,6 +38,9 @@ Workflow:
         - train.py
         command:
         - python
+        env:
+        - name: RUNAI_WORKFLOW_ID
+          value: 4f1e8c2a-7b3d-4a6e-9f0c-2d5b8e1a3c7f
         image: nvcr.io/nvidia/pytorch:25.01-py3
         name: main
         resources: {}

@@ -22,6 +22,7 @@ Workflow:
     podMetadata:
       labels:
         run.ai/workflow: repeated-dependency
+    schedulerName: runai-scheduler
     templates:
     - dag:
         tasks:
@@ -45,6 +46,9 @@ Workflow:
         command:
         - echo
         - prepare
+        env:
+        - name: RUNAI_WORKFLOW_ID
+          value: 4f1e8c2a-7b3d-4a6e-9f0c-2d5b8e1a3c7f
         image: busybox:1.37
         name: main
         resources: {}
@@ -56,6 +60,9 @@ Workflow:
         command:
         - echo
         - train
+        env:
+        - name: RUNAI_WORKFLOW_ID
+          value: 4f1e8c2a-7b3d-4a6e-9f0c-2d5b8e1a3c7f
         image: busybox:1.37
         name: main
         resources: {}
@@ -67,6 +74,9 @@ Workflow:
         command:
         - echo
         - evaluate
+        env:
+        - name: RUNAI_WORKFLOW_ID
+          value: 4f1e8c2a-7b3d-4a6e-9f0c-2d5b8e1a3c7f
         image: busybox:1.37
         name: main
         resources: {}

@@ -162,7 +162,9 @@ func s3InputsToTemplate(src *s3InputsInfo, target any, _ any) *workloadsApi.Erro
 		template.Inputs.Artifacts = append(template.Inputs.Artifacts, wfv1.Artifact{
 			Name: input.Name,
 			Path: input.Path,
-			// A task that wrote nothing uploaded nothing, so its key doesn't exist, and the input is an empty folder.
+			// A task that wrote nothing uploaded nothing, so its key doesn't exist, and Argo skips the input without
+			// creating its folder. The Run:ai init container will create the folder (mkdir -p), so that the input is an
+			// empty folder.
 			Optional:         true,
 			ArtifactLocation: wfv1.ArtifactLocation{S3: &wfv1.S3Artifact{S3Bucket: input.Bucket, Key: input.Key}},
 		})

@@ -1,4 +1,6 @@
 category: Train
+priorityClass: train
+preemptibility: preemptible
 groups:
 - name: train
   tasks:
