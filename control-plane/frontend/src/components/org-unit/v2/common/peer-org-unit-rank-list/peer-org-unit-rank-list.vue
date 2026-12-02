@@ -46,7 +46,8 @@
           :node-pool-id="props.nodePoolId"
           :pending-weight-changes="weightChangesMap"
           :total-weight-in-rank="adjustedRankTotalWeights.get(row.rank) ?? 0"
-          :is-over-quota-priority-enabled="isOverQuotaPriorityEnabled"
+          :is-over-quota-priority-enabled="isOverQuotaPriorityEnabled && adjustableWeights"
+          :adjustable-weights="adjustableWeights"
           :current-org-unit-id="props.currentOrgUnitId"
           :parent-filter-by="getFilterByForRank(row.rank)"
           v-model:selected="selectedOrgUnits"
@@ -114,6 +115,8 @@ export interface Props {
   clusterId: string;
   currentOrgUnitId?: string; // Current org unit ID being edited (for star indicator)
   currentOrgUnitRank?: string; // Rank of current org unit (for auto-expansion)
+  // The selected node pool's setting. A pool can override the tenant's, and the server sums weights by the pool's.
+  adjustableWeights?: boolean;
 }
 
 const $q = useQuasar();
@@ -125,7 +128,10 @@ const props = withDefaults(defineProps<Props>(), {
   entityType: EQuotaEntity.project,
   currentOrgUnitId: undefined,
   currentOrgUnitRank: undefined,
+  adjustableWeights: undefined,
 });
+
+const adjustableWeights = computed(() => props.adjustableWeights ?? isOverQuotaPriorityEnabled.value);
 
 const emit = defineEmits<{
   (
@@ -191,7 +197,7 @@ const adjustedRankTotalWeights = computed(() => {
   allLoadedOrgUnits.value.forEach((orgUnit) => {
     const pendingChange = pendingOrgUnitChanges.value.get(orgUnit.orgUnitId);
     const originalRank = orgUnit.rank;
-    const originalWeight = schedulerWeight(orgUnit.resources?.gpu, isOverQuotaPriorityEnabled.value);
+    const originalWeight = schedulerWeight(orgUnit.resources?.gpu, adjustableWeights.value);
 
     if (pendingChange) {
       const newRank = pendingChange.newRank ?? originalRank;
@@ -409,10 +415,10 @@ const fetchNodePoolResources = (
       );
 };
 
-// Get the sort field based on entity type and over-quota priority setting
+// The server rejects sorting by weight in a node pool whose weights aren't adjustable.
 const getSortField = () => {
   const isProject = props.entityType === EQuotaEntity.project;
-  if (isOverQuotaPriorityEnabled.value) {
+  if (adjustableWeights.value) {
     return isProject
       ? ProjectNodePoolResourcesFilterSortFields.GpuOverQuotaWeight
       : DepartmentNodePoolResourcesFilterSortFields.GpuOverQuotaWeight;

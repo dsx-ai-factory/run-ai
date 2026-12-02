@@ -1882,7 +1882,7 @@ export interface DepartmentStatusUpdateRequest {
  */
 export interface DepartmentSumResponse {
     /**
-     * The sum of the GPU over-quota weights the scheduler uses. With adjustable weights, a weight that isn\'t set counts as 1. In a node pool with guaranteed quota and without adjustable weights, each weight follows the guaranteed GPU quota: a quota of 0 counts as 0.01, an unlimited quota counts as 0, and a quota that isn\'t set counts as 1.
+     * The sum of the GPU over-quota weights the scheduler uses. With adjustable weights, a weight that isn\'t set counts as 1 and a negative weight counts as 0. In a node pool with guaranteed quota and without adjustable weights, each weight follows the guaranteed GPU quota: a quota of 0 counts as 0.01, an unlimited quota counts as 0, and a quota that isn\'t set counts as 1.
      * @type {number}
      * @memberof DepartmentSumResponse
      */
@@ -1894,7 +1894,7 @@ export interface DepartmentSumResponse {
      */
     'deservedSum': number;
     /**
-     * The sums for each rank that has at least one row. Returned only when groupBy is rank.
+     * The sums for each rank that has at least one row, or an empty list when no row matches. Returned only when groupBy is rank.
      * @type {Array<NodePoolResourcesRankSum>}
      * @memberof DepartmentSumResponse
      */
@@ -3691,7 +3691,7 @@ export interface NodePoolResourcesPatchRequest {
  */
 export interface NodePoolResourcesRankSum {
     /**
-     * 
+     * The rank the scheduler uses. A stored rank it doesn\'t know is counted in the default rank.
      * @type {string}
      * @memberof NodePoolResourcesRankSum
      */
@@ -7503,7 +7503,7 @@ export interface SubmissionError {
  */
 export interface SumResponse {
     /**
-     * The sum of the GPU over-quota weights the scheduler uses. With adjustable weights, a weight that isn\'t set counts as 1. In a node pool with guaranteed quota and without adjustable weights, each weight follows the guaranteed GPU quota: a quota of 0 counts as 0.01, an unlimited quota counts as 0, and a quota that isn\'t set counts as 1.
+     * The sum of the GPU over-quota weights the scheduler uses. With adjustable weights, a weight that isn\'t set counts as 1 and a negative weight counts as 0. In a node pool with guaranteed quota and without adjustable weights, each weight follows the guaranteed GPU quota: a quota of 0 counts as 0.01, an unlimited quota counts as 0, and a quota that isn\'t set counts as 1.
      * @type {number}
      * @memberof SumResponse
      */
@@ -7515,7 +7515,7 @@ export interface SumResponse {
      */
     'deservedSum': number;
     /**
-     * The sums for each rank that has at least one row. Returned only when groupBy is rank.
+     * The sums for each rank that has at least one row, or an empty list when no row matches. Returned only when groupBy is rank.
      * @type {Array<NodePoolResourcesRankSum>}
      * @memberof SumResponse
      */

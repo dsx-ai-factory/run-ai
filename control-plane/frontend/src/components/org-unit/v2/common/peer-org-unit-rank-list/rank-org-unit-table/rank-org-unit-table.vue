@@ -57,6 +57,8 @@ export interface Props {
   pendingWeightChanges?: Map<string, { newWeight: number; originalWeight: number | null }>;
   totalWeightInRank: number; // Passed from parent (already fetched)
   isOverQuotaPriorityEnabled?: boolean;
+  // The node pool's setting, which can differ from the tenant's; it decides the weight each row is charted with.
+  adjustableWeights?: boolean;
   currentOrgUnitId?: string; // ID of the current org unit being edited (for star indicator)
   parentFilterBy?: IFilterBy; // FilterBy from parent (includes searchTerm, rowsNumber for pagination)
 }
@@ -69,6 +71,7 @@ const props = withDefaults(defineProps<Props>(), {
   pendingWeightChanges: () => new Map(),
   totalWeightInRank: 0,
   isOverQuotaPriorityEnabled: true,
+  adjustableWeights: undefined,
   currentOrgUnitId: undefined,
   parentFilterBy: undefined,
 });
@@ -110,19 +113,22 @@ const rowsWithPendingChanges = computed(() => {
     const serverWeight = orgUnit.resources?.gpu?.overQuotaWeight ?? null;
     const deserved = orgUnit.resources?.gpu?.deserved ?? null;
     const pendingChange = props.pendingWeightChanges?.get(orgUnit.orgUnitId);
-    // The rank total counts the weight the scheduler uses; when weights follow the quota, the row's share must
-    // too, or a zero quota shows 0% of a total that includes it. An unlimited quota keeps the chart hidden.
-    const quotaWeight = deserved === -1 ? -1 : schedulerWeight(orgUnit.resources?.gpu, false);
-    const weight = pendingChange
+    const weight = pendingChange ? pendingChange.newWeight : serverWeight;
+    // The rank total counts the weight the scheduler uses, so the chart must too, or a zero quota or a weight that
+    // isn't set shows 0% of a total that includes it. -1 (unlimited quota, or no weight) keeps the chart hidden.
+    const adjustable = props.adjustableWeights ?? props.isOverQuotaPriorityEnabled;
+    const hidesChart = (adjustable ? serverWeight : deserved) === -1;
+    const chartWeight = pendingChange
       ? pendingChange.newWeight
-      : props.isOverQuotaPriorityEnabled
-        ? serverWeight
-        : quotaWeight;
+      : hidesChart
+        ? -1
+        : schedulerWeight(orgUnit.resources?.gpu, adjustable);
     const isCurrentOrgUnit = props.currentOrgUnitId === orgUnit.orgUnitId;
 
     return {
       ...orgUnit,
-      weight, // Display weight (pending or server)
+      weight, // Editable weight (pending or server)
+      chartWeight,
       serverWeight, // Original weight from server
       deserved, // GPU deserved value (used when disabled)
       isCurrentOrgUnit, // Flag for star indicator
@@ -183,7 +189,7 @@ const columns = computed<ITableColumn[]>(() => [
   {
     name: "distribution",
     label: "Weight distribution",
-    field: "weight",
+    field: "chartWeight",
     align: "left" as const,
     sortable: false,
     display: true,

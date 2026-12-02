@@ -1200,6 +1200,10 @@ func (s *DepartmentApiService) SumDepartmentNodePoolResources(ctx context.Contex
 		return errResponse, nil
 	}
 
+	if groupByErr := services.ValidateNodePoolResourcesSumGroupBy(groupBy); groupByErr != nil {
+		return services.HandleError(groupByErr, http.StatusBadRequest, fmt.Sprintf("groupBy %s invalid", groupBy)), nil
+	}
+
 	permittedScopes, err := auth_client.ParsePermittedScopes(ctx)
 	if err != nil {
 		permittedScopes = nil
@@ -1212,13 +1216,12 @@ func (s *DepartmentApiService) SumDepartmentNodePoolResources(ctx context.Contex
 	}
 	capabilities := ptr.Deref(nodePoolMetadata.SchedulingCapabilities, cluster_openapi.SchedulingCapabilities{})
 
-	if groupBy == "rank" {
+	if groupBy == services.NodePoolResourcesSumGroupByRank {
 		rankSums, err := dao.SumDepartmentNodePoolResourcesByRank(ctx, *tenantId, nodePoolId, filters, capabilities.AdjustableWeights, permittedScopes)
 		if err != nil {
 			return services.HandleDbError(ctx, err, "Failed to get department nodePool resources"), nil
 		}
-		ranks, total := services.RankSumsResponse(rankSums)
-		return api.Response(http.StatusOK, api.DepartmentSumResponse{DeservedSum: total.DeservedSum, WeightsSum: total.WeightsSum, Ranks: ranks}), nil
+		return api.Response(http.StatusOK, services.RankSumsResponse(rankSums)), nil
 	}
 
 	sums, err := dao.SumDepartmentNodePoolResources(ctx, *tenantId, nodePoolId, filters, capabilities.AdjustableWeights, permittedScopes)

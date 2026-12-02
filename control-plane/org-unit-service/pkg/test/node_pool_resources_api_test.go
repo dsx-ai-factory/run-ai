@@ -7,6 +7,7 @@ package testing
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"math"
 	"net/http"
@@ -24,6 +25,7 @@ import (
 	"github.com/dsx-ai-factory/run-ai/control-plane/org-unit-service/pkg/services/projects"
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/logging"
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/runaictx"
+	"github.com/dsx-ai-factory/run-ai/runai-common-packages/runaidb"
 	"github.com/google/uuid"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -1375,17 +1377,32 @@ var _ = Describe("Project and Department nodepool resources API tests", Ordered,
 			projectResponse, err := projectApiService.SumProjectNodePoolResources(ctx, poolId, append(filterBy, fmt.Sprintf("parentId==%s", parentId)), groupBy)
 			Expect(err).To(BeNil())
 			Expect(projectResponse.Code).To(Equal(http.StatusOK))
-			project := projectResponse.Body.(api.SumResponse)
 
 			departmentResponse, err := departmentApiService.SumDepartmentNodePoolResources(ctx, poolId, append(filterBy, fmt.Sprintf("orgUnitId!=%s", parentId)), groupBy)
 			Expect(err).To(BeNil())
 			Expect(departmentResponse.Code).To(Equal(http.StatusOK))
-			department := departmentResponse.Body.(api.DepartmentSumResponse)
 
+			if groupBy != "" {
+				project := projectResponse.Body.(services.GroupedSumResponse)
+				department := departmentResponse.Body.(services.GroupedSumResponse)
+				return []sums{
+					{project.WeightsSum, project.DeservedSum, project.Ranks},
+					{department.WeightsSum, department.DeservedSum, department.Ranks},
+				}
+			}
+			project := projectResponse.Body.(api.SumResponse)
+			department := departmentResponse.Body.(api.DepartmentSumResponse)
 			return []sums{
 				{project.WeightsSum, project.DeservedSum, project.Ranks},
 				{department.WeightsSum, department.DeservedSum, department.Ranks},
 			}
+		}
+		updateEdgeRows := func(storedRank string, updates map[string]interface{}) {
+			result := runaidb.DB().Actual().Table(models.Resources{}.TableName()).
+				Where("node_pool_id IN ? AND priority = ?", []string{fixedPoolId, adjustablePoolId}, storedRank).
+				Updates(updates)
+			Expect(result.Error).To(BeNil())
+			Expect(result.RowsAffected).To(BeNumerically(">", 0))
 		}
 		clusterFilter := func() []string { return []string{fmt.Sprintf("clusterId==%s", edgeClusterId)} }
 
@@ -1418,6 +1435,80 @@ var _ = Describe("Project and Department nodepool resources API tests", Ordered,
 			for _, got := range sumBoth(adjustablePoolId, clusterFilter(), "rank") {
 				Expect(got.weights).To(BeNumerically("~", 7.5, 1e-9))
 			}
+		})
+
+		It("rejects a groupBy value it doesn't support", func() {
+			projectResponse, err := projectApiService.SumProjectNodePoolResources(ctx, fixedPoolId, clusterFilter(), "rnak")
+			Expect(err).To(BeNil())
+			Expect(projectResponse.Code).To(Equal(http.StatusBadRequest))
+
+			departmentResponse, err := departmentApiService.SumDepartmentNodePoolResources(ctx, fixedPoolId, clusterFilter(), "rnak")
+			Expect(err).To(BeNil())
+			Expect(departmentResponse.Code).To(Equal(http.StatusBadRequest))
+		})
+
+		It("returns an empty ranks list when grouped by rank and no row matches", func() {
+			noRows := []string{fmt.Sprintf("clusterId==%s", uuid.New().String())}
+			projectResponse, err := projectApiService.SumProjectNodePoolResources(ctx, fixedPoolId, noRows, "rank")
+			Expect(err).To(BeNil())
+			departmentResponse, err := departmentApiService.SumDepartmentNodePoolResources(ctx, fixedPoolId, noRows, "rank")
+			Expect(err).To(BeNil())
+
+			for _, response := range []api.ImplResponse{projectResponse, departmentResponse} {
+				Expect(response.Code).To(Equal(http.StatusOK))
+				body, err := json.Marshal(response.Body)
+				Expect(err).To(BeNil())
+				Expect(body).To(MatchJSON(`{"weightsSum": 0, "deservedSum": 0, "ranks": []}`))
+			}
+		})
+
+		It("counts a negative adjustable weight, as the default department stores, as 0", func() {
+			updateEdgeRows("High", map[string]interface{}{"gpu_over_quota_weight": -1})
+			for _, got := range sumBoth(adjustablePoolId, append(clusterFilter(), "rank==High"), "") {
+				Expect(got.weights).To(Equal(float64(0)))
+			}
+			for _, got := range sumBoth(adjustablePoolId, clusterFilter(), "rank") {
+				Expect(got.ranks[0]).To(Equal(api.NodePoolResourcesRankSum{Rank: "High", Count: 1, WeightsSum: 0, DeservedSum: 3}))
+				Expect(got.weights).To(BeNumerically("~", 4.5, 1e-9))
+			}
+		})
+
+		It("counts a stored rank the scheduler doesn't know in the default rank, where it competes", func() {
+			updateEdgeRows("High", map[string]interface{}{"priority": "Critical"})
+
+			for _, got := range sumBoth(fixedPoolId, clusterFilter(), "rank") {
+				Expect(got.ranks).To(HaveLen(1))
+				Expect(got.ranks[0].Rank).To(Equal("MediumLow"))
+				Expect(got.ranks[0].Count).To(Equal(int64(5)))
+				Expect(got.ranks[0].WeightsSum).To(BeNumerically("~", 8.01, 1e-9))
+			}
+			for _, got := range sumBoth(fixedPoolId, append(clusterFilter(), "rank==MediumLow"), "") {
+				Expect(got.weights).To(BeNumerically("~", 8.01, 1e-9))
+			}
+			for _, got := range sumBoth(fixedPoolId, append(clusterFilter(), "rank==Critical"), "") {
+				Expect(got.weights).To(Equal(float64(0)))
+			}
+
+			rankFilter := []string{fmt.Sprintf("nodePoolId==%s", fixedPoolId), "rank==MediumLow"}
+			departments, err := departmentApiService.GetDepartmentNodePoolResources(ctx, append(rankFilter, fmt.Sprintf("orgUnitId!=%s", parentId)), "", "", 0, 0, "")
+			Expect(err).To(BeNil())
+			departmentRows := departments.Body.(api.GetDepartmentNodePoolResources200Response).NodePoolResources
+			Expect(departmentRows).To(HaveLen(5))
+			for _, row := range departmentRows {
+				Expect(row.Rank).To(Equal("MediumLow"))
+			}
+
+			projects, err := projectApiService.GetProjectNodePoolResources(ctx, append(rankFilter, fmt.Sprintf("parentId==%s", parentId)), "", "", 0, 0, "")
+			Expect(err).To(BeNil())
+			projectRows := projects.Body.(api.GetProjectNodePoolResources200Response).NodePoolResources
+			Expect(projectRows).To(HaveLen(5))
+			for _, row := range projectRows {
+				Expect(row.Rank).To(Equal("MediumLow"))
+			}
+
+			count, err := departmentApiService.CountDepartmentNodePoolResources(ctx, append(rankFilter, fmt.Sprintf("orgUnitId!=%s", parentId)), "")
+			Expect(err).To(BeNil())
+			Expect(count.Body.(api.CountResponse).Count).To(Equal(int64(5)))
 		})
 	})
 

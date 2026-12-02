@@ -4,9 +4,9 @@
 
 Name | Type | Description | Notes
 ------------ | ------------- | ------------- | -------------
-**WeightsSum** | **float64** | The sum of the GPU over-quota weights the scheduler uses. With adjustable weights, a weight that isn&#39;t set counts as 1. In a node pool with guaranteed quota and without adjustable weights, each weight follows the guaranteed GPU quota: a quota of 0 counts as 0.01, an unlimited quota counts as 0, and a quota that isn&#39;t set counts as 1. | 
+**WeightsSum** | **float64** | The sum of the GPU over-quota weights the scheduler uses. With adjustable weights, a weight that isn&#39;t set counts as 1 and a negative weight counts as 0. In a node pool with guaranteed quota and without adjustable weights, each weight follows the guaranteed GPU quota: a quota of 0 counts as 0.01, an unlimited quota counts as 0, and a quota that isn&#39;t set counts as 1. | 
 **DeservedSum** | **float64** |  | 
-**Ranks** | Pointer to [**[]NodePoolResourcesRankSum**](NodePoolResourcesRankSum.md) | The sums for each rank that has at least one row. Returned only when groupBy is rank. | [optional] 
+**Ranks** | Pointer to [**[]NodePoolResourcesRankSum**](NodePoolResourcesRankSum.md) | The sums for each rank that has at least one row, or an empty list when no row matches. Returned only when groupBy is rank. | [optional] 
 
 ## Methods
 

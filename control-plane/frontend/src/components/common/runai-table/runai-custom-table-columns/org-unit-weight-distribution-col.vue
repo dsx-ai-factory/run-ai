@@ -8,7 +8,7 @@
     <org-unit-weight-distribution-chart
       v-if="displayChart"
       :entity-name="row.orgUnitName"
-      :weight="row.weight ?? 0"
+      :weight="weight ?? 0"
       :other-entities-weight="otherEntitiesWeight"
       :entity-type="entityType"
     />
@@ -29,6 +29,8 @@ export interface IWeightDistributionColRow {
   id: string;
   orgUnitName: string;
   weight: number | null;
+  // The weight to chart when it differs from the editable one, such as 1 for a weight that isn't set.
+  chartWeight?: number | null;
   serverWeight?: number | null;
 }
 
@@ -45,15 +47,16 @@ const config = computed(() => {
     | undefined;
 });
 
+const weight = computed(() => (props.row.chartWeight !== undefined ? props.row.chartWeight : props.row.weight));
+
 const otherEntitiesWeight = computed(() => {
   const totalWeightInRank = config.value?.totalWeightInRank ?? 0;
-  const currentWeight = props.row.weight ?? 0;
-  return Math.max(totalWeightInRank - currentWeight, 0);
+  return Math.max(totalWeightInRank - (weight.value ?? 0), 0);
 });
 
 const entityType = computed(() => config.value?.entityType ?? EQuotaEntity.project);
 const displayChart = computed(() => {
-  return props.row.weight !== null && props.row.weight !== -1 && props.row.weight !== undefined;
+  return weight.value !== null && weight.value !== -1 && weight.value !== undefined;
 });
 </script>
 

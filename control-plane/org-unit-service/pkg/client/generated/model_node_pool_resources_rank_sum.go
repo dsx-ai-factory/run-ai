@@ -24,6 +24,7 @@ var _ MappedNullable = &NodePoolResourcesRankSum{}
 
 // NodePoolResourcesRankSum struct for NodePoolResourcesRankSum
 type NodePoolResourcesRankSum struct {
+	// The rank the scheduler uses. A stored rank it doesn't know is counted in the default rank.
 	Rank string `json:"rank"`
 	// The number of rows in the rank.
 	Count int64 `json:"count"`
