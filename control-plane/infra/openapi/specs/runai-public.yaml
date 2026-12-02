@@ -10846,7 +10846,7 @@ paths:
     put:
       summary: Update workload spec.
       operationId: update_workload_v2
-      description: Update the specification of an existing workload.
+      description: Update the specification of an existing workload. For workloads submitted through the public YAML API, omit the manifest's metadata.name and metadata.namespace or keep their existing values. Changing either field returns HTTP 400.
       tags:
         - Workloads V2
       parameters:
@@ -10864,6 +10864,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/WorkloadV2'
+        '400':
+          $ref: '#/components/responses/400BadRequest'
         '401':
           $ref: '#/components/responses/401Unauthorized'
         '403':
