@@ -56,6 +56,12 @@ describe("OrgUnitWizardSummaryV3", () => {
     expect(sectionValue(wrapper, "administrators")).toBe("2");
   });
 
+  it("shows how many projects the department has", () => {
+    const wrapper = mountSummary({ projectsCount: 0 });
+
+    expect(sectionValue(wrapper, "projects")).toBe("0");
+  });
+
   it("counts the scheduling rules that are set and shows the access rules count", () => {
     const wrapper = mountSummary({
       accessRulesCount: 3,

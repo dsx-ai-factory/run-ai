@@ -378,6 +378,13 @@ describe("GpuAllocationStep", () => {
     expect(step().savesInFooter).toBe(true);
   });
 
+  it("saves from the footer, with no Save button of its own, when the department has a single node pool", async () => {
+    await mountStep({ isOnlyNodePool: true });
+
+    expect(wrapper.find('[aid="save-gpu-allocation"]').exists()).toBe(false);
+    expect(step().savesInFooter).toBe(true);
+  });
+
   it("keeps the full table when the user can read other departments, even without the whole cluster", async () => {
     setData({ totalsComplete: ref(false) });
     await mountStep();

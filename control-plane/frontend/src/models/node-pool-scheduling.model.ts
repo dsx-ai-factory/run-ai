@@ -71,7 +71,15 @@ export function toSchedulingCapabilities(draft: SchedulingDraft): SchedulingCapa
   };
 }
 
+export enum EOrgUnitSchedulingEntity {
+  Department = "department",
+  Project = "project",
+}
+
 export interface IDepartmentValidationContext {
+  entity?: EOrgUnitSchedulingEntity;
+  // With the over-subscription setting on, the server rejects what is otherwise only a warning.
+  enforceQuotaLimit?: boolean;
   totalsComplete?: boolean;
   childQuotaSum?: number;
   nonPreemptibleUsage?: number;
@@ -126,35 +134,51 @@ export function isDepartmentLimitBelowQuota(
 ): boolean {
   return limit != null && limit !== -1 && quota != null && limit < quota;
 }
+export enum ESchedulingValidationMessage {
+  InvalidWeight = "Weight must be a whole number from 0 to 20.",
+  NegativeQuota = "Guaranteed GPUs must be 0 or greater.",
+  InvalidLimit = "Maximum allocation must be unlimited or 0 or greater.",
+  LimitBelowQuota = "Maximum allocation must be at least guaranteed GPUs.",
+  ChildQuotaUnavailable = "Project quota totals are unavailable.",
+  BelowChildQuota = "Guaranteed GPUs are below the child project quota sum.",
+  BelowNonPreemptibleUsage = "Guaranteed GPUs are below non-preemptible usage.",
+  ExceedsPoolCapacity = "Assigned quota exceeds node pool capacity.",
+  ExceedsDepartmentQuota = "Assigned quota exceeds the department's quota.",
+}
 // Primitive field checks are shared by editors, saves and simulation. Project
 // context is requested separately, only when the quota itself is being edited.
 export function validateDepartmentValues(edit: IDepartmentSchedulingEdit) {
   const errors: string[] = [];
   if (edit.weight !== undefined && !isValidSchedulingWeight(edit.weight))
-    errors.push("Weight must be a whole number from 0 to 20.");
+    errors.push(ESchedulingValidationMessage.InvalidWeight);
   if (edit.quota !== undefined && !isFiniteSchedulingAllocation(edit.quota))
-    errors.push("Guaranteed GPUs must be 0 or greater.");
+    errors.push(ESchedulingValidationMessage.NegativeQuota);
   const finiteLimit = edit.limit === -1 ? undefined : edit.limit;
   if (finiteLimit != null && !isFiniteSchedulingAllocation(finiteLimit))
-    errors.push("Maximum allocation must be unlimited or 0 or greater.");
-  if (isDepartmentLimitBelowQuota(edit.limit, edit.quota))
-    errors.push("Maximum allocation must be at least guaranteed GPUs.");
+    errors.push(ESchedulingValidationMessage.InvalidLimit);
+  if (isDepartmentLimitBelowQuota(edit.limit, edit.quota)) errors.push(ESchedulingValidationMessage.LimitBelowQuota);
   return errors;
 }
 export function validateDepartmentEdit(edit: IDepartmentSchedulingEdit, context: IDepartmentValidationContext) {
   const errors = validateDepartmentValues(edit);
   const warnings: string[] = [];
-  if (edit.quota !== undefined) {
-    if (context.childQuotaSum === undefined) errors.push("Project quota totals are unavailable.");
+  const isProject = context.entity === EOrgUnitSchedulingEntity.Project;
+  if (edit.quota !== undefined && isProject) {
+    if (context.nonPreemptibleUsage != null && edit.quota < context.nonPreemptibleUsage)
+      (context.enforceQuotaLimit ? errors : warnings).push(ESchedulingValidationMessage.BelowNonPreemptibleUsage);
+  } else if (edit.quota !== undefined) {
+    if (context.childQuotaSum === undefined) errors.push(ESchedulingValidationMessage.ChildQuotaUnavailable);
     else if (edit.quota < context.childQuotaSum)
-      (context.enforceChildQuota ? errors : warnings).push("Guaranteed GPUs are below the child project quota sum.");
+      (context.enforceChildQuota ? errors : warnings).push(ESchedulingValidationMessage.BelowChildQuota);
   }
   if (
     context.capacity != null &&
     ((context.totalsComplete !== false && context.totalQuota != null && context.totalQuota > context.capacity) ||
       (edit.quota != null && edit.quota > context.capacity))
   )
-    warnings.push("Assigned quota exceeds node pool capacity.");
+    if (isProject)
+      (context.enforceQuotaLimit ? errors : warnings).push(ESchedulingValidationMessage.ExceedsDepartmentQuota);
+    else warnings.push(ESchedulingValidationMessage.ExceedsPoolCapacity);
   return { errors, warnings };
 }
 export interface ISchedulingTotals {
@@ -238,6 +262,7 @@ export interface ISchedulingScope {
   poolId: string;
   clusterId: string;
   rank?: string;
+  parentId?: string;
 }
 export enum ENodePoolResourcesGroupBy {
   Rank = "rank",

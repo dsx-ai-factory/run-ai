@@ -735,9 +735,13 @@ async function getDepartmentNodePoolResources(
   }
 }
 
-async function sumProjectNodePoolResources(nodepoolId: string, filterBy?: Array<string>) {
+async function sumProjectNodePoolResources(
+  nodepoolId: string,
+  filterBy?: Array<string>,
+  groupBy?: ENodePoolResourcesGroupBy,
+) {
   try {
-    const response = await orgUnitServiceApi.projectsApi.sumProjectNodePoolResources(nodepoolId, filterBy);
+    const response = await orgUnitServiceApi.projectsApi.sumProjectNodePoolResources(nodepoolId, filterBy, groupBy);
     return response.data;
   } catch (err: unknown) {
     throw httpService.handleHttpError(err);

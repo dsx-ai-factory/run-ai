@@ -8,7 +8,9 @@ import { createPinia, setActivePinia } from "pinia";
 import {
   EDIT_ACCESS_ERROR,
   isDepartmentInScopes,
+  isProjectInScopes,
   useDepartmentEditAccess,
+  type IProjectScope,
 } from "@/composables/org-unit/use-department-edit-access.composable";
 import { permissionService } from "@/services/authorization/permission.service/permission.service";
 import { useAuthStore } from "@/stores/auth.store";
@@ -42,6 +44,30 @@ describe("isDepartmentInScopes", () => {
   ] as { name: string; scopes?: PermittedScopes; want: boolean }[]) {
     it(`returns ${tc.want} for ${tc.name}`, () => {
       expect(isDepartmentInScopes(tc.scopes, DEPARTMENT, TENANT_ID)).toBe(tc.want);
+    });
+  }
+});
+
+describe("isProjectInScopes", () => {
+  const PROJECT = { id: "7", parentId: "4", clusterId: "cluster-a" };
+  for (const tc of [
+    { name: "no scopes", scopes: undefined, project: PROJECT, want: false },
+    { name: "system scope", scopes: { system: true }, project: PROJECT, want: true },
+    { name: "the user's tenant", scopes: { tenants: [String(TENANT_ID)] }, project: PROJECT, want: true },
+    { name: "the project's cluster", scopes: { clusters: ["cluster-a"] }, project: PROJECT, want: true },
+    { name: "the parent department", scopes: { departments: ["4"] }, project: PROJECT, want: true },
+    { name: "another department", scopes: { departments: ["5"] }, project: PROJECT, want: false },
+    { name: "the project itself", scopes: { projects: ["7"] }, project: PROJECT, want: true },
+    { name: "another project", scopes: { projects: ["8"] }, project: PROJECT, want: false },
+    {
+      name: "one project when asking about all of the department's projects",
+      scopes: { projects: ["7"] },
+      project: { parentId: "4", clusterId: "cluster-a" },
+      want: false,
+    },
+  ] as { name: string; scopes?: PermittedScopes; project: IProjectScope; want: boolean }[]) {
+    it(`returns ${tc.want} for ${tc.name}`, () => {
+      expect(isProjectInScopes(tc.scopes, tc.project, TENANT_ID)).toBe(tc.want);
     });
   }
 });

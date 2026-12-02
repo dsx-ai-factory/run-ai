@@ -148,7 +148,7 @@
                   @automatic-weights="draft.automaticWeights = $event"
                   @advanced-settings="showSettings = !showSettings"
                   @close-settings="showSettings = false"
-                  @new-department="showNewDepartment = true"
+                  @new-org-unit="showNewDepartment = true"
                 >
                   <template #settings
                     ><node-pool-scheduling-settings
@@ -252,6 +252,7 @@ import { NodePoolNewDepartmentDialog } from "@/components/node-pools/node-pool-n
 import { useNodePoolSchedulingDraft } from "@/composables/node-pool/use-node-pool-scheduling-draft.composable";
 import {
   createSchedulingDraft,
+  ESchedulingValidationMessage,
   toSchedulingCapabilities,
   weightFromGuaranteedQuota,
   isDepartmentLimitBelowQuota,
@@ -536,7 +537,7 @@ const validationError = computed(() => {
       const quota = edit.quota ?? original?.deserved;
       const limit = edit.limit === undefined ? original?.limit : edit.limit;
       if (capabilities.quota && capabilities.limits && isDepartmentLimitBelowQuota(limit, quota))
-        return "Maximum allocation must be at least guaranteed GPUs.";
+        return ESchedulingValidationMessage.LimitBelowQuota;
     }
     return "";
   } catch (error) {

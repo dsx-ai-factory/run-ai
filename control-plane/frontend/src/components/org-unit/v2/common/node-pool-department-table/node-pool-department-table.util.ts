@@ -8,13 +8,13 @@ import { entityPriorityMap } from "@/models/org-unit.model";
 import { weightPercentage, type IDepartmentSchedulingEdit } from "@/models/node-pool-scheduling.model";
 import { completePeerSchedulingTotals } from "@/utils/node-pool-scheduling.util/node-pool-scheduling-totals.util";
 
-export function departmentTableColumns(fields: IGpuSchedulingFields): QTableColumn[] {
+export function departmentTableColumns(fields: IGpuSchedulingFields, nameLabel = "Department"): QTableColumn[] {
   return [
     { name: "selection", label: "", field: "id", align: "left" },
     ...(fields.guaranteedGpus
       ? [{ name: "quota", label: "Guaranteed GPUs", field: "quota", align: "left" as const }]
       : []),
-    { name: "department", label: fields.rank ? "Rank" : "Department", field: "name", align: "left" },
+    { name: "department", label: fields.rank ? "Rank" : nameLabel, field: "name", align: "left" },
     ...(fields.weight
       ? [
           {

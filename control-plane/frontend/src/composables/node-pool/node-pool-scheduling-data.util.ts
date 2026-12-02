@@ -2,7 +2,12 @@
  * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
  * SPDX-License-Identifier: Apache-2.0
  */
-import type { DepartmentNodePoolResources } from "@/swagger-models/org-unit-service-client";
+import {
+  DepartmentNodePoolResourcesFilterSortFields,
+  ProjectNodePoolResourcesFilterSortFields,
+  type DepartmentNodePoolResources,
+  type ProjectNodePoolResources,
+} from "@/swagger-models/org-unit-service-client";
 import type { Nodepool } from "@/swagger-models/cluster-service-client/index";
 import { clusterService } from "@/services/control-plane/cluster.service/cluster.service";
 import {
@@ -17,6 +22,7 @@ import {
   adjustableSchedulerWeight,
   DEPARTMENT_PAGE_SIZE,
   ENodePoolResourcesGroupBy,
+  EOrgUnitSchedulingEntity,
   type ISchedulingScope,
 } from "@/models/node-pool-scheduling.model";
 import { completePeerSchedulingTotals } from "@/utils/node-pool-scheduling.util/node-pool-scheduling-totals.util";
@@ -26,6 +32,7 @@ export function schedulingFilters(scope: ISchedulingScope) {
     filterUtil.getEqualsFilterString("clusterId", scope.clusterId),
   ];
   if (scope.rank) filters.push(filterUtil.getEqualsFilterString("rank", scope.rank));
+  if (scope.parentId) filters.push(filterUtil.getEqualsFilterString("parentId", scope.parentId));
   return filters;
 }
 // Count the entire pool, including projects and rows outside the current table filters/pages.
@@ -43,28 +50,41 @@ export async function loadNodePoolGpuLimits(scope: ISchedulingScope): Promise<bo
   }
   return counts.some((count) => count > 0);
 }
-export function loadSchedulingTotals(scope: ISchedulingScope) {
+export function loadSchedulingTotals(
+  scope: ISchedulingScope,
+  entity: EOrgUnitSchedulingEntity = EOrgUnitSchedulingEntity.Department,
+) {
   // The sum endpoint takes pool scope as nodepoolId, and rejects nodePoolId filters.
-  return orgUnitService.sumDepartmentNodePoolResources(
-    scope.poolId,
-    schedulingFilters(scope).slice(1),
-    ENodePoolResourcesGroupBy.Rank,
-  );
+  const sum =
+    entity === EOrgUnitSchedulingEntity.Project
+      ? orgUnitService.sumProjectNodePoolResources
+      : orgUnitService.sumDepartmentNodePoolResources;
+  return sum(scope.poolId, schedulingFilters(scope).slice(1), ENodePoolResourcesGroupBy.Rank);
 }
 
-export async function loadSchedulingDepartmentPage(
+export async function loadSchedulingPage(
   scope: ISchedulingScope,
   offset: number,
   limit = DEPARTMENT_PAGE_SIZE,
-) {
-  const page = await orgUnitService.getDepartmentNodePoolResources(
-    schedulingFilters(scope),
-    "orgUnitName",
-    "asc",
-    offset,
-    limit,
-  );
-  if (page.next != null && page.next <= offset) throw new Error("Department pagination did not advance.");
+  entity: EOrgUnitSchedulingEntity = EOrgUnitSchedulingEntity.Department,
+): Promise<{ nodePoolResources: (DepartmentNodePoolResources | ProjectNodePoolResources)[]; next?: number }> {
+  const page =
+    entity === EOrgUnitSchedulingEntity.Project
+      ? await orgUnitService.getProjectNodePoolResources(
+          schedulingFilters(scope),
+          ProjectNodePoolResourcesFilterSortFields.OrgUnitName,
+          "asc",
+          offset,
+          limit,
+        )
+      : await orgUnitService.getDepartmentNodePoolResources(
+          schedulingFilters(scope),
+          DepartmentNodePoolResourcesFilterSortFields.OrgUnitName,
+          "asc",
+          offset,
+          limit,
+        );
+  if (page.next != null && page.next <= offset) throw new Error("Node pool resources pagination did not advance.");
   return page;
 }
 
@@ -99,6 +119,12 @@ export async function loadDepartmentQuota(scope: ISchedulingScope, departmentId:
     childQuotaSum,
     nonPreemptibleUsage: usage != null && Number.isFinite(usage) && usage >= 0 ? usage : undefined,
   };
+}
+// The API omits a zero GPU count inside a reported allocation.
+export function projectNonPreemptibleUsage(row?: ProjectNodePoolResources): number | undefined {
+  if (!row?.quotaStatus) return undefined;
+  const usage = row.quotaStatus.allocatedNonPreemptible?.gpu ?? 0;
+  return Number.isFinite(usage) && usage >= 0 ? usage : undefined;
 }
 function telemetryResources(response: MetricsResponse): INodePoolSummaryResources {
   const values = metricUtil.mapMeasurementsToMap(response)[MetricsType.TotalGpu];

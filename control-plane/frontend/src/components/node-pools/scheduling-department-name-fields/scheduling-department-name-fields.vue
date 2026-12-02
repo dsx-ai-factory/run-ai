@@ -3,8 +3,8 @@
   SPDX-License-Identifier: Apache-2.0
 -->
 <template>
-  <section class="scheduling-department-name-fields" aria-label="Department name and description">
-    <div class="department-name-title">Department name and description</div>
+  <section class="scheduling-department-name-fields" :aria-label="title">
+    <div class="department-name-title">{{ title }}</div>
     <runai-name-validation
       class="department-name-input"
       aid="department-name-input"
@@ -35,8 +35,14 @@ import { isValidEntityName } from "@/common/form.validators/index";
 import { errorMessages } from "@/common/error-message.constant";
 import { orgUnitService } from "@/services/control-plane/org-unit.service/org-unit.service";
 import { ErrorAlert } from "@/utils/error-alert.util/index";
+import { EOrgUnitSchedulingEntity } from "@/models/node-pool-scheduling.model";
 
-const props = defineProps<{ departmentName: string; description?: string; clusterId: string }>();
+const props = withDefaults(
+  defineProps<{ departmentName: string; description?: string; clusterId: string; entity?: EOrgUnitSchedulingEntity }>(),
+  { description: undefined, entity: EOrgUnitSchedulingEntity.Department },
+);
+const isProject = props.entity === EOrgUnitSchedulingEntity.Project;
+const title = isProject ? "Project’s name and description" : "Department name and description";
 const emit = defineEmits<{
   "update:departmentName": [value: string];
   "update:description": [value: string];
@@ -44,9 +50,12 @@ const emit = defineEmits<{
 const $q = useQuasar();
 async function isNameUnique(name: string): Promise<boolean | string> {
   try {
-    return (await orgUnitService.isDepartmentNameUnique(props.clusterId, name)) || errorMessages.NAME_ALREADY_EXIST;
+    const isUnique = isProject ? orgUnitService.isProjectNameUnique : orgUnitService.isDepartmentNameUnique;
+    return (await isUnique(props.clusterId, name)) || errorMessages.NAME_ALREADY_EXIST;
   } catch (error: unknown) {
-    const errorAlert = new ErrorAlert({ generalMessage: ErrorAlert.failedToValidateMessage("department name") });
+    const errorAlert = new ErrorAlert({
+      generalMessage: ErrorAlert.failedToValidateMessage(isProject ? "project name" : "department name"),
+    });
     $q.notify(errorAlert.getNotification(error));
     console.error(error);
     return false;

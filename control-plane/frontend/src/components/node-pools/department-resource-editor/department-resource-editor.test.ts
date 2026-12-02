@@ -2,7 +2,7 @@
  * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
  * SPDX-License-Identifier: Apache-2.0
  */
-import { EResourceEditorKind } from "@/models/node-pool-scheduling.model";
+import { EOrgUnitSchedulingEntity, EResourceEditorKind } from "@/models/node-pool-scheduling.model";
 import { flushPromises, mount } from "@vue/test-utils";
 import { describe, expect, it } from "vitest";
 import { QBtn, QInput, QMenu, Quasar } from "quasar";
@@ -457,4 +457,26 @@ describe("quota over the node pool's total", () => {
       "The department’s quota exceeds the node pool’s total. Reduce the department’s quota to remain within the limit.",
     );
   });
+});
+
+describe("quota hint", () => {
+  for (const tc of [
+    { name: "a department", entity: EOrgUnitSchedulingEntity.Department, want: "Node pool’s total: 144 GPUs." },
+    { name: "a project", entity: EOrgUnitSchedulingEntity.Project, want: "Department’s quota: 144 GPUs." },
+  ]) {
+    it(`names the ceiling for ${tc.name}`, () => {
+      const wrapper = mount(Editor, {
+        props: {
+          value: 1,
+          kind: EResourceEditorKind.Quota,
+          id: "a",
+          entity: tc.entity,
+          context: { childQuotaSum: 0, capacity: 144, nonPreemptibleUsage: 0 },
+        },
+        global: { plugins: [Quasar], stubs: { EditableCellPopup: popup } },
+      });
+      expect(wrapper.get(".quota-hint").text()).toContain(tc.want);
+      wrapper.unmount();
+    });
+  }
 });

@@ -58,6 +58,7 @@ export interface IProps {
   clusterName?: string;
   administratorsCount?: number;
   nodePoolResources?: ISummaryNodePoolResources[];
+  projectsCount?: number;
 }
 
 const props = defineProps<IProps>();
@@ -88,7 +89,12 @@ const sections = computed<ISummarySection[]>(() => [
     value: NOT_SET,
     lines: props.nodePoolResources?.flatMap(({ name, details }) => [name, ...details]),
   },
-  { aid: "projects", title: "Projects", value: NOT_SET, isCount: true },
+  {
+    aid: "projects",
+    title: "Projects",
+    value: props.projectsCount === undefined ? NOT_SET : String(props.projectsCount),
+    isCount: true,
+  },
   {
     aid: "scheduling-rules",
     title: "Scheduling rules",

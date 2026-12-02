@@ -1,0 +1,356 @@
+<!--
+  SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+  SPDX-License-Identifier: Apache-2.0
+-->
+
+<template>
+  <div ref="stepRef" class="projects-step" :aid="`department-projects-${nodePoolName}`">
+    <div class="capacity-overview">
+      <div class="capacity-label text-b-subtitle1">{{ capacityTitle }}</div>
+      <div class="capacity" aid="projects-gpu-capacity">
+        <q-skeleton
+          v-if="isCapacityLoading"
+          type="text"
+          width="72px"
+          height="32px"
+          aid="projects-gpu-capacity-loading"
+          aria-label="Loading capacity"
+        />
+        <template v-else>
+          <span class="capacity-number">{{ capacityLabel }}</span> <span class="capacity-unit">GPUs</span>
+        </template>
+      </div>
+    </div>
+    <runai-section-title flat class="capacity-description" :title="description" />
+    <q-banner v-if="loadError" class="text-negative" role="alert"
+      >{{ loadError }}<template #action><runai-btn aid="retry-projects" flat label="Retry" @click="refresh" /></template
+    ></q-banner>
+    <q-banner
+      v-else-if="hasQuota && departmentQuotaError"
+      class="text-negative"
+      role="alert"
+      aid="department-quota-error"
+      >{{ departmentQuotaError
+      }}<template #action
+        ><runai-btn aid="retry-department-quota" flat label="Retry" @click="reloadDepartmentQuota" /></template
+    ></q-banner>
+    <node-pool-department-table
+      :entity="EOrgUnitSchedulingEntity.Project"
+      :parent-id="departmentId"
+      :quota-ceiling="quotaCeiling"
+      :pool-id="nodePoolId"
+      :department-pages="departmentPages"
+      :rows="baselineRows"
+      :baseline-rows="baselineRows"
+      :draft="draft"
+      :aggregates="aggregates"
+      :ranks="ranks"
+      :rank-counts="rankCounts"
+      :capacity="resources?.gpus"
+      :readonly="readOnly || saving"
+      :can-view="permissions.view"
+      :settings-open="showSettings"
+      :can-discard="isDirty"
+      :totals-complete="totalsComplete"
+      :raw-weights-available="capabilities?.adjustableWeights === true"
+      :can-edit-department="canEditDepartment"
+      :loading="loading"
+      :has-error="!!loadError"
+      :search-term="search"
+      :rank-filter="rank"
+      :load-quota-context="loadQuotaContext"
+      :hide-new-department="readOnly || !canCreateProject || !pool"
+      settings-readonly
+      :loading-rows="loadingRows"
+      @edit="applyEdit"
+      @search="search = $event"
+      @filter-rank="rank = $event"
+      @discard="discard"
+      @new-org-unit="showNewProject = true"
+      @advanced-settings="showSettings = !showSettings"
+      @close-settings="showSettings = false"
+    >
+      <template #settings
+        ><node-pool-scheduling-settings
+          v-if="showSettings"
+          :draft="draft"
+          readonly
+          :saved-max-allocation="!!capabilities?.limits"
+          :saved-cpu-quota="!!capabilities?.cpuQuota"
+          @close="showSettings = false"
+      /></template>
+    </node-pool-department-table>
+    <div v-if="showSaveButton" class="projects-actions row items-center justify-end no-wrap">
+      <p v-if="message" class="projects-message text-negative q-mb-none" role="alert">{{ message }}</p>
+      <runai-btn
+        aid="save-projects"
+        flat
+        color="primary"
+        label="Save"
+        :loading="saving"
+        :disable="!isDirty || !!validationError || loading"
+        @click="saveFromCard"
+      />
+    </div>
+    <p v-else-if="message" class="projects-message text-negative" role="alert">{{ message }}</p>
+    <node-pool-new-project-dialog
+      v-if="showNewProject && pool"
+      :cluster-id="pool.clusterId"
+      :cluster-name="clusterName"
+      :department-id="departmentId"
+      @created="projectCreated"
+      @close="showNewProject = false"
+    />
+  </div>
+</template>
+
+<script setup lang="ts">
+import { computed, nextTick, ref, toRef, watch } from "vue";
+import RunaiBtn from "@/components/common/runai-btn/runai-btn.vue";
+import { RunaiSectionTitle } from "@/components/common/runai-section-title";
+import { NodePoolDepartmentTable } from "@/components/org-unit/v2/common/node-pool-department-table";
+import { NodePoolSchedulingSettings } from "@/components/node-pools/node-pool-scheduling-settings";
+import { NodePoolNewProjectDialog } from "@/components/node-pools/node-pool-new-project-dialog";
+import { useNodePoolSchedulingData } from "@/composables/node-pool/use-node-pool-scheduling-data.composable";
+import { useOrgUnitSchedulingEdits } from "@/composables/org-unit/use-org-unit-scheduling-edits.composable";
+import {
+  EOrgUnitSchedulingEntity,
+  toSchedulingCapabilities,
+  type SchedulingDraft,
+} from "@/models/node-pool-scheduling.model";
+import { ENTITY_PRIORITY_SELECT_OPTIONS } from "@/models/org-unit.model";
+import { getGpuSchedulingFields } from "@/models/scheduling-mode.model";
+import { orgUnitService } from "@/services/control-plane/org-unit.service/org-unit.service";
+import { usePermissionStore } from "@/stores/permissions.store/index";
+import { savedSchedulingDraft } from "@/utils/node-pool-scheduling.util/saved-scheduling-draft.util";
+import { Action, ResourceType } from "@/swagger-models/authorization-client/index";
+import { DepartmentNodePoolResourcesFilterSortFields, type Project } from "@/swagger-models/org-unit-service-client";
+import type { Nodepool, NodepoolMinimal } from "@/swagger-models/cluster-service-client";
+import { filterUtil } from "@/utils/filter.util/filter.util";
+
+export interface Props {
+  departmentId: string;
+  nodePoolId: string;
+  nodePoolName: string;
+  clusterName?: string;
+  readOnly?: boolean;
+  isOnlyNodePool?: boolean;
+  minimalNodePool?: NodepoolMinimal;
+  loadingRows?: number;
+}
+
+const props = withDefaults(defineProps<Props>(), { readOnly: false, isOnlyNodePool: false, loadingRows: 5 });
+
+const emit = defineEmits<{
+  "update:table-rows": [count: number];
+  "project-created": [project: Project];
+  saved: [];
+}>();
+
+const {
+  snapshot: pool,
+  baselineRows,
+  departmentPages,
+  aggregates,
+  rankCounts,
+  resources,
+  permissions,
+  totalsComplete,
+  canEditDepartment,
+  loadError,
+  loading,
+  search,
+  rank,
+  refresh,
+  loadQuotaContext,
+} = useNodePoolSchedulingData(toRef(props, "nodePoolId"), {
+  fallbackPool: () => props.minimalNodePool as Nodepool | undefined,
+  entity: EOrgUnitSchedulingEntity.Project,
+  parentId: props.departmentId,
+});
+
+const permissionStore = usePermissionStore();
+const canCreateProject = computed(() => permissionStore.hasPermission(ResourceType.Project, Action.Create));
+const ranks = ENTITY_PRIORITY_SELECT_OPTIONS.map((option) => option.value).reverse();
+const showSettings = ref(false);
+const showNewProject = ref(false);
+
+const capabilities = computed(() => pool.value?.schedulingCapabilities ?? props.minimalNodePool?.schedulingCapabilities);
+const savedDraft = computed<SchedulingDraft>(() =>
+  savedSchedulingDraft(capabilities.value, pool.value?.schedulingConfiguration),
+);
+
+const { draft, saving, isDirty, applyEdit, validationError, message, save, discard } = useOrgUnitSchedulingEdits({
+  entity: EOrgUnitSchedulingEntity.Project,
+  pool,
+  savedDraft,
+  rows: baselineRows,
+  readOnly: () => props.readOnly,
+  canEdit: (id) => canEditDepartment(id) !== false,
+  refresh,
+  batchPatch: (request) => orgUnitService.batchPatchProjectNodePoolResources(request),
+  onSaved: () => emit("saved"),
+});
+
+const hasQuota = computed(() => getGpuSchedulingFields(toSchedulingCapabilities(draft.value)).guaranteedGpus);
+
+const departmentQuota = ref<number>();
+const departmentQuotaLoading = ref(true);
+const departmentQuotaError = ref("");
+let departmentQuotaRequest = 0;
+async function loadDepartmentQuota(loadedPool: { id: string; clusterId: string }): Promise<void> {
+  const request = ++departmentQuotaRequest;
+  departmentQuotaLoading.value = true;
+  departmentQuotaError.value = "";
+  try {
+    const page = await orgUnitService.getDepartmentNodePoolResources(
+      [
+        filterUtil.getEqualsFilterString(DepartmentNodePoolResourcesFilterSortFields.ClusterId, loadedPool.clusterId),
+        filterUtil.getEqualsFilterString(DepartmentNodePoolResourcesFilterSortFields.NodePoolId, loadedPool.id),
+        filterUtil.getEqualsFilterString(DepartmentNodePoolResourcesFilterSortFields.OrgUnitId, props.departmentId),
+      ],
+      DepartmentNodePoolResourcesFilterSortFields.OrgUnitId,
+      "asc",
+      0,
+      1,
+    );
+    if (request === departmentQuotaRequest)
+      departmentQuota.value = page.nodePoolResources[0]?.resources.gpu?.deserved ?? undefined;
+  } catch {
+    if (request === departmentQuotaRequest) {
+      departmentQuota.value = undefined;
+      departmentQuotaError.value =
+        "The department's quota couldn't be loaded, so projects' quota isn't checked against it.";
+    }
+  } finally {
+    if (request === departmentQuotaRequest) departmentQuotaLoading.value = false;
+  }
+}
+watch(
+  () => pool.value && { id: pool.value.id, clusterId: pool.value.clusterId },
+  (loadedPool, previousPool) => {
+    if (!loadedPool || (loadedPool.id === previousPool?.id && loadedPool.clusterId === previousPool?.clusterId)) return;
+    void loadDepartmentQuota(loadedPool);
+  },
+  { immediate: true },
+);
+function reloadDepartmentQuota(): void {
+  if (pool.value) void loadDepartmentQuota({ id: pool.value.id, clusterId: pool.value.clusterId });
+}
+// An unlimited department quota sets no ceiling.
+const quotaCeiling = computed(() =>
+  hasQuota.value && departmentQuota.value != null && departmentQuota.value >= 0 ? departmentQuota.value : undefined,
+);
+
+// barak:todo ask UX what the department's number is when the pool has no quota; until then only the pool's capacity shows.
+const capacityTitle = computed(() => (hasQuota.value ? "Department / Node pool capacity" : "Total node pool capacity"));
+const isCapacityLoading = computed(
+  () =>
+    (loading.value && resources.value?.gpus == null) ||
+    (hasQuota.value && departmentQuotaLoading.value && !loadError.value),
+);
+const poolCapacityLabel = computed(() => {
+  if (resources.value?.gpus != null) return String(resources.value.gpus);
+  return loadError.value ? "Unknown" : "Unlimited";
+});
+const capacityLabel = computed(() => {
+  if (!hasQuota.value) return poolCapacityLabel.value;
+  const department =
+    departmentQuota.value == null ? "Unknown" : departmentQuota.value < 0 ? "Unlimited" : departmentQuota.value;
+  return `${department}/${poolCapacityLabel.value}`;
+});
+const description = computed(() =>
+  props.isOnlyNodePool
+    ? "Set how GPU capacity is split between projects"
+    : "Set how GPU capacity is split between projects in this node pool",
+);
+
+const stepRef = ref<HTMLElement>();
+watch(
+  () => loading.value,
+  async (isLoading) => {
+    if (isLoading) return;
+    await nextTick();
+    const count = stepRef.value?.querySelectorAll(".scheduling-table tbody tr").length ?? 0;
+    if (count) emit("update:table-rows", count);
+  },
+);
+
+const savesInFooter = computed(() => !props.readOnly && props.isOnlyNodePool);
+const showSaveButton = computed(() => !props.readOnly && permissions.value.view && !savesInFooter.value);
+
+async function projectCreated(project: Project): Promise<void> {
+  emit("project-created", project);
+  await refresh();
+}
+
+async function saveFromCard(): Promise<void> {
+  await save().catch(() => undefined);
+}
+
+defineExpose({ save, discard, isDirty, savesInFooter });
+</script>
+
+<style scoped lang="scss">
+.projects-step {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-m);
+
+  :deep(.department-table-content) {
+    padding-bottom: 0;
+  }
+}
+
+.capacity-overview {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 18px 20px 0;
+}
+
+.capacity-label {
+  color: var(--b-text-sub);
+}
+
+.capacity {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-s);
+}
+
+.capacity-number {
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 32px;
+  letter-spacing: 0.0703px;
+  color: var(--b-text-main);
+}
+
+.capacity-unit {
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+  letter-spacing: -0.1504px;
+}
+
+.capacity-description {
+  padding: 0 17px;
+}
+
+.projects-actions {
+  gap: var(--space-m);
+  height: 60px;
+  margin-top: calc(-1 * var(--space-m));
+  padding: 0 var(--space-m);
+}
+
+.projects-message {
+  margin: 0;
+  padding: 0 var(--space-m) var(--space-m);
+}
+
+.projects-actions .projects-message {
+  padding: 0;
+}
+</style>
