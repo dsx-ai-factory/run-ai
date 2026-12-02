@@ -4,7 +4,7 @@ go 1.27.4
 
 require (
 	github.com/Rican7/retry v0.3.1
-	github.com/aws/smithy-go v1.28.11
+	github.com/aws/smithy-go v1.28.13
 	github.com/dsx-ai-factory/run-ai/runai-application-packages/client-utils v1.0.6
 	github.com/dsx-ai-factory/run-ai/runai-common-packages/config v1.3.5
 	github.com/dsx-ai-factory/run-ai/runai-common-packages/logging v1.0.23
