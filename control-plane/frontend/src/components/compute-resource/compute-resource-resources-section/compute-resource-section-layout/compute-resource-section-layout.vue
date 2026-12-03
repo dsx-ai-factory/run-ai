@@ -6,7 +6,7 @@
 <template>
   <section
     class="compute-resource-section-layout"
-    :class="{ 'q-pb-sm q-mb-sm with-divider': !$slots.scheduling && !$slots['after-cpu'] }"
+    :class="{ 'q-pb-sm q-mb-sm': !$slots.scheduling && !$slots['after-cpu'] }"
   >
     <div class="resource-grid" :class="{ 'full-width-subsections': !!$slots.scheduling || !!$slots['after-cpu'] }">
       <div class="left-panel">
@@ -181,9 +181,6 @@ export default defineComponent({
 <style lang="scss" scoped>
 .compute-resource-section-layout {
   container-type: inline-size;
-  &.with-divider {
-    border-bottom: 1px solid var(--border-subtle);
-  }
 }
 .resource-grid {
   display: grid;

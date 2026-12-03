@@ -368,7 +368,7 @@ $priority-width: 55px;
     visibility: visible;
     position: absolute;
     inset: 0 0 0 $priority-width;
-    color: var(--border-subtle);
+    color: var(--interactive-secondary-disabled-border);
     --horizontal-dashes: repeating-linear-gradient(to right, currentColor 0 7px, transparent 7px 13px);
     --vertical-dashes: repeating-linear-gradient(to bottom, currentColor 0 7px, transparent 7px 13px);
     background:
@@ -376,11 +376,15 @@ $priority-width: 55px;
       var(--horizontal-dashes) bottom / 100% 1px no-repeat,
       var(--vertical-dashes) left / 1px 100% no-repeat,
       var(--vertical-dashes) right / 1px 100% no-repeat;
+    background-color: var(--interactive-secondary-disabled-bg);
     pointer-events: none;
   }
 }
 .pool-drag-preview {
   display: table;
+  td {
+    vertical-align: middle;
+  }
   table-layout: fixed;
   border-spacing: 0;
 }

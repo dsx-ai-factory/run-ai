@@ -25,7 +25,7 @@
     />
 
     <runai-folding-sub-section
-      label="More settings"
+      label="Extended resources"
       aid="more-settings"
       @validation-state-changed="moreSettingsHasError = $event"
     >
