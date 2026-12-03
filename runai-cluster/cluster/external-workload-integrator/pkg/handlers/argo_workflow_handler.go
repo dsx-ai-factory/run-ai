@@ -12,11 +12,15 @@ import (
 
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/getters"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/resourceutils/resources"
+	dromosv1alpha1 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/dromos/api/v1alpha1"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/external-workload-integrator/pkg/handlers/commonparsers"
+	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/external-workload-integrator/pkg/handlers/runaistatus"
 	workflow "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/external-workload-integrator/pkg/thirdpartyapi/argo/v1alpha1"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/external-workload-integrator/pkg/utils"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1alpha1"
+	monorepocommonconstants "github.com/dsx-ai-factory/run-ai/runai-cluster/common/constants"
 	topowner "github.com/dsx-ai-factory/run-ai/runai-cluster/common/top-owner"
+	"github.com/rs/zerolog/log"
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/utils/ptr"
@@ -76,9 +80,13 @@ func (h *ArgoWorkflowTopOwnerHandler) Parse(ctx context.Context, object client.O
 		externalWorkload.Spec.ImageName = argoWorkflow.Spec.Templates[0].Container.Image
 	}
 
-	if err = h.setActivePodsAsRequested(ctx, argoWorkflow, externalWorkload); err != nil {
-		return err
+	workloadId := topowner.GetRunaiWorkloadId(argoWorkflow.UID, argoWorkflow.Annotations)
+	pods, err := getters.GetPodsOfWorkload(ctx, workloadId, argoWorkflow.Namespace, h.cachedClient)
+	if err != nil {
+		return fmt.Errorf("failed listing pods of workflow <%s/%s>: %w", argoWorkflow.Namespace, argoWorkflow.Name, err)
 	}
+	setActivePodsAsRequested(pods, externalWorkload)
+	h.setRunaiWorkflowStatus(ctx, argoWorkflow, pods, externalWorkload)
 
 	observedConditions := []v1alpha1.ObservedCondition{}
 	for _, condition := range argoWorkflow.Status.Conditions {
@@ -96,14 +104,7 @@ func (h *ArgoWorkflowTopOwnerHandler) Parse(ctx context.Context, object client.O
 
 // setActivePodsAsRequested sets the requested pods and resources to those of the workflow's pending and running
 // pods, since the workflow's tasks don't all run at the same time.
-func (h *ArgoWorkflowTopOwnerHandler) setActivePodsAsRequested(ctx context.Context, argoWorkflow *workflow.Workflow,
-	externalWorkload *v1alpha1.ExternalWorkload) error {
-	workloadId := topowner.GetRunaiWorkloadId(argoWorkflow.UID, argoWorkflow.Annotations)
-	pods, err := getters.GetPodsOfWorkload(ctx, workloadId, argoWorkflow.Namespace, h.cachedClient)
-	if err != nil {
-		return fmt.Errorf("failed listing pods of workflow <%s/%s>: %w", argoWorkflow.Namespace, argoWorkflow.Name, err)
-	}
-
+func setActivePodsAsRequested(pods []corev1.Pod, externalWorkload *v1alpha1.ExternalWorkload) {
 	activePods := int32(0)
 	requestedResources := corev1.ResourceRequirements{}
 	for _, pod := range pods {
@@ -117,7 +118,35 @@ func (h *ArgoWorkflowTopOwnerHandler) setActivePodsAsRequested(ctx context.Conte
 
 	externalWorkload.Spec.RequestedPods.Replicas = ptr.To(activePods)
 	externalWorkload.Spec.RequestedResources = requestedResources
-	return nil
+}
+
+// setRunaiWorkflowStatus replaces Argo's phase and message of a Run:ai workflow with those of ComputeWorkflowStatus,
+// and sets the ewi-status annotation so that cluster-sync keeps them rather than the WorkloadRunner's phase. A
+// Workflow submitted as YAML keeps Argo's phase, which cluster-sync replaces with the WorkloadRunner's phase.
+func (h *ArgoWorkflowTopOwnerHandler) setRunaiWorkflowStatus(ctx context.Context, argoWorkflow *workflow.Workflow,
+	pods []corev1.Pod, externalWorkload *v1alpha1.ExternalWorkload) {
+	// a flag from a previous reconcile would block cluster-sync from the WorkloadRunner's phase
+	delete(externalWorkload.Annotations, monorepocommonconstants.EwiStatusAnnotation)
+
+	wlrName := externalWorkload.Labels[monorepocommonconstants.WorkloadRunnerNameLabel]
+	if argoWorkflow.Labels[monorepocommonconstants.ConvertedFromNativeLabel] != "true" || wlrName == "" {
+		return
+	}
+	wlr := &dromosv1alpha1.WorkloadRunner{}
+	// the cached client resolves the type by its GVK
+	wlr.SetGroupVersionKind(dromosv1alpha1.SchemeGroupVersion.WithKind(dromosv1alpha1.WorkloadRunnerKind))
+	if err := h.cachedClient.Get(ctx, client.ObjectKey{Name: wlrName, Namespace: argoWorkflow.Namespace}, wlr); err != nil {
+		log.Warn().Msgf("runaistatus: failed getting WorkloadRunner <%s/%s>: %s",
+			argoWorkflow.Namespace, wlrName, err.Error())
+		return
+	}
+
+	externalWorkload.Status.ObservedStatus.Phase, externalWorkload.Status.ObservedStatus.Message =
+		runaistatus.ComputeWorkflowStatus(argoWorkflow, pods, wlr)
+	if externalWorkload.Annotations == nil {
+		externalWorkload.Annotations = map[string]string{}
+	}
+	externalWorkload.Annotations[monorepocommonconstants.EwiStatusAnnotation] = "true"
 }
 
 func translateWorkflowStatus(argoWorkflowPhase workflow.WorkflowPhase) v1alpha1.ExternalWorkloadPhase {

@@ -47,6 +47,8 @@ type WorkflowSpec struct {
 	Entrypoint           string     `json:"entrypoint,omitempty"`
 	PodPriorityClassName string     `json:"podPriorityClassName,omitempty"`
 	Templates            []Template `json:"templates,omitempty"`
+	// Shutdown is set to stop the Workflow: Terminate stops its running pods, and Stop lets them end first.
+	Shutdown string `json:"shutdown,omitempty"`
 }
 
 type Template struct {
@@ -58,6 +60,32 @@ type WorkflowStatus struct {
 	Phase      WorkflowPhase `json:"phase,omitempty"`
 	Message    string        `json:"message,omitempty"`
 	Conditions Conditions    `json:"conditions,omitempty"`
+	// Nodes is empty once Argo compresses them into status.compressedNodes, for a status of over 1 MB.
+	Nodes Nodes `json:"nodes,omitempty"`
+}
+
+// Nodes are Argo's entries of the Workflow's DAGs, tasks and attempts, by their IDs.
+type Nodes map[string]NodeStatus
+
+type NodeType string
+
+// NodeTypePod is the type of an attempt that runs in a pod.
+const NodeTypePod NodeType = "Pod"
+
+type NodePhase string
+
+const (
+	NodePending NodePhase = "Pending"
+	NodeFailed  NodePhase = "Failed"
+	NodeError   NodePhase = "Error"
+)
+
+type NodeStatus struct {
+	Name       string      `json:"name,omitempty"`
+	Type       NodeType    `json:"type,omitempty"`
+	Phase      NodePhase   `json:"phase,omitempty"`
+	Message    string      `json:"message,omitempty"`
+	FinishedAt metav1.Time `json:"finishedAt,omitempty"`
 }
 
 type Conditions []Condition
