@@ -740,7 +740,8 @@ func (s *DepartmentApiService) patchDepartmentNodePoolResources(
 	}
 
 	convertedResources := services.ConvertNodePoolResourcesPatchRequest(patchRequest, departmentNodePoolResources.GpuDeserved)
-	err = services.ValidateNodePoolResourcesPatchRequest(ctx, convertedResources, nodePools)
+	explicitGpuDeserved := patchRequest.Resources != nil && patchRequest.Resources.Gpu != nil && patchRequest.Resources.Gpu.Deserved != nil
+	err = services.ValidateNodePoolResourcesPatchRequest(ctx, convertedResources, nodePools, explicitGpuDeserved)
 	if err != nil {
 		return nil, "", api.NewError(http.StatusBadRequest, fmt.Sprintf("patch department resources validation failed: %s", err.Error()), err)
 	}

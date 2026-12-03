@@ -196,7 +196,8 @@ func prepareAndValidatePatchResourcesForDepartment(
 		for _, patchRequest := range projectPatches.patchRequests {
 			resources := services.ConvertNodePoolResourcesPatchRequest(patchRequest,
 				services.StoredGpuDeserved(projectPatches.dbProject.OrgUnitData.Resources, patchRequest.NodePoolId))
-			err := services.ValidateNodePoolResourcesPatchRequest(ctx, resources, nodePools)
+			explicitGpuDeserved := patchRequest.Resources != nil && patchRequest.Resources.Gpu != nil && patchRequest.Resources.Gpu.Deserved != nil
+			err := services.ValidateNodePoolResourcesPatchRequest(ctx, resources, nodePools, explicitGpuDeserved)
 			if err != nil {
 				failed = append(failed, api.FailedNodePoolResourcesPatchRequest{
 					Payload: patchRequest,

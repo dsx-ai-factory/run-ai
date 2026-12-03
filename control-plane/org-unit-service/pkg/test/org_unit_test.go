@@ -21,6 +21,8 @@ import (
 	"k8s.io/utils/ptr"
 
 	"github.com/dsx-ai-factory/run-ai/control-plane/org-unit-service/generated/pkg/api"
+	"github.com/dsx-ai-factory/run-ai/control-plane/org-unit-service/pkg/database/dao"
+	"github.com/dsx-ai-factory/run-ai/control-plane/org-unit-service/pkg/database/models"
 	"github.com/dsx-ai-factory/run-ai/control-plane/org-unit-service/pkg/services"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -1263,6 +1265,69 @@ var _ = Describe("Org unit tests", Ordered, func() {
 				Expect(depRes.Code).To(Equal(http.StatusBadRequest))
 				Expect(fmt.Sprint(depRes.Body)).To(ContainSubstring("quota is not enabled"))
 			})
+
+			It("allows limit-only batch patch when stored gpu.deserved is -1 and rejects explicit negative gpu.deserved", func() {
+				now := time.Now()
+				defaultDep, err := dao.CreateDepartment(ctx, &models.Department{
+					IntBaseModel: models.IntBaseModel{CreatedAt: now, UpdatedAt: now},
+					TenantId:     TestTenant,
+					ClusterId:    uuid.MustParse(clusterId3),
+					Name:         createDepartmentName(),
+					OrgUnitData: models.OrgUnitData{
+						Resources: []models.Resources{
+							{
+								NodePoolId:         fmt.Sprint(defaultNodePoolId),
+								NodePoolName:       "default",
+								GpuDeserved:        ptr.To(float64(-1)),
+								GpuLimit:           ptr.To(float64(-1)),
+								GpuOverQuotaWeight: ptr.To(float64(-1)),
+							},
+						},
+					},
+				})
+				Expect(err).To(BeNil())
+				depId := fmt.Sprint(defaultDep.ID)
+				limitsCapabilityDepIds = append(limitsCapabilityDepIds, depId)
+
+				// Limit-only patch (gpu.deserved omitted) must succeed even with stored -1
+				limitOnlyResp, err := quotaOffDepartments.BatchPatchDepartmentNodePoolResources(ctx, api.BatchPatchNodePoolResourcesRequest{
+					PatchRequests: []api.NodePoolResourcesPatchRequest{
+						{
+							OrgUnitId:  depId,
+							NodePoolId: fmt.Sprint(defaultNodePoolId),
+							Resources: &api.ResourcesPerNodePoolNullable{
+								Gpu: &api.ResourcesPerNodePoolNullableGpu{Limit: ptr.To(float64(4))},
+							},
+						},
+					},
+				})
+				Expect(err).To(BeNil())
+				Expect(limitOnlyResp.Code).To(Equal(http.StatusOK))
+				limitOnlyBody := limitOnlyResp.Body.(api.BatchPatchDepartmentResourcesResponse)
+				Expect(limitOnlyBody.TotalSuccessful).To(Equal(int32(1)))
+				Expect(limitOnlyBody.TotalFailed).To(Equal(int32(0)))
+
+				// Explicit negative gpu.deserved (-1, -0.5) must be rejected with 400
+				for _, negVal := range []float64{-1, -0.5} {
+					negResp, err := quotaOffDepartments.BatchPatchDepartmentNodePoolResources(ctx, api.BatchPatchNodePoolResourcesRequest{
+						PatchRequests: []api.NodePoolResourcesPatchRequest{
+							{
+								OrgUnitId:  depId,
+								NodePoolId: fmt.Sprint(defaultNodePoolId),
+								Resources: &api.ResourcesPerNodePoolNullable{
+									Gpu: &api.ResourcesPerNodePoolNullableGpu{Deserved: ptr.To(negVal)},
+								},
+							},
+						},
+					})
+					Expect(err).To(BeNil())
+					Expect(negResp.Code).To(Equal(http.StatusInternalServerError))
+					negBody := negResp.Body.(api.BatchPatchDepartmentResourcesResponse)
+					Expect(negBody.TotalFailed).To(Equal(int32(1)))
+					Expect(negBody.Failed[0].Code).To(Equal(int32(http.StatusBadRequest)))
+					Expect(negBody.Failed[0].Message).To(ContainSubstring("quota is not enabled"))
+				}
+			})
 		})
 
 		Context("test quota/ranks capabilities", func() {
@@ -1382,6 +1447,24 @@ var _ = Describe("Org unit tests", Ordered, func() {
 					Expect(err).To(BeNil())
 					Expect(patchProjRes.Code).To(Equal(http.StatusBadRequest))
 					Expect(patchProjRes.Body.(api.Error).Message).To(ContainSubstring("quota is not enabled on nodepool id <2>"))
+
+					batchProjRes, err := projectApiService2.BatchPatchProjectNodePoolResources(ctx, api.BatchPatchNodePoolResourcesRequest{
+						PatchRequests: []api.NodePoolResourcesPatchRequest{
+							{
+								OrgUnitId:  createdProj.Id,
+								NodePoolId: "2",
+								Resources: &api.ResourcesPerNodePoolNullable{
+									Gpu: &api.ResourcesPerNodePoolNullableGpu{Deserved: ptr.To(negVal)},
+								},
+							},
+						},
+					})
+					Expect(err).To(BeNil())
+					Expect(batchProjRes.Code).To(Equal(http.StatusInternalServerError))
+					batchProjBody := batchProjRes.Body.(api.BatchPatchProjectResourcesResponse)
+					Expect(batchProjBody.TotalFailed).To(Equal(int32(1)))
+					Expect(batchProjBody.Failed[0].Code).To(Equal(int32(http.StatusBadRequest)))
+					Expect(batchProjBody.Failed[0].Message).To(ContainSubstring("quota is not enabled on nodepool id <2>"))
 				}
 			})
 
