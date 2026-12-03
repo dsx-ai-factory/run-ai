@@ -9,6 +9,8 @@ import { UserPostResponse } from '../../api/apis/identityManagerApi/generated/ap
 import { authorizationApi } from '../../api';
 import { expect } from 'chai';
 import { StatusCodes } from 'http-status-codes';
+import { AccessRuleDeletionBatchResponse } from '../../api/apis/authorizationApi/generated/model/accessRuleDeletionBatchResponse';
+import { AccessRulesBatchAction } from '../../api/apis/authorizationApi/generated/model/accessRulesBatchAction';
 import { AccessRule } from '../../api/apis/authorizationApi/generated/model/accessRule';
 import { GetAccessRules200Response } from '../../api/apis/authorizationApi/generated/model/getAccessRules200Response';
 import { SubjectType } from '../../api/apis/authorizationApi/generated/model/subjectType';
@@ -34,20 +36,15 @@ export const aiPractitionerRoleName = 'AI practitioner';
 export const projectManagerRoleName = 'Project administrator';
 
 export class AuthorizationUtils {
-    async cleanupAccessRules(rules: AccessRule[]): Promise<void> {
-        await Promise.all(
-            [...rules].map(async (rule) => {
-                try {
-                    await this.deleteAccessRule(rule);
-                    const index = rules.indexOf(rule);
-                    if (index >= 0) {
-                        rules.splice(index, 1);
-                    }
-                } catch (error) {
-                    logger.error(`Failed to delete access rule ${rule.id}`, error);
-                }
-            })
-        );
+    async batchDeleteAccessRules(
+        ids: string[],
+        accessToken = flowRootState.users.system_administrator.accessToken
+    ): Promise<{ response: IncomingMessage; body: AccessRuleDeletionBatchResponse }> {
+        authorizationApi.accessRulesApi.accessToken = accessToken;
+        return authorizationApi.accessRulesApi.accessRulesBatch({
+            ids,
+            action: AccessRulesBatchAction.Delete
+        });
     }
 
     async cleanupRoles(roleIds: number[]): Promise<void> {

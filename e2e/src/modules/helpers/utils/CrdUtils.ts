@@ -55,6 +55,9 @@ export class CrdUtils {
             cpu: this.schedulingResourceValues(orgUnitResources.cpu),
             memory: this.schedulingResourceValues(orgUnitResources.memory)
         };
+        if (!capabilities.adjustableWeights) {
+            resources.gpu.overQuotaWeight = Math.max(resources.gpu.overQuotaWeight, 0);
+        }
         const { memory } = resources;
         const memoryUnits = orgUnitResources.memory?.units ?? Units.Mb;
         if (!capabilities.adjustableWeights && memory.deserved >= 0) {

@@ -502,9 +502,10 @@ export function validateSchedulingResources(
 export async function validateSchedulingResourcesForUnit(
     unit: SchedulingOrgUnit,
     pool: SchedulingPool,
-    expectedResources: Partial<ResourcesNullable>
+    expectedResources: Partial<ResourcesNullable>,
+    timeout = 60
 ): Promise<SchedulingSnapshot> {
-    const snapshot = await waitUtils.waitForSchedulingSnapshot(unit, pool, undefined, (snapshot): boolean =>
+    const snapshot = await waitUtils.waitForSchedulingSnapshot(unit, pool, timeout, (snapshot): boolean =>
         orgUnitUtils.matchesSchedulingResources(snapshot, expectedResources)
     );
     validateSchedulingResources(snapshot, expectedResources);
@@ -514,11 +515,12 @@ export async function validateSchedulingResourcesForUnit(
 export async function validateSchedulingResourcesForUnits(
     units: SchedulingOrgUnit[],
     pools: SchedulingPool[],
-    expectedResources: Partial<ResourcesNullable>
+    expectedResources: Partial<ResourcesNullable>,
+    timeout = 60
 ): Promise<SchedulingSnapshot[]> {
     return await Promise.all(
         units.flatMap((unit) =>
-            pools.map((pool) => validateSchedulingResourcesForUnit(unit, pool, expectedResources))
+            pools.map((pool) => validateSchedulingResourcesForUnit(unit, pool, expectedResources, timeout))
         )
     );
 }
