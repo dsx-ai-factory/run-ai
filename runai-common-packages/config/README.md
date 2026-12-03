@@ -336,7 +336,7 @@ config.OnConfigChange(func(){
 
 The `buildflags` subpackage holds values that are fixed when the binary is compiled, so, unlike everything above, no environment variable or config file can change them at runtime.
 
-- `buildflags.UseMocks()` reports whether the binary was built to swap its authorization client (and other service clients) for permissive mocks. It is `false` unless the build passes the flag, and any value that is not a valid `true` counts as `false`.
+- `buildflags.UseMocks()` reports whether the binary was built with mocks enabled, so a service can swap its real clients for permissive mocks in integration tests. It is `false` unless the build passes the flag, and any value that is not a valid `true` counts as `false`.
 
 Set it from a service Makefile with `-ldflags`:
 

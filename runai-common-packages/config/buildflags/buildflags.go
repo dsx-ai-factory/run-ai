@@ -15,8 +15,8 @@ import "strconv"
 // Release builds leave it at "false".
 var useMocks = "false"
 
-// UseMocks reports whether this binary was built to replace the authorization
-// client (and the other service clients) with permissive mocks.
+// UseMocks reports whether this binary was built with mocks enabled, so a service
+// can replace its real clients with permissive mocks.
 // Integration-test builds only. Any value that is not a valid true boolean counts as false.
 func UseMocks() bool {
 	v, err := strconv.ParseBool(useMocks)
