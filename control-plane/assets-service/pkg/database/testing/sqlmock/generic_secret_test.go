@@ -30,6 +30,8 @@ const (
 	gsInsert     = `INSERT INTO assets_generic_secret (asset_id,existing_secret_name,key_value_pairs,key_id) VALUES (?,?,?,?)`
 	gsCountSecV  = `SELECT count(*) FROM assets_secret_volume WHERE assets_secret_volume.credential_asset_id = ?`
 	gsHardDelRow = `DELETE FROM assets_generic_secret WHERE assets_generic_secret.asset_id = ?`
+	gsSpecFirst  = `SELECT assets_generic_secret.existing_secret_name,assets_generic_secret.key_value_pairs,assets_generic_secret.key_id FROM assets_generic_secret WHERE assets_generic_secret.asset_id = ? ORDER BY assets_generic_secret.asset_id LIMIT ?`
+	gsSpecSave   = `UPDATE assets_generic_secret SET existing_secret_name=?,key_value_pairs=?,key_id=? WHERE assets_generic_secret.asset_id = ?`
 )
 
 func gsRow() []dbmodel.GenericSecretFullRecord { return []dbmodel.GenericSecretFullRecord{{}} }
@@ -95,9 +97,43 @@ func TestUpdateGenericSecret(t *testing.T) {
 	expectUpdateAssetMeta(m)
 	m.ExpectTransaction().Commit()
 	m.ExpectQuery(gsGet, dbtesting.AnyArg(), "genericSecret", dbtesting.AnyArg(), dbtesting.AnyArg(), dbtesting.AnyArg()).Returns(gsRow())
-	got, apiErr := dao.UpdateGenericSecret(auth.MockAuthInfo(), "g-1", api.GenericSecretUpdateRequest{Meta: api.CredentialUpdateRequest{Description: strptr("d")}}, 1)
+	got, apiErr := dao.UpdateGenericSecret(auth.MockAuthInfo(), "g-1", api.GenericSecretUpdateRequest{Meta: api.CredentialUpdateRequest{Description: strptr("d")}}, nil, -1)
 	require.Nil(t, apiErr)
 	require.NotNil(t, got)
+}
+
+func TestUpdateGenericSecret_ReplacesKeyValuePairs(t *testing.T) {
+	m := setupDaoMock(t)
+	m.ExpectTransaction().Begin()
+	expectUpdateAssetMeta(m)
+	m.ExpectQuery(gsSpecFirst, "g-1", dbtesting.AnyArg()).Returns([]dbmodel.GenericSecretUpdate{{}})
+	m.ExpectExec(gsSpecSave, nil, `[{"key":"encrypted-key","value":"encrypted-value"}]`, int32(2), "g-1").Returns(1)
+	m.ExpectTransaction().Commit()
+	m.ExpectQuery(gsGet, "g-1", "genericSecret", dbtesting.AnyArg(), dbtesting.AnyArg(), dbtesting.AnyArg()).Returns(gsRow())
+
+	keyValuePairs := &[]api.KeyValuePair{{Key: strptr("encrypted-key"), Value: strptr("encrypted-value")}}
+	got, apiErr := dao.UpdateGenericSecret(auth.MockAuthInfo(), "g-1", api.GenericSecretUpdateRequest{}, keyValuePairs, 2)
+
+	require.Nil(t, apiErr)
+	require.NotNil(t, got)
+}
+
+func TestUpdateGenericSecret_RejectsValueOfExistingSecret(t *testing.T) {
+	m := setupDaoMock(t)
+	m.ExpectTransaction().Begin()
+	expectUpdateAssetMeta(m)
+	m.ExpectQuery(gsSpecFirst, "g-1", dbtesting.AnyArg()).Returns([]dbmodel.GenericSecretUpdate{{
+		GenericSecretSpec: api.GenericSecretSpec{ExistingSecretName: strptr("my-cluster-secret")},
+	}})
+	m.ExpectTransaction().Rollback()
+
+	keyValuePairs := &[]api.KeyValuePair{{Key: strptr("encrypted-key"), Value: strptr("encrypted-value")}}
+	got, apiErr := dao.UpdateGenericSecret(auth.MockAuthInfo(), "g-1", api.GenericSecretUpdateRequest{}, keyValuePairs, 2)
+
+	require.Nil(t, got)
+	require.NotNil(t, apiErr)
+	require.Equal(t, int32(400), apiErr.Code)
+	require.Contains(t, apiErr.Message, "existing secret")
 }
 
 func TestDeleteGenericSecret_Soft(t *testing.T) {

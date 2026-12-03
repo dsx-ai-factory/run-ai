@@ -169,12 +169,18 @@ func ListGenericSecrets(ctx context.Context, queryParams *query_types.QueryParam
 	return &response, nil
 }
 
-func UpdateGenericSecret(ctx context.Context, id string, request api.GenericSecretUpdateRequest, keyId int32) (*api.GenericSecret, *api.Error) {
+// UpdateGenericSecret applies the updatable metadata of request to the generic secret id and,
+// when keyValuePairs is not nil, stores keyValuePairs (already encrypted with the tenant key
+// keyId) in place of the current key-value pairs. The asset keeps its id, so the environments and
+// assets that reference it keep working, and the metadata update bumps the update count, so the
+// next cluster sync rewrites the Kubernetes Secret with the new value. When keyValuePairs is nil
+// only the metadata changes and keyId is ignored.
+func UpdateGenericSecret(ctx context.Context, id string, request api.GenericSecretUpdateRequest, keyValuePairs *[]api.KeyValuePair, keyId int32) (*api.GenericSecret, *api.Error) {
 	tx := runaidb.DB().WithContext(ctx).Begin()
 	committed := false
 	defer orm.FinalizeTransaction(tx, &committed)
 
-	_, rowsAffected, apiErr, dbErr := updateCredentialAssetMeta(ctx, tx, id, request.Meta)
+	assetMeta, rowsAffected, apiErr, dbErr := updateCredentialAssetMeta(ctx, tx, id, request.Meta)
 	if apiErr != nil {
 		return nil, apiErr
 	}
@@ -182,59 +188,50 @@ func UpdateGenericSecret(ctx context.Context, id string, request api.GenericSecr
 		return nil, database.Error(database.UPDATE, api.ASSETKIND_GENERIC_SECRET).WithDetailsFromDbResult(rowsAffected, dbErr)
 	}
 
-	//
-	//   for credentials, it is possible that spec is nil, and in this case it will only rename without changing the spec
-	//
-	if true /* RUN-20970: At this point we are not supporting spec update -> request.Spec == nil */ {
-		if err := tx.Commit(); err != nil {
-			return nil, database.Error(database.COMMIT_UPDATES, api.ASSETKIND_GENERIC_SECRET).WithDetails(err)
+	// the value is optional: without it only the metadata changes
+	if keyValuePairs != nil {
+		if err := replaceGenericSecretValue(tx, id, keyValuePairs, keyId); err != nil {
+			return nil, err
 		}
-		committed = true
-
-		// no need to notify asset modified because spec remained unchanged
-
-		return GetGenericSecretById(ctx, id, CredentialsOptions{})
 	}
 
-	/* At this point we are not supporting spec update
-	   recId := dbmodel.GenericSecretRecord{AssetId: id}
-	   genericSecretUpdate := dbmodel.GenericSecretUpdate{}
+	if err := tx.Commit(); err != nil {
+		return nil, database.Error(database.COMMIT_UPDATES, api.ASSETKIND_GENERIC_SECRET).WithDetails(err)
+	}
+	committed = true
 
-	   result = tx.Model(recId).Where(recId).First(&genericSecretUpdate)
-	   if result.Error != nil || result.RowsAffected == 0 {
-	   	return nil, database.Error(database.UPDATE, api.ASSETKIND_GENERIC_SECRET).WithDetailsFromDb(result)
-	   }
+	if keyValuePairs != nil {
+		NotifyAssetModified(ctx, id, assetMeta.Kind, ScopeInfoOfDbMeta(assetMeta))
+	}
 
-	   genericSecretUpdate.GenericSecretSpec = api.GenericSecretSpec{
-	   	KeyValuePairs: request.Spec.KeyValuePairs,
-	   	KeyId:         keyId,
-	   }
+	return GetGenericSecretById(ctx, id, CredentialsOptions{})
+}
 
-	   result = tx.Where(recId).Save(&genericSecretUpdate)
-	   if result.Error != nil {
-	   	return nil, database.Error(database.UPDATE, api.ASSETKIND_GENERIC_SECRET).WithDetailsFromDb(result)
-	   }
+// replaceGenericSecretValue stores keyValuePairs, encrypted with the tenant key keyId, in place of
+// the key-value pairs of the generic secret id, inside the transaction tx. A generic secret created
+// from an existing cluster secret holds no value in the control plane, so it is rejected with a
+// validation error.
+func replaceGenericSecretValue(tx orm.DB, id string, keyValuePairs *[]api.KeyValuePair, keyId int32) *api.Error {
+	recId := dbmodel.GenericSecretRecord{AssetId: id}
+	genericSecretUpdate := dbmodel.GenericSecretUpdate{}
 
-	   result = tx.Commit()
-	   if result.Error != nil {
-	   	return nil, database.Error(database.COMMIT_UPDATES, api.ASSETKIND_GENERIC_SECRET).WithDetailsFromDb(result)
-	   }
+	if err := tx.Model(recId).Where(recId).First(&genericSecretUpdate); err != nil {
+		return database.Error(database.UPDATE, api.ASSETKIND_GENERIC_SECRET).WithDetails(err)
+	}
 
-	   committed = true
+	if convutils.IsStringHasValue(genericSecretUpdate.ExistingSecretName) {
+		return api.NewValidationError("the value of a generic secret created from an existing secret cannot be replaced")
+	}
 
-	   if genericSecretUpdate.GenericSecretSpec.KeyValuePairs != nil {
-	   	for i := range *genericSecretUpdate.GenericSecretSpec.KeyValuePairs {
-	   		(*genericSecretUpdate.GenericSecretSpec.KeyValuePairs)[i].Key = convutils.Ref(encryption.SecretMask)
-	   		(*genericSecretUpdate.GenericSecretSpec.KeyValuePairs)[i].Value = convutils.Ref(encryption.SecretMask)
-	   	}
-	   }
+	genericSecretUpdate.KeyValuePairs = keyValuePairs
+	genericSecretUpdate.KeyId = keyId
 
-	   return &api.GenericSecret{
-	   	Meta: assetMeta.ToApiAssetMeta(),
-	   	Spec: genericSecretUpdate.GenericSecretSpec,
-	   }, nil
-	*/
-	return nil, nil
+	saveRows, saveErr := tx.Where(recId).Save(&genericSecretUpdate)
+	if saveErr != nil || saveRows == 0 {
+		return database.Error(database.UPDATE, api.ASSETKIND_GENERIC_SECRET).WithDetailsFromDbResult(saveRows, saveErr)
+	}
+
+	return nil
 }
 
 func DeleteGenericSecret(ctx context.Context, assetMeta *api.AssetMeta, deletionType DeletionType) *api.Error {

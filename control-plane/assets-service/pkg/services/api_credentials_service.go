@@ -865,25 +865,8 @@ func (s *CredentialsApiService) CreateGenericSecret(ctx context.Context, request
 			return NewErrorResponse(keysErr), nil
 		}
 
-		var encryptErr *api.Error
-
-		for i := range *request.Spec.KeyValuePairs {
-			(*request.Spec.KeyValuePairs)[i].Key, encryptErr = encryption.EncryptOAEPChunks(ctx, tenantKeys, (*request.Spec.KeyValuePairs)[i].Key, string(assetKind))
-
-			if encryptErr != nil {
-				return NewErrorResponse(encryptErr), nil
-			}
-
-			(*request.Spec.KeyValuePairs)[i].Value, encryptErr = encryption.EncryptOAEPChunks(
-				ctx,
-				tenantKeys,
-				(*request.Spec.KeyValuePairs)[i].Value,
-				string(assetKind),
-			)
-
-			if encryptErr != nil {
-				return NewErrorResponse(encryptErr), nil
-			}
+		if encryptErr := encryptKeyValuePairs(ctx, tenantKeys, *request.Spec.KeyValuePairs, string(assetKind)); encryptErr != nil {
+			return NewErrorResponse(encryptErr), nil
 		}
 
 		activeKeyId = tenantKeys.ActiveKeyId
@@ -1055,6 +1038,19 @@ func (s *CredentialsApiService) ListGenericSecret(
 
 // UpdateGenericSecret - Update a generic-secret.
 func (s *CredentialsApiService) UpdateGenericSecret(ctx context.Context, assetId string, request api.GenericSecretUpdateRequest) (api.ImplResponse, error) {
+	// The schema of GenericSecretUpdateRequest now accepts an optional spec with the new value.
+	// Once the server code is regenerated from it, request.Spec.KeyValuePairs is passed here.
+	return s.updateGenericSecret(ctx, assetId, request, nil)
+}
+
+// updateGenericSecret updates the description of the generic secret assetId and, when
+// keyValuePairs is not nil, validates and encrypts keyValuePairs and stores them in place of the
+// current value. The asset keeps its id, so the environments that use it are not edited, and the
+// cluster sync propagates the new value. A nil keyValuePairs keeps the stored value, which is the
+// meta only update.
+func (s *CredentialsApiService) updateGenericSecret(ctx context.Context, assetId string, request api.GenericSecretUpdateRequest,
+	keyValuePairs *[]api.KeyValuePair,
+) (api.ImplResponse, error) {
 	assetKind := api.ASSETKIND_GENERIC_SECRET
 	audit.AuditFromCtx(ctx).WithEntityType(string(assetKind)).WithEntityId(assetId)
 
@@ -1071,41 +1067,25 @@ func (s *CredentialsApiService) UpdateGenericSecret(ctx context.Context, assetId
 
 	var activeKeyId int32 = -1
 
-	/* At this point we are not supporting update request
-	   if request.Spec != nil {
-	   	validationError := ValidateGenericSecretRequest((*api.GenericSecretCreationSpec)(request.Spec))
-	   	if validationError != nil {
-	   		return NewErrorResponse(validationError), nil
-	   	}
+	if keyValuePairs != nil {
+		validationError := ValidateGenericSecretRequest(&api.GenericSecretCreationSpec{KeyValuePairs: keyValuePairs})
+		if validationError != nil {
+			return NewErrorResponse(validationError), nil
+		}
 
-	   	if request.Spec.KeyValuePairs != nil {
-	   		tenantKeys, keysErr := encryption.GetTenantEncryptionKeys(ctx)
-	   		if keysErr != nil {
-	   			return NewErrorResponse(keysErr), nil
-	   		}
+		tenantKeys, keysErr := encryption.GetTenantEncryptionKeys(ctx)
+		if keysErr != nil {
+			return NewErrorResponse(keysErr), nil
+		}
 
-	   		var encryptErr *api.Error
+		if encryptErr := encryptKeyValuePairs(ctx, tenantKeys, *keyValuePairs, string(assetKind)); encryptErr != nil {
+			return NewErrorResponse(encryptErr), nil
+		}
 
-	   		for i := range *request.Spec.KeyValuePairs {
-	   			(*request.Spec.KeyValuePairs)[i].Key, encryptErr = encryption.Encrypt(ctx, tenantKeys, (*request.Spec.KeyValuePairs)[i].Key, string(assetKind))
+		activeKeyId = tenantKeys.ActiveKeyId
+	}
 
-	   			if encryptErr != nil {
-	   				return NewErrorResponse(encryptErr), nil
-	   			}
-
-	   			(*request.Spec.KeyValuePairs)[i].Value, encryptErr = encryption.Encrypt(ctx, tenantKeys, (*request.Spec.KeyValuePairs)[i].Value, string(assetKind))
-
-	   			if encryptErr != nil {
-	   				return NewErrorResponse(encryptErr), nil
-	   			}
-	   		}
-
-	   		activeKeyId = tenantKeys.ActiveKeyId
-	   	}
-	   }
-	*/
-
-	result, actionError := dao.UpdateGenericSecret(ctx, assetId, request, activeKeyId)
+	result, actionError := dao.UpdateGenericSecret(ctx, assetId, request, keyValuePairs, activeKeyId)
 	if actionError != nil {
 		return NewErrorResponse(actionError), nil
 	}
@@ -1906,6 +1886,25 @@ func ValidateGenericSecretRequest(spec *api.GenericSecretCreationSpec) *api.Erro
 		err := validateKeyValuePairs(spec.KeyValuePairs)
 		if err != nil {
 			return err
+		}
+	}
+
+	return nil
+}
+
+// encryptKeyValuePairs encrypts, in place, the key and the value of every pair in keyValuePairs
+// with the active key of tenantKeys, which is how generic secret values are stored and how the
+// cluster sync expects to decrypt them.
+func encryptKeyValuePairs(ctx context.Context, tenantKeys *encryption.TenantEncryptionKeys, keyValuePairs []api.KeyValuePair, label string) *api.Error {
+	for i := range keyValuePairs {
+		pair := &keyValuePairs[i]
+
+		var encryptErr *api.Error
+		if pair.Key, encryptErr = encryption.EncryptOAEPChunks(ctx, tenantKeys, pair.Key, label); encryptErr != nil {
+			return encryptErr
+		}
+		if pair.Value, encryptErr = encryption.EncryptOAEPChunks(ctx, tenantKeys, pair.Value, label); encryptErr != nil {
+			return encryptErr
 		}
 	}
 
