@@ -94,7 +94,7 @@ for (const viewport of gpuParityViewports) {
                         expect(input.y - title.y - title.height).toBeCloseTo(7, 0);
                         expect(input.height).toBe(31);
                     }
-                    const segment = form.locator('[aid=segment-size-input]').getByRole('spinbutton');
+                    const segment = form.locator('input[aid=segment-size-input]');
                     await segment.fill('2');
                     await segment.blur();
                     await expect(segment).toHaveValue('2');
