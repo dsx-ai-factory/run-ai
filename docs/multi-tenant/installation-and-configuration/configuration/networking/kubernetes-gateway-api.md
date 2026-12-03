@@ -212,7 +212,7 @@ spec:
 
 ## Enable WebSocket Support
 
-The NVIDIA Run:ai UI uses WebSocket connections, for example to stream workload logs and to open a terminal to a workload. Some Gateway controllers do not allow WebSocket upgrades by default. Make sure that your Gateway controller allows WebSocket upgrades on the Gateway, whether you use host-based or path-based routing.
+NVIDIA Run:ai uses WebSocket connections, for example to stream workload logs, to open a terminal to a workload, and for Jupyter notebooks (kernels and terminals). Some Gateway controllers do not allow WebSocket upgrades by default. Make sure that your Gateway controller allows WebSocket upgrades on the Gateway, whether you use host-based or path-based routing.
 
 When using **KGateway**, create a `ListenerPolicy` that enables WebSocket upgrades on all listeners of the Gateway:
 
