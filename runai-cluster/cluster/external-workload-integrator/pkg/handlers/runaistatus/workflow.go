@@ -17,7 +17,7 @@ import (
 
 // ComputeWorkflowStatus derives the Run:ai (phase, phaseMessage) of a Run:ai workflow from its Workflow, its pods and
 // its WorkloadRunner. Argo's phase alone doesn't fit: Argo's Workflow is Running from its start, so a workflow whose
-// pods wait for resources would show Running, a Workflow that Argo holds back as Pending has no phase that the
+// first pods wait for resources would show Running, a Workflow that Argo holds back as Pending has no phase that the
 // WorkloadRunner maps, and a canceled Workflow ends as Failed. As in ComputeStatus, the workflow's end states come
 // first, then the WorkloadRunner's failures, then the pods, and the first rule that matches wins.
 func ComputeWorkflowStatus(wf *workflow.Workflow, pods []corev1.Pod,
@@ -63,23 +63,20 @@ func ComputeWorkflowStatus(wf *workflow.Workflow, pods []corev1.Pod,
 	return workflowRunningStatus(wf, pods)
 }
 
-// workflowRunningStatus derives the phase of a Workflow that Argo runs. Only the pod of a task counts as running, so
-// that the pod of a resource task, which creates a group's PodGroup, won't make the workflow Running, while any pod
-// counts as starting or waiting, so that a resource task's pod that waits isn't hidden.
+// workflowRunningStatus derives the phase of a Workflow that Argo runs. Once a task has started, the workflow is
+// Running until it ends, even while its next tasks start or wait, so that its phase and the time in it won't change on
+// every task. Before that, its first pods decide. Only the pod of a task counts as running, so that the pod of a
+// resource task, which creates a group's PodGroup, won't make the workflow Running, while any pod counts as starting
+// or waiting, so that a resource task's pod that waits isn't hidden.
 func workflowRunningStatus(wf *workflow.Workflow, pods []corev1.Pod) (v1alpha1.ExternalWorkloadPhase, string) {
 	switch {
-	// even if other tasks wait, for example in a parallel line
-	case anyTaskPodReady(pods):
+	// a task's pod can be ready a moment before Argo moves the task past Pending
+	case anyTaskStarted(wf) || anyTaskPodReady(pods):
 		return v1alpha1.ExWRunningPhase, ""
-	case anyPodStarting(pods):
+	case anyPodInitializing(pods):
 		return v1alpha1.ExWInitializingPhase, statuscontract.MsgInitializingSinglePod
 	case anyPodUnschedulable(pods):
 		return v1alpha1.ExWPendingPhase, ""
-	// Nothing runs, starts or waits, as between groups, during a retry's backoff, while a task's pod ends or before the
-	// scheduler tries a new pod. Before the first task starts, the workflow stays Creating, so that it won't show
-	// Running and then go back to Pending when its first group waits.
-	case anyTaskStarted(wf):
-		return v1alpha1.ExWRunningPhase, ""
 	default:
 		return v1alpha1.ExWCreatingPhase, ""
 	}
@@ -124,29 +121,8 @@ func anyTaskPodReady(pods []corev1.Pod) bool {
 	return false
 }
 
-// anyPodStarting reports whether a pod is starting its containers. The calculator counts a pod whose containers
-// ended as initializing until the pod itself ends, which takes a few seconds, for example while Argo's wait container
-// saves the task's outputs, so such a pod is ending rather than starting.
-func anyPodStarting(pods []corev1.Pod) bool {
-	for i := range pods {
-		if podPhaseCalc.Calculate(&pods[i]).GetPhase() == podphase.RunaiPhaseInitializing && !anyContainerEnded(&pods[i]) {
-			return true
-		}
-	}
-	return false
-}
-
-func anyContainerEnded(pod *corev1.Pod) bool {
-	for _, status := range pod.Status.ContainerStatuses {
-		if status.State.Terminated != nil {
-			return true
-		}
-	}
-	return false
-}
-
 // anyPodUnschedulable reports whether the scheduler failed to place a pod. A pod that the scheduler hasn't tried yet,
-// as at the start of every group, has no PodScheduled condition, so it doesn't count as waiting.
+// right after Argo creates it, has no PodScheduled condition, so it doesn't count as waiting.
 func anyPodUnschedulable(pods []corev1.Pod) bool {
 	for i := range pods {
 		for _, condition := range pods[i].Status.Conditions {

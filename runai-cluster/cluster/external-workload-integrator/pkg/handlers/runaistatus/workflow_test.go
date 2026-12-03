@@ -60,16 +60,6 @@ func unschedulablePod() corev1.Pod {
 	}}
 }
 
-// endingPod's containers ended, while the pod itself is still Running.
-func endingPod() corev1.Pod {
-	pod := runningNotReadyPod()
-	pod.Status.ContainerStatuses = []corev1.ContainerStatus{
-		{Name: "main", State: corev1.ContainerState{Terminated: &corev1.ContainerStateTerminated{}}},
-		{Name: "wait", State: corev1.ContainerState{Running: &corev1.ContainerStateRunning{}}},
-	}
-	return pod
-}
-
 var (
 	noTaskStarted = workflow.Nodes{
 		"dag": {Type: "DAG", Phase: "Running"},
@@ -153,12 +143,15 @@ var _ = Describe("ComputeWorkflowStatus", func() {
 		Entry("a scheduled pod that hasn't started -> Initializing",
 			workflowWith(workflow.WorkflowRunning, "", nil), []corev1.Pod{pendingPod(), scheduledPendingPod()}, nil,
 			v1alpha1.ExWInitializingPhase, statuscontract.MsgInitializingSinglePod),
-		Entry("a task pod whose containers ended, before the pod ends -> Running",
-			workflowWith(workflow.WorkflowRunning, "", taskStarted), []corev1.Pod{taskPod(endingPod())}, nil,
-			v1alpha1.ExWRunningPhase, ""),
 		Entry("a pod that the scheduler couldn't place -> Pending",
-			workflowWith(workflow.WorkflowRunning, "", taskStarted), []corev1.Pod{taskPod(unschedulablePod())}, nil,
+			workflowWith(workflow.WorkflowRunning, "", noTaskStarted), []corev1.Pod{taskPod(unschedulablePod())}, nil,
 			v1alpha1.ExWPendingPhase, ""),
+		Entry("a pod that starts after a task started -> Running",
+			workflowWith(workflow.WorkflowRunning, "", taskStarted), []corev1.Pod{taskPod(scheduledPendingPod())}, nil,
+			v1alpha1.ExWRunningPhase, ""),
+		Entry("a pod that the scheduler couldn't place after a task started -> Running",
+			workflowWith(workflow.WorkflowRunning, "", taskStarted), []corev1.Pod{taskPod(unschedulablePod())}, nil,
+			v1alpha1.ExWRunningPhase, ""),
 		Entry("a pod that the scheduler hasn't tried, before any task started -> Creating",
 			workflowWith(workflow.WorkflowRunning, "", noTaskStarted), []corev1.Pod{taskPod(pendingPod())}, nil,
 			v1alpha1.ExWCreatingPhase, ""),
