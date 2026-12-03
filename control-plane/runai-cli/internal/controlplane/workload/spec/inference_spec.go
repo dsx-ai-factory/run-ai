@@ -207,6 +207,9 @@ func (gs *GeneralSpec) setDistributedInferenceFields(
 	}
 	if distributed.Workers.IsSet() {
 		spec.Workers.Set(distributed.Workers.Get())
+	} else if gs.GetTemplateName() != "" {
+		// The API model defaults workers to zero. Let the template supply its count.
+		spec.UnsetWorkers()
 	}
 	if distributed.StartupPolicy.IsSet() {
 		spec.StartupPolicy = distributed.StartupPolicy
@@ -254,6 +257,11 @@ func (gs *GeneralSpec) setWorkerSpec(
 	nodesService *nodes.BackendNodeService,
 ) error {
 	if !shouldCreateWorkerSpec(distributed, &gs.flags) {
+		if !distributed.Workers.IsSet() && !distributed.WorkerAsLeader && gs.GetTemplateName() != "" {
+			// The template owns the worker count and role settings. An empty
+			// worker opts out of cloning the leader without overwriting either.
+			spec.SetWorker(openapi.DistributedInferenceLeaderWorkerSpec{})
+		}
 		return nil
 	}
 

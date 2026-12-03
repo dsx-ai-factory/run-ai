@@ -52,6 +52,9 @@ data:
   {{- $helmRegistryPasswordPlaceholder := $helmRegistryConfig.helmRegistryPasswordPlaceholder | default "" }}
   {{- $isNgcHelmRegistry := or (eq $helmRegistryUrl "https://helm.ngc.nvidia.com") (hasPrefix "https://helm.ngc.nvidia.com/" $helmRegistryUrl) }}
   CLUSTER_INSTALLATION_HELM_REGISTRY_URL: {{ $helmRegistryUrl | quote }}
+  {{- if $helmRegistryConfig.helmRegistryUrlPublic }}
+  CLUSTER_INSTALLATION_HELM_REGISTRY_URL_PUBLIC: {{ $helmRegistryConfig.helmRegistryUrlPublic | quote }}
+  {{- end }}
   {{- if $helmRegistryUsername }}
   CLUSTER_INSTALLATION_HELM_REGISTRY_USERNAME: {{ $helmRegistryUsername | quote }}
   CLUSTER_INSTALLATION_HELM_REGISTRY_PASSWORD_PLACEHOLDER: {{ required "helmRegistryPasswordPlaceholder is required when helmRegistryUsername is set" $helmRegistryPasswordPlaceholder | quote }}
@@ -62,6 +65,7 @@ data:
   {{- fail "helmRegistryUsername is required when configuring authentication for a non-NGC repository" }}
   {{- end }}
   CLUSTER_INSTALLATION_FIPS_MODE: {{ $top.Values.global.fipsMode | default "off" | quote }}
+  CLUSTER_INSTALLATION_CUSTOM_CA_ENABLED: {{ ($top.Values.global.customCA).enabled | default false | quote }}
   CLUSTER_INSTALLATION_MIN_VERSION: {{ $top.Values.clusterService.config.clusterInstallation.supportedVersionRange.min | quote }}
   CLUSTER_INSTALLATION_MAX_VERSION: {{ $top.Values.clusterService.config.clusterInstallation.supportedVersionRange.max | default $top.Chart.AppVersion | quote }}
   {{- if $top.Values.clusterService.config.clusterInstallation.supportedVersionRange.exclude }}

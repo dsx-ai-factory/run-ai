@@ -1,0 +1,6 @@
+groups:
+- name: prepare
+  tasks:
+  - image: busybox:1.37
+    command: echo
+    args: "{{workflow.name}}"

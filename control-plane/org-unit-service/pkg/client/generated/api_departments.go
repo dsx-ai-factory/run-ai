@@ -3095,6 +3095,7 @@ type ApiSumDepartmentNodePoolResourcesRequest struct {
 	ApiService DepartmentsAPI
 	nodepoolId *string
 	filterBy   *[]string
+	groupBy    *string
 }
 
 // The unique id identifying the Node Pool.
@@ -3106,6 +3107,12 @@ func (r ApiSumDepartmentNodePoolResourcesRequest) NodepoolId(nodepoolId string) 
 // Filter results by a parameter. Use the format field-name operator value. Operators are &#x3D;&#x3D; Equals, !&#x3D; Not equals, &lt;&#x3D; Less than or equal, &gt;&#x3D; Greater than or equal, &#x3D;@ contains, !@ Does not contains, &#x3D;^ Starts with and &#x3D;$ Ends with. Dates are in ISO 8601 timestamp format and available for operators &#x3D;&#x3D;, !&#x3D;, &lt;&#x3D; and &gt;&#x3D;.
 func (r ApiSumDepartmentNodePoolResourcesRequest) FilterBy(filterBy []string) ApiSumDepartmentNodePoolResourcesRequest {
 	r.filterBy = &filterBy
+	return r
+}
+
+// Also return the sums for each rank, in &#x60;ranks&#x60;.
+func (r ApiSumDepartmentNodePoolResourcesRequest) GroupBy(groupBy string) ApiSumDepartmentNodePoolResourcesRequest {
+	r.groupBy = &groupBy
 	return r
 }
 
@@ -3157,6 +3164,9 @@ func (a *DepartmentsAPIService) SumDepartmentNodePoolResourcesExecute(r ApiSumDe
 	parameterAddToHeaderOrQuery(localVarQueryParams, "nodepoolId", r.nodepoolId, "form", "")
 	if r.filterBy != nil {
 		parameterAddToHeaderOrQuery(localVarQueryParams, "filterBy", r.filterBy, "form", "csv")
+	}
+	if r.groupBy != nil {
+		parameterAddToHeaderOrQuery(localVarQueryParams, "groupBy", r.groupBy, "form", "")
 	}
 	// to determine the Content-Type header
 	localVarHTTPContentTypes := []string{}

@@ -466,3 +466,63 @@ var _ = Describe("Installer service account role", func() {
 		}
 	})
 })
+
+var _ = Describe("Installer service account reduced on upgrade", func() {
+	findInstaller := func() models.Role {
+		roles, err := DbGetRoles(context.Background(), "", 100, 0, "", "", nil, "", true)
+		Expect(err).To(BeNil())
+		for _, role := range *roles {
+			if role.Name == static_roles.InstallerServiceAccount.Name {
+				return role
+			}
+		}
+		Fail("Installer service account role not found")
+		return models.Role{}
+	}
+
+	It("updates the role in place and drops the permissions removed from its definition", func() {
+		realRoles := RolesMigrated
+		DeferCleanup(func() { RolesMigrated = realRoles })
+
+		// Pre-upgrade state: the role also held cluster edit, cluster-config edit and minimal users read.
+		oldRoles := make([]models.Role, 0, len(realRoles))
+		for _, role := range realRoles {
+			if role.Name == static_roles.InstallerServiceAccount.Name {
+				role.PermissionSets = &[]models.PermissionSet{
+					{Name: static_permission_sets.ClusterConfigEdit.Name},
+					{Name: static_permission_sets.ClusterEdit.Name},
+					{Name: static_permission_sets.UsersMinimalRead.Name},
+				}
+			}
+			oldRoles = append(oldRoles, role)
+		}
+		RolesMigrated = oldRoles
+		InitStaticRoles()
+
+		before := findInstaller()
+		Expect(before.PermissionSets).NotTo(BeNil())
+		Expect(*before.PermissionSets).To(HaveLen(3))
+
+		// Upgrade: restore the real definition and initialize again.
+		RolesMigrated = realRoles
+		InitStaticRoles()
+
+		after := findInstaller()
+		Expect(after.ID).To(Equal(before.ID), "role must be updated in place")
+		Expect(after.PermissionSets).NotTo(BeNil())
+		Expect(*after.PermissionSets).To(HaveLen(1))
+		Expect((*after.PermissionSets)[0].Name).To(Equal(static_permission_sets.ClusterConfigRead.Name))
+
+		granted := map[api.ResourceType]models.RolePermission{}
+		for _, rp := range (*after.PermissionSets)[0].Permissions {
+			granted[rp.ResourceType] = rp
+		}
+		Expect(granted).To(HaveLen(1))
+		clusterConfig, ok := granted[api.RESOURCETYPE_CLUSTER_CONFIG]
+		Expect(ok).To(BeTrue(), "cluster-config must remain")
+		Expect(clusterConfig.Read).To(BeTrue())
+		Expect(clusterConfig.Create).To(BeFalse())
+		Expect(clusterConfig.Update).To(BeFalse())
+		Expect(clusterConfig.Delete).To(BeFalse())
+	})
+})

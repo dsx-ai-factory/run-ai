@@ -30,8 +30,10 @@ import (
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/schema"
+	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
+	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
 )
 
 var _ = Describe("WorkloadsV2Handler", func() {
@@ -852,6 +854,162 @@ var _ = Describe("WorkloadsV2Handler", func() {
 			Expect(perWorkloadErrors[0]).To(MatchError(ContainSubstring(`Job.batch "already-absent" not found`)))
 		})
 
+		It("should delete an object that has the same workload id", func() {
+			u.SetName("workload-to-delete")
+			u.SetAnnotations(map[string]string{constants.ControlPlaneWorkloadIdAnnotationForWorkload: workloadId})
+			err := fakeClient.Create(context.TODO(), u)
+			Expect(err).NotTo(HaveOccurred())
+
+			workloads = []workloadsManagerApi.WorkloadV2Update{
+				{
+					Id:           workloadId,
+					Name:         "workload-to-delete",
+					UpdateCount:  1,
+					ProjectId:    &projectId,
+					DesiredPhase: workloadsManagerApi.DESIREDPHASE_DELETED,
+					Gvk: workloadsManagerApi.GVK{
+						Group:   *workloadsManagerApi.NewNullableString(convutils.Ref("batch")),
+						Version: "v1",
+						Kind:    "Job",
+					},
+				},
+			}
+			wg.Add(1)
+
+			perWorkloadErrors, processError := handler.ProcessWorkloads(workloads, wg)
+
+			Expect(processError).To(BeNil())
+			Expect(perWorkloadErrors).To(HaveLen(1))
+			Expect(perWorkloadErrors[0]).To(BeNil())
+
+			err = fakeClient.Get(context.TODO(), client.ObjectKey{Name: "workload-to-delete"}, u)
+			Expect(err).To(HaveOccurred())
+			Expect(errors.IsNotFound(err)).To(BeTrue())
+		})
+
+		It("should not delete an object that belongs to a different workload id", func() {
+			u.SetName("same-name-workload")
+			u.SetAnnotations(map[string]string{constants.ControlPlaneWorkloadIdAnnotationForWorkload: "other-workload-id"})
+			err := fakeClient.Create(context.TODO(), u)
+			Expect(err).NotTo(HaveOccurred())
+
+			workloads = []workloadsManagerApi.WorkloadV2Update{
+				{
+					Id:           workloadId,
+					Name:         "same-name-workload",
+					UpdateCount:  1,
+					ProjectId:    &projectId,
+					DesiredPhase: workloadsManagerApi.DESIREDPHASE_DELETED,
+					Gvk: workloadsManagerApi.GVK{
+						Group:   *workloadsManagerApi.NewNullableString(convutils.Ref("batch")),
+						Version: "v1",
+						Kind:    "Job",
+					},
+				},
+			}
+			wg.Add(1)
+
+			perWorkloadErrors, processError := handler.ProcessWorkloads(workloads, wg)
+
+			Expect(processError).To(BeNil())
+			Expect(perWorkloadErrors).To(HaveLen(1))
+			// the deleted workload is reported as not found, so the control plane removes its record
+			Expect(errors.IsNotFound(perWorkloadErrors[0])).To(BeTrue())
+
+			err = fakeClient.Get(context.TODO(), client.ObjectKey{Name: "same-name-workload"}, u)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(u.GetAnnotations()[constants.ControlPlaneWorkloadIdAnnotationForWorkload]).To(Equal("other-workload-id"))
+		})
+
+		Context("updating an existing object", func() {
+			const objectName = "existing-workload"
+
+			// every workload is created as a WorkloadRunner, so this is the object that an update finds
+			createExisting := func(existingWorkloadId string) {
+				annotations := map[string]string{clusterCommonConstants.AnnotationsBackendWorkloadCounter: "1"}
+				if existingWorkloadId != "" {
+					annotations[constants.ControlPlaneWorkloadIdAnnotationForWorkload] = existingWorkloadId
+				}
+				Expect(fakeClient.Create(context.TODO(), &dromosv1alpha1.WorkloadRunner{
+					TypeMeta: metav1.TypeMeta{
+						Kind:       KindWorkloadRunner,
+						APIVersion: ApiVersionWorkloadRunner,
+					},
+					ObjectMeta: metav1.ObjectMeta{
+						Name:        objectName,
+						Annotations: annotations,
+					},
+					Spec: dromosv1alpha1.WorkloadRunnerSpec{
+						Template: runtime.RawExtension{
+							Raw: []byte(`{"apiVersion":"batch/v1","kind":"Job","metadata":{"name":"existing-workload"}}`),
+						},
+					},
+				})).To(Succeed())
+			}
+
+			processUpdate := func() ([]error, error) {
+				workloads = []workloadsManagerApi.WorkloadV2Update{
+					{
+						Id:           workloadId,
+						Name:         objectName,
+						UpdateCount:  2,
+						ProjectId:    &projectId,
+						DesiredPhase: workloadsManagerApi.DESIREDPHASE_RUNNING,
+						WorkloadManifest: map[string]interface{}{
+							"apiVersion": "batch/v1",
+							"kind":       "Job",
+							"spec":       map[string]interface{}{"suspend": true},
+						},
+					},
+				}
+				wg.Add(1)
+
+				return handler.ProcessWorkloads(workloads, wg)
+			}
+
+			existingAnnotations := func() map[string]string {
+				runner := &dromosv1alpha1.WorkloadRunner{}
+				Expect(fakeClient.Get(context.TODO(), client.ObjectKey{Name: objectName}, runner)).To(Succeed())
+				return runner.GetAnnotations()
+			}
+
+			It("should update an object that has the same workload id", func() {
+				createExisting(workloadId)
+
+				perWorkloadErrors, processError := processUpdate()
+
+				Expect(processError).ToNot(HaveOccurred())
+				Expect(perWorkloadErrors).To(HaveLen(1))
+				Expect(perWorkloadErrors[0]).ToNot(HaveOccurred())
+				Expect(existingAnnotations()).To(HaveKeyWithValue(clusterCommonConstants.AnnotationsBackendWorkloadCounter, "2"))
+			})
+
+			It("should update an object that has no workload id", func() {
+				createExisting("")
+
+				perWorkloadErrors, processError := processUpdate()
+
+				Expect(processError).ToNot(HaveOccurred())
+				Expect(perWorkloadErrors).To(HaveLen(1))
+				Expect(perWorkloadErrors[0]).ToNot(HaveOccurred())
+				Expect(existingAnnotations()).To(HaveKeyWithValue(clusterCommonConstants.AnnotationsBackendWorkloadCounter, "2"))
+				Expect(existingAnnotations()).To(HaveKeyWithValue(constants.ControlPlaneWorkloadIdAnnotationForWorkload, workloadId))
+			})
+
+			It("should not update an object that belongs to a different workload id", func() {
+				createExisting("other-workload-id")
+
+				perWorkloadErrors, processError := processUpdate()
+
+				Expect(processError).To(HaveOccurred())
+				Expect(perWorkloadErrors).To(HaveLen(1))
+				Expect(perWorkloadErrors[0]).To(MatchError(ContainSubstring("already exists in the cluster with a different workloadId (other-workload-id)")))
+				// the object of the other workload is left as is
+				Expect(existingAnnotations()).To(HaveKeyWithValue(clusterCommonConstants.AnnotationsBackendWorkloadCounter, "1"))
+				Expect(existingAnnotations()).To(HaveKeyWithValue(constants.ControlPlaneWorkloadIdAnnotationForWorkload, "other-workload-id"))
+			})
+		})
+
 		It("should handle mixed workloads (update and delete)", func() {
 			workloads = []workloadsManagerApi.WorkloadV2Update{
 				{
@@ -1053,6 +1211,220 @@ var _ = Describe("WorkloadsV2Handler", func() {
 				err = fakeClient.Get(context.TODO(), client.ObjectKey{Name: "runner-to-delete"}, runnerWorkload)
 				Expect(err).To(HaveOccurred())
 				Expect(errors.IsNotFound(err)).To(BeTrue())
+			})
+
+			It("should not delete a workload runner that belongs to a different workload id", func() {
+				err := fakeClient.Create(context.TODO(), &dromosv1alpha1.WorkloadRunner{
+					TypeMeta: metav1.TypeMeta{
+						Kind:       KindWorkloadRunner,
+						APIVersion: ApiVersionWorkloadRunner,
+					},
+					ObjectMeta: metav1.ObjectMeta{
+						Name: "same-name-runner",
+						Annotations: map[string]string{
+							constants.ControlPlaneWorkloadIdAnnotationForWorkload: "other-workload-id",
+						},
+					},
+					Spec: dromosv1alpha1.WorkloadRunnerSpec{
+						Template: runtime.RawExtension{
+							Raw: []byte(`{"apiVersion":"batch/v1","kind":"Job","metadata":{"name":"same-name-runner"}}`),
+						},
+					},
+				})
+				Expect(err).NotTo(HaveOccurred())
+
+				workloads = []workloadsManagerApi.WorkloadV2Update{
+					{
+						Id:           workloadId,
+						Name:         "same-name-runner",
+						UpdateCount:  1,
+						ProjectId:    &projectId,
+						DesiredPhase: workloadsManagerApi.DESIREDPHASE_DELETED,
+						Gvk: workloadsManagerApi.GVK{
+							Group:   *workloadsManagerApi.NewNullableString(convutils.Ref("batch")),
+							Version: "v1",
+							Kind:    "Job",
+						},
+					},
+				}
+				wg.Add(1)
+
+				perWorkloadErrors, processError := handler.ProcessWorkloads(workloads, wg)
+
+				Expect(processError).ToNot(HaveOccurred())
+				Expect(perWorkloadErrors).To(HaveLen(1))
+				Expect(errors.IsNotFound(perWorkloadErrors[0])).To(BeTrue())
+
+				runnerWorkload := &dromosv1alpha1.WorkloadRunner{}
+				err = fakeClient.Get(context.TODO(), client.ObjectKey{Name: "same-name-runner"}, runnerWorkload)
+				Expect(err).NotTo(HaveOccurred())
+			})
+
+			Context("when the runner in the cluster is not the one that the agent read", func() {
+				const (
+					runnerName     = "changed-runner"
+					readRunnerUID  = types.UID("uid-of-the-runner-that-was-read")
+					otherRunnerUID = types.UID("uid-of-another-runner")
+				)
+
+				var (
+					staleCache client.Client
+					cluster    client.Client
+				)
+
+				newRunner := func(uid types.UID, runnerWorkloadId string) *dromosv1alpha1.WorkloadRunner {
+					return &dromosv1alpha1.WorkloadRunner{
+						TypeMeta: metav1.TypeMeta{
+							Kind:       KindWorkloadRunner,
+							APIVersion: ApiVersionWorkloadRunner,
+						},
+						ObjectMeta: metav1.ObjectMeta{
+							Name: runnerName,
+							UID:  uid,
+							Annotations: map[string]string{
+								constants.ControlPlaneWorkloadIdAnnotationForWorkload: runnerWorkloadId,
+							},
+						},
+						Spec: dromosv1alpha1.WorkloadRunnerSpec{
+							Template: runtime.RawExtension{
+								Raw: []byte(`{"apiVersion":"batch/v1","kind":"Job","metadata":{"name":"changed-runner"}}`),
+							},
+						},
+					}
+				}
+
+				processDelete := func() ([]error, error) {
+					workloads = []workloadsManagerApi.WorkloadV2Update{
+						{
+							Id:           workloadId,
+							Name:         runnerName,
+							UpdateCount:  1,
+							ProjectId:    &projectId,
+							DesiredPhase: workloadsManagerApi.DESIREDPHASE_DELETED,
+							Gvk: workloadsManagerApi.GVK{
+								Group:   *workloadsManagerApi.NewNullableString(convutils.Ref("batch")),
+								Version: "v1",
+								Kind:    "Job",
+							},
+						},
+					}
+					wg.Add(1)
+
+					return handler.ProcessWorkloads(workloads, wg)
+				}
+
+				runnerInCluster := func() error {
+					return cluster.Get(context.TODO(), client.ObjectKey{Name: runnerName}, &dromosv1alpha1.WorkloadRunner{})
+				}
+
+				BeforeEach(func() {
+					// the agent cache holds the runner of the deleted workload, as it was when it was read
+					staleCache = fake.NewClientBuilder().WithScheme(fakeClient.Scheme()).Build()
+					Expect(staleCache.Create(context.TODO(), newRunner(readRunnerUID, workloadId))).To(Succeed())
+					handler.cachedClient = staleCache
+
+					// the API server rejects a delete whose UID precondition does not match the object.
+					// the fake client does not do it by itself
+					cluster = fake.NewClientBuilder().WithScheme(fakeClient.Scheme()).WithInterceptorFuncs(interceptor.Funcs{
+						Delete: func(ctx context.Context, c client.WithWatch, obj client.Object, opts ...client.DeleteOption) error {
+							options := &client.DeleteOptions{}
+							options.ApplyOptions(opts)
+
+							if options.Preconditions != nil && options.Preconditions.UID != nil {
+								current := &dromosv1alpha1.WorkloadRunner{}
+								if err := c.Get(ctx, client.ObjectKeyFromObject(obj), current); err != nil {
+									return err
+								}
+								if current.GetUID() != *options.Preconditions.UID {
+									return errors.NewConflict(schema.GroupResource{Resource: "workloadrunners"}, obj.GetName(),
+										fmt.Errorf("the UID in the precondition does not match the UID of the object"))
+								}
+							}
+
+							return c.Delete(ctx, obj, opts...)
+						},
+					}).Build()
+					handler.runaiClient = cluster
+				})
+
+				It("should not delete a runner that replaced it", func() {
+					Expect(cluster.Create(context.TODO(), newRunner(otherRunnerUID, "other-workload-id"))).To(Succeed())
+
+					perWorkloadErrors, processError := processDelete()
+
+					// the deleted workload is reported as not found, since its runner is no longer in the cluster
+					Expect(processError).ToNot(HaveOccurred())
+					Expect(perWorkloadErrors).To(HaveLen(1))
+					Expect(errors.IsNotFound(perWorkloadErrors[0])).To(BeTrue())
+					Expect(runnerInCluster()).To(Succeed())
+				})
+
+				It("should delete the runner that was read also when it changed since then", func() {
+					runner := newRunner(readRunnerUID, workloadId)
+					Expect(cluster.Create(context.TODO(), runner)).To(Succeed())
+					runner.Labels = map[string]string{"changed": "true"}
+					Expect(cluster.Update(context.TODO(), runner)).To(Succeed())
+
+					perWorkloadErrors, processError := processDelete()
+
+					Expect(processError).ToNot(HaveOccurred())
+					Expect(perWorkloadErrors).To(HaveLen(1))
+					Expect(perWorkloadErrors[0]).ToNot(HaveOccurred())
+					Expect(errors.IsNotFound(runnerInCluster())).To(BeTrue())
+				})
+			})
+
+			It("should not update a workload runner that belongs to a different workload id", func() {
+				existingTemplate := []byte(`{"apiVersion":"batch/v1","kind":"Job","metadata":{"name":"same-name-runner"}}`)
+				err := fakeClient.Create(context.TODO(), &dromosv1alpha1.WorkloadRunner{
+					TypeMeta: metav1.TypeMeta{
+						Kind:       KindWorkloadRunner,
+						APIVersion: ApiVersionWorkloadRunner,
+					},
+					ObjectMeta: metav1.ObjectMeta{
+						Name: "same-name-runner",
+						Annotations: map[string]string{
+							clusterCommonConstants.AnnotationsBackendWorkloadCounter: "1",
+							constants.ControlPlaneWorkloadIdAnnotationForWorkload:    "other-workload-id",
+						},
+					},
+					Spec: dromosv1alpha1.WorkloadRunnerSpec{
+						Template: runtime.RawExtension{Raw: existingTemplate},
+					},
+				})
+				Expect(err).NotTo(HaveOccurred())
+
+				workloads = []workloadsManagerApi.WorkloadV2Update{
+					{
+						Id:           workloadId,
+						Name:         "same-name-runner",
+						UpdateCount:  2,
+						ProjectId:    &projectId,
+						DesiredPhase: workloadsManagerApi.DESIREDPHASE_RUNNING,
+						WorkloadManifest: map[string]interface{}{
+							"apiVersion": "batch/v1",
+							"kind":       "Job",
+							"metadata": map[string]interface{}{
+								"labels": map[string]interface{}{"changed": "true"},
+							},
+						},
+					},
+				}
+				wg.Add(1)
+
+				perWorkloadErrors, processError := handler.ProcessWorkloads(workloads, wg)
+
+				Expect(processError).To(HaveOccurred())
+				Expect(perWorkloadErrors).To(HaveLen(1))
+				Expect(perWorkloadErrors[0]).To(MatchError(ContainSubstring("already exists in the cluster with a different workloadId (other-workload-id)")))
+
+				// the runner of the other workload is left as is
+				runnerWorkload := &dromosv1alpha1.WorkloadRunner{}
+				err = fakeClient.Get(context.TODO(), client.ObjectKey{Name: "same-name-runner"}, runnerWorkload)
+				Expect(err).NotTo(HaveOccurred())
+				Expect(runnerWorkload.Annotations).To(HaveKeyWithValue(constants.ControlPlaneWorkloadIdAnnotationForWorkload, "other-workload-id"))
+				Expect(runnerWorkload.Annotations).To(HaveKeyWithValue(clusterCommonConstants.AnnotationsBackendWorkloadCounter, "1"))
+				Expect(runnerWorkload.Spec.Template.Raw).To(Equal(existingTemplate))
 			})
 		})
 	})

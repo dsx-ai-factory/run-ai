@@ -11,13 +11,16 @@ import (
 
 	authorization "github.com/dsx-ai-factory/run-ai/control-plane/authorization/pkg/client/generated"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-manager/pkg/database/models"
+	"github.com/dsx-ai-factory/run-ai/runai-common-packages/logging"
 	dbtesting "github.com/dsx-ai-factory/run-ai/runai-common-packages/runaidb/testing"
+	"github.com/jackc/pgx/v5/pgconn"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 )
 
 const (
 	sqlUpdateWorkloadOptimistic = `UPDATE workloads_queue SET desired_phase=?,effective_manifest=?,raw_manifest=?,updated_at=?,updated_by=? WHERE id = ? AND update_count = ? AND tenant_id = ?`
+	sqlMarkWorkloadDeleted      = `UPDATE workloads_queue SET updated_at=?,updated_by=?,desired_phase=? WHERE (id = ? AND tenant_id = ?) AND id = ? RETURNING *`
 	sqlSaveWorkload             = `UPDATE workloads_queue SET created_at=?,created_by=?,updated_at=?,updated_by=?,deleted_at=?,deleted_by=?,tenant_id=?,cluster_id=?,department_id=?,department_name=?,project_id=?,project_name=?,name=?,category=?,priority_class=?,preemptibility=?,configuration=?,resource_group=?,resource_version=?,resource_kind=?,desired_phase=?,translated_from_v1=?,raw_manifest=?,effective_manifest=?,update_count=?,input_request_path=?,input_request_body=? WHERE workloads_queue.deleted_at IS NULL AND id = ?`
 	sqlInsertWorkload           = `INSERT INTO workloads_queue (id,created_at,created_by,updated_at,updated_by,deleted_at,deleted_by,tenant_id,cluster_id,department_id,department_name,project_id,project_name,name,category,priority_class,preemptibility,configuration,resource_group,resource_version,resource_kind,desired_phase,translated_from_v1,raw_manifest,effective_manifest,update_count,input_request_path,input_request_body) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`
 	sqlGetWorkloadByID          = `SELECT * FROM workloads_queue WHERE workloads_queue.id = ? AND tenant_id = ? ORDER BY workloads_queue.id LIMIT ?`
@@ -77,38 +80,90 @@ var _ = Describe("DbUpdateWorkloadOptimistic", func() {
 })
 
 var _ = Describe("DbUpsertWorkload", func() {
-	It("saves an existing workload", func() {
+	type returnedCount struct{ UpdateCount int64 }
+
+	It("returns the assigned count when updating an existing workload", func() {
 		mocker := setupSQLMock(GinkgoT())
 		record := testQueueRecord()
 		mocker.ExpectTransaction().Begin()
-		mocker.ExpectExec(sqlSaveWorkload).Returns(1)
+		mocker.ExpectQuery(sqlSaveWorkload + " RETURNING update_count").Returns([]returnedCount{{130}})
 		mocker.ExpectTransaction().Commit()
 
 		Expect(DbUpsertWorkload(ctxWithTenant(), record)).To(BeNil())
+		Expect(record.UpdateCount).To(Equal(int64(130)))
 	})
 
-	It("inserts a workload without an ID", func() {
+	It("returns the assigned count when inserting a workload without an ID", func() {
 		mocker := setupSQLMock(GinkgoT())
 		record := testQueueRecord()
 		record.ID = ""
 		mocker.ExpectTransaction().Begin()
-		mocker.ExpectExec(sqlInsertWorkload).Returns(1)
+		mocker.ExpectQuery(sqlInsertWorkload + " RETURNING update_count").Returns([]returnedCount{{120}})
 		mocker.ExpectTransaction().Commit()
 
 		Expect(DbUpsertWorkload(ctxWithTenant(), record)).To(BeNil())
 		Expect(record.ID).ToNot(BeEmpty())
+		Expect(record.UpdateCount).To(Equal(int64(120)))
 	})
 
 	It("returns a 503 when the save fails", func() {
 		mocker := setupSQLMock(GinkgoT())
 		record := testQueueRecord()
 		mocker.ExpectTransaction().Begin()
-		mocker.ExpectExec(sqlSaveWorkload).ReturnsError(errors.New("boom"))
+		mocker.ExpectQuery(sqlSaveWorkload + " RETURNING update_count").ReturnsError(errors.New("boom"))
 		mocker.ExpectTransaction().Rollback()
 
 		err := DbUpsertWorkload(ctxWithTenant(), record)
 		Expect(err).ToNot(BeNil())
 		Expect(int(err.Code)).To(Equal(http.StatusServiceUnavailable))
+	})
+})
+
+var _ = Describe("DbMarkWorkloadDeleted", func() {
+	It("returns 503 when the database cannot serialize the update", func() {
+		mocker := setupSQLMock(GinkgoT())
+		record := testQueueRecord()
+		driverMessage := "could not serialize access due to concurrent update"
+		mocker.ExpectTransaction().Begin()
+		mocker.ExpectQuery(sqlMarkWorkloadDeleted).ReturnsError(&pgconn.PgError{Code: "40001", Message: driverMessage})
+		mocker.ExpectTransaction().Rollback()
+
+		err := DbMarkWorkloadDeleted(ctxWithTenant(), record)
+		Expect(err).ToNot(BeNil())
+		Expect(int(err.Code)).To(Equal(http.StatusServiceUnavailable))
+		Expect(err.Message).To(Equal("could not mark workload for deletion"))
+		Expect(err.Details).To(BeEmpty())
+	})
+
+	It("logs the workload ID and mapped HTTP status when a database trigger rejects the update", func() {
+		mocker := setupSQLMock(GinkgoT())
+		record := testQueueRecord()
+		_, logs := logging.GetDebugWriter(&logging.Config{LogLevel: "error"})
+		DeferCleanup(func() { logging.Init(nil) })
+		driverMessage := "deletion rejected"
+		mocker.ExpectTransaction().Begin()
+		mocker.ExpectQuery(sqlMarkWorkloadDeleted).ReturnsError(&pgconn.PgError{Code: "P0001", Message: driverMessage})
+		mocker.ExpectTransaction().Rollback()
+
+		err := DbMarkWorkloadDeleted(ctxWithTenant(), record)
+		Expect(err).ToNot(BeNil())
+		Expect(int(err.Code)).To(Equal(http.StatusConflict))
+		Expect(err.Message).To(Equal(driverMessage))
+		Expect(logs.LogEvents).To(ContainElement(And(ContainSubstring(record.ID), ContainSubstring("HTTP 409"))))
+		Expect(logs.LogEvents).NotTo(ContainElement(ContainSubstring(driverMessage)))
+	})
+
+	It("returns 404 when the queue row was already removed", func() {
+		mocker := setupSQLMock(GinkgoT())
+		mocker.ExpectTransaction().Begin()
+		mocker.ExpectQuery(sqlMarkWorkloadDeleted).Returns([]models.WorkloadsQueueRecord{})
+		mocker.ExpectTransaction().Commit()
+
+		err := DbMarkWorkloadDeleted(ctxWithTenant(), testQueueRecord())
+		Expect(err).ToNot(BeNil())
+		Expect(int(err.Code)).To(Equal(http.StatusNotFound))
+		Expect(err.Message).To(Equal("workload no longer exists"))
+		Expect(err.Details).To(BeEmpty())
 	})
 })
 
