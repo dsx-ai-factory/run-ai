@@ -47,8 +47,10 @@ func inferenceServingURL(config composer.ClusterStorageConfig, projectName, work
 // fractional GPU requests, compute.extendedResources (mirrored into both
 // requests and limits, excluded entries skipped, as for workspace and
 // training), and the GPU sizing annotations or legacy env vars. A nil src is
-// a no-op. The first failing step's error is returned; an extended resource
-// that is not excluded and has a missing or malformed quantity is a 400.
+// a no-op. The first failing step's error is returned. A non-excluded extended
+// resource with a malformed quantity is a 400, as is a missing quantity unless
+// IgnoreMissingValues is set, and so is an entry that repeats the GPU resource
+// already sized by a whole-device request.
 func (itc *InferenceToKnativeComposer) processComputeFields(
 	_ context.Context,
 	src *workloadsApi.WorkspaceSpecSpecAllOfCompute, accelerator *workloadsApi.AcceleratorSelection,
