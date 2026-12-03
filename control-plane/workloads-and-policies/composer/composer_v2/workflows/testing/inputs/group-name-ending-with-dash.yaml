@@ -1,0 +1,6 @@
+groups:
+- name: prep-
+  tasks:
+  - name: run
+    image: busybox:1.37
+    command: "true"

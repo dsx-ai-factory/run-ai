@@ -193,6 +193,9 @@ func (p *WorkloadParser) ParseExternalWorkloadToServerScheme(
 		DistributedFramework: strPointerIfNotEmpty(p.distributedFrameworkForExternalWorkload(externalWorkload, workloadType)),
 		FullySaasWorkload:    cu.Ref(isControlPlaneManagedLabeled(externalWorkload.Labels)),
 		SchedulingConditions: schedulingConditions,
+		// Only the ExternalWorkloads of workflow tasks carry the submitter. The control plane sets the submitter of
+		// other workloads when they're submitted, and keeps it when the sync sends none.
+		SubmittedBy: strPointerIfNotEmpty(externalWorkload.Annotations[commonconstants.SubmittedByAnnotation]),
 	}
 	if priorityValue != nil {
 		workloadSyncFields.SetPriority(*priorityValue)

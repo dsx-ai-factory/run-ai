@@ -4,8 +4,8 @@
 
 Name | Type | Description | Notes
 ------------ | ------------- | ------------- | -------------
-**Group** | Pointer to **NullableString** | The name of the group. It must be unique in the workflow, and begin with a letter. (mandatory) | [optional] 
-**Task** | Pointer to **NullableString** | The name of the task. It must be unique in its group, and begin with a letter. It can be omitted in a group with a single task, which then takes the group&#39;s name. | [optional] 
+**Group** | Pointer to **NullableString** | The name of the group. It must be unique in the workflow, begin with a letter, and end with a letter or a digit. (mandatory) | [optional] 
+**Task** | Pointer to **NullableString** | The name of the task. It must be unique in its group, begin with a letter, and end with a letter or a digit. It can be omitted in a group with a single task, which then takes the group&#39;s name. | [optional] 
 **MountPath** | Pointer to **NullableString** | The path of the folder in the task&#39;s container. (mandatory) | [optional] 
 
 ## Methods
