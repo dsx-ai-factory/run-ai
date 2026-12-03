@@ -36,6 +36,9 @@
       :self="pointerOffset ? 'bottom middle' : self"
       :max-width="maxWidth"
       :offset="pointerOffset ?? offset"
+      @before-show="prepareTooltip"
+      @before-hide="hiding = true"
+      @hide="resetPointerOffset"
     >
       <slot name="tooltip-content">{{ tooltipText }}</slot>
     </q-tooltip>
@@ -107,7 +110,10 @@ export default defineComponent({
       type: Array as PropType<number[]>,
       default: () => [14, 14],
     },
-    followPointer: Boolean,
+    followPointer: {
+      type: Boolean as PropType<boolean>,
+      default: false,
+    },
     toggleWithIcon: {
       type: Boolean as PropType<boolean>,
       default: false,
@@ -121,6 +127,7 @@ export default defineComponent({
     return {
       showIconTooltip: false as boolean,
       pointerOffset: null as [number, number] | null,
+      hiding: false,
     };
   },
   computed: {
@@ -129,19 +136,27 @@ export default defineComponent({
       return {
         pointerenter: this.trackPointer,
         pointermove: this.trackPointer,
-        pointerleave: this.resetPointerOffset,
-        focusin: this.resetPointerOffset,
       };
     },
   },
   methods: {
-    trackPointer(event: PointerEvent) {
-      if (event.pointerType === "touch") return;
-      const { left, top } = (event.currentTarget as HTMLElement).getBoundingClientRect();
+    trackPointer(event: MouseEvent) {
+      if (this.hiding || ("pointerType" in event && event.pointerType === "touch")) return;
+      const { left, top } = (this.$el as HTMLElement).getBoundingClientRect();
       this.pointerOffset = [left - event.clientX, top - event.clientY + 8];
       void this.$nextTick(() => (this.$refs.wrapperToolTip as QTooltip | undefined)?.updatePosition());
     },
+    prepareTooltip(event?: Event) {
+      const wasHiding = this.hiding;
+      this.hiding = false;
+      if (event?.type !== "mouseenter") {
+        this.pointerOffset = null;
+      } else if (this.followPointer && wasHiding && event instanceof MouseEvent) {
+        this.trackPointer(event);
+      }
+    },
     resetPointerOffset() {
+      this.hiding = false;
       this.pointerOffset = null;
     },
   },

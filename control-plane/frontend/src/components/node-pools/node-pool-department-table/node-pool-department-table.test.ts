@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 import { ENodePoolSchedulingMode as ESchedulingMode } from "@/models/node-pool.model";
-import { flushPromises, mount } from "@vue/test-utils";
+import { DOMWrapper, flushPromises, mount } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createTestingPinia } from "@pinia/testing";
 import { Notify, QCheckbox, QToggle, QResizeObserver, Quasar } from "quasar";
@@ -166,13 +166,15 @@ describe("simulation capacity", () => {
     vi.useRealTimers();
   });
 
-  it("disables the switch when capacity is unknown and skips simulation requests", async () => {
+  it("explains the initially disabled switch before capacity is available", async () => {
     wrapper = renderSimulation();
     const toggle = wrapper.get('[role="switch"]');
     expect(toggle.isVisible()).toBe(true);
     expect(toggle.attributes("aria-checked")).toBe("false");
     expect(toggle.attributes("aria-disabled")).toBe("true");
-    expect(wrapper.text()).not.toContain(hint);
+    const trigger = wrapper.get('.simulation-control [tabindex="0"]');
+    const description = wrapper.get(`[id="${trigger.attributes("aria-describedby")}"]`);
+    expect(description.text()).toBe(emptyPoolHint);
     await toggle.trigger("click");
     await vi.advanceTimersByTimeAsync(500);
     expect(wrapper.find(".demand-slider").exists()).toBe(false);
@@ -185,6 +187,7 @@ describe("simulation capacity", () => {
     const toggle = wrapper.get('[role="switch"]');
     expect(toggle.attributes("aria-disabled")).toBe("true");
     expect(toggle.attributes("aria-describedby")).toBeUndefined();
+    expect(wrapper.find(".simulation-toggle--empty").exists()).toBe(false);
     expect(wrapper.text()).not.toContain(hint);
     await toggle.trigger("click");
     await vi.advanceTimersByTimeAsync(500);
@@ -203,14 +206,17 @@ describe("simulation capacity", () => {
     expect(simulateNodePool).not.toHaveBeenCalled();
   });
 
-  it("shows the empty-pool hint on hover and keyboard focus", async () => {
-    wrapper = renderSimulation(0, document.body);
+  it("shows the tooltip on the first hover and keeps it open when zero capacity arrives", async () => {
+    wrapper = renderSimulation(undefined, document.body);
+    await wrapper.setProps({ loading: true });
     const trigger = wrapper.get<HTMLElement>('.simulation-control [tabindex="0"]');
     const tooltip = () => document.body.querySelector('[role="tooltip"].scheduling-help-popup');
     expect(tooltip()).toBeNull();
 
     await trigger.trigger("mouseenter");
     await vi.advanceTimersByTimeAsync(500);
+    expect(tooltip()?.textContent).toBe(emptyPoolHint);
+    await wrapper.setProps({ capacity: 0, loading: false });
     expect(tooltip()?.textContent).toBe(emptyPoolHint);
     await trigger.trigger("mouseleave");
     await vi.advanceTimersByTimeAsync(500);
@@ -220,6 +226,10 @@ describe("simulation capacity", () => {
     await vi.advanceTimersByTimeAsync(500);
     expect(document.activeElement).toBe(trigger.element);
     expect(tooltip()?.textContent).toBe(emptyPoolHint);
+
+    await wrapper.setProps({ capacity: 8 });
+    expect(tooltip()).toBeNull();
+    expect(wrapper.get('[role="switch"]').attributes("aria-disabled")).toBeUndefined();
   });
 
   it("simulates Custom with the same initial and edited weights as the Guaranteed grid", async () => {
@@ -377,18 +387,63 @@ describe("simulation capacity", () => {
     expect(simulateNodePool).not.toHaveBeenCalled();
   });
 
-  it("shows local input guidance without Retry or a simulation request", async () => {
+  it("describes a rejected local draft at the simulation control without showing a notification", async () => {
     wrapper = renderSimulation(40);
     await wrapper.setProps({ draft: { ...draft, departments: { a: { id: "a", weight: -1 } } } });
-    await wrapper.get('[role="switch"]').trigger("click");
+    const toggle = wrapper.get('[aid="simulate-demand"]');
+    await toggle.trigger("click");
     await vi.advanceTimersByTimeAsync(300);
 
-    const notification = document.querySelector('.q-notification[role="alert"]');
-    expect(notification?.querySelector(".q-notification__message")?.textContent).toBe(
-      "Weight must be a whole number from 0 to 20.",
-    );
-    expect(notification?.textContent).not.toContain("Retry");
+    const description = toggle.attributes("aria-describedby");
+    expect(description).toBeTruthy();
+    expect(wrapper.get(`[id="${description}"]`).text()).toBe("Weight must be a whole number from 0 to 20.");
+    expect(document.querySelector('.q-notification[role="alert"]')).toBeNull();
     expect(wrapper.find('[role="alert"]').exists()).toBe(false);
+    expect(simulateNodePool).not.toHaveBeenCalled();
+  });
+
+  it("keeps an invalid weight in its editor without changing the active simulation", async () => {
+    wrapper = renderSimulation(40, document.body);
+    await wrapper.setProps({ readonly: false });
+    await wrapper.get('[aid="simulate-demand"]').trigger("click");
+    await vi.advanceTimersByTimeAsync(300);
+    expect(simulateNodePool).toHaveBeenCalledTimes(1);
+
+    await wrapper.getComponent(DepartmentResourceEditor).get(".cell-trigger").trigger("click");
+    await vi.advanceTimersByTimeAsync(300);
+    const popup = new DOMWrapper(document.body).get(".scheduling-resource-popup--weight");
+    await popup.get('input[type="number"]').setValue("21");
+    expect(popup.text()).toContain("Enter a whole number from 0 to 20");
+    const apply = popup.findAll("button").find((button) => button.text() === "APPLY");
+    expect(apply).toBeDefined();
+    await apply?.trigger("click");
+    await vi.advanceTimersByTimeAsync(300);
+    expect(wrapper.emitted("edit")).toBeUndefined();
+    expect(simulateNodePool).toHaveBeenCalledTimes(1);
+    expect(document.querySelector('.q-notification[role="alert"]')).toBeNull();
+  });
+
+  it("explains the scenario limit near the simulation switch without sending a request", async () => {
+    wrapper = renderSimulation(40, document.body);
+    await wrapper.setProps({
+      rows: Array.from({ length: 501 }, (_, index) => ({
+        ...rows[0],
+        orgUnitId: String(index),
+        orgUnitName: `Department ${index}`,
+      })),
+    });
+    const toggle = wrapper.get('[aid="simulate-demand"]');
+    await toggle.trigger("click");
+    await wrapper.get(".simulation-control > span").trigger("mouseenter");
+    await vi.advanceTimersByTimeAsync(300);
+
+    const description = toggle.attributes("aria-describedby");
+    expect(description).toBeTruthy();
+    expect(wrapper.get(`[id="${description}"]`).text()).toBe("Simulation supports 1–500 departments.");
+    expect(document.querySelector('[role="tooltip"].scheduling-help-popup')?.textContent).toBe(
+      "Simulation supports 1–500 departments.",
+    );
+    expect(document.querySelector('.q-notification[role="alert"]')).toBeNull();
     expect(simulateNodePool).not.toHaveBeenCalled();
   });
 
@@ -440,6 +495,31 @@ describe("simulation capacity", () => {
 });
 
 describe("scheduling department table", () => {
+  it("keeps Reset active by default but respects an explicit discard restriction and temporary locks", async () => {
+    const wrapper = renderSimulation(40);
+    try {
+      const reset = wrapper.get<HTMLButtonElement>('[aid="reset-scheduling"]');
+      await wrapper.setProps({ readonly: false });
+      expect(reset.element.disabled).toBe(false);
+      await reset.trigger("click");
+      expect(wrapper.emitted("discard")).toHaveLength(1);
+
+      await wrapper.setProps({ canDiscard: false });
+      expect(reset.element.disabled).toBe(true);
+      await reset.trigger("click");
+      expect(wrapper.emitted("discard")).toHaveLength(1);
+
+      await wrapper.setProps({ canDiscard: true, loading: true });
+      expect(reset.element.disabled).toBe(true);
+      await wrapper.setProps({ loading: false, readonly: true });
+      expect(reset.element.disabled).toBe(true);
+      await wrapper.setProps({ readonly: false });
+      expect(reset.element.disabled).toBe(false);
+    } finally {
+      wrapper.unmount();
+    }
+  });
+
   it("shows rank filters and row selection only for ranked scheduling modes", async () => {
     const wrapper = mount(Table, {
       props: { rows, draft, aggregates: {}, ranks: ["MediumLow"], readonly: false, canView: true, loading: false },

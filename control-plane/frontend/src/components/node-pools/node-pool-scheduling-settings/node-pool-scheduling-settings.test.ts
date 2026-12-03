@@ -141,6 +141,33 @@ describe("scheduling settings draft interactions", () => {
     }
   });
 
+  it("notifies independently on consecutive attempts when the GPU limit check is unavailable", async () => {
+    const wrapper = mount(Settings, {
+      props: { draft, savedMaxAllocation: true, canResetResources: true },
+      global: { plugins: [[Quasar, { plugins: { Notify } }]] },
+    });
+    const dismiss = vi.fn();
+    const notify = vi.spyOn(wrapper.vm.$q, "notify").mockReturnValue(dismiss);
+    try {
+      const toggle = wrapper
+        .findAllComponents(RunaiToggle)
+        .find((item) => item.props("aid") === "max-allocation-toggle");
+      if (!toggle) throw new Error("Maximum allocation toggle is missing");
+      toggle.vm.$emit("update:model-value", false);
+      toggle.vm.$emit("update:model-value", false);
+      await flushPromises();
+      expect(notify).toHaveBeenCalledTimes(2);
+      expect(notify).toHaveBeenLastCalledWith(
+        expect.objectContaining({ message: "Failed to validate GPU allocation limits", group: false }),
+      );
+      expect(dismiss).toHaveBeenCalledOnce();
+      expect(wrapper.emitted("patch")).toBeUndefined();
+    } finally {
+      wrapper.unmount();
+      notify.mockRestore();
+    }
+  });
+
   it("ignores an old limit check after the user switches modes", async () => {
     let resolveCheck!: (value: boolean) => void;
     const loadHasGpuLimits = vi.fn(

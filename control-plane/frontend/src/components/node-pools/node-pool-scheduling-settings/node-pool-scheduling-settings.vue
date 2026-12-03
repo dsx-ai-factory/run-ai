@@ -278,8 +278,8 @@ import { ENodePoolSchedulingMode as ESchedulingMode, isSupportedSchedulingMode }
 
 import { numericKeydown, numericPaste, numericBeforeInput } from "@/utils/numeric-input.util/numeric-input.util";
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
-import { QBtn } from "quasar";
-import { useNodePoolErrorNotification } from "@/composables/node-pool/use-node-pool-error-notification.composable";
+import { QBtn, useQuasar } from "quasar";
+import { alertUtil } from "@/utils/alert.util";
 import { ErrorAlert } from "@/utils/error-alert.util";
 import { DOCS } from "@/constants/docs/index";
 import { SchedulingSectionTitle } from "@/components/node-pools/scheduling-section-title";
@@ -297,6 +297,7 @@ const props = defineProps<{
   savedCpuQuota?: boolean;
 }>();
 const emit = defineEmits<{ close: []; patch: [Partial<SchedulingDraft>] }>();
+const $q = useQuasar();
 const closeButton = ref<QBtn>();
 onMounted(() => closeButton.value?.$el.focus({ preventScroll: true }));
 const weightOptions = [
@@ -343,15 +344,21 @@ function setDuration(field: "historicalWindow" | "minimumRuntime", unit: string,
 }
 const checkingLimits = ref(false);
 const resetPending = computed(() => checkingLimits.value || !!confirmation.value);
-const limitCheckFailed = ref(false);
-useNodePoolErrorNotification(() =>
-  limitCheckFailed.value ? ErrorAlert.failedToValidateMessage("GPU allocation limits") : undefined,
-);
 let limitCheckVersion = 0;
+let dismissLimitCheckError: (() => void) | undefined;
+function clearLimitCheckError() {
+  dismissLimitCheckError?.();
+  dismissLimitCheckError = undefined;
+}
+function notifyLimitCheckError() {
+  dismissLimitCheckError = $q.notify(
+    alertUtil.getError(ErrorAlert.failedToValidateMessage("GPU allocation limits"), { group: false }),
+  );
+}
 function invalidateLimitCheck() {
   limitCheckVersion++;
   checkingLimits.value = false;
-  limitCheckFailed.value = false;
+  clearLimitCheckError();
 }
 watch(
   [() => props.draft.mode, () => props.draft.maxAllocation, () => props.readonly, () => props.canResetResources],
@@ -374,7 +381,7 @@ async function setMax(value: boolean) {
     (!value && (props.savedMaxAllocation ?? props.draft.maxAllocation) && !props.canResetResources)
   )
     return;
-  limitCheckFailed.value = false;
+  clearLimitCheckError();
   if (value) {
     patch({ maxAllocation: true });
     return;
@@ -384,7 +391,7 @@ async function setMax(value: boolean) {
     return;
   }
   if (!props.loadHasGpuLimits) {
-    limitCheckFailed.value = true;
+    notifyLimitCheckError();
     return;
   }
   const version = ++limitCheckVersion;
@@ -395,7 +402,7 @@ async function setMax(value: boolean) {
     if (hasLimits) confirmation.value = "maxAllocation";
     else disableWithoutSavedLimits();
   } catch {
-    if (version === limitCheckVersion) limitCheckFailed.value = true;
+    if (version === limitCheckVersion) notifyLimitCheckError();
   } finally {
     if (version === limitCheckVersion) checkingLimits.value = false;
   }

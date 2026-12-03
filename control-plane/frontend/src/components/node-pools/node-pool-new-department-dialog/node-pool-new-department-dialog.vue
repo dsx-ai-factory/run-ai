@@ -102,7 +102,8 @@
         :label="createdDepartment ? 'Retry role assignments' : 'Create department'"
         aid="create-department"
         :loading="saving"
-        :disable="!canCreateDepartment"
+        :disable="!canCreateDepartment || rolesBlockCreation"
+        :disabled-tooltip="roleLoadErrorMessage"
         @click="createDepartment"
     /></template>
   </runai-base-dialog>
@@ -166,7 +167,13 @@ watch(
 const roleLoadFailed = ref(false);
 const loadingRoleOptions = ref(false);
 const roleOptionsLoading = computed(() => loadingRoleOptions.value || rolesLoading.value);
-useNodePoolErrorNotification(() => (administrator.value && roleLoadFailed.value ? "Failed to load roles" : undefined));
+const roleLoadErrorMessage = computed(() =>
+  administrator.value && roleLoadFailed.value ? "Failed to load roles" : undefined,
+);
+const rolesBlockCreation = computed(
+  () => administrator.value && (!canAssignRoles.value || roleOptionsLoading.value || roleLoadFailed.value),
+);
+useNodePoolErrorNotification(() => roleLoadErrorMessage.value);
 const requiredSubject = (value: ISelectOption | null) => !!value || errorMessages.SUBJECT_NOT_EMPTY;
 async function addAdministrator() {
   administrator.value = true;
@@ -183,18 +190,14 @@ async function addAdministrator() {
 }
 const form = ref<QForm>();
 async function createDepartment() {
-  if (saving.value || !canCreateDepartment.value) return;
+  if (saving.value || !canCreateDepartment.value || rolesBlockCreation.value) return;
   saving.value = true;
   emit("saving", true);
   missingSubject.value = false;
   roleAssignmentsFailed.value = false;
   try {
     if (!createdDepartment.value && !(await form.value?.validate())) return;
-    if (
-      administrator.value &&
-      (!canAssignRoles.value || roleOptionsLoading.value || roleLoadFailed.value || validateRole(role.value) !== true)
-    )
-      return;
+    if (rolesBlockCreation.value || (administrator.value && validateRole(role.value) !== true)) return;
     if (
       administrator.value &&
       subject.value?.value !== SubjectTypeExtended.AllAuthenticatedUsers &&

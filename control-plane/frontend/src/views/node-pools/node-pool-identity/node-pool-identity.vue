@@ -45,10 +45,11 @@
             follow-pointer
           >
             <q-input
+              :class="{ 'node-pool-label-input': field.size === 'label-field' }"
               :label="field.label"
               :model-value="field.value"
               disable
-              dense
+              :dense="field.size !== 'label-field'"
               :maxlength="field.label === 'Name' ? 40 : undefined"
               :counter="field.label === 'Name'"
             />

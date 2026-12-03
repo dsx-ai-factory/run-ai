@@ -20,6 +20,7 @@ export function useNodePoolSimulation(source: Ref<ISimulationScenario | undefine
   const results = ref<ReturnType<typeof mapSimulationResponse>>();
   const status = ref<ESimulationStatus>(ESimulationStatus.Idle);
   const message = ref("");
+  const validationMessage = ref("");
   let requestKey: string | undefined;
   type Mode = ISimulationScenario["draft"]["mode"];
   const lastResultByMode = new Map<Mode, { key: string; rows: ReturnType<typeof mapSimulationResponse> }>();
@@ -43,6 +44,7 @@ export function useNodePoolSimulation(source: Ref<ISimulationScenario | undefine
       lastResultByMode.clear();
       results.value = undefined;
       message.value = "";
+      validationMessage.value = "";
       status.value = ESimulationStatus.Idle;
       return;
     }
@@ -57,9 +59,11 @@ export function useNodePoolSimulation(source: Ref<ISimulationScenario | undefine
       lastResultByMode.clear();
       results.value = undefined;
       status.value = ESimulationStatus.Unavailable;
-      message.value = (error as Error).message;
+      message.value = "";
+      validationMessage.value = error instanceof Error ? error.message : "";
       return;
     }
+    validationMessage.value = "";
     const key = JSON.stringify([scenario.poolId, request]);
     // Draft settings outside the API payload must not cancel or restart a simulation.
     if (key === requestKey) return;
@@ -110,5 +114,5 @@ export function useNodePoolSimulation(source: Ref<ISimulationScenario | undefine
   }
   watch(source, update, { deep: true, immediate: true, flush: "sync" });
   onScopeDispose(cancel);
-  return { results, status, message };
+  return { results, status, message, validationMessage };
 }

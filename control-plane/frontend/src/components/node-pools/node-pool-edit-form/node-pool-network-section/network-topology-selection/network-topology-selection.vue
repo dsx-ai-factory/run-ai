@@ -124,7 +124,10 @@ export default defineComponent({
       type: Boolean,
       default: true,
     },
-    notifyLoadError: Boolean,
+    notifyLoadError: {
+      type: Boolean,
+      default: false,
+    },
     networkTopologyName: {
       type: String,
       default: "",

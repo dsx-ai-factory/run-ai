@@ -223,6 +223,29 @@ describe("simulation contract", () => {
       buildSimulationRequest({ ...scenario(), ids: Array.from({ length: 501 }, (_, i) => String(i)) }),
     ).toThrow(/500/);
   });
+  it("keeps local input guidance separate from server messages and clears it after correction", async () => {
+    vi.useFakeTimers();
+    const source = ref(scenario());
+    source.value.draft.departments.hidden.weight = 21;
+    const transport = vi.fn().mockResolvedValue(response);
+    const scope = effectScope();
+    try {
+      const state = scope.run(() => useNodePoolSimulation(source, transport));
+      if (!state) throw new Error("Simulation test scope is inactive.");
+      await vi.advanceTimersByTimeAsync(300);
+      expect(state.validationMessage.value).toBe("Weight must be a whole number from 0 to 20.");
+      expect(state.message.value).toBe("");
+      expect(transport).not.toHaveBeenCalled();
+
+      source.value.draft.departments.hidden.weight = 20;
+      await vi.advanceTimersByTimeAsync(300);
+      expect(state.validationMessage.value).toBe("");
+      expect(state.results.value?.visible.allocated).toBe(12);
+      expect(transport).toHaveBeenCalledTimes(1);
+    } finally {
+      scope.stop();
+    }
+  });
   it("maps effective demand and server percentages without calculating a schedule", () => {
     expect(mapSimulationResponse(response).visible).toEqual({
       allocated: 12,

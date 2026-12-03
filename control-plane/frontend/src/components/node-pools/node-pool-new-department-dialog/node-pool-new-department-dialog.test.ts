@@ -128,7 +128,11 @@ describe("new department creation", () => {
         actions: [expect.objectContaining({ icon: "ph-bold ph-x" })],
       }),
     );
-    expect(document.querySelector('[aid="create-department"]')?.textContent).toContain("Create department");
+    const createButton = document.querySelector<HTMLButtonElement>('[aid="create-department"]');
+    expect(createButton?.textContent).toContain("Create department");
+    expect(createButton?.disabled).toBe(true);
+    createButton?.click();
+    expect(orgUnitService.createDepartment).not.toHaveBeenCalled();
     document.querySelector<HTMLButtonElement>('[aid="remove-department-administrator"]')?.click();
     await flushPromises();
     document.querySelector<HTMLButtonElement>('[aid="add-department-administrator"]')?.click();
@@ -137,6 +141,7 @@ describe("new department creation", () => {
     expect(loadRoles).toHaveBeenCalledTimes(2);
     const reopenedRole = wrapper.findAllComponents(RunaiSelect).find((select) => select.props("label") === "Role");
     expect(reopenedRole?.props("disable")).toBe(false);
+    expect(createButton?.disabled).toBe(false);
   });
   it("creates a real department and emits it for table refresh", async () => {
     const name = await render();

@@ -55,7 +55,7 @@
           size="sm"
           icon="ph-bold ph-arrow-counter-clockwise"
           label="Reset"
-          :disable="readonly || loading"
+          :disable="readonly || loading || !canDiscard"
           @click="emit('discard')" />
         <q-btn
           v-if="canView"
@@ -130,7 +130,7 @@
                       :tabindex="showEmptySimulationHint ? 0 : undefined"
                       :role="showEmptySimulationHint ? 'group' : undefined"
                       :aria-label="showEmptySimulationHint ? 'Simulate workload demand' : undefined"
-                      :aria-describedby="showEmptySimulationHint ? emptySimulationHintId : undefined"
+                      :aria-describedby="showEmptySimulationHint ? simulationHintId : undefined"
                     >
                       <q-toggle
                         v-model="simulation"
@@ -139,20 +139,19 @@
                         :disable="!canView || simulationCapacity == null || !hasVisibleDepartments"
                         aid="simulate-demand"
                         aria-label="Simulate workload demand"
+                        :aria-describedby="simulationValidationMessage ? simulationHintId : undefined"
                       />
                       <q-tooltip
-                        v-if="showEmptySimulationHint"
+                        v-if="simulationHint"
                         class="scheduling-help-popup"
                         anchor="bottom right"
                         self="top left"
                         :offset="[4, 4]"
                         max-width="380px"
                       >
-                        {{ emptySimulationHint }}
+                        {{ simulationHint }}
                       </q-tooltip>
-                      <span v-if="showEmptySimulationHint" :id="emptySimulationHintId" hidden>{{
-                        emptySimulationHint
-                      }}</span>
+                      <span v-if="simulationHint" :id="simulationHintId" hidden>{{ simulationHint }}</span>
                     </span>
                   </div>
                 </template>
@@ -412,6 +411,7 @@ const props = withDefaults(
     readonly: boolean;
     canView?: boolean;
     settingsOpen?: boolean;
+    canDiscard?: boolean;
     totalsComplete?: boolean;
     rawWeightsAvailable?: boolean;
     canEditDepartment?: (id: string) => boolean;
@@ -421,7 +421,7 @@ const props = withDefaults(
     rankFilter?: string;
     loadQuotaContext?: (id: string) => Promise<IDepartmentValidationContext>;
   }>(),
-  { totalsComplete: true, rawWeightsAvailable: true, canView: true },
+  { totalsComplete: true, rawWeightsAvailable: true, canView: true, canDiscard: true },
 );
 const emit = defineEmits<{
   edit: [IDepartmentSchedulingEdit];
@@ -530,12 +530,12 @@ const panelVisible = computed(() => props.canView && props.settingsOpen);
 const columns = computed(() => departmentTableColumns(props.draft.mode, maxAllocation.value, ranked.value));
 const simulation = ref(false);
 const emptySimulationHint = "The demand can’t be simulated since the node pool is empty and no GPUs were found";
-const emptySimulationHintId = useId();
-const showEmptySimulationHint = computed(() => props.canView && props.capacity === 0);
+const simulationHintId = useId();
 const simulationCapacity = computed(() => {
   const capacity = props.capacity;
   return capacity != null && Number.isFinite(capacity) && capacity > 0 ? capacity : undefined;
 });
+const showEmptySimulationHint = computed(() => props.canView && simulationCapacity.value == null);
 const settingsPanelId = useId();
 const settingsTrigger = ref<QBtn>();
 const tableContent = ref<HTMLElement>();
@@ -737,7 +737,15 @@ const scenario = computed(() => {
     demand: demand.value,
   };
 });
-const { results: serverResults, status: simulationStatus, message: simulationMessage } = useNodePoolSimulation(scenario);
+const {
+  results: serverResults,
+  status: simulationStatus,
+  message: simulationMessage,
+  validationMessage: simulationValidationMessage,
+} = useNodePoolSimulation(scenario);
+const simulationHint = computed(() =>
+  showEmptySimulationHint.value ? emptySimulationHint : simulationValidationMessage.value,
+);
 useNodePoolErrorNotification(() => (simulation.value ? simulationMessage.value : undefined));
 // A newly lowered maximum can take effect while the next simulation is pending.
 const simulationResults = computed(() => {

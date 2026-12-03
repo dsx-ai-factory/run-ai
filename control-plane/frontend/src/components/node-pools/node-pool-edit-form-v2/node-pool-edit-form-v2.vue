@@ -69,9 +69,8 @@
               @keyup.esc="discardLabelEdit('labelKey')"
               clearable
               clear-icon="ph-bold ph-x"
-              class="label-field"
+              class="label-field node-pool-label-input"
               aid="node-pool-label-key"
-              dense
               label="Key"
               :options="keyOptions"
               :loading="labels.keys.loading"
@@ -114,9 +113,8 @@
               @keyup.esc="discardLabelEdit('labelValue')"
               clearable
               clear-icon="ph-bold ph-x"
-              class="label-field"
+              class="label-field node-pool-label-input"
               aid="node-pool-label-value"
-              dense
               label="Value"
               :options="valueOptions"
               :loading="labels.values.loading"
@@ -135,7 +133,7 @@
               input-debounce="250"
               :disable="locked"
               :rules="[
-                () => labelEdits.labelValue === undefined || 'Select a value or press Escape to discard your edit.',
+                () => labelEdits.labelValue === undefined || 'Select a value',
                 nodePoolUtil.validateLabelValue,
                 uniqueLabel,
               ]"
