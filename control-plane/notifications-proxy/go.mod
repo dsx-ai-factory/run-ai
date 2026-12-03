@@ -128,7 +128,7 @@ require (
 	github.com/sethvargo/go-retry v0.4.0
 	github.com/stretchr/testify v1.12.1
 	gorm.io/gorm v1.31.2
-	k8s.io/utils v0.0.0-20261023123148-ca04ba58ecab
+	k8s.io/utils v0.0.0-20261203222508-229abab9d2c4
 )
 
 replace github.com/dsx-ai-factory/run-ai/control-plane/authorization/pkg/client => ../../control-plane/authorization/pkg/client
