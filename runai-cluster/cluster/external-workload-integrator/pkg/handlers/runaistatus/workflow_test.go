@@ -25,7 +25,8 @@ var workflowStart = time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 
 func workflowWith(phase workflow.WorkflowPhase, shutdown string, nodes workflow.Nodes) *workflow.Workflow {
 	return &workflow.Workflow{
-		Spec: workflow.WorkflowSpec{Shutdown: shutdown},
+		ObjectMeta: metav1.ObjectMeta{Name: "wf"},
+		Spec:       workflow.WorkflowSpec{Shutdown: shutdown},
 		Status: workflow.WorkflowStatus{
 			Phase:   phase,
 			Message: argoMessage,
@@ -34,9 +35,10 @@ func workflowWith(phase workflow.WorkflowPhase, shutdown string, nodes workflow.
 	}
 }
 
-func node(nodeType workflow.NodeType, phase workflow.NodePhase, message string, finishedAfter time.Duration) workflow.NodeStatus {
+func node(name string, nodeType workflow.NodeType, phase workflow.NodePhase, message string,
+	finishedAfter time.Duration) workflow.NodeStatus {
 	return workflow.NodeStatus{
-		Name:       message,
+		Name:       name,
 		Type:       nodeType,
 		Phase:      phase,
 		Message:    message,
@@ -81,11 +83,21 @@ var _ = Describe("ComputeWorkflowStatus", func() {
 		Entry("succeeded -> Completed",
 			workflowWith(workflow.WorkflowSucceeded, "", nil), nil, nil,
 			v1alpha1.ExWCompletedPhase, ""),
-		Entry("failed -> Failed with the message of the attempt that failed first",
+		Entry("failed -> Failed with the task and the message of the attempt that failed first",
 			workflowWith(workflow.WorkflowFailed, "", workflow.Nodes{
-				"dag": node("DAG", workflow.NodeFailed, "child failed", 0),
-				"a":   node(workflow.NodeTypePod, workflow.NodeFailed, "exit code 1", 2*time.Minute),
-				"b":   node(workflow.NodeTypePod, workflow.NodeError, "pod deleted", time.Minute),
+				"dag": node("wf", "DAG", workflow.NodeFailed, "child failed", 0),
+				"a":   node("wf.a", workflow.NodeTypePod, workflow.NodeFailed, "main: Error (exit code 1)", 2*time.Minute),
+				"b":   node("wf.b", workflow.NodeTypePod, workflow.NodeFailed, "main: Error (exit code 3)", time.Minute),
+			}), nil, nil,
+			v1alpha1.ExWFailedPhase, "Task b failed: Error (exit code 3)"),
+		Entry("failed in Argo's container -> Failed with the container's name",
+			workflowWith(workflow.WorkflowFailed, "", workflow.Nodes{
+				"w": node("wf.train(0).worker(1)", workflow.NodeTypePod, workflow.NodeError, "wait: Error (exit code 1)", 0),
+			}), nil, nil,
+			v1alpha1.ExWFailedPhase, "Task train/worker failed: wait: Error (exit code 1)"),
+		Entry("failed with a node outside the workflow's name -> Failed with Argo's message of the node",
+			workflowWith(workflow.WorkflowFailed, "", workflow.Nodes{
+				"a": node("other.a", workflow.NodeTypePod, workflow.NodeError, "pod deleted", 0),
 			}), nil, nil,
 			v1alpha1.ExWFailedPhase, "pod deleted"),
 		Entry("error without nodes -> Failed with Argo's message",
@@ -99,10 +111,10 @@ var _ = Describe("ComputeWorkflowStatus", func() {
 			v1alpha1.ExWStoppedPhase, ""),
 		Entry("failed with a failed WorkloadRunner -> Argo's failure wins",
 			workflowWith(workflow.WorkflowFailed, "", workflow.Nodes{
-				"a": node(workflow.NodeTypePod, workflow.NodeFailed, "exit code 1", 0),
+				"a": node("wf.a", workflow.NodeTypePod, workflow.NodeFailed, "main: Error (exit code 1)", 0),
 			}), nil,
 			wlrWith(dromosv1alpha1.WorkloadRunnerPhaseFailed, "Compute"),
-			v1alpha1.ExWFailedPhase, "exit code 1"),
+			v1alpha1.ExWFailedPhase, "Task a failed: Error (exit code 1)"),
 		Entry("running with a failed WorkloadRunner -> Failed with its issues",
 			workflowWith(workflow.WorkflowRunning, "", nil), []corev1.Pod{taskPod(readyPod())},
 			wlrWith(dromosv1alpha1.WorkloadRunnerPhaseFailed, "Compute"),
@@ -169,7 +181,7 @@ var _ = Describe("ComputeWorkflowStatus", func() {
 			v1alpha1.ExWRunningPhase, ""),
 		Entry("no pods after a task started, as between groups -> Running",
 			workflowWith(workflow.WorkflowRunning, "", workflow.Nodes{
-				"a": node(workflow.NodeTypePod, "Succeeded", "", 0),
+				"a": node("wf.a", workflow.NodeTypePod, "Succeeded", "", 0),
 			}), nil, nil,
 			v1alpha1.ExWRunningPhase, ""),
 	)

@@ -6,6 +6,10 @@
 package runaistatus
 
 import (
+	"fmt"
+	"regexp"
+	"strings"
+
 	podphase "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/utils/pod"
 	dromosv1alpha1 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/dromos/api/v1alpha1"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/external-workload-integrator/pkg/constants"
@@ -82,9 +86,19 @@ func workflowRunningStatus(wf *workflow.Workflow, pods []corev1.Pod) (v1alpha1.E
 	}
 }
 
+const (
+	msgWorkflowTaskFailed = "Task %s failed: %s"
+	// argoMainContainerPrefix starts Argo's message when the task's own container fails, while the failures of
+	// Argo's containers, such as wait, start with their names.
+	argoMainContainerPrefix = "main: "
+)
+
+var argoRetrySuffix = regexp.MustCompile(`\(\d+\)$`)
+
 // workflowFailureMessage returns the message of the attempt that failed first, rather than Argo's status.message,
-// which is the message of the Workflow's main DAG and not of the task that failed. When there is no such attempt, for
-// example when Argo compressed the nodes, it returns Argo's message.
+// which is the message of the Workflow's main DAG and not of the task that failed. It names the task in place of the
+// task's container, which the user never named. When there is no such attempt, for example when Argo compressed the
+// nodes, it returns Argo's message.
 func workflowFailureMessage(wf *workflow.Workflow) string {
 	var first *workflow.NodeStatus
 	for _, node := range wf.Status.Nodes {
@@ -100,7 +114,25 @@ func workflowFailureMessage(wf *workflow.Workflow) string {
 	if first == nil || first.Message == "" {
 		return wf.Status.Message
 	}
-	return first.Message
+	task := workflowTaskPath(wf.Name, first.Name)
+	if task == "" {
+		return first.Message
+	}
+	return fmt.Sprintf(msgWorkflowTaskFailed, task, strings.TrimPrefix(first.Message, argoMainContainerPrefix))
+}
+
+// workflowTaskPath turns Argo's node name, <workflow>.<group>(<retry>).<task>(<retry>), into group/task, where a
+// single task is its own group and a node without a retry strategy has no (<retry>).
+func workflowTaskPath(workflowName, nodeName string) string {
+	path, found := strings.CutPrefix(nodeName, workflowName+".")
+	if !found || path == "" {
+		return ""
+	}
+	elements := strings.Split(path, ".")
+	for i := range elements {
+		elements[i] = argoRetrySuffix.ReplaceAllString(elements[i], "")
+	}
+	return strings.Join(elements, "/")
 }
 
 func workloadRunnerFailedMessage(wlr *dromosv1alpha1.WorkloadRunner) string {
