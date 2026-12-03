@@ -93,7 +93,7 @@ describe("scheduling step with all modes enabled", () => {
       });
       try {
         await wrapper.setProps({ canSavePool: true });
-        wrapper.findComponent(Table).vm.$emit("new-department");
+        wrapper.findComponent(Table).vm.$emit("new-org-unit");
         await flushPromises();
         const department = wrapper.findComponent(NewDepartment);
         department.vm.$emit("saving", true);

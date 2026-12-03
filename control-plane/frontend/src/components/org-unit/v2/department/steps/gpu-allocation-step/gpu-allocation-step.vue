@@ -93,13 +93,11 @@ import { RunaiSectionTitle } from "@/components/common/runai-section-title";
 import { NodePoolDepartmentTable } from "@/components/org-unit/v2/common/node-pool-department-table";
 import { NodePoolSchedulingSettings } from "@/components/node-pools/node-pool-scheduling-settings";
 import { useNodePoolSchedulingData } from "@/composables/node-pool/use-node-pool-scheduling-data.composable";
+import { useOrgUnitSchedulingEdits } from "@/composables/org-unit/use-org-unit-scheduling-edits.composable";
 import {
-  createSchedulingDraft,
-  isDepartmentLimitBelowQuota,
+  EOrgUnitSchedulingEntity,
   toSchedulingCapabilities,
-  type IDepartmentSchedulingEdit,
   type SchedulingDraft,
-  NODE_POOL_RESOURCES_PATCH_BATCH_SIZE,
 } from "@/models/node-pool-scheduling.model";
 import { ENTITY_PRIORITY_SELECT_OPTIONS } from "@/models/org-unit.model";
 import { getGpuSchedulingFields } from "@/models/scheduling-mode.model";
@@ -109,11 +107,8 @@ import { savedSchedulingDraft } from "@/utils/node-pool-scheduling.util/saved-sc
 import {
   DepartmentNodePoolResourcesFilterSortFields,
   type DepartmentNodePoolResources,
-  type FailedNodePoolResourcesPatchRequest,
 } from "@/swagger-models/org-unit-service-client";
 import type { Nodepool, NodepoolMinimal } from "@/swagger-models/cluster-service-client";
-import { buildDepartmentSchedulingPatches } from "@/utils/node-pool-scheduling.util/node-pool-scheduling-save.util";
-import { extractErrorMessages } from "@/utils/error-alert.util";
 import { filterUtil } from "@/utils/filter.util/filter.util";
 
 export interface Props {
@@ -158,8 +153,6 @@ const {
 
 const ranks = ENTITY_PRIORITY_SELECT_OPTIONS.map((option) => option.value).reverse();
 const showSettings = ref(false);
-const saving = ref(false);
-const saveError = ref("");
 
 // Unknown capacity reads as Unlimited, so don't show that while the pool is still loading it.
 const isCapacityLoading = computed(() => loading.value && resources.value?.gpus == null);
@@ -178,17 +171,6 @@ const capabilities = computed(() => pool.value?.schedulingCapabilities ?? props.
 
 const savedDraft = computed<SchedulingDraft>(() =>
   savedSchedulingDraft(capabilities.value, pool.value?.schedulingConfiguration),
-);
-const draft = ref<SchedulingDraft>(savedDraft.value);
-// Reloading the same pool after a save returns a new object; new settings refresh the draft's settings, and only
-// a different pool drops the department edits, so rejected and unsent ones stay for a retry.
-watch(
-  () => JSON.stringify([pool.value?.id, capabilities.value, pool.value?.schedulingConfiguration]),
-  (_, previous) => {
-    const samePool = JSON.parse(previous ?? "[]")[0] === pool.value?.id;
-    const departments = samePool ? draft.value.departments : {};
-    draft.value = { ...createSchedulingDraft(savedDraft.value), departments };
-  },
 );
 
 // The department being edited may sit beyond the loaded pages; fetch its row so it can lead the table.
@@ -231,6 +213,19 @@ const rows = computed(() =>
     : baselineRows.value,
 );
 
+const { draft, saving, isDirty, applyEdit, validationError, message, save, discard } = useOrgUnitSchedulingEdits({
+  entity: EOrgUnitSchedulingEntity.Department,
+  pool,
+  savedDraft,
+  rows,
+  readOnly: () => props.readOnly,
+  canEdit: (id) => canEditDepartment(id) !== false,
+  refresh,
+  batchPatch: (request) => orgUnitService.batchPatchDepartmentNodePoolResources(request, { resolveRowFailures: true }),
+  validateBeforeSave: validateProjectQuotas,
+  onSaved: () => emit("saved"),
+});
+
 const stepRef = ref<HTMLElement>();
 watch(
   () => loading.value,
@@ -242,48 +237,7 @@ watch(
   },
 );
 
-const isDirty = computed(() => Object.keys(draft.value.departments).length > 0);
-
-function applyEdit(edit: IDepartmentSchedulingEdit): void {
-  if (saving.value || props.readOnly) return;
-  const next = { ...draft.value.departments[edit.id], ...edit };
-  if (edit.weight !== undefined) delete next.weightFromQuota;
-  const saved = rows.value.find((row) => row.orgUnitId === edit.id);
-  if (saved) {
-    if (next.rank === saved.rank) delete next.rank;
-    if (next.quota === saved.resources.gpu?.deserved) delete next.quota;
-    if (pool.value?.schedulingCapabilities?.adjustableWeights && next.weight === saved.resources.gpu?.overQuotaWeight)
-      delete next.weight;
-    if ((next.limit ?? -1) === (saved.resources.gpu?.limit ?? -1)) delete next.limit;
-  }
-  if (Object.keys(next).length === 1) delete draft.value.departments[edit.id];
-  else draft.value.departments[edit.id] = next;
-}
-
-const validationError = computed(() => {
-  if (!pool.value) return "";
-  try {
-    buildDepartmentSchedulingPatches(pool.value, draft.value);
-  } catch (error) {
-    return extractErrorMessages(error).join("; ");
-  }
-  const fields = getGpuSchedulingFields(toSchedulingCapabilities(draft.value));
-  for (const edit of Object.values(draft.value.departments)) {
-    if (canEditDepartment(edit.id) === false)
-      return "You do not have permission to update one of the edited departments.";
-    const original = rows.value.find((row) => row.orgUnitId === edit.id)?.resources.gpu;
-    const quota = edit.quota ?? original?.deserved;
-    const limit = edit.limit === undefined ? original?.limit : edit.limit;
-    if (fields.guaranteedGpus && fields.maxGpuAllocation && isDepartmentLimitBelowQuota(limit, quota))
-      return "Maximum allocation must be at least guaranteed GPUs.";
-  }
-  return "";
-});
-
-const message = computed(() => saveError.value || (isDirty.value ? validationError.value : ""));
-watch(draft, () => (saveError.value = ""), { deep: true });
-
-// A user who can read only this department in the cluster sees just its row; the form's footer saves it then.
+// A user who can read only this department in the cluster sees just its row.
 const ownRowOnly = computed(
   () =>
     !loading.value &&
@@ -291,7 +245,9 @@ const ownRowOnly = computed(
     rows.value.length > 0 &&
     rows.value.every((row) => row.orgUnitId === props.departmentId),
 );
-const showSaveButton = computed(() => !props.readOnly && permissions.value.view && !ownRowOnly.value);
+// With one node pool, or only its own row, there's a single thing to save, so the form's footer saves it.
+const savesInFooter = computed(() => !props.readOnly && (ownRowOnly.value || props.isOnlyNodePool));
+const showSaveButton = computed(() => !props.readOnly && permissions.value.view && !savesInFooter.value);
 
 const currentDepartmentValues = computed<IDepartmentPoolValues | undefined>(() => {
   const row = rows.value.find((candidate) => candidate.orgUnitId === props.departmentId);
@@ -314,9 +270,9 @@ watch(
   { immediate: true },
 );
 
-async function validateProjectQuotas(): Promise<void> {
-  if (!getGpuSchedulingFields(toSchedulingCapabilities(draft.value)).guaranteedGpus) return;
-  for (const edit of Object.values(draft.value.departments)) {
+async function validateProjectQuotas(edits: SchedulingDraft): Promise<void> {
+  if (!getGpuSchedulingFields(toSchedulingCapabilities(edits)).guaranteedGpus) return;
+  for (const edit of Object.values(edits.departments)) {
     if (edit.quota === undefined) continue;
     const context = await loadQuotaContext(edit.id);
     if (context.enforceChildQuota && (context.childQuotaSum == null || edit.quota < context.childQuotaSum))
@@ -324,66 +280,11 @@ async function validateProjectQuotas(): Promise<void> {
   }
 }
 
-// Rejects with the reason when anything stays unsaved; saved rows leave the draft either way.
-let pendingSave: Promise<void> | undefined;
-
-// The card's Save and the unsaved-changes dialog can both ask to save; they share one request.
-function save(): Promise<void> {
-  pendingSave ??= runSave().finally(() => (pendingSave = undefined));
-  return pendingSave;
-}
-
-// Saved rows leave the draft batch by batch, so failed rows and rows a failed request never sent stay for a retry.
-async function runSave(): Promise<void> {
-  if (!pool.value || !isDirty.value) return;
-  if (validationError.value) throw new Error(validationError.value);
-  saving.value = true;
-  saveError.value = "";
-  const failed: FailedNodePoolResourcesPatchRequest[] = [];
-  let anyBatchSent = false;
-  try {
-    await validateProjectQuotas();
-    const patchRequests = buildDepartmentSchedulingPatches(pool.value, draft.value);
-    try {
-      for (let start = 0; start < patchRequests.length; start += NODE_POOL_RESOURCES_PATCH_BATCH_SIZE) {
-        const batch = patchRequests.slice(start, start + NODE_POOL_RESOURCES_PATCH_BATCH_SIZE);
-        const result = await orgUnitService.batchPatchDepartmentNodePoolResources({ patchRequests: batch });
-        anyBatchSent = true;
-        const failedIds = new Set((result.failed ?? []).map((failure) => failure.payload?.orgUnitId));
-        for (const row of batch) if (!failedIds.has(row.orgUnitId)) delete draft.value.departments[row.orgUnitId];
-        failed.push(...(result.failed ?? []));
-      }
-    } finally {
-      await refresh();
-      if (anyBatchSent) emit("saved");
-    }
-    if (failed.length) {
-      throw new Error(
-        `Some departments weren't saved: ${failed.map((failure) => `${departmentName(failure.payload?.orgUnitId)}: ${failure.message || "unknown error"}`).join("; ")}`,
-      );
-    }
-  } catch (error) {
-    saveError.value = extractErrorMessages(error, "Could not save GPU allocation.").join("; ");
-    throw error;
-  } finally {
-    saving.value = false;
-  }
-}
-
-function departmentName(id?: string): string {
-  return rows.value.find((row) => row.orgUnitId === id)?.orgUnitName ?? id ?? "Unknown department";
-}
-
 async function saveFromCard(): Promise<void> {
   await save().catch(() => undefined);
 }
 
-function discard(): void {
-  draft.value = createSchedulingDraft(savedDraft.value);
-  saveError.value = "";
-}
-
-defineExpose({ save, discard, isDirty, savesInFooter: computed(() => !props.readOnly && ownRowOnly.value) });
+defineExpose({ save, discard, isDirty, savesInFooter });
 </script>
 
 <style scoped lang="scss">

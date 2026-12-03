@@ -8,7 +8,10 @@ import { useAuthStore } from "@/stores/auth.store/index";
 import type { PermittedScopes } from "@/swagger-models/authorization-client/index";
 import {
   DEPARTMENT_LOAD_ALL_PAGE_SIZE,
+  EOrgUnitSchedulingEntity,
   type IDepartmentPages,
+  type IDepartmentValidationContext,
+  type ISchedulingScope,
   type ISchedulingTotals,
 } from "@/models/node-pool-scheduling.model";
 import { usePermissionStore } from "@/stores/permissions.store/index";
@@ -16,23 +19,37 @@ import { useSettingStore } from "@/stores/setting.store/index";
 import { orgUnitSettingsService } from "@/services/control-plane/org-unit-settings.service/org-unit-settings.service";
 import { Action, ResourceType } from "@/swagger-models/authorization-client/index";
 import type { Nodepool } from "@/swagger-models/cluster-service-client/index";
-import type { DepartmentNodePoolResources } from "@/swagger-models/org-unit-service-client/index";
+import type {
+  DepartmentNodePoolResources,
+  ProjectNodePoolResources,
+} from "@/swagger-models/org-unit-service-client/index";
 import { ENTITY_PRIORITY_SELECT_OPTIONS } from "@/models/org-unit.model";
 import { useNodePoolWizardData } from "./use-node-pool-wizard-data.composable";
-import { isDepartmentInScopes } from "@/composables/org-unit/use-department-edit-access.composable";
+import { isDepartmentInScopes, isProjectInScopes } from "@/composables/org-unit/use-department-edit-access.composable";
 import {
   loadDepartmentQuota,
   loadNodePoolGpuLimits,
-  loadSchedulingDepartmentPage,
+  loadSchedulingPage,
+  projectNonPreemptibleUsage,
   schedulingSnapshotTotals,
   loadSchedulingTotals,
 } from "@/composables/node-pool/node-pool-scheduling-data.util";
 import { extractErrorMessages } from "@/utils/error-alert.util/index";
 
-export function useNodePoolSchedulingData(
-  poolId: Ref<string>,
-  options: { fallbackPool?: () => Nodepool | undefined } = {},
-) {
+export type SchedulingRow = DepartmentNodePoolResources | ProjectNodePoolResources;
+
+export interface INodePoolSchedulingDataOptions {
+  fallbackPool?: () => Nodepool | undefined;
+  entity?: EOrgUnitSchedulingEntity;
+  // Required for projects: the table lists only this department's projects.
+  parentId?: string;
+}
+
+export function useNodePoolSchedulingData(poolId: Ref<string>, options: INodePoolSchedulingDataOptions = {}) {
+  const entity = options.entity ?? EOrgUnitSchedulingEntity.Department;
+  const isProject = entity === EOrgUnitSchedulingEntity.Project;
+  const resourceType = isProject ? ResourceType.Project : ResourceType.Department;
+  const loadFailedMessage = isProject ? "Failed to load projects." : "Failed to load departments.";
   const permissionStore = usePermissionStore();
   const settingStore = useSettingStore();
   const authStore = useAuthStore();
@@ -48,22 +65,43 @@ export function useNodePoolSchedulingData(
       (snapshot.value && scopes?.clusters?.includes(snapshot.value.clusterId))
     );
   }
-  const totalsComplete = computed(() => coversCluster(departmentScopes.value[Action.Read]));
+  const totalsComplete = computed(() =>
+    isProject
+      ? isProjectInScopes(
+          projectScopes.value[Action.Read],
+          { parentId: options.parentId, clusterId: snapshot.value?.clusterId },
+          authStore.currentUser.tenantId,
+        )
+      : coversCluster(departmentScopes.value[Action.Read]),
+  );
+  const canCreateProject = computed(
+    () =>
+      isProject &&
+      permissionStore.hasPermission(ResourceType.Project, Action.Create) &&
+      isProjectInScopes(
+        projectScopes.value[Action.Create],
+        { parentId: options.parentId, clusterId: snapshot.value?.clusterId },
+        authStore.currentUser.tenantId,
+      ),
+  );
   function canEditDepartment(id: string): boolean {
+    const clusterId = snapshot.value?.clusterId;
+    const tenantId = authStore.currentUser.tenantId;
     return (
       permissions.value.edit &&
-      isDepartmentInScopes(
-        departmentScopes.value[Action.Update],
-        { id, clusterId: snapshot.value?.clusterId },
-        authStore.currentUser.tenantId,
-      )
+      (isProject
+        ? isProjectInScopes(projectScopes.value[Action.Update], { id, parentId: options.parentId, clusterId }, tenantId)
+        : isDepartmentInScopes(departmentScopes.value[Action.Update], { id, clusterId }, tenantId))
     );
   }
   const permissions = computed(() => ({
-    view: permissionStore.hasPermission(ResourceType.Department, Action.Read),
-    edit: permissionStore.hasPermission(ResourceType.Department, Action.Update),
+    view: permissionStore.hasPermission(resourceType, Action.Read),
+    edit: permissionStore.hasPermission(resourceType, Action.Update),
   }));
-  const baselineRows = ref<DepartmentNodePoolResources[]>([]);
+  function schedulingScope(pool: Nodepool, rank?: string): ISchedulingScope {
+    return { poolId: pool.id, clusterId: pool.clusterId, rank, parentId: isProject ? options.parentId : undefined };
+  }
+  const baselineRows = ref<SchedulingRow[]>([]);
   const aggregates = ref<Record<string, ISchedulingTotals>>({});
   const rankCounts = ref<Record<string, number>>({});
   const quotaPolicy = ref<boolean>();
@@ -76,6 +114,7 @@ export function useNodePoolSchedulingData(
   const pendingRanks = new Map<string, Promise<boolean>>();
   // The next offset of each rank's own pages; undefined once a rank is fully loaded.
   const rankNextOffsets = new Map<string, number | undefined>();
+  const exhaustedRanks = ref<ReadonlySet<string>>(new Set());
   let pendingAll: Promise<boolean> | undefined;
   let scopeVersion = 0;
   function applySnapshotTotals(pool: Nodepool) {
@@ -87,7 +126,7 @@ export function useNodePoolSchedulingData(
     }
   }
   // Rows arrive from pages across all ranks and from per-rank pages, so they can overlap.
-  function mergeRows(rows: DepartmentNodePoolResources[]): number {
+  function mergeRows(rows: SchedulingRow[]): number {
     const byId = new Map(baselineRows.value.map((row) => [row.orgUnitId, row]));
     const before = byId.size;
     for (const row of rows) byId.set(row.orgUnitId, row);
@@ -105,7 +144,7 @@ export function useNodePoolSchedulingData(
     const pool = snapshot.value;
     if (!pool) return Promise.resolve(true);
     const current = scopeVersion;
-    pendingPage = loadSchedulingDepartmentPage({ poolId: pool.id, clusterId: pool.clusterId }, offset, limit)
+    pendingPage = loadSchedulingPage(schedulingScope(pool), offset, limit, entity)
       .then((page) => {
         if (current !== scopeVersion) return false;
         mergeRows(page.nodePoolResources);
@@ -115,8 +154,7 @@ export function useNodePoolSchedulingData(
         return true;
       })
       .catch((error) => {
-        if (current === scopeVersion)
-          loadError.value = extractErrorMessages(error, "Failed to load departments.").join(" ");
+        if (current === scopeVersion) loadError.value = extractErrorMessages(error, loadFailedMessage).join(" ");
         return false;
       })
       .finally(() => {
@@ -137,20 +175,20 @@ export function useNodePoolSchedulingData(
     const loadUntilNewRows = async (from: number): Promise<boolean> => {
       let next: number | undefined = from;
       while (next != null) {
-        const page = await loadSchedulingDepartmentPage({ poolId: pool.id, clusterId: pool.clusterId, rank }, next);
+        const page = await loadSchedulingPage(schedulingScope(pool, rank), next, undefined, entity);
         if (current !== scopeVersion) return false;
         const added = mergeRows(page.nodePoolResources);
         next = page.next;
         rankNextOffsets.set(rank, next);
         if (added) break;
       }
+      if (next == null) exhaustedRanks.value = new Set([...exhaustedRanks.value, rank]);
       completeIfAllLoaded(pool);
       return true;
     };
     const request = loadUntilNewRows(offset)
       .catch((error) => {
-        if (current === scopeVersion)
-          loadError.value = extractErrorMessages(error, "Failed to load departments.").join(" ");
+        if (current === scopeVersion) loadError.value = extractErrorMessages(error, loadFailedMessage).join(" ");
         return false;
       })
       .finally(() => {
@@ -185,6 +223,7 @@ export function useNodePoolSchedulingData(
   const departmentPages = computed<IDepartmentPages>(() => ({
     nextOffset: nextOffset.value,
     loadingAll: loadingAll.value,
+    exhaustedRanks: exhaustedRanks.value,
     loadNext,
     loadAll,
   }));
@@ -200,6 +239,7 @@ export function useNodePoolSchedulingData(
     pendingAll = undefined;
     pendingRanks.clear();
     rankNextOffsets.clear();
+    exhaustedRanks.value = new Set();
     loadingAll.value = false;
     if (poolChanged) {
       search.value = "";
@@ -213,7 +253,7 @@ export function useNodePoolSchedulingData(
   }
   async function loadScheduling(pool: Nodepool) {
     const current = scopeVersion;
-    const scope = { poolId: pool.id, clusterId: pool.clusterId };
+    const scope = schedulingScope(pool);
     const policy = async () => {
       try {
         const result = await orgUnitSettingsService.getLimitQuotaOverSubscription();
@@ -233,29 +273,32 @@ export function useNodePoolSchedulingData(
       }
       // Keep already visible pages mounted until their replacement is ready.
       const previousRowCount = baselineRows.value.length;
-      const [firstPage, scopes, projects] = await Promise.all([
-        loadSchedulingDepartmentPage(scope, 0),
-        permissionService.getPermittedScopesForAction(ResourceType.Department),
-        permissionService.getPermittedScopesForAction(ResourceType.Project).catch(() => ({})),
+      // Only the listed kind's scopes decide what is shown; the other kind's only gates resets.
+      const [firstPage, scopes, otherScopes] = await Promise.all([
+        loadSchedulingPage(scope, 0, undefined, entity),
+        permissionService.getPermittedScopesForAction(resourceType),
+        permissionService
+          .getPermittedScopesForAction(isProject ? ResourceType.Department : ResourceType.Project)
+          .catch(() => ({})),
       ]);
       if (scopeVersion !== current) return;
-      departmentScopes.value = scopes;
-      projectScopes.value = projects;
+      departmentScopes.value = isProject ? otherScopes : scopes;
+      projectScopes.value = isProject ? scopes : otherScopes;
       const rows = [...firstPage.nodePoolResources];
       let next = firstPage.next;
       while (next != null && rows.length < previousRowCount) {
-        const page = await loadSchedulingDepartmentPage(scope, next);
+        const page = await loadSchedulingPage(scope, next, undefined, entity);
         if (scopeVersion !== current) return;
         rows.push(...page.nodePoolResources);
         next = page.next;
       }
       const rawWeightsAvailable = pool.schedulingCapabilities?.adjustableWeights === true;
       const ranks = ENTITY_PRIORITY_SELECT_OPTIONS.map((option) => option.value);
-      const rowsComplete = next == null && coversCluster(scopes[Action.Read]);
+      const rowsComplete = next == null && totalsComplete.value;
       const snapshotTotals = rowsComplete ? schedulingSnapshotTotals(rows, rawWeightsAvailable) : undefined;
       const visibleCounts: Record<string, number> = {};
       for (const row of rows) visibleCounts[row.rank] = (visibleCounts[row.rank] ?? 0) + 1;
-      const serverRanks = snapshotTotals ? undefined : (await loadSchedulingTotals(scope)).ranks;
+      const serverRanks = snapshotTotals ? undefined : (await loadSchedulingTotals(scope, entity)).ranks;
       if (scopeVersion !== current) return;
       const perRank = ranks.map((rank) => {
         if (snapshotTotals) {
@@ -274,7 +317,7 @@ export function useNodePoolSchedulingData(
           totals: { weightsSum: sums?.weightsSum ?? 0, deservedSum: sums?.deservedSum ?? 0 },
         };
       });
-      // Every department has one of these ranks, so their sums make up the pool's total.
+      // Every row has one of these ranks, so their sums make up the pool's total.
       const total = perRank.reduce(
         (sum, { totals }) => ({
           weightsSum: sum.weightsSum + totals.weightsSum,
@@ -341,10 +384,18 @@ export function useNodePoolSchedulingData(
       if (version !== scopeVersion) throw new Error("Node pool changed. Try again.");
       return hasLimits;
     },
-    loadQuotaContext: async (id: string) => {
+    loadQuotaContext: async (id: string): Promise<IDepartmentValidationContext> => {
       const pool = snapshot.value;
       const version = scopeVersion;
       if (!pool || quotaPolicy.value === undefined) throw new Error(policyError.value || "Quota policy is unavailable.");
+      if (isProject) {
+        const row = baselineRows.value.find((candidate) => candidate.orgUnitId === id);
+        return {
+          entity,
+          enforceQuotaLimit: quotaPolicy.value,
+          nonPreemptibleUsage: projectNonPreemptibleUsage(row as ProjectNodePoolResources | undefined),
+        };
+      }
       const quota = await loadDepartmentQuota({ poolId: pool.id, clusterId: pool.clusterId }, id);
       if (version !== scopeVersion) throw new Error("Node pool changed. Try again.");
       return { ...quota, enforceChildQuota: quotaPolicy.value };
@@ -357,6 +408,7 @@ export function useNodePoolSchedulingData(
     permissions,
     totalsComplete,
     canEditDepartment,
+    canCreateProject,
     canResetResources,
     quotaPolicy,
     policyError,

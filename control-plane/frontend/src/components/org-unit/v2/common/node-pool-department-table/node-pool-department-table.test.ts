@@ -4,10 +4,15 @@
  */
 import { ESchedulingMode } from "@/models/scheduling-mode.model";
 import { flushPromises, mount } from "@vue/test-utils";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { nextTick } from "vue";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { createTestingPinia } from "@pinia/testing";
 import { QCheckbox, QToggle, QResizeObserver, Quasar } from "quasar";
-import { EResourceEditorKind, type SchedulingDraft } from "@/models/node-pool-scheduling.model";
+import {
+  EOrgUnitSchedulingEntity,
+  EResourceEditorKind,
+  type SchedulingDraft,
+} from "@/models/node-pool-scheduling.model";
 import type { DepartmentNodePoolResources } from "@/swagger-models/org-unit-service-client/index";
 import { SchedulingMoveToRankDialog as MoveToRankModal } from "@/components/node-pools/scheduling-move-to-rank-dialog";
 import { RunaiPageActions } from "@/components/common/runai-page-actions/index";
@@ -270,8 +275,16 @@ describe("simulation capacity", () => {
       };
       trigger(false);
       expect(pages.loadNext).not.toHaveBeenCalled();
+      expect(wrapper.find('[aid="page-loading-Medium"]').exists()).toBe(false);
+      let finishPage: (value: boolean) => void = () => undefined;
+      pages.loadNext.mockReturnValueOnce(new Promise<boolean>((resolve) => (finishPage = resolve)));
       trigger(true);
       expect(pages.loadNext).toHaveBeenCalledTimes(1);
+      await nextTick();
+      expect(wrapper.get('[aid="page-loading-Medium"]').attributes("aria-label")).toBe("Loading more departments");
+      finishPage(true);
+      await flushPromises();
+      expect(wrapper.find('[aid="page-loading-Medium"]').exists()).toBe(false);
       await wrapper.setProps({
         rows: [...members.slice(0, 50), rows[0]],
         departmentPages: { ...pages, nextOffset: 100 },
@@ -287,6 +300,58 @@ describe("simulation capacity", () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+
+  it("stops paging a rank whose last page is loaded, even when its count says more", async () => {
+    vi.stubGlobal(
+      "IntersectionObserver",
+      class {
+        observe() {}
+        disconnect() {}
+      },
+    );
+    onTestFinished(() => {
+      vi.unstubAllGlobals();
+    });
+    wrapper = renderSimulation(40);
+    const members = Array.from({ length: 3 }, (_, i) => ({
+      ...rows[0],
+      orgUnitId: String(i),
+      orgUnitName: `demo-${i}`,
+      rank: "Medium",
+    }));
+    const pages = { nextOffset: 50, loadingAll: false, loadNext: vi.fn().mockResolvedValue(true), loadAll: vi.fn() };
+    await wrapper.setProps({
+      rows: [...members, rows[0]],
+      departmentPages: pages,
+      rankCounts: { Medium: 4, MediumLow: 1 },
+      ranks: ["Medium", "MediumLow"],
+      draft: { ...draft, mode: ESchedulingMode.Ranked },
+    });
+    await wrapper.get('[aid="rank-MediumLow"]').trigger("click");
+    await wrapper.get('[aid="rank-Medium"]').trigger("click");
+    expect(wrapper.find(".department-page-end").exists()).toBe(true);
+
+    await wrapper.setProps({ departmentPages: { ...pages, exhaustedRanks: new Set(["Medium"]) } });
+
+    expect(wrapper.findAll(".department-name")).toHaveLength(3);
+    expect(wrapper.find(".department-page-end").exists()).toBe(false);
+    expect(pages.loadNext).not.toHaveBeenCalled();
+  });
+
+  it("shows a loading row under the shown rows while every page loads", async () => {
+    wrapper = renderSimulation(40);
+    const members = Array.from({ length: 50 }, (_, i) => ({ ...rows[0], orgUnitId: String(i), orgUnitName: `d-${i}` }));
+    await wrapper.setProps({
+      rows: members,
+      departmentPages: { nextOffset: 50, loadingAll: true, loadNext: vi.fn(), loadAll: vi.fn() },
+    });
+    expect(wrapper.find('[aid="page-loading-all"]').exists()).toBe(true);
+
+    await wrapper.setProps({
+      departmentPages: { nextOffset: undefined, loadingAll: false, loadNext: vi.fn(), loadAll: vi.fn() },
+    });
+    expect(wrapper.find('[aid="page-loading-all"]').exists()).toBe(false);
   });
 
   it("waits for matching peers across pages before reporting no results or sending a simulation", async () => {
@@ -1590,5 +1655,75 @@ describe("the department being edited", () => {
     );
     expect(editors.some((editor) => editor.props("kind") === EResourceEditorKind.Limit)).toBe(columns.includes("limit"));
     wrapper.unmount();
+  });
+});
+
+describe("projects of a department", () => {
+  const mountProjects = (props: Record<string, unknown> = {}) =>
+    mount(Table, {
+      props: {
+        poolId: "17",
+        rows,
+        draft,
+        aggregates: { all: { weightsSum: 4, deservedSum: 6 } },
+        ranks: [],
+        readonly: false,
+        loading: false,
+        entity: EOrgUnitSchedulingEntity.Project,
+        parentId: "dep-1",
+        ...props,
+      },
+      global: {
+        plugins: [Quasar, createTestingPinia({ createSpy: vi.fn })],
+        directives: { "click-outside": {}, permission: {} },
+      },
+    });
+
+  it("names the rows, the action and the empty state as projects", async () => {
+    const wrapper = mountProjects();
+
+    expect(wrapper.find('[aid="new-department"]').exists()).toBe(false);
+    await wrapper.get('[aid="new-project"]').trigger("click");
+    expect(wrapper.emitted("new-org-unit")).toHaveLength(1);
+    expect(wrapper.get('[aid="new-project"]').text()).toContain("New project");
+    expect(wrapper.findComponent(RunaiPageActions).props("searchTooltipText")).toBe("Search projects");
+    expect(wrapper.findComponent(SchedulingFilters).props("nameLabel")).toBe("Project");
+    expect(wrapper.findAll(".column-department").at(0)?.text()).toContain("Project");
+
+    await wrapper.setProps({ rows: [], baselineRows: [] });
+    expect(wrapper.get(".scheduling-empty").text()).toBe("No projects yet");
+    wrapper.unmount();
+  });
+
+  it("warns when the projects' quota exceeds the department's, not the node pool's", () => {
+    const guaranteed: SchedulingDraft = { ...draft, mode: ESchedulingMode.Guaranteed, automaticWeights: true };
+    const totals = { all: { weightsSum: 6, deservedSum: 6 } };
+    const over = mountProjects({ draft: guaranteed, capacity: 100, quotaCeiling: 4, aggregates: totals });
+    const unlimited = mountProjects({ draft: guaranteed, capacity: 4, aggregates: totals });
+
+    expect(over.get(".quota-warning").text()).toContain("exceeds the department's quota by 2 GPUs");
+    expect(over.get(".quota-warning").text()).toContain("Projects may not receive");
+    expect(unlimited.find(".quota-warning").exists()).toBe(false);
+    over.unmount();
+    unlimited.unmount();
+  });
+
+  it("simulates the projects under their department", async () => {
+    vi.useFakeTimers();
+    vi.mocked(simulateNodePool).mockReset().mockResolvedValue({ orgUnits: [] });
+    const wrapper = mountProjects({ capacity: 8 });
+    try {
+      await wrapper.get('[role="switch"]').trigger("click");
+      await vi.advanceTimersByTimeAsync(500);
+
+      expect(vi.mocked(simulateNodePool).mock.lastCall?.[1]).toMatchObject({
+        orgUnitType: "project",
+        parent: { id: "dep-1" },
+        nodePool: { capacity: { gpu: 8 } },
+      });
+    } finally {
+      wrapper.unmount();
+      vi.useRealTimers();
+    }
   });
 });

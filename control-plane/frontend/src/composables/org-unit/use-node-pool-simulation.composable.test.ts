@@ -11,6 +11,7 @@ import {
   mapSimulationResponse,
   defaultSimulationDemand,
 } from "@/utils/node-pool-scheduling.util/node-pool-simulation.util";
+import { EOrgUnitSchedulingEntity } from "@/models/node-pool-scheduling.model";
 import { useNodePoolSimulation as useSimulation } from "@/composables/org-unit/use-node-pool-simulation.composable";
 import { orgUnitService } from "@/services/control-plane/org-unit.service/org-unit.service";
 vi.mock("@/services/control-plane/org-unit.service/org-unit.service", () => ({
@@ -61,6 +62,20 @@ describe("simulation contract", () => {
     const input = scenario();
     input.draft.mode = mode;
     expect(() => buildSimulationRequest(input)).toThrow(/supported scheduling mode/);
+  });
+  it("simulates projects among the siblings under their department", () => {
+    const result = buildSimulationRequest({
+      ...scenario(),
+      entity: EOrgUnitSchedulingEntity.Project,
+      parentId: "dep-1",
+    });
+    expect(result.orgUnitType).toBe("project");
+    expect(result.parent).toEqual({ id: "dep-1" });
+  });
+  it("refuses a project simulation without its department", () => {
+    expect(() => buildSimulationRequest({ ...scenario(), entity: EOrgUnitSchedulingEntity.Project })).toThrow(
+      "The parent department is unavailable.",
+    );
   });
   it("includes offscreen edits and demands, omits inactive fields, and defaults to half capacity", () => {
     const input = scenario();

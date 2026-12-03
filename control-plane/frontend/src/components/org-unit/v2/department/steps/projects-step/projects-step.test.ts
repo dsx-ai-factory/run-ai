@@ -1,0 +1,398 @@
+/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
+import { Quasar } from "quasar";
+import { computed, defineComponent, h, ref } from "vue";
+import ProjectsStep from "./projects-step.vue";
+import { orgUnitService } from "@/services/control-plane/org-unit.service/org-unit.service";
+import type { ProjectNodePoolResources } from "@/swagger-models/org-unit-service-client";
+import { EOrgUnitSchedulingEntity } from "@/models/node-pool-scheduling.model";
+
+const DEPARTMENT_ID = "dep-1";
+const POOL = {
+  id: "pool-1",
+  name: "default",
+  clusterId: "cluster-1",
+  schedulingCapabilities: { quota: true, ranks: true, adjustableWeights: false, limits: true, cpuQuota: false },
+};
+
+const row = (orgUnitId: string, deserved = 0): ProjectNodePoolResources =>
+  ({
+    orgUnitId,
+    orgUnitName: orgUnitId,
+    parentId: DEPARTMENT_ID,
+    nodePoolId: POOL.id,
+    rank: "MEDIUM_LOW",
+    resources: { gpu: { deserved, overQuotaWeight: 2, limit: -1 } },
+  }) as unknown as ProjectNodePoolResources;
+
+const data = vi.hoisted(() => ({
+  state: {} as Record<string, unknown>,
+  options: undefined as unknown,
+}));
+
+vi.mock("@/composables/node-pool/use-node-pool-scheduling-data.composable", () => ({
+  useNodePoolSchedulingData: (_pool: unknown, options: unknown) => {
+    data.options = options;
+    return data.state;
+  },
+}));
+vi.mock("@/services/control-plane/org-unit.service/org-unit.service", () => ({
+  orgUnitService: {
+    getDepartmentNodePoolResources: vi.fn(),
+    batchPatchProjectNodePoolResources: vi.fn(),
+  },
+}));
+vi.mock("@/stores/permissions.store/index", () => ({
+  usePermissionStore: () => ({ hasPermission: () => true }),
+}));
+
+const TableStub = defineComponent({
+  name: "NodePoolDepartmentTable",
+  emits: ["edit", "discard", "new-org-unit"],
+  props: {
+    rows: { type: Array, default: () => [] },
+    entity: String,
+    parentId: String,
+    quotaCeiling: Number,
+    capacity: Number,
+    hideNewDepartment: Boolean,
+    readonly: Boolean,
+    draft: Object,
+  },
+  setup: () => () => h("div", { class: "table-stub" }),
+});
+const DialogStub = defineComponent({
+  name: "NodePoolNewProjectDialog",
+  emits: ["created", "close"],
+  props: { clusterId: String, departmentId: String, clusterName: String, canCreate: Boolean },
+  setup: () => () => h("div", { class: "new-project-dialog-stub" }),
+});
+
+let wrapper: VueWrapper;
+const refresh = vi.fn();
+
+const setData = (overrides: Record<string, unknown> = {}) => {
+  data.state = {
+    snapshot: ref(POOL),
+    baselineRows: ref([row("p-1", 2), row("p-2", 1)]),
+    departmentPages: ref(undefined),
+    aggregates: ref({}),
+    rankCounts: ref({}),
+    resources: ref({ gpus: 144 }),
+    permissions: computed(() => ({ view: true, edit: true })),
+    totalsComplete: ref(true),
+    canEditDepartment: (id: string) => id !== "p-locked",
+    loadError: ref(""),
+    loading: ref(false),
+    search: ref(""),
+    rank: ref(undefined),
+    refresh,
+    loadQuotaContext: vi.fn(),
+    canCreateProject: computed(() => true),
+    quotaPolicy: ref(false),
+    ...overrides,
+  };
+};
+
+const mountStep = async (props: Record<string, unknown> = {}) => {
+  wrapper = mount(ProjectsStep, {
+    props: { departmentId: DEPARTMENT_ID, nodePoolId: POOL.id, nodePoolName: POOL.name, ...props },
+    global: {
+      plugins: [Quasar],
+      stubs: {
+        NodePoolDepartmentTable: TableStub,
+        NodePoolSchedulingSettings: true,
+        NodePoolNewProjectDialog: DialogStub,
+      },
+    },
+  });
+  await flushPromises();
+};
+
+const table = () => wrapper.findComponent(TableStub);
+const step = () => wrapper.vm as unknown as { save: () => Promise<void>; isDirty: boolean; savesInFooter: boolean };
+
+describe("ProjectsStep", () => {
+  beforeEach(() => {
+    setData();
+    refresh.mockReset().mockResolvedValue(undefined);
+    vi.mocked(orgUnitService.batchPatchProjectNodePoolResources)
+      .mockReset()
+      .mockResolvedValue({ failed: [], totalFailed: 0 } as never);
+    vi.mocked(orgUnitService.getDepartmentNodePoolResources)
+      .mockReset()
+      .mockResolvedValue({ nodePoolResources: [{ resources: { gpu: { deserved: 30 } } }] } as never);
+  });
+
+  afterEach(() => wrapper?.unmount());
+
+  it("loads the department's projects and shows them in the projects table", async () => {
+    await mountStep();
+
+    expect(data.options).toMatchObject({ entity: EOrgUnitSchedulingEntity.Project, parentId: DEPARTMENT_ID });
+    expect(table().props()).toMatchObject({
+      entity: EOrgUnitSchedulingEntity.Project,
+      parentId: DEPARTMENT_ID,
+      capacity: 144,
+      hideNewDepartment: false,
+    });
+    expect(wrapper.text()).toContain("Set how GPU capacity is split between projects in this node pool");
+  });
+
+  it("shows the department's quota over the pool's capacity, and limits the projects to it", async () => {
+    await mountStep();
+
+    expect(wrapper.text()).toContain("Department / Node pool capacity");
+    expect(wrapper.get('[aid="projects-gpu-capacity"]').text()).toContain("30/144");
+    expect(table().props("quotaCeiling")).toBe(30);
+  });
+
+  it("keeps the capacity loading until the department's quota arrives, instead of showing it as unknown", async () => {
+    let resolveQuota: (value: unknown) => void = () => undefined;
+    vi.mocked(orgUnitService.getDepartmentNodePoolResources).mockReturnValue(
+      new Promise((resolve) => (resolveQuota = resolve)) as never,
+    );
+    await mountStep();
+
+    expect(wrapper.find('[aid="projects-gpu-capacity-loading"]').exists()).toBe(true);
+    expect(wrapper.get('[aid="projects-gpu-capacity"]').text()).not.toContain("Unknown");
+
+    resolveQuota({ nodePoolResources: [{ resources: { gpu: { deserved: 30 } } }] });
+    await flushPromises();
+
+    expect(wrapper.find('[aid="projects-gpu-capacity-loading"]').exists()).toBe(false);
+    expect(wrapper.get('[aid="projects-gpu-capacity"]').text()).toContain("30/144");
+  });
+
+  it("says when the department's quota fails to load, and loads it again on retry", async () => {
+    vi.mocked(orgUnitService.getDepartmentNodePoolResources).mockRejectedValueOnce(new Error("boom"));
+    await mountStep();
+
+    expect(wrapper.get('[aid="projects-gpu-capacity"]').text()).toContain("Unknown/144");
+    expect(wrapper.get('[aid="department-quota-error"]').text()).toContain(
+      "The department's quota couldn't be loaded, so projects' quota isn't checked against it.",
+    );
+    expect(table().props("quotaCeiling")).toBeUndefined();
+
+    await wrapper.get('[aid="retry-department-quota"]').trigger("click");
+    await flushPromises();
+
+    expect(wrapper.find('[aid="department-quota-error"]').exists()).toBe(false);
+    expect(wrapper.get('[aid="projects-gpu-capacity"]').text()).toContain("30/144");
+    expect(table().props("quotaCeiling")).toBe(30);
+  });
+
+  it("stops loading the capacity when the node pool fails to load", async () => {
+    setData({ snapshot: ref(undefined), resources: ref(undefined), loadError: ref("Couldn't load the node pool.") });
+    await mountStep({ minimalNodePool: POOL });
+
+    expect(wrapper.find('[aid="projects-gpu-capacity-loading"]').exists()).toBe(false);
+    expect(wrapper.find('[aid="retry-projects"]').exists()).toBe(true);
+  });
+
+  it.each([
+    { isOnlyNodePool: false, readOnly: false, savesInFooter: false },
+    { isOnlyNodePool: true, readOnly: false, savesInFooter: true },
+    { isOnlyNodePool: true, readOnly: true, savesInFooter: false },
+  ])(
+    "saves from the footer only for a single editable node pool: $isOnlyNodePool pool, read-only $readOnly",
+    async ({ isOnlyNodePool, readOnly, savesInFooter }) => {
+      await mountStep({ isOnlyNodePool, readOnly });
+
+      expect(step().savesInFooter).toBe(savesInFooter);
+      expect(wrapper.find('[aid="save-projects"]').exists()).toBe(!isOnlyNodePool && !readOnly);
+    },
+  );
+
+  it("sets no ceiling for a department with unlimited quota", async () => {
+    vi.mocked(orgUnitService.getDepartmentNodePoolResources).mockResolvedValue({
+      nodePoolResources: [{ resources: { gpu: { deserved: -1 } } }],
+    } as never);
+    await mountStep();
+
+    expect(wrapper.get('[aid="projects-gpu-capacity"]').text()).toContain("Unlimited/144");
+    expect(table().props("quotaCeiling")).toBeUndefined();
+  });
+
+  it("shows only the pool's capacity, with no ceiling, when the pool has no quota", async () => {
+    setData({
+      snapshot: ref({ ...POOL, schedulingCapabilities: { quota: false, ranks: false, adjustableWeights: true } }),
+    });
+    await mountStep();
+
+    expect(wrapper.text()).toContain("Total node pool capacity");
+    expect(wrapper.get('[aid="projects-gpu-capacity"]').text()).toContain("144");
+    expect(wrapper.get('[aid="projects-gpu-capacity"]').text()).not.toContain("/");
+    expect(table().props("quotaCeiling")).toBeUndefined();
+  });
+
+  it("saves project rows through the projects API, then clears the draft", async () => {
+    await mountStep();
+    table().vm.$emit("edit", { id: "p-1", quota: 4 });
+    await flushPromises();
+    expect(step().isDirty).toBe(true);
+
+    await wrapper.get('[aid="save-projects"]').trigger("click");
+    await flushPromises();
+
+    expect(orgUnitService.batchPatchProjectNodePoolResources).toHaveBeenCalledWith(
+      { patchRequests: [{ orgUnitId: "p-1", nodePoolId: POOL.id, resources: { gpu: { deserved: 4 } } }] },
+      { resolveRowFailures: true },
+    );
+    expect(wrapper.emitted("saved")).toHaveLength(1);
+    expect(step().isDirty).toBe(false);
+  });
+
+  describe("when projects' quota may not exceed the department's quota", () => {
+    beforeEach(() =>
+      setData({
+        quotaPolicy: ref(true),
+        aggregates: ref({ all: { weightsSum: 4, deservedSum: 3, finiteQuotaSum: 3, unlimitedQuotaCount: 0 } }),
+      }),
+    );
+
+    it("blocks the save while the projects' total is above the department's quota", async () => {
+      await mountStep();
+      table().vm.$emit("edit", { id: "p-1", quota: 30 });
+      await flushPromises();
+
+      expect(wrapper.get('[role="alert"]').text()).toBe(
+        "Projects' quota totals 31 GPUs, above the department's quota of 30 GPUs. Reduce projects' quota to save.",
+      );
+      expect(wrapper.get('[aid="save-projects"]').attributes("disabled")).toBeDefined();
+    });
+
+    it("saves a transfer between projects, sending the reduction first", async () => {
+      setData({
+        quotaPolicy: ref(true),
+        baselineRows: ref([row("p-1", 26), row("p-2", 4)]),
+        aggregates: ref({ all: { weightsSum: 4, deservedSum: 30, finiteQuotaSum: 30, unlimitedQuotaCount: 0 } }),
+      });
+      await mountStep();
+      table().vm.$emit("edit", { id: "p-2", quota: 8 });
+      await flushPromises();
+      expect(wrapper.get('[aid="save-projects"]').attributes("disabled")).toBeDefined();
+
+      table().vm.$emit("edit", { id: "p-1", quota: 22 });
+      await flushPromises();
+      expect(wrapper.findAll('[role="alert"]')).toHaveLength(0);
+      await step().save();
+
+      const [[request]] = vi.mocked(orgUnitService.batchPatchProjectNodePoolResources).mock.calls;
+      expect(request.patchRequests?.map((patch) => patch.orgUnitId)).toEqual(["p-1", "p-2"]);
+    });
+  });
+
+  it("sends quota reductions in the first batch when a save spans several", async () => {
+    const rows = Array.from({ length: 101 }, (_, index) => row(`p-${index}`, 5));
+    setData({ baselineRows: ref(rows) });
+    await mountStep();
+    for (let index = 0; index < 100; index++) table().vm.$emit("edit", { id: `p-${index}`, quota: 6 });
+    table().vm.$emit("edit", { id: "p-100", quota: 1 });
+    await flushPromises();
+
+    await step().save();
+
+    const batches = vi.mocked(orgUnitService.batchPatchProjectNodePoolResources).mock.calls.map(([request]) => request);
+    expect(batches.map((batch) => batch.patchRequests?.length)).toEqual([100, 1]);
+    expect(batches[0].patchRequests?.[0].orgUnitId).toBe("p-100");
+  });
+
+  it("stops sending batches once a whole batch is rejected", async () => {
+    const rows = Array.from({ length: 101 }, (_, index) => row(`p-${index}`, 5));
+    setData({ baselineRows: ref(rows) });
+    vi.mocked(orgUnitService.batchPatchProjectNodePoolResources).mockImplementation(
+      async (request) =>
+        ({
+          totalFailed: request.patchRequests?.length,
+          failed: request.patchRequests?.map((payload) => ({ payload, message: "quota exceeded" })),
+        }) as never,
+    );
+    await mountStep();
+    for (let index = 0; index < 101; index++) table().vm.$emit("edit", { id: `p-${index}`, quota: 6 });
+    await flushPromises();
+
+    await expect(step().save()).rejects.toThrow("quota exceeded");
+
+    expect(orgUnitService.batchPatchProjectNodePoolResources).toHaveBeenCalledTimes(1);
+    expect(step().isDirty).toBe(true);
+  });
+
+  it("hides New project when the user can't create projects under this department", async () => {
+    setData({ canCreateProject: computed(() => false) });
+    await mountStep();
+
+    expect(table().props("hideNewDepartment")).toBe(true);
+  });
+
+  it("shows the pool's capacity as unknown until GPU telemetry arrives", async () => {
+    setData({ resources: ref(undefined) });
+    await mountStep();
+
+    expect(wrapper.get('[aid="projects-gpu-capacity"]').text()).toContain("Unknown");
+    expect(wrapper.get('[aid="projects-gpu-capacity"]').text()).not.toContain("Unlimited");
+  });
+
+  it("shows a rejection that covers the whole department once", async () => {
+    const message = "projects' quota exceeds the department's quota";
+    vi.mocked(orgUnitService.batchPatchProjectNodePoolResources).mockResolvedValue({
+      totalFailed: 2,
+      failed: [
+        { payload: { orgUnitId: "p-1" }, message },
+        { payload: { orgUnitId: "p-2" }, message },
+      ],
+    } as never);
+    await mountStep();
+    table().vm.$emit("edit", { id: "p-1", quota: 40 });
+    table().vm.$emit("edit", { id: "p-2", quota: 40 });
+    await flushPromises();
+
+    await expect(step().save()).rejects.toThrow(message);
+    await flushPromises();
+
+    expect(wrapper.get('[role="alert"]').text()).toBe(`Some projects weren't saved: ${message}`);
+    expect(step().isDirty).toBe(true);
+  });
+
+  it("blocks a save that edits a project the user can't update", async () => {
+    setData({ baselineRows: ref([row("p-locked", 1)]) });
+    await mountStep();
+    table().vm.$emit("edit", { id: "p-locked", quota: 4 });
+    await flushPromises();
+
+    expect(wrapper.get('[role="alert"]').text()).toBe(
+      "You do not have permission to update one of the edited projects.",
+    );
+    expect(wrapper.get('[aid="save-projects"]').attributes("disabled")).toBeDefined();
+  });
+
+  it("creates a project under the department and reloads the table", async () => {
+    await mountStep({ clusterName: "tokyo" });
+    table().vm.$emit("new-org-unit");
+    await flushPromises();
+
+    const dialog = wrapper.findComponent(DialogStub);
+    expect(dialog.props()).toMatchObject({
+      clusterId: POOL.clusterId,
+      departmentId: DEPARTMENT_ID,
+      clusterName: "tokyo",
+    });
+    dialog.vm.$emit("created", { id: "p-3" });
+    await flushPromises();
+
+    expect(wrapper.emitted("project-created")?.[0]).toEqual([{ id: "p-3" }]);
+    expect(refresh).toHaveBeenCalled();
+  });
+
+  it("has nothing to save and no New project action in view mode", async () => {
+    await mountStep({ readOnly: true });
+
+    expect(wrapper.find('[aid="save-projects"]').exists()).toBe(false);
+    expect(table().props("hideNewDepartment")).toBe(true);
+  });
+});

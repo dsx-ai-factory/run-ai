@@ -13,6 +13,7 @@ import {
   schedulingTotalsWithEdits,
   adjustableSchedulerWeight,
   automaticWeightFromQuota,
+  EOrgUnitSchedulingEntity,
 } from "@/models/node-pool-scheduling.model";
 describe("department scheduling validation", () => {
   it("recommends the maximum known project quota and non-preemptible usage floor", () => {
@@ -102,6 +103,46 @@ describe("department scheduling validation", () => {
   });
 });
 
+describe("project scheduling validation", () => {
+  const project = { entity: EOrgUnitSchedulingEntity.Project };
+  it("needs no child quota totals for a project", () => {
+    expect(validateDepartmentEdit({ id: "p", quota: 2 }, project)).toEqual({ errors: [], warnings: [] });
+  });
+  it.each([
+    { name: "warns", enforceQuotaLimit: false, want: "warnings" },
+    { name: "rejects", enforceQuotaLimit: true, want: "errors" },
+  ] as const)("$name a quota below non-preemptible usage per the over-subscription setting", (tc) => {
+    const result = validateDepartmentEdit(
+      { id: "p", quota: 1 },
+      { ...project, nonPreemptibleUsage: 3, enforceQuotaLimit: tc.enforceQuotaLimit },
+    );
+    expect(result[tc.want]).toEqual(["Guaranteed GPUs are below non-preemptible usage."]);
+  });
+  it.each([
+    { name: "warns", enforceQuotaLimit: false, want: "warnings" },
+    { name: "rejects", enforceQuotaLimit: true, want: "errors" },
+  ] as const)("$name projects' quota above the department's per the over-subscription setting", (tc) => {
+    const result = validateDepartmentEdit(
+      { id: "p", quota: 8 },
+      { ...project, capacity: 6, enforceQuotaLimit: tc.enforceQuotaLimit },
+    );
+    expect(result[tc.want]).toEqual(["Assigned quota exceeds the department's quota."]);
+  });
+  it("only warns when a project's quota goes down while the total is still above the department's", () => {
+    const result = validateDepartmentEdit(
+      { id: "p", quota: 4 },
+      { ...project, capacity: 6, totalQuota: 8, enforceQuotaLimit: true, reducesQuota: true },
+    );
+    expect(result).toEqual({ errors: [], warnings: ["Assigned quota exceeds the department's quota."] });
+  });
+  it("only warns when a department's quota exceeds the pool, whatever the setting", () => {
+    const result = validateDepartmentEdit(
+      { id: "d", quota: 8 },
+      { childQuotaSum: 0, capacity: 6, enforceQuotaLimit: true },
+    );
+    expect(result).toEqual({ errors: [], warnings: ["Assigned quota exceeds node pool capacity."] });
+  });
+});
 describe("primitive scheduling values without project context", () => {
   it("validates a merged limit without requiring child project totals", () => {
     expect(validateDepartmentValues({ id: "a", quota: 3, limit: 2 })).toEqual([

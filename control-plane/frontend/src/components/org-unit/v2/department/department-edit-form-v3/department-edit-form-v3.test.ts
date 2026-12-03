@@ -67,7 +67,11 @@ vi.mock("vue-router", () => ({
 }));
 
 vi.mock("@/services/control-plane/org-unit.service/org-unit.service", () => ({
-  orgUnitService: { isDepartmentNameUnique: vi.fn().mockResolvedValue(true), getDepartment: vi.fn() },
+  orgUnitService: {
+    isDepartmentNameUnique: vi.fn().mockResolvedValue(true),
+    getDepartment: vi.fn(),
+    countProjects: vi.fn().mockResolvedValue(4),
+  },
 }));
 
 vi.mock("@/services/control-plane/rbac/access-rule.service/access-rule.service", () => ({
@@ -114,6 +118,27 @@ const GpuAllocationStepStub = defineComponent({
   },
 });
 
+const projectsStep = { dirty: false, savesInFooter: false, save: vi.fn(), discard: vi.fn() };
+
+const ProjectsStepStub = defineComponent({
+  name: "ProjectsStep",
+  emits: ["project-created", "update:table-rows", "saved"],
+  props: { departmentId: String, nodePoolId: String, nodePoolName: String, readOnly: Boolean },
+  setup(_, { expose }) {
+    expose({
+      save: () => projectsStep.save(),
+      discard: () => projectsStep.discard(),
+      get isDirty() {
+        return projectsStep.dirty;
+      },
+      get savesInFooter() {
+        return projectsStep.savesInFooter;
+      },
+    });
+    return () => h("div", { class: "projects-step-stub" });
+  },
+});
+
 const AdministratorsFieldsStub = defineComponent({
   name: "OrgUnitAdministratorsFields",
   emits: ["update:count", "update:has-unsaved", "delete-existing"],
@@ -154,6 +179,7 @@ const mountForm = (
       stubs: {
         OrgUnitAdministratorsFields: AdministratorsFieldsStub,
         GpuAllocationStep: GpuAllocationStepStub,
+        ProjectsStep: ProjectsStepStub,
         RunaiFormWrapper: RunaiFormWrapperStub,
         SchedulingRulesStep: true,
         AccessRulesStep: true,
@@ -187,6 +213,7 @@ describe("DepartmentEditFormV3", () => {
     vi.mocked(orgUnitService.getDepartment).mockResolvedValue(twoPoolDepartment);
     gpuStep.dirty = false;
     gpuStep.savesInFooter = false;
+    projectsStep.savesInFooter = false;
     administrators.validation = { valid: true };
     administrators.hasPending = true;
     administrators.save.mockReset().mockResolvedValue(undefined);
@@ -791,6 +818,36 @@ describe("DepartmentEditFormV3", () => {
       },
     );
 
+    it.each(["submit-and-continue", "submit-and-close"] as const)(
+      "saves the projects from the footer's %s when the step saves there",
+      async (event) => {
+        projectsStep.savesInFooter = true;
+        projectsStep.save.mockResolvedValue(undefined);
+        const wrapper = await mountAtStep(EStepNames.Projects, { isNewDepartment: false });
+
+        expect(wrapper.findComponent(OrgUnitFormFooter).props("isFirstStep")).toBe(true);
+        wrapper.findComponent(OrgUnitFormFooter).vm.$emit(event);
+        await flushPromises();
+
+        expect(projectsStep.save).toHaveBeenCalledOnce();
+        expect(gpuStep.save).not.toHaveBeenCalled();
+        if (event === "submit-and-close") expect(wrapper.emitted("on-cancel")).toHaveLength(1);
+        else expect(wizardSteps(wrapper).find((step) => step.name === EStepNames.Projects)?.done).toBe(true);
+      },
+    );
+
+    it("stays on the projects step when saving them from the footer fails", async () => {
+      projectsStep.savesInFooter = true;
+      projectsStep.save.mockRejectedValue(new Error("Some projects weren't saved"));
+      const wrapper = await mountAtStep(EStepNames.Projects, { isNewDepartment: false });
+
+      wrapper.findComponent(OrgUnitFormFooter).vm.$emit("submit-and-continue");
+      await flushPromises();
+
+      expect(wizardSteps(wrapper).find((step) => step.name === EStepNames.Projects)?.done).toBeFalsy();
+      expect(wrapper.findComponent(OrgUnitFormFooter).props("submittingAction")).toBeNull();
+    });
+
     it("stays on the step with the order unsaved when the save fails", async () => {
       const wrapper = await reorderThenOpenSchedulingRules(false);
 
@@ -1102,6 +1159,95 @@ describe("DepartmentEditFormV3", () => {
       const wrapper = await mountViewOnlyAt(EStepNames.AccessRules);
 
       expect(wrapper.find(".access-rules-probe").text()).toBe("false");
+    });
+  });
+
+  describe("Projects step", () => {
+    afterEach(() => {
+      projectsStep.dirty = false;
+      projectsStep.save.mockReset();
+      projectsStep.discard.mockReset();
+    });
+
+    const projectsStub = (wrapper: ReturnType<typeof mountForm>) => wrapper.findComponent(ProjectsStepStub);
+
+    it("shows the selected node pool's projects of the department", async () => {
+      const wrapper = await mountAtStep(EStepNames.Projects, { isNewDepartment: false });
+
+      expect(projectsStub(wrapper).props()).toMatchObject({
+        departmentId: twoPoolDepartment.id,
+        nodePoolId: mockCpuEnabledNodePool.id,
+        nodePoolName: mockCpuEnabledNodePool.name,
+      });
+    });
+
+    it("counts the department's projects in the summary, and recounts after one is created here", async () => {
+      const wrapper = await mountAtStep(EStepNames.Projects, { isNewDepartment: false });
+
+      expect(orgUnitService.countProjects).toHaveBeenCalledWith({ filterBy: [`parentId==${twoPoolDepartment.id}`] });
+      expect(wrapper.findComponent(OrgUnitWizardSummaryV3).props("projectsCount")).toBe(4);
+
+      vi.mocked(orgUnitService.countProjects).mockResolvedValueOnce(5);
+      projectsStub(wrapper).vm.$emit("project-created", { id: "new" });
+      await flushPromises();
+
+      expect(wrapper.findComponent(OrgUnitWizardSummaryV3).props("projectsCount")).toBe(5);
+    });
+
+    it("counts projects for a department created in this form", async () => {
+      const wrapper = mountForm({ department: { ...twoPoolDepartment, id: undefined } }, { ScopeNameStep: true });
+      await flushPromises();
+
+      expect(wrapper.findComponent(OrgUnitWizardSummaryV3).props("projectsCount")).toBe(0);
+      expect(orgUnitService.countProjects).not.toHaveBeenCalled();
+
+      await wrapper.setProps({ isNewDepartment: false, department: { ...twoPoolDepartment, id: "dep-9" } });
+      vi.mocked(orgUnitService.countProjects).mockResolvedValueOnce(1);
+      await clickStep(wrapper, EStepNames.Projects);
+      await flushPromises();
+      projectsStub(wrapper).vm.$emit("project-created", { id: "new" });
+      await flushPromises();
+
+      expect(orgUnitService.countProjects).toHaveBeenCalledWith({ filterBy: ["parentId==dep-9"] });
+      expect(wrapper.findComponent(OrgUnitWizardSummaryV3).props("projectsCount")).toBe(1);
+    });
+
+    it("keeps the newest project count when an earlier count returns late", async () => {
+      let resolveFirst: (value: number) => void = () => undefined;
+      vi.mocked(orgUnitService.countProjects).mockReturnValueOnce(
+        new Promise<number>((resolve) => (resolveFirst = resolve)) as never,
+      );
+      const wrapper = await mountAtStep(EStepNames.Projects, { isNewDepartment: false });
+
+      vi.mocked(orgUnitService.countProjects).mockResolvedValueOnce(5);
+      projectsStub(wrapper).vm.$emit("project-created", { id: "new" });
+      await flushPromises();
+      resolveFirst(4);
+      await flushPromises();
+
+      expect(wrapper.findComponent(OrgUnitWizardSummaryV3).props("projectsCount")).toBe(5);
+    });
+
+    it("leaves the summary's project count unset when it can't be loaded", async () => {
+      vi.mocked(orgUnitService.countProjects).mockRejectedValueOnce(new Error("Denied"));
+      const wrapper = await mountAtStep(EStepNames.Projects, { isNewDepartment: false });
+
+      expect(wrapper.findComponent(OrgUnitWizardSummaryV3).props("projectsCount")).toBeUndefined();
+    });
+
+    it("asks before switching node pools with unsaved project edits, and saves them first", async () => {
+      const wrapper = await mountAtStep(EStepNames.Projects, { isNewDepartment: false });
+      projectsStep.dirty = true;
+
+      wrapper.findComponent(NodePoolsPriorityList).vm.$emit("update:modelValue", mockCpuDisabledNodePool.name);
+      await flushPromises();
+      expect(wrapper.findComponent(UnsavedChangesDialog).props("modelValue")).toBe(true);
+
+      wrapper.findComponent(UnsavedChangesDialog).vm.$emit("save");
+      await flushPromises();
+
+      expect(projectsStep.save).toHaveBeenCalledOnce();
+      expect(wrapper.findComponent(NodePoolsPriorityList).props("modelValue")).toBe(mockCpuDisabledNodePool.name);
     });
   });
 

@@ -9,6 +9,7 @@ import {
   type FairShareSimulationResponse,
 } from "@/swagger-models/org-unit-service-client/index";
 import {
+  EOrgUnitSchedulingEntity,
   toSchedulingCapabilities,
   validateDepartmentValues,
   type SchedulingDraft,
@@ -20,6 +21,9 @@ export interface ISimulationScenario {
   ids: string[];
   demand: Record<string, number>;
   initialWeights?: Record<string, number | undefined>;
+  entity?: EOrgUnitSchedulingEntity;
+  // The department whose projects compete; required for projects.
+  parentId?: string;
 }
 // Initial slider position only. The backend owns the default demand and limit cap.
 export const defaultSimulationDemand = (capacity: number) => capacity / 2;
@@ -38,7 +42,10 @@ export function buildSimulationRequest(scenario: ISimulationScenario): FairShare
       ...Object.keys(scenario.initialWeights ?? {}),
     ]),
   ];
-  if (!ids.length || ids.length > 500) throw new Error("Simulation supports 1–500 departments.");
+  const isProject = scenario.entity === EOrgUnitSchedulingEntity.Project;
+  if (!ids.length || ids.length > 500)
+    throw new Error(`Simulation supports 1–500 ${isProject ? "projects" : "departments"}.`);
+  if (isProject && !scenario.parentId) throw new Error("The parent department is unavailable.");
   return {
     nodePool: {
       capacity: { gpu: capacity },
@@ -49,7 +56,8 @@ export function buildSimulationRequest(scenario: ISimulationScenario): FairShare
         limits: !!capabilities.limits,
       },
     },
-    orgUnitType: "department",
+    orgUnitType: isProject ? "project" : "department",
+    ...(isProject && scenario.parentId ? { parent: { id: scenario.parentId } } : {}),
     orgUnits: ids.map((id) => {
       const edit = draft.departments[id];
       const rank = capabilities.ranks ? edit?.rank : undefined;

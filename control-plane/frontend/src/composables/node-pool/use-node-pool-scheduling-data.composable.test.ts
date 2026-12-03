@@ -14,6 +14,7 @@ vi.mock("@/services/control-plane/org-unit.service/org-unit.service", async (ori
   Object.assign(actual.orgUnitService, {
     getDepartment: vi.fn(),
     getDepartmentNodePoolResources: vi.fn(),
+    getProjectNodePoolResources: vi.fn(),
     countDepartmentNodePoolResources: vi.fn(),
     countProjectsNodePoolResources: vi.fn(),
     sumDepartmentNodePoolResources: vi.fn(),
@@ -42,11 +43,15 @@ import {
   loadDepartmentQuota,
   loadNodePoolGpuLimits,
   loadSchedulingTotals,
-  loadSchedulingDepartmentPage,
+  loadSchedulingPage,
   loadSchedulingResources,
   schedulingSnapshotTotals,
 } from "@/composables/node-pool/node-pool-scheduling-data.util";
-import { DEPARTMENT_PAGE_SIZE, ENodePoolResourcesGroupBy } from "@/models/node-pool-scheduling.model";
+import {
+  DEPARTMENT_PAGE_SIZE,
+  ENodePoolResourcesGroupBy,
+  EOrgUnitSchedulingEntity,
+} from "@/models/node-pool-scheduling.model";
 import type { DepartmentSumResponse } from "@/swagger-models/org-unit-service-client";
 import { useNodePoolSchedulingData } from "@/composables/node-pool/use-node-pool-scheduling-data.composable";
 import { permissionService } from "@/services/authorization/permission.service/permission.service";
@@ -166,12 +171,16 @@ describe("scoped scheduling reads", () => {
     await data.departmentPages.value.loadNext("Low");
     expect(lowRows()).toBe(80);
     expect(data.departmentPages.value.nextOffset).toBeDefined();
+    expect([...(data.departmentPages.value.exhaustedRanks ?? [])]).toEqual(["Low"]);
 
     await data.departmentPages.value.loadNext("High");
     await data.departmentPages.value.loadNext("High");
     expect(data.baselineRows.value).toHaveLength(160);
     expect(data.departmentPages.value.nextOffset).toBeUndefined();
     expect(pageCalls()).toBe(5);
+
+    await data.refresh();
+    expect(data.departmentPages.value.exhaustedRanks?.size).toBe(0);
   });
 
   it("skips a rank page that only repeats rows the first page already loaded", async () => {
@@ -426,9 +435,7 @@ describe("scoped scheduling reads", () => {
   });
   it("rejects a page that repeats its cursor", async () => {
     vi.mocked(orgUnitService.getDepartmentNodePoolResources).mockResolvedValueOnce({ nodePoolResources: [], next: 50 });
-    await expect(loadSchedulingDepartmentPage({ poolId: "p", clusterId: "c" }, 50)).rejects.toThrow(
-      "pagination did not advance",
-    );
+    await expect(loadSchedulingPage({ poolId: "p", clusterId: "c" }, 50)).rejects.toThrow("pagination did not advance");
   });
   it("clears all prior-pool department state while a replacement pool is pending", async () => {
     const oldRow = {
@@ -593,6 +600,116 @@ describe("scoped scheduling reads", () => {
   });
 });
 
+describe("projects of one department", () => {
+  const projectRow = (id: string, extra: Record<string, unknown> = {}) => ({
+    id,
+    orgUnitId: id,
+    orgUnitName: `Project ${id}`,
+    parentId: "dep-1",
+    clusterId: "c",
+    nodePoolId: "p",
+    nodePoolName: "pool",
+    rank: "High",
+    resources: { gpu: { overQuotaWeight: 2, deserved: 1 } },
+    ...extra,
+  });
+  beforeEach(() => {
+    vi.mocked(clusterService.getNodepool).mockResolvedValue({
+      id: "p",
+      clusterId: "c",
+      name: "pool",
+      phase: "Empty",
+      schedulingCapabilities: { quota: true, ranks: true, adjustableWeights: true },
+    } as never);
+    vi.mocked(orgUnitService.getProjectNodePoolResources).mockReset();
+    vi.mocked(orgUnitService.getDepartmentNodePoolResources).mockClear();
+    vi.mocked(orgUnitService.sumProjectNodePoolResources).mockReset();
+    vi.mocked(orgUnitService.getDepartment).mockClear();
+  });
+  const useProjects = () =>
+    useNodePoolSchedulingData(ref("p"), { entity: EOrgUnitSchedulingEntity.Project, parentId: "dep-1" });
+
+  it("lists only the department's projects and reads their sums by rank", async () => {
+    vi.mocked(orgUnitService.getProjectNodePoolResources).mockResolvedValue({
+      nodePoolResources: [projectRow("7")],
+      next: 50,
+    });
+    vi.mocked(orgUnitService.sumProjectNodePoolResources).mockResolvedValue({
+      weightsSum: 4,
+      deservedSum: 2,
+      ranks: [{ rank: "High", count: 2, weightsSum: 4, deservedSum: 2 }],
+    });
+    const data = useProjects();
+    await flushPromises();
+
+    expect(orgUnitService.getProjectNodePoolResources).toHaveBeenCalledWith(
+      ["nodePoolId==p", "clusterId==c", "parentId==dep-1"],
+      "orgUnitName",
+      "asc",
+      0,
+      DEPARTMENT_PAGE_SIZE,
+    );
+    expect(orgUnitService.sumProjectNodePoolResources).toHaveBeenCalledWith(
+      "p",
+      ["clusterId==c", "parentId==dep-1"],
+      ENodePoolResourcesGroupBy.Rank,
+    );
+    expect(orgUnitService.getDepartmentNodePoolResources).not.toHaveBeenCalled();
+    expect(data.rankCounts.value.High).toBe(2);
+    expect(data.loadError.value).toBe("");
+  });
+
+  it("checks project permissions, where a scope on the department covers its projects", async () => {
+    vi.mocked(orgUnitService.getProjectNodePoolResources).mockResolvedValue({ nodePoolResources: [projectRow("7")] });
+    vi.mocked(permissionService.getPermittedScopesForAction).mockImplementation(async (resource) =>
+      resource === ResourceType.Project
+        ? {
+            read: { departments: ["dep-1"] },
+            update: { projects: ["7"] },
+            create: { departments: ["dep-1"] },
+            delete: {},
+            sync: {},
+          }
+        : { read: {}, update: {}, create: {}, delete: {}, sync: {} },
+    );
+    const data = useProjects();
+    await flushPromises();
+
+    expect(permissionMocks.hasPermission).toHaveBeenCalledWith(ResourceType.Project, Action.Read);
+    expect(data.totalsComplete.value).toBe(true);
+    expect(data.canEditDepartment("7")).toBe(true);
+    expect(data.canEditDepartment("8")).toBe(false);
+    expect(data.canCreateProject.value).toBe(true);
+  });
+
+  it("doesn't offer New project when the user can create projects only under another department", async () => {
+    vi.mocked(orgUnitService.getProjectNodePoolResources).mockResolvedValue({ nodePoolResources: [projectRow("7")] });
+    vi.mocked(permissionService.getPermittedScopesForAction).mockImplementation(async (resource) =>
+      resource === ResourceType.Project
+        ? { read: { departments: ["dep-1"] }, update: {}, create: { departments: ["dep-2"] }, delete: {}, sync: {} }
+        : { read: {}, update: {}, create: {}, delete: {}, sync: {} },
+    );
+    const data = useProjects();
+    await flushPromises();
+
+    expect(data.canCreateProject.value).toBe(false);
+  });
+
+  it("validates a project's quota against its own non-preemptible usage", async () => {
+    vi.mocked(orgUnitService.getProjectNodePoolResources).mockResolvedValue({
+      nodePoolResources: [projectRow("7", { quotaStatus: { allocatedNonPreemptible: { gpu: 3 } } })],
+    });
+    const data = useProjects();
+    await flushPromises();
+
+    await expect(data.loadQuotaContext("7")).resolves.toEqual({
+      entity: EOrgUnitSchedulingEntity.Project,
+      enforceQuotaLimit: false,
+      nonPreemptibleUsage: 3,
+    });
+    expect(orgUnitService.getDepartment).not.toHaveBeenCalled();
+  });
+});
 describe("scheduling snapshot totals", () => {
   const row = (orgUnitId: string, overQuotaWeight: number | null, deserved: number) => ({
     id: orgUnitId,

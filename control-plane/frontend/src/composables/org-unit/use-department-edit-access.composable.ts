@@ -32,6 +32,28 @@ export function isDepartmentInScopes(
   );
 }
 
+export interface IProjectScope {
+  id?: string;
+  parentId?: string;
+  clusterId?: string;
+}
+
+// Without an id, asks whether every project of the parent department is covered.
+export function isProjectInScopes(
+  scopes: PermittedScopes | undefined,
+  project: IProjectScope,
+  tenantId?: number | null,
+): boolean {
+  if (!scopes) return false;
+  return (
+    !!scopes.system ||
+    (tenantId != null && !!scopes.tenants?.includes(String(tenantId))) ||
+    (!!project.clusterId && !!scopes.clusters?.includes(project.clusterId)) ||
+    (!!project.parentId && !!scopes.departments?.includes(project.parentId)) ||
+    (!!project.id && !!scopes.projects?.includes(project.id))
+  );
+}
+
 export interface IUseDepartmentEditAccess {
   loadingEditAccess: ComputedRef<boolean>;
   loadEditAccess: () => Promise<boolean>;

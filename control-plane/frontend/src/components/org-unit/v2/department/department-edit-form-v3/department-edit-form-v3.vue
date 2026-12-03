@@ -89,7 +89,7 @@
           :label="currentStep?.title"
           default-opened
           disable-closing
-          :body-no-padding="currentStep?.name === EStepNames.GpuQuota"
+          :body-no-padding="currentStep?.name === EStepNames.GpuQuota || currentStep?.name === EStepNames.Projects"
         >
           <gpu-allocation-step
             v-if="currentStep?.name === EStepNames.GpuQuota && currentDepartmentId() && selectedNodePoolId"
@@ -105,6 +105,21 @@
             :is-only-node-pool="isSingleNodePool"
             @update:department-values="setDepartmentValues"
             @saved="gpuResourcesSavedVersion++"
+          />
+          <projects-step
+            v-else-if="currentStep?.name === EStepNames.Projects && currentDepartmentId() && selectedNodePoolId"
+            ref="projectsStepRef"
+            :key="selectedNodePoolId"
+            :department-id="currentDepartmentId() ?? ''"
+            :node-pool-id="selectedNodePoolId"
+            :node-pool-name="selectedNodePool"
+            :cluster-name="clusterName"
+            :minimal-node-pool="selectedNodePoolMinimal"
+            :loading-rows="gpuTableRows"
+            :read-only="readOnly"
+            :is-only-node-pool="isSingleNodePool"
+            @update:table-rows="gpuTableRows = Math.min($event, MAX_GPU_LOADING_ROWS)"
+            @project-created="reloadProjectsCount"
           />
           <div v-else class="step-placeholder" :aid="`department-step-${currentStep?.name}-${selectedNodePool}`" />
         </runai-expansion-item>
@@ -136,7 +151,7 @@
           v-if="showFooter"
           entity-type="Department"
           :is-new-entity="isNewDepartment"
-          :is-first-step="isFirstStep || gpuAllocationSavesInFooter"
+          :is-first-step="isFirstStep || footerSavesStep"
           :is-last-step="isLastStep"
           :submitting-action="submittingAction"
           omit-entity-when-saving
@@ -158,6 +173,7 @@
           "
           :scheduling-rules="localDepartment.schedulingRules"
           :access-rules-count="accessRulesCount"
+          :projects-count="projectsCount"
           :node-pool-resources="summaryNodePoolResources"
         />
       </template>
@@ -181,6 +197,7 @@ import { OrgUnitCreationWarningDialog } from "@/components/org-unit/v2/common/or
 import { UnsavedChangesDialog } from "@/components/org-unit/v2/common/unsaved-changes-dialog";
 import { NodePoolsPriorityList } from "@/components/org-unit/v2/common/node-pools-priority-list";
 import { GpuAllocationStep } from "@/components/org-unit/v2/department/steps/gpu-allocation-step";
+import { ProjectsStep } from "@/components/org-unit/v2/department/steps/projects-step";
 import { SchedulingRulesStep } from "@/components/org-unit/v2/common/scheduling-rules-step";
 import { AccessRulesStep } from "@/components/org-unit/v2/common/access-rules-step";
 import { ScopeNameStep } from "@/components/org-unit/v2/department/steps/scope-name-step";
@@ -189,11 +206,12 @@ import { useWizardLayout } from "@/composables/use-wizard-layout.composable";
 import { provideUnsavedChangesGuard } from "@/composables/org-unit/use-unsaved-changes-guard.composable";
 import { provideWizardPreview } from "@/composables/org-unit/use-wizard-preview.composable";
 import { isOrgUnitAdministratorRole } from "@/composables/org-unit/use-access-rule-roles.composable";
-import type {
-  Department,
-  DepartmentCreationRequest,
-  NodeTypesPerWorkload,
-  SchedulingRules,
+import {
+  ProjectFilterSortFields,
+  type Department,
+  type DepartmentCreationRequest,
+  type NodeTypesPerWorkload,
+  type SchedulingRules,
 } from "@/swagger-models/org-unit-service-client";
 import type { NodepoolMinimal } from "@/swagger-models/cluster-service-client";
 import {
@@ -366,6 +384,8 @@ const stepNodePools = computed<string[]>(() => {
 
 const selectedNodePool = ref("");
 const gpuAllocationRef = ref<InstanceType<typeof GpuAllocationStep>>();
+const projectsStepRef = ref<InstanceType<typeof ProjectsStep>>();
+const projectsCount = ref<number | undefined>(props.isNewDepartment ? 0 : undefined);
 
 const MAX_GPU_LOADING_ROWS = 10;
 const gpuTableRows = ref(5);
@@ -387,8 +407,10 @@ const guardedSelectedNodePool = computed({
   },
 });
 
-const gpuAllocationSavesInFooter = computed(
-  () => currentStep.value?.name === EStepNames.GpuQuota && !!gpuAllocationRef.value?.savesInFooter,
+const footerSavesStep = computed(
+  () =>
+    (currentStep.value?.name === EStepNames.GpuQuota && !!gpuAllocationRef.value?.savesInFooter) ||
+    (currentStep.value?.name === EStepNames.Projects && !!projectsStepRef.value?.savesInFooter),
 );
 
 const departmentValuesByNodePool = ref<Record<string, IDepartmentPoolValues | undefined>>({});
@@ -538,6 +560,17 @@ unsavedGuard.registerStepGuard(EStepNames.GpuQuota, {
   },
 });
 
+// Reordering is locked in this step, so its guard covers only the projects' edits.
+const saveProjectsStep = async (): Promise<void> => {
+  await projectsStepRef.value?.save();
+};
+
+unsavedGuard.registerStepGuard(EStepNames.Projects, {
+  isDirty: () => !!projectsStepRef.value?.isDirty,
+  save: saveProjectsStep,
+  discard: () => projectsStepRef.value?.discard(),
+});
+
 const currentDepartmentId = (): string | undefined => (localDepartment.value as Department).id;
 
 // The Access rules step can add or remove administrator rules too, so the summary reloads them.
@@ -677,13 +710,11 @@ const runUnlessStep1 = async (action: () => Promise<void>): Promise<void> => {
 
 const isSaving = (): boolean => !!submittingAction.value || props.isDepartmentSubmitting;
 
-const saveGpuAllocationFromFooter = async (
-  action: SubmittingAction,
-  then: () => void | Promise<void>,
-): Promise<void> => {
+const saveStepFromFooter = async (action: SubmittingAction, then: () => void | Promise<void>): Promise<void> => {
   submittingAction.value = action;
   try {
-    await saveGpuAllocationStep();
+    if (currentStep.value?.name === EStepNames.Projects) await saveProjectsStep();
+    else await saveGpuAllocationStep();
     await then();
   } catch {
     // The step shows why the save failed.
@@ -694,7 +725,7 @@ const saveGpuAllocationFromFooter = async (
 
 const handleSubmitAndClose = async (): Promise<void> => {
   if (isSaving()) return;
-  if (gpuAllocationSavesInFooter.value) return saveGpuAllocationFromFooter("close", () => emit("on-cancel"));
+  if (footerSavesStep.value) return saveStepFromFooter("close", () => emit("on-cancel"));
   await runUnlessStep1(async () => {
     if (!(await validate()) || !isAdministratorsValid()) return;
 
@@ -708,7 +739,7 @@ const handleSubmitAndClose = async (): Promise<void> => {
 
 const handleSubmitAndContinue = async (): Promise<void> => {
   if (isSaving()) return;
-  if (gpuAllocationSavesInFooter.value) return saveGpuAllocationFromFooter("continue", completeStepAndContinue);
+  if (footerSavesStep.value) return saveStepFromFooter("continue", completeStepAndContinue);
   if (!(await validate()) || !isAdministratorsValid()) return;
 
   submittingAction.value = "continue";
@@ -734,6 +765,23 @@ unsavedGuard.registerStepGuard(EStepNames.ScopeName, {
 });
 
 const canReadAccessRules = (): boolean => permissionStore.hasPermission(ResourceType.AccessRules, Action.Read);
+
+let projectsCountRequest = 0;
+const loadProjectsCount = async (departmentId: string): Promise<void> => {
+  const request = ++projectsCountRequest;
+  try {
+    const count = await orgUnitService.countProjects({
+      filterBy: [filterUtil.getEqualsFilterString(ProjectFilterSortFields.ParentId, departmentId)],
+    });
+    if (request === projectsCountRequest) projectsCount.value = count;
+  } catch {
+    if (request === projectsCountRequest) projectsCount.value = undefined;
+  }
+};
+const reloadProjectsCount = async (): Promise<void> => {
+  const id = currentDepartmentId();
+  if (id) await loadProjectsCount(id);
+};
 
 const loadAccessRulesCount = async (departmentId: string): Promise<void> => {
   if (!canReadAccessRules()) return;
@@ -850,7 +898,7 @@ onMounted(async () => {
 
   const id = currentDepartmentId();
   if (id) {
-    await Promise.all([loadAccessRulesCount(id), loadAdministrators(id)]);
+    await Promise.all([loadAccessRulesCount(id), loadAdministrators(id), loadProjectsCount(id)]);
   }
 });
 </script>

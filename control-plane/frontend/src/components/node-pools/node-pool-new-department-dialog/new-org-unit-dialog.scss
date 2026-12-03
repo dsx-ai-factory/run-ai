@@ -1,0 +1,242 @@
+/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */
+// Shared by the New department and New project dialogs; each imports it so the styles load with whichever opens first.
+.q-card.scheduling-new-department {
+  display: flex;
+  flex-direction: column;
+  width: 800px !important;
+  max-width: calc(100vw - 40px) !important;
+}
+.scheduling-new-department > .q-separator {
+  display: none;
+}
+.q-card.scheduling-new-department > .runai-base-dialog-header {
+  box-shadow: inset 0 -1px var(--border-subtle);
+  height: 64px;
+  min-height: 64px;
+  padding: 16px;
+}
+.scheduling-new-department .runai-base-dialog-header b {
+  font-weight: 500;
+  line-height: 28px;
+}
+.scheduling-new-department .runai-base-dialog-close-btn {
+  height: 32px;
+  width: 32px;
+  min-width: 32px;
+  min-height: 32px;
+  padding: 0;
+}
+.scheduling-new-department .runai-base-dialog-close-btn .q-icon {
+  width: 20px;
+  height: 20px;
+  font-size: 20px;
+}
+.scheduling-new-department .runai-base-dialog-body {
+  min-height: 0;
+  padding: 26px 16px;
+}
+.q-card.scheduling-new-department > .runai-base-dialog-footer {
+  box-shadow: inset 0 1px var(--border-subtle);
+  min-height: 70px;
+  padding: 16px;
+}
+.scheduling-new-department .department-fields > p {
+  display: flex;
+  align-items: center;
+  min-height: 32px;
+  margin: 0;
+}
+.new-department-form .department-cluster {
+  width: 655px;
+  max-width: 100%;
+  margin-top: 26px;
+  margin-bottom: 26px;
+  padding-bottom: 24px;
+}
+.scheduling-new-department .department-cluster .q-field__control {
+  height: auto;
+}
+.scheduling-new-department .department-cluster .q-field__control-container {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+}
+.scheduling-new-department .department-cluster .q-field__label {
+  position: static;
+  order: 0;
+  height: auto;
+  min-height: 17px;
+  transform: none;
+  font-size: 12px;
+  line-height: 16.8px;
+}
+.scheduling-new-department .department-cluster .q-field__native {
+  order: 1;
+  min-height: 31px;
+  margin-top: 3px;
+  padding: 0 0 10px;
+  line-height: 21px;
+}
+.scheduling-new-department .scheduling-department-name-fields .q-field__native {
+  line-height: 21px;
+}
+.scheduling-new-department .scheduling-department-name-fields textarea.q-field__native {
+  overflow-y: auto !important;
+}
+.scheduling-new-department .q-field__messages,
+.scheduling-new-department .q-field__counter {
+  min-height: 17px;
+  font-size: 12px;
+  line-height: 16.8px;
+  letter-spacing: 0;
+}
+.new-department-form .department-cluster .q-field__control:before {
+  border-bottom-style: solid;
+}
+.new-department-form .department-cluster .q-field__label,
+.new-department-form .department-cluster .q-field__native {
+  color: var(--text-disabled);
+}
+.new-department-form .administrator-title {
+  height: 20px;
+  line-height: 20px;
+}
+.new-department-form .administrator-title > .row {
+  height: 20px;
+  flex-wrap: nowrap;
+  align-items: center;
+}
+.new-department-form .administrator-title .q-btn {
+  height: 32px;
+  width: 32px;
+  min-height: 32px;
+  padding: 0;
+}
+.new-department-form .administrator-title .q-icon {
+  font-size: 20px;
+}
+.new-department-form .runai-section-title {
+  font-weight: 400;
+}
+.department-fields {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.department-save-error {
+  color: var(--b-text-sub);
+  font-size: 12px;
+  margin: 0;
+}
+.scheduling-new-department .remove-administrator .q-icon {
+  width: 20px;
+  height: 20px;
+  font-size: 20px;
+}
+
+.q-card.scheduling-new-department {
+  --q-negative: var(--text-error);
+  overflow: hidden;
+  border-radius: 5px;
+  box-shadow: var(--shadow-s);
+  letter-spacing: 0;
+}
+.scheduling-new-department .runai-base-dialog-header h6 {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: 20px;
+  font-weight: 500;
+  line-height: 28px;
+  letter-spacing: 0;
+}
+.scheduling-new-department .q-field__native {
+  font-size: 14px;
+  line-height: 21px;
+  letter-spacing: 0;
+}
+.scheduling-new-department .q-field__label {
+  letter-spacing: 0;
+}
+.q-card.scheduling-new-department .new-department-form .department-cluster .q-field__label,
+.q-card.scheduling-new-department .new-department-form .department-cluster .q-field__native {
+  color: var(--text-disabled);
+}
+.scheduling-new-department .q-field:not(.q-field--error) .q-field__native::placeholder {
+  color: rgba(0, 0, 0, 0.6);
+}
+.scheduling-new-department .q-field:not(.q-field--error) .q-field__control:before {
+  border-color: #bdbdbd;
+}
+.scheduling-new-department .administrator-title > .row > span {
+  min-width: 224px;
+  margin-right: 10px;
+  line-height: 21px;
+}
+.scheduling-new-department .administrator-rule .subject-select,
+.scheduling-new-department .administrator-rule .role-select {
+  width: 250px;
+}
+.scheduling-new-department .administrator-rule .subject-addable-multi-select {
+  width: 100%;
+}
+.scheduling-new-department .runai-base-dialog-footer .footer {
+  gap: 16px;
+}
+.scheduling-new-department .runai-base-dialog-footer .footer .q-btn,
+.scheduling-new-department .add-administrator {
+  height: 38px;
+  min-height: 38px;
+  padding: 10px;
+  border-radius: 3px;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+  letter-spacing: 0;
+}
+.scheduling-new-department .runai-base-dialog-footer .footer .q-btn + .q-btn {
+  margin-left: 0;
+  padding: 10px;
+}
+.q-card.scheduling-new-department
+  .runai-base-dialog-footer
+  .footer
+  :is([aid="cancel-new-department"], [aid="cancel-new-project"]) {
+  min-width: 74px;
+}
+.q-card.scheduling-new-department
+  .runai-base-dialog-footer
+  .footer
+  :is([aid="create-department"], [aid="create-project"]) {
+  min-width: 164px;
+  box-shadow: var(--shadow-s);
+
+  &::before {
+    box-shadow: none;
+  }
+}
+.scheduling-new-department .add-administrator {
+  min-width: 160px;
+}
+
+.scheduling-new-department .administrator-rule .q-field:not(.q-field--float) .q-field__label {
+  height: auto;
+  min-height: 21px;
+  font-size: 14px;
+  line-height: 21px;
+}
+.scheduling-new-department .administrator-rule .q-field--float .q-field__label {
+  top: 0;
+  height: auto;
+  min-height: 17px;
+  transform: none;
+  font-size: 12px;
+  line-height: 16.8px;
+}
+.scheduling-new-department .administrator-rule .subject-addable-multi-select .q-field__label {
+  transition-property: top, font-size, line-height, max-width;
+}
