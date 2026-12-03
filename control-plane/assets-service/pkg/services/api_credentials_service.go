@@ -1036,18 +1036,29 @@ func (s *CredentialsApiService) ListGenericSecret(
 	return api.Response(http.StatusOK, result), nil
 }
 
+// genericSecretKeysChangedMessage rejects a new generic secret value whose keys differ from the
+// stored ones. It names no key, because the keys are stored encrypted and masked in responses.
+const genericSecretKeysChangedMessage = "keyValuePairs must have exactly the keys of the stored value, each once; only the values can be replaced"
+
+// tenantEncryptionKeys returns the encryption keys of the tenant of ctx. It is a variable so that
+// unit tests can replace the tenant key store, which lives in a Kubernetes Secret.
+var tenantEncryptionKeys = encryption.GetTenantEncryptionKeys
+
 // UpdateGenericSecret - Update a generic-secret.
+//
+// The source schema of GenericSecretUpdateRequest accepts an optional spec with a new value, but
+// the generated server code does not have it yet, and its decoder rejects unknown fields, so a
+// request with spec fails with 400 before it gets here. Once the code is regenerated, this passes
+// request.Spec.KeyValuePairs when request.Spec is set; until then only the metadata is updated.
 func (s *CredentialsApiService) UpdateGenericSecret(ctx context.Context, assetId string, request api.GenericSecretUpdateRequest) (api.ImplResponse, error) {
-	// The schema of GenericSecretUpdateRequest now accepts an optional spec with the new value.
-	// Once the server code is regenerated from it, request.Spec.KeyValuePairs is passed here.
 	return s.updateGenericSecret(ctx, assetId, request, nil)
 }
 
 // updateGenericSecret updates the description of the generic secret assetId and, when
-// keyValuePairs is not nil, validates and encrypts keyValuePairs and stores them in place of the
-// current value. The asset keeps its id, so the environments that use it are not edited, and the
-// cluster sync propagates the new value. A nil keyValuePairs keeps the stored value, which is the
-// meta only update.
+// keyValuePairs is not nil, replaces its value with keyValuePairs after the checks and the
+// encryption of prepareGenericSecretValue. The asset keeps its id, so the environments that use
+// it are not edited, and the cluster sync propagates the new value. A nil keyValuePairs keeps the
+// stored value, which is the meta only update.
 func (s *CredentialsApiService) updateGenericSecret(ctx context.Context, assetId string, request api.GenericSecretUpdateRequest,
 	keyValuePairs *[]api.KeyValuePair,
 ) (api.ImplResponse, error) {
@@ -1068,21 +1079,11 @@ func (s *CredentialsApiService) updateGenericSecret(ctx context.Context, assetId
 	var activeKeyId int32 = -1
 
 	if keyValuePairs != nil {
-		validationError := ValidateGenericSecretRequest(&api.GenericSecretCreationSpec{KeyValuePairs: keyValuePairs})
-		if validationError != nil {
-			return NewErrorResponse(validationError), nil
+		keyId, valueErr := prepareGenericSecretValue(ctx, assetId, keyValuePairs)
+		if valueErr != nil {
+			return NewErrorResponse(valueErr), nil
 		}
-
-		tenantKeys, keysErr := encryption.GetTenantEncryptionKeys(ctx)
-		if keysErr != nil {
-			return NewErrorResponse(keysErr), nil
-		}
-
-		if encryptErr := encryptKeyValuePairs(ctx, tenantKeys, *keyValuePairs, string(assetKind)); encryptErr != nil {
-			return NewErrorResponse(encryptErr), nil
-		}
-
-		activeKeyId = tenantKeys.ActiveKeyId
+		activeKeyId = keyId
 	}
 
 	result, actionError := dao.UpdateGenericSecret(ctx, assetId, request, keyValuePairs, activeKeyId)
@@ -1090,6 +1091,84 @@ func (s *CredentialsApiService) updateGenericSecret(ctx context.Context, assetId
 		return NewErrorResponse(actionError), nil
 	}
 	return api.Response(http.StatusAccepted, result), nil
+}
+
+// prepareGenericSecretValue checks that keyValuePairs can replace the value of the generic secret
+// assetId and encrypts them in place with the active tenant key, whose id it returns. The pairs
+// must pass the create validation and have exactly the keys of the stored value, each once: the
+// cluster sync merges the data of the Kubernetes Secret, so a removed or renamed key would stay in
+// the cluster with its old value. A generic secret created from an existing secret holds no value
+// to replace. Every rejection is a validation error.
+func prepareGenericSecretValue(ctx context.Context, assetId string, keyValuePairs *[]api.KeyValuePair) (int32, *api.Error) {
+	if validationError := ValidateGenericSecretRequest(&api.GenericSecretCreationSpec{KeyValuePairs: keyValuePairs}); validationError != nil {
+		return -1, validationError
+	}
+
+	stored, getErr := dao.GetGenericSecretStoredSpec(ctx, assetId)
+	if getErr != nil {
+		return -1, getErr
+	}
+	if convutils.IsStringHasValue(stored.ExistingSecretName) {
+		return -1, api.NewValidationError("the value of a generic secret created from an existing secret cannot be replaced")
+	}
+
+	tenantKeys, keysErr := tenantEncryptionKeys(ctx)
+	if keysErr != nil {
+		return -1, keysErr
+	}
+
+	storedKeys, decryptErr := storedGenericSecretKeys(ctx, tenantKeys, stored)
+	if decryptErr != nil {
+		return -1, decryptErr
+	}
+	if !hasExactKeys(storedKeys, *keyValuePairs) {
+		return -1, api.NewValidationError(genericSecretKeysChangedMessage)
+	}
+
+	if encryptErr := encryptKeyValuePairs(ctx, tenantKeys, *keyValuePairs, string(api.ASSETKIND_GENERIC_SECRET)); encryptErr != nil {
+		return -1, encryptErr
+	}
+
+	return tenantKeys.ActiveKeyId, nil
+}
+
+// storedGenericSecretKeys returns the set of keys of the stored generic secret value, decrypted
+// with the tenant key the value was encrypted with. The keys are secret: they must not be logged
+// or returned to callers.
+func storedGenericSecretKeys(ctx context.Context, tenantKeys *encryption.TenantEncryptionKeys, stored *api.GenericSecretSpec) (map[string]bool, *api.Error) {
+	keys := map[string]bool{}
+	if stored.KeyValuePairs == nil {
+		return keys, nil
+	}
+
+	for _, pair := range *stored.KeyValuePairs {
+		key, decryptErr := encryption.DecryptOAEPChunks(ctx, tenantKeys, stored.KeyId, pair.Key, string(api.ASSETKIND_GENERIC_SECRET))
+		if decryptErr != nil {
+			return nil, decryptErr
+		}
+		keys[key] = true
+	}
+
+	return keys, nil
+}
+
+// hasExactKeys reports whether keyValuePairs have every key of storedKeys exactly once and no
+// other key. The keys of keyValuePairs must be set, as ValidateGenericSecretRequest ensures.
+func hasExactKeys(storedKeys map[string]bool, keyValuePairs []api.KeyValuePair) bool {
+	if len(keyValuePairs) != len(storedKeys) {
+		return false
+	}
+
+	seen := make(map[string]bool, len(keyValuePairs))
+	for _, pair := range keyValuePairs {
+		key := *pair.Key
+		if !storedKeys[key] || seen[key] {
+			return false
+		}
+		seen[key] = true
+	}
+
+	return true
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

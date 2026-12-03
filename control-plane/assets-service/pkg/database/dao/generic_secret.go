@@ -174,13 +174,15 @@ func ListGenericSecrets(ctx context.Context, queryParams *query_types.QueryParam
 // keyId) in place of the current key-value pairs. The asset keeps its id, so the environments and
 // assets that reference it keep working, and the metadata update bumps the update count, so the
 // next cluster sync rewrites the Kubernetes Secret with the new value. When keyValuePairs is nil
-// only the metadata changes and keyId is ignored.
+// only the metadata changes and keyId is ignored. A request that replaces the value without a
+// description keeps the current description; without a value, a missing description clears it,
+// as for the other credential kinds.
 func UpdateGenericSecret(ctx context.Context, id string, request api.GenericSecretUpdateRequest, keyValuePairs *[]api.KeyValuePair, keyId int32) (*api.GenericSecret, *api.Error) {
 	tx := runaidb.DB().WithContext(ctx).Begin()
 	committed := false
 	defer orm.FinalizeTransaction(tx, &committed)
 
-	assetMeta, rowsAffected, apiErr, dbErr := updateCredentialAssetMeta(ctx, tx, id, request.Meta)
+	assetMeta, rowsAffected, apiErr, dbErr := saveCredentialAssetMeta(ctx, tx, id, request.Meta, keyValuePairs != nil)
 	if apiErr != nil {
 		return nil, apiErr
 	}
@@ -208,30 +210,36 @@ func UpdateGenericSecret(ctx context.Context, id string, request api.GenericSecr
 }
 
 // replaceGenericSecretValue stores keyValuePairs, encrypted with the tenant key keyId, in place of
-// the key-value pairs of the generic secret id, inside the transaction tx. A generic secret created
-// from an existing cluster secret holds no value in the control plane, so it is rejected with a
-// validation error.
+// the key-value pairs of the generic secret id, inside the transaction tx. Only the key-value pairs
+// and the key id are written; the caller checks beforehand that the generic secret holds a value
+// and that keyValuePairs keep its keys.
 func replaceGenericSecretValue(tx orm.DB, id string, keyValuePairs *[]api.KeyValuePair, keyId int32) *api.Error {
 	recId := dbmodel.GenericSecretRecord{AssetId: id}
-	genericSecretUpdate := dbmodel.GenericSecretUpdate{}
+	value := dbmodel.GenericSecretUpdate{GenericSecretSpec: api.GenericSecretSpec{KeyValuePairs: keyValuePairs, KeyId: keyId}}
 
-	if err := tx.Model(recId).Where(recId).First(&genericSecretUpdate); err != nil {
-		return database.Error(database.UPDATE, api.ASSETKIND_GENERIC_SECRET).WithDetails(err)
-	}
-
-	if convutils.IsStringHasValue(genericSecretUpdate.ExistingSecretName) {
-		return api.NewValidationError("the value of a generic secret created from an existing secret cannot be replaced")
-	}
-
-	genericSecretUpdate.KeyValuePairs = keyValuePairs
-	genericSecretUpdate.KeyId = keyId
-
-	saveRows, saveErr := tx.Where(recId).Save(&genericSecretUpdate)
+	// key id 0 is a valid tenant key, so the columns are selected to be written even when zero
+	saveRows, saveErr := tx.Model(&dbmodel.GenericSecretUpdate{}).Where(recId).
+		Select("key_value_pairs", "key_id").Updates(&value)
 	if saveErr != nil || saveRows == 0 {
 		return database.Error(database.UPDATE, api.ASSETKIND_GENERIC_SECRET).WithDetailsFromDbResult(saveRows, saveErr)
 	}
 
 	return nil
+}
+
+// GetGenericSecretStoredSpec returns the spec of the generic secret id as it is stored: its
+// key-value pairs are ciphertext, encrypted with the tenant key KeyId. It is meant for checks that
+// need the stored value, such as comparing its keys before the value is replaced, and its result
+// must never be returned to API callers. The caller is responsible for access control.
+func GetGenericSecretStoredSpec(ctx context.Context, id string) (*api.GenericSecretSpec, *api.Error) {
+	recId := dbmodel.GenericSecretRecord{AssetId: id}
+	stored := dbmodel.GenericSecretUpdate{}
+
+	if err := runaidb.DB().WithContext(ctx).Model(recId).Where(recId).First(&stored); err != nil {
+		return nil, database.Error(database.GET, api.ASSETKIND_GENERIC_SECRET).WithDetails(err)
+	}
+
+	return &stored.GenericSecretSpec, nil
 }
 
 func DeleteGenericSecret(ctx context.Context, assetMeta *api.AssetMeta, deletionType DeletionType) *api.Error {
