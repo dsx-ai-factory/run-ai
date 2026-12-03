@@ -101,18 +101,21 @@ describe("CpuAllocationStep", () => {
     await wrapper.get('[aid="save-cpu-allocation"]').trigger("click");
     await flushPromises();
 
-    expect(orgUnitService.batchPatchDepartmentNodePoolResources).toHaveBeenCalledWith({
-      patchRequests: [
-        {
-          orgUnitId: "dep-1",
-          nodePoolId: POOL.id,
-          resources: {
-            cpu: { deserved: 6000 },
-            memory: { deserved: 3, units: Units.Gb },
+    expect(orgUnitService.batchPatchDepartmentNodePoolResources).toHaveBeenCalledWith(
+      {
+        patchRequests: [
+          {
+            orgUnitId: "dep-1",
+            nodePoolId: POOL.id,
+            resources: {
+              cpu: { deserved: 6000 },
+              memory: { deserved: 3, units: Units.Gb },
+            },
           },
-        },
-      ],
-    });
+        ],
+      },
+      { resolveRowFailures: true },
+    );
     expect(wrapper.emitted("saved")).toHaveLength(1);
   });
 
@@ -124,13 +127,16 @@ describe("CpuAllocationStep", () => {
 
     await step().save();
 
-    expect(orgUnitService.batchPatchDepartmentNodePoolResources).toHaveBeenCalledWith({
-      patchRequests: [
-        expect.objectContaining({
-          resources: { cpu: { deserved: -1 }, memory: { deserved: -1, units: Units.Mb } },
-        }),
-      ],
-    });
+    expect(orgUnitService.batchPatchDepartmentNodePoolResources).toHaveBeenCalledWith(
+      {
+        patchRequests: [
+          expect.objectContaining({
+            resources: { cpu: { deserved: -1 }, memory: { deserved: -1, units: Units.Mb } },
+          }),
+        ],
+      },
+      { resolveRowFailures: true },
+    );
   });
 
   it("treats what it saved as unchanged until its resources catch up", async () => {

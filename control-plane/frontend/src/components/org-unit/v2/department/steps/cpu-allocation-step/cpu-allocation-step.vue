@@ -177,7 +177,10 @@ async function save(): Promise<void> {
   saving.value = true;
   message.value = "";
   try {
-    const result = await orgUnitService.batchPatchDepartmentNodePoolResources({ patchRequests: [patchRequest()] });
+    const result = await orgUnitService.batchPatchDepartmentNodePoolResources(
+      { patchRequests: [patchRequest()] },
+      { resolveRowFailures: true },
+    );
     const failure = result.failed?.[0];
     if (failure) throw new Error(failure.message || "The CPU quota wasn't saved.");
     savedSnapshot.value = {
