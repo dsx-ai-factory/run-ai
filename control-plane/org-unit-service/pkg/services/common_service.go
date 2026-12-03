@@ -313,7 +313,7 @@ func validateNodePoolResources(nodePoolResources api.ResourcesNullable, nodePool
 	}
 
 	gpuDeserved := ptr.Deref(nodePoolResources.Gpu.Deserved, 0)
-	if !quotaFlag && gpuDeserved > 0 {
+	if !quotaFlag && gpuDeserved != 0 {
 		return nil, fmt.Errorf("quota is not enabled on nodepool id <%s>. GPU deserved should be 0 or omitted", nodepoolId)
 	}
 	if !quotaFlag && hasCpuOrMemoryLimit(nodePoolResources) {

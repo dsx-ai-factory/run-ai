@@ -1349,6 +1349,42 @@ var _ = Describe("Org unit tests", Ordered, func() {
 				Expect(resP.Body.(api.Error).Message).To(ContainSubstring("quota is not enabled on nodepool id <2>"))
 			})
 
+			It("patch department/project fails when quota is disabled on pool2 and gpu.deserved is negative", func() {
+				def := CreateNodePoolApiResources(false, fmt.Sprint(defaultNodePoolId), "default")
+				pool2 := CreateNodePoolApiResourcesNoQuota("2", "pool2")
+
+				depReq := getDepartmentCreateRequest(createDepartmentName(), clusterId2)
+				depReq.Resources = []api.ResourcesNullable{def, pool2}
+				depRes, err := departmentApiService2.CreateDepartment(ctx, depReq)
+				Expect(err).To(BeNil())
+				Expect(depRes.Code).To(Equal(http.StatusCreated))
+				createdDep := depRes.Body.(api.Department)
+				depIds = append(depIds, createdDep.Id)
+
+				projReq := getProjectCreateRequest(createProjectName(), "", defaultDepId, clusterId2)
+				projReq.Resources = []api.ResourcesNullable{def, pool2}
+				projRes, err := projectApiService2.CreateProject(ctx, projReq)
+				Expect(err).To(BeNil())
+				Expect(projRes.Code).To(Equal(http.StatusCreated))
+				createdProj := projRes.Body.(api.Project)
+				projIds = append(projIds, createdProj.Id)
+
+				for _, negVal := range []float64{-1, -0.5} {
+					negPool2 := CreateNodePoolApiResourcesNoQuota("2", "pool2")
+					negPool2.Gpu.Deserved = ptr.To(negVal)
+
+					patchDepRes, err := departmentApiService2.PatchDepartmentResources(ctx, createdDep.Id, []api.ResourcesNullable{negPool2})
+					Expect(err).To(BeNil())
+					Expect(patchDepRes.Code).To(Equal(http.StatusBadRequest))
+					Expect(patchDepRes.Body.(api.Error).Message).To(ContainSubstring("quota is not enabled on nodepool id <2>"))
+
+					patchProjRes, err := projectApiService2.PatchProjectResources(ctx, createdProj.Id, []api.ResourcesNullable{negPool2})
+					Expect(err).To(BeNil())
+					Expect(patchProjRes.Code).To(Equal(http.StatusBadRequest))
+					Expect(patchProjRes.Body.(api.Error).Message).To(ContainSubstring("quota is not enabled on nodepool id <2>"))
+				}
+			})
+
 			It("create department/project fails when quota is enabled and gpu deserved is omitted", func() {
 				def := CreateNodePoolApiResources(false, fmt.Sprint(defaultNodePoolId), "default")
 				def.Gpu.Deserved = nil
