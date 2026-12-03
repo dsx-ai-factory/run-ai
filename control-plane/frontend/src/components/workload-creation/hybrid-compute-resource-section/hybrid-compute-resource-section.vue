@@ -25,6 +25,7 @@
 
     <compute-resource-section-layout
       :model-value="resourcesModel"
+      :cpu-preset-key="selectedName ? `${selectedName}-${renderKey}` : undefined"
       @update:model-value="updateResourcesModel"
       :support-gpu-limit="supportGpuLimit"
       :hide-gpu-resources="hideGpuResources"
@@ -35,140 +36,191 @@
       :tooltip-text="isLinked ? linkedDisableText : undefined"
       :workers="workloadSpec.numWorkers || undefined"
       :replicas="computedReplicas"
-      :section-title="sectionSubTitle"
+      :section-title="sectionSubTitle || (showWorkersInfo ? 'Set the resources for the workers' : undefined)"
     >
       <template #top-left>
         <distributed-workers-input
+          v-if="showWorkersInfo"
           class="q-mb-md"
-          v-if="showWorkersInfo && !showWorkerElasticity"
           :workers="workloadSpec.numWorkers || 1"
           :section-disabled="sectionDisabled"
           :policy-rules="policy?.rules?.numWorkers"
+          :title="showWorkerElasticity ? undefined : distributedWorkersInputTitle"
           @update="updateWorkers"
-          :title="distributedWorkersInputTitle"
+        />
+        <distributed-segment-size-input
+          v-if="showSegmentSizeInput"
+          class="q-mb-md"
+          :segment-size="workloadSpec.segmentSize"
+          :section-disabled="sectionDisabled || isLinked"
+          @update="updateSegmentSize"
         />
       </template>
 
+      <template #gpu-type v-if="!hideGpuResources">
+        <div class="gpu-model-field b-mb-m">
+          <span class="gpu-model-field-sizer" aria-hidden="true" :data-labels="gpuTypeSizingLabels" />
+          <runai-select
+            class="gpu-model-select"
+            aid="gpu-model-select"
+            label="GPU type"
+            stack-label
+            unclearable
+            emit-value
+            selected-ellipsis
+            :model-value="workloadSpec.gpuType || 'any'"
+            :options="gpuTypeOptions"
+            :disable="sectionDisabled || policy?.rules?.gpuType?.canEdit === false"
+            :loading="inventoryLoading"
+            :policy-rules="policy?.rules?.gpuType ? { ...policy.rules.gpuType, isClosedList: true } : undefined"
+            @update:model-value="updateGpuType"
+          />
+        </div>
+        <div v-if="inventoryFailed" role="status" class="text-b-body1">
+          GPU types could not be loaded.
+          <q-btn flat dense no-caps label="Retry" @click="retryInventory" />
+        </div>
+      </template>
       <template #below-gpu-resources-section>
-        <template v-if="showWorkerElasticity">
-          <distributed-workers-input
-            class="q-mb-md"
-            :workers="workloadSpec.numWorkers || 1"
-            :section-disabled="sectionDisabled"
-            :policy-rules="policy?.rules?.numWorkers"
-            @update="updateWorkers"
-          />
-          <distributed-segment-size-input
-            v-if="showSegmentSizeInput"
-            class="q-mb-md"
-            :segment-size="workloadSpec.segmentSize"
-            :section-disabled="sectionDisabled || isLinked"
-            @update="updateSegmentSize"
-          />
-          <worker-elasticity-section
-            class="q-mb-sm"
-            :min-workers="workloadSpec.minReplicas"
-            :max-workers="workloadSpec.maxReplicas"
-            :num-workers="workloadSpec.numWorkers || undefined"
-            :section-disabled="sectionDisabled || isLinked"
-            :policy-rules-min="policy?.rules?.minReplicas"
-            :policy-rules-max="policy?.rules?.maxReplicas"
-            @update:min-workers="updateMinWorkers"
-            @update:max-workers="updateMaxWorkers"
-          />
-        </template>
+        <gpu-sharing-mode
+          v-if="!hideGpuResources && resourcesModel.gpuDevicesRequest > 0"
+          class="b-mt-2xl b-mb-l"
+          :model-value="workloadSpec.compute?.gpuComputeMode"
+          :default-mode="policy?.defaults?.compute?.gpuComputeMode"
+          :rules="policy?.rules?.compute?.gpuComputeMode"
+          :disabled="sectionDisabled || isLinked"
+          :supported="supportsComputeMode"
+          @update="updateGpuMode"
+        />
       </template>
-    </compute-resource-section-layout>
-
-    <section class="q-py-md">
-      <runai-folding-sub-section label="Extended resources" aid="extended-resources-sub-section">
-        <large-shm-toggle
-          :model-value="workloadSpec.compute?.largeShmRequest || false"
-          @update:model-value="updateLargeShmRequest"
-          :policy-rules="policy?.rules?.compute?.largeShmRequest"
-          :disable="sectionDisabled || isLinked"
-          :tooltip-text="isLinked ? linkedDisableText : undefined"
-        />
-
-        <extended-resources
-          :key="`extended-resources-${renderKey}`"
-          :extended-resources="workloadSpec.compute?.extendedResources || undefined"
-          @update:model-value="updateExtendedResources"
-          :policy-defaults="policy?.defaults?.compute?.extendedResources"
-          :policy-rules="policy?.rules?.compute?.extendedResources"
-          :disable="sectionDisabled || isLinked"
-          :tooltip-text="isLinked ? linkedDisableText : undefined"
-        />
-      </runai-folding-sub-section>
-
-      <runai-folding-sub-section
-        v-if="workloadSpec.autoscaling"
-        label="Replica autoscaling"
-        aid="compute-section-auto-scale-btn"
-      >
-        <auto-scale-section
-          v-if="autoscaleData && autoScaleOptions"
-          :disabled="sectionDisabled"
-          :auto-scale-data="autoscaleData"
-          @on-auto-scale-changed="onAutoScaleChanged"
-          :policy-rules="policy?.rules?.autoscaling"
-          :policy-defaults="policy?.defaults?.autoscaling"
-          :auto-scale-options="autoScaleOptions"
-        />
-      </runai-folding-sub-section>
-
-      <runai-folding-sub-section label="Nodes" aid="nodes-sub-section" v-if="showNodesSubSection">
+      <template #scheduling v-if="!hideSpecificSections?.nodes">
         <node-pools-resource-section
-          v-if="!hideSpecificSections?.nodes"
+          :key="`${clusterId}-${projectId}`"
           :node-pools-list-origin="ENodePoolsListOrigin.Project"
           :apply-policy-defaults="false"
           :selected-node-pools="defaultNodePools"
-          :all-node-pools="allNodePoolsNames"
+          :all-node-pools="addablePoolNames"
+          :inventory="projectPools"
+          :gpu-type="hideGpuResources || workloadSpec.gpuType === 'any' ? undefined : workloadSpec.gpuType || undefined"
           :policy="nodePoolsPolicy"
           :disabled="sectionDisabled || disableFields?.nodePools"
           :disabled-tooltip="disableFields?.nodePoolsTooltip"
           @list-changed="updateNodePools"
         />
+      </template>
+      <template #before-cpu>
+        <worker-elasticity-section
+          header-class="no-padding compute-subsection-header"
+          v-if="showWorkerElasticity"
+          :min-workers="workloadSpec.minReplicas"
+          :max-workers="workloadSpec.maxReplicas"
+          :num-workers="workloadSpec.numWorkers || undefined"
+          :section-disabled="sectionDisabled || isLinked"
+          :policy-rules-min="policy?.rules?.minReplicas"
+          :policy-rules-max="policy?.rules?.maxReplicas"
+          @update:min-workers="updateMinWorkers"
+          @update:max-workers="updateMaxWorkers"
+        />
+        <runai-folding-sub-section
+          header-class="no-padding compute-subsection-header"
+          v-if="workloadSpec.autoscaling"
+          label="Replica autoscaling"
+          aid="compute-section-auto-scale-btn"
+        >
+          <auto-scale-section
+            v-if="autoscaleData && autoScaleOptions"
+            :disabled="sectionDisabled"
+            :auto-scale-data="autoscaleData"
+            @on-auto-scale-changed="onAutoScaleChanged"
+            :policy-rules="policy?.rules?.autoscaling"
+            :policy-defaults="policy?.defaults?.autoscaling"
+            :auto-scale-options="autoScaleOptions"
+          />
+        </runai-folding-sub-section>
+      </template>
+      <template #after-cpu>
+        <runai-folding-sub-section
+          header-class="no-padding compute-subsection-header"
+          label="Extended resources"
+          aid="extended-resources-sub-section"
+        >
+          <large-shm-toggle
+            :model-value="workloadSpec.compute?.largeShmRequest || false"
+            @update:model-value="updateLargeShmRequest"
+            :policy-rules="policy?.rules?.compute?.largeShmRequest"
+            :disable="sectionDisabled || isLinked"
+            :tooltip-text="isLinked ? linkedDisableText : undefined"
+          />
 
-        <node-affinity
+          <extended-resources
+            :key="`extended-resources-${renderKey}`"
+            :extended-resources="workloadSpec.compute?.extendedResources || undefined"
+            @update:model-value="updateExtendedResources"
+            :policy-defaults="policy?.defaults?.compute?.extendedResources"
+            :policy-rules="policy?.rules?.compute?.extendedResources"
+            :disable="sectionDisabled || isLinked"
+            :tooltip-text="isLinked ? linkedDisableText : undefined"
+          />
+        </runai-folding-sub-section>
+
+        <runai-folding-sub-section
+          header-class="no-padding compute-subsection-header"
           v-if="!hideSpecificSections?.affinity"
-          class="q-ml-none"
-          :input-type="nodeAffinities.length ? 'select' : 'input'"
-          :node-type="workloadSpec.nodeType || null"
-          :disabled="sectionDisabled"
-          @node-type-changed="updateNodeType"
-          :nodes-affinity="nodeAffinities"
-          :policy-rules="policy?.rules?.nodeType || undefined"
-        />
-
-        <tolerations-section
+          label="Node affinity"
+          aid="node-affinity-sub-section"
+        >
+          <node-affinity
+            class="q-ml-none"
+            :input-type="nodeAffinities.length ? 'select' : 'input'"
+            :node-type="workloadSpec.nodeType || null"
+            :disabled="sectionDisabled"
+            @node-type-changed="updateNodeType"
+            :nodes-affinity="nodeAffinities"
+            :policy-rules="policy?.rules?.nodeType || undefined"
+          />
+        </runai-folding-sub-section>
+        <runai-folding-sub-section
+          header-class="no-padding compute-subsection-header"
           v-if="supportTolerations"
-          class="q-mt-md"
-          :tolerations="workloadSpec.tolerations || undefined"
-          @update-tolerations="updateTolerations"
-          :read-only="sectionDisabled || !!disableFields?.tolerations"
-          :policy-rules="policy?.rules?.tolerations"
-          :policy-defaults="policy?.defaults?.tolerations"
-          :allow-any-effect="isAnyTolerationAllowed"
-          :disabled-info="disableFields?.tolerations"
-        />
-
-        <topology-section
+          label="Tolerations"
+          aid="tolerations-sub-section"
+        >
+          <tolerations-section
+            class="q-mt-md"
+            :tolerations="workloadSpec.tolerations || undefined"
+            @update-tolerations="updateTolerations"
+            :read-only="sectionDisabled || !!disableFields?.tolerations"
+            :policy-rules="policy?.rules?.tolerations"
+            :policy-defaults="policy?.defaults?.tolerations"
+            :allow-any-effect="isAnyTolerationAllowed"
+            :disabled-info="disableFields?.tolerations"
+          />
+        </runai-folding-sub-section>
+        <runai-folding-sub-section
+          header-class="no-padding compute-subsection-header"
           v-if="isTopologyEnabled && showTopology"
-          class="q-mt-md"
-          :pod-affinity="workloadSpec.podAffinity"
-          @update-topology="updatePodAffinity"
-          :read-only="sectionDisabled"
-          :policy-rules="policy?.rules?.podAffinity"
-        />
-      </runai-folding-sub-section>
-    </section>
+          label="Topology"
+          aid="topology-sub-section"
+        >
+          <topology-section
+            class="q-mt-md"
+            :pod-affinity="workloadSpec.podAffinity"
+            @update-topology="updatePodAffinity"
+            :read-only="sectionDisabled"
+            :policy-rules="policy?.rules?.podAffinity"
+          />
+        </runai-folding-sub-section>
+      </template>
+    </compute-resource-section-layout>
   </hybrid-section-wrapper>
 </template>
 
 <script lang="ts">
 import { defineComponent, type PropType } from "vue";
 // Components
+import GpuSharingMode from "./gpu-sharing-mode.vue";
+import { RunaiSelect } from "@/components/common/runai-select";
+import { useProjectGpuInventory } from "./use-project-gpu-inventory";
 import { HybridSectionWrapper } from "../hybrid-section-wrapper";
 import { RunaiFoldingSubSection } from "@/components/common/runai-folding-sub-section";
 import { LargeShmToggle } from "@/components/compute-resource/large-shm-toggle";
@@ -180,7 +232,11 @@ import { ComputeResourceSectionLayout } from "@/components/compute-resource/comp
 import { WorkerElasticitySection } from "@/components/compute-resource/compute-resource-resources-section/worker-elasticity-section";
 import DistributedWorkersInput from "@/components/workload-creation/hybrid-compute-resource-section/distributed-workers-input/distributed-workers-input.vue";
 import { DistributedSegmentSizeInput } from "@/components/workload-creation/hybrid-compute-resource-section/distributed-segment-size-input";
-import { MIN_CLUSTER_VERSION_FOR_ANY_EFFECT, MIN_CLUSTER_VERSION_FOR_TOPOLOGY } from "@/common/version.constant";
+import {
+  MIN_CLUSTER_VERSION_FOR_GPU_COMPUTE_MODE,
+  MIN_CLUSTER_VERSION_FOR_ANY_EFFECT,
+  MIN_CLUSTER_VERSION_FOR_TOPOLOGY,
+} from "@/common/version.constant";
 import type { IComputeSectionNodePoolsPolicy } from "@/components/section/compute-resource-section/node-pools-resource-section";
 import {
   ENodePoolsListOrigin,
@@ -192,7 +248,7 @@ import { AutoScaleSection } from "@/components/section/compute-resource-section/
 import type { IUISuperWorkloadSpec } from "@/models/workload.model";
 import type { IResourcesSectionModel } from "@/models/compute-resource.model";
 import type { IHideSpecificSectionsComputeResource } from "@/models/workload-hybrid.model";
-import type { PodAffinity, UnifiedPolicyInfoPerReplicaType } from "@/swagger-models/workloads-client";
+import type { GpuComputeMode, PodAffinity, UnifiedPolicyInfoPerReplicaType } from "@/swagger-models/workloads-client";
 import type { AutoScaling, ExtendedResource, Toleration } from "@/swagger-models/assets-service-client";
 import type { StringOption } from "@/swagger-models/policy-service-client";
 import { DistributedFramework } from "@/swagger-models/assets-service-client";
@@ -211,6 +267,8 @@ import { computeResourceUtil } from "@/utils/compute-resource.util";
 export default defineComponent({
   name: "hybrid-compute-resource-section",
   components: {
+    GpuSharingMode,
+    RunaiSelect,
     NodePoolsResourceSection,
     HybridSectionWrapper,
     RunaiFoldingSubSection,
@@ -259,6 +317,7 @@ export default defineComponent({
       required: false,
       default: false,
     },
+    projectId: String,
     clusterId: {
       type: String as PropType<string>,
       required: false,
@@ -321,7 +380,37 @@ export default defineComponent({
       linkedDisableText: "This can't be modified when the Link button is active",
     };
   },
+  setup(props) {
+    return useProjectGpuInventory(
+      () => props.clusterId,
+      () => props.projectId,
+      () => props.nodePoolsResources.map((pool) => pool.value),
+    );
+  },
   computed: {
+    gpuTypeOptions() {
+      const options = this.gpuTypes.map((value) => ({ label: value, value, disable: false }));
+      // A saved type can outlive its inventory. Keep it visible when reopening a workload.
+      const saved = this.workloadSpec.gpuType;
+      if (saved && saved !== "any" && !this.gpuTypes.includes(saved)) {
+        options.push({ label: saved, value: saved, disable: true });
+      }
+      return [{ label: "Any", value: "any" }, ...options];
+    },
+    gpuTypeSizingLabels(): string {
+      const labels = this.gpuTypeOptions.map(({ label }) => label);
+      const inventory = new Set(this.gpuTypeOptions.map(({ value }) => value));
+      for (const option of this.policy?.rules?.gpuType?.options || []) {
+        if (option.displayed && option.value && inventory.has(option.value)) labels.push(option.displayed);
+      }
+      return labels.join("\n");
+    },
+    supportsComputeMode(): boolean {
+      return this.clusterStore.isClusterVersionSufficient(
+        this.clusterId || null,
+        MIN_CLUSTER_VERSION_FOR_GPU_COMPUTE_MODE,
+      );
+    },
     supportGpuLimit(): boolean {
       return this.settingStore.isGPUOverProvisioningEnabled;
     },
@@ -364,9 +453,6 @@ export default defineComponent({
     defaultNodePools(): string[] {
       return this.workloadSpec?.nodePools || [];
     },
-    allNodePoolsNames(): string[] {
-      return this.nodePoolsResources.map((nodePoolResource: StringOption) => nodePoolResource.value || "");
-    },
     showWorkersInfo(): boolean {
       return this.workloadSpec.numWorkers !== undefined;
     },
@@ -384,16 +470,8 @@ export default defineComponent({
       if (!this.workloadSpec.autoscaling) return undefined;
       return inferenceWorkloadUtil.convertAutoScaleFlatToUI(this.workloadSpec.autoscaling);
     },
-    showNodesSubSection(): boolean {
-      if (!this.hideSpecificSections) return true;
-      return this.supportTolerations || (this.isTopologyEnabled && this.showWorkersInfo);
-    },
     showWorkerElasticity(): boolean {
-      return (
-        this.showWorkersInfo &&
-        this.workloadSpec.numWorkers !== null &&
-        this.workloadSpec.distributedFramework === DistributedFramework.PyTorch
-      );
+      return this.showSegmentSizeInput && this.workloadSpec.numWorkers !== null;
     },
     computedReplicas(): { min: number | null | undefined; max: number | null | undefined } | undefined {
       // If worker elasticity is enabled
@@ -420,6 +498,40 @@ export default defineComponent({
     },
   },
   methods: {
+    updateGpuType(value: string) {
+      if (value === (this.workloadSpec.gpuType || "any")) return;
+      const gpuType = value === "any" ? undefined : value;
+      const spec = { ...this.workloadSpec, gpuType };
+      const allowed = this.addablePoolNames;
+      if (
+        allowed &&
+        !this.inventoryLoading &&
+        !this.inventoryFailed &&
+        !this.sectionDisabled &&
+        !this.hideSpecificSections?.nodes &&
+        !this.disableFields?.nodePools &&
+        this.nodePoolsPolicy?.rules?.canEdit !== false
+      ) {
+        const allowedNames = new Set(allowed);
+        const defaults = this.nodePoolsPolicy?.defaults ?? allowed;
+        const priorities = new Set(defaults.filter((name) => allowedNames.has(name)));
+        if (gpuType) {
+          const matching = new Set(
+            this.projectPools
+              .filter((pool) => pool.gpuTypes?.some((gpu) => gpu.type === gpuType))
+              .map((pool) => pool.name),
+          );
+          for (const name of allowed) {
+            if (matching.has(name)) priorities.add(name);
+          }
+        }
+        spec.nodePools = [...priorities];
+      }
+      this.$emit("update", spec);
+    },
+    updateGpuMode(gpuComputeMode: GpuComputeMode) {
+      this.$emit("update", { ...this.workloadSpec, compute: { ...this.workloadSpec.compute, gpuComputeMode } });
+    },
     updateTolerations(tolerations: Toleration[]) {
       this.$emit("update", { ...this.workloadSpec, tolerations });
     },
@@ -463,6 +575,7 @@ export default defineComponent({
         compute: {
           ...this.workloadSpec.compute,
           ...computeFields,
+          ...(resourcesModel.gpuDevicesRequest === 0 ? { gpuComputeMode: undefined } : {}),
         },
       });
     },
@@ -482,3 +595,164 @@ export default defineComponent({
   },
 });
 </script>
+
+<style scoped lang="scss">
+$gpu-small-input-width: 120px;
+
+.hybrid-compute-resource-section.q-expansion-item--popup
+  :deep(.runai-expansion-content > .runai-expansion-body:not(.no-padding)) {
+  // Quasar's popup border occupies the first pixel of the 16px inset.
+  padding-inline: calc(var(--space-m) - 1px);
+  padding-block-end: var(--space-m);
+}
+.gpu-model-field {
+  display: grid;
+  inline-size: max-content;
+  min-inline-size: min(#{$gpu-small-input-width}, 100%);
+  max-inline-size: min(360px, 100%);
+  grid-template-columns: minmax(0, 1fr);
+  > * {
+    grid-area: 1 / 1;
+  }
+}
+.gpu-model-field-sizer {
+  visibility: hidden;
+  height: 0;
+  white-space: pre;
+  overflow: hidden;
+  // Quasar reserves 12px before the dropdown icon.
+  padding-inline-end: calc(var(--icon-size-small) + 12px);
+  &::before {
+    content: attr(data-labels);
+  }
+}
+.gpu-model-select {
+  :deep(.q-field__native) {
+    padding-bottom: map-get($space-sm, y);
+  }
+  :deep(.selected-text) {
+    line-height: $body-line-height;
+    letter-spacing: normal;
+  }
+}
+.hybrid-compute-resource-section :deep(:is(.gpu-model-select, .gpu-memory-section .q-select)) {
+  .q-field__append {
+    padding-top: var(--space-l);
+  }
+  .q-select__dropdown-icon {
+    font-size: var(--icon-size-small);
+  }
+}
+.gpu-model-select.q-field--float :deep(.q-field__label),
+.hybrid-compute-resource-section :deep(.gpu-devices-section .q-field--float .q-field__label),
+.hybrid-compute-resource-section :deep(.gpu-memory-section .q-field--float .q-field__label) {
+  @include text-b-body1-metrics;
+  top: var(--space-xs);
+  transform: none;
+  letter-spacing: normal;
+}
+.hybrid-compute-resource-section :deep(.gpu-devices-section) {
+  margin-left: 0;
+  column-gap: var(--space-m);
+  > * {
+    margin-left: 0;
+  }
+  > .col-3 {
+    flex: 0 1 $gpu-small-input-width;
+    margin-right: var(--space-s);
+  }
+  input::-webkit-inner-spin-button {
+    opacity: 1;
+  }
+  .q-toggle {
+    column-gap: 0;
+  }
+  .q-toggle__label {
+    margin-inline-start: var(--space-s);
+  }
+  .q-toggle__inner {
+    display: flex;
+    align-items: center;
+    width: 30px;
+    min-width: 30px;
+    height: var(--button-size-small);
+    padding: 0 0 0 map-get($space-xs, x);
+  }
+  .q-toggle__track {
+    width: 100%;
+    height: 11px;
+  }
+  .q-toggle__thumb {
+    top: 6px;
+    left: -2px;
+  }
+  .q-toggle__inner--truthy {
+    padding-inline: 0 map-get($space-xs, x);
+  }
+  .q-toggle__inner--truthy .q-toggle__thumb {
+    left: 12px;
+  }
+  > .q-btn {
+    min-width: var(--button-size-small);
+    min-height: var(--button-size-small);
+  }
+  > :not(.col-3) {
+    position: relative;
+    top: var(--space-xs);
+  }
+}
+.hybrid-compute-resource-section {
+  :deep(:is(.gpu-model-select, .gpu-devices-section .q-field, .gpu-memory-section .q-field)) {
+    // Keep the validation space and the field's total height while moving its visible bottom edge.
+    --gpu-field-extra-height: 2px;
+    &.q-field--with-bottom {
+      padding-bottom: calc(#{$field-with-bottom-padding-bottom} - var(--gpu-field-extra-height));
+    }
+    .q-field__control {
+      height: calc(56px + var(--gpu-field-extra-height));
+    }
+  }
+  :deep(.gpu-memory-section .q-input) {
+    --gpu-field-extra-height: 4px;
+  }
+  :deep(
+    :is(.gpu-devices-section, .gpu-memory-section)
+      .q-input:not(.q-field--disabled, .q-field--error, .q-field--highlighted, .q-field--readonly)
+      .q-field__control:not(:hover)::before
+  ) {
+    border-bottom-color: var(--border-default);
+  }
+  :deep(.gpu-memory-section .q-field__native) {
+    padding-bottom: 6px;
+  }
+  :deep(.gpu-memory-section .selected-value-container) {
+    line-height: $b-subtitle2-line-height;
+  }
+  :deep(:is(.gpu-devices-section, .gpu-memory-section) input.q-field__native) {
+    line-height: $body-line-height;
+  }
+  :deep(.gpu-memory-section input[type="number"]:enabled::-webkit-inner-spin-button) {
+    opacity: 1;
+  }
+  :deep(.gpu-devices-section:has(+ .gpu-memory-section)) {
+    // Quasar's device field ends 69px below its label. The design reserves 75px for this row.
+    padding-block-end: 6px;
+  }
+  :deep(.gpu-memory-section) {
+    margin-top: var(--space-2xl);
+    > .runai-section-title {
+      // The floating label starts one space-xs inside the field.
+      margin-bottom: calc(var(--space-m) - var(--space-xs));
+    }
+    > .q-gutter-x-md {
+      min-height: calc(77px + var(--space-xs));
+      margin-inline-start: 0;
+      gap: var(--space-m);
+      > .col-3 {
+        flex: 0 1 $gpu-small-input-width;
+        margin-inline-start: 0;
+      }
+    }
+  }
+}
+</style>

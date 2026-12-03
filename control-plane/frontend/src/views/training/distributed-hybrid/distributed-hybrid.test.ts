@@ -7,6 +7,11 @@ import type { VueWrapper } from "@vue/test-utils";
 import { flushPromises, shallowMount } from "@vue/test-utils";
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import DistributedHybrid from "@/views/training/distributed-hybrid/distributed-hybrid.vue";
+import NodePoolsResourceSection from "@/components/section/compute-resource-section/node-pools-resource-section/node-pools-resource-section.vue";
+import {
+  ENodePoolsListOrigin,
+  manuallyAddedGpuPoolsKey,
+} from "@/components/section/compute-resource-section/node-pools-resource-section/node-pools-resource-section.models";
 import { useAppStore } from "@/stores/app.store";
 import { useAuthStore } from "@/stores/auth.store";
 import { useTrainingStore } from "@/stores/training.store";
@@ -419,6 +424,45 @@ describe("distributed-hybrid.vue", () => {
       expect(request.spec?.priorityClass).toBe("low");
       expect(request.spec?.preemptibility).toBeUndefined();
       expect(request.masterSpec?.preemptibility).toBeUndefined();
+    });
+
+    it("preserves an explicit pool across worker step remounts without exposing it in the master", async () => {
+      await flushPromises();
+      const { workerContext, masterContext } = wrapper.vm;
+      workerContext.hybridWorkloadModel.value.spec.gpuType = "A100";
+      masterContext.hybridWorkloadModel.value.spec.gpuType = "A100";
+      await flushPromises();
+      const mountPools = (context: typeof workerContext) =>
+        shallowMount(NodePoolsResourceSection, {
+          global: { provide: { [manuallyAddedGpuPoolsKey]: context.manuallyAddedGpuPools } },
+          props: {
+            selectedNodePools: ["a100", "h100"],
+            allNodePools: ["a100", "h100"],
+            gpuType: "A100",
+            nodePoolsListOrigin: ENodePoolsListOrigin.Project,
+            inventory: [
+              { clusterId: "cluster", id: "1", name: "a100", gpuTypes: [{ type: "A100", totalDevices: 1 }] },
+              { clusterId: "cluster", id: "2", name: "h100", gpuTypes: [{ type: "H100", totalDevices: 1 }] },
+            ],
+          },
+        });
+      const worker = mountPools(workerContext);
+      expect(worker.vm.visiblePools).toEqual([{ name: "a100" }]);
+      worker.vm.addNodePoolSelected({ id: "h100", name: "h100" });
+      await worker.setProps({ selectedNodePools: ["a100", "h100"] });
+      worker.unmount();
+
+      const master = mountPools(masterContext);
+      expect(master.vm.visiblePools).toEqual([{ name: "a100" }]);
+      master.unmount();
+      const returnedWorker = mountPools(workerContext);
+      expect(returnedWorker.vm.visiblePools).toEqual([{ name: "a100" }, { name: "h100" }]);
+      expect(returnedWorker.vm.moreNodePoolsOptions).toEqual([]);
+      returnedWorker.unmount();
+
+      workerContext.hybridWorkloadModel.value.projectId = "different-project";
+      await flushPromises();
+      expect(workerContext.manuallyAddedGpuPools.size).toBe(0);
     });
 
     it("handleNextStep - should invoke this.Continue if masterSpec exists", async () => {

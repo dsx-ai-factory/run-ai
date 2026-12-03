@@ -43,6 +43,7 @@
           :policy="policy"
           :support-multi-fraction-gpu="supportMultiFractionGpu"
           :cluster-id="inference.clusterId"
+          :project-id="inference.projectId?.toString()"
           :auto-scale-options="autoScaleOptions"
           :support-tolerations="supportTolerations"
           section-sub-title="Set the resources for each replica"

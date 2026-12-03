@@ -3,13 +3,25 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { mount } from "@vue/test-utils";
+import { flushPromises, mount } from "@vue/test-utils";
 import { describe, it, expect, vi } from "vitest";
 import HybridComputeResourceSection from "./hybrid-compute-resource-section.vue";
 import { Quasar } from "quasar";
 import { createTestingPinia } from "@pinia/testing";
 import { setActivePinia } from "pinia";
 import { DistributedFramework, type Toleration } from "@/swagger-models/assets-service-client";
+
+import { orgUnitService } from "@/services/control-plane/org-unit.service/org-unit.service";
+import type { Project } from "@/swagger-models/org-unit-service-client";
+import { clusterService } from "@/services/control-plane/cluster.service/cluster.service";
+import { useClusterStore } from "@/stores/cluster.store";
+import { isNewerVersion } from "@/utils/version.util";
+import { GpuComputeMode } from "@/swagger-models/workloads-client";
+import type { RunaiSelect } from "@/components/common/runai-select";
+import { RunaiRadioOptions } from "@/components/common/runai-radio-options";
+import { errorMessages } from "@/common/error-message.constant";
+import { RunaiDropdown } from "@/components/common/runai-dropdown";
+import { NodePoolsResourceSection } from "@/components/section/compute-resource-section/node-pools-resource-section";
 
 const pinia = createTestingPinia({ createSpy: vi.fn });
 setActivePinia(pinia);
@@ -30,6 +42,258 @@ describe("hybrid-compute-resource-section.vue", () => {
         ...props,
       },
     });
+
+  it("orders the visible compute subsections for inference and training", async () => {
+    const wrapper = factory({ workloadSpec: { autoscaling: { minReplicas: 1 } }, supportTolerations: true });
+    const labels = () => wrapper.findAll(".compute-subsection-header [aria-expanded]").map((head) => head.text());
+    expect(labels()).toEqual([
+      "Replica autoscaling",
+      "CPU resources",
+      "Extended resources",
+      "Node affinity",
+      "Tolerations",
+    ]);
+    await wrapper.setProps({ workloadSpec: {}, supportTolerations: false });
+    expect(labels()).toEqual(["CPU resources", "Extended resources", "Node affinity"]);
+  });
+
+  it("opens CPU resources when a compute preset is applied and lets the user collapse it", async () => {
+    const wrapper = factory({});
+    const cpu = () => wrapper.get('[aria-label="CPU resources"]');
+    const extended = () => wrapper.get('[aria-label="Extended resources"]');
+    expect(cpu().attributes("aria-expanded")).toBe("false");
+    await wrapper.setProps({
+      selectedName: "Four cores",
+      renderKey: "1",
+      workloadSpec: { compute: { cpuCoreRequest: 4 } },
+    });
+    expect(cpu().attributes("aria-expanded")).toBe("true");
+    expect(extended().attributes("aria-expanded")).toBe("false");
+    await cpu().trigger("click");
+    await wrapper.setProps({ workloadSpec: { compute: { cpuCoreRequest: 6 } } });
+    expect(cpu().attributes("aria-expanded")).toBe("false");
+    await wrapper.setProps({ renderKey: "2" });
+    expect(cpu().attributes("aria-expanded")).toBe("true");
+    wrapper.unmount();
+  });
+
+  it("offers each exact model once across the accessible project pools", async () => {
+    const inventory = vi.spyOn(clusterService, "getNodepoolsMinimal").mockResolvedValue([
+      {
+        id: "1",
+        name: "mixed",
+        clusterId: "cluster",
+        gpuTypes: [
+          { type: "A100", totalDevices: 4 },
+          { type: "H100", totalDevices: 2 },
+        ],
+      },
+      { id: "2", name: "other", clusterId: "cluster", gpuTypes: [{ type: "B200", totalDevices: 1 }] },
+      { id: "3", name: "shared", clusterId: "cluster", gpuTypes: [{ type: "A100", totalDevices: 8 }] },
+    ]);
+    try {
+      const wrapper = factory({
+        clusterId: "cluster",
+        nodePoolsResources: [{ value: "shared" }, { value: "mixed" }],
+        workloadSpec: { nodePools: ["shared"] },
+      });
+      await flushPromises();
+      const selector = wrapper.getComponent<typeof RunaiSelect>(".gpu-model-select");
+      expect(selector.props("options")).toEqual([
+        { label: "Any", value: "any" },
+        { label: "A100", value: "A100", disable: false },
+        { label: "H100", value: "H100", disable: false },
+      ]);
+      await selector.vm.$emit("update:model-value", "H100");
+      expect(wrapper.emitted("update")?.at(-1)?.[0]).toEqual({ nodePools: ["shared", "mixed"], gpuType: "H100" });
+      await wrapper.setProps({ workloadSpec: { gpuType: "H100", nodePools: ["mixed"] } });
+      await selector.vm.$emit("update:model-value", "any");
+      expect(wrapper.emitted("update")?.at(-1)?.[0]).toEqual({ nodePools: ["shared", "mixed"], gpuType: undefined });
+      await wrapper.setProps({ workloadSpec: {}, nodePoolsResources: [{ value: "other" }] });
+      expect(selector.props("options")).toEqual([
+        { label: "Any", value: "any" },
+        { label: "B200", value: "B200", disable: false },
+      ]);
+    } finally {
+      inventory.mockRestore();
+    }
+  });
+
+  it("intersects policy options with project membership, including CPU-only and ID-only pools", async () => {
+    const inventory = vi.spyOn(clusterService, "getNodepoolsMinimal").mockResolvedValue([
+      { id: "1", name: "allowed", clusterId: "cluster", gpuTypes: [{ type: "A100", totalDevices: 4 }] },
+      { id: "2", name: "outside", clusterId: "cluster", gpuTypes: [{ type: "V100", totalDevices: 2 }] },
+      { id: "3", name: "cpu", clusterId: "cluster" },
+    ]);
+    const project = vi.spyOn(orgUnitService, "getProject").mockResolvedValue({
+      resources: [{ nodePool: { id: "1" }, gpu: { limit: 0 } }, { nodePool: { id: "3", name: "cpu" } }],
+    } as Project);
+    try {
+      const wrapper = factory({
+        clusterId: "cluster",
+        projectId: "project",
+        nodePoolsResources: [{ value: "cpu" }, { value: "outside" }, { value: "allowed" }],
+      });
+      await flushPromises();
+      const select = wrapper.getComponent<typeof RunaiSelect>(".gpu-model-select");
+      expect(select.props("options")).toEqual([
+        { label: "Any", value: "any" },
+        { label: "A100", value: "A100", disable: false },
+      ]);
+      const menu = wrapper.getComponent(NodePoolsResourceSection).getComponent(RunaiDropdown);
+      expect(menu.props("options")).toEqual([
+        { id: "cpu", name: "cpu" },
+        { id: "allowed", name: "allowed" },
+      ]);
+    } finally {
+      project.mockRestore();
+      inventory.mockRestore();
+    }
+  });
+
+  it("ignores an earlier project response after switching projects", async () => {
+    let finishPrevious!: (project: Project) => void;
+    const previous = new Promise<Project>((resolve) => {
+      finishPrevious = resolve;
+    });
+    const project = vi
+      .spyOn(orgUnitService, "getProject")
+      .mockReturnValueOnce(previous)
+      .mockResolvedValue({ resources: [{ nodePool: { id: "new" } }] } as Project);
+    const inventory = vi.spyOn(clusterService, "getNodepoolsMinimal").mockResolvedValue([
+      { id: "old", name: "old", clusterId: "cluster", gpuTypes: [{ type: "A100", totalDevices: 1 }] },
+      { id: "new", name: "new", clusterId: "cluster", gpuTypes: [{ type: "H100", totalDevices: 1 }] },
+    ]);
+    const wrapper = factory({ clusterId: "cluster", projectId: "previous" });
+    try {
+      await wrapper.setProps({ projectId: "current" });
+      await flushPromises();
+      const selector = wrapper.getComponent<typeof RunaiSelect>(".gpu-model-select");
+      const currentOptions = [
+        { label: "Any", value: "any" },
+        { label: "H100", value: "H100", disable: false },
+      ];
+      expect(selector.props("options")).toEqual(currentOptions);
+      finishPrevious({ resources: [{ nodePool: { id: "old" } }] } as Project);
+      await flushPromises();
+      expect(selector.props("options")).toEqual(currentOptions);
+      expect(inventory).toHaveBeenCalledTimes(1);
+    } finally {
+      wrapper.unmount();
+      project.mockRestore();
+      inventory.mockRestore();
+    }
+  });
+
+  it("keeps authorized named pools addable when GPU inventory is unavailable", async () => {
+    const inventory = vi.spyOn(clusterService, "getNodepoolsMinimal").mockRejectedValue(new Error("unavailable"));
+    const project = vi.spyOn(orgUnitService, "getProject").mockResolvedValue({
+      resources: [{ nodePool: { id: "1", name: "cpu" }, gpu: { limit: 0 } }],
+    } as Project);
+    try {
+      const wrapper = factory({
+        projectId: "project",
+        clusterId: "cluster",
+        workloadSpec: { gpuType: "H100", nodePools: ["gpu"] },
+        nodePoolsResources: [{ value: "outside" }, { value: "cpu" }],
+      });
+      await flushPromises();
+      expect(wrapper.get('[role="status"]').text()).toContain("GPU types could not be loaded");
+      expect(wrapper.getComponent(NodePoolsResourceSection).getComponent(RunaiDropdown).props("options")).toEqual([
+        { id: "cpu", name: "cpu" },
+      ]);
+      expect(wrapper.emitted("update")).toBeUndefined();
+    } finally {
+      inventory.mockRestore();
+      project.mockRestore();
+    }
+  });
+
+  it("reorders the matching pools and preserves hidden priorities when removing or resetting rows", async () => {
+    const names = ["first", "hidden", "second"];
+    const workloadSpec = { nodePools: names, gpuType: "H100" };
+    const inventory = vi.spyOn(clusterService, "getNodepoolsMinimal").mockResolvedValue(
+      names.map((name) => ({
+        id: name,
+        name,
+        clusterId: "cluster",
+        gpuTypes: [{ type: name === "hidden" ? "A100" : "H100", totalDevices: 1 }],
+      })),
+    );
+    try {
+      const wrapper = factory({
+        workloadSpec,
+        clusterId: "cluster",
+        nodePoolsResources: names.map((value) => ({ value })),
+        policy: { defaults: { nodePools: names } },
+      });
+      await flushPromises();
+      const updated = () => wrapper.emitted("update")?.at(-1)?.[0];
+      const table = wrapper.get(".pool-card");
+      expect(updated()).toBeUndefined();
+      expect(table.find('[aid="pool-row-hidden"]').exists()).toBe(false);
+      await table.get('button[aria-label^="Reorder second"]').trigger("keydown.up");
+      expect(updated()).toEqual({ ...workloadSpec, nodePools: ["second", "hidden", "first"] });
+      await table.get('button[aria-label="Remove first"]').trigger("click");
+      expect(updated()).toEqual({ ...workloadSpec, nodePools: ["second", "hidden"] });
+      expect(table.find('button[aria-label="Remove second"]').exists()).toBe(false);
+      await table.get(".pool-toolbar button").trigger("click");
+      expect(updated()).toEqual(workloadSpec);
+      await wrapper.setProps({ workloadSpec: { ...workloadSpec, gpuType: "any" } });
+      expect(table.findAll("tbody tr").map((row) => row.attributes("aid"))).toEqual(
+        names.map((name) => "pool-row-" + name),
+      );
+    } finally {
+      inventory.mockRestore();
+    }
+  });
+
+  it.each([
+    ["3.0.13", false],
+    ["3.0.14", true],
+  ] as const)("gates changes to GPU sharing on cluster version %s", (version, supported) => {
+    const versionCheck = vi.mocked(useClusterStore().isClusterVersionSufficient);
+    versionCheck.mockImplementation((id, required) => id === "cluster" && isNewerVersion(version, required));
+    const wrapper = factory({ clusterId: "cluster", workloadSpec: { compute: { gpuDevicesRequest: 1 } } });
+    try {
+      expect(versionCheck).toHaveBeenCalledWith("cluster", "3.0.14");
+      expect(wrapper.getComponent(RunaiRadioOptions).props("disable")).toBe(!supported);
+      expect(wrapper.find('[role="note"]').exists()).toBe(!supported);
+      expect(wrapper.emitted("update")).toBeUndefined();
+    } finally {
+      wrapper.unmount();
+      versionCheck.mockReset();
+    }
+  });
+
+  it("shows time-slicing implicitly and sends a user-selected mode", async () => {
+    vi.mocked(useClusterStore().isClusterVersionSufficient).mockReturnValue(true);
+    const compute = { gpuDevicesRequest: 1 };
+    const wrapper = factory({ workloadSpec: { compute } });
+    const radios = wrapper.findComponent(RunaiRadioOptions);
+    expect(radios.props("modelValue")).toBe(GpuComputeMode.TimeSlicing);
+    expect(wrapper.emitted("update")).toBeUndefined();
+    await radios.vm.$emit("update:model-value", GpuComputeMode.SmSharing);
+    expect(wrapper.emitted("update")?.at(-1)?.[0]).toEqual({
+      compute: { ...compute, gpuComputeMode: GpuComputeMode.SmSharing },
+    });
+  });
+
+  it("preselects and explains a single allowed sharing mode", () => {
+    vi.mocked(useClusterStore().isClusterVersionSufficient).mockReturnValue(true);
+    const wrapper = factory({
+      workloadSpec: { compute: { gpuDevicesRequest: 1 } },
+      policy: { rules: { compute: { gpuComputeMode: { options: [{ value: GpuComputeMode.SmSharing }] } } } },
+    });
+    const radios = wrapper.findComponent(RunaiRadioOptions);
+    expect(radios.props("modelValue")).toBe(GpuComputeMode.SmSharing);
+    expect(radios.props("disable")).toBe(true);
+    expect(radios.props("disableTooltip")).toBe(errorMessages.CANT_BE_MODIFIED_POLICY);
+    expect(wrapper.find('[role="note"]').exists()).toBe(false);
+    expect(wrapper.emitted("update")?.at(-1)?.[0]).toEqual({
+      compute: { gpuDevicesRequest: 1, gpuComputeMode: GpuComputeMode.SmSharing },
+    });
+  });
 
   it("renders correctly", () => {
     const wrapper = factory();
@@ -74,8 +338,8 @@ describe("hybrid-compute-resource-section.vue", () => {
     expect(wrapper.emitted("update")?.[0]?.[0]).toEqual({ compute: { largeShmRequest: true } });
   });
 
-  it("shows GPU resources section and summary by default", () => {
-    const wrapper = factory();
+  it("shows GPU resources section and summary for a GPU request", () => {
+    const wrapper = factory({ workloadSpec: { compute: { gpuDevicesRequest: 1 } } });
     expect(wrapper.findComponent({ name: "gpu-resources-section" }).exists()).toBe(true);
     expect(wrapper.findComponent({ name: "gpu-resources-summary" }).exists()).toBe(true);
   });
@@ -103,7 +367,7 @@ describe("hybrid-compute-resource-section.vue", () => {
       expect(segmentSizeInput.exists()).toBe(true);
       expect(segmentSizeInput.props("segmentSize")).toBe(2);
       expect(
-        gpuResources.element.compareDocumentPosition(workersInput.element) & Node.DOCUMENT_POSITION_FOLLOWING,
+        segmentSizeInput.element.compareDocumentPosition(gpuResources.element) & Node.DOCUMENT_POSITION_FOLLOWING,
       ).not.toBe(0);
       expect(
         workersInput.element.compareDocumentPosition(segmentSizeInput.element) & Node.DOCUMENT_POSITION_FOLLOWING,
@@ -111,6 +375,14 @@ describe("hybrid-compute-resource-section.vue", () => {
       expect(
         segmentSizeInput.element.compareDocumentPosition(workerElasticity.element) & Node.DOCUMENT_POSITION_FOLLOWING,
       ).not.toBe(0);
+    });
+
+    it("keeps segment size available when a PyTorch worker count is cleared", () => {
+      const wrapper = factory({
+        workloadSpec: { distributedFramework: DistributedFramework.PyTorch, numWorkers: null },
+      });
+      expect(wrapper.findComponent({ name: "distributed-segment-size-input" }).exists()).toBe(true);
+      expect(wrapper.findComponent({ name: "worker-elasticity-section" }).exists()).toBe(false);
     });
 
     it("does not show the input for other distributed frameworks", () => {

@@ -473,6 +473,24 @@ describe("hybrid-hugging-face-model-section.vue", () => {
         vi.clearAllMocks();
       });
 
+      it("retains saved serving arguments when only model access changes", () => {
+        const args = "--model example/model --dtype auto";
+        const wrapper = createWrapper({ args });
+        wrapper.vm.onHfUpdate({ ...wrapper.vm.hfSpec, accessFromStorage: true });
+        expect(wrapper.emitted("update")?.[0]?.[0]).toMatchObject({ args });
+      });
+
+      it.each([
+        ["--model old/model --dtype auto", "--model new/model --dtype auto"],
+        ['--port 8080 --model-id="old/model" --sharded true', "--port 8080 --model-id new/model --sharded true"],
+        ["--dtype auto", "--dtype auto --model new/model"],
+      ])("changes the selected model without discarding serving arguments from %s", (args, expected) => {
+        vi.mocked(inferenceWorkloadUtil.getHFArgsForModel).mockRestore();
+        const wrapper = createWrapper({ args });
+        wrapper.vm.onHfUpdate({ ...wrapper.vm.hfSpec, modelName: "new/model" });
+        expect(wrapper.emitted("update")?.[0]?.[0]).toMatchObject({ args: expected });
+      });
+
       it("emits update with args and environmentVariables from payload", () => {
         const replaceMock = vi.spyOn(inferenceWorkloadUtil, "replaceEnvironmentVariable").mockReturnValue([
           { name: EHuggingFaceEnvVariableNames.HF_TOKEN, value: "token-abc" },

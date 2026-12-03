@@ -202,6 +202,7 @@ const TrainingNew = defineComponent({
       authStore: useAuthStore(),
       loadingProject: false as boolean,
       loadingTemplate: false as boolean,
+      templateLoadId: 0,
       trainingForm: null as HTMLFormElement | null,
       loadedProjects: [] as Array<ProjectMetadata>,
 
@@ -313,21 +314,26 @@ const TrainingNew = defineComponent({
       }
     },
     async loadTemplates(applyOffset = false, amountRequired?: number): Promise<void> {
+      const projectId = this.selectedProjectId;
+      const loadId = ++this.templateLoadId;
+      const isCurrent = () => loadId === this.templateLoadId && projectId === this.selectedProjectId;
+      if (!applyOffset) this.selectedTemplateId = null;
       try {
         this.loadingTemplate = true;
-        if (!this.selectedProjectId) return;
+        if (!projectId || projectId < 0) return;
 
         const workloadType = this.selectedDistributedDetails ? WorkloadType.Distributed : WorkloadType.Training;
-        await this.list(workloadType, this.selectedProjectId.toString(), applyOffset, amountRequired);
-        if (!applyOffset) this.selectedTemplateId = null;
-        if (this.flatTemplates.length === 0 && !this.selectedTemplateId) {
+        await this.list(workloadType, projectId.toString(), applyOffset, amountRequired, isCurrent);
+        if (isCurrent() && this.flatTemplates.length === 0 && !this.selectedTemplateId) {
           this.selectedTemplateId = "-1";
         }
       } catch (error: unknown) {
-        this.setTemplates([]);
-        console.error(error);
+        if (isCurrent()) {
+          this.setTemplates([]);
+          console.error(error);
+        }
       } finally {
-        this.loadingTemplate = false;
+        if (isCurrent()) this.loadingTemplate = false;
       }
     },
     async onSelectedProject(projectId: number | null): Promise<void> {

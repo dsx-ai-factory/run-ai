@@ -5,16 +5,19 @@
 
 <template>
   <section class="node-pools-resource-section">
-    <div class="q-my-md">
-      {{ title }}
+    <div :class="inventory ? 'scheduling-title row no-wrap items-center b-gap-m b-mt-s b-mb-m' : 'q-my-md'">
+      {{ inventory ? "Node pool scheduling priority" : title }}
       <runai-tooltip :tooltip-text="nodePoolsHeaderInfoText" width="542px" class="node-pools-tooltip-text" />
     </div>
-    <runai-draggable-list-order
-      :list="list"
+    <component
+      :is="inventory ? 'workload-node-pool-table' : 'runai-draggable-list-order'"
+      v-bind="inventory ? { inventory, gpuType } : {}"
+      @remove="onRemove"
+      :list="visiblePools"
       row-key="name"
       main-list-title="Node pool"
       :reset-tooltip-text="resetTooltipText"
-      @change="onNodePoolsOrderChanged"
+      @change="onReorder"
       @reset="onNodePoolsOrderReset"
       :disabled="!editable"
       :disabled-tooltip="disabledTooltip"
@@ -28,16 +31,22 @@
         />
       </template>
 
-      <template #footer v-if="editable && moreNodePoolsOptions">
+      <template #footer v-if="moreNodePoolsOptions && (inventory || editable)">
         <runai-dropdown
-          color="primary"
+          :color="inventory ? undefined : 'primary'"
+          :custom-classes="inventory ? 'add-workload-pool text-b-subtitle1-caps' : undefined"
+          :aria-label="inventory ? 'Add node pool' : undefined"
           :is-disabled="isAddNodePoolDisabled"
           :disabled-tooltip="addNodePoolDisabledToolTip"
           :options="moreNodePoolsOptions"
           @on-selected="addNodePoolSelected"
         >
           <template #btn>
-            <q-icon name="ph-bold ph-plus" size="16px" class="q-mr-sm" />
+            <q-icon
+              name="ph-bold ph-plus"
+              :size="inventory ? 'var(--icon-size-default)' : 'var(--icon-size-small)'"
+              :class="{ 'q-mr-sm': !inventory }"
+            />
             <span>NODE POOL</span>
           </template>
 
@@ -46,20 +55,23 @@
           </template>
         </runai-dropdown>
       </template>
-    </runai-draggable-list-order>
+    </component>
   </section>
 </template>
 
 <script lang="ts">
-import { defineComponent, type PropType } from "vue";
+import { defineComponent, inject, reactive, type PropType } from "vue";
 
 // Components
+import { errorMessages } from "@/common/error-message.constant";
 import { RunaiDraggableListOrder, RunaiDropdown } from "@/components/common";
 import { WorkloadNodePoolListItem } from "@/components/section/compute-resource-section/workload-node-pool-list-item";
+import WorkloadNodePoolTable from "./workload-node-pool-table.vue";
+import type { NodepoolMinimal } from "@/swagger-models/cluster-service-client";
 import { RunaiTooltip } from "@/components/common/runai-tooltip";
 
 // models
-import { ENodePoolsListOrigin } from "./node-pools-resource-section.models";
+import { ENodePoolsListOrigin, manuallyAddedGpuPoolsKey } from "./node-pools-resource-section.models";
 import type { IComputeSectionNodePoolsPolicy } from "./node-pools-resource-section.models";
 
 export interface INodePoolsOption {
@@ -74,6 +86,7 @@ export interface INodePoolsRow {
 export default defineComponent({
   name: "node-pools-resource-section",
   components: {
+    WorkloadNodePoolTable,
     RunaiDraggableListOrder,
     WorkloadNodePoolListItem,
     RunaiDropdown,
@@ -81,6 +94,8 @@ export default defineComponent({
   },
   emits: ["list-changed", "item-removed"],
   props: {
+    inventory: Array as PropType<NodepoolMinimal[]>,
+    gpuType: String,
     selectedNodePools: {
       type: Array as PropType<Array<string>>,
       required: true,
@@ -119,6 +134,10 @@ export default defineComponent({
       originList: [] as Array<INodePoolsRow>,
     };
   },
+  setup() {
+    const manuallyAddedPools = inject(manuallyAddedGpuPoolsKey, () => reactive(new Set<string>()), true);
+    return { manuallyAddedPools };
+  },
   created() {
     if (this.policy?.defaults && (this.applyPolicyDefaults || this.policy?.rules?.canEdit === false)) {
       this.list = this.policy?.defaults.map((name: string) => ({ name }));
@@ -130,12 +149,19 @@ export default defineComponent({
     }
   },
   computed: {
+    visiblePools(): INodePoolsRow[] {
+      if (!this.gpuType || !this.inventory) return this.list;
+      const matching = new Set(
+        this.inventory
+          .filter((pool) => pool.gpuTypes?.some((gpu) => gpu.type === this.gpuType))
+          .map((pool) => pool.name),
+      );
+      return this.list.filter((pool) => matching.has(pool.name) || this.manuallyAddedPools.has(pool.name));
+    },
     moreNodePoolsOptions(): Array<INodePoolsOption> | null {
       if (!this.allNodePools) return null;
-      const selectedNodePoolsMap = new Set<string>(this.list.map((item: INodePoolsRow) => item.name));
-      return this.allNodePools
-        .filter((nodePool: string) => !selectedNodePoolsMap.has(nodePool))
-        .map((nodePool: string) => ({ id: nodePool, name: nodePool }));
+      const visibleNames = new Set(this.visiblePools.map((pool) => pool.name));
+      return this.allNodePools.filter((name) => !visibleNames.has(name)).map((name) => ({ id: name, name }));
     },
     title(): string {
       return this.editable
@@ -174,6 +200,7 @@ export default defineComponent({
       return projectInfo;
     },
     editable(): boolean {
+      if (this.disabled) return false;
       if (this.policy?.rules?.canEdit !== undefined && this.policy?.rules?.canEdit !== null) {
         return this.policy.rules.canEdit;
       }
@@ -186,12 +213,24 @@ export default defineComponent({
       if (this.editable) {
         return "No more node pools to add";
       }
-      return this.disabledTooltip || "This can't be modified based on the policy your administrator set.";
+      return this.disabledTooltip || errorMessages.CANT_BE_MODIFIED_POLICY;
     },
   },
   methods: {
     addNodePoolSelected(nodePoolSelected: INodePoolsOption): void {
-      this.onNodePoolsOrderChanged([...this.list, { name: nodePoolSelected.name }]);
+      const { name } = nodePoolSelected;
+      if (this.gpuType) this.manuallyAddedPools.add(name);
+      this.onNodePoolsOrderChanged([...this.list.filter((pool) => pool.name !== name), { name }]);
+    },
+    onReorder(orderedPools: INodePoolsRow[]): void {
+      if (orderedPools.length === this.list.length) {
+        this.onNodePoolsOrderChanged(orderedPools);
+        return;
+      }
+      // A filtered drag changes the visible priorities while preserving the other pools' positions.
+      const reordered = new Set(orderedPools.map((pool) => pool.name));
+      let index = 0;
+      this.onNodePoolsOrderChanged(this.list.map((pool) => (reordered.has(pool.name) ? orderedPools[index++] : pool)));
     },
     onNodePoolsOrderChanged(nodePools: Array<INodePoolsRow>): void {
       this.list = nodePools;
@@ -201,11 +240,42 @@ export default defineComponent({
       );
     },
     onNodePoolsOrderReset(): void {
-      this.onNodePoolsOrderChanged(this.originList);
+      this.manuallyAddedPools.clear();
+      this.onNodePoolsOrderChanged(this.policy?.defaults?.map((name) => ({ name })) ?? this.originList);
     },
     onRemove(nodePool: INodePoolsRow): void {
+      this.manuallyAddedPools.delete(nodePool.name);
       this.onNodePoolsOrderChanged(this.list.filter((item: INodePoolsRow) => nodePool.name !== item.name));
+    },
+  },
+  watch: {
+    selectedNodePools(names: string[]) {
+      this.list = names.map((name) => ({ name }));
+      for (const name of this.manuallyAddedPools) {
+        if (!names.includes(name)) this.manuallyAddedPools.delete(name);
+      }
+    },
+    gpuType() {
+      this.manuallyAddedPools.clear();
     },
   },
 });
 </script>
+
+<style scoped lang="scss">
+.scheduling-title .node-pools-tooltip-text {
+  min-width: var(--button-size-small);
+  min-height: var(--button-size-small);
+}
+:deep(.add-workload-pool) {
+  color: var(--interactive-secondary-default-text);
+  min-height: var(--button-size-default);
+  padding-inline: var(--space-s);
+  .btn-container {
+    gap: var(--space-s);
+  }
+  .q-icon {
+    color: var(--interactive-secondary-default-icon);
+  }
+}
+</style>

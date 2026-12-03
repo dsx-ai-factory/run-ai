@@ -836,6 +836,8 @@ function getHybridBaseWorkloadModel(unifiedWorkload: UnifiedWorkload): IUISuperW
       workingDir: unifiedWorkload.spec?.worker?.workingDir,
       createHomeDir: unifiedWorkload.spec?.worker?.createHomeDir,
       nodeType: unifiedWorkload.spec?.worker?.nodeType,
+      gpuType: unifiedWorkload.spec?.worker?.gpuType,
+      accelerator: unifiedWorkload.spec?.worker?.accelerator,
       nodePools: unifiedWorkload.spec?.worker?.nodePools,
       podAffinity: unifiedWorkload.spec?.worker?.podAffinity,
       tty: unifiedWorkload.spec?.worker?.tty,
@@ -884,6 +886,8 @@ function getHybridTrainingModel(unifiedWorkload: UnifiedWorkload): IUISuperWorkl
       workingDir: unifiedWorkload.spec?.worker?.workingDir,
       createHomeDir: unifiedWorkload.spec?.worker?.createHomeDir,
       nodeType: unifiedWorkload.spec?.worker?.nodeType,
+      gpuType: unifiedWorkload.spec?.worker?.gpuType,
+      accelerator: unifiedWorkload.spec?.worker?.accelerator,
       nodePools: unifiedWorkload.spec?.worker?.nodePools,
       podAffinity: unifiedWorkload.spec?.worker?.podAffinity,
       tty: unifiedWorkload.spec?.worker?.tty,
@@ -930,6 +934,8 @@ function getHybridDistributedModel(
       workingDir: unifiedWorkload.spec?.worker?.workingDir,
       createHomeDir: unifiedWorkload.spec?.worker?.createHomeDir,
       nodeType: unifiedWorkload.spec?.worker?.nodeType,
+      gpuType: unifiedWorkload.spec?.worker?.gpuType,
+      accelerator: unifiedWorkload.spec?.worker?.accelerator,
       nodePools: unifiedWorkload.spec?.worker?.nodePools,
       podAffinity: unifiedWorkload.spec?.worker?.podAffinity,
       tty: unifiedWorkload.spec?.worker?.tty,
@@ -991,6 +997,8 @@ function getMasterModelForUI(
     workingDir: unifiedMaster?.workingDir,
     createHomeDir: unifiedMaster?.createHomeDir,
     nodeType: unifiedMaster?.nodeType,
+    gpuType: unifiedMaster?.gpuType,
+    accelerator: unifiedMaster?.accelerator,
     nodePools: unifiedMaster?.nodePools,
     tty: unifiedMaster?.tty,
     stdin: unifiedMaster?.stdin,
@@ -1031,6 +1039,8 @@ function getHybridDistributedMasterModel(unified: UnifiedWorkload): IUISuperWork
       workingDir: unified.spec?.master?.workingDir,
       createHomeDir: unified.spec?.master?.createHomeDir,
       nodeType: unified.spec?.master?.nodeType,
+      gpuType: unified.spec?.master?.gpuType,
+      accelerator: unified.spec?.master?.accelerator,
       nodePools: unified.spec?.master?.nodePools,
       tty: unified.spec?.master?.tty,
       stdin: unified.spec?.master?.stdin,
@@ -1344,6 +1354,8 @@ function _getBaseFlatWorkloadSpecData(workloadSpec: IUISuperWorkloadSpec): Super
     createHomeDir: workloadSpec.createHomeDir || undefined,
     probes: Object.keys(workloadSpec.probes || {}).length ? workloadSpec.probes : undefined,
     nodeType: workloadSpec.nodeType || undefined,
+    gpuType: workloadSpec.gpuType || undefined,
+    accelerator: workloadSpec.accelerator || undefined,
     nodePools: workloadSpec.nodePools?.length ? workloadSpec.nodePools : undefined,
     podAffinity: workloadSpec.podAffinity || undefined,
     tty: isBoolean(workloadSpec.tty) ? workloadSpec.tty : undefined,
@@ -2055,15 +2067,11 @@ function prepareDistributedFlatRequest(model: IUISuperWorkloadCreationRequest): 
 
     // note: we need to remove sshAuthMountPath from the masterSpec since it's not supported in the API
     request.masterSpec = {
-      ..._omitIrrelevantMasterSpecFields(model.masterSpec),
+      ...getDistributedMasterFields(model.masterSpec, model.spec.distributedFramework),
       ..._connectionsToFlatRequest(model.masterSpec.connections),
       restartPolicy: (model.masterSpec.restartPolicy as RestartPolicy | null | undefined) || undefined,
       nodeType: model.masterSpec.nodeType || undefined,
       storage: getStorageFieldFromUI(model.masterSpec.storage || {}),
-      compute: _stripMpiMasterGpuFields(
-        getComputeFieldFromUI(model.masterSpec.compute || {}),
-        model.spec.distributedFramework,
-      ),
       security,
     };
   }
@@ -2209,6 +2217,8 @@ function getHybridWorkspaceTemplateModel(template: WorkspaceTemplate): IUISuperW
       workingDir: template.spec?.workingDir,
       createHomeDir: template.spec?.createHomeDir,
       nodeType: template.spec?.nodeType,
+      gpuType: template.spec?.gpuType,
+      accelerator: template.spec?.accelerator,
       nodePools: template.spec?.nodePools,
       podAffinity: template.spec?.podAffinity,
       tty: template.spec?.tty,
@@ -2252,6 +2262,8 @@ function getHybridTrainingTemplateModel(template: TrainingTemplate): IUISuperWor
       workingDir: template.spec?.workingDir,
       createHomeDir: template.spec?.createHomeDir,
       nodeType: template.spec?.nodeType,
+      gpuType: template.spec?.gpuType,
+      accelerator: template.spec?.accelerator,
       nodePools: template.spec?.nodePools,
       podAffinity: template.spec?.podAffinity,
       tty: template.spec?.tty,
@@ -2302,6 +2314,8 @@ function getHybridDistributedTemplateModel(
       workingDir: template.spec?.workingDir,
       createHomeDir: template.spec?.createHomeDir,
       nodeType: template.spec?.nodeType,
+      gpuType: template.spec?.gpuType,
+      accelerator: template.spec?.accelerator,
       nodePools: template.spec?.nodePools,
       podAffinity: template.spec?.podAffinity,
       tty: template.spec?.tty,
@@ -2477,14 +2491,10 @@ function prepareDistributedTemplateFlatRequestToUpdate(
 
     const masterRaw = {
       spec: {
-        ..._omitIrrelevantMasterSpecFields(model.masterSpec),
+        ...getDistributedMasterFields(model.masterSpec, model.spec.distributedFramework),
         image: model.masterSpec.image || undefined,
         ..._connectionsToFlatRequest(model.masterSpec.connections),
         storage: getStorageFieldFromUI(model.masterSpec.storage || {}),
-        compute: _stripMpiMasterGpuFields(
-          getComputeFieldFromUI(model.masterSpec.compute || {}),
-          model.spec.distributedFramework,
-        ),
         security,
         restartPolicy: (model.masterSpec.restartPolicy as RestartPolicy | null) || undefined,
       },
@@ -2539,14 +2549,10 @@ function prepareDistributedTemplateFlatRequest(
     // note: we need to remove sshAuthMountPath from the masterSpec since it's not supported in the API
     const masterRaw = {
       spec: {
-        ..._omitIrrelevantMasterSpecFields(model.masterSpec),
+        ...getDistributedMasterFields(model.masterSpec, model.spec.distributedFramework),
         ..._connectionsToFlatRequest(model.masterSpec.connections),
         image: model.masterSpec.image || undefined,
         storage: getStorageFieldFromUI(model.masterSpec.storage || {}),
-        compute: _stripMpiMasterGpuFields(
-          getComputeFieldFromUI(model.masterSpec.compute || {}),
-          model.spec.distributedFramework,
-        ),
         security,
         restartPolicy: (model.masterSpec.restartPolicy as RestartPolicy | null) || undefined,
       } as MasterSpec,
@@ -2661,20 +2667,16 @@ const MPI_MASTER_FORBIDDEN_GPU_FIELDS: (keyof WorkspaceSpecSpecAllOfCompute)[] =
   "gpuPortionLimit",
   "gpuMemoryRequest",
   "gpuMemoryLimit",
+  "gpuComputeMode",
 ];
 
-function _stripMpiMasterGpuFields(
-  compute: WorkspaceSpecSpecAllOfCompute,
-  distributedFramework: DistributedFramework | null | undefined,
-): WorkspaceSpecSpecAllOfCompute {
-  if (distributedFramework !== DistributedFramework.Mpi) return compute;
-  return omit(compute, MPI_MASTER_FORBIDDEN_GPU_FIELDS);
-}
-
-function _omitIrrelevantMasterSpecFields(masterSpec: IUISuperWorkloadSpec): IUISuperWorkloadSpec {
+function getDistributedMasterFields(
+  masterSpec: IUISuperWorkloadSpec,
+  distributedFramework?: DistributedFramework | null,
+): IUISuperWorkloadSpec {
   // these fields should only be set on the worker spec as they apply to both worker and master
   // connections are the exception as they are not used by the UI only and are not supported by the API
-  return omit(masterSpec, [
+  const fields = omit(masterSpec, [
     "cleanPodPolicy",
     "sshAuthMountPath",
     "mpiLauncherCreationPolicy",
@@ -2686,6 +2688,11 @@ function _omitIrrelevantMasterSpecFields(masterSpec: IUISuperWorkloadSpec): IUIS
     "segmentSize",
     "connections",
   ]);
+  const compute = getComputeFieldFromUI(masterSpec.compute || {});
+  if (distributedFramework === DistributedFramework.Mpi) {
+    return { ...omit(fields, ["gpuType", "accelerator"]), compute: omit(compute, MPI_MASTER_FORBIDDEN_GPU_FIELDS) };
+  }
+  return { ...fields, compute };
 }
 
 const envAssetFieldsKeys: (keyof SupersetSpec)[] = [
