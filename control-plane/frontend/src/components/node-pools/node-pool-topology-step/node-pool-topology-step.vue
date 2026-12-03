@@ -41,9 +41,7 @@
               @loaded="topologies = $event"
               @creating="topologyCreating = $event"
             />
-            <p v-else class="text-b-subtitle2" role="status">
-              You do not have permission to view network topologies. The saved topology is preserved.
-            </p>
+            <p v-else class="text-b-subtitle2" role="status">You do not have permission to view network topologies.</p>
             <section class="mnnvl-section">
               <runai-radio-options
                 aid="topology-mnnvl"
