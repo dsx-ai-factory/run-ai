@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { expect, test as base, type Locator, type Page, type Request } from '@playwright/test';
+import { expect, test as base, type Locator, type Page, type Request, type Response } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 import type { NodepoolMinimal } from '../../../../../../../modules/api/apis/clusterApi/generated/model/nodepoolMinimal';
 
@@ -35,7 +35,7 @@ export async function openTrainingGallery(
     projectName: string,
     distributed = false
 ): Promise<void> {
-    const templatesLoaded = (kind: 'trainings' | 'distributed') =>
+    const templatesLoaded = (kind: 'trainings' | 'distributed'): Promise<Response> =>
         page.waitForResponse(
             (response) =>
                 new URL(response.url()).pathname === '/api/v1/workload-templates/' + kind && response.ok()

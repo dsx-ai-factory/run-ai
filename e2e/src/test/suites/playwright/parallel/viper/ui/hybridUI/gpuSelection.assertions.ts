@@ -8,13 +8,13 @@ import type { WorkspaceSpecSpecAllOfCompute } from '../../../../../../../modules
 import { mockGpuMemoryLimit, mockPoolInventory, selectGpuModel, setDevices } from './gpuSelection.fixture';
 
 export async function expectPolicyTooltip(page: Page, control: Locator): Promise<void> {
-    const message = "This can't be modified based on the policy your administrator set.";
+    const message = /^This can't be modified based on the policy your administrator set\.$/;
     await expect(control).toBeDisabled();
     // Disabled controls delegate pointer events to their tooltip wrapper.
     await control.hover({ force: true });
-    await expect(page.getByRole('tooltip', { name: message, exact: true })).toBeVisible();
+    await expect(page.getByRole('tooltip', { name: message })).toBeVisible();
     await page.mouse.move(0, 0);
-    await expect(page.getByRole('tooltip', { name: message, exact: true })).toBeHidden();
+    await expect(page.getByRole('tooltip', { name: message })).toBeHidden();
 }
 
 async function expectUnderline(field: Locator, labelToRule: number, focused = false): Promise<void> {
