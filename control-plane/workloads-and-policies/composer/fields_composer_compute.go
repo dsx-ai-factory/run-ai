@@ -305,6 +305,9 @@ func (fc *FieldsComposer) ComposeExtendedResources(itemPrefix string, src []work
 	return fc.ComposeContainerExtendedResources(itemPrefix, src, nil, target, setter, cookie)
 }
 
+// ComposeContainerExtendedResources composes compute.extendedResources into the
+// container. With GPU sizing it rejects entries that repeat the accelerator
+// resource for whole devices or for a fractional request.
 func (fc *FieldsComposer) ComposeContainerExtendedResources(itemPrefix string, src []workloadsApi.ExtendedResource, sizing *GpuSizingInfo,
 	target any, setter FnMapToMapSetter[workloadsApi.ExtendedResource], cookie any,
 ) func() *workloadsApi.Error {
@@ -339,8 +342,22 @@ func (fc *FieldsComposer) ComposeContainerExtendedResources(itemPrefix string, s
 				}
 			}
 		}
+		if sizing != nil && sizing.isFractionalRequest() {
+			for _, entry := range extendedResourcesItems {
+				if !convutils.BoolIsTrue(entry.Exclude.Get()) && entry.GetResource() == sizing.ResourceName {
+					return workloadsApi.NewError(http.StatusBadRequest, fmt.Sprintf("compute.extendedResources cannot request %q together with a fractional GPU (gpuPortionRequest below 1 or gpuMemoryRequest)", sizing.ResourceName))
+				}
+			}
+		}
 		return setter(extendedResourcesItems, target, cookie)
 	}
+}
+
+// isFractionalRequest reports whether the sizing asks for a GPU fraction, by
+// portion below 1 or by memory. Such pods get the GPU through the fraction
+// mechanism, so the device resource must not also appear in extended resources.
+func (sizing *GpuSizingInfo) isFractionalRequest() bool {
+	return sizing.IsFractionalPortion() || (sizing.MemoryRequest != nil && *sizing.MemoryRequest != "")
 }
 
 const bytesToMB = 1000 * 1000
