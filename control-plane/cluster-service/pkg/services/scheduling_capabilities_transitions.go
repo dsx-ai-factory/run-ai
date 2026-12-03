@@ -133,7 +133,7 @@ func (s *NodePoolsApiService) validateCallerCanResetOrgUnits(ctx context.Context
 		}
 		if scopes == nil || !permittedScopesCoverCluster(scopes.Update, nodepool.TenantId, nodepool.ClusterId.String()) {
 			return api.NewError(http.StatusForbidden,
-				refused+" That requires permission to update every department and project in the cluster.", nil)
+				refused+" That requires department:update and project:update permissions at the cluster level or higher.", nil)
 		}
 	}
 	return nil
