@@ -196,7 +196,8 @@ func isProjectChanged(project *kaiorg.Project, projectQueue *queuesManager.Proje
 		projectQueue.InteractiveJobTimeLimitSecs == util.InteractiveJobTimeLimitSecs(project) &&
 		projectQueue.TrainingJobMaxIdleDurationSecs == util.TrainingJobMaxIdleDurationSecs(project) &&
 		projectQueue.TrainingJobTimeLimitSecs == util.TrainingJobTimeLimitSecs(project) &&
-		projectQueue.InteractivePreemptibleJobMaxIdleDurationSecs == util.InteractivePreemptibleJobMaxIdleDurationSecs(project) {
+		projectQueue.InteractivePreemptibleJobMaxIdleDurationSecs == util.InteractivePreemptibleJobMaxIdleDurationSecs(project) &&
+		projectQueue.InferenceJobTimeLimitSecs == util.InferenceJobTimeLimitSecs(project) {
 		return false
 	}
 	return true

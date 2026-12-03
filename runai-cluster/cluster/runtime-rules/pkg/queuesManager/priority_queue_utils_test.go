@@ -82,6 +82,7 @@ var _ = Describe("getLimitsByWorkloadType — WorkloadRunner category routing", 
 		iwPreempt = int64(250)
 		trainTime = int64(300)
 		trainIdle = int64(400)
+		infTime   = int64(500)
 	)
 	pq := &ProjectQueue{
 		InteractiveJobTimeLimitSecs:                  iwTime,
@@ -89,7 +90,16 @@ var _ = Describe("getLimitsByWorkloadType — WorkloadRunner category routing", 
 		InteractivePreemptibleJobMaxIdleDurationSecs: iwPreempt,
 		TrainingJobTimeLimitSecs:                     trainTime,
 		TrainingJobMaxIdleDurationSecs:               trainIdle,
+		InferenceJobTimeLimitSecs:                    infTime,
 	}
+
+	It("routes an Inference-category runner to the inference time limit, with no idle limit", func() {
+		task := &WorkloadTask{WorkloadType: constants.KindWorkloadRunner, Category: constants.KindInferenceWorkload}
+		timeLimit, idleLimit, err := getLimitsByWorkloadType(pq, task)
+		Expect(err).To(BeNil())
+		Expect(timeLimit).To(Equal(infTime))
+		Expect(idleLimit).To(BeZero())
+	})
 
 	It("routes an Interactive-category runner to interactive limits", func() {
 		task := &WorkloadTask{WorkloadType: constants.KindWorkloadRunner, Category: constants.KindInteractiveWorkload}
