@@ -180,6 +180,18 @@
     <template #content-footer>
       <div class="scheduling-footer">
         <p v-if="saveError || validationError" class="text-negative" role="alert">{{ saveError || validationError }}</p>
+        <p
+          v-else-if="
+            saver.resetPending &&
+            !departmentsReadOnly &&
+            previewPool.schedulingCapabilities?.quota &&
+            previewPool.schedulingCapabilities.adjustableWeights &&
+            !saving
+          "
+          role="status"
+        >
+          Save to finish initializing weights for departments and projects.
+        </p>
         <div class="row justify-end q-gutter-md">
           <runai-btn
             v-if="!departmentsReadOnly"
@@ -527,7 +539,10 @@ const validationError = computed(() => {
     const capabilities = toSchedulingCapabilities(draft.value);
     if (!props.canResetResources) {
       const saved = props.pool.schedulingCapabilities;
-      if (switchingToCustomWeights(saved, capabilities))
+      if (
+        switchingToCustomWeights(saved, capabilities) ||
+        (saver.resetPending && capabilities.quota && capabilities.adjustableWeights)
+      )
         return "Switching weights to Custom requires update permission for all departments and projects in this cluster.";
       if ((saved?.cpuQuota && !capabilities.cpuQuota) || (saved?.limits && !capabilities.limits))
         return "Turning off CPU quota or Max GPU allocation requires update permission for all departments and projects in this cluster.";
@@ -598,11 +613,13 @@ async function save(destination: "close" | "continue" = "close") {
       emit("pool-saved", saver.savedPool);
     }
     saveError.value =
-      (saver.poolSettingsSaved
-        ? "Pool settings were saved, but some department changes remain unsaved. "
-        : saver.savedPool
-          ? "Current pool settings were not saved. Some changes were saved in an earlier attempt. "
-          : "") + extractErrorMessages(error, "Could not save scheduling.").join("; ");
+      (saver.poolSettingsSaved && saver.resetPending
+        ? "Pool settings were saved. Retry to finish initializing weights for departments and projects. "
+        : saver.poolSettingsSaved
+          ? "Pool settings were saved, but some department changes remain unsaved. "
+          : saver.savedPool
+            ? "Current pool settings were not saved. Some changes were saved in an earlier attempt. "
+            : "") + extractErrorMessages(error, "Could not save scheduling.").join("; ");
   } finally {
     saving.value = false;
     emit("saving", false);

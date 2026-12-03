@@ -3,14 +3,11 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 import { ENodePoolSchedulingMode as ESchedulingMode } from "@/models/node-pool.model";
-import { describe, it, expect, vi } from "vitest";
+import { assert, describe, it, expect, vi } from "vitest";
 import { buildSchedulingSave } from "@/utils/node-pool-scheduling.util/node-pool-scheduling-save.util";
 import type { Nodepool } from "@/swagger-models/cluster-service-client/index";
 import type { SchedulingDraft } from "@/models/node-pool-scheduling.model";
-import {
-  switchingToCustomWeights,
-  useNodePoolSchedulingSave,
-} from "@/composables/node-pool/use-node-pool-scheduling-save.composable";
+import { useNodePoolSchedulingSave } from "@/composables/node-pool/use-node-pool-scheduling-save.composable";
 import { clusterService } from "@/services/control-plane/cluster.service/cluster.service";
 import { orgUnitService } from "@/services/control-plane/org-unit.service/org-unit.service";
 function createSchedulingSaver(
@@ -52,7 +49,7 @@ const success = (ids: string[]) => ({
   totalFailed: 0,
 });
 describe("scheduling persistence", () => {
-  it("leaves the weight reset to the server when switching to Custom weights, then applies explicit edits", async () => {
+  it("resumes the project reset after a failure and applies explicit edits last", async () => {
     const automatic = {
       ...pool,
       clusterId: "cluster",
@@ -60,37 +57,114 @@ describe("scheduling persistence", () => {
     };
     const input = { ...draft(), mode: ESchedulingMode.Guaranteed, departments: { a: { id: "a", weight: 6 } } };
     const patchPool = vi.fn(async (_id, update) => ({ ...automatic, ...update }));
-    const patchProjects = vi.spyOn(orgUnitService, "batchPatchProjectNodePoolResources");
+    const resetDepartments = vi.spyOn(orgUnitService, "resetDepartmentResources").mockResolvedValue(undefined);
+    const resetProjects = vi
+      .spyOn(orgUnitService, "resetProjectResources")
+      .mockRejectedValueOnce(new Error("try again"))
+      .mockResolvedValue(undefined);
+    const readDepartments = vi
+      .spyOn(orgUnitService, "getDepartmentNodePoolResources")
+      .mockResolvedValue({ nodePoolResources: [] });
+    const projectRows = ["unlimited", "zero", "positive"].map((orgUnitId, i) => ({
+      ...success([orgUnitId]).succeeded[0],
+      parentId: "a",
+      resources: { gpu: { deserved: [-1, 0, 6][i], overQuotaWeight: [-1, 0, 6][i] } },
+    }));
+    const readProjects = vi
+      .spyOn(orgUnitService, "getProjectNodePoolResources")
+      .mockResolvedValueOnce({ nodePoolResources: [projectRows[0]], next: 1 })
+      .mockResolvedValueOnce({ nodePoolResources: projectRows.slice(1) });
+    const patchProjects = vi
+      .spyOn(orgUnitService, "batchPatchProjectNodePoolResources")
+      .mockImplementation(async ({ patchRequests }) => ({
+        ...success([]),
+        succeeded: [],
+        totalSuccessful: patchRequests.length,
+      }));
     const patchDepartments = vi.fn(async () => success(["a"]));
+    const saver = createSchedulingSaver({ patchPool, patchDepartments }, automatic);
+    await expect(saver.save(input)).rejects.toThrow("try again");
+    expect(patchDepartments).not.toHaveBeenCalled();
+    expect(saver.resetPending).toBe(true);
+    await saver.save(input);
+    const request = { clusterId: "cluster", nodePoolIds: ["17"], action: "WEIGHTS_TO_DESERVED" };
+    expect(resetDepartments).toHaveBeenCalledExactlyOnceWith(request);
+    expect(resetProjects).toHaveBeenCalledTimes(2);
+    expect(resetProjects).toHaveBeenLastCalledWith(request);
+    expect(patchPool).toHaveBeenCalledTimes(1);
+    expect(saver.resetPending).toBe(false);
+    expect(patchDepartments).toHaveBeenCalledExactlyOnceWith({
+      patchRequests: [{ orgUnitId: "a", nodePoolId: "17", resources: { gpu: { overQuotaWeight: 6 } } }],
+    });
+    expect(patchProjects.mock.calls.map(([batch]) => batch.patchRequests)).toEqual([
+      [{ orgUnitId: "unlimited", nodePoolId: "17", resources: { gpu: { overQuotaWeight: 2 } } }],
+      [{ orgUnitId: "zero", nodePoolId: "17", resources: { gpu: { overQuotaWeight: 0.01 } } }],
+    ]);
+    readProjects.mockRestore();
+    readDepartments.mockRestore();
+    patchProjects.mockRestore();
+    resetDepartments.mockRestore();
+    resetProjects.mockRestore();
+  });
+  it.each([0, 1, 2, 3])("resumes from failed reset phase %i in a new saver after reload", async (failedPhase) => {
+    const automatic = {
+      ...pool,
+      clusterId: "cluster",
+      schedulingCapabilities: { ranks: true, limits: false, cpuQuota: false, quota: true, adjustableWeights: false },
+    };
+    const input = { ...draft(), mode: ESchedulingMode.Guaranteed, departments: {} };
+    const patchPool = vi.fn(async (_id, update) => ({ ...automatic, ...update }));
+    const phases = [
+      vi.spyOn(orgUnitService, "resetDepartmentResources").mockResolvedValue(undefined),
+      vi.spyOn(orgUnitService, "resetProjectResources").mockResolvedValue(undefined),
+      vi.spyOn(orgUnitService, "getDepartmentNodePoolResources").mockResolvedValue({ nodePoolResources: [] }),
+      vi.spyOn(orgUnitService, "getProjectNodePoolResources").mockResolvedValue({ nodePoolResources: [] }),
+    ];
+    phases.at(failedPhase)?.mockRejectedValueOnce(new Error("interrupted"));
     try {
-      const saver = createSchedulingSaver({ patchPool, patchDepartments }, automatic);
-      const saved = await saver.save(input);
+      const first = createSchedulingSaver({ patchPool, patchDepartments: vi.fn() }, automatic);
+      await expect(first.save(input)).rejects.toThrow("interrupted");
+      const custom = first.savedPool;
+      assert.isDefined(custom);
+      expect(custom.schedulingCapabilities?.adjustableWeights).toBe(true);
+      expect(useNodePoolSchedulingSave(() => ({ ...custom, clusterId: "other" })).resetPending).toBe(false);
+      expect(useNodePoolSchedulingSave(() => ({ ...custom, id: "other" })).resetPending).toBe(false);
 
-      expect(saved.schedulingCapabilities?.adjustableWeights).toBe(true);
-      expect(patchPool).toHaveBeenCalledTimes(1);
-      expect(patchDepartments).toHaveBeenCalledExactlyOnceWith({
-        patchRequests: [{ orgUnitId: "a", nodePoolId: "17", resources: { gpu: { overQuotaWeight: 6 } } }],
-      });
-      expect(patchProjects).not.toHaveBeenCalled();
+      const reloaded = useNodePoolSchedulingSave(() => custom);
+      expect(reloaded.resetPending).toBe(true);
+      await reloaded.save(input);
+      for (const [index, phase] of phases.entries()) {
+        expect(phase).toHaveBeenCalledTimes(index === failedPhase ? 2 : 1);
+      }
+      expect(useNodePoolSchedulingSave(() => custom).resetPending).toBe(false);
     } finally {
-      patchProjects.mockRestore();
+      for (const phase of phases) phase.mockRestore();
+      sessionStorage.clear();
     }
   });
-  it.each([
-    { name: "Automatic to Custom with quota", saved: { quota: true, adjustableWeights: false }, want: true },
-    {
-      name: "no quota and no weights to Custom with quota",
-      saved: { quota: false, adjustableWeights: false },
-      want: true,
-    },
-    {
-      name: "weights without quota to Custom with quota",
-      saved: { quota: false, adjustableWeights: true },
-      want: false,
-    },
-    { name: "Custom with quota kept", saved: { quota: true, adjustableWeights: true }, want: false },
-  ])("treats $name as a weight reset the server runs", ({ saved, want }) => {
-    expect(switchingToCustomWeights(saved, { quota: true, adjustableWeights: true })).toBe(want);
+  it("clears an unconfirmed switch when the user saves Automatic again", async () => {
+    const automatic = {
+      ...pool,
+      clusterId: "cluster",
+      schedulingCapabilities: { ranks: true, limits: false, cpuQuota: false, quota: true, adjustableWeights: false },
+    };
+    const input = { ...draft(), mode: ESchedulingMode.Guaranteed, automaticWeights: true, departments: {} };
+    const patchPool = vi.fn(async (_id, update) => ({ ...automatic, ...update }));
+    const resetDepartments = vi.spyOn(orgUnitService, "resetDepartmentResources");
+    try {
+      const saver = createSchedulingSaver({ patchPool, patchDepartments: vi.fn() }, automatic);
+      await saver.save(input);
+      patchPool.mockRejectedValueOnce(new Error("connection lost"));
+      await expect(saver.save({ ...input, automaticWeights: false })).rejects.toThrow("connection lost");
+      expect(useNodePoolSchedulingSave(() => automatic).resetPending).toBe(true);
+      await saver.save(input);
+      expect(patchPool).toHaveBeenCalledTimes(3);
+      expect(resetDepartments).not.toHaveBeenCalled();
+      expect(useNodePoolSchedulingSave(() => automatic).resetPending).toBe(false);
+    } finally {
+      resetDepartments.mockRestore();
+      sessionStorage.clear();
+    }
   });
   it.each(["saved-topology", null, undefined])(
     "omits topology from a scheduling-only PATCH even when the form loaded %s",
