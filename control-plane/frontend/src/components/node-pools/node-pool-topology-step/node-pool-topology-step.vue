@@ -87,7 +87,7 @@
                 </template>
               </q-input>
             </runai-section>
-            <p class="q-ma-none text-b-subtitle2 italic">
+            <p class="topology-help text-b-subtitle2 italic">
               For more information, see the
               <a :href="DOCS.TOPOLOGIES.GB200" target="_blank" rel="noopener noreferrer"
                 >Using GB200 NVL72 and Multi-Node NVLink Domains guide</a
@@ -107,7 +107,7 @@
                   >
                 </runai-tooltip>
               </div>
-              <p class="q-ma-none text-b-subtitle2 italic">
+              <p class="topology-help text-b-subtitle2 italic">
                 For more information on the prerequisites and configuration requirements, see the
                 <a :href="DOCS.NODE_POOLS.NUMA_AWARE_SCHEDULING" target="_blank" rel="noopener noreferrer"
                   >Configuring NUMA-Aware Scheduling guide</a
@@ -345,6 +345,9 @@ async function save() {
 }
 .numa-tooltip-content {
   white-space: pre-line;
+}
+.topology-help {
+  margin: 0;
 }
 .numa-section {
   margin-top: 4px; // This group follows the GB200 help text with a 30px gap.
