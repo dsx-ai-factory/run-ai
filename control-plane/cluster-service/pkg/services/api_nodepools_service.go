@@ -461,12 +461,6 @@ func (s *NodePoolsApiService) CountNodepools(ctx context.Context, filterBy []str
 }
 
 func (s *NodePoolsApiService) PatchNodepool(ctx context.Context, nodepoolId string, fields api.NodepoolUpdateFields) (api.ImplResponse, error) {
-	return withNodepoolLock(ctx, nodepoolId, func() (api.ImplResponse, error) {
-		return s.patchNodepool(ctx, nodepoolId, fields)
-	})
-}
-
-func (s *NodePoolsApiService) patchNodepool(ctx context.Context, nodepoolId string, fields api.NodepoolUpdateFields) (api.ImplResponse, error) {
 	logging.WithCtx(runaictx.LoggerHook(ctx)).Infof("Patch nodepool with id %s request received", nodepoolId)
 	tenantId, subjectId, err := ParseAuthData(ctx)
 	if err != nil {
@@ -586,12 +580,6 @@ func parseNodepoolsForSync(request api.SyncNodepoolsStatusRequest) []models.Node
 }
 
 func (s *NodePoolsApiService) UpdateNodepool(ctx context.Context, nodepoolId string, fields api.NodepoolUpdateFields) (api.ImplResponse, error) {
-	return withNodepoolLock(ctx, nodepoolId, func() (api.ImplResponse, error) {
-		return s.updateNodepool(ctx, nodepoolId, fields)
-	})
-}
-
-func (s *NodePoolsApiService) updateNodepool(ctx context.Context, nodepoolId string, fields api.NodepoolUpdateFields) (api.ImplResponse, error) {
 	logging.WithCtx(runaictx.LoggerHook(ctx)).Infof("Update nodepool with id %s request received", nodepoolId)
 	tenantId, subjectId, err := ParseAuthData(ctx)
 	if err != nil {
@@ -1383,21 +1371,4 @@ func nodepoolDaoToLegacyApi(nodepool models.Nodepool) api.LegacyNodePool {
 		UpdatedBy:     nodepool.UpdatedBy,
 		IsDefault:     nodepool.IsDefault,
 	}
-}
-
-// withNodepoolLock serializes updates of one nodepool: a capabilities switch reads the current mode and resets org
-// unit weights from it, so a request that read the mode before another request saved it would reset them again.
-func withNodepoolLock(ctx context.Context, nodepoolId string, handle func() (api.ImplResponse, error)) (api.ImplResponse, error) {
-	var response api.ImplResponse
-	var handleErr error
-	lockErr := dao.WithNodepoolLock(ctx, nodepoolId, func() error {
-		response, handleErr = handle()
-		return nil
-	})
-	if lockErr != nil {
-		logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("Failed to lock nodepool %s. error: %v", nodepoolId, lockErr)
-		return NewErrorResponse(api.NewError(http.StatusServiceUnavailable,
-			fmt.Sprintf("Failed to lock nodepool %s", nodepoolId), lockErr)), nil
-	}
-	return response, handleErr
 }

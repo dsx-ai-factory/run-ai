@@ -454,18 +454,3 @@ func UpdateSystemSettingsOnTenantNodepools(ctx context.Context, tenantId int32, 
 
 	return nil
 }
-
-// WithNodepoolLock holds a Postgres advisory lock, so it serializes across cluster-service instances. fn must read the
-// nodepool itself: a read made before the lock may already be stale. A waiter keeps its connection, and fn needs
-// others, so waiters give up after the timeout rather than starve the holder of connections.
-func WithNodepoolLock(ctx context.Context, nodepoolId string, fn func() error) error {
-	return runaidb.DB().WithContext(ctx).Transaction(func(tx orm.DB) error {
-		if _, err := tx.Exec("SET LOCAL lock_timeout = '30s'"); err != nil {
-			return fmt.Errorf("set lock timeout for nodepool %s: %w", nodepoolId, err)
-		}
-		if _, err := tx.Exec("SELECT pg_advisory_xact_lock(hashtext(?))", "nodepool:"+nodepoolId); err != nil {
-			return fmt.Errorf("lock nodepool %s: %w", nodepoolId, err)
-		}
-		return fn()
-	})
-}

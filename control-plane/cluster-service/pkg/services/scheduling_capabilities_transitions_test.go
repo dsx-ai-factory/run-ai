@@ -27,7 +27,6 @@ import (
 	openapi "github.com/dsx-ai-factory/run-ai/control-plane/org-unit-service/pkg/client/generated"
 	org_unit_service_client_mock "github.com/dsx-ai-factory/run-ai/control-plane/org-unit-service/pkg/client/mocks"
 	runai_config "github.com/dsx-ai-factory/run-ai/runai-common-packages/config"
-	"github.com/dsx-ai-factory/run-ai/runai-common-packages/runaidb"
 	settingPkg "github.com/dsx-ai-factory/run-ai/runai-common-packages/setting"
 	settingPkgMocks "github.com/dsx-ai-factory/run-ai/runai-common-packages/setting/mocks"
 )
@@ -387,39 +386,6 @@ var _ = Describe("Nodepool scheduling capability transitions", Ordered, func() {
 		response, err := nodepoolService.UpdateNodepool(ctx, np.Id, *fields)
 		Expect(err).To(BeNil())
 		Expect(response.Code).To(Equal(http.StatusOK))
-		Expect(storedCapabilities(np.Id).AdjustableWeights).To(BeTrue())
-	})
-
-	It("resets the weights once when a second switch to custom weights arrives while the first is resetting", func() {
-		np := createNodepool(clusterId)
-		permitResets()
-		resetStarted := make(chan struct{})
-		releaseReset := make(chan struct{})
-		orgClient.On("NodePoolResetResources", mock.Anything, clusterId, np.Id, openapi.NODEPOOLRESOURCESRESETACTION_WEIGHTS_FROM_QUOTA).
-			Run(func(mock.Arguments) {
-				close(resetStarted)
-				<-releaseReset
-			}).Return(nil).Once()
-
-		responses := make(chan api.ImplResponse, 2)
-		switchToCustomWeights := func() {
-			defer GinkgoRecover()
-			responses <- patchCapabilities(np.Id, api.SchedulingCapabilitiesNullable{AdjustableWeights: ptr.To(true)})
-		}
-		go switchToCustomWeights()
-		Eventually(resetStarted).Should(BeClosed())
-		go switchToCustomWeights()
-		Eventually(func() int64 {
-			var waiting int64
-			_, err := runaidb.DB().WithContext(ctx).Raw("SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND NOT granted").Scan(&waiting)
-			Expect(err).To(BeNil())
-			return waiting
-		}).Should(BeNumerically(">=", 1))
-		close(releaseReset)
-
-		Eventually(responses).Should(Receive(HaveField("Code", http.StatusOK)))
-		Eventually(responses).Should(Receive(HaveField("Code", http.StatusOK)))
-		orgClient.AssertNumberOfCalls(GinkgoT(), "NodePoolResetResources", 1)
 		Expect(storedCapabilities(np.Id).AdjustableWeights).To(BeTrue())
 	})
 
