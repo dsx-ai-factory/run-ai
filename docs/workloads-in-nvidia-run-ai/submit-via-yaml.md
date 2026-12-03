@@ -62,6 +62,25 @@ GPU fractions can be assigned to only one container in the pod. By default, GPU 
 
 To request hardware managed via Kubernetes [Dynamic Resource Allocation (DRA)](../platform-management/runai-scheduler/scheduling/concepts-and-principles.md#dynamic-resource-allocation-dra), reference a `ResourceClaim` or `ResourceClaimTemplate` in the pod spec. For the field reference and a full example, see the Kubernetes documentation on [scheduling DRA resources](https://kubernetes.io/docs/tasks/configure-pod-container/assign-resources/allocate-devices-dra/).
 
+To use a `ResourceClaimTemplate` that is managed by NVIDIA Run:ai:
+
+1. Create the template at the scope of the project, or at a higher scope. For details, see [Resource Claim Templates](workload-assets/resource-claim-templates.md).
+2. In the pod spec of the workload, set `resourceClaimTemplateName` to the name of the template, and list the claim under `resources.claims` of each container that uses it.
+
+```yaml
+spec:
+  resourceClaims:
+    - name: gpu
+      resourceClaimTemplateName: single-gpu
+  containers:
+    - name: main
+      resources:
+        claims:
+          - name: gpu
+```
+
+The template must exist in the namespace of the project that the workload is submitted to. A template that is created at the project scope or above is created in that namespace.
+
 ## Setting Stale Gang Eviction Timeout
 
 For gang-scheduled workloads (for example, distributed training or distributed inference), set the `kai.scheduler/staleness-grace-period` annotation to override the cluster-wide default grace period before the Scheduler evicts a stale pod group. For concept details, see [Stale Gang Eviction](../platform-management/runai-scheduler/scheduling/concepts-and-principles.md#stale-gang-eviction).
