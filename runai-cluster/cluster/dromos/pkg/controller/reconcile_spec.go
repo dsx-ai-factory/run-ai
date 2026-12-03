@@ -188,9 +188,11 @@ func (c *WorkloadRunnerController) applyAttachedResource(
 	}
 
 	if err := c.client.Patch(ctx, template, client.Apply, applyOptions...); err != nil {
+		state.SetAttachedResourceApply(err)
 		state.AddControllerIssue(template, err, true, "failed to apply attached resource", issue.Internal)
 		return nil, fmt.Errorf("failed to apply attached resource: %w", err)
 	}
+	state.SetAttachedResourceApply(nil)
 
 	log.FromContext(ctx).Info(
 		"Successfully applied attached resource",

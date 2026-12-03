@@ -140,6 +140,11 @@ func (p *Plugin) Status(ctx context.Context, runner *v1alpha1.WorkloadRunner,
 For non-fatal issues during reconciliation, plugins can also report into `*reconcile.State`
 via `state.AddPluginIssue(...)` so they surface in `WorkloadRunner.status.plugins[name].issues`.
 
+Status plugins run after dromos applies the attached resource, in the same reconcile and on
+the same runner. `state.AttachedResourceApply()` carries that apply's error in `Err`, and is
+nil when the reconcile stopped before applying. Status plugins don't run when prerequisites
+fail, for example a missing or unready Karta.
+
 ## API stability
 
 `pkg/plugin/framework` is currently **v0**. We may break it across minor versions until

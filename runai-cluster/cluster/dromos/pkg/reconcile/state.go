@@ -14,12 +14,27 @@ import (
 )
 
 type State struct {
-	pluginIssueMap   map[string][]issue.Issue
-	controllerIssues []issue.Issue
+	pluginIssueMap        map[string][]issue.Issue
+	controllerIssues      []issue.Issue
+	attachedResourceApply *AttachedResourceApply
+}
+
+// AttachedResourceApply is the outcome of applying the attached resource during this reconcile.
+type AttachedResourceApply struct {
+	Err error
 }
 
 func New() *State {
 	return &State{pluginIssueMap: make(map[string][]issue.Issue)}
+}
+
+func (s *State) SetAttachedResourceApply(err error) {
+	s.attachedResourceApply = &AttachedResourceApply{Err: err}
+}
+
+// AttachedResourceApply returns nil when this reconcile stopped before applying the attached resource.
+func (s *State) AttachedResourceApply() *AttachedResourceApply {
+	return s.attachedResourceApply
 }
 
 func (s *State) AddControllerIssue(object client.Object, err error, isCritical bool, description string, group issue.Group) {
