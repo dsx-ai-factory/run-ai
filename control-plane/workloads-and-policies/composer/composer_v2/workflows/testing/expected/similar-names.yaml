@@ -1,0 +1,116 @@
+Config: {}
+Workflow:
+  apiVersion: argoproj.io/v1alpha1
+  kind: Workflow
+  metadata:
+    annotations:
+      run.ai/submitted-by: tester
+    labels:
+      app: workflow
+      createdBy: Workflow
+      project: test
+      release: similar-names
+      run.ai/control-plane-managed: "true"
+      run.ai/converted-from-native: "true"
+      workloadKind: Workflow
+      workloadName: similar-names
+    name: similar-names
+    namespace: runai-test
+  spec:
+    arguments: {}
+    entrypoint: main
+    podMetadata:
+      labels:
+        run.ai/workflow: similar-names
+    schedulerName: runai-scheduler
+    templates:
+    - dag:
+        tasks:
+        - arguments: {}
+          name: main
+          template: task-0-main
+        - arguments: {}
+          name: a
+          template: group-a
+        - arguments: {}
+          name: c
+          template: task-2-c
+      inputs: {}
+      metadata: {}
+      name: main
+      outputs: {}
+    - container:
+        command:
+        - "true"
+        env:
+        - name: RUNAI_WORKFLOW_ID
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.labels['run.ai/workload-id']
+        image: busybox:1.37
+        name: main
+        resources: {}
+      inputs: {}
+      metadata: {}
+      name: task-0-main
+      outputs: {}
+    - dag:
+        tasks:
+        - arguments: {}
+          name: b-c
+          template: task-1-b-c
+        - arguments: {}
+          name: d
+          template: task-1-d
+      inputs: {}
+      metadata: {}
+      name: group-a
+      outputs: {}
+    - container:
+        command:
+        - "true"
+        env:
+        - name: RUNAI_WORKFLOW_ID
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.labels['run.ai/workload-id']
+        image: busybox:1.37
+        name: main
+        resources: {}
+      inputs: {}
+      metadata: {}
+      name: task-1-b-c
+      outputs: {}
+    - container:
+        command:
+        - "true"
+        env:
+        - name: RUNAI_WORKFLOW_ID
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.labels['run.ai/workload-id']
+        image: busybox:1.37
+        name: main
+        resources: {}
+      inputs: {}
+      metadata: {}
+      name: task-1-d
+      outputs: {}
+    - container:
+        command:
+        - "true"
+        env:
+        - name: RUNAI_WORKFLOW_ID
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.labels['run.ai/workload-id']
+        image: busybox:1.37
+        name: main
+        resources: {}
+      inputs: {}
+      metadata: {}
+      name: task-2-c
+      outputs: {}
+  status:
+    finishedAt: null
+    startedAt: null

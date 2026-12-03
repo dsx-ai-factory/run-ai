@@ -26,8 +26,8 @@ type WorkflowS3StorageRef struct {
 	Name NullableString              `json:"name,omitempty" validate:"regexp=.*"`
 	Type NullableWorkflowStorageType `json:"type,omitempty"`
 	// The outputs of other tasks that the task reads.
-	Inputs  []WorkflowStorageRefInput           `json:"inputs,omitempty"`
-	Outputs NullableWorkflowS3StorageRefOutputs `json:"outputs,omitempty"`
+	Inputs []WorkflowStorageRefInput          `json:"inputs,omitempty"`
+	Output NullableWorkflowS3StorageRefOutput `json:"output,omitempty"`
 }
 
 // NewWorkflowS3StorageRef instantiates a new WorkflowS3StorageRef object
@@ -166,47 +166,47 @@ func (o *WorkflowS3StorageRef) SetInputs(v []WorkflowStorageRefInput) {
 	o.Inputs = v
 }
 
-// GetOutputs returns the Outputs field value if set, zero value otherwise (both if not set or set to explicit null).
-func (o *WorkflowS3StorageRef) GetOutputs() WorkflowS3StorageRefOutputs {
-	if o == nil || IsNil(o.Outputs.Get()) {
-		var ret WorkflowS3StorageRefOutputs
+// GetOutput returns the Output field value if set, zero value otherwise (both if not set or set to explicit null).
+func (o *WorkflowS3StorageRef) GetOutput() WorkflowS3StorageRefOutput {
+	if o == nil || IsNil(o.Output.Get()) {
+		var ret WorkflowS3StorageRefOutput
 		return ret
 	}
-	return *o.Outputs.Get()
+	return *o.Output.Get()
 }
 
-// GetOutputsOk returns a tuple with the Outputs field value if set, nil otherwise
+// GetOutputOk returns a tuple with the Output field value if set, nil otherwise
 // and a boolean to check if the value has been set.
 // NOTE: If the value is an explicit nil, `nil, true` will be returned
-func (o *WorkflowS3StorageRef) GetOutputsOk() (*WorkflowS3StorageRefOutputs, bool) {
+func (o *WorkflowS3StorageRef) GetOutputOk() (*WorkflowS3StorageRefOutput, bool) {
 	if o == nil {
 		return nil, false
 	}
-	return o.Outputs.Get(), o.Outputs.IsSet()
+	return o.Output.Get(), o.Output.IsSet()
 }
 
-// HasOutputs returns a boolean if a field has been set.
-func (o *WorkflowS3StorageRef) HasOutputs() bool {
-	if o != nil && o.Outputs.IsSet() {
+// HasOutput returns a boolean if a field has been set.
+func (o *WorkflowS3StorageRef) HasOutput() bool {
+	if o != nil && o.Output.IsSet() {
 		return true
 	}
 
 	return false
 }
 
-// SetOutputs gets a reference to the given NullableWorkflowS3StorageRefOutputs and assigns it to the Outputs field.
-func (o *WorkflowS3StorageRef) SetOutputs(v WorkflowS3StorageRefOutputs) {
-	o.Outputs.Set(&v)
+// SetOutput gets a reference to the given NullableWorkflowS3StorageRefOutput and assigns it to the Output field.
+func (o *WorkflowS3StorageRef) SetOutput(v WorkflowS3StorageRefOutput) {
+	o.Output.Set(&v)
 }
 
-// SetOutputsNil sets the value for Outputs to be an explicit nil
-func (o *WorkflowS3StorageRef) SetOutputsNil() {
-	o.Outputs.Set(nil)
+// SetOutputNil sets the value for Output to be an explicit nil
+func (o *WorkflowS3StorageRef) SetOutputNil() {
+	o.Output.Set(nil)
 }
 
-// UnsetOutputs ensures that no value is present for Outputs, not even an explicit nil
-func (o *WorkflowS3StorageRef) UnsetOutputs() {
-	o.Outputs.Unset()
+// UnsetOutput ensures that no value is present for Output, not even an explicit nil
+func (o *WorkflowS3StorageRef) UnsetOutput() {
+	o.Output.Unset()
 }
 
 func (o WorkflowS3StorageRef) MarshalJSON() ([]byte, error) {
@@ -228,8 +228,8 @@ func (o WorkflowS3StorageRef) ToMap() (map[string]interface{}, error) {
 	if o.Inputs != nil {
 		toSerialize["inputs"] = o.Inputs
 	}
-	if o.Outputs.IsSet() {
-		toSerialize["outputs"] = o.Outputs.Get()
+	if o.Output.IsSet() {
+		toSerialize["output"] = o.Output.Get()
 	}
 	return toSerialize, nil
 }

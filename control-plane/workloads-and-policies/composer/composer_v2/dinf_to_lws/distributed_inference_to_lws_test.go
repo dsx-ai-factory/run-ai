@@ -84,6 +84,7 @@ func disableStandaloneAuthProxy(o *composer.FieldsComposerOptions) {
 var ComposerTests = append([]TableEntry{
 	// Happy path -- one golden per fixture.
 	Entry("all fields", ComposerTest{input: "dinfw_all_fields"}),
+	Entry("separate GPU resources and models for leader and worker", ComposerTest{input: "dinfw_gpu_selection_per_role"}),
 	Entry("multiple node pools", ComposerTest{input: "dinfw_node_pools_multiple"}),
 	Entry("preemptibility", ComposerTest{input: "dinfw_preemptibility"}),
 	Entry("semi preemptibility", ComposerTest{input: "dinfw_semi_preemptibility"}),

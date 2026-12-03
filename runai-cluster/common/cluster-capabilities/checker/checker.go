@@ -273,6 +273,10 @@ const (
 	// resource readers support per-container GPU memory requests without gpu-memory.
 	MinVersionGpuMemoryRequestAnnotations
 
+	// MinVersionVLLMTokenUsageMetrics is the minimum cluster version that records the per-engine
+	// vLLM token counters and request token histograms used for token usage totals.
+	MinVersionVLLMTokenUsageMetrics
+
 	// MinVersionDistributedInferenceStandaloneAuthProxy - the first cluster release whose networking
 	// plugin can run its standalone auth proxy in front of a LeaderWorkerSet workload. On older
 	// clusters the proxy Pod is never scheduled and a protected serving port without external
@@ -362,6 +366,7 @@ var clusterVersionToCapabilityMap = map[int]string{
 	MinVersionResourceClaimTemplates:                    "3.1.0",
 	MinVersionNetworkingOwnershipEnforcement:            "3.0.0",
 	MinVersionOAuth2ProxyTemplates:                      "3.0.18",
+	MinVersionVLLMTokenUsageMetrics:                     "3.1.0",
 	MinVersionDistributedInferenceStandaloneAuthProxy:   "3.1.0",
 }
 

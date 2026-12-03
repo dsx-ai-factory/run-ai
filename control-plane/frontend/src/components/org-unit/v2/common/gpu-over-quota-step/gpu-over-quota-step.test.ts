@@ -9,6 +9,7 @@ import { ref } from "vue";
 import { Quasar } from "quasar";
 import GpuOverQuotaStep from "./gpu-over-quota-step.vue";
 import type { Department, Project, Units } from "@/swagger-models/org-unit-service-client";
+import type { NodepoolMinimal } from "@/swagger-models/cluster-service-client";
 import { EQuotaEntity } from "@/models/resource.model";
 
 // ============================================================================
@@ -131,7 +132,15 @@ vi.mock("@/components/org-unit/v2/common/peer-org-unit-rank-list", () => ({
   PeerOrgUnitRankList: {
     name: "PeerOrgUnitRankList",
     template: `<div class='mock-peer-rank-list' @click="$emit('pending-changes-update', true)"></div>`,
-    props: ["entityType", "parentId", "nodePoolId", "clusterId", "currentOrgUnitId", "currentOrgUnitRank"],
+    props: [
+      "entityType",
+      "parentId",
+      "nodePoolId",
+      "clusterId",
+      "currentOrgUnitId",
+      "currentOrgUnitRank",
+      "adjustableWeights",
+    ],
     emits: ["pending-changes-update", "current-entity-weight-changed"],
     setup() {
       return {
@@ -153,7 +162,7 @@ vi.mock("@/components/org-unit/v2/common/peer-org-unit-rank-list", () => ({
 interface SaveOverQuotaPayload {
   nodePoolName: string;
   limit: number | null;
-  overQuotaWeight?: number;
+  overQuotaWeight?: number | null;
   peerOrgUnitChanges?: Array<{
     orgUnitId: string;
     nodePoolId: string;
@@ -325,6 +334,28 @@ describe("GpuOverQuotaStep", () => {
       const peerList = wrapper.findComponent({ name: "PeerOrgUnitRankList" });
       expect(peerList.props("parentId")).toBe("dept-1");
       expect(peerList.props("entityType")).toBe("project");
+    });
+
+    it("passes the selected node pool's adjustable weights to the peer rank list", () => {
+      const mountWith = (nodePoolsMinimal?: NodepoolMinimal[]) =>
+        mount(GpuOverQuotaStep, {
+          props: {
+            entityType: EQuotaEntity.project,
+            orgUnit: mockProject,
+            parentOrgUnit: mockDepartment,
+            clusterId: "cluster-1",
+            nodePoolsMinimal,
+          },
+          global: { plugins: [Quasar] },
+        })
+          .findComponent({ name: "PeerOrgUnitRankList" })
+          .props("adjustableWeights");
+      const pool = (id: string, adjustableWeights: boolean) =>
+        ({ id, name: id, schedulingCapabilities: { adjustableWeights } }) as NodepoolMinimal;
+
+      expect(mountWith([pool("np-1", false), pool("np-2", true)])).toBe(false);
+      expect(mountWith([pool("np-1", true), pool("np-2", false)])).toBe(true);
+      expect(mountWith()).toBeUndefined();
     });
 
     it("should handle null limit (unlimited over-quota)", () => {
@@ -647,6 +678,49 @@ describe("GpuOverQuotaStep", () => {
         expect(events).toBeDefined();
         const payload = events?.[0]?.[0] as SaveOverQuotaPayload;
         expect(payload.overQuotaWeight).toBeUndefined();
+      });
+
+      describe("selected node pool's adjustable weights", () => {
+        const pool = (adjustableWeights: boolean) =>
+          [{ id: "np-1", name: "default", schedulingCapabilities: { adjustableWeights } }] as NodepoolMinimal[];
+        const projectWithUnsetWeight = {
+          ...mockProject,
+          resources: [{ ...mockProject.resources?.[0], gpu: { deserved: 5, limit: 10, overQuotaWeight: null } }],
+        } as Project;
+        const savedWeight = async (orgUnit: Project, nodePoolsMinimal: NodepoolMinimal[], newLimit?: number) => {
+          const wrapper = mount(GpuOverQuotaStep, {
+            props: {
+              entityType: EQuotaEntity.project,
+              orgUnit,
+              parentOrgUnit: mockDepartment,
+              clusterId: "cluster-1",
+              nodePoolsMinimal,
+            },
+            global: { plugins: [Quasar] },
+          });
+          if (newLimit !== undefined) {
+            await wrapper.findComponent({ name: "OrgUnitOverQuotaSettings" }).vm.$emit("update:limit", newLimit);
+            await flushPromises();
+          }
+          await wrapper.find(".save-btn").trigger("click");
+          await flushPromises();
+          return (wrapper.emitted("save-over-quota")?.[0]?.[0] as SaveOverQuotaPayload).overQuotaWeight;
+        };
+
+        it("keeps a weight that isn't set when only the limit changes", async () => {
+          mockIsOverQuotaPriorityEnabled = true;
+          expect(await savedWeight(projectWithUnsetWeight, pool(true), 12)).toBeNull();
+        });
+
+        it("sends the weight in an adjustable pool when the tenant setting is off", async () => {
+          mockIsOverQuotaPriorityEnabled = false;
+          expect(await savedWeight(mockProject, pool(true))).toBe(2);
+        });
+
+        it("omits the weight in a pool without adjustable weights when the tenant setting is on", async () => {
+          mockIsOverQuotaPriorityEnabled = true;
+          expect(await savedWeight(mockProject, pool(false))).toBeUndefined();
+        });
       });
 
       it("omits overQuotaWeight when feature is off and user toggles over-quota off", async () => {

@@ -1,0 +1,10 @@
+image: my-llm:latest
+servingPort:
+  container: 8080
+  authorizationType: public
+gpuType: H100
+compute:
+  gpuDevicesRequest: 2
+  extendedResources:
+    - resource: nvidia.com/gpu
+      quantity: "1"
