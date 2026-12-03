@@ -1,0 +1,8 @@
+groups:
+- name: prepare
+  tasks:
+  - image: busybox:1.37
+    command: echo
+    labels:
+    - name: run.ai/workflow-task
+      value: other
