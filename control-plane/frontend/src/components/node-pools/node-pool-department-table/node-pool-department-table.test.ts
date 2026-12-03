@@ -139,16 +139,13 @@ describe("simulation capacity", () => {
     vi.useRealTimers();
   });
 
-  it("explains the disabled switch when capacity is unknown and skips simulation requests", async () => {
+  it("disables the switch when capacity is unknown and skips simulation requests", async () => {
     wrapper = renderSimulation();
     const toggle = wrapper.get('[role="switch"]');
     expect(toggle.isVisible()).toBe(true);
     expect(toggle.attributes("aria-checked")).toBe("false");
     expect(toggle.attributes("aria-disabled")).toBe("true");
-    const description = wrapper.get(`[id="${toggle.attributes("aria-describedby")}"]`);
-    expect(description.text()).toBe(hint);
-    expect(description.isVisible()).toBe(true);
-    expect(toggle.element.closest("th")?.contains(description.element)).toBe(true);
+    expect(wrapper.text()).not.toContain(hint);
     await toggle.trigger("click");
     await vi.advanceTimersByTimeAsync(500);
     expect(wrapper.find(".demand-slider").exists()).toBe(false);
@@ -351,7 +348,7 @@ describe("simulation capacity", () => {
     await wrapper.setProps({ capacity: undefined });
     expect(toggle.attributes("aria-checked")).toBe("false");
     expect(toggle.attributes("aria-disabled")).toBe("true");
-    expect(wrapper.get(`[id="${toggle.attributes("aria-describedby")}"]`).text()).toBe(hint);
+    expect(wrapper.text()).not.toContain(hint);
     expect(wrapper.find(".demand-slider").exists()).toBe(false);
     expect(wrapper.get(".result-bar").classes()).not.toContain("simulation-bar");
     expect(wrapper.find(".quota-marker").exists()).toBe(true);
@@ -392,18 +389,34 @@ describe("scheduling department table", () => {
       wrapper.unmount();
     }
   });
-  it("clamps demand and immediately corrects the native handle without changing the pool scale", async () => {
+  it("shows demand beyond a finite maximum and caps the result as limits change", async () => {
+    vi.useFakeTimers();
+    const response = {
+      orgUnits: [
+        {
+          id: "a",
+          demand: { gpu: 8 },
+          fairShare: { gpu: 8 },
+          guaranteed: { gpu: 3 },
+          overQuota: { gpu: 5 },
+          unmet: { gpu: 0 },
+          weightShareInRank: 1,
+        },
+      ],
+    };
+    const transport = vi.mocked(simulateNodePool).mockReset().mockResolvedValue(response);
+    const currentDraft = {
+      ...draft,
+      mode: ESchedulingMode.Guaranteed,
+      maxAllocation: true,
+      departments: { a: { id: "a", limit: 8 } },
+    };
     const wrapper = mount(Table, {
       props: {
+        poolId: "17",
         rows,
-        draft: {
-          ...draft,
-          mode: ESchedulingMode.Guaranteed,
-          automaticWeights: false,
-          maxAllocation: true,
-          departments: { a: { id: "a", limit: 50 } },
-        },
-        capacity: 64,
+        draft: currentDraft,
+        capacity: 16,
         aggregates: {},
         ranks: ["MediumLow"],
         readonly: false,
@@ -412,28 +425,53 @@ describe("scheduling department table", () => {
       global: {
         plugins: [Quasar, createTestingPinia({ createSpy: vi.fn })],
         directives: { "click-outside": {}, permission: {} },
+        stubs: { QTooltip: { template: "<div><slot /></div>" } },
       },
     });
     try {
-      await wrapper.findComponent(QToggle).vm.$emit("update:modelValue", true);
-      await wrapper.vm.$nextTick();
+      await wrapper.get('[role="switch"]').trigger("click");
+      await vi.advanceTimersByTimeAsync(300);
       const input = wrapper.get('input[type="range"]');
-      await input.setValue("64");
-      expect((input.element as HTMLInputElement).value).toBe("50");
-      expect(input.attributes("max")).toBe("64");
-      await input.setValue("64");
-      expect((input.element as HTMLInputElement).value).toBe("50");
-      await wrapper.setProps({
-        draft: {
-          ...draft,
-          mode: ESchedulingMode.Guaranteed,
-          maxAllocation: true,
-          departments: { a: { id: "a", limit: 12 } },
-        },
+      const markerPosition = () =>
+        (wrapper.get(".max-allocation-marker").element.parentElement as HTMLElement).style.getPropertyValue(
+          "--max-allocation",
+        );
+      const width = (part: string) => (wrapper.get(part).element as HTMLElement).style.width;
+      expect(markerPosition()).toBe("50%");
+      (input.element as HTMLInputElement).value = "12";
+      await input.trigger("input");
+      expect(wrapper.get(".demand-chip").text()).toBe("12 GPUs");
+      expect(width(".unmet")).toBe("0%");
+      expect(wrapper.text()).toContain("Simulated real-time GPU demand 8");
+      transport.mockImplementationOnce(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 100));
+        return response;
       });
-      expect((input.element as HTMLInputElement).value).toBe("12");
+      await input.trigger("change");
+      await vi.advanceTimersByTimeAsync(300);
+      expect(transport.mock.calls.at(-1)?.[1].orgUnits[0].demand?.gpu).toBe(12);
+      expect(width(".unmet")).toBe("0%");
+      expect(wrapper.text()).toContain("Simulated real-time GPU demand 8");
+      await vi.advanceTimersByTimeAsync(100);
+      expect(width(".allocated")).toBe("50%");
+      expect(width(".unmet")).toBe("25%");
+      expect(wrapper.get(".demand-chip").text()).toBe("12 GPUs");
+      expect(wrapper.text()).toContain("Expected over-quota GPU allocation 5");
+      expect(wrapper.text()).toContain("Unmet GPU demand 4");
+      for (const limit of [4, 0]) {
+        await wrapper.setProps({ draft: { ...currentDraft, departments: { a: { id: "a", limit } } } });
+        expect(markerPosition()).toBe(`${(limit / 16) * 100}%`);
+        expect(width(".allocated")).toBe(`${(limit / 16) * 100}%`);
+        expect(width(".unmet")).toBe(`${((12 - limit) / 16) * 100}%`);
+        expect((input.element as HTMLInputElement).value).toBe("12");
+      }
+      await wrapper.setProps({ draft: { ...currentDraft, departments: { a: { id: "a", limit: -1 } } } });
+      expect(wrapper.find(".max-allocation-marker").exists()).toBe(false);
+      await wrapper.setProps({ draft: { ...currentDraft, maxAllocation: false } });
+      expect(wrapper.find(".max-allocation-marker").exists()).toBe(false);
     } finally {
       wrapper.unmount();
+      vi.useRealTimers();
     }
   });
   it("commits integer demand on change, keeps drag previews local, and preserves demand across modes", async () => {
@@ -485,7 +523,6 @@ describe("scheduling department table", () => {
       const input = wrapper.get('input[type="range"]');
       expect(input.attributes("step")).toBe("1");
       expect(input.attributes("max")).toBe("65");
-      expect(input.attributes("aria-valuemax")).toBe("40");
       expect((input.element as HTMLInputElement).value).toBe("33");
       const chip = wrapper.get(".demand-chip");
       expect(chip.text()).toBe("33 GPUs");
@@ -497,13 +534,13 @@ describe("scheduling department table", () => {
       expect(chip.text()).toBe("1 GPU");
       (input.element as HTMLInputElement).value = "45.7";
       await input.trigger("input");
-      expect((input.element as HTMLInputElement).value).toBe("40");
-      expect(chip.text()).toBe("40 GPUs");
+      expect((input.element as HTMLInputElement).value).toBe("46");
+      expect(chip.text()).toBe("46 GPUs");
       await vi.advanceTimersByTimeAsync(600);
       expect(transport).toHaveBeenCalledTimes(1);
       await input.trigger("change");
       await vi.advanceTimersByTimeAsync(300);
-      expect(transport.mock.calls.at(-1)?.[1].orgUnits[0].demand).toEqual({ gpu: 40 });
+      expect(transport.mock.calls.at(-1)?.[1].orgUnits[0].demand).toEqual({ gpu: 46 });
       // A native keyboard change also commits without requiring a drag/input event.
       (input.element as HTMLInputElement).value = "39";
       await input.trigger("change");
@@ -532,8 +569,8 @@ describe("scheduling department table", () => {
             fairShare: { gpu: 1.4 },
             guaranteed: { gpu: 0.6 },
             overQuota: { gpu: 0.8 },
-            unmet: { gpu: 1.4 },
-            demand: { gpu: 2.8 },
+            unmet: { gpu: 1.1 },
+            demand: { gpu: 2.5 },
             weightShareInRank: 0.12345,
           },
         ],
@@ -567,7 +604,7 @@ describe("scheduling department table", () => {
       expect(wrapper.get(".allocated").text()).toBe("1");
       expect(wrapper.get(".unmet").text()).toBe("2");
       expect(parseFloat((wrapper.get(".allocated").element as HTMLElement).style.width)).toBeCloseTo(28, 8);
-      expect(parseFloat((wrapper.get(".unmet").element as HTMLElement).style.width)).toBeCloseTo(28, 8);
+      expect(parseFloat((wrapper.get(".unmet").element as HTMLElement).style.width)).toBeCloseTo(22, 8);
       const entries = wrapper.findAll(".result-tooltip-description").map((entry) => entry.text());
       expect(entries).toEqual([
         "Guaranteed GPU allocation 0.6",
@@ -1066,7 +1103,7 @@ describe("scheduling department table", () => {
     expect(wrapper.get('[aid="advanced-settings"]').text()).toBe("Show settings");
     wrapper.unmount();
   });
-  it("renders API results, defaults demand to half capacity, and preserves drafts on errors", async () => {
+  it("renders the server’s default demand and preserves drafts on errors", async () => {
     vi.useFakeTimers();
     const transport = vi.mocked(simulateNodePool).mockResolvedValue({
       orgUnits: [
@@ -1082,7 +1119,7 @@ describe("scheduling department table", () => {
       ],
     });
     const wrapper = mount(Table, {
-      props: { poolId: "17", rows, draft, capacity: 144, aggregates: {}, ranks: [], readonly: true, loading: false },
+      props: { poolId: "17", rows, draft, capacity: 160, aggregates: {}, ranks: [], readonly: true, loading: false },
       global: {
         plugins: [Quasar, createTestingPinia({ createSpy: vi.fn })],
         directives: { "click-outside": {}, permission: {} },
@@ -1095,7 +1132,7 @@ describe("scheduling department table", () => {
     await vi.advanceTimersByTimeAsync(300);
     expect((wrapper.get(".demand-slider").element as HTMLInputElement).value).toBe("72");
     expect(wrapper.get(".allocated").text()).toBe("12");
-    expect(wrapper.get(".unmet").attributes("style")).toContain("41.666");
+    expect(wrapper.get(".unmet").attributes("style")).toContain("37.5");
     expect(wrapper.get(".demand-slider").attributes("disabled")).toBeUndefined();
     expect(wrapper.text()).toContain("25%");
     expect(wrapper.text()).not.toContain("mock results");

@@ -32,6 +32,10 @@ func NewProjectClient(urlStr, token string) (*ProjectClient, error) {
 	return &ProjectClient{apiClient: openapi.NewAPIClient(conf)}, nil
 }
 
+func (opc *ProjectClient) GetProject(ctx context.Context, id string) (*openapi.Project, error) {
+	return httputils.HandleResponse(opc.apiClient.ProjectsAPI.GetProject(ctx, id).Execute())
+}
+
 func (opc *ProjectClient) CreateProject(ctx context.Context, creationRequest *openapi.ProjectCreationRequest) (*openapi.Project, error) {
 	request := opc.apiClient.ProjectsAPI.CreateProject(ctx)
 	request = request.ProjectCreationRequest(*creationRequest)

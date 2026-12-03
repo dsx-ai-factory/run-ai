@@ -49,13 +49,12 @@
                 <runai-action-button
                   aid="node-pool-edit-btn"
                   btn-action="edit"
-                  @click="!editSteps.length && editNodePool()"
                   :disable="!canEditNodePool"
                   v-permission="{ resourceType: ResourceType.Nodepools, action: Action.Update }"
-                  :aria-haspopup="editSteps.length ? 'menu' : undefined"
+                  aria-haspopup="menu"
                 >
                   <runai-select-menu
-                    v-if="editSteps.length && canEditNodePool && hasUpdatePermission"
+                    v-if="canEditNodePool && hasUpdatePermission"
                     style="min-width: 208px"
                     :list="editSteps"
                     @selected-value="editNodePool"
@@ -171,7 +170,6 @@ import NodeListModal from "@/components/node/node-list-modal/node-list-modal.vue
 import RunaiTable from "@/components/common/runai-table/runai-table.vue";
 import { RunaiTableNoData } from "@/components/common/runai-table/runai-table-no-data";
 import { Action, ResourceType } from "@/swagger-models/authorization-client";
-import { ENABLE_NODE_POOL_CREATE_FLOW } from "@/constants/node-pool.constants";
 import { NODE_POOL_ROUTE_NAMES } from "@/router/node-pool.routes/node-pool.routes.names";
 import { RunaiTooltipWrapper } from "@/components/common/runai-tooltip-wrapper";
 import { usePermissionStore } from "@/stores/permissions.store";
@@ -394,7 +392,7 @@ const NodePoolIndex = defineComponent({
     appStore.setPageLoading(false);
     countNodePools(filterBy.value);
     return {
-      editSteps: ENABLE_NODE_POOL_CREATE_FLOW ? stepsToSelectOptions(getNodePoolWizardSteps("identity")) : [],
+      editSteps: stepsToSelectOptions(getNodePoolWizardSteps("identity")),
       setFilterBy,
       clearFilters,
       refreshList,
@@ -477,12 +475,12 @@ const NodePoolIndex = defineComponent({
       const clusterId = this.isMultiCluster ? this.filterBy.clusterUuid : this.clusterStore.selectedClusterId;
       this.$router.push({ name: NODE_POOL_ROUTE_NAMES.NODE_POOL_NEW, query: { clusterId } });
     },
-    editNodePool(stepName?: string): void {
+    editNodePool(stepName: string): void {
       if (!this.selectedNodePool || !this.canEditNodePool || !this.hasUpdatePermission) return;
       this.$router.push({
         name: NODE_POOL_ROUTE_NAMES.NODE_POOL_EDIT,
         params: { id: this.selectedNodePool.id },
-        query: stepName ? { stepName } : undefined,
+        query: { stepName },
       });
     },
     async deleteNodepool(): Promise<void> {

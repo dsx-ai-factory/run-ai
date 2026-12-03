@@ -882,6 +882,25 @@ export type AIApplicationsSortFilterFields = typeof AIApplicationsSortFilterFiel
 
 
 /**
+ * Accelerator resource and optional device model label key for workload placement.
+ * @export
+ * @interface AcceleratorSelection
+ */
+export interface AcceleratorSelection {
+    /**
+     * Kubernetes extended resource name. Defaults to nvidia.com/gpu.
+     * @type {string}
+     * @memberof AcceleratorSelection
+     */
+    'resourceName'?: string | null;
+    /**
+     * Node label key for gpuType. Defaults to nvidia.com/gpu.product for nvidia.com/gpu. Required when selecting a model for a custom resource. The 63-character limit includes the prefix and slash.
+     * @type {string}
+     * @memberof AcceleratorSelection
+     */
+    'deviceLabelKey'?: string | null;
+}
+/**
  * The action to perform on the list of ids.
  * @export
  * @enum {string}
@@ -3112,6 +3131,12 @@ export interface DistributedInference {
      */
     'actualPhase'?: Phase;
     /**
+     * Advisory messages returned when submitting the workload.
+     * @type {Array<SubmissionWarning>}
+     * @memberof DistributedInference
+     */
+    'warnings'?: Array<SubmissionWarning>;
+    /**
      * 
      * @type {DistributedInferenceSpecSpec}
      * @memberof DistributedInference
@@ -3519,6 +3544,12 @@ export interface DistributedInferenceLeaderDefaultsFields {
 export interface DistributedInferenceLeaderDefaultsFieldsLeader {
     /**
      * 
+     * @type {AcceleratorSelection}
+     * @memberof DistributedInferenceLeaderDefaultsFieldsLeader
+     */
+    'accelerator'?: AcceleratorSelection | null;
+    /**
+     * 
      * @type {AnnotationsDefaults}
      * @memberof DistributedInferenceLeaderDefaultsFieldsLeader
      */
@@ -3553,6 +3584,12 @@ export interface DistributedInferenceLeaderDefaultsFieldsLeader {
      * @memberof DistributedInferenceLeaderDefaultsFieldsLeader
      */
     'environmentVariables'?: EnvironmentVariablesDefaults | null;
+    /**
+     * Exact device model label value required on the workload\'s nodes. Only the lowercase value any clears the model restriction.
+     * @type {string}
+     * @memberof DistributedInferenceLeaderDefaultsFieldsLeader
+     */
+    'gpuType'?: string | null;
     /**
      * Docker image name. For more information, see [Images](https://kubernetes.io/docs/concepts/containers/images). The image name is mandatory for creating a workload.
      * @type {string}
@@ -3648,6 +3685,12 @@ export interface DistributedInferenceLeaderRulesFields {
 export interface DistributedInferenceLeaderRulesFieldsLeader {
     /**
      * 
+     * @type {ArbitraryRules}
+     * @memberof DistributedInferenceLeaderRulesFieldsLeader
+     */
+    'accelerator'?: ArbitraryRules | null;
+    /**
+     * 
      * @type {InstancesRules}
      * @memberof DistributedInferenceLeaderRulesFieldsLeader
      */
@@ -3682,6 +3725,12 @@ export interface DistributedInferenceLeaderRulesFieldsLeader {
      * @memberof DistributedInferenceLeaderRulesFieldsLeader
      */
     'environmentVariables'?: InstancesRules | null;
+    /**
+     * 
+     * @type {StringRules}
+     * @memberof DistributedInferenceLeaderRulesFieldsLeader
+     */
+    'gpuType'?: StringRules | null;
     /**
      * 
      * @type {StringRules}
@@ -3775,6 +3824,12 @@ export interface DistributedInferenceLeaderSpecFields {
  */
 export interface DistributedInferenceLeaderSpecFieldsLeader {
     /**
+     * 
+     * @type {AcceleratorSelection}
+     * @memberof DistributedInferenceLeaderSpecFieldsLeader
+     */
+    'accelerator'?: AcceleratorSelection | null;
+    /**
      * Set of annotations to populate into the container running the workload.
      * @type {Array<Annotation>}
      * @memberof DistributedInferenceLeaderSpecFieldsLeader
@@ -3810,6 +3865,12 @@ export interface DistributedInferenceLeaderSpecFieldsLeader {
      * @memberof DistributedInferenceLeaderSpecFieldsLeader
      */
     'environmentVariables'?: Array<EnvironmentVariable> | null;
+    /**
+     * Exact device model label value required on the workload\'s nodes. Only the lowercase value any clears the model restriction.
+     * @type {string}
+     * @memberof DistributedInferenceLeaderSpecFieldsLeader
+     */
+    'gpuType'?: string | null;
     /**
      * Docker image name. For more information, see [Images](https://kubernetes.io/docs/concepts/containers/images). The image name is mandatory for creating a workload.
      * @type {string}
@@ -3904,6 +3965,12 @@ export interface DistributedInferenceLeaderTemplateSpecFields {
  */
 export interface DistributedInferenceLeaderTemplateSpecFieldsLeader {
     /**
+     * 
+     * @type {AcceleratorSelection}
+     * @memberof DistributedInferenceLeaderTemplateSpecFieldsLeader
+     */
+    'accelerator'?: AcceleratorSelection | null;
+    /**
      * Set of annotations to populate into the container running the workload.
      * @type {Array<Annotation>}
      * @memberof DistributedInferenceLeaderTemplateSpecFieldsLeader
@@ -3939,6 +4006,12 @@ export interface DistributedInferenceLeaderTemplateSpecFieldsLeader {
      * @memberof DistributedInferenceLeaderTemplateSpecFieldsLeader
      */
     'environmentVariables'?: Array<EnvironmentVariable> | null;
+    /**
+     * Exact device model label value required on the workload\'s nodes. Only the lowercase value any clears the model restriction.
+     * @type {string}
+     * @memberof DistributedInferenceLeaderTemplateSpecFieldsLeader
+     */
+    'gpuType'?: string | null;
     /**
      * Docker image name. For more information, see [Images](https://kubernetes.io/docs/concepts/containers/images). The image name is mandatory for creating a workload.
      * @type {string}
@@ -4015,6 +4088,12 @@ export interface DistributedInferenceLeaderTemplateSpecFieldsLeader {
 export interface DistributedInferenceLeaderWorkerDefaultsV2 {
     /**
      * 
+     * @type {AcceleratorSelection}
+     * @memberof DistributedInferenceLeaderWorkerDefaultsV2
+     */
+    'accelerator'?: AcceleratorSelection | null;
+    /**
+     * 
      * @type {AnnotationsDefaults}
      * @memberof DistributedInferenceLeaderWorkerDefaultsV2
      */
@@ -4049,6 +4128,12 @@ export interface DistributedInferenceLeaderWorkerDefaultsV2 {
      * @memberof DistributedInferenceLeaderWorkerDefaultsV2
      */
     'environmentVariables'?: EnvironmentVariablesDefaults | null;
+    /**
+     * Exact device model label value required on the workload\'s nodes. Only the lowercase value any clears the model restriction.
+     * @type {string}
+     * @memberof DistributedInferenceLeaderWorkerDefaultsV2
+     */
+    'gpuType'?: string | null;
     /**
      * Docker image name. For more information, see [Images](https://kubernetes.io/docs/concepts/containers/images). The image name is mandatory for creating a workload.
      * @type {string}
@@ -4235,6 +4320,12 @@ export interface DistributedInferenceLeaderWorkerDefaultsV2Storage {
 export interface DistributedInferenceLeaderWorkerRulesV2 {
     /**
      * 
+     * @type {ArbitraryRules}
+     * @memberof DistributedInferenceLeaderWorkerRulesV2
+     */
+    'accelerator'?: ArbitraryRules | null;
+    /**
+     * 
      * @type {InstancesRules}
      * @memberof DistributedInferenceLeaderWorkerRulesV2
      */
@@ -4269,6 +4360,12 @@ export interface DistributedInferenceLeaderWorkerRulesV2 {
      * @memberof DistributedInferenceLeaderWorkerRulesV2
      */
     'environmentVariables'?: InstancesRules | null;
+    /**
+     * 
+     * @type {StringRules}
+     * @memberof DistributedInferenceLeaderWorkerRulesV2
+     */
+    'gpuType'?: StringRules | null;
     /**
      * 
      * @type {StringRules}
@@ -4478,6 +4575,12 @@ export interface DistributedInferenceLeaderWorkerRulesV2Storage {
  */
 export interface DistributedInferenceLeaderWorkerSpec {
     /**
+     * 
+     * @type {AcceleratorSelection}
+     * @memberof DistributedInferenceLeaderWorkerSpec
+     */
+    'accelerator'?: AcceleratorSelection | null;
+    /**
      * Set of annotations to populate into the container running the workload.
      * @type {Array<Annotation>}
      * @memberof DistributedInferenceLeaderWorkerSpec
@@ -4513,6 +4616,12 @@ export interface DistributedInferenceLeaderWorkerSpec {
      * @memberof DistributedInferenceLeaderWorkerSpec
      */
     'environmentVariables'?: Array<EnvironmentVariable> | null;
+    /**
+     * Exact device model label value required on the workload\'s nodes. Only the lowercase value any clears the model restriction.
+     * @type {string}
+     * @memberof DistributedInferenceLeaderWorkerSpec
+     */
+    'gpuType'?: string | null;
     /**
      * Docker image name. For more information, see [Images](https://kubernetes.io/docs/concepts/containers/images). The image name is mandatory for creating a workload.
      * @type {string}
@@ -4698,6 +4807,12 @@ export interface DistributedInferenceLeaderWorkerSpecStorage {
  */
 export interface DistributedInferenceLeaderWorkerTemplateSpec {
     /**
+     * 
+     * @type {AcceleratorSelection}
+     * @memberof DistributedInferenceLeaderWorkerTemplateSpec
+     */
+    'accelerator'?: AcceleratorSelection | null;
+    /**
      * Set of annotations to populate into the container running the workload.
      * @type {Array<Annotation>}
      * @memberof DistributedInferenceLeaderWorkerTemplateSpec
@@ -4733,6 +4848,12 @@ export interface DistributedInferenceLeaderWorkerTemplateSpec {
      * @memberof DistributedInferenceLeaderWorkerTemplateSpec
      */
     'environmentVariables'?: Array<EnvironmentVariable> | null;
+    /**
+     * Exact device model label value required on the workload\'s nodes. Only the lowercase value any clears the model restriction.
+     * @type {string}
+     * @memberof DistributedInferenceLeaderWorkerTemplateSpec
+     */
+    'gpuType'?: string | null;
     /**
      * Docker image name. For more information, see [Images](https://kubernetes.io/docs/concepts/containers/images). The image name is mandatory for creating a workload.
      * @type {string}
@@ -5675,6 +5796,12 @@ export interface DistributedInferenceWorkerDefaultsFields {
 export interface DistributedInferenceWorkerDefaultsFieldsWorker {
     /**
      * 
+     * @type {AcceleratorSelection}
+     * @memberof DistributedInferenceWorkerDefaultsFieldsWorker
+     */
+    'accelerator'?: AcceleratorSelection | null;
+    /**
+     * 
      * @type {AnnotationsDefaults}
      * @memberof DistributedInferenceWorkerDefaultsFieldsWorker
      */
@@ -5709,6 +5836,12 @@ export interface DistributedInferenceWorkerDefaultsFieldsWorker {
      * @memberof DistributedInferenceWorkerDefaultsFieldsWorker
      */
     'environmentVariables'?: EnvironmentVariablesDefaults | null;
+    /**
+     * Exact device model label value required on the workload\'s nodes. Only the lowercase value any clears the model restriction.
+     * @type {string}
+     * @memberof DistributedInferenceWorkerDefaultsFieldsWorker
+     */
+    'gpuType'?: string | null;
     /**
      * Docker image name. For more information, see [Images](https://kubernetes.io/docs/concepts/containers/images). The image name is mandatory for creating a workload.
      * @type {string}
@@ -5804,6 +5937,12 @@ export interface DistributedInferenceWorkerRulesFields {
 export interface DistributedInferenceWorkerRulesFieldsWorker {
     /**
      * 
+     * @type {ArbitraryRules}
+     * @memberof DistributedInferenceWorkerRulesFieldsWorker
+     */
+    'accelerator'?: ArbitraryRules | null;
+    /**
+     * 
      * @type {InstancesRules}
      * @memberof DistributedInferenceWorkerRulesFieldsWorker
      */
@@ -5838,6 +5977,12 @@ export interface DistributedInferenceWorkerRulesFieldsWorker {
      * @memberof DistributedInferenceWorkerRulesFieldsWorker
      */
     'environmentVariables'?: InstancesRules | null;
+    /**
+     * 
+     * @type {StringRules}
+     * @memberof DistributedInferenceWorkerRulesFieldsWorker
+     */
+    'gpuType'?: StringRules | null;
     /**
      * 
      * @type {StringRules}
@@ -5931,6 +6076,12 @@ export interface DistributedInferenceWorkerSpecFields {
  */
 export interface DistributedInferenceWorkerSpecFieldsWorker {
     /**
+     * 
+     * @type {AcceleratorSelection}
+     * @memberof DistributedInferenceWorkerSpecFieldsWorker
+     */
+    'accelerator'?: AcceleratorSelection | null;
+    /**
      * Set of annotations to populate into the container running the workload.
      * @type {Array<Annotation>}
      * @memberof DistributedInferenceWorkerSpecFieldsWorker
@@ -5966,6 +6117,12 @@ export interface DistributedInferenceWorkerSpecFieldsWorker {
      * @memberof DistributedInferenceWorkerSpecFieldsWorker
      */
     'environmentVariables'?: Array<EnvironmentVariable> | null;
+    /**
+     * Exact device model label value required on the workload\'s nodes. Only the lowercase value any clears the model restriction.
+     * @type {string}
+     * @memberof DistributedInferenceWorkerSpecFieldsWorker
+     */
+    'gpuType'?: string | null;
     /**
      * Docker image name. For more information, see [Images](https://kubernetes.io/docs/concepts/containers/images). The image name is mandatory for creating a workload.
      * @type {string}
@@ -6060,6 +6217,12 @@ export interface DistributedInferenceWorkerTemplateSpecFields {
  */
 export interface DistributedInferenceWorkerTemplateSpecFieldsWorker {
     /**
+     * 
+     * @type {AcceleratorSelection}
+     * @memberof DistributedInferenceWorkerTemplateSpecFieldsWorker
+     */
+    'accelerator'?: AcceleratorSelection | null;
+    /**
      * Set of annotations to populate into the container running the workload.
      * @type {Array<Annotation>}
      * @memberof DistributedInferenceWorkerTemplateSpecFieldsWorker
@@ -6095,6 +6258,12 @@ export interface DistributedInferenceWorkerTemplateSpecFieldsWorker {
      * @memberof DistributedInferenceWorkerTemplateSpecFieldsWorker
      */
     'environmentVariables'?: Array<EnvironmentVariable> | null;
+    /**
+     * Exact device model label value required on the workload\'s nodes. Only the lowercase value any clears the model restriction.
+     * @type {string}
+     * @memberof DistributedInferenceWorkerTemplateSpecFieldsWorker
+     */
+    'gpuType'?: string | null;
     /**
      * Docker image name. For more information, see [Images](https://kubernetes.io/docs/concepts/containers/images). The image name is mandatory for creating a workload.
      * @type {string}
@@ -6227,6 +6396,12 @@ export interface DistributedSpec {
  */
 export interface DistributedSpecSpec {
     /**
+     * 
+     * @type {AcceleratorSelection}
+     * @memberof DistributedSpecSpec
+     */
+    'accelerator'?: AcceleratorSelection | null;
+    /**
      * Set of annotations to populate into the container running the workload.
      * @type {Array<Annotation>}
      * @memberof DistributedSpecSpec
@@ -6298,6 +6473,12 @@ export interface DistributedSpecSpec {
      * @memberof DistributedSpecSpec
      */
     'exposedUrls'?: Array<ExposedUrl> | null;
+    /**
+     * Exact device model label value required on the workload\'s nodes. Only the lowercase value any clears the model restriction.
+     * @type {string}
+     * @memberof DistributedSpecSpec
+     */
+    'gpuType'?: string | null;
     /**
      * Docker image name. For more information, see [Images](https://kubernetes.io/docs/concepts/containers/images). The image name is mandatory for creating a workload.
      * @type {string}
@@ -6481,6 +6662,12 @@ export interface DistributedSpecSpec {
  */
 export interface DistributedSpecSpecAllOf {
     /**
+     * 
+     * @type {AcceleratorSelection}
+     * @memberof DistributedSpecSpecAllOf
+     */
+    'accelerator'?: AcceleratorSelection | null;
+    /**
      * Set of annotations to populate into the container running the workload.
      * @type {Array<Annotation>}
      * @memberof DistributedSpecSpecAllOf
@@ -6552,6 +6739,12 @@ export interface DistributedSpecSpecAllOf {
      * @memberof DistributedSpecSpecAllOf
      */
     'exposedUrls'?: Array<ExposedUrl> | null;
+    /**
+     * Exact device model label value required on the workload\'s nodes. Only the lowercase value any clears the model restriction.
+     * @type {string}
+     * @memberof DistributedSpecSpecAllOf
+     */
+    'gpuType'?: string | null;
     /**
      * Docker image name. For more information, see [Images](https://kubernetes.io/docs/concepts/containers/images). The image name is mandatory for creating a workload.
      * @type {string}
@@ -6951,6 +7144,12 @@ export interface DistributedTemplatePatchRequest {
  */
 export interface DistributedTemplateSpec {
     /**
+     * 
+     * @type {AcceleratorSelection}
+     * @memberof DistributedTemplateSpec
+     */
+    'accelerator'?: AcceleratorSelection | null;
+    /**
      * Set of annotations to populate into the container running the workload.
      * @type {Array<Annotation>}
      * @memberof DistributedTemplateSpec
@@ -7022,6 +7221,12 @@ export interface DistributedTemplateSpec {
      * @memberof DistributedTemplateSpec
      */
     'exposedUrls'?: Array<ExposedUrl> | null;
+    /**
+     * Exact device model label value required on the workload\'s nodes. Only the lowercase value any clears the model restriction.
+     * @type {string}
+     * @memberof DistributedTemplateSpec
+     */
+    'gpuType'?: string | null;
     /**
      * Docker image name. For more information, see [Images](https://kubernetes.io/docs/concepts/containers/images). The image name is mandatory for creating a workload.
      * @type {string}
@@ -7199,6 +7404,12 @@ export interface DistributedTemplateSpec {
  */
 export interface DistributedTemplateSpecAllOf {
     /**
+     * 
+     * @type {AcceleratorSelection}
+     * @memberof DistributedTemplateSpecAllOf
+     */
+    'accelerator'?: AcceleratorSelection | null;
+    /**
      * Set of annotations to populate into the container running the workload.
      * @type {Array<Annotation>}
      * @memberof DistributedTemplateSpecAllOf
@@ -7270,6 +7481,12 @@ export interface DistributedTemplateSpecAllOf {
      * @memberof DistributedTemplateSpecAllOf
      */
     'exposedUrls'?: Array<ExposedUrl> | null;
+    /**
+     * Exact device model label value required on the workload\'s nodes. Only the lowercase value any clears the model restriction.
+     * @type {string}
+     * @memberof DistributedTemplateSpecAllOf
+     */
+    'gpuType'?: string | null;
     /**
      * Docker image name. For more information, see [Images](https://kubernetes.io/docs/concepts/containers/images). The image name is mandatory for creating a workload.
      * @type {string}
@@ -7629,6 +7846,12 @@ export interface DistributedWorkload {
      * @memberof DistributedWorkload
      */
     'actualPhase'?: Phase;
+    /**
+     * Advisory messages returned when submitting the workload.
+     * @type {Array<SubmissionWarning>}
+     * @memberof DistributedWorkload
+     */
+    'warnings'?: Array<SubmissionWarning>;
     /**
      * 
      * @type {DistributedSpecSpec}
@@ -9856,6 +10079,12 @@ export interface Inference {
      */
     'actualPhase'?: Phase;
     /**
+     * Advisory messages returned when submitting the workload.
+     * @type {Array<SubmissionWarning>}
+     * @memberof Inference
+     */
+    'warnings'?: Array<SubmissionWarning>;
+    /**
      * 
      * @type {InferenceSpecSpec}
      * @memberof Inference
@@ -9983,6 +10212,12 @@ export interface InferenceSpec {
  */
 export interface InferenceSpecSpec {
     /**
+     * 
+     * @type {AcceleratorSelection}
+     * @memberof InferenceSpecSpec
+     */
+    'accelerator'?: AcceleratorSelection | null;
+    /**
      * Set of annotations to populate into the container running the workload.
      * @type {Array<Annotation>}
      * @memberof InferenceSpecSpec
@@ -10030,6 +10265,12 @@ export interface InferenceSpecSpec {
      * @memberof InferenceSpecSpec
      */
     'exposedUrls'?: Array<ExposedUrl> | null;
+    /**
+     * Exact device model label value required on the workload\'s nodes. Only the lowercase value any clears the model restriction.
+     * @type {string}
+     * @memberof InferenceSpecSpec
+     */
+    'gpuType'?: string | null;
     /**
      * Docker image name. For more information, see [Images](https://kubernetes.io/docs/concepts/containers/images). The image name is mandatory for creating a workload.
      * @type {string}
@@ -10159,6 +10400,12 @@ export interface InferenceSpecSpec {
  */
 export interface InferenceSpecSpecAllOf {
     /**
+     * 
+     * @type {AcceleratorSelection}
+     * @memberof InferenceSpecSpecAllOf
+     */
+    'accelerator'?: AcceleratorSelection | null;
+    /**
      * Set of annotations to populate into the container running the workload.
      * @type {Array<Annotation>}
      * @memberof InferenceSpecSpecAllOf
@@ -10206,6 +10453,12 @@ export interface InferenceSpecSpecAllOf {
      * @memberof InferenceSpecSpecAllOf
      */
     'exposedUrls'?: Array<ExposedUrl> | null;
+    /**
+     * Exact device model label value required on the workload\'s nodes. Only the lowercase value any clears the model restriction.
+     * @type {string}
+     * @memberof InferenceSpecSpecAllOf
+     */
+    'gpuType'?: string | null;
     /**
      * Docker image name. For more information, see [Images](https://kubernetes.io/docs/concepts/containers/images). The image name is mandatory for creating a workload.
      * @type {string}
@@ -10570,6 +10823,12 @@ export interface InferenceTemplatePatchRequest {
  */
 export interface InferenceTemplateSpec {
     /**
+     * 
+     * @type {AcceleratorSelection}
+     * @memberof InferenceTemplateSpec
+     */
+    'accelerator'?: AcceleratorSelection | null;
+    /**
      * Set of annotations to populate into the container running the workload.
      * @type {Array<Annotation>}
      * @memberof InferenceTemplateSpec
@@ -10617,6 +10876,12 @@ export interface InferenceTemplateSpec {
      * @memberof InferenceTemplateSpec
      */
     'exposedUrls'?: Array<ExposedUrl> | null;
+    /**
+     * Exact device model label value required on the workload\'s nodes. Only the lowercase value any clears the model restriction.
+     * @type {string}
+     * @memberof InferenceTemplateSpec
+     */
+    'gpuType'?: string | null;
     /**
      * Docker image name. For more information, see [Images](https://kubernetes.io/docs/concepts/containers/images). The image name is mandatory for creating a workload.
      * @type {string}
@@ -10740,6 +11005,12 @@ export interface InferenceTemplateSpec {
  */
 export interface InferenceTemplateSpecAllOf {
     /**
+     * 
+     * @type {AcceleratorSelection}
+     * @memberof InferenceTemplateSpecAllOf
+     */
+    'accelerator'?: AcceleratorSelection | null;
+    /**
      * Set of annotations to populate into the container running the workload.
      * @type {Array<Annotation>}
      * @memberof InferenceTemplateSpecAllOf
@@ -10787,6 +11058,12 @@ export interface InferenceTemplateSpecAllOf {
      * @memberof InferenceTemplateSpecAllOf
      */
     'exposedUrls'?: Array<ExposedUrl> | null;
+    /**
+     * Exact device model label value required on the workload\'s nodes. Only the lowercase value any clears the model restriction.
+     * @type {string}
+     * @memberof InferenceTemplateSpecAllOf
+     */
+    'gpuType'?: string | null;
     /**
      * Docker image name. For more information, see [Images](https://kubernetes.io/docs/concepts/containers/images). The image name is mandatory for creating a workload.
      * @type {string}
@@ -11037,6 +11314,12 @@ export interface InferenceUpdateSpecServingConfiguration {
  */
 export interface InferenceUpdateSpecSpec {
     /**
+     * 
+     * @type {AcceleratorSelection}
+     * @memberof InferenceUpdateSpecSpec
+     */
+    'accelerator'?: AcceleratorSelection | null;
+    /**
      * Arguments to the command that the container running the workload executes.
      * @type {string}
      * @memberof InferenceUpdateSpecSpec
@@ -11072,6 +11355,12 @@ export interface InferenceUpdateSpecSpec {
      * @memberof InferenceUpdateSpecSpec
      */
     'environmentVariables'?: Array<EnvironmentVariable> | null;
+    /**
+     * Exact device model label value required on the workload\'s nodes. Only the lowercase value any clears the model restriction.
+     * @type {string}
+     * @memberof InferenceUpdateSpecSpec
+     */
+    'gpuType'?: string | null;
     /**
      * Docker image name. For more information, see [Images](https://kubernetes.io/docs/concepts/containers/images). The image name is mandatory for creating a workload.
      * @type {string}
@@ -11159,6 +11448,12 @@ export interface InferenceUpdateSpecSpec {
  */
 export interface InferenceUpdateSpecSpecAllOf {
     /**
+     * 
+     * @type {AcceleratorSelection}
+     * @memberof InferenceUpdateSpecSpecAllOf
+     */
+    'accelerator'?: AcceleratorSelection | null;
+    /**
      * Arguments to the command that the container running the workload executes.
      * @type {string}
      * @memberof InferenceUpdateSpecSpecAllOf
@@ -11194,6 +11489,12 @@ export interface InferenceUpdateSpecSpecAllOf {
      * @memberof InferenceUpdateSpecSpecAllOf
      */
     'environmentVariables'?: Array<EnvironmentVariable> | null;
+    /**
+     * Exact device model label value required on the workload\'s nodes. Only the lowercase value any clears the model restriction.
+     * @type {string}
+     * @memberof InferenceUpdateSpecSpecAllOf
+     */
+    'gpuType'?: string | null;
     /**
      * Docker image name. For more information, see [Images](https://kubernetes.io/docs/concepts/containers/images). The image name is mandatory for creating a workload.
      * @type {string}
@@ -11748,9 +12049,94 @@ export interface ListWorkloadTypes200Response {
 /**
  * 
  * @export
+ * @interface ManifestSnapshotRequest
+ */
+export interface ManifestSnapshotRequest {
+    /**
+     * 
+     * @type {string}
+     * @memberof ManifestSnapshotRequest
+     */
+    'clusterId': string;
+    /**
+     * 
+     * @type {string}
+     * @memberof ManifestSnapshotRequest
+     */
+    'projectId': string;
+    /**
+     * 
+     * @type {string}
+     * @memberof ManifestSnapshotRequest
+     */
+    'departmentId': string;
+    /**
+     * Kubernetes kind from the outgoing queue record.
+     * @type {string}
+     * @memberof ManifestSnapshotRequest
+     */
+    'workloadType': string;
+    /**
+     * 
+     * @type {string}
+     * @memberof ManifestSnapshotRequest
+     */
+    'name': string;
+    /**
+     * 
+     * @type {string}
+     * @memberof ManifestSnapshotRequest
+     */
+    'createdAt': string;
+    /**
+     * 
+     * @type {string}
+     * @memberof ManifestSnapshotRequest
+     */
+    'createdBy': string;
+    /**
+     * 
+     * @type {string}
+     * @memberof ManifestSnapshotRequest
+     */
+    'updatedAt': string;
+    /**
+     * 
+     * @type {string}
+     * @memberof ManifestSnapshotRequest
+     */
+    'updatedBy': string;
+    /**
+     * Outgoing raw manifest encoded as a JSON object, preserving Kubernetes integer values.
+     * @type {string}
+     * @memberof ManifestSnapshotRequest
+     */
+    'rawManifest': string;
+    /**
+     * Outgoing effective manifest encoded as a JSON object.
+     * @type {string}
+     * @memberof ManifestSnapshotRequest
+     */
+    'effectiveManifest': string;
+    /**
+     * Outgoing plugin settings encoded as a JSON object, when present.
+     * @type {string}
+     * @memberof ManifestSnapshotRequest
+     */
+    'configuration'?: string;
+}
+/**
+ * 
+ * @export
  * @interface MasterSpec
  */
 export interface MasterSpec {
+    /**
+     * 
+     * @type {AcceleratorSelection}
+     * @memberof MasterSpec
+     */
+    'accelerator'?: AcceleratorSelection | null;
     /**
      * Set of annotations to populate into the container running the workload.
      * @type {Array<Annotation>}
@@ -11813,6 +12199,12 @@ export interface MasterSpec {
      * @memberof MasterSpec
      */
     'exposedUrls'?: Array<ExposedUrl> | null;
+    /**
+     * Exact device model label value required on the workload\'s nodes. Only the lowercase value any clears the model restriction.
+     * @type {string}
+     * @memberof MasterSpec
+     */
+    'gpuType'?: string | null;
     /**
      * Docker image name. For more information, see [Images](https://kubernetes.io/docs/concepts/containers/images). The image name is mandatory for creating a workload.
      * @type {string}
@@ -11956,6 +12348,12 @@ export interface MasterSpec {
  */
 export interface MasterTemplateSpec {
     /**
+     * 
+     * @type {AcceleratorSelection}
+     * @memberof MasterTemplateSpec
+     */
+    'accelerator'?: AcceleratorSelection | null;
+    /**
      * Set of annotations to populate into the container running the workload.
      * @type {Array<Annotation>}
      * @memberof MasterTemplateSpec
@@ -12017,6 +12415,12 @@ export interface MasterTemplateSpec {
      * @memberof MasterTemplateSpec
      */
     'exposedUrls'?: Array<ExposedUrl> | null;
+    /**
+     * Exact device model label value required on the workload\'s nodes. Only the lowercase value any clears the model restriction.
+     * @type {string}
+     * @memberof MasterTemplateSpec
+     */
+    'gpuType'?: string | null;
     /**
      * Docker image name. For more information, see [Images](https://kubernetes.io/docs/concepts/containers/images). The image name is mandatory for creating a workload.
      * @type {string}
@@ -16433,6 +16837,31 @@ export interface SubmissionErrorV2 {
 /**
  * 
  * @export
+ * @interface SubmissionWarning
+ */
+export interface SubmissionWarning {
+    /**
+     * GPU_TYPE_NOT_FOUND_IN_PROJECT_POOLS means the selected project pools have no node with the requested model label. GPU_INVENTORY_UNAVAILABLE means inventory could not verify the request, including a resource requested without a model.
+     * @type {string}
+     * @memberof SubmissionWarning
+     */
+    'code': string;
+    /**
+     * Path to the workload request field that triggered the warning.
+     * @type {string}
+     * @memberof SubmissionWarning
+     */
+    'field': string;
+    /**
+     * Human-readable explanation of the warning.
+     * @type {string}
+     * @memberof SubmissionWarning
+     */
+    'message': string;
+}
+/**
+ * 
+ * @export
  * @interface SubmitWithAssetIds
  */
 export interface SubmitWithAssetIds {
@@ -16548,6 +16977,12 @@ export interface SupersetDefaults {
     'replicas'?: number | null;
     /**
      * 
+     * @type {AcceleratorSelection}
+     * @memberof SupersetDefaults
+     */
+    'accelerator'?: AcceleratorSelection | null;
+    /**
+     * 
      * @type {AnnotationsDefaults}
      * @memberof SupersetDefaults
      */
@@ -16618,6 +17053,12 @@ export interface SupersetDefaults {
      * @memberof SupersetDefaults
      */
     'exposedUrls'?: ExposedUrlsDefaults | null;
+    /**
+     * Exact device model label value required on the workload\'s nodes. Only the lowercase value any clears the model restriction.
+     * @type {string}
+     * @memberof SupersetDefaults
+     */
+    'gpuType'?: string | null;
     /**
      * Docker image name. For more information, see [Images](https://kubernetes.io/docs/concepts/containers/images). The image name is mandatory for creating a workload.
      * @type {string}
@@ -16778,6 +17219,12 @@ export interface SupersetDefaults {
 export interface SupersetDefaultsAllOf {
     /**
      * 
+     * @type {AcceleratorSelection}
+     * @memberof SupersetDefaultsAllOf
+     */
+    'accelerator'?: AcceleratorSelection | null;
+    /**
+     * 
      * @type {AnnotationsDefaults}
      * @memberof SupersetDefaultsAllOf
      */
@@ -16854,6 +17301,12 @@ export interface SupersetDefaultsAllOf {
      * @memberof SupersetDefaultsAllOf
      */
     'exposedUrls'?: ExposedUrlsDefaults | null;
+    /**
+     * Exact device model label value required on the workload\'s nodes. Only the lowercase value any clears the model restriction.
+     * @type {string}
+     * @memberof SupersetDefaultsAllOf
+     */
+    'gpuType'?: string | null;
     /**
      * Docker image name. For more information, see [Images](https://kubernetes.io/docs/concepts/containers/images). The image name is mandatory for creating a workload.
      * @type {string}
@@ -17367,6 +17820,12 @@ export interface SupersetRules {
     'replicas'?: IntegerRules | null;
     /**
      * 
+     * @type {ArbitraryRules}
+     * @memberof SupersetRules
+     */
+    'accelerator'?: ArbitraryRules | null;
+    /**
+     * 
      * @type {InstancesRules}
      * @memberof SupersetRules
      */
@@ -17437,6 +17896,12 @@ export interface SupersetRules {
      * @memberof SupersetRules
      */
     'exposedUrls'?: ExposedUrlsRules | null;
+    /**
+     * 
+     * @type {StringRules}
+     * @memberof SupersetRules
+     */
+    'gpuType'?: StringRules | null;
     /**
      * 
      * @type {StringRules}
@@ -17596,6 +18061,12 @@ export interface SupersetRules {
 export interface SupersetRulesAllOf {
     /**
      * 
+     * @type {ArbitraryRules}
+     * @memberof SupersetRulesAllOf
+     */
+    'accelerator'?: ArbitraryRules | null;
+    /**
+     * 
      * @type {InstancesRules}
      * @memberof SupersetRulesAllOf
      */
@@ -17672,6 +18143,12 @@ export interface SupersetRulesAllOf {
      * @memberof SupersetRulesAllOf
      */
     'exposedUrls'?: ExposedUrlsRules | null;
+    /**
+     * 
+     * @type {StringRules}
+     * @memberof SupersetRulesAllOf
+     */
+    'gpuType'?: StringRules | null;
     /**
      * 
      * @type {StringRules}
@@ -18354,6 +18831,12 @@ export interface SupersetSpec {
      */
     'servingConfiguration'?: ServingConfiguration | null;
     /**
+     * 
+     * @type {AcceleratorSelection}
+     * @memberof SupersetSpec
+     */
+    'accelerator'?: AcceleratorSelection | null;
+    /**
      * Set of annotations to populate into the container running the workload.
      * @type {Array<Annotation>}
      * @memberof SupersetSpec
@@ -18425,6 +18908,12 @@ export interface SupersetSpec {
      * @memberof SupersetSpec
      */
     'exposedUrls'?: Array<ExposedUrl> | null;
+    /**
+     * Exact device model label value required on the workload\'s nodes. Only the lowercase value any clears the model restriction.
+     * @type {string}
+     * @memberof SupersetSpec
+     */
+    'gpuType'?: string | null;
     /**
      * Docker image name. For more information, see [Images](https://kubernetes.io/docs/concepts/containers/images). The image name is mandatory for creating a workload.
      * @type {string}
@@ -18590,6 +19079,12 @@ export interface SupersetSpec {
  */
 export interface SupersetSpecAllOf {
     /**
+     * 
+     * @type {AcceleratorSelection}
+     * @memberof SupersetSpecAllOf
+     */
+    'accelerator'?: AcceleratorSelection | null;
+    /**
      * Set of annotations to populate into the container running the workload.
      * @type {Array<Annotation>}
      * @memberof SupersetSpecAllOf
@@ -18667,6 +19162,12 @@ export interface SupersetSpecAllOf {
      * @memberof SupersetSpecAllOf
      */
     'exposedUrls'?: Array<ExposedUrl> | null;
+    /**
+     * Exact device model label value required on the workload\'s nodes. Only the lowercase value any clears the model restriction.
+     * @type {string}
+     * @memberof SupersetSpecAllOf
+     */
+    'gpuType'?: string | null;
     /**
      * Docker image name. For more information, see [Images](https://kubernetes.io/docs/concepts/containers/images). The image name is mandatory for creating a workload.
      * @type {string}
@@ -19038,6 +19539,12 @@ export interface SupersetWorkload {
      */
     'actualPhase'?: Phase;
     /**
+     * Advisory messages returned when submitting the workload.
+     * @type {Array<SubmissionWarning>}
+     * @memberof SupersetWorkload
+     */
+    'warnings'?: Array<SubmissionWarning>;
+    /**
      * 
      * @type {SupersetSpec}
      * @memberof SupersetWorkload
@@ -19220,6 +19727,31 @@ export interface SyncRevisions207Response {
     'failedRevisions': Array<string>;
 }
 /**
+ * Makes all the tasks of the group start their commands at the same moment, once all of them are ready.
+ * @export
+ * @interface SynchronizedStart
+ */
+export interface SynchronizedStart {
+    /**
+     * Turns on the synchronized start for the group. The default is false.
+     * @type {boolean}
+     * @memberof SynchronizedStart
+     */
+    'enabled'?: boolean | null;
+    /**
+     * The port that the tasks of the group use to reach each other before they start. It must be a port that the group\'s tasks don\'t use. (mandatory when enabled)
+     * @type {number}
+     * @memberof SynchronizedStart
+     */
+    'port'?: number | null;
+    /**
+     * How long, in seconds, each task waits for the group\'s other tasks. (mandatory when enabled)
+     * @type {number}
+     * @memberof SynchronizedStart
+     */
+    'timeoutSeconds'?: number | null;
+}
+/**
  * the highest update count that was assigned to the data being synchronized. for example, it is possible that the agent sent afterUpdate=12 and received a bulk containing only four updates (13, 15, 18, 19) but in the system there is already update 21 which was not included in this bulk and can be received in the following bulk.
  * @export
  * @interface SystemInfo
@@ -19231,6 +19763,44 @@ export interface SystemInfo {
      * @memberof SystemInfo
      */
     'highestUpdate'?: number;
+}
+/**
+ * A range of exit codes, including both ends.
+ * @export
+ * @interface TaskExitCodeRange
+ */
+export interface TaskExitCodeRange {
+    /**
+     * The first exit code of the range. (mandatory)
+     * @type {number}
+     * @memberof TaskExitCodeRange
+     */
+    'from'?: number | null;
+    /**
+     * The last exit code of the range. (mandatory)
+     * @type {number}
+     * @memberof TaskExitCodeRange
+     */
+    'to'?: number | null;
+}
+/**
+ * When and how many times the task is retried. Each retry runs the task again as a new attempt. Retrying a task that decides its group\'s result restarts the whole group.
+ * @export
+ * @interface TaskRetry
+ */
+export interface TaskRetry {
+    /**
+     * The maximum number of retries. The task is retried when it ends with one of `onExitCodes`, when it\'s preempted, and after an infrastructure error such as a lost node. 0 means that the task isn\'t retried, and fails on its first failure or preemption.
+     * @type {number}
+     * @memberof TaskRetry
+     */
+    'limit'?: number | null;
+    /**
+     * Ranges of exit codes that retry the task.
+     * @type {Array<TaskExitCodeRange>}
+     * @memberof TaskRetry
+     */
+    'onExitCodes'?: Array<TaskExitCodeRange> | null;
 }
 /**
  * 
@@ -19992,6 +20562,12 @@ export interface Training {
      */
     'actualPhase'?: Phase;
     /**
+     * Advisory messages returned when submitting the workload.
+     * @type {Array<SubmissionWarning>}
+     * @memberof Training
+     */
+    'warnings'?: Array<SubmissionWarning>;
+    /**
      * 
      * @type {TrainingSpecSpec}
      * @memberof Training
@@ -20067,6 +20643,12 @@ export interface TrainingSpec {
  */
 export interface TrainingSpecSpec {
     /**
+     * 
+     * @type {AcceleratorSelection}
+     * @memberof TrainingSpecSpec
+     */
+    'accelerator'?: AcceleratorSelection | null;
+    /**
      * Set of annotations to populate into the container running the workload.
      * @type {Array<Annotation>}
      * @memberof TrainingSpecSpec
@@ -20132,6 +20714,12 @@ export interface TrainingSpecSpec {
      * @memberof TrainingSpecSpec
      */
     'exposedUrls'?: Array<ExposedUrl> | null;
+    /**
+     * Exact device model label value required on the workload\'s nodes. Only the lowercase value any clears the model restriction.
+     * @type {string}
+     * @memberof TrainingSpecSpec
+     */
+    'gpuType'?: string | null;
     /**
      * Docker image name. For more information, see [Images](https://kubernetes.io/docs/concepts/containers/images). The image name is mandatory for creating a workload.
      * @type {string}
@@ -20279,6 +20867,12 @@ export interface TrainingSpecSpec {
  */
 export interface TrainingSpecSpecAllOf {
     /**
+     * 
+     * @type {AcceleratorSelection}
+     * @memberof TrainingSpecSpecAllOf
+     */
+    'accelerator'?: AcceleratorSelection | null;
+    /**
      * Set of annotations to populate into the container running the workload.
      * @type {Array<Annotation>}
      * @memberof TrainingSpecSpecAllOf
@@ -20344,6 +20938,12 @@ export interface TrainingSpecSpecAllOf {
      * @memberof TrainingSpecSpecAllOf
      */
     'exposedUrls'?: Array<ExposedUrl> | null;
+    /**
+     * Exact device model label value required on the workload\'s nodes. Only the lowercase value any clears the model restriction.
+     * @type {string}
+     * @memberof TrainingSpecSpecAllOf
+     */
+    'gpuType'?: string | null;
     /**
      * Docker image name. For more information, see [Images](https://kubernetes.io/docs/concepts/containers/images). The image name is mandatory for creating a workload.
      * @type {string}
@@ -20616,6 +21216,12 @@ export interface TrainingTemplatePatchRequest {
  */
 export interface TrainingTemplateSpec {
     /**
+     * 
+     * @type {AcceleratorSelection}
+     * @memberof TrainingTemplateSpec
+     */
+    'accelerator'?: AcceleratorSelection | null;
+    /**
      * Set of annotations to populate into the container running the workload.
      * @type {Array<Annotation>}
      * @memberof TrainingTemplateSpec
@@ -20681,6 +21287,12 @@ export interface TrainingTemplateSpec {
      * @memberof TrainingTemplateSpec
      */
     'exposedUrls'?: Array<ExposedUrl> | null;
+    /**
+     * Exact device model label value required on the workload\'s nodes. Only the lowercase value any clears the model restriction.
+     * @type {string}
+     * @memberof TrainingTemplateSpec
+     */
+    'gpuType'?: string | null;
     /**
      * Docker image name. For more information, see [Images](https://kubernetes.io/docs/concepts/containers/images). The image name is mandatory for creating a workload.
      * @type {string}
@@ -20822,6 +21434,12 @@ export interface TrainingTemplateSpec {
  */
 export interface TrainingTemplateSpecAllOf {
     /**
+     * 
+     * @type {AcceleratorSelection}
+     * @memberof TrainingTemplateSpecAllOf
+     */
+    'accelerator'?: AcceleratorSelection | null;
+    /**
      * Set of annotations to populate into the container running the workload.
      * @type {Array<Annotation>}
      * @memberof TrainingTemplateSpecAllOf
@@ -20887,6 +21505,12 @@ export interface TrainingTemplateSpecAllOf {
      * @memberof TrainingTemplateSpecAllOf
      */
     'exposedUrls'?: Array<ExposedUrl> | null;
+    /**
+     * Exact device model label value required on the workload\'s nodes. Only the lowercase value any clears the model restriction.
+     * @type {string}
+     * @memberof TrainingTemplateSpecAllOf
+     */
+    'gpuType'?: string | null;
     /**
      * Docker image name. For more information, see [Images](https://kubernetes.io/docs/concepts/containers/images). The image name is mandatory for creating a workload.
      * @type {string}
@@ -21322,6 +21946,12 @@ export interface UnifiedPolicyInfoPerReplicaTypeDefaults {
     'replicas'?: number | null;
     /**
      * 
+     * @type {AcceleratorSelection}
+     * @memberof UnifiedPolicyInfoPerReplicaTypeDefaults
+     */
+    'accelerator'?: AcceleratorSelection | null;
+    /**
+     * 
      * @type {AnnotationsDefaults}
      * @memberof UnifiedPolicyInfoPerReplicaTypeDefaults
      */
@@ -21392,6 +22022,12 @@ export interface UnifiedPolicyInfoPerReplicaTypeDefaults {
      * @memberof UnifiedPolicyInfoPerReplicaTypeDefaults
      */
     'exposedUrls'?: ExposedUrlsDefaults | null;
+    /**
+     * Exact device model label value required on the workload\'s nodes. Only the lowercase value any clears the model restriction.
+     * @type {string}
+     * @memberof UnifiedPolicyInfoPerReplicaTypeDefaults
+     */
+    'gpuType'?: string | null;
     /**
      * Docker image name. For more information, see [Images](https://kubernetes.io/docs/concepts/containers/images). The image name is mandatory for creating a workload.
      * @type {string}
@@ -21636,6 +22272,12 @@ export interface UnifiedPolicyInfoPerReplicaTypeRules {
     'replicas'?: IntegerRules | null;
     /**
      * 
+     * @type {ArbitraryRules}
+     * @memberof UnifiedPolicyInfoPerReplicaTypeRules
+     */
+    'accelerator'?: ArbitraryRules | null;
+    /**
+     * 
      * @type {InstancesRules}
      * @memberof UnifiedPolicyInfoPerReplicaTypeRules
      */
@@ -21706,6 +22348,12 @@ export interface UnifiedPolicyInfoPerReplicaTypeRules {
      * @memberof UnifiedPolicyInfoPerReplicaTypeRules
      */
     'exposedUrls'?: ExposedUrlsRules | null;
+    /**
+     * 
+     * @type {StringRules}
+     * @memberof UnifiedPolicyInfoPerReplicaTypeRules
+     */
+    'gpuType'?: StringRules | null;
     /**
      * 
      * @type {StringRules}
@@ -21902,6 +22550,12 @@ export interface UnifiedSpec {
  */
 export interface UnifiedSpecMaster {
     /**
+     * 
+     * @type {AcceleratorSelection}
+     * @memberof UnifiedSpecMaster
+     */
+    'accelerator'?: AcceleratorSelection | null;
+    /**
      * Set of annotations to populate into the container running the workload.
      * @type {Array<Annotation>}
      * @memberof UnifiedSpecMaster
@@ -21963,6 +22617,12 @@ export interface UnifiedSpecMaster {
      * @memberof UnifiedSpecMaster
      */
     'exposedUrls'?: Array<ExposedUrl> | null;
+    /**
+     * Exact device model label value required on the workload\'s nodes. Only the lowercase value any clears the model restriction.
+     * @type {string}
+     * @memberof UnifiedSpecMaster
+     */
+    'gpuType'?: string | null;
     /**
      * Docker image name. For more information, see [Images](https://kubernetes.io/docs/concepts/containers/images). The image name is mandatory for creating a workload.
      * @type {string}
@@ -22190,6 +22850,12 @@ export interface UnifiedSpecWorker {
      */
     'servingConfiguration'?: ServingConfiguration | null;
     /**
+     * 
+     * @type {AcceleratorSelection}
+     * @memberof UnifiedSpecWorker
+     */
+    'accelerator'?: AcceleratorSelection | null;
+    /**
      * Set of annotations to populate into the container running the workload.
      * @type {Array<Annotation>}
      * @memberof UnifiedSpecWorker
@@ -22261,6 +22927,12 @@ export interface UnifiedSpecWorker {
      * @memberof UnifiedSpecWorker
      */
     'exposedUrls'?: Array<ExposedUrl> | null;
+    /**
+     * Exact device model label value required on the workload\'s nodes. Only the lowercase value any clears the model restriction.
+     * @type {string}
+     * @memberof UnifiedSpecWorker
+     */
+    'gpuType'?: string | null;
     /**
      * Docker image name. For more information, see [Images](https://kubernetes.io/docs/concepts/containers/images). The image name is mandatory for creating a workload.
      * @type {string}
@@ -22582,6 +23254,818 @@ export interface UpdateWorkloadsSettingByKeyRequest {
      * @memberof UpdateWorkloadsSettingByKeyRequest
      */
     'enabled'?: boolean | null;
+}
+/**
+ * 
+ * @export
+ * @interface Workflow
+ */
+export interface Workflow {
+    /**
+     * The name of the workload.
+     * @type {string}
+     * @memberof Workflow
+     */
+    'name': string;
+    /**
+     * The name as was requested for the workload. If useGivenNameAsPrefix, in the creation request, is false, name and requestedName should be identical. Otherwise, name should be composed of requestedName followed by a suffix of random characters.
+     * @type {string}
+     * @memberof Workflow
+     */
+    'requestedName': string;
+    /**
+     * A unique ID of the workload.
+     * @type {string}
+     * @memberof Workflow
+     */
+    'workloadId': string;
+    /**
+     * The id of the project.
+     * @type {string}
+     * @memberof Workflow
+     */
+    'projectId': string;
+    /**
+     * The id of the department.
+     * @type {string}
+     * @memberof Workflow
+     */
+    'departmentId'?: string;
+    /**
+     * The id of the cluster.
+     * @type {string}
+     * @memberof Workflow
+     */
+    'clusterId': string;
+    /**
+     * The user who created the workload
+     * @type {string}
+     * @memberof Workflow
+     */
+    'createdBy': string;
+    /**
+     * The creation time of the workload.
+     * @type {string}
+     * @memberof Workflow
+     */
+    'createdAt': string;
+    /**
+     * The deletion time of the workload.
+     * @type {string}
+     * @memberof Workflow
+     */
+    'deletedAt'?: string | null;
+    /**
+     * 
+     * @type {WorkloadDesiredPhase}
+     * @memberof Workflow
+     */
+    'desiredPhase': WorkloadDesiredPhase;
+    /**
+     * 
+     * @type {Phase}
+     * @memberof Workflow
+     */
+    'actualPhase'?: Phase;
+    /**
+     * Advisory messages returned when submitting the workload.
+     * @type {Array<SubmissionWarning>}
+     * @memberof Workflow
+     */
+    'warnings'?: Array<SubmissionWarning>;
+    /**
+     * 
+     * @type {WorkflowSpecSpec}
+     * @memberof Workflow
+     */
+    'spec'?: WorkflowSpecSpec;
+}
+/**
+ * 
+ * @export
+ * @interface WorkflowComputeProfile
+ */
+export interface WorkflowComputeProfile {
+    /**
+     * Limitations on the number of CPUs consumed by the workload (0.5, 1, .etc). The system guarantees that this workload will not be able to consume more than this amount of CPUs.
+     * @type {number}
+     * @memberof WorkflowComputeProfile
+     */
+    'cpuCoreLimit'?: number | null;
+    /**
+     * CPU units to allocate for the created workload (0.5, 1, .etc). The workload will receive at least this amount of CPU. Note that the workload will not be scheduled unless the system can guarantee this amount of CPUs to the workload.
+     * @type {number}
+     * @memberof WorkflowComputeProfile
+     */
+    'cpuCoreRequest'?: number | null;
+    /**
+     * Limitations on the CPU memory to allocate for this workload (1G, 20M, .etc). The system guarantees that this workload will not be able to consume more than this amount of memory. The workload will receive an error when trying to allocate more memory than this limit.
+     * @type {string}
+     * @memberof WorkflowComputeProfile
+     */
+    'cpuMemoryLimit'?: string | null;
+    /**
+     * The amount of CPU memory to allocate for this workload (1G, 20M, .etc). The workload will receive at least this amount of memory. Note that the workload will not be scheduled unless the system can guarantee this amount of memory to the workload
+     * @type {string}
+     * @memberof WorkflowComputeProfile
+     */
+    'cpuMemoryRequest'?: string | null;
+    /**
+     * The amount of local disk space (ephemeral storage) to allocate for the task (1G, 20M, etc.), including the space of its S3 inputs and outputs. The task will not be scheduled unless a node can guarantee this amount of disk space.
+     * @type {string}
+     * @memberof WorkflowComputeProfile
+     */
+    'ephemeralStorageRequest'?: string | null;
+    /**
+     * Extended resources and their quantity.
+     * @type {Array<ExtendedResource>}
+     * @memberof WorkflowComputeProfile
+     */
+    'extendedResources'?: Array<ExtendedResource> | null;
+    /**
+     * 
+     * @type {GpuComputeMode}
+     * @memberof WorkflowComputeProfile
+     */
+    'gpuComputeMode'?: GpuComputeMode | null;
+    /**
+     * Requested number of GPU devices. Currently if more than one device is requested, it is not possible to provide values for gpuMemory or gpuPortion.
+     * @type {number}
+     * @memberof WorkflowComputeProfile
+     */
+    'gpuDevicesRequest'?: number | null;
+    /**
+     * Limitation on the memory consumed by the workload, per GPU device. The system guarantees The gpuMemoryLimit must be no less than gpuMemoryRequest.
+     * @type {string}
+     * @memberof WorkflowComputeProfile
+     */
+    'gpuMemoryLimit'?: string | null;
+    /**
+     * Maximum GPU memory fraction consumed per GPU device. Must be no less than gpuMemoryPortionRequest.
+     * @type {number}
+     * @memberof WorkflowComputeProfile
+     */
+    'gpuMemoryPortionLimit'?: number | null;
+    /**
+     * GPU memory fraction to allocate per GPU device, between 0 and 1. Required when gpuRequestType is portion.
+     * @type {number}
+     * @memberof WorkflowComputeProfile
+     */
+    'gpuMemoryPortionRequest'?: number | null;
+    /**
+     * Required if and only if gpuRequestType is memory. States the GPU memory to allocate for the created workload, per GPU device. Note that the workload will not be scheduled unless the system can guarantee this amount of GPU memory to the workload.
+     * @type {string}
+     * @memberof WorkflowComputeProfile
+     */
+    'gpuMemoryRequest'?: string | null;
+    /**
+     * 
+     * @type {GpuRequestType}
+     * @memberof WorkflowComputeProfile
+     */
+    'gpuRequestType'?: GpuRequestType | null;
+    /**
+     * A large /dev/shm device to mount into a container running the created workload. An shm is a shared file system mounted on RAM.
+     * @type {boolean}
+     * @memberof WorkflowComputeProfile
+     */
+    'largeShmRequest'?: boolean | null;
+    /**
+     * The name of the profile, which tasks use to reference it. It must be unique among the profiles of its kind. (mandatory)
+     * @type {string}
+     * @memberof WorkflowComputeProfile
+     */
+    'name'?: string | null;
+}
+/**
+ * 
+ * @export
+ * @interface WorkflowCreationRequest
+ */
+export interface WorkflowCreationRequest {
+    /**
+     * The name of the workload.
+     * @type {string}
+     * @memberof WorkflowCreationRequest
+     */
+    'name': string;
+    /**
+     * When true, the requested name will be treated as a prefix. The final name of the workload will be composed of the name followed by a random set of characters.
+     * @type {boolean}
+     * @memberof WorkflowCreationRequest
+     */
+    'useGivenNameAsPrefix'?: boolean;
+    /**
+     * The id of the project.
+     * @type {string}
+     * @memberof WorkflowCreationRequest
+     */
+    'projectId': string;
+    /**
+     * The id of the cluster.
+     * @type {string}
+     * @memberof WorkflowCreationRequest
+     */
+    'clusterId': string;
+    /**
+     * 
+     * @type {WorkflowSpecSpec}
+     * @memberof WorkflowCreationRequest
+     */
+    'spec'?: WorkflowSpecSpec;
+}
+/**
+ * 
+ * @export
+ * @interface WorkflowFields
+ */
+export interface WorkflowFields {
+    /**
+     * Specify the workload category assigned to the workload. Categories are used to classify and monitor different types of workloads within the NVIDIA Run:ai platform.
+     * @type {string}
+     * @memberof WorkflowFields
+     */
+    'category'?: string | null;
+    /**
+     * A prioritized list of node pools for the scheduler to run the workload on. The scheduler will always try to use the first node pool before moving to the next one if the first is not available.
+     * @type {Array<string>}
+     * @memberof WorkflowFields
+     */
+    'nodePools'?: Array<string> | null;
+    /**
+     * 
+     * @type {Preemptibility}
+     * @memberof WorkflowFields
+     */
+    'preemptibility'?: Preemptibility | null;
+    /**
+     * Specifies the priority class for the workload, which determines its scheduling behavior. Valid values are: very-low, low, medium-low, medium, medium-high, high, and very-high. Each workload type has a default priority. To view the default priority for each workload type, use the GET /workload-types endpoint. Once you change the priority from the default value defined for that workload type, the preemptibility field is not automatically updated. Make sure to set the desired preemptibility value.
+     * @type {string}
+     * @memberof WorkflowFields
+     */
+    'priorityClass'?: string | null;
+}
+/**
+ * 
+ * @export
+ * @interface WorkflowGroupFields
+ */
+export interface WorkflowGroupFields {
+    /**
+     * The names of the groups that must finish successfully before this group starts. If one of them fails, this group doesn\'t start.
+     * @type {Array<string>}
+     * @memberof WorkflowGroupFields
+     */
+    'dependsOn'?: Array<string> | null;
+    /**
+     * The name of the group\'s lead task. When the leader ends, the group ends with the leader\'s result, and the group\'s other tasks are stopped. Without a leader, the group ends when all its tasks have ended, and fails if any of them failed.
+     * @type {string}
+     * @memberof WorkflowGroupFields
+     */
+    'leader'?: string | null;
+    /**
+     * The name of the group. It must be unique in the workflow, and begin with a letter. (mandatory)
+     * @type {string}
+     * @memberof WorkflowGroupFields
+     */
+    'name'?: string | null;
+    /**
+     * A prioritized list of node pools for the scheduler to run the workload on. The scheduler will always try to use the first node pool before moving to the next one if the first is not available.
+     * @type {Array<string>}
+     * @memberof WorkflowGroupFields
+     */
+    'nodePools'?: Array<string> | null;
+    /**
+     * 
+     * @type {SynchronizedStart}
+     * @memberof WorkflowGroupFields
+     */
+    'synchronizedStart'?: SynchronizedStart | null;
+}
+/**
+ * 
+ * @export
+ * @interface WorkflowGroupsInner
+ */
+export interface WorkflowGroupsInner {
+    /**
+     * The names of the groups that must finish successfully before this group starts. If one of them fails, this group doesn\'t start.
+     * @type {Array<string>}
+     * @memberof WorkflowGroupsInner
+     */
+    'dependsOn'?: Array<string> | null;
+    /**
+     * The name of the group\'s lead task. When the leader ends, the group ends with the leader\'s result, and the group\'s other tasks are stopped. Without a leader, the group ends when all its tasks have ended, and fails if any of them failed.
+     * @type {string}
+     * @memberof WorkflowGroupsInner
+     */
+    'leader'?: string | null;
+    /**
+     * The name of the group. It must be unique in the workflow, and begin with a letter. (mandatory)
+     * @type {string}
+     * @memberof WorkflowGroupsInner
+     */
+    'name'?: string | null;
+    /**
+     * A prioritized list of node pools for the scheduler to run the workload on. The scheduler will always try to use the first node pool before moving to the next one if the first is not available.
+     * @type {Array<string>}
+     * @memberof WorkflowGroupsInner
+     */
+    'nodePools'?: Array<string> | null;
+    /**
+     * 
+     * @type {SynchronizedStart}
+     * @memberof WorkflowGroupsInner
+     */
+    'synchronizedStart'?: SynchronizedStart | null;
+    /**
+     * 
+     * @type {Array<WorkflowTask>}
+     * @memberof WorkflowGroupsInner
+     */
+    'tasks'?: Array<WorkflowTask>;
+}
+/**
+ * 
+ * @export
+ * @interface WorkflowGroupsInnerAllOf
+ */
+export interface WorkflowGroupsInnerAllOf {
+    /**
+     * 
+     * @type {Array<WorkflowTask>}
+     * @memberof WorkflowGroupsInnerAllOf
+     */
+    'tasks'?: Array<WorkflowTask>;
+}
+/**
+ * 
+ * @export
+ * @interface WorkflowPlacementProfile
+ */
+export interface WorkflowPlacementProfile {
+    /**
+     * The name of the profile, which tasks use to reference it. It must be unique among the profiles of its kind. (mandatory)
+     * @type {string}
+     * @memberof WorkflowPlacementProfile
+     */
+    'name'?: string | null;
+    /**
+     * 
+     * @type {NodeAffinityRequired}
+     * @memberof WorkflowPlacementProfile
+     */
+    'nodeAffinityRequired'?: NodeAffinityRequired | null;
+    /**
+     * Set of tolerations to apply to the workload.
+     * @type {Array<Toleration>}
+     * @memberof WorkflowPlacementProfile
+     */
+    'tolerations'?: Array<Toleration> | null;
+}
+/**
+ * 
+ * @export
+ * @interface WorkflowS3Common
+ */
+export interface WorkflowS3Common {
+    /**
+     * The name of the profile, which tasks use to reference it. It must be unique among the profiles of its kind. (mandatory)
+     * @type {string}
+     * @memberof WorkflowS3Common
+     */
+    'name'?: string | null;
+    /**
+     * The name of the bucket. (mandatory)
+     * @type {string}
+     * @memberof WorkflowS3Common
+     */
+    'bucket'?: string | null;
+    /**
+     * The url of the S3 service provider. The default is the URL of the Amazon AWS S3 service.
+     * @type {string}
+     * @memberof WorkflowS3Common
+     */
+    'url'?: string | null;
+}
+/**
+ * 
+ * @export
+ * @interface WorkflowS3Instance
+ */
+export interface WorkflowS3Instance {
+    /**
+     * The name of the profile, which tasks use to reference it. It must be unique among the profiles of its kind. (mandatory)
+     * @type {string}
+     * @memberof WorkflowS3Instance
+     */
+    'name'?: string | null;
+    /**
+     * The name of the bucket. (mandatory)
+     * @type {string}
+     * @memberof WorkflowS3Instance
+     */
+    'bucket'?: string | null;
+    /**
+     * The url of the S3 service provider. The default is the URL of the Amazon AWS S3 service.
+     * @type {string}
+     * @memberof WorkflowS3Instance
+     */
+    'url'?: string | null;
+    /**
+     * Name of the secret containing credentials of the S3 bucket. Used for private S3 buckets.
+     * @type {string}
+     * @memberof WorkflowS3Instance
+     */
+    'accessKeySecret'?: string | null;
+    /**
+     * The key to use for loading the access key id from the secret. The default is `AccessKeyId`. For more information, see [Credentials access keys](https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_access-keys.html).
+     * @type {string}
+     * @memberof WorkflowS3Instance
+     */
+    'secretKeyOfAccessKeyId'?: string | null;
+    /**
+     * The key to use for loading the secret key from the secret. The default is `SecretKey`. For more information, see [Credentials access keys](https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_access-keys.html).
+     * @type {string}
+     * @memberof WorkflowS3Instance
+     */
+    'secretKeyOfSecretKey'?: string | null;
+    /**
+     * An AWS session token. It should be provided (in addition to the access key ID and secret access key) to authenticate to a bucket that is configured to use AWS Security Token Service (STS).
+     * @type {string}
+     * @memberof WorkflowS3Instance
+     */
+    'awsSessionToken'?: string | null;
+    /**
+     * Use \'true\' in case the item is defined in defaults of the policy, and you wish to exclude it from the workload.
+     * @type {boolean}
+     * @memberof WorkflowS3Instance
+     */
+    'exclude'?: boolean | null;
+}
+/**
+ * A storage of the workflow that the task uses.
+ * @export
+ * @interface WorkflowS3StorageRef
+ */
+export interface WorkflowS3StorageRef {
+    /**
+     * The name of the profile, which tasks use to reference it. It must be unique among the profiles of its kind. (mandatory)
+     * @type {string}
+     * @memberof WorkflowS3StorageRef
+     */
+    'name'?: string | null;
+    /**
+     * 
+     * @type {WorkflowStorageType}
+     * @memberof WorkflowS3StorageRef
+     */
+    'type'?: WorkflowStorageType | null;
+    /**
+     * The outputs of other tasks that the task reads.
+     * @type {Array<WorkflowStorageRefInput>}
+     * @memberof WorkflowS3StorageRef
+     */
+    'inputs'?: Array<WorkflowStorageRefInput> | null;
+    /**
+     * 
+     * @type {WorkflowS3StorageRefOutput}
+     * @memberof WorkflowS3StorageRef
+     */
+    'output'?: WorkflowS3StorageRefOutput | null;
+}
+/**
+ * The folder in which the task writes its output. Its files are kept in the storage, in a folder of the task\'s own.
+ * @export
+ * @interface WorkflowS3StorageRefOutput
+ */
+export interface WorkflowS3StorageRefOutput {
+    /**
+     * The path of the folder in the task\'s container. (mandatory)
+     * @type {string}
+     * @memberof WorkflowS3StorageRefOutput
+     */
+    'mountPath'?: string | null;
+}
+/**
+ * The specifications of the workflow to be created.
+ * @export
+ * @interface WorkflowSpec
+ */
+export interface WorkflowSpec {
+    /**
+     * 
+     * @type {WorkflowSpecSpec}
+     * @memberof WorkflowSpec
+     */
+    'spec'?: WorkflowSpecSpec;
+}
+/**
+ * The specifications of the workflow.
+ * @export
+ * @interface WorkflowSpecSpec
+ */
+export interface WorkflowSpecSpec {
+    /**
+     * Specify the workload category assigned to the workload. Categories are used to classify and monitor different types of workloads within the NVIDIA Run:ai platform.
+     * @type {string}
+     * @memberof WorkflowSpecSpec
+     */
+    'category'?: string | null;
+    /**
+     * A prioritized list of node pools for the scheduler to run the workload on. The scheduler will always try to use the first node pool before moving to the next one if the first is not available.
+     * @type {Array<string>}
+     * @memberof WorkflowSpecSpec
+     */
+    'nodePools'?: Array<string> | null;
+    /**
+     * 
+     * @type {Preemptibility}
+     * @memberof WorkflowSpecSpec
+     */
+    'preemptibility'?: Preemptibility | null;
+    /**
+     * Specifies the priority class for the workload, which determines its scheduling behavior. Valid values are: very-low, low, medium-low, medium, medium-high, high, and very-high. Each workload type has a default priority. To view the default priority for each workload type, use the GET /workload-types endpoint. Once you change the priority from the default value defined for that workload type, the preemptibility field is not automatically updated. Make sure to set the desired preemptibility value.
+     * @type {string}
+     * @memberof WorkflowSpecSpec
+     */
+    'priorityClass'?: string | null;
+    /**
+     * Definitions of the workflow groups.
+     * @type {Array<WorkflowGroupsInner>}
+     * @memberof WorkflowSpecSpec
+     */
+    'groups'?: Array<WorkflowGroupsInner>;
+    /**
+     * Defines the workflow compute profiles.
+     * @type {Array<WorkflowComputeProfile>}
+     * @memberof WorkflowSpecSpec
+     */
+    'compute'?: Array<WorkflowComputeProfile>;
+    /**
+     * Defines the workflow placement profiles.
+     * @type {Array<WorkflowPlacementProfile>}
+     * @memberof WorkflowSpecSpec
+     */
+    'placement'?: Array<WorkflowPlacementProfile>;
+    /**
+     * 
+     * @type {WorkflowStorageProfile}
+     * @memberof WorkflowSpecSpec
+     */
+    'storage'?: WorkflowStorageProfile | null;
+}
+/**
+ * 
+ * @export
+ * @interface WorkflowSpecSpecAllOf
+ */
+export interface WorkflowSpecSpecAllOf {
+    /**
+     * Definitions of the workflow groups.
+     * @type {Array<WorkflowGroupsInner>}
+     * @memberof WorkflowSpecSpecAllOf
+     */
+    'groups'?: Array<WorkflowGroupsInner>;
+    /**
+     * Defines the workflow compute profiles.
+     * @type {Array<WorkflowComputeProfile>}
+     * @memberof WorkflowSpecSpecAllOf
+     */
+    'compute'?: Array<WorkflowComputeProfile>;
+    /**
+     * Defines the workflow placement profiles.
+     * @type {Array<WorkflowPlacementProfile>}
+     * @memberof WorkflowSpecSpecAllOf
+     */
+    'placement'?: Array<WorkflowPlacementProfile>;
+    /**
+     * 
+     * @type {WorkflowStorageProfile}
+     * @memberof WorkflowSpecSpecAllOf
+     */
+    'storage'?: WorkflowStorageProfile | null;
+}
+/**
+ * 
+ * @export
+ * @interface WorkflowStorageProfile
+ */
+export interface WorkflowStorageProfile {
+    /**
+     * Set of S3 buckets that the tasks of the workflow can use.
+     * @type {Array<WorkflowS3Instance>}
+     * @memberof WorkflowStorageProfile
+     */
+    's3'?: Array<WorkflowS3Instance> | null;
+}
+/**
+ * The outputs of another task that the task reads.
+ * @export
+ * @interface WorkflowStorageRefInput
+ */
+export interface WorkflowStorageRefInput {
+    /**
+     * The name of the group. It must be unique in the workflow, and begin with a letter. (mandatory)
+     * @type {string}
+     * @memberof WorkflowStorageRefInput
+     */
+    'group'?: string | null;
+    /**
+     * The name of the task. It must be unique in its group, and begin with a letter. It can be omitted in a group with a single task, which then takes the group\'s name.
+     * @type {string}
+     * @memberof WorkflowStorageRefInput
+     */
+    'task'?: string | null;
+    /**
+     * The path of the folder in the task\'s container. (mandatory)
+     * @type {string}
+     * @memberof WorkflowStorageRefInput
+     */
+    'mountPath'?: string | null;
+}
+/**
+ * The type of the storage. (mandatory)
+ * @export
+ * @enum {string}
+ */
+
+export const WorkflowStorageType = {
+    S3: 's3'
+} as const;
+
+export type WorkflowStorageType = typeof WorkflowStorageType[keyof typeof WorkflowStorageType];
+
+
+/**
+ * 
+ * @export
+ * @interface WorkflowTask
+ */
+export interface WorkflowTask {
+    /**
+     * Set of annotations to populate into the container running the workload.
+     * @type {Array<Annotation>}
+     * @memberof WorkflowTask
+     */
+    'annotations'?: Array<Annotation> | null;
+    /**
+     * Arguments to the command that the container running the workload executes.
+     * @type {string}
+     * @memberof WorkflowTask
+     */
+    'args'?: string | null;
+    /**
+     * A command to the server as the entry point of the container running the workload.
+     * @type {string}
+     * @memberof WorkflowTask
+     */
+    'command'?: string | null;
+    /**
+     * The name of the profile, which tasks use to reference it. It must be unique among the profiles of its kind. (mandatory)
+     * @type {string}
+     * @memberof WorkflowTask
+     */
+    'computeRef'?: string | null;
+    /**
+     * When set to `true`, creates a home directory for the container.
+     * @type {boolean}
+     * @memberof WorkflowTask
+     */
+    'createHomeDir'?: boolean | null;
+    /**
+     * Set of environment variables to populate into the container running the workload.
+     * @type {Array<EnvironmentVariable>}
+     * @memberof WorkflowTask
+     */
+    'environmentVariables'?: Array<EnvironmentVariable> | null;
+    /**
+     * Docker image name. For more information, see [Images](https://kubernetes.io/docs/concepts/containers/images). The image name is mandatory for creating a workload.
+     * @type {string}
+     * @memberof WorkflowTask
+     */
+    'image'?: string | null;
+    /**
+     * 
+     * @type {ImagePullPolicy}
+     * @memberof WorkflowTask
+     */
+    'imagePullPolicy'?: ImagePullPolicy | null;
+    /**
+     * A list of references to Kubernetes secrets in the same namespace used for pulling container images.
+     * @type {Array<ImagePullSecret>}
+     * @memberof WorkflowTask
+     */
+    'imagePullSecrets'?: Array<ImagePullSecret> | null;
+    /**
+     * Set of labels to populate into the container running the workload.
+     * @type {Array<Label>}
+     * @memberof WorkflowTask
+     */
+    'labels'?: Array<Label> | null;
+    /**
+     * The name of the task. It must be unique in its group, and begin with a letter. It can be omitted in a group with a single task, which then takes the group\'s name.
+     * @type {string}
+     * @memberof WorkflowTask
+     */
+    'name'?: string | null;
+    /**
+     * The name of the profile, which tasks use to reference it. It must be unique among the profiles of its kind. (mandatory)
+     * @type {string}
+     * @memberof WorkflowTask
+     */
+    'placementRef'?: string | null;
+    /**
+     * 
+     * @type {Probes}
+     * @memberof WorkflowTask
+     */
+    'probes'?: Probes | null;
+    /**
+     * 
+     * @type {TaskRetry}
+     * @memberof WorkflowTask
+     */
+    'retry'?: TaskRetry | null;
+    /**
+     * 
+     * @type {WorkspaceSpecSpecAllOfSecurity}
+     * @memberof WorkflowTask
+     */
+    'security'?: WorkspaceSpecSpecAllOfSecurity | null;
+    /**
+     * Whether this container should allocate a buffer for stdin in the container runtime. If this is not set, reads from stdin in the container will always result in EOF
+     * @type {boolean}
+     * @memberof WorkflowTask
+     */
+    'stdin'?: boolean | null;
+    /**
+     * 
+     * @type {WorkflowTaskStorage}
+     * @memberof WorkflowTask
+     */
+    'storage'?: WorkflowTaskStorage | null;
+    /**
+     * The storages of the workflow, in the workflow\'s `storage`, that the task uses.
+     * @type {Array<WorkflowS3StorageRef>}
+     * @memberof WorkflowTask
+     */
+    'storageRef'?: Array<WorkflowS3StorageRef> | null;
+    /**
+     * Ranges of exit codes that end the task as succeeded, in addition to 0. A non-zero exit code that isn\'t in this list or in `retry.onExitCodes` fails the task.
+     * @type {Array<TaskExitCodeRange>}
+     * @memberof WorkflowTask
+     */
+    'successExitCodes'?: Array<TaskExitCodeRange> | null;
+    /**
+     * Duration in seconds the pod needs to terminate gracefully upon probe failure. The grace period is the duration in seconds after the processes running in the pod are sent a termination signal and the time when the processes are forcibly halted with a kill signal. Set this value longer than the expected cleanup time for your process. Value must be non-negative integer. The value zero indicates stop immediately via the kill signal (no opportunity to shut down).
+     * @type {number}
+     * @memberof WorkflowTask
+     */
+    'terminationGracePeriodSeconds'?: number | null;
+    /**
+     * Whether this container should allocate a TTY for itself, also requires \'stdin\' to be true.
+     * @type {boolean}
+     * @memberof WorkflowTask
+     */
+    'tty'?: boolean | null;
+    /**
+     * Container\'s working directory. If not specified, the container runtime default will be used. This may be configured in the container image.
+     * @type {string}
+     * @memberof WorkflowTask
+     */
+    'workingDir'?: string | null;
+}
+/**
+ * 
+ * @export
+ * @interface WorkflowTaskStorage
+ */
+export interface WorkflowTaskStorage {
+    /**
+     * Set of config map volumes to use in the workload
+     * @type {Array<ConfigMapInstance>}
+     * @memberof WorkflowTaskStorage
+     */
+    'configMapVolume'?: Array<ConfigMapInstance> | null;
+    /**
+     * A list of emptyDir volumes to mount in the workload.
+     * @type {Array<EmptyDirInstance>}
+     * @memberof WorkflowTaskStorage
+     */
+    'emptyDirVolume'?: Array<EmptyDirInstance> | null;
+    /**
+     * Set of host paths to use in the workload.
+     * @type {Array<HostPathInstance>}
+     * @memberof WorkflowTaskStorage
+     */
+    'hostPath'?: Array<HostPathInstance> | null;
+    /**
+     * Set of secret volumes to use in the workload
+     * @type {Array<SecretInstance>}
+     * @memberof WorkflowTaskStorage
+     */
+    'secretVolume'?: Array<SecretInstance> | null;
 }
 /**
  * 
@@ -24110,9 +25594,15 @@ export interface WorkloadMeta {
      * @memberof WorkloadMeta
      */
     'actualPhase'?: Phase;
+    /**
+     * Advisory messages returned when submitting the workload.
+     * @type {Array<SubmissionWarning>}
+     * @memberof WorkloadMeta
+     */
+    'warnings'?: Array<SubmissionWarning>;
 }
 /**
- * Specify which metric data to request.
+ * Specify which metric data to request.  The vLLM token usage metrics require cluster version 3.1 or later. Each returns one result for the requested `start` to `end` period, so `numberOfSamples` does not apply. The period must be at least one second.  - `VLLM_PROMPT_TOKENS_TOTAL` - Input tokens processed in the period, including cached input tokens. - `VLLM_GENERATION_TOKENS_TOTAL` - Output tokens generated in the period. - `VLLM_CACHED_PROMPT_TOKENS_TOTAL` - Input tokens served from the prefix cache in the period, already included in `VLLM_PROMPT_TOKENS_TOTAL`. Requires vLLM 0.16.0 or later. - `VLLM_FINISHED_ENGINE_REQUEST_COUNT` - Engine requests that finished in the period. - `VLLM_PROMPT_TOKENS_PER_REQUEST_AVG`, `VLLM_GENERATION_TOKENS_PER_REQUEST_AVG` - Average input or output tokens per finished engine request in the period. - `VLLM_PROMPT_TOKENS_PER_REQUEST_PERCENTILES`, `VLLM_GENERATION_TOKENS_PER_REQUEST_PERCENTILES` - Approximate p50, p95 and p99 input or output tokens per finished engine request in the period.  All values are in tokens, except the request count. 
  * @export
  * @enum {string}
  */
@@ -24155,6 +25645,14 @@ export const WorkloadMetricType = {
     VllmRequestPrefillTimeSecondsPercentiles: 'VLLM_REQUEST_PREFILL_TIME_SECONDS_PERCENTILES',
     VllmRequestDecodeTimeSecondsPercentiles: 'VLLM_REQUEST_DECODE_TIME_SECONDS_PERCENTILES',
     VllmInterTokenLatencySecondsPercentiles: 'VLLM_INTER_TOKEN_LATENCY_SECONDS_PERCENTILES',
+    VllmPromptTokensTotal: 'VLLM_PROMPT_TOKENS_TOTAL',
+    VllmGenerationTokensTotal: 'VLLM_GENERATION_TOKENS_TOTAL',
+    VllmCachedPromptTokensTotal: 'VLLM_CACHED_PROMPT_TOKENS_TOTAL',
+    VllmFinishedEngineRequestCount: 'VLLM_FINISHED_ENGINE_REQUEST_COUNT',
+    VllmPromptTokensPerRequestAvg: 'VLLM_PROMPT_TOKENS_PER_REQUEST_AVG',
+    VllmGenerationTokensPerRequestAvg: 'VLLM_GENERATION_TOKENS_PER_REQUEST_AVG',
+    VllmPromptTokensPerRequestPercentiles: 'VLLM_PROMPT_TOKENS_PER_REQUEST_PERCENTILES',
+    VllmGenerationTokensPerRequestPercentiles: 'VLLM_GENERATION_TOKENS_PER_REQUEST_PERCENTILES',
     NvlinkBandwidthTotal: 'NVLINK_BANDWIDTH_TOTAL'
 } as const;
 
@@ -25922,6 +27420,12 @@ export interface Workspace {
      */
     'actualPhase'?: Phase;
     /**
+     * Advisory messages returned when submitting the workload.
+     * @type {Array<SubmissionWarning>}
+     * @memberof Workspace
+     */
+    'warnings'?: Array<SubmissionWarning>;
+    /**
      * 
      * @type {WorkspaceSpecSpec}
      * @memberof Workspace
@@ -25997,6 +27501,12 @@ export interface WorkspaceSpec {
  */
 export interface WorkspaceSpecSpec {
     /**
+     * 
+     * @type {AcceleratorSelection}
+     * @memberof WorkspaceSpecSpec
+     */
+    'accelerator'?: AcceleratorSelection | null;
+    /**
      * Set of annotations to populate into the container running the workload.
      * @type {Array<Annotation>}
      * @memberof WorkspaceSpecSpec
@@ -26056,6 +27566,12 @@ export interface WorkspaceSpecSpec {
      * @memberof WorkspaceSpecSpec
      */
     'exposedUrls'?: Array<ExposedUrl> | null;
+    /**
+     * Exact device model label value required on the workload\'s nodes. Only the lowercase value any clears the model restriction.
+     * @type {string}
+     * @memberof WorkspaceSpecSpec
+     */
+    'gpuType'?: string | null;
     /**
      * Docker image name. For more information, see [Images](https://kubernetes.io/docs/concepts/containers/images). The image name is mandatory for creating a workload.
      * @type {string}
@@ -26197,6 +27713,12 @@ export interface WorkspaceSpecSpec {
  */
 export interface WorkspaceSpecSpecAllOf {
     /**
+     * 
+     * @type {AcceleratorSelection}
+     * @memberof WorkspaceSpecSpecAllOf
+     */
+    'accelerator'?: AcceleratorSelection | null;
+    /**
      * Set of annotations to populate into the container running the workload.
      * @type {Array<Annotation>}
      * @memberof WorkspaceSpecSpecAllOf
@@ -26256,6 +27778,12 @@ export interface WorkspaceSpecSpecAllOf {
      * @memberof WorkspaceSpecSpecAllOf
      */
     'exposedUrls'?: Array<ExposedUrl> | null;
+    /**
+     * Exact device model label value required on the workload\'s nodes. Only the lowercase value any clears the model restriction.
+     * @type {string}
+     * @memberof WorkspaceSpecSpecAllOf
+     */
+    'gpuType'?: string | null;
     /**
      * Docker image name. For more information, see [Images](https://kubernetes.io/docs/concepts/containers/images). The image name is mandatory for creating a workload.
      * @type {string}
@@ -26761,6 +28289,12 @@ export interface WorkspaceTemplatePatchRequest {
  */
 export interface WorkspaceTemplateSpec {
     /**
+     * 
+     * @type {AcceleratorSelection}
+     * @memberof WorkspaceTemplateSpec
+     */
+    'accelerator'?: AcceleratorSelection | null;
+    /**
      * Set of annotations to populate into the container running the workload.
      * @type {Array<Annotation>}
      * @memberof WorkspaceTemplateSpec
@@ -26820,6 +28354,12 @@ export interface WorkspaceTemplateSpec {
      * @memberof WorkspaceTemplateSpec
      */
     'exposedUrls'?: Array<ExposedUrl> | null;
+    /**
+     * Exact device model label value required on the workload\'s nodes. Only the lowercase value any clears the model restriction.
+     * @type {string}
+     * @memberof WorkspaceTemplateSpec
+     */
+    'gpuType'?: string | null;
     /**
      * Docker image name. For more information, see [Images](https://kubernetes.io/docs/concepts/containers/images). The image name is mandatory for creating a workload.
      * @type {string}
@@ -26955,6 +28495,12 @@ export interface WorkspaceTemplateSpec {
  */
 export interface WorkspaceTemplateSpecAllOf {
     /**
+     * 
+     * @type {AcceleratorSelection}
+     * @memberof WorkspaceTemplateSpecAllOf
+     */
+    'accelerator'?: AcceleratorSelection | null;
+    /**
      * Set of annotations to populate into the container running the workload.
      * @type {Array<Annotation>}
      * @memberof WorkspaceTemplateSpecAllOf
@@ -27014,6 +28560,12 @@ export interface WorkspaceTemplateSpecAllOf {
      * @memberof WorkspaceTemplateSpecAllOf
      */
     'exposedUrls'?: Array<ExposedUrl> | null;
+    /**
+     * Exact device model label value required on the workload\'s nodes. Only the lowercase value any clears the model restriction.
+     * @type {string}
+     * @memberof WorkspaceTemplateSpecAllOf
+     */
+    'gpuType'?: string | null;
     /**
      * Docker image name. For more information, see [Images](https://kubernetes.io/docs/concepts/containers/images). The image name is mandatory for creating a workload.
      * @type {string}
@@ -33453,6 +35005,257 @@ export class UnifiedApi extends BaseAPI {
 
 
 /**
+ * WorkflowsApi - axios parameter creator
+ * @export
+ */
+export const WorkflowsApiAxiosParamCreator = function (configuration?: Configuration) {
+    return {
+        /**
+         * Create a workflow using container related fields.
+         * @summary Create a workflow.
+         * @param {WorkflowCreationRequest} [workflowCreationRequest] 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        createWorkflow: async (workflowCreationRequest?: WorkflowCreationRequest, options: AxiosRequestConfig = {}): Promise<RequestArgs> => {
+            const localVarPath = `/api/v1/workflows`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+
+    
+            localVarHeaderParameter['Content-Type'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+            localVarRequestOptions.data = serializeDataIfNeeded(workflowCreationRequest, localVarRequestOptions, configuration)
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * Delete a workflow using a workflow id.
+         * @summary Delete a workflow.
+         * @param {string} workloadId The  Universally Unique Identifier (UUID) of the workload.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        deleteWorkflow: async (workloadId: string, options: AxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'workloadId' is not null or undefined
+            assertParamExists('deleteWorkflow', 'workloadId', workloadId)
+            const localVarPath = `/api/v1/workflows/{workloadId}`
+                .replace(`{${"workloadId"}}`, encodeURIComponent(String(workloadId)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'DELETE', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+
+    
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * Retrieve workflow details using a workflow id.
+         * @summary Get workflow data.
+         * @param {string} workloadId The  Universally Unique Identifier (UUID) of the workload.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getWorkflow: async (workloadId: string, options: AxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'workloadId' is not null or undefined
+            assertParamExists('getWorkflow', 'workloadId', workloadId)
+            const localVarPath = `/api/v1/workflows/{workloadId}`
+                .replace(`{${"workloadId"}}`, encodeURIComponent(String(workloadId)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+
+    
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+    }
+};
+
+/**
+ * WorkflowsApi - functional programming interface
+ * @export
+ */
+export const WorkflowsApiFp = function(configuration?: Configuration) {
+    const localVarAxiosParamCreator = WorkflowsApiAxiosParamCreator(configuration)
+    return {
+        /**
+         * Create a workflow using container related fields.
+         * @summary Create a workflow.
+         * @param {WorkflowCreationRequest} [workflowCreationRequest] 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async createWorkflow(workflowCreationRequest?: WorkflowCreationRequest, options?: AxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<Workflow>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.createWorkflow(workflowCreationRequest, options);
+            return createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration);
+        },
+        /**
+         * Delete a workflow using a workflow id.
+         * @summary Delete a workflow.
+         * @param {string} workloadId The  Universally Unique Identifier (UUID) of the workload.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async deleteWorkflow(workloadId: string, options?: AxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<HttpResponse>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.deleteWorkflow(workloadId, options);
+            return createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration);
+        },
+        /**
+         * Retrieve workflow details using a workflow id.
+         * @summary Get workflow data.
+         * @param {string} workloadId The  Universally Unique Identifier (UUID) of the workload.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async getWorkflow(workloadId: string, options?: AxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<Workflow>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.getWorkflow(workloadId, options);
+            return createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration);
+        },
+    }
+};
+
+/**
+ * WorkflowsApi - factory interface
+ * @export
+ */
+export const WorkflowsApiFactory = function (configuration?: Configuration, basePath?: string, axios?: AxiosInstance) {
+    const localVarFp = WorkflowsApiFp(configuration)
+    return {
+        /**
+         * Create a workflow using container related fields.
+         * @summary Create a workflow.
+         * @param {WorkflowCreationRequest} [workflowCreationRequest] 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        createWorkflow(workflowCreationRequest?: WorkflowCreationRequest, options?: any): AxiosPromise<Workflow> {
+            return localVarFp.createWorkflow(workflowCreationRequest, options).then((request) => request(axios, basePath));
+        },
+        /**
+         * Delete a workflow using a workflow id.
+         * @summary Delete a workflow.
+         * @param {string} workloadId The  Universally Unique Identifier (UUID) of the workload.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        deleteWorkflow(workloadId: string, options?: any): AxiosPromise<HttpResponse> {
+            return localVarFp.deleteWorkflow(workloadId, options).then((request) => request(axios, basePath));
+        },
+        /**
+         * Retrieve workflow details using a workflow id.
+         * @summary Get workflow data.
+         * @param {string} workloadId The  Universally Unique Identifier (UUID) of the workload.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getWorkflow(workloadId: string, options?: any): AxiosPromise<Workflow> {
+            return localVarFp.getWorkflow(workloadId, options).then((request) => request(axios, basePath));
+        },
+    };
+};
+
+/**
+ * WorkflowsApi - object-oriented interface
+ * @export
+ * @class WorkflowsApi
+ * @extends {BaseAPI}
+ */
+export class WorkflowsApi extends BaseAPI {
+    /**
+     * Create a workflow using container related fields.
+     * @summary Create a workflow.
+     * @param {WorkflowCreationRequest} [workflowCreationRequest] 
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     * @memberof WorkflowsApi
+     */
+    public createWorkflow(workflowCreationRequest?: WorkflowCreationRequest, options?: AxiosRequestConfig) {
+        return WorkflowsApiFp(this.configuration).createWorkflow(workflowCreationRequest, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * Delete a workflow using a workflow id.
+     * @summary Delete a workflow.
+     * @param {string} workloadId The  Universally Unique Identifier (UUID) of the workload.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     * @memberof WorkflowsApi
+     */
+    public deleteWorkflow(workloadId: string, options?: AxiosRequestConfig) {
+        return WorkflowsApiFp(this.configuration).deleteWorkflow(workloadId, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * Retrieve workflow details using a workflow id.
+     * @summary Get workflow data.
+     * @param {string} workloadId The  Universally Unique Identifier (UUID) of the workload.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     * @memberof WorkflowsApi
+     */
+    public getWorkflow(workloadId: string, options?: AxiosRequestConfig) {
+        return WorkflowsApiFp(this.configuration).getWorkflow(workloadId, options).then((request) => request(this.axios, this.basePath));
+    }
+}
+
+
+/**
  * WorkloadActionsApi - axios parameter creator
  * @export
  */
@@ -38810,6 +40613,54 @@ export const WorkloadsApiAxiosParamCreator = function (configuration?: Configura
         },
         /**
          * 
+         * @summary Save the outgoing YAML configuration before its queue row is replaced.
+         * @param {string} workloadId The  Universally Unique Identifier (UUID) of the workload.
+         * @param {number} updateCount Queue count assigned to the outgoing configuration.
+         * @param {ManifestSnapshotRequest} manifestSnapshotRequest 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        internalSaveManifestSnapshot: async (workloadId: string, updateCount: number, manifestSnapshotRequest: ManifestSnapshotRequest, options: AxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'workloadId' is not null or undefined
+            assertParamExists('internalSaveManifestSnapshot', 'workloadId', workloadId)
+            // verify required parameter 'updateCount' is not null or undefined
+            assertParamExists('internalSaveManifestSnapshot', 'updateCount', updateCount)
+            // verify required parameter 'manifestSnapshotRequest' is not null or undefined
+            assertParamExists('internalSaveManifestSnapshot', 'manifestSnapshotRequest', manifestSnapshotRequest)
+            const localVarPath = `/internal/workloads/{workloadId}/manifest-snapshots/{updateCount}`
+                .replace(`{${"workloadId"}}`, encodeURIComponent(String(workloadId)))
+                .replace(`{${"updateCount"}}`, encodeURIComponent(String(updateCount)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'PUT', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+
+    
+            localVarHeaderParameter['Content-Type'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+            localVarRequestOptions.data = serializeDataIfNeeded(manifestSnapshotRequest, localVarRequestOptions, configuration)
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * 
          * @summary Sync workloads.
          * @param {Array<string>} [filterBy] Filter results by a parameter. Use the format field-name operator value. Operators are &#x60;&#x3D;&#x3D;&#x60; Equals, &#x60;!&#x3D;&#x60; Not equals, &#x60;&lt;&#x3D;&#x60; Less than or equal, &#x60;&gt;&#x3D;&#x60; Greater than or equal, &#x60;&#x3D;@&#x60; contains, &#x60;!@&#x60; Does not contain, &#x60;&#x3D;^&#x60; Starts with and &#x60;&#x3D;$&#x60; Ends with. Dates are in ISO 8601 timestamp format and available for operators &#x60;&#x3D;&#x3D;&#x60;, &#x60;!&#x3D;&#x60;, &#x60;&lt;&#x3D;&#x60; and &#x60;&gt;&#x3D;&#x60;.
          * @param {InternalWorkloadsSyncRequest} [internalWorkloadsSyncRequest] The workloads to sync.
@@ -39460,6 +41311,19 @@ export const WorkloadsApiFp = function(configuration?: Configuration) {
         },
         /**
          * 
+         * @summary Save the outgoing YAML configuration before its queue row is replaced.
+         * @param {string} workloadId The  Universally Unique Identifier (UUID) of the workload.
+         * @param {number} updateCount Queue count assigned to the outgoing configuration.
+         * @param {ManifestSnapshotRequest} manifestSnapshotRequest 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async internalSaveManifestSnapshot(workloadId: string, updateCount: number, manifestSnapshotRequest: ManifestSnapshotRequest, options?: AxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<void>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.internalSaveManifestSnapshot(workloadId, updateCount, manifestSnapshotRequest, options);
+            return createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration);
+        },
+        /**
+         * 
          * @summary Sync workloads.
          * @param {Array<string>} [filterBy] Filter results by a parameter. Use the format field-name operator value. Operators are &#x60;&#x3D;&#x3D;&#x60; Equals, &#x60;!&#x3D;&#x60; Not equals, &#x60;&lt;&#x3D;&#x60; Less than or equal, &#x60;&gt;&#x3D;&#x60; Greater than or equal, &#x60;&#x3D;@&#x60; contains, &#x60;!@&#x60; Does not contain, &#x60;&#x3D;^&#x60; Starts with and &#x60;&#x3D;$&#x60; Ends with. Dates are in ISO 8601 timestamp format and available for operators &#x60;&#x3D;&#x3D;&#x60;, &#x60;!&#x3D;&#x60;, &#x60;&lt;&#x3D;&#x60; and &#x60;&gt;&#x3D;&#x60;.
          * @param {InternalWorkloadsSyncRequest} [internalWorkloadsSyncRequest] The workloads to sync.
@@ -39808,6 +41672,18 @@ export const WorkloadsApiFactory = function (configuration?: Configuration, base
          */
         internalPatchWorkloadPhase(workloadId: string, workloadPatchFields: WorkloadPatchFields, options?: any): AxiosPromise<void> {
             return localVarFp.internalPatchWorkloadPhase(workloadId, workloadPatchFields, options).then((request) => request(axios, basePath));
+        },
+        /**
+         * 
+         * @summary Save the outgoing YAML configuration before its queue row is replaced.
+         * @param {string} workloadId The  Universally Unique Identifier (UUID) of the workload.
+         * @param {number} updateCount Queue count assigned to the outgoing configuration.
+         * @param {ManifestSnapshotRequest} manifestSnapshotRequest 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        internalSaveManifestSnapshot(workloadId: string, updateCount: number, manifestSnapshotRequest: ManifestSnapshotRequest, options?: any): AxiosPromise<void> {
+            return localVarFp.internalSaveManifestSnapshot(workloadId, updateCount, manifestSnapshotRequest, options).then((request) => request(axios, basePath));
         },
         /**
          * 
@@ -40187,6 +42063,20 @@ export class WorkloadsApi extends BaseAPI {
      */
     public internalPatchWorkloadPhase(workloadId: string, workloadPatchFields: WorkloadPatchFields, options?: AxiosRequestConfig) {
         return WorkloadsApiFp(this.configuration).internalPatchWorkloadPhase(workloadId, workloadPatchFields, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * 
+     * @summary Save the outgoing YAML configuration before its queue row is replaced.
+     * @param {string} workloadId The  Universally Unique Identifier (UUID) of the workload.
+     * @param {number} updateCount Queue count assigned to the outgoing configuration.
+     * @param {ManifestSnapshotRequest} manifestSnapshotRequest 
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     * @memberof WorkloadsApi
+     */
+    public internalSaveManifestSnapshot(workloadId: string, updateCount: number, manifestSnapshotRequest: ManifestSnapshotRequest, options?: AxiosRequestConfig) {
+        return WorkloadsApiFp(this.configuration).internalSaveManifestSnapshot(workloadId, updateCount, manifestSnapshotRequest, options).then((request) => request(this.axios, this.basePath));
     }
 
     /**

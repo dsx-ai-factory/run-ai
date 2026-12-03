@@ -24,10 +24,6 @@ import { usePermissionStore } from "@/stores/permissions.store";
 import { useAppStore } from "@/stores/app.store";
 import { NODE_POOL_ROUTE_NAMES } from "@/router/node-pool.routes/node-pool.routes.names";
 
-vi.mock("@/constants/node-pool.constants", async (importOriginal) => ({
-  ...(await importOriginal<Record<string, unknown>>()),
-  ENABLE_NODE_POOL_CREATE_FLOW: true,
-}));
 vi.mock("@/services/control-plane/cluster.service/cluster.service", () => ({
   clusterService: {
     getNodepoolMetrics: vi.fn().mockResolvedValue({ measurements: [] }),

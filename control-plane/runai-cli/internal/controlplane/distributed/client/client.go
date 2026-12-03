@@ -10,6 +10,7 @@ import (
 	"net/http"
 
 	"github.com/dsx-ai-factory/run-ai/control-plane/runai-cli/internal/api/config"
+	"github.com/dsx-ai-factory/run-ai/control-plane/runai-cli/internal/api/httputils"
 	nodes "github.com/dsx-ai-factory/run-ai/control-plane/runai-cli/internal/controlplane/node"
 	"github.com/dsx-ai-factory/run-ai/control-plane/runai-cli/internal/controlplane/workload/spec"
 	clierrors "github.com/dsx-ai-factory/run-ai/control-plane/runai-cli/internal/errors"
@@ -115,5 +116,6 @@ func handleSubmitResponse(distributed *openapi.DistributedWorkload, response *ht
 		defer response.Body.Close()
 	}
 
+	httputils.PrintSubmissionWarnings(distributed.Warnings)
 	return distributed.Name, nil
 }

@@ -256,6 +256,7 @@ Class | Method | HTTP request | Description
  - [NodePoolAssignedResourcesV1Response](docs/NodePoolAssignedResourcesV1Response.md)
  - [NodePoolAssignedResourcesV1ResponseNodePool](docs/NodePoolAssignedResourcesV1ResponseNodePool.md)
  - [NodePoolResourcesPatchRequest](docs/NodePoolResourcesPatchRequest.md)
+ - [NodePoolResourcesRankSum](docs/NodePoolResourcesRankSum.md)
  - [NodeType](docs/NodeType.md)
  - [NodeTypeCreateRequest](docs/NodeTypeCreateRequest.md)
  - [NodeTypeUpdateRequest](docs/NodeTypeUpdateRequest.md)

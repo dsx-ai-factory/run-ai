@@ -1,0 +1,10 @@
+groups:
+- name: a
+  tasks:
+  - name: b
+    image: busybox:1.37
+    command: echo
+- name: b
+  tasks:
+  - image: busybox:1.37
+    command: echo

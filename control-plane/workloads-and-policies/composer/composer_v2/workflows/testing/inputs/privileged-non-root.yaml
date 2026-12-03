@@ -1,0 +1,8 @@
+groups:
+- name: sim
+  tasks:
+  - image: nvcr.io/nvidia/isaac-sim:5.0.0
+    command: ./runheadless.sh
+    security:
+      privileged: true
+      runAsNonRoot: true

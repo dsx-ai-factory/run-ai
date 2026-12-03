@@ -91,7 +91,7 @@ Dependencies
 | `go.yaml.in/yaml/v2` | v2.4.5 | Apache-2.0 | https://pkg.go.dev/go.yaml.in/yaml/v2@v2.4.5?tab=licenses |
 | `go.yaml.in/yaml/v3` | v3.0.6 | MIT | https://pkg.go.dev/go.yaml.in/yaml/v3@v3.0.6?tab=licenses |
 | `golang.org/x/crypto/sha3` | v0.59.0 | BSD-3-Clause | https://pkg.go.dev/golang.org/x/crypto@v0.59.0?tab=licenses |
-| `golang.org/x/exp/slices` | v0.0.0-20261124000051-d6646c509b6d | BSD-3-Clause | https://pkg.go.dev/golang.org/x/exp@v0.0.0-20261124000051-d6646c509b6d?tab=licenses |
+| `golang.org/x/exp/slices` | v0.0.0-20261128033645-f63ec7c7eed0 | BSD-3-Clause | https://pkg.go.dev/golang.org/x/exp@v0.0.0-20261128033645-f63ec7c7eed0?tab=licenses |
 | `golang.org/x/net` | v0.63.0 | BSD-3-Clause | https://pkg.go.dev/golang.org/x/net@v0.63.0?tab=licenses |
 | `golang.org/x/oauth2` | v0.38.0 | BSD-3-Clause | https://pkg.go.dev/golang.org/x/oauth2@v0.38.0?tab=licenses |
 | `golang.org/x/sync/errgroup` | v0.25.0 | BSD-3-Clause | https://pkg.go.dev/golang.org/x/sync@v0.25.0?tab=licenses |
@@ -564,6 +564,10 @@ Applies to:
   - go.yaml.in/yaml/v2
   - sigs.k8s.io/controller-runtime
   - sigs.k8s.io/structured-merge-diff/v6
+
+[Reproduced verbatim from upstream. This file itself contains unfilled license
+template fields (for example <COPYRIGHT HOLDER>). They are left exactly as the
+copyright holder published them: a third-party license text must not be edited.]
 --------------------------------------------------------------------------------
 
                                  Apache License
@@ -2127,6 +2131,10 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 --------------------------------------------------------------------------------
 Applies to:
   - gomodules.xyz/jsonpatch/v2
+
+[Reproduced verbatim from upstream. This file itself contains unfilled license
+template fields (for example <COPYRIGHT HOLDER>). They are left exactly as the
+copyright holder published them: a third-party license text must not be edited.]
 --------------------------------------------------------------------------------
 
                                  Apache License
@@ -2678,6 +2686,10 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 --------------------------------------------------------------------------------
 Applies to:
   - sigs.k8s.io/json
+
+[Reproduced verbatim from upstream. This file itself contains unfilled license
+template fields (for example <COPYRIGHT HOLDER>). They are left exactly as the
+copyright holder published them: a third-party license text must not be edited.]
 --------------------------------------------------------------------------------
 
 Files other than internal/golang/* licensed under:
@@ -2922,6 +2934,10 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 --------------------------------------------------------------------------------
 Applies to:
   - sigs.k8s.io/karpenter/pkg
+
+[Reproduced verbatim from upstream. This file itself contains unfilled license
+template fields (for example <COPYRIGHT HOLDER>). They are left exactly as the
+copyright holder published them: a third-party license text must not be edited.]
 --------------------------------------------------------------------------------
 
                                  Apache License
@@ -3337,6 +3353,10 @@ Applies to:
 --------------------------------------------------------------------------------
 Applies to:
   - sigs.k8s.io/yaml
+
+[Reproduced verbatim from upstream. This file itself contains unfilled license
+template fields (for example <COPYRIGHT HOLDER>). They are left exactly as the
+copyright holder published them: a third-party license text must not be edited.]
 --------------------------------------------------------------------------------
 
 The MIT License (MIT)

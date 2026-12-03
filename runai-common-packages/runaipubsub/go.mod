@@ -6,15 +6,15 @@ require (
 	github.com/Rican7/retry v0.3.1
 	github.com/ThreeDotsLabs/watermill v1.5.3
 	github.com/ThreeDotsLabs/watermill-redisstream v1.4.5
-	github.com/aws/smithy-go v1.28.10
+	github.com/aws/smithy-go v1.28.13
 	github.com/dsx-ai-factory/run-ai/runai-common-packages/config v1.3.5
-	github.com/dsx-ai-factory/run-ai/runai-common-packages/logging v1.0.22
-	github.com/dsx-ai-factory/run-ai/runai-common-packages/metrics v1.2.12
-	github.com/dsx-ai-factory/run-ai/runai-common-packages/runaictx v1.1.14
+	github.com/dsx-ai-factory/run-ai/runai-common-packages/logging v1.0.23
+	github.com/dsx-ai-factory/run-ai/runai-common-packages/metrics v1.2.13
+	github.com/dsx-ai-factory/run-ai/runai-common-packages/runaictx v1.1.15
 	github.com/google/uuid v1.6.0
 	github.com/nats-io/nats.go v1.56.0
 	github.com/pkg/errors v0.9.1
-	github.com/redis/go-redis/v9 v9.24.0
+	github.com/redis/go-redis/v9 v9.24.1
 	github.com/segmentio/kafka-go v0.4.51
 	github.com/stretchr/testify v1.12.1
 	golang.org/x/text v0.44.0
@@ -50,7 +50,7 @@ require (
 	github.com/rs/zerolog v1.35.1 // indirect
 	github.com/sagikazarmark/locafero v0.12.0 // indirect
 	github.com/sony/gobreaker v1.0.0 // indirect
-	github.com/spf13/afero v1.15.0 // indirect
+	github.com/spf13/afero v1.16.1 // indirect
 	github.com/spf13/cast v1.10.0 // indirect
 	github.com/spf13/pflag v1.1.0 // indirect
 	github.com/spf13/viper v1.21.0 // indirect

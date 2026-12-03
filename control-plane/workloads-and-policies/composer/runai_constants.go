@@ -40,6 +40,9 @@ const (
 	GpuMemoryAnnotation          = "gpu-memory"
 	GpuFractionAnnotation        = "gpu-fraction"
 	GpuFractionDevicesAnnotation = "gpu-fraction-num-devices"
+	// GpuFractionContainerNameAnnotation names the container that KAI gives a GPU fraction to, instead of the pod's
+	// first container.
+	GpuFractionContainerNameAnnotation = "gpu-fraction-container-name"
 
 	// CudaGpuMemoryLimitAnnotationKeyFormat is the pod-annotation key format the
 	// NVIDIA CUDA toolkit consumes to enforce an absolute GPU memory limit on a
