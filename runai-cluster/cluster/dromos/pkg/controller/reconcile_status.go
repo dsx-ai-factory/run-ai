@@ -134,17 +134,19 @@ func (c *WorkloadRunnerController) applyStatus(ctx context.Context, runner *drom
 func setLastReconcileCondition(runner *dromosv1alpha1.WorkloadRunner, err error) {
 	if err != nil {
 		meta.SetStatusCondition(&runner.Status.Conditions, metav1.Condition{
-			Type:    dromosv1alpha1.LastReconcileSucceeded,
-			Status:  metav1.ConditionFalse,
-			Reason:  dromosv1alpha1.ReasonReconcileFailed,
-			Message: err.Error(),
+			Type:               dromosv1alpha1.LastReconcileSucceeded,
+			Status:             metav1.ConditionFalse,
+			Reason:             dromosv1alpha1.ReasonReconcileFailed,
+			Message:            err.Error(),
+			ObservedGeneration: runner.Generation,
 		})
 	} else {
 		meta.SetStatusCondition(&runner.Status.Conditions, metav1.Condition{
-			Type:    dromosv1alpha1.LastReconcileSucceeded,
-			Status:  metav1.ConditionTrue,
-			Reason:  dromosv1alpha1.ReasonSucceeded,
-			Message: "",
+			Type:               dromosv1alpha1.LastReconcileSucceeded,
+			Status:             metav1.ConditionTrue,
+			Reason:             dromosv1alpha1.ReasonSucceeded,
+			Message:            "",
+			ObservedGeneration: runner.Generation,
 		})
 	}
 }

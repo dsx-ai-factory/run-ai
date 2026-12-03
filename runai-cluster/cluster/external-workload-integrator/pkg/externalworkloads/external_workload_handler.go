@@ -83,7 +83,11 @@ var (
 		commonconstants.ConvertedFromNativeLabel,
 		clustercommonconstants.LabelWorkloadName,
 	}
-	AnnotationsToCopy = []string{constants.HelmReleaseAnnotationKey, commonconstants.WorkloadCliCommandAnnotation}
+	AnnotationsToCopy = []string{
+		constants.HelmReleaseAnnotationKey,
+		commonconstants.WorkloadCliCommandAnnotation,
+		clustercommonconstants.AnnotationsBackendWorkloadCounter,
+	}
 )
 
 func externalWorkloadTypeFromObjectLabels(labels map[string]string, fallback string) string {
