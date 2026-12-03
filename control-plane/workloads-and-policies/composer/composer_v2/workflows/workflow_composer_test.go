@@ -254,7 +254,7 @@ var _ = Describe("workflow composer", func() {
 		),
 		Entry("a fractional GPU with the GPU resource in extended resources",
 			"fractional-gpu-extended-resource",
-			"group 'portion', task 'portion': compute 'half-gpu': extendedResources cannot request \"nvidia.com/gpu\" together with a fractional GPU (gpuPortionRequest below 1 or gpuMemoryRequest)",
+			"group 'portion', task 'portion': compute 'half-gpu': extendedResources cannot request \"nvidia.com/gpu\" together with a fractional GPU (gpuMemoryPortionRequest below 1 or gpuMemoryRequest)",
 		),
 		Entry("a compute profile without a name",
 			"compute-without-name",

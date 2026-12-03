@@ -19,6 +19,9 @@ import (
 
 var _ = Describe("Extended resources with GPU sizing", func() {
 	const fractionalRule = "together with a fractional GPU"
+	// The message names the canonical portion field; gpuPortionRequest is the
+	// legacy alias that gpucompat normalizes before composition.
+	const fractionalFields = "(gpuMemoryPortionRequest below 1 or gpuMemoryRequest)"
 
 	extended := func(name, quantity string, exclude bool) api.ExtendedResource {
 		entry := api.ExtendedResource{}
@@ -53,6 +56,8 @@ var _ = Describe("Extended resources with GPU sizing", func() {
 			Expect(err.Message).To(ContainSubstring("compute.extendedResources"))
 			Expect(err.Message).To(ContainSubstring(NvidiaResourceName))
 			Expect(err.Message).To(ContainSubstring(fractionalRule))
+			Expect(err.Message).To(ContainSubstring(fractionalFields))
+			Expect(err.Message).NotTo(ContainSubstring("gpuPortionRequest"))
 			Expect(resources.Requests).To(BeEmpty())
 			Expect(resources.Limits).To(BeEmpty())
 		},
