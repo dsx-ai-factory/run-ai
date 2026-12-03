@@ -874,6 +874,76 @@ for (const viewport of gpuParityViewports) {
             );
 
             test(
+                'quick drops keep the pool names in the released priority slots in both directions',
+                figma('trainingWorker', 'poolBehavior'),
+                async ({ page, openTraining }) => {
+                    const names = ['east', 'west', 'north', 'south'];
+                    const pools = names.map((name, index) => ({
+                        id: String(index + 1),
+                        name,
+                        gpuTypes: [{ type: 'A100', totalDevices: 1 }]
+                    }));
+                    await mockPoolInventory(page, pools, names);
+                    await openTraining();
+                    await selectGpuModel(page, 'A100');
+                    await setDevices(page, 1);
+                    const table = page.getByRole('table', { name: 'Node pool scheduling priority' });
+                    const rows = table.locator('tbody tr');
+                    await expect(rows.locator('.pool-name')).toHaveText(names);
+                    await table.scrollIntoViewIfNeeded();
+
+                    for (const [from, to, expected] of [
+                        [0, 3, ['west', 'north', 'south', 'east']],
+                        [2, 0, ['south', 'west', 'north', 'east']]
+                    ] as const) {
+                        const grip = rows.nth(from).getByRole('button', { name: /Reorder/ });
+                        const targetRow = rows.nth(to);
+                        await targetRow.scrollIntoViewIfNeeded();
+                        await grip.hover();
+                        const handle = await grip.boundingBox();
+                        const target = await targetRow.boundingBox();
+                        if (!handle || !target) throw new Error('The drag handle and target must be visible');
+                        const x = handle.x + handle.width / 2;
+                        const y = handle.y + handle.height / 2;
+                        await page.mouse.move(x, y);
+                        await page.mouse.down();
+                        await page.mouse.move(x, y + Math.sign(to - from) * 8, { steps: 4 });
+                        await page.mouse.move(x, target.y + target.height / 2, { steps: 3 });
+                        const preview = page.locator('body > .pool-drag-preview');
+                        await expect(preview).toBeVisible();
+                        const landing = await table
+                            .locator('.pool-row-placeholder')
+                            .evaluateHandle((row) => ({
+                                frames: new Promise<number[]>((resolve) => {
+                                    document.addEventListener(
+                                        'mouseup',
+                                        () => {
+                                            const positions: number[] = [];
+                                            function sample(): void {
+                                                positions.push(row.getBoundingClientRect().top);
+                                                if (positions.length >= 12) resolve(positions);
+                                                else requestAnimationFrame(sample);
+                                            }
+                                            requestAnimationFrame(sample);
+                                        },
+                                        { once: true, capture: true }
+                                    );
+                                })
+                            }));
+                        await page.mouse.up();
+                        const positions = await landing.evaluate((sample) => sample.frames);
+                        await landing.dispose();
+                        expect(Math.max(...positions.map((y) => Math.abs(y - target.y)))).toBeLessThanOrEqual(
+                            1
+                        );
+                        await expect(preview).toHaveCount(0);
+                        await expect(rows.locator('.pool-name')).toHaveText([...expected]);
+                    }
+                    expect((await previewSpec(page)).nodePools).toEqual(['south', 'west', 'north', 'east']);
+                }
+            );
+
+            test(
                 'the form scrolls through 100 filtered pools and preserves their priorities',
                 figma('trainingWorker', 'poolBehavior'),
                 async ({ page, openTraining }) => {
@@ -966,8 +1036,12 @@ for (const viewport of gpuParityViewports) {
                     expect(fixedRank?.x).toBeCloseTo(initialRank.x, 0);
                     expect(Math.abs(fixedRank!.y - initialRank.y)).toBeLessThanOrEqual(1);
                     await expect(lastPool.locator('.rank-badge')).toHaveCSS('opacity', '0');
-                    // During a native drag, the DOM row is the empty drop placeholder.
+                    // The table row marks the empty slot while the floating row follows the pointer.
                     await expect(lastPool).toHaveClass(/pool-row-placeholder/);
+                    const dividerAbove = table.locator(
+                        'tbody tr:has(+ .pool-row-placeholder) td:nth-child(2)'
+                    );
+                    await expect(dividerAbove).toHaveCSS('border-bottom-color', 'rgba(0, 0, 0, 0)');
                     const cells = lastPool.locator('td');
                     await expect(cells.nth(1)).toHaveCSS('visibility', 'hidden');
                     const outline = await cells

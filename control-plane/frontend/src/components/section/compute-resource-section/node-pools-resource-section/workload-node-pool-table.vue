@@ -17,7 +17,7 @@
     </div>
     <div class="pool-scroll" role="region" aria-label="Node pool priorities">
       <div class="pool-table-layout" :class="{ 'is-reordering': isReordering }">
-        <div v-if="isReordering" class="drag-priorities" aria-hidden="true">
+        <div v-if="isReordering" ref="dragPriorities" class="drag-priorities" aria-hidden="true">
           <div v-for="rank in list.length" :key="rank">
             <span class="rank-badge">{{ rank }}</span>
           </div>
@@ -46,13 +46,19 @@
             :model-value="list"
             :disabled="disabled"
             handle=".pool-grip"
+            direction="vertical"
+            :force-fallback="true"
+            :fallback-on-body="true"
+            :fallback-tolerance="3"
+            fallback-class="pool-drag-preview"
             chosen-class="pool-row-chosen"
             ghost-class="pool-row-placeholder"
             :animation="reorderDuration"
             easing="ease-out"
             @choose="isReordering = true"
+            @start="sizeDragPreview"
             @unchoose="isReordering = false"
-            @update:model-value="emit('change', $event)"
+            @end="finishReorder"
           >
             <tr v-for="(item, index) in list" :key="item.name" :aid="'pool-row-' + item.name">
               <td>
@@ -65,8 +71,8 @@
                     type="button"
                     class="pool-grip text-icon-default"
                     :aria-label="'Reorder ' + item.name + ' using up and down arrow keys'"
-                    @keydown.up.prevent="move(index, -1)"
-                    @keydown.down.prevent="move(index, 1)"
+                    @keydown.up.prevent="move(index, index - 1)"
+                    @keydown.down.prevent="move(index, index + 1)"
                   >
                     <q-icon name="ph-bold ph-dots-six-vertical" size="var(--icon-size-small)" />
                   </button>
@@ -171,7 +177,7 @@
 </template>
 <script setup lang="ts">
 import { computed, shallowRef, useId } from "vue";
-import { VueDraggable } from "vue-draggable-plus";
+import { VueDraggable, type SortableEvent } from "vue-draggable-plus";
 import { RunaiEllipsisTextWithTooltip } from "@/components/common/runai-ellipsis-text-with-tooltip";
 import { NodePoolPhaseMap } from "@/models/node-pool.model";
 import type { NodepoolMinimal } from "@/swagger-models/cluster-service-client";
@@ -186,7 +192,8 @@ const props = defineProps<{
 const emit = defineEmits<{ change: [rows: INodePoolsRow[]]; reset: []; remove: [row: INodePoolsRow] }>();
 const canRemove = computed(() => !props.disabled && props.list.length > 1);
 const isReordering = shallowRef(false);
-const reorderDuration = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? 0 : 300;
+const dragPriorities = shallowRef<HTMLElement | null>(null);
+const reorderDuration = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? 0 : 120;
 const tooltipId = useId();
 const tooltip = shallowRef<{ anchor: HTMLElement; pool: string; kind: "models" | "name" }>();
 const details = computed(
@@ -220,9 +227,40 @@ function showTooltip(event: Event, pool: string, kind: "models" | "name") {
 function closeTooltip(visible: boolean) {
   if (!visible) tooltip.value = undefined;
 }
-function move(index: number, delta: number) {
-  const next = index + delta;
-  if (next < 0 || next >= props.list.length) return;
+function sizeDragPreview({ item }: SortableEvent) {
+  // The floating row is outside the table, so it needs the source column widths.
+  const preview = document.querySelector<HTMLTableRowElement>("body > .pool-drag-preview");
+  if (!preview || !(item instanceof HTMLTableRowElement)) return;
+  preview.inert = true;
+  Array.from(preview.cells).forEach((cell, index) => {
+    cell.style.width = `${item.cells[index].getBoundingClientRect().width}px`;
+  });
+}
+function finishReorder({
+  item,
+  from,
+  oldIndex,
+  newIndex,
+  originalEvent,
+}: SortableEvent & { originalEvent?: MouseEvent | TouchEvent }) {
+  if (oldIndex === undefined || newIndex === undefined) return;
+  // The placeholder may be mid-transition. The released row should paint in its final slot immediately.
+  item.style.removeProperty("transition");
+  item.style.removeProperty("transform");
+  // On a quick drop Sortable's animated placeholder can still be catching up to the pointer.
+  // The stationary priority slots give us the row where the pointer was released.
+  const pointer = originalEvent instanceof MouseEvent ? originalEvent : originalEvent?.changedTouches?.[0];
+  if (dragPriorities.value && pointer) {
+    const { left, right } = from.getBoundingClientRect();
+    const { top, bottom, height } = dragPriorities.value.getBoundingClientRect();
+    if (pointer.clientX >= left && pointer.clientX < right && pointer.clientY >= top && pointer.clientY < bottom) {
+      newIndex = Math.floor(((pointer.clientY - top) / height) * props.list.length);
+    }
+  }
+  move(oldIndex, newIndex);
+}
+function move(index: number, next: number) {
+  if (next === index || next < 0 || next >= props.list.length) return;
   const rows = [...props.list];
   rows.splice(next, 0, rows.splice(index, 1)[0]);
   emit("change", rows);
@@ -318,6 +356,11 @@ $priority-width: 55px;
     pointer-events: none;
   }
 }
+.pool-drag-preview {
+  display: table;
+  table-layout: fixed;
+  border-spacing: 0;
+}
 .rank {
   width: $priority-width;
 }
@@ -348,6 +391,10 @@ th {
 td:not(:first-child),
 th:not(:first-child) {
   border-bottom: 1px solid var(--border-subtle);
+}
+.pool-table tr:has(+ .pool-row-placeholder) > td,
+.pool-table:has(tbody > .pool-row-placeholder:first-child) th {
+  border-bottom-color: transparent;
 }
 td:first-child,
 th:first-child,
