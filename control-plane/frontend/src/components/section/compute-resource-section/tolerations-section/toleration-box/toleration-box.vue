@@ -69,6 +69,7 @@
 
       <q-btn
         aid="remove-toleration-btn"
+        class="remove-toleration"
         icon="ph-bold ph-x"
         flat
         round
@@ -210,3 +211,9 @@ export default defineComponent({
   },
 });
 </script>
+
+<style scoped lang="scss">
+.remove-toleration :deep(.q-btn__content) {
+  font-size: 12px;
+}
+</style>
