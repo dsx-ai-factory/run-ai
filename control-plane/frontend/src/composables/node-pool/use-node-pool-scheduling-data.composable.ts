@@ -74,6 +74,16 @@ export function useNodePoolSchedulingData(poolId: Ref<string>, options: INodePoo
         )
       : coversCluster(departmentScopes.value[Action.Read]),
   );
+  const canCreateProject = computed(
+    () =>
+      isProject &&
+      permissionStore.hasPermission(ResourceType.Project, Action.Create) &&
+      isProjectInScopes(
+        projectScopes.value[Action.Create],
+        { parentId: options.parentId, clusterId: snapshot.value?.clusterId },
+        authStore.currentUser.tenantId,
+      ),
+  );
   function canEditDepartment(id: string): boolean {
     const clusterId = snapshot.value?.clusterId;
     const tenantId = authStore.currentUser.tenantId;
@@ -104,6 +114,7 @@ export function useNodePoolSchedulingData(poolId: Ref<string>, options: INodePoo
   const pendingRanks = new Map<string, Promise<boolean>>();
   // The next offset of each rank's own pages; undefined once a rank is fully loaded.
   const rankNextOffsets = new Map<string, number | undefined>();
+  const exhaustedRanks = ref<ReadonlySet<string>>(new Set());
   let pendingAll: Promise<boolean> | undefined;
   let scopeVersion = 0;
   function applySnapshotTotals(pool: Nodepool) {
@@ -171,6 +182,7 @@ export function useNodePoolSchedulingData(poolId: Ref<string>, options: INodePoo
         rankNextOffsets.set(rank, next);
         if (added) break;
       }
+      if (next == null) exhaustedRanks.value = new Set([...exhaustedRanks.value, rank]);
       completeIfAllLoaded(pool);
       return true;
     };
@@ -211,6 +223,7 @@ export function useNodePoolSchedulingData(poolId: Ref<string>, options: INodePoo
   const departmentPages = computed<IDepartmentPages>(() => ({
     nextOffset: nextOffset.value,
     loadingAll: loadingAll.value,
+    exhaustedRanks: exhaustedRanks.value,
     loadNext,
     loadAll,
   }));
@@ -226,6 +239,7 @@ export function useNodePoolSchedulingData(poolId: Ref<string>, options: INodePoo
     pendingAll = undefined;
     pendingRanks.clear();
     rankNextOffsets.clear();
+    exhaustedRanks.value = new Set();
     loadingAll.value = false;
     if (poolChanged) {
       search.value = "";
@@ -394,6 +408,7 @@ export function useNodePoolSchedulingData(poolId: Ref<string>, options: INodePoo
     permissions,
     totalsComplete,
     canEditDepartment,
+    canCreateProject,
     canResetResources,
     quotaPolicy,
     policyError,

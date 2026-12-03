@@ -5,7 +5,7 @@
 import { ESchedulingMode } from "@/models/scheduling-mode.model";
 import { flushPromises, mount } from "@vue/test-utils";
 import { nextTick } from "vue";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { createTestingPinia } from "@pinia/testing";
 import { QCheckbox, QToggle, QResizeObserver, Quasar } from "quasar";
 import {
@@ -300,6 +300,43 @@ describe("simulation capacity", () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+
+  it("stops paging a rank whose last page is loaded, even when its count says more", async () => {
+    vi.stubGlobal(
+      "IntersectionObserver",
+      class {
+        observe() {}
+        disconnect() {}
+      },
+    );
+    onTestFinished(() => {
+      vi.unstubAllGlobals();
+    });
+    wrapper = renderSimulation(40);
+    const members = Array.from({ length: 3 }, (_, i) => ({
+      ...rows[0],
+      orgUnitId: String(i),
+      orgUnitName: `demo-${i}`,
+      rank: "Medium",
+    }));
+    const pages = { nextOffset: 50, loadingAll: false, loadNext: vi.fn().mockResolvedValue(true), loadAll: vi.fn() };
+    await wrapper.setProps({
+      rows: [...members, rows[0]],
+      departmentPages: pages,
+      rankCounts: { Medium: 4, MediumLow: 1 },
+      ranks: ["Medium", "MediumLow"],
+      draft: { ...draft, mode: ESchedulingMode.Ranked },
+    });
+    await wrapper.get('[aid="rank-MediumLow"]').trigger("click");
+    await wrapper.get('[aid="rank-Medium"]').trigger("click");
+    expect(wrapper.find(".department-page-end").exists()).toBe(true);
+
+    await wrapper.setProps({ departmentPages: { ...pages, exhaustedRanks: new Set(["Medium"]) } });
+
+    expect(wrapper.findAll(".department-name")).toHaveLength(3);
+    expect(wrapper.find(".department-page-end").exists()).toBe(false);
+    expect(pages.loadNext).not.toHaveBeenCalled();
   });
 
   it("shows a loading row under the shown rows while every page loads", async () => {

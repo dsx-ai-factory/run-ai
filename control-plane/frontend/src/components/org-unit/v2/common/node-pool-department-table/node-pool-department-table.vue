@@ -724,10 +724,12 @@ const displayRows = computed(() => {
   const result: (Row | PageEnd)[] = [];
   let rank = "all",
     shown = 0,
+    available = 0,
     count = 0;
   function finishGroup() {
     if (props.hasError || props.loading) return;
     if (ranked.value && !expanded.value.has(rank)) return;
+    if (ranked.value && shown >= available && props.departmentPages?.exhaustedRanks?.has(rank)) return;
     const limit = shownByRank.value[rank] ?? DEPARTMENT_PAGE_SIZE;
     if ((shown < count && (shown >= limit || hasMore.value)) || (!ranked.value && hasMore.value))
       result.push({
@@ -744,10 +746,14 @@ const displayRows = computed(() => {
       rank = row.rank;
       count = row.count;
       shown = 0;
+      available = 0;
       result.push(row);
-    } else if (shown < (shownByRank.value[rank] ?? DEPARTMENT_PAGE_SIZE)) {
-      result.push(row);
-      shown++;
+    } else {
+      available++;
+      if (shown < (shownByRank.value[rank] ?? DEPARTMENT_PAGE_SIZE)) {
+        result.push(row);
+        shown++;
+      }
     }
   }
   if (!ranked.value) count = matchingRows.value.length;

@@ -183,9 +183,12 @@ describe("GpuAllocationStep", () => {
     await wrapper.get('[aid="save-gpu-allocation"]').trigger("click");
     await flushPromises();
 
-    expect(orgUnitService.batchPatchDepartmentNodePoolResources).toHaveBeenCalledWith({
-      patchRequests: [{ orgUnitId: DEPARTMENT_ID, nodePoolId: POOL.id, resources: { gpu: { deserved: 9 } } }],
-    });
+    expect(orgUnitService.batchPatchDepartmentNodePoolResources).toHaveBeenCalledWith(
+      {
+        patchRequests: [{ orgUnitId: DEPARTMENT_ID, nodePoolId: POOL.id, resources: { gpu: { deserved: 9 } } }],
+      },
+      { resolveRowFailures: true },
+    );
     expect(step().isDirty).toBe(false);
   });
 
@@ -279,9 +282,12 @@ describe("GpuAllocationStep", () => {
 
     await step().save();
 
-    expect(orgUnitService.batchPatchDepartmentNodePoolResources).toHaveBeenCalledWith({
-      patchRequests: [{ orgUnitId: DEPARTMENT_ID, nodePoolId: POOL.id, resources: { gpu: { deserved: 7 } } }],
-    });
+    expect(orgUnitService.batchPatchDepartmentNodePoolResources).toHaveBeenCalledWith(
+      {
+        patchRequests: [{ orgUnitId: DEPARTMENT_ID, nodePoolId: POOL.id, resources: { gpu: { deserved: 7 } } }],
+      },
+      { resolveRowFailures: true },
+    );
   });
 
   it("fetches the department's row when the reloaded pages no longer include it", async () => {

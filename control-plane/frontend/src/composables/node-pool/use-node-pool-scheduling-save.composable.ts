@@ -40,7 +40,7 @@ async function normalizeResetGpuWeights(pool: Nodepool, kind: OrgUnitKind) {
       return [{ orgUnitId, nodePoolId, resources: { gpu: { overQuotaWeight: weightFromGuaranteedQuota(deserved) } } }];
     });
     if (patchRequests.length) {
-      const result = await patch({ patchRequests });
+      const result = await patch({ patchRequests }, { resolveRowFailures: true });
       if (result.totalFailed || result.totalSuccessful !== patchRequests.length) {
         throw new Error(result.failed?.[0]?.message || `Could not initialize weights for all ${kind}.`);
       }
@@ -148,7 +148,10 @@ export function useNodePoolSchedulingSave(getPool: () => Nodepool) {
         const pending = plan.departments.filter((row) => completed.get(row.orgUnitId) !== JSON.stringify(row));
         for (let start = 0; start < pending.length; start += NODE_POOL_RESOURCES_PATCH_BATCH_SIZE) {
           const batch = pending.slice(start, start + NODE_POOL_RESOURCES_PATCH_BATCH_SIZE);
-          const result = await orgUnitService.batchPatchDepartmentNodePoolResources({ patchRequests: batch });
+          const result = await orgUnitService.batchPatchDepartmentNodePoolResources(
+            { patchRequests: batch },
+            { resolveRowFailures: true },
+          );
           const succeeded = new Set(
             (result.succeeded ?? []).filter((row) => row.nodePoolId === pool.id).map((row) => row.orgUnitId),
           );

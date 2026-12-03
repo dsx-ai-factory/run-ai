@@ -98,6 +98,7 @@
       :cluster-id="pool.clusterId"
       :cluster-name="clusterName"
       :department-id="departmentId"
+      :can-create="canCreateProject"
       @created="projectCreated"
       @close="showNewProject = false"
     />
@@ -115,15 +116,14 @@ import { useNodePoolSchedulingData } from "@/composables/node-pool/use-node-pool
 import { useOrgUnitSchedulingEdits } from "@/composables/org-unit/use-org-unit-scheduling-edits.composable";
 import {
   EOrgUnitSchedulingEntity,
+  schedulingTotalsWithEdits,
   toSchedulingCapabilities,
   type SchedulingDraft,
 } from "@/models/node-pool-scheduling.model";
 import { ENTITY_PRIORITY_SELECT_OPTIONS } from "@/models/org-unit.model";
 import { getGpuSchedulingFields } from "@/models/scheduling-mode.model";
 import { orgUnitService } from "@/services/control-plane/org-unit.service/org-unit.service";
-import { usePermissionStore } from "@/stores/permissions.store/index";
 import { savedSchedulingDraft } from "@/utils/node-pool-scheduling.util/saved-scheduling-draft.util";
-import { Action, ResourceType } from "@/swagger-models/authorization-client/index";
 import { DepartmentNodePoolResourcesFilterSortFields, type Project } from "@/swagger-models/org-unit-service-client";
 import type { Nodepool, NodepoolMinimal } from "@/swagger-models/cluster-service-client";
 import { filterUtil } from "@/utils/filter.util/filter.util";
@@ -163,14 +163,14 @@ const {
   rank,
   refresh,
   loadQuotaContext,
+  quotaPolicy,
+  canCreateProject,
 } = useNodePoolSchedulingData(toRef(props, "nodePoolId"), {
   fallbackPool: () => props.minimalNodePool as Nodepool | undefined,
   entity: EOrgUnitSchedulingEntity.Project,
   parentId: props.departmentId,
 });
 
-const permissionStore = usePermissionStore();
-const canCreateProject = computed(() => permissionStore.hasPermission(ResourceType.Project, Action.Create));
 const ranks = ENTITY_PRIORITY_SELECT_OPTIONS.map((option) => option.value).reverse();
 const showSettings = ref(false);
 const showNewProject = ref(false);
@@ -188,9 +188,25 @@ const { draft, saving, isDirty, applyEdit, validationError, message, save, disca
   readOnly: () => props.readOnly,
   canEdit: (id) => canEditDepartment(id) !== false,
   refresh,
-  batchPatch: (request) => orgUnitService.batchPatchProjectNodePoolResources(request),
+  batchPatch: (request) => orgUnitService.batchPatchProjectNodePoolResources(request, { resolveRowFailures: true }),
+  validateDraft: projectsOverDepartmentQuota,
   onSaved: () => emit("saved"),
 });
+
+function projectsOverDepartmentQuota(edited: SchedulingDraft): string | undefined {
+  const ceiling = quotaCeiling.value;
+  if (!quotaPolicy.value || ceiling == null || !totalsComplete.value) return;
+  const baseline = Object.fromEntries(
+    baselineRows.value.map((row) => [
+      row.orgUnitId,
+      { id: row.orgUnitId, quota: row.resources.gpu?.deserved ?? undefined, rank: row.rank },
+    ]),
+  );
+  const assigned = schedulingTotalsWithEdits(aggregates.value, baseline, edited.departments, false).all;
+  const finiteTotal = assigned?.finiteQuotaSum ?? assigned?.deservedSum;
+  if (finiteTotal == null || !Number.isFinite(finiteTotal) || finiteTotal <= ceiling) return;
+  return `Projects' quota totals ${finiteTotal} GPUs, above the department's quota of ${ceiling} GPUs. Reduce projects' quota to save.`;
+}
 
 const hasQuota = computed(() => getGpuSchedulingFields(toSchedulingCapabilities(draft.value)).guaranteedGpus);
 
@@ -249,10 +265,8 @@ const isCapacityLoading = computed(
     (loading.value && resources.value?.gpus == null) ||
     (hasQuota.value && departmentQuotaLoading.value && !loadError.value),
 );
-const poolCapacityLabel = computed(() => {
-  if (resources.value?.gpus != null) return String(resources.value.gpus);
-  return loadError.value ? "Unknown" : "Unlimited";
-});
+// GPU telemetry can still be retrying in the background; a pool's capacity is never unlimited.
+const poolCapacityLabel = computed(() => (resources.value?.gpus != null ? String(resources.value.gpus) : "Unknown"));
 const capacityLabel = computed(() => {
   if (!hasQuota.value) return poolCapacityLabel.value;
   const department =

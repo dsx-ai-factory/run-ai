@@ -28,14 +28,15 @@
             v-model:description="description"
             :cluster-id="clusterId"
           />
-          <org-unit-administrators-fields
-            ref="administratorsRef"
-            title="Set the department administrator(s)"
-            :tooltip="EOrgUnitFormTooltip.DepartmentAdministrators"
-            :default-role="DEPARTMENT_ADMINISTRATOR_ROLE"
-            :disable="fieldsDisabled"
-          />
         </fieldset>
+        <!-- Outside the fieldset: after the department is created, failed assignments stay editable for Retry. -->
+        <org-unit-administrators-fields
+          ref="administratorsRef"
+          title="Set the department administrator(s)"
+          :tooltip="EOrgUnitFormTooltip.DepartmentAdministrators"
+          :default-role="DEPARTMENT_ADMINISTRATOR_ROLE"
+          :disable="saving"
+        />
       </q-form>
     </template>
     <template #footer-left>

@@ -93,9 +93,10 @@ describe("scheduling persistence", () => {
     expect(resetProjects).toHaveBeenLastCalledWith(request);
     expect(patchPool).toHaveBeenCalledTimes(1);
     expect(saver.resetPending).toBe(false);
-    expect(patchDepartments).toHaveBeenCalledExactlyOnceWith({
-      patchRequests: [{ orgUnitId: "a", nodePoolId: "17", resources: { gpu: { overQuotaWeight: 6 } } }],
-    });
+    expect(patchDepartments).toHaveBeenCalledExactlyOnceWith(
+      { patchRequests: [{ orgUnitId: "a", nodePoolId: "17", resources: { gpu: { overQuotaWeight: 6 } } }] },
+      { resolveRowFailures: true },
+    );
     expect(patchProjects.mock.calls.map(([batch]) => batch.patchRequests)).toEqual([
       [{ orgUnitId: "unlimited", nodePoolId: "17", resources: { gpu: { overQuotaWeight: 2 } } }],
       [{ orgUnitId: "zero", nodePoolId: "17", resources: { gpu: { overQuotaWeight: 0.01 } } }],

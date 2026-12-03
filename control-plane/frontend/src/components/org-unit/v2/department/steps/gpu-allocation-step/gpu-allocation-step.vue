@@ -221,7 +221,7 @@ const { draft, saving, isDirty, applyEdit, validationError, message, save, disca
   readOnly: () => props.readOnly,
   canEdit: (id) => canEditDepartment(id) !== false,
   refresh,
-  batchPatch: (request) => orgUnitService.batchPatchDepartmentNodePoolResources(request),
+  batchPatch: (request) => orgUnitService.batchPatchDepartmentNodePoolResources(request, { resolveRowFailures: true }),
   validateBeforeSave: validateProjectQuotas,
   onSaved: () => emit("saved"),
 });
