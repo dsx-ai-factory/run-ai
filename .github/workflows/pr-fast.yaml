@@ -140,7 +140,10 @@ jobs:
     needs: discover
     if: needs.discover.outputs.services != '[]' && needs.discover.outputs.services != ''
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # build + test + lint + validate run sequentially in one job. Large services
+    # (e.g. control-plane/frontend: ~7 min tests + ~15+ min full ESLint) do not
+    # fit in 30 minutes and were being cancelled mid-lint.
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
@@ -193,16 +196,17 @@ jobs:
               echo "::notice::${SERVICE} defines no '${TARGET}' target — skipping"
               continue
             fi
-            if [ "$TARGET" = "lint" ]; then
-              # golangci-lint (compiled with an older Go) may trigger Go's toolchain
-              # management when go.mod requires a newer Go version (go 1.21+ feature).
-              # That verification writes to the sumdb cache; fix permissions so the
-              # golangci-lint container can update the file after earlier Docker steps
-              # may have tightened it. Services using DOCKER_COMMAND_PRIVILEGED (e.g.
-              # test-ginkgo-privileged) run as root inside Docker and create root-owned
-              # files, so sudo is required here.
-              sudo chmod -R a+rw "${HOME}/.cache/go-build-docker-gopath/pkg/sumdb" 2>/dev/null || true
-            fi
+            # Services using DOCKER_COMMAND_PRIVILEGED (e.g. test-ginkgo-privileged)
+            # run as root inside Docker and leave root-owned directories in the
+            # shared GOPATH / GOCACHE mounts (module download cache, sumdb, build
+            # cache). Later targets run as the runner uid and then fail to create
+            # lock files there, e.g. golangci-lint needing a different module
+            # version: "open .../pkg/mod/cache/download/.../@v/<ver>.lock:
+            # permission denied". Hand both caches back to the runner user before
+            # every target. chown (not chmod) keeps Go's read-only module files intact.
+            sudo chown -R "$(id -u):$(id -g)" \
+              "${HOME}/.cache/go-build-docker-gopath" \
+              "${HOME}/.cache/go-build-docker-gocache" 2>/dev/null || true
             echo "::group::make ${TARGET} (in ${SERVICE})"
             make "$TARGET" \
               VERSION="0.0.0" \

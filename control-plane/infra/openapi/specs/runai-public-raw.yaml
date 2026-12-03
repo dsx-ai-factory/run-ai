@@ -1080,6 +1080,70 @@ paths:
           $ref: '#/components/responses/403Forbidden'
         '503':
           $ref: '#/components/responses/503ServiceUnavailable'
+  '/internal/clusters/{clusterUuid}/nodes':
+    x-internal: true
+    get:
+      summary: List nodes in a cluster
+      description: >-
+        Returns nodes in active node pools for the current tenant and cluster,
+        ordered by node name.
+      operationId: get_nodes_internal
+      x-internal: true
+      x-no-authorization: true
+      x-service: cluster-service
+      x-test-coverage:
+        - >-
+          control-plane/cluster-service/pkg/services/api_nodepools_gpu_types_test.go
+      tags:
+        - Nodes
+      parameters:
+        - $ref: '#/components/parameters/ClusterUuid'
+        - name: nodePoolIds
+          in: query
+          description: >-
+            Comma-separated node pool IDs. Omit to list all pools in the
+            cluster. An explicitly empty filter matches no nodes.
+          explode: false
+          schema:
+            type: array
+            items:
+              type: string
+        - name: labelKey
+          in: query
+          description: Exact node label key to match. Supply together with labelValue.
+          schema:
+            type: string
+            nullable: true
+            minLength: 1
+        - name: labelValue
+          in: query
+          description: >-
+            Exact, case-sensitive value of labelKey. An empty value matches
+            nodes that carry the key with an empty value.
+          allowEmptyValue: true
+          schema:
+            type: string
+            nullable: true
+        - $ref: '#/components/parameters/Offset'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: One page of matching nodes.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - nodes
+                properties:
+                  nodes:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/NodeSummary'
+        '400':
+          $ref: '#/components/responses/400BadRequest'
+        '500':
+          $ref: '#/components/responses/500InternalServerError'
   '/internal/clusters/{clusterUuid}/nodes/{nodeName}':
     x-internal: true
     get:
@@ -5047,6 +5111,7 @@ paths:
       parameters:
         - $ref: '#/components/parameters/NodepoolIdQuery'
         - $ref: '#/components/parameters/DepartmentNodePoolResourcesSumFilterBy'
+        - $ref: '#/components/parameters/NodePoolResourcesSumGroupBy'
       responses:
         '200':
           description: ok
@@ -5285,6 +5350,7 @@ paths:
       parameters:
         - $ref: '#/components/parameters/NodepoolIdQuery'
         - $ref: '#/components/parameters/ProjectNodePoolResourcesSumFilterBy'
+        - $ref: '#/components/parameters/NodePoolResourcesSumGroupBy'
       responses:
         '200':
           description: ok
@@ -17613,6 +17679,45 @@ paths:
           $ref: '#/components/responses/500InternalServerError'
         '503':
           $ref: '#/components/responses/503ServiceUnavailable'
+  '/internal/workloads/{workloadId}/manifest-snapshots/{updateCount}':
+    put:
+      summary: Save the outgoing YAML configuration before its queue row is replaced.
+      operationId: internal_save_manifest_snapshot
+      x-service: workloads
+      x-internal: true
+      x-no-authorization: true
+      x-test-coverage:
+        - control-plane/workloads/pkg/services/manifest_snapshots_test.go
+        - control-plane/workloads/pkg/services/manifest_snapshot_http_test.go
+      tags:
+        - Workloads
+      parameters:
+        - $ref: '#/components/parameters/WorkloadId'
+        - name: updateCount
+          in: path
+          required: true
+          description: Queue count assigned to the outgoing configuration.
+          schema:
+            type: integer
+            format: int64
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ManifestSnapshotRequest'
+      responses:
+        '204':
+          description: The snapshot was saved or an identical snapshot already exists.
+        '400':
+          $ref: '#/components/responses/400BadRequest'
+        '409':
+          $ref: '#/components/responses/409Conflict'
+        '412':
+          $ref: '#/components/responses/412PreconditionFailed'
+        '503':
+          $ref: '#/components/responses/503ServiceUnavailable'
   /api/v1/workloads/count:
     get:
       summary: Count workloads.
@@ -20002,7 +20107,7 @@ paths:
       x-service: workloads
       x-internal: true
       x-test-coverage:
-        - control-plane/workloads/pkg/services_crud/workflow_service_test.go
+        - control-plane/workloads/pkg/services_crud/workflows_service_test.go
       x-authorize:
         resource-type: workflows
         action: create
@@ -20036,7 +20141,7 @@ paths:
       x-service: workloads
       x-internal: true
       x-test-coverage:
-        - control-plane/workloads/pkg/services_crud/workflow_service_test.go
+        - control-plane/workloads/pkg/services_crud/workflows_service_test.go
       x-authorize:
         resource-type: workflows
         action: delete
@@ -20065,7 +20170,7 @@ paths:
       x-service: workloads
       x-internal: true
       x-test-coverage:
-        - control-plane/workloads/pkg/services_crud/workflow_service_test.go
+        - control-plane/workloads/pkg/services_crud/workflows_service_test.go
       x-authorize:
         resource-type: workflows
         action: read
@@ -22907,7 +23012,11 @@ paths:
     put:
       summary: Update workload spec.
       operationId: update_workload_v2
-      description: Update the specification of an existing workload.
+      description: >-
+        Update the specification of an existing workload. For workloads
+        submitted through the public YAML API, omit the manifest's metadata.name
+        and metadata.namespace or keep their existing values. Changing either
+        field returns HTTP 400.
       x-service: workloads-manager
       x-test-coverage:
         - control-plane/workloads-manager/pkg/services/services_test.go
@@ -22931,12 +23040,16 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/WorkloadV2'
+        '400':
+          $ref: '#/components/responses/400BadRequest'
         '401':
           $ref: '#/components/responses/401Unauthorized'
         '403':
           $ref: '#/components/responses/403Forbidden'
         '404':
           $ref: '#/components/responses/404NotFound'
+        '409':
+          $ref: '#/components/responses/409Conflict'
         '500':
           $ref: '#/components/responses/500InternalServerError'
         '503':
@@ -29133,6 +29246,19 @@ components:
           $ref: '#/components/schemas/SchedulingCapabilities'
         gpuTypes:
           $ref: '#/components/schemas/NodepoolGpuTypes'
+    NodeSummary:
+      type: object
+      required:
+        - name
+        - nodePoolId
+      properties:
+        name:
+          type: string
+          description: The name of the node.
+          example: worker-07
+        nodePoolId:
+          $ref: '#/components/schemas/NodepoolId'
+      x-schema-name: NodeSummary
     NetworkTopologyLabelValuesOptional:
       type: array
       items:
@@ -32491,6 +32617,33 @@ components:
         totalRequested: 2
         totalSuccessful: 1
         totalFailed: 1
+    NodePoolResourcesRankSum:
+      type: object
+      required:
+        - rank
+        - count
+        - weightsSum
+        - deservedSum
+      properties:
+        rank:
+          type: string
+          description: >-
+            The rank the scheduler uses. A stored rank it doesn't know is
+            counted in the default rank.
+        count:
+          type: integer
+          format: int64
+          description: The number of rows in the rank.
+        weightsSum:
+          type: number
+          format: double
+          description: 'The rank''s sum of GPU over-quota weights, counted as in the total.'
+        deservedSum:
+          type: number
+          format: double
+          description: >-
+            The rank's sum of guaranteed GPU quotas, or -1 when any of them is
+            unlimited.
     DepartmentSumResponse:
       type: object
       required:
@@ -32500,9 +32653,23 @@ components:
         weightsSum:
           type: number
           format: double
+          description: >-
+            The sum of the GPU over-quota weights the scheduler uses. With
+            adjustable weights, a weight that isn't set counts as 1 and a
+            negative weight counts as 0. In a node pool with guaranteed quota
+            and without adjustable weights, each weight follows the guaranteed
+            GPU quota: a quota of 0 counts as 0.01, an unlimited quota counts as
+            0, and a quota that isn't set counts as 1.
         deservedSum:
           type: number
           format: double
+        ranks:
+          type: array
+          description: >-
+            The sums for each rank that has at least one row, or an empty list
+            when no row matches. Returned only when groupBy is rank.
+          items:
+            $ref: '#/components/schemas/NodePoolResourcesRankSum'
     FairShareSimulationResources:
       type: object
       required:
@@ -32863,10 +33030,31 @@ components:
       type: object
       required:
         - weightsSum
+        - deservedSum
       properties:
         weightsSum:
           type: number
           format: double
+          description: >-
+            The sum of the GPU over-quota weights the scheduler uses. With
+            adjustable weights, a weight that isn't set counts as 1 and a
+            negative weight counts as 0. In a node pool with guaranteed quota
+            and without adjustable weights, each weight follows the guaranteed
+            GPU quota: a quota of 0 counts as 0.01, an unlimited quota counts as
+            0, and a quota that isn't set counts as 1.
+        deservedSum:
+          type: number
+          format: double
+          description: >-
+            The sum of the guaranteed GPU quotas, or -1 when any of them is
+            unlimited.
+        ranks:
+          type: array
+          description: >-
+            The sums for each rank that has at least one row, or an empty list
+            when no row matches. Returned only when groupBy is rank.
+          items:
+            $ref: '#/components/schemas/NodePoolResourcesRankSum'
     ResourceV1Response:
       required:
         - deserved
@@ -38920,6 +39108,27 @@ components:
           $ref: '#/components/schemas/WorkloadType'
         masterSameAsWorker:
           type: boolean
+    AcceleratorSelection:
+      description: >-
+        Accelerator resource and optional device model label key for workload
+        placement.
+      type: object
+      nullable: true
+      properties:
+        resourceName:
+          description: Kubernetes extended resource name. Defaults to nvidia.com/gpu.
+          type: string
+          nullable: true
+          example: nvidia.com/gpu
+        deviceLabelKey:
+          description: >-
+            Node label key for gpuType. Defaults to nvidia.com/gpu.product for
+            nvidia.com/gpu. Required when selecting a model for a custom
+            resource. The 63-character limit includes the prefix and slash.
+          type: string
+          nullable: true
+          maxLength: 63
+          example: nvidia.com/gpu.product
     EnvironmentVariableSecret:
       description: Details of the secret and key use to populate the environment variable
       properties:
@@ -39019,6 +39228,15 @@ components:
         $ref: '#/components/schemas/EnvironmentVariable'
       maxItems: 1000
       nullable: true
+    GpuType:
+      description: >-
+        Exact device model label value required on the workload's nodes. Only
+        the lowercase value any clears the model restriction.
+      type: string
+      nullable: true
+      minLength: 1
+      maxLength: 63
+      example: NVIDIA-H100-80GB-HBM3
     Privileged:
       description: >-
         Allow the container running the workload to operate in privileged mode,
@@ -39200,6 +39418,8 @@ components:
       nullable: true
     DistributedInferenceLeaderWorkerSpec:
       properties:
+        accelerator:
+          $ref: '#/components/schemas/AcceleratorSelection'
         annotations:
           $ref: '#/components/schemas/Annotations'
         args:
@@ -39244,6 +39464,8 @@ components:
           $ref: '#/components/schemas/CreateHomeDir'
         environmentVariables:
           $ref: '#/components/schemas/EnvironmentVariables'
+        gpuType:
+          $ref: '#/components/schemas/GpuType'
         image:
           $ref: '#/components/schemas/Image'
         imagePullPolicy:
@@ -40101,6 +40323,8 @@ components:
         - $ref: '#/components/schemas/InferenceFields'
         - nullable: true
           properties:
+            accelerator:
+              $ref: '#/components/schemas/AcceleratorSelection'
             annotations:
               $ref: '#/components/schemas/Annotations'
             args:
@@ -40159,6 +40383,8 @@ components:
               $ref: '#/components/schemas/EnvironmentVariables'
             exposedUrls:
               $ref: '#/components/schemas/ExposedUrls'
+            gpuType:
+              $ref: '#/components/schemas/GpuType'
             image:
               $ref: '#/components/schemas/Image'
             imagePullPolicy:
@@ -40321,6 +40547,8 @@ components:
     MasterSpec:
       nullable: true
       properties:
+        accelerator:
+          $ref: '#/components/schemas/AcceleratorSelection'
         annotations:
           $ref: '#/components/schemas/Annotations'
         args:
@@ -40373,6 +40601,8 @@ components:
           $ref: '#/components/schemas/EnvironmentVariables'
         exposedUrls:
           $ref: '#/components/schemas/ExposedUrls'
+        gpuType:
+          $ref: '#/components/schemas/GpuType'
         image:
           $ref: '#/components/schemas/Image'
         imagePullPolicy:
@@ -40909,6 +41139,8 @@ components:
       type: object
     DistributedInferenceLeaderWorkerDefaultsV2:
       properties:
+        accelerator:
+          $ref: '#/components/schemas/AcceleratorSelection'
         annotations:
           $ref: '#/components/schemas/AnnotationsDefaults'
         args:
@@ -40921,6 +41153,8 @@ components:
           $ref: '#/components/schemas/CreateHomeDir'
         environmentVariables:
           $ref: '#/components/schemas/EnvironmentVariablesDefaults'
+        gpuType:
+          $ref: '#/components/schemas/GpuType'
         image:
           $ref: '#/components/schemas/Image'
         imagePullPolicy:
@@ -41106,6 +41340,8 @@ components:
         - $ref: '#/components/schemas/DistributedInferenceCommonDefaultsV2'
         - nullable: true
           properties:
+            accelerator:
+              $ref: '#/components/schemas/AcceleratorSelection'
             annotations:
               $ref: '#/components/schemas/AnnotationsDefaults'
             args:
@@ -41132,6 +41368,8 @@ components:
               $ref: '#/components/schemas/EnvironmentVariablesDefaults'
             exposedUrls:
               $ref: '#/components/schemas/ExposedUrlsDefaults'
+            gpuType:
+              $ref: '#/components/schemas/GpuType'
             image:
               $ref: '#/components/schemas/Image'
             imagePullPolicy:
@@ -41414,6 +41652,22 @@ components:
           $ref: '#/components/schemas/ServingConfigurationRules'
       nullable: true
       type: object
+    ArbitraryRules:
+      properties:
+        sourceOfRule:
+          $ref: '#/components/schemas/SourceOfRule'
+        required:
+          description: Whether this arbitrary object is mandatory. default to false.
+          type: boolean
+          nullable: true
+        canEdit:
+          description: >-
+            Whether the value of the field, as a whole, is editable. default to
+            false.
+          type: boolean
+          nullable: true
+      nullable: true
+      type: object
     ItemRules:
       properties:
         sourceOfRule:
@@ -41663,22 +41917,6 @@ components:
           $ref: '#/components/schemas/ImagePullSecretsRulesAttributes'
         instances:
           $ref: '#/components/schemas/ItemRules'
-      nullable: true
-      type: object
-    ArbitraryRules:
-      properties:
-        sourceOfRule:
-          $ref: '#/components/schemas/SourceOfRule'
-        required:
-          description: Whether this arbitrary object is mandatory. default to false.
-          type: boolean
-          nullable: true
-        canEdit:
-          description: >-
-            Whether the value of the field, as a whole, is editable. default to
-            false.
-          type: boolean
-          nullable: true
       nullable: true
       type: object
     PodAffinityTypeOptions:
@@ -42035,6 +42273,8 @@ components:
       type: object
     DistributedInferenceLeaderWorkerRulesV2:
       properties:
+        accelerator:
+          $ref: '#/components/schemas/ArbitraryRules'
         annotations:
           $ref: '#/components/schemas/InstancesRules'
         args:
@@ -42047,6 +42287,8 @@ components:
           $ref: '#/components/schemas/BooleanRules'
         environmentVariables:
           $ref: '#/components/schemas/InstancesRules'
+        gpuType:
+          $ref: '#/components/schemas/StringRules'
         image:
           $ref: '#/components/schemas/StringRules'
         imagePullPolicy:
@@ -42630,6 +42872,8 @@ components:
         - $ref: '#/components/schemas/DistributedInferenceCommonRulesV2'
         - nullable: true
           properties:
+            accelerator:
+              $ref: '#/components/schemas/ArbitraryRules'
             annotations:
               $ref: '#/components/schemas/InstancesRules'
             args:
@@ -42656,6 +42900,8 @@ components:
               $ref: '#/components/schemas/InstancesRules'
             exposedUrls:
               $ref: '#/components/schemas/ExposedUrlsRules'
+            gpuType:
+              $ref: '#/components/schemas/StringRules'
             image:
               $ref: '#/components/schemas/StringRules'
             imagePullPolicy:
@@ -42839,6 +43085,8 @@ components:
       allOf:
         - nullable: true
           properties:
+            accelerator:
+              $ref: '#/components/schemas/AcceleratorSelection'
             annotations:
               $ref: '#/components/schemas/AnnotationsDefaults'
             args:
@@ -42861,6 +43109,8 @@ components:
               $ref: '#/components/schemas/EnvironmentVariablesDefaults'
             exposedUrls:
               $ref: '#/components/schemas/ExposedUrlsDefaults'
+            gpuType:
+              $ref: '#/components/schemas/GpuType'
             image:
               $ref: '#/components/schemas/Image'
             imagePullPolicy:
@@ -42959,6 +43209,8 @@ components:
       allOf:
         - nullable: true
           properties:
+            accelerator:
+              $ref: '#/components/schemas/ArbitraryRules'
             annotations:
               $ref: '#/components/schemas/InstancesRules'
             args:
@@ -42981,6 +43233,8 @@ components:
               $ref: '#/components/schemas/InstancesRules'
             exposedUrls:
               $ref: '#/components/schemas/ExposedUrlsRules'
+            gpuType:
+              $ref: '#/components/schemas/StringRules'
             image:
               $ref: '#/components/schemas/StringRules'
             imagePullPolicy:
@@ -43114,6 +43368,8 @@ components:
     ReplicaDefaultsV2:
       nullable: true
       properties:
+        accelerator:
+          $ref: '#/components/schemas/AcceleratorSelection'
         annotations:
           $ref: '#/components/schemas/AnnotationsDefaults'
         args:
@@ -43134,6 +43390,8 @@ components:
           $ref: '#/components/schemas/EnvironmentVariablesDefaults'
         exposedUrls:
           $ref: '#/components/schemas/ExposedUrlsDefaults'
+        gpuType:
+          $ref: '#/components/schemas/GpuType'
         image:
           $ref: '#/components/schemas/Image'
         imagePullPolicy:
@@ -43232,6 +43490,8 @@ components:
     ReplicaRulesV2:
       nullable: true
       properties:
+        accelerator:
+          $ref: '#/components/schemas/ArbitraryRules'
         annotations:
           $ref: '#/components/schemas/InstancesRules'
         args:
@@ -43252,6 +43512,8 @@ components:
           $ref: '#/components/schemas/InstancesRules'
         exposedUrls:
           $ref: '#/components/schemas/ExposedUrlsRules'
+        gpuType:
+          $ref: '#/components/schemas/StringRules'
         image:
           $ref: '#/components/schemas/StringRules'
         imagePullPolicy:
@@ -43460,6 +43722,8 @@ components:
       allOf:
         - nullable: true
           properties:
+            accelerator:
+              $ref: '#/components/schemas/AcceleratorSelection'
             annotations:
               $ref: '#/components/schemas/AnnotationsDefaults'
             args:
@@ -43480,6 +43744,8 @@ components:
               $ref: '#/components/schemas/EnvironmentVariablesDefaults'
             exposedUrls:
               $ref: '#/components/schemas/ExposedUrlsDefaults'
+            gpuType:
+              $ref: '#/components/schemas/GpuType'
             image:
               $ref: '#/components/schemas/Image'
             imagePullPolicy:
@@ -43549,6 +43815,8 @@ components:
       allOf:
         - nullable: true
           properties:
+            accelerator:
+              $ref: '#/components/schemas/ArbitraryRules'
             annotations:
               $ref: '#/components/schemas/InstancesRules'
             args:
@@ -43569,6 +43837,8 @@ components:
               $ref: '#/components/schemas/InstancesRules'
             exposedUrls:
               $ref: '#/components/schemas/ExposedUrlsRules'
+            gpuType:
+              $ref: '#/components/schemas/StringRules'
             image:
               $ref: '#/components/schemas/StringRules'
             imagePullPolicy:
@@ -43736,6 +44006,8 @@ components:
       allOf:
         - nullable: true
           properties:
+            accelerator:
+              $ref: '#/components/schemas/AcceleratorSelection'
             annotations:
               $ref: '#/components/schemas/AnnotationsDefaults'
             args:
@@ -43752,6 +44024,8 @@ components:
               $ref: '#/components/schemas/EnvironmentVariablesDefaults'
             exposedUrls:
               $ref: '#/components/schemas/ExposedUrlsDefaults'
+            gpuType:
+              $ref: '#/components/schemas/GpuType'
             image:
               $ref: '#/components/schemas/Image'
             imagePullPolicy:
@@ -43898,6 +44172,8 @@ components:
       allOf:
         - nullable: true
           properties:
+            accelerator:
+              $ref: '#/components/schemas/ArbitraryRules'
             annotations:
               $ref: '#/components/schemas/InstancesRules'
             args:
@@ -43914,6 +44190,8 @@ components:
               $ref: '#/components/schemas/InstancesRules'
             exposedUrls:
               $ref: '#/components/schemas/ExposedUrlsRules'
+            gpuType:
+              $ref: '#/components/schemas/StringRules'
             image:
               $ref: '#/components/schemas/StringRules'
             imagePullPolicy:
@@ -47722,6 +48000,7 @@ components:
         - nodepools-minimal
         - clusters-minimal
         - users-minimal
+        - workflows
     PermissionAction:
       type: string
       enum:
@@ -52302,6 +52581,57 @@ components:
         softDelete:
           type: boolean
           example: true
+    ManifestSnapshotRequest:
+      type: object
+      required:
+        - clusterId
+        - projectId
+        - departmentId
+        - workloadType
+        - name
+        - createdAt
+        - createdBy
+        - updatedAt
+        - updatedBy
+        - rawManifest
+        - effectiveManifest
+      properties:
+        clusterId:
+          type: string
+          format: uuid
+        projectId:
+          type: string
+        departmentId:
+          type: string
+        workloadType:
+          type: string
+          description: Kubernetes kind from the outgoing queue record.
+        name:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        createdBy:
+          type: string
+        updatedAt:
+          type: string
+          format: date-time
+        updatedBy:
+          type: string
+        rawManifest:
+          type: string
+          format: json
+          description: >-
+            Outgoing raw manifest encoded as a JSON object, preserving
+            Kubernetes integer values.
+        effectiveManifest:
+          type: string
+          format: json
+          description: Outgoing effective manifest encoded as a JSON object.
+        configuration:
+          type: string
+          format: json
+          description: 'Outgoing plugin settings encoded as a JSON object, when present.'
     WorkloadTelemetryType:
       type: string
       description: Select a telemetry type.
@@ -52624,7 +52954,40 @@ components:
               $ref: '#/components/schemas/PhaseUpdate'
     WorkloadMetricType:
       type: string
-      description: Specify which metric data to request.
+      description: >
+        Specify which metric data to request.
+
+
+        The vLLM token usage metrics require cluster version 3.1 or later. Each
+        returns one result for the requested `start` to `end` period, so
+        `numberOfSamples` does not apply. The period must be at least one
+        second.
+
+
+        - `VLLM_PROMPT_TOKENS_TOTAL` - Input tokens processed in the period,
+        including cached input tokens.
+
+        - `VLLM_GENERATION_TOKENS_TOTAL` - Output tokens generated in the
+        period.
+
+        - `VLLM_CACHED_PROMPT_TOKENS_TOTAL` - Input tokens served from the
+        prefix cache in the period, already included in
+        `VLLM_PROMPT_TOKENS_TOTAL`. Requires vLLM 0.16.0 or later.
+
+        - `VLLM_FINISHED_ENGINE_REQUEST_COUNT` - Engine requests that finished
+        in the period.
+
+        - `VLLM_PROMPT_TOKENS_PER_REQUEST_AVG`,
+        `VLLM_GENERATION_TOKENS_PER_REQUEST_AVG` - Average input or output
+        tokens per finished engine request in the period.
+
+        - `VLLM_PROMPT_TOKENS_PER_REQUEST_PERCENTILES`,
+        `VLLM_GENERATION_TOKENS_PER_REQUEST_PERCENTILES` - Approximate p50, p95
+        and p99 input or output tokens per finished engine request in the
+        period.
+
+
+        All values are in tokens, except the request count.
       enum:
         - GPU_UTILIZATION
         - GPU_MEMORY_USAGE_BYTES
@@ -52663,6 +53026,14 @@ components:
         - VLLM_REQUEST_PREFILL_TIME_SECONDS_PERCENTILES
         - VLLM_REQUEST_DECODE_TIME_SECONDS_PERCENTILES
         - VLLM_INTER_TOKEN_LATENCY_SECONDS_PERCENTILES
+        - VLLM_PROMPT_TOKENS_TOTAL
+        - VLLM_GENERATION_TOKENS_TOTAL
+        - VLLM_CACHED_PROMPT_TOKENS_TOTAL
+        - VLLM_FINISHED_ENGINE_REQUEST_COUNT
+        - VLLM_PROMPT_TOKENS_PER_REQUEST_AVG
+        - VLLM_GENERATION_TOKENS_PER_REQUEST_AVG
+        - VLLM_PROMPT_TOKENS_PER_REQUEST_PERCENTILES
+        - VLLM_GENERATION_TOKENS_PER_REQUEST_PERCENTILES
         - NVLINK_BANDWIDTH_TOTAL
     WorkloadCreationMeta:
       required:
@@ -52744,6 +53115,8 @@ components:
       allOf:
         - nullable: true
           properties:
+            accelerator:
+              $ref: '#/components/schemas/AcceleratorSelection'
             annotations:
               $ref: '#/components/schemas/Annotations'
             args:
@@ -52796,6 +53169,8 @@ components:
               $ref: '#/components/schemas/EnvironmentVariables'
             exposedUrls:
               $ref: '#/components/schemas/ExposedUrls'
+            gpuType:
+              $ref: '#/components/schemas/GpuType'
             image:
               $ref: '#/components/schemas/Image'
             imagePullPolicy:
@@ -52907,6 +53282,27 @@ components:
         - Running
         - Stopped
         - Deleted
+    SubmissionWarning:
+      type: object
+      required:
+        - code
+        - field
+        - message
+      properties:
+        code:
+          description: >-
+            GPU_TYPE_NOT_FOUND_IN_PROJECT_POOLS means the selected project pools
+            have no node with the requested model label.
+            GPU_INVENTORY_UNAVAILABLE means inventory could not verify the
+            request, including a resource requested without a model.
+          type: string
+        field:
+          description: Path to the workload request field that triggered the warning.
+          type: string
+          example: spec.gpuType
+        message:
+          description: Human-readable explanation of the warning.
+          type: string
     WorkloadMeta:
       required:
         - name
@@ -52954,12 +53350,19 @@ components:
           $ref: '#/components/schemas/WorkloadDesiredPhase'
         actualPhase:
           $ref: '#/components/schemas/Phase'
+        warnings:
+          description: Advisory messages returned when submitting the workload.
+          type: array
+          items:
+            $ref: '#/components/schemas/SubmissionWarning'
     Workspace1:
       allOf:
         - $ref: '#/components/schemas/WorkloadMeta'
         - $ref: '#/components/schemas/WorkspaceSpec'
     DistributedInferenceLeaderWorkerSpec1:
       properties:
+        accelerator:
+          $ref: '#/components/schemas/AcceleratorSelection'
         annotations:
           $ref: '#/components/schemas/Annotations'
         args:
@@ -53004,6 +53407,8 @@ components:
           $ref: '#/components/schemas/CreateHomeDir'
         environmentVariables:
           $ref: '#/components/schemas/EnvironmentVariables'
+        gpuType:
+          $ref: '#/components/schemas/GpuType'
         image:
           $ref: '#/components/schemas/Image'
         imagePullPolicy:
@@ -53101,6 +53506,8 @@ components:
       allOf:
         - nullable: true
           properties:
+            accelerator:
+              $ref: '#/components/schemas/AcceleratorSelection'
             annotations:
               $ref: '#/components/schemas/Annotations'
             args:
@@ -53155,6 +53562,8 @@ components:
               $ref: '#/components/schemas/EnvironmentVariables'
             exposedUrls:
               $ref: '#/components/schemas/ExposedUrls'
+            gpuType:
+              $ref: '#/components/schemas/GpuType'
             image:
               $ref: '#/components/schemas/Image'
             imagePullPolicy:
@@ -53269,6 +53678,8 @@ components:
       allOf:
         - nullable: true
           properties:
+            accelerator:
+              $ref: '#/components/schemas/AcceleratorSelection'
             annotations:
               $ref: '#/components/schemas/Annotations'
             args:
@@ -53325,6 +53736,8 @@ components:
               $ref: '#/components/schemas/EnvironmentVariables'
             exposedUrls:
               $ref: '#/components/schemas/ExposedUrls'
+            gpuType:
+              $ref: '#/components/schemas/GpuType'
             image:
               $ref: '#/components/schemas/Image'
             imagePullPolicy:
@@ -53607,6 +54020,8 @@ components:
     InferenceSpecSpec:
       allOf:
         - properties:
+            accelerator:
+              $ref: '#/components/schemas/AcceleratorSelection'
             annotations:
               $ref: '#/components/schemas/Annotations'
             args:
@@ -53655,6 +54070,8 @@ components:
               $ref: '#/components/schemas/EnvironmentVariables'
             exposedUrls:
               $ref: '#/components/schemas/ExposedUrls'
+            gpuType:
+              $ref: '#/components/schemas/GpuType'
             image:
               $ref: '#/components/schemas/Image'
             imagePullPolicy:
@@ -53763,6 +54180,8 @@ components:
           allOf:
             - nullable: true
               properties:
+                accelerator:
+                  $ref: '#/components/schemas/AcceleratorSelection'
                 args:
                   $ref: '#/components/schemas/Args'
                 category:
@@ -53807,6 +54226,8 @@ components:
                   $ref: '#/components/schemas/CreateHomeDir'
                 environmentVariables:
                   $ref: '#/components/schemas/EnvironmentVariables'
+                gpuType:
+                  $ref: '#/components/schemas/GpuType'
                 image:
                   $ref: '#/components/schemas/Image'
                 imagePullPolicy:
@@ -54286,9 +54707,9 @@ components:
             $ref: '#/components/schemas/WorkflowStorageRefInput'
           maxItems: 1000
           nullable: true
-        outputs:
+        output:
           description: >-
-            The folder in which the task writes its outputs. Its files are kept
+            The folder in which the task writes its output. Its files are kept
             in the storage, in a folder of the task's own.
           properties:
             mountPath:
@@ -54525,12 +54946,6 @@ components:
         s3:
           $ref: '#/components/schemas/WorkflowS3Items'
       type: object
-    WorkflowStorageProfiles:
-      description: Defines the workflow storage profiles.
-      type: array
-      items:
-        $ref: '#/components/schemas/WorkflowStorageProfile'
-      maxItems: 100
     WorkflowSpecSpec:
       description: The specifications of the workflow.
       type: object
@@ -54545,7 +54960,7 @@ components:
             placement:
               $ref: '#/components/schemas/WorkflowPlacementProfiles'
             storage:
-              $ref: '#/components/schemas/WorkflowStorageProfiles'
+              $ref: '#/components/schemas/WorkflowStorageProfile'
     WorkflowSpec:
       description: The specifications of the workflow to be created.
       type: object
@@ -54668,6 +55083,8 @@ components:
     MasterTemplateSpec:
       nullable: true
       properties:
+        accelerator:
+          $ref: '#/components/schemas/AcceleratorSelection'
         annotations:
           $ref: '#/components/schemas/Annotations'
         args:
@@ -54720,6 +55137,8 @@ components:
           $ref: '#/components/schemas/EnvironmentVariables'
         exposedUrls:
           $ref: '#/components/schemas/ExposedUrls'
+        gpuType:
+          $ref: '#/components/schemas/GpuType'
         image:
           $ref: '#/components/schemas/Image'
         imagePullPolicy:
@@ -54877,6 +55296,8 @@ components:
       allOf:
         - nullable: true
           properties:
+            accelerator:
+              $ref: '#/components/schemas/AcceleratorSelection'
             annotations:
               $ref: '#/components/schemas/Annotations'
             args:
@@ -54929,6 +55350,8 @@ components:
               $ref: '#/components/schemas/EnvironmentVariables'
             exposedUrls:
               $ref: '#/components/schemas/ExposedUrls'
+            gpuType:
+              $ref: '#/components/schemas/GpuType'
             image:
               $ref: '#/components/schemas/Image'
             imagePullPolicy:
@@ -55147,6 +55570,8 @@ components:
       allOf:
         - nullable: true
           properties:
+            accelerator:
+              $ref: '#/components/schemas/AcceleratorSelection'
             annotations:
               $ref: '#/components/schemas/Annotations'
             args:
@@ -55201,6 +55626,8 @@ components:
               $ref: '#/components/schemas/EnvironmentVariables'
             exposedUrls:
               $ref: '#/components/schemas/ExposedUrls'
+            gpuType:
+              $ref: '#/components/schemas/GpuType'
             image:
               $ref: '#/components/schemas/Image'
             imagePullPolicy:
@@ -55345,6 +55772,8 @@ components:
       allOf:
         - nullable: true
           properties:
+            accelerator:
+              $ref: '#/components/schemas/AcceleratorSelection'
             annotations:
               $ref: '#/components/schemas/Annotations'
             args:
@@ -55401,6 +55830,8 @@ components:
               $ref: '#/components/schemas/EnvironmentVariables'
             exposedUrls:
               $ref: '#/components/schemas/ExposedUrls'
+            gpuType:
+              $ref: '#/components/schemas/GpuType'
             image:
               $ref: '#/components/schemas/Image'
             imagePullPolicy:
@@ -55586,6 +56017,8 @@ components:
     InferenceTemplateSpec:
       allOf:
         - properties:
+            accelerator:
+              $ref: '#/components/schemas/AcceleratorSelection'
             annotations:
               $ref: '#/components/schemas/Annotations'
             args:
@@ -55634,6 +56067,8 @@ components:
               $ref: '#/components/schemas/EnvironmentVariables'
             exposedUrls:
               $ref: '#/components/schemas/ExposedUrls'
+            gpuType:
+              $ref: '#/components/schemas/GpuType'
             image:
               $ref: '#/components/schemas/Image'
             imagePullPolicy:
@@ -55764,6 +56199,8 @@ components:
         - $ref: '#/components/schemas/TemplateAssets'
     DistributedInferenceLeaderWorkerTemplateSpec:
       properties:
+        accelerator:
+          $ref: '#/components/schemas/AcceleratorSelection'
         annotations:
           $ref: '#/components/schemas/Annotations'
         args:
@@ -55808,6 +56245,8 @@ components:
           $ref: '#/components/schemas/CreateHomeDir'
         environmentVariables:
           $ref: '#/components/schemas/EnvironmentVariables'
+        gpuType:
+          $ref: '#/components/schemas/GpuType'
         image:
           $ref: '#/components/schemas/Image'
         imagePullPolicy:
@@ -55968,6 +56407,8 @@ components:
       nullable: true
     DistributedInferenceLeaderWorkerDefaultsV21:
       properties:
+        accelerator:
+          $ref: '#/components/schemas/AcceleratorSelection'
         annotations:
           $ref: '#/components/schemas/AnnotationsDefaults'
         args:
@@ -55980,6 +56421,8 @@ components:
           $ref: '#/components/schemas/CreateHomeDir'
         environmentVariables:
           $ref: '#/components/schemas/EnvironmentVariablesDefaults'
+        gpuType:
+          $ref: '#/components/schemas/GpuType'
         image:
           $ref: '#/components/schemas/Image'
         imagePullPolicy:
@@ -58087,6 +58530,14 @@ components:
       properties:
         id:
           $ref: '#/components/schemas/WorkloadId'
+        updateCount:
+          allOf:
+            - $ref: '#/components/schemas/UpdateCount'
+          description: >-
+            Queue count assigned when workloads-manager saves a typed workload
+            submitted through the internal create or update endpoint.
+          example: 12345
+          x-internal: true
         gvk:
           $ref: '#/components/schemas/GVK'
         projectName:
@@ -62456,6 +62907,15 @@ components:
         example:
           - orgUnitName!=some-name
       explode: false
+    NodePoolResourcesSumGroupBy:
+      name: groupBy
+      in: query
+      required: false
+      description: 'Also return the sums for each rank, in `ranks`.'
+      schema:
+        type: string
+        enum:
+          - rank
     ProjectNodePoolResourcesFilterBy:
       name: filterBy
       in: query

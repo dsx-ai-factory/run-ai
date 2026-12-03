@@ -1,0 +1,18 @@
+type: object
+required:
+  - code
+  - field
+  - message
+properties:
+  code:
+    description: >-
+      GPU_TYPE_NOT_FOUND_IN_PROJECT_POOLS means the selected project pools have no node with the requested model label.
+      GPU_INVENTORY_UNAVAILABLE means inventory could not verify the request, including a resource requested without a model.
+    type: string
+  field:
+    description: Path to the workload request field that triggered the warning.
+    type: string
+    example: spec.gpuType
+  message:
+    description: Human-readable explanation of the warning.
+    type: string

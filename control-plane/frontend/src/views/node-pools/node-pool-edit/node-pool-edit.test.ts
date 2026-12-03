@@ -15,7 +15,6 @@ import NodePoolApp from "../node-pool-app.vue";
 import NodePoolEdit from "./node-pool-edit.vue";
 import { NODE_POOL_ROUTE_NAMES } from "@/router/node-pool.routes/node-pool.routes.names";
 import { clusterService } from "@/services/control-plane/cluster.service/cluster.service";
-vi.mock("@/constants/node-pool.constants", () => ({ ENABLE_NODE_POOL_CREATE_FLOW: true }));
 vi.mock("@/services/control-plane/cluster.service/cluster.service", () => ({
   clusterService: {
     getNodepool: vi.fn().mockResolvedValue({ id: "saved", name: "saved-pool", clusterId: "cluster" }),

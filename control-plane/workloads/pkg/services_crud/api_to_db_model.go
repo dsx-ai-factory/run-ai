@@ -53,24 +53,26 @@ func NewWorkloadFromWorkloadParams(params *createWorkloadParams, assetsMapping [
 
 func NewWorkloadV2SnapshotFromWorkloadParams(params *createWorkloadParams, assetsMapping []workloadsApi.AssetsMapping, namespace string) *models_crud.WorkloadV2Snapshot {
 	result := models_crud.WorkloadV2Snapshot{
-		ID: params.WorkloadId,
+		SnapshotBase: models_crud.SnapshotBase{
+			ID: params.WorkloadId,
 
-		CreatedAt: params.Response.CreatedAt.Truncate(time.Microsecond),
-		CreatedBy: params.Response.CreatedBy,
-		UpdatedAt: params.Response.CreatedAt.Truncate(time.Microsecond),
-		UpdatedBy: params.Response.CreatedBy,
+			CreatedAt: params.Response.CreatedAt.Truncate(time.Microsecond),
+			CreatedBy: params.Response.CreatedBy,
+			UpdatedAt: params.Response.CreatedAt.Truncate(time.Microsecond),
+			UpdatedBy: params.Response.CreatedBy,
 
-		TenantId:     params.TenantId,
-		ClusterId:    params.Response.ClusterId,
-		ProjectId:    params.Response.ProjectId,
-		DepartmentId: convutils.Deref(params.Response.DepartmentId, ""),
+			TenantId:     params.TenantId,
+			ClusterId:    params.Response.ClusterId,
+			ProjectId:    params.Response.ProjectId,
+			DepartmentId: convutils.Deref(params.Response.DepartmentId, ""),
 
-		WorkloadType: params.WorkloadType,
+			WorkloadType: params.WorkloadType,
 
-		RequestedName: params.Response.RequestedName,
+			RequestedName: params.Response.RequestedName,
 
-		Name:      params.Response.Name,
-		Namespace: namespace,
+			Name:      params.Response.Name,
+			Namespace: namespace,
+		},
 
 		Spec:       params.Response.Spec,
 		MasterSpec: params.Response.MasterSpec.Get(),

@@ -20,7 +20,7 @@ export class FairShareSimulationNodePoolSchedulingCapabilities {
     'ranks': boolean;
     'adjustableWeights': boolean;
     /**
-    * Whether GPU limits apply. Only allowed when quota is true.
+    * Whether GPU limits apply.
     */
     'limits': boolean;
 

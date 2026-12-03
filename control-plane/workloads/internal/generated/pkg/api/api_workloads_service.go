@@ -364,6 +364,29 @@ func (s *WorkloadsAPIService) InternalPatchWorkloadPhase(ctx context.Context, wo
 	return Response(http.StatusNotImplemented, nil), errors.New("InternalPatchWorkloadPhase method not implemented")
 }
 
+// InternalSaveManifestSnapshot - Save the outgoing YAML configuration before its queue row is replaced.
+func (s *WorkloadsAPIService) InternalSaveManifestSnapshot(ctx context.Context, workloadId string, updateCount int64, manifestSnapshotRequest ManifestSnapshotRequest) (ImplResponse, error) {
+	// TODO - update InternalSaveManifestSnapshot with the required logic for this service method.
+	// Add api_workloads_service.go to the .openapi-generator-ignore to avoid overwriting this service implementation when updating open api generation.
+
+	// TODO: Uncomment the next line to return response Response(204, {}) or use other options such as http.Ok ...
+	// return Response(204, nil),nil
+
+	// TODO: Uncomment the next line to return response Response(400, Error{}) or use other options such as http.Ok ...
+	// return Response(400, Error{}), nil
+
+	// TODO: Uncomment the next line to return response Response(409, Error{}) or use other options such as http.Ok ...
+	// return Response(409, Error{}), nil
+
+	// TODO: Uncomment the next line to return response Response(412, Error{}) or use other options such as http.Ok ...
+	// return Response(412, Error{}), nil
+
+	// TODO: Uncomment the next line to return response Response(503, Error{}) or use other options such as http.Ok ...
+	// return Response(503, Error{}), nil
+
+	return Response(http.StatusNotImplemented, nil), errors.New("InternalSaveManifestSnapshot method not implemented")
+}
+
 // CountWorkloads - Count workloads.
 func (s *WorkloadsAPIService) CountWorkloads(ctx context.Context, deleted bool, filterBy []string, search string, precise bool) (ImplResponse, error) {
 	// TODO - update CountWorkloads with the required logic for this service method.

@@ -78,18 +78,26 @@ export function buildSimulationRequest(scenario: ISimulationScenario): FairShare
     }),
   };
 }
-export function mapSimulationResponse(response: FairShareSimulationResponse) {
+export function mapSimulationResponse(
+  response: FairShareSimulationResponse,
+  requestedUnits: FairShareSimulationRequest["orgUnits"] = [],
+) {
+  const requestedDemand = new Map(requestedUnits.map(({ id, demand }) => [id, demand?.gpu]));
   return Object.fromEntries(
-    response.orgUnits.map((row) => [
-      row.id,
-      {
-        allocated: row.fairShare.gpu,
-        guaranteed: row.guaranteed.gpu,
-        overQuota: row.overQuota.gpu,
-        unmet: row.unmet.gpu,
-        demand: row.demand.gpu,
-        weightPercentage: row.weightShareInRank * 100,
-      },
-    ]),
+    response.orgUnits.map((row) => {
+      // The API caps demand at the limit. Keep any excess from this same request visible as unmet.
+      const demand = requestedDemand.get(row.id) ?? row.demand.gpu;
+      return [
+        row.id,
+        {
+          allocated: row.fairShare.gpu,
+          guaranteed: row.guaranteed.gpu,
+          overQuota: row.overQuota.gpu,
+          unmet: row.unmet.gpu + Math.max(0, demand - row.demand.gpu),
+          demand,
+          weightPercentage: row.weightShareInRank * 100,
+        },
+      ] as const;
+    }),
   );
 }

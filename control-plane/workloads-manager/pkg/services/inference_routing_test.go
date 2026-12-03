@@ -66,8 +66,6 @@ func composeDistributedInferenceForTest(
 	port.SetExposedUrl("https://model.example.com")
 	if authorizationType != nil {
 		port.SetAuthorizationType(*authorizationType)
-		config.SetOauth2ProxyImage("example.com/oauth2-proxy:1")
-		config.SetOauth2ProxyOidcIssuerUrl("https://auth.example.com")
 	}
 	spec.SetServingPort(*port)
 	builder := dinf_to_lws.NewDistributedInferenceToLWSComposer("model", "project", "runai-project", "user", nil, nil, composer.FieldsComposerOptions{}, nil).
@@ -229,14 +227,25 @@ var _ = Describe("inference routing", func() {
 			Expect(raw).To(MatchJSON(`{"epp":{"profile":"gie-v1.5"}}`))
 		})
 
-		It("rejects the composed protected serving port", func() {
+		It("sets the inference block on a composed protected serving port", func() {
 			authenticated := workloadsapi.DISTRIBUTEDINFERENCESERVINGPORTACCESSAUTHORIZATIONTYPEENUM_AUTHENTICATED_USERS
 			manifest, configuration := composeDistributedInferenceForTest(&authenticated)
-			Expect(*(*(*configuration.Networking)[0].Services)[0].Spec.Ports[0].TargetPort).To(Equal(composer.Oauth2ContainerDefaultPort))
+			Expect((*(*configuration.Networking)[0].Services)[0].Authorization).NotTo(BeNil())
+
+			Expect(applyInferenceRouting(inferenceRoutingDistributedInference, defaults, manifest, configuration, "model")).To(BeNil())
+			raw, err := json.Marshal((*configuration.Networking)[0].ExternalAccess.Inference)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(raw).To(MatchJSON(`{"epp":{"profile":"gie-v1.5"}}`))
+		})
+
+		It("rejects a serving port that the primary leader container does not declare", func() {
+			manifest, configuration := composeDistributedInferenceForTest(nil)
+			undeclaredPort := int32(9000)
+			(*(*configuration.Networking)[0].Services)[0].Spec.Ports[0].TargetPort = &undeclaredPort
 
 			err := applyInferenceRouting(inferenceRoutingDistributedInference, defaults, manifest, configuration, "model")
 			Expect(err).NotTo(BeNil())
-			Expect(err.Message).To(ContainSubstring(inferenceendpoint.AuthNotSupportedMessage))
+			Expect(err.Message).To(ContainSubstring(inferenceendpoint.PrimaryContainerPortMessage))
 		})
 
 		It("rejects a workload without one serving endpoint", func() {

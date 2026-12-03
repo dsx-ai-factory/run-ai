@@ -22,7 +22,7 @@ func TestUpdateWorkloadInternalUsesInternalEndpoint(t *testing.T) {
 		requestReceived <- request
 		writer.Header().Set("Content-Type", "application/json")
 		writer.WriteHeader(http.StatusAccepted)
-		_, _ = writer.Write([]byte(`{}`))
+		_, _ = writer.Write([]byte(`{"metadata":{"updateCount":130}}`))
 	}))
 	t.Cleanup(server.Close)
 
@@ -30,8 +30,10 @@ func TestUpdateWorkloadInternalUsesInternalEndpoint(t *testing.T) {
 	clientConfig.Servers = openapi.ServerConfigurations{{URL: server.URL}}
 	client := &WorkloadsManagerClient{ApiClient: openapi.NewAPIClient(clientConfig)}
 
-	_, apiErr := client.UpdateWorkloadInternal(context.Background(), "workload-id", openapi.WorkloadV2UpdateRequest{})
+	response, apiErr := client.UpdateWorkloadInternal(context.Background(), "workload-id", openapi.WorkloadV2UpdateRequest{})
 	require.Nil(t, apiErr)
+	require.NotNil(t, response)
+	require.Equal(t, int64(130), response.Metadata.GetUpdateCount())
 
 	request := <-requestReceived
 	require.Equal(t, http.MethodPut, request.Method)
