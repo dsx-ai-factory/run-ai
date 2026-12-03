@@ -36,14 +36,15 @@
             @update:namespace="namespace = $event"
             @is-invalid="namespaceInvalid = $event"
           />
-          <org-unit-administrators-fields
-            ref="administratorsRef"
-            title="Set the project administrator(s)"
-            :tooltip="EOrgUnitFormTooltip.ProjectAdministrators"
-            :default-role="PROJECT_ADMINISTRATOR_ROLE"
-            :disable="fieldsDisabled"
-          />
         </fieldset>
+        <!-- Outside the fieldset: after the project is created, failed assignments stay editable for Retry. -->
+        <org-unit-administrators-fields
+          ref="administratorsRef"
+          title="Set the project administrator(s)"
+          :tooltip="EOrgUnitFormTooltip.ProjectAdministrators"
+          :default-role="PROJECT_ADMINISTRATOR_ROLE"
+          :disable="saving"
+        />
       </q-form>
     </template>
     <template #footer-left>
@@ -61,7 +62,7 @@
         :label="createdProject ? 'Retry role assignments' : 'Create project'"
         aid="create-project"
         :loading="saving"
-        :disable="!canCreateProject"
+        :disable="!canCreate"
         @click="createProject"
     /></template>
   </runai-base-dialog>
@@ -71,9 +72,8 @@ import { computed, ref } from "vue";
 import { QForm, useQuasar } from "quasar";
 import { alertUtil } from "@/utils/alert.util";
 import { orgUnitService } from "@/services/control-plane/org-unit.service/org-unit.service";
-import { usePermissionStore } from "@/stores/permissions.store/index";
 import { useAuthStore } from "@/stores/auth.store/index";
-import { Action, ResourceType, ScopeType } from "@/swagger-models/authorization-client/index";
+import { ScopeType } from "@/swagger-models/authorization-client/index";
 import type { Project } from "@/swagger-models/org-unit-service-client/index";
 import { extractErrorMessages } from "@/utils/error-alert.util/index";
 import { RunaiBaseDialog } from "@/components/common/runai-base-dialog/index";
@@ -84,7 +84,7 @@ import { OrgUnitAdministratorsFields } from "@/components/org-unit/v2/common/org
 import { EOrgUnitFormTooltip, PROJECT_ADMINISTRATOR_ROLE } from "@/models/org-unit-forms.model";
 import { EOrgUnitSchedulingEntity } from "@/models/node-pool-scheduling.model";
 
-const props = defineProps<{ clusterId: string; clusterName?: string; departmentId: string }>();
+const props = defineProps<{ clusterId: string; clusterName?: string; departmentId: string; canCreate: boolean }>();
 const emit = defineEmits<{ close: []; created: [project: Project] }>();
 const $q = useQuasar();
 const authStore = useAuthStore();
@@ -96,13 +96,11 @@ const saving = ref(false);
 const saveError = ref("");
 const createdProject = ref<Project>();
 const fieldsDisabled = computed(() => saving.value || !!createdProject.value);
-const permissionStore = usePermissionStore();
-const canCreateProject = computed(() => permissionStore.hasPermission(ResourceType.Project, Action.Create));
 const administratorsRef = ref<InstanceType<typeof OrgUnitAdministratorsFields>>();
 const form = ref<QForm>();
 
 async function createProject() {
-  if (saving.value || !canCreateProject.value) return;
+  if (saving.value || !props.canCreate) return;
   saving.value = true;
   saveError.value = "";
   try {

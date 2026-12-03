@@ -128,6 +128,13 @@ describe("project scheduling validation", () => {
     );
     expect(result[tc.want]).toEqual(["Assigned quota exceeds the department's quota."]);
   });
+  it("only warns when a project's quota goes down while the total is still above the department's", () => {
+    const result = validateDepartmentEdit(
+      { id: "p", quota: 4 },
+      { ...project, capacity: 6, totalQuota: 8, enforceQuotaLimit: true, reducesQuota: true },
+    );
+    expect(result).toEqual({ errors: [], warnings: ["Assigned quota exceeds the department's quota."] });
+  });
   it("only warns when a department's quota exceeds the pool, whatever the setting", () => {
     const result = validateDepartmentEdit(
       { id: "d", quota: 8 },

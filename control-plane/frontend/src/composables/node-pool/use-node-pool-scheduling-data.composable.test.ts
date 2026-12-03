@@ -171,12 +171,16 @@ describe("scoped scheduling reads", () => {
     await data.departmentPages.value.loadNext("Low");
     expect(lowRows()).toBe(80);
     expect(data.departmentPages.value.nextOffset).toBeDefined();
+    expect([...(data.departmentPages.value.exhaustedRanks ?? [])]).toEqual(["Low"]);
 
     await data.departmentPages.value.loadNext("High");
     await data.departmentPages.value.loadNext("High");
     expect(data.baselineRows.value).toHaveLength(160);
     expect(data.departmentPages.value.nextOffset).toBeUndefined();
     expect(pageCalls()).toBe(5);
+
+    await data.refresh();
+    expect(data.departmentPages.value.exhaustedRanks?.size).toBe(0);
   });
 
   it("skips a rank page that only repeats rows the first page already loaded", async () => {
@@ -659,7 +663,13 @@ describe("projects of one department", () => {
     vi.mocked(orgUnitService.getProjectNodePoolResources).mockResolvedValue({ nodePoolResources: [projectRow("7")] });
     vi.mocked(permissionService.getPermittedScopesForAction).mockImplementation(async (resource) =>
       resource === ResourceType.Project
-        ? { read: { departments: ["dep-1"] }, update: { projects: ["7"] }, create: {}, delete: {}, sync: {} }
+        ? {
+            read: { departments: ["dep-1"] },
+            update: { projects: ["7"] },
+            create: { departments: ["dep-1"] },
+            delete: {},
+            sync: {},
+          }
         : { read: {}, update: {}, create: {}, delete: {}, sync: {} },
     );
     const data = useProjects();
@@ -669,6 +679,20 @@ describe("projects of one department", () => {
     expect(data.totalsComplete.value).toBe(true);
     expect(data.canEditDepartment("7")).toBe(true);
     expect(data.canEditDepartment("8")).toBe(false);
+    expect(data.canCreateProject.value).toBe(true);
+  });
+
+  it("doesn't offer New project when the user can create projects only under another department", async () => {
+    vi.mocked(orgUnitService.getProjectNodePoolResources).mockResolvedValue({ nodePoolResources: [projectRow("7")] });
+    vi.mocked(permissionService.getPermittedScopesForAction).mockImplementation(async (resource) =>
+      resource === ResourceType.Project
+        ? { read: { departments: ["dep-1"] }, update: {}, create: { departments: ["dep-2"] }, delete: {}, sync: {} }
+        : { read: {}, update: {}, create: {}, delete: {}, sync: {} },
+    );
+    const data = useProjects();
+    await flushPromises();
+
+    expect(data.canCreateProject.value).toBe(false);
   });
 
   it("validates a project's quota against its own non-preemptible usage", async () => {

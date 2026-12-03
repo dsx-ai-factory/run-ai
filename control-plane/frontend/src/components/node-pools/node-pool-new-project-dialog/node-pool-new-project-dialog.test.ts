@@ -21,7 +21,6 @@ vi.mock("@/services/control-plane/org-unit.service/org-unit.service", () => ({
     createProject: vi.fn(),
   },
 }));
-vi.mock("@/stores/permissions.store/index", () => ({ usePermissionStore: () => ({ hasPermission: () => true }) }));
 vi.mock("@/stores/auth.store/index", () => ({ useAuthStore: () => authMocks }));
 vi.mock("@/composables/org-unit/use-access-rule-roles.composable", async () => {
   const { ref } = await import("vue");
@@ -59,9 +58,9 @@ beforeEach(() => {
   authMocks.loadUserOrgUnits.mockReset().mockResolvedValue([]);
 });
 afterEach(() => wrapper?.unmount());
-async function render() {
+async function render(props: Record<string, unknown> = {}) {
   wrapper = mount(Dialog, {
-    props: { clusterId: "cluster", clusterName: "Tokyo", departmentId: "dep-1" },
+    props: { clusterId: "cluster", clusterName: "Tokyo", departmentId: "dep-1", canCreate: true, ...props },
     global: { plugins: [[Quasar, { plugins: { Notify } }], createPinia()], mocks: { $route: { query: {} } } },
   });
   await flushPromises();
@@ -133,15 +132,28 @@ describe("new project creation", () => {
     await create();
     expect(document.querySelector(".department-save-error")?.textContent).toContain("Project created");
     expect(wrapper.emitted("close")).toBeUndefined();
+    expect(wrapper.findComponent(SubjectAddableMultiSelect).props("disable")).toBeFalsy();
+    wrapper
+      .findComponent(SubjectAddableMultiSelect)
+      .vm.$emit("update:selected-subjects", [{ label: "b@test.com", value: "b@test.com" }]);
+    await flushPromises();
 
     await create();
     expect(orgUnitService.createProject).toHaveBeenCalledOnce();
     expect(vi.mocked(accessRuleService.createAccessRule).mock.lastCall?.[0]).toMatchObject({
-      subjectId: "a@test.com",
+      subjectId: "b@test.com",
       roleId: 9,
       scopeId: "new",
       scopeType: "project",
     });
     expect(wrapper.emitted("close")).toHaveLength(1);
+  });
+  it("doesn't create a project when the user can't create one under this department", async () => {
+    const name = await render({ canCreate: false });
+    await name.setValue("project-preview");
+    await new Promise((resolve) => setTimeout(resolve, 350));
+    expect(document.querySelector('[aid="create-project"]')?.hasAttribute("disabled")).toBe(true);
+    await create();
+    expect(orgUnitService.createProject).not.toHaveBeenCalled();
   });
 });

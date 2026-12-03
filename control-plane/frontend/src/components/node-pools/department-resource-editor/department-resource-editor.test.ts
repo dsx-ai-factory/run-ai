@@ -245,6 +245,34 @@ describe("department resource editor", () => {
     expect(wrapper.get(".quota-hint").text()).toContain("to 120");
     wrapper.unmount();
   });
+  it("lets a project's quota go down while projects are still above the department's quota, but not up", async () => {
+    const wrapper = mount(Editor, {
+      props: {
+        value: 26,
+        kind: EResourceEditorKind.Quota,
+        id: "p-1",
+        entity: EOrgUnitSchedulingEntity.Project,
+        context: {
+          entity: EOrgUnitSchedulingEntity.Project,
+          capacity: 30,
+          totalQuota: 34,
+          finiteQuotaSum: 34,
+          unlimitedQuotaCount: 0,
+          enforceQuotaLimit: true,
+        },
+      },
+      global: { plugins: [Quasar], stubs: { EditableCellPopup: popup } },
+    });
+    const menu = wrapper.findComponent(popup);
+    await wrapper.get("input").setValue("28");
+    menu.vm.$emit("apply");
+    expect(wrapper.emitted("apply")).toBeUndefined();
+    await wrapper.get("input").setValue("24");
+    expect(wrapper.find(".text-warning").exists()).toBe(true);
+    menu.vm.$emit("apply");
+    expect(wrapper.emitted("apply")).toEqual([[24]]);
+    wrapper.unmount();
+  });
   it("shows only blocking errors for an invalid quota, restoring advisories for a valid value", async () => {
     const wrapper = mount(Editor, {
       props: {

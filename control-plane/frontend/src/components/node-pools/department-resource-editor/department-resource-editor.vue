@@ -249,6 +249,11 @@ const validation = computed(() => {
     },
     {
       ...context.value,
+      reducesQuota:
+        props.kind === EResourceEditorKind.Quota &&
+        props.value != null &&
+        value !== -1 &&
+        (props.value === -1 || value < props.value),
       totalQuota:
         props.kind === EResourceEditorKind.Quota && quotaBudget.value
           ? quotaBudget.value.otherFiniteQuota + value

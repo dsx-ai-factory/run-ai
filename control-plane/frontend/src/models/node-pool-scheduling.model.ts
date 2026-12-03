@@ -86,6 +86,8 @@ export interface IDepartmentValidationContext {
   enforceChildQuota?: boolean;
   capacity?: number;
   totalQuota?: number;
+  // A project's quota going down is never blocked, so a transfer between projects can be staged one row at a time.
+  reducesQuota?: boolean;
   finiteQuotaSum?: number;
   unlimitedQuotaCount?: number;
 }
@@ -177,7 +179,9 @@ export function validateDepartmentEdit(edit: IDepartmentSchedulingEdit, context:
       (edit.quota != null && edit.quota > context.capacity))
   )
     if (isProject)
-      (context.enforceQuotaLimit ? errors : warnings).push(ESchedulingValidationMessage.ExceedsDepartmentQuota);
+      (context.enforceQuotaLimit && !context.reducesQuota ? errors : warnings).push(
+        ESchedulingValidationMessage.ExceedsDepartmentQuota,
+      );
     else warnings.push(ESchedulingValidationMessage.ExceedsPoolCapacity);
   return { errors, warnings };
 }
@@ -253,6 +257,8 @@ export const NODE_POOL_RESOURCES_PATCH_BATCH_SIZE = 100;
 export interface IDepartmentPages {
   nextOffset?: number;
   loadingAll: boolean;
+  // Ranks whose own pages are all loaded; their counts can still exceed their rows when rows change server-side.
+  exhaustedRanks?: ReadonlySet<string>;
   // With a rank, loads that rank's next page; without one, the next page across all ranks.
   loadNext: (rank?: string) => Promise<boolean>;
   loadAll: () => Promise<boolean>;

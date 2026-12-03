@@ -160,13 +160,17 @@ describe("new department creation", () => {
     await flushPromises();
     expect(wrapper.emitted("close")).toBeUndefined();
     expect(document.querySelector(".department-save-error")?.textContent).toContain("Department created");
-    expect(assignmentControls.every((select) => select.props("disable"))).toBe(true);
+    expect(assignmentControls.every((select) => !select.props("disable"))).toBe(true);
+    wrapper
+      .findComponent(SubjectAddableMultiSelect)
+      .vm.$emit("update:selected-subjects", [{ label: "c@test.com", value: "c@test.com" }]);
+    await flushPromises();
     (document.querySelector('[aid="create-department"]') as HTMLButtonElement).click();
     await flushPromises();
     expect(orgUnitService.createDepartment).toHaveBeenCalledTimes(1);
     expect(accessRuleService.createAccessRule).toHaveBeenCalledTimes(3);
     expect(vi.mocked(accessRuleService.createAccessRule).mock.calls[2][0]).toMatchObject({
-      subjectId: "b@test.com",
+      subjectId: "c@test.com",
       roleId: 7,
       scopeId: "new",
       scopeType: "department",

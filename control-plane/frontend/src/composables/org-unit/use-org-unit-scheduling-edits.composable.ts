@@ -18,6 +18,7 @@ import type { Nodepool } from "@/swagger-models/cluster-service-client";
 import type {
   BatchPatchNodePoolResourcesRequest,
   FailedNodePoolResourcesPatchRequest,
+  NodePoolResourcesPatchRequest,
 } from "@/swagger-models/org-unit-service-client";
 import type { SchedulingRow } from "@/composables/node-pool/use-node-pool-scheduling-data.composable";
 import { buildDepartmentSchedulingPatches } from "@/utils/node-pool-scheduling.util/node-pool-scheduling-save.util";
@@ -36,6 +37,8 @@ export interface IOrgUnitSchedulingEditsOptions {
   ) => Promise<{ failed?: FailedNodePoolResourcesPatchRequest[] }>;
   // Checks that need the server, run once before anything is sent.
   validateBeforeSave?: (draft: SchedulingDraft) => Promise<void>;
+  // Checks across rows, for constraints a single row's editor can't see.
+  validateDraft?: (draft: SchedulingDraft) => string | undefined;
   onSaved: () => void;
 }
 
@@ -93,7 +96,7 @@ export function useOrgUnitSchedulingEdits(options: IOrgUnitSchedulingEditsOption
       if (fields.guaranteedGpus && fields.maxGpuAllocation && isDepartmentLimitBelowQuota(limit, quota))
         return ESchedulingValidationMessage.LimitBelowQuota;
     }
-    return "";
+    return options.validateDraft?.(draft.value) ?? "";
   });
 
   const message = computed(() => saveError.value || (isDirty.value ? validationError.value : ""));
@@ -119,22 +122,24 @@ export function useOrgUnitSchedulingEdits(options: IOrgUnitSchedulingEditsOption
     saving.value = true;
     saveError.value = "";
     const failed: FailedNodePoolResourcesPatchRequest[] = [];
-    let anyBatchSent = false;
+    let anySaved = false;
     try {
       await options.validateBeforeSave?.(draft.value);
       const patchRequests = buildDepartmentSchedulingPatches(pool, draft.value);
+      if (options.entity === EOrgUnitSchedulingEntity.Project) patchRequests.sort(byQuotaChange);
       try {
         for (let start = 0; start < patchRequests.length; start += NODE_POOL_RESOURCES_PATCH_BATCH_SIZE) {
           const batch = patchRequests.slice(start, start + NODE_POOL_RESOURCES_PATCH_BATCH_SIZE);
           const result = await options.batchPatch({ patchRequests: batch });
-          anyBatchSent = true;
           const failedIds = new Set((result.failed ?? []).map((failure) => failure.payload?.orgUnitId));
           for (const row of batch) if (!failedIds.has(row.orgUnitId)) delete draft.value.departments[row.orgUnitId];
           failed.push(...(result.failed ?? []));
+          if (batch.some((row) => !failedIds.has(row.orgUnitId))) anySaved = true;
+          else break;
         }
       } finally {
         await options.refresh();
-        if (anyBatchSent) options.onSaved();
+        if (anySaved) options.onSaved();
       }
       if (failed.length) throw new Error(failedRowsMessage(failed));
     } catch (error) {
@@ -143,6 +148,20 @@ export function useOrgUnitSchedulingEdits(options: IOrgUnitSchedulingEditsOption
     } finally {
       saving.value = false;
     }
+  }
+
+  // The server checks each request's end state against the department's quota, so a batch that raises one project
+  // before a later batch lowers another is rejected even when the final allocation fits.
+  function byQuotaChange(a: NodePoolResourcesPatchRequest, b: NodePoolResourcesPatchRequest): number {
+    return quotaChange(a) - quotaChange(b);
+  }
+  function quotaChange(request: NodePoolResourcesPatchRequest): number {
+    const next = request.resources?.gpu?.deserved;
+    if (next == null) return 0;
+    if (next === -1) return Infinity;
+    const saved = options.rows.value.find((row) => row.orgUnitId === request.orgUnitId)?.resources.gpu?.deserved;
+    if (saved == null) return 0;
+    return saved === -1 ? -Infinity : next - saved;
   }
 
   // A rejection that covers a whole department comes back once per row with the same message; show it once.
