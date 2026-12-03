@@ -14,6 +14,7 @@ import { requestToLeave } from "@/services/infra/router.service/router.service";
 import { NodePoolSchedulingSettings as Settings } from "@/components/node-pools/node-pool-scheduling-settings";
 import { NodePoolDepartmentTable as Table } from "@/components/org-unit/v2/common/node-pool-department-table";
 import { RunaiBaseDialog } from "@/components/common/runai-base-dialog";
+import { UnsavedChangesDialog } from "@/components/org-unit/v2/common/unsaved-changes-dialog";
 import { RunaiSegmentedButton } from "@/components/common/runai-segmented-button";
 import NodePoolSchedulingStep from "./node-pool-scheduling-step.vue";
 import { NodePoolNewDepartmentDialog as NewDepartment } from "@/components/node-pools/node-pool-new-department-dialog";
@@ -769,7 +770,18 @@ describe("scheduling step with all modes enabled", () => {
     },
   );
 
-  it("navigates through the stepper without saving a dirty or invalid draft", async () => {
+  it("moves through the stepper without a dialog when nothing changed", async () => {
+    const wrapper = render();
+    await wrapper.setProps({ canSavePool: true });
+    await wrapper.get('[aid="wizard-step-item-topology"]').trigger("click");
+    await flushPromises();
+    expect(wrapper.findComponent(UnsavedChangesDialog).exists()).toBe(false);
+    expect(wrapper.emitted("open-topology")).toHaveLength(1);
+    expect(wrapper.emitted("leave-approved")).toHaveLength(1);
+    wrapper.unmount();
+  });
+
+  it("asks to save or discard a dirty draft before the stepper moves, and stays while it is invalid", async () => {
     const wrapper = render();
     await wrapper.setProps({ canSavePool: true });
     saveMocks.patchPool.mockClear();
@@ -777,11 +789,20 @@ describe("scheduling step with all modes enabled", () => {
     wrapper.findComponent(Table).vm.$emit("edit", { id: "a", weight: 1.5 });
     await wrapper.vm.$nextTick();
     expect(wrapper.get('[aid="scheduling-save-continue"]').attributes("disabled")).toBeDefined();
+
     await wrapper.get('[aid="wizard-step-item-identity"]').trigger("click");
-    expect(wrapper.emitted("open-identity")).toHaveLength(1);
-    expect(wrapper.emitted("open-topology")).toBeUndefined();
+    await flushPromises();
+    wrapper.findComponent(UnsavedChangesDialog).vm.$emit("save");
+    await flushPromises();
+    expect(wrapper.findComponent(UnsavedChangesDialog).exists()).toBe(false);
+    expect(wrapper.emitted("open-identity")).toBeUndefined();
+
     await wrapper.get('[aid="wizard-step-item-topology"]').trigger("click");
+    await flushPromises();
+    wrapper.findComponent(UnsavedChangesDialog).vm.$emit("discard");
+    await flushPromises();
     expect(wrapper.emitted("open-topology")).toHaveLength(1);
+    expect(wrapper.emitted("open-identity")).toBeUndefined();
     expect(saveMocks.patchPool).not.toHaveBeenCalled();
     expect(saveMocks.patchDepartments).not.toHaveBeenCalled();
     wrapper.unmount();
