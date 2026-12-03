@@ -89,7 +89,11 @@
           :label="currentStep?.title"
           default-opened
           disable-closing
-          :body-no-padding="currentStep?.name === EStepNames.GpuQuota || currentStep?.name === EStepNames.Projects"
+          :body-no-padding="
+            currentStep?.name === EStepNames.GpuQuota ||
+            currentStep?.name === EStepNames.CPUQuota ||
+            currentStep?.name === EStepNames.Projects
+          "
         >
           <gpu-allocation-step
             v-if="currentStep?.name === EStepNames.GpuQuota && currentDepartmentId() && selectedNodePoolId"
@@ -104,7 +108,7 @@
             :read-only="readOnly"
             :is-only-node-pool="isSingleNodePool"
             @update:department-values="setDepartmentValues"
-            @saved="gpuResourcesSavedVersion++"
+            @saved="resourcesSavedVersion++"
           />
           <projects-step
             v-else-if="currentStep?.name === EStepNames.Projects && currentDepartmentId() && selectedNodePoolId"
@@ -120,6 +124,21 @@
             :is-only-node-pool="isSingleNodePool"
             @update:table-rows="gpuTableRows = Math.min($event, MAX_GPU_LOADING_ROWS)"
             @project-created="reloadProjectsCount"
+          />
+          <cpu-allocation-step
+            v-else-if="currentStep?.name === EStepNames.CPUQuota && currentDepartmentId() && selectedNodePoolId"
+            ref="cpuAllocationRef"
+            :key="selectedNodePoolId"
+            :department-id="currentDepartmentId() ?? ''"
+            :node-pool-id="selectedNodePoolId"
+            :node-pool-name="selectedNodePool"
+            :resources="localDepartment.resources ?? []"
+            :node-pool-quota-statuses="cpuValidationSource.status?.nodePoolQuotaStatuses"
+            :subordinate-resources="cpuValidationSource.projectsAggregatedResources"
+            :node-pool-totals="nodePoolTotals"
+            :read-only="readOnly"
+            :is-only-node-pool="isSingleNodePool"
+            @saved="handleCpuAllocationSaved"
           />
           <div v-else class="step-placeholder" :aid="`department-step-${currentStep?.name}-${selectedNodePool}`" />
         </runai-expansion-item>
@@ -198,6 +217,7 @@ import { UnsavedChangesDialog } from "@/components/org-unit/v2/common/unsaved-ch
 import { NodePoolsPriorityList } from "@/components/org-unit/v2/common/node-pools-priority-list";
 import { GpuAllocationStep } from "@/components/org-unit/v2/department/steps/gpu-allocation-step";
 import { ProjectsStep } from "@/components/org-unit/v2/department/steps/projects-step";
+import { CpuAllocationStep } from "@/components/org-unit/v2/department/steps/cpu-allocation-step";
 import { SchedulingRulesStep } from "@/components/org-unit/v2/common/scheduling-rules-step";
 import { AccessRulesStep } from "@/components/org-unit/v2/common/access-rules-step";
 import { ScopeNameStep } from "@/components/org-unit/v2/department/steps/scope-name-step";
@@ -384,6 +404,7 @@ const stepNodePools = computed<string[]>(() => {
 
 const selectedNodePool = ref("");
 const gpuAllocationRef = ref<InstanceType<typeof GpuAllocationStep>>();
+const cpuAllocationRef = ref<InstanceType<typeof CpuAllocationStep>>();
 const projectsStepRef = ref<InstanceType<typeof ProjectsStep>>();
 const projectsCount = ref<number | undefined>(props.isNewDepartment ? 0 : undefined);
 
@@ -410,6 +431,7 @@ const guardedSelectedNodePool = computed({
 const footerSavesStep = computed(
   () =>
     (currentStep.value?.name === EStepNames.GpuQuota && !!gpuAllocationRef.value?.savesInFooter) ||
+    (currentStep.value?.name === EStepNames.CPUQuota && !!cpuAllocationRef.value?.savesInFooter) ||
     (currentStep.value?.name === EStepNames.Projects && !!projectsStepRef.value?.savesInFooter),
 );
 
@@ -490,33 +512,49 @@ const handleNodePoolsReorder = (reordered: string[]): void => {
   localDepartment.value.defaultNodePools = [...reordered];
 };
 
-// The GPU allocation step saves GPU values on its own, but every department update sends all pools' values,
-// so after such a save the form's copy is stale and the next update (name, scheduling rules, pool order)
+// The GPU and CPU allocation steps save their values on their own, but every department update sends all pools'
+// values, so after such a save the form's copy is stale and the next update (name, scheduling rules, pool order)
 // would undo it. Each update first takes the saved values.
-const gpuResourcesSavedVersion = ref(0);
-let gpuResourcesSyncedVersion = 0;
-const syncSavedGpuResources = async (): Promise<void> => {
-  const version = gpuResourcesSavedVersion.value;
+const resourcesSavedVersion = ref(0);
+let resourcesSyncedVersion = 0;
+const syncSavedResources = async ({ notifyFailure = true } = {}): Promise<void> => {
+  const version = resourcesSavedVersion.value;
   const id = currentDepartmentId();
-  if (!id || gpuResourcesSyncedVersion >= version) return;
+  if (!id || resourcesSyncedVersion >= version) return;
   try {
     const saved = await orgUnitService.getDepartment(id);
     const savedByPool = new Map(saved.resources.map((resource) => [resource.nodePool?.id, resource]));
     localDepartment.value.resources = localDepartment.value.resources?.map((resource) => {
       const savedResource = savedByPool.get(resource.nodePool?.id);
-      return savedResource ? { ...resource, gpu: savedResource.gpu, rank: savedResource.rank } : resource;
+      return savedResource
+        ? {
+            ...resource,
+            gpu: savedResource.gpu,
+            rank: savedResource.rank,
+            cpu: savedResource.cpu,
+            memory: savedResource.memory,
+          }
+        : resource;
     });
-    gpuResourcesSyncedVersion = Math.max(gpuResourcesSyncedVersion, version);
+    resourcesSyncedVersion = Math.max(resourcesSyncedVersion, version);
   } catch (error) {
-    $q.notify(alertUtil.getError("The department wasn't saved: its saved GPU allocation couldn't be loaded"));
+    if (notifyFailure)
+      $q.notify(alertUtil.getError("The department wasn't saved: its saved node pool allocation couldn't be loaded"));
     throw error;
   }
+};
+
+// The CPU step shows the form's copy, so it takes the saved values right away. If that load fails, the step
+// keeps what it saved and the next department update loads it again.
+const handleCpuAllocationSaved = async (): Promise<void> => {
+  resourcesSavedVersion.value++;
+  await syncSavedResources({ notifyFailure: false }).catch(() => undefined);
 };
 
 // Resolves only once the update succeeds, so a failed save keeps the order unsaved and the user on the step.
 const saveNodePoolOrder = async (): Promise<void> => {
   const savedOrder = [...(localDepartment.value.defaultNodePools ?? [])];
-  await syncSavedGpuResources();
+  await syncSavedResources();
   return new Promise((resolve, reject) => {
     emit("on-save", {
       department: localDepartment.value,
@@ -571,7 +609,34 @@ unsavedGuard.registerStepGuard(EStepNames.Projects, {
   discard: () => projectsStepRef.value?.discard(),
 });
 
+// Reordering is locked in this step too, so its guard covers only the CPU values.
+const saveCpuAllocationStep = async (): Promise<void> => {
+  await cpuAllocationRef.value?.save();
+};
+
+unsavedGuard.registerStepGuard(EStepNames.CPUQuota, {
+  isDirty: () => !!cpuAllocationRef.value?.isDirty,
+  save: saveCpuAllocationStep,
+  discard: () => cpuAllocationRef.value?.discard(),
+});
+
 const currentDepartmentId = (): string | undefined => (localDepartment.value as Department).id;
+
+// Projects created or edited in this form change what the CPU quota is checked against.
+const cpuValidationDepartment = ref<Department>();
+watch(
+  () => currentStep.value?.name === EStepNames.CPUQuota && currentDepartmentId(),
+  async (departmentId) => {
+    if (!departmentId) return;
+    try {
+      cpuValidationDepartment.value = await orgUnitService.getDepartment(departmentId);
+    } catch {
+      cpuValidationDepartment.value = undefined;
+    }
+  },
+  { immediate: true },
+);
+const cpuValidationSource = computed(() => cpuValidationDepartment.value ?? (props.department as Department));
 
 // The Access rules step can add or remove administrator rules too, so the summary reloads them.
 const handleAccessRulesCreated = (createdAccessRules: AccessRulesBatchCreateResponse): void => {
@@ -599,7 +664,7 @@ const handleSaveSchedulingRules = async (payload: {
   if (!(await validate())) return;
 
   try {
-    await syncSavedGpuResources();
+    await syncSavedResources();
   } catch {
     return;
   }
@@ -676,7 +741,7 @@ const saveScopeStep = async (
   action: ESaveOrgUnitAction,
   { refreshCounts }: { refreshCounts: boolean },
 ): Promise<void> => {
-  await syncSavedGpuResources();
+  await syncSavedResources();
   return new Promise((resolve, reject) => {
     let isAdministratorsFailed = false;
     emit("on-save", {
@@ -714,6 +779,7 @@ const saveStepFromFooter = async (action: SubmittingAction, then: () => void | P
   submittingAction.value = action;
   try {
     if (currentStep.value?.name === EStepNames.Projects) await saveProjectsStep();
+    else if (currentStep.value?.name === EStepNames.CPUQuota) await saveCpuAllocationStep();
     else await saveGpuAllocationStep();
     await then();
   } catch {
