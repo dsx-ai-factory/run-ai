@@ -12,7 +12,6 @@ RUN mkdir -p /temp/tmp && \
 FROM scratch
 
 ARG TARGETARCH
-# Directory holding the compiled binary. The integration-tests setup points it at the mock build.
 ARG BIN_DIR=bin
 ENV TARGETARCH=$TARGETARCH
 

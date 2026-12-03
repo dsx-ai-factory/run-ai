@@ -25,14 +25,10 @@ GINKGO_COMMAND+=--skip-package=integration-tests
 
 PACKAGE=github.com/dsx-ai-factory/run-ai/control-plane/cluster-service
 
-# Compile-time switch that replaces the authorization client (and the other service clients) with
-# permissive mocks. It is baked into the binary with -ldflags, so it cannot be changed at runtime.
-# Never set it for a release build; only the integration-tests binary is built with it (see below).
 USE_MOCKS?=false
-GO_LDFLAGS='-X ${PACKAGE}/internal/buildflags.useMocks=${USE_MOCKS}'
+BUILDFLAGS_PACKAGE=github.com/dsx-ai-factory/run-ai/runai-common-packages/config/buildflags
+GO_LDFLAGS='-X ${BUILDFLAGS_PACKAGE}.useMocks=${USE_MOCKS}'
 
-# The integration-tests binary is built into its own directory so the mock build can never end up
-# in bin/, which is what the release image is built from.
 INTEG_BIN_DIR=bin/integration
 
 ##@ Basic Commands
@@ -40,7 +36,6 @@ INTEG_BIN_DIR=bin/integration
 test: build test-ginkgo integration-tests ## Run unit tests + integration tests.
 .PHONY: test
 
-# Builds the mock-enabled service binaries (USE_MOCKS=true) into ${INTEG_BIN_DIR}.
 build-go-integration:
 	@ mkdir -p ${INTEG_BIN_DIR}
 	$(MAKE) build-go BUILD_DIR=${INTEG_BIN_DIR} USE_MOCKS=true

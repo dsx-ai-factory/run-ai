@@ -31,7 +31,6 @@ func TestUseMocks(t *testing.T) {
 	}
 }
 
-// A binary built without -ldflags must never use mocks.
 func TestUseMocksDefaultsToFalse(t *testing.T) {
 	if original := "false"; useMocks != original {
 		t.Skipf("useMocks overridden at build time (%q)", useMocks)

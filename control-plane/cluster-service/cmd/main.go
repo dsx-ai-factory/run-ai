@@ -13,7 +13,6 @@ import (
 	"time"
 
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/internal/auth"
-	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/internal/buildflags"
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/internal/mocks"
 	clustercpconfigprovider "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/business/cluster-cp-config/provider"
 	access_control "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/business/cluster-infra/access-control"
@@ -42,6 +41,7 @@ import (
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/router"
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/cache/v2"
 	runai_config "github.com/dsx-ai-factory/run-ai/runai-common-packages/config"
+	"github.com/dsx-ai-factory/run-ai/runai-common-packages/config/buildflags"
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/logging"
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/metrics"
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/runaidb"
@@ -68,7 +68,7 @@ func init() {
 	}
 	authorization_client.Init(nil)
 	if os.Getenv("USE_MOCKS") != "" && !buildflags.UseMocks() {
-		logging.Warnf("USE_MOCKS is ignored: mocks are a build-time flag (see internal/buildflags), and this binary was built without them")
+		logging.Warnf("USE_MOCKS is ignored: mocks are a build-time flag (see runai-common-packages/config/buildflags), and this binary was built without them")
 	}
 	if buildflags.UseMocks() {
 		authorization_client.SetMockAuthorizationClient(auth.MockService{})
