@@ -93,12 +93,15 @@ var _ = Describe("getLimitsByWorkloadType — WorkloadRunner category routing", 
 		InferenceJobTimeLimitSecs:                    infTime,
 	}
 
-	It("routes an Inference-category runner to the inference time limit, with no idle limit", func() {
+	It("keeps an Inference-category runner observed but not enforced until inference has a stop action", func() {
+		// SuspendRunner cannot suspend the resource an inference runner wraps, so routing
+		// the limit here would turn every expiry into a suspend error.
 		task := &WorkloadTask{WorkloadType: constants.KindWorkloadRunner, Category: constants.KindInferenceWorkload}
 		timeLimit, idleLimit, err := getLimitsByWorkloadType(pq, task)
 		Expect(err).To(BeNil())
-		Expect(timeLimit).To(Equal(infTime))
+		Expect(timeLimit).To(BeZero())
 		Expect(idleLimit).To(BeZero())
+		Expect(pq.InferenceJobTimeLimitSecs).To(Equal(infTime))
 	})
 
 	It("routes an Interactive-category runner to interactive limits", func() {

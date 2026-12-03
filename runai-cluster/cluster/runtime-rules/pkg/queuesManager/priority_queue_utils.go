@@ -318,8 +318,11 @@ func getLimitsByWorkloadType(projectQueue *ProjectQueue, workloadTask *WorkloadT
 	case constants.KindWorkloadRunner:
 		// A runner is governed by the category derived from its wrapped Kind.
 		// An empty Category yields zero limits (observed but not enforced).
+		// Inference is classified and carries InferenceJobTimeLimitSecs, but stays
+		// observed only: SuspendRunner cannot suspend the resource it wraps, so the
+		// limit is routed here once inference has its own stop action.
 		switch workloadTask.Category {
-		case constants.KindInteractiveWorkload, constants.KindTrainingWorkload, constants.KindDistributedWorkload, constants.KindInferenceWorkload:
+		case constants.KindInteractiveWorkload, constants.KindTrainingWorkload, constants.KindDistributedWorkload:
 			timeLimitSecs, idleLimitSecs := limitsForCategory(projectQueue, workloadTask.Category, workloadTask.IsPreemptible)
 			return timeLimitSecs, idleLimitSecs, nil
 		default:
@@ -331,7 +334,7 @@ func getLimitsByWorkloadType(projectQueue *ProjectQueue, workloadTask *WorkloadT
 }
 
 // limitsForCategory returns the project time and idle limits for the runner's
-// classification bucket. Inference gets a time limit only, never an idle limit.
+// classification bucket.
 func limitsForCategory(projectQueue *ProjectQueue, category string, isPreemptible bool) (timeLimitSecs int64, idleLimitSecs int64) {
 	switch category {
 	case constants.KindInteractiveWorkload:
@@ -344,8 +347,6 @@ func limitsForCategory(projectQueue *ProjectQueue, category string, isPreemptibl
 	case constants.KindTrainingWorkload, constants.KindDistributedWorkload:
 		timeLimitSecs = projectQueue.TrainingJobTimeLimitSecs
 		idleLimitSecs = projectQueue.TrainingJobMaxIdleDurationSecs
-	case constants.KindInferenceWorkload:
-		timeLimitSecs = projectQueue.InferenceJobTimeLimitSecs
 	}
 	return timeLimitSecs, idleLimitSecs
 }
