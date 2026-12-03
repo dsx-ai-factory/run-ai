@@ -146,8 +146,9 @@ func (s *NodePoolsApiService) resetOrgUnits(ctx context.Context, nodepool models
 }
 
 // validateCallerCanResetOrgUnits is needed because resets go through org-unit-service's internal API, which doesn't
-// authorize the caller. It requires what the public reset endpoints require: update on every department and project
-// in the cluster.
+// authorize the caller. It accepts only system, tenant or cluster update scopes on departments and projects. That is
+// stricter than the public reset endpoints, which also accept a caller holding every org unit by its own scope: a
+// reset covers org units created after the check too.
 func (s *NodePoolsApiService) validateCallerCanResetOrgUnits(ctx context.Context, nodepool models.Nodepool, refused string) *api.Error {
 	for _, resourceType := range []authorization_api.ResourceType{authorization_api.RESOURCETYPE_DEPARTMENT, authorization_api.RESOURCETYPE_PROJECT} {
 		scopes, _, err := s.authorizationClient.GetPermittedScopes(ctx, resourceType, ptr.To(authorization_api.ACTION_UPDATE))
