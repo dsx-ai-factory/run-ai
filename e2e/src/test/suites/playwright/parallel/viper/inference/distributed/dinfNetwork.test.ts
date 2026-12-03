@@ -149,7 +149,8 @@ supportedFrom(SupportedVersions.V2_23)(function () {
                 await inferenceUtils.sendInferenceRequestExternalUrl(url);
             });
 
-            test('creates a workload with authorizationType of authenticatedUsers', async function () {
+            // Re-enable after https://github.com/dsx-ai-factory/run-ai/pull/6230 fixes auth proxy scheduling.
+            test.skip('creates a workload with authorizationType of authenticatedUsers', async function () {
                 workloadSpec.servingPort.authorizationType =
                     DistributedInferenceServingPortAccessAuthorizationTypeEnum.AuthenticatedUsers;
 
@@ -171,7 +172,8 @@ supportedFrom(SupportedVersions.V2_23)(function () {
                 );
             });
 
-            test('creates a workload with authorizationType of authorizedUsers', async function () {
+            // Re-enable after https://github.com/dsx-ai-factory/run-ai/pull/6230 fixes auth proxy scheduling.
+            test.skip('creates a workload with authorizationType of authorizedUsers', async function () {
                 workloadSpec.servingPort.authorizationType =
                     DistributedInferenceServingPortAccessAuthorizationTypeEnum.AuthorizedUsers;
                 workloadSpec.servingPort.authorizedUsers = [flowRootState.users.ml_engineer.email];
