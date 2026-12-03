@@ -18,6 +18,8 @@ import (
 )
 
 var _ = Describe("Extended resources with GPU sizing", func() {
+	const fractionalRule = "together with a fractional GPU"
+
 	extended := func(name, quantity string, exclude bool) api.ExtendedResource {
 		entry := api.ExtendedResource{}
 		entry.SetResource(name)
@@ -50,6 +52,7 @@ var _ = Describe("Extended resources with GPU sizing", func() {
 			Expect(err.Code).To(Equal(int32(http.StatusBadRequest)))
 			Expect(err.Message).To(ContainSubstring("compute.extendedResources"))
 			Expect(err.Message).To(ContainSubstring(NvidiaResourceName))
+			Expect(err.Message).To(ContainSubstring(fractionalRule))
 			Expect(resources.Requests).To(BeEmpty())
 			Expect(resources.Limits).To(BeEmpty())
 		},
@@ -71,10 +74,26 @@ var _ = Describe("Extended resources with GPU sizing", func() {
 		},
 		Entry("portion with another extended resource", portion(0.5), extended("vendor.example/nic", "1", false), corev1.ResourceName("vendor.example/nic")),
 		Entry("portion with the GPU resource excluded", portion(0.5), extended(NvidiaResourceName, "1", true), corev1.ResourceName("")),
-		Entry("whole-GPU portion with the GPU resource", portion(1), extended(NvidiaResourceName, "1", false), corev1.ResourceName(NvidiaResourceName)),
-		Entry("whole devices without an accelerator", &GpuSizingInfo{ResourceName: NvidiaResourceName, NumDevices: convutils.Ref(int32(2))},
-			extended(NvidiaResourceName, "2", false), corev1.ResourceName(NvidiaResourceName)),
-		Entry("empty GPU memory request", memory(""), extended(NvidiaResourceName, "1", false), corev1.ResourceName(NvidiaResourceName)),
 		Entry("no GPU sizing", nil, extended(NvidiaResourceName, "1", false), corev1.ResourceName(NvidiaResourceName)),
+	)
+
+	// Whether whole-device sizing may also list the GPU resource is up to the
+	// whole-device duplicate check, so these cases only assert that the
+	// fractional rule does not fire.
+	DescribeTable("does not apply the fractional rule to whole-device sizing",
+		func(sizing *GpuSizingInfo, entry api.ExtendedResource) {
+			Expect(sizing.isFractionalRequest()).To(BeFalse())
+			err, resources := compose(sizing, entry)
+			if err != nil {
+				Expect(err.Message).NotTo(ContainSubstring(fractionalRule))
+				return
+			}
+			Expect(resources.Requests).To(HaveKey(corev1.ResourceName(NvidiaResourceName)))
+			Expect(resources.Limits).To(HaveKey(corev1.ResourceName(NvidiaResourceName)))
+		},
+		Entry("whole-GPU portion with the GPU resource", portion(1), extended(NvidiaResourceName, "1", false)),
+		Entry("whole devices without an accelerator", &GpuSizingInfo{ResourceName: NvidiaResourceName, NumDevices: convutils.Ref(int32(2))},
+			extended(NvidiaResourceName, "2", false)),
+		Entry("empty GPU memory request", memory(""), extended(NvidiaResourceName, "1", false)),
 	)
 })
