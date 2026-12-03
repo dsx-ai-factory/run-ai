@@ -177,6 +177,13 @@
         </runai-expansion-wrapper>
       </fieldset>
     </runai-form-wrapper>
+    <unsaved-changes-dialog
+      v-if="dialogOpen"
+      :model-value="true"
+      @update:model-value="cancelChanges"
+      @save="saveChanges"
+      @discard="discardStepChanges"
+    />
     <template #content-footer>
       <div class="scheduling-footer">
         <p v-if="saveError || validationError" class="text-negative" role="alert">{{ saveError || validationError }}</p>
@@ -234,6 +241,12 @@ import { ESchedulingMode } from "@/models/scheduling-mode.model";
 import { ENABLE_NON_QUOTA_SCHEDULING_MODES } from "@/constants/node-pool.constants";
 import { useNodePoolTopologySupport } from "@/composables/node-pool/use-node-pool-topology-support.composable";
 import { NODE_POOL_IMMUTABLE_TOOLTIP, getNodePoolWizardSteps } from "@/models/node-pool.model";
+import {
+  completedNodePoolSteps,
+  markNodePoolStepComplete,
+} from "@/composables/node-pool/use-node-pool-wizard-navigation.composable";
+import { useNodePoolStepGuard } from "@/composables/node-pool/use-node-pool-step-guard.composable";
+import { UnsavedChangesDialog } from "@/components/org-unit/v2/common/unsaved-changes-dialog";
 
 import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { buildSchedulingSave } from "@/utils/node-pool-scheduling.util/node-pool-scheduling-save.util";
@@ -328,12 +341,16 @@ const modeExplanations: Record<string, string> = {
   [ESchedulingMode.Guaranteed]:
     "Each department has a guaranteed GPU quota. Any unused quota is redistributed by rank and weight.",
 };
-const steps = getNodePoolWizardSteps("scheduling");
+const steps = computed(() => getNodePoolWizardSteps(false, completedNodePoolSteps(props.pool.id)));
 const topologySupport = useNodePoolTopologySupport(() => props.pool.clusterId);
 const departmentsReadOnly = computed(() => !props.canViewDepartments || !props.canEditDepartments);
 function onStepClick({ name }: { name: string }) {
-  if (!navigationDisabled.value && name === "identity") emit("open-identity");
-  if (name === "topology") openTopology();
+  if (navigationDisabled.value || (name !== "identity" && name !== "topology")) return;
+  void requestStep(() => {
+    emit("leave-approved");
+    if (name === "identity") emit("open-identity");
+    else emit("open-topology");
+  });
 }
 function openTopology() {
   if (!navigationDisabled.value) emit("open-topology");
@@ -569,7 +586,23 @@ const saveDisabled = computed(
     editedRowsPending.value ||
     !!validationError.value,
 );
+const {
+  dialogOpen,
+  requestStep,
+  saveChanges,
+  discardChanges: discardStepChanges,
+  cancelChanges,
+} = useNodePoolStepGuard("scheduling", {
+  isDirty: () => hasChanges.value,
+  validate: () => !hasChanges.value || !validationError.value,
+  save: async () => !!(await persist()),
+  discard: discardChanges,
+});
 async function save(destination: "close" | "continue" = "close") {
+  const pool = await persist();
+  if (pool) emit("saved", pool, destination);
+}
+async function persist(): Promise<Nodepool | undefined> {
   if (saveDisabled.value) return;
   saving.value = true;
   emit("saving", true);
@@ -587,7 +620,8 @@ async function save(destination: "close" | "continue" = "close") {
     const pool = await saver.save(draft.value);
     saving.value = false;
     emit("saving", false);
-    emit("saved", pool, destination);
+    markNodePoolStepComplete(pool.id, "scheduling");
+    return pool;
   } catch (error) {
     if (saver.savedPool) {
       needsSavedRefresh.value = true;

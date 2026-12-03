@@ -22,13 +22,14 @@ const NODE_POOL_WIZARD_STEPS = [
 
 export const NODE_POOL_IMMUTABLE_TOOLTIP = "This can’t be modified once a node pool has been created";
 
-export function getNodePoolWizardSteps(active: (typeof NODE_POOL_WIZARD_STEPS)[number]["name"], creating = false) {
-  const current = NODE_POOL_WIZARD_STEPS.findIndex((step) => step.name === active);
-  return NODE_POOL_WIZARD_STEPS.map((step, index) => {
+export type NodePoolWizardStepName = (typeof NODE_POOL_WIZARD_STEPS)[number]["name"];
+
+export function getNodePoolWizardSteps(creating = false, completed: readonly NodePoolWizardStepName[] = []) {
+  return NODE_POOL_WIZARD_STEPS.map((step) => {
     const disabled = creating && step.name !== "identity";
     return {
       ...step,
-      done: index < current,
+      done: completed.includes(step.name),
       disabled,
       tooltip: disabled ? "Complete the first step to enable the steps that follow" : undefined,
     };

@@ -53,6 +53,7 @@ describe("node pool topology step", () => {
     const wrapper = await render();
     try {
       await wrapper.get('[aid="wizard-step-item-identity"]').trigger("click");
+      await flushPromises();
       expect(wrapper.emitted("open-identity")).toHaveLength(1);
       expect(patchNodepool).not.toHaveBeenCalled();
     } finally {
