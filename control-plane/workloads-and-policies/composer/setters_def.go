@@ -91,11 +91,13 @@ type EnvVarInfo struct {
 type FnEnvVarSetter func([]EnvVarInfo, any, any) *workloadsApi.Error
 
 type GpuSizingInfo struct {
-	NumDevices     *int32
-	MemoryRequest  *string
-	MemoryLimit    *string
-	PortionRequest *float64
-	PortionLimit   *float64
+	ResourceName        string
+	NumDevices          *int32
+	MemoryRequest       *string
+	MemoryLimit         *string
+	PortionRequest      *float64
+	PortionLimit        *float64
+	explicitAccelerator bool
 }
 
 func (gsi *GpuSizingInfo) IsGpuRequested() bool {
@@ -119,12 +121,23 @@ type FnRequestedPodsSetter func(*workloadsApi.RequestedPods, any, any) *workload
 
 type FnNodeAffinitySetter func([][]corev1.NodeSelectorRequirement, any, any) *workloadsApi.Error
 
+type GPUPlacementInfo struct {
+	ModelRequirement *corev1.NodeSelectorRequirement
+	NodePools        []string
+}
+
+type FnGPUPlacementSetter func(*GPUPlacementInfo, any, any) *workloadsApi.Error
+
 type FnPodAffinitySetter func(*workloadsApi.PodAffinity, any, any) *workloadsApi.Error
 
 // NodePoolsInfo contains the requested node pools and the actual node pools from the cluster
 type NodePoolsInfo struct {
-	RequestedNodePools []string
-	ActualNodePools    []clusterApi.Nodepool
+	// EnforcePoolAndAffinityConstraints keeps existing required node affinity when adding
+	// pool constraints for GPU selection, even when both use the same label key.
+	// It also enforces a lone default pool and rejects the request if all selected pools are deleting.
+	EnforcePoolAndAffinityConstraints bool
+	RequestedNodePools                []string
+	ActualNodePools                   []clusterApi.Nodepool
 }
 
 type FnNodePoolsSetter func(*NodePoolsInfo, any, any) *workloadsApi.Error

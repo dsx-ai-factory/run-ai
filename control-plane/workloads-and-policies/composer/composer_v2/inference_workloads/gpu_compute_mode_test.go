@@ -25,7 +25,7 @@ var _ = Describe("GPU mode annotation projection", func() {
 		c := NewInferenceToKnativeComposer("example", "p1", "runai-p1", "user", nil, options)
 		target := NewMinimalKnativeServiceTarget()
 		target.Service.Spec.Template.Spec.Containers = []corev1.Container{{Name: "inference-main"}, {Name: "auth-proxy"}}
-		Expect(c.processComputeFields(context.Background(), &src, target)()).To(BeNil())
+		Expect(c.processComputeFields(context.Background(), &src, nil, target)()).To(BeNil())
 		Expect(target.Service.Spec.Template.Annotations).To(HaveKeyWithValue("nvidia.com/container.inference-main.gpu-compute.mode", mode))
 		Expect(target.Service.Spec.Template.Annotations).NotTo(HaveKey("nvidia.com/container.auth-proxy.gpu-compute.mode"))
 		Expect(target.Service.Spec.Template.Annotations).To(HaveKeyWithValue(composer.GpuFractionAnnotation, "0.25"))
