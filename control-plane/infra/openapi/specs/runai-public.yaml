@@ -10846,7 +10846,7 @@ paths:
     put:
       summary: Update workload spec.
       operationId: update_workload_v2
-      description: Update the specification of an existing workload.
+      description: Update the specification of an existing workload. For workloads submitted through the public YAML API, omit the manifest's metadata.name and metadata.namespace or keep their existing values. Changing either field returns HTTP 400.
       tags:
         - Workloads V2
       parameters:
@@ -10864,6 +10864,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/WorkloadV2'
+        '400':
+          $ref: '#/components/responses/400BadRequest'
         '401':
           $ref: '#/components/responses/401Unauthorized'
         '403':
@@ -30138,7 +30140,19 @@ components:
               $ref: '#/components/schemas/PhaseUpdate'
     WorkloadMetricType:
       type: string
-      description: Specify which metric data to request.
+      description: |
+        Specify which metric data to request.
+
+        The vLLM token usage metrics require cluster version 3.1 or later. Each returns one result for the requested `start` to `end` period, so `numberOfSamples` does not apply. The period must be at least one second.
+
+        - `VLLM_PROMPT_TOKENS_TOTAL` - Input tokens processed in the period, including cached input tokens.
+        - `VLLM_GENERATION_TOKENS_TOTAL` - Output tokens generated in the period.
+        - `VLLM_CACHED_PROMPT_TOKENS_TOTAL` - Input tokens served from the prefix cache in the period, already included in `VLLM_PROMPT_TOKENS_TOTAL`. Requires vLLM 0.16.0 or later.
+        - `VLLM_FINISHED_ENGINE_REQUEST_COUNT` - Engine requests that finished in the period.
+        - `VLLM_PROMPT_TOKENS_PER_REQUEST_AVG`, `VLLM_GENERATION_TOKENS_PER_REQUEST_AVG` - Average input or output tokens per finished engine request in the period.
+        - `VLLM_PROMPT_TOKENS_PER_REQUEST_PERCENTILES`, `VLLM_GENERATION_TOKENS_PER_REQUEST_PERCENTILES` - Approximate p50, p95 and p99 input or output tokens per finished engine request in the period.
+
+        All values are in tokens, except the request count.
       enum:
         - GPU_UTILIZATION
         - GPU_MEMORY_USAGE_BYTES
@@ -30177,6 +30191,14 @@ components:
         - VLLM_REQUEST_PREFILL_TIME_SECONDS_PERCENTILES
         - VLLM_REQUEST_DECODE_TIME_SECONDS_PERCENTILES
         - VLLM_INTER_TOKEN_LATENCY_SECONDS_PERCENTILES
+        - VLLM_PROMPT_TOKENS_TOTAL
+        - VLLM_GENERATION_TOKENS_TOTAL
+        - VLLM_CACHED_PROMPT_TOKENS_TOTAL
+        - VLLM_FINISHED_ENGINE_REQUEST_COUNT
+        - VLLM_PROMPT_TOKENS_PER_REQUEST_AVG
+        - VLLM_GENERATION_TOKENS_PER_REQUEST_AVG
+        - VLLM_PROMPT_TOKENS_PER_REQUEST_PERCENTILES
+        - VLLM_GENERATION_TOKENS_PER_REQUEST_PERCENTILES
         - NVLINK_BANDWIDTH_TOTAL
     WorkloadCreationMeta:
       required:
@@ -31480,8 +31502,8 @@ components:
             $ref: '#/components/schemas/WorkflowStorageRefInput'
           maxItems: 1000
           nullable: true
-        outputs:
-          description: The folder in which the task writes its outputs. Its files are kept in the storage, in a folder of the task's own.
+        output:
+          description: The folder in which the task writes its output. Its files are kept in the storage, in a folder of the task's own.
           properties:
             mountPath:
               $ref: '#/components/schemas/WorkflowS3MountPath'
@@ -31702,12 +31724,6 @@ components:
         s3:
           $ref: '#/components/schemas/WorkflowS3Items'
       type: object
-    WorkflowStorageProfiles:
-      description: Defines the workflow storage profiles.
-      type: array
-      items:
-        $ref: '#/components/schemas/WorkflowStorageProfile'
-      maxItems: 100
     WorkflowSpecSpec:
       description: The specifications of the workflow.
       type: object
@@ -31722,7 +31738,7 @@ components:
             placement:
               $ref: '#/components/schemas/WorkflowPlacementProfiles'
             storage:
-              $ref: '#/components/schemas/WorkflowStorageProfiles'
+              $ref: '#/components/schemas/WorkflowStorageProfile'
     WorkflowSpec:
       description: The specifications of the workflow to be created.
       type: object

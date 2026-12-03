@@ -1,0 +1,78 @@
+suite: Test scram-md5-guard pre-upgrade job
+
+templates:
+  - templates/helm-hooks/scram-md5-guard/job.yaml
+
+release:
+  name: runai-backend
+  namespace: runai-backend
+
+tests:
+  # The guard runs on the currently deployed postgres image, which may declare
+  # its user by name (USER postgres). kubelet refuses runAsNonRoot without a
+  # numeric runAsUser in that case, so a numeric UID must always be set.
+  - it: should pin a numeric runAsUser matching the postgres statefulset default
+    asserts:
+      - equal:
+          path: spec.template.spec.securityContext.runAsNonRoot
+          value: true
+      - equal:
+          path: spec.template.spec.securityContext.runAsUser
+          value: 1001
+
+  - it: should follow a custom postgres runAsUser from values
+    set:
+      postgresql.primary.containerSecurityContext.runAsUser: 2000
+    asserts:
+      - equal:
+          path: spec.template.spec.securityContext.runAsUser
+          value: 2000
+
+  - it: should run under the postgres service account without mounting its token
+    asserts:
+      - equal:
+          path: spec.template.spec.serviceAccountName
+          value: runai-backend-postgresql
+      - equal:
+          path: spec.template.spec.automountServiceAccountToken
+          value: false
+
+  - it: should take the image and runAsUser from the live postgres statefulset
+    kubernetesProvider:
+      scheme:
+        "apps/v1/StatefulSet":
+          gvr:
+            group: "apps"
+            version: "v1"
+            resource: "statefulsets"
+          namespaced: true
+      objects:
+        - apiVersion: apps/v1
+          kind: StatefulSet
+          metadata:
+            name: runai-backend-postgresql
+            namespace: runai-backend
+          spec:
+            template:
+              spec:
+                containers:
+                  - name: postgresql
+                    image: nvcr.io/nvidia/runai/postgresql:2.25.9
+                    securityContext:
+                      # float: the fake client cannot deep-copy a YAML int; the real
+                      # API returns int64, both are handled by the template.
+                      runAsUser: 1234.0
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: nvcr.io/nvidia/runai/postgresql:2.25.9
+      - equal:
+          path: spec.template.spec.securityContext.runAsUser
+          value: 1234
+
+  - it: should not render when the guard is disabled
+    set:
+      postgresql.md5Guard.enabled: false
+    asserts:
+      - hasDocuments:
+          count: 0

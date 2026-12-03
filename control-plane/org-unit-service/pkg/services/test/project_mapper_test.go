@@ -405,6 +405,33 @@ var _ = Describe("Project mapper test", Ordered, func() {
 			Expect(*pool.Memory.OverQuotaWeight).To(Equal(services.MinOverQuotaWeight))
 		})
 	})
+
+	Context("GPU over-quota weight sent to the cluster", func() {
+		syncedGpuWeight := func(adjustableWeights bool, deserved float64, weight *float64) *float64 {
+			resources := models.Resources{NodePoolId: nodePoolId, NodePoolName: nodePoolName, GpuDeserved: ptr.To(deserved), GpuOverQuotaWeight: weight}
+			synced := services.ApiResourcesFromModelSync([]models.Resources{resources}, CreateNodePools(false, adjustableWeights))
+			Expect(synced).To(HaveLen(1))
+			return synced[0].Gpu.OverQuotaWeight
+		}
+
+		It("sends a negative adjustable weight as 0, as the sums count it", func() {
+			Expect(syncedGpuWeight(true, 2, ptr.To(-1.0))).To(Equal(ptr.To(0.0)))
+		})
+
+		It("sends 0 for an unlimited quota when weights aren't adjustable", func() {
+			Expect(syncedGpuWeight(false, -1, nil)).To(Equal(ptr.To(0.0)))
+		})
+
+		It("keeps a weight that isn't set, so the agent sends its default", func() {
+			Expect(syncedGpuWeight(true, 2, nil)).To(BeNil())
+		})
+
+		It("keeps zero and positive weights", func() {
+			Expect(syncedGpuWeight(true, 2, ptr.To(0.0))).To(Equal(ptr.To(0.0)))
+			Expect(syncedGpuWeight(true, 2, ptr.To(1.5))).To(Equal(ptr.To(1.5)))
+			Expect(syncedGpuWeight(false, 3, nil)).To(Equal(ptr.To(3.0)))
+		})
+	})
 })
 
 func assertApiProjectDefaults(requestToApi api.Project) {
