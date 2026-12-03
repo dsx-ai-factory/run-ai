@@ -86,12 +86,15 @@ for (const viewport of gpuParityViewports) {
                             .evaluate((el) => el.scrollWidth <= el.clientWidth)
                     ).toBe(true);
 
-                    const segment = form
-                        .locator('section.runai-section')
-                        .filter({
-                            has: page.getByText('Set the number of workers per segment', { exact: true })
-                        })
-                        .getByRole('spinbutton');
+                    const workerCounts = form.locator('.worker-count-section');
+                    await expect(workerCounts).toHaveCount(2);
+                    for (const section of await workerCounts.all()) {
+                        const title = await box(section.locator('.runai-section-title'));
+                        const input = await box(section.locator('.q-field__control'));
+                        expect(input.y - title.y - title.height).toBeCloseTo(7, 0);
+                        expect(input.height).toBe(31);
+                    }
+                    const segment = form.locator('[aid=segment-size-input]').getByRole('spinbutton');
                     await segment.fill('2');
                     await segment.blur();
                     await expect(segment).toHaveValue('2');

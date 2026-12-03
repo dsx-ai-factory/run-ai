@@ -41,7 +41,7 @@
       <template #top-left>
         <distributed-workers-input
           v-if="showWorkersInfo"
-          class="q-mb-md"
+          class="worker-count-section"
           :workers="workloadSpec.numWorkers || 1"
           :section-disabled="sectionDisabled"
           :policy-rules="policy?.rules?.numWorkers"
@@ -50,7 +50,7 @@
         />
         <distributed-segment-size-input
           v-if="showSegmentSizeInput"
-          class="q-mb-md"
+          class="worker-count-section"
           :segment-size="workloadSpec.segmentSize"
           :section-disabled="sectionDisabled || isLinked"
           @update="updateSegmentSize"
@@ -598,6 +598,30 @@ export default defineComponent({
 
 <style scoped lang="scss">
 $gpu-small-input-width: 120px;
+
+.worker-count-section {
+  margin-block-end: var(--space-s);
+
+  :deep(.runai-section-title) {
+    min-height: 32px;
+    margin-bottom: var(--space-xs);
+  }
+
+  // Reserve the full field row so validation has room below the underline.
+  :deep(.runai-section-title + .row) {
+    min-height: 74px;
+    align-items: flex-start;
+  }
+
+  :deep(.q-field__control) {
+    height: 31px;
+  }
+
+  :deep(input.q-field__native) {
+    line-height: 21px;
+    padding-block: 0 var(--space-s);
+  }
+}
 
 .hybrid-compute-resource-section.q-expansion-item--popup
   :deep(.runai-expansion-content > .runai-expansion-body:not(.no-padding)) {
