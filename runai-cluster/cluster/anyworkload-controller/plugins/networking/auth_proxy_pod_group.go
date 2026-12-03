@@ -15,6 +15,7 @@ import (
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/workload-common/project"
 	commonconstants "github.com/dsx-ai-factory/run-ai/runai-cluster/common/constants"
 	appsv1 "k8s.io/api/apps/v1"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -111,10 +112,48 @@ func authProxyPriorityClassName(owner client.Object) (string, error) {
 	return "", nil
 }
 
+// authProxyPodGroupQueue resolves the queue of the auth proxy PodGroup. A new
+// PodGroup starts in the project queue the namespace is labeled with. The
+// scheduler's pod-group-assigner then assigns the PodGroup to a node pool and
+// moves it to the project's queue in that node pool, so an existing PodGroup
+// keeps the queue it has, as the pod-grouper does for the PodGroups it builds.
+// Applying the project queue again would undo the assignment on every
+// reconcile, and the scheduler of that node pool would not schedule the Pod.
+func authProxyPodGroupQueue(
+	ctx context.Context,
+	namespace, authProxyName string,
+	k8sClient client.Client,
+) (string, error) {
+	live := newAuthProxyPodGroup(namespace, authProxyName)
+	err := k8sClient.Get(ctx, client.ObjectKeyFromObject(live), live)
+	if err != nil && !apierrors.IsNotFound(err) {
+		return "", fmt.Errorf("read pod group %s/%s: %w", namespace, live.GetName(), err)
+	}
+	if err == nil {
+		assignedQueue, _, err := unstructured.NestedString(live.Object, "spec", "queue")
+		if err != nil {
+			return "", fmt.Errorf("read the queue of pod group %s/%s: %w", namespace, live.GetName(), err)
+		}
+		if assignedQueue != "" {
+			return assignedQueue, nil
+		}
+	}
+
+	queue, err := project.ProjectNameOfNamespace(ctx, k8sClient, namespace)
+	if err != nil {
+		return "", fmt.Errorf("read the queue of namespace %s: %w", namespace, err)
+	}
+	if queue == "" {
+		return "", fmt.Errorf("%w: namespace %s has no %s label",
+			errAuthProxyQueueNotFound, namespace, constants.RunaiQueueLabel)
+	}
+	return queue, nil
+}
+
 // buildAuthProxyPodGroup builds the PodGroup the auth proxy Pod is scheduled
-// with. The queue is the project queue the namespace is labeled with. The
-// priority class is resolved by authProxyPriorityClassName. Preemptibility
-// comes from the owner's label, the first place the pod-grouper reads it from.
+// with. The queue is resolved by authProxyPodGroupQueue and the priority class
+// by authProxyPriorityClassName. Preemptibility comes from the owner's label,
+// the first place the pod-grouper reads it from.
 func buildAuthProxyPodGroup(
 	ctx context.Context,
 	runner *dromosv1alpha1.WorkloadRunner,
@@ -122,13 +161,9 @@ func buildAuthProxyPodGroup(
 	authProxyName string,
 	k8sClient client.Client,
 ) (*unstructured.Unstructured, error) {
-	queue, err := project.ProjectNameOfNamespace(ctx, k8sClient, runner.Namespace)
+	queue, err := authProxyPodGroupQueue(ctx, runner.Namespace, authProxyName, k8sClient)
 	if err != nil {
-		return nil, fmt.Errorf("read the queue of namespace %s: %w", runner.Namespace, err)
-	}
-	if queue == "" {
-		return nil, fmt.Errorf("%w: namespace %s has no %s label",
-			errAuthProxyQueueNotFound, runner.Namespace, constants.RunaiQueueLabel)
+		return nil, err
 	}
 
 	spec := map[string]any{

@@ -35,6 +35,7 @@ const (
 	testLeaderServiceName   = "llama-chat-leader"
 	testAuthProxyName       = testLeaderServiceName + AuthProxySuffix
 	testQueue               = "team-a"
+	testNodePoolQueue       = testQueue + "-gpu-pool-a"
 )
 
 var leaderWorkerSetGVK = schema.GroupVersionKind{
@@ -264,6 +265,29 @@ var _ = Describe("Auth proxy PodGroup (endpoints path)", func() {
 				map[string]any{"workerTemplate": podTemplateWithPriority("", "low")},
 				"low"),
 		)
+
+		It("keeps the queue the scheduler assigned to the PodGroup", func() {
+			Expect(reconcileRunner()).To(Succeed())
+			// What the scheduler's pod-group-assigner does when it assigns the
+			// PodGroup to a node pool other than the default one.
+			podGroup, err := getPodGroup()
+			Expect(err).NotTo(HaveOccurred())
+			assigned := podGroup.DeepCopy()
+			Expect(unstructured.SetNestedField(assigned.Object, testNodePoolQueue, "spec", "queue")).To(Succeed())
+			Expect(k8sClient.Patch(ctx, assigned, client.MergeFrom(podGroup))).To(Succeed())
+
+			Expect(reconcileRunner()).To(Succeed())
+			Expect(state.PluginIssues(plugin)).To(BeEmpty())
+
+			podGroup, err = getPodGroup()
+			Expect(err).NotTo(HaveOccurred())
+			Expect(podGroup.Object["spec"]).To(Equal(map[string]any{
+				"minMember":         int64(1),
+				"queue":             testNodePoolQueue,
+				"priorityClassName": "very-high",
+				"preemptibility":    "non-preemptible",
+			}))
+		})
 
 		It("moves an existing auth proxy without a PodGroup into its PodGroup", func() {
 			Expect(reconcileRunner()).To(Succeed())
