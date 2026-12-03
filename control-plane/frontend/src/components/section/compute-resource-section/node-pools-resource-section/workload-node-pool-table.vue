@@ -19,27 +19,22 @@
       <div class="pool-table-layout" :class="{ 'is-reordering': isReordering }">
         <div v-if="isReordering" ref="dragPriorities" class="drag-priorities" aria-hidden="true">
           <div v-for="rank in list.length" :key="rank">
-            <span class="rank-badge">{{ rank }}</span>
+            <q-badge class="rank-badge" :label="rank" />
           </div>
         </div>
-        <table class="pool-table full-width text-b-body1" aria-label="Node pool scheduling priority">
+        <q-markup-table flat square wrap-cells separator="none" class="pool-table">
+          <caption class="table-caption">
+            Node pool scheduling priority
+          </caption>
           <colgroup>
-            <col class="rank" />
-            <col class="pool" />
-            <col />
-            <col class="devices" />
-            <col class="status" />
-            <col v-if="canRemove" class="action" />
+            <col v-for="column in columns" :key="column.name" :class="column.name" />
           </colgroup>
           <thead>
-            <tr class="text-b-body1-md">
-              <th scope="col">Priority</th>
-              <th scope="col">Pool name</th>
-              <th scope="col">GPU type</th>
-              <th scope="col">Device</th>
-              <th scope="col">Status</th>
-              <th v-if="canRemove" scope="col" aria-label="Actions" />
-            </tr>
+            <q-tr class="text-b-body1-md">
+              <q-th v-for="column in columns" :key="column.name" scope="col" :aria-label="column.ariaLabel">
+                {{ column.label }}
+              </q-th>
+            </q-tr>
           </thead>
           <vue-draggable
             tag="tbody"
@@ -60,67 +55,81 @@
             @unchoose="isReordering = false"
             @end="finishReorder"
           >
-            <tr v-for="(item, index) in list" :key="item.name" :aid="'pool-row-' + item.name">
-              <td>
-                <span class="rank-badge">{{ index + 1 }}</span>
-              </td>
-              <td>
+            <q-tr
+              v-for="({ item, models, devices, status, statusClass }, index) in rows"
+              :key="item.name"
+              class="text-b-body1"
+              no-hover
+              :aid="'pool-row-' + item.name"
+            >
+              <q-td>
+                <q-badge class="rank-badge" :label="index + 1" />
+              </q-td>
+              <q-td>
                 <div class="row no-wrap items-center b-gap-s">
-                  <button
+                  <q-btn
                     v-if="!disabled"
-                    type="button"
+                    flat
+                    dense
+                    padding="none"
                     class="pool-grip text-icon-default"
                     :aria-label="'Reorder ' + item.name + ' using up and down arrow keys'"
                     @keydown.up.prevent="move(index, index - 1)"
                     @keydown.down.prevent="move(index, index + 1)"
                   >
                     <q-icon name="ph-bold ph-dots-six-vertical" size="var(--icon-size-small)" />
-                  </button>
-                  <button
-                    type="button"
-                    class="pool-name ellipsis"
-                    @mouseenter="showTooltip($event, item.name, 'name')"
-                    @focus="showTooltip($event, item.name, 'name')"
-                    @click="showTooltip($event, item.name, 'name')"
+                  </q-btn>
+                  <q-btn
+                    flat
+                    dense
+                    no-caps
+                    padding="none"
+                    class="pool-name"
+                    @mouseenter="showTooltip($event, item.name)"
+                    @focus="showTooltip($event, item.name)"
+                    @click="showTooltip($event, item.name)"
                     @mouseleave="tooltip = undefined"
                     @blur="tooltip = undefined"
                   >
-                    {{ item.name }}
-                  </button>
+                    <span class="ellipsis">{{ item.name }}</span>
+                  </q-btn>
                 </div>
-              </td>
-              <td>
+              </q-td>
+              <q-td>
                 <div class="row no-wrap items-center b-gap-2xs">
                   <runai-ellipsis-text-with-tooltip
-                    v-for="model in details.get(item.name)?.models.slice(0, 2)"
+                    v-for="model in models.slice(0, 2)"
                     :key="model"
                     class="model-badge"
                     :class="{ 'text-black-40': gpuType && model !== gpuType }"
                     :text="badgeLabel(model)"
                   />
-                  <button
-                    v-if="(details.get(item.name)?.models.length || 0) > 2"
-                    type="button"
+                  <q-btn
+                    v-if="models.length > 2"
+                    flat
+                    dense
+                    no-caps
+                    padding="0 var(--space-xs)"
                     class="more-models"
                     :class="gpuType ? 'text-black-40' : 'text-b-main'"
                     :aria-label="'Show all GPU types for ' + item.name"
-                    :aria-describedby="tooltip?.kind === 'models' && tooltip.pool === item.name ? tooltipId : undefined"
-                    @mouseenter="showTooltip($event, item.name, 'models')"
-                    @focus="showTooltip($event, item.name, 'models')"
-                    @click="showTooltip($event, item.name, 'models')"
+                    :aria-describedby="tooltip?.models && tooltip.pool === item.name ? tooltipId : undefined"
+                    @mouseenter="showTooltip($event, item.name, models)"
+                    @focus="showTooltip($event, item.name, models)"
+                    @click="showTooltip($event, item.name, models)"
                     @mouseleave="tooltip = undefined"
                     @blur="tooltip = undefined"
                   >
-                    +{{ details.get(item.name)!.models.length - 2 }} more
-                  </button>
-                  <span v-if="!details.get(item.name)?.models.length">—</span>
+                    +{{ models.length - 2 }} more
+                  </q-btn>
+                  <span v-if="!models.length">—</span>
                 </div>
-              </td>
-              <td>{{ details.get(item.name)?.devices ?? "—" }}</td>
-              <td class="status-cell" :class="details.get(item.name)?.statusClass">
-                {{ details.get(item.name)?.status || "—" }}
-              </td>
-              <td v-if="canRemove" class="remove-cell">
+              </q-td>
+              <q-td>{{ devices ?? "—" }}</q-td>
+              <q-td class="status-cell" :class="statusClass">
+                {{ status || "—" }}
+              </q-td>
+              <q-td v-if="canRemove" class="remove-cell">
                 <q-btn
                   class="runai-icon-btn--default text-icon-default"
                   flat
@@ -139,16 +148,16 @@
                     Remove
                   </q-tooltip>
                 </q-btn>
-              </td>
-            </tr>
+              </q-td>
+            </q-tr>
           </vue-draggable>
-        </table>
+        </q-markup-table>
       </div>
     </div>
     <div v-if="$slots.footer" class="row items-center b-pt-m"><slot name="footer" /></div>
     <q-menu
       v-if="tooltip"
-      :key="tooltip.kind + tooltip.pool"
+      :key="tooltip.pool + (tooltip.models ? '-models' : '-name')"
       :id="tooltipId"
       :target="tooltip.anchor"
       :model-value="true"
@@ -162,12 +171,8 @@
       self="top left"
       @update:model-value="closeTooltip"
     >
-      <ul v-if="tooltip.kind === 'models'" class="pool-models-tooltip">
-        <li
-          v-for="model in details.get(tooltip.pool)?.models"
-          :key="model"
-          :class="{ 'text-black-40': gpuType && model !== gpuType }"
-        >
+      <ul v-if="tooltip.models" class="pool-models-tooltip">
+        <li v-for="model in tooltip.models" :key="model" :class="{ 'text-black-40': gpuType && model !== gpuType }">
           {{ badgeLabel(model) }}
         </li>
       </ul>
@@ -191,38 +196,44 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ change: [rows: INodePoolsRow[]]; reset: []; remove: [row: INodePoolsRow] }>();
 const canRemove = computed(() => !props.disabled && props.list.length > 1);
+const columns = computed(() => [
+  { name: "rank", label: "Priority" },
+  { name: "pool", label: "Pool name" },
+  { name: "models", label: "GPU type" },
+  { name: "devices", label: "Device" },
+  { name: "status", label: "Status" },
+  ...(canRemove.value ? [{ name: "action", label: "", ariaLabel: "Actions" }] : []),
+]);
 const isReordering = shallowRef(false);
 const dragPriorities = shallowRef<HTMLElement | null>(null);
 const reorderDuration = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? 0 : 120;
 const tooltipId = useId();
-const tooltip = shallowRef<{ anchor: HTMLElement; pool: string; kind: "models" | "name" }>();
-const details = computed(
-  () =>
-    new Map(
-      props.inventory.map((pool) => {
-        const phase = pool.phase && NodePoolPhaseMap[pool.phase];
-        const models = [...new Set(pool.gpuTypes?.map((gpu) => gpu.type))].sort();
-        const selectedIndex = props.gpuType ? models.indexOf(props.gpuType) : -1;
-        if (selectedIndex > 0) models.unshift(...models.splice(selectedIndex, 1));
-        return [
-          pool.name,
-          {
-            models,
-            devices: pool.gpuTypes?.reduce((total, gpu) => total + gpu.totalDevices, 0),
-            status: phase?.status === "Missing Prerequisites" ? "Missing prerequisites" : phase?.status,
-            statusClass: phase?.color && "pool-status-" + phase.color,
-          },
-        ];
-      }),
-    ),
-);
+const tooltip = shallowRef<{ anchor: HTMLElement; pool: string; models?: string[] }>();
+const rows = computed(() => {
+  const inventoryByName = new Map(props.inventory.map((pool) => [pool.name, pool]));
+  return props.list.map((item) => {
+    const pool = inventoryByName.get(item.name);
+    const phase = pool?.phase && NodePoolPhaseMap[pool.phase];
+    const models = [...new Set(pool?.gpuTypes?.map((gpu) => gpu.type))].sort();
+    const selectedIndex = props.gpuType ? models.indexOf(props.gpuType) : -1;
+    if (selectedIndex > 0) models.unshift(...models.splice(selectedIndex, 1));
+    return {
+      item,
+      models,
+      devices: pool?.gpuTypes?.reduce((total, gpu) => total + gpu.totalDevices, 0),
+      status: phase?.status === "Missing Prerequisites" ? "Missing prerequisites" : phase?.status,
+      statusClass: phase?.color && "pool-status-" + phase.color,
+    };
+  });
+});
 function badgeLabel(model: string) {
   return model.startsWith("NVIDIA-") ? model.slice("NVIDIA-".length).replace(/-/g, " ") : model;
 }
-function showTooltip(event: Event, pool: string, kind: "models" | "name") {
+function showTooltip(event: Event, pool: string, models?: string[]) {
   const anchor = event.currentTarget as HTMLElement;
-  if (kind === "name" && event.type !== "click" && anchor.scrollWidth <= anchor.clientWidth) return;
-  tooltip.value = { anchor, pool, kind };
+  const label = anchor.querySelector(".ellipsis");
+  if (label && event.type !== "click" && label.scrollWidth <= label.clientWidth) return;
+  tooltip.value = { anchor, pool, models };
 }
 function closeTooltip(visible: boolean) {
   if (!visible) tooltip.value = undefined;
@@ -295,10 +306,18 @@ $priority-width: 55px;
   overflow-x: auto;
 }
 .pool-table {
-  border-collapse: separate;
-  border-spacing: 0;
-  table-layout: fixed;
-  min-width: 635px;
+  overflow: visible;
+  color: inherit;
+  background-color: transparent;
+  :deep(table) {
+    table-layout: fixed;
+    min-width: 635px;
+  }
+}
+.table-caption {
+  position: absolute;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 .pool-table-layout {
   position: relative;
@@ -321,6 +340,9 @@ $priority-width: 55px;
 .pool-row-chosen {
   position: relative;
   // Leave the stationary priority column outside the dragged surface.
+  > td:nth-child(2) {
+    position: static;
+  }
   > td:not(:first-child) {
     background-color: var(--bg-primary-default);
   }
@@ -331,6 +353,7 @@ $priority-width: 55px;
     inset: 0 0 0 $priority-width;
     pointer-events: none;
     border: 1px solid var(--border-subtle);
+    background: transparent;
     box-shadow: var(--shadow-s);
   }
 }
@@ -379,13 +402,15 @@ $priority-width: 55px;
 .status:has(+ .action) {
   width: 133px;
 }
-th,
-td {
+.pool-table th,
+.pool-table td,
+.pool-drag-preview td {
+  font-size: inherit;
   text-align: left;
   height: $pool-row-height;
   padding: 0 var(--space-s);
 }
-th {
+.pool-table th {
   font-weight: inherit;
 }
 td:not(:first-child),
@@ -409,6 +434,7 @@ td.remove-cell {
   display: inline-grid;
   place-items: center;
   min-width: 18px;
+  padding: 0;
   height: 18px;
   border-radius: $generic-border-radius;
   color: var(--text-tertiary);
@@ -449,13 +475,15 @@ td.remove-cell {
 .pool-grip,
 .pool-name,
 .more-models {
-  border: 0;
-  background: transparent;
+  min-height: 0;
   font: inherit;
-  padding: 0;
 }
 .pool-name {
+  min-width: 0;
   color: inherit;
+  :deep(.q-btn__content) {
+    min-width: 0;
+  }
   text-align: left;
 }
 .pool-status-success {
@@ -476,7 +504,6 @@ td.remove-cell {
 }
 .more-models {
   flex-shrink: 0;
-  padding: 0 var(--space-xs);
   white-space: nowrap;
   cursor: pointer;
 }
