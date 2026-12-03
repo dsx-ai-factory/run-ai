@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/internal/auth"
+	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/internal/buildflags"
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/internal/mocks"
 	clustercpconfigprovider "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/business/cluster-cp-config/provider"
 	access_control "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/business/cluster-infra/access-control"
@@ -66,7 +67,10 @@ func init() {
 		logging.Fatalf("Failed to initialize database: %v", err)
 	}
 	authorization_client.Init(nil)
-	if runai_config.Get[*config.Service]().UseMocks {
+	if os.Getenv("USE_MOCKS") != "" && !buildflags.UseMocks() {
+		logging.Warnf("USE_MOCKS is ignored: mocks are a build-time flag (see internal/buildflags), and this binary was built without them")
+	}
+	if buildflags.UseMocks() {
 		authorization_client.SetMockAuthorizationClient(auth.MockService{})
 	}
 	err := cache.Init(nil)
@@ -77,7 +81,7 @@ func init() {
 
 	backendConfig := runai_config.Get[*config.Backend]()
 	var backendClient setting.BackendClient = clients.NewBackendClient(backendConfig.TempBackendSettingsUrl)
-	if runai_config.Get[*config.Service]().UseMocks {
+	if buildflags.UseMocks() {
 		backendClient = mocks.BackendClient{}
 	}
 	setting.Init(&setting.SettingConfig{
@@ -158,7 +162,7 @@ func initServices(ctx context.Context) *services.ClusterServiceServices {
 	authorizationClient := authorization_client.NewAuthorizationClient()
 	tenantSettingsClient := clients.NewTenantSettingsClient(backendConfig.TempBackendSettingsUrl)
 	tmClient := tenantsmanager.New(appConfig.TenantsManagerServiceUrl)
-	if serviceConfig.UseMocks {
+	if buildflags.UseMocks() {
 		idmClient = mocks.NewIdmClient()
 		tenantSettingsClient = mocks.NewTenantSettingsClient()
 		tmClient = mocks.NewTenantsManagerClient()
