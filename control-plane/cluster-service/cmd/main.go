@@ -71,6 +71,7 @@ func init() {
 		logging.Warnf("USE_MOCKS is ignored: mocks are a build-time flag (see runai-common-packages/config/buildflags), and this binary was built without them")
 	}
 	if buildflags.UseMocks() {
+		logging.Warnf("This binary was built with mocks: authorization is permissive and service clients are mocked. It must never run outside integration tests")
 		authorization_client.SetMockAuthorizationClient(auth.MockService{})
 	}
 	err := cache.Init(nil)

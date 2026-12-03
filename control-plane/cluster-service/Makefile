@@ -23,13 +23,21 @@ SHARED_PACKAGES_PATH_ABS=control-plane/cluster-service/pkg
 
 GINKGO_COMMAND+=--skip-package=integration-tests
 
-PACKAGE=github.com/dsx-ai-factory/run-ai/control-plane/cluster-service
+INTEG_BIN_DIR=bin/integration
 
-USE_MOCKS?=false
+# Plain assignment, not ?=: a USE_MOCKS exported in the environment (other services
+# still read it at runtime) must not reach a release build. Only the command-line
+# value passed by build-go-integration overrides it.
+USE_MOCKS=false
 BUILDFLAGS_PACKAGE=github.com/dsx-ai-factory/run-ai/runai-common-packages/config/buildflags
 GO_LDFLAGS='-X ${BUILDFLAGS_PACKAGE}.useMocks=${USE_MOCKS}'
 
-INTEG_BIN_DIR=bin/integration
+# A mock binary may only be written to ${INTEG_BIN_DIR}, which the release image never copies.
+ifneq (${USE_MOCKS},false)
+ifneq (${BUILD_DIR},${INTEG_BIN_DIR})
+$(error USE_MOCKS=${USE_MOCKS} is only allowed with BUILD_DIR=${INTEG_BIN_DIR}; use 'make build-go-integration')
+endif
+endif
 
 ##@ Basic Commands
 

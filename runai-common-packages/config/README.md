@@ -332,20 +332,6 @@ config.OnConfigChange(func(){
 })
 ```
 
-## Build-time flags
-
-The `buildflags` subpackage holds values that are fixed when the binary is compiled, so, unlike everything above, no environment variable or config file can change them at runtime.
-
-- `buildflags.UseMocks()` reports whether the binary was built to swap its authorization client (and other service clients) for permissive mocks. It is `false` unless the build passes the flag, and any value that is not a valid `true` counts as `false`.
-
-Set it from a service Makefile with `-ldflags`:
-
-```make
-GO_LDFLAGS='-X github.com/dsx-ai-factory/run-ai/runai-common-packages/config/buildflags.useMocks=${USE_MOCKS}'
-```
-
-Keep the mock build out of release artifacts, for example by writing it to a separate output directory that only the integration-test image uses.
-
 ## Registering a Root Configuration
 
 In cases where your configuration file uses a nested structure with the name of the struct as the root key, you can use `RegisterRoot` to register and load the configuration. For instance, given the following struct:
