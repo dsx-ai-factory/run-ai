@@ -291,8 +291,6 @@ Deleting a project does not delete its associated namespace, any of the workload
 
 Deleting a project does not delete its associated namespace, but will attempt to delete it’s associated workloads and assets. Any assets created in the scope of this project such as compute resources, environments, data sources, templates and credentials, are permanently deleted from the system.
 
-By default the namespace is kept, and a project created later with the same name adopts it, including any data left in it. To delete the namespace generated for a project together with the project, set `spec.project-controller.deleteNamespaceOnProjectDeletion` to `true` in the cluster configuration. This deletes all data in that namespace, including PVCs. Namespaces supplied by the user are never deleted.
-
 </Note>
 
 ## Using CLI
