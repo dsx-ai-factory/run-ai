@@ -107,8 +107,9 @@ const draft: SchedulingDraft = {
   departments: {},
 };
 
-function renderSimulation(capacity?: number) {
+function renderSimulation(capacity?: number, attachTo?: HTMLElement) {
   return mount(Table, {
+    attachTo,
     props: {
       poolId: "17",
       rows,
@@ -153,6 +154,7 @@ it("explains how weight within rank allocates unused GPUs when automatic weights
 
 describe("simulation capacity", () => {
   const hint = "Simulation needs the node pool’s GPU capacity.";
+  const emptyPoolHint = "The demand can’t be simulated since the node pool is empty and no GPUs were found";
   let wrapper: ReturnType<typeof renderSimulation>;
 
   beforeEach(() => {
@@ -177,7 +179,7 @@ describe("simulation capacity", () => {
     expect(simulateNodePool).not.toHaveBeenCalled();
   });
 
-  it("enables simulation for a confirmed zero only with department read permission", async () => {
+  it("blocks a confirmed empty pool and describes why when departments can be viewed", async () => {
     wrapper = renderSimulation();
     await wrapper.setProps({ capacity: 0, canView: false });
     const toggle = wrapper.get('[role="switch"]');
@@ -189,12 +191,35 @@ describe("simulation capacity", () => {
     expect(simulateNodePool).not.toHaveBeenCalled();
 
     await wrapper.setProps({ canView: true });
-    expect(toggle.attributes("aria-disabled")).toBeUndefined();
+    expect(toggle.attributes("aria-disabled")).toBe("true");
     expect(toggle.attributes("aria-checked")).toBe("false");
+    const focusTarget = wrapper.get('.simulation-control [tabindex="0"]');
+    const description = wrapper.get(`[id="${focusTarget.attributes("aria-describedby")}"]`);
+    expect(description.text()).toBe(emptyPoolHint);
     await toggle.trigger("click");
     await vi.advanceTimersByTimeAsync(500);
-    expect(toggle.attributes("aria-checked")).toBe("true");
-    expect(vi.mocked(simulateNodePool).mock.lastCall?.[1].nodePool?.capacity?.gpu).toBe(0);
+    expect(toggle.attributes("aria-checked")).toBe("false");
+    expect(wrapper.find(".demand-slider").exists()).toBe(false);
+    expect(simulateNodePool).not.toHaveBeenCalled();
+  });
+
+  it("shows the empty-pool hint on hover and keyboard focus", async () => {
+    wrapper = renderSimulation(0, document.body);
+    const trigger = wrapper.get<HTMLElement>('.simulation-control [tabindex="0"]');
+    const tooltip = () => document.body.querySelector('[role="tooltip"].scheduling-help-popup');
+    expect(tooltip()).toBeNull();
+
+    await trigger.trigger("mouseenter");
+    await vi.advanceTimersByTimeAsync(500);
+    expect(tooltip()?.textContent).toBe(emptyPoolHint);
+    await trigger.trigger("mouseleave");
+    await vi.advanceTimersByTimeAsync(500);
+    expect(tooltip()).toBeNull();
+
+    trigger.element.focus();
+    await vi.advanceTimersByTimeAsync(500);
+    expect(document.activeElement).toBe(trigger.element);
+    expect(tooltip()?.textContent).toBe(emptyPoolHint);
   });
 
   it("simulates Custom with the same initial and edited weights as the Guaranteed grid", async () => {
@@ -367,47 +392,51 @@ describe("simulation capacity", () => {
     expect(simulateNodePool).not.toHaveBeenCalled();
   });
 
-  it("cancels a queued simulation if capacity disappears before the request is sent", async () => {
+  it.each([undefined, 0])("cancels a queued simulation when capacity becomes %s", async (capacity) => {
     wrapper = renderSimulation(8);
     await wrapper.get('[role="switch"]').trigger("click");
     expect(wrapper.find(".demand-slider").exists()).toBe(true);
-    await wrapper.setProps({ capacity: undefined });
+    await wrapper.setProps({ capacity });
     await vi.advanceTimersByTimeAsync(500);
     expect(simulateNodePool).not.toHaveBeenCalled();
   });
 
-  it("restores the normal Result view on capacity loss and keeps demand for an explicit restart", async () => {
-    wrapper = renderSimulation(40);
-    const toggle = wrapper.get('[role="switch"]');
-    await toggle.trigger("click");
-    await wrapper.get('input[aria-label="Simulated GPU demand for Alpha"]').setValue("13");
-    await vi.advanceTimersByTimeAsync(500);
-    expect(simulateNodePool).toHaveBeenCalledTimes(1);
-    expect(vi.mocked(simulateNodePool).mock.lastCall?.[1].orgUnits[0].demand?.gpu).toBe(13);
+  it.each([undefined, 0])(
+    "clears simulation at capacity %s and keeps demand for an explicit restart",
+    async (capacity) => {
+      wrapper = renderSimulation(40);
+      const toggle = wrapper.get('[role="switch"]');
+      await toggle.trigger("click");
+      await wrapper.get('input[aria-label="Simulated GPU demand for Alpha"]').setValue("13");
+      await vi.advanceTimersByTimeAsync(500);
+      expect(simulateNodePool).toHaveBeenCalledTimes(1);
+      expect(vi.mocked(simulateNodePool).mock.lastCall?.[1].orgUnits[0].demand?.gpu).toBe(13);
 
-    await wrapper.setProps({ capacity: undefined });
-    expect(toggle.attributes("aria-checked")).toBe("false");
-    expect(toggle.attributes("aria-disabled")).toBe("true");
-    expect(wrapper.text()).not.toContain(hint);
-    expect(wrapper.find(".demand-slider").exists()).toBe(false);
-    expect(wrapper.get(".result-bar").classes()).not.toContain("simulation-bar");
-    expect(wrapper.find(".quota-marker").exists()).toBe(true);
-    await vi.advanceTimersByTimeAsync(500);
-    expect(simulateNodePool).toHaveBeenCalledTimes(1);
+      await wrapper.setProps({ capacity });
+      expect(toggle.attributes("aria-checked")).toBe("false");
+      expect(toggle.attributes("aria-disabled")).toBe("true");
+      expect(wrapper.text()).not.toContain(hint);
+      expect(wrapper.find(".demand-slider").exists()).toBe(false);
+      expect(wrapper.get(".result-bar").classes()).not.toContain("simulation-bar");
+      expect(wrapper.find(".quota-marker").exists()).toBe(true);
+      await vi.advanceTimersByTimeAsync(500);
+      expect(simulateNodePool).toHaveBeenCalledTimes(1);
 
-    await wrapper.setProps({ capacity: 32 });
-    expect(toggle.attributes("aria-checked")).toBe("false");
-    expect(toggle.attributes("aria-disabled")).toBeUndefined();
-    expect(toggle.attributes("aria-describedby")).toBeUndefined();
-    expect(wrapper.text()).not.toContain(hint);
-    await vi.advanceTimersByTimeAsync(500);
-    expect(simulateNodePool).toHaveBeenCalledTimes(1);
-    await toggle.trigger("click");
-    expect((wrapper.get(".demand-slider").element as HTMLInputElement).value).toBe("13");
-    await vi.advanceTimersByTimeAsync(500);
-    expect(vi.mocked(simulateNodePool).mock.lastCall?.[1].orgUnits[0].demand?.gpu).toBe(13);
-    expect(simulateNodePool).toHaveBeenCalledTimes(2);
-  });
+      await wrapper.setProps({ capacity: 32 });
+      expect(toggle.attributes("aria-checked")).toBe("false");
+      expect(toggle.attributes("aria-disabled")).toBeUndefined();
+      expect(toggle.attributes("aria-describedby")).toBeUndefined();
+      expect(wrapper.text()).not.toContain(hint);
+      expect(wrapper.text()).not.toContain(emptyPoolHint);
+      await vi.advanceTimersByTimeAsync(500);
+      expect(simulateNodePool).toHaveBeenCalledTimes(1);
+      await toggle.trigger("click");
+      expect((wrapper.get(".demand-slider").element as HTMLInputElement).value).toBe("13");
+      await vi.advanceTimersByTimeAsync(500);
+      expect(vi.mocked(simulateNodePool).mock.lastCall?.[1].orgUnits[0].demand?.gpu).toBe(13);
+      expect(simulateNodePool).toHaveBeenCalledTimes(2);
+    },
+  );
 });
 
 describe("scheduling department table", () => {

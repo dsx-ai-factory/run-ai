@@ -26,7 +26,7 @@
       full-width
       @leave-page="leaveApproved = true"
     >
-      <runai-expansion-wrapper no-first-top-padding>
+      <runai-expansion-wrapper no-first-top-padding no-last-bottom-padding>
         <runai-expansion-item
           v-for="section in sections"
           :key="section.title"

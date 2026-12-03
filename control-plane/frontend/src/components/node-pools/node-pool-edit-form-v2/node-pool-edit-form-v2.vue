@@ -23,7 +23,7 @@
         greedy
         @leave-page="emit('leave-approved')"
       >
-        <runai-expansion-wrapper no-first-top-padding>
+        <runai-expansion-wrapper no-first-top-padding no-last-bottom-padding>
           <runai-expansion-item label="Cluster" default-opened disable-closing>
             <runai-section-title title="Select the cluster under which to create this node pool" />
             <div class="cluster-field">
