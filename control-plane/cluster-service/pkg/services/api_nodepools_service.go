@@ -760,7 +760,13 @@ func mapUpdateFieldsToModel(ctx context.Context, nodepoolModel models.Nodepool, 
 	if err := setSchedulingConfigurationFieldsOnUpdate(ctx, result, updateFields, capChecker); err != nil {
 		return nil, api.NewError(http.StatusInternalServerError, "Failed to apply scheduling configuration on update", err)
 	}
-	setSchedulingCapabilitiesOnCreateUpdate(ctx, result, updateFields.SchedulingCapabilities)
+	capabilities := updateFields.SchedulingCapabilities
+	// falling back to the tenant setting here would turn custom weights on, and reset every org unit's weights,
+	// for a client that never asked about weights
+	if capabilities.AdjustableWeights == nil {
+		capabilities.AdjustableWeights = ptr.To(nodepoolModel.AllowAdjustableWeights)
+	}
+	setSchedulingCapabilitiesOnCreateUpdate(ctx, result, capabilities)
 
 	ntErr := setNetworkTopology(ctx, nodepoolModel.TenantId, result, updateFields.NetworkTopologyId)
 	if ntErr != nil {
