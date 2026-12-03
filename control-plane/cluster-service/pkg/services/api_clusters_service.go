@@ -460,7 +460,7 @@ func (s *ClustersApiService) GetClusterInstallInfoByUuid(ctx context.Context, cl
 	}
 
 	installationConfig := runai_config.Get[*cluster_config.Installation]()
-	helmRegistryUrl := installationConfig.HelmRegistryUrl
+	helmRepo := s.clusterInstallService.GetHelmRepoForVersion(ctx, installationConfig, version)
 	fullHostKey := ctx.Value(utils.FullHostKey)
 	if fullHostKey == nil {
 		fullHostKey = s.appConfig.Host
@@ -489,12 +489,13 @@ func (s *ClustersApiService) GetClusterInstallInfoByUuid(ctx context.Context, cl
 	}
 
 	installationData := clusterinstallation.InstallationData{
-		RepoURL:              helmRegistryUrl,
-		HelmRegistryUsername: installationConfig.HelmRegistryUsername,
-		PasswordPlaceholder:  installationConfig.HelmRegistryPasswordPlaceholder,
+		RepoURL:              helmRepo.URL,
+		HelmRegistryUsername: helmRepo.Username,
+		PasswordPlaceholder:  helmRepo.PasswordPlaceholder,
 		IngressClass:         ingressClass,
 		LastLiveness:         lastLiveness,
 		FipsMode:             installationConfig.FipsMode,
+		CustomCAEnabled:      installationConfig.CustomCAEnabled,
 		Host:                 tenantUrl,
 		BootstrapToken:       bootstrapToken,
 		Uuid:                 clusterUuid,

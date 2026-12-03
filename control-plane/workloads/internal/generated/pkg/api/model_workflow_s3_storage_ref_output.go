@@ -16,12 +16,12 @@ package api
 ////////////////////////// RUNAI START (18.1) ////////////////////////////
 import runaihttp "github.com/dsx-ai-factory/run-ai/runai-common-packages/runaihttp"
 
-var dummyWorkflowS3StorageRefOutputs = runaihttp.AssertPattern
+var dummyWorkflowS3StorageRefOutput = runaihttp.AssertPattern
 
 ////////////////////////// RUNAI END ////////////////////////////
 
-// WorkflowS3StorageRefOutputs - The folder in which the task writes its outputs. Its files are kept in the storage, in a folder of the task's own.
-type WorkflowS3StorageRefOutputs struct {
+// WorkflowS3StorageRefOutput - The folder in which the task writes its output. Its files are kept in the storage, in a folder of the task's own.
+type WorkflowS3StorageRefOutput struct {
 
 	// The path of the folder in the task's container. (mandatory)
 	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
@@ -30,13 +30,13 @@ type WorkflowS3StorageRefOutputs struct {
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
 }
 
-// AssertWorkflowS3StorageRefOutputsRequired checks if the required fields are not zero-ed
-func AssertWorkflowS3StorageRefOutputsRequired(obj WorkflowS3StorageRefOutputs) error {
+// AssertWorkflowS3StorageRefOutputRequired checks if the required fields are not zero-ed
+func AssertWorkflowS3StorageRefOutputRequired(obj WorkflowS3StorageRefOutput) error {
 	return nil
 }
 
-// AssertWorkflowS3StorageRefOutputsConstraints checks if the values respects the defined constraints
-func AssertWorkflowS3StorageRefOutputsConstraints(obj WorkflowS3StorageRefOutputs) error {
+// AssertWorkflowS3StorageRefOutputConstraints checks if the values respects the defined constraints
+func AssertWorkflowS3StorageRefOutputConstraints(obj WorkflowS3StorageRefOutput) error {
 	//////////////////////// RUNAI START (18.2) //////////////////////////
 	if patternErr := runaihttp.AssertPattern(obj.MountPath, "MountPath", "/.*/"); patternErr != nil {
 		return &ParsingError{Param: "MountPath", Err: patternErr}

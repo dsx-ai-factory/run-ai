@@ -184,6 +184,7 @@ The registered configuration sections and their notable keys/defaults:
 | Installation | `cluster_installation_helm_registry_url` / `_username` / `_password_placeholder` | — |
 | Installation | `installation_type` (`selfhosted`/`launchpad`/`airgap`/`saas`) | `selfhosted` |
 | Installation | `cluster_installation_fips_mode` (`off`/`on`/`only`) | `off` |
+| Installation | `cluster_installation_custom_ca_enabled` (bool; adds `global.customCA.enabled=true` to the generated install command) | `false` |
 | Environment | `environment_identifier`, `environment_release_name`, `fips_mode` | `environment=production`, `fips_mode=off` |
 | CloudFormation | `aws_elb_suffix` | `lb.example.com` |
 | Sync | `nodepool_sync_interval_minutes` | `180` |

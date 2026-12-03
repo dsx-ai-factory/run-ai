@@ -331,6 +331,7 @@ docs/ListApplications200Response.md
 docs/ListCategories200Response.md
 docs/ListPods200Response.md
 docs/ListWorkloadTypes200Response.md
+docs/ManifestSnapshotRequest.md
 docs/MasterSpec.md
 docs/MasterTemplateSpec.md
 docs/MatchExpression.md
@@ -584,7 +585,7 @@ docs/WorkflowPlacementProfile.md
 docs/WorkflowS3Common.md
 docs/WorkflowS3Instance.md
 docs/WorkflowS3StorageRef.md
-docs/WorkflowS3StorageRefOutputs.md
+docs/WorkflowS3StorageRefOutput.md
 docs/WorkflowSpec.md
 docs/WorkflowSpecSpec.md
 docs/WorkflowStorageProfile.md
@@ -978,6 +979,7 @@ model_list_applications_200_response.go
 model_list_categories_200_response.go
 model_list_pods_200_response.go
 model_list_workload_types_200_response.go
+model_manifest_snapshot_request.go
 model_master_spec.go
 model_master_template_spec.go
 model_match_expression.go
@@ -1223,7 +1225,7 @@ model_workflow_placement_profile.go
 model_workflow_s3_common.go
 model_workflow_s3_instance.go
 model_workflow_s3_storage_ref.go
-model_workflow_s3_storage_ref_outputs.go
+model_workflow_s3_storage_ref_output.go
 model_workflow_spec.go
 model_workflow_spec_spec.go
 model_workflow_storage_profile.go

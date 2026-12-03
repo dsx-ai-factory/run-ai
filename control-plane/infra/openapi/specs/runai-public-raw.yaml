@@ -5111,6 +5111,7 @@ paths:
       parameters:
         - $ref: '#/components/parameters/NodepoolIdQuery'
         - $ref: '#/components/parameters/DepartmentNodePoolResourcesSumFilterBy'
+        - $ref: '#/components/parameters/NodePoolResourcesSumGroupBy'
       responses:
         '200':
           description: ok
@@ -5349,6 +5350,7 @@ paths:
       parameters:
         - $ref: '#/components/parameters/NodepoolIdQuery'
         - $ref: '#/components/parameters/ProjectNodePoolResourcesSumFilterBy'
+        - $ref: '#/components/parameters/NodePoolResourcesSumGroupBy'
       responses:
         '200':
           description: ok
@@ -17677,6 +17679,45 @@ paths:
           $ref: '#/components/responses/500InternalServerError'
         '503':
           $ref: '#/components/responses/503ServiceUnavailable'
+  '/internal/workloads/{workloadId}/manifest-snapshots/{updateCount}':
+    put:
+      summary: Save the outgoing YAML configuration before its queue row is replaced.
+      operationId: internal_save_manifest_snapshot
+      x-service: workloads
+      x-internal: true
+      x-no-authorization: true
+      x-test-coverage:
+        - control-plane/workloads/pkg/services/manifest_snapshots_test.go
+        - control-plane/workloads/pkg/services/manifest_snapshot_http_test.go
+      tags:
+        - Workloads
+      parameters:
+        - $ref: '#/components/parameters/WorkloadId'
+        - name: updateCount
+          in: path
+          required: true
+          description: Queue count assigned to the outgoing configuration.
+          schema:
+            type: integer
+            format: int64
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ManifestSnapshotRequest'
+      responses:
+        '204':
+          description: The snapshot was saved or an identical snapshot already exists.
+        '400':
+          $ref: '#/components/responses/400BadRequest'
+        '409':
+          $ref: '#/components/responses/409Conflict'
+        '412':
+          $ref: '#/components/responses/412PreconditionFailed'
+        '503':
+          $ref: '#/components/responses/503ServiceUnavailable'
   /api/v1/workloads/count:
     get:
       summary: Count workloads.
@@ -22971,7 +23012,11 @@ paths:
     put:
       summary: Update workload spec.
       operationId: update_workload_v2
-      description: Update the specification of an existing workload.
+      description: >-
+        Update the specification of an existing workload. For workloads
+        submitted through the public YAML API, omit the manifest's metadata.name
+        and metadata.namespace or keep their existing values. Changing either
+        field returns HTTP 400.
       x-service: workloads-manager
       x-test-coverage:
         - control-plane/workloads-manager/pkg/services/services_test.go
@@ -22995,12 +23040,16 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/WorkloadV2'
+        '400':
+          $ref: '#/components/responses/400BadRequest'
         '401':
           $ref: '#/components/responses/401Unauthorized'
         '403':
           $ref: '#/components/responses/403Forbidden'
         '404':
           $ref: '#/components/responses/404NotFound'
+        '409':
+          $ref: '#/components/responses/409Conflict'
         '500':
           $ref: '#/components/responses/500InternalServerError'
         '503':
@@ -32568,6 +32617,33 @@ components:
         totalRequested: 2
         totalSuccessful: 1
         totalFailed: 1
+    NodePoolResourcesRankSum:
+      type: object
+      required:
+        - rank
+        - count
+        - weightsSum
+        - deservedSum
+      properties:
+        rank:
+          type: string
+          description: >-
+            The rank the scheduler uses. A stored rank it doesn't know is
+            counted in the default rank.
+        count:
+          type: integer
+          format: int64
+          description: The number of rows in the rank.
+        weightsSum:
+          type: number
+          format: double
+          description: 'The rank''s sum of GPU over-quota weights, counted as in the total.'
+        deservedSum:
+          type: number
+          format: double
+          description: >-
+            The rank's sum of guaranteed GPU quotas, or -1 when any of them is
+            unlimited.
     DepartmentSumResponse:
       type: object
       required:
@@ -32577,9 +32653,23 @@ components:
         weightsSum:
           type: number
           format: double
+          description: >-
+            The sum of the GPU over-quota weights the scheduler uses. With
+            adjustable weights, a weight that isn't set counts as 1 and a
+            negative weight counts as 0. In a node pool with guaranteed quota
+            and without adjustable weights, each weight follows the guaranteed
+            GPU quota: a quota of 0 counts as 0.01, an unlimited quota counts as
+            0, and a quota that isn't set counts as 1.
         deservedSum:
           type: number
           format: double
+        ranks:
+          type: array
+          description: >-
+            The sums for each rank that has at least one row, or an empty list
+            when no row matches. Returned only when groupBy is rank.
+          items:
+            $ref: '#/components/schemas/NodePoolResourcesRankSum'
     FairShareSimulationResources:
       type: object
       required:
@@ -32940,10 +33030,31 @@ components:
       type: object
       required:
         - weightsSum
+        - deservedSum
       properties:
         weightsSum:
           type: number
           format: double
+          description: >-
+            The sum of the GPU over-quota weights the scheduler uses. With
+            adjustable weights, a weight that isn't set counts as 1 and a
+            negative weight counts as 0. In a node pool with guaranteed quota
+            and without adjustable weights, each weight follows the guaranteed
+            GPU quota: a quota of 0 counts as 0.01, an unlimited quota counts as
+            0, and a quota that isn't set counts as 1.
+        deservedSum:
+          type: number
+          format: double
+          description: >-
+            The sum of the guaranteed GPU quotas, or -1 when any of them is
+            unlimited.
+        ranks:
+          type: array
+          description: >-
+            The sums for each rank that has at least one row, or an empty list
+            when no row matches. Returned only when groupBy is rank.
+          items:
+            $ref: '#/components/schemas/NodePoolResourcesRankSum'
     ResourceV1Response:
       required:
         - deserved
@@ -52470,6 +52581,57 @@ components:
         softDelete:
           type: boolean
           example: true
+    ManifestSnapshotRequest:
+      type: object
+      required:
+        - clusterId
+        - projectId
+        - departmentId
+        - workloadType
+        - name
+        - createdAt
+        - createdBy
+        - updatedAt
+        - updatedBy
+        - rawManifest
+        - effectiveManifest
+      properties:
+        clusterId:
+          type: string
+          format: uuid
+        projectId:
+          type: string
+        departmentId:
+          type: string
+        workloadType:
+          type: string
+          description: Kubernetes kind from the outgoing queue record.
+        name:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        createdBy:
+          type: string
+        updatedAt:
+          type: string
+          format: date-time
+        updatedBy:
+          type: string
+        rawManifest:
+          type: string
+          format: json
+          description: >-
+            Outgoing raw manifest encoded as a JSON object, preserving
+            Kubernetes integer values.
+        effectiveManifest:
+          type: string
+          format: json
+          description: Outgoing effective manifest encoded as a JSON object.
+        configuration:
+          type: string
+          format: json
+          description: 'Outgoing plugin settings encoded as a JSON object, when present.'
     WorkloadTelemetryType:
       type: string
       description: Select a telemetry type.
@@ -52792,7 +52954,40 @@ components:
               $ref: '#/components/schemas/PhaseUpdate'
     WorkloadMetricType:
       type: string
-      description: Specify which metric data to request.
+      description: >
+        Specify which metric data to request.
+
+
+        The vLLM token usage metrics require cluster version 3.1 or later. Each
+        returns one result for the requested `start` to `end` period, so
+        `numberOfSamples` does not apply. The period must be at least one
+        second.
+
+
+        - `VLLM_PROMPT_TOKENS_TOTAL` - Input tokens processed in the period,
+        including cached input tokens.
+
+        - `VLLM_GENERATION_TOKENS_TOTAL` - Output tokens generated in the
+        period.
+
+        - `VLLM_CACHED_PROMPT_TOKENS_TOTAL` - Input tokens served from the
+        prefix cache in the period, already included in
+        `VLLM_PROMPT_TOKENS_TOTAL`. Requires vLLM 0.16.0 or later.
+
+        - `VLLM_FINISHED_ENGINE_REQUEST_COUNT` - Engine requests that finished
+        in the period.
+
+        - `VLLM_PROMPT_TOKENS_PER_REQUEST_AVG`,
+        `VLLM_GENERATION_TOKENS_PER_REQUEST_AVG` - Average input or output
+        tokens per finished engine request in the period.
+
+        - `VLLM_PROMPT_TOKENS_PER_REQUEST_PERCENTILES`,
+        `VLLM_GENERATION_TOKENS_PER_REQUEST_PERCENTILES` - Approximate p50, p95
+        and p99 input or output tokens per finished engine request in the
+        period.
+
+
+        All values are in tokens, except the request count.
       enum:
         - GPU_UTILIZATION
         - GPU_MEMORY_USAGE_BYTES
@@ -52831,6 +53026,14 @@ components:
         - VLLM_REQUEST_PREFILL_TIME_SECONDS_PERCENTILES
         - VLLM_REQUEST_DECODE_TIME_SECONDS_PERCENTILES
         - VLLM_INTER_TOKEN_LATENCY_SECONDS_PERCENTILES
+        - VLLM_PROMPT_TOKENS_TOTAL
+        - VLLM_GENERATION_TOKENS_TOTAL
+        - VLLM_CACHED_PROMPT_TOKENS_TOTAL
+        - VLLM_FINISHED_ENGINE_REQUEST_COUNT
+        - VLLM_PROMPT_TOKENS_PER_REQUEST_AVG
+        - VLLM_GENERATION_TOKENS_PER_REQUEST_AVG
+        - VLLM_PROMPT_TOKENS_PER_REQUEST_PERCENTILES
+        - VLLM_GENERATION_TOKENS_PER_REQUEST_PERCENTILES
         - NVLINK_BANDWIDTH_TOTAL
     WorkloadCreationMeta:
       required:
@@ -54504,9 +54707,9 @@ components:
             $ref: '#/components/schemas/WorkflowStorageRefInput'
           maxItems: 1000
           nullable: true
-        outputs:
+        output:
           description: >-
-            The folder in which the task writes its outputs. Its files are kept
+            The folder in which the task writes its output. Its files are kept
             in the storage, in a folder of the task's own.
           properties:
             mountPath:
@@ -54743,12 +54946,6 @@ components:
         s3:
           $ref: '#/components/schemas/WorkflowS3Items'
       type: object
-    WorkflowStorageProfiles:
-      description: Defines the workflow storage profiles.
-      type: array
-      items:
-        $ref: '#/components/schemas/WorkflowStorageProfile'
-      maxItems: 100
     WorkflowSpecSpec:
       description: The specifications of the workflow.
       type: object
@@ -54763,7 +54960,7 @@ components:
             placement:
               $ref: '#/components/schemas/WorkflowPlacementProfiles'
             storage:
-              $ref: '#/components/schemas/WorkflowStorageProfiles'
+              $ref: '#/components/schemas/WorkflowStorageProfile'
     WorkflowSpec:
       description: The specifications of the workflow to be created.
       type: object
@@ -58333,6 +58530,14 @@ components:
       properties:
         id:
           $ref: '#/components/schemas/WorkloadId'
+        updateCount:
+          allOf:
+            - $ref: '#/components/schemas/UpdateCount'
+          description: >-
+            Queue count assigned when workloads-manager saves a typed workload
+            submitted through the internal create or update endpoint.
+          example: 12345
+          x-internal: true
         gvk:
           $ref: '#/components/schemas/GVK'
         projectName:
@@ -62702,6 +62907,15 @@ components:
         example:
           - orgUnitName!=some-name
       explode: false
+    NodePoolResourcesSumGroupBy:
+      name: groupBy
+      in: query
+      required: false
+      description: 'Also return the sums for each rank, in `ranks`.'
+      schema:
+        type: string
+        enum:
+          - rank
     ProjectNodePoolResourcesFilterBy:
       name: filterBy
       in: query

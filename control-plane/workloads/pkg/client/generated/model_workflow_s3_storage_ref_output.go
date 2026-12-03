@@ -17,34 +17,34 @@ import (
 	"encoding/json"
 )
 
-// checks if the WorkflowS3StorageRefOutputs type satisfies the MappedNullable interface at compile time
-var _ MappedNullable = &WorkflowS3StorageRefOutputs{}
+// checks if the WorkflowS3StorageRefOutput type satisfies the MappedNullable interface at compile time
+var _ MappedNullable = &WorkflowS3StorageRefOutput{}
 
-// WorkflowS3StorageRefOutputs The folder in which the task writes its outputs. Its files are kept in the storage, in a folder of the task's own.
-type WorkflowS3StorageRefOutputs struct {
+// WorkflowS3StorageRefOutput The folder in which the task writes its output. Its files are kept in the storage, in a folder of the task's own.
+type WorkflowS3StorageRefOutput struct {
 	// The path of the folder in the task's container. (mandatory)
 	MountPath NullableString `json:"mountPath,omitempty" validate:"regexp=.*"`
 }
 
-// NewWorkflowS3StorageRefOutputs instantiates a new WorkflowS3StorageRefOutputs object
+// NewWorkflowS3StorageRefOutput instantiates a new WorkflowS3StorageRefOutput object
 // This constructor will assign default values to properties that have it defined,
 // and makes sure properties required by API are set, but the set of arguments
 // will change when the set of required properties is changed
-func NewWorkflowS3StorageRefOutputs() *WorkflowS3StorageRefOutputs {
-	this := WorkflowS3StorageRefOutputs{}
+func NewWorkflowS3StorageRefOutput() *WorkflowS3StorageRefOutput {
+	this := WorkflowS3StorageRefOutput{}
 	return &this
 }
 
-// NewWorkflowS3StorageRefOutputsWithDefaults instantiates a new WorkflowS3StorageRefOutputs object
+// NewWorkflowS3StorageRefOutputWithDefaults instantiates a new WorkflowS3StorageRefOutput object
 // This constructor will only assign default values to properties that have it defined,
 // but it doesn't guarantee that properties required by API are set
-func NewWorkflowS3StorageRefOutputsWithDefaults() *WorkflowS3StorageRefOutputs {
-	this := WorkflowS3StorageRefOutputs{}
+func NewWorkflowS3StorageRefOutputWithDefaults() *WorkflowS3StorageRefOutput {
+	this := WorkflowS3StorageRefOutput{}
 	return &this
 }
 
 // GetMountPath returns the MountPath field value if set, zero value otherwise (both if not set or set to explicit null).
-func (o *WorkflowS3StorageRefOutputs) GetMountPath() string {
+func (o *WorkflowS3StorageRefOutput) GetMountPath() string {
 	if o == nil || IsNil(o.MountPath.Get()) {
 		var ret string
 		return ret
@@ -55,7 +55,7 @@ func (o *WorkflowS3StorageRefOutputs) GetMountPath() string {
 // GetMountPathOk returns a tuple with the MountPath field value if set, nil otherwise
 // and a boolean to check if the value has been set.
 // NOTE: If the value is an explicit nil, `nil, true` will be returned
-func (o *WorkflowS3StorageRefOutputs) GetMountPathOk() (*string, bool) {
+func (o *WorkflowS3StorageRefOutput) GetMountPathOk() (*string, bool) {
 	if o == nil {
 		return nil, false
 	}
@@ -63,7 +63,7 @@ func (o *WorkflowS3StorageRefOutputs) GetMountPathOk() (*string, bool) {
 }
 
 // HasMountPath returns a boolean if a field has been set.
-func (o *WorkflowS3StorageRefOutputs) HasMountPath() bool {
+func (o *WorkflowS3StorageRefOutput) HasMountPath() bool {
 	if o != nil && o.MountPath.IsSet() {
 		return true
 	}
@@ -72,21 +72,21 @@ func (o *WorkflowS3StorageRefOutputs) HasMountPath() bool {
 }
 
 // SetMountPath gets a reference to the given NullableString and assigns it to the MountPath field.
-func (o *WorkflowS3StorageRefOutputs) SetMountPath(v string) {
+func (o *WorkflowS3StorageRefOutput) SetMountPath(v string) {
 	o.MountPath.Set(&v)
 }
 
 // SetMountPathNil sets the value for MountPath to be an explicit nil
-func (o *WorkflowS3StorageRefOutputs) SetMountPathNil() {
+func (o *WorkflowS3StorageRefOutput) SetMountPathNil() {
 	o.MountPath.Set(nil)
 }
 
 // UnsetMountPath ensures that no value is present for MountPath, not even an explicit nil
-func (o *WorkflowS3StorageRefOutputs) UnsetMountPath() {
+func (o *WorkflowS3StorageRefOutput) UnsetMountPath() {
 	o.MountPath.Unset()
 }
 
-func (o WorkflowS3StorageRefOutputs) MarshalJSON() ([]byte, error) {
+func (o WorkflowS3StorageRefOutput) MarshalJSON() ([]byte, error) {
 	toSerialize, err := o.ToMap()
 	if err != nil {
 		return []byte{}, err
@@ -94,7 +94,7 @@ func (o WorkflowS3StorageRefOutputs) MarshalJSON() ([]byte, error) {
 	return json.Marshal(toSerialize)
 }
 
-func (o WorkflowS3StorageRefOutputs) ToMap() (map[string]interface{}, error) {
+func (o WorkflowS3StorageRefOutput) ToMap() (map[string]interface{}, error) {
 	toSerialize := map[string]interface{}{}
 	if o.MountPath.IsSet() {
 		toSerialize["mountPath"] = o.MountPath.Get()
@@ -102,38 +102,38 @@ func (o WorkflowS3StorageRefOutputs) ToMap() (map[string]interface{}, error) {
 	return toSerialize, nil
 }
 
-type NullableWorkflowS3StorageRefOutputs struct {
-	value *WorkflowS3StorageRefOutputs
+type NullableWorkflowS3StorageRefOutput struct {
+	value *WorkflowS3StorageRefOutput
 	isSet bool
 }
 
-func (v NullableWorkflowS3StorageRefOutputs) Get() *WorkflowS3StorageRefOutputs {
+func (v NullableWorkflowS3StorageRefOutput) Get() *WorkflowS3StorageRefOutput {
 	return v.value
 }
 
-func (v *NullableWorkflowS3StorageRefOutputs) Set(val *WorkflowS3StorageRefOutputs) {
+func (v *NullableWorkflowS3StorageRefOutput) Set(val *WorkflowS3StorageRefOutput) {
 	v.value = val
 	v.isSet = true
 }
 
-func (v NullableWorkflowS3StorageRefOutputs) IsSet() bool {
+func (v NullableWorkflowS3StorageRefOutput) IsSet() bool {
 	return v.isSet
 }
 
-func (v *NullableWorkflowS3StorageRefOutputs) Unset() {
+func (v *NullableWorkflowS3StorageRefOutput) Unset() {
 	v.value = nil
 	v.isSet = false
 }
 
-func NewNullableWorkflowS3StorageRefOutputs(val *WorkflowS3StorageRefOutputs) *NullableWorkflowS3StorageRefOutputs {
-	return &NullableWorkflowS3StorageRefOutputs{value: val, isSet: true}
+func NewNullableWorkflowS3StorageRefOutput(val *WorkflowS3StorageRefOutput) *NullableWorkflowS3StorageRefOutput {
+	return &NullableWorkflowS3StorageRefOutput{value: val, isSet: true}
 }
 
-func (v NullableWorkflowS3StorageRefOutputs) MarshalJSON() ([]byte, error) {
+func (v NullableWorkflowS3StorageRefOutput) MarshalJSON() ([]byte, error) {
 	return json.Marshal(v.value)
 }
 
-func (v *NullableWorkflowS3StorageRefOutputs) UnmarshalJSON(src []byte) error {
+func (v *NullableWorkflowS3StorageRefOutput) UnmarshalJSON(src []byte) error {
 	v.isSet = true
 	return json.Unmarshal(src, &v.value)
 }

@@ -20,6 +20,7 @@ import (
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/clients/org_unit"
 	workloadsMgrClient "github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/clients/workloads_mgr"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/database/dao"
+	"github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/database/dao_crud"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/database/models"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/database/models_crud"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/services"
@@ -31,6 +32,7 @@ import (
 	workloads_mgr_api "github.com/dsx-ai-factory/run-ai/runai-clients/workloads-manager-client/generated"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/common/cluster-capabilities/checker"
 	checkerClusterClient "github.com/dsx-ai-factory/run-ai/runai-cluster/common/cluster-capabilities/clients/cluster"
+	"github.com/dsx-ai-factory/run-ai/runai-common-packages/runaictx"
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/runaidb"
 	"github.com/google/uuid"
 	. "github.com/onsi/ginkgo/v2"
@@ -170,13 +172,15 @@ var _ = Describe("workflows service validations", func() {
 			Expect(actions[0].ProjectID).To(Equal(randoms.ProjectIdStr))
 		})
 
-		It("persists the workflow spec in a snapshot", func() {
+		It("saves the workflow spec with the manager-assigned update count", func() {
+			managerMock.createResponse.Metadata.SetUpdateCount(130)
 			response, _ := workflowsService.CreateWorkflow(ctx, *createWorkflowRequest("wf-1", randoms.ProjectIdStr, randoms.ClusterId, "", ""))
 			Expect(response.Code).To(Equal(http.StatusAccepted))
 
 			var snapshot models_crud.WorkflowSnapshot
 			Expect(runaidb.DB().Table(models_crud.WorkloadV2SnapshotsTableName).
-				Where(fmt.Sprintf("%s = ?", models_crud.WorkloadV2SnapshotsColumnId), managerWorkloadId).First(&snapshot)).To(Succeed())
+				Where("id = ? AND snapshot_kind = ?", managerWorkloadId, "workflow_spec").First(&snapshot)).To(Succeed())
+			Expect(snapshot.UpdateCount).To(Equal(int64(130)))
 			Expect(snapshot.WorkloadType).To(Equal(Workflow))
 			Expect(snapshot.Name).To(Equal("wf-1"))
 			Expect(snapshot.Namespace).To(Equal(RunaiNsPrefix + "project-1"))
@@ -231,6 +235,27 @@ var _ = Describe("workflows service validations", func() {
 			manifest, marshalErr := json.Marshal(managerMock.createRequest.Manifest)
 			Expect(marshalErr).NotTo(HaveOccurred())
 			Expect(string(manifest)).To(ContainSubstring(`"runai-nodepools":"robotics"`))
+		})
+
+		It("uploads a task's outputs to the workflow's S3 storage", func() {
+			request := createWorkflowRequest("wf-1", randoms.ProjectIdStr, randoms.ClusterId, "", "")
+			request.Spec.Storage = &api.WorkflowStorageProfile{S3: &[]api.WorkflowS3Instance{{
+				Name:            convutils.Ref("data"),
+				Bucket:          convutils.Ref("robotics-data"),
+				AccessKeySecret: convutils.Ref("robotics-s3"),
+			}}}
+			request.Spec.Groups[0].Tasks[0].StorageRef = &[]api.WorkflowS3StorageRef{{
+				Name:   convutils.Ref("data"),
+				Type:   convutils.Ref(api.WORKFLOWSTORAGETYPE_S3),
+				Output: &api.WorkflowS3StorageRefOutput{MountPath: convutils.Ref("/mnt/out")},
+			}}
+
+			response, _ := workflowsService.CreateWorkflow(ctx, *request)
+			Expect(response.Code).To(Equal(http.StatusAccepted))
+
+			manifest, marshalErr := json.Marshal(managerMock.createRequest.Manifest)
+			Expect(marshalErr).NotTo(HaveOccurred())
+			Expect(string(manifest)).To(ContainSubstring(`"key":"{{workflow.namespace}}/{{workflow.name}}/hello/hello/0/"`))
 		})
 
 		It("drops the portion limit of a whole GPU", func() {
@@ -325,6 +350,159 @@ var _ = Describe("workflows service validations", func() {
 			response, _ := workflowsService.CreateWorkflow(ctx, *request)
 			Expect(response.Code).To(Equal(http.StatusBadRequest))
 			Expect(managerMock.createRequest).To(BeNil())
+		})
+	})
+
+	Context("get and delete", func() {
+		// submitWorkflow submits the workflow, and creates its workloads row as workloads-manager does.
+		submitWorkflow := func(request *api.WorkflowCreationRequest) string {
+			workloadId := insertV2Workload(randoms.TenantId, randoms.ClusterId, randoms.ProjectIdStr, false)
+			managerMock.createResponse.Metadata.Id = workloadId
+
+			response, _ := workflowsService.CreateWorkflow(ctx, *request)
+			Expect(response.Code).To(Equal(http.StatusAccepted))
+			return workloadId
+		}
+
+		// insertOtherWorkload inserts a workload of another type, with a snapshot of its own.
+		insertOtherWorkload := func() string {
+			workloadId := insertV2Workload(randoms.TenantId, randoms.ClusterId, randoms.ProjectIdStr, false)
+			Expect(dao_crud.DbUpsertWorkloadV2Snapshot(ctx, &models_crud.WorkloadV2Snapshot{SnapshotBase: models_crud.SnapshotBase{
+				ID:           uuid.MustParse(workloadId),
+				TenantId:     int32(randoms.TenantId),
+				ClusterId:    randoms.ClusterId,
+				ProjectId:    randoms.ProjectIdStr,
+				WorkloadType: "GenericJob",
+				Name:         "other",
+				CreatedBy:    testing.TestUser,
+			}, Spec: &workloadsApi.SupersetSpec{}})).To(BeNil())
+			return workloadId
+		}
+
+		requestWithCredentials := func() *api.WorkflowCreationRequest {
+			originalAssets := assets.Get()
+			DeferCleanup(func() { assets.SetMock(originalAssets) })
+			assets.SetMock(assets.NewSimpleMock().WithCredentials([]assetsApi.CredentialsListResponseEntry{{
+				Meta: assetsApi.AssetMeta{
+					Name:    "my-token",
+					Id:      "8a2e6d1b-3f7c-4e9a-b5d0-6c4a2f8e1b93",
+					Kind:    assetsApi.ASSETKIND_PASSWORD,
+					Private: *assetsApi.NewNullableBool(convutils.Ref(true)),
+				},
+			}}))
+
+			request := createWorkflowRequest("wf-1", randoms.ProjectIdStr, randoms.ClusterId, "", "")
+			request.Spec.Groups[0].Tasks[0].EnvironmentVariables = &[]api.EnvironmentVariable{
+				{
+					Name: convutils.Ref("API_TOKEN"),
+					UserCredential: convutils.Ref(api.EnvironmentVariableUserCredential{
+						Name: convutils.Ref("my-token"),
+						Key:  convutils.Ref("password"),
+					}),
+				},
+				{Name: convutils.Ref("HF_TOKEN"), Value: convutils.Ref("hf_redacted")},
+				{Name: convutils.Ref("LOG_LEVEL"), Value: convutils.Ref("debug")},
+			}
+			return request
+		}
+
+		envVarNames := func(workflow workloadsApi.Workflow) []string {
+			var names []string
+			for _, envVar := range workflow.Spec.Groups[0].Tasks[0].EnvironmentVariables {
+				names = append(names, *envVar.Name.Get())
+			}
+			return names
+		}
+
+		It("gets the workflow's spec and actual phase", func() {
+			workloadId := submitWorkflow(createWorkflowRequest("wf-1", randoms.ProjectIdStr, randoms.ClusterId, "", ""))
+
+			response, err := workflowsService.GetWorkflow(ctx, workloadId)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(response.Code).To(Equal(http.StatusOK))
+
+			workflow := response.Body.(workloadsApi.Workflow)
+			Expect(workflow.WorkloadId).To(Equal(workloadId))
+			Expect(workflow.Name).To(Equal("wf-1"))
+			Expect(workflow.RequestedName).To(Equal("wf-1"))
+			Expect(workflow.ProjectId).To(Equal(randoms.ProjectIdStr))
+			Expect(workflow.ClusterId).To(Equal(randoms.ClusterId))
+			Expect(workflow.CreatedBy).To(Equal(testing.TestUser))
+			Expect(*workflow.ActualPhase).To(Equal(workloadsApi.PHASE_RUNNING))
+			Expect(*workflow.Spec.Groups[0].Tasks[0].Image.Get()).To(Equal("busybox:1.37"))
+			Expect(*workflow.Spec.PriorityClass.Get()).To(Equal(workflowDefaultPriority))
+		})
+
+		It("keeps the creator's user credentials and redacts plaintext tokens", func() {
+			workloadId := submitWorkflow(requestWithCredentials())
+
+			response, _ := workflowsService.GetWorkflow(ctx, workloadId)
+			Expect(response.Code).To(Equal(http.StatusOK))
+
+			workflow := response.Body.(workloadsApi.Workflow)
+			Expect(envVarNames(workflow)).To(Equal([]string{"API_TOKEN", "HF_TOKEN", "LOG_LEVEL"}))
+			Expect(workflow.Spec.Groups[0].Tasks[0].EnvironmentVariables[1].Value.IsSet()).To(BeFalse())
+			Expect(*workflow.Spec.Groups[0].Tasks[0].EnvironmentVariables[2].Value.Get()).To(Equal("debug"))
+		})
+
+		It("hides user credentials from a user who is not the creator", func() {
+			workloadId := submitWorkflow(requestWithCredentials())
+
+			otherUserCtx := context.WithValue(ctx, runaictx.CfSubjectID, "other-user@run.ai")
+			response, _ := workflowsService.GetWorkflow(otherUserCtx, workloadId)
+			Expect(response.Code).To(Equal(http.StatusOK))
+
+			workflow := response.Body.(workloadsApi.Workflow)
+			Expect(envVarNames(workflow)).To(Equal([]string{"HF_TOKEN", "LOG_LEVEL"}))
+			Expect(workflow.Spec.Groups[0].Tasks[0].EnvironmentVariables[0].Value.IsSet()).To(BeFalse())
+		})
+
+		It("deletes the workflow through workloads-manager", func() {
+			workloadId := submitWorkflow(createWorkflowRequest("wf-1", randoms.ProjectIdStr, randoms.ClusterId, "", ""))
+
+			response, err := workflowsService.DeleteWorkflow(ctx, workloadId)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(response.Code).To(Equal(http.StatusAccepted))
+			Expect(response.Body).To(BeNil())
+			Expect(managerMock.lastAction).To(Equal(workloads_mgr_api.WORKLOADSV2BATCHACTION_DELETE))
+			Expect(managerMock.lastIds).To(ConsistOf(workloadId))
+		})
+
+		DescribeTable("doesn't get a workload that is not a workflow",
+			func(insertWorkload func() string) {
+				response, _ := workflowsService.GetWorkflow(ctx, insertWorkload())
+				Expect(response.Code).To(Equal(http.StatusNotFound))
+			},
+			Entry("a workload without a snapshot", func() string {
+				return insertV2Workload(randoms.TenantId, randoms.ClusterId, randoms.ProjectIdStr, false)
+			}),
+			Entry("a workload whose snapshot is of another type", func() string { return insertOtherWorkload() }),
+			Entry("an unknown ID", uuid.NewString),
+		)
+
+		DescribeTable("deletes a workload without a workflow snapshot through workloads-manager",
+			func(insertWorkload func() string) {
+				workloadId := insertWorkload()
+
+				response, err := workflowsService.DeleteWorkflow(ctx, workloadId)
+				Expect(err).NotTo(HaveOccurred())
+				Expect(response.Code).To(Equal(http.StatusAccepted))
+				Expect(managerMock.lastAction).To(Equal(workloads_mgr_api.WORKLOADSV2BATCHACTION_DELETE))
+				Expect(managerMock.lastIds).To(ConsistOf(workloadId))
+			},
+			Entry("a workflow whose snapshot was not saved", func() string {
+				workloadId := insertV2Workload(randoms.TenantId, randoms.ClusterId, randoms.ProjectIdStr, false)
+				_, updateErr := runaidb.DB().Table("workloads").Where("id = ?", workloadId).Update("type", Workflow)
+				Expect(updateErr).To(BeNil())
+				return workloadId
+			}),
+			Entry("a workload whose snapshot is of another type", func() string { return insertOtherWorkload() }),
+		)
+
+		It("doesn't delete an unknown ID", func() {
+			response, _ := workflowsService.DeleteWorkflow(ctx, uuid.NewString())
+			Expect(response.Code).To(Equal(http.StatusNotFound))
+			Expect(managerMock.lastIds).To(BeEmpty())
 		})
 	})
 })

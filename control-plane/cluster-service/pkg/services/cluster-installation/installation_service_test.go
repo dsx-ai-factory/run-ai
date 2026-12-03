@@ -342,6 +342,48 @@ helm upgrade -i runai-cluster runai/runai-cluster -n runai \
 			})
 		})
 
+		Context("customCAFlag", func() {
+			baseData := func(enabled bool) *clusterinstallation.InstallationData {
+				return &clusterinstallation.InstallationData{
+					RepoURL:          "test-storage-url",
+					Host:             "test-url",
+					BootstrapToken:   "test-secret",
+					Uuid:             "test-uuid",
+					RemoteClusterUrl: "test-cluster-url",
+					Version:          "2.24.0",
+					CustomCAEnabled:  enabled,
+				}
+			}
+			const prefix = `helm repo add runai test-storage-url --force-update
+helm repo update
+helm upgrade -i runai-cluster runai/runai-cluster -n runai \
+--set controlPlane.url=test-url \
+--set controlPlane.bootstrapToken=test-secret \
+--set cluster.uid=test-uuid \
+--set cluster.url=test-cluster-url --version="2.24.0" --create-namespace \
+--set clusterConfig.global.ingress.ingressClass=haproxy`
+
+			It("should include the custom CA flag when the control plane uses a local CA", func() {
+				svc := clusterinstallation.NewClusterInstallService(mocks.NewHelmActions(GinkgoT()))
+				Expect(svc.GetInstallationString(baseData(true))).To(Equal(prefix + ` \
+--set global.customCA.enabled=true`))
+			})
+
+			It("should not include the custom CA flag when the control plane has no local CA", func() {
+				svc := clusterinstallation.NewClusterInstallService(mocks.NewHelmActions(GinkgoT()))
+				Expect(svc.GetInstallationString(baseData(false))).To(Equal(prefix))
+			})
+
+			It("should place the custom CA flag after the fips mode flag", func() {
+				data := baseData(true)
+				data.FipsMode = "on"
+				svc := clusterinstallation.NewClusterInstallService(mocks.NewHelmActions(GinkgoT()))
+				Expect(svc.GetInstallationString(data)).To(Equal(prefix + ` \
+--set global.fipsMode=on \
+--set global.customCA.enabled=true`))
+			})
+		})
+
 		Context("fipsModeFlag", func() {
 			It("should include fips mode flag when fips mode is off", func() {
 				data := &clusterinstallation.InstallationData{
