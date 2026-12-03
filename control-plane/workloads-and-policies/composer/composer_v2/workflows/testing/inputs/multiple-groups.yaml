@@ -1,0 +1,57 @@
+groups:
+- name: prepare
+  tasks:
+  - image: nvcr.io/nvidia/pytorch:25.01-py3
+    command: bash -c
+    args: "'python prepare.py --out /mnt/out/dataset.hdf5'"
+    workingDir: /workspace
+    imagePullSecrets:
+    - name: ngc-pull
+- name: hil
+  dependsOn: [prepare]
+  leader: train
+  tasks:
+  - name: train
+    image: nvcr.io/nvidia/pytorch:25.01-py3
+    imagePullPolicy: IfNotPresent
+    command: bash -c
+    args: "'python train.py --robot $RUNAI_HOST_ROBOT:9000 --data /mnt/in/prepare/dataset.hdf5'"
+    environmentVariables:
+    - name: EPOCHS
+      value: "10"
+    - name: WANDB_API_KEY
+      secret:
+        name: wandb
+        key: api-key
+    imagePullSecrets:
+    - name: ngc-pull
+    labels:
+    - name: team
+      value: robotics
+    annotations:
+    - name: owner
+      value: alice
+  - name: sim
+    image: nvcr.io/nvidia/isaac-sim:5.0.0
+    command: ./sim.sh
+    args: --port 9100
+    environmentVariables:
+    - name: NODE_NAME
+      podFieldRef:
+        path: spec.nodeName
+    - name: SIM_CONFIG
+      configMap:
+        name: sim-config
+        key: config.yaml
+  - name: robot
+    image: my-robot:latest
+    command: ./ctrl.sh
+    args: --sim $RUNAI_HOST_SIM:9100 --port 9000
+    imagePullSecrets:
+    - name: robot-registry
+- name: evaluate
+  dependsOn: [hil]
+  tasks:
+  - image: nvcr.io/nvidia/pytorch:25.01-py3
+    command: python
+    args: evaluate.py --policy /mnt/in/train/policy.pt

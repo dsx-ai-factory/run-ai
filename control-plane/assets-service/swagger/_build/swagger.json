@@ -12315,6 +12315,26 @@
           }
         }
       },
+      "AcceleratorSelection": {
+        "description": "Accelerator resource and optional device model label key for workload placement.",
+        "type": "object",
+        "nullable": true,
+        "properties": {
+          "resourceName": {
+            "description": "Kubernetes extended resource name. Defaults to nvidia.com/gpu.",
+            "type": "string",
+            "nullable": true,
+            "example": "nvidia.com/gpu"
+          },
+          "deviceLabelKey": {
+            "description": "Node label key for gpuType. Defaults to nvidia.com/gpu.product for nvidia.com/gpu. Required when selecting a model for a custom resource. The 63-character limit includes the prefix and slash.",
+            "type": "string",
+            "nullable": true,
+            "maxLength": 63,
+            "example": "nvidia.com/gpu.product"
+          }
+        }
+      },
       "EnvironmentVariableSecret": {
         "description": "Details of the secret and key use to populate the environment variable",
         "properties": {
@@ -12421,6 +12441,14 @@
         },
         "maxItems": 1000,
         "nullable": true
+      },
+      "GpuType": {
+        "description": "Exact device model label value required on the workload's nodes. Only the lowercase value any clears the model restriction.",
+        "type": "string",
+        "nullable": true,
+        "minLength": 1,
+        "maxLength": 63,
+        "example": "NVIDIA-H100-80GB-HBM3"
       },
       "Privileged": {
         "description": "Allow the container running the workload to operate in privileged mode, granting it elevated access to the host system. When enabled, the container receives all Linux capabilities, unrestricted access to host devices, and is exempt from security constraints. This effectively removes many of the isolation boundaries between the container and the host.",
@@ -12665,6 +12693,9 @@
       },
       "DistributedInferenceLeaderWorkerSpec": {
         "properties": {
+          "accelerator": {
+            "$ref": "#/components/schemas/AcceleratorSelection"
+          },
           "annotations": {
             "$ref": "#/components/schemas/Annotations"
           },
@@ -12730,6 +12761,9 @@
           },
           "environmentVariables": {
             "$ref": "#/components/schemas/EnvironmentVariables"
+          },
+          "gpuType": {
+            "$ref": "#/components/schemas/GpuType"
           },
           "image": {
             "$ref": "#/components/schemas/Image"
@@ -13701,6 +13735,9 @@
           {
             "nullable": true,
             "properties": {
+              "accelerator": {
+                "$ref": "#/components/schemas/AcceleratorSelection"
+              },
               "annotations": {
                 "$ref": "#/components/schemas/Annotations"
               },
@@ -13787,6 +13824,9 @@
               },
               "exposedUrls": {
                 "$ref": "#/components/schemas/ExposedUrls"
+              },
+              "gpuType": {
+                "$ref": "#/components/schemas/GpuType"
               },
               "image": {
                 "$ref": "#/components/schemas/Image"
@@ -13995,6 +14035,9 @@
       "MasterSpec": {
         "nullable": true,
         "properties": {
+          "accelerator": {
+            "$ref": "#/components/schemas/AcceleratorSelection"
+          },
           "annotations": {
             "$ref": "#/components/schemas/Annotations"
           },
@@ -14072,6 +14115,9 @@
           },
           "exposedUrls": {
             "$ref": "#/components/schemas/ExposedUrls"
+          },
+          "gpuType": {
+            "$ref": "#/components/schemas/GpuType"
           },
           "image": {
             "$ref": "#/components/schemas/Image"

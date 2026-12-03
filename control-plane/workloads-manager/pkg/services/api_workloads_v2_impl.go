@@ -107,11 +107,9 @@ type CreateWorkloadV2Options struct {
 	TrustedNIMService bool
 }
 
-// Public v2/YAML and in-process NIM updates use skipAuth=false and recordAction=true.
-// Delegated v1 any-workload updates use skipAuth=true and recordAction=false because workloads already did both.
 type updateWorkloadV2Options struct {
-	skipAuth     bool
-	recordAction bool
+	translatedFromNative bool
+	recordAction         bool
 }
 
 func NewWorkloadsV2Impl() *WorkloadsV2Impl {
@@ -425,19 +423,30 @@ func (w *WorkloadsV2Impl) CreateWorkloadV2WithDryRun(ctx context.Context, reques
 		qRecord.Configuration.PodOwnershipLabelsStamped = true
 	}
 
+	// the record is saved before the workloads service is notified, so a request that loses the name to a
+	// simultaneous request does not leave a workload in the workloads service
+	dbErr := dao.DbUpsertWorkload(ctx, &qRecord)
+	if dbErr != nil {
+		// a unique index guarantees that a project has a single record of a workload name. ValidateWorkloadName
+		// can't guarantee it, simultaneous requests with the same name all pass it
+		if dbErr.Code == http.StatusConflict {
+			return nil, SingleError(newNameInUseError(name))
+		}
+
+		return nil, SingleError(ToSubmissionErrorV2(dbErr))
+	}
+
 	notificationCtx := context.WithoutCancel(ctx)
 	go notifyWorkloadCreated(notificationCtx, &qRecord)
 
-	dbErr := dao.DbUpsertWorkload(ctx, &qRecord)
-	if dbErr != nil {
-		return nil, SingleError(ToSubmissionErrorV2(dbErr))
-	}
 	if options.RecordAction && !options.DryRun {
 		w.recordAcceptedWorkloadAction(ctx, &qRecord, workloadsApi.WORKLOADACTIONTYPE_CREATE)
 	}
 
 	responsePayload := qRecord.ToWorkloadV2()
-	if !options.TranslatedFromV1 {
+	if options.TranslatedFromV1 {
+		responsePayload.Metadata.UpdateCount = qRecord.UpdateCount
+	} else {
 		redactWorkloadV2SensitiveValues(&responsePayload)
 	}
 
@@ -603,10 +612,14 @@ func (w *WorkloadsV2Impl) ValidateWorkloadName(ctx context.Context, name string,
 	}
 
 	if count != 0 {
-		return NewSubmissionErrorWithField(http.StatusConflict, fmt.Sprintf("workload with name '%s' already exists in this project", name), ErrorFieldName)
+		return newNameInUseError(name)
 	}
 
 	return nil
+}
+
+func newNameInUseError(name string) *api.SubmissionErrorV2 {
+	return NewSubmissionErrorWithField(http.StatusConflict, fmt.Sprintf("workload with name '%s' already exists in this project", name), ErrorFieldName)
 }
 
 // generateNameSuffix generates a suffix for workload names
@@ -704,9 +717,9 @@ func (w *WorkloadsV2Impl) UpdateWorkloadV2(ctx context.Context, workloadId strin
 }
 
 func (w *WorkloadsV2Impl) UpdateWorkloadInternal(ctx context.Context, workloadId string, request api.WorkloadV2UpdateRequest) (*api.WorkloadV2, *api.Error) {
-	// The originating typed-V1 API already authorized the request. This trusted path mirrors
-	// CreateWorkloadInternal while retaining the provenance, GVK, and immutability checks below.
-	return w.updateWorkloadV2(ctx, workloadId, request, updateWorkloadV2Options{skipAuth: true})
+	// The typed v1 API handles authorization and action recording. The internal
+	// update still validates provenance, GVK and immutability.
+	return w.updateWorkloadV2(ctx, workloadId, request, updateWorkloadV2Options{translatedFromNative: true})
 }
 
 func (w *WorkloadsV2Impl) updateWorkloadV2(ctx context.Context, workloadId string, request api.WorkloadV2UpdateRequest, options updateWorkloadV2Options, modifiers ...RecordModifier) (*api.WorkloadV2, *api.Error) {
@@ -716,7 +729,7 @@ func (w *WorkloadsV2Impl) updateWorkloadV2(ctx context.Context, workloadId strin
 		return nil, api.NewError(http.StatusBadRequest, fmt.Sprintf("manifest validation failed: %v", err), nil)
 	}
 	// Only the internal update path may carry the field; it is resolved with the configuration below.
-	if routingErr := validateInferenceRoutingOrigin(request.Metadata.Configuration, options.skipAuth); routingErr != nil {
+	if routingErr := validateInferenceRoutingOrigin(request.Metadata.Configuration, options.translatedFromNative); routingErr != nil {
 		return nil, SubmissionErrorToApiError(routingErr)
 	}
 
@@ -794,11 +807,26 @@ func (w *WorkloadsV2Impl) updateWorkloadV2(ctx context.Context, workloadId strin
 		ProjectId:    *orgUnitApi.NewNullableString(&project.Id),
 	}
 
-	if !options.skipAuth {
+	if !options.translatedFromNative {
 		_, authErr := validateCreationAuth(ctx, ancestors, project.Id)
 		if authErr != nil {
 			return nil, authErr
 		}
+	}
+
+	var outgoing *models.WorkloadsQueueRecord
+	if !options.translatedFromNative && isPublicYAMLSubmission(qRecord) {
+		if qRecord.DesiredPhase == string(api.DESIREDPHASE_DELETED) || qRecord.DeletedAt.Valid {
+			return nil, api.NewError(http.StatusConflict, "workload is being deleted", nil)
+		}
+		if err := validateSubmittedManifestIdentity(manifest, qRecord.RawManifest, qRecord.EffectiveManifest); err != nil {
+			return nil, err
+		}
+		// Keep the outgoing audit fields while constructing the replacement. The
+		// archive reads the original JSONB directly from this version of the row.
+		outgoing = qRecord
+		replacement := *qRecord
+		qRecord = &replacement
 	}
 
 	// Merge metadata: use new values if provided, otherwise keep existing values
@@ -885,7 +913,7 @@ func (w *WorkloadsV2Impl) updateWorkloadV2(ctx context.Context, workloadId strin
 		if routingErr := validateInferenceRoutingUnchanged(qRecord.Configuration, inferenceRouting); routingErr != nil {
 			return nil, SubmissionErrorToApiError(routingErr)
 		}
-		trustedConvertedFromNative := options.skipAuth && qRecord.TranslatedFromV1 && isConvertedFromNativeWorkload(manifestResourceInfo.Labels)
+		trustedConvertedFromNative := options.translatedFromNative && qRecord.TranslatedFromV1 && isConvertedFromNativeWorkload(manifestResourceInfo.Labels)
 		routingAdapter := inferenceRoutingAdapterFor(trustedConvertedFromNative, false, manifestResourceInfo)
 		inferenceDefaults, routingErr := resolveInferenceRoutingDefaultsForUpdate(ctx, inferenceRouting, qRecord.ClusterId, routingAdapter)
 		if routingErr != nil {
@@ -941,7 +969,17 @@ func (w *WorkloadsV2Impl) updateWorkloadV2(ctx context.Context, workloadId strin
 		qRecord.Configuration.PodOwnershipLabelsStamped = true
 	}
 
-	dbErr = dao.DbUpsertWorkload(ctx, qRecord)
+	if outgoing != nil {
+		if err := validateEffectiveManifestIdentity(outgoing.EffectiveManifest, qRecord.EffectiveManifest); err != nil {
+			return nil, err
+		}
+		if archiveErr := archiveWorkloadManifest(ctx, outgoing); archiveErr != nil {
+			return nil, archiveErr
+		}
+		dbErr = dao.DbReplaceWorkloadConfiguration(ctx, qRecord, outgoing.UpdateCount)
+	} else {
+		dbErr = dao.DbUpsertWorkload(ctx, qRecord)
+	}
 	if dbErr != nil {
 		return nil, dbErr
 	}
@@ -950,7 +988,9 @@ func (w *WorkloadsV2Impl) updateWorkloadV2(ctx context.Context, workloadId strin
 	}
 
 	responsePayload := qRecord.ToWorkloadV2()
-	if !options.skipAuth {
+	if options.translatedFromNative {
+		responsePayload.Metadata.UpdateCount = qRecord.UpdateCount
+	} else {
 		redactWorkloadV2SensitiveValues(&responsePayload)
 	}
 
@@ -977,7 +1017,7 @@ func (w *WorkloadsV2Impl) DeleteWorkloadV2(ctx context.Context, workloadId strin
 	qRecord.UpdatedBy = subjectId
 	qRecord.UpdatedAt = time.Now()
 
-	delErr := dao.DbUpsertWorkload(ctx, qRecord)
+	delErr := dao.DbMarkWorkloadDeleted(ctx, qRecord)
 	if delErr != nil {
 		return nil, delErr
 	}
@@ -1037,7 +1077,7 @@ func (w *WorkloadsV2Impl) ProcessBatch(ctx context.Context, batch api.WorkloadsV
 			qRecord.UpdatedBy = subjectId
 			qRecord.UpdatedAt = time.Now()
 
-			if delErr := dao.DbUpsertWorkload(ctx, qRecord); delErr != nil {
+			if delErr := dao.DbMarkWorkloadDeleted(ctx, qRecord); delErr != nil {
 				response.Failed = append(response.Failed, api.BatchResponseFailureItem{
 					Id:      id,
 					Code:    delErr.Code,
@@ -1723,8 +1763,8 @@ func (w *WorkloadsV2Impl) setWorkloadRunState(ctx context.Context, workloadId st
 	// The stored DesiredPhase only reflects run-state changes made through this API. It does not
 	// capture cluster-driven transitions (e.g. a workload suspended by the runtime-rules or one
 	// that has failed). We therefore consult the actual phase from the workloads service and gate
-	// suspend/resume on it, matching V1 behavior. When the actual phase is unavailable we fall back
-	// to DesiredPhase so the operation still works when the workloads service can't be reached.
+	// suspend/resume on it, matching V1 behavior. When the actual phase is unavailable we use
+	// DesiredPhase for this eligibility check.
 	// Temporary solution: actualPhase is fetched from the workloads service directly.
 	// This should be replaced once get logic is fully handled within the workloads-manager.
 	actualPhase := w.getActualPhase(ctx, workloadId)
@@ -1773,7 +1813,13 @@ func (w *WorkloadsV2Impl) setWorkloadRunState(ctx context.Context, workloadId st
 		return nil, patchErr
 	}
 
-	if request.Value == api.RUNSTATE_SUSPEND {
+	if isPublicYAMLSubmission(qRecord) {
+		if archiveErr := archiveWorkloadManifest(ctx, qRecord); archiveErr != nil {
+			return nil, archiveErr
+		}
+	}
+
+	if suspend {
 		qRecord.DesiredPhase = string(api.DESIREDPHASE_STOPPED)
 	} else {
 		qRecord.DesiredPhase = string(api.DESIREDPHASE_RUNNING)

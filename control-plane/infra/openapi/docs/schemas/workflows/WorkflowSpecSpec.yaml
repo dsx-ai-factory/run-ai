@@ -11,4 +11,4 @@ allOf:
       placement:
         $ref: "./WorkflowPlacementProfiles.yaml"
       storage:
-        $ref: "./WorkflowStorageProfiles.yaml"
+        $ref: "./WorkflowStorageProfile.yaml"

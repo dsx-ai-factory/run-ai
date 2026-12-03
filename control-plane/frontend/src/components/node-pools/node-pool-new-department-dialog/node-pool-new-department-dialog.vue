@@ -511,4 +511,7 @@ async function createDepartment() {
   font-size: 12px;
   line-height: 16.8px;
 }
+.scheduling-new-department .administrator-rule .subject-addable-multi-select .q-field__label {
+  transition-property: top, font-size, line-height, max-width;
+}
 </style>

@@ -109,10 +109,12 @@ export class WorkloadsUtilsV2 {
 
     async getWorkloadEvents(
         workloadId: string,
-        accessToken = flowRootState.users.system_administrator.accessToken
+        accessToken = flowRootState.users.system_administrator.accessToken,
+        offset?: number,
+        limit?: number
     ): Promise<{ response: http.IncomingMessage; body: GetWorkloadEvents200Response }> {
         workloadsService.eventsApi.accessToken = accessToken;
-        return await workloadsService.eventsApi.getWorkloadEvents(workloadId);
+        return await workloadsService.eventsApi.getWorkloadEvents(workloadId, offset, limit);
     }
 
     async getWorkloadHistory(
