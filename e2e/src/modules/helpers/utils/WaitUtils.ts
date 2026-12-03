@@ -28,7 +28,7 @@ import {
 } from '..';
 import { kubeCli, runaiCliV2 } from '../../cli';
 import { cliV2WorkloadType, execFlags } from '../../cli/tools/RunaiCliV2.constants';
-import { assetsApi, backendClusterApi, workloadsService } from '../../api';
+import { assetsApi, backendClusterApi, clusterApi, workloadsService } from '../../api';
 
 import {
     KubernetesObject,
@@ -115,6 +115,26 @@ export class WaitUtils {
             `Wait for workloadOwnershipProtection to be ${isEnable ? 'enabled' : 'disabled'} and reported`,
             true,
             120
+        );
+    }
+
+    async waitForNodeLabel(key: string, value: string, timeout = 120): Promise<void> {
+        // The node list response omits labels; query the UI's label suggestions instead.
+        await this.waitForCondition(
+            async () => {
+                clusterApi.nodesApi.accessToken = flowRootState.users.system_administrator.accessToken;
+                const { body } = await clusterApi.nodesApi.getNodeLabelValues(
+                    flowRootState.cluster.uuid,
+                    key,
+                    0,
+                    50,
+                    value
+                );
+                return body.includes(value);
+            },
+            `node label ${key}=${value} to be available`,
+            true,
+            timeout
         );
     }
 

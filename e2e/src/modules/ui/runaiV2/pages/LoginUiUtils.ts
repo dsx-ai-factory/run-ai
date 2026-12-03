@@ -44,7 +44,7 @@ export class LoginUi extends BaseV2Page {
         tenant_name: string,
         tenant_domain: string
     ): Promise<string> {
-        const url = `${app_host}/auth/realms/${tenant_name}/protocol/openid-connect/auth?access_type=offline&client_id=runai-cli&redirect_uri=${tenant_domain}/oauth-code&response_type=code&scope=email+openid+offline_access`;
+        const url = `${app_host}/auth/realms/${tenant_name}/protocol/openid-connect/auth?access_type=offline&client_id=cli&redirect_uri=${tenant_domain}/oauth-code&response_type=code&scope=email+openid+offline_access`;
         await this.page.goto(url);
         await this.page.waitForSelector('#username');
         await this.page.fill('#username', config.controlPlaneAdminUsername);
