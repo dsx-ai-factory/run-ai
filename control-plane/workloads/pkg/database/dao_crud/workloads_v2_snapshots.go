@@ -82,17 +82,38 @@ func DbUpsertWorkflowSnapshot(ctx context.Context, snapshot *models_crud.Workflo
 func DbGetWorkloadV2Snapshot(ctx context.Context, tenantId uint, workloadType string, workloadId string,
 	permittedScopes *authorization.PermittedScopes,
 ) (*models_crud.WorkloadV2Snapshot, *api.Error) {
-	dbErr := api.NewError(http.StatusServiceUnavailable, fmt.Sprintf("Failed to get V2 workload snapshot %s %s", workloadType, workloadId), nil)
-	notFoundErr := api.NewError(http.StatusNotFound, fmt.Sprintf("V2 workload snapshot %s %s not found", workloadType, workloadId), nil)
+	return dbGetSnapshot[models_crud.WorkloadV2Snapshot](ctx, models_crud.SnapshotKindSupersetSpec, tenantId, workloadType, workloadId,
+		permittedScopes)
+}
 
-	var snapshot models_crud.WorkloadV2Snapshot
+// DbGetWorkflowSnapshot doesn't filter by workload type, because only workflows have workflow spec snapshots.
+func DbGetWorkflowSnapshot(ctx context.Context, tenantId uint, workloadId string, permittedScopes *authorization.PermittedScopes,
+) (*models_crud.WorkflowSnapshot, *api.Error) {
+	return dbGetSnapshot[models_crud.WorkflowSnapshot](ctx, models_crud.SnapshotKindWorkflowSpec, tenantId, "", workloadId,
+		permittedScopes)
+}
+
+// dbGetSnapshot filters by the workload type only when one is given.
+func dbGetSnapshot[T models_crud.WorkloadV2Snapshot | models_crud.WorkflowSnapshot](ctx context.Context, snapshotKind string,
+	tenantId uint, workloadType string, workloadId string, permittedScopes *authorization.PermittedScopes,
+) (*T, *api.Error) {
+	description := workloadId
+	if workloadType != "" {
+		description = workloadType + " " + workloadId
+	}
+	dbErr := api.NewError(http.StatusServiceUnavailable, fmt.Sprintf("Failed to get V2 workload snapshot %s", description), nil)
+	notFoundErr := api.NewError(http.StatusNotFound, fmt.Sprintf("V2 workload snapshot %s not found", description), nil)
+
+	var snapshot T
 
 	result := runaidb.DB().WithContext(ctx).
 		Model(snapshot).
-		Where(models_crud.WorkloadV2SnapshotsColumnSnapshotKind+" = ?", models_crud.SnapshotKindSupersetSpec).
+		Where(models_crud.WorkloadV2SnapshotsColumnSnapshotKind+" = ?", snapshotKind).
 		Where(fmt.Sprintf("%s = ?", models_crud.WorkloadV2SnapshotsColumnTenantId), tenantId).
-		Where(fmt.Sprintf("%s = ?", models_crud.WorkloadV2SnapshotsColumnId), workloadId).
-		Where(fmt.Sprintf("%s = ?", models_crud.WorkloadV2SnapshotsColumnType), workloadType)
+		Where(fmt.Sprintf("%s = ?", models_crud.WorkloadV2SnapshotsColumnId), workloadId)
+	if workloadType != "" {
+		result.Where(fmt.Sprintf("%s = ?", models_crud.WorkloadV2SnapshotsColumnType), workloadType)
+	}
 
 	addPermittedScopesQueries(result, tenantId, permittedScopes)
 
@@ -101,7 +122,7 @@ func DbGetWorkloadV2Snapshot(ctx context.Context, tenantId uint, workloadType st
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, notFoundErr.WithDetails(err)
 		}
-		logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("Failed to get V2 workload snapshot %s with id %s, err: %v", workloadType, workloadId, err)
+		logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("Failed to get V2 workload snapshot %s, err: %v", description, err)
 		return nil, dbErr.WithDetails(err)
 	}
 
