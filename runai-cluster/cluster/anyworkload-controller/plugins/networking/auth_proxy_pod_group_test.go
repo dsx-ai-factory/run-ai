@@ -85,6 +85,35 @@ func podTemplateWithPriority(priorityLabel, priorityClassName string) map[string
 	return template
 }
 
+// nodePoolRequirement is the node affinity expression of one node pool: the
+// pool's own node label, as the control plane writes it.
+func nodePoolRequirement(nodePool string) map[string]any {
+	return map[string]any{"key": "run.ai/node-pool", "operator": "In", "values": []any{nodePool}}
+}
+
+// podTemplateWithNodePools is a LeaderWorkerSet Pod template that requests
+// node pools in each way a Pod can: the node pools annotation, the node pool
+// label and required node affinity. It tolerates the taint of its nodes.
+func podTemplateWithNodePools() map[string]any {
+	return map[string]any{
+		"metadata": map[string]any{
+			"annotations": map[string]any{commonconstants.AnnotationNodepools: "gpu-pool-a gpu-pool-b"},
+			"labels":      map[string]any{constants.NodePoolNameLabel: "gpu-pool-a"},
+		},
+		"spec": map[string]any{
+			"affinity": map[string]any{"nodeAffinity": map[string]any{
+				"requiredDuringSchedulingIgnoredDuringExecution": map[string]any{"nodeSelectorTerms": []any{
+					map[string]any{"matchExpressions": []any{nodePoolRequirement("gpu-pool-a")}},
+					map[string]any{"matchExpressions": []any{nodePoolRequirement("gpu-pool-b")}},
+				}},
+			}},
+			"tolerations": []any{
+				map[string]any{"key": "nvidia.com/gpu", "operator": "Exists", "effect": "NoSchedule"},
+			},
+		},
+	}
+}
+
 func projectNamespace(queue string) *corev1.Namespace {
 	namespace := &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: testNamespace}}
 	if queue != "" {
@@ -287,6 +316,57 @@ var _ = Describe("Auth proxy PodGroup (endpoints path)", func() {
 				"priorityClassName": "very-high",
 				"preemptibility":    "non-preemptible",
 			}))
+		})
+
+		DescribeTable("makes the proxy Pods request the node pools of the leader Pods",
+			func(leaderWorkerTemplate map[string]any) {
+				live := workload.DeepCopy()
+				Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(workload), live)).To(Succeed())
+				Expect(unstructured.SetNestedMap(live.Object, leaderWorkerTemplate, "spec", "leaderWorkerTemplate")).To(Succeed())
+				Expect(k8sClient.Update(ctx, live)).To(Succeed())
+
+				Expect(reconcileRunner()).To(Succeed())
+				Expect(state.PluginIssues(plugin)).To(BeEmpty())
+
+				deployment, err := getAuthProxy()
+				Expect(err).NotTo(HaveOccurred())
+				template := deployment.Spec.Template
+				expectJoinsPodGroup(deployment)
+				Expect(template.Annotations).To(HaveKeyWithValue(commonconstants.AnnotationNodepools, "gpu-pool-a gpu-pool-b"))
+				Expect(template.Labels).To(HaveKeyWithValue(constants.NodePoolNameLabel, "gpu-pool-a"))
+				nodePoolTerm := func(nodePool string) corev1.NodeSelectorTerm {
+					return corev1.NodeSelectorTerm{MatchExpressions: []corev1.NodeSelectorRequirement{{
+						Key: "run.ai/node-pool", Operator: corev1.NodeSelectorOpIn, Values: []string{nodePool},
+					}}}
+				}
+				Expect(template.Spec.Affinity).To(Equal(&corev1.Affinity{NodeAffinity: &corev1.NodeAffinity{
+					RequiredDuringSchedulingIgnoredDuringExecution: &corev1.NodeSelector{
+						NodeSelectorTerms: []corev1.NodeSelectorTerm{nodePoolTerm("gpu-pool-a"), nodePoolTerm("gpu-pool-b")},
+					},
+				}}))
+				Expect(template.Spec.Tolerations).To(Equal([]corev1.Toleration{{
+					Key: "nvidia.com/gpu", Operator: corev1.TolerationOpExists, Effect: corev1.TaintEffectNoSchedule,
+				}}))
+			},
+			Entry("from the leader Pod template",
+				map[string]any{
+					"leaderTemplate": podTemplateWithNodePools(),
+					"workerTemplate": map[string]any{},
+				}),
+			Entry("from the worker Pod template when the LeaderWorkerSet has no leader template",
+				map[string]any{"workerTemplate": podTemplateWithNodePools()}),
+		)
+
+		It("leaves the node pool of the proxy Pods to the project when the leader Pods request none", func() {
+			Expect(reconcileRunner()).To(Succeed())
+
+			deployment, err := getAuthProxy()
+			Expect(err).NotTo(HaveOccurred())
+			template := deployment.Spec.Template
+			Expect(template.Annotations).NotTo(HaveKey(commonconstants.AnnotationNodepools))
+			Expect(template.Labels).NotTo(HaveKey(constants.NodePoolNameLabel))
+			Expect(template.Spec.Affinity).To(BeNil())
+			Expect(template.Spec.Tolerations).To(BeEmpty())
 		})
 
 		It("moves an existing auth proxy without a PodGroup into its PodGroup", func() {

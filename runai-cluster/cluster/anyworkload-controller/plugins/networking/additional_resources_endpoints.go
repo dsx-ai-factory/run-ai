@@ -300,6 +300,9 @@ func (p *Plugin) createOrUpdateEndpointAuthProxy(
 			return fmt.Errorf("build auth proxy pod group: %w", err)
 		}
 		joinAuthProxyPodGroup(deployment, podGroup.GetName())
+		if err := followLeaderNodePools(deployment, owner); err != nil {
+			return fmt.Errorf("build auth proxy deployment: %w", err)
+		}
 	}
 	authSvc := p.buildAuthProxyService(runner, authProxyName)
 	if err := p.reconcileCreatedService(ctx, runner, owner, authSvc, k8sClient, "auth proxy service"); err != nil {

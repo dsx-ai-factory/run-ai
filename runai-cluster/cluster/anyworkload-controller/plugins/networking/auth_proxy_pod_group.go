@@ -15,8 +15,10 @@ import (
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/workload-common/project"
 	commonconstants "github.com/dsx-ai-factory/run-ai/runai-cluster/common/constants"
 	appsv1 "k8s.io/api/apps/v1"
+	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
+	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
@@ -82,34 +84,43 @@ func authProxyPriorityClassName(owner client.Object) (string, error) {
 	if priorityClassName := owner.GetLabels()[constants.LabelPriorityClassName]; priorityClassName != "" {
 		return priorityClassName, nil
 	}
+	template, err := leaderPodTemplate(owner)
+	if err != nil || template == nil {
+		return "", err
+	}
+	priorityClassName, _, err := unstructured.NestedString(
+		template, "metadata", "labels", constants.LabelPriorityClassName,
+	)
+	if err != nil {
+		return "", fmt.Errorf("read the priority label of the leader Pod template of %s: %w", owner.GetName(), err)
+	}
+	if priorityClassName != "" {
+		return priorityClassName, nil
+	}
+	priorityClassName, _, err = unstructured.NestedString(template, "spec", "priorityClassName")
+	if err != nil {
+		return "", fmt.Errorf("read the priority class of the leader Pod template of %s: %w", owner.GetName(), err)
+	}
+	return priorityClassName, nil
+}
+
+// leaderPodTemplate returns the Pod template the owner builds its leader Pod
+// from, or nil when the owner has none.
+func leaderPodTemplate(owner client.Object) (map[string]any, error) {
 	workload, ok := owner.(*unstructured.Unstructured)
 	if !ok {
-		return "", nil
+		return nil, nil
 	}
 	for _, templatePath := range leaderPodTemplatePaths {
 		template, found, err := unstructured.NestedMap(workload.Object, templatePath...)
 		if err != nil {
-			return "", fmt.Errorf("read the leader Pod template of %s: %w", owner.GetName(), err)
+			return nil, fmt.Errorf("read the leader Pod template of %s: %w", owner.GetName(), err)
 		}
-		if !found {
-			continue
+		if found {
+			return template, nil
 		}
-		priorityClassName, _, err := unstructured.NestedString(
-			template, "metadata", "labels", constants.LabelPriorityClassName,
-		)
-		if err != nil {
-			return "", fmt.Errorf("read the priority label of the leader Pod template of %s: %w", owner.GetName(), err)
-		}
-		if priorityClassName != "" {
-			return priorityClassName, nil
-		}
-		priorityClassName, _, err = unstructured.NestedString(template, "spec", "priorityClassName")
-		if err != nil {
-			return "", fmt.Errorf("read the priority class of the leader Pod template of %s: %w", owner.GetName(), err)
-		}
-		return priorityClassName, nil
 	}
-	return "", nil
+	return nil, nil
 }
 
 // authProxyPodGroupQueue resolves the queue of the auth proxy PodGroup. A new
@@ -193,6 +204,78 @@ func joinAuthProxyPodGroup(deployment *appsv1.Deployment, podGroupName string) {
 	}
 	deployment.Spec.Template.Annotations[skipPodGrouperAnnotation] = "true"
 	deployment.Spec.Template.Annotations[commonconstants.PodGroupAnnotationForPod] = podGroupName
+}
+
+// followLeaderNodePools makes the auth proxy Pods request the node pools the
+// leader Pods request. The proxy Pod is the only Pod of its PodGroup, so the
+// scheduler's pod-group-assigner picks the node pool and the queue of the
+// PodGroup from what this Pod requests. Without a request the proxy goes to
+// the project's default node pools while the workload runs in another one.
+//
+// A Pod requests node pools with the node pools annotation, the node pool label
+// or required node affinity terms keyed by each pool's own node label. Those
+// terms cannot be told apart from the workload's other terms without reading
+// the NodePool objects, so the required node affinity is copied whole. The
+// tolerations are copied with it: the nodes the leader is limited to can carry
+// taints that only the leader's tolerations allow.
+func followLeaderNodePools(deployment *appsv1.Deployment, owner client.Object) error {
+	leader, err := leaderPodTemplate(owner)
+	if err != nil || leader == nil {
+		return err
+	}
+	template := &deployment.Spec.Template
+
+	nodePools, _, err := unstructured.NestedString(leader, "metadata", "annotations", commonconstants.AnnotationNodepools)
+	if err != nil {
+		return fmt.Errorf("read the node pools annotation of the leader Pod template of %s: %w", owner.GetName(), err)
+	}
+	if nodePools != "" {
+		if template.Annotations == nil {
+			template.Annotations = map[string]string{}
+		}
+		template.Annotations[commonconstants.AnnotationNodepools] = nodePools
+	}
+
+	nodePool, _, err := unstructured.NestedString(leader, "metadata", "labels", constants.NodePoolNameLabel)
+	if err != nil {
+		return fmt.Errorf("read the node pool label of the leader Pod template of %s: %w", owner.GetName(), err)
+	}
+	if nodePool != "" {
+		if template.Labels == nil {
+			template.Labels = map[string]string{}
+		}
+		template.Labels[constants.NodePoolNameLabel] = nodePool
+	}
+
+	required, found, err := unstructured.NestedMap(
+		leader, "spec", "affinity", "nodeAffinity", "requiredDuringSchedulingIgnoredDuringExecution",
+	)
+	if err != nil {
+		return fmt.Errorf("read the node affinity of the leader Pod template of %s: %w", owner.GetName(), err)
+	}
+	if found {
+		nodeSelector := &corev1.NodeSelector{}
+		if err := runtime.DefaultUnstructuredConverter.FromUnstructured(required, nodeSelector); err != nil {
+			return fmt.Errorf("convert the node affinity of the leader Pod template of %s: %w", owner.GetName(), err)
+		}
+		template.Spec.Affinity = &corev1.Affinity{
+			NodeAffinity: &corev1.NodeAffinity{RequiredDuringSchedulingIgnoredDuringExecution: nodeSelector},
+		}
+	}
+
+	tolerations, found, err := unstructured.NestedSlice(leader, "spec", "tolerations")
+	if err != nil {
+		return fmt.Errorf("read the tolerations of the leader Pod template of %s: %w", owner.GetName(), err)
+	}
+	if found {
+		leaderSpec := &corev1.PodSpec{}
+		err := runtime.DefaultUnstructuredConverter.FromUnstructured(map[string]any{"tolerations": tolerations}, leaderSpec)
+		if err != nil {
+			return fmt.Errorf("convert the tolerations of the leader Pod template of %s: %w", owner.GetName(), err)
+		}
+		template.Spec.Tolerations = leaderSpec.Tolerations
+	}
+	return nil
 }
 
 func (p *Plugin) applyAuthProxyPodGroup(
