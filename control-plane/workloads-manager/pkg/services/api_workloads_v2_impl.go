@@ -819,6 +819,9 @@ func (w *WorkloadsV2Impl) updateWorkloadV2(ctx context.Context, workloadId strin
 		if qRecord.DesiredPhase == string(api.DESIREDPHASE_DELETED) || qRecord.DeletedAt.Valid {
 			return nil, api.NewError(http.StatusConflict, "workload is being deleted", nil)
 		}
+		if err := validateSubmittedManifestIdentity(manifest, qRecord.RawManifest, qRecord.EffectiveManifest); err != nil {
+			return nil, err
+		}
 		// Keep the outgoing audit fields while constructing the replacement. The
 		// archive reads the original JSONB directly from this version of the row.
 		outgoing = qRecord
@@ -967,6 +970,9 @@ func (w *WorkloadsV2Impl) updateWorkloadV2(ctx context.Context, workloadId strin
 	}
 
 	if outgoing != nil {
+		if err := validateEffectiveManifestIdentity(outgoing.EffectiveManifest, qRecord.EffectiveManifest); err != nil {
+			return nil, err
+		}
 		if archiveErr := archiveWorkloadManifest(ctx, outgoing); archiveErr != nil {
 			return nil, archiveErr
 		}
