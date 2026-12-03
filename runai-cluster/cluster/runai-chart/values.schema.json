@@ -3458,6 +3458,9 @@
         "createNamespaces": {
           "type": "boolean"
         },
+        "deleteNamespaceOnProjectDeletion": {
+          "type": "boolean"
+        },
         "createRoleBindings": {
           "type": "boolean"
         },
