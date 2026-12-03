@@ -190,6 +190,7 @@ for (const viewport of gpuParityViewports) {
                     await expect(field.locator('.q-select__dropdown-icon')).toHaveCSS('font-size', '16px');
                     const badge = form.getByRole('table').locator('.rank-badge').first();
                     await expect(badge).toHaveCSS('height', '18px');
+                    await expect(badge).toHaveCSS('font-family', /Roboto/);
                     await expect(badge).toHaveCSS('font-size', '10px');
                     await expect(badge).toHaveCSS('font-weight', '700');
                     await expect(badge).toHaveCSS('color', 'rgb(147, 147, 152)');

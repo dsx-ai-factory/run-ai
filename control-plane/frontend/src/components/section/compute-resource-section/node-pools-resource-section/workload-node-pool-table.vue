@@ -232,13 +232,6 @@ function move(index: number, delta: number) {
 $pool-row-height: 50px;
 $priority-width: 55px;
 
-@font-face {
-  font-family: Inter;
-  src: url("@/assets/fonts/inter/inter-latin-700-normal.woff2") format("woff2");
-  font-weight: 700;
-  font-display: swap;
-  unicode-range: U+0030-0039;
-}
 .pool-card {
   box-shadow: inset 0 0 0 1px var(--border-subtle);
 }
@@ -372,9 +365,9 @@ td.remove-cell {
   height: 18px;
   border-radius: $generic-border-radius;
   color: var(--text-tertiary);
-  font:
-    700 10px/15px Inter,
-    sans-serif;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 15px;
 }
 .model-badge {
   height: 17px;
