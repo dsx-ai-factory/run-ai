@@ -171,11 +171,11 @@
       self="top left"
       @update:model-value="closeTooltip"
     >
-      <ul v-if="tooltip.models" class="pool-models-tooltip">
-        <li v-for="model in tooltip.models" :key="model" :class="{ 'text-black-40': gpuType && model !== gpuType }">
-          {{ badgeLabel(model) }}
-        </li>
-      </ul>
+      <q-list v-if="tooltip.models" class="pool-models-tooltip">
+        <q-item v-for="model in tooltip.models" :key="model" :class="{ 'text-black-40': gpuType && model !== gpuType }">
+          <q-item-section>{{ badgeLabel(model) }}</q-item-section>
+        </q-item>
+      </q-list>
       <template v-else>{{ tooltip.pool }}</template>
     </q-menu>
   </div>
@@ -457,10 +457,9 @@ td.remove-cell {
 :global(.q-tooltip.workload-pool-tooltip) {
   line-height: $body-line-height;
 }
-.pool-models-tooltip {
-  list-style: none;
+.pool-models-tooltip .q-item {
+  min-height: 0;
   padding: 0;
-  margin: 0;
   line-height: $body-line-height;
 }
 .remove-cell .q-btn {
