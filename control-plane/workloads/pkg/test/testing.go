@@ -135,6 +135,7 @@ func CleanTables() {
 	gormDb.Unscoped().Delete(&models.Application{}, All)
 
 	gormDb.Unscoped().Delete(&models_crud.Workload{}, All)
+	gormDb.Unscoped().Delete(&models_crud.WorkloadV2Snapshot{}, All)
 	gormDb.Unscoped().Delete(&models_crud.WorkloadSyncUpdate{}, All)
 	gormDb.Unscoped().Delete(&models_crud.Template{}, All)
 	gormDb.Unscoped().Delete(&models_crud.TemplateAssets{}, All)

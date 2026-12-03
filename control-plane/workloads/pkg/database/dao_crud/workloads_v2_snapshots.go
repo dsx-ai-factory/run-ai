@@ -101,3 +101,14 @@ func DbDeleteWorkloadV2Snapshots(ctx context.Context, tenantId uint, workloadIds
 
 	return nil
 }
+
+func DeleteWorkloadV2SnapshotsOfTenantId(ctx context.Context, tenantId string) error {
+	query := runaidb.DB().WithContext(ctx).
+		Table(models_crud.WorkloadV2SnapshotsTableName).
+		Where(fmt.Sprintf("%s = ?", models_crud.WorkloadV2SnapshotsColumnTenantId), tenantId)
+
+	if _, err := query.Delete(&models_crud.WorkloadV2Snapshot{}); err != nil {
+		return fmt.Errorf("failed to delete V2 workload snapshots in tenant %s: %w", tenantId, err)
+	}
+	return nil
+}
