@@ -162,6 +162,12 @@ func anyPodUnschedulable(pods []corev1.Pod) bool {
 // its startedAt is the time that Argo created the pod. The resource tasks that gang scheduling will add run in pods
 // too, so their nodes will have to be left out here.
 func anyTaskStarted(wf *workflow.Workflow) bool {
+	// Argo compresses the nodes only once the status passes 1 MB, long after the first task started. The compressed
+	// nodes will be decoded later, for the workflow's progress, and for now they only keep the workflow Running rather
+	// than Creating.
+	if wf.Status.CompressedNodes != "" {
+		return true
+	}
 	for _, node := range wf.Status.Nodes {
 		if node.Type == workflow.NodeTypePod && node.Phase != "" && node.Phase != workflow.NodePending {
 			return true

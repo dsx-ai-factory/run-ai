@@ -60,8 +60,9 @@ type WorkflowStatus struct {
 	Phase      WorkflowPhase `json:"phase,omitempty"`
 	Message    string        `json:"message,omitempty"`
 	Conditions Conditions    `json:"conditions,omitempty"`
-	// Nodes is empty once Argo compresses them into status.compressedNodes, for a status of over 1 MB.
-	Nodes Nodes `json:"nodes,omitempty"`
+	// Nodes is empty once Argo compresses them into CompressedNodes, for a status of over 1 MB.
+	Nodes           Nodes  `json:"nodes,omitempty"`
+	CompressedNodes string `json:"compressedNodes,omitempty"`
 }
 
 // Nodes are Argo's entries of the Workflow's DAGs, tasks and attempts, by their IDs.

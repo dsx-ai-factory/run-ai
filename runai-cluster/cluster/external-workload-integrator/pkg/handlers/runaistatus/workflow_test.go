@@ -168,6 +168,12 @@ var _ = Describe("ComputeWorkflowStatus", func() {
 		Entry("no pods before any task started -> Creating",
 			workflowWith(workflow.WorkflowRunning, "", noTaskStarted), nil, nil,
 			v1alpha1.ExWCreatingPhase, ""),
+		Entry("no pods after Argo compressed the nodes -> Running",
+			&workflow.Workflow{Status: workflow.WorkflowStatus{
+				Phase:           workflow.WorkflowRunning,
+				CompressedNodes: "H4sIAAAAAAAA",
+			}}, nil, nil,
+			v1alpha1.ExWRunningPhase, ""),
 		Entry("no pods after a task started, as between groups -> Running",
 			workflowWith(workflow.WorkflowRunning, "", workflow.Nodes{
 				"a": node(workflow.NodeTypePod, "Succeeded", "", 0),
