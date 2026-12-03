@@ -895,10 +895,12 @@ var _ = Describe("Workloads telemetry of workflows", Ordered, func() {
 		// The workflow of countedWorkloadsCondition's example while b and c run: a has completed, b runs with 1 GPU and c
 		// with 3. The row of each task has its pod's UID as its ID, and the pods carry the workflow's ID. Another workflow
 		// is pending before Argo has created any of its pods. An Argo workflow that is submitted directly runs as well,
-		// with a pod of 2 GPUs that has no row of its own.
+		// with a pod of 2 GPUs that has no row of its own, and so does a standalone pod with 1 GPU, whose row has the
+		// pod's UID as its ID.
 		workflowId := uuid.NewString()
 		taskA, taskB, taskC := uuid.NewString(), uuid.NewString(), uuid.NewString()
 		argoWorkflowId, argoPodId := uuid.NewString(), uuid.NewString()
+		standalonePodId := uuid.NewString()
 		workload := func(id string, workloadType string, phase api.Phase) api.WorkloadSyncFields {
 			fields := setupCustomWorkload(id, projectId, "WorkflowsProject", clusterId, "1", "dep-1", workloadType)
 			fields.Phase = phase
@@ -907,12 +909,13 @@ var _ = Describe("Workloads telemetry of workflows", Ordered, func() {
 		apiResponse, _ := workloadsService.SyncWorkloads(ctx, []string{}, api.WorkloadsSyncRequest{
 			ProjectId: projectId,
 			Workloads: []api.WorkloadSyncFields{
-				workload(workflowId, dao.WorkflowType, api.PHASE_RUNNING),
-				workload(taskA, dao.WorkflowTaskType, api.PHASE_COMPLETED),
-				workload(taskB, dao.WorkflowTaskType, api.PHASE_RUNNING),
-				workload(taskC, dao.WorkflowTaskType, api.PHASE_RUNNING),
-				workload(uuid.NewString(), dao.WorkflowType, api.PHASE_PENDING),
-				workload(argoWorkflowId, dao.WorkflowType, api.PHASE_RUNNING),
+				workload(workflowId, "Workflow", api.PHASE_RUNNING),
+				workload(taskA, "Task", api.PHASE_COMPLETED),
+				workload(taskB, "Task", api.PHASE_RUNNING),
+				workload(taskC, "Task", api.PHASE_RUNNING),
+				workload(uuid.NewString(), "Workflow", api.PHASE_PENDING),
+				workload(argoWorkflowId, "Workflow", api.PHASE_RUNNING),
+				workload(standalonePodId, "Pod", api.PHASE_RUNNING),
 			},
 		})
 		Expect(apiResponse.Code).To(Equal(http.StatusNoContent))
@@ -926,6 +929,7 @@ var _ = Describe("Workloads telemetry of workflows", Ordered, func() {
 				setupCustomPod(taskB, workflowId, projectId, clusterId, &nodepool, &oneGpu, &cpu),
 				setupCustomPod(taskC, workflowId, projectId, clusterId, &nodepool, &threeGpus, &cpu),
 				setupCustomPod(argoPodId, argoWorkflowId, projectId, clusterId, &nodepool, &twoGpus, &cpu),
+				setupCustomPod(standalonePodId, standalonePodId, projectId, clusterId, &nodepool, &oneGpu, &cpu),
 			},
 		})
 		Expect(apiResponse.Code).To(Equal(http.StatusNoContent))
@@ -943,16 +947,16 @@ var _ = Describe("Workloads telemetry of workflows", Ordered, func() {
 		return values[0].Value
 	}
 
-	It("counts the tasks of a workflow rather than the workflow, a workflow that has no pods yet, and a directly submitted Argo workflow", func() {
+	It("counts the tasks of a workflow rather than the workflow, a workflow that has no pods yet, a directly submitted Argo workflow and a standalone pod", func() {
 		Eventually(func(g Gomega) {
-			// b, c and the Argo workflow, while the running workflow's own row is left out
-			g.Expect(telemetryValue(g, api.WORKLOADTELEMETRYTYPE_WORKLOADS_COUNT, []api.Phase{api.PHASE_RUNNING})).To(Equal("3"))
+			// b, c, the Argo workflow and the standalone pod, while the running workflow's own row is left out
+			g.Expect(telemetryValue(g, api.WORKLOADTELEMETRYTYPE_WORKLOADS_COUNT, []api.Phase{api.PHASE_RUNNING})).To(Equal("4"))
 			// the workflow that has no pods yet
 			g.Expect(telemetryValue(g, api.WORKLOADTELEMETRYTYPE_WORKLOADS_COUNT, []api.Phase{api.PHASE_PENDING})).To(Equal("1"))
-			// a, b, c, the pending workflow and the Argo workflow
-			g.Expect(telemetryValue(g, api.WORKLOADTELEMETRYTYPE_WORKLOADS_COUNT, []api.Phase{})).To(Equal("5"))
-			// the GPUs of b, c and the Argo workflow, each counted once
-			g.Expect(telemetryValue(g, api.WORKLOADTELEMETRYTYPE_GPU_ALLOCATION, []api.Phase{})).To(Equal("6.00"))
+			// a, b, c, the pending workflow, the Argo workflow and the standalone pod
+			g.Expect(telemetryValue(g, api.WORKLOADTELEMETRYTYPE_WORKLOADS_COUNT, []api.Phase{})).To(Equal("6"))
+			// the GPUs of b, c, the Argo workflow and the standalone pod, each counted once
+			g.Expect(telemetryValue(g, api.WORKLOADTELEMETRYTYPE_GPU_ALLOCATION, []api.Phase{})).To(Equal("7.00"))
 		}, TimeoutWhenWaitingForView, IntervalWhenWaitingForView).Should(Succeed())
 	})
 })

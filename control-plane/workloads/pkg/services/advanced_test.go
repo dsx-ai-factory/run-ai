@@ -163,7 +163,7 @@ var _ = Describe("Workloads-Pods API advanced tests", Ordered, func() {
 			workflow := SetupBaseWorkload(workflowId, DefaultProjectId, testing.ClusterUuid1)
 			workflow.Type = "Workflow"
 			task := SetupBaseWorkload(taskId, DefaultProjectId, testing.ClusterUuid1)
-			task.Type = dao.WorkflowTaskType
+			task.Type = "Task"
 			for _, workload := range []api.WorkloadSyncFields{workflow, task} {
 				apiResponse, _ := workloadsService.UpsertWorkload(ctx, workload.Id, workload)
 				Expect(apiResponse.Code).To(Equal(http.StatusNoContent))
