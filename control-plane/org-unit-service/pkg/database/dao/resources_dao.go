@@ -53,7 +53,20 @@ const (
 
 	CpuQuotasToDefault       = ResetResourcesAction(api.NODEPOOLRESOURCESRESETACTION_CPU_QUOTAS_TO_DEFAULT)
 	NegativeWeightsToDefault = ResetResourcesAction(api.NODEPOOLRESOURCESRESETACTION_NEGATIVE_WEIGHTS_TO_DEFAULT)
+	WeightsFromQuota         = ResetResourcesAction(api.NODEPOOLRESOURCESRESETACTION_WEIGHTS_FROM_QUOTA)
 )
+
+// memoryDeservedMb is memory_deserved in the MB the cluster sync converts it to; with derived weights that converted
+// quota is the memory weight, while a stored memory weight is sent as is.
+var memoryDeservedMb = fmt.Sprintf(`(CASE WHEN memory_units = '%s' THEN TRUNC(memory_deserved) * 1000 WHEN memory_units = '%s' THEN memory_deserved ELSE ROUND((memory_deserved * %g)::numeric, 3)::double precision END)`,
+	models.GB, models.MB, models.MibToMbMultiplyFactor)
+
+// weightFromQuota is the weight a resource had while the nodepool derived weights from quota, stored so turning
+// adjustable weights on keeps the same shares. Unlimited quota isn't a weight, so it takes the default.
+func weightFromQuota(deserved string) string {
+	return fmt.Sprintf(`CASE WHEN %[1]s IS NULL THEN NULL WHEN %[1]s < 0 THEN %[2]f WHEN %[1]s = 0 THEN %[3]f ELSE %[1]s END`,
+		deserved, models.DefaultOverQuotaWeight, models.MinOverQuotaWeight)
+}
 
 func getUpdateResourcesQuery(setQuery, conditionQuery string, projects bool) string {
 	table := models.ProjectTable
@@ -222,6 +235,11 @@ func getResetResourcesResourcesQuery(projects bool, action ResetResourcesAction,
 		// negative project weight can only be an invalid value set through the API.
 		setQuery = fmt.Sprintf(`gpu_over_quota_weight = %f, updated_at=now()`, models.DefaultOverQuotaWeight)
 		conditionQuery = `(gpu_over_quota_weight < 0)`
+	case WeightsFromQuota:
+		setQuery = fmt.Sprintf(`gpu_over_quota_weight = %s, cpu_over_quota_weight = %s, memory_over_quota_weight = %s, updated_at=now()`,
+			weightFromQuota("gpu_deserved"), weightFromQuota("cpu_deserved"), weightFromQuota(memoryDeservedMb))
+		conditionQuery = fmt.Sprintf(`(gpu_over_quota_weight IS DISTINCT FROM %s OR cpu_over_quota_weight IS DISTINCT FROM %s OR memory_over_quota_weight IS DISTINCT FROM %s)`,
+			weightFromQuota("gpu_deserved"), weightFromQuota("cpu_deserved"), weightFromQuota(memoryDeservedMb))
 	default:
 		return ""
 	}

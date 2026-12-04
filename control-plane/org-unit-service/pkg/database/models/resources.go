@@ -23,6 +23,8 @@ const (
 	GB  Units = "GB"
 	Mib Units = "Mib"
 
+	MibToMbMultiplyFactor = 1.048576
+
 	RankField                = "rank"
 	DefaultResourceRank      = "MediumLow"
 	DefaultResourceRankValue = 100

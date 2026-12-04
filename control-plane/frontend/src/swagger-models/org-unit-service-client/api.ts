@@ -3843,7 +3843,8 @@ export interface NodeTypesPerWorkload {
 export const NodepoolResourcesResetAction = {
     CpuQuotasToDefault: 'CPU_QUOTAS_TO_DEFAULT',
     LimitsToDefault: 'LIMITS_TO_DEFAULT',
-    NegativeWeightsToDefault: 'NEGATIVE_WEIGHTS_TO_DEFAULT'
+    NegativeWeightsToDefault: 'NEGATIVE_WEIGHTS_TO_DEFAULT',
+    WeightsFromQuota: 'WEIGHTS_FROM_QUOTA'
 } as const;
 
 export type NodepoolResourcesResetAction = typeof NodepoolResourcesResetAction[keyof typeof NodepoolResourcesResetAction];
