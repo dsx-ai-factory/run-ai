@@ -97,9 +97,9 @@ var _ = Describe("ComputeWorkflowStatus", func() {
 			v1alpha1.ExWFailedPhase, "Task train/worker failed: wait: Error (exit code 1)"),
 		Entry("failed with a node outside the workflow's name -> Failed with Argo's message of the node",
 			workflowWith(workflow.WorkflowFailed, "", workflow.Nodes{
-				"a": node("other.a", workflow.NodeTypePod, workflow.NodeError, "pod deleted", 0),
+				"a": node("other.a", workflow.NodeTypePod, workflow.NodeFailed, "main: Error (exit code 1)", 0),
 			}), nil, nil,
-			v1alpha1.ExWFailedPhase, "pod deleted"),
+			v1alpha1.ExWFailedPhase, "Error (exit code 1)"),
 		Entry("error without nodes -> Failed with Argo's message",
 			workflowWith(workflow.WorkflowError, "", nil), nil, nil,
 			v1alpha1.ExWFailedPhase, argoMessage),

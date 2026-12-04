@@ -26,12 +26,12 @@ import (
 // first, then the WorkloadRunner's failures, then the pods, and the first rule that matches wins.
 func ComputeWorkflowStatus(wf *workflow.Workflow, pods []corev1.Pod,
 	wlr *dromosv1alpha1.WorkloadRunner) (v1alpha1.ExternalWorkloadPhase, string) {
-	// cancel sets spec.shutdown, and Argo ends a Workflow that it stops as Failed
 	canceled := wf.Spec.Shutdown != ""
 
 	// 1. Argo ended the Workflow.
 	if wf.Status.Phase.Completed() {
 		switch {
+		// cancel sets spec.shutdown, and Argo ends a Workflow that it stops as Failed
 		case canceled:
 			return v1alpha1.ExWStoppedPhase, ""
 		case wf.Status.Phase == workflow.WorkflowSucceeded:
@@ -100,6 +100,8 @@ var argoRetrySuffix = regexp.MustCompile(`\(\d+\)$`)
 // task's container, which the user never named. When there is no such attempt, for example when Argo compressed the
 // nodes, it returns Argo's message.
 func workflowFailureMessage(wf *workflow.Workflow) string {
+	// Argo calls each part of the Workflow's run a node: a node of type Pod is an attempt of a task, while the other
+	// nodes are the DAGs and the retries that hold the attempts.
 	var first *workflow.NodeStatus
 	for _, node := range wf.Status.Nodes {
 		if node.Type != workflow.NodeTypePod || (node.Phase != workflow.NodeFailed && node.Phase != workflow.NodeError) {
@@ -114,11 +116,12 @@ func workflowFailureMessage(wf *workflow.Workflow) string {
 	if first == nil || first.Message == "" {
 		return wf.Status.Message
 	}
+	message := strings.TrimPrefix(first.Message, argoMainContainerPrefix)
 	task := workflowTaskPath(wf.Name, first.Name)
 	if task == "" {
-		return first.Message
+		return message
 	}
-	return fmt.Sprintf(msgWorkflowTaskFailed, task, strings.TrimPrefix(first.Message, argoMainContainerPrefix))
+	return fmt.Sprintf(msgWorkflowTaskFailed, task, message)
 }
 
 // workflowTaskPath turns Argo's node name, <workflow>.<group>(<retry>).<task>(<retry>), into group/task, where a

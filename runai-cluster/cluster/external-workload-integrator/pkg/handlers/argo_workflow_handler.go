@@ -125,7 +125,8 @@ func setActivePodsAsRequested(pods []corev1.Pod, externalWorkload *v1alpha1.Exte
 // Workflow submitted as YAML keeps Argo's phase, which cluster-sync replaces with the WorkloadRunner's phase.
 func (h *ArgoWorkflowTopOwnerHandler) setRunaiWorkflowStatus(ctx context.Context, argoWorkflow *workflow.Workflow,
 	pods []corev1.Pod, externalWorkload *v1alpha1.ExternalWorkload) {
-	// a flag from a previous reconcile would block cluster-sync from the WorkloadRunner's phase
+	// ewi-status is the standard flag that signals cluster-sync to take the status from the integrator rather than
+	// from the WorkloadRunner, so the flag of a previous reconcile is cleared until the status is computed below
 	delete(externalWorkload.Annotations, monorepocommonconstants.EwiStatusAnnotation)
 
 	wlrName := externalWorkload.Labels[monorepocommonconstants.WorkloadRunnerNameLabel]
