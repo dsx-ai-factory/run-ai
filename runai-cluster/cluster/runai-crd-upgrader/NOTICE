@@ -32,18 +32,18 @@ Dependencies
 | `github.com/go-logr/logr` | v1.4.4 | Apache-2.0 | https://github.com/go-logr/logr/blob/v1.4.4/LICENSE |
 | `github.com/go-openapi/jsonpointer` | v1.0.3 | Apache-2.0 | https://github.com/go-openapi/jsonpointer/blob/v1.0.3/LICENSE |
 | `github.com/go-openapi/jsonreference` | v1.0.3 | Apache-2.0 | https://github.com/go-openapi/jsonreference/blob/v1.0.3/LICENSE |
-| `github.com/go-openapi/swag` | v0.29.2 | Apache-2.0 | https://github.com/go-openapi/swag/blob/v0.29.2/LICENSE |
-| `github.com/go-openapi/swag/cmdutils` | v0.29.2 | Apache-2.0 | https://github.com/go-openapi/swag/blob/cmdutils/v0.29.2/cmdutils/LICENSE |
-| `github.com/go-openapi/swag/conv` | v0.29.2 | Apache-2.0 | https://github.com/go-openapi/swag/blob/conv/v0.29.2/conv/LICENSE |
-| `github.com/go-openapi/swag/fileutils` | v0.29.2 | Apache-2.0 | https://github.com/go-openapi/swag/blob/fileutils/v0.29.2/fileutils/LICENSE |
-| `github.com/go-openapi/swag/jsonutils` | v0.29.2 | Apache-2.0 | https://github.com/go-openapi/swag/blob/jsonutils/v0.29.2/jsonutils/LICENSE |
-| `github.com/go-openapi/swag/loading` | v0.29.2 | Apache-2.0 | https://github.com/go-openapi/swag/blob/loading/v0.29.2/loading/LICENSE |
-| `github.com/go-openapi/swag/mangling` | v0.29.2 | Apache-2.0 | https://github.com/go-openapi/swag/blob/mangling/v0.29.2/mangling/LICENSE |
-| `github.com/go-openapi/swag/netutils` | v0.29.2 | Apache-2.0 | https://github.com/go-openapi/swag/blob/netutils/v0.29.2/netutils/LICENSE |
-| `github.com/go-openapi/swag/pools` | v0.29.2 | Apache-2.0 | https://github.com/go-openapi/swag/blob/pools/v0.29.2/pools/LICENSE |
-| `github.com/go-openapi/swag/stringutils` | v0.29.2 | Apache-2.0 | https://github.com/go-openapi/swag/blob/stringutils/v0.29.2/stringutils/LICENSE |
-| `github.com/go-openapi/swag/typeutils` | v0.29.2 | Apache-2.0 | https://github.com/go-openapi/swag/blob/typeutils/v0.29.2/typeutils/LICENSE |
-| `github.com/go-openapi/swag/yamlutils` | v0.29.2 | Apache-2.0 | https://github.com/go-openapi/swag/blob/yamlutils/v0.29.2/yamlutils/LICENSE |
+| `github.com/go-openapi/swag` | v0.29.3 | Apache-2.0 | https://github.com/go-openapi/swag/blob/v0.29.3/LICENSE |
+| `github.com/go-openapi/swag/cmdutils` | v0.29.3 | Apache-2.0 | https://github.com/go-openapi/swag/blob/cmdutils/v0.29.3/cmdutils/LICENSE |
+| `github.com/go-openapi/swag/conv` | v0.29.3 | Apache-2.0 | https://github.com/go-openapi/swag/blob/conv/v0.29.3/conv/LICENSE |
+| `github.com/go-openapi/swag/fileutils` | v0.29.3 | Apache-2.0 | https://github.com/go-openapi/swag/blob/fileutils/v0.29.3/fileutils/LICENSE |
+| `github.com/go-openapi/swag/jsonutils` | v0.29.3 | Apache-2.0 | https://github.com/go-openapi/swag/blob/jsonutils/v0.29.3/jsonutils/LICENSE |
+| `github.com/go-openapi/swag/loading` | v0.29.3 | Apache-2.0 | https://github.com/go-openapi/swag/blob/loading/v0.29.3/loading/LICENSE |
+| `github.com/go-openapi/swag/mangling` | v0.29.3 | Apache-2.0 | https://github.com/go-openapi/swag/blob/mangling/v0.29.3/mangling/LICENSE |
+| `github.com/go-openapi/swag/netutils` | v0.29.3 | Apache-2.0 | https://github.com/go-openapi/swag/blob/netutils/v0.29.3/netutils/LICENSE |
+| `github.com/go-openapi/swag/pools` | v0.29.3 | Apache-2.0 | https://github.com/go-openapi/swag/blob/pools/v0.29.3/pools/LICENSE |
+| `github.com/go-openapi/swag/stringutils` | v0.29.3 | Apache-2.0 | https://github.com/go-openapi/swag/blob/stringutils/v0.29.3/stringutils/LICENSE |
+| `github.com/go-openapi/swag/typeutils` | v0.29.3 | Apache-2.0 | https://github.com/go-openapi/swag/blob/typeutils/v0.29.3/typeutils/LICENSE |
+| `github.com/go-openapi/swag/yamlutils` | v0.29.3 | Apache-2.0 | https://github.com/go-openapi/swag/blob/yamlutils/v0.29.3/yamlutils/LICENSE |
 | `github.com/google/gnostic-models` | v0.7.1 | Apache-2.0 | https://github.com/google/gnostic-models/blob/v0.7.1/LICENSE |
 | `github.com/google/uuid` | v1.6.0 | BSD-3-Clause | https://github.com/google/uuid/blob/v1.6.0/LICENSE |
 | `github.com/json-iterator/go` | v1.1.12 | MIT | https://github.com/json-iterator/go/blob/v1.1.12/LICENSE |
@@ -166,6 +166,10 @@ Applies to:
   - github.com/go-logr/logr
   - go.yaml.in/yaml/v2
   - sigs.k8s.io/structured-merge-diff/v6
+
+[Reproduced verbatim from upstream. This file itself contains unfilled license
+template fields (for example <COPYRIGHT HOLDER>). They are left exactly as the
+copyright holder published them: a third-party license text must not be edited.]
 --------------------------------------------------------------------------------
 
                                  Apache License
@@ -1363,6 +1367,10 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 --------------------------------------------------------------------------------
 Applies to:
   - sigs.k8s.io/json
+
+[Reproduced verbatim from upstream. This file itself contains unfilled license
+template fields (for example <COPYRIGHT HOLDER>). They are left exactly as the
+copyright holder published them: a third-party license text must not be edited.]
 --------------------------------------------------------------------------------
 
 Files other than internal/golang/* licensed under:
@@ -1815,6 +1823,10 @@ Applies to:
 --------------------------------------------------------------------------------
 Applies to:
   - sigs.k8s.io/yaml
+
+[Reproduced verbatim from upstream. This file itself contains unfilled license
+template fields (for example <COPYRIGHT HOLDER>). They are left exactly as the
+copyright holder published them: a third-party license text must not be edited.]
 --------------------------------------------------------------------------------
 
 The MIT License (MIT)
