@@ -628,6 +628,11 @@ test.describe(`Node Pool Scheduling Capabilities API Tests, tags: ${tags.tool.ap
 
                 await test.step('Set the starting capabilities and record control allocations', async () => {
                     await nodePoolUtils.updateCapabilities(targetPool, gpuCapabilities);
+                    await orgUnitUtils.setHierarchyPoolResources(
+                        sharedHierarchy,
+                        targetPool,
+                        smallGpuResources
+                    );
 
                     before = await waitUtils.waitForSchedulingSnapshots(sharedUnits, [controlPool]);
                 });
