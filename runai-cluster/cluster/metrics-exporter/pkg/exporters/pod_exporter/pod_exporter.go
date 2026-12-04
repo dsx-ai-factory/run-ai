@@ -37,16 +37,18 @@ const (
 )
 
 type PodExporter struct {
-	ctx    context.Context
-	client client.Client
-	pod    *v1.Pod
+	ctx              context.Context
+	client           client.Client
+	pod              *v1.Pod
+	gpuCountResolver *GpuCountResolver
 }
 
-func NewPodExporter(ctx context.Context, k8sClient client.Client, pod *v1.Pod) *PodExporter {
+func NewPodExporter(ctx context.Context, k8sClient client.Client, pod *v1.Pod, gpuResolver GPUResolver) *PodExporter {
 	return &PodExporter{
-		ctx:    ctx,
-		client: k8sClient,
-		pod:    pod,
+		ctx:              ctx,
+		client:           k8sClient,
+		pod:              pod,
+		gpuCountResolver: NewGpuCountResolver(gpuResolver),
 	}
 }
 
@@ -194,14 +196,7 @@ func (pe *PodExporter) IsBound() bool {
 }
 
 func (pe *PodExporter) GetGpusFromResourceRequest() float64 {
-	gpus := float64(0)
-	for _, container := range pe.pod.Spec.Containers {
-		gpuRequest := container.Resources.Requests[clustercommonconstants.NvidiaGpuResourceName]
-		gpus += float64(gpuRequest.Value())
-		amdGpuRequest := container.Resources.Requests[constants.AmdGpuResourceName]
-		gpus += float64(amdGpuRequest.Value())
-	}
-	return gpus
+	return float64(specRequestedGpus(pe.pod))
 }
 
 func (pe *PodExporter) GetTopOwnerWorkloadId() (string, error) {
@@ -223,28 +218,15 @@ func (pe *PodExporter) GetTopOwnerWorkloadName() string {
 }
 
 func (pe *PodExporter) GetGpuNumDevices() (string, error) {
-	if !pe.isActive() {
-		return "0", nil
+	gpus, err := pe.gpuCountResolver.Resolve(pe.ctx, pe.pod)
+	if err != nil {
+		return "", err
 	}
-
-	if pe.isFraction() {
-		if numDevices, found := pe.pod.Annotations[numberOfDevicesAnnotationName]; found {
-			return numDevices, nil
-		}
-		return "1", nil
-	}
-
-	return fmt.Sprintf("%.0f", pe.GetGpusFromResourceRequest()), nil
+	return strconv.FormatInt(gpus, 10), nil
 }
 
 func (pe *PodExporter) isActive() bool {
-	podStatus := getPodStatus(pe.pod)
-	for _, status := range activeUsedStatuses {
-		if podStatus == status {
-			return true
-		}
-	}
-	return false
+	return isActivePod(pe.pod)
 }
 
 func (pe *PodExporter) getMIGDeviceInfo() (*utils.MigDeviceInfo, error) {
@@ -274,10 +256,6 @@ func (pe *PodExporter) getGpuGroup() string {
 
 func (pe *PodExporter) isMIG() bool {
 	return pe.getResourceReceivedType() == clustercommonconstants.ReceivedTypeMigInstance
-}
-
-func (pe *PodExporter) isFraction() bool {
-	return pe.getResourceReceivedType() == clustercommonconstants.ReceivedTypeFraction
 }
 
 func (pe *PodExporter) getResourceReceivedType() string {
