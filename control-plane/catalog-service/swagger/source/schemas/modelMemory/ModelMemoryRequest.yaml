@@ -1,0 +1,26 @@
+type: object
+additionalProperties: false
+required: [model]
+properties:
+  model:
+    type: string
+    description: Public Hugging Face model ID or canonical Hub model URL.
+    example: openai/gpt-oss-120b
+  revision:
+    type: string
+    nullable: true
+    description: Main or a full lowercase commit SHA. Defaults to main.
+  contextLength:
+    type: integer
+    format: int64
+    nullable: true
+    minimum: 1
+    maximum: 2147483647
+    description: Tokens per sequence, including prompt and output. Defaults to the model maximum.
+  batchSize:
+    type: integer
+    format: int64
+    nullable: true
+    minimum: 1
+    maximum: 1024
+    description: Concurrent sequences, from 1 through 1024. Defaults to one.

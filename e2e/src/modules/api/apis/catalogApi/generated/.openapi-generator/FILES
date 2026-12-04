@@ -6,6 +6,7 @@ api/healthApi.ts
 api/helmReposApi.ts
 api/imagesApi.ts
 api/inferencesApi.ts
+api/modelMemoryApi.ts
 api/registriesApi.ts
 api/rightSizingApi.ts
 api/settingsApi.ts
@@ -30,6 +31,11 @@ model/huggingFaceModelSearchResults.ts
 model/imageTags.ts
 model/imagesListResponse.ts
 model/modelError.ts
+model/modelMemoryLayout.ts
+model/modelMemoryRequest.ts
+model/modelMemoryResponse.ts
+model/modelMemoryResponseRuntime.ts
+model/modelMemoryRuntime.ts
 model/models.ts
 model/recommendation.ts
 model/recommendationAllocationType.ts

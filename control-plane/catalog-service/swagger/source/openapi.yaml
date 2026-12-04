@@ -62,3 +62,5 @@ paths:
     $ref: "./resources/Settings/CatalogSettingsByKey.yaml"
   /api/v1/catalog/right-sizing/recommendation:
     $ref: "./resources/Recommendation.yaml"
+  /api/v1/catalog/right-sizing/estimate:
+    $ref: "./resources/ModelMemoryEstimate.yaml"

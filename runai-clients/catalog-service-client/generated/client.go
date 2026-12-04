@@ -35,7 +35,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	// //////////////////////////// RUNAI ///////////////////////////////
+	////////////////////////////// RUNAI ///////////////////////////////
 	runaictx "github.com/dsx-ai-factory/run-ai/runai-common-packages/runaictx/http"
 	tracing "github.com/dsx-ai-factory/run-ai/runai-common-packages/tracing/http"
 	// \\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\
@@ -64,6 +64,8 @@ type APIClient struct {
 
 	InferencesAPI InferencesAPI
 
+	ModelMemoryAPI ModelMemoryAPI
+
 	RegistriesAPI RegistriesAPI
 
 	RightSizingAPI RightSizingAPI
@@ -91,6 +93,7 @@ func NewAPIClient(cfg *Configuration) *APIClient {
 	c.HelmReposAPI = (*HelmReposAPIService)(&c.common)
 	c.ImagesAPI = (*ImagesAPIService)(&c.common)
 	c.InferencesAPI = (*InferencesAPIService)(&c.common)
+	c.ModelMemoryAPI = (*ModelMemoryAPIService)(&c.common)
 	c.RegistriesAPI = (*RegistriesAPIService)(&c.common)
 	c.RightSizingAPI = (*RightSizingAPIService)(&c.common)
 	c.SettingsAPI = (*SettingsAPIService)(&c.common)
@@ -447,7 +450,7 @@ func (c *APIClient) prepareRequest(
 			localVarRequest.Header.Add("Authorization", "Bearer "+auth)
 		}
 
-		// //////////////////////////// RUNAI ///////////////////////////////
+		////////////////////////////// RUNAI ///////////////////////////////
 		runaictx.SetHeaders(ctx, localVarRequest)
 		tracing.SetHeaders(ctx, localVarRequest)
 		//\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\

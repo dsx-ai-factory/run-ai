@@ -60,6 +60,13 @@ type InferencesAPIRouter interface {
 	SearchHuggingFaceCatalog(http.ResponseWriter, *http.Request)
 }
 
+// ModelMemoryAPIRouter defines the required methods for binding the api requests to a responses for the ModelMemoryAPI
+// The ModelMemoryAPIRouter implementation should parse necessary information from the http request,
+// pass the data to a ModelMemoryAPIServicer to perform the required actions, then write the service results to the http response.
+type ModelMemoryAPIRouter interface {
+	CalculateModelMemory(http.ResponseWriter, *http.Request)
+}
+
 // RegistriesAPIRouter defines the required methods for binding the api requests to a responses for the RegistriesAPI
 // The RegistriesAPIRouter implementation should parse necessary information from the http request,
 // pass the data to a RegistriesAPIServicer to perform the required actions, then write the service results to the http response.
@@ -123,6 +130,14 @@ type ImagesAPIServicer interface {
 // and updated with the logic required for the API.
 type InferencesAPIServicer interface {
 	SearchHuggingFaceCatalog(context.Context, string) (ImplResponse, error)
+}
+
+// ModelMemoryAPIServicer defines the api actions for the ModelMemoryAPI service
+// This interface intended to stay up to date with the openapi yaml used to generate it,
+// while the service implementation can be ignored with the .openapi-generator-ignore file
+// and updated with the logic required for the API.
+type ModelMemoryAPIServicer interface {
+	CalculateModelMemory(context.Context, ModelMemoryRequest) (ImplResponse, error)
 }
 
 // RegistriesAPIServicer defines the api actions for the RegistriesAPI service

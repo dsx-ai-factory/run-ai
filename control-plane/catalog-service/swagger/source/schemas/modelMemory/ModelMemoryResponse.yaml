@@ -1,0 +1,28 @@
+type: object
+required: [model, status, estimatorVersion, layouts]
+properties:
+  model:
+    type: string
+  revision:
+    type: string
+    description: Resolved Hub commit SHA, when available.
+  status:
+    type: string
+    description: Estimated when at least one layout can be sized, otherwise unavailable.
+    example: estimated
+  estimatorVersion:
+    type: string
+  runtime:
+    nullable: true
+    allOf:
+      - $ref: './ModelMemoryRuntime.yaml'
+  layouts:
+    type: array
+    description: One result per TP size. Empty for unsupported checkpoint metadata.
+    items:
+      $ref: './ModelMemoryLayout.yaml'
+  reasonCode:
+    type: string
+    description: Machine-readable reason for an unavailable calculation.
+  reason:
+    type: string

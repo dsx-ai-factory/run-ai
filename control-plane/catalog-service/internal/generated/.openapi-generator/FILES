@@ -10,6 +10,8 @@ pkg/api/api_images.go
 pkg/api/api_images_service.go
 pkg/api/api_inferences.go
 pkg/api/api_inferences_service.go
+pkg/api/api_model_memory.go
+pkg/api/api_model_memory_service.go
 pkg/api/api_registries.go
 pkg/api/api_registries_service.go
 pkg/api/api_right_sizing.go
@@ -40,6 +42,10 @@ pkg/api/model_hugging_face_model_item.go
 pkg/api/model_hugging_face_model_search_results.go
 pkg/api/model_image_tags.go
 pkg/api/model_images_list_response.go
+pkg/api/model_model_memory_layout.go
+pkg/api/model_model_memory_request.go
+pkg/api/model_model_memory_response.go
+pkg/api/model_model_memory_runtime.go
 pkg/api/model_recommendation.go
 pkg/api/model_recommendation_allocation_type.go
 pkg/api/model_recommendation_request.go

@@ -51,3 +51,11 @@ RecommendationStatus:
   $ref: './rightSizing/RecommendationStatus.yaml'
 RecommendationAllocationType:
   $ref: './rightSizing/RecommendationAllocationType.yaml'
+ModelMemoryRequest:
+  $ref: './modelMemory/ModelMemoryRequest.yaml'
+ModelMemoryResponse:
+  $ref: './modelMemory/ModelMemoryResponse.yaml'
+ModelMemoryLayout:
+  $ref: './modelMemory/ModelMemoryLayout.yaml'
+ModelMemoryRuntime:
+  $ref: './modelMemory/ModelMemoryRuntime.yaml'
