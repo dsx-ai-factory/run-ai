@@ -955,6 +955,41 @@ var _ = Describe("TestPVCAsset", func() {
 			Expect(resp.Code).To(Equal(http.StatusBadRequest), resp.Body.String())
 		})
 
+		It("should fall back to stored DB size when only another cluster's PVC has requested capacity", func() {
+			pvcReq := testing.BuildRandomProjectPVCAsset(randoms)
+			pvcReq.Spec.ExistingPvc = convutils.Ref(false)
+			pvcReq.Spec.ClaimInfo.Size = convutils.Ref("50Gi")
+			created, _, _ := createPVCAsset(pvcReq, router, headerForAdmin(randoms))
+
+			mockTracker := k8sObjectsTracker.NewSimpleMockClient()
+			mockTracker = mockTracker.WithPvc(anotherCluster.ClusterId, &pvcReq, nil)
+			mockTracker = mockTracker.WithPvc(randoms.ClusterId, &pvcReq, nil)
+			boundPhase := k8sObjectsApi.PVCPHASEOPTIONAL_BOUND
+			mockTracker.PvcResponse.Pvcs[0].Phase.Set(&boundPhase)
+			mockTracker.PvcResponse.Pvcs[0].RequestedCapacity.Set(convutils.Ref("10Gi"))
+			mockTracker.PvcResponse.Pvcs[1].Phase.Set(&boundPhase)
+			k8sObjectsTracker.SetMock(mockTracker)
+			defer k8sObjectsTracker.SetMock(k8sObjectsTracker.NewSimpleMockClient())
+
+			updateReq := api.PvcUpdateRequest{
+				Meta: api.AssetUpdateRequest{
+					Name: created.Meta.Name,
+				},
+				Spec: &api.PvcFieldsUpdatable{
+					Path: pvcReq.Spec.Path,
+					ClaimInfo: &api.ClaimInfoUpdatable{
+						Size: convutils.Ref("25Gi"),
+					},
+				},
+			}
+			req, err := http.NewRequest("PUT", fmt.Sprintf("%s/%s", urlPVC, created.Meta.Id), makePayload(updateReq))
+			Expect(err).To(BeNil())
+			req.Header = *headerForAdmin(randoms)
+			resp := httptest.NewRecorder()
+			router.ServeHTTP(resp, req)
+			Expect(resp.Code).To(Equal(http.StatusBadRequest), resp.Body.String())
+		})
+
 		It("should allow same claim name in different clusters", func() {
 			claimName := "shared-claim-" + testutils.RandString(10)
 

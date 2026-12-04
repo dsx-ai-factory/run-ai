@@ -640,7 +640,7 @@ func validateChangeOfPvcSize(ctx context.Context, id string, meta *dbmodel.Asset
 	//  if no cluster is attached, fall back to checking against the DB size
 	if meta.ClusterId == nil {
 		if toSize.Value() < fromSize.Value() {
-			return api.NewValidationError(fmt.Sprintf("requested size (%s) must be no less than the original requested size (%s) of the PVC", toSizeAsStr, fromSizeAsStr))
+			return api.NewValidationError(fmt.Sprintf("requested size (%s) must be no less than the originally requested size (%s) of the PVC", toSizeAsStr, fromSizeAsStr))
 		}
 		return nil
 	}
@@ -670,6 +670,10 @@ func validateChangeOfPvcSize(ctx context.Context, id string, meta *dbmodel.Asset
 
 	// in practice, we'll either have 0 or 1 results, but since list returns an array we run over the array
 	for _, pvc := range pvcs.Pvcs {
+		if pvc.ClusterId != *meta.ClusterId {
+			continue
+		}
+
 		if pvc.Phase.Get() == nil {
 			continue
 		}
@@ -697,7 +701,7 @@ func validateChangeOfPvcSize(ctx context.Context, id string, meta *dbmodel.Asset
 
 	// Fall back to the stored DB size only if cluster capacity was not available
 	if !checkedClusterCapacity && toSize.Value() < fromSize.Value() {
-		return api.NewValidationError(fmt.Sprintf("requested size (%s) must be no less than the original requested size (%s) of the PVC", toSizeAsStr, fromSizeAsStr))
+		return api.NewValidationError(fmt.Sprintf("requested size (%s) must be no less than the originally requested size (%s) of the PVC", toSizeAsStr, fromSizeAsStr))
 	}
 
 	//  update the spec with the new size
