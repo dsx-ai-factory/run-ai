@@ -58,7 +58,7 @@ func newGpuClaim(name string, gpus int64) *resourcev1.ResourceClaim {
 
 func gpuNumDevices(t *testing.T, parser *dra.DRAParser, cachedClient client.Client, pod *v1.Pod) (string, error) {
 	t.Helper()
-	exporter := pod_exporter.NewPodExporter(context.TODO(), cachedClient, pod, pod_exporter.WithDRAGpuResolver(parser))
+	exporter := pod_exporter.NewPodExporter(context.TODO(), cachedClient, pod, parser)
 	return exporter.GetGpuNumDevices()
 }
 

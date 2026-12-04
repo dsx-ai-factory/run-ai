@@ -36,36 +36,20 @@ const (
 	opportunisticPodGpuIndex      = "opportunistic"
 )
 
-type DRAGpuResolver interface {
-	ResolvePodRequestedGpuCount(ctx context.Context, pod *v1.Pod) (int64, error)
-}
-
 type PodExporter struct {
-	ctx         context.Context
-	client      client.Client
-	pod         *v1.Pod
-	draResolver DRAGpuResolver
+	ctx              context.Context
+	client           client.Client
+	pod              *v1.Pod
+	gpuCountResolver *GpuCountResolver
 }
 
-type PodExporterOption func(*PodExporter)
-
-func WithDRAGpuResolver(resolver DRAGpuResolver) PodExporterOption {
-	return func(pe *PodExporter) {
-		pe.draResolver = resolver
+func NewPodExporter(ctx context.Context, k8sClient client.Client, pod *v1.Pod, gpuResolver GPUResolver) *PodExporter {
+	return &PodExporter{
+		ctx:              ctx,
+		client:           k8sClient,
+		pod:              pod,
+		gpuCountResolver: NewGpuCountResolver(gpuResolver),
 	}
-}
-
-func NewPodExporter(ctx context.Context, k8sClient client.Client, pod *v1.Pod,
-	opts ...PodExporterOption) *PodExporter {
-	pe := &PodExporter{
-		ctx:    ctx,
-		client: k8sClient,
-		pod:    pod,
-	}
-	for _, opt := range opts {
-		opt(pe)
-	}
-	return pe
 }
 
 func (pe *PodExporter) GetName() string {
@@ -212,14 +196,7 @@ func (pe *PodExporter) IsBound() bool {
 }
 
 func (pe *PodExporter) GetGpusFromResourceRequest() float64 {
-	gpus := float64(0)
-	for _, container := range pe.pod.Spec.Containers {
-		gpuRequest := container.Resources.Requests[clustercommonconstants.NvidiaGpuResourceName]
-		gpus += float64(gpuRequest.Value())
-		amdGpuRequest := container.Resources.Requests[constants.AmdGpuResourceName]
-		gpus += float64(amdGpuRequest.Value())
-	}
-	return gpus
+	return float64(specRequestedGpus(pe.pod))
 }
 
 func (pe *PodExporter) GetTopOwnerWorkloadId() (string, error) {
@@ -241,45 +218,15 @@ func (pe *PodExporter) GetTopOwnerWorkloadName() string {
 }
 
 func (pe *PodExporter) GetGpuNumDevices() (string, error) {
-	if !pe.isActive() {
-		return "0", nil
-	}
-
-	if pe.isFraction() {
-		if numDevices, found := pe.pod.Annotations[numberOfDevicesAnnotationName]; found {
-			return numDevices, nil
-		}
-		return "1", nil
-	}
-
-	draGpus, err := pe.getDRAGpus()
+	gpus, err := pe.gpuCountResolver.Resolve(pe.ctx, pe.pod)
 	if err != nil {
 		return "", err
 	}
-
-	return fmt.Sprintf("%.0f", pe.GetGpusFromResourceRequest()+float64(draGpus)), nil
-}
-
-func (pe *PodExporter) getDRAGpus() (int64, error) {
-	if pe.draResolver == nil || len(pe.pod.Spec.ResourceClaims) == 0 {
-		return 0, nil
-	}
-
-	draGpus, err := pe.draResolver.ResolvePodRequestedGpuCount(pe.ctx, pe.pod)
-	if err != nil {
-		return 0, fmt.Errorf("failed to resolve DRA gpus of pod %s/%s: %w", pe.GetNamespace(), pe.GetName(), err)
-	}
-	return draGpus, nil
+	return strconv.FormatInt(gpus, 10), nil
 }
 
 func (pe *PodExporter) isActive() bool {
-	podStatus := getPodStatus(pe.pod)
-	for _, status := range activeUsedStatuses {
-		if podStatus == status {
-			return true
-		}
-	}
-	return false
+	return isActivePod(pe.pod)
 }
 
 func (pe *PodExporter) getMIGDeviceInfo() (*utils.MigDeviceInfo, error) {
@@ -309,10 +256,6 @@ func (pe *PodExporter) getGpuGroup() string {
 
 func (pe *PodExporter) isMIG() bool {
 	return pe.getResourceReceivedType() == clustercommonconstants.ReceivedTypeMigInstance
-}
-
-func (pe *PodExporter) isFraction() bool {
-	return pe.getResourceReceivedType() == clustercommonconstants.ReceivedTypeFraction
 }
 
 func (pe *PodExporter) getResourceReceivedType() string {

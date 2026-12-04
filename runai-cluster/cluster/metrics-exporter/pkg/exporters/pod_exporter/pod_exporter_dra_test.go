@@ -169,7 +169,7 @@ func TestGetGpuNumDevicesDRA(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			resolver := &draStubResolver{gpus: tc.draGpus}
-			exporter := NewPodExporter(context.TODO(), nil, tc.pod, WithDRAGpuResolver(resolver))
+			exporter := NewPodExporter(context.TODO(), nil, tc.pod, resolver)
 
 			numDevices, err := exporter.GetGpuNumDevices()
 
@@ -183,7 +183,7 @@ func TestGetGpuNumDevicesDRA(t *testing.T) {
 func TestGetGpuNumDevicesDRALookupFailureIsReturnedAndRecovers(t *testing.T) {
 	pod := newDRATestPod(v1.PodRunning, draClaimRef("claim"))
 	resolver := &draStubResolver{gpus: 2, failures: 1}
-	exporter := NewPodExporter(context.TODO(), nil, pod, WithDRAGpuResolver(resolver))
+	exporter := NewPodExporter(context.TODO(), nil, pod, resolver)
 
 	numDevices, err := exporter.GetGpuNumDevices()
 	require.Error(t, err)
@@ -196,7 +196,7 @@ func TestGetGpuNumDevicesDRALookupFailureIsReturnedAndRecovers(t *testing.T) {
 
 func TestGetGpuNumDevicesWithoutResolverIgnoresClaims(t *testing.T) {
 	pod := newDRATestPod(v1.PodRunning, draClaimRef("claim"))
-	exporter := NewPodExporter(context.TODO(), nil, pod)
+	exporter := NewPodExporter(context.TODO(), nil, pod, nil)
 
 	numDevices, err := exporter.GetGpuNumDevices()
 
@@ -298,7 +298,7 @@ func TestGetGpuNumDevicesDRAWithRealParser(t *testing.T) {
 			parser := dra.NewDRAParser(cachedClient, kubefake.NewClientset())
 			pod := newDRATestPod(v1.PodRunning, tc.claims...)
 			pod.Status.ResourceClaimStatuses = tc.statuses
-			exporter := NewPodExporter(context.TODO(), cachedClient, pod, WithDRAGpuResolver(parser))
+			exporter := NewPodExporter(context.TODO(), cachedClient, pod, parser)
 
 			numDevices, err := exporter.GetGpuNumDevices()
 

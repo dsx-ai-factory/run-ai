@@ -89,8 +89,7 @@ func TestSetPodGpuInfoMetricsForDRAPod(t *testing.T) {
 	t.Cleanup(func() { ResetPodGpuInfoMetrics(gpuInfoTestPodName, gpuInfoTestPodNamespace) })
 
 	resolver := &gpuInfoStubResolver{gpus: 2}
-	podExporter := pod_exporter.NewPodExporter(context.TODO(), nil, newGpuInfoDRATestPod(),
-		pod_exporter.WithDRAGpuResolver(resolver))
+	podExporter := pod_exporter.NewPodExporter(context.TODO(), nil, newGpuInfoDRATestPod(), resolver)
 
 	require.NoError(t, SetPodGpuInfoMetrics(podExporter))
 
@@ -104,8 +103,7 @@ func TestSetPodGpuInfoMetricsForDRAPodLookupFailureKeepsNoWrongSeries(t *testing
 	t.Cleanup(func() { ResetPodGpuInfoMetrics(gpuInfoTestPodName, gpuInfoTestPodNamespace) })
 
 	resolver := &gpuInfoStubResolver{gpus: 2, failures: 1}
-	podExporter := pod_exporter.NewPodExporter(context.TODO(), nil, newGpuInfoDRATestPod(),
-		pod_exporter.WithDRAGpuResolver(resolver))
+	podExporter := pod_exporter.NewPodExporter(context.TODO(), nil, newGpuInfoDRATestPod(), resolver)
 
 	require.Error(t, SetPodGpuInfoMetrics(podExporter))
 	require.Empty(t, gpuInfoSeriesOfTestPod(t))

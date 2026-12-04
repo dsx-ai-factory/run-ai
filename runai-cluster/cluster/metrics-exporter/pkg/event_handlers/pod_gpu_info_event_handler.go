@@ -18,12 +18,12 @@ import (
 
 type PodGpuInfoEventHandler struct {
 	k8sClient   client.Client
-	draResolver pod_exporter.DRAGpuResolver
+	gpuResolver pod_exporter.GPUResolver
 }
 
 func NewPodGpuInfoEventHandler(k8sClient client.Client,
-	draResolver pod_exporter.DRAGpuResolver) *PodGpuInfoEventHandler {
-	return &PodGpuInfoEventHandler{k8sClient: k8sClient, draResolver: draResolver}
+	gpuResolver pod_exporter.GPUResolver) *PodGpuInfoEventHandler {
+	return &PodGpuInfoEventHandler{k8sClient: k8sClient, gpuResolver: gpuResolver}
 }
 
 func (pe *PodGpuInfoEventHandler) ResetMetrics(identifier ObjectIdentifier) {
@@ -36,7 +36,6 @@ func (pe *PodGpuInfoEventHandler) SetMetrics(ctx context.Context, eventObject in
 		return fmt.Errorf("PodGpuInfoEventHandler: eventObject is not a pod")
 	}
 
-	podExporter := pod_exporter.NewPodExporter(ctx, pe.k8sClient, pod,
-		pod_exporter.WithDRAGpuResolver(pe.draResolver))
+	podExporter := pod_exporter.NewPodExporter(ctx, pe.k8sClient, pod, pe.gpuResolver)
 	return metrics.SetPodGpuInfoMetrics(podExporter)
 }
