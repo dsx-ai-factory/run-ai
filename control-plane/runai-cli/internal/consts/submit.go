@@ -131,7 +131,7 @@ const (
 	AttributeUsageExistingPvc             = "Mount an existing PersistentVolumeClaim. Format: claimname=CLAIM_NAME,path=PATH. Auto-complete supported."
 	AttributeUsageNewPvc                  = "Create and mount a new volume. This volume is used only for the duration of the workload's lifecycle. Format: claimname=CLAIM_NAME,storageclass=STORAGE_CLASS," +
 		"size=SIZE,path=PATH,accessmode-rwo,accessmode-rom,accessmode-rwm,ro,ephemeral."
-	AttributeUsageGitSync        = "Mount a Git repository into the container. Format: name=NAME,repository=REPO,path=PATH,secret=SECRET,rev=REVISION."
+	AttributeUsageGitSync        = "Mount a Git repository into the container. Format: name=NAME,repository=REPO,path=PATH,secret=SECRET,rev=REVISION,size-limit=SIZE_LIMIT. size-limit caps the disk space the repository volume can use, as a positive Kubernetes quantity (e.g. 5Gi)."
 	AttributeUsageSecretVolume   = "Mount a Kubernetes Secret as a volume. Format: path=PATH,name=SECRET_RESOURCE_NAME." // #nosec G101
 	AttributeUsageEmptyDirVolume = "Mount an empty directory as a volume. Format: name=NAME,path=PATH,medium=MEDIUM,size-limit=SIZE."
 	AttributeUsageDataVolume     = "Mount a data volume. Format: name=DATA_VOLUME_NAME,mountpath=MOUNT_PATH."

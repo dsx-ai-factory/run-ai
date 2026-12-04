@@ -80,6 +80,12 @@ type GitInstance struct {
 	//SecretRef *GitSecretRef `json:"secretRef,omitempty"`
 	SecretRef *GitSecretRef `json:"secretRef,omitempty" gorm:"serializer:json; type:jsonb;"`
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
+
+	// The maximum amount of local storage the Git repository volume may use, including anything the workload writes under the repository path. When exceeded, the kubelet evicts the pod. Specify using Kubernetes quantity format (e.g., 1G, 500Mi). If empty, the volume is unbounded.
+	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
+	//SizeLimit *string `json:"sizeLimit,omitempty" validate:"regexp=^([+]?[0-9.]+)([eEinumkKMGTP]*[-+]?[0-9]*)$"`
+	SizeLimit *string `json:"sizeLimit,omitempty" gorm:"" validate:"regexp=^([+]?[0-9.]+)([eEinumkKMGTP]*[-+]?[0-9]*)$"`
+	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
 }
 
 // AssertGitInstanceRequired checks if the required fields are not zero-ed
@@ -188,5 +194,16 @@ func AssertGitInstanceConstraints(obj GitInstance) error {
 			return err
 		}
 	}
+	//////////////////////// RUNAI START (18.2) //////////////////////////
+	if patternErr := runaihttp.AssertPattern(obj.SizeLimit, "SizeLimit", "/^([+]?[0-9.]+)([eEinumkKMGTP]*[-+]?[0-9]*)$/"); patternErr != nil {
+		return &ParsingError{Param: "SizeLimit", Err: patternErr}
+	}
+	if maxLengthErr := runaihttp.AssertMaxLength(obj.SizeLimit, "SizeLimit", 63); maxLengthErr != nil {
+		return &ParsingError{Param: "SizeLimit", Err: maxLengthErr}
+	}
+	//////////////////////// RUNAI END //////////////////////////
+	//////////////////////// RUNAI START (2.1) //////////////////////////
+
+	//////////////////////// RUNAI END //////////////////////////
 	return nil
 }
