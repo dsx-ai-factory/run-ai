@@ -52,6 +52,22 @@ spec:
       imagePullSecrets:
         {{- toYaml . | nindent 8 }}
       {{- end }}
+      {{- /*
+        Scheduling, like the hook Jobs built with common.job (runai-common-chart _pod.tpl): global.affinity and
+        global.tolerations apply; md5Guard.affinity replaces global.affinity and md5Guard.tolerations come first.
+      */}}
+      {{- with .Values.postgresql.md5Guard.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with (.Values.postgresql.md5Guard.affinity | default .Values.global.affinity) }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with concat (.Values.postgresql.md5Guard.tolerations | default list) (.Values.global.tolerations | default list) }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
       securityContext:
         runAsNonRoot: true
         runAsUser: {{ $runAsUser | int64 }}
