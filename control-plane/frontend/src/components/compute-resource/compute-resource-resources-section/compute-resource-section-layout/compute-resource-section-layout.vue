@@ -4,11 +4,15 @@
 -->
 
 <template>
-  <section class="compute-resource-section-layout q-pb-sm q-mb-sm">
-    <div class="row no-wrap">
+  <section
+    class="compute-resource-section-layout"
+    :class="{ 'q-pb-sm q-mb-sm': !$slots.scheduling && !$slots['after-cpu'] }"
+  >
+    <div class="resource-grid" :class="{ 'full-width-subsections': !!$slots.scheduling || !!$slots['after-cpu'] }">
       <div class="left-panel">
         <slot name="top-left" />
         <runai-section :title="sectionTitle">
+          <slot name="gpu-type" />
           <gpu-resources-section
             v-if="!hideGpuResources"
             :model-value="gpuResourcesModel"
@@ -21,24 +25,32 @@
             :policy-defaults="policyDefaults"
           />
           <slot name="below-gpu-resources-section" />
-          <cpu-resources-section
-            :model-value="cpuResourcesModel"
-            @update:model-value="updateCpuResourcesModel"
-            @validation-state-changed="$emit('validation-state-changed', $event)"
-            :section-disabled="sectionDisabled"
-            :policy-rules="policyRules"
-            :policy-defaults="policyDefaults"
-          />
         </runai-section>
       </div>
       <div class="right-panel">
         <gpu-resources-summary
-          v-if="!hideGpuResources"
+          v-if="!hideGpuResources && (!$slots.scheduling || modelValue.gpuDevicesRequest > 0)"
           :gpu-resources="gpuResourcesModel"
           :workers="workers"
           :replicas="replicas"
         />
         <preempted-warning-section :resources="modelValue" />
+      </div>
+      <slot name="scheduling" />
+      <div class="cpu-section-container" :class="{ 'compute-subsections': $slots['after-cpu'] }">
+        <slot name="before-cpu" />
+        <cpu-resources-section
+          :key="cpuPresetKey"
+          :default-opened="!!cpuPresetKey"
+          :header-class="$slots['after-cpu'] ? 'no-padding compute-subsection-header' : undefined"
+          :model-value="cpuResourcesModel"
+          @update:model-value="updateCpuResourcesModel"
+          @validation-state-changed="$emit('validation-state-changed', $event)"
+          :section-disabled="sectionDisabled"
+          :policy-rules="policyRules"
+          :policy-defaults="policyDefaults"
+        />
+        <slot name="after-cpu" />
       </div>
     </div>
     <q-tooltip anchor="center middle" v-if="tooltipText">{{ tooltipText }}</q-tooltip>
@@ -72,6 +84,7 @@ export default defineComponent({
     "validation-state-changed": (_: boolean) => true,
   },
   props: {
+    cpuPresetKey: String,
     modelValue: {
       type: Object as PropType<IResourcesSectionModel>,
       required: true,
@@ -167,14 +180,49 @@ export default defineComponent({
 
 <style lang="scss" scoped>
 .compute-resource-section-layout {
-  border-bottom: 1px solid #e0e0e0;
-
-  .left-panel {
-    flex-basis: calc(100% - $distributed-gpu-summary-width);
-  }
-
+  container-type: inline-size;
+}
+.resource-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) $distributed-gpu-summary-width;
+  align-items: start;
+}
+.right-panel {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+}
+.full-width-subsections {
   .right-panel {
-    flex-basis: $distributed-gpu-summary-width;
+    grid-row: 1;
+  }
+  > :deep(.node-pools-resource-section),
+  > .cpu-section-container {
+    grid-column: 1 / -1;
+  }
+}
+.compute-subsections {
+  display: grid;
+  grid-template-columns: subgrid;
+  row-gap: var(--space-xl);
+  margin-block-start: var(--space-xl);
+
+  > * {
+    grid-column: 1 / -1;
+  }
+  > .cpu-resources-section {
+    grid-column: 1;
+  }
+  :deep(.compute-subsection-header) {
+    min-height: 24px;
+  }
+}
+@container (max-width: 620px) {
+  .resource-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .resource-grid .right-panel {
+    grid-column: 1;
+    grid-row: auto;
   }
 }
 </style>

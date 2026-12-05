@@ -4,7 +4,7 @@
 -->
 
 <template>
-  <runai-section class="gpu-memory-section" title="Set the fraction for each device">
+  <runai-section class="gpu-memory-section" title="Set the memory fractions for each device">
     <section class="row q-gutter-x-md">
       <runai-select
         class="col-3"
@@ -108,12 +108,25 @@ import type {
 import type { IGenericSelectPolicyRules } from "@/models/policy.model";
 import { EMemoryUnitValue, type ISelectOption } from "@/models/global.model";
 import { GpuRequestType } from "@/swagger-models/assets-service-client";
-import { parseSizeString } from "@/utils/format.util";
+import { resourceUtil } from "@/utils/resource.util";
 import type { NumberRules } from "@/swagger-models/policy-service-client";
 import { errorMessagesUtils } from "@/common/error-message.constant";
 
 const GPU_PORTION_FACTOR = 100;
 const PortionRequestMax = 99;
+
+function memoryInUnit(quantity: string | null | undefined, unit: EMemoryUnitValue): number | null {
+  if (!quantity) return null;
+  try {
+    const bytes = Number(quantity);
+    return resourceUtil.convertBytesToK8sResourceSizeUnit(
+      Number.isFinite(bytes) ? bytes : resourceUtil.parseK8sResourceSizeToBytes(quantity),
+      unit,
+    );
+  } catch {
+    return null;
+  }
+}
 
 export enum EEmitNames {
   UpdateModelValue = "update:model-value",
@@ -158,11 +171,7 @@ export default defineComponent({
   computed: {
     selectedRequestType(): string {
       if (this.modelValue.gpuRequestType === GpuRequestType.Memory) {
-        if (this.modelValue.gpuMemoryRequest?.endsWith(EMemoryUnitValue.MB)) {
-          return EMemoryUnitValue.MB;
-        } else {
-          return EMemoryUnitValue.GB;
-        }
+        return this.gpuMemoryRequestUnit;
       }
       return this.modelValue.gpuRequestType || GpuRequestType.Portion;
     },
@@ -203,19 +212,14 @@ export default defineComponent({
       if (!this.modelValue.gpuPortionLimit) return null;
       return +(this.modelValue.gpuPortionLimit * GPU_PORTION_FACTOR).toFixed(0);
     },
-    gpuMemoryRequest(): number | null | undefined {
-      if (!this.modelValue.gpuMemoryRequest) return null;
-      return this.modelValue.gpuMemoryRequest ? parseFloat(this.modelValue.gpuMemoryRequest) : null;
+    gpuMemoryRequest(): number | null {
+      return memoryInUnit(this.modelValue.gpuMemoryRequest, this.gpuMemoryRequestUnit);
     },
-    gpuMemoryLimit(): number | null | undefined {
-      if (!this.modelValue.gpuMemoryLimit) return null;
-      return this.modelValue.gpuMemoryLimit
-        ? parseFloat(this.modelValue.gpuMemoryLimit || "0")
-        : parseFloat(this.modelValue.gpuMemoryRequest || "0");
+    gpuMemoryLimit(): number | null {
+      return memoryInUnit(this.modelValue.gpuMemoryLimit, this.gpuMemoryRequestUnit);
     },
     gpuMemoryRequestUnit(): EMemoryUnitValue {
-      const parsed = parseSizeString(this.modelValue.gpuMemoryRequest || "");
-      return (parsed?.[1] as EMemoryUnitValue) || EMemoryUnitValue.MB;
+      return this.modelValue.gpuMemoryRequest?.endsWith(EMemoryUnitValue.GB) ? EMemoryUnitValue.GB : EMemoryUnitValue.MB;
     },
     gpuMemoryMaxValue(): number {
       return this.selectedRequestType === EMemoryUnitValue.MB ? 1000000 : 1000;
@@ -294,8 +298,7 @@ export default defineComponent({
       }
       request += this.selectedRequestType;
 
-      const memoryLimit = this.modelValue.gpuMemoryLimit;
-      if (memoryLimit && parseFloat(request) > parseFloat(memoryLimit)) {
+      if (this.gpuMemoryLimit !== null && parseFloat(request) > this.gpuMemoryLimit) {
         this.$emit("update:model-value", {
           ...this.modelValue,
           gpuMemoryRequest: request,

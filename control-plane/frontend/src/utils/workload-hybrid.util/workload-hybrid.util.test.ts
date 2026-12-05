@@ -296,6 +296,20 @@ describe("workload-hybrid.util", () => {
   });
 
   describe("_getCleanedComputeFieldsFromUI", () => {
+    it("round-trips the exact GPU model alongside the device count and sharing mode", () => {
+      const spec = {
+        image: "example",
+        gpuType: "NVIDIA-A100-SXM4-80GB",
+        compute: { gpuDevicesRequest: 2, gpuComputeMode: GpuComputeMode.SmSharing },
+      };
+      const model = workloadHybridUtil.getHybridTrainingModel({ spec: { worker: spec } } as UnifiedWorkload);
+      expect(workloadHybridUtil.prepareTrainingFlatRequest(model).spec).toMatchObject(spec);
+      model.spec.gpuType = undefined;
+      expect(JSON.parse(JSON.stringify(workloadHybridUtil.prepareTrainingFlatRequest(model))).spec).not.toHaveProperty(
+        "gpuType",
+      );
+    });
+
     it("preserves the configured mode through load and edit", () => {
       const loaded = workloadHybridUtil.getComputeField({
         gpuDevicesRequest: 1,
@@ -1169,6 +1183,43 @@ describe("workload-hybrid.util", () => {
 
       expect(model.masterSpec?.compute?.gpuDevicesRequest).toBe(2);
     });
+  });
+
+  describe("distributed GPU placement for the launcher", () => {
+    it.each([DistributedFramework.Mpi, DistributedFramework.PyTorch])(
+      "preserves role-specific GPU settings through workload and template submission for %s",
+      (distributedFramework) => {
+        const resources = {
+          gpuType: "NVIDIA-H100",
+          accelerator: { resourceName: "nvidia.com/gpu", deviceLabelKey: "nvidia.com/gpu.product" },
+          compute: { gpuDevicesRequest: 2, gpuComputeMode: GpuComputeMode.SmSharing, cpuCoreRequest: 1 },
+        };
+        const model: IUISuperWorkloadCreationRequest = {
+          name: "role-gpu",
+          projectId: "1",
+          clusterId: "cluster",
+          spec: { ...resources, distributedFramework },
+          masterSpec: { ...resources },
+        };
+        const created = workloadHybridUtil.prepareDistributedFlatRequest(model);
+        const template = workloadHybridUtil.prepareDistributedTemplateFlatRequest(model);
+        const updated = workloadHybridUtil.prepareDistributedTemplateFlatRequestToUpdate(model);
+        for (const worker of [created.spec, template.spec, updated.spec]) {
+          expect(worker).toMatchObject(resources);
+        }
+        for (const master of [created.masterSpec, template.master?.spec, updated.master?.spec]) {
+          if (distributedFramework === DistributedFramework.Mpi) {
+            expect(master?.gpuType).toBeUndefined();
+            expect(master?.accelerator).toBeUndefined();
+            expect(master?.compute?.gpuComputeMode).toBeUndefined();
+            expect(master?.compute?.gpuDevicesRequest).toBeUndefined();
+            expect(master?.compute?.cpuCoreRequest).toBe(1);
+          } else {
+            expect(master).toMatchObject(resources);
+          }
+        }
+      },
+    );
   });
 
   describe("setWorkspaceUIDefaults", () => {
