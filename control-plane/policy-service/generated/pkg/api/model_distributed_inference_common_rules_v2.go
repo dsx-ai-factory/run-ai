@@ -43,8 +43,8 @@ type DistributedInferenceCommonRulesV2 struct {
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
 
 	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
-	//LoadAwareRouting *BooleanRules `json:"loadAwareRouting,omitempty"`
-	LoadAwareRouting *BooleanRules `json:"loadAwareRouting,omitempty" gorm:"serializer:json; type:jsonb;"`
+	//LoadAwareRouting *LoadAwareRoutingRules `json:"loadAwareRouting,omitempty"`
+	LoadAwareRouting *LoadAwareRoutingRules `json:"loadAwareRouting,omitempty" gorm:"serializer:json; type:jsonb;"`
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
 
 	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
@@ -96,7 +96,7 @@ func AssertDistributedInferenceCommonRulesV2Required(obj DistributedInferenceCom
 		}
 	}
 	if obj.LoadAwareRouting != nil {
-		if err := AssertBooleanRulesRequired(*obj.LoadAwareRouting); err != nil {
+		if err := AssertLoadAwareRoutingRulesRequired(*obj.LoadAwareRouting); err != nil {
 			return err
 		}
 	}
@@ -176,7 +176,7 @@ func AssertDistributedInferenceCommonRulesV2Constraints(obj DistributedInference
 
 	//////////////////////// RUNAI END //////////////////////////
 	if obj.LoadAwareRouting != nil {
-		if err := AssertBooleanRulesConstraints(*obj.LoadAwareRouting); err != nil {
+		if err := AssertLoadAwareRoutingRulesConstraints(*obj.LoadAwareRouting); err != nil {
 			return err
 		}
 	}

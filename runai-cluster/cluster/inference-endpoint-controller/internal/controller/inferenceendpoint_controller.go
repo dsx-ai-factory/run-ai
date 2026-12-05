@@ -67,6 +67,13 @@ var scorerPlugins = map[inferencev1alpha1.ScorerType]string{
 	inferencev1alpha1.ScorerPrefixCache: "prefix-cache-scorer",
 }
 
+// metricsEngines maps the CRD's model servers to GIE core-metrics-extractor
+// engine names. vllm is the GIE default, so it renders no engine and keeps the
+// EPP config of endpoints that omit modelServer unchanged.
+var metricsEngines = map[inferencev1alpha1.ModelServer]string{
+	inferencev1alpha1.ModelServerSGLang: "sglang",
+}
+
 // InferenceEndpointReconciler turns one InferenceEndpoint into its routing stack.
 type InferenceEndpointReconciler struct {
 	client.Client
@@ -210,6 +217,7 @@ func inputFor(endpoint *inferencev1alpha1.InferenceEndpoint) (render.Input, erro
 		GatewayNamespace: endpoint.Spec.Routing.GatewayRef.Namespace,
 		Hostnames:        endpoint.Spec.Routing.Hostnames,
 		EppImage:         image,
+		MetricsEngine:    metricsEngines[endpoint.Spec.Epp.ModelServer],
 	}
 	if proxy := endpoint.Spec.Routing.AuthProxy; proxy != nil {
 		in.AuthProxy = &render.AuthProxy{

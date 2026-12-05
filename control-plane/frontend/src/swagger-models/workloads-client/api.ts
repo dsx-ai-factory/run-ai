@@ -3189,10 +3189,10 @@ export interface DistributedInferenceCommonDefaultsV2 {
     'category'?: string | null;
     /**
      * 
-     * @type {boolean}
+     * @type {LoadAwareRouting}
      * @memberof DistributedInferenceCommonDefaultsV2
      */
-    'loadAwareRouting'?: boolean;
+    'loadAwareRouting'?: LoadAwareRouting | null;
     /**
      * A prioritized list of node pools for the scheduler to run the workload on. The scheduler will always try to use the first node pool before moving to the next one if the first is not available.
      * @type {Array<string>}
@@ -3256,10 +3256,10 @@ export interface DistributedInferenceCommonRulesV2 {
     'category'?: StringRules | null;
     /**
      * 
-     * @type {BooleanRules}
+     * @type {LoadAwareRoutingRules}
      * @memberof DistributedInferenceCommonRulesV2
      */
-    'loadAwareRouting'?: BooleanRules;
+    'loadAwareRouting'?: LoadAwareRoutingRules | null;
     /**
      * 
      * @type {ArrayRules}
@@ -3323,10 +3323,10 @@ export interface DistributedInferenceCommonRulesV2AllOf {
     'category'?: StringRules | null;
     /**
      * 
-     * @type {BooleanRules}
+     * @type {LoadAwareRoutingRules}
      * @memberof DistributedInferenceCommonRulesV2AllOf
      */
-    'loadAwareRouting'?: BooleanRules;
+    'loadAwareRouting'?: LoadAwareRoutingRules | null;
     /**
      * 
      * @type {ArrayRules}
@@ -3372,10 +3372,10 @@ export interface DistributedInferenceCommonSpec {
     'category'?: string | null;
     /**
      * 
-     * @type {boolean}
+     * @type {LoadAwareRouting}
      * @memberof DistributedInferenceCommonSpec
      */
-    'loadAwareRouting'?: boolean;
+    'loadAwareRouting'?: LoadAwareRouting | null;
     /**
      * A prioritized list of node pools for the scheduler to run the workload on. The scheduler will always try to use the first node pool before moving to the next one if the first is not available.
      * @type {Array<string>}
@@ -3439,10 +3439,10 @@ export interface DistributedInferenceCommonSpecAllOf {
     'category'?: string | null;
     /**
      * 
-     * @type {boolean}
+     * @type {LoadAwareRouting}
      * @memberof DistributedInferenceCommonSpecAllOf
      */
-    'loadAwareRouting'?: boolean;
+    'loadAwareRouting'?: LoadAwareRouting | null;
     /**
      * A prioritized list of node pools for the scheduler to run the workload on. The scheduler will always try to use the first node pool before moving to the next one if the first is not available.
      * @type {Array<string>}
@@ -5359,10 +5359,10 @@ export interface DistributedInferenceSpecSpec {
     'category'?: string | null;
     /**
      * 
-     * @type {boolean}
+     * @type {LoadAwareRouting}
      * @memberof DistributedInferenceSpecSpec
      */
-    'loadAwareRouting'?: boolean;
+    'loadAwareRouting'?: LoadAwareRouting | null;
     /**
      * A prioritized list of node pools for the scheduler to run the workload on. The scheduler will always try to use the first node pool before moving to the next one if the first is not available.
      * @type {Array<string>}
@@ -5635,10 +5635,10 @@ export interface DistributedInferenceTemplateSpec {
     'category'?: string | null;
     /**
      * 
-     * @type {boolean}
+     * @type {LoadAwareRouting}
      * @memberof DistributedInferenceTemplateSpec
      */
-    'loadAwareRouting'?: boolean;
+    'loadAwareRouting'?: LoadAwareRouting | null;
     /**
      * A prioritized list of node pools for the scheduler to run the workload on. The scheduler will always try to use the first node pool before moving to the next one if the first is not available.
      * @type {Array<string>}
@@ -12047,6 +12047,255 @@ export interface ListWorkloadTypes200Response {
     'types': Array<WorkloadTypeConfig>;
 }
 /**
+ * Load-aware routing for the serving endpoint: the endpoint picker sends each request to a replica chosen by its load and cache state. The settings can be set only when the workload is created. Requires cluster version 3.1.0 or later, with the inference endpoint controller enabled and an administrator-enabled Gateway on the cluster.
+ * @export
+ * @interface LoadAwareRouting
+ */
+export interface LoadAwareRouting {
+    /**
+     * Turns load-aware routing on.
+     * @type {boolean}
+     * @memberof LoadAwareRouting
+     */
+    'enabled'?: boolean | null;
+    /**
+     * 
+     * @type {LoadAwareRoutingProfile}
+     * @memberof LoadAwareRouting
+     */
+    'profile'?: LoadAwareRoutingProfile | null;
+    /**
+     * 
+     * @type {LoadAwareRoutingWeights}
+     * @memberof LoadAwareRouting
+     */
+    'weights'?: LoadAwareRoutingWeights | null;
+    /**
+     * 
+     * @type {LoadAwareRoutingModelServer}
+     * @memberof LoadAwareRouting
+     */
+    'modelServer'?: LoadAwareRoutingModelServer | null;
+}
+/**
+ * The engine that serves the model, so that load-aware routing reads its metrics. Requires enabled to be true.  Possible values: - `vllm`: vLLM, in a version that exports vllm:kv_cache_usage_perc. (Default) - `sglang`: SGLang, run with --enable-metrics. 
+ * @export
+ * @enum {string}
+ */
+
+export const LoadAwareRoutingModelServer = {
+    Vllm: 'vllm',
+    Sglang: 'sglang'
+} as const;
+
+export type LoadAwareRoutingModelServer = typeof LoadAwareRoutingModelServer[keyof typeof LoadAwareRoutingModelServer];
+
+
+/**
+ * 
+ * @export
+ * @interface LoadAwareRoutingModelServerOptions
+ */
+export interface LoadAwareRoutingModelServerOptions {
+    /**
+     * 
+     * @type {Array<LoadAwareRoutingModelServerOptionsOptionsInner>}
+     * @memberof LoadAwareRoutingModelServerOptions
+     */
+    'options'?: Array<LoadAwareRoutingModelServerOptionsOptionsInner> | null;
+}
+/**
+ * 
+ * @export
+ * @interface LoadAwareRoutingModelServerOptionsOptionsInner
+ */
+export interface LoadAwareRoutingModelServerOptionsOptionsInner {
+    /**
+     * 
+     * @type {LoadAwareRoutingModelServer}
+     * @memberof LoadAwareRoutingModelServerOptionsOptionsInner
+     */
+    'value': LoadAwareRoutingModelServer | null;
+    /**
+     * Textual description of the value
+     * @type {string}
+     * @memberof LoadAwareRoutingModelServerOptionsOptionsInner
+     */
+    'displayed'?: string | null;
+}
+/**
+ * 
+ * @export
+ * @interface LoadAwareRoutingModelServerRules
+ */
+export interface LoadAwareRoutingModelServerRules {
+    /**
+     * 
+     * @type {SourceOfRule}
+     * @memberof LoadAwareRoutingModelServerRules
+     */
+    'sourceOfRule'?: SourceOfRule | null;
+    /**
+     * Whether the field is mandatory, default to false.
+     * @type {boolean}
+     * @memberof LoadAwareRoutingModelServerRules
+     */
+    'required'?: boolean | null;
+    /**
+     * Whether the value of the field is editable, default to true
+     * @type {boolean}
+     * @memberof LoadAwareRoutingModelServerRules
+     */
+    'canEdit'?: boolean | null;
+    /**
+     * Blocks the field to prevent workloads from specifying any value for it.
+     * @type {boolean}
+     * @memberof LoadAwareRoutingModelServerRules
+     */
+    'blocked'?: boolean | null;
+    /**
+     * 
+     * @type {Array<LoadAwareRoutingModelServerOptionsOptionsInner>}
+     * @memberof LoadAwareRoutingModelServerRules
+     */
+    'options'?: Array<LoadAwareRoutingModelServerOptionsOptionsInner> | null;
+}
+/**
+ * How load-aware routing picks a replica for each request. Requires enabled to be true.  Possible values: - `balanced`: Balances replica load and reuse of cached prompts. Good default for chat and assistants. (Default) - `leastLoaded`: Sends each request to the least busy replica. For traffic with little prompt reuse. - `cacheAffinity`: Keeps requests that share a prompt beginning on the same replica, unless it is overloaded. For long system prompts, RAG and multi-turn chat. - `custom`: Set the weights yourself. For experts with measured traffic. 
+ * @export
+ * @enum {string}
+ */
+
+export const LoadAwareRoutingProfile = {
+    Balanced: 'balanced',
+    LeastLoaded: 'leastLoaded',
+    CacheAffinity: 'cacheAffinity',
+    Custom: 'custom'
+} as const;
+
+export type LoadAwareRoutingProfile = typeof LoadAwareRoutingProfile[keyof typeof LoadAwareRoutingProfile];
+
+
+/**
+ * 
+ * @export
+ * @interface LoadAwareRoutingProfileOptions
+ */
+export interface LoadAwareRoutingProfileOptions {
+    /**
+     * 
+     * @type {Array<LoadAwareRoutingProfileOptionsOptionsInner>}
+     * @memberof LoadAwareRoutingProfileOptions
+     */
+    'options'?: Array<LoadAwareRoutingProfileOptionsOptionsInner> | null;
+}
+/**
+ * 
+ * @export
+ * @interface LoadAwareRoutingProfileOptionsOptionsInner
+ */
+export interface LoadAwareRoutingProfileOptionsOptionsInner {
+    /**
+     * 
+     * @type {LoadAwareRoutingProfile}
+     * @memberof LoadAwareRoutingProfileOptionsOptionsInner
+     */
+    'value': LoadAwareRoutingProfile | null;
+    /**
+     * Textual description of the value
+     * @type {string}
+     * @memberof LoadAwareRoutingProfileOptionsOptionsInner
+     */
+    'displayed'?: string | null;
+}
+/**
+ * 
+ * @export
+ * @interface LoadAwareRoutingProfileRules
+ */
+export interface LoadAwareRoutingProfileRules {
+    /**
+     * 
+     * @type {SourceOfRule}
+     * @memberof LoadAwareRoutingProfileRules
+     */
+    'sourceOfRule'?: SourceOfRule | null;
+    /**
+     * Whether the field is mandatory, default to false.
+     * @type {boolean}
+     * @memberof LoadAwareRoutingProfileRules
+     */
+    'required'?: boolean | null;
+    /**
+     * Whether the value of the field is editable, default to true
+     * @type {boolean}
+     * @memberof LoadAwareRoutingProfileRules
+     */
+    'canEdit'?: boolean | null;
+    /**
+     * Blocks the field to prevent workloads from specifying any value for it.
+     * @type {boolean}
+     * @memberof LoadAwareRoutingProfileRules
+     */
+    'blocked'?: boolean | null;
+    /**
+     * 
+     * @type {Array<LoadAwareRoutingProfileOptionsOptionsInner>}
+     * @memberof LoadAwareRoutingProfileRules
+     */
+    'options'?: Array<LoadAwareRoutingProfileOptionsOptionsInner> | null;
+}
+/**
+ * 
+ * @export
+ * @interface LoadAwareRoutingRules
+ */
+export interface LoadAwareRoutingRules {
+    /**
+     * 
+     * @type {BooleanRules}
+     * @memberof LoadAwareRoutingRules
+     */
+    'enabled'?: BooleanRules | null;
+    /**
+     * 
+     * @type {LoadAwareRoutingProfileRules}
+     * @memberof LoadAwareRoutingRules
+     */
+    'profile'?: LoadAwareRoutingProfileRules | null;
+    /**
+     * 
+     * @type {LoadAwareRoutingModelServerRules}
+     * @memberof LoadAwareRoutingRules
+     */
+    'modelServer'?: LoadAwareRoutingModelServerRules | null;
+}
+/**
+ * The relative weight of each routing signal, used only with the custom profile. Only the ratios matter; 0 turns a signal off. At least one weight must be above 0.
+ * @export
+ * @interface LoadAwareRoutingWeights
+ */
+export interface LoadAwareRoutingWeights {
+    /**
+     * Prefer replicas with fewer queued requests.
+     * @type {number}
+     * @memberof LoadAwareRoutingWeights
+     */
+    'queue'?: number | null;
+    /**
+     * Prefer replicas with more free KV cache.
+     * @type {number}
+     * @memberof LoadAwareRoutingWeights
+     */
+    'kvCache'?: number | null;
+    /**
+     * Prefer replicas that already hold the beginning of the prompt.
+     * @type {number}
+     * @memberof LoadAwareRoutingWeights
+     */
+    'prefixCache'?: number | null;
+}
+/**
  * 
  * @export
  * @interface ManifestSnapshotRequest
@@ -16923,10 +17172,10 @@ export interface SupersetDefaults {
     'category'?: string | null;
     /**
      * 
-     * @type {boolean}
+     * @type {LoadAwareRouting}
      * @memberof SupersetDefaults
      */
-    'loadAwareRouting'?: boolean;
+    'loadAwareRouting'?: LoadAwareRouting | null;
     /**
      * A prioritized list of node pools for the scheduler to run the workload on. The scheduler will always try to use the first node pool before moving to the next one if the first is not available.
      * @type {Array<string>}
@@ -17766,10 +18015,10 @@ export interface SupersetRules {
     'category'?: StringRules | null;
     /**
      * 
-     * @type {BooleanRules}
+     * @type {LoadAwareRoutingRules}
      * @memberof SupersetRules
      */
-    'loadAwareRouting'?: BooleanRules;
+    'loadAwareRouting'?: LoadAwareRoutingRules | null;
     /**
      * 
      * @type {ArrayRules}
@@ -18766,10 +19015,10 @@ export interface SupersetSpec {
     'category'?: string | null;
     /**
      * 
-     * @type {boolean}
+     * @type {LoadAwareRouting}
      * @memberof SupersetSpec
      */
-    'loadAwareRouting'?: boolean;
+    'loadAwareRouting'?: LoadAwareRouting | null;
     /**
      * A prioritized list of node pools for the scheduler to run the workload on. The scheduler will always try to use the first node pool before moving to the next one if the first is not available.
      * @type {Array<string>}
@@ -21892,10 +22141,10 @@ export interface UnifiedPolicyInfoPerReplicaTypeDefaults {
     'category'?: string | null;
     /**
      * 
-     * @type {boolean}
+     * @type {LoadAwareRouting}
      * @memberof UnifiedPolicyInfoPerReplicaTypeDefaults
      */
-    'loadAwareRouting'?: boolean;
+    'loadAwareRouting'?: LoadAwareRouting | null;
     /**
      * A prioritized list of node pools for the scheduler to run the workload on. The scheduler will always try to use the first node pool before moving to the next one if the first is not available.
      * @type {Array<string>}
@@ -22218,10 +22467,10 @@ export interface UnifiedPolicyInfoPerReplicaTypeRules {
     'category'?: StringRules | null;
     /**
      * 
-     * @type {BooleanRules}
+     * @type {LoadAwareRoutingRules}
      * @memberof UnifiedPolicyInfoPerReplicaTypeRules
      */
-    'loadAwareRouting'?: BooleanRules;
+    'loadAwareRouting'?: LoadAwareRoutingRules | null;
     /**
      * 
      * @type {ArrayRules}
@@ -22785,10 +23034,10 @@ export interface UnifiedSpecWorker {
     'category'?: string | null;
     /**
      * 
-     * @type {boolean}
+     * @type {LoadAwareRouting}
      * @memberof UnifiedSpecWorker
      */
-    'loadAwareRouting'?: boolean;
+    'loadAwareRouting'?: LoadAwareRouting | null;
     /**
      * A prioritized list of node pools for the scheduler to run the workload on. The scheduler will always try to use the first node pool before moving to the next one if the first is not available.
      * @type {Array<string>}

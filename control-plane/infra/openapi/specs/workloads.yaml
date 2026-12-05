@@ -11347,11 +11347,76 @@ components:
             - $ref: '#/components/schemas/DistributedInferenceLeaderWorkerSpec'
           nullable: true
           type: object
-    LoadAwareRouting:
-      description: Route requests to the serving port through the endpoint picker, which picks a Pod by load. It can be set only when the workload is created. Requires cluster version 3.1.0 or later, with the inference endpoint controller enabled and an administrator-enabled Gateway on the cluster.
-      type: boolean
-      default: false
+    LoadAwareRoutingProfile:
+      type: string
+      enum:
+        - balanced
+        - leastLoaded
+        - cacheAffinity
+        - custom
+      description: |
+        How load-aware routing picks a replica for each request. Requires enabled to be true.
+
+        Possible values:
+        - `balanced`: Balances replica load and reuse of cached prompts. Good default for chat and assistants. (Default)
+        - `leastLoaded`: Sends each request to the least busy replica. For traffic with little prompt reuse.
+        - `cacheAffinity`: Keeps requests that share a prompt beginning on the same replica, unless it is overloaded. For long system prompts, RAG and multi-turn chat.
+        - `custom`: Set the weights yourself. For experts with measured traffic.
       nullable: true
+    LoadAwareRoutingWeights:
+      description: The relative weight of each routing signal, used only with the custom profile. Only the ratios matter; 0 turns a signal off. At least one weight must be above 0.
+      type: object
+      nullable: true
+      properties:
+        queue:
+          description: Prefer replicas with fewer queued requests.
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 100
+          nullable: true
+        kvCache:
+          description: Prefer replicas with more free KV cache.
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 100
+          nullable: true
+        prefixCache:
+          description: Prefer replicas that already hold the beginning of the prompt.
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 100
+          nullable: true
+    LoadAwareRoutingModelServer:
+      type: string
+      enum:
+        - vllm
+        - sglang
+      description: |
+        The engine that serves the model, so that load-aware routing reads its metrics. Requires enabled to be true.
+
+        Possible values:
+        - `vllm`: vLLM, in a version that exports vllm:kv_cache_usage_perc. (Default)
+        - `sglang`: SGLang, run with --enable-metrics.
+      nullable: true
+    LoadAwareRouting:
+      description: 'Load-aware routing for the serving endpoint: the endpoint picker sends each request to a replica chosen by its load and cache state. The settings can be set only when the workload is created. Requires cluster version 3.1.0 or later, with the inference endpoint controller enabled and an administrator-enabled Gateway on the cluster.'
+      type: object
+      nullable: true
+      properties:
+        enabled:
+          description: Turns load-aware routing on.
+          type: boolean
+          default: false
+          nullable: true
+        profile:
+          $ref: '#/components/schemas/LoadAwareRoutingProfile'
+        weights:
+          $ref: '#/components/schemas/LoadAwareRoutingWeights'
+        modelServer:
+          $ref: '#/components/schemas/LoadAwareRoutingModelServer'
     DistributedInferenceRestartPolicy:
       description: |
         Determines the behavior when a pod fails.
@@ -11487,9 +11552,7 @@ components:
             category:
               $ref: '#/components/schemas/Category'
             loadAwareRouting:
-              allOf:
-                - $ref: '#/components/schemas/LoadAwareRouting'
-              x-internal: true
+              $ref: '#/components/schemas/LoadAwareRouting'
             nodePools:
               $ref: '#/components/schemas/NodePools'
             preemptibility:
@@ -15377,9 +15440,7 @@ components:
             category:
               $ref: '#/components/schemas/Category'
             loadAwareRouting:
-              allOf:
-                - $ref: '#/components/schemas/LoadAwareRouting'
-              x-internal: true
+              $ref: '#/components/schemas/LoadAwareRouting'
             nodePools:
               $ref: '#/components/schemas/NodePools'
             preemptibility:
@@ -16478,6 +16539,64 @@ components:
             - $ref: '#/components/schemas/DistributedInferenceLeaderWorkerRulesV2'
           nullable: true
           type: object
+    LoadAwareRoutingProfileOptions:
+      properties:
+        options:
+          type: array
+          items:
+            required:
+              - value
+            properties:
+              value:
+                $ref: '#/components/schemas/LoadAwareRoutingProfile'
+              displayed:
+                description: Textual description of the value
+                type: string
+                nullable: true
+                pattern: .*
+          nullable: true
+      nullable: true
+      type: object
+    LoadAwareRoutingProfileRules:
+      allOf:
+        - $ref: '#/components/schemas/StringRulesCommon'
+        - $ref: '#/components/schemas/LoadAwareRoutingProfileOptions'
+      nullable: true
+      type: object
+    LoadAwareRoutingModelServerOptions:
+      properties:
+        options:
+          type: array
+          items:
+            required:
+              - value
+            properties:
+              value:
+                $ref: '#/components/schemas/LoadAwareRoutingModelServer'
+              displayed:
+                description: Textual description of the value
+                type: string
+                nullable: true
+                pattern: .*
+          nullable: true
+      nullable: true
+      type: object
+    LoadAwareRoutingModelServerRules:
+      allOf:
+        - $ref: '#/components/schemas/StringRulesCommon'
+        - $ref: '#/components/schemas/LoadAwareRoutingModelServerOptions'
+      nullable: true
+      type: object
+    LoadAwareRoutingRules:
+      properties:
+        enabled:
+          $ref: '#/components/schemas/BooleanRules'
+        profile:
+          $ref: '#/components/schemas/LoadAwareRoutingProfileRules'
+        modelServer:
+          $ref: '#/components/schemas/LoadAwareRoutingModelServerRules'
+      nullable: true
+      type: object
     PreemptibilityOptions:
       properties:
         options:
@@ -16607,9 +16726,7 @@ components:
             category:
               $ref: '#/components/schemas/StringRules'
             loadAwareRouting:
-              allOf:
-                - $ref: '#/components/schemas/BooleanRules'
-              x-internal: true
+              $ref: '#/components/schemas/LoadAwareRoutingRules'
             nodePools:
               $ref: '#/components/schemas/ArrayRules'
             preemptibility:

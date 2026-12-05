@@ -2633,8 +2633,7 @@ fields:
     variants:
       - spec: inferences/LoadAwareRouting.yaml
         defaults: inferences/LoadAwareRouting.yaml
-        rules: ../policy_rules/BooleanRules.yaml
-        internal: true
+        rules: inferences/LoadAwareRoutingRules.yaml
         targets:
           - DinfCommonSpec
           - DinfCommonDefaults

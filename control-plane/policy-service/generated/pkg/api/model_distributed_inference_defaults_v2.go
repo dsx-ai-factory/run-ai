@@ -32,10 +32,9 @@ type DistributedInferenceDefaultsV2 struct {
 	Category *string `json:"category,omitempty" gorm:"" validate:"regexp=.*"`
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
 
-	// Route requests to the serving port through the endpoint picker, which picks a Pod by load. It can be set only when the workload is created. Requires cluster version 3.1.0 or later, with the inference endpoint controller enabled and an administrator-enabled Gateway on the cluster.
 	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
-	//LoadAwareRouting *bool `json:"loadAwareRouting,omitempty"`
-	LoadAwareRouting *bool `json:"loadAwareRouting,omitempty" gorm:""`
+	//LoadAwareRouting *LoadAwareRouting `json:"loadAwareRouting,omitempty"`
+	LoadAwareRouting *LoadAwareRouting `json:"loadAwareRouting,omitempty" gorm:"serializer:json; type:jsonb;"`
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
 
 	// A prioritized list of node pools for the scheduler to run the workload on. The scheduler will always try to use the first node pool before moving to the next one if the first is not available.
@@ -97,6 +96,11 @@ type DistributedInferenceDefaultsV2 struct {
 
 // AssertDistributedInferenceDefaultsV2Required checks if the required fields are not zero-ed
 func AssertDistributedInferenceDefaultsV2Required(obj DistributedInferenceDefaultsV2) error {
+	if obj.LoadAwareRouting != nil {
+		if err := AssertLoadAwareRoutingRequired(*obj.LoadAwareRouting); err != nil {
+			return err
+		}
+	}
 	if obj.ServingPort != nil {
 		if err := AssertDistributedInferenceServingPortRequired(*obj.ServingPort); err != nil {
 			return err
@@ -130,6 +134,11 @@ func AssertDistributedInferenceDefaultsV2Constraints(obj DistributedInferenceDef
 	//////////////////////// RUNAI START (2.1) //////////////////////////
 
 	//////////////////////// RUNAI END //////////////////////////
+	if obj.LoadAwareRouting != nil {
+		if err := AssertLoadAwareRoutingConstraints(*obj.LoadAwareRouting); err != nil {
+			return err
+		}
+	}
 	//////////////////////// RUNAI START (18.2) //////////////////////////
 	if maxItemsErr := runaihttp.AssertMaxItems(obj.NodePools, "NodePools", 1000); maxItemsErr != nil {
 		return &ParsingError{Param: "NodePools", Err: maxItemsErr}
