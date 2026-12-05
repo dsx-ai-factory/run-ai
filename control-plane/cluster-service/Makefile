@@ -23,12 +23,29 @@ SHARED_PACKAGES_PATH_ABS=control-plane/cluster-service/pkg
 
 GINKGO_COMMAND+=--skip-package=integration-tests
 
+INTEG_BIN_DIR=bin/integration
+
+USE_MOCKS=false
+BUILDFLAGS_PACKAGE=github.com/dsx-ai-factory/run-ai/runai-common-packages/config/buildflags
+GO_LDFLAGS='-X ${BUILDFLAGS_PACKAGE}.useMocks=${USE_MOCKS}'
+
+ifneq (${USE_MOCKS},false)
+ifneq (${BUILD_DIR},${INTEG_BIN_DIR})
+$(error USE_MOCKS=${USE_MOCKS} is only allowed with BUILD_DIR=${INTEG_BIN_DIR}; use 'make build-go-integration')
+endif
+endif
+
 ##@ Basic Commands
 
 test: build test-ginkgo integration-tests ## Run unit tests + integration tests.
 .PHONY: test
 
-build-integration-tests: build build-integration-tests-generic
+build-go-integration:
+	@ mkdir -p ${INTEG_BIN_DIR}
+	$(MAKE) build-go BUILD_DIR=${INTEG_BIN_DIR} USE_MOCKS=true
+.PHONY: build-go-integration
+
+build-integration-tests: openapi-build build-go-integration build-integration-tests-generic
 	docker compose --profile tests -f ./integration-tests/docker-compose.yaml build
 
 integration-tests: build-integration-tests ## Build and run the docker-compose environment and the integration tests.
