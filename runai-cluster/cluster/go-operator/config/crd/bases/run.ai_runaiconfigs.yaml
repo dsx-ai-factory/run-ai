@@ -4702,6 +4702,13 @@ spec:
                       CreateServiceMonitors specifies if service monitors should be created
                       in the project's namespace
                     type: boolean
+                  deleteNamespaceOnProjectDeletion:
+                    description: |-
+                      DeleteNamespaceOnProjectDeletion specifies if the namespace generated
+                      for a project should be deleted, with everything in it including PVCs,
+                      when the project is deleted. It only applies when CreateNamespaces is
+                      true; namespaces supplied by the user are never deleted. Off by default.
+                    type: boolean
                   enabled:
                     description: Enabled specifies if the project-controller should
                       be installed
