@@ -41,9 +41,6 @@ that names it — including modules that reach KAI only through a local
 `go`, `helm` and mikefarah's `yq` v4, and it edits nothing until both the KRM
 chart and the KAI Go module resolve.
 
-When KRM declares KAI as a range (for example `~0.18.0`), the script resolves it
-with Helm to the newest matching KAI release, as a chart build would.
-
 Pass the newest KRM release the range covers, so the Go module matches what a
 build would resolve today.
 
