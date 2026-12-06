@@ -6,94 +6,101 @@
 package buildflags
 
 import (
-	"errors"
 	"fmt"
+	"maps"
 	"reflect"
+	"slices"
 	"strconv"
 	"strings"
 )
 
-var raw = ""
+// raw is set at link time: -ldflags "-X <this package>.raw=key=value,key=value".
+var raw string
 
-func Load(dst any) error {
-	rv := reflect.ValueOf(dst)
-	if rv.Kind() != reflect.Pointer || rv.IsNil() || rv.Elem().Kind() != reflect.Struct {
-		return errors.New("buildflags: Load needs a non-nil pointer to a struct")
+var setters = map[reflect.Kind]func(target reflect.Value, value string) error{
+	reflect.String: func(target reflect.Value, value string) error {
+		target.SetString(value)
+		return nil
+	},
+	reflect.Bool: func(target reflect.Value, value string) error {
+		b, err := strconv.ParseBool(value)
+		if err != nil {
+			return fmt.Errorf("%q is not a boolean", value)
+		}
+		target.SetBool(b)
+		return nil
+	},
+}
+
+func Load[T any]() (T, error) {
+	return load[T](raw)
+}
+
+func load[T any](raw string) (T, error) {
+	var flags, zero T
+	if err := fill(reflect.ValueOf(&flags).Elem(), raw); err != nil {
+		return zero, fmt.Errorf("buildflags: %w", err)
+	}
+	return flags, nil
+}
+
+func fill(dst reflect.Value, raw string) error {
+	if dst.Kind() != reflect.Struct {
+		return fmt.Errorf("%s is not a struct", dst.Type())
 	}
 	values, err := parse(raw)
 	if err != nil {
 		return err
 	}
 
-	var errs []error
-	known := map[string]bool{}
-	structValue := rv.Elem()
-	for i := range structValue.NumField() {
-		field, target := structValue.Type().Field(i), structValue.Field(i)
+	for i := range dst.NumField() {
+		field, target := dst.Type().Field(i), dst.Field(i)
 		key, tagged := field.Tag.Lookup("buildflag")
 		if !tagged {
 			continue
 		}
-		known[key] = true
-
-		if !target.CanSet() {
-			errs = append(errs, fmt.Errorf("buildflags: field %s must be exported", field.Name))
-			continue
+		if !field.IsExported() {
+			return fmt.Errorf("field %s must be exported", field.Name)
 		}
-		if kind := target.Kind(); kind != reflect.Bool && kind != reflect.String {
-			errs = append(errs, fmt.Errorf("buildflags: field %s has unsupported type %s, use bool or string", field.Name, target.Type()))
-			continue
+		set, supported := setters[target.Kind()]
+		if !supported {
+			return fmt.Errorf("field %s has unsupported type %s, use bool or string", field.Name, target.Type())
 		}
 
-		target.SetZero()
 		if def, ok := field.Tag.Lookup("default"); ok {
 			if err := set(target, def); err != nil {
-				errs = append(errs, fmt.Errorf("buildflags: default of %s: %w", field.Name, err))
+				return fmt.Errorf("default of %s: %w", field.Name, err)
 			}
 		}
 		if value, ok := values[key]; ok {
 			if err := set(target, value); err != nil {
-				errs = append(errs, fmt.Errorf("buildflags: value of %q: %w", key, err))
+				return fmt.Errorf("value of %q: %w", key, err)
 			}
+			delete(values, key)
 		}
 	}
 
-	for key := range values {
-		if !known[key] {
-			errs = append(errs, fmt.Errorf("buildflags: unknown flag %q", key))
-		}
+	if len(values) > 0 {
+		return fmt.Errorf("unknown flags: %s", strings.Join(slices.Sorted(maps.Keys(values)), ", "))
 	}
-	return errors.Join(errs...)
+	return nil
 }
 
 func parse(raw string) (map[string]string, error) {
 	values := map[string]string{}
-	if strings.TrimSpace(raw) == "" {
+	if raw == "" {
 		return values, nil
 	}
 	for entry := range strings.SplitSeq(raw, ",") {
 		key, value, ok := strings.Cut(entry, "=")
 		key = strings.TrimSpace(key)
 		if !ok || key == "" {
-			return nil, fmt.Errorf("buildflags: malformed entry %q, want key=value", entry)
+			return nil, fmt.Errorf("malformed entry %q, want key=value", entry)
 		}
 		if _, dup := values[key]; dup {
-			return nil, fmt.Errorf("buildflags: flag %q is set twice", key)
+			return nil, fmt.Errorf("flag %q is set twice", key)
 		}
 		values[key] = strings.TrimSpace(value)
 	}
 	return values, nil
-}
-
-func set(target reflect.Value, value string) error {
-	if target.Kind() == reflect.String {
-		target.SetString(value)
-		return nil
-	}
-	b, err := strconv.ParseBool(value)
-	if err != nil {
-		return fmt.Errorf("%q is not a boolean", value)
-	}
-	target.SetBool(b)
-	return nil
 }

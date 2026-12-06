@@ -342,16 +342,15 @@ type BuildFlags struct {
     Edition  string `buildflag:"edition" default:"community"`
 }
 
-var flags BuildFlags
-
-if err := buildflags.Load(&flags); err != nil {
+flags, err := buildflags.Load[BuildFlags]()
+if err != nil {
     log.Fatalf("invalid build flags: %v", err)
 }
 ```
 
 - `buildflag:"<key>"` names the flag, and `default:"<value>"` is used when the build does not set it. Supported field types are `bool` and `string`.
-- Each tagged field is reset, then set to its default, then to the value from the build. A value that cannot be parsed leaves the default in place and `Load` returns an error, so call it once at startup and fail on the error.
-- `Load` also returns an error for a flag in the build that no field claims, which catches typos in the Makefile.
+- Each tagged field is set to its default, then to the value from the build. `Load` stops at the first problem, such as a value that cannot be parsed, and returns an error with the zero value of the struct, so call it once at startup and fail on the error.
+- `Load` also returns an error for flags in the build that no field claims, which catches typos in the Makefile.
 
 The values come from a single linker variable, a comma-separated `key=value` list, so a service Makefile sets all of its flags with one `-X`:
 
