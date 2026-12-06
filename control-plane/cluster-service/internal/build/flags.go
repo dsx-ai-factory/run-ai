@@ -5,25 +5,13 @@
 
 package build
 
-import (
-	"fmt"
-
-	"github.com/dsx-ai-factory/run-ai/runai-common-packages/config/buildflags"
-)
+import "github.com/dsx-ai-factory/run-ai/runai-common-packages/config/buildflags"
 
 type flags struct {
 	UseMocks bool `buildflag:"use_mocks" default:"false"`
 }
 
-var loaded = mustLoad()
-
-func mustLoad() flags {
-	f, err := buildflags.Load[flags]()
-	if err != nil {
-		panic(fmt.Sprintf("invalid build flags: %v", err))
-	}
-	return f
-}
+var loaded = buildflags.MustLoad[flags]()
 
 func UseMocks() bool {
 	return loaded.UseMocks
