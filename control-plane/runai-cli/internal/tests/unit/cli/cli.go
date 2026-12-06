@@ -73,6 +73,8 @@ func RunCommandStringSplit(ctx context.Context, command []string, env map[string
 // executeCommand runs the root command with args, resetting flag state left over
 // from previous tests and applying env only for the duration of the call.
 func executeCommand(ctx context.Context, args []string, env map[string]string, stdout, stderr io.Writer) error {
+	// Restore os.Args so later tests that re-exec os.Args[0] still find the test binary.
+	defer func(saved []string) { os.Args = saved }(os.Args)
 	os.Args = append([]string{}, args...)
 	cmd := runaicli.RootCmd.Root()
 	cmd.SetArgs(args)
