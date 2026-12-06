@@ -117,6 +117,9 @@ export function useNodePoolSchedulingData(poolId: Ref<string>, options: INodePoo
   const exhaustedRanks = ref<ReadonlySet<string>>(new Set());
   let pendingAll: Promise<boolean> | undefined;
   let scopeVersion = 0;
+  let reloading = false;
+  // A failed pool load never reaches loadScheduling, so the kept offsets become usable again once loading ends.
+  const reloadPending = () => reloading && loading.value;
   function applySnapshotTotals(pool: Nodepool) {
     if (!totalsComplete.value) return;
     const totals = schedulingSnapshotTotals(baselineRows.value, pool.schedulingCapabilities?.adjustableWeights === true);
@@ -198,13 +201,14 @@ export function useNodePoolSchedulingData(poolId: Ref<string>, options: INodePoo
     return request;
   }
   function loadNext(rank?: string): Promise<boolean> {
+    if (reloadPending()) return Promise.resolve(true);
     if (rank && rank !== "all") return loadRankPage(rank);
     const offset = nextOffset.value;
     return offset == null ? Promise.resolve(true) : loadPage(offset);
   }
   function loadAll(): Promise<boolean> {
     if (pendingAll) return pendingAll;
-    if (nextOffset.value == null) return Promise.resolve(true);
+    if (reloadPending() || nextOffset.value == null) return Promise.resolve(true);
     const current = scopeVersion;
     loadingAll.value = true;
     pendingAll = (async () => {
@@ -232,9 +236,15 @@ export function useNodePoolSchedulingData(poolId: Ref<string>, options: INodePoo
     aggregates.value = {};
     rankCounts.value = {};
   }
+  function clearScopes() {
+    departmentScopes.value = {};
+    projectScopes.value = {};
+  }
+  // Reloading the same pool, e.g. after a save, keeps the shown rows, paging, scopes and policy until their
+  // replacements arrive: clearing them would read as missing permissions and recompute totals from a partial page.
   function resetScheduling(poolChanged: boolean) {
     scopeVersion++;
-    nextOffset.value = undefined;
+    reloading = true;
     pendingPage = undefined;
     pendingAll = undefined;
     pendingRanks.clear();
@@ -242,13 +252,13 @@ export function useNodePoolSchedulingData(poolId: Ref<string>, options: INodePoo
     exhaustedRanks.value = new Set();
     loadingAll.value = false;
     if (poolChanged) {
+      nextOffset.value = undefined;
       search.value = "";
       rank.value = undefined;
       clearRows();
+      quotaPolicy.value = undefined;
+      clearScopes();
     }
-    quotaPolicy.value = undefined;
-    departmentScopes.value = {};
-    projectScopes.value = {};
     policyError.value = "";
   }
   async function loadScheduling(pool: Nodepool) {
@@ -262,13 +272,17 @@ export function useNodePoolSchedulingData(poolId: Ref<string>, options: INodePoo
           quotaPolicy.value = settingStore.isLimitQuotaOverSubscriptionEnabled;
         }
       } catch (error) {
-        if (scopeVersion === current)
+        if (scopeVersion === current) {
+          quotaPolicy.value = undefined;
           policyError.value = extractErrorMessages(error, "Quota policy is unavailable.").join(" ");
+        }
       }
     };
     const departments = async () => {
       if (!permissions.value.view) {
         clearRows();
+        clearScopes();
+        nextOffset.value = undefined;
         return;
       }
       // Keep already visible pages mounted until their replacement is ready.
@@ -354,8 +368,12 @@ export function useNodePoolSchedulingData(poolId: Ref<string>, options: INodePoo
     } catch (error) {
       if (scopeVersion === current) {
         clearRows();
+        clearScopes();
+        nextOffset.value = undefined;
         loadError.value = extractErrorMessages(error, "Failed to load scheduling data.").join(" ");
       }
+    } finally {
+      if (scopeVersion === current) reloading = false;
     }
   }
   const {

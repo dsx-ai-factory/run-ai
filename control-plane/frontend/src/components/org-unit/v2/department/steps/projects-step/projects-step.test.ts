@@ -5,7 +5,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
-import { Quasar } from "quasar";
+import { Notify, Quasar } from "quasar";
 import { computed, defineComponent, h, ref } from "vue";
 import ProjectsStep from "./projects-step.vue";
 import { orgUnitService } from "@/services/control-plane/org-unit.service/org-unit.service";
@@ -103,7 +103,7 @@ const mountStep = async (props: Record<string, unknown> = {}) => {
   wrapper = mount(ProjectsStep, {
     props: { departmentId: DEPARTMENT_ID, nodePoolId: POOL.id, nodePoolName: POOL.name, ...props },
     global: {
-      plugins: [Quasar],
+      plugins: [[Quasar, { plugins: { Notify } }]],
       stubs: {
         NodePoolDepartmentTable: TableStub,
         NodePoolSchedulingSettings: true,
@@ -356,6 +356,9 @@ describe("ProjectsStep", () => {
     await flushPromises();
 
     expect(wrapper.get('[role="alert"]').text()).toBe(`Some projects weren't saved: ${message}`);
+    expect(Array.from(document.querySelectorAll(".q-notification__message"), (el) => el.textContent)).toContain(
+      `Some projects weren't saved: ${message}`,
+    );
     expect(step().isDirty).toBe(true);
   });
 

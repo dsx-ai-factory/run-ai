@@ -61,10 +61,21 @@ vi.mock("@/services/control-plane/rbac/roles.service/roles.service", () => ({
   rolesService: { list: vi.fn().mockResolvedValue([]) },
 }));
 
+const routeGuards = vi.hoisted(() => ({
+  leave: undefined as ((to: { name?: string; params: Record<string, string> }) => Promise<boolean>) | undefined,
+  replace: vi.fn(),
+}));
 vi.mock("vue-router", () => ({
   useRoute: () => ({ query: mockRouteQuery, params: {}, name: "department-new", meta: {} }),
-  useRouter: () => ({ push: vi.fn(), back: vi.fn(), replace: vi.fn() }),
+  useRouter: () => ({ push: vi.fn(), back: vi.fn(), replace: routeGuards.replace }),
+  onBeforeRouteLeave: (guard: typeof routeGuards.leave) => {
+    routeGuards.leave = guard;
+  },
+  onBeforeRouteUpdate: vi.fn(),
 }));
+
+const leaveRequest = vi.hoisted(() => vi.fn());
+vi.mock("@/services/infra/router.service/router.service", () => ({ requestToLeave: leaveRequest }));
 
 vi.mock("@/services/control-plane/org-unit.service/org-unit.service", () => ({
   orgUnitService: {
@@ -115,6 +126,41 @@ const GpuAllocationStepStub = defineComponent({
       },
     });
     return () => h("div", { class: "gpu-allocation-step-stub" });
+  },
+});
+
+const cpuStep = { dirty: false, savesInFooter: false, save: vi.fn(), discard: vi.fn(), showInvalid: vi.fn() };
+
+const CpuAllocationStepStub = defineComponent({
+  name: "CpuAllocationStep",
+  emits: ["saved"],
+  props: {
+    departmentId: String,
+    nodePoolId: String,
+    nodePoolName: String,
+    resources: Array,
+    nodePoolQuotaStatuses: Array,
+    subordinateResources: Array,
+    nodePoolTotals: Object,
+    readOnly: Boolean,
+    isOnlyNodePool: Boolean,
+  },
+  setup(_, { expose, emit }) {
+    expose({
+      save: async () => {
+        await cpuStep.save();
+        emit("saved");
+      },
+      discard: () => cpuStep.discard(),
+      showInvalid: () => cpuStep.showInvalid(),
+      get isDirty() {
+        return cpuStep.dirty;
+      },
+      get savesInFooter() {
+        return cpuStep.savesInFooter;
+      },
+    });
+    return () => h("div", { class: "cpu-allocation-step-stub" });
   },
 });
 
@@ -180,6 +226,7 @@ const mountForm = (
         OrgUnitAdministratorsFields: AdministratorsFieldsStub,
         GpuAllocationStep: GpuAllocationStepStub,
         ProjectsStep: ProjectsStepStub,
+        CpuAllocationStep: CpuAllocationStepStub,
         RunaiFormWrapper: RunaiFormWrapperStub,
         SchedulingRulesStep: true,
         AccessRulesStep: true,
@@ -214,6 +261,10 @@ describe("DepartmentEditFormV3", () => {
     gpuStep.dirty = false;
     gpuStep.savesInFooter = false;
     projectsStep.savesInFooter = false;
+    cpuStep.dirty = false;
+    cpuStep.savesInFooter = false;
+    cpuStep.save.mockReset().mockResolvedValue(undefined);
+    cpuStep.showInvalid.mockReset();
     administrators.validation = { valid: true };
     administrators.hasPending = true;
     administrators.save.mockReset().mockResolvedValue(undefined);
@@ -276,13 +327,30 @@ describe("DepartmentEditFormV3", () => {
   });
 
   it.each([
-    { stepName: EStepNames.GpuQuota, nodePools: twoPoolDepartment.defaultNodePools },
-    { stepName: EStepNames.CPUQuota, nodePools: [mockCpuEnabledNodePool.name] },
-  ])("lists the step's node pools with the first one selected in $stepName", async ({ stepName, nodePools }) => {
+    { stepName: EStepNames.GpuQuota, disabled: [] },
+    { stepName: EStepNames.CPUQuota, disabled: [mockCpuDisabledNodePool.name] },
+  ])("lists every node pool with the first one selected in $stepName", async ({ stepName, disabled }) => {
     const wrapper = await mountAtStep(stepName, { isNewDepartment: false });
 
     const panel = wrapper.findComponent(NodePoolsPriorityList);
-    expect(panel.props("nodePools")).toEqual(nodePools);
+    expect(panel.props("nodePools")).toEqual(twoPoolDepartment.defaultNodePools);
+    expect(panel.props("disabledNodePools")).toEqual(disabled);
+    expect(panel.props("modelValue")).toBe(mockCpuEnabledNodePool.name);
+  });
+
+  it("disables the node pools without CPU quota in the CPU step and selects the first one with it", async () => {
+    const wrapper = await mountAtStep(EStepNames.CPUQuota, {
+      isNewDepartment: false,
+      department: {
+        ...twoPoolDepartment,
+        defaultNodePools: [mockCpuDisabledNodePool.name, mockCpuEnabledNodePool.name],
+      },
+    });
+
+    const panel = wrapper.findComponent(NodePoolsPriorityList);
+    expect(panel.props("nodePools")).toEqual([mockCpuDisabledNodePool.name, mockCpuEnabledNodePool.name]);
+    expect(panel.props("disabledNodePools")).toEqual([mockCpuDisabledNodePool.name]);
+    expect(panel.props("disabledNodePoolTooltip")).toBe("To enable CPU quota go to the node pool's form");
     expect(panel.props("modelValue")).toBe(mockCpuEnabledNodePool.name);
   });
 
@@ -466,7 +534,7 @@ describe("DepartmentEditFormV3", () => {
         expect(wrapper.findComponent(ScopeNameStep).props("name")).toBe(mockDepartment.name);
       });
 
-      it("still asks before the last step's close saves the department", async () => {
+      it("asks about unsaved changes before the last step closes, and closes without saving the department", async () => {
         const DirtyAccessRulesStep = defineComponent({
           name: "AccessRulesStep",
           setup() {
@@ -489,6 +557,9 @@ describe("DepartmentEditFormV3", () => {
         await flushPromises();
 
         expect(isDialogOpen(wrapper)).toBe(true);
+        wrapper.findComponent(UnsavedChangesDialog).vm.$emit("discard");
+        await flushPromises();
+        expect(wrapper.emitted("on-cancel")).toHaveLength(1);
         expect(wrapper.emitted("on-save")).toBeUndefined();
       });
 
@@ -692,8 +763,61 @@ describe("DepartmentEditFormV3", () => {
     });
   });
 
+  describe("leaving the page", () => {
+    const mountExisting = async () => {
+      const wrapper = mountForm({ isNewDepartment: false, department: { ...twoPoolDepartment, id: "dep-9" } });
+      await flushPromises();
+      return wrapper;
+    };
+
+    it("asks before browser back or an in-app link leaves the form", async () => {
+      leaveRequest.mockResolvedValue(false);
+      await mountExisting();
+
+      await expect(routeGuards.leave?.({ name: "projects", params: {} })).resolves.toBe(false);
+      expect(leaveRequest).toHaveBeenCalledOnce();
+    });
+
+    it("doesn't ask when the page moves between this department's edit and review routes", async () => {
+      await mountExisting();
+
+      await expect(routeGuards.leave?.({ name: "department-view", params: { id: "dep-9" } })).resolves.toBe(true);
+      expect(leaveRequest).not.toHaveBeenCalled();
+    });
+
+    it("doesn't ask again once the user chose to leave", async () => {
+      const wrapper = await mountExisting();
+
+      wrapper.findComponent(RunaiFormWrapper).vm.$emit("leave-page");
+      await expect(routeGuards.leave?.({ name: "projects", params: {} })).resolves.toBe(true);
+      expect(leaveRequest).not.toHaveBeenCalled();
+    });
+
+    it("keeps the open step in the URL", async () => {
+      const wrapper = await mountAtStep(EStepNames.GpuQuota, { isNewDepartment: false });
+
+      await clickStep(wrapper, EStepNames.SchedulingRules);
+
+      expect(routeGuards.replace).toHaveBeenLastCalledWith({ query: { stepName: EStepNames.SchedulingRules } });
+    });
+  });
+
   describe("node pool reorder", () => {
     const reordered = [mockCpuDisabledNodePool.name, mockCpuEnabledNodePool.name];
+
+    it("switches pools without asking when only the order changed, and keeps the order", async () => {
+      const wrapper = await mountAtStep(EStepNames.GpuQuota, { isNewDepartment: false });
+      const list = wrapper.findComponent(NodePoolsPriorityList);
+      list.vm.$emit("update:node-pools", reordered);
+      await flushPromises();
+
+      list.vm.$emit("update:modelValue", mockCpuDisabledNodePool.name);
+      await flushPromises();
+
+      expect(wrapper.findComponent(UnsavedChangesDialog).props("modelValue")).toBe(false);
+      expect(list.props("modelValue")).toBe(mockCpuDisabledNodePool.name);
+      expect(list.props("nodePools")).toEqual(reordered);
+    });
 
     it("lists pools created after the department was saved after its saved order, without changing it", async () => {
       const wrapper = await mountAtStep(EStepNames.GpuQuota, {
@@ -930,7 +1054,7 @@ describe("DepartmentEditFormV3", () => {
       expect(wrapper.findComponent(RunaiFormWrapper).props("initDirty")).toBe(false);
     });
 
-    it("shows the order set in GPU allocation in the CPU allocation step, with only its pools", async () => {
+    it("shows the order set in GPU allocation in the CPU allocation step, with pools without CPU quota disabled", async () => {
       const h100Pool = { ...mockCpuEnabledNodePool, id: "pool-3", name: "h100-pool" };
       const wrapper = await mountAtStep(EStepNames.GpuQuota, {
         isNewDepartment: false,
@@ -952,10 +1076,13 @@ describe("DepartmentEditFormV3", () => {
       payload.onComplete?.();
       await flushPromises();
 
-      expect(wrapper.findComponent(NodePoolsPriorityList).props("nodePools")).toEqual([
+      const list = wrapper.findComponent(NodePoolsPriorityList);
+      expect(list.props("nodePools")).toEqual([
         h100Pool.name,
+        mockCpuDisabledNodePool.name,
         mockCpuEnabledNodePool.name,
       ]);
+      expect(list.props("disabledNodePools")).toEqual([mockCpuDisabledNodePool.name]);
     });
 
     it("moves to the next step from view mode without saving", async () => {
@@ -1122,7 +1249,9 @@ describe("DepartmentEditFormV3", () => {
     const [payload] = wrapper.emitted("on-save")?.[0] as [ISaveOrgUnitPayload<Department>];
 
     expect(payload.action).toBe(ESaveOrgUnitAction.Close);
-    expect(payload.onComplete).toBeUndefined();
+    payload.onComplete?.();
+    await flushPromises();
+    expect(wrapper.findComponent(SchedulingRulesStep).exists()).toBe(true);
   });
 
   it("renders today's access rules step and the footer in the last step", async () => {
@@ -1159,6 +1288,141 @@ describe("DepartmentEditFormV3", () => {
       const wrapper = await mountViewOnlyAt(EStepNames.AccessRules);
 
       expect(wrapper.find(".access-rules-probe").text()).toBe("false");
+    });
+  });
+
+  describe("CPU allocation step", () => {
+    const cpuStub = (wrapper: ReturnType<typeof mountForm>) => wrapper.findComponent(CpuAllocationStepStub);
+
+    it("shows the CPU quota of a node pool with CPU quota on, with what validates it", async () => {
+      const nodePoolTotals = { [mockCpuEnabledNodePool.name]: { cpuCores: 64, memoryBytes: 1024 } };
+      const wrapper = await mountAtStep(EStepNames.CPUQuota, { isNewDepartment: false, nodePoolTotals });
+
+      expect(wrapper.findComponent(NodePoolsPriorityList).props()).toMatchObject({
+        nodePools: twoPoolDepartment.defaultNodePools,
+        disabledNodePools: [mockCpuDisabledNodePool.name],
+        alwaysShow: true,
+      });
+      expect(cpuStub(wrapper).props()).toMatchObject({
+        departmentId: twoPoolDepartment.id,
+        nodePoolId: mockCpuEnabledNodePool.id,
+        nodePoolName: mockCpuEnabledNodePool.name,
+        resources: twoPoolDepartment.resources,
+        nodePoolTotals,
+      });
+    });
+
+    it("takes the saved CPU values into the form so a later department update keeps them", async () => {
+      const wrapper = await mountAtStep(EStepNames.CPUQuota, { isNewDepartment: false });
+      const saved = {
+        ...twoPoolDepartment,
+        resources: twoPoolDepartment.resources.map((resource) => ({
+          ...resource,
+          cpu: { deserved: 6000 },
+          memory: { deserved: 3, units: "GB" },
+        })),
+      } as Department;
+      vi.mocked(orgUnitService.getDepartment).mockResolvedValue(saved);
+
+      cpuStub(wrapper).vm.$emit("saved");
+      await flushPromises();
+
+      expect(orgUnitService.getDepartment).toHaveBeenCalledWith(twoPoolDepartment.id);
+      expect(cpuStub(wrapper).props("resources")).toEqual([
+        expect.objectContaining({ cpu: { deserved: 6000 }, memory: { deserved: 3, units: "GB" } }),
+      ]);
+    });
+
+    it("checks the CPU quota against the department's projects as they are when the step opens", async () => {
+      const projectsAggregatedResources = [
+        { nodePool: { id: mockCpuEnabledNodePool.id, name: "default" }, cpu: { deserved: 8000 } },
+      ];
+      const nodePoolQuotaStatuses = [{ nodePoolName: "default", allocatedNonPreemptible: { cpu: 2000 } }];
+      vi.mocked(orgUnitService.getDepartment).mockResolvedValue({
+        ...twoPoolDepartment,
+        projectsAggregatedResources,
+        status: { nodePoolQuotaStatuses },
+      } as unknown as Department);
+
+      const wrapper = await mountAtStep(EStepNames.CPUQuota, { isNewDepartment: false });
+
+      expect(orgUnitService.getDepartment).toHaveBeenCalledWith(twoPoolDepartment.id);
+      expect(cpuStub(wrapper).props()).toMatchObject({
+        subordinateResources: projectsAggregatedResources,
+        nodePoolQuotaStatuses,
+      });
+    });
+
+    it("doesn't report a saved CPU quota as unsaved when reloading the department fails", async () => {
+      const wrapper = await mountAtStep(EStepNames.CPUQuota, { isNewDepartment: false });
+      const notify = vi.spyOn(Notify, "create");
+      vi.mocked(orgUnitService.getDepartment).mockRejectedValueOnce(new Error("Unavailable"));
+
+      cpuStub(wrapper).vm.$emit("saved");
+      await flushPromises();
+
+      expect(notify).not.toHaveBeenCalled();
+      expect(cpuStub(wrapper).props("resources")).toEqual(twoPoolDepartment.resources);
+    });
+
+    it("asks before leaving the step with unsaved CPU values, and saves them first", async () => {
+      const wrapper = await mountAtStep(EStepNames.CPUQuota, { isNewDepartment: false });
+      cpuStep.dirty = true;
+
+      await clickStep(wrapper, EStepNames.GpuQuota);
+      expect(wrapper.findComponent(UnsavedChangesDialog).props("modelValue")).toBe(true);
+
+      wrapper.findComponent(UnsavedChangesDialog).vm.$emit("save");
+      await flushPromises();
+
+      expect(cpuStep.save).toHaveBeenCalledOnce();
+      expect(wrapper.findComponent({ name: "RunaiWizardLayout" }).props("activeStep")).toBe(EStepNames.GpuQuota);
+    });
+
+    it("has the step say why when Save changes is clicked with an invalid CPU value", async () => {
+      mockRouteQuery.stepName = EStepNames.CPUQuota;
+      const validate = vi
+        .spyOn((RunaiFormWrapper as unknown as { methods: { validate: () => Promise<boolean> } }).methods, "validate")
+        .mockResolvedValue(false);
+      const wrapper = mountForm({ isNewDepartment: false });
+      await flushPromises();
+      cpuStep.dirty = true;
+
+      wrapper.findComponent(OrgUnitFormFooter).vm.$emit("next");
+      await flushPromises();
+      wrapper.findComponent(UnsavedChangesDialog).vm.$emit("save");
+      await flushPromises();
+
+      expect(cpuStep.showInvalid).toHaveBeenCalledOnce();
+      expect(cpuStep.save).not.toHaveBeenCalled();
+      expect(wrapper.findComponent({ name: "RunaiWizardLayout" }).props("activeStep")).toBe(EStepNames.CPUQuota);
+      validate.mockRestore();
+    });
+
+    it.each(["submit-and-continue", "submit-and-close"])(
+      "saves the CPU values from the footer on %s when the step saves there",
+      async (event) => {
+        cpuStep.savesInFooter = true;
+        const wrapper = await mountAtStep(EStepNames.CPUQuota, { isNewDepartment: false });
+
+        expect(wrapper.findComponent(OrgUnitFormFooter).props("isFirstStep")).toBe(true);
+        wrapper.findComponent(OrgUnitFormFooter).vm.$emit(event);
+        await flushPromises();
+
+        expect(cpuStep.save).toHaveBeenCalledOnce();
+      },
+    );
+
+    it("stays on the step when saving the CPU values from the footer fails", async () => {
+      cpuStep.savesInFooter = true;
+      cpuStep.save.mockRejectedValue(new Error("Rejected"));
+      const wrapper = await mountAtStep(EStepNames.CPUQuota, { isNewDepartment: false });
+
+      wrapper.findComponent(OrgUnitFormFooter).vm.$emit("submit-and-continue");
+      await flushPromises();
+
+      expect(wrapper.findComponent({ name: "RunaiWizardLayout" }).props("activeStep")).toBe(EStepNames.CPUQuota);
+      expect(wrapper.emitted("on-cancel")).toBeUndefined();
     });
   });
 

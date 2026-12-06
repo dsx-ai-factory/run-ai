@@ -98,6 +98,20 @@ describe("new project creation", () => {
     expect(authMocks.loadUserOrgUnits).toHaveBeenCalledOnce();
     expect(wrapper.emitted("close")).toHaveLength(1);
   });
+  it("includes the server's reason when the project can't be created", async () => {
+    vi.mocked(orgUnitService.createProject).mockRejectedValue({
+      response: { data: { message: "namespace project-preview is already taken" } },
+    });
+    const name = await render();
+    await name.setValue("project-preview");
+    await new Promise((resolve) => setTimeout(resolve, 350));
+    await create();
+    expect(document.querySelector(".q-notification__message")?.textContent).toBe(
+      "Project project-preview couldn't be created. namespace project-preview is already taken",
+    );
+    expect(wrapper.emitted("created")).toBeUndefined();
+    expect(wrapper.emitted("close")).toBeUndefined();
+  });
   it("sends an existing namespace when one is entered", async () => {
     const name = await render();
     await name.setValue("project-preview");

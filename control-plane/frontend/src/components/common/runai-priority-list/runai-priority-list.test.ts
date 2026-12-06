@@ -163,6 +163,27 @@ describe("RunaiPriorityList", () => {
     expect(wrapper.find(`[id="${reasonId}"]`).text()).toBe("Reorder in the GPU allocation step");
   });
 
+  it("keeps a disabled item from being selected, explains why, and still lets it move", async () => {
+    const wrapper = mountList({ disabledItems: ["a100-pool"], disabledItemTooltip: "Enable it in the node pool" });
+
+    const disabled = wrapper.findAllComponents(QItem)[1];
+    const select = disabled.get(".item-select");
+    expect(select.attributes("aria-disabled")).toBe("true");
+    expect(select.classes()).toContain("item-select--disabled");
+    expect(wrapper.find(`[id="${select.attributes("aria-describedby")}"]`).text()).toBe("Enable it in the node pool");
+
+    await select.trigger("click");
+    expect(wrapper.emitted("update:model-value")).toBeUndefined();
+
+    await moveButton(wrapper, "up", "a100-pool").trigger("click");
+    expect(wrapper.emitted("update:items")?.[0]).toEqual([["a100-pool", "default", "h100-pool"]]);
+
+    const enabled = wrapper.findAllComponents(QItem)[2].get(".item-select");
+    expect(enabled.attributes("aria-disabled")).toBeUndefined();
+    await enabled.trigger("click");
+    expect(wrapper.emitted("update:model-value")?.[0]).toEqual(["h100-pool"]);
+  });
+
   it("keeps focus on the moved item and announces its new position", async () => {
     const wrapper = mount(RunaiPriorityList, {
       attachTo: document.body,

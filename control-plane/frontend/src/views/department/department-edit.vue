@@ -126,24 +126,28 @@ const loadNewDepartment = async (clusterIdParam: string): Promise<void> => {
   const emptyDepartment = orgUnitUtil.getEmptyDepartmentModel({
     clusterId: clusterIdParam,
     nodePoolsNamesAndIds: getNodePoolsNamesAndIds(),
-    isCpuEnabled: isCpuEnabled.value,
+    isCpuEnabled: ENABLE_ORG_UNIT_FORMS_V3 || isCpuEnabled.value,
   });
+  if (ENABLE_ORG_UNIT_FORMS_V3) {
+    // In V3 CPU quota is enabled per node pool, not by the tenant setting.
+    const cpuQuotaPoolIds = new Set(
+      nodePoolsMinimal.value.filter((np) => np.schedulingCapabilities?.cpuQuota).map((np) => np.id),
+    );
+    emptyDepartment.resources = emptyDepartment.resources?.map((resource) =>
+      cpuQuotaPoolIds.has(resource.nodePool?.id ?? "") ? resource : { ...resource, cpu: null, memory: null },
+    );
+  }
   department.value = emptyDepartment;
 };
 
-const loadExistingDepartment = async (): Promise<void> => {
-  const loadedDepartment: Department = await orgUnitService.getDepartment(departmentId.value);
-  department.value = deepCopy(loadedDepartment);
-  loadedDepartmentName.value = loadedDepartment.name;
-};
-
-const loadNodepoolsSchedulingCapabilities = async (clusterIdToFilter: string): Promise<void> => {
+// Every step past the first needs the node pools, so a failed load isn't swallowed.
+const fetchNodePools = async (clusterIdToFilter: string): Promise<NodepoolMinimal[]> => {
   try {
     const filterBy = [filterUtil.getEqualsFilterString(NodepoolSortFilterFields.ClusterId, clusterIdToFilter)];
-    nodePoolsMinimal.value = await clusterService.getNodepoolsMinimal(filterBy);
+    return await clusterService.getNodepoolsMinimal(filterBy);
   } catch (err) {
-    console.error("Failed to load node pools minimal:", err);
-    nodePoolsMinimal.value = [];
+    $q.notify(alertUtil.getError(ErrorAlert.failedLoadingMessage("node pools")));
+    throw err;
   }
 };
 
@@ -158,34 +162,20 @@ const getNodePoolNameFromGroups = (groups?: Array<{ key: string; value: string }
 
 /**
  * Loads node pool total resources for validation.
- * GPU totals are always loaded; CPU and memory are loaded only if CPU quota is enabled.
  */
-const loadNodePoolTotals = async (clusterIdToLoad: string): Promise<void> => {
-  if (!clusterIdToLoad) {
-    nodePoolTotals.value = {};
-    return;
-  }
+const fetchNodePoolTotals = async (clusterIdToLoad: string): Promise<INodePoolTotals> => {
+  if (!clusterIdToLoad) return {};
 
   try {
     const groupBy = [ENodeTelemetryGroupBy.Nodepool];
-    const isCpuEnabled = settingStore.isCPUResourcesQuotaEnabled;
-
-    // Always fetch GPU totals; conditionally fetch CPU/memory
-    const telemetryPromises: Promise<{ values?: TelemetryResponseValuesInner[] }>[] = [
+    // CPU quota is enabled per node pool, not by the tenant setting. Missing CPU telemetry mustn't drop the GPU totals.
+    const optional = (type: NodeTelemetryType) =>
+      clusterService.getNodeTelemetry(type, clusterIdToLoad, undefined, groupBy).catch(() => null);
+    const [gpuResponse, cpuResponse, memoryResponse] = await Promise.all([
       clusterService.getNodeTelemetry(NodeTelemetryType.TotalGpus, clusterIdToLoad, undefined, groupBy),
-    ];
-
-    if (isCpuEnabled) {
-      telemetryPromises.push(
-        clusterService.getNodeTelemetry(NodeTelemetryType.TotalCpuCores, clusterIdToLoad, undefined, groupBy),
-        clusterService.getNodeTelemetry(NodeTelemetryType.TotalCpuMemoryBytes, clusterIdToLoad, undefined, groupBy),
-      );
-    }
-
-    const responses = await Promise.all(telemetryPromises);
-    const gpuResponse = responses[0];
-    const cpuResponse = isCpuEnabled ? responses[1] : null;
-    const memoryResponse = isCpuEnabled ? responses[2] : null;
+      optional(NodeTelemetryType.TotalCpuCores),
+      optional(NodeTelemetryType.TotalCpuMemoryBytes),
+    ]);
 
     const totals: INodePoolTotals = {};
 
@@ -204,7 +194,6 @@ const loadNodePoolTotals = async (clusterIdToLoad: string): Promise<void> => {
       }
     });
 
-    // Process CPU cores (if enabled)
     cpuResponse?.values?.forEach((item: TelemetryResponseValuesInner) => {
       const nodePoolName = getNodePoolNameFromGroups(item.groups);
       if (nodePoolName) {
@@ -213,7 +202,6 @@ const loadNodePoolTotals = async (clusterIdToLoad: string): Promise<void> => {
       }
     });
 
-    // Process memory bytes (if enabled)
     memoryResponse?.values?.forEach((item: TelemetryResponseValuesInner) => {
       const nodePoolName = getNodePoolNameFromGroups(item.groups);
       if (nodePoolName) {
@@ -222,10 +210,10 @@ const loadNodePoolTotals = async (clusterIdToLoad: string): Promise<void> => {
       }
     });
 
-    nodePoolTotals.value = totals;
+    return totals;
   } catch (err) {
     console.warn("Failed to load node pool totals:", err);
-    nodePoolTotals.value = {};
+    return {};
   }
 };
 
@@ -246,52 +234,81 @@ const initializeDepartmentNodePools = (
   return initialized;
 };
 
+// A cluster or department switch can start a load before the previous one ends; only the latest one applies.
+let loadRequest = 0;
+const loadClusterData = async (clusterIdToLoad: string, isCurrent: () => boolean): Promise<boolean> => {
+  const [pools, totals] = clusterIdToLoad
+    ? await Promise.all([fetchNodePools(clusterIdToLoad), fetchNodePoolTotals(clusterIdToLoad)])
+    : [[], {}];
+  if (!isCurrent()) return false;
+  nodePoolsMinimal.value = pools;
+  nodePoolTotals.value = totals;
+  return true;
+};
+
 const loadDepartment = async (clusterIdParam: string): Promise<void> => {
+  const request = ++loadRequest;
+  const isCurrent = () => request === loadRequest;
   if (isNewDepartment.value) {
-    // Load node pools FIRST so they can be used to initialize resources
-    if (clusterIdParam) {
-      await Promise.all([loadNodepoolsSchedulingCapabilities(clusterIdParam), loadNodePoolTotals(clusterIdParam)]);
-    }
+    if (!(await loadClusterData(clusterIdParam, isCurrent))) return;
     await loadNewDepartment(clusterIdParam);
-    // Initialize defaultNodePools with all node pools
     if (department.value) {
       department.value = initializeDepartmentNodePools(department.value);
     }
   } else if (departmentId.value) {
-    await loadExistingDepartment();
-    // For existing departments, use the department's clusterId
-    if (department.value?.clusterId) {
-      await Promise.all([
-        loadNodepoolsSchedulingCapabilities(department.value.clusterId),
-        loadNodePoolTotals(department.value.clusterId),
-      ]);
-      // Initialize defaultNodePools with all node pools after they are loaded
-      department.value = initializeDepartmentNodePools(department.value);
-    }
+    const loadedDepartment = await orgUnitService.getDepartment(departmentId.value);
+    if (!isCurrent()) return;
+    if (!(await loadClusterData(loadedDepartment.clusterId, isCurrent))) return;
+    department.value = initializeDepartmentNodePools(deepCopy(loadedDepartment));
+    loadedDepartmentName.value = loadedDepartment.name;
   }
 };
 
 const updateScope = async (scope: { clusterId: string }): Promise<void> => {
   clusterId.value = scope.clusterId;
-  // Load node pools FIRST so they can be used to initialize resources
-  if (scope.clusterId) {
-    await Promise.all([loadNodepoolsSchedulingCapabilities(scope.clusterId), loadNodePoolTotals(scope.clusterId)]);
+  const request = ++loadRequest;
+  try {
+    if (!(await loadClusterData(scope.clusterId, () => request === loadRequest))) return;
+  } catch {
+    nodePoolsMinimal.value = [];
+    nodePoolTotals.value = {};
   }
   await loadNewDepartment(scope.clusterId);
-  // Initialize defaultNodePools with all node pools
   if (department.value) {
     department.value = initializeDepartmentNodePools(department.value);
   }
 };
 
+const leavePage = (): void => {
+  // A deep link opened in a new tab has no history to go back to.
+  if (window.history.state?.back) {
+    router.back();
+    return;
+  }
+  router.push({ name: route.meta.backPageName?.toString() || DEPARTMENT_ROUTE_NAMES.DEPARTMENT_INDEX });
+};
+
 const onCancel = async (): Promise<void> => {
   const allowToLeave: boolean = await requestToLeave();
   if (allowToLeave) {
-    router.back();
+    leavePage();
   }
 };
 
 // ==================== Save Logic Helpers ====================
+
+// The server rejects a weight other than the quota in a pool whose weights aren't adjustable, and a new
+// department starts every pool with the default weight.
+const resetWeightsWhereNotAdjustable = (resources: Resources[]): Resources[] => {
+  const fixedWeightPoolIds = new Set(
+    nodePoolsMinimal.value.filter((np) => np.schedulingCapabilities?.adjustableWeights !== true).map((np) => np.id),
+  );
+  return resources.map((resource) =>
+    fixedWeightPoolIds.has(resource.nodePool?.id ?? "")
+      ? orgUnitUtil.updateOverQuotaWeightToDeserved([resource])[0]
+      : resource,
+  );
+};
 
 /**
  * Prepares department data for API submission by applying transformations
@@ -307,8 +324,9 @@ const prepareDepartmentForSave = (
     prepared.resources = orgUnitUtil.alignCpuAndMemoryLimitsByGpu(prepared.resources as Resources[]);
     // Ensure limits are not less than deserved to prevent API validation errors
     prepared.resources = orgUnitUtil.ensureLimitsNotBelowDeserved(prepared.resources as Resources[]);
-    if (!settingStore.isOverQuotaPriorityEnabled) {
-      // Reset over-quota weights to deserved if priority feature is disabled
+    if (ENABLE_ORG_UNIT_FORMS_V3) {
+      prepared.resources = resetWeightsWhereNotAdjustable(prepared.resources as Resources[]);
+    } else if (!settingStore.isOverQuotaPriorityEnabled) {
       prepared.resources = orgUnitUtil.updateOverQuotaWeightToDeserved(prepared.resources as Resources[]);
     }
   }
@@ -334,7 +352,8 @@ const saveDepartment = async (departmentData: Department | DepartmentCreationReq
  * Handles post-save actions (notification, state update, navigation)
  */
 const handleSaveSuccess = (savedDepartment: Department, action: ESaveOrgUnitAction): void => {
-  const actionVerb = isNewDepartment.value ? "created" : "saved";
+  const wasNew = isNewDepartment.value;
+  const actionVerb = wasNew ? "created" : "saved";
   $q.notify(alertUtil.getSuccess(`Department ${savedDepartment.name} ${actionVerb}`));
 
   // The API response from update/create does not include projectsAggregatedResources, this cause subordinate quota validation fails,
@@ -347,11 +366,22 @@ const handleSaveSuccess = (savedDepartment: Department, action: ESaveOrgUnitActi
   }
 
   department.value = updatedDepartment;
+  loadedDepartmentName.value = savedDepartment.name;
 
-  if (action === ESaveOrgUnitAction.Close || isNewDepartment.value) {
+  if (wasNew && action !== ESaveOrgUnitAction.Close && ENABLE_ORG_UNIT_FORMS_V3) {
+    // Without this a refresh reopens an empty create form, and creating again makes a duplicate.
+    router.replace({
+      name: DEPARTMENT_ROUTE_NAMES.DEPARTMENT_EDIT,
+      params: { id: savedDepartment.id },
+      query: route.query,
+    });
+    return;
+  }
+
+  if (action === ESaveOrgUnitAction.Close) {
     const routeQuery = route.meta.backPageName;
     const routeName = routeQuery ? routeQuery.toString() : DEPARTMENT_ROUTE_NAMES.DEPARTMENT_INDEX;
-    const shouldApplyClusterFilter = isNewDepartment.value && routeName === DEPARTMENT_ROUTE_NAMES.DEPARTMENT_INDEX;
+    const shouldApplyClusterFilter = wasNew && routeName === DEPARTMENT_ROUTE_NAMES.DEPARTMENT_INDEX;
 
     if (shouldApplyClusterFilter) {
       clusterStore.setSelectedClusterById(savedDepartment.clusterId);
@@ -448,8 +478,14 @@ const clearFormState = async (): Promise<void> => {
   nodePoolTotals.value = {};
   await nextTick(); // Ensure form unmounts before reloading
   initClusterId();
-  await loadDepartment(clusterId.value);
-  initialLoading.value = false;
+  try {
+    await loadDepartment(clusterId.value);
+  } catch (err) {
+    console.error(err);
+    appStore.setFallback(true);
+  } finally {
+    initialLoading.value = false;
+  }
 };
 
 // The router reuses this view across departments and between edit and view, so onMounted runs only once.
@@ -463,9 +499,15 @@ watch(
     nodePoolTotals.value = {};
     await nextTick();
     initClusterId();
-    await loadDepartment(clusterId.value);
-    await redirectToViewIfNotEditable();
-    initialLoading.value = false;
+    try {
+      await loadDepartment(clusterId.value);
+      await redirectToViewIfNotEditable();
+    } catch (err) {
+      console.error(err);
+      appStore.setFallback(true);
+    } finally {
+      initialLoading.value = false;
+    }
   },
 );
 

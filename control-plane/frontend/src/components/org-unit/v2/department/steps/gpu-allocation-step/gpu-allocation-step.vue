@@ -78,7 +78,7 @@
         color="primary"
         label="Save"
         :loading="saving"
-        :disable="!isDirty || !!validationError || loading"
+        :disable="!(isDirty || isOrderDirty) || !!validationError || loading"
         @click="saveFromCard"
       />
     </div>
@@ -121,9 +121,18 @@ export interface Props {
   minimalNodePool?: NodepoolMinimal;
   // Rows the previous pool's table showed; pools list the same departments, so the placeholder keeps the height.
   loadingRows?: number;
+  // The pool order is edited in the form's node pool list, but this card's Save saves it too.
+  isOrderDirty?: boolean;
+  saveOrder?: () => Promise<void>;
 }
 
-const props = withDefaults(defineProps<Props>(), { readOnly: false, isOnlyNodePool: false, loadingRows: 5 });
+const props = withDefaults(defineProps<Props>(), {
+  readOnly: false,
+  isOnlyNodePool: false,
+  loadingRows: 5,
+  isOrderDirty: false,
+  saveOrder: undefined,
+});
 
 const emit = defineEmits<{
   "update:department-values": [nodePoolName: string, values: IDepartmentPoolValues | undefined];
@@ -281,7 +290,12 @@ async function validateProjectQuotas(edits: SchedulingDraft): Promise<void> {
 }
 
 async function saveFromCard(): Promise<void> {
-  await save().catch(() => undefined);
+  try {
+    if (isDirty.value) await save();
+    if (props.isOrderDirty) await props.saveOrder?.();
+  } catch {
+    // The step or the form already says why the save failed.
+  }
 }
 
 defineExpose({ save, discard, isDirty, savesInFooter });

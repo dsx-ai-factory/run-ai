@@ -152,9 +152,57 @@ it("explains how weight within rank allocates unused GPUs when automatic weights
     const weightHeader = wrapper.get("th.column-weight");
     expect(weightHeader.text()).toContain("proportional share of the over-quota resources within its rank");
     expect(weightHeader.text()).toContain("Unused capacity flows down to the next rank");
+    expect(weightHeader.text()).toContain(
+      "A department with 0 guaranteed GPUs gets the minimum weight (<0.1%) and receives resources only when higher ranks or other departments in its rank leave capacity unused.",
+    );
   } finally {
     wrapper.unmount();
   }
+});
+
+describe("header tooltips", () => {
+  const mountHeaders = (mode: ESchedulingMode, entity = EOrgUnitSchedulingEntity.Department) =>
+    mount(Table, {
+      props: {
+        rows,
+        draft: { ...draft, mode },
+        aggregates: {},
+        ranks: ["MediumLow"],
+        readonly: false,
+        loading: false,
+        entity,
+      },
+      global: {
+        plugins: [Quasar, createTestingPinia({ createSpy: vi.fn })],
+        directives: { "click-outside": {}, permission: {} },
+        stubs: { QTooltip: { template: "<div><slot /></div>" } },
+      },
+    });
+
+  it("explains the minimum weight in proportional mode", () => {
+    const wrapper = mountHeaders(ESchedulingMode.Proportional, EOrgUnitSchedulingEntity.Project);
+    try {
+      expect(wrapper.get("th.column-weight").text()).toContain(
+        "A project with 0 guaranteed GPUs gets the minimum weight (<0.1%) and receives resources only when others leave them unused.",
+      );
+    } finally {
+      wrapper.unmount();
+    }
+  });
+
+  it.each([
+    { entity: EOrgUnitSchedulingEntity.Project, says: true },
+    { entity: EOrgUnitSchedulingEntity.Department, says: false },
+  ])("says the $entity simulation assumes other departments are idle: $says", ({ entity, says }) => {
+    const wrapper = mountHeaders(ESchedulingMode.Ranked, entity);
+    try {
+      const text = wrapper.get("th.column-result").text();
+      expect(text).toContain("Turn on Simulate workload demand");
+      expect(text.includes("The simulation assumes no other department is using GPUs.")).toBe(says);
+    } finally {
+      wrapper.unmount();
+    }
+  });
 });
 
 describe("simulation capacity", () => {
@@ -822,13 +870,17 @@ describe("scheduling department table", () => {
       const entries = wrapper.findAll(".result-tooltip-description").map((entry) => entry.text());
       expect(entries).toEqual([
         "Guaranteed GPU allocation 0.6",
-        "Weight within rank 12.345%",
+        "Weight within rank 12.35%",
         "Max GPU allocation 3.7",
         "Expected guaranteed GPU allocation 1",
         "Expected over-quota GPU allocation 0",
         "Unmet GPU demand 2",
         "Simulated real-time GPU demand 3",
       ]);
+      const weightCell = wrapper
+        .findAllComponents({ name: "DepartmentResourceEditor" })
+        .find((editor) => editor.props("title") === "Weight within rank");
+      expect(weightCell?.props("displayValue")).toBe("12.35%");
       const allocationMarkers = () =>
         wrapper
           .findAll(".result-tooltip-entry")

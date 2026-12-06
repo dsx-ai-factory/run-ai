@@ -66,7 +66,7 @@ export function useQuotaValidation(options: UseQuotaValidationOptions) {
   };
 
   const isNegative = computed(() => {
-    return quotaValue.value !== null && quotaValue.value < -1;
+    return quotaValue.value !== null && quotaValue.value < 0 && quotaValue.value !== -1;
   });
 
   const isInvalidNumberGreaterOrEqualToZero = computed(() => {
@@ -126,6 +126,13 @@ export function useQuotaValidation(options: UseQuotaValidationOptions) {
     return isDepartmentLimited;
   });
 
+  // When both only warn, the node pool's total is the more actionable one, so it takes the message.
+  const isSubordinateUnlimitedShown = computed(
+    () =>
+      isSubordinateUnlimitedButDepartmentLimited.value &&
+      (isLimitQuotaOverSubscriptionEnabled.value || !isExceededQuota.value),
+  );
+
   const quotaState = computed(() => {
     if (isInvalidNumberGreaterOrEqualToZero.value) return EQuotaInputState.Error;
     if (isNegative.value) return EQuotaInputState.Error;
@@ -167,17 +174,19 @@ export function useQuotaValidation(options: UseQuotaValidationOptions) {
       return "Enter a value equal to or above 0";
     }
     if (isNegative.value) {
-      return `${displayLabel} cannot be less than -1`;
+      return quotaValue.value !== null && quotaValue.value < -1
+        ? `${displayLabel} cannot be less than -1`
+        : `${displayLabel} must be -1 (unlimited) or a number equal to or above 0`;
     }
-    if (isSubordinateUnlimitedButDepartmentLimited.value) {
+    if (isSubordinateUnlimitedShown.value) {
       return `The department's ${resourceName} quota is limited but subordinate projects have unlimited quota. To remain within the limit, enter -1 for unlimited.`;
     }
     if (isUnderAllocatedNonPreemptible.value) {
       // If the allocated value is 0 or less, don't suggest entering a specific number
       if (allocatedNonPreemptible.value > 0) {
-        return `The ${entityName}'s quota is less than the usage by non-preemptive workloads. To remain above the usage, enter a number above ${formatValueWithUnit(allocatedNonPreemptible.value, unit)}.`;
+        return `The ${entityName}'s quota is less than the usage by non-preemptible workloads. To remain above the usage, enter a number above ${formatValueWithUnit(allocatedNonPreemptible.value, unit)}.`;
       }
-      return `The ${entityName}'s quota is less than the usage by non-preemptive workloads.`;
+      return `The ${entityName}'s quota is less than the usage by non-preemptible workloads.`;
     }
     if (isUnderSubordinateQuota.value && subordinateQuota?.value) {
       // If the subordinate quota is 0 or less, don't suggest entering a specific number
@@ -222,7 +231,7 @@ export function useQuotaValidation(options: UseQuotaValidationOptions) {
     const limitLabel = entityType === EQuotaEntity.project ? "Department's quota" : "Node pool's total";
 
     if (hasUsage && hasLimit) {
-      return `Recommended: From ${formatValue(allocatedNonPreemptible.value)} to ${formatValue(parentLimit.value)}.<br> Non-preemptive workload usage: ${formatValueWithUnit(allocatedNonPreemptible.value, unit)}.<br> ${limitLabel}: ${formatValueWithUnit(parentLimit.value, unit)}`;
+      return `Recommended: From ${formatValue(allocatedNonPreemptible.value)} to ${formatValue(parentLimit.value)}.<br> Non-preemptible workload usage: ${formatValueWithUnit(allocatedNonPreemptible.value, unit)}.<br> ${limitLabel}: ${formatValueWithUnit(parentLimit.value, unit)}`;
     }
 
     if (hasLimit) {
@@ -230,7 +239,7 @@ export function useQuotaValidation(options: UseQuotaValidationOptions) {
     }
 
     if (hasUsage) {
-      return `Non-preemptive workload usage: ${formatValueWithUnit(allocatedNonPreemptible.value, unit)}`;
+      return `Non-preemptible workload usage: ${formatValueWithUnit(allocatedNonPreemptible.value, unit)}`;
     }
 
     return "";

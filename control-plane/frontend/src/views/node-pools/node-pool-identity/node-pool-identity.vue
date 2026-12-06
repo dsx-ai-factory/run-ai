@@ -69,6 +69,13 @@
         </runai-expansion-item>
       </runai-expansion-wrapper>
     </runai-form-wrapper>
+    <unsaved-changes-dialog
+      v-if="dialogOpen"
+      :model-value="true"
+      @update:model-value="cancelChanges"
+      @save="saveChanges"
+      @discard="discardChanges"
+    />
     <template #content-footer>
       <div class="identity-footer row justify-end">
         <runai-btn
@@ -109,7 +116,13 @@ import RunaiWizardLayout from "@/components/common/runai-wizard-layout/runai-wiz
 import { NodePoolWizardLoadState } from "@/components/node-pools/node-pool-wizard-load-state";
 import NodePoolWizardSummary from "@/components/node-pools/node-pool-wizard-summary/node-pool-wizard-summary.vue";
 import { useNodePoolWizardData } from "@/composables/node-pool/use-node-pool-wizard-data.composable";
-import { useNodePoolWizardNavigation } from "@/composables/node-pool/use-node-pool-wizard-navigation.composable";
+import {
+  completedNodePoolSteps,
+  markNodePoolStepComplete,
+  useNodePoolWizardNavigation,
+} from "@/composables/node-pool/use-node-pool-wizard-navigation.composable";
+import { useNodePoolStepGuard } from "@/composables/node-pool/use-node-pool-step-guard.composable";
+import { UnsavedChangesDialog } from "@/components/org-unit/v2/common/unsaved-changes-dialog";
 import { useNodePoolTopologySupport } from "@/composables/node-pool/use-node-pool-topology-support.composable";
 import { getNodePoolWizardSteps, NODE_POOL_IMMUTABLE_TOOLTIP } from "@/models/node-pool.model";
 import { clusterService } from "@/services/control-plane/cluster.service/cluster.service";
@@ -131,7 +144,7 @@ const clusterStore = useClusterStore();
 const clusterName = computed(
   () => pool.value?.clusterName || clusterStore.clusterList.find((c) => c.uuid === pool.value?.clusterId)?.name,
 );
-const steps = getNodePoolWizardSteps("identity");
+const steps = computed(() => getNodePoolWizardSteps(false, completedNodePoolSteps(pool.value?.id)));
 const sections = computed(() => [
   {
     title: "Cluster",
@@ -166,30 +179,55 @@ watch(
 const form = ref<InstanceType<typeof RunaiFormWrapper>>();
 const $q = useQuasar();
 
+const { dialogOpen, requestStep, saveChanges, discardChanges, cancelChanges } = useNodePoolStepGuard("identity", {
+  isDirty: () => !!form.value?.isDirty,
+  validate: async () => (await form.value?.validate()) ?? true,
+  save: persist,
+  discard: () => {
+    description.value = pool.value?.description ?? "";
+    form.value?.initFirstState();
+    form.value?.updateDirtyState();
+  },
+});
+
 function onStepClick({ name }: { name: string }) {
-  if (name === "scheduling" || name === "topology") void openStep(name);
+  if (saving.value || (name !== "scheduling" && name !== "topology")) return;
+  const target: "scheduling" | "topology" = name;
+  void requestStep(async () => {
+    leaveApproved.value = true;
+    await openStep(target);
+  });
 }
 
-async function save(destination: "close" | "continue") {
+async function persist(): Promise<boolean> {
   const current = pool.value;
-  if (!current || !canSave.value || saving.value) return;
+  if (!current || !canSave.value || saving.value) return false;
   saving.value = true;
   try {
-    if (!(await form.value?.validate()) || !canSave.value) return;
+    if (!(await form.value?.validate()) || !canSave.value) return false;
     if (description.value !== (current.description ?? "")) {
       const saved = await clusterService.patchNodepool(current.id, { description: description.value });
       useNodePoolStore().removeNodePoolsByClusterId(saved.clusterId);
       $q.notify(alertUtil.getSuccess(`Node pool ${saved.name} saved`));
     }
-    saving.value = false;
-    leaveApproved.value = true;
-    if (destination === "continue") await openStep("scheduling");
-    else await finish(current);
+    form.value?.initFirstState();
+    form.value?.updateDirtyState();
+    markNodePoolStepComplete(current.id, "identity");
+    return true;
   } catch {
     $q.notify(alertUtil.getError(`Node pool ${current.name} couldn't be saved`));
+    return false;
   } finally {
     saving.value = false;
   }
+}
+
+async function save(destination: "close" | "continue") {
+  const current = pool.value;
+  if (!current || !(await persist())) return;
+  leaveApproved.value = true;
+  if (destination === "continue") await openStep("scheduling");
+  else await finish(current);
 }
 </script>
 

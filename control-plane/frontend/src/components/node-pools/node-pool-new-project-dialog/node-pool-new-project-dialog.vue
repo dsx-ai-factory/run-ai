@@ -130,7 +130,9 @@ async function createProject() {
       const message = extractErrorMessages(error, "Could not complete project creation.").join(" ");
       saveError.value = `Project created, but role assignments are incomplete. Retry to finish. ${message}`;
     } else {
-      $q.notify(alertUtil.getError(`Project ${name.value.trim()} couldn't be created`));
+      const reason = extractErrorMessages(error, "").join(" ");
+      const message = `Project ${name.value.trim()} couldn't be created`;
+      $q.notify(alertUtil.getError(reason ? `${message}. ${reason}` : message));
     }
   } finally {
     saving.value = false;

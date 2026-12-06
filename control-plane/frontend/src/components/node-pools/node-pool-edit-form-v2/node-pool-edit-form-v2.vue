@@ -241,7 +241,7 @@ watch(
 const topologySupport = useNodePoolTopologySupport(() => (created.value ?? draft).clusterId);
 const clusterName = computed(() => clusterStore.clusterList.find((c) => c.uuid === draft.clusterId)?.name);
 const { steps, activeStep, handleStepClick, markStepComplete } = useWizardLayout(
-  getNodePoolWizardSteps("identity", true),
+  getNodePoolWizardSteps(true),
   "identity",
 );
 watch(created, (pool) => {

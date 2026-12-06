@@ -5,7 +5,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
-import { Quasar } from "quasar";
+import { Notify, Quasar } from "quasar";
 import { computed, defineComponent, h, ref } from "vue";
 import GpuAllocationStep from "./gpu-allocation-step.vue";
 import { orgUnitService } from "@/services/control-plane/org-unit.service/org-unit.service";
@@ -83,7 +83,10 @@ const setData = (overrides: Record<string, unknown> = {}) => {
 const mountStep = async (props: Record<string, unknown> = {}) => {
   wrapper = mount(GpuAllocationStep, {
     props: { departmentId: DEPARTMENT_ID, nodePoolId: POOL.id, nodePoolName: POOL.name, ...props },
-    global: { plugins: [Quasar], stubs: { NodePoolDepartmentTable: TableStub, NodePoolSchedulingSettings: true } },
+    global: {
+      plugins: [[Quasar, { plugins: { Notify } }]],
+      stubs: { NodePoolDepartmentTable: TableStub, NodePoolSchedulingSettings: true },
+    },
   });
   await flushPromises();
 };
@@ -192,6 +195,19 @@ describe("GpuAllocationStep", () => {
     expect(step().isDirty).toBe(false);
   });
 
+  it("saves a changed pool order from its Save, even with no table edits", async () => {
+    const saveOrder = vi.fn().mockResolvedValue(undefined);
+    await mountStep({ isOrderDirty: true, saveOrder });
+
+    const button = wrapper.get('[aid="save-gpu-allocation"]');
+    expect(button.attributes("disabled")).toBeUndefined();
+    await button.trigger("click");
+    await flushPromises();
+
+    expect(saveOrder).toHaveBeenCalledOnce();
+    expect(orgUnitService.batchPatchDepartmentNodePoolResources).not.toHaveBeenCalled();
+  });
+
   it("keeps only the failed rows unsaved and shows why", async () => {
     vi.mocked(orgUnitService.batchPatchDepartmentNodePoolResources).mockResolvedValue({
       totalFailed: 1,
@@ -206,6 +222,7 @@ describe("GpuAllocationStep", () => {
 
     expect(step().isDirty).toBe(true);
     expect(wrapper.get('[role="alert"]').text()).toContain("quota too low");
+    expect(document.querySelector(".q-notification__message")?.textContent).toContain("quota too low");
   });
 
   it("doesn't count the department twice when the list arrives after its own row", async () => {

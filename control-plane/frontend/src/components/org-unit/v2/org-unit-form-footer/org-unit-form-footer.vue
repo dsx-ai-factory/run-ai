@@ -4,7 +4,7 @@
 -->
 
 <template>
-  <q-card-section class="row justify-end q-gutter-x-sm q-px-none">
+  <q-card-section class="org-unit-form-footer row justify-end q-gutter-x-md q-px-none">
     <template v-if="readOnly && continueInReadOnly && !isLastStep">
       <q-btn flat aid="wizard-close-btn" color="primary" label="Close" @click="emit('close')" />
       <q-btn aid="wizard-primary-btn" color="primary" label="Continue" @click="emit('next')" />
@@ -88,7 +88,7 @@ const primaryLabel = computed(() => {
     return "Continue";
   }
 
-  return "close";
+  return "Close";
 });
 
 const handleSecondaryClick = () => {
@@ -110,4 +110,9 @@ const handlePrimaryClick = () => {
 };
 </script>
 
-<style scoped lang="scss"></style>
+<style scoped lang="scss">
+.org-unit-form-footer .q-btn {
+  min-height: 38px;
+  padding: 0 10px;
+}
+</style>
