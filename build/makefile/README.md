@@ -98,6 +98,7 @@ Override knobs:
 | `GOLANG_LINTER_CONFIG_PATH` | `../infra/lint/.golangci.yaml` | Lint config. |
 | `GO_ACC_IGNORE` | `""` | Comma-separated paths excluded from go-acc coverage. |
 | `GO_LDFLAGS` | `''` | Passed to `go build -ldflags`. |
+| `BUILD_FLAGS` | empty | Comma-separated `key=value` list for `runai-common-packages/config/buildflags`. When set, `build-go` appends the matching `-X` to `GO_LDFLAGS`. |
 | `INTEG_TESTS_PACKAGE` | `./integration-tests/tests/` | Package compiled by `build-integration-tests-generic`. |
 | `INTEG_TESTS_BIN` | `bin/integ-tests` | Output path of the integration-test binary (relative to the service dir). |
 | `INTEG_TESTS_TAGS` | `integration` | Build tags for the integration-test binary. |

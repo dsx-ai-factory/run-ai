@@ -41,7 +41,6 @@ import (
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/router"
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/cache/v2"
 	runai_config "github.com/dsx-ai-factory/run-ai/runai-common-packages/config"
-	"github.com/dsx-ai-factory/run-ai/runai-common-packages/config/buildflags"
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/logging"
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/metrics"
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/runaidb"
@@ -55,9 +54,7 @@ import (
 
 func init() {
 	logging.Init(nil)
-	if err := buildflags.Load(&buildFlags); err != nil {
-		logging.Fatalf("Invalid build flags: %v", err)
-	}
+	loadBuildFlags()
 	metrics.Init(nil)
 	tracing.Init(nil)
 	audit.Init(nil)
