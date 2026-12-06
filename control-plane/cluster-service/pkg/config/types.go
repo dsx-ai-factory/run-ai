@@ -7,6 +7,8 @@ package config
 
 import (
 	"time"
+
+	"github.com/dsx-ai-factory/run-ai/runai-common-packages/config/buildflags"
 )
 
 // ServiceConfig holds top-level service configuration
@@ -23,6 +25,12 @@ func (s *Service) SetDefaults() {
 	s.ClusterCleanerRunTiming = 1 * time.Hour
 	s.PubsubInitialized = false
 }
+
+type BuildFlags struct {
+	UseMocks bool `buildflag:"use_mocks" default:"false"`
+}
+
+var Build = buildflags.MustLoad[BuildFlags]()
 
 // Environment holds environment-specific configuration
 type Environment struct {
