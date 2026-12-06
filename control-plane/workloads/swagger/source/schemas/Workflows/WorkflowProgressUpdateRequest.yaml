@@ -4,6 +4,6 @@ required:
 properties:
   entries:
     type: array
-    description: The entries to add or update, by their IDs.
+    description: The entries to add or update, by their paths.
     items:
       $ref: './WorkflowProgressEntry.yaml'

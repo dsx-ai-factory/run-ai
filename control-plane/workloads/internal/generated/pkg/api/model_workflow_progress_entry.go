@@ -28,10 +28,10 @@ var dummyWorkflowProgressEntry = runaihttp.AssertPattern
 // WorkflowProgressEntry - A group of a workflow, an attempt of the group, or a task of the attempt, with its status.
 type WorkflowProgressEntry struct {
 
-	// The path of the names of the entry's group, attempt and task, such as train(1).worker, where an attempt's index starts at 0. A task that has no attempt yet has the path of its group and its own name, such as train.worker.
+	// The name of the entry's group, then the index of its attempt in parentheses, then the name of its task after a dot, such as train(1).worker, where an attempt's index starts at 0. A group's path is its name, and a task that has no attempt yet has no index in its path, such as train.worker.
 	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
-	//Id string `json:"id"`
-	Id string `json:"id" gorm:"not null;"`
+	//Path string `json:"path"`
+	Path string `json:"path" gorm:"not null;"`
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
 
 	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
@@ -45,13 +45,13 @@ type WorkflowProgressEntry struct {
 	Name string `json:"name" gorm:"not null;"`
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
 
-	// The ID of the group of an attempt, or of the attempt of a task. A task that has no attempt yet has its group as its parent.
+	// The path of the group of an attempt, or of the attempt of a task. A task that has no attempt yet has its group as its parent.
 	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
-	//ParentId *string `json:"parentId,omitempty"`
-	ParentId *string `json:"parentId,omitempty" gorm:""`
+	//ParentPath *string `json:"parentPath,omitempty"`
+	ParentPath *string `json:"parentPath,omitempty" gorm:""`
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
 
-	// The names of the groups that a group depends on.
+	// The paths of the groups that a group depends on, which are the groups' names.
 	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
 	//DependsOn *[]string `json:"dependsOn,omitempty"`
 	DependsOn *[]string `json:"dependsOn,omitempty" gorm:"serializer:json; type:jsonb;"`
@@ -115,7 +115,7 @@ type WorkflowProgressEntry struct {
 // AssertWorkflowProgressEntryRequired checks if the required fields are not zero-ed
 func AssertWorkflowProgressEntryRequired(obj WorkflowProgressEntry) error {
 	elements := map[string]interface{}{
-		"id":     obj.Id,
+		"path":   obj.Path,
 		"type":   obj.Type,
 		"name":   obj.Name,
 		"status": obj.Status,
@@ -132,8 +132,8 @@ func AssertWorkflowProgressEntryRequired(obj WorkflowProgressEntry) error {
 // AssertWorkflowProgressEntryConstraints checks if the values respects the defined constraints
 func AssertWorkflowProgressEntryConstraints(obj WorkflowProgressEntry) error {
 	//////////////////////// RUNAI START (18.2) //////////////////////////
-	if maxLengthErr := runaihttp.AssertMaxLength(obj.Id, "Id", 512); maxLengthErr != nil {
-		return &ParsingError{Param: "Id", Err: maxLengthErr}
+	if maxLengthErr := runaihttp.AssertMaxLength(obj.Path, "Path", 512); maxLengthErr != nil {
+		return &ParsingError{Param: "Path", Err: maxLengthErr}
 	}
 	//////////////////////// RUNAI END //////////////////////////
 	//////////////////////// RUNAI START (2.1) //////////////////////////
@@ -157,8 +157,8 @@ func AssertWorkflowProgressEntryConstraints(obj WorkflowProgressEntry) error {
 
 	//////////////////////// RUNAI END //////////////////////////
 	//////////////////////// RUNAI START (18.2) //////////////////////////
-	if maxLengthErr := runaihttp.AssertMaxLength(obj.ParentId, "ParentId", 512); maxLengthErr != nil {
-		return &ParsingError{Param: "ParentId", Err: maxLengthErr}
+	if maxLengthErr := runaihttp.AssertMaxLength(obj.ParentPath, "ParentPath", 512); maxLengthErr != nil {
+		return &ParsingError{Param: "ParentPath", Err: maxLengthErr}
 	}
 	//////////////////////// RUNAI END //////////////////////////
 	//////////////////////// RUNAI START (2.1) //////////////////////////

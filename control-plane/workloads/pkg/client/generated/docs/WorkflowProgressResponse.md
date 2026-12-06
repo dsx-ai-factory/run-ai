@@ -5,7 +5,7 @@
 Name | Type | Description | Notes
 ------------ | ------------- | ------------- | -------------
 **Next** | Pointer to **int32** | Offset for the next page of results. Present only when there are more entries beyond the current page (i.e., the number of returned entries equals the limit).  | [optional] 
-**Entries** | [**[]WorkflowProgressEntry**](WorkflowProgressEntry.md) | The groups, attempts and tasks of the workflow, ordered by their IDs. The groups that haven&#39;t started yet, and their tasks, come from the workflow&#39;s spec.  | 
+**Entries** | [**[]WorkflowProgressEntry**](WorkflowProgressEntry.md) | The groups, attempts and tasks of the workflow, ordered by their paths. The groups that haven&#39;t started yet, and their tasks, come from the workflow&#39;s spec.  | 
 
 ## Methods
 

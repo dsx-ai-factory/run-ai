@@ -11,7 +11,7 @@ properties:
   entries:
     type: array
     description: >
-      The groups, attempts and tasks of the workflow, ordered by their IDs. The groups that haven't started yet, and
+      The groups, attempts and tasks of the workflow, ordered by their paths. The groups that haven't started yet, and
       their tasks, come from the workflow's spec.
     items:
       $ref: './WorkflowProgressEntry.yaml'

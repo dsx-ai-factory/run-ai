@@ -39,7 +39,7 @@ get:
       $ref: "../../../../infra/openapi/docs/responses/503ServiceUnavailable.yaml"
 patch:
   summary: Update entries of a workflow's progress from the cluster.
-  description: Add or update the given entries of the workflow's progress by their IDs, and keep its other entries.
+  description: Add or update the given entries of the workflow's progress by their paths, and keep its other entries.
   operationId: update_workflow_progress
   x-service: workloads
   x-internal: true

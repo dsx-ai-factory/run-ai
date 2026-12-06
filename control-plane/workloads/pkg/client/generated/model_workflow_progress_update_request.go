@@ -24,7 +24,7 @@ var _ MappedNullable = &WorkflowProgressUpdateRequest{}
 
 // WorkflowProgressUpdateRequest struct for WorkflowProgressUpdateRequest
 type WorkflowProgressUpdateRequest struct {
-	// The entries to add or update, by their IDs.
+	// The entries to add or update, by their paths.
 	Entries []WorkflowProgressEntry `json:"entries"`
 }
 

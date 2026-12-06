@@ -4,7 +4,7 @@
 
 Name | Type | Description | Notes
 ------------ | ------------- | ------------- | -------------
-**Entries** | [**[]WorkflowProgressEntry**](WorkflowProgressEntry.md) | The entries to add or update, by their IDs. | 
+**Entries** | [**[]WorkflowProgressEntry**](WorkflowProgressEntry.md) | The entries to add or update, by their paths. | 
 
 ## Methods
 

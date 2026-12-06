@@ -5079,7 +5079,7 @@
       },
       "patch": {
         "summary": "Update entries of a workflow's progress from the cluster.",
-        "description": "Add or update the given entries of the workflow's progress by their IDs, and keep its other entries.",
+        "description": "Add or update the given entries of the workflow's progress by their paths, and keep its other entries.",
         "operationId": "update_workflow_progress",
         "x-service": "workloads",
         "x-internal": true,
@@ -5137,7 +5137,7 @@
     "/api/v1/workloads/workflow-progress/sync": {
       "post": {
         "summary": "Sync the progress of workflows from the cluster.",
-        "description": "Replace the progress of each given workflow: add or update its sent entries by their IDs, and delete its entries that weren't sent.\n",
+        "description": "Replace the progress of each given workflow: add or update its sent entries by their paths, and delete its entries that weren't sent.\n",
         "operationId": "sync_workflow_progress",
         "x-service": "workloads",
         "x-internal": true,
@@ -20084,6 +20084,12 @@
           }
         ]
       },
+      "WorkflowProgressEntryPath": {
+        "type": "string",
+        "description": "The name of the entry's group, then the index of its attempt in parentheses, then the name of its task after a dot, such as train(1).worker, where an attempt's index starts at 0. A group's path is its name, and a task that has no attempt yet has no index in its path, such as train.worker.\n",
+        "example": "train(1).worker",
+        "maxLength": 512
+      },
       "WorkflowProgressEntryType": {
         "type": "string",
         "description": "Whether the entry is a group, an attempt of a group, or a task of an attempt.",
@@ -20093,104 +20099,140 @@
           "task"
         ]
       },
+      "WorkflowProgressEntryName": {
+        "type": "string",
+        "description": "The name of the group or the task. An attempt has the name of its group.",
+        "example": "worker",
+        "maxLength": 63
+      },
+      "WorkflowProgressEntryParentPath": {
+        "type": "string",
+        "nullable": true,
+        "description": "The path of the group of an attempt, or of the attempt of a task. A task that has no attempt yet has its group as its parent.\n",
+        "example": "train(1)",
+        "maxLength": 512
+      },
+      "WorkflowProgressEntryDependsOn": {
+        "type": "array",
+        "nullable": true,
+        "description": "The paths of the groups that a group depends on, which are the groups' names.",
+        "items": {
+          "$ref": "#/components/schemas/WorkflowProgressEntryPath"
+        },
+        "example": [
+          "prepare"
+        ]
+      },
+      "WorkflowProgressEntryAttempt": {
+        "type": "integer",
+        "format": "int32",
+        "nullable": true,
+        "minimum": 1,
+        "description": "The number of an attempt, starting at 1.",
+        "example": 2
+      },
+      "WorkflowProgressEntryStatus": {
+        "type": "string",
+        "description": "The status of the entry.",
+        "example": "Running",
+        "maxLength": 63
+      },
+      "WorkflowProgressEntryMessage": {
+        "type": "string",
+        "nullable": true,
+        "description": "The reason for the status, if any."
+      },
+      "WorkflowProgressEntryStartedAt": {
+        "type": "string",
+        "format": "date-time",
+        "nullable": true,
+        "description": "The time that the entry started.",
+        "example": "2026-11-18T12:54:13Z"
+      },
+      "WorkflowProgressEntryFinishedAt": {
+        "type": "string",
+        "format": "date-time",
+        "nullable": true,
+        "description": "The time that the entry ended.",
+        "example": "2026-11-18T12:54:40Z"
+      },
+      "WorkflowProgressEntryPodId": {
+        "type": "string",
+        "format": "uuid",
+        "nullable": true,
+        "description": "The ID of the pod of a task."
+      },
+      "WorkflowProgressEntryNodeName": {
+        "type": "string",
+        "nullable": true,
+        "description": "The name of the node that the pod of a task runs on.",
+        "maxLength": 253
+      },
+      "WorkflowProgressEntryExitCode": {
+        "type": "integer",
+        "format": "int32",
+        "nullable": true,
+        "description": "The exit code of a task's command.",
+        "example": 1
+      },
+      "WorkflowProgressEntryAction": {
+        "type": "string",
+        "nullable": true,
+        "description": "The action that a task's exit code asks for, such as COMPLETE, FAIL or RESCHEDULE.",
+        "example": "FAIL",
+        "maxLength": 63
+      },
       "WorkflowProgressEntry": {
         "type": "object",
         "description": "A group of a workflow, an attempt of the group, or a task of the attempt, with its status.",
         "required": [
-          "id",
+          "path",
           "type",
           "name",
           "status"
         ],
         "properties": {
-          "id": {
-            "type": "string",
-            "description": "The path of the names of the entry's group, attempt and task, such as train(1).worker, where an attempt's index starts at 0. A task that has no attempt yet has the path of its group and its own name, such as train.worker.\n",
-            "example": "train(1).worker",
-            "maxLength": 512
+          "path": {
+            "$ref": "#/components/schemas/WorkflowProgressEntryPath"
           },
           "type": {
             "$ref": "#/components/schemas/WorkflowProgressEntryType"
           },
           "name": {
-            "type": "string",
-            "description": "The name of the group or the task. An attempt has the name of its group.",
-            "example": "worker",
-            "maxLength": 63
+            "$ref": "#/components/schemas/WorkflowProgressEntryName"
           },
-          "parentId": {
-            "type": "string",
-            "nullable": true,
-            "description": "The ID of the group of an attempt, or of the attempt of a task. A task that has no attempt yet has its group as its parent.\n",
-            "example": "train(1)",
-            "maxLength": 512
+          "parentPath": {
+            "$ref": "#/components/schemas/WorkflowProgressEntryParentPath"
           },
           "dependsOn": {
-            "type": "array",
-            "nullable": true,
-            "description": "The names of the groups that a group depends on.",
-            "items": {
-              "type": "string"
-            }
+            "$ref": "#/components/schemas/WorkflowProgressEntryDependsOn"
           },
           "attempt": {
-            "type": "integer",
-            "format": "int32",
-            "nullable": true,
-            "minimum": 1,
-            "description": "The number of an attempt, starting at 1.",
-            "example": 2
+            "$ref": "#/components/schemas/WorkflowProgressEntryAttempt"
           },
           "status": {
-            "type": "string",
-            "description": "The status of the entry.",
-            "example": "Running",
-            "maxLength": 63
+            "$ref": "#/components/schemas/WorkflowProgressEntryStatus"
           },
           "message": {
-            "type": "string",
-            "nullable": true,
-            "description": "The reason for the status, if any."
+            "$ref": "#/components/schemas/WorkflowProgressEntryMessage"
           },
           "startedAt": {
-            "type": "string",
-            "format": "date-time",
-            "nullable": true,
-            "description": "The time that the entry started.",
-            "example": "2026-11-18T12:54:13Z"
+            "$ref": "#/components/schemas/WorkflowProgressEntryStartedAt"
           },
           "finishedAt": {
-            "type": "string",
-            "format": "date-time",
-            "nullable": true,
-            "description": "The time that the entry ended.",
-            "example": "2026-11-18T12:54:40Z"
+            "$ref": "#/components/schemas/WorkflowProgressEntryFinishedAt"
           },
           "podId": {
-            "type": "string",
-            "format": "uuid",
-            "nullable": true,
-            "description": "The ID of the pod of a task."
+            "$ref": "#/components/schemas/WorkflowProgressEntryPodId"
           },
           "nodeName": {
-            "type": "string",
-            "nullable": true,
-            "description": "The name of the node that the pod of a task runs on.",
-            "maxLength": 253
+            "$ref": "#/components/schemas/WorkflowProgressEntryNodeName"
           },
           "exitCode": {
-            "type": "integer",
-            "format": "int32",
-            "nullable": true,
-            "description": "The exit code of a task's command.",
-            "example": 1
+            "$ref": "#/components/schemas/WorkflowProgressEntryExitCode"
           },
           "action": {
-            "type": "string",
-            "nullable": true,
-            "description": "The action that a task's exit code asks for, such as COMPLETE, FAIL or RESCHEDULE.",
-            "example": "FAIL",
-            "maxLength": 63
+            "$ref": "#/components/schemas/WorkflowProgressEntryAction"
           }
         }
       },
@@ -20207,7 +20249,7 @@
           },
           "entries": {
             "type": "array",
-            "description": "The groups, attempts and tasks of the workflow, ordered by their IDs. The groups that haven't started yet, and their tasks, come from the workflow's spec.\n",
+            "description": "The groups, attempts and tasks of the workflow, ordered by their paths. The groups that haven't started yet, and their tasks, come from the workflow's spec.\n",
             "items": {
               "$ref": "#/components/schemas/WorkflowProgressEntry"
             }
@@ -20222,7 +20264,7 @@
         "properties": {
           "entries": {
             "type": "array",
-            "description": "The entries to add or update, by their IDs.",
+            "description": "The entries to add or update, by their paths.",
             "items": {
               "$ref": "#/components/schemas/WorkflowProgressEntry"
             }

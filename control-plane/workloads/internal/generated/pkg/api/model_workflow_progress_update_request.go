@@ -22,7 +22,7 @@ var dummyWorkflowProgressUpdateRequest = runaihttp.AssertPattern
 
 type WorkflowProgressUpdateRequest struct {
 
-	// The entries to add or update, by their IDs.
+	// The entries to add or update, by their paths.
 	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
 	//Entries []WorkflowProgressEntry `json:"entries"`
 	Entries []WorkflowProgressEntry `json:"entries" gorm:"serializer:json; type:jsonb;not null;"`

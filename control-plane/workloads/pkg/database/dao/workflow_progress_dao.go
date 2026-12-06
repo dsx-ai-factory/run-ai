@@ -38,8 +38,8 @@ func DbGetWorkflowProgressEntries(ctx context.Context, tenantID uint, workloadID
 
 // DbUpsertWorkflowProgressEntries adds or updates the given entries of a workflow by their IDs, and keeps its other
 // entries.
-func DbUpsertWorkflowProgressEntries(ctx context.Context, workloadID uuid.UUID, entries []models.WorkflowProgressEntry) *api.Error {
-	return dbUpsertWorkflowProgressEntries(ctx, runaidb.DB().WithContext(ctx), workloadID, entries)
+func DbUpsertWorkflowProgressEntries(ctx context.Context, tenantID uint, workloadID uuid.UUID, entries []models.WorkflowProgressEntry) *api.Error {
+	return dbUpsertWorkflowProgressEntries(ctx, runaidb.DB().WithContext(ctx), tenantID, workloadID, entries)
 }
 
 // DbSyncWorkflowsProgress replaces the progress of each given workflow in a single transaction, and returns the
@@ -76,7 +76,7 @@ func DbSyncWorkflowsProgress(ctx context.Context, tenantID uint, entriesByWorklo
 }
 
 func dbSyncWorkflowProgress(ctx context.Context, tx orm.DB, tenantID uint, workloadID uuid.UUID, entries []models.WorkflowProgressEntry) *api.Error {
-	if dbErr := dbUpsertWorkflowProgressEntries(ctx, tx, workloadID, entries); dbErr != nil {
+	if dbErr := dbUpsertWorkflowProgressEntries(ctx, tx, tenantID, workloadID, entries); dbErr != nil {
 		return dbErr
 	}
 
@@ -98,9 +98,23 @@ func dbSyncWorkflowProgress(ctx context.Context, tx orm.DB, tenantID uint, workl
 	return nil
 }
 
-func dbUpsertWorkflowProgressEntries(ctx context.Context, db orm.DB, workloadID uuid.UUID, entries []models.WorkflowProgressEntry) *api.Error {
+func dbUpsertWorkflowProgressEntries(ctx context.Context, db orm.DB, tenantID uint, workloadID uuid.UUID, entries []models.WorkflowProgressEntry) *api.Error {
 	if len(entries) == 0 {
 		return nil
+	}
+
+	// The foreign key accepts a workload of any tenant, and the upsert would then overwrite that tenant's entries.
+	var count int64
+	if err := db.Table(WorkloadsTableName).
+		Where("tenant_id = ?", tenantID).
+		Where("id = ?", workloadID).
+		Count(&count); err != nil {
+		logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("Failed to find workload %s: %v", workloadID, err)
+		dbErr := api.NewError(http.StatusInternalServerError, fmt.Sprintf("Failed to find workload %s", workloadID), nil)
+		return dbErr.WithDetails(err)
+	}
+	if count == 0 {
+		return api.NewError(http.StatusPreconditionFailed, fmt.Sprintf("Workload %s doesn't exist", workloadID), nil)
 	}
 
 	// An entry is always sent whole, so its stored fields are all replaced, including the ones that were cleared.

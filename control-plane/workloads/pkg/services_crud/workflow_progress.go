@@ -19,6 +19,7 @@ import (
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/database/models"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/services_utils"
 	"github.com/dsx-ai-factory/run-ai/runai-application-packages/convutils"
+	"github.com/dsx-ai-factory/run-ai/runai-application-packages/datastructs"
 	logging "github.com/dsx-ai-factory/run-ai/runai-common-packages/logging"
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/runaictx"
 	"github.com/google/uuid"
@@ -61,7 +62,7 @@ func getWorkflowProgress(ctx context.Context, workloadsDao *dao.WorkloadsDao, wo
 		entries = append(entries, notStartedWorkflowEntries(snapshot.Spec, entries)...)
 	}
 	slices.SortFunc(entries, func(a, b api.WorkflowProgressEntry) int {
-		return strings.Compare(a.Id, b.Id)
+		return strings.Compare(a.Path, b.Path)
 	})
 
 	// The entries of the spec aren't stored, so the page is cut after they're added.
@@ -87,7 +88,7 @@ func updateWorkflowProgress(ctx context.Context, workloadId string, request api.
 	if apiErr != nil {
 		return api.Response(int(apiErr.Code), apiErr), nil
 	}
-	if apiErr = dao.DbUpsertWorkflowProgressEntries(ctx, wid, entries); apiErr != nil {
+	if apiErr = dao.DbUpsertWorkflowProgressEntries(ctx, tenantId, wid, entries); apiErr != nil {
 		return api.Response(int(apiErr.Code), apiErr), nil
 	}
 	return api.Response(http.StatusNoContent, nil), nil
@@ -99,10 +100,16 @@ func syncWorkflowProgress(ctx context.Context, requests []api.WorkflowProgressSy
 		return api.Response(int(apiErr.Code), apiErr), nil
 	}
 
-	// An invalid workflow fails alone, so that it doesn't block the progress of the others in each retry of the sync.
+	// A malformed workload ID fails the whole sync, as a missing one does in the generated handler, so that the failed
+	// workloads are always IDs. A workflow with invalid entries fails alone, so that it doesn't block the progress of
+	// the others in each retry of the sync.
 	var failedWorkloads []string
 	entriesByWorkload := make(map[uuid.UUID][]models.WorkflowProgressEntry, len(requests))
 	for _, request := range requests {
+		if _, err := uuid.Parse(request.WorkloadId); err != nil {
+			apiErr = api.NewValidationError(fmt.Sprintf("Invalid workload id %q", request.WorkloadId))
+			return api.Response(int(apiErr.Code), apiErr), nil
+		}
 		wid, entries, validationErr := toWorkflowProgressEntryModels(tenantId, request.WorkloadId, request.Entries)
 		if validationErr != nil {
 			logging.WithCtx(runaictx.LoggerHook(ctx)).Warnf("Failed to sync the progress of workflow <%s>, error: %s",
@@ -143,17 +150,17 @@ func notStartedWorkflowEntries(spec *workloadsApi.WorkflowSpecSpec, entries []ap
 		return nil
 	}
 
-	reported := make(map[string]bool, len(entries))
+	reported := datastructs.NewSet[string]()
 	for _, entry := range entries {
 		if entry.Type == api.WORKFLOWPROGRESSENTRYTYPE_GROUP {
-			reported[entry.Name] = true
+			reported.Add(entry.Name)
 		}
 	}
 
 	var notStarted []api.WorkflowProgressEntry
 	for _, group := range spec.Groups {
 		groupName := convutils.Deref(group.Name.Get(), "")
-		if reported[groupName] {
+		if reported.Has(groupName) {
 			continue
 		}
 
@@ -166,7 +173,7 @@ func notStartedWorkflowEntries(spec *workloadsApi.WorkflowSpecSpec, entries []ap
 			dependsOn = &names
 		}
 		notStarted = append(notStarted, api.WorkflowProgressEntry{
-			Id:        groupName,
+			Path:      groupName,
 			Type:      api.WORKFLOWPROGRESSENTRYTYPE_GROUP,
 			Name:      groupName,
 			DependsOn: dependsOn,
@@ -177,11 +184,11 @@ func notStartedWorkflowEntries(spec *workloadsApi.WorkflowSpecSpec, entries []ap
 			// the single task of a group can omit its name, and takes the group's name
 			taskName := cmp.Or(convutils.Deref(task.Name.Get(), ""), groupName)
 			notStarted = append(notStarted, api.WorkflowProgressEntry{
-				Id:       groupName + "." + taskName,
-				Type:     api.WORKFLOWPROGRESSENTRYTYPE_TASK,
-				Name:     taskName,
-				ParentId: &groupName,
-				Status:   workflowProgressNotStarted,
+				Path:       groupName + "." + taskName,
+				Type:       api.WORKFLOWPROGRESSENTRYTYPE_TASK,
+				Name:       taskName,
+				ParentPath: &groupName,
+				Status:     workflowProgressNotStarted,
 			})
 		}
 	}
@@ -197,38 +204,38 @@ func toWorkflowProgressEntryModels(tenantId uint, workloadId string, entries []a
 		return uuid.Nil, nil, api.NewValidationError(fmt.Sprintf("Invalid workload id %q", workloadId))
 	}
 
-	ids := make(map[string]bool, len(entries))
+	paths := datastructs.NewSet[string]()
 	result := make([]models.WorkflowProgressEntry, 0, len(entries))
 	for _, entry := range entries {
 		// the generated handler of the sync, unlike the one of the update, doesn't check the entries' constraints
 		if err = api.AssertWorkflowProgressEntryConstraints(entry); err != nil {
 			return uuid.Nil, nil, api.NewValidationError(fmt.Sprintf("Invalid progress entry %q of workflow %s: %v",
-				entry.Id, workloadId, err))
+				entry.Path, workloadId, err))
 		}
 		// a single upsert can't update the same row twice
-		if ids[entry.Id] {
+		if paths.Has(entry.Path) {
 			return uuid.Nil, nil, api.NewValidationError(fmt.Sprintf("Duplicate progress entry %q of workflow %s",
-				entry.Id, workloadId))
+				entry.Path, workloadId))
 		}
-		ids[entry.Id] = true
+		paths.Add(entry.Path)
 
 		var podId *uuid.UUID
 		if entry.PodId != nil {
 			parsed, parseErr := uuid.Parse(*entry.PodId)
 			if parseErr != nil {
 				return uuid.Nil, nil, api.NewValidationError(fmt.Sprintf("Invalid pod id %q of progress entry %q of workflow %s",
-					*entry.PodId, entry.Id, workloadId))
+					*entry.PodId, entry.Path, workloadId))
 			}
 			podId = &parsed
 		}
 
 		result = append(result, models.WorkflowProgressEntry{
 			WorkloadID: wid,
-			Path:       entry.Id,
+			Path:       entry.Path,
 			TenantID:   tenantId,
 			EntryType:  string(entry.Type),
 			Name:       entry.Name,
-			ParentPath: entry.ParentId,
+			ParentPath: entry.ParentPath,
 			DependsOn:  entry.DependsOn,
 			Attempt:    entry.Attempt,
 			Status:     entry.Status,
@@ -251,10 +258,10 @@ func toWorkflowProgressEntry(entry models.WorkflowProgressEntry) api.WorkflowPro
 	}
 
 	return api.WorkflowProgressEntry{
-		Id:         entry.Path,
+		Path:       entry.Path,
 		Type:       api.WorkflowProgressEntryType(entry.EntryType),
 		Name:       entry.Name,
-		ParentId:   entry.ParentPath,
+		ParentPath: entry.ParentPath,
 		DependsOn:  entry.DependsOn,
 		Attempt:    entry.Attempt,
 		Status:     entry.Status,

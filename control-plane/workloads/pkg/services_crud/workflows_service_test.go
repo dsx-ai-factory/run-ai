@@ -540,30 +540,30 @@ var _ = Describe("workflows service validations", func() {
 		preparing := func() []api.WorkflowProgressEntry {
 			return []api.WorkflowProgressEntry{
 				{
-					Id:        "prepare",
+					Path:      "prepare",
 					Type:      api.WORKFLOWPROGRESSENTRYTYPE_GROUP,
 					Name:      "prepare",
 					Status:    "Running",
 					StartedAt: &startedAt,
 				},
 				{
-					Id:        "prepare(0)",
-					Type:      api.WORKFLOWPROGRESSENTRYTYPE_ATTEMPT,
-					Name:      "prepare",
-					ParentId:  convutils.Ref("prepare"),
-					Attempt:   convutils.Ref(int32(1)),
-					Status:    "Running",
-					StartedAt: &startedAt,
+					Path:       "prepare(0)",
+					Type:       api.WORKFLOWPROGRESSENTRYTYPE_ATTEMPT,
+					Name:       "prepare",
+					ParentPath: convutils.Ref("prepare"),
+					Attempt:    convutils.Ref(int32(1)),
+					Status:     "Running",
+					StartedAt:  &startedAt,
 				},
 				{
-					Id:        "prepare(0).prepare",
-					Type:      api.WORKFLOWPROGRESSENTRYTYPE_TASK,
-					Name:      "prepare",
-					ParentId:  convutils.Ref("prepare(0)"),
-					Status:    "Running",
-					StartedAt: &startedAt,
-					PodId:     convutils.Ref(podId),
-					NodeName:  convutils.Ref("node-1"),
+					Path:       "prepare(0).prepare",
+					Type:       api.WORKFLOWPROGRESSENTRYTYPE_TASK,
+					Name:       "prepare",
+					ParentPath: convutils.Ref("prepare(0)"),
+					Status:     "Running",
+					StartedAt:  &startedAt,
+					PodId:      convutils.Ref(podId),
+					NodeName:   convutils.Ref("node-1"),
 				},
 			}
 		}
@@ -581,10 +581,10 @@ var _ = Describe("workflows service validations", func() {
 			return response.Code
 		}
 
-		ids := func(entries []api.WorkflowProgressEntry) []string {
+		paths := func(entries []api.WorkflowProgressEntry) []string {
 			var result []string
 			for _, entry := range entries {
-				result = append(result, entry.Id)
+				result = append(result, entry.Path)
 			}
 			return result
 		}
@@ -593,14 +593,14 @@ var _ = Describe("workflows service validations", func() {
 			workloadId := submitWorkflow(progressRequest("wf-1"))
 
 			entries := getProgress(workloadId, 0, 50).Entries
-			Expect(ids(entries)).To(Equal([]string{"prepare", "prepare.prepare", "train", "train.leader", "train.worker"}))
+			Expect(paths(entries)).To(Equal([]string{"prepare", "prepare.prepare", "train", "train.leader", "train.worker"}))
 			Expect(entries).To(HaveEach(HaveField("Status", workflowProgressNotStarted)))
 			Expect(entries[1]).To(Equal(api.WorkflowProgressEntry{
-				Id:       "prepare.prepare",
-				Type:     api.WORKFLOWPROGRESSENTRYTYPE_TASK,
-				Name:     "prepare",
-				ParentId: convutils.Ref("prepare"),
-				Status:   workflowProgressNotStarted,
+				Path:       "prepare.prepare",
+				Type:       api.WORKFLOWPROGRESSENTRYTYPE_TASK,
+				Name:       "prepare",
+				ParentPath: convutils.Ref("prepare"),
+				Status:     workflowProgressNotStarted,
 			}))
 			Expect(entries[2].DependsOn).To(HaveValue(Equal([]string{"prepare"})))
 		})
@@ -610,11 +610,11 @@ var _ = Describe("workflows service validations", func() {
 			Expect(updateProgress(workloadId, preparing())).To(Equal(http.StatusNoContent))
 
 			entries := getProgress(workloadId, 0, 50).Entries
-			Expect(ids(entries)).To(Equal([]string{"prepare", "prepare(0)", "prepare(0).prepare", "train", "train.leader", "train.worker"}))
+			Expect(paths(entries)).To(Equal([]string{"prepare", "prepare(0)", "prepare(0).prepare", "train", "train.leader", "train.worker"}))
 			Expect(entries[1].Attempt).To(HaveValue(Equal(int32(1))))
 			task := entries[2]
 			Expect(task.Type).To(Equal(api.WORKFLOWPROGRESSENTRYTYPE_TASK))
-			Expect(task.ParentId).To(HaveValue(Equal("prepare(0)")))
+			Expect(task.ParentPath).To(HaveValue(Equal("prepare(0)")))
 			Expect(task.StartedAt).To(HaveValue(BeTemporally("==", startedAt)))
 			Expect(task.PodId).To(HaveValue(Equal(podId)))
 			Expect(task.NodeName).To(HaveValue(Equal("node-1")))
@@ -631,7 +631,7 @@ var _ = Describe("workflows service validations", func() {
 			Expect(updateProgress(workloadId, []api.WorkflowProgressEntry{completed})).To(Equal(http.StatusNoContent))
 
 			entries := getProgress(workloadId, 0, 50).Entries
-			Expect(ids(entries)).To(Equal([]string{"prepare", "prepare(0)", "prepare(0).prepare", "train", "train.leader", "train.worker"}))
+			Expect(paths(entries)).To(Equal([]string{"prepare", "prepare(0)", "prepare(0).prepare", "train", "train.leader", "train.worker"}))
 			Expect(entries[0].Status).To(Equal("Running"))
 			Expect(entries[2].Status).To(Equal("Completed"))
 			Expect(entries[2].ExitCode).To(HaveValue(Equal(int32(0))))
@@ -642,18 +642,18 @@ var _ = Describe("workflows service validations", func() {
 			workloadId := insertV2Workload(randoms.TenantId, randoms.ClusterId, randoms.ProjectIdStr, false)
 			Expect(updateProgress(workloadId, preparing())).To(Equal(http.StatusNoContent))
 
-			Expect(ids(getProgress(workloadId, 0, 50).Entries)).To(Equal([]string{"prepare", "prepare(0)", "prepare(0).prepare"}))
+			Expect(paths(getProgress(workloadId, 0, 50).Entries)).To(Equal([]string{"prepare", "prepare(0)", "prepare(0).prepare"}))
 		})
 
 		It("pages the entries", func() {
 			workloadId := submitWorkflow(progressRequest("wf-1"))
 
 			first := getProgress(workloadId, 0, 2)
-			Expect(ids(first.Entries)).To(Equal([]string{"prepare", "prepare.prepare"}))
+			Expect(paths(first.Entries)).To(Equal([]string{"prepare", "prepare.prepare"}))
 			Expect(first.Next).To(Equal(int32(2)))
 
 			last := getProgress(workloadId, 4, 2)
-			Expect(ids(last.Entries)).To(Equal([]string{"train.worker"}))
+			Expect(paths(last.Entries)).To(Equal([]string{"train.worker"}))
 			Expect(last.Next).To(BeZero())
 		})
 
@@ -677,6 +677,22 @@ var _ = Describe("workflows service validations", func() {
 			Expect(updateProgress(uuid.NewString(), preparing())).To(Equal(http.StatusPreconditionFailed))
 		})
 
+		It("doesn't update the progress of another tenant's workflow", func() {
+			otherTenantId := randoms.TenantId + 1
+			otherCtx := testing.SetContext(fmt.Sprint(otherTenantId), testing.TestUser, []string{})
+			workloadId := insertV2Workload(otherTenantId, randoms.ClusterId, randoms.ProjectIdStr, false)
+			response, _ := workflowsService.UpdateWorkflowProgress(otherCtx, workloadId, api.WorkflowProgressUpdateRequest{Entries: preparing()[:1]})
+			Expect(response.Code).To(Equal(http.StatusNoContent))
+
+			failed := preparing()[0]
+			failed.Status = "Failed"
+			Expect(updateProgress(workloadId, []api.WorkflowProgressEntry{failed})).To(Equal(http.StatusPreconditionFailed))
+
+			stored, apiErr := dao.DbGetWorkflowProgressEntries(otherCtx, otherTenantId, uuid.MustParse(workloadId))
+			Expect(apiErr).To(BeNil())
+			Expect(stored).To(ConsistOf(HaveField("Status", "Running")))
+		})
+
 		It("replaces the progress of each workflow in a sync", func() {
 			first := submitWorkflow(progressRequest("wf-1"))
 			Expect(updateProgress(first, preparing())).To(Equal(http.StatusNoContent))
@@ -689,8 +705,8 @@ var _ = Describe("workflows service validations", func() {
 			Expect(err).NotTo(HaveOccurred())
 			Expect(response.Code).To(Equal(http.StatusNoContent))
 
-			Expect(ids(getProgress(first, 0, 50).Entries)).To(Equal([]string{"prepare", "train", "train.leader", "train.worker"}))
-			Expect(ids(getProgress(second, 0, 50).Entries)).To(Equal([]string{"prepare", "prepare(0)", "prepare(0).prepare", "train", "train.leader", "train.worker"}))
+			Expect(paths(getProgress(first, 0, 50).Entries)).To(Equal([]string{"prepare", "train", "train.leader", "train.worker"}))
+			Expect(paths(getProgress(second, 0, 50).Entries)).To(Equal([]string{"prepare", "prepare(0)", "prepare(0).prepare", "train", "train.leader", "train.worker"}))
 		})
 
 		It("syncs the other workflows when one fails", func() {
@@ -699,18 +715,31 @@ var _ = Describe("workflows service validations", func() {
 			invalidId := uuid.NewString()
 			invalid := preparing()
 			invalid[1].Type = "step"
+			otherTenantWorkloadId := insertV2Workload(randoms.TenantId+1, randoms.ClusterId, randoms.ProjectIdStr, false)
 
 			response, _ := workflowsService.SyncWorkflowProgress(ctx, []api.WorkflowProgressSyncRequest{
 				{WorkloadId: unknownId, Entries: preparing()},
 				{WorkloadId: workloadId, Entries: preparing()},
 				{WorkloadId: invalidId, Entries: invalid},
+				{WorkloadId: otherTenantWorkloadId, Entries: preparing()},
 			})
 			Expect(response.Code).To(Equal(http.StatusMultiStatus))
 			body := response.Body.(api.WorkflowProgressSyncResponse)
 			Expect(body.SuccessfullySyncedWorkloads).To(ConsistOf(workloadId))
-			Expect(body.FailedWorkloads).To(ConsistOf(unknownId, invalidId))
+			Expect(body.FailedWorkloads).To(ConsistOf(unknownId, invalidId, otherTenantWorkloadId))
 
 			Expect(getProgress(workloadId, 0, 50).Entries).To(HaveLen(6))
+		})
+
+		It("rejects a sync with a malformed workload ID", func() {
+			workloadId := submitWorkflow(progressRequest("wf-1"))
+
+			response, _ := workflowsService.SyncWorkflowProgress(ctx, []api.WorkflowProgressSyncRequest{
+				{WorkloadId: workloadId, Entries: preparing()},
+				{WorkloadId: "not-a-uuid", Entries: preparing()},
+			})
+			Expect(response.Code).To(Equal(http.StatusBadRequest))
+			Expect(getProgress(workloadId, 0, 50).Entries).To(HaveEach(HaveField("Status", workflowProgressNotStarted)))
 		})
 	})
 })

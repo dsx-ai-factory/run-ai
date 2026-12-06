@@ -1,7 +1,7 @@
 post:
   summary: Sync the progress of workflows from the cluster.
   description: >
-    Replace the progress of each given workflow: add or update its sent entries by their IDs, and delete its entries
+    Replace the progress of each given workflow: add or update its sent entries by their paths, and delete its entries
     that weren't sent.
   operationId: sync_workflow_progress
   x-service: workloads

@@ -89,7 +89,7 @@ type WorkflowsAPI interface {
 	/*
 		SyncWorkflowProgress Sync the progress of workflows from the cluster.
 
-		Replace the progress of each given workflow: add or update its sent entries by their IDs, and delete its entries that weren't sent.
+		Replace the progress of each given workflow: add or update its sent entries by their paths, and delete its entries that weren't sent.
 
 
 		@param ctx context.Context - for authentication, logging, cancellation, deadlines, tracing, etc. Passed from http.Request or context.Background().
@@ -103,7 +103,7 @@ type WorkflowsAPI interface {
 	/*
 		UpdateWorkflowProgress Update entries of a workflow's progress from the cluster.
 
-		Add or update the given entries of the workflow's progress by their IDs, and keep its other entries.
+		Add or update the given entries of the workflow's progress by their paths, and keep its other entries.
 
 		@param ctx context.Context - for authentication, logging, cancellation, deadlines, tracing, etc. Passed from http.Request or context.Background().
 		@param workloadId The  Universally Unique Identifier (UUID) of the workload.
@@ -800,7 +800,7 @@ func (r ApiSyncWorkflowProgressRequest) Execute() (*http.Response, error) {
 /*
 SyncWorkflowProgress Sync the progress of workflows from the cluster.
 
-Replace the progress of each given workflow: add or update its sent entries by their IDs, and delete its entries that weren't sent.
+Replace the progress of each given workflow: add or update its sent entries by their paths, and delete its entries that weren't sent.
 
 	@param ctx context.Context - for authentication, logging, cancellation, deadlines, tracing, etc. Passed from http.Request or context.Background().
 	@return ApiSyncWorkflowProgressRequest
@@ -957,7 +957,7 @@ func (r ApiUpdateWorkflowProgressRequest) Execute() (*http.Response, error) {
 /*
 UpdateWorkflowProgress Update entries of a workflow's progress from the cluster.
 
-Add or update the given entries of the workflow's progress by their IDs, and keep its other entries.
+Add or update the given entries of the workflow's progress by their paths, and keep its other entries.
 
 	@param ctx context.Context - for authentication, logging, cancellation, deadlines, tracing, etc. Passed from http.Request or context.Background().
 	@param workloadId The  Universally Unique Identifier (UUID) of the workload.

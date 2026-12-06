@@ -26,7 +26,7 @@ var _ MappedNullable = &WorkflowProgressResponse{}
 type WorkflowProgressResponse struct {
 	// Offset for the next page of results. Present only when there are more entries beyond the current page (i.e., the number of returned entries equals the limit).
 	Next *int32 `json:"next,omitempty"`
-	// The groups, attempts and tasks of the workflow, ordered by their IDs. The groups that haven't started yet, and their tasks, come from the workflow's spec.
+	// The groups, attempts and tasks of the workflow, ordered by their paths. The groups that haven't started yet, and their tasks, come from the workflow's spec.
 	Entries []WorkflowProgressEntry `json:"entries"`
 }
 

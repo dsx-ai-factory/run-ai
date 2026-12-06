@@ -7792,7 +7792,7 @@ paths:
         resource-id: workloadId
     patch:
       description: "Add or update the given entries of the workflow's progress by\
-        \ their IDs, and keep its other entries."
+        \ their paths, and keep its other entries."
       operationId: update_workflow_progress
       parameters:
       - description: The  Universally Unique Identifier (UUID) of the workload.
@@ -7880,7 +7880,7 @@ paths:
   /api/v1/workloads/workflow-progress/sync:
     post:
       description: |
-        Replace the progress of each given workflow: add or update its sent entries by their IDs, and delete its entries that weren't sent.
+        Replace the progress of each given workflow: add or update its sent entries by their paths, and delete its entries that weren't sent.
       operationId: sync_workflow_progress
       requestBody:
         content:
@@ -72381,6 +72381,12 @@ components:
         actualPhase: Creating
         name: my-workload-name
         projectId: "1"
+    WorkflowProgressEntryPath:
+      description: |
+        The name of the entry's group, then the index of its attempt in parentheses, then the name of its task after a dot, such as train(1).worker, where an attempt's index starts at 0. A group's path is its name, and a task that has no attempt yet has no index in its path, such as train.worker.
+      example: train(1).worker
+      maxLength: 512
+      type: string
     WorkflowProgressEntryType:
       description: "Whether the entry is a group, an attempt of a group, or a task\
         \ of an attempt."
@@ -72389,30 +72395,102 @@ components:
       - attempt
       - task
       type: string
+    WorkflowProgressEntryName:
+      description: The name of the group or the task. An attempt has the name of its
+        group.
+      example: worker
+      maxLength: 63
+      type: string
+    WorkflowProgressEntryParentPath:
+      description: |
+        The path of the group of an attempt, or of the attempt of a task. A task that has no attempt yet has its group as its parent.
+      example: train(1)
+      maxLength: 512
+      nullable: true
+      type: string
+    WorkflowProgressEntryDependsOn:
+      description: "The paths of the groups that a group depends on, which are the\
+        \ groups' names."
+      example:
+      - prepare
+      items:
+        $ref: '#/components/schemas/WorkflowProgressEntryPath'
+      nullable: true
+      type: array
+    WorkflowProgressEntryAttempt:
+      description: "The number of an attempt, starting at 1."
+      example: 2
+      format: int32
+      minimum: 1
+      nullable: true
+      type: integer
+    WorkflowProgressEntryStatus:
+      description: The status of the entry.
+      example: Running
+      maxLength: 63
+      type: string
+    WorkflowProgressEntryMessage:
+      description: "The reason for the status, if any."
+      nullable: true
+      type: string
+    WorkflowProgressEntryStartedAt:
+      description: The time that the entry started.
+      example: 2026-11-18T12:54:13Z
+      format: date-time
+      nullable: true
+      type: string
+    WorkflowProgressEntryFinishedAt:
+      description: The time that the entry ended.
+      example: 2026-11-18T12:54:40Z
+      format: date-time
+      nullable: true
+      type: string
+    WorkflowProgressEntryPodId:
+      description: The ID of the pod of a task.
+      format: uuid
+      nullable: true
+      type: string
+    WorkflowProgressEntryNodeName:
+      description: The name of the node that the pod of a task runs on.
+      maxLength: 253
+      nullable: true
+      type: string
+    WorkflowProgressEntryExitCode:
+      description: The exit code of a task's command.
+      example: 1
+      format: int32
+      nullable: true
+      type: integer
+    WorkflowProgressEntryAction:
+      description: "The action that a task's exit code asks for, such as COMPLETE,\
+        \ FAIL or RESCHEDULE."
+      example: FAIL
+      maxLength: 63
+      nullable: true
+      type: string
     WorkflowProgressEntry:
       description: "A group of a workflow, an attempt of the group, or a task of the\
         \ attempt, with its status."
       example:
         nodeName: nodeName
         dependsOn:
-        - dependsOn
-        - dependsOn
+        - prepare
+        parentPath: train(1)
         startedAt: 2026-11-18T12:54:13Z
         type: group
         message: message
         attempt: 2
-        parentId: train(1)
         finishedAt: 2026-11-18T12:54:40Z
+        path: train(1).worker
         name: worker
         exitCode: 1
         action: FAIL
-        id: train(1).worker
         podId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
         status: Running
       properties:
-        id:
+        path:
           description: |
-            The path of the names of the entry's group, attempt and task, such as train(1).worker, where an attempt's index starts at 0. A task that has no attempt yet has the path of its group and its own name, such as train.worker.
+            The name of the entry's group, then the index of its attempt in parentheses, then the name of its task after a dot, such as train(1).worker, where an attempt's index starts at 0. A group's path is its name, and a task that has no attempt yet has no index in its path, such as train.worker.
           example: train(1).worker
           maxLength: 512
           type: string
@@ -72424,17 +72502,20 @@ components:
           example: worker
           maxLength: 63
           type: string
-        parentId:
+        parentPath:
           description: |
-            The ID of the group of an attempt, or of the attempt of a task. A task that has no attempt yet has its group as its parent.
+            The path of the group of an attempt, or of the attempt of a task. A task that has no attempt yet has its group as its parent.
           example: train(1)
           maxLength: 512
           nullable: true
           type: string
         dependsOn:
-          description: The names of the groups that a group depends on.
+          description: "The paths of the groups that a group depends on, which are\
+            \ the groups' names."
+          example:
+          - prepare
           items:
-            type: string
+            $ref: '#/components/schemas/WorkflowProgressEntryPath'
           nullable: true
           type: array
         attempt:
@@ -72489,8 +72570,8 @@ components:
           nullable: true
           type: string
       required:
-      - id
       - name
+      - path
       - status
       - type
       type: object
@@ -72500,34 +72581,32 @@ components:
         entries:
         - nodeName: nodeName
           dependsOn:
-          - dependsOn
-          - dependsOn
+          - prepare
+          parentPath: train(1)
           startedAt: 2026-11-18T12:54:13Z
           type: group
           message: message
           attempt: 2
-          parentId: train(1)
           finishedAt: 2026-11-18T12:54:40Z
+          path: train(1).worker
           name: worker
           exitCode: 1
           action: FAIL
-          id: train(1).worker
           podId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
           status: Running
         - nodeName: nodeName
           dependsOn:
-          - dependsOn
-          - dependsOn
+          - prepare
+          parentPath: train(1)
           startedAt: 2026-11-18T12:54:13Z
           type: group
           message: message
           attempt: 2
-          parentId: train(1)
           finishedAt: 2026-11-18T12:54:40Z
+          path: train(1).worker
           name: worker
           exitCode: 1
           action: FAIL
-          id: train(1).worker
           podId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
           status: Running
       properties:
@@ -72538,7 +72617,7 @@ components:
           type: integer
         entries:
           description: |
-            The groups, attempts and tasks of the workflow, ordered by their IDs. The groups that haven't started yet, and their tasks, come from the workflow's spec.
+            The groups, attempts and tasks of the workflow, ordered by their paths. The groups that haven't started yet, and their tasks, come from the workflow's spec.
           items:
             $ref: '#/components/schemas/WorkflowProgressEntry'
           type: array
@@ -72550,39 +72629,37 @@ components:
         entries:
         - nodeName: nodeName
           dependsOn:
-          - dependsOn
-          - dependsOn
+          - prepare
+          parentPath: train(1)
           startedAt: 2026-11-18T12:54:13Z
           type: group
           message: message
           attempt: 2
-          parentId: train(1)
           finishedAt: 2026-11-18T12:54:40Z
+          path: train(1).worker
           name: worker
           exitCode: 1
           action: FAIL
-          id: train(1).worker
           podId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
           status: Running
         - nodeName: nodeName
           dependsOn:
-          - dependsOn
-          - dependsOn
+          - prepare
+          parentPath: train(1)
           startedAt: 2026-11-18T12:54:13Z
           type: group
           message: message
           attempt: 2
-          parentId: train(1)
           finishedAt: 2026-11-18T12:54:40Z
+          path: train(1).worker
           name: worker
           exitCode: 1
           action: FAIL
-          id: train(1).worker
           podId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
           status: Running
       properties:
         entries:
-          description: "The entries to add or update, by their IDs."
+          description: "The entries to add or update, by their paths."
           items:
             $ref: '#/components/schemas/WorkflowProgressEntry'
           type: array
@@ -72594,34 +72671,32 @@ components:
         entries:
         - nodeName: nodeName
           dependsOn:
-          - dependsOn
-          - dependsOn
+          - prepare
+          parentPath: train(1)
           startedAt: 2026-11-18T12:54:13Z
           type: group
           message: message
           attempt: 2
-          parentId: train(1)
           finishedAt: 2026-11-18T12:54:40Z
+          path: train(1).worker
           name: worker
           exitCode: 1
           action: FAIL
-          id: train(1).worker
           podId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
           status: Running
         - nodeName: nodeName
           dependsOn:
-          - dependsOn
-          - dependsOn
+          - prepare
+          parentPath: train(1)
           startedAt: 2026-11-18T12:54:13Z
           type: group
           message: message
           attempt: 2
-          parentId: train(1)
           finishedAt: 2026-11-18T12:54:40Z
+          path: train(1).worker
           name: worker
           exitCode: 1
           action: FAIL
-          id: train(1).worker
           podId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
           status: Running
         workloadId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91

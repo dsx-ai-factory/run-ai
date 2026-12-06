@@ -25,14 +25,14 @@ var _ MappedNullable = &WorkflowProgressEntry{}
 
 // WorkflowProgressEntry A group of a workflow, an attempt of the group, or a task of the attempt, with its status.
 type WorkflowProgressEntry struct {
-	// The path of the names of the entry's group, attempt and task, such as train(1).worker, where an attempt's index starts at 0. A task that has no attempt yet has the path of its group and its own name, such as train.worker.
-	Id   string                    `json:"id"`
+	// The name of the entry's group, then the index of its attempt in parentheses, then the name of its task after a dot, such as train(1).worker, where an attempt's index starts at 0. A group's path is its name, and a task that has no attempt yet has no index in its path, such as train.worker.
+	Path string                    `json:"path"`
 	Type WorkflowProgressEntryType `json:"type"`
 	// The name of the group or the task. An attempt has the name of its group.
 	Name string `json:"name"`
-	// The ID of the group of an attempt, or of the attempt of a task. A task that has no attempt yet has its group as its parent.
-	ParentId NullableString `json:"parentId,omitempty"`
-	// The names of the groups that a group depends on.
+	// The path of the group of an attempt, or of the attempt of a task. A task that has no attempt yet has its group as its parent.
+	ParentPath NullableString `json:"parentPath,omitempty"`
+	// The paths of the groups that a group depends on, which are the groups' names.
 	DependsOn []string `json:"dependsOn,omitempty"`
 	// The number of an attempt, starting at 1.
 	Attempt NullableInt32 `json:"attempt,omitempty"`
@@ -60,9 +60,9 @@ type _WorkflowProgressEntry WorkflowProgressEntry
 // This constructor will assign default values to properties that have it defined,
 // and makes sure properties required by API are set, but the set of arguments
 // will change when the set of required properties is changed
-func NewWorkflowProgressEntry(id string, type_ WorkflowProgressEntryType, name string, status string) *WorkflowProgressEntry {
+func NewWorkflowProgressEntry(path string, type_ WorkflowProgressEntryType, name string, status string) *WorkflowProgressEntry {
 	this := WorkflowProgressEntry{}
-	this.Id = id
+	this.Path = path
 	this.Type = type_
 	this.Name = name
 	this.Status = status
@@ -77,28 +77,28 @@ func NewWorkflowProgressEntryWithDefaults() *WorkflowProgressEntry {
 	return &this
 }
 
-// GetId returns the Id field value
-func (o *WorkflowProgressEntry) GetId() string {
+// GetPath returns the Path field value
+func (o *WorkflowProgressEntry) GetPath() string {
 	if o == nil {
 		var ret string
 		return ret
 	}
 
-	return o.Id
+	return o.Path
 }
 
-// GetIdOk returns a tuple with the Id field value
+// GetPathOk returns a tuple with the Path field value
 // and a boolean to check if the value has been set.
-func (o *WorkflowProgressEntry) GetIdOk() (*string, bool) {
+func (o *WorkflowProgressEntry) GetPathOk() (*string, bool) {
 	if o == nil {
 		return nil, false
 	}
-	return &o.Id, true
+	return &o.Path, true
 }
 
-// SetId sets field value
-func (o *WorkflowProgressEntry) SetId(v string) {
-	o.Id = v
+// SetPath sets field value
+func (o *WorkflowProgressEntry) SetPath(v string) {
+	o.Path = v
 }
 
 // GetType returns the Type field value
@@ -149,47 +149,47 @@ func (o *WorkflowProgressEntry) SetName(v string) {
 	o.Name = v
 }
 
-// GetParentId returns the ParentId field value if set, zero value otherwise (both if not set or set to explicit null).
-func (o *WorkflowProgressEntry) GetParentId() string {
-	if o == nil || IsNil(o.ParentId.Get()) {
+// GetParentPath returns the ParentPath field value if set, zero value otherwise (both if not set or set to explicit null).
+func (o *WorkflowProgressEntry) GetParentPath() string {
+	if o == nil || IsNil(o.ParentPath.Get()) {
 		var ret string
 		return ret
 	}
-	return *o.ParentId.Get()
+	return *o.ParentPath.Get()
 }
 
-// GetParentIdOk returns a tuple with the ParentId field value if set, nil otherwise
+// GetParentPathOk returns a tuple with the ParentPath field value if set, nil otherwise
 // and a boolean to check if the value has been set.
 // NOTE: If the value is an explicit nil, `nil, true` will be returned
-func (o *WorkflowProgressEntry) GetParentIdOk() (*string, bool) {
+func (o *WorkflowProgressEntry) GetParentPathOk() (*string, bool) {
 	if o == nil {
 		return nil, false
 	}
-	return o.ParentId.Get(), o.ParentId.IsSet()
+	return o.ParentPath.Get(), o.ParentPath.IsSet()
 }
 
-// HasParentId returns a boolean if a field has been set.
-func (o *WorkflowProgressEntry) HasParentId() bool {
-	if o != nil && o.ParentId.IsSet() {
+// HasParentPath returns a boolean if a field has been set.
+func (o *WorkflowProgressEntry) HasParentPath() bool {
+	if o != nil && o.ParentPath.IsSet() {
 		return true
 	}
 
 	return false
 }
 
-// SetParentId gets a reference to the given NullableString and assigns it to the ParentId field.
-func (o *WorkflowProgressEntry) SetParentId(v string) {
-	o.ParentId.Set(&v)
+// SetParentPath gets a reference to the given NullableString and assigns it to the ParentPath field.
+func (o *WorkflowProgressEntry) SetParentPath(v string) {
+	o.ParentPath.Set(&v)
 }
 
-// SetParentIdNil sets the value for ParentId to be an explicit nil
-func (o *WorkflowProgressEntry) SetParentIdNil() {
-	o.ParentId.Set(nil)
+// SetParentPathNil sets the value for ParentPath to be an explicit nil
+func (o *WorkflowProgressEntry) SetParentPathNil() {
+	o.ParentPath.Set(nil)
 }
 
-// UnsetParentId ensures that no value is present for ParentId, not even an explicit nil
-func (o *WorkflowProgressEntry) UnsetParentId() {
-	o.ParentId.Unset()
+// UnsetParentPath ensures that no value is present for ParentPath, not even an explicit nil
+func (o *WorkflowProgressEntry) UnsetParentPath() {
+	o.ParentPath.Unset()
 }
 
 // GetDependsOn returns the DependsOn field value if set, zero value otherwise (both if not set or set to explicit null).
@@ -603,11 +603,11 @@ func (o WorkflowProgressEntry) MarshalJSON() ([]byte, error) {
 
 func (o WorkflowProgressEntry) ToMap() (map[string]interface{}, error) {
 	toSerialize := map[string]interface{}{}
-	toSerialize["id"] = o.Id
+	toSerialize["path"] = o.Path
 	toSerialize["type"] = o.Type
 	toSerialize["name"] = o.Name
-	if o.ParentId.IsSet() {
-		toSerialize["parentId"] = o.ParentId.Get()
+	if o.ParentPath.IsSet() {
+		toSerialize["parentPath"] = o.ParentPath.Get()
 	}
 	if o.DependsOn != nil {
 		toSerialize["dependsOn"] = o.DependsOn
@@ -647,7 +647,7 @@ func (o *WorkflowProgressEntry) UnmarshalJSON(data []byte) (err error) {
 	// RUNAI
 	// requiredProperties := []string{
 	//
-	//  	"id",
+	//  	"path",
 	//  	"type",
 	//  	"name",
 	//  	"status",

@@ -4,11 +4,11 @@
 
 Name | Type | Description | Notes
 ------------ | ------------- | ------------- | -------------
-**Id** | **string** | The path of the names of the entry&#39;s group, attempt and task, such as train(1).worker, where an attempt&#39;s index starts at 0. A task that has no attempt yet has the path of its group and its own name, such as train.worker.  | 
+**Path** | **string** | The name of the entry&#39;s group, then the index of its attempt in parentheses, then the name of its task after a dot, such as train(1).worker, where an attempt&#39;s index starts at 0. A group&#39;s path is its name, and a task that has no attempt yet has no index in its path, such as train.worker.  | 
 **Type** | [**WorkflowProgressEntryType**](WorkflowProgressEntryType.md) |  | 
 **Name** | **string** | The name of the group or the task. An attempt has the name of its group. | 
-**ParentId** | Pointer to **NullableString** | The ID of the group of an attempt, or of the attempt of a task. A task that has no attempt yet has its group as its parent.  | [optional] 
-**DependsOn** | Pointer to **[]string** | The names of the groups that a group depends on. | [optional] 
+**ParentPath** | Pointer to **NullableString** | The path of the group of an attempt, or of the attempt of a task. A task that has no attempt yet has its group as its parent.  | [optional] 
+**DependsOn** | Pointer to **[]string** | The paths of the groups that a group depends on, which are the groups&#39; names. | [optional] 
 **Attempt** | Pointer to **NullableInt32** | The number of an attempt, starting at 1. | [optional] 
 **Status** | **string** | The status of the entry. | 
 **Message** | Pointer to **NullableString** | The reason for the status, if any. | [optional] 
@@ -23,7 +23,7 @@ Name | Type | Description | Notes
 
 ### NewWorkflowProgressEntry
 
-`func NewWorkflowProgressEntry(id string, type_ WorkflowProgressEntryType, name string, status string, ) *WorkflowProgressEntry`
+`func NewWorkflowProgressEntry(path string, type_ WorkflowProgressEntryType, name string, status string, ) *WorkflowProgressEntry`
 
 NewWorkflowProgressEntry instantiates a new WorkflowProgressEntry object
 This constructor will assign default values to properties that have it defined,
@@ -38,24 +38,24 @@ NewWorkflowProgressEntryWithDefaults instantiates a new WorkflowProgressEntry ob
 This constructor will only assign default values to properties that have it defined,
 but it doesn't guarantee that properties required by API are set
 
-### GetId
+### GetPath
 
-`func (o *WorkflowProgressEntry) GetId() string`
+`func (o *WorkflowProgressEntry) GetPath() string`
 
-GetId returns the Id field if non-nil, zero value otherwise.
+GetPath returns the Path field if non-nil, zero value otherwise.
 
-### GetIdOk
+### GetPathOk
 
-`func (o *WorkflowProgressEntry) GetIdOk() (*string, bool)`
+`func (o *WorkflowProgressEntry) GetPathOk() (*string, bool)`
 
-GetIdOk returns a tuple with the Id field if it's non-nil, zero value otherwise
+GetPathOk returns a tuple with the Path field if it's non-nil, zero value otherwise
 and a boolean to check if the value has been set.
 
-### SetId
+### SetPath
 
-`func (o *WorkflowProgressEntry) SetId(v string)`
+`func (o *WorkflowProgressEntry) SetPath(v string)`
 
-SetId sets Id field to given value.
+SetPath sets Path field to given value.
 
 
 ### GetType
@@ -98,41 +98,41 @@ and a boolean to check if the value has been set.
 SetName sets Name field to given value.
 
 
-### GetParentId
+### GetParentPath
 
-`func (o *WorkflowProgressEntry) GetParentId() string`
+`func (o *WorkflowProgressEntry) GetParentPath() string`
 
-GetParentId returns the ParentId field if non-nil, zero value otherwise.
+GetParentPath returns the ParentPath field if non-nil, zero value otherwise.
 
-### GetParentIdOk
+### GetParentPathOk
 
-`func (o *WorkflowProgressEntry) GetParentIdOk() (*string, bool)`
+`func (o *WorkflowProgressEntry) GetParentPathOk() (*string, bool)`
 
-GetParentIdOk returns a tuple with the ParentId field if it's non-nil, zero value otherwise
+GetParentPathOk returns a tuple with the ParentPath field if it's non-nil, zero value otherwise
 and a boolean to check if the value has been set.
 
-### SetParentId
+### SetParentPath
 
-`func (o *WorkflowProgressEntry) SetParentId(v string)`
+`func (o *WorkflowProgressEntry) SetParentPath(v string)`
 
-SetParentId sets ParentId field to given value.
+SetParentPath sets ParentPath field to given value.
 
-### HasParentId
+### HasParentPath
 
-`func (o *WorkflowProgressEntry) HasParentId() bool`
+`func (o *WorkflowProgressEntry) HasParentPath() bool`
 
-HasParentId returns a boolean if a field has been set.
+HasParentPath returns a boolean if a field has been set.
 
-### SetParentIdNil
+### SetParentPathNil
 
-`func (o *WorkflowProgressEntry) SetParentIdNil(b bool)`
+`func (o *WorkflowProgressEntry) SetParentPathNil(b bool)`
 
- SetParentIdNil sets the value for ParentId to be an explicit nil
+ SetParentPathNil sets the value for ParentPath to be an explicit nil
 
-### UnsetParentId
-`func (o *WorkflowProgressEntry) UnsetParentId()`
+### UnsetParentPath
+`func (o *WorkflowProgressEntry) UnsetParentPath()`
 
-UnsetParentId ensures that no value is present for ParentId, not even an explicit nil
+UnsetParentPath ensures that no value is present for ParentPath, not even an explicit nil
 ### GetDependsOn
 
 `func (o *WorkflowProgressEntry) GetDependsOn() []string`

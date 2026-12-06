@@ -28,7 +28,7 @@ type WorkflowProgressResponse struct {
 	Next int32 `json:"next,omitempty" gorm:"not null;"`
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
 
-	// The groups, attempts and tasks of the workflow, ordered by their IDs. The groups that haven't started yet, and their tasks, come from the workflow's spec.
+	// The groups, attempts and tasks of the workflow, ordered by their paths. The groups that haven't started yet, and their tasks, come from the workflow's spec.
 	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
 	//Entries []WorkflowProgressEntry `json:"entries"`
 	Entries []WorkflowProgressEntry `json:"entries" gorm:"serializer:json; type:jsonb;not null;"`
