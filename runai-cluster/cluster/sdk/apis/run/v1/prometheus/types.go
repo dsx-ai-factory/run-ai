@@ -141,6 +141,7 @@ func (s *Spec) SetDefaultsWhereNeeded(internalSpec *runv1_internal.Internal, han
 					Values: []string{
 						"runai-scheduler",
 						"nvidia-dcgm-exporter",
+						"nvidia-dcgm-exporter-dra",
 						"dcgm-exporter",
 						"runai-project-controller",
 						"kube-prometheus-stack-node-exporter",
