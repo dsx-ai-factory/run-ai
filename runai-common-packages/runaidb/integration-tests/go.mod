@@ -3,9 +3,9 @@ module github.com/dsx-ai-factory/run-ai/runai-common-packages/runaidb/integratio
 go 1.27.4
 
 require (
-	github.com/dsx-ai-factory/run-ai/runai-common-packages/config v1.3.5
-	github.com/dsx-ai-factory/run-ai/runai-common-packages/integdb v1.0.13
-	github.com/dsx-ai-factory/run-ai/runai-common-packages/runaidb v1.0.25
+	github.com/dsx-ai-factory/run-ai/runai-common-packages/config v1.3.6
+	github.com/dsx-ai-factory/run-ai/runai-common-packages/integdb v1.0.14
+	github.com/dsx-ai-factory/run-ai/runai-common-packages/runaidb v1.0.26
 	github.com/jackc/pgx/v5 v5.13.0
 	github.com/stretchr/testify v1.12.1
 )
@@ -31,8 +31,8 @@ require (
 	github.com/distribution/reference v0.6.0 // indirect
 	github.com/docker/go-connections v0.8.2 // indirect
 	github.com/docker/go-units v0.5.0 // indirect
-	github.com/dsx-ai-factory/run-ai/runai-common-packages/metrics v1.2.13 // indirect
-	github.com/dsx-ai-factory/run-ai/runai-common-packages/tracing v1.0.36 // indirect
+	github.com/dsx-ai-factory/run-ai/runai-common-packages/metrics v1.2.14 // indirect
+	github.com/dsx-ai-factory/run-ai/runai-common-packages/tracing v1.0.37 // indirect
 	github.com/ebitengine/purego v0.11.3 // indirect
 	github.com/felixge/httpsnoop v1.1.0 // indirect
 	github.com/fsnotify/fsnotify v1.10.1 // indirect
@@ -109,7 +109,7 @@ require (
 	go.opentelemetry.io/otel/trace v1.48.0 // indirect
 	go.opentelemetry.io/proto/otlp v1.11.1 // indirect
 	go.yaml.in/yaml/v3 v3.0.6 // indirect
-	golang.org/x/crypto v0.59.0 // indirect
+	golang.org/x/crypto v0.60.0 // indirect
 	golang.org/x/net v0.63.0 // indirect
 	golang.org/x/sync v0.25.0 // indirect
 	golang.org/x/sys v0.50.0 // indirect
