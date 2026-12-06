@@ -419,7 +419,7 @@ func webhooksFile(runaiConfig *runv1.RunaiConfig, snapshotInstalled bool) map[st
 			if annotations == nil {
 				annotations = map[string]string{}
 			}
-			annotations[utils.OpenShiftInjectCABundle] = "true"
+			annotations["service.beta.openshift.io/inject-cabundle"] = "true"
 			webhook.SetAnnotations(annotations)
 		}
 	}

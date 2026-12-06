@@ -12,7 +12,6 @@ import (
 	"strconv"
 	"strings"
 
-	clusterconstants "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/external-workload-integrator/pkg/constants"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1alpha1"
 	commonconstants "github.com/dsx-ai-factory/run-ai/runai-cluster/common/constants"
@@ -59,7 +58,7 @@ func setWorkflowTaskFields(pod *corev1.Pod, externalWorkload *v1alpha1.ExternalW
 // count from 0. The group and the task come from the pod's labels when it has them, because a single task's node name
 // has only the task.
 func setWorkflowTaskAdditionalFields(labels map[string]string, nodeName string, externalWorkload *v1alpha1.ExternalWorkload) {
-	workflowName := labels[clusterconstants.ArgoWorkflowLabel]
+	workflowName := labels[constants.ArgoWorkflowLabelKey]
 	path, found := strings.CutPrefix(nodeName, workflowName+".")
 	if workflowName == "" || !found || path == "" {
 		return
@@ -70,7 +69,7 @@ func setWorkflowTaskAdditionalFields(labels map[string]string, nodeName string, 
 
 	details := workflowTask{
 		Workflow: workflowName,
-		Group:    cmp.Or(labels[clusterconstants.RunaiWorkflowGroupLabel], group),
+		Group:    cmp.Or(labels[constants.WorkflowGroupLabelKey], group),
 		Task:     cmp.Or(labels[constants.WorkflowTaskLabelKey], task),
 		Attempt:  ptr.Deref(groupRetry, 0) + 1,
 	}

@@ -75,7 +75,7 @@ func escapeKey(key string) string {
 }
 
 func usesProjectAccount(pod *corev1.Pod) bool {
-	return pod.Spec.ServiceAccountName == "" || pod.Spec.ServiceAccountName == constants.DefaultServiceAccountName
+	return pod.Spec.ServiceAccountName == "" || pod.Spec.ServiceAccountName == defaultServiceAccount
 }
 
 func (v *validator) hasPodProof(pod *corev1.Pod) bool {

@@ -12,7 +12,6 @@ import (
 	"k8s.io/client-go/kubernetes"
 	"k8s.io/client-go/rest"
 
-	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/init-ca/pkg/webhooks"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/common/cert-utils/pkg/certificates"
 
@@ -22,17 +21,20 @@ import (
 const (
 	namespace                             = "runai"
 	admissionControllerSecretName         = "runai-tls-secret"
+	anyworkloadControllerSecretName       = "runai-anyworkload-controller-tls-secret"
 	accessruleControllerSecretName        = "runai-accessrule-controller-tls-secret"     /* #nosec */
 	agentSecretName                       = "runai-agent-tls-secret"                     /* #nosec */
 	applicationControllerSecretName       = "application-controller-tls-secret"          /* #nosec */
 	adviceRestartControllerSecretName     = "runai-advice-restart-controller-tls-secret" /* #nosec */
 	admissionControllerServiceName        = "runai-admission-controller"
+	anyworkloadControllerServiceName      = "anyworkload-controller"
 	accessruleControllerServiceName       = "accessrule-controller"
 	agentServiceName                      = "runai-agent"
 	adviceRestartControllerServiceName    = "advice-restart-controller"
 	admissionControllerDeploymentName     = "runai-admission-controller"
 	applicationControllerServiceName      = "application-controller"
 	adviceRestartControllerDeploymentName = adviceRestartControllerServiceName
+	anyworkloadControllerDeploymentName   = anyworkloadControllerServiceName
 	accessruleControllerDeploymentName    = accessruleControllerServiceName
 	applicationControllerDeploymentName   = applicationControllerServiceName
 	agentDeploymentName                   = agentServiceName
@@ -91,7 +93,7 @@ func signCertificates(ctx context.Context, client kubernetes.Interface, certSign
 	log.Printf("Signed certificate for admission controller")
 
 	if webhookCertificates.AnyworkloadControllerCertificateDetails, err = certSigner.Sign(
-		ctx, constants.RunaiAnyworkloadControllerName, constants.AnyworkloadControllerTLSSecretName, namespace, true,
+		ctx, anyworkloadControllerServiceName, anyworkloadControllerSecretName, namespace, true,
 	); err != nil {
 		log.Printf("Failed to sign certificate for anyworkload controller: %v", err)
 		return webhookCertificates, err
@@ -137,7 +139,7 @@ func signCertificates(ctx context.Context, client kubernetes.Interface, certSign
 	}
 
 	log.Printf("Restarting anyworkload-controller")
-	if err = rolloutRestartDeployment(ctx, client, constants.RunaiAnyworkloadControllerName, namespace); err != nil {
+	if err = rolloutRestartDeployment(ctx, client, anyworkloadControllerDeploymentName, namespace); err != nil {
 		log.Printf("Failed to restart deployment: %v", err)
 		return webhookCertificates, err
 	}

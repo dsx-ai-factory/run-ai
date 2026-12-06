@@ -6,6 +6,7 @@
 package constants
 
 const (
+	ArgoWorkflowLabel               = "workflows.argoproj.io/workflow"
 	ArgoWorkflowNodeIDAnnotation    = "workflows.argoproj.io/node-id"
 	ArgoWorkflowRole                = "runai-argo-workflow"
 	ArgoSetupValidationName         = "runai-argo-setup"
@@ -14,6 +15,7 @@ const (
 	ArgoSetupPodValidationPath      = "/validate-argo-setup-pod"
 	ArgoSetupResourceValidationPath = "/validate-argo-setup-resource-v3"
 	ArgoSetupServiceMutationPath    = "/mutate-argo-setup-service"
+	ArgoWorkflowGroupLabel          = "run.ai/workflow-group"
 	ArgoSetupWorkflowUIDLabel       = "run.ai/argo-setup-workflow-uid"
 	ArgoSetupProofAnnotation        = "run.ai/argo-pod-admission-proof"
 	ArgoSetupPermissionResource     = "argoworkflowsetups"

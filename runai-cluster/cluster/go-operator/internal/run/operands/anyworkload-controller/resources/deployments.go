@@ -100,7 +100,7 @@ func (d *DeploymentResource) Object(ctx context.Context) (client.Object, error) 
 			Name: "webhook-certs",
 			VolumeSource: v1.VolumeSource{
 				Secret: &v1.SecretVolumeSource{
-					SecretName: constants.AnyworkloadControllerTLSSecretName,
+					SecretName: "runai-anyworkload-controller-tls-secret",
 				},
 			},
 		},

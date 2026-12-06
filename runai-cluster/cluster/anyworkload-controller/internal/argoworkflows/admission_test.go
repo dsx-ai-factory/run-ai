@@ -65,7 +65,7 @@ var _ = Describe("Argo Workflow admission", func() {
 				Annotations:     map[string]string{constants.ArgoWorkflowNodeIDAnnotation: nodeID},
 				OwnerReferences: []metav1.OwnerReference{podOwner},
 			},
-			Spec: corev1.PodSpec{ServiceAccountName: constants.DefaultServiceAccountName},
+			Spec: corev1.PodSpec{ServiceAccountName: defaultServiceAccount},
 		}
 		v = &validator{signingKey: []byte("test-only-signing-key")}
 		pod.Annotations[constants.ArgoSetupProofAnnotation] = v.podProof(pod)
@@ -182,7 +182,7 @@ var _ = Describe("Argo Workflow admission", func() {
 	It("allows a Workflow pod to create its own headless Service", func(ctx SpecContext) {
 		service := ownedResource(corev1.SchemeGroupVersion.WithKind("Service"), workflowName+"-pair", map[string]any{
 			"clusterIP": corev1.ClusterIPNone,
-			"selector":  map[string]any{constants.ArgoWorkflowLabel: workflowName, constants.RunaiWorkflowGroupLabel: "pair"},
+			"selector":  map[string]any{constants.ArgoWorkflowLabel: workflowName, constants.ArgoWorkflowGroupLabel: "pair"},
 		})
 		req.Object.Raw = encode(service)
 		Expect(v.validateResource(ctx, req).Allowed).To(BeFalse())

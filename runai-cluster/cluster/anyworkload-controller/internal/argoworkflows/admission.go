@@ -29,13 +29,14 @@ import (
 )
 
 const (
+	defaultServiceAccount        = "default"
 	controllerUsernameAnnotation = "run.ai/argo-setup-controller"
 	defaultControllerUsername    = "system:serviceaccount:kubeflow:argo"
 	legacyWorkflowGroupLabel     = "workflow-group"
 )
 
 var (
-	workflowGVK   = schema.GroupVersionKind{Group: constants.ArgoWorkflowAPIGroup, Version: constants.ArgoWorkflowAPIVersion, Kind: constants.ArgoWorkflowKind}
+	workflowGVK   = schema.GroupVersionKind{Group: "argoproj.io", Version: "v1alpha1", Kind: "Workflow"}
 	taskResultGVK = workflowGVK.GroupVersion().WithKind("WorkflowTaskResult")
 	podGroupGVK   = schedulingv2alpha2.GroupVersion.WithKind("PodGroup")
 )
@@ -134,7 +135,7 @@ func (v *validator) validateResource(ctx context.Context, req admission.Request)
 	if err := v.reader.Get(ctx, client.ObjectKey{Namespace: req.Namespace, Name: names[0]}, pod); err != nil {
 		return admission.Denied("cannot verify the calling Pod")
 	}
-	if string(pod.UID) != uids[0] || pod.Spec.ServiceAccountName != constants.DefaultServiceAccountName {
+	if string(pod.UID) != uids[0] || pod.Spec.ServiceAccountName != defaultServiceAccount {
 		return admission.Denied("the calling Pod identity does not match the project default service account token")
 	}
 	workflow, err := v.workflowForPod(ctx, pod)
@@ -208,7 +209,7 @@ func (v *validator) validateWorkflowResource(ctx context.Context, resource, work
 			return fmt.Errorf("decode Workflow Service: %w", err)
 		}
 		spec := service.Spec
-		groupSelector := spec.Selector[constants.RunaiWorkflowGroupLabel]
+		groupSelector := spec.Selector[constants.ArgoWorkflowGroupLabel]
 		if groupSelector == "" {
 			groupSelector = spec.Selector[legacyWorkflowGroupLabel]
 		}

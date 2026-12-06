@@ -9,7 +9,6 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants"
 	runaiv1 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1"
 	runaiv1_internal "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1/runai-internal"
 	v1 "k8s.io/api/core/v1"
@@ -85,7 +84,7 @@ func (s *ServiceResource) Object(ctx context.Context) (client.Object, error) {
 			service.ObjectMeta.Annotations = map[string]string{}
 		}
 		service.ObjectMeta.Annotations["service.beta.openshift.io/serving-cert-secret-name"] =
-			constants.AnyworkloadControllerTLSSecretName
+			"runai-anyworkload-controller-tls-secret"
 	}
 
 	return service, nil

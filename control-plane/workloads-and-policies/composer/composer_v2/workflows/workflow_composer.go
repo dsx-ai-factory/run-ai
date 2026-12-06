@@ -19,7 +19,6 @@ import (
 	workloadsApi "github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/client/generated"
 	"github.com/dsx-ai-factory/run-ai/runai-application-packages/convutils"
 	openapi "github.com/dsx-ai-factory/run-ai/runai-clients/workloads-manager-client/generated"
-	clusterconstants "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants"
 	commonconstants "github.com/dsx-ai-factory/run-ai/runai-cluster/common/constants"
 	corev1 "k8s.io/api/core/v1"
 )
@@ -39,7 +38,8 @@ const (
 	workflowPodLabel = "run.ai/workflow"
 	// A task's pods, and the PodGroups that the pod-grouper creates from their labels, carry the names of the task and
 	// its group. Argo's node name of a single task has only the task, so the integrator reads the group from here.
-	workflowTaskLabel = "run.ai/workflow-task"
+	workflowGroupLabel = "run.ai/workflow-group"
+	workflowTaskLabel  = "run.ai/workflow-task"
 
 	// The priority class and preemptibility are labels on the Workflow, where the cluster's integrator reads them, and
 	// on its pods, where KAI's pod-grouper reads them. The pod-grouper gives a pod without them the Workflow kind's
@@ -207,7 +207,7 @@ func (wc *WorkflowComposer) composeTaskTemplate(groupIndex int, group *workloads
 			wc.fc.CopyString(convutils.Ref(fmt.Sprintf("%s%d-%s", taskTemplatePrefix, groupIndex, name)), &template.Name, composer.StringToString, nil),
 			wc.fc.CopyString(convutils.Ref(mainContainer), &container.Name, composer.StringToString, nil),
 			wc.fc.ComposeLabels(task.Labels, &template.Metadata.Labels, composer.MapToMapString, nil),
-			wc.fc.CopyString(convutils.Ref(groupName(group)), &template.Metadata.Labels, composer.StringToMapString, clusterconstants.RunaiWorkflowGroupLabel),
+			wc.fc.CopyString(convutils.Ref(groupName(group)), &template.Metadata.Labels, composer.StringToMapString, workflowGroupLabel),
 			wc.fc.CopyString(&name, &template.Metadata.Labels, composer.StringToMapString, workflowTaskLabel),
 			wc.fc.ComposeAnnotations(task.Annotations, &template.Metadata.Annotations, composer.MapToMapString, nil),
 

@@ -47,7 +47,7 @@ func validatingWebhook(namespace string) *admissionv1.ValidatingWebhookConfigura
 	resource.Rules = []admissionv1.RuleWithOperations{
 		argoSetupRule([]admissionv1.OperationType{admissionv1.Create}, "", "v1", "services"),
 		argoSetupRule([]admissionv1.OperationType{admissionv1.Create}, schedulingv2alpha2.GroupVersion.Group, schedulingv2alpha2.GroupVersion.Version, "podgroups"),
-		argoSetupRule([]admissionv1.OperationType{admissionv1.Create, admissionv1.Update}, constants.ArgoWorkflowAPIGroup, constants.ArgoWorkflowAPIVersion, "workflowtaskresults"),
+		argoSetupRule([]admissionv1.OperationType{admissionv1.Create, admissionv1.Update}, "argoproj.io", "v1alpha1", "workflowtaskresults"),
 	}
 	return &admissionv1.ValidatingWebhookConfiguration{
 		TypeMeta:   metav1.TypeMeta{APIVersion: admissionv1.SchemeGroupVersion.String(), Kind: "ValidatingWebhookConfiguration"},
@@ -69,8 +69,7 @@ func mutatingWebhook(namespace string, validator admissionv1.ValidatingWebhook) 
 			Name: "argo-workflow-label",
 			Expression: hasMetadataKey("object", "labels", constants.ArgoWorkflowLabel) +
 				" && has(object.metadata.ownerReferences) && object.metadata.ownerReferences.exists(ref, " +
-				"has(ref.controller) && ref.controller && ref.apiVersion == '" + constants.ArgoWorkflowAPIGroup + "/" + constants.ArgoWorkflowAPIVersion +
-				"' && ref.kind == '" + constants.ArgoWorkflowKind + "')",
+				"has(ref.controller) && ref.controller && ref.apiVersion == 'argoproj.io/v1alpha1' && ref.kind == 'Workflow')",
 		}},
 		Rules: []admissionv1.RuleWithOperations{argoSetupRule([]admissionv1.OperationType{admissionv1.Create}, "", "v1", "pods")},
 	}
@@ -88,7 +87,7 @@ func mutatingWebhook(namespace string, validator admissionv1.ValidatingWebhook) 
 
 func projectGrantConditions() []admissionv1.MatchCondition {
 	return []admissionv1.MatchCondition{
-		{Name: "project-default-account", Expression: "request.userInfo.username == 'system:serviceaccount:' + request.namespace + ':" + constants.DefaultServiceAccountName + "'"},
+		{Name: "project-default-account", Expression: "request.userInfo.username == 'system:serviceaccount:' + request.namespace + ':default'"},
 		{Name: "argo-setup-grant", Expression: "authorizer.group('run.ai').resource('" + constants.ArgoSetupPermissionResource + "').namespace(request.namespace).check('use').allowed()"},
 	}
 }

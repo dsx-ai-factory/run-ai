@@ -86,7 +86,7 @@ func ArgoSetupBindingsPending(ctx context.Context, reader client.Reader, namespa
 			continue
 		}
 		for _, subject := range binding.Subjects {
-			if subject.Kind == rbacv1.ServiceAccountKind && subject.Name == constants.DefaultServiceAccountName &&
+			if subject.Kind == rbacv1.ServiceAccountKind && subject.Name == "default" &&
 				(subject.Namespace == "" || subject.Namespace == binding.Namespace) {
 				return true, nil
 			}

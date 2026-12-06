@@ -253,7 +253,7 @@ var _ = Describe("Cluster-wide Secret replication", func() {
 		ctx = context.Background()
 		project = cwTestProject()
 		defaultSA := &corev1.ServiceAccount{
-			ObjectMeta: metav1.ObjectMeta{Name: commonconstants.DefaultServiceAccountName, Namespace: cwTestProjectNamespace},
+			ObjectMeta: metav1.ObjectMeta{Name: DefaultServiceAccountName, Namespace: cwTestProjectNamespace},
 		}
 		ns := &corev1.Namespace{
 			ObjectMeta: metav1.ObjectMeta{Name: cwTestProjectNamespace},
@@ -285,7 +285,7 @@ var _ = Describe("Cluster-wide Secret replication", func() {
 		Expect(replicated.Labels[replicatedProjectIdLabelKey]).To(Equal(string(project.UID)))
 
 		sa := &corev1.ServiceAccount{}
-		Expect(k8sClient.Get(ctx, types.NamespacedName{Name: commonconstants.DefaultServiceAccountName, Namespace: cwTestProjectNamespace}, sa)).To(Succeed())
+		Expect(k8sClient.Get(ctx, types.NamespacedName{Name: DefaultServiceAccountName, Namespace: cwTestProjectNamespace}, sa)).To(Succeed())
 		Expect(sa.ImagePullSecrets).To(ContainElement(corev1.LocalObjectReference{Name: "cw-docker"}))
 	})
 
@@ -302,7 +302,7 @@ var _ = Describe("Cluster-wide Secret replication", func() {
 		Expect(replicated.Data).To(HaveKeyWithValue("token", []byte("abc")))
 
 		sa := &corev1.ServiceAccount{}
-		Expect(k8sClient.Get(ctx, types.NamespacedName{Name: commonconstants.DefaultServiceAccountName, Namespace: cwTestProjectNamespace}, sa)).To(Succeed())
+		Expect(k8sClient.Get(ctx, types.NamespacedName{Name: DefaultServiceAccountName, Namespace: cwTestProjectNamespace}, sa)).To(Succeed())
 		Expect(sa.ImagePullSecrets).To(BeEmpty())
 	})
 
@@ -319,7 +319,7 @@ var _ = Describe("Cluster-wide Secret replication", func() {
 			&corev1.Secret{})).ToNot(Succeed())
 
 		sa := &corev1.ServiceAccount{}
-		Expect(k8sClient.Get(ctx, types.NamespacedName{Name: commonconstants.DefaultServiceAccountName, Namespace: cwTestProjectNamespace}, sa)).To(Succeed())
+		Expect(k8sClient.Get(ctx, types.NamespacedName{Name: DefaultServiceAccountName, Namespace: cwTestProjectNamespace}, sa)).To(Succeed())
 		Expect(sa.ImagePullSecrets).To(BeEmpty())
 	})
 
@@ -352,7 +352,7 @@ var _ = Describe("Cluster-wide Secret replication", func() {
 		Expect(k8sClient.Create(ctx, unlabeled)).To(Succeed())
 
 		sa := &corev1.ServiceAccount{}
-		Expect(k8sClient.Get(ctx, types.NamespacedName{Name: commonconstants.DefaultServiceAccountName, Namespace: cwTestProjectNamespace}, sa)).To(Succeed())
+		Expect(k8sClient.Get(ctx, types.NamespacedName{Name: DefaultServiceAccountName, Namespace: cwTestProjectNamespace}, sa)).To(Succeed())
 		sa.ImagePullSecrets = []corev1.LocalObjectReference{{Name: "cw-docker"}}
 		Expect(k8sClient.Update(ctx, sa)).To(Succeed())
 
@@ -364,7 +364,7 @@ var _ = Describe("Cluster-wide Secret replication", func() {
 		Expect(k8sClient.Get(ctx, types.NamespacedName{Name: "user-secret", Namespace: cwTestProjectNamespace},
 			&corev1.Secret{})).To(Succeed())
 
-		Expect(k8sClient.Get(ctx, types.NamespacedName{Name: commonconstants.DefaultServiceAccountName, Namespace: cwTestProjectNamespace}, sa)).To(Succeed())
+		Expect(k8sClient.Get(ctx, types.NamespacedName{Name: DefaultServiceAccountName, Namespace: cwTestProjectNamespace}, sa)).To(Succeed())
 		Expect(sa.ImagePullSecrets).To(BeEmpty())
 	})
 })

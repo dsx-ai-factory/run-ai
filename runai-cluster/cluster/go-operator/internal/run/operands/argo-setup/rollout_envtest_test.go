@@ -74,7 +74,7 @@ func TestArgoAdmissionUpgradeAndDisableOnWorkloadCluster(t *testing.T) {
 	require.NoError(t, err)
 	for _, resource := range resources {
 		require.True(t, resource.Enabled)
-		require.Equal(t, "true", resource.Object.GetAnnotations()[utils.OpenShiftInjectCABundle])
+		require.Equal(t, "true", resource.Object.GetAnnotations()[injectServiceCA])
 	}
 	validation := resources[0].Object.(*registrationv1.ValidatingWebhookConfiguration)
 	mutation := resources[1].Object.(*registrationv1.MutatingWebhookConfiguration)
@@ -133,11 +133,11 @@ func TestArgoAdmissionUpgradeAndDisableOnWorkloadCluster(t *testing.T) {
 	_, err = resourcesForConfig(ctx, workload, config)
 	require.ErrorContains(t, err, "get AnyWorkload webhook certificate")
 	require.NoError(t, workload.Create(ctx, &corev1.Secret{
-		ObjectMeta: metav1.ObjectMeta{Name: constants.AnyworkloadControllerTLSSecretName, Namespace: config.Namespace},
+		ObjectMeta: metav1.ObjectMeta{Name: servingSecretName, Namespace: config.Namespace},
 		Data:       map[string][]byte{corev1.TLSCertKey: ca},
 	}))
 	for _, resource := range assertResourcesEnabled(t, workload, config, true) {
-		require.Empty(t, resource.Object.GetAnnotations()[utils.OpenShiftInjectCABundle])
+		require.Empty(t, resource.Object.GetAnnotations()[injectServiceCA])
 		require.NoError(t, workload.Create(ctx, resource.Object))
 	}
 	assertAdmissionReady(t, workload, config.Namespace, true)
