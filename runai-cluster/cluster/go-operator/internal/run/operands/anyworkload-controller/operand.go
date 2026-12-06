@@ -34,8 +34,12 @@ const (
 //+kubebuilder:rbac:groups=admissionregistration.k8s.io,resources=validatingadmissionpolicybindings,verbs=get;create;update;watch;patch;delete;list
 
 type operand struct {
-	enabled   bool
-	resources []operands.Resource
+	runaiConfig *runv1.RunaiConfig
+	resources   []operands.Resource
+
+	// Keep serving the fail-closed Argo webhooks during disable until their
+	// configurations are gone and the API server can stop calling them.
+	retainForArgoAdmission bool
 }
 
 func (o *operand) Name() string {
@@ -51,17 +55,17 @@ func (o *operand) Status(ctx context.Context) (operands.Status, error) {
 }
 
 func (o *operand) Enabled() bool {
-	return o.enabled
+	return *o.runaiConfig.Spec.AnyworkloadController.Enabled || o.retainForArgoAdmission
 }
 
 func Operand(ctx context.Context, k8sReader kc.HybridClient, runaiConfig *runv1.RunaiConfig) operands.Operand {
-	enabled := *runaiConfig.Spec.AnyworkloadController.Enabled
-	if !enabled {
+	var retainForArgoAdmission bool
+	if !*runaiConfig.Spec.AnyworkloadController.Enabled {
 		installed, err := runutils.ArgoSetupAdmissionInstalled(ctx, k8sReader)
 		if err != nil {
 			log.FromContext(ctx).Error(err, "Retaining AnyWorkload while Argo admission state is unknown")
 		}
-		enabled = installed || err != nil
+		retainForArgoAdmission = installed || err != nil
 	}
 	operandResources := []operands.Resource{
 		resources.NewDeploymentResource(name, k8sReader, runaiConfig),
@@ -78,7 +82,8 @@ func Operand(ctx context.Context, k8sReader kc.HybridClient, runaiConfig *runv1.
 	)...)
 
 	return &operand{
-		enabled:   enabled,
-		resources: operandResources,
+		runaiConfig:            runaiConfig,
+		resources:              operandResources,
+		retainForArgoAdmission: retainForArgoAdmission,
 	}
 }

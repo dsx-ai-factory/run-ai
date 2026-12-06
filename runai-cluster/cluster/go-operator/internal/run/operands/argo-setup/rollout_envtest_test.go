@@ -17,7 +17,9 @@ import (
 	"time"
 
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants"
+	anyworkloadcontroller "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/go-operator/internal/run/operands/anyworkload-controller"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/go-operator/internal/run/utils"
+	kc "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/go-operator/pkg/kube-client"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/go-operator/pkg/operands"
 	runv1 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1"
 	runv1internal "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1/runai-internal"
@@ -107,9 +109,10 @@ func TestArgoAdmissionUpgradeAndDisableOnWorkloadCluster(t *testing.T) {
 	}
 	require.NoError(t, workload.Create(ctx, template))
 	config.Spec.AnyworkloadController.Enabled = ptr.To(false)
+	workloadClient := kc.New(workload, workload, nil)
 	assertResourcesEnabled(t, management, config, false)
 	assertResourcesEnabled(t, workload, config, true)
-	assertAdmissionInstalled(t, workload, true)
+	require.True(t, anyworkloadcontroller.Operand(ctx, workloadClient, config).Enabled())
 	require.NoError(t, workload.Delete(ctx, template))
 	require.NoError(t, workload.Delete(ctx, binding))
 	require.NoError(t, workload.Get(ctx, client.ObjectKeyFromObject(binding), binding))
@@ -122,11 +125,11 @@ func TestArgoAdmissionUpgradeAndDisableOnWorkloadCluster(t *testing.T) {
 	}, 5*time.Second, 100*time.Millisecond)
 	require.NoError(t, workload.Create(ctx, grantBinding(constants.ArgoWorkflowRole, "unrelated", "dedicated")))
 	resources = assertResourcesEnabled(t, workload, config, false)
-	for _, resource := range resources {
-		require.NoError(t, workload.Delete(ctx, resource.Object))
-	}
+	require.NoError(t, workload.Delete(ctx, resources[0].Object))
+	require.True(t, anyworkloadcontroller.Operand(ctx, workloadClient, config).Enabled())
+	require.NoError(t, workload.Delete(ctx, resources[1].Object))
 	assertAdmissionReady(t, workload, config.Namespace, false)
-	assertAdmissionInstalled(t, workload, false)
+	require.False(t, anyworkloadcontroller.Operand(ctx, workloadClient, config).Enabled())
 
 	config.Spec.Internal.Global.Platform.KubernetesFlavor = ""
 	config.Spec.AnyworkloadController.Enabled = ptr.To(true)
@@ -231,11 +234,4 @@ func assertAdmissionReady(t *testing.T, workload client.Reader, namespace string
 	ready, err := utils.ArgoSetupAdmissionReady(context.Background(), workload, namespace)
 	require.NoError(t, err)
 	require.Equal(t, want, ready)
-}
-
-func assertAdmissionInstalled(t *testing.T, workload client.Reader, want bool) {
-	t.Helper()
-	installed, err := utils.ArgoSetupAdmissionInstalled(context.Background(), workload)
-	require.NoError(t, err)
-	require.Equal(t, want, installed)
 }
