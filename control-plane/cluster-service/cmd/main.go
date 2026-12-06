@@ -66,12 +66,8 @@ func init() {
 		logging.Fatalf("Failed to initialize database: %v", err)
 	}
 	authorization_client.Init(nil)
-	useMocks := runai_config.Get[*config.Service]().UseMocks
-	if useMocks {
-		logging.Warnf("This binary was built with mocks: authorization is permissive and service clients are mocked. It must never run outside integration tests")
+	if runai_config.Get[*config.Service]().UseMocks {
 		authorization_client.SetMockAuthorizationClient(auth.MockService{})
-	} else if os.Getenv("USE_MOCKS") != "" {
-		logging.Warnf("USE_MOCKS is ignored: mocks are a build-time flag (see runai-common-packages/config/buildflags), and this binary was built without them")
 	}
 	err := cache.Init(nil)
 	if err != nil {
@@ -81,7 +77,7 @@ func init() {
 
 	backendConfig := runai_config.Get[*config.Backend]()
 	var backendClient setting.BackendClient = clients.NewBackendClient(backendConfig.TempBackendSettingsUrl)
-	if useMocks {
+	if runai_config.Get[*config.Service]().UseMocks {
 		backendClient = mocks.BackendClient{}
 	}
 	setting.Init(&setting.SettingConfig{
