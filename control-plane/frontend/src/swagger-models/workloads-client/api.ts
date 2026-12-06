@@ -35358,7 +35358,7 @@ export const WorkflowsApiAxiosParamCreator = function (configuration?: Configura
         syncWorkflowProgress: async (workflowProgressSyncRequest: Array<WorkflowProgressSyncRequest>, options: AxiosRequestConfig = {}): Promise<RequestArgs> => {
             // verify required parameter 'workflowProgressSyncRequest' is not null or undefined
             assertParamExists('syncWorkflowProgress', 'workflowProgressSyncRequest', workflowProgressSyncRequest)
-            const localVarPath = `/api/v1/workloads/workflow-progress/sync`;
+            const localVarPath = `/api/v1/workflows/progress-sync`;
             // use dummy base URL string because the URL constructor only accepts absolute URLs.
             const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
             let baseOptions;

@@ -153,7 +153,7 @@ Class | Method | HTTP request | Description
 *WorkflowsAPI* | [**DeleteWorkflow**](docs/WorkflowsAPI.md#deleteworkflow) | **Delete** /api/v1/workflows/{workloadId} | Delete a workflow.
 *WorkflowsAPI* | [**GetWorkflow**](docs/WorkflowsAPI.md#getworkflow) | **Get** /api/v1/workflows/{workloadId} | Get workflow data.
 *WorkflowsAPI* | [**GetWorkflowProgress**](docs/WorkflowsAPI.md#getworkflowprogress) | **Get** /api/v1/workloads/{workloadId}/workflow-progress | Get the progress of a workflow.
-*WorkflowsAPI* | [**SyncWorkflowProgress**](docs/WorkflowsAPI.md#syncworkflowprogress) | **Post** /api/v1/workloads/workflow-progress/sync | Sync the progress of workflows from the cluster.
+*WorkflowsAPI* | [**SyncWorkflowProgress**](docs/WorkflowsAPI.md#syncworkflowprogress) | **Post** /api/v1/workflows/progress-sync | Sync the progress of workflows from the cluster.
 *WorkflowsAPI* | [**UpdateWorkflowProgress**](docs/WorkflowsAPI.md#updateworkflowprogress) | **Patch** /api/v1/workloads/{workloadId}/workflow-progress | Update entries of a workflow&#39;s progress from the cluster.
 *WorkloadActionsAPI* | [**GetWorkloadActionsHistory**](docs/WorkloadActionsAPI.md#getworkloadactionshistory) | **Get** /api/v1/workloads/{workloadId}/actions | Get workload action history.
 *WorkloadActionsAPI* | [**InternalCreateWorkloadActions**](docs/WorkloadActionsAPI.md#internalcreateworkloadactions) | **Post** /internal/workloads/actions | Store workload actions.

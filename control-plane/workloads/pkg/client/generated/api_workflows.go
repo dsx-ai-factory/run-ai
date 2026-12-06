@@ -827,7 +827,7 @@ func (a *WorkflowsAPIService) SyncWorkflowProgressExecute(r ApiSyncWorkflowProgr
 		return nil, &GenericOpenAPIError{error: err.Error()}
 	}
 
-	localVarPath := localBasePath + "/api/v1/workloads/workflow-progress/sync"
+	localVarPath := localBasePath + "/api/v1/workflows/progress-sync"
 
 	localVarHeaderParams := make(map[string]string)
 	localVarQueryParams := url.Values{}
