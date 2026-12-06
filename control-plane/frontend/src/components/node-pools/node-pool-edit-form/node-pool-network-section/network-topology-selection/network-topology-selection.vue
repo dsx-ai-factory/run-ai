@@ -29,7 +29,7 @@
       />
     </div>
 
-    <div v-if="loadError" class="row items-center q-gutter-sm text-negative" role="alert">
+    <div v-if="loadError && !notifyLoadError" class="row items-center q-gutter-sm text-negative" role="alert">
       <span>{{ loadError }}</span>
       <runai-btn
         aid="network-topologies-retry"
@@ -93,16 +93,18 @@
 </template>
 <script lang="ts">
 import type { PropType } from "vue";
-import { defineComponent } from "vue";
+import { defineComponent, ref } from "vue";
 import { RunaiSection } from "@/components/common/runai-section";
 import { RunaiSelect } from "@/components/common/runai-select";
 import { RunaiBaseDialog } from "@/components/common/runai-base-dialog";
 import { RunaiBtn } from "@/components/common/runai-btn";
 import { NetworkTopologyForm } from "@/components/cluster/cluster-network-topologies-modal/network-topology-form";
+import { useNodePoolErrorNotification } from "@/composables/node-pool/use-node-pool-error-notification.composable";
 import type { NetworkTopology, NetworkTopologyCreateRequest } from "@/swagger-models/cluster-service-client";
 import { clusterService } from "@/services/control-plane/cluster.service/cluster.service";
 import { filterUtil } from "@/utils/filter.util/filter.util";
 import { alertUtil } from "@/utils/alert.util";
+import { ErrorAlert } from "@/utils/error-alert.util";
 import type { ISelectOption } from "@/models/global.model";
 
 export default defineComponent({
@@ -122,6 +124,10 @@ export default defineComponent({
       type: Boolean,
       default: true,
     },
+    notifyLoadError: {
+      type: Boolean,
+      default: false,
+    },
     networkTopologyName: {
       type: String,
       default: "",
@@ -135,14 +141,41 @@ export default defineComponent({
     return {
       showCreationModal: false,
       externalSubmitTrigger: 0,
-
-      networkTopologies: [] as NetworkTopology[],
-      loadingNetworkTopologies: false,
-      loadError: "",
-      requestId: 0,
-
-      creating: false,
     };
+  },
+  setup(props, { emit }) {
+    const networkTopologies = ref<NetworkTopology[]>([]);
+    const loadingNetworkTopologies = ref(false);
+    const loadError = ref("");
+    const requestId = ref(0);
+    const creating = ref(false);
+
+    async function loadNetworkTopologies() {
+      if (creating.value) return;
+      const request = ++requestId.value;
+      loadError.value = "";
+      loadingNetworkTopologies.value = !!props.clusterId;
+      if (!props.clusterId) return;
+      try {
+        const topologies = await clusterService.getNetworkTopologies([
+          filterUtil.getEqualsFilterString("clusterId", props.clusterId),
+        ]);
+        if (request !== requestId.value) return;
+        networkTopologies.value = topologies;
+        loadingNetworkTopologies.value = false;
+        emit("loaded", topologies);
+      } catch (error) {
+        if (request !== requestId.value) return;
+        console.error("Failed to load network topologies", error);
+        loadError.value = "Failed to load network topologies";
+        loadingNetworkTopologies.value = false;
+      }
+    }
+
+    useNodePoolErrorNotification(() =>
+      props.notifyLoadError && loadError.value ? ErrorAlert.failedLoadingMessage("network topologies") : undefined,
+    );
+    return { networkTopologies, loadingNetworkTopologies, loadError, requestId, creating, loadNetworkTopologies };
   },
   computed: {
     selectDisabled(): boolean {
@@ -163,27 +196,6 @@ export default defineComponent({
     },
   },
   methods: {
-    async loadNetworkTopologies(): Promise<void> {
-      if (this.creating) return;
-      const requestId = ++this.requestId;
-      this.loadError = "";
-      this.loadingNetworkTopologies = !!this.clusterId;
-      if (!this.clusterId) return;
-      try {
-        const topologies = await clusterService.getNetworkTopologies([
-          filterUtil.getEqualsFilterString("clusterId", this.clusterId),
-        ]);
-        if (requestId !== this.requestId) return;
-        this.networkTopologies = topologies;
-        this.loadingNetworkTopologies = false;
-        this.$emit("loaded", topologies);
-      } catch (error) {
-        if (requestId !== this.requestId) return;
-        console.error("Failed to load network topologies", error);
-        this.loadError = "Failed to load network topologies";
-        this.loadingNetworkTopologies = false;
-      }
-    },
     async createNetworkTopology(request: NetworkTopologyCreateRequest): Promise<void> {
       if (!this.showCreationModal || !this.canStartCreation) return;
       if (request.clusterId !== this.clusterId) {

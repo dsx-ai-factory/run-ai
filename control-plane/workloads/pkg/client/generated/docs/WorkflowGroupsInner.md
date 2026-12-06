@@ -6,7 +6,7 @@ Name | Type | Description | Notes
 ------------ | ------------- | ------------- | -------------
 **DependsOn** | Pointer to **[]string** | The names of the groups that must finish successfully before this group starts. If one of them fails, this group doesn&#39;t start. | [optional] 
 **Leader** | Pointer to **NullableString** | The name of the group&#39;s lead task. When the leader ends, the group ends with the leader&#39;s result, and the group&#39;s other tasks are stopped. Without a leader, the group ends when all its tasks have ended, and fails if any of them failed. | [optional] 
-**Name** | Pointer to **NullableString** | The name of the group. It must be unique in the workflow, and begin with a letter. (mandatory) | [optional] 
+**Name** | Pointer to **NullableString** | The name of the group. It must be unique in the workflow, begin with a letter, and end with a letter or a digit. (mandatory) | [optional] 
 **NodePools** | Pointer to **[]string** | A prioritized list of node pools for the scheduler to run the workload on. The scheduler will always try to use the first node pool before moving to the next one if the first is not available. | [optional] 
 **SynchronizedStart** | Pointer to [**NullableSynchronizedStart**](SynchronizedStart.md) |  | [optional] 
 **Tasks** | Pointer to [**[]WorkflowTask**](WorkflowTask.md) |  | [optional] 

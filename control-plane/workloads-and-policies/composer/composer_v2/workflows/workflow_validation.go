@@ -15,14 +15,26 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-and-policies/composer"
 	workloadsApi "github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/client/generated"
 	"github.com/dsx-ai-factory/run-ai/runai-application-packages/convutils"
 	"github.com/dsx-ai-factory/run-ai/runai-application-packages/datastructs"
 )
 
 // namePattern is the pattern of group and task names. They become the names of Argo's DAG tasks, which can't begin
-// with a digit.
-var namePattern = regexp.MustCompile(`^[a-z][-a-z0-9]{0,62}$`)
+// with a digit, and the values of the labels of the tasks' pods, which can't end with a '-'.
+var namePattern = regexp.MustCompile(`^[a-z]([-a-z0-9]{0,61}[a-z0-9])?$`)
+
+var (
+	reservedLabels = datastructs.NewSet(
+		workflowPodLabel,
+		workflowGroupLabel,
+		workflowTaskLabel,
+		composer.WorkloadCategoryLabel,
+		composer.SubmittedByLabel,
+	)
+	reservedAnnotations = datastructs.NewSet(composer.SubmittedByAnnotation)
+)
 
 const (
 	// argoTagPrefix begins an Argo template tag. Argo replaces the tags in every string of a template, and has no escape.
@@ -186,16 +198,19 @@ func validateTask(group *workloadsApi.WorkflowGroupsInner, taskIndex int, task *
 }
 
 // validateReservedMetadata verifies that the task's labels and annotations don't replace those that identify the pod's
-// workflow and node, because Argo copies a template's labels and annotations over the pod's.
+// workflow, group, task and node, or those that give the task's row the workflow's category and submitter, because
+// Argo copies a template's labels and annotations over the pod's. The submitter's key is reserved as a label as well, so
+// that no task can appear to have a submitter of its own.
 func validateReservedMetadata(location string, task *workloadsApi.WorkflowTask) *workloadsApi.Error {
 	for index := range task.Labels {
 		name := convutils.Deref(task.Labels[index].Name.Get(), "")
-		if name == workflowPodLabel || strings.HasPrefix(name, argoMetadataPrefix) {
+		if reservedLabels.Has(name) || strings.HasPrefix(name, argoMetadataPrefix) {
 			return badRequest(fmt.Sprintf("%s: labels: '%s' is reserved", location, name))
 		}
 	}
 	for index := range task.Annotations {
-		if name := convutils.Deref(task.Annotations[index].Name.Get(), ""); strings.HasPrefix(name, argoMetadataPrefix) {
+		name := convutils.Deref(task.Annotations[index].Name.Get(), "")
+		if reservedAnnotations.Has(name) || strings.HasPrefix(name, argoMetadataPrefix) {
 			return badRequest(fmt.Sprintf("%s: annotations: '%s' is reserved", location, name))
 		}
 	}
@@ -380,8 +395,8 @@ func upstreamGroups(group *workloadsApi.WorkflowGroupsInner, groupsByName map[st
 
 func validateName(location, name string) *workloadsApi.Error {
 	if !namePattern.MatchString(name) {
-		return badRequest(location + ": the name must begin with a lowercase letter, contain only lowercase letters, " +
-			"digits and '-', and be at most 63 characters long")
+		return badRequest(location + ": the name must begin with a lowercase letter, end with a lowercase letter or a digit, " +
+			"contain only lowercase letters, digits and '-', and be at most 63 characters long")
 	}
 	return nil
 }

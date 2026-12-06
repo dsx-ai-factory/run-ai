@@ -10870,6 +10870,8 @@ paths:
           $ref: '#/components/responses/403Forbidden'
         '404':
           $ref: '#/components/responses/404NotFound'
+        '409':
+          $ref: '#/components/responses/409Conflict'
         '500':
           $ref: '#/components/responses/500InternalServerError'
         '503':
@@ -30136,7 +30138,19 @@ components:
               $ref: '#/components/schemas/PhaseUpdate'
     WorkloadMetricType:
       type: string
-      description: Specify which metric data to request.
+      description: |
+        Specify which metric data to request.
+
+        The vLLM token usage metrics require cluster version 3.1 or later. Each returns one result for the requested `start` to `end` period, so `numberOfSamples` does not apply. The period must be at least one second.
+
+        - `VLLM_PROMPT_TOKENS_TOTAL` - Input tokens processed in the period, including cached input tokens.
+        - `VLLM_GENERATION_TOKENS_TOTAL` - Output tokens generated in the period.
+        - `VLLM_CACHED_PROMPT_TOKENS_TOTAL` - Input tokens served from the prefix cache in the period, already included in `VLLM_PROMPT_TOKENS_TOTAL`. Requires vLLM 0.16.0 or later.
+        - `VLLM_FINISHED_ENGINE_REQUEST_COUNT` - Engine requests that finished in the period.
+        - `VLLM_PROMPT_TOKENS_PER_REQUEST_AVG`, `VLLM_GENERATION_TOKENS_PER_REQUEST_AVG` - Average input or output tokens per finished engine request in the period.
+        - `VLLM_PROMPT_TOKENS_PER_REQUEST_PERCENTILES`, `VLLM_GENERATION_TOKENS_PER_REQUEST_PERCENTILES` - Approximate p50, p95 and p99 input or output tokens per finished engine request in the period.
+
+        All values are in tokens, except the request count.
       enum:
         - GPU_UTILIZATION
         - GPU_MEMORY_USAGE_BYTES
@@ -30175,6 +30189,14 @@ components:
         - VLLM_REQUEST_PREFILL_TIME_SECONDS_PERCENTILES
         - VLLM_REQUEST_DECODE_TIME_SECONDS_PERCENTILES
         - VLLM_INTER_TOKEN_LATENCY_SECONDS_PERCENTILES
+        - VLLM_PROMPT_TOKENS_TOTAL
+        - VLLM_GENERATION_TOKENS_TOTAL
+        - VLLM_CACHED_PROMPT_TOKENS_TOTAL
+        - VLLM_FINISHED_ENGINE_REQUEST_COUNT
+        - VLLM_PROMPT_TOKENS_PER_REQUEST_AVG
+        - VLLM_GENERATION_TOKENS_PER_REQUEST_AVG
+        - VLLM_PROMPT_TOKENS_PER_REQUEST_PERCENTILES
+        - VLLM_GENERATION_TOKENS_PER_REQUEST_PERCENTILES
         - NVLINK_BANDWIDTH_TOTAL
     WorkloadCreationMeta:
       required:
@@ -31309,13 +31331,13 @@ components:
           $ref: '#/components/schemas/PriorityClass'
       type: object
     GroupName:
-      description: The name of the group. It must be unique in the workflow, and begin with a letter. (mandatory)
+      description: The name of the group. It must be unique in the workflow, begin with a letter, and end with a letter or a digit. (mandatory)
       type: string
       minLength: 1
       maxLength: 63
       example: hil
       nullable: true
-      pattern: ^[a-z][-a-z0-9]{0,62}$
+      pattern: ^[a-z]([-a-z0-9]{0,61}[a-z0-9])?$
     GroupDependsOn:
       description: The names of the groups that must finish successfully before this group starts. If one of them fails, this group doesn't start.
       type: array
@@ -31332,7 +31354,7 @@ components:
       maxLength: 63
       example: train
       nullable: true
-      pattern: ^[a-z][-a-z0-9]{0,62}$
+      pattern: ^[a-z]([-a-z0-9]{0,61}[a-z0-9])?$
     SynchronizedStartPort:
       description: The port that the tasks of the group use to reach each other before they start. It must be a port that the group's tasks don't use. (mandatory when enabled)
       type: integer
@@ -31385,13 +31407,13 @@ components:
       nullable: true
       pattern: .*
     TaskName:
-      description: The name of the task. It must be unique in its group, and begin with a letter. It can be omitted in a group with a single task, which then takes the group's name.
+      description: The name of the task. It must be unique in its group, begin with a letter, and end with a letter or a digit. It can be omitted in a group with a single task, which then takes the group's name.
       type: string
       minLength: 1
       maxLength: 63
       example: train
       nullable: true
-      pattern: ^[a-z][-a-z0-9]{0,62}$
+      pattern: ^[a-z]([-a-z0-9]{0,61}[a-z0-9])?$
     TaskRetryLimit:
       description: The maximum number of retries. The task is retried when it ends with one of `onExitCodes`, when it's preempted, and after an infrastructure error such as a lost node. 0 means that the task isn't retried, and fails on its first failure or preemption.
       type: integer

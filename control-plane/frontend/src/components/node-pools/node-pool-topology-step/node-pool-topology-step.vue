@@ -24,7 +24,7 @@
       full-width
       @leave-page="emit('leave-approved')"
     >
-      <runai-expansion-wrapper role="group" no-first-top-padding>
+      <runai-expansion-wrapper role="group" no-first-top-padding no-last-bottom-padding>
         <runai-expansion-item label="Network &amp; placement" default-opened disable-closing body-no-padding>
           <fieldset class="topology-fields" :disabled="busy || !canSave">
             <network-topology-selection
@@ -36,13 +36,12 @@
               :network-topology-name="selectedTopologyName"
               :disable="busy || !canSave || !canReadTopologies"
               :can-create="canCreateTopology && canSave"
+              notify-load-error
               @select="draft.networkTopologyId = $event"
               @loaded="topologies = $event"
               @creating="topologyCreating = $event"
             />
-            <p v-else class="text-b-subtitle2" role="status">
-              You do not have permission to view network topologies. The saved topology is preserved.
-            </p>
+            <p v-else class="text-b-subtitle2" role="status">You do not have permission to view network topologies.</p>
             <section class="mnnvl-section">
               <runai-radio-options
                 aid="topology-mnnvl"
@@ -81,14 +80,14 @@
                 :aria-describedby="invalidMnnvlLabel ? 'node-pool-mnnvl-label-error' : undefined"
               >
                 <template #error>
-                  <span id="node-pool-mnnvl-label-error" role="alert">
+                  <span id="node-pool-mnnvl-label-error" class="text-b-body1 text-negative" role="alert">
                     Enter a label / Key must fit the following regular expression
                     (([A-Za-z0-9][-A-Za-z0-9_.]*)?[A-Za-z0-9])?/?([A-Za-z0-9][-A-Za-z0-9_.]*)?[A-Za-z0-9]
                   </span>
                 </template>
               </q-input>
             </runai-section>
-            <p class="q-ma-none text-b-subtitle2 italic">
+            <p class="topology-help text-b-subtitle2 italic">
               For more information, see the
               <a :href="DOCS.TOPOLOGIES.GB200" target="_blank" rel="noopener noreferrer"
                 >Using GB200 NVL72 and Multi-Node NVLink Domains guide</a
@@ -108,9 +107,9 @@
                   >
                 </runai-tooltip>
               </div>
-              <p class="q-ma-none text-b-subtitle2">
+              <p class="topology-help text-b-subtitle2 italic">
                 For more information on the prerequisites and configuration requirements, see the
-                <a class="italic" :href="DOCS.NODE_POOLS.NUMA_AWARE_SCHEDULING" target="_blank" rel="noopener noreferrer"
+                <a :href="DOCS.NODE_POOLS.NUMA_AWARE_SCHEDULING" target="_blank" rel="noopener noreferrer"
                   >Configuring NUMA-Aware Scheduling guide</a
                 >
               </p>
@@ -379,17 +378,17 @@ async function save() {
 .numa-tooltip-content {
   white-space: pre-line;
 }
+.topology-help {
+  margin: 0;
+}
 .numa-section {
-  margin-top: 26px;
+  margin-top: 4px; // This group follows the GB200 help text with a 30px gap.
 }
 .numa-control {
   display: flex;
   align-items: center;
   gap: 16px;
   margin-bottom: 8px;
-}
-.placement-section {
-  margin-top: 4px;
 }
 .placement-group {
   display: flex;
