@@ -35,11 +35,20 @@ NVIDIA Run:ai uses the following third-party components which are managed as Kub
     --set thanos.query.autoscaling.maxReplicas=2 \
     --set thanos.query.autoscaling.minReplicas=2 
     ```
-*   **Keycloak** **-** By default, Keycloak sets a minimum of 3 pods and will scale to more on transaction load. To scale Keycloak, use the following NVIDIA Run:ai control plane helm flags:
+*   **Keycloak** **-** Keycloak stores its persistent data in PostgreSQL, in a dedicated `keycloak` schema. When you connect NVIDIA Run:ai to an [external PostgreSQL instance](../system-requirements/third-party-services.md#using-an-external-postgresql-instance), Keycloak uses that same instance, so a highly available PostgreSQL also protects the Keycloak data.
 
-    ```bash
-    --set keycloakx.autoscaling.enabled=true
-    ```
+    By default, Keycloak is deployed with a single replica. To achieve high availability, use one of the following NVIDIA Run:ai control plane helm flags:
+
+    * Fixed number of replicas:
+
+      ```bash
+      --set keycloakx.replicas=<NUMBER_OF_REPLICAS>
+      ```
+    * Autoscaling, with a minimum of 3 replicas that scales to more on transaction load:
+
+      ```bash
+      --set keycloakx.autoscaling.enabled=true
+      ```
 
 ### Cluster Services Replicas <a href="#nvidia-run-ai-services-replicas" id="nvidia-run-ai-services-replicas"></a>
 
