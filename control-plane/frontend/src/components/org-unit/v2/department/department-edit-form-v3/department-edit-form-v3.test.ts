@@ -1209,7 +1209,10 @@ describe("DepartmentEditFormV3", () => {
       const nodePoolTotals = { [mockCpuEnabledNodePool.name]: { cpuCores: 64, memoryBytes: 1024 } };
       const wrapper = await mountAtStep(EStepNames.CPUQuota, { isNewDepartment: false, nodePoolTotals });
 
-      expect(wrapper.findComponent(NodePoolsPriorityList).props("nodePools")).toEqual([mockCpuEnabledNodePool.name]);
+      expect(wrapper.findComponent(NodePoolsPriorityList).props()).toMatchObject({
+        nodePools: [mockCpuEnabledNodePool.name],
+        alwaysShow: true,
+      });
       expect(cpuStub(wrapper).props()).toMatchObject({
         departmentId: twoPoolDepartment.id,
         nodePoolId: mockCpuEnabledNodePool.id,

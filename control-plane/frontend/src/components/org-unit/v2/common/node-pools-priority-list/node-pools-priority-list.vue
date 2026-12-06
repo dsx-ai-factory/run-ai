@@ -38,11 +38,13 @@ export interface Props {
   disableReorder?: boolean;
   disableReorderTooltip?: string;
   hideReorder?: boolean;
+  alwaysShow?: boolean;
 }
 
 const props = withDefaults(defineProps<Props>(), {
   disableReorder: false,
   hideReorder: false,
+  alwaysShow: false,
 });
 
 const emit = defineEmits<{
@@ -50,7 +52,7 @@ const emit = defineEmits<{
   "update:node-pools": [nodePools: string[]];
 }>();
 
-const showList = computed(() => props.nodePools.length > 1);
+const showList = computed(() => props.alwaysShow || props.nodePools.length > 1);
 </script>
 
 <style scoped lang="scss">

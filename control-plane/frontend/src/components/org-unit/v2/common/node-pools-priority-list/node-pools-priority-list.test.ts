@@ -40,6 +40,12 @@ describe("NodePoolsPriorityList", () => {
     expect(wrapper.find('[aid="node-pool-content"]').exists()).toBe(true);
   });
 
+  it("shows a single node pool when told to always show the list", () => {
+    const wrapper = mountList({ nodePools: ["default"], alwaysShow: true });
+
+    expect(wrapper.findComponent(RunaiPriorityList).props("items")).toEqual(["default"]);
+  });
+
   it("emits the selected node pool", async () => {
     const wrapper = mountList();
 

@@ -80,6 +80,7 @@
         v-model="guardedSelectedNodePool"
         class="node-pool-step"
         :node-pools="stepNodePools"
+        :always-show="!isSingleNodePool"
         :hide-reorder="readOnly"
         :disable-reorder="!isReorderStep || isDepartmentSubmitting"
         :disable-reorder-tooltip="isReorderStep ? undefined : EOrgUnitFormTooltip.NodePoolsReorderOnGpuStep"
