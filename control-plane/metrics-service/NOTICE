@@ -87,13 +87,13 @@ Dependencies
 | `github.com/mitchellh/mapstructure` | v1.5.0 | MIT | https://github.com/mitchellh/mapstructure/blob/v1.5.0/LICENSE |
 | `github.com/munnerz/goautoneg` | v0.0.0-20191010083416-a7dc8b61c822 | BSD-3-Clause | https://github.com/munnerz/goautoneg/blob/a7dc8b61c822/LICENSE |
 | `github.com/nats-io/nats.go` | v1.56.0 | Apache-2.0 | https://github.com/nats-io/nats.go/blob/v1.56.0/LICENSE |
-| `github.com/nats-io/nkeys` | v0.4.17 | Apache-2.0 | https://github.com/nats-io/nkeys/blob/v0.4.17/LICENSE |
+| `github.com/nats-io/nkeys` | v0.4.18 | Apache-2.0 | https://github.com/nats-io/nkeys/blob/v0.4.18/LICENSE |
 | `github.com/nats-io/nuid` | v1.0.1 | Apache-2.0 | https://github.com/nats-io/nuid/blob/v1.0.1/LICENSE |
 | `github.com/oklog/ulid` | v1.3.1 | Apache-2.0 | https://github.com/oklog/ulid/blob/v1.3.1/LICENSE |
 | `github.com/paulmach/orb` | v0.14.0 | MIT | https://github.com/paulmach/orb/blob/v0.14.0/LICENSE.md |
 | `github.com/pelletier/go-toml/v2` | v2.4.3 | MIT | https://pkg.go.dev/github.com/pelletier/go-toml/v2@v2.4.3?tab=licenses |
 | `github.com/philhofer/fwd` | v1.2.1 | MIT | https://github.com/philhofer/fwd/blob/v1.2.1/LICENSE.md |
-| `github.com/pierrec/lz4/v4` | v4.1.34 | BSD-3-Clause | https://pkg.go.dev/github.com/pierrec/lz4/v4@v4.1.34?tab=licenses |
+| `github.com/pierrec/lz4/v4` | v4.1.35 | BSD-3-Clause | https://pkg.go.dev/github.com/pierrec/lz4/v4@v4.1.35?tab=licenses |
 | `github.com/pkg/errors` | v0.9.1 | BSD-2-Clause | https://github.com/pkg/errors/blob/v0.9.1/LICENSE |
 | `github.com/prometheus/client_golang/internal/github.com/golang/gddo/httputil` | v1.25.0 | BSD-3-Clause | https://github.com/prometheus/client_golang/blob/v1.25.0/internal/github.com/golang/gddo/LICENSE |
 | `github.com/prometheus/client_golang/prometheus` | v1.25.0 | Apache-2.0 | https://github.com/prometheus/client_golang/blob/v1.25.0/LICENSE |
@@ -155,7 +155,7 @@ Dependencies
 | `gorm.io/driver/postgres` | v1.6.3 | MIT | https://pkg.go.dev/gorm.io/driver/postgres@v1.6.3?tab=licenses |
 | `gorm.io/gorm` | v1.31.2 | MIT | https://pkg.go.dev/gorm.io/gorm@v1.31.2?tab=licenses |
 | `gorm.io/plugin/opentelemetry` | v0.1.16 | MIT | https://pkg.go.dev/gorm.io/plugin/opentelemetry@v0.1.16?tab=licenses |
-| `k8s.io/utils/ptr` | v0.0.0-20261023123148-ca04ba58ecab | Apache-2.0 | https://pkg.go.dev/k8s.io/utils@v0.0.0-20261023123148-ca04ba58ecab?tab=licenses |
+| `k8s.io/utils/ptr` | v0.0.0-20261203222508-229abab9d2c4 | Apache-2.0 | https://pkg.go.dev/k8s.io/utils@v0.0.0-20261203222508-229abab9d2c4?tab=licenses |
 
 ================================================================================
 License texts

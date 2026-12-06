@@ -268,6 +268,37 @@ describe("network topology selection", () => {
     expect(wrapper.emitted("select")).toBeUndefined();
   });
 
+  it("keeps the saved topology when the wizard catalog notification is dismissed", async () => {
+    vi.mocked(clusterService.getNetworkTopologies).mockRejectedValueOnce(new Error("offline"));
+    mountComponent({
+      networkTopologyId: "topology-1",
+      networkTopologyName: "Saved Fabric",
+      notifyLoadError: true,
+    });
+    await flushPromises();
+    const findNotification = () =>
+      Array.from(document.querySelectorAll(".q-notification")).find(
+        (notification) =>
+          notification.querySelector(".q-notification__message")?.textContent ===
+          "Network topologies couldn't be loaded",
+      );
+    const notification = findNotification();
+    expect(notification).toBeDefined();
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false);
+    expect(wrapper.getComponent(RunaiSelect).props("options")).toContainEqual({
+      value: "topology-1",
+      label: "Saved Fabric",
+    });
+    const actions = notification?.querySelectorAll("button");
+    expect(actions).toHaveLength(1);
+    const dismiss = actions?.item(0);
+    expect(dismiss?.querySelector(".ph-x")).toBeTruthy();
+    dismiss?.click();
+    await vi.waitFor(() => expect(findNotification()).toBeUndefined());
+    expect(clusterService.getNetworkTopologies).toHaveBeenCalledOnce();
+    expect(wrapper.emitted("select")).toBeUndefined();
+  });
+
   it("ignores an older cluster response after the selected cluster changes", async () => {
     const first = deferred<NetworkTopology[]>();
     vi.mocked(clusterService.getNetworkTopologies).mockReturnValueOnce(first.promise);
