@@ -46,20 +46,23 @@ func DbUpsertWorkflowProgressEntries(ctx context.Context, workloadID uuid.UUID, 
 // workflows whose progress failed to sync. A failed workflow is rolled back without failing the others, so a workflow
 // that isn't in the control plane yet doesn't block the progress of the others.
 func DbSyncWorkflowsProgress(ctx context.Context, tenantID uint, entriesByWorkload map[uuid.UUID][]models.WorkflowProgressEntry) ([]uuid.UUID, *api.Error) {
+	// the savepoint moves past each workflow that synced, so rolling back to it discards only the workflow that failed
+	const lastSyncedWorkflow = "last_synced_workflow"
+
 	tx := runaidb.DB().WithContext(ctx).Begin()
 	committed := false
 	defer orm.FinalizeTransaction(tx, &committed)
-	tx.SavePoint("sp")
+	tx.SavePoint(lastSyncedWorkflow)
 
 	var failedWorkloads []uuid.UUID
 	for workloadID, entries := range entriesByWorkload {
 		if dbErr := dbSyncWorkflowProgress(ctx, tx, tenantID, workloadID, entries); dbErr != nil {
 			logging.WithCtx(runaictx.LoggerHook(ctx)).Warnf("Failed to sync the progress of workflow <%s>, error: %s",
 				workloadID, dbErr.Message)
-			tx.RollbackTo("sp")
+			tx.RollbackTo(lastSyncedWorkflow)
 			failedWorkloads = append(failedWorkloads, workloadID)
 		} else {
-			tx.SavePoint("sp")
+			tx.SavePoint(lastSyncedWorkflow)
 		}
 	}
 
