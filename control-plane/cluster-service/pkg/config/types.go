@@ -7,8 +7,6 @@ package config
 
 import (
 	"time"
-
-	"github.com/dsx-ai-factory/run-ai/runai-common-packages/config/buildflags"
 )
 
 // ServiceConfig holds top-level service configuration
@@ -17,6 +15,8 @@ type Service struct {
 	MaxWaitForClusterGracefulDelete        time.Duration `mapstructure:"max_wait_for_cluster_graceful_delete"`
 	ClusterCleanerRunTiming                time.Duration `mapstructure:"cluster_cleaner_run_timing"`
 	PubsubInitialized                      bool
+	// UseMocks swaps the authorization client and the service clients for permissive mocks. Integration tests only.
+	UseMocks bool `mapstructure:"use_mocks" config:"buildflag"`
 }
 
 func (s *Service) SetDefaults() {
@@ -24,13 +24,8 @@ func (s *Service) SetDefaults() {
 	s.MaxWaitForClusterGracefulDelete = 30 * time.Minute
 	s.ClusterCleanerRunTiming = 1 * time.Hour
 	s.PubsubInitialized = false
+	s.UseMocks = false
 }
-
-type BuildFlags struct {
-	UseMocks bool `buildflag:"use_mocks" default:"false"`
-}
-
-var Build = buildflags.MustLoad[BuildFlags]()
 
 // Environment holds environment-specific configuration
 type Environment struct {

@@ -66,7 +66,8 @@ func init() {
 		logging.Fatalf("Failed to initialize database: %v", err)
 	}
 	authorization_client.Init(nil)
-	if config.Build.UseMocks {
+	useMocks := runai_config.Get[*config.Service]().UseMocks
+	if useMocks {
 		logging.Warnf("This binary was built with mocks: authorization is permissive and service clients are mocked. It must never run outside integration tests")
 		authorization_client.SetMockAuthorizationClient(auth.MockService{})
 	} else if os.Getenv("USE_MOCKS") != "" {
@@ -80,7 +81,7 @@ func init() {
 
 	backendConfig := runai_config.Get[*config.Backend]()
 	var backendClient setting.BackendClient = clients.NewBackendClient(backendConfig.TempBackendSettingsUrl)
-	if config.Build.UseMocks {
+	if useMocks {
 		backendClient = mocks.BackendClient{}
 	}
 	setting.Init(&setting.SettingConfig{
@@ -161,7 +162,7 @@ func initServices(ctx context.Context) *services.ClusterServiceServices {
 	authorizationClient := authorization_client.NewAuthorizationClient()
 	tenantSettingsClient := clients.NewTenantSettingsClient(backendConfig.TempBackendSettingsUrl)
 	tmClient := tenantsmanager.New(appConfig.TenantsManagerServiceUrl)
-	if config.Build.UseMocks {
+	if serviceConfig.UseMocks {
 		idmClient = mocks.NewIdmClient()
 		tenantSettingsClient = mocks.NewTenantSettingsClient()
 		tmClient = mocks.NewTenantsManagerClient()
