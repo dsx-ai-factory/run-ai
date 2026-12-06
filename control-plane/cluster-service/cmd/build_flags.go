@@ -3,16 +3,12 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-package build
+package main
 
 import "github.com/dsx-ai-factory/run-ai/runai-common-packages/config/buildflags"
 
-type flags struct {
+type buildFlags struct {
 	UseMocks bool `buildflag:"use_mocks" default:"false"`
 }
 
-var loaded = buildflags.MustLoad[flags]()
-
-func UseMocks() bool {
-	return loaded.UseMocks
-}
+var useMocks = buildflags.MustLoad[buildFlags]().UseMocks
