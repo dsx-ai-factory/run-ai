@@ -673,13 +673,17 @@ describe("scheduling department table", () => {
       const entries = wrapper.findAll(".result-tooltip-description").map((entry) => entry.text());
       expect(entries).toEqual([
         "Guaranteed GPU allocation 0.6",
-        "Weight within rank 12.345%",
+        "Weight within rank 12.35%",
         "Max GPU allocation 3.7",
         "Expected guaranteed GPU allocation 1",
         "Expected over-quota GPU allocation 0",
         "Unmet GPU demand 2",
         "Simulated real-time GPU demand 3",
       ]);
+      const weightCell = wrapper
+        .findAllComponents({ name: "DepartmentResourceEditor" })
+        .find((editor) => editor.props("title") === "Weight within rank");
+      expect(weightCell?.props("displayValue")).toBe("12.35%");
       const allocationMarkers = () =>
         wrapper
           .findAll(".result-tooltip-entry")

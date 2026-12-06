@@ -871,13 +871,9 @@ function resultLegend(row: IDepartmentSchedulingEdit) {
       value: row.quota === -1 ? "Unlimited" : (row.quota ?? "Unknown"),
       kind: "guaranteed",
     });
-  const weightShare = rowWeightPercentage(row);
   entries.push({
     label: ranked.value ? "Weight within rank" : "Weight",
-    value:
-      weightShare == null
-        ? "Unknown"
-        : `${formatUtil.roundToDecimal(weightShare, Math.max(0, 5 - Math.floor(Math.log10(Math.abs(weightShare) || 1))))}%`,
+    value: percentage(row),
     kind: "weight",
   });
   if (maxAllocation.value)
