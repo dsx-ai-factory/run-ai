@@ -356,10 +356,12 @@ if err := buildflags.Load(&flags); err != nil {
 The values come from a single linker variable, a comma-separated `key=value` list, so a service Makefile sets all of its flags with one `-X`:
 
 ```make
+USE_MOCKS=false
+EDITION=community
 GO_LDFLAGS='-X github.com/dsx-ai-factory/run-ai/runai-common-packages/config/buildflags.raw=use_mocks=${USE_MOCKS},edition=${EDITION}'
 ```
 
-Values cannot contain commas. Keep a mock build out of release artifacts, for example by writing it to a separate output directory that only the integration-test image uses.
+Define a Make default for every variable in the string: an unset variable expands to an empty value, which `Load` rejects for a `bool` and which replaces the default of a `string`. Values cannot contain commas. Keep a mock build out of release artifacts, for example by writing it to a separate output directory that only the integration-test image uses.
 
 ## Registering a Root Configuration
 
