@@ -7,33 +7,77 @@ package resources
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"io"
 	"os"
 	"reflect"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
 
 	admissionv1 "k8s.io/api/admissionregistration/v1"
+	corev1 "k8s.io/api/core/v1"
+	rbacv1 "k8s.io/api/rbac/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	k8syaml "k8s.io/apimachinery/pkg/util/yaml"
+	"k8s.io/client-go/kubernetes/scheme"
 	"k8s.io/utils/ptr"
+	"sigs.k8s.io/controller-runtime/pkg/client"
+	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 	"sigs.k8s.io/yaml"
 
+	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants"
 	runv1 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1"
 	runv1internal "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1/runai-internal"
 )
+
+func TestArgoSetupWebhooksStayUntilProjectBindingsAreRemoved(t *testing.T) {
+	const namespace = "runai"
+	config := &runv1.RunaiConfig{ObjectMeta: metav1.ObjectMeta{Namespace: namespace}}
+	config.SetDefaultsWhereNeeded()
+	config.Spec.AnyworkloadController.Enabled = ptr.To(false)
+	template := &corev1.ConfigMap{
+		ObjectMeta: metav1.ObjectMeta{Namespace: namespace, Name: "project-controller-rolebindings-plugin"},
+		Data:       map[string]string{constants.ArgoWorkflowRole + ".yaml": "role binding"},
+	}
+	binding := &rbacv1.RoleBinding{ObjectMeta: metav1.ObjectMeta{Namespace: "runai-project", Name: constants.ArgoWorkflowRole}}
+	for _, tt := range []struct {
+		name    string
+		objects []client.Object
+		keep    bool
+	}{
+		{name: "KRM still publishes the binding template", objects: []client.Object{template}, keep: true},
+		{name: "project still has a binding", objects: []client.Object{binding}, keep: true},
+		{name: "all project bindings removed"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			reader := fake.NewClientBuilder().WithScheme(scheme.Scheme).WithObjects(tt.objects...).
+				WithIndex(&rbacv1.RoleBinding{}, "metadata.name", func(object client.Object) []string { return []string{object.GetName()} }).Build()
+			object, err := ConfigMapForRunaiConfig(context.Background(), reader, config)
+			if err != nil {
+				t.Fatal(err)
+			}
+			names := extractWebhookNames(t, object.(*corev1.ConfigMap).Data["webhooks.yaml"])
+			for _, name := range []string{constants.ArgoSetupValidationName, constants.ArgoSetupMutationName} {
+				if slices.Contains(names, name) != tt.keep {
+					t.Fatalf("webhook %q presence should be %t, found %v", name, tt.keep, names)
+				}
+			}
+		})
+	}
+}
 
 func TestWorkloadRunnerOwnershipRulesAreFeatureGated(t *testing.T) {
 	runaiConfig := &runv1.RunaiConfig{ObjectMeta: metav1.ObjectMeta{Namespace: "runai", Name: "runai"}}
 	runaiConfig.SetDefaultsWhereNeeded()
 
-	assertWorkloadRunnerOwnershipRules(t, webhooksFile(runaiConfig, false)["webhooks.yaml"], false)
+	assertWorkloadRunnerOwnershipRules(t, webhooksFile(runaiConfig, false, true)["webhooks.yaml"], false)
 	runaiConfig.Spec.Global.EnableWorkloadOwnershipProtection = ptr.To(true)
-	assertWorkloadRunnerOwnershipRules(t, webhooksFile(runaiConfig, false)["webhooks.yaml"], true)
+	assertWorkloadRunnerOwnershipRules(t, webhooksFile(runaiConfig, false, true)["webhooks.yaml"], true)
 }
 
 func TestLegacyOwnershipRulesTargetAnyWorkloadController(t *testing.T) {
@@ -64,7 +108,7 @@ func TestLegacyOwnershipRulesTargetAnyWorkloadController(t *testing.T) {
 		},
 	}
 
-	for _, object := range decodeWebhookObjects(t, webhooksFile(runaiConfig, false)["webhooks.yaml"]) {
+	for _, object := range decodeWebhookObjects(t, webhooksFile(runaiConfig, false, true)["webhooks.yaml"]) {
 		want, tracked := expected[object.GetName()]
 		if !tracked {
 			continue
@@ -113,7 +157,7 @@ func TestOpenShiftOwnershipWebhooksRequestServiceCAInjection(t *testing.T) {
 		"runai-workload-ownership-mutation":                        true,
 		"runai-inference-workload-ownership-mutation":              true,
 	}
-	for _, object := range decodeWebhookObjects(t, webhooksFile(runaiConfig, false)["webhooks.yaml"]) {
+	for _, object := range decodeWebhookObjects(t, webhooksFile(runaiConfig, false, true)["webhooks.yaml"]) {
 		if !want[object.GetName()] {
 			continue
 		}
@@ -225,7 +269,7 @@ func TestWebhookNamesInClusterRoleResourceNames(t *testing.T) {
 
 	// Snapshot installed, so the conditional restore webhook is in the file too.
 	// Without it this guardrail passes vacuously for exactly that name.
-	data := webhooksFile(runaiConfig, true)
+	data := webhooksFile(runaiConfig, true, true)
 	webhooksYAML := data["webhooks.yaml"]
 
 	webhookNames := extractWebhookNames(t, webhooksYAML)
@@ -310,13 +354,15 @@ func TestWebhooksFileContainsOnlySurvivingConfigurations(t *testing.T) {
 	runaiConfig.Spec.AdviceRestartController.Enabled = ptr.To(true)
 	runaiConfig.Spec.Global.EnableWorkloadOwnershipProtection = ptr.To(true)
 
-	webhookNames := extractWebhookNames(t, webhooksFile(runaiConfig, false)["webhooks.yaml"])
+	webhookNames := extractWebhookNames(t, webhooksFile(runaiConfig, false, true)["webhooks.yaml"])
 	sort.Strings(webhookNames)
 	expected := []string{
 		"application-validation",
 		"runai-accessrule-validation",
 		"runai-anyworkload-mutation",
 		"runai-anyworkload-validation",
+		"runai-argo-setup",
+		"runai-argo-setup-pod",
 		"runai-inference-workload-ownership-mutation",
 		"runai-inference-workload-ownership-protection-validation",
 		"runai-pod",
@@ -339,7 +385,7 @@ func TestPodControllerMutationExcludesRunaiJobs(t *testing.T) {
 	}
 	runaiConfig.SetDefaultsWhereNeeded()
 
-	docs := strings.Split(webhooksFile(runaiConfig, false)["webhooks.yaml"], "---")
+	docs := strings.Split(webhooksFile(runaiConfig, false, true)["webhooks.yaml"], "---")
 	for _, doc := range docs {
 		if strings.TrimSpace(doc) == "" {
 			continue

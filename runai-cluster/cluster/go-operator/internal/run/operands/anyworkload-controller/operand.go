@@ -59,6 +59,7 @@ func Operand(k8sReader kc.HybridClient, runaiConfig *runv1.RunaiConfig) operands
 		resources.NewServiceResource(name, k8sReader, runaiConfig),
 		resources.NewServiceMonitorResource(name, k8sReader, runaiConfig),
 		resources.NewSecretResource(name, k8sReader, runaiConfig),
+		resources.NewArgoSetupSecretResource(name, k8sReader, runaiConfig.Namespace),
 	}
 	operandResources = append(operandResources, admissionpolicy.NewResources(
 		name,

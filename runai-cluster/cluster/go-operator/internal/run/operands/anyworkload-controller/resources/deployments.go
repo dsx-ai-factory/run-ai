@@ -266,6 +266,15 @@ func (d *DeploymentResource) buildEnvVars(config *anyworkload_controller.Anywork
 			},
 		},
 		{
+			Name: constants.ArgoSetupSigningKeyEnv,
+			ValueFrom: &v1.EnvVarSource{
+				SecretKeyRef: &v1.SecretKeySelector{
+					LocalObjectReference: v1.LocalObjectReference{Name: argoSetupSecretName},
+					Key:                  argoSetupSecretKey,
+				},
+			},
+		},
+		{
 			Name:  "GODEBUG",
 			Value: outils.FipsGodebugValue(d.runaiConfig, "off"),
 		},

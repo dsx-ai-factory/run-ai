@@ -33,6 +33,8 @@ const (
 	adviceRestartControllerWebhookName  = "runai-advice-restart-dw-mutation" /* #nosec */
 	restartRequestValidationWebhookName = "runai-restartrequest-validation"  /* #nosec */
 	snapshotRestoreWebhookName          = "runai-snapshot-restore"           /* #nosec */
+	argoSetupWebhookName                = "runai-argo-setup"
+	argoSetupPodMutationWebhookName     = "runai-argo-setup-pod"
 	workloadOwnershipValidationName     = "runai-workload-ownership-protection-validation"
 	inferenceOwnershipValidationName    = "runai-inference-workload-ownership-protection-validation"
 	workloadOwnershipMutationName       = "runai-workload-ownership-mutation"
@@ -268,7 +270,7 @@ func castToWebhookConfigurations(objects []unstructured.Unstructured) ([]*regist
 func chooseCertificateDetails(name string, webhookCertificates *WebhookCertificates) *certificates.CertificateDetails {
 	switch name {
 	case workloadOwnershipValidationName, inferenceOwnershipValidationName,
-		workloadOwnershipMutationName, inferenceOwnershipMutationName:
+		workloadOwnershipMutationName, inferenceOwnershipMutationName, argoSetupWebhookName, argoSetupPodMutationWebhookName:
 		return webhookCertificates.AnyworkloadControllerCertificateDetails
 	}
 	if anyworkloadControllerWebhookNamePattern.FindString(name) != "" {

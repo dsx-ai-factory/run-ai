@@ -1,0 +1,18 @@
+/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+package constants
+
+const (
+	ArgoWorkflowLabel               = "workflows.argoproj.io/workflow"
+	ArgoWorkflowNodeIDAnnotation    = "workflows.argoproj.io/node-id"
+	ArgoWorkflowRole                = "runai-argo-workflow"
+	ArgoSetupValidationName         = "runai-argo-setup"
+	ArgoSetupMutationName           = "runai-argo-setup-pod"
+	ArgoSetupPodMutationPath        = "/mutate-argo-setup-pod"
+	ArgoSetupPodValidationPath      = "/validate-argo-setup-pod"
+	ArgoSetupResourceValidationPath = "/validate-argo-setup-resource-v2"
+	ArgoSetupSigningKeyEnv          = "ARGO_SETUP_SIGNING_KEY"
+)

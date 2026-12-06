@@ -33,7 +33,7 @@ func snapshotTestConfig() *runv1.RunaiConfig {
 func restoreWebhook(t *testing.T, snapshotInstalled bool) *admissionv1.MutatingWebhookConfiguration {
 	t.Helper()
 
-	for _, doc := range strings.Split(webhooksFile(snapshotTestConfig(), snapshotInstalled)["webhooks.yaml"], "---") {
+	for _, doc := range strings.Split(webhooksFile(snapshotTestConfig(), snapshotInstalled, false)["webhooks.yaml"], "---") {
 		if !strings.Contains(doc, snapshotRestoreWebhookConfigurationName) {
 			continue
 		}
@@ -137,7 +137,7 @@ func TestSnapshotRestoreWebhookCarriesOpenShiftCABundleAnnotation(t *testing.T) 
 	runaiConfig.Spec.Internal.Global.Platform.KubernetesFlavor = runv1internal.KubernetesFlavorOpenShift
 
 	var found *admissionv1.MutatingWebhookConfiguration
-	for _, doc := range strings.Split(webhooksFile(runaiConfig, true)["webhooks.yaml"], "---") {
+	for _, doc := range strings.Split(webhooksFile(runaiConfig, true, true)["webhooks.yaml"], "---") {
 		if !strings.Contains(doc, snapshotRestoreWebhookConfigurationName) {
 			continue
 		}

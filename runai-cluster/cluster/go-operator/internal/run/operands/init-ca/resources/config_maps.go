@@ -55,7 +55,14 @@ func ConfigMapForRunaiConfig(ctx context.Context, k8sReader client.Reader,
 
 	snapshotInstalled, _, _ := runaipublic.NewRunaiPublicHandler(ctx, k8sReader).IsSnapshotCRDInstalled()
 
-	configMap.Data = webhooksFile(runaiConfig, snapshotInstalled)
+	keepArgoSetup := utils.ArgoSetupEnabled(runaiConfig)
+	if !keepArgoSetup {
+		keepArgoSetup, err = utils.ArgoSetupBindingsPending(ctx, k8sReader, namespace)
+		if err != nil {
+			return nil, err
+		}
+	}
+	configMap.Data = webhooksFile(runaiConfig, snapshotInstalled, keepArgoSetup)
 
 	return configMap, nil
 }
@@ -75,7 +82,7 @@ func ConfigMapStatus(ctx context.Context,
 	return operands.ReadyStatus(), nil
 }
 
-func webhooksFile(runaiConfig *runv1.RunaiConfig, snapshotInstalled bool) map[string]string {
+func webhooksFile(runaiConfig *runv1.RunaiConfig, snapshotInstalled, keepArgoSetup bool) map[string]string {
 	var (
 		namespace = runaiConfig.Namespace
 
@@ -587,6 +594,10 @@ func webhooksFile(runaiConfig *runv1.RunaiConfig, snapshotInstalled bool) map[st
 	// anyworkload webhooks
 	appendWebhookToFile(anyworkloadRunnerValidationWebhook, fileData)
 	appendWebhookToFile(anyworkloadRunnerMutationWebhook, fileData)
+	if keepArgoSetup {
+		appendWebhookToFile(argoSetupWebhook(namespace, anyworkloadServiceName, labels), fileData)
+		appendWebhookToFile(argoSetupPodMutationWebhook(namespace, anyworkloadServiceName, labels), fileData)
+	}
 	for _, webhook := range legacyOwnershipWebhooks {
 		appendWebhookToFile(webhook, fileData)
 	}
