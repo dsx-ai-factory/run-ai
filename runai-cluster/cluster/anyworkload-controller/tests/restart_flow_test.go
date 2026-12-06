@@ -423,6 +423,57 @@ var _ = Describe("Restart Flow Integration Tests", Serial, Ordered, func() {
 			}, timeout, interval).Should(Succeed())
 		})
 
+		It("keeps the condition at the base generation when an update after a restart changes only annotations", func() {
+			runnerName := "flow-annotation-update"
+			runner := createWorkloadRunner(managerCtx, k8sClient, runnerName, restartNS,
+				test.NewJobSetBuilder(runnerName, restartNS).WithDefault().Build(), nil)
+			Eventually(func() error {
+				return k8sClient.Get(managerCtx, types.NamespacedName{Name: runnerName, Namespace: restartNS}, &jobsetv1alpha2.JobSet{})
+			}, timeout, interval).Should(Succeed())
+
+			rr := createResource(managerCtx, k8sClient,
+				newValidRestartRequest(managerCtx, k8sClient, "flow-annotation-update-rr", runner, nil))
+			Eventually(func(g Gomega) {
+				currentRR := &runv1alpha1.RestartRequest{}
+				g.Expect(k8sClient.Get(managerCtx, client.ObjectKeyFromObject(rr), currentRR)).To(Succeed())
+				g.Expect(currentRR.Status.Phase).To(Equal(runv1alpha1.RestartRequestPhaseSucceeded))
+			}, timeout, interval).Should(Succeed())
+
+			By("letting dromos reconcile the generation that the restart left")
+			Eventually(func(g Gomega) {
+				current := &dromosv1alpha1.WorkloadRunner{}
+				g.Expect(k8sClient.Get(managerCtx, client.ObjectKeyFromObject(runner), current)).To(Succeed())
+				g.Expect(current.Spec.ManagedBy).To(BeEmpty())
+				g.Expect(current.Generation).To(BeNumerically(">", runner.Generation))
+				reconciled := apimeta.FindStatusCondition(current.Status.Conditions, dromosv1alpha1.LastReconcileSucceeded)
+				g.Expect(reconciled).NotTo(BeNil())
+				g.Expect(reconciled.ObservedGeneration).To(Equal(current.Generation))
+			}, timeout, interval).Should(Succeed())
+
+			By("delivering an update that changes only annotations, recorded as the agent records it")
+			var baseGeneration int64
+			Eventually(func() error {
+				current := &dromosv1alpha1.WorkloadRunner{}
+				if err := k8sClient.Get(managerCtx, client.ObjectKeyFromObject(runner), current); err != nil {
+					return err
+				}
+				baseGeneration = current.Generation
+				current.Annotations[commonconstants.AnnotationsBackendWorkloadCounter] = "130"
+				current.Annotations[commonconstants.AnnotationsBackendWorkloadBaseGeneration] = fmt.Sprintf("%d", baseGeneration)
+				return k8sClient.Update(managerCtx, current)
+			}, timeout, interval).Should(Succeed())
+
+			Consistently(func(g Gomega) {
+				current := &dromosv1alpha1.WorkloadRunner{}
+				g.Expect(k8sClient.Get(managerCtx, client.ObjectKeyFromObject(runner), current)).To(Succeed())
+				g.Expect(current.Annotations).To(HaveKeyWithValue(commonconstants.AnnotationsBackendWorkloadCounter, "130"))
+				g.Expect(current.Generation).To(Equal(baseGeneration))
+				reconciled := apimeta.FindStatusCondition(current.Status.Conditions, dromosv1alpha1.LastReconcileSucceeded)
+				g.Expect(reconciled).NotTo(BeNil())
+				g.Expect(reconciled.ObservedGeneration).To(BeNumerically("<=", baseGeneration))
+			}, 3*time.Second, interval).Should(Succeed())
+		})
+
 		It("fails the request and hands back when the child never finishes deleting", func() {
 			runnerName := "flow-stuck"
 			runner := createWorkloadRunner(managerCtx, k8sClient, runnerName, restartNS,

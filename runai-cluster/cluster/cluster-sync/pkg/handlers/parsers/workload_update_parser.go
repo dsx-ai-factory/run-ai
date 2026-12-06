@@ -6,66 +6,102 @@
 package parsers
 
 import (
+	"slices"
 	"strconv"
 
 	clusterconstants "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants"
 	dromosv1alpha1 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/dromos/api/v1alpha1"
+	commonconstants "github.com/dsx-ai-factory/run-ai/runai-cluster/common/constants"
 	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/types"
 )
 
 type workloadUpdateState string
 
 const (
-	workloadUpdatePending  workloadUpdateState = "Pending"
-	workloadUpdateAccepted workloadUpdateState = "Accepted"
-	workloadUpdateFailed   workloadUpdateState = "Failed"
+	workloadUpdatePending       workloadUpdateState = "Pending"
+	workloadUpdateDelivered     workloadUpdateState = "Delivered"
+	workloadUpdateAccepted      workloadUpdateState = "Accepted"
+	workloadUpdateAttemptFailed workloadUpdateState = "AttemptFailed"
 )
 
-type workloadUpdateResult struct {
-	UpdateCount int64
-	Generation  int64
-	State       workloadUpdateState
-	Reason      string
-	Message     string
+const (
+	reasonSpecUnchanged   = "SpecUnchanged"
+	reasonMissingBaseline = "MissingBaseline"
+)
+
+// workloadUpdateReport is what a control-plane-managed WorkloadRunner shows for its current update count, together
+// with the state that this observation supports.
+type workloadUpdateReport struct {
+	WorkloadID     string
+	RunnerUID      types.UID
+	UpdateCount    int64
+	BaseGeneration *int64
+	Generation     int64
+	LastReconcile  *metav1.Condition
+	Prerequisites  *metav1.Condition
+	Issues         []dromosv1alpha1.Issue
+	State          workloadUpdateState
+	Reason         string
+	Message        string
 }
 
-// workloadUpdateResultOf reports dromos's result for the runner's current spec together with the
-// update count and generation it was read with. A condition describes the spec only when its
-// observedGeneration matches. The generation is reported because an update that changes only
-// annotations leaves it unchanged, so the control plane can tell such counts apart and skip tracking them.
-func workloadUpdateResultOf(wlr *dromosv1alpha1.WorkloadRunner) *workloadUpdateResult {
-	count, tracked := updateCountOf(wlr.GetAnnotations())
-	if !tracked {
+// workloadUpdateReportOf returns nil for a runner that the control plane did not deliver.
+func workloadUpdateReportOf(wlr *dromosv1alpha1.WorkloadRunner) *workloadUpdateReport {
+	workloadID := wlr.Annotations[commonconstants.ControlPlaneWorkloadIdAnnotationForWorkload]
+	count, err := strconv.ParseInt(wlr.Annotations[clusterconstants.AnnotationsBackendWorkloadCounter], 10, 64)
+	if wlr.Labels[commonconstants.ControlPlaneManagedLabel] != "true" || workloadID == "" || err != nil || count <= 0 {
 		return nil
 	}
-	result := &workloadUpdateResult{UpdateCount: count, Generation: wlr.Generation, State: workloadUpdatePending}
 
-	reconciled := currentCondition(wlr, dromosv1alpha1.LastReconcileSucceeded)
+	report := &workloadUpdateReport{
+		WorkloadID:     workloadID,
+		RunnerUID:      wlr.UID,
+		UpdateCount:    count,
+		BaseGeneration: baseGenerationOf(wlr),
+		Generation:     wlr.Generation,
+		LastReconcile:  meta.FindStatusCondition(wlr.Status.Conditions, dromosv1alpha1.LastReconcileSucceeded).DeepCopy(),
+		Prerequisites:  meta.FindStatusCondition(wlr.Status.Conditions, dromosv1alpha1.ConditionTypePrerequisitesPassed).DeepCopy(),
+		Issues:         slices.Clone(wlr.Status.Issues),
+	}
+	report.State, report.Reason, report.Message = classifyWorkloadUpdate(report)
+	return report
+}
+
+// classifyWorkloadUpdate credits the update only with a condition observed above its base generation: only a
+// reconcile of a later generation can have run after the agent delivered the update. An accepted write stays
+// accepted when a later prerequisite check fails, and a failing prerequisite outranks an older failed reconcile
+// because dromos stops at that check without attempting the write.
+func classifyWorkloadUpdate(report *workloadUpdateReport) (workloadUpdateState, string, string) {
+	if report.BaseGeneration == nil {
+		return workloadUpdateDelivered, reasonMissingBaseline, ""
+	}
+	base := *report.BaseGeneration
+	observedAfterDelivery := func(condition *metav1.Condition, status metav1.ConditionStatus) bool {
+		return condition != nil && condition.ObservedGeneration > base && condition.Status == status
+	}
+
 	switch {
-	case reconciled != nil && reconciled.Status == metav1.ConditionTrue:
-		result.State = workloadUpdateAccepted
-	case reconciled != nil && reconciled.Status == metav1.ConditionFalse:
-		result.State = workloadUpdateFailed
-		result.Reason, result.Message = reconciled.Reason, reconciled.Message
+	case observedAfterDelivery(report.LastReconcile, metav1.ConditionTrue):
+		return workloadUpdateAccepted, report.LastReconcile.Reason, report.LastReconcile.Message
+	case observedAfterDelivery(report.Prerequisites, metav1.ConditionFalse):
+		return workloadUpdateAttemptFailed, report.Prerequisites.Reason, report.Prerequisites.Message
+	case observedAfterDelivery(report.LastReconcile, metav1.ConditionFalse):
+		return workloadUpdateAttemptFailed, report.LastReconcile.Reason, report.LastReconcile.Message
+	case report.Generation == base:
+		return workloadUpdateDelivered, reasonSpecUnchanged, ""
 	default:
-		if prerequisites := currentCondition(wlr, dromosv1alpha1.ConditionTypePrerequisitesPassed); prerequisites != nil &&
-			prerequisites.Status == metav1.ConditionFalse {
-			result.Reason, result.Message = prerequisites.Reason, prerequisites.Message
-		}
+		return workloadUpdatePending, "", ""
 	}
-	return result
 }
 
-func currentCondition(wlr *dromosv1alpha1.WorkloadRunner, conditionType string) *metav1.Condition {
-	condition := meta.FindStatusCondition(wlr.Status.Conditions, conditionType)
-	if condition == nil || condition.ObservedGeneration != wlr.Generation {
+// baseGenerationOf treats a base generation above the runner's generation as missing, since the agent records the
+// generation that its own write replaced.
+func baseGenerationOf(wlr *dromosv1alpha1.WorkloadRunner) *int64 {
+	base, err := strconv.ParseInt(wlr.Annotations[clusterconstants.AnnotationsBackendWorkloadBaseGeneration], 10, 64)
+	if err != nil || base < 0 || base > wlr.Generation {
 		return nil
 	}
-	return condition
-}
-
-func updateCountOf(annotations map[string]string) (int64, bool) {
-	count, err := strconv.ParseInt(annotations[clusterconstants.AnnotationsBackendWorkloadCounter], 10, 64)
-	return count, err == nil && count > 0
+	return &base
 }

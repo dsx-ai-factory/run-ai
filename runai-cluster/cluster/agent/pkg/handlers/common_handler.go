@@ -64,6 +64,12 @@ type ObjectInspector interface {
 	IsUpToDate(left, right client.Object) bool
 }
 
+// refetchedObjectChecker is implemented by inspectors that must not overwrite an object that another writer
+// brought up to date between the first read and the update retry.
+type refetchedObjectChecker interface {
+	IsRefetchedUpToDate(desired, refetched client.Object) bool
+}
+
 // ExpectedObjectGetter is an interface for getting expected objects.
 // Sometimes, if the parsing from backend object to cluster object is a heavy operation,
 // we want to do it only when we actually need to create or update the object in the cluster.
@@ -508,6 +514,11 @@ func (h *CommonHandler) handleExisting(objectToReconcile, existingObject client.
 		)
 		if getErr != nil {
 			return getErr
+		}
+
+		if checker, ok := h.objectInspector.(refetchedObjectChecker); ok && checker.IsRefetchedUpToDate(objectToReconcile, latestObject) {
+			log.Debug().Msgf("%s <%s> was brought up to date by another writer", h.objectTypeStr(), latestObject.GetName())
+			return nil
 		}
 
 		// deep copy will run over the entire object, this will copy attributes that needed to be kept from the existing object.
