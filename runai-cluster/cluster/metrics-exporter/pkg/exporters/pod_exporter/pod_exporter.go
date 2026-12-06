@@ -17,7 +17,9 @@ import (
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/metrics_exporter/pkg/utils"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/common/constants"
 
+	kaiconstants "github.com/kai-scheduler/KAI-scheduler/pkg/common/constants"
 	v1 "k8s.io/api/core/v1"
+	"k8s.io/apimachinery/pkg/util/sets"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
@@ -293,23 +295,47 @@ func (pe *PodExporter) isOpportunisticAllocation() bool {
 	return found
 }
 
-// extractGPUIndex returns the nvidiaVisibleDevices set for the container by runai.
-// If no value is set, return with "", nil
+// extractGPUIndex reads the pod's GPU device identifiers for per-GPU metrics.
+// It checks assignment annotations before environment variables and ConfigMaps.
+// Returns "", nil when no assignment is found.
 func (pe *PodExporter) extractGPUIndex() (string, error) {
-	nvidiaVisibleDevicesValue, err := pe.extractGPUIndexFromEnv()
+	if gpuDeviceIDs := pe.extractGPUIndexFromAnnotations(); gpuDeviceIDs != "" {
+		return gpuDeviceIDs, nil
+	}
+
+	gpuDeviceIDs, err := pe.extractGPUIndexFromEnv()
 	if err != nil {
 		return "", err
 	}
-	if nvidiaVisibleDevicesValue != "" {
-		return nvidiaVisibleDevicesValue, nil
+	if gpuDeviceIDs != "" {
+		return gpuDeviceIDs, nil
 	}
 
-	nvidiaVisibleDevicesValue, err = pe.extractGpuIndexFromDirectEnvConfigMap()
+	gpuDeviceIDs, err = pe.extractGpuIndexFromDirectEnvConfigMap()
 	if err != nil {
 		return "", err
 	}
 
-	return nvidiaVisibleDevicesValue, nil
+	return gpuDeviceIDs, nil
+}
+
+// extractGPUIndexFromAnnotations reads assigned GPU IDs from pod annotations.
+// Reading these assignments prevents allocated GPUs from appearing free.
+// Returns sorted, comma-separated GPU IDs without duplicates.
+func (pe *PodExporter) extractGPUIndexFromAnnotations() string {
+	devices := sets.New[string]()
+	for _, container := range pe.pod.Spec.Containers {
+		// KAI records the GPU IDs assigned to a fractional GPU workload in this annotation
+		key := kaiconstants.NvFractionsAnnotationPrefix + container.Name + kaiconstants.NvFractionsVisibleDevicesSuffix
+		containerGPUDevices := strings.Split(stripCDIDevicePrefix(pe.pod.Annotations[key]), ",")
+		for _, device := range containerGPUDevices {
+			device = strings.TrimSpace(device)
+			if device != "" {
+				devices.Insert(device)
+			}
+		}
+	}
+	return strings.Join(sets.List(devices), ",")
 }
 
 func (pe *PodExporter) extractGPUIndexFromEnv() (string, error) {
