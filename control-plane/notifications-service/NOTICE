@@ -50,7 +50,7 @@ Dependencies
 | `github.com/go-openapi/errors` | v0.22.9 | Apache-2.0 | https://github.com/go-openapi/errors/blob/v0.22.9/LICENSE |
 | `github.com/go-openapi/jsonpointer` | v1.0.3 | Apache-2.0 | https://github.com/go-openapi/jsonpointer/blob/v1.0.3/LICENSE |
 | `github.com/go-openapi/jsonreference` | v1.0.3 | Apache-2.0 | https://github.com/go-openapi/jsonreference/blob/v1.0.3/LICENSE |
-| `github.com/go-openapi/loads` | v0.25.4 | Apache-2.0 | https://github.com/go-openapi/loads/blob/v0.25.4/LICENSE |
+| `github.com/go-openapi/loads` | v0.25.5 | Apache-2.0 | https://github.com/go-openapi/loads/blob/v0.25.5/LICENSE |
 | `github.com/go-openapi/runtime` | v0.33.5 | Apache-2.0 | https://github.com/go-openapi/runtime/blob/v0.33.5/LICENSE |
 | `github.com/go-openapi/runtime/middleware/denco` | v0.33.5 | MIT | https://github.com/go-openapi/runtime/blob/v0.33.5/middleware/denco/LICENSE |
 | `github.com/go-openapi/runtime/server-middleware` | v0.33.5 | Apache-2.0 | https://github.com/go-openapi/runtime/blob/server-middleware/v0.33.5/server-middleware/LICENSE |
@@ -68,7 +68,7 @@ Dependencies
 | `github.com/go-openapi/swag/stringutils` | v0.29.3 | Apache-2.0 | https://github.com/go-openapi/swag/blob/stringutils/v0.29.3/stringutils/LICENSE |
 | `github.com/go-openapi/swag/typeutils` | v0.29.3 | Apache-2.0 | https://github.com/go-openapi/swag/blob/typeutils/v0.29.3/typeutils/LICENSE |
 | `github.com/go-openapi/swag/yamlutils` | v0.29.3 | Apache-2.0 | https://github.com/go-openapi/swag/blob/yamlutils/v0.29.3/yamlutils/LICENSE |
-| `github.com/go-openapi/validate` | v1.0.3 | Apache-2.0 | https://github.com/go-openapi/validate/blob/v1.0.3/LICENSE |
+| `github.com/go-openapi/validate` | v1.0.4 | Apache-2.0 | https://github.com/go-openapi/validate/blob/v1.0.4/LICENSE |
 | `github.com/go-playground/locales` | v0.14.2 | MIT | https://github.com/go-playground/locales/blob/v0.14.2/LICENSE |
 | `github.com/go-playground/universal-translator` | v0.18.2 | MIT | https://github.com/go-playground/universal-translator/blob/v0.18.2/LICENSE |
 | `github.com/go-playground/validator/v10` | v10.30.6 | MIT | https://github.com/go-playground/validator/blob/v10.30.6/LICENSE |

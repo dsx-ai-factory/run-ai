@@ -37,7 +37,7 @@ require (
 	github.com/go-openapi/swag/stringutils v0.29.3 // indirect
 	github.com/go-openapi/swag/typeutils v0.29.3 // indirect
 	github.com/go-openapi/swag/yamlutils v0.29.3 // indirect
-	github.com/go-openapi/validate v1.0.3 // indirect
+	github.com/go-openapi/validate v1.0.4 // indirect
 	github.com/go-playground/locales v0.14.2 // indirect
 	github.com/go-playground/universal-translator v0.18.2 // indirect
 	github.com/go-sql-driver/mysql v1.11.0 // indirect
@@ -107,7 +107,7 @@ require (
 	github.com/emersion/go-sasl v0.0.0-20241020182733-b788ff22d5a6
 	github.com/emersion/go-smtp v0.25.1
 	github.com/go-chi/chi/v5 v5.5.0
-	github.com/go-openapi/loads v0.25.4
+	github.com/go-openapi/loads v0.25.5
 	github.com/go-openapi/runtime v0.33.5
 	github.com/go-playground/validator/v10 v10.30.6
 	github.com/google/uuid v1.6.0
