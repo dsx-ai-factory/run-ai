@@ -27,7 +27,7 @@ INTEG_BIN_DIR=bin/integration
 
 USE_MOCKS=false
 BUILDFLAGS_PACKAGE=github.com/dsx-ai-factory/run-ai/runai-common-packages/config/buildflags
-GO_LDFLAGS='-X ${BUILDFLAGS_PACKAGE}.useMocks=${USE_MOCKS}'
+GO_LDFLAGS='-X ${BUILDFLAGS_PACKAGE}.raw=use_mocks=${USE_MOCKS}'
 
 ifneq (${USE_MOCKS},false)
 ifneq (${BUILD_DIR},${INTEG_BIN_DIR})
