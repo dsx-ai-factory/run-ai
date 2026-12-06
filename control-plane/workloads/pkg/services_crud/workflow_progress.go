@@ -224,11 +224,11 @@ func toWorkflowProgressEntryModels(tenantId uint, workloadId string, entries []a
 
 		result = append(result, models.WorkflowProgressEntry{
 			WorkloadID: wid,
-			ID:         entry.Id,
+			Path:       entry.Id,
 			TenantID:   tenantId,
-			Type:       string(entry.Type),
+			EntryType:  string(entry.Type),
 			Name:       entry.Name,
-			ParentID:   entry.ParentId,
+			ParentPath: entry.ParentId,
 			DependsOn:  entry.DependsOn,
 			Attempt:    entry.Attempt,
 			Status:     entry.Status,
@@ -251,10 +251,10 @@ func toWorkflowProgressEntry(entry models.WorkflowProgressEntry) api.WorkflowPro
 	}
 
 	return api.WorkflowProgressEntry{
-		Id:         entry.ID,
-		Type:       api.WorkflowProgressEntryType(entry.Type),
+		Id:         entry.Path,
+		Type:       api.WorkflowProgressEntryType(entry.EntryType),
 		Name:       entry.Name,
-		ParentId:   entry.ParentID,
+		ParentId:   entry.ParentPath,
 		DependsOn:  entry.DependsOn,
 		Attempt:    entry.Attempt,
 		Status:     entry.Status,

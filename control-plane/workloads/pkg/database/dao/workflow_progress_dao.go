@@ -77,15 +77,15 @@ func dbSyncWorkflowProgress(ctx context.Context, tx orm.DB, tenantID uint, workl
 		return dbErr
 	}
 
-	ids := make([]string, 0, len(entries))
+	paths := make([]string, 0, len(entries))
 	for _, entry := range entries {
-		ids = append(ids, entry.ID)
+		paths = append(paths, entry.Path)
 	}
 	deleteQuery := tx.Table(models.WorkflowProgressEntriesTableName).
 		Where("tenant_id = ?", tenantID).
 		Where("workload_id = ?", workloadID)
-	if len(ids) > 0 {
-		deleteQuery = deleteQuery.Where("id NOT IN ?", ids)
+	if len(paths) > 0 {
+		deleteQuery = deleteQuery.Where("path NOT IN ?", paths)
 	}
 	if _, err := deleteQuery.Delete(&models.WorkflowProgressEntry{}); err != nil {
 		logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("Failed to delete the removed progress entries of workflow %s: %v", workloadID, err)

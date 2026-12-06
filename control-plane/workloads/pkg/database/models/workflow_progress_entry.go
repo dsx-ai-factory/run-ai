@@ -17,11 +17,11 @@ const WorkflowProgressEntriesTableName = "workflow_progress_entries"
 // reported it.
 type WorkflowProgressEntry struct {
 	WorkloadID uuid.UUID  `gorm:"column:workload_id;primaryKey"`
-	ID         string     `gorm:"column:id;primaryKey"`
+	Path       string     `gorm:"column:path;primaryKey"`
 	TenantID   uint       `gorm:"column:tenant_id"`
-	Type       string     `gorm:"column:type"`
+	EntryType  string     `gorm:"column:entry_type"`
 	Name       string     `gorm:"column:name"`
-	ParentID   *string    `gorm:"column:parent_id"`
+	ParentPath *string    `gorm:"column:parent_path"`
 	DependsOn  *[]string  `gorm:"column:depends_on;serializer:json;type:jsonb"`
 	Attempt    *int32     `gorm:"column:attempt"`
 	Status     string     `gorm:"column:status"`
