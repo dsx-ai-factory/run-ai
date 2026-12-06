@@ -92,11 +92,11 @@ var _ = Describe("ApiClustersService", Ordered, func() {
 			Tenants: []string{tenantIdStr},
 		})
 
-		clusterDeleter := cd.NewClusterDeleter(authorization_client.NewAuthorizationClient(), mocks.orgUnitClient, nil)
+		clusterDeleter := cd.NewClusterDeleter(authorization_client.NewAuthorizationClient(), mocks.orgUnitClient, nil, dao.NewClusterDao(), dao.NewClusterConfigDao(), dao.NewNodeDao(), dao.NewNodepoolDao())
 		clusterInstall := clusterinstall.NewClusterInstallService(GinkgoT())
-		nodePoolApiService = services.NewNodePoolsApiService(mocks.tenantSettingsClient, nil, nil)
+		nodePoolApiService = services.NewNodePoolsApiService(mocks.tenantSettingsClient, nil, nil, dao.NewClusterDao(), dao.NewNodepoolDao(), dao.NewNodeDao(), dao.NewNetworkTopologyDao())
 		clustersApiService = services.NewClustersApiService(mocks.clusterStateCalculator, mocks.idmClient, clusterDeleter, clusterInstall, nil, nodePoolApiService, mocks.orgUnitClient,
-			mocks.clusterAccessControlCreator)
+			mocks.clusterAccessControlCreator, dao.NewClusterDao())
 	})
 
 	BeforeAll(func() {
@@ -136,7 +136,7 @@ var _ = Describe("ApiClustersService", Ordered, func() {
 	Describe("Cluster, Nodepool and Node Metrics", Ordered, func() {
 		var metricsCluster1Id string
 		BeforeAll(func() {
-			metricsCluster1, _ := dao.CreateCluster(ctx, &models.Cluster{
+			metricsCluster1, _ := dao.NewClusterDao().CreateCluster(ctx, &models.Cluster{
 				Common:   models.Common{},
 				Name:     "cluster-metrics",
 				Version:  "2.22",
@@ -149,7 +149,7 @@ var _ = Describe("ApiClustersService", Ordered, func() {
 		})
 
 		AfterAll(func() {
-			err := dao.DeleteCluster(ctx, metricsCluster1Id, tenantId)
+			err := dao.NewClusterDao().DeleteCluster(ctx, metricsCluster1Id, tenantId)
 			Expect(err).To(BeNil())
 		})
 
@@ -251,7 +251,7 @@ var _ = Describe("ApiClustersService", Ordered, func() {
 		})
 
 		It("groupBy category not supported by old clusters", func() {
-			olderCluster, _ := dao.CreateCluster(ctx, &models.Cluster{
+			olderCluster, _ := dao.NewClusterDao().CreateCluster(ctx, &models.Cluster{
 				Common:   models.Common{},
 				Name:     "old-cluster",
 				Version:  "2.21",
@@ -266,7 +266,7 @@ var _ = Describe("ApiClustersService", Ordered, func() {
 				[]api.MetricsType{api.METRICSTYPE_WORKLOADS_COUNT}, numberOfSamples, string(metrics_client.GroupByCategory), "")
 			Expect(err).To(BeNil())
 			Expect(resp.Code).To(Equal(http.StatusBadRequest))
-			deleteErr := dao.DeleteCluster(ctx, olderClusterId, tenantId)
+			deleteErr := dao.NewClusterDao().DeleteCluster(ctx, olderClusterId, tenantId)
 			Expect(deleteErr).To(BeNil())
 		})
 
@@ -279,8 +279,8 @@ var _ = Describe("ApiClustersService", Ordered, func() {
 			)
 
 			BeforeAll(func() {
-				nodeService = services.NewNodeService(mocks.tenantSettingsClient, nil)
-				cluster1, _ := dao.CreateCluster(ctx, &models.Cluster{
+				nodeService = services.NewNodeService(mocks.tenantSettingsClient, nil, dao.NewClusterDao(), dao.NewNodeDao(), dao.NewNodeNumaDao())
+				cluster1, _ := dao.NewClusterDao().CreateCluster(ctx, &models.Cluster{
 					Common:   models.Common{},
 					Name:     "cluster-1",
 					Version:  "2.19",
@@ -308,7 +308,7 @@ var _ = Describe("ApiClustersService", Ordered, func() {
 			})
 
 			AfterAll(func() {
-				err := dao.DeleteCluster(ctx, cluster1Id, tenantId)
+				err := dao.NewClusterDao().DeleteCluster(ctx, cluster1Id, tenantId)
 				Expect(err).To(BeNil())
 			})
 
@@ -469,7 +469,7 @@ var _ = Describe("ApiClustersService", Ordered, func() {
 				mocks.settingPkg.On("Get", mock.Anything, tenantIdStr, "enableAdvancedGpuMetrics").Unset()
 				mocks.settingPkg.On("Get", mock.Anything, tenantIdStr, "enableAdvancedGpuMetrics").
 					Return(&cluster_settings.EnableAdvancedGPUMetrics{Enabled: false}, nil)
-				nodeService = services.NewNodeService(mocks.tenantSettingsClient, nil)
+				nodeService = services.NewNodeService(mocks.tenantSettingsClient, nil, dao.NewClusterDao(), dao.NewNodeDao(), dao.NewNodeNumaDao())
 				res, err := nodeService.GetNodeMetrics(ctx, nodeId, []api.NodeMetricType{
 					api.NODEMETRICTYPE_GPU_FP64_ENGINE_ACTIVITY_PER_GPU, api.NODEMETRICTYPE_GPU_NVLINK_RECEIVED_BANDWIDTH_PER_GPU,
 				},
@@ -483,7 +483,7 @@ var _ = Describe("ApiClustersService", Ordered, func() {
 
 				err = cache.ClearCache()
 				Expect(err).To(BeNil())
-				nodeService = services.NewNodeService(mocks.tenantSettingsClient, nil)
+				nodeService = services.NewNodeService(mocks.tenantSettingsClient, nil, dao.NewClusterDao(), dao.NewNodeDao(), dao.NewNodeNumaDao())
 
 				res, err = nodeService.GetNodeMetrics(ctx, nodeId, []api.NodeMetricType{
 					api.NODEMETRICTYPE_GPU_FP64_ENGINE_ACTIVITY_PER_GPU, api.NODEMETRICTYPE_GPU_NVLINK_RECEIVED_BANDWIDTH_PER_GPU,
@@ -584,7 +584,7 @@ var _ = Describe("ApiClustersService", Ordered, func() {
 				mocks.settingPkg.On("Get", mock.Anything, tenantIdStr, "enableAdvancedGpuMetrics").Unset()
 				mocks.settingPkg.On("Get", mock.Anything, tenantIdStr, "enableAdvancedGpuMetrics").
 					Return(&cluster_settings.EnableAdvancedGPUMetrics{Enabled: false}, nil)
-				nodeService = services.NewNodeService(mocks.tenantSettingsClient, nil)
+				nodeService = services.NewNodeService(mocks.tenantSettingsClient, nil, dao.NewClusterDao(), dao.NewNodeDao(), dao.NewNodeNumaDao())
 
 				res, err := nodeService.GetNodeMetrics(ctx, nodeId, []api.NodeMetricType{
 					api.NODEMETRICTYPE_GPU_NVLINK_RECEIVED_BANDWIDTH_PER_GPU,
@@ -598,7 +598,7 @@ var _ = Describe("ApiClustersService", Ordered, func() {
 				mocks.settingPkg.On("Get", mock.Anything, tenantIdStr, "enableAdvancedGpuMetrics").
 					Return(&cluster_settings.EnableAdvancedGPUMetrics{Enabled: true}, nil)
 
-				nodeService = services.NewNodeService(mocks.tenantSettingsClient, nil)
+				nodeService = services.NewNodeService(mocks.tenantSettingsClient, nil, dao.NewClusterDao(), dao.NewNodeDao(), dao.NewNodeNumaDao())
 				res, err = nodeService.GetNodeMetrics(ctx, nodeId, []api.NodeMetricType{
 					api.NODEMETRICTYPE_GPU_NVLINK_RECEIVED_BANDWIDTH_PER_GPU,
 				},

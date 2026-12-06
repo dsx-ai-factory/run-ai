@@ -42,7 +42,7 @@ var _ = Describe("Node DB tests", Ordered, func() {
 			tenantSettingsClient: &bc_mocks.TenantSettingsClient{},
 		}
 
-		nodeService = services.NewNodeService(mocks.tenantSettingsClient, nil)
+		nodeService = services.NewNodeService(mocks.tenantSettingsClient, nil, dao.NewClusterDao(), dao.NewNodeDao(), dao.NewNodeNumaDao())
 
 		logging.WithCtx(runaictx.LoggerHook(ctx)).Infof("Starting node service tests")
 	})
@@ -139,7 +139,7 @@ var _ = Describe("Node DB tests", Ordered, func() {
 
 			// Verify via DAO - models.Node DOES have NetworkTopologyLabelValues
 			permittedScopes := authorization_api.PermittedScopes{Clusters: testClusterUuids}
-			dbNodes, dbErr := dao.GetNodesByClusterUuid(ctx, TestTenantInt, testClusterUuids[0], permittedScopes, nil, "", "", 0, 0, "")
+			dbNodes, dbErr := dao.NewNodeDao().GetNodesByClusterUuid(ctx, TestTenantInt, testClusterUuids[0], permittedScopes, nil, "", "", 0, 0, "")
 			Expect(dbErr).To(BeNil(), "DAO GetNodesByClusterUuid should succeed")
 			Expect(len(*dbNodes)).To(Equal(3), "Should have 3 nodes in DB")
 
@@ -505,7 +505,7 @@ var _ = Describe("Node DB tests", Ordered, func() {
 
 		AfterEach(func() {
 			// Clean up nodes created in tests
-			dao.DeleteClusterNodes(ctx, TestTenantInt, clusterUuid)
+			dao.NewNodeDao().DeleteClusterNodes(ctx, TestTenantInt, clusterUuid)
 		})
 
 		It("test UpsertNodes returns old and new NetworkTopologyLabelValues", func() {
@@ -525,7 +525,7 @@ var _ = Describe("Node DB tests", Ordered, func() {
 				NetworkTopologyLabelValues: &node1ValuesInitial,
 			}
 
-			result1, err := dao.UpsertNode(ctx, node1)
+			result1, err := dao.NewNodeDao().UpsertNode(ctx, node1)
 			Expect(err).To(BeNil(), "UpsertNode should succeed for node1")
 			Expect(result1.PreviousValues.NetworkTopologyLabelValues).To(BeNil(), "Previous topology should be nil for new node")
 			Expect(result1.NewValues.NetworkTopologyLabelValues).ToNot(BeNil(), "New topology should not be nil")
@@ -566,7 +566,7 @@ var _ = Describe("Node DB tests", Ordered, func() {
 
 			// 4. Call UpsertNodes with node1 (updated) and node2 (new)
 			nodes := []models.Node{*node1Updated, *node2}
-			upsertResults, upsertErr := dao.UpsertNodes(ctx, &nodes, clusterUuid)
+			upsertResults, upsertErr := dao.NewNodeDao().UpsertNodes(ctx, &nodes, clusterUuid)
 
 			Expect(upsertErr).To(BeNil(), "UpsertNodes should succeed")
 			Expect(len(upsertResults)).To(Equal(2), "Should return results for both nodes")
@@ -608,7 +608,7 @@ var _ = Describe("Node DB tests", Ordered, func() {
 		BeforeEach(func() {
 			// node_numa is FK-constrained to clusters, so this context needs a real
 			// cluster row rather than the suite's hardcoded testClusterUuids.
-			createdCluster, apiErr := dao.CreateCluster(ctx, &models.Cluster{
+			createdCluster, apiErr := dao.NewClusterDao().CreateCluster(ctx, &models.Cluster{
 				Name:     "test-numa-cluster",
 				TenantId: TestTenantInt,
 				Version:  "2.25",
@@ -624,12 +624,12 @@ var _ = Describe("Node DB tests", Ordered, func() {
 		})
 
 		AfterEach(func() {
-			dao.DeleteClusterNodes(ctx, TestTenantInt, clusterUuid)
-			dao.DeleteCluster(ctx, clusterUuid, TestTenantInt)
+			dao.NewNodeDao().DeleteClusterNodes(ctx, TestTenantInt, clusterUuid)
+			dao.NewClusterDao().DeleteCluster(ctx, clusterUuid, TestTenantInt)
 		})
 
 		getNumaTestNodeId := func() string {
-			node, apiErr := dao.GetNodeInternal(
+			node, apiErr := dao.NewNodeDao().GetNodeInternal(
 				ctx, TestTenantInt, clusterUuid, numaNodeName, []string{"id", "name", "tenant_id", "cluster_uuid"})
 			Expect(apiErr).To(BeNil())
 			return node.ID.String()
@@ -669,7 +669,7 @@ var _ = Describe("Node DB tests", Ordered, func() {
 	Context("networkTopologyLabelValuesChanged triggers workloads client call", func() {
 		var clusterUuid string
 		BeforeEach(func() {
-			createdCluster, apiErr := dao.CreateCluster(ctx, &models.Cluster{
+			createdCluster, apiErr := dao.NewClusterDao().CreateCluster(ctx, &models.Cluster{
 				Name:     "test-topology-cluster",
 				TenantId: TestTenantInt,
 				Version:  "2.25",
@@ -682,13 +682,13 @@ var _ = Describe("Node DB tests", Ordered, func() {
 		})
 
 		AfterEach(func() {
-			dao.DeleteClusterNodes(ctx, TestTenantInt, clusterUuid)
-			dao.DeleteCluster(ctx, clusterUuid, TestTenantInt)
+			dao.NewNodeDao().DeleteClusterNodes(ctx, TestTenantInt, clusterUuid)
+			dao.NewClusterDao().DeleteCluster(ctx, clusterUuid, TestTenantInt)
 		})
 
 		It("UpsertNode with same topology labels does NOT call workloads client", func() {
 			workloadsMock := &wc_mocks.WorkloadsClient{}
-			nodeServiceWithMock := services.NewNodeService(&bc_mocks.TenantSettingsClient{}, workloadsMock)
+			nodeServiceWithMock := services.NewNodeService(&bc_mocks.TenantSettingsClient{}, workloadsMock, dao.NewClusterDao(), dao.NewNodeDao(), dao.NewNodeNumaDao())
 
 			topologyLabels := &[]api.NetworkTopologyLabel{
 				{LabelKey: "zone", LabelValue: "zone-a"},
@@ -715,7 +715,7 @@ var _ = Describe("Node DB tests", Ordered, func() {
 
 		It("UpsertNode with different topology labels DOES call workloads client", func() {
 			workloadsMock := &wc_mocks.WorkloadsClient{}
-			nodeServiceWithMock := services.NewNodeService(&bc_mocks.TenantSettingsClient{}, workloadsMock)
+			nodeServiceWithMock := services.NewNodeService(&bc_mocks.TenantSettingsClient{}, workloadsMock, dao.NewClusterDao(), dao.NewNodeDao(), dao.NewNodeNumaDao())
 
 			initialTopologyLabels := &[]api.NetworkTopologyLabel{
 				{LabelKey: "zone", LabelValue: "zone-a"},
@@ -748,7 +748,7 @@ var _ = Describe("Node DB tests", Ordered, func() {
 
 		It("SyncNodes with same topology labels does NOT call workloads client", func() {
 			workloadsMock := &wc_mocks.WorkloadsClient{}
-			nodeServiceWithMock := services.NewNodeService(&bc_mocks.TenantSettingsClient{}, workloadsMock)
+			nodeServiceWithMock := services.NewNodeService(&bc_mocks.TenantSettingsClient{}, workloadsMock, dao.NewClusterDao(), dao.NewNodeDao(), dao.NewNodeNumaDao())
 
 			topologyLabels := &[]api.NetworkTopologyLabel{
 				{LabelKey: "zone", LabelValue: "zone-a"},
@@ -780,7 +780,7 @@ var _ = Describe("Node DB tests", Ordered, func() {
 
 		It("SyncNodes with different topology labels DOES call workloads client", func() {
 			workloadsMock := &wc_mocks.WorkloadsClient{}
-			nodeServiceWithMock := services.NewNodeService(&bc_mocks.TenantSettingsClient{}, workloadsMock)
+			nodeServiceWithMock := services.NewNodeService(&bc_mocks.TenantSettingsClient{}, workloadsMock, dao.NewClusterDao(), dao.NewNodeDao(), dao.NewNodeNumaDao())
 
 			initialTopologyLabels := &[]api.NetworkTopologyLabel{
 				{LabelKey: "zone", LabelValue: "zone-a"},

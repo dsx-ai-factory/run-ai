@@ -61,7 +61,7 @@ func initSubscriber() (*ClusterDeleteSubscriber, *TenantDeleteSubscriber, *Async
 	serviceConfig := runai_config.Get[*config.Service]()
 	serviceConfig.PubsubInitialized = true
 	runai_config.Set(serviceConfig)
-	deleter := clusterdelete.NewClusterDeleter(mocks.authorizationClient, mocks.orgUnitClient, nil)
+	deleter := clusterdelete.NewClusterDeleter(mocks.authorizationClient, mocks.orgUnitClient, nil, dao.NewClusterDao(), dao.NewClusterConfigDao(), dao.NewNodeDao(), dao.NewNodepoolDao())
 	return NewClusterDeleteSubscriber(deleter), NewTenantDeleteSubscriber(deleter), mocks
 }
 
@@ -112,11 +112,11 @@ var _ = Describe("Subscribers", func() {
 				DeleteRequestedAt: &deleteTimestamp,
 			}
 
-			cluster1, _ := dao.CreateCluster(ctx, cluster1Model)
+			cluster1, _ := dao.NewClusterDao().CreateCluster(ctx, cluster1Model)
 			msg := events.NewClusterDelete(cluster1.ID.String())
 			err := clusterDeleteSubscriber.clusterDeleteSubscribeHandler(ctx, msg)
 			Expect(err).Should(BeNil())
-			cluster1, apiErr := dao.GetClusterByIdAndTenantId(ctx, cluster1.ID.String(), tenantId, extapi.VerbosityMetadata)
+			cluster1, apiErr := dao.NewClusterDao().GetClusterByIdAndTenantId(ctx, cluster1.ID.String(), tenantId, extapi.VerbosityMetadata)
 			Expect(apiErr.Code).Should(Equal(int32(http.StatusNotFound)))
 			Expect(cluster1).Should(BeNil())
 
@@ -145,8 +145,8 @@ var _ = Describe("Subscribers", func() {
 					TenantId: tenantId,
 				}
 
-				createdCluster1, _ := dao.CreateCluster(ctx, cluster1)
-				createdCluster2, _ := dao.CreateCluster(ctx, cluster2)
+				createdCluster1, _ := dao.NewClusterDao().CreateCluster(ctx, cluster1)
+				createdCluster2, _ := dao.NewClusterDao().CreateCluster(ctx, cluster2)
 
 				networkTopologyLabelValues := []string{"zone-1", "region-1", "hostname-1"}
 				networkTopologyLabelValuesStringArray := pq.StringArray(networkTopologyLabelValues)
@@ -167,21 +167,21 @@ var _ = Describe("Subscribers", func() {
 					GpuCount:    1,
 				}
 
-				response, _ := dao.UpsertNode(ctx, node1)
+				response, _ := dao.NewNodeDao().UpsertNode(ctx, node1)
 				Expect(response.PreviousValues.NetworkTopologyLabelValues).Should(BeNil())
-				response, _ = dao.UpsertNode(ctx, node1)
+				response, _ = dao.NewNodeDao().UpsertNode(ctx, node1)
 				Expect(response.PreviousValues.NetworkTopologyLabelValues).Should(Not(BeNil()))
 				Expect([]string(*response.PreviousValues.NetworkTopologyLabelValues)).Should(Equal(networkTopologyLabelValues))
-				dao.UpsertNode(ctx, node2)
+				dao.NewNodeDao().UpsertNode(ctx, node2)
 
 				// Verify clusters and nodes exist before deletion
 				permittedScopes := openapi.PermittedScopes{
 					Tenants: []string{strconv.Itoa(tenantId)},
 				}
-				clusters, _ := dao.GetClusters(ctx, tenantId, extapi.VerbosityMetadata, permittedScopes, nil, false, false, 0, 0, nil)
+				clusters, _ := dao.NewClusterDao().GetClusters(ctx, tenantId, extapi.VerbosityMetadata, permittedScopes, nil, false, false, 0, 0, nil)
 				Expect(len(*clusters)).Should(Equal(2))
 
-				nodes, _ := dao.GetNodes(ctx, tenantId, &permittedScopes, nil, "", "", 0, 100, "")
+				nodes, _ := dao.NewNodeDao().GetNodes(ctx, tenantId, &permittedScopes, nil, "", "", 0, 100, "")
 				Expect(len(*nodes)).Should(Equal(2))
 
 				// Trigger tenant deletion
@@ -190,11 +190,11 @@ var _ = Describe("Subscribers", func() {
 				Expect(err).Should(BeNil())
 
 				// Verify all clusters are deleted
-				clusters, _ = dao.GetClusters(ctx, tenantId, extapi.VerbosityMetadata, permittedScopes, nil, false, false, 0, 0, nil)
+				clusters, _ = dao.NewClusterDao().GetClusters(ctx, tenantId, extapi.VerbosityMetadata, permittedScopes, nil, false, false, 0, 0, nil)
 				Expect(len(*clusters)).Should(Equal(0))
 
 				// Verify all nodes are deleted
-				nodes, _ = dao.GetNodes(ctx, tenantId, &permittedScopes, nil, "", "", 0, 100, "")
+				nodes, _ = dao.NewNodeDao().GetNodes(ctx, tenantId, &permittedScopes, nil, "", "", 0, 100, "")
 				Expect(len(*nodes)).Should(Equal(0))
 			})
 
@@ -216,7 +216,7 @@ var _ = Describe("Subscribers", func() {
 				permittedScopes := openapi.PermittedScopes{
 					Tenants: []string{tenantIdStr},
 				}
-				clusters, _ := dao.GetClusters(ctx, int32(emptyTenantId), extapi.VerbosityMetadata, permittedScopes, nil, false, false, 0, 0, nil)
+				clusters, _ := dao.NewClusterDao().GetClusters(ctx, int32(emptyTenantId), extapi.VerbosityMetadata, permittedScopes, nil, false, false, 0, 0, nil)
 				Expect(len(*clusters)).Should(Equal(0))
 			})
 		})
@@ -253,13 +253,13 @@ var _ = Describe("Subscribers", func() {
 					Version:  "2.22",
 					TenantId: tenantId,
 				}
-				dao.CreateCluster(ctx, cluster)
+				dao.NewClusterDao().CreateCluster(ctx, cluster)
 
 				// Verify cluster exists
 				permittedScopes := openapi.PermittedScopes{
 					Tenants: []string{strconv.Itoa(tenantId)},
 				}
-				clusters, _ := dao.GetClusters(ctx, tenantId, extapi.VerbosityMetadata, permittedScopes, nil, false, false, 0, 0, nil)
+				clusters, _ := dao.NewClusterDao().GetClusters(ctx, tenantId, extapi.VerbosityMetadata, permittedScopes, nil, false, false, 0, 0, nil)
 				Expect(len(*clusters)).Should(Equal(1))
 
 				// Trigger tenant deletion
@@ -268,7 +268,7 @@ var _ = Describe("Subscribers", func() {
 				Expect(err).Should(BeNil())
 
 				// Verify cluster is deleted
-				clusters, _ = dao.GetClusters(ctx, tenantId, extapi.VerbosityMetadata, permittedScopes, nil, false, false, 0, 0, nil)
+				clusters, _ = dao.NewClusterDao().GetClusters(ctx, tenantId, extapi.VerbosityMetadata, permittedScopes, nil, false, false, 0, 0, nil)
 				Expect(len(*clusters)).Should(Equal(0))
 			})
 
@@ -280,7 +280,7 @@ var _ = Describe("Subscribers", func() {
 					Version:  "2.22",
 					TenantId: tenantId,
 				}
-				createdCluster, _ := dao.CreateCluster(ctx, cluster)
+				createdCluster, _ := dao.NewClusterDao().CreateCluster(ctx, cluster)
 
 				// Create nodes
 				node := &models.Node{
@@ -290,19 +290,19 @@ var _ = Describe("Subscribers", func() {
 					Status:      "Ready",
 					GpuCount:    1,
 				}
-				dao.UpsertNode(ctx, node)
+				dao.NewNodeDao().UpsertNode(ctx, node)
 
 				// Delete the cluster but leave the node
-				dao.DeleteCluster(ctx, createdCluster.ID.String(), tenantId)
+				dao.NewClusterDao().DeleteCluster(ctx, createdCluster.ID.String(), tenantId)
 
 				// Verify node exists but cluster doesn't
 				permittedScopes := openapi.PermittedScopes{
 					Tenants: []string{strconv.Itoa(tenantId)},
 				}
-				clusters, _ := dao.GetClusters(ctx, tenantId, extapi.VerbosityMetadata, permittedScopes, nil, false, false, 0, 0, nil)
+				clusters, _ := dao.NewClusterDao().GetClusters(ctx, tenantId, extapi.VerbosityMetadata, permittedScopes, nil, false, false, 0, 0, nil)
 				Expect(len(*clusters)).Should(Equal(0))
 
-				nodes, _ := dao.GetNodes(ctx, tenantId, &permittedScopes, nil, "", "", 0, 100, "")
+				nodes, _ := dao.NewNodeDao().GetNodes(ctx, tenantId, &permittedScopes, nil, "", "", 0, 100, "")
 				Expect(len(*nodes)).Should(Equal(1))
 
 				// Trigger tenant deletion
@@ -311,7 +311,7 @@ var _ = Describe("Subscribers", func() {
 				Expect(err).Should(BeNil())
 
 				// Verify node is deleted
-				nodes, _ = dao.GetNodes(ctx, tenantId, &permittedScopes, nil, "", "", 0, 100, "")
+				nodes, _ = dao.NewNodeDao().GetNodes(ctx, tenantId, &permittedScopes, nil, "", "", 0, 100, "")
 				Expect(len(*nodes)).Should(Equal(0))
 			})
 
@@ -325,7 +325,7 @@ var _ = Describe("Subscribers", func() {
 						Version:  "2.22",
 						TenantId: tenantId,
 					}
-					createdCluster, _ := dao.CreateCluster(ctx, cluster)
+					createdCluster, _ := dao.NewClusterDao().CreateCluster(ctx, cluster)
 					clusterUuids = append(clusterUuids, createdCluster.ID)
 				}
 
@@ -339,7 +339,7 @@ var _ = Describe("Subscribers", func() {
 							Status:      "Ready",
 							GpuCount:    int32(j + 1),
 						}
-						dao.UpsertNode(ctx, node)
+						dao.NewNodeDao().UpsertNode(ctx, node)
 					}
 				}
 
@@ -347,10 +347,10 @@ var _ = Describe("Subscribers", func() {
 				permittedScopes := openapi.PermittedScopes{
 					Tenants: []string{strconv.Itoa(tenantId)},
 				}
-				clusters, _ := dao.GetClusters(ctx, tenantId, extapi.VerbosityMetadata, permittedScopes, nil, false, false, 0, 0, nil)
+				clusters, _ := dao.NewClusterDao().GetClusters(ctx, tenantId, extapi.VerbosityMetadata, permittedScopes, nil, false, false, 0, 0, nil)
 				Expect(len(*clusters)).Should(Equal(5))
 
-				nodes, _ := dao.GetNodes(ctx, tenantId, &permittedScopes, nil, "", "", 0, 100, "")
+				nodes, _ := dao.NewNodeDao().GetNodes(ctx, tenantId, &permittedScopes, nil, "", "", 0, 100, "")
 				Expect(len(*nodes)).Should(Equal(15))
 
 				// Trigger tenant deletion
@@ -359,10 +359,10 @@ var _ = Describe("Subscribers", func() {
 				Expect(err).Should(BeNil())
 
 				// Verify all data is deleted
-				clusters, _ = dao.GetClusters(ctx, tenantId, extapi.VerbosityMetadata, permittedScopes, nil, false, false, 0, 0, nil)
+				clusters, _ = dao.NewClusterDao().GetClusters(ctx, tenantId, extapi.VerbosityMetadata, permittedScopes, nil, false, false, 0, 0, nil)
 				Expect(len(*clusters)).Should(Equal(0))
 
-				nodes, _ = dao.GetNodes(ctx, tenantId, &permittedScopes, nil, "", "", 0, 100, "")
+				nodes, _ = dao.NewNodeDao().GetNodes(ctx, tenantId, &permittedScopes, nil, "", "", 0, 100, "")
 				Expect(len(*nodes)).Should(Equal(0))
 			})
 		})
@@ -378,7 +378,7 @@ var _ = Describe("Subscribers", func() {
 					Version:  "2.22",
 					TenantId: int32(otherTenantId),
 				}
-				createdOtherCluster, _ := dao.CreateCluster(ctx, otherCluster)
+				createdOtherCluster, _ := dao.NewClusterDao().CreateCluster(ctx, otherCluster)
 
 				otherNode := &models.Node{
 					Name:        "other-tenant-node",
@@ -387,7 +387,7 @@ var _ = Describe("Subscribers", func() {
 					Status:      "Ready",
 					GpuCount:    1,
 				}
-				dao.UpsertNode(ctx, otherNode)
+				dao.NewNodeDao().UpsertNode(ctx, otherNode)
 
 				// Create data for test tenant
 				testCluster := &models.Cluster{
@@ -396,7 +396,7 @@ var _ = Describe("Subscribers", func() {
 					Version:  "2.22",
 					TenantId: tenantId,
 				}
-				dao.CreateCluster(ctx, testCluster)
+				dao.NewClusterDao().CreateCluster(ctx, testCluster)
 
 				// Trigger deletion for test tenant
 				msg := events.NewTenantDelete(strconv.Itoa(tenantId))
@@ -408,10 +408,10 @@ var _ = Describe("Subscribers", func() {
 				otherPermittedScopes := openapi.PermittedScopes{
 					Tenants: []string{otherTenantIdStr},
 				}
-				otherClusters, _ := dao.GetClusters(ctx, int32(otherTenantId), extapi.VerbosityMetadata, otherPermittedScopes, nil, false, false, 0, 0, nil)
+				otherClusters, _ := dao.NewClusterDao().GetClusters(ctx, int32(otherTenantId), extapi.VerbosityMetadata, otherPermittedScopes, nil, false, false, 0, 0, nil)
 				Expect(len(*otherClusters)).Should(Equal(1))
 
-				otherNodes, _ := dao.GetNodes(ctx, int32(otherTenantId), &otherPermittedScopes, nil, "", "", 0, 100, "")
+				otherNodes, _ := dao.NewNodeDao().GetNodes(ctx, int32(otherTenantId), &otherPermittedScopes, nil, "", "", 0, 100, "")
 				Expect(len(*otherNodes)).Should(Equal(1))
 			})
 
@@ -433,8 +433,8 @@ var _ = Describe("Subscribers", func() {
 					Version:  "2.22",
 					TenantId: int32(tenant1Id),
 				}
-				createdTenant1Cluster1, _ := dao.CreateCluster(ctx, tenant1Cluster1)
-				createdTenant1Cluster2, _ := dao.CreateCluster(ctx, tenant1Cluster2)
+				createdTenant1Cluster1, _ := dao.NewClusterDao().CreateCluster(ctx, tenant1Cluster1)
+				createdTenant1Cluster2, _ := dao.NewClusterDao().CreateCluster(ctx, tenant1Cluster2)
 
 				// Create nodes for tenant 1
 				tenant1Node1 := &models.Node{
@@ -451,8 +451,8 @@ var _ = Describe("Subscribers", func() {
 					Status:      "Ready",
 					GpuCount:    1,
 				}
-				dao.UpsertNode(ctx, tenant1Node1)
-				dao.UpsertNode(ctx, tenant1Node2)
+				dao.NewNodeDao().UpsertNode(ctx, tenant1Node1)
+				dao.NewNodeDao().UpsertNode(ctx, tenant1Node2)
 
 				// Create multiple clusters and nodes for tenant 2
 				tenant2Cluster1 := &models.Cluster{
@@ -473,9 +473,9 @@ var _ = Describe("Subscribers", func() {
 					Version:  "2.22",
 					TenantId: int32(tenant2Id),
 				}
-				createdTenant2Cluster1, _ := dao.CreateCluster(ctx, tenant2Cluster1)
-				createdTenant2Cluster2, _ := dao.CreateCluster(ctx, tenant2Cluster2)
-				createdTenant2Cluster3, _ := dao.CreateCluster(ctx, tenant2Cluster3)
+				createdTenant2Cluster1, _ := dao.NewClusterDao().CreateCluster(ctx, tenant2Cluster1)
+				createdTenant2Cluster2, _ := dao.NewClusterDao().CreateCluster(ctx, tenant2Cluster2)
+				createdTenant2Cluster3, _ := dao.NewClusterDao().CreateCluster(ctx, tenant2Cluster3)
 
 				// Create nodes for tenant 2
 				tenant2Node1 := &models.Node{
@@ -499,9 +499,9 @@ var _ = Describe("Subscribers", func() {
 					Status:      "Ready",
 					GpuCount:    1,
 				}
-				dao.UpsertNode(ctx, tenant2Node1)
-				dao.UpsertNode(ctx, tenant2Node2)
-				dao.UpsertNode(ctx, tenant2Node3)
+				dao.NewNodeDao().UpsertNode(ctx, tenant2Node1)
+				dao.NewNodeDao().UpsertNode(ctx, tenant2Node2)
+				dao.NewNodeDao().UpsertNode(ctx, tenant2Node3)
 
 				// Verify both tenants have their resources before deletion
 				tenant1PermittedScopes := openapi.PermittedScopes{
@@ -511,16 +511,16 @@ var _ = Describe("Subscribers", func() {
 					Tenants: []string{strconv.Itoa(tenant2Id)},
 				}
 
-				tenant1Clusters, _ := dao.GetClusters(ctx, int32(tenant1Id), extapi.VerbosityFull, tenant1PermittedScopes, nil, false, false, 0, 0, nil)
+				tenant1Clusters, _ := dao.NewClusterDao().GetClusters(ctx, int32(tenant1Id), extapi.VerbosityFull, tenant1PermittedScopes, nil, false, false, 0, 0, nil)
 				Expect(len(*tenant1Clusters)).Should(Equal(2))
 
-				tenant1Nodes, _ := dao.GetNodes(ctx, int32(tenant1Id), &tenant1PermittedScopes, nil, "", "", 0, 100, "")
+				tenant1Nodes, _ := dao.NewNodeDao().GetNodes(ctx, int32(tenant1Id), &tenant1PermittedScopes, nil, "", "", 0, 100, "")
 				Expect(len(*tenant1Nodes)).Should(Equal(2))
 
-				tenant2Clusters, _ := dao.GetClusters(ctx, int32(tenant2Id), extapi.VerbosityFull, tenant2PermittedScopes, nil, false, false, 0, 0, nil)
+				tenant2Clusters, _ := dao.NewClusterDao().GetClusters(ctx, int32(tenant2Id), extapi.VerbosityFull, tenant2PermittedScopes, nil, false, false, 0, 0, nil)
 				Expect(len(*tenant2Clusters)).Should(Equal(3))
 
-				tenant2Nodes, _ := dao.GetNodes(ctx, int32(tenant2Id), &tenant2PermittedScopes, nil, "", "", 0, 100, "")
+				tenant2Nodes, _ := dao.NewNodeDao().GetNodes(ctx, int32(tenant2Id), &tenant2PermittedScopes, nil, "", "", 0, 100, "")
 				Expect(len(*tenant2Nodes)).Should(Equal(3))
 
 				// Delete only tenant 1
@@ -529,17 +529,17 @@ var _ = Describe("Subscribers", func() {
 				Expect(err).Should(BeNil())
 
 				// Verify tenant 1 is completely deleted
-				tenant1ClustersAfterDelete, _ := dao.GetClusters(ctx, int32(tenant1Id), extapi.VerbosityFull, tenant1PermittedScopes, nil, false, false, 0, 0, nil)
+				tenant1ClustersAfterDelete, _ := dao.NewClusterDao().GetClusters(ctx, int32(tenant1Id), extapi.VerbosityFull, tenant1PermittedScopes, nil, false, false, 0, 0, nil)
 				Expect(len(*tenant1ClustersAfterDelete)).Should(Equal(0))
 
-				tenant1NodesAfterDelete, _ := dao.GetNodes(ctx, int32(tenant1Id), &tenant1PermittedScopes, nil, "", "", 0, 100, "")
+				tenant1NodesAfterDelete, _ := dao.NewNodeDao().GetNodes(ctx, int32(tenant1Id), &tenant1PermittedScopes, nil, "", "", 0, 100, "")
 				Expect(len(*tenant1NodesAfterDelete)).Should(Equal(0))
 
 				// Verify tenant 2 is completely intact with all resources
-				tenant2ClustersAfterDelete, _ := dao.GetClusters(ctx, int32(tenant2Id), extapi.VerbosityFull, tenant2PermittedScopes, nil, false, false, 0, 0, nil)
+				tenant2ClustersAfterDelete, _ := dao.NewClusterDao().GetClusters(ctx, int32(tenant2Id), extapi.VerbosityFull, tenant2PermittedScopes, nil, false, false, 0, 0, nil)
 				Expect(len(*tenant2ClustersAfterDelete)).Should(Equal(3))
 
-				tenant2NodesAfterDelete, _ := dao.GetNodes(ctx, int32(tenant2Id), &tenant2PermittedScopes, nil, "", "", 0, 100, "")
+				tenant2NodesAfterDelete, _ := dao.NewNodeDao().GetNodes(ctx, int32(tenant2Id), &tenant2PermittedScopes, nil, "", "", 0, 100, "")
 				Expect(len(*tenant2NodesAfterDelete)).Should(Equal(3))
 
 				// Matched by name rather than by position: neither GetClusters nor GetNodes

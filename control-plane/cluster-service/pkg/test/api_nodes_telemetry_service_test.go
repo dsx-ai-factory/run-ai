@@ -88,27 +88,27 @@ var _ = Describe("Nodes API tests", Ordered, func() {
 			tenantSettingsClient: &bc_mocks.TenantSettingsClient{},
 		}
 
-		nodeService = services.NewNodeService(mocks.tenantSettingsClient, nil)
+		nodeService = services.NewNodeService(mocks.tenantSettingsClient, nil, dao.NewClusterDao(), dao.NewNodeDao(), dao.NewNodeNumaDao())
 		groupByKeyToMetricLabel = nodeService.ModelFieldToMetricLabelMap
-		cluster1, _ := dao.CreateCluster(ctx, &models.Cluster{
+		cluster1, _ := dao.NewClusterDao().CreateCluster(ctx, &models.Cluster{
 			Common:   models.Common{},
 			Name:     "cluster-1",
 			Version:  "2.16",
 			TenantId: 1,
 		})
-		cluster2, _ := dao.CreateCluster(ctx, &models.Cluster{
+		cluster2, _ := dao.NewClusterDao().CreateCluster(ctx, &models.Cluster{
 			Common:   models.Common{},
 			Name:     "cluster-2",
 			Version:  "0.0.0-1001030.master-982a2c2",
 			TenantId: 1,
 		})
-		cluster3, _ := dao.CreateCluster(ctx, &models.Cluster{
+		cluster3, _ := dao.NewClusterDao().CreateCluster(ctx, &models.Cluster{
 			Common:   models.Common{},
 			Name:     "cluster-3",
 			Version:  "2.15.1",
 			TenantId: 1,
 		})
-		cluster4, _ := dao.CreateCluster(ctx, &models.Cluster{
+		cluster4, _ := dao.NewClusterDao().CreateCluster(ctx, &models.Cluster{
 			Common:   models.Common{},
 			Name:     "cluster-4",
 			Version:  "2.15.1",
@@ -305,7 +305,7 @@ var _ = Describe("Nodes API tests", Ordered, func() {
 			var clsuter5Id string
 
 			BeforeAll(func() {
-				cluster5, _ := dao.CreateCluster(ctx, &models.Cluster{
+				cluster5, _ := dao.NewClusterDao().CreateCluster(ctx, &models.Cluster{
 					Common:   models.Common{},
 					Name:     "cluster-5",
 					TenantId: 1,
@@ -313,7 +313,7 @@ var _ = Describe("Nodes API tests", Ordered, func() {
 				clsuter5Id = cluster5.ID.String()
 			})
 			AfterAll(func() {
-				dao.DeleteCluster(ctx, clsuter5Id, 1)
+				dao.NewClusterDao().DeleteCluster(ctx, clsuter5Id, 1)
 			})
 
 			It("no filters at all", func() {
@@ -405,7 +405,7 @@ var _ = Describe("Nodes API tests", Ordered, func() {
 			var clsuter5Id string
 
 			BeforeAll(func() {
-				cluster5, _ := dao.CreateCluster(ctx, &models.Cluster{
+				cluster5, _ := dao.NewClusterDao().CreateCluster(ctx, &models.Cluster{
 					Common:   models.Common{},
 					Name:     "cluster-5",
 					TenantId: 1,
@@ -413,7 +413,7 @@ var _ = Describe("Nodes API tests", Ordered, func() {
 				clsuter5Id = cluster5.ID.String()
 			})
 			AfterAll(func() {
-				dao.DeleteCluster(ctx, clsuter5Id, 1)
+				dao.NewClusterDao().DeleteCluster(ctx, clsuter5Id, 1)
 			})
 
 			It("no filters at all", func() {
@@ -1226,7 +1226,7 @@ var _ = Describe("Nodes API tests", Ordered, func() {
 	Context("early version", func() {
 		BeforeAll(func() {
 			ctx = setContext()
-			cluster4, _ := dao.CreateCluster(ctx, &models.Cluster{
+			cluster4, _ := dao.NewClusterDao().CreateCluster(ctx, &models.Cluster{
 				Common:   models.Common{},
 				Name:     "cluster-4",
 				Version:  "2.14.1",
@@ -1523,8 +1523,8 @@ var _ = Describe("Nodes API tests", Ordered, func() {
 		*/
 
 		AfterAll(func() {
-			dao.DeleteNode(ctx, TestTenantInt, cluster4Id, "node-6")
-			dao.DeleteCluster(ctx, cluster4Id, 1)
+			dao.NewNodeDao().DeleteNode(ctx, TestTenantInt, cluster4Id, "node-6")
+			dao.NewClusterDao().DeleteCluster(ctx, cluster4Id, 1)
 		})
 	})
 })

@@ -55,10 +55,10 @@ var _ = Describe("Node NUMA service", Ordered, func() {
 		testCtx = context.WithValue(testCtx, authorization_utils.PermittedScopesKey, &authorization_api.PermittedScopes{
 			Tenants: []string{"40872"},
 		})
-		nodeService = services.NewNodeService(&bc_mocks.TenantSettingsClient{}, nil)
+		nodeService = services.NewNodeService(&bc_mocks.TenantSettingsClient{}, nil, dao.NewClusterDao(), dao.NewNodeDao(), dao.NewNodeNumaDao())
 
 		var dbErr *api.Error
-		cluster, dbErr = dao.CreateCluster(testCtx, &models.Cluster{
+		cluster, dbErr = dao.NewClusterDao().CreateCluster(testCtx, &models.Cluster{
 			Name:     clusterNameGenerator.Generate("node-numa"),
 			TenantId: tenantId,
 			Domain:   "numa.test",
@@ -80,7 +80,7 @@ var _ = Describe("Node NUMA service", Ordered, func() {
 			Expect(err).NotTo(HaveOccurred())
 			Expect(response.Code).To(Equal(http.StatusNoContent))
 
-			node, getErr := dao.GetNodeInternal(
+			node, getErr := dao.NewNodeDao().GetNodeInternal(
 				testCtx, tenantId, cluster.ID.String(), nodeName, []string{"id", "name", "tenant_id", "cluster_uuid"},
 			)
 			Expect(getErr).To(BeNil())
@@ -92,8 +92,8 @@ var _ = Describe("Node NUMA service", Ordered, func() {
 		if cluster == nil {
 			return
 		}
-		Expect(dao.DeleteClusterNodes(testCtx, tenantId, cluster.ID.String())).To(Succeed())
-		Expect(dao.DeleteCluster(testCtx, cluster.ID.String(), tenantId)).To(BeNil())
+		Expect(dao.NewNodeDao().DeleteClusterNodes(testCtx, tenantId, cluster.ID.String())).To(Succeed())
+		Expect(dao.NewClusterDao().DeleteCluster(testCtx, cluster.ID.String(), tenantId)).To(BeNil())
 	})
 
 	It("syncs snapshots and returns extended node details", func() {
@@ -137,7 +137,7 @@ var _ = Describe("Node NUMA service", Ordered, func() {
 		})
 		Expect(response.Code).To(Equal(http.StatusInternalServerError))
 
-		numaNodes, dbErr := dao.GetNumaNodes(testCtx, tenantId, nodes["node-b"].ID)
+		numaNodes, dbErr := dao.NewNodeNumaDao().GetNumaNodes(testCtx, tenantId, nodes["node-b"].ID)
 		Expect(dbErr).To(BeNil())
 		Expect(numaNodes).To(HaveLen(1))
 		Expect(numaNodes[0].Name).To(Equal("node-0"))
@@ -154,7 +154,7 @@ var _ = Describe("Node NUMA service", Ordered, func() {
 			}},
 		}).Code).To(Equal(http.StatusNoContent))
 
-		numaNodes, dbErr := dao.GetNumaNodes(testCtx, tenantId, nodes["node-a"].ID)
+		numaNodes, dbErr := dao.NewNodeNumaDao().GetNumaNodes(testCtx, tenantId, nodes["node-a"].ID)
 		Expect(dbErr).To(BeNil())
 		Expect(numaNodes).To(HaveLen(2))
 		keptId := numaNodes[0].ID
@@ -169,7 +169,7 @@ var _ = Describe("Node NUMA service", Ordered, func() {
 			}},
 		}).Code).To(Equal(http.StatusNoContent))
 
-		numaNodes, dbErr = dao.GetNumaNodes(testCtx, tenantId, nodes["node-a"].ID)
+		numaNodes, dbErr = dao.NewNodeNumaDao().GetNumaNodes(testCtx, tenantId, nodes["node-a"].ID)
 		Expect(dbErr).To(BeNil())
 		Expect(numaNodes).To(HaveLen(2))
 		Expect(numaNodes[0].Name).To(Equal("kept"))
@@ -183,7 +183,7 @@ var _ = Describe("Node NUMA service", Ordered, func() {
 				NumaNodes: []api.NumaNodeDetails{},
 			}},
 		}).Code).To(Equal(http.StatusNoContent))
-		numaNodes, dbErr = dao.GetNumaNodes(testCtx, tenantId, nodes["node-a"].ID)
+		numaNodes, dbErr = dao.NewNodeNumaDao().GetNumaNodes(testCtx, tenantId, nodes["node-a"].ID)
 		Expect(dbErr).To(BeNil())
 		Expect(numaNodes).To(BeEmpty())
 	})
@@ -200,7 +200,7 @@ var _ = Describe("Node NUMA service", Ordered, func() {
 		})
 		Expect(response.Code).To(Equal(http.StatusBadRequest))
 
-		numaNodes, dbErr := dao.GetNumaNodes(testCtx, tenantId, nodes["node-c"].ID)
+		numaNodes, dbErr := dao.NewNodeNumaDao().GetNumaNodes(testCtx, tenantId, nodes["node-c"].ID)
 		Expect(dbErr).To(BeNil())
 		Expect(numaNodes).To(BeEmpty())
 	})
@@ -226,14 +226,14 @@ var _ = Describe("Node NUMA service", Ordered, func() {
 		})
 		Expect(response.Code).To(Equal(http.StatusNoContent))
 
-		nodeANuma, dbErr := dao.GetNumaNodes(testCtx, tenantId, nodes["node-a"].ID)
+		nodeANuma, dbErr := dao.NewNodeNumaDao().GetNumaNodes(testCtx, tenantId, nodes["node-a"].ID)
 		Expect(dbErr).To(BeNil())
 		Expect(nodeANuma).To(BeEmpty())
-		nodeBNuma, dbErr := dao.GetNumaNodes(testCtx, tenantId, nodes["node-b"].ID)
+		nodeBNuma, dbErr := dao.NewNodeNumaDao().GetNumaNodes(testCtx, tenantId, nodes["node-b"].ID)
 		Expect(dbErr).To(BeNil())
 		Expect(nodeBNuma).To(HaveLen(1))
 		Expect(nodeBNuma[0].Name).To(Equal("new-node-0"))
-		nodeCNuma, dbErr := dao.GetNumaNodes(testCtx, tenantId, nodes["node-c"].ID)
+		nodeCNuma, dbErr := dao.NewNodeNumaDao().GetNumaNodes(testCtx, tenantId, nodes["node-c"].ID)
 		Expect(dbErr).To(BeNil())
 		Expect(nodeCNuma).To(HaveLen(1))
 	})

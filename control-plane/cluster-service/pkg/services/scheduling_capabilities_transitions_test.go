@@ -40,7 +40,7 @@ var _ = Describe("Nodepool scheduling capability transitions", Ordered, func() {
 	var nodepoolService api.NodePoolsAPIServicer
 
 	BeforeAll(func() {
-		cluster, err := dao.CreateCluster(ctx, &models.Cluster{Name: "cluster-for-np-capabilities", TenantId: tenantId, Domain: "xyz", Version: "v2.24"})
+		cluster, err := dao.NewClusterDao().CreateCluster(ctx, &models.Cluster{Name: "cluster-for-np-capabilities", TenantId: tenantId, Domain: "xyz", Version: "v2.24"})
 		Expect(err).To(BeNil())
 		clusterId = cluster.ID.String()
 		Expect(runai_config.Set(&cluster_config.EditableNodepoolCapabilities{Enabled: true})).To(Succeed())
@@ -49,7 +49,7 @@ var _ = Describe("Nodepool scheduling capability transitions", Ordered, func() {
 	AfterAll(func() {
 		Expect(runai_config.Set(&cluster_config.EditableNodepoolCapabilities{Enabled: false})).To(Succeed())
 		deleteNodepools(createdNodepools)
-		_ = dao.DeleteCluster(ctx, clusterId, tenantId)
+		_ = dao.NewClusterDao().DeleteCluster(ctx, clusterId, tenantId)
 	})
 
 	useTenantSettings := func(cpuQuota, adjustableWeights bool) {
@@ -68,7 +68,7 @@ var _ = Describe("Nodepool scheduling capability transitions", Ordered, func() {
 		orgClient = org_unit_service_client_mock.NewIOrgUnitClient(GinkgoT())
 		orgClient.On("NodePoolCreated", mock.Anything, mock.Anything, mock.Anything, mock.Anything).Return(nil).Maybe()
 		authorizationClient = authorization_mocks.NewIAuthorizationClient(GinkgoT())
-		nodepoolService = services.NewNodePoolsApiService(tenantSettingsClient, orgClient, authorizationClient)
+		nodepoolService = services.NewNodePoolsApiService(tenantSettingsClient, orgClient, authorizationClient, dao.NewClusterDao(), dao.NewNodepoolDao(), dao.NewNodeDao(), dao.NewNetworkTopologyDao())
 	})
 
 	createNodepool := func(onCluster string) api.Nodepool {

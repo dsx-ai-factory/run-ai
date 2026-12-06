@@ -54,7 +54,7 @@ var _ = Describe("ApiAccessControlService", func() {
 
 		ctx = context.WithValue(context.Background(), runaictx.CfTenantId, "1001")
 		var apiErr *api.Error
-		cluster, apiErr = dao.CreateCluster(ctx, &models.Cluster{
+		cluster, apiErr = dao.NewClusterDao().CreateCluster(ctx, &models.Cluster{
 			Name:     clusterNameGenerator.Generate(testSuite),
 			Domain:   "domain",
 			Version:  "2.1",
@@ -63,7 +63,7 @@ var _ = Describe("ApiAccessControlService", func() {
 		Expect(apiErr).Should(BeNil())
 
 		accessControlManager := access_control.NewClusterAccessControlManager(authn.NewAuthnManager(mocks.idmClient), authz.NewAuthzManager(mocks.authorizationClient))
-		accessControlApiService = services.NewAccessControlApiService(accessControlManager)
+		accessControlApiService = services.NewAccessControlApiService(accessControlManager, dao.NewClusterDao())
 	})
 
 	Describe("SetClusterAccessControl", func() {

@@ -18,6 +18,7 @@ import (
 
 	authorization_utils "github.com/dsx-ai-factory/run-ai/control-plane/authorization/pkg/client/helpers"
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/config"
+	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/database/dao"
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/services"
 	cd "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/services/cluster-delete"
 	clusterinstall "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/services/cluster-installation/mocks"
@@ -108,13 +109,13 @@ var _ = Describe("ApiClustersService", Ordered, func() {
 		mgmtCtx = addAuditToCtx(mgmtCtx)
 
 		// Setup service
-		clusterDeleter := cd.NewClusterDeleter(authorization_client.NewAuthorizationClient(), mocks.orgUnitClient, nil)
+		clusterDeleter := cd.NewClusterDeleter(authorization_client.NewAuthorizationClient(), mocks.orgUnitClient, nil, dao.NewClusterDao(), dao.NewClusterConfigDao(), dao.NewNodeDao(), dao.NewNodepoolDao())
 		clusterInstall := clusterinstall.NewClusterInstallService(GinkgoT())
-		nodepoolService := services.NewNodePoolsApiService(mocks.tenantSettingsClient, mocks.orgUnitClient, nil)
+		nodepoolService := services.NewNodePoolsApiService(mocks.tenantSettingsClient, mocks.orgUnitClient, nil, dao.NewClusterDao(), dao.NewNodepoolDao(), dao.NewNodeDao(), dao.NewNetworkTopologyDao())
 
 		clustersApiService = services.NewClustersApiService(mocks.clusterStateCalculator, mocks.idmClient, clusterDeleter, clusterInstall, nil, nodepoolService, mocks.orgUnitClient,
-			mocks.clusterAccessControlCreator)
-		nodeService = services.NewNodeService(mocks.tenantSettingsClient, nil)
+			mocks.clusterAccessControlCreator, dao.NewClusterDao())
+		nodeService = services.NewNodeService(mocks.tenantSettingsClient, nil, dao.NewClusterDao(), dao.NewNodeDao(), dao.NewNodeNumaDao())
 
 		clusters = []api.DisplayedCluster{
 			createCluster(ctx, clustersApiService, cluster1Name, "cluster-1", ""),

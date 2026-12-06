@@ -50,7 +50,7 @@ var testClusterId, testClusterName string
 
 func deleteNodepools(nodepools []api.Nodepool) {
 	for _, nodepool := range nodepools {
-		err := dao.DeleteNodepool(ctx, tenantId, "", nodepool.Id)
+		err := dao.NewNodepoolDao().DeleteNodepool(ctx, tenantId, "", nodepool.Id)
 		Expect(err).To(BeNil())
 	}
 }
@@ -66,14 +66,14 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 	orgClient.On("NodePoolDeleted", mock.Anything, mock.Anything, mock.Anything, mock.Anything).Return(nil)
 	orgClient.On("DefaultNodePoolCreated", mock.Anything, mock.Anything, mock.Anything).Return(nil)
 
-	nodepoolService := services.NewNodePoolsApiService(tenantSettingsClient, orgClient, nil)
+	nodepoolService := services.NewNodePoolsApiService(tenantSettingsClient, orgClient, nil, dao.NewClusterDao(), dao.NewNodepoolDao(), dao.NewNodeDao(), dao.NewNetworkTopologyDao())
 	createdNodepools := []api.Nodepool{}
 
 	AfterAll(func() {
 		deleteNodepools(createdNodepools)
 		createdNodepools = []api.Nodepool{}
 
-		dao.DeleteCluster(ctx, testClusterId, tenantId)
+		dao.NewClusterDao().DeleteCluster(ctx, testClusterId, tenantId)
 
 		res, err := nodepoolService.ClusterNotification(ctx, api.ClusterNotification{
 			Operation: api.NOTIFICATIONOPERATION_DELETE,
@@ -91,7 +91,7 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 	BeforeAll(func() {
 		logging.WithCtx(runaictx.LoggerHook(ctx)).Infof("Running nodepool tests")
 
-		cluster, err := dao.CreateCluster(ctx, &models.Cluster{
+		cluster, err := dao.NewClusterDao().CreateCluster(ctx, &models.Cluster{
 			Name:     testName,
 			TenantId: tenantId,
 			Domain:   "xyz",
@@ -138,7 +138,7 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 		testSuffix := "-with-gpu-acc-detection-not-supported"
 		detectionClusterId := ""
 		BeforeEach(func() {
-			cluster, err := dao.CreateCluster(ctx, &models.Cluster{
+			cluster, err := dao.NewClusterDao().CreateCluster(ctx, &models.Cluster{
 				Name:     fmt.Sprintf("%s%s", testName, testSuffix),
 				TenantId: tenantId,
 				Domain:   "xyz",
@@ -150,7 +150,7 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 		AfterEach(func() {
 			deleteNodepools(createdNodepools)
 			createdNodepools = []api.Nodepool{}
-			dao.DeleteCluster(ctx, detectionClusterId, tenantId)
+			dao.NewClusterDao().DeleteCluster(ctx, detectionClusterId, tenantId)
 		})
 		It("Create nodepool with gpu acc detection", func() {
 			request := nodepoolCreateFields(detectionClusterId, testSuffix, ptr.To(api.NODEPOOLGPUNETWORKACCELERATIONDETECTION_USE))
@@ -198,7 +198,7 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 		clusterId := ""
 		oldClusterId := ""
 		BeforeEach(func() {
-			cluster, err := dao.CreateCluster(ctx, &models.Cluster{
+			cluster, err := dao.NewClusterDao().CreateCluster(ctx, &models.Cluster{
 				Name:     fmt.Sprintf("%s%s", testName, testSuffix),
 				TenantId: tenantId,
 				Domain:   "xyz",
@@ -207,7 +207,7 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 			Expect(err).To(BeNil())
 			clusterId = cluster.ID.String()
 
-			cluster, err = dao.CreateCluster(ctx, &models.Cluster{
+			cluster, err = dao.NewClusterDao().CreateCluster(ctx, &models.Cluster{
 				Name:     fmt.Sprintf("%s%s-2", testName, testSuffix),
 				TenantId: tenantId,
 				Domain:   "xyz",
@@ -219,8 +219,8 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 		AfterEach(func() {
 			deleteNodepools(createdNodepools)
 			createdNodepools = []api.Nodepool{}
-			dao.DeleteCluster(ctx, clusterId, tenantId)
-			dao.DeleteCluster(ctx, oldClusterId, tenantId)
+			dao.NewClusterDao().DeleteCluster(ctx, clusterId, tenantId)
+			dao.NewClusterDao().DeleteCluster(ctx, oldClusterId, tenantId)
 		})
 		It("Create nodepool with gpu acc detection", func() {
 			gpuDetectionLabelKey := "nvidia/gpu-acc"
@@ -679,7 +679,7 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 
 			exists := createdNodepools[0]
 
-			err := dao.SetNodepoolPhase(ctx, tenantId, testUser, exists.Id, api.NODEPOOLPHASE_READY)
+			err := dao.NewNodepoolDao().SetNodepoolPhase(ctx, tenantId, testUser, exists.Id, api.NODEPOOLPHASE_READY)
 			Expect(err).To(BeNil())
 
 			response, err := nodepoolService.DeleteNodepool(ctx, exists.Id)
@@ -704,7 +704,7 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 
 			exists := createdNodepools[0]
 
-			err := dao.SetNodepoolPhase(ctx, tenantId, testUser, exists.Id, api.NODEPOOLPHASE_CREATING)
+			err := dao.NewNodepoolDao().SetNodepoolPhase(ctx, tenantId, testUser, exists.Id, api.NODEPOOLPHASE_CREATING)
 			Expect(err).To(BeNil())
 
 			response, err := nodepoolService.DeleteNodepool(ctx, exists.Id)
@@ -756,7 +756,7 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 			Expect(err).To(BeNil())
 			Expect(response.Code).To(Equal(http.StatusAccepted))
 
-			err = dao.SetNodepoolPhase(ctx, tenantId, testUser, nodepool.Id, api.NODEPOOLPHASE_DELETED)
+			err = dao.NewNodepoolDao().SetNodepoolPhase(ctx, tenantId, testUser, nodepool.Id, api.NODEPOOLPHASE_DELETED)
 			Expect(err).To(BeNil())
 
 			response, err = nodepoolService.GetNodepool(ctx, nodepool.Id)
@@ -768,7 +768,7 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 	Context("Sync deletions", Ordered, func() {
 		BeforeAll(func() {
 			for _, nodepool := range createdNodepools {
-				err := dao.DeleteNodepool(ctx, tenantId, "", nodepool.Id)
+				err := dao.NewNodepoolDao().DeleteNodepool(ctx, tenantId, "", nodepool.Id)
 				Expect(err).To(BeNil())
 			}
 			createdNodepools = []api.Nodepool{}
@@ -1121,7 +1121,7 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 		var existsNp api.Nodepool
 		BeforeAll(func() {
 			for _, nodepool := range createdNodepools {
-				err := dao.DeleteNodepool(ctx, tenantId, "", nodepool.Id)
+				err := dao.NewNodepoolDao().DeleteNodepool(ctx, tenantId, "", nodepool.Id)
 				Expect(err).To(BeNil())
 			}
 			createdNodepools = []api.Nodepool{}
@@ -1978,14 +1978,14 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 		})
 
 		It("Create nodepool with TimeBasedFairShare in old cluster version should fail", func() {
-			oldCluster, err := dao.CreateCluster(ctx, &models.Cluster{
+			oldCluster, err := dao.NewClusterDao().CreateCluster(ctx, &models.Cluster{
 				Name:     testName + "-tbf-old-cluster",
 				TenantId: tenantId,
 				Domain:   "xyz",
 				Version:  "v2.23",
 			})
 			Expect(err).To(BeNil())
-			defer dao.DeleteCluster(ctx, oldCluster.ID.String(), tenantId)
+			defer dao.NewClusterDao().DeleteCluster(ctx, oldCluster.ID.String(), tenantId)
 
 			request := api.NodepoolCreateFields{
 				Name:       testName + "-tbf-old",
@@ -2124,14 +2124,14 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 
 		It("Create nodepool with MinGuaranteedRuntime in old cluster - should fail", func() {
 			// Create an old cluster (version < 2.23)
-			oldCluster, err := dao.CreateCluster(ctx, &models.Cluster{
+			oldCluster, err := dao.NewClusterDao().CreateCluster(ctx, &models.Cluster{
 				Name:     testName + "-old-gmr-cluster",
 				TenantId: tenantId,
 				Domain:   "xyz",
 				Version:  "v2.22",
 			})
 			Expect(err).To(BeNil())
-			defer dao.DeleteCluster(ctx, oldCluster.ID.String(), tenantId)
+			defer dao.NewClusterDao().DeleteCluster(ctx, oldCluster.ID.String(), tenantId)
 
 			// Try to create nodepool with MinGuaranteedRuntime
 			createReq := api.NodepoolCreateFields{
@@ -2154,14 +2154,14 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 		})
 
 		It("Create nodepool with numaAwareScheduling on cluster older than 2.26 should fail", func() {
-			oldCluster, err := dao.CreateCluster(ctx, &models.Cluster{
+			oldCluster, err := dao.NewClusterDao().CreateCluster(ctx, &models.Cluster{
 				Name:     testName + "-numa-old-cluster",
 				TenantId: tenantId,
 				Domain:   "xyz",
 				Version:  "v2.25",
 			})
 			Expect(err).To(BeNil())
-			defer dao.DeleteCluster(ctx, oldCluster.ID.String(), tenantId)
+			defer dao.NewClusterDao().DeleteCluster(ctx, oldCluster.ID.String(), tenantId)
 
 			createReq := api.NodepoolCreateFields{
 				Name:       testName + "-numa-old",
@@ -2182,7 +2182,7 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 			var numaClusterId string
 
 			BeforeAll(func() {
-				cluster, err := dao.CreateCluster(ctx, &models.Cluster{
+				cluster, err := dao.NewClusterDao().CreateCluster(ctx, &models.Cluster{
 					Name:     testName + "-numa-cluster",
 					TenantId: tenantId,
 					Domain:   "xyz",
@@ -2193,7 +2193,7 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 			})
 
 			AfterAll(func() {
-				dao.DeleteCluster(ctx, numaClusterId, tenantId)
+				dao.NewClusterDao().DeleteCluster(ctx, numaClusterId, tenantId)
 			})
 
 			It("Create nodepool with numaAwareScheduling=true round-trips correctly", func() {
@@ -2616,7 +2616,7 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 		var newClusterId string
 
 		BeforeAll(func() {
-			cluster, err := dao.CreateCluster(ctx, &models.Cluster{
+			cluster, err := dao.NewClusterDao().CreateCluster(ctx, &models.Cluster{
 				Name:     testName + "-new-cluster-ctx",
 				TenantId: tenantId,
 				Domain:   "xyz",
@@ -2627,7 +2627,7 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 		})
 
 		AfterAll(func() {
-			dao.DeleteCluster(ctx, newClusterId, tenantId)
+			dao.NewClusterDao().DeleteCluster(ctx, newClusterId, tenantId)
 		})
 
 		baseCreateReq := func(suffix string) api.NodepoolCreateFields {
@@ -2881,7 +2881,7 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 		createNodepoolIndex := 0
 		BeforeAll(func() {
 			// Create a test cluster for network topology tests
-			cluster, err := dao.CreateCluster(ctx, &models.Cluster{
+			cluster, err := dao.NewClusterDao().CreateCluster(ctx, &models.Cluster{
 				Name:     fmt.Sprintf("%s-network-topology", testName),
 				TenantId: tenantId,
 				Domain:   "xyz",
@@ -2892,7 +2892,7 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 
 			// Create a test network topology
 			testUserStr := testUser
-			networkTopology, err := dao.CreateNetworkTopology(ctx, models.NetworkTopology{
+			networkTopology, err := dao.NewNetworkTopologyDao().CreateNetworkTopology(ctx, models.NetworkTopology{
 				CreatedAt: time.Now(),
 				Name:      "test-network-topology",
 				ClusterID: cluster.ID,
@@ -2910,8 +2910,8 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 		AfterAll(func() {
 			// Clean up test network topology and cluster
 			clusterUUID, _ := uuid.Parse(testNetworkTopologyClusterId)
-			dao.DeleteNetworkTopology(ctx, tenantId, clusterUUID, testNetworkTopologyId)
-			dao.DeleteCluster(ctx, testNetworkTopologyClusterId, tenantId)
+			dao.NewNetworkTopologyDao().DeleteNetworkTopology(ctx, tenantId, clusterUUID, testNetworkTopologyId)
+			dao.NewClusterDao().DeleteCluster(ctx, testNetworkTopologyClusterId, tenantId)
 		})
 
 		It("Create nodepool with valid NetworkTopologyId", func() {
@@ -3814,13 +3814,13 @@ var _ = Describe("Legacy nodepool routes tests", Ordered, func() {
 	orgClient.On("NodePoolDeleted", mock.Anything, mock.Anything, mock.Anything, mock.Anything).Return(nil)
 	orgClient.On("DefaultNodePoolCreated", mock.Anything, mock.Anything, mock.Anything).Return(nil)
 
-	nodepoolService := services.NewNodePoolsApiService(tenantSettingsClient, orgClient, nil)
+	nodepoolService := services.NewNodePoolsApiService(tenantSettingsClient, orgClient, nil, dao.NewClusterDao(), dao.NewNodepoolDao(), dao.NewNodeDao(), dao.NewNetworkTopologyDao())
 
 	var legacyClusterId, legacyClusterName string
 	var createdNodepool api.Nodepool
 
 	BeforeAll(func() {
-		cluster, dbErr := dao.CreateCluster(ctx, &models.Cluster{
+		cluster, dbErr := dao.NewClusterDao().CreateCluster(ctx, &models.Cluster{
 			Name:     "legacy-test-cluster",
 			TenantId: tenantId,
 			Domain:   "xyz",
@@ -3865,13 +3865,13 @@ var _ = Describe("Legacy nodepool routes tests", Ordered, func() {
 		createdNodepool = np
 
 		// Set phase to Ready
-		phaseErr := dao.SetNodepoolPhase(ctx, tenantId, testUser, createdNodepool.Id, api.NODEPOOLPHASE_READY)
+		phaseErr := dao.NewNodepoolDao().SetNodepoolPhase(ctx, tenantId, testUser, createdNodepool.Id, api.NODEPOOLPHASE_READY)
 		Expect(phaseErr).To(BeNil())
 	})
 
 	AfterAll(func() {
-		_ = dao.DeleteNodepool(ctx, tenantId, "", createdNodepool.Id)
-		dao.DeleteCluster(ctx, legacyClusterId, tenantId)
+		_ = dao.NewNodepoolDao().DeleteNodepool(ctx, tenantId, "", createdNodepool.Id)
+		dao.NewClusterDao().DeleteCluster(ctx, legacyClusterId, tenantId)
 
 		res, err := nodepoolService.ClusterNotification(ctx, api.ClusterNotification{
 			Operation: api.NOTIFICATIONOPERATION_DELETE,
@@ -4027,7 +4027,7 @@ var _ = Describe("Legacy nodepool routes tests", Ordered, func() {
 			Expect(found.Status).To(Equal("Creating"))
 
 			// Cleanup
-			_ = dao.DeleteNodepool(ctx, tenantId, "", np.Id)
+			_ = dao.NewNodepoolDao().DeleteNodepool(ctx, tenantId, "", np.Id)
 		})
 	})
 
@@ -4061,7 +4061,7 @@ var _ = Describe("Legacy nodepool routes tests", Ordered, func() {
 			Expect(found.LabelValue).To(Equal("create-value"))
 
 			// Cleanup
-			_ = dao.DeleteNodepool(ctx, tenantId, "", fmt.Sprintf("%d", int(found.Id)))
+			_ = dao.NewNodepoolDao().DeleteNodepool(ctx, tenantId, "", fmt.Sprintf("%d", int(found.Id)))
 		})
 	})
 
@@ -4103,7 +4103,7 @@ var _ = Describe("Legacy nodepool routes tests", Ordered, func() {
 			Expect(nodepool.Phase).To(Equal(api.NODEPOOLPHASE_READY))
 
 			// Cleanup
-			_ = dao.DeleteNodepool(ctx, tenantId, "", np.Id)
+			_ = dao.NewNodepoolDao().DeleteNodepool(ctx, tenantId, "", np.Id)
 		})
 	})
 

@@ -11,6 +11,7 @@ import (
 	"net/http"
 
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/internal/generated/pkg/api"
+	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/database/dao"
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/services"
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/settings"
 	org_unit_service_client_mock "github.com/dsx-ai-factory/run-ai/control-plane/org-unit-service/pkg/client/mocks"
@@ -39,7 +40,7 @@ var _ = Describe("ClusterSettingsService", func() {
 
 		ctx = context.WithValue(context.Background(), runaictx.CfTenantId, settingsTestTenantId)
 
-		testSubject = services.NewSettingsService(org_unit_service_client_mock.NewIOrgUnitClient(GinkgoT()))
+		testSubject = services.NewSettingsService(org_unit_service_client_mock.NewIOrgUnitClient(GinkgoT()), dao.NewNodepoolDao())
 	})
 
 	Describe("GetClusterSettings", func() {
@@ -213,7 +214,7 @@ var _ = Describe("NodePoolSettingsService", func() {
 		ctx = context.WithValue(context.Background(), runaictx.CfTenantId, settingsTestTenantId)
 
 		orgUnitClientMock = org_unit_service_client_mock.NewIOrgUnitClient(GinkgoT())
-		testSubject = services.NewSettingsService(orgUnitClientMock)
+		testSubject = services.NewSettingsService(orgUnitClientMock, dao.NewNodepoolDao())
 	})
 
 	Describe("GetNodePoolSettings", func() {

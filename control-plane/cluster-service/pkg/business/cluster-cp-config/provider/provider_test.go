@@ -103,7 +103,7 @@ var _ = Describe("ClusterControlPlaneConfigProvider", func() {
 		imagePullSecret.StaticImagePullSecret = "imagepullsecret"
 		runai_config.Set(imagePullSecret)
 
-		p = provider.NewClusterControlPlaneConfigProvider(
+		p = provider.NewClusterControlPlaneConfigProvider(dao.NewClusterDao(),
 			mocks.clusterOAuthClientGetter,
 			mocks.clusterAccessControlCreator,
 			mocks.tenantSettingsClient,
@@ -340,7 +340,7 @@ var _ = Describe("ClusterControlPlaneConfigProvider", func() {
 		},
 		"failure - cluster belongs to a different tenant": {
 			input: func() Input {
-				otherTenantCluster, apiErr := dao.CreateCluster(context.Background(), &models.Cluster{
+				otherTenantCluster, apiErr := dao.NewClusterDao().CreateCluster(context.Background(), &models.Cluster{
 					Name:     "other-tenant-cluster",
 					TenantId: tenantID + 1,
 				})
@@ -435,7 +435,7 @@ func initNaiveMocks() *Mocks {
 }
 
 func createCluster() *models.Cluster {
-	cluster, apiErr := dao.CreateCluster(context.Background(), &models.Cluster{
+	cluster, apiErr := dao.NewClusterDao().CreateCluster(context.Background(), &models.Cluster{
 		Name:     "name",
 		TenantId: 1,
 	})

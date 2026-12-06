@@ -36,19 +36,19 @@ var _ = Describe("Node labels", func() {
 	BeforeEach(func() {
 		ctx = context.WithValue(context.Background(), runaictx.CfTenantId, "19451")
 		ctx = context.WithValue(ctx, authorization_utils.PermittedScopesKey, &authorization_api.PermittedScopes{Tenants: []string{"19451"}})
-		cluster, err := dao.CreateCluster(ctx, &models.Cluster{
+		cluster, err := dao.NewClusterDao().CreateCluster(ctx, &models.Cluster{
 			Name: clusterNameGenerator.Generate("node-labels"), TenantId: tenantID,
 			Domain: "node-labels.example.com", Version: "3.1",
 		})
 		Expect(err).To(BeNil())
 		clusterID = cluster.ID.String()
 		DeferCleanup(func() {
-			nodesErr := dao.DeleteClusterNodes(ctx, tenantID, clusterID)
-			clusterErr := dao.DeleteCluster(ctx, clusterID, tenantID)
+			nodesErr := dao.NewNodeDao().DeleteClusterNodes(ctx, tenantID, clusterID)
+			clusterErr := dao.NewClusterDao().DeleteCluster(ctx, clusterID, tenantID)
 			Expect(nodesErr).To(BeNil())
 			Expect(clusterErr).To(BeNil())
 		})
-		nodeService = services.NewNodeService(nil, nil)
+		nodeService = services.NewNodeService(nil, nil, dao.NewClusterDao(), dao.NewNodeDao(), dao.NewNodeNumaDao())
 	})
 
 	nodeInfoWithLabels := func(labels map[string]string) api.NodeInfo {
@@ -69,7 +69,7 @@ var _ = Describe("Node labels", func() {
 	expectStoredLabels := func(expectedLabelsByNode map[string]map[string]string) {
 		GinkgoHelper()
 		permittedScopes := authorization_api.PermittedScopes{Clusters: []string{clusterID}}
-		nodes, dbErr := dao.GetNodesByClusterUuid(ctx, tenantID, clusterID, permittedScopes, nil, "", "", 0, 0, "")
+		nodes, dbErr := dao.NewNodeDao().GetNodesByClusterUuid(ctx, tenantID, clusterID, permittedScopes, nil, "", "", 0, 0, "")
 		Expect(dbErr).To(BeNil())
 		actualLabelsByNode := make(map[string]map[string]string, len(*nodes))
 		for _, node := range *nodes {
@@ -461,15 +461,15 @@ var _ = Describe("Node labels", func() {
 
 		It("does not suggest labels from another cluster", func() {
 			By("Storing a label on a node in another cluster belonging to the same tenant")
-			otherCluster, clusterErr := dao.CreateCluster(ctx, &models.Cluster{
+			otherCluster, clusterErr := dao.NewClusterDao().CreateCluster(ctx, &models.Cluster{
 				Name: clusterNameGenerator.Generate("label-suggestions"), TenantId: tenantID,
 				Domain: "label-suggestions.example.com", Version: "3.1",
 			})
 			Expect(clusterErr).NotTo(HaveOccurred())
 			otherClusterID := otherCluster.ID.String()
 			DeferCleanup(func() {
-				Expect(dao.DeleteClusterNodes(ctx, tenantID, otherClusterID)).To(Succeed())
-				Expect(dao.DeleteCluster(ctx, otherClusterID, tenantID)).To(Succeed())
+				Expect(dao.NewNodeDao().DeleteClusterNodes(ctx, tenantID, otherClusterID)).To(Succeed())
+				Expect(dao.NewClusterDao().DeleteCluster(ctx, otherClusterID, tenantID)).To(Succeed())
 			})
 			update, err := nodeService.UpsertNode(ctx, otherClusterID, "other-node", nodeInfoWithLabels(map[string]string{"other-cluster": "hidden"}))
 			Expect(err).NotTo(HaveOccurred())
