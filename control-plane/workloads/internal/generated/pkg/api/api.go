@@ -189,6 +189,9 @@ type WorkflowsAPIRouter interface {
 	CreateWorkflow(http.ResponseWriter, *http.Request)
 	GetWorkflow(http.ResponseWriter, *http.Request)
 	DeleteWorkflow(http.ResponseWriter, *http.Request)
+	GetWorkflowProgress(http.ResponseWriter, *http.Request)
+	UpdateWorkflowProgress(http.ResponseWriter, *http.Request)
+	SyncWorkflowProgress(http.ResponseWriter, *http.Request)
 }
 
 // WorkloadActionsAPIRouter defines the required methods for binding the api requests to a responses for the WorkloadActionsAPI
@@ -491,6 +494,9 @@ type WorkflowsAPIServicer interface {
 	CreateWorkflow(context.Context, WorkflowCreationRequest) (ImplResponse, error)
 	GetWorkflow(context.Context, string) (ImplResponse, error)
 	DeleteWorkflow(context.Context, string) (ImplResponse, error)
+	GetWorkflowProgress(context.Context, string, int32, int32) (ImplResponse, error)
+	UpdateWorkflowProgress(context.Context, string, WorkflowProgressUpdateRequest) (ImplResponse, error)
+	SyncWorkflowProgress(context.Context, []WorkflowProgressSyncRequest) (ImplResponse, error)
 }
 
 // WorkloadActionsAPIServicer defines the api actions for the WorkloadActionsAPI service

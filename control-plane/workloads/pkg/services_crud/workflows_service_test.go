@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"time"
 
 	clientsclusterservice "github.com/dsx-ai-factory/run-ai/control-plane/workloads-and-policies/clients/clusterservice"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads/internal/generated/pkg/api"
@@ -87,6 +88,16 @@ var _ = Describe("workflows service validations", func() {
 		Expect(runaidb.DB().Model(&models.WorkloadActionHistory{}).
 			Where(fmt.Sprintf("%s = ?", dao.TenantIdColumn), randoms.TenantId).Count(&count)).To(Succeed())
 		return count
+	}
+
+	// submitWorkflow submits the workflow, and creates its workloads row as workloads-manager does.
+	submitWorkflow := func(request *api.WorkflowCreationRequest) string {
+		workloadId := insertV2Workload(randoms.TenantId, randoms.ClusterId, randoms.ProjectIdStr, false)
+		managerMock.createResponse.Metadata.Id = workloadId
+
+		response, _ := workflowsService.CreateWorkflow(ctx, *request)
+		Expect(response.Code).To(Equal(http.StatusAccepted))
+		return workloadId
 	}
 
 	BeforeEach(func() {
@@ -354,16 +365,6 @@ var _ = Describe("workflows service validations", func() {
 	})
 
 	Context("get and delete", func() {
-		// submitWorkflow submits the workflow, and creates its workloads row as workloads-manager does.
-		submitWorkflow := func(request *api.WorkflowCreationRequest) string {
-			workloadId := insertV2Workload(randoms.TenantId, randoms.ClusterId, randoms.ProjectIdStr, false)
-			managerMock.createResponse.Metadata.Id = workloadId
-
-			response, _ := workflowsService.CreateWorkflow(ctx, *request)
-			Expect(response.Code).To(Equal(http.StatusAccepted))
-			return workloadId
-		}
-
 		// insertOtherWorkload inserts a workload of another type, with a snapshot of its own.
 		insertOtherWorkload := func() string {
 			workloadId := insertV2Workload(randoms.TenantId, randoms.ClusterId, randoms.ProjectIdStr, false)
@@ -503,6 +504,213 @@ var _ = Describe("workflows service validations", func() {
 			response, _ := workflowsService.DeleteWorkflow(ctx, uuid.NewString())
 			Expect(response.Code).To(Equal(http.StatusNotFound))
 			Expect(managerMock.lastIds).To(BeEmpty())
+		})
+	})
+
+	Context("progress", func() {
+		startedAt := time.Date(2026, 11, 18, 12, 54, 13, 0, time.UTC)
+		podId := uuid.NewString()
+
+		// progressRequest is a workflow whose prepare group has a single task that omits its name, and whose train group
+		// has two tasks and starts after prepare.
+		progressRequest := func(name string) *api.WorkflowCreationRequest {
+			task := func(taskName *string) api.WorkflowTask {
+				return api.WorkflowTask{
+					Name:    taskName,
+					Image:   convutils.Ref("busybox:1.37"),
+					Command: convutils.Ref("echo"),
+				}
+			}
+			request := createWorkflowRequest(name, randoms.ProjectIdStr, randoms.ClusterId, "", "")
+			request.Spec.Groups = []api.WorkflowGroupsInner{
+				{
+					Name:  convutils.Ref("prepare"),
+					Tasks: []api.WorkflowTask{task(nil)},
+				},
+				{
+					Name:      convutils.Ref("train"),
+					DependsOn: &[]*string{convutils.Ref("prepare")},
+					Tasks:     []api.WorkflowTask{task(convutils.Ref("leader")), task(convutils.Ref("worker"))},
+				},
+			}
+			return request
+		}
+
+		// preparing is the progress of the prepare group while its task runs.
+		preparing := func() []api.WorkflowProgressEntry {
+			return []api.WorkflowProgressEntry{
+				{
+					Id:        "prepare",
+					Type:      api.WORKFLOWPROGRESSENTRYTYPE_GROUP,
+					Name:      "prepare",
+					Status:    "Running",
+					StartedAt: &startedAt,
+				},
+				{
+					Id:        "prepare(0)",
+					Type:      api.WORKFLOWPROGRESSENTRYTYPE_ATTEMPT,
+					Name:      "prepare",
+					ParentId:  convutils.Ref("prepare"),
+					Attempt:   convutils.Ref(int32(1)),
+					Status:    "Running",
+					StartedAt: &startedAt,
+				},
+				{
+					Id:        "prepare(0).prepare",
+					Type:      api.WORKFLOWPROGRESSENTRYTYPE_TASK,
+					Name:      "prepare",
+					ParentId:  convutils.Ref("prepare(0)"),
+					Status:    "Running",
+					StartedAt: &startedAt,
+					PodId:     convutils.Ref(podId),
+					NodeName:  convutils.Ref("node-1"),
+				},
+			}
+		}
+
+		getProgress := func(workloadId string, offset, limit int32) api.WorkflowProgressResponse {
+			response, err := workflowsService.GetWorkflowProgress(ctx, workloadId, offset, limit)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(response.Code).To(Equal(http.StatusOK))
+			return response.Body.(api.WorkflowProgressResponse)
+		}
+
+		updateProgress := func(workloadId string, entries []api.WorkflowProgressEntry) int {
+			response, err := workflowsService.UpdateWorkflowProgress(ctx, workloadId, api.WorkflowProgressUpdateRequest{Entries: entries})
+			Expect(err).NotTo(HaveOccurred())
+			return response.Code
+		}
+
+		ids := func(entries []api.WorkflowProgressEntry) []string {
+			var result []string
+			for _, entry := range entries {
+				result = append(result, entry.Id)
+			}
+			return result
+		}
+
+		It("adds the groups and tasks of the spec that haven't started", func() {
+			workloadId := submitWorkflow(progressRequest("wf-1"))
+
+			entries := getProgress(workloadId, 0, 50).Entries
+			Expect(ids(entries)).To(Equal([]string{"prepare", "prepare.prepare", "train", "train.leader", "train.worker"}))
+			Expect(entries).To(HaveEach(HaveField("Status", workflowProgressNotStarted)))
+			Expect(entries[1]).To(Equal(api.WorkflowProgressEntry{
+				Id:       "prepare.prepare",
+				Type:     api.WORKFLOWPROGRESSENTRYTYPE_TASK,
+				Name:     "prepare",
+				ParentId: convutils.Ref("prepare"),
+				Status:   workflowProgressNotStarted,
+			}))
+			Expect(entries[2].DependsOn).To(HaveValue(Equal([]string{"prepare"})))
+		})
+
+		It("shows the entries that the cluster reported instead of the spec's entries of a started group", func() {
+			workloadId := submitWorkflow(progressRequest("wf-1"))
+			Expect(updateProgress(workloadId, preparing())).To(Equal(http.StatusNoContent))
+
+			entries := getProgress(workloadId, 0, 50).Entries
+			Expect(ids(entries)).To(Equal([]string{"prepare", "prepare(0)", "prepare(0).prepare", "train", "train.leader", "train.worker"}))
+			Expect(entries[1].Attempt).To(HaveValue(Equal(int32(1))))
+			task := entries[2]
+			Expect(task.Type).To(Equal(api.WORKFLOWPROGRESSENTRYTYPE_TASK))
+			Expect(task.ParentId).To(HaveValue(Equal("prepare(0)")))
+			Expect(task.StartedAt).To(HaveValue(BeTemporally("==", startedAt)))
+			Expect(task.PodId).To(HaveValue(Equal(podId)))
+			Expect(task.NodeName).To(HaveValue(Equal("node-1")))
+		})
+
+		It("updates the sent entries and keeps the others", func() {
+			workloadId := submitWorkflow(progressRequest("wf-1"))
+			Expect(updateProgress(workloadId, preparing())).To(Equal(http.StatusNoContent))
+
+			completed := preparing()[2]
+			completed.Status = "Completed"
+			completed.ExitCode = convutils.Ref(int32(0))
+			completed.NodeName = nil
+			Expect(updateProgress(workloadId, []api.WorkflowProgressEntry{completed})).To(Equal(http.StatusNoContent))
+
+			entries := getProgress(workloadId, 0, 50).Entries
+			Expect(ids(entries)).To(Equal([]string{"prepare", "prepare(0)", "prepare(0).prepare", "train", "train.leader", "train.worker"}))
+			Expect(entries[0].Status).To(Equal("Running"))
+			Expect(entries[2].Status).To(Equal("Completed"))
+			Expect(entries[2].ExitCode).To(HaveValue(Equal(int32(0))))
+			Expect(entries[2].NodeName).To(BeNil())
+		})
+
+		It("keeps only the reported entries of a workflow without a snapshot", func() {
+			workloadId := insertV2Workload(randoms.TenantId, randoms.ClusterId, randoms.ProjectIdStr, false)
+			Expect(updateProgress(workloadId, preparing())).To(Equal(http.StatusNoContent))
+
+			Expect(ids(getProgress(workloadId, 0, 50).Entries)).To(Equal([]string{"prepare", "prepare(0)", "prepare(0).prepare"}))
+		})
+
+		It("pages the entries", func() {
+			workloadId := submitWorkflow(progressRequest("wf-1"))
+
+			first := getProgress(workloadId, 0, 2)
+			Expect(ids(first.Entries)).To(Equal([]string{"prepare", "prepare.prepare"}))
+			Expect(first.Next).To(Equal(int32(2)))
+
+			last := getProgress(workloadId, 4, 2)
+			Expect(ids(last.Entries)).To(Equal([]string{"train.worker"}))
+			Expect(last.Next).To(BeZero())
+		})
+
+		DescribeTable("doesn't get the progress",
+			func(workloadId string, code int) {
+				response, _ := workflowsService.GetWorkflowProgress(ctx, workloadId, 0, 50)
+				Expect(response.Code).To(Equal(code))
+			},
+			Entry("of an unknown workflow", uuid.NewString(), http.StatusNotFound),
+			Entry("of an invalid ID", "not-a-uuid", http.StatusBadRequest),
+		)
+
+		It("rejects an update with the same entry twice", func() {
+			workloadId := submitWorkflow(progressRequest("wf-1"))
+			entries := append(preparing(), preparing()[0])
+
+			Expect(updateProgress(workloadId, entries)).To(Equal(http.StatusBadRequest))
+		})
+
+		It("rejects an update of a workflow that isn't in the control plane", func() {
+			Expect(updateProgress(uuid.NewString(), preparing())).To(Equal(http.StatusPreconditionFailed))
+		})
+
+		It("replaces the progress of each workflow in a sync", func() {
+			first := submitWorkflow(progressRequest("wf-1"))
+			Expect(updateProgress(first, preparing())).To(Equal(http.StatusNoContent))
+			second := submitWorkflow(progressRequest("wf-2"))
+
+			response, err := workflowsService.SyncWorkflowProgress(ctx, []api.WorkflowProgressSyncRequest{
+				{WorkloadId: first, Entries: preparing()[:1]},
+				{WorkloadId: second, Entries: preparing()},
+			})
+			Expect(err).NotTo(HaveOccurred())
+			Expect(response.Code).To(Equal(http.StatusNoContent))
+
+			Expect(ids(getProgress(first, 0, 50).Entries)).To(Equal([]string{"prepare", "train", "train.leader", "train.worker"}))
+			Expect(ids(getProgress(second, 0, 50).Entries)).To(Equal([]string{"prepare", "prepare(0)", "prepare(0).prepare", "train", "train.leader", "train.worker"}))
+		})
+
+		It("syncs the other workflows when one fails", func() {
+			workloadId := submitWorkflow(progressRequest("wf-1"))
+			unknownId := uuid.NewString()
+			invalidId := uuid.NewString()
+			invalid := preparing()
+			invalid[1].Type = "step"
+
+			response, _ := workflowsService.SyncWorkflowProgress(ctx, []api.WorkflowProgressSyncRequest{
+				{WorkloadId: unknownId, Entries: preparing()},
+				{WorkloadId: workloadId, Entries: preparing()},
+				{WorkloadId: invalidId, Entries: invalid},
+			})
+			Expect(response.Code).To(Equal(http.StatusMultiStatus))
+			body := response.Body.(api.WorkflowProgressSyncResponse)
+			Expect(body.SuccessfullySyncedWorkloads).To(ConsistOf(workloadId))
+			Expect(body.FailedWorkloads).To(ConsistOf(unknownId, invalidId))
+
+			Expect(getProgress(workloadId, 0, 50).Entries).To(HaveLen(6))
 		})
 	})
 })

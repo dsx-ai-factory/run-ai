@@ -201,6 +201,10 @@ paths:
     $ref: "./resources/Workflows.yaml"
   /api/v1/workflows/{workloadId}:
     $ref: "./resources/WorkflowsById.yaml"
+  /api/v1/workloads/{workloadId}/workflow-progress:
+    $ref: "./resources/WorkflowProgress.yaml"
+  /api/v1/workloads/workflow-progress/sync:
+    $ref: "./resources/WorkflowProgressSync.yaml"
 
   /api/v1/workload-templates:
     $ref: './resources/Templates.yaml'

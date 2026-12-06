@@ -5017,6 +5017,186 @@
         }
       }
     },
+    "/api/v1/workloads/{workloadId}/workflow-progress": {
+      "get": {
+        "summary": "Get the progress of a workflow.",
+        "description": "Retrieve the groups of a workflow, the attempts of each group and the tasks of each attempt, with their statuses. The groups that haven't started yet, and their tasks, come from the workflow's spec.\n",
+        "operationId": "get_workflow_progress",
+        "x-service": "workloads",
+        "x-internal": true,
+        "x-test-coverage": [
+          "control-plane/workloads/pkg/services_crud/workflows_service_test.go"
+        ],
+        "x-authorize": {
+          "resource-type": "workloads",
+          "action": "read",
+          "resource-id": "workloadId"
+        },
+        "tags": [
+          "Workflows"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkloadId"
+          },
+          {
+            "$ref": "#/components/parameters/Offset"
+          },
+          {
+            "$ref": "#/components/parameters/Limit"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Executed successfully.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkflowProgressResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/401Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/403Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/404NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/500InternalServerError"
+          },
+          "503": {
+            "$ref": "#/components/responses/503ServiceUnavailable"
+          }
+        }
+      },
+      "patch": {
+        "summary": "Update entries of a workflow's progress from the cluster.",
+        "description": "Add or update the given entries of the workflow's progress by their IDs, and keep its other entries.",
+        "operationId": "update_workflow_progress",
+        "x-service": "workloads",
+        "x-internal": true,
+        "x-test-coverage": [
+          "control-plane/workloads/pkg/services_crud/workflows_service_test.go"
+        ],
+        "x-authorize": {
+          "resource-type": "workloads",
+          "action": "sync"
+        },
+        "tags": [
+          "Workflows"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkloadId"
+          }
+        ],
+        "requestBody": {
+          "description": "The entries of the workflow's progress that changed.",
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkflowProgressUpdateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "$ref": "#/components/responses/204NoContent"
+          },
+          "400": {
+            "$ref": "#/components/responses/400BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/401Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/403Forbidden"
+          },
+          "412": {
+            "$ref": "#/components/responses/412PreconditionFailed"
+          },
+          "500": {
+            "$ref": "#/components/responses/500InternalServerError"
+          },
+          "503": {
+            "$ref": "#/components/responses/503ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/workloads/workflow-progress/sync": {
+      "post": {
+        "summary": "Sync the progress of workflows from the cluster.",
+        "description": "Replace the progress of each given workflow: add or update its sent entries by their IDs, and delete its entries that weren't sent.\n",
+        "operationId": "sync_workflow_progress",
+        "x-service": "workloads",
+        "x-internal": true,
+        "x-test-coverage": [
+          "control-plane/workloads/pkg/services_crud/workflows_service_test.go"
+        ],
+        "x-authorize": {
+          "resource-type": "workloads",
+          "action": "sync"
+        },
+        "tags": [
+          "Workflows"
+        ],
+        "requestBody": {
+          "description": "The whole progress of each workflow.",
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/WorkflowProgressSyncRequest"
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "$ref": "#/components/responses/204NoContent"
+          },
+          "207": {
+            "description": "Partial success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkflowProgressSyncResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/401Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/403Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/500InternalServerError"
+          },
+          "503": {
+            "$ref": "#/components/responses/503ServiceUnavailable"
+          }
+        }
+      }
+    },
     "/api/v1/workload-templates": {
       "get": {
         "summary": "List templates. [Experimental]",
@@ -19903,6 +20083,196 @@
             "$ref": "#/components/schemas/WorkflowSpec"
           }
         ]
+      },
+      "WorkflowProgressEntryType": {
+        "type": "string",
+        "description": "Whether the entry is a group, an attempt of a group, or a task of an attempt.",
+        "enum": [
+          "group",
+          "attempt",
+          "task"
+        ]
+      },
+      "WorkflowProgressEntry": {
+        "type": "object",
+        "description": "A group of a workflow, an attempt of the group, or a task of the attempt, with its status.",
+        "required": [
+          "id",
+          "type",
+          "name",
+          "status"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The path of the names of the entry's group, attempt and task, such as train(1).worker, where an attempt's index starts at 0. A task that has no attempt yet has the path of its group and its own name, such as train.worker.\n",
+            "example": "train(1).worker",
+            "maxLength": 512
+          },
+          "type": {
+            "$ref": "#/components/schemas/WorkflowProgressEntryType"
+          },
+          "name": {
+            "type": "string",
+            "description": "The name of the group or the task. An attempt has the name of its group.",
+            "example": "worker",
+            "maxLength": 63
+          },
+          "parentId": {
+            "type": "string",
+            "nullable": true,
+            "description": "The ID of the group of an attempt, or of the attempt of a task. A task that has no attempt yet has its group as its parent.\n",
+            "example": "train(1)",
+            "maxLength": 512
+          },
+          "dependsOn": {
+            "type": "array",
+            "nullable": true,
+            "description": "The names of the groups that a group depends on.",
+            "items": {
+              "type": "string"
+            }
+          },
+          "attempt": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true,
+            "minimum": 1,
+            "description": "The number of an attempt, starting at 1.",
+            "example": 2
+          },
+          "status": {
+            "type": "string",
+            "description": "The status of the entry.",
+            "example": "Running",
+            "maxLength": 63
+          },
+          "message": {
+            "type": "string",
+            "nullable": true,
+            "description": "The reason for the status, if any."
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "The time that the entry started.",
+            "example": "2026-11-18T12:54:13Z"
+          },
+          "finishedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "The time that the entry ended.",
+            "example": "2026-11-18T12:54:40Z"
+          },
+          "podId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "The ID of the pod of a task."
+          },
+          "nodeName": {
+            "type": "string",
+            "nullable": true,
+            "description": "The name of the node that the pod of a task runs on.",
+            "maxLength": 253
+          },
+          "exitCode": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true,
+            "description": "The exit code of a task's command.",
+            "example": 1
+          },
+          "action": {
+            "type": "string",
+            "nullable": true,
+            "description": "The action that a task's exit code asks for, such as COMPLETE, FAIL or RESCHEDULE.",
+            "example": "FAIL",
+            "maxLength": 63
+          }
+        }
+      },
+      "WorkflowProgressResponse": {
+        "type": "object",
+        "required": [
+          "entries"
+        ],
+        "properties": {
+          "next": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Offset for the next page of results. Present only when there are more entries beyond the current page (i.e., the number of returned entries equals the limit).\n"
+          },
+          "entries": {
+            "type": "array",
+            "description": "The groups, attempts and tasks of the workflow, ordered by their IDs. The groups that haven't started yet, and their tasks, come from the workflow's spec.\n",
+            "items": {
+              "$ref": "#/components/schemas/WorkflowProgressEntry"
+            }
+          }
+        }
+      },
+      "WorkflowProgressUpdateRequest": {
+        "type": "object",
+        "required": [
+          "entries"
+        ],
+        "properties": {
+          "entries": {
+            "type": "array",
+            "description": "The entries to add or update, by their IDs.",
+            "items": {
+              "$ref": "#/components/schemas/WorkflowProgressEntry"
+            }
+          }
+        }
+      },
+      "WorkflowProgressSyncRequest": {
+        "type": "object",
+        "required": [
+          "workloadId",
+          "entries"
+        ],
+        "properties": {
+          "workloadId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The ID of the workflow."
+          },
+          "entries": {
+            "type": "array",
+            "description": "All the entries of the workflow. The workflow's entries that aren't sent are deleted.",
+            "items": {
+              "$ref": "#/components/schemas/WorkflowProgressEntry"
+            }
+          }
+        }
+      },
+      "WorkflowProgressSyncResponse": {
+        "type": "object",
+        "required": [
+          "successfullySyncedWorkloads",
+          "failedWorkloads"
+        ],
+        "properties": {
+          "successfullySyncedWorkloads": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "failedWorkloads": {
+            "type": "array",
+            "description": "The workflows whose progress wasn't synced, such as workflows that aren't in the control plane yet.",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        }
       },
       "TemplateId": {
         "description": "A unique ID of the template.",
