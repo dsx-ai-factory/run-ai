@@ -172,7 +172,7 @@ func TestClustersHistoriesDao_GetClustersHistoriesByIds(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			mocker := dbtesting.SetSQLMock(t)
-			cacheMock := cacheTesting.SetMock(t)
+			cacheMock := cdMockCache(t)
 			tc.setup(cacheMock, mocker)
 
 			got, err := GetClustersHistoriesByIds(tc.ctx, chdTenantID, ids)
@@ -296,7 +296,7 @@ func TestClustersHistoriesDao_InsertClusterHistory(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			mocker := dbtesting.SetSQLMock(t)
-			cacheMock := cacheTesting.SetMock(t)
+			cacheMock := cdMockCache(t)
 			tc.setup(cacheMock, mocker)
 
 			err := InsertClusterHistory(context.Background(), cluster(tc.version))
