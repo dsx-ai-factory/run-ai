@@ -23630,11 +23630,11 @@ export interface WorkflowPlacementProfile {
  */
 export interface WorkflowProgressEntry {
     /**
-     * The path of the names of the entry\'s group, attempt and task, such as train(1).worker, where an attempt\'s index starts at 0. A task that has no attempt yet has the path of its group and its own name, such as train.worker. 
+     * The name of the entry\'s group, then the index of its attempt in parentheses, then the name of its task after a dot, such as train(1).worker, where an attempt\'s index starts at 0. A group\'s path is its name, and a task that has no attempt yet has no index in its path, such as train.worker. 
      * @type {string}
      * @memberof WorkflowProgressEntry
      */
-    'id': string;
+    'path': string;
     /**
      * 
      * @type {WorkflowProgressEntryType}
@@ -23648,13 +23648,13 @@ export interface WorkflowProgressEntry {
      */
     'name': string;
     /**
-     * The ID of the group of an attempt, or of the attempt of a task. A task that has no attempt yet has its group as its parent. 
+     * The path of the group of an attempt, or of the attempt of a task. A task that has no attempt yet has its group as its parent. 
      * @type {string}
      * @memberof WorkflowProgressEntry
      */
-    'parentId'?: string | null;
+    'parentPath'?: string | null;
     /**
-     * The names of the groups that a group depends on.
+     * The paths of the groups that a group depends on, which are the groups\' names.
      * @type {Array<string>}
      * @memberof WorkflowProgressEntry
      */
@@ -23742,7 +23742,7 @@ export interface WorkflowProgressResponse {
      */
     'next'?: number;
     /**
-     * The groups, attempts and tasks of the workflow, ordered by their IDs. The groups that haven\'t started yet, and their tasks, come from the workflow\'s spec. 
+     * The groups, attempts and tasks of the workflow, ordered by their paths. The groups that haven\'t started yet, and their tasks, come from the workflow\'s spec. 
      * @type {Array<WorkflowProgressEntry>}
      * @memberof WorkflowProgressResponse
      */
@@ -23793,7 +23793,7 @@ export interface WorkflowProgressSyncResponse {
  */
 export interface WorkflowProgressUpdateRequest {
     /**
-     * The entries to add or update, by their IDs.
+     * The entries to add or update, by their paths.
      * @type {Array<WorkflowProgressEntry>}
      * @memberof WorkflowProgressUpdateRequest
      */
@@ -35349,7 +35349,7 @@ export const WorkflowsApiAxiosParamCreator = function (configuration?: Configura
             };
         },
         /**
-         * Replace the progress of each given workflow: add or update its sent entries by their IDs, and delete its entries that weren\'t sent. 
+         * Replace the progress of each given workflow: add or update its sent entries by their paths, and delete its entries that weren\'t sent. 
          * @summary Sync the progress of workflows from the cluster.
          * @param {Array<WorkflowProgressSyncRequest>} workflowProgressSyncRequest The whole progress of each workflow.
          * @param {*} [options] Override http request option.
@@ -35389,7 +35389,7 @@ export const WorkflowsApiAxiosParamCreator = function (configuration?: Configura
             };
         },
         /**
-         * Add or update the given entries of the workflow\'s progress by their IDs, and keep its other entries.
+         * Add or update the given entries of the workflow\'s progress by their paths, and keep its other entries.
          * @summary Update entries of a workflow\'s progress from the cluster.
          * @param {string} workloadId The  Universally Unique Identifier (UUID) of the workload.
          * @param {WorkflowProgressUpdateRequest} workflowProgressUpdateRequest The entries of the workflow\&#39;s progress that changed.
@@ -35489,7 +35489,7 @@ export const WorkflowsApiFp = function(configuration?: Configuration) {
             return createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration);
         },
         /**
-         * Replace the progress of each given workflow: add or update its sent entries by their IDs, and delete its entries that weren\'t sent. 
+         * Replace the progress of each given workflow: add or update its sent entries by their paths, and delete its entries that weren\'t sent. 
          * @summary Sync the progress of workflows from the cluster.
          * @param {Array<WorkflowProgressSyncRequest>} workflowProgressSyncRequest The whole progress of each workflow.
          * @param {*} [options] Override http request option.
@@ -35500,7 +35500,7 @@ export const WorkflowsApiFp = function(configuration?: Configuration) {
             return createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration);
         },
         /**
-         * Add or update the given entries of the workflow\'s progress by their IDs, and keep its other entries.
+         * Add or update the given entries of the workflow\'s progress by their paths, and keep its other entries.
          * @summary Update entries of a workflow\'s progress from the cluster.
          * @param {string} workloadId The  Universally Unique Identifier (UUID) of the workload.
          * @param {WorkflowProgressUpdateRequest} workflowProgressUpdateRequest The entries of the workflow\&#39;s progress that changed.
@@ -35564,7 +35564,7 @@ export const WorkflowsApiFactory = function (configuration?: Configuration, base
             return localVarFp.getWorkflowProgress(workloadId, offset, limit, options).then((request) => request(axios, basePath));
         },
         /**
-         * Replace the progress of each given workflow: add or update its sent entries by their IDs, and delete its entries that weren\'t sent. 
+         * Replace the progress of each given workflow: add or update its sent entries by their paths, and delete its entries that weren\'t sent. 
          * @summary Sync the progress of workflows from the cluster.
          * @param {Array<WorkflowProgressSyncRequest>} workflowProgressSyncRequest The whole progress of each workflow.
          * @param {*} [options] Override http request option.
@@ -35574,7 +35574,7 @@ export const WorkflowsApiFactory = function (configuration?: Configuration, base
             return localVarFp.syncWorkflowProgress(workflowProgressSyncRequest, options).then((request) => request(axios, basePath));
         },
         /**
-         * Add or update the given entries of the workflow\'s progress by their IDs, and keep its other entries.
+         * Add or update the given entries of the workflow\'s progress by their paths, and keep its other entries.
          * @summary Update entries of a workflow\'s progress from the cluster.
          * @param {string} workloadId The  Universally Unique Identifier (UUID) of the workload.
          * @param {WorkflowProgressUpdateRequest} workflowProgressUpdateRequest The entries of the workflow\&#39;s progress that changed.
@@ -35645,7 +35645,7 @@ export class WorkflowsApi extends BaseAPI {
     }
 
     /**
-     * Replace the progress of each given workflow: add or update its sent entries by their IDs, and delete its entries that weren\'t sent. 
+     * Replace the progress of each given workflow: add or update its sent entries by their paths, and delete its entries that weren\'t sent. 
      * @summary Sync the progress of workflows from the cluster.
      * @param {Array<WorkflowProgressSyncRequest>} workflowProgressSyncRequest The whole progress of each workflow.
      * @param {*} [options] Override http request option.
@@ -35657,7 +35657,7 @@ export class WorkflowsApi extends BaseAPI {
     }
 
     /**
-     * Add or update the given entries of the workflow\'s progress by their IDs, and keep its other entries.
+     * Add or update the given entries of the workflow\'s progress by their paths, and keep its other entries.
      * @summary Update entries of a workflow\'s progress from the cluster.
      * @param {string} workloadId The  Universally Unique Identifier (UUID) of the workload.
      * @param {WorkflowProgressUpdateRequest} workflowProgressUpdateRequest The entries of the workflow\&#39;s progress that changed.
