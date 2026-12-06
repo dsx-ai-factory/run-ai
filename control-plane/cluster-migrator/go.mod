@@ -4,11 +4,11 @@ go 1.27.4
 
 require (
 	github.com/dsx-ai-factory/run-ai/control-plane/cluster-service v0.0.0
-	github.com/dsx-ai-factory/run-ai/runai-common-packages/config v1.3.5
-	github.com/dsx-ai-factory/run-ai/runai-common-packages/fips v1.0.9
-	github.com/dsx-ai-factory/run-ai/runai-common-packages/integdb v1.0.13
-	github.com/dsx-ai-factory/run-ai/runai-common-packages/logging v1.0.23
-	github.com/dsx-ai-factory/run-ai/runai-common-packages/runaidb v1.0.25
+	github.com/dsx-ai-factory/run-ai/runai-common-packages/config v1.3.6
+	github.com/dsx-ai-factory/run-ai/runai-common-packages/fips v1.0.10
+	github.com/dsx-ai-factory/run-ai/runai-common-packages/integdb v1.0.14
+	github.com/dsx-ai-factory/run-ai/runai-common-packages/logging v1.0.24
+	github.com/dsx-ai-factory/run-ai/runai-common-packages/runaidb v1.0.26
 	github.com/google/uuid v1.6.0
 	github.com/lib/pq v1.12.3
 	github.com/onsi/ginkgo/v2 v2.35.0
@@ -44,18 +44,18 @@ require (
 	github.com/distribution/reference v0.6.0 // indirect
 	github.com/docker/go-connections v0.8.2 // indirect
 	github.com/docker/go-units v0.5.0 // indirect
-	github.com/dsx-ai-factory/run-ai/control-plane/audit-service/pkg/client v1.0.17 // indirect
+	github.com/dsx-ai-factory/run-ai/control-plane/audit-service/pkg/client v1.0.18 // indirect
 	github.com/dsx-ai-factory/run-ai/control-plane/authorization/pkg/client v0.0.0 // indirect
 	github.com/dsx-ai-factory/run-ai/runai-application-packages/client-utils v1.0.6 // indirect
 	github.com/dsx-ai-factory/run-ai/runai-application-packages/convutils v1.0.10 // indirect
 	github.com/dsx-ai-factory/run-ai/runai-application-packages/datastructs v1.0.9 // indirect
-	github.com/dsx-ai-factory/run-ai/runai-application-packages/queryapi v1.0.13 // indirect
-	github.com/dsx-ai-factory/run-ai/runai-common-packages/cache/v2 v2.4.14 // indirect
-	github.com/dsx-ai-factory/run-ai/runai-common-packages/metrics v1.2.13 // indirect
-	github.com/dsx-ai-factory/run-ai/runai-common-packages/runaictx v1.1.15 // indirect
-	github.com/dsx-ai-factory/run-ai/runai-common-packages/runaihttp v1.1.16 // indirect
-	github.com/dsx-ai-factory/run-ai/runai-common-packages/runaipubsub v1.6.13 // indirect
-	github.com/dsx-ai-factory/run-ai/runai-common-packages/tracing v1.0.36 // indirect
+	github.com/dsx-ai-factory/run-ai/runai-application-packages/queryapi v1.0.14 // indirect
+	github.com/dsx-ai-factory/run-ai/runai-common-packages/cache/v2 v2.4.15 // indirect
+	github.com/dsx-ai-factory/run-ai/runai-common-packages/metrics v1.2.14 // indirect
+	github.com/dsx-ai-factory/run-ai/runai-common-packages/runaictx v1.1.16 // indirect
+	github.com/dsx-ai-factory/run-ai/runai-common-packages/runaihttp v1.1.17 // indirect
+	github.com/dsx-ai-factory/run-ai/runai-common-packages/runaipubsub v1.6.14 // indirect
+	github.com/dsx-ai-factory/run-ai/runai-common-packages/tracing v1.0.37 // indirect
 	github.com/ebitengine/purego v0.11.3 // indirect
 	github.com/felixge/httpsnoop v1.1.0 // indirect
 	github.com/fsnotify/fsnotify v1.10.1 // indirect
@@ -154,14 +154,14 @@ require (
 	go.opentelemetry.io/proto/otlp v1.11.1 // indirect
 	go.uber.org/atomic v1.12.0 // indirect
 	go.yaml.in/yaml/v3 v3.0.6 // indirect
-	golang.org/x/crypto v0.59.0 // indirect
-	golang.org/x/exp v0.0.0-20261201173642-769317750722 // indirect
+	golang.org/x/crypto v0.60.0 // indirect
+	golang.org/x/exp v0.0.0-20261206190424-7640f1e0f9bf // indirect
 	golang.org/x/mod v0.43.0 // indirect
 	golang.org/x/net v0.63.0 // indirect
 	golang.org/x/sync v0.25.0 // indirect
 	golang.org/x/sys v0.50.0 // indirect
 	golang.org/x/text v0.44.0 // indirect
-	golang.org/x/tools v0.53.1-0.20261203201838-152e83c8bdca // indirect
+	golang.org/x/tools v0.53.1-0.20261206185453-2be60fd45ea1 // indirect
 	google.golang.org/appengine v1.6.8 // indirect
 	google.golang.org/genproto/googleapis/api v0.0.0-20261202194610-22e8acf14972 // indirect
 	google.golang.org/genproto/googleapis/rpc v0.0.0-20261202194610-22e8acf14972 // indirect
