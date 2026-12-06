@@ -14,7 +14,7 @@ import { orgUnitService } from "@/services/control-plane/org-unit.service/org-un
 import { clusterService } from "@/services/control-plane/cluster.service/cluster.service";
 import { DEPARTMENT_ROUTE_NAMES } from "@/router/department.routes/department.routes.names";
 import type { Department, Resources } from "@/swagger-models/org-unit-service-client";
-import type { NodepoolMinimal } from "@/swagger-models/cluster-service-client";
+import { NodeTelemetryType, type NodepoolMinimal } from "@/swagger-models/cluster-service-client";
 import { createTestingPinia } from "@pinia/testing";
 import { useClusterStore } from "@/stores/cluster.store";
 import { useSettingStore } from "@/stores/setting.store";
@@ -413,11 +413,15 @@ describe("DepartmentEdit", () => {
       expect(clusterService.getNodepoolsMinimal).toHaveBeenCalled();
     });
 
-    it("loads node pool telemetry for CPU and memory on mount", async () => {
+    it("loads GPU, CPU core and CPU memory totals on mount, whatever the CPU quota setting", async () => {
       await mountComponent();
 
-      // Should be called twice - once for CPU cores and once for memory bytes
-      expect(clusterService.getNodeTelemetry).toHaveBeenCalledTimes(1);
+      const types = vi.mocked(clusterService.getNodeTelemetry).mock.calls.map(([type]) => type);
+      expect(types).toEqual([
+        NodeTelemetryType.TotalGpus,
+        NodeTelemetryType.TotalCpuCores,
+        NodeTelemetryType.TotalCpuMemoryBytes,
+      ]);
     });
 
     it("handles node pool telemetry loading error gracefully", async () => {
@@ -465,8 +469,7 @@ describe("DepartmentEdit", () => {
       form.vm.$emit("update-scope", { clusterId: newClusterId });
       await flushPromises();
 
-      // Should reload telemetry for both CPU and memory
-      expect(clusterService.getNodeTelemetry).toHaveBeenCalledTimes(1);
+      expect(clusterService.getNodeTelemetry).toHaveBeenCalledTimes(3);
     });
   });
 
@@ -898,62 +901,55 @@ describe("DepartmentEdit", () => {
       expect(form.props("nodePoolTotals")).toBeDefined();
     });
 
+    const mockTelemetry = (byType: Map<NodeTelemetryType, [string, string][] | Error>) =>
+      vi.mocked(clusterService.getNodeTelemetry).mockImplementation(async (type) => {
+        const values = byType.get(type);
+        if (values instanceof Error) throw values;
+        return {
+          timestamp: "",
+          type: "",
+          values: (values ?? []).map(([nodePool, value]) => ({ groups: [{ key: "Nodepool", value: nodePool }], value })),
+        };
+      });
+
     it("passes nodePoolTotals with correct structure to form", async () => {
-      vi.mocked(clusterService.getNodeTelemetry).mockResolvedValueOnce({
-        timestamp: "",
-        type: "",
-        values: [
-          { groups: [{ key: "Nodepool", value: "default" }], value: "20" },
-          { groups: [{ key: "Nodepool", value: "gpu-pool" }], value: "8" },
-        ],
-      });
-      vi.mocked(clusterService.getNodeTelemetry).mockResolvedValueOnce({
-        timestamp: "",
-        type: "",
-        values: [
-          { groups: [{ key: "Nodepool", value: "default" }], value: "10737418240" },
-          { groups: [{ key: "Nodepool", value: "gpu-pool" }], value: "8589934592" },
-        ],
-      });
+      mockTelemetry(
+        new Map([
+          [
+            NodeTelemetryType.TotalGpus,
+            [
+              ["default", "20"],
+              ["gpu-pool", "8"],
+            ],
+          ],
+          [NodeTelemetryType.TotalCpuCores, [["default", "64"]]],
+          [NodeTelemetryType.TotalCpuMemoryBytes, [["default", "10737418240"]]],
+        ]),
+      );
 
       await mountComponent();
 
       const form = wrapper.findComponent({ name: "DepartmentEditFormV2" });
-      const nodePoolTotals = form.props("nodePoolTotals");
-
-      expect(nodePoolTotals).toEqual({
-        default: {
-          cpuCores: 0,
-          memoryBytes: 0,
-          totalGpus: 20,
-        },
-        "gpu-pool": {
-          cpuCores: 0,
-          memoryBytes: 0,
-          totalGpus: 8,
-        },
+      expect(form.props("nodePoolTotals")).toEqual({
+        default: { cpuCores: 64, memoryBytes: 10737418240, totalGpus: 20 },
+        "gpu-pool": { cpuCores: 0, memoryBytes: 0, totalGpus: 8 },
       });
     });
 
-    it("passes empty nodePoolTotals when telemetry request fails", async () => {
-      vi.mocked(clusterService.getNodeTelemetry).mockRejectedValue(new Error("Network error"));
+    it("keeps the GPU totals when the CPU telemetry fails", async () => {
+      mockTelemetry(
+        new Map<NodeTelemetryType, [string, string][] | Error>([
+          [NodeTelemetryType.TotalGpus, [["default", "20"]]],
+          [NodeTelemetryType.TotalCpuCores, new Error("Network error")],
+          [NodeTelemetryType.TotalCpuMemoryBytes, new Error("Network error")],
+        ]),
+      );
 
       await mountComponent();
 
       const form = wrapper.findComponent({ name: "DepartmentEditFormV2" });
-      const nodePoolTotals = form.props("nodePoolTotals");
-
-      expect(nodePoolTotals).toEqual({
-        default: {
-          cpuCores: 0,
-          memoryBytes: 0,
-          totalGpus: 10737418240,
-        },
-        "gpu-pool": {
-          cpuCores: 0,
-          memoryBytes: 0,
-          totalGpus: 8589934592,
-        },
+      expect(form.props("nodePoolTotals")).toEqual({
+        default: { cpuCores: 0, memoryBytes: 0, totalGpus: 20 },
       });
     });
   });

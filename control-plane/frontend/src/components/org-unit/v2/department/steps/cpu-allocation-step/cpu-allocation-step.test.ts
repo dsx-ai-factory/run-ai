@@ -166,6 +166,31 @@ describe("CpuAllocationStep", () => {
     expect(wrapper.get('[role="alert"]').text()).toBe("CPU quota exceeds the node pool's total");
     expect(step().isDirty).toBe(true);
     expect(wrapper.emitted("saved")).toBeUndefined();
+
+    await setCpu(5);
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false);
+  });
+
+  it("doesn't measure the quota against a pool that reports no CPU cores", async () => {
+    await mountStep({
+      resources: [resource({ cpu: { deserved: -1 } } as Partial<Resources>)],
+      nodePoolTotals: { [POOL.name]: { cpuCores: 0, memoryBytes: 0, totalGpus: 8 } },
+    });
+
+    expect(cpuInput().props("state")).toBe(EQuotaInputState.Default);
+    expect(cpuInput().props("message")).toBe("");
+    await setCpu(4);
+    expect(cpuInput().props("state")).toBe(EQuotaInputState.Default);
+  });
+
+  it("warns when an unlimited quota meets a pool with a known CPU total", async () => {
+    await mountStep({
+      resources: [resource({ cpu: { deserved: -1 } } as Partial<Resources>)],
+      nodePoolTotals: { [POOL.name]: { cpuCores: 64, memoryBytes: 0, totalGpus: 8 } },
+    });
+
+    expect(cpuInput().props("state")).toBe(EQuotaInputState.Warning);
+    expect(cpuInput().props("message")).toContain("exceeds the node pool's total");
   });
 
   it("blocks saving a quota below what the department's projects are assigned", async () => {

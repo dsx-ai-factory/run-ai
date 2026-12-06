@@ -53,7 +53,8 @@ export function useCpuQuotaValidation(options: IUseCpuQuotaValidationOptions) {
     if (entityType === EQuotaEntity.department) {
       const totals = options.nodePoolTotals();
       if (!totals) return null;
-      return totals[nodePoolName.value]?.cpuCores ?? null;
+      // A pool without CPU telemetry reports 0 cores; that's an unknown total, not an empty pool.
+      return totals[nodePoolName.value]?.cpuCores || null;
     }
     if (!options.parentResources()) return null;
     const deserved = parentResource.value?.cpu?.deserved;

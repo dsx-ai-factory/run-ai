@@ -126,5 +126,23 @@ describe("CpuMemoryQuotaInput", () => {
       expect(wrapper.emitted("update:unit")).toBeTruthy();
       expect(wrapper.emitted("update:unit")?.[0]).toEqual([ECpuMemoryUnit.GB]);
     });
+
+    it.each([
+      { from: Units.Mb, to: Units.Gb, value: 2048, want: 1.91 },
+      { from: Units.Gb, to: Units.Mib, value: 2, want: 2048 },
+      { from: Units.Mib, to: Units.Mb, value: 1024, want: 1073.74 },
+    ])("keeps the same memory when the unit changes from $from to $to", async ({ from, to, value, want }) => {
+      const wrapper = mountComponent({ modelValue: value, unit: from });
+      await wrapper.findComponent({ name: "QSelect" }).vm.$emit("update:modelValue", to);
+      expect(wrapper.emitted("update:model-value")).toEqual([[want]]);
+      expect(wrapper.emitted("update:unit")).toEqual([[to]]);
+    });
+
+    it.each([null, -1])("leaves %s (unlimited) as is when the unit changes", async (value) => {
+      const wrapper = mountComponent({ modelValue: value, unit: Units.Mb });
+      await wrapper.findComponent({ name: "QSelect" }).vm.$emit("update:modelValue", Units.Gb);
+      expect(wrapper.emitted("update:model-value")).toBeUndefined();
+      expect(wrapper.emitted("update:unit")).toEqual([[Units.Gb]]);
+    });
   });
 });

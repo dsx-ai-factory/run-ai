@@ -17,7 +17,7 @@
     :rules="rules"
     treat-minus-one-as-unlimited
     @update:model-value="$emit('update:model-value', $event)"
-    @update:unit="$emit('update:unit', $event)"
+    @update:unit="changeUnit"
   />
 </template>
 
@@ -27,6 +27,7 @@ import { QuotaInput } from "@/components/org-unit/v2/common/quota-input";
 import type { UnitOption } from "@/components/org-unit/v2/common/quota-input/quota-input.vue";
 import { CPU_MEMORY_UNIT_OPTIONS, EQuotaInputState, ECpuMemoryUnit } from "@/models/org-unit.model";
 import type { Units } from "@/swagger-models/org-unit-service-client";
+import { orgUnitUtil } from "@/utils/org-unit.util";
 
 export interface Props {
   modelValue: number | null;
@@ -41,12 +42,21 @@ const props = withDefaults(defineProps<Props>(), {
   message: "",
 });
 
-defineEmits<{
+const emit = defineEmits<{
   (e: "update:model-value", value: number | null): void;
   (e: "update:unit", value: Units): void;
 }>();
 
 const unitOptions: UnitOption[] = CPU_MEMORY_UNIT_OPTIONS;
+
+function changeUnit(unit: Units): void {
+  const value = props.modelValue;
+  if (value != null && value >= 0) {
+    const converted = orgUnitUtil.convertMemoryValue(value, props.unit as Units, unit);
+    if (converted != null) emit("update:model-value", Math.round(converted * 100) / 100);
+  }
+  emit("update:unit", unit);
+}
 
 const rules = computed(() => {
   const rule = () => {

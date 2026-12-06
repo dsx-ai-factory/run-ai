@@ -158,7 +158,6 @@ const getNodePoolNameFromGroups = (groups?: Array<{ key: string; value: string }
 
 /**
  * Loads node pool total resources for validation.
- * GPU totals are always loaded; CPU and memory are loaded only if CPU quota is enabled.
  */
 const loadNodePoolTotals = async (clusterIdToLoad: string): Promise<void> => {
   if (!clusterIdToLoad) {
@@ -168,24 +167,14 @@ const loadNodePoolTotals = async (clusterIdToLoad: string): Promise<void> => {
 
   try {
     const groupBy = [ENodeTelemetryGroupBy.Nodepool];
-    const isCpuEnabled = settingStore.isCPUResourcesQuotaEnabled;
-
-    // Always fetch GPU totals; conditionally fetch CPU/memory
-    const telemetryPromises: Promise<{ values?: TelemetryResponseValuesInner[] }>[] = [
+    // CPU quota is enabled per node pool, not by the tenant setting. Missing CPU telemetry mustn't drop the GPU totals.
+    const optional = (type: NodeTelemetryType) =>
+      clusterService.getNodeTelemetry(type, clusterIdToLoad, undefined, groupBy).catch(() => null);
+    const [gpuResponse, cpuResponse, memoryResponse] = await Promise.all([
       clusterService.getNodeTelemetry(NodeTelemetryType.TotalGpus, clusterIdToLoad, undefined, groupBy),
-    ];
-
-    if (isCpuEnabled) {
-      telemetryPromises.push(
-        clusterService.getNodeTelemetry(NodeTelemetryType.TotalCpuCores, clusterIdToLoad, undefined, groupBy),
-        clusterService.getNodeTelemetry(NodeTelemetryType.TotalCpuMemoryBytes, clusterIdToLoad, undefined, groupBy),
-      );
-    }
-
-    const responses = await Promise.all(telemetryPromises);
-    const gpuResponse = responses[0];
-    const cpuResponse = isCpuEnabled ? responses[1] : null;
-    const memoryResponse = isCpuEnabled ? responses[2] : null;
+      optional(NodeTelemetryType.TotalCpuCores),
+      optional(NodeTelemetryType.TotalCpuMemoryBytes),
+    ]);
 
     const totals: INodePoolTotals = {};
 
@@ -204,7 +193,6 @@ const loadNodePoolTotals = async (clusterIdToLoad: string): Promise<void> => {
       }
     });
 
-    // Process CPU cores (if enabled)
     cpuResponse?.values?.forEach((item: TelemetryResponseValuesInner) => {
       const nodePoolName = getNodePoolNameFromGroups(item.groups);
       if (nodePoolName) {
@@ -213,7 +201,6 @@ const loadNodePoolTotals = async (clusterIdToLoad: string): Promise<void> => {
       }
     });
 
-    // Process memory bytes (if enabled)
     memoryResponse?.values?.forEach((item: TelemetryResponseValuesInner) => {
       const nodePoolName = getNodePoolNameFromGroups(item.groups);
       if (nodePoolName) {

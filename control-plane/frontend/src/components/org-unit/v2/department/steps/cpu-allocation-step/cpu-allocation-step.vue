@@ -127,6 +127,8 @@ watch(
   { immediate: true, deep: true },
 );
 
+watch([cpuQuota, memoryQuota, memoryUnit], () => (message.value = ""));
+
 const nodePoolName = computed(() => props.nodePoolName);
 const { cpuQuotaState, cpuQuotaMessage, memoryQuotaState, memoryQuotaMessage } = useCpuQuotaValidation({
   entityType: EQuotaEntity.department,
