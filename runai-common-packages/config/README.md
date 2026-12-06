@@ -352,15 +352,23 @@ if err != nil {
 - Each tagged field is set to its default, then to the value from the build. `Load` stops at the first problem, such as a value that cannot be parsed, and returns an error with the zero value of the struct, so call it once at startup and fail on the error.
 - `Load` also returns an error for flags in the build that no field claims, which catches typos in the Makefile.
 
-The values come from a single linker variable, a comma-separated `key=value` list, so a service Makefile sets all of its flags with one `-X`:
+The values come from a single linker variable, a comma-separated `key=value` list. A service Makefile only lists its flags in `BUILD_FLAGS`; the shared `build/makefile/golang.mk` turns that into the one `-X` for `buildflags.raw` and appends it to the service's own `GO_LDFLAGS`:
 
 ```make
 USE_MOCKS=false
 EDITION=community
-GO_LDFLAGS='-X github.com/dsx-ai-factory/run-ai/runai-common-packages/config/buildflags.raw=use_mocks=${USE_MOCKS},edition=${EDITION}'
+BUILD_FLAGS=use_mocks=${USE_MOCKS},edition=${EDITION}
 ```
 
-Define a Make default for every variable in the string: an unset variable expands to an empty value, which `Load` rejects for a `bool` and which replaces the default of a `string`. Values cannot contain commas. Keep a mock build out of release artifacts, for example by writing it to a separate output directory that only the integration-test image uses.
+Define a Make default for every variable in `BUILD_FLAGS`: an unset variable expands to an empty value, which `Load` rejects for a `bool` and which replaces the default of a `string`. Values cannot contain commas.
+
+A service that does not use the shared makefile passes the same list itself:
+
+```make
+GO_LDFLAGS='-X github.com/dsx-ai-factory/run-ai/runai-common-packages/config/buildflags.raw=${BUILD_FLAGS}'
+```
+
+Keep a mock build out of release artifacts, for example by writing it to a separate output directory that only the integration-test image uses.
 
 ## Registering a Root Configuration
 
