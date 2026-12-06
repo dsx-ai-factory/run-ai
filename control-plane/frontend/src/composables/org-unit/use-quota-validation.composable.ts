@@ -66,7 +66,7 @@ export function useQuotaValidation(options: UseQuotaValidationOptions) {
   };
 
   const isNegative = computed(() => {
-    return quotaValue.value !== null && quotaValue.value < -1;
+    return quotaValue.value !== null && quotaValue.value < 0 && quotaValue.value !== -1;
   });
 
   const isInvalidNumberGreaterOrEqualToZero = computed(() => {
@@ -126,6 +126,13 @@ export function useQuotaValidation(options: UseQuotaValidationOptions) {
     return isDepartmentLimited;
   });
 
+  // When both only warn, the node pool's total is the more actionable one, so it takes the message.
+  const isSubordinateUnlimitedShown = computed(
+    () =>
+      isSubordinateUnlimitedButDepartmentLimited.value &&
+      (isLimitQuotaOverSubscriptionEnabled.value || !isExceededQuota.value),
+  );
+
   const quotaState = computed(() => {
     if (isInvalidNumberGreaterOrEqualToZero.value) return EQuotaInputState.Error;
     if (isNegative.value) return EQuotaInputState.Error;
@@ -167,9 +174,11 @@ export function useQuotaValidation(options: UseQuotaValidationOptions) {
       return "Enter a value equal to or above 0";
     }
     if (isNegative.value) {
-      return `${displayLabel} cannot be less than -1`;
+      return quotaValue.value !== null && quotaValue.value < -1
+        ? `${displayLabel} cannot be less than -1`
+        : `${displayLabel} must be -1 (unlimited) or a number equal to or above 0`;
     }
-    if (isSubordinateUnlimitedButDepartmentLimited.value) {
+    if (isSubordinateUnlimitedShown.value) {
       return `The department's ${resourceName} quota is limited but subordinate projects have unlimited quota. To remain within the limit, enter -1 for unlimited.`;
     }
     if (isUnderAllocatedNonPreemptible.value) {

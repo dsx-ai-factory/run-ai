@@ -466,6 +466,54 @@ describe("scoped scheduling reads", () => {
     expect(data.baselineRows.value).toEqual([]);
   });
 
+  it("keeps scopes, paging and the quota policy while the same pool reloads", async () => {
+    const rows = Array.from({ length: DEPARTMENT_PAGE_SIZE + 1 }, (_, i) => ({
+      id: String(i),
+      orgUnitId: String(i),
+      orgUnitName: `Dept ${i}`,
+      clusterId: "c",
+      nodePoolId: "p",
+      nodePoolName: "pool",
+      rank: "High",
+      resources: { gpu: { overQuotaWeight: 2, deserved: 0 } },
+    }));
+    vi.mocked(clusterService.getNodepool).mockResolvedValue({ id: "p", clusterId: "c", name: "pool" } as never);
+    vi.mocked(clusterService.getNodepoolMetrics).mockResolvedValue({ measurements: [] });
+    vi.mocked(orgUnitService.sumDepartmentNodePoolResources).mockResolvedValue({
+      weightsSum: 2 * rows.length,
+      deservedSum: 0,
+      ranks: [{ rank: "High", count: rows.length, weightsSum: 2 * rows.length, deservedSum: 0 }],
+    });
+    vi.mocked(orgUnitService.getDepartmentNodePoolResources).mockImplementation(
+      async (_filters, _sort, _order, offset, limit) => ({
+        nodePoolResources: rows.slice(offset ?? 0, (offset ?? 0) + (limit ?? DEPARTMENT_PAGE_SIZE)),
+        next: (offset ?? 0) + (limit ?? DEPARTMENT_PAGE_SIZE) < rows.length ? DEPARTMENT_PAGE_SIZE : undefined,
+      }),
+    );
+    const data = useNodePoolSchedulingData(ref("p"));
+    await flushPromises();
+    expect(data.departmentPages.value.nextOffset).toBe(DEPARTMENT_PAGE_SIZE);
+    expect(data.canEditDepartment("0")).toBe(true);
+    expect(data.totalsComplete.value).toBe(true);
+    expect(data.quotaPolicy.value).toBe(false);
+
+    vi.mocked(orgUnitService.getDepartmentNodePoolResources)
+      .mockClear()
+      .mockReturnValue(new Promise(() => {}));
+    void data.refresh();
+    await flushPromises();
+    expect(data.loading.value).toBe(true);
+    expect(data.canEditDepartment("0")).toBe(true);
+    expect(data.totalsComplete.value).toBe(true);
+    expect(data.quotaPolicy.value).toBe(false);
+    expect(data.departmentPages.value.nextOffset).toBe(DEPARTMENT_PAGE_SIZE);
+    expect(data.baselineRows.value).toHaveLength(DEPARTMENT_PAGE_SIZE);
+    // Paging waits for the reload instead of reading the previous load's offsets.
+    await data.departmentPages.value.loadNext();
+    await data.departmentPages.value.loadAll();
+    expect(orgUnitService.getDepartmentNodePoolResources).toHaveBeenCalledOnce();
+  });
+
   it("loads pool metadata and capacity without requesting forbidden department data", async () => {
     permissionMocks.hasPermission.mockReturnValue(false);
     vi.mocked(clusterService.getNodepool).mockResolvedValue({ id: "p", clusterId: "c", name: "pool" } as never);

@@ -242,7 +242,7 @@ import {
 import { useNodePoolStepGuard } from "@/composables/node-pool/use-node-pool-step-guard.composable";
 import { UnsavedChangesDialog } from "@/components/org-unit/v2/common/unsaved-changes-dialog";
 
-import { computed, onBeforeUnmount, ref, watch } from "vue";
+import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
 import { buildSchedulingSave } from "@/utils/node-pool-scheduling.util/node-pool-scheduling-save.util";
 import {
   switchingToCustomWeights,
@@ -594,9 +594,29 @@ const {
 } = useNodePoolStepGuard("scheduling", {
   isDirty: () => hasChanges.value,
   validate: () => !hasChanges.value || !validationError.value,
-  save: async () => !!(await persist()),
+  save: async () => {
+    if (saveDisabled.value) {
+      await notifySaveBlocked();
+      return false;
+    }
+    return !!(await persist());
+  },
   discard: discardChanges,
 });
+const saveBlockedReason = computed(() => {
+  if (validationError.value) return validationError.value;
+  if (!props.canSavePool) return "You do not have permission to update this node pool.";
+  if (departmentsReadOnly.value) return "You do not have permission to update the departments in this node pool.";
+  if (editedRowsPending.value)
+    return "Some edited departments are still loading. Wait for them to load, then save again.";
+  return "Scheduling settings are still loading or saving. Wait for them to finish, then save again.";
+});
+async function notifySaveBlocked() {
+  // Clearing first lets the same reason notify again after the user dismissed it.
+  saveError.value = "";
+  await nextTick();
+  saveError.value = saveBlockedReason.value;
+}
 async function save(destination: "close" | "continue" = "close") {
   const pool = await persist();
   if (pool) emit("saved", pool, destination);

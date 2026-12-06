@@ -154,13 +154,16 @@ const onKeyPress = (event: KeyboardEvent) => {
   const key = event.key;
   const input = event.target as HTMLInputElement;
   const currentValue = input.value;
-  const selectionStart = input.selectionStart ?? currentValue.length;
+  // Number inputs expose no selection (null), so a typed digit may be replacing a selected value; only a known
+  // caret can be checked here, and onUpdateModelValue's rounding caps the decimals otherwise.
+  const selectionStart = input.selectionStart;
+  const isCaret = selectionStart !== null && selectionStart === input.selectionEnd;
 
   // Allow: numbers (0-9)
   if (/^\d$/.test(key)) {
     // Check if we already have 2 decimal places
     const decimalIndex = currentValue.indexOf(".");
-    if (decimalIndex !== -1) {
+    if (decimalIndex !== -1 && isCaret) {
       const decimalsAfterPoint = currentValue.length - decimalIndex - 1;
       // If cursor is after the decimal point and we already have 2 decimals, block
       if (selectionStart > decimalIndex && decimalsAfterPoint >= 2) {

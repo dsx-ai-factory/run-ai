@@ -371,6 +371,31 @@ describe("QuotaInput", () => {
         expect(preventDefaultSpy).toHaveBeenCalled();
       });
 
+      const pressDigitOn = (value: string, selection?: { start: number; end: number }) => {
+        const wrapper = mountQuotaInput({ modelValue: Number(value) });
+        const input = wrapper.find("input").element;
+        input.value = value;
+        if (selection) {
+          Object.defineProperty(input, "selectionStart", { configurable: true, get: () => selection.start });
+          Object.defineProperty(input, "selectionEnd", { configurable: true, get: () => selection.end });
+        }
+        const event = new KeyboardEvent("keypress", { key: "3", cancelable: true });
+        input.dispatchEvent(event);
+        return event.defaultPrevented;
+      };
+
+      it.each(["1.25", "1.43"])("lets a digit replace %s in a number input, which exposes no selection", (value) => {
+        expect(pressDigitOn(value)).toBe(false);
+      });
+
+      it("lets a digit replace a selected value with 2 decimals", () => {
+        expect(pressDigitOn("1.25", { start: 0, end: 4 })).toBe(false);
+      });
+
+      it("blocks a third decimal typed at the caret", () => {
+        expect(pressDigitOn("1.25", { start: 4, end: 4 })).toBe(true);
+      });
+
       it("blocks typing letters", async () => {
         const wrapper = mountQuotaInput({ modelValue: null });
         const input = wrapper.find("input");

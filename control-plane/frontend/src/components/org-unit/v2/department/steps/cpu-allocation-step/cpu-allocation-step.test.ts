@@ -91,7 +91,7 @@ describe("CpuAllocationStep", () => {
     expect(memoryInput().props()).toMatchObject({ modelValue: null, unit: Units.Gb });
   });
 
-  it("saves only the CPU and memory quotas, leaving their limits and weights to the server", async () => {
+  it("saves the CPU and memory quotas with unlimited limits while GPU over-quota is on", async () => {
     await mountStep();
     await setCpu(6);
     memoryInput().vm.$emit("update:unit", Units.Gb);
@@ -109,8 +109,8 @@ describe("CpuAllocationStep", () => {
             orgUnitId: "dep-1",
             nodePoolId: POOL.id,
             resources: {
-              cpu: { deserved: 6000 },
-              memory: { deserved: 3, units: Units.Gb },
+              cpu: { deserved: 6000, limit: -1 },
+              memory: { deserved: 3, limit: -1, units: Units.Gb },
             },
           },
         ],
@@ -132,7 +132,10 @@ describe("CpuAllocationStep", () => {
       {
         patchRequests: [
           expect.objectContaining({
-            resources: { cpu: { deserved: -1 }, memory: { deserved: -1, units: Units.Mb } },
+            resources: {
+              cpu: { deserved: -1, limit: -1 },
+              memory: { deserved: -1, limit: -1, units: Units.Mb },
+            },
           }),
         ],
       },
@@ -287,5 +290,133 @@ describe("CpuAllocationStep", () => {
 
     expect(wrapper.text()).toContain("Set the CPU quota for the department");
     expect(wrapper.text()).not.toContain("in the selected node pool");
+  });
+
+  const sentResources = () =>
+    vi.mocked(orgUnitService.batchPatchDepartmentNodePoolResources).mock.calls[0]?.[0].patchRequests[0]?.resources;
+
+  it.each([
+    { gpu: { deserved: 2, limit: 2 }, cpuLimit: 6000, memoryLimit: 3 },
+    { gpu: { deserved: 2, limit: 1 }, cpuLimit: 6000, memoryLimit: 3 },
+    { gpu: { deserved: 2, limit: 4 }, cpuLimit: -1, memoryLimit: -1 },
+    { gpu: { deserved: 2, limit: null }, cpuLimit: -1, memoryLimit: -1 },
+  ])("sends limits that follow GPU over-quota: GPU $gpu.deserved/$gpu.limit", async ({ gpu, cpuLimit, memoryLimit }) => {
+    await mountStep({ resources: [resource({ gpu } as Partial<Resources>)] });
+    await setCpu(6);
+    memoryInput().vm.$emit("update:unit", Units.Gb);
+    memoryInput().vm.$emit("update:model-value", 3);
+    await flushPromises();
+
+    await step().save();
+
+    expect(sentResources()).toEqual({
+      cpu: { deserved: 6000, limit: cpuLimit },
+      memory: { deserved: 3, limit: memoryLimit, units: Units.Gb },
+    });
+  });
+
+  it("sends an unlimited quota's limit as -1 even without GPU over-quota", async () => {
+    await mountStep({ resources: [resource({ gpu: { deserved: 2, limit: 2 } } as Partial<Resources>)] });
+    await setCpu(null);
+    await step().save();
+
+    expect(sentResources()?.cpu).toEqual({ deserved: -1, limit: -1 });
+  });
+
+  it("rounds cores to whole millicores", async () => {
+    await mountStep();
+    await setCpu(1.0005);
+    await step().save();
+
+    expect(sentResources()?.cpu?.deserved).toBe(1001);
+  });
+
+  it("rejects a CPU quota between -1 and 0", async () => {
+    await mountStep();
+    await setCpu(-0.5);
+
+    expect(cpuInput().props("state")).toBe(EQuotaInputState.Error);
+    await expect(step().save()).rejects.toThrow();
+    expect(orgUnitService.batchPatchDepartmentNodePoolResources).not.toHaveBeenCalled();
+  });
+
+  it("rejects a fractional GB memory quota, which the server would truncate", async () => {
+    await mountStep();
+    memoryInput().vm.$emit("update:unit", Units.Gb);
+    memoryInput().vm.$emit("update:model-value", 1.5);
+    await flushPromises();
+
+    expect(memoryInput().props("state")).toBe(EQuotaInputState.Error);
+    expect(memoryInput().props("message")).toBe("Enter a whole number of GB, or switch to MB");
+    expect(wrapper.get('[aid="save-cpu-allocation"]').attributes("disabled")).toBeDefined();
+  });
+
+  it("isn't dirty after switching the memory unit away and back", async () => {
+    await mountStep();
+    const select = () => memoryInput().findComponent({ name: "QSelect" });
+    await select().vm.$emit("update:modelValue", Units.Gb);
+    await flushPromises();
+    expect(memoryInput().props()).toMatchObject({ modelValue: 1.02, unit: Units.Gb });
+
+    await select().vm.$emit("update:modelValue", Units.Mb);
+    await flushPromises();
+
+    expect(memoryInput().props()).toMatchObject({ modelValue: 1024, unit: Units.Mb });
+    expect(step().isDirty).toBe(false);
+  });
+
+  it("shows the node pool's total over the unlimited projects warning", async () => {
+    const subordinateResources = [{ nodePool: POOL, cpu: { deserved: null }, memory: null }] as AggregatedResources[];
+    await mountStep({ subordinateResources, nodePoolTotals: { [POOL.name]: { cpuCores: 192 } } });
+    await setCpu(5000);
+
+    expect(cpuInput().props("state")).toBe(EQuotaInputState.Warning);
+    expect(cpuInput().props("message")).toContain("exceeds the node pool's total");
+  });
+
+  it("falls back to MiB, as the server does, when the stored memory has no unit", async () => {
+    await mountStep({ resources: [resource({ memory: { deserved: 1024 } } as Partial<Resources>)] });
+
+    expect(memoryInput().props("unit")).toBe(Units.Mib);
+    expect(step().isDirty).toBe(false);
+  });
+
+  describe("when the parent reloads after a save", () => {
+    const saveCpu = async (value: number) => {
+      await setCpu(value);
+      await step().save();
+      await flushPromises();
+    };
+
+    it("keeps what the user typed after the save when the reload lands", async () => {
+      await mountStep();
+      await saveCpu(6);
+      await setCpu(7);
+
+      await wrapper.setProps({ resources: [resource({ cpu: { deserved: 6000, limit: -1 } })] });
+
+      expect(cpuInput().props("modelValue")).toBe(7);
+      expect(step().isDirty).toBe(true);
+    });
+
+    it("keeps the saved values when the reload brings back the pre-save resources", async () => {
+      await mountStep();
+      await saveCpu(6);
+
+      await wrapper.setProps({ resources: [resource()] });
+
+      expect(cpuInput().props("modelValue")).toBe(6);
+      expect(step().isDirty).toBe(false);
+    });
+
+    it("takes values someone else saved when the user hasn't edited since", async () => {
+      await mountStep();
+      await saveCpu(6);
+
+      await wrapper.setProps({ resources: [resource({ cpu: { deserved: 9000, limit: -1 } })] });
+
+      expect(cpuInput().props("modelValue")).toBe(9);
+      expect(step().isDirty).toBe(false);
+    });
   });
 });

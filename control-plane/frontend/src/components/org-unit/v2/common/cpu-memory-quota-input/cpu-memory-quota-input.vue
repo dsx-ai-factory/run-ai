@@ -49,11 +49,28 @@ const emit = defineEmits<{
 
 const unitOptions: UnitOption[] = CPU_MEMORY_UNIT_OPTIONS;
 
+interface IConversionOrigin {
+  value: number;
+  unit: Units;
+  convertedValue: number;
+  convertedUnit: Units;
+}
+
+// Converting from the value the user typed, not from the last rounded conversion, keeps MB -> GB -> MB lossless.
+let origin: IConversionOrigin | null = null;
+
 function changeUnit(unit: Units): void {
   const value = props.modelValue;
   if (value != null && value >= 0) {
-    const converted = orgUnitUtil.convertMemoryValue(value, props.unit as Units, unit);
-    if (converted != null) emit("update:model-value", Math.round(converted * 100) / 100);
+    const isOriginCurrent = origin?.convertedValue === value && origin.convertedUnit === props.unit;
+    const source = isOriginCurrent && origin ? origin : { value, unit: props.unit as Units };
+    const converted =
+      unit === source.unit ? source.value : orgUnitUtil.convertMemoryValue(source.value, source.unit, unit);
+    if (converted != null) {
+      const rounded = unit === source.unit ? converted : Math.round(converted * 100) / 100;
+      origin = { value: source.value, unit: source.unit, convertedValue: rounded, convertedUnit: unit };
+      emit("update:model-value", rounded);
+    }
   }
   emit("update:unit", unit);
 }

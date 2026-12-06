@@ -98,7 +98,8 @@ const resourcesSnapshot = computed<ISnapshot>(() => {
   return {
     cpu: isUnlimited(cpu) ? null : (cpu as number) / CPU_VALUE_FACTOR,
     memory: isUnlimited(memory) ? null : (memory as number),
-    memoryUnit: savedResource.value?.memory?.units || Units.Mb,
+    // The server reads a missing unit as MiB, as does the empty department model.
+    memoryUnit: savedResource.value?.memory?.units || Units.Mib,
   };
 });
 
@@ -108,9 +109,16 @@ const snapshot = computed(() => savedSnapshot.value ?? resourcesSnapshot.value);
 
 const cpuQuota = ref<number | null>(null);
 const memoryQuota = ref<number | null>(null);
-const memoryUnit = ref<Units>(Units.Mb);
+const memoryUnit = ref<Units>(Units.Mib);
 const saving = ref(false);
 const message = ref("");
+
+const normalized = (value: number | null) => (isUnlimited(value) ? null : value);
+const isEditedFrom = (base: ISnapshot) =>
+  normalized(cpuQuota.value) !== base.cpu ||
+  normalized(memoryQuota.value) !== base.memory ||
+  memoryUnit.value !== base.memoryUnit;
+const isDirty = computed(() => isEditedFrom(snapshot.value));
 
 function discard(): void {
   cpuQuota.value = snapshot.value.cpu;
@@ -118,11 +126,25 @@ function discard(): void {
   memoryUnit.value = snapshot.value.memoryUnit;
   message.value = "";
 }
+
+const isSameSnapshot = (a: ISnapshot, b: ISnapshot) =>
+  a.cpu === b.cpu && a.memory === b.memory && a.memoryUnit === b.memoryUnit;
+
+// The parent reloads the department after a save and recomputes its resources on unrelated changes, so the inputs
+// follow them only when they bring new values and the user hasn't started another edit. Resources that still hold
+// the pre-save values (a failed reload) leave what this step saved in place.
 watch(
   resourcesSnapshot,
-  () => {
+  (next, previous) => {
+    if (!previous) return discard();
+    if (isSameSnapshot(next, previous)) return;
+    if (savedSnapshot.value && isSameSnapshot(next, savedSnapshot.value)) {
+      savedSnapshot.value = undefined;
+      return;
+    }
+    const hasEdits = isEditedFrom(savedSnapshot.value ?? previous);
     savedSnapshot.value = undefined;
-    discard();
+    if (!hasEdits) discard();
   },
   { immediate: true, deep: true },
 );
@@ -145,13 +167,6 @@ const { cpuQuotaState, cpuQuotaMessage, memoryQuotaState, memoryQuotaMessage } =
 // The shared hint breaks after each sentence; this step's design runs it as one paragraph.
 const flowing = (text: string) => text.replaceAll("<br>", "");
 
-const normalized = (value: number | null) => (isUnlimited(value) ? null : value);
-const isDirty = computed(
-  () =>
-    normalized(cpuQuota.value) !== snapshot.value.cpu ||
-    normalized(memoryQuota.value) !== snapshot.value.memory ||
-    memoryUnit.value !== snapshot.value.memoryUnit,
-);
 const hasError = computed(
   () => cpuQuotaState.value === EQuotaInputState.Error || memoryQuotaState.value === EQuotaInputState.Error,
 );
@@ -164,17 +179,29 @@ const description = computed(() =>
 const savesInFooter = computed(() => !props.readOnly && props.isOnlyNodePool);
 const showSaveButton = computed(() => !props.readOnly && !savesInFooter.value);
 
-// The server skips a null quota instead of clearing it, so unlimited is sent as -1. Limits and weights aren't
-// sent: the server keeps the stored limit and derives a fixed weight from the quota.
+// Matches orgUnitUtil.alignCpuAndMemoryLimitsByGpu: without GPU over-quota, CPU and memory are capped at their quota.
+const isGpuOverQuotaEnabled = computed(() => {
+  const limit = savedResource.value?.gpu?.limit;
+  return isUnlimited(limit) || (limit as number) > (savedResource.value?.gpu?.deserved ?? 0);
+});
+
+// The server skips a null quota or limit instead of clearing it, so unlimited is sent as -1. The limits are sent so
+// a stored one doesn't outlive a quota or unit change; weights aren't, the server derives a fixed one from the quota.
 function patchRequest() {
   const cpu = normalized(cpuQuota.value);
   const memory = normalized(memoryQuota.value);
+  const cpuDeserved = cpu === null ? UNLIMITED : Math.round(cpu * CPU_VALUE_FACTOR);
+  const memoryDeserved = memory === null ? UNLIMITED : memory;
   return {
     orgUnitId: props.departmentId,
     nodePoolId: props.nodePoolId,
     resources: {
-      cpu: { deserved: cpu === null ? UNLIMITED : cpu * CPU_VALUE_FACTOR },
-      memory: { deserved: memory === null ? UNLIMITED : memory, units: memoryUnit.value },
+      cpu: { deserved: cpuDeserved, limit: isGpuOverQuotaEnabled.value ? UNLIMITED : cpuDeserved },
+      memory: {
+        deserved: memoryDeserved,
+        limit: isGpuOverQuotaEnabled.value ? UNLIMITED : memoryDeserved,
+        units: memoryUnit.value,
+      },
     },
   };
 }

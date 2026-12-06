@@ -12,6 +12,7 @@
     "
     full-width
     class="department-edit-form-v3"
+    @leave-page="leaveApproved = true"
     :class="{ 'department-edit-form-v3--compact': isCompactLayout }"
   >
     <unsaved-changes-dialog
@@ -108,6 +109,8 @@
             @update:table-rows="gpuTableRows = Math.min($event, MAX_GPU_LOADING_ROWS)"
             :read-only="readOnly"
             :is-only-node-pool="isSingleNodePool"
+            :is-order-dirty="!isNewDepartment && isNodePoolOrderDirty"
+            :save-order="saveNodePoolOrder"
             @update:department-values="setDepartmentValues"
             @saved="resourcesSavedVersion++"
           />
@@ -155,6 +158,7 @@
         :read-only="readOnly"
         :is-single-node-pool="isSingleNodePool"
         :is-last-step="isLastStep"
+        confirms-save
         @save-scheduling-rules="handleSaveSchedulingRules"
         @close="handleClose"
       />
@@ -203,7 +207,9 @@
 
 <script setup lang="ts">
 import { computed, inject, onMounted, provide, ref, watch } from "vue";
-import { useRoute } from "vue-router";
+import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter, type RouteLocationNormalized } from "vue-router";
+import { requestToLeave } from "@/services/infra/router.service/router.service";
+import { DEPARTMENT_ROUTE_NAMES } from "@/router/department.routes/department.routes.names";
 import { useQuasar } from "quasar";
 import { usePermissionStore } from "@/stores/permissions.store";
 import { useClusterStore } from "@/stores/cluster.store";
@@ -301,6 +307,7 @@ const NODE_POOL_STEPS: string[] = [EStepNames.GpuQuota, EStepNames.CPUQuota, ESt
 const WIDE_LAYOUT_MIN_WIDTH = 1680;
 
 const route = useRoute();
+const router = useRouter();
 const $q = useQuasar();
 const isCompactLayout = computed(() => $q.screen.width < WIDE_LAYOUT_MIN_WIDTH);
 const permissionStore = usePermissionStore();
@@ -423,6 +430,11 @@ const guardedSelectedNodePool = computed({
   get: () => selectedNodePool.value,
   set: (name: string) => {
     if (name === selectedNodePool.value) return;
+    // The pool order isn't lost by switching pools, so in the GPU step only the table's edits need the dialog.
+    if (currentStep.value?.name === EStepNames.GpuQuota && !gpuAllocationRef.value?.isDirty) {
+      selectedNodePool.value = name;
+      return;
+    }
     runGuardedAction(() => {
       selectedNodePool.value = name;
     });
@@ -502,6 +514,10 @@ const runGuardedAction = async (action: () => Promise<void> | void): Promise<boo
 const validate = async (): Promise<boolean> => {
   return (await formWrapperRef.value?.validate()) ?? true;
 };
+
+// By the time a step is left, the guard has saved or discarded a node pool step's edits. Its saved values can break
+// a rule that changed since (for example the over-subscription setting), which mustn't trap the user on the step.
+const validateBeforeLeaving = async (): Promise<boolean> => isNodePoolStep.value || (await validate());
 
 const handleScopeUpdate = (scope: { clusterId: string }): void => {
   localDepartment.value.clusterId = scope.clusterId;
@@ -657,32 +673,42 @@ const completeStepAndContinue = (): void => {
   nextStep();
 };
 
+// The form's copy takes the rules only once they're saved, so a failed save can't ride along with a later update.
 const handleSaveSchedulingRules = async (payload: {
   schedulingRules: SchedulingRules | null;
   nodeTypes?: NodeTypesPerWorkload;
   navigateAfterSave?: boolean;
+  onSaved?: () => void;
+  onFailed?: () => void;
 }): Promise<void> => {
-  if (!(await validate())) return;
+  if (!(await validate())) return payload.onFailed?.();
 
   try {
     await syncSavedResources();
   } catch {
-    return;
+    return payload.onFailed?.();
   }
-  localDepartment.value.schedulingRules = payload.schedulingRules ? deepCopy(payload.schedulingRules) : null;
-  localDepartment.value.nodeTypes = payload.nodeTypes ? deepCopy(payload.nodeTypes) : undefined;
+  const schedulingRules = payload.schedulingRules ? deepCopy(payload.schedulingRules) : null;
+  const nodeTypes = payload.nodeTypes ? deepCopy(payload.nodeTypes) : undefined;
 
   const closesForm = !!payload.navigateAfterSave && isLastStep.value;
   emit("on-save", {
-    department: localDepartment.value,
+    department: { ...localDepartment.value, schedulingRules, nodeTypes },
     action: closesForm ? ESaveOrgUnitAction.Close : ESaveOrgUnitAction.Save,
-    onComplete: payload.navigateAfterSave && !closesForm ? completeStepAndContinue : undefined,
+    onComplete: () => {
+      localDepartment.value.schedulingRules = schedulingRules;
+      localDepartment.value.nodeTypes = nodeTypes;
+      if (closesForm) leaveApproved.value = true;
+      payload.onSaved?.();
+      if (payload.navigateAfterSave && !closesForm) completeStepAndContinue();
+    },
+    onError: payload.onFailed,
   });
 };
 
 const onStepClick = async (payload: { step: IRunaiWizardLayoutStep; name: string }): Promise<void> => {
   await runGuardedAction(async () => {
-    if (!(await validate())) return;
+    if (!(await validateBeforeLeaving())) return;
     handleStepClick(payload);
   });
 };
@@ -709,7 +735,7 @@ const handleClose = async (): Promise<void> => {
 const handleNext = async (): Promise<void> => {
   if (props.readOnly) return completeStepAndContinue();
   await runGuardedAction(async () => {
-    if (!(await validate())) return;
+    if (!(await validateBeforeLeaving())) return;
     completeStepAndContinue();
   });
 };
@@ -765,7 +791,10 @@ const saveScopeStep = async (
 
 const proceedWithSaveAndClose = async (): Promise<void> => {
   submittingAction.value = "close";
-  await saveScopeStep(ESaveOrgUnitAction.Close, { refreshCounts: false }).catch(() => undefined);
+  leaveApproved.value = true;
+  await saveScopeStep(ESaveOrgUnitAction.Close, { refreshCounts: false }).catch(() => {
+    leaveApproved.value = false;
+  });
   submittingAction.value = null;
 };
 
@@ -794,6 +823,8 @@ const saveStepFromFooter = async (action: SubmittingAction, then: () => void | P
 const handleSubmitAndClose = async (): Promise<void> => {
   if (isSaving()) return;
   if (footerSavesStep.value) return saveStepFromFooter("close", () => emit("on-cancel"));
+  // Past Step 1 the department exists and each step saves its own changes, so the last step only closes.
+  if (!isFirstStep.value) return handleClose();
   await runUnlessStep1(async () => {
     if (!(await validate()) || !isAdministratorsValid()) return;
 
@@ -958,6 +989,29 @@ watch(
 );
 
 watch(hasCpuQuotaPool, () => setSteps(getInitialSteps()));
+
+// Set once the user confirmed leaving or the form saved and closes, so the route guard doesn't ask again.
+const leaveApproved = ref(false);
+const isSameDepartmentRoute = (to: RouteLocationNormalized): boolean =>
+  (to.name === DEPARTMENT_ROUTE_NAMES.DEPARTMENT_EDIT || to.name === DEPARTMENT_ROUTE_NAMES.DEPARTMENT_VIEW) &&
+  !!currentDepartmentId() &&
+  to.params.id === currentDepartmentId();
+
+// Browser back and in-app links bypass the header's close button, which is the only other place that asks.
+onBeforeRouteLeave(async (to) => {
+  if (leaveApproved.value || props.readOnly || isSameDepartmentRoute(to)) return true;
+  return await requestToLeave();
+});
+onBeforeRouteUpdate(async (to, from) => {
+  if (to.params.id === from.params.id || leaveApproved.value || props.readOnly) return true;
+  return await requestToLeave();
+});
+
+// Keeps the open step in the URL, so a reload or a shared link opens it again.
+watch(activeStep, (stepName) => {
+  if (!stepName || route.query.stepName === stepName) return;
+  router.replace({ query: { ...route.query, stepName } });
+});
 
 onMounted(async () => {
   if (initialActiveStep) {

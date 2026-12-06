@@ -7,14 +7,15 @@ import { computed, type Ref } from "vue";
 import type { AggregatedResources, QuotaStatusNodePool, Resources } from "@/swagger-models/org-unit-service-client";
 import { Units } from "@/swagger-models/org-unit-service-client";
 import { CPU_VALUE_FACTOR, EQuotaEntity } from "@/models/resource.model";
-import { cpuMemoryUnitLabel } from "@/models/org-unit.model";
+import { cpuMemoryUnitLabel, EQuotaInputState } from "@/models/org-unit.model";
 import type { INodePoolTotals } from "@/models/org-unit-forms.model";
 import { useSettingStore } from "@/stores/setting.store";
 import { useQuotaValidation } from "@/composables/org-unit/use-quota-validation.composable";
 import { orgUnitUtil } from "@/utils/org-unit.util";
 
 const MEMORY_ALLOCATED_NON_PREEMPTIBLE_UNITS = Units.Mb;
-const BYTES_TO_MIB = 1048576;
+const BYTES_PER_MB = 1_000_000;
+export const FRACTIONAL_GB_MESSAGE = "Enter a whole number of GB, or switch to MB";
 
 export interface IUseCpuQuotaValidationOptions {
   entityType: EQuotaEntity;
@@ -91,7 +92,7 @@ export function useCpuQuotaValidation(options: IUseCpuQuotaValidationOptions) {
       if (!totals) return null;
       const total = totals[nodePoolName.value];
       if (!total?.memoryBytes) return null;
-      return orgUnitUtil.convertMemoryValue(total.memoryBytes / BYTES_TO_MIB, Units.Mib, memoryUnit.value) ?? null;
+      return orgUnitUtil.convertMemoryValue(total.memoryBytes / BYTES_PER_MB, Units.Mb, memoryUnit.value) ?? null;
     }
     const rawValue = parentResource.value?.memory?.deserved ?? null;
     const rawUnit = parentResource.value?.memory?.units ?? Units.Mib;
@@ -113,7 +114,7 @@ export function useCpuQuotaValidation(options: IUseCpuQuotaValidationOptions) {
     return orgUnitUtil.convertMemoryValue(deserved, rawUnit, memoryUnit.value) ?? deserved;
   });
 
-  const { quotaState: memoryQuotaState, quotaMessage: memoryQuotaMessage } = useQuotaValidation({
+  const { quotaState: memoryRangeState, quotaMessage: memoryRangeMessage } = useQuotaValidation({
     quotaValue: memoryQuota,
     parentLimit: parentMemoryQuota,
     allocatedNonPreemptible: allocatedNonPreemptibleMemory,
@@ -124,6 +125,22 @@ export function useCpuQuotaValidation(options: IUseCpuQuotaValidationOptions) {
     subordinateQuota: subordinateMemoryQuota,
     availabilityTotal: parentMemoryQuota,
   });
+
+  // The server truncates fractional GB, so 1.5 GB would silently be saved as 1 GB.
+  const showsFractionalGbError = computed(
+    () =>
+      memoryUnit.value === Units.Gb &&
+      memoryQuota.value !== null &&
+      memoryQuota.value >= 0 &&
+      !Number.isInteger(memoryQuota.value) &&
+      memoryRangeState.value !== EQuotaInputState.Error,
+  );
+  const memoryQuotaState = computed(() =>
+    showsFractionalGbError.value ? EQuotaInputState.Error : memoryRangeState.value,
+  );
+  const memoryQuotaMessage = computed(() =>
+    showsFractionalGbError.value ? FRACTIONAL_GB_MESSAGE : memoryRangeMessage.value,
+  );
 
   return { cpuQuotaState, cpuQuotaMessage, memoryQuotaState, memoryQuotaMessage };
 }

@@ -15,6 +15,8 @@ import {
   type Nodepool,
 } from "@/swagger-models/cluster-service-client";
 import Radio from "@/components/common/runai-radio-options/runai-radio-options.vue";
+import { UnsavedChangesDialog } from "@/components/org-unit/v2/common/unsaved-changes-dialog";
+import { useNodePoolStore } from "@/stores/node-pool.store";
 const pool = {
   ...nodePoolUtil.createNodePoolDraft("cluster"),
   id: "pool",
@@ -107,6 +109,42 @@ describe("node pool topology step", () => {
       await flushPromises();
       expect(patchNodepool).not.toHaveBeenCalled();
       expect(wrapper.emitted("saved")).toEqual([[pool]]);
+    } finally {
+      wrapper.unmount();
+    }
+  });
+  it("toasts once and invalidates cached pools when Save & close succeeds", async () => {
+    const wrapper = await render();
+    try {
+      const notify = vi.spyOn(wrapper.vm.$q, "notify").mockImplementation(() => () => {});
+      await wrapper.get('[aid="topology-mnnvl-label"]').setValue("example.com/Edited");
+      await wrapper.get('[aid="topology-save-close"]').trigger("click");
+      await flushPromises();
+      expect(wrapper.emitted("saved")).toEqual([[pool]]);
+      expect(useNodePoolStore().removeNodePoolsByClusterId).toHaveBeenCalledExactlyOnceWith(pool.clusterId);
+      expect(notify).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ type: "positive", message: "Node pool Training saved" }),
+      );
+    } finally {
+      wrapper.unmount();
+    }
+  });
+  it("toasts and invalidates cached pools when saved from the unsaved-changes dialog", async () => {
+    const wrapper = await render();
+    try {
+      const notify = vi.spyOn(wrapper.vm.$q, "notify").mockImplementation(() => () => {});
+      await wrapper.get('[aid="topology-mnnvl-label"]').setValue("example.com/Edited");
+      await wrapper.get('[aid="wizard-step-item-identity"]').trigger("click");
+      await flushPromises();
+      wrapper.getComponent(UnsavedChangesDialog).vm.$emit("save");
+      await flushPromises();
+      expect(patchNodepool).toHaveBeenCalledWith(pool.id, { gpuNetworkAccelerationLabelKey: "example.com/Edited" });
+      expect(wrapper.emitted("open-identity")).toHaveLength(1);
+      expect(wrapper.emitted("saved")).toBeUndefined();
+      expect(useNodePoolStore().removeNodePoolsByClusterId).toHaveBeenCalledExactlyOnceWith(pool.clusterId);
+      expect(notify).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ type: "positive", message: "Node pool Training saved" }),
+      );
     } finally {
       wrapper.unmount();
     }

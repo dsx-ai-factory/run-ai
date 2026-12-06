@@ -815,6 +815,43 @@ describe("scheduling step with all modes enabled", () => {
     wrapper.unmount();
   });
 
+  it("explains why the dialog save is blocked when edited departments are still loading", async () => {
+    vi.stubGlobal(
+      "IntersectionObserver",
+      class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      },
+    );
+    const wrapper = render();
+    try {
+      const pages = { nextOffset: 2, loadingAll: false, loadNext: vi.fn(), loadAll: vi.fn() };
+      await wrapper.setProps({ canSavePool: true, departmentPages: pages });
+      saveMocks.patchPool.mockClear();
+      saveMocks.patchDepartments.mockClear();
+      wrapper.findComponent(Table).vm.$emit("edit", { id: "a", weight: 5 });
+      await wrapper.vm.$nextTick();
+      expect(wrapper.get('[aid="scheduling-save-continue"]').attributes("disabled")).toBeDefined();
+      expect(wrapper.find('[role="alert"]').exists()).toBe(false);
+
+      await wrapper.get('[aid="wizard-step-item-identity"]').trigger("click");
+      await flushPromises();
+      wrapper.findComponent(UnsavedChangesDialog).vm.$emit("save");
+      await flushPromises();
+      expect(wrapper.findComponent(UnsavedChangesDialog).exists()).toBe(false);
+      expect(wrapper.emitted("open-identity")).toBeUndefined();
+      expect(notificationText()).toContain(
+        "Some edited departments are still loading. Wait for them to load, then save again.",
+      );
+      expect(saveMocks.patchPool).not.toHaveBeenCalled();
+      expect(saveMocks.patchDepartments).not.toHaveBeenCalled();
+    } finally {
+      wrapper.unmount();
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("preserves applied edits when changing mode without a discard dialog", async () => {
     const wrapper = render();
     const tableUid = wrapper.findComponent(Table).vm.$.uid;

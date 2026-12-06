@@ -61,10 +61,21 @@ vi.mock("@/services/control-plane/rbac/roles.service/roles.service", () => ({
   rolesService: { list: vi.fn().mockResolvedValue([]) },
 }));
 
+const routeGuards = vi.hoisted(() => ({
+  leave: undefined as ((to: { name?: string; params: Record<string, string> }) => Promise<boolean>) | undefined,
+  replace: vi.fn(),
+}));
 vi.mock("vue-router", () => ({
   useRoute: () => ({ query: mockRouteQuery, params: {}, name: "department-new", meta: {} }),
-  useRouter: () => ({ push: vi.fn(), back: vi.fn(), replace: vi.fn() }),
+  useRouter: () => ({ push: vi.fn(), back: vi.fn(), replace: routeGuards.replace }),
+  onBeforeRouteLeave: (guard: typeof routeGuards.leave) => {
+    routeGuards.leave = guard;
+  },
+  onBeforeRouteUpdate: vi.fn(),
 }));
+
+const leaveRequest = vi.hoisted(() => vi.fn());
+vi.mock("@/services/infra/router.service/router.service", () => ({ requestToLeave: leaveRequest }));
 
 vi.mock("@/services/control-plane/org-unit.service/org-unit.service", () => ({
   orgUnitService: {
@@ -506,7 +517,7 @@ describe("DepartmentEditFormV3", () => {
         expect(wrapper.findComponent(ScopeNameStep).props("name")).toBe(mockDepartment.name);
       });
 
-      it("still asks before the last step's close saves the department", async () => {
+      it("asks about unsaved changes before the last step closes, and closes without saving the department", async () => {
         const DirtyAccessRulesStep = defineComponent({
           name: "AccessRulesStep",
           setup() {
@@ -529,6 +540,9 @@ describe("DepartmentEditFormV3", () => {
         await flushPromises();
 
         expect(isDialogOpen(wrapper)).toBe(true);
+        wrapper.findComponent(UnsavedChangesDialog).vm.$emit("discard");
+        await flushPromises();
+        expect(wrapper.emitted("on-cancel")).toHaveLength(1);
         expect(wrapper.emitted("on-save")).toBeUndefined();
       });
 
@@ -732,8 +746,61 @@ describe("DepartmentEditFormV3", () => {
     });
   });
 
+  describe("leaving the page", () => {
+    const mountExisting = async () => {
+      const wrapper = mountForm({ isNewDepartment: false, department: { ...twoPoolDepartment, id: "dep-9" } });
+      await flushPromises();
+      return wrapper;
+    };
+
+    it("asks before browser back or an in-app link leaves the form", async () => {
+      leaveRequest.mockResolvedValue(false);
+      await mountExisting();
+
+      await expect(routeGuards.leave?.({ name: "projects", params: {} })).resolves.toBe(false);
+      expect(leaveRequest).toHaveBeenCalledOnce();
+    });
+
+    it("doesn't ask when the page moves between this department's edit and review routes", async () => {
+      await mountExisting();
+
+      await expect(routeGuards.leave?.({ name: "department-view", params: { id: "dep-9" } })).resolves.toBe(true);
+      expect(leaveRequest).not.toHaveBeenCalled();
+    });
+
+    it("doesn't ask again once the user chose to leave", async () => {
+      const wrapper = await mountExisting();
+
+      wrapper.findComponent(RunaiFormWrapper).vm.$emit("leave-page");
+      await expect(routeGuards.leave?.({ name: "projects", params: {} })).resolves.toBe(true);
+      expect(leaveRequest).not.toHaveBeenCalled();
+    });
+
+    it("keeps the open step in the URL", async () => {
+      const wrapper = await mountAtStep(EStepNames.GpuQuota, { isNewDepartment: false });
+
+      await clickStep(wrapper, EStepNames.SchedulingRules);
+
+      expect(routeGuards.replace).toHaveBeenLastCalledWith({ query: { stepName: EStepNames.SchedulingRules } });
+    });
+  });
+
   describe("node pool reorder", () => {
     const reordered = [mockCpuDisabledNodePool.name, mockCpuEnabledNodePool.name];
+
+    it("switches pools without asking when only the order changed, and keeps the order", async () => {
+      const wrapper = await mountAtStep(EStepNames.GpuQuota, { isNewDepartment: false });
+      const list = wrapper.findComponent(NodePoolsPriorityList);
+      list.vm.$emit("update:node-pools", reordered);
+      await flushPromises();
+
+      list.vm.$emit("update:modelValue", mockCpuDisabledNodePool.name);
+      await flushPromises();
+
+      expect(wrapper.findComponent(UnsavedChangesDialog).props("modelValue")).toBe(false);
+      expect(list.props("modelValue")).toBe(mockCpuDisabledNodePool.name);
+      expect(list.props("nodePools")).toEqual(reordered);
+    });
 
     it("lists pools created after the department was saved after its saved order, without changing it", async () => {
       const wrapper = await mountAtStep(EStepNames.GpuQuota, {
@@ -1162,7 +1229,9 @@ describe("DepartmentEditFormV3", () => {
     const [payload] = wrapper.emitted("on-save")?.[0] as [ISaveOrgUnitPayload<Department>];
 
     expect(payload.action).toBe(ESaveOrgUnitAction.Close);
-    expect(payload.onComplete).toBeUndefined();
+    payload.onComplete?.();
+    await flushPromises();
+    expect(wrapper.findComponent(SchedulingRulesStep).exists()).toBe(true);
   });
 
   it("renders today's access rules step and the footer in the last step", async () => {

@@ -88,7 +88,7 @@ const primaryLabel = computed(() => {
     return "Continue";
   }
 
-  return "close";
+  return "Close";
 });
 
 const handleSecondaryClick = () => {

@@ -128,14 +128,42 @@ describe("CpuMemoryQuotaInput", () => {
     });
 
     it.each([
-      { from: Units.Mb, to: Units.Gb, value: 2048, want: 1.91 },
-      { from: Units.Gb, to: Units.Mib, value: 2, want: 2048 },
+      { from: Units.Mb, to: Units.Gb, value: 2000, want: 2 },
+      { from: Units.Mb, to: Units.Gb, value: 2048, want: 2.05 },
+      { from: Units.Gb, to: Units.Mb, value: 2, want: 2000 },
+      { from: Units.Gb, to: Units.Mib, value: 2, want: 1907.35 },
       { from: Units.Mib, to: Units.Mb, value: 1024, want: 1073.74 },
     ])("keeps the same memory when the unit changes from $from to $to", async ({ from, to, value, want }) => {
       const wrapper = mountComponent({ modelValue: value, unit: from });
       await wrapper.findComponent({ name: "QSelect" }).vm.$emit("update:modelValue", to);
       expect(wrapper.emitted("update:model-value")).toEqual([[want]]);
       expect(wrapper.emitted("update:unit")).toEqual([[to]]);
+    });
+
+    const switchUnit = async (wrapper: ReturnType<typeof mountComponent>, unit: Units) => {
+      await wrapper.findComponent({ name: "QSelect" }).vm.$emit("update:modelValue", unit);
+      const values = wrapper.emitted("update:model-value") ?? [];
+      await wrapper.setProps({ modelValue: values[values.length - 1]?.[0] as number, unit });
+    };
+
+    it.each([
+      { value: 2048, path: [Units.Gb, Units.Mb] },
+      { value: 1000, path: [Units.Mib, Units.Gb, Units.Mb] },
+      { value: 1234.56, path: [Units.Gb, Units.Mib, Units.Mb] },
+    ])("returns $value MB unchanged after switching through $path", async ({ value, path }) => {
+      const wrapper = mountComponent({ modelValue: value, unit: Units.Mb });
+      for (const unit of path) await switchUnit(wrapper, unit);
+
+      expect(wrapper.props("modelValue")).toBe(value);
+    });
+
+    it("converts from a newly typed value rather than the earlier origin", async () => {
+      const wrapper = mountComponent({ modelValue: 2048, unit: Units.Mb });
+      await switchUnit(wrapper, Units.Gb);
+      await wrapper.setProps({ modelValue: 3 });
+      await switchUnit(wrapper, Units.Mb);
+
+      expect(wrapper.props("modelValue")).toBe(3000);
     });
 
     it.each([null, -1])("leaves %s (unlimited) as is when the unit changes", async (value) => {

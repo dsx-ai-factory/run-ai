@@ -392,17 +392,16 @@ describe("DepartmentEdit", () => {
       expect(nodePoolsMinimal[1].name).toBe("gpu-only");
     });
 
-    it("handles node pools loading error gracefully", async () => {
+    it("says the node pools couldn't load and shows the error page instead of empty steps", async () => {
       vi.mocked(clusterService.getNodepoolsMinimal).mockRejectedValue(new Error("Network error"));
-      const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+      const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
 
       await mountComponent();
 
-      const form = wrapper.findComponent({ name: "DepartmentEditFormV2" });
-      const nodePoolsMinimal = form.props("nodePoolsMinimal") as NodepoolMinimal[];
-
-      expect(nodePoolsMinimal).toEqual([]);
-      errorSpy.mockRestore();
+      expect(notifyMock).toHaveBeenCalledWith(expect.objectContaining({ type: "negative" }));
+      expect(useAppStore(wrapper.vm.$pinia).setFallback).toHaveBeenCalledWith(true);
+      expect(wrapper.findComponent({ name: "DepartmentEditFormV2" }).exists()).toBe(false);
+      logSpy.mockRestore();
     });
 
     it("loads node pools for existing department using department clusterId", async () => {
@@ -491,6 +490,7 @@ describe("DepartmentEdit", () => {
 
     it("navigates back when leave is allowed", async () => {
       vi.mocked(requestToLeave).mockResolvedValue(true);
+      window.history.replaceState({ back: "/departments" }, "");
 
       await mountComponent();
 
@@ -499,6 +499,19 @@ describe("DepartmentEdit", () => {
       await flushPromises();
 
       expect(mockRouter.back).toHaveBeenCalled();
+      window.history.replaceState(null, "");
+    });
+
+    it("opens the departments page when there's no page to go back to", async () => {
+      vi.mocked(requestToLeave).mockResolvedValue(true);
+      window.history.replaceState(null, "");
+
+      await mountComponent();
+      wrapper.findComponent({ name: "DepartmentEditFormV2" }).vm.$emit("on-cancel");
+      await flushPromises();
+
+      expect(mockRouter.back).not.toHaveBeenCalled();
+      expect(mockRouter.push).toHaveBeenCalledWith({ name: DEPARTMENT_ROUTE_NAMES.DEPARTMENT_INDEX });
     });
 
     it("does not navigate when leave is denied", async () => {
@@ -1040,6 +1053,80 @@ describe("DepartmentEdit", () => {
       expect(cpuPool.memory).toMatchObject({ deserved: null });
       expect(gpuOnlyPool.cpu).toBeNull();
       expect(gpuOnlyPool.memory).toBeNull();
+    });
+
+    it("creates a department with the weight equal to the quota in pools without adjustable weights", async () => {
+      vi.mocked(clusterService.getNodepoolsMinimal).mockResolvedValue([
+        mockCpuEnabledNodePool,
+        {
+          ...mockCpuDisabledNodePool,
+          schedulingCapabilities: { ...mockCpuDisabledNodePool.schedulingCapabilities, adjustableWeights: false },
+        },
+      ] as NodepoolMinimal[]);
+      await mountComponent();
+      const form = wrapper.findComponent({ name: "DepartmentEditFormV3" });
+
+      form.vm.$emit("on-save", {
+        department: { ...form.props("department"), name: "new-department" },
+        action: ESaveOrgUnitAction.Close,
+      });
+      await flushPromises();
+
+      const [request] = vi.mocked(orgUnitService.createDepartment).mock.calls[0];
+      const [adjustable, fixed] = request.resources ?? [];
+      expect(adjustable.gpu).toMatchObject({ deserved: 0, overQuotaWeight: 2 });
+      expect(fixed.gpu).toMatchObject({ deserved: 0, overQuotaWeight: 0 });
+    });
+
+    it("moves to the new department's edit route after Create & Continue, keeping the step", async () => {
+      await mountComponent({ query: { clusterId: "test-cluster-id", stepName: "scope-name" } });
+
+      wrapper.findComponent({ name: "DepartmentEditFormV3" }).vm.$emit("on-save", {
+        department: { ...mockDepartment, id: undefined },
+        action: ESaveOrgUnitAction.Continue,
+      });
+      await flushPromises();
+
+      expect(mockRouter.replace).toHaveBeenCalledWith({
+        name: DEPARTMENT_ROUTE_NAMES.DEPARTMENT_EDIT,
+        params: { id: mockDepartment.id },
+        query: { clusterId: "test-cluster-id", stepName: "scope-name" },
+      });
+      expect(mockRouter.push).not.toHaveBeenCalled();
+      expect(useAppStore(wrapper.vm.$pinia).setPageTitleOverride).toHaveBeenLastCalledWith(
+        `Edit department: ${mockDepartment.name}`,
+      );
+    });
+
+    it("keeps the latest cluster's node pools when an earlier cluster answers last", async () => {
+      await mountComponent();
+      let answerFirst: (pools: NodepoolMinimal[]) => void = () => undefined;
+      vi.mocked(clusterService.getNodepoolsMinimal)
+        .mockImplementationOnce(() => new Promise((resolve) => (answerFirst = resolve)))
+        .mockResolvedValueOnce([mockCpuDisabledNodePool] as NodepoolMinimal[]);
+      const form = wrapper.findComponent({ name: "DepartmentEditFormV3" });
+
+      form.vm.$emit("update-scope", { clusterId: "cluster-a" });
+      form.vm.$emit("update-scope", { clusterId: "cluster-b" });
+      await flushPromises();
+      answerFirst([mockCpuEnabledNodePool] as NodepoolMinimal[]);
+      await flushPromises();
+
+      expect(wrapper.findComponent({ name: "DepartmentEditFormV3" }).props("nodePoolsMinimal")).toEqual([
+        mockCpuDisabledNodePool,
+      ]);
+    });
+
+    it("shows the error page when another department opened in the page can't load", async () => {
+      await mountComponent({ name: DEPARTMENT_ROUTE_NAMES.DEPARTMENT_EDIT, params: { id: DEPARTMENT_ID } });
+      vi.mocked(orgUnitService.getDepartment).mockRejectedValue(new Error("Not found"));
+      const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+
+      mockRoute.params.id = "deleted-department";
+      await flushPromises();
+
+      expect(useAppStore(wrapper.vm.$pinia).setFallback).toHaveBeenCalledWith(true);
+      errorSpy.mockRestore();
     });
   });
 

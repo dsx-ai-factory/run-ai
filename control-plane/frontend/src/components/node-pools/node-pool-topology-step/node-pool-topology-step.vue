@@ -226,6 +226,7 @@ import { isValidKubernetesLabelKey, MAX_K8S_LABEL_KEY_CHARACTERS } from "@/commo
 import { MIN_CLUSTER_VERSION_FOR_MNNVL_DETECTION } from "@/common/version.constant";
 import { clusterService } from "@/services/control-plane/cluster.service/cluster.service";
 import { alertUtil } from "@/utils/alert.util";
+import { useNodePoolStore } from "@/stores/node-pool.store";
 import {
   topologyDraftFromPool,
   buildTopologyPatch,
@@ -338,6 +339,8 @@ async function persist(): Promise<Nodepool | undefined> {
     form.value?.initFirstState();
     form.value?.updateDirtyState();
     markNodePoolStepComplete(saved.id, "topology");
+    useNodePoolStore().removeNodePoolsByClusterId(saved.clusterId);
+    $q.notify(alertUtil.getSuccess(`Node pool ${saved.name} saved`));
     return saved;
   } catch {
     $q.notify(alertUtil.getError(`Node pool ${props.pool.name} couldn't be saved`));

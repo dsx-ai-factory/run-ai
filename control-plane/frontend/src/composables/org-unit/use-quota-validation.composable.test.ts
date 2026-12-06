@@ -60,6 +60,13 @@ describe("useQuotaValidation", () => {
       expect(validation.isNegative.value).toBe(false);
     });
 
+    it.each([-0.5, -0.01, -1.5])("should return true for %s, which is neither unlimited nor 0 and above", (value) => {
+      quotaValue.value = value;
+      const validation = createValidation();
+      expect(validation.isNegative.value).toBe(true);
+      expect(validation.quotaState.value).toBe(EQuotaInputState.Error);
+    });
+
     it("should return true when quotaValue is less than -1", () => {
       quotaValue.value = -2;
       const validation = createValidation();
@@ -857,6 +864,39 @@ describe("useQuotaValidation", () => {
       // Non-preemptible check comes first in the composable
       expect(validation.quotaMessage.value).toContain("less than the usage by non-preemptible workloads");
     });
+
+    const departmentOverPoolWithUnlimitedProjects = () => {
+      quotaValue.value = 5000;
+      parentLimit.value = 192;
+      return createValidation({
+        subordinateQuota: ref<number | null>(null),
+        entityType: EQuotaEntity.department,
+        resourceName: "CPU",
+        resourceUnit: "cores",
+      });
+    };
+
+    it("shows the node pool's total over unlimited projects when both only warn", () => {
+      const validation = departmentOverPoolWithUnlimitedProjects();
+      expect(validation.quotaState.value).toBe(EQuotaInputState.Warning);
+      expect(validation.quotaMessage.value).toBe(
+        "The department's quota exceeds the node pool's total. To remain within the limit, enter a number up to 192 cores.",
+      );
+    });
+
+    it("keeps the unlimited projects error over the node pool's total warning", () => {
+      isLimitQuotaOverSubscriptionEnabled.value = true;
+      const validation = departmentOverPoolWithUnlimitedProjects();
+      expect(validation.quotaState.value).toBe(EQuotaInputState.Error);
+      expect(validation.quotaMessage.value).toContain("subordinate projects have unlimited quota");
+    });
+
+    it("warns about unlimited projects when the quota is within the node pool's total", () => {
+      const validation = departmentOverPoolWithUnlimitedProjects();
+      quotaValue.value = 100;
+      expect(validation.quotaState.value).toBe(EQuotaInputState.Warning);
+      expect(validation.quotaMessage.value).toContain("subordinate projects have unlimited quota");
+    });
   });
 
   describe("entity type differentiation", () => {
@@ -1091,18 +1131,12 @@ describe("useQuotaValidation", () => {
       expect(validation.isUnderSubordinateQuota.value).toBe(false);
     });
 
-    it("should show simple message when under non-preemptible and allocated is 0", () => {
-      // This is an edge case - if allocatedNonPreemptible is 0, isUnderAllocatedNonPreemptible
-      // would be false for any quota >= 0. But if somehow triggered with 0:
-      quotaValue.value = -0.5; // Less than 0 but more than -1 (not negative error)
+    it("treats a quota between -1 and 0 as invalid rather than under the non-preemptible usage", () => {
+      quotaValue.value = -0.5;
       allocatedNonPreemptible.value = 0;
       const validation = createValidation();
-      // isUnderAllocatedNonPreemptible: quotaValue (-0.5) < allocatedNonPreemptible (0) = true
-      expect(validation.isUnderAllocatedNonPreemptible.value).toBe(true);
-      expect(validation.quotaMessage.value).toBe(
-        "The project's quota is less than the usage by non-preemptible workloads.",
-      );
-      expect(validation.quotaMessage.value).not.toContain("enter a number");
+      expect(validation.quotaState.value).toBe(EQuotaInputState.Error);
+      expect(validation.quotaMessage.value).toBe("GPU quota must be -1 (unlimited) or a number equal to or above 0");
     });
 
     it("should show message with value when allocated non-preemptible is positive", () => {

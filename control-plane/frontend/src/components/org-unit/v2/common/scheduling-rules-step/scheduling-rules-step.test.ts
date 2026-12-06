@@ -86,6 +86,7 @@ describe("SchedulingRulesStep", () => {
     readOnly?: boolean;
     isSingleNodePool?: boolean;
     isLastStep?: boolean;
+    confirmsSave?: boolean;
   }
 
   interface CreateWrapperOptions {
@@ -96,6 +97,8 @@ describe("SchedulingRulesStep", () => {
   type SavePayload = {
     schedulingRules: SchedulingRules | null;
     nodeTypes?: NodeTypesPerWorkload;
+    onSaved?: () => void;
+    onFailed?: () => void;
   };
 
   const defaultNodeTypes: NodeTypesPerWorkload = {
@@ -277,6 +280,29 @@ describe("SchedulingRulesStep", () => {
       expect(payload.schedulingRules).not.toBe(updatedRules);
       expect(step.isDirty.value).toBe(false);
     });
+
+    it.each([
+      { outcome: "succeeds", confirm: (payload: SavePayload) => payload.onSaved?.(), dirtyAfter: false },
+      { outcome: "fails", confirm: (payload: SavePayload) => payload.onFailed?.(), dirtyAfter: true },
+    ])(
+      "with confirmed saves, stays unsaved until the parent confirms: the save $outcome",
+      async ({ confirm, dirtyAfter }) => {
+        const { wrapper } = createWrapper({ props: { schedulingRules: null, confirmsSave: true } });
+        await nextTick();
+        const step = getStepExpose(wrapper);
+        await getSchedulingRulesSection(wrapper).vm.$emit("update:schedulingRules", {
+          trainingJobMaxIdleDurationSeconds: 1200,
+        });
+        await getSchedulingRulesSection(wrapper).vm.$emit("save");
+        await nextTick();
+        expect(step.isDirty.value).toBe(true);
+
+        confirm(wrapper.emitted("save-scheduling-rules")?.[0]?.[0] as SavePayload);
+        await nextTick();
+
+        expect(step.isDirty.value).toBe(dirtyAfter);
+      },
+    );
 
     it("reverts local changes when discard is invoked", async () => {
       const { wrapper } = createWrapper({

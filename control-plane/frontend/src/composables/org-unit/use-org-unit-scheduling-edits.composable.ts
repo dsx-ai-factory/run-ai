@@ -2,7 +2,7 @@
  * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
  * SPDX-License-Identifier: Apache-2.0
  */
-import { computed, ref, watch, type Ref } from "vue";
+import { computed, nextTick, ref, watch, type Ref } from "vue";
 import {
   createSchedulingDraft,
   EOrgUnitSchedulingEntity,
@@ -23,6 +23,7 @@ import type {
 import type { SchedulingRow } from "@/composables/node-pool/use-node-pool-scheduling-data.composable";
 import { buildDepartmentSchedulingPatches } from "@/utils/node-pool-scheduling.util/node-pool-scheduling-save.util";
 import { extractErrorMessages } from "@/utils/error-alert.util";
+import { useNodePoolErrorNotification } from "@/composables/node-pool/use-node-pool-error-notification.composable";
 
 export interface IOrgUnitSchedulingEditsOptions {
   entity: EOrgUnitSchedulingEntity;
@@ -101,6 +102,8 @@ export function useOrgUnitSchedulingEdits(options: IOrgUnitSchedulingEditsOption
 
   const message = computed(() => saveError.value || (isDirty.value ? validationError.value : ""));
   watch(draft, () => (saveError.value = ""), { deep: true });
+  // The inline message sits under the table, often far below the fold, so a failed save also notifies.
+  useNodePoolErrorNotification(() => saveError.value);
 
   function rowName(id?: string): string {
     return options.rows.value.find((row) => row.orgUnitId === id)?.orgUnitName ?? id ?? `Unknown ${entityName}`;
@@ -118,7 +121,14 @@ export function useOrgUnitSchedulingEdits(options: IOrgUnitSchedulingEditsOption
   async function runSave(): Promise<void> {
     const pool = options.pool.value;
     if (!pool || !isDirty.value) return;
-    if (validationError.value) throw new Error(validationError.value);
+    if (validationError.value) {
+      const reason = validationError.value;
+      // Clearing first lets a repeated reason notify again after the user dismissed it.
+      saveError.value = "";
+      await nextTick();
+      saveError.value = reason;
+      throw new Error(reason);
+    }
     saving.value = true;
     saveError.value = "";
     const failed: FailedNodePoolResourcesPatchRequest[] = [];
