@@ -170,3 +170,27 @@ var _ = Describe("DbDeleteWorkloadV2Snapshots", func() {
 		Expect(apiErr).ToNot(BeNil())
 	})
 })
+
+var _ = Describe("DeleteWorkloadV2SnapshotsOfTenantId", func() {
+	It("uses the event tenant rather than the context tenant", func() {
+		m := setupDaoMock(GinkgoT())
+		m.ExpectTransaction().Begin()
+		m.ExpectExec("DELETE FROM workloads_v2_snapshots WHERE tenant_id = ?", "1").Returns(3)
+		m.ExpectTransaction().Commit()
+
+		Expect(DeleteWorkloadV2SnapshotsOfTenantId(testCtx(2), "1")).To(Succeed())
+	})
+
+	It("preserves the database error", func() {
+		m := setupDaoMock(GinkgoT())
+		cause := errors.New("database unavailable")
+		m.ExpectTransaction().Begin()
+		m.ExpectExec("DELETE FROM workloads_v2_snapshots WHERE tenant_id = ?", "1").ReturnsError(cause)
+		m.ExpectTransaction().Rollback()
+
+		err := DeleteWorkloadV2SnapshotsOfTenantId(testCtx(1), "1")
+
+		Expect(err).To(MatchError(ContainSubstring("failed to delete V2 workload snapshots in tenant 1")))
+		Expect(errors.Is(err, cause)).To(BeTrue())
+	})
+})
