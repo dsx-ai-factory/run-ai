@@ -81,9 +81,11 @@ func TestRunCommandHelpersCaptureStreams(t *testing.T) {
 	}
 	runaicli.RootCmd.AddCommand(streams, argsProbe)
 	t.Cleanup(func() { runaicli.RootCmd.RemoveCommand(streams, argsProbe) })
+	// Keep config out of $HOME, which CI's test container cannot write to.
+	env := CreateEnvMap(t.TempDir())
 
 	t.Run("separate", func(t *testing.T) {
-		stdout, stderr, err := RunCommandSeparate(context.Background(), "streams-probe", nil)
+		stdout, stderr, err := RunCommandSeparate(context.Background(), "streams-probe", env)
 		if !errors.Is(err, errProbe) {
 			t.Fatalf("err = %v, want %v", err, errProbe)
 		}
@@ -96,7 +98,7 @@ func TestRunCommandHelpersCaptureStreams(t *testing.T) {
 	})
 
 	t.Run("legacy combined keeps chronological order", func(t *testing.T) {
-		out, err := RunCommand("streams-probe", nil)
+		out, err := RunCommand("streams-probe", env)
 		if !errors.Is(err, errProbe) {
 			t.Fatalf("err = %v, want %v", err, errProbe)
 		}
@@ -107,7 +109,7 @@ func TestRunCommandHelpersCaptureStreams(t *testing.T) {
 	})
 
 	t.Run("string split preserves argument boundaries", func(t *testing.T) {
-		out, err := RunCommandStringSplit(context.Background(), []string{"args-probe", "a b", "c"}, nil)
+		out, err := RunCommandStringSplit(context.Background(), []string{"args-probe", "a b", "c"}, env)
 		if err != nil {
 			t.Fatalf("err = %v", err)
 		}
