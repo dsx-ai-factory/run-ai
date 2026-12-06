@@ -29,7 +29,7 @@ const (
 	oAuthProxyCookieSecretKey = constants.WorkloadAuthCookieSecretKey
 
 	oAuthProxyRedisPasswordKey = constants.WorkloadAuthRedisPasswordKey
-	argoSetupSecretName        = "runai-argo-setup-signing"
+	argoSetupSecretName        = "runai-argo-setup-signing" // #nosec G101 -- Kubernetes object name. The signing key is generated at runtime.
 	argoSetupSecretKey         = "key"
 )
 
@@ -72,7 +72,7 @@ func (s *ArgoSetupSecretResource) Status(ctx context.Context) error {
 		return fmt.Errorf("get Argo Pod signing secret: %w", err)
 	}
 	if len(secret.Data[argoSetupSecretKey]) == 0 {
-		return fmt.Errorf("Argo Pod signing secret is missing its key")
+		return fmt.Errorf("missing key in Argo Pod signing secret")
 	}
 	return nil
 }

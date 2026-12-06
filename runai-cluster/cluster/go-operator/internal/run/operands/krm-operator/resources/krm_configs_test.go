@@ -61,18 +61,18 @@ func argoAdmissionFixtures() (*admissionv1.ValidatingWebhookConfiguration, *admi
 		}
 	}
 	return &admissionv1.ValidatingWebhookConfiguration{
-			ObjectMeta: metav1.ObjectMeta{Name: clustercommonconstants.ArgoSetupValidationName},
-			Webhooks: []admissionv1.ValidatingWebhook{
-				{ClientConfig: clientConfig(clustercommonconstants.ArgoSetupPodValidationPath), FailurePolicy: ptr.To(admissionv1.Fail)},
-				{ClientConfig: clientConfig(clustercommonconstants.ArgoSetupResourceValidationPath), FailurePolicy: ptr.To(admissionv1.Fail)},
-			},
-		}, &admissionv1.MutatingWebhookConfiguration{
-			ObjectMeta: metav1.ObjectMeta{Name: clustercommonconstants.ArgoSetupMutationName},
-			Webhooks: []admissionv1.MutatingWebhook{
-				{ClientConfig: clientConfig(clustercommonconstants.ArgoSetupPodMutationPath), FailurePolicy: ptr.To(admissionv1.Fail)},
-				{ClientConfig: clientConfig(clustercommonconstants.ArgoSetupServiceMutationPath), FailurePolicy: ptr.To(admissionv1.Fail)},
-			},
-		}
+		ObjectMeta: metav1.ObjectMeta{Name: clustercommonconstants.ArgoSetupValidationName},
+		Webhooks: []admissionv1.ValidatingWebhook{
+			{ClientConfig: clientConfig(clustercommonconstants.ArgoSetupPodValidationPath), FailurePolicy: ptr.To(admissionv1.Fail)},
+			{ClientConfig: clientConfig(clustercommonconstants.ArgoSetupResourceValidationPath), FailurePolicy: ptr.To(admissionv1.Fail)},
+		},
+	}, &admissionv1.MutatingWebhookConfiguration{
+		ObjectMeta: metav1.ObjectMeta{Name: clustercommonconstants.ArgoSetupMutationName},
+		Webhooks: []admissionv1.MutatingWebhook{
+			{ClientConfig: clientConfig(clustercommonconstants.ArgoSetupPodMutationPath), FailurePolicy: ptr.To(admissionv1.Fail)},
+			{ClientConfig: clientConfig(clustercommonconstants.ArgoSetupServiceMutationPath), FailurePolicy: ptr.To(admissionv1.Fail)},
+		},
+	}
 }
 
 var _ = Describe("KRMConfigForRunaiConfig", func() {
