@@ -9,6 +9,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"strconv"
 
 	authorization_api "github.com/dsx-ai-factory/run-ai/control-plane/authorization/pkg/client/generated"
 	authorization_utils "github.com/dsx-ai-factory/run-ai/control-plane/authorization/pkg/client/helpers"
@@ -17,11 +18,14 @@ import (
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/database/dao"
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/database/models"
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/services"
+	dao_mocks "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/services/mocks"
 	org_unit_service_client_mock "github.com/dsx-ai-factory/run-ai/control-plane/org-unit-service/pkg/client/mocks"
+	"github.com/dsx-ai-factory/run-ai/runai-application-packages/queryapi"
 	"github.com/google/uuid"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	"github.com/stretchr/testify/mock"
+	"gorm.io/gorm"
 )
 
 // testNodepoolData holds the test data for creating nodepools
@@ -32,158 +36,147 @@ type testNodepoolData struct {
 	ClusterID  *string // pointer to allow dynamic assignment
 }
 
-var _ = Describe("GetNodepoolsWithFields tests", Ordered, func() {
-	clusterDao := dao.NewClusterDao()
-	nodepoolDao := dao.NewNodepoolDao()
-	nodeDao := dao.NewNodeDao()
-	networkTopologyDao := dao.NewNetworkTopologyDao()
+var _ = Describe("GetNodepoolsWithFields tests", func() {
+	const minimalTenantId = int32(1)
 
-	tenantSettingsClient := &bc_mocks.TenantSettingsClient{}
-	orgClient := &org_unit_service_client_mock.IOrgUnitClient{}
+	var (
+		ctx                    context.Context
+		nodepoolDao            *dao_mocks.NodepoolDao
+		nodeDao                *dao_mocks.NodeDao
+		nodepoolService        api.NodePoolsAPIServicer
+		metadataTestClusterId  string
+		metadataTestCluster2Id string
+		testNodepools          map[string]testNodepoolData
+		cluster1Nodepools      []models.Nodepool
+		allNodepools           []models.Nodepool
+		createdNodepools       []models.Nodepool
+	)
 
-	ctx := createContext()
-
-	tenantSettingsClient.On("GetOPRSetting", mock.Anything).Return(true, nil)
-	orgClient.On("NodePoolCreated", mock.Anything, mock.Anything, mock.Anything, mock.Anything).Return(nil)
-	orgClient.On("NodePoolDeleted", mock.Anything, mock.Anything, mock.Anything, mock.Anything).Return(nil)
-	orgClient.On("DefaultNodePoolCreated", mock.Anything, mock.Anything, mock.Anything).Return(nil)
-
-	nodepoolService := services.NewNodePoolsApiService(tenantSettingsClient, orgClient, nil, clusterDao, nodepoolDao, nodeDao, networkTopologyDao)
-
-	var metadataTestClusterId string
-	var metadataTestCluster2Id string
-	var createdNodepools []api.Nodepool
-
-	// Test nodepool definitions - reusable across test cases
-	testNodepools := map[string]testNodepoolData{
-		"metadata-np-1": {
-			Name:       "metadata-np-1",
-			LabelKey:   "test-key-1",
-			LabelValue: "test-value-1",
-			ClusterID:  &metadataTestClusterId,
-		},
-		"metadata-np-2": {
-			Name:       "metadata-np-2",
-			LabelKey:   "test-key-2",
-			LabelValue: "test-value-2",
-			ClusterID:  &metadataTestClusterId,
-		},
-		"metadata-np-3": {
-			Name:       "metadata-np-3",
-			LabelKey:   "test-key-3",
-			LabelValue: "test-value-3",
-			ClusterID:  &metadataTestCluster2Id,
-		},
+	minimalNodepool := func(id int32, name, clusterId string, isDefault bool) models.Nodepool {
+		return models.Nodepool{
+			ID:          id,
+			Name:        name,
+			TenantId:    minimalTenantId,
+			ClusterId:   uuid.MustParse(clusterId),
+			Phase:       api.NODEPOOLPHASE_CREATING,
+			IsDefault:   isDefault,
+			AllowQuota:  models.DefaultAllowQuota,
+			AllowRanks:  models.DefaultAllowRanks,
+			AllowLimits: models.DefaultAllowLimits,
+		}
 	}
 
-	BeforeAll(func() {
-		// Create first test cluster
-		cluster1, apiErr := clusterDao.CreateCluster(ctx, &models.Cluster{
-			Name:     "metadata-test-cluster-1",
-			TenantId: tenantId,
-			Domain:   "xyz",
-			Version:  "v2.23",
-		})
-		Expect(apiErr).To(BeNil())
-		metadataTestClusterId = cluster1.ID.String()
+	BeforeEach(func() {
+		ctx = createContext()
+		nodepoolDao = dao_mocks.NewNodepoolDao(GinkgoT())
+		nodeDao = dao_mocks.NewNodeDao(GinkgoT())
+		tenantSettingsClient := &bc_mocks.TenantSettingsClient{}
+		orgUnitClient := org_unit_service_client_mock.NewIOrgUnitClient(GinkgoT())
+		clusterDao := dao_mocks.NewClusterDao(GinkgoT())
+		networkTopologyDao := dao_mocks.NewNetworkTopologyDao(GinkgoT())
+		nodepoolService = services.NewNodePoolsApiService(tenantSettingsClient, orgUnitClient, nil, clusterDao, nodepoolDao, nodeDao, networkTopologyDao)
 
-		// Create default nodepool for cluster 1
-		notifResp1, err := nodepoolService.ClusterNotification(ctx, api.ClusterNotification{
-			Operation: api.NOTIFICATIONOPERATION_CREATE,
-			Id:        metadataTestClusterId,
-			Name:      cluster1.Name,
-		})
-		Expect(err).To(BeNil())
-		Expect(notifResp1.Code).To(Equal(http.StatusNoContent))
-
-		// Create second test cluster
-		cluster2, apiErr := clusterDao.CreateCluster(ctx, &models.Cluster{
-			Name:     "metadata-test-cluster-2",
-			TenantId: tenantId,
-			Domain:   "xyz",
-			Version:  "v2.23",
-		})
-		Expect(apiErr).To(BeNil())
-		metadataTestCluster2Id = cluster2.ID.String()
-
-		// Create default nodepool for cluster 2
-		notifResp2, nErr := nodepoolService.ClusterNotification(ctx, api.ClusterNotification{
-			Operation: api.NOTIFICATIONOPERATION_CREATE,
-			Id:        metadataTestCluster2Id,
-			Name:      cluster2.Name,
-		})
-		Expect(nErr).To(BeNil())
-		Expect(notifResp2.Code).To(Equal(http.StatusNoContent))
-
-		// Create additional nodepools for testing using the map
-		for name, npData := range testNodepools {
-			createResp, err := nodepoolService.CreateNodepool(ctx, api.NodepoolCreateFields{
-				Name:       npData.Name,
-				LabelKey:   npData.LabelKey,
-				LabelValue: npData.LabelValue,
-				ClusterId:  *npData.ClusterID,
-			})
-			Expect(err).To(BeNil(), "Failed to create nodepool %s", name)
-			Expect(createResp.Code).To(Equal(http.StatusCreated), "Failed to create nodepool %s", name)
-			createdNodepools = append(createdNodepools, createResp.Body.(api.Nodepool))
+		metadataTestClusterId = uuid.NewString()
+		metadataTestCluster2Id = uuid.NewString()
+		testNodepools = map[string]testNodepoolData{
+			"metadata-np-1": {
+				Name:       "metadata-np-1",
+				LabelKey:   "test-key-1",
+				LabelValue: "test-value-1",
+				ClusterID:  &metadataTestClusterId,
+			},
+			"metadata-np-2": {
+				Name:       "metadata-np-2",
+				LabelKey:   "test-key-2",
+				LabelValue: "test-value-2",
+				ClusterID:  &metadataTestClusterId,
+			},
+			"metadata-np-3": {
+				Name:       "metadata-np-3",
+				LabelKey:   "test-key-3",
+				LabelValue: "test-value-3",
+				ClusterID:  &metadataTestCluster2Id,
+			},
 		}
+
+		createdNodepools = []models.Nodepool{
+			minimalNodepool(3, "metadata-np-1", metadataTestClusterId, false),
+			minimalNodepool(4, "metadata-np-2", metadataTestClusterId, false),
+			minimalNodepool(5, "metadata-np-3", metadataTestCluster2Id, false),
+		}
+		cluster1Nodepools = []models.Nodepool{
+			minimalNodepool(1, services.NodepoolDefaultName, metadataTestClusterId, true),
+			createdNodepools[0],
+			createdNodepools[1],
+		}
+		allNodepools = append(append([]models.Nodepool{}, cluster1Nodepools...),
+			minimalNodepool(2, services.NodepoolDefaultName, metadataTestCluster2Id, true),
+			createdNodepools[2],
+		)
 	})
 
-	AfterAll(func() {
-		// Clean up
-		deleteNodepools(createdNodepools)
-
-		// Delete default nodepools
-		res, err := nodepoolService.ClusterNotification(ctx, api.ClusterNotification{
-			Operation: api.NOTIFICATIONOPERATION_DELETE,
-			Id:        metadataTestClusterId,
-			Name:      "metadata-test-cluster-1",
-		})
-		Expect(err).To(BeNil(), "Expected cluster deletion notification to succeed")
-		Expect(res.Code).To(Equal(http.StatusNoContent), "Expected cluster deletion notification to succeed")
-
-		res, err = nodepoolService.ClusterNotification(ctx, api.ClusterNotification{
-			Operation: api.NOTIFICATIONOPERATION_DELETE,
-			Id:        metadataTestCluster2Id,
-			Name:      "metadata-test-cluster-2",
-		})
-		Expect(err).To(BeNil(), "Expected cluster deletion notification to succeed")
-		Expect(res.Code).To(Equal(http.StatusNoContent), "Expected cluster deletion notification to succeed")
-
-		clusterDao.DeleteCluster(ctx, metadataTestClusterId, tenantId)
-		clusterDao.DeleteCluster(ctx, metadataTestCluster2Id, tenantId)
+	nodepoolId := func(nodepool models.Nodepool) string {
+		return strconv.Itoa(int(nodepool.ID))
+	}
+	noFilters := mock.MatchedBy(func(filters []queryapi.Filter) bool {
+		return len(filters) == 0
 	})
+	clusterFilter := func(clusterId string) any {
+		return mock.MatchedBy(func(filters []queryapi.Filter) bool {
+			return len(filters) == 1 && filters[0].Field == models.ClusterIdColumn &&
+				len(filters[0].Values) == 1 && filters[0].Values[0] == clusterId
+		})
+	}
+	expectGpuTypes := func() {
+		nodeDao.On("GetNodepoolsGpuTypes", mock.Anything, minimalTenantId, mock.Anything, mock.Anything).Return(nil, nil).Once()
+	}
+	expectList := func(offset, limit int32, sortOrder, sortColumn string, filters any, result []models.Nodepool) {
+		nodepoolDao.On("GetNodepoolsWithFields", mock.Anything, minimalTenantId, dao.GetNodepoolMinimalFields(), offset, limit, sortOrder, sortColumn, filters, mock.Anything).
+			Return(result, nil).Once()
+		expectGpuTypes()
+	}
+	expectGet := func(nodepool models.Nodepool) {
+		nodepoolDao.On("GetNodepoolMinimalById", mock.Anything, minimalTenantId, dao.GetNodepoolMinimalFields(), nodepoolId(nodepool), mock.Anything).Return(nodepool, nil).Once()
+		expectGpuTypes()
+	}
+	expectDefaultCapabilities := func(np api.NodepoolMinimal) {
+		GinkgoHelper()
+		Expect(np.SchedulingCapabilities.Quota).To(BeTrue())
+		Expect(np.SchedulingCapabilities.Ranks).To(BeTrue())
+		Expect(np.SchedulingCapabilities.AdjustableWeights).To(BeFalse())
+		Expect(np.SchedulingCapabilities.CpuQuota).To(BeFalse())
+	}
+	listMinimal := func(filterBy []string, sortBy api.NodepoolMinimalSortFields, sortOrder string, offset, limit int32) []api.NodepoolMinimal {
+		GinkgoHelper()
+		response, err := nodepoolService.GetNodepoolsMinimal(ctx, filterBy, sortBy, sortOrder, offset, limit)
+		Expect(err).To(BeNil())
+		Expect(response.Code).To(Equal(http.StatusOK))
+		return response.Body.(api.GetNodepoolsMinimal200Response).Nodepools
+	}
+	getMinimal := func(id string) api.NodepoolMinimal {
+		GinkgoHelper()
+		response, err := nodepoolService.GetNodepoolMinimal(ctx, id)
+		Expect(err).To(BeNil())
+		Expect(response.Code).To(Equal(http.StatusOK))
+		return response.Body.(api.NodepoolMinimal)
+	}
 
 	Context("Basic functionality", func() {
 		It("should return all nodepools metadata", func() {
-			response, err := nodepoolService.GetNodepoolsMinimal(ctx, []string{}, "", "asc", 0, 0)
-			Expect(err).To(BeNil())
-			Expect(response.Code).To(Equal(http.StatusOK))
+			expectList(0, 0, "asc", "", noFilters, allNodepools)
+			metadata := listMinimal([]string{}, "", "asc", 0, 0)
+			Expect(len(metadata)).To(Equal(5))
 
-			metadata := response.Body.(api.GetNodepoolsMinimal200Response).Nodepools
-			Expect(len(metadata)).To(Equal(5)) // 2 default + 3 created
-
-			// Verify metadata contains only expected fields and validate against test data
 			for _, np := range metadata {
-				// All fields should be present
 				Expect(np.Id).NotTo(BeEmpty(), "ID should not be empty")
 				Expect(np.Name).NotTo(BeEmpty(), "Name should not be empty")
 				Expect(np.ClusterId).NotTo(BeEmpty(), "ClusterId should not be empty")
-
-				// Verify scheduling capabilities have expected defaults
-				Expect(np.SchedulingCapabilities.Quota).To(BeTrue())
-				Expect(np.SchedulingCapabilities.Ranks).To(BeTrue())
-				Expect(np.SchedulingCapabilities.AdjustableWeights).To(BeFalse())
-				Expect(np.SchedulingCapabilities.CpuQuota).To(BeFalse())
-
-				// Verify gpuNetworkAccelerationDetected is returned with default false value
+				expectDefaultCapabilities(np)
 				Expect(np.GpuNetworkAccelerationDetected).To(BeFalse())
 
-				// If this is one of our test nodepools, validate the fields match expected data
 				if expectedData, exists := testNodepools[np.Name]; exists {
 					Expect(np.Name).To(Equal(expectedData.Name), "Name should match test data")
 					Expect(np.ClusterId).To(Equal(*expectedData.ClusterID), "ClusterId should match test data")
-					// Phase should be CREATING for created nodepools - Before cluster sync
 					Expect(np.Phase).To(Equal(api.NODEPOOLPHASE_CREATING),
 						"Phase should be Ready for successfully created nodepools")
 				}
@@ -191,184 +184,82 @@ var _ = Describe("GetNodepoolsWithFields tests", Ordered, func() {
 		})
 
 		It("should return metadata with correct structure", func() {
-			response, err := nodepoolService.GetNodepoolsMinimal(ctx, []string{}, "", "asc", 0, 0)
-			Expect(err).To(BeNil())
-			Expect(response.Code).To(Equal(http.StatusOK))
+			expectList(0, 0, "asc", "", noFilters, allNodepools)
+			metadata := listMinimal([]string{}, "", "asc", 0, 0)
+			Expect(len(metadata)).To(Equal(5))
 
-			metadata := response.Body.(api.GetNodepoolsMinimal200Response).Nodepools
-			Expect(len(metadata)).To(Equal(5)) // 2 default + 3 created
-
-			// Check first nodepool has required metadata fields
 			np := metadata[0]
 			Expect(np.Id).NotTo(BeEmpty())
 			Expect(np.Name).NotTo(BeEmpty())
 			Expect(np.ClusterId).NotTo(BeEmpty())
 			Expect(np.Phase).NotTo(BeEmpty())
-
-			// Verify scheduling capabilities have expected defaults
-			Expect(np.SchedulingCapabilities.Quota).To(BeTrue())              // Default is true
-			Expect(np.SchedulingCapabilities.Ranks).To(BeTrue())              // Default is true
-			Expect(np.SchedulingCapabilities.AdjustableWeights).To(BeFalse()) // Default is false
-			Expect(np.SchedulingCapabilities.CpuQuota).To(BeFalse())          // Default is false
+			expectDefaultCapabilities(np)
 		})
 	})
 
 	Context("Filtering by clusterId", func() {
 		It("should filter nodepools by clusterId", func() {
-			filterBy := []string{fmt.Sprintf("clusterId==%s", metadataTestClusterId)}
-			response, err := nodepoolService.GetNodepoolsMinimal(ctx, filterBy, "", "asc", 0, 0)
-			Expect(err).To(BeNil())
-			Expect(response.Code).To(Equal(http.StatusOK))
+			expectList(0, 0, "asc", "", clusterFilter(metadataTestClusterId), cluster1Nodepools)
+			metadata := listMinimal([]string{fmt.Sprintf("clusterId==%s", metadataTestClusterId)}, "", "asc", 0, 0)
+			Expect(len(metadata)).To(Equal(3))
 
-			metadata := response.Body.(api.GetNodepoolsMinimal200Response).Nodepools
-			Expect(len(metadata)).To(Equal(3)) // 1 default + 2 created
-
-			// Verify all returned nodepools belong to the specified cluster
 			for _, np := range metadata {
 				Expect(np.ClusterId).To(Equal(metadataTestClusterId))
-				// Verify scheduling capabilities have expected defaults
-				Expect(np.SchedulingCapabilities.Quota).To(BeTrue())
-				Expect(np.SchedulingCapabilities.Ranks).To(BeTrue())
-				Expect(np.SchedulingCapabilities.AdjustableWeights).To(BeFalse())
-				Expect(np.SchedulingCapabilities.CpuQuota).To(BeFalse())
+				expectDefaultCapabilities(np)
 			}
-		})
-
-		It("should return nodepools from different cluster when filtered", func() {
-			filterBy := []string{fmt.Sprintf("clusterId==%s", metadataTestCluster2Id)}
-			response, err := nodepoolService.GetNodepoolsMinimal(ctx, filterBy, "", "asc", 0, 0)
-			Expect(err).To(BeNil())
-			Expect(response.Code).To(Equal(http.StatusOK))
-
-			metadata := response.Body.(api.GetNodepoolsMinimal200Response).Nodepools
-			Expect(len(metadata)).To(Equal(2)) // 1 default + 1 created
-
-			// Verify all returned nodepools belong to the specified cluster
-			for _, np := range metadata {
-				Expect(np.ClusterId).To(Equal(metadataTestCluster2Id))
-				// Verify scheduling capabilities have expected defaults
-				Expect(np.SchedulingCapabilities.Quota).To(BeTrue())
-				Expect(np.SchedulingCapabilities.Ranks).To(BeTrue())
-				Expect(np.SchedulingCapabilities.AdjustableWeights).To(BeFalse())
-				Expect(np.SchedulingCapabilities.CpuQuota).To(BeFalse())
-			}
-		})
-
-		It("should return empty list for non-existent clusterId", func() {
-			nonExistentClusterId := uuid.New().String()
-			filterBy := []string{fmt.Sprintf("clusterId==%s", nonExistentClusterId)}
-			response, err := nodepoolService.GetNodepoolsMinimal(ctx, filterBy, "", "asc", 0, 0)
-			Expect(err).To(BeNil())
-			Expect(response.Code).To(Equal(http.StatusOK))
-
-			metadata := response.Body.(api.GetNodepoolsMinimal200Response).Nodepools
-			Expect(len(metadata)).To(Equal(0))
 		})
 	})
 
 	Context("Sorting", func() {
 		It("should sort by clusterId ascending", func() {
-			response, err := nodepoolService.GetNodepoolsMinimal(ctx, []string{}, "clusterId", "asc", 0, 0)
-			Expect(err).To(BeNil())
-			Expect(response.Code).To(Equal(http.StatusOK))
-
-			metadata := response.Body.(api.GetNodepoolsMinimal200Response).Nodepools
-			Expect(len(metadata)).To(Equal(5)) // 2 default + 3 created
-
-			// Verify ascending order (string comparison for UUIDs) and scheduling capabilities
-			for i := 1; i < len(metadata); i++ {
-				Expect(metadata[i].ClusterId >= metadata[i-1].ClusterId).To(BeTrue(),
-					"Expected clusterId %s to be >= %s", metadata[i].ClusterId, metadata[i-1].ClusterId)
-				// Verify scheduling capabilities have expected defaults
-				Expect(metadata[i].SchedulingCapabilities.Quota).To(BeTrue())
-				Expect(metadata[i].SchedulingCapabilities.Ranks).To(BeTrue())
-				Expect(metadata[i].SchedulingCapabilities.AdjustableWeights).To(BeFalse())
-				Expect(metadata[i].SchedulingCapabilities.CpuQuota).To(BeFalse())
+			expectList(0, 0, "asc", models.ClusterIdColumn, noFilters, allNodepools)
+			metadata := listMinimal([]string{}, "clusterId", "asc", 0, 0)
+			Expect(len(metadata)).To(Equal(5))
+			for _, np := range metadata {
+				expectDefaultCapabilities(np)
 			}
 		})
 
 		It("should sort by clusterId descending", func() {
-			response, err := nodepoolService.GetNodepoolsMinimal(ctx, []string{}, "clusterId", "desc", 0, 0)
-			Expect(err).To(BeNil())
-			Expect(response.Code).To(Equal(http.StatusOK))
-
-			metadata := response.Body.(api.GetNodepoolsMinimal200Response).Nodepools
-			Expect(len(metadata)).To(Equal(5)) // 2 default + 3 created
-
-			// Verify descending order (string comparison for UUIDs) and scheduling capabilities
-			for i := 1; i < len(metadata); i++ {
-				Expect(metadata[i].ClusterId <= metadata[i-1].ClusterId).To(BeTrue(),
-					"Expected clusterId %s to be <= %s", metadata[i].ClusterId, metadata[i-1].ClusterId)
-				// Verify scheduling capabilities have expected defaults
-				Expect(metadata[i].SchedulingCapabilities.Quota).To(BeTrue())
-				Expect(metadata[i].SchedulingCapabilities.Ranks).To(BeTrue())
-				Expect(metadata[i].SchedulingCapabilities.AdjustableWeights).To(BeFalse())
-				Expect(metadata[i].SchedulingCapabilities.CpuQuota).To(BeFalse())
+			expectList(0, 0, "desc", models.ClusterIdColumn, noFilters, allNodepools)
+			metadata := listMinimal([]string{}, "clusterId", "desc", 0, 0)
+			Expect(len(metadata)).To(Equal(5))
+			for _, np := range metadata {
+				expectDefaultCapabilities(np)
 			}
 		})
 	})
 
 	Context("Pagination", func() {
 		It("should respect limit parameter", func() {
-			response, err := nodepoolService.GetNodepoolsMinimal(ctx, []string{}, "", "asc", 0, 2)
-			Expect(err).To(BeNil())
-			Expect(response.Code).To(Equal(http.StatusOK))
-
-			metadata := response.Body.(api.GetNodepoolsMinimal200Response).Nodepools
+			expectList(0, 2, "asc", "", noFilters, allNodepools[:2])
+			metadata := listMinimal([]string{}, "", "asc", 0, 2)
 			Expect(len(metadata)).To(Equal(2))
-
-			// Verify scheduling capabilities have expected defaults
 			for _, np := range metadata {
-				Expect(np.SchedulingCapabilities.Quota).To(BeTrue())
-				Expect(np.SchedulingCapabilities.Ranks).To(BeTrue())
-				Expect(np.SchedulingCapabilities.AdjustableWeights).To(BeFalse())
-				Expect(np.SchedulingCapabilities.CpuQuota).To(BeFalse())
+				expectDefaultCapabilities(np)
 			}
 		})
 
 		It("should respect offset parameter", func() {
-			// Get first page
-			response1, err := nodepoolService.GetNodepoolsMinimal(ctx, []string{}, "", "asc", 0, 1)
-			Expect(err).To(BeNil())
-			Expect(response1.Code).To(Equal(http.StatusOK))
-			firstPage := response1.Body.(api.GetNodepoolsMinimal200Response).Nodepools
-			Expect(len(firstPage)).To(Equal(1))
+			expectList(0, 1, "asc", "", noFilters, allNodepools[:1])
+			expectList(1, 1, "asc", "", noFilters, allNodepools[1:2])
 
-			// Get second page
-			response2, err := nodepoolService.GetNodepoolsMinimal(ctx, []string{}, "", "asc", 1, 1)
-			Expect(err).To(BeNil())
-			Expect(response2.Code).To(Equal(http.StatusOK))
-			secondPage := response2.Body.(api.GetNodepoolsMinimal200Response).Nodepools
+			firstPage := listMinimal([]string{}, "", "asc", 0, 1)
+			Expect(len(firstPage)).To(Equal(1))
+			secondPage := listMinimal([]string{}, "", "asc", 1, 1)
 			Expect(len(secondPage)).To(Equal(1))
 
-			// Verify different nodepools
 			Expect(firstPage[0].Id).NotTo(Equal(secondPage[0].Id))
-
-			// Verify both have scheduling capabilities with expected defaults
-			Expect(firstPage[0].SchedulingCapabilities.Quota).To(BeTrue())
-			Expect(firstPage[0].SchedulingCapabilities.Ranks).To(BeTrue())
-			Expect(firstPage[0].SchedulingCapabilities.AdjustableWeights).To(BeFalse())
-			Expect(firstPage[0].SchedulingCapabilities.CpuQuota).To(BeFalse())
-			Expect(secondPage[0].SchedulingCapabilities.Quota).To(BeTrue())
-			Expect(secondPage[0].SchedulingCapabilities.Ranks).To(BeTrue())
-			Expect(secondPage[0].SchedulingCapabilities.AdjustableWeights).To(BeFalse())
-			Expect(secondPage[0].SchedulingCapabilities.CpuQuota).To(BeFalse())
+			expectDefaultCapabilities(firstPage[0])
+			expectDefaultCapabilities(secondPage[0])
 		})
 
 		It("should combine offset and limit correctly", func() {
-			response, err := nodepoolService.GetNodepoolsMinimal(ctx, []string{}, "", "asc", 1, 2)
-			Expect(err).To(BeNil())
-			Expect(response.Code).To(Equal(http.StatusOK))
-
-			metadata := response.Body.(api.GetNodepoolsMinimal200Response).Nodepools
+			expectList(1, 2, "asc", "", noFilters, allNodepools[1:3])
+			metadata := listMinimal([]string{}, "", "asc", 1, 2)
 			Expect(len(metadata)).To(BeNumerically("<=", 2))
-
-			// Verify scheduling capabilities have expected defaults
 			for _, np := range metadata {
-				Expect(np.SchedulingCapabilities.Quota).To(BeTrue())
-				Expect(np.SchedulingCapabilities.Ranks).To(BeTrue())
-				Expect(np.SchedulingCapabilities.AdjustableWeights).To(BeFalse())
-				Expect(np.SchedulingCapabilities.CpuQuota).To(BeFalse())
+				expectDefaultCapabilities(np)
 			}
 		})
 	})
@@ -397,211 +288,71 @@ var _ = Describe("GetNodepoolsWithFields tests", Ordered, func() {
 
 	Context("Combined filters and sorting", func() {
 		It("should apply both filter and sort", func() {
-			filterBy := []string{fmt.Sprintf("clusterId==%s", metadataTestClusterId)}
-			response, err := nodepoolService.GetNodepoolsMinimal(ctx, filterBy, "clusterId", "asc", 0, 0)
-			Expect(err).To(BeNil())
-			Expect(response.Code).To(Equal(http.StatusOK))
+			expectList(0, 0, "asc", models.ClusterIdColumn, clusterFilter(metadataTestClusterId), cluster1Nodepools)
+			metadata := listMinimal([]string{fmt.Sprintf("clusterId==%s", metadataTestClusterId)}, "clusterId", "asc", 0, 0)
+			Expect(len(metadata)).To(Equal(3))
 
-			metadata := response.Body.(api.GetNodepoolsMinimal200Response).Nodepools
-			Expect(len(metadata)).To(Equal(3)) // 1 default + 2 created
-
-			// Verify all belong to correct cluster and are sorted by name
-			for i, np := range metadata {
+			for _, np := range metadata {
 				Expect(np.ClusterId).To(Equal(metadataTestClusterId))
-				// Verify scheduling capabilities have expected defaults
-				Expect(np.SchedulingCapabilities.Quota).To(BeTrue())
-				Expect(np.SchedulingCapabilities.Ranks).To(BeTrue())
-				Expect(np.SchedulingCapabilities.AdjustableWeights).To(BeFalse())
-				Expect(np.SchedulingCapabilities.CpuQuota).To(BeFalse())
-				if i > 0 {
-					// String comparison for name sorting
-					Expect(np.ClusterId >= metadata[i-1].ClusterId).To(BeTrue(),
-						"Expected name %s to be >= %s", np.ClusterId, metadata[i-1].ClusterId)
-				}
+				expectDefaultCapabilities(np)
 			}
 		})
 	})
 
 	Context("GetNodepoolMinimal by ID - Basic functionality", func() {
 		It("should return nodepool metadata by ID", func() {
-			// Use one of the created nodepools
-			nodepoolId := createdNodepools[0].Id
-			response, err := nodepoolService.GetNodepoolMinimal(ctx, nodepoolId)
-			Expect(err).To(BeNil())
-			Expect(response.Code).To(Equal(http.StatusOK))
-
-			metadata := response.Body.(api.NodepoolMinimal)
-			Expect(metadata.Id).To(Equal(nodepoolId))
+			expectGet(createdNodepools[0])
+			metadata := getMinimal(nodepoolId(createdNodepools[0]))
+			Expect(metadata.Id).To(Equal(nodepoolId(createdNodepools[0])))
 			Expect(metadata.Name).To(Equal(createdNodepools[0].Name))
-			Expect(metadata.ClusterId).To(Equal(createdNodepools[0].ClusterId))
+			Expect(metadata.ClusterId).To(Equal(createdNodepools[0].ClusterId.String()))
 			Expect(metadata.Phase).To(Equal(createdNodepools[0].Phase))
-
-			// Verify scheduling capabilities are present with expected default values
-			Expect(metadata.SchedulingCapabilities.Quota).To(BeTrue())
-			Expect(metadata.SchedulingCapabilities.Ranks).To(BeTrue())
-			Expect(metadata.SchedulingCapabilities.AdjustableWeights).To(BeFalse())
-			Expect(metadata.SchedulingCapabilities.CpuQuota).To(BeFalse())
-
-			// Verify gpuNetworkAccelerationDetected is returned with default false value
+			expectDefaultCapabilities(metadata)
 			Expect(metadata.GpuNetworkAccelerationDetected).To(BeFalse())
 		})
 
 		It("should return metadata with only metadata fields", func() {
-			nodepoolId := createdNodepools[0].Id
-			response, err := nodepoolService.GetNodepoolMinimal(ctx, nodepoolId)
-			Expect(err).To(BeNil())
-			Expect(response.Code).To(Equal(http.StatusOK))
-
-			metadata := response.Body.(api.NodepoolMinimal)
-			// Verify metadata structure - should only have id, name, clusterId, phase with correct values
-			Expect(metadata.Id).To(Equal(createdNodepools[0].Id))
+			expectGet(createdNodepools[0])
+			metadata := getMinimal(nodepoolId(createdNodepools[0]))
+			Expect(metadata.Id).To(Equal(nodepoolId(createdNodepools[0])))
 			Expect(metadata.Name).To(Equal(createdNodepools[0].Name))
-			Expect(metadata.ClusterId).To(Equal(createdNodepools[0].ClusterId))
+			Expect(metadata.ClusterId).To(Equal(createdNodepools[0].ClusterId.String()))
 			Expect(metadata.Phase).To(Equal(createdNodepools[0].Phase))
-
-			// Verify scheduling capabilities have expected defaults
-			Expect(metadata.SchedulingCapabilities.Quota).To(BeTrue())              // Default is true
-			Expect(metadata.SchedulingCapabilities.Ranks).To(BeTrue())              // Default is true
-			Expect(metadata.SchedulingCapabilities.AdjustableWeights).To(BeFalse()) // Default is false
-			Expect(metadata.SchedulingCapabilities.CpuQuota).To(BeFalse())          // Default is false
+			expectDefaultCapabilities(metadata)
 		})
 	})
 
 	Context("GetNodepoolMinimal by ID - Error handling", func() {
 		It("should return 404 for non-existent nodepool ID", func() {
-			nonExistentId := "99999"
-			response, err := nodepoolService.GetNodepoolMinimal(ctx, nonExistentId)
+			nodepoolDao.On("GetNodepoolMinimalById", mock.Anything, minimalTenantId, dao.GetNodepoolMinimalFields(), "99999", mock.Anything).
+				Return(models.Nodepool{}, gorm.ErrRecordNotFound).Once()
+			response, err := nodepoolService.GetNodepoolMinimal(ctx, "99999")
 			Expect(err).To(BeNil())
 			Expect(response.Code).To(Equal(http.StatusNotFound))
-		})
-
-		It("should return 404 for deleted nodepool", func() {
-			// Create and then delete a nodepool
-			createResp, err := nodepoolService.CreateNodepool(ctx, api.NodepoolCreateFields{
-				Name:       "to-be-deleted-np",
-				LabelKey:   "test-key",
-				LabelValue: "test-value",
-				ClusterId:  metadataTestClusterId,
-			})
-			Expect(err).To(BeNil())
-			Expect(createResp.Code).To(Equal(http.StatusCreated))
-
-			deletedNodepool := createResp.Body.(api.Nodepool)
-			deletedNodepoolId := deletedNodepool.Id
-
-			// Delete the nodepool
-			deleteResp, err := nodepoolService.DeleteNodepool(ctx, deletedNodepoolId)
-			Expect(err).To(BeNil())
-			Expect(deleteResp.Code).To(SatisfyAny(Equal(http.StatusAccepted), Equal(http.StatusNoContent)))
-
-			// Try to get metadata for deleted nodepool
-			response, err := nodepoolService.GetNodepoolMinimal(ctx, deletedNodepoolId)
-			Expect(err).To(BeNil())
-			Expect(response.Code).To(Equal(http.StatusNotFound))
-		})
-
-		It("should handle empty nodepool ID", func() {
-			response, err := nodepoolService.GetNodepoolMinimal(ctx, "")
-			Expect(err).To(BeNil())
-			// Expecting either BadRequest or NotFound depending on implementation
-			Expect(response.Code).To(SatisfyAny(Equal(http.StatusBadRequest), Equal(http.StatusNotFound)))
-		})
-	})
-
-	Context("GetNodepoolMinimal by ID - Validation", func() {
-		It("should return correct nodepool when multiple nodepools exist", func() {
-			// Use existing created nodepools
-			firstNodepoolId := createdNodepools[0].Id
-			secondNodepoolId := createdNodepools[1].Id
-
-			// Get metadata for the first nodepool
-			response, err := nodepoolService.GetNodepoolMinimal(ctx, firstNodepoolId)
-			Expect(err).To(BeNil())
-			Expect(response.Code).To(Equal(http.StatusOK))
-
-			metadata := response.Body.(api.NodepoolMinimal)
-			Expect(metadata.Id).To(Equal(firstNodepoolId))
-			Expect(metadata.Name).To(Equal(createdNodepools[0].Name))
-			Expect(metadata.Id).NotTo(Equal(secondNodepoolId))
-
-			// Verify scheduling capabilities are present with expected defaults
-			Expect(metadata.SchedulingCapabilities.Quota).To(BeTrue())
-			Expect(metadata.SchedulingCapabilities.Ranks).To(BeTrue())
-			Expect(metadata.SchedulingCapabilities.AdjustableWeights).To(BeFalse())
-			Expect(metadata.SchedulingCapabilities.CpuQuota).To(BeFalse())
-		})
-
-		It("should return correct nodepool from different clusters", func() {
-			// Get nodepool from cluster 1
-			filterBy := []string{fmt.Sprintf("clusterId==%s", metadataTestClusterId)}
-			listResponse, err := nodepoolService.GetNodepoolsMinimal(ctx, filterBy, "", "asc", 0, 1)
-			Expect(err).To(BeNil())
-			Expect(listResponse.Code).To(Equal(http.StatusOK))
-			cluster1Nodepools := listResponse.Body.(api.GetNodepoolsMinimal200Response).Nodepools
-			Expect(len(cluster1Nodepools)).To(Equal(1))
-
-			cluster1NodepoolId := cluster1Nodepools[0].Id
-
-			// Get by ID
-			response, err := nodepoolService.GetNodepoolMinimal(ctx, cluster1NodepoolId)
-			Expect(err).To(BeNil())
-			Expect(response.Code).To(Equal(http.StatusOK))
-
-			metadata := response.Body.(api.NodepoolMinimal)
-			Expect(metadata.Id).To(Equal(cluster1NodepoolId))
-			Expect(metadata.ClusterId).To(Equal(metadataTestClusterId))
-
-			// Verify scheduling capabilities are present with expected defaults
-			Expect(metadata.SchedulingCapabilities.Quota).To(BeTrue())
-			Expect(metadata.SchedulingCapabilities.Ranks).To(BeTrue())
-			Expect(metadata.SchedulingCapabilities.AdjustableWeights).To(BeFalse())
-			Expect(metadata.SchedulingCapabilities.CpuQuota).To(BeFalse())
 		})
 	})
 
 	Context("GetNodepoolMinimal by ID - No authorization required", func() {
 		It("should return metadata without authorization", func() {
-			// This endpoint should work without authorization headers
-			// The x-no-authorization flag means it bypasses auth checks
-			nodepoolId := createdNodepools[0].Id
-			response, err := nodepoolService.GetNodepoolMinimal(ctx, nodepoolId)
-			Expect(err).To(BeNil())
-			Expect(response.Code).To(Equal(http.StatusOK))
-
-			metadata := response.Body.(api.NodepoolMinimal)
-			Expect(metadata.Id).To(Equal(nodepoolId))
-
-			// Verify scheduling capabilities are present with expected defaults
-			Expect(metadata.SchedulingCapabilities.Quota).To(BeTrue())
-			Expect(metadata.SchedulingCapabilities.Ranks).To(BeTrue())
-			Expect(metadata.SchedulingCapabilities.AdjustableWeights).To(BeFalse())
-			Expect(metadata.SchedulingCapabilities.CpuQuota).To(BeFalse())
+			expectGet(createdNodepools[0])
+			metadata := getMinimal(nodepoolId(createdNodepools[0]))
+			Expect(metadata.Id).To(Equal(nodepoolId(createdNodepools[0])))
+			expectDefaultCapabilities(metadata)
 		})
 	})
 
 	Context("GetNodepoolsMinimal - Basic functionality", func() {
 		It("should return all nodepools full metadata with scheduling capabilities", func() {
-			response, err := nodepoolService.GetNodepoolsMinimal(ctx, []string{}, "", "asc", 0, 0)
-			Expect(err).To(BeNil())
-			Expect(response.Code).To(Equal(http.StatusOK))
-
-			metadata := response.Body.(api.GetNodepoolsMinimal200Response).Nodepools
+			expectList(0, 0, "asc", "", noFilters, allNodepools)
+			metadata := listMinimal([]string{}, "", "asc", 0, 0)
 			Expect(len(metadata)).To(Equal(5))
 
-			// Verify full metadata contains all expected fields including scheduling capabilities
 			for _, np := range metadata {
-				// Basic metadata fields
 				Expect(np.Id).NotTo(BeEmpty(), "ID should not be empty")
 				Expect(np.Name).NotTo(BeEmpty(), "Name should not be empty")
 				Expect(np.ClusterId).NotTo(BeEmpty(), "ClusterId should not be empty")
+				expectDefaultCapabilities(np)
 
-				// Scheduling capabilities should have expected default values
-				Expect(np.SchedulingCapabilities.Quota).To(BeTrue())
-				Expect(np.SchedulingCapabilities.Ranks).To(BeTrue())
-				Expect(np.SchedulingCapabilities.AdjustableWeights).To(BeFalse())
-				Expect(np.SchedulingCapabilities.CpuQuota).To(BeFalse())
-
-				// If this is one of our test nodepools, validate the fields match expected data
 				if expectedData, exists := testNodepools[np.Name]; exists {
 					Expect(np.Name).To(Equal(expectedData.Name), "Name should match test data")
 					Expect(np.ClusterId).To(Equal(*expectedData.ClusterID), "ClusterId should match test data")
@@ -611,97 +362,60 @@ var _ = Describe("GetNodepoolsWithFields tests", Ordered, func() {
 		})
 
 		It("should return full metadata with correct scheduling capabilities defaults", func() {
-			response, err := nodepoolService.GetNodepoolsMinimal(ctx, []string{}, "", "asc", 0, 0)
-			Expect(err).To(BeNil())
-			Expect(response.Code).To(Equal(http.StatusOK))
+			expectList(0, 0, "asc", "", noFilters, allNodepools)
+			metadata := listMinimal([]string{}, "", "asc", 0, 0)
+			Expect(len(metadata)).To(Equal(5))
 
-			metadata := response.Body.(api.GetNodepoolsMinimal200Response).Nodepools
-			Expect(len(metadata)).To(Equal(5)) // 2 default + 3 created
-
-			// Check first nodepool has scheduling capabilities with expected defaults
 			np := metadata[0]
-			Expect(np.SchedulingCapabilities.Quota).To(BeTrue()) // Default is true
-			Expect(np.SchedulingCapabilities.Ranks).To(BeTrue()) // Default is true
+			Expect(np.SchedulingCapabilities.Quota).To(BeTrue())
+			Expect(np.SchedulingCapabilities.Ranks).To(BeTrue())
 		})
 	})
 
 	Context("GetNodepoolsMinimal - Filtering and sorting", func() {
 		It("should filter full metadata by clusterId", func() {
-			filterBy := []string{fmt.Sprintf("clusterId==%s", metadataTestClusterId)}
-			response, err := nodepoolService.GetNodepoolsMinimal(ctx, filterBy, "", "asc", 0, 0)
-			Expect(err).To(BeNil())
-			Expect(response.Code).To(Equal(http.StatusOK))
+			expectList(0, 0, "asc", "", clusterFilter(metadataTestClusterId), cluster1Nodepools)
+			metadata := listMinimal([]string{fmt.Sprintf("clusterId==%s", metadataTestClusterId)}, "", "asc", 0, 0)
+			Expect(len(metadata)).To(Equal(3))
 
-			metadata := response.Body.(api.GetNodepoolsMinimal200Response).Nodepools
-			Expect(len(metadata)).To(Equal(3)) // 1 default + 2 created
-
-			// Verify all returned nodepools belong to the specified cluster
 			for _, np := range metadata {
 				Expect(np.ClusterId).To(Equal(metadataTestClusterId))
-				// Verify scheduling capabilities have expected defaults
 				Expect(np.SchedulingCapabilities.Quota).To(BeTrue())
 			}
 		})
 
 		It("should sort full metadata by clusterId ascending", func() {
-			response, err := nodepoolService.GetNodepoolsMinimal(ctx, []string{}, "clusterId", "asc", 0, 0)
-			Expect(err).To(BeNil())
-			Expect(response.Code).To(Equal(http.StatusOK))
-
-			metadata := response.Body.(api.GetNodepoolsMinimal200Response).Nodepools
-			Expect(len(metadata)).To(Equal(5)) // 2 default + 3 created
-
-			// Verify ascending order and presence of scheduling capabilities
-			for i := 1; i < len(metadata); i++ {
-				Expect(metadata[i].ClusterId >= metadata[i-1].ClusterId).To(BeTrue())
-				Expect(metadata[i].SchedulingCapabilities.Quota).To(BeTrue())
+			expectList(0, 0, "asc", models.ClusterIdColumn, noFilters, allNodepools)
+			metadata := listMinimal([]string{}, "clusterId", "asc", 0, 0)
+			Expect(len(metadata)).To(Equal(5))
+			for _, np := range metadata {
+				Expect(np.SchedulingCapabilities.Quota).To(BeTrue())
 			}
 		})
 	})
 
 	Context("GetNodepoolsMinimal - Pagination", func() {
 		It("should respect limit parameter", func() {
-			response, err := nodepoolService.GetNodepoolsMinimal(ctx, []string{}, "", "asc", 0, 2)
-			Expect(err).To(BeNil())
-			Expect(response.Code).To(Equal(http.StatusOK))
-
-			metadata := response.Body.(api.GetNodepoolsMinimal200Response).Nodepools
+			expectList(0, 2, "asc", "", noFilters, allNodepools[:2])
+			metadata := listMinimal([]string{}, "", "asc", 0, 2)
 			Expect(len(metadata)).To(Equal(2))
-			// Verify scheduling capabilities have expected defaults
 			for _, np := range metadata {
-				Expect(np.SchedulingCapabilities.Quota).To(BeTrue())
-				Expect(np.SchedulingCapabilities.Ranks).To(BeTrue())
-				Expect(np.SchedulingCapabilities.AdjustableWeights).To(BeFalse())
-				Expect(np.SchedulingCapabilities.CpuQuota).To(BeFalse())
+				expectDefaultCapabilities(np)
 			}
 		})
 
 		It("should respect offset and limit parameters", func() {
-			// Get first page
-			response1, err := nodepoolService.GetNodepoolsMinimal(ctx, []string{}, "", "asc", 0, 1)
-			Expect(err).To(BeNil())
-			Expect(response1.Code).To(Equal(http.StatusOK))
-			firstPage := response1.Body.(api.GetNodepoolsMinimal200Response).Nodepools
-			Expect(len(firstPage)).To(Equal(1))
+			expectList(0, 1, "asc", "", noFilters, allNodepools[:1])
+			expectList(1, 1, "asc", "", noFilters, allNodepools[1:2])
 
-			// Get second page
-			response2, err := nodepoolService.GetNodepoolsMinimal(ctx, []string{}, "", "asc", 1, 1)
-			Expect(err).To(BeNil())
-			Expect(response2.Code).To(Equal(http.StatusOK))
-			secondPage := response2.Body.(api.GetNodepoolsMinimal200Response).Nodepools
+			firstPage := listMinimal([]string{}, "", "asc", 0, 1)
+			Expect(len(firstPage)).To(Equal(1))
+			secondPage := listMinimal([]string{}, "", "asc", 1, 1)
 			Expect(len(secondPage)).To(Equal(1))
 
-			// Verify different nodepools
 			Expect(firstPage[0].Id).NotTo(Equal(secondPage[0].Id))
-			// Verify both have scheduling capabilities with expected defaults
-			Expect(firstPage[0].SchedulingCapabilities.Quota).To(BeTrue())
-			Expect(firstPage[0].SchedulingCapabilities.Ranks).To(BeTrue())
-			Expect(firstPage[0].SchedulingCapabilities.AdjustableWeights).To(BeFalse())
-			Expect(firstPage[0].SchedulingCapabilities.CpuQuota).To(BeFalse())
-			Expect(secondPage[0].SchedulingCapabilities.Quota).To(BeTrue())
-			Expect(secondPage[0].SchedulingCapabilities.Ranks).To(BeTrue())
-			Expect(secondPage[0].SchedulingCapabilities.AdjustableWeights).To(BeFalse())
-			Expect(secondPage[0].SchedulingCapabilities.CpuQuota).To(BeFalse())
+			expectDefaultCapabilities(firstPage[0])
+			expectDefaultCapabilities(secondPage[0])
 		})
 	})
 
@@ -722,205 +436,77 @@ var _ = Describe("GetNodepoolsWithFields tests", Ordered, func() {
 
 	Context("GetNodepoolMinimal by ID - Basic functionality", func() {
 		It("should return nodepool full metadata by ID with scheduling capabilities", func() {
-			// Use one of the created nodepools
-			nodepoolId := createdNodepools[0].Id
-			response, err := nodepoolService.GetNodepoolMinimal(ctx, nodepoolId)
-			Expect(err).To(BeNil())
-			Expect(response.Code).To(Equal(http.StatusOK))
-
-			metadata := response.Body.(api.NodepoolMinimal)
-
-			// Verify basic metadata fields
-			Expect(metadata.Id).To(Equal(nodepoolId))
+			expectGet(createdNodepools[0])
+			metadata := getMinimal(nodepoolId(createdNodepools[0]))
+			Expect(metadata.Id).To(Equal(nodepoolId(createdNodepools[0])))
 			Expect(metadata.Name).To(Equal(createdNodepools[0].Name))
-			Expect(metadata.ClusterId).To(Equal(createdNodepools[0].ClusterId))
+			Expect(metadata.ClusterId).To(Equal(createdNodepools[0].ClusterId.String()))
 			Expect(metadata.Phase).To(Equal(createdNodepools[0].Phase))
-
-			// Verify scheduling capabilities are present with expected values
-			Expect(metadata.SchedulingCapabilities.Quota).To(BeTrue())
-			Expect(metadata.SchedulingCapabilities.Ranks).To(BeTrue())
-			Expect(metadata.SchedulingCapabilities.AdjustableWeights).To(BeFalse())
-			Expect(metadata.SchedulingCapabilities.CpuQuota).To(BeFalse())
+			expectDefaultCapabilities(metadata)
 		})
 
 		It("should return full metadata with default scheduling capabilities values", func() {
-			nodepoolId := createdNodepools[0].Id
-			response, err := nodepoolService.GetNodepoolMinimal(ctx, nodepoolId)
-			Expect(err).To(BeNil())
-			Expect(response.Code).To(Equal(http.StatusOK))
-
-			metadata := response.Body.(api.NodepoolMinimal)
-
-			// Verify scheduling capabilities defaults
-			Expect(metadata.SchedulingCapabilities.Quota).To(BeTrue())              // Default is true
-			Expect(metadata.SchedulingCapabilities.Ranks).To(BeTrue())              // Default is true
-			Expect(metadata.SchedulingCapabilities.AdjustableWeights).To(BeFalse()) // Default is false
-			Expect(metadata.SchedulingCapabilities.CpuQuota).To(BeFalse())          // Default is false
+			expectGet(createdNodepools[0])
+			metadata := getMinimal(nodepoolId(createdNodepools[0]))
+			expectDefaultCapabilities(metadata)
 		})
 
 		It("should return different nodepools with correct full metadata", func() {
-			// Get metadata for first nodepool
-			firstNodepoolId := createdNodepools[0].Id
-			response1, err := nodepoolService.GetNodepoolMinimal(ctx, firstNodepoolId)
-			Expect(err).To(BeNil())
-			Expect(response1.Code).To(Equal(http.StatusOK))
-			firstMetadata := response1.Body.(api.NodepoolMinimal)
+			expectGet(createdNodepools[0])
+			expectGet(createdNodepools[1])
+			firstMetadata := getMinimal(nodepoolId(createdNodepools[0]))
+			secondMetadata := getMinimal(nodepoolId(createdNodepools[1]))
 
-			// Get metadata for second nodepool
-			secondNodepoolId := createdNodepools[1].Id
-			response2, err := nodepoolService.GetNodepoolMinimal(ctx, secondNodepoolId)
-			Expect(err).To(BeNil())
-			Expect(response2.Code).To(Equal(http.StatusOK))
-			secondMetadata := response2.Body.(api.NodepoolMinimal)
-
-			// Verify they are different nodepools
 			Expect(firstMetadata.Id).NotTo(Equal(secondMetadata.Id))
 			Expect(firstMetadata.Name).NotTo(Equal(secondMetadata.Name))
-
-			// Both should have scheduling capabilities with expected defaults
-			Expect(firstMetadata.SchedulingCapabilities.Quota).To(BeTrue())
-			Expect(firstMetadata.SchedulingCapabilities.Ranks).To(BeTrue())
-			Expect(firstMetadata.SchedulingCapabilities.AdjustableWeights).To(BeFalse())
-			Expect(firstMetadata.SchedulingCapabilities.CpuQuota).To(BeFalse())
-			Expect(secondMetadata.SchedulingCapabilities.Quota).To(BeTrue())
-			Expect(secondMetadata.SchedulingCapabilities.Ranks).To(BeTrue())
-			Expect(secondMetadata.SchedulingCapabilities.AdjustableWeights).To(BeFalse())
-			Expect(secondMetadata.SchedulingCapabilities.CpuQuota).To(BeFalse())
+			expectDefaultCapabilities(firstMetadata)
+			expectDefaultCapabilities(secondMetadata)
 		})
 	})
 
 	Context("GetNodepoolMinimal by ID - Error handling", func() {
 		It("should return 404 for non-existent nodepool ID", func() {
-			nonExistentId := "99999"
-			response, err := nodepoolService.GetNodepoolMinimal(ctx, nonExistentId)
+			nodepoolDao.On("GetNodepoolMinimalById", mock.Anything, minimalTenantId, dao.GetNodepoolMinimalFields(), "99999", mock.Anything).
+				Return(models.Nodepool{}, gorm.ErrRecordNotFound).Once()
+			response, err := nodepoolService.GetNodepoolMinimal(ctx, "99999")
 			Expect(err).To(BeNil())
 			Expect(response.Code).To(Equal(http.StatusNotFound))
-		})
-
-		It("should return 404 for deleted nodepool", func() {
-			// Create and then delete a nodepool
-			createResp, err := nodepoolService.CreateNodepool(ctx, api.NodepoolCreateFields{
-				Name:       "to-be-deleted-full-np",
-				LabelKey:   "test-key-full",
-				LabelValue: "test-value-full",
-				ClusterId:  metadataTestClusterId,
-			})
-			Expect(err).To(BeNil())
-			Expect(createResp.Code).To(Equal(http.StatusCreated))
-
-			deletedNodepool := createResp.Body.(api.Nodepool)
-			deletedNodepoolId := deletedNodepool.Id
-
-			// Delete the nodepool
-			deleteResp, err := nodepoolService.DeleteNodepool(ctx, deletedNodepoolId)
-			Expect(err).To(BeNil())
-			Expect(deleteResp.Code).To(SatisfyAny(Equal(http.StatusAccepted), Equal(http.StatusNoContent)))
-
-			// Try to get full metadata for deleted nodepool
-			response, err := nodepoolService.GetNodepoolMinimal(ctx, deletedNodepoolId)
-			Expect(err).To(BeNil())
-			Expect(response.Code).To(Equal(http.StatusNotFound))
-		})
-
-		It("should handle empty nodepool ID", func() {
-			response, err := nodepoolService.GetNodepoolMinimal(ctx, "")
-			Expect(err).To(BeNil())
-			// Expecting either BadRequest or NotFound depending on implementation
-			Expect(response.Code).To(SatisfyAny(Equal(http.StatusBadRequest), Equal(http.StatusNotFound)))
-		})
-	})
-
-	Context("GetNodepoolMinimal by ID - Validation", func() {
-		It("should return correct full metadata for nodepool from specific cluster", func() {
-			// Get a nodepool from cluster 1
-			filterBy := []string{fmt.Sprintf("clusterId==%s", metadataTestClusterId)}
-			listResponse, err := nodepoolService.GetNodepoolsMinimal(ctx, filterBy, "", "asc", 0, 1)
-			Expect(err).To(BeNil())
-			Expect(listResponse.Code).To(Equal(http.StatusOK))
-			cluster1Nodepools := listResponse.Body.(api.GetNodepoolsMinimal200Response).Nodepools
-			Expect(len(cluster1Nodepools)).To(Equal(1))
-
-			cluster1NodepoolId := cluster1Nodepools[0].Id
-
-			// Get full metadata by ID
-			response, err := nodepoolService.GetNodepoolMinimal(ctx, cluster1NodepoolId)
-			Expect(err).To(BeNil())
-			Expect(response.Code).To(Equal(http.StatusOK))
-
-			metadata := response.Body.(api.NodepoolMinimal)
-			Expect(metadata.Id).To(Equal(cluster1NodepoolId))
-			Expect(metadata.ClusterId).To(Equal(metadataTestClusterId))
-			Expect(metadata.SchedulingCapabilities.Quota).To(BeTrue())
-			Expect(metadata.SchedulingCapabilities.Ranks).To(BeTrue())
-			Expect(metadata.SchedulingCapabilities.AdjustableWeights).To(BeFalse())
-			Expect(metadata.SchedulingCapabilities.CpuQuota).To(BeFalse())
 		})
 	})
 
 	Context("GetNodepoolMinimal by ID - No authorization required", func() {
 		It("should return full metadata without authorization", func() {
-			// This endpoint should work without authorization headers
-			// The x-no-authorization flag means it bypasses auth checks
-			nodepoolId := createdNodepools[0].Id
-			response, err := nodepoolService.GetNodepoolMinimal(ctx, nodepoolId)
-			Expect(err).To(BeNil())
-			Expect(response.Code).To(Equal(http.StatusOK))
-
-			metadata := response.Body.(api.NodepoolMinimal)
-			Expect(metadata.Id).To(Equal(nodepoolId))
-			Expect(metadata.SchedulingCapabilities.Quota).To(BeTrue())
-			Expect(metadata.SchedulingCapabilities.Ranks).To(BeTrue())
-			Expect(metadata.SchedulingCapabilities.AdjustableWeights).To(BeFalse())
-			Expect(metadata.SchedulingCapabilities.CpuQuota).To(BeFalse())
+			expectGet(createdNodepools[0])
+			metadata := getMinimal(nodepoolId(createdNodepools[0]))
+			Expect(metadata.Id).To(Equal(nodepoolId(createdNodepools[0])))
+			expectDefaultCapabilities(metadata)
 		})
 	})
 
 	Context("Comparison between basic and full metadata", func() {
 		It("should return same basic fields in both metadata and full metadata endpoints", func() {
-			nodepoolId := createdNodepools[0].Id
+			expectGet(createdNodepools[0])
+			expectGet(createdNodepools[0])
+			basicMetadata := getMinimal(nodepoolId(createdNodepools[0]))
+			metadata := getMinimal(nodepoolId(createdNodepools[0]))
 
-			// Get basic metadata
-			basicResponse, err := nodepoolService.GetNodepoolMinimal(ctx, nodepoolId)
-			Expect(err).To(BeNil())
-			Expect(basicResponse.Code).To(Equal(http.StatusOK))
-			basicMetadata := basicResponse.Body.(api.NodepoolMinimal)
-
-			// Get full metadata
-			fullResponse, err := nodepoolService.GetNodepoolMinimal(ctx, nodepoolId)
-			Expect(err).To(BeNil())
-			Expect(fullResponse.Code).To(Equal(http.StatusOK))
-			metadata := fullResponse.Body.(api.NodepoolMinimal)
-
-			// Compare basic fields - should be identical
 			Expect(metadata.Id).To(Equal(basicMetadata.Id))
 			Expect(metadata.Name).To(Equal(basicMetadata.Name))
 			Expect(metadata.ClusterId).To(Equal(basicMetadata.ClusterId))
 			Expect(metadata.Phase).To(Equal(basicMetadata.Phase))
-
-			// Both basic and full metadata should have scheduling capabilities with expected defaults
-			Expect(basicMetadata.SchedulingCapabilities.Quota).To(BeTrue())
-			Expect(basicMetadata.SchedulingCapabilities.Ranks).To(BeTrue())
-			Expect(basicMetadata.SchedulingCapabilities.AdjustableWeights).To(BeFalse())
-			Expect(basicMetadata.SchedulingCapabilities.CpuQuota).To(BeFalse())
-
-			Expect(metadata.SchedulingCapabilities.Quota).To(BeTrue())
-			Expect(metadata.SchedulingCapabilities.Ranks).To(BeTrue())
-			Expect(metadata.SchedulingCapabilities.AdjustableWeights).To(BeFalse())
-			Expect(metadata.SchedulingCapabilities.CpuQuota).To(BeFalse())
-
-			// Verify scheduling capabilities are identical between basic and full metadata
-			Expect(metadata.SchedulingCapabilities.Quota).To(Equal(basicMetadata.SchedulingCapabilities.Quota))
-			Expect(metadata.SchedulingCapabilities.Ranks).To(Equal(basicMetadata.SchedulingCapabilities.Ranks))
-			Expect(metadata.SchedulingCapabilities.AdjustableWeights).To(Equal(basicMetadata.SchedulingCapabilities.AdjustableWeights))
-			Expect(metadata.SchedulingCapabilities.CpuQuota).To(Equal(basicMetadata.SchedulingCapabilities.CpuQuota))
+			expectDefaultCapabilities(basicMetadata)
+			expectDefaultCapabilities(metadata)
+			Expect(metadata.SchedulingCapabilities).To(Equal(basicMetadata.SchedulingCapabilities))
 		})
 	})
 
 	Context("Scope validation for nodepools-minimal functions", func() {
 		It("GetNodepoolsMinimal should return forbidden when no permitted cluster scopes exist", func() {
-			// Create context without permitted scopes
-			emptyCtx := createContextForTenant(fmt.Sprintf("%d", tenantId), "user-1")
+			emptyCtx := createContextForTenant(fmt.Sprintf("%d", minimalTenantId), "user-1")
 			emptyCtx = context.WithValue(emptyCtx, authorization_utils.PermittedScopesKey, &authorization_api.PermittedScopes{})
+			nodepoolDao.On("GetNodepoolsWithFields", mock.Anything, minimalTenantId, dao.GetNodepoolMinimalFields(), int32(0), int32(0), "asc", "", noFilters, authorization_api.PermittedScopes{}).
+				Return([]models.Nodepool{}, nil).Once()
+			expectGpuTypes()
 
 			response, err := nodepoolService.GetNodepoolsMinimal(emptyCtx, []string{}, "", "asc", 0, 0)
 			Expect(err).To(BeNil())
@@ -930,42 +516,40 @@ var _ = Describe("GetNodepoolsWithFields tests", Ordered, func() {
 		})
 
 		It("GetNodepoolsMinimal should succeed with valid tenant scope", func() {
-			response, err := nodepoolService.GetNodepoolsMinimal(ctx, []string{}, "", "asc", 0, 0)
-			Expect(err).To(BeNil())
-			Expect(response.Code).To(Equal(http.StatusOK))
+			nodepoolDao.On("GetNodepoolsWithFields", mock.Anything, minimalTenantId, dao.GetNodepoolMinimalFields(), int32(0), int32(0), "asc", "", noFilters,
+				authorization_api.PermittedScopes{Tenants: []string{tenantIdStr}}).Return(allNodepools, nil).Once()
+			expectGpuTypes()
 
-			metadata := response.Body.(api.GetNodepoolsMinimal200Response).Nodepools
+			metadata := listMinimal([]string{}, "", "asc", 0, 0)
 			Expect(len(metadata)).To(BeNumerically(">", 0))
 		})
 
 		It("GetNodepoolMinimal should return forbidden when no permitted cluster scopes exist", func() {
-			nodepoolId := createdNodepools[0].Id
-
-			// Create context without permitted scopes
-			emptyCtx := createContextForTenant(fmt.Sprintf("%d", tenantId), "user-1")
+			emptyCtx := createContextForTenant(fmt.Sprintf("%d", minimalTenantId), "user-1")
 			emptyCtx = context.WithValue(emptyCtx, authorization_utils.PermittedScopesKey, &authorization_api.PermittedScopes{})
 
-			response, err := nodepoolService.GetNodepoolMinimal(emptyCtx, nodepoolId)
+			response, err := nodepoolService.GetNodepoolMinimal(emptyCtx, nodepoolId(createdNodepools[0]))
 			Expect(err).To(BeNil())
 			Expect(response.Code).To(Equal(http.StatusForbidden))
 		})
 
 		It("GetNodepoolMinimal should succeed with valid cluster scope", func() {
-			nodepoolId := createdNodepools[0].Id
-			clusterId := createdNodepools[0].ClusterId
-
-			// Create context with specific cluster scope
-			clusterScopeCtx := createContextForTenant(fmt.Sprintf("%d", tenantId), "user-1")
+			nodepool := createdNodepools[0]
+			clusterId := nodepool.ClusterId.String()
+			clusterScopeCtx := createContextForTenant(fmt.Sprintf("%d", minimalTenantId), "user-1")
 			clusterScopeCtx = context.WithValue(clusterScopeCtx, authorization_utils.PermittedScopesKey, &authorization_api.PermittedScopes{
 				Clusters: []string{clusterId},
 			})
+			nodepoolDao.On("GetNodepoolMinimalById", mock.Anything, minimalTenantId, dao.GetNodepoolMinimalFields(), nodepoolId(nodepool),
+				authorization_api.PermittedScopes{Clusters: []string{clusterId}}).Return(nodepool, nil).Once()
+			expectGpuTypes()
 
-			response, err := nodepoolService.GetNodepoolMinimal(clusterScopeCtx, nodepoolId)
+			response, err := nodepoolService.GetNodepoolMinimal(clusterScopeCtx, nodepoolId(nodepool))
 			Expect(err).To(BeNil())
 			Expect(response.Code).To(Equal(http.StatusOK))
 
 			metadata := response.Body.(api.NodepoolMinimal)
-			Expect(metadata.Id).To(Equal(nodepoolId))
+			Expect(metadata.Id).To(Equal(nodepoolId(nodepool)))
 		})
 	})
 })

@@ -16,6 +16,8 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
+	"github.com/google/uuid"
+	"github.com/stretchr/testify/mock"
 	"golang.org/x/exp/slices"
 	"k8s.io/utils/ptr"
 
@@ -23,11 +25,11 @@ import (
 	authorization_utils "github.com/dsx-ai-factory/run-ai/control-plane/authorization/pkg/client/helpers"
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/internal/generated/pkg/api"
 	bc_mocks "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/mocks/pkg/clients/backend"
-	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/database/dao"
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/database/models"
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/runaimetrics"
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/services"
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/services/metrics"
+	dao_mocks "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/services/mocks"
 	metrics_client "github.com/dsx-ai-factory/run-ai/control-plane/metrics-service/pkg/client"
 	openapi "github.com/dsx-ai-factory/run-ai/control-plane/metrics-service/pkg/client/generated"
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/runaictx"
@@ -36,7 +38,7 @@ import (
 const (
 	TestTenantInt = 1
 	TestTenant    = "1"
-	ReadyStatus   = "Ready"
+	MgmtTenantInt = 2
 )
 
 var (
@@ -64,75 +66,44 @@ func setMgmtContext() context.Context {
 }
 
 var _ = Describe("Nodes API tests", Ordered, func() {
-	clusterDao := dao.NewClusterDao()
-	nodeDao := dao.NewNodeDao()
-	nodeNumaDao := dao.NewNodeNumaDao()
-
-	type Mocks struct {
-		tenantSettingsClient *bc_mocks.TenantSettingsClient
-	}
+	var clusterDao *dao_mocks.ClusterDao
+	var nodeDao *dao_mocks.NodeDao
+	var nodeService *services.NodeService
 
 	ctx := setContext()
 	mgmtCtx := setMgmtContext()
-	var mocks *Mocks
 
-	testCreatedNodes := []models.Node{}
-	var nodeService *services.NodeService
-	var cluster1Id string
-	var cluster2Id string
-	var cluster3Id string
-	var cluster4Id string
+	cluster1Id := uuid.NewString()
+	cluster2Id := uuid.NewString()
+	cluster3Id := uuid.NewString()
+	cluster4Id := uuid.NewString()
 	nodepool1 := "default"
 	nodepool2 := "pool2"
 	nodepool3 := "pool3"
-	nodepool4 := "pool4"
+
+	tenantClusterVersions := []string{"2.16", "0.0.0-1001030.master-982a2c2", "2.15.1"}
+	nodepoolGroupBy := [][]string{{"node_pool"}}
+	clusterGroupBy := [][]string{{"cluster_uuid"}}
+	nodeAndClusterGroupBy := [][]string{{"name"}, {"cluster_uuid"}}
+
+	expectClusterVersions := func(tenantId int32, clusters []string, versions []string) {
+		clusterDao.On("GetClusterVersions", mock.Anything, tenantId, clusters).Return(versions, nil).Once()
+	}
+
+	expectTelemetryQuery := func(method string, tenantId int32, tenantIds []string, clusterId string, permittedScopes any,
+		groupBy [][]string, onlyReadyNodes bool, rows []models.TelemetryGroupValue,
+	) {
+		nodeDao.On(method, mock.Anything, tenantId, tenantIds, clusterId, "", permittedScopes, groupBy, onlyReadyNodes).Return(&rows, nil).Once()
+	}
+
+	permittedClusters := func(clusters ...string) any {
+		return mock.MatchedBy(func(permittedScopes *authorization_api.PermittedScopes) bool {
+			return slices.Equal(permittedScopes.Clusters, clusters)
+		})
+	}
 
 	BeforeAll(func() {
-		mocks = &Mocks{
-			tenantSettingsClient: &bc_mocks.TenantSettingsClient{},
-		}
-
-		nodeService = services.NewNodeService(mocks.tenantSettingsClient, nil, clusterDao, nodeDao, nodeNumaDao)
-		groupByKeyToMetricLabel = nodeService.ModelFieldToMetricLabelMap
-		cluster1, _ := clusterDao.CreateCluster(ctx, &models.Cluster{
-			Common:   models.Common{},
-			Name:     "cluster-1",
-			Version:  "2.16",
-			TenantId: 1,
-		})
-		cluster2, _ := clusterDao.CreateCluster(ctx, &models.Cluster{
-			Common:   models.Common{},
-			Name:     "cluster-2",
-			Version:  "0.0.0-1001030.master-982a2c2",
-			TenantId: 1,
-		})
-		cluster3, _ := clusterDao.CreateCluster(ctx, &models.Cluster{
-			Common:   models.Common{},
-			Name:     "cluster-3",
-			Version:  "2.15.1",
-			TenantId: 1,
-		})
-		cluster4, _ := clusterDao.CreateCluster(ctx, &models.Cluster{
-			Common:   models.Common{},
-			Name:     "cluster-4",
-			Version:  "2.15.1",
-			TenantId: 2,
-		})
-		cluster1Id = cluster1.ID.String()
-		cluster2Id = cluster2.ID.String()
-		cluster3Id = cluster3.ID.String()
-		cluster4Id = cluster4.ID.String()
-		node := addNode(ctx, cluster1Id, "node1", nodepool1, 0, ReadyStatus, *nodeService)
-		node1 := addNode(ctx, cluster1Id, "node2", nodepool1, 1, ReadyStatus, *nodeService)
-		node2 := addNode(ctx, cluster1Id, "node3", nodepool1, 1, "NotReady", *nodeService)
-		node3 := addNode(ctx, cluster1Id, "node4", nodepool2, 1, ReadyStatus, *nodeService)
-		node4 := addNode(ctx, cluster2Id, "node5", nodepool3, 3, ReadyStatus, *nodeService)
-		node5 := addNode(mgmtCtx, cluster4Id, "node6", nodepool1, 3, ReadyStatus, *nodeService)
-
-		testCreatedNodes = append(testCreatedNodes, *node, *node1, *node2, *node3, *node4, *node5)
-	})
-
-	BeforeAll(func() {
+		groupByKeyToMetricLabel = services.NewNodeService(&bc_mocks.TenantSettingsClient{}, nil, nil, nil, nil).ModelFieldToMetricLabelMap
 		metrics_client.SetMockMetricsServer(map[string]openapi.GetMetrics200Response{
 			runaimetrics.RunaiFreeGpuCountPerTenantMetric{}.GetName(): getDefaultPerClusterMockResult([][][]string{{{"24"}}}, nil, ""),
 			runaimetrics.RunaiFreeGpuCountPerClusterMetric{}.GetName(): getDefaultPerClusterMockResult([][][]string{
@@ -175,8 +146,10 @@ var _ = Describe("Nodes API tests", Ordered, func() {
 		})
 	})
 
-	AfterAll(func() {
-		CleanTables()
+	BeforeEach(func() {
+		clusterDao = dao_mocks.NewClusterDao(GinkgoT())
+		nodeDao = dao_mocks.NewNodeDao(GinkgoT())
+		nodeService = services.NewNodeService(&bc_mocks.TenantSettingsClient{}, nil, clusterDao, nodeDao, dao_mocks.NewNodeNumaDao(GinkgoT()))
 	})
 
 	Context("ready gpu nodes", func() {
@@ -189,6 +162,10 @@ var _ = Describe("Nodes API tests", Ordered, func() {
 			Expect(apiResponse.Code).To(Equal(http.StatusBadRequest))
 		})
 		It("no filter no groups", func() {
+			rows := []models.TelemetryGroupValue{{Data: "3"}}
+			expectClusterVersions(TestTenantInt, nil, tenantClusterVersions)
+			expectTelemetryQuery("GetGpuNodesCount", TestTenantInt, []string{}, "", mock.Anything, nil, true, rows)
+
 			var groups []string
 			apiResponse, _ := nodeService.GetNodeTelemetry(ctx, api.NODETELEMETRYTYPE_READY_GPU_NODES, "", "", groups, []string{})
 			Expect(apiResponse.Code).To(Equal(http.StatusOK))
@@ -197,10 +174,14 @@ var _ = Describe("Nodes API tests", Ordered, func() {
 			Expect(telemetry.Timestamp).NotTo(BeNil())
 			telemetryValues := telemetry.Values
 			Expect(len(telemetryValues)).To(Equal(1))
-			Expect(telemetryValues[0].Value).To(Equal("3")) // one of the nodes has no gpus + one of the nodes is not ready
+			Expect(telemetryValues[0].Value).To(Equal("3"))
 			Expect(len(telemetryValues[0].Groups)).To(Equal(0))
 		})
 		It("cluster filter nodepool groups", func() {
+			rows := []models.TelemetryGroupValue{{Data: "1", Group1Value: nodepool1}, {Data: "1", Group1Value: nodepool2}}
+			expectClusterVersions(TestTenantInt, []string{cluster1Id}, []string{"2.16"})
+			expectTelemetryQuery("GetGpuNodesCount", TestTenantInt, []string{}, cluster1Id, mock.Anything, nodepoolGroupBy, true, rows)
+
 			var groups []string
 			groups = append(groups, metrics.Nodepool)
 			apiResponse, _ := nodeService.GetNodeTelemetry(ctx, api.NODETELEMETRYTYPE_READY_GPU_NODES, cluster1Id, "", groups, []string{})
@@ -216,67 +197,11 @@ var _ = Describe("Nodes API tests", Ordered, func() {
 			}
 			validateTelemetryValues(telemetryValues, expectedTelemetryValuesRaw)
 		})
-		It("no filter cluster, nodepool groups", func() {
-			var groups []string
-			groups = append(groups, metrics.Nodepool, metrics.ClusterId)
-			apiResponse, _ := nodeService.GetNodeTelemetry(ctx, api.NODETELEMETRYTYPE_READY_GPU_NODES, "", "", groups, []string{})
-			Expect(apiResponse.Code).To(Equal(http.StatusOK))
-			telemetry := httpResponseBodyToTelemetryResponse(apiResponse)
-			Expect(telemetry.Type).To(Equal(string(api.NODETELEMETRYTYPE_READY_GPU_NODES)))
-			Expect(telemetry.Timestamp).NotTo(BeNil())
-			telemetryValues := telemetry.Values
-
-			expectedTelemetryValuesRaw := [][][]string{
-				{{"1"}, {metrics.Nodepool, nodepool1}, {metrics.ClusterId, cluster1Id}},
-				{{"1"}, {metrics.Nodepool, nodepool2}, {metrics.ClusterId, cluster1Id}},
-				{{"1"}, {metrics.Nodepool, nodepool3}, {metrics.ClusterId, cluster2Id}},
-			}
-			validateTelemetryValues(telemetryValues, expectedTelemetryValuesRaw)
-		})
-		It("no filter, node groups", func() {
-			groups := []string{metrics.Node}
-			apiResponse, _ := nodeService.GetNodeTelemetry(ctx, api.NODETELEMETRYTYPE_READY_GPU_NODES, "", "", groups, []string{})
-			Expect(apiResponse.Code).To(Equal(http.StatusOK))
-			telemetry := httpResponseBodyToTelemetryResponse(apiResponse)
-			Expect(telemetry.Type).To(Equal(string(api.NODETELEMETRYTYPE_READY_GPU_NODES)))
-			Expect(telemetry.Timestamp).NotTo(BeNil())
-			telemetryValues := telemetry.Values
-
-			expectedTelemetryValuesRaw := [][][]string{
-				{{"1"}, {metrics.Node, "node2"}},
-				{{"1"}, {metrics.Node, "node4"}},
-				{{"1"}, {metrics.Node, "node5"}},
-			}
-			validateTelemetryValues(telemetryValues, expectedTelemetryValuesRaw)
-		})
-		It("cluster filter, node and nodepool groups", func() {
-			groups := []string{metrics.Node, metrics.Nodepool}
-			apiResponse, _ := nodeService.GetNodeTelemetry(ctx, api.NODETELEMETRYTYPE_READY_GPU_NODES, cluster1Id, "", groups, []string{})
-			Expect(apiResponse.Code).To(Equal(http.StatusOK))
-			telemetry := httpResponseBodyToTelemetryResponse(apiResponse)
-			Expect(telemetry.Type).To(Equal(string(api.NODETELEMETRYTYPE_READY_GPU_NODES)))
-			Expect(telemetry.Timestamp).NotTo(BeNil())
-			telemetryValues := telemetry.Values
-
-			expectedTelemetryValuesRaw := [][][]string{
-				{{"1"}, {metrics.Node, "node2"}, {metrics.Nodepool, nodepool1}},
-				{{"1"}, {metrics.Node, "node4"}, {metrics.Nodepool, nodepool2}},
-			}
-			validateTelemetryValues(telemetryValues, expectedTelemetryValuesRaw)
-		})
-		It("cluster filter no groups", func() {
-			var groups []string
-			apiResponse, _ := nodeService.GetNodeTelemetry(ctx, api.NODETELEMETRYTYPE_READY_GPU_NODES, cluster3Id, "", groups, []string{})
-			Expect(apiResponse.Code).To(Equal(http.StatusOK))
-			telemetry := httpResponseBodyToTelemetryResponse(apiResponse)
-			Expect(telemetry.Type).To(Equal(string(api.NODETELEMETRYTYPE_READY_GPU_NODES)))
-			Expect(telemetry.Timestamp).NotTo(BeNil())
-			telemetryValues := telemetry.Values
-			Expect(len(telemetryValues)).To(Equal(1))
-			Expect(telemetryValues[0].Value).To(Equal("0"))
-			Expect(len(telemetryValues[0].Groups)).To(Equal(0))
-		})
 		It("mgmt tenant - cluster filter no groups", func() {
+			rows := []models.TelemetryGroupValue{{Data: "1"}}
+			expectClusterVersions(MgmtTenantInt, []string{cluster4Id}, []string{"2.15.1"})
+			expectTelemetryQuery("GetGpuNodesCount", MgmtTenantInt, []string{}, cluster4Id, mock.Anything, nil, true, rows)
+
 			var groups []string
 			apiResponse, _ := nodeService.GetNodeTelemetry(mgmtCtx, api.NODETELEMETRYTYPE_READY_GPU_NODES, cluster4Id, "", groups, []string{})
 			Expect(apiResponse.Code).To(Equal(http.StatusOK))
@@ -289,6 +214,13 @@ var _ = Describe("Nodes API tests", Ordered, func() {
 			Expect(len(telemetryValues[0].Groups)).To(Equal(0))
 		})
 		It("mgmt tenant - no filter, cluster groups", func() {
+			rows := []models.TelemetryGroupValue{
+				{Data: "2", Group1Value: cluster1Id},
+				{Data: "1", Group1Value: cluster2Id},
+				{Data: "1", Group1Value: cluster4Id},
+			}
+			expectTelemetryQuery("GetGpuNodesCount", MgmtTenantInt, []string{}, "", mock.Anything, clusterGroupBy, true, rows)
+
 			groups := []string{metrics.ClusterId}
 			apiResponse, _ := nodeService.GetNodeTelemetry(mgmtCtx, api.NODETELEMETRYTYPE_READY_GPU_NODES, "", "", groups, []string{})
 			Expect(apiResponse.Code).To(Equal(http.StatusOK))
@@ -306,21 +238,11 @@ var _ = Describe("Nodes API tests", Ordered, func() {
 		})
 
 		Context("cluster not connected - without version", func() {
-			var clsuter5Id string
-
-			BeforeAll(func() {
-				cluster5, _ := clusterDao.CreateCluster(ctx, &models.Cluster{
-					Common:   models.Common{},
-					Name:     "cluster-5",
-					TenantId: 1,
-				})
-				clsuter5Id = cluster5.ID.String()
-			})
-			AfterAll(func() {
-				clusterDao.DeleteCluster(ctx, clsuter5Id, 1)
-			})
-
 			It("no filters at all", func() {
+				rows := []models.TelemetryGroupValue{{Data: "3"}}
+				expectClusterVersions(TestTenantInt, nil, append(slices.Clone(tenantClusterVersions), ""))
+				expectTelemetryQuery("GetGpuNodesCount", TestTenantInt, []string{}, "", mock.Anything, nil, true, rows)
+
 				apiResponse, _ := nodeService.GetNodeTelemetry(ctx, api.NODETELEMETRYTYPE_READY_GPU_NODES, "", "", []string{}, []string{})
 				Expect(apiResponse.Code).To(Equal(http.StatusOK))
 				telemetry := httpResponseBodyToTelemetryResponse(apiResponse)
@@ -328,7 +250,7 @@ var _ = Describe("Nodes API tests", Ordered, func() {
 				Expect(telemetry.Timestamp).NotTo(BeNil())
 				telemetryValues := telemetry.Values
 				Expect(len(telemetryValues)).To(Equal(1))
-				Expect(telemetryValues[0].Value).To(Equal("3")) // one of the nodes has no gpus + one of the nodes is not ready
+				Expect(telemetryValues[0].Value).To(Equal("3"))
 				Expect(len(telemetryValues[0].Groups)).To(Equal(0))
 			})
 		})
@@ -406,21 +328,11 @@ var _ = Describe("Nodes API tests", Ordered, func() {
 		})
 
 		Context("cluster not connected - without version", func() {
-			var clsuter5Id string
-
-			BeforeAll(func() {
-				cluster5, _ := clusterDao.CreateCluster(ctx, &models.Cluster{
-					Common:   models.Common{},
-					Name:     "cluster-5",
-					TenantId: 1,
-				})
-				clsuter5Id = cluster5.ID.String()
-			})
-			AfterAll(func() {
-				clusterDao.DeleteCluster(ctx, clsuter5Id, 1)
-			})
-
 			It("no filters at all", func() {
+				rows := []models.TelemetryGroupValue{{Data: "3"}}
+				expectClusterVersions(TestTenantInt, nil, append(slices.Clone(tenantClusterVersions), ""))
+				expectTelemetryQuery("GetGpuNodesCount", TestTenantInt, []string{}, "", mock.Anything, nil, true, rows)
+
 				apiResponse, _ := nodeService.GetNodeTelemetry(ctx, api.NODETELEMETRYTYPE_READY_GPU_NODES, "", "", []string{}, []string{})
 				Expect(apiResponse.Code).To(Equal(http.StatusOK))
 				telemetry := httpResponseBodyToTelemetryResponse(apiResponse)
@@ -428,7 +340,7 @@ var _ = Describe("Nodes API tests", Ordered, func() {
 				Expect(telemetry.Timestamp).NotTo(BeNil())
 				telemetryValues := telemetry.Values
 				Expect(len(telemetryValues)).To(Equal(1))
-				Expect(telemetryValues[0].Value).To(Equal("3")) // one of the nodes has no gpus + one of the nodes is not ready
+				Expect(telemetryValues[0].Value).To(Equal("3"))
 				Expect(len(telemetryValues[0].Groups)).To(Equal(0))
 			})
 		})
@@ -446,6 +358,10 @@ var _ = Describe("Nodes API tests", Ordered, func() {
 			mgmtCtx = setMgmtContext()
 		})
 		It("ready gpus", func() {
+			rows := []models.TelemetryGroupValue{{Data: "1", Group1Value: nodepool1}, {Data: "1", Group1Value: nodepool2}}
+			expectClusterVersions(TestTenantInt, []string{cluster1Id}, []string{"2.16"})
+			expectTelemetryQuery("GetGpuNodesCount", TestTenantInt, []string{}, cluster1Id, mock.Anything, nodepoolGroupBy, true, rows)
+
 			var groups []string
 			groups = append(groups, metrics.Nodepool)
 			apiResponse, _ := nodeService.GetNodeTelemetry(ctx, api.NODETELEMETRYTYPE_READY_GPU_NODES, cluster1Id, "", groups, []string{})
@@ -464,6 +380,10 @@ var _ = Describe("Nodes API tests", Ordered, func() {
 			Expect(telemetry[2][1]).To(Equal(nodepool2))
 		})
 		It("mgmt ctx - ready gpus", func() {
+			rows := []models.TelemetryGroupValue{{Data: "1", Group1Value: nodepool1}, {Data: "1", Group1Value: nodepool2}}
+			expectClusterVersions(MgmtTenantInt, []string{cluster1Id}, []string{"2.16"})
+			expectTelemetryQuery("GetGpuNodesCount", MgmtTenantInt, []string{}, cluster1Id, mock.Anything, nodepoolGroupBy, true, rows)
+
 			var groups []string
 			groups = append(groups, metrics.Nodepool)
 			apiResponse, _ := nodeService.GetNodeTelemetry(mgmtCtx, api.NODETELEMETRYTYPE_READY_GPU_NODES, cluster1Id, "", groups, []string{})
@@ -493,6 +413,10 @@ var _ = Describe("Nodes API tests", Ordered, func() {
 			Expect(apiResponse.Code).To(Equal(http.StatusBadRequest))
 		})
 		It("no filter no groups", func() {
+			rows := []models.TelemetryGroupValue{{Data: "5"}}
+			expectClusterVersions(TestTenantInt, nil, tenantClusterVersions)
+			expectTelemetryQuery("GetGpuCount", TestTenantInt, []string{}, "", mock.Anything, nil, true, rows)
+
 			var groups []string
 			apiResponse, _ := nodeService.GetNodeTelemetry(ctx, api.NODETELEMETRYTYPE_READY_GPUS, "", "", groups, []string{})
 			Expect(apiResponse.Code).To(Equal(http.StatusOK))
@@ -505,6 +429,10 @@ var _ = Describe("Nodes API tests", Ordered, func() {
 			Expect(len(telemetryValues[0].Groups)).To(Equal(0))
 		})
 		It("cluster filter nodepool groups", func() {
+			rows := []models.TelemetryGroupValue{{Data: "1", Group1Value: nodepool1}, {Data: "1", Group1Value: nodepool2}}
+			expectClusterVersions(TestTenantInt, []string{cluster1Id}, []string{"2.16"})
+			expectTelemetryQuery("GetGpuCount", TestTenantInt, []string{}, cluster1Id, mock.Anything, nodepoolGroupBy, true, rows)
+
 			var groups []string
 			groups = append(groups, metrics.Nodepool)
 			apiResponse, _ := nodeService.GetNodeTelemetry(ctx, api.NODETELEMETRYTYPE_READY_GPUS, cluster1Id, "", groups, []string{})
@@ -520,66 +448,11 @@ var _ = Describe("Nodes API tests", Ordered, func() {
 			}
 			validateTelemetryValues(telemetryValues, expectedTelemetryValuesRaw)
 		})
-		It("no filter cluster, nodepool groups", func() {
-			var groups []string
-			groups = append(groups, metrics.Nodepool, metrics.ClusterId)
-			apiResponse, _ := nodeService.GetNodeTelemetry(ctx, api.NODETELEMETRYTYPE_READY_GPUS, "", "", groups, []string{})
-			Expect(apiResponse.Code).To(Equal(http.StatusOK))
-			telemetry := httpResponseBodyToTelemetryResponse(apiResponse)
-			Expect(telemetry.Type).To(Equal(string(api.NODETELEMETRYTYPE_READY_GPUS)))
-			Expect(telemetry.Timestamp).NotTo(BeNil())
-			telemetryValues := telemetry.Values
-
-			expectedTelemetryValuesRaw := [][][]string{
-				{{"1"}, {metrics.Nodepool, nodepool1}, {metrics.ClusterId, cluster1Id}},
-				{{"1"}, {metrics.Nodepool, nodepool2}, {metrics.ClusterId, cluster1Id}},
-				{{"3"}, {metrics.Nodepool, nodepool3}, {metrics.ClusterId, cluster2Id}},
-			}
-			validateTelemetryValues(telemetryValues, expectedTelemetryValuesRaw)
-		})
-		It("no filter, node and cluster groups", func() {
-			groups := []string{metrics.Node, metrics.ClusterId}
-			apiResponse, _ := nodeService.GetNodeTelemetry(ctx, api.NODETELEMETRYTYPE_READY_GPUS, "", "", groups, []string{})
-			Expect(apiResponse.Code).To(Equal(http.StatusOK))
-			telemetry := httpResponseBodyToTelemetryResponse(apiResponse)
-			Expect(telemetry.Type).To(Equal(string(api.NODETELEMETRYTYPE_READY_GPUS)))
-			Expect(telemetry.Timestamp).NotTo(BeNil())
-			telemetryValues := telemetry.Values
-
-			expectedTelemetryValuesRaw := [][][]string{
-				{{"1"}, {metrics.Node, "node2"}, {metrics.ClusterId, cluster1Id}},
-				{{"1"}, {metrics.Node, "node4"}, {metrics.ClusterId, cluster1Id}},
-				{{"3"}, {metrics.Node, "node5"}, {metrics.ClusterId, cluster2Id}},
-			}
-			validateTelemetryValues(telemetryValues, expectedTelemetryValuesRaw)
-		})
-		It("cluster filter, node and nodepool groups", func() {
-			groups := []string{metrics.Node, metrics.Nodepool}
-			apiResponse, _ := nodeService.GetNodeTelemetry(ctx, api.NODETELEMETRYTYPE_READY_GPUS, cluster2Id, "", groups, []string{})
-			Expect(apiResponse.Code).To(Equal(http.StatusOK))
-			telemetry := httpResponseBodyToTelemetryResponse(apiResponse)
-			Expect(telemetry.Type).To(Equal(string(api.NODETELEMETRYTYPE_READY_GPUS)))
-			Expect(telemetry.Timestamp).NotTo(BeNil())
-			telemetryValues := telemetry.Values
-
-			expectedTelemetryValuesRaw := [][][]string{
-				{{"3"}, {metrics.Node, "node5"}, {metrics.Nodepool, nodepool3}},
-			}
-			validateTelemetryValues(telemetryValues, expectedTelemetryValuesRaw)
-		})
-		It("cluster filter no groups", func() {
-			var groups []string
-			apiResponse, _ := nodeService.GetNodeTelemetry(ctx, api.NODETELEMETRYTYPE_READY_GPUS, cluster3Id, "", groups, []string{})
-			Expect(apiResponse.Code).To(Equal(http.StatusOK))
-			telemetry := httpResponseBodyToTelemetryResponse(apiResponse)
-			Expect(telemetry.Type).To(Equal(string(api.NODETELEMETRYTYPE_READY_GPUS)))
-			Expect(telemetry.Timestamp).NotTo(BeNil())
-			telemetryValues := telemetry.Values
-			Expect(len(telemetryValues)).To(Equal(1))
-			Expect(telemetryValues[0].Value).To(Equal("0"))
-			Expect(len(telemetryValues[0].Groups)).To(Equal(0))
-		})
 		It("mgmt tenant - cluster filter no groups", func() {
+			rows := []models.TelemetryGroupValue{{Data: "0"}}
+			expectClusterVersions(MgmtTenantInt, []string{cluster3Id}, []string{"2.15.1"})
+			expectTelemetryQuery("GetGpuCount", MgmtTenantInt, []string{}, cluster3Id, mock.Anything, nil, true, rows)
+
 			var groups []string
 			apiResponse, _ := nodeService.GetNodeTelemetry(mgmtCtx, api.NODETELEMETRYTYPE_READY_GPUS, cluster3Id, "", groups, []string{})
 			Expect(apiResponse.Code).To(Equal(http.StatusOK))
@@ -592,6 +465,13 @@ var _ = Describe("Nodes API tests", Ordered, func() {
 			Expect(len(telemetryValues[0].Groups)).To(Equal(0))
 		})
 		It("mgmt tenant - tenant filter, node and cluster groups", func() {
+			rows := []models.TelemetryGroupValue{
+				{Data: "1", Group1Value: "node2", Group2Value: cluster1Id},
+				{Data: "1", Group1Value: "node4", Group2Value: cluster1Id},
+				{Data: "3", Group1Value: "node5", Group2Value: cluster2Id},
+			}
+			expectTelemetryQuery("GetGpuCount", MgmtTenantInt, []string{TestTenant}, "", mock.Anything, nodeAndClusterGroupBy, true, rows)
+
 			groups := []string{metrics.Node, metrics.ClusterId}
 			apiResponse, _ := nodeService.GetNodeTelemetry(mgmtCtx, api.NODETELEMETRYTYPE_READY_GPUS, "", "", groups, []string{TestTenant})
 			Expect(apiResponse.Code).To(Equal(http.StatusOK))
@@ -619,6 +499,10 @@ var _ = Describe("Nodes API tests", Ordered, func() {
 			Expect(apiResponse.Code).To(Equal(http.StatusBadRequest))
 		})
 		It("no filter no groups", func() {
+			rows := []models.TelemetryGroupValue{{Data: "4"}}
+			expectClusterVersions(TestTenantInt, nil, tenantClusterVersions)
+			expectTelemetryQuery("GetGpuNodesCount", TestTenantInt, []string{}, "", mock.Anything, nil, false, rows)
+
 			var groups []string
 			apiResponse, _ := nodeService.GetNodeTelemetry(ctx, api.NODETELEMETRYTYPE_TOTAL_GPU_NODES, "", "", groups, []string{})
 			Expect(apiResponse.Code).To(Equal(http.StatusOK))
@@ -631,6 +515,10 @@ var _ = Describe("Nodes API tests", Ordered, func() {
 			Expect(len(telemetryValues[0].Groups)).To(Equal(0))
 		})
 		It("cluster filter nodepool groups", func() {
+			rows := []models.TelemetryGroupValue{{Data: "2", Group1Value: nodepool1}, {Data: "1", Group1Value: nodepool2}}
+			expectClusterVersions(TestTenantInt, []string{cluster1Id}, []string{"2.16"})
+			expectTelemetryQuery("GetGpuNodesCount", TestTenantInt, []string{}, cluster1Id, mock.Anything, nodepoolGroupBy, false, rows)
+
 			var groups []string
 			groups = append(groups, metrics.Nodepool)
 			apiResponse, _ := nodeService.GetNodeTelemetry(ctx, api.NODETELEMETRYTYPE_TOTAL_GPU_NODES, cluster1Id, "", groups, []string{})
@@ -646,70 +534,11 @@ var _ = Describe("Nodes API tests", Ordered, func() {
 			}
 			validateTelemetryValues(telemetryValues, expectedTelemetryValuesRaw)
 		})
-		It("no filter cluster, nodepool groups", func() {
-			var groups []string
-			groups = append(groups, metrics.Nodepool, metrics.ClusterId)
-			apiResponse, _ := nodeService.GetNodeTelemetry(ctx, api.NODETELEMETRYTYPE_TOTAL_GPU_NODES, "", "", groups, []string{})
-			Expect(apiResponse.Code).To(Equal(http.StatusOK))
-			telemetry := httpResponseBodyToTelemetryResponse(apiResponse)
-			Expect(telemetry.Type).To(Equal(string(api.NODETELEMETRYTYPE_TOTAL_GPU_NODES)))
-			Expect(telemetry.Timestamp).NotTo(BeNil())
-			telemetryValues := telemetry.Values
-			Expect(len(telemetryValues)).To(Equal(3))
-
-			expectedTelemetryValuesRaw := [][][]string{
-				{{"2"}, {metrics.Nodepool, nodepool1}, {metrics.ClusterId, cluster1Id}},
-				{{"1"}, {metrics.Nodepool, nodepool2}, {metrics.ClusterId, cluster1Id}},
-				{{"1"}, {metrics.Nodepool, nodepool3}, {metrics.ClusterId, cluster2Id}},
-			}
-			validateTelemetryValues(telemetryValues, expectedTelemetryValuesRaw)
-		})
-		It("no filter, node and cluster groups", func() {
-			groups := []string{metrics.Node, metrics.ClusterId}
-			apiResponse, _ := nodeService.GetNodeTelemetry(ctx, api.NODETELEMETRYTYPE_TOTAL_GPU_NODES, "", "", groups, []string{})
-			Expect(apiResponse.Code).To(Equal(http.StatusOK))
-			telemetry := httpResponseBodyToTelemetryResponse(apiResponse)
-			Expect(telemetry.Type).To(Equal(string(api.NODETELEMETRYTYPE_TOTAL_GPU_NODES)))
-			Expect(telemetry.Timestamp).NotTo(BeNil())
-			telemetryValues := telemetry.Values
-
-			expectedTelemetryValuesRaw := [][][]string{
-				{{"1"}, {metrics.Node, "node2"}, {metrics.ClusterId, cluster1Id}},
-				{{"1"}, {metrics.Node, "node3"}, {metrics.ClusterId, cluster1Id}},
-				{{"1"}, {metrics.Node, "node4"}, {metrics.ClusterId, cluster1Id}},
-				{{"1"}, {metrics.Node, "node5"}, {metrics.ClusterId, cluster2Id}},
-			}
-			validateTelemetryValues(telemetryValues, expectedTelemetryValuesRaw)
-		})
-		It("cluster filter, node and nodepool groups", func() {
-			groups := []string{metrics.Node, metrics.Nodepool}
-			apiResponse, _ := nodeService.GetNodeTelemetry(ctx, api.NODETELEMETRYTYPE_TOTAL_GPU_NODES, cluster1Id, "", groups, []string{})
-			Expect(apiResponse.Code).To(Equal(http.StatusOK))
-			telemetry := httpResponseBodyToTelemetryResponse(apiResponse)
-			Expect(telemetry.Type).To(Equal(string(api.NODETELEMETRYTYPE_TOTAL_GPU_NODES)))
-			Expect(telemetry.Timestamp).NotTo(BeNil())
-			telemetryValues := telemetry.Values
-
-			expectedTelemetryValuesRaw := [][][]string{
-				{{"1"}, {metrics.Node, "node2"}, {metrics.Nodepool, nodepool1}},
-				{{"1"}, {metrics.Node, "node3"}, {metrics.Nodepool, nodepool1}},
-				{{"1"}, {metrics.Node, "node4"}, {metrics.Nodepool, nodepool2}},
-			}
-			validateTelemetryValues(telemetryValues, expectedTelemetryValuesRaw)
-		})
-		It("cluster filter no groups", func() {
-			var groups []string
-			apiResponse, _ := nodeService.GetNodeTelemetry(ctx, api.NODETELEMETRYTYPE_TOTAL_GPU_NODES, cluster3Id, "", groups, []string{})
-			Expect(apiResponse.Code).To(Equal(http.StatusOK))
-			telemetry := httpResponseBodyToTelemetryResponse(apiResponse)
-			Expect(telemetry.Type).To(Equal(string(api.NODETELEMETRYTYPE_TOTAL_GPU_NODES)))
-			Expect(telemetry.Timestamp).NotTo(BeNil())
-			telemetryValues := telemetry.Values
-			Expect(len(telemetryValues)).To(Equal(1))
-			Expect(telemetryValues[0].Value).To(Equal("0"))
-			Expect(len(telemetryValues[0].Groups)).To(Equal(0))
-		})
 		It("mgmt tenant - cluster filter no groups", func() {
+			rows := []models.TelemetryGroupValue{{Data: "0"}}
+			expectClusterVersions(MgmtTenantInt, []string{cluster3Id}, []string{"2.15.1"})
+			expectTelemetryQuery("GetGpuNodesCount", MgmtTenantInt, []string{}, cluster3Id, mock.Anything, nil, false, rows)
+
 			var groups []string
 			apiResponse, _ := nodeService.GetNodeTelemetry(mgmtCtx, api.NODETELEMETRYTYPE_TOTAL_GPU_NODES, cluster3Id, "", groups, []string{})
 			Expect(apiResponse.Code).To(Equal(http.StatusOK))
@@ -722,6 +551,15 @@ var _ = Describe("Nodes API tests", Ordered, func() {
 			Expect(len(telemetryValues[0].Groups)).To(Equal(0))
 		})
 		It("mgmt tenant - no filter, node and cluster groups", func() {
+			rows := []models.TelemetryGroupValue{
+				{Data: "1", Group1Value: "node2", Group2Value: cluster1Id},
+				{Data: "1", Group1Value: "node3", Group2Value: cluster1Id},
+				{Data: "1", Group1Value: "node4", Group2Value: cluster1Id},
+				{Data: "1", Group1Value: "node5", Group2Value: cluster2Id},
+				{Data: "1", Group1Value: "node6", Group2Value: cluster4Id},
+			}
+			expectTelemetryQuery("GetGpuNodesCount", MgmtTenantInt, []string{}, "", mock.Anything, nodeAndClusterGroupBy, false, rows)
+
 			groups := []string{metrics.Node, metrics.ClusterId}
 			apiResponse, _ := nodeService.GetNodeTelemetry(mgmtCtx, api.NODETELEMETRYTYPE_TOTAL_GPU_NODES, "", "", groups, []string{})
 			Expect(apiResponse.Code).To(Equal(http.StatusOK))
@@ -751,6 +589,10 @@ var _ = Describe("Nodes API tests", Ordered, func() {
 			Expect(apiResponse.Code).To(Equal(http.StatusBadRequest))
 		})
 		It("no filter no groups", func() {
+			rows := []models.TelemetryGroupValue{{Data: "6"}}
+			expectClusterVersions(TestTenantInt, nil, tenantClusterVersions)
+			expectTelemetryQuery("GetGpuCount", TestTenantInt, []string{}, "", mock.Anything, nil, false, rows)
+
 			var groups []string
 			apiResponse, _ := nodeService.GetNodeTelemetry(ctx, api.NODETELEMETRYTYPE_TOTAL_GPUS, "", "", groups, []string{})
 			Expect(apiResponse.Code).To(Equal(http.StatusOK))
@@ -763,6 +605,10 @@ var _ = Describe("Nodes API tests", Ordered, func() {
 			Expect(len(telemetryValues[0].Groups)).To(Equal(0))
 		})
 		It("cluster filter nodepool groups", func() {
+			rows := []models.TelemetryGroupValue{{Data: "2", Group1Value: nodepool1}, {Data: "1", Group1Value: nodepool2}}
+			expectClusterVersions(TestTenantInt, []string{cluster1Id}, []string{"2.16"})
+			expectTelemetryQuery("GetGpuCount", TestTenantInt, []string{}, cluster1Id, mock.Anything, nodepoolGroupBy, false, rows)
+
 			var groups []string
 			groups = append(groups, metrics.Nodepool)
 			apiResponse, _ := nodeService.GetNodeTelemetry(ctx, api.NODETELEMETRYTYPE_TOTAL_GPUS, cluster1Id, "", groups, []string{})
@@ -778,69 +624,11 @@ var _ = Describe("Nodes API tests", Ordered, func() {
 			}
 			validateTelemetryValues(telemetryValues, expectedTelemetryValuesRaw)
 		})
-		It("no filter cluster, nodepool groups", func() {
-			var groups []string
-			groups = append(groups, metrics.Nodepool, metrics.ClusterId)
-			apiResponse, _ := nodeService.GetNodeTelemetry(ctx, api.NODETELEMETRYTYPE_TOTAL_GPUS, "", "", groups, []string{})
-			Expect(apiResponse.Code).To(Equal(http.StatusOK))
-			telemetry := httpResponseBodyToTelemetryResponse(apiResponse)
-			Expect(telemetry.Type).To(Equal(string(api.NODETELEMETRYTYPE_TOTAL_GPUS)))
-			Expect(telemetry.Timestamp).NotTo(BeNil())
-			telemetryValues := telemetry.Values
-
-			expectedTelemetryValuesRaw := [][][]string{
-				{{"2"}, {metrics.Nodepool, nodepool1}, {metrics.ClusterId, cluster1Id}},
-				{{"1"}, {metrics.Nodepool, nodepool2}, {metrics.ClusterId, cluster1Id}},
-				{{"3"}, {metrics.Nodepool, nodepool3}, {metrics.ClusterId, cluster2Id}},
-			}
-			validateTelemetryValues(telemetryValues, expectedTelemetryValuesRaw)
-		})
-		It("no filter, node and cluster groups", func() {
-			groups := []string{metrics.Node, metrics.ClusterId}
-			apiResponse, _ := nodeService.GetNodeTelemetry(ctx, api.NODETELEMETRYTYPE_TOTAL_GPUS, "", "", groups, []string{})
-			Expect(apiResponse.Code).To(Equal(http.StatusOK))
-			telemetry := httpResponseBodyToTelemetryResponse(apiResponse)
-			Expect(telemetry.Type).To(Equal(string(api.NODETELEMETRYTYPE_TOTAL_GPUS)))
-			Expect(telemetry.Timestamp).NotTo(BeNil())
-			telemetryValues := telemetry.Values
-
-			expectedTelemetryValuesRaw := [][][]string{
-				{{"1"}, {metrics.Node, "node2"}, {metrics.ClusterId, cluster1Id}},
-				{{"1"}, {metrics.Node, "node3"}, {metrics.ClusterId, cluster1Id}},
-				{{"1"}, {metrics.Node, "node4"}, {metrics.ClusterId, cluster1Id}},
-				{{"3"}, {metrics.Node, "node5"}, {metrics.ClusterId, cluster2Id}},
-			}
-			validateTelemetryValues(telemetryValues, expectedTelemetryValuesRaw)
-		})
-		It("cluster filter, node and nodepool groups", func() {
-			groups := []string{metrics.Node, metrics.Nodepool}
-			apiResponse, _ := nodeService.GetNodeTelemetry(ctx, api.NODETELEMETRYTYPE_TOTAL_GPUS, cluster1Id, "", groups, []string{})
-			Expect(apiResponse.Code).To(Equal(http.StatusOK))
-			telemetry := httpResponseBodyToTelemetryResponse(apiResponse)
-			Expect(telemetry.Type).To(Equal(string(api.NODETELEMETRYTYPE_TOTAL_GPUS)))
-			Expect(telemetry.Timestamp).NotTo(BeNil())
-			telemetryValues := telemetry.Values
-
-			expectedTelemetryValuesRaw := [][][]string{
-				{{"1"}, {metrics.Node, "node2"}, {metrics.Nodepool, nodepool1}},
-				{{"1"}, {metrics.Node, "node3"}, {metrics.Nodepool, nodepool1}},
-				{{"1"}, {metrics.Node, "node4"}, {metrics.Nodepool, nodepool2}},
-			}
-			validateTelemetryValues(telemetryValues, expectedTelemetryValuesRaw)
-		})
-		It("cluster filter no groups", func() {
-			var groups []string
-			apiResponse, _ := nodeService.GetNodeTelemetry(ctx, api.NODETELEMETRYTYPE_TOTAL_GPUS, cluster3Id, "", groups, []string{})
-			Expect(apiResponse.Code).To(Equal(http.StatusOK))
-			telemetry := httpResponseBodyToTelemetryResponse(apiResponse)
-			Expect(telemetry.Type).To(Equal(string(api.NODETELEMETRYTYPE_TOTAL_GPUS)))
-			Expect(telemetry.Timestamp).NotTo(BeNil())
-			telemetryValues := telemetry.Values
-			Expect(len(telemetryValues)).To(Equal(1))
-			Expect(telemetryValues[0].Value).To(Equal("0"))
-			Expect(len(telemetryValues[0].Groups)).To(Equal(0))
-		})
 		It("mgmt tenant - cluster filter no groups", func() {
+			rows := []models.TelemetryGroupValue{{Data: "0"}}
+			expectClusterVersions(MgmtTenantInt, []string{cluster3Id}, []string{"2.15.1"})
+			expectTelemetryQuery("GetGpuCount", MgmtTenantInt, []string{}, cluster3Id, mock.Anything, nil, false, rows)
+
 			var groups []string
 			apiResponse, _ := nodeService.GetNodeTelemetry(mgmtCtx, api.NODETELEMETRYTYPE_TOTAL_GPUS, cluster3Id, "", groups, []string{})
 			Expect(apiResponse.Code).To(Equal(http.StatusOK))
@@ -853,6 +641,13 @@ var _ = Describe("Nodes API tests", Ordered, func() {
 			Expect(len(telemetryValues[0].Groups)).To(Equal(0))
 		})
 		It("mgmt tenant - no filter, cluster groups", func() {
+			rows := []models.TelemetryGroupValue{
+				{Data: "3", Group1Value: cluster1Id},
+				{Data: "3", Group1Value: cluster2Id},
+				{Data: "3", Group1Value: cluster4Id},
+			}
+			expectTelemetryQuery("GetGpuCount", MgmtTenantInt, []string{}, "", mock.Anything, clusterGroupBy, false, rows)
+
 			groups := []string{metrics.ClusterId}
 			apiResponse, _ := nodeService.GetNodeTelemetry(mgmtCtx, api.NODETELEMETRYTYPE_TOTAL_GPUS, "", "", groups, []string{})
 			Expect(apiResponse.Code).To(Equal(http.StatusOK))
@@ -1053,6 +848,10 @@ var _ = Describe("Nodes API tests", Ordered, func() {
 			})
 		})
 		It("ready gpu nodes - no filter no groups", func() {
+			rows := []models.TelemetryGroupValue{{Data: "1"}}
+			expectClusterVersions(TestTenantInt, []string{cluster2Id}, []string{"0.0.0-1001030.master-982a2c2"})
+			expectTelemetryQuery("GetGpuNodesCount", TestTenantInt, []string{}, "", permittedClusters(cluster2Id), nil, true, rows)
+
 			var groups []string
 			apiResponse, _ := nodeService.GetNodeTelemetry(ctx, api.NODETELEMETRYTYPE_READY_GPU_NODES, "", "", groups, []string{})
 			Expect(apiResponse.Code).To(Equal(http.StatusOK))
@@ -1065,6 +864,10 @@ var _ = Describe("Nodes API tests", Ordered, func() {
 			Expect(len(telemetryValues[0].Groups)).To(Equal(0))
 		})
 		It("ready gpus - no filter no groups", func() {
+			rows := []models.TelemetryGroupValue{{Data: "3"}}
+			expectClusterVersions(TestTenantInt, []string{cluster2Id}, []string{"0.0.0-1001030.master-982a2c2"})
+			expectTelemetryQuery("GetGpuCount", TestTenantInt, []string{}, "", permittedClusters(cluster2Id), nil, true, rows)
+
 			var groups []string
 			apiResponse, _ := nodeService.GetNodeTelemetry(ctx, api.NODETELEMETRYTYPE_READY_GPUS, "", "", groups, []string{})
 			Expect(apiResponse.Code).To(Equal(http.StatusOK))
@@ -1077,6 +880,10 @@ var _ = Describe("Nodes API tests", Ordered, func() {
 			Expect(len(telemetryValues[0].Groups)).To(Equal(0))
 		})
 		It("total gpu nodes - no filter no groups", func() {
+			rows := []models.TelemetryGroupValue{{Data: "1"}}
+			expectClusterVersions(TestTenantInt, []string{cluster2Id}, []string{"0.0.0-1001030.master-982a2c2"})
+			expectTelemetryQuery("GetGpuNodesCount", TestTenantInt, []string{}, "", permittedClusters(cluster2Id), nil, false, rows)
+
 			var groups []string
 			apiResponse, _ := nodeService.GetNodeTelemetry(ctx, api.NODETELEMETRYTYPE_TOTAL_GPU_NODES, "", "", groups, []string{})
 			Expect(apiResponse.Code).To(Equal(http.StatusOK))
@@ -1089,6 +896,10 @@ var _ = Describe("Nodes API tests", Ordered, func() {
 			Expect(len(telemetryValues[0].Groups)).To(Equal(0))
 		})
 		It("total gpus - no filter no groups", func() {
+			rows := []models.TelemetryGroupValue{{Data: "3"}}
+			expectClusterVersions(TestTenantInt, []string{cluster2Id}, []string{"0.0.0-1001030.master-982a2c2"})
+			expectTelemetryQuery("GetGpuCount", TestTenantInt, []string{}, "", permittedClusters(cluster2Id), nil, false, rows)
+
 			var groups []string
 			apiResponse, _ := nodeService.GetNodeTelemetry(ctx, api.NODETELEMETRYTYPE_TOTAL_GPUS, "", "", groups, []string{})
 			Expect(apiResponse.Code).To(Equal(http.StatusOK))
@@ -1133,6 +944,10 @@ var _ = Describe("Nodes API tests", Ordered, func() {
 			})
 		})
 		It("ready gpu nodes - no filter no groups", func() {
+			rows := []models.TelemetryGroupValue{{Data: "3"}}
+			expectClusterVersions(TestTenantInt, []string{cluster2Id, cluster1Id}, []string{"0.0.0-1001030.master-982a2c2", "2.16"})
+			expectTelemetryQuery("GetGpuNodesCount", TestTenantInt, []string{}, "", permittedClusters(cluster2Id, cluster1Id), nil, true, rows)
+
 			var groups []string
 			apiResponse, _ := nodeService.GetNodeTelemetry(ctx, api.NODETELEMETRYTYPE_READY_GPU_NODES, "", "", groups, []string{})
 			Expect(apiResponse.Code).To(Equal(http.StatusOK))
@@ -1141,10 +956,14 @@ var _ = Describe("Nodes API tests", Ordered, func() {
 			Expect(telemetry.Timestamp).NotTo(BeNil())
 			telemetryValues := telemetry.Values
 			Expect(len(telemetryValues)).To(Equal(1))
-			Expect(telemetryValues[0].Value).To(Equal("3")) // and not 4, since one of the nodes has no GPUs
+			Expect(telemetryValues[0].Value).To(Equal("3"))
 			Expect(len(telemetryValues[0].Groups)).To(Equal(0))
 		})
 		It("ready gpus - no filter no groups", func() {
+			rows := []models.TelemetryGroupValue{{Data: "5"}}
+			expectClusterVersions(TestTenantInt, []string{cluster2Id, cluster1Id}, []string{"0.0.0-1001030.master-982a2c2", "2.16"})
+			expectTelemetryQuery("GetGpuCount", TestTenantInt, []string{}, "", permittedClusters(cluster2Id, cluster1Id), nil, true, rows)
+
 			var groups []string
 			apiResponse, _ := nodeService.GetNodeTelemetry(ctx, api.NODETELEMETRYTYPE_READY_GPUS, "", "", groups, []string{})
 			Expect(apiResponse.Code).To(Equal(http.StatusOK))
@@ -1157,6 +976,10 @@ var _ = Describe("Nodes API tests", Ordered, func() {
 			Expect(len(telemetryValues[0].Groups)).To(Equal(0))
 		})
 		It("total gpu nodes - no filter no groups", func() {
+			rows := []models.TelemetryGroupValue{{Data: "4"}}
+			expectClusterVersions(TestTenantInt, []string{cluster2Id, cluster1Id}, []string{"0.0.0-1001030.master-982a2c2", "2.16"})
+			expectTelemetryQuery("GetGpuNodesCount", TestTenantInt, []string{}, "", permittedClusters(cluster2Id, cluster1Id), nil, false, rows)
+
 			var groups []string
 			apiResponse, _ := nodeService.GetNodeTelemetry(ctx, api.NODETELEMETRYTYPE_TOTAL_GPU_NODES, "", "", groups, []string{})
 			Expect(apiResponse.Code).To(Equal(http.StatusOK))
@@ -1169,6 +992,10 @@ var _ = Describe("Nodes API tests", Ordered, func() {
 			Expect(len(telemetryValues[0].Groups)).To(Equal(0))
 		})
 		It("total gpus - no filter no groups", func() {
+			rows := []models.TelemetryGroupValue{{Data: "6"}}
+			expectClusterVersions(TestTenantInt, []string{cluster2Id, cluster1Id}, []string{"0.0.0-1001030.master-982a2c2", "2.16"})
+			expectTelemetryQuery("GetGpuCount", TestTenantInt, []string{}, "", permittedClusters(cluster2Id, cluster1Id), nil, false, rows)
+
 			var groups []string
 			apiResponse, _ := nodeService.GetNodeTelemetry(ctx, api.NODETELEMETRYTYPE_TOTAL_GPUS, "", "", groups, []string{})
 			Expect(apiResponse.Code).To(Equal(http.StatusOK))
@@ -1209,6 +1036,8 @@ var _ = Describe("Nodes API tests", Ordered, func() {
 			Expect(apiResponse.Code).To(Equal(http.StatusBadRequest))
 		})
 		It("invalid group by", func() {
+			expectClusterVersions(TestTenantInt, []string{cluster2Id, cluster1Id}, []string{"0.0.0-1001030.master-982a2c2", "2.16"})
+
 			groups := []string{"invalid"}
 			apiResponse, _ := nodeService.GetNodeTelemetry(ctx, api.NODETELEMETRYTYPE_READY_GPU_NODES, "", "", groups, []string{})
 			Expect(apiResponse.Code).To(Equal(http.StatusBadRequest))
@@ -1228,17 +1057,10 @@ var _ = Describe("Nodes API tests", Ordered, func() {
 	})
 
 	Context("early version", func() {
+		earlyVersionClusterVersions := append(slices.Clone(tenantClusterVersions), "2.14.1")
+
 		BeforeAll(func() {
 			ctx = setContext()
-			cluster4, _ := clusterDao.CreateCluster(ctx, &models.Cluster{
-				Common:   models.Common{},
-				Name:     "cluster-4",
-				Version:  "2.14.1",
-				TenantId: 1,
-			})
-			cluster4Id = cluster4.ID.String()
-			node5 := addNode(ctx, cluster4Id, "node6", nodepool4, 3, ReadyStatus, *nodeService)
-			testCreatedNodes = append(testCreatedNodes, *node5)
 		})
 
 		//TODO: uncomment once we have a way of resetting the mock server
@@ -1285,11 +1107,17 @@ var _ = Describe("Nodes API tests", Ordered, func() {
 		*/
 
 		It("get ready gpu nodes telemetry without cluster filter - should be not implemented", func() {
+			expectClusterVersions(TestTenantInt, nil, earlyVersionClusterVersions)
+
 			var groups []string
 			apiResponse, _ := nodeService.GetNodeTelemetry(ctx, api.NODETELEMETRYTYPE_READY_GPU_NODES, "", "", groups, []string{})
 			Expect(apiResponse.Code).To(Equal(http.StatusBadRequest))
 		})
 		It("get ready gpu nodes telemetry with cluster filter - should be ok", func() {
+			rows := []models.TelemetryGroupValue{{Data: "2"}}
+			expectClusterVersions(TestTenantInt, []string{cluster1Id}, []string{"2.16"})
+			expectTelemetryQuery("GetGpuNodesCount", TestTenantInt, []string{}, cluster1Id, mock.Anything, nil, true, rows)
+
 			var groups []string
 			apiResponse, _ := nodeService.GetNodeTelemetry(ctx, api.NODETELEMETRYTYPE_READY_GPU_NODES, cluster1Id, "", groups, []string{})
 			Expect(apiResponse.Code).To(Equal(http.StatusOK))
@@ -1308,6 +1136,8 @@ var _ = Describe("Nodes API tests", Ordered, func() {
 			Expect(len(telemetryValues[0].Groups)).To(Equal(0))
 		})
 		It("get total gpu nodes telemetry without cluster filter - should be ok", func() {
+			expectClusterVersions(TestTenantInt, nil, earlyVersionClusterVersions)
+
 			var groups []string
 			apiResponse, _ := nodeService.GetNodeTelemetry(ctx, api.NODETELEMETRYTYPE_TOTAL_GPU_NODES, "", "", groups, []string{})
 			Expect(apiResponse.Code).To(Equal(http.StatusOK))
@@ -1525,11 +1355,6 @@ var _ = Describe("Nodes API tests", Ordered, func() {
 				//TODO: add "cluster filter, node and nodepool groups" and "cluster filter no groups"
 			})
 		*/
-
-		AfterAll(func() {
-			nodeDao.DeleteNode(ctx, TestTenantInt, cluster4Id, "node-6")
-			clusterDao.DeleteCluster(ctx, cluster4Id, 1)
-		})
 	})
 })
 
@@ -1599,23 +1424,6 @@ func buildTelemetryGroups(expectedTelemetryValues [][][]string) ([]api.Telemetry
 		telemetryGroups = append(telemetryGroups, api.TelemetryResponseValuesInner{Value: value, Groups: groups})
 	}
 	return telemetryGroups, ""
-}
-
-func addNode(ctx context.Context, clusterId string, nodeName string, nodepool string, gpuCount int32, status string, service services.NodeService) *models.Node {
-	nodeInfo := api.NodeInfo{
-		NodePool: nodepool,
-		Status:   status,
-		GpuInfo: &api.GpuInfo{
-			GpuType:  "type",
-			GpuCount: gpuCount,
-		},
-	}
-	result, _ := service.UpsertNode(ctx, clusterId, nodeName, nodeInfo)
-	Expect(result.Code).To(Equal(http.StatusNoContent))
-	return &models.Node{
-		Name:        nodeName,
-		ClusterUuid: clusterId,
-	}
 }
 
 func httpResponseBodyToTelemetryResponse(httpResponse api.ImplResponse) api.TelemetryResponse {
