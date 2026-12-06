@@ -175,9 +175,9 @@ export function useQuotaValidation(options: UseQuotaValidationOptions) {
     if (isUnderAllocatedNonPreemptible.value) {
       // If the allocated value is 0 or less, don't suggest entering a specific number
       if (allocatedNonPreemptible.value > 0) {
-        return `The ${entityName}'s quota is less than the usage by non-preemptive workloads. To remain above the usage, enter a number above ${formatValueWithUnit(allocatedNonPreemptible.value, unit)}.`;
+        return `The ${entityName}'s quota is less than the usage by non-preemptible workloads. To remain above the usage, enter a number above ${formatValueWithUnit(allocatedNonPreemptible.value, unit)}.`;
       }
-      return `The ${entityName}'s quota is less than the usage by non-preemptive workloads.`;
+      return `The ${entityName}'s quota is less than the usage by non-preemptible workloads.`;
     }
     if (isUnderSubordinateQuota.value && subordinateQuota?.value) {
       // If the subordinate quota is 0 or less, don't suggest entering a specific number
@@ -222,7 +222,7 @@ export function useQuotaValidation(options: UseQuotaValidationOptions) {
     const limitLabel = entityType === EQuotaEntity.project ? "Department's quota" : "Node pool's total";
 
     if (hasUsage && hasLimit) {
-      return `Recommended: From ${formatValue(allocatedNonPreemptible.value)} to ${formatValue(parentLimit.value)}.<br> Non-preemptive workload usage: ${formatValueWithUnit(allocatedNonPreemptible.value, unit)}.<br> ${limitLabel}: ${formatValueWithUnit(parentLimit.value, unit)}`;
+      return `Recommended: From ${formatValue(allocatedNonPreemptible.value)} to ${formatValue(parentLimit.value)}.<br> Non-preemptible workload usage: ${formatValueWithUnit(allocatedNonPreemptible.value, unit)}.<br> ${limitLabel}: ${formatValueWithUnit(parentLimit.value, unit)}`;
     }
 
     if (hasLimit) {
@@ -230,7 +230,7 @@ export function useQuotaValidation(options: UseQuotaValidationOptions) {
     }
 
     if (hasUsage) {
-      return `Non-preemptive workload usage: ${formatValueWithUnit(allocatedNonPreemptible.value, unit)}`;
+      return `Non-preemptible workload usage: ${formatValueWithUnit(allocatedNonPreemptible.value, unit)}`;
     }
 
     return "";

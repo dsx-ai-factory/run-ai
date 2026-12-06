@@ -4,7 +4,7 @@
 -->
 
 <template>
-  <div class="quota-input-container">
+  <div class="quota-input-container" :class="{ 'quota-input-container--warning': state === EQuotaInputState.Warning }">
     <div class="quota-input-row">
       <!-- Numeric Input -->
       <!-- eslint-disable vuejs-accessibility/no-autofocus -- all live call sites render this only in response to a user action (an active wizard step, or the editable-cell-popup opening on click), never on a bare page load -->
@@ -37,7 +37,9 @@
           :options="unitOptions"
           :disable="isDisabledOrReadonly"
           emit-value
+          map-options
           dense
+          popup-content-class="quota-unit-menu"
           @update:model-value="onUpdateUnit"
           aria-label="Unit"
         />
@@ -77,6 +79,7 @@ export interface Props {
   autofocus?: boolean;
   loading?: boolean;
   treatMinusOneAsUnlimited?: boolean; // If true, -1 will display as empty (showing placeholder "Unlimited")
+  alwaysShowHint?: boolean;
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -91,6 +94,7 @@ const props = withDefaults(defineProps<Props>(), {
   autofocus: true,
   loading: false,
   treatMinusOneAsUnlimited: false,
+  alwaysShowHint: false,
 });
 
 const emit = defineEmits(["update:model-value", "update:unit"]);
@@ -220,7 +224,7 @@ const messageClass = computed(() => {
     case EQuotaInputState.Warning:
       return "text-orange-6";
     default:
-      return "text-grey-7";
+      return "quota-message--hint";
   }
 });
 
@@ -251,8 +255,7 @@ const shouldShowMessage = computed(() => {
     return true;
   }
 
-  // Only show hint (default state) when focused
-  return isFocused.value;
+  return props.alwaysShowHint || isFocused.value;
 });
 </script>
 <style scoped lang="scss">
@@ -272,6 +275,26 @@ const shouldShowMessage = computed(() => {
   min-width: 0;
 }
 
+// Quasar draws the colored underline only while the field is focused or in error.
+.quota-input-container--warning :deep(.q-input.q-field--standard .q-field__control::after) {
+  background: var(--border-warning);
+  transform: scale3d(1, 1, 1);
+}
+
+.quota-message--hint {
+  color: var(--text-hint);
+}
+
+.quota-input-row :deep(.q-select) {
+  .q-field__native {
+    line-height: 21px;
+  }
+
+  .q-select__dropdown-icon {
+    font-size: 16px;
+  }
+}
+
 .quota-message {
   font-size: 12px;
   line-height: 140%;
@@ -287,5 +310,29 @@ const shouldShowMessage = computed(() => {
   /* Ensure text wraps */
   white-space: normal;
   overflow-wrap: break-word;
+}
+</style>
+
+<style lang="scss">
+// The unit menu is teleported to the body, out of reach of the scoped styles.
+.q-menu.quota-unit-menu {
+  border-radius: var(--b-border-radius-radius-xs);
+  box-shadow: var(--shadow-s);
+
+  .q-item {
+    min-height: 48px;
+    padding: var(--space-m);
+    font-size: 14px;
+    line-height: 19.5px;
+  }
+
+  .q-item--active {
+    background: var(--bg-primary-pressed);
+    color: $light-green-9;
+
+    .q-focus-helper {
+      display: none;
+    }
+  }
 }
 </style>

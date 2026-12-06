@@ -92,6 +92,38 @@ describe("QuotaInput", () => {
     expect(messageEl.text()).toBe(message);
   });
 
+  it("shows a default-state message only while the input is focused", async () => {
+    const message = "Recommended: Up to 10";
+    const wrapper = mountQuotaInput({ modelValue: 10, message });
+    expect(wrapper.find(".quota-message").exists()).toBe(false);
+
+    await wrapper.findComponent({ name: "QInput" }).vm.$emit("focus");
+    expect(wrapper.find(".quota-message").text()).toBe(message);
+  });
+
+  it("shows a default-state message without focus when alwaysShowHint is set", () => {
+    const message = "Recommended: Up to 10";
+    const wrapper = mountQuotaInput({ modelValue: 10, message, alwaysShowHint: true });
+    expect(wrapper.find(".quota-message").text()).toBe(message);
+  });
+
+  it("marks only the warning state on its container, which colors the underline at rest", () => {
+    const warning = mountQuotaInput({ modelValue: 10, state: EQuotaInputState.Warning, message: "Warning" });
+    expect(warning.find(".quota-input-container").classes()).toContain("quota-input-container--warning");
+
+    const error = mountQuotaInput({ modelValue: 10, state: EQuotaInputState.Error, message: "Error" });
+    expect(error.find(".quota-input-container").classes()).not.toContain("quota-input-container--warning");
+  });
+
+  it("shows the selected unit's label rather than its value", () => {
+    const wrapper = mountQuotaInput({
+      modelValue: 10,
+      unit: Units.Mib,
+      unitOptions: [{ label: "MiB", value: Units.Mib }],
+    });
+    expect(wrapper.findComponent({ name: "QSelect" }).text()).toContain("MiB");
+  });
+
   it("applies error state to input", () => {
     const wrapper = mountQuotaInput({
       modelValue: 10,

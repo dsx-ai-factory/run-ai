@@ -7,6 +7,7 @@ import { computed, type Ref } from "vue";
 import type { AggregatedResources, QuotaStatusNodePool, Resources } from "@/swagger-models/org-unit-service-client";
 import { Units } from "@/swagger-models/org-unit-service-client";
 import { CPU_VALUE_FACTOR, EQuotaEntity } from "@/models/resource.model";
+import { cpuMemoryUnitLabel } from "@/models/org-unit.model";
 import type { INodePoolTotals } from "@/models/org-unit-forms.model";
 import { useSettingStore } from "@/stores/setting.store";
 import { useQuotaValidation } from "@/composables/org-unit/use-quota-validation.composable";
@@ -117,7 +118,7 @@ export function useCpuQuotaValidation(options: IUseCpuQuotaValidationOptions) {
     allocatedNonPreemptible: allocatedNonPreemptibleMemory,
     isLimitQuotaOverSubscriptionEnabled,
     resourceName: "CPU memory",
-    resourceUnit: computed(() => memoryUnit.value),
+    resourceUnit: computed(() => cpuMemoryUnitLabel(memoryUnit.value)),
     entityType,
     subordinateQuota: subordinateMemoryQuota,
     availabilityTotal: parentMemoryQuota,

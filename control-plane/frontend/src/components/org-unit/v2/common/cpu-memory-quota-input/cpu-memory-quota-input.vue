@@ -25,8 +25,8 @@
 import { computed } from "vue";
 import { QuotaInput } from "@/components/org-unit/v2/common/quota-input";
 import type { UnitOption } from "@/components/org-unit/v2/common/quota-input/quota-input.vue";
-import { EQuotaInputState, ECpuMemoryUnit } from "@/models/org-unit.model";
-import { Units } from "@/swagger-models/org-unit-service-client";
+import { CPU_MEMORY_UNIT_OPTIONS, EQuotaInputState, ECpuMemoryUnit } from "@/models/org-unit.model";
+import type { Units } from "@/swagger-models/org-unit-service-client";
 
 export interface Props {
   modelValue: number | null;
@@ -46,11 +46,7 @@ defineEmits<{
   (e: "update:unit", value: Units): void;
 }>();
 
-const unitOptions: UnitOption[] = [
-  { label: ECpuMemoryUnit.MB, value: Units.Mb },
-  { label: ECpuMemoryUnit.GB, value: Units.Gb },
-  { label: ECpuMemoryUnit.MiB, value: Units.Mib },
-];
+const unitOptions: UnitOption[] = CPU_MEMORY_UNIT_OPTIONS;
 
 const rules = computed(() => {
   const rule = () => {

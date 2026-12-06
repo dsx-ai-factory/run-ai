@@ -691,6 +691,7 @@ const handleSaveUnsavedChanges = async (): Promise<void> => {
   isSavingUnsavedChanges.value = true;
   try {
     if (!(await validate())) {
+      if (currentStep.value?.name === EStepNames.CPUQuota) cpuAllocationRef.value?.showInvalid();
       unsavedGuard.cancelPending();
       return;
     }
@@ -981,6 +982,7 @@ onMounted(async () => {
 
 .node-pool-step {
   background: var(--bg-primary-default);
+  box-shadow: var(--shadow-s);
 
   :deep(.runai-expansion-item.q-expansion-item--popup) {
     padding: 0;
@@ -996,6 +998,10 @@ onMounted(async () => {
       padding: 0 var(--space-m);
     }
   }
+}
+
+:deep(.wizard-content-footer) .org-unit-form-footer {
+  padding-top: 30px;
 }
 
 .step-placeholder {

@@ -10,6 +10,7 @@ import { Quasar } from "quasar";
 import CpuAllocationStep from "./cpu-allocation-step.vue";
 import { CpuQuotaInput } from "@/components/org-unit/v2/common/cpu-quota-input";
 import { CpuMemoryQuotaInput } from "@/components/org-unit/v2/common/cpu-memory-quota-input";
+import { QuotaInput } from "@/components/org-unit/v2/common/quota-input";
 import { orgUnitService } from "@/services/control-plane/org-unit.service/org-unit.service";
 import { EQuotaInputState } from "@/models/org-unit.model";
 import { Units, type AggregatedResources, type Resources } from "@/swagger-models/org-unit-service-client";
@@ -180,6 +181,26 @@ describe("CpuAllocationStep", () => {
     expect(orgUnitService.batchPatchDepartmentNodePoolResources).not.toHaveBeenCalled();
   });
 
+  it("says why it can't save only while a value is invalid", async () => {
+    const subordinateResources = [
+      { nodePool: POOL, cpu: { deserved: 8000 }, memory: { deserved: 0, units: Units.Mb } },
+    ] as AggregatedResources[];
+    await mountStep(
+      { resources: [resource({ cpu: { deserved: 10000, limit: -1, overQuotaWeight: 3 } })], subordinateResources },
+      true,
+    );
+    const showInvalid = () => (wrapper.vm as unknown as { showInvalid: () => void }).showInvalid();
+
+    showInvalid();
+    await flushPromises();
+    expect(wrapper.find("[role='alert']").exists()).toBe(false);
+
+    await setCpu(2);
+    showInvalid();
+    await flushPromises();
+    expect(wrapper.find("[role='alert']").text()).toBe("Fix the CPU quota before saving.");
+  });
+
   it("takes newly saved values from its resources and discards edits back to them", async () => {
     await mountStep();
     await setCpu(6);
@@ -207,6 +228,34 @@ describe("CpuAllocationStep", () => {
       expect(memoryInput().vm.$attrs.disable).toBe(readOnly);
     },
   );
+
+  it("keeps the recommendation visible as one paragraph and doesn't take focus", async () => {
+    await mountStep({
+      resources: [resource({ cpu: { deserved: 50000, limit: -1, overQuotaWeight: 3 } })],
+      nodePoolQuotaStatuses: [{ nodePoolName: POOL.name, allocatedNonPreemptible: { cpu: 10000 } }],
+      nodePoolTotals: { [POOL.name]: { cpuCores: 192 } },
+    });
+
+    expect(cpuInput().props("state")).toBe(EQuotaInputState.Default);
+    expect(cpuInput().props("message")).toBe(
+      "Recommended: From 10 to 192. Non-preemptible workload usage: 10 cores. Node pool's total: 192 cores",
+    );
+    for (const input of [cpuInput(), memoryInput()]) {
+      const quotaInput = input.findComponent(QuotaInput);
+      expect(quotaInput.props("alwaysShowHint")).toBe(true);
+      expect(quotaInput.props("autofocus")).toBe(false);
+    }
+  });
+
+  it("names the memory unit MiB in its messages", async () => {
+    await mountStep({
+      resources: [resource({ memory: { deserved: 4096, limit: -1, overQuotaWeight: 3, units: Units.Mib } })],
+      nodePoolTotals: { [POOL.name]: { memoryBytes: 2048 * 1048576 } },
+    });
+
+    expect(memoryInput().props("state")).toBe(EQuotaInputState.Warning);
+    expect(memoryInput().props("message")).toContain("up to 2048 MiB.");
+  });
 
   it("says 'for the department' with a single node pool", async () => {
     await mountStep({ isOnlyNodePool: true });

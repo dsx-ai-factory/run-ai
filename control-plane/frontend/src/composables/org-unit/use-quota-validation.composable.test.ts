@@ -262,7 +262,7 @@ describe("useQuotaValidation", () => {
       allocatedNonPreemptible.value = 10.5;
       const validation = createValidation();
       expect(validation.quotaMessage.value).toContain(
-        "The project's quota is less than the usage by non-preemptive workloads. To remain above the usage, enter a number above 10.50 GPUs.",
+        "The project's quota is less than the usage by non-preemptible workloads. To remain above the usage, enter a number above 10.50 GPUs.",
       );
     });
 
@@ -281,7 +281,7 @@ describe("useQuotaValidation", () => {
       allocatedNonPreemptible.value = 10;
       const validation = createValidation();
       expect(validation.quotaMessage.value).toContain("Recommended: From 10 to 50");
-      expect(validation.quotaMessage.value).toContain("Non-preemptive workload usage: 10 GPUs");
+      expect(validation.quotaMessage.value).toContain("Non-preemptible workload usage: 10 GPUs");
       expect(validation.quotaMessage.value).toContain("Department's quota: 50 GPUs");
     });
 
@@ -298,7 +298,7 @@ describe("useQuotaValidation", () => {
       parentLimit.value = null;
       allocatedNonPreemptible.value = 10;
       const validation = createValidation();
-      expect(validation.quotaMessage.value).toBe("Non-preemptive workload usage: 10 GPUs");
+      expect(validation.quotaMessage.value).toBe("Non-preemptible workload usage: 10 GPUs");
     });
 
     it("should use singular unit when value is 1 (e.g., '1 GPU' not '1 GPUs')", () => {
@@ -306,7 +306,7 @@ describe("useQuotaValidation", () => {
       parentLimit.value = null;
       allocatedNonPreemptible.value = 1;
       const validation = createValidation();
-      expect(validation.quotaMessage.value).toBe("Non-preemptive workload usage: 1 GPU");
+      expect(validation.quotaMessage.value).toBe("Non-preemptible workload usage: 1 GPU");
     });
 
     it("should use plural unit when value is not 1", () => {
@@ -314,7 +314,7 @@ describe("useQuotaValidation", () => {
       parentLimit.value = null;
       allocatedNonPreemptible.value = 2;
       const validation = createValidation();
-      expect(validation.quotaMessage.value).toBe("Non-preemptive workload usage: 2 GPUs");
+      expect(validation.quotaMessage.value).toBe("Non-preemptible workload usage: 2 GPUs");
     });
 
     it("should return empty message when no usage or limit exists", () => {
@@ -330,7 +330,7 @@ describe("useQuotaValidation", () => {
       parentLimit.value = -1;
       allocatedNonPreemptible.value = 10;
       const validation = createValidation();
-      expect(validation.quotaMessage.value).toBe("Non-preemptive workload usage: 10 GPUs");
+      expect(validation.quotaMessage.value).toBe("Non-preemptible workload usage: 10 GPUs");
     });
 
     it("should format decimal values correctly", () => {
@@ -499,7 +499,7 @@ describe("useQuotaValidation", () => {
       });
       expect(validation.quotaState.value).toBe(EQuotaInputState.Warning);
       expect(validation.quotaMessage.value).toContain(
-        "The project's quota is less than the usage by non-preemptive workloads. To remain above the usage, enter a number above 8 cores.",
+        "The project's quota is less than the usage by non-preemptible workloads. To remain above the usage, enter a number above 8 cores.",
       );
     });
 
@@ -631,7 +631,7 @@ describe("useQuotaValidation", () => {
       });
       expect(validation.quotaState.value).toBe(EQuotaInputState.Warning);
       expect(validation.quotaMessage.value).toContain(
-        "The project's quota is less than the usage by non-preemptive workloads. To remain above the usage, enter a number above 64 GB.",
+        "The project's quota is less than the usage by non-preemptible workloads. To remain above the usage, enter a number above 64 GB.",
       );
     });
 
@@ -682,7 +682,7 @@ describe("useQuotaValidation", () => {
       expect(validation.quotaState.value).toBe(EQuotaInputState.Default);
       expect(validation.quotaMessage.value).toContain("5120");
       expect(validation.quotaMessage.value).toContain(
-        "Recommended: From 5120 to 20480.<br> Non-preemptive workload usage: 5120 GB.<br> Department's quota: 20480 GB",
+        "Recommended: From 5120 to 20480.<br> Non-preemptible workload usage: 5120 GB.<br> Department's quota: 20480 GB",
       );
       expect(validation.quotaMessage.value).toContain("20480");
     });
@@ -855,7 +855,7 @@ describe("useQuotaValidation", () => {
         resourceUnit: "cores",
       });
       // Non-preemptible check comes first in the composable
-      expect(validation.quotaMessage.value).toContain("less than the usage by non-preemptive workloads");
+      expect(validation.quotaMessage.value).toContain("less than the usage by non-preemptible workloads");
     });
   });
 
@@ -894,7 +894,7 @@ describe("useQuotaValidation", () => {
         entityType: EQuotaEntity.project,
       });
       expect(validation.quotaMessage.value).toBe(
-        "Recommended: From 10 to 100.<br> Non-preemptive workload usage: 10 cores.<br> Department's quota: 100 cores",
+        "Recommended: From 10 to 100.<br> Non-preemptible workload usage: 10 cores.<br> Department's quota: 100 cores",
       );
     });
 
@@ -908,7 +908,7 @@ describe("useQuotaValidation", () => {
         entityType: EQuotaEntity.department,
       });
       expect(validation.quotaMessage.value).toBe(
-        "Recommended: From 10 to 100.<br> Non-preemptive workload usage: 10 cores.<br> Node pool's total: 100 cores",
+        "Recommended: From 10 to 100.<br> Non-preemptible workload usage: 10 cores.<br> Node pool's total: 100 cores",
       );
     });
 
@@ -944,7 +944,7 @@ describe("useQuotaValidation", () => {
         resourceName: "CPU",
         resourceUnit: "cores",
       });
-      expect(validation.quotaMessage.value).toBe("Non-preemptive workload usage: 10 cores");
+      expect(validation.quotaMessage.value).toBe("Non-preemptible workload usage: 10 cores");
     });
 
     it("should use project-specific exceeded quota message", () => {
@@ -1023,7 +1023,7 @@ describe("useQuotaValidation", () => {
         isLimitQuotaOverSubscriptionEnabled: ref(false),
       });
       expect(validation.quotaMessage.value).toContain(
-        "The project's quota is less than the usage by non-preemptive workloads",
+        "The project's quota is less than the usage by non-preemptible workloads",
       );
     });
 
@@ -1100,7 +1100,7 @@ describe("useQuotaValidation", () => {
       // isUnderAllocatedNonPreemptible: quotaValue (-0.5) < allocatedNonPreemptible (0) = true
       expect(validation.isUnderAllocatedNonPreemptible.value).toBe(true);
       expect(validation.quotaMessage.value).toBe(
-        "The project's quota is less than the usage by non-preemptive workloads.",
+        "The project's quota is less than the usage by non-preemptible workloads.",
       );
       expect(validation.quotaMessage.value).not.toContain("enter a number");
     });
@@ -1110,7 +1110,7 @@ describe("useQuotaValidation", () => {
       allocatedNonPreemptible.value = 10;
       const validation = createValidation();
       expect(validation.quotaMessage.value).toBe(
-        "The project's quota is less than the usage by non-preemptive workloads. To remain above the usage, enter a number above 10 GPUs.",
+        "The project's quota is less than the usage by non-preemptible workloads. To remain above the usage, enter a number above 10 GPUs.",
       );
     });
   });

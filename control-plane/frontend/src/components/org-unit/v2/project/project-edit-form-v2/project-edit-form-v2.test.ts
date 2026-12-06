@@ -856,7 +856,7 @@ describe("ProjectEditFormV2", () => {
       const cpuQuotaStep = wrapper.findComponent(CpuQuotaStep);
       const cpuInput = cpuQuotaStep.findComponent(CpuQuotaInput);
 
-      expect(cpuInput.props("message")).toContain("less than the usage by non-preemptive workloads");
+      expect(cpuInput.props("message")).toContain("less than the usage by non-preemptible workloads");
     });
 
     it("displays recommended value message when quota is within limits", async () => {

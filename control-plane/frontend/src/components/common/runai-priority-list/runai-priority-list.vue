@@ -250,7 +250,7 @@ const showTitleTooltipIfTruncated = (event: Event, item: string): void => {
   height: 60px;
   min-height: 60px;
   gap: var(--space-s);
-  padding: var(--space-s);
+  padding: var(--space-s) var(--space-m) var(--space-s) var(--space-s);
   box-shadow: inset 0 -1px 0 var(--border-subtle);
 
   &:hover {
@@ -264,7 +264,7 @@ const showTitleTooltipIfTruncated = (event: Event, item: string): void => {
 
 .item-select {
   display: flex;
-  flex: 1;
+  flex: 0 1 150px;
   align-items: center;
   align-self: stretch;
   gap: var(--space-m);
@@ -294,10 +294,16 @@ const showTitleTooltipIfTruncated = (event: Event, item: string): void => {
   border-radius: var(--b-border-radius-radius-xs);
   background: var(--b-bg-secondary-default);
   color: var(--text-tertiary);
+
+  // The design's badge is Bold 12/18; the shared text-b-body1-bold class is ExtraBold 12/16.8.
+  &.text-b-body1-bold {
+    font-weight: 700;
+    line-height: 18px;
+  }
 }
 
 .item-title {
-  flex: 1;
+  flex: 0 1 112px;
   min-width: 0;
   word-break: break-word;
 

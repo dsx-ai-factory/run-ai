@@ -118,7 +118,7 @@ const GpuAllocationStepStub = defineComponent({
   },
 });
 
-const cpuStep = { dirty: false, savesInFooter: false, save: vi.fn(), discard: vi.fn() };
+const cpuStep = { dirty: false, savesInFooter: false, save: vi.fn(), discard: vi.fn(), showInvalid: vi.fn() };
 
 const CpuAllocationStepStub = defineComponent({
   name: "CpuAllocationStep",
@@ -141,6 +141,7 @@ const CpuAllocationStepStub = defineComponent({
         emit("saved");
       },
       discard: () => cpuStep.discard(),
+      showInvalid: () => cpuStep.showInvalid(),
       get isDirty() {
         return cpuStep.dirty;
       },
@@ -252,6 +253,7 @@ describe("DepartmentEditFormV3", () => {
     cpuStep.dirty = false;
     cpuStep.savesInFooter = false;
     cpuStep.save.mockReset().mockResolvedValue(undefined);
+    cpuStep.showInvalid.mockReset();
     administrators.validation = { valid: true };
     administrators.hasPending = true;
     administrators.save.mockReset().mockResolvedValue(undefined);
@@ -1282,6 +1284,26 @@ describe("DepartmentEditFormV3", () => {
 
       expect(cpuStep.save).toHaveBeenCalledOnce();
       expect(wrapper.findComponent({ name: "RunaiWizardLayout" }).props("activeStep")).toBe(EStepNames.GpuQuota);
+    });
+
+    it("has the step say why when Save changes is clicked with an invalid CPU value", async () => {
+      mockRouteQuery.stepName = EStepNames.CPUQuota;
+      const validate = vi
+        .spyOn((RunaiFormWrapper as unknown as { methods: { validate: () => Promise<boolean> } }).methods, "validate")
+        .mockResolvedValue(false);
+      const wrapper = mountForm({ isNewDepartment: false });
+      await flushPromises();
+      cpuStep.dirty = true;
+
+      wrapper.findComponent(OrgUnitFormFooter).vm.$emit("next");
+      await flushPromises();
+      wrapper.findComponent(UnsavedChangesDialog).vm.$emit("save");
+      await flushPromises();
+
+      expect(cpuStep.showInvalid).toHaveBeenCalledOnce();
+      expect(cpuStep.save).not.toHaveBeenCalled();
+      expect(wrapper.findComponent({ name: "RunaiWizardLayout" }).props("activeStep")).toBe(EStepNames.CPUQuota);
+      validate.mockRestore();
     });
 
     it.each(["submit-and-continue", "submit-and-close"])(

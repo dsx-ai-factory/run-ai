@@ -8,6 +8,7 @@ import { describe, it, expect } from "vitest";
 import { Quasar } from "quasar";
 import CpuMemoryQuotaInput from "./cpu-memory-quota-input.vue";
 import { EQuotaInputState, ECpuMemoryUnit } from "@/models/org-unit.model";
+import { Units } from "@/swagger-models/org-unit-service-client";
 
 describe("CpuMemoryQuotaInput", () => {
   const mountComponent = (props = {}) => {
@@ -34,10 +35,14 @@ describe("CpuMemoryQuotaInput", () => {
       expect(wrapper.text()).toContain("CPU memory");
     });
 
-    it("renders unit selector with MB, GB, and MiB options", () => {
+    it("offers the units as MB, MiB and GB, in that order", () => {
       const wrapper = mountComponent();
       const select = wrapper.findComponent({ name: "QSelect" });
-      expect(select.exists()).toBe(true);
+      expect(select.props("options")).toEqual([
+        { label: "MB", value: Units.Mb },
+        { label: "MiB", value: Units.Mib },
+        { label: "GB", value: Units.Gb },
+      ]);
     });
 
     it("defaults to MB unit", () => {

@@ -6,12 +6,15 @@
 <template>
   <div class="cpu-allocation-step" :aid="`department-cpu-allocation-${nodePoolName}`">
     <div class="cpu-allocation-content">
-      <p class="cpu-allocation-description text-b-main text-body2">{{ description }}</p>
+      <p class="cpu-allocation-description text-b-subtitle2">{{ description }}</p>
+      <!-- eslint-disable vuejs-accessibility/no-autofocus -- turns off the input's default autofocus -->
       <cpu-quota-input
         v-model="cpuQuota"
         aid="cpu-quota-input"
         :state="cpuQuotaState"
-        :message="cpuQuotaMessage"
+        :message="flowing(cpuQuotaMessage)"
+        :autofocus="false"
+        always-show-hint
         :disable="readOnly || saving"
       />
       <cpu-memory-quota-input
@@ -19,10 +22,13 @@
         aid="cpu-memory-quota-input"
         :unit="memoryUnit"
         :state="memoryQuotaState"
-        :message="memoryQuotaMessage"
+        :message="flowing(memoryQuotaMessage)"
+        :autofocus="false"
+        always-show-hint
         :disable="readOnly || saving"
         @update:unit="memoryUnit = $event"
       />
+      <!-- eslint-enable vuejs-accessibility/no-autofocus -->
     </div>
     <div v-if="showSaveButton" class="cpu-allocation-actions row items-center justify-end no-wrap">
       <p v-if="message" class="cpu-allocation-message text-negative q-mb-none" role="alert">{{ message }}</p>
@@ -134,6 +140,9 @@ const { cpuQuotaState, cpuQuotaMessage, memoryQuotaState, memoryQuotaMessage } =
   nodePoolTotals: () => props.nodePoolTotals,
 });
 
+// The shared hint breaks after each sentence; this step's design runs it as one paragraph.
+const flowing = (text: string) => text.replaceAll("<br>", "");
+
 const normalized = (value: number | null) => (isUnlimited(value) ? null : value);
 const isDirty = computed(
   () =>
@@ -168,10 +177,16 @@ function patchRequest() {
   };
 }
 
+const INVALID_MESSAGE = "Fix the CPU quota before saving.";
+
+function showInvalid(): void {
+  if (hasError.value) message.value = INVALID_MESSAGE;
+}
+
 async function save(): Promise<void> {
   if (props.readOnly || !isDirty.value) return;
   if (hasError.value) {
-    message.value = "Fix the CPU quota before saving.";
+    message.value = INVALID_MESSAGE;
     throw new Error(message.value);
   }
   saving.value = true;
@@ -201,7 +216,7 @@ async function saveFromCard(): Promise<void> {
   await save().catch(() => undefined);
 }
 
-defineExpose({ save, discard, isDirty, savesInFooter });
+defineExpose({ save, discard, showInvalid, isDirty, savesInFooter });
 </script>
 
 <style scoped lang="scss">
@@ -228,11 +243,27 @@ defineExpose({ save, discard, isDirty, savesInFooter });
   width: 60px;
 }
 
+.cpu-allocation-content :deep(.q-placeholder::placeholder) {
+  color: var(--b-text-main);
+}
+
+// Keeps the message under the number input instead of running under the unit select.
+.cpu-allocation-content :deep(.quota-message) {
+  width: 180px;
+  min-width: 0;
+  margin-top: 7px;
+}
+
 .cpu-allocation-actions {
   gap: var(--space-m);
   height: 48px;
   padding: 0 var(--space-m);
   border-top: 1px solid var(--border-subtle);
+}
+
+.cpu-allocation-actions :deep(.q-btn) {
+  min-height: 38px;
+  padding: 0 10px;
 }
 
 .cpu-allocation-message {
