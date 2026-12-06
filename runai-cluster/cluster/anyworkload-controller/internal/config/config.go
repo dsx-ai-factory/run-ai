@@ -42,6 +42,12 @@ type Config struct {
 	// Kept as the raw string because the config decoder has no string-to-map
 	// hook; use AgentNodeSelector for the parsed form.
 	SnapshotAgentNodeSelector string `mapstructure:"SNAPSHOT_AGENT_NODE_SELECTOR"`
+
+	// SnapshotSeccompProfileDeployed reports whether the Snapshot installation
+	// wrote its seccomp profile to the nodes. The restore webhook names the
+	// profile on restore pods only then: a pod naming a profile its node lacks
+	// cannot start its container.
+	SnapshotSeccompProfileDeployed bool `mapstructure:"SNAPSHOT_SECCOMP_PROFILE_DEPLOYED"`
 }
 
 // SetDefaults applies defaults to c.
@@ -50,6 +56,7 @@ func (c *Config) SetDefaults() {
 	c.RestartMaxConcurrentReconciles = 10
 	c.RestartFrameworkDeletionTimeoutSec = 600
 	c.SnapshotEnabled = false
+	c.SnapshotSeccompProfileDeployed = true
 }
 
 // AgentNodeSelector parses SnapshotAgentNodeSelector into the selector to put

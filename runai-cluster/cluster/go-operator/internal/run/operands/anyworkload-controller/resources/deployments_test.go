@@ -495,3 +495,59 @@ func TestSnapshotSettingsComeFromRunaiPublic(t *testing.T) {
 		})
 	}
 }
+
+// The Snapshot chart adds the deploy-seccomp init container to its agent only
+// with seccomp.deploy on, so its presence is how the setting is read.
+func TestSnapshotSeccompProfileDeployedFollowsTheAgent(t *testing.T) {
+	agent := func(initContainers ...corev1.Container) *appsv1.DaemonSet {
+		return &appsv1.DaemonSet{
+			ObjectMeta: metav1.ObjectMeta{Name: "snapshot-agent", Namespace: "snapshot"},
+			Spec: appsv1.DaemonSetSpec{
+				Template: corev1.PodTemplateSpec{Spec: corev1.PodSpec{InitContainers: initContainers}},
+			},
+		}
+	}
+
+	tests := []struct {
+		name    string
+		objects []client.Object
+		want    string
+	}{
+		{
+			name:    "the agent writes the profile",
+			objects: []client.Object{agent(corev1.Container{Name: "deploy-seccomp"})},
+			want:    "true",
+		},
+		{
+			name:    "the agent has no init container",
+			objects: []client.Object{agent()},
+			want:    "false",
+		},
+		{
+			name:    "the agent has another init container",
+			objects: []client.Object{agent(corev1.Container{Name: "install-binaries"})},
+			want:    "false",
+		},
+		{
+			// Unknown is not "not deployed": restore pods stay as they were
+			// before the setting was detected.
+			name: "no agent to read",
+			want: "true",
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			k8sClient := fake.NewClientBuilder().WithObjects(tc.objects...).Build()
+
+			object, err := NewDeploymentResource("anyworkload-controller", k8sClient,
+				utils.GetDefaultRunaiConfig()).Object(context.Background())
+			if err != nil {
+				t.Fatalf("build deployment: %v", err)
+			}
+
+			envVars := object.(*appsv1.Deployment).Spec.Template.Spec.Containers[0].Env
+			assertEnvValue(t, envVars, "SNAPSHOT_SECCOMP_PROFILE_DEPLOYED", tc.want)
+		})
+	}
+}

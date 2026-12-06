@@ -111,6 +111,12 @@ func (d *DeploymentResource) Object(ctx context.Context) (client.Object, error) 
 	if err != nil {
 		return nil, fmt.Errorf("build anyworkload-controller environment: %w", err)
 	}
+	envVars = append(envVars, v1.EnvVar{
+		// Whether Snapshot wrote its seccomp profile to the nodes. The restore
+		// webhook names the profile on restore pods only then.
+		Name:  "SNAPSHOT_SECCOMP_PROFILE_DEPLOYED",
+		Value: strconv.FormatBool(d.snapshotSeccompProfileDeployed(ctx)),
+	})
 
 	deployment.Spec.Template.Spec = v1.PodSpec{
 		ServiceAccountName: name,
@@ -191,6 +197,29 @@ func (d *DeploymentResource) snapshotSettings(ctx context.Context) (bool, string
 		return true, ""
 	}
 	return true, nodeSelector
+}
+
+// snapshotSeccompInitContainer is the init container the Snapshot chart adds to
+// its agent DaemonSet with seccomp.deploy on, to write the profile to the node.
+// The chart value shows nowhere else the operator can read.
+const snapshotSeccompInitContainer = "deploy-seccomp"
+
+// snapshotSeccompProfileDeployed reports whether the Snapshot installation
+// writes its seccomp profile to the nodes. Read off the agent DaemonSet here
+// rather than published in runai-public: only this deployment uses it. An agent
+// that cannot be read counts as deployed: the Snapshot chart's default, and
+// what the restore webhook assumed before this was detected.
+func (d *DeploymentResource) snapshotSeccompProfileDeployed(ctx context.Context) bool {
+	cfg := d.runaiConfig.Spec.Snapshot
+	agent := &appsv1.DaemonSet{}
+	key := types.NamespacedName{Name: cfg.AgentDaemonSetName(), Namespace: cfg.GetNamespace()}
+	if err := d.k8sReader.Get(ctx, key, agent); err != nil {
+		return true
+	}
+
+	return slices.ContainsFunc(agent.Spec.Template.Spec.InitContainers, func(container v1.Container) bool {
+		return container.Name == snapshotSeccompInitContainer
+	})
 }
 
 func (d *DeploymentResource) buildEnvVars(config *anyworkload_controller.AnyworkloadController, internal *runv1_internal.Internal,

@@ -87,11 +87,12 @@ func run() error {
 	if cfg.SnapshotEnabled {
 		log.Info().
 			Str("agentNodeSelector", cfg.SnapshotAgentNodeSelector).
+			Bool("seccompProfileDeployed", cfg.SnapshotSeccompProfileDeployed).
 			Msg("snapshot integration enabled")
 		options = append(options,
 			// Before the plugin builds its watches on Snapshot's kinds; manager setups run later.
 			app.WithSchemeBuilders(snapshotv1alpha1.AddToScheme),
-			app.WithManagerSetup(snapshotrestore.NewSetup(cfg.AgentNodeSelector())),
+			app.WithManagerSetup(snapshotrestore.NewSetup(cfg.AgentNodeSelector(), cfg.SnapshotSeccompProfileDeployed)),
 			app.WithManagerSetup(snapshotIntegration.NewSetup()),
 		)
 	} else {

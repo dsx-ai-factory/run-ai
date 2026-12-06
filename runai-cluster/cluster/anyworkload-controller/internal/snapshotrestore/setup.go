@@ -22,7 +22,7 @@ import (
 // NewSetup returns a manager setup that serves the restore webhook. Registered
 // only when Snapshot is installed, on the same fact that gates the webhook
 // configuration, so the path and its routes appear together.
-func NewSetup(agentNodeSelector map[string]string) func(context.Context, ctrl.Manager) error {
+func NewSetup(agentNodeSelector map[string]string, seccompProfileDeployed bool) func(context.Context, ctrl.Manager) error {
 	return func(_ context.Context, manager ctrl.Manager) error {
 		// This manager only: Snapshot is optional, so its types do not belong
 		// in the shared scheme.
@@ -31,7 +31,7 @@ func NewSetup(agentNodeSelector map[string]string) func(context.Context, ctrl.Ma
 		}
 
 		// GetAPIReader, not GetClient: the grant is get only.
-		handler := NewMutator(manager.GetAPIReader(), agentNodeSelector)
+		handler := NewMutator(manager.GetAPIReader(), agentNodeSelector, seccompProfileDeployed)
 		manager.GetWebhookServer().Register(constants.SnapshotRestoreWebhookPath,
 			&webhook.Admission{Handler: handler})
 		return nil
