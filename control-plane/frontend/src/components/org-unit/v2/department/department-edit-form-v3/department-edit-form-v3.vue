@@ -80,7 +80,9 @@
         v-else-if="isNodePoolStep"
         v-model="guardedSelectedNodePool"
         class="node-pool-step"
-        :node-pools="stepNodePools"
+        :node-pools="departmentNodePools"
+        :disabled-node-pools="disabledNodePools"
+        :disabled-node-pool-tooltip="EOrgUnitFormTooltip.NodePoolCpuQuotaDisabled"
         :always-show="!isSingleNodePool"
         :hide-reorder="readOnly"
         :disable-reorder="!isReorderStep || isDepartmentSubmitting"
@@ -404,11 +406,15 @@ provide(
 
 const departmentNodePools = computed<string[]>(() => withClusterPools(localDepartment.value.defaultNodePools ?? []));
 
-const stepNodePools = computed<string[]>(() => {
-  const ordered = departmentNodePools.value;
-  if (currentStep.value?.name !== EStepNames.CPUQuota) return ordered;
-  return ordered.filter((name) => cpuQuotaPoolNames.value.has(name));
-});
+// The CPU step lists every pool, so the order matches the other steps, but only CPU quota pools can be opened.
+const disabledNodePools = computed<string[]>(() =>
+  currentStep.value?.name === EStepNames.CPUQuota
+    ? departmentNodePools.value.filter((name) => !cpuQuotaPoolNames.value.has(name))
+    : [],
+);
+const selectableNodePools = computed<string[]>(() =>
+  departmentNodePools.value.filter((name) => !disabledNodePools.value.includes(name)),
+);
 
 const selectedNodePool = ref("");
 const gpuAllocationRef = ref<InstanceType<typeof GpuAllocationStep>>();
@@ -468,7 +474,7 @@ const summaryNodePoolResources = computed(() =>
 );
 
 watch(
-  stepNodePools,
+  selectableNodePools,
   (nodePools) => {
     if (!nodePools.includes(selectedNodePool.value)) {
       selectedNodePool.value = nodePools[0] ?? "";

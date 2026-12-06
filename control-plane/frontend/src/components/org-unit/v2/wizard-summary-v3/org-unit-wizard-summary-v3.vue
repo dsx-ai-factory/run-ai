@@ -132,6 +132,9 @@ const sections = computed<ISummarySection[]>(() => [
 .summary-section-title {
   height: 32px;
   gap: var(--space-xs);
+
+  // Matches the help icons in the scheduling table's headers; runai-tooltip pins its icon to this variable.
+  --icon-size-default: var(--icon-size-small);
 }
 
 .summary-section-value {

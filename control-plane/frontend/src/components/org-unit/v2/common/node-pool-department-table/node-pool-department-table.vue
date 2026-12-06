@@ -663,14 +663,14 @@ const headerTooltips = computed<Record<string, string>>(() => {
     quota: `These GPUs are guaranteed to the ${name} and allocated before any sharing whenever its workloads request them. Cluster conditions such as fragmentation can occasionally prevent the full quota from being allocated. ${isProject.value ? "Across all projects, quota cannot exceed the department’s quota." : "Across all departments, quota cannot exceed the node pool capacity."}`,
     department: `The highest rank receives over-quota capacity first. Unused capacity flows down to the next rank, where it is distributed proportionally by weight within the rank. Select ${name}s to move them to another rank.`,
     weight: ranked.value
-      ? `The weight determines each ${name}’s proportional share of the over-quota resources within its rank. Unused capacity flows down to the next rank, where it is distributed by weight.`
+      ? `The weight determines each ${name}’s proportional share of the over-quota resources within its rank. Unused capacity flows down to the next rank, where it is distributed by weight. A ${name} with 0 guaranteed GPUs gets the minimum weight (<0.1%) and receives resources only when higher ranks or other ${name}s in its rank leave capacity unused.`
       : automatic.value && !props.settingsReadonly
         ? `Automatic weight is derived from the ${name}’s Guaranteed GPU quota. Zero-quota ${name}s receive a small minimum weight. Custom weights can be set in Advanced settings.`
-        : `The weight determines each ${name}’s proportional share of the resources.`,
+        : `The weight determines each ${name}’s proportional share of the resources. A ${name} with 0 guaranteed GPUs gets the minimum weight (<0.1%) and receives resources only when others leave them unused.`,
     limit: hasQuota.value
       ? `This is the upper limit of GPUs a ${name} can consume from a node pool, combining assigned quota and over-quota.`
       : `The maximum number of GPUs a ${name} can use from this node pool.`,
-    result: `View a visual summary of each ${name}’s resource settings. Turn on Simulate workload demand to see how GPUs would be allocated based on real-time demand.`,
+    result: `View a visual summary of each ${name}’s resource settings. Turn on Simulate workload demand to see how GPUs would be allocated based on real-time demand.${isProject.value ? " The simulation assumes no other department is using GPUs." : ""}`,
   };
 });
 const order = (name: string) => schedulingColumnOrder(name, gpuFields.value);

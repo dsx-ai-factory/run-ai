@@ -15,6 +15,7 @@ export enum EOrgUnitFormTooltip {
   GpuQuotaAvailabilityProject = "Unassigned: The number of GPUs not assigned as quota to subordinate projects. Total: The total GPU quota assigned to the department in this node pool.",
   GpuQuotaAvailabilityDepartment = "Unassigned: The number of GPUs not assigned to subordinate projects. Total: The total number of GPUs assigned to the department in this node pool.",
   NodePoolsPriorityOrder = "Use the arrows to set the default order by which workloads are scheduled onto node pools. Workloads try the first (top) pool and then move to the next available one. Workload submitters can override this order.",
+  NodePoolCpuQuotaDisabled = "To enable CPU quota go to the node pool's form",
   NodePoolsPriorityOrderReadOnly = "The default order by which workloads are scheduled onto node pools. Workloads try the first (top) pool and then move to the next available one. Workload submitters can override this order.",
   NodePoolsReorderOnGpuStep = "To reorder node pools, go to the GPU allocation step",
   DepartmentAdministrators = "Department administrators can manage the department and its projects. Adding them here enables an access rule scoped to the department. It can be edited later in the department.",

@@ -14,6 +14,8 @@
         hideReorder ? EOrgUnitFormTooltip.NodePoolsPriorityOrderReadOnly : EOrgUnitFormTooltip.NodePoolsPriorityOrder
       "
       :items="nodePools"
+      :disabled-items="disabledNodePools"
+      :disabled-item-tooltip="disabledNodePoolTooltip"
       :model-value="modelValue"
       :disable-reorder="disableReorder"
       :disable-reorder-tooltip="disableReorderTooltip"
@@ -34,6 +36,8 @@ import { EOrgUnitFormTooltip } from "@/models/org-unit-forms.model";
 
 export interface Props {
   nodePools: string[];
+  disabledNodePools?: string[];
+  disabledNodePoolTooltip?: string;
   modelValue: string;
   disableReorder?: boolean;
   disableReorderTooltip?: string;
@@ -42,6 +46,7 @@ export interface Props {
 }
 
 const props = withDefaults(defineProps<Props>(), {
+  disabledNodePools: () => [],
   disableReorder: false,
   hideReorder: false,
   alwaysShow: false,

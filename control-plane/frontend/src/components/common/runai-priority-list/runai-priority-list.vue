@@ -44,14 +44,25 @@
           @mouseleave="hoveredTruncatedItem = null"
           @focusout="hoveredTruncatedItem = null"
         >
+          <!-- aria-disabled instead of disabled keeps the item hoverable and focusable, so its tooltip can explain why. -->
           <button
             type="button"
             class="item-select"
+            :class="{ 'item-select--disabled': isItemDisabled(item) }"
             :aid="`${aid}-select-${item}`"
             :aria-current="item === modelValue ? 'true' : undefined"
-            :aria-describedby="showDisabledReason ? disabledReasonId : undefined"
-            @click="emit('update:model-value', item)"
+            :aria-disabled="isItemDisabled(item) ? 'true' : undefined"
+            :aria-describedby="itemDescribedBy(item)"
+            @click="!isItemDisabled(item) && emit('update:model-value', item)"
           >
+            <q-tooltip
+              v-if="isItemDisabled(item) && disabledItemTooltip"
+              anchor="bottom middle"
+              self="top middle"
+              max-width="300px"
+            >
+              {{ disabledItemTooltip }}
+            </q-tooltip>
             <q-badge class="item-number text-b-body1-bold" :aid="`${aid}-item-number-${item}`">{{ index + 1 }}</q-badge>
             <span
               class="item-title ellipsis-2-lines"
@@ -96,6 +107,9 @@
     <span v-if="showDisabledReason" :id="disabledReasonId" class="priority-list-sr-only">
       {{ disableReorderTooltip }}
     </span>
+    <span v-if="disabledItems.length && disabledItemTooltip" :id="disabledItemReasonId" class="priority-list-sr-only">
+      {{ disabledItemTooltip }}
+    </span>
     <span class="priority-list-sr-only" aria-live="polite" aria-atomic="true">{{ moveAnnouncement }}</span>
   </section>
 </template>
@@ -110,6 +124,8 @@ import { runaiIcons, toQuasarIconName } from "@/plugins/runai-icons.catalog";
 export interface Props {
   title: string;
   items: string[];
+  disabledItems?: string[];
+  disabledItemTooltip?: string;
   modelValue: string;
   subtitle?: string;
   tooltip?: string;
@@ -120,6 +136,7 @@ export interface Props {
 }
 
 const props = withDefaults(defineProps<Props>(), {
+  disabledItems: () => [],
   disableReorder: false,
   hideReorder: false,
   aid: "runai-priority-list",
@@ -141,6 +158,17 @@ const rowRefs = new Map<string, HTMLElement>();
 const disabledReasonId = useId();
 const showDisabledReason = computed(() => props.disableReorder && !props.hideReorder && !!props.disableReorderTooltip);
 const arrowDisabledTooltip = computed(() => (props.disableReorder ? props.disableReorderTooltip : undefined));
+const disabledItemReasonId = useId();
+
+const isItemDisabled = (item: string): boolean => props.disabledItems.includes(item);
+
+const itemDescribedBy = (item: string): string | undefined => {
+  const ids = [
+    showDisabledReason.value ? disabledReasonId : undefined,
+    isItemDisabled(item) && props.disabledItemTooltip ? disabledItemReasonId : undefined,
+  ].filter(Boolean);
+  return ids.length ? ids.join(" ") : undefined;
+};
 
 const setRowRef = (item: string, row: Element | ComponentPublicInstance | null): void => {
   const element = row && "$el" in row ? row.$el : row;
@@ -188,6 +216,7 @@ const announceDraggedItem = (event: DraggableEvent): void => {
 };
 
 const showTitleTooltipIfTruncated = (event: Event, item: string): void => {
+  if (isItemDisabled(item)) return;
   const title = (event.currentTarget as HTMLElement).querySelector<HTMLElement>(".item-title");
   const isTruncated = !!title && title.scrollHeight > title.clientHeight;
   hoveredTruncatedItem.value = isTruncated ? item : null;
@@ -281,6 +310,15 @@ const showTitleTooltipIfTruncated = (event: Event, item: string): void => {
   &:focus-visible {
     outline: 2px solid var(--border-strong);
     outline-offset: 2px;
+  }
+
+  &--disabled {
+    cursor: not-allowed;
+
+    .item-number,
+    .item-title {
+      color: var(--interactive-tertiary-disabled-text);
+    }
   }
 }
 

@@ -327,13 +327,30 @@ describe("DepartmentEditFormV3", () => {
   });
 
   it.each([
-    { stepName: EStepNames.GpuQuota, nodePools: twoPoolDepartment.defaultNodePools },
-    { stepName: EStepNames.CPUQuota, nodePools: [mockCpuEnabledNodePool.name] },
-  ])("lists the step's node pools with the first one selected in $stepName", async ({ stepName, nodePools }) => {
+    { stepName: EStepNames.GpuQuota, disabled: [] },
+    { stepName: EStepNames.CPUQuota, disabled: [mockCpuDisabledNodePool.name] },
+  ])("lists every node pool with the first one selected in $stepName", async ({ stepName, disabled }) => {
     const wrapper = await mountAtStep(stepName, { isNewDepartment: false });
 
     const panel = wrapper.findComponent(NodePoolsPriorityList);
-    expect(panel.props("nodePools")).toEqual(nodePools);
+    expect(panel.props("nodePools")).toEqual(twoPoolDepartment.defaultNodePools);
+    expect(panel.props("disabledNodePools")).toEqual(disabled);
+    expect(panel.props("modelValue")).toBe(mockCpuEnabledNodePool.name);
+  });
+
+  it("disables the node pools without CPU quota in the CPU step and selects the first one with it", async () => {
+    const wrapper = await mountAtStep(EStepNames.CPUQuota, {
+      isNewDepartment: false,
+      department: {
+        ...twoPoolDepartment,
+        defaultNodePools: [mockCpuDisabledNodePool.name, mockCpuEnabledNodePool.name],
+      },
+    });
+
+    const panel = wrapper.findComponent(NodePoolsPriorityList);
+    expect(panel.props("nodePools")).toEqual([mockCpuDisabledNodePool.name, mockCpuEnabledNodePool.name]);
+    expect(panel.props("disabledNodePools")).toEqual([mockCpuDisabledNodePool.name]);
+    expect(panel.props("disabledNodePoolTooltip")).toBe("To enable CPU quota go to the node pool's form");
     expect(panel.props("modelValue")).toBe(mockCpuEnabledNodePool.name);
   });
 
@@ -1037,7 +1054,7 @@ describe("DepartmentEditFormV3", () => {
       expect(wrapper.findComponent(RunaiFormWrapper).props("initDirty")).toBe(false);
     });
 
-    it("shows the order set in GPU allocation in the CPU allocation step, with only its pools", async () => {
+    it("shows the order set in GPU allocation in the CPU allocation step, with pools without CPU quota disabled", async () => {
       const h100Pool = { ...mockCpuEnabledNodePool, id: "pool-3", name: "h100-pool" };
       const wrapper = await mountAtStep(EStepNames.GpuQuota, {
         isNewDepartment: false,
@@ -1059,10 +1076,13 @@ describe("DepartmentEditFormV3", () => {
       payload.onComplete?.();
       await flushPromises();
 
-      expect(wrapper.findComponent(NodePoolsPriorityList).props("nodePools")).toEqual([
+      const list = wrapper.findComponent(NodePoolsPriorityList);
+      expect(list.props("nodePools")).toEqual([
         h100Pool.name,
+        mockCpuDisabledNodePool.name,
         mockCpuEnabledNodePool.name,
       ]);
+      expect(list.props("disabledNodePools")).toEqual([mockCpuDisabledNodePool.name]);
     });
 
     it("moves to the next step from view mode without saving", async () => {
@@ -1279,7 +1299,8 @@ describe("DepartmentEditFormV3", () => {
       const wrapper = await mountAtStep(EStepNames.CPUQuota, { isNewDepartment: false, nodePoolTotals });
 
       expect(wrapper.findComponent(NodePoolsPriorityList).props()).toMatchObject({
-        nodePools: [mockCpuEnabledNodePool.name],
+        nodePools: twoPoolDepartment.defaultNodePools,
+        disabledNodePools: [mockCpuDisabledNodePool.name],
         alwaysShow: true,
       });
       expect(cpuStub(wrapper).props()).toMatchObject({
