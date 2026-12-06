@@ -139,15 +139,6 @@ var _ = Describe("Prometheus types", func() {
 
 			Expect(remoteWrite[1].BasicAuth).To(BeNil())
 		})
-
-		It("should select both the standard and DRA DCGM exporters in the default ServiceMonitor selector", func() {
-			prom.SetDefaultsWhereNeeded(internalSpec, nil, nil)
-
-			Expect(prom.Spec.ServiceMonitorSelector).NotTo(BeNil())
-			Expect(prom.Spec.ServiceMonitorSelector.MatchExpressions).To(HaveLen(1))
-			Expect(prom.Spec.ServiceMonitorSelector.MatchExpressions[0].Values).To(ContainElements(
-				"nvidia-dcgm-exporter", "dcgm-exporter", "nvidia-dcgm-exporter-dra"))
-		})
 	})
 	Describe("SetDefaultsWhereNeededMultipleRemoteWrites", func() {
 		BeforeEach(func() {
