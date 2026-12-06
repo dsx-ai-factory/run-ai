@@ -7,6 +7,7 @@ package argosetup
 
 import (
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants"
+	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/go-operator/internal/run/utils"
 	schedulingv2alpha2 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/scheduling/v2alpha2"
 	admissionv1 "k8s.io/api/admissionregistration/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -14,14 +15,9 @@ import (
 )
 
 func validatingWebhook(namespace string) *admissionv1.ValidatingWebhookConfiguration {
-	setupNamespace := &metav1.LabelSelector{
-		MatchExpressions: []metav1.LabelSelectorRequirement{{
-			Key: constants.RunaiQueueLabel, Operator: metav1.LabelSelectorOpExists,
-		}},
-	}
 	common := admissionv1.ValidatingWebhook{
 		AdmissionReviewVersions: []string{"v1"},
-		NamespaceSelector:       setupNamespace,
+		NamespaceSelector:       utils.NamespaceSelectorRunaiQueue(),
 		FailurePolicy:           ptr.To(admissionv1.Fail),
 		SideEffects:             ptr.To(admissionv1.SideEffectClassNone),
 		MatchPolicy:             ptr.To(admissionv1.Equivalent),

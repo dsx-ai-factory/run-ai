@@ -52,7 +52,7 @@ func New(cachedClient client.Client, uncachedReader client.Reader,
 
 // Leases are read uncached: a cached Get would start a Lease informer needing
 // list/watch RBAC, but only get/delete are granted (orphan-Lease cleanup).
-// Webhook configurations also use live reads so updates preserve an injected CA.
+// The operator role also lacks watch permission on webhook configurations.
 func readUncached(obj runtime.Object) bool {
 	switch obj.(type) {
 	case *coordinationv1.Lease, *coordinationv1.LeaseList,

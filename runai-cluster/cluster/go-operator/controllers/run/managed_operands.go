@@ -139,6 +139,8 @@ func NewManagedOperands(ctx context.Context, localClusterClient kc.HybridClient,
 	mo.addRemoteCluster(researcher_service.Operand(remoteClusterClient, runaiConfig))
 	mo.addOldRemoteCluster(kai_operator.Operand(), *spec.KAIOperator.Enabled)
 	mo.addOldRemoteCluster(krm_operator.Operand(), *spec.KRMOperator.Enabled)
+	// Keep reconciling the Argo webhooks during disable so they can be removed
+	// once KRM has revoked the project grants.
 	mo.addOldRemoteCluster(argosetup.Operand(), true)
 	mo.addRemoteCluster(runtime_rules.Operand(remoteClusterClient, runaiConfig))
 	// Transitional orphan cleanup for the pre-rename runtime-rules resources.
