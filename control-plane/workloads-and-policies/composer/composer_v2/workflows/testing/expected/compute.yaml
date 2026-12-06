@@ -1,0 +1,183 @@
+Config: {}
+Workflow:
+  apiVersion: argoproj.io/v1alpha1
+  kind: Workflow
+  metadata:
+    annotations:
+      run.ai/submitted-by: tester
+    labels:
+      app: workflow
+      createdBy: Workflow
+      project: test
+      release: compute
+      run.ai/control-plane-managed: "true"
+      run.ai/converted-from-native: "true"
+      workloadKind: Workflow
+      workloadName: compute
+    name: compute
+    namespace: runai-test
+  spec:
+    arguments: {}
+    entrypoint: main
+    podMetadata:
+      annotations:
+        run.ai/submitted-by: tester
+      labels:
+        run.ai/workflow: compute
+    schedulerName: runai-scheduler
+    templates:
+    - dag:
+        tasks:
+        - arguments: {}
+          name: prepare
+          template: task-0-prepare
+        - arguments: {}
+          dependencies:
+          - prepare
+          name: train
+          template: group-train
+        - arguments: {}
+          dependencies:
+          - train
+          name: evaluate
+          template: task-2-evaluate
+      inputs: {}
+      metadata: {}
+      name: main
+      outputs: {}
+    - container:
+        args:
+        - prepare
+        command:
+        - echo
+        env:
+        - name: RUNAI_WORKFLOW_ID
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.labels['run.ai/workload-id']
+        image: busybox:1.37
+        name: main
+        resources:
+          requests:
+            cpu: 100m
+            memory: 100Mi
+      inputs: {}
+      metadata:
+        labels:
+          run.ai/workflow-group: prepare
+          run.ai/workflow-task: prepare
+      name: task-0-prepare
+      outputs: {}
+    - dag:
+        tasks:
+        - arguments: {}
+          name: train
+          template: task-1-train
+        - arguments: {}
+          name: monitor
+          template: task-1-monitor
+      inputs: {}
+      metadata: {}
+      name: group-train
+      outputs: {}
+    - container:
+        args:
+        - train.py
+        command:
+        - python
+        env:
+        - name: RUNAI_WORKFLOW_ID
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.labels['run.ai/workload-id']
+        image: nvcr.io/nvidia/pytorch:25.01-py3
+        name: main
+        resources:
+          limits:
+            cpu: "16"
+            ephemeral-storage: 50G
+            memory: 64Gi
+            nvidia.com/gpu: "2"
+            nvidia.com/hostdev: "1"
+          requests:
+            cpu: "8"
+            ephemeral-storage: 50G
+            memory: 32Gi
+            nvidia.com/gpu: "2"
+            nvidia.com/hostdev: "1"
+        volumeMounts:
+        - mountPath: /dev/shm
+          name: dshm
+      inputs: {}
+      metadata:
+        labels:
+          run.ai/workflow-group: train
+          run.ai/workflow-task: train
+      name: task-1-train
+      outputs: {}
+      volumes:
+      - emptyDir:
+          medium: Memory
+        name: dshm
+    - container:
+        args:
+        - monitor
+        command:
+        - echo
+        env:
+        - name: RUNAI_WORKFLOW_ID
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.labels['run.ai/workload-id']
+        image: busybox:1.37
+        name: main
+        resources: {}
+      inputs: {}
+      metadata:
+        labels:
+          run.ai/workflow-group: train
+          run.ai/workflow-task: monitor
+      name: task-1-monitor
+      outputs: {}
+    - container:
+        args:
+        - evaluate.py
+        command:
+        - python
+        env:
+        - name: RUNAI_WORKFLOW_ID
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.labels['run.ai/workload-id']
+        image: nvcr.io/nvidia/pytorch:25.01-py3
+        name: main
+        resources:
+          limits:
+            cpu: "16"
+            ephemeral-storage: 50G
+            memory: 64Gi
+            nvidia.com/gpu: "2"
+            nvidia.com/hostdev: "1"
+          requests:
+            cpu: "8"
+            ephemeral-storage: 50G
+            memory: 32Gi
+            nvidia.com/gpu: "2"
+            nvidia.com/hostdev: "1"
+        volumeMounts:
+        - mountPath: /dev/shm
+          name: dshm
+      inputs: {}
+      metadata:
+        labels:
+          run.ai/workflow-group: evaluate
+          run.ai/workflow-task: evaluate
+      name: task-2-evaluate
+      outputs: {}
+      volumes:
+      - emptyDir:
+          medium: Memory
+        name: dshm
+  status:
+    finishedAt: null
+    startedAt: null

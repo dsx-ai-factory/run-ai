@@ -1,0 +1,106 @@
+Config: {}
+Workflow:
+  apiVersion: argoproj.io/v1alpha1
+  kind: Workflow
+  metadata:
+    annotations:
+      run.ai/submitted-by: tester
+    labels:
+      app: workflow
+      createdBy: Workflow
+      project: test
+      release: repeated-dependency
+      run.ai/control-plane-managed: "true"
+      run.ai/converted-from-native: "true"
+      workloadKind: Workflow
+      workloadName: repeated-dependency
+    name: repeated-dependency
+    namespace: runai-test
+  spec:
+    arguments: {}
+    entrypoint: main
+    podMetadata:
+      annotations:
+        run.ai/submitted-by: tester
+      labels:
+        run.ai/workflow: repeated-dependency
+    schedulerName: runai-scheduler
+    templates:
+    - dag:
+        tasks:
+        - arguments: {}
+          name: prepare
+          template: task-0-prepare
+        - arguments: {}
+          name: fit
+          template: task-1-fit
+        - arguments: {}
+          dependencies:
+          - fit
+          - prepare
+          name: evaluate
+          template: task-2-evaluate
+      inputs: {}
+      metadata: {}
+      name: main
+      outputs: {}
+    - container:
+        command:
+        - echo
+        - prepare
+        env:
+        - name: RUNAI_WORKFLOW_ID
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.labels['run.ai/workload-id']
+        image: busybox:1.37
+        name: main
+        resources: {}
+      inputs: {}
+      metadata:
+        labels:
+          run.ai/workflow-group: prepare
+          run.ai/workflow-task: prepare
+      name: task-0-prepare
+      outputs: {}
+    - container:
+        command:
+        - echo
+        - train
+        env:
+        - name: RUNAI_WORKFLOW_ID
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.labels['run.ai/workload-id']
+        image: busybox:1.37
+        name: main
+        resources: {}
+      inputs: {}
+      metadata:
+        labels:
+          run.ai/workflow-group: train
+          run.ai/workflow-task: fit
+      name: task-1-fit
+      outputs: {}
+    - container:
+        command:
+        - echo
+        - evaluate
+        env:
+        - name: RUNAI_WORKFLOW_ID
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.labels['run.ai/workload-id']
+        image: busybox:1.37
+        name: main
+        resources: {}
+      inputs: {}
+      metadata:
+        labels:
+          run.ai/workflow-group: evaluate
+          run.ai/workflow-task: evaluate
+      name: task-2-evaluate
+      outputs: {}
+  status:
+    finishedAt: null
+    startedAt: null

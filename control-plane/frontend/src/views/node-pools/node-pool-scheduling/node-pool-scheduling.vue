@@ -3,7 +3,7 @@
   SPDX-License-Identifier: Apache-2.0
 -->
 <template>
-  <node-pool-wizard-load-state v-if="!pool" step="scheduling" :loading="loading" :error="loadError" @retry="refresh" />
+  <node-pool-wizard-load-state v-if="!pool" :loading="loading" :error="loadError" />
   <node-pool-scheduling-step
     v-else
     :key="pool.id"
@@ -69,13 +69,12 @@ const {
   canResetResources,
   loadHasGpuLimits,
   quotaPolicy,
-  policyError,
   loadError,
   loading,
   search,
   rank,
   refresh,
-  loadChildQuotaSum,
+  loadQuotaContext,
 } = useNodePoolSchedulingData(poolId);
 const { saving, leaveApproved, openStep, finish } = useNodePoolWizardNavigation(pool);
 async function refreshSavedScheduling() {
@@ -83,10 +82,4 @@ async function refreshSavedScheduling() {
   return !!pool.value && !loadError.value;
 }
 const ranks = computed(() => ENTITY_PRIORITY_SELECT_OPTIONS.map((option) => option.value).reverse());
-async function loadQuotaContext(id: string) {
-  if (!pool.value || quotaPolicy.value === undefined)
-    throw new Error(policyError.value || "Quota policy is unavailable.");
-  const childQuotaSum = await loadChildQuotaSum(id);
-  return { childQuotaSum, enforceChildQuota: quotaPolicy.value };
-}
 </script>

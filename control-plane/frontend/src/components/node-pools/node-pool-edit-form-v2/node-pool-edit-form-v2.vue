@@ -23,7 +23,7 @@
         greedy
         @leave-page="emit('leave-approved')"
       >
-        <runai-expansion-wrapper no-first-top-padding>
+        <runai-expansion-wrapper no-first-top-padding no-last-bottom-padding>
           <runai-expansion-item label="Cluster" default-opened disable-closing>
             <runai-section-title title="Select the cluster under which to create this node pool" />
             <div class="cluster-field">
@@ -63,15 +63,14 @@
               :key="`key-${draft.clusterId}`"
               ref="labelKeySelect"
               :model-value="labelEdits.labelKey === undefined ? draft.labelKey : null"
-              @input.capture="editLabel('labelKey', $event)"
+              @input="editLabel('labelKey', $event)"
               @update:model-value="selectLabel('labelKey', $event)"
               @blur="restoreLabelInput('labelKey', labelEdits.labelKey)"
               @keyup.esc="discardLabelEdit('labelKey')"
               clearable
               clear-icon="ph-bold ph-x"
-              class="label-field"
+              class="label-field node-pool-label-input"
               aid="node-pool-label-key"
-              dense
               label="Key"
               :options="keyOptions"
               :loading="labels.keys.loading"
@@ -108,15 +107,14 @@
               :key="`value-${draft.labelKey}`"
               ref="labelValueSelect"
               :model-value="labelEdits.labelValue === undefined ? draft.labelValue : null"
-              @input.capture="editLabel('labelValue', $event)"
+              @input="editLabel('labelValue', $event)"
               @update:model-value="selectLabel('labelValue', $event)"
               @blur="restoreLabelInput('labelValue', labelEdits.labelValue)"
               @keyup.esc="discardLabelEdit('labelValue')"
               clearable
               clear-icon="ph-bold ph-x"
-              class="label-field"
+              class="label-field node-pool-label-input"
               aid="node-pool-label-value"
-              dense
               label="Value"
               :options="valueOptions"
               :loading="labels.values.loading"
@@ -135,7 +133,7 @@
               input-debounce="250"
               :disable="locked"
               :rules="[
-                () => labelEdits.labelValue === undefined || 'Select a value or press Escape to discard your edit.',
+                () => labelEdits.labelValue === undefined || 'Select a value',
                 nodePoolUtil.validateLabelValue,
                 uniqueLabel,
               ]"
@@ -426,6 +424,7 @@ async function submit(target: ENodePoolFormDestination) {
 
 .label-field + .label-field {
   margin-top: 30px;
+  margin-bottom: 10px;
 }
 .label-field.q-field--error {
   padding-bottom: 0;

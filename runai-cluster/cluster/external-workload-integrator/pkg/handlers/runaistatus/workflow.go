@@ -1,0 +1,188 @@
+/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+package runaistatus
+
+import (
+	"fmt"
+	"regexp"
+	"strings"
+
+	podphase "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/utils/pod"
+	dromosv1alpha1 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/dromos/api/v1alpha1"
+	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/external-workload-integrator/pkg/constants"
+	workflow "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/external-workload-integrator/pkg/thirdpartyapi/argo/v1alpha1"
+	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1alpha1"
+	statuscontract "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/workload-common/status/contract"
+	corev1 "k8s.io/api/core/v1"
+)
+
+// ComputeWorkflowStatus derives the Run:ai (phase, phaseMessage) of a Run:ai workflow from its Workflow, its pods and
+// its WorkloadRunner. Argo's phase alone doesn't fit: Argo's Workflow is Running from its start, so a workflow whose
+// first pods wait for resources would show Running, a Workflow that Argo holds back as Pending has no phase that the
+// WorkloadRunner maps, and a canceled Workflow ends as Failed. As in ComputeStatus, the workflow's end states come
+// first, then the WorkloadRunner's failures, then the pods, and the first rule that matches wins.
+func ComputeWorkflowStatus(wf *workflow.Workflow, pods []corev1.Pod,
+	wlr *dromosv1alpha1.WorkloadRunner) (v1alpha1.ExternalWorkloadPhase, string) {
+	canceled := wf.Spec.Shutdown != ""
+
+	// 1. Argo ended the Workflow.
+	if wf.Status.Phase.Completed() {
+		switch {
+		// cancel sets spec.shutdown, and Argo ends a Workflow that it stops as Failed
+		case canceled:
+			return v1alpha1.ExWStoppedPhase, ""
+		case wf.Status.Phase == workflow.WorkflowSucceeded:
+			return v1alpha1.ExWCompletedPhase, ""
+		default:
+			return v1alpha1.ExWFailedPhase, workflowFailureMessage(wf)
+		}
+	}
+
+	// 2. The WorkloadRunner failed.
+	switch wlrPhase(wlr) {
+	case dromosv1alpha1.WorkloadRunnerPhaseFailed:
+		return v1alpha1.ExWFailedPhase, workloadRunnerFailedMessage(wlr)
+	case dromosv1alpha1.WorkloadRunnerPhaseDegraded:
+		return v1alpha1.ExWDegradedPhase, degradedMessage(wlr)
+	}
+
+	// 3. The workflow is being canceled.
+	if canceled {
+		return v1alpha1.ExWStoppingPhase, ""
+	}
+
+	// 4. Argo hasn't started the Workflow, or holds it back, for a concurrency limit or while it waits for a PVC, and
+	// says why in its message.
+	switch wf.Status.Phase {
+	case workflow.WorkflowUnknown:
+		return v1alpha1.ExWCreatingPhase, ""
+	case workflow.WorkflowPending:
+		return v1alpha1.ExWPendingPhase, wf.Status.Message
+	}
+
+	// 5. Argo runs the Workflow, so its pods decide.
+	return workflowRunningStatus(wf, pods)
+}
+
+// workflowRunningStatus derives the phase of a Workflow that Argo runs. Once a task has started, the workflow is
+// Running until it ends, even while its next tasks start or wait, so that its phase and the time in it won't change on
+// every task. Before that, its first pods decide. Only the pod of a task counts as running, so that the pod of a
+// resource task, which creates a group's PodGroup, won't make the workflow Running, while any pod counts as starting
+// or waiting, so that a resource task's pod that waits isn't hidden.
+func workflowRunningStatus(wf *workflow.Workflow, pods []corev1.Pod) (v1alpha1.ExternalWorkloadPhase, string) {
+	switch {
+	// a task's pod can be ready a moment before Argo moves the task past Pending
+	case anyTaskStarted(wf) || anyTaskPodReady(pods):
+		return v1alpha1.ExWRunningPhase, ""
+	case anyPodInitializing(pods):
+		return v1alpha1.ExWInitializingPhase, statuscontract.MsgInitializingSinglePod
+	case anyPodUnschedulable(pods):
+		return v1alpha1.ExWPendingPhase, ""
+	default:
+		return v1alpha1.ExWCreatingPhase, ""
+	}
+}
+
+const (
+	msgWorkflowTaskFailed = "Task %s failed: %s"
+	// argoMainContainerPrefix starts Argo's message when the task's own container fails, while the failures of
+	// Argo's containers, such as wait, start with their names.
+	argoMainContainerPrefix = "main: "
+)
+
+var argoRetrySuffix = regexp.MustCompile(`\(\d+\)$`)
+
+// workflowFailureMessage returns the message of the attempt that failed first, rather than Argo's status.message,
+// which is the message of the Workflow's main DAG and not of the task that failed. It names the task in place of the
+// task's container, which the user never named. When there is no such attempt, for example when Argo compressed the
+// nodes, it returns Argo's message.
+func workflowFailureMessage(wf *workflow.Workflow) string {
+	// Argo calls each part of the Workflow's run a node: a node of type Pod is an attempt of a task, while the other
+	// nodes are the DAGs and the retries that hold the attempts.
+	var first *workflow.NodeStatus
+	for _, node := range wf.Status.Nodes {
+		if node.Type != workflow.NodeTypePod || (node.Phase != workflow.NodeFailed && node.Phase != workflow.NodeError) {
+			continue
+		}
+		if first == nil || node.FinishedAt.Before(&first.FinishedAt) ||
+			(node.FinishedAt.Equal(&first.FinishedAt) && node.Name < first.Name) {
+			first = &node
+		}
+	}
+
+	if first == nil || first.Message == "" {
+		return wf.Status.Message
+	}
+	message := strings.TrimPrefix(first.Message, argoMainContainerPrefix)
+	task := workflowTaskPath(wf.Name, first.Name)
+	if task == "" {
+		return message
+	}
+	return fmt.Sprintf(msgWorkflowTaskFailed, task, message)
+}
+
+// workflowTaskPath turns Argo's node name, <workflow>.<group>(<retry>).<task>(<retry>), into group/task, where a
+// single task is its own group and a node without a retry strategy has no (<retry>).
+func workflowTaskPath(workflowName, nodeName string) string {
+	path, found := strings.CutPrefix(nodeName, workflowName+".")
+	if !found || path == "" {
+		return ""
+	}
+	elements := strings.Split(path, ".")
+	for i := range elements {
+		elements[i] = argoRetrySuffix.ReplaceAllString(elements[i], "")
+	}
+	return strings.Join(elements, "/")
+}
+
+func workloadRunnerFailedMessage(wlr *dromosv1alpha1.WorkloadRunner) string {
+	if cause := issueCause(wlr, statuscontract.MsgFailedDueToIssueSingular,
+		statuscontract.MsgFailedDueToIssuesPlural); cause != "" {
+		return cause
+	}
+	return statuscontract.MsgGenericJobFailed
+}
+
+func anyTaskPodReady(pods []corev1.Pod) bool {
+	for i := range pods {
+		if pods[i].Labels[constants.WorkflowLabelKey] != "" &&
+			podPhaseCalc.Calculate(&pods[i]).GetPhase() == podphase.RunaiPhaseReady {
+			return true
+		}
+	}
+	return false
+}
+
+// anyPodUnschedulable reports whether the scheduler failed to place a pod. A pod that the scheduler hasn't tried yet,
+// right after Argo creates it, has no PodScheduled condition, so it doesn't count as waiting.
+func anyPodUnschedulable(pods []corev1.Pod) bool {
+	for i := range pods {
+		for _, condition := range pods[i].Status.Conditions {
+			if condition.Type == corev1.PodScheduled && condition.Status == corev1.ConditionFalse {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// anyTaskStarted reports whether an attempt has started. Argo moves an attempt past Pending once its pod runs, while
+// its startedAt is the time that Argo created the pod. The resource tasks that gang scheduling will add run in pods
+// too, so their nodes will have to be left out here.
+func anyTaskStarted(wf *workflow.Workflow) bool {
+	// Argo compresses the nodes only once the status passes 1 MB, long after the first task started. The compressed
+	// nodes will be decoded later, for the workflow's progress, and for now they only keep the workflow Running rather
+	// than Creating.
+	if wf.Status.CompressedNodes != "" {
+		return true
+	}
+	for _, node := range wf.Status.Nodes {
+		if node.Type == workflow.NodeTypePod && node.Phase != "" && node.Phase != workflow.NodePending {
+			return true
+		}
+	}
+	return false
+}

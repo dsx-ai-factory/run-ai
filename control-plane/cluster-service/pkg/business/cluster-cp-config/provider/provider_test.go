@@ -28,6 +28,7 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
+	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/clients/tenantsmanager"
 	idmclienttypes "github.com/dsx-ai-factory/run-ai/control-plane/identity-manager/pkg/client/generated"
 	metrics_api "github.com/dsx-ai-factory/run-ai/control-plane/metrics-service/pkg/client/generated"
 	tmclient "github.com/dsx-ai-factory/run-ai/control-plane/tenants-manager/pkg/client/generated"
@@ -106,10 +107,10 @@ var _ = Describe("ClusterControlPlaneConfigProvider", func() {
 			mocks.clusterOAuthClientGetter,
 			mocks.clusterAccessControlCreator,
 			mocks.tenantSettingsClient,
-			&tmclient.APIClient{
+			tenantsmanager.NewWithAPIClient(&tmclient.APIClient{
 				InternalAPI: mocks.tmInternalApi,
 				TenantsAPI:  mocks.tmTenantsApi,
-			},
+			}),
 		)
 	})
 

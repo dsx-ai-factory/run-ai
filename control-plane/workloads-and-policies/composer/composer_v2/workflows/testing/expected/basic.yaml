@@ -1,39 +1,61 @@
-apiVersion: argoproj.io/v1alpha1
-kind: Workflow
-metadata:
-  annotations:
-    run.ai/submitted-by: tester
-  labels:
-    app: workflow
-    createdBy: Workflow
-    project: test
-    release: basic
-    run.ai/control-plane-managed: "true"
-    run.ai/converted-from-native: "true"
-    workloadKind: Workflow
-    workloadName: basic
-  name: basic
-  namespace: runai-test
-spec:
-  arguments: {}
-  entrypoint: hello-world
-  podMetadata:
+Config: {}
+Workflow:
+  apiVersion: argoproj.io/v1alpha1
+  kind: Workflow
+  metadata:
+    annotations:
+      run.ai/submitted-by: tester
     labels:
-      run.ai/workflow: basic
-  templates:
-  - container:
-      args:
-      - echo this is temporary until we develop the full composer
-      command:
-      - sh
-      - -c
-      image: busybox:1.37
+      app: workflow
+      createdBy: Workflow
+      project: test
+      release: basic
+      run.ai/control-plane-managed: "true"
+      run.ai/converted-from-native: "true"
+      workloadKind: Workflow
+      workloadName: basic
+    name: basic
+    namespace: runai-test
+  spec:
+    arguments: {}
+    entrypoint: main
+    podMetadata:
+      annotations:
+        run.ai/submitted-by: tester
+      labels:
+        run.ai/workflow: basic
+    schedulerName: runai-scheduler
+    templates:
+    - dag:
+        tasks:
+        - arguments: {}
+          name: hello
+          template: task-0-hello
+      inputs: {}
+      metadata: {}
       name: main
-      resources: {}
-    inputs: {}
-    metadata: {}
-    name: hello-world
-    outputs: {}
-status:
-  finishedAt: null
-  startedAt: null
+      outputs: {}
+    - container:
+        args:
+        - hello
+        - world
+        command:
+        - echo
+        env:
+        - name: RUNAI_WORKFLOW_ID
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.labels['run.ai/workload-id']
+        image: busybox:1.37
+        name: main
+        resources: {}
+      inputs: {}
+      metadata:
+        labels:
+          run.ai/workflow-group: hello
+          run.ai/workflow-task: hello
+      name: task-0-hello
+      outputs: {}
+  status:
+    finishedAt: null
+    startedAt: null

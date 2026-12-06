@@ -17,7 +17,7 @@ import { orgUnitService } from "@/services/control-plane/org-unit.service/org-un
 import { ENTITY_PRIORITY_SELECT_OPTIONS } from "@/models/org-unit.model";
 import { useNodePoolWizardData } from "./use-node-pool-wizard-data.composable";
 import {
-  loadChildQuotaSum,
+  loadDepartmentQuota,
   loadNodePoolGpuLimits,
   loadSchedulingDepartmentPage,
   schedulingSnapshotTotals,
@@ -260,9 +260,13 @@ export function useNodePoolSchedulingData(poolId: Ref<string>) {
       if (version !== scopeVersion) throw new Error("Node pool changed. Try again.");
       return hasLimits;
     },
-    loadChildQuotaSum: async (id: string) => {
-      if (!snapshot.value) throw new Error("Node pool is unavailable.");
-      return loadChildQuotaSum({ poolId: snapshot.value.id, clusterId: snapshot.value.clusterId }, id);
+    loadQuotaContext: async (id: string) => {
+      const pool = snapshot.value;
+      const version = scopeVersion;
+      if (!pool || quotaPolicy.value === undefined) throw new Error(policyError.value || "Quota policy is unavailable.");
+      const quota = await loadDepartmentQuota({ poolId: pool.id, clusterId: pool.clusterId }, id);
+      if (version !== scopeVersion) throw new Error("Node pool changed. Try again.");
+      return { ...quota, enforceChildQuota: quotaPolicy.value };
     },
     baselineRows,
     departmentPages,

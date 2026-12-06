@@ -7,7 +7,7 @@ Name | Type | Description | Notes
 **Name** | Pointer to **NullableString** | The name of the profile, which tasks use to reference it. It must be unique among the profiles of its kind. (mandatory) | [optional] 
 **Type** | Pointer to [**NullableWorkflowStorageType**](WorkflowStorageType.md) |  | [optional] 
 **Inputs** | Pointer to [**[]WorkflowStorageRefInput**](WorkflowStorageRefInput.md) | The outputs of other tasks that the task reads. | [optional] 
-**Outputs** | Pointer to [**NullableWorkflowS3StorageRefOutputs**](WorkflowS3StorageRefOutputs.md) |  | [optional] 
+**Output** | Pointer to [**NullableWorkflowS3StorageRefOutput**](WorkflowS3StorageRefOutput.md) |  | [optional] 
 
 ## Methods
 
@@ -133,41 +133,41 @@ HasInputs returns a boolean if a field has been set.
 `func (o *WorkflowS3StorageRef) UnsetInputs()`
 
 UnsetInputs ensures that no value is present for Inputs, not even an explicit nil
-### GetOutputs
+### GetOutput
 
-`func (o *WorkflowS3StorageRef) GetOutputs() WorkflowS3StorageRefOutputs`
+`func (o *WorkflowS3StorageRef) GetOutput() WorkflowS3StorageRefOutput`
 
-GetOutputs returns the Outputs field if non-nil, zero value otherwise.
+GetOutput returns the Output field if non-nil, zero value otherwise.
 
-### GetOutputsOk
+### GetOutputOk
 
-`func (o *WorkflowS3StorageRef) GetOutputsOk() (*WorkflowS3StorageRefOutputs, bool)`
+`func (o *WorkflowS3StorageRef) GetOutputOk() (*WorkflowS3StorageRefOutput, bool)`
 
-GetOutputsOk returns a tuple with the Outputs field if it's non-nil, zero value otherwise
+GetOutputOk returns a tuple with the Output field if it's non-nil, zero value otherwise
 and a boolean to check if the value has been set.
 
-### SetOutputs
+### SetOutput
 
-`func (o *WorkflowS3StorageRef) SetOutputs(v WorkflowS3StorageRefOutputs)`
+`func (o *WorkflowS3StorageRef) SetOutput(v WorkflowS3StorageRefOutput)`
 
-SetOutputs sets Outputs field to given value.
+SetOutput sets Output field to given value.
 
-### HasOutputs
+### HasOutput
 
-`func (o *WorkflowS3StorageRef) HasOutputs() bool`
+`func (o *WorkflowS3StorageRef) HasOutput() bool`
 
-HasOutputs returns a boolean if a field has been set.
+HasOutput returns a boolean if a field has been set.
 
-### SetOutputsNil
+### SetOutputNil
 
-`func (o *WorkflowS3StorageRef) SetOutputsNil(b bool)`
+`func (o *WorkflowS3StorageRef) SetOutputNil(b bool)`
 
- SetOutputsNil sets the value for Outputs to be an explicit nil
+ SetOutputNil sets the value for Output to be an explicit nil
 
-### UnsetOutputs
-`func (o *WorkflowS3StorageRef) UnsetOutputs()`
+### UnsetOutput
+`func (o *WorkflowS3StorageRef) UnsetOutput()`
 
-UnsetOutputs ensures that no value is present for Outputs, not even an explicit nil
+UnsetOutput ensures that no value is present for Output, not even an explicit nil
 
 [[Back to Model list]](../README.md#documentation-for-models) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to README]](../README.md)
 

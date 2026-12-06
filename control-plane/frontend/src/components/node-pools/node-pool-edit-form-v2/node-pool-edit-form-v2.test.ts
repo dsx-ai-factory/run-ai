@@ -12,7 +12,6 @@ import RunaiNameValidation from "@/components/common/runai-name-validation/runai
 import RunaiDescriptionInput from "@/components/common/runai-description-input/runai-description-input.vue";
 import NodePoolEditFormV2 from "./node-pool-edit-form-v2.vue";
 import { BadRequestError } from "@/models/http-response.model";
-import { ENABLE_NODE_POOL_CREATE_FLOW } from "@/constants/node-pool.constants";
 import { requestToLeave } from "@/services/infra/router.service/router.service";
 import { eventEmitter } from "@/services/infra/event-emitter.service/event-emitter.service";
 import { NAVIGATION_EVENTS } from "@/common/event.constant";
@@ -25,7 +24,6 @@ vi.mock("@/services/control-plane/node-labels.service/node-labels.service", () =
 }));
 describe("Step 1 form", () => {
   beforeEach(() => vi.clearAllMocks());
-  it("keeps the new flow disabled by default", () => expect(ENABLE_NODE_POOL_CREATE_FLOW).toBe(false));
   it("shows description and reveals the value field only after a key is selected", async () => {
     const wrapper = shallowMount(NodePoolEditFormV2, {
       global: {
@@ -83,6 +81,33 @@ describe("Step 1 form", () => {
     expect(key.props("hint")).toContain("manually");
     expect(key.props("options")).toContainEqual({ label: "custom-key (new key)", value: "custom-key", disable: false });
     wrapper.unmount();
+  });
+  it("offers a new label key and value on the first input", async () => {
+    const wrapper = renderForm("cluster", document.body);
+    try {
+      for (const [field, text] of [
+        ["Key", "pool.test/type"],
+        ["Value", "training"],
+      ]) {
+        const input = wrapper.get<HTMLInputElement>(`input[aria-label="${field}"]`);
+        input.element.focus();
+        await input.setValue(text);
+        const optionText = `${text} (new ${field.toLowerCase()})`;
+        const option = await vi.waitFor(() => {
+          expect(input.element.value).toBe(text);
+          const match = Array.from(document.querySelectorAll<HTMLElement>('[role="option"]')).find(
+            (option) => option.textContent?.trim() === optionText,
+          );
+          if (!match) throw new Error(`Missing label option: ${optionText}`);
+          return match;
+        });
+        option.click();
+        await flushPromises();
+        expect(input.element.value).toBe(text);
+      }
+    } finally {
+      wrapper.unmount();
+    }
   });
   it.each([
     { field: "value", replacement: "H100", discard: false },

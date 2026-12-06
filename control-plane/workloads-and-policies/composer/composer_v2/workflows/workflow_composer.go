@@ -6,43 +6,104 @@
 package workflows
 
 import (
+	"context"
+	"fmt"
+	"slices"
+
 	"github.com/argoproj/argo-workflows/v4/pkg/apis/workflow"
 	wfv1 "github.com/argoproj/argo-workflows/v4/pkg/apis/workflow/v1alpha1"
+	clusterApi "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/client/generated"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-and-policies/composer"
+	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-and-policies/composer/composer_v2"
+	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-and-policies/itemized"
 	workloadsApi "github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/client/generated"
 	"github.com/dsx-ai-factory/run-ai/runai-application-packages/convutils"
+	openapi "github.com/dsx-ai-factory/run-ai/runai-clients/workloads-manager-client/generated"
+	commonconstants "github.com/dsx-ai-factory/run-ai/runai-cluster/common/constants"
 	corev1 "k8s.io/api/core/v1"
 )
 
 const (
-	helloWorldTemplate = "hello-world"
-	helloWorldImage    = "busybox:1.37"
+	mainTemplate  = "main"
+	mainContainer = "main"
+
+	// Argo's templates share one namespace, and their names allow only letters, digits and '-', so the user's names
+	// alone could give a group and a task, or the tasks of two groups, the same template name: group 'a' with task
+	// 'b-c', and group 'a-b' with task 'c'. The prefixes keep groups apart from tasks, and the group's index keeps
+	// apart the tasks of different groups.
+	groupTemplatePrefix = "group-"
+	taskTemplatePrefix  = "task-"
 
 	// The cluster's integrator identifies the pods of a Run:ai workflow by this label.
 	workflowPodLabel = "run.ai/workflow"
+	// A task's pods, and the PodGroups that the pod-grouper creates from their labels, carry the names of the task and
+	// its group. Argo's node name of a single task has only the task, so the integrator reads the group from here.
+	workflowGroupLabel = "run.ai/workflow-group"
+	workflowTaskLabel  = "run.ai/workflow-task"
+
+	// The priority class and preemptibility are labels on the Workflow, where the cluster's integrator reads them, and
+	// on its pods, where KAI's pod-grouper reads them. The pod-grouper gives a pod without them the Workflow kind's
+	// defaults, and prefers the label over the pod's spec.priorityClassName.
+	priorityClassLabel = "priorityClassName"
+
+	workflowIdEnvVar = "RUNAI_WORKFLOW_ID"
 )
 
-type WorkflowComposer struct {
-	fc *composer.FieldsComposer
+// WorkflowTarget is the composed Argo Workflow, with the configuration for the WorkloadRunner's plugins, such as the
+// user credentials that the personal-credentials plugin copies to the workflow's namespace.
+type WorkflowTarget struct {
+	Workflow wfv1.Workflow
+	Config   openapi.WorkloadV2Configuration
 }
 
-func NewWorkflowComposer(workloadType string, workloadName string, projectName string, namespace string, requester string) *WorkflowComposer {
+type WorkflowComposer struct {
+	fc              *composer.FieldsComposer
+	assetsMapping   []workloadsApi.AssetsMapping
+	actualNodePools []clusterApi.Nodepool
+
+	WorkloadRequirements composer.WorkloadRequirements
+}
+
+// workflowProfiles are the workflow's profiles by their names, which its tasks reference.
+type workflowProfiles struct {
+	compute   map[string]*workloadsApi.WorkflowComputeProfile
+	placement map[string]*workloadsApi.WorkflowPlacementProfile
+	s3        map[string]*workloadsApi.WorkflowS3Instance
+	// groups aren't really profiles, but they behave like a reference in some cases to it is helpful to keep
+	// them here as well. one example: a storage input can leave out its task when the group it names has a single task, and
+	// the input's S3 key then needs the name of that task, which only its group has, so we can load it from her
+	groups map[string]*workloadsApi.WorkflowGroupsInner
+}
+
+func NewWorkflowComposer(workloadType string, workloadName string, projectName string, namespace string, requester string,
+	assetsMapping []workloadsApi.AssetsMapping, options composer.FieldsComposerOptions, actualNodePools []clusterApi.Nodepool,
+) *WorkflowComposer {
 	return &WorkflowComposer{
 		fc: &composer.FieldsComposer{
-			WorkloadType: workloadType,
-			WorkloadName: workloadName,
-			Namespace:    namespace,
-			SubmittedBy:  requester,
-			ProjectName:  projectName,
+			WorkloadType:      workloadType,
+			WorkloadName:      workloadName,
+			Namespace:         namespace,
+			SubmittedBy:       requester,
+			ProjectName:       projectName,
+			Options:           options,
+			ItemizedNumbering: make(itemized.ItemizedNumbering),
 		},
+		assetsMapping:   assetsMapping,
+		actualNodePools: actualNodePools,
 	}
 }
 
-// Compose translates the workflow spec into an Argo Workflow. Until the composer translates the spec's groups and
-// tasks, it sets only the workflow's metadata, and the workflow runs a single placeholder task.
-func (wc *WorkflowComposer) Compose(src *workloadsApi.WorkflowSpecSpec, target *wfv1.Workflow) func() *workloadsApi.Error {
+// Compose translates the workflow spec into an Argo Workflow. Each task becomes a container template, a group of several
+// tasks also becomes a DAG template of its tasks, and the workflow's main DAG runs the groups by their dependencies.
+func (wc *WorkflowComposer) Compose(src *workloadsApi.WorkflowSpecSpec, target *WorkflowTarget) func() *workloadsApi.Error {
 	return func() *workloadsApi.Error {
-		meta := &target.ObjectMeta
+		if validationErr := validateWorkflowSpec(src); validationErr != nil {
+			return validationErr
+		}
+
+		wf := &target.Workflow
+		meta := &wf.ObjectMeta
+		wf.Spec.PodMetadata = &wfv1.Metadata{}
 
 		runner := &composer.StepRunner{}
 		runner.Batch(
@@ -50,28 +111,203 @@ func (wc *WorkflowComposer) Compose(src *workloadsApi.WorkflowSpecSpec, target *
 			wc.fc.CopyBoolean(convutils.Ref(true), &meta.Labels, composer.BoolToMapString, composer.ConvertedFromNativeLabel),
 			wc.fc.CopyString(convutils.Ref(wc.fc.SubmittedBy), &meta.Annotations, composer.StringToMapString, composer.SubmittedByAnnotation),
 
-			wc.fc.CopyString(convutils.Ref(workflow.WorkflowKind), &target.Kind, composer.StringToString, nil),
-			wc.fc.CopyString(convutils.Ref(workflow.APIVersion), &target.APIVersion, composer.StringToString, nil),
+			wc.fc.CopyString(convutils.Ref(workflow.WorkflowKind), &wf.Kind, composer.StringToString, nil),
+			wc.fc.CopyString(convutils.Ref(workflow.APIVersion), &wf.APIVersion, composer.StringToString, nil),
 
 			wc.fc.CopyString(&wc.fc.Namespace, &meta.Namespace, composer.StringToString, nil),
 			wc.fc.CopyString(&wc.fc.WorkloadName, &meta.Name, composer.StringToString, nil),
 			wc.fc.ComposeNameAndTypeLabels(wc.fc.WorkloadName, wc.fc.WorkloadType, workflow.WorkflowKind, wc.fc.ProjectName, &meta.Labels, composer.MapToMapString, nil),
-		)
+			wc.fc.CopyString(src.Category.Get(), &meta.Labels, composer.StringToMapString, composer.WorkloadCategoryLabel),
+			wc.fc.CopyString(src.PriorityClass.Get(), &meta.Labels, composer.StringToMapString, priorityClassLabel),
+			wc.fc.ComposePreemptibility(context.TODO(), src.Preemptibility.Get(), &meta.Labels, composer.PreemptibilityToK8sLabel, nil),
 
-		target.Spec = wfv1.WorkflowSpec{
-			Entrypoint:  helloWorldTemplate,
-			PodMetadata: &wfv1.Metadata{Labels: map[string]string{workflowPodLabel: wc.fc.WorkloadName}},
-			Templates: []wfv1.Template{{
-				Name: helloWorldTemplate,
-				Container: &corev1.Container{
-					Name:    "main",
-					Image:   helloWorldImage,
-					Command: []string{"sh", "-c"},
-					Args:    []string{"echo this is temporary until we develop the full composer"},
-				},
-			}},
-		}
+			wc.fc.CopyString(convutils.Ref(mainTemplate), &wf.Spec.Entrypoint, composer.StringToString, nil),
+			wc.fc.CopyString(convutils.Ref(composer.RunaiScheduler), &wf.Spec.SchedulerName, composer.StringToString, nil),
+			wc.fc.CopyString(&wc.fc.WorkloadName, &wf.Spec.PodMetadata.Labels, composer.StringToMapString, workflowPodLabel),
+			wc.fc.CopyString(src.PriorityClass.Get(), &wf.Spec.PodMetadata.Labels, composer.StringToMapString, priorityClassLabel),
+			wc.fc.ComposePreemptibility(context.TODO(), src.Preemptibility.Get(), &wf.Spec.PodMetadata.Labels,
+				composer.PreemptibilityToK8sLabel, nil),
+			// The row of each task comes from its pod rather than from the control plane, so the pod carries the
+			// workflow's category and submitter as well. Without a category, both the workflow and its tasks get the
+			// default category of their kinds.
+			wc.fc.CopyString(src.Category.Get(), &wf.Spec.PodMetadata.Labels, composer.StringToMapString, composer.WorkloadCategoryLabel),
+			wc.fc.CopyString(convutils.Ref(wc.fc.SubmittedBy), &wf.Spec.PodMetadata.Annotations, composer.StringToMapString,
+				composer.SubmittedByAnnotation),
+		)
+		runner.Run(wc.composeTemplates(src, target))
 
 		return runner.Error()
 	}
+}
+
+func (wc *WorkflowComposer) composeTemplates(src *workloadsApi.WorkflowSpecSpec, target *WorkflowTarget) func() *workloadsApi.Error {
+	return func() *workloadsApi.Error {
+		main := wfv1.Template{Name: mainTemplate, DAG: &wfv1.DAGTemplate{}}
+		var groupsTemplates []wfv1.Template
+		mainDAGTaskNames := mainDAGTaskNames(src.Groups)
+		profiles := &workflowProfiles{
+			compute:   profilesByName(src.Compute, (*workloadsApi.WorkflowComputeProfile).GetName),
+			placement: profilesByName(src.Placement, (*workloadsApi.WorkflowPlacementProfile).GetName),
+			s3:        profilesByName(src.GetStorage().S3, (*workloadsApi.WorkflowS3Instance).GetName),
+			groups:    profilesByName(src.Groups, groupName),
+		}
+
+		runner := &composer.StepRunner{}
+		for groupIndex := range src.Groups {
+			group := &src.Groups[groupIndex]
+			nodePools := groupNodePools(src, group)
+			tasksTemplates := make([]wfv1.Template, len(group.Tasks))
+			for taskIndex := range group.Tasks {
+				runner.Run(wc.composeTaskTemplate(groupIndex, group, &group.Tasks[taskIndex], nodePools, profiles, target,
+					&tasksTemplates[taskIndex]))
+			}
+			if err := runner.Error(); err != nil {
+				return err
+			}
+
+			groupTask := wfv1.DAGTask{Name: mainDAGTaskNames[groupName(group)], Dependencies: groupDependencies(group, mainDAGTaskNames)}
+			// The integrator parses the group and the task from Argo's node name, which is the path of DAG tasks to the
+			// task: a single task is its own group, <workflow>.<task>, and only a group of several tasks gets a DAG
+			// template, whose tasks are <workflow>.<group>.<task>.
+			if len(tasksTemplates) == 1 {
+				groupTask.Template = tasksTemplates[0].Name
+			} else {
+				groupTemplate := wfv1.Template{Name: groupTemplatePrefix + groupName(group), DAG: &wfv1.DAGTemplate{}}
+				for taskIndex := range group.Tasks {
+					groupTemplate.DAG.Tasks = append(groupTemplate.DAG.Tasks, wfv1.DAGTask{
+						Name:     taskName(group, &group.Tasks[taskIndex]),
+						Template: tasksTemplates[taskIndex].Name,
+					})
+				}
+				groupTask.Template = groupTemplate.Name
+				groupsTemplates = append(groupsTemplates, groupTemplate)
+			}
+			main.DAG.Tasks = append(main.DAG.Tasks, groupTask)
+			groupsTemplates = append(groupsTemplates, tasksTemplates...)
+		}
+
+		target.Workflow.Spec.Templates = append([]wfv1.Template{main}, groupsTemplates...)
+		return nil
+	}
+}
+
+func (wc *WorkflowComposer) composeTaskTemplate(groupIndex int, group *workloadsApi.WorkflowGroupsInner,
+	task *workloadsApi.WorkflowTask, nodePools []string, profiles *workflowProfiles, target *WorkflowTarget, template *wfv1.Template,
+) func() *workloadsApi.Error {
+	return func() *workloadsApi.Error {
+		name := taskName(group, task)
+		template.Container = &corev1.Container{}
+		container := template.Container
+		credsCookie := &composer_v2.PersonalCredsCookie{WorkloadName: wc.fc.WorkloadName}
+		var envVarsUsingCreds []composer.EnvVarInfo
+		var patch podSpecPatch
+
+		runner := &composer.StepRunner{}
+		runner.Batch(
+			wc.fc.CopyString(convutils.Ref(fmt.Sprintf("%s%d-%s", taskTemplatePrefix, groupIndex, name)), &template.Name, composer.StringToString, nil),
+			wc.fc.CopyString(convutils.Ref(mainContainer), &container.Name, composer.StringToString, nil),
+			wc.fc.ComposeLabels(task.Labels, &template.Metadata.Labels, composer.MapToMapString, nil),
+			wc.fc.CopyString(convutils.Ref(groupName(group)), &template.Metadata.Labels, composer.StringToMapString, workflowGroupLabel),
+			wc.fc.CopyString(&name, &template.Metadata.Labels, composer.StringToMapString, workflowTaskLabel),
+			wc.fc.ComposeAnnotations(task.Annotations, &template.Metadata.Annotations, composer.MapToMapString, nil),
+
+			wc.fc.CopyString(task.Image.Get(), &container.Image, composer.StringToString, nil),
+			wc.fc.CopyString(composer.EnumToString(task.ImagePullPolicy.Get()), &container.ImagePullPolicy, composer.StringToString, nil),
+			wc.fc.CopyString(task.Command.Get(), &container.Command, composer.UnixStrToStringArray, nil),
+			wc.fc.CopyString(task.Args.Get(), &container.Args, composer.UnixStrToStringArray, nil),
+			wc.fc.ComposeEnvironmentVariables(wc.assetsMapping, task.EnvironmentVariables, &container.Env, composer.EnvVarsToK8sEnv, nil, &envVarsUsingCreds),
+			// After the task's environment variables, so that a variable that the task sets itself is kept.
+			wc.fc.ComposeHomeDirEnvVar(task.CreateHomeDir.Get(), &container.Env, composer.EnvVarsToK8sEnv, nil),
+			wc.composeWorkflowIdEnvVar(&container.Env, composer.EnvVarsToK8sEnv, nil),
+			wc.fc.CopyString(task.WorkingDir.Get(), &container.WorkingDir, composer.StringToString, nil),
+			wc.fc.CopyBoolean(task.Stdin.Get(), &container.Stdin, composer.BoolToBool, nil),
+			wc.fc.CopyBoolean(task.Tty.Get(), &container.TTY, composer.BoolToBool, nil),
+			wc.fc.ComposeTerminationGracePeriod(context.TODO(), task.TerminationGracePeriodSeconds.Get(), &patch.TerminationGracePeriodSeconds,
+				composer.NonZeroIntToInt, nil),
+
+			wc.fc.ComposeImagePullSecrets(wc.assetsMapping, task.ImagePullSecrets,
+				&imagePullSecretsTarget{spec: &target.Workflow.Spec, config: &target.Config}, imagePullSecretsToWorkflow, credsCookie),
+		)
+		runner.Run(wc.fc.ComposeEnvVarsUsingCreds(envVarsUsingCreds,
+			&composer_v2.EnvVarUsingCredTarget{Config: &target.Config, EnvVars: &container.Env}, composer_v2.EnvVarsUsingCredSetter, credsCookie))
+		if probes := task.Probes.Get(); probes != nil {
+			runner.Run(wc.fc.ComposeReadinessProbe(probes.Readiness.Get(), &container.ReadinessProbe, composer.ProbeToK8s, nil))
+		}
+		runner.Run(wc.composeSecurity(task.Security.Get(), template, &patch))
+		if computeRef := convutils.Deref(task.ComputeRef.Get(), ""); computeRef != "" {
+			runner.Run(wc.composeCompute(computeRef, profiles.compute[computeRef], template))
+		}
+		placementRef := convutils.Deref(task.PlacementRef.Get(), "")
+		runner.Run(wc.composePlacement(nodePools, placementRef, profiles.placement[placementRef], template))
+		runner.Batch(
+			wc.composeTaskStorage(task.Storage.Get(), task.CreateHomeDir.Get(), template),
+			wc.composeStorageRefs(group, task, profiles, template),
+			wc.composePodSpecPatch(&patch, &template.PodSpecPatch, podSpecPatchToString, nil),
+		)
+		if err := runner.Error(); err != nil {
+			return workloadsApi.NewError(err.Code, fmt.Sprintf("group '%s', task '%s': %s", groupName(group), name, err.Message))
+		}
+		return nil
+	}
+}
+
+// composeWorkflowIdEnvVar composes the workflow's ID in Run:ai into the task's environment variables. Workloads-manager
+// assigns the ID only after the composer, and labels each template with it, so the task reads it from its pod's label,
+// which Argo copies from the template.
+func (wc *WorkflowComposer) composeWorkflowIdEnvVar(target any, setter composer.FnEnvVarSetter, cookie any) func() *workloadsApi.Error {
+	return func() *workloadsApi.Error {
+		return setter([]composer.EnvVarInfo{{
+			Name:      workflowIdEnvVar,
+			ValueType: composer.EnvValuePodFieldRef,
+			ValueFrom: fmt.Sprintf("metadata.labels['%s']", commonconstants.TopOwnerWorkloadIdLabel),
+		}}, target, cookie)
+	}
+}
+
+// composePodSpecPatch composes the fields of the task's pod that the template has no field for, which Argo merges into
+// the pod.
+func (wc *WorkflowComposer) composePodSpecPatch(src *podSpecPatch, target any, setter fnPodSpecPatchSetter, cookie any,
+) func() *workloadsApi.Error {
+	return func() *workloadsApi.Error {
+		if composer.IsEmpty(*src) {
+			return nil
+		}
+		return setter(src, target, cookie)
+	}
+}
+
+func profilesByName[T any](profiles []T, name func(*T) string) map[string]*T {
+	byName := make(map[string]*T, len(profiles))
+	for index := range profiles {
+		byName[name(&profiles[index])] = &profiles[index]
+	}
+	return byName
+}
+
+func mainDAGTaskNames(groups []workloadsApi.WorkflowGroupsInner) map[string]string {
+	names := make(map[string]string, len(groups))
+	for index := range groups {
+		group := &groups[index]
+		names[groupName(group)] = mainDAGTaskName(group)
+	}
+	return names
+}
+
+func mainDAGTaskName(group *workloadsApi.WorkflowGroupsInner) string {
+	if len(group.Tasks) == 1 {
+		return taskName(group, &group.Tasks[0])
+	}
+	return groupName(group)
+}
+
+func groupDependencies(group *workloadsApi.WorkflowGroupsInner, mainDAGTaskNames map[string]string) []string {
+	var dependencies []string
+	for _, dependency := range group.DependsOn {
+		groupName := convutils.Deref(dependency, "")
+		name := mainDAGTaskNames[groupName]
+		if !slices.Contains(dependencies, name) {
+			dependencies = append(dependencies, name)
+		}
+	}
+	return dependencies
 }

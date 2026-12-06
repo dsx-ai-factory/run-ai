@@ -123,23 +123,37 @@
                       }}</q-tooltip></q-icon
                     >
                   </div>
-                  <template v-if="col.name === 'result'">
-                    <div class="simulation-control">
-                      Simulate workload demand
+                  <div v-if="col.name === 'result'" class="simulation-control">
+                    Simulate workload demand
+                    <span
+                      :class="{ 'simulation-toggle--empty': showEmptySimulationHint }"
+                      :tabindex="showEmptySimulationHint ? 0 : undefined"
+                      :role="showEmptySimulationHint ? 'group' : undefined"
+                      :aria-label="showEmptySimulationHint ? 'Simulate workload demand' : undefined"
+                      :aria-describedby="showEmptySimulationHint ? simulationHintId : undefined"
+                    >
                       <q-toggle
                         v-model="simulation"
                         dense
                         size="35px"
-                        :disable="!canView || capacity == null || !hasVisibleDepartments"
-                        :aria-describedby="capacity == null ? capacityHintId : undefined"
+                        :disable="!canView || simulationCapacity == null || !hasVisibleDepartments"
                         aid="simulate-demand"
                         aria-label="Simulate workload demand"
+                        :aria-describedby="simulationValidationMessage ? simulationHintId : undefined"
                       />
-                    </div>
-                    <div v-if="capacity == null" :id="capacityHintId" class="simulation-capacity-hint">
-                      Simulation needs the node pool’s GPU capacity.
-                    </div>
-                  </template>
+                      <q-tooltip
+                        v-if="simulationHint"
+                        class="scheduling-help-popup"
+                        anchor="bottom right"
+                        self="top left"
+                        :offset="[4, 4]"
+                        max-width="380px"
+                      >
+                        {{ simulationHint }}
+                      </q-tooltip>
+                      <span v-if="simulationHint" :id="simulationHintId" hidden>{{ simulationHint }}</span>
+                    </span>
+                  </div>
                 </template>
               </q-th>
             </q-tr></template
@@ -231,6 +245,7 @@
                   :tabindex="simulation ? undefined : 0"
                   class="result-bar"
                   :class="{ 'simulation-bar': simulation }"
+                  :style="{ '--max-allocation': maxAllocationPosition(row) }"
                   :aria-busy="simulation && simulationStatus === 'loading'"
                 >
                   <simulation-result-bar
@@ -279,6 +294,11 @@
                       </div>
                     </div>
                   </template>
+                  <span
+                    v-if="simulation && maxAllocationPosition(row)"
+                    class="max-allocation-marker"
+                    aria-hidden="true"
+                  />
                   <input
                     v-if="simulation"
                     @input="previewDemand(row, $event)"
@@ -286,11 +306,10 @@
                     type="range"
                     step="1"
                     min="0"
-                    :max="capacity ?? 0"
+                    :max="maximumDemand"
                     :value="sliderDemand(row)"
-                    :aria-valuemax="maximumDemand(row)"
                     :aria-valuetext="demandText(row)"
-                    :disabled="!canView || capacity == null"
+                    :disabled="!canView || simulationCapacity == null"
                     :aria-label="`Simulated GPU demand for ${row.name}`"
                     class="demand-slider"
                   />
@@ -319,10 +338,6 @@
             </div></template
           >
         </q-table>
-        <div v-if="simulation && simulationMessage" class="simulation-notice" role="alert">
-          <span>{{ simulationMessage }}</span>
-          <runai-btn v-if="canRetrySimulation" flat label="Retry" aid="retry-simulation" @click="retrySimulation" />
-        </div>
       </div>
     </div>
     <move-to-rank-modal
@@ -351,6 +366,7 @@ import { RunaiActionButton } from "@/components/common/runai-page-actions/runai-
 import type { IFilterBy } from "@/models/filter.model";
 import { matchesSchedulingFilters } from "@/components/node-pools/scheduling-filters/scheduling-filters.util";
 import { useNodePoolSimulation } from "@/composables/node-pool/use-node-pool-simulation.composable";
+import { useNodePoolErrorNotification } from "@/composables/node-pool/use-node-pool-error-notification.composable";
 import { defaultSimulationDemand } from "@/utils/node-pool-scheduling.util/node-pool-simulation.util";
 import { integerSimulationValues } from "@/utils/node-pool-scheduling.util/node-pool-simulation-display.util";
 import { formatUtil } from "@/utils/format.util/format.util";
@@ -405,7 +421,7 @@ const props = withDefaults(
     rankFilter?: string;
     loadQuotaContext?: (id: string) => Promise<IDepartmentValidationContext>;
   }>(),
-  { totalsComplete: true, rawWeightsAvailable: true, canView: true },
+  { totalsComplete: true, rawWeightsAvailable: true, canView: true, canDiscard: true },
 );
 const emit = defineEmits<{
   edit: [IDepartmentSchedulingEdit];
@@ -513,7 +529,13 @@ function updateFilters(value: IFilterBy) {
 const panelVisible = computed(() => props.canView && props.settingsOpen);
 const columns = computed(() => departmentTableColumns(props.draft.mode, maxAllocation.value, ranked.value));
 const simulation = ref(false);
-const capacityHintId = useId();
+const emptySimulationHint = "The demand can’t be simulated since the node pool is empty and no GPUs were found";
+const simulationHintId = useId();
+const simulationCapacity = computed(() => {
+  const capacity = props.capacity;
+  return capacity != null && Number.isFinite(capacity) && capacity > 0 ? capacity : undefined;
+});
+const showEmptySimulationHint = computed(() => props.canView && simulationCapacity.value == null);
 const settingsPanelId = useId();
 const settingsTrigger = ref<QBtn>();
 const tableContent = ref<HTMLElement>();
@@ -549,10 +571,10 @@ const headerTooltips = computed<Record<string, string>>(() => ({
     "These GPUs are guaranteed to the department and allocated before any sharing whenever its workloads request them. Cluster conditions such as fragmentation can occasionally prevent the full quota from being allocated. Across all departments, quota cannot exceed the node pool capacity.",
   department:
     "The highest rank receives over-quota capacity first. Unused capacity flows down to the next rank, where it is distributed proportionally by weight within the rank. Select departments to move them to another rank.",
-  weight: automatic.value
-    ? "Automatic weight is derived from the department’s Guaranteed GPU quota. Zero-quota departments receive a small minimum weight. Custom weights can be set in Advanced settings."
-    : ranked.value
-      ? "The weight determines each department’s proportional share of the over-quota resources within its rank. Unused capacity flows down to the next rank, where it is distributed by weight."
+  weight: ranked.value
+    ? "The weight determines each department’s proportional share of the over-quota resources within its rank. Unused capacity flows down to the next rank, where it is distributed by weight."
+    : automatic.value
+      ? "Automatic weight is derived from the department’s Guaranteed GPU quota. Zero-quota departments receive a small minimum weight. Custom weights can be set in Advanced settings."
       : "The weight determines each department’s proportional share of the resources.",
   limit:
     props.draft.mode === ESchedulingMode.Guaranteed
@@ -674,19 +696,16 @@ watch(
   { immediate: true },
 );
 watch(
-  () => [props.capacity, maxAllocation.value, baseline.value, props.draft.departments],
-  () => {
-    if (props.capacity == null) {
+  simulationCapacity,
+  (capacity) => {
+    if (capacity == null) {
       simulation.value = false;
       return;
     }
     for (const values of [demand.value, demandPreview.value])
-      for (const id of Object.keys(values)) {
-        const row = effectiveDepartmentEdit(baseline.value, props.draft.departments, id);
-        values[id] = clampDemand(row, values[id]);
-      }
+      for (const id of Object.keys(values)) values[id] = clampDemand(values[id]);
   },
-  { deep: true, flush: "sync" },
+  { flush: "sync" },
 );
 const visibleDepartmentIds = computed(() => matchingRows.value.flatMap((row) => ("id" in row ? [row.id] : [])));
 const hasVisibleDepartments = computed(() => visibleDepartmentIds.value.length > 0);
@@ -698,30 +717,59 @@ const initialSimulationWeights = computed(() =>
     ? Object.fromEntries(Object.values(baseline.value).map((row) => [row.id, row.weight]))
     : undefined,
 );
-const scenario = computed(() =>
-  simulation.value &&
-  !hasMore.value &&
-  hasVisibleDepartments.value &&
-  props.canView &&
-  props.poolId &&
-  props.capacity != null
-    ? {
-        poolId: props.poolId,
-        capacity: props.capacity,
-        draft: props.draft,
-        initialWeights: initialSimulationWeights.value,
-        ids: visibleDepartmentIds.value,
-        demand: demand.value,
-      }
-    : undefined,
-);
+const scenario = computed(() => {
+  const capacity = simulationCapacity.value;
+  if (
+    !simulation.value ||
+    hasMore.value ||
+    !hasVisibleDepartments.value ||
+    !props.canView ||
+    !props.poolId ||
+    capacity == null
+  )
+    return;
+  return {
+    poolId: props.poolId,
+    capacity,
+    draft: props.draft,
+    initialWeights: initialSimulationWeights.value,
+    ids: visibleDepartmentIds.value,
+    demand: demand.value,
+  };
+});
 const {
-  results: simulationResults,
+  results: serverResults,
   status: simulationStatus,
   message: simulationMessage,
-  retry: retrySimulation,
-  canRetry: canRetrySimulation,
+  validationMessage: simulationValidationMessage,
 } = useNodePoolSimulation(scenario);
+const simulationHint = computed(() =>
+  showEmptySimulationHint.value ? emptySimulationHint : simulationValidationMessage.value,
+);
+useNodePoolErrorNotification(() => (simulation.value ? simulationMessage.value : undefined));
+// A newly lowered maximum can take effect while the next simulation is pending.
+const simulationResults = computed(() => {
+  if (!serverResults.value) return;
+  return Object.fromEntries(
+    Object.entries(serverResults.value).map(([id, result]) => {
+      const row = effectiveDepartmentEdit(baseline.value, props.draft.departments, id);
+      const limit = maxAllocation.value && row.limit != null && row.limit >= 0 ? row.limit : Infinity;
+      if (result.allocated <= limit) return [id, result] as const;
+      const allocated = limit;
+      const guaranteed = Math.min(result.guaranteed, allocated);
+      return [
+        id,
+        {
+          ...result,
+          allocated,
+          guaranteed,
+          unmet: result.demand - allocated,
+          overQuota: allocated - guaranteed,
+        },
+      ] as const;
+    }),
+  );
+});
 type LegendMarker = "guaranteed" | "over-quota" | "weight" | "maximum" | "unmet" | "demand";
 function resultLegend(row: IDepartmentSchedulingEdit) {
   const entries: { label: string; value: string | number; kind: LegendMarker }[] = [];
@@ -804,21 +852,19 @@ function percentage(row: IDepartmentSchedulingEdit) {
   if (value > 0 && value < 0.1) return "<0.1%";
   return `${formatUtil.roundToDecimal(value, 2)}%`;
 }
-function maximumDemand(row: IDepartmentSchedulingEdit) {
-  const capacity = Number.isFinite(props.capacity) ? Math.max(0, props.capacity ?? 0) : 0;
-  return Math.floor(
-    maxAllocation.value && row.limit != null && row.limit >= 0 ? Math.min(capacity, row.limit) : capacity,
-  );
+function maxAllocationPosition(row: IDepartmentSchedulingEdit) {
+  if (!maxAllocation.value || row.limit == null || row.limit < 0 || !props.capacity) return;
+  return `${Math.min(100, (row.limit / props.capacity) * 100)}%`;
 }
-function clampDemand(row: IDepartmentSchedulingEdit, value: number) {
-  return Math.min(maximumDemand(row), Math.max(0, Number.isFinite(value) ? Math.round(value) : 0));
+const maximumDemand = computed(() => Math.max(0, Math.floor(props.capacity ?? 0)));
+function clampDemand(value: number) {
+  return Math.min(maximumDemand.value, Math.max(0, Number.isFinite(value) ? Math.round(value) : 0));
 }
-function sliderDemand(row: IDepartmentSchedulingEdit) {
+function sliderDemand({ id }: IDepartmentSchedulingEdit) {
   return clampDemand(
-    row,
-    demandPreview.value[row.id] ??
-      demand.value[row.id] ??
-      simulationResults.value?.[row.id]?.demand ??
+    demandPreview.value[id] ??
+      demand.value[id] ??
+      serverResults.value?.[id]?.demand ??
       defaultSimulationDemand(props.capacity ?? 0),
   );
 }
@@ -828,13 +874,13 @@ function demandText(row: IDepartmentSchedulingEdit) {
 }
 function previewDemand(row: IDepartmentSchedulingEdit, event: Event) {
   const input = event.target as HTMLInputElement;
-  const value = clampDemand(row, Number(input.value));
+  const value = clampDemand(Number(input.value));
   input.value = String(value);
   demandPreview.value[row.id] = value;
 }
 function setDemand(row: IDepartmentSchedulingEdit, event: Event) {
   const input = event.target as HTMLInputElement;
-  const value = clampDemand(row, Number(input.value));
+  const value = clampDemand(Number(input.value));
   input.value = String(value);
   demand.value[row.id] = value;
   delete demandPreview.value[row.id];
@@ -1096,14 +1142,12 @@ async function quotaContext(row: IDepartmentSchedulingEdit) {
   margin-top: 5px;
   white-space: nowrap;
 }
+.simulation-toggle--empty {
+  cursor: not-allowed;
+}
 .simulation-control :deep(.q-toggle__inner) {
   padding-top: 3px;
   padding-bottom: 0;
-}
-.simulation-capacity-hint {
-  color: var(--b-text-sub);
-  font-weight: 400;
-  margin-top: 4px;
 }
 .simulation-control :deep(.q-toggle__inner--truthy .q-toggle__track) {
   background: var(--interactive-primary-default-bg);
@@ -1263,11 +1307,6 @@ async function quotaContext(row: IDepartmentSchedulingEdit) {
 .scheduling-table :deep(.q-table__bottom:has(.scheduling-empty)) {
   padding: 0;
 }
-.simulation-notice {
-  color: var(--b-text-sub);
-  padding: 8px 16px;
-  font-size: 12px;
-}
 .quota-warning {
   border-radius: 0;
 }
@@ -1331,6 +1370,15 @@ async function quotaContext(row: IDepartmentSchedulingEdit) {
   border-inline: 1px solid var(--text-inverse);
   background: repeating-linear-gradient(to bottom, var(--b-text-main) 0 3px, var(--text-inverse) 3px 6px);
 }
+.max-allocation-marker {
+  position: absolute;
+  inset-block: 0;
+  left: clamp(0px, calc(var(--max-allocation) - 2px), calc(100% - 4px));
+  width: 4px;
+  border-inline: 1px solid var(--text-inverse);
+  pointer-events: none;
+}
+.max-allocation-marker,
 .result-tooltip-line.marker-maximum::before {
   background: repeating-linear-gradient(to bottom, #{$orange-7} 0 3px, var(--text-inverse) 3px 6px);
 }

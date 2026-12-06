@@ -158,6 +158,37 @@ func (h *CommonHandler) CreateOrUpdateObjects(objects []client.Object) (map[stri
 	return h.CreateOrUpdateObjectsIgnoreConflicts(objects, "")
 }
 
+// CreateOrUpdateObjectIfAnnotationMatches creates the object in the cluster, or updates the existing object.
+// this function update existing only if its annotation "annotationName" has the value "annotationValue"
+// (see isAnnotationMatching), else, existing is not changed and an error is returned
+func (h *CommonHandler) CreateOrUpdateObjectIfAnnotationMatches(objectToReconcile client.Object, annotationName, annotationValue string) error {
+	existingObject, err := h.getObjectByGVK(objectToReconcile.GetName(), objectToReconcile.GetNamespace(),
+		objectToReconcile.GetObjectKind().GroupVersionKind())
+	if err != nil && !errors.IsNotFound(err) {
+		log.Error().Msgf("Failed getting %s <%s>, error: %s",
+			h.objectTypeStr(), objectToReconcile.GetName(), err.Error())
+		return err
+	}
+
+	if err == nil && !isAnnotationMatching(existingObject, annotationName, annotationValue) {
+		return fmt.Errorf("%s <%s/%s> already exists in the cluster with a different %s (%s)",
+			objectToReconcile.GetObjectKind().GroupVersionKind().Kind, existingObject.GetNamespace(), existingObject.GetName(),
+			annotationName, existingObject.GetAnnotations()[annotationName])
+	}
+
+	return h.CreateOrUpdateObject(objectToReconcile, "")
+}
+
+// isAnnotationMatching returns whether the annotation "annotationName" of the object has the value "annotationValue".
+// if the value is missing on either side there is nothing to compare, so it is treated as matching.
+func isAnnotationMatching(object client.Object, annotationName, annotationValue string) bool {
+	objectValue := object.GetAnnotations()[annotationName]
+	if objectValue == "" || annotationValue == "" {
+		return true
+	}
+	return objectValue == annotationValue
+}
+
 // RecreateObjects deletes and re-creates each object in a single call,
 // used for kinds whose Spec is immutable at the API-server level
 // (resource.k8s.io/v1 ResourceClaimTemplate is the first). Caller is
@@ -661,7 +692,9 @@ func (h *CommonHandler) getObjectByGVK(name, namespace string, gvk schema.GroupV
 	return object, err
 }
 
-func (h *CommonHandler) deleteObject(object client.Object) error {
+// deleteObject deletes the object from the cluster.
+// extraOptions are added to the delete request, for example preconditions that tie the delete to a specific object.
+func (h *CommonHandler) deleteObject(object client.Object, extraOptions ...client.DeleteOption) error {
 	deleteOptions := &client.DeleteOptions{}
 	deleteOptionsMsg := ""
 	if h.deletePropagationOrphan {
@@ -672,7 +705,7 @@ func (h *CommonHandler) deleteObject(object client.Object) error {
 
 	log.Info().Msgf("%s <%s> does not exist in the control-plane anymore, deleting it from the cluster%s",
 		h.objectTypeStr(), object.GetName(), deleteOptionsMsg)
-	err := h.runaiClient.Delete(context.Background(), object, deleteOptions)
+	err := h.runaiClient.Delete(context.Background(), object, append([]client.DeleteOption{deleteOptions}, extraOptions...)...)
 	if err != nil && !errors.IsNotFound(err) {
 		log.Error().Msgf("Failed deleting %s <%s>, error: %s",
 			h.objectTypeStr(), object.GetName(), err.Error())

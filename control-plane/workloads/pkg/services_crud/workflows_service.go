@@ -59,7 +59,7 @@ func (ws *WorkflowsService) CreateWorkflow(ctx context.Context, request api.Work
 		},
 	}
 
-	if createErr := createWorkflow(ctx, &createWorkloadParams, workflowSpec); createErr != nil {
+	if createErr := createWorkflow(ctx, &createWorkloadParams, workflowSpec, ws.TenantSettingsClient); createErr != nil {
 		return api.Response(int(createErr.Code), createErr), nil
 	}
 
@@ -67,10 +67,10 @@ func (ws *WorkflowsService) CreateWorkflow(ctx context.Context, request api.Work
 	return api.Response(http.StatusAccepted, newWorkflowResponse(&createWorkloadParams.Response, workflowSpec)), nil
 }
 
-func (ws *WorkflowsService) GetWorkflow(context.Context, string) (api.ImplResponse, error) {
-	return api.ImplResponse{Code: http.StatusNotImplemented}, nil
+func (ws *WorkflowsService) GetWorkflow(ctx context.Context, workloadId string) (api.ImplResponse, error) {
+	return getWorkflow(ctx, workloadId)
 }
 
-func (ws *WorkflowsService) DeleteWorkflow(context.Context, string) (api.ImplResponse, error) {
-	return api.ImplResponse{Code: http.StatusNotImplemented}, nil
+func (ws *WorkflowsService) DeleteWorkflow(ctx context.Context, workloadId string) (api.ImplResponse, error) {
+	return deleteWorkflow(ctx, workloadId)
 }
