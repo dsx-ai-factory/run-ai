@@ -170,9 +170,6 @@ describe("simulation contract", () => {
     expect(state.status.value).toBe("ready");
     await vi.advanceTimersByTimeAsync(500);
     expect(transport).toHaveBeenCalledTimes(1);
-    state.retry();
-    await vi.advanceTimersByTimeAsync(300);
-    expect(transport).toHaveBeenCalledTimes(2);
     scope.stop();
   });
   it("reschedules a previous payload after an intervening edit or disable", async () => {
@@ -197,11 +194,11 @@ describe("simulation contract", () => {
   it.each([
     {
       code: 400,
-      server: "Maximum allocation must be at least guaranteed GPUs.",
-      text: /Maximum allocation must be at least guaranteed GPUs/,
+      server: "Internal validation details",
+      text: /Simulation inputs are invalid/,
     },
     { code: 403, server: "internal authorization detail", text: /permission/i },
-  ])("shows actionable HTTP $code feedback without suggesting an identical retry", async ({ code, server, text }) => {
+  ])("uses safe HTTP $code feedback", async ({ code, server, text }) => {
     vi.useFakeTimers();
     const source = ref(scenario());
     const before = JSON.stringify(source.value);
@@ -215,21 +212,20 @@ describe("simulation contract", () => {
     if (!state) throw new Error("Simulation test scope is inactive.");
     await vi.advanceTimersByTimeAsync(300);
     expect(state.message.value).toMatch(text);
-    expect(state.canRetry.value).toBe(false);
+    expect(state.message.value).not.toContain(server);
     expect(state.message.value).not.toContain("Try again");
     expect(JSON.stringify(source.value)).toBe(before);
     scope.stop();
   });
   it.each([new BadRequestError("Limit below quota"), new ForbiddenError()])(
-    "retains normalized service error feedback for $statusCode",
+    "uses safe feedback for a normalized $statusCode error",
     async (error) => {
       vi.useFakeTimers();
       const scope = effectScope();
       const state = scope.run(() => useNodePoolSimulation(ref(scenario()), vi.fn().mockRejectedValue(error)));
       if (!state) throw new Error("Missing scope");
       await vi.advanceTimersByTimeAsync(300);
-      expect(state.canRetry.value).toBe(false);
-      expect(state.message.value).toMatch(error.statusCode === 400 ? /Limit below quota/ : /permission/i);
+      expect(state.message.value).toMatch(error.statusCode === 400 ? /Simulation inputs are invalid/ : /permission/i);
       scope.stop();
     },
   );
@@ -241,6 +237,29 @@ describe("simulation contract", () => {
     expect(() =>
       buildSimulationRequest({ ...scenario(), ids: Array.from({ length: 501 }, (_, i) => String(i)) }),
     ).toThrow(/500/);
+  });
+  it("keeps local input guidance separate from server messages and clears it after correction", async () => {
+    vi.useFakeTimers();
+    const source = ref(scenario());
+    source.value.draft.departments.hidden.weight = 21;
+    const transport = vi.fn().mockResolvedValue(response);
+    const scope = effectScope();
+    try {
+      const state = scope.run(() => useNodePoolSimulation(source, transport));
+      if (!state) throw new Error("Simulation test scope is inactive.");
+      await vi.advanceTimersByTimeAsync(300);
+      expect(state.validationMessage.value).toBe("Weight must be a whole number from 0 to 20.");
+      expect(state.message.value).toBe("");
+      expect(transport).not.toHaveBeenCalled();
+
+      source.value.draft.departments.hidden.weight = 20;
+      await vi.advanceTimersByTimeAsync(300);
+      expect(state.validationMessage.value).toBe("");
+      expect(state.results.value?.visible.allocated).toBe(12);
+      expect(transport).toHaveBeenCalledTimes(1);
+    } finally {
+      scope.stop();
+    }
   });
   it("maps effective demand and server percentages without calculating a schedule", () => {
     expect(mapSimulationResponse(response).visible).toEqual({
@@ -264,7 +283,7 @@ describe("simulation contract", () => {
     expect(JSON.stringify(source.value)).toBe(before);
     scope.stop();
   });
-  it("debounces, ignores obsolete responses and retries server failures without changing drafts", async () => {
+  it("ignores obsolete responses and recovers from server failures on the next input change", async () => {
     vi.useFakeTimers();
     const source = ref(scenario());
     const before = JSON.stringify(source.value);
@@ -292,11 +311,11 @@ describe("simulation contract", () => {
     resolveFirst({ ...response, orgUnits: [] });
     await nextTick();
     expect(state.results.value?.visible.allocated).toBe(12);
-    state.retry();
+    source.value = { ...source.value, demand: { dragged: 30 } };
     await vi.advanceTimersByTimeAsync(300);
     expect(state.status.value).toBe("error");
     expect(state.results.value).toBeUndefined();
-    state.retry();
+    source.value = { ...source.value, demand: { dragged: 23 } };
     await vi.advanceTimersByTimeAsync(300);
     expect(state.status.value).toBe("ready");
     expect(JSON.stringify({ ...source.value, capacity: 144 })).toBe(before);
@@ -460,7 +479,7 @@ describe("simulation contract", () => {
     [500, "Simulation failed."],
     [501, "Simulation failed."],
     [undefined, "Simulation failed."],
-  ] as const)("clears stale results on failure %s and retries the same draft", async (code, message) => {
+  ] as const)("clears stale results on failure %s and recovers on the next input change", async (code, message) => {
     vi.useFakeTimers();
     const source = ref(scenario());
     const before = JSON.stringify(source.value);
@@ -474,13 +493,13 @@ describe("simulation contract", () => {
     if (!state) throw new Error("Simulation test scope is inactive.");
     await vi.advanceTimersByTimeAsync(300);
     expect(state.results.value?.visible.allocated).toBe(12);
-    state.retry();
+    source.value = { ...source.value, demand: { dragged: 30 } };
     expect(state.results.value?.visible.allocated).toBe(12);
     await vi.advanceTimersByTimeAsync(300);
     expect(state.results.value).toBeUndefined();
     expect(state.status.value).toBe(code === 404 ? "unavailable" : "error");
     expect(state.message.value).toBe(message);
-    state.retry();
+    source.value = { ...source.value, demand: { dragged: 23 } };
     await vi.advanceTimersByTimeAsync(300);
     expect(state.status.value).toBe("ready");
     expect(state.message.value).toBe("");

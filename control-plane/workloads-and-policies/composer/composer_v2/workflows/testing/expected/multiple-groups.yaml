@@ -23,6 +23,8 @@ Workflow:
     - name: ngc-pull
     - name: robot-registry
     podMetadata:
+      annotations:
+        run.ai/submitted-by: tester
       labels:
         run.ai/workflow: multiple-groups
     schedulerName: runai-scheduler
@@ -62,7 +64,10 @@ Workflow:
         resources: {}
         workingDir: /workspace
       inputs: {}
-      metadata: {}
+      metadata:
+        labels:
+          run.ai/workflow-group: prepare
+          run.ai/workflow-task: prepare
       name: task-0-prepare
       outputs: {}
     - dag:
@@ -107,6 +112,8 @@ Workflow:
         annotations:
           owner: alice
         labels:
+          run.ai/workflow-group: hil
+          run.ai/workflow-task: train
           team: robotics
       name: task-1-train
       outputs: {}
@@ -134,7 +141,10 @@ Workflow:
         name: main
         resources: {}
       inputs: {}
-      metadata: {}
+      metadata:
+        labels:
+          run.ai/workflow-group: hil
+          run.ai/workflow-task: sim
       name: task-1-sim
       outputs: {}
     - container:
@@ -154,7 +164,10 @@ Workflow:
         name: main
         resources: {}
       inputs: {}
-      metadata: {}
+      metadata:
+        labels:
+          run.ai/workflow-group: hil
+          run.ai/workflow-task: robot
       name: task-1-robot
       outputs: {}
     - container:
@@ -173,7 +186,10 @@ Workflow:
         name: main
         resources: {}
       inputs: {}
-      metadata: {}
+      metadata:
+        labels:
+          run.ai/workflow-group: evaluate
+          run.ai/workflow-task: evaluate
       name: task-2-evaluate
       outputs: {}
   status:

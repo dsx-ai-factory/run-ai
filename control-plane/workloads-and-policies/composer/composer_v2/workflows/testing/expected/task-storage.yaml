@@ -20,6 +20,8 @@ Workflow:
     arguments: {}
     entrypoint: main
     podMetadata:
+      annotations:
+        run.ai/submitted-by: tester
       labels:
         run.ai/workflow: task-storage
     schedulerName: runai-scheduler
@@ -57,7 +59,10 @@ Workflow:
         - mountPath: /etc/hf
           name: secret-token
       inputs: {}
-      metadata: {}
+      metadata:
+        labels:
+          run.ai/workflow-group: train
+          run.ai/workflow-task: train
       name: task-0-train
       outputs: {}
       volumes:

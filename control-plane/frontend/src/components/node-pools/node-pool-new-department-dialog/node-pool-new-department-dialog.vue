@@ -39,9 +39,6 @@
         />
       </q-form>
     </template>
-    <template #footer-left>
-      <p v-if="saveError" class="text-negative department-save-error" role="alert">{{ saveError }}</p>
-    </template>
     <template #footer
       ><runai-btn
         aid="cancel-new-department"
@@ -63,11 +60,12 @@
 import { computed, ref } from "vue";
 import { QForm, useQuasar } from "quasar";
 import { alertUtil } from "@/utils/alert.util";
+import { ErrorAlert } from "@/utils/error-alert.util";
+import { useNodePoolErrorNotification } from "@/composables/node-pool/use-node-pool-error-notification.composable";
 import { orgUnitService } from "@/services/control-plane/org-unit.service/org-unit.service";
 import { usePermissionStore } from "@/stores/permissions.store/index";
 import { Action, ResourceType, ScopeType } from "@/swagger-models/authorization-client/index";
 import type { Department } from "@/swagger-models/org-unit-service-client/index";
-import { extractErrorMessages } from "@/utils/error-alert.util/index";
 import { RunaiBaseDialog } from "@/components/common/runai-base-dialog/index";
 import RunaiBtn from "@/components/common/runai-btn/runai-btn.vue";
 import { SchedulingDepartmentNameFields } from "@/components/node-pools/scheduling-department-name-fields";
@@ -79,7 +77,10 @@ const $q = useQuasar();
 const name = ref(""),
   description = ref("");
 const saving = ref(false);
-const saveError = ref("");
+const roleAssignmentsFailed = ref(false);
+useNodePoolErrorNotification(() =>
+  roleAssignmentsFailed.value ? ErrorAlert.failedCreateMessage("access rules") : undefined,
+);
 const createdDepartment = ref<Department>();
 const fieldsDisabled = computed(() => saving.value || !!createdDepartment.value);
 const permissionStore = usePermissionStore();
@@ -90,7 +91,7 @@ async function createDepartment() {
   if (saving.value || !canCreateDepartment.value) return;
   saving.value = true;
   emit("saving", true);
-  saveError.value = "";
+  roleAssignmentsFailed.value = false;
   try {
     if (!createdDepartment.value && !(await form.value?.validate())) return;
     const administrators = administratorsRef.value?.validate();
@@ -112,10 +113,9 @@ async function createDepartment() {
       clusterId: props.clusterId,
     });
     emit("close");
-  } catch (error) {
+  } catch {
     if (createdDepartment.value) {
-      const message = extractErrorMessages(error, "Could not complete department creation.").join(" ");
-      saveError.value = `Department created, but role assignments are incomplete. Retry to finish. ${message}`;
+      roleAssignmentsFailed.value = true;
     } else {
       $q.notify(alertUtil.getError(`Department ${name.value.trim()} couldn't be created`));
     }

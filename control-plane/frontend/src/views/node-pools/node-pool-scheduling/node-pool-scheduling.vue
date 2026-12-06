@@ -3,7 +3,7 @@
   SPDX-License-Identifier: Apache-2.0
 -->
 <template>
-  <node-pool-wizard-load-state v-if="!pool" step="scheduling" :loading="loading" :error="loadError" @retry="refresh" />
+  <node-pool-wizard-load-state v-if="!pool" :loading="loading" :error="loadError" />
   <node-pool-scheduling-step
     v-else
     :key="pool.id"

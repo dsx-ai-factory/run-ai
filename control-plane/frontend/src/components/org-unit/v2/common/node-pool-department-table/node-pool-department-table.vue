@@ -138,18 +138,39 @@
                   </div>
                   <div v-if="col.name === 'result'" class="simulation-control">
                     Simulate workload demand
-                    <q-toggle
-                      v-model="simulation"
-                      dense
-                      size="35px"
-                      :disable="!canView || capacity == null || !hasVisibleDepartments"
-                      aid="simulate-demand"
-                      aria-label="Simulate workload demand"
-                    />
+                    <span
+                      :class="{ 'simulation-toggle--empty': showEmptySimulationHint }"
+                      :tabindex="showEmptySimulationHint ? 0 : undefined"
+                      :role="showEmptySimulationHint ? 'group' : undefined"
+                      :aria-label="showEmptySimulationHint ? 'Simulate workload demand' : undefined"
+                      :aria-describedby="showEmptySimulationHint ? simulationHintId : undefined"
+                    >
+                      <q-toggle
+                        v-model="simulation"
+                        dense
+                        size="35px"
+                        :disable="!canView || simulationCapacity == null || !hasVisibleDepartments"
+                        aid="simulate-demand"
+                        aria-label="Simulate workload demand"
+                        :aria-describedby="simulationValidationMessage ? simulationHintId : undefined"
+                      />
+                      <q-tooltip
+                        v-if="simulationHint"
+                        class="scheduling-help-popup"
+                        anchor="bottom right"
+                        self="top left"
+                        :offset="[4, 4]"
+                        max-width="380px"
+                      >
+                        {{ simulationHint }}
+                      </q-tooltip>
+                      <span v-if="simulationHint" :id="simulationHintId" hidden>{{ simulationHint }}</span>
+                    </span>
                   </div>
                 </template>
-              </q-th> </q-tr
-          ></template>
+              </q-th>
+            </q-tr></template
+          >
           <template #body="{ row }">
             <q-tr
               v-if="row.pageEnd && row.loading"
@@ -332,7 +353,7 @@
                     :max="maximumDemand"
                     :value="sliderDemand(row)"
                     :aria-valuetext="demandText(row)"
-                    :disabled="!canView || capacity == null"
+                    :disabled="!canView || simulationCapacity == null"
                     :aria-label="`Simulated GPU demand for ${row.name}`"
                     class="demand-slider"
                   />
@@ -371,10 +392,6 @@
               </div></div
           ></template>
         </q-table>
-        <div v-if="simulation && simulationMessage" class="simulation-notice" role="alert">
-          <span>{{ simulationMessage }}</span>
-          <runai-btn v-if="canRetrySimulation" flat label="Retry" aid="retry-simulation" @click="retrySimulation" />
-        </div>
       </div>
     </div>
     <move-to-rank-modal
@@ -408,6 +425,7 @@ import { RunaiActionButton } from "@/components/common/runai-page-actions/runai-
 import type { IFilterBy } from "@/models/filter.model";
 import { matchesSchedulingFilters } from "@/components/org-unit/v2/common/scheduling-filters/scheduling-filters.util";
 import { useNodePoolSimulation } from "@/composables/org-unit/use-node-pool-simulation.composable";
+import { useNodePoolErrorNotification } from "@/composables/node-pool/use-node-pool-error-notification.composable";
 import { defaultSimulationDemand } from "@/utils/node-pool-scheduling.util/node-pool-simulation.util";
 import { integerSimulationValues } from "@/utils/node-pool-scheduling.util/node-pool-simulation-display.util";
 import { formatUtil } from "@/utils/format.util/format.util";
@@ -475,7 +493,13 @@ const props = withDefaults(
     quotaCeiling?: number;
     parentId?: string;
   }>(),
-  { totalsComplete: true, rawWeightsAvailable: true, canView: true, entity: EOrgUnitSchedulingEntity.Department },
+  {
+    totalsComplete: true,
+    rawWeightsAvailable: true,
+    canView: true,
+    canDiscard: true,
+    entity: EOrgUnitSchedulingEntity.Department,
+  },
 );
 const emit = defineEmits<{
   edit: [IDepartmentSchedulingEdit];
@@ -596,6 +620,13 @@ function updateFilters(value: IFilterBy) {
 const panelVisible = computed(() => props.canView && props.settingsOpen);
 const columns = computed(() => departmentTableColumns(gpuFields.value, entityTitle.value));
 const simulation = ref(false);
+const emptySimulationHint = "The demand can’t be simulated since the node pool is empty and no GPUs were found";
+const simulationHintId = useId();
+const simulationCapacity = computed(() => {
+  const capacity = props.capacity;
+  return capacity != null && Number.isFinite(capacity) && capacity > 0 ? capacity : undefined;
+});
+const showEmptySimulationHint = computed(() => props.canView && simulationCapacity.value == null);
 const settingsPanelId = useId();
 const settingsTrigger = ref<QBtn>();
 const tableContent = ref<HTMLElement>();
@@ -631,12 +662,11 @@ const headerTooltips = computed<Record<string, string>>(() => {
     selection: "The numbers indicate the order in which the Scheduler considers resource allocation in real time.",
     quota: `These GPUs are guaranteed to the ${name} and allocated before any sharing whenever its workloads request them. Cluster conditions such as fragmentation can occasionally prevent the full quota from being allocated. ${isProject.value ? "Across all projects, quota cannot exceed the department’s quota." : "Across all departments, quota cannot exceed the node pool capacity."}`,
     department: `The highest rank receives over-quota capacity first. Unused capacity flows down to the next rank, where it is distributed proportionally by weight within the rank. Select ${name}s to move them to another rank.`,
-    weight:
-      automatic.value && !props.settingsReadonly
+    weight: ranked.value
+      ? `The weight determines each ${name}’s proportional share of the over-quota resources within its rank. Unused capacity flows down to the next rank, where it is distributed by weight.`
+      : automatic.value && !props.settingsReadonly
         ? `Automatic weight is derived from the ${name}’s Guaranteed GPU quota. Zero-quota ${name}s receive a small minimum weight. Custom weights can be set in Advanced settings.`
-        : ranked.value
-          ? `The weight determines each ${name}’s proportional share of the over-quota resources within its rank. Unused capacity flows down to the next rank, where it is distributed by weight.`
-          : `The weight determines each ${name}’s proportional share of the resources.`,
+        : `The weight determines each ${name}’s proportional share of the resources.`,
     limit: hasQuota.value
       ? `This is the upper limit of GPUs a ${name} can consume from a node pool, combining assigned quota and over-quota.`
       : `The maximum number of GPUs a ${name} can use from this node pool.`,
@@ -792,9 +822,9 @@ watch(
   { immediate: true },
 );
 watch(
-  () => props.capacity,
-  () => {
-    if (props.capacity == null) {
+  simulationCapacity,
+  (capacity) => {
+    if (capacity == null) {
       simulation.value = false;
       return;
     }
@@ -813,32 +843,38 @@ const initialSimulationWeights = computed(() =>
     ? Object.fromEntries(Object.values(baseline.value).map((row) => [row.id, row.weight]))
     : undefined,
 );
-const scenario = computed(() =>
-  simulation.value &&
-  !hasMore.value &&
-  hasVisibleDepartments.value &&
-  props.canView &&
-  props.poolId &&
-  props.capacity != null
-    ? {
-        poolId: props.poolId,
-        capacity: props.capacity,
-        draft: props.draft,
-        initialWeights: initialSimulationWeights.value,
-        ids: visibleDepartmentIds.value,
-        demand: demand.value,
-        entity: props.entity,
-        parentId: props.parentId,
-      }
-    : undefined,
-);
+const scenario = computed(() => {
+  const capacity = simulationCapacity.value;
+  if (
+    !simulation.value ||
+    hasMore.value ||
+    !hasVisibleDepartments.value ||
+    !props.canView ||
+    !props.poolId ||
+    capacity == null
+  )
+    return;
+  return {
+    poolId: props.poolId,
+    capacity,
+    draft: props.draft,
+    initialWeights: initialSimulationWeights.value,
+    ids: visibleDepartmentIds.value,
+    demand: demand.value,
+    entity: props.entity,
+    parentId: props.parentId,
+  };
+});
 const {
   results: serverResults,
   status: simulationStatus,
   message: simulationMessage,
-  retry: retrySimulation,
-  canRetry: canRetrySimulation,
+  validationMessage: simulationValidationMessage,
 } = useNodePoolSimulation(scenario);
+const simulationHint = computed(() =>
+  showEmptySimulationHint.value ? emptySimulationHint : simulationValidationMessage.value,
+);
+useNodePoolErrorNotification(() => (simulation.value ? simulationMessage.value : undefined));
 // A newly lowered maximum can take effect while the next simulation is pending.
 const simulationResults = computed(() => {
   if (!serverResults.value) return;
@@ -1242,6 +1278,9 @@ async function quotaContext(row: IDepartmentSchedulingEdit) {
   margin-top: 5px;
   white-space: nowrap;
 }
+.simulation-toggle--empty {
+  cursor: not-allowed;
+}
 .simulation-control :deep(.q-toggle__inner) {
   padding-top: 3px;
   padding-bottom: 0;
@@ -1411,11 +1450,6 @@ async function quotaContext(row: IDepartmentSchedulingEdit) {
 }
 .scheduling-table :deep(.q-table__bottom:has(.scheduling-empty)) {
   padding: 0;
-}
-.simulation-notice {
-  color: var(--b-text-sub);
-  padding: 8px 16px;
-  font-size: 12px;
 }
 .quota-warning {
   border-radius: 0;

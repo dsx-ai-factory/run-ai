@@ -20,6 +20,8 @@ Workflow:
     arguments: {}
     entrypoint: main
     podMetadata:
+      annotations:
+        run.ai/submitted-by: tester
       labels:
         run.ai/workflow: compute
     schedulerName: runai-scheduler
@@ -60,7 +62,10 @@ Workflow:
             cpu: 100m
             memory: 100Mi
       inputs: {}
-      metadata: {}
+      metadata:
+        labels:
+          run.ai/workflow-group: prepare
+          run.ai/workflow-task: prepare
       name: task-0-prepare
       outputs: {}
     - dag:
@@ -104,7 +109,10 @@ Workflow:
         - mountPath: /dev/shm
           name: dshm
       inputs: {}
-      metadata: {}
+      metadata:
+        labels:
+          run.ai/workflow-group: train
+          run.ai/workflow-task: train
       name: task-1-train
       outputs: {}
       volumes:
@@ -125,7 +133,10 @@ Workflow:
         name: main
         resources: {}
       inputs: {}
-      metadata: {}
+      metadata:
+        labels:
+          run.ai/workflow-group: train
+          run.ai/workflow-task: monitor
       name: task-1-monitor
       outputs: {}
     - container:
@@ -157,7 +168,10 @@ Workflow:
         - mountPath: /dev/shm
           name: dshm
       inputs: {}
-      metadata: {}
+      metadata:
+        labels:
+          run.ai/workflow-group: evaluate
+          run.ai/workflow-task: evaluate
       name: task-2-evaluate
       outputs: {}
       volumes:

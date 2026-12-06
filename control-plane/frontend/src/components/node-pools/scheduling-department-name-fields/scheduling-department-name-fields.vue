@@ -34,7 +34,8 @@ import { RunaiNameValidation } from "@/components/common/runai-name-validation/i
 import { isValidEntityName } from "@/common/form.validators/index";
 import { errorMessages } from "@/common/error-message.constant";
 import { orgUnitService } from "@/services/control-plane/org-unit.service/org-unit.service";
-import { ErrorAlert } from "@/utils/error-alert.util/index";
+import { alertUtil } from "@/utils/alert.util";
+import { ErrorAlert } from "@/utils/error-alert.util";
 import { EOrgUnitSchedulingEntity } from "@/models/node-pool-scheduling.model";
 
 const props = withDefaults(
@@ -53,10 +54,7 @@ async function isNameUnique(name: string): Promise<boolean | string> {
     const isUnique = isProject ? orgUnitService.isProjectNameUnique : orgUnitService.isDepartmentNameUnique;
     return (await isUnique(props.clusterId, name)) || errorMessages.NAME_ALREADY_EXIST;
   } catch (error: unknown) {
-    const errorAlert = new ErrorAlert({
-      generalMessage: ErrorAlert.failedToValidateMessage(isProject ? "project name" : "department name"),
-    });
-    $q.notify(errorAlert.getNotification(error));
+    $q.notify(alertUtil.getError(ErrorAlert.failedToValidateMessage(isProject ? "project name" : "department name")));
     console.error(error);
     return false;
   }

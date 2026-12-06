@@ -5,7 +5,7 @@
 import { ESchedulingMode } from "@/models/scheduling-mode.model";
 import { mount, flushPromises } from "@vue/test-utils";
 import { describe, expect, it, vi } from "vitest";
-import { QInput, QOptionGroup, Quasar } from "quasar";
+import { Notify, QInput, QOptionGroup, Quasar } from "quasar";
 import { RunaiToggle } from "@/components/common/runai-toggle/index";
 import { RunaiBaseDialog } from "@/components/common/runai-base-dialog/index";
 import Settings from "@/components/node-pools/node-pool-scheduling-settings/node-pool-scheduling-settings.vue";
@@ -105,25 +105,67 @@ describe("scheduling settings draft interactions", () => {
       wrapper.unmount();
     }
   });
-  it("keeps allocation enabled after a failed check and allows retry", async () => {
+  it("keeps allocation enabled after a failed check and lets the user use the toggle again", async () => {
     const loadHasGpuLimits = vi.fn().mockRejectedValueOnce(new Error("Unavailable")).mockResolvedValueOnce(false);
     const wrapper = mount(Settings, {
       props: { draft, savedMaxAllocation: true, canResetResources: true, loadHasGpuLimits },
-      global: { plugins: [Quasar] },
+      global: { plugins: [[Quasar, { plugins: { Notify } }]] },
     });
-    const toggle = wrapper.findAllComponents(RunaiToggle).find((item) => item.props("aid") === "max-allocation-toggle");
-    if (!toggle) throw new Error("Maximum allocation toggle is missing");
-    toggle.vm.$emit("update:model-value", false);
-    await flushPromises();
-    expect(wrapper.emitted("patch")).toBeUndefined();
-    expect(wrapper.findComponent(RunaiBaseDialog).exists()).toBe(false);
-    expect(wrapper.get('[role="alert"]').text()).toContain("Unavailable");
-    expect(toggle.props("disable")).toBe(false);
-    toggle.vm.$emit("update:model-value", false);
-    await flushPromises();
-    expect(wrapper.emitted("patch")).toEqual([[{ maxAllocation: false }]]);
-    expect(wrapper.find('[role="alert"]').exists()).toBe(false);
-    wrapper.unmount();
+    const dismiss = vi.fn();
+    const notify = vi.spyOn(wrapper.vm.$q, "notify").mockReturnValue(dismiss);
+    try {
+      const toggle = wrapper
+        .findAllComponents(RunaiToggle)
+        .find((item) => item.props("aid") === "max-allocation-toggle");
+      if (!toggle) throw new Error("Maximum allocation toggle is missing");
+      toggle.vm.$emit("update:model-value", false);
+      await flushPromises();
+      expect(wrapper.emitted("patch")).toBeUndefined();
+      expect(wrapper.findComponent(RunaiBaseDialog).exists()).toBe(false);
+      expect(wrapper.find('[role="alert"]').exists()).toBe(false);
+      expect(toggle.props("disable")).toBe(false);
+      expect(notify).toHaveBeenCalledWith(
+        expect.objectContaining({
+          type: "negative",
+          message: "Failed to validate GPU allocation limits",
+          actions: [expect.objectContaining({ icon: "ph-bold ph-x" })],
+        }),
+      );
+      toggle.vm.$emit("update:model-value", false);
+      await flushPromises();
+      expect(loadHasGpuLimits).toHaveBeenCalledTimes(2);
+      expect(wrapper.emitted("patch")).toEqual([[{ maxAllocation: false }]]);
+    } finally {
+      wrapper.unmount();
+      notify.mockRestore();
+    }
+  });
+
+  it("notifies independently on consecutive attempts when the GPU limit check is unavailable", async () => {
+    const wrapper = mount(Settings, {
+      props: { draft, savedMaxAllocation: true, canResetResources: true },
+      global: { plugins: [[Quasar, { plugins: { Notify } }]] },
+    });
+    const dismiss = vi.fn();
+    const notify = vi.spyOn(wrapper.vm.$q, "notify").mockReturnValue(dismiss);
+    try {
+      const toggle = wrapper
+        .findAllComponents(RunaiToggle)
+        .find((item) => item.props("aid") === "max-allocation-toggle");
+      if (!toggle) throw new Error("Maximum allocation toggle is missing");
+      toggle.vm.$emit("update:model-value", false);
+      toggle.vm.$emit("update:model-value", false);
+      await flushPromises();
+      expect(notify).toHaveBeenCalledTimes(2);
+      expect(notify).toHaveBeenLastCalledWith(
+        expect.objectContaining({ message: "Failed to validate GPU allocation limits", group: false }),
+      );
+      expect(dismiss).toHaveBeenCalledOnce();
+      expect(wrapper.emitted("patch")).toBeUndefined();
+    } finally {
+      wrapper.unmount();
+      notify.mockRestore();
+    }
   });
 
   it("ignores an old limit check after the user switches modes", async () => {

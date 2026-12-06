@@ -20,6 +20,8 @@ Workflow:
     arguments: {}
     entrypoint: main
     podMetadata:
+      annotations:
+        run.ai/submitted-by: tester
       labels:
         run.ai/workflow: similar-names
     schedulerName: runai-scheduler
@@ -51,7 +53,10 @@ Workflow:
         name: main
         resources: {}
       inputs: {}
-      metadata: {}
+      metadata:
+        labels:
+          run.ai/workflow-group: main
+          run.ai/workflow-task: main
       name: task-0-main
       outputs: {}
     - dag:
@@ -78,7 +83,10 @@ Workflow:
         name: main
         resources: {}
       inputs: {}
-      metadata: {}
+      metadata:
+        labels:
+          run.ai/workflow-group: a
+          run.ai/workflow-task: b-c
       name: task-1-b-c
       outputs: {}
     - container:
@@ -93,7 +101,10 @@ Workflow:
         name: main
         resources: {}
       inputs: {}
-      metadata: {}
+      metadata:
+        labels:
+          run.ai/workflow-group: a
+          run.ai/workflow-task: d
       name: task-1-d
       outputs: {}
     - container:
@@ -108,7 +119,10 @@ Workflow:
         name: main
         resources: {}
       inputs: {}
-      metadata: {}
+      metadata:
+        labels:
+          run.ai/workflow-group: a-b
+          run.ai/workflow-task: c
       name: task-2-c
       outputs: {}
   status:
