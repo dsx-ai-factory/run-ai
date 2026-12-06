@@ -3,7 +3,7 @@ module github.com/dsx-ai-factory/run-ai/control-plane/k8s-objects-tracker
 go 1.27.4
 
 require (
-	github.com/dsx-ai-factory/run-ai/control-plane/audit-service/pkg/client v1.0.17
+	github.com/dsx-ai-factory/run-ai/control-plane/audit-service/pkg/client v1.0.18
 	github.com/dsx-ai-factory/run-ai/control-plane/authorization/pkg/client v1.0.3
 	github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/client v1.0.1
 	github.com/dsx-ai-factory/run-ai/control-plane/org-unit-service/pkg/client v0.0.0
@@ -11,29 +11,29 @@ require (
 	github.com/dsx-ai-factory/run-ai/runai-application-packages/convutils v1.0.10
 	github.com/dsx-ai-factory/run-ai/runai-application-packages/datastructs v1.0.9
 	github.com/dsx-ai-factory/run-ai/runai-application-packages/old-auth-token-middleware v1.0.1
-	github.com/dsx-ai-factory/run-ai/runai-application-packages/patching v1.0.15
-	github.com/dsx-ai-factory/run-ai/runai-application-packages/queryapi v1.0.13
-	github.com/dsx-ai-factory/run-ai/runai-application-packages/testutils v1.0.12
+	github.com/dsx-ai-factory/run-ai/runai-application-packages/patching v1.0.16
+	github.com/dsx-ai-factory/run-ai/runai-application-packages/queryapi v1.0.14
+	github.com/dsx-ai-factory/run-ai/runai-application-packages/testutils v1.0.13
 	github.com/dsx-ai-factory/run-ai/runai-application-packages/validation v1.0.9
 	github.com/dsx-ai-factory/run-ai/runai-clients/k8s-objects-tracker-client v0.0.0
 	github.com/dsx-ai-factory/run-ai/runai-cluster/common/cluster-capabilities v0.0.0
-	github.com/dsx-ai-factory/run-ai/runai-common-packages/cache/v2 v2.4.14
-	github.com/dsx-ai-factory/run-ai/runai-common-packages/config v1.3.5
-	github.com/dsx-ai-factory/run-ai/runai-common-packages/fips v1.0.9
-	github.com/dsx-ai-factory/run-ai/runai-common-packages/integdb v1.0.13
-	github.com/dsx-ai-factory/run-ai/runai-common-packages/logging v1.0.23
-	github.com/dsx-ai-factory/run-ai/runai-common-packages/metrics v1.2.13
-	github.com/dsx-ai-factory/run-ai/runai-common-packages/runaictx v1.1.15
-	github.com/dsx-ai-factory/run-ai/runai-common-packages/runaidb v1.0.25
-	github.com/dsx-ai-factory/run-ai/runai-common-packages/runaihttp v1.1.16
-	github.com/dsx-ai-factory/run-ai/runai-common-packages/runaipubsub v1.6.13
-	github.com/dsx-ai-factory/run-ai/runai-common-packages/tracing v1.0.36
+	github.com/dsx-ai-factory/run-ai/runai-common-packages/cache/v2 v2.4.15
+	github.com/dsx-ai-factory/run-ai/runai-common-packages/config v1.3.6
+	github.com/dsx-ai-factory/run-ai/runai-common-packages/fips v1.0.10
+	github.com/dsx-ai-factory/run-ai/runai-common-packages/integdb v1.0.14
+	github.com/dsx-ai-factory/run-ai/runai-common-packages/logging v1.0.24
+	github.com/dsx-ai-factory/run-ai/runai-common-packages/metrics v1.2.14
+	github.com/dsx-ai-factory/run-ai/runai-common-packages/runaictx v1.1.16
+	github.com/dsx-ai-factory/run-ai/runai-common-packages/runaidb v1.0.26
+	github.com/dsx-ai-factory/run-ai/runai-common-packages/runaihttp v1.1.17
+	github.com/dsx-ai-factory/run-ai/runai-common-packages/runaipubsub v1.6.14
+	github.com/dsx-ai-factory/run-ai/runai-common-packages/tracing v1.0.37
 	github.com/go-chi/chi/v5 v5.5.0
 	github.com/google/uuid v1.6.0
 	github.com/jinzhu/copier v0.4.0
 	github.com/onsi/ginkgo/v2 v2.35.0
 	github.com/onsi/gomega v1.44.0
-	golang.org/x/exp v0.0.0-20261201173642-769317750722
+	golang.org/x/exp v0.0.0-20261206190424-7640f1e0f9bf
 	gorm.io/gorm v1.31.2
 	k8s.io/utils v0.0.0-20261203222508-229abab9d2c4
 )
@@ -172,13 +172,13 @@ require (
 	go.uber.org/atomic v1.12.0 // indirect
 	go.yaml.in/yaml/v2 v2.4.5 // indirect
 	go.yaml.in/yaml/v3 v3.0.6 // indirect
-	golang.org/x/crypto v0.59.0 // indirect
+	golang.org/x/crypto v0.60.0 // indirect
 	golang.org/x/mod v0.43.0 // indirect
 	golang.org/x/net v0.63.0 // indirect
 	golang.org/x/sync v0.25.0 // indirect
 	golang.org/x/sys v0.50.0 // indirect
 	golang.org/x/text v0.44.0 // indirect
-	golang.org/x/tools v0.53.1-0.20261203201838-152e83c8bdca // indirect
+	golang.org/x/tools v0.53.1-0.20261206185453-2be60fd45ea1 // indirect
 	google.golang.org/appengine v1.6.8 // indirect
 	google.golang.org/genproto/googleapis/api v0.0.0-20261202194610-22e8acf14972 // indirect
 	google.golang.org/genproto/googleapis/rpc v0.0.0-20261202194610-22e8acf14972 // indirect
