@@ -334,17 +334,32 @@ config.OnConfigChange(func(){
 
 ## Build-time flags
 
-The `buildflags` subpackage holds values that are fixed when the binary is compiled, so, unlike everything above, no environment variable or config file can change them at runtime.
+The `buildflags` subpackage loads values that are fixed when the binary is compiled, so, unlike everything above, no environment variable or config file can change them. The package only provides the mechanism: each service declares its own flags, with their keys and defaults, as struct tags.
 
-- `buildflags.UseMocks()` reports whether the binary was built with mocks enabled, so a service can swap its real clients for permissive mocks in integration tests. It is `false` unless the build passes the flag, and any value that is not a valid `true` counts as `false`.
+```go
+type BuildFlags struct {
+    UseMocks bool   `buildflag:"use_mocks" default:"false"`
+    Edition  string `buildflag:"edition" default:"community"`
+}
 
-Set it from a service Makefile with `-ldflags`:
+var flags BuildFlags
 
-```make
-GO_LDFLAGS='-X github.com/dsx-ai-factory/run-ai/runai-common-packages/config/buildflags.useMocks=${USE_MOCKS}'
+if err := buildflags.Load(&flags); err != nil {
+    log.Fatalf("invalid build flags: %v", err)
+}
 ```
 
-Keep the mock build out of release artifacts, for example by writing it to a separate output directory that only the integration-test image uses.
+- `buildflag:"<key>"` names the flag, and `default:"<value>"` is used when the build does not set it. Supported field types are `bool` and `string`.
+- Each tagged field is reset, then set to its default, then to the value from the build. A value that cannot be parsed leaves the default in place and `Load` returns an error, so call it once at startup and fail on the error.
+- `Load` also returns an error for a flag in the build that no field claims, which catches typos in the Makefile.
+
+The values come from a single linker variable, a comma-separated `key=value` list, so a service Makefile sets all of its flags with one `-X`:
+
+```make
+GO_LDFLAGS='-X github.com/dsx-ai-factory/run-ai/runai-common-packages/config/buildflags.raw=use_mocks=${USE_MOCKS},edition=${EDITION}'
+```
+
+Values cannot contain commas. Keep a mock build out of release artifacts, for example by writing it to a separate output directory that only the integration-test image uses.
 
 ## Registering a Root Configuration
 
