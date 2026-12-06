@@ -389,6 +389,10 @@ kind: ClusterRole
 metadata:
   name: runai-argo-workflow
 rules:
+  # Admission uses this RBAC capability to distinguish this grant from independently granted permissions.
+  - apiGroups: [run.ai]
+    resources: [argoworkflowsetups]
+    verbs: [use]
   - apiGroups: [argoproj.io]
     resources: [workflowtaskresults]
     verbs: [create, patch]

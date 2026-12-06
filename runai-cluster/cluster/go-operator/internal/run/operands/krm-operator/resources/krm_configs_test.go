@@ -70,6 +70,7 @@ func argoAdmissionFixtures() (*admissionv1.ValidatingWebhookConfiguration, *admi
 			ObjectMeta: metav1.ObjectMeta{Name: clustercommonconstants.ArgoSetupMutationName},
 			Webhooks: []admissionv1.MutatingWebhook{
 				{ClientConfig: clientConfig(clustercommonconstants.ArgoSetupPodMutationPath), FailurePolicy: ptr.To(admissionv1.Fail)},
+				{ClientConfig: clientConfig(clustercommonconstants.ArgoSetupServiceMutationPath), FailurePolicy: ptr.To(admissionv1.Fail)},
 			},
 		}
 }
@@ -295,6 +296,13 @@ var _ = Describe("KRMConfigForRunaiConfig", func() {
 				names = append(names, binding.Name)
 			}
 			Expect(names).NotTo(ContainElement("runai-argo-workflow"))
+		})
+
+		It("omits the Argo binding when KRM role binding creation is disabled", func() {
+			runaiConfig := defaultRunaiConfig()
+			runaiConfig.Spec.ProjectController.CreateRoleBindings = ptr.To(false)
+			validating, mutating := argoAdmissionFixtures()
+			Expect(krmConfigFor(runaiConfig, validating, mutating).Spec.ProjectController.ExtraProjectRoleBindings).To(HaveLen(18))
 		})
 
 		It("adds the OpenShift SCC bindings against the project's own service account", func() {

@@ -11,6 +11,7 @@ import (
 
 	advice_restart_controller "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/go-operator/internal/run/operands/advice-restart-controller"
 	application_controller "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/go-operator/internal/run/operands/application-controller"
+	argosetup "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/go-operator/internal/run/operands/argo-setup"
 	nodepool_controller "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/go-operator/internal/run/operands/nodepool-controller"
 	queue_controller "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/go-operator/internal/run/operands/queue-controller"
 	runai_public "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/go-operator/internal/run/operands/runai-public"
@@ -133,11 +134,12 @@ func NewManagedOperands(ctx context.Context, localClusterClient kc.HybridClient,
 	mo.addRemoteCluster(encryption_key.Operand(remoteClusterClient, *runaiConfig))
 	mo.addRemoteCluster(templates.Operand(remoteClusterClient, *runaiConfig))
 	mo.addRemoteCluster(prometheus.Operand(remoteClusterClient, runaiConfig, promSharedData))
-	mo.addRemoteCluster(anyworkload_controller.Operand(remoteClusterClient, runaiConfig))
+	mo.addRemoteCluster(anyworkload_controller.Operand(ctx, remoteClusterClient, runaiConfig))
 	// Deletes what the researcher-service retired in 2.26 left behind on upgraded clusters.
 	mo.addRemoteCluster(researcher_service.Operand(remoteClusterClient, runaiConfig))
 	mo.addOldRemoteCluster(kai_operator.Operand(), *spec.KAIOperator.Enabled)
 	mo.addOldRemoteCluster(krm_operator.Operand(), *spec.KRMOperator.Enabled)
+	mo.addOldRemoteCluster(argosetup.Operand(), true)
 	mo.addRemoteCluster(runtime_rules.Operand(remoteClusterClient, runaiConfig))
 	// Transitional orphan cleanup for the pre-rename runtime-rules resources.
 	// Always disabled, so its resources are deleted every reconcile.

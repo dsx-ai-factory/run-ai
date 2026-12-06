@@ -60,7 +60,7 @@ var _ = Describe("Argo Workflow admission", func() {
 		pod = &corev1.Pod{
 			ObjectMeta: metav1.ObjectMeta{
 				Name: "caller", Namespace: project, UID: "pod-uid",
-				Labels:          map[string]string{constants.ArgoWorkflowLabel: workflowName},
+				Labels:          map[string]string{constants.ArgoWorkflowLabel: workflowName, constants.ArgoSetupWorkflowUIDLabel: workflowUID},
 				Annotations:     map[string]string{constants.ArgoWorkflowNodeIDAnnotation: nodeID},
 				OwnerReferences: []metav1.OwnerReference{podOwner},
 			},
@@ -102,12 +102,40 @@ var _ = Describe("Argo Workflow admission", func() {
 
 	It("only attests Pods created by the trusted controller", func(ctx SpecContext) {
 		req.Object.Raw = encode(pod)
-		Expect(v.attestPod(ctx, req).Allowed).To(BeFalse())
-		req.UserInfo.Username = defaultControllerUsername
 		response := v.attestPod(ctx, req)
 		Expect(response.Allowed).To(BeTrue())
-		Expect(response.Patches).To(HaveLen(1))
-		Expect(response.Patches[0].Value).To(Equal(pod.Annotations[podProofAnnotation]))
+		Expect(response.Patches).To(BeEmpty())
+		req.UserInfo.Username = defaultControllerUsername
+		response = v.attestPod(ctx, req)
+		Expect(response.Allowed).To(BeTrue())
+		Expect(response.Patches).To(HaveLen(2))
+		Expect(response.Patches[0].Value).To(Equal(workflowUID))
+		Expect(response.Patches[1].Value).To(Equal(pod.Annotations[podProofAnnotation]))
+	})
+
+	It("allows independently managed Argo Pods without granting the protected selector", func(ctx SpecContext) {
+		delete(pod.Labels, constants.ArgoSetupWorkflowUIDLabel)
+		delete(pod.Annotations, podProofAnnotation)
+		pod.Spec.ServiceAccountName = "dedicated"
+		req.UserInfo.Username = "system:serviceaccount:argo:argo"
+		req.Object.Raw = encode(pod)
+		Expect(v.attestPod(ctx, req).Patches).To(BeEmpty())
+		Expect(v.validatePod(ctx, req).Allowed).To(BeTrue())
+		pod.Labels[constants.ArgoSetupWorkflowUIDLabel] = workflowUID
+		req.Object.Raw = encode(pod)
+		Expect(v.validatePod(ctx, req).Allowed).To(BeFalse())
+	})
+
+	It("allows the trusted controller's artifact GC Pod without stamping it", func(ctx SpecContext) {
+		delete(pod.Labels, constants.ArgoSetupWorkflowUIDLabel)
+		delete(pod.Annotations, podProofAnnotation)
+		pod.OwnerReferences[0].Kind = "WorkflowArtifactGCTask"
+		req.UserInfo.Username = defaultControllerUsername
+		req.Object.Raw = encode(pod)
+		response := v.attestPod(ctx, req)
+		Expect(response.Allowed).To(BeTrue())
+		Expect(response.Patches).To(BeEmpty())
+		Expect(v.validatePod(ctx, req).Allowed).To(BeTrue())
 	})
 
 	It("rejects an existing Pod with Workflow metadata and no admission proof", func(ctx SpecContext) {
@@ -130,7 +158,7 @@ var _ = Describe("Argo Workflow admission", func() {
 		Expect(v.validatePod(ctx, req).Allowed).To(BeFalse())
 	})
 
-	It("rejects adding the Argo label to an existing ordinary pod", func(ctx SpecContext) {
+	It("rejects adding a protected Workflow identity to an existing Pod", func(ctx SpecContext) {
 		old := pod.DeepCopy()
 		old.Labels = nil
 		req.Operation = admissionv1.Update
@@ -153,8 +181,14 @@ var _ = Describe("Argo Workflow admission", func() {
 	It("allows a Workflow pod to create its own headless Service", func(ctx SpecContext) {
 		service := ownedResource(corev1.SchemeGroupVersion.WithKind("Service"), workflowName+"-pair", map[string]any{
 			"clusterIP": corev1.ClusterIPNone,
-			"selector":  map[string]any{constants.ArgoWorkflowLabel: workflowName, workflowGroupLabel: "pair"},
+			"selector":  map[string]any{constants.ArgoWorkflowLabel: workflowName, constants.ArgoWorkflowGroupLabel: "pair"},
 		})
+		req.Object.Raw = encode(service)
+		Expect(v.validateResource(ctx, req).Allowed).To(BeFalse())
+		response := scopeService(ctx, req)
+		Expect(response.Patches).To(HaveLen(1))
+		Expect(response.Patches[0].Value).To(Equal(workflowUID))
+		Expect(unstructured.SetNestedField(service.Object, response.Patches[0].Value, "spec", "selector", constants.ArgoSetupWorkflowUIDLabel)).To(Succeed())
 		req.Object.Raw = encode(service)
 		Expect(v.validateResource(ctx, req).Allowed).To(BeTrue())
 		Expect(unstructured.SetNestedField(service.Object, "another-workflow", "spec", "selector", constants.ArgoWorkflowLabel)).To(Succeed())

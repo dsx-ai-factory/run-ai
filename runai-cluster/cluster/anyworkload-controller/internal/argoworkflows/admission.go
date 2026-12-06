@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants"
+	"gomodules.xyz/jsonpatch/v2"
 	admissionv1 "k8s.io/api/admission/v1"
 	corev1 "k8s.io/api/core/v1"
 	apiequality "k8s.io/apimachinery/pkg/api/equality"
@@ -31,7 +32,7 @@ const (
 	podUIDExtraKey               = "authentication.kubernetes.io/pod-uid"
 	controllerUsernameAnnotation = "run.ai/argo-setup-controller"
 	defaultControllerUsername    = "system:serviceaccount:kubeflow:argo"
-	workflowGroupLabel           = "workflow-group"
+	legacyWorkflowGroupLabel     = "workflow-group"
 )
 
 var (
@@ -52,6 +53,7 @@ func NewSetup() func(context.Context, ctrl.Manager) error {
 		server := mgr.GetWebhookServer()
 		server.Register(constants.ArgoSetupPodMutationPath, &admission.Webhook{Handler: admission.HandlerFunc(v.attestPod)})
 		server.Register(constants.ArgoSetupPodValidationPath, &admission.Webhook{Handler: admission.HandlerFunc(v.validatePod)})
+		server.Register(constants.ArgoSetupServiceMutationPath, &admission.Webhook{Handler: admission.HandlerFunc(scopeService)})
 		server.Register(constants.ArgoSetupResourceValidationPath, &admission.Webhook{Handler: admission.HandlerFunc(v.validateResource)})
 		return nil
 	}
@@ -62,38 +64,66 @@ func (v *validator) validatePod(ctx context.Context, req admission.Request) admi
 	if err := json.Unmarshal(req.Object.Raw, &pod); err != nil {
 		return admission.Denied("invalid Workflow pod")
 	}
-	name, labeled := pod.Labels[constants.ArgoWorkflowLabel]
 	if req.Operation == admissionv1.Update {
 		var old corev1.Pod
 		if err := json.Unmarshal(req.OldObject.Raw, &old); err != nil {
 			return admission.Denied("invalid previous Workflow pod")
 		}
-		oldName, wasLabeled := old.Labels[constants.ArgoWorkflowLabel]
-		if labeled != wasLabeled || name != oldName || (labeled &&
-			(!apiequality.Semantic.DeepEqual(metav1.GetControllerOf(&pod), metav1.GetControllerOf(&old)) ||
+		if (hasProtectedIdentity(&pod) || hasProtectedIdentity(&old)) &&
+			(pod.Labels[constants.ArgoWorkflowLabel] != old.Labels[constants.ArgoWorkflowLabel] ||
+				pod.Labels[constants.ArgoSetupWorkflowUIDLabel] != old.Labels[constants.ArgoSetupWorkflowUIDLabel] ||
+				!apiequality.Semantic.DeepEqual(metav1.GetControllerOf(&pod), metav1.GetControllerOf(&old)) ||
 				pod.Annotations[constants.ArgoWorkflowNodeIDAnnotation] != old.Annotations[constants.ArgoWorkflowNodeIDAnnotation] ||
-				pod.Annotations[podProofAnnotation] != old.Annotations[podProofAnnotation])) {
+				pod.Annotations[podProofAnnotation] != old.Annotations[podProofAnnotation]) {
 			return admission.Denied("the Pod's Argo Workflow label, owner, node ID and admission proof are immutable")
 		}
 		return admission.Allowed("")
 	}
-	if !labeled {
+	if !hasProtectedIdentity(&pod) {
 		return admission.Allowed("")
 	}
 
-	if err := v.requireController(ctx, req.UserInfo.Username); err != nil {
+	trusted, err := v.isTrustedController(ctx, req.UserInfo.Username)
+	if err != nil {
 		return admission.Denied(err.Error())
+	}
+	if !trusted {
+		return admission.Denied("only the trusted Argo controller can set the protected Workflow Pod identity")
 	}
 	if pod.Namespace == "" {
 		pod.Namespace = req.Namespace
 	}
-	if _, err := v.workflowForPod(ctx, &pod); err != nil {
+	workflow, err := v.workflowForPod(ctx, &pod)
+	if err != nil {
 		return admission.Denied(err.Error())
+	}
+	if pod.Labels[constants.ArgoSetupWorkflowUIDLabel] != string(workflow.GetUID()) {
+		return admission.Denied("the Pod's protected selector must match its Workflow UID")
 	}
 	if usesProjectAccount(&pod) && !v.hasPodProof(&pod) {
 		return admission.Denied("Argo Workflow Pod is missing its admission proof")
 	}
 	return admission.Allowed("")
+}
+
+func hasProtectedIdentity(pod *corev1.Pod) bool {
+	_, scoped := pod.Labels[constants.ArgoSetupWorkflowUIDLabel]
+	_, attested := pod.Annotations[podProofAnnotation]
+	return scoped || attested
+}
+
+// scopeService adds an identity that independent Argo installations cannot claim on their Pods.
+// The validating webhook verifies the owner and caller after mutation.
+func scopeService(_ context.Context, req admission.Request) admission.Response {
+	var service corev1.Service
+	if err := json.Unmarshal(req.Object.Raw, &service); err != nil {
+		return admission.Denied("invalid Workflow Service")
+	}
+	if len(service.OwnerReferences) != 1 || !isWorkflowOwner(&service.OwnerReferences[0]) || len(service.Spec.Selector) == 0 {
+		return admission.Allowed("")
+	}
+	return admission.Patched("", jsonpatch.NewOperation("add", "/spec/selector/"+escapeKey(constants.ArgoSetupWorkflowUIDLabel),
+		string(service.OwnerReferences[0].UID)))
 }
 
 func (v *validator) validateResource(ctx context.Context, req admission.Request) admission.Response {
@@ -137,8 +167,7 @@ func (v *validator) validateResource(ctx context.Context, req admission.Request)
 func (v *validator) workflowForPod(ctx context.Context, pod *corev1.Pod) (*unstructured.Unstructured, error) {
 	owner := metav1.GetControllerOf(pod)
 	name := pod.Labels[constants.ArgoWorkflowLabel]
-	if name == "" || owner == nil || owner.Name != name || owner.UID == "" ||
-		owner.APIVersion != workflowGVK.GroupVersion().String() || owner.Kind != workflowGVK.Kind {
+	if name == "" || !isWorkflowOwner(owner) || owner.Name != name {
 		return nil, fmt.Errorf("the calling Pod does not belong to an Argo Workflow")
 	}
 	workflow := &unstructured.Unstructured{}
@@ -150,6 +179,10 @@ func (v *validator) workflowForPod(ctx context.Context, pod *corev1.Pod) (*unstr
 		return nil, fmt.Errorf("the Pod's Argo Workflow owner UID does not match")
 	}
 	return workflow, nil
+}
+
+func isWorkflowOwner(owner *metav1.OwnerReference) bool {
+	return owner != nil && owner.UID != "" && owner.APIVersion == workflowGVK.GroupVersion().String() && owner.Kind == workflowGVK.Kind
 }
 
 func (v *validator) validateWorkflowResource(ctx context.Context, resource, workflow *unstructured.Unstructured, pod *corev1.Pod) error {
@@ -176,9 +209,13 @@ func (v *validator) validateWorkflowResource(ctx context.Context, resource, work
 			return fmt.Errorf("decode Workflow Service: %w", err)
 		}
 		spec := service.Spec
+		groupSelector := spec.Selector[constants.ArgoWorkflowGroupLabel]
+		if groupSelector == "" {
+			groupSelector = spec.Selector[legacyWorkflowGroupLabel]
+		}
 		if spec.ClusterIP != corev1.ClusterIPNone || (spec.Type != "" && spec.Type != corev1.ServiceTypeClusterIP) ||
 			len(spec.ExternalIPs) != 0 || spec.Selector[constants.ArgoWorkflowLabel] != workflow.GetName() ||
-			spec.Selector[workflowGroupLabel] != group {
+			spec.Selector[constants.ArgoSetupWorkflowUIDLabel] != string(workflow.GetUID()) || groupSelector != group {
 			return fmt.Errorf("the Service must be headless and select only its Argo Workflow group")
 		}
 	case podGroupGVK:

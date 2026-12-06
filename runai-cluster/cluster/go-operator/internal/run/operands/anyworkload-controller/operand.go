@@ -9,10 +9,12 @@ import (
 	"context"
 
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/go-operator/internal/run/operands/anyworkload-controller/resources"
+	runutils "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/go-operator/internal/run/utils"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/go-operator/pkg/operands"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/go-operator/pkg/operands/admissionpolicy"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/go-operator/pkg/operands/utils"
 	runv1 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1"
+	"sigs.k8s.io/controller-runtime/pkg/log"
 
 	kc "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/go-operator/pkg/kube-client"
 )
@@ -32,8 +34,8 @@ const (
 //+kubebuilder:rbac:groups=admissionregistration.k8s.io,resources=validatingadmissionpolicybindings,verbs=get;create;update;watch;patch;delete;list
 
 type operand struct {
-	runaiConfig *runv1.RunaiConfig
-	resources   []operands.Resource
+	enabled   bool
+	resources []operands.Resource
 }
 
 func (o *operand) Name() string {
@@ -49,10 +51,18 @@ func (o *operand) Status(ctx context.Context) (operands.Status, error) {
 }
 
 func (o *operand) Enabled() bool {
-	return *o.runaiConfig.Spec.AnyworkloadController.Enabled
+	return o.enabled
 }
 
-func Operand(k8sReader kc.HybridClient, runaiConfig *runv1.RunaiConfig) operands.Operand {
+func Operand(ctx context.Context, k8sReader kc.HybridClient, runaiConfig *runv1.RunaiConfig) operands.Operand {
+	enabled := *runaiConfig.Spec.AnyworkloadController.Enabled
+	if !enabled {
+		installed, err := runutils.ArgoSetupAdmissionInstalled(ctx, k8sReader)
+		if err != nil {
+			log.FromContext(ctx).Error(err, "Retaining AnyWorkload while Argo admission state is unknown")
+		}
+		enabled = installed || err != nil
+	}
 	operandResources := []operands.Resource{
 		resources.NewDeploymentResource(name, k8sReader, runaiConfig),
 		resources.NewServiceAccountResource(name, k8sReader, runaiConfig),
@@ -68,7 +78,7 @@ func Operand(k8sReader kc.HybridClient, runaiConfig *runv1.RunaiConfig) operands
 	)...)
 
 	return &operand{
-		runaiConfig: runaiConfig,
-		resources:   operandResources,
+		enabled:   enabled,
+		resources: operandResources,
 	}
 }

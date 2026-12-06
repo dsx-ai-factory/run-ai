@@ -13,6 +13,11 @@ const (
 	ArgoSetupMutationName           = "runai-argo-setup-pod"
 	ArgoSetupPodMutationPath        = "/mutate-argo-setup-pod"
 	ArgoSetupPodValidationPath      = "/validate-argo-setup-pod"
-	ArgoSetupResourceValidationPath = "/validate-argo-setup-resource-v2"
+	ArgoSetupResourceValidationPath = "/validate-argo-setup-resource-v3"
+	ArgoSetupServiceMutationPath    = "/mutate-argo-setup-service"
+	ArgoWorkflowGroupLabel          = "run.ai/workflow-group"
+	ArgoSetupWorkflowUIDLabel       = "run.ai/argo-setup-workflow-uid"
+	ArgoSetupProofAnnotation        = "run.ai/argo-pod-admission-proof"
+	ArgoSetupPermissionResource     = "argoworkflowsetups"
 	ArgoSetupSigningKeyEnv          = "ARGO_SETUP_SIGNING_KEY"
 )

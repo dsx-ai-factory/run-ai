@@ -22,45 +22,58 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/webhook/admission"
 )
 
-const podProofAnnotation = "run.ai/argo-pod-admission-proof"
+const podProofAnnotation = constants.ArgoSetupProofAnnotation
 
 func (v *validator) attestPod(ctx context.Context, req admission.Request) admission.Response {
 	var pod corev1.Pod
 	if err := json.Unmarshal(req.Object.Raw, &pod); err != nil {
 		return admission.Denied("invalid Workflow pod")
 	}
-	if pod.Labels[constants.ArgoWorkflowLabel] == "" || !usesProjectAccount(&pod) {
+	owner := metav1.GetControllerOf(&pod)
+	if pod.Labels[constants.ArgoWorkflowLabel] == "" || !isWorkflowOwner(owner) {
 		return admission.Allowed("")
 	}
-	if err := v.requireController(ctx, req.UserInfo.Username); err != nil {
+	trusted, err := v.isTrustedController(ctx, req.UserInfo.Username)
+	if err != nil {
 		return admission.Denied(err.Error())
+	}
+	if !trusted {
+		return admission.Allowed("")
 	}
 	if pod.Namespace == "" {
 		pod.Namespace = req.Namespace
+	}
+	patches := []jsonpatch.JsonPatchOperation{jsonpatch.NewOperation("add",
+		"/metadata/labels/"+escapeKey(constants.ArgoSetupWorkflowUIDLabel), string(owner.UID))}
+	if !usesProjectAccount(&pod) {
+		return admission.Patched("", patches...)
 	}
 	proof := v.podProof(&pod)
 	if proof == "" {
 		return admission.Denied("cannot attest the Argo Workflow Pod")
 	}
 	if pod.Annotations == nil {
-		return admission.Patched("", jsonpatch.NewOperation("add", "/metadata/annotations", map[string]string{podProofAnnotation: proof}))
+		patches = append(patches, jsonpatch.NewOperation("add", "/metadata/annotations", map[string]string{podProofAnnotation: proof}))
+	} else {
+		patches = append(patches, jsonpatch.NewOperation("add", "/metadata/annotations/"+escapeKey(podProofAnnotation), proof))
 	}
-	return admission.Patched("", jsonpatch.NewOperation("add", "/metadata/annotations/"+strings.ReplaceAll(podProofAnnotation, "/", "~1"), proof))
+	return admission.Patched("", patches...)
 }
 
-func (v *validator) requireController(ctx context.Context, username string) error {
+func (v *validator) isTrustedController(ctx context.Context, username string) (bool, error) {
 	installation := &corev1.Namespace{}
 	if err := v.reader.Get(ctx, client.ObjectKey{Name: constants.NamespaceRunAi}, installation); err != nil {
-		return fmt.Errorf("cannot read the trusted Argo controller configuration: %w", err)
+		return false, fmt.Errorf("cannot read the trusted Argo controller configuration: %w", err)
 	}
 	controller := installation.Annotations[controllerUsernameAnnotation]
 	if controller == "" {
 		controller = defaultControllerUsername
 	}
-	if username != controller {
-		return fmt.Errorf("only the trusted Argo controller can set the Workflow label on a Pod")
-	}
-	return nil
+	return username == controller, nil
+}
+
+func escapeKey(key string) string {
+	return strings.ReplaceAll(key, "/", "~1")
 }
 
 func usesProjectAccount(pod *corev1.Pod) bool {

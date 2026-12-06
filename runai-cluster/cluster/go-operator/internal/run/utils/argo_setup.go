@@ -22,7 +22,9 @@ import (
 
 func ArgoSetupEnabled(config *runaiv1.RunaiConfig) bool {
 	aw := config.Spec.AnyworkloadController
-	return aw != nil && ptr.Deref(aw.Enabled, true)
+	project := config.Spec.ProjectController
+	return aw != nil && ptr.Deref(aw.Enabled, true) && project != nil &&
+		ptr.Deref(project.Enabled, true) && ptr.Deref(project.CreateRoleBindings, true)
 }
 
 func ArgoSetupAdmissionReady(ctx context.Context, reader client.Reader, namespace string) (bool, error) {
@@ -50,12 +52,12 @@ func ArgoSetupAdmissionReady(ctx context.Context, reader client.Reader, namespac
 		}
 		return false, fmt.Errorf("get Argo mutating webhook configuration: %w", err)
 	}
+	podMutation, serviceMutation := false, false
 	for _, webhook := range mutators.Webhooks {
-		if argoWebhookReady(webhook.ClientConfig, webhook.FailurePolicy, namespace, constants.ArgoSetupPodMutationPath) {
-			return true, nil
-		}
+		podMutation = podMutation || argoWebhookReady(webhook.ClientConfig, webhook.FailurePolicy, namespace, constants.ArgoSetupPodMutationPath)
+		serviceMutation = serviceMutation || argoWebhookReady(webhook.ClientConfig, webhook.FailurePolicy, namespace, constants.ArgoSetupServiceMutationPath)
 	}
-	return false, nil
+	return podMutation && serviceMutation, nil
 }
 
 func argoWebhookReady(config admissionv1.WebhookClientConfig, policy *admissionv1.FailurePolicyType, namespace, path string) bool {
@@ -79,7 +81,37 @@ func ArgoSetupBindingsPending(ctx context.Context, reader client.Reader, namespa
 	if err := reader.List(ctx, bindings, client.MatchingFields{"metadata.name": constants.ArgoWorkflowRole}); err != nil {
 		return false, fmt.Errorf("list Argo project role bindings: %w", err)
 	}
-	return len(bindings.Items) != 0, nil
+	for _, binding := range bindings.Items {
+		if binding.RoleRef.APIGroup != rbacv1.GroupName || binding.RoleRef.Kind != "ClusterRole" || binding.RoleRef.Name != constants.ArgoWorkflowRole {
+			continue
+		}
+		for _, subject := range binding.Subjects {
+			if subject.Kind == rbacv1.ServiceAccountKind && subject.Name == "default" &&
+				(subject.Namespace == "" || subject.Namespace == binding.Namespace) {
+				return true, nil
+			}
+		}
+	}
+	return false, nil
+}
+
+// ArgoSetupAdmissionInstalled keeps the backend up while even one fail-closed configuration remains.
+func ArgoSetupAdmissionInstalled(ctx context.Context, reader client.Reader) (bool, error) {
+	reader = argoSetupAPIReader(reader)
+	for _, object := range []client.Object{&admissionv1.ValidatingWebhookConfiguration{}, &admissionv1.MutatingWebhookConfiguration{}} {
+		name := constants.ArgoSetupValidationName
+		if _, mutating := object.(*admissionv1.MutatingWebhookConfiguration); mutating {
+			name = constants.ArgoSetupMutationName
+		}
+		err := reader.Get(ctx, client.ObjectKey{Name: name}, object)
+		if err == nil {
+			return true, nil
+		}
+		if !errors.IsNotFound(err) {
+			return false, fmt.Errorf("get Argo admission configuration %s: %w", name, err)
+		}
+	}
+	return false, nil
 }
 
 func argoSetupAPIReader(reader client.Reader) client.Reader {
