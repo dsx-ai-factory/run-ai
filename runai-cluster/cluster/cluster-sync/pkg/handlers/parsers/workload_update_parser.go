@@ -10,7 +10,6 @@ import (
 
 	clusterconstants "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants"
 	dromosv1alpha1 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/dromos/api/v1alpha1"
-	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1alpha1"
 	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
@@ -24,33 +23,27 @@ const (
 )
 
 type workloadUpdateResult struct {
-	UpdateCount        int64
-	State              workloadUpdateState
-	Reason             string
-	Message            string
-	AppliedUpdateCount *int64
+	UpdateCount int64
+	Generation  int64
+	State       workloadUpdateState
+	Reason      string
+	Message     string
 }
 
-// workloadUpdateResultOf reports the outcome of the update count the runner carries. The agent puts
-// that count in the template, so each delivery bumps the runner's generation and a condition speaks
-// for the count only when its observedGeneration matches. The workload resource, mirrored on the
-// ExternalWorkload, carries the count of the last configuration kube-apiserver accepted.
-func workloadUpdateResultOf(wlr *dromosv1alpha1.WorkloadRunner, externalWorkload *v1alpha1.ExternalWorkload) *workloadUpdateResult {
-	requested, tracked := updateCountOf(wlr.GetAnnotations())
+// workloadUpdateResultOf reports dromos's result for the runner's current spec together with the
+// update count and generation it was read with. A condition describes the spec only when its
+// observedGeneration matches. The generation is reported because an update that changes only
+// annotations leaves it unchanged, so the control plane can tell such counts apart and skip tracking them.
+func workloadUpdateResultOf(wlr *dromosv1alpha1.WorkloadRunner) *workloadUpdateResult {
+	count, tracked := updateCountOf(wlr.GetAnnotations())
 	if !tracked {
 		return nil
 	}
-	result := &workloadUpdateResult{UpdateCount: requested, State: workloadUpdatePending}
-	if externalWorkload != nil {
-		if applied, found := updateCountOf(externalWorkload.GetAnnotations()); found {
-			result.AppliedUpdateCount = &applied
-		}
-	}
+	result := &workloadUpdateResult{UpdateCount: count, Generation: wlr.Generation, State: workloadUpdatePending}
 
 	reconciled := currentCondition(wlr, dromosv1alpha1.LastReconcileSucceeded)
 	switch {
-	case result.AppliedUpdateCount != nil && *result.AppliedUpdateCount == requested,
-		reconciled != nil && reconciled.Status == metav1.ConditionTrue:
+	case reconciled != nil && reconciled.Status == metav1.ConditionTrue:
 		result.State = workloadUpdateAccepted
 	case reconciled != nil && reconciled.Status == metav1.ConditionFalse:
 		result.State = workloadUpdateFailed

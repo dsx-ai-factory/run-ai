@@ -179,15 +179,6 @@ var _ = Describe("fillLabelsAndAnnotations", func() {
 
 		Expect(ew.Labels).NotTo(HaveKey("some/unrelated-label"))
 	})
-
-	It("keeps the update count of the configuration last applied to the workload", func() {
-		ew := newExternalWorkload()
-
-		fillLabelsAndAnnotations(nil, map[string]string{"run.ai/workload-update-counter": "120"}, ew)
-		fillLabelsAndAnnotations(nil, map[string]string{"run.ai/workload-update-counter": "130"}, ew)
-
-		Expect(ew.Annotations).To(HaveKeyWithValue("run.ai/workload-update-counter", "130"))
-	})
 })
 
 var _ = Describe("ExternalWorkloadHandler.updateSpecIfNeeded", func() {

@@ -487,11 +487,9 @@ func (w *WorkloadsV2Handler) createClusterUpdates(backendUpdates []workloadsMana
 }
 
 func (w *WorkloadsV2Handler) convertToClusterResource(update workloadsManagerApi.WorkloadV2Update, namespace string) (client.Object, error) {
-	updateCount := fmt.Sprintf("%d", update.UpdateCount)
 	obj := client.Object(&unstructured.Unstructured{
 		Object: update.WorkloadManifest,
 	})
-	setTemplateUpdateCount(obj, updateCount)
 	workloadId := update.Id
 	runner, err := wrapWithWorkloadRunner(obj, workloadId, update.Configuration)
 	if err != nil {
@@ -518,7 +516,7 @@ func (w *WorkloadsV2Handler) convertToClusterResource(update workloadsManagerApi
 	}
 
 	// Set default annotations
-	annotations[clusterCommonConstants.AnnotationsBackendWorkloadCounter] = updateCount
+	annotations[clusterCommonConstants.AnnotationsBackendWorkloadCounter] = fmt.Sprintf("%d", update.UpdateCount)
 	annotations[constants.ControlPlaneWorkloadIdAnnotationForWorkload] = update.Id
 	annotations[annotationClusterId] = config.Config().ClusterUuid
 	if update.CreatedBy != "" {
@@ -672,18 +670,6 @@ func (w UnstructuredObjectInspector) IsUpToDate(left, right client.Object) bool 
 	}
 
 	return false
-}
-
-// setTemplateUpdateCount puts the count in the template so that every delivery changes the
-// runner's spec, and with it the generation its conditions are matched against. The workload
-// resource then shows the count of the last configuration kube-apiserver accepted.
-func setTemplateUpdateCount(manifest client.Object, updateCount string) {
-	annotations := manifest.GetAnnotations()
-	if annotations == nil {
-		annotations = make(map[string]string)
-	}
-	annotations[clusterCommonConstants.AnnotationsBackendWorkloadCounter] = updateCount
-	manifest.SetAnnotations(annotations)
 }
 
 func wrapWithWorkloadRunner(manifest client.Object, workloadId string, configuration *workloadsManagerApi.WorkloadV2UpdateConfiguration) (*dromosv1alpha1.WorkloadRunner, error) {

@@ -1107,27 +1107,6 @@ var _ = Describe("WorkloadsV2Handler", func() {
 				Expect(resource.GetAnnotations()).NotTo(HaveKey(clusterCommonConstants.WorkloadOwnerUIDAnnotation))
 			})
 
-			It("stamps the update count on the workload template as well as on the runner", func() {
-				resource, err := handler.convertToClusterResource(workloadsManagerApi.WorkloadV2Update{
-					Id:          workloadId,
-					Name:        "runner-workload",
-					UpdateCount: 130,
-					WorkloadManifest: map[string]interface{}{
-						"apiVersion": "batch/v1",
-						"kind":       "Job",
-					},
-				}, "project-namespace")
-
-				Expect(err).NotTo(HaveOccurred())
-				Expect(resource.GetAnnotations()).To(HaveKeyWithValue("run.ai/workload-update-counter", "130"))
-				runner, ok := resource.(*unstructured.Unstructured)
-				Expect(ok).To(BeTrue())
-				templateAnnotations, found, err := unstructured.NestedStringMap(runner.Object, "spec", "template", "metadata", "annotations")
-				Expect(err).NotTo(HaveOccurred())
-				Expect(found).To(BeTrue())
-				Expect(templateAnnotations).To(HaveKeyWithValue("run.ai/workload-update-counter", "130"))
-			})
-
 			It("should handle workloads by creating workload runner object", func() {
 				runnerWorkload := &dromosv1alpha1.WorkloadRunner{}
 				err := fakeClient.Get(context.TODO(), client.ObjectKey{Name: "runner-workload"}, runnerWorkload)
