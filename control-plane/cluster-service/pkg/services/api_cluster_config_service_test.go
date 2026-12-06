@@ -26,6 +26,8 @@ import (
 )
 
 func createTestCluster(ctx context.Context) *models.Cluster {
+	clusterDao := dao.NewClusterDao()
+
 	clusterName := clusterNameGenerator.Generate("config")
 	clusterModel := &models.Cluster{
 		Name:     clusterName,
@@ -33,11 +35,14 @@ func createTestCluster(ctx context.Context) *models.Cluster {
 		TenantId: tenantId,
 	}
 
-	cluster, _ := dao.NewClusterDao().CreateCluster(ctx, clusterModel)
+	cluster, _ := clusterDao.CreateCluster(ctx, clusterModel)
 	return cluster
 }
 
 var _ = Describe("ApiControlPlaneConfigService", func() {
+	clusterDao := dao.NewClusterDao()
+	clusterConfigDao := dao.NewClusterConfigDao()
+
 	var (
 		service        api.ClusterConfigAPIServicer
 		ctx            context.Context
@@ -51,17 +56,17 @@ var _ = Describe("ApiControlPlaneConfigService", func() {
 	BeforeEach(func() {
 		clusterDeleter = clusterdelete.NewClusterDeleter(GinkgoT())
 		handler := statuspostupdatehandlers.NewCompositeHandler(clusterDeleter)
-		service = services.NewClusterConfigApiService(handler, dao.NewClusterDao(), dao.NewClusterConfigDao())
+		service = services.NewClusterConfigApiService(handler, clusterDao, clusterConfigDao)
 		tenantIdStr := strconv.Itoa(tenantId)
 		ctx = context.WithValue(context.Background(), runaictx.CfTenantId, tenantIdStr)
 		cluster = createTestCluster(ctx)
 	})
 	AfterEach(func() {
-		dao.NewClusterDao().DeleteCluster(ctx, cluster.ID.String(), tenantId)
+		clusterDao.DeleteCluster(ctx, cluster.ID.String(), tenantId)
 	})
 	Describe("Get/Set config tests", func() {
 		It("test config defaults", func() {
-			_, err := dao.NewClusterConfigDao().SetClusterConfig(ctx, tenantId, cluster.ID.String(), &models.ClusterConfigData{
+			_, err := clusterConfigDao.SetClusterConfig(ctx, tenantId, cluster.ID.String(), &models.ClusterConfigData{
 				SystemConfig: api.ClusterSystemConfigData{
 					Deactivated: false,
 				},
@@ -78,7 +83,7 @@ var _ = Describe("ApiControlPlaneConfigService", func() {
 			Expect(responseBody.Status.State).Should(Equal(string(models.ClusterStateApplied)))
 		})
 		It("should return a valid internal config", func() {
-			_, err := dao.NewClusterConfigDao().SetClusterConfig(ctx, tenantId, cluster.ID.String(), &models.ClusterConfigData{
+			_, err := clusterConfigDao.SetClusterConfig(ctx, tenantId, cluster.ID.String(), &models.ClusterConfigData{
 				SystemConfig: api.ClusterSystemConfigData{
 					Deactivated: true,
 				},
@@ -119,7 +124,7 @@ var _ = Describe("ApiControlPlaneConfigService", func() {
 		})
 
 		It("should return a user config", func() {
-			_, err := dao.NewClusterConfigDao().SetClusterConfig(ctx, tenantId, cluster.ID.String(), &models.ClusterConfigData{
+			_, err := clusterConfigDao.SetClusterConfig(ctx, tenantId, cluster.ID.String(), &models.ClusterConfigData{
 				SystemConfig: api.ClusterSystemConfigData{
 					Deactivated: true,
 				},
@@ -139,7 +144,7 @@ var _ = Describe("ApiControlPlaneConfigService", func() {
 
 		// The test below needs to be re-written when user config content is implemented
 		It("should update a user config", func() {
-			_, err := dao.NewClusterConfigDao().SetClusterConfig(ctx, tenantId, cluster.ID.String(), &models.ClusterConfigData{
+			_, err := clusterConfigDao.SetClusterConfig(ctx, tenantId, cluster.ID.String(), &models.ClusterConfigData{
 				SystemConfig: api.ClusterSystemConfigData{
 					Deactivated: true,
 				},
@@ -159,7 +164,7 @@ var _ = Describe("ApiControlPlaneConfigService", func() {
 		})
 		// The test below needs to be re-written when user config content is implemented
 		It("should update a user config partially", func() {
-			_, err := dao.NewClusterConfigDao().SetClusterConfig(ctx, tenantId, cluster.ID.String(), &models.ClusterConfigData{
+			_, err := clusterConfigDao.SetClusterConfig(ctx, tenantId, cluster.ID.String(), &models.ClusterConfigData{
 				SystemConfig: api.ClusterSystemConfigData{
 					Deactivated: true,
 				},
@@ -184,7 +189,7 @@ var _ = Describe("ApiControlPlaneConfigService", func() {
 			clusterDeleter.On("ForceDeleteCluster", mock.Anything, mock.Anything).Return(nil).Run(func(args mock.Arguments) {
 				called <- struct{}{}
 			})
-			_, err := dao.NewClusterConfigDao().SetClusterConfig(ctx, tenantId, cluster.ID.String(), &models.ClusterConfigData{
+			_, err := clusterConfigDao.SetClusterConfig(ctx, tenantId, cluster.ID.String(), &models.ClusterConfigData{
 				SystemConfig: api.ClusterSystemConfigData{
 					Deactivated: true,
 				},
@@ -227,7 +232,7 @@ var _ = Describe("ApiControlPlaneConfigService", func() {
 		})
 		It("Get Config failed state reported", func() {
 			clusterDeleter.On("ForceDeleteCluster", mock.Anything, mock.Anything).Return(nil).Maybe()
-			_, err := dao.NewClusterConfigDao().SetClusterConfig(ctx, tenantId, cluster.ID.String(), &models.ClusterConfigData{
+			_, err := clusterConfigDao.SetClusterConfig(ctx, tenantId, cluster.ID.String(), &models.ClusterConfigData{
 				SystemConfig: api.ClusterSystemConfigData{
 					Deactivated: true,
 				},
@@ -270,7 +275,7 @@ var _ = Describe("ApiControlPlaneConfigService", func() {
 		})
 		It("Get config only applying state reported", func() {
 			clusterDeleter.On("ForceDeleteCluster", mock.Anything, mock.Anything).Return(nil).Maybe()
-			_, err := dao.NewClusterConfigDao().SetClusterConfig(ctx, tenantId, cluster.ID.String(), &models.ClusterConfigData{
+			_, err := clusterConfigDao.SetClusterConfig(ctx, tenantId, cluster.ID.String(), &models.ClusterConfigData{
 				SystemConfig: api.ClusterSystemConfigData{
 					Deactivated: true,
 				},

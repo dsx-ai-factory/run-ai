@@ -46,12 +46,16 @@ var (
 )
 
 var _ = Describe("NetworkTopologiesApiService", Ordered, func() {
+	clusterDao := dao.NewClusterDao()
+	networkTopologyDao := dao.NewNetworkTopologyDao()
+	nodepoolDao := dao.NewNodepoolDao()
+
 	BeforeAll(func() {
 		logging.WithCtx(runaictx.LoggerHook(ctx)).Infof("Running network topologies tests")
 		// Create a test cluster that will be used for network topology tests
 		testCtx = addTenantAndSubjectToCtx(context.Background(), testTenantId, testSubjectId)
 
-		cluster, err := dao.NewClusterDao().CreateCluster(testCtx, &models.Cluster{
+		cluster, err := clusterDao.CreateCluster(testCtx, &models.Cluster{
 			Common:   models.Common{},
 			Name:     "cluster-1",
 			Version:  "2.23",
@@ -64,13 +68,13 @@ var _ = Describe("NetworkTopologiesApiService", Ordered, func() {
 	})
 
 	BeforeEach(func() {
-		networkTopologiesApiService = services.NewNetworkTopologiesApiService(dao.NewNetworkTopologyDao())
+		networkTopologiesApiService = services.NewNetworkTopologiesApiService(networkTopologyDao)
 	})
 
 	AfterAll(func() {
 		// Clean up the test cluster
 		ctx := addTenantAndSubjectToCtx(testCtx, testTenantId, testSubjectId)
-		dao.NewClusterDao().DeleteCluster(ctx, testNetworkTopologyClusterId, testTenantId)
+		clusterDao.DeleteCluster(ctx, testNetworkTopologyClusterId, testTenantId)
 	})
 
 	Describe("GetNetworkTopologies", func() {
@@ -148,7 +152,7 @@ var _ = Describe("NetworkTopologiesApiService", Ordered, func() {
 
 				It("should include nodePools list for each topology", func() {
 					createdBy := testSubjectId
-					npA, err := dao.NewNodepoolDao().CreateNodepool(ctx, models.Nodepool{
+					npA, err := nodepoolDao.CreateNodepool(ctx, models.Nodepool{
 						Name:                "np-a",
 						TenantId:            int32(testTenantId),
 						ClusterId:           uuid.MustParse(testNetworkTopologyClusterId),
@@ -161,7 +165,7 @@ var _ = Describe("NetworkTopologiesApiService", Ordered, func() {
 					})
 					Expect(err).To(BeNil())
 					npCreatedIds = append(npCreatedIds, npA.ID)
-					npB, err := dao.NewNodepoolDao().CreateNodepool(ctx, models.Nodepool{
+					npB, err := nodepoolDao.CreateNodepool(ctx, models.Nodepool{
 						Name:                "np-b",
 						TenantId:            int32(testTenantId),
 						ClusterId:           uuid.MustParse(testNetworkTopologyClusterId),
@@ -200,7 +204,7 @@ var _ = Describe("NetworkTopologiesApiService", Ordered, func() {
 
 				It("should update nodePools after deleting a nodepool", func() {
 					createdBy := testSubjectId
-					npA, err := dao.NewNodepoolDao().CreateNodepool(ctx, models.Nodepool{
+					npA, err := nodepoolDao.CreateNodepool(ctx, models.Nodepool{
 						Name:                "np-a-1",
 						TenantId:            int32(testTenantId),
 						ClusterId:           uuid.MustParse(testNetworkTopologyClusterId),
@@ -213,7 +217,7 @@ var _ = Describe("NetworkTopologiesApiService", Ordered, func() {
 					})
 					Expect(err).To(BeNil())
 					npCreatedIds = append(npCreatedIds, npA.ID)
-					npB, err := dao.NewNodepoolDao().CreateNodepool(ctx, models.Nodepool{
+					npB, err := nodepoolDao.CreateNodepool(ctx, models.Nodepool{
 						Name:                "np-b-1",
 						TenantId:            int32(testTenantId),
 						ClusterId:           uuid.MustParse(testNetworkTopologyClusterId),
@@ -243,7 +247,7 @@ var _ = Describe("NetworkTopologiesApiService", Ordered, func() {
 					Expect(*found.NodePools).To(Equal([]string{"np-a-1", "np-b-1"}))
 
 					// delete np-a-1
-					Expect(dao.NewNodepoolDao().DeleteNodepool(ctx, int32(testTenantId), createdBy, fmt.Sprintf("%d", npA.ID))).To(BeNil())
+					Expect(nodepoolDao.DeleteNodepool(ctx, int32(testTenantId), createdBy, fmt.Sprintf("%d", npA.ID))).To(BeNil())
 					// keep only remaining for cleanup
 					npCreatedIds = []int32{npB.ID}
 
@@ -264,7 +268,7 @@ var _ = Describe("NetworkTopologiesApiService", Ordered, func() {
 
 				It("should update nodePools after adding a nodepool", func() {
 					createdBy := testSubjectId
-					npA, err := dao.NewNodepoolDao().CreateNodepool(ctx, models.Nodepool{
+					npA, err := nodepoolDao.CreateNodepool(ctx, models.Nodepool{
 						Name:                "np-a-2",
 						TenantId:            int32(testTenantId),
 						ClusterId:           uuid.MustParse(testNetworkTopologyClusterId),
@@ -292,7 +296,7 @@ var _ = Describe("NetworkTopologiesApiService", Ordered, func() {
 					Expect(found).ToNot(BeNil())
 					Expect(*found.NodePools).To(Equal([]string{"np-a-2"}))
 
-					npB, err := dao.NewNodepoolDao().CreateNodepool(ctx, models.Nodepool{
+					npB, err := nodepoolDao.CreateNodepool(ctx, models.Nodepool{
 						Name:                "np-b-2",
 						TenantId:            int32(testTenantId),
 						ClusterId:           uuid.MustParse(testNetworkTopologyClusterId),
@@ -741,7 +745,7 @@ var _ = Describe("NetworkTopologiesApiService", Ordered, func() {
 
 				// Verify grove fields were persisted via the view
 				filterBy := []queryapi.Filter{{Field: "name", Operator: "=", ValueFormat: "%s", Values: []string{topologyName}}}
-				topologies, apiErr := dao.NewNetworkTopologyDao().GetNetworkTopologiesView(ctx, testTenantId, nil, filterBy)
+				topologies, apiErr := networkTopologyDao.GetNetworkTopologiesView(ctx, testTenantId, nil, filterBy)
 				Expect(apiErr).To(BeNil())
 				Expect(topologies).To(HaveLen(1))
 				Expect(topologies[0].Grove).To(Not(BeNil()))
@@ -809,7 +813,7 @@ var _ = Describe("NetworkTopologiesApiService", Ordered, func() {
 
 				// Verify grove is nil
 				filterBy := []queryapi.Filter{{Field: "name", Operator: "=", ValueFormat: "%s", Values: []string{topologyName}}}
-				topologies, apiErr := dao.NewNetworkTopologyDao().GetNetworkTopologiesView(ctx, testTenantId, nil, filterBy)
+				topologies, apiErr := networkTopologyDao.GetNetworkTopologiesView(ctx, testTenantId, nil, filterBy)
 				Expect(apiErr).To(BeNil())
 				Expect(topologies).To(HaveLen(1))
 				Expect(topologies[0].Grove).To(BeNil())
@@ -983,7 +987,7 @@ var _ = Describe("NetworkTopologiesApiService", Ordered, func() {
 				Expect(len(responseBody.NetworkTopologies)).To(BeNumerically(">=", 50))
 
 				// Clean up by deleting the test cluster (this will cascade delete all topologies)
-				dao.NewClusterDao().DeleteCluster(ctx, testNetworkTopologyClusterId, testTenantId)
+				clusterDao.DeleteCluster(ctx, testNetworkTopologyClusterId, testTenantId)
 			})
 		})
 
@@ -1885,7 +1889,7 @@ var _ = Describe("NetworkTopologiesApiService", Ordered, func() {
 				for _, suffix := range suffixes {
 					// Create cluster using DAO directly
 					clusterName := fmt.Sprintf("test-cluster-%s", suffix)
-					cluster, err := dao.NewClusterDao().CreateCluster(ctx, &models.Cluster{
+					cluster, err := clusterDao.CreateCluster(ctx, &models.Cluster{
 						Common:   models.Common{},
 						Name:     clusterName,
 						Version:  "2.23",
@@ -1990,7 +1994,7 @@ var _ = Describe("NetworkTopologiesApiService", Ordered, func() {
 
 				// Cleanup: Delete all created clusters (this will cascade delete network topologies)
 				for _, cluster := range clusters {
-					err := dao.NewClusterDao().DeleteCluster(ctx, cluster.ID.String(), testTenantId)
+					err := clusterDao.DeleteCluster(ctx, cluster.ID.String(), testTenantId)
 					Expect(err).To(BeNil())
 				}
 
@@ -2010,7 +2014,7 @@ var _ = Describe("NetworkTopologiesApiService", Ordered, func() {
 
 				for i, clusterName := range clusterNames {
 					// Create cluster using DAO directly
-					cluster, err := dao.NewClusterDao().CreateCluster(ctx, &models.Cluster{
+					cluster, err := clusterDao.CreateCluster(ctx, &models.Cluster{
 						Common:   models.Common{},
 						Name:     clusterName,
 						Version:  "2.23",
@@ -2098,7 +2102,7 @@ var _ = Describe("NetworkTopologiesApiService", Ordered, func() {
 
 				// Cleanup: Delete all created clusters (this will cascade delete network topologies)
 				for _, cluster := range clusters {
-					err := dao.NewClusterDao().DeleteCluster(ctx, cluster.ID.String(), testTenantId)
+					err := clusterDao.DeleteCluster(ctx, cluster.ID.String(), testTenantId)
 					Expect(err).To(BeNil())
 				}
 			})
@@ -2119,7 +2123,7 @@ var _ = Describe("NetworkTopologiesApiService", Ordered, func() {
 				// Create 2 clusters: cluster1 and cluster2
 				clusterNames := []string{"cluster1", "cluster2"}
 				for _, clusterName := range clusterNames {
-					cluster, err := dao.NewClusterDao().CreateCluster(ctx, &models.Cluster{
+					cluster, err := clusterDao.CreateCluster(ctx, &models.Cluster{
 						Common:   models.Common{},
 						Name:     clusterName,
 						Version:  "2.23",
@@ -2241,7 +2245,7 @@ var _ = Describe("NetworkTopologiesApiService", Ordered, func() {
 			AfterAll(func() {
 				// Cleanup: Delete all created clusters (this will cascade delete network topologies)
 				for _, cluster := range networkTopologiesClusters {
-					err := dao.NewClusterDao().DeleteCluster(ctx, cluster.ID.String(), testTenantId)
+					err := clusterDao.DeleteCluster(ctx, cluster.ID.String(), testTenantId)
 					Expect(err).To(BeNil())
 				}
 			})
@@ -2261,7 +2265,7 @@ var _ = Describe("NetworkTopologiesApiService", Ordered, func() {
 
 				// Create a test cluster
 				var apiErr *api.Error
-				cluster, apiErr = dao.NewClusterDao().CreateCluster(ctx, &models.Cluster{
+				cluster, apiErr = clusterDao.CreateCluster(ctx, &models.Cluster{
 					Common:   models.Common{},
 					Name:     "dao-test-cluster",
 					Version:  "2.23",
@@ -2283,7 +2287,7 @@ var _ = Describe("NetworkTopologiesApiService", Ordered, func() {
 					Phase:     models.NetworkTopologyPhaseReady,
 				}
 
-				createdTopology, apiErr = dao.NewNetworkTopologyDao().CreateNetworkTopology(ctx, networkTopology)
+				createdTopology, apiErr = networkTopologyDao.CreateNetworkTopology(ctx, networkTopology)
 				Expect(apiErr).To(BeNil())
 				Expect(createdTopology).To(Not(BeNil()))
 				Expect(createdTopology.ID).To(Not(BeNil()))
@@ -2319,7 +2323,7 @@ var _ = Describe("NetworkTopologiesApiService", Ordered, func() {
 
 			AfterAll(func() {
 				// Cleanup: Delete the cluster (this will cascade delete network topologies)
-				err := dao.NewClusterDao().DeleteCluster(ctx, clusterId, testTenantId)
+				err := clusterDao.DeleteCluster(ctx, clusterId, testTenantId)
 				Expect(err).To(BeNil())
 			})
 		})

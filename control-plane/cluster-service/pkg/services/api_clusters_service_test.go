@@ -132,6 +132,12 @@ func prepareMocks() {
 }
 
 func prepareMocksExt(mockClusterDeleter bool) {
+	clusterDao := dao.NewClusterDao()
+	clusterConfigDao := dao.NewClusterConfigDao()
+	nodeDao := dao.NewNodeDao()
+	nodepoolDao := dao.NewNodepoolDao()
+	networkTopologyDao := dao.NewNetworkTopologyDao()
+
 	runai_config.Set(&config.Service{PubsubInitialized: true})
 	mocks = &Mocks{
 		clusterStateCalculator:      &csc_mocks.ClusterStateCalculator{},
@@ -163,13 +169,13 @@ func prepareMocksExt(mockClusterDeleter bool) {
 	if mockClusterDeleter {
 		clusterDeleter = mocks.clusterDeleter
 	} else {
-		clusterDeleter = cd.NewClusterDeleter(authorization_client.NewAuthorizationClient(), mocks.orgUnitClient, nil, dao.NewClusterDao(), dao.NewClusterConfigDao(), dao.NewNodeDao(), dao.NewNodepoolDao())
+		clusterDeleter = cd.NewClusterDeleter(authorization_client.NewAuthorizationClient(), mocks.orgUnitClient, nil, clusterDao, clusterConfigDao, nodeDao, nodepoolDao)
 	}
 
 	helmActions := &cluster_installation_mocks.HelmActions{}
 	clusterInstaller := cluster_installation.NewClusterInstallService(helmActions)
 	// Setup service
-	nodepoolService := services.NewNodePoolsApiService(mocks.tenantSettingsClient, mocks.orgUnitClient, nil, dao.NewClusterDao(), dao.NewNodepoolDao(), dao.NewNodeDao(), dao.NewNetworkTopologyDao())
+	nodepoolService := services.NewNodePoolsApiService(mocks.tenantSettingsClient, mocks.orgUnitClient, nil, clusterDao, nodepoolDao, nodeDao, networkTopologyDao)
 	clustersApiService = services.NewClustersApiService(mocks.clusterStateCalculator, mocks.idmClient,
 		clusterDeleter,
 		clusterInstaller,
@@ -178,7 +184,7 @@ func prepareMocksExt(mockClusterDeleter bool) {
 			TenantsAPI:  mocks.tmTenantsApi,
 		}), nodepoolService,
 		mocks.orgUnitClient,
-		mocks.clusterAccessControlCreator, dao.NewClusterDao())
+		mocks.clusterAccessControlCreator, clusterDao)
 
 	mocks.orgUnitClient.On("ClusterDeleted", mock.Anything, mock.Anything).Return(nil)
 
@@ -187,11 +193,14 @@ func prepareMocksExt(mockClusterDeleter bool) {
 }
 
 var _ = Describe("ApiClustersService", Ordered, func() {
+	nodepoolDao := dao.NewNodepoolDao()
+	clusterDao := dao.NewClusterDao()
+
 	var allNodepoolsBefore map[int32]bool
 
 	BeforeAll(func() {
 		// get all nodepools from before
-		nodepools, err := dao.NewNodepoolDao().GetNodepools(context.Background(), int32(tenantId), authorization_api.PermittedScopes{System: ptr.To(true)}, 0, 0, "", "id", nil)
+		nodepools, err := nodepoolDao.GetNodepools(context.Background(), int32(tenantId), authorization_api.PermittedScopes{System: ptr.To(true)}, 0, 0, "", "id", nil)
 		Expect(err).ShouldNot(HaveOccurred())
 		for _, np := range nodepools {
 			allNodepoolsBefore[np.ID] = true
@@ -200,13 +209,13 @@ var _ = Describe("ApiClustersService", Ordered, func() {
 
 	AfterAll(func() {
 		// get all nodepools after tests
-		nodepools, err := dao.NewNodepoolDao().GetNodepools(context.Background(), int32(tenantId), authorization_api.PermittedScopes{System: ptr.To(true)}, 0, 0, "", "id", nil)
+		nodepools, err := nodepoolDao.GetNodepools(context.Background(), int32(tenantId), authorization_api.PermittedScopes{System: ptr.To(true)}, 0, 0, "", "id", nil)
 		Expect(err).ShouldNot(HaveOccurred())
 
 		// delete all new nodepools created during tests
 		for _, np := range nodepools {
 			if _, exists := allNodepoolsBefore[np.ID]; !exists {
-				err := dao.NewNodepoolDao().DeleteNodepool(context.Background(), tenantId, "", strconv.Itoa(int(np.ID)))
+				err := nodepoolDao.DeleteNodepool(context.Background(), tenantId, "", strconv.Itoa(int(np.ID)))
 				Expect(err).ShouldNot(HaveOccurred())
 			}
 		}
@@ -415,7 +424,7 @@ var _ = Describe("ApiClustersService", Ordered, func() {
 				})
 				Expect(cluster.Code).To(Equal(http.StatusCreated))
 				uuid := cluster.Body.(api.DisplayedCluster).Uuid
-				_ = dao.NewClusterDao().DeleteCluster(ctx, uuid, tenantId)
+				_ = clusterDao.DeleteCluster(ctx, uuid, tenantId)
 				cluster, _ = clustersApiService.CreateCluster(ctx, api.ClusterCreationRequest{
 					Name:   cluster1Name,
 					Domain: "myDomain",
@@ -456,7 +465,7 @@ var _ = Describe("ApiClustersService", Ordered, func() {
 				createdCluster := clusterResp.Body.(api.DisplayedCluster)
 
 				// Validate in DB that default nodepool is created correctly
-				nodepools, err := dao.NewNodepoolDao().GetNodepools(ctx, tenantId, *mustPermittedScopes(createdCluster.Uuid), 0, 0, "", "id", nil)
+				nodepools, err := nodepoolDao.GetNodepools(ctx, tenantId, *mustPermittedScopes(createdCluster.Uuid), 0, 0, "", "id", nil)
 				Expect(err).ShouldNot(HaveOccurred())
 				Expect(nodepools).To(HaveLen(1))
 				defaultNodepool := nodepools[0]
@@ -1435,7 +1444,7 @@ helm upgrade -i runai-cluster runai/runai-cluster -n runai \
 				Expect(displayedCluster.Uuid).To(Equal(cluster.Uuid))
 				Expect(displayedCluster.Name).To(Equal(cluster.Name))
 				Expect(displayedCluster.TenantId).To(Equal(cluster.TenantId))
-				apiErr := dao.NewClusterDao().DeleteCluster(ctx, cluster.Uuid, tenantId)
+				apiErr := clusterDao.DeleteCluster(ctx, cluster.Uuid, tenantId)
 				Expect(apiErr).To(BeNil())
 			})
 
@@ -1472,7 +1481,7 @@ helm upgrade -i runai-cluster runai/runai-cluster -n runai \
 				Expect(displayedCluster.TenantId).To(Equal(storedCluster.TenantId))
 				Expect(displayedCluster.CreatedAt.String()).To(Equal(storedCluster.CreatedAt.String()))
 				Expect(*displayedCluster.Version).To(Equal(storedCluster.Version))
-				apiErr := dao.NewClusterDao().DeleteCluster(ctx, cluster.Uuid, tenantId)
+				apiErr := clusterDao.DeleteCluster(ctx, cluster.Uuid, tenantId)
 				Expect(apiErr).To(BeNil())
 			})
 			It("Should invalidate when updating version", func() {
@@ -1502,7 +1511,7 @@ helm upgrade -i runai-cluster runai/runai-cluster -n runai \
 				}
 				storedCluster, err := clusters_metadata_cache.GetOrSetClusterMetadata(ctx, cluster.TenantId, cluster.Uuid, emptyGetter)
 				Expect(storedCluster).To(BeNil())
-				apiErr := dao.NewClusterDao().DeleteCluster(ctx, cluster.Uuid, tenantId)
+				apiErr := clusterDao.DeleteCluster(ctx, cluster.Uuid, tenantId)
 				Expect(apiErr).To(BeNil())
 			})
 			It("Should invalidate when updating status (dependencies)", func() {
@@ -1559,7 +1568,7 @@ helm upgrade -i runai-cluster runai/runai-cluster -n runai \
 				storedCluster, err := clusters_metadata_cache.GetOrSetClusterMetadata(ctx, cluster.TenantId, cluster.Uuid, emptyGetter)
 				Expect(storedCluster).To(BeNil())
 
-				apiErr := dao.NewClusterDao().DeleteCluster(ctx, cluster.Uuid, tenantId)
+				apiErr := clusterDao.DeleteCluster(ctx, cluster.Uuid, tenantId)
 				Expect(apiErr).To(BeNil())
 			})
 		})
@@ -1579,7 +1588,7 @@ helm upgrade -i runai-cluster runai/runai-cluster -n runai \
 			mocks.clusterDeleter.AssertCalled(GinkgoT(), "AttemptToGracefullyDeleteCluster", mock.Anything, mock.Anything)
 			mocks.clusterDeleter.AssertNotCalled(GinkgoT(), "ForceDeleteCluster", mock.Anything, mock.Anything)
 			mocks.clusterDeleter.AssertNotCalled(GinkgoT(), "NonAsyncDelete", mock.Anything, mock.Anything)
-			dao.NewClusterDao().DeleteCluster(ctx, cluster.Uuid, tenantId)
+			clusterDao.DeleteCluster(ctx, cluster.Uuid, tenantId)
 		})
 		It("Should delete cluster when asyncClusterDeletion.enabled: true and force=true", func() {
 			runai_config.Set(&cluster_config.AsyncClusterDelete{Enabled: true})
@@ -1595,7 +1604,7 @@ helm upgrade -i runai-cluster runai/runai-cluster -n runai \
 			mocks.clusterDeleter.AssertCalled(GinkgoT(), "ForceDeleteCluster", mock.Anything, mock.Anything)
 			mocks.clusterDeleter.AssertNotCalled(GinkgoT(), "AttemptToGracefullyDeleteCluster", mock.Anything, mock.Anything)
 			mocks.clusterDeleter.AssertNotCalled(GinkgoT(), "NonAsyncDelete", mock.Anything, mock.Anything)
-			dao.NewClusterDao().DeleteCluster(ctx, cluster.Uuid, tenantId)
+			clusterDao.DeleteCluster(ctx, cluster.Uuid, tenantId)
 		})
 		It("Should delete cluster when asyncClusterDeletion.enabled: false and force=(true or false)", func() {
 			runai_config.Set(&cluster_config.AsyncClusterDelete{Enabled: false})
@@ -1618,7 +1627,7 @@ helm upgrade -i runai-cluster runai/runai-cluster -n runai \
 			mocks.clusterDeleter.AssertCalled(GinkgoT(), "NonAsyncDelete", mock.Anything, mock.Anything)
 			mocks.clusterDeleter.AssertNotCalled(GinkgoT(), "ForceDeleteCluster", mock.Anything, mock.Anything)
 			mocks.clusterDeleter.AssertNotCalled(GinkgoT(), "AttemptToGracefullyDeleteCluster", mock.Anything, mock.Anything)
-			dao.NewClusterDao().DeleteCluster(ctx, cluster.Uuid, tenantId)
+			clusterDao.DeleteCluster(ctx, cluster.Uuid, tenantId)
 		})
 		It("Should delete cluster when error occurred", func() {
 			runai_config.Set(&cluster_config.AsyncClusterDelete{Enabled: true})
@@ -1632,7 +1641,7 @@ helm upgrade -i runai-cluster runai/runai-cluster -n runai \
 			Expect(err).Should(BeNil())
 			Expect(resp.Code).To(Equal(500))
 			mocks.clusterDeleter.AssertCalled(GinkgoT(), "AttemptToGracefullyDeleteCluster", mock.Anything, mock.Anything)
-			dao.NewClusterDao().DeleteCluster(ctx, cluster.Uuid, tenantId)
+			clusterDao.DeleteCluster(ctx, cluster.Uuid, tenantId)
 		})
 	})
 })
@@ -1699,6 +1708,8 @@ func updateClusterIngressClass(ctx context.Context, cluster api.DisplayedCluster
 }
 
 func deleteAllClusters(ctx context.Context, clustersApiService api.ClustersAPIServicer) {
+	clusterDao := dao.NewClusterDao()
+
 	GinkgoHelper()
 	myTrue := true
 	newCtx := context.WithValue(ctx, runaictx.CfIsManagementTenant, "true")
@@ -1712,18 +1723,20 @@ func deleteAllClusters(ctx context.Context, clustersApiService api.ClustersAPISe
 	displayedClusters, _ := resp.Body.([]api.DisplayedCluster)
 
 	for i := 0; i < len(displayedClusters); i++ {
-		err := dao.NewClusterDao().DeleteCluster(newCtx, displayedClusters[i].Uuid, displayedClusters[i].TenantId)
+		err := clusterDao.DeleteCluster(newCtx, displayedClusters[i].Uuid, displayedClusters[i].TenantId)
 		Expect(err).Should(BeNil())
 	}
 }
 
 func deleteCtxClusters(ctx context.Context, clustersApiService api.ClustersAPIServicer) {
+	clusterDao := dao.NewClusterDao()
+
 	GinkgoHelper()
 	resp, _ := clustersApiService.GetClusters(ctx, "metadata", []string{}, true)
 	displayedClusters, _ := resp.Body.([]api.DisplayedCluster)
 
 	for i := 0; i < len(displayedClusters); i++ {
-		err := dao.NewClusterDao().DeleteCluster(ctx, displayedClusters[i].Uuid, displayedClusters[i].TenantId)
+		err := clusterDao.DeleteCluster(ctx, displayedClusters[i].Uuid, displayedClusters[i].TenantId)
 		Expect(err).Should(BeNil())
 	}
 }

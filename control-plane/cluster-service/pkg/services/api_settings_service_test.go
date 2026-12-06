@@ -26,6 +26,8 @@ import (
 )
 
 var _ = Describe("ClusterSettingsService", func() {
+	nodepoolDao := dao.NewNodepoolDao()
+
 	const settingsTestTenantId = "test-tenant-id"
 
 	var (
@@ -40,7 +42,7 @@ var _ = Describe("ClusterSettingsService", func() {
 
 		ctx = context.WithValue(context.Background(), runaictx.CfTenantId, settingsTestTenantId)
 
-		testSubject = services.NewSettingsService(org_unit_service_client_mock.NewIOrgUnitClient(GinkgoT()), dao.NewNodepoolDao())
+		testSubject = services.NewSettingsService(org_unit_service_client_mock.NewIOrgUnitClient(GinkgoT()), nodepoolDao)
 	})
 
 	Describe("GetClusterSettings", func() {
@@ -197,6 +199,8 @@ var _ = Describe("ClusterSettingsService", func() {
 })
 
 var _ = Describe("NodePoolSettingsService", func() {
+	nodepoolDao := dao.NewNodepoolDao()
+
 	// numeric so UpdateNodePoolSettingByKey can parse it and propagate to (non-existent) tenant nodepools
 	const settingsTestTenantId = "999999"
 
@@ -214,7 +218,7 @@ var _ = Describe("NodePoolSettingsService", func() {
 		ctx = context.WithValue(context.Background(), runaictx.CfTenantId, settingsTestTenantId)
 
 		orgUnitClientMock = org_unit_service_client_mock.NewIOrgUnitClient(GinkgoT())
-		testSubject = services.NewSettingsService(orgUnitClientMock, dao.NewNodepoolDao())
+		testSubject = services.NewSettingsService(orgUnitClientMock, nodepoolDao)
 	})
 
 	Describe("GetNodePoolSettings", func() {

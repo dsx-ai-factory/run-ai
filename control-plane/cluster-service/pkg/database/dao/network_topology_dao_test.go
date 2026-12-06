@@ -21,11 +21,15 @@ import (
 )
 
 var _ = Describe("NetworkTopology DAO tests", Ordered, func() {
+	clusterDao := NewClusterDao()
+	networkTopologyDao := NewNetworkTopologyDao()
+	nodepoolDao := NewNodepoolDao()
+
 	var testNetworkTopologyClusterId uuid.UUID
 	testTenantId := int32(12345)
 
 	BeforeAll(func() {
-		cluster, err := NewClusterDao().CreateCluster(context.Background(), &models.Cluster{
+		cluster, err := clusterDao.CreateCluster(context.Background(), &models.Cluster{
 			Common:   models.Common{},
 			Name:     "cluster-1",
 			Version:  "2.23",
@@ -67,7 +71,7 @@ var _ = Describe("NetworkTopology DAO tests", Ordered, func() {
 				Phase:     models.NetworkTopologyPhaseReady,
 			}
 
-			createdTopology, err := NewNetworkTopologyDao().CreateNetworkTopology(ctx, *testNetworkTopology)
+			createdTopology, err := networkTopologyDao.CreateNetworkTopology(ctx, *testNetworkTopology)
 			Expect(err).To(BeNil())
 			testNetworkTopology = createdTopology
 
@@ -107,15 +111,15 @@ var _ = Describe("NetworkTopology DAO tests", Ordered, func() {
 				UpdatedBy:   "test-user",
 			}
 
-			createdNodepool1, createErr := NewNodepoolDao().CreateNodepool(ctx, nodepool1)
+			createdNodepool1, createErr := nodepoolDao.CreateNodepool(ctx, nodepool1)
 			Expect(createErr).To(BeNil())
 			testNodepools = append(testNodepools, createdNodepool1)
 
-			createdNodepool2, createErr := NewNodepoolDao().CreateNodepool(ctx, nodepool2)
+			createdNodepool2, createErr := nodepoolDao.CreateNodepool(ctx, nodepool2)
 			Expect(createErr).To(BeNil())
 			testNodepools = append(testNodepools, createdNodepool2)
 
-			createdNodepool3, createErr := NewNodepoolDao().CreateNodepool(ctx, nodepool3)
+			createdNodepool3, createErr := nodepoolDao.CreateNodepool(ctx, nodepool3)
 			Expect(createErr).To(BeNil())
 			testNodepools = append(testNodepools, createdNodepool3)
 
@@ -137,7 +141,7 @@ var _ = Describe("NetworkTopology DAO tests", Ordered, func() {
 
 			// Clean up nodepools
 			for _, nodepool := range testNodepools {
-				err := NewNodepoolDao().DeleteNodepool(ctx, testTenantId, "test-user", fmt.Sprintf("%d", nodepool.ID))
+				err := nodepoolDao.DeleteNodepool(ctx, testTenantId, "test-user", fmt.Sprintf("%d", nodepool.ID))
 				Expect(err).To(BeNil())
 			}
 			testNodepools = nil
@@ -158,20 +162,20 @@ var _ = Describe("NetworkTopology DAO tests", Ordered, func() {
 			Expect(commitErr).To(BeNil())
 
 			// Verify network topology is deleted
-			deletedTopology, getErr := NewNetworkTopologyDao().GetNetworkTopologyById(ctx, testTenantId, testNetworkTopology.ID.String())
+			deletedTopology, getErr := networkTopologyDao.GetNetworkTopologyById(ctx, testTenantId, testNetworkTopology.ID.String())
 			Expect(getErr).NotTo(BeNil())
 			Expect(deletedTopology).To(BeNil())
 
 			// Verify nodepools have network topology references cleared
 			for i := 0; i < 2; i++ {
-				updatedNodepool, getErr := NewNodepoolDao().GetNodepoolById(ctx, testTenantId, fmt.Sprintf("%d", testNodepools[i].ID))
+				updatedNodepool, getErr := nodepoolDao.GetNodepoolById(ctx, testTenantId, fmt.Sprintf("%d", testNodepools[i].ID))
 				Expect(getErr).To(BeNil())
 				Expect(updatedNodepool.NetworkTopologyId).To(BeNil())
 				Expect(updatedNodepool.NetworkTopologyName).To(BeNil())
 			}
 
 			// Verify nodepool without topology is unchanged
-			unchangedNodepool, unchangedErr := NewNodepoolDao().GetNodepoolById(ctx, testTenantId, fmt.Sprintf("%d", testNodepools[2].ID))
+			unchangedNodepool, unchangedErr := nodepoolDao.GetNodepoolById(ctx, testTenantId, fmt.Sprintf("%d", testNodepools[2].ID))
 			Expect(unchangedErr).To(BeNil())
 			Expect(unchangedNodepool.NetworkTopologyId).To(BeNil())
 			Expect(unchangedNodepool.NetworkTopologyName).To(BeNil())
@@ -192,20 +196,20 @@ var _ = Describe("NetworkTopology DAO tests", Ordered, func() {
 			Expect(commitErr).To(BeNil())
 
 			// Verify network topology is deleted
-			deletedTopology, getErr := NewNetworkTopologyDao().GetNetworkTopologyById(ctx, testTenantId, testNetworkTopology.ID.String())
+			deletedTopology, getErr := networkTopologyDao.GetNetworkTopologyById(ctx, testTenantId, testNetworkTopology.ID.String())
 			Expect(getErr).NotTo(BeNil())
 			Expect(deletedTopology).To(BeNil())
 
 			// Verify nodepools have network topology references cleared
 			for i := 0; i < 2; i++ {
-				updatedNodepool, getErr := NewNodepoolDao().GetNodepoolById(ctx, testTenantId, fmt.Sprintf("%d", testNodepools[i].ID))
+				updatedNodepool, getErr := nodepoolDao.GetNodepoolById(ctx, testTenantId, fmt.Sprintf("%d", testNodepools[i].ID))
 				Expect(getErr).To(BeNil())
 				Expect(updatedNodepool.NetworkTopologyId).To(BeNil())
 				Expect(updatedNodepool.NetworkTopologyName).To(BeNil())
 			}
 
 			// Verify nodepool without topology is unchanged
-			unchangedNodepool, unchangedErr := NewNodepoolDao().GetNodepoolById(ctx, testTenantId, fmt.Sprintf("%d", testNodepools[2].ID))
+			unchangedNodepool, unchangedErr := nodepoolDao.GetNodepoolById(ctx, testTenantId, fmt.Sprintf("%d", testNodepools[2].ID))
 			Expect(unchangedErr).To(BeNil())
 			Expect(unchangedNodepool.NetworkTopologyId).To(BeNil())
 			Expect(unchangedNodepool.NetworkTopologyName).To(BeNil())
@@ -226,20 +230,20 @@ var _ = Describe("NetworkTopology DAO tests", Ordered, func() {
 			Expect(commitErr).To(BeNil())
 
 			// Verify network topology is deleted
-			deletedTopology, getErr := NewNetworkTopologyDao().GetNetworkTopologyById(ctx, testTenantId, testNetworkTopology.ID.String())
+			deletedTopology, getErr := networkTopologyDao.GetNetworkTopologyById(ctx, testTenantId, testNetworkTopology.ID.String())
 			Expect(getErr).NotTo(BeNil())
 			Expect(deletedTopology).To(BeNil())
 
 			// Verify nodepools have network topology references cleared
 			for i := 0; i < 2; i++ {
-				updatedNodepool, getErr := NewNodepoolDao().GetNodepoolById(ctx, testTenantId, fmt.Sprintf("%d", testNodepools[i].ID))
+				updatedNodepool, getErr := nodepoolDao.GetNodepoolById(ctx, testTenantId, fmt.Sprintf("%d", testNodepools[i].ID))
 				Expect(getErr).To(BeNil())
 				Expect(updatedNodepool.NetworkTopologyId).To(BeNil())
 				Expect(updatedNodepool.NetworkTopologyName).To(BeNil())
 			}
 
 			// Verify nodepool without topology is unchanged
-			unchangedNodepool, unchangedErr := NewNodepoolDao().GetNodepoolById(ctx, testTenantId, fmt.Sprintf("%d", testNodepools[2].ID))
+			unchangedNodepool, unchangedErr := nodepoolDao.GetNodepoolById(ctx, testTenantId, fmt.Sprintf("%d", testNodepools[2].ID))
 			Expect(unchangedErr).To(BeNil())
 			Expect(unchangedNodepool.NetworkTopologyId).To(BeNil())
 			Expect(unchangedNodepool.NetworkTopologyName).To(BeNil())
@@ -267,7 +271,7 @@ var _ = Describe("NetworkTopology DAO tests", Ordered, func() {
 					},
 				},
 			}
-			created, err := NewNetworkTopologyDao().CreateNetworkTopology(ctx, *existingTopology)
+			created, err := networkTopologyDao.CreateNetworkTopology(ctx, *existingTopology)
 			Expect(err).To(BeNil())
 			existingTopology = created
 		})
@@ -311,7 +315,7 @@ var _ = Describe("NetworkTopology DAO tests", Ordered, func() {
 			Expect(err).To(BeNil())
 			Expect(tx.Commit()).To(BeNil())
 
-			updated, getErr := NewNetworkTopologyDao().GetNetworkTopologyById(ctx, testTenantId, existingTopology.ID.String())
+			updated, getErr := networkTopologyDao.GetNetworkTopologyById(ctx, testTenantId, existingTopology.ID.String())
 			Expect(getErr).To(BeNil())
 			Expect(updated).NotTo(BeNil())
 			Expect([]string(updated.Levels)).To(Equal(originalLevels))
@@ -342,7 +346,7 @@ var _ = Describe("NetworkTopology DAO tests", Ordered, func() {
 			Expect(err).To(BeNil())
 			Expect(tx.Commit()).To(BeNil())
 
-			updated, getErr := NewNetworkTopologyDao().GetNetworkTopologyById(ctx, testTenantId, existingTopology.ID.String())
+			updated, getErr := networkTopologyDao.GetNetworkTopologyById(ctx, testTenantId, existingTopology.ID.String())
 			Expect(getErr).To(BeNil())
 			Expect(updated).NotTo(BeNil())
 			Expect([]string(updated.Levels)).To(Equal(originalLevels))
@@ -359,7 +363,7 @@ var _ = Describe("NetworkTopology DAO tests", Ordered, func() {
 				TenantID:  testTenantId,
 				Phase:     models.NetworkTopologyPhaseReady,
 			}
-			created, createErr := NewNetworkTopologyDao().CreateNetworkTopology(ctx, *runaiTopology)
+			created, createErr := networkTopologyDao.CreateNetworkTopology(ctx, *runaiTopology)
 			Expect(createErr).To(BeNil())
 			runaiTopology = created
 			defer func() {
@@ -383,7 +387,7 @@ var _ = Describe("NetworkTopology DAO tests", Ordered, func() {
 			Expect(err).To(BeNil())
 			Expect(tx.Commit()).To(BeNil())
 
-			fetched, getErr := NewNetworkTopologyDao().GetNetworkTopologyById(ctx, testTenantId, runaiTopology.ID.String())
+			fetched, getErr := networkTopologyDao.GetNetworkTopologyById(ctx, testTenantId, runaiTopology.ID.String())
 			Expect(getErr).To(BeNil())
 			Expect(fetched.Grove).To(BeNil())
 		})

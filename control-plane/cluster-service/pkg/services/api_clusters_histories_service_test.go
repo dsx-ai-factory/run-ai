@@ -19,6 +19,9 @@ import (
 )
 
 var _ = Describe("ApiClustersService", func() {
+	clustersHistoriesDao := dao.NewClustersHistoriesDao()
+	clusterDao := dao.NewClusterDao()
+
 	const testSuite = "cluster_histories"
 	var (
 		clustersHistoriesApiService *services.ClustersHistoriesApiService
@@ -30,7 +33,7 @@ var _ = Describe("ApiClustersService", func() {
 		ctx = context.WithValue(context.Background(), runaictx.CfTenantId, "12345")
 
 		// Setup service
-		clustersHistoriesApiService = services.NewClustersHistoriesApiService(dao.NewClustersHistoriesDao())
+		clustersHistoriesApiService = services.NewClustersHistoriesApiService(clustersHistoriesDao)
 	})
 
 	// Test Get Clusters
@@ -53,7 +56,7 @@ var _ = Describe("ApiClustersService", func() {
 			BeforeEach(func() {
 				clusterIds = []string{}
 				for i := 0; i < clustersCount; i++ {
-					cluster, _ := dao.NewClusterDao().CreateCluster(ctx, &models.Cluster{
+					cluster, _ := clusterDao.CreateCluster(ctx, &models.Cluster{
 						Name:     fmt.Sprintf(clusterNameGenerator.Generate(testSuite), i),
 						Domain:   fmt.Sprintf("cluster-%d", i),
 						Version:  fmt.Sprintf("2.1%d", i),
@@ -66,19 +69,19 @@ var _ = Describe("ApiClustersService", func() {
 			AfterEach(func() {
 				// Returning to zero state
 				for _, clusterId := range clusterIds {
-					dao.NewClusterDao().DeleteCluster(ctx, clusterId, 12345)
+					clusterDao.DeleteCluster(ctx, clusterId, 12345)
 				}
 			})
 
 			It("Should return the clusters histories correctly only not empty versions", func() {
 				name := "61ee521f-ed65-4528-8ad1-89158626bc66"
 
-				cluster, _ := dao.NewClusterDao().CreateCluster(ctx, &models.Cluster{
+				cluster, _ := clusterDao.CreateCluster(ctx, &models.Cluster{
 					Name:     name,
 					Domain:   "cluster-10",
 					TenantId: 12345,
 				})
-				dao.NewClusterDao().UpdateClusterInfo(ctx, &models.Cluster{
+				clusterDao.UpdateClusterInfo(ctx, &models.Cluster{
 					ID:       cluster.ID,
 					Name:     name,
 					Domain:   "cluster-10",
@@ -96,12 +99,12 @@ var _ = Describe("ApiClustersService", func() {
 			It("Should not save cluster history, empty version", func() {
 				name := clusterNameGenerator.Generate(testSuite)
 
-				cluster, _ := dao.NewClusterDao().CreateCluster(ctx, &models.Cluster{
+				cluster, _ := clusterDao.CreateCluster(ctx, &models.Cluster{
 					Name:     name,
 					Domain:   "cluster-10",
 					TenantId: 12345,
 				})
-				dao.NewClusterDao().UpdateClusterInfo(ctx, &models.Cluster{
+				clusterDao.UpdateClusterInfo(ctx, &models.Cluster{
 					ID:       cluster.ID,
 					Name:     name,
 					Domain:   "cluster-11",
