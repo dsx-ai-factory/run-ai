@@ -28,9 +28,9 @@ INTEG_BIN_DIR=bin/integration
 USE_MOCKS=false
 BUILD_FLAGS=use_mocks=${USE_MOCKS}
 
-ifneq (${USE_MOCKS},false)
+ifneq (${BUILD_FLAGS},use_mocks=false)
 ifneq (${BUILD_DIR},${INTEG_BIN_DIR})
-$(error USE_MOCKS=${USE_MOCKS} is only allowed with BUILD_DIR=${INTEG_BIN_DIR}; use 'make build-go-integration')
+$(error BUILD_FLAGS=${BUILD_FLAGS} is only allowed with BUILD_DIR=${INTEG_BIN_DIR}; use 'make build-go-integration')
 endif
 endif
 

@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/internal/auth"
+	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/internal/build"
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/internal/mocks"
 	clustercpconfigprovider "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/business/cluster-cp-config/provider"
 	access_control "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/business/cluster-infra/access-control"
@@ -54,7 +55,6 @@ import (
 
 func init() {
 	logging.Init(nil)
-	loadBuildFlags()
 	metrics.Init(nil)
 	tracing.Init(nil)
 	audit.Init(nil)
@@ -67,10 +67,10 @@ func init() {
 		logging.Fatalf("Failed to initialize database: %v", err)
 	}
 	authorization_client.Init(nil)
-	if os.Getenv("USE_MOCKS") != "" && !buildFlags.UseMocks {
+	if os.Getenv("USE_MOCKS") != "" && !build.UseMocks() {
 		logging.Warnf("USE_MOCKS is ignored: mocks are a build-time flag (see runai-common-packages/config/buildflags), and this binary was built without them")
 	}
-	if buildFlags.UseMocks {
+	if build.UseMocks() {
 		logging.Warnf("This binary was built with mocks: authorization is permissive and service clients are mocked. It must never run outside integration tests")
 		authorization_client.SetMockAuthorizationClient(auth.MockService{})
 	}
@@ -82,7 +82,7 @@ func init() {
 
 	backendConfig := runai_config.Get[*config.Backend]()
 	var backendClient setting.BackendClient = clients.NewBackendClient(backendConfig.TempBackendSettingsUrl)
-	if buildFlags.UseMocks {
+	if build.UseMocks() {
 		backendClient = mocks.BackendClient{}
 	}
 	setting.Init(&setting.SettingConfig{
@@ -163,7 +163,7 @@ func initServices(ctx context.Context) *services.ClusterServiceServices {
 	authorizationClient := authorization_client.NewAuthorizationClient()
 	tenantSettingsClient := clients.NewTenantSettingsClient(backendConfig.TempBackendSettingsUrl)
 	tmClient := tenantsmanager.New(appConfig.TenantsManagerServiceUrl)
-	if buildFlags.UseMocks {
+	if build.UseMocks() {
 		idmClient = mocks.NewIdmClient()
 		tenantSettingsClient = mocks.NewTenantSettingsClient()
 		tmClient = mocks.NewTenantsManagerClient()
