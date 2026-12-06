@@ -18,17 +18,20 @@ import (
 )
 
 var _ = Describe("Cluster Histories DB tests", Ordered, func() {
-	var clusterHistories *services.ClustersHistoriesApiService = services.NewClustersHistoriesApiService()
+	clustersHistoriesDao := dao.NewClustersHistoriesDao()
+	clusterDao := dao.NewClusterDao()
+
+	var clusterHistories *services.ClustersHistoriesApiService = services.NewClustersHistoriesApiService(clustersHistoriesDao)
 	ctxForHistories := context.WithValue(context.Background(), runaictx.CfTenantId, "12345")
 	Context("test nodes service and db", func() {
 		It("test create/get cluster histories/s", func() {
-			cluster, _ := dao.CreateCluster(ctx, &models.Cluster{
+			cluster, _ := clusterDao.CreateCluster(ctx, &models.Cluster{
 				Common:   models.Common{},
 				Name:     "cluster-histories-1",
 				Version:  "2.11",
 				TenantId: 12345,
 			})
-			_ = dao.UpdateClusterInfo(ctx, cluster)
+			_ = clusterDao.UpdateClusterInfo(ctx, cluster)
 			res, err := clusterHistories.GetClustersHistories(ctxForHistories, []string{cluster.ID.String()})
 			body := (res.Body.([]api.ClusterHistory))[0]
 			Expect(err, nil)
@@ -38,15 +41,15 @@ var _ = Describe("Cluster Histories DB tests", Ordered, func() {
 		})
 
 		It("test update cluster will create new cluster history", func() {
-			cluster, _ := dao.CreateCluster(ctx, &models.Cluster{
+			cluster, _ := clusterDao.CreateCluster(ctx, &models.Cluster{
 				Common:   models.Common{},
 				Name:     "cluster-histories-2",
 				Version:  "2.11",
 				TenantId: 12345,
 			})
-			_ = dao.UpdateClusterInfo(ctx, cluster)
+			_ = clusterDao.UpdateClusterInfo(ctx, cluster)
 			cluster.Version = "2.12"
-			_ = dao.UpdateClusterInfo(ctx, cluster)
+			_ = clusterDao.UpdateClusterInfo(ctx, cluster)
 
 			res, err := clusterHistories.GetClustersHistories(ctxForHistories, []string{cluster.ID.String()})
 			body := (res.Body.([]api.ClusterHistory))

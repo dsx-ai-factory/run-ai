@@ -603,4 +603,222 @@ describe("runai-log-reader.vue", () => {
       expect(errorEvents).toBeUndefined();
     });
   });
+
+  describe("Final line flush on close", () => {
+    test.each([
+      {
+        name: "renders an unterminated final line after a normal close",
+        messages: ["hello\nfinal"],
+        code: 1000,
+        rows: ["hello", "final"],
+        close: [[true]],
+        error: undefined,
+      },
+      {
+        name: "renders output that never ends in a newline instead of no data",
+        messages: ["FINAL_LINE_WITHOUT_NEWLINE"],
+        code: 1000,
+        rows: ["FINAL_LINE_WITHOUT_NEWLINE"],
+        close: [[true]],
+        error: undefined,
+      },
+      {
+        name: "renders a final line split across messages",
+        messages: ["hel", "lo\nfi", "nal"],
+        code: 1006,
+        rows: ["hello", "final"],
+        close: [[true]],
+        error: undefined,
+      },
+      {
+        name: "adds no empty line when the stream ends with a newline",
+        messages: ["hello\n"],
+        code: 1000,
+        rows: ["hello"],
+        close: [[true]],
+        error: undefined,
+      },
+      {
+        name: "renders the final line of a binary message still decoding at close",
+        messages: [new Blob(["hello\nfinal"])],
+        code: 1000,
+        rows: ["hello", "final"],
+        close: [[true]],
+        error: undefined,
+      },
+      {
+        name: "keeps the error and does not flush on a critical close",
+        messages: ["hello\nfinal"],
+        code: 1008,
+        rows: ["hello"],
+        close: undefined,
+        error: [[true]],
+      },
+      {
+        name: "still reports no data for an empty stream",
+        messages: [],
+        code: 1000,
+        rows: [],
+        close: [[false]],
+        error: undefined,
+      },
+    ])("$name", async ({ messages, code, rows, close, error }) => {
+      const subscription = logReader.vm.wsSubscription as IWebSocketSubscription;
+
+      for (const data of messages) {
+        subscription.onMessage(new MessageEvent("message", { data }));
+      }
+      subscription.onClose(new CloseEvent("close", { code }));
+
+      await vi.waitFor(() => expect(logReader.findAll(".log-row").map((row) => row.text())).toEqual(rows));
+      expect(logReader.emitted("close")).toEqual(close);
+      expect(logReader.emitted("error")).toEqual(error);
+    });
+
+    test.each([
+      { name: "text", data: "new\npartial" },
+      { name: "binary", data: new Blob(["new\npartial"]) },
+    ])("ignores late events from the previous stream after switching pods ($name message)", async ({ data }) => {
+      vi.mocked(webSocketsService.subscribe).mockImplementation(() => ({ ...mockWsSubscription }));
+      const reader = factory();
+      const oldSubscription = reader.vm.wsSubscription as IWebSocketSubscription;
+      oldSubscription.onMessage(new MessageEvent("message", { data: "old partial" }));
+
+      await reader.setProps({ logParams: { ...mockLogParams, podName: "other-pod" } });
+      const newSubscription = reader.vm.wsSubscription as IWebSocketSubscription;
+      expect(newSubscription).not.toBe(oldSubscription);
+      oldSubscription.onMessage(new MessageEvent("message", { data: "stale\n" }));
+      newSubscription.onMessage(new MessageEvent("message", { data }));
+      oldSubscription.onClose(new CloseEvent("close", { code: 1000 }));
+
+      await vi.waitFor(() => expect(reader.findAll(".log-row").map((row) => row.text())).toEqual(["new"]));
+      expect(reader.emitted("close")).toBeUndefined();
+
+      newSubscription.onClose(new CloseEvent("close", { code: 1000 }));
+      await vi.waitFor(() => expect(reader.findAll(".log-row").map((row) => row.text())).toEqual(["new", "partial"]));
+      expect(reader.emitted("close")).toEqual([[true]]);
+    });
+  });
+
+  describe("Stream teardown and critical close", () => {
+    // FileReader whose reads finish only when the test calls release().
+    function holdFileReads(): { release: () => void } {
+      const held: Array<() => void> = [];
+      const RealFileReader = FileReader;
+      class HeldFileReader {
+        onload: ((e: { target: { result: string } }) => void) | null = null;
+        onloadend: (() => void) | null = null;
+        readAsText(blob: Blob): void {
+          held.push(() => {
+            const real = new RealFileReader();
+            real.onload = () => this.onload?.({ target: { result: real.result as string } });
+            real.onloadend = () => this.onloadend?.();
+            real.readAsText(blob);
+          });
+        }
+      }
+      vi.stubGlobal("FileReader", HeldFileReader);
+      return { release: () => held.splice(0).forEach((finish) => finish()) };
+    }
+
+    const rowTexts = (reader: typeof logReader): string[] => reader.findAll(".log-row").map((row) => row.text());
+
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
+    test("old stream error after pod switch leaves the new stream untouched", async () => {
+      vi.mocked(webSocketsService.subscribe).mockImplementation(() => ({ ...mockWsSubscription, unsubscribe: vi.fn() }));
+      const reader = factory();
+      const oldSubscription = reader.vm.wsSubscription as IWebSocketSubscription;
+
+      await reader.setProps({ logParams: { ...mockLogParams, podName: "other-pod" } });
+      const newSubscription = reader.vm.wsSubscription as IWebSocketSubscription;
+      expect(newSubscription).not.toBe(oldSubscription);
+
+      oldSubscription.onError(new Event("error"));
+
+      expect(newSubscription.unsubscribe).not.toHaveBeenCalled();
+      expect(reader.vm.errorOccurred).toBe(false);
+    });
+
+    test("critical close while a Blob read is pending hides logs immediately", async () => {
+      const reads = holdFileReads();
+      const subscription = logReader.vm.wsSubscription as IWebSocketSubscription;
+      subscription.onMessage(new MessageEvent("message", { data: "hello\n" }));
+      subscription.onMessage(new MessageEvent("message", { data: new Blob(["late\n"]) }));
+
+      subscription.onClose(new CloseEvent("close", { code: 1008 }));
+
+      expect(logReader.emitted("error")).toEqual([[true]]);
+      expect(logReader.vm.error).toBe(true);
+      expect(logReader.vm.connectionClosed).toBe(true);
+      reads.release();
+    });
+
+    test("a read released after a critical close publishes nothing", async () => {
+      const reads = holdFileReads();
+      const subscription = logReader.vm.wsSubscription as IWebSocketSubscription;
+      subscription.onMessage(new MessageEvent("message", { data: "hello\n" }));
+      subscription.onMessage(new MessageEvent("message", { data: new Blob(["late\n"]) }));
+      subscription.onClose(new CloseEvent("close", { code: 1008 }));
+
+      reads.release();
+      await new Promise((resolve) => setTimeout(resolve, 20));
+
+      expect(rowTexts(logReader)).toEqual(["hello"]);
+      expect(logReader.emitted("close")).toBeUndefined();
+      expect(logReader.emitted("error")).toEqual([[true]]);
+    });
+
+    test("critical close when the only message is an undecoded Blob", async () => {
+      const reads = holdFileReads();
+      const subscription = logReader.vm.wsSubscription as IWebSocketSubscription;
+      subscription.onMessage(new MessageEvent("message", { data: new Blob(["late\n"]) }));
+
+      subscription.onClose(new CloseEvent("close", { code: 1008 }));
+      // With no committed lines the existing no-lines branch reports "no data", not an error.
+      expect(logReader.vm.connectionClosed).toBe(true);
+      expect(logReader.vm.error).toBe(false);
+      expect(logReader.emitted("close")).toEqual([[false]]);
+
+      reads.release();
+      await new Promise((resolve) => setTimeout(resolve, 20));
+
+      expect(rowTexts(logReader)).toEqual([]);
+      expect(logReader.emitted("close")).toEqual([[false]]);
+      expect(logReader.emitted("error")).toBeUndefined();
+    });
+
+    test("a Blob read still pending across a pod switch is dropped", async () => {
+      const reads = holdFileReads();
+      vi.mocked(webSocketsService.subscribe).mockImplementation(() => ({ ...mockWsSubscription, unsubscribe: vi.fn() }));
+      const reader = factory();
+      const oldSubscription = reader.vm.wsSubscription as IWebSocketSubscription;
+      oldSubscription.onMessage(new MessageEvent("message", { data: new Blob(["stale\n"]) }));
+      oldSubscription.onClose(new CloseEvent("close", { code: 1000 }));
+
+      await reader.setProps({ logParams: { ...mockLogParams, podName: "other-pod" } });
+      reads.release();
+      await new Promise((resolve) => setTimeout(resolve, 20));
+
+      expect(rowTexts(reader)).toEqual([]);
+      expect(reader.vm.connectionClosed).toBe(false);
+      expect(reader.emitted("close")).toBeUndefined();
+    });
+
+    test("non-critical close while a Blob read is pending waits and flushes the final line", async () => {
+      const reads = holdFileReads();
+      const subscription = logReader.vm.wsSubscription as IWebSocketSubscription;
+      subscription.onMessage(new MessageEvent("message", { data: "hello\n" }));
+      subscription.onMessage(new MessageEvent("message", { data: new Blob(["final"]) }));
+      subscription.onClose(new CloseEvent("close", { code: 1000 }));
+      expect(logReader.emitted("close")).toBeUndefined();
+
+      reads.release();
+
+      await vi.waitFor(() => expect(rowTexts(logReader)).toEqual(["hello", "final"]));
+      expect(logReader.emitted("close")).toEqual([[true]]);
+    });
+  });
 });
