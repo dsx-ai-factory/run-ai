@@ -3,8 +3,8 @@ module github.com/dsx-ai-factory/run-ai/control-plane/temp-backend-settings/pkg/
 go 1.27.4
 
 require (
-	github.com/dsx-ai-factory/run-ai/runai-common-packages/runaictx v1.1.15
-	github.com/dsx-ai-factory/run-ai/runai-common-packages/tracing v1.0.36
+	github.com/dsx-ai-factory/run-ai/runai-common-packages/runaictx v1.1.16
+	github.com/dsx-ai-factory/run-ai/runai-common-packages/tracing v1.0.37
 	github.com/stretchr/testify v1.12.1
 	gopkg.in/validator.v2 v2.0.1
 )
