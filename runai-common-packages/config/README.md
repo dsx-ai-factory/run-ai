@@ -334,24 +334,27 @@ config.OnConfigChange(func(){
 
 ## Build-time flags
 
-The `buildflags` subpackage loads values that are fixed when the binary is compiled, so, unlike everything above, no environment variable or config file can change them. The package only provides the mechanism: each service declares its own flags, with their keys and defaults, as struct tags.
+A field tagged `config:"buildflag"` is fixed when the binary is compiled, so, unlike everything above, no environment variable, config file, secret or override can change it. It is declared like any other field: `mapstructure` names the flag, and `SetDefaults` gives the value used when the build does not set it.
 
 ```go
-type BuildFlags struct {
-    UseMocks bool   `buildflag:"use_mocks" default:"false"`
-    Edition  string `buildflag:"edition" default:"community"`
+type Service struct {
+    Port     int    `mapstructure:"service_port"`
+    UseMocks bool   `mapstructure:"use_mocks" config:"buildflag"`
+    Edition  string `mapstructure:"edition" config:"buildflag"`
 }
 
-flags, err := buildflags.Load[BuildFlags]()
-if err != nil {
-    log.Fatalf("invalid build flags: %v", err)
+func (s *Service) SetDefaults() {
+    s.Port = 8080
+    s.Edition = "community"
 }
+
+useMocks := config.Get[*Service]().UseMocks
 ```
 
-- `buildflag:"<key>"` names the flag, and `default:"<value>"` is used when the build does not set it. Supported field types are `bool` and `string`.
-- Each tagged field is set to its default, then to the value from the build. `Load` stops at the first problem, such as a value that cannot be parsed, and returns an error with the zero value of the struct, so call it once at startup and fail on the error.
-- `Load` also returns an error for flags in the build that no field claims, which catches typos in the Makefile.
-- `buildflags.MustLoad[BuildFlags]()` does the same but panics instead of returning an error, so a service can declare its flags in one line, `var buildFlags = buildflags.MustLoad[BuildFlags]()`. Use it for a flag that must never be read when the build is wrong: the value is set when the binary is built, so an invalid one is a broken build, and the program should refuse to start.
+- The registry applies build flags last, on every path that stores a config (`Register`, `RegisterRoot`, `Set`, `SetWithDefaults`, `SetOverrides`, and each reload). The field gets its `SetDefaults` value, then the value from the build; whatever the environment or a file put there is dropped.
+- Supported field types are `bool` and `string`. The flag key is the field's own `mapstructure` name, also for a field in a nested struct or under `RegisterRoot`.
+- Registration returns an error for a value that cannot be parsed, a malformed flag list, an unsupported field type, or a build flag field without a `mapstructure` tag.
+- A flag in the build that no field claims is ignored, so a typo in the Makefile leaves the field at its default.
 
 The values come from a single linker variable, a comma-separated `key=value` list. A service Makefile only lists its flags in `BUILD_FLAGS`; the shared `build/makefile/golang.mk` turns that into the one `-X` for `buildflags.raw` and appends it to the service's own `GO_LDFLAGS`:
 
@@ -361,7 +364,7 @@ EDITION=community
 BUILD_FLAGS=use_mocks=${USE_MOCKS},edition=${EDITION}
 ```
 
-Define a Make default for every variable in `BUILD_FLAGS`: an unset variable expands to an empty value, which `Load` rejects for a `bool` and which replaces the default of a `string`. Values cannot contain commas.
+Define a Make default for every variable in `BUILD_FLAGS`: an unset variable expands to an empty value, which fails registration for a `bool` and replaces the default of a `string`. Values cannot contain commas.
 
 A service that does not use the shared makefile passes the same list itself:
 

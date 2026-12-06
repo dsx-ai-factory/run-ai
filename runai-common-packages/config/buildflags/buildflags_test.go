@@ -10,161 +10,155 @@ import (
 	"testing"
 )
 
-type mockFlags struct {
-	UseMocks bool `buildflag:"use_mocks" default:"false"`
-}
-
-type multiFlags struct {
-	UseMocks bool   `buildflag:"use_mocks" default:"false"`
-	Edition  string `buildflag:"edition" default:"community"`
-	Verbose  bool   `buildflag:"verbose" default:"true"`
-	NoDef    bool   `buildflag:"no_default"`
+type flags struct {
+	UseMocks bool   `mapstructure:"use_mocks" config:"buildflag"`
+	Edition  string `mapstructure:"edition,omitempty" config:"buildflag"`
+	Verbose  bool   `mapstructure:"verbose" config:"buildflag"`
+	Runtime  string `mapstructure:"runtime"`
 	Untagged bool
 }
 
-func TestLoadBool(t *testing.T) {
-	tests := []struct {
-		name    string
-		raw     string
-		want    bool
-		wantErr bool
-	}{
-		{"empty raw uses the default", "", false, false},
-		{"enabled", "use_mocks=true", true, false},
-		{"enabled with 1", "use_mocks=1", true, false},
-		{"disabled", "use_mocks=false", false, false},
-		{"spaces are trimmed", " use_mocks = true ", true, false},
-		{"empty value is rejected", "use_mocks=", false, true},
-		{"garbage is rejected", "use_mocks=yes please", false, true},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			flags, err := load[mockFlags](tt.raw)
-			if (err != nil) != tt.wantErr {
-				t.Fatalf("load with %q: error = %v, wantErr %v", tt.raw, err, tt.wantErr)
-			}
-			if flags.UseMocks != tt.want {
-				t.Fatalf("load with %q: UseMocks = %v, want %v", tt.raw, flags.UseMocks, tt.want)
-			}
-		})
-	}
+type nested struct {
+	Inner    flags
+	Ptr      *flags
+	NilPtr   *flags
+	Port     *int
+	internal flags
 }
 
-func TestLoadMultipleFlags(t *testing.T) {
-	flags, err := load[multiFlags]("use_mocks=true,edition=enterprise")
-	if err != nil {
-		t.Fatalf("load: %v", err)
-	}
-	want := multiFlags{UseMocks: true, Edition: "enterprise", Verbose: true}
-	if flags != want {
-		t.Fatalf("got %+v, want %+v", flags, want)
-	}
+func defaultFlags() *flags {
+	return &flags{Edition: "community", Verbose: true, Runtime: "default"}
 }
 
-func TestLoadAppliesDefaults(t *testing.T) {
-	flags, err := load[multiFlags]("")
-	if err != nil {
-		t.Fatalf("load: %v", err)
-	}
-	want := multiFlags{Edition: "community", Verbose: true}
-	if flags != want {
-		t.Fatalf("got %+v, want %+v", flags, want)
-	}
-}
-
-func TestLoadReturnsZeroValueOnError(t *testing.T) {
-	flags, err := load[multiFlags]("use_mocks=true,edition=enterprise,verbose=maybe")
-	if err == nil {
-		t.Fatal("want an error for an unparsable value")
-	}
-	if flags != (multiFlags{}) {
-		t.Fatalf("got %+v, want the zero value", flags)
-	}
-}
-
-func TestLoadErrors(t *testing.T) {
+func TestApply(t *testing.T) {
 	tests := []struct {
 		name string
-		load func(raw string) error
 		raw  string
-		want string
+		want flags
 	}{
-		{"unknown flag", loadErr[mockFlags], "use_mock=true", "unknown flags: use_mock"},
-		{"unknown flags next to a valid one", loadErr[mockFlags], "use_mocks=true,zeta=1,extra=1", "unknown flags: extra, zeta"},
-		{"invalid value", loadErr[mockFlags], "use_mocks=maybe", `value of "use_mocks": "maybe" is not a boolean`},
-		{"entry without equals", loadErr[mockFlags], "use_mocks", "malformed entry"},
-		{"entry without key", loadErr[mockFlags], "=true", "malformed entry"},
-		{"blank raw", loadErr[mockFlags], "   ", "malformed entry"},
-		{"duplicate flag", loadErr[mockFlags], "use_mocks=true,use_mocks=false", "set twice"},
-		{"not a struct", loadErr[bool], "", "bool is not a struct"},
-		{"pointer to a struct", loadErr[*mockFlags], "", "is not a struct"},
-		{"unsupported field type", loadErr[struct {
-			Count int `buildflag:"count"`
-		}], "", "unsupported type int"},
-		{"unexported field", loadErr[struct {
-			hidden bool `buildflag:"hidden"`
-		}], "", "must be exported"},
-		{"invalid default", loadErr[struct {
-			Flag bool `buildflag:"flag" default:"nope"`
-		}], "", "default of Flag"},
+		{"no build values uses the defaults", "", flags{Edition: "community", Verbose: true}},
+		{"bool enabled", "use_mocks=true", flags{UseMocks: true, Edition: "community", Verbose: true}},
+		{"bool enabled with 1", "use_mocks=1", flags{UseMocks: true, Edition: "community", Verbose: true}},
+		{"bool disabled over a true default", "verbose=false", flags{Edition: "community"}},
+		{"string", "edition=enterprise", flags{Edition: "enterprise", Verbose: true}},
+		{"empty string replaces the default", "edition=", flags{Verbose: true}},
+		{"several flags", "use_mocks=true,edition=enterprise", flags{UseMocks: true, Edition: "enterprise", Verbose: true}},
+		{"spaces are trimmed", " use_mocks = true ", flags{UseMocks: true, Edition: "community", Verbose: true}},
+		{"a key no field claims is ignored", "other=1", flags{Edition: "community", Verbose: true}},
+		{"a key of an untagged field is ignored", "runtime=built", flags{Edition: "community", Verbose: true}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			err := tt.load(tt.raw)
-			if err == nil {
-				t.Fatalf("load with %q: want an error containing %q, got nil", tt.raw, tt.want)
+			conf := flags{}
+			if err := apply(&conf, defaultFlags(), tt.raw); err != nil {
+				t.Fatalf("apply with %q: %v", tt.raw, err)
 			}
-			if !strings.HasPrefix(err.Error(), "buildflags: ") {
-				t.Fatalf("load with %q: error = %q, want the buildflags prefix", tt.raw, err)
-			}
-			if !strings.Contains(err.Error(), tt.want) {
-				t.Fatalf("load with %q: error = %q, want it to contain %q", tt.raw, err, tt.want)
+			if conf != tt.want {
+				t.Fatalf("apply with %q: got %+v, want %+v", tt.raw, conf, tt.want)
 			}
 		})
 	}
 }
 
-func TestLoadUsesRaw(t *testing.T) {
+func TestApplyDropsWhatTheConfigHeld(t *testing.T) {
+	conf := flags{UseMocks: true, Edition: "from-env", Verbose: false, Runtime: "from-env", Untagged: true}
+	if err := apply(&conf, defaultFlags(), ""); err != nil {
+		t.Fatalf("apply: %v", err)
+	}
+	want := flags{Edition: "community", Verbose: true, Runtime: "from-env", Untagged: true}
+	if conf != want {
+		t.Fatalf("got %+v, want %+v", conf, want)
+	}
+}
+
+func TestApplyNestedStructs(t *testing.T) {
+	conf := nested{
+		Inner:    flags{UseMocks: true},
+		Ptr:      &flags{UseMocks: true},
+		internal: flags{UseMocks: true},
+	}
+	defaults := nested{Inner: *defaultFlags()}
+	if err := apply(&conf, &defaults, "edition=enterprise"); err != nil {
+		t.Fatalf("apply: %v", err)
+	}
+	if want := (flags{Edition: "enterprise", Verbose: true}); conf.Inner != want {
+		t.Fatalf("Inner: got %+v, want %+v", conf.Inner, want)
+	}
+	if want := (flags{Edition: "enterprise"}); *conf.Ptr != want {
+		t.Fatalf("Ptr without a default: got %+v, want %+v", *conf.Ptr, want)
+	}
+
+	conf.Ptr = &flags{UseMocks: true}
+	defaults.Ptr = defaultFlags()
+	if err := apply(&conf, &defaults, ""); err != nil {
+		t.Fatalf("apply: %v", err)
+	}
+	if want := (flags{Edition: "community", Verbose: true}); *conf.Ptr != want {
+		t.Fatalf("Ptr with a default: got %+v, want %+v", *conf.Ptr, want)
+	}
+	if conf.NilPtr != nil {
+		t.Fatalf("NilPtr: got %+v, want nil", conf.NilPtr)
+	}
+	if !conf.internal.UseMocks {
+		t.Fatal("an unexported field must be left alone")
+	}
+}
+
+func TestApplyErrors(t *testing.T) {
+	tests := []struct {
+		name     string
+		conf     any
+		defaults any
+		raw      string
+		want     string
+	}{
+		{"invalid value", &flags{}, &flags{}, "use_mocks=maybe", `value of "use_mocks": "maybe" is not a boolean`},
+		{"empty bool value", &flags{}, &flags{}, "use_mocks=", `"" is not a boolean`},
+		{"entry without equals", &flags{}, &flags{}, "use_mocks", "malformed entry"},
+		{"entry without key", &flags{}, &flags{}, "=true", "malformed entry"},
+		{"blank raw", &flags{}, &flags{}, "   ", "malformed entry"},
+		{"duplicate flag", &flags{}, &flags{}, "use_mocks=true,use_mocks=false", "set twice"},
+		{"not a pointer", flags{}, &flags{}, "", "two pointers to the same struct type"},
+		{"nil pointer", (*flags)(nil), &flags{}, "", "two pointers to the same struct type"},
+		{"pointer to a non struct", new(bool), new(bool), "", "two pointers to the same struct type"},
+		{"different types", &flags{}, &nested{}, "", "two pointers to the same struct type"},
+		{"unsupported field type", &struct {
+			Count int `mapstructure:"count" config:"buildflag"`
+		}{}, &struct {
+			Count int `mapstructure:"count" config:"buildflag"`
+		}{}, "", "unsupported type int"},
+		{"missing mapstructure tag", &struct {
+			Flag bool `config:"buildflag"`
+		}{}, &struct {
+			Flag bool `config:"buildflag"`
+		}{}, "", "needs a mapstructure tag"},
+		{"error in a nested struct", &nested{}, &nested{}, "use_mocks=maybe", "is not a boolean"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			err := apply(tt.conf, tt.defaults, tt.raw)
+			if err == nil {
+				t.Fatalf("apply with %q: want an error containing %q, got nil", tt.raw, tt.want)
+			}
+			if !strings.HasPrefix(err.Error(), "buildflags: ") {
+				t.Fatalf("apply with %q: error = %q, want the buildflags prefix", tt.raw, err)
+			}
+			if !strings.Contains(err.Error(), tt.want) {
+				t.Fatalf("apply with %q: error = %q, want it to contain %q", tt.raw, err, tt.want)
+			}
+		})
+	}
+}
+
+func TestApplyUsesRaw(t *testing.T) {
 	if raw != "" {
 		t.Skipf("raw overridden at build time (%q)", raw)
 	}
-	flags, err := Load[mockFlags]()
-	if err != nil {
-		t.Fatalf("Load: %v", err)
+	conf := flags{UseMocks: true}
+	if err := Apply(&conf, &flags{}); err != nil {
+		t.Fatalf("Apply: %v", err)
 	}
-	if flags.UseMocks {
+	if conf.UseMocks {
 		t.Fatal("a binary built without -ldflags must never use mocks")
 	}
-}
-
-func TestMustLoad(t *testing.T) {
-	original := raw
-	t.Cleanup(func() { raw = original })
-
-	raw = "use_mocks=true"
-	if flags := MustLoad[mockFlags](); !flags.UseMocks {
-		t.Fatal("MustLoad must return the value set at build time")
-	}
-}
-
-func TestMustLoadPanicsOnInvalidBuild(t *testing.T) {
-	original := raw
-	t.Cleanup(func() { raw = original })
-
-	for _, value := range []string{"use_mocks=maybe", "use_mock=true"} {
-		raw = value
-		func() {
-			defer func() {
-				if recover() == nil {
-					t.Fatalf("MustLoad with %q must panic", value)
-				}
-			}()
-			MustLoad[mockFlags]()
-		}()
-	}
-}
-
-func loadErr[T any](raw string) error {
-	_, err := load[T](raw)
-	return err
 }

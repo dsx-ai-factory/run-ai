@@ -15,6 +15,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/dsx-ai-factory/run-ai/runai-common-packages/config/buildflags"
 	"github.com/fsnotify/fsnotify"
 	"github.com/go-playground/validator/v10"
 	"github.com/mitchellh/mapstructure"
@@ -174,6 +175,9 @@ func (r *registry) Register(c Configer) error {
 
 	r.restoreOverrides(item)
 
+	if err = applyBuildFlags(c); err != nil {
+		return err
+	}
 	if err = item.validate(); err != nil {
 		return err
 	}
@@ -206,6 +210,9 @@ func (r *registry) RegisterRoot(c Configer) error {
 
 	r.restoreOverrides(rItem)
 
+	if err = applyBuildFlags(c); err != nil {
+		return err
+	}
 	if err = rItem.validate(); err != nil {
 		return err
 	}
@@ -226,6 +233,9 @@ func (r *registry) Get(config Configer) Configer {
 }
 
 func (r *registry) Set(c Configer) error {
+	if err := applyBuildFlags(c); err != nil {
+		return err
+	}
 	item := NewRegistryItem(c, false)
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -235,6 +245,9 @@ func (r *registry) Set(c Configer) error {
 
 func (r *registry) SetWithDefaults(c Configer) error {
 	cWithDefaults := applyDefaults(c)
+	if err := applyBuildFlags(cWithDefaults); err != nil {
+		return err
+	}
 	item := NewRegistryItem(cWithDefaults, false)
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -259,6 +272,9 @@ func (r *registry) SetOverrides(c Configer) error {
 	newItem := NewRegistryItem(cloned, item.registeredRoot)
 	newItem.overrides = overrides
 	mergeOverridesRecursive(newItem.item, overrides)
+	if err := applyBuildFlags(newItem.item); err != nil {
+		return err
+	}
 	if err := newItem.validate(); err != nil {
 		return err
 	}
@@ -451,6 +467,14 @@ func mergeOverridesRecursive(dst, src any) {
 			dstField.Set(srcField)
 		}
 	}
+}
+
+// applyBuildFlags runs last on every path that stores a config, so a field tagged
+// config:"buildflag" never keeps a value from the environment, a file or an override.
+func applyBuildFlags(c Configer) error {
+	defaults := reflect.New(reflect.TypeOf(c).Elem()).Interface().(Configer)
+	defaults.SetDefaults()
+	return buildflags.Apply(c, defaults)
 }
 
 func removeSecretValuesRecursive(conf any) {
