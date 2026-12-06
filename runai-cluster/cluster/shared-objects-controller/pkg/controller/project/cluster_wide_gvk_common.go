@@ -39,8 +39,6 @@ const (
 	PasswordAssetKind       = "password"
 	AccessKeyAssetKind      = "access-key"
 	GenericSecretAssetKind  = "generic"
-
-	DefaultServiceAccountName = "default"
 )
 
 type ObjectType string
@@ -684,7 +682,7 @@ func (secret SecretObjectInspector) getDefaultServiceAccountForNamespace(ctx con
 	err := secret.Client.Get(ctx,
 		client.ObjectKey{
 			Namespace: namespace,
-			Name:      DefaultServiceAccountName,
+			Name:      commonconstants.DefaultServiceAccountName,
 		}, serviceAccount)
 	return serviceAccount, err
 }

@@ -62,7 +62,7 @@ func ArgoSetupAdmissionReady(ctx context.Context, reader client.Reader, namespac
 
 func argoWebhookReady(config admissionv1.WebhookClientConfig, policy *admissionv1.FailurePolicyType, namespace, path string) bool {
 	return len(config.CABundle) > 0 && ptr.Deref(policy, admissionv1.Ignore) == admissionv1.Fail &&
-		config.Service != nil && config.Service.Namespace == namespace && config.Service.Name == "anyworkload-controller" &&
+		config.Service != nil && config.Service.Namespace == namespace && config.Service.Name == constants.RunaiAnyworkloadControllerName &&
 		ptr.Deref(config.Service.Path, "") == path
 }
 
@@ -86,7 +86,7 @@ func ArgoSetupBindingsPending(ctx context.Context, reader client.Reader, namespa
 			continue
 		}
 		for _, subject := range binding.Subjects {
-			if subject.Kind == rbacv1.ServiceAccountKind && subject.Name == "default" &&
+			if subject.Kind == rbacv1.ServiceAccountKind && subject.Name == constants.DefaultServiceAccountName &&
 				(subject.Namespace == "" || subject.Namespace == binding.Namespace) {
 				return true, nil
 			}

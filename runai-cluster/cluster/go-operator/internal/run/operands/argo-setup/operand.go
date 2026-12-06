@@ -9,6 +9,7 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/go-operator/internal/run/utils"
 	kc "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/go-operator/pkg/kube-client"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/go-operator/pkg/operands"
@@ -20,11 +21,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
-const (
-	operandName       = "runai-argo-setup-admission"
-	injectServiceCA   = "service.beta.openshift.io/inject-cabundle"
-	servingSecretName = "runai-anyworkload-controller-tls-secret"
-)
+const operandName = "runai-argo-setup-admission"
 
 type operand struct{}
 
@@ -78,7 +75,7 @@ func (*operand) Status(ctx context.Context, cluster kc.HybridClient, config *run
 func configureServingCertificate(ctx context.Context, reader client.Reader, namespace string,
 	validating *admissionv1.ValidatingWebhookConfiguration, mutating *admissionv1.MutatingWebhookConfiguration) error {
 	var servingSecret corev1.Secret
-	if err := reader.Get(ctx, client.ObjectKey{Namespace: namespace, Name: servingSecretName}, &servingSecret); err != nil {
+	if err := reader.Get(ctx, client.ObjectKey{Namespace: namespace, Name: constants.AnyworkloadControllerTLSSecretName}, &servingSecret); err != nil {
 		return fmt.Errorf("get AnyWorkload webhook certificate: %w", err)
 	}
 	// init-ca signs a self-signed serving certificate, which is also the trust bundle.
@@ -92,8 +89,8 @@ func configureServingCertificate(ctx context.Context, reader client.Reader, name
 
 func configureServiceCA(ctx context.Context, reader client.Reader, validating *admissionv1.ValidatingWebhookConfiguration,
 	mutating *admissionv1.MutatingWebhookConfiguration) error {
-	validating.Annotations = map[string]string{injectServiceCA: "true"}
-	mutating.Annotations = map[string]string{injectServiceCA: "true"}
+	validating.Annotations = map[string]string{utils.OpenShiftInjectCABundle: "true"}
+	mutating.Annotations = map[string]string{utils.OpenShiftInjectCABundle: "true"}
 	// The OpenShift service CA operator injects and rotates these bundles. Preserve its updates.
 	var oldValidating admissionv1.ValidatingWebhookConfiguration
 	if err := reader.Get(ctx, client.ObjectKey{Name: validating.Name}, &oldValidating); err != nil && !errors.IsNotFound(err) {
@@ -104,10 +101,10 @@ func configureServiceCA(ctx context.Context, reader client.Reader, validating *a
 		return fmt.Errorf("get existing Argo mutating webhook: %w", err)
 	}
 	var validatingCA, mutatingCA []byte
-	if oldValidating.Annotations[injectServiceCA] == "true" && len(oldValidating.Webhooks) != 0 {
+	if oldValidating.Annotations[utils.OpenShiftInjectCABundle] == "true" && len(oldValidating.Webhooks) != 0 {
 		validatingCA = oldValidating.Webhooks[0].ClientConfig.CABundle
 	}
-	if oldMutating.Annotations[injectServiceCA] == "true" && len(oldMutating.Webhooks) != 0 {
+	if oldMutating.Annotations[utils.OpenShiftInjectCABundle] == "true" && len(oldMutating.Webhooks) != 0 {
 		mutatingCA = oldMutating.Webhooks[0].ClientConfig.CABundle
 	}
 	setCABundles(validating, mutating, validatingCA, mutatingCA)

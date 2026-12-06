@@ -11,13 +11,14 @@
 package v1alpha1
 
 import (
+	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"sigs.k8s.io/controller-runtime/pkg/scheme"
 )
 
 var (
 	// GroupVersion is group version used to register these objects.
-	GroupVersion = schema.GroupVersion{Group: "argoproj.io", Version: "v1alpha1"}
+	GroupVersion = schema.GroupVersion{Group: constants.ArgoWorkflowAPIGroup, Version: constants.ArgoWorkflowAPIVersion}
 
 	SchemeGroupVersion = GroupVersion
 

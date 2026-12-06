@@ -20,6 +20,9 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
+// OpenShiftInjectCABundle requests the OpenShift service CA bundle on webhook configurations.
+const OpenShiftInjectCABundle = "service.beta.openshift.io/inject-cabundle"
+
 func ResourceStructType(resource client.Object) string {
 	return reflect.TypeOf(resource).Elem().Name()
 }

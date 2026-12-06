@@ -22,8 +22,6 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/webhook/admission"
 )
 
-const podProofAnnotation = constants.ArgoSetupProofAnnotation
-
 func (v *validator) attestPod(ctx context.Context, req admission.Request) admission.Response {
 	var pod corev1.Pod
 	if err := json.Unmarshal(req.Object.Raw, &pod); err != nil {
@@ -53,9 +51,9 @@ func (v *validator) attestPod(ctx context.Context, req admission.Request) admiss
 		return admission.Denied("cannot attest the Argo Workflow Pod")
 	}
 	if pod.Annotations == nil {
-		patches = append(patches, jsonpatch.NewOperation("add", "/metadata/annotations", map[string]string{podProofAnnotation: proof}))
+		patches = append(patches, jsonpatch.NewOperation("add", "/metadata/annotations", map[string]string{constants.ArgoSetupProofAnnotation: proof}))
 	} else {
-		patches = append(patches, jsonpatch.NewOperation("add", "/metadata/annotations/"+escapeKey(podProofAnnotation), proof))
+		patches = append(patches, jsonpatch.NewOperation("add", "/metadata/annotations/"+escapeKey(constants.ArgoSetupProofAnnotation), proof))
 	}
 	return admission.Patched("", patches...)
 }
@@ -77,12 +75,12 @@ func escapeKey(key string) string {
 }
 
 func usesProjectAccount(pod *corev1.Pod) bool {
-	return pod.Spec.ServiceAccountName == "" || pod.Spec.ServiceAccountName == defaultServiceAccount
+	return pod.Spec.ServiceAccountName == "" || pod.Spec.ServiceAccountName == constants.DefaultServiceAccountName
 }
 
 func (v *validator) hasPodProof(pod *corev1.Pod) bool {
 	want := v.podProof(pod)
-	return want != "" && hmac.Equal([]byte(want), []byte(pod.Annotations[podProofAnnotation]))
+	return want != "" && hmac.Equal([]byte(want), []byte(pod.Annotations[constants.ArgoSetupProofAnnotation]))
 }
 
 func (v *validator) podProof(pod *corev1.Pod) string {

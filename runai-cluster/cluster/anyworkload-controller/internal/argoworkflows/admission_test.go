@@ -19,6 +19,7 @@ import (
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/schema"
+	"k8s.io/apiserver/pkg/authentication/serviceaccount"
 	"k8s.io/utils/ptr"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
@@ -64,10 +65,10 @@ var _ = Describe("Argo Workflow admission", func() {
 				Annotations:     map[string]string{constants.ArgoWorkflowNodeIDAnnotation: nodeID},
 				OwnerReferences: []metav1.OwnerReference{podOwner},
 			},
-			Spec: corev1.PodSpec{ServiceAccountName: defaultServiceAccount},
+			Spec: corev1.PodSpec{ServiceAccountName: constants.DefaultServiceAccountName},
 		}
 		v = &validator{signingKey: []byte("test-only-signing-key")}
-		pod.Annotations[podProofAnnotation] = v.podProof(pod)
+		pod.Annotations[constants.ArgoSetupProofAnnotation] = v.podProof(pod)
 		kube = fake.NewClientBuilder().WithScheme(scheme).WithObjects(workflow, pod,
 			&corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: constants.NamespaceRunAi}},
 			&corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: project, Labels: map[string]string{constants.RunaiQueueLabel: "queue"}}},
@@ -76,7 +77,7 @@ var _ = Describe("Argo Workflow admission", func() {
 		req = admission.Request{AdmissionRequest: admissionv1.AdmissionRequest{
 			Operation: admissionv1.Create, Namespace: project,
 			UserInfo: authenticationv1.UserInfo{Extra: map[string]authenticationv1.ExtraValue{
-				podNameExtraKey: {pod.Name}, podUIDExtraKey: {string(pod.UID)},
+				serviceaccount.PodNameKey: {pod.Name}, serviceaccount.PodUIDKey: {string(pod.UID)},
 			}},
 		}}
 		ownedResource = func(gvk schema.GroupVersionKind, name string, spec map[string]any) *unstructured.Unstructured {
@@ -110,12 +111,12 @@ var _ = Describe("Argo Workflow admission", func() {
 		Expect(response.Allowed).To(BeTrue())
 		Expect(response.Patches).To(HaveLen(2))
 		Expect(response.Patches[0].Value).To(Equal(workflowUID))
-		Expect(response.Patches[1].Value).To(Equal(pod.Annotations[podProofAnnotation]))
+		Expect(response.Patches[1].Value).To(Equal(pod.Annotations[constants.ArgoSetupProofAnnotation]))
 	})
 
 	It("allows independently managed Argo Pods without granting the protected selector", func(ctx SpecContext) {
 		delete(pod.Labels, constants.ArgoSetupWorkflowUIDLabel)
-		delete(pod.Annotations, podProofAnnotation)
+		delete(pod.Annotations, constants.ArgoSetupProofAnnotation)
 		pod.Spec.ServiceAccountName = "dedicated"
 		req.UserInfo.Username = "system:serviceaccount:argo:argo"
 		req.Object.Raw = encode(pod)
@@ -128,7 +129,7 @@ var _ = Describe("Argo Workflow admission", func() {
 
 	It("allows the trusted controller's artifact GC Pod without stamping it", func(ctx SpecContext) {
 		delete(pod.Labels, constants.ArgoSetupWorkflowUIDLabel)
-		delete(pod.Annotations, podProofAnnotation)
+		delete(pod.Annotations, constants.ArgoSetupProofAnnotation)
 		pod.OwnerReferences[0].Kind = "WorkflowArtifactGCTask"
 		req.UserInfo.Username = defaultControllerUsername
 		req.Object.Raw = encode(pod)
@@ -141,7 +142,7 @@ var _ = Describe("Argo Workflow admission", func() {
 	It("rejects an existing Pod with Workflow metadata and no admission proof", func(ctx SpecContext) {
 		stored := &corev1.Pod{}
 		Expect(kube.Get(ctx, client.ObjectKeyFromObject(pod), stored)).To(Succeed())
-		delete(stored.Annotations, podProofAnnotation)
+		delete(stored.Annotations, constants.ArgoSetupProofAnnotation)
 		Expect(kube.Update(ctx, stored)).To(Succeed())
 		req.Object.Raw = encode(ownedResource(podGroupGVK, workflowName+"-pair", map[string]any{"queue": "queue"}))
 		response := v.validateResource(ctx, req)
@@ -151,7 +152,7 @@ var _ = Describe("Argo Workflow admission", func() {
 
 	It("rejects an update that puts a proof on a previously unsigned Pod", func(ctx SpecContext) {
 		previous := pod.DeepCopy()
-		delete(previous.Annotations, podProofAnnotation)
+		delete(previous.Annotations, constants.ArgoSetupProofAnnotation)
 		req.Operation = admissionv1.Update
 		req.OldObject.Raw = encode(previous)
 		req.Object.Raw = encode(pod)
@@ -181,7 +182,7 @@ var _ = Describe("Argo Workflow admission", func() {
 	It("allows a Workflow pod to create its own headless Service", func(ctx SpecContext) {
 		service := ownedResource(corev1.SchemeGroupVersion.WithKind("Service"), workflowName+"-pair", map[string]any{
 			"clusterIP": corev1.ClusterIPNone,
-			"selector":  map[string]any{constants.ArgoWorkflowLabel: workflowName, constants.ArgoWorkflowGroupLabel: "pair"},
+			"selector":  map[string]any{constants.ArgoWorkflowLabel: workflowName, constants.RunaiWorkflowGroupLabel: "pair"},
 		})
 		req.Object.Raw = encode(service)
 		Expect(v.validateResource(ctx, req).Allowed).To(BeFalse())
@@ -199,9 +200,9 @@ var _ = Describe("Argo Workflow admission", func() {
 	It("denies a regular pod and a mismatched token UID", func(ctx SpecContext) {
 		group := ownedResource(podGroupGVK, workflowName+"-pair", map[string]any{"queue": "queue"})
 		req.Object.Raw = encode(group)
-		req.UserInfo.Extra[podUIDExtraKey] = authenticationv1.ExtraValue{"wrong-pod"}
+		req.UserInfo.Extra[serviceaccount.PodUIDKey] = authenticationv1.ExtraValue{"wrong-pod"}
 		Expect(v.validateResource(ctx, req).Allowed).To(BeFalse())
-		req.UserInfo.Extra[podUIDExtraKey] = authenticationv1.ExtraValue{string(pod.UID)}
+		req.UserInfo.Extra[serviceaccount.PodUIDKey] = authenticationv1.ExtraValue{string(pod.UID)}
 		pod.Labels = nil
 		Expect(kube.Update(ctx, pod)).To(Succeed())
 		Expect(v.validateResource(ctx, req).Allowed).To(BeFalse())

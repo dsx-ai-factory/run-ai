@@ -17,5 +17,6 @@ const (
 	//          to be replicated to all projects in this cluster
 	TenantScopeLabel = "run.ai/tenant-wide"
 
-	DefaultQueuePriority = 100
+	DefaultQueuePriority      = 100
+	DefaultServiceAccountName = "default"
 )

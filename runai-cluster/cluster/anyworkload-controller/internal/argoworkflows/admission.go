@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants"
+	schedulingv2alpha2 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/scheduling/v2alpha2"
 	"gomodules.xyz/jsonpatch/v2"
 	admissionv1 "k8s.io/api/admission/v1"
 	corev1 "k8s.io/api/core/v1"
@@ -21,24 +22,22 @@ import (
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/schema"
+	"k8s.io/apiserver/pkg/authentication/serviceaccount"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/webhook/admission"
 )
 
 const (
-	defaultServiceAccount        = "default"
-	podNameExtraKey              = "authentication.kubernetes.io/pod-name"
-	podUIDExtraKey               = "authentication.kubernetes.io/pod-uid"
 	controllerUsernameAnnotation = "run.ai/argo-setup-controller"
 	defaultControllerUsername    = "system:serviceaccount:kubeflow:argo"
 	legacyWorkflowGroupLabel     = "workflow-group"
 )
 
 var (
-	workflowGVK   = schema.GroupVersionKind{Group: "argoproj.io", Version: "v1alpha1", Kind: "Workflow"}
+	workflowGVK   = schema.GroupVersionKind{Group: constants.ArgoWorkflowAPIGroup, Version: constants.ArgoWorkflowAPIVersion, Kind: constants.ArgoWorkflowKind}
 	taskResultGVK = workflowGVK.GroupVersion().WithKind("WorkflowTaskResult")
-	podGroupGVK   = schema.GroupVersionKind{Group: "scheduling.run.ai", Version: "v2alpha2", Kind: "PodGroup"}
+	podGroupGVK   = schedulingv2alpha2.GroupVersion.WithKind("PodGroup")
 )
 
 type validator struct {
@@ -74,7 +73,7 @@ func (v *validator) validatePod(ctx context.Context, req admission.Request) admi
 				pod.Labels[constants.ArgoSetupWorkflowUIDLabel] != old.Labels[constants.ArgoSetupWorkflowUIDLabel] ||
 				!apiequality.Semantic.DeepEqual(metav1.GetControllerOf(&pod), metav1.GetControllerOf(&old)) ||
 				pod.Annotations[constants.ArgoWorkflowNodeIDAnnotation] != old.Annotations[constants.ArgoWorkflowNodeIDAnnotation] ||
-				pod.Annotations[podProofAnnotation] != old.Annotations[podProofAnnotation]) {
+				pod.Annotations[constants.ArgoSetupProofAnnotation] != old.Annotations[constants.ArgoSetupProofAnnotation]) {
 			return admission.Denied("the Pod's Argo Workflow label, owner, node ID and admission proof are immutable")
 		}
 		return admission.Allowed("")
@@ -108,7 +107,7 @@ func (v *validator) validatePod(ctx context.Context, req admission.Request) admi
 
 func hasProtectedIdentity(pod *corev1.Pod) bool {
 	_, scoped := pod.Labels[constants.ArgoSetupWorkflowUIDLabel]
-	_, attested := pod.Annotations[podProofAnnotation]
+	_, attested := pod.Annotations[constants.ArgoSetupProofAnnotation]
 	return scoped || attested
 }
 
@@ -127,7 +126,7 @@ func scopeService(_ context.Context, req admission.Request) admission.Response {
 }
 
 func (v *validator) validateResource(ctx context.Context, req admission.Request) admission.Response {
-	names, uids := req.UserInfo.Extra[podNameExtraKey], req.UserInfo.Extra[podUIDExtraKey]
+	names, uids := req.UserInfo.Extra[serviceaccount.PodNameKey], req.UserInfo.Extra[serviceaccount.PodUIDKey]
 	if len(names) != 1 || len(uids) != 1 || names[0] == "" || uids[0] == "" {
 		return admission.Denied("Argo Workflow resources require a pod-bound service account token")
 	}
@@ -135,7 +134,7 @@ func (v *validator) validateResource(ctx context.Context, req admission.Request)
 	if err := v.reader.Get(ctx, client.ObjectKey{Namespace: req.Namespace, Name: names[0]}, pod); err != nil {
 		return admission.Denied("cannot verify the calling Pod")
 	}
-	if string(pod.UID) != uids[0] || pod.Spec.ServiceAccountName != defaultServiceAccount {
+	if string(pod.UID) != uids[0] || pod.Spec.ServiceAccountName != constants.DefaultServiceAccountName {
 		return admission.Denied("the calling Pod identity does not match the project default service account token")
 	}
 	workflow, err := v.workflowForPod(ctx, pod)
@@ -209,7 +208,7 @@ func (v *validator) validateWorkflowResource(ctx context.Context, resource, work
 			return fmt.Errorf("decode Workflow Service: %w", err)
 		}
 		spec := service.Spec
-		groupSelector := spec.Selector[constants.ArgoWorkflowGroupLabel]
+		groupSelector := spec.Selector[constants.RunaiWorkflowGroupLabel]
 		if groupSelector == "" {
 			groupSelector = spec.Selector[legacyWorkflowGroupLabel]
 		}

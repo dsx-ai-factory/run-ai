@@ -30,10 +30,7 @@ func GetEnvVarFromAnyContainer(containers []v1.Container, varName string) (bool,
 	return false, ""
 }
 
-const (
-	argoWorkflowLabel     = "workflows.argoproj.io/workflow"
-	argoMainContainerName = "main"
-)
+const argoMainContainerName = "main"
 
 func GetRunaiContainerIndex(labels map[string]string, containers []v1.Container) int {
 	if len(containers) == 1 {
@@ -41,7 +38,7 @@ func GetRunaiContainerIndex(labels map[string]string, containers []v1.Container)
 	}
 
 	// Argo puts its wait container before the user's container, which it names main.
-	if _, isArgoPod := labels[argoWorkflowLabel]; isArgoPod {
+	if _, isArgoPod := labels[constants.ArgoWorkflowLabel]; isArgoPod {
 		for index := range containers {
 			if containers[index].Name == argoMainContainerName {
 				return index

@@ -7,6 +7,7 @@ package argosetup
 
 import (
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants"
+	schedulingv2alpha2 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/scheduling/v2alpha2"
 	admissionv1 "k8s.io/api/admissionregistration/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/utils/ptr"
@@ -45,8 +46,8 @@ func validatingWebhook(namespace string) *admissionv1.ValidatingWebhookConfigura
 	resource.MatchConditions = projectGrantConditions()
 	resource.Rules = []admissionv1.RuleWithOperations{
 		argoSetupRule([]admissionv1.OperationType{admissionv1.Create}, "", "v1", "services"),
-		argoSetupRule([]admissionv1.OperationType{admissionv1.Create}, "scheduling.run.ai", "v2alpha2", "podgroups"),
-		argoSetupRule([]admissionv1.OperationType{admissionv1.Create, admissionv1.Update}, "argoproj.io", "v1alpha1", "workflowtaskresults"),
+		argoSetupRule([]admissionv1.OperationType{admissionv1.Create}, schedulingv2alpha2.GroupVersion.Group, schedulingv2alpha2.GroupVersion.Version, "podgroups"),
+		argoSetupRule([]admissionv1.OperationType{admissionv1.Create, admissionv1.Update}, constants.ArgoWorkflowAPIGroup, constants.ArgoWorkflowAPIVersion, "workflowtaskresults"),
 	}
 	return &admissionv1.ValidatingWebhookConfiguration{
 		TypeMeta:   metav1.TypeMeta{APIVersion: admissionv1.SchemeGroupVersion.String(), Kind: "ValidatingWebhookConfiguration"},
@@ -68,7 +69,8 @@ func mutatingWebhook(namespace string, validator admissionv1.ValidatingWebhook) 
 			Name: "argo-workflow-label",
 			Expression: hasMetadataKey("object", "labels", constants.ArgoWorkflowLabel) +
 				" && has(object.metadata.ownerReferences) && object.metadata.ownerReferences.exists(ref, " +
-				"has(ref.controller) && ref.controller && ref.apiVersion == 'argoproj.io/v1alpha1' && ref.kind == 'Workflow')",
+				"has(ref.controller) && ref.controller && ref.apiVersion == '" + constants.ArgoWorkflowAPIGroup + "/" + constants.ArgoWorkflowAPIVersion +
+				"' && ref.kind == '" + constants.ArgoWorkflowKind + "')",
 		}},
 		Rules: []admissionv1.RuleWithOperations{argoSetupRule([]admissionv1.OperationType{admissionv1.Create}, "", "v1", "pods")},
 	}
@@ -86,7 +88,7 @@ func mutatingWebhook(namespace string, validator admissionv1.ValidatingWebhook) 
 
 func projectGrantConditions() []admissionv1.MatchCondition {
 	return []admissionv1.MatchCondition{
-		{Name: "project-default-account", Expression: "request.userInfo.username == 'system:serviceaccount:' + request.namespace + ':default'"},
+		{Name: "project-default-account", Expression: "request.userInfo.username == 'system:serviceaccount:' + request.namespace + ':" + constants.DefaultServiceAccountName + "'"},
 		{Name: "argo-setup-grant", Expression: "authorizer.group('run.ai').resource('" + constants.ArgoSetupPermissionResource + "').namespace(request.namespace).check('use').allowed()"},
 	}
 }
@@ -98,12 +100,12 @@ func hasMetadataKey(object, field, key string) string {
 
 func webhookMetadata(name string) metav1.ObjectMeta {
 	// init-ca prunes configurations labeled app=runai that are absent from its input.
-	return metav1.ObjectMeta{Name: name, Labels: map[string]string{"app": operandName}}
+	return metav1.ObjectMeta{Name: name, Labels: map[string]string{constants.LabelApp: operandName}}
 }
 
 func webhookClient(namespace, path string) admissionv1.WebhookClientConfig {
 	return admissionv1.WebhookClientConfig{Service: &admissionv1.ServiceReference{
-		Namespace: namespace, Name: "anyworkload-controller", Path: &path, Port: ptr.To(int32(443)),
+		Namespace: namespace, Name: constants.RunaiAnyworkloadControllerName, Path: &path, Port: ptr.To(int32(443)),
 	}}
 }
 

@@ -73,7 +73,7 @@ func runaiProjectRoleBindings(runaiConfig *runaiv1.RunaiConfig, grantArgoAccess 
 	if grantArgoAccess {
 		bindings = append(bindings, kaiv1alpha1.ProjectRoleBinding{
 			Name:                      constants.ArgoWorkflowRole,
-			ServiceAccountName:        "default",
+			ServiceAccountName:        constants.DefaultServiceAccountName,
 			BindProjectServiceAccount: ptr.To(true),
 		})
 	}
@@ -89,7 +89,7 @@ func runaiProjectRoleBindings(runaiConfig *runaiv1.RunaiConfig, grantArgoAccess 
 		} {
 			bindings = append(bindings, kaiv1alpha1.ProjectRoleBinding{
 				Name:                      name,
-				ServiceAccountName:        "default",
+				ServiceAccountName:        constants.DefaultServiceAccountName,
 				BindProjectServiceAccount: ptr.To(true),
 			})
 		}

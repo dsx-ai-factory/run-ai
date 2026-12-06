@@ -10,6 +10,7 @@ const (
 	RunaiOperatorName                    = "runai-operator"
 	RunaiAdviceRestartControllerName     = "advice-restart-controller"
 	RunaiAnyworkloadControllerName       = "anyworkload-controller"
+	AnyworkloadControllerTLSSecretName   = "runai-" + RunaiAnyworkloadControllerName + "-tls-secret"
 	RunaiApplicationControllerName       = "application-controller"
 	RunaiSharedObjectsControllerName     = "shared-objects-controller"
 	RunaiClusterApiName                  = "cluster-api"

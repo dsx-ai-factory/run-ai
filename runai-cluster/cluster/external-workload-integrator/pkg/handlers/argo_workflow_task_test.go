@@ -13,6 +13,7 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
+	clusterconstants "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/external-workload-integrator/pkg/constants"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1alpha1"
 	commonconstants "github.com/dsx-ai-factory/run-ai/runai-cluster/common/constants"
@@ -21,7 +22,7 @@ import (
 var _ = Describe("setWorkflowTaskFields", func() {
 	DescribeTable("sets the task of a Run:ai workflow's pod",
 		func(labels map[string]string, nodeName string, expectedTask string) {
-			podLabels := map[string]string{constants.WorkflowLabelKey: "wf", constants.ArgoWorkflowLabelKey: "wf"}
+			podLabels := map[string]string{constants.WorkflowLabelKey: "wf", clusterconstants.ArgoWorkflowLabel: "wf"}
 			maps.Copy(podLabels, labels)
 			pod := &corev1.Pod{ObjectMeta: metav1.ObjectMeta{
 				Labels:      podLabels,
@@ -38,12 +39,12 @@ var _ = Describe("setWorkflowTaskFields", func() {
 			Expect(externalWorkload.Annotations).NotTo(HaveKey(commonconstants.SubmittedByAnnotation))
 		},
 		Entry("a task of a group of several tasks",
-			map[string]string{constants.WorkflowGroupLabelKey: "train", constants.WorkflowTaskLabelKey: "worker"},
+			map[string]string{clusterconstants.RunaiWorkflowGroupLabel: "train", constants.WorkflowTaskLabelKey: "worker"},
 			"wf.train(0).worker(1)",
 			`{"workflow": "wf", "group": "train", "task": "worker", "attempt": 1, "taskAttempt": 2}`,
 		),
 		Entry("a single task, whose node name has only the task",
-			map[string]string{constants.WorkflowGroupLabelKey: "prepare", constants.WorkflowTaskLabelKey: "fetch"},
+			map[string]string{clusterconstants.RunaiWorkflowGroupLabel: "prepare", constants.WorkflowTaskLabelKey: "fetch"},
 			"wf.fetch(2)",
 			`{"workflow": "wf", "group": "prepare", "task": "fetch", "attempt": 3}`,
 		),
@@ -56,7 +57,7 @@ var _ = Describe("setWorkflowTaskFields", func() {
 
 	It("copies the workflow's submitter from the pod, since the control plane doesn't set it on the task's row", func() {
 		pod := &corev1.Pod{ObjectMeta: metav1.ObjectMeta{
-			Labels: map[string]string{constants.WorkflowLabelKey: "wf", constants.ArgoWorkflowLabelKey: "wf"},
+			Labels: map[string]string{constants.WorkflowLabelKey: "wf", clusterconstants.ArgoWorkflowLabel: "wf"},
 			Annotations: map[string]string{
 				constants.ArgoNodeNameAnnotationKey:   "wf.train",
 				commonconstants.SubmittedByAnnotation: "user@example.com",

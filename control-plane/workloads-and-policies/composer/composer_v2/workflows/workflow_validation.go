@@ -19,6 +19,7 @@ import (
 	workloadsApi "github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/client/generated"
 	"github.com/dsx-ai-factory/run-ai/runai-application-packages/convutils"
 	"github.com/dsx-ai-factory/run-ai/runai-application-packages/datastructs"
+	clusterconstants "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants"
 )
 
 // namePattern is the pattern of group and task names. They become the names of Argo's DAG tasks, which can't begin
@@ -28,7 +29,7 @@ var namePattern = regexp.MustCompile(`^[a-z]([-a-z0-9]{0,61}[a-z0-9])?$`)
 var (
 	reservedLabels = datastructs.NewSet(
 		workflowPodLabel,
-		workflowGroupLabel,
+		clusterconstants.RunaiWorkflowGroupLabel,
 		workflowTaskLabel,
 		composer.WorkloadCategoryLabel,
 		composer.SubmittedByLabel,
