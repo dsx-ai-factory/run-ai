@@ -6,6 +6,7 @@
 package handlers
 
 import (
+	"cmp"
 	"encoding/json"
 	"regexp"
 	"strconv"
@@ -13,8 +14,10 @@ import (
 
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/external-workload-integrator/pkg/constants"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1alpha1"
+	commonconstants "github.com/dsx-ai-factory/run-ai/runai-cluster/common/constants"
 	"github.com/rs/zerolog/log"
 	corev1 "k8s.io/api/core/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/utils/ptr"
 )
 
@@ -38,18 +41,23 @@ func setWorkflowTaskFields(pod *corev1.Pod, externalWorkload *v1alpha1.ExternalW
 		return
 	}
 	externalWorkload.Spec.Type = workflowTaskType
+	if submittedBy := pod.Annotations[commonconstants.SubmittedByAnnotation]; submittedBy != "" {
+		metav1.SetMetaDataAnnotation(&externalWorkload.ObjectMeta, commonconstants.SubmittedByAnnotation, submittedBy)
+	}
 	// Argo's node name holds the task and its retry, e.g. <workflow>.<task>(<retry>), while the pod name holds a hash
 	if nodeName := pod.Annotations[constants.ArgoNodeNameAnnotationKey]; nodeName != "" {
 		externalWorkload.Spec.OriginalWorkloadName = nodeName
-		setWorkflowTaskAdditionalFields(pod.Labels[constants.ArgoWorkflowLabelKey], nodeName, externalWorkload)
+		setWorkflowTaskAdditionalFields(pod.Labels, nodeName, externalWorkload)
 	}
 }
 
 // setWorkflowTaskAdditionalFields parses Argo's node name, <workflow>.<group>(<retry>).<task>(<retry>), where a single
 // task is its own group and a node without a retry strategy has no (<retry>). Argo's task names can't contain dots or
 // parentheses, so the path after the workflow's name splits unambiguously. Attempts count from 1, while Argo's retries
-// count from 0.
-func setWorkflowTaskAdditionalFields(workflowName, nodeName string, externalWorkload *v1alpha1.ExternalWorkload) {
+// count from 0. The group and the task come from the pod's labels when it has them, because a single task's node name
+// has only the task.
+func setWorkflowTaskAdditionalFields(labels map[string]string, nodeName string, externalWorkload *v1alpha1.ExternalWorkload) {
+	workflowName := labels[constants.ArgoWorkflowLabelKey]
 	path, found := strings.CutPrefix(nodeName, workflowName+".")
 	if workflowName == "" || !found || path == "" {
 		return
@@ -60,8 +68,8 @@ func setWorkflowTaskAdditionalFields(workflowName, nodeName string, externalWork
 
 	details := workflowTask{
 		Workflow: workflowName,
-		Group:    group,
-		Task:     task,
+		Group:    cmp.Or(labels[constants.WorkflowGroupLabelKey], group),
+		Task:     cmp.Or(labels[constants.WorkflowTaskLabelKey], task),
 		Attempt:  ptr.Deref(groupRetry, 0) + 1,
 	}
 	if len(elements) > 1 && taskRetry != nil {
