@@ -161,7 +161,13 @@ test.describe(`Department UI E2E Tests, tags: ${tags.tool.ui} ${tags.resource.de
         });
 
         test.describe('Department CRUD tests', () => {
-            test('T5689771: test create a department by "Create Department & Continue" button', async () => {
+            test('T5689771: test create a department by "Create Department & Continue" button', async ({}, testInfo: TestInfo) => {
+                skipPlaywrightTest(
+                    test,
+                    testInfo,
+                    'Drives the V2 department form steps, which the V3 form replaces'
+                );
+
                 await apiUtils.enableCpuQuotaFeature();
 
                 videoName = 'create-dept-continue-button';
@@ -220,7 +226,13 @@ test.describe(`Department UI E2E Tests, tags: ${tags.tool.ui} ${tags.resource.de
                 });
             });
 
-            test('T5689772: test create a department by "Create Department & Close" button', async () => {
+            test('T5689772: test create a department by "Create Department & Close" button', async ({}, testInfo: TestInfo) => {
+                skipPlaywrightTest(
+                    test,
+                    testInfo,
+                    'Drives the V2 department form steps, which the V3 form replaces'
+                );
+
                 videoName = 'create-dept-create-close-button';
 
                 await test.step('Navigate to the Departments page', async () => {
@@ -248,7 +260,13 @@ test.describe(`Department UI E2E Tests, tags: ${tags.tool.ui} ${tags.resource.de
                 });
             });
 
-            test('T5689773: test create a department by "Create Department & Continue Editing" button', async () => {
+            test('T5689773: test create a department by "Create Department & Continue Editing" button', async ({}, testInfo: TestInfo) => {
+                skipPlaywrightTest(
+                    test,
+                    testInfo,
+                    'Drives the V2 department form steps, which the V3 form replaces'
+                );
+
                 videoName = 'create-dept-continue-editing-button';
 
                 const gpuQuota = 1;
@@ -305,7 +323,13 @@ test.describe(`Department UI E2E Tests, tags: ${tags.tool.ui} ${tags.resource.de
                 });
             });
 
-            test('T5689774: test free a department gpu quota during a 2nd department creation', async () => {
+            test('T5689774: test free a department gpu quota during a 2nd department creation', async ({}, testInfo: TestInfo) => {
+                skipPlaywrightTest(
+                    test,
+                    testInfo,
+                    'Drives the V2 department form steps, which the V3 form replaces'
+                );
+
                 videoName = 'free-dept-quota-during-2nd-dept-creation';
                 const dept2Name = `${deptName}-2`;
                 const dept2Description = `${deptDescription}-2`;
@@ -348,7 +372,13 @@ test.describe(`Department UI E2E Tests, tags: ${tags.tool.ui} ${tags.resource.de
                 });
             });
 
-            test('T5689775: test edit department', async () => {
+            test('T5689775: test edit department', async ({}, testInfo: TestInfo) => {
+                skipPlaywrightTest(
+                    test,
+                    testInfo,
+                    'Drives the V2 department form steps, which the V3 form replaces'
+                );
+
                 await apiUtils.enableCpuQuotaFeature();
 
                 videoName = 'edit-department';
@@ -482,7 +512,13 @@ test.describe(`Department UI E2E Tests, tags: ${tags.tool.ui} ${tags.resource.de
         });
 
         test.describe('Resource toggle tests', () => {
-            test('T5689786: test the "Limit projects from exceeding department quota" toggle for node pool/department', async () => {
+            test('T5689786: test the "Limit projects from exceeding department quota" toggle for node pool/department', async ({}, testInfo: TestInfo) => {
+                skipPlaywrightTest(
+                    test,
+                    testInfo,
+                    'Drives the V2 department form steps, which the V3 form replaces'
+                );
+
                 await apiUtils.enableLimitOverQuotaSubscription();
 
                 videoName = 'test-limit-proj-exceeding-dept-quota-toggle-dept-np';
@@ -559,7 +595,13 @@ test.describe(`Department UI E2E Tests, tags: ${tags.tool.ui} ${tags.resource.de
                 });
             });
 
-            test('T5689787: test the "cpu quota" toggle for department', async () => {
+            test('T5689787: test the "cpu quota" toggle for department', async ({}, testInfo: TestInfo) => {
+                skipPlaywrightTest(
+                    test,
+                    testInfo,
+                    'Drives the V2 department form steps, which the V3 form replaces'
+                );
+
                 await apiUtils.enableCpuQuotaFeature();
 
                 videoName = 'test-cpu-quota-dept';
@@ -617,7 +659,13 @@ test.describe(`Department UI E2E Tests, tags: ${tags.tool.ui} ${tags.resource.de
                 });
             });
 
-            test('T5689789: test the "over quota weight" toggle for department', async () => {
+            test('T5689789: test the "over quota weight" toggle for department', async ({}, testInfo: TestInfo) => {
+                skipPlaywrightTest(
+                    test,
+                    testInfo,
+                    'Drives the V2 department form steps, which the V3 form replaces'
+                );
+
                 videoName = 'test-over-quota-weight-dept';
                 const gpuQuota = 2;
                 const overQuotaWeight = 4;
@@ -694,7 +742,13 @@ test.describe(`Department UI E2E Tests, tags: ${tags.tool.ui} ${tags.resource.de
                 });
             });
 
-            test('T5689781: gpu quota value validations on the gpu quota form', async () => {
+            test('T5689781: gpu quota value validations on the gpu quota form', async ({}, testInfo: TestInfo) => {
+                skipPlaywrightTest(
+                    test,
+                    testInfo,
+                    'Drives the V2 department form steps, which the V3 form replaces'
+                );
+
                 videoName = 'validate-gpu-quota-values';
 
                 await test.step('Navigate to the Departments page', async () => {
@@ -720,7 +774,13 @@ test.describe(`Department UI E2E Tests, tags: ${tags.tool.ui} ${tags.resource.de
                 });
             });
 
-            test('T5689782: create a department with gpu quota over total GPU device number', async () => {
+            test('T5689782: create a department with gpu quota over total GPU device number', async ({}, testInfo: TestInfo) => {
+                skipPlaywrightTest(
+                    test,
+                    testInfo,
+                    'Drives the V2 department form steps, which the V3 form replaces'
+                );
+
                 videoName = 'create-dept-with-gpu-quota-over-avail-gpus';
                 const gpuQuota = 3000;
 
@@ -759,7 +819,13 @@ test.describe(`Department UI E2E Tests, tags: ${tags.tool.ui} ${tags.resource.de
                 });
             });
 
-            test('T5689783: create remove node pool during department creation', async () => {
+            test('T5689783: create remove node pool during department creation', async ({}, testInfo: TestInfo) => {
+                skipPlaywrightTest(
+                    test,
+                    testInfo,
+                    'Drives the V2 department form steps, which the V3 form replaces'
+                );
+
                 videoName = 'remove-np-during-dept-creation';
                 const npToRemove = 'default';
 
@@ -796,7 +862,13 @@ test.describe(`Department UI E2E Tests, tags: ${tags.tool.ui} ${tags.resource.de
                 });
             });
 
-            test('T5689784: test do not show department creation warning dialog', async () => {
+            test('T5689784: test do not show department creation warning dialog', async ({}, testInfo: TestInfo) => {
+                skipPlaywrightTest(
+                    test,
+                    testInfo,
+                    'Drives the V2 department form steps, which the V3 form replaces'
+                );
+
                 videoName = 'test-dont-show-dept-creation-warning-dialog';
                 const deptName2 = `${deptName}-2`;
 
@@ -831,7 +903,13 @@ test.describe(`Department UI E2E Tests, tags: ${tags.tool.ui} ${tags.resource.de
                 });
             });
 
-            test('T5689791: department step navigation test', async () => {
+            test('T5689791: department step navigation test', async ({}, testInfo: TestInfo) => {
+                skipPlaywrightTest(
+                    test,
+                    testInfo,
+                    'Drives the V2 department form steps, which the V3 form replaces'
+                );
+
                 await apiUtils.enableCpuQuotaFeature();
                 videoName = 'test-dept-step-navigation';
 
@@ -979,7 +1057,13 @@ test.describe(`Department UI E2E Tests, tags: ${tags.tool.ui} ${tags.resource.de
                 });
             });
 
-            test('T5743761: test the save and discard workflows in the "unsaved changes modal" for department', async () => {
+            test('T5743761: test the save and discard workflows in the "unsaved changes modal" for department', async ({}, testInfo: TestInfo) => {
+                skipPlaywrightTest(
+                    test,
+                    testInfo,
+                    'Drives the V2 department form steps, which the V3 form replaces'
+                );
+
                 videoName = 'test-save-discard-workflows-for-dept';
                 const gpuQuota = 1;
                 const maxGpuAlloc = 4;

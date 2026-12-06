@@ -188,7 +188,13 @@ test.describe(`Project UI E2E Tests, tags: ${tags.tool.ui} ${tags.resource.proje
                 }
             });
 
-            test('T5689776: test create a project by "Create Department & Continue" button', async () => {
+            test('T5689776: test create a project by "Create Department & Continue" button', async ({}, testInfo: TestInfo) => {
+                skipPlaywrightTest(
+                    test,
+                    testInfo,
+                    'Drives the V2 project form steps, which the V3 form replaces'
+                );
+
                 await apiUtils.enableCpuQuotaFeature();
 
                 videoName = 'create-project-continue-button';
@@ -256,7 +262,13 @@ test.describe(`Project UI E2E Tests, tags: ${tags.tool.ui} ${tags.resource.proje
                 });
             });
 
-            test('T5689777: test create a project by "Create Project & Close" button', async () => {
+            test('T5689777: test create a project by "Create Project & Close" button', async ({}, testInfo: TestInfo) => {
+                skipPlaywrightTest(
+                    test,
+                    testInfo,
+                    'Drives the V2 project form steps, which the V3 form replaces'
+                );
+
                 videoName = 'create-project-create-close-button';
 
                 await test.step('Navigate to the Projects page', async () => {
@@ -284,7 +296,13 @@ test.describe(`Project UI E2E Tests, tags: ${tags.tool.ui} ${tags.resource.proje
                 });
             });
 
-            test('T5689778: test create a project by "Create Project & Continue Editing" button', async () => {
+            test('T5689778: test create a project by "Create Project & Continue Editing" button', async ({}, testInfo: TestInfo) => {
+                skipPlaywrightTest(
+                    test,
+                    testInfo,
+                    'Drives the V2 project form steps, which the V3 form replaces'
+                );
+
                 videoName = 'create-project-continue-editing-button';
 
                 const gpuQuota = 1;
@@ -339,7 +357,13 @@ test.describe(`Project UI E2E Tests, tags: ${tags.tool.ui} ${tags.resource.proje
                 });
             });
 
-            test('T5689779: test free a project gpu quota during a 2nd project creation', async () => {
+            test('T5689779: test free a project gpu quota during a 2nd project creation', async ({}, testInfo: TestInfo) => {
+                skipPlaywrightTest(
+                    test,
+                    testInfo,
+                    'Drives the V2 project form steps, which the V3 form replaces'
+                );
+
                 videoName = 'free-project-quota-during-2nd-project-creation';
                 const project2Name = `${projectName}-2`;
                 const project2Description = `${projectDescription}-2`;
@@ -388,7 +412,13 @@ test.describe(`Project UI E2E Tests, tags: ${tags.tool.ui} ${tags.resource.proje
                 });
             });
 
-            test('T5689780: test edit project', async () => {
+            test('T5689780: test edit project', async ({}, testInfo: TestInfo) => {
+                skipPlaywrightTest(
+                    test,
+                    testInfo,
+                    'Drives the V2 project form steps, which the V3 form replaces'
+                );
+
                 await apiUtils.enableCpuQuotaFeature();
 
                 videoName = 'edit-project';
@@ -603,7 +633,13 @@ test.describe(`Project UI E2E Tests, tags: ${tags.tool.ui} ${tags.resource.proje
                 });
             });
 
-            test('T5689788: test the "cpu quota" toggle for project', async () => {
+            test('T5689788: test the "cpu quota" toggle for project', async ({}, testInfo: TestInfo) => {
+                skipPlaywrightTest(
+                    test,
+                    testInfo,
+                    'Drives the V2 project form steps, which the V3 form replaces'
+                );
+
                 await apiUtils.enableCpuQuotaFeature();
 
                 videoName = 'test-cpu-quota-project';
@@ -661,7 +697,13 @@ test.describe(`Project UI E2E Tests, tags: ${tags.tool.ui} ${tags.resource.proje
                 });
             });
 
-            test('T5689790: test the "over quota weight" toggle for project', async () => {
+            test('T5689790: test the "over quota weight" toggle for project', async ({}, testInfo: TestInfo) => {
+                skipPlaywrightTest(
+                    test,
+                    testInfo,
+                    'Drives the V2 project form steps, which the V3 form replaces'
+                );
+
                 videoName = 'test-over-quota-weight-project';
                 const gpuQuota = 2;
                 const overQuotaWeight = 4;
@@ -823,7 +865,13 @@ test.describe(`Project UI E2E Tests, tags: ${tags.tool.ui} ${tags.resource.proje
                 }
             });
 
-            test('T5689793: test non-preemptible messages displayed when editing project gpu quota form', async () => {
+            test('T5689793: test non-preemptible messages displayed when editing project gpu quota form', async ({}, testInfo: TestInfo) => {
+                skipPlaywrightTest(
+                    test,
+                    testInfo,
+                    'Drives the V2 project form steps, which the V3 form replaces'
+                );
+
                 videoName = 'test-non-preemptible-workload-msg';
 
                 await test.step('Navigate to the project page', async () => {
@@ -908,7 +956,13 @@ test.describe(`Project UI E2E Tests, tags: ${tags.tool.ui} ${tags.resource.proje
                 });
             });
 
-            test('T5712872: test do not show project creation warning dialog', async () => {
+            test('T5712872: test do not show project creation warning dialog', async ({}, testInfo: TestInfo) => {
+                skipPlaywrightTest(
+                    test,
+                    testInfo,
+                    'Drives the V2 project form steps, which the V3 form replaces'
+                );
+
                 videoName = 'test-dont-show-proj-creation-warning-dialog';
                 const projectName2 = `${projectName}-2`;
 
@@ -943,7 +997,13 @@ test.describe(`Project UI E2E Tests, tags: ${tags.tool.ui} ${tags.resource.proje
                 });
             });
 
-            test('T5689792: project step navigation test', async () => {
+            test('T5689792: project step navigation test', async ({}, testInfo: TestInfo) => {
+                skipPlaywrightTest(
+                    test,
+                    testInfo,
+                    'Drives the V2 project form steps, which the V3 form replaces'
+                );
+
                 await apiUtils.enableCpuQuotaFeature();
                 videoName = 'test-proj-step-navigation';
 
@@ -1069,7 +1129,13 @@ test.describe(`Project UI E2E Tests, tags: ${tags.tool.ui} ${tags.resource.proje
                 });
             });
 
-            test('T5689795: quota info display validation for projects', async () => {
+            test('T5689795: quota info display validation for projects', async ({}, testInfo: TestInfo) => {
+                skipPlaywrightTest(
+                    test,
+                    testInfo,
+                    'Drives the V2 project form steps, which the V3 form replaces'
+                );
+
                 videoName = 'test-project-quota-info';
                 const deptName = objectGenerator.generateShortNameByPrefix('quota-info-dept', 3);
                 const proj2Name = `${projectName}-2`;
@@ -1144,7 +1210,13 @@ test.describe(`Project UI E2E Tests, tags: ${tags.tool.ui} ${tags.resource.proje
                 });
             });
 
-            test('T5743762: test the save and discard workflows in the "unsaved changes modal" for project', async () => {
+            test('T5743762: test the save and discard workflows in the "unsaved changes modal" for project', async ({}, testInfo: TestInfo) => {
+                skipPlaywrightTest(
+                    test,
+                    testInfo,
+                    'Drives the V2 project form steps, which the V3 form replaces'
+                );
+
                 videoName = 'test-save-discard-workflows-for-project';
                 const gpuQuota = 1;
                 const maxGpuAlloc = 4;
