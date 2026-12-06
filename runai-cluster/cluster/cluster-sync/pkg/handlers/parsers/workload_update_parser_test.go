@@ -61,7 +61,7 @@ var _ = Describe("workloadUpdateReportOf", func() {
 			runner("6", 7, failed(7, "spec.selector: field is immutable")), workloadUpdateAttemptFailed, dromosv1alpha1.ReasonReconcileFailed),
 		Entry("pending while the only result is from before delivery",
 			runner("6", 7, reconciled(6)), workloadUpdatePending, ""),
-		Entry("delivered, not crediting an earlier success, when a credentials-only update after a restart left the generation unchanged",
+		Entry("delivered and not credited with the success confirmed after a restart, when a credentials-only update left the generation at its baseline",
 			runner("9", 9, reconciled(9)), workloadUpdateDelivered, reasonSpecUnchanged),
 		Entry("accepted when a restart made dromos reconcile the runner after delivery",
 			runner("9", 11, reconciled(11)), workloadUpdateAccepted, dromosv1alpha1.ReasonSucceeded),
@@ -75,6 +75,12 @@ var _ = Describe("workloadUpdateReportOf", func() {
 			runner("", 9, reconciled(9)), workloadUpdateDelivered, reasonMissingBaseline),
 		Entry("delivered when the base generation is above the runner's",
 			runner("12", 9, reconciled(9)), workloadUpdateDelivered, reasonMissingBaseline),
+		Entry("pending when a recreated runner carries a success written for the runner it replaced",
+			runner("0", 1, reconciled(7)), workloadUpdatePending, ""),
+		Entry("pending when a recreated runner carries a failure written for the runner it replaced",
+			runner("0", 1, failed(7, "spec.selector: field is immutable")), workloadUpdatePending, ""),
+		Entry("pending when a recreated runner carries a failing Karta check written for the runner it replaced",
+			runner("0", 1, kartaNotFound(7)), workloadUpdatePending, ""),
 	)
 
 	It("reports a failed status read after an accepted write as an attempt error until the next reconcile succeeds", func() {

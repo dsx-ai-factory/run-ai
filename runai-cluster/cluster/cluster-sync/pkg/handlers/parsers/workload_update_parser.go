@@ -69,17 +69,20 @@ func workloadUpdateReportOf(wlr *dromosv1alpha1.WorkloadRunner) *workloadUpdateR
 	return report
 }
 
-// classifyWorkloadUpdate credits the update only with a condition observed above its base generation: only a
-// reconcile of a later generation can have run after the agent delivered the update. An accepted write stays
-// accepted when a later prerequisite check fails, and a failing prerequisite outranks an older failed reconcile
-// because dromos stops at that check without attempting the write.
+// classifyWorkloadUpdate credits the update only with a condition observed above its base generation, since only a
+// reconcile of a later generation can have run after the agent delivered the update. The condition must also be no
+// later than the runner's own generation: dromos writes status by name, so a status computed for a deleted runner
+// can land on one recreated under the same name. An accepted write stays accepted when a later prerequisite check
+// fails, and a failing prerequisite outranks an older failed reconcile because dromos stops at that check without
+// attempting the write.
 func classifyWorkloadUpdate(report *workloadUpdateReport) (workloadUpdateState, string, string) {
 	if report.BaseGeneration == nil {
 		return workloadUpdateDelivered, reasonMissingBaseline, ""
 	}
 	base := *report.BaseGeneration
 	observedAfterDelivery := func(condition *metav1.Condition, status metav1.ConditionStatus) bool {
-		return condition != nil && condition.ObservedGeneration > base && condition.Status == status
+		return condition != nil && condition.Status == status &&
+			condition.ObservedGeneration > base && condition.ObservedGeneration <= report.Generation
 	}
 
 	switch {
