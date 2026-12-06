@@ -463,10 +463,16 @@ var _ = Describe("Restart Flow Integration Tests", Serial, Ordered, func() {
 				return k8sClient.Update(managerCtx, current)
 			}, timeout, interval).Should(Succeed())
 
-			Consistently(func(g Gomega) {
+			// the manager's client reads from its cache, which can still hold the runner from before the update
+			Eventually(func(g Gomega) {
 				current := &dromosv1alpha1.WorkloadRunner{}
 				g.Expect(k8sClient.Get(managerCtx, client.ObjectKeyFromObject(runner), current)).To(Succeed())
 				g.Expect(current.Annotations).To(HaveKeyWithValue(commonconstants.AnnotationsBackendWorkloadCounter, "130"))
+			}, timeout, interval).Should(Succeed())
+
+			Consistently(func(g Gomega) {
+				current := &dromosv1alpha1.WorkloadRunner{}
+				g.Expect(k8sClient.Get(managerCtx, client.ObjectKeyFromObject(runner), current)).To(Succeed())
 				g.Expect(current.Generation).To(Equal(baseGeneration))
 				reconciled := apimeta.FindStatusCondition(current.Status.Conditions, dromosv1alpha1.LastReconcileSucceeded)
 				g.Expect(reconciled).NotTo(BeNil())
