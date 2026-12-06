@@ -193,8 +193,14 @@ func normalizeLoadAwareRouting(spec map[string]interface{}, sent map[string]bool
 	if block["modelServer"] == nil {
 		block["modelServer"] = string(api.LOADAWAREROUTINGMODELSERVER_VLLM)
 	}
-	if block["profile"] != string(api.LOADAWAREROUTINGPROFILE_CUSTOM) && !sent["weights"] {
-		delete(block, "weights")
+	if block["profile"] != string(api.LOADAWAREROUTINGPROFILE_CUSTOM) {
+		if sent["weights"] && block["weights"] == nil {
+			// The merge drops an empty weights map, so the later check would not see it.
+			return NewConfigurationError(loadAwareRoutingWeightsNeedCustomMessage)
+		}
+		if !sent["weights"] {
+			delete(block, "weights")
+		}
 	}
 	return nil
 }

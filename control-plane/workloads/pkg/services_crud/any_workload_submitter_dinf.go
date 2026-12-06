@@ -23,8 +23,9 @@ import (
 )
 
 const (
-	loadAwareRoutingUnavailableMessage     = "load-aware routing is not available on this cluster"
-	loadAwareRoutingRequiresEnabledMessage = "profile, weights and modelServer require loadAwareRouting.enabled: true"
+	loadAwareRoutingUnavailableMessage       = "load-aware routing is not available on this cluster"
+	loadAwareRoutingRequiresEnabledMessage   = "profile, weights and modelServer require loadAwareRouting.enabled: true"
+	loadAwareRoutingWeightsNeedCustomMessage = "weights can only be used with profile: custom"
 )
 
 // AnyWorkloadSubmitterDinf handles submission decisions for Distributed Inference workloads (LeaderWorkerSet).
@@ -312,8 +313,14 @@ func normalizeLoadAwareRouting(spec map[string]interface{}, sent map[string]bool
 	if block["modelServer"] == nil {
 		block["modelServer"] = string(workloadsApi.LOADAWAREROUTINGMODELSERVER_VLLM)
 	}
-	if block["profile"] != string(workloadsApi.LOADAWAREROUTINGPROFILE_CUSTOM) && !sent["weights"] {
-		delete(block, "weights")
+	if block["profile"] != string(workloadsApi.LOADAWAREROUTINGPROFILE_CUSTOM) {
+		if sent["weights"] && block["weights"] == nil {
+			// The merge drops an empty weights map, so the later check would not see it.
+			return workloadsApi.NewSubmissionErrorV2(http.StatusBadRequest, loadAwareRoutingWeightsNeedCustomMessage)
+		}
+		if !sent["weights"] {
+			delete(block, "weights")
+		}
 	}
 	return nil
 }

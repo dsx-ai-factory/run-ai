@@ -289,6 +289,15 @@ var _ = Describe("inference routing", func() {
 			map[string]interface{}{}),
 	)
 
+	It("rejects request empty weights that the merge removed when routing is on with a fixed profile", func() {
+		request := &api.LoadAwareRouting{Enabled: ptr.To(true), Weights: &api.LoadAwareRoutingWeights{}}
+		merged := map[string]interface{}{"loadAwareRouting": map[string]interface{}{"enabled": true}}
+		err := normalizeLoadAwareRouting(merged, sentLoadAwareRoutingSettings(request))
+		Expect(err).NotTo(BeNil())
+		Expect(err.Code).To(BeEquivalentTo(http.StatusBadRequest))
+		Expect(err.Message).To(ContainSubstring(loadAwareRoutingWeightsNeedCustomMessage))
+	})
+
 	DescribeTable("writes the profile's scorers onto the InferenceEndpoint",
 		func(loadAwareRouting *api.LoadAwareRouting, scorers string) {
 			manifest, configuration := composeDistributedInferenceForTest(nil)
