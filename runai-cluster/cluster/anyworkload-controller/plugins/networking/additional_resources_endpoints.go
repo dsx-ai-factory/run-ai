@@ -295,7 +295,7 @@ func (p *Plugin) createOrUpdateEndpointAuthProxy(
 	}
 	var podGroup *unstructured.Unstructured
 	if needsAuthProxyPodGroup(owner) {
-		podGroup, err = buildAuthProxyPodGroup(ctx, runner, owner, authProxyName, k8sClient)
+		podGroup, err = buildAuthProxyPodGroup(runner, owner, authProxyName)
 		if err != nil {
 			return fmt.Errorf("build auth proxy pod group: %w", err)
 		}

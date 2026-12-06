@@ -16,7 +16,6 @@ import (
 	commonconstants "github.com/dsx-ai-factory/run-ai/runai-cluster/common/constants"
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
-	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/schema"
@@ -123,30 +122,29 @@ func leaderPodTemplate(owner client.Object) (map[string]any, error) {
 	return nil, nil
 }
 
-// authProxyPodGroupQueue resolves the queue of the auth proxy PodGroup. A new
-// PodGroup starts in the project queue the namespace is labeled with. The
-// scheduler's pod-group-assigner then assigns the PodGroup to a node pool and
-// moves it to the project's queue in that node pool, so an existing PodGroup
-// keeps the queue it has, as the pod-grouper does for the PodGroups it builds.
-// Applying the project queue again would undo the assignment on every
-// reconcile, and the scheduler of that node pool would not schedule the Pod.
+// authProxyPodGroupQueue resolves the queue of the auth proxy PodGroup from
+// live, the PodGroup as read for the apply (nil when absent). A new PodGroup
+// starts in the project queue the namespace is labeled with. The scheduler's
+// pod-group-assigner then assigns the PodGroup to a node pool and moves it to
+// the project's queue in that node pool, so an existing PodGroup keeps the
+// queue it has, as the pod-grouper does for the PodGroups it builds. Applying
+// the project queue again would undo the assignment on every reconcile, and the
+// scheduler of that node pool would not schedule the Pod.
 func authProxyPodGroupQueue(
 	ctx context.Context,
-	namespace, authProxyName string,
+	namespace string,
+	live client.Object,
 	k8sClient client.Client,
 ) (string, error) {
-	live := newAuthProxyPodGroup(namespace, authProxyName)
-	err := k8sClient.Get(ctx, client.ObjectKeyFromObject(live), live)
-	if err != nil && !apierrors.IsNotFound(err) {
-		return "", fmt.Errorf("read pod group %s/%s: %w", namespace, live.GetName(), err)
-	}
-	if err == nil {
-		assignedQueue, _, err := unstructured.NestedString(live.Object, "spec", "queue")
-		if err != nil {
-			return "", fmt.Errorf("read the queue of pod group %s/%s: %w", namespace, live.GetName(), err)
-		}
-		if assignedQueue != "" {
-			return assignedQueue, nil
+	if live != nil {
+		if liveObject, ok := live.(*unstructured.Unstructured); ok {
+			assignedQueue, _, err := unstructured.NestedString(liveObject.Object, "spec", "queue")
+			if err != nil {
+				return "", fmt.Errorf("read the queue of pod group %s/%s: %w", namespace, live.GetName(), err)
+			}
+			if assignedQueue != "" {
+				return assignedQueue, nil
+			}
 		}
 	}
 
@@ -162,24 +160,17 @@ func authProxyPodGroupQueue(
 }
 
 // buildAuthProxyPodGroup builds the PodGroup the auth proxy Pod is scheduled
-// with. The queue is resolved by authProxyPodGroupQueue and the priority class
-// by authProxyPriorityClassName. Preemptibility comes from the owner's label,
-// the first place the pod-grouper reads it from.
+// with, without its queue: applyAuthProxyPodGroup resolves the queue from the
+// live PodGroup the apply is bound to. The priority class comes from
+// authProxyPriorityClassName. Preemptibility comes from the owner's label, the
+// first place the pod-grouper reads it from.
 func buildAuthProxyPodGroup(
-	ctx context.Context,
 	runner *dromosv1alpha1.WorkloadRunner,
 	owner client.Object,
 	authProxyName string,
-	k8sClient client.Client,
 ) (*unstructured.Unstructured, error) {
-	queue, err := authProxyPodGroupQueue(ctx, runner.Namespace, authProxyName, k8sClient)
-	if err != nil {
-		return nil, err
-	}
-
 	spec := map[string]any{
 		"minMember": int64(1),
-		"queue":     queue,
 	}
 	priorityClassName, err := authProxyPriorityClassName(owner)
 	if err != nil {
@@ -285,7 +276,16 @@ func (p *Plugin) applyAuthProxyPodGroup(
 	podGroup *unstructured.Unstructured,
 	k8sClient client.Client,
 ) error {
-	err := p.setOwnerAndApply(ctx, runner, k8sClient, owner, podGroup, authProxyPodGroupDescription)
+	resolveQueue := func(live client.Object) error {
+		queue, err := authProxyPodGroupQueue(ctx, runner.Namespace, live, k8sClient)
+		if err != nil {
+			return err
+		}
+		return unstructured.SetNestedField(podGroup.Object, queue, "spec", "queue")
+	}
+	err := p.setOwnerAndApplyObserved(
+		ctx, runner, k8sClient, owner, podGroup, authProxyPodGroupDescription, resolveQueue,
+	)
 	if errors.Is(err, errOwnershipEventDrivenWait) {
 		// The plugin does not watch PodGroups, so no event follows a create or
 		// apply race on one. Report it as operational to get an ordinary retry.
