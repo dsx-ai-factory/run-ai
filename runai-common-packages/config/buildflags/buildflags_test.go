@@ -137,6 +137,33 @@ func TestLoadUsesRaw(t *testing.T) {
 	}
 }
 
+func TestMustLoad(t *testing.T) {
+	original := raw
+	t.Cleanup(func() { raw = original })
+
+	raw = "use_mocks=true"
+	if flags := MustLoad[mockFlags](); !flags.UseMocks {
+		t.Fatal("MustLoad must return the value set at build time")
+	}
+}
+
+func TestMustLoadPanicsOnInvalidBuild(t *testing.T) {
+	original := raw
+	t.Cleanup(func() { raw = original })
+
+	for _, value := range []string{"use_mocks=maybe", "use_mock=true"} {
+		raw = value
+		func() {
+			defer func() {
+				if recover() == nil {
+					t.Fatalf("MustLoad with %q must panic", value)
+				}
+			}()
+			MustLoad[mockFlags]()
+		}()
+	}
+}
+
 func loadErr[T any](raw string) error {
 	_, err := load[T](raw)
 	return err

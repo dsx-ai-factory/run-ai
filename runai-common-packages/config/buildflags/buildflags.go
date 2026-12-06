@@ -36,6 +36,14 @@ func Load[T any]() (T, error) {
 	return load[T](raw)
 }
 
+func MustLoad[T any]() T {
+	flags, err := Load[T]()
+	if err != nil {
+		panic(err)
+	}
+	return flags
+}
+
 func load[T any](raw string) (T, error) {
 	var flags, zero T
 	if err := fill(reflect.ValueOf(&flags).Elem(), raw); err != nil {
