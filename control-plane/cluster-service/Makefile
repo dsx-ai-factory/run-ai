@@ -23,25 +23,16 @@ SHARED_PACKAGES_PATH_ABS=control-plane/cluster-service/pkg
 
 GINKGO_COMMAND+=--skip-package=integration-tests
 
-INTEG_BIN_DIR=bin/integration
-
-USE_MOCKS=false
-BUILD_FLAGS=use_mocks=${USE_MOCKS}
-
-ifneq (${BUILD_FLAGS},use_mocks=false)
-ifneq (${BUILD_DIR},${INTEG_BIN_DIR})
-$(error BUILD_FLAGS=${BUILD_FLAGS} is only allowed with BUILD_DIR=${INTEG_BIN_DIR}; use 'make build-go-integration')
-endif
-endif
+BUILD_FLAGS=use_mocks=false
 
 ##@ Basic Commands
 
 test: build test-ginkgo integration-tests ## Run unit tests + integration tests.
 .PHONY: test
 
-build-go-integration:
-	@ mkdir -p ${INTEG_BIN_DIR}
-	$(MAKE) build-go BUILD_DIR=${INTEG_BIN_DIR} USE_MOCKS=true
+build-go-integration: BUILD_FLAGS=use_mocks=true
+build-go-integration: BUILD_DIR=bin/integration
+build-go-integration: build-go
 .PHONY: build-go-integration
 
 build-integration-tests: openapi-build build-go-integration build-integration-tests-generic
