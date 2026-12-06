@@ -190,12 +190,13 @@ describe("DepartmentEdit", () => {
     });
 
     it("opens the new form with the same props when the gate is on", async () => {
-      await mountComponent();
+      const editRoute = { name: DEPARTMENT_ROUTE_NAMES.DEPARTMENT_EDIT, params: { id: DEPARTMENT_ID } };
+      await mountComponent(editRoute);
       const todaysFormProps = wrapper.findComponent({ name: "DepartmentEditFormV2" }).props();
       wrapper.unmount();
 
       orgUnitFormsV3Gate.enabled = true;
-      await mountComponent();
+      await mountComponent(editRoute);
 
       const form = wrapper.findComponent({ name: "DepartmentEditFormV3" });
       expect(form.exists()).toBe(true);
@@ -1002,6 +1003,45 @@ describe("DepartmentEdit", () => {
   // ==========================================================================
   // Over-Quota Priority Feature Toggle Tests
   // ==========================================================================
+
+  describe("V3 form and node pool capabilities", () => {
+    beforeEach(() => {
+      orgUnitFormsV3Gate.enabled = true;
+    });
+
+    it("keeps the saved weights whatever the tenant over-quota setting", async () => {
+      await mountComponent({
+        name: DEPARTMENT_ROUTE_NAMES.DEPARTMENT_EDIT,
+        params: { id: DEPARTMENT_ID },
+      });
+      vi.spyOn(useSettingStore(wrapper.vm.$pinia), "isOverQuotaPriorityEnabled", "get").mockReturnValue(false);
+
+      wrapper.findComponent({ name: "DepartmentEditFormV3" }).vm.$emit("on-save", {
+        department: {
+          ...mockDepartment,
+          resources: [{ nodePool: { name: "default", id: "pool-1" }, gpu: { deserved: 2, overQuotaWeight: 7 } }],
+        },
+        action: ESaveOrgUnitAction.Save,
+      });
+      await flushPromises();
+
+      const [, request] = vi.mocked(orgUnitService.updateDepartment).mock.calls[0];
+      expect(request.resources?.[0].gpu?.overQuotaWeight).toBe(7);
+    });
+
+    it("gives a new department CPU and memory only in node pools with CPU quota", async () => {
+      await mountComponent();
+      expect(useSettingStore(wrapper.vm.$pinia).isCPUResourcesQuotaEnabled).toBe(false);
+
+      const [cpuPool, gpuOnlyPool] = wrapper.findComponent({ name: "DepartmentEditFormV3" }).props("department")
+        .resources as Resources[];
+      expect(cpuPool.nodePool?.id).toBe(mockCpuEnabledNodePool.id);
+      expect(cpuPool.cpu).toMatchObject({ deserved: null });
+      expect(cpuPool.memory).toMatchObject({ deserved: null });
+      expect(gpuOnlyPool.cpu).toBeNull();
+      expect(gpuOnlyPool.memory).toBeNull();
+    });
+  });
 
   describe("Over-Quota Priority Feature Toggle", () => {
     it("calls updateOverQuotaWeightToDeserved when feature is disabled", async () => {

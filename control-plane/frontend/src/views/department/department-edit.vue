@@ -126,8 +126,17 @@ const loadNewDepartment = async (clusterIdParam: string): Promise<void> => {
   const emptyDepartment = orgUnitUtil.getEmptyDepartmentModel({
     clusterId: clusterIdParam,
     nodePoolsNamesAndIds: getNodePoolsNamesAndIds(),
-    isCpuEnabled: isCpuEnabled.value,
+    isCpuEnabled: ENABLE_ORG_UNIT_FORMS_V3 || isCpuEnabled.value,
   });
+  if (ENABLE_ORG_UNIT_FORMS_V3) {
+    // In V3 CPU quota is enabled per node pool, not by the tenant setting.
+    const cpuQuotaPoolIds = new Set(
+      nodePoolsMinimal.value.filter((np) => np.schedulingCapabilities?.cpuQuota).map((np) => np.id),
+    );
+    emptyDepartment.resources = emptyDepartment.resources?.map((resource) =>
+      cpuQuotaPoolIds.has(resource.nodePool?.id ?? "") ? resource : { ...resource, cpu: null, memory: null },
+    );
+  }
   department.value = emptyDepartment;
 };
 
@@ -294,7 +303,8 @@ const prepareDepartmentForSave = (
     prepared.resources = orgUnitUtil.alignCpuAndMemoryLimitsByGpu(prepared.resources as Resources[]);
     // Ensure limits are not less than deserved to prevent API validation errors
     prepared.resources = orgUnitUtil.ensureLimitsNotBelowDeserved(prepared.resources as Resources[]);
-    if (!settingStore.isOverQuotaPriorityEnabled) {
+    // In V3 each node pool decides whether weights are adjustable, and the GPU step saves them per pool.
+    if (!ENABLE_ORG_UNIT_FORMS_V3 && !settingStore.isOverQuotaPriorityEnabled) {
       // Reset over-quota weights to deserved if priority feature is disabled
       prepared.resources = orgUnitUtil.updateOverQuotaWeightToDeserved(prepared.resources as Resources[]);
     }
