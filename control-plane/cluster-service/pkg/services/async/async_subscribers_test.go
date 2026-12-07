@@ -7,6 +7,7 @@ package async
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"strconv"
 	"testing"
@@ -182,6 +183,28 @@ var _ = Describe("Subscribers", func() {
 				err := tenantsSubscriber.TenantDeleteSubscribeHandler(ctx, msg)
 				Expect(err).ShouldNot(BeNil())
 				Expect(err.Error()).Should(ContainSubstring("failed to convert tenant id to int"))
+			})
+
+			It("should still delete nodes when deleting clusters fails", func() {
+				clustersErr := errors.New("failed to delete clusters")
+				pubSubMock.clusterDao.On("HardDeleteAllTenantClusters", mock.Anything, int32(tenantId)).Return(clustersErr).Once()
+				pubSubMock.nodeDao.On("HardDeleteAllTenantNodes", mock.Anything, int32(tenantId)).Return(nil).Once()
+
+				msg := events.NewTenantDelete(strconv.Itoa(tenantId))
+				err := tenantsSubscriber.TenantDeleteSubscribeHandler(ctx, msg)
+				Expect(err).Should(MatchError(clustersErr))
+			})
+
+			It("should return both errors when deleting clusters and nodes fails", func() {
+				clustersErr := errors.New("failed to delete clusters")
+				nodesErr := errors.New("failed to delete nodes")
+				pubSubMock.clusterDao.On("HardDeleteAllTenantClusters", mock.Anything, int32(tenantId)).Return(clustersErr).Once()
+				pubSubMock.nodeDao.On("HardDeleteAllTenantNodes", mock.Anything, int32(tenantId)).Return(nodesErr).Once()
+
+				msg := events.NewTenantDelete(strconv.Itoa(tenantId))
+				err := tenantsSubscriber.TenantDeleteSubscribeHandler(ctx, msg)
+				Expect(err).Should(MatchError(clustersErr))
+				Expect(err).Should(MatchError(nodesErr))
 			})
 		})
 
