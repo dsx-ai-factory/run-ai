@@ -92,6 +92,19 @@ var _ = Describe("InferenceToKnativeComposer", func() {
 			},
 		}),
 
+		Entry("autoscaling with latency metric and minReplicas omitted (defaults to 1)", composerCase{
+			specFile:     "autoscaling_latency_default_min",
+			expectedFile: "autoscaling_latency_default_min",
+			assert: func(target *KnativeServiceTarget) {
+				ann := target.Service.Spec.Template.ObjectMeta.Annotations
+				Expect(ann["autoscaling.knative.dev/class"]).To(Equal("hpa.autoscaling.knative.dev"))
+				Expect(ann["autoscaling.knative.dev/min-scale"]).To(Equal("1"))
+				Expect(ann["autoscaling.knative.dev/max-scale"]).To(Equal("3"))
+				Expect(ann["autoscaling.knative.dev/metric"]).To(Equal("knative_revision_request_latency"))
+				Expect(ann["autoscaling.knative.dev/target"]).To(Equal("100"))
+			},
+		}),
+
 		Entry("private serving URL", composerCase{
 			specFile:     "private_url",
 			expectedFile: "private_url",
