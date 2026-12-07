@@ -473,6 +473,12 @@ func newDCGMExporterService() *corev1.Service {
 	}
 }
 
+func newDRADCGMExporterService() *corev1.Service {
+	svc := newDCGMExporterService()
+	svc.Labels = map[string]string{"app": consts.NvidiaDCGMExporterDRALabelValue}
+	return svc
+}
+
 func newGpuFractioningConfigWithReadyCondition(status, message string) *unstructured.Unstructured {
 	obj := &unstructured.Unstructured{}
 	obj.SetGroupVersionKind(gpuFractioningConfigGVK)
@@ -548,5 +554,20 @@ var _ = Describe("getGpuStackStatus", func() {
 		status := getGpuStackStatus(ctx, kbClient)
 		Expect(*status.Available).To(BeFalse())
 		Expect(status.Reason).To(ContainSubstring("dcgm-exporter service not found"))
+	})
+
+	It("keeps the stack available but marks gpu-fractioning unavailable in GPUCluster (DRA) mode", func() {
+		kbClient = fake.NewClientBuilder().WithScheme(scheme).WithObjects(
+			newDRADCGMExporterService(),
+			newGpuFractioningConfigWithReadyCondition("True", "all components are healthy"),
+		).Build()
+
+		status := getGpuStackStatus(ctx, kbClient)
+		Expect(*status.Available).To(BeTrue())
+		Expect(status.Reason).To(BeEmpty())
+
+		fractioning := status.Components["gpu-fractioning"]
+		Expect(*fractioning.Available).To(BeFalse())
+		Expect(fractioning.Reason).To(ContainSubstring("DRA"))
 	})
 })

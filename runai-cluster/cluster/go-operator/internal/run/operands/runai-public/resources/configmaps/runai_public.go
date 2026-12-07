@@ -342,10 +342,23 @@ func getGpuStackStatus(ctx context.Context, kbClient client.Client) runv1.Public
 	nvidiaStatus := getNvidiaStatus(ctx, kbClient)
 	gpuFractioningStatus := controller_utils.CheckGpuFractioningReadiness(ctx, kbClient)
 
-	available := *nvidiaStatus.Available && *gpuFractioningStatus.Available
+	// KAI Scheduler rejects fractional GPU pods in GPUCluster (DRA) mode, so
+	// gpu-fractioning is reported unavailable there but must not block the stack.
+	fractioningRequired := true
+	if draMode, err := controller_utils.IsGPUClusterDRAMode(ctx, kbClient); err != nil {
+		log.FromContext(ctx).Error(err, "unable to determine whether GPUCluster (DRA) mode is enabled")
+	} else if draMode {
+		fractioningRequired = false
+		gpuFractioningStatus = runv1.PublicStatus{
+			Available: runv1.AvailableStatus(false),
+			Reason:    "GPU fractions are not supported in GPUCluster (DRA) mode",
+		}
+	}
+
+	available := *nvidiaStatus.Available && (!fractioningRequired || *gpuFractioningStatus.Available)
 
 	var reason string
-	if !*gpuFractioningStatus.Available {
+	if fractioningRequired && !*gpuFractioningStatus.Available {
 		reason = gpuFractioningStatus.Reason
 	} else if !*nvidiaStatus.Available {
 		reason = nvidiaStatus.Reason
