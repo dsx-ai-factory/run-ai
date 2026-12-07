@@ -33,6 +33,11 @@ type testNodepoolData struct {
 }
 
 var _ = Describe("GetNodepoolsWithFields tests", Ordered, func() {
+	clusterDao := dao.NewClusterDao()
+	nodepoolDao := dao.NewNodepoolDao()
+	nodeDao := dao.NewNodeDao()
+	networkTopologyDao := dao.NewNetworkTopologyDao()
+
 	tenantSettingsClient := &bc_mocks.TenantSettingsClient{}
 	orgClient := &org_unit_service_client_mock.IOrgUnitClient{}
 
@@ -43,7 +48,7 @@ var _ = Describe("GetNodepoolsWithFields tests", Ordered, func() {
 	orgClient.On("NodePoolDeleted", mock.Anything, mock.Anything, mock.Anything, mock.Anything).Return(nil)
 	orgClient.On("DefaultNodePoolCreated", mock.Anything, mock.Anything, mock.Anything).Return(nil)
 
-	nodepoolService := services.NewNodePoolsApiService(tenantSettingsClient, orgClient, nil)
+	nodepoolService := services.NewNodePoolsApiService(tenantSettingsClient, orgClient, nil, clusterDao, nodepoolDao, nodeDao, networkTopologyDao)
 
 	var metadataTestClusterId string
 	var metadataTestCluster2Id string
@@ -73,7 +78,7 @@ var _ = Describe("GetNodepoolsWithFields tests", Ordered, func() {
 
 	BeforeAll(func() {
 		// Create first test cluster
-		cluster1, apiErr := dao.CreateCluster(ctx, &models.Cluster{
+		cluster1, apiErr := clusterDao.CreateCluster(ctx, &models.Cluster{
 			Name:     "metadata-test-cluster-1",
 			TenantId: tenantId,
 			Domain:   "xyz",
@@ -92,7 +97,7 @@ var _ = Describe("GetNodepoolsWithFields tests", Ordered, func() {
 		Expect(notifResp1.Code).To(Equal(http.StatusNoContent))
 
 		// Create second test cluster
-		cluster2, apiErr := dao.CreateCluster(ctx, &models.Cluster{
+		cluster2, apiErr := clusterDao.CreateCluster(ctx, &models.Cluster{
 			Name:     "metadata-test-cluster-2",
 			TenantId: tenantId,
 			Domain:   "xyz",
@@ -145,8 +150,8 @@ var _ = Describe("GetNodepoolsWithFields tests", Ordered, func() {
 		Expect(err).To(BeNil(), "Expected cluster deletion notification to succeed")
 		Expect(res.Code).To(Equal(http.StatusNoContent), "Expected cluster deletion notification to succeed")
 
-		dao.DeleteCluster(ctx, metadataTestClusterId, tenantId)
-		dao.DeleteCluster(ctx, metadataTestCluster2Id, tenantId)
+		clusterDao.DeleteCluster(ctx, metadataTestClusterId, tenantId)
+		clusterDao.DeleteCluster(ctx, metadataTestCluster2Id, tenantId)
 	})
 
 	Context("Basic functionality", func() {

@@ -44,6 +44,11 @@ func TestDao(t *testing.T) {
 }
 
 var _ = Describe("Nodepool sync tests", Ordered, func() {
+	clusterDao := dao.NewClusterDao()
+	nodepoolDao := dao.NewNodepoolDao()
+	nodeDao := dao.NewNodeDao()
+	networkTopologyDao := dao.NewNetworkTopologyDao()
+
 	clusterCountPerTenant := 3
 	tenantsCount := 3
 
@@ -63,8 +68,8 @@ var _ = Describe("Nodepool sync tests", Ordered, func() {
 	orgClient.On("NodePoolCreated", mock.Anything, mock.Anything, mock.Anything, mock.Anything).Return(nil)
 	orgClient.On("NodePoolDeleted", mock.Anything, mock.Anything, mock.Anything).Return(nil)
 	orgClient.On("DefaultNodePoolCreated", mock.Anything, mock.Anything, mock.Anything).Return(nil)
-	nodepoolService := services.NewNodePoolsApiService(tenantSettingsClient, orgClient, nil)
-	nodepoolSyncService := NewNodePoolsSync(nodepoolService)
+	nodepoolService := services.NewNodePoolsApiService(tenantSettingsClient, orgClient, nil, clusterDao, nodepoolDao, nodeDao, networkTopologyDao)
+	nodepoolSyncService := NewNodePoolsSync(nodepoolService, clusterDao)
 
 	tenantIds := []string{}
 	createdClusters := []*models.Cluster{}
@@ -77,7 +82,7 @@ var _ = Describe("Nodepool sync tests", Ordered, func() {
 		for i := 0; i < tenantsCount; i++ {
 			tenantIds = append(tenantIds, fmt.Sprintf("%d", i))
 			for j := 0; j < clusterCountPerTenant; j++ {
-				created, err := dao.CreateCluster(ctx, &models.Cluster{
+				created, err := clusterDao.CreateCluster(ctx, &models.Cluster{
 					ID:           uuid.New(),
 					Name:         fmt.Sprintf("Cluster-%d", j),
 					TenantId:     int32(i),
@@ -87,7 +92,7 @@ var _ = Describe("Nodepool sync tests", Ordered, func() {
 				Expect(err).To(BeNil())
 				createdClusters = append(createdClusters, created)
 
-				createdNp, createErr := dao.CreateNodepool(ctx, models.Nodepool{
+				createdNp, createErr := nodepoolDao.CreateNodepool(ctx, models.Nodepool{
 					Name:        "default",
 					TenantId:    int32(i),
 					ClusterId:   created.ID,
@@ -97,7 +102,7 @@ var _ = Describe("Nodepool sync tests", Ordered, func() {
 				Expect(createErr).To(BeNil())
 				createdDefaultNodepools = append(createdDefaultNodepools, &createdNp)
 
-				createdNotDefaultNp, createErr := dao.CreateNodepool(ctx, models.Nodepool{
+				createdNotDefaultNp, createErr := nodepoolDao.CreateNodepool(ctx, models.Nodepool{
 					Name:        "not-default",
 					TenantId:    int32(i),
 					LabelKey:    ptr.To("a"),
@@ -129,7 +134,7 @@ var _ = Describe("Nodepool sync tests", Ordered, func() {
 	})
 
 	It("Sanity, all clusters are well configured", func() {
-		clusters, err := getClustersWithoutDefaultNodepool(ctx, runaidb.DB(), tenantIds)
+		clusters, err := clusterDao.GetClustersWithoutDefaultNodepool(ctx, tenantIds)
 		Expect(err).To(BeNil())
 		Expect(len(clusters)).To(Equal(0))
 
@@ -138,7 +143,7 @@ var _ = Describe("Nodepool sync tests", Ordered, func() {
 	})
 
 	It("1 cluster to be fixed, no default nodepool", func() {
-		newCluster, apiErr := dao.CreateCluster(ctx, &models.Cluster{
+		newCluster, apiErr := clusterDao.CreateCluster(ctx, &models.Cluster{
 			ID:           uuid.New(),
 			Name:         "test-cluster",
 			TenantId:     1,
@@ -147,7 +152,7 @@ var _ = Describe("Nodepool sync tests", Ordered, func() {
 		Expect(apiErr).To(BeNil())
 		createdClusters = append(createdClusters, newCluster)
 
-		clusters, err := getClustersWithoutDefaultNodepool(ctx, runaidb.DB(), tenantIds)
+		clusters, err := clusterDao.GetClustersWithoutDefaultNodepool(ctx, tenantIds)
 		Expect(err).To(BeNil())
 		Expect(len(clusters)).To(Equal(1))
 
@@ -165,18 +170,18 @@ var _ = Describe("Nodepool sync tests", Ordered, func() {
 		createdDefaultNodepools = append(createdDefaultNodepools, createdNp)
 		orgClient.AssertCalled(GinkgoT(), "DefaultNodePoolCreated", mock.Anything, newCluster.ID.String(), fmt.Sprintf("%d", createdNp.ID))
 
-		clusters, err = getClustersWithoutDefaultNodepool(ctx, runaidb.DB(), tenantIds)
+		clusters, err = clusterDao.GetClustersWithoutDefaultNodepool(ctx, tenantIds)
 		Expect(err).To(BeNil())
 		Expect(len(clusters)).To(Equal(0))
 	})
 
 	It("1 cluster to be fixed, default nodepool deleted", func() {
 		lastCreatedDefaultNodepool := createdDefaultNodepools[len(createdDefaultNodepools)-1]
-		err := dao.DeleteNodepool(ctx, lastCreatedDefaultNodepool.TenantId, "", fmt.Sprintf("%d", lastCreatedDefaultNodepool.ID))
+		err := nodepoolDao.DeleteNodepool(ctx, lastCreatedDefaultNodepool.TenantId, "", fmt.Sprintf("%d", lastCreatedDefaultNodepool.ID))
 		Expect(err).To(BeNil())
 		createdDefaultNodepools = createdDefaultNodepools[0 : len(createdDefaultNodepools)-1]
 
-		clusters, err := getClustersWithoutDefaultNodepool(ctx, runaidb.DB(), tenantIds)
+		clusters, err := clusterDao.GetClustersWithoutDefaultNodepool(ctx, tenantIds)
 		Expect(err).To(BeNil())
 		Expect(len(clusters)).To(Equal(1))
 
@@ -194,7 +199,7 @@ var _ = Describe("Nodepool sync tests", Ordered, func() {
 		createdDefaultNodepools = append(createdDefaultNodepools, createdNp)
 		orgClient.AssertCalled(GinkgoT(), "DefaultNodePoolCreated", mock.Anything, lastCreatedDefaultNodepool.ClusterId.String(), fmt.Sprintf("%d", createdNp.ID))
 
-		clusters, err = getClustersWithoutDefaultNodepool(ctx, runaidb.DB(), tenantIds)
+		clusters, err = clusterDao.GetClustersWithoutDefaultNodepool(ctx, tenantIds)
 		Expect(err).To(BeNil())
 		Expect(len(clusters)).To(Equal(0))
 	})
@@ -205,12 +210,12 @@ var _ = Describe("Nodepool sync tests", Ordered, func() {
 				_, delErr := runaidb.DB().Unscoped().Delete(np, np.ID)
 				Expect(delErr).To(BeNil())
 			} else {
-				err := dao.DeleteNodepool(ctx, np.TenantId, "", fmt.Sprintf("%d", np.ID))
+				err := nodepoolDao.DeleteNodepool(ctx, np.TenantId, "", fmt.Sprintf("%d", np.ID))
 				Expect(err).To(BeNil())
 			}
 		}
 
-		clusters, err := getClustersWithoutDefaultNodepool(ctx, runaidb.DB(), tenantIds)
+		clusters, err := clusterDao.GetClustersWithoutDefaultNodepool(ctx, tenantIds)
 		Expect(err).To(BeNil())
 		Expect(len(clusters)).To(Equal(len(createdClusters))) // for each tenant there is a not connected cluster
 		createdDefaultNodepools = []*models.Nodepool{}
@@ -224,7 +229,7 @@ var _ = Describe("Nodepool sync tests", Ordered, func() {
 			}
 		}
 
-		clusters, err = getClustersWithoutDefaultNodepool(ctx, runaidb.DB(), tenantIds)
+		clusters, err = clusterDao.GetClustersWithoutDefaultNodepool(ctx, tenantIds)
 		Expect(err).To(BeNil())
 		Expect(len(clusters)).To(Equal(0))
 	})

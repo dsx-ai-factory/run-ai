@@ -20,6 +20,8 @@ Workflow:
     arguments: {}
     entrypoint: main
     podMetadata:
+      annotations:
+        run.ai/submitted-by: tester
       labels:
         run.ai/workflow: security
     schedulerName: runai-scheduler
@@ -61,7 +63,10 @@ Workflow:
           seccompProfile:
             type: RuntimeDefault
       inputs: {}
-      metadata: {}
+      metadata:
+        labels:
+          run.ai/workflow-group: train
+          run.ai/workflow-task: train
       name: task-0-train
       outputs: {}
       podSpecPatch: '{"hostIPC":true,"hostNetwork":true,"dnsPolicy":"ClusterFirstWithHostNet","terminationGracePeriodSeconds":30}'
@@ -84,7 +89,10 @@ Workflow:
         securityContext:
           privileged: true
       inputs: {}
-      metadata: {}
+      metadata:
+        labels:
+          run.ai/workflow-group: sim
+          run.ai/workflow-task: sim
       name: task-1-sim
       outputs: {}
   status:

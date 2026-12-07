@@ -18,6 +18,7 @@ import (
 
 	authorization_utils "github.com/dsx-ai-factory/run-ai/control-plane/authorization/pkg/client/helpers"
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/config"
+	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/database/dao"
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/services"
 	cd "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/services/cluster-delete"
 	clusterinstall "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/services/cluster-installation/mocks"
@@ -38,6 +39,13 @@ import (
 )
 
 var _ = Describe("ApiClustersService", Ordered, func() {
+	clusterDao := dao.NewClusterDao()
+	clusterConfigDao := dao.NewClusterConfigDao()
+	nodeDao := dao.NewNodeDao()
+	nodepoolDao := dao.NewNodepoolDao()
+	networkTopologyDao := dao.NewNetworkTopologyDao()
+	nodeNumaDao := dao.NewNodeNumaDao()
+
 	type Mocks struct {
 		clusterStateCalculator      *csc_mocks.ClusterStateCalculator
 		tenantSettingsClient        *bc_mocks.TenantSettingsClient
@@ -108,13 +116,13 @@ var _ = Describe("ApiClustersService", Ordered, func() {
 		mgmtCtx = addAuditToCtx(mgmtCtx)
 
 		// Setup service
-		clusterDeleter := cd.NewClusterDeleter(authorization_client.NewAuthorizationClient(), mocks.orgUnitClient, nil)
+		clusterDeleter := cd.NewClusterDeleter(authorization_client.NewAuthorizationClient(), mocks.orgUnitClient, nil, clusterDao, clusterConfigDao, nodeDao, nodepoolDao)
 		clusterInstall := clusterinstall.NewClusterInstallService(GinkgoT())
-		nodepoolService := services.NewNodePoolsApiService(mocks.tenantSettingsClient, mocks.orgUnitClient, nil)
+		nodepoolService := services.NewNodePoolsApiService(mocks.tenantSettingsClient, mocks.orgUnitClient, nil, clusterDao, nodepoolDao, nodeDao, networkTopologyDao)
 
 		clustersApiService = services.NewClustersApiService(mocks.clusterStateCalculator, mocks.idmClient, clusterDeleter, clusterInstall, nil, nodepoolService, mocks.orgUnitClient,
-			mocks.clusterAccessControlCreator)
-		nodeService = services.NewNodeService(mocks.tenantSettingsClient, nil)
+			mocks.clusterAccessControlCreator, clusterDao)
+		nodeService = services.NewNodeService(mocks.tenantSettingsClient, nil, clusterDao, nodeDao, nodeNumaDao)
 
 		clusters = []api.DisplayedCluster{
 			createCluster(ctx, clustersApiService, cluster1Name, "cluster-1", ""),

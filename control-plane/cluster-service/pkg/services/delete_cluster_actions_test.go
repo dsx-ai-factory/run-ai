@@ -40,13 +40,18 @@ type DeleteClusterMocks struct {
 }
 
 func initService() (cluster_delete.ClusterDeleter, *DeleteClusterMocks) {
+	clusterDao := dao.NewClusterDao()
+	clusterConfigDao := dao.NewClusterConfigDao()
+	nodeDao := dao.NewNodeDao()
+	nodepoolDao := dao.NewNodepoolDao()
+
 	mocks := &DeleteClusterMocks{
 		authorizationClient: authorizationclient.NewAuthorizationClient(),
 		orgUnitClient:       &orgunitclient.IOrgUnitClient{},
 		pubsub:              &pubsubmocks.PubSuber{},
 	}
 	pubsub.SetMock(mocks.pubsub)
-	return cluster_delete.NewClusterDeleter(mocks.authorizationClient, mocks.orgUnitClient, nil), mocks
+	return cluster_delete.NewClusterDeleter(mocks.authorizationClient, mocks.orgUnitClient, nil, clusterDao, clusterConfigDao, nodeDao, nodepoolDao), mocks
 }
 
 func prepareClusterDeleteMocks() (cluster_delete.ClusterDeleter, *DeleteClusterMocks) {
@@ -58,6 +63,10 @@ func prepareClusterDeleteMocks() (cluster_delete.ClusterDeleter, *DeleteClusterM
 }
 
 var _ = Describe("DeleteCluster", func() {
+	clusterDao := dao.NewClusterDao()
+	nodeDao := dao.NewNodeDao()
+	nodeNumaDao := dao.NewNodeNumaDao()
+
 	var (
 		ctx            context.Context
 		clusterDeleter cluster_delete.ClusterDeleter
@@ -95,22 +104,22 @@ var _ = Describe("DeleteCluster", func() {
 					Version:  "",
 					TenantId: tenantId,
 				}
-				cluster1, _ := dao.CreateCluster(ctx, cluster1Model)
-				cluster2, _ := dao.CreateCluster(ctx, cluster2Model)
+				cluster1, _ := clusterDao.CreateCluster(ctx, cluster1Model)
+				cluster2, _ := clusterDao.CreateCluster(ctx, cluster2Model)
 
 				err := clusterDeleter.NonAsyncDelete(ctx, cluster1)
 				Expect(err).Should(BeNil())
-				cluster1FromDB, err := dao.GetClusterByIdAndTenantId(ctx, cluster1.ID.String(), tenantId, extapi.VerbosityFull)
+				cluster1FromDB, err := clusterDao.GetClusterByIdAndTenantId(ctx, cluster1.ID.String(), tenantId, extapi.VerbosityFull)
 				Expect(err.Code).Should(Equal(int32(404)))
 				Expect(cluster1FromDB).Should(BeNil())
-				cluster2FromDB, err := dao.GetClusterByIdAndTenantId(ctx, cluster2.ID.String(), tenantId, extapi.VerbosityMetadata)
+				cluster2FromDB, err := clusterDao.GetClusterByIdAndTenantId(ctx, cluster2.ID.String(), tenantId, extapi.VerbosityMetadata)
 
 				Expect(err).Should(BeNil())
 				Expect(cluster2FromDB).ShouldNot(BeNil())
 				mocks.orgUnitClient.AssertCalled(GinkgoT(), "ClusterDeleted", ctx, cluster1.ID.String())
 				mocks.orgUnitClient.AssertNotCalled(GinkgoT(), "ClusterDeleted", ctx, cluster2.ID.String())
-				dao.DeleteCluster(ctx, cluster1.ID.String(), tenantId)
-				dao.DeleteCluster(ctx, cluster2.ID.String(), tenantId)
+				clusterDao.DeleteCluster(ctx, cluster1.ID.String(), tenantId)
+				clusterDao.DeleteCluster(ctx, cluster2.ID.String(), tenantId)
 			})
 
 			Context("cluster with nodes", func() {
@@ -130,7 +139,7 @@ var _ = Describe("DeleteCluster", func() {
 						TenantId: tenantId,
 					}
 					var err error
-					cluster, err = dao.CreateCluster(ctx, clusterModel)
+					cluster, err = clusterDao.CreateCluster(ctx, clusterModel)
 					Expect(err).Should(BeNil())
 					Expect(cluster).ShouldNot(BeNil())
 
@@ -148,13 +157,13 @@ var _ = Describe("DeleteCluster", func() {
 						Status:      "Ready",
 						GpuCount:    1,
 					}
-					_, err = dao.UpsertNode(ctx, node1)
+					_, err = nodeDao.UpsertNode(ctx, node1)
 					Expect(err).Should(BeNil())
 					node1Id = node1.ID
-					_, err = dao.UpsertNode(ctx, node2)
+					_, err = nodeDao.UpsertNode(ctx, node2)
 					Expect(err).Should(BeNil())
 
-					_, _, syncErr := dao.SyncNumaNodes(
+					_, _, syncErr := nodeNumaDao.SyncNumaNodes(
 						ctx,
 						[]dao.NodeNumaSnapshot{{
 							NodeName:  node1.Name,
@@ -169,12 +178,12 @@ var _ = Describe("DeleteCluster", func() {
 					Expect(syncErr).Should(BeNil())
 
 					// Verify nodes exist before tests
-					nodesBefore, getErr := dao.GetNodes(ctx, tenantId, &permittedScopes, nil, "", "", 0, 100, "")
+					nodesBefore, getErr := nodeDao.GetNodes(ctx, tenantId, &permittedScopes, nil, "", "", 0, 100, "")
 					Expect(getErr).Should(BeNil())
 					clusterNodesBefore := fileterClusterNodes(*nodesBefore, cluster.ID.String())
 					Expect(len(clusterNodesBefore)).Should(Equal(2))
 
-					numaNodesBefore, getNumaErr := dao.GetNumaNodes(ctx, tenantId, node1Id)
+					numaNodesBefore, getNumaErr := nodeNumaDao.GetNumaNodes(ctx, tenantId, node1Id)
 					Expect(getNumaErr).Should(BeNil())
 					Expect(numaNodesBefore).Should(HaveLen(1))
 				})
@@ -185,17 +194,17 @@ var _ = Describe("DeleteCluster", func() {
 					Expect(err).Should(BeNil())
 
 					// Verify cluster is deleted
-					clusterFromDB, apiErr := dao.GetClusterByIdAndTenantId(ctx, cluster.ID.String(), tenantId, extapi.VerbosityFull)
+					clusterFromDB, apiErr := clusterDao.GetClusterByIdAndTenantId(ctx, cluster.ID.String(), tenantId, extapi.VerbosityFull)
 					Expect(apiErr.Code).Should(Equal(int32(404)))
 					Expect(clusterFromDB).Should(BeNil())
 
 					// Verify nodes are deleted
-					nodesAfter, getErr := dao.GetNodes(ctx, tenantId, &permittedScopes, nil, "", "", 0, 100, "")
+					nodesAfter, getErr := nodeDao.GetNodes(ctx, tenantId, &permittedScopes, nil, "", "", 0, 100, "")
 					Expect(getErr).Should(BeNil())
 					clusterNodesAfter := fileterClusterNodes(*nodesAfter, cluster.ID.String())
 					Expect(len(clusterNodesAfter)).Should(Equal(0))
 
-					numaNodesAfter, getNumaErr := dao.GetNumaNodes(ctx, tenantId, node1Id)
+					numaNodesAfter, getNumaErr := nodeNumaDao.GetNumaNodes(ctx, tenantId, node1Id)
 					Expect(getNumaErr).Should(BeNil())
 					Expect(numaNodesAfter).Should(BeEmpty())
 				})
@@ -208,7 +217,7 @@ var _ = Describe("DeleteCluster", func() {
 						Version:  "2.22",
 						TenantId: tenantId,
 					}
-					anotherCluster, err := dao.CreateCluster(ctx, anotherClusterModel)
+					anotherCluster, err := clusterDao.CreateCluster(ctx, anotherClusterModel)
 					Expect(err).Should(BeNil())
 					Expect(anotherCluster).ShouldNot(BeNil())
 
@@ -227,22 +236,22 @@ var _ = Describe("DeleteCluster", func() {
 						Status:      "Ready",
 						GpuCount:    4,
 					}
-					_, err = dao.UpsertNode(ctx, anotherClusterNode1)
+					_, err = nodeDao.UpsertNode(ctx, anotherClusterNode1)
 					Expect(err).Should(BeNil())
-					_, err = dao.UpsertNode(ctx, anotherClusterNode2)
+					_, err = nodeDao.UpsertNode(ctx, anotherClusterNode2)
 					Expect(err).Should(BeNil())
 
 					// Delete ONLY the first cluster (not using NonAsyncDelete) - this leaves nodes orphaned
-					apiErr := dao.DeleteCluster(ctx, cluster.ID.String(), tenantId)
+					apiErr := clusterDao.DeleteCluster(ctx, cluster.ID.String(), tenantId)
 					Expect(apiErr).Should(BeNil())
 
 					// Verify cluster is deleted (soft delete)
-					clusterFromDB, apiErr := dao.GetClusterByIdAndTenantId(ctx, cluster.ID.String(), tenantId, extapi.VerbosityFull)
+					clusterFromDB, apiErr := clusterDao.GetClusterByIdAndTenantId(ctx, cluster.ID.String(), tenantId, extapi.VerbosityFull)
 					Expect(apiErr.Code).Should(Equal(int32(404)))
 					Expect(clusterFromDB).Should(BeNil())
 
 					// Verify nodes are still orphaned (not deleted yet)
-					nodes, err := dao.GetNodes(ctx, tenantId, &permittedScopes, nil, "", "", 0, 100, "")
+					nodes, err := nodeDao.GetNodes(ctx, tenantId, &permittedScopes, nil, "", "", 0, 100, "")
 					Expect(err).Should(BeNil())
 					clusterNodesOrphaned := fileterClusterNodes(*nodes, cluster.ID.String())
 					Expect(len(clusterNodesOrphaned)).Should(Equal(2))
@@ -264,7 +273,7 @@ var _ = Describe("DeleteCluster", func() {
 					Expect(execErr).Should(BeNil())
 
 					// Verify orphaned nodes from deleted cluster are now deleted
-					nodesAfterMigration, getErr := dao.GetNodes(ctx, tenantId, &permittedScopes, nil, "", "", 0, 100, "")
+					nodesAfterMigration, getErr := nodeDao.GetNodes(ctx, tenantId, &permittedScopes, nil, "", "", 0, 100, "")
 					Expect(getErr).Should(BeNil())
 					clusterNodesAfterMigration := fileterClusterNodes(*nodesAfterMigration, cluster.ID.String())
 					Expect(len(clusterNodesAfterMigration)).Should(Equal(0))
@@ -274,7 +283,7 @@ var _ = Describe("DeleteCluster", func() {
 					Expect(len(anotherClusterNodesAfterMigration)).Should(Equal(2))
 
 					// Cleanup: delete the active cluster
-					dao.DeleteCluster(ctx, anotherCluster.ID.String(), tenantId)
+					clusterDao.DeleteCluster(ctx, anotherCluster.ID.String(), tenantId)
 				})
 			})
 		})
@@ -289,17 +298,17 @@ var _ = Describe("DeleteCluster", func() {
 					TenantId: tenantId,
 				}
 
-				cluster1, _ := dao.CreateCluster(ctx, cluster1Model)
-				cluster1FromDB, err := dao.GetClusterByIdAndTenantId(ctx, cluster1.ID.String(), tenantId, extapi.VerbosityFull)
+				cluster1, _ := clusterDao.CreateCluster(ctx, cluster1Model)
+				cluster1FromDB, err := clusterDao.GetClusterByIdAndTenantId(ctx, cluster1.ID.String(), tenantId, extapi.VerbosityFull)
 				Expect(cluster1FromDB.DeleteRequestedAt).Should(BeNil())
 
 				err = clusterDeleter.AttemptToGracefullyDeleteCluster(ctx, cluster1)
 				Expect(err).Should(BeNil())
-				cluster1FromDB, err = dao.GetClusterByIdAndTenantId(ctx, cluster1.ID.String(), tenantId, extapi.VerbosityFull)
+				cluster1FromDB, err = clusterDao.GetClusterByIdAndTenantId(ctx, cluster1.ID.String(), tenantId, extapi.VerbosityFull)
 				Expect(cluster1FromDB.DeleteRequestedAt).ShouldNot(BeNil())
 				mocks.pubsub.AssertCalled(GinkgoT(), "Publish", "ClusterPendingDelete", mock.Anything)
 				mocks.pubsub.AssertNotCalled(GinkgoT(), "Publish", "ClusterDelete", mock.Anything)
-				dao.DeleteCluster(ctx, cluster1.ID.String(), tenantId)
+				clusterDao.DeleteCluster(ctx, cluster1.ID.String(), tenantId)
 			})
 
 			It("async delete attempt old cluster", func() {
@@ -312,17 +321,17 @@ var _ = Describe("DeleteCluster", func() {
 					TenantId: tenantId,
 				}
 
-				cluster1, _ := dao.CreateCluster(ctx, cluster1Model)
-				cluster1FromDB, err := dao.GetClusterByIdAndTenantId(ctx, cluster1.ID.String(), tenantId, extapi.VerbosityFull)
+				cluster1, _ := clusterDao.CreateCluster(ctx, cluster1Model)
+				cluster1FromDB, err := clusterDao.GetClusterByIdAndTenantId(ctx, cluster1.ID.String(), tenantId, extapi.VerbosityFull)
 				Expect(cluster1FromDB.DeleteRequestedAt).Should(BeNil())
 
 				err = clusterDeleter.AttemptToGracefullyDeleteCluster(ctx, cluster1)
 				Expect(err).Should(BeNil())
-				cluster1FromDB, err = dao.GetClusterByIdAndTenantId(ctx, cluster1.ID.String(), tenantId, extapi.VerbosityFull)
+				cluster1FromDB, err = clusterDao.GetClusterByIdAndTenantId(ctx, cluster1.ID.String(), tenantId, extapi.VerbosityFull)
 				Expect(cluster1FromDB.DeleteRequestedAt).ShouldNot(BeNil())
 				mocks.pubsub.AssertCalled(GinkgoT(), "Publish", "ClusterPendingDelete", mock.Anything)
 				mocks.pubsub.AssertCalled(GinkgoT(), "Publish", "ClusterDelete", mock.Anything)
-				dao.DeleteCluster(ctx, cluster1.ID.String(), tenantId)
+				clusterDao.DeleteCluster(ctx, cluster1.ID.String(), tenantId)
 			})
 		})
 		Describe("ForceDeleteCluster", func() {
@@ -339,11 +348,11 @@ var _ = Describe("DeleteCluster", func() {
 					DeleteRequestedAt: &deleteTimestamp,
 				}
 
-				cluster1, _ := dao.CreateCluster(ctx, cluster1Model)
+				cluster1, _ := clusterDao.CreateCluster(ctx, cluster1Model)
 				err := clusterDeleter.ForceDeleteCluster(ctx, cluster1)
 				Expect(err).Should(BeNil())
 				mocks.pubsub.AssertCalled(GinkgoT(), "Publish", "ClusterDelete", mock.Anything)
-				dao.DeleteCluster(ctx, cluster1.ID.String(), tenantId)
+				clusterDao.DeleteCluster(ctx, cluster1.ID.String(), tenantId)
 			})
 
 			It("force delete attempt new cluster version with DeleteRequestedAt=nil", func() {
@@ -355,11 +364,11 @@ var _ = Describe("DeleteCluster", func() {
 					TenantId: tenantId,
 				}
 
-				cluster1, _ := dao.CreateCluster(ctx, cluster1Model)
+				cluster1, _ := clusterDao.CreateCluster(ctx, cluster1Model)
 				err := clusterDeleter.ForceDeleteCluster(ctx, cluster1)
 				Expect(err).Should(BeNil())
 				mocks.pubsub.AssertCalled(GinkgoT(), "Publish", "ClusterDelete", mock.Anything)
-				dao.DeleteCluster(ctx, cluster1.ID.String(), tenantId)
+				clusterDao.DeleteCluster(ctx, cluster1.ID.String(), tenantId)
 			})
 
 			It("force delete old cluster version", func() {
@@ -371,11 +380,11 @@ var _ = Describe("DeleteCluster", func() {
 					TenantId: tenantId,
 				}
 
-				cluster1, _ := dao.CreateCluster(ctx, cluster1Model)
+				cluster1, _ := clusterDao.CreateCluster(ctx, cluster1Model)
 				err := clusterDeleter.ForceDeleteCluster(ctx, cluster1)
 				Expect(err).Should(BeNil())
 				mocks.pubsub.AssertCalled(GinkgoT(), "Publish", "ClusterDelete", mock.Anything)
-				dao.DeleteCluster(ctx, cluster1.ID.String(), tenantId)
+				clusterDao.DeleteCluster(ctx, cluster1.ID.String(), tenantId)
 			})
 		})
 	})
@@ -395,13 +404,13 @@ var _ = Describe("DeleteCluster", func() {
 					Version:  "",
 					TenantId: tenantId,
 				}
-				cluster, _ := dao.CreateCluster(ctx, clusterModel)
+				cluster, _ := clusterDao.CreateCluster(ctx, clusterModel)
 
 				err := clusterDeleter.NonAsyncDelete(ctx, cluster)
 				Expect(err).Should(BeNil())
 
 				// Verify cluster is deleted from DB
-				clusterFromDB, err := dao.GetClusterByIdAndTenantId(ctx, cluster.ID.String(), tenantId, extapi.VerbosityFull)
+				clusterFromDB, err := clusterDao.GetClusterByIdAndTenantId(ctx, cluster.ID.String(), tenantId, extapi.VerbosityFull)
 				Expect(err.Code).Should(Equal(int32(404)))
 				Expect(clusterFromDB).Should(BeNil())
 
@@ -412,7 +421,7 @@ var _ = Describe("DeleteCluster", func() {
 				mocks.pubsub.AssertNotCalled(GinkgoT(), "Publish", mock.Anything, mock.Anything)
 
 				// Cleanup
-				dao.DeleteCluster(ctx, cluster.ID.String(), tenantId)
+				clusterDao.DeleteCluster(ctx, cluster.ID.String(), tenantId)
 			})
 		})
 		Describe("AttemptToGracefullyDeleteCluster", func() {
@@ -426,13 +435,13 @@ var _ = Describe("DeleteCluster", func() {
 					TenantId: tenantId,
 				}
 
-				cluster1, _ := dao.CreateCluster(ctx, cluster1Model)
-				cluster1FromDB, err := dao.GetClusterByIdAndTenantId(ctx, cluster1.ID.String(), tenantId, extapi.VerbosityFull)
+				cluster1, _ := clusterDao.CreateCluster(ctx, cluster1Model)
+				cluster1FromDB, err := clusterDao.GetClusterByIdAndTenantId(ctx, cluster1.ID.String(), tenantId, extapi.VerbosityFull)
 				Expect(cluster1FromDB.DeleteRequestedAt).Should(BeNil())
 
 				err = clusterDeleter.AttemptToGracefullyDeleteCluster(ctx, cluster1)
 				Expect(err).Should(BeNil())
-				clusterFromDB, err := dao.GetClusterByIdAndTenantId(ctx, cluster1.ID.String(), tenantId, extapi.VerbosityFull)
+				clusterFromDB, err := clusterDao.GetClusterByIdAndTenantId(ctx, cluster1.ID.String(), tenantId, extapi.VerbosityFull)
 				Expect(err.Code).Should(Equal(int32(404)))
 				Expect(clusterFromDB).Should(BeNil())
 
@@ -444,13 +453,13 @@ var _ = Describe("DeleteCluster", func() {
 				mocks.pubsub.AssertNotCalled(GinkgoT(), "Publish", "ClusterDelete", mock.Anything)
 
 				// Cleanup
-				dao.DeleteCluster(ctx, cluster1.ID.String(), tenantId)
+				clusterDao.DeleteCluster(ctx, cluster1.ID.String(), tenantId)
 			})
 		})
 		Describe("ForceDeleteCluster", func() {
 			var cluster1 *models.Cluster
 			AfterEach(func() {
-				clusterFromDB, err := dao.GetClusterByIdAndTenantId(ctx, cluster1.ID.String(), tenantId, extapi.VerbosityFull)
+				clusterFromDB, err := clusterDao.GetClusterByIdAndTenantId(ctx, cluster1.ID.String(), tenantId, extapi.VerbosityFull)
 				Expect(err.Code).Should(Equal(int32(404)))
 				Expect(clusterFromDB).Should(BeNil())
 
@@ -459,7 +468,7 @@ var _ = Describe("DeleteCluster", func() {
 
 				// Verify pubsub.Publish was not called
 				mocks.pubsub.AssertNotCalled(GinkgoT(), "Publish", mock.Anything, mock.Anything)
-				dao.DeleteCluster(ctx, cluster1.ID.String(), tenantId)
+				clusterDao.DeleteCluster(ctx, cluster1.ID.String(), tenantId)
 			})
 
 			It("force delete attempt new cluster version with DeleteRequestedAt", func() {
@@ -475,7 +484,7 @@ var _ = Describe("DeleteCluster", func() {
 					DeleteRequestedAt: &deleteTimestamp,
 				}
 
-				cluster1, _ = dao.CreateCluster(ctx, cluster1Model)
+				cluster1, _ = clusterDao.CreateCluster(ctx, cluster1Model)
 				err := clusterDeleter.ForceDeleteCluster(ctx, cluster1)
 				Expect(err).Should(BeNil())
 			})
@@ -489,7 +498,7 @@ var _ = Describe("DeleteCluster", func() {
 					TenantId: tenantId,
 				}
 
-				cluster1, _ = dao.CreateCluster(ctx, cluster1Model)
+				cluster1, _ = clusterDao.CreateCluster(ctx, cluster1Model)
 				err := clusterDeleter.ForceDeleteCluster(ctx, cluster1)
 				Expect(err).Should(BeNil())
 			})
@@ -503,7 +512,7 @@ var _ = Describe("DeleteCluster", func() {
 					TenantId: tenantId,
 				}
 
-				cluster1, _ = dao.CreateCluster(ctx, cluster1Model)
+				cluster1, _ = clusterDao.CreateCluster(ctx, cluster1Model)
 				err := clusterDeleter.ForceDeleteCluster(ctx, cluster1)
 				Expect(err).Should(BeNil())
 			})
@@ -528,15 +537,15 @@ var _ = Describe("DeleteCluster", func() {
 					Version:  "",
 					TenantId: tenantId,
 				}
-				cluster1, _ := dao.CreateCluster(ctx, cluster1Model)
-				cluster2, _ := dao.CreateCluster(ctx, cluster2Model)
+				cluster1, _ := clusterDao.CreateCluster(ctx, cluster1Model)
+				cluster2, _ := clusterDao.CreateCluster(ctx, cluster2Model)
 
 				err := clusterDeleter.NonAsyncDelete(ctx, cluster1)
 				Expect(err).Should(BeNil())
-				cluster1FromDB, err := dao.GetClusterByIdAndTenantId(ctx, cluster1.ID.String(), tenantId, extapi.VerbosityFull)
+				cluster1FromDB, err := clusterDao.GetClusterByIdAndTenantId(ctx, cluster1.ID.String(), tenantId, extapi.VerbosityFull)
 				Expect(err.Code).Should(Equal(int32(404)))
 				Expect(cluster1FromDB).Should(BeNil())
-				cluster2FromDB, err := dao.GetClusterByIdAndTenantId(ctx, cluster2.ID.String(), tenantId, extapi.VerbosityMetadata)
+				cluster2FromDB, err := clusterDao.GetClusterByIdAndTenantId(ctx, cluster2.ID.String(), tenantId, extapi.VerbosityMetadata)
 
 				Expect(err).Should(BeNil())
 				Expect(cluster2FromDB).ShouldNot(BeNil())
@@ -570,8 +579,8 @@ var _ = Describe("DeleteCluster", func() {
 					Version:  "2.22",
 					TenantId: tenantId,
 				}
-				cluster1, _ := dao.CreateCluster(ctx, cluster1Model)
-				cluster2, _ := dao.CreateCluster(ctx, cluster2Model)
+				cluster1, _ := clusterDao.CreateCluster(ctx, cluster1Model)
+				cluster2, _ := clusterDao.CreateCluster(ctx, cluster2Model)
 
 				// Create nodes for the clusters
 				node1 := &models.Node{
@@ -589,10 +598,10 @@ var _ = Describe("DeleteCluster", func() {
 					GpuCount:    1,
 				}
 
-				dao.UpsertNode(ctx, node1)
-				dao.UpsertNode(ctx, node2)
+				nodeDao.UpsertNode(ctx, node1)
+				nodeDao.UpsertNode(ctx, node2)
 
-				_, _, syncErr := dao.SyncNumaNodes(
+				_, _, syncErr := nodeNumaDao.SyncNumaNodes(
 					ctx,
 					[]dao.NodeNumaSnapshot{{
 						NodeName:  node1.Name,
@@ -605,7 +614,7 @@ var _ = Describe("DeleteCluster", func() {
 					"",
 				)
 				Expect(syncErr).Should(BeNil())
-				_, _, syncErr = dao.SyncNumaNodes(
+				_, _, syncErr = nodeNumaDao.SyncNumaNodes(
 					ctx,
 					[]dao.NodeNumaSnapshot{{
 						NodeName:  node2.Name,
@@ -627,7 +636,7 @@ var _ = Describe("DeleteCluster", func() {
 				permittedScopes := authorizationapi.PermittedScopes{
 					Tenants: []string{strconv.Itoa(tenantId)},
 				}
-				nodes, _ := dao.GetNodes(ctx, tenantId, &permittedScopes, nil, "", "", 0, 100, "")
+				nodes, _ := nodeDao.GetNodes(ctx, tenantId, &permittedScopes, nil, "", "", 0, 100, "")
 				Expect(len(*nodes)).Should(BeNumerically(">=", 2))
 
 				// Test successful deletion
@@ -639,13 +648,13 @@ var _ = Describe("DeleteCluster", func() {
 				Expect(clusters).Should(BeEmpty(), "Expected no clusters for tenant after deletion")
 
 				// Verify all nodes are deleted
-				nodes, _ = dao.GetNodes(ctx, tenantId, &permittedScopes, nil, "", "", 0, 100, "")
+				nodes, _ = nodeDao.GetNodes(ctx, tenantId, &permittedScopes, nil, "", "", 0, 100, "")
 				Expect(len(*nodes)).Should(Equal(0))
 
-				node1Numa, getNumaErr := dao.GetNumaNodes(ctx, tenantId, node1.ID)
+				node1Numa, getNumaErr := nodeNumaDao.GetNumaNodes(ctx, tenantId, node1.ID)
 				Expect(getNumaErr).Should(BeNil())
 				Expect(node1Numa).Should(BeEmpty())
-				node2Numa, getNumaErr := dao.GetNumaNodes(ctx, tenantId, node2.ID)
+				node2Numa, getNumaErr := nodeNumaDao.GetNumaNodes(ctx, tenantId, node2.ID)
 				Expect(getNumaErr).Should(BeNil())
 				Expect(node2Numa).Should(BeEmpty())
 			})
@@ -677,8 +686,8 @@ var _ = Describe("DeleteCluster", func() {
 					Version:  "2.22",
 					TenantId: tenantId,
 				}
-				_, _ = dao.CreateCluster(ctx, cluster1Model)
-				cluster2, _ := dao.CreateCluster(ctx, cluster2Model)
+				_, _ = clusterDao.CreateCluster(ctx, cluster1Model)
+				cluster2, _ := clusterDao.CreateCluster(ctx, cluster2Model)
 
 				// Soft delete the second cluster
 				err := clusterDeleter.NonAsyncDelete(ctx, cluster2)
@@ -728,7 +737,7 @@ var _ = Describe("DeleteCluster", func() {
 				Version:  "2.22",
 				TenantId: testTenantId,
 			}
-			cluster, _ := dao.CreateCluster(testCtx, clusterModel)
+			cluster, _ := clusterDao.CreateCluster(testCtx, clusterModel)
 
 			err := testClusterDeleter.ForceDeleteCluster(testCtx, cluster)
 			Expect(err).Should(BeNil())
@@ -737,7 +746,7 @@ var _ = Describe("DeleteCluster", func() {
 			testMocks.pubsub.AssertCalled(GinkgoT(), "Publish", mock.Anything, mock.Anything)
 
 			// Cleanup
-			dao.DeleteCluster(testCtx, cluster.ID.String(), testTenantId)
+			clusterDao.DeleteCluster(testCtx, cluster.ID.String(), testTenantId)
 		})
 
 		It("should return false when PubsubInitialized is false", func() {
@@ -753,7 +762,7 @@ var _ = Describe("DeleteCluster", func() {
 				Version:  "2.22",
 				TenantId: testTenantId,
 			}
-			cluster, _ := dao.CreateCluster(testCtx, clusterModel)
+			cluster, _ := clusterDao.CreateCluster(testCtx, clusterModel)
 
 			err := testClusterDeleter.ForceDeleteCluster(testCtx, cluster)
 			Expect(err).Should(BeNil())
@@ -764,7 +773,7 @@ var _ = Describe("DeleteCluster", func() {
 			testMocks.orgUnitClient.AssertCalled(GinkgoT(), "ClusterDeleted", testCtx, cluster.ID.String())
 
 			// Cleanup
-			dao.DeleteCluster(testCtx, cluster.ID.String(), testTenantId)
+			clusterDao.DeleteCluster(testCtx, cluster.ID.String(), testTenantId)
 		})
 
 		It("should dynamically reflect changes to PubsubInitialized config", func() {
@@ -775,7 +784,7 @@ var _ = Describe("DeleteCluster", func() {
 				Version:  "2.22",
 				TenantId: testTenantId,
 			}
-			cluster, _ := dao.CreateCluster(testCtx, clusterModel)
+			cluster, _ := clusterDao.CreateCluster(testCtx, clusterModel)
 
 			// First, set pubsub to false
 			serviceConfig := runai_config.Get[*config.Service]()
@@ -787,7 +796,7 @@ var _ = Describe("DeleteCluster", func() {
 			testMocks.pubsub.AssertNotCalled(GinkgoT(), "Publish", mock.Anything, mock.Anything)
 
 			// Recreate cluster for second test
-			cluster2, _ := dao.CreateCluster(testCtx, clusterModel)
+			cluster2, _ := clusterDao.CreateCluster(testCtx, clusterModel)
 
 			// Now set pubsub to true
 			serviceConfig.PubsubInitialized = true
@@ -799,8 +808,8 @@ var _ = Describe("DeleteCluster", func() {
 			testMocks.pubsub.AssertCalled(GinkgoT(), "Publish", mock.Anything, mock.Anything)
 
 			// Cleanup
-			dao.DeleteCluster(testCtx, cluster.ID.String(), testTenantId)
-			dao.DeleteCluster(testCtx, cluster2.ID.String(), testTenantId)
+			clusterDao.DeleteCluster(testCtx, cluster.ID.String(), testTenantId)
+			clusterDao.DeleteCluster(testCtx, cluster2.ID.String(), testTenantId)
 		})
 	})
 })

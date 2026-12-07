@@ -3,7 +3,7 @@
   SPDX-License-Identifier: Apache-2.0
 -->
 <template>
-  <node-pool-wizard-load-state v-if="!pool" step="identity" :loading="loading" :error="loadError" @retry="refresh" />
+  <node-pool-wizard-load-state v-if="!pool" :loading="loading" :error="loadError" />
   <runai-wizard-layout
     v-else
     class="identity-wizard"
@@ -26,7 +26,7 @@
       full-width
       @leave-page="leaveApproved = true"
     >
-      <runai-expansion-wrapper no-first-top-padding>
+      <runai-expansion-wrapper no-first-top-padding no-last-bottom-padding>
         <runai-expansion-item
           v-for="section in sections"
           :key="section.title"
@@ -42,12 +42,14 @@
             class="locked-field"
             :class="field.size"
             :tooltip-text="NODE_POOL_IMMUTABLE_TOOLTIP"
+            follow-pointer
           >
             <q-input
+              :class="{ 'node-pool-label-input': field.size === 'label-field' }"
               :label="field.label"
               :model-value="field.value"
               disable
-              dense
+              :dense="field.size !== 'label-field'"
               :maxlength="field.label === 'Name' ? 40 : undefined"
               :counter="field.label === 'Name'"
             />
@@ -120,7 +122,7 @@ import { nodePoolUtil } from "@/utils/node-pool.util/node-pool.util";
 
 const route = useRoute();
 const poolId = computed(() => String(route.params.id));
-const { pool, resources, loading, loadError, refresh } = useNodePoolWizardData(poolId);
+const { pool, resources, loading, loadError } = useNodePoolWizardData(poolId);
 const { saving, leaveApproved, openStep, finish } = useNodePoolWizardNavigation(pool);
 const supports = useNodePoolTopologySupport(() => pool.value?.clusterId);
 const permissions = usePermissionStore();

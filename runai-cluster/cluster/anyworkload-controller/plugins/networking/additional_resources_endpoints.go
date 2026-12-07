@@ -294,11 +294,14 @@ func (p *Plugin) createOrUpdateEndpointAuthProxy(
 	}
 	var podGroup *unstructured.Unstructured
 	if needsAuthProxyPodGroup(owner) {
-		podGroup, err = buildAuthProxyPodGroup(ctx, runner, owner, authProxyName, k8sClient)
+		podGroup, err = buildAuthProxyPodGroup(runner, owner, authProxyName)
 		if err != nil {
 			return fmt.Errorf("build auth proxy pod group: %w", err)
 		}
 		joinAuthProxyPodGroup(deployment, podGroup.GetName())
+		if err := followLeaderNodePools(deployment, owner); err != nil {
+			return fmt.Errorf("build auth proxy deployment: %w", err)
+		}
 	}
 	authSvc := p.buildAuthProxyService(runner, authProxyName)
 	if err := p.reconcileCreatedService(ctx, runner, owner, authSvc, k8sClient, "auth proxy service"); err != nil {
