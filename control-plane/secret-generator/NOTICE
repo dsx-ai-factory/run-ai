@@ -36,7 +36,7 @@ Dependencies
 | `github.com/fxamacker/cbor/v2` | v2.10.0 | MIT | https://pkg.go.dev/github.com/fxamacker/cbor/v2@v2.10.0?tab=licenses |
 | `github.com/gabriel-vasile/mimetype` | v1.4.16 | MIT | https://github.com/gabriel-vasile/mimetype/blob/v1.4.16/LICENSE |
 | `github.com/go-logr/logr` | v1.4.4 | Apache-2.0 | https://github.com/go-logr/logr/blob/v1.4.4/LICENSE |
-| `github.com/go-openapi/jsonpointer` | v1.0.3 | Apache-2.0 | https://github.com/go-openapi/jsonpointer/blob/v1.0.3/LICENSE |
+| `github.com/go-openapi/jsonpointer` | v1.0.4 | Apache-2.0 | https://github.com/go-openapi/jsonpointer/blob/v1.0.4/LICENSE |
 | `github.com/go-openapi/jsonreference` | v1.0.3 | Apache-2.0 | https://github.com/go-openapi/jsonreference/blob/v1.0.3/LICENSE |
 | `github.com/go-openapi/swag` | v0.29.3 | Apache-2.0 | https://github.com/go-openapi/swag/blob/v0.29.3/LICENSE |
 | `github.com/go-openapi/swag/cmdutils` | v0.29.3 | Apache-2.0 | https://github.com/go-openapi/swag/blob/cmdutils/v0.29.3/cmdutils/LICENSE |
@@ -2908,7 +2908,7 @@ section 4(d) of the Apache License, Version 2.0 requires.
 
 --------------------------------------------------------------------------------
 Notice of:
-  - `github.com/go-openapi/jsonpointer` v1.0.3
+  - `github.com/go-openapi/jsonpointer` v1.0.4
 --------------------------------------------------------------------------------
 
 Copyright 2015-2025 go-swagger maintainers
