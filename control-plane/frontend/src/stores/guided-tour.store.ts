@@ -18,8 +18,10 @@ import {
   OVERVIEW_GUIDED_TOUR_STEPS,
   getProjectGuidedTourSteps,
   getDepartmentGuidedTourSteps,
+  getDepartmentV3GuidedTourSteps,
   type ProjectTourOptions,
   type DepartmentTourOptions,
+  type IDepartmentV3TourOptions,
 } from "@/services/guided-tour.service/guided-tours";
 import {
   DEFAULT_CONFIG,
@@ -929,6 +931,24 @@ export const useGuidedTourStore = defineStore("GuidedTour", {
       this.setSteps(steps);
       this.initialize();
       this.drive(0);
+    },
+    openDepartmentV3GuidedTour(options: IDepartmentV3TourOptions, onStepCallback: (stepName: string) => void): void {
+      if (this.isActive) {
+        this.destroy();
+      }
+      this.isDepartmentTourActive = true;
+      this.departmentTourStepCallback = onStepCallback;
+      this.setConfig(DEPARTMENT_TOUR_CONFIG);
+      this.setSteps(getDepartmentV3GuidedTourSteps(options));
+      this.initialize();
+      this.drive(0);
+    },
+    // The form calls this once the department exists; a click listener with a timeout would leave the
+    // first step's popover behind when creation is slow.
+    continueDepartmentTourAfterCreate(): void {
+      if (this.isDepartmentTourActive && this.isFirstStep) {
+        this.moveNext();
+      }
     },
     /**
      * Navigate to a specific wizard step via the step callback (used by department tour steps)

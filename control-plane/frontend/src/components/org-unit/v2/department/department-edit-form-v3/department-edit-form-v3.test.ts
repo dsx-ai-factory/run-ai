@@ -12,11 +12,14 @@ import { RunaiViewOnlyBadge, VIEW_ONLY_SECTIONS_KEY } from "@/components/common/
 import { usePermissionStore } from "@/stores/permissions.store";
 import { useClusterStore } from "@/stores/cluster.store";
 import { accessRuleService } from "@/services/control-plane/rbac/access-rule.service/access-rule.service";
-import { ResourceType, ScopeType, type AccessRule } from "@/swagger-models/authorization-client";
+import { Action, ResourceType, ScopeType, type AccessRule } from "@/swagger-models/authorization-client";
 import { rolesService } from "@/services/control-plane/rbac/roles.service/roles.service";
 import { orgUnitService } from "@/services/control-plane/org-unit.service/org-unit.service";
 import { OrgUnitWizardSummaryV3 } from "@/components/org-unit/v2/wizard-summary-v3";
 import { storageUtil } from "@/utils/storage.util";
+import { STORAGE_KEYS } from "@/models/storage.model";
+import { useGuidedTourStore } from "@/stores/guided-tour.store";
+import { EDepartmentTourVariant } from "@/services/guided-tour.service/guided-tours";
 import DepartmentEditFormV3 from "./department-edit-form-v3.vue";
 import { ScopeNameStep } from "@/components/org-unit/v2/department/steps/scope-name-step";
 import { RunaiClusterSection } from "@/components/common/runai-cluster-selection/runai-cluster-section";
@@ -44,7 +47,8 @@ import {
   RunaiFormWrapperStub,
 } from "@/components/org-unit/v2/department/department-edit-form-v2/department-edit-form-v2.mock";
 
-const mockRouteQuery: { stepName?: string } = {};
+const mockRouteQuery: { stepName?: string; startTour?: string } = {};
+let deniedPermissions: [ResourceType, Action][] = [];
 
 const rule = (id: number, roleName: string, roleId = 7) =>
   ({ id, roleId, roleName, subjectId: `user-${id}@run.ai`, scopeType: ScopeType.Department }) as AccessRule;
@@ -64,9 +68,10 @@ vi.mock("@/services/control-plane/rbac/roles.service/roles.service", () => ({
 const routeGuards = vi.hoisted(() => ({
   leave: undefined as ((to: { name?: string; params: Record<string, string> }) => Promise<boolean>) | undefined,
   replace: vi.fn(),
+  name: "department-new",
 }));
 vi.mock("vue-router", () => ({
-  useRoute: () => ({ query: mockRouteQuery, params: {}, name: "department-new", meta: {} }),
+  useRoute: () => ({ query: mockRouteQuery, params: {}, name: routeGuards.name, meta: {} }),
   useRouter: () => ({ push: vi.fn(), back: vi.fn(), replace: routeGuards.replace }),
   onBeforeRouteLeave: (guard: typeof routeGuards.leave) => {
     routeGuards.leave = guard;
@@ -208,7 +213,9 @@ const mountForm = (
   provide: Record<symbol, unknown> = {},
 ) => {
   const pinia = createTestingPinia({ createSpy: vi.fn });
-  vi.mocked(usePermissionStore(pinia).hasPermission).mockReturnValue(true);
+  vi.mocked(usePermissionStore(pinia).hasPermission).mockImplementation(
+    (resource, action) => !deniedPermissions.some(([r, a]) => r === resource && a === action),
+  );
   vi.mocked(useClusterStore(pinia).getClusterById).mockReturnValue({ uuid: "cluster-1", name: "tokyo" } as never);
 
   return mount(DepartmentEditFormV3, {
@@ -256,6 +263,9 @@ const clickStep = async (wrapper: ReturnType<typeof mountForm>, stepName: EStepN
 describe("DepartmentEditFormV3", () => {
   beforeEach(() => {
     delete mockRouteQuery.stepName;
+    delete mockRouteQuery.startTour;
+    deniedPermissions = [];
+    routeGuards.name = "department-new";
     vi.clearAllMocks();
     vi.mocked(orgUnitService.getDepartment).mockResolvedValue(twoPoolDepartment);
     gpuStep.dirty = false;
@@ -794,11 +804,20 @@ describe("DepartmentEditFormV3", () => {
     });
 
     it("keeps the open step in the URL", async () => {
+      routeGuards.name = "department-edit";
       const wrapper = await mountAtStep(EStepNames.GpuQuota, { isNewDepartment: false });
 
       await clickStep(wrapper, EStepNames.SchedulingRules);
 
       expect(routeGuards.replace).toHaveBeenLastCalledWith({ query: { stepName: EStepNames.SchedulingRules } });
+    });
+
+    it("leaves the URL alone on the new department route, where it would cancel the move to the edit route", async () => {
+      const wrapper = await mountAtStep(EStepNames.GpuQuota, { isNewDepartment: false });
+
+      await clickStep(wrapper, EStepNames.SchedulingRules);
+
+      expect(routeGuards.replace).not.toHaveBeenCalled();
     });
   });
 
@@ -1603,6 +1622,121 @@ describe("DepartmentEditFormV3", () => {
         name: mockCpuEnabledNodePool.name,
         details,
       });
+    });
+  });
+
+  describe("guided tour", () => {
+    beforeEach(() => {
+      vi.spyOn(storageUtil, "get").mockReturnValue(undefined);
+    });
+
+    const exploreDialog = (wrapper: ReturnType<typeof mountForm>) =>
+      wrapper.findComponent({ name: "ExploreNewExperienceDialog" });
+
+    const mountExisting = (props: Record<string, unknown> = {}) =>
+      mountForm({ isNewDepartment: false, department: { ...twoPoolDepartment, id: "dep-9" }, ...props });
+
+    it("offers the creation tour on a new department until it's seen", async () => {
+      const wrapper = mountForm();
+      await flushPromises();
+
+      expect(exploreDialog(wrapper).props()).toMatchObject({ modelValue: true, entityType: "department-v3" });
+
+      vi.spyOn(storageUtil, "get").mockReturnValue(true);
+      const seenWrapper = mountForm();
+      await flushPromises();
+      expect(exploreDialog(seenWrapper).props("modelValue")).toBe(false);
+    });
+
+    it("offers it again from the Help menu and drops the request from the URL", async () => {
+      vi.spyOn(storageUtil, "get").mockReturnValue(true);
+      mockRouteQuery.startTour = "true";
+      const wrapper = mountForm();
+      await flushPromises();
+
+      expect(exploreDialog(wrapper).props("modelValue")).toBe(true);
+      expect(routeGuards.replace).toHaveBeenCalledWith({ query: {} });
+    });
+
+    it("never offers a tour in view mode, or on an existing department to a user who can create departments", async () => {
+      const viewWrapper = mountExisting({ readOnly: true });
+      await flushPromises();
+      expect(exploreDialog(viewWrapper).exists()).toBe(false);
+
+      const editWrapper = mountExisting();
+      await flushPromises();
+      expect(exploreDialog(editWrapper).exists()).toBe(false);
+    });
+
+    it("starts the creation tour from the dialog and marks it seen", async () => {
+      const save = vi.spyOn(storageUtil, "save");
+      const wrapper = mountForm();
+      await flushPromises();
+
+      exploreDialog(wrapper).vm.$emit("start-tour");
+
+      expect(save).toHaveBeenCalledWith(STORAGE_KEYS.DEPARTMENT_V3_TOUR_SEEN, true);
+      expect(useGuidedTourStore().openDepartmentV3GuidedTour).toHaveBeenCalledWith(
+        {
+          variant: EDepartmentTourVariant.Creation,
+          hasMultipleNodePools: true,
+          hasProjectsStep: true,
+          hasCpuQuota: true,
+        },
+        expect.any(Function),
+      );
+    });
+
+    it("marks the tour seen when skipped", async () => {
+      const save = vi.spyOn(storageUtil, "save");
+      const wrapper = mountForm();
+      await flushPromises();
+
+      exploreDialog(wrapper).vm.$emit("skip");
+
+      expect(save).toHaveBeenCalledWith(STORAGE_KEYS.DEPARTMENT_V3_TOUR_SEEN, true);
+      expect(useGuidedTourStore().openDepartmentV3GuidedTour).not.toHaveBeenCalled();
+    });
+
+    it("gives a department administrator the Projects tour on the Projects step", async () => {
+      deniedPermissions = [[ResourceType.Department, Action.Create]];
+      const adminWrapper = mountExisting();
+      await flushPromises();
+
+      expect(exploreDialog(adminWrapper).props("modelValue")).toBe(true);
+      exploreDialog(adminWrapper).vm.$emit("start-tour");
+      await flushPromises();
+
+      expect(adminWrapper.findComponent({ name: "RunaiWizardLayout" }).props("activeStep")).toBe(EStepNames.Projects);
+      expect(useGuidedTourStore().openDepartmentV3GuidedTour).toHaveBeenCalledWith(
+        expect.objectContaining({ variant: EDepartmentTourVariant.Projects }),
+        expect.any(Function),
+      );
+    });
+
+    it("moves the tour on once the department is created", async () => {
+      const wrapper = mountForm({}, { ScopeNameStep: true });
+      await flushPromises();
+      wrapper.findComponent(OrgUnitFormFooter).vm.$emit("submit-and-continue");
+      await flushPromises();
+      const [payload] = wrapper.emitted("on-save")?.[0] as [ISaveOrgUnitPayload<Department>];
+
+      await payload.onSaved?.({ ...twoPoolDepartment, id: "dep-9" } as Department);
+      payload.onComplete?.();
+      await flushPromises();
+
+      expect(useGuidedTourStore().continueDepartmentTourAfterCreate).toHaveBeenCalled();
+    });
+
+    it("ends the tour when the form closes", async () => {
+      const wrapper = mountForm();
+      await flushPromises();
+      const store = useGuidedTourStore();
+      store.isDepartmentTourActive = true;
+
+      wrapper.unmount();
+
+      expect(store.destroy).toHaveBeenCalled();
     });
   });
 });
