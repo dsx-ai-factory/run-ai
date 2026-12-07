@@ -451,7 +451,7 @@ The gpu-fractioning operator restores the DaemonSet spec that it manages, so edi
               limits:
                 memory: 2Gi
     ```
-5. Apply the values to the cluster. With Helm, run `helm upgrade` for the `runai-cluster` release as described in [Upgrade the Cluster](../upgrade/upgrade.md#upgrade-the-cluster). The chart writes the value to `spec.mpsDaemon.resources` of `GpuFractioningConfig/default`, and the operator rolls out the DaemonSet with the new limit.
+5. Apply the values to the cluster. With Helm, run `helm upgrade` for the `runai-cluster` release as described in [Upgrade the Cluster](../upgrade/upgrade.md#upgrade-the-cluster). The chart writes the value to `spec.mpsDaemon.resources` of `GpuFractioningConfig/default`, and the operator applies it to the `gpu-fractioning-mpsd` DaemonSet.
 6. Verify that the value reached the `GpuFractioningConfig` and that the MPS daemon pods are running:
 
     ```bash
