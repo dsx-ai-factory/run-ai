@@ -44,7 +44,8 @@ func setWorkflowTaskFields(pod *corev1.Pod, externalWorkload *v1alpha1.ExternalW
 	if submittedBy := pod.Annotations[commonconstants.SubmittedByAnnotation]; submittedBy != "" {
 		metav1.SetMetaDataAnnotation(&externalWorkload.ObjectMeta, commonconstants.SubmittedByAnnotation, submittedBy)
 	}
-	// Argo's node name holds the task and its retry, e.g. <workflow>.<task>(<retry>), while the pod name holds a hash
+	// Argo calls each attempt of a task a node, and the node's name holds the task and its retry, e.g.
+	// <workflow>.<task>(<retry>), while the pod name holds a hash
 	if nodeName := pod.Annotations[constants.ArgoNodeNameAnnotationKey]; nodeName != "" {
 		externalWorkload.Spec.OriginalWorkloadName = nodeName
 		setWorkflowTaskAdditionalFields(pod.Labels, nodeName, externalWorkload)

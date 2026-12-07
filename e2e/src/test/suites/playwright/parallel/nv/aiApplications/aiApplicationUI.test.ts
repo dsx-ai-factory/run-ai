@@ -836,9 +836,7 @@ test.describe(`AI Application UI E2E Tests, tags: ${tags.tool.ui} ${tags.resourc
                 });
             });
 
-            test('T5857343: AI Applications grid - search', async ({}, testInfo: TestInfo) => {
-                skipPlaywrightTest(test, testInfo, 'the search function is not working');
-
+            test('T5857343: AI Applications grid - search', async () => {
                 videoName = 'ai-app-grid-search';
 
                 await test.step('Navigate to AI Applications page', async () => {
@@ -861,48 +859,37 @@ test.describe(`AI Application UI E2E Tests, tags: ${tags.tool.ui} ${tags.resourc
                 });
             });
 
-            test('T5857344: AI Applications grid - sort', async ({}, testInfo: TestInfo) => {
-                skipPlaywrightTest(
-                    test,
-                    testInfo,
-                    'descending sort by ai application column is not working'
-                );
-
+            test('T5857344: AI Applications grid - sort', async () => {
                 videoName = 'ai-app-grid-sort';
 
                 await test.step('Navigate to AI Applications page', async () => {
                     await aiApplicationPage.goToPage();
+                    await aiApplicationPage.waitForWorkloadTableLoaded();
                 });
 
                 await test.step('Sort by AI application column and verify order', async () => {
-                    // Click the AI application column header to sort
+                    // The grid defaults to name ascending, so the first click selects descending.
                     const columnHeader = aiApplicationPage.page.locator('th:has-text("AI application")');
                     await columnHeader.click();
                     await aiApplicationPage.page.waitForTimeout(1000);
 
                     const apps = await aiApplicationPage.getAiApplicationsFromGrid();
                     const appNames = apps.map((a) => a['AI application']);
-                    const sortedAsc = [...appNames].sort((a, b) => a.localeCompare(b));
-                    expect(appNames).toEqual(sortedAsc);
+                    const sortedDesc = [...appNames].sort((a, b) => b.localeCompare(a));
+                    expect(appNames).toEqual(sortedDesc);
 
                     // Click again to reverse sort
                     await columnHeader.click();
                     await aiApplicationPage.page.waitForTimeout(1000);
 
-                    const appsDesc = await aiApplicationPage.getAiApplicationsFromGrid();
-                    const appNamesDesc = appsDesc.map((a) => a['AI application']);
-                    const sortedDesc = [...appNamesDesc].sort((a, b) => b.localeCompare(a));
-                    expect(appNamesDesc).toEqual(sortedDesc);
+                    const appsAsc = await aiApplicationPage.getAiApplicationsFromGrid();
+                    const appNamesAsc = appsAsc.map((a) => a['AI application']);
+                    const sortedAsc = [...appNamesAsc].sort((a, b) => a.localeCompare(b));
+                    expect(appNamesAsc).toEqual(sortedAsc);
                 });
             });
 
-            test('T5857345: AI Applications grid - column customization', async ({}, testInfo: TestInfo) => {
-                skipPlaywrightTest(
-                    test,
-                    testInfo,
-                    'the department column displays - for all ai applications'
-                );
-
+            test('T5857345: AI Applications grid - column customization', async () => {
                 videoName = 'ai-app-grid-column-customization';
 
                 await test.step('Navigate to AI Applications page', async () => {

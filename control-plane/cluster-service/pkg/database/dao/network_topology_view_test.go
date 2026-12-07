@@ -20,13 +20,17 @@ import (
 )
 
 var _ = Describe("network_topology_view", Ordered, func() {
+	clusterDao := NewClusterDao()
+	networkTopologyDao := NewNetworkTopologyDao()
+	nodepoolDao := NewNodepoolDao()
+
 	var tenantId int32 = 5678
 	var cluster *models.Cluster
 
 	BeforeAll(func() {
 		var errApi *api.Error
 
-		cluster, errApi = CreateCluster(context.Background(), &models.Cluster{
+		cluster, errApi = clusterDao.CreateCluster(context.Background(), &models.Cluster{
 			Common:   models.Common{},
 			Name:     "nt-view-cluster",
 			Version:  "2.23",
@@ -37,7 +41,7 @@ var _ = Describe("network_topology_view", Ordered, func() {
 	})
 
 	AfterAll(func() {
-		_ = DeleteCluster(context.Background(), cluster.ID.String(), tenantId)
+		_ = clusterDao.DeleteCluster(context.Background(), cluster.ID.String(), tenantId)
 	})
 
 	It("aggregates nodepools per topology", func() {
@@ -45,7 +49,7 @@ var _ = Describe("network_topology_view", Ordered, func() {
 
 		createdBy := "test-user"
 		// Create a topology
-		topology, errApi := CreateNetworkTopology(ctx, models.NetworkTopology{
+		topology, errApi := networkTopologyDao.CreateNetworkTopology(ctx, models.NetworkTopology{
 			Name:      "nt-view-topology",
 			Levels:    pq.StringArray([]string{"rack", "host"}),
 			Source:    NetworkTopologiesRunAiSource,
@@ -58,7 +62,7 @@ var _ = Describe("network_topology_view", Ordered, func() {
 		Expect(topology).ToNot(BeNil())
 
 		// Create nodepools that reference the topology
-		np1, err := CreateNodepool(ctx, models.Nodepool{
+		np1, err := nodepoolDao.CreateNodepool(ctx, models.Nodepool{
 			Name:                "np-a",
 			TenantId:            tenantId,
 			ClusterId:           cluster.ID,
@@ -72,7 +76,7 @@ var _ = Describe("network_topology_view", Ordered, func() {
 		Expect(err).To(BeNil())
 		Expect(np1.ID).To(BeNumerically(">", 0))
 
-		np2, err := CreateNodepool(ctx, models.Nodepool{
+		np2, err := nodepoolDao.CreateNodepool(ctx, models.Nodepool{
 			Name:                "np-b",
 			TenantId:            tenantId,
 			ClusterId:           cluster.ID,
@@ -87,7 +91,7 @@ var _ = Describe("network_topology_view", Ordered, func() {
 		Expect(np2.ID).To(BeNumerically(">", 0))
 
 		// Nodepool without topology should not appear
-		_, err = CreateNodepool(ctx, models.Nodepool{
+		_, err = nodepoolDao.CreateNodepool(ctx, models.Nodepool{
 			Name:        "np-no-topology",
 			TenantId:    tenantId,
 			ClusterId:   cluster.ID,
@@ -99,7 +103,7 @@ var _ = Describe("network_topology_view", Ordered, func() {
 		Expect(err).To(BeNil())
 
 		// Query via DAO
-		row, daoErr := GetNetworkTopologyViewById(ctx, tenantId, topology.ID.String())
+		row, daoErr := networkTopologyDao.GetNetworkTopologyViewById(ctx, tenantId, topology.ID.String())
 		Expect(daoErr).To(BeNil())
 
 		Expect(row.ID).To(Equal(topology.ID))
@@ -114,7 +118,7 @@ var _ = Describe("network_topology_view", Ordered, func() {
 
 		createdBy := "test-user"
 		// Create a topology and two nodepools
-		topology, errApi := CreateNetworkTopology(ctx, models.NetworkTopology{
+		topology, errApi := networkTopologyDao.CreateNetworkTopology(ctx, models.NetworkTopology{
 			Name:      "nt-view-del",
 			Levels:    pq.StringArray([]string{"rack", "host"}),
 			Source:    NetworkTopologiesRunAiSource,
@@ -125,7 +129,7 @@ var _ = Describe("network_topology_view", Ordered, func() {
 		})
 		Expect(errApi).To(BeNil())
 
-		np1, err := CreateNodepool(ctx, models.Nodepool{
+		np1, err := nodepoolDao.CreateNodepool(ctx, models.Nodepool{
 			Name:                "ntdel-a",
 			TenantId:            tenantId,
 			ClusterId:           cluster.ID,
@@ -138,7 +142,7 @@ var _ = Describe("network_topology_view", Ordered, func() {
 		})
 		Expect(err).To(BeNil())
 
-		_, err = CreateNodepool(ctx, models.Nodepool{
+		_, err = nodepoolDao.CreateNodepool(ctx, models.Nodepool{
 			Name:                "ntdel-b",
 			TenantId:            tenantId,
 			ClusterId:           cluster.ID,
@@ -152,18 +156,18 @@ var _ = Describe("network_topology_view", Ordered, func() {
 		Expect(err).To(BeNil())
 
 		// Validate mid-state before deletion via DAO
-		rowBefore, daoErr := GetNetworkTopologyViewById(ctx, tenantId, topology.ID.String())
+		rowBefore, daoErr := networkTopologyDao.GetNetworkTopologyViewById(ctx, tenantId, topology.ID.String())
 		Expect(daoErr).To(BeNil())
 		var gotBefore []string
 		Expect(json.Unmarshal(rowBefore.NodePools, &gotBefore)).To(BeNil())
 		Expect(gotBefore).To(Equal([]string{"ntdel-a", "ntdel-b"}))
 
 		// Delete one nodepool
-		err = DeleteNodepool(ctx, tenantId, createdBy, fmt.Sprintf("%d", np1.ID))
+		err = nodepoolDao.DeleteNodepool(ctx, tenantId, createdBy, fmt.Sprintf("%d", np1.ID))
 		Expect(err).To(BeNil())
 
 		// Query via DAO
-		rowAfter, daoErr := GetNetworkTopologyViewById(ctx, tenantId, topology.ID.String())
+		rowAfter, daoErr := networkTopologyDao.GetNetworkTopologyViewById(ctx, tenantId, topology.ID.String())
 		Expect(daoErr).To(BeNil())
 		var gotAfter []string
 		Expect(json.Unmarshal(rowAfter.NodePools, &gotAfter)).To(BeNil())
@@ -175,7 +179,7 @@ var _ = Describe("network_topology_view", Ordered, func() {
 
 		createdBy := "test-user"
 		// Create a topology and one initial nodepool
-		topology, errApi := CreateNetworkTopology(ctx, models.NetworkTopology{
+		topology, errApi := networkTopologyDao.CreateNetworkTopology(ctx, models.NetworkTopology{
 			Name:      "nt-view-add",
 			Levels:    pq.StringArray([]string{"rack", "host"}),
 			Source:    NetworkTopologiesRunAiSource,
@@ -186,7 +190,7 @@ var _ = Describe("network_topology_view", Ordered, func() {
 		})
 		Expect(errApi).To(BeNil())
 
-		_, err := CreateNodepool(ctx, models.Nodepool{
+		_, err := nodepoolDao.CreateNodepool(ctx, models.Nodepool{
 			Name:                "ntadd-a",
 			TenantId:            tenantId,
 			ClusterId:           cluster.ID,
@@ -200,14 +204,14 @@ var _ = Describe("network_topology_view", Ordered, func() {
 		Expect(err).To(BeNil())
 
 		// Verify initial state via DAO
-		row, daoErr := GetNetworkTopologyViewById(ctx, tenantId, topology.ID.String())
+		row, daoErr := networkTopologyDao.GetNetworkTopologyViewById(ctx, tenantId, topology.ID.String())
 		Expect(daoErr).To(BeNil())
 		var gotInit []string
 		Expect(json.Unmarshal(row.NodePools, &gotInit)).To(BeNil())
 		Expect(gotInit).To(Equal([]string{"ntadd-a"}))
 
 		// Add another nodepool referencing the same topology
-		_, err = CreateNodepool(ctx, models.Nodepool{
+		_, err = nodepoolDao.CreateNodepool(ctx, models.Nodepool{
 			Name:                "ntadd-b",
 			TenantId:            tenantId,
 			ClusterId:           cluster.ID,
@@ -221,7 +225,7 @@ var _ = Describe("network_topology_view", Ordered, func() {
 		Expect(err).To(BeNil())
 
 		// Verify updated state via DAO
-		row, daoErr = GetNetworkTopologyViewById(ctx, tenantId, topology.ID.String())
+		row, daoErr = networkTopologyDao.GetNetworkTopologyViewById(ctx, tenantId, topology.ID.String())
 		Expect(daoErr).To(BeNil())
 		var gotAfter []string
 		Expect(json.Unmarshal(row.NodePools, &gotAfter)).To(BeNil())
@@ -232,7 +236,7 @@ var _ = Describe("network_topology_view", Ordered, func() {
 		ctx := context.Background()
 
 		createdBy := "test-user"
-		topology, errApi := CreateNetworkTopology(ctx, models.NetworkTopology{
+		topology, errApi := networkTopologyDao.CreateNetworkTopology(ctx, models.NetworkTopology{
 			Name:      "nt-view-list",
 			Levels:    pq.StringArray([]string{"rack", "host"}),
 			Source:    NetworkTopologiesRunAiSource,
@@ -243,7 +247,7 @@ var _ = Describe("network_topology_view", Ordered, func() {
 		})
 		Expect(errApi).To(BeNil())
 
-		_, err := CreateNodepool(ctx, models.Nodepool{
+		_, err := nodepoolDao.CreateNodepool(ctx, models.Nodepool{
 			Name:                "list-a",
 			TenantId:            tenantId,
 			ClusterId:           cluster.ID,
@@ -255,7 +259,7 @@ var _ = Describe("network_topology_view", Ordered, func() {
 			UpdatedBy:           createdBy,
 		})
 		Expect(err).To(BeNil())
-		_, err = CreateNodepool(ctx, models.Nodepool{
+		_, err = nodepoolDao.CreateNodepool(ctx, models.Nodepool{
 			Name:                "list-b",
 			TenantId:            tenantId,
 			ClusterId:           cluster.ID,
@@ -271,7 +275,7 @@ var _ = Describe("network_topology_view", Ordered, func() {
 		permitted := authorization_api.PermittedScopes{
 			Clusters: []string{cluster.ID.String()},
 		}
-		rows, daoErr := GetNetworkTopologiesView(ctx, tenantId, &permitted, nil)
+		rows, daoErr := networkTopologyDao.GetNetworkTopologiesView(ctx, tenantId, &permitted, nil)
 		Expect(daoErr).To(BeNil())
 
 		var found *models.NetworkTopologyView
@@ -291,7 +295,7 @@ var _ = Describe("network_topology_view", Ordered, func() {
 		ctx := context.Background()
 
 		createdBy := "test-user"
-		topology, errApi := CreateNetworkTopology(ctx, models.NetworkTopology{
+		topology, errApi := networkTopologyDao.CreateNetworkTopology(ctx, models.NetworkTopology{
 			Name:      "nt-view-empty",
 			Levels:    pq.StringArray([]string{"rack", "host"}),
 			Source:    NetworkTopologiesRunAiSource,
@@ -302,7 +306,7 @@ var _ = Describe("network_topology_view", Ordered, func() {
 		})
 		Expect(errApi).To(BeNil())
 
-		row, daoErr := GetNetworkTopologyViewById(ctx, tenantId, topology.ID.String())
+		row, daoErr := networkTopologyDao.GetNetworkTopologyViewById(ctx, tenantId, topology.ID.String())
 		Expect(daoErr).To(BeNil())
 		var gotEmpty []string
 		Expect(json.Unmarshal(row.NodePools, &gotEmpty)).To(BeNil())
@@ -313,7 +317,7 @@ var _ = Describe("network_topology_view", Ordered, func() {
 		ctx := context.Background()
 
 		createdBy := "test-user"
-		topology, errApi := CreateNetworkTopology(ctx, models.NetworkTopology{
+		topology, errApi := networkTopologyDao.CreateNetworkTopology(ctx, models.NetworkTopology{
 			Name:      "nt-view-del-topology",
 			Levels:    pq.StringArray([]string{"rack", "host"}),
 			Source:    NetworkTopologiesRunAiSource,
@@ -325,7 +329,7 @@ var _ = Describe("network_topology_view", Ordered, func() {
 		Expect(errApi).To(BeNil())
 
 		// Attach a nodepool (to ensure join works before deletion)
-		_, err := CreateNodepool(ctx, models.Nodepool{
+		_, err := nodepoolDao.CreateNodepool(ctx, models.Nodepool{
 			Name:                "ntdelrow-a",
 			TenantId:            tenantId,
 			ClusterId:           cluster.ID,
@@ -339,16 +343,16 @@ var _ = Describe("network_topology_view", Ordered, func() {
 		Expect(err).To(BeNil())
 
 		// Validate present via DAO
-		row, daoErr := GetNetworkTopologyViewById(ctx, tenantId, topology.ID.String())
+		row, daoErr := networkTopologyDao.GetNetworkTopologyViewById(ctx, tenantId, topology.ID.String())
 		Expect(daoErr).To(BeNil())
 		Expect(row).ToNot(BeNil())
 
 		// Delete the topology
-		apiErr := DeleteNetworkTopology(ctx, tenantId, cluster.ID, topology.ID.String())
+		apiErr := networkTopologyDao.DeleteNetworkTopology(ctx, tenantId, cluster.ID, topology.ID.String())
 		Expect(apiErr).To(BeNil())
 
 		// Expect row removed (DAO returns error)
-		row, daoErr = GetNetworkTopologyViewById(ctx, tenantId, topology.ID.String())
+		row, daoErr = networkTopologyDao.GetNetworkTopologyViewById(ctx, tenantId, topology.ID.String())
 		Expect(daoErr).ToNot(BeNil())
 	})
 })

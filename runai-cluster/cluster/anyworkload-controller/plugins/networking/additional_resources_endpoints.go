@@ -293,9 +293,26 @@ func (p *Plugin) createOrUpdateEndpointAuthProxy(
 		}
 		deployment.Labels[endpoints.InferenceEndpointLabel] = owner.GetName()
 	}
+	var podGroup *unstructured.Unstructured
+	if needsAuthProxyPodGroup(owner) {
+		podGroup, err = buildAuthProxyPodGroup(runner, owner, authProxyName)
+		if err != nil {
+			return fmt.Errorf("build auth proxy pod group: %w", err)
+		}
+		joinAuthProxyPodGroup(deployment, podGroup.GetName())
+		if err := followLeaderNodePools(deployment, owner); err != nil {
+			return fmt.Errorf("build auth proxy deployment: %w", err)
+		}
+	}
 	authSvc := p.buildAuthProxyService(runner, authProxyName)
 	if err := p.reconcileCreatedService(ctx, runner, owner, authSvc, k8sClient, "auth proxy service"); err != nil {
 		return err
+	}
+	if podGroup != nil {
+		// Before the Deployment, so its Pod is never created without the PodGroup it joins.
+		if err := p.applyAuthProxyPodGroup(ctx, runner, owner, podGroup, k8sClient); err != nil {
+			return err
+		}
 	}
 	if err := p.setOwnerAndApply(ctx, runner, k8sClient, owner, deployment, "auth proxy deployment"); err != nil {
 		return err
