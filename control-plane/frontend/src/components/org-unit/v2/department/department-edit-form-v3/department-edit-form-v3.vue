@@ -1013,9 +1013,10 @@ onBeforeRouteUpdate(async (to, from) => {
   return await requestToLeave();
 });
 
-// Keeps the open step in the URL, so a reload or a shared link opens it again.
-watch(activeStep, (stepName) => {
-  if (!stepName || route.query.stepName === stepName) return;
+// Keeps the open step in the URL, so a reload or a shared link opens it again. Creating the department moves the
+// form to the edit route, and replacing the URL before that lands would cancel the move, leaving the page loading.
+watch([activeStep, () => route.name], ([stepName]) => {
+  if (!stepName || route.name === DEPARTMENT_ROUTE_NAMES.DEPARTMENT_NEW || route.query.stepName === stepName) return;
   router.replace({ query: { ...route.query, stepName } });
 });
 

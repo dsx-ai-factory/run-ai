@@ -64,9 +64,10 @@ vi.mock("@/services/control-plane/rbac/roles.service/roles.service", () => ({
 const routeGuards = vi.hoisted(() => ({
   leave: undefined as ((to: { name?: string; params: Record<string, string> }) => Promise<boolean>) | undefined,
   replace: vi.fn(),
+  name: "department-new",
 }));
 vi.mock("vue-router", () => ({
-  useRoute: () => ({ query: mockRouteQuery, params: {}, name: "department-new", meta: {} }),
+  useRoute: () => ({ query: mockRouteQuery, params: {}, name: routeGuards.name, meta: {} }),
   useRouter: () => ({ push: vi.fn(), back: vi.fn(), replace: routeGuards.replace }),
   onBeforeRouteLeave: (guard: typeof routeGuards.leave) => {
     routeGuards.leave = guard;
@@ -256,6 +257,7 @@ const clickStep = async (wrapper: ReturnType<typeof mountForm>, stepName: EStepN
 describe("DepartmentEditFormV3", () => {
   beforeEach(() => {
     delete mockRouteQuery.stepName;
+    routeGuards.name = "department-new";
     vi.clearAllMocks();
     vi.mocked(orgUnitService.getDepartment).mockResolvedValue(twoPoolDepartment);
     gpuStep.dirty = false;
@@ -794,11 +796,20 @@ describe("DepartmentEditFormV3", () => {
     });
 
     it("keeps the open step in the URL", async () => {
+      routeGuards.name = "department-edit";
       const wrapper = await mountAtStep(EStepNames.GpuQuota, { isNewDepartment: false });
 
       await clickStep(wrapper, EStepNames.SchedulingRules);
 
       expect(routeGuards.replace).toHaveBeenLastCalledWith({ query: { stepName: EStepNames.SchedulingRules } });
+    });
+
+    it("leaves the URL alone on the new department route, where it would cancel the move to the edit route", async () => {
+      const wrapper = await mountAtStep(EStepNames.GpuQuota, { isNewDepartment: false });
+
+      await clickStep(wrapper, EStepNames.SchedulingRules);
+
+      expect(routeGuards.replace).not.toHaveBeenCalled();
     });
   });
 
