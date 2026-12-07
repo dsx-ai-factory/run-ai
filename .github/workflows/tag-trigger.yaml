@@ -95,8 +95,14 @@ jobs:
               "caller_repo": "${{ github.repository }}"
             }
 
-  # SaaS docs are unversioned ("latest") — fern/products/saas.yml has no
-  # versions block — so every SaaS release refreshes the published site.
+  # Every SaaS release refreshes the published site.
+  #
+  # It publishes main, not the tag: a publish rebuilds the whole site (every
+  # product and version) from one ref's fern/docs.yml, and only main's lists
+  # every supported version. The tag's copy can be older and would drop or
+  # mislabel versions. Each version's content still comes from its own
+  # release branch (fern/VERSIONING.md).
+  #
   # This rides the same reject-master-tags gate as the job above rather than
   # living in its own `on: push: tags` workflow, which would race this lane and
   # publish tags that were explicitly rejected here.
@@ -122,12 +128,12 @@ jobs:
         with:
           workflow: publish-fern-docs.yml
           repo: run-ai/saas-configuration
-          # the ref should be the branch name of the same tag in the caller repo
-          ref: ${{ github.ref_name }}
+          # Same lane the manual publish (publish-fern-docs.yaml) uses.
+          ref: master
           token: ${{ secrets.GIT_HUB_OSS }}
           inputs: |
             {
-              "ref":         ${{ toJSON(github.ref_name) }},
+              "ref":         "main",
               "reason":      ${{ toJSON(format('automatic SaaS publish for tag {0}', github.ref_name)) }},
               "caller_repo": ${{ toJSON(github.repository) }}
             }
