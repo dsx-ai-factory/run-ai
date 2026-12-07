@@ -12,6 +12,7 @@ import (
 	"fmt"
 
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants"
+	kc "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/go-operator/pkg/kube-client"
 	runv1 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1"
 	v1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/errors"
@@ -28,7 +29,53 @@ const (
 	oAuthProxyCookieSecretKey = constants.WorkloadAuthCookieSecretKey
 
 	oAuthProxyRedisPasswordKey = constants.WorkloadAuthRedisPasswordKey
+	argoSetupSecretName        = "runai-argo-setup-signing" // #nosec G101 -- Kubernetes object name. The signing key is generated at runtime.
+	argoSetupSecretKey         = "key"
 )
+
+type ArgoSetupSecretResource struct {
+	operandName string
+	k8sReader   kc.HybridClient
+	namespace   string
+}
+
+func NewArgoSetupSecretResource(operandName string, reader kc.HybridClient, namespace string) *ArgoSetupSecretResource {
+	return &ArgoSetupSecretResource{operandName: operandName, k8sReader: reader, namespace: namespace}
+}
+
+func (s *ArgoSetupSecretResource) OperandName() string { return s.operandName }
+func (s *ArgoSetupSecretResource) Enabled() bool       { return true }
+
+func (s *ArgoSetupSecretResource) Object(ctx context.Context) (client.Object, error) {
+	secret := &v1.Secret{}
+	key := client.ObjectKey{Namespace: s.namespace, Name: argoSetupSecretName}
+	err := s.k8sReader.Uncached().Get(ctx, key, secret)
+	if err != nil && !errors.IsNotFound(err) {
+		return nil, fmt.Errorf("get Argo Pod signing secret: %w", err)
+	}
+	secret.Name = key.Name
+	secret.Namespace = key.Namespace
+	if len(secret.Data[argoSetupSecretKey]) == 0 {
+		// Keep this key in the installation namespace. Workload auth secrets are copied into projects.
+		generated, err := generateCookieSecret()
+		if err != nil {
+			return nil, fmt.Errorf("generate Argo Pod signing key: %w", err)
+		}
+		secret.Data = map[string][]byte{argoSetupSecretKey: []byte(generated)}
+	}
+	return secret, nil
+}
+
+func (s *ArgoSetupSecretResource) Status(ctx context.Context) error {
+	secret := &v1.Secret{}
+	if err := s.k8sReader.Uncached().Get(ctx, client.ObjectKey{Namespace: s.namespace, Name: argoSetupSecretName}, secret); err != nil {
+		return fmt.Errorf("get Argo Pod signing secret: %w", err)
+	}
+	if len(secret.Data[argoSetupSecretKey]) == 0 {
+		return fmt.Errorf("missing key in Argo Pod signing secret")
+	}
+	return nil
+}
 
 type SecretResource struct {
 	operandName string

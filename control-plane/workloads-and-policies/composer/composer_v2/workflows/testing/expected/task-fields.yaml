@@ -23,9 +23,12 @@ Workflow:
     arguments: {}
     entrypoint: main
     podMetadata:
+      annotations:
+        run.ai/submitted-by: tester
       labels:
         kai.scheduler/preemptibility: preemptible
         priorityClassName: train
+        run.ai/category: Train
         run.ai/workflow: task-fields
     schedulerName: runai-scheduler
     templates:
@@ -70,7 +73,10 @@ Workflow:
         - mountPath: /home/runai-home
           name: user-data
       inputs: {}
-      metadata: {}
+      metadata:
+        labels:
+          run.ai/workflow-group: train
+          run.ai/workflow-task: train
       name: task-0-train
       outputs: {}
       podSpecPatch: '{"terminationGracePeriodSeconds":60}'
@@ -96,7 +102,10 @@ Workflow:
         - mountPath: /home/runai-home
           name: user-data
       inputs: {}
-      metadata: {}
+      metadata:
+        labels:
+          run.ai/workflow-group: evaluate
+          run.ai/workflow-task: evaluate
       name: task-1-evaluate
       outputs: {}
       volumes:
