@@ -463,7 +463,7 @@ The gpu-fractioning operator restores the DaemonSet spec that it manages, so edi
       -f values.yaml
     ```
 
-    In air-gapped environments, skip `helm repo add` and `helm repo update`, replace `runai/runai-cluster` with `./charts/runai-cluster-<VERSION>.tgz`, and remove `--version`. If the release was installed with Helm 4, append `--server-side=false`, as described in [Helm](../upgrade/upgrade.md#helm). Releases installed with Helm 3.x do not need it. The chart writes the value to `spec.mpsDaemon.resources` of `GpuFractioningConfig/default`, and the operator applies it to the `gpu-fractioning-mpsd` DaemonSet. The upgrade restarts the MPS daemon pods on every GPU node, so plan it for a maintenance window.
+    In air-gapped environments, skip `helm repo add` and `helm repo update`, replace `runai/runai-cluster` with `<WORKING_DIR>/bundle/charts/runai-cluster-<VERSION>.tgz`, where `<WORKING_DIR>` is the `workingDir` you passed to `airgap load`, and remove `--version`. If the release was installed with Helm 4, append `--server-side=false`, as described in [Helm](../upgrade/upgrade.md#helm). Releases installed with Helm 3.x do not need it. The chart writes the value to `spec.mpsDaemon.resources` of `GpuFractioningConfig/default`, and the operator applies it to the `gpu-fractioning-mpsd` DaemonSet. The upgrade restarts the MPS daemon pods on every GPU node, so plan it for a maintenance window.
 6. Verify that the value reached the `GpuFractioningConfig` and that the MPS daemon pods are running:
 
     ```bash
