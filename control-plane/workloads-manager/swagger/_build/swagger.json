@@ -330,6 +330,63 @@
         }
       }
     },
+    "/api/v2/workloads/{WorkloadV2Id}/update-result": {
+      "x-internal": true,
+      "put": {
+        "summary": "Report a WorkloadRunner update result.",
+        "operationId": "report_workload_v2_update_result",
+        "x-service": "workloads-manager",
+        "x-internal": true,
+        "x-test-coverage": [
+          "control-plane/workloads-manager/pkg/services/services_test.go"
+        ],
+        "x-authorize": {
+          "resource-type": "workloads",
+          "action": "sync"
+        },
+        "tags": [
+          "Workloads V2"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkloadV2Id"
+          },
+          {
+            "$ref": "#/components/parameters/ClusterIdRequired"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkloadUpdateReport"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "The observation was recorded or no longer applies to the workload."
+          },
+          "400": {
+            "$ref": "#/components/responses/400BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/401Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/403Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/500InternalServerError"
+          },
+          "503": {
+            "$ref": "#/components/responses/503ServiceUnavailable"
+          }
+        }
+      }
+    },
     "/api/v2/workloads/updates": {
       "x-internal": true,
       "post": {
@@ -2235,6 +2292,133 @@
         "properties": {
           "value": {
             "$ref": "#/components/schemas/RunState"
+          }
+        }
+      },
+      "WorkloadUpdateReportState": {
+        "type": "string",
+        "enum": [
+          "Pending",
+          "Delivered",
+          "Accepted",
+          "AttemptFailed"
+        ]
+      },
+      "WorkloadUpdateCondition": {
+        "type": "object",
+        "nullable": true,
+        "required": [
+          "type",
+          "status",
+          "observedGeneration",
+          "lastTransitionTime",
+          "reason",
+          "message"
+        ],
+        "properties": {
+          "type": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "observedGeneration": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "lastTransitionTime": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "WorkloadUpdateIssue": {
+        "type": "object",
+        "required": [
+          "kind",
+          "name",
+          "description",
+          "group",
+          "isCritical"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "group": {
+            "type": "string"
+          },
+          "isCritical": {
+            "type": "boolean"
+          }
+        }
+      },
+      "WorkloadUpdateReport": {
+        "type": "object",
+        "description": "Cluster-sync's observation of a control-plane-managed WorkloadRunner.",
+        "required": [
+          "runnerUid",
+          "updateCount",
+          "generation",
+          "state"
+        ],
+        "properties": {
+          "runnerUid": {
+            "type": "string",
+            "minLength": 1
+          },
+          "updateCount": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "generation": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "baseGeneration": {
+            "description": "WorkloadRunner generation replaced by the agent, or zero on creation.",
+            "type": "integer",
+            "format": "int64",
+            "nullable": true,
+            "minimum": 0
+          },
+          "state": {
+            "$ref": "#/components/schemas/WorkloadUpdateReportState"
+          },
+          "reason": {
+            "type": "string",
+            "x-go-pointer": true
+          },
+          "message": {
+            "type": "string",
+            "x-go-pointer": true
+          },
+          "lastReconcile": {
+            "$ref": "#/components/schemas/WorkloadUpdateCondition"
+          },
+          "prerequisites": {
+            "$ref": "#/components/schemas/WorkloadUpdateCondition"
+          },
+          "issues": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkloadUpdateIssue"
+            }
           }
         }
       },

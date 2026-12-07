@@ -1,0 +1,162 @@
+/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+package services
+
+import (
+	"context"
+	"net/http"
+
+	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-manager/internal/generated/pkg/api"
+	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-manager/pkg/database/dao"
+	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-manager/pkg/database/models"
+	"github.com/dsx-ai-factory/run-ai/runai-application-packages/convutils"
+	"github.com/dsx-ai-factory/run-ai/runai-application-packages/dbmodels"
+	"github.com/google/uuid"
+	. "github.com/onsi/ginkgo/v2"
+	. "github.com/onsi/gomega"
+)
+
+var _ = Describe("Workload update reports", func() {
+	var (
+		ctx       context.Context
+		workload  *models.WorkloadsQueueRecord
+		runnerUID string
+	)
+
+	getStatus := func() *models.SyncStatusRecord {
+		record, err := dao.DbGetSyncStatus(ctx, workload.ID)
+		Expect(err).To(BeNil())
+		return record
+	}
+	deliver := func() {
+		err := dao.DbUpdateSentToAgent(ctx, workload.ClusterId, api.WorkloadsV2Updates{
+			Workloads: []api.WorkloadV2Update{{Id: workload.ID, UpdateCount: workload.UpdateCount, DesiredPhase: api.DESIREDPHASE_RUNNING}},
+		}, map[string]models.WorkloadsQueueRecord{workload.ID: *workload})
+		Expect(err).To(BeNil())
+	}
+	report := func(count int64, state api.WorkloadUpdateReportState) api.WorkloadUpdateReport {
+		return api.WorkloadUpdateReport{UpdateCount: count, State: state, RunnerUid: runnerUID, Generation: 2,
+			BaseGeneration: convutils.Ref(int64(1)), LastReconcile: &api.WorkloadUpdateCondition{ObservedGeneration: 2}}
+	}
+	save := func(result api.WorkloadUpdateReport) {
+		Expect(dao.DbApplyWorkloadUpdateReport(ctx, workload.ClusterId, workload.ID, &result)).To(BeNil())
+	}
+	BeforeEach(func() {
+		ctx = setContext("42", adminUser, nil)
+		runnerUID = uuid.NewString()
+		workload = &models.WorkloadsQueueRecord{
+			ID: uuid.NewString(), Name: uuid.NewString(), ClusterId: uuid.NewString(), TenantId: 42,
+			DesiredPhase: string(api.DESIREDPHASE_RUNNING), InputRequestPath: "/api/v2/workloads",
+			ResourceKind: "Deployment", RawManifest: dbmodels.JsonBMap{}, EffectiveManifest: dbmodels.JsonBMap{},
+		}
+		Expect(dao.DbUpsertWorkload(ctx, workload)).To(BeNil())
+		DeferCleanup(func() {
+			Expect(dao.CleanSyncStatusOfScope(ctx, workload.TenantId, &workload.ClusterId, nil, nil)).To(BeNil())
+			Expect(dao.CleanWorkloadsOfScope(ctx, workload.TenantId, &workload.ClusterId, nil, nil)).To(BeNil())
+		})
+	})
+
+	It("captures the count assigned to create, replacement and suspend without recording an agent delivery", func() {
+		first := workload.UpdateCount
+		Expect(first).To(BeNumerically(">", 0))
+		status := getStatus()
+		Expect(status.DesiredUpdateCount).To(Equal(first))
+		Expect(status.ToSyncInfo(first).Status).To(Equal(api.WORKLOADV2SYNCSTATUS_QUEUED))
+		Expect(dao.DbReplaceWorkloadConfiguration(ctx, workload, first)).To(BeNil())
+		second := workload.UpdateCount
+		Expect(second).To(BeNumerically(">", first))
+		Expect(getStatus().DesiredUpdateCount).To(Equal(second))
+		workload.DesiredPhase = string(api.DESIREDPHASE_STOPPED)
+		Expect(dao.DbUpdateWorkloadOptimistic(ctx, workload, second)).To(BeNil())
+		Expect(workload.UpdateCount).To(BeNumerically(">", second))
+		Expect(getStatus().DesiredUpdateCount).To(Equal(workload.UpdateCount))
+		Expect(getStatus().SentToAgent).To(BeZero())
+		Expect(dao.DbReplaceWorkloadConfiguration(ctx, workload, first)).To(HaveField("Code", int32(409)))
+		Expect(getStatus().DesiredUpdateCount).To(Equal(workload.UpdateCount))
+	})
+
+	It("keeps the last accepted configuration when the next update fails", func() {
+		service := NewWorkloadsV2Service()
+		reportThroughAPI := func(result api.WorkloadUpdateReport) {
+			response, err := service.ReportWorkloadV2UpdateResult(ctx, workload.ID, workload.ClusterId, result)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(response.Code).To(Equal(http.StatusNoContent))
+		}
+		accepted := workload.UpdateCount
+		deliver()
+		reportThroughAPI(report(accepted, api.WORKLOADUPDATEREPORTSTATE_ACCEPTED))
+		Expect(dao.DbReplaceWorkloadConfiguration(ctx, workload, accepted)).To(BeNil())
+		deliver()
+		failure := report(workload.UpdateCount, api.WORKLOADUPDATEREPORTSTATE_ATTEMPT_FAILED)
+		failure.Message = convutils.Ref("spec.selector is immutable")
+		reportThroughAPI(failure)
+		status := getStatus()
+		Expect(status.ControllerUpdateCount).To(Equal(workload.UpdateCount))
+		Expect(status.ControllerUpdateState).To(Equal(failure.State))
+		Expect(status.ControllerUpdateMessage).To(Equal(failure.Message))
+		Expect(status.LastAcceptedUpdateCount).To(Equal(accepted))
+		requested, err := dao.DbGetWorkload(ctx, workload.ID, nil)
+		Expect(err).To(BeNil())
+		Expect(requested.UpdateCount).To(Equal(workload.UpdateCount))
+	})
+
+	It("preserves a late acceptance separately from the current failure and ignores stale observations", func() {
+		older := workload.UpdateCount
+		deliver()
+		Expect(dao.DbReplaceWorkloadConfiguration(ctx, workload, older)).To(BeNil())
+		deliver()
+		latest := workload.UpdateCount
+		failure := report(latest, api.WORKLOADUPDATEREPORTSTATE_ATTEMPT_FAILED)
+		failure.Reason = convutils.Ref("ReconcileFailed")
+		failure.Message = convutils.Ref("spec.selector is immutable")
+		failure.Issues = []api.WorkloadUpdateIssue{{Name: "immutable selector"}}
+		save(failure)
+		foreign := report(older, api.WORKLOADUPDATEREPORTSTATE_ACCEPTED)
+		foreign.RunnerUid = uuid.NewString()
+		save(foreign)
+		Expect(getStatus().LastAcceptedUpdateCount).To(BeZero())
+		save(report(older, api.WORKLOADUPDATEREPORTSTATE_ACCEPTED))
+		save(report(latest, api.WORKLOADUPDATEREPORTSTATE_PENDING))
+		status := getStatus()
+		Expect(status.LastAcceptedUpdateCount).To(Equal(older))
+		Expect(status.ControllerUpdateCount).To(Equal(latest))
+		Expect(status.ControllerUpdateState).To(Equal(failure.State))
+		Expect(status.ControllerUpdateMessage).To(Equal(failure.Message))
+		Expect(status.ControllerUpdateIssues).To(Equal(failure.Issues))
+		save(report(latest, api.WORKLOADUPDATEREPORTSTATE_ACCEPTED))
+		save(failure)
+		save(report(older, api.WORKLOADUPDATEREPORTSTATE_ACCEPTED))
+		Expect(getStatus().LastAcceptedUpdateCount).To(Equal(latest))
+		Expect(getStatus().ControllerUpdateState).To(Equal(api.WORKLOADUPDATEREPORTSTATE_ACCEPTED))
+	})
+
+	It("can receive the older acceptance first after a newer count has already been delivered", func() {
+		older := workload.UpdateCount
+		deliver()
+		Expect(dao.DbReplaceWorkloadConfiguration(ctx, workload, older)).To(BeNil())
+		deliver()
+		save(report(older, api.WORKLOADUPDATEREPORTSTATE_ACCEPTED))
+		status := getStatus()
+		Expect(status.WorkloadRunnerUID).To(Equal(runnerUID))
+		Expect(status.LastAcceptedUpdateCount).To(Equal(older))
+		Expect(status.ControllerUpdateCount).To(BeZero())
+	})
+
+	It("ignores reports for another tenant, cluster, unsent count or deleted workload", func() {
+		result := report(workload.UpdateCount, api.WORKLOADUPDATEREPORTSTATE_ACCEPTED)
+		save(result)
+		deliver()
+		Expect(dao.DbApplyWorkloadUpdateReport(setContext("43", adminUser, nil), workload.ClusterId, workload.ID, &result)).To(BeNil())
+		Expect(dao.DbApplyWorkloadUpdateReport(ctx, uuid.NewString(), workload.ID, &result)).To(BeNil())
+		save(report(workload.UpdateCount+1, api.WORKLOADUPDATEREPORTSTATE_ACCEPTED))
+		Expect(getStatus().LastAcceptedUpdateCount).To(BeZero())
+		workload.DesiredPhase = string(api.DESIREDPHASE_DELETED)
+		Expect(dao.DbMarkWorkloadDeleted(ctx, workload)).To(BeNil())
+		save(result)
+		Expect(getStatus().DesiredUpdateCount).To(Equal(result.UpdateCount))
+		Expect(getStatus().LastAcceptedUpdateCount).To(BeZero())
+	})
+})

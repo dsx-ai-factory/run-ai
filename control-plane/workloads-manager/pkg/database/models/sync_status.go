@@ -39,6 +39,18 @@ type SyncStatusRecord struct {
 	ProcessedByAgent int64 `gorm:"not null"`
 
 	SyncMessage *string
+
+	// Agent poll upserts insert only delivery fields. Configuration writes and
+	// cluster-sync reports own these columns.
+	DesiredUpdateCount           int64                         `gorm:"<-:update"`
+	ControllerUpdateCount        int64                         `gorm:"<-:update"`
+	ControllerUpdateState        api.WorkloadUpdateReportState `gorm:"<-:update"`
+	ControllerObservedGeneration int64                         `gorm:"<-:update"`
+	ControllerUpdateReason       *string                       `gorm:"<-:update"`
+	ControllerUpdateMessage      *string                       `gorm:"<-:update"`
+	ControllerUpdateIssues       []api.WorkloadUpdateIssue     `gorm:"type:jsonb;serializer:json;<-:update"`
+	WorkloadRunnerUID            string                        `gorm:"<-:update"`
+	LastAcceptedUpdateCount      int64                         `gorm:"<-:update"`
 }
 
 func (*SyncStatusRecord) TableName() string {

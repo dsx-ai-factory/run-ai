@@ -92,6 +92,7 @@ Class | Method | HTTP request | Description
 *WorkloadsV2API* | [**DeleteWorkloadV2**](docs/WorkloadsV2API.md#deleteworkloadv2) | **Delete** /api/v2/workloads/{WorkloadV2Id} | Delete a workload.
 *WorkloadsV2API* | [**GetWorkloadV2ById**](docs/WorkloadsV2API.md#getworkloadv2byid) | **Get** /api/v2/workloads/{WorkloadV2Id} | Get a specific workload.
 *WorkloadsV2API* | [**GetWorkloadV2Updates**](docs/WorkloadsV2API.md#getworkloadv2updates) | **Post** /api/v2/workloads/updates | Get workload updates for agent polling + report issues with previous updates
+*WorkloadsV2API* | [**ReportWorkloadV2UpdateResult**](docs/WorkloadsV2API.md#reportworkloadv2updateresult) | **Put** /api/v2/workloads/{WorkloadV2Id}/update-result | Report a WorkloadRunner update result.
 *WorkloadsV2API* | [**SetWorkloadRunState**](docs/WorkloadsV2API.md#setworkloadrunstate) | **Patch** /api/v2/workloads/{WorkloadV2Id}/runState | Set the run state of a workload.
 *WorkloadsV2API* | [**UpdateWorkloadInternal**](docs/WorkloadsV2API.md#updateworkloadinternal) | **Put** /internal/v2/workloads/{WorkloadV2Id} | Update a workload created through the internal v1-to-v2 conversion endpoint.
 *WorkloadsV2API* | [**UpdateWorkloadV2**](docs/WorkloadsV2API.md#updateworkloadv2) | **Put** /api/v2/workloads/{WorkloadV2Id} | Update workload spec.
@@ -177,6 +178,10 @@ Class | Method | HTTP request | Description
  - [TolerationEffect](docs/TolerationEffect.md)
  - [TolerationOperator](docs/TolerationOperator.md)
  - [WorkloadRunStateRequest](docs/WorkloadRunStateRequest.md)
+ - [WorkloadUpdateCondition](docs/WorkloadUpdateCondition.md)
+ - [WorkloadUpdateIssue](docs/WorkloadUpdateIssue.md)
+ - [WorkloadUpdateReport](docs/WorkloadUpdateReport.md)
+ - [WorkloadUpdateReportState](docs/WorkloadUpdateReportState.md)
  - [WorkloadV2](docs/WorkloadV2.md)
  - [WorkloadV2Configuration](docs/WorkloadV2Configuration.md)
  - [WorkloadV2ConfigurationInferenceRouting](docs/WorkloadV2ConfigurationInferenceRouting.md)

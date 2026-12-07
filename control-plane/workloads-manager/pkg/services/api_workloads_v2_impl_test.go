@@ -277,6 +277,43 @@ var _ = Describe("WorkloadsV2Impl", func() {
 		cleanTables()
 	})
 
+	Context("reporting a WorkloadRunner update result", func() {
+		var report api.WorkloadUpdateReport
+
+		BeforeEach(func() {
+			authMock.SetNoPermissions().AddPermittedClusters(randoms)
+			router = createRouterForTest()
+			report = api.WorkloadUpdateReport{
+				RunnerUid: uuid.NewString(), UpdateCount: 120, Generation: 1,
+				State: api.WORKLOADUPDATEREPORTSTATE_PENDING,
+			}
+		})
+
+		sendReport := func(clusterId string) *httptest.ResponseRecorder {
+			path := fmt.Sprintf("%s/api/v2/workloads/%s/update-result?clusterId=%s", testHost, uuid.NewString(), clusterId)
+			req := httptest.NewRequest(http.MethodPut, path, makePayload(report))
+			req.Header = *headerForAdmin(randoms)
+			resp := httptest.NewRecorder()
+			router.ServeHTTP(resp, req)
+			return resp
+		}
+
+		It("acknowledges a report for a workload that no longer exists", func() {
+			resp := sendReport(randoms.ClusterId)
+			Expect(resp.Code).To(Equal(http.StatusNoContent))
+			Expect(resp.Body.String()).To(BeEmpty())
+		})
+
+		It("rejects a report from a caller without sync access to the specified cluster", func() {
+			Expect(sendReport(oldCluster.ClusterId).Code).To(Equal(http.StatusForbidden))
+		})
+
+		It("rejects an invalid update count before recording it", func() {
+			report.UpdateCount = 0
+			Expect(sendReport(randoms.ClusterId).Code).To(Equal(http.StatusBadRequest))
+		})
+	})
+
 	Context("archiving the outgoing public YAML configuration", func() {
 		var ctx context.Context
 		var id string

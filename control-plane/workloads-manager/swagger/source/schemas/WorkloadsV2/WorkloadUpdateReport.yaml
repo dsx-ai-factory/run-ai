@@ -1,0 +1,37 @@
+type: object
+description: Cluster-sync's observation of a control-plane-managed WorkloadRunner.
+required: [runnerUid, updateCount, generation, state]
+properties:
+  runnerUid:
+    type: string
+    minLength: 1
+  updateCount:
+    type: integer
+    format: int64
+    minimum: 1
+  generation:
+    type: integer
+    format: int64
+    minimum: 1
+  baseGeneration:
+    description: WorkloadRunner generation replaced by the agent, or zero on creation.
+    type: integer
+    format: int64
+    nullable: true
+    minimum: 0
+  state:
+    $ref: './WorkloadUpdateReportState.yaml'
+  reason:
+    type: string
+    x-go-pointer: true
+  message:
+    type: string
+    x-go-pointer: true
+  lastReconcile:
+    $ref: './WorkloadUpdateCondition.yaml'
+  prerequisites:
+    $ref: './WorkloadUpdateCondition.yaml'
+  issues:
+    type: array
+    items:
+      $ref: './WorkloadUpdateIssue.yaml'

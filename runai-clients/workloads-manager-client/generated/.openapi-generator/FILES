@@ -90,6 +90,10 @@ docs/Toleration.md
 docs/TolerationEffect.md
 docs/TolerationOperator.md
 docs/WorkloadRunStateRequest.md
+docs/WorkloadUpdateCondition.md
+docs/WorkloadUpdateIssue.md
+docs/WorkloadUpdateReport.md
+docs/WorkloadUpdateReportState.md
 docs/WorkloadV2.md
 docs/WorkloadV2Configuration.md
 docs/WorkloadV2ConfigurationInferenceRouting.md
@@ -205,6 +209,10 @@ model_toleration.go
 model_toleration_effect.go
 model_toleration_operator.go
 model_workload_run_state_request.go
+model_workload_update_condition.go
+model_workload_update_issue.go
+model_workload_update_report.go
+model_workload_update_report_state.go
 model_workload_v2.go
 model_workload_v2_configuration.go
 model_workload_v2_configuration_inference_routing.go

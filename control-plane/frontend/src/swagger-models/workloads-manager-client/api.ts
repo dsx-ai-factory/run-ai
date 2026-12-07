@@ -2061,6 +2061,169 @@ export interface WorkloadRunStateRequest {
 /**
  * 
  * @export
+ * @interface WorkloadUpdateCondition
+ */
+export interface WorkloadUpdateCondition {
+    /**
+     * 
+     * @type {string}
+     * @memberof WorkloadUpdateCondition
+     */
+    'type': string;
+    /**
+     * 
+     * @type {string}
+     * @memberof WorkloadUpdateCondition
+     */
+    'status': string;
+    /**
+     * 
+     * @type {number}
+     * @memberof WorkloadUpdateCondition
+     */
+    'observedGeneration': number;
+    /**
+     * 
+     * @type {string}
+     * @memberof WorkloadUpdateCondition
+     */
+    'lastTransitionTime': string;
+    /**
+     * 
+     * @type {string}
+     * @memberof WorkloadUpdateCondition
+     */
+    'reason': string;
+    /**
+     * 
+     * @type {string}
+     * @memberof WorkloadUpdateCondition
+     */
+    'message': string;
+}
+/**
+ * 
+ * @export
+ * @interface WorkloadUpdateIssue
+ */
+export interface WorkloadUpdateIssue {
+    /**
+     * 
+     * @type {string}
+     * @memberof WorkloadUpdateIssue
+     */
+    'kind': string;
+    /**
+     * 
+     * @type {string}
+     * @memberof WorkloadUpdateIssue
+     */
+    'name': string;
+    /**
+     * 
+     * @type {string}
+     * @memberof WorkloadUpdateIssue
+     */
+    'description': string;
+    /**
+     * 
+     * @type {string}
+     * @memberof WorkloadUpdateIssue
+     */
+    'group': string;
+    /**
+     * 
+     * @type {boolean}
+     * @memberof WorkloadUpdateIssue
+     */
+    'isCritical': boolean;
+}
+/**
+ * Cluster-sync\'s observation of a control-plane-managed WorkloadRunner.
+ * @export
+ * @interface WorkloadUpdateReport
+ */
+export interface WorkloadUpdateReport {
+    /**
+     * 
+     * @type {string}
+     * @memberof WorkloadUpdateReport
+     */
+    'runnerUid': string;
+    /**
+     * 
+     * @type {number}
+     * @memberof WorkloadUpdateReport
+     */
+    'updateCount': number;
+    /**
+     * 
+     * @type {number}
+     * @memberof WorkloadUpdateReport
+     */
+    'generation': number;
+    /**
+     * WorkloadRunner generation replaced by the agent, or zero on creation.
+     * @type {number}
+     * @memberof WorkloadUpdateReport
+     */
+    'baseGeneration'?: number | null;
+    /**
+     * 
+     * @type {WorkloadUpdateReportState}
+     * @memberof WorkloadUpdateReport
+     */
+    'state': WorkloadUpdateReportState;
+    /**
+     * 
+     * @type {string}
+     * @memberof WorkloadUpdateReport
+     */
+    'reason'?: string;
+    /**
+     * 
+     * @type {string}
+     * @memberof WorkloadUpdateReport
+     */
+    'message'?: string;
+    /**
+     * 
+     * @type {WorkloadUpdateCondition}
+     * @memberof WorkloadUpdateReport
+     */
+    'lastReconcile'?: WorkloadUpdateCondition | null;
+    /**
+     * 
+     * @type {WorkloadUpdateCondition}
+     * @memberof WorkloadUpdateReport
+     */
+    'prerequisites'?: WorkloadUpdateCondition | null;
+    /**
+     * 
+     * @type {Array<WorkloadUpdateIssue>}
+     * @memberof WorkloadUpdateReport
+     */
+    'issues'?: Array<WorkloadUpdateIssue>;
+}
+/**
+ * 
+ * @export
+ * @enum {string}
+ */
+
+export const WorkloadUpdateReportState = {
+    Pending: 'Pending',
+    Delivered: 'Delivered',
+    Accepted: 'Accepted',
+    AttemptFailed: 'AttemptFailed'
+} as const;
+
+export type WorkloadUpdateReportState = typeof WorkloadUpdateReportState[keyof typeof WorkloadUpdateReportState];
+
+
+/**
+ * 
+ * @export
  * @interface WorkloadV2
  */
 export interface WorkloadV2 {
@@ -3992,6 +4155,57 @@ export const WorkloadsV2ApiAxiosParamCreator = function (configuration?: Configu
             };
         },
         /**
+         * 
+         * @summary Report a WorkloadRunner update result.
+         * @param {string} workloadV2Id 
+         * @param {string} clusterId The id of the cluster
+         * @param {WorkloadUpdateReport} workloadUpdateReport 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        reportWorkloadV2UpdateResult: async (workloadV2Id: string, clusterId: string, workloadUpdateReport: WorkloadUpdateReport, options: AxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'workloadV2Id' is not null or undefined
+            assertParamExists('reportWorkloadV2UpdateResult', 'workloadV2Id', workloadV2Id)
+            // verify required parameter 'clusterId' is not null or undefined
+            assertParamExists('reportWorkloadV2UpdateResult', 'clusterId', clusterId)
+            // verify required parameter 'workloadUpdateReport' is not null or undefined
+            assertParamExists('reportWorkloadV2UpdateResult', 'workloadUpdateReport', workloadUpdateReport)
+            const localVarPath = `/api/v2/workloads/{WorkloadV2Id}/update-result`
+                .replace(`{${"WorkloadV2Id"}}`, encodeURIComponent(String(workloadV2Id)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'PUT', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+            if (clusterId !== undefined) {
+                localVarQueryParameter['clusterId'] = clusterId;
+            }
+
+
+    
+            localVarHeaderParameter['Content-Type'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+            localVarRequestOptions.data = serializeDataIfNeeded(workloadUpdateReport, localVarRequestOptions, configuration)
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
          * Sets the run state of a specific workload by ID. The desired state is provided in the request body.
          * @summary Set the run state of a workload.
          * @param {string} workloadV2Id 
@@ -4205,6 +4419,19 @@ export const WorkloadsV2ApiFp = function(configuration?: Configuration) {
             return createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration);
         },
         /**
+         * 
+         * @summary Report a WorkloadRunner update result.
+         * @param {string} workloadV2Id 
+         * @param {string} clusterId The id of the cluster
+         * @param {WorkloadUpdateReport} workloadUpdateReport 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async reportWorkloadV2UpdateResult(workloadV2Id: string, clusterId: string, workloadUpdateReport: WorkloadUpdateReport, options?: AxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<void>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.reportWorkloadV2UpdateResult(workloadV2Id, clusterId, workloadUpdateReport, options);
+            return createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration);
+        },
+        /**
          * Sets the run state of a specific workload by ID. The desired state is provided in the request body.
          * @summary Set the run state of a workload.
          * @param {string} workloadV2Id 
@@ -4314,6 +4541,18 @@ export const WorkloadsV2ApiFactory = function (configuration?: Configuration, ba
          */
         getWorkloadV2Updates(clusterId: string, updatesAfter: number, limit?: number, clusterSyncReport?: ClusterSyncReport, options?: any): AxiosPromise<WorkloadsV2Updates> {
             return localVarFp.getWorkloadV2Updates(clusterId, updatesAfter, limit, clusterSyncReport, options).then((request) => request(axios, basePath));
+        },
+        /**
+         * 
+         * @summary Report a WorkloadRunner update result.
+         * @param {string} workloadV2Id 
+         * @param {string} clusterId The id of the cluster
+         * @param {WorkloadUpdateReport} workloadUpdateReport 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        reportWorkloadV2UpdateResult(workloadV2Id: string, clusterId: string, workloadUpdateReport: WorkloadUpdateReport, options?: any): AxiosPromise<void> {
+            return localVarFp.reportWorkloadV2UpdateResult(workloadV2Id, clusterId, workloadUpdateReport, options).then((request) => request(axios, basePath));
         },
         /**
          * Sets the run state of a specific workload by ID. The desired state is provided in the request body.
@@ -4433,6 +4672,20 @@ export class WorkloadsV2Api extends BaseAPI {
      */
     public getWorkloadV2Updates(clusterId: string, updatesAfter: number, limit?: number, clusterSyncReport?: ClusterSyncReport, options?: AxiosRequestConfig) {
         return WorkloadsV2ApiFp(this.configuration).getWorkloadV2Updates(clusterId, updatesAfter, limit, clusterSyncReport, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * 
+     * @summary Report a WorkloadRunner update result.
+     * @param {string} workloadV2Id 
+     * @param {string} clusterId The id of the cluster
+     * @param {WorkloadUpdateReport} workloadUpdateReport 
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     * @memberof WorkloadsV2Api
+     */
+    public reportWorkloadV2UpdateResult(workloadV2Id: string, clusterId: string, workloadUpdateReport: WorkloadUpdateReport, options?: AxiosRequestConfig) {
+        return WorkloadsV2ApiFp(this.configuration).reportWorkloadV2UpdateResult(workloadV2Id, clusterId, workloadUpdateReport, options).then((request) => request(this.axios, this.basePath));
     }
 
     /**

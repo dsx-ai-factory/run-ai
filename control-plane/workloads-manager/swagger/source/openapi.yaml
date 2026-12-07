@@ -41,6 +41,9 @@ paths:
     $ref: "./resources/WorkloadsV2ById.yaml"
   /api/v2/workloads/{WorkloadV2Id}/runState:
     $ref: "./resources/WorkloadsV2ByIdRunState.yaml"
+  /api/v2/workloads/{WorkloadV2Id}/update-result:
+    x-internal: true
+    $ref: "./resources/WorkloadV2UpdateResult.yaml"
   /api/v2/workloads/updates:
     x-internal: true
     $ref: "./resources/WorkloadsV2Updates.yaml"

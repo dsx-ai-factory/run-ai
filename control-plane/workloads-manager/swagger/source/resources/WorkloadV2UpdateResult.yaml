@@ -1,0 +1,34 @@
+put:
+  summary: Report a WorkloadRunner update result.
+  operationId: report_workload_v2_update_result
+  x-service: workloads-manager
+  x-internal: true
+  x-test-coverage:
+    - control-plane/workloads-manager/pkg/services/services_test.go
+  x-authorize:
+    resource-type: workloads
+    action: sync
+  tags:
+    - Workloads V2
+  parameters:
+    - $ref: '../parameters/path/WorkloadV2Id.yaml'
+    - $ref: '../../../../infra/openapi/docs/parameters/query/mandatory/ClusterIdRequired.yaml'
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: '../schemas/WorkloadsV2/WorkloadUpdateReport.yaml'
+  responses:
+    204:
+      description: The observation was recorded or no longer applies to the workload.
+    400:
+      $ref: '../../../../infra/openapi/docs/responses/400BadRequest.yaml'
+    401:
+      $ref: '../../../../infra/openapi/docs/responses/401Unauthorized.yaml'
+    403:
+      $ref: '../../../../infra/openapi/docs/responses/403Forbidden.yaml'
+    500:
+      $ref: '../../../../infra/openapi/docs/responses/500InternalServerError.yaml'
+    503:
+      $ref: '../../../../infra/openapi/docs/responses/503ServiceUnavailable.yaml'

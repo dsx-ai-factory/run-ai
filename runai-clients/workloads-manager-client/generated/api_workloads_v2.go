@@ -114,6 +114,18 @@ type WorkloadsV2API interface {
 	GetWorkloadV2UpdatesExecute(r ApiGetWorkloadV2UpdatesRequest) (*WorkloadsV2Updates, *http.Response, error)
 
 	/*
+		ReportWorkloadV2UpdateResult Report a WorkloadRunner update result.
+
+		@param ctx context.Context - for authentication, logging, cancellation, deadlines, tracing, etc. Passed from http.Request or context.Background().
+		@param workloadV2Id
+		@return ApiReportWorkloadV2UpdateResultRequest
+	*/
+	ReportWorkloadV2UpdateResult(ctx context.Context, workloadV2Id string) ApiReportWorkloadV2UpdateResultRequest
+
+	// ReportWorkloadV2UpdateResultExecute executes the request
+	ReportWorkloadV2UpdateResultExecute(r ApiReportWorkloadV2UpdateResultRequest) (*http.Response, error)
+
+	/*
 		SetWorkloadRunState Set the run state of a workload.
 
 		Sets the run state of a specific workload by ID. The desired state is provided in the request body.
@@ -1190,6 +1202,174 @@ func (a *WorkloadsV2APIService) GetWorkloadV2UpdatesExecute(r ApiGetWorkloadV2Up
 	}
 
 	return localVarReturnValue, localVarHTTPResponse, nil
+}
+
+type ApiReportWorkloadV2UpdateResultRequest struct {
+	ctx                  context.Context
+	ApiService           WorkloadsV2API
+	workloadV2Id         string
+	clusterId            *string
+	workloadUpdateReport *WorkloadUpdateReport
+}
+
+// The id of the cluster
+func (r ApiReportWorkloadV2UpdateResultRequest) ClusterId(clusterId string) ApiReportWorkloadV2UpdateResultRequest {
+	r.clusterId = &clusterId
+	return r
+}
+
+func (r ApiReportWorkloadV2UpdateResultRequest) WorkloadUpdateReport(workloadUpdateReport WorkloadUpdateReport) ApiReportWorkloadV2UpdateResultRequest {
+	r.workloadUpdateReport = &workloadUpdateReport
+	return r
+}
+
+func (r ApiReportWorkloadV2UpdateResultRequest) Execute() (*http.Response, error) {
+	return r.ApiService.ReportWorkloadV2UpdateResultExecute(r)
+}
+
+/*
+ReportWorkloadV2UpdateResult Report a WorkloadRunner update result.
+
+	@param ctx context.Context - for authentication, logging, cancellation, deadlines, tracing, etc. Passed from http.Request or context.Background().
+	@param workloadV2Id
+	@return ApiReportWorkloadV2UpdateResultRequest
+*/
+func (a *WorkloadsV2APIService) ReportWorkloadV2UpdateResult(ctx context.Context, workloadV2Id string) ApiReportWorkloadV2UpdateResultRequest {
+	return ApiReportWorkloadV2UpdateResultRequest{
+		ApiService:   a,
+		ctx:          ctx,
+		workloadV2Id: workloadV2Id,
+	}
+}
+
+// Execute executes the request
+///////// RUNAI (remove isResponseFile filter on pointer)//////////
+func (a *WorkloadsV2APIService) ReportWorkloadV2UpdateResultExecute(r ApiReportWorkloadV2UpdateResultRequest) (*http.Response, error) {
+	var (
+		localVarHTTPMethod = http.MethodPut
+		localVarPostBody   interface{}
+		formFiles          []formFile
+	)
+	///////////////////////////
+
+	localBasePath, err := a.client.cfg.ServerURLWithContext(r.ctx, "WorkloadsV2APIService.ReportWorkloadV2UpdateResult")
+	if err != nil {
+		return nil, &GenericOpenAPIError{error: err.Error()}
+	}
+
+	localVarPath := localBasePath + "/api/v2/workloads/{WorkloadV2Id}/update-result"
+	localVarPath = strings.Replace(localVarPath, "{"+"WorkloadV2Id"+"}", url.PathEscape(parameterValueToString(r.workloadV2Id, "workloadV2Id")), -1)
+
+	localVarHeaderParams := make(map[string]string)
+	localVarQueryParams := url.Values{}
+	localVarFormParams := url.Values{}
+	if r.clusterId == nil {
+		return nil, reportError("clusterId is required and must be specified")
+	}
+	if r.workloadUpdateReport == nil {
+		return nil, reportError("workloadUpdateReport is required and must be specified")
+	}
+
+	parameterAddToHeaderOrQuery(localVarQueryParams, "clusterId", r.clusterId, "form", "")
+	// to determine the Content-Type header
+	localVarHTTPContentTypes := []string{"application/json"}
+
+	// set Content-Type header
+	localVarHTTPContentType := selectHeaderContentType(localVarHTTPContentTypes)
+	if localVarHTTPContentType != "" {
+		localVarHeaderParams["Content-Type"] = localVarHTTPContentType
+	}
+
+	// to determine the Accept header
+	localVarHTTPHeaderAccepts := []string{"application/json"}
+
+	// set Accept header
+	localVarHTTPHeaderAccept := selectHeaderAccept(localVarHTTPHeaderAccepts)
+	if localVarHTTPHeaderAccept != "" {
+		localVarHeaderParams["Accept"] = localVarHTTPHeaderAccept
+	}
+	// body params
+	localVarPostBody = r.workloadUpdateReport
+	req, err := a.client.prepareRequest(r.ctx, localVarPath, localVarHTTPMethod, localVarPostBody, localVarHeaderParams, localVarQueryParams, localVarFormParams, formFiles)
+	if err != nil {
+		return nil, err
+	}
+
+	localVarHTTPResponse, err := a.client.callAPI(req)
+	if err != nil || localVarHTTPResponse == nil {
+		return localVarHTTPResponse, err
+	}
+
+	localVarBody, err := io.ReadAll(localVarHTTPResponse.Body)
+	localVarHTTPResponse.Body.Close()
+	localVarHTTPResponse.Body = io.NopCloser(bytes.NewBuffer(localVarBody))
+	if err != nil {
+		return localVarHTTPResponse, err
+	}
+
+	if localVarHTTPResponse.StatusCode >= 300 {
+		newErr := &GenericOpenAPIError{
+			body:  localVarBody,
+			error: localVarHTTPResponse.Status,
+		}
+		if localVarHTTPResponse.StatusCode == 400 {
+			var v Error
+			err = a.client.decode(&v, localVarBody, localVarHTTPResponse.Header.Get("Content-Type"))
+			if err != nil {
+				newErr.error = err.Error()
+				return localVarHTTPResponse, newErr
+			}
+			newErr.error = formatErrorMessage(localVarHTTPResponse.Status, &v)
+			newErr.model = v
+			return localVarHTTPResponse, newErr
+		}
+		if localVarHTTPResponse.StatusCode == 401 {
+			var v Error
+			err = a.client.decode(&v, localVarBody, localVarHTTPResponse.Header.Get("Content-Type"))
+			if err != nil {
+				newErr.error = err.Error()
+				return localVarHTTPResponse, newErr
+			}
+			newErr.error = formatErrorMessage(localVarHTTPResponse.Status, &v)
+			newErr.model = v
+			return localVarHTTPResponse, newErr
+		}
+		if localVarHTTPResponse.StatusCode == 403 {
+			var v Error
+			err = a.client.decode(&v, localVarBody, localVarHTTPResponse.Header.Get("Content-Type"))
+			if err != nil {
+				newErr.error = err.Error()
+				return localVarHTTPResponse, newErr
+			}
+			newErr.error = formatErrorMessage(localVarHTTPResponse.Status, &v)
+			newErr.model = v
+			return localVarHTTPResponse, newErr
+		}
+		if localVarHTTPResponse.StatusCode == 500 {
+			var v Error
+			err = a.client.decode(&v, localVarBody, localVarHTTPResponse.Header.Get("Content-Type"))
+			if err != nil {
+				newErr.error = err.Error()
+				return localVarHTTPResponse, newErr
+			}
+			newErr.error = formatErrorMessage(localVarHTTPResponse.Status, &v)
+			newErr.model = v
+			return localVarHTTPResponse, newErr
+		}
+		if localVarHTTPResponse.StatusCode == 503 {
+			var v Error
+			err = a.client.decode(&v, localVarBody, localVarHTTPResponse.Header.Get("Content-Type"))
+			if err != nil {
+				newErr.error = err.Error()
+				return localVarHTTPResponse, newErr
+			}
+			newErr.error = formatErrorMessage(localVarHTTPResponse.Status, &v)
+			newErr.model = v
+		}
+		return localVarHTTPResponse, newErr
+	}
+
+	return localVarHTTPResponse, nil
 }
 
 type ApiSetWorkloadRunStateRequest struct {

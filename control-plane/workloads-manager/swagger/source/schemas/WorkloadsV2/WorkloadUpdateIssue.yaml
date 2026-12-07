@@ -1,0 +1,13 @@
+type: object
+required: [kind, name, description, group, isCritical]
+properties:
+  kind:
+    type: string
+  name:
+    type: string
+  description:
+    type: string
+  group:
+    type: string
+  isCritical:
+    type: boolean

@@ -8,7 +8,6 @@ package services
 import (
 	"context"
 	"net/http"
-	"strings"
 	"time"
 
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-manager/internal/generated/pkg/api"
@@ -22,10 +21,6 @@ import (
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/logging"
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/runaictx"
 )
-
-func isPublicYAMLSubmission(record *models.WorkloadsQueueRecord) bool {
-	return !record.TranslatedFromV1 && strings.TrimSuffix(record.InputRequestPath, "/") == PublicWorkloadsAPIPath
-}
 
 func archiveWorkloadManifest(ctx context.Context, outgoing *models.WorkloadsQueueRecord) *api.Error {
 	content, err := dao.DbGetManifestSnapshotContent(ctx, outgoing)

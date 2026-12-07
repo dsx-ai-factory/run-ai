@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strconv"
 
+	workloadsmanager "github.com/dsx-ai-factory/run-ai/runai-clients/workloads-manager-client/generated"
 	clusterconstants "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants"
 	dromosv1alpha1 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/dromos/api/v1alpha1"
 	commonconstants "github.com/dsx-ai-factory/run-ai/runai-cluster/common/constants"
@@ -67,6 +68,52 @@ func workloadUpdateReportOf(wlr *dromosv1alpha1.WorkloadRunner) *workloadUpdateR
 	}
 	report.State, report.Reason, report.Message = classifyWorkloadUpdate(report)
 	return report
+}
+
+// ParseWorkloadUpdateReport captures the count and its evidence from the same informer observation.
+func ParseWorkloadUpdateReport(wlr *dromosv1alpha1.WorkloadRunner) (string, *workloadsmanager.WorkloadUpdateReport) {
+	report := workloadUpdateReportOf(wlr)
+	if report == nil {
+		return "", nil
+	}
+	body := &workloadsmanager.WorkloadUpdateReport{
+		RunnerUid:   string(report.RunnerUID),
+		UpdateCount: report.UpdateCount,
+		Generation:  report.Generation,
+		State:       workloadsmanager.WorkloadUpdateReportState(report.State),
+		Reason:      strPointerIfNotEmpty(report.Reason),
+		Message:     strPointerIfNotEmpty(report.Message),
+	}
+	if report.BaseGeneration != nil {
+		body.SetBaseGeneration(*report.BaseGeneration)
+	}
+	if report.LastReconcile != nil {
+		body.SetLastReconcile(updateCondition(report.LastReconcile))
+	}
+	if report.Prerequisites != nil {
+		body.SetPrerequisites(updateCondition(report.Prerequisites))
+	}
+	for _, issue := range report.Issues {
+		body.Issues = append(body.Issues, workloadsmanager.WorkloadUpdateIssue{
+			Group:       issue.Group,
+			Kind:        issue.Kind,
+			Name:        issue.Name,
+			Description: issue.Description,
+			IsCritical:  issue.IsCritical,
+		})
+	}
+	return report.WorkloadID, body
+}
+
+func updateCondition(condition *metav1.Condition) workloadsmanager.WorkloadUpdateCondition {
+	return workloadsmanager.WorkloadUpdateCondition{
+		Type:               condition.Type,
+		Status:             string(condition.Status),
+		ObservedGeneration: condition.ObservedGeneration,
+		Reason:             condition.Reason,
+		Message:            condition.Message,
+		LastTransitionTime: condition.LastTransitionTime.Time,
+	}
 }
 
 // classifyWorkloadUpdate credits the update only with a condition observed above its base generation, since only a

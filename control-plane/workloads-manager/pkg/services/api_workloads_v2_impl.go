@@ -815,7 +815,7 @@ func (w *WorkloadsV2Impl) updateWorkloadV2(ctx context.Context, workloadId strin
 	}
 
 	var outgoing *models.WorkloadsQueueRecord
-	if !options.translatedFromNative && isPublicYAMLSubmission(qRecord) {
+	if !options.translatedFromNative && qRecord.IsPublicYAMLSubmission() {
 		if qRecord.DesiredPhase == string(api.DESIREDPHASE_DELETED) || qRecord.DeletedAt.Valid {
 			return nil, api.NewError(http.StatusConflict, "workload is being deleted", nil)
 		}
@@ -1115,6 +1115,21 @@ func (w *WorkloadsV2Impl) ProcessBatch(ctx context.Context, batch api.WorkloadsV
 	}
 
 	return &response, nil
+}
+
+func (w *WorkloadsV2Impl) ReportWorkloadV2UpdateResult(ctx context.Context, workloadId, clusterId string, report *api.WorkloadUpdateReport) *api.Error {
+	scopes, err := authClient.ParsePermittedScopes(ctx)
+	if err != nil || scopes == nil {
+		return permissionError
+	}
+	tenantId, err := runaictx.ParseTenantId(ctx)
+	if err != nil || tenantId == "" {
+		return permissionError
+	}
+	if !scopes.GetSystem() && !slices.Contains(scopes.Tenants, tenantId) && !slices.Contains(scopes.Clusters, clusterId) {
+		return permissionError
+	}
+	return dao.DbApplyWorkloadUpdateReport(ctx, clusterId, workloadId, report)
 }
 
 func (w *WorkloadsV2Impl) GetWorkloadV2Updates(ctx context.Context, clusterId string, syncAfter int64, limit int32,
@@ -1813,7 +1828,7 @@ func (w *WorkloadsV2Impl) setWorkloadRunState(ctx context.Context, workloadId st
 		return nil, patchErr
 	}
 
-	if isPublicYAMLSubmission(qRecord) {
+	if qRecord.IsPublicYAMLSubmission() {
 		if archiveErr := archiveWorkloadManifest(ctx, qRecord); archiveErr != nil {
 			return nil, archiveErr
 		}

@@ -11,7 +11,9 @@ import (
 	"context"
 	"slices"
 
+	backendclient "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/cluster-sync/pkg/backend-client"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/cluster-sync/pkg/cachedclient"
+	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/cluster-sync/pkg/config"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/endpoints"
 	dromosv1alpha1 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/dromos/api/v1alpha1"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1alpha1"
@@ -27,18 +29,23 @@ const (
 	externalAccessReadyType = "ExternalAccessReady"
 )
 
-func AddWorkloadRunnerHandlerToCache(cachedClient cachedclient.CachedClient,
-	externalRLC *cachedclient.RateLimitedController) {
+func AddWorkloadRunnerHandlerToCache(ctx context.Context, cachedClient cachedclient.CachedClient,
+	externalRLC *cachedclient.RateLimitedController, backend *backendclient.BackendClient) {
 	wlrInformer := cachedClient.GetInformer(cachedclient.WorkloadRunnerType)
 	if wlrInformer == nil {
 		zap.S().Warn("WorkloadRunner informer not available, skipping WLR handler registration")
 		return
 	}
 
+	updates := newWorkloadUpdateController(backend, config.Config().ClusterUuid)
 	_, err := wlrInformer.AddEventHandler(cache.ResourceEventHandlerFuncs{
+		AddFunc: func(obj any) {
+			updates.observe(nil, obj.(*dromosv1alpha1.WorkloadRunner))
+		},
 		UpdateFunc: func(oldObj any, newObj any) {
 			oldWlr := oldObj.(*dromosv1alpha1.WorkloadRunner)
 			newWlr := newObj.(*dromosv1alpha1.WorkloadRunner)
+			updates.observe(oldWlr, newWlr)
 
 			if !wlrSyncFieldsChanged(oldWlr, newWlr) {
 				return
@@ -52,6 +59,7 @@ func AddWorkloadRunnerHandlerToCache(cachedClient cachedclient.CachedClient,
 		zap.S().Fatalf("Failed to add event handler to workload runner informer, error: %s", err.Error())
 	}
 
+	updates.start(ctx)
 	zap.S().Debug("WorkloadRunner handling has started")
 }
 

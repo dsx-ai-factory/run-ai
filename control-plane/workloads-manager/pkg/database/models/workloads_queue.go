@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"maps"
+	"strings"
 	"time"
 
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-manager/internal/generated/pkg/api"
@@ -18,6 +19,8 @@ import (
 
 	"github.com/google/uuid"
 )
+
+const PublicWorkloadsAPIPath = "/api/v2/workloads"
 
 const (
 	WorkloadsQueueTableName               = "workloads_queue"
@@ -474,6 +477,10 @@ type WorkloadsQueueRecord struct {
 
 	InputRequestPath string `gorm:"not null"`
 	InputRequestBody dbmodels.JsonBMap
+}
+
+func (q *WorkloadsQueueRecord) IsPublicYAMLSubmission() bool {
+	return !q.TranslatedFromV1 && strings.TrimSuffix(q.InputRequestPath, "/") == PublicWorkloadsAPIPath
 }
 
 func (*WorkloadsQueueRecord) TableName() string {

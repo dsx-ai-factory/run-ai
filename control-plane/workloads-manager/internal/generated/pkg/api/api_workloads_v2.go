@@ -218,6 +218,28 @@ func (c *WorkloadsV2APIController) Routes() Routes {
 			),
 			////////////////////////////// RUNAI END (11.5) ///////////////////////////////
 		},
+		"ReportWorkloadV2UpdateResult": Route{
+			strings.ToUpper("Put"),
+			"/api/v2/workloads/{WorkloadV2Id}/update-result",
+			////////////////////////////// RUNAI START (11.4) ///////////////////////////////
+			BuildHandlerChain(
+				func(next http.HandlerFunc) http.HandlerFunc {
+					return c.authorizationClient.AuthorizeMiddleware(
+						next,
+						"workloads",
+						"sync",
+						false,
+						"",
+					)
+				},
+				func(next http.HandlerFunc) http.HandlerFunc {
+					////////////////////////////// RUNAI END (11.4) ///////////////////////////////
+					return c.ReportWorkloadV2UpdateResult
+					////////////////////////////// RUNAI START (11.5) ///////////////////////////////
+				},
+			),
+			////////////////////////////// RUNAI END (11.5) ///////////////////////////////
+		},
 		"GetWorkloadV2Updates": Route{
 			strings.ToUpper("Post"),
 			"/api/v2/workloads/updates",
@@ -666,6 +688,69 @@ func (c *WorkloadsV2APIController) SetWorkloadRunState(w http.ResponseWriter, r 
 
 		return
 	}
+
+	////////////////////////////// RUNAI END ///////////////////////////////
+
+	// If no error, encode the body and the result code
+	EncodeJSONResponse(result.Body, &result.Code, w)
+
+}
+
+// ReportWorkloadV2UpdateResult - Report a WorkloadRunner update result.
+func (c *WorkloadsV2APIController) ReportWorkloadV2UpdateResult(w http.ResponseWriter, r *http.Request) {
+	query, err := parseQuery(r.URL.RawQuery)
+	if err != nil {
+		c.errorHandler(w, r, &ParsingError{Err: err}, nil, nil)
+		return
+	}
+	workloadV2IdParam := chi.URLParam(r, "WorkloadV2Id")
+	if workloadV2IdParam == "" {
+		c.errorHandler(w, r, &RequiredError{"WorkloadV2Id"}, nil, nil)
+		return
+	}
+	var clusterIdParam string
+	if query.Has("clusterId") {
+		param := query.Get("clusterId")
+
+		clusterIdParam = param
+	} else {
+		c.errorHandler(w, r, &RequiredError{Field: "clusterId"}, nil, nil)
+		return
+	}
+	var workloadUpdateReportParam WorkloadUpdateReport
+	//////////////////////////////////// RUNAI START (12) ///////////////////////////////////////////
+	// payloadBody is a per-request local slice, never a shared controller field,
+	// so concurrent requests on the singleton controller cannot race on it.
+	payloadBody, readError := io.ReadAll(r.Body)
+	if readError != nil {
+		// Handle the error
+		http.Error(w, "Failed to read request body", http.StatusServiceUnavailable)
+		return
+	}
+	jsonReader := bytes.NewReader(payloadBody)
+	d := json.NewDecoder(jsonReader)
+	//d := json.NewDecoder(r.Body)
+	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
+	d.DisallowUnknownFields()
+	if err := d.Decode(&workloadUpdateReportParam); err != nil {
+		c.errorHandler(w, r, &ParsingError{Err: err}, nil, payloadBody)
+		return
+	}
+	if err := AssertWorkloadUpdateReportRequired(workloadUpdateReportParam); err != nil {
+		c.errorHandler(w, r, err, nil, nil)
+		return
+	}
+	if err := AssertWorkloadUpdateReportConstraints(workloadUpdateReportParam); err != nil {
+		c.errorHandler(w, r, err, nil, nil)
+		return
+	}
+	result, err := c.service.ReportWorkloadV2UpdateResult(r.Context(), workloadV2IdParam, clusterIdParam, workloadUpdateReportParam)
+	// If an error occurred, encode the error with the status code
+	if err != nil {
+		c.errorHandler(w, r, err, &result, nil)
+		return
+	}
+	////////////////////////////// RUNAI START (9.3) ///////////////////////////////
 
 	////////////////////////////// RUNAI END ///////////////////////////////
 

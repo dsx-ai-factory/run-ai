@@ -179,6 +179,32 @@ func (s *WorkloadsV2APIService) SetWorkloadRunState(ctx context.Context, workloa
 	return Response(http.StatusNotImplemented, nil), errors.New("SetWorkloadRunState method not implemented")
 }
 
+// ReportWorkloadV2UpdateResult - Report a WorkloadRunner update result.
+func (s *WorkloadsV2APIService) ReportWorkloadV2UpdateResult(ctx context.Context, workloadV2Id string, clusterId string, workloadUpdateReport WorkloadUpdateReport) (ImplResponse, error) {
+	// TODO - update ReportWorkloadV2UpdateResult with the required logic for this service method.
+	// Add api_workloads_v2_service.go to the .openapi-generator-ignore to avoid overwriting this service implementation when updating open api generation.
+
+	// TODO: Uncomment the next line to return response Response(204, {}) or use other options such as http.Ok ...
+	// return Response(204, nil),nil
+
+	// TODO: Uncomment the next line to return response Response(400, Error{}) or use other options such as http.Ok ...
+	// return Response(400, Error{}), nil
+
+	// TODO: Uncomment the next line to return response Response(401, Error{}) or use other options such as http.Ok ...
+	// return Response(401, Error{}), nil
+
+	// TODO: Uncomment the next line to return response Response(403, Error{}) or use other options such as http.Ok ...
+	// return Response(403, Error{}), nil
+
+	// TODO: Uncomment the next line to return response Response(500, Error{}) or use other options such as http.Ok ...
+	// return Response(500, Error{}), nil
+
+	// TODO: Uncomment the next line to return response Response(503, Error{}) or use other options such as http.Ok ...
+	// return Response(503, Error{}), nil
+
+	return Response(http.StatusNotImplemented, nil), errors.New("ReportWorkloadV2UpdateResult method not implemented")
+}
+
 // GetWorkloadV2Updates - Get workload updates for agent polling + report issues with previous updates
 func (s *WorkloadsV2APIService) GetWorkloadV2Updates(ctx context.Context, clusterId string, updatesAfter int64, limit int32, clusterSyncReport ClusterSyncReport) (ImplResponse, error) {
 	// TODO - update GetWorkloadV2Updates with the required logic for this service method.

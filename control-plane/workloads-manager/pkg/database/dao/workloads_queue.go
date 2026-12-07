@@ -7,6 +7,7 @@ package dao
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"strconv"
@@ -40,43 +41,77 @@ func DbUpdateWorkloadOptimistic(ctx context.Context, record *models.WorkloadsQue
 		models.WorkloadsQueueColumnUpdatedBy:         record.UpdatedBy,
 	}
 
-	rowsAffected, err := runaidb.DB().WithContext(ctx).
-		Table(models.WorkloadsQueueTableName).
-		Where(fmt.Sprintf("%s = ? AND %s = ? AND %s = ?",
-			models.WorkloadsQueueColumnId,
-			models.WorkloadsQueueColumnUpdateCount,
-			models.WorkloadsQueueColumnTenantId),
-			record.ID, expectedUpdateCount, record.TenantId).
-		Updates(updates)
+	return writeWorkloadConfiguration(ctx, record, func(tx orm.DB) *api.Error {
+		write := tx.Table(models.WorkloadsQueueTableName).
+			Where(fmt.Sprintf("%s = ? AND %s = ? AND %s = ?",
+				models.WorkloadsQueueColumnId,
+				models.WorkloadsQueueColumnUpdateCount,
+				models.WorkloadsQueueColumnTenantId),
+				record.ID, expectedUpdateCount, record.TenantId)
+		if record.IsPublicYAMLSubmission() {
+			write = write.Model(record).Clauses(clause.Returning{Columns: []clause.Column{{Name: models.WorkloadsQueueColumnUpdateCount}}})
+		}
+		rowsAffected, err := write.Updates(updates)
 
-	if err != nil {
-		dbErr := api.NewError(http.StatusServiceUnavailable,
-			fmt.Sprintf("Failed to update %s", record.DebugInfo()), nil)
-		logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("%s: %v", dbErr.Message, err)
-		return dbErr.WithDetails(err)
-	}
+		if err != nil {
+			dbErr := api.NewError(http.StatusServiceUnavailable,
+				fmt.Sprintf("Failed to update %s", record.DebugInfo()), nil)
+			logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("%s: %v", dbErr.Message, err)
+			return dbErr.WithDetails(err)
+		}
 
-	if rowsAffected == 0 {
-		return api.NewError(http.StatusConflict,
-			"workload was modified by a concurrent request; retry", nil)
-	}
+		if rowsAffected == 0 {
+			return api.NewError(http.StatusConflict,
+				"workload was modified by a concurrent request; retry", nil)
+		}
 
-	return nil
+		return nil
+	})
 }
 
 func DbUpsertWorkload(ctx context.Context, qRecord *models.WorkloadsQueueRecord) *api.Error {
-	dbErr := api.NewError(http.StatusServiceUnavailable, fmt.Sprintf("Failed to upsert %s", qRecord.DebugInfo()), nil)
+	return writeWorkloadConfiguration(ctx, qRecord, func(tx orm.DB) *api.Error {
+		dbErr := api.NewError(http.StatusServiceUnavailable, fmt.Sprintf("Failed to upsert %s", qRecord.DebugInfo()), nil)
 
-	// The trigger assigns the count. Reading it from this write keeps it paired
-	// with this configuration even if another request updates the same row.
-	_, err := runaidb.DB().WithContext(ctx).Table(models.WorkloadsQueueTableName).
-		Clauses(clause.Returning{Columns: []clause.Column{{Name: models.WorkloadsQueueColumnUpdateCount}}}).
-		Save(qRecord)
-	if err != nil {
-		logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("%s: %v", dbErr.Message, err)
-		return dbErr.WithDetails(err)
+		// The trigger assigns the count. Reading it from this write keeps it paired
+		// with this configuration even if another request updates the same row.
+		_, err := tx.Table(models.WorkloadsQueueTableName).
+			Clauses(clause.Returning{Columns: []clause.Column{{Name: models.WorkloadsQueueColumnUpdateCount}}}).
+			Save(qRecord)
+		if err != nil {
+			logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("%s: %v", dbErr.Message, err)
+			return dbErr.WithDetails(err)
+		}
+
+		return nil
+	})
+}
+
+// Capture the trigger-assigned count before another write can change it. Deletion
+// has its own queue writer and deliberately leaves the configuration count alone.
+func writeWorkloadConfiguration(ctx context.Context, workload *models.WorkloadsQueueRecord, write func(orm.DB) *api.Error) *api.Error {
+	db := runaidb.DB().WithContext(ctx)
+	if !workload.IsPublicYAMLSubmission() {
+		return write(db)
 	}
-
+	err := db.Transaction(func(tx orm.DB) error {
+		if writeErr := write(tx); writeErr != nil {
+			return writeErr
+		}
+		_, err := tx.Exec(`INSERT INTO sync_status
+			(workload_id, tenant_id, cluster_id, department_id, project_id, deleting, sent_to_agent, processed_by_agent, desired_update_count)
+			VALUES (?, ?, ?, ?, ?, false, 0, 0, ?)
+			ON CONFLICT (workload_id) DO UPDATE SET desired_update_count = EXCLUDED.desired_update_count`,
+			workload.ID, workload.TenantId, workload.ClusterId, workload.DepartmentId, workload.ProjectId, workload.UpdateCount)
+		return err
+	})
+	if err != nil {
+		var writeErr *api.Error
+		if errors.As(err, &writeErr) {
+			return writeErr
+		}
+		return api.NewError(http.StatusServiceUnavailable, "could not save workload configuration and update count", nil).WithDetails(err)
+	}
 	return nil
 }
 

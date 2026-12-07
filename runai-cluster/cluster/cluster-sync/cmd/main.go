@@ -221,7 +221,7 @@ func startWatchClients(kubeConfig *rest.Config, scheme *apiruntime.Scheme, ctx c
 	externalRLC := controllers.AddExternalWorkloadHandlerToCache(runaiBackendClient, cachedClient, workloadHandler)
 	distributedInferenceRLC := controllers.AddDistributedInferenceHandlerToCache(runaiBackendClient, cachedClient, workloadHandler)
 	controllers.AddPodGroupHandlerToCache(cachedClient, trainingRLC, workspaceRLC, distributedRLC, inferenceRLC, externalRLC, distributedInferenceRLC)
-	controllers.AddWorkloadRunnerHandlerToCache(cachedClient, externalRLC)
+	controllers.AddWorkloadRunnerHandlerToCache(ctx, cachedClient, externalRLC, runaiBackendClient)
 	controllers.AddRevisionHandlerToCache(runaiBackendClient, cachedClient)
 
 	policyHandler := handlers.NewPolicyHandler(runaiBackendClient, cachedClient)
