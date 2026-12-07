@@ -23,7 +23,8 @@ var _ = Describe("K8sObjectsHandler", func() {
 
 	BeforeEach(func() {
 		// namespaceFor does not touch any client or state on the handler,
-		// so a zero-value handler is enough for this unit.
+		// so a zero-value handler is enough for its specs. Specs that need
+		// kind handlers set them on the handler themselves.
 		handler = &K8sObjectsHandler{}
 	})
 
