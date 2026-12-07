@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"strings"
 
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-and-policies/composer"
 	"github.com/ghodss/yaml"
@@ -106,6 +107,24 @@ var _ = Describe("InferenceToKnativeComposer", func() {
 			assert: func(target *KnativeServiceTarget) {
 				assertInferenceAuthSidecar(target, "--email-domain=*")
 				Expect(target.Config.Networking).To(BeEmpty())
+			},
+		}),
+
+		Entry("serving proxy waits for Knative's default revision timeout when requestTimeoutSeconds is unset", composerCase{
+			specFile:             "auth_authenticated",
+			clusterStorageConfig: inferenceAuthTestConfig(),
+			assert: func(target *KnativeServiceTarget) {
+				Expect(target.Service.Spec.Template.Spec.TimeoutSeconds).To(BeNil())
+				Expect(servingProxyUpstreamTimeouts(target)).To(Equal([]string{"--upstream-timeout=300s"}))
+			},
+		}),
+
+		Entry("serving proxy upstream timeout follows requestTimeoutSeconds", composerCase{
+			specFile:             "auth_request_timeout",
+			clusterStorageConfig: inferenceAuthTestConfig(),
+			assert: func(target *KnativeServiceTarget) {
+				Expect(target.Service.Spec.Template.Spec.TimeoutSeconds).To(HaveValue(Equal(int64(120))))
+				Expect(servingProxyUpstreamTimeouts(target)).To(Equal([]string{"--upstream-timeout=120s"}))
 			},
 		}),
 
@@ -714,6 +733,15 @@ var _ = Describe("InferenceToKnativeComposer", func() {
 		Entry("latency", "latency", "knative_revision_request_latency", "hpa.autoscaling.knative.dev"),
 		Entry("custom", "custom_metric", "custom_metric", "hpa.autoscaling.knative.dev"),
 	)
+
+	DescribeTable("defaults the serving proxy upstream timeout like Knative defaults timeoutSeconds",
+		func(revisionTimeoutSeconds *int64, expected int64) {
+			Expect(servingProxyUpstreamTimeoutSeconds(revisionTimeoutSeconds)).To(Equal(expected))
+		},
+		Entry("unset uses the Knative default", nil, int64(300)),
+		Entry("zero uses the Knative default", convutils.Ref(int64(0)), int64(300)),
+		Entry("a set value is kept", convutils.Ref(int64(120)), int64(120)),
+	)
 })
 
 func runCase(tc composerCase) {
@@ -862,6 +890,23 @@ func assertInferenceAuthSidecar(target *KnativeServiceTarget, expectedArgs ...st
 		Name:         "runai-auth",
 		VolumeSource: corev1.VolumeSource{EmptyDir: &corev1.EmptyDirVolumeSource{}},
 	}))
+}
+
+// servingProxyUpstreamTimeouts returns every --upstream-timeout argument of the
+// serving-port oauth2-proxy container, failing when that container is missing.
+func servingProxyUpstreamTimeouts(target *KnativeServiceTarget) []string {
+	GinkgoHelper()
+
+	var servingProxy corev1.Container
+	Expect(target.Service.Spec.Template.Spec.Containers).To(
+		ContainElement(HaveField("Name", "runai-oauth2-proxy-0"), &servingProxy))
+	timeouts := []string{}
+	for _, arg := range servingProxy.Args {
+		if strings.HasPrefix(arg, "--upstream-timeout=") {
+			timeouts = append(timeouts, arg)
+		}
+	}
+	return timeouts
 }
 
 func assertCombinedInferenceAuthorization(target *KnativeServiceTarget) {
