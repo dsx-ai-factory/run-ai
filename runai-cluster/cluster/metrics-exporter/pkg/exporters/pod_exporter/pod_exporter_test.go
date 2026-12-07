@@ -35,6 +35,7 @@ const (
 	podName                 = "my-pod"
 	podNamespace            = "my-ns"
 	numberOfFractionDevices = "3"
+	mainGPUDevicesKey       = "nvidia.com/container.main.gpus.devices"
 )
 
 func TestGetName(t *testing.T) {
@@ -266,6 +267,61 @@ func TestGetGpuIndexFractionPod(t *testing.T) {
 	gpuIndex, err := exporter.GetGpuIndex()
 	assert.Nil(t, err)
 	assert.Equal(t, expectedGPUIndex, gpuIndex)
+}
+
+func TestGetGpuIndexReturnsDeviceIDsFromAnnotations(t *testing.T) {
+	const cdiDevicePrefix = "k8s.device-plugin.nvidia.com/gpu="
+	tests := []struct {
+		name        string
+		annotations map[string]string
+		expected    string
+	}{
+		{
+			name: "returns sorted IDs from existing containers only",
+			annotations: map[string]string{
+				mainGPUDevicesKey: "GPU-second,GPU-first",
+				"nvidia.com/container.main.gpu-memory.request": "10000Mi",
+				"nvidia.com/container.absent.gpus.devices":     "GPU-other",
+			},
+			expected: "GPU-first,GPU-second",
+		},
+		{
+			name: "returns unique nonempty IDs without CDI prefixes",
+			annotations: map[string]string{
+				mainGPUDevicesKey: " GPU-second, ," + cdiDevicePrefix + "GPU-first,",
+				"nvidia.com/container.sidecar.gpus.devices": cdiDevicePrefix + "GPU-second," + cdiDevicePrefix + "GPU-third",
+			},
+			expected: "GPU-first,GPU-second,GPU-third",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			pod := createPod()
+			pod.Status.Phase = v1.PodRunning
+			pod.Spec.Containers = []v1.Container{{Name: "main"}, {Name: "sidecar"}}
+			pod.Annotations = tt.annotations
+			exporter := NewPodExporter(context.TODO(), nil, pod, nil)
+
+			gpuIndex, err := exporter.GetGpuIndex()
+			assert.NoError(t, err)
+			assert.Equal(t, tt.expected, gpuIndex)
+		})
+	}
+}
+
+func TestGetGpuIndexAnnotationIDsTakePrecedenceOverVisibleDevicesEnv(t *testing.T) {
+	pod := createPod()
+	pod.Status.Phase = v1.PodRunning
+	pod.Annotations[mainGPUDevicesKey] = "GPU-first,GPU-second"
+	pod.Spec.Containers = []v1.Container{{
+		Name: "main",
+		Env:  []v1.EnvVar{{Name: clustercommonconstants.NvidiaVisibleDevices, Value: "all"}},
+	}}
+
+	exporter := NewPodExporter(context.TODO(), nil, pod, nil)
+	gpuIndex, err := exporter.GetGpuIndex()
+	assert.NoError(t, err)
+	assert.Equal(t, "GPU-first,GPU-second", gpuIndex)
 }
 
 func TestGetGpuIndexFractionPod_CDI(t *testing.T) {

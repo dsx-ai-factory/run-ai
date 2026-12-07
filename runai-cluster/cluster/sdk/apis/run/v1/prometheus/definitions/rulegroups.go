@@ -88,18 +88,18 @@ func DefaultRuleGroups(ruleGroupsConfig *RuleGroupsConfig) []monitoringv1.RuleGr
 			Expr:   intstr.FromString(`topk by(workload_id) (1,runai_workload_info)`),
 		},
 		{
-			// fixing the gpu label in runai_pod_gpu_info - gpu label value is actually the UUID so we are taking the UUID from the dcgm metric
+			// fixing the gpu label in runai_pod_gpu_info - gpu label value is actually the UUID so we are taking the GPU index from the dcgm metric
 			Record: "runai_pod_gpu_info_fixed",
-			// KAI fraction pods get NVIDIA_VISIBLE_DEVICES at container-create via NRI, never in
-			// the pod spec, so the exporter emits no gpu label for them and the first branch is
-			// empty. metricsd carries the pod-to-GPU mapping on its own series; take it from there
-			// for exactly those pods, so one is never counted from both sources.
+			// KAI fraction pods can get NVIDIA_VISIBLE_DEVICES at container-create via NRI, outside
+			// the pod spec, so the first branch may not resolve all GPU assignments.
+			// metricsd carries the pod-to-GPU mapping on its own series; take it from there
+			// for each missing pod/GPU UUID pair, so one is never counted from both sources.
 			//
 			// group, not count: downstream rules multiply by this value, so it has to be 1 however
 			// many series metricsd emits for the pod.
 			Expr: intstr.FromString(
 				`(label_replace(runai_pod_gpu_info{gpu!=""}, "UUID", "$1", "gpu", "(.*)")) * on (UUID) group_left(gpu) (count(runai_dcgm_gpu_utilization) by (UUID, gpu))` +
-					` or (group by (pod_uuid, gpu, UUID) (label_replace(runai_pod_gpu_utilization, "UUID", "$1", "gpu_uuid", "(.*)")) unless on (pod_uuid) runai_pod_gpu_info{gpu!=""})`),
+					` or on (pod_uuid, UUID) (group by (pod_uuid, gpu, UUID) (label_replace(runai_pod_gpu_utilization, "UUID", "$1", "gpu_uuid", "(.*)")))`),
 		},
 		{
 			Record: "runai_pod_info_unique", // same
