@@ -26,6 +26,10 @@ type nested struct {
 	internal flags
 }
 
+func applierFor(rawBuildFlags string) Applier {
+	return &buildFlagsApplier{rawBuildFlags: rawBuildFlags}
+}
+
 func defaultFlags() *flags {
 	return &flags{Edition: "community", Verbose: true, Runtime: "default"}
 }
@@ -50,11 +54,11 @@ func TestApply(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			conf := flags{}
-			if err := apply(&conf, defaultFlags(), tt.raw); err != nil {
-				t.Fatalf("apply with %q: %v", tt.raw, err)
+			if err := applierFor(tt.raw).Apply(&conf, defaultFlags()); err != nil {
+				t.Fatalf("Apply with %q: %v", tt.raw, err)
 			}
 			if conf != tt.want {
-				t.Fatalf("apply with %q: got %+v, want %+v", tt.raw, conf, tt.want)
+				t.Fatalf("Apply with %q: got %+v, want %+v", tt.raw, conf, tt.want)
 			}
 		})
 	}
@@ -62,8 +66,8 @@ func TestApply(t *testing.T) {
 
 func TestApplyDropsWhatTheConfigHeld(t *testing.T) {
 	conf := flags{UseMocks: true, Edition: "from-env", Verbose: false, Runtime: "from-env", Untagged: true}
-	if err := apply(&conf, defaultFlags(), ""); err != nil {
-		t.Fatalf("apply: %v", err)
+	if err := applierFor("").Apply(&conf, defaultFlags()); err != nil {
+		t.Fatalf("Apply: %v", err)
 	}
 	want := flags{Edition: "community", Verbose: true, Runtime: "from-env", Untagged: true}
 	if conf != want {
@@ -78,8 +82,8 @@ func TestApplyNestedStructs(t *testing.T) {
 		internal: flags{UseMocks: true},
 	}
 	defaults := nested{Inner: *defaultFlags()}
-	if err := apply(&conf, &defaults, "edition=enterprise"); err != nil {
-		t.Fatalf("apply: %v", err)
+	if err := applierFor("edition=enterprise").Apply(&conf, &defaults); err != nil {
+		t.Fatalf("Apply: %v", err)
 	}
 	if want := (flags{Edition: "enterprise", Verbose: true}); conf.Inner != want {
 		t.Fatalf("Inner: got %+v, want %+v", conf.Inner, want)
@@ -90,8 +94,8 @@ func TestApplyNestedStructs(t *testing.T) {
 
 	conf.Ptr = &flags{UseMocks: true}
 	defaults.Ptr = defaultFlags()
-	if err := apply(&conf, &defaults, ""); err != nil {
-		t.Fatalf("apply: %v", err)
+	if err := applierFor("").Apply(&conf, &defaults); err != nil {
+		t.Fatalf("Apply: %v", err)
 	}
 	if want := (flags{Edition: "community", Verbose: true}); *conf.Ptr != want {
 		t.Fatalf("Ptr with a default: got %+v, want %+v", *conf.Ptr, want)
@@ -136,15 +140,15 @@ func TestApplyErrors(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			err := apply(tt.conf, tt.defaults, tt.raw)
+			err := applierFor(tt.raw).Apply(tt.conf, tt.defaults)
 			if err == nil {
-				t.Fatalf("apply with %q: want an error containing %q, got nil", tt.raw, tt.want)
+				t.Fatalf("Apply with %q: want an error containing %q, got nil", tt.raw, tt.want)
 			}
 			if !strings.HasPrefix(err.Error(), "buildflags: ") {
-				t.Fatalf("apply with %q: error = %q, want the buildflags prefix", tt.raw, err)
+				t.Fatalf("Apply with %q: error = %q, want the buildflags prefix", tt.raw, err)
 			}
 			if !strings.Contains(err.Error(), tt.want) {
-				t.Fatalf("apply with %q: error = %q, want it to contain %q", tt.raw, err, tt.want)
+				t.Fatalf("Apply with %q: error = %q, want it to contain %q", tt.raw, err, tt.want)
 			}
 		})
 	}
@@ -155,7 +159,7 @@ func TestApplyUsesRaw(t *testing.T) {
 		t.Skipf("raw overridden at build time (%q)", raw)
 	}
 	conf := flags{UseMocks: true}
-	if err := Apply(&conf, &flags{}); err != nil {
+	if err := NewApplier().Apply(&conf, &flags{}); err != nil {
 		t.Fatalf("Apply: %v", err)
 	}
 	if conf.UseMocks {

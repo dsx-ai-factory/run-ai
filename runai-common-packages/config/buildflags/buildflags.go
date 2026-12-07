@@ -15,114 +15,112 @@ import (
 // raw is set at link time: -ldflags "-X <this package>.raw=key=value,key=value".
 var raw string
 
-var setters = map[reflect.Kind]func(target reflect.Value, value string) error{
-	reflect.String: func(target reflect.Value, value string) error {
-		target.SetString(value)
-		return nil
-	},
-	reflect.Bool: func(target reflect.Value, value string) error {
-		b, err := strconv.ParseBool(value)
-		if err != nil {
-			return fmt.Errorf("%q is not a boolean", value)
-		}
-		target.SetBool(b)
-		return nil
-	},
+type Applier interface {
+	Apply(conf, defaults any) error
 }
 
-// Apply makes every field of conf tagged config:"buildflag" depend on the build
-// only: it takes the value of the same field in defaults, then the value the
-// build set for the field's mapstructure key. Whatever conf held before is dropped.
-func Apply(conf, defaults any) error {
-	return apply(conf, defaults, raw)
+func NewApplier() Applier {
+	return &buildFlagsApplier{rawBuildFlags: raw}
 }
 
-func apply(conf, defaults any, raw string) error {
-	dst, def := reflect.ValueOf(conf), reflect.ValueOf(defaults)
-	if !isStructPointer(dst) || !isStructPointer(def) || dst.Type() != def.Type() {
+type buildFlagsApplier struct {
+	rawBuildFlags string
+}
+
+func (a *buildFlagsApplier) Apply(conf, defaults any) error {
+	confValue, defaultsValue := reflect.ValueOf(conf), reflect.ValueOf(defaults)
+	if !isPointerToStruct(confValue) || !isPointerToStruct(defaultsValue) || confValue.Type() != defaultsValue.Type() {
 		return fmt.Errorf("buildflags: need two pointers to the same struct type, got %T and %T", conf, defaults)
 	}
-	values, err := parse(raw)
+	flagValues, err := a.parseBuildFlags()
 	if err != nil {
 		return fmt.Errorf("buildflags: %w", err)
 	}
-	if err := fill(dst.Elem(), def.Elem(), values); err != nil {
+	if err := a.applyBuildFlagsToStruct(confValue.Elem(), defaultsValue.Elem(), flagValues); err != nil {
 		return fmt.Errorf("buildflags: %w", err)
 	}
 	return nil
 }
 
-func fill(dst, def reflect.Value, values map[string]string) error {
-	for i := range dst.NumField() {
-		field, target, fallback := dst.Type().Field(i), dst.Field(i), def.Field(i)
-		if !field.IsExported() {
-			continue
-		}
-		if field.Tag.Get("config") == "buildflag" {
-			if err := setFlag(field, target, fallback, values); err != nil {
-				return err
-			}
-			continue
-		}
-
-		if target.Kind() == reflect.Pointer {
-			if !isStructPointer(target) {
-				continue
-			}
-			target = target.Elem()
-			if fallback.IsNil() {
-				fallback = reflect.Zero(target.Type())
-			} else {
-				fallback = fallback.Elem()
-			}
-		}
-		if target.Kind() == reflect.Struct {
-			if err := fill(target, fallback, values); err != nil {
-				return err
-			}
-		}
+func (a *buildFlagsApplier) parseBuildFlags() (map[string]string, error) {
+	flagValues := map[string]string{}
+	if a.rawBuildFlags == "" {
+		return flagValues, nil
 	}
-	return nil
-}
-
-func setFlag(field reflect.StructField, target, fallback reflect.Value, values map[string]string) error {
-	key, _, _ := strings.Cut(field.Tag.Get("mapstructure"), ",")
-	if key == "" {
-		return fmt.Errorf("field %s needs a mapstructure tag to name its build flag", field.Name)
-	}
-	set, supported := setters[target.Kind()]
-	if !supported {
-		return fmt.Errorf("field %s has unsupported type %s, use bool or string", field.Name, target.Type())
-	}
-
-	target.Set(fallback)
-	if value, ok := values[key]; ok {
-		if err := set(target, value); err != nil {
-			return fmt.Errorf("value of %q: %w", key, err)
-		}
-	}
-	return nil
-}
-
-func parse(raw string) (map[string]string, error) {
-	values := map[string]string{}
-	if raw == "" {
-		return values, nil
-	}
-	for entry := range strings.SplitSeq(raw, ",") {
+	for entry := range strings.SplitSeq(a.rawBuildFlags, ",") {
 		key, value, ok := strings.Cut(entry, "=")
 		key = strings.TrimSpace(key)
 		if !ok || key == "" {
 			return nil, fmt.Errorf("malformed entry %q, want key=value", entry)
 		}
-		if _, dup := values[key]; dup {
+		if _, duplicate := flagValues[key]; duplicate {
 			return nil, fmt.Errorf("flag %q is set twice", key)
 		}
-		values[key] = strings.TrimSpace(value)
+		flagValues[key] = strings.TrimSpace(value)
 	}
-	return values, nil
+	return flagValues, nil
 }
 
-func isStructPointer(v reflect.Value) bool {
-	return v.Kind() == reflect.Pointer && !v.IsNil() && v.Elem().Kind() == reflect.Struct
+func (a *buildFlagsApplier) applyBuildFlagsToStruct(confStruct, defaultsStruct reflect.Value, flagValues map[string]string) error {
+	for i := range confStruct.NumField() {
+		field := confStruct.Type().Field(i)
+		confField, defaultField := confStruct.Field(i), defaultsStruct.Field(i)
+		if !field.IsExported() {
+			continue
+		}
+		if field.Tag.Get("config") == "buildflag" {
+			if err := a.applyBuildFlagToField(field, confField, defaultField, flagValues); err != nil {
+				return err
+			}
+			continue
+		}
+
+		if confField.Kind() == reflect.Pointer {
+			if !isPointerToStruct(confField) {
+				continue
+			}
+			confField = confField.Elem()
+			if defaultField.IsNil() {
+				defaultField = reflect.Zero(confField.Type())
+			} else {
+				defaultField = defaultField.Elem()
+			}
+		}
+		if confField.Kind() == reflect.Struct {
+			if err := a.applyBuildFlagsToStruct(confField, defaultField, flagValues); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+func (a *buildFlagsApplier) applyBuildFlagToField(field reflect.StructField, confField, defaultField reflect.Value, flagValues map[string]string) error {
+	flagKey, _, _ := strings.Cut(field.Tag.Get("mapstructure"), ",")
+	if flagKey == "" {
+		return fmt.Errorf("field %s needs a mapstructure tag to name its build flag", field.Name)
+	}
+	if kind := confField.Kind(); kind != reflect.Bool && kind != reflect.String {
+		return fmt.Errorf("field %s has unsupported type %s, use bool or string", field.Name, confField.Type())
+	}
+
+	confField.Set(defaultField)
+	flagValue, isSet := flagValues[flagKey]
+	if !isSet {
+		return nil
+	}
+	if confField.Kind() == reflect.String {
+		confField.SetString(flagValue)
+		return nil
+	}
+	parsed, err := strconv.ParseBool(flagValue)
+	if err != nil {
+		return fmt.Errorf("value of %q: %q is not a boolean", flagKey, flagValue)
+	}
+	confField.SetBool(parsed)
+	return nil
+}
+
+func isPointerToStruct(value reflect.Value) bool {
+	return value.Kind() == reflect.Pointer && !value.IsNil() && value.Elem().Kind() == reflect.Struct
 }
