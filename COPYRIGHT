@@ -18107,7 +18107,7 @@ Components:
   github.com/go-openapi/jsonreference v0.21.6
   github.com/go-openapi/jsonreference v1.0.2
   github.com/go-openapi/jsonreference v1.0.3
-  github.com/go-openapi/loads v0.25.4
+  github.com/go-openapi/loads v0.25.5
   github.com/go-openapi/runtime v0.33.5
   github.com/go-openapi/runtime/server-middleware v0.33.5
   github.com/go-openapi/spec v1.0.2
@@ -18160,7 +18160,7 @@ Components:
   github.com/go-openapi/swag/yamlutils v0.27.1
   github.com/go-openapi/swag/yamlutils v0.29.2
   github.com/go-openapi/swag/yamlutils v0.29.3
-  github.com/go-openapi/validate v1.0.3
+  github.com/go-openapi/validate v1.0.4
   github.com/golang/mock/gomock v1.6.0
   github.com/google/btree v1.1.3
   github.com/google/cel-go v0.29.0
