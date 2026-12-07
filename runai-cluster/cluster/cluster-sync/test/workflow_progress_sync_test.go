@@ -129,15 +129,17 @@ var _ = Describe("WorkflowProgressHandler", func() {
 		})
 
 		It("sends all the entries again after the control plane didn't have the workflow", func() {
-			updateStatus = http.StatusPreconditionFailed
-			externalWorkload := progressWorkflow(workloadName1, workloadId1, "Running")
-
+			externalWorkload := progressWorkflow(workloadName1, workloadId1, "Running", "Running")
 			Expect(progressHandler.HandleUpdate(externalWorkload)).To(Succeed())
 			Expect(updates).To(Receive())
 
+			updateStatus = http.StatusPreconditionFailed
+			Expect(progressHandler.HandleUpdate(withProgress(externalWorkload, "Running", "Completed"))).To(Succeed())
+			Expect(entryPaths((<-updates).Entries)).To(Equal([]string{"a(0)"}))
+
 			updateStatus = http.StatusNoContent
 			Expect(progressHandler.HandleUpdate(externalWorkload)).To(Succeed())
-			Expect(entryPaths((<-updates).Entries)).To(Equal([]string{"a"}))
+			Expect(entryPaths((<-updates).Entries)).To(Equal([]string{"a", "a(0)"}))
 		})
 
 		It("fails on an error, so that the change is retried", func() {
