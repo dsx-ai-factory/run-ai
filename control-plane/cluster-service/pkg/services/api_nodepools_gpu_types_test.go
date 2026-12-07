@@ -30,6 +30,12 @@ import (
 )
 
 var _ = Describe("Nodepool gpu types", Ordered, func() {
+	clusterDao := dao.NewClusterDao()
+	nodepoolDao := dao.NewNodepoolDao()
+	nodeDao := dao.NewNodeDao()
+	networkTopologyDao := dao.NewNetworkTopologyDao()
+	nodeNumaDao := dao.NewNodeNumaDao()
+
 	const (
 		tenantId    = int32(40873)
 		tenantIdStr = "40873"
@@ -117,11 +123,11 @@ var _ = Describe("Nodepool gpu types", Ordered, func() {
 		orgClient.On("NodePoolDeleted", mock.Anything, mock.Anything, mock.Anything, mock.Anything).Return(nil)
 		orgClient.On("DefaultNodePoolCreated", mock.Anything, mock.Anything, mock.Anything).Return(nil)
 
-		nodepoolService = services.NewNodePoolsApiService(tenantSettingsClient, orgClient, nil)
-		nodeService = services.NewNodeService(tenantSettingsClient, nil)
+		nodepoolService = services.NewNodePoolsApiService(tenantSettingsClient, orgClient, nil, clusterDao, nodepoolDao, nodeDao, networkTopologyDao)
+		nodeService = services.NewNodeService(tenantSettingsClient, nil, clusterDao, nodeDao, nodeNumaDao)
 
 		var dbErr *api.Error
-		cluster, dbErr = dao.CreateCluster(testCtx, &models.Cluster{
+		cluster, dbErr = clusterDao.CreateCluster(testCtx, &models.Cluster{
 			Name:     clusterNameGenerator.Generate("nodepool-gpu-types"),
 			TenantId: tenantId,
 			Domain:   "gpu-types.test",
@@ -129,7 +135,7 @@ var _ = Describe("Nodepool gpu types", Ordered, func() {
 		})
 		Expect(dbErr).To(BeNil())
 
-		otherCluster, dbErr = dao.CreateCluster(testCtx, &models.Cluster{
+		otherCluster, dbErr = clusterDao.CreateCluster(testCtx, &models.Cluster{
 			Name:     clusterNameGenerator.Generate("nodepool-gpu-types"),
 			TenantId: tenantId,
 			Domain:   "gpu-types.test",
@@ -251,21 +257,21 @@ var _ = Describe("Nodepool gpu types", Ordered, func() {
 		)
 
 		It("excludes nodes in deleting pools", func() {
-			Expect(dao.SetNodepoolPhase(testCtx, tenantId, "gpu-types-test-user", poolID, api.NODEPOOLPHASE_DELETING)).To(Succeed())
+			Expect(nodepoolDao.SetNodepoolPhase(testCtx, tenantId, "gpu-types-test-user", poolID, api.NODEPOOLPHASE_DELETING)).To(Succeed())
 			nodes := list(testCtx, clusterID, modelFilter+"&nodePoolIds="+poolID+","+secondID)
 			Expect(nodes).To(Equal([]api.NodeSummary{{Name: "worker-08", NodePoolId: secondID}}))
 		})
 	})
 	AfterAll(func() {
 		for _, id := range createdIds {
-			Expect(dao.DeleteNodepool(testCtx, tenantId, "", id)).To(BeNil())
+			Expect(nodepoolDao.DeleteNodepool(testCtx, tenantId, "", id)).To(BeNil())
 		}
 		for _, c := range []*models.Cluster{cluster, otherCluster} {
 			if c == nil {
 				continue
 			}
-			Expect(dao.DeleteClusterNodes(testCtx, tenantId, c.ID.String())).To(Succeed())
-			Expect(dao.DeleteCluster(testCtx, c.ID.String(), tenantId)).To(BeNil())
+			Expect(nodeDao.DeleteClusterNodes(testCtx, tenantId, c.ID.String())).To(Succeed())
+			Expect(clusterDao.DeleteCluster(testCtx, c.ID.String(), tenantId)).To(BeNil())
 		}
 	})
 
