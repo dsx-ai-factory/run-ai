@@ -3405,7 +3405,8 @@ export interface NodePool {
 
 export const NodePoolOperationEnum = {
     Created: 'CREATED',
-    Deleted: 'DELETED'
+    Deleted: 'DELETED',
+    Updated: 'UPDATED'
 } as const;
 
 export type NodePoolOperationEnum = typeof NodePoolOperationEnum[keyof typeof NodePoolOperationEnum];

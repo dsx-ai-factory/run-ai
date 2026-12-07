@@ -7870,6 +7870,7 @@ components:
           enum:
           - CREATED
           - DELETED
+          - UPDATED
           type: string
       required:
       - clusterId

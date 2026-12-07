@@ -7,6 +7,7 @@ package services_test
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 
@@ -58,6 +59,7 @@ var _ = Describe("ApiNodepoolsSettings - node pool settings from package", Order
 		orgClient.On("NodePoolCreated", mock.Anything, mock.Anything, mock.Anything, mock.Anything).Return(nil)
 		orgClient.On("NodePoolDeleted", mock.Anything, mock.Anything, mock.Anything).Return(nil)
 		orgClient.On("DefaultNodePoolCreated", mock.Anything, mock.Anything, mock.Anything).Return(nil)
+		orgClient.On("NodePoolUpdated", mock.Anything, mock.Anything, mock.Anything).Return(nil)
 		nodepoolService = services.NewNodePoolsApiService(tenantSettingsClient, orgClient, nil, clusterDao, nodepoolDao, nodeDao, networkTopologyDao)
 
 		cluster, err := clusterDao.CreateCluster(ctx, &models.Cluster{
@@ -196,6 +198,7 @@ var _ = Describe("ApiNodepoolsSettings - node pool settings from package", Order
 		// disabling cpuResourcesQuota also calls org-unit-service to wipe project/department quota; stub it.
 		orgClientForSettings := &org_unit_service_client_mock.IOrgUnitClient{}
 		orgClientForSettings.On("UpdateOrgUnitSettings", mock.Anything, mock.Anything, mock.Anything).Return(nil)
+		orgClientForSettings.On("NodePoolUpdated", mock.Anything, mock.Anything, mock.Anything).Return(nil)
 		settingsService := services.NewSettingsService(orgClientForSettings, nodepoolDao)
 
 		setNodePoolSettingMock := func(key api.NodePoolSettingsKeyEnum, expectedValue interface{}) {
@@ -221,8 +224,16 @@ var _ = Describe("ApiNodepoolsSettings - node pool settings from package", Order
 			}
 		})
 
+		tenantNodepools := func() []models.Nodepool {
+			nps, dbErr := nodepoolDao.GetNodepoolsForTenants(ctx, []string{tenantIdStr}, nil)
+			Expect(dbErr).To(BeNil())
+			Expect(nps).ToNot(BeEmpty())
+			return nps
+		}
+
 		It("enabling projectManualOverQuota sets AllowAdjustableWeights on all tenant nodepools", func() {
 			setNodePoolSettingMock(api.NODEPOOLSETTINGSKEYENUM_PROJECT_MANUAL_OVER_QUOTA, settings.ProjectManualOverQuota{Enabled: true})
+			callsBefore := len(orgClientForSettings.Calls)
 
 			resp, err := settingsService.UpdateNodePoolSettingByKey(ctx,
 				api.NODEPOOLSETTINGSKEYENUM_PROJECT_MANUAL_OVER_QUOTA, api.UpdateNodePoolSettingByKeyRequest{Enabled: ptr.To(true)}, "")
@@ -234,6 +245,33 @@ var _ = Describe("ApiNodepoolsSettings - node pool settings from package", Order
 			Expect(nps).ToNot(BeEmpty())
 			for _, m := range nps {
 				Expect(m.AllowAdjustableWeights).To(BeTrue())
+			}
+
+			notified := orgClientForSettings.Calls[callsBefore:]
+			tenantNps := tenantNodepools()
+			Expect(notified).To(HaveLen(len(tenantNps)))
+			for i, np := range tenantNps {
+				Expect(notified[i].Method).To(Equal("NodePoolUpdated"))
+				Expect(notified[i].Arguments.Get(1)).To(Equal(np.ClusterId.String()))
+				Expect(notified[i].Arguments.Get(2)).To(Equal(fmt.Sprintf("%d", np.ID)))
+				Expect(notified[i].Arguments.Get(0).(context.Context).Value(runaictx.CfTenantId)).To(Equal(tenantIdStr))
+			}
+		})
+
+		It("fails with 503 naming the nodepools that were not synced, keeping the setting saved", func() {
+			failingOrgClient := &org_unit_service_client_mock.IOrgUnitClient{}
+			failingOrgClient.On("NodePoolUpdated", mock.Anything, mock.Anything, mock.Anything).Return(errors.New("org-unit-service is down"))
+			failingSettingsService := services.NewSettingsService(failingOrgClient, nodepoolDao)
+			setNodePoolSettingMock(api.NODEPOOLSETTINGSKEYENUM_PROJECT_MANUAL_OVER_QUOTA, settings.ProjectManualOverQuota{Enabled: false})
+
+			resp, err := failingSettingsService.UpdateNodePoolSettingByKey(ctx,
+				api.NODEPOOLSETTINGSKEYENUM_PROJECT_MANUAL_OVER_QUOTA, api.UpdateNodePoolSettingByKeyRequest{Enabled: ptr.To(false)}, "")
+			Expect(err).To(BeNil())
+			Expect(resp.Code).To(Equal(http.StatusServiceUnavailable))
+			tenantNps := tenantNodepools()
+			Expect(resp.Body.(api.Error).Message).To(ContainSubstring(tenantNps[0].Name))
+			for _, np := range tenantNps {
+				Expect(np.AllowAdjustableWeights).To(BeFalse())
 			}
 		})
 

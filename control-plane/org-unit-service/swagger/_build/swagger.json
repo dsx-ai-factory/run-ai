@@ -5555,7 +5555,8 @@
             "type": "string",
             "enum": [
               "CREATED",
-              "DELETED"
+              "DELETED",
+              "UPDATED"
             ]
           }
         }

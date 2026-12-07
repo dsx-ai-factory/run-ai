@@ -28,6 +28,7 @@ type IOrgUnitClient interface {
 	IOrgUnitExternalClient
 	NodePoolCreated(ctx context.Context, clusterId string, nodePoolId string, nodePoolName string) error
 	NodePoolDeleted(ctx context.Context, clusterId string, nodePoolId string, nodePoolName string) error
+	NodePoolUpdated(ctx context.Context, clusterId string, nodePoolId string) error
 	DefaultNodePoolCreated(ctx context.Context, clusterId string, nodePoolId string) error
 	ClusterDeleted(ctx context.Context, clusterId string) error
 	GetProjectById(ctx context.Context, projectId string) (*openapi.Project, *openapi.Error)

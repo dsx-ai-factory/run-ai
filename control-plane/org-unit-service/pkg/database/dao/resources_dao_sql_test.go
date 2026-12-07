@@ -184,6 +184,24 @@ var _ = Describe("Resources DAO SQL", func() {
 			Expect(got).To(BeNil())
 		})
 	})
+	Describe("TouchNodepoolResources", func() {
+		It("touches every resources row of the nodepool for projects and departments, changing no value", func() {
+			query := func(table string) string {
+				return "UPDATE resources SET updated_at=now() FROM " + table + " WHERE " + table + ".org_unit_data_id = resources.org_unit_data_id AND " +
+					"resources.node_pool_id = ? AND " + table + ".tenant_id = ? AND " + table + ".cluster_id = ? AND " +
+					table + ".deleted_at is NULL and resources.deleted_at is NULL;"
+			}
+			mocker := setupSQLMock()
+			mocker.ExpectTransaction().Begin()
+			mocker.ExpectExec(query("project")).Returns(1)
+			mocker.ExpectExec(query("department")).Returns(1)
+			mocker.ExpectTransaction().Commit()
+
+			err := TouchNodepoolResources(context.Background(), testTenantID, testClusterID().String(), testNodePoolID)
+			Expect(err).NotTo(HaveOccurred())
+		})
+	})
+
 	Describe("NodepoolResetResources", func() {
 		It("succeeds", func() {
 			mocker := setupSQLMock()

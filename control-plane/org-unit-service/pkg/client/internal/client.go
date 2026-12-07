@@ -144,6 +144,15 @@ func (client *OrgUnitClient) NodePoolDeleted(ctx context.Context, clusterId stri
 	return err
 }
 
+func (client *OrgUnitClient) NodePoolUpdated(ctx context.Context, clusterId string, nodePoolId string) error {
+	_, err := client.ApiClient.NotificationsAPI.NodePoolUpdated(ctx).Default_(false).NodePool(openapi.NodePool{
+		Id:        &nodePoolId,
+		ClusterId: clusterId,
+		Operation: "UPDATED",
+	}).Execute()
+	return err
+}
+
 func (client *OrgUnitClient) DefaultNodePoolCreated(ctx context.Context, clusterId string, nodePoolId string) error {
 	_, err := client.ApiClient.NotificationsAPI.NodePoolUpdated(ctx).Default_(true).NodePool(openapi.NodePool{
 		Id:        &nodePoolId,

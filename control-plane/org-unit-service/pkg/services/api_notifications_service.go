@@ -47,6 +47,7 @@ func NewNotificationsApiService(clustersApiService cluster_service_client.IClust
 const (
 	CreatedOperation  = "CREATED"
 	DeletedOperation  = "DELETED"
+	UpdatedOperation  = "UPDATED"
 	NoLimitMinVersion = "2.11"
 )
 
@@ -69,6 +70,13 @@ func (s *NotificationsApiService) NodePoolUpdated(ctx context.Context, default_ 
 	clusterId, err := uuid.Parse(nodePool.ClusterId)
 	if err != nil {
 		return HandleError(err, http.StatusBadRequest, fmt.Sprintf("failed to parse cluster id %s", nodePool.ClusterId)), nil
+	}
+
+	if nodePool.Operation == UpdatedOperation {
+		if err := dao.TouchNodepoolResources(ctx, *tenantId, clusterId.String(), nodePoolId); err != nil {
+			return HandleError(err, http.StatusInternalServerError, fmt.Sprintf("failed to mark the org units of node pool %s for sync", nodePoolId)), nil
+		}
+		return api.Response(http.StatusOK, nil), nil
 	}
 
 	if nodePool.Operation != CreatedOperation && nodePool.Operation != DeletedOperation {

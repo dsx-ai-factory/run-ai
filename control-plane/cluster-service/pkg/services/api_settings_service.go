@@ -178,6 +178,13 @@ func (s *SettingsService) UpdateNodePoolSettingByKey(ctx context.Context, key ap
 		return api.Response(http.StatusServiceUnavailable, api.NewError(http.StatusServiceUnavailable, errMessage, err)), nil
 	}
 
+	if key == api.NODEPOOLSETTINGSKEYENUM_PROJECT_MANUAL_OVER_QUOTA {
+		if apiErr := s.notifyOrgUnitsOfWeightsMode(ctx, key, resolvedTenantId); apiErr != nil {
+			logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("%s", apiErr.Message)
+			return NewErrorResponse(apiErr), nil
+		}
+	}
+
 	// Disabling CPU quota must also wipe the CPU/memory quota values on the tenant's projects and
 	// departments. That data lives in org-unit-service, so trigger its DisableCpuQuota via the internal
 	// settings endpoint. This replaces the temp-backend-settings PostSave that used to do it; both the UI
@@ -194,6 +201,35 @@ func (s *SettingsService) UpdateNodePoolSettingByKey(ctx context.Context, key ap
 	}
 
 	return api.Response(http.StatusOK, value), nil
+}
+
+// notifyOrgUnitsOfWeightsMode runs after the nodepools are saved. org-unit-service derives the weights it syncs to the
+// cluster from the saved capabilities, and a weights switch changes no org unit row, so the agent would never re-pull
+// them. It covers every nodepool of the tenant, switched or not: the request may be the retry of one whose notifications
+// failed after the save.
+func (s *SettingsService) notifyOrgUnitsOfWeightsMode(ctx context.Context, key api.NodePoolSettingsKeyEnum, tenantId string) *api.Error {
+	nodepools, err := s.nodepoolDao.GetNodepoolsForTenants(ctx, []string{tenantId}, nil)
+	if err != nil {
+		return api.NewError(http.StatusServiceUnavailable, fmt.Sprintf(
+			"node pool setting '%s' was saved, but listing tenant '%s' node pools to sync their departments and projects to the cluster failed. Send the request again",
+			key, tenantId), err)
+	}
+
+	// org-unit-service resolves the tenant from the request context, which for a management tenant is the caller's.
+	orgUnitCtx := context.WithValue(ctx, runaictx.CfTenantId, tenantId)
+	var failed []string
+	for _, nodepool := range nodepools {
+		if err := s.orgUnitClient.NodePoolUpdated(orgUnitCtx, nodepool.ClusterId.String(), strconv.Itoa(int(nodepool.ID))); err != nil {
+			logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("Failed to notify org-unit-service that nodepool %s was updated: %v", nodepool.Name, err)
+			failed = append(failed, nodepool.Name)
+		}
+	}
+	if len(failed) > 0 {
+		return api.NewError(http.StatusServiceUnavailable, fmt.Sprintf(
+			"node pool setting '%s' was saved, but the departments and projects of node pools %s were not synced to the cluster. Send the request again",
+			key, strings.Join(failed, ", ")), nil)
+	}
+	return nil
 }
 
 // propagateNodePoolSetting applies the updated setting value to all of the tenant's node pools by
