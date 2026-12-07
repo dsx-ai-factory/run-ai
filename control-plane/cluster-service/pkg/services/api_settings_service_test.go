@@ -11,6 +11,7 @@ import (
 	"net/http"
 
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/internal/generated/pkg/api"
+	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/database/dao"
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/services"
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/settings"
 	org_unit_service_client_mock "github.com/dsx-ai-factory/run-ai/control-plane/org-unit-service/pkg/client/mocks"
@@ -25,6 +26,8 @@ import (
 )
 
 var _ = Describe("ClusterSettingsService", func() {
+	nodepoolDao := dao.NewNodepoolDao()
+
 	const settingsTestTenantId = "test-tenant-id"
 
 	var (
@@ -39,7 +42,7 @@ var _ = Describe("ClusterSettingsService", func() {
 
 		ctx = context.WithValue(context.Background(), runaictx.CfTenantId, settingsTestTenantId)
 
-		testSubject = services.NewSettingsService(org_unit_service_client_mock.NewIOrgUnitClient(GinkgoT()))
+		testSubject = services.NewSettingsService(org_unit_service_client_mock.NewIOrgUnitClient(GinkgoT()), nodepoolDao)
 	})
 
 	Describe("GetClusterSettings", func() {
@@ -196,6 +199,8 @@ var _ = Describe("ClusterSettingsService", func() {
 })
 
 var _ = Describe("NodePoolSettingsService", func() {
+	nodepoolDao := dao.NewNodepoolDao()
+
 	// numeric so UpdateNodePoolSettingByKey can parse it and propagate to (non-existent) tenant nodepools
 	const settingsTestTenantId = "999999"
 
@@ -213,7 +218,7 @@ var _ = Describe("NodePoolSettingsService", func() {
 		ctx = context.WithValue(context.Background(), runaictx.CfTenantId, settingsTestTenantId)
 
 		orgUnitClientMock = org_unit_service_client_mock.NewIOrgUnitClient(GinkgoT())
-		testSubject = services.NewSettingsService(orgUnitClientMock)
+		testSubject = services.NewSettingsService(orgUnitClientMock, nodepoolDao)
 	})
 
 	Describe("GetNodePoolSettings", func() {

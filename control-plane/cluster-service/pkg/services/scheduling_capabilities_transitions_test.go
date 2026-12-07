@@ -32,6 +32,11 @@ import (
 )
 
 var _ = Describe("Nodepool scheduling capability transitions", Ordered, func() {
+	clusterDao := dao.NewClusterDao()
+	nodepoolDao := dao.NewNodepoolDao()
+	nodeDao := dao.NewNodeDao()
+	networkTopologyDao := dao.NewNetworkTopologyDao()
+
 	ctx := createContext()
 	var clusterId string
 	var createdNodepools []api.Nodepool
@@ -40,7 +45,7 @@ var _ = Describe("Nodepool scheduling capability transitions", Ordered, func() {
 	var nodepoolService api.NodePoolsAPIServicer
 
 	BeforeAll(func() {
-		cluster, err := dao.CreateCluster(ctx, &models.Cluster{Name: "cluster-for-np-capabilities", TenantId: tenantId, Domain: "xyz", Version: "v2.24"})
+		cluster, err := clusterDao.CreateCluster(ctx, &models.Cluster{Name: "cluster-for-np-capabilities", TenantId: tenantId, Domain: "xyz", Version: "v2.24"})
 		Expect(err).To(BeNil())
 		clusterId = cluster.ID.String()
 		Expect(runai_config.Set(&cluster_config.EditableNodepoolCapabilities{Enabled: true})).To(Succeed())
@@ -49,7 +54,7 @@ var _ = Describe("Nodepool scheduling capability transitions", Ordered, func() {
 	AfterAll(func() {
 		Expect(runai_config.Set(&cluster_config.EditableNodepoolCapabilities{Enabled: false})).To(Succeed())
 		deleteNodepools(createdNodepools)
-		_ = dao.DeleteCluster(ctx, clusterId, tenantId)
+		_ = clusterDao.DeleteCluster(ctx, clusterId, tenantId)
 	})
 
 	useTenantSettings := func(cpuQuota, adjustableWeights bool) {
@@ -68,7 +73,7 @@ var _ = Describe("Nodepool scheduling capability transitions", Ordered, func() {
 		orgClient = org_unit_service_client_mock.NewIOrgUnitClient(GinkgoT())
 		orgClient.On("NodePoolCreated", mock.Anything, mock.Anything, mock.Anything, mock.Anything).Return(nil).Maybe()
 		authorizationClient = authorization_mocks.NewIAuthorizationClient(GinkgoT())
-		nodepoolService = services.NewNodePoolsApiService(tenantSettingsClient, orgClient, authorizationClient)
+		nodepoolService = services.NewNodePoolsApiService(tenantSettingsClient, orgClient, authorizationClient, clusterDao, nodepoolDao, nodeDao, networkTopologyDao)
 	})
 
 	createNodepool := func(onCluster string) api.Nodepool {
@@ -331,7 +336,7 @@ var _ = Describe("Nodepool scheduling capability transitions", Ordered, func() {
 		Expect(storedCapabilities(np.Id).AdjustableWeights).To(BeTrue())
 	})
 
-	It("refuses to turn weights on for a nodepool without quota when the caller can't update every department in the cluster", func() {
+	It("refuses to turn weights on for a nodepool without quota when the caller can't update departments at the cluster scope", func() {
 		np := createNodepool(clusterId)
 		turnQuotaOff(np.Id)
 		permitUpdate(authorization_api.RESOURCETYPE_DEPARTMENT, authorization_api.PermittedScopes{Departments: []string{"4500001"}})
@@ -465,7 +470,7 @@ var _ = Describe("Nodepool scheduling capability transitions", Ordered, func() {
 
 	withLimits := []openapi.OrgUnitsNodepoolSummaryInner{{Type: ptr.To("project"), Name: ptr.To("team-c")}}
 
-	It("resets the org units' limits when limits turns off and the caller may update every department and project", func() {
+	It("resets the org units' limits when limits turns off and the caller may update departments and projects at the cluster scope", func() {
 		np := createNodepool(clusterId)
 		expectSummary(np.Id, openapi.ORGUNITSNODEPOOLSUMMARYTYPE_HAS_LIMIT, withLimits, nil)
 		permitUpdate(authorization_api.RESOURCETYPE_DEPARTMENT, authorization_api.PermittedScopes{Clusters: []string{clusterId}})
@@ -477,7 +482,7 @@ var _ = Describe("Nodepool scheduling capability transitions", Ordered, func() {
 		Expect(storedCapabilities(np.Id).Limits).To(BeFalse())
 	})
 
-	It("refuses to turn limits off when the caller can't update every project in the cluster, and lists the org units", func() {
+	It("refuses to turn limits off when the caller can't update projects at the cluster scope, and lists the org units", func() {
 		np := createNodepool(clusterId)
 		expectSummary(np.Id, openapi.ORGUNITSNODEPOOLSUMMARYTYPE_HAS_LIMIT, withLimits, nil)
 		permitUpdate(authorization_api.RESOURCETYPE_DEPARTMENT, authorization_api.PermittedScopes{System: ptr.To(true)})
@@ -486,6 +491,7 @@ var _ = Describe("Nodepool scheduling capability transitions", Ordered, func() {
 		response := patchCapabilities(np.Id, api.SchedulingCapabilitiesNullable{Limits: ptr.To(false)})
 		Expect(response.Code).To(Equal(http.StatusForbidden))
 		Expect(response.Body.(api.Error).Message).To(ContainSubstring("project team-c"))
+		Expect(response.Body.(api.Error).Message).To(ContainSubstring("at the cluster scope or wider"))
 		orgClient.AssertNotCalled(GinkgoT(), "NodePoolResetResources", mock.Anything, mock.Anything, mock.Anything, mock.Anything)
 		Expect(storedCapabilities(np.Id).Limits).To(BeTrue())
 	})
