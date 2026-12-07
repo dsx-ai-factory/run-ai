@@ -434,7 +434,7 @@ The gpu-fractioning operator restores the DaemonSet spec that it manages, so edi
     ```bash
     kubectl describe pod <pod-name> -n runai
     ```
-3. Check the gpu-fractioning chart version that the cluster runs. If it is earlier than v0.1.9, first upgrade the cluster to version 3.0.24 or later, which bundles gpu-fractioning v0.1.9, as described in [Upgrade the Cluster](../upgrade/upgrade.md#upgrade-the-cluster):
+3. Check the gpu-fractioning chart version that the cluster runs. If it is earlier than v0.1.9, first upgrade NVIDIA Run:ai to version 3.0.24 or later, whose cluster chart bundles gpu-fractioning v0.1.9. Upgrade the control plane first and then the cluster, to the same version, as described in [Upgrade NVIDIA Run:ai](../upgrade/upgrade.md):
 
     ```bash
     kubectl get gpufractioningconfig default -o jsonpath='{.metadata.labels.helm\.sh/chart}'
@@ -463,7 +463,7 @@ The gpu-fractioning operator restores the DaemonSet spec that it manages, so edi
       -f values.yaml
     ```
 
-    In air-gapped environments, skip `helm repo add` and `helm repo update`, replace `runai/runai-cluster` with `./charts/runai-cluster-<VERSION>.tgz`, and remove `--version`. The chart writes the value to `spec.mpsDaemon.resources` of `GpuFractioningConfig/default`, and the operator applies it to the `gpu-fractioning-mpsd` DaemonSet. The upgrade restarts the MPS daemon pods on every GPU node, so plan it for a maintenance window.
+    In air-gapped environments, skip `helm repo add` and `helm repo update`, replace `runai/runai-cluster` with `./charts/runai-cluster-<VERSION>.tgz`, and remove `--version`. If the release was installed with Helm 4, append `--server-side=false`, as described in [Helm](../upgrade/upgrade.md#helm). Releases installed with Helm 3.x do not need it. The chart writes the value to `spec.mpsDaemon.resources` of `GpuFractioningConfig/default`, and the operator applies it to the `gpu-fractioning-mpsd` DaemonSet. The upgrade restarts the MPS daemon pods on every GPU node, so plan it for a maintenance window.
 6. Verify that the value reached the `GpuFractioningConfig` and that the MPS daemon pods are running:
 
     ```bash
