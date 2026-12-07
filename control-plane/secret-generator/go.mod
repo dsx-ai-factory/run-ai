@@ -3,9 +3,9 @@ module github.com/dsx-ai-factory/run-ai/control-plane/secret-generator
 go 1.27.4
 
 require (
-	github.com/dsx-ai-factory/run-ai/runai-common-packages/config v1.3.5
-	github.com/dsx-ai-factory/run-ai/runai-common-packages/fips v1.0.9
-	github.com/dsx-ai-factory/run-ai/runai-common-packages/logging v1.0.23
+	github.com/dsx-ai-factory/run-ai/runai-common-packages/config v1.3.6
+	github.com/dsx-ai-factory/run-ai/runai-common-packages/fips v1.0.10
+	github.com/dsx-ai-factory/run-ai/runai-common-packages/logging v1.0.24
 	github.com/google/uuid v1.6.0
 	github.com/onsi/ginkgo/v2 v2.35.0
 	github.com/onsi/gomega v1.44.0
@@ -74,7 +74,7 @@ require (
 	github.com/x448/float16 v0.8.4 // indirect
 	go.yaml.in/yaml/v2 v2.4.5 // indirect
 	go.yaml.in/yaml/v3 v3.0.6 // indirect
-	golang.org/x/crypto v0.59.0 // indirect
+	golang.org/x/crypto v0.60.0 // indirect
 	golang.org/x/mod v0.43.0 // indirect
 	golang.org/x/net v0.63.0 // indirect
 	golang.org/x/oauth2 v0.38.0 // indirect

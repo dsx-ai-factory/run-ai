@@ -108,8 +108,8 @@ Dependencies
 | `go.opentelemetry.io/proto/otlp` | v1.11.1 | Apache-2.0 | https://pkg.go.dev/go.opentelemetry.io/proto/otlp@v1.11.1?tab=licenses |
 | `go.uber.org/atomic` | v1.12.0 | MIT | https://pkg.go.dev/go.uber.org/atomic@v1.12.0?tab=licenses |
 | `go.yaml.in/yaml/v3` | v3.0.6 | MIT | https://pkg.go.dev/go.yaml.in/yaml/v3@v3.0.6?tab=licenses |
-| `golang.org/x/crypto` | v0.59.0 | BSD-3-Clause | https://pkg.go.dev/golang.org/x/crypto@v0.59.0?tab=licenses |
-| `golang.org/x/exp/slices` | v0.0.0-20261201173642-769317750722 | BSD-3-Clause | https://pkg.go.dev/golang.org/x/exp@v0.0.0-20261201173642-769317750722?tab=licenses |
+| `golang.org/x/crypto` | v0.60.0 | BSD-3-Clause | https://pkg.go.dev/golang.org/x/crypto@v0.60.0?tab=licenses |
+| `golang.org/x/exp/slices` | v0.0.0-20261206190424-7640f1e0f9bf | BSD-3-Clause | https://pkg.go.dev/golang.org/x/exp@v0.0.0-20261206190424-7640f1e0f9bf?tab=licenses |
 | `golang.org/x/net` | v0.63.0 | BSD-3-Clause | https://pkg.go.dev/golang.org/x/net@v0.63.0?tab=licenses |
 | `golang.org/x/sys` | v0.50.0 | BSD-3-Clause | https://pkg.go.dev/golang.org/x/sys@v0.50.0?tab=licenses |
 | `golang.org/x/text` | v0.44.0 | BSD-3-Clause | https://pkg.go.dev/golang.org/x/text@v0.44.0?tab=licenses |
