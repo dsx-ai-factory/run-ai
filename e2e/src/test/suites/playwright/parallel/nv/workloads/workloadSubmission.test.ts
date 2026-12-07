@@ -122,7 +122,7 @@ test.describe(`Workload Submission Tests using Hybrid Submission  ${tags.tool.ui
 
                 await test.step(`Stop workload ${trainingName}`, async () => {
                     await workloads.stopWorkloadByName(trainingName);
-                    await workloads.waitForWorkloadUIStatus(trainingName, EWorkloadStatus.Stopped);
+                    await workloads.waitForWorkloadUIStatus(trainingName, EWorkloadStatus.Stopped, 240000);
                 });
 
                 await test.step(`Delete workload ${trainingName}`, async () => {
@@ -153,7 +153,7 @@ test.describe(`Workload Submission Tests using Hybrid Submission  ${tags.tool.ui
 
                 await test.step(`Stop distributed training job ${distributedName}`, async () => {
                     await workloads.stopWorkloadByName(distributedName);
-                    await workloads.waitForWorkloadUIStatus(distributedName, EWorkloadStatus.Stopped);
+                    await workloads.waitForWorkloadUIStatus(distributedName, EWorkloadStatus.Stopped, 240000);
                 });
 
                 await test.step(`Delete distributed training job ${distributedName}`, async () => {
