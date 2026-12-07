@@ -40,10 +40,49 @@ Each service has `artifact-metadata.json` (`artifact_type`: container | go | cli
 
 ## Services
 
-### ⚠️ Missing documentation (0 services)
+### ⚠️ Missing documentation (37 directories)
 
-All service directories now have a README.md and CLAUDE.md. If you add a new
-service, run `/write-service-docs <path>` to document it and add it below.
+These directories have a README.md but no CLAUDE.md. They are still listed under
+their group below. Run `/write-service-docs <path>` to document one, and remove
+it from this list once its CLAUDE.md exists.
+
+- [control-plane/authorization/pkg/client](control-plane/authorization/pkg/client)
+- [control-plane/cluster-service/pkg/client](control-plane/cluster-service/pkg/client)
+- [runai-application-packages/async-events](runai-application-packages/async-events)
+- [runai-application-packages/concurrency](runai-application-packages/concurrency)
+- [runai-application-packages/convutils](runai-application-packages/convutils)
+- [runai-application-packages/datastructs](runai-application-packages/datastructs)
+- [runai-application-packages/dbmodels](runai-application-packages/dbmodels)
+- [runai-application-packages/jsonutils](runai-application-packages/jsonutils)
+- [runai-application-packages/old-auth-token-middleware](runai-application-packages/old-auth-token-middleware)
+- [runai-application-packages/scopeinfo](runai-application-packages/scopeinfo)
+- [runai-application-packages/validation](runai-application-packages/validation)
+- [runai-cluster/cluster/accessrule-controller](runai-cluster/cluster/accessrule-controller)
+- [runai-cluster/cluster/admission-controller](runai-cluster/cluster/admission-controller)
+- [runai-cluster/cluster/anyworkload-controller](runai-cluster/cluster/anyworkload-controller)
+- [runai-cluster/cluster/application-controller](runai-cluster/cluster/application-controller)
+- [runai-cluster/cluster/cluster-api](runai-cluster/cluster/cluster-api)
+- [runai-cluster/cluster/dromos](runai-cluster/cluster/dromos)
+- [runai-cluster/cluster/external-workload-integrator](runai-cluster/cluster/external-workload-integrator)
+- [runai-cluster/cluster/go-operator](runai-cluster/cluster/go-operator)
+- [runai-cluster/cluster/goofys](runai-cluster/cluster/goofys)
+- [runai-cluster/cluster/init-ca](runai-cluster/cluster/init-ca)
+- [runai-cluster/cluster/karta-migrate](runai-cluster/cluster/karta-migrate)
+- [runai-cluster/cluster/metrics-exporter](runai-cluster/cluster/metrics-exporter)
+- [runai-cluster/cluster/runtime-rules](runai-cluster/cluster/runtime-rules)
+- [runai-cluster/cluster/sdk](runai-cluster/cluster/sdk)
+- [runai-cluster/cluster/shared-objects-controller](runai-cluster/cluster/shared-objects-controller)
+- [runai-cluster/cluster/status-updater](runai-cluster/cluster/status-updater)
+- [runai-cluster/cluster/workload-exporter](runai-cluster/cluster/workload-exporter)
+- [runai-common-packages/cache](runai-common-packages/cache)
+- [runai-common-packages/config](runai-common-packages/config)
+- [runai-common-packages/metrics](runai-common-packages/metrics)
+- [runai-common-packages/runaidb](runai-common-packages/runaidb)
+- [runai-common-packages/runaipubsub](runai-common-packages/runaipubsub)
+- [runai-common-packages/setting](runai-common-packages/setting)
+- [runai-common-packages/toggles](runai-common-packages/toggles)
+- [runai-common-packages/tracing](runai-common-packages/tracing)
+- [runai-installer/installer](runai-installer/installer)
 
 > Note: the previously-listed `control-plane/ubi` entry was **stale** — no such
 > directory exists in the repo (the only UBI base image is
@@ -71,6 +110,7 @@ service, run `/write-service-docs <path>` to document it and add it below.
 - [control-plane/metric-stores-migrator](control-plane/metric-stores-migrator)
 - [control-plane/metrics-service](control-plane/metrics-service)
 - [control-plane/notifications-proxy](control-plane/notifications-proxy)
+- [control-plane/notifications-service](control-plane/notifications-service)
 - [control-plane/org-unit-service](control-plane/org-unit-service)
 - [control-plane/policy-service](control-plane/policy-service)
 - [control-plane/secret-generator](control-plane/secret-generator)
@@ -92,7 +132,6 @@ service, run `/write-service-docs <path>` to document it and add it below.
 
 **control-plane** (tooling)
 - [control-plane/fielder](control-plane/fielder) — Python workload field-spec code generator
-- [control-plane/redoc](control-plane/redoc) — OpenAPI spec merge/publish pipeline
 
 **runai-cluster** (container)
 - [runai-cluster/cluster/accessrule-controller](runai-cluster/cluster/accessrule-controller)
@@ -104,10 +143,10 @@ service, run `/write-service-docs <path>` to document it and add it below.
 - [runai-cluster/cluster/cluster-api](runai-cluster/cluster/cluster-api)
 - [runai-cluster/cluster/cluster-sync](runai-cluster/cluster/cluster-sync)
 - [runai-cluster/cluster/external-workload-integrator](runai-cluster/cluster/external-workload-integrator)
-- [runai-cluster/cluster/git-sync](runai-cluster/cluster/git-sync)
 - [runai-cluster/cluster/go-operator](runai-cluster/cluster/go-operator)
 - [runai-cluster/cluster/goofys](runai-cluster/cluster/goofys)
 - [runai-cluster/cluster/helm-hooks-handler](runai-cluster/cluster/helm-hooks-handler)
+- [runai-cluster/cluster/inference-endpoint-controller](runai-cluster/cluster/inference-endpoint-controller)
 - [runai-cluster/cluster/init-ca](runai-cluster/cluster/init-ca)
 - [runai-cluster/cluster/karta-migrate](runai-cluster/cluster/karta-migrate)
 - [runai-cluster/cluster/metrics-exporter](runai-cluster/cluster/metrics-exporter)
@@ -115,11 +154,14 @@ service, run `/write-service-docs <path>` to document it and add it below.
 - [runai-cluster/cluster/runtime-rules](runai-cluster/cluster/runtime-rules)
 - [runai-cluster/cluster/shared-objects-controller](runai-cluster/cluster/shared-objects-controller)
 - [runai-cluster/cluster/status-updater](runai-cluster/cluster/status-updater)
-- [runai-cluster/cluster/valkey](runai-cluster/cluster/valkey)
 - [runai-cluster/cluster/workload-exporter](runai-cluster/cluster/workload-exporter)
 
 **runai-cluster** (helm)
 - [runai-cluster/cluster/runai-chart](runai-cluster/cluster/runai-chart)
+
+**runai-cluster** (libraries)
+- [runai-cluster/cluster/dromos](runai-cluster/cluster/dromos)
+- [runai-cluster/cluster/sdk](runai-cluster/cluster/sdk)
 
 **runai-application-packages** (go)
 - [runai-application-packages/async-events](runai-application-packages/async-events)
@@ -166,7 +208,6 @@ service, run `/write-service-docs <path>` to document it and add it below.
 
 **runai-installer**
 - [runai-installer/installer](runai-installer/installer)
-- [runai-installer/provisioner-service](runai-installer/provisioner-service)
 
 **runai-mcp-server**
 - [runai-mcp-server](runai-mcp-server)
