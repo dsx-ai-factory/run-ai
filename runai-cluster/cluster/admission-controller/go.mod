@@ -5,12 +5,12 @@ go 1.27.4
 require (
 	github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants v0.0.0-00010101000000-000000000000
 	github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/dra v0.0.0-00010101000000-000000000000
-	github.com/dsx-ai-factory/run-ai/runai-cluster/common/constants v0.0.0-20261207014910-1b4e0dd9c57a
-	github.com/dsx-ai-factory/run-ai/runai-cluster/common/priority v0.0.0-20261207014910-1b4e0dd9c57a
+	github.com/dsx-ai-factory/run-ai/runai-cluster/common/constants v0.0.0-20261207135842-b8de19556602
+	github.com/dsx-ai-factory/run-ai/runai-cluster/common/priority v0.0.0-20261207135842-b8de19556602
 	github.com/dsx-ai-factory/run-ai/runai-common-packages/fips v1.0.10
 	github.com/dyson/certman v0.2.1
 	github.com/golang/mock v1.6.0
-	github.com/magiconair/properties v1.18.13
+	github.com/magiconair/properties v1.19.0
 	github.com/stretchr/testify v1.12.1
 	golang.org/x/exp v0.0.0-20261206190424-7640f1e0f9bf
 	gomodules.xyz/jsonpatch/v2 v2.5.0
@@ -42,7 +42,7 @@ require (
 	github.com/fxamacker/cbor/v2 v2.10.0 // indirect
 	github.com/gabriel-vasile/mimetype v1.4.16 // indirect
 	github.com/go-logr/logr v1.4.4 // indirect
-	github.com/go-openapi/jsonpointer v1.0.3 // indirect
+	github.com/go-openapi/jsonpointer v1.0.4 // indirect
 	github.com/go-openapi/jsonreference v1.0.3 // indirect
 	github.com/go-openapi/swag v0.29.3 // indirect
 	github.com/go-openapi/swag/cmdutils v0.29.3 // indirect
