@@ -10,6 +10,12 @@ import { guidedTourService } from "./guided-tour.service";
 // Re-export project and department tours
 export { getProjectGuidedTourSteps, type ProjectTourOptions } from "./tours";
 export { getDepartmentGuidedTourSteps, type DepartmentTourOptions } from "./tours";
+export {
+  getDepartmentV3GuidedTourSteps,
+  DEPARTMENT_V3_TOUR_SELECTORS,
+  EDepartmentTourVariant,
+  type IDepartmentV3TourOptions,
+} from "./tours";
 
 // Example of how to configure scroll locking for a guided tour
 // You can disable scroll locking for specific tours if needed:

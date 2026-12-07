@@ -31,6 +31,14 @@
       @create-and-close="proceedWithSaveAndClose"
     />
 
+    <explore-new-experience-dialog
+      v-if="tourVariant"
+      v-model="showExploreDialog"
+      entity-type="department-v3"
+      @skip="markTourSeen"
+      @start-tour="startTour"
+    />
+
     <runai-wizard-layout
       :steps="wizardSteps"
       :active-step="activeStep"
@@ -208,7 +216,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, inject, onMounted, provide, ref, watch } from "vue";
+import { computed, inject, onMounted, onUnmounted, provide, ref, watch } from "vue";
 import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter, type RouteLocationNormalized } from "vue-router";
 import { requestToLeave } from "@/services/infra/router.service/router.service";
 import { DEPARTMENT_ROUTE_NAMES } from "@/router/department.routes/department.routes.names";
@@ -222,6 +230,10 @@ import { OrgUnitWizardSummaryV3 } from "@/components/org-unit/v2/wizard-summary-
 import { OrgUnitFormFooter } from "@/components/org-unit/v2/org-unit-form-footer";
 import type { SubmittingAction } from "@/components/org-unit/v2/org-unit-form-footer/org-unit-form-footer.vue";
 import { OrgUnitCreationWarningDialog } from "@/components/org-unit/v2/common/org-unit-creation-warning-dialog";
+import { ExploreNewExperienceDialog } from "@/components/org-unit/v2/common/explore-new-experience-dialog";
+import { useGuidedTourStore } from "@/stores/guided-tour.store";
+import { EDepartmentTourVariant } from "@/services/guided-tour.service/guided-tours";
+import { STORAGE_KEYS } from "@/models/storage.model";
 import { UnsavedChangesDialog } from "@/components/org-unit/v2/common/unsaved-changes-dialog";
 import { NodePoolsPriorityList } from "@/components/org-unit/v2/common/node-pools-priority-list";
 import { GpuAllocationStep } from "@/components/org-unit/v2/department/steps/gpu-allocation-step";
@@ -853,7 +865,10 @@ const handleSubmitAndContinue = async (): Promise<void> => {
     () => false,
   );
   submittingAction.value = null;
-  if (isSaved) completeStepAndContinue();
+  if (isSaved) {
+    completeStepAndContinue();
+    guidedTourStore.continueDepartmentTourAfterCreate();
+  }
 };
 
 unsavedGuard.registerStepGuard(EStepNames.ScopeName, {
@@ -1020,10 +1035,65 @@ watch([activeStep, () => route.name], ([stepName]) => {
   router.replace({ query: { ...route.query, stepName } });
 });
 
+const guidedTourStore = useGuidedTourStore();
+const showExploreDialog = ref(false);
+const hasProjectsStep = (): boolean => steps.value.some((step) => step.name === EStepNames.Projects);
+
+// Fixed at mount: creating the department moves the form to the edit route, which must not switch the tour.
+const tourVariant = ((): EDepartmentTourVariant | null => {
+  if (props.readOnly) return null;
+  if (props.isNewDepartment) return EDepartmentTourVariant.Creation;
+  if (permissionStore.hasPermission(ResourceType.Department, Action.Create) || !hasProjectsStep()) return null;
+  return EDepartmentTourVariant.Projects;
+})();
+
+const markTourSeen = (): void => {
+  storageUtil.save(STORAGE_KEYS.DEPARTMENT_V3_TOUR_SEEN, true);
+};
+
+const goToStep = (name: string): void => {
+  const step = steps.value.find((item) => item.name === name);
+  if (step && activeStep.value !== name) onStepClick({ step, name });
+};
+
+const startTour = (): void => {
+  if (!tourVariant) return;
+  markTourSeen();
+  if (tourVariant === EDepartmentTourVariant.Projects) goToStep(EStepNames.Projects);
+  guidedTourStore.openDepartmentV3GuidedTour(
+    {
+      variant: tourVariant,
+      hasMultipleNodePools: !isSingleNodePool.value,
+      hasProjectsStep: hasProjectsStep(),
+      hasCpuQuota: hasCpuQuotaPool.value,
+    },
+    goToStep,
+  );
+};
+
+const openTourDialogIfDue = (): void => {
+  if (!tourVariant) return;
+  const isRequested = route.query.startTour === "true";
+  if (isRequested) {
+    // Creating the department carries the query to the edit route, where a reload would offer the tour again.
+    const query = { ...route.query };
+    delete query.startTour;
+    router.replace({ query });
+  }
+  if (isRequested || storageUtil.get<boolean>(STORAGE_KEYS.DEPARTMENT_V3_TOUR_SEEN) !== true) {
+    showExploreDialog.value = true;
+  }
+};
+
+onUnmounted(() => {
+  if (guidedTourStore.isDepartmentTourActive) guidedTourStore.destroy();
+});
+
 onMounted(async () => {
   if (initialActiveStep) {
     wizard.markStepComplete(EStepNames.ScopeName);
   }
+  openTourDialogIfDue();
 
   const id = currentDepartmentId();
   if (id) {
