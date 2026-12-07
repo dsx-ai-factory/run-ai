@@ -1478,6 +1478,69 @@ func (_c *IOrgUnitClient_NodePoolSummary_Call) RunAndReturn(run func(ctx context
 	return _c
 }
 
+// NodePoolUpdated provides a mock function for the type IOrgUnitClient
+func (_mock *IOrgUnitClient) NodePoolUpdated(ctx context.Context, clusterId string, nodePoolId string) error {
+	ret := _mock.Called(ctx, clusterId, nodePoolId)
+
+	if len(ret) == 0 {
+		panic("no return value specified for NodePoolUpdated")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) error); ok {
+		r0 = returnFunc(ctx, clusterId, nodePoolId)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// IOrgUnitClient_NodePoolUpdated_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'NodePoolUpdated'
+type IOrgUnitClient_NodePoolUpdated_Call struct {
+	*mock.Call
+}
+
+// NodePoolUpdated is a helper method to define mock.On call
+//   - ctx context.Context
+//   - clusterId string
+//   - nodePoolId string
+func (_e *IOrgUnitClient_Expecter) NodePoolUpdated(ctx any, clusterId any, nodePoolId any) *IOrgUnitClient_NodePoolUpdated_Call {
+	return &IOrgUnitClient_NodePoolUpdated_Call{Call: _e.mock.On("NodePoolUpdated", ctx, clusterId, nodePoolId)}
+}
+
+func (_c *IOrgUnitClient_NodePoolUpdated_Call) Run(run func(ctx context.Context, clusterId string, nodePoolId string)) *IOrgUnitClient_NodePoolUpdated_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		var arg2 string
+		if args[2] != nil {
+			arg2 = args[2].(string)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *IOrgUnitClient_NodePoolUpdated_Call) Return(err error) *IOrgUnitClient_NodePoolUpdated_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *IOrgUnitClient_NodePoolUpdated_Call) RunAndReturn(run func(ctx context.Context, clusterId string, nodePoolId string) error) *IOrgUnitClient_NodePoolUpdated_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // SyncClusterProjects provides a mock function for the type IOrgUnitClient
 func (_mock *IOrgUnitClient) SyncClusterProjects(ctx context.Context, clusterId string, syncProjects []openapi.ProjectInSyncRequest) (*http.Response, error) {
 	ret := _mock.Called(ctx, clusterId, syncProjects)

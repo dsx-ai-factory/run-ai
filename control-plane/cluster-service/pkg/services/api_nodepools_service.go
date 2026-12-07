@@ -519,6 +519,11 @@ func (s *NodePoolsApiService) PatchNodepool(ctx context.Context, nodepoolId stri
 
 	audit.AuditFromCtx(ctx).WithEntityName(nodepool.Name).WithEntityType(NodepoolAuditEntityType).WithEntityId(strconv.Itoa(int(nodepool.ID)))
 
+	if apiErr := s.notifyOrgUnitsOfWeightsMode(ctx, nodepoolModel, *patched, fields.SchedulingCapabilities.AdjustableWeights); apiErr != nil {
+		logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("Patch nodepool %s with id %s: %v", nodepoolModel.Name, nodepoolId, apiErr.Message)
+		return NewErrorResponse(apiErr), nil
+	}
+
 	logging.WithCtx(runaictx.LoggerHook(ctx)).Debugf("Patch nodepool %s with id %s request completed successfuly", nodepoolModel.Name, nodepoolId)
 	apiNp, shapeErr := s.nodepoolToApiResponseWithGpuTypes(ctx, nodepool)
 	if shapeErr != nil {
@@ -639,6 +644,11 @@ func (s *NodePoolsApiService) UpdateNodepool(ctx context.Context, nodepoolId str
 	}
 
 	audit.AuditFromCtx(ctx).WithEntityName(nodepool.Name).WithEntityType(NodepoolAuditEntityType).WithEntityId(strconv.Itoa(int(nodepool.ID)))
+
+	if apiErr := s.notifyOrgUnitsOfWeightsMode(ctx, nodepoolModel, *updated, fields.SchedulingCapabilities.AdjustableWeights); apiErr != nil {
+		logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("Update nodepool %s with id %s: %v", nodepoolModel.Name, nodepoolId, apiErr.Message)
+		return NewErrorResponse(apiErr), nil
+	}
 
 	logging.WithCtx(runaictx.LoggerHook(ctx)).Debugf("Update nodepool %s with id %s request completed successfuly", nodepoolModel.Name, nodepoolId)
 	apiNp, shapeErr := s.nodepoolToApiResponseWithGpuTypes(ctx, nodepool)

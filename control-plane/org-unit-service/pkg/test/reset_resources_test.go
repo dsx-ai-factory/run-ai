@@ -1125,6 +1125,52 @@ var _ = Describe("Org unit tests", Ordered, func() {
 				weights{Gpu: ptr.To(models.DefaultOverQuotaWeight), Memory: ptr.To(10.486)}))
 		})
 
+		It("a node pool UPDATED notification makes the agent re-pull the nodepool's org units without changing them", func() {
+			listRes, err := projectApiService.GetProjects(ctx, []string{fmt.Sprintf("clusterId==%s", clusterId)}, "", "", 0, 0, "")
+			Expect(err).To(BeNil())
+			projects := listRes.Body.(api.GetProjects200Response).Projects
+			for _, p := range projects {
+				statusRes, err := projectApiService.UpdateProjectStatus(ctx, api.ProjectStatusUpdateRequest{
+					Id:        p.Id,
+					ClusterId: clusterId,
+					Status:    api.ProjectStatus{LastUpdatedTime: ptr.To(time.Now()), Phase: api.PROJECTPHASE_READY},
+				})
+				Expect(err).To(BeNil())
+				Expect(statusRes.Code).To(Equal(http.StatusOK))
+			}
+			syncedAfter := func(after time.Time) []api.ProjectSync {
+				res, err := projectApiService.GetSyncProjects(ctx, clusterId, after, 0, 0, true)
+				Expect(err).To(BeNil())
+				Expect(res.Code).To(Equal(http.StatusOK))
+				return res.Body.(api.GetSyncProjects200Response).Projects
+			}
+
+			time.Sleep(2 * time.Millisecond)
+			lastSync := time.Now()
+			time.Sleep(2 * time.Millisecond)
+			Expect(syncedAfter(lastSync)).To(BeEmpty())
+
+			notified, err := services.NewNotificationsApiService(&clusterServiceClient).NodePoolUpdated(ctx, false, api.NodePool{
+				Id:        nodePoolId2,
+				ClusterId: clusterId,
+				Operation: services.UpdatedOperation,
+			})
+			Expect(err).To(BeNil())
+			Expect(notified.Code).To(Equal(http.StatusOK))
+
+			Expect(syncedAfter(lastSync)).To(HaveLen(len(projects)))
+			listAfter, err := projectApiService.GetProjects(ctx, []string{fmt.Sprintf("clusterId==%s", clusterId)}, "", "", 0, 0, "")
+			Expect(err).To(BeNil())
+			resourcesOf := func(list []api.Project) map[string][]api.Resources {
+				byId := map[string][]api.Resources{}
+				for _, p := range list {
+					byId[p.Id] = p.Resources
+				}
+				return byId
+			}
+			Expect(resourcesOf(listAfter.Body.(api.GetProjects200Response).Projects)).To(Equal(resourcesOf(projects)))
+		})
+
 		Context("test invalid requests", func() {
 			It("ProjectsResetResources returns 400 for invalid cluster id", func() {
 				req := api.ProjectsResourcesResetRequest{

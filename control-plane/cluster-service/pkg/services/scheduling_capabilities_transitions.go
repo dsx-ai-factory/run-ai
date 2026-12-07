@@ -133,6 +133,22 @@ func weightsBecomeAdjustableWithQuota(before, after models.Nodepool) bool {
 	return after.AllowQuota && after.AllowAdjustableWeights && !before.AllowAdjustableWeights
 }
 
+// notifyOrgUnitsOfWeightsMode runs after the nodepool is saved. org-unit-service derives the weights it syncs to the
+// cluster from the saved capabilities, and a weights switch changes no org unit row, so the agent would never re-pull
+// them. A request that names adjustableWeights notifies even without a switch: it may be the retry of a request whose
+// notification failed after the save.
+func (s *NodePoolsApiService) notifyOrgUnitsOfWeightsMode(ctx context.Context, before, after models.Nodepool, requested *bool) *api.Error {
+	if requested == nil && before.AllowAdjustableWeights == after.AllowAdjustableWeights {
+		return nil
+	}
+	if err := s.orgUnitClient.NodePoolUpdated(ctx, after.ClusterId.String(), strconv.Itoa(int(after.ID))); err != nil {
+		logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("Failed to notify org-unit-service that nodepool %s was updated. error: %v", after.Name, err)
+		return api.NewError(http.StatusServiceUnavailable,
+			fmt.Sprintf("Nodepool %s was saved, but its departments and projects were not synced to the cluster. Send the request again", after.Name), err)
+	}
+	return nil
+}
+
 func (s *NodePoolsApiService) resetOrgUnits(ctx context.Context, nodepool models.Nodepool,
 	resetAction openapi.NodepoolResourcesResetAction,
 ) *api.Error {

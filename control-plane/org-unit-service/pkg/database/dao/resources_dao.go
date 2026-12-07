@@ -296,6 +296,32 @@ func resetResourcesInternal(ctx context.Context, tx orm.DB, tenantId, clusterId,
 	return nil
 }
 
+// TouchNodepoolResources changes no value. The sync derives some fields from the nodepool's capabilities, which change
+// without any row changing, and the cluster agent only re-pulls org units whose rows are newer than its last sync.
+func TouchNodepoolResources(ctx context.Context, tenantId, clusterId, nodepoolId string) error {
+	tx := runaidb.DB().WithContext(ctx).Begin()
+	committed := false
+	defer orm.FinalizeTransaction(tx, &committed)
+
+	for _, forProjects := range []bool{true, false} {
+		sql := getUpdateResourcesQuery(`updated_at=now()`, `resources.node_pool_id = ?`, forProjects)
+		if _, err := tx.Exec(sql, nodepoolId, tenantId, clusterId); err != nil {
+			logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("Failed to touch the resources of nodepool <%s>, cluster <%s> (projects=%t): %v",
+				nodepoolId, clusterId, forProjects, err)
+			return err
+		}
+	}
+
+	if err := tx.Commit(); err != nil {
+		logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("Failed to commit the touch of nodepool <%s> resources, cluster <%s>: %v", nodepoolId, clusterId, err)
+		return err
+	}
+	committed = true
+
+	InvalidateAllCache(ctx, tenantId, clusterId)
+	return nil
+}
+
 // NodepoolResetResources - implementation for the internal API call
 func NodepoolResetResources(ctx context.Context, tenantId, clusterId, nodepoolId string, action api.NodepoolResourcesResetAction) error {
 	tx := runaidb.DB().WithContext(ctx).Begin()

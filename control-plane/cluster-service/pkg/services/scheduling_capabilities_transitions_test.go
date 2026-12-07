@@ -107,6 +107,10 @@ var _ = Describe("Nodepool scheduling capability transitions", Ordered, func() {
 		orgClient.On("NodePoolResetResources", mock.Anything, clusterId, nodepoolId, action).Return(err).Once()
 	}
 
+	expectUpdatedNotification := func(nodepoolId string, err error) {
+		orgClient.On("NodePoolUpdated", mock.Anything, clusterId, nodepoolId).Return(err).Once()
+	}
+
 	permitUpdate := func(resourceType authorization_api.ResourceType, scopes authorization_api.PermittedScopes) {
 		authorizationClient.On("GetPermittedScopes", mock.Anything, resourceType, ptr.To(authorization_api.ACTION_UPDATE)).
 			Return(&authorization_api.PermittedScopesActions{Update: scopes}, http.StatusOK, nil).Once()
@@ -120,6 +124,7 @@ var _ = Describe("Nodepool scheduling capability transitions", Ordered, func() {
 	turnOnCpuQuotaAndWeights := func(nodepoolId string) {
 		permitResets()
 		expectReset(nodepoolId, openapi.NODEPOOLRESOURCESRESETACTION_WEIGHTS_FROM_QUOTA, nil)
+		expectUpdatedNotification(nodepoolId, nil)
 		response := patchCapabilities(nodepoolId, api.SchedulingCapabilitiesNullable{CpuQuota: ptr.To(true), AdjustableWeights: ptr.To(true)})
 		Expect(response.Code).To(Equal(http.StatusOK))
 	}
@@ -196,6 +201,7 @@ var _ = Describe("Nodepool scheduling capability transitions", Ordered, func() {
 		createdNodepools = append(createdNodepools, np)
 		permitResets()
 		expectReset(np.Id, openapi.NODEPOOLRESOURCESRESETACTION_WEIGHTS_FROM_QUOTA, nil)
+		expectUpdatedNotification(np.Id, nil)
 
 		response = patchCapabilities(np.Id, api.SchedulingCapabilitiesNullable{Quota: ptr.To(true), AdjustableWeights: ptr.To(true)})
 		Expect(response.Code).To(Equal(http.StatusOK))
@@ -209,6 +215,7 @@ var _ = Describe("Nodepool scheduling capability transitions", Ordered, func() {
 		np := createNodepool(clusterId)
 		turnOnCpuQuotaAndWeights(np.Id)
 		expectReset(np.Id, openapi.NODEPOOLRESOURCESRESETACTION_CPU_QUOTAS_TO_DEFAULT, nil)
+		expectUpdatedNotification(np.Id, nil)
 
 		response := patchCapabilities(np.Id, api.SchedulingCapabilitiesNullable{CpuQuota: ptr.To(false), AdjustableWeights: ptr.To(false)})
 		Expect(response.Code).To(Equal(http.StatusOK))
@@ -228,9 +235,10 @@ var _ = Describe("Nodepool scheduling capability transitions", Ordered, func() {
 		Expect(storedCapabilities(np.Id).CpuQuota).To(BeTrue())
 	})
 
-	It("turns weights off on a PUT without any org-unit call", func() {
+	It("turns weights off on a PUT without resetting any org unit", func() {
 		np := createNodepool(clusterId)
 		turnOnCpuQuotaAndWeights(np.Id)
+		expectUpdatedNotification(np.Id, nil)
 
 		fields := nodepoolUpdateFields(fmt.Sprintf("-capabilities-put-off-%d", len(createdNodepools)), nil)
 		fields.SchedulingCapabilities = api.SchedulingCapabilitiesNullable{CpuQuota: ptr.To(true), AdjustableWeights: ptr.To(false)}
@@ -330,6 +338,7 @@ var _ = Describe("Nodepool scheduling capability transitions", Ordered, func() {
 		turnQuotaOff(np.Id)
 		permitResets()
 		expectReset(np.Id, openapi.NODEPOOLRESOURCESRESETACTION_NEGATIVE_WEIGHTS_TO_DEFAULT, nil)
+		expectUpdatedNotification(np.Id, nil)
 
 		response := patchCapabilities(np.Id, api.SchedulingCapabilitiesNullable{AdjustableWeights: ptr.To(true)})
 		Expect(response.Code).To(Equal(http.StatusOK))
@@ -374,6 +383,7 @@ var _ = Describe("Nodepool scheduling capability transitions", Ordered, func() {
 		saved := false
 		orgClient.On("NodePoolResetResources", mock.Anything, clusterId, np.Id, openapi.NODEPOOLRESOURCESRESETACTION_WEIGHTS_FROM_QUOTA).
 			Run(func(mock.Arguments) { saved = storedCapabilities(np.Id).AdjustableWeights }).Return(nil).Once()
+		expectUpdatedNotification(np.Id, nil)
 
 		response := patchCapabilities(np.Id, api.SchedulingCapabilitiesNullable{AdjustableWeights: ptr.To(true)})
 		Expect(response.Code).To(Equal(http.StatusOK))
@@ -385,6 +395,7 @@ var _ = Describe("Nodepool scheduling capability transitions", Ordered, func() {
 		np := createNodepool(clusterId)
 		permitResets()
 		expectReset(np.Id, openapi.NODEPOOLRESOURCESRESETACTION_WEIGHTS_FROM_QUOTA, nil)
+		expectUpdatedNotification(np.Id, nil)
 
 		fields := nodepoolUpdateFields(fmt.Sprintf("-capabilities-put-quota-weights-%d", len(createdNodepools)), nil)
 		fields.SchedulingCapabilities = api.SchedulingCapabilitiesNullable{AdjustableWeights: ptr.To(true)}
@@ -421,6 +432,7 @@ var _ = Describe("Nodepool scheduling capability transitions", Ordered, func() {
 		turnQuotaOff(np.Id)
 		permitResets()
 		expectReset(np.Id, openapi.NODEPOOLRESOURCESRESETACTION_NEGATIVE_WEIGHTS_TO_DEFAULT, nil)
+		expectUpdatedNotification(np.Id, nil)
 		Expect(patchCapabilities(np.Id, api.SchedulingCapabilitiesNullable{AdjustableWeights: ptr.To(true)}).Code).To(Equal(http.StatusOK))
 
 		response := patchCapabilities(np.Id, api.SchedulingCapabilitiesNullable{Quota: ptr.To(true)})
@@ -444,6 +456,7 @@ var _ = Describe("Nodepool scheduling capability transitions", Ordered, func() {
 		turnQuotaOff(np.Id)
 		permitResets()
 		expectReset(np.Id, openapi.NODEPOOLRESOURCESRESETACTION_NEGATIVE_WEIGHTS_TO_DEFAULT, nil)
+		expectUpdatedNotification(np.Id, nil)
 
 		fields := nodepoolUpdateFields(fmt.Sprintf("-capabilities-put-weights-%d", len(createdNodepools)), nil)
 		fields.SchedulingCapabilities = api.SchedulingCapabilitiesNullable{Quota: ptr.To(false), Limits: ptr.To(false), AdjustableWeights: ptr.To(true)}
@@ -625,6 +638,41 @@ var _ = Describe("Nodepool scheduling capability transitions", Ordered, func() {
 		Expect(storedCapabilities(np.Id).Ranks).To(BeTrue())
 	})
 
+	It("notifies org-unit-service after the nodepool is saved when weights turn off", func() {
+		np := createNodepool(clusterId)
+		turnOnCpuQuotaAndWeights(np.Id)
+		saved := true
+		orgClient.On("NodePoolUpdated", mock.Anything, clusterId, np.Id).
+			Run(func(mock.Arguments) { saved = storedCapabilities(np.Id).AdjustableWeights }).Return(nil).Once()
+
+		response := patchCapabilities(np.Id, api.SchedulingCapabilitiesNullable{AdjustableWeights: ptr.To(false)})
+		Expect(response.Code).To(Equal(http.StatusOK))
+		Expect(saved).To(BeFalse())
+	})
+
+	It("does not notify org-unit-service when the request leaves weights out", func() {
+		np := createNodepool(clusterId)
+
+		response := patchCapabilities(np.Id, api.SchedulingCapabilitiesNullable{Limits: ptr.To(true)})
+		Expect(response.Code).To(Equal(http.StatusOK))
+		orgClient.AssertNotCalled(GinkgoT(), "NodePoolUpdated", mock.Anything, mock.Anything, mock.Anything)
+	})
+
+	It("fails with 503 and keeps the nodepool saved when the notification fails, and notifies again on a retry", func() {
+		np := createNodepool(clusterId)
+		turnOnCpuQuotaAndWeights(np.Id)
+		expectUpdatedNotification(np.Id, errors.New("org-unit-service is down"))
+
+		response := patchCapabilities(np.Id, api.SchedulingCapabilitiesNullable{AdjustableWeights: ptr.To(false)})
+		Expect(response.Code).To(Equal(http.StatusServiceUnavailable))
+		Expect(response.Body.(api.Error).Message).To(ContainSubstring("was saved, but its departments and projects were not synced"))
+		Expect(storedCapabilities(np.Id).AdjustableWeights).To(BeFalse())
+
+		expectUpdatedNotification(np.Id, nil)
+		response = patchCapabilities(np.Id, api.SchedulingCapabilitiesNullable{AdjustableWeights: ptr.To(false)})
+		Expect(response.Code).To(Equal(http.StatusOK))
+	})
+
 	Context("while editing capabilities is turned off", func() {
 		BeforeEach(func() {
 			Expect(runai_config.Set(&cluster_config.EditableNodepoolCapabilities{Enabled: false})).To(Succeed())
@@ -645,6 +693,7 @@ var _ = Describe("Nodepool scheduling capability transitions", Ordered, func() {
 		It("ignores the flags in a PUT and takes cpuQuota and weights from the tenant settings", func() {
 			np := createNodepool(clusterId)
 			useTenantSettings(true, true)
+			expectUpdatedNotification(np.Id, nil)
 
 			fields := nodepoolUpdateFields(fmt.Sprintf("-capabilities-gated-%d", len(createdNodepools)), nil)
 			fields.SchedulingCapabilities = api.SchedulingCapabilitiesNullable{CpuQuota: ptr.To(false), AdjustableWeights: ptr.To(false)}

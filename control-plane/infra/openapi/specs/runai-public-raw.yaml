@@ -30802,6 +30802,7 @@ components:
           enum:
             - CREATED
             - DELETED
+            - UPDATED
     OrgUnitsNodepoolSummaryType:
       type: string
       enum:
