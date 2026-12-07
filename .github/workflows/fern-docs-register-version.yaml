@@ -1,0 +1,123 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
+# When release-<X.Y> is cut, opens a DRAFT pull request to main that registers
+# v<X.Y> in fern/docs.yml (tools/add-fern-version.py). See fern/VERSIONING.md.
+#
+# The PR is a draft on purpose: every publish of main publishes every version
+# docs.yml registers, so merging it puts v<X.Y> live on the next publish for
+# any reason. Its preview is the dry run before release; merge it at GA.
+#
+# On `create`, the workflow file is read from the new branch, which was cut
+# from main and so carries this file. The PR is opened with GIT_HUB_OSS, not
+# GITHUB_TOKEN: pull requests opened by GITHUB_TOKEN do not trigger CI, so they
+# would get no docs CI and no preview.
+
+name: Fern Docs Register Version
+
+on:
+  create:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to register, X.Y (release-X.Y must exist)"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fern-docs-register-version-${{ inputs.version || github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  open-pr:
+    name: Open draft PR registering the version
+    if: github.repository == 'dsx-ai-factory/run-ai' && (github.event_name == 'workflow_dispatch' || (github.ref_type == 'branch' && startsWith(github.ref_name, 'release-')))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Harden runner
+        uses: step-security/harden-runner@ab7a9404c0f3da075243ca237b5fac12c98deaa5 # v2
+        with:
+          egress-policy: audit
+
+      - name: Resolve version
+        id: version
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          if [ -n "$INPUT_VERSION" ]; then
+            version="$INPUT_VERSION"
+          else
+            version="${REF_NAME#release-}"
+          fi
+          # Only release-<X.Y> itself, not release-<X.Y>-<topic> work branches.
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+$ ]]; then
+            echo "'$version' is not X.Y; nothing to register."
+            echo "version=" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout main
+        if: steps.version.outputs.version != ''
+        uses: actions/checkout@9f698171ed81b15d1823a05fc7211befd50c8ae0 # v6
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          token: ${{ secrets.GIT_HUB_OSS }}
+          fetch-depth: 1
+          filter: blob:none
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /fern/
+            /tools/
+
+      - name: Register the version and open a draft PR
+        if: steps.version.outputs.version != ''
+        env:
+          GH_TOKEN: ${{ secrets.GIT_HUB_OSS }}
+          VERSION: ${{ steps.version.outputs.version }}
+          BASE: ${{ github.event.repository.default_branch }}
+        run: |
+          set -euo pipefail
+          branch="docs/fern-register-v$VERSION"
+
+          if ! git ls-remote --exit-code --heads origin "release-$VERSION" >/dev/null; then
+            echo "::error::release-$VERSION does not exist."
+            exit 1
+          fi
+          if gh pr list --head "$branch" --state open --json number --jq '.[0].number' | grep -q .; then
+            echo "An open PR from $branch already exists; nothing to do."
+            exit 0
+          fi
+
+          python3 ./tools/add-fern-version.py "$VERSION" fern
+          if git diff --quiet -- fern/docs.yml; then
+            echo "v$VERSION is already registered on $BASE; nothing to do."
+            exit 0
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$branch"
+          git add fern/docs.yml
+          git commit -m "docs(fern): register v$VERSION, built from release-$VERSION"
+          git push --force origin "$branch"
+
+          {
+            echo "Registers **v$VERSION** in \`fern/docs.yml\` for every product, built from \`release-$VERSION\`. It becomes the default version."
+            echo
+            echo "Opened automatically when \`release-$VERSION\` was created. See \`fern/VERSIONING.md\`."
+            echo
+            echo "**Merge at GA, not before.** Every publish of \`$BASE\` publishes every registered version, so once this merges, the next publish puts v$VERSION live. Until then, use this PR's preview as the dry run: open a page under \`/<product>/v$VERSION/\` and check that its links stay under that version."
+            echo
+            echo "After merging, run **Publish Fern Docs (trigger)** with \`ref: $BASE\`."
+          } > "$RUNNER_TEMP/body.md"
+
+          gh pr create --draft --base "$BASE" --head "$branch" \
+            --title "docs(fern): register v$VERSION docs (merge at GA)" \
+            --body-file "$RUNNER_TEMP/body.md"
