@@ -14,7 +14,7 @@
   >
     <template #header>
       <div class="row items-center justify-between full-width">
-        <span>Explore the New Experience</span>
+        <span>{{ content.title }}</span>
         <q-btn
           class="explore-dialog-close-btn text-black-54"
           icon="ph-bold ph-x close-icon"
@@ -29,10 +29,7 @@
     </template>
 
     <template #body>
-      <div>
-        Start a guided tour to explore the new {{ entityLabel }} creation experience, which gives you more visibility and
-        control over resource distribution.
-      </div>
+      <div>{{ content.body }}</div>
       <div class="q-mt-xl">To view the guide later, go to Help > Guided steps</div>
     </template>
 
@@ -51,7 +48,17 @@ import { computed, ref } from "vue";
 import { RunaiBaseDialog } from "@/components/common/runai-base-dialog";
 import { GuidedTourLeaveConfirmModal } from "@/components/common/guided-tour-popup";
 
-export type EntityType = "project" | "department";
+export type EntityType = "project" | "department" | "node-pool";
+
+interface IDialogContent {
+  title: string;
+  body: string;
+}
+
+const NODE_POOL_CONTENT: IDialogContent = {
+  title: "Node Pool Creation Just Got Better",
+  body: "Get to know the new node pool creation experience, which gives you more visibility and control over resource distribution.",
+};
 
 const props = withDefaults(
   defineProps<{
@@ -72,7 +79,14 @@ const emit = defineEmits<{
 const showConfirmModal = ref(false);
 const isLeaving = ref(false);
 
-const entityLabel = computed(() => props.entityType);
+const content = computed<IDialogContent>(() =>
+  props.entityType === "node-pool"
+    ? NODE_POOL_CONTENT
+    : {
+        title: "Explore the New Experience",
+        body: `Start a guided tour to explore the new ${props.entityType} creation experience, which gives you more visibility and control over resource distribution.`,
+      },
+);
 
 const dialogAid = computed(() => `explore-new-experience-dialog-${props.entityType}`);
 const skipBtnAid = computed(() => `explore-dialog-skip-btn-${props.entityType}`);

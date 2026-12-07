@@ -14,9 +14,16 @@
     @leave-approved="leaveApproved = true"
     @busy-change="savingV2 = $event"
   />
+  <explore-new-experience-dialog
+    v-if="isCreate"
+    v-model="showExploreDialog"
+    entity-type="node-pool"
+    @skip="markTourSeen"
+    @start-tour="startTour"
+  />
 </template>
 <script lang="ts">
-import { computed, defineAsyncComponent, defineComponent, ref } from "vue";
+import { computed, defineAsyncComponent, defineComponent, onMounted, ref, watch } from "vue";
 import { useRoute, useRouter, onBeforeRouteLeave } from "vue-router";
 import { useQuasar } from "quasar";
 import { NodePoolEditFormV2, ENodePoolFormDestination } from "@/components/node-pools/node-pool-edit-form-v2";
@@ -27,12 +34,19 @@ import { NODE_POOL_ROUTE_NAMES } from "@/router/node-pool.routes/node-pool.route
 import { alertUtil } from "@/utils/alert.util";
 import { requestToLeave } from "@/services/infra/router.service/router.service";
 import { useClusterStore } from "@/stores/cluster.store";
+import { useGuidedTourStore } from "@/stores/guided-tour.store";
+import { usePermissionStore } from "@/stores/permissions.store";
+import { Action, ResourceType } from "@/swagger-models/authorization-client";
+import { ExploreNewExperienceDialog } from "@/components/org-unit/v2/common/explore-new-experience-dialog";
+import { STORAGE_KEYS } from "@/models/storage.model";
+import { storageUtil } from "@/utils/storage.util";
 import type { Nodepool } from "@/swagger-models/cluster-service-client";
 
 export default defineComponent({
   name: "node-pool-edit",
   components: {
     NodePoolEditFormV2,
+    ExploreNewExperienceDialog,
     NodePoolTopology: defineAsyncComponent(() => import("../node-pool-topology/node-pool-topology.vue")),
     NodePoolIdentity: defineAsyncComponent(() => import("../node-pool-identity/node-pool-identity.vue")),
     NodePoolScheduling: defineAsyncComponent(() => import("../node-pool-scheduling/node-pool-scheduling.vue")),
@@ -59,8 +73,37 @@ export default defineComponent({
       }
       return leaveApproved.value || requestToLeave();
     });
+    const guidedTourStore = useGuidedTourStore();
+    const showExploreDialog = ref(false);
+    onMounted(() => {
+      if (!isCreate.value) return;
+      showExploreDialog.value =
+        route.query.startTour === "true" || !storageUtil.get<boolean>(STORAGE_KEYS.NODE_POOL_TOUR_SEEN);
+    });
+    // Help > Guided steps changes only the query when this form is already open.
+    watch(
+      () => route.query.t,
+      () => {
+        if (isCreate.value && route.query.startTour === "true" && !guidedTourStore.isNodePoolTourActive) {
+          showExploreDialog.value = true;
+        }
+      },
+    );
+    function markTourSeen() {
+      storageUtil.save(STORAGE_KEYS.NODE_POOL_TOUR_SEEN, true);
+    }
+    function startTour() {
+      markTourSeen();
+      guidedTourStore.openNodePoolGuidedTour({
+        canViewDepartments: usePermissionStore().hasPermission(ResourceType.Department, Action.Read),
+      });
+    }
     async function onCreatedV2(pool: Nodepool, _draft: INodePoolFormDraft, destination: ENodePoolFormDestination) {
       useClusterStore().setSelectedClusterById(pool.clusterId);
+      if (guidedTourStore.isNodePoolTourActive) {
+        if (destination === ENodePoolFormDestination.Close) guidedTourStore.destroy();
+        else guidedTourStore.continueNodePoolTourAfterCreate();
+      }
       await router.push(
         destination === ENodePoolFormDestination.Close
           ? {
@@ -74,6 +117,10 @@ export default defineComponent({
       editStep,
       initialClusterId,
       onCreatedV2,
+      isCreate,
+      showExploreDialog,
+      markTourSeen,
+      startTour,
       savingV2,
       leaveApproved,
     };
@@ -83,6 +130,16 @@ export default defineComponent({
   },
   unmounted() {
     useAppStore().setPageTitleOverride(null);
+    // The tour continues from the creation route into the edit route, so it only ends when the wizard is left.
+    const guidedTourStore = useGuidedTourStore();
+    const routeName = this.$router.currentRoute.value.name;
+    if (
+      guidedTourStore.isNodePoolTourActive &&
+      routeName !== NODE_POOL_ROUTE_NAMES.NODE_POOL_NEW &&
+      routeName !== NODE_POOL_ROUTE_NAMES.NODE_POOL_EDIT
+    ) {
+      guidedTourStore.destroy();
+    }
   },
 });
 </script>

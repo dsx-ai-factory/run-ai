@@ -54,3 +54,11 @@ export const DEPARTMENT_TOUR_CONFIG: TourConfig = {
   disableActiveInteraction: true,
   scrollBehavior: "smart",
 };
+
+export const NODE_POOL_TOUR_CONFIG: TourConfig = {
+  ...DEFAULT_CONFIG,
+  popoverClass: "guided-tour-popover-medium",
+  showButtons: ["next", "close"],
+  disableActiveInteraction: true,
+  scrollBehavior: "smart",
+};
