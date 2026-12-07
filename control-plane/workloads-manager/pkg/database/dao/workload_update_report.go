@@ -14,6 +14,7 @@ import (
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-and-policies/auth"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-manager/internal/generated/pkg/api"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-manager/pkg/database/models"
+	"github.com/dsx-ai-factory/run-ai/runai-application-packages/convutils"
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/runaidb"
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/runaidb/orm"
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/runaidb/orm/clause"
@@ -56,7 +57,7 @@ func mergeWorkloadUpdateReport(tx orm.DB, status *models.SyncStatusRecord, repor
 		return err
 	}
 
-	observedGeneration := observedUpdateGeneration(report)
+	observedGeneration := convutils.Deref(report.ObservedGeneration, 0)
 	if !mayReplaceControllerResult(status, report, observedGeneration) {
 		return nil
 	}
@@ -102,24 +103,4 @@ func mayReplaceControllerResult(status *models.SyncStatusRecord, report *api.Wor
 	default:
 		return true
 	}
-}
-
-// A restart can increase the runner generation without changing the condition
-// that established the result; order those results by the condition itself.
-func observedUpdateGeneration(report *api.WorkloadUpdateReport) int64 {
-	switch report.State {
-	case api.WORKLOADUPDATEREPORTSTATE_ACCEPTED:
-		if report.LastReconcile != nil {
-			return report.LastReconcile.ObservedGeneration
-		}
-	case api.WORKLOADUPDATEREPORTSTATE_ATTEMPT_FAILED:
-		if report.Prerequisites != nil && report.Prerequisites.Status == "False" && report.BaseGeneration != nil &&
-			report.Prerequisites.ObservedGeneration > *report.BaseGeneration && report.Prerequisites.ObservedGeneration <= report.Generation {
-			return report.Prerequisites.ObservedGeneration
-		}
-		if report.LastReconcile != nil {
-			return report.LastReconcile.ObservedGeneration
-		}
-	}
-	return 0
 }

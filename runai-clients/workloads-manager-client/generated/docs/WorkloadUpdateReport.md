@@ -6,20 +6,17 @@ Name | Type | Description | Notes
 ------------ | ------------- | ------------- | -------------
 **RunnerUid** | **string** |  | 
 **UpdateCount** | **int64** |  | 
-**Generation** | **int64** |  | 
-**BaseGeneration** | Pointer to **NullableInt64** | WorkloadRunner generation replaced by the agent, or zero on creation. | [optional] 
+**ObservedGeneration** | Pointer to **NullableInt64** | Generation observed by the condition that established Accepted or AttemptFailed. Omitted for Pending and Delivered. | [optional] 
 **State** | [**WorkloadUpdateReportState**](WorkloadUpdateReportState.md) |  | 
 **Reason** | Pointer to **string** |  | [optional] 
 **Message** | Pointer to **string** |  | [optional] 
-**LastReconcile** | Pointer to [**NullableWorkloadUpdateCondition**](WorkloadUpdateCondition.md) |  | [optional] 
-**Prerequisites** | Pointer to [**NullableWorkloadUpdateCondition**](WorkloadUpdateCondition.md) |  | [optional] 
 **Issues** | Pointer to [**[]WorkloadUpdateIssue**](WorkloadUpdateIssue.md) |  | [optional] 
 
 ## Methods
 
 ### NewWorkloadUpdateReport
 
-`func NewWorkloadUpdateReport(runnerUid string, updateCount int64, generation int64, state WorkloadUpdateReportState, ) *WorkloadUpdateReport`
+`func NewWorkloadUpdateReport(runnerUid string, updateCount int64, state WorkloadUpdateReportState, ) *WorkloadUpdateReport`
 
 NewWorkloadUpdateReport instantiates a new WorkloadUpdateReport object
 This constructor will assign default values to properties that have it defined,
@@ -74,61 +71,41 @@ and a boolean to check if the value has been set.
 SetUpdateCount sets UpdateCount field to given value.
 
 
-### GetGeneration
+### GetObservedGeneration
 
-`func (o *WorkloadUpdateReport) GetGeneration() int64`
+`func (o *WorkloadUpdateReport) GetObservedGeneration() int64`
 
-GetGeneration returns the Generation field if non-nil, zero value otherwise.
+GetObservedGeneration returns the ObservedGeneration field if non-nil, zero value otherwise.
 
-### GetGenerationOk
+### GetObservedGenerationOk
 
-`func (o *WorkloadUpdateReport) GetGenerationOk() (*int64, bool)`
+`func (o *WorkloadUpdateReport) GetObservedGenerationOk() (*int64, bool)`
 
-GetGenerationOk returns a tuple with the Generation field if it's non-nil, zero value otherwise
+GetObservedGenerationOk returns a tuple with the ObservedGeneration field if it's non-nil, zero value otherwise
 and a boolean to check if the value has been set.
 
-### SetGeneration
+### SetObservedGeneration
 
-`func (o *WorkloadUpdateReport) SetGeneration(v int64)`
+`func (o *WorkloadUpdateReport) SetObservedGeneration(v int64)`
 
-SetGeneration sets Generation field to given value.
+SetObservedGeneration sets ObservedGeneration field to given value.
 
+### HasObservedGeneration
 
-### GetBaseGeneration
+`func (o *WorkloadUpdateReport) HasObservedGeneration() bool`
 
-`func (o *WorkloadUpdateReport) GetBaseGeneration() int64`
+HasObservedGeneration returns a boolean if a field has been set.
 
-GetBaseGeneration returns the BaseGeneration field if non-nil, zero value otherwise.
+### SetObservedGenerationNil
 
-### GetBaseGenerationOk
+`func (o *WorkloadUpdateReport) SetObservedGenerationNil(b bool)`
 
-`func (o *WorkloadUpdateReport) GetBaseGenerationOk() (*int64, bool)`
+ SetObservedGenerationNil sets the value for ObservedGeneration to be an explicit nil
 
-GetBaseGenerationOk returns a tuple with the BaseGeneration field if it's non-nil, zero value otherwise
-and a boolean to check if the value has been set.
+### UnsetObservedGeneration
+`func (o *WorkloadUpdateReport) UnsetObservedGeneration()`
 
-### SetBaseGeneration
-
-`func (o *WorkloadUpdateReport) SetBaseGeneration(v int64)`
-
-SetBaseGeneration sets BaseGeneration field to given value.
-
-### HasBaseGeneration
-
-`func (o *WorkloadUpdateReport) HasBaseGeneration() bool`
-
-HasBaseGeneration returns a boolean if a field has been set.
-
-### SetBaseGenerationNil
-
-`func (o *WorkloadUpdateReport) SetBaseGenerationNil(b bool)`
-
- SetBaseGenerationNil sets the value for BaseGeneration to be an explicit nil
-
-### UnsetBaseGeneration
-`func (o *WorkloadUpdateReport) UnsetBaseGeneration()`
-
-UnsetBaseGeneration ensures that no value is present for BaseGeneration, not even an explicit nil
+UnsetObservedGeneration ensures that no value is present for ObservedGeneration, not even an explicit nil
 ### GetState
 
 `func (o *WorkloadUpdateReport) GetState() WorkloadUpdateReportState`
@@ -199,76 +176,6 @@ SetMessage sets Message field to given value.
 
 HasMessage returns a boolean if a field has been set.
 
-### GetLastReconcile
-
-`func (o *WorkloadUpdateReport) GetLastReconcile() WorkloadUpdateCondition`
-
-GetLastReconcile returns the LastReconcile field if non-nil, zero value otherwise.
-
-### GetLastReconcileOk
-
-`func (o *WorkloadUpdateReport) GetLastReconcileOk() (*WorkloadUpdateCondition, bool)`
-
-GetLastReconcileOk returns a tuple with the LastReconcile field if it's non-nil, zero value otherwise
-and a boolean to check if the value has been set.
-
-### SetLastReconcile
-
-`func (o *WorkloadUpdateReport) SetLastReconcile(v WorkloadUpdateCondition)`
-
-SetLastReconcile sets LastReconcile field to given value.
-
-### HasLastReconcile
-
-`func (o *WorkloadUpdateReport) HasLastReconcile() bool`
-
-HasLastReconcile returns a boolean if a field has been set.
-
-### SetLastReconcileNil
-
-`func (o *WorkloadUpdateReport) SetLastReconcileNil(b bool)`
-
- SetLastReconcileNil sets the value for LastReconcile to be an explicit nil
-
-### UnsetLastReconcile
-`func (o *WorkloadUpdateReport) UnsetLastReconcile()`
-
-UnsetLastReconcile ensures that no value is present for LastReconcile, not even an explicit nil
-### GetPrerequisites
-
-`func (o *WorkloadUpdateReport) GetPrerequisites() WorkloadUpdateCondition`
-
-GetPrerequisites returns the Prerequisites field if non-nil, zero value otherwise.
-
-### GetPrerequisitesOk
-
-`func (o *WorkloadUpdateReport) GetPrerequisitesOk() (*WorkloadUpdateCondition, bool)`
-
-GetPrerequisitesOk returns a tuple with the Prerequisites field if it's non-nil, zero value otherwise
-and a boolean to check if the value has been set.
-
-### SetPrerequisites
-
-`func (o *WorkloadUpdateReport) SetPrerequisites(v WorkloadUpdateCondition)`
-
-SetPrerequisites sets Prerequisites field to given value.
-
-### HasPrerequisites
-
-`func (o *WorkloadUpdateReport) HasPrerequisites() bool`
-
-HasPrerequisites returns a boolean if a field has been set.
-
-### SetPrerequisitesNil
-
-`func (o *WorkloadUpdateReport) SetPrerequisitesNil(b bool)`
-
- SetPrerequisitesNil sets the value for Prerequisites to be an explicit nil
-
-### UnsetPrerequisites
-`func (o *WorkloadUpdateReport) UnsetPrerequisites()`
-
-UnsetPrerequisites ensures that no value is present for Prerequisites, not even an explicit nil
 ### GetIssues
 
 `func (o *WorkloadUpdateReport) GetIssues() []WorkloadUpdateIssue`

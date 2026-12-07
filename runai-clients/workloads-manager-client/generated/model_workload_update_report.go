@@ -26,15 +26,12 @@ var _ MappedNullable = &WorkloadUpdateReport{}
 type WorkloadUpdateReport struct {
 	RunnerUid   string `json:"runnerUid"`
 	UpdateCount int64  `json:"updateCount"`
-	Generation  int64  `json:"generation"`
-	// WorkloadRunner generation replaced by the agent, or zero on creation.
-	BaseGeneration NullableInt64                   `json:"baseGeneration,omitempty"`
-	State          WorkloadUpdateReportState       `json:"state"`
-	Reason         *string                         `json:"reason,omitempty"`
-	Message        *string                         `json:"message,omitempty"`
-	LastReconcile  NullableWorkloadUpdateCondition `json:"lastReconcile,omitempty"`
-	Prerequisites  NullableWorkloadUpdateCondition `json:"prerequisites,omitempty"`
-	Issues         []WorkloadUpdateIssue           `json:"issues,omitempty"`
+	// Generation observed by the condition that established Accepted or AttemptFailed. Omitted for Pending and Delivered.
+	ObservedGeneration NullableInt64             `json:"observedGeneration,omitempty"`
+	State              WorkloadUpdateReportState `json:"state"`
+	Reason             *string                   `json:"reason,omitempty"`
+	Message            *string                   `json:"message,omitempty"`
+	Issues             []WorkloadUpdateIssue     `json:"issues,omitempty"`
 }
 
 type _WorkloadUpdateReport WorkloadUpdateReport
@@ -43,11 +40,10 @@ type _WorkloadUpdateReport WorkloadUpdateReport
 // This constructor will assign default values to properties that have it defined,
 // and makes sure properties required by API are set, but the set of arguments
 // will change when the set of required properties is changed
-func NewWorkloadUpdateReport(runnerUid string, updateCount int64, generation int64, state WorkloadUpdateReportState) *WorkloadUpdateReport {
+func NewWorkloadUpdateReport(runnerUid string, updateCount int64, state WorkloadUpdateReportState) *WorkloadUpdateReport {
 	this := WorkloadUpdateReport{}
 	this.RunnerUid = runnerUid
 	this.UpdateCount = updateCount
-	this.Generation = generation
 	this.State = state
 	return &this
 }
@@ -108,71 +104,47 @@ func (o *WorkloadUpdateReport) SetUpdateCount(v int64) {
 	o.UpdateCount = v
 }
 
-// GetGeneration returns the Generation field value
-func (o *WorkloadUpdateReport) GetGeneration() int64 {
-	if o == nil {
+// GetObservedGeneration returns the ObservedGeneration field value if set, zero value otherwise (both if not set or set to explicit null).
+func (o *WorkloadUpdateReport) GetObservedGeneration() int64 {
+	if o == nil || IsNil(o.ObservedGeneration.Get()) {
 		var ret int64
 		return ret
 	}
-
-	return o.Generation
+	return *o.ObservedGeneration.Get()
 }
 
-// GetGenerationOk returns a tuple with the Generation field value
-// and a boolean to check if the value has been set.
-func (o *WorkloadUpdateReport) GetGenerationOk() (*int64, bool) {
-	if o == nil {
-		return nil, false
-	}
-	return &o.Generation, true
-}
-
-// SetGeneration sets field value
-func (o *WorkloadUpdateReport) SetGeneration(v int64) {
-	o.Generation = v
-}
-
-// GetBaseGeneration returns the BaseGeneration field value if set, zero value otherwise (both if not set or set to explicit null).
-func (o *WorkloadUpdateReport) GetBaseGeneration() int64 {
-	if o == nil || IsNil(o.BaseGeneration.Get()) {
-		var ret int64
-		return ret
-	}
-	return *o.BaseGeneration.Get()
-}
-
-// GetBaseGenerationOk returns a tuple with the BaseGeneration field value if set, nil otherwise
+// GetObservedGenerationOk returns a tuple with the ObservedGeneration field value if set, nil otherwise
 // and a boolean to check if the value has been set.
 // NOTE: If the value is an explicit nil, `nil, true` will be returned
-func (o *WorkloadUpdateReport) GetBaseGenerationOk() (*int64, bool) {
+func (o *WorkloadUpdateReport) GetObservedGenerationOk() (*int64, bool) {
 	if o == nil {
 		return nil, false
 	}
-	return o.BaseGeneration.Get(), o.BaseGeneration.IsSet()
+	return o.ObservedGeneration.Get(), o.ObservedGeneration.IsSet()
 }
 
-// HasBaseGeneration returns a boolean if a field has been set.
-func (o *WorkloadUpdateReport) HasBaseGeneration() bool {
-	if o != nil && o.BaseGeneration.IsSet() {
+// HasObservedGeneration returns a boolean if a field has been set.
+func (o *WorkloadUpdateReport) HasObservedGeneration() bool {
+	if o != nil && o.ObservedGeneration.IsSet() {
 		return true
 	}
 
 	return false
 }
 
-// SetBaseGeneration gets a reference to the given NullableInt64 and assigns it to the BaseGeneration field.
-func (o *WorkloadUpdateReport) SetBaseGeneration(v int64) {
-	o.BaseGeneration.Set(&v)
+// SetObservedGeneration gets a reference to the given NullableInt64 and assigns it to the ObservedGeneration field.
+func (o *WorkloadUpdateReport) SetObservedGeneration(v int64) {
+	o.ObservedGeneration.Set(&v)
 }
 
-// SetBaseGenerationNil sets the value for BaseGeneration to be an explicit nil
-func (o *WorkloadUpdateReport) SetBaseGenerationNil() {
-	o.BaseGeneration.Set(nil)
+// SetObservedGenerationNil sets the value for ObservedGeneration to be an explicit nil
+func (o *WorkloadUpdateReport) SetObservedGenerationNil() {
+	o.ObservedGeneration.Set(nil)
 }
 
-// UnsetBaseGeneration ensures that no value is present for BaseGeneration, not even an explicit nil
-func (o *WorkloadUpdateReport) UnsetBaseGeneration() {
-	o.BaseGeneration.Unset()
+// UnsetObservedGeneration ensures that no value is present for ObservedGeneration, not even an explicit nil
+func (o *WorkloadUpdateReport) UnsetObservedGeneration() {
+	o.ObservedGeneration.Unset()
 }
 
 // GetState returns the State field value
@@ -263,92 +235,6 @@ func (o *WorkloadUpdateReport) SetMessage(v string) {
 	o.Message = &v
 }
 
-// GetLastReconcile returns the LastReconcile field value if set, zero value otherwise (both if not set or set to explicit null).
-func (o *WorkloadUpdateReport) GetLastReconcile() WorkloadUpdateCondition {
-	if o == nil || IsNil(o.LastReconcile.Get()) {
-		var ret WorkloadUpdateCondition
-		return ret
-	}
-	return *o.LastReconcile.Get()
-}
-
-// GetLastReconcileOk returns a tuple with the LastReconcile field value if set, nil otherwise
-// and a boolean to check if the value has been set.
-// NOTE: If the value is an explicit nil, `nil, true` will be returned
-func (o *WorkloadUpdateReport) GetLastReconcileOk() (*WorkloadUpdateCondition, bool) {
-	if o == nil {
-		return nil, false
-	}
-	return o.LastReconcile.Get(), o.LastReconcile.IsSet()
-}
-
-// HasLastReconcile returns a boolean if a field has been set.
-func (o *WorkloadUpdateReport) HasLastReconcile() bool {
-	if o != nil && o.LastReconcile.IsSet() {
-		return true
-	}
-
-	return false
-}
-
-// SetLastReconcile gets a reference to the given NullableWorkloadUpdateCondition and assigns it to the LastReconcile field.
-func (o *WorkloadUpdateReport) SetLastReconcile(v WorkloadUpdateCondition) {
-	o.LastReconcile.Set(&v)
-}
-
-// SetLastReconcileNil sets the value for LastReconcile to be an explicit nil
-func (o *WorkloadUpdateReport) SetLastReconcileNil() {
-	o.LastReconcile.Set(nil)
-}
-
-// UnsetLastReconcile ensures that no value is present for LastReconcile, not even an explicit nil
-func (o *WorkloadUpdateReport) UnsetLastReconcile() {
-	o.LastReconcile.Unset()
-}
-
-// GetPrerequisites returns the Prerequisites field value if set, zero value otherwise (both if not set or set to explicit null).
-func (o *WorkloadUpdateReport) GetPrerequisites() WorkloadUpdateCondition {
-	if o == nil || IsNil(o.Prerequisites.Get()) {
-		var ret WorkloadUpdateCondition
-		return ret
-	}
-	return *o.Prerequisites.Get()
-}
-
-// GetPrerequisitesOk returns a tuple with the Prerequisites field value if set, nil otherwise
-// and a boolean to check if the value has been set.
-// NOTE: If the value is an explicit nil, `nil, true` will be returned
-func (o *WorkloadUpdateReport) GetPrerequisitesOk() (*WorkloadUpdateCondition, bool) {
-	if o == nil {
-		return nil, false
-	}
-	return o.Prerequisites.Get(), o.Prerequisites.IsSet()
-}
-
-// HasPrerequisites returns a boolean if a field has been set.
-func (o *WorkloadUpdateReport) HasPrerequisites() bool {
-	if o != nil && o.Prerequisites.IsSet() {
-		return true
-	}
-
-	return false
-}
-
-// SetPrerequisites gets a reference to the given NullableWorkloadUpdateCondition and assigns it to the Prerequisites field.
-func (o *WorkloadUpdateReport) SetPrerequisites(v WorkloadUpdateCondition) {
-	o.Prerequisites.Set(&v)
-}
-
-// SetPrerequisitesNil sets the value for Prerequisites to be an explicit nil
-func (o *WorkloadUpdateReport) SetPrerequisitesNil() {
-	o.Prerequisites.Set(nil)
-}
-
-// UnsetPrerequisites ensures that no value is present for Prerequisites, not even an explicit nil
-func (o *WorkloadUpdateReport) UnsetPrerequisites() {
-	o.Prerequisites.Unset()
-}
-
 // GetIssues returns the Issues field value if set, zero value otherwise.
 func (o *WorkloadUpdateReport) GetIssues() []WorkloadUpdateIssue {
 	if o == nil || IsNil(o.Issues) {
@@ -393,9 +279,8 @@ func (o WorkloadUpdateReport) ToMap() (map[string]interface{}, error) {
 	toSerialize := map[string]interface{}{}
 	toSerialize["runnerUid"] = o.RunnerUid
 	toSerialize["updateCount"] = o.UpdateCount
-	toSerialize["generation"] = o.Generation
-	if o.BaseGeneration.IsSet() {
-		toSerialize["baseGeneration"] = o.BaseGeneration.Get()
+	if o.ObservedGeneration.IsSet() {
+		toSerialize["observedGeneration"] = o.ObservedGeneration.Get()
 	}
 	toSerialize["state"] = o.State
 	if !IsNil(o.Reason) {
@@ -403,12 +288,6 @@ func (o WorkloadUpdateReport) ToMap() (map[string]interface{}, error) {
 	}
 	if !IsNil(o.Message) {
 		toSerialize["message"] = o.Message
-	}
-	if o.LastReconcile.IsSet() {
-		toSerialize["lastReconcile"] = o.LastReconcile.Get()
-	}
-	if o.Prerequisites.IsSet() {
-		toSerialize["prerequisites"] = o.Prerequisites.Get()
 	}
 	if !IsNil(o.Issues) {
 		toSerialize["issues"] = o.Issues
@@ -425,7 +304,6 @@ func (o *WorkloadUpdateReport) UnmarshalJSON(data []byte) (err error) {
 	//
 	//  	"runnerUid",
 	//  	"updateCount",
-	//  	"generation",
 	//  	"state",
 	// }
 

@@ -4988,39 +4988,6 @@ components:
       - Accepted
       - AttemptFailed
       type: string
-    WorkloadUpdateCondition:
-      example:
-        reason: reason
-        type: type
-        lastTransitionTime: 2000-01-23T04:56:07.000+00:00
-        message: message
-        observedGeneration: 0
-        status: status
-      nullable: true
-      properties:
-        type:
-          type: string
-        status:
-          type: string
-        observedGeneration:
-          format: int64
-          minimum: 0
-          type: integer
-        lastTransitionTime:
-          format: date-time
-          type: string
-        reason:
-          type: string
-        message:
-          type: string
-      required:
-      - lastTransitionTime
-      - message
-      - observedGeneration
-      - reason
-      - status
-      - type
-      type: object
     WorkloadUpdateIssue:
       example:
         kind: kind
@@ -5049,24 +5016,8 @@ components:
     WorkloadUpdateReport:
       description: Cluster-sync's observation of a control-plane-managed WorkloadRunner.
       example:
-        generation: 1
-        prerequisites:
-          reason: reason
-          type: type
-          lastTransitionTime: 2000-01-23T04:56:07.000+00:00
-          message: message
-          observedGeneration: 0
-          status: status
         reason: reason
         updateCount: 1
-        lastReconcile:
-          reason: reason
-          type: type
-          lastTransitionTime: 2000-01-23T04:56:07.000+00:00
-          message: message
-          observedGeneration: 0
-          status: status
-        baseGeneration: 0
         runnerUid: runnerUid
         state: Pending
         message: message
@@ -5081,6 +5032,7 @@ components:
           description: description
           isCritical: true
           group: group
+        observedGeneration: 1
       properties:
         runnerUid:
           minLength: 1
@@ -5089,15 +5041,11 @@ components:
           format: int64
           minimum: 1
           type: integer
-        generation:
+        observedGeneration:
+          description: Generation observed by the condition that established Accepted
+            or AttemptFailed. Omitted for Pending and Delivered.
           format: int64
           minimum: 1
-          type: integer
-        baseGeneration:
-          description: "WorkloadRunner generation replaced by the agent, or zero on\
-            \ creation."
-          format: int64
-          minimum: 0
           nullable: true
           type: integer
         state:
@@ -5108,16 +5056,11 @@ components:
         message:
           type: string
           x-go-pointer: true
-        lastReconcile:
-          $ref: '#/components/schemas/WorkloadUpdateCondition'
-        prerequisites:
-          $ref: '#/components/schemas/WorkloadUpdateCondition'
         issues:
           items:
             $ref: '#/components/schemas/WorkloadUpdateIssue'
           type: array
       required:
-      - generation
       - runnerUid
       - state
       - updateCount

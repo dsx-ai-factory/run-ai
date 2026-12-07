@@ -7,7 +7,7 @@ package controllers
 
 import (
 	"context"
-	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -29,18 +29,18 @@ import (
 )
 
 func TestWorkloadUpdateReportsPreserveObservationsAcrossRetries(t *testing.T) {
-	received := make(chan workloadsmanager.WorkloadUpdateReport, 3)
+	received := make(chan string, 3)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		assert.Equal(t, http.MethodPut, r.Method)
 		assert.Equal(t, "/api/v2/workloads/workload-1/update-result", r.URL.Path)
 		assert.Equal(t, "cluster-1", r.URL.Query().Get("clusterId"))
-		var body workloadsmanager.WorkloadUpdateReport
-		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-			t.Errorf("decode update report: %v", err)
+		body, err := io.ReadAll(r.Body)
+		if err != nil {
+			t.Errorf("read update report: %v", err)
 			http.Error(w, "invalid report", http.StatusBadRequest)
 			return
 		}
-		received <- body
+		received <- string(body)
 		if len(received) == 1 {
 			w.WriteHeader(http.StatusServiceUnavailable)
 			return
@@ -75,6 +75,8 @@ func TestWorkloadUpdateReportsPreserveObservationsAcrossRetries(t *testing.T) {
 	controller.observe(accepted, failed)
 	unrelated := failed.DeepCopy()
 	unrelated.Status.Phase = dromosv1alpha1.WorkloadRunnerPhaseDegraded
+	unrelated.Generation++
+	unrelated.Status.Conditions[0].LastTransitionTime = metav1.Now()
 	controller.observe(failed, unrelated)
 	require.Equal(t, 2, controller.queue.Len())
 
@@ -84,16 +86,16 @@ func TestWorkloadUpdateReportsPreserveObservationsAcrossRetries(t *testing.T) {
 	}
 	require.Len(t, received, 3)
 	first, second, retry := <-received, <-received, <-received
-	assert.Equal(t, int64(120), first.UpdateCount)
-	assert.Equal(t, "Accepted", string(first.State))
-	assert.Equal(t, int64(130), second.UpdateCount)
-	assert.Equal(t, "AttemptFailed", string(second.State))
-	require.NotNil(t, second.LastReconcile.Get())
-	assert.Equal(t, int64(13), second.GetLastReconcile().ObservedGeneration)
-	assert.Equal(t, "immutable selector", second.GetMessage())
-	require.Len(t, second.Issues, 1)
-	assert.Equal(t, "Deployment", second.Issues[0].Kind)
-	assert.Equal(t, first, retry)
+	assert.JSONEq(t, `{
+		"runnerUid": "runner-1", "updateCount": 120, "state": "Accepted",
+		"observedGeneration": 12, "reason": "Succeeded"
+	}`, first)
+	assert.JSONEq(t, `{
+		"runnerUid": "runner-1", "updateCount": 130, "state": "AttemptFailed",
+		"observedGeneration": 13, "reason": "ReconcileFailed", "message": "immutable selector",
+		"issues": [{"group":"apps","kind":"Deployment","name":"example","description":"immutable selector","isCritical":true}]
+	}`, second)
+	assert.JSONEq(t, first, retry)
 }
 
 type runnerEventTestCache struct {

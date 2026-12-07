@@ -1643,32 +1643,6 @@ components:
         - Delivered
         - Accepted
         - AttemptFailed
-    WorkloadUpdateCondition:
-      type: object
-      nullable: true
-      required:
-        - type
-        - status
-        - observedGeneration
-        - lastTransitionTime
-        - reason
-        - message
-      properties:
-        type:
-          type: string
-        status:
-          type: string
-        observedGeneration:
-          type: integer
-          format: int64
-          minimum: 0
-        lastTransitionTime:
-          type: string
-          format: date-time
-        reason:
-          type: string
-        message:
-          type: string
     WorkloadUpdateIssue:
       type: object
       required:
@@ -1694,7 +1668,6 @@ components:
       required:
         - runnerUid
         - updateCount
-        - generation
         - state
       properties:
         runnerUid:
@@ -1704,16 +1677,12 @@ components:
           type: integer
           format: int64
           minimum: 1
-        generation:
-          type: integer
-          format: int64
-          minimum: 1
-        baseGeneration:
-          description: WorkloadRunner generation replaced by the agent, or zero on creation.
+        observedGeneration:
+          description: Generation observed by the condition that established Accepted or AttemptFailed. Omitted for Pending and Delivered.
           type: integer
           format: int64
           nullable: true
-          minimum: 0
+          minimum: 1
         state:
           $ref: '#/components/schemas/WorkloadUpdateReportState'
         reason:
@@ -1722,10 +1691,6 @@ components:
         message:
           type: string
           x-go-pointer: true
-        lastReconcile:
-          $ref: '#/components/schemas/WorkloadUpdateCondition'
-        prerequisites:
-          $ref: '#/components/schemas/WorkloadUpdateCondition'
         issues:
           type: array
           items:

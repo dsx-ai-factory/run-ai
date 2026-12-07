@@ -284,7 +284,7 @@ var _ = Describe("WorkloadsV2Impl", func() {
 			authMock.SetNoPermissions().AddPermittedClusters(randoms)
 			router = createRouterForTest()
 			report = api.WorkloadUpdateReport{
-				RunnerUid: uuid.NewString(), UpdateCount: 120, Generation: 1,
+				RunnerUid: uuid.NewString(), UpdateCount: 120,
 				State: api.WORKLOADUPDATEREPORTSTATE_PENDING,
 			}
 		})
@@ -310,6 +310,12 @@ var _ = Describe("WorkloadsV2Impl", func() {
 
 		It("rejects an invalid update count before recording it", func() {
 			report.UpdateCount = 0
+			Expect(sendReport(randoms.ClusterId).Code).To(Equal(http.StatusBadRequest))
+		})
+
+		It("rejects zero when an observed generation is supplied", func() {
+			report.State = api.WORKLOADUPDATEREPORTSTATE_ATTEMPT_FAILED
+			report.ObservedGeneration = convutils.Ref(int64(0))
 			Expect(sendReport(randoms.ClusterId).Code).To(Equal(http.StatusBadRequest))
 		})
 	})

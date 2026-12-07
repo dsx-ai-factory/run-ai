@@ -450,7 +450,7 @@ import (
 func main() {
 	workloadV2Id := "38400000-8cf0-11bd-b23e-10b96e4ef00d" // string | 
 	clusterId := "d73a738f-fab3-430a-8fa3-5241493d7128" // string | The id of the cluster
-	workloadUpdateReport := *openapiclient.NewWorkloadUpdateReport("RunnerUid_example", int64(123), int64(123), openapiclient.WorkloadUpdateReportState("Pending")) // WorkloadUpdateReport | 
+	workloadUpdateReport := *openapiclient.NewWorkloadUpdateReport("RunnerUid_example", int64(123), openapiclient.WorkloadUpdateReportState("Pending")) // WorkloadUpdateReport | 
 
 	configuration := openapiclient.NewConfiguration()
 	apiClient := openapiclient.NewAPIClient(configuration)

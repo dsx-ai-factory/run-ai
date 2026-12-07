@@ -6,6 +6,8 @@
 package parsers
 
 import (
+	"encoding/json"
+
 	clusterconstants "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants"
 	dromosv1alpha1 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/dromos/api/v1alpha1"
 	commonconstants "github.com/dsx-ai-factory/run-ai/runai-cluster/common/constants"
@@ -14,7 +16,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
-var _ = Describe("workloadUpdateReportOf", func() {
+var _ = Describe("ParseWorkloadUpdateReport", func() {
 	runner := func(baseGeneration string, generation int64, conditions ...metav1.Condition) *dromosv1alpha1.WorkloadRunner {
 		annotations := map[string]string{
 			commonconstants.ControlPlaneWorkloadIdAnnotationForWorkload: "workload-1",
@@ -48,69 +50,73 @@ var _ = Describe("workloadUpdateReportOf", func() {
 	}
 
 	DescribeTable("credits the update only with a reconcile that ran after delivery",
-		func(wlr *dromosv1alpha1.WorkloadRunner, state workloadUpdateState, reason string) {
-			report := workloadUpdateReportOf(wlr)
+		func(wlr *dromosv1alpha1.WorkloadRunner, state, reason string, observed int64) {
+			_, report := ParseWorkloadUpdateReport(wlr)
 
 			Expect(report).NotTo(BeNil())
-			Expect(report.State).To(Equal(state))
-			Expect(report.Reason).To(Equal(reason))
+			Expect(string(report.State)).To(Equal(state))
+			Expect(report.GetReason()).To(Equal(reason))
+			if observed == 0 {
+				body, err := json.Marshal(report)
+				Expect(err).NotTo(HaveOccurred())
+				Expect(string(body)).NotTo(ContainSubstring(`"observedGeneration"`))
+			} else {
+				Expect(report.GetObservedGeneration()).To(Equal(observed))
+			}
 		},
 		Entry("accepted once dromos reconciled a generation above the base",
-			runner("6", 7, reconciled(7)), workloadUpdateAccepted, dromosv1alpha1.ReasonSucceeded),
+			runner("6", 7, reconciled(7)), "Accepted", dromosv1alpha1.ReasonSucceeded, int64(7)),
 		Entry("attempt failed with dromos's error for a reconcile after delivery",
-			runner("6", 7, failed(7, "spec.selector: field is immutable")), workloadUpdateAttemptFailed, dromosv1alpha1.ReasonReconcileFailed),
+			runner("6", 7, failed(7, "spec.selector: field is immutable")), "AttemptFailed", dromosv1alpha1.ReasonReconcileFailed, int64(7)),
 		Entry("pending while the only result is from before delivery",
-			runner("6", 7, reconciled(6)), workloadUpdatePending, ""),
+			runner("6", 7, reconciled(6)), "Pending", "", int64(0)),
 		Entry("delivered and not credited with the success confirmed after a restart, when a credentials-only update left the generation at its baseline",
-			runner("9", 9, reconciled(9)), workloadUpdateDelivered, reasonSpecUnchanged),
+			runner("9", 9, reconciled(9)), "Delivered", reasonSpecUnchanged, int64(0)),
 		Entry("accepted when a restart made dromos reconcile the runner after delivery",
-			runner("9", 11, reconciled(11)), workloadUpdateAccepted, dromosv1alpha1.ReasonSucceeded),
+			runner("9", 11, reconciled(11)), "Accepted", dromosv1alpha1.ReasonSucceeded, int64(11)),
 		Entry("still attempt failed while a later restart holds the runner",
-			runner("9", 11, failed(10, "spec.selector: field is immutable")), workloadUpdateAttemptFailed, dromosv1alpha1.ReasonReconcileFailed),
+			runner("9", 11, failed(10, "spec.selector: field is immutable")), "AttemptFailed", dromosv1alpha1.ReasonReconcileFailed, int64(10)),
 		Entry("attempt failed when the Karta is missing after delivery",
-			runner("9", 10, reconciled(9), kartaNotFound(10)), workloadUpdateAttemptFailed, dromosv1alpha1.ReasonKartaNotFound),
+			runner("9", 10, reconciled(9), kartaNotFound(10)), "AttemptFailed", dromosv1alpha1.ReasonKartaNotFound, int64(10)),
+		Entry("reports the prerequisite generation when it prevents a later attempt",
+			runner("9", 12, failed(10, "immutable selector"), kartaNotFound(11)), "AttemptFailed", dromosv1alpha1.ReasonKartaNotFound, int64(11)),
 		Entry("still accepted when a prerequisite fails after the write was accepted",
-			runner("9", 11, reconciled(10), kartaNotFound(11)), workloadUpdateAccepted, dromosv1alpha1.ReasonSucceeded),
+			runner("9", 11, reconciled(10), kartaNotFound(11)), "Accepted", dromosv1alpha1.ReasonSucceeded, int64(10)),
 		Entry("delivered without a base generation",
-			runner("", 9, reconciled(9)), workloadUpdateDelivered, reasonMissingBaseline),
+			runner("", 9, reconciled(9)), "Delivered", reasonMissingBaseline, int64(0)),
 		Entry("delivered when the base generation is above the runner's",
-			runner("12", 9, reconciled(9)), workloadUpdateDelivered, reasonMissingBaseline),
+			runner("12", 9, reconciled(9)), "Delivered", reasonMissingBaseline, int64(0)),
 		Entry("pending when a recreated runner carries a success written for the runner it replaced",
-			runner("0", 1, reconciled(7)), workloadUpdatePending, ""),
+			runner("0", 1, reconciled(7)), "Pending", "", int64(0)),
 		Entry("pending when a recreated runner carries a failure written for the runner it replaced",
-			runner("0", 1, failed(7, "spec.selector: field is immutable")), workloadUpdatePending, ""),
+			runner("0", 1, failed(7, "spec.selector: field is immutable")), "Pending", "", int64(0)),
 		Entry("pending when a recreated runner carries a failing Karta check written for the runner it replaced",
-			runner("0", 1, kartaNotFound(7)), workloadUpdatePending, ""),
+			runner("0", 1, kartaNotFound(7)), "Pending", "", int64(0)),
 	)
 
 	It("reports a failed status read after an accepted write as an attempt error until the next reconcile succeeds", func() {
-		readFailure := workloadUpdateReportOf(runner("9", 10, failed(10, "failed to get attached resource: the server was unable to return a response")))
-		Expect(readFailure.State).To(Equal(workloadUpdateAttemptFailed))
-		Expect(readFailure.Message).To(Equal("failed to get attached resource: the server was unable to return a response"))
+		_, readFailure := ParseWorkloadUpdateReport(runner("9", 10, failed(10, "failed to get attached resource: the server was unable to return a response")))
+		Expect(string(readFailure.State)).To(Equal("AttemptFailed"))
+		Expect(readFailure.GetMessage()).To(Equal("failed to get attached resource: the server was unable to return a response"))
 
-		Expect(workloadUpdateReportOf(runner("9", 10, reconciled(10))).State).To(Equal(workloadUpdateAccepted))
+		_, success := ParseWorkloadUpdateReport(runner("9", 10, reconciled(10)))
+		Expect(string(success.State)).To(Equal("Accepted"))
 	})
 
-	It("reports what the runner shows alongside the state", func() {
+	It("includes the workload ID, runner UID, count and diagnostic details", func() {
 		wlr := runner("9", 10, failed(10, "spec.selector: field is immutable"), kartaNotFound(9))
 		wlr.Status.Issues = []dromosv1alpha1.Issue{{Kind: "Deployment", Name: "workload-1", Description: "spec.selector: field is immutable"}}
 
-		report := workloadUpdateReportOf(wlr)
+		id, report := ParseWorkloadUpdateReport(wlr)
 
-		base := int64(9)
-		Expect(report).To(Equal(&workloadUpdateReport{
-			WorkloadID:     "workload-1",
-			RunnerUID:      "runner-uid",
-			UpdateCount:    130,
-			BaseGeneration: &base,
-			Generation:     10,
-			LastReconcile:  &wlr.Status.Conditions[0],
-			Prerequisites:  &wlr.Status.Conditions[1],
-			Issues:         wlr.Status.Issues,
-			State:          workloadUpdateAttemptFailed,
-			Reason:         dromosv1alpha1.ReasonReconcileFailed,
-			Message:        "spec.selector: field is immutable",
-		}))
+		Expect(id).To(Equal("workload-1"))
+		Expect(report.RunnerUid).To(Equal("runner-uid"))
+		Expect(report.UpdateCount).To(Equal(int64(130)))
+		Expect(report.GetMessage()).To(Equal("spec.selector: field is immutable"))
+		Expect(report.Issues).To(HaveLen(1))
+		Expect(report.Issues[0].Kind).To(Equal("Deployment"))
+		Expect(report.Issues[0].Name).To(Equal("workload-1"))
+		Expect(report.Issues[0].Description).To(Equal("spec.selector: field is immutable"))
 	})
 
 	It("ignores a runner that the control plane did not deliver", func() {
@@ -121,8 +127,10 @@ var _ = Describe("workloadUpdateReportOf", func() {
 		withoutWorkloadID := runner("9", 9)
 		delete(withoutWorkloadID.Annotations, commonconstants.ControlPlaneWorkloadIdAnnotationForWorkload)
 
-		Expect(workloadUpdateReportOf(withoutLabel)).To(BeNil())
-		Expect(workloadUpdateReportOf(withoutCount)).To(BeNil())
-		Expect(workloadUpdateReportOf(withoutWorkloadID)).To(BeNil())
+		for _, wlr := range []*dromosv1alpha1.WorkloadRunner{withoutLabel, withoutCount, withoutWorkloadID} {
+			id, report := ParseWorkloadUpdateReport(wlr)
+			Expect(id).To(BeEmpty())
+			Expect(report).To(BeNil())
+		}
 	})
 })

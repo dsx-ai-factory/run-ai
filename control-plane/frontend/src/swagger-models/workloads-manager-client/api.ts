@@ -2061,49 +2061,6 @@ export interface WorkloadRunStateRequest {
 /**
  * 
  * @export
- * @interface WorkloadUpdateCondition
- */
-export interface WorkloadUpdateCondition {
-    /**
-     * 
-     * @type {string}
-     * @memberof WorkloadUpdateCondition
-     */
-    'type': string;
-    /**
-     * 
-     * @type {string}
-     * @memberof WorkloadUpdateCondition
-     */
-    'status': string;
-    /**
-     * 
-     * @type {number}
-     * @memberof WorkloadUpdateCondition
-     */
-    'observedGeneration': number;
-    /**
-     * 
-     * @type {string}
-     * @memberof WorkloadUpdateCondition
-     */
-    'lastTransitionTime': string;
-    /**
-     * 
-     * @type {string}
-     * @memberof WorkloadUpdateCondition
-     */
-    'reason': string;
-    /**
-     * 
-     * @type {string}
-     * @memberof WorkloadUpdateCondition
-     */
-    'message': string;
-}
-/**
- * 
- * @export
  * @interface WorkloadUpdateIssue
  */
 export interface WorkloadUpdateIssue {
@@ -2157,17 +2114,11 @@ export interface WorkloadUpdateReport {
      */
     'updateCount': number;
     /**
-     * 
+     * Generation observed by the condition that established Accepted or AttemptFailed. Omitted for Pending and Delivered.
      * @type {number}
      * @memberof WorkloadUpdateReport
      */
-    'generation': number;
-    /**
-     * WorkloadRunner generation replaced by the agent, or zero on creation.
-     * @type {number}
-     * @memberof WorkloadUpdateReport
-     */
-    'baseGeneration'?: number | null;
+    'observedGeneration'?: number | null;
     /**
      * 
      * @type {WorkloadUpdateReportState}
@@ -2186,18 +2137,6 @@ export interface WorkloadUpdateReport {
      * @memberof WorkloadUpdateReport
      */
     'message'?: string;
-    /**
-     * 
-     * @type {WorkloadUpdateCondition}
-     * @memberof WorkloadUpdateReport
-     */
-    'lastReconcile'?: WorkloadUpdateCondition | null;
-    /**
-     * 
-     * @type {WorkloadUpdateCondition}
-     * @memberof WorkloadUpdateReport
-     */
-    'prerequisites'?: WorkloadUpdateCondition | null;
     /**
      * 
      * @type {Array<WorkloadUpdateIssue>}

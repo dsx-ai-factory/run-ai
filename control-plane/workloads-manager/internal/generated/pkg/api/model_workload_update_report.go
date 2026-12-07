@@ -37,15 +37,10 @@ type WorkloadUpdateReport struct {
 	UpdateCount int64 `json:"updateCount" gorm:"not null;"`
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
 
+	// Generation observed by the condition that established Accepted or AttemptFailed. Omitted for Pending and Delivered.
 	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
-	//Generation int64 `json:"generation"`
-	Generation int64 `json:"generation" gorm:"not null;"`
-	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
-
-	// WorkloadRunner generation replaced by the agent, or zero on creation.
-	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
-	//BaseGeneration *int64 `json:"baseGeneration,omitempty"`
-	BaseGeneration *int64 `json:"baseGeneration,omitempty" gorm:""`
+	//ObservedGeneration *int64 `json:"observedGeneration,omitempty"`
+	ObservedGeneration *int64 `json:"observedGeneration,omitempty" gorm:""`
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
 
 	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
@@ -64,16 +59,6 @@ type WorkloadUpdateReport struct {
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
 
 	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
-	//LastReconcile *WorkloadUpdateCondition `json:"lastReconcile,omitempty"`
-	LastReconcile *WorkloadUpdateCondition `json:"lastReconcile,omitempty" gorm:"serializer:json; type:jsonb;"`
-	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
-
-	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
-	//Prerequisites *WorkloadUpdateCondition `json:"prerequisites,omitempty"`
-	Prerequisites *WorkloadUpdateCondition `json:"prerequisites,omitempty" gorm:"serializer:json; type:jsonb;"`
-	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
-
-	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
 	//Issues []WorkloadUpdateIssue `json:"issues,omitempty"`
 	Issues []WorkloadUpdateIssue `json:"issues,omitempty" gorm:"serializer:json; type:jsonb;not null;"`
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
@@ -84,7 +69,6 @@ func AssertWorkloadUpdateReportRequired(obj WorkloadUpdateReport) error {
 	elements := map[string]interface{}{
 		"runnerUid":   obj.RunnerUid,
 		"updateCount": obj.UpdateCount,
-		"generation":  obj.Generation,
 		"state":       obj.State,
 	}
 	for name, el := range elements {
@@ -93,16 +77,6 @@ func AssertWorkloadUpdateReportRequired(obj WorkloadUpdateReport) error {
 		}
 	}
 
-	if obj.LastReconcile != nil {
-		if err := AssertWorkloadUpdateConditionRequired(*obj.LastReconcile); err != nil {
-			return err
-		}
-	}
-	if obj.Prerequisites != nil {
-		if err := AssertWorkloadUpdateConditionRequired(*obj.Prerequisites); err != nil {
-			return err
-		}
-	}
 	for _, el := range obj.Issues {
 		if err := AssertWorkloadUpdateIssueRequired(el); err != nil {
 			return err
@@ -129,16 +103,8 @@ func AssertWorkloadUpdateReportConstraints(obj WorkloadUpdateReport) error {
 	//////////////////////// RUNAI START (2.1) //////////////////////////
 
 	//////////////////////// RUNAI END //////////////////////////
-	if obj.Generation < 1 {
-		return &ParsingError{Param: "Generation", Err: errors.New(errMsgMinValueConstraint)}
-	}
-	//////////////////////// RUNAI START (18.2) //////////////////////////
-	//////////////////////// RUNAI END //////////////////////////
-	//////////////////////// RUNAI START (2.1) //////////////////////////
-
-	//////////////////////// RUNAI END //////////////////////////
-	if obj.BaseGeneration != nil && *obj.BaseGeneration < 0 {
-		return &ParsingError{Param: "BaseGeneration", Err: errors.New(errMsgMinValueConstraint)}
+	if obj.ObservedGeneration != nil && *obj.ObservedGeneration < 1 {
+		return &ParsingError{Param: "ObservedGeneration", Err: errors.New(errMsgMinValueConstraint)}
 	}
 	//////////////////////// RUNAI START (18.2) //////////////////////////
 	//////////////////////// RUNAI END //////////////////////////
@@ -164,26 +130,6 @@ func AssertWorkloadUpdateReportConstraints(obj WorkloadUpdateReport) error {
 	//////////////////////// RUNAI START (2.1) //////////////////////////
 
 	//////////////////////// RUNAI END //////////////////////////
-	//////////////////////// RUNAI START (18.2) //////////////////////////
-	//////////////////////// RUNAI END //////////////////////////
-	//////////////////////// RUNAI START (2.1) //////////////////////////
-
-	//////////////////////// RUNAI END //////////////////////////
-	if obj.LastReconcile != nil {
-		if err := AssertWorkloadUpdateConditionConstraints(*obj.LastReconcile); err != nil {
-			return err
-		}
-	}
-	//////////////////////// RUNAI START (18.2) //////////////////////////
-	//////////////////////// RUNAI END //////////////////////////
-	//////////////////////// RUNAI START (2.1) //////////////////////////
-
-	//////////////////////// RUNAI END //////////////////////////
-	if obj.Prerequisites != nil {
-		if err := AssertWorkloadUpdateConditionConstraints(*obj.Prerequisites); err != nil {
-			return err
-		}
-	}
 	//////////////////////// RUNAI START (18.2) //////////////////////////
 	//////////////////////// RUNAI END //////////////////////////
 	//////////////////////// RUNAI START (2.1) //////////////////////////

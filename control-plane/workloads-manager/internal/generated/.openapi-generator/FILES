@@ -92,7 +92,6 @@ pkg/api/model_toleration.go
 pkg/api/model_toleration_effect.go
 pkg/api/model_toleration_operator.go
 pkg/api/model_workload_run_state_request.go
-pkg/api/model_workload_update_condition.go
 pkg/api/model_workload_update_issue.go
 pkg/api/model_workload_update_report.go
 pkg/api/model_workload_update_report_state.go

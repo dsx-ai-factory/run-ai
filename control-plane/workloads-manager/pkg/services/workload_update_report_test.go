@@ -37,9 +37,12 @@ var _ = Describe("Workload update reports", func() {
 		}, map[string]models.WorkloadsQueueRecord{workload.ID: *workload})
 		Expect(err).To(BeNil())
 	}
-	report := func(count int64, state api.WorkloadUpdateReportState) api.WorkloadUpdateReport {
-		return api.WorkloadUpdateReport{UpdateCount: count, State: state, RunnerUid: runnerUID, Generation: 2,
-			BaseGeneration: convutils.Ref(int64(1)), LastReconcile: &api.WorkloadUpdateCondition{ObservedGeneration: 2}}
+	report := func(count int64, state api.WorkloadUpdateReportState, observedGeneration int64) api.WorkloadUpdateReport {
+		result := api.WorkloadUpdateReport{UpdateCount: count, State: state, RunnerUid: runnerUID}
+		if observedGeneration > 0 {
+			result.ObservedGeneration = &observedGeneration
+		}
+		return result
 	}
 	save := func(result api.WorkloadUpdateReport) {
 		Expect(dao.DbApplyWorkloadUpdateReport(ctx, workload.ClusterId, workload.ID, &result)).To(BeNil())
@@ -87,16 +90,17 @@ var _ = Describe("Workload update reports", func() {
 		}
 		accepted := workload.UpdateCount
 		deliver()
-		reportThroughAPI(report(accepted, api.WORKLOADUPDATEREPORTSTATE_ACCEPTED))
+		reportThroughAPI(report(accepted, api.WORKLOADUPDATEREPORTSTATE_ACCEPTED, 12))
 		Expect(dao.DbReplaceWorkloadConfiguration(ctx, workload, accepted)).To(BeNil())
 		deliver()
-		failure := report(workload.UpdateCount, api.WORKLOADUPDATEREPORTSTATE_ATTEMPT_FAILED)
+		failure := report(workload.UpdateCount, api.WORKLOADUPDATEREPORTSTATE_ATTEMPT_FAILED, 13)
 		failure.Message = convutils.Ref("spec.selector is immutable")
 		reportThroughAPI(failure)
 		status := getStatus()
 		Expect(status.ControllerUpdateCount).To(Equal(workload.UpdateCount))
 		Expect(status.ControllerUpdateState).To(Equal(failure.State))
 		Expect(status.ControllerUpdateMessage).To(Equal(failure.Message))
+		Expect(status.ControllerObservedGeneration).To(Equal(int64(13)))
 		Expect(status.LastAcceptedUpdateCount).To(Equal(accepted))
 		requested, err := dao.DbGetWorkload(ctx, workload.ID, nil)
 		Expect(err).To(BeNil())
@@ -109,26 +113,30 @@ var _ = Describe("Workload update reports", func() {
 		Expect(dao.DbReplaceWorkloadConfiguration(ctx, workload, older)).To(BeNil())
 		deliver()
 		latest := workload.UpdateCount
-		failure := report(latest, api.WORKLOADUPDATEREPORTSTATE_ATTEMPT_FAILED)
+		failure := report(latest, api.WORKLOADUPDATEREPORTSTATE_ATTEMPT_FAILED, 14)
 		failure.Reason = convutils.Ref("ReconcileFailed")
 		failure.Message = convutils.Ref("spec.selector is immutable")
 		failure.Issues = []api.WorkloadUpdateIssue{{Name: "immutable selector"}}
 		save(failure)
-		foreign := report(older, api.WORKLOADUPDATEREPORTSTATE_ACCEPTED)
+		staleFailure := report(latest, api.WORKLOADUPDATEREPORTSTATE_ATTEMPT_FAILED, 13)
+		staleFailure.Message = convutils.Ref("an earlier attempt failed")
+		save(staleFailure)
+		foreign := report(older, api.WORKLOADUPDATEREPORTSTATE_ACCEPTED, 12)
 		foreign.RunnerUid = uuid.NewString()
 		save(foreign)
 		Expect(getStatus().LastAcceptedUpdateCount).To(BeZero())
-		save(report(older, api.WORKLOADUPDATEREPORTSTATE_ACCEPTED))
-		save(report(latest, api.WORKLOADUPDATEREPORTSTATE_PENDING))
+		save(report(older, api.WORKLOADUPDATEREPORTSTATE_ACCEPTED, 12))
+		save(report(latest, api.WORKLOADUPDATEREPORTSTATE_PENDING, 0))
 		status := getStatus()
 		Expect(status.LastAcceptedUpdateCount).To(Equal(older))
 		Expect(status.ControllerUpdateCount).To(Equal(latest))
 		Expect(status.ControllerUpdateState).To(Equal(failure.State))
 		Expect(status.ControllerUpdateMessage).To(Equal(failure.Message))
 		Expect(status.ControllerUpdateIssues).To(Equal(failure.Issues))
-		save(report(latest, api.WORKLOADUPDATEREPORTSTATE_ACCEPTED))
+		Expect(status.ControllerObservedGeneration).To(Equal(int64(14)))
+		save(report(latest, api.WORKLOADUPDATEREPORTSTATE_ACCEPTED, 14))
 		save(failure)
-		save(report(older, api.WORKLOADUPDATEREPORTSTATE_ACCEPTED))
+		save(report(older, api.WORKLOADUPDATEREPORTSTATE_ACCEPTED, 12))
 		Expect(getStatus().LastAcceptedUpdateCount).To(Equal(latest))
 		Expect(getStatus().ControllerUpdateState).To(Equal(api.WORKLOADUPDATEREPORTSTATE_ACCEPTED))
 	})
@@ -138,7 +146,7 @@ var _ = Describe("Workload update reports", func() {
 		deliver()
 		Expect(dao.DbReplaceWorkloadConfiguration(ctx, workload, older)).To(BeNil())
 		deliver()
-		save(report(older, api.WORKLOADUPDATEREPORTSTATE_ACCEPTED))
+		save(report(older, api.WORKLOADUPDATEREPORTSTATE_ACCEPTED, 12))
 		status := getStatus()
 		Expect(status.WorkloadRunnerUID).To(Equal(runnerUID))
 		Expect(status.LastAcceptedUpdateCount).To(Equal(older))
@@ -146,12 +154,12 @@ var _ = Describe("Workload update reports", func() {
 	})
 
 	It("ignores reports for another tenant, cluster, unsent count or deleted workload", func() {
-		result := report(workload.UpdateCount, api.WORKLOADUPDATEREPORTSTATE_ACCEPTED)
+		result := report(workload.UpdateCount, api.WORKLOADUPDATEREPORTSTATE_ACCEPTED, 12)
 		save(result)
 		deliver()
 		Expect(dao.DbApplyWorkloadUpdateReport(setContext("43", adminUser, nil), workload.ClusterId, workload.ID, &result)).To(BeNil())
 		Expect(dao.DbApplyWorkloadUpdateReport(ctx, uuid.NewString(), workload.ID, &result)).To(BeNil())
-		save(report(workload.UpdateCount+1, api.WORKLOADUPDATEREPORTSTATE_ACCEPTED))
+		save(report(workload.UpdateCount+1, api.WORKLOADUPDATEREPORTSTATE_ACCEPTED, 13))
 		Expect(getStatus().LastAcceptedUpdateCount).To(BeZero())
 		workload.DesiredPhase = string(api.DESIREDPHASE_DELETED)
 		Expect(dao.DbMarkWorkloadDeleted(ctx, workload)).To(BeNil())
