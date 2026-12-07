@@ -1,0 +1,8 @@
+*
+!Dockerfile
+!bin/
+!bin/workflow-wrapper-amd64
+!bin/workflow-wrapper-arm64
+!licenses/
+!licenses/**
+!NOTICE
