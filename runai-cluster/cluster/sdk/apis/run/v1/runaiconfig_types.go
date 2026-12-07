@@ -23,13 +23,14 @@ import (
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1/knative"
 	krm_operator "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1/krm-operator"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1/lws"
-	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1/snapshot"
 	metrics_exporter "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1/metrics-exporter"
 	node_scale_adjuster "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1/node-scale-adjuster"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1/prometheus"
 	queue_controller "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1/queue-controller"
 	internal "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1/runai-internal"
 	shared_objects_controller "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1/shared-objects-controller"
+	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1/snapshot"
+	workflow_wrapper "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1/workflow-wrapper"
 	workload_exporter "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1/workload-exporter"
 	"github.com/kai-scheduler/KAI-scheduler/pkg/apis/kai/v1/numa_placement_exporter"
 	kaiprom "github.com/kai-scheduler/KAI-scheduler/pkg/apis/kai/v1/prometheus"
@@ -199,6 +200,10 @@ type RunaiConfigSpec struct {
 	// InitCA specifies configuration for the init-ca job
 	// +kubebuilder:validation:Optional
 	InitCA *init_ca.InitCA `json:"init-ca,omitempty"`
+
+	// WorkflowWrapper configures the workflow task executable without enabling injection.
+	// +kubebuilder:validation:Optional
+	WorkflowWrapper *workflow_wrapper.WorkflowWrapper `json:"workflow-wrapper,omitempty"`
 
 	// MPSServer specifies configuration for the mps-server
 	// +kubebuilder:validation:Optional
@@ -384,6 +389,9 @@ func (runaiConfig *RunaiConfig) SetDefaultsWhereNeeded() {
 	if spec.InitCA == nil {
 		spec.InitCA = &init_ca.InitCA{}
 	}
+	if spec.WorkflowWrapper == nil {
+		spec.WorkflowWrapper = &workflow_wrapper.WorkflowWrapper{}
+	}
 	if spec.MPSServer == nil {
 		spec.MPSServer = &mps_server.MPSServer{}
 	}
@@ -490,6 +498,7 @@ func (runaiConfig *RunaiConfig) SetDefaultsWhereNeeded() {
 	spec.Agent.SetDefaultsWhereNeeded(spec.Internal, spec.Global.ReplicaCount)
 	spec.AdmissionController.SetDefaultsWhereNeeded(spec.Internal.Global.ImageRegistry, spec.Global.ReplicaCount)
 	spec.InitCA.SetDefaultsWhereNeeded(spec.Internal, spec.Global.ReplicaCount)
+	spec.WorkflowWrapper.SetDefaultsWhereNeeded(spec.Internal.Global.ImageRegistry)
 	spec.MPSServer.SetDefaultsWhereNeeded(spec.Internal.Global.ImageRegistry)
 	spec.PodGroupAssigner.SetDefaultsWhereNeeded(spec.Internal.Global.ImageRegistry, spec.Global.ReplicaCount)
 	spec.ProjectController.SetDefaultsWhereNeeded(spec.Internal, spec.Internal.Global.ImageRegistry, spec.Global.ReplicaCount)

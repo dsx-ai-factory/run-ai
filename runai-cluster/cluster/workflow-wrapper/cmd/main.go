@@ -27,7 +27,7 @@ func run(args []string) error {
 		return install(args[1])
 	}
 
-	fmt.Printf("Hello from Run:ai wrapper POC! platform=%s/%s go=%s\n", runtime.GOOS, runtime.GOARCH, runtime.Version())
+	fmt.Printf("Hello from Run:ai workflow wrapper! platform=%s/%s go=%s\n", runtime.GOOS, runtime.GOARCH, runtime.Version())
 	if len(args) > 0 && args[0] == "--" {
 		args = args[1:]
 	}
@@ -39,7 +39,7 @@ func run(args []string) error {
 	if err != nil {
 		return fmt.Errorf("find user command %q: %w", args[0], err)
 	}
-	// Replacing this process keeps the POC free of supervision and retry logic.
+	// Replacing this process preserves application signals and exit status.
 	if err := syscall.Exec(command, args, os.Environ()); err != nil { // #nosec G204,G702 -- The task explicitly supplies the command to execute.
 		return fmt.Errorf("execute user command %q: %w", args[0], err)
 	}

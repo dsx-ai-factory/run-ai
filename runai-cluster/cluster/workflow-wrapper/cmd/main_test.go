@@ -49,10 +49,10 @@ func TestCommandHandoff(t *testing.T) {
 		code int
 		text string
 	}{
-		{name: "hello without command", text: "Hello from Run:ai wrapper POC!"},
+		{name: "hello without command", text: "Hello from Run:ai workflow wrapper!"},
 		{name: "command arguments stay intact", args: []string{"--", "/bin/sh", "-c", "printf '%s' \"$1\"", "sh", "argument with spaces"}, text: "argument with spaces"},
 		{name: "nonzero application exit is preserved", args: []string{"--", "/bin/sh", "-c", "exit 7"}, code: 7},
-		{name: "missing command fails", args: []string{"--", "/no-such-wrapper-poc-command"}, code: 1, text: "find user command"},
+		{name: "missing command fails", args: []string{"--", "/no-such-workflow-wrapper-command"}, code: 1, text: "find user command"},
 		{name: "install requires a destination", args: []string{"--install"}, code: 1, text: "usage:"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

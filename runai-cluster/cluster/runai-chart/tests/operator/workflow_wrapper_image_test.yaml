@@ -1,0 +1,30 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
+suite: Workflow wrapper image configuration
+
+templates:
+  - templates/runaiconfig.yaml
+
+tests:
+  - it: does not create a wrapper configuration by default
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: carries a mirrored digest-pinned image through the existing RunaiConfig path
+    set:
+      runai-operator.config.workflow-wrapper.image.registry: mirror.example.com/runai
+      runai-operator.config.workflow-wrapper.image.name: workflow-wrapper
+      runai-operator.config.workflow-wrapper.image.tag: your-release-version
+      runai-operator.config.workflow-wrapper.image.digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+      runai-operator.config.workflow-wrapper.image.pullPolicy: IfNotPresent
+    asserts:
+      - equal:
+          path: spec.workflow-wrapper.image
+          value:
+            registry: mirror.example.com/runai
+            name: workflow-wrapper
+            tag: your-release-version
+            digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+            pullPolicy: IfNotPresent

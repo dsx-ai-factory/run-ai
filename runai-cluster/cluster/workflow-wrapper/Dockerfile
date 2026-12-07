@@ -5,7 +5,7 @@ FROM scratch
 
 LABEL name="Run:ai Workflow Wrapper"
 LABEL vendor="NVIDIA"
-LABEL description="Experimental hello-world workflow task wrapper"
+LABEL description="Workflow task wrapper"
 
 ARG TARGETARCH
 COPY --chmod=0555 bin/workflow-wrapper-${TARGETARCH} /runai-wrapper

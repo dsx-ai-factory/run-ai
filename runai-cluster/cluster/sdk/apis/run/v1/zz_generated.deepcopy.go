@@ -52,6 +52,7 @@ import (
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1/shared-objects-controller"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1/snapshot"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1/status-updater"
+	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1/workflow-wrapper"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1/workload-exporter"
 	"github.com/kai-scheduler/KAI-scheduler/pkg/apis/kai/v1/numa_placement_exporter"
 	v1prometheus "github.com/kai-scheduler/KAI-scheduler/pkg/apis/kai/v1/prometheus"
@@ -991,6 +992,11 @@ func (in *RunaiConfigSpec) DeepCopyInto(out *RunaiConfigSpec) {
 	if in.InitCA != nil {
 		in, out := &in.InitCA, &out.InitCA
 		*out = new(init_ca.InitCA)
+		(*in).DeepCopyInto(*out)
+	}
+	if in.WorkflowWrapper != nil {
+		in, out := &in.WorkflowWrapper, &out.WorkflowWrapper
+		*out = new(workflow_wrapper.WorkflowWrapper)
 		(*in).DeepCopyInto(*out)
 	}
 	if in.MPSServer != nil {

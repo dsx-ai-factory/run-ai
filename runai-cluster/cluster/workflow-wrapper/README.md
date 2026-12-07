@@ -1,6 +1,6 @@
 # Workflow wrapper
 
-An experimental static Go executable for workflow task pods. It prints a hello
+A static Go executable for workflow task pods. It prints a hello
 message and, when given a command, replaces itself with that command. With
 `--install <destination>`, it copies itself into a shared pod volume so that an
 unmodified application image can execute it.
@@ -42,3 +42,34 @@ The make stage caches `bin/`; the publishing stage restores those binaries.
 The generic container policy check is skipped for this scratch-based executable,
 as for the init-ca image. Go tests, lint, formatting, and vulnerability checks
 still apply. The scratch image includes the project and Go license notices.
+
+## Deployment image contract
+
+The cluster's existing RunaiConfig API owns the wrapper image configuration:
+`spec.workflow-wrapper.image`. Set it through `clusterConfig.workflow-wrapper.image`
+for a control-plane-managed cluster, or through
+`runai-operator.config.workflow-wrapper.image` when the chart creates RunaiConfig.
+It uses the standard `common.Image` fields and defaulting: the cluster registry,
+image name `workflow-wrapper`, the operator's release version, and optional digest
+and pull-policy overrides. Air-gapped installations can override registry and name.
+
+```yaml
+clusterConfig:
+  workflow-wrapper:
+    image:
+      registry: registry.example.com/runai
+      name: workflow-wrapper
+      tag: your-release-version
+      digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+      pullPolicy: IfNotPresent
+```
+
+Configuring this field does not enable injection or change submitted workflows.
+The workflow consumer is intentionally not connected yet; when added, it must
+consume this configuration rather than introduce a second image-selection path.
+The installer interface is `--install <destination>`; command handoff accepts
+`-- <command> [args...]`. The wrapper still only prints hello and executes the
+application; execution coordination and storage behavior remain future work.
+
+Integration tests consume the image built by the normal pipeline. An image
+inventory written by a test is a diagnostic artifact, not runtime configuration.

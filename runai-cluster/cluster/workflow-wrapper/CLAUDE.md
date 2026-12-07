@@ -1,7 +1,7 @@
 # Workflow wrapper
 
 Read the root AGENTS.md and this service's README.md. This is a standalone,
-standard-library-only Go module and an experimental container artifact.
+standard-library-only Go module and an container artifact.
 
 - Keep the wrapper as hello-world plus installation and command handoff until
   real execution behavior is explicitly requested.

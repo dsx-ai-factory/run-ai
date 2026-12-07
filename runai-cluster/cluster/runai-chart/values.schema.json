@@ -4344,6 +4344,9 @@
         "init-ca": {
           "$ref": "#/$defs/InitCA"
         },
+        "workflow-wrapper": {
+          "$ref": "#/$defs/WorkflowWrapper"
+        },
         "mps-server": {
           "$ref": "#/$defs/MPSServer"
         },
@@ -6075,6 +6078,14 @@
         },
         "hostProcess": {
           "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
+    "WorkflowWrapper": {
+      "properties": {
+        "image": {
+          "$ref": "#/$defs/Image"
         }
       },
       "type": "object"
