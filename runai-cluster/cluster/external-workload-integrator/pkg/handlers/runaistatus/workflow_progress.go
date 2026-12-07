@@ -121,8 +121,27 @@ func workflowNodes(wf *workflow.Workflow) (workflow.Nodes, error) {
 	return nodes, nil
 }
 
+// progressPath is the path of a progress entry, which is unique in the workflow. A group's path is its name, such as
+// "train", an attempt's path adds the attempt's index to its group's path, such as "train(1)", and a task's path adds
+// the task's name to its attempt's path, such as "train(1).worker".
+type progressPath string
+
+func groupPath(group string) progressPath {
+	return progressPath(group)
+}
+
+func (p progressPath) attempt(index int32) progressPath {
+	return progressPath(fmt.Sprintf("%s(%d)", p, index))
+}
+
+func (p progressPath) task(task string) progressPath {
+	return p + "." + progressPath(task)
+}
+
 type progressBuilder struct {
-	nodes        workflow.Nodes
+	nodes workflow.Nodes
+	// nodeIdByName are the IDs of the nodes by their names, which Argo builds from the names of the workflow and of the
+	// DAG tasks, such as "<workflow>.<task>(<index>).<task>", so they aren't the paths of the progress' entries.
 	nodeIdByName map[string]string
 	templates    map[string]*workflow.Template
 	// podUIDs are the UIDs of the tasks' pods, by the IDs of their nodes.
@@ -155,7 +174,7 @@ func (b *progressBuilder) templateGroup(name string) string {
 func (b *progressBuilder) addGroup(group string, dependsOn []string, groupNodeId, template string) {
 	groupNode := b.nodes[groupNodeId]
 	b.add(groupNode, v1alpha1.WorkflowProgressEntry{
-		Path:      group,
+		Path:      string(groupPath(group)),
 		Type:      v1alpha1.WorkflowProgressEntryGroup,
 		Name:      group,
 		DependsOn: dependsOn,
@@ -179,12 +198,12 @@ func (b *progressBuilder) addGroup(group string, dependsOn []string, groupNodeId
 // attempt of a group of several tasks is a DAG, whose tasks have it as their boundary.
 func (b *progressBuilder) addAttempt(group string, index int32, attemptNodeId, template string) {
 	attemptNode := b.nodes[attemptNodeId]
-	path := fmt.Sprintf("%s(%d)", group, index)
+	path := groupPath(group).attempt(index)
 	b.add(attemptNode, v1alpha1.WorkflowProgressEntry{
-		Path:       path,
+		Path:       string(path),
 		Type:       v1alpha1.WorkflowProgressEntryAttempt,
 		Name:       group,
-		ParentPath: group,
+		ParentPath: string(groupPath(group)),
 		Attempt:    index + 1,
 	})
 
@@ -201,7 +220,7 @@ func (b *progressBuilder) addAttempt(group string, index int32, attemptNodeId, t
 
 // addTask adds a task, unless its template isn't a task's, such as the template of a resource task that creates a
 // group's PodGroup.
-func (b *progressBuilder) addTask(attemptPath, taskNodeId, template string) {
+func (b *progressBuilder) addTask(attemptPath progressPath, taskNodeId, template string) {
 	task := ""
 	if taskTemplate := b.templates[template]; taskTemplate != nil {
 		task = taskTemplate.Metadata.Labels[constants.WorkflowTaskLabelKey]
@@ -211,10 +230,10 @@ func (b *progressBuilder) addTask(attemptPath, taskNodeId, template string) {
 	}
 	taskNode := b.nodes[taskNodeId]
 	b.add(taskNode, v1alpha1.WorkflowProgressEntry{
-		Path:       attemptPath + "." + task,
+		Path:       string(attemptPath.task(task)),
 		Type:       v1alpha1.WorkflowProgressEntryTask,
 		Name:       task,
-		ParentPath: attemptPath,
+		ParentPath: string(attemptPath),
 		PodUID:     b.podUIDs[taskNodeId],
 		NodeName:   taskNode.HostNodeName,
 		ExitCode:   exitCode(taskNode),
