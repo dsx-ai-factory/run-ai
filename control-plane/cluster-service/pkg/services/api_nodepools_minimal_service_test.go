@@ -501,7 +501,7 @@ var _ = Describe("GetNodepoolsWithFields tests", func() {
 	})
 
 	Context("Scope validation for nodepools-minimal functions", func() {
-		It("GetNodepoolsMinimal should return forbidden when no permitted cluster scopes exist", func() {
+		It("GetNodepoolsMinimal should return no nodepools when no permitted cluster scopes exist", func() {
 			emptyCtx := createContextForTenant(fmt.Sprintf("%d", minimalTenantId), "user-1")
 			emptyCtx = context.WithValue(emptyCtx, authorization_utils.PermittedScopesKey, &authorization_api.PermittedScopes{})
 			nodepoolDao.On("GetNodepoolsWithFields", mock.Anything, minimalTenantId, dao.GetNodepoolMinimalFields(), int32(0), int32(0), "asc", "", noFilters, authorization_api.PermittedScopes{}).

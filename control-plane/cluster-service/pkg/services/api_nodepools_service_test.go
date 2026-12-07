@@ -540,8 +540,10 @@ var _ = Describe("Nodepools tests", func() {
 			nodepoolName := fmt.Sprintf("np-b-%s", rand.String(4))
 			fx.nodepoolDao.On("CountNodepools", mock.Anything, int32(tenantId), mock.Anything, mock.MatchedBy(func(filters []queryapi.Filter) bool {
 				return len(filters) == 2 &&
-					filters[0].Field == models.ClusterIdColumn && filters[0].Values[0] == fx.clusterId &&
-					filters[1].Field == models.NameColumn && filters[1].Values[0] == nodepoolName
+					filters[0].Field == models.ClusterIdColumn && filters[0].Operator == "=" &&
+					len(filters[0].Values) == 1 && filters[0].Values[0] == fx.clusterId &&
+					filters[1].Field == models.NameColumn && filters[1].Operator == "=" &&
+					len(filters[1].Values) == 1 && filters[1].Values[0] == nodepoolName
 			})).Return(int64(1), nil)
 
 			countResponse, err := fx.service.CountNodepools(ctx, []string{fmt.Sprintf("clusterId==%s", fx.clusterId), fmt.Sprintf("name==%s", nodepoolName)})

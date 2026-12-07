@@ -180,10 +180,12 @@ var _ = Describe("ApiControlPlaneConfigService", func() {
 			updatedConfig := clusterConfigTestConfig(cluster.ID, tenantId, true, status)
 			clusterConfigDao.On("SetClusterConfigStatus", ctx, int32(tenantId), cluster.ID.String(), &status).Return(updatedConfig, nil)
 			clusterConfigDao.On("GetClusterConfigByClusterId", mock.Anything, int32(tenantId), cluster.ID.String()).Return(updatedConfig, nil)
+			lookupSignal := postUpdateLookup
+			lookedUpCluster := cluster
 			clusterDao.On("GetClusterByIdAndTenantId", mock.Anything, cluster.ID.String(), int32(tenantId), ext_api.VerbosityMetadata).
 				Return(func(context.Context, string, int32, ext_api.Verbosity) (*models.Cluster, *api.Error) {
-					postUpdateLookup <- struct{}{}
-					return cluster, nil
+					lookupSignal <- struct{}{}
+					return lookedUpCluster, nil
 				})
 		}
 

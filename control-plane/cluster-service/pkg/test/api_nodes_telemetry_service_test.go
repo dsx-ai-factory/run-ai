@@ -1036,6 +1036,9 @@ var _ = Describe("Nodes API tests", Ordered, func() {
 			Expect(apiResponse.Code).To(Equal(http.StatusBadRequest))
 		})
 		It("invalid group by", func() {
+			ctx := context.WithValue(ctx, authorization_utils.PermittedScopesKey, &authorization_api.PermittedScopes{
+				Clusters: []string{cluster2Id, cluster1Id},
+			})
 			expectClusterVersions(TestTenantInt, []string{cluster2Id, cluster1Id}, []string{"0.0.0-1001030.master-982a2c2", "2.16"})
 
 			groups := []string{"invalid"}

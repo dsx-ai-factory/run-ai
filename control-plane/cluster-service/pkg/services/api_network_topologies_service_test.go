@@ -125,6 +125,7 @@ var _ = Describe("NetworkTopologiesApiService", func() {
 				networkTopologyDao.On("GetNetworkTopologiesView", mock.Anything, int32(testTenantId), mock.Anything, mock.MatchedBy(func(filters []queryapi.Filter) bool {
 					return len(filters) == 1 &&
 						filters[0].Field == "cluster_id" &&
+						filters[0].Operator == "=" &&
 						len(filters[0].Values) == 1 &&
 						filters[0].Values[0] == testNetworkTopologyClusterId
 				})).

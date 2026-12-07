@@ -275,7 +275,7 @@ var _ = Describe("Nodepool gpu types", func() {
 					api.NodepoolGpuTypeDetails{Type: h100, GpuMemoryBytes: h100Memory, TotalDevices: 8, MaxDevicesPerNode: 8},
 					api.NodepoolGpuTypeDetails{Type: v100, GpuMemoryBytes: v100Memory, TotalDevices: 2, MaxDevicesPerNode: 2},
 				))
-				Expect(byName[cpuOnlyPool]).To(BeEmpty())
+				Expect(byName).To(HaveKeyWithValue(cpuOnlyPool, BeEmpty()))
 			})
 		})
 	})
