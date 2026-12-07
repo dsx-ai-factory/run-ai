@@ -63,6 +63,11 @@ const showList = computed(() => props.alwaysShow || props.nodePools.length > 1);
 <style scoped lang="scss">
 .node-pools-priority-list {
   width: 100%;
+
+  // Scoped to the title so the reorder arrows, which read the same variable, keep their size.
+  :deep(.priority-list-title) {
+    --icon-size-default: var(--icon-size-small);
+  }
 }
 
 .node-pools-priority-list-content {
