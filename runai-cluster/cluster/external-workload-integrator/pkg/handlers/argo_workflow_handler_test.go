@@ -7,6 +7,7 @@ package handlers
 
 import (
 	"context"
+	"encoding/json"
 	"strings"
 	"time"
 
@@ -22,6 +23,7 @@ import (
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
+	"k8s.io/apimachinery/pkg/util/validation/field"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	fakeclient "sigs.k8s.io/controller-runtime/pkg/client/fake"
 	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
@@ -138,6 +140,26 @@ var _ = Describe("ArgoWorkflowTopOwnerHandler.setWorkflowProgress", func() {
 		})
 	}
 
+	// the API server rejects a patch of another UID, since the UID is immutable, but the fake client doesn't
+	uidCheckingPatches := func() {
+		handler.cachedClient = interceptor.NewClient(c.(client.WithWatch), interceptor.Funcs{
+			Patch: func(ctx context.Context, cl client.WithWatch, obj client.Object, patch client.Patch,
+				opts ...client.PatchOption) error {
+				data, err := patch.Data(obj)
+				Expect(err).NotTo(HaveOccurred())
+				patched := &workflow.Workflow{}
+				Expect(json.Unmarshal(data, patched)).To(Succeed())
+				stored := &workflow.Workflow{}
+				Expect(cl.Get(ctx, client.ObjectKeyFromObject(obj), stored)).To(Succeed())
+				if patched.UID != "" && patched.UID != stored.UID {
+					return apierrors.NewInvalid(workflow.GroupVersion.WithKind("Workflow").GroupKind(), obj.GetName(),
+						field.ErrorList{field.Invalid(field.NewPath("metadata", "uid"), patched.UID, "field is immutable")})
+				}
+				return cl.Patch(ctx, obj, patch, opts...)
+			},
+		})
+	}
+
 	BeforeEach(func() {
 		scheme := runtime.NewScheme()
 		Expect(corev1.AddToScheme(scheme)).To(Succeed())
@@ -190,6 +212,24 @@ var _ = Describe("ArgoWorkflowTopOwnerHandler.setWorkflowProgress", func() {
 			Expect(got.Spec.Shutdown).To(Equal(workflow.ShutdownTerminate))
 			Expect(got.Annotations).To(HaveKeyWithValue(constants.WorkflowFailureAnnotationKey, msgWorkflowProgressTooLarge))
 		}
+		Consistently(writtenProgress, 200*time.Millisecond).Should(BeNil())
+	})
+
+	It("doesn't terminate a same-name Workflow that replaced a workflow whose progress is over the limit", func() {
+		uidCheckingPatches()
+		replacement := workflowWithMessage(nativeLabels, "")
+		Expect(c.Delete(context.Background(), replacement)).To(Succeed())
+		replacement.UID = "replacement-uid"
+		Expect(c.Create(context.Background(), replacement)).To(Succeed())
+		wf := workflowWithMessage(nativeLabels, strings.Repeat("x", maxWorkflowProgressSize))
+
+		Expect(handler.setWorkflowProgress(context.Background(), wf, nil, ew)).To(Succeed())
+
+		stored := &workflow.Workflow{}
+		Expect(c.Get(context.Background(), client.ObjectKeyFromObject(replacement), stored)).To(Succeed())
+		Expect(stored.UID).To(Equal(replacement.UID))
+		Expect(stored.Spec.Shutdown).To(BeEmpty())
+		Expect(stored.Annotations).NotTo(HaveKey(constants.WorkflowFailureAnnotationKey))
 		Consistently(writtenProgress, 200*time.Millisecond).Should(BeNil())
 	})
 

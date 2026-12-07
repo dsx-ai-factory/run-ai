@@ -25,6 +25,7 @@ import (
 	"github.com/rs/zerolog/log"
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/equality"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/utils/ptr"
@@ -211,7 +212,8 @@ func (h *ArgoWorkflowTopOwnerHandler) setWorkflowProgress(ctx context.Context, a
 
 // failWorkflow terminates a Workflow, as a cancel does, and sets the reason that keeps the workflow Failed rather than
 // Stopped. A failure to patch is returned, so that the task is retried with backoff, and the ExternalWorkload isn't
-// written until the Workflow is terminated.
+// written until the Workflow is terminated. A Workflow that was replaced by another one with the same name isn't
+// terminated, since the parsed object can be the queued one when fetching the latest fails.
 func (h *ArgoWorkflowTopOwnerHandler) failWorkflow(ctx context.Context, argoWorkflow *workflow.Workflow,
 	reason string) error {
 	if argoWorkflow.Annotations[constants.WorkflowFailureAnnotationKey] != "" {
@@ -219,6 +221,8 @@ func (h *ArgoWorkflowTopOwnerHandler) failWorkflow(ctx context.Context, argoWork
 	}
 	patchBytes, err := json.Marshal(map[string]any{
 		"metadata": map[string]any{
+			// the UID is immutable, so the API server rejects the patch of a replacement as invalid
+			"uid":         argoWorkflow.UID,
 			"annotations": map[string]string{constants.WorkflowFailureAnnotationKey: reason},
 		},
 		"spec": map[string]any{
@@ -234,6 +238,11 @@ func (h *ArgoWorkflowTopOwnerHandler) failWorkflow(ctx context.Context, argoWork
 	object.SetName(argoWorkflow.Name)
 	object.SetNamespace(argoWorkflow.Namespace)
 	if err := h.cachedClient.Patch(ctx, object, client.RawPatch(types.MergePatchType, patchBytes)); err != nil {
+		if apierrors.IsInvalid(err) {
+			log.Info().Msgf("workflow progress: not terminating workflow <%s/%s>, since it was replaced: %s",
+				argoWorkflow.Namespace, argoWorkflow.Name, err.Error())
+			return nil
+		}
 		return fmt.Errorf("failed terminating workflow <%s/%s>: %w", argoWorkflow.Namespace, argoWorkflow.Name, err)
 	}
 	log.Info().Msgf("workflow progress: terminated workflow <%s/%s>: %s",
