@@ -15,6 +15,7 @@ import (
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/external-workload-integrator/pkg/cachedclient"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/external-workload-integrator/pkg/handlers"
 	v1 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/external-workload-integrator/pkg/thirdpartyapi/ray/v1"
+	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/external-workload-integrator/pkg/workflowprogress"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1alpha1"
 	rayv1alpha1 "github.com/ray-project/kuberay/ray-operator/apis/ray/v1alpha1"
 
@@ -63,7 +64,8 @@ func (h UnimplementedTopOwnerHandler) GetObject(_ context.Context, _, _ string) 
 	return nil, errors.ErrUnsupported
 }
 
-func GetSupportedGVKsHandlersWithConfig(cachedClient cachedclient.CachedClient, draParser *dra.DRAParser) map[schema.GroupVersionKind]TopOwnerHandlerWithConfig {
+func GetSupportedGVKsHandlersWithConfig(cachedClient cachedclient.CachedClient, draParser *dra.DRAParser,
+	progressUpdater *workflowprogress.ProgressUpdater) map[schema.GroupVersionKind]TopOwnerHandlerWithConfig {
 	return map[schema.GroupVersionKind]TopOwnerHandlerWithConfig{
 		{
 			Group:   "apps",
@@ -205,7 +207,7 @@ func GetSupportedGVKsHandlersWithConfig(cachedClient cachedclient.CachedClient, 
 			Group:   "argoproj.io",
 			Version: "v1alpha1",
 			Kind:    "Workflow",
-		}: NewTopOwnerHandlerWithConfig(handlers.NewArgoWorkflowTopOwnerHandler(cachedClient), true),
+		}: NewTopOwnerHandlerWithConfig(handlers.NewArgoWorkflowTopOwnerHandler(cachedClient, progressUpdater), true),
 		{
 			Group:   "kubeflow.org",
 			Version: "v1alpha1",
@@ -241,8 +243,9 @@ func GetSupportedGVKsHandlersWithConfig(cachedClient cachedclient.CachedClient, 
 	}
 }
 
-func GetSupportedGVKsHandlers(cachedClient cachedclient.CachedClient, draParser *dra.DRAParser) map[schema.GroupVersionKind]TopOwnerHandler {
-	supportedWithConfig := GetSupportedGVKsHandlersWithConfig(cachedClient, draParser)
+func GetSupportedGVKsHandlers(cachedClient cachedclient.CachedClient, draParser *dra.DRAParser,
+	progressUpdater *workflowprogress.ProgressUpdater) map[schema.GroupVersionKind]TopOwnerHandler {
+	supportedWithConfig := GetSupportedGVKsHandlersWithConfig(cachedClient, draParser, progressUpdater)
 	handlers := make(map[schema.GroupVersionKind]TopOwnerHandler)
 	for gvk, handlerWithConfig := range supportedWithConfig {
 		handlers[gvk] = handlerWithConfig.TopOwnerHandler
@@ -252,7 +255,7 @@ func GetSupportedGVKsHandlers(cachedClient cachedclient.CachedClient, draParser 
 }
 
 func GetSupportedGVKs() map[schema.GroupVersionKind]bool {
-	supportedWithConfig := GetSupportedGVKsHandlersWithConfig(nil, nil)
+	supportedWithConfig := GetSupportedGVKsHandlersWithConfig(nil, nil, nil)
 	handlers := make(map[schema.GroupVersionKind]bool)
 	for gvk := range supportedWithConfig {
 		handlers[gvk] = true

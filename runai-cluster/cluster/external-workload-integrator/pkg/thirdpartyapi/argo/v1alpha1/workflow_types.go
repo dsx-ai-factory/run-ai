@@ -51,9 +51,27 @@ type WorkflowSpec struct {
 	Shutdown string `json:"shutdown,omitempty"`
 }
 
+const ShutdownTerminate = "Terminate"
+
 type Template struct {
 	Name      string            `json:"name,omitempty"`
+	Metadata  Metadata          `json:"metadata,omitempty"`
+	DAG       *DAGTemplate      `json:"dag,omitempty"`
 	Container *corev1.Container `json:"container,omitempty"`
+}
+
+type Metadata struct {
+	Labels map[string]string `json:"labels,omitempty"`
+}
+
+type DAGTemplate struct {
+	Tasks []DAGTask `json:"tasks"`
+}
+
+type DAGTask struct {
+	Name         string   `json:"name"`
+	Template     string   `json:"template,omitempty"`
+	Dependencies []string `json:"dependencies,omitempty"`
 }
 
 type WorkflowStatus struct {
@@ -70,23 +88,49 @@ type Nodes map[string]NodeStatus
 
 type NodeType string
 
-// NodeTypePod is the type of an attempt that runs in a pod.
-const NodeTypePod NodeType = "Pod"
+const (
+	// NodeTypePod is the type of an attempt that runs in a pod.
+	NodeTypePod NodeType = "Pod"
+	// NodeTypeDAG is the type of a DAG's run, such as the attempt of a group of several tasks.
+	NodeTypeDAG NodeType = "DAG"
+	// NodeTypeRetry is the type of a task that has a retry strategy, whose children are its attempts.
+	NodeTypeRetry NodeType = "Retry"
+	// NodeTypeSkipped is the type of a task that Argo won't run, since a task that it depends on failed.
+	NodeTypeSkipped NodeType = "Skipped"
+)
 
 type NodePhase string
 
 const (
-	NodePending NodePhase = "Pending"
-	NodeFailed  NodePhase = "Failed"
-	NodeError   NodePhase = "Error"
+	NodePending   NodePhase = "Pending"
+	NodeRunning   NodePhase = "Running"
+	NodeSucceeded NodePhase = "Succeeded"
+	NodeSkipped   NodePhase = "Skipped"
+	NodeFailed    NodePhase = "Failed"
+	NodeError     NodePhase = "Error"
+	NodeOmitted   NodePhase = "Omitted"
 )
 
 type NodeStatus struct {
-	Name       string      `json:"name,omitempty"`
-	Type       NodeType    `json:"type,omitempty"`
-	Phase      NodePhase   `json:"phase,omitempty"`
-	Message    string      `json:"message,omitempty"`
-	FinishedAt metav1.Time `json:"finishedAt,omitempty"`
+	ID           string    `json:"id,omitempty"`
+	Name         string    `json:"name,omitempty"`
+	Type         NodeType  `json:"type,omitempty"`
+	TemplateName string    `json:"templateName,omitempty"`
+	Phase        NodePhase `json:"phase,omitempty"`
+	// BoundaryID is the ID of the DAG node that the node is a task of.
+	BoundaryID   string      `json:"boundaryID,omitempty"`
+	Message      string      `json:"message,omitempty"`
+	StartedAt    metav1.Time `json:"startedAt,omitempty"`
+	FinishedAt   metav1.Time `json:"finishedAt,omitempty"`
+	HostNodeName string      `json:"hostNodeName,omitempty"`
+	Outputs      *Outputs    `json:"outputs,omitempty"`
+	// Children are the IDs of the nodes that the node started: the attempts of a Retry node, or the tasks that a DAG
+	// starts first.
+	Children []string `json:"children,omitempty"`
+}
+
+type Outputs struct {
+	ExitCode *string `json:"exitCode,omitempty"`
 }
 
 type Conditions []Condition

@@ -26,6 +26,11 @@ import (
 // first, then the WorkloadRunner's failures, then the pods, and the first rule that matches wins.
 func ComputeWorkflowStatus(wf *workflow.Workflow, pods []corev1.Pod,
 	wlr *dromosv1alpha1.WorkloadRunner) (v1alpha1.ExternalWorkloadPhase, string) {
+	// The integrator fails a workflow by terminating its Workflow, as a cancel does, so the reason that it sets on the
+	// Workflow keeps the workflow Failed, rather than Stopping and then Stopped.
+	if reason := wf.Annotations[constants.WorkflowFailureAnnotationKey]; reason != "" {
+		return v1alpha1.ExWFailedPhase, reason
+	}
 	canceled := wf.Spec.Shutdown != ""
 
 	// 1. Argo ended the Workflow.
@@ -93,7 +98,7 @@ const (
 	argoMainContainerPrefix = "main: "
 )
 
-var argoRetrySuffix = regexp.MustCompile(`\(\d+\)$`)
+var argoRetrySuffix = regexp.MustCompile(`\((\d+)\)$`)
 
 // workflowFailureMessage returns the message of the attempt that failed first, rather than Argo's status.message,
 // which is the message of the Workflow's main DAG and not of the task that failed. It names the task in place of the
@@ -173,9 +178,8 @@ func anyPodUnschedulable(pods []corev1.Pod) bool {
 // its startedAt is the time that Argo created the pod. The resource tasks that gang scheduling will add run in pods
 // too, so their nodes will have to be left out here.
 func anyTaskStarted(wf *workflow.Workflow) bool {
-	// Argo compresses the nodes only once the status passes 1 MB, long after the first task started. The compressed
-	// nodes will be decoded later, for the workflow's progress, and for now they only keep the workflow Running rather
-	// than Creating.
+	// Argo compresses the nodes only once the status passes 1 MB, long after the first task started, so the compressed
+	// nodes keep the workflow Running rather than Creating without decoding them.
 	if wf.Status.CompressedNodes != "" {
 		return true
 	}

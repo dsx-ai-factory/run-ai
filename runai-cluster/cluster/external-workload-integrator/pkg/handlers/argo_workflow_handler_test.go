@@ -7,9 +7,13 @@ package handlers
 
 import (
 	"context"
+	"strings"
+	"time"
 
 	dromosv1alpha1 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/dromos/api/v1alpha1"
+	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/external-workload-integrator/pkg/constants"
 	workflow "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/external-workload-integrator/pkg/thirdpartyapi/argo/v1alpha1"
+	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/external-workload-integrator/pkg/workflowprogress"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1alpha1"
 	monorepocommonconstants "github.com/dsx-ai-factory/run-ai/runai-cluster/common/constants"
 	. "github.com/onsi/ginkgo/v2"
@@ -84,5 +88,94 @@ var _ = Describe("ArgoWorkflowTopOwnerHandler.setRunaiWorkflowStatus", func() {
 
 		Expect(ew.Annotations).NotTo(HaveKey(monorepocommonconstants.EwiStatusAnnotation))
 		Expect(ew.Status.ObservedStatus.Phase).To(Equal(v1alpha1.ExWRunningPhase))
+	})
+})
+
+var _ = Describe("ArgoWorkflowTopOwnerHandler.setWorkflowProgress", func() {
+	var (
+		c       client.Client
+		handler *ArgoWorkflowTopOwnerHandler
+		ew      *v1alpha1.ExternalWorkload
+		cancel  context.CancelFunc
+	)
+
+	// a workflow of a single group, a, whose task, a, runs
+	workflowWithMessage := func(labels map[string]string, message string) *workflow.Workflow {
+		return &workflow.Workflow{
+			ObjectMeta: metav1.ObjectMeta{Name: "wf", Namespace: "team-a", Labels: labels},
+			Spec: workflow.WorkflowSpec{
+				Entrypoint: "main",
+				Templates: []workflow.Template{
+					{Name: "main", DAG: &workflow.DAGTemplate{Tasks: []workflow.DAGTask{{Name: "a", Template: "task-0-a"}}}},
+					{Name: "task-0-a", Metadata: workflow.Metadata{Labels: map[string]string{
+						constants.WorkflowGroupLabelKey: "a",
+						constants.WorkflowTaskLabelKey:  "a",
+					}}},
+				},
+			},
+			Status: workflow.WorkflowStatus{
+				Phase: workflow.WorkflowRunning,
+				Nodes: workflow.Nodes{
+					"wf-a": {Name: "wf.a", Type: workflow.NodeTypePod, Phase: workflow.NodeRunning, Message: message},
+				},
+			},
+		}
+	}
+	nativeLabels := map[string]string{monorepocommonconstants.ConvertedFromNativeLabel: "true"}
+
+	writtenProgress := func() *v1alpha1.WorkflowProgress {
+		written := &v1alpha1.ExternalWorkload{}
+		Expect(c.Get(context.Background(), client.ObjectKeyFromObject(ew), written)).To(Succeed())
+		return written.Status.WorkflowProgress
+	}
+
+	BeforeEach(func() {
+		scheme := runtime.NewScheme()
+		Expect(v1alpha1.AddToScheme(scheme)).To(Succeed())
+		Expect(workflow.AddToScheme(scheme)).To(Succeed())
+		ew = &v1alpha1.ExternalWorkload{ObjectMeta: metav1.ObjectMeta{Name: "ew-1", Namespace: "team-a"}}
+		c = fakeclient.NewClientBuilder().WithScheme(scheme).
+			WithObjects(ew.DeepCopy(), workflowWithMessage(nativeLabels, "")).
+			WithStatusSubresource(&v1alpha1.ExternalWorkload{}).Build()
+
+		progressUpdater := workflowprogress.NewProgressUpdater(c)
+		progressUpdater.SetWriteDelay(0)
+		var ctx context.Context
+		ctx, cancel = context.WithCancel(context.Background())
+		go progressUpdater.ExecuteTasks(ctx)
+		handler = NewArgoWorkflowTopOwnerHandler(c, progressUpdater)
+	})
+
+	AfterEach(func() {
+		cancel()
+	})
+
+	It("writes the progress of a Run:ai workflow", func() {
+		handler.setWorkflowProgress(context.Background(), workflowWithMessage(nativeLabels, ""), nil, ew)
+
+		Eventually(writtenProgress).ShouldNot(BeNil())
+		Expect(writtenProgress().Entries).To(HaveEach(HaveField("Status", "Running")))
+		Expect(writtenProgress().Entries).To(HaveExactElements(
+			HaveField("Path", "a"), HaveField("Path", "a(0)"), HaveField("Path", "a(0).a")))
+	})
+
+	It("writes no progress for a Workflow submitted as YAML", func() {
+		handler.setWorkflowProgress(context.Background(), workflowWithMessage(nil, ""), nil, ew)
+
+		Consistently(writtenProgress, 200*time.Millisecond).Should(BeNil())
+	})
+
+	It("terminates a workflow whose progress is over the limit, so that it fails with the reason", func() {
+		wf := workflowWithMessage(nativeLabels, strings.Repeat("x", maxWorkflowProgressSize))
+
+		handler.setWorkflowProgress(context.Background(), wf, nil, ew)
+
+		terminated := &workflow.Workflow{}
+		Expect(c.Get(context.Background(), client.ObjectKeyFromObject(wf), terminated)).To(Succeed())
+		for _, got := range []*workflow.Workflow{terminated, wf} {
+			Expect(got.Spec.Shutdown).To(Equal(workflow.ShutdownTerminate))
+			Expect(got.Annotations).To(HaveKeyWithValue(constants.WorkflowFailureAnnotationKey, msgWorkflowProgressTooLarge))
+		}
+		Consistently(writtenProgress, 200*time.Millisecond).Should(BeNil())
 	})
 })

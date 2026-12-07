@@ -695,6 +695,76 @@ spec:
                     description: in case of an error - a string describing the error
                     type: string
                 type: object
+              workflowProgress:
+                description: The groups of a workflow, the attempts of each group
+                  and the tasks of each attempt, with their statuses.
+                properties:
+                  entries:
+                    items:
+                      properties:
+                        action:
+                          description: The action that a task's exit code asks for,
+                            such as COMPLETE or FAIL.
+                          type: string
+                        attempt:
+                          description: The number of an attempt, starting at 1.
+                          format: int32
+                          type: integer
+                        dependsOn:
+                          description: The names of the groups that a group depends
+                            on.
+                          items:
+                            type: string
+                          type: array
+                        exitCode:
+                          description: The exit code of a task's command.
+                          format: int32
+                          type: integer
+                        finishedAt:
+                          format: date-time
+                          type: string
+                        message:
+                          type: string
+                        name:
+                          description: The name of the group or the task. An attempt
+                            has the name of its group.
+                          type: string
+                        nodeName:
+                          description: The node that the pod of a task runs on.
+                          type: string
+                        parentPath:
+                          description: The path of the group of an attempt, or of
+                            the attempt of a task.
+                          type: string
+                        path:
+                          description: The names of the entry's group, attempt and
+                            task, such as train(1).worker, where an attempt's index
+                            starts at 0.
+                          type: string
+                        podUid:
+                          description: The UID of the pod of a task.
+                          type: string
+                        startedAt:
+                          format: date-time
+                          type: string
+                        status:
+                          type: string
+                        type:
+                          enum:
+                          - group
+                          - attempt
+                          - task
+                          type: string
+                      required:
+                      - name
+                      - path
+                      - status
+                      - type
+                      type: object
+                    type: array
+                required:
+                - entries
+                type: object
             type: object
         type: object
     served: true

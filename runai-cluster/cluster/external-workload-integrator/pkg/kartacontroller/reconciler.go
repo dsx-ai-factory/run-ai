@@ -111,7 +111,7 @@ func kartaHasExistingCRD(karta *kartav1alpha1.Karta) bool {
 // - isCrd       - true if the GVK is a CRD
 // - isSupported - true if the GVK is supported by the handlers
 func (rc *KartaController) isAlreadySupportedAsBuiltInGvk(kartaGvk schema.GroupVersionKind) (bool, bool) {
-	supportedGVKsHandlers := supportedhandlers.GetSupportedGVKsHandlersWithConfig(nil, nil)
+	supportedGVKsHandlers := supportedhandlers.GetSupportedGVKsHandlersWithConfig(nil, nil, nil)
 	if supported, ok := supportedGVKsHandlers[kartaGvk]; ok {
 		return supported.IsCrd, true
 	}

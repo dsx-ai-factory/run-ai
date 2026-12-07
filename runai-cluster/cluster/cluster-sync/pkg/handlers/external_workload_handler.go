@@ -83,6 +83,7 @@ func (h *WorkloadHandler) HandleAdd(externalWorkload *v1alpha1.ExternalWorkload)
 
 func (h *WorkloadHandler) HandleDelete(externalWorkload *v1alpha1.ExternalWorkload) error {
 	workloadId := topowner.GetRunaiWorkloadId(externalWorkload.Spec.OriginalWorkloadUID, externalWorkload.Annotations)
+	h.progressHandler.HandleDelete(workloadId)
 	return h.handleDelete(workloadId, externalWorkload.GetNamespace(),
 		externalWorkload.GetName(), constants.ExternalWorkload)
 }
@@ -99,11 +100,12 @@ func (h *WorkloadHandler) handleAddUpdate(externalWorkload *v1alpha1.ExternalWor
 		return err
 	}
 
+	// The workflow's progress isn't part of the workload's checksum, so it is sent also when the workload is up to date.
 	if isExternalWorkloadUpToDateAndSetSyncStatus(&externalWorkload.Status.SyncStatus, externalWorkload.Generation,
 		&externalWorkload.Status.ObservedStatus.LastStatusChangeTime, workloadSyncFields) {
 		zap.S().Infof("ExternalWorkload <%s/%s> is up to date - not upserting",
 			externalWorkload.Namespace, externalWorkload.Name)
-		return nil
+		return h.progressHandler.HandleUpdate(externalWorkload)
 	}
 
 	var errMsg *string = nil
@@ -114,7 +116,10 @@ func (h *WorkloadHandler) handleAddUpdate(externalWorkload *v1alpha1.ExternalWor
 
 	_ = h.updateExternalWorkloadSyncStatus(externalWorkload, errMsg)
 	_ = h.addExternalWorkloadNameAnnotationIfNeeded(context.Background(), podGroupsOfWorkload, externalWorkload.Name)
-	return err
+	if err != nil {
+		return err
+	}
+	return h.progressHandler.HandleUpdate(externalWorkload)
 }
 
 func (h *WorkloadHandler) getParsedExternalWorkloadsInNamespace(namespaceName string,

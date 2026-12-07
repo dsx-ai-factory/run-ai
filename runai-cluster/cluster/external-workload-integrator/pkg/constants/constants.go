@@ -29,4 +29,8 @@ const (
 	WorkflowTaskLabelKey      = "run.ai/workflow-task"
 	ArgoWorkflowLabelKey      = "workflows.argoproj.io/workflow"
 	ArgoNodeNameAnnotationKey = "workflows.argoproj.io/node-name"
+	ArgoNodeIdAnnotationKey   = "workflows.argoproj.io/node-id"
+	// WorkflowFailureAnnotationKey is set on a Workflow that the integrator terminates, with the reason, so that the
+	// workflow fails with the reason rather than being stopped as on a cancel.
+	WorkflowFailureAnnotationKey = "run.ai/workflow-failure"
 )

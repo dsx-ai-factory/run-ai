@@ -55,6 +55,8 @@ type WorkloadHandler struct {
 
 	podHandler     *PodHandler
 	podRateLimiter *cachedclient.RateLimitedController
+
+	progressHandler *WorkflowProgressHandler
 }
 
 type WorkloadsByTypes struct {
@@ -107,6 +109,7 @@ func NewWorkloadHandler(runaiBackendClient *runaiBackendClient.BackendClient,
 		syncedObjectsMutex:          sync.RWMutex{},
 		podHandler:                  podHandler,
 		podRateLimiter:              podRateLimiter,
+		progressHandler:             NewWorkflowProgressHandler(runaiBackendClient, cachedClient),
 	}
 }
 
@@ -181,6 +184,8 @@ func (h *WorkloadHandler) HandleSyncEvent(waitGroup *sync.WaitGroup) {
 	} else {
 		UpdateProjectHandlerWrapper(h.handleUpdateInProject, h.cachedClient, "ExternalWorkloads")
 	}
+	// after the workloads, so that the control plane has the workflows that it gets the progress of
+	h.progressHandler.Sync()
 }
 
 func (h *WorkloadHandler) getClusterWorkloadsByProject(project *util.ProjectData) (*WorkloadsByTypes, error) {

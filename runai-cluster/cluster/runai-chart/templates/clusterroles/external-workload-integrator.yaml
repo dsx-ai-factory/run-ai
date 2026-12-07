@@ -240,6 +240,13 @@ rules:
       - get
       - list
       - watch
+  # The integrator terminates a Run:ai workflow whose progress is too large to track.
+  - apiGroups:
+      - argoproj.io
+    resources:
+      - workflows
+    verbs:
+      - patch
   - apiGroups:
       - tekton.dev
     resources:

@@ -20,6 +20,7 @@ import (
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/external-workload-integrator/pkg/structure"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/external-workload-integrator/pkg/supportedhandlers"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/external-workload-integrator/pkg/utils"
+	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/external-workload-integrator/pkg/workflowprogress"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1alpha1"
 	supportedworkloads "github.com/dsx-ai-factory/run-ai/runai-cluster/common/supported-workloads"
 
@@ -85,7 +86,8 @@ type OwnerReferencesHandler interface {
 func StartExternalWorkloadIntegrator(ctx context.Context, stopCh <-chan struct{},
 	cachedClient cachedclient.CachedClient, draParser *dra.DRAParser, allowNonSupportedTypes bool, additionalGVKs []schema.GroupVersionKind,
 ) *ExternalWorkloadHandler {
-	supportedGVKsHandlers := supportedhandlers.GetSupportedGVKsHandlers(cachedClient, draParser)
+	progressUpdater := workflowprogress.NewProgressUpdater(cachedClient)
+	supportedGVKsHandlers := supportedhandlers.GetSupportedGVKsHandlers(cachedClient, draParser, progressUpdater)
 	onlyOwnedSupportedGVKs := map[schema.GroupVersionKind]bool{
 		{Group: "serving.knative.dev", Version: "v1", Kind: "Revision"}:      true,
 		{Group: "serving.knative.dev", Version: "v1", Kind: "Configuration"}: true,
@@ -124,6 +126,7 @@ func StartExternalWorkloadIntegrator(ctx context.Context, stopCh <-chan struct{}
 	go executeTasks(ctx, externalWorkloadHandler)
 	go networkUpdater.ExecuteTasks(ctx)
 	go structureUpdater.ExecuteTasks(ctx)
+	go progressUpdater.ExecuteTasks(ctx)
 
 	return externalWorkloadHandler
 }

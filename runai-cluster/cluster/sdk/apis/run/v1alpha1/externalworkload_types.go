@@ -132,6 +132,58 @@ type ExternalWorkloadStatus struct {
 	SyncStatus        WorkloadSyncStatus             `json:"syncStatus,omitempty" protobuf:"bytes,2,opt,name=syncStatus"`
 	NetworkStatus     WorkloadNetworkStatus          `json:"networkStatus,omitempty" protobuf:"bytes,3,opt,name=networkStatus"`
 	StructureElements *StructureElements             `json:"structureElements,omitempty" protobuf:"bytes,4,opt,name=structureElements"`
+	// The groups of a workflow, the attempts of each group and the tasks of each attempt, with their statuses.
+	// +optional
+	WorkflowProgress *WorkflowProgress `json:"workflowProgress,omitempty" protobuf:"bytes,5,opt,name=workflowProgress"`
+}
+
+type WorkflowProgress struct {
+	Entries []WorkflowProgressEntry `json:"entries"`
+}
+
+// +kubebuilder:validation:Enum=group;attempt;task
+type WorkflowProgressEntryType string
+
+const (
+	WorkflowProgressEntryGroup   WorkflowProgressEntryType = "group"
+	WorkflowProgressEntryAttempt WorkflowProgressEntryType = "attempt"
+	WorkflowProgressEntryTask    WorkflowProgressEntryType = "task"
+)
+
+type WorkflowProgressEntry struct {
+	// The names of the entry's group, attempt and task, such as train(1).worker, where an attempt's index starts at 0.
+	Path string                    `json:"path"`
+	Type WorkflowProgressEntryType `json:"type"`
+	// The name of the group or the task. An attempt has the name of its group.
+	Name string `json:"name"`
+	// The path of the group of an attempt, or of the attempt of a task.
+	// +optional
+	ParentPath string `json:"parentPath,omitempty"`
+	// The names of the groups that a group depends on.
+	// +optional
+	DependsOn []string `json:"dependsOn,omitempty"`
+	// The number of an attempt, starting at 1.
+	// +optional
+	Attempt int32  `json:"attempt,omitempty"`
+	Status  string `json:"status"`
+	// +optional
+	Message string `json:"message,omitempty"`
+	// +optional
+	StartedAt *metav1.Time `json:"startedAt,omitempty"`
+	// +optional
+	FinishedAt *metav1.Time `json:"finishedAt,omitempty"`
+	// The UID of the pod of a task.
+	// +optional
+	PodUID types.UID `json:"podUid,omitempty"`
+	// The node that the pod of a task runs on.
+	// +optional
+	NodeName string `json:"nodeName,omitempty"`
+	// The exit code of a task's command.
+	// +optional
+	ExitCode *int32 `json:"exitCode,omitempty"`
+	// The action that a task's exit code asks for, such as COMPLETE or FAIL.
+	// +optional
+	Action string `json:"action,omitempty"`
 }
 
 type StructureElements struct {

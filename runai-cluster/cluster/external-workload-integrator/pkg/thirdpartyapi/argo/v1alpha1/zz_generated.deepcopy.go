@@ -8,7 +8,10 @@
 // longer machine-generated: we only carry the few types the handler reads.
 package v1alpha1
 
-import "maps"
+import (
+	"maps"
+	"slices"
+)
 
 func (in *Workflow) DeepCopyInto(out *Workflow) {
 	*out = *in
@@ -60,6 +63,17 @@ func (in *WorkflowSpec) DeepCopyInto(out *WorkflowSpec) {
 
 func (in *Template) DeepCopyInto(out *Template) {
 	*out = *in
+	out.Metadata.Labels = maps.Clone(in.Metadata.Labels)
+	if in.DAG != nil {
+		out.DAG = &DAGTemplate{}
+		if in.DAG.Tasks != nil {
+			out.DAG.Tasks = make([]DAGTask, len(in.DAG.Tasks))
+			for i := range in.DAG.Tasks {
+				out.DAG.Tasks[i] = in.DAG.Tasks[i]
+				out.DAG.Tasks[i].Dependencies = slices.Clone(in.DAG.Tasks[i].Dependencies)
+			}
+		}
+	}
 	if in.Container != nil {
 		out.Container = in.Container.DeepCopy()
 	}
@@ -71,5 +85,26 @@ func (in *WorkflowStatus) DeepCopyInto(out *WorkflowStatus) {
 		out.Conditions = make(Conditions, len(in.Conditions))
 		copy(out.Conditions, in.Conditions)
 	}
-	out.Nodes = maps.Clone(in.Nodes)
+	if in.Nodes != nil {
+		out.Nodes = make(Nodes, len(in.Nodes))
+		for id, node := range in.Nodes {
+			var copied NodeStatus
+			node.DeepCopyInto(&copied)
+			out.Nodes[id] = copied
+		}
+	}
+}
+
+func (in *NodeStatus) DeepCopyInto(out *NodeStatus) {
+	*out = *in
+	in.StartedAt.DeepCopyInto(&out.StartedAt)
+	in.FinishedAt.DeepCopyInto(&out.FinishedAt)
+	if in.Outputs != nil {
+		out.Outputs = &Outputs{}
+		if in.Outputs.ExitCode != nil {
+			exitCode := *in.Outputs.ExitCode
+			out.Outputs.ExitCode = &exitCode
+		}
+	}
+	out.Children = slices.Clone(in.Children)
 }

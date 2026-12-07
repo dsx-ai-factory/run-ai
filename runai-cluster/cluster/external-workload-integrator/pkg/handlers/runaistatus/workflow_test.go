@@ -46,6 +46,13 @@ func node(name string, nodeType workflow.NodeType, phase workflow.NodePhase, mes
 	}
 }
 
+const integratorFailure = "integrator failure"
+
+func failedByIntegrator(wf *workflow.Workflow) *workflow.Workflow {
+	wf.Annotations = map[string]string{constants.WorkflowFailureAnnotationKey: integratorFailure}
+	return wf
+}
+
 func taskPod(pod corev1.Pod) corev1.Pod {
 	pod.Labels = map[string]string{constants.WorkflowLabelKey: "wf"}
 	return pod
@@ -109,6 +116,12 @@ var _ = Describe("ComputeWorkflowStatus", func() {
 		Entry("succeeded after a cancel -> Stopped",
 			workflowWith(workflow.WorkflowSucceeded, "Stop", nil), nil, nil,
 			v1alpha1.ExWStoppedPhase, ""),
+		Entry("terminated by the integrator -> Failed with its reason",
+			failedByIntegrator(workflowWith(workflow.WorkflowFailed, "Terminate", nil)), nil, nil,
+			v1alpha1.ExWFailedPhase, integratorFailure),
+		Entry("being terminated by the integrator -> Failed with its reason",
+			failedByIntegrator(workflowWith(workflow.WorkflowRunning, "Terminate", nil)), []corev1.Pod{taskPod(readyPod())}, nil,
+			v1alpha1.ExWFailedPhase, integratorFailure),
 		Entry("failed with a failed WorkloadRunner -> Argo's failure wins",
 			workflowWith(workflow.WorkflowFailed, "", workflow.Nodes{
 				"a": node("wf.a", workflow.NodeTypePod, workflow.NodeFailed, "main: Error (exit code 1)", 0),

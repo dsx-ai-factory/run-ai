@@ -1,0 +1,266 @@
+/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+package handlers
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"sync"
+
+	"github.com/OneOfOne/xxhash"
+	openapi "github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/client/generated"
+	runaiBackendClient "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/cluster-sync/pkg/backend-client"
+	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1alpha1"
+	topowner "github.com/dsx-ai-factory/run-ai/runai-cluster/common/top-owner"
+	"go.uber.org/zap"
+	"sigs.k8s.io/controller-runtime/pkg/client"
+)
+
+// maxProgressSyncRequestSize is the size of the progress that a periodic sync sends in a request, so that the request
+// stays under the control plane's limit of 1 MiB on the size of a request. The integrator keeps the progress of a
+// workflow under 1 MB, so a workflow that doesn't fit with others is sent alone.
+const maxProgressSyncRequestSize = 1_000_000
+
+// WorkflowProgressHandler sends the progress of the workflows to the control plane. A change of a workflow sends only
+// the entries that changed since the control plane got them, by the hashes of the entries that the control plane has,
+// and the periodic sync sends the whole progress of each workflow, so that the control plane deletes the entries that
+// are gone. The hashes are kept in memory, so after a restart, a workflow's first change sends all its entries.
+type WorkflowProgressHandler struct {
+	backendClient *runaiBackendClient.BackendClient
+	cachedClient  client.Client
+
+	mutex sync.Mutex
+	// workflows are the hashes of the entries that the control plane has, by the IDs of their workflows.
+	workflows map[string]*workflowHashes
+}
+
+type workflowHashes struct {
+	// the requests of a workflow don't overlap, so that its hashes are those of the entries that it sent last
+	sync.Mutex
+	byPath map[string]uint64
+}
+
+func NewWorkflowProgressHandler(backendClient *runaiBackendClient.BackendClient,
+	cachedClient client.Client) *WorkflowProgressHandler {
+	return &WorkflowProgressHandler{
+		backendClient: backendClient,
+		cachedClient:  cachedClient,
+		workflows:     map[string]*workflowHashes{},
+	}
+}
+
+// HandleUpdate sends the entries of a workflow that changed since the control plane got them. A 412 means that the
+// control plane doesn't have the workflow, so its entries will be sent again with its next change, or in the periodic
+// sync.
+func (h *WorkflowProgressHandler) HandleUpdate(externalWorkload *v1alpha1.ExternalWorkload) error {
+	progress := externalWorkload.Status.WorkflowProgress
+	if progress == nil {
+		return nil
+	}
+	workloadId := topowner.GetRunaiWorkloadId(externalWorkload.Spec.OriginalWorkloadUID, externalWorkload.Annotations)
+	hashes := h.workflowHashes(workloadId)
+	hashes.Lock()
+	defer hashes.Unlock()
+
+	byPath := entriesHashes(progress.Entries)
+	changed := []openapi.WorkflowProgressEntry{}
+	for _, entry := range progress.Entries {
+		if sent, found := hashes.byPath[entry.Path]; !found || sent != byPath[entry.Path] {
+			changed = append(changed, toWorkflowProgressEntry(entry))
+		}
+	}
+	if len(changed) == 0 {
+		return nil
+	}
+
+	msg := fmt.Sprintf("Updated the progress of ExternalWorkload <%s/%s>", externalWorkload.Namespace,
+		externalWorkload.Name)
+	request := h.backendClient.WorkloadsClient.WorkflowsAPI.UpdateWorkflowProgress(h.backendClient.Context(), workloadId)
+	request = request.WorkflowProgressUpdateRequest(openapi.WorkflowProgressUpdateRequest{Entries: changed})
+	res, err := request.Execute()
+	if res != nil {
+		defer func() { _ = res.Body.Close() }()
+	}
+	logDetailedApiErrorMessageIfNeeded(res, err, "update workflow progress")
+	statusCode, err := h.backendClient.HandleHttpResponseGetStatus(res, err, msg)
+	if statusCode == http.StatusPreconditionFailed {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	hashes.byPath = byPath
+	return nil
+}
+
+// HandleDelete drops the hashes of a workflow that was deleted.
+func (h *WorkflowProgressHandler) HandleDelete(workloadId string) {
+	h.mutex.Lock()
+	defer h.mutex.Unlock()
+	delete(h.workflows, workloadId)
+}
+
+// Sync sends the whole progress of each workflow, in requests of up to maxProgressSyncRequestSize.
+func (h *WorkflowProgressHandler) Sync() {
+	externalWorkloads := &v1alpha1.ExternalWorkloadList{}
+	if err := h.cachedClient.List(context.Background(), externalWorkloads); err != nil {
+		zap.S().Errorf("Failed listing ExternalWorkloads while syncing the progress of workflows, error: %s",
+			err.Error())
+		return
+	}
+
+	var chunk []openapi.WorkflowProgressSyncRequest
+	chunkHashes := map[string]map[string]uint64{}
+	chunkSize := 0
+	for i := range externalWorkloads.Items {
+		externalWorkload := &externalWorkloads.Items[i]
+		progress := externalWorkload.Status.WorkflowProgress
+		if progress == nil {
+			continue
+		}
+		workloadId := topowner.GetRunaiWorkloadId(externalWorkload.Spec.OriginalWorkloadUID,
+			externalWorkload.Annotations)
+		workflow := openapi.WorkflowProgressSyncRequest{
+			WorkloadId: workloadId,
+			Entries:    toWorkflowProgressEntries(progress.Entries),
+		}
+		marshaled, err := json.Marshal(workflow)
+		if err != nil {
+			zap.S().Errorf("Failed to json.Marshal the progress of ExternalWorkload <%s/%s>, error: %s",
+				externalWorkload.Namespace, externalWorkload.Name, err.Error())
+			continue
+		}
+
+		if len(chunk) > 0 && chunkSize+len(marshaled) > maxProgressSyncRequestSize {
+			h.sendSync(chunk, chunkHashes)
+			chunk, chunkHashes, chunkSize = nil, map[string]map[string]uint64{}, 0
+		}
+		chunk = append(chunk, workflow)
+		chunkHashes[workloadId] = entriesHashes(progress.Entries)
+		chunkSize += len(marshaled)
+	}
+	if len(chunk) > 0 {
+		h.sendSync(chunk, chunkHashes)
+	}
+}
+
+// sendSync sends the progress of the workflows, and keeps the hashes of those that the control plane synced. The
+// hashes of those that it didn't sync are reset, so that their next change sends all their entries.
+func (h *WorkflowProgressHandler) sendSync(workflows []openapi.WorkflowProgressSyncRequest,
+	hashesByWorkload map[string]map[string]uint64) {
+	msg := fmt.Sprintf("Synced the progress of %d workflows", len(workflows))
+	request := h.backendClient.WorkloadsClient.WorkflowsAPI.SyncWorkflowProgress(h.backendClient.Context())
+	request = request.WorkflowProgressSyncRequest(workflows)
+	res, err := request.Execute()
+	if res != nil {
+		defer func() { _ = res.Body.Close() }()
+	}
+	logDetailedApiErrorMessageIfNeeded(res, err, "sync workflow progress")
+	if _, err = h.backendClient.HandleHttpResponseGetStatus(res, err, msg); err != nil {
+		zap.S().Errorf("Failed syncing the progress of %d workflows, error: %s", len(workflows), err.Error())
+		return
+	}
+
+	failed := map[string]bool{}
+	if res.StatusCode == http.StatusMultiStatus {
+		response := openapi.WorkflowProgressSyncResponse{}
+		if err = json.NewDecoder(res.Body).Decode(&response); err != nil {
+			zap.S().Errorf("Failed decoding the response of syncing the progress of workflows, error: %s",
+				err.Error())
+			for _, workflow := range workflows {
+				failed[workflow.WorkloadId] = true
+			}
+		}
+		for _, workloadId := range response.FailedWorkloads {
+			failed[workloadId] = true
+		}
+		zap.S().Warnf("Failed syncing the progress of workflows %v", response.FailedWorkloads)
+	}
+
+	for workloadId, byPath := range hashesByWorkload {
+		hashes := h.workflowHashes(workloadId)
+		hashes.Lock()
+		if failed[workloadId] {
+			hashes.byPath = nil
+		} else {
+			hashes.byPath = byPath
+		}
+		hashes.Unlock()
+	}
+}
+
+func (h *WorkflowProgressHandler) workflowHashes(workloadId string) *workflowHashes {
+	h.mutex.Lock()
+	defer h.mutex.Unlock()
+	hashes, found := h.workflows[workloadId]
+	if !found {
+		hashes = &workflowHashes{}
+		h.workflows[workloadId] = hashes
+	}
+	return hashes
+}
+
+// entriesHashes returns the hashes of the entries by their paths. An entry that can't be marshaled has no hash, so it
+// is sent with each change.
+func entriesHashes(entries []v1alpha1.WorkflowProgressEntry) map[string]uint64 {
+	hashes := make(map[string]uint64, len(entries))
+	for i := range entries {
+		marshaled, err := json.Marshal(&entries[i])
+		if err != nil {
+			continue
+		}
+		hashes[entries[i].Path] = xxhash.Checksum64(marshaled)
+	}
+	return hashes
+}
+
+func toWorkflowProgressEntries(entries []v1alpha1.WorkflowProgressEntry) []openapi.WorkflowProgressEntry {
+	apiEntries := make([]openapi.WorkflowProgressEntry, 0, len(entries))
+	for _, entry := range entries {
+		apiEntries = append(apiEntries, toWorkflowProgressEntry(entry))
+	}
+	return apiEntries
+}
+
+func toWorkflowProgressEntry(entry v1alpha1.WorkflowProgressEntry) openapi.WorkflowProgressEntry {
+	apiEntry := openapi.WorkflowProgressEntry{
+		Path:      entry.Path,
+		Type:      openapi.WorkflowProgressEntryType(entry.Type),
+		Name:      entry.Name,
+		DependsOn: entry.DependsOn,
+		Status:    entry.Status,
+	}
+	if entry.ParentPath != "" {
+		apiEntry.SetParentPath(entry.ParentPath)
+	}
+	if entry.Attempt != 0 {
+		apiEntry.SetAttempt(entry.Attempt)
+	}
+	if entry.Message != "" {
+		apiEntry.SetMessage(entry.Message)
+	}
+	if entry.StartedAt != nil {
+		apiEntry.SetStartedAt(entry.StartedAt.Time)
+	}
+	if entry.FinishedAt != nil {
+		apiEntry.SetFinishedAt(entry.FinishedAt.Time)
+	}
+	if entry.PodUID != "" {
+		apiEntry.SetPodId(string(entry.PodUID))
+	}
+	if entry.NodeName != "" {
+		apiEntry.SetNodeName(entry.NodeName)
+	}
+	if entry.ExitCode != nil {
+		apiEntry.SetExitCode(*entry.ExitCode)
+	}
+	if entry.Action != "" {
+		apiEntry.SetAction(entry.Action)
+	}
+	return apiEntry
+}
