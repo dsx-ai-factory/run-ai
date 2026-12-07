@@ -418,7 +418,7 @@ If you have ensured that all prerequisites are installed and the status still sh
 
 **GPU fractions are not ready because the MPS daemon runs out of memory**
 
-**Description:** On each GPU node, the `gpu-fractioning-mpsd` DaemonSet runs the MPS control daemon that GPU fractions rely on. The memory of this daemon grows with the number of GPUs on the node. When it reaches the container memory limit, Kubernetes stops the container with `OOMKilled`. The `GpuFractioningConfig` named `default` then reports `Ready=False`, and the cluster shows Missing prerequisites with a `gpu-fractioning` reason that starts with `not ready: MpsdReady`.
+**Description:** On each GPU node, the `gpu-fractioning-mpsd` DaemonSet runs the NVIDIA Multi-Process Service (MPS) control daemon that GPU fractions rely on. The memory of this daemon grows with the number of GPUs on the node. When it reaches the container memory limit, Kubernetes stops the container with `OOMKilled`. The `GpuFractioningConfig` named `default` then reports `Ready=False`, and the cluster shows Missing prerequisites with a `gpu-fractioning` reason that starts with `not ready: MpsdReady`.
 
 The gpu-fractioning operator restores the DaemonSet spec that it manages, so editing the DaemonSet does not change the limit. From gpu-fractioning v0.1.9, the default memory limit of the `mpsd` container is `1Gi` instead of `256Mi`, and you can override its requests and limits through the cluster Helm values.
 
@@ -434,12 +434,12 @@ The gpu-fractioning operator restores the DaemonSet spec that it manages, so edi
     ```bash
     kubectl describe pod <pod-name> -n runai
     ```
-3. Check the gpu-fractioning chart version that the cluster runs. If it is earlier than v0.1.9, upgrade the cluster to a version that bundles gpu-fractioning v0.1.9 or later before you continue:
+3. Check the gpu-fractioning chart version that the cluster runs. If it is earlier than v0.1.9, first upgrade the cluster to version 3.0.24 or later, which bundles gpu-fractioning v0.1.9, as described in [Upgrade the Cluster](../upgrade/upgrade.md#upgrade-the-cluster):
 
     ```bash
     kubectl get gpufractioningconfig default -o jsonpath='{.metadata.labels.helm\.sh/chart}'
     ```
-4. Set a higher memory limit for the `mpsd` container in the cluster Helm values. If you are using [Guided Installation](../installation/guided-installation/README.md), set the same keys under `cluster.customHelmValues` in your `config.yaml`. Refer to [Helm Chart Values](../configuration/cluster-config.md#helm-chart-values) for details. For example:
+4. Create a `values.yaml` file that sets a higher memory limit for the `mpsd` container. Refer to [Helm Chart Values](../configuration/cluster-config.md#helm-chart-values) for details. For example:
 
     ```yaml
     # values.yaml
@@ -451,12 +451,25 @@ The gpu-fractioning operator restores the DaemonSet spec that it manages, so edi
               limits:
                 memory: 2Gi
     ```
-5. Apply the values to the cluster. With Helm, run `helm upgrade` for the `runai-cluster` release as described in [Upgrade the Cluster](../upgrade/upgrade.md#upgrade-the-cluster). The chart writes the value to `spec.mpsDaemon.resources` of `GpuFractioningConfig/default`, and the operator applies it to the `gpu-fractioning-mpsd` DaemonSet.
+5. Apply the file to the `runai-cluster` release with Helm. This also applies to a cluster installed with [Guided Installation](../installation/guided-installation/README.md): the installer skips a cluster release that already exists, so changing `cluster.customHelmValues` in `config.yaml` does not update it. Set `<VERSION>` to the chart version that the cluster runs now, shown as `runai-cluster-<VERSION>` in the `CHART` column of `helm list`. `--reuse-values` keeps the values of the current release and adds the ones in `values.yaml`:
+
+    ```bash
+    helm list -n runai --filter runai-cluster
+    helm repo add runai https://helm.ngc.nvidia.com/nvidia/runai-oss --force-update
+    helm repo update
+    helm upgrade runai-cluster runai/runai-cluster -n runai \
+      --version "<VERSION>" \
+      --reuse-values \
+      -f values.yaml
+    ```
+
+    In air-gapped environments, skip `helm repo add` and `helm repo update`, replace `runai/runai-cluster` with `./charts/runai-cluster-<VERSION>.tgz`, and remove `--version`. The chart writes the value to `spec.mpsDaemon.resources` of `GpuFractioningConfig/default`, and the operator applies it to the `gpu-fractioning-mpsd` DaemonSet. The upgrade restarts the MPS daemon pods on every GPU node, so plan it for a maintenance window.
 6. Verify that the value reached the `GpuFractioningConfig` and that the MPS daemon pods are running:
 
     ```bash
     kubectl get gpufractioningconfig default -o jsonpath='{.spec.mpsDaemon.resources}'
     kubectl get pods -n runai -l app.kubernetes.io/managed-by=gpu-fractioning,app.kubernetes.io/component=mpsd
     ```
+7. Keep `values.yaml` for later upgrades. The command in [Upgrade the Cluster](../upgrade/upgrade.md#upgrade-the-cluster) passes values with `--set` and without `--reuse-values`, so Helm replaces the values of the current release, and the memory limit returns to the chart default. Add `-f values.yaml` to that command to keep the limit.
 
 </Accordion>
