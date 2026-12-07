@@ -34,6 +34,11 @@ var _ = Describe("ApiNodepoolsSettings", func() {
 })
 
 var _ = Describe("ApiNodepoolsSettings - node pool settings from package", Ordered, func() {
+	clusterDao := dao.NewClusterDao()
+	nodepoolDao := dao.NewNodepoolDao()
+	nodeDao := dao.NewNodeDao()
+	networkTopologyDao := dao.NewNetworkTopologyDao()
+
 	tenantSettingsClient := &bc_mocks.TenantSettingsClient{}
 	orgClient := &org_unit_service_client_mock.IOrgUnitClient{}
 
@@ -53,9 +58,9 @@ var _ = Describe("ApiNodepoolsSettings - node pool settings from package", Order
 		orgClient.On("NodePoolCreated", mock.Anything, mock.Anything, mock.Anything, mock.Anything).Return(nil)
 		orgClient.On("NodePoolDeleted", mock.Anything, mock.Anything, mock.Anything).Return(nil)
 		orgClient.On("DefaultNodePoolCreated", mock.Anything, mock.Anything, mock.Anything).Return(nil)
-		nodepoolService = services.NewNodePoolsApiService(tenantSettingsClient, orgClient, nil)
+		nodepoolService = services.NewNodePoolsApiService(tenantSettingsClient, orgClient, nil, clusterDao, nodepoolDao, nodeDao, networkTopologyDao)
 
-		cluster, err := dao.CreateCluster(ctx, &models.Cluster{
+		cluster, err := clusterDao.CreateCluster(ctx, &models.Cluster{
 			Name:     "cluster-for-np-setting",
 			TenantId: 1,
 			Domain:   "xyz",
@@ -76,7 +81,7 @@ var _ = Describe("ApiNodepoolsSettings - node pool settings from package", Order
 
 		// setup other tenant context and data
 		otherCtx = createContextForTenant("2", testUser)
-		otherCluster, err2 := dao.CreateCluster(otherCtx, &models.Cluster{
+		otherCluster, err2 := clusterDao.CreateCluster(otherCtx, &models.Cluster{
 			Name:     "cluster-for-np-setting-2",
 			TenantId: 2,
 			Domain:   "xyz",
@@ -96,16 +101,16 @@ var _ = Describe("ApiNodepoolsSettings - node pool settings from package", Order
 
 	AfterAll(func() {
 		for _, np := range createdNodepools {
-			_ = dao.DeleteNodepool(ctx, 1, testUser, np.Id)
+			_ = nodepoolDao.DeleteNodepool(ctx, 1, testUser, np.Id)
 		}
 		createdNodepools = nil
-		_ = dao.DeleteCluster(ctx, clusterId, 1)
+		_ = clusterDao.DeleteCluster(ctx, clusterId, 1)
 
 		for _, np := range otherCreatedNodepools {
-			_ = dao.DeleteNodepool(otherCtx, 2, testUser, np.Id)
+			_ = nodepoolDao.DeleteNodepool(otherCtx, 2, testUser, np.Id)
 		}
 		otherCreatedNodepools = nil
-		_ = dao.DeleteCluster(otherCtx, otherClusterId, 2)
+		_ = clusterDao.DeleteCluster(otherCtx, otherClusterId, 2)
 	})
 
 	Context("test cpu/weights is taken from settings on nodepool create/update", func() {
@@ -113,7 +118,7 @@ var _ = Describe("ApiNodepoolsSettings - node pool settings from package", Order
 
 		AfterAll(func() {
 			for _, npId := range createdNodepoolIds {
-				_ = dao.DeleteNodepool(ctx, 1, testUser, npId)
+				_ = nodepoolDao.DeleteNodepool(ctx, 1, testUser, npId)
 			}
 		})
 
@@ -134,7 +139,7 @@ var _ = Describe("ApiNodepoolsSettings - node pool settings from package", Order
 			Expect(err).To(BeNil(), "Expected cluster creation notification to succeed")
 			Expect(res.Code).To(Equal(http.StatusNoContent), "Expected cluster creation notification to succeed")
 
-			nodePools, dbErr := dao.GetNodepools(ctx, 1, *mustPermittedScopes(clusterId), 0, 0, "", "id", nil)
+			nodePools, dbErr := nodepoolDao.GetNodepools(ctx, 1, *mustPermittedScopes(clusterId), 0, 0, "", "id", nil)
 			Expect(dbErr).To(BeNil())
 			Expect(nodePools).ToNot(BeEmpty())
 			defaultFound := false
@@ -191,7 +196,7 @@ var _ = Describe("ApiNodepoolsSettings - node pool settings from package", Order
 		// disabling cpuResourcesQuota also calls org-unit-service to wipe project/department quota; stub it.
 		orgClientForSettings := &org_unit_service_client_mock.IOrgUnitClient{}
 		orgClientForSettings.On("UpdateOrgUnitSettings", mock.Anything, mock.Anything, mock.Anything).Return(nil)
-		settingsService := services.NewSettingsService(orgClientForSettings)
+		settingsService := services.NewSettingsService(orgClientForSettings, nodepoolDao)
 
 		setNodePoolSettingMock := func(key api.NodePoolSettingsKeyEnum, expectedValue interface{}) {
 			settingMock := settingPkgMocks.NewSettingsManager(GinkgoT())
@@ -207,7 +212,7 @@ var _ = Describe("ApiNodepoolsSettings - node pool settings from package", Order
 			Expect(err).To(BeNil())
 			Expect(resp.Code).To(Equal(http.StatusOK))
 
-			nps, dbErr := dao.GetNodepools(ctx, 1, *mustPermittedScopes(clusterId), 0, 0, "", "", nil)
+			nps, dbErr := nodepoolDao.GetNodepools(ctx, 1, *mustPermittedScopes(clusterId), 0, 0, "", "", nil)
 			Expect(dbErr).To(BeNil())
 			Expect(nps).ToNot(BeEmpty())
 			for _, m := range nps {
@@ -224,7 +229,7 @@ var _ = Describe("ApiNodepoolsSettings - node pool settings from package", Order
 			Expect(err).To(BeNil())
 			Expect(resp.Code).To(Equal(http.StatusOK))
 
-			nps, dbErr := dao.GetNodepools(ctx, 1, *mustPermittedScopes(clusterId), 0, 0, "", "", nil)
+			nps, dbErr := nodepoolDao.GetNodepools(ctx, 1, *mustPermittedScopes(clusterId), 0, 0, "", "", nil)
 			Expect(dbErr).To(BeNil())
 			Expect(nps).ToNot(BeEmpty())
 			for _, m := range nps {
@@ -240,7 +245,7 @@ var _ = Describe("ApiNodepoolsSettings - node pool settings from package", Order
 			Expect(err).To(BeNil())
 			Expect(resp.Code).To(Equal(http.StatusOK))
 
-			nps, dbErr := dao.GetNodepools(ctx, 1, *mustPermittedScopes(clusterId), 0, 0, "", "", nil)
+			nps, dbErr := nodepoolDao.GetNodepools(ctx, 1, *mustPermittedScopes(clusterId), 0, 0, "", "", nil)
 			Expect(dbErr).To(BeNil())
 			Expect(nps).ToNot(BeEmpty())
 			for _, m := range nps {

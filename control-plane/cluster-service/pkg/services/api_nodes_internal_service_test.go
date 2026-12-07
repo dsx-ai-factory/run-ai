@@ -21,6 +21,10 @@ import (
 )
 
 var _ = Describe("NodeService GetNodeInternal tests", Ordered, func() {
+	clusterDao := dao.NewClusterDao()
+	nodeDao := dao.NewNodeDao()
+	nodeNumaDao := dao.NewNodeNumaDao()
+
 	var (
 		nodeService           *services.NodeService
 		ctxInternal           context.Context
@@ -31,14 +35,14 @@ var _ = Describe("NodeService GetNodeInternal tests", Ordered, func() {
 
 	BeforeAll(func() {
 		tenantSettingsClient := &bc_mocks.TenantSettingsClient{}
-		nodeService = services.NewNodeService(tenantSettingsClient, nil)
+		nodeService = services.NewNodeService(tenantSettingsClient, nil, clusterDao, nodeDao, nodeNumaDao)
 
 		// Create a simple context with tenant ID
 		ctxInternal = context.WithValue(context.Background(), runaictx.CfTenantId, "1")
 
 		// Create test cluster
 		var err *api.Error
-		testInternalCluster, err = dao.CreateCluster(ctxInternal, &models.Cluster{
+		testInternalCluster, err = clusterDao.CreateCluster(ctxInternal, &models.Cluster{
 			Name:     "test-cluster-internal",
 			TenantId: 1,
 			Domain:   "mock-q7z3k.example.com",
@@ -60,17 +64,17 @@ var _ = Describe("NodeService GetNodeInternal tests", Ordered, func() {
 			NetworkTopologyLabelValues: &networkTopologyLabelValues,
 		}
 
-		_, err = dao.UpsertNode(ctxInternal, testNode)
+		_, err = nodeDao.UpsertNode(ctxInternal, testNode)
 		Expect(err).To(BeNil())
 	})
 
 	AfterAll(func() {
 		// Clean up
 		if testNode != nil {
-			dao.DeleteNode(ctxInternal, testNode.TenantId, testInternalClusterId, testNode.Name)
+			nodeDao.DeleteNode(ctxInternal, testNode.TenantId, testInternalClusterId, testNode.Name)
 		}
 		if testInternalCluster != nil {
-			dao.DeleteCluster(ctxInternal, testInternalClusterId, testInternalCluster.TenantId)
+			clusterDao.DeleteCluster(ctxInternal, testInternalClusterId, testInternalCluster.TenantId)
 		}
 	})
 
@@ -103,9 +107,9 @@ var _ = Describe("NodeService GetNodeInternal tests", Ordered, func() {
 				NetworkTopologyLabelValues: nil,
 			}
 
-			_, daoErr := dao.UpsertNode(ctxInternal, nodeWithoutLabels)
+			_, daoErr := nodeDao.UpsertNode(ctxInternal, nodeWithoutLabels)
 			Expect(daoErr).To(BeNil())
-			defer dao.DeleteNode(ctxInternal, nodeWithoutLabels.TenantId, testInternalClusterId, nodeWithoutLabels.Name)
+			defer nodeDao.DeleteNode(ctxInternal, nodeWithoutLabels.TenantId, testInternalClusterId, nodeWithoutLabels.Name)
 
 			response, err := nodeService.GetNodeInternal(ctxInternal, testInternalClusterId, "test-node-2")
 
@@ -155,9 +159,9 @@ var _ = Describe("NodeService GetNodeInternal tests", Ordered, func() {
 				NetworkTopologyLabelValues: &emptyNetworkTopologyLabelValues,
 			}
 
-			_, daoErr := dao.UpsertNode(ctxInternal, nodeWithEmptyLabels)
+			_, daoErr := nodeDao.UpsertNode(ctxInternal, nodeWithEmptyLabels)
 			Expect(daoErr).To(BeNil())
-			defer dao.DeleteNode(ctxInternal, nodeWithEmptyLabels.TenantId, testInternalClusterId, nodeWithEmptyLabels.Name)
+			defer nodeDao.DeleteNode(ctxInternal, nodeWithEmptyLabels.TenantId, testInternalClusterId, nodeWithEmptyLabels.Name)
 
 			response, err := nodeService.GetNodeInternal(ctxInternal, testInternalClusterId, "test-node-3")
 

@@ -39,10 +39,12 @@ type ClusterCleanerMocks struct {
 }
 
 func initService() (*clustercleaner.ClusterCleaner, *ClusterCleanerMocks) {
+	clusterDao := dao.NewClusterDao()
+
 	mocks := &ClusterCleanerMocks{
 		clusterDeleter: &clusterdeletemocks.ClusterDeleter{},
 	}
-	return clustercleaner.NewClusterCleaner(mocks.clusterDeleter, 30*time.Minute, 3*time.Second), mocks
+	return clustercleaner.NewClusterCleaner(clusterDao, mocks.clusterDeleter, 30*time.Minute, 3*time.Second), mocks
 }
 
 func TestServices(t *testing.T) {
@@ -62,6 +64,8 @@ func TestServices(t *testing.T) {
 }
 
 var _ = Describe("CleanClusters", func() {
+	clusterDao := dao.NewClusterDao()
+
 	var ctx context.Context
 	BeforeEach(func() {
 		tenantIdStr := strconv.Itoa(tenantId)
@@ -90,17 +94,17 @@ var _ = Describe("CleanClusters", func() {
 				Version:  "",
 				TenantId: tenantId,
 			}
-			cluster1, _ := dao.CreateCluster(ctx, cluster1Model)
-			cluster2, _ := dao.CreateCluster(ctx, cluster2Model)
+			cluster1, _ := clusterDao.CreateCluster(ctx, cluster1Model)
+			cluster2, _ := clusterDao.CreateCluster(ctx, cluster2Model)
 
 			requestDeletion := time.Now().Add(-5 * time.Hour)
 
-			dao.UpdateClusterDeleteRequestTimestamp(ctx, cluster1.ID.String(), tenantId, requestDeletion)
-			dao.UpdateClusterDeleteRequestTimestamp(ctx, cluster2.ID.String(), tenantId, time.Now())
+			clusterDao.UpdateClusterDeleteRequestTimestamp(ctx, cluster1.ID.String(), tenantId, requestDeletion)
+			clusterDao.UpdateClusterDeleteRequestTimestamp(ctx, cluster2.ID.String(), tenantId, time.Now())
 			clusterCleaner.Init(ctx)
 			mocks.clusterDeleter.AssertExpectations(GinkgoT())
-			dao.DeleteCluster(ctx, cluster1.ID.String(), tenantId)
-			dao.DeleteCluster(ctx, cluster2.ID.String(), tenantId)
+			clusterDao.DeleteCluster(ctx, cluster1.ID.String(), tenantId)
+			clusterDao.DeleteCluster(ctx, cluster2.ID.String(), tenantId)
 		})
 		It("No clusters should be deleted", func() {
 			clusterCleaner, mocks := initService()
@@ -121,15 +125,15 @@ var _ = Describe("CleanClusters", func() {
 				Version:  "",
 				TenantId: tenantId,
 			}
-			cluster1, _ := dao.CreateCluster(ctx, cluster1Model)
-			cluster2, _ := dao.CreateCluster(ctx, cluster2Model)
+			cluster1, _ := clusterDao.CreateCluster(ctx, cluster1Model)
+			cluster2, _ := clusterDao.CreateCluster(ctx, cluster2Model)
 
-			dao.UpdateClusterDeleteRequestTimestamp(ctx, cluster1.ID.String(), tenantId, time.Now())
-			dao.UpdateClusterDeleteRequestTimestamp(ctx, cluster2.ID.String(), tenantId, time.Now())
+			clusterDao.UpdateClusterDeleteRequestTimestamp(ctx, cluster1.ID.String(), tenantId, time.Now())
+			clusterDao.UpdateClusterDeleteRequestTimestamp(ctx, cluster2.ID.String(), tenantId, time.Now())
 			clusterCleaner.Init(ctx)
 			mocks.clusterDeleter.AssertNotCalled(GinkgoT(), "ForceDeleteCluster", mock.Anything, mock.Anything)
-			dao.DeleteCluster(ctx, cluster1.ID.String(), tenantId)
-			dao.DeleteCluster(ctx, cluster2.ID.String(), tenantId)
+			clusterDao.DeleteCluster(ctx, cluster1.ID.String(), tenantId)
+			clusterDao.DeleteCluster(ctx, cluster2.ID.String(), tenantId)
 		})
 	})
 })

@@ -24,6 +24,10 @@ import (
 )
 
 var _ = Describe("NodeService excluded-node filtering", Ordered, func() {
+	nodeDao := dao.NewNodeDao()
+	clusterDao := dao.NewClusterDao()
+	nodeNumaDao := dao.NewNodeNumaDao()
+
 	const tenantId = int32(1)
 
 	var (
@@ -46,7 +50,7 @@ var _ = Describe("NodeService excluded-node filtering", Ordered, func() {
 
 	// clusterNodeNames returns the names of all nodes currently stored for the cluster.
 	clusterNodeNames := func() []string {
-		nodes, err := dao.GetNodesByClusterUuid(ctx, tenantId, clusterId,
+		nodes, err := nodeDao.GetNodesByClusterUuid(ctx, tenantId, clusterId,
 			authorization_api.PermittedScopes{System: ptr.To(true)}, nil, "", "", 0, 0, "")
 		Expect(err).To(BeNil())
 		names := make([]string, 0, len(*nodes))
@@ -58,7 +62,7 @@ var _ = Describe("NodeService excluded-node filtering", Ordered, func() {
 
 	BeforeAll(func() {
 		tenantSettingsClient := &bc_mocks.TenantSettingsClient{}
-		nodeService = services.NewNodeService(tenantSettingsClient, nil)
+		nodeService = services.NewNodeService(tenantSettingsClient, nil, clusterDao, nodeDao, nodeNumaDao)
 
 		ctx = context.WithValue(context.Background(), runaictx.CfTenantId, "1")
 		ctx = context.WithValue(ctx, authorization_utils.PermittedScopesKey, &authorization_api.PermittedScopes{
@@ -66,7 +70,7 @@ var _ = Describe("NodeService excluded-node filtering", Ordered, func() {
 		})
 
 		var apiErr *api.Error
-		testCluster, apiErr = dao.CreateCluster(ctx, &models.Cluster{
+		testCluster, apiErr = clusterDao.CreateCluster(ctx, &models.Cluster{
 			Name:     "test-cluster-excluded-nodes",
 			TenantId: tenantId,
 			Domain:   "mock-q7z3k.example.com",
@@ -78,8 +82,8 @@ var _ = Describe("NodeService excluded-node filtering", Ordered, func() {
 
 	AfterAll(func() {
 		if testCluster != nil {
-			_ = dao.DeleteClusterNodes(ctx, tenantId, clusterId)
-			dao.DeleteCluster(ctx, clusterId, tenantId)
+			_ = nodeDao.DeleteClusterNodes(ctx, tenantId, clusterId)
+			clusterDao.DeleteCluster(ctx, clusterId, tenantId)
 		}
 	})
 
@@ -102,7 +106,7 @@ var _ = Describe("NodeService excluded-node filtering", Ordered, func() {
 
 		It("cleans up a stale excluded node already in the DB (self-heal)", func() {
 			// Simulate a stale excluded row that an older agent persisted directly.
-			_, daoErr := dao.UpsertNode(ctx, &models.Node{
+			_, daoErr := nodeDao.UpsertNode(ctx, &models.Node{
 				Name:        "stale-excluded",
 				ClusterUuid: clusterId,
 				TenantId:    tenantId,
