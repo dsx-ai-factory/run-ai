@@ -14,6 +14,12 @@ Resource claim templates are supported via API only.
 
 </Note>
 
+## Before You Start
+
+* Kubernetes 1.34 or later, where DRA is GA and enabled by default.
+* The NVIDIA DRA driver installed. Install it separately when the GPU Operator runs in `ClusterPolicy` mode, or use GPU Operator 26.7 in `GPUCluster` mode, which deploys the driver. See the [Support Matrix](../../installation-and-configuration/support-matrix.md) and [Prerequisites](../../installation-and-configuration/installation/install-using-helm/prerequisites-and-features.md#nvidia-dynamic-resource-allocation-dra-driver).
+* A `DeviceClass` that exists in the cluster, for example `gpu.nvidia.com`. To check, run `kubectl get deviceclass`.
+
 ## Adding a New Resource Claim Template
 
 To add a resource claim template, use the [Create resource claim template](api:main-api:POST/api/v1/k8s-objects/resource-claim-templates) API. For example:
@@ -98,21 +104,7 @@ A template can be deleted even when workloads are using it. Deleting it does not
 
 To use a template, reference it by name in the `resourceClaims` field of the pod spec of a [supported workload type](../workload-types/supported-workload-types.md) that is submitted via YAML. The template must exist in the namespace of the project that the workload is submitted to. For more details, see [Submit Supported Workload Types via YAML](../submit-via-yaml.md#setting-dra-resource-claims).
 
-For example, to use the `single-gpu` template, set `resourceClaimTemplateName` in the pod spec, and list the claim under `resources.claims` of the container that uses it:
-
-```yaml
-spec:
-  resourceClaims:
-    - name: gpu
-      resourceClaimTemplateName: single-gpu
-  containers:
-    - name: main
-      resources:
-        claims:
-          - name: gpu
-```
-
-The following is a complete Kubernetes `Job` manifest that uses this spec. It runs `nvidia-smi` to list the GPU that the claim allocates:
+To use the `single-gpu` template, set `resourceClaimTemplateName` in the pod spec, and list the claim under `resources.claims` of the container that uses it. The following is a complete Kubernetes `Job` manifest that does this. It runs `nvidia-smi` to list the GPU that the claim allocates.
 
 ```yaml
 apiVersion: batch/v1
@@ -128,7 +120,7 @@ spec:
           resourceClaimTemplateName: single-gpu
       containers:
         - name: main
-          image: nvidia/cuda:12.4.1-base-ubuntu22.04
+          image: nvidia/cuda:<CUDA-IMAGE-TAG>
           command: ["nvidia-smi"]
           resources:
             claims:
