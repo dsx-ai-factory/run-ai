@@ -334,13 +334,13 @@ config.OnConfigChange(func(){
 
 ## Build-time flags
 
-A field tagged `config:"buildflag"` is fixed when the binary is compiled, so, unlike everything above, no environment variable, config file, secret or override can change it. It is declared like any other field: `mapstructure` names the flag, and `SetDefaults` gives the value used when the build does not set it.
+A field tagged `config:"bflag"` is fixed when the binary is compiled, so, unlike everything above, no environment variable, config file, secret or override can change it. It is declared like any other field: `mapstructure` names the flag, and `SetDefaults` gives the value used when the build does not set it.
 
 ```go
 type Service struct {
     Port     int    `mapstructure:"service_port"`
-    UseMocks bool   `mapstructure:"use_mocks" config:"buildflag"`
-    Edition  string `mapstructure:"edition" config:"buildflag"`
+    UseMocks bool   `mapstructure:"use_mocks" config:"bflag"`
+    Edition  string `mapstructure:"edition" config:"bflag"`
 }
 
 func (s *Service) SetDefaults() {
@@ -356,7 +356,7 @@ useMocks := config.Get[*Service]().UseMocks
 - Registration returns an error for a value that cannot be parsed, a malformed flag list, an unsupported field type, or a build flag field without a `mapstructure` tag.
 - A flag in the build that no field claims is ignored, so a typo in the Makefile leaves the field at its default.
 
-The values come from a single linker variable, a comma-separated `key=value` list. A service Makefile only lists its flags in `BUILD_FLAGS`; the shared `build/makefile/golang.mk` turns that into the one `-X` for `buildflags.raw` and appends it to the service's own `GO_LDFLAGS`:
+The values come from a single linker variable, a comma-separated `key=value` list. A service Makefile only lists its flags in `BUILD_FLAGS`; the shared `build/makefile/golang.mk` turns that into the one `-X` for `bflags.raw` and appends it to the service's own `GO_LDFLAGS`:
 
 ```make
 USE_MOCKS=false
@@ -369,7 +369,7 @@ Define a Make default for every variable in `BUILD_FLAGS`: an unset variable exp
 A service that does not use the shared makefile passes the same list itself:
 
 ```make
-GO_LDFLAGS='-X github.com/dsx-ai-factory/run-ai/runai-common-packages/config/buildflags.raw=${BUILD_FLAGS}'
+GO_LDFLAGS='-X github.com/dsx-ai-factory/run-ai/runai-common-packages/config/bflags.raw=${BUILD_FLAGS}'
 ```
 
 Keep a mock build out of release artifacts, for example by writing it to a separate output directory that only the integration-test image uses.

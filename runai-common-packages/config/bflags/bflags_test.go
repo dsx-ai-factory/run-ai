@@ -3,17 +3,19 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-package buildflags
+package bflags
 
 import (
 	"strings"
 	"testing"
+
+	"github.com/dsx-ai-factory/run-ai/runai-common-packages/config/ftags"
 )
 
 type flags struct {
-	UseMocks bool   `mapstructure:"use_mocks" config:"buildflag"`
-	Edition  string `mapstructure:"edition,omitempty" config:"buildflag"`
-	Verbose  bool   `mapstructure:"verbose" config:"buildflag"`
+	UseMocks bool   `mapstructure:"use_mocks" config:"bflag"`
+	Edition  string `mapstructure:"edition,omitempty" config:"bflag"`
+	Verbose  bool   `mapstructure:"verbose" config:"bflag"`
 	Runtime  string `mapstructure:"runtime"`
 	Untagged bool
 }
@@ -26,8 +28,9 @@ type nested struct {
 	internal flags
 }
 
-func applierFor(rawBuildFlags string) Applier {
-	return &buildFlagsApplier{rawBuildFlags: rawBuildFlags}
+func applyBuildFlags(rawBuildFlags string, conf, defaults any) error {
+	handler := &buildFlagHandler{rawBuildFlags: rawBuildFlags}
+	return ftags.NewApplier(handler).ApplyToTaggedFields(conf, defaults)
 }
 
 func defaultFlags() *flags {
@@ -54,7 +57,7 @@ func TestApply(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			conf := flags{}
-			if err := applierFor(tt.raw).Apply(&conf, defaultFlags()); err != nil {
+			if err := applyBuildFlags(tt.raw, &conf, defaultFlags()); err != nil {
 				t.Fatalf("Apply with %q: %v", tt.raw, err)
 			}
 			if conf != tt.want {
@@ -66,7 +69,7 @@ func TestApply(t *testing.T) {
 
 func TestApplyDropsWhatTheConfigHeld(t *testing.T) {
 	conf := flags{UseMocks: true, Edition: "from-env", Verbose: false, Runtime: "from-env", Untagged: true}
-	if err := applierFor("").Apply(&conf, defaultFlags()); err != nil {
+	if err := applyBuildFlags("", &conf, defaultFlags()); err != nil {
 		t.Fatalf("Apply: %v", err)
 	}
 	want := flags{Edition: "community", Verbose: true, Runtime: "from-env", Untagged: true}
@@ -82,7 +85,7 @@ func TestApplyNestedStructs(t *testing.T) {
 		internal: flags{UseMocks: true},
 	}
 	defaults := nested{Inner: *defaultFlags()}
-	if err := applierFor("edition=enterprise").Apply(&conf, &defaults); err != nil {
+	if err := applyBuildFlags("edition=enterprise", &conf, &defaults); err != nil {
 		t.Fatalf("Apply: %v", err)
 	}
 	if want := (flags{Edition: "enterprise", Verbose: true}); conf.Inner != want {
@@ -94,7 +97,7 @@ func TestApplyNestedStructs(t *testing.T) {
 
 	conf.Ptr = &flags{UseMocks: true}
 	defaults.Ptr = defaultFlags()
-	if err := applierFor("").Apply(&conf, &defaults); err != nil {
+	if err := applyBuildFlags("", &conf, &defaults); err != nil {
 		t.Fatalf("Apply: %v", err)
 	}
 	if want := (flags{Edition: "community", Verbose: true}); *conf.Ptr != want {
@@ -122,30 +125,26 @@ func TestApplyErrors(t *testing.T) {
 		{"entry without key", &flags{}, &flags{}, "=true", "malformed entry"},
 		{"blank raw", &flags{}, &flags{}, "   ", "malformed entry"},
 		{"duplicate flag", &flags{}, &flags{}, "use_mocks=true,use_mocks=false", "set twice"},
-		{"not a pointer", flags{}, &flags{}, "", "two pointers to the same struct type"},
-		{"nil pointer", (*flags)(nil), &flags{}, "", "two pointers to the same struct type"},
-		{"pointer to a non struct", new(bool), new(bool), "", "two pointers to the same struct type"},
-		{"different types", &flags{}, &nested{}, "", "two pointers to the same struct type"},
 		{"unsupported field type", &struct {
-			Count int `mapstructure:"count" config:"buildflag"`
+			Count int `mapstructure:"count" config:"bflag"`
 		}{}, &struct {
-			Count int `mapstructure:"count" config:"buildflag"`
+			Count int `mapstructure:"count" config:"bflag"`
 		}{}, "", "unsupported type int"},
 		{"missing mapstructure tag", &struct {
-			Flag bool `config:"buildflag"`
+			Flag bool `config:"bflag"`
 		}{}, &struct {
-			Flag bool `config:"buildflag"`
+			Flag bool `config:"bflag"`
 		}{}, "", "needs a mapstructure tag"},
 		{"error in a nested struct", &nested{}, &nested{}, "use_mocks=maybe", "is not a boolean"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			err := applierFor(tt.raw).Apply(tt.conf, tt.defaults)
+			err := applyBuildFlags(tt.raw, tt.conf, tt.defaults)
 			if err == nil {
 				t.Fatalf("Apply with %q: want an error containing %q, got nil", tt.raw, tt.want)
 			}
-			if !strings.HasPrefix(err.Error(), "buildflags: ") {
-				t.Fatalf("Apply with %q: error = %q, want the buildflags prefix", tt.raw, err)
+			if !strings.HasPrefix(err.Error(), "bflags: ") {
+				t.Fatalf("Apply with %q: error = %q, want the bflags prefix", tt.raw, err)
 			}
 			if !strings.Contains(err.Error(), tt.want) {
 				t.Fatalf("Apply with %q: error = %q, want it to contain %q", tt.raw, err, tt.want)
@@ -159,7 +158,7 @@ func TestApplyUsesRaw(t *testing.T) {
 		t.Skipf("raw overridden at build time (%q)", raw)
 	}
 	conf := flags{UseMocks: true}
-	if err := NewApplier().Apply(&conf, &flags{}); err != nil {
+	if err := ftags.NewApplier(NewHandler()).ApplyToTaggedFields(&conf, &flags{}); err != nil {
 		t.Fatalf("Apply: %v", err)
 	}
 	if conf.UseMocks {

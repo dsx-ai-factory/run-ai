@@ -15,7 +15,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/dsx-ai-factory/run-ai/runai-common-packages/config/buildflags"
+	"github.com/dsx-ai-factory/run-ai/runai-common-packages/config/bflags"
+	"github.com/dsx-ai-factory/run-ai/runai-common-packages/config/ftags"
 	"github.com/fsnotify/fsnotify"
 	"github.com/go-playground/validator/v10"
 	"github.com/mitchellh/mapstructure"
@@ -49,7 +50,8 @@ func newRegistryWithConfig(conf *Config) *registry {
 		secretV:          viper.New(),
 		callbackOnChange: func() {},
 		conf:             conf,
-		buildFlags:       buildflags.NewApplier(),
+		secretFields:     ftags.NewApplier(newSecretFieldHandler()),
+		buildFlagFields:  ftags.NewApplier(bflags.NewHandler()),
 	}
 	r.confPool = newConfigPool(r.onConfigPoolChange, conf.KeyDelimiter)
 
@@ -65,7 +67,8 @@ type registry struct {
 	kbSecretsWatcher *fsnotify.Watcher
 	callbackOnChange func()
 	conf             *Config
-	buildFlags       buildflags.Applier
+	secretFields     ftags.Applier
+	buildFlagFields  ftags.Applier
 }
 
 func NewRegistryItem(item Configer, root bool) *registryItem {
@@ -167,7 +170,9 @@ func (r *registry) Register(c Configer) error {
 		return err
 	}
 
-	removeSecretValuesRecursive(c)
+	if err = r.applyToTaggedFields(c, r.secretFields); err != nil {
+		return err
+	}
 	err = r.secretV.Unmarshal(c)
 	if err != nil {
 		return err
@@ -204,7 +209,9 @@ func (r *registry) RegisterRoot(c Configer) error {
 		return err
 	}
 
-	removeSecretValuesRecursive(c)
+	if err = r.applyToTaggedFields(c, r.secretFields); err != nil {
+		return err
+	}
 	err = r.secretV.Unmarshal(cWithRoot)
 	if err != nil {
 		return err
@@ -472,40 +479,15 @@ func mergeOverridesRecursive(dst, src any) {
 }
 
 // applyBuildFlags runs last on every path that stores a config, so a field tagged
-// config:"buildflag" never keeps a value from the environment, a file or an override.
+// config:"bflag" never keeps a value from the environment, a file or an override.
 func (r *registry) applyBuildFlags(c Configer) error {
-	defaults := reflect.New(reflect.TypeOf(c).Elem()).Interface().(Configer)
-	defaults.SetDefaults()
-	return r.buildFlags.Apply(c, defaults)
+	return r.applyToTaggedFields(c, r.buildFlagFields)
 }
 
-func removeSecretValuesRecursive(conf any) {
-	rv := reflect.ValueOf(conf)
-	if !isPointerToStruct(rv) {
-		return
-	}
-
-	rv = rv.Elem()
-	rt := rv.Type()
-
-	for i := 0; i < rt.NumField(); i++ {
-		field := rt.Field(i)
-		if !field.IsExported() {
-			continue
-		}
-
-		if val, ok := field.Tag.Lookup("config"); ok && val == "secret" {
-			rv.Field(i).SetZero()
-		}
-
-		if rv.Field(i).Kind() == reflect.Ptr && !rv.Field(i).IsNil() {
-			removeSecretValuesRecursive(rv.Field(i).Interface())
-		}
-
-		if rv.Field(i).Kind() == reflect.Struct {
-			removeSecretValuesRecursive(rv.Field(i).Addr().Interface())
-		}
-	}
+func (r *registry) applyToTaggedFields(c Configer, applier ftags.Applier) error {
+	defaults := reflect.New(reflect.TypeOf(c).Elem()).Interface().(Configer)
+	defaults.SetDefaults()
+	return applier.ApplyToTaggedFields(c, defaults)
 }
 
 func trimConfigSuffixFromPascal(input string) string {

@@ -13,8 +13,8 @@ import (
 )
 
 type TestBuildFlagConfig struct {
-	UseMocks bool   `mapstructure:"use_mocks" config:"buildflag"`
-	Edition  string `mapstructure:"edition" config:"buildflag"`
+	UseMocks bool   `mapstructure:"use_mocks" config:"bflag"`
+	Edition  string `mapstructure:"edition" config:"bflag"`
 	TestVal1 string `mapstructure:"test_val1"`
 }
 
@@ -24,7 +24,7 @@ func (t *TestBuildFlagConfig) SetDefaults() {
 }
 
 type TestInvalidBuildFlagConfig struct {
-	Count int `mapstructure:"count" config:"buildflag"`
+	Count int `mapstructure:"count" config:"bflag"`
 }
 
 func (t *TestInvalidBuildFlagConfig) SetDefaults() {}
@@ -115,12 +115,12 @@ func TestBuildFlag_InvalidFieldFailsRegistration(t *testing.T) {
 	assert.ErrorContains(t, r.SetWithDefaults(&TestInvalidBuildFlagConfig{}), "unsupported type int")
 }
 
-type stubBuildFlagsApplier struct {
+type stubBuildFlagFieldsApplier struct {
 	useMocks bool
 	err      error
 }
 
-func (s *stubBuildFlagsApplier) Apply(conf, _ any) error {
+func (s *stubBuildFlagFieldsApplier) ApplyToTaggedFields(conf, _ any) error {
 	if c, ok := conf.(*TestBuildFlagConfig); ok {
 		c.UseMocks = s.useMocks
 	}
@@ -131,11 +131,11 @@ func TestBuildFlag_RegistryUsesItsApplier(t *testing.T) {
 	t.Setenv("USE_MOCKS", "false")
 
 	r := newRegistry()
-	r.buildFlags = &stubBuildFlagsApplier{useMocks: true}
+	r.buildFlagFields = &stubBuildFlagFieldsApplier{useMocks: true}
 	require.NoError(t, r.Register(&TestBuildFlagConfig{}))
 	assert.True(t, r.Get(&TestBuildFlagConfig{}).(*TestBuildFlagConfig).UseMocks)
 
-	r.buildFlags = &stubBuildFlagsApplier{err: assert.AnError}
+	r.buildFlagFields = &stubBuildFlagFieldsApplier{err: assert.AnError}
 	assert.ErrorIs(t, r.Register(&TestBuildFlagConfig{}), assert.AnError)
 	assert.ErrorIs(t, r.RegisterRoot(&TestBuildFlagConfig{}), assert.AnError)
 	assert.ErrorIs(t, r.Set(&TestBuildFlagConfig{}), assert.AnError)
