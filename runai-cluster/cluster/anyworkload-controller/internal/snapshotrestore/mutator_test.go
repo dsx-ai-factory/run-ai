@@ -318,15 +318,15 @@ func TestReadySnapshotProducesARestorePod(t *testing.T) {
 	}
 }
 
-// A restore pod names Snapshot's seccomp profile only when the installation
-// wrote it to the nodes. A pod naming a profile its node lacks never starts its
-// container, which is worse than restoring without the profile.
-func TestRestorePodNamesTheSeccompProfileOnlyWhenDeployed(t *testing.T) {
-	for name, deployed := range map[string]bool{"deployed": true, "not deployed": false} {
+// A restore pod names Snapshot's seccomp profile only when Snapshot sets it on
+// capture pods. Where it does not, the profile may be missing from the nodes or
+// refused at admission, and a restore pod naming it would never run.
+func TestRestorePodNamesTheSeccompProfileOnlyWhenApplied(t *testing.T) {
+	for name, applied := range map[string]bool{"applied": true, "not applied": false} {
 		t.Run(name, func(t *testing.T) {
 			pod := optedInPod("replica-0")
 			mutator := NewMutator(snapshotReader(t, readySnapshot(t, pod, ready())),
-				map[string]string{"nvidia.com/gpu.present": "true"}, deployed)
+				map[string]string{"nvidia.com/gpu.present": "true"}, applied)
 
 			admitted := admittedPod(t, mutator, pod)
 
@@ -338,9 +338,9 @@ func TestRestorePodNamesTheSeccompProfileOnlyWhenDeployed(t *testing.T) {
 			if securityContext := admitted.Spec.Containers[0].SecurityContext; securityContext != nil {
 				profile = securityContext.SeccompProfile
 			}
-			if !deployed {
+			if !applied {
 				if profile != nil {
-					t.Errorf("named seccomp profile %v, which the nodes do not have", profile)
+					t.Errorf("named seccomp profile %v, which capture pods do not get", profile)
 				}
 				return
 			}

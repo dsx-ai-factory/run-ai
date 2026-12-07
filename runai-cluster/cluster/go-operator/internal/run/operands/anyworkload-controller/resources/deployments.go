@@ -112,10 +112,10 @@ func (d *DeploymentResource) Object(ctx context.Context) (client.Object, error) 
 		return nil, fmt.Errorf("build anyworkload-controller environment: %w", err)
 	}
 	envVars = append(envVars, v1.EnvVar{
-		// Whether Snapshot wrote its seccomp profile to the nodes. The restore
-		// webhook names the profile on restore pods only then.
-		Name:  "SNAPSHOT_SECCOMP_PROFILE_DEPLOYED",
-		Value: strconv.FormatBool(d.snapshotSeccompProfileDeployed(ctx)),
+		// Whether Snapshot sets its seccomp profile on capture pods. The restore
+		// webhook sets it on restore pods only then.
+		Name:  "SNAPSHOT_SECCOMP_PROFILE_APPLIED",
+		Value: strconv.FormatBool(d.snapshotSeccompProfileApplied(ctx)),
 	})
 
 	deployment.Spec.Template.Spec = v1.PodSpec{
@@ -199,27 +199,33 @@ func (d *DeploymentResource) snapshotSettings(ctx context.Context) (bool, string
 	return true, nodeSelector
 }
 
-// snapshotSeccompInitContainer is the init container the Snapshot chart adds to
-// its agent DaemonSet with seccomp.deploy on, to write the profile to the node.
-// The chart value shows nowhere else the operator can read.
-const snapshotSeccompInitContainer = "deploy-seccomp"
+// snapshotSourcePodSeccompFlag is the Snapshot operator's argument naming the
+// seccomp profile it sets on capture pods. The Snapshot chart writes it empty
+// with seccomp.applyToSourcePods off, and shows that value nowhere else the
+// operator can read.
+const snapshotSourcePodSeccompFlag = "--source-pod-seccomp-profile="
 
-// snapshotSeccompProfileDeployed reports whether the Snapshot installation
-// writes its seccomp profile to the nodes. Read off the agent DaemonSet here
-// rather than published in runai-public: only this deployment uses it. An agent
-// that cannot be read counts as deployed: the Snapshot chart's default, and
-// what the restore webhook assumed before this was detected.
-func (d *DeploymentResource) snapshotSeccompProfileDeployed(ctx context.Context) bool {
+// snapshotSeccompProfileApplied reports whether Snapshot sets its seccomp
+// profile on capture pods. Read off the Snapshot operator's Deployment here
+// rather than published in runai-public: only this deployment uses it. A
+// Snapshot operator that cannot be read, or one without the argument, counts
+// as setting it: that is what a Snapshot operator does when not told otherwise.
+func (d *DeploymentResource) snapshotSeccompProfileApplied(ctx context.Context) bool {
 	cfg := d.runaiConfig.Spec.Snapshot
-	agent := &appsv1.DaemonSet{}
-	key := types.NamespacedName{Name: cfg.AgentDaemonSetName(), Namespace: cfg.GetNamespace()}
-	if err := d.k8sReader.Get(ctx, key, agent); err != nil {
+	snapshotOperator := &appsv1.Deployment{}
+	key := types.NamespacedName{Name: cfg.OperatorDeploymentName(), Namespace: cfg.GetNamespace()}
+	if err := d.k8sReader.Get(ctx, key, snapshotOperator); err != nil {
 		return true
 	}
 
-	return slices.ContainsFunc(agent.Spec.Template.Spec.InitContainers, func(container v1.Container) bool {
-		return container.Name == snapshotSeccompInitContainer
-	})
+	for _, container := range snapshotOperator.Spec.Template.Spec.Containers {
+		for _, arg := range container.Args {
+			if profile, found := strings.CutPrefix(arg, snapshotSourcePodSeccompFlag); found {
+				return profile != ""
+			}
+		}
+	}
+	return true
 }
 
 func (d *DeploymentResource) buildEnvVars(config *anyworkload_controller.AnyworkloadController, internal *runv1_internal.Internal,

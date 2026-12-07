@@ -496,14 +496,17 @@ func TestSnapshotSettingsComeFromRunaiPublic(t *testing.T) {
 	}
 }
 
-// The Snapshot chart adds the deploy-seccomp init container to its agent only
-// with seccomp.deploy on, so its presence is how the setting is read.
-func TestSnapshotSeccompProfileDeployedFollowsTheAgent(t *testing.T) {
-	agent := func(initContainers ...corev1.Container) *appsv1.DaemonSet {
-		return &appsv1.DaemonSet{
-			ObjectMeta: metav1.ObjectMeta{Name: "snapshot-agent", Namespace: "snapshot"},
-			Spec: appsv1.DaemonSetSpec{
-				Template: corev1.PodTemplateSpec{Spec: corev1.PodSpec{InitContainers: initContainers}},
+// The Snapshot chart passes seccomp.applyToSourcePods to its operator as the
+// profile to set on capture pods, empty when off, so that argument is how the
+// setting is read.
+func TestSnapshotSeccompProfileAppliedFollowsTheSnapshotOperator(t *testing.T) {
+	snapshotOperator := func(args ...string) *appsv1.Deployment {
+		return &appsv1.Deployment{
+			ObjectMeta: metav1.ObjectMeta{Name: "snapshot-operator", Namespace: "snapshot"},
+			Spec: appsv1.DeploymentSpec{
+				Template: corev1.PodTemplateSpec{Spec: corev1.PodSpec{
+					Containers: []corev1.Container{{Name: "operator", Args: args}},
+				}},
 			},
 		}
 	}
@@ -514,24 +517,28 @@ func TestSnapshotSeccompProfileDeployedFollowsTheAgent(t *testing.T) {
 		want    string
 	}{
 		{
-			name:    "the agent writes the profile",
-			objects: []client.Object{agent(corev1.Container{Name: "deploy-seccomp"})},
+			name: "capture pods get the profile",
+			objects: []client.Object{snapshotOperator("--bind-new-contents=true",
+				"--source-pod-seccomp-profile=profiles/block-iouring.json")},
+			want: "true",
+		},
+		{
+			name: "capture pods get no profile",
+			objects: []client.Object{snapshotOperator("--source-pod-seccomp-profile=",
+				"--bind-new-contents=true")},
+			want: "false",
+		},
+		{
+			// A Snapshot release from before the setting existed always sets
+			// the profile on capture pods.
+			name:    "the argument is not passed",
+			objects: []client.Object{snapshotOperator("--bind-new-contents=true")},
 			want:    "true",
 		},
 		{
-			name:    "the agent has no init container",
-			objects: []client.Object{agent()},
-			want:    "false",
-		},
-		{
-			name:    "the agent has another init container",
-			objects: []client.Object{agent(corev1.Container{Name: "install-binaries"})},
-			want:    "false",
-		},
-		{
-			// Unknown is not "not deployed": restore pods stay as they were
-			// before the setting was detected.
-			name: "no agent to read",
+			// Unknown is not "off": restore pods stay as they were before the
+			// setting was read.
+			name: "no Snapshot operator to read",
 			want: "true",
 		},
 	}
@@ -547,7 +554,7 @@ func TestSnapshotSeccompProfileDeployedFollowsTheAgent(t *testing.T) {
 			}
 
 			envVars := object.(*appsv1.Deployment).Spec.Template.Spec.Containers[0].Env
-			assertEnvValue(t, envVars, "SNAPSHOT_SECCOMP_PROFILE_DEPLOYED", tc.want)
+			assertEnvValue(t, envVars, "SNAPSHOT_SECCOMP_PROFILE_APPLIED", tc.want)
 		})
 	}
 }
