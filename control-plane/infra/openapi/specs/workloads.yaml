@@ -1264,6 +1264,44 @@ paths:
           $ref: '#/components/responses/500InternalServerError'
         '503':
           $ref: '#/components/responses/503ServiceUnavailable'
+  /api/v1/workloads/{workloadId}/workflow-progress:
+    patch:
+      summary: Update entries of a workflow's progress from the cluster.
+      description: Add or update the given entries of the workflow's progress by their paths, and keep its other entries.
+      operationId: update_workflow_progress
+      x-service: workloads
+      x-internal: true
+      x-test-coverage:
+        - control-plane/workloads/pkg/services_crud/workflows_service_test.go
+      x-authorize:
+        resource-type: workloads
+        action: sync
+      tags:
+        - Workflows
+      parameters:
+        - $ref: '#/components/parameters/WorkloadId'
+      requestBody:
+        description: The entries of the workflow's progress that changed.
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WorkflowProgressUpdateRequest'
+      responses:
+        '204':
+          $ref: '#/components/responses/204NoContent'
+        '400':
+          $ref: '#/components/responses/400BadRequest'
+        '401':
+          $ref: '#/components/responses/401Unauthorized'
+        '403':
+          $ref: '#/components/responses/403Forbidden'
+        '412':
+          $ref: '#/components/responses/412PreconditionFailed'
+        '500':
+          $ref: '#/components/responses/500InternalServerError'
+        '503':
+          $ref: '#/components/responses/503ServiceUnavailable'
   /api/v1/workloads/pods/count:
     get:
       summary: Get pods count.
@@ -3239,43 +3277,6 @@ paths:
           $ref: '#/components/responses/403Forbidden'
         '404':
           $ref: '#/components/responses/404NotFound'
-        '500':
-          $ref: '#/components/responses/500InternalServerError'
-        '503':
-          $ref: '#/components/responses/503ServiceUnavailable'
-    patch:
-      summary: Update entries of a workflow's progress from the cluster.
-      description: Add or update the given entries of the workflow's progress by their paths, and keep its other entries.
-      operationId: update_workflow_progress
-      x-service: workloads
-      x-internal: true
-      x-test-coverage:
-        - control-plane/workloads/pkg/services_crud/workflows_service_test.go
-      x-authorize:
-        resource-type: workloads
-        action: sync
-      tags:
-        - Workflows
-      parameters:
-        - $ref: '#/components/parameters/WorkloadId'
-      requestBody:
-        description: The entries of the workflow's progress that changed.
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/WorkflowProgressUpdateRequest'
-      responses:
-        '204':
-          $ref: '#/components/responses/204NoContent'
-        '400':
-          $ref: '#/components/responses/400BadRequest'
-        '401':
-          $ref: '#/components/responses/401Unauthorized'
-        '403':
-          $ref: '#/components/responses/403Forbidden'
-        '412':
-          $ref: '#/components/responses/412PreconditionFailed'
         '500':
           $ref: '#/components/responses/500InternalServerError'
         '503':
@@ -9187,6 +9188,136 @@ components:
                   p50: '0.0823'
                   p90: '0.2134'
                   p99: '0.3156'
+    WorkflowProgressEntryPath:
+      type: string
+      description: |
+        The name of the entry's group, then the index of its attempt in parentheses, then the name of its task after a dot, such as train(1).worker, where an attempt's index starts at 0. A group's path is its name, and a task that has no attempt yet has no index in its path, such as train.worker.
+      example: train(1).worker
+      maxLength: 512
+    WorkflowProgressEntryType:
+      type: string
+      description: Whether the entry is a group, an attempt of a group, or a task of an attempt.
+      enum:
+        - group
+        - attempt
+        - task
+    WorkflowProgressEntryName:
+      type: string
+      description: The name of the group or the task. An attempt has the name of its group.
+      example: worker
+      maxLength: 63
+    WorkflowProgressEntryParentPath:
+      type: string
+      nullable: true
+      description: |
+        The path of the group of an attempt, or of the attempt of a task. A task that has no attempt yet has its group as its parent.
+      example: train(1)
+      maxLength: 512
+    WorkflowProgressEntryDependsOn:
+      type: array
+      nullable: true
+      description: The paths of the groups that a group depends on, which are the groups' names.
+      items:
+        $ref: '#/components/schemas/WorkflowProgressEntryPath'
+      example:
+        - prepare
+    WorkflowProgressEntryAttempt:
+      type: integer
+      format: int32
+      nullable: true
+      minimum: 1
+      description: The number of an attempt, starting at 1.
+      example: 2
+    WorkflowProgressEntryStatus:
+      type: string
+      description: The status of the entry.
+      example: Running
+      maxLength: 63
+    WorkflowProgressEntryMessage:
+      type: string
+      nullable: true
+      description: The reason for the status, if any.
+    WorkflowProgressEntryStartedAt:
+      type: string
+      format: date-time
+      nullable: true
+      description: The time that the entry started.
+      example: '2026-11-18T12:54:13Z'
+    WorkflowProgressEntryFinishedAt:
+      type: string
+      format: date-time
+      nullable: true
+      description: The time that the entry ended.
+      example: '2026-11-18T12:54:40Z'
+    WorkflowProgressEntryPodId:
+      type: string
+      format: uuid
+      nullable: true
+      description: The ID of the pod of a task.
+    WorkflowProgressEntryNodeName:
+      type: string
+      nullable: true
+      description: The name of the node that the pod of a task runs on.
+      maxLength: 253
+    WorkflowProgressEntryExitCode:
+      type: integer
+      format: int32
+      nullable: true
+      description: The exit code of a task's command.
+      example: 1
+    WorkflowProgressEntryAction:
+      type: string
+      nullable: true
+      description: The action that a task's exit code asks for, such as COMPLETE, FAIL or RESCHEDULE.
+      example: FAIL
+      maxLength: 63
+    WorkflowProgressEntry:
+      type: object
+      description: A group of a workflow, an attempt of the group, or a task of the attempt, with its status.
+      required:
+        - path
+        - type
+        - name
+        - status
+      properties:
+        path:
+          $ref: '#/components/schemas/WorkflowProgressEntryPath'
+        type:
+          $ref: '#/components/schemas/WorkflowProgressEntryType'
+        name:
+          $ref: '#/components/schemas/WorkflowProgressEntryName'
+        parentPath:
+          $ref: '#/components/schemas/WorkflowProgressEntryParentPath'
+        dependsOn:
+          $ref: '#/components/schemas/WorkflowProgressEntryDependsOn'
+        attempt:
+          $ref: '#/components/schemas/WorkflowProgressEntryAttempt'
+        status:
+          $ref: '#/components/schemas/WorkflowProgressEntryStatus'
+        message:
+          $ref: '#/components/schemas/WorkflowProgressEntryMessage'
+        startedAt:
+          $ref: '#/components/schemas/WorkflowProgressEntryStartedAt'
+        finishedAt:
+          $ref: '#/components/schemas/WorkflowProgressEntryFinishedAt'
+        podId:
+          $ref: '#/components/schemas/WorkflowProgressEntryPodId'
+        nodeName:
+          $ref: '#/components/schemas/WorkflowProgressEntryNodeName'
+        exitCode:
+          $ref: '#/components/schemas/WorkflowProgressEntryExitCode'
+        action:
+          $ref: '#/components/schemas/WorkflowProgressEntryAction'
+    WorkflowProgressUpdateRequest:
+      type: object
+      required:
+        - entries
+      properties:
+        entries:
+          type: array
+          description: The entries to add or update, by their paths.
+          items:
+            $ref: '#/components/schemas/WorkflowProgressEntry'
     InvolvedObject:
       type: object
       required:
@@ -13831,126 +13962,6 @@ components:
       allOf:
         - $ref: '#/components/schemas/WorkloadMeta'
         - $ref: '#/components/schemas/WorkflowSpec'
-    WorkflowProgressEntryPath:
-      type: string
-      description: |
-        The name of the entry's group, then the index of its attempt in parentheses, then the name of its task after a dot, such as train(1).worker, where an attempt's index starts at 0. A group's path is its name, and a task that has no attempt yet has no index in its path, such as train.worker.
-      example: train(1).worker
-      maxLength: 512
-    WorkflowProgressEntryType:
-      type: string
-      description: Whether the entry is a group, an attempt of a group, or a task of an attempt.
-      enum:
-        - group
-        - attempt
-        - task
-    WorkflowProgressEntryName:
-      type: string
-      description: The name of the group or the task. An attempt has the name of its group.
-      example: worker
-      maxLength: 63
-    WorkflowProgressEntryParentPath:
-      type: string
-      nullable: true
-      description: |
-        The path of the group of an attempt, or of the attempt of a task. A task that has no attempt yet has its group as its parent.
-      example: train(1)
-      maxLength: 512
-    WorkflowProgressEntryDependsOn:
-      type: array
-      nullable: true
-      description: The paths of the groups that a group depends on, which are the groups' names.
-      items:
-        $ref: '#/components/schemas/WorkflowProgressEntryPath'
-      example:
-        - prepare
-    WorkflowProgressEntryAttempt:
-      type: integer
-      format: int32
-      nullable: true
-      minimum: 1
-      description: The number of an attempt, starting at 1.
-      example: 2
-    WorkflowProgressEntryStatus:
-      type: string
-      description: The status of the entry.
-      example: Running
-      maxLength: 63
-    WorkflowProgressEntryMessage:
-      type: string
-      nullable: true
-      description: The reason for the status, if any.
-    WorkflowProgressEntryStartedAt:
-      type: string
-      format: date-time
-      nullable: true
-      description: The time that the entry started.
-      example: '2026-11-18T12:54:13Z'
-    WorkflowProgressEntryFinishedAt:
-      type: string
-      format: date-time
-      nullable: true
-      description: The time that the entry ended.
-      example: '2026-11-18T12:54:40Z'
-    WorkflowProgressEntryPodId:
-      type: string
-      format: uuid
-      nullable: true
-      description: The ID of the pod of a task.
-    WorkflowProgressEntryNodeName:
-      type: string
-      nullable: true
-      description: The name of the node that the pod of a task runs on.
-      maxLength: 253
-    WorkflowProgressEntryExitCode:
-      type: integer
-      format: int32
-      nullable: true
-      description: The exit code of a task's command.
-      example: 1
-    WorkflowProgressEntryAction:
-      type: string
-      nullable: true
-      description: The action that a task's exit code asks for, such as COMPLETE, FAIL or RESCHEDULE.
-      example: FAIL
-      maxLength: 63
-    WorkflowProgressEntry:
-      type: object
-      description: A group of a workflow, an attempt of the group, or a task of the attempt, with its status.
-      required:
-        - path
-        - type
-        - name
-        - status
-      properties:
-        path:
-          $ref: '#/components/schemas/WorkflowProgressEntryPath'
-        type:
-          $ref: '#/components/schemas/WorkflowProgressEntryType'
-        name:
-          $ref: '#/components/schemas/WorkflowProgressEntryName'
-        parentPath:
-          $ref: '#/components/schemas/WorkflowProgressEntryParentPath'
-        dependsOn:
-          $ref: '#/components/schemas/WorkflowProgressEntryDependsOn'
-        attempt:
-          $ref: '#/components/schemas/WorkflowProgressEntryAttempt'
-        status:
-          $ref: '#/components/schemas/WorkflowProgressEntryStatus'
-        message:
-          $ref: '#/components/schemas/WorkflowProgressEntryMessage'
-        startedAt:
-          $ref: '#/components/schemas/WorkflowProgressEntryStartedAt'
-        finishedAt:
-          $ref: '#/components/schemas/WorkflowProgressEntryFinishedAt'
-        podId:
-          $ref: '#/components/schemas/WorkflowProgressEntryPodId'
-        nodeName:
-          $ref: '#/components/schemas/WorkflowProgressEntryNodeName'
-        exitCode:
-          $ref: '#/components/schemas/WorkflowProgressEntryExitCode'
-        action:
-          $ref: '#/components/schemas/WorkflowProgressEntryAction'
     WorkflowProgressResponse:
       type: object
       required:
@@ -13965,16 +13976,6 @@ components:
           type: array
           description: |
             The groups, attempts and tasks of the workflow, ordered by their paths. The groups that haven't started yet, and their tasks, come from the workflow's spec.
-          items:
-            $ref: '#/components/schemas/WorkflowProgressEntry'
-    WorkflowProgressUpdateRequest:
-      type: object
-      required:
-        - entries
-      properties:
-        entries:
-          type: array
-          description: The entries to add or update, by their paths.
           items:
             $ref: '#/components/schemas/WorkflowProgressEntry'
     WorkflowProgressSyncRequest:

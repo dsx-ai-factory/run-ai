@@ -108,6 +108,28 @@ func NewWorkflowsAPIController(s WorkflowsAPIServicer, opts ...WorkflowsAPIOptio
 // Routes returns all the api routes for the WorkflowsAPIController
 func (c *WorkflowsAPIController) Routes() Routes {
 	return Routes{
+		"UpdateWorkflowProgress": Route{
+			strings.ToUpper("Patch"),
+			"/api/v1/workloads/{workloadId}/workflow-progress",
+			////////////////////////////// RUNAI START (11.4) ///////////////////////////////
+			BuildHandlerChain(
+				func(next http.HandlerFunc) http.HandlerFunc {
+					return c.authorizationClient.AuthorizeMiddleware(
+						next,
+						"workloads",
+						"sync",
+						false,
+						"",
+					)
+				},
+				func(next http.HandlerFunc) http.HandlerFunc {
+					////////////////////////////// RUNAI END (11.4) ///////////////////////////////
+					return c.UpdateWorkflowProgress
+					////////////////////////////// RUNAI START (11.5) ///////////////////////////////
+				},
+			),
+			////////////////////////////// RUNAI END (11.5) ///////////////////////////////
+		},
 		"CreateWorkflow": Route{
 			strings.ToUpper("Post"),
 			"/api/v1/workflows",
@@ -196,28 +218,6 @@ func (c *WorkflowsAPIController) Routes() Routes {
 			),
 			////////////////////////////// RUNAI END (11.5) ///////////////////////////////
 		},
-		"UpdateWorkflowProgress": Route{
-			strings.ToUpper("Patch"),
-			"/api/v1/workflows/{workloadId}/progress",
-			////////////////////////////// RUNAI START (11.4) ///////////////////////////////
-			BuildHandlerChain(
-				func(next http.HandlerFunc) http.HandlerFunc {
-					return c.authorizationClient.AuthorizeMiddleware(
-						next,
-						"workloads",
-						"sync",
-						false,
-						"",
-					)
-				},
-				func(next http.HandlerFunc) http.HandlerFunc {
-					////////////////////////////// RUNAI END (11.4) ///////////////////////////////
-					return c.UpdateWorkflowProgress
-					////////////////////////////// RUNAI START (11.5) ///////////////////////////////
-				},
-			),
-			////////////////////////////// RUNAI END (11.5) ///////////////////////////////
-		},
 		"SyncWorkflowProgress": Route{
 			strings.ToUpper("Post"),
 			"/api/v1/workflows/progress-sync",
@@ -241,6 +241,55 @@ func (c *WorkflowsAPIController) Routes() Routes {
 			////////////////////////////// RUNAI END (11.5) ///////////////////////////////
 		},
 	}
+}
+
+// UpdateWorkflowProgress - Update entries of a workflow's progress from the cluster.
+func (c *WorkflowsAPIController) UpdateWorkflowProgress(w http.ResponseWriter, r *http.Request) {
+	workloadIdParam := chi.URLParam(r, "workloadId")
+	if workloadIdParam == "" {
+		c.errorHandler(w, r, &RequiredError{"workloadId"}, nil, nil)
+		return
+	}
+	var workflowProgressUpdateRequestParam WorkflowProgressUpdateRequest
+	//////////////////////////////////// RUNAI START (12) ///////////////////////////////////////////
+	// payloadBody is a per-request local slice, never a shared controller field,
+	// so concurrent requests on the singleton controller cannot race on it.
+	payloadBody, readError := io.ReadAll(r.Body)
+	if readError != nil {
+		// Handle the error
+		http.Error(w, "Failed to read request body", http.StatusServiceUnavailable)
+		return
+	}
+	jsonReader := bytes.NewReader(payloadBody)
+	d := json.NewDecoder(jsonReader)
+	//d := json.NewDecoder(r.Body)
+	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
+	d.DisallowUnknownFields()
+	if err := d.Decode(&workflowProgressUpdateRequestParam); err != nil {
+		c.errorHandler(w, r, &ParsingError{Err: err}, nil, payloadBody)
+		return
+	}
+	if err := AssertWorkflowProgressUpdateRequestRequired(workflowProgressUpdateRequestParam); err != nil {
+		c.errorHandler(w, r, err, nil, nil)
+		return
+	}
+	if err := AssertWorkflowProgressUpdateRequestConstraints(workflowProgressUpdateRequestParam); err != nil {
+		c.errorHandler(w, r, err, nil, nil)
+		return
+	}
+	result, err := c.service.UpdateWorkflowProgress(r.Context(), workloadIdParam, workflowProgressUpdateRequestParam)
+	// If an error occurred, encode the error with the status code
+	if err != nil {
+		c.errorHandler(w, r, err, &result, nil)
+		return
+	}
+	////////////////////////////// RUNAI START (9.3) ///////////////////////////////
+
+	////////////////////////////// RUNAI END ///////////////////////////////
+
+	// If no error, encode the body and the result code
+	EncodeJSONResponse(result.Body, &result.Code, w)
+
 }
 
 // CreateWorkflow - Create a workflow.
@@ -530,55 +579,6 @@ func (c *WorkflowsAPIController) GetWorkflowProgress(w http.ResponseWriter, r *h
 
 		return
 	}
-
-	////////////////////////////// RUNAI END ///////////////////////////////
-
-	// If no error, encode the body and the result code
-	EncodeJSONResponse(result.Body, &result.Code, w)
-
-}
-
-// UpdateWorkflowProgress - Update entries of a workflow's progress from the cluster.
-func (c *WorkflowsAPIController) UpdateWorkflowProgress(w http.ResponseWriter, r *http.Request) {
-	workloadIdParam := chi.URLParam(r, "workloadId")
-	if workloadIdParam == "" {
-		c.errorHandler(w, r, &RequiredError{"workloadId"}, nil, nil)
-		return
-	}
-	var workflowProgressUpdateRequestParam WorkflowProgressUpdateRequest
-	//////////////////////////////////// RUNAI START (12) ///////////////////////////////////////////
-	// payloadBody is a per-request local slice, never a shared controller field,
-	// so concurrent requests on the singleton controller cannot race on it.
-	payloadBody, readError := io.ReadAll(r.Body)
-	if readError != nil {
-		// Handle the error
-		http.Error(w, "Failed to read request body", http.StatusServiceUnavailable)
-		return
-	}
-	jsonReader := bytes.NewReader(payloadBody)
-	d := json.NewDecoder(jsonReader)
-	//d := json.NewDecoder(r.Body)
-	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
-	d.DisallowUnknownFields()
-	if err := d.Decode(&workflowProgressUpdateRequestParam); err != nil {
-		c.errorHandler(w, r, &ParsingError{Err: err}, nil, payloadBody)
-		return
-	}
-	if err := AssertWorkflowProgressUpdateRequestRequired(workflowProgressUpdateRequestParam); err != nil {
-		c.errorHandler(w, r, err, nil, nil)
-		return
-	}
-	if err := AssertWorkflowProgressUpdateRequestConstraints(workflowProgressUpdateRequestParam); err != nil {
-		c.errorHandler(w, r, err, nil, nil)
-		return
-	}
-	result, err := c.service.UpdateWorkflowProgress(r.Context(), workloadIdParam, workflowProgressUpdateRequestParam)
-	// If an error occurred, encode the error with the status code
-	if err != nil {
-		c.errorHandler(w, r, err, &result, nil)
-		return
-	}
-	////////////////////////////// RUNAI START (9.3) ///////////////////////////////
 
 	////////////////////////////// RUNAI END ///////////////////////////////
 

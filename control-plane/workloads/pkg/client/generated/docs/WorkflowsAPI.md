@@ -9,7 +9,7 @@ Method | HTTP request | Description
 [**GetWorkflow**](WorkflowsAPI.md#GetWorkflow) | **Get** /api/v1/workflows/{workloadId} | Get workflow data.
 [**GetWorkflowProgress**](WorkflowsAPI.md#GetWorkflowProgress) | **Get** /api/v1/workflows/{workloadId}/progress | Get the progress of a workflow.
 [**SyncWorkflowProgress**](WorkflowsAPI.md#SyncWorkflowProgress) | **Post** /api/v1/workflows/progress-sync | Sync the progress of workflows from the cluster.
-[**UpdateWorkflowProgress**](WorkflowsAPI.md#UpdateWorkflowProgress) | **Patch** /api/v1/workflows/{workloadId}/progress | Update entries of a workflow&#39;s progress from the cluster.
+[**UpdateWorkflowProgress**](WorkflowsAPI.md#UpdateWorkflowProgress) | **Patch** /api/v1/workloads/{workloadId}/workflow-progress | Update entries of a workflow&#39;s progress from the cluster.
 
 
 

@@ -35401,7 +35401,7 @@ export const WorkflowsApiAxiosParamCreator = function (configuration?: Configura
             assertParamExists('updateWorkflowProgress', 'workloadId', workloadId)
             // verify required parameter 'workflowProgressUpdateRequest' is not null or undefined
             assertParamExists('updateWorkflowProgress', 'workflowProgressUpdateRequest', workflowProgressUpdateRequest)
-            const localVarPath = `/api/v1/workflows/{workloadId}/progress`
+            const localVarPath = `/api/v1/workloads/{workloadId}/workflow-progress`
                 .replace(`{${"workloadId"}}`, encodeURIComponent(String(workloadId)));
             // use dummy base URL string because the URL constructor only accepts absolute URLs.
             const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
