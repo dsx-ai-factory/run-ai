@@ -17,6 +17,7 @@ import (
 	ctrl "sigs.k8s.io/controller-runtime"
 
 	snapshotv1alpha1 "github.com/ai-dynamo/snapshot/api/v1alpha1"
+	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/anyworkload-controller/internal/argoworkflows"
 	anyworkloadconfig "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/anyworkload-controller/internal/config"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/anyworkload-controller/internal/mnnvlconv"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/anyworkload-controller/internal/ownership"
@@ -61,6 +62,7 @@ func run() error {
 			mnnvl.WithWorkloadLabelStampDisabled(),
 		)),
 		app.WithManagerSetup(
+			argoworkflows.NewSetup(),
 			networkingIntegration.NewSetup(),
 			ownership.NewSetup(),
 		),

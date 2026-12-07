@@ -81,6 +81,9 @@ rules:
   - apiGroups: [scheduling.run.ai]
     resources: [podgroups]
     verbs: [get, create, patch, delete]
+  - apiGroups: [argoproj.io]
+    resources: [workflows]
+    verbs: [get]
 
 ---
 # Run:AI AnyworkloadController
@@ -385,3 +388,22 @@ subjects:
   - kind: ServiceAccount
     name: anyworkload-controller
     namespace: runai
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: runai-argo-workflow
+rules:
+  # Admission uses this RBAC capability to distinguish this grant from independently granted permissions.
+  - apiGroups: [run.ai]
+    resources: [argoworkflowsetups]
+    verbs: [use]
+  - apiGroups: [argoproj.io]
+    resources: [workflowtaskresults]
+    verbs: [create, patch]
+  - apiGroups: [scheduling.run.ai]
+    resources: [podgroups]
+    verbs: [create]
+  - apiGroups: [""]
+    resources: [services]
+    verbs: [create]
