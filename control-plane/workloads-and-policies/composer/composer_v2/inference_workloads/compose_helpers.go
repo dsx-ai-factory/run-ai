@@ -158,11 +158,15 @@ func (itc *InferenceToKnativeComposer) processSecurityFields(
 func (itc *InferenceToKnativeComposer) processStorageFields(
 	_ context.Context,
 	src *workloadsApi.InferenceSpecSpecAllOfStorage,
+	largeShmRequest *bool,
 	target *KnativeServiceTarget,
 ) func() *workloadsApi.Error {
 	return func() *workloadsApi.Error {
-		if src == nil {
+		if src == nil && !convutils.BoolIsTrue(largeShmRequest) {
 			return nil
+		}
+		if src == nil {
+			src = &workloadsApi.InferenceSpecSpecAllOfStorage{}
 		}
 
 		podSpec := &target.Service.Spec.Template.Spec.PodSpec
@@ -177,6 +181,7 @@ func (itc *InferenceToKnativeComposer) processStorageFields(
 			itc.fc.ComposeNfs(itemizedPrefix(itemized.NfsPrefix), src.Nfs, &volumesAndMounts, composer.MapNfsToK8sVol, nil),
 			itc.fc.ComposeConfigMap(itemizedPrefix(itemized.ConfigMapPrefix), src.ConfigMapVolume, &volumesAndMounts, composer.MapConfigMapToK8sVol, nil),
 			itc.fc.ComposeEmptyDir(itemizedPrefix(itemized.EmptyDirPrefix), src.EmptyDirVolume, &volumesAndMounts, composer.MapEmptyDirToK8sVol, nil),
+			itc.fc.ComposeLargeShm(largeShmRequest, &volumesAndMounts, composer.MapEmptyDirToK8sVol, nil),
 			itc.fc.ComposeSecretVolume(itemizedPrefix(itemized.SecretStoragePrefix), src.SecretVolume, &volumesAndMounts, composer.MapSecretToK8sVol, nil),
 		)
 		runner.Batch(
