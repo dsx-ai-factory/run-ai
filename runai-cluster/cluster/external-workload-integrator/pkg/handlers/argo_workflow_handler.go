@@ -31,9 +31,9 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
-// maxWorkflowProgressSize is the size of the largest progress that the integrator writes. cluster-sync will send the
-// whole progress of a workflow in a single request, which has to stay under the control plane's limit of 1 MiB on the
-// size of a request.
+// maxWorkflowProgressSize is the size of the largest progress that the integrator writes. The progress is in the
+// ExternalWorkload's status, and Kubernetes limits the size of an object to 1.5 MiB by default. Argo handles a Workflow
+// that grows over 1 MB by compressing its nodes, but for now the control plane supports a progress of up to 1 MB.
 const maxWorkflowProgressSize = 1_000_000
 
 const msgWorkflowProgressTooLarge = "The workflow has too many tasks and attempts to track, since its progress is over 1 MB"

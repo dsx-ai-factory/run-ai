@@ -100,7 +100,7 @@ func (h *WorkloadHandler) handleAddUpdate(externalWorkload *v1alpha1.ExternalWor
 		return err
 	}
 
-	// The workflow's progress isn't part of the workload's checksum, so it is sent also when the workload is up to date.
+	// The workflow's progress isn't part of the workload, so it is sent even when the workload is up to date.
 	if isExternalWorkloadUpToDateAndSetSyncStatus(&externalWorkload.Status.SyncStatus, externalWorkload.Generation,
 		&externalWorkload.Status.ObservedStatus.LastStatusChangeTime, workloadSyncFields) {
 		zap.S().Infof("ExternalWorkload <%s/%s> is up to date - not upserting",

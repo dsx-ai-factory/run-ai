@@ -35,11 +35,11 @@ const (
 	progressOmitted   = "Omitted"
 )
 
-// The actions of the tasks, which are derived from Argo's phases until the wrapper reports the action that a task's
-// exit code asks for.
+// An exit action is the action that is determined for a task when it exits, by its exit code. The wrapper will report
+// it, and until then it is derived from Argo's phases.
 const (
-	actionComplete = "COMPLETE"
-	actionFail     = "FAIL"
+	exitActionComplete = "COMPLETE"
+	exitActionFail     = "FAIL"
 )
 
 // ComputeWorkflowProgress derives the progress of a Run:ai workflow from its Workflow and its pods: an entry for each
@@ -218,7 +218,7 @@ func (b *progressBuilder) addTask(attemptPath, taskNodeId, template string) {
 		PodUID:     b.podUIDs[taskNodeId],
 		NodeName:   taskNode.HostNodeName,
 		ExitCode:   exitCode(taskNode),
-		Action:     taskAction(taskNode.Phase),
+		Action:     taskExitAction(taskNode.Phase),
 	})
 }
 
@@ -247,12 +247,12 @@ func progressStatus(phase workflow.NodePhase) string {
 	}
 }
 
-func taskAction(phase workflow.NodePhase) string {
+func taskExitAction(phase workflow.NodePhase) string {
 	switch phase {
 	case workflow.NodeSucceeded:
-		return actionComplete
+		return exitActionComplete
 	case workflow.NodeFailed, workflow.NodeError:
-		return actionFail
+		return exitActionFail
 	default:
 		return ""
 	}
