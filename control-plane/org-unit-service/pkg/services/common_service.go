@@ -253,10 +253,10 @@ func ValidateResourcesPatchRequest(ctx context.Context, resources []api.Resource
 }
 
 func ValidateNodePoolResourcesPatchRequest(ctx context.Context, resources api.ResourcesNullable,
-	nodePoolsMetadata map[string]apiClusters.NodepoolMinimal,
+	nodePoolsMetadata map[string]apiClusters.NodepoolMinimal, explicitGpuDeserved bool,
 ) error {
 	logging.WithCtx(runaictx.LoggerHook(ctx)).Infof("Validating node pool resources patch request")
-	_, err := validateNodePoolResources(resources, nodePoolsMetadata)
+	_, err := validateNodePoolResources(resources, nodePoolsMetadata, explicitGpuDeserved)
 	return err
 }
 
@@ -295,7 +295,7 @@ func ValidateNodePools(ctx context.Context, resources []api.ResourcesNullable) e
 	return nil
 }
 
-func validateNodePoolResources(nodePoolResources api.ResourcesNullable, nodePoolsMetadata map[string]apiClusters.NodepoolMinimal) ([][]*float64, error) {
+func validateNodePoolResources(nodePoolResources api.ResourcesNullable, nodePoolsMetadata map[string]apiClusters.NodepoolMinimal, explicitGpuDeserved bool) ([][]*float64, error) {
 	deservedLimitPairs := [][]*float64{}
 
 	npSchedulingCapabilities, nodepoolId, err := getSchedulingCapabilitiesPerNodePool(nodePoolsMetadata, nodePoolResources.NodePool)
@@ -313,7 +313,7 @@ func validateNodePoolResources(nodePoolResources api.ResourcesNullable, nodePool
 	}
 
 	gpuDeserved := ptr.Deref(nodePoolResources.Gpu.Deserved, 0)
-	if !quotaFlag && gpuDeserved > 0 {
+	if !quotaFlag && explicitGpuDeserved && gpuDeserved != 0 {
 		return nil, fmt.Errorf("quota is not enabled on nodepool id <%s>. GPU deserved should be 0 or omitted", nodepoolId)
 	}
 	if !quotaFlag && hasCpuOrMemoryLimit(nodePoolResources) {
@@ -375,7 +375,7 @@ func isLimited(limit *float64) bool {
 func ValidateResources(ctx context.Context, resources []api.ResourcesNullable, nodePoolsMetadata map[string]apiClusters.NodepoolMinimal) error {
 	deservedLimitPairs := [][]*float64{}
 	for i, nodePoolResources := range resources {
-		npDeservedLimitPairs, err := validateNodePoolResources(nodePoolResources, nodePoolsMetadata)
+		npDeservedLimitPairs, err := validateNodePoolResources(nodePoolResources, nodePoolsMetadata, true)
 		if err != nil {
 			return fmt.Errorf("%s in index %d", err.Error(), i)
 		}
