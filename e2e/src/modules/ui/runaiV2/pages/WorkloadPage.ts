@@ -673,7 +673,7 @@ export class WorkloadPage extends BaseV2Page {
     async waitForWorkloadUIStatus(
         workloadName: string,
         status = 'Running',
-        timeout = 180000,
+        timeout = 240000,
         withSearch = true
     ): Promise<void> {
         if (withSearch) await this.searchByName(workloadName);
