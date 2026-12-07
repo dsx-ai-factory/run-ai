@@ -236,6 +236,8 @@ control-plane/infra/openapi/scripts/openapi-scanner @dsx-ai-factory/appsec-guild
 # Platform - runai-chart ClusterRoles
 /runai-cluster/cluster/runai-chart/templates/clusterroles/accessrule-controller.yaml @dsx-ai-factory/runai-platform
 /runai-cluster/cluster/runai-chart/templates/clusterroles/agent.yaml @dsx-ai-factory/runai-platform
+/runai-cluster/cluster/runai-chart/templates/clusterroles/anyworkload-controller.yaml @dsx-ai-factory/runai-platform
+/runai-cluster/cluster/runai-chart/templates/clusterroles/base.yaml @dsx-ai-factory/runai-platform
 /runai-cluster/cluster/runai-chart/templates/clusterroles/cluster-sync.yaml @dsx-ai-factory/runai-platform
 /runai-cluster/cluster/runai-chart/templates/clusterroles/external-workload-integrator.yaml @dsx-ai-factory/runai-platform
 /runai-cluster/cluster/runai-chart/templates/clusterroles/nodepool-controller.yaml @dsx-ai-factory/runai-platform
