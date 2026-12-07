@@ -79,8 +79,11 @@ When `<X.Y>` reaches EOL, point its `docs.yml` entries at
 `archived-versions.yml` and add redirects for `/<product>/v<X.Y>/:slug*`, as
 the `v2.2x` entries do. The script stops materializing it automatically.
 
-## Known Limitation
+## API Reference per Version
 
-The API reference tab (`api-name: main-api` / `multi-tenant-api`) resolves to
-`fern/apis/` on `main` for every version, so superseded versions show the
-newest API spec.
+Each version's API reference is built from its own release branch. For every
+`fern/apis/<name>/` on `release-<X.Y>`, the script writes
+`fern/apis/<name>-v<X-Y>/` (gitignored), pointing at the OpenAPI specs copied
+from that branch into `fern/versions/v<X.Y>/control-plane/`, and repoints
+`api-name: <name>` in that version's product files to `<name>-v<X-Y>`. A
+release branch without `fern/apis/` falls back to the specs on `main`.

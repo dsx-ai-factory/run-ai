@@ -22,6 +22,12 @@
 # build reads the current branch tip, so a docs fix merged to release-<X.Y>
 # reaches the site on the next publish with no sync PR in between.
 #
+# Each version also gets its own API reference. Fern only discovers APIs in
+# fern/apis/<name>/, so for every fern/apis/<name>/ on release-<X.Y> this
+# writes fern/apis/<name>-v<X-Y>/ (gitignored), pointing at the OpenAPI specs
+# copied from that branch, and repoints `api-name: <name>` in the copied
+# product files to `<name>-v<X-Y>`. This is the one rewrite the script makes.
+#
 # Usage:
 #   tools/materialize-fern-versions.sh [--fetch] [--remote NAME] [FERN_DIR]
 #
@@ -56,11 +62,27 @@ fi
 
 # Paths in the release branch that the product files reference. Anything else
 # a release product file points at is reported by tools/check-fern-nav.py.
-sources=(/docs/ /fern/products/ /local-dev.md /CONTRIBUTING.md)
+sources=(/docs/ /fern/products/ /fern/apis/ /control-plane/infra/openapi/build/_build/
+  /local-dev.md /CONTRIBUTING.md)
+
+# Marks API definitions this script generated, so a later run can remove the
+# ones whose version is no longer registered without touching real APIs.
+api_marker=.materialized-from-release-branch
+
+remove_generated_apis() {
+  local dir
+  for dir in "$fern_dir"/apis/*/; do
+    if [ -f "$dir$api_marker" ]; then
+      rm -rf "$dir"
+    fi
+  done
+}
 
 versions=$(grep -v '^[[:space:]]*#' "$docs_yml" \
   | grep -oE 'path:[[:space:]]*versions/v[0-9]+\.[0-9]+/' \
   | grep -oE '[0-9]+\.[0-9]+' | sort -uV || true)
+
+remove_generated_apis
 
 if [ -z "$versions" ]; then
   echo "no versioned entries in $docs_yml; nothing to materialize"
@@ -126,6 +148,38 @@ for version in $versions; do
     fi
   done
   echo "$sha" > "$dest/.source-sha"
+
+  # Per-version API definitions. A branch without fern/apis/ keeps the old
+  # behavior: its product files resolve to main's APIs.
+  if [ -d "$worktree/fern/apis" ]; then
+    specs="control-plane/infra/openapi/build/_build"
+    if [ -d "$worktree/$specs" ]; then
+      mkdir -p "$dest/$specs"
+      cp -R "$worktree/$specs/." "$dest/$specs/"
+    fi
+    suffix="v${version//./-}"
+    for api_dir in "$worktree"/fern/apis/*/; do
+      [ -d "$api_dir" ] || continue
+      api=$(basename "$api_dir")
+      api_dest="$fern_dir/apis/$api-$suffix"
+      rm -rf "$api_dest"
+      mkdir -p "$api_dest"
+      cp -R "$api_dir." "$api_dest/"
+      touch "$api_dest/$api_marker"
+      # fern/apis/<name>/ is three levels below the repo root; the copy is
+      # two levels below fern/, and the branch's files sit in $dest.
+      for config in "$api_dest"/*.yml "$api_dest"/*.yaml; do
+        [ -f "$config" ] || continue
+        sed -i.bak "s#\.\./\.\./\.\./#../../versions/v$version/#g" "$config"
+        rm -f "$config.bak"
+      done
+      for product in "$dest"/fern/products/*.yml; do
+        sed -i.bak -E "s#^([[:space:]]*api-name:[[:space:]]*)$api[[:space:]]*\$#\1$api-$suffix#" "$product"
+        rm -f "$product.bak"
+      done
+      echo "v$version: API $api -> $api_dest"
+    done
+  fi
 
   cleanup
   worktree=""
