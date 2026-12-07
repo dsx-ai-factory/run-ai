@@ -105,7 +105,7 @@ func StartExternalWorkloadIntegrator(ctx context.Context, stopCh <-chan struct{}
 	structureUpdater := structure.NewStructureUpdater(cachedClient)
 
 	externalWorkloadHandler := NewExternalWorkloadHandler(cachedClient, draParser, allowNonSupportedTypes,
-		supportedGVKsHandlers, onlyOwnedSupportedGVKs, additionalGVKs, networkUpdater, structureUpdater)
+		supportedGVKsHandlers, onlyOwnedSupportedGVKs, additionalGVKs, networkUpdater, structureUpdater, progressUpdater)
 
 	addEventHandlers(ctx, cachedClient.GetObjectInformers(), externalWorkloadHandler)
 

@@ -50,8 +50,17 @@ type WorkflowProgressHandler struct {
 //     memory, after a 412 since the control plane doesn't have the workflow, and after the periodic sync failed for the
 //     workflow.
 //   - The mutex keeps the requests of a workflow from overlapping, so that byPath is of the entries that were sent last.
+//     The periodic sync holds it from reading the workflow's progress until its request ends, so that a change during
+//     the sync is sent after the sync's request, rather than be overwritten by it in the control plane.
 type sentEntryHashes struct {
 	sync.Mutex
+	byPath map[string]uint64
+}
+
+// syncedWorkflow is a workflow in a request of the periodic sync: its hashes, which stay locked until the request
+// ends, and the hashes of the entries that the request sends.
+type syncedWorkflow struct {
+	sent   *sentEntryHashes
 	byPath map[string]uint64
 }
 
@@ -116,7 +125,8 @@ func (h *WorkflowProgressHandler) HandleDelete(workloadId string) {
 	delete(h.sentHashes, workloadId)
 }
 
-// Sync sends the whole progress of each workflow, in requests of up to maxProgressSyncRequestSize.
+// Sync sends the whole progress of each workflow, in requests of up to maxProgressSyncRequestSize. The hashes of each
+// workflow stay locked from reading its progress until its request ends (see sentEntryHashes).
 func (h *WorkflowProgressHandler) Sync() {
 	externalWorkloads := &v1alpha1.ExternalWorkloadList{}
 	if err := h.cachedClient.List(context.Background(), externalWorkloads); err != nil {
@@ -126,16 +136,23 @@ func (h *WorkflowProgressHandler) Sync() {
 	}
 
 	var chunk []openapi.WorkflowProgressSyncRequest
-	chunkHashes := map[string]map[string]uint64{}
+	chunkWorkflows := map[string]syncedWorkflow{}
 	chunkSize := 0
 	for i := range externalWorkloads.Items {
 		externalWorkload := &externalWorkloads.Items[i]
-		progress := externalWorkload.Status.WorkflowProgress
-		if progress == nil {
+		if externalWorkload.Status.WorkflowProgress == nil {
 			continue
 		}
 		workloadId := topowner.GetRunaiWorkloadId(externalWorkload.Spec.OriginalWorkloadUID,
 			externalWorkload.Annotations)
+		// Locking the hashes of a workflow that is already in the request would never return
+		if _, found := chunkWorkflows[workloadId]; found {
+			continue
+		}
+		sent, progress := h.lockProgress(workloadId, client.ObjectKeyFromObject(externalWorkload))
+		if sent == nil {
+			continue
+		}
 		workflow := openapi.WorkflowProgressSyncRequest{
 			WorkloadId: workloadId,
 			Entries:    toWorkflowProgressEntries(progress.Entries),
@@ -144,26 +161,59 @@ func (h *WorkflowProgressHandler) Sync() {
 		if err != nil {
 			zap.S().Errorf("Failed to json.Marshal the progress of ExternalWorkload <%s/%s>, error: %s",
 				externalWorkload.Namespace, externalWorkload.Name, err.Error())
+			sent.Unlock()
 			continue
 		}
 
 		if len(chunk) > 0 && chunkSize+len(marshaled) > maxProgressSyncRequestSize {
-			h.sendSync(chunk, chunkHashes)
-			chunk, chunkHashes, chunkSize = nil, map[string]map[string]uint64{}, 0
+			h.sendSync(chunk, chunkWorkflows)
+			chunk, chunkWorkflows, chunkSize = nil, map[string]syncedWorkflow{}, 0
 		}
 		chunk = append(chunk, workflow)
-		chunkHashes[workloadId] = entriesHashes(progress.Entries)
+		chunkWorkflows[workloadId] = syncedWorkflow{
+			sent:   sent,
+			byPath: entriesHashes(progress.Entries),
+		}
 		chunkSize += len(marshaled)
 	}
 	if len(chunk) > 0 {
-		h.sendSync(chunk, chunkHashes)
+		h.sendSync(chunk, chunkWorkflows)
 	}
 }
 
+// lockProgress locks the hashes of a workflow and reads its progress again, since a change that was sent after the
+// list has a newer progress than the list's. It returns nil, with the hashes unlocked, when the workflow has no
+// progress anymore.
+func (h *WorkflowProgressHandler) lockProgress(workloadId string,
+	key client.ObjectKey) (*sentEntryHashes, *v1alpha1.WorkflowProgress) {
+	sent := h.sentHashesOf(workloadId)
+	sent.Lock()
+	externalWorkload := &v1alpha1.ExternalWorkload{}
+	if err := h.cachedClient.Get(context.Background(), key, externalWorkload); err != nil {
+		if client.IgnoreNotFound(err) != nil {
+			zap.S().Errorf("Failed getting ExternalWorkload <%s> while syncing the progress of workflows, error: %s",
+				key, err.Error())
+		}
+		sent.Unlock()
+		return nil, nil
+	}
+	if externalWorkload.Status.WorkflowProgress == nil {
+		sent.Unlock()
+		return nil, nil
+	}
+	return sent, externalWorkload.Status.WorkflowProgress
+}
+
 // sendSync sends the progress of the workflows, and keeps the hashes of those that the control plane synced. The
-// hashes of those that it didn't sync are reset, so that their next change sends all their entries.
+// hashes of those that it didn't sync, and of all of them when the request fails, are reset, so that their next change
+// sends all their entries. The workflows' hashes are unlocked once the request ends.
 func (h *WorkflowProgressHandler) sendSync(workflows []openapi.WorkflowProgressSyncRequest,
-	hashesByWorkload map[string]map[string]uint64) {
+	syncedWorkflows map[string]syncedWorkflow) {
+	defer func() {
+		for _, synced := range syncedWorkflows {
+			synced.sent.Unlock()
+		}
+	}()
 	msg := fmt.Sprintf("Synced the progress of %d workflows", len(workflows))
 	request := h.backendClient.WorkloadsClient.WorkflowsAPI.SyncWorkflowProgress(h.backendClient.Context())
 	request = request.WorkflowProgressSyncRequest(workflows)
@@ -174,6 +224,10 @@ func (h *WorkflowProgressHandler) sendSync(workflows []openapi.WorkflowProgressS
 	logDetailedApiErrorMessageIfNeeded(res, err, "sync workflow progress")
 	if _, err = h.backendClient.HandleHttpResponseGetStatus(res, err, msg); err != nil {
 		zap.S().Errorf("Failed syncing the progress of %d workflows, error: %s", len(workflows), err.Error())
+		// the control plane might have synced the workflows, and deleted their entries that are gone, before it failed
+		for _, synced := range syncedWorkflows {
+			synced.sent.byPath = nil
+		}
 		return
 	}
 
@@ -191,15 +245,12 @@ func (h *WorkflowProgressHandler) sendSync(workflows []openapi.WorkflowProgressS
 		zap.S().Warnf("Failed syncing the progress of workflows %v", response.FailedWorkloads)
 	}
 
-	for workloadId, byPath := range hashesByWorkload {
-		sent := h.sentHashesOf(workloadId)
-		sent.Lock()
+	for workloadId, synced := range syncedWorkflows {
 		if failed.Has(workloadId) {
-			sent.byPath = nil
+			synced.sent.byPath = nil
 		} else {
-			sent.byPath = byPath
+			synced.sent.byPath = synced.byPath
 		}
-		sent.Unlock()
 	}
 }
 

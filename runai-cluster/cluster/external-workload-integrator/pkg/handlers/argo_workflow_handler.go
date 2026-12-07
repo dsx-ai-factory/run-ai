@@ -101,7 +101,9 @@ func (h *ArgoWorkflowTopOwnerHandler) Parse(ctx context.Context, object client.O
 	}
 	setActivePodsAsRequested(pods, externalWorkload)
 	// before the status, since a workflow whose progress is too large fails
-	h.setWorkflowProgress(ctx, argoWorkflow, pods, externalWorkload)
+	if err := h.setWorkflowProgress(ctx, argoWorkflow, pods, externalWorkload); err != nil {
+		return err
+	}
 	h.setRunaiWorkflowStatus(ctx, argoWorkflow, pods, externalWorkload)
 
 	observedConditions := []v1alpha1.ObservedCondition{}
@@ -167,17 +169,18 @@ func (h *ArgoWorkflowTopOwnerHandler) setRunaiWorkflowStatus(ctx context.Context
 }
 
 // setWorkflowProgress has the progress of a Run:ai workflow written to its ExternalWorkload once it changes. A Workflow
-// submitted as YAML has no groups and tasks of Run:ai, so it has no progress.
+// submitted as YAML has no groups and tasks of Run:ai, so it has no progress. It returns an error only when it fails to
+// terminate a workflow whose progress is too large, so that the parse fails and the termination is retried.
 func (h *ArgoWorkflowTopOwnerHandler) setWorkflowProgress(ctx context.Context, argoWorkflow *workflow.Workflow,
-	pods []corev1.Pod, externalWorkload *v1alpha1.ExternalWorkload) {
+	pods []corev1.Pod, externalWorkload *v1alpha1.ExternalWorkload) error {
 	if h.progressUpdater == nil || argoWorkflow.Labels[monorepocommonconstants.ConvertedFromNativeLabel] != "true" {
-		return
+		return nil
 	}
 	entries, err := runaistatus.ComputeWorkflowProgress(argoWorkflow, pods)
 	if err != nil {
 		log.Warn().Msgf("workflow progress: failed computing the progress of workflow <%s/%s>: %s",
 			argoWorkflow.Namespace, argoWorkflow.Name, err.Error())
-		return
+		return nil
 	}
 
 	key := client.ObjectKeyFromObject(externalWorkload)
@@ -187,30 +190,32 @@ func (h *ArgoWorkflowTopOwnerHandler) setWorkflowProgress(ctx context.Context, a
 	}
 	if equality.Semantic.DeepEqual(entries, written) {
 		h.progressUpdater.Cancel(key)
-		return
+		return nil
 	}
 
 	marshaled, err := json.Marshal(entries)
 	if err != nil {
 		log.Warn().Msgf("workflow progress: failed marshaling the progress of workflow <%s/%s>: %s",
 			argoWorkflow.Namespace, argoWorkflow.Name, err.Error())
-		return
+		return nil
 	}
 	// Phase 1: a workflow whose progress is over the limit fails, as Argo fails a Workflow whose compressed nodes
 	// don't fit in its status, and the progress keeps its last entries. This should be addressed later, for example
 	// by keeping only the latest attempts of each group, so that such a workflow can run to its end.
 	if len(marshaled) > maxWorkflowProgressSize {
-		h.failWorkflow(ctx, argoWorkflow, msgWorkflowProgressTooLarge)
-		return
+		return h.failWorkflow(ctx, argoWorkflow, msgWorkflowProgressTooLarge)
 	}
-	h.progressUpdater.Update(key, entries)
+	h.progressUpdater.Update(externalWorkload, argoWorkflow.UID, entries)
+	return nil
 }
 
 // failWorkflow terminates a Workflow, as a cancel does, and sets the reason that keeps the workflow Failed rather than
-// Stopped. A failure to patch is retried on the next change of the Workflow or of its pods.
-func (h *ArgoWorkflowTopOwnerHandler) failWorkflow(ctx context.Context, argoWorkflow *workflow.Workflow, reason string) {
+// Stopped. A failure to patch is returned, so that the task is retried with backoff, and the ExternalWorkload isn't
+// written until the Workflow is terminated.
+func (h *ArgoWorkflowTopOwnerHandler) failWorkflow(ctx context.Context, argoWorkflow *workflow.Workflow,
+	reason string) error {
 	if argoWorkflow.Annotations[constants.WorkflowFailureAnnotationKey] != "" {
-		return
+		return nil
 	}
 	patchBytes, err := json.Marshal(map[string]any{
 		"metadata": map[string]any{
@@ -221,18 +226,15 @@ func (h *ArgoWorkflowTopOwnerHandler) failWorkflow(ctx context.Context, argoWork
 		},
 	})
 	if err != nil {
-		log.Warn().Msgf("workflow progress: failed marshaling the termination of workflow <%s/%s>: %s",
-			argoWorkflow.Namespace, argoWorkflow.Name, err.Error())
-		return
+		return fmt.Errorf("failed marshaling the termination of workflow <%s/%s>: %w", argoWorkflow.Namespace,
+			argoWorkflow.Name, err)
 	}
 	object := &unstructured.Unstructured{}
 	object.SetGroupVersionKind(workflow.GroupVersion.WithKind("Workflow"))
 	object.SetName(argoWorkflow.Name)
 	object.SetNamespace(argoWorkflow.Namespace)
 	if err := h.cachedClient.Patch(ctx, object, client.RawPatch(types.MergePatchType, patchBytes)); err != nil {
-		log.Warn().Msgf("workflow progress: failed terminating workflow <%s/%s>: %s",
-			argoWorkflow.Namespace, argoWorkflow.Name, err.Error())
-		return
+		return fmt.Errorf("failed terminating workflow <%s/%s>: %w", argoWorkflow.Namespace, argoWorkflow.Name, err)
 	}
 	log.Info().Msgf("workflow progress: terminated workflow <%s/%s>: %s",
 		argoWorkflow.Namespace, argoWorkflow.Name, reason)
@@ -243,6 +245,7 @@ func (h *ArgoWorkflowTopOwnerHandler) failWorkflow(ctx context.Context, argoWork
 	}
 	argoWorkflow.Annotations[constants.WorkflowFailureAnnotationKey] = reason
 	argoWorkflow.Spec.Shutdown = workflow.ShutdownTerminate
+	return nil
 }
 
 func translateWorkflowStatus(argoWorkflowPhase workflow.WorkflowPhase) v1alpha1.ExternalWorkloadPhase {

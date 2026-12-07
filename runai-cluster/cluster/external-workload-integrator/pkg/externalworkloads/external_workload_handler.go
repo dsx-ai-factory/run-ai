@@ -24,6 +24,7 @@ import (
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/external-workload-integrator/pkg/networkstatus"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/external-workload-integrator/pkg/structure"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/external-workload-integrator/pkg/supportedhandlers"
+	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/external-workload-integrator/pkg/workflowprogress"
 	workloadTypeConfig "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/workload-common/workload-type-config"
 	"golang.org/x/time/rate"
 	"k8s.io/client-go/util/workqueue"
@@ -67,6 +68,7 @@ type ExternalWorkloadHandler struct {
 
 	networkStatusUpdater *networkstatus.NetworkStatusUpdater
 	structureUpdater     *structure.StructureUpdater
+	progressUpdater      *workflowprogress.ProgressUpdater
 }
 
 const (
@@ -107,7 +109,8 @@ func NewExternalWorkloadHandler(cachedClient client.Client, draParser *dra.DRAPa
 	onlyOwnedSupportedGVKs map[schema.GroupVersionKind]bool,
 	additionalGVKs []schema.GroupVersionKind,
 	networkStatusUpdater *networkstatus.NetworkStatusUpdater,
-	structureUpdater *structure.StructureUpdater) *ExternalWorkloadHandler {
+	structureUpdater *structure.StructureUpdater,
+	progressUpdater *workflowprogress.ProgressUpdater) *ExternalWorkloadHandler {
 	return &ExternalWorkloadHandler{
 		cachedClient:           cachedClient,
 		allowNonSupportedTypes: allowNonSupportedTypes,
@@ -121,6 +124,7 @@ func NewExternalWorkloadHandler(cachedClient client.Client, draParser *dra.DRAPa
 		metricsExporter:      metrics.GetMetricsExporter(),
 		networkStatusUpdater: networkStatusUpdater,
 		structureUpdater:     structureUpdater,
+		progressUpdater:      progressUpdater,
 	}
 }
 
@@ -482,6 +486,9 @@ func (h *ExternalWorkloadHandler) createExternalWorkloadForObject(ctx context.Co
 	h.networkStatusUpdater.TasksQueue().Add(*task)
 
 	h.structureUpdater.EnqueueStructureRecalculation(externalWorkload, gvk)
+	if h.progressUpdater != nil {
+		h.progressUpdater.Created(key)
+	}
 	return nil
 }
 

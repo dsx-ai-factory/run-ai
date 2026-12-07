@@ -18,6 +18,7 @@ import (
 	monorepocommonconstants "github.com/dsx-ai-factory/run-ai/runai-cluster/common/constants"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
@@ -102,7 +103,7 @@ var _ = Describe("ArgoWorkflowTopOwnerHandler.setWorkflowProgress", func() {
 	// a workflow of a single group, a, whose task, a, runs
 	workflowWithMessage := func(labels map[string]string, message string) *workflow.Workflow {
 		return &workflow.Workflow{
-			ObjectMeta: metav1.ObjectMeta{Name: "wf", Namespace: "team-a", Labels: labels},
+			ObjectMeta: metav1.ObjectMeta{Name: "wf", Namespace: "team-a", UID: "wf-uid", Labels: labels},
 			Spec: workflow.WorkflowSpec{
 				Entrypoint: "main",
 				Templates: []workflow.Template{
@@ -129,11 +130,23 @@ var _ = Describe("ArgoWorkflowTopOwnerHandler.setWorkflowProgress", func() {
 		return written.Status.WorkflowProgress
 	}
 
+	failingPatches := func() {
+		handler.cachedClient = interceptor.NewClient(c.(client.WithWatch), interceptor.Funcs{
+			Patch: func(context.Context, client.WithWatch, client.Object, client.Patch, ...client.PatchOption) error {
+				return apierrors.NewServiceUnavailable("workflow patch unavailable")
+			},
+		})
+	}
+
 	BeforeEach(func() {
 		scheme := runtime.NewScheme()
+		Expect(corev1.AddToScheme(scheme)).To(Succeed())
 		Expect(v1alpha1.AddToScheme(scheme)).To(Succeed())
 		Expect(workflow.AddToScheme(scheme)).To(Succeed())
-		ew = &v1alpha1.ExternalWorkload{ObjectMeta: metav1.ObjectMeta{Name: "ew-1", Namespace: "team-a"}}
+		ew = &v1alpha1.ExternalWorkload{
+			ObjectMeta: metav1.ObjectMeta{Name: "ew-1", Namespace: "team-a", UID: "ew-uid"},
+			Spec:       v1alpha1.ExternalWorkloadSpec{OriginalWorkloadUID: "wf-uid"},
+		}
 		c = fakeclient.NewClientBuilder().WithScheme(scheme).
 			WithObjects(ew.DeepCopy(), workflowWithMessage(nativeLabels, "")).
 			WithStatusSubresource(&v1alpha1.ExternalWorkload{}).Build()
@@ -151,7 +164,8 @@ var _ = Describe("ArgoWorkflowTopOwnerHandler.setWorkflowProgress", func() {
 	})
 
 	It("writes the progress of a Run:ai workflow", func() {
-		handler.setWorkflowProgress(context.Background(), workflowWithMessage(nativeLabels, ""), nil, ew)
+		Expect(handler.setWorkflowProgress(context.Background(), workflowWithMessage(nativeLabels, ""), nil, ew)).
+			To(Succeed())
 
 		Eventually(writtenProgress).ShouldNot(BeNil())
 		Expect(writtenProgress().Entries).To(HaveEach(HaveField("Status", "Running")))
@@ -160,7 +174,7 @@ var _ = Describe("ArgoWorkflowTopOwnerHandler.setWorkflowProgress", func() {
 	})
 
 	It("writes no progress for a Workflow submitted as YAML", func() {
-		handler.setWorkflowProgress(context.Background(), workflowWithMessage(nil, ""), nil, ew)
+		Expect(handler.setWorkflowProgress(context.Background(), workflowWithMessage(nil, ""), nil, ew)).To(Succeed())
 
 		Consistently(writtenProgress, 200*time.Millisecond).Should(BeNil())
 	})
@@ -168,7 +182,7 @@ var _ = Describe("ArgoWorkflowTopOwnerHandler.setWorkflowProgress", func() {
 	It("terminates a workflow whose progress is over the limit, so that it fails with the reason", func() {
 		wf := workflowWithMessage(nativeLabels, strings.Repeat("x", maxWorkflowProgressSize))
 
-		handler.setWorkflowProgress(context.Background(), wf, nil, ew)
+		Expect(handler.setWorkflowProgress(context.Background(), wf, nil, ew)).To(Succeed())
 
 		terminated := &workflow.Workflow{}
 		Expect(c.Get(context.Background(), client.ObjectKeyFromObject(wf), terminated)).To(Succeed())
@@ -177,5 +191,29 @@ var _ = Describe("ArgoWorkflowTopOwnerHandler.setWorkflowProgress", func() {
 			Expect(got.Annotations).To(HaveKeyWithValue(constants.WorkflowFailureAnnotationKey, msgWorkflowProgressTooLarge))
 		}
 		Consistently(writtenProgress, 200*time.Millisecond).Should(BeNil())
+	})
+
+	It("returns the failure to terminate a workflow whose progress is over the limit", func() {
+		failingPatches()
+		wf := workflowWithMessage(nativeLabels, strings.Repeat("x", maxWorkflowProgressSize))
+
+		err := handler.setWorkflowProgress(context.Background(), wf, nil, ew)
+
+		Expect(apierrors.IsServiceUnavailable(err)).To(BeTrue())
+		Expect(wf.Spec.Shutdown).To(BeEmpty())
+		Expect(wf.Annotations).NotTo(HaveKey(constants.WorkflowFailureAnnotationKey))
+		Consistently(writtenProgress, 200*time.Millisecond).Should(BeNil())
+	})
+
+	It("fails the parse before computing the status when it fails to terminate the workflow", func() {
+		failingPatches()
+		// a flag of a previous reconcile, which computing the status would clear
+		ew.Annotations = map[string]string{monorepocommonconstants.EwiStatusAnnotation: "true"}
+
+		err := handler.Parse(context.Background(),
+			workflowWithMessage(nativeLabels, strings.Repeat("x", maxWorkflowProgressSize)), ew)
+
+		Expect(apierrors.IsServiceUnavailable(err)).To(BeTrue())
+		Expect(ew.Annotations).To(HaveKeyWithValue(monorepocommonconstants.EwiStatusAnnotation, "true"))
 	})
 })

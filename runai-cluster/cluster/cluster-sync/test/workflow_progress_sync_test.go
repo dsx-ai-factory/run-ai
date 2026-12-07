@@ -207,6 +207,55 @@ var _ = Describe("WorkflowProgressHandler", func() {
 			Expect(entryPaths((<-updates).Entries)).To(Equal([]string{"a"}))
 		})
 
+		It("resets the hashes of all the workflows when its request fails", func() {
+			workflows := []*v1alpha1.ExternalWorkload{
+				progressWorkflow(workloadName1, workloadId1, "Running", "Running"),
+				progressWorkflow(trainName1, trainId1, "Completed"),
+			}
+			for _, externalWorkload := range workflows {
+				Expect(progressHandler.HandleUpdate(externalWorkload)).To(Succeed())
+				Expect(updates).To(Receive())
+			}
+			syncResponse = ghttp.RespondWith(http.StatusInternalServerError, nil)
+
+			progressHandler.Sync()
+			Expect(syncs).To(Receive())
+
+			Expect(progressHandler.HandleUpdate(workflows[0])).To(Succeed())
+			Expect(entryPaths((<-updates).Entries)).To(Equal([]string{"a", "a(0)"}))
+			Expect(progressHandler.HandleUpdate(workflows[1])).To(Succeed())
+			Expect(entryPaths((<-updates).Entries)).To(Equal([]string{"a"}))
+		})
+
+		It("sends a change during its request only after the request, so that the request doesn't overwrite it", func() {
+			release := make(chan struct{})
+			releaseOnce := sync.OnceFunc(func() { close(release) })
+			DeferCleanup(releaseOnce)
+			syncResponse = func(writer http.ResponseWriter, request *http.Request) {
+				<-release
+				ghttp.RespondWith(http.StatusNoContent, nil)(writer, request)
+			}
+			synced := make(chan struct{})
+			go func() {
+				defer GinkgoRecover()
+				progressHandler.Sync()
+				close(synced)
+			}()
+			Eventually(syncs).Should(Receive())
+
+			updated := make(chan error, 1)
+			go func() {
+				updated <- progressHandler.HandleUpdate(progressWorkflow(workloadName1, workloadId1, "Completed",
+					"Completed"))
+			}()
+			Consistently(updates, "200ms").ShouldNot(Receive())
+
+			releaseOnce()
+			Eventually(synced).Should(BeClosed())
+			Expect(entryPaths((<-updates).Entries)).To(Equal([]string{"a", "a(0)"}))
+			Expect(<-updated).To(Succeed())
+		})
+
 		When("the workflows' progress is too large for a single request", func() {
 			BeforeEach(func() {
 				for _, externalWorkload := range objects {
