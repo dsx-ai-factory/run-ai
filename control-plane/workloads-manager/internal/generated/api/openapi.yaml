@@ -4988,31 +4988,6 @@ components:
       - Accepted
       - AttemptFailed
       type: string
-    WorkloadUpdateIssue:
-      example:
-        kind: kind
-        name: name
-        description: description
-        isCritical: true
-        group: group
-      properties:
-        kind:
-          type: string
-        name:
-          type: string
-        description:
-          type: string
-        group:
-          type: string
-        isCritical:
-          type: boolean
-      required:
-      - description
-      - group
-      - isCritical
-      - kind
-      - name
-      type: object
     WorkloadUpdateReport:
       description: Cluster-sync's observation of a control-plane-managed WorkloadRunner.
       example:
@@ -5021,17 +4996,6 @@ components:
         runnerUid: runnerUid
         state: Pending
         message: message
-        issues:
-        - kind: kind
-          name: name
-          description: description
-          isCritical: true
-          group: group
-        - kind: kind
-          name: name
-          description: description
-          isCritical: true
-          group: group
         observedGeneration: 1
       properties:
         runnerUid:
@@ -5056,10 +5020,6 @@ components:
         message:
           type: string
           x-go-pointer: true
-        issues:
-          items:
-            $ref: '#/components/schemas/WorkloadUpdateIssue'
-          type: array
       required:
       - runnerUid
       - state

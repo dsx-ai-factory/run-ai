@@ -2059,43 +2059,6 @@ export interface WorkloadRunStateRequest {
     'value': RunState;
 }
 /**
- * 
- * @export
- * @interface WorkloadUpdateIssue
- */
-export interface WorkloadUpdateIssue {
-    /**
-     * 
-     * @type {string}
-     * @memberof WorkloadUpdateIssue
-     */
-    'kind': string;
-    /**
-     * 
-     * @type {string}
-     * @memberof WorkloadUpdateIssue
-     */
-    'name': string;
-    /**
-     * 
-     * @type {string}
-     * @memberof WorkloadUpdateIssue
-     */
-    'description': string;
-    /**
-     * 
-     * @type {string}
-     * @memberof WorkloadUpdateIssue
-     */
-    'group': string;
-    /**
-     * 
-     * @type {boolean}
-     * @memberof WorkloadUpdateIssue
-     */
-    'isCritical': boolean;
-}
-/**
  * Cluster-sync\'s observation of a control-plane-managed WorkloadRunner.
  * @export
  * @interface WorkloadUpdateReport
@@ -2137,12 +2100,6 @@ export interface WorkloadUpdateReport {
      * @memberof WorkloadUpdateReport
      */
     'message'?: string;
-    /**
-     * 
-     * @type {Array<WorkloadUpdateIssue>}
-     * @memberof WorkloadUpdateReport
-     */
-    'issues'?: Array<WorkloadUpdateIssue>;
 }
 /**
  * 

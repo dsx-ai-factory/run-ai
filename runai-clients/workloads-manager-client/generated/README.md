@@ -178,7 +178,6 @@ Class | Method | HTTP request | Description
  - [TolerationEffect](docs/TolerationEffect.md)
  - [TolerationOperator](docs/TolerationOperator.md)
  - [WorkloadRunStateRequest](docs/WorkloadRunStateRequest.md)
- - [WorkloadUpdateIssue](docs/WorkloadUpdateIssue.md)
  - [WorkloadUpdateReport](docs/WorkloadUpdateReport.md)
  - [WorkloadUpdateReportState](docs/WorkloadUpdateReportState.md)
  - [WorkloadV2](docs/WorkloadV2.md)

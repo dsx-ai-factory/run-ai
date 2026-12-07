@@ -1643,25 +1643,6 @@ components:
         - Delivered
         - Accepted
         - AttemptFailed
-    WorkloadUpdateIssue:
-      type: object
-      required:
-        - kind
-        - name
-        - description
-        - group
-        - isCritical
-      properties:
-        kind:
-          type: string
-        name:
-          type: string
-        description:
-          type: string
-        group:
-          type: string
-        isCritical:
-          type: boolean
     WorkloadUpdateReport:
       type: object
       description: Cluster-sync's observation of a control-plane-managed WorkloadRunner.
@@ -1691,10 +1672,6 @@ components:
         message:
           type: string
           x-go-pointer: true
-        issues:
-          type: array
-          items:
-            $ref: '#/components/schemas/WorkloadUpdateIssue'
     ClusterSyncReportUpdate:
       description: success/failure report of a single update attempt of the cluster
       properties:

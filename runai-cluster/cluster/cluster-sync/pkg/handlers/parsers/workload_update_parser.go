@@ -7,6 +7,7 @@ package parsers
 
 import (
 	"strconv"
+	"strings"
 
 	workloadsmanager "github.com/dsx-ai-factory/run-ai/runai-clients/workloads-manager-client/generated"
 	clusterconstants "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants"
@@ -33,15 +34,6 @@ func ParseWorkloadUpdateReport(wlr *dromosv1alpha1.WorkloadRunner) (string, *wor
 	report := classifyWorkloadUpdate(wlr)
 	report.RunnerUid = string(wlr.UID)
 	report.UpdateCount = count
-	for _, issue := range wlr.Status.Issues {
-		report.Issues = append(report.Issues, workloadsmanager.WorkloadUpdateIssue{
-			Group:       issue.Group,
-			Kind:        issue.Kind,
-			Name:        issue.Name,
-			Description: issue.Description,
-			IsCritical:  issue.IsCritical,
-		})
-	}
 	return workloadID, &report
 }
 
@@ -70,7 +62,9 @@ func classifyWorkloadUpdate(wlr *dromosv1alpha1.WorkloadRunner) workloadsmanager
 	case observedAfterDelivery(prerequisites, metav1.ConditionFalse):
 		return workloadUpdateFromCondition(workloadsmanager.WORKLOADUPDATEREPORTSTATE_ATTEMPT_FAILED, prerequisites)
 	case observedAfterDelivery(reconcile, metav1.ConditionFalse):
-		return workloadUpdateFromCondition(workloadsmanager.WORKLOADUPDATEREPORTSTATE_ATTEMPT_FAILED, reconcile)
+		report := workloadUpdateFromCondition(workloadsmanager.WORKLOADUPDATEREPORTSTATE_ATTEMPT_FAILED, reconcile)
+		report.Message = strPointerIfNotEmpty(failedReconcileMessage(wlr, reconcile))
+		return report
 	case wlr.Generation == *base:
 		return workloadsmanager.WorkloadUpdateReport{
 			State:  workloadsmanager.WORKLOADUPDATEREPORTSTATE_DELIVERED,
@@ -89,6 +83,29 @@ func workloadUpdateFromCondition(state workloadsmanager.WorkloadUpdateReportStat
 	}
 	result.SetObservedGeneration(condition.ObservedGeneration)
 	return result
+}
+
+// When Dromos cannot read the resource state, the failed condition describes the read.
+// The runner's critical issues can still describe an earlier step of that reconcile.
+func failedReconcileMessage(wlr *dromosv1alpha1.WorkloadRunner, condition *metav1.Condition) string {
+	message := condition.Message
+	if condition.ObservedGeneration != wlr.Generation || wlr.Status.Phase != dromosv1alpha1.WorkloadRunnerPhaseFailed ||
+		wlr.Status.ResourcePhase != dromosv1alpha1.WorkloadRunnerPhaseUnknown {
+		return message
+	}
+	for _, issue := range wlr.Status.Issues {
+		detail := strings.TrimSpace(issue.Description)
+		if !issue.IsCritical || detail == "" || strings.Contains(message, detail) {
+			continue
+		}
+		if message == "" {
+			return "Runner issue: " + detail
+		}
+		if !strings.Contains(detail, message) {
+			return message + "\nRunner issue: " + detail
+		}
+	}
+	return message
 }
 
 // baseGenerationOf treats a base generation above the runner's generation as missing, since the agent records the

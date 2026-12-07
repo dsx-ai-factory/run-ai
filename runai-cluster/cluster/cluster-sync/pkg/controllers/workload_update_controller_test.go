@@ -75,6 +75,7 @@ func TestWorkloadUpdateReportsPreserveObservationsAcrossRetries(t *testing.T) {
 	controller.observe(accepted, failed)
 	unrelated := failed.DeepCopy()
 	unrelated.Status.Phase = dromosv1alpha1.WorkloadRunnerPhaseDegraded
+	unrelated.Status.Issues[0].Description = "another runner issue"
 	unrelated.Generation++
 	unrelated.Status.Conditions[0].LastTransitionTime = metav1.Now()
 	controller.observe(failed, unrelated)
@@ -92,8 +93,7 @@ func TestWorkloadUpdateReportsPreserveObservationsAcrossRetries(t *testing.T) {
 	}`, first)
 	assert.JSONEq(t, `{
 		"runnerUid": "runner-1", "updateCount": 130, "state": "AttemptFailed",
-		"observedGeneration": 13, "reason": "ReconcileFailed", "message": "immutable selector",
-		"issues": [{"group":"apps","kind":"Deployment","name":"example","description":"immutable selector","isCritical":true}]
+		"observedGeneration": 13, "reason": "ReconcileFailed", "message": "immutable selector"
 	}`, second)
 	assert.JSONEq(t, first, retry)
 }

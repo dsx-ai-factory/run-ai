@@ -48,7 +48,6 @@ type SyncStatusRecord struct {
 	ControllerObservedGeneration int64                         `gorm:"<-:update"`
 	ControllerUpdateReason       *string                       `gorm:"<-:update"`
 	ControllerUpdateMessage      *string                       `gorm:"<-:update"`
-	ControllerUpdateIssues       []api.WorkloadUpdateIssue     `gorm:"type:jsonb;serializer:json;<-:update"`
 	WorkloadRunnerUID            string                        `gorm:"<-:update"`
 	LastAcceptedUpdateCount      int64                         `gorm:"<-:update"`
 }

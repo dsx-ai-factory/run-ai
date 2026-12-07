@@ -57,11 +57,6 @@ type WorkloadUpdateReport struct {
 	//Message string `json:"message,omitempty"`
 	Message *string `json:"message,omitempty" gorm:"not null;"`
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
-
-	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
-	//Issues []WorkloadUpdateIssue `json:"issues,omitempty"`
-	Issues []WorkloadUpdateIssue `json:"issues,omitempty" gorm:"serializer:json; type:jsonb;not null;"`
-	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
 }
 
 // AssertWorkloadUpdateReportRequired checks if the required fields are not zero-ed
@@ -77,11 +72,6 @@ func AssertWorkloadUpdateReportRequired(obj WorkloadUpdateReport) error {
 		}
 	}
 
-	for _, el := range obj.Issues {
-		if err := AssertWorkloadUpdateIssueRequired(el); err != nil {
-			return err
-		}
-	}
 	return nil
 }
 
@@ -130,15 +120,5 @@ func AssertWorkloadUpdateReportConstraints(obj WorkloadUpdateReport) error {
 	//////////////////////// RUNAI START (2.1) //////////////////////////
 
 	//////////////////////// RUNAI END //////////////////////////
-	//////////////////////// RUNAI START (18.2) //////////////////////////
-	//////////////////////// RUNAI END //////////////////////////
-	//////////////////////// RUNAI START (2.1) //////////////////////////
-
-	//////////////////////// RUNAI END //////////////////////////
-	for _, el := range obj.Issues {
-		if err := AssertWorkloadUpdateIssueConstraints(el); err != nil {
-			return err
-		}
-	}
 	return nil
 }

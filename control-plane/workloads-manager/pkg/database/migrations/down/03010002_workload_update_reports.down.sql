@@ -8,6 +8,5 @@ ALTER TABLE sync_status
     DROP COLUMN controller_observed_generation,
     DROP COLUMN controller_update_reason,
     DROP COLUMN controller_update_message,
-    DROP COLUMN controller_update_issues,
     DROP COLUMN workload_runner_uid,
     DROP COLUMN last_accepted_update_count;

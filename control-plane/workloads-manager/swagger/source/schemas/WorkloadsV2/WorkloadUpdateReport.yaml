@@ -23,7 +23,3 @@ properties:
   message:
     type: string
     x-go-pointer: true
-  issues:
-    type: array
-    items:
-      $ref: './WorkloadUpdateIssue.yaml'

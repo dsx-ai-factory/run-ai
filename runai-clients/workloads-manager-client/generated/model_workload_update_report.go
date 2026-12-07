@@ -31,7 +31,6 @@ type WorkloadUpdateReport struct {
 	State              WorkloadUpdateReportState `json:"state"`
 	Reason             *string                   `json:"reason,omitempty"`
 	Message            *string                   `json:"message,omitempty"`
-	Issues             []WorkloadUpdateIssue     `json:"issues,omitempty"`
 }
 
 type _WorkloadUpdateReport WorkloadUpdateReport
@@ -235,38 +234,6 @@ func (o *WorkloadUpdateReport) SetMessage(v string) {
 	o.Message = &v
 }
 
-// GetIssues returns the Issues field value if set, zero value otherwise.
-func (o *WorkloadUpdateReport) GetIssues() []WorkloadUpdateIssue {
-	if o == nil || IsNil(o.Issues) {
-		var ret []WorkloadUpdateIssue
-		return ret
-	}
-	return o.Issues
-}
-
-// GetIssuesOk returns a tuple with the Issues field value if set, nil otherwise
-// and a boolean to check if the value has been set.
-func (o *WorkloadUpdateReport) GetIssuesOk() ([]WorkloadUpdateIssue, bool) {
-	if o == nil || IsNil(o.Issues) {
-		return nil, false
-	}
-	return o.Issues, true
-}
-
-// HasIssues returns a boolean if a field has been set.
-func (o *WorkloadUpdateReport) HasIssues() bool {
-	if o != nil && !IsNil(o.Issues) {
-		return true
-	}
-
-	return false
-}
-
-// SetIssues gets a reference to the given []WorkloadUpdateIssue and assigns it to the Issues field.
-func (o *WorkloadUpdateReport) SetIssues(v []WorkloadUpdateIssue) {
-	o.Issues = v
-}
-
 func (o WorkloadUpdateReport) MarshalJSON() ([]byte, error) {
 	toSerialize, err := o.ToMap()
 	if err != nil {
@@ -288,9 +255,6 @@ func (o WorkloadUpdateReport) ToMap() (map[string]interface{}, error) {
 	}
 	if !IsNil(o.Message) {
 		toSerialize["message"] = o.Message
-	}
-	if !IsNil(o.Issues) {
-		toSerialize["issues"] = o.Issues
 	}
 	return toSerialize, nil
 }

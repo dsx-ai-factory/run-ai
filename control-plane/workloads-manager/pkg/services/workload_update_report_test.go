@@ -116,7 +116,6 @@ var _ = Describe("Workload update reports", func() {
 		failure := report(latest, api.WORKLOADUPDATEREPORTSTATE_ATTEMPT_FAILED, 14)
 		failure.Reason = convutils.Ref("ReconcileFailed")
 		failure.Message = convutils.Ref("spec.selector is immutable")
-		failure.Issues = []api.WorkloadUpdateIssue{{Name: "immutable selector"}}
 		save(failure)
 		staleFailure := report(latest, api.WORKLOADUPDATEREPORTSTATE_ATTEMPT_FAILED, 13)
 		staleFailure.Message = convutils.Ref("an earlier attempt failed")
@@ -132,7 +131,7 @@ var _ = Describe("Workload update reports", func() {
 		Expect(status.ControllerUpdateCount).To(Equal(latest))
 		Expect(status.ControllerUpdateState).To(Equal(failure.State))
 		Expect(status.ControllerUpdateMessage).To(Equal(failure.Message))
-		Expect(status.ControllerUpdateIssues).To(Equal(failure.Issues))
+		Expect(status.ControllerUpdateReason).To(Equal(failure.Reason))
 		Expect(status.ControllerObservedGeneration).To(Equal(int64(14)))
 		save(report(latest, api.WORKLOADUPDATEREPORTSTATE_ACCEPTED, 14))
 		save(failure)

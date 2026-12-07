@@ -103,9 +103,11 @@ var _ = Describe("ParseWorkloadUpdateReport", func() {
 		Expect(string(success.State)).To(Equal("Accepted"))
 	})
 
-	It("includes the workload ID, runner UID, count and diagnostic details", func() {
+	It("keeps the ordinary write error without repeating issue details", func() {
 		wlr := runner("9", 10, failed(10, "spec.selector: field is immutable"), kartaNotFound(9))
-		wlr.Status.Issues = []dromosv1alpha1.Issue{{Kind: "Deployment", Name: "workload-1", Description: "spec.selector: field is immutable"}}
+		wlr.Status.Phase = dromosv1alpha1.WorkloadRunnerPhaseDegraded
+		wlr.Status.ResourcePhase = dromosv1alpha1.WorkloadRunnerPhaseRunning
+		wlr.Status.Issues = []dromosv1alpha1.Issue{{IsCritical: true, Description: "[Deployment:example] failed to apply attached resource: spec.selector: field is immutable"}}
 
 		id, report := ParseWorkloadUpdateReport(wlr)
 
@@ -113,11 +115,42 @@ var _ = Describe("ParseWorkloadUpdateReport", func() {
 		Expect(report.RunnerUid).To(Equal("runner-uid"))
 		Expect(report.UpdateCount).To(Equal(int64(130)))
 		Expect(report.GetMessage()).To(Equal("spec.selector: field is immutable"))
-		Expect(report.Issues).To(HaveLen(1))
-		Expect(report.Issues[0].Kind).To(Equal("Deployment"))
-		Expect(report.Issues[0].Name).To(Equal("workload-1"))
-		Expect(report.Issues[0].Description).To(Equal("spec.selector: field is immutable"))
 	})
+
+	It("keeps the rejected create detail alongside the subsequent resource read failure", func() {
+		const missing = `failed to get attached resource: deployments.apps "example" not found`
+		const rejection = `[Deployment:example] failed to apply attached resource: admission webhook denied the request`
+		wlr := runner("0", 1, failed(1, missing))
+		wlr.Status.Phase = dromosv1alpha1.WorkloadRunnerPhaseFailed
+		wlr.Status.ResourcePhase = dromosv1alpha1.WorkloadRunnerPhaseUnknown
+		wlr.Status.Issues = []dromosv1alpha1.Issue{
+			{Description: "noncritical warning"},
+			{IsCritical: true, Description: " "},
+			{IsCritical: true, Description: "[WorkloadRunner:example] " + missing},
+			{IsCritical: true, Description: rejection},
+			{IsCritical: true, Description: "subsequent issue"},
+		}
+
+		_, report := ParseWorkloadUpdateReport(wlr)
+		Expect(string(report.State)).To(Equal("AttemptFailed"))
+		Expect(report.GetReason()).To(Equal(dromosv1alpha1.ReasonReconcileFailed))
+		Expect(report.GetObservedGeneration()).To(Equal(int64(1)))
+		Expect(report.GetMessage()).To(Equal(missing + "\nRunner issue: " + rejection))
+	})
+
+	DescribeTable("keeps unrelated runner issues out of the update message", func(wlr *dromosv1alpha1.WorkloadRunner, expected string) {
+		wlr.Status.Phase = dromosv1alpha1.WorkloadRunnerPhaseFailed
+		wlr.Status.ResourcePhase = dromosv1alpha1.WorkloadRunnerPhaseUnknown
+		wlr.Status.Issues = []dromosv1alpha1.Issue{{IsCritical: true, Description: "another critical runner issue"}}
+		_, report := ParseWorkloadUpdateReport(wlr)
+		Expect(report.GetMessage()).To(Equal(expected))
+	},
+		Entry("pending", runner("9", 10, failed(9, "old reconcile failure")), ""),
+		Entry("delivered", runner("9", 9, failed(9, "old reconcile failure")), ""),
+		Entry("accepted", runner("9", 10, reconciled(10)), ""),
+		Entry("failed prerequisite", runner("9", 10, kartaNotFound(10)), kartaNotFound(10).Message),
+		Entry("a failure observed before the current generation", runner("9", 11, failed(10, "old reconcile failure")), "old reconcile failure"),
+	)
 
 	It("ignores a runner that the control plane did not deliver", func() {
 		withoutLabel := runner("9", 9)

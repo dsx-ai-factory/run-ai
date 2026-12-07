@@ -69,14 +69,13 @@ func mergeWorkloadUpdateReport(tx orm.DB, status *models.SyncStatusRecord, repor
 	candidate.ControllerUpdateState = report.State
 	candidate.ControllerUpdateReason = report.Reason
 	candidate.ControllerUpdateMessage = report.Message
-	candidate.ControllerUpdateIssues = report.Issues
 	candidate.ControllerObservedGeneration = observedGeneration
 	candidate.WorkloadRunnerUID = report.RunnerUid
 	if reflect.DeepEqual(status, &candidate) {
 		return nil
 	}
 	_, err := tx.Model(status).Select("controller_update_count", "controller_update_state", "controller_update_reason",
-		"controller_update_message", "controller_update_issues", "controller_observed_generation", "workload_runner_uid",
+		"controller_update_message", "controller_observed_generation", "workload_runner_uid",
 		"last_accepted_update_count").Updates(&candidate)
 	return err
 }

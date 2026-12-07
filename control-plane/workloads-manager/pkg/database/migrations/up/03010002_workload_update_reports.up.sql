@@ -8,7 +8,6 @@ ALTER TABLE sync_status
     ADD COLUMN controller_observed_generation bigint NOT NULL DEFAULT 0,
     ADD COLUMN controller_update_reason text,
     ADD COLUMN controller_update_message text,
-    ADD COLUMN controller_update_issues jsonb,
     ADD COLUMN workload_runner_uid text,
     ADD COLUMN last_accepted_update_count bigint NOT NULL DEFAULT 0;
 
