@@ -22,11 +22,24 @@ script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repo_root="$(cd "${script_dir}/../.." && pwd)"
 
 krm_metadata="$(helm show chart "${krm_chart}" --version "${krm_version}")"
-kai_version="$(yq '.dependencies[] | select(.name == "kai-scheduler").version' - <<<"${krm_metadata}")"
+kai_dep="$(yq '.dependencies[] | select(.name == "kai-scheduler")' - <<<"${krm_metadata}")"
+kai_version="$(yq '.version' - <<<"${kai_dep}")"
 
-if [[ -z "${kai_version}" || "${kai_version}" == "null" ]]; then
+if [[ -z "${kai_dep}" || -z "${kai_version}" || "${kai_version}" == "null" ]]; then
   echo "KRM ${krm_version} declares no kai-scheduler dependency" >&2
   exit 1
+fi
+
+# KRM may declare KAI as a range (for example ~0.18.0) rather than an exact
+# version. Helm resolves a range to the newest matching tag, which is what a
+# KRM chart build would deploy, so ask it instead of treating the range as a tag.
+if [[ ! "${kai_version}" =~ ^v?[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+  kai_repo="$(yq '.repository' - <<<"${kai_dep}")"
+  kai_range="${kai_version}"
+  kai_version="$(helm show chart "${kai_repo}/kai-scheduler" --version "${kai_range}" | yq '.version' -)" || {
+    echo "no kai-scheduler chart satisfies ${kai_range} in ${kai_repo}" >&2
+    exit 1
+  }
 fi
 
 tmp_mod_dir="$(mktemp -d)"
