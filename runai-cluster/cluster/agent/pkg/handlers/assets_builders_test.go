@@ -85,7 +85,10 @@ var _ = Describe("composeSecretData", func() {
 			Entry("password with HTML-sensitive characters", "registry.example.com", "robot", `<p&ss>`),
 			Entry("user with a double quote", "registry.example.com", `ro"bot`, "s3cret"),
 			Entry("user with a backslash", "registry.example.com", `DOMAIN\robot`, "s3cret"),
+			Entry("user with a newline", "registry.example.com", "ro\nbot", "s3cret"),
 			Entry("url with a double quote", `registry.example.com/"x"`, "robot", "s3cret"),
+			Entry("url with a backslash", `registry.example.com\x`, "robot", "s3cret"),
+			Entry("url with a newline", "registry.example.com/\nx", "robot", "s3cret"),
 		)
 	})
 })
