@@ -124,6 +124,21 @@ export function weightPercentage(weight: number, total: number | undefined): num
   if (total == null || !Number.isFinite(total) || total < 0 || !Number.isFinite(weight)) return undefined;
   return total === 0 ? 0 : (weight / total) * 100;
 }
+export enum ECapacityHeaderTitle {
+  Department = "Department / Node pool capacity",
+  Pool = "Total node pool capacity",
+}
+export const WEIGHT_SHARE_CAPACITY_TOOLTIP =
+  "Capacity is allocated by department weight and isn't guaranteed. The department can use more when other departments leave capacity unused.";
+export function weightShareOfCapacity(
+  weight: number | null | undefined,
+  weightsSum: number | null | undefined,
+  capacity: number | null | undefined,
+): number | undefined {
+  if (weight == null || capacity == null || !Number.isFinite(capacity) || capacity < 0) return undefined;
+  const percentage = weightPercentage(weight, weightsSum ?? undefined);
+  return percentage == null ? undefined : Math.round((percentage / 100) * capacity);
+}
 export function isValidSchedulingWeight(value: unknown): value is number {
   return typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= 20;
 }

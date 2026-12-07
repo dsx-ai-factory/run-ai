@@ -5,22 +5,14 @@
 
 <template>
   <div ref="stepRef" class="gpu-allocation-step" :aid="`department-gpu-allocation-${nodePoolName}`">
-    <div class="capacity-overview">
-      <div class="capacity-label text-b-subtitle1">Total node pool capacity</div>
-      <div class="capacity" aid="pool-gpu-capacity">
-        <q-skeleton
-          v-if="isCapacityLoading"
-          type="text"
-          width="72px"
-          height="32px"
-          aid="pool-gpu-capacity-loading"
-          aria-label="Loading node pool capacity"
-        />
-        <template v-else>
-          <span class="capacity-number">{{ capacityLabel }}</span> <span class="capacity-unit">GPUs</span>
-        </template>
-      </div>
-    </div>
+    <capacity-overview
+      aid="pool-gpu-capacity"
+      :title="capacityHeader.title"
+      :value="capacityHeader.value"
+      :tooltip="capacityHeader.tooltip"
+      :loading="isCapacityLoading"
+      loading-label="Loading node pool capacity"
+    />
     <runai-section-title flat class="capacity-description" :title="description" />
     <q-banner v-if="loadError" class="text-negative" role="alert"
       >{{ loadError
@@ -94,9 +86,15 @@ import { NodePoolDepartmentTable } from "@/components/org-unit/v2/common/node-po
 import { NodePoolSchedulingSettings } from "@/components/node-pools/node-pool-scheduling-settings";
 import { useNodePoolSchedulingData } from "@/composables/node-pool/use-node-pool-scheduling-data.composable";
 import { useOrgUnitSchedulingEdits } from "@/composables/org-unit/use-org-unit-scheduling-edits.composable";
+import { CapacityOverview } from "@/components/org-unit/v2/department/steps/capacity-overview";
 import {
+  ECapacityHeaderTitle,
+  adjustableSchedulerWeight,
   EOrgUnitSchedulingEntity,
+  WEIGHT_SHARE_CAPACITY_TOOLTIP,
+  schedulingTotalsWithEdits,
   toSchedulingCapabilities,
+  weightShareOfCapacity,
   type SchedulingDraft,
 } from "@/models/node-pool-scheduling.model";
 import { ENTITY_PRIORITY_SELECT_OPTIONS } from "@/models/org-unit.model";
@@ -170,6 +168,48 @@ const capacityLabel = computed(() => {
   if (resources.value?.gpus != null) return String(resources.value.gpus);
   return loadError.value ? "Unknown" : "Unlimited";
 });
+const capacityHeader = computed(() => {
+  const fields = toSchedulingCapabilities(draft.value);
+  const values = currentDepartmentValues.value;
+  if (getGpuSchedulingFields(fields).guaranteedGpus) {
+    const quota = values?.quota;
+    const department = quota == null ? "Unknown" : quota < 0 ? "Unlimited" : String(quota);
+    return { title: ECapacityHeaderTitle.Department, value: `${department}/${capacityLabel.value}` };
+  }
+  if (!fields.ranks && totalsComplete.value) {
+    const weightsSum = schedulingTotalsWithEdits(
+      aggregates.value,
+      departmentBaseline.value,
+      draft.value.departments,
+      false,
+    ).all?.weightsSum;
+    const share = weightShareOfCapacity(
+      values ? adjustableSchedulerWeight(values.weight) : undefined,
+      weightsSum,
+      resources.value?.gpus,
+    );
+    if (share != null)
+      return {
+        title: ECapacityHeaderTitle.Department,
+        value: `~${share}/${capacityLabel.value}`,
+        tooltip: WEIGHT_SHARE_CAPACITY_TOOLTIP,
+      };
+  }
+  return { title: ECapacityHeaderTitle.Pool, value: capacityLabel.value };
+});
+const departmentBaseline = computed(() =>
+  Object.fromEntries(
+    rows.value.map((row) => [
+      row.orgUnitId,
+      {
+        id: row.orgUnitId,
+        quota: row.resources.gpu?.deserved ?? undefined,
+        weight: row.resources.gpu?.overQuotaWeight ?? undefined,
+        rank: row.rank,
+      },
+    ]),
+  ),
+);
 const description = computed(() =>
   props.isOnlyNodePool
     ? "Set how GPU capacity is split between departments"
@@ -311,38 +351,6 @@ defineExpose({ save, discard, isDirty, savesInFooter });
   :deep(.department-table-content) {
     padding-bottom: 0;
   }
-}
-
-.capacity-overview {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 18px 20px 0;
-}
-
-.capacity-label {
-  color: var(--b-text-sub);
-}
-
-.capacity {
-  display: flex;
-  align-items: flex-end;
-  gap: var(--space-s);
-}
-
-.capacity-number {
-  font-size: 24px;
-  font-weight: 600;
-  line-height: 32px;
-  letter-spacing: 0.0703px;
-  color: var(--b-text-main);
-}
-
-.capacity-unit {
-  font-size: 14px;
-  font-weight: 500;
-  line-height: 20px;
-  letter-spacing: -0.1504px;
 }
 
 .capacity-description {

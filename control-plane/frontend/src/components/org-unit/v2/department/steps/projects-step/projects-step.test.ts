@@ -44,6 +44,7 @@ vi.mock("@/composables/node-pool/use-node-pool-scheduling-data.composable", () =
 vi.mock("@/services/control-plane/org-unit.service/org-unit.service", () => ({
   orgUnitService: {
     getDepartmentNodePoolResources: vi.fn(),
+    sumDepartmentNodePoolResources: vi.fn(),
     batchPatchProjectNodePoolResources: vi.fn(),
   },
 }));
@@ -86,6 +87,7 @@ const setData = (overrides: Record<string, unknown> = {}) => {
     resources: ref({ gpus: 144 }),
     permissions: computed(() => ({ view: true, edit: true })),
     totalsComplete: ref(true),
+    departmentTotalsComplete: ref(true),
     canEditDepartment: (id: string) => id !== "p-locked",
     loadError: ref(""),
     loading: ref(false),
@@ -127,6 +129,9 @@ describe("ProjectsStep", () => {
     vi.mocked(orgUnitService.getDepartmentNodePoolResources)
       .mockReset()
       .mockResolvedValue({ nodePoolResources: [{ resources: { gpu: { deserved: 30 } } }] } as never);
+    vi.mocked(orgUnitService.sumDepartmentNodePoolResources)
+      .mockReset()
+      .mockResolvedValue({ ranks: [{ weightsSum: 4 }, { weightsSum: 8 }] } as never);
   });
 
   afterEach(() => wrapper?.unmount());
@@ -219,16 +224,56 @@ describe("ProjectsStep", () => {
     expect(table().props("quotaCeiling")).toBeUndefined();
   });
 
-  it("shows only the pool's capacity, with no ceiling, when the pool has no quota", async () => {
+  it("shows only the pool's capacity, with no ceiling, when the pool is ranked without quota", async () => {
     setData({
-      snapshot: ref({ ...POOL, schedulingCapabilities: { quota: false, ranks: false, adjustableWeights: true } }),
+      snapshot: ref({ ...POOL, schedulingCapabilities: { quota: false, ranks: true, adjustableWeights: true } }),
     });
     await mountStep();
 
     expect(wrapper.text()).toContain("Total node pool capacity");
     expect(wrapper.get('[aid="projects-gpu-capacity"]').text()).toContain("144");
     expect(wrapper.get('[aid="projects-gpu-capacity"]').text()).not.toContain("/");
+    expect(wrapper.find('[aid="projects-gpu-capacity-help"]').exists()).toBe(false);
     expect(table().props("quotaCeiling")).toBeUndefined();
+  });
+
+  describe("in a proportional pool", () => {
+    const proportionalPool = {
+      ...POOL,
+      schedulingCapabilities: { quota: false, ranks: false, adjustableWeights: true },
+    };
+    beforeEach(() => {
+      vi.mocked(orgUnitService.getDepartmentNodePoolResources).mockResolvedValue({
+        nodePoolResources: [{ resources: { gpu: { deserved: 0, overQuotaWeight: 3 } } }],
+      } as never);
+    });
+
+    it("shows the department's approximate share of the pool from its weight", async () => {
+      setData({ snapshot: ref(proportionalPool) });
+      await mountStep();
+
+      expect(wrapper.text()).toContain("Department / Node pool capacity");
+      expect(wrapper.get('[aid="projects-gpu-capacity"]').text()).toContain("~36/144");
+      expect(wrapper.find('[aid="projects-gpu-capacity-help"]').exists()).toBe(true);
+      expect(table().props("quotaCeiling")).toBeUndefined();
+    });
+
+    it("shows only the pool's capacity when the user can't read every department's weight", async () => {
+      setData({ snapshot: ref(proportionalPool), departmentTotalsComplete: ref(false) });
+      await mountStep();
+
+      expect(wrapper.text()).toContain("Total node pool capacity");
+      expect(wrapper.get('[aid="projects-gpu-capacity"]').text()).not.toContain("/");
+    });
+
+    it("shows only the pool's capacity when the department totals fail to load", async () => {
+      vi.mocked(orgUnitService.sumDepartmentNodePoolResources).mockRejectedValue(new Error("boom"));
+      setData({ snapshot: ref(proportionalPool) });
+      await mountStep();
+
+      expect(wrapper.text()).toContain("Total node pool capacity");
+      expect(wrapper.find('[aid="department-quota-error"]').exists()).toBe(false);
+    });
   });
 
   it("saves project rows through the projects API, then clears the draft", async () => {
