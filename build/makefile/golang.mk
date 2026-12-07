@@ -125,10 +125,10 @@ GO_ACC_COMMAND=go install github.com/ory/go-acc@v0.2.8 && \
 
 GO_LDFLAGS=''
 
-# Comma-separated key=value list read by runai-common-packages/config/buildflags.
+# Comma-separated key=value list read by runai-common-packages/config/bflags.
 # Appended to GO_LDFLAGS so a service that sets its own GO_LDFLAGS keeps both.
 BUILD_FLAGS=
-BUILD_FLAGS_LDFLAG=$(if ${BUILD_FLAGS},' -X github.com/dsx-ai-factory/run-ai/runai-common-packages/config/buildflags.raw=${BUILD_FLAGS}')
+BUILD_FLAGS_LDFLAG=$(if ${BUILD_FLAGS},' -X github.com/dsx-ai-factory/run-ai/runai-common-packages/config/bflags.raw=${BUILD_FLAGS}')
 
 # Build tags for lint-go.
 GO_BUILD_TAGS?=

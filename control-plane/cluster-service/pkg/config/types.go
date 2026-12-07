@@ -16,7 +16,7 @@ type Service struct {
 	ClusterCleanerRunTiming                time.Duration `mapstructure:"cluster_cleaner_run_timing"`
 	PubsubInitialized                      bool
 	// UseMocks swaps the authorization client and the service clients for permissive mocks. Integration tests only.
-	UseMocks bool `mapstructure:"use_mocks" config:"buildflag"`
+	UseMocks bool `mapstructure:"use_mocks" config:"bflag"`
 }
 
 func (s *Service) SetDefaults() {
