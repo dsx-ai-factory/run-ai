@@ -646,7 +646,7 @@ func (a *WorkflowsAPIService) GetWorkflowProgressExecute(r ApiGetWorkflowProgres
 		return localVarReturnValue, nil, &GenericOpenAPIError{error: err.Error()}
 	}
 
-	localVarPath := localBasePath + "/api/v1/workloads/{workloadId}/workflow-progress"
+	localVarPath := localBasePath + "/api/v1/workflows/{workloadId}/progress"
 	localVarPath = strings.Replace(localVarPath, "{"+"workloadId"+"}", url.PathEscape(parameterValueToString(r.workloadId, "workloadId")), -1)
 
 	localVarHeaderParams := make(map[string]string)
@@ -986,7 +986,7 @@ func (a *WorkflowsAPIService) UpdateWorkflowProgressExecute(r ApiUpdateWorkflowP
 		return nil, &GenericOpenAPIError{error: err.Error()}
 	}
 
-	localVarPath := localBasePath + "/api/v1/workloads/{workloadId}/workflow-progress"
+	localVarPath := localBasePath + "/api/v1/workflows/{workloadId}/progress"
 	localVarPath = strings.Replace(localVarPath, "{"+"workloadId"+"}", url.PathEscape(parameterValueToString(r.workloadId, "workloadId")), -1)
 
 	localVarHeaderParams := make(map[string]string)

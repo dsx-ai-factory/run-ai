@@ -100,9 +100,6 @@ paths:
   /api/v1/workloads/{workloadId}/pods:
     $ref: './resources/WorkloadPods.yaml'
 
-  /api/v1/workloads/{workloadId}/workflow-progress:
-    $ref: "./resources/WorkflowProgress.yaml"
-
   /api/v1/workloads/pods/count:
     $ref: './resources/WorkloadPodsCount.yaml'
 
@@ -204,6 +201,8 @@ paths:
     $ref: "./resources/Workflows.yaml"
   /api/v1/workflows/{workloadId}:
     $ref: "./resources/WorkflowsById.yaml"
+  /api/v1/workflows/{workloadId}/progress:
+    $ref: "./resources/WorkflowProgress.yaml"
   /api/v1/workflows/progress-sync:
     $ref: "./resources/WorkflowProgressSync.yaml"
 
