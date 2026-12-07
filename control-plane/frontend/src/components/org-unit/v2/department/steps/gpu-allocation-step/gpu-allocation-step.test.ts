@@ -115,6 +115,55 @@ describe("GpuAllocationStep", () => {
     expect(wrapper.find('[aid="pool-gpu-capacity"]').text()).toContain("16");
   });
 
+  describe("capacity header", () => {
+    const poolWith = (schedulingCapabilities: Record<string, boolean>) => ref({ ...POOL, schedulingCapabilities });
+    const header = () => wrapper.get('[aid="pool-gpu-capacity"]').text();
+    const title = () => wrapper.get('[aid="pool-gpu-capacity-title"]').text();
+
+    it("shows the department's quota over the pool's capacity in a quota pool", async () => {
+      await mountStep();
+
+      expect(title()).toBe("Department / Node pool capacity");
+      expect(header()).toContain("5/16");
+      expect(wrapper.find('[aid="pool-gpu-capacity-help"]').exists()).toBe(false);
+    });
+
+    it("shows only the pool's total in a ranked pool without quota", async () => {
+      setData({ snapshot: poolWith({ quota: false, ranks: true, adjustableWeights: true }) });
+      await mountStep();
+
+      expect(title()).toBe("Total node pool capacity");
+      expect(header()).not.toContain("/");
+    });
+
+    it("shows the department's approximate share from its weight in a proportional pool", async () => {
+      setData({
+        snapshot: poolWith({ quota: false, ranks: false, adjustableWeights: true }),
+        aggregates: ref({ all: { weightsSum: 8, rawWeightsSum: 8, deservedSum: 7 } }),
+      });
+      await mountStep();
+
+      expect(title()).toBe("Department / Node pool capacity");
+      expect(header()).toContain("~4/16");
+      expect(wrapper.find('[aid="pool-gpu-capacity-help"]').exists()).toBe(true);
+
+      table().vm.$emit("edit", { id: DEPARTMENT_ID, weight: 6 });
+      await flushPromises();
+      expect(header()).toContain("~8/16");
+    });
+
+    it("falls back to the pool's total when the user can't read every department's weight", async () => {
+      setData({
+        snapshot: poolWith({ quota: false, ranks: false, adjustableWeights: true }),
+        aggregates: ref({ all: { weightsSum: 2, rawWeightsSum: 2, deservedSum: 5 } }),
+        totalsComplete: ref(false),
+      });
+      await mountStep();
+
+      expect(title()).toBe("Total node pool capacity");
+    });
+  });
+
   it("fetches the department's row when it isn't on the loaded pages", async () => {
     setData({ baselineRows: ref([row("dep-2", 2)]) });
     await mountStep();

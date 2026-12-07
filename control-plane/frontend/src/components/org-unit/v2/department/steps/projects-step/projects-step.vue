@@ -5,22 +5,13 @@
 
 <template>
   <div ref="stepRef" class="projects-step" :aid="`department-projects-${nodePoolName}`">
-    <div class="capacity-overview">
-      <div class="capacity-label text-b-subtitle1">{{ capacityTitle }}</div>
-      <div class="capacity" aid="projects-gpu-capacity">
-        <q-skeleton
-          v-if="isCapacityLoading"
-          type="text"
-          width="72px"
-          height="32px"
-          aid="projects-gpu-capacity-loading"
-          aria-label="Loading capacity"
-        />
-        <template v-else>
-          <span class="capacity-number">{{ capacityLabel }}</span> <span class="capacity-unit">GPUs</span>
-        </template>
-      </div>
-    </div>
+    <capacity-overview
+      aid="projects-gpu-capacity"
+      :title="capacityHeader.title"
+      :value="capacityHeader.value"
+      :tooltip="capacityHeader.tooltip"
+      :loading="isCapacityLoading"
+    />
     <runai-section-title flat class="capacity-description" :title="description" />
     <q-banner v-if="loadError" class="text-negative" role="alert"
       >{{ loadError }}<template #action><runai-btn aid="retry-projects" flat label="Retry" @click="refresh" /></template
@@ -114,12 +105,18 @@ import { NodePoolSchedulingSettings } from "@/components/node-pools/node-pool-sc
 import { NodePoolNewProjectDialog } from "@/components/node-pools/node-pool-new-project-dialog";
 import { useNodePoolSchedulingData } from "@/composables/node-pool/use-node-pool-scheduling-data.composable";
 import { useOrgUnitSchedulingEdits } from "@/composables/org-unit/use-org-unit-scheduling-edits.composable";
+import { CapacityOverview } from "@/components/org-unit/v2/department/steps/capacity-overview";
 import {
+  ECapacityHeaderTitle,
   EOrgUnitSchedulingEntity,
+  WEIGHT_SHARE_CAPACITY_TOOLTIP,
+  adjustableSchedulerWeight,
   schedulingTotalsWithEdits,
   toSchedulingCapabilities,
+  weightShareOfCapacity,
   type SchedulingDraft,
 } from "@/models/node-pool-scheduling.model";
+import { loadSchedulingTotals } from "@/composables/node-pool/node-pool-scheduling-data.util";
 import { ENTITY_PRIORITY_SELECT_OPTIONS } from "@/models/org-unit.model";
 import { getGpuSchedulingFields } from "@/models/scheduling-mode.model";
 import { orgUnitService } from "@/services/control-plane/org-unit.service/org-unit.service";
@@ -156,6 +153,7 @@ const {
   resources,
   permissions,
   totalsComplete,
+  departmentTotalsComplete,
   canEditDepartment,
   loadError,
   loading,
@@ -208,33 +206,54 @@ function projectsOverDepartmentQuota(edited: SchedulingDraft): string | undefine
   return `Projects' quota totals ${finiteTotal} GPUs, above the department's quota of ${ceiling} GPUs. Reduce projects' quota to save.`;
 }
 
-const hasQuota = computed(() => getGpuSchedulingFields(toSchedulingCapabilities(draft.value)).guaranteedGpus);
+const poolFields = computed(() => toSchedulingCapabilities(draft.value));
+const hasQuota = computed(() => getGpuSchedulingFields(poolFields.value).guaranteedGpus);
+const showsWeightShare = computed(() => !hasQuota.value && !poolFields.value.ranks);
 
 const departmentQuota = ref<number>();
+const departmentWeight = ref<number>();
+const departmentWeightsSum = ref<number>();
 const departmentQuotaLoading = ref(true);
 const departmentQuotaError = ref("");
 let departmentQuotaRequest = 0;
+async function loadDepartmentTotals(loadedPool: { id: string; clusterId: string }) {
+  try {
+    return await loadSchedulingTotals({ poolId: loadedPool.id, clusterId: loadedPool.clusterId });
+  } catch {
+    return undefined;
+  }
+}
 async function loadDepartmentQuota(loadedPool: { id: string; clusterId: string }): Promise<void> {
   const request = ++departmentQuotaRequest;
   departmentQuotaLoading.value = true;
   departmentQuotaError.value = "";
   try {
-    const page = await orgUnitService.getDepartmentNodePoolResources(
-      [
-        filterUtil.getEqualsFilterString(DepartmentNodePoolResourcesFilterSortFields.ClusterId, loadedPool.clusterId),
-        filterUtil.getEqualsFilterString(DepartmentNodePoolResourcesFilterSortFields.NodePoolId, loadedPool.id),
-        filterUtil.getEqualsFilterString(DepartmentNodePoolResourcesFilterSortFields.OrgUnitId, props.departmentId),
-      ],
-      DepartmentNodePoolResourcesFilterSortFields.OrgUnitId,
-      "asc",
-      0,
-      1,
-    );
-    if (request === departmentQuotaRequest)
-      departmentQuota.value = page.nodePoolResources[0]?.resources.gpu?.deserved ?? undefined;
+    const [page, departmentTotals] = await Promise.all([
+      orgUnitService.getDepartmentNodePoolResources(
+        [
+          filterUtil.getEqualsFilterString(DepartmentNodePoolResourcesFilterSortFields.ClusterId, loadedPool.clusterId),
+          filterUtil.getEqualsFilterString(DepartmentNodePoolResourcesFilterSortFields.NodePoolId, loadedPool.id),
+          filterUtil.getEqualsFilterString(DepartmentNodePoolResourcesFilterSortFields.OrgUnitId, props.departmentId),
+        ],
+        DepartmentNodePoolResourcesFilterSortFields.OrgUnitId,
+        "asc",
+        0,
+        1,
+      ),
+      loadDepartmentTotals(loadedPool),
+    ]);
+    if (request !== departmentQuotaRequest) return;
+    const department = page.nodePoolResources[0];
+    departmentQuota.value = department?.resources.gpu?.deserved ?? undefined;
+    departmentWeight.value = department
+      ? adjustableSchedulerWeight(department.resources.gpu?.overQuotaWeight)
+      : undefined;
+    departmentWeightsSum.value = departmentTotals?.ranks?.reduce((sum, entry) => sum + (entry.weightsSum ?? 0), 0);
   } catch {
     if (request === departmentQuotaRequest) {
       departmentQuota.value = undefined;
+      departmentWeight.value = undefined;
+      departmentWeightsSum.value = undefined;
       departmentQuotaError.value =
         "The department's quota couldn't be loaded, so projects' quota isn't checked against it.";
     }
@@ -258,20 +277,30 @@ const quotaCeiling = computed(() =>
   hasQuota.value && departmentQuota.value != null && departmentQuota.value >= 0 ? departmentQuota.value : undefined,
 );
 
-// barak:todo ask UX what the department's number is when the pool has no quota; until then only the pool's capacity shows.
-const capacityTitle = computed(() => (hasQuota.value ? "Department / Node pool capacity" : "Total node pool capacity"));
 const isCapacityLoading = computed(
   () =>
     (loading.value && resources.value?.gpus == null) ||
-    (hasQuota.value && departmentQuotaLoading.value && !loadError.value),
+    ((hasQuota.value || showsWeightShare.value) && departmentQuotaLoading.value && !loadError.value),
 );
 // GPU telemetry can still be retrying in the background; a pool's capacity is never unlimited.
 const poolCapacityLabel = computed(() => (resources.value?.gpus != null ? String(resources.value.gpus) : "Unknown"));
-const capacityLabel = computed(() => {
-  if (!hasQuota.value) return poolCapacityLabel.value;
-  const department =
-    departmentQuota.value == null ? "Unknown" : departmentQuota.value < 0 ? "Unlimited" : departmentQuota.value;
-  return `${department}/${poolCapacityLabel.value}`;
+const capacityHeader = computed(() => {
+  if (hasQuota.value) {
+    const department =
+      departmentQuota.value == null ? "Unknown" : departmentQuota.value < 0 ? "Unlimited" : departmentQuota.value;
+    return { title: ECapacityHeaderTitle.Department, value: `${department}/${poolCapacityLabel.value}` };
+  }
+  // A user who can't read every department in the cluster gets a partial weight total, which overstates the share.
+  const share = departmentTotalsComplete.value
+    ? weightShareOfCapacity(departmentWeight.value, departmentWeightsSum.value, resources.value?.gpus)
+    : undefined;
+  if (showsWeightShare.value && share != null)
+    return {
+      title: ECapacityHeaderTitle.Department,
+      value: `~${share}/${poolCapacityLabel.value}`,
+      tooltip: WEIGHT_SHARE_CAPACITY_TOOLTIP,
+    };
+  return { title: ECapacityHeaderTitle.Pool, value: poolCapacityLabel.value };
 });
 const description = computed(() =>
   props.isOnlyNodePool
@@ -314,38 +343,6 @@ defineExpose({ save, discard, isDirty, savesInFooter });
   :deep(.department-table-content) {
     padding-bottom: 0;
   }
-}
-
-.capacity-overview {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 18px 20px 0;
-}
-
-.capacity-label {
-  color: var(--b-text-sub);
-}
-
-.capacity {
-  display: flex;
-  align-items: flex-end;
-  gap: var(--space-s);
-}
-
-.capacity-number {
-  font-size: 24px;
-  font-weight: 600;
-  line-height: 32px;
-  letter-spacing: 0.0703px;
-  color: var(--b-text-main);
-}
-
-.capacity-unit {
-  font-size: 14px;
-  font-weight: 500;
-  line-height: 20px;
-  letter-spacing: -0.1504px;
 }
 
 .capacity-description {

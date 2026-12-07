@@ -74,6 +74,7 @@ export function useNodePoolSchedulingData(poolId: Ref<string>, options: INodePoo
         )
       : coversCluster(departmentScopes.value[Action.Read]),
   );
+  const departmentTotalsComplete = computed(() => coversCluster(departmentScopes.value[Action.Read]));
   const canCreateProject = computed(
     () =>
       isProject &&
@@ -425,6 +426,7 @@ export function useNodePoolSchedulingData(poolId: Ref<string>, options: INodePoo
     resources,
     permissions,
     totalsComplete,
+    departmentTotalsComplete,
     canEditDepartment,
     canCreateProject,
     canResetResources,

@@ -350,7 +350,7 @@ describe("DepartmentEditFormV3", () => {
     const panel = wrapper.findComponent(NodePoolsPriorityList);
     expect(panel.props("nodePools")).toEqual([mockCpuDisabledNodePool.name, mockCpuEnabledNodePool.name]);
     expect(panel.props("disabledNodePools")).toEqual([mockCpuDisabledNodePool.name]);
-    expect(panel.props("disabledNodePoolTooltip")).toBe("To enable CPU quota go to the node pool's form");
+    expect(panel.props("disabledNodePoolTooltip")).toBe("To enable CPU quota, go to the node pool's form.");
     expect(panel.props("modelValue")).toBe(mockCpuEnabledNodePool.name);
   });
 

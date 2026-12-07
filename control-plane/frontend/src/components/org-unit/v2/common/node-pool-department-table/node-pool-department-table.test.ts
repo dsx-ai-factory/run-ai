@@ -190,6 +190,17 @@ describe("header tooltips", () => {
     }
   });
 
+  it("calls a project's minimum weight a share in ranked mode", () => {
+    const wrapper = mountHeaders(ESchedulingMode.Ranked, EOrgUnitSchedulingEntity.Project);
+    try {
+      expect(wrapper.get("th.column-weight").text()).toContain(
+        "A project with 0 guaranteed GPUs gets the minimum weight (<0.1% share) and receives resources only when higher ranks or other projects in its rank leave capacity unused.",
+      );
+    } finally {
+      wrapper.unmount();
+    }
+  });
+
   it.each([
     { entity: EOrgUnitSchedulingEntity.Project, says: true },
     { entity: EOrgUnitSchedulingEntity.Department, says: false },
@@ -197,7 +208,7 @@ describe("header tooltips", () => {
     const wrapper = mountHeaders(ESchedulingMode.Ranked, entity);
     try {
       const text = wrapper.get("th.column-result").text();
-      expect(text).toContain("Turn on Simulate workload demand");
+      expect(text.includes("Turn on Simulate workload demand")).toBe(!says);
       expect(text.includes("The simulation assumes no other department is using GPUs.")).toBe(says);
     } finally {
       wrapper.unmount();
