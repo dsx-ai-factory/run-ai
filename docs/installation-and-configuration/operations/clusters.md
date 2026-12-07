@@ -413,3 +413,50 @@ If you have ensured that all prerequisites are installed and the status still sh
    2. This section provides detailed information about any missing resources or prerequisites. Review this information to identify what is needed
 
 </Accordion>
+
+<Accordion title="GPU fractions are not ready because the MPS daemon runs out of memory">
+
+**GPU fractions are not ready because the MPS daemon runs out of memory**
+
+**Description:** On each GPU node, the `gpu-fractioning-mpsd` DaemonSet runs the MPS control daemon that GPU fractions rely on. The memory of this daemon grows with the number of GPUs on the node. When it reaches the container memory limit, Kubernetes stops the container with `OOMKilled`. The `GpuFractioningConfig` named `default` then reports `Ready=False`, and the cluster shows Missing prerequisites with a `gpu-fractioning` reason that starts with `not ready: MpsdReady`.
+
+The gpu-fractioning operator restores the DaemonSet spec that it manages, so editing the DaemonSet does not change the limit. From gpu-fractioning v0.1.9, the default memory limit of the `mpsd` container is `1Gi` instead of `256Mi`, and you can override its requests and limits through the cluster Helm values.
+
+**Mitigation:**
+
+1. List the MPS daemon pods and look for pods that keep restarting or are in `CrashLoopBackOff`:
+
+    ```bash
+    kubectl get pods -n runai -l app.kubernetes.io/managed-by=gpu-fractioning,app.kubernetes.io/component=mpsd
+    ```
+2. Describe one of these pods and confirm that the last state of the `mpsd` container is `Terminated` with reason `OOMKilled`:
+
+    ```bash
+    kubectl describe pod <pod-name> -n runai
+    ```
+3. Check the gpu-fractioning chart version that the cluster runs. If it is earlier than v0.1.9, upgrade the cluster to a version that bundles gpu-fractioning v0.1.9 or later before you continue:
+
+    ```bash
+    kubectl get gpufractioningconfig default -o jsonpath='{.metadata.labels.helm\.sh/chart}'
+    ```
+4. Set a higher memory limit for the `mpsd` container in the cluster Helm values. If you are using [Guided Installation](../installation/guided-installation/README.md), set the same keys under `cluster.customHelmValues` in your `config.yaml`. Refer to [Helm Chart Values](../configuration/cluster-config.md#helm-chart-values) for details. For example:
+
+    ```yaml
+    # values.yaml
+    kai-resource-management:
+      kai-scheduler:
+        gpu-fractioning:
+          mpsd:
+            resources:
+              limits:
+                memory: 2Gi
+    ```
+5. Apply the values to the cluster. With Helm, run `helm upgrade` for the `runai-cluster` release as described in [Upgrade the Cluster](../upgrade/upgrade.md#upgrade-the-cluster). The chart writes the value to `spec.mpsDaemon.resources` of `GpuFractioningConfig/default`, and the operator rolls out the DaemonSet with the new limit.
+6. Verify that the value reached the `GpuFractioningConfig` and that the MPS daemon pods are running:
+
+    ```bash
+    kubectl get gpufractioningconfig default -o jsonpath='{.spec.mpsDaemon.resources}'
+    kubectl get pods -n runai -l app.kubernetes.io/managed-by=gpu-fractioning,app.kubernetes.io/component=mpsd
+    ```
+
+</Accordion>
