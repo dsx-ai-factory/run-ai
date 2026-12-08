@@ -50,6 +50,7 @@ var _ = Describe("ClusterSnapshot", func() {
 			cluster := &api.DisplayedCluster{
 				Status: &api.ClusterDisplayedStatus{
 					Config: &api.ClusterReportedConfig{
+						WorkflowWrapperImage:                   ptr.To("mirror.example.com/runai/workflow-wrapper@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"),
 						GitSyncImage:                           ptr.To("reg.example.com/git-sync:v1"),
 						S3FileSystemImage:                      ptr.To("reg.example.com/goofys:v2"),
 						S3FileSystemMountCheckImage:            ptr.To("reg.example.com/goofys:v2"),
@@ -84,6 +85,7 @@ var _ = Describe("ClusterSnapshot", func() {
 			Expect(snapshot).NotTo(BeNil())
 			Expect(*snapshot.GitSyncImage).To(Equal("reg.example.com/git-sync:v1"))
 			Expect(*snapshot.S3FileSystemImage).To(Equal("reg.example.com/goofys:v2"))
+			Expect(*snapshot.WorkflowWrapperImage).To(Equal("mirror.example.com/runai/workflow-wrapper@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"))
 			Expect(*snapshot.S3FileSystemMountCheckImage).To(Equal("reg.example.com/goofys:v2"))
 			Expect(*snapshot.RunaiOauth2ProxyImage).To(Equal("reg.example.com/oauth2-proxy:v3"))
 			Expect(*snapshot.RunaiOauth2ProxyUsernameLoaderImage).To(Equal("reg.example.com/username-loader:v4"))
@@ -126,6 +128,7 @@ var _ = Describe("ClusterSnapshot", func() {
 			Expect(snapshot).NotTo(BeNil())
 			Expect(*snapshot.GitSyncImage).To(Equal("reg.example.com/git-sync:v1"))
 			Expect(snapshot.S3FileSystemImage).To(BeNil())
+			Expect(snapshot.WorkflowWrapperImage).To(BeNil())
 			Expect(snapshot.S3FileSystemMountCheckImage).To(BeNil())
 			Expect(snapshot.RunaiOauth2ProxyImage).To(BeNil())
 			Expect(snapshot.ExternalAuthUrlEnabled).To(BeNil())

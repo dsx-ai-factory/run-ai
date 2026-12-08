@@ -17,6 +17,7 @@ import (
 const openshiftPlatformType = "openshift"
 
 type ClusterStorageConfig interface {
+	WorkflowWrapperImage() string
 	GitSyncImage() string
 	GitSyncResources() (corev1.ResourceRequirements, error)
 	IsCustomCAGitEnabled() bool
@@ -62,6 +63,7 @@ type ClusterStorageConfig interface {
 }
 
 type StaticClusterStorageConfig struct {
+	workflowWrapperImage string
 	gitSyncImage         string
 	gitSyncResources     configuredResourceRequirements
 	isCustomCAGitEnabled bool
@@ -103,7 +105,8 @@ type StaticClusterStorageConfig struct {
 	dinfGPUNetworkAcceleration bool
 }
 
-func (c StaticClusterStorageConfig) GitSyncImage() string { return c.gitSyncImage }
+func (c StaticClusterStorageConfig) WorkflowWrapperImage() string { return c.workflowWrapperImage }
+func (c StaticClusterStorageConfig) GitSyncImage() string         { return c.gitSyncImage }
 func (c StaticClusterStorageConfig) GitSyncResources() (corev1.ResourceRequirements, error) {
 	return c.gitSyncResources.valueOr(corev1.ResourceRequirements{})
 }
@@ -293,6 +296,7 @@ func NewClusterStorageConfigFromCluster(cluster *clustersApi.DisplayedCluster, o
 
 	var gitCA, s3CA, authCA *clustersApi.ClusterReportedCustomCA
 	if config != nil {
+		cfg.workflowWrapperImage = config.GetWorkflowWrapperImage()
 		cfg.gitSyncImage = config.GetGitSyncImage()
 		cfg.s3FsImage = config.GetS3FileSystemImage()
 		cfg.s3FsMountCheckImage = config.GetS3FileSystemMountCheckImage()

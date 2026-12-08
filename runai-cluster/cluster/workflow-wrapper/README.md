@@ -64,9 +64,19 @@ clusterConfig:
       pullPolicy: IfNotPresent
 ```
 
-Configuring this field does not enable injection or change submitted workflows.
-The workflow consumer is intentionally not connected yet; when added, it must
-consume this configuration rather than introduce a second image-selection path.
+The image follows the existing git-sync/goofys reporting path. The operator
+resolves the configured image into `runai-public.configuration.workflowWrapperImage`.
+Cluster-sync reports it as `status.config.workflowWrapperImage` through
+cluster-service. The control-plane composer exposes the target cluster's value
+through `ClusterStorageConfig.WorkflowWrapperImage()`. Mirror and digest overrides
+are preserved; an older cluster that does not report the image leaves it empty,
+without a control-plane image fallback. No database migration is required because
+reported configuration is stored in the existing JSONB status.
+
+Configuring or reporting this field does not enable injection or change submitted
+workflows. The workflow injector is intentionally not connected yet; when added,
+it must consume this per-cluster configuration. There is no separate workflow
+image setting for users and no runtime dependency on an image inventory file.
 The installer interface is `--install <destination>`; command handoff accepts
 `-- <command> [args...]`. The wrapper still only prints hello and executes the
 application; execution coordination and storage behavior remain future work.

@@ -32,6 +32,7 @@ import (
 	prometheusv1 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1/prometheus"
 	internalv1 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1/runai-internal"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/resource"
 	"k8s.io/apimachinery/pkg/version"
@@ -116,6 +117,44 @@ func TestRunaiPublicRejectsInvalidInjectedContainerResources(t *testing.T) {
 	assert.Error(t, err)
 	assert.Contains(t, err.Error(), "oauth2Proxy resources")
 	assert.Contains(t, err.Error(), "must not be negative")
+}
+
+func TestRunaiPublic_WorkflowWrapperImage(t *testing.T) {
+	const digest = "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+	for _, tc := range []struct {
+		name  string
+		image *common.Image
+		want  *string
+	}{
+		{name: "unconfigured"},
+		{
+			name: "tag",
+			image: &common.Image{
+				Registry: ptr.To("mirror.example.com/runai"), Name: ptr.To("workflow-wrapper"), Tag: ptr.To("release"),
+			},
+			want: ptr.To("mirror.example.com/runai/workflow-wrapper:release"),
+		},
+		{
+			name: "digest",
+			image: &common.Image{
+				Registry: ptr.To("mirror.example.com/runai"), Name: ptr.To("workflow-wrapper"), Tag: ptr.To(""), Digest: ptr.To(digest),
+			},
+			want: ptr.To("mirror.example.com/runai/workflow-wrapper@" + digest),
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			runaiConfig := getRunaiConfig()
+			runaiConfig.Spec.WorkflowWrapper.Image = tc.image
+			kbClient := createKubeClientMock(getTrainingOperatorCm())
+			kc := kcfake.New(kbClient, kbClient, createDynamicClient())
+			object, err := NewRunaiPublic("test", kc, runaiConfig).Object(&ContextMock{})
+			require.NoError(t, err)
+			out := v1.RunaiPublic{}
+			require.NoError(t, yaml.Unmarshal([]byte(object.(*corev1.ConfigMap).Data["runai-public"]), &out))
+			require.NotNil(t, out.Configuration)
+			assert.Equal(t, tc.want, out.Configuration.WorkflowWrapperImage)
+		})
+	}
 }
 
 func TestRunaiPublic_InitContainerConstructorInputs(t *testing.T) {
