@@ -9,11 +9,14 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
+	monitoringv1 "github.com/prometheus-operator/prometheus-operator/pkg/apis/monitoring/v1"
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 	rbacv1 "k8s.io/api/rbac/v1"
 	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+
+	runaiv1 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1"
 )
 
 var _ = Describe("specField", func() {
@@ -174,6 +177,32 @@ var _ = Describe("specsDiffer", func() {
 			existing := &corev1.ConfigMap{Data: map[string]string{"k": "v1"}}
 			desired := &corev1.ConfigMap{Data: map[string]string{"k": "v2"}}
 			Expect(specsDiffer(existing, desired)).To(BeTrue())
+		})
+	})
+
+	Context("with a stale RunaiConfig owner reference on a Prometheus", func() {
+		runaiConfigOwner := metav1.OwnerReference{
+			APIVersion: runaiv1.GroupVersion.String(),
+			Kind:       runaiv1.RunaiConfigKind,
+			Name:       "runai",
+		}
+
+		It("returns true when only the existing object carries it", func() {
+			existing := &monitoringv1.Prometheus{ObjectMeta: metav1.ObjectMeta{OwnerReferences: []metav1.OwnerReference{runaiConfigOwner}}}
+			desired := &monitoringv1.Prometheus{}
+			Expect(specsDiffer(existing, desired)).To(BeTrue())
+		})
+
+		It("returns false when the desired object still sets it", func() {
+			existing := &monitoringv1.Prometheus{ObjectMeta: metav1.ObjectMeta{OwnerReferences: []metav1.OwnerReference{runaiConfigOwner}}}
+			desired := existing.DeepCopy()
+			Expect(specsDiffer(existing, desired)).To(BeFalse())
+		})
+
+		It("is ignored for other kinds", func() {
+			existing := &appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{OwnerReferences: []metav1.OwnerReference{runaiConfigOwner}}}
+			desired := &appsv1.Deployment{}
+			Expect(specsDiffer(existing, desired)).To(BeFalse())
 		})
 	})
 })

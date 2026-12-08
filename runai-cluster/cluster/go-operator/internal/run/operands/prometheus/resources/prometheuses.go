@@ -67,6 +67,10 @@ func (r *PrometheusResource) Object(ctx context.Context) (client.Object, error) 
 	prom.Namespace = name
 	prom.Name = name
 
+	// The object is built on top of the live one, so a RunaiConfig owner reference set by
+	// operators before 2.22 would otherwise be carried over forever.
+	controller_utils.RemoveOwnerReferencesOfKind(prom, runaiv1.Group, runaiv1.RunaiConfigKind)
+
 	monitoredNamespaces, err := getMonitoredNamespaces(ctx, r.runaiConfig, r.k8sReader)
 	if err != nil {
 		return nil, err

@@ -12,6 +12,7 @@ import (
 	"reflect"
 	"sync"
 
+	monitoringv1 "github.com/prometheus-operator/prometheus-operator/pkg/apis/monitoring/v1"
 	"k8s.io/apimachinery/pkg/api/equality"
 	"k8s.io/apimachinery/pkg/types"
 
@@ -120,7 +121,23 @@ func specsDiffer(existing, desired client.Object) bool {
 		return !equality.Semantic.DeepEqual(existing, desired)
 	}
 	desiredSpec, _ := specField(desired)
-	return !equality.Semantic.DeepEqual(existingSpec, desiredSpec)
+	if !equality.Semantic.DeepEqual(existingSpec, desiredSpec) {
+		return true
+	}
+	return hasStaleRunaiConfigOwnerRef(existing, desired)
+}
+
+// hasStaleRunaiConfigOwnerRef reports whether a Prometheus still carries a RunaiConfig owner
+// reference that the desired object no longer sets. Prometheus objects created before 2.22 were
+// owned by the RunaiConfig; since then the operator doesn't set it, and because only Spec is
+// compared the stale reference would otherwise never be removed. Deliberately limited to
+// Prometheus: see the trade-off described on specsDiffer.
+func hasStaleRunaiConfigOwnerRef(existing, desired client.Object) bool {
+	if _, ok := existing.(*monitoringv1.Prometheus); !ok {
+		return false
+	}
+	return HasOwnerReferenceOfKind(existing, runaiv1.Group, runaiv1.RunaiConfigKind) &&
+		!HasOwnerReferenceOfKind(desired, runaiv1.Group, runaiv1.RunaiConfigKind)
 }
 
 // specField returns obj.Spec via reflection, or (nil, false) if the type has no
