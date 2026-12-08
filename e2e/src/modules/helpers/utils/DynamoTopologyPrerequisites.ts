@@ -11,7 +11,6 @@ import { load } from 'js-yaml';
 import { get } from 'lodash-es';
 import { kubeCli } from '../../cli';
 import { versionUtils } from '../index';
-import { logger } from '../logger/logger';
 import { supportsDynamoRuntimeVersionOverride } from './DynamoFixtureUtils';
 import { SupportedVersions } from './SupporetedEnvsUtils';
 
@@ -66,9 +65,9 @@ export async function shouldRunDynamoPerComponentTopologyTests(): Promise<boolea
         const requiresGroveBindings = supportsDynamoRuntimeVersionOverride(definition, 'v1beta1');
         return !requiresGroveBindings || (await isGroveTopologyAwareSchedulingEnabled());
     } catch (error) {
-        if (Number(error.code) !== 404) {
-            logger.warn('Could not verify prerequisites for the Dynamo per-component topology tests');
+        if (Number(error?.code) === 404) {
+            return false;
         }
-        return false;
+        throw error;
     }
 }
