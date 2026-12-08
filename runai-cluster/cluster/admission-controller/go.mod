@@ -5,8 +5,8 @@ go 1.27.4
 require (
 	github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants v0.0.0-00010101000000-000000000000
 	github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/dra v0.0.0-00010101000000-000000000000
-	github.com/dsx-ai-factory/run-ai/runai-cluster/common/constants v0.0.0-20261207223828-431f5c4c59c2
-	github.com/dsx-ai-factory/run-ai/runai-cluster/common/priority v0.0.0-20261207223828-431f5c4c59c2
+	github.com/dsx-ai-factory/run-ai/runai-cluster/common/constants v0.0.0-20261208170435-1a6f982c36ae
+	github.com/dsx-ai-factory/run-ai/runai-cluster/common/priority v0.0.0-20261208170435-1a6f982c36ae
 	github.com/dsx-ai-factory/run-ai/runai-common-packages/fips v1.0.10
 	github.com/dyson/certman v0.2.1
 	github.com/golang/mock v1.6.0
@@ -60,7 +60,7 @@ require (
 	github.com/go-playground/universal-translator v0.18.2 // indirect
 	github.com/go-playground/validator/v10 v10.30.6 // indirect
 	github.com/go-viper/mapstructure/v2 v2.5.0 // indirect
-	github.com/google/gnostic-models v0.7.1 // indirect
+	github.com/google/gnostic-models v0.7.2 // indirect
 	github.com/google/uuid v1.6.0 // indirect
 	github.com/inconshreveable/mousetrap v1.1.0 // indirect
 	github.com/json-iterator/go v1.1.12 // indirect
