@@ -70,7 +70,7 @@ and bundled into [`swagger/_build/`](swagger/_build).
 │   ├── services/               # API service implementations
 │   ├── settings/               # Typed setting definitions + managers
 │   ├── sync/                   # Node-pool sync loop
-│   ├── test/                   # DB/service integration-style Ginkgo tests
+│   ├── test/                   # Service-level tests against mocks
 │   └── utils/
 ├── internal/
 │   ├── generated/              # OpenAPI-generated server stubs (do not edit)
@@ -147,7 +147,7 @@ To iterate on just the control-plane (rebuild + redeploy, reuse the cluster):
 
 | Target | Description |
 |--------|-------------|
-| `make test` | `test-ginkgo` + `integration-tests` — Ginkgo unit suites (`GINKGO_PROCS=4`, `GINKGO_COMPILERS=4`), then the docker-compose integration suite |
+| `make test` | `test-go` + `integration-tests` — unit tests with `go test`, then the docker-compose integration suite |
 | `make integration-tests` | Build and run the docker-compose environment (Postgres, NATS, cluster-service) and the integration tests |
 | `make coverage` | Open the HTML coverage report (`go tool cover`) |
 
