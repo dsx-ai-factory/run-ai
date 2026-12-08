@@ -43,7 +43,7 @@ Dependencies
 | `github.com/go-playground/validator/v10` | v10.30.6 | MIT | https://github.com/go-playground/validator/blob/v10.30.6/LICENSE |
 | `github.com/go-viper/mapstructure/v2` | v2.5.0 | MIT | https://pkg.go.dev/github.com/go-viper/mapstructure/v2@v2.5.0?tab=licenses |
 | `github.com/golang-jwt/jwt/v5` | v5.4.0 | MIT | https://pkg.go.dev/github.com/golang-jwt/jwt/v5@v5.4.0?tab=licenses |
-| `github.com/google/jsonschema-go/jsonschema` | v0.4.3 | MIT | https://github.com/google/jsonschema-go/blob/v0.4.3/LICENSE |
+| `github.com/google/jsonschema-go/jsonschema` | v0.4.4 | MIT | https://github.com/google/jsonschema-go/blob/v0.4.4/LICENSE |
 | `github.com/google/uuid` | v1.6.0 | BSD-3-Clause | https://github.com/google/uuid/blob/v1.6.0/LICENSE |
 | `github.com/leodido/go-urn` | v1.5.0 | MIT | https://github.com/leodido/go-urn/blob/v1.5.0/LICENSE |
 | `github.com/mattn/go-colorable` | v0.1.16 | MIT | https://github.com/mattn/go-colorable/blob/v0.1.16/LICENSE |
