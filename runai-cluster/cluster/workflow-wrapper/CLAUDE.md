@@ -1,7 +1,11 @@
 # Workflow wrapper
 
 Read the root AGENTS.md and this service's README.md. This is a standalone,
-standard-library-only Go module and an container artifact.
+standard-library-only Go module and a container artifact.
+
+`local-dev.sh` does not include this service in `RC_GO_SERVICES`. The README
+documents a manual local build using `runai-local/workflow-wrapper:0.0.0-dev`;
+that build does not deploy the image or enable injection.
 
 - Keep the wrapper as hello-world plus installation and command handoff until
   real execution behavior is explicitly requested.

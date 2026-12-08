@@ -181,7 +181,7 @@ var _ = Describe("ClusterInfoParser", func() {
 		})
 
 		It("maps init container constructor inputs when set", func() {
-			wrapper := "mirror.example.com/runai/workflow-wrapper@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+			wrapper := "reg.example.com/workflow-wrapper:v5"
 			gitSync := "reg.example.com/git-sync:v1"
 			s3 := "reg.example.com/goofys:v2"
 			oauth := "reg.example.com/oauth2-proxy:v3"

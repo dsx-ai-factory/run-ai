@@ -11,10 +11,10 @@ import (
 	"k8s.io/utils/ptr"
 )
 
-// WorkflowWrapper configures the executable delivered to workflow task containers.
-// Image configuration alone does not enable injection into workloads.
+// WorkflowWrapper selects the image containing the Run:ai wrapper that launches a workflow task's application command.
+// Selecting the image does not install the wrapper into workloads.
 type WorkflowWrapper struct {
-	// Image selects the wrapper artifact, including optional registry, tag and digest overrides.
+	// Image is the container image containing the Run:ai workflow task wrapper.
 	// +kubebuilder:validation:Optional
 	Image *common.Image `json:"image,omitempty"`
 }

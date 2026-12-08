@@ -29,6 +29,19 @@ Run this from the service directory after building the binaries. Docker handles
 registry authentication. This example does not configure a default publishing
 destination.
 
+## Local build (local-dev.sh)
+
+`local-dev.sh` does not include `workflow-wrapper` in `RC_GO_SERVICES`, so it
+does not build or deploy this image. To build a local image manually:
+
+```bash
+make build
+docker build -t runai-local/workflow-wrapper:0.0.0-dev .
+```
+
+The tag above is for this manual build. It does not install the image into
+workloads or enable injection.
+
 ## CI integration
 
 `artifact-metadata.json` registers a cluster container artifact. The existing
@@ -71,6 +84,10 @@ through `ClusterStorageConfig.WorkflowWrapperImage()`. Mirror and digest overrid
 are preserved; an older cluster that does not report the image leaves it empty,
 without a control-plane image fallback. No database migration is required because
 reported configuration is stored in the existing JSONB status.
+
+Current workflow composition does not call this getter or add wrapper init
+containers. The reported image is available for the future task installer;
+this change establishes its image-selection contract only.
 
 The shared `common.Image` type also exposes `pullPolicy` in the CRD. As with
 git-sync and the S3 filesystem image, this reporting path carries only the image

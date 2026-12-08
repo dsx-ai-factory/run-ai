@@ -17,6 +17,8 @@ import (
 const openshiftPlatformType = "openshift"
 
 type ClusterStorageConfig interface {
+	// WorkflowWrapperImage exposes the reported image for future task injection;
+	// current workflow composition does not install or invoke the wrapper.
 	WorkflowWrapperImage() string
 	GitSyncImage() string
 	GitSyncResources() (corev1.ResourceRequirements, error)

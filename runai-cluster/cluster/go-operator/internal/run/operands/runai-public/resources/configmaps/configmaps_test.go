@@ -8,6 +8,7 @@ package configmaps
 import (
 	"fmt"
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 
@@ -120,7 +121,7 @@ func TestRunaiPublicRejectsInvalidInjectedContainerResources(t *testing.T) {
 }
 
 func TestRunaiPublic_WorkflowWrapperImage(t *testing.T) {
-	const digest = "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+	digest := "sha256:" + strings.Repeat("a", 64)
 	for _, tc := range []struct {
 		name  string
 		image *common.Image

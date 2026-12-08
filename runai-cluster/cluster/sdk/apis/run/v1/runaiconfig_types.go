@@ -201,7 +201,8 @@ type RunaiConfigSpec struct {
 	// +kubebuilder:validation:Optional
 	InitCA *init_ca.InitCA `json:"init-ca,omitempty"`
 
-	// WorkflowWrapper configures the workflow task executable without enabling injection.
+	// WorkflowWrapper selects the image used to install the Run:ai task wrapper in workflow pods.
+	// The wrapper launches the task's application command. This setting does not enable pod injection.
 	// +kubebuilder:validation:Optional
 	WorkflowWrapper *workflow_wrapper.WorkflowWrapper `json:"workflow-wrapper,omitempty"`
 

@@ -51,7 +51,7 @@ var _ = Describe("NewClusterStorageConfigFromCluster", func() {
 	Context("images", func() {
 		It("maps the reported helper images through", func() {
 			config := clustersApi.ClusterReportedConfig{}
-			wrapper := "mirror.example.com/runai/workflow-wrapper@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+			wrapper := "my.registry/workflow-wrapper:custom"
 			config.SetWorkflowWrapperImage(wrapper)
 			config.SetGitSyncImage("my.registry/git-sync:custom")
 			config.SetS3FileSystemImage("my.registry/goofys:custom")

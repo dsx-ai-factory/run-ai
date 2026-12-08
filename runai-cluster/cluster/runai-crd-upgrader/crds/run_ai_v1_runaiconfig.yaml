@@ -24081,12 +24081,13 @@ spec:
                     type: object
                 type: object
               workflow-wrapper:
-                description: WorkflowWrapper configures the workflow task executable
-                  without enabling injection.
+                description: |-
+                  WorkflowWrapper selects the image used to install the Run:ai task wrapper in workflow pods.
+                  The wrapper launches the task's application command. This setting does not enable pod injection.
                 properties:
                   image:
-                    description: Image selects the wrapper artifact, including optional
-                      registry, tag and digest overrides.
+                    description: Image is the container image containing the Run:ai
+                      workflow task wrapper.
                     properties:
                       digest:
                         description: Digest pins the image by content digest, in the
