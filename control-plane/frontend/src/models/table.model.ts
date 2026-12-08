@@ -253,6 +253,7 @@ export type StatusColor = "success" | "warning" | "negative" | "info" | "neutral
 export interface IStatusColOptions {
   status: string;
   tooltipText?: string;
+  tooltipLines?: string[];
   displayAnimation: boolean;
   color?: StatusColor | string;
   filterKey?: string; //only for client side filtering
