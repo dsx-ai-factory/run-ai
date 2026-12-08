@@ -1,6 +1,6 @@
-# Contributor Workshop Setup
+# Development Setup
 
-If you're attending the Run:ai contributor workshop, please complete these steps **before the workshop**. The first setup builds all the images and takes a while (about 30 minutes or more), so doing it ahead of time leaves the workshop for actual work.
+Follow these steps to run the full Run:ai platform on your machine for development and testing. The first setup builds all the images and takes a while (about 30 minutes or more), so start it before you plan to work. For example, run it ahead of a workshop or hackathon.
 
 ## Prerequisites
 
