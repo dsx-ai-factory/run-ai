@@ -127,7 +127,7 @@ If your internal registry requires authentication, you must create the `runai-re
 
 Use the Helm command for the release type you are installing and update the values as follows. The `control-plane-airgap-values.yaml` file is written by the `airgap load` step in [Preparations](preparations.md#software-artifacts).
 
-* Replace `<WORKING_DIR>` with the `workingDir` path you set in `airgap-load.yaml`. `airgap load` extracts the bundle into `<WORKING_DIR>/bundle`. If `workingDir` is a relative path such as `./airgap-work`, it resolves from the directory where you ran `airgap load`: run Helm from that directory or use the equivalent absolute path.
+* Replace `<WORKING_DIR>` with the `workingDir` path you set in `airgap-load.yaml`. `airgap load` extracts the bundle into `<WORKING_DIR>/bundle`. Relative `workingDir` and `valuesDir` paths, such as `./airgap-work` and `./airgap-values`, resolve from the directory where you ran `airgap load`: run Helm from that directory or use the equivalent absolute paths for both.
 * Replace `control-plane-<VERSION>.tgz` with the full filename of the control plane Helm chart, located in the `<WORKING_DIR>/bundle/charts` folder.
 * Replace `<VALUES_DIR>` with the `valuesDir` path you set in `airgap-load.yaml` during [Preparations](preparations.md#software-artifacts) - this is where `control-plane-airgap-values.yaml` was written.
 * Replace `global.domain=<DOMAIN>` with the fully qualified domain name (FQDN) obtained in [FQDN and DNS](../../system-requirements/networking-setup.md#fqdn-and-dns).
@@ -288,7 +288,7 @@ If your internal registry requires authentication, you must create the `runai-re
 
 Use the Helm command for the release type you are installing and update the values as follows. The `control-plane-airgap-values.yaml` file is written by the `airgap load` step in [Preparations](preparations.md#software-artifacts).
 
-* Replace `<WORKING_DIR>` with the `workingDir` path you set in `airgap-load.yaml`. `airgap load` extracts the bundle into `<WORKING_DIR>/bundle`. If `workingDir` is a relative path such as `./airgap-work`, it resolves from the directory where you ran `airgap load`: run Helm from that directory or use the equivalent absolute path.
+* Replace `<WORKING_DIR>` with the `workingDir` path you set in `airgap-load.yaml`. `airgap load` extracts the bundle into `<WORKING_DIR>/bundle`. Relative `workingDir` and `valuesDir` paths, such as `./airgap-work` and `./airgap-values`, resolve from the directory where you ran `airgap load`: run Helm from that directory or use the equivalent absolute paths for both.
 * Replace `control-plane-<VERSION>.tgz` with the full filename of the control plane Helm chart, located in the `<WORKING_DIR>/bundle/charts` folder.
 * Replace `<VALUES_DIR>` with the `valuesDir` path you set in `airgap-load.yaml` during [Preparations](preparations.md#software-artifacts) - this is where `control-plane-airgap-values.yaml` was written.
 * Replace `<OPENSHIFT-CLUSTER-DOMAIN>` with the domain configured for the OpenShift cluster. To determine the OpenShift cluster domain, run `oc get routes -A`.
