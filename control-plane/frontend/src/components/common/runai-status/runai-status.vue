@@ -4,15 +4,51 @@
 -->
 
 <template>
-  <span :class="{ 'status-with-details': options.tooltipLines?.length }">
+  <span :class="{ 'status-with-details': options.issueDetails?.messages.length || options.tooltipLines?.length }">
     <span class="status-label">
       <span :class="getStatusClass"
         >{{ options.status }} <span v-if="displayUpdateTime" aid="status-update-time">({{ updateTime }})</span></span
       >
       <q-spinner-hourglass v-if="options.displayAnimation" class="on-left" />
     </span>
+    <template v-if="options.issueDetails?.messages.length">
+      <q-btn
+        class="status-info info-btn runai-icon-btn--default"
+        icon="ph-bold ph-info"
+        size="sm"
+        flat
+        round
+        aria-label="Show policy issues"
+        aria-haspopup="dialog"
+        @click.stop="isIssuesDialogOpen = true"
+      />
+      <runai-base-dialog
+        :model-value="isIssuesDialogOpen"
+        size="width-md"
+        body-max-height="min(400px, max(160px, calc(100dvh - 220px)))"
+        no-padding
+        @close="isIssuesDialogOpen = false"
+      >
+        <template #header>Policy issues</template>
+        <template #subheader>
+          {{ options.issueDetails.messages.length }}
+          {{ options.issueDetails.messages.length === 1 ? "issue" : "issues" }}
+          <span v-if="options.issueDetails.subject" class="issue-details-subject">
+            · {{ options.issueDetails.subject }}</span
+          >
+        </template>
+        <template #body>
+          <ul class="issue-details-list">
+            <li v-for="(message, index) in options.issueDetails.messages" :key="index">{{ message }}</li>
+          </ul>
+        </template>
+        <template #footer>
+          <q-btn color="primary" label="Close" @click="isIssuesDialogOpen = false" />
+        </template>
+      </runai-base-dialog>
+    </template>
     <runai-tooltip
-      v-if="options.tooltipLines?.length"
+      v-else-if="options.tooltipLines?.length"
       class="status-info"
       icon="ph-bold ph-info"
       aria-label="Show status information"
@@ -54,6 +90,7 @@
 <script lang="ts">
 import { defineComponent } from "vue";
 import type { PropType } from "vue";
+import { RunaiBaseDialog } from "@/components/common/runai-base-dialog";
 import { RunaiTooltip } from "@/components/common/runai-tooltip";
 
 //utils
@@ -64,13 +101,16 @@ import type { IStatusColOptions } from "@/models/table.model";
 
 export default defineComponent({
   name: "runai-status",
-  components: { RunaiTooltip },
+  components: { RunaiBaseDialog, RunaiTooltip },
   emits: ["tooltip-clicked"],
   props: {
     options: {
       type: Object as PropType<IStatusColOptions>,
       required: true,
     },
+  },
+  data() {
+    return { isIssuesDialogOpen: false };
   },
   computed: {
     displayUpdateTime(): boolean {
@@ -134,6 +174,26 @@ export default defineComponent({
   box-shadow: var(--shadow-s, 0 1px 6px rgb(0 0 0 / 15%));
   line-height: 1.4;
   overflow-wrap: anywhere;
+}
+
+.issue-details-subject,
+.issue-details-list {
+  overflow-wrap: anywhere;
+}
+
+.issue-details-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  user-select: text;
+
+  li {
+    padding: 12px 16px;
+  }
+
+  li + li {
+    border-top: 1px solid var(--border-subtle, #dedede);
+  }
 }
 
 .tooltip {

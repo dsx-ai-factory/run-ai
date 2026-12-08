@@ -251,7 +251,7 @@ describe("policies grid — Status column", () => {
     expect(statusOf(row)).toMatchObject({
       status: "Issues found",
       color: "warning",
-      tooltipLines: issues,
+      issueDetails: { messages: issues, subject: row.meta?.name },
     });
     expect(getField(column, row as unknown as Record<string, unknown>)).toBe("Issues found");
     const filters = [{ name: "status", term: "issues found", field: column.field }];

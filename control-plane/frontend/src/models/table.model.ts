@@ -254,6 +254,7 @@ export interface IStatusColOptions {
   status: string;
   tooltipText?: string;
   tooltipLines?: string[];
+  issueDetails?: { messages: string[]; subject?: string };
   displayAnimation: boolean;
   color?: StatusColor | string;
   filterKey?: string; //only for client side filtering
