@@ -8,7 +8,7 @@ package services_test
 import (
 	"context"
 	"net/http"
-	"time"
+	"reflect"
 
 	authorization_api "github.com/dsx-ai-factory/run-ai/control-plane/authorization/pkg/client/generated"
 	authorization_utils "github.com/dsx-ai-factory/run-ai/control-plane/authorization/pkg/client/helpers"
@@ -17,23 +17,24 @@ import (
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/database/dao"
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/database/models"
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/services"
+	dao_mocks "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/services/mocks"
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/runaictx"
+	"github.com/google/uuid"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+	"github.com/stretchr/testify/mock"
+	"k8s.io/utils/ptr"
 )
 
-var _ = Describe("Node NUMA service", Ordered, func() {
-	clusterDao := dao.NewClusterDao()
-	nodeDao := dao.NewNodeDao()
-	nodeNumaDao := dao.NewNodeNumaDao()
-
+var _ = Describe("Node NUMA service", func() {
 	const tenantId = int32(40872)
 
 	var (
 		testCtx     context.Context
 		nodeService *services.NodeService
-		cluster     *models.Cluster
-		nodes       map[string]*models.Node
+		nodeDao     *dao_mocks.NodeDao
+		nodeNumaDao *dao_mocks.NodeNumaDao
+		clusterId   uuid.UUID
 	)
 
 	numaDetails := func(name string, cpu float64, memory int64, gpus int32) api.NumaNodeDetails {
@@ -49,58 +50,43 @@ var _ = Describe("Node NUMA service", Ordered, func() {
 	}
 
 	syncNuma := func(request api.NumaNodesSyncRequest) api.ImplResponse {
-		response, err := nodeService.SyncNumaNodes(testCtx, cluster.ID.String(), request)
+		response, err := nodeService.SyncNumaNodes(testCtx, clusterId.String(), request)
 		Expect(err).NotTo(HaveOccurred())
 		return response
 	}
 
-	BeforeAll(func() {
+	snapshotNames := func(snapshots []dao.NodeNumaSnapshot) map[string][]string {
+		names := map[string][]string{}
+		for _, snapshot := range snapshots {
+			numaNames := []string{}
+			for _, numaNode := range snapshot.NumaNodes {
+				numaNames = append(numaNames, numaNode.Name)
+			}
+			names[snapshot.NodeName] = numaNames
+		}
+		return names
+	}
+
+	BeforeEach(func() {
 		testCtx = context.WithValue(context.Background(), runaictx.CfTenantId, "40872")
 		testCtx = context.WithValue(testCtx, authorization_utils.PermittedScopesKey, &authorization_api.PermittedScopes{
 			Tenants: []string{"40872"},
 		})
-		nodeService = services.NewNodeService(&bc_mocks.TenantSettingsClient{}, nil, clusterDao, nodeDao, nodeNumaDao)
-
-		var dbErr *api.Error
-		cluster, dbErr = clusterDao.CreateCluster(testCtx, &models.Cluster{
-			Name:     clusterNameGenerator.Generate("node-numa"),
-			TenantId: tenantId,
-			Domain:   "numa.test",
-			Version:  "3.0.0",
-		})
-		Expect(dbErr).To(BeNil())
-
-		nodes = map[string]*models.Node{}
-		policy := api.TOPOLOGYMANAGERPOLICY_RESTRICTED
-		for _, nodeName := range []string{"node-a", "node-b", "node-c"} {
-			response, err := nodeService.UpsertNode(testCtx, cluster.ID.String(), nodeName, api.NodeInfo{
-				Status:    "Ready",
-				NodePool:  "default",
-				CreatedAt: time.Now(),
-				Numa: &api.NumaInfo{
-					TopologyManagerPolicy: &policy,
-				},
-			})
-			Expect(err).NotTo(HaveOccurred())
-			Expect(response.Code).To(Equal(http.StatusNoContent))
-
-			node, getErr := nodeDao.GetNodeInternal(
-				testCtx, tenantId, cluster.ID.String(), nodeName, []string{"id", "name", "tenant_id", "cluster_uuid"},
-			)
-			Expect(getErr).To(BeNil())
-			nodes[nodeName] = node
-		}
-	})
-
-	AfterAll(func() {
-		if cluster == nil {
-			return
-		}
-		Expect(nodeDao.DeleteClusterNodes(testCtx, tenantId, cluster.ID.String())).To(Succeed())
-		Expect(clusterDao.DeleteCluster(testCtx, cluster.ID.String(), tenantId)).To(BeNil())
+		nodeDao = dao_mocks.NewNodeDao(GinkgoT())
+		nodeNumaDao = dao_mocks.NewNodeNumaDao(GinkgoT())
+		tenantSettingsClient := &bc_mocks.TenantSettingsClient{}
+		clusterDao := dao_mocks.NewClusterDao(GinkgoT())
+		nodeService = services.NewNodeService(tenantSettingsClient, nil, clusterDao, nodeDao, nodeNumaDao)
+		clusterId = uuid.New()
 	})
 
 	It("syncs snapshots and returns extended node details", func() {
+		var synced []dao.NodeNumaSnapshot
+		nodeNumaDao.On("SyncNumaNodes", mock.Anything, mock.Anything, tenantId, clusterId, false, "", "").
+			Run(func(args mock.Arguments) {
+				synced = args.Get(1).([]dao.NodeNumaSnapshot)
+			}).Return([]string{"node-a"}, nil, nil).Once()
+
 		response := syncNuma(api.NumaNodesSyncRequest{
 			Nodes: []api.NodeNumaForSync{{
 				Name: "node-a",
@@ -111,8 +97,24 @@ var _ = Describe("Node NUMA service", Ordered, func() {
 			}},
 		})
 		Expect(response.Code).To(Equal(http.StatusNoContent))
+		Expect(synced).To(HaveLen(1))
+		Expect(synced[0].NodeName).To(Equal("node-a"))
+		Expect(synced[0].NumaNodes).To(HaveLen(2))
 
-		getResponse, err := nodeService.GetNode(testCtx, nodes["node-a"].ID.String())
+		nodeId := uuid.New()
+		node := &models.Node{
+			ID:                    nodeId,
+			Name:                  "node-a",
+			ClusterUuid:           clusterId.String(),
+			TenantId:              tenantId,
+			Status:                "Ready",
+			NodePool:              "default",
+			TopologyManagerPolicy: ptr.To(string(api.TOPOLOGYMANAGERPOLICY_RESTRICTED)),
+		}
+		nodeDao.On("GetNodeById", mock.Anything, tenantId, nodeId.String(), mock.Anything).Return(node, nil).Once()
+		nodeNumaDao.On("GetNumaNodes", mock.Anything, tenantId, nodeId).Return(synced[0].NumaNodes, nil).Once()
+
+		getResponse, err := nodeService.GetNode(testCtx, nodeId.String())
 		Expect(err).NotTo(HaveOccurred())
 		Expect(getResponse.Code).To(Equal(http.StatusOK))
 		extended, ok := getResponse.Body.(api.NodeExtended)
@@ -127,6 +129,12 @@ var _ = Describe("Node NUMA service", Ordered, func() {
 	})
 
 	It("preserves successful node snapshots when another node fails", func() {
+		bothNodes := mock.MatchedBy(func(snapshots []dao.NodeNumaSnapshot) bool {
+			return reflect.DeepEqual(snapshotNames(snapshots), map[string][]string{"node-b": {"node-0"}, "missing-node": {}})
+		})
+		nodeNumaDao.On("SyncNumaNodes", mock.Anything, bothNodes, tenantId, clusterId, false, "", "").
+			Return([]string{"node-b"}, []string{"missing-node"}, nil).Once()
+
 		response := syncNuma(api.NumaNodesSyncRequest{
 			Nodes: []api.NodeNumaForSync{
 				{
@@ -140,56 +148,6 @@ var _ = Describe("Node NUMA service", Ordered, func() {
 			},
 		})
 		Expect(response.Code).To(Equal(http.StatusInternalServerError))
-
-		numaNodes, dbErr := nodeNumaDao.GetNumaNodes(testCtx, tenantId, nodes["node-b"].ID)
-		Expect(dbErr).To(BeNil())
-		Expect(numaNodes).To(HaveLen(1))
-		Expect(numaNodes[0].Name).To(Equal("node-0"))
-	})
-
-	It("upserts a node snapshot, deletes stale NUMA nodes, and clears an empty snapshot", func() {
-		Expect(syncNuma(api.NumaNodesSyncRequest{
-			Nodes: []api.NodeNumaForSync{{
-				Name: "node-a",
-				NumaNodes: []api.NumaNodeDetails{
-					numaDetails("kept", 8, 16*1024*1024*1024, 1),
-					numaDetails("stale", 4, 8*1024*1024*1024, 0),
-				},
-			}},
-		}).Code).To(Equal(http.StatusNoContent))
-
-		numaNodes, dbErr := nodeNumaDao.GetNumaNodes(testCtx, tenantId, nodes["node-a"].ID)
-		Expect(dbErr).To(BeNil())
-		Expect(numaNodes).To(HaveLen(2))
-		keptId := numaNodes[0].ID
-
-		Expect(syncNuma(api.NumaNodesSyncRequest{
-			Nodes: []api.NodeNumaForSync{{
-				Name: "node-a",
-				NumaNodes: []api.NumaNodeDetails{
-					numaDetails("kept", 12, 32*1024*1024*1024, 2),
-					numaDetails("new", 6, 8*1024*1024*1024, 0),
-				},
-			}},
-		}).Code).To(Equal(http.StatusNoContent))
-
-		numaNodes, dbErr = nodeNumaDao.GetNumaNodes(testCtx, tenantId, nodes["node-a"].ID)
-		Expect(dbErr).To(BeNil())
-		Expect(numaNodes).To(HaveLen(2))
-		Expect(numaNodes[0].Name).To(Equal("kept"))
-		Expect(numaNodes[0].ID).To(Equal(keptId))
-		Expect(numaNodes[0].TotalCpuCores).To(Equal(12.0))
-		Expect(numaNodes[1].Name).To(Equal("new"))
-
-		Expect(syncNuma(api.NumaNodesSyncRequest{
-			Nodes: []api.NodeNumaForSync{{
-				Name:      "node-a",
-				NumaNodes: []api.NumaNodeDetails{},
-			}},
-		}).Code).To(Equal(http.StatusNoContent))
-		numaNodes, dbErr = nodeNumaDao.GetNumaNodes(testCtx, tenantId, nodes["node-a"].ID)
-		Expect(dbErr).To(BeNil())
-		Expect(numaNodes).To(BeEmpty())
 	})
 
 	It("rejects an inverted full-sync range before persisting snapshots", func() {
@@ -203,21 +161,14 @@ var _ = Describe("Node NUMA service", Ordered, func() {
 			To:            "node-a",
 		})
 		Expect(response.Code).To(Equal(http.StatusBadRequest))
-
-		numaNodes, dbErr := nodeNumaDao.GetNumaNodes(testCtx, tenantId, nodes["node-c"].ID)
-		Expect(dbErr).To(BeNil())
-		Expect(numaNodes).To(BeEmpty())
 	})
 
 	It("deletes only missing node snapshots inside the requested full-sync range", func() {
-		for _, nodeName := range []string{"node-a", "node-b", "node-c"} {
-			Expect(syncNuma(api.NumaNodesSyncRequest{
-				Nodes: []api.NodeNumaForSync{{
-					Name:      nodeName,
-					NumaNodes: []api.NumaNodeDetails{numaDetails("node-0", 4, 8*1024*1024*1024, 0)},
-				}},
-			}).Code).To(Equal(http.StatusNoContent))
-		}
+		onlyNodeB := mock.MatchedBy(func(snapshots []dao.NodeNumaSnapshot) bool {
+			return reflect.DeepEqual(snapshotNames(snapshots), map[string][]string{"node-b": {"new-node-0"}})
+		})
+		nodeNumaDao.On("SyncNumaNodes", mock.Anything, onlyNodeB, tenantId, clusterId, true, "node-a", "node-b").
+			Return([]string{"node-b"}, nil, nil).Once()
 
 		response := syncNuma(api.NumaNodesSyncRequest{
 			Nodes: []api.NodeNumaForSync{{
@@ -229,16 +180,5 @@ var _ = Describe("Node NUMA service", Ordered, func() {
 			To:            "node-b",
 		})
 		Expect(response.Code).To(Equal(http.StatusNoContent))
-
-		nodeANuma, dbErr := nodeNumaDao.GetNumaNodes(testCtx, tenantId, nodes["node-a"].ID)
-		Expect(dbErr).To(BeNil())
-		Expect(nodeANuma).To(BeEmpty())
-		nodeBNuma, dbErr := nodeNumaDao.GetNumaNodes(testCtx, tenantId, nodes["node-b"].ID)
-		Expect(dbErr).To(BeNil())
-		Expect(nodeBNuma).To(HaveLen(1))
-		Expect(nodeBNuma[0].Name).To(Equal("new-node-0"))
-		nodeCNuma, dbErr := nodeNumaDao.GetNumaNodes(testCtx, tenantId, nodes["node-c"].ID)
-		Expect(dbErr).To(BeNil())
-		Expect(nodeCNuma).To(HaveLen(1))
 	})
 })

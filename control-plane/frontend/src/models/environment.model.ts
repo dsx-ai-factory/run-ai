@@ -129,6 +129,7 @@ export interface IUICommandAndArgs {
 export interface IUIConnection {
   id: string;
   name: string;
+  itemName?: string | null;
   toolType: ToolType | null;
   connectionType?: InternalConnectionType | null;
   containerPort?: number;
