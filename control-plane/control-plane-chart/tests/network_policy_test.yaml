@@ -3,6 +3,7 @@ suite: Test default-deny NetworkPolicy and Traefik's allow rule
 templates:
   - templates/network-policy/default-deny.yaml
   - templates/traefik/networkpolicy.yaml
+  - templates/network-policy/monitoring.yaml
 
 tests:
   - it: should render default-deny and traefik allow policies when enabled (the default)
@@ -65,3 +66,38 @@ tests:
     asserts:
       - hasDocuments:
           count: 1
+
+  - it: should not render the monitoring allow rule by default (serviceMonitorEnabled is false)
+    template: templates/network-policy/monitoring.yaml
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: should open the metrics ports from anywhere once serviceMonitorEnabled is true
+    set:
+      global.config.serviceMonitorEnabled: true
+    template: templates/network-policy/monitoring.yaml
+    asserts:
+      - hasDocuments:
+          count: 1
+      - equal:
+          path: spec.podSelector
+          value: {}
+      - notExists:
+          path: spec.ingress[0].from
+      - equal:
+          path: spec.ingress[0].ports
+          value:
+            - protocol: TCP
+              port: 9090
+            - protocol: TCP
+              port: 9100
+
+  - it: should not render the monitoring allow rule when global.networkPolicy.enabled is false, even if serviceMonitorEnabled is true
+    set:
+      global.config.serviceMonitorEnabled: true
+      global.networkPolicy.enabled: false
+    template: templates/network-policy/monitoring.yaml
+    asserts:
+      - hasDocuments:
+          count: 0

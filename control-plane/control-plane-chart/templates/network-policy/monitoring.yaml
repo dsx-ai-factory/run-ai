@@ -1,0 +1,16 @@
+{{- if and .Values.global.networkPolicy.enabled .Values.global.config.serviceMonitorEnabled }}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "common.fullname" . }}-monitoring
+spec:
+  podSelector: {}
+  policyTypes:
+    - Ingress
+  ingress:
+    - ports:
+        - protocol: TCP
+          port: 9090
+        - protocol: TCP
+          port: 9100
+{{- end }}
