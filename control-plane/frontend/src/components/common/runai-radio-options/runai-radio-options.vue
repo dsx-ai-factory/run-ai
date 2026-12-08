@@ -58,7 +58,7 @@
               :tooltip-text="opt.toolTip"
               tooltip-position="right"
               :width="opt.toolTipWidth ?? tooltipWidth"
-              v-bind="opt.toolTipProps"
+              :="opt.toolTipProps"
               @revealed="innerToolTipShown = true"
               @hidden="innerToolTipShown = false"
             />
