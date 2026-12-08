@@ -117,14 +117,16 @@ func (c *WorkloadRunnerController) setFailedStatusForUnknownResourceState(ctx co
 const statusFieldManager = "anyworkload"
 
 func (c *WorkloadRunnerController) applyStatus(ctx context.Context, runner *dromosv1alpha1.WorkloadRunner) error {
+	// Use the version read by this reconcile so a same-name replacement cannot inherit its status.
 	statusObj := &dromosv1alpha1.WorkloadRunner{
 		TypeMeta: metav1.TypeMeta{
 			APIVersion: dromosv1alpha1.GroupVersion.String(),
 			Kind:       dromosv1alpha1.WorkloadRunnerKind,
 		},
 		ObjectMeta: metav1.ObjectMeta{
-			Name:      runner.Name,
-			Namespace: runner.Namespace,
+			Name:            runner.Name,
+			Namespace:       runner.Namespace,
+			ResourceVersion: runner.ResourceVersion,
 		},
 		Status: runner.Status,
 	}

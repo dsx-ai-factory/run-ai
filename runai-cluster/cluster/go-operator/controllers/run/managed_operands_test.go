@@ -78,6 +78,8 @@ func TestNewManagedOperands_BasicConfiguration(t *testing.T) {
 
 	assert.NotEmpty(t, localOps, "Local cluster should have operands")
 	assert.NotEmpty(t, remoteOps, "Remote cluster should have operands")
+	assert.Nil(t, findOperandByName(localOps, "runai-argo-setup-admission"))
+	assert.NotNil(t, findOperandByName(remoteOps, "runai-argo-setup-admission"))
 }
 
 func TestNewManagedOperandsIncludesCleanupOnlyOnLocalCluster(t *testing.T) {

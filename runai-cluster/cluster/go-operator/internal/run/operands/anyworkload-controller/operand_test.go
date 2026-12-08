@@ -16,7 +16,7 @@ import (
 func TestOperandOwnsWorkloadRunnerCreationPolicy(t *testing.T) {
 	runaiConfig := &runv1.RunaiConfig{}
 	runaiConfig.SetDefaultsWhereNeeded()
-	operand := Operand(nil, runaiConfig)
+	operand := Operand(context.Background(), nil, runaiConfig)
 	operandResources := operand.Resources()
 	if len(operandResources) < 2 {
 		t.Fatalf("operand resources count = %d, want at least 2", len(operandResources))
