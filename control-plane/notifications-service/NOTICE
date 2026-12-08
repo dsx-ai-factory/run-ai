@@ -74,7 +74,7 @@ Dependencies
 | `github.com/go-playground/validator/v10` | v10.30.6 | MIT | https://github.com/go-playground/validator/blob/v10.30.6/LICENSE |
 | `github.com/go-sql-driver/mysql` | v1.11.0 | MPL-2.0 | https://github.com/go-sql-driver/mysql/blob/v1.11.0/LICENSE |
 | `github.com/go-viper/mapstructure/v2` | v2.5.0 | MIT | https://pkg.go.dev/github.com/go-viper/mapstructure/v2@v2.5.0?tab=licenses |
-| `github.com/google/gnostic-models` | v0.7.1 | Apache-2.0 | https://github.com/google/gnostic-models/blob/v0.7.1/LICENSE |
+| `github.com/google/gnostic-models` | v0.7.2 | Apache-2.0 | https://github.com/google/gnostic-models/blob/v0.7.2/LICENSE |
 | `github.com/google/uuid` | v1.6.0 | BSD-3-Clause | https://github.com/google/uuid/blob/v1.6.0/LICENSE |
 | `github.com/gorilla/css/scanner` | v1.0.1 | BSD-3-Clause | https://github.com/gorilla/css/blob/v1.0.1/LICENSE |
 | `github.com/gorilla/websocket` | v1.5.4-0.20250319132907-e064f32e3674 | BSD-2-Clause | https://github.com/gorilla/websocket/blob/e064f32e3674/LICENSE |
