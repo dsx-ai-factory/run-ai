@@ -11,7 +11,7 @@ import { filterUtil } from "@/utils/filter.util/filter.util";
 export function useProjectGpuInventory(
   cluster: () => string | undefined,
   project: () => string | undefined,
-  allowedNames: () => string[],
+  allowedNames: () => string[] | undefined,
 ) {
   const inventory = ref<NodepoolMinimal[]>([]);
   const projectResourceNames = ref<string[]>();
@@ -19,7 +19,7 @@ export function useProjectGpuInventory(
   const failed = ref(false);
   const attempt = ref(0);
   watch(
-    [cluster, project, attempt, () => !!project() || allowedNames().length > 0],
+    [cluster, project, attempt, () => !!project() || !!allowedNames()?.length],
     async ([clusterId, projectId, , hasPools], _, onCleanup) => {
       let current = true;
       onCleanup(() => {
@@ -61,19 +61,21 @@ export function useProjectGpuInventory(
     { immediate: true },
   );
   const projectPools = computed(() => {
-    if (project()) return inventory.value;
-    const allowed = new Set(allowedNames());
+    const names = allowedNames();
+    if (project() && names === undefined) return inventory.value;
+    const allowed = new Set(names);
     return inventory.value.filter((pool) => allowed.has(pool.name));
   });
   const gpuTypes = computed(() =>
     [...new Set(projectPools.value.flatMap((pool) => pool.gpuTypes?.map((gpu) => gpu.type) || []))].sort(),
   );
   const addablePoolNames = computed(() => {
-    if (!project()) return allowedNames();
+    const allowed = allowedNames() ?? [];
+    if (!project()) return allowed;
     if (!projectResourceNames.value) return null;
     // The inventory supplies names for project resources that identify a pool only by ID.
     const members = new Set([...projectResourceNames.value, ...inventory.value.map((pool) => pool.name)]);
-    return allowedNames().filter((name) => members.has(name));
+    return allowed.filter((name) => members.has(name));
   });
   return {
     projectPools,

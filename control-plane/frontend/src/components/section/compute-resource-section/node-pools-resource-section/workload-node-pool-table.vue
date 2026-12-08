@@ -18,8 +18,8 @@
     <div class="pool-scroll" role="region" aria-label="Node pool priorities">
       <div class="pool-table-layout" :class="{ 'is-reordering': isReordering }">
         <div v-if="isReordering" ref="dragPriorities" class="drag-priorities" aria-hidden="true">
-          <div v-for="rank in list.length" :key="rank">
-            <q-badge class="rank-badge" :label="rank" />
+          <div v-for="pool in list" :key="pool.name">
+            <q-badge class="rank-badge" :label="priorityByName.get(pool.name)" />
           </div>
         </div>
         <q-markup-table flat square wrap-cells separator="none" class="pool-table">
@@ -63,7 +63,7 @@
               :aid="'pool-row-' + item.name"
             >
               <q-td>
-                <q-badge class="rank-badge" :label="index + 1" />
+                <q-badge class="rank-badge" :label="priorityByName.get(item.name)" />
               </q-td>
               <q-td>
                 <div class="row no-wrap items-center b-gap-s">
@@ -189,6 +189,7 @@ import type { NodepoolMinimal } from "@/swagger-models/cluster-service-client";
 import type { INodePoolsRow } from "./node-pools-resource-section.vue";
 const props = defineProps<{
   list: INodePoolsRow[];
+  priorityByName: Map<string, number>;
   inventory: NodepoolMinimal[];
   gpuType?: string;
   resetTooltipText: string;

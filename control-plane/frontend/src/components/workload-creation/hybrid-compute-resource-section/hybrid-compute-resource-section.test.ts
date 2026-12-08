@@ -124,9 +124,14 @@ describe("hybrid-compute-resource-section.vue", () => {
       { id: "1", name: "allowed", clusterId: "cluster", gpuTypes: [{ type: "A100", totalDevices: 4 }] },
       { id: "2", name: "outside", clusterId: "cluster", gpuTypes: [{ type: "V100", totalDevices: 2 }] },
       { id: "3", name: "cpu", clusterId: "cluster" },
+      { id: "4", name: "restricted", clusterId: "cluster", gpuTypes: [{ type: "H100", totalDevices: 1 }] },
     ]);
     const project = vi.spyOn(orgUnitService, "getProject").mockResolvedValue({
-      resources: [{ nodePool: { id: "1" }, gpu: { limit: 0 } }, { nodePool: { id: "3", name: "cpu" } }],
+      resources: [
+        { nodePool: { id: "1" }, gpu: { limit: 0 } },
+        { nodePool: { id: "3", name: "cpu" } },
+        { nodePool: { id: "4" } },
+      ],
     } as Project);
     try {
       const wrapper = factory({
@@ -144,6 +149,14 @@ describe("hybrid-compute-resource-section.vue", () => {
       expect(menu.props("options")).toEqual([
         { id: "cpu", name: "cpu" },
         { id: "allowed", name: "allowed" },
+      ]);
+      await wrapper.setProps({ nodePoolsResources: [], policy: { rules: { nodePools: { options: [] } } } });
+      expect(select.props("options")).toEqual([{ label: "Any", value: "any" }]);
+      await wrapper.setProps({ policy: undefined });
+      expect(select.props("options")).toEqual([
+        { label: "Any", value: "any" },
+        { label: "A100", value: "A100", disable: false },
+        { label: "H100", value: "H100", disable: false },
       ]);
     } finally {
       project.mockRestore();

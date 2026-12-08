@@ -10,8 +10,8 @@
       horizontal
       tooltip-width="300px"
       :options="options"
-      :model-value="selected"
-      :disable="disabled || !!locked || !supported"
+      :model-value="configuredMode ?? GpuComputeMode.TimeSlicing"
+      :disable="disabled || locked || !supported"
       :disable-tooltip="locked ? errorMessages.CANT_BE_MODIFIED_POLICY : undefined"
       :policy-rules="rules || undefined"
       @update:model-value="emit('update', $event)"
@@ -52,18 +52,18 @@ const options: ISelectOption[] = [
     toolTipProps: { anchor: "bottom left", self: "top left", offset: [0, 5], popupClass: "gpu-sharing-help" },
   },
 ];
-const locked = computed(() => {
+const enforcedMode = computed(() => {
   if (props.rules?.options?.length === 1) return props.rules.options[0].value;
-  if (props.rules?.canEdit === false) return props.defaultMode || GpuComputeMode.TimeSlicing;
-  return undefined;
+  return props.rules?.canEdit === false ? props.defaultMode : undefined;
 });
-const selected = computed(() => locked.value || props.modelValue || props.defaultMode || GpuComputeMode.TimeSlicing);
+const locked = computed(() => props.rules?.canEdit === false || !!enforcedMode.value);
+const configuredMode = computed(() => enforcedMode.value ?? props.modelValue ?? props.defaultMode);
 watch(
-  () => [locked.value, props.modelValue, props.supported, props.defaultMode],
-  () => {
+  [configuredMode, () => props.modelValue, () => props.supported],
+  ([mode, savedMode, supported]) => {
     // Leave an untouched built-in default implicit for older clusters and templates.
-    if (props.supported && (locked.value || props.defaultMode) && props.modelValue !== selected.value) {
-      emit("update", selected.value);
+    if (supported && mode && mode !== savedMode) {
+      emit("update", mode);
     }
   },
   { immediate: true },

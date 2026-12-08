@@ -11,7 +11,7 @@
     </div>
     <component
       :is="inventory ? 'workload-node-pool-table' : 'runai-draggable-list-order'"
-      v-bind="inventory ? { inventory, gpuType } : {}"
+      v-bind="inventory ? { inventory, gpuType, priorityByName } : {}"
       @remove="onRemove"
       :list="visiblePools"
       row-key="name"
@@ -149,6 +149,9 @@ export default defineComponent({
     }
   },
   computed: {
+    priorityByName(): Map<string, number> {
+      return new Map(this.list.map((pool, index) => [pool.name, index + 1]));
+    },
     visiblePools(): INodePoolsRow[] {
       if (!this.gpuType || !this.inventory) return this.list;
       const matching = new Set(
@@ -220,7 +223,7 @@ export default defineComponent({
     addNodePoolSelected(nodePoolSelected: INodePoolsOption): void {
       const { name } = nodePoolSelected;
       if (this.gpuType) this.manuallyAddedPools.add(name);
-      this.onNodePoolsOrderChanged([...this.list.filter((pool) => pool.name !== name), { name }]);
+      if (!this.priorityByName.has(name)) this.onNodePoolsOrderChanged([...this.list, { name }]);
     },
     onReorder(orderedPools: INodePoolsRow[]): void {
       if (orderedPools.length === this.list.length) {

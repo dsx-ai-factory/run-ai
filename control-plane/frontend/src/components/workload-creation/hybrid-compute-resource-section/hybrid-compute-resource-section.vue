@@ -384,7 +384,12 @@ export default defineComponent({
     return useProjectGpuInventory(
       () => props.clusterId,
       () => props.projectId,
-      () => props.nodePoolsResources.map((pool) => pool.value),
+      () => {
+        // Template forms without policy can pass an empty resource list.
+        const options = props.policy?.rules?.nodePools?.options;
+        if (options == null && !props.nodePoolsResources.length) return undefined;
+        return (options ?? props.nodePoolsResources).map((pool) => pool.value);
+      },
     );
   },
   computed: {
