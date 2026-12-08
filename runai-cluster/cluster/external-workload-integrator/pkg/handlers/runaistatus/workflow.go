@@ -10,6 +10,7 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/dsx-ai-factory/run-ai/runai-application-packages/datastructs"
 	podphase "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/utils/pod"
 	dromosv1alpha1 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/dromos/api/v1alpha1"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/external-workload-integrator/pkg/constants"
@@ -70,8 +71,8 @@ func ComputeWorkflowStatus(wf *workflow.Workflow, pods []corev1.Pod,
 // workflowRunningStatus derives the phase of a Workflow that Argo runs. Once a task has started, the workflow is
 // Running until it ends, even while its next tasks start or wait, so that its phase and the time in it won't change on
 // every task. Before that, its first pods decide. Only the pod of a task counts as running, so that the pod of a
-// resource task, which creates a group's PodGroup, won't make the workflow Running, while any pod counts as starting
-// or waiting, so that a resource task's pod that waits isn't hidden.
+// resource task, which creates a group's PodGroup or Service, won't make the workflow Running, while any pod counts as
+// starting or waiting, so that a resource task's pod that waits isn't hidden.
 func workflowRunningStatus(wf *workflow.Workflow, pods []corev1.Pod) (v1alpha1.ExternalWorkloadPhase, string) {
 	switch {
 	// a task's pod can be ready a moment before Argo moves the task past Pending
@@ -169,9 +170,9 @@ func anyPodUnschedulable(pods []corev1.Pod) bool {
 	return false
 }
 
-// anyTaskStarted reports whether an attempt has started. Argo moves an attempt past Pending once its pod runs, while
-// its startedAt is the time that Argo created the pod. The resource tasks that gang scheduling will add run in pods
-// too, so their nodes will have to be left out here.
+// anyTaskStarted reports whether an attempt of a task has started. Argo moves an attempt past Pending once its pod
+// runs, while its startedAt is the time that Argo created the pod. The resource tasks that create the PodGroup and the
+// Service of a group run in pods too, but their templates aren't a task's, so their nodes don't count.
 func anyTaskStarted(wf *workflow.Workflow) bool {
 	// Argo compresses the nodes only once the status passes 1 MB, long after the first task started. The compressed
 	// nodes will be decoded later, for the workflow's progress, and for now they only keep the workflow Running rather
@@ -179,8 +180,15 @@ func anyTaskStarted(wf *workflow.Workflow) bool {
 	if wf.Status.CompressedNodes != "" {
 		return true
 	}
+	tasksTemplates := datastructs.NewSet[string]()
+	for i := range wf.Spec.Templates {
+		if wf.Spec.Templates[i].Metadata.Labels[constants.WorkflowTaskLabelKey] != "" {
+			tasksTemplates.Add(wf.Spec.Templates[i].Name)
+		}
+	}
 	for _, node := range wf.Status.Nodes {
-		if node.Type == workflow.NodeTypePod && node.Phase != "" && node.Phase != workflow.NodePending {
+		if node.Type == workflow.NodeTypePod && node.Phase != "" && node.Phase != workflow.NodePending &&
+			tasksTemplates.Has(node.TemplateName) {
 			return true
 		}
 	}

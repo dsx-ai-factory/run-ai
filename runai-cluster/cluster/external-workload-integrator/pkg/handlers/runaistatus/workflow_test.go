@@ -23,10 +23,18 @@ const argoMessage = "argo message"
 
 var workflowStart = time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 
+// workflowWith returns a Workflow of a group a of a single task and of a group b of several tasks, whose PodGroup a
+// resource task creates.
 func workflowWith(phase workflow.WorkflowPhase, shutdown string, nodes workflow.Nodes) *workflow.Workflow {
 	return &workflow.Workflow{
 		ObjectMeta: metav1.ObjectMeta{Name: "wf"},
-		Spec:       workflow.WorkflowSpec{Shutdown: shutdown},
+		Spec: workflow.WorkflowSpec{
+			Shutdown: shutdown,
+			Templates: []workflow.Template{
+				taskTemplate("task-0-a", "a", "a"),
+				{Name: "runai-podgroup-b"},
+			},
+		},
 		Status: workflow.WorkflowStatus{
 			Phase:   phase,
 			Message: argoMessage,
@@ -65,10 +73,14 @@ func unschedulablePod() corev1.Pod {
 var (
 	noTaskStarted = workflow.Nodes{
 		"dag": {Type: "DAG", Phase: "Running"},
-		"a":   {Type: workflow.NodeTypePod, Phase: workflow.NodePending},
+		"a":   {Type: workflow.NodeTypePod, Phase: workflow.NodePending, TemplateName: "task-0-a"},
 	}
 	taskStarted = workflow.Nodes{
-		"a": {Type: workflow.NodeTypePod, Phase: "Running"},
+		"a": {Type: workflow.NodeTypePod, Phase: "Running", TemplateName: "task-0-a"},
+	}
+	resourceTaskStarted = workflow.Nodes{
+		"dag":      {Type: "DAG", Phase: "Running"},
+		"podgroup": {Type: workflow.NodeTypePod, Phase: "Succeeded", TemplateName: "runai-podgroup-b"},
 	}
 )
 
@@ -173,6 +185,12 @@ var _ = Describe("ComputeWorkflowStatus", func() {
 		Entry("no pods before any task started -> Creating",
 			workflowWith(workflow.WorkflowRunning, "", noTaskStarted), nil, nil,
 			v1alpha1.ExWCreatingPhase, ""),
+		Entry("no pods after only a resource task ran -> Creating",
+			workflowWith(workflow.WorkflowRunning, "", resourceTaskStarted), nil, nil,
+			v1alpha1.ExWCreatingPhase, ""),
+		Entry("a pod that the scheduler couldn't place after only a resource task ran -> Pending",
+			workflowWith(workflow.WorkflowRunning, "", resourceTaskStarted), []corev1.Pod{taskPod(unschedulablePod())}, nil,
+			v1alpha1.ExWPendingPhase, ""),
 		Entry("no pods after Argo compressed the nodes -> Running",
 			&workflow.Workflow{Status: workflow.WorkflowStatus{
 				Phase:           workflow.WorkflowRunning,
@@ -181,7 +199,7 @@ var _ = Describe("ComputeWorkflowStatus", func() {
 			v1alpha1.ExWRunningPhase, ""),
 		Entry("no pods after a task started, as between groups -> Running",
 			workflowWith(workflow.WorkflowRunning, "", workflow.Nodes{
-				"a": node("wf.a", workflow.NodeTypePod, "Succeeded", "", 0),
+				"a": {Name: "wf.a", Type: workflow.NodeTypePod, Phase: "Succeeded", TemplateName: "task-0-a"},
 			}), nil, nil,
 			v1alpha1.ExWRunningPhase, ""),
 	)
