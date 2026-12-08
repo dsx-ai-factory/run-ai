@@ -34,6 +34,18 @@ Workflow:
         - arguments: {}
           dependencies:
           - prepare
+          name: runai-podgroup-train
+          template: runai-podgroup-train
+        - arguments: {}
+          dependencies:
+          - prepare
+          name: runai-service-train
+          template: runai-service-train
+        - arguments: {}
+          dependencies:
+          - prepare
+          - runai-podgroup-train
+          - runai-service-train
           name: train
           template: group-train
         - arguments: {}
@@ -68,6 +80,72 @@ Workflow:
           run.ai/workflow-task: prepare
       name: task-0-prepare
       outputs: {}
+    - inputs: {}
+      metadata:
+        labels:
+          run.ai/workflow: ""
+      name: runai-podgroup-train
+      outputs: {}
+      resource:
+        action: create
+        manifest: |
+          apiVersion: scheduling.run.ai/v2alpha2
+          kind: PodGroup
+          metadata:
+            annotations:
+              run.ai/submitted-by: tester
+            labels:
+              app: workflow
+              createdBy: Workflow
+              project: test
+              release: compute
+              run.ai/control-plane-managed: "true"
+              run.ai/converted-from-native: "true"
+              run.ai/workflow: compute
+              run.ai/workflow-group: train
+              workloadKind: Workflow
+              workloadName: compute
+            name: compute-train
+          spec:
+            minMember: 2
+            queue: test
+            stalenessGracePeriod: -1s
+        setOwnerReference: true
+    - inputs: {}
+      metadata:
+        labels:
+          run.ai/workflow: ""
+      name: runai-service-train
+      outputs: {}
+      resource:
+        action: create
+        manifest: |
+          apiVersion: v1
+          kind: Service
+          metadata:
+            annotations:
+              run.ai/submitted-by: tester
+            labels:
+              app: workflow
+              createdBy: Workflow
+              project: test
+              release: compute
+              run.ai/control-plane-managed: "true"
+              run.ai/converted-from-native: "true"
+              run.ai/workflow: compute
+              run.ai/workflow-group: train
+              workloadKind: Workflow
+              workloadName: compute
+            name: compute-train
+          spec:
+            clusterIP: None
+            publishNotReadyAddresses: true
+            selector:
+              run.ai/workflow-group: train
+              workflows.argoproj.io/workflow: compute
+          status:
+            loadBalancer: {}
+        setOwnerReference: true
     - dag:
         tasks:
         - arguments: {}
@@ -110,6 +188,9 @@ Workflow:
           name: dshm
       inputs: {}
       metadata:
+        annotations:
+          kai.scheduler/skip-podgrouper: "true"
+          pod-group-name: compute-train
         labels:
           run.ai/workflow-group: train
           run.ai/workflow-task: train
@@ -134,6 +215,9 @@ Workflow:
         resources: {}
       inputs: {}
       metadata:
+        annotations:
+          kai.scheduler/skip-podgrouper: "true"
+          pod-group-name: compute-train
         labels:
           run.ai/workflow-group: train
           run.ai/workflow-task: monitor

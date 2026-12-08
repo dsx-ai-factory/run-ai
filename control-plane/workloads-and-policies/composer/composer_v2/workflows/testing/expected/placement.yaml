@@ -34,6 +34,18 @@ Workflow:
         - arguments: {}
           dependencies:
           - prepare
+          name: runai-podgroup-hil
+          template: runai-podgroup-hil
+        - arguments: {}
+          dependencies:
+          - prepare
+          name: runai-service-hil
+          template: runai-service-hil
+        - arguments: {}
+          dependencies:
+          - prepare
+          - runai-podgroup-hil
+          - runai-service-hil
           name: hil
           template: group-hil
         - arguments: {}
@@ -76,6 +88,72 @@ Workflow:
           run.ai/workflow-task: prepare
       name: task-0-prepare
       outputs: {}
+    - inputs: {}
+      metadata:
+        labels:
+          run.ai/workflow: ""
+      name: runai-podgroup-hil
+      outputs: {}
+      resource:
+        action: create
+        manifest: |
+          apiVersion: scheduling.run.ai/v2alpha2
+          kind: PodGroup
+          metadata:
+            annotations:
+              run.ai/submitted-by: tester
+            labels:
+              app: workflow
+              createdBy: Workflow
+              project: test
+              release: placement
+              run.ai/control-plane-managed: "true"
+              run.ai/converted-from-native: "true"
+              run.ai/workflow: placement
+              run.ai/workflow-group: hil
+              workloadKind: Workflow
+              workloadName: placement
+            name: placement-hil
+          spec:
+            minMember: 3
+            queue: test
+            stalenessGracePeriod: -1s
+        setOwnerReference: true
+    - inputs: {}
+      metadata:
+        labels:
+          run.ai/workflow: ""
+      name: runai-service-hil
+      outputs: {}
+      resource:
+        action: create
+        manifest: |
+          apiVersion: v1
+          kind: Service
+          metadata:
+            annotations:
+              run.ai/submitted-by: tester
+            labels:
+              app: workflow
+              createdBy: Workflow
+              project: test
+              release: placement
+              run.ai/control-plane-managed: "true"
+              run.ai/converted-from-native: "true"
+              run.ai/workflow: placement
+              run.ai/workflow-group: hil
+              workloadKind: Workflow
+              workloadName: placement
+            name: placement-hil
+          spec:
+            clusterIP: None
+            publishNotReadyAddresses: true
+            selector:
+              run.ai/workflow-group: hil
+              workflows.argoproj.io/workflow: placement
+          status:
+            loadBalancer: {}
+        setOwnerReference: true
     - dag:
         tasks:
         - arguments: {}
@@ -129,6 +207,8 @@ Workflow:
       inputs: {}
       metadata:
         annotations:
+          kai.scheduler/skip-podgrouper: "true"
+          pod-group-name: placement-hil
           runai-nodepools: robotics robotics-spare
         labels:
           run.ai/workflow-group: hil
@@ -189,6 +269,8 @@ Workflow:
       inputs: {}
       metadata:
         annotations:
+          kai.scheduler/skip-podgrouper: "true"
+          pod-group-name: placement-hil
           runai-nodepools: robotics robotics-spare
         labels:
           run.ai/workflow-group: hil
@@ -230,6 +312,8 @@ Workflow:
       inputs: {}
       metadata:
         annotations:
+          kai.scheduler/skip-podgrouper: "true"
+          pod-group-name: placement-hil
           runai-nodepools: robotics robotics-spare
         labels:
           run.ai/workflow-group: hil
