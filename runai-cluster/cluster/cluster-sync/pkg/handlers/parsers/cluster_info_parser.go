@@ -232,6 +232,9 @@ func parseClusterInfoConfigToServerScheme(configuration *runv1.PublicConfigurati
 		DistGPUNetworkAcceleration:             *swagger.NewNullableBool(configuration.DistGPUNetworkAcceleration),
 		DinfGPUNetworkAcceleration:             *swagger.NewNullableBool(configuration.DinfGPUNetworkAcceleration),
 	}
+	if configuration.WorkflowWrapperImagePullPolicy != nil {
+		configServerScheme.SetWorkflowWrapperImagePullPolicy(*configuration.WorkflowWrapperImagePullPolicy)
+	}
 	if configuration.S3FileSystemMountCheckImage != nil {
 		configServerScheme.SetS3FileSystemMountCheckImage(*configuration.S3FileSystemMountCheckImage)
 	}

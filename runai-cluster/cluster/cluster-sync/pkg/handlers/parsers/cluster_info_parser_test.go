@@ -180,6 +180,22 @@ var _ = Describe("ClusterInfoParser", func() {
 			Expect(result).To(BeNil())
 		})
 
+		DescribeTable("preserves the reported wrapper pull policy", func(policy string) {
+			configuration := &runv1.PublicConfiguration{
+				WorkflowWrapperImage:           ptr.To("mirror.example.com/runai/workflow-wrapper:release"),
+				WorkflowWrapperImagePullPolicy: &policy,
+			}
+			result := parseClusterInfoConfigToServerScheme(configuration)
+			Expect(result.GetWorkflowWrapperImagePullPolicy()).To(Equal(policy))
+			wire, err := result.ToMap()
+			Expect(err).NotTo(HaveOccurred())
+			Expect(wire).To(HaveKeyWithValue("workflowWrapperImagePullPolicy", &policy))
+		},
+			Entry("Always", string(corev1.PullAlways)),
+			Entry("IfNotPresent", string(corev1.PullIfNotPresent)),
+			Entry("Never", string(corev1.PullNever)),
+		)
+
 		It("maps init container constructor inputs when set", func() {
 			wrapper := "mirror.example.com/runai/workflow-wrapper@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 			gitSync := "reg.example.com/git-sync:v1"
@@ -295,6 +311,8 @@ var _ = Describe("ClusterInfoParser", func() {
 			wire, err := result.ToMap()
 			Expect(err).NotTo(HaveOccurred())
 			Expect(wire).NotTo(HaveKey("s3FileSystemMountCheckImage"))
+			Expect(result.WorkflowWrapperImagePullPolicy.Get()).To(BeNil())
+			Expect(wire).NotTo(HaveKey("workflowWrapperImagePullPolicy"))
 			Expect(result.RunaiOauth2ProxyImage.Get()).To(BeNil())
 			Expect(result.RunaiOauth2ProxyResources.Get()).To(BeNil())
 			Expect(result.UsernameLoaderResources.Get()).To(BeNil())

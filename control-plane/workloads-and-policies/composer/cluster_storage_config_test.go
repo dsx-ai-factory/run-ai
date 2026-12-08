@@ -6,6 +6,8 @@
 package composer
 
 import (
+	"encoding/json"
+
 	clustersApi "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/client/generated"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-and-policies/itemized"
 	workloadsApi "github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/client/generated"
@@ -49,6 +51,24 @@ var _ = Describe("NewClusterStorageConfigFromCluster", func() {
 	defaults := DefaultClusterStorageConfig()
 
 	Context("images", func() {
+		DescribeTable("preserves the wrapper image and pull policy through JSON reporting", func(policy corev1.PullPolicy) {
+			wrapper := "mirror.example.com/runai/workflow-wrapper@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+			config := clustersApi.ClusterReportedConfig{}
+			config.SetWorkflowWrapperImage(wrapper)
+			config.SetWorkflowWrapperImagePullPolicy(string(policy))
+			wire, err := json.Marshal(config)
+			Expect(err).NotTo(HaveOccurred())
+			var reported clustersApi.ClusterReportedConfig
+			Expect(json.Unmarshal(wire, &reported)).To(Succeed())
+			cfg := NewClusterStorageConfigFromCluster(ClusterWithConfig(reported))
+			Expect(cfg.WorkflowWrapperImage()).To(Equal(wrapper))
+			Expect(cfg.WorkflowWrapperImagePullPolicy()).To(Equal(policy))
+		},
+			Entry("Always", corev1.PullAlways),
+			Entry("IfNotPresent", corev1.PullIfNotPresent),
+			Entry("Never", corev1.PullNever),
+		)
+
 		It("maps the reported helper images through", func() {
 			config := clustersApi.ClusterReportedConfig{}
 			wrapper := "mirror.example.com/runai/workflow-wrapper@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
@@ -61,6 +81,7 @@ var _ = Describe("NewClusterStorageConfigFromCluster", func() {
 			Expect(cfg.GitSyncImage()).To(Equal("my.registry/git-sync:custom"))
 			Expect(cfg.S3FsImage()).To(Equal("my.registry/goofys:custom"))
 			Expect(cfg.WorkflowWrapperImage()).To(Equal(wrapper))
+			Expect(cfg.WorkflowWrapperImagePullPolicy()).To(BeEmpty())
 		})
 
 		It("returns empty image strings when the cluster has not reported them", func() {
@@ -69,6 +90,7 @@ var _ = Describe("NewClusterStorageConfigFromCluster", func() {
 			Expect(cfg.GitSyncImage()).To(Equal(""))
 			Expect(cfg.S3FsImage()).To(Equal(""))
 			Expect(cfg.WorkflowWrapperImage()).To(BeEmpty())
+			Expect(cfg.WorkflowWrapperImagePullPolicy()).To(BeEmpty())
 		})
 
 		It("returns empty image strings when the cluster has no reported status", func() {
@@ -77,11 +99,14 @@ var _ = Describe("NewClusterStorageConfigFromCluster", func() {
 			Expect(cfg.GitSyncImage()).To(Equal(""))
 			Expect(cfg.S3FsImage()).To(Equal(""))
 			Expect(cfg.WorkflowWrapperImage()).To(BeEmpty())
+			Expect(cfg.WorkflowWrapperImagePullPolicy()).To(BeEmpty())
 		})
 
 		It("has no control-plane default for the workflow wrapper image", func() {
 			Expect(defaults.WorkflowWrapperImage()).To(BeEmpty())
+			Expect(defaults.WorkflowWrapperImagePullPolicy()).To(BeEmpty())
 			Expect(NewClusterStorageConfigFromCluster(nil).WorkflowWrapperImage()).To(BeEmpty())
+			Expect(NewClusterStorageConfigFromCluster(nil).WorkflowWrapperImagePullPolicy()).To(BeEmpty())
 		})
 	})
 

@@ -880,6 +880,12 @@ export interface ClusterReportedConfig {
      */
     'workflowWrapperImage'?: string | null;
     /**
+     * The Kubernetes image pull policy resolved by the operator for the workflow wrapper installer. Omitted when unknown. Reporting this policy does not enable workflow injection.
+     * @type {string}
+     * @memberof ClusterReportedConfig
+     */
+    'workflowWrapperImagePullPolicy'?: string | null;
+    /**
      * the fully qualified git-sync image reference used by init containers (format \"registry/name:tag\")
      * @type {string}
      * @memberof ClusterReportedConfig

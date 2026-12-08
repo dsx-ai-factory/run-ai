@@ -17,6 +17,7 @@ import (
 // errClusterValueMissing for fields they treat as required.
 type ClusterSnapshot struct {
 	WorkflowWrapperImage                   *string
+	WorkflowWrapperImagePullPolicy         *string
 	GitSyncImage                           *string
 	S3FileSystemImage                      *string
 	S3FileSystemMountCheckImage            *string
@@ -55,6 +56,7 @@ func NewClusterSnapshotFromCluster(cluster *api.DisplayedCluster) *ClusterSnapsh
 	cfg := cluster.Status.Config
 
 	snapshot.WorkflowWrapperImage = cfg.WorkflowWrapperImage
+	snapshot.WorkflowWrapperImagePullPolicy = cfg.WorkflowWrapperImagePullPolicy
 	snapshot.GitSyncImage = cfg.GitSyncImage
 	snapshot.S3FileSystemImage = cfg.S3FileSystemImage
 	snapshot.S3FileSystemMountCheckImage = cfg.S3FileSystemMountCheckImage

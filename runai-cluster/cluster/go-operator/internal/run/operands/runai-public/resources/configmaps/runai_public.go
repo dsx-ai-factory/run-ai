@@ -188,6 +188,9 @@ func (rp *RunaiPublic) Object(ctx context.Context) (client.Object, error) {
 
 	if wrapper := rp.runaiConfig.Spec.WorkflowWrapper; wrapper != nil {
 		configuration.WorkflowWrapperImage = formatImageRef(wrapper.Image)
+		if configuration.WorkflowWrapperImage != nil && wrapper.Image.PullPolicy != "" {
+			configuration.WorkflowWrapperImagePullPolicy = ptr.To(string(wrapper.Image.PullPolicy))
+		}
 	}
 	if aw := rp.runaiConfig.Spec.AnyworkloadController; aw != nil {
 		configuration.GitSyncImage = formatImageRef(aw.GitSyncImage)
