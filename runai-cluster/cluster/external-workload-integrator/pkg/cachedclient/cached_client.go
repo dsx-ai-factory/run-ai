@@ -8,6 +8,7 @@ package cachedclient
 import (
 	"context"
 	"sync"
+	"time"
 
 	"github.com/rs/zerolog/log"
 
@@ -25,6 +26,7 @@ import (
 	"k8s.io/apimachinery/pkg/fields"
 	apiruntime "k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/schema"
+	"k8s.io/apimachinery/pkg/util/wait"
 	"k8s.io/client-go/rest"
 	clientgocache "k8s.io/client-go/tools/cache"
 	"sigs.k8s.io/controller-runtime/pkg/cache"
@@ -321,17 +323,24 @@ func (c *ExternalWorkloadsCachedClient) StartInformers(ctx context.Context) {
 }
 
 func (c *ExternalWorkloadsCachedClient) WaitForCachesToSync(ctx context.Context, stopCh <-chan struct{}) {
-	if !c.cachedClient.WaitForCacheSync(ctx) {
-		log.Fatal().Msgf("failed waiting for cache to sync")
-	}
+	// Cancel the cache wait when stopCh closes.
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	stopForwarding := context.AfterFunc(wait.ContextForChannel(stopCh), cancel)
+	defer stopForwarding()
 
-	objectInformers := c.GetObjectInformers()
-	for gvk := range objectInformers {
-		objectInformer := objectInformers[gvk]
-		if !clientgocache.WaitForNamedCacheSync(gvk.String(), stopCh, objectInformer.HasSynced) {
-			log.Fatal().Msgf("failed waiting for %s cache to sync", gvk.String())
+	// Retry with a fresh snapshot if a removed informer prevents sync.
+	for ctx.Err() == nil {
+		// This timeout ends the wait attempt. Informers keep syncing.
+		syncCtx, cancelAttempt := context.WithTimeout(ctx, 250*time.Millisecond)
+		synced := c.cachedClient.WaitForCacheSync(syncCtx)
+		cancelAttempt()
+
+		if synced && ctx.Err() == nil {
+			return
 		}
 	}
+	log.Fatal().Msg("failed waiting for cache to sync")
 }
 
 func (c *ExternalWorkloadsCachedClient) GetObjectInformers() map[schema.GroupVersionKind]CachedInformer {
