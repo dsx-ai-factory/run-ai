@@ -1,0 +1,36 @@
+type: object
+description: A group of a workflow, an attempt of the group, or a task of the attempt, with its status.
+required:
+  - path
+  - type
+  - name
+  - status
+properties:
+  path:
+    $ref: './WorkflowProgressEntryPath.yaml'
+  type:
+    $ref: './WorkflowProgressEntryType.yaml'
+  name:
+    $ref: './WorkflowProgressEntryName.yaml'
+  parentPath:
+    $ref: './WorkflowProgressEntryParentPath.yaml'
+  dependsOn:
+    $ref: './WorkflowProgressEntryDependsOn.yaml'
+  attempt:
+    $ref: './WorkflowProgressEntryAttempt.yaml'
+  status:
+    $ref: './WorkflowProgressEntryStatus.yaml'
+  message:
+    $ref: './WorkflowProgressEntryMessage.yaml'
+  startedAt:
+    $ref: './WorkflowProgressEntryStartedAt.yaml'
+  finishedAt:
+    $ref: './WorkflowProgressEntryFinishedAt.yaml'
+  podId:
+    $ref: './WorkflowProgressEntryPodId.yaml'
+  nodeName:
+    $ref: './WorkflowProgressEntryNodeName.yaml'
+  exitCode:
+    $ref: './WorkflowProgressEntryExitCode.yaml'
+  action:
+    $ref: './WorkflowProgressEntryAction.yaml'

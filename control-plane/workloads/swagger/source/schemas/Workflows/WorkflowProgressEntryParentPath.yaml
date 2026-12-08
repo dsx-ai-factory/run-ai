@@ -1,0 +1,7 @@
+type: string
+nullable: true
+description: >
+  The path of the group of an attempt, or of the attempt of a task. A task that has no attempt yet has its group as its
+  parent.
+example: train(1)
+maxLength: 512

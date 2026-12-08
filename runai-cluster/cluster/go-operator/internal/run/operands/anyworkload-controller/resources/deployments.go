@@ -8,6 +8,7 @@ package resources
 import (
 	"context"
 	"fmt"
+	"os"
 	"slices"
 	"strconv"
 	"strings"
@@ -266,9 +267,22 @@ func (d *DeploymentResource) buildEnvVars(config *anyworkload_controller.Anywork
 			},
 		},
 		{
+			Name: constants.ArgoSetupSigningKeyEnv,
+			ValueFrom: &v1.EnvVarSource{
+				SecretKeyRef: &v1.SecretKeySelector{
+					LocalObjectReference: v1.LocalObjectReference{Name: argoSetupSecretName},
+					Key:                  argoSetupSecretKey,
+				},
+			},
+		},
+		{
 			Name:  "GODEBUG",
 			Value: outils.FipsGodebugValue(d.runaiConfig, "off"),
 		},
+	}
+
+	if trustedController := os.Getenv(constants.ArgoSetupTrustedControllerEnv); trustedController != "" {
+		envVars = append(envVars, v1.EnvVar{Name: constants.ArgoSetupTrustedControllerEnv, Value: trustedController})
 	}
 
 	// The agent and runtime-rules also update runners while restart ownership is active.
