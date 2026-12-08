@@ -33,7 +33,7 @@ type historyIdRow struct {
 	ID uint
 }
 
-func TestClustersHistoriesDaoGetClustersHistoriesByIds_ReadsTenantHistoriesFromDb(t *testing.T) {
+func TestGetClustersHistoriesByIds_ReadsTenantHistoriesFromDb(t *testing.T) {
 	mocker := newSQLMock(t)
 	clusterId := uuid.New()
 	rows := []models.ClusterHistory{newHistory(clusterId, historiesTestOldVersion), newHistory(clusterId, historiesTestNewVersion)}
@@ -49,7 +49,7 @@ func TestClustersHistoriesDaoGetClustersHistoriesByIds_ReadsTenantHistoriesFromD
 	require.Equal(t, historiesTestNewVersion, got[1].Version)
 }
 
-func TestClustersHistoriesDaoGetClustersHistoriesByIds_ManagementTenantDropsTenantFilter(t *testing.T) {
+func TestGetClustersHistoriesByIds_ManagementTenantDropsTenantFilter(t *testing.T) {
 	mocker := newSQLMock(t)
 	clusterId := uuid.New()
 	mocker.ExpectQuery(sqlHistoriesByIdsMgmt, clusterId.String()).Returns([]models.ClusterHistory{newHistory(clusterId, historiesTestOldVersion)})
@@ -61,7 +61,7 @@ func TestClustersHistoriesDaoGetClustersHistoriesByIds_ManagementTenantDropsTena
 	require.Len(t, got, 1)
 }
 
-func TestClustersHistoriesDaoGetClustersHistoriesByIds_ServedFromCacheWhenAllClustersCached(t *testing.T) {
+func TestGetClustersHistoriesByIds_ServedFromCacheWhenAllClustersCached(t *testing.T) {
 	newSQLMock(t)
 	cacheMock := newClustersCacheMock(t)
 	clusterId := uuid.New()
@@ -76,7 +76,7 @@ func TestClustersHistoriesDaoGetClustersHistoriesByIds_ServedFromCacheWhenAllClu
 	require.Equal(t, historiesTestOldVersion, got[0].Version)
 }
 
-func TestClustersHistoriesDaoGetClustersHistoriesByIds_ReadsDbAndFillsCacheWhenClusterMissing(t *testing.T) {
+func TestGetClustersHistoriesByIds_ReadsDbAndFillsCacheWhenClusterMissing(t *testing.T) {
 	mocker := newSQLMock(t)
 	cacheMock := newClustersCacheMock(t)
 	cachedId, missingId := uuid.New(), uuid.New()
@@ -96,7 +96,7 @@ func TestClustersHistoriesDaoGetClustersHistoriesByIds_ReadsDbAndFillsCacheWhenC
 	require.Len(t, got, 2)
 }
 
-func TestClustersHistoriesDaoGetClustersHistoriesByIds_DbFailureIsReturned(t *testing.T) {
+func TestGetClustersHistoriesByIds_DbFailureIsReturned(t *testing.T) {
 	mocker := newSQLMock(t)
 	clusterId := uuid.New()
 	mocker.ExpectQuery(sqlHistoriesByIds, clusterId.String(), historiesTestTenantId).ReturnsError(errDB)
@@ -107,7 +107,7 @@ func TestClustersHistoriesDaoGetClustersHistoriesByIds_DbFailureIsReturned(t *te
 	require.ErrorIs(t, err, errDB)
 }
 
-func TestClustersHistoriesDaoInsertClusterHistory_InsertsFirstHistory(t *testing.T) {
+func TestInsertClusterHistory_InsertsFirstHistory(t *testing.T) {
 	mocker := newSQLMock(t)
 	cluster := &models.Cluster{ID: uuid.New(), TenantId: historiesTestTenantId, Version: historiesTestOldVersion}
 	mocker.ExpectQuery(sqlHistoriesByIds, cluster.ID.String(), historiesTestTenantId).Returns([]models.ClusterHistory{})
@@ -117,7 +117,7 @@ func TestClustersHistoriesDaoInsertClusterHistory_InsertsFirstHistory(t *testing
 	require.NoError(t, historiesDao.InsertClusterHistory(context.Background(), cluster))
 }
 
-func TestClustersHistoriesDaoInsertClusterHistory_InsertsNewHistoryWhenVersionChanges(t *testing.T) {
+func TestInsertClusterHistory_InsertsNewHistoryWhenVersionChanges(t *testing.T) {
 	mocker := newSQLMock(t)
 	cluster := &models.Cluster{ID: uuid.New(), TenantId: historiesTestTenantId, Version: historiesTestNewVersion}
 	mocker.ExpectQuery(sqlHistoriesByIds, cluster.ID.String(), historiesTestTenantId).Returns([]models.ClusterHistory{newHistory(cluster.ID, historiesTestOldVersion)})
@@ -127,7 +127,7 @@ func TestClustersHistoriesDaoInsertClusterHistory_InsertsNewHistoryWhenVersionCh
 	require.NoError(t, historiesDao.InsertClusterHistory(context.Background(), cluster))
 }
 
-func TestClustersHistoriesDaoInsertClusterHistory_SkipsInsertWhenVersionAlreadyRecorded(t *testing.T) {
+func TestInsertClusterHistory_SkipsInsertWhenVersionAlreadyRecorded(t *testing.T) {
 	mocker := newSQLMock(t)
 	cluster := &models.Cluster{ID: uuid.New(), TenantId: historiesTestTenantId, Version: historiesTestOldVersion}
 	mocker.ExpectQuery(sqlHistoriesByIds, cluster.ID.String(), historiesTestTenantId).Returns([]models.ClusterHistory{newHistory(cluster.ID, historiesTestOldVersion)})
@@ -136,7 +136,7 @@ func TestClustersHistoriesDaoInsertClusterHistory_SkipsInsertWhenVersionAlreadyR
 	require.NoError(t, historiesDao.InsertClusterHistory(context.Background(), cluster))
 }
 
-func TestClustersHistoriesDaoInsertClusterHistory_RejectsEmptyVersionWithoutQuery(t *testing.T) {
+func TestInsertClusterHistory_RejectsEmptyVersionWithoutQuery(t *testing.T) {
 	newSQLMock(t)
 	cluster := &models.Cluster{ID: uuid.New(), TenantId: historiesTestTenantId}
 	historiesDao := NewClustersHistoriesDao()
@@ -144,7 +144,7 @@ func TestClustersHistoriesDaoInsertClusterHistory_RejectsEmptyVersionWithoutQuer
 	require.EqualError(t, historiesDao.InsertClusterHistory(context.Background(), cluster), "not saved history, empty version")
 }
 
-func TestClustersHistoriesDaoInsertClusterHistory_AppendsNewHistoryToCache(t *testing.T) {
+func TestInsertClusterHistory_AppendsNewHistoryToCache(t *testing.T) {
 	mocker := newSQLMock(t)
 	cacheMock := newClustersCacheMock(t)
 	cluster := &models.Cluster{ID: uuid.New(), TenantId: historiesTestTenantId, Version: historiesTestNewVersion}
@@ -161,7 +161,7 @@ func TestClustersHistoriesDaoInsertClusterHistory_AppendsNewHistoryToCache(t *te
 	require.NoError(t, historiesDao.InsertClusterHistory(context.Background(), cluster))
 }
 
-func TestClustersHistoriesDaoInsertClusterHistory_InsertFailureIsReturned(t *testing.T) {
+func TestInsertClusterHistory_InsertFailureIsReturned(t *testing.T) {
 	mocker := newSQLMock(t)
 	cluster := &models.Cluster{ID: uuid.New(), TenantId: historiesTestTenantId, Version: historiesTestOldVersion}
 	mocker.ExpectQuery(sqlHistoriesByIds, cluster.ID.String(), historiesTestTenantId).Returns([]models.ClusterHistory{})
@@ -174,7 +174,7 @@ func TestClustersHistoriesDaoInsertClusterHistory_InsertFailureIsReturned(t *tes
 	require.ErrorIs(t, historiesDao.InsertClusterHistory(context.Background(), cluster), errDB)
 }
 
-func TestClustersHistoriesDaoInsertClusterHistory_LookupFailureReturnedWithoutInsert(t *testing.T) {
+func TestInsertClusterHistory_LookupFailureReturnedWithoutInsert(t *testing.T) {
 	mocker := newSQLMock(t)
 	cluster := &models.Cluster{ID: uuid.New(), TenantId: historiesTestTenantId, Version: historiesTestOldVersion}
 	mocker.ExpectQuery(sqlHistoriesByIds, cluster.ID.String(), historiesTestTenantId).ReturnsError(errDB)

@@ -42,7 +42,7 @@ type numaNodeRow struct {
 	Name string
 }
 
-func TestNodeNumaDaoGetNumaNodes_ReturnsNumaNodesOrderedByName(t *testing.T) {
+func TestGetNumaNodes_ReturnsNumaNodesOrderedByName(t *testing.T) {
 	ctx := context.Background()
 	nodeID := uuid.New()
 	mocker := newSQLMock(t)
@@ -56,7 +56,7 @@ func TestNodeNumaDaoGetNumaNodes_ReturnsNumaNodesOrderedByName(t *testing.T) {
 	require.Equal(t, "numa-0", numaNodes[0].Name)
 }
 
-func TestNodeNumaDaoGetNumaNodes_Returns500OnDBError(t *testing.T) {
+func TestGetNumaNodes_Returns500OnDBError(t *testing.T) {
 	ctx := context.Background()
 	nodeID := uuid.New()
 	mocker := newSQLMock(t)
@@ -69,7 +69,7 @@ func TestNodeNumaDaoGetNumaNodes_Returns500OnDBError(t *testing.T) {
 	require.Equal(t, http.StatusInternalServerError, int(err.Code))
 }
 
-func TestNodeNumaDaoSyncNumaNodes_UpsertsKeepingRowIDAndDeletesStale(t *testing.T) {
+func TestSyncNumaNodes_UpsertsKeepingRowIDAndDeletesStale(t *testing.T) {
 	ctx := context.Background()
 	nodeID := uuid.New()
 	mocker := newSQLMock(t)
@@ -91,7 +91,7 @@ func TestNodeNumaDaoSyncNumaNodes_UpsertsKeepingRowIDAndDeletesStale(t *testing.
 	require.Empty(t, failed)
 }
 
-func TestNodeNumaDaoSyncNumaNodes_ClearsNumaNodesOfEmptySnapshot(t *testing.T) {
+func TestSyncNumaNodes_ClearsNumaNodesOfEmptySnapshot(t *testing.T) {
 	ctx := context.Background()
 	nodeID := uuid.New()
 	mocker := newSQLMock(t)
@@ -112,7 +112,7 @@ func TestNodeNumaDaoSyncNumaNodes_ClearsNumaNodesOfEmptySnapshot(t *testing.T) {
 	require.Empty(t, failed)
 }
 
-func TestNodeNumaDaoSyncNumaNodes_ReportsUnknownNodeAsFailedAndSyncsOthers(t *testing.T) {
+func TestSyncNumaNodes_ReportsUnknownNodeAsFailedAndSyncsOthers(t *testing.T) {
 	ctx := context.Background()
 	nodeID := uuid.New()
 	mocker := newSQLMock(t)
@@ -134,7 +134,7 @@ func TestNodeNumaDaoSyncNumaNodes_ReportsUnknownNodeAsFailedAndSyncsOthers(t *te
 	require.Equal(t, []string{"missing"}, failed)
 }
 
-func TestNodeNumaDaoSyncNumaNodes_RollsBackFailedNodeAndKeepsOtherSnapshot(t *testing.T) {
+func TestSyncNumaNodes_RollsBackFailedNodeAndKeepsOtherSnapshot(t *testing.T) {
 	ctx := context.Background()
 	nodeID := uuid.New()
 	mocker := newSQLMock(t)
@@ -159,17 +159,17 @@ func TestNodeNumaDaoSyncNumaNodes_RollsBackFailedNodeAndKeepsOtherSnapshot(t *te
 	require.Equal(t, []string{"node-1"}, failed)
 }
 
-func TestNodeNumaDaoSyncNumaNodes_FullSyncDeletesMissingWithNoSnapshotsAndNoRange(t *testing.T) {
+func TestSyncNumaNodes_FullSyncDeletesMissingWithNoSnapshotsAndNoRange(t *testing.T) {
 	assertNumaFullSyncDeletesMissing(t, []NodeNumaSnapshot{}, "", "", sqlDeleteMissingNuma+")",
 		numaTestTenantID, numaTestClusterID, numaTestTenantID, numaTestClusterID.String())
 }
 
-func TestNodeNumaDaoSyncNumaNodes_FullSyncDeletesMissingWithSnapshotsInRange(t *testing.T) {
+func TestSyncNumaNodes_FullSyncDeletesMissingWithSnapshotsInRange(t *testing.T) {
 	assertNumaFullSyncDeletesMissing(t, []NodeNumaSnapshot{{NodeName: "node-1"}}, "a", "z", sqlDeleteMissingNuma+" AND name >= ? AND name <= ? AND name NOT IN (?))",
 		numaTestTenantID, numaTestClusterID, numaTestTenantID, numaTestClusterID.String(), "a", "z", "node-1")
 }
 
-func TestNodeNumaDaoSyncNumaNodes_Returns500AndRollsBackWhenNodeLookupFails(t *testing.T) {
+func TestSyncNumaNodes_Returns500AndRollsBackWhenNodeLookupFails(t *testing.T) {
 	ctx := context.Background()
 	mocker := newSQLMock(t)
 	numaDao := NewNodeNumaDao()
@@ -183,7 +183,7 @@ func TestNodeNumaDaoSyncNumaNodes_Returns500AndRollsBackWhenNodeLookupFails(t *t
 	require.Equal(t, http.StatusInternalServerError, int(err.Code))
 }
 
-func TestNodeNumaDaoSyncNumaNodes_Returns500AndRollsBackWhenDeletingMissingFails(t *testing.T) {
+func TestSyncNumaNodes_Returns500AndRollsBackWhenDeletingMissingFails(t *testing.T) {
 	ctx := context.Background()
 	mocker := newSQLMock(t)
 	numaDao := NewNodeNumaDao()

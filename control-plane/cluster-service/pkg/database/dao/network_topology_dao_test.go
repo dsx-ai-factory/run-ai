@@ -44,7 +44,7 @@ type ntRow struct {
 	Name string
 }
 
-func TestNetworkTopologyDaoDeleteNetworkTopology_SoftDeletesAndClearsNodepoolReferences(t *testing.T) {
+func TestDeleteNetworkTopology_SoftDeletesAndClearsNodepoolReferences(t *testing.T) {
 	ctx := context.Background()
 	mocker := newSQLMock(t)
 	clusterUuid := uuid.New()
@@ -59,7 +59,7 @@ func TestNetworkTopologyDaoDeleteNetworkTopology_SoftDeletesAndClearsNodepoolRef
 	require.Nil(t, err)
 }
 
-func TestNetworkTopologyDaoDeleteNetworkTopology_ToleratesMissingTopologyAndSkipsNodepoolCleanup(t *testing.T) {
+func TestDeleteNetworkTopology_ToleratesMissingTopologyAndSkipsNodepoolCleanup(t *testing.T) {
 	ctx := context.Background()
 	mocker := newSQLMock(t)
 	clusterUuid := uuid.New()
@@ -73,7 +73,7 @@ func TestNetworkTopologyDaoDeleteNetworkTopology_ToleratesMissingTopologyAndSkip
 	require.Nil(t, err)
 }
 
-func TestNetworkTopologyDaoDeleteNetworkTopology_Returns500WhenSoftDeleteFails(t *testing.T) {
+func TestDeleteNetworkTopology_Returns500WhenSoftDeleteFails(t *testing.T) {
 	ctx := context.Background()
 	mocker := newSQLMock(t)
 	clusterUuid := uuid.New()
@@ -89,7 +89,7 @@ func TestNetworkTopologyDaoDeleteNetworkTopology_Returns500WhenSoftDeleteFails(t
 	require.Equal(t, "Failed to delete network topology", err.Message)
 }
 
-func TestNetworkTopologyDaoDeleteNetworkTopology_Returns500WhenClearingNodepoolReferencesFails(t *testing.T) {
+func TestDeleteNetworkTopology_Returns500WhenClearingNodepoolReferencesFails(t *testing.T) {
 	ctx := context.Background()
 	mocker := newSQLMock(t)
 	clusterUuid := uuid.New()
@@ -106,7 +106,7 @@ func TestNetworkTopologyDaoDeleteNetworkTopology_Returns500WhenClearingNodepoolR
 	require.Equal(t, "Failed to clear network topology from nodepools", err.Message)
 }
 
-func TestNetworkTopologyDaoDeleteNetworkTopologyInTx_Returns400WhenNameAndIdAreNil(t *testing.T) {
+func TestDeleteNetworkTopologyInTx_Returns400WhenNameAndIdAreNil(t *testing.T) {
 	ctx := context.Background()
 	newSQLMock(t)
 	clusterUuid := uuid.New()
@@ -118,7 +118,7 @@ func TestNetworkTopologyDaoDeleteNetworkTopologyInTx_Returns400WhenNameAndIdAreN
 	require.Contains(t, err.Details, "either name or networkTopologyId must be specified")
 }
 
-func TestNetworkTopologyDaoDeleteNetworkTopologyInTx_SoftDeletesByNameAndClearsNodepoolReferences(t *testing.T) {
+func TestDeleteNetworkTopologyInTx_SoftDeletesByNameAndClearsNodepoolReferences(t *testing.T) {
 	ctx := context.Background()
 	mocker := newSQLMock(t)
 	clusterUuid := uuid.New()
@@ -136,7 +136,7 @@ func TestNetworkTopologyDaoDeleteNetworkTopologyInTx_SoftDeletesByNameAndClearsN
 	require.NoError(t, db.Commit())
 }
 
-func TestNetworkTopologyDaoBulkDeleteNetworkTopologies_RunsNoQueryForEmptyIdList(t *testing.T) {
+func TestBulkDeleteNetworkTopologies_RunsNoQueryForEmptyIdList(t *testing.T) {
 	ctx := context.Background()
 	newSQLMock(t)
 	clusterUuid := uuid.New()
@@ -145,7 +145,7 @@ func TestNetworkTopologyDaoBulkDeleteNetworkTopologies_RunsNoQueryForEmptyIdList
 	require.Nil(t, err)
 }
 
-func TestNetworkTopologyDaoBulkDeleteNetworkTopologies_SoftDeletesAllIdsAndClearsNodepoolReferences(t *testing.T) {
+func TestBulkDeleteNetworkTopologies_SoftDeletesAllIdsAndClearsNodepoolReferences(t *testing.T) {
 	ctx := context.Background()
 	mocker := newSQLMock(t)
 	clusterUuid := uuid.New()
@@ -164,7 +164,7 @@ func TestNetworkTopologyDaoBulkDeleteNetworkTopologies_SoftDeletesAllIdsAndClear
 	require.NoError(t, db.Commit())
 }
 
-func TestNetworkTopologyDaoBulkDeleteNetworkTopologies_Returns500WhenBulkSoftDeleteFails(t *testing.T) {
+func TestBulkDeleteNetworkTopologies_Returns500WhenBulkSoftDeleteFails(t *testing.T) {
 	ctx := context.Background()
 	mocker := newSQLMock(t)
 	clusterUuid := uuid.New()
@@ -182,7 +182,7 @@ func TestNetworkTopologyDaoBulkDeleteNetworkTopologies_Returns500WhenBulkSoftDel
 	require.NoError(t, db.Rollback())
 }
 
-func TestNetworkTopologyDaoUpdateClusterNetworkTopology_Returns400WhenNameIsEmpty(t *testing.T) {
+func TestUpdateClusterNetworkTopology_Returns400WhenNameIsEmpty(t *testing.T) {
 	ctx := context.Background()
 	newSQLMock(t)
 	clusterUuid := uuid.New()
@@ -192,7 +192,7 @@ func TestNetworkTopologyDaoUpdateClusterNetworkTopology_Returns400WhenNameIsEmpt
 	require.Equal(t, int32(http.StatusBadRequest), err.Code)
 }
 
-func TestNetworkTopologyDaoUpdateClusterNetworkTopology_ReplacesOnlyGroveColumnsOfClusterSourceRow(t *testing.T) {
+func TestUpdateClusterNetworkTopology_ReplacesOnlyGroveColumnsOfClusterSourceRow(t *testing.T) {
 	ctx := context.Background()
 	mocker := newSQLMock(t)
 	clusterUuid := uuid.New()
@@ -218,7 +218,7 @@ func TestNetworkTopologyDaoUpdateClusterNetworkTopology_ReplacesOnlyGroveColumns
 	require.Nil(t, err)
 }
 
-func TestNetworkTopologyDaoUpdateClusterNetworkTopology_ClearsGroveColumnsWhenGroveIsNil(t *testing.T) {
+func TestUpdateClusterNetworkTopology_ClearsGroveColumnsWhenGroveIsNil(t *testing.T) {
 	ctx := context.Background()
 	mocker := newSQLMock(t)
 	clusterUuid := uuid.New()
@@ -231,7 +231,7 @@ func TestNetworkTopologyDaoUpdateClusterNetworkTopology_ClearsGroveColumnsWhenGr
 	require.Nil(t, err)
 }
 
-func TestNetworkTopologyDaoUpdateClusterNetworkTopology_OnlyTargetsClusterSourceRows(t *testing.T) {
+func TestUpdateClusterNetworkTopology_OnlyTargetsClusterSourceRows(t *testing.T) {
 	ctx := context.Background()
 	mocker := newSQLMock(t)
 	clusterUuid := uuid.New()
@@ -249,7 +249,7 @@ func TestNetworkTopologyDaoUpdateClusterNetworkTopology_OnlyTargetsClusterSource
 	require.Nil(t, err)
 }
 
-func TestNetworkTopologyDaoUpdateClusterNetworkTopology_Returns500WhenUpdateFails(t *testing.T) {
+func TestUpdateClusterNetworkTopology_Returns500WhenUpdateFails(t *testing.T) {
 	ctx := context.Background()
 	mocker := newSQLMock(t)
 	clusterUuid := uuid.New()
@@ -264,7 +264,7 @@ func TestNetworkTopologyDaoUpdateClusterNetworkTopology_Returns500WhenUpdateFail
 	require.Equal(t, int32(http.StatusInternalServerError), err.Code)
 }
 
-func TestNetworkTopologyDaoSyncNetworkTopologiesWithoutFullSync_RunsNoQueryForEmptyRequest(t *testing.T) {
+func TestSyncNetworkTopologiesWithoutFullSync_RunsNoQueryForEmptyRequest(t *testing.T) {
 	ctx := context.Background()
 	newSQLMock(t)
 	clusterUuid := uuid.New()
@@ -275,7 +275,7 @@ func TestNetworkTopologyDaoSyncNetworkTopologiesWithoutFullSync_RunsNoQueryForEm
 	require.Nil(t, err)
 }
 
-func TestNetworkTopologyDaoSyncNetworkTopologiesWithoutFullSync_CreatesClusterSourceTopologyWhenSourceIsEmpty(t *testing.T) {
+func TestSyncNetworkTopologiesWithoutFullSync_CreatesClusterSourceTopologyWhenSourceIsEmpty(t *testing.T) {
 	ctx := context.Background()
 	mocker := newSQLMock(t)
 	clusterUuid := uuid.New()
@@ -295,7 +295,7 @@ func TestNetworkTopologyDaoSyncNetworkTopologiesWithoutFullSync_CreatesClusterSo
 	require.Nil(t, err)
 }
 
-func TestNetworkTopologyDaoSyncNetworkTopologiesWithoutFullSync_CreatesClusterTopologiesAndMarksRunAiTopologiesReady(t *testing.T) {
+func TestSyncNetworkTopologiesWithoutFullSync_CreatesClusterTopologiesAndMarksRunAiTopologiesReady(t *testing.T) {
 	ctx := context.Background()
 	mocker := newSQLMock(t)
 	clusterUuid := uuid.New()
@@ -319,7 +319,7 @@ func TestNetworkTopologyDaoSyncNetworkTopologiesWithoutFullSync_CreatesClusterTo
 	require.Nil(t, err)
 }
 
-func TestNetworkTopologyDaoSyncNetworkTopologiesWithoutFullSync_RollsBackToSavepointWhenCreateFails(t *testing.T) {
+func TestSyncNetworkTopologiesWithoutFullSync_RollsBackToSavepointWhenCreateFails(t *testing.T) {
 	ctx := context.Background()
 	mocker := newSQLMock(t)
 	clusterUuid := uuid.New()
@@ -339,7 +339,7 @@ func TestNetworkTopologyDaoSyncNetworkTopologiesWithoutFullSync_RollsBackToSavep
 	require.Nil(t, err)
 }
 
-func TestNetworkTopologyDaoSyncNetworkTopologiesWithoutFullSync_DeleteActionDeletesOnlyClusterSourceTopologies(t *testing.T) {
+func TestSyncNetworkTopologiesWithoutFullSync_DeleteActionDeletesOnlyClusterSourceTopologies(t *testing.T) {
 	ctx := context.Background()
 	mocker := newSQLMock(t)
 	clusterUuid := uuid.New()
@@ -363,7 +363,7 @@ func TestNetworkTopologyDaoSyncNetworkTopologiesWithoutFullSync_DeleteActionDele
 	require.Nil(t, err)
 }
 
-func TestNetworkTopologyDaoSyncNetworkTopologiesWithoutFullSync_ToleratesDeleteOfMissingTopology(t *testing.T) {
+func TestSyncNetworkTopologiesWithoutFullSync_ToleratesDeleteOfMissingTopology(t *testing.T) {
 	ctx := context.Background()
 	mocker := newSQLMock(t)
 	clusterUuid := uuid.New()
@@ -384,7 +384,7 @@ func TestNetworkTopologyDaoSyncNetworkTopologiesWithoutFullSync_ToleratesDeleteO
 	require.Nil(t, err)
 }
 
-func TestNetworkTopologyDaoSyncNetworkTopologiesWithoutFullSync_UpdatesGroveFieldsOnUpdateAction(t *testing.T) {
+func TestSyncNetworkTopologiesWithoutFullSync_UpdatesGroveFieldsOnUpdateAction(t *testing.T) {
 	ctx := context.Background()
 	mocker := newSQLMock(t)
 	clusterUuid := uuid.New()
@@ -406,7 +406,7 @@ func TestNetworkTopologyDaoSyncNetworkTopologiesWithoutFullSync_UpdatesGroveFiel
 	require.Nil(t, err)
 }
 
-func TestNetworkTopologyDaoSyncNetworkTopologiesWithoutFullSync_Returns500WhenMarkingRunAiTopologiesReadyFails(t *testing.T) {
+func TestSyncNetworkTopologiesWithoutFullSync_Returns500WhenMarkingRunAiTopologiesReadyFails(t *testing.T) {
 	ctx := context.Background()
 	mocker := newSQLMock(t)
 	clusterUuid := uuid.New()
@@ -428,7 +428,7 @@ func TestNetworkTopologyDaoSyncNetworkTopologiesWithoutFullSync_Returns500WhenMa
 	require.Equal(t, "Failed to update runAi topologies phase", err.Message)
 }
 
-func TestNetworkTopologyDaoSyncNetworkTopologiesWithFullSync_DeletesMissingClusterTopologiesAndCreatesRequested(t *testing.T) {
+func TestSyncNetworkTopologiesWithFullSync_DeletesMissingClusterTopologiesAndCreatesRequested(t *testing.T) {
 	ctx := context.Background()
 	mocker := newSQLMock(t)
 	clusterUuid := uuid.New()
@@ -457,7 +457,7 @@ func TestNetworkTopologyDaoSyncNetworkTopologiesWithFullSync_DeletesMissingClust
 	require.Nil(t, err)
 }
 
-func TestNetworkTopologyDaoSyncNetworkTopologiesWithFullSync_DeletesAllClusterTopologiesForEmptyRequest(t *testing.T) {
+func TestSyncNetworkTopologiesWithFullSync_DeletesAllClusterTopologiesForEmptyRequest(t *testing.T) {
 	ctx := context.Background()
 	mocker := newSQLMock(t)
 	clusterUuid := uuid.New()
@@ -481,7 +481,7 @@ func TestNetworkTopologyDaoSyncNetworkTopologiesWithFullSync_DeletesAllClusterTo
 	require.Nil(t, err)
 }
 
-func TestNetworkTopologyDaoSyncNetworkTopologiesWithFullSync_KeepsRunAiTopologiesAndMarksRequestedReady(t *testing.T) {
+func TestSyncNetworkTopologiesWithFullSync_KeepsRunAiTopologiesAndMarksRequestedReady(t *testing.T) {
 	ctx := context.Background()
 	mocker := newSQLMock(t)
 	clusterUuid := uuid.New()
@@ -504,7 +504,7 @@ func TestNetworkTopologyDaoSyncNetworkTopologiesWithFullSync_KeepsRunAiTopologie
 	require.Nil(t, err)
 }
 
-func TestNetworkTopologyDaoSyncNetworkTopologiesWithFullSync_CreatesManyTopologiesOneInsertEach(t *testing.T) {
+func TestSyncNetworkTopologiesWithFullSync_CreatesManyTopologiesOneInsertEach(t *testing.T) {
 	ctx := context.Background()
 	mocker := newSQLMock(t)
 	clusterUuid := uuid.New()
@@ -542,7 +542,7 @@ func TestNetworkTopologyDaoSyncNetworkTopologiesWithFullSync_CreatesManyTopologi
 	require.Nil(t, err)
 }
 
-func TestNetworkTopologyDaoSyncNetworkTopologiesWithFullSync_RollsBackToSavepointWhenBulkDeleteFails(t *testing.T) {
+func TestSyncNetworkTopologiesWithFullSync_RollsBackToSavepointWhenBulkDeleteFails(t *testing.T) {
 	ctx := context.Background()
 	mocker := newSQLMock(t)
 	clusterUuid := uuid.New()
@@ -565,7 +565,7 @@ func TestNetworkTopologyDaoSyncNetworkTopologiesWithFullSync_RollsBackToSavepoin
 	require.Nil(t, err)
 }
 
-func TestNetworkTopologyDaoSyncNetworkTopologiesWithFullSync_Returns500WhenFindingTopologiesToDeleteFails(t *testing.T) {
+func TestSyncNetworkTopologiesWithFullSync_Returns500WhenFindingTopologiesToDeleteFails(t *testing.T) {
 	ctx := context.Background()
 	mocker := newSQLMock(t)
 	clusterUuid := uuid.New()
@@ -585,7 +585,7 @@ func TestNetworkTopologyDaoSyncNetworkTopologiesWithFullSync_Returns500WhenFindi
 	require.Equal(t, "Failed to query Cluster topologies not in provided names", err.Message)
 }
 
-func TestNetworkTopologyDaoCreateNetworkTopology_InsertsAndReturnsTopologyWithGeneratedId(t *testing.T) {
+func TestCreateNetworkTopology_InsertsAndReturnsTopologyWithGeneratedId(t *testing.T) {
 	ctx := context.Background()
 	mocker := newSQLMock(t)
 	clusterUuid := uuid.New()
@@ -604,7 +604,7 @@ func TestNetworkTopologyDaoCreateNetworkTopology_InsertsAndReturnsTopologyWithGe
 	require.Equal(t, "topology-a", created.Name)
 }
 
-func TestNetworkTopologyDaoCreateNetworkTopology_Returns500WhenInsertFails(t *testing.T) {
+func TestCreateNetworkTopology_Returns500WhenInsertFails(t *testing.T) {
 	ctx := context.Background()
 	mocker := newSQLMock(t)
 	clusterUuid := uuid.New()

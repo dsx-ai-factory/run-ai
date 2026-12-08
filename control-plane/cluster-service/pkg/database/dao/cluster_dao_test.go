@@ -49,7 +49,7 @@ type clusterTenantIdRow struct {
 	TenantId string
 }
 
-func TestClusterDaoGetClusterByIdAndTenantId_FullVerbosityReadsTenantCluster(t *testing.T) {
+func TestGetClusterByIdAndTenantId_FullVerbosityReadsTenantCluster(t *testing.T) {
 	mocker := newSQLMock(t)
 	row := newClusterRow(clusterTestTenantId, "2.20")
 	mocker.ExpectQuery(sqlClusterByIdFull, row.ID.String(), clusterTestTenantId, 1).Returns([]models.Cluster{row})
@@ -62,7 +62,7 @@ func TestClusterDaoGetClusterByIdAndTenantId_FullVerbosityReadsTenantCluster(t *
 	require.Equal(t, "2.20", got.Version)
 }
 
-func TestClusterDaoGetClusterByIdAndTenantId_ManagementTenantDropsTenantFilter(t *testing.T) {
+func TestGetClusterByIdAndTenantId_ManagementTenantDropsTenantFilter(t *testing.T) {
 	mocker := newSQLMock(t)
 	row := newClusterRow(clusterTestTenantId, "2.20")
 	mocker.ExpectQuery(sqlClusterByIdFullMgmt, row.ID.String(), 1).Returns([]models.Cluster{row})
@@ -74,7 +74,7 @@ func TestClusterDaoGetClusterByIdAndTenantId_ManagementTenantDropsTenantFilter(t
 	require.Equal(t, row.ID, got.ID)
 }
 
-func TestClusterDaoGetClusterByIdAndTenantId_MetadataVerbositySelectsBasicFieldsWithoutCache(t *testing.T) {
+func TestGetClusterByIdAndTenantId_MetadataVerbositySelectsBasicFieldsWithoutCache(t *testing.T) {
 	mocker := newSQLMock(t)
 	row := newClusterRow(clusterTestTenantId, "2.20")
 	mocker.ExpectQuery(sqlClusterByIdMetadata, row.ID.String(), clusterTestTenantId, 1).Returns([]models.Cluster{row})
@@ -86,7 +86,7 @@ func TestClusterDaoGetClusterByIdAndTenantId_MetadataVerbositySelectsBasicFields
 	require.Equal(t, row.ID, got.ID)
 }
 
-func TestClusterDaoGetClusterByIdAndTenantId_MetadataVerbosityServedFromCache(t *testing.T) {
+func TestGetClusterByIdAndTenantId_MetadataVerbosityServedFromCache(t *testing.T) {
 	newSQLMock(t)
 	cacheMock := newClustersCacheMock(t)
 	row := newClusterRow(clusterTestTenantId, "2.20")
@@ -99,7 +99,7 @@ func TestClusterDaoGetClusterByIdAndTenantId_MetadataVerbosityServedFromCache(t 
 	require.Equal(t, row.ID, got.ID)
 }
 
-func TestClusterDaoGetClusterByIdAndTenantId_MetadataVerbosityFillsCacheOnMiss(t *testing.T) {
+func TestGetClusterByIdAndTenantId_MetadataVerbosityFillsCacheOnMiss(t *testing.T) {
 	mocker := newSQLMock(t)
 	cacheMock := newClustersCacheMock(t)
 	row := newClusterRow(clusterTestTenantId, "2.20")
@@ -115,7 +115,7 @@ func TestClusterDaoGetClusterByIdAndTenantId_MetadataVerbosityFillsCacheOnMiss(t
 	require.Equal(t, row.ID, got.ID)
 }
 
-func TestClusterDaoGetClusterByIdAndTenantId_DbFailureIs500(t *testing.T) {
+func TestGetClusterByIdAndTenantId_DbFailureIs500(t *testing.T) {
 	mocker := newSQLMock(t)
 	clusterId := uuid.NewString()
 	mocker.ExpectQuery(sqlClusterByIdFull, clusterId, clusterTestTenantId, 1).ReturnsError(errDB)
@@ -127,7 +127,7 @@ func TestClusterDaoGetClusterByIdAndTenantId_DbFailureIs500(t *testing.T) {
 	require.Equal(t, http.StatusInternalServerError, int(err.Code))
 }
 
-func TestClusterDaoGetClusters_FullVerbosityFiltersByTenantScopesAndDeleteRequest(t *testing.T) {
+func TestGetClusters_FullVerbosityFiltersByTenantScopesAndDeleteRequest(t *testing.T) {
 	mocker := newSQLMock(t)
 	rows := []models.Cluster{newClusterRow(clusterTestTenantId, "2.20"), newClusterRow(clusterTestTenantId, "2.21")}
 	mocker.ExpectQuery(sqlClustersFull, clusterTestTenantId).Returns(rows)
@@ -139,7 +139,7 @@ func TestClusterDaoGetClusters_FullVerbosityFiltersByTenantScopesAndDeleteReques
 	require.Len(t, *got, 2)
 }
 
-func TestClusterDaoGetClusters_ManagementTenantDropsTenantFilter(t *testing.T) {
+func TestGetClusters_ManagementTenantDropsTenantFilter(t *testing.T) {
 	mocker := newSQLMock(t)
 	mocker.ExpectQuery(sqlClustersFullMgmt).Returns([]models.Cluster{newClusterRow(8, "2.20")})
 	clusterDao := NewClusterDao()
@@ -150,7 +150,7 @@ func TestClusterDaoGetClusters_ManagementTenantDropsTenantFilter(t *testing.T) {
 	require.Len(t, *got, 1)
 }
 
-func TestClusterDaoGetClusters_IncludeDeletedReadsSoftDeletedRows(t *testing.T) {
+func TestGetClusters_IncludeDeletedReadsSoftDeletedRows(t *testing.T) {
 	mocker := newSQLMock(t)
 	mocker.ExpectQuery(sqlClustersFullDeleted, clusterTestTenantId).Returns([]models.Cluster{})
 	clusterDao := NewClusterDao()
@@ -160,7 +160,7 @@ func TestClusterDaoGetClusters_IncludeDeletedReadsSoftDeletedRows(t *testing.T) 
 	require.Nil(t, err)
 }
 
-func TestClusterDaoGetClusters_IncludeRequestedForDeleteAndTenantIdsFilter(t *testing.T) {
+func TestGetClusters_IncludeRequestedForDeleteAndTenantIdsFilter(t *testing.T) {
 	mocker := newSQLMock(t)
 	mocker.ExpectQuery(sqlClustersFullTenantsIn, clusterTestTenantId, "7", "8").Returns([]models.Cluster{})
 	clusterDao := NewClusterDao()
@@ -170,7 +170,7 @@ func TestClusterDaoGetClusters_IncludeRequestedForDeleteAndTenantIdsFilter(t *te
 	require.Nil(t, err)
 }
 
-func TestClusterDaoGetClusters_FiltersByName(t *testing.T) {
+func TestGetClusters_FiltersByName(t *testing.T) {
 	mocker := newSQLMock(t)
 	row := newClusterRow(clusterTestTenantId, "2.20")
 	mocker.ExpectQuery(sqlClustersFullNameFilter, clusterTestTenantId, row.Name).Returns([]models.Cluster{row})
@@ -185,7 +185,7 @@ func TestClusterDaoGetClusters_FiltersByName(t *testing.T) {
 	require.Equal(t, row.Name, (*got)[0].Name)
 }
 
-func TestClusterDaoGetClusters_PagesWithLimitAndOffsetOrderedById(t *testing.T) {
+func TestGetClusters_PagesWithLimitAndOffsetOrderedById(t *testing.T) {
 	mocker := newSQLMock(t)
 	mocker.ExpectQuery(sqlClustersFullPaged, clusterTestTenantId, 10, 20).Returns([]models.Cluster{})
 	clusterDao := NewClusterDao()
@@ -195,7 +195,7 @@ func TestClusterDaoGetClusters_PagesWithLimitAndOffsetOrderedById(t *testing.T) 
 	require.Nil(t, err)
 }
 
-func TestClusterDaoGetClusters_MetadataVerbosityWithIncludeDeletedRejected(t *testing.T) {
+func TestGetClusters_MetadataVerbosityWithIncludeDeletedRejected(t *testing.T) {
 	newSQLMock(t)
 	clusterDao := NewClusterDao()
 
@@ -205,7 +205,7 @@ func TestClusterDaoGetClusters_MetadataVerbosityWithIncludeDeletedRejected(t *te
 	require.Equal(t, http.StatusInternalServerError, int(err.Code))
 }
 
-func TestClusterDaoGetClusters_DbFailureIs500(t *testing.T) {
+func TestGetClusters_DbFailureIs500(t *testing.T) {
 	mocker := newSQLMock(t)
 	mocker.ExpectQuery(sqlClustersFull, clusterTestTenantId).ReturnsError(errDB)
 	clusterDao := NewClusterDao()
@@ -216,7 +216,7 @@ func TestClusterDaoGetClusters_DbFailureIs500(t *testing.T) {
 	require.Equal(t, http.StatusInternalServerError, int(err.Code))
 }
 
-func TestClusterDaoDeleteCluster_SoftDeletesBySettingDeletedAt(t *testing.T) {
+func TestDeleteCluster_SoftDeletesBySettingDeletedAt(t *testing.T) {
 	mocker := newSQLMock(t)
 	clusterId := uuid.NewString()
 	expectExecInTx(mocker, 1, sqlClusterSoftDelete, dbtesting.AnyTime(), clusterId, clusterTestTenantId)
@@ -225,7 +225,7 @@ func TestClusterDaoDeleteCluster_SoftDeletesBySettingDeletedAt(t *testing.T) {
 	require.Nil(t, clusterDao.DeleteCluster(context.Background(), clusterId, clusterTestTenantId))
 }
 
-func TestClusterDaoDeleteCluster_DbFailureIs500(t *testing.T) {
+func TestDeleteCluster_DbFailureIs500(t *testing.T) {
 	mocker := newSQLMock(t)
 	clusterId := uuid.NewString()
 	expectExecErrorInTx(mocker, sqlClusterSoftDelete, dbtesting.AnyTime(), clusterId, clusterTestTenantId)
@@ -237,7 +237,7 @@ func TestClusterDaoDeleteCluster_DbFailureIs500(t *testing.T) {
 	require.Equal(t, http.StatusInternalServerError, int(err.Code))
 }
 
-func TestClusterDaoHardDeleteAllTenantClusters_RemovesAllClustersWithUnscopedDelete(t *testing.T) {
+func TestHardDeleteAllTenantClusters_RemovesAllClustersWithUnscopedDelete(t *testing.T) {
 	mocker := newSQLMock(t)
 	rows := []models.Cluster{newClusterRow(clusterTestTenantId, "2.20"), newClusterRow(clusterTestTenantId, "2.21")}
 	mocker.ExpectQuery(sqlClustersMetadataAll, clusterTestTenantId).Returns(rows)
@@ -247,7 +247,7 @@ func TestClusterDaoHardDeleteAllTenantClusters_RemovesAllClustersWithUnscopedDel
 	require.NoError(t, clusterDao.HardDeleteAllTenantClusters(context.Background(), clusterTestTenantId))
 }
 
-func TestClusterDaoHardDeleteAllTenantClusters_InvalidatesTenantListAndEveryClusterInCache(t *testing.T) {
+func TestHardDeleteAllTenantClusters_InvalidatesTenantListAndEveryClusterInCache(t *testing.T) {
 	mocker := newSQLMock(t)
 	cacheMock := newClustersCacheMock(t)
 	rows := []models.Cluster{newClusterRow(clusterTestTenantId, "2.20"), newClusterRow(clusterTestTenantId, "2.21")}
@@ -265,7 +265,7 @@ func TestClusterDaoHardDeleteAllTenantClusters_InvalidatesTenantListAndEveryClus
 	require.NoError(t, clusterDao.HardDeleteAllTenantClusters(context.Background(), clusterTestTenantId))
 }
 
-func TestClusterDaoHardDeleteAllTenantClusters_SucceedsForTenantWithoutClusters(t *testing.T) {
+func TestHardDeleteAllTenantClusters_SucceedsForTenantWithoutClusters(t *testing.T) {
 	mocker := newSQLMock(t)
 	mocker.ExpectQuery(sqlClustersMetadataAll, clusterTestTenantId).Returns([]models.Cluster{})
 	expectExecInTx(mocker, 0, sqlClusterHardDeleteTenant, clusterTestTenantId)
@@ -274,7 +274,7 @@ func TestClusterDaoHardDeleteAllTenantClusters_SucceedsForTenantWithoutClusters(
 	require.NoError(t, clusterDao.HardDeleteAllTenantClusters(context.Background(), clusterTestTenantId))
 }
 
-func TestClusterDaoHardDeleteAllTenantClusters_LoadFailureStopsBeforeDelete(t *testing.T) {
+func TestHardDeleteAllTenantClusters_LoadFailureStopsBeforeDelete(t *testing.T) {
 	mocker := newSQLMock(t)
 	mocker.ExpectQuery(sqlClustersMetadataAll, clusterTestTenantId).ReturnsError(errDB)
 	clusterDao := NewClusterDao()
@@ -282,7 +282,7 @@ func TestClusterDaoHardDeleteAllTenantClusters_LoadFailureStopsBeforeDelete(t *t
 	require.Error(t, clusterDao.HardDeleteAllTenantClusters(context.Background(), clusterTestTenantId))
 }
 
-func TestClusterDaoHardDeleteAllTenantClusters_DeleteFailureIsReturned(t *testing.T) {
+func TestHardDeleteAllTenantClusters_DeleteFailureIsReturned(t *testing.T) {
 	mocker := newSQLMock(t)
 	mocker.ExpectQuery(sqlClustersMetadataAll, clusterTestTenantId).Returns([]models.Cluster{})
 	expectExecErrorInTx(mocker, sqlClusterHardDeleteTenant, clusterTestTenantId)
@@ -291,7 +291,7 @@ func TestClusterDaoHardDeleteAllTenantClusters_DeleteFailureIsReturned(t *testin
 	require.ErrorIs(t, clusterDao.HardDeleteAllTenantClusters(context.Background(), clusterTestTenantId), errDB)
 }
 
-func TestClusterDaoUpdateClusterLiveness_NoMatchingRowIsNotAnError(t *testing.T) {
+func TestUpdateClusterLiveness_NoMatchingRowIsNotAnError(t *testing.T) {
 	mocker := newSQLMock(t)
 	clusterId := uuid.NewString()
 	liveness := time.Now()
@@ -301,7 +301,7 @@ func TestClusterDaoUpdateClusterLiveness_NoMatchingRowIsNotAnError(t *testing.T)
 	require.Nil(t, clusterDao.UpdateClusterLiveness(context.Background(), clusterId, clusterTestTenantId, liveness))
 }
 
-func TestClusterDaoUpdateClusterLiveness_DbFailureIs500(t *testing.T) {
+func TestUpdateClusterLiveness_DbFailureIs500(t *testing.T) {
 	mocker := newSQLMock(t)
 	clusterId := uuid.NewString()
 	liveness := time.Now()
@@ -314,7 +314,7 @@ func TestClusterDaoUpdateClusterLiveness_DbFailureIs500(t *testing.T) {
 	require.Equal(t, http.StatusInternalServerError, int(err.Code))
 }
 
-func TestClusterDaoGetClustersWithoutDefaultNodepool_KeepsClustersWithoutDefaultNodepool(t *testing.T) {
+func TestGetClustersWithoutDefaultNodepool_KeepsClustersWithoutDefaultNodepool(t *testing.T) {
 	mocker := newSQLMock(t)
 	rows := []models.Cluster{newClusterRow(clusterTestTenantId, "2.20")}
 	mocker.ExpectQuery(sqlClustersNoDefaultNp, "7", "8").Returns(rows)
@@ -327,7 +327,7 @@ func TestClusterDaoGetClustersWithoutDefaultNodepool_KeepsClustersWithoutDefault
 	require.Equal(t, rows[0].ID, got[0].ID)
 }
 
-func TestClusterDaoGetClustersWithoutDefaultNodepool_ReturnsNothingWhenAllHaveDefaultNodepool(t *testing.T) {
+func TestGetClustersWithoutDefaultNodepool_ReturnsNothingWhenAllHaveDefaultNodepool(t *testing.T) {
 	mocker := newSQLMock(t)
 	mocker.ExpectQuery(sqlClustersNoDefaultNp, "7", "8").Returns([]models.Cluster{})
 	clusterDao := NewClusterDao()
@@ -338,7 +338,7 @@ func TestClusterDaoGetClustersWithoutDefaultNodepool_ReturnsNothingWhenAllHaveDe
 	require.Empty(t, got)
 }
 
-func TestClusterDaoGetClustersWithoutDefaultNodepool_DbFailureIsReturned(t *testing.T) {
+func TestGetClustersWithoutDefaultNodepool_DbFailureIsReturned(t *testing.T) {
 	mocker := newSQLMock(t)
 	mocker.ExpectQuery(sqlClustersNoDefaultNp, "7", "8").ReturnsError(errDB)
 	clusterDao := NewClusterDao()
@@ -348,7 +348,7 @@ func TestClusterDaoGetClustersWithoutDefaultNodepool_DbFailureIsReturned(t *test
 	require.ErrorIs(t, err, errDB)
 }
 
-func TestClusterDaoGetTenantsWithConnectedClusters_ReturnsDistinctTenantsOfLiveClusters(t *testing.T) {
+func TestGetTenantsWithConnectedClusters_ReturnsDistinctTenantsOfLiveClusters(t *testing.T) {
 	mocker := newSQLMock(t)
 	mocker.ExpectQuery(sqlTenantsWithClusters).Returns([]clusterTenantIdRow{{TenantId: "7"}, {TenantId: "8"}})
 	clusterDao := NewClusterDao()
@@ -359,7 +359,7 @@ func TestClusterDaoGetTenantsWithConnectedClusters_ReturnsDistinctTenantsOfLiveC
 	require.ElementsMatch(t, []string{"7", "8"}, got)
 }
 
-func TestClusterDaoGetTenantsWithConnectedClusters_DbFailureIsReturned(t *testing.T) {
+func TestGetTenantsWithConnectedClusters_DbFailureIsReturned(t *testing.T) {
 	mocker := newSQLMock(t)
 	mocker.ExpectQuery(sqlTenantsWithClusters).ReturnsError(errDB)
 	clusterDao := NewClusterDao()

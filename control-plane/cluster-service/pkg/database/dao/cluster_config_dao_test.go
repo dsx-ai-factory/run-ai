@@ -26,7 +26,7 @@ const (
 	clusterConfigTestTenantId  = int32(7)
 )
 
-func TestClusterConfigDaoSetClusterConfigStatus_LookupFailureRollsBackAndInvalidatesCluster(t *testing.T) {
+func TestSetClusterConfigStatus_LookupFailureRollsBackAndInvalidatesCluster(t *testing.T) {
 	mocker := newSQLMock(t)
 	cacheMock := newClustersCacheMock(t)
 	clusterId := uuid.New()
@@ -42,7 +42,7 @@ func TestClusterConfigDaoSetClusterConfigStatus_LookupFailureRollsBackAndInvalid
 	require.ErrorIs(t, err, errDB)
 }
 
-func TestClusterConfigDaoGetClusterConfigByClusterId_ReturnsStoredConfig(t *testing.T) {
+func TestGetClusterConfigByClusterId_ReturnsStoredConfig(t *testing.T) {
 	mocker := newSQLMock(t)
 	clusterId := uuid.New()
 	mocker.ExpectQuery(sqlClusterConfigSelect, clusterId, clusterConfigTestTenantId, 1).Returns([]models.ClusterConfig{newClusterConfigRow(clusterId)})
@@ -54,7 +54,7 @@ func TestClusterConfigDaoGetClusterConfigByClusterId_ReturnsStoredConfig(t *test
 	require.Equal(t, clusterId, got.ClusterID)
 }
 
-func TestClusterConfigDaoGetClusterConfigByClusterId_CreatesDefaultConfigWhenNoneExists(t *testing.T) {
+func TestGetClusterConfigByClusterId_CreatesDefaultConfigWhenNoneExists(t *testing.T) {
 	mocker := newSQLMock(t)
 	clusterId := uuid.New()
 	mocker.ExpectQuery(sqlClusterConfigSelect, clusterId, clusterConfigTestTenantId, 1).Returns([]models.ClusterConfig{})
@@ -68,7 +68,7 @@ func TestClusterConfigDaoGetClusterConfigByClusterId_CreatesDefaultConfigWhenNon
 	require.Equal(t, clusterConfigTestTenantId, got.TenantID)
 }
 
-func TestClusterConfigDaoGetClusterConfigByClusterId_RejectsInvalidClusterIdWithoutQuery(t *testing.T) {
+func TestGetClusterConfigByClusterId_RejectsInvalidClusterIdWithoutQuery(t *testing.T) {
 	newSQLMock(t)
 	clusterConfigDao := NewClusterConfigDao()
 
@@ -77,7 +77,7 @@ func TestClusterConfigDaoGetClusterConfigByClusterId_RejectsInvalidClusterIdWith
 	require.Error(t, err)
 }
 
-func TestClusterConfigDaoDeleteClusterConfig_SoftDeletesBySettingDeletedAt(t *testing.T) {
+func TestDeleteClusterConfig_SoftDeletesBySettingDeletedAt(t *testing.T) {
 	mocker := newSQLMock(t)
 	clusterId := uuid.New()
 	tx := mocker.ExpectTransaction()
@@ -89,7 +89,7 @@ func TestClusterConfigDaoDeleteClusterConfig_SoftDeletesBySettingDeletedAt(t *te
 	require.NoError(t, clusterConfigDao.DeleteClusterConfig(context.Background(), clusterConfigTestTenantId, clusterId.String()))
 }
 
-func TestClusterConfigDaoDeleteClusterConfig_DbFailureRollsBack(t *testing.T) {
+func TestDeleteClusterConfig_DbFailureRollsBack(t *testing.T) {
 	mocker := newSQLMock(t)
 	clusterId := uuid.New()
 	tx := mocker.ExpectTransaction()

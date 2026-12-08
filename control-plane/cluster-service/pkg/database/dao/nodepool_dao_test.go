@@ -67,7 +67,7 @@ type nodepoolRow struct {
 	Phase string
 }
 
-func TestNodepoolDaoSyncNodepools_UpdatesReadyNodepoolNotInDeleting(t *testing.T) {
+func TestSyncNodepools_UpdatesReadyNodepoolNotInDeleting(t *testing.T) {
 	ctx := context.Background()
 	mocker := newSQLMock(t)
 	nodepoolDao := NewNodepoolDao()
@@ -85,7 +85,7 @@ func TestNodepoolDaoSyncNodepools_UpdatesReadyNodepoolNotInDeleting(t *testing.T
 	require.Empty(t, failed)
 }
 
-func TestNodepoolDaoSyncNodepools_DoesNotMoveNodepoolToDeleting(t *testing.T) {
+func TestSyncNodepools_DoesNotMoveNodepoolToDeleting(t *testing.T) {
 	ctx := context.Background()
 	mocker := newSQLMock(t)
 	nodepoolDao := NewNodepoolDao()
@@ -103,7 +103,7 @@ func TestNodepoolDaoSyncNodepools_DoesNotMoveNodepoolToDeleting(t *testing.T) {
 	require.Empty(t, failed)
 }
 
-func TestNodepoolDaoSyncNodepools_MovesToDeletedOnlyFromDeleting(t *testing.T) {
+func TestSyncNodepools_MovesToDeletedOnlyFromDeleting(t *testing.T) {
 	ctx := context.Background()
 	mocker := newSQLMock(t)
 	nodepoolDao := NewNodepoolDao()
@@ -120,7 +120,7 @@ func TestNodepoolDaoSyncNodepools_MovesToDeletedOnlyFromDeleting(t *testing.T) {
 	require.Equal(t, []string{"default"}, synced)
 }
 
-func TestNodepoolDaoSyncNodepools_SyncsInNameOrderWithSavepoints(t *testing.T) {
+func TestSyncNodepools_SyncsInNameOrderWithSavepoints(t *testing.T) {
 	ctx := context.Background()
 	mocker := newSQLMock(t)
 	nodepoolDao := NewNodepoolDao()
@@ -141,7 +141,7 @@ func TestNodepoolDaoSyncNodepools_SyncsInNameOrderWithSavepoints(t *testing.T) {
 	require.Empty(t, failed)
 }
 
-func TestNodepoolDaoSyncNodepools_RollsBackToSavepointOnFailureAndContinues(t *testing.T) {
+func TestSyncNodepools_RollsBackToSavepointOnFailureAndContinues(t *testing.T) {
 	ctx := context.Background()
 	mocker := newSQLMock(t)
 	nodepoolDao := NewNodepoolDao()
@@ -162,7 +162,7 @@ func TestNodepoolDaoSyncNodepools_RollsBackToSavepointOnFailureAndContinues(t *t
 	require.Equal(t, []string{"pool-a"}, failed)
 }
 
-func TestNodepoolDaoSyncNodepools_DeletesMissingDeletingNonDefaultNodepools(t *testing.T) {
+func TestSyncNodepools_DeletesMissingDeletingNonDefaultNodepools(t *testing.T) {
 	ctx := context.Background()
 	mocker := newSQLMock(t)
 	nodepoolDao := NewNodepoolDao()
@@ -185,7 +185,7 @@ func TestNodepoolDaoSyncNodepools_DeletesMissingDeletingNonDefaultNodepools(t *t
 	require.Equal(t, []string{"pool-a"}, failed)
 }
 
-func TestNodepoolDaoSyncNodepools_SkipsDeleteMissingForEmptyRequest(t *testing.T) {
+func TestSyncNodepools_SkipsDeleteMissingForEmptyRequest(t *testing.T) {
 	ctx := context.Background()
 	mocker := newSQLMock(t)
 	nodepoolDao := NewNodepoolDao()
@@ -201,7 +201,7 @@ func TestNodepoolDaoSyncNodepools_SkipsDeleteMissingForEmptyRequest(t *testing.T
 	require.Empty(t, failed)
 }
 
-func TestNodepoolDaoSyncNodepools_RollsBackWhenDeleteMissingFails(t *testing.T) {
+func TestSyncNodepools_RollsBackWhenDeleteMissingFails(t *testing.T) {
 	ctx := context.Background()
 	mocker := newSQLMock(t)
 	nodepoolDao := NewNodepoolDao()
@@ -220,15 +220,15 @@ func TestNodepoolDaoSyncNodepools_RollsBackWhenDeleteMissingFails(t *testing.T) 
 	require.Nil(t, failed)
 }
 
-func TestNodepoolDaoGetNodepools_SortsByNetworkTopologyNameAscending(t *testing.T) {
+func TestGetNodepools_SortsByNetworkTopologyNameAscending(t *testing.T) {
 	assertGetNodepoolsSortedByNetworkTopologyName(t, "asc", sqlSelectNodepoolsByTopology+"ASC NULLS FIRST,id DESC")
 }
 
-func TestNodepoolDaoGetNodepools_SortsByNetworkTopologyNameDescending(t *testing.T) {
+func TestGetNodepools_SortsByNetworkTopologyNameDescending(t *testing.T) {
 	assertGetNodepoolsSortedByNetworkTopologyName(t, "desc", sqlSelectNodepoolsByTopology+"DESC NULLS LAST,id DESC")
 }
 
-func TestNodepoolDaoGetNodepools_ReturnsEmptyListAndErrorOnDbFailure(t *testing.T) {
+func TestGetNodepools_ReturnsEmptyListAndErrorOnDbFailure(t *testing.T) {
 	ctx := context.Background()
 	mocker := newSQLMock(t)
 	allScopes := openapi.PermittedScopes{System: ptr.To(true)}
@@ -241,7 +241,7 @@ func TestNodepoolDaoGetNodepools_ReturnsEmptyListAndErrorOnDbFailure(t *testing.
 	require.Empty(t, nodepools)
 }
 
-func TestNodepoolDaoGetNodepoolsWithFields_SelectsMinimalFieldsAndExcludesDeleted(t *testing.T) {
+func TestGetNodepoolsWithFields_SelectsMinimalFieldsAndExcludesDeleted(t *testing.T) {
 	ctx := context.Background()
 	mocker := newSQLMock(t)
 	allScopes := openapi.PermittedScopes{System: ptr.To(true)}
@@ -255,7 +255,7 @@ func TestNodepoolDaoGetNodepoolsWithFields_SelectsMinimalFieldsAndExcludesDelete
 	require.Len(t, nodepools, 1)
 }
 
-func TestNodepoolDaoGetNodepoolsWithFields_ReturnsErrorOnDbFailure(t *testing.T) {
+func TestGetNodepoolsWithFields_ReturnsErrorOnDbFailure(t *testing.T) {
 	ctx := context.Background()
 	mocker := newSQLMock(t)
 	allScopes := openapi.PermittedScopes{System: ptr.To(true)}
@@ -268,7 +268,7 @@ func TestNodepoolDaoGetNodepoolsWithFields_ReturnsErrorOnDbFailure(t *testing.T)
 	require.Empty(t, nodepools)
 }
 
-func TestNodepoolDaoGetNodepoolMinimalById_ReturnsNodepoolWhenNotDeleted(t *testing.T) {
+func TestGetNodepoolMinimalById_ReturnsNodepoolWhenNotDeleted(t *testing.T) {
 	ctx := context.Background()
 	mocker := newSQLMock(t)
 	allScopes := openapi.PermittedScopes{System: ptr.To(true)}
@@ -282,7 +282,7 @@ func TestNodepoolDaoGetNodepoolMinimalById_ReturnsNodepoolWhenNotDeleted(t *test
 	require.Equal(t, int32(7), nodepool.ID)
 }
 
-func TestNodepoolDaoGetNodepoolMinimalById_ReturnsRecordNotFoundForDeletedNodepool(t *testing.T) {
+func TestGetNodepoolMinimalById_ReturnsRecordNotFoundForDeletedNodepool(t *testing.T) {
 	ctx := context.Background()
 	mocker := newSQLMock(t)
 	allScopes := openapi.PermittedScopes{System: ptr.To(true)}
@@ -294,7 +294,7 @@ func TestNodepoolDaoGetNodepoolMinimalById_ReturnsRecordNotFoundForDeletedNodepo
 	require.ErrorIs(t, err, gorm.ErrRecordNotFound)
 }
 
-func TestNodepoolDaoGetNodepoolMinimalById_ReturnsErrorOnDbFailure(t *testing.T) {
+func TestGetNodepoolMinimalById_ReturnsErrorOnDbFailure(t *testing.T) {
 	ctx := context.Background()
 	mocker := newSQLMock(t)
 	allScopes := openapi.PermittedScopes{System: ptr.To(true)}
@@ -306,7 +306,7 @@ func TestNodepoolDaoGetNodepoolMinimalById_ReturnsErrorOnDbFailure(t *testing.T)
 	require.ErrorIs(t, err, errDB)
 }
 
-func TestNodepoolDaoCreateNodepools_DoesNothingForEmptyList(t *testing.T) {
+func TestCreateNodepools_DoesNothingForEmptyList(t *testing.T) {
 	ctx := context.Background()
 	newSQLMock(t)
 	nodepoolDao := NewNodepoolDao()
@@ -314,7 +314,7 @@ func TestNodepoolDaoCreateNodepools_DoesNothingForEmptyList(t *testing.T) {
 	require.NoError(t, nodepoolDao.CreateNodepools(ctx, nil))
 }
 
-func TestNodepoolDaoCreateNodepools_UpsertsSingleBatchInOneTransaction(t *testing.T) {
+func TestCreateNodepools_UpsertsSingleBatchInOneTransaction(t *testing.T) {
 	ctx := context.Background()
 	mocker := newSQLMock(t)
 	nodepoolDao := NewNodepoolDao()
@@ -326,7 +326,7 @@ func TestNodepoolDaoCreateNodepools_UpsertsSingleBatchInOneTransaction(t *testin
 	require.NoError(t, nodepoolDao.CreateNodepools(ctx, newTestNodepools(2)))
 }
 
-func TestNodepoolDaoCreateNodepools_RollsBackWhenBatchFails(t *testing.T) {
+func TestCreateNodepools_RollsBackWhenBatchFails(t *testing.T) {
 	ctx := context.Background()
 	mocker := newSQLMock(t)
 	nodepoolDao := NewNodepoolDao()
@@ -338,7 +338,7 @@ func TestNodepoolDaoCreateNodepools_RollsBackWhenBatchFails(t *testing.T) {
 	require.ErrorIs(t, nodepoolDao.CreateNodepools(ctx, newTestNodepools(2)), errDB)
 }
 
-func TestNodepoolDaoUpdateSystemSettingsOnTenantNodepools_AllowsCpuQuotaOnlyWhereQuotaAllowed(t *testing.T) {
+func TestUpdateSystemSettingsOnTenantNodepools_AllowsCpuQuotaOnlyWhereQuotaAllowed(t *testing.T) {
 	ctx := context.Background()
 	mocker := newSQLMock(t)
 	nodepoolDao := NewNodepoolDao()
@@ -347,7 +347,7 @@ func TestNodepoolDaoUpdateSystemSettingsOnTenantNodepools_AllowsCpuQuotaOnlyWher
 	require.NoError(t, nodepoolDao.UpdateSystemSettingsOnTenantNodepools(ctx, npTenantId, map[string]bool{CpuQuotaSystemSettingFlag: true}))
 }
 
-func TestNodepoolDaoUpdateSystemSettingsOnTenantNodepools_DisablesCpuQuotaAndSetsAdjustableWeights(t *testing.T) {
+func TestUpdateSystemSettingsOnTenantNodepools_DisablesCpuQuotaAndSetsAdjustableWeights(t *testing.T) {
 	ctx := context.Background()
 	mocker := newSQLMock(t)
 	nodepoolDao := NewNodepoolDao()
@@ -357,7 +357,7 @@ func TestNodepoolDaoUpdateSystemSettingsOnTenantNodepools_DisablesCpuQuotaAndSet
 	require.NoError(t, nodepoolDao.UpdateSystemSettingsOnTenantNodepools(ctx, npTenantId, settings))
 }
 
-func TestNodepoolDaoUpdateSystemSettingsOnTenantNodepools_IgnoresUnknownSetting(t *testing.T) {
+func TestUpdateSystemSettingsOnTenantNodepools_IgnoresUnknownSetting(t *testing.T) {
 	ctx := context.Background()
 	newSQLMock(t)
 	nodepoolDao := NewNodepoolDao()
@@ -365,7 +365,7 @@ func TestNodepoolDaoUpdateSystemSettingsOnTenantNodepools_IgnoresUnknownSetting(
 	require.NoError(t, nodepoolDao.UpdateSystemSettingsOnTenantNodepools(ctx, npTenantId, map[string]bool{"unknown": true}))
 }
 
-func TestNodepoolDaoUpdateSystemSettingsOnTenantNodepools_ReturnsErrorOnDbFailure(t *testing.T) {
+func TestUpdateSystemSettingsOnTenantNodepools_ReturnsErrorOnDbFailure(t *testing.T) {
 	ctx := context.Background()
 	mocker := newSQLMock(t)
 	nodepoolDao := NewNodepoolDao()
@@ -374,7 +374,7 @@ func TestNodepoolDaoUpdateSystemSettingsOnTenantNodepools_ReturnsErrorOnDbFailur
 	require.ErrorIs(t, nodepoolDao.UpdateSystemSettingsOnTenantNodepools(ctx, npTenantId, map[string]bool{WeightsSystemSettingFlag: true}), errDB)
 }
 
-func TestNodeDaoGetNodepoolsGpuTypes_ReturnsEmptyMapWhenNoKeys(t *testing.T) {
+func TestGetNodepoolsGpuTypes_ReturnsEmptyMapWhenNoKeys(t *testing.T) {
 	ctx := context.Background()
 	newSQLMock(t)
 	allScopes := openapi.PermittedScopes{System: ptr.To(true)}
@@ -386,7 +386,7 @@ func TestNodeDaoGetNodepoolsGpuTypes_ReturnsEmptyMapWhenNoKeys(t *testing.T) {
 	require.Empty(t, result)
 }
 
-func TestNodeDaoGetNodepoolsGpuTypes_GroupsPerClusterPoolTypeAndMemoryAndDropsUnrequestedPairs(t *testing.T) {
+func TestGetNodepoolsGpuTypes_GroupsPerClusterPoolTypeAndMemoryAndDropsUnrequestedPairs(t *testing.T) {
 	ctx := context.Background()
 	mocker := newSQLMock(t)
 	allScopes := openapi.PermittedScopes{System: ptr.To(true)}
@@ -416,7 +416,7 @@ func TestNodeDaoGetNodepoolsGpuTypes_GroupsPerClusterPoolTypeAndMemoryAndDropsUn
 	}, result[NewNodepoolKey(npOtherClstId, "pool-b")])
 }
 
-func TestNodeDaoGetNodepoolsGpuTypes_Returns500OnDbFailure(t *testing.T) {
+func TestGetNodepoolsGpuTypes_Returns500OnDbFailure(t *testing.T) {
 	ctx := context.Background()
 	mocker := newSQLMock(t)
 	allScopes := openapi.PermittedScopes{System: ptr.To(true)}

@@ -68,31 +68,31 @@ type nodeCountRow struct {
 	Count int64
 }
 
-func TestNodeDaoGetNodeLabelKeys_EmptySearchListsEveryKey(t *testing.T) {
+func TestGetNodeLabelKeys_EmptySearchListsEveryKey(t *testing.T) {
 	assertNodeLabelKeysSearch(t, "")
 }
 
-func TestNodeDaoGetNodeLabelKeys_SubstringSearch(t *testing.T) {
+func TestGetNodeLabelKeys_SubstringSearch(t *testing.T) {
 	assertNodeLabelKeysSearch(t, "ork")
 }
 
-func TestNodeDaoGetNodeLabelKeys_TextKeepsTypedCase(t *testing.T) {
+func TestGetNodeLabelKeys_TextKeepsTypedCase(t *testing.T) {
 	assertNodeLabelKeysSearch(t, "WORK")
 }
 
-func TestNodeDaoGetNodeLabelKeys_PercentIsLiteralText(t *testing.T) {
+func TestGetNodeLabelKeys_PercentIsLiteralText(t *testing.T) {
 	assertNodeLabelKeysSearch(t, "%")
 }
 
-func TestNodeDaoGetNodeLabelKeys_UnderscoreIsLiteralText(t *testing.T) {
+func TestGetNodeLabelKeys_UnderscoreIsLiteralText(t *testing.T) {
 	assertNodeLabelKeysSearch(t, "_")
 }
 
-func TestNodeDaoGetNodeLabelKeys_SQLTextIsLiteralText(t *testing.T) {
+func TestGetNodeLabelKeys_SQLTextIsLiteralText(t *testing.T) {
 	assertNodeLabelKeysSearch(t, "a' OR true --")
 }
 
-func TestNodeDaoGetNodeLabelKeys_PagesWithOffsetAndLimit(t *testing.T) {
+func TestGetNodeLabelKeys_PagesWithOffsetAndLimit(t *testing.T) {
 	ctx := context.Background()
 	mocker := newSQLMock(t)
 	nodeDao := NewNodeDao()
@@ -105,7 +105,7 @@ func TestNodeDaoGetNodeLabelKeys_PagesWithOffsetAndLimit(t *testing.T) {
 	require.Equal(t, []string{"b"}, keys)
 }
 
-func TestNodeDaoGetNodeLabelKeys_ReturnsEmptyListWhenNothingMatches(t *testing.T) {
+func TestGetNodeLabelKeys_ReturnsEmptyListWhenNothingMatches(t *testing.T) {
 	ctx := context.Background()
 	mocker := newSQLMock(t)
 	nodeDao := NewNodeDao()
@@ -117,7 +117,7 @@ func TestNodeDaoGetNodeLabelKeys_ReturnsEmptyListWhenNothingMatches(t *testing.T
 	require.Equal(t, []string{}, keys)
 }
 
-func TestNodeDaoGetNodeLabelKeys_SkipsTenantFilterForManagementTenant(t *testing.T) {
+func TestGetNodeLabelKeys_SkipsTenantFilterForManagementTenant(t *testing.T) {
 	mocker := newSQLMock(t)
 	nodeDao := NewNodeDao()
 	query := strings.Replace(sqlNodeLabelKeys, " AND "+nodeTestTenantFilter, "", 1)
@@ -128,7 +128,7 @@ func TestNodeDaoGetNodeLabelKeys_SkipsTenantFilterForManagementTenant(t *testing
 	require.Nil(t, err)
 }
 
-func TestNodeDaoGetNodeLabelKeys_Returns500OnDBError(t *testing.T) {
+func TestGetNodeLabelKeys_Returns500OnDBError(t *testing.T) {
 	ctx := context.Background()
 	mocker := newSQLMock(t)
 	nodeDao := NewNodeDao()
@@ -141,31 +141,31 @@ func TestNodeDaoGetNodeLabelKeys_Returns500OnDBError(t *testing.T) {
 	require.Equal(t, http.StatusInternalServerError, int(err.Code))
 }
 
-func TestNodeDaoGetNodeLabelValues_AllValuesOfKey(t *testing.T) {
+func TestGetNodeLabelValues_AllValuesOfKey(t *testing.T) {
 	assertNodeLabelValuesSearch(t, "a", "")
 }
 
-func TestNodeDaoGetNodeLabelValues_ValuesContainingText(t *testing.T) {
+func TestGetNodeLabelValues_ValuesContainingText(t *testing.T) {
 	assertNodeLabelValuesSearch(t, "a", "b")
 }
 
-func TestNodeDaoGetNodeLabelValues_TextKeepsTypedCase(t *testing.T) {
+func TestGetNodeLabelValues_TextKeepsTypedCase(t *testing.T) {
 	assertNodeLabelValuesSearch(t, "a", "B")
 }
 
-func TestNodeDaoGetNodeLabelValues_PercentIsLiteralText(t *testing.T) {
+func TestGetNodeLabelValues_PercentIsLiteralText(t *testing.T) {
 	assertNodeLabelValuesSearch(t, "a", "%")
 }
 
-func TestNodeDaoGetNodeLabelValues_UnderscoreIsLiteralText(t *testing.T) {
+func TestGetNodeLabelValues_UnderscoreIsLiteralText(t *testing.T) {
 	assertNodeLabelValuesSearch(t, "a", "_")
 }
 
-func TestNodeDaoGetNodeLabelValues_SQLTextInKeyIsLiteralText(t *testing.T) {
+func TestGetNodeLabelValues_SQLTextInKeyIsLiteralText(t *testing.T) {
 	assertNodeLabelValuesSearch(t, "a' OR true --", "")
 }
 
-func TestNodeDaoGetNodeLabelValues_PagesWithOffsetAndLimit(t *testing.T) {
+func TestGetNodeLabelValues_PagesWithOffsetAndLimit(t *testing.T) {
 	ctx := context.Background()
 	mocker := newSQLMock(t)
 	nodeDao := NewNodeDao()
@@ -178,7 +178,7 @@ func TestNodeDaoGetNodeLabelValues_PagesWithOffsetAndLimit(t *testing.T) {
 	require.Equal(t, []string{"ba"}, values)
 }
 
-func TestNodeDaoGetNodeLabelValues_ReturnsEmptyListForUnknownKey(t *testing.T) {
+func TestGetNodeLabelValues_ReturnsEmptyListForUnknownKey(t *testing.T) {
 	ctx := context.Background()
 	mocker := newSQLMock(t)
 	nodeDao := NewNodeDao()
@@ -191,7 +191,7 @@ func TestNodeDaoGetNodeLabelValues_ReturnsEmptyListForUnknownKey(t *testing.T) {
 	require.Equal(t, []string{}, values)
 }
 
-func TestNodeDaoGetNodeLabelValues_Returns500OnDBError(t *testing.T) {
+func TestGetNodeLabelValues_Returns500OnDBError(t *testing.T) {
 	ctx := context.Background()
 	mocker := newSQLMock(t)
 	nodeDao := NewNodeDao()
@@ -204,7 +204,7 @@ func TestNodeDaoGetNodeLabelValues_Returns500OnDBError(t *testing.T) {
 	require.Equal(t, http.StatusInternalServerError, int(err.Code))
 }
 
-func TestNodeDaoGetNodes_AppliesTenantScopeFilterSearchSortAndPaging(t *testing.T) {
+func TestGetNodes_AppliesTenantScopeFilterSearchSortAndPaging(t *testing.T) {
 	ctx := context.Background()
 	mocker := newSQLMock(t)
 	nodeDao := NewNodeDao()
@@ -220,25 +220,25 @@ func TestNodeDaoGetNodes_AppliesTenantScopeFilterSearchSortAndPaging(t *testing.
 	require.Equal(t, "node-1", (*nodes)[0].Name)
 }
 
-func TestNodeDaoGetNodes_NoScopesFiltersByTenantOnly(t *testing.T) {
+func TestGetNodes_NoScopesFiltersByTenantOnly(t *testing.T) {
 	assertNodeTenantAndScopeFilters(t, false, nil, "SELECT * FROM node WHERE tenant_id = ? OR tenant_id IS NULL", nodeTestTenantID)
 }
 
-func TestNodeDaoGetNodes_ManagementTenantWithoutScopesIsUnfiltered(t *testing.T) {
+func TestGetNodes_ManagementTenantWithoutScopesIsUnfiltered(t *testing.T) {
 	assertNodeTenantAndScopeFilters(t, true, nil, "SELECT * FROM node")
 }
 
-func TestNodeDaoGetNodes_SystemScopeIsAlwaysTrue(t *testing.T) {
+func TestGetNodes_SystemScopeIsAlwaysTrue(t *testing.T) {
 	assertNodeTenantAndScopeFilters(t, false, &openapi.PermittedScopes{System: ptr.To(true)},
 		"SELECT * FROM node WHERE "+nodeTestTenantFilter+" AND true", nodeTestTenantID)
 }
 
-func TestNodeDaoGetNodes_EmptyScopesMatchNothing(t *testing.T) {
+func TestGetNodes_EmptyScopesMatchNothing(t *testing.T) {
 	assertNodeTenantAndScopeFilters(t, false, &openapi.PermittedScopes{},
 		"SELECT * FROM node WHERE "+nodeTestTenantFilter+" AND (false)", nodeTestTenantID)
 }
 
-func TestNodeDaoGetNodes_Returns500OnDBError(t *testing.T) {
+func TestGetNodes_Returns500OnDBError(t *testing.T) {
 	ctx := context.Background()
 	mocker := newSQLMock(t)
 	nodeDao := NewNodeDao()
@@ -250,7 +250,7 @@ func TestNodeDaoGetNodes_Returns500OnDBError(t *testing.T) {
 	require.Equal(t, http.StatusInternalServerError, int(err.Code))
 }
 
-func TestNodeDaoGetNodesByClusterUuid_RestrictsToClusterAndAppliesScopeSearchAndPaging(t *testing.T) {
+func TestGetNodesByClusterUuid_RestrictsToClusterAndAppliesScopeSearchAndPaging(t *testing.T) {
 	ctx := context.Background()
 	mocker := newSQLMock(t)
 	nodeDao := NewNodeDao()
@@ -262,7 +262,7 @@ func TestNodeDaoGetNodesByClusterUuid_RestrictsToClusterAndAppliesScopeSearchAnd
 	require.Len(t, *nodes, 1)
 }
 
-func TestNodeDaoCountNodes_AppliesTenantScopeFilterAndSearch(t *testing.T) {
+func TestCountNodes_AppliesTenantScopeFilterAndSearch(t *testing.T) {
 	ctx := context.Background()
 	mocker := newSQLMock(t)
 	nodeDao := NewNodeDao()
@@ -276,7 +276,7 @@ func TestNodeDaoCountNodes_AppliesTenantScopeFilterAndSearch(t *testing.T) {
 	require.Equal(t, int64(3), count)
 }
 
-func TestNodeDaoCountNodes_CountsEveryNodeForManagementTenantWithoutScopes(t *testing.T) {
+func TestCountNodes_CountsEveryNodeForManagementTenantWithoutScopes(t *testing.T) {
 	mocker := newSQLMock(t)
 	nodeDao := NewNodeDao()
 	mocker.ExpectQuery("SELECT count(*) FROM node").Returns([]nodeCountRow{{Count: 9}})
@@ -287,7 +287,7 @@ func TestNodeDaoCountNodes_CountsEveryNodeForManagementTenantWithoutScopes(t *te
 	require.Equal(t, int64(9), count)
 }
 
-func TestNodeDaoCountNodes_Returns500OnDBError(t *testing.T) {
+func TestCountNodes_Returns500OnDBError(t *testing.T) {
 	ctx := context.Background()
 	mocker := newSQLMock(t)
 	nodeDao := NewNodeDao()
@@ -299,7 +299,7 @@ func TestNodeDaoCountNodes_Returns500OnDBError(t *testing.T) {
 	require.Equal(t, http.StatusInternalServerError, int(err.Code))
 }
 
-func TestNodeDaoCountNodesByClusterUuid_RestrictsToClusterAndAppliesScopeFilterAndSearch(t *testing.T) {
+func TestCountNodesByClusterUuid_RestrictsToClusterAndAppliesScopeFilterAndSearch(t *testing.T) {
 	ctx := context.Background()
 	mocker := newSQLMock(t)
 	nodeDao := NewNodeDao()
@@ -313,7 +313,7 @@ func TestNodeDaoCountNodesByClusterUuid_RestrictsToClusterAndAppliesScopeFilterA
 	require.Equal(t, int64(2), count)
 }
 
-func TestNodeDaoCountNodesByClusterUuid_Returns500OnDBError(t *testing.T) {
+func TestCountNodesByClusterUuid_Returns500OnDBError(t *testing.T) {
 	ctx := context.Background()
 	mocker := newSQLMock(t)
 	nodeDao := NewNodeDao()
@@ -324,7 +324,7 @@ func TestNodeDaoCountNodesByClusterUuid_Returns500OnDBError(t *testing.T) {
 	require.Equal(t, http.StatusInternalServerError, int(err.Code))
 }
 
-func TestNodeDaoUpsertNodes_RunsNoQueryForEmptyList(t *testing.T) {
+func TestUpsertNodes_RunsNoQueryForEmptyList(t *testing.T) {
 	ctx := context.Background()
 	newSQLMock(t)
 	nodeDao := NewNodeDao()
@@ -335,16 +335,16 @@ func TestNodeDaoUpsertNodes_RunsNoQueryForEmptyList(t *testing.T) {
 	require.Empty(t, results)
 }
 
-func TestNodeDaoDeleteUnreferencedNodes_NoNodesSentAndNoRange(t *testing.T) {
+func TestDeleteUnreferencedNodes_NoNodesSentAndNoRange(t *testing.T) {
 	assertDeleteUnreferencedNodes(t, []models.Node{}, "", "", sqlDeleteUnreferencedNodes, nodeTestTenantID, nodeTestClusterID)
 }
 
-func TestNodeDaoDeleteUnreferencedNodes_NodesSentWithRange(t *testing.T) {
+func TestDeleteUnreferencedNodes_NodesSentWithRange(t *testing.T) {
 	assertDeleteUnreferencedNodes(t, []models.Node{{Name: "b"}, {Name: "c"}}, "a", "d",
 		sqlDeleteUnreferencedNodes+" AND name >= ? AND name <= ? AND name NOT IN (?,?)", nodeTestTenantID, nodeTestClusterID, "a", "d", "b", "c")
 }
 
-func TestNodeDaoDeleteUnreferencedNodes_Returns500OnDBError(t *testing.T) {
+func TestDeleteUnreferencedNodes_Returns500OnDBError(t *testing.T) {
 	ctx := context.Background()
 	mocker := newSQLMock(t)
 	nodeDao := NewNodeDao()
@@ -355,7 +355,7 @@ func TestNodeDaoDeleteUnreferencedNodes_Returns500OnDBError(t *testing.T) {
 	require.Equal(t, http.StatusInternalServerError, int(err.Code))
 }
 
-func TestNodeDaoHardDeleteAllTenantNodes_DeletesEveryNodeOfTenant(t *testing.T) {
+func TestHardDeleteAllTenantNodes_DeletesEveryNodeOfTenant(t *testing.T) {
 	ctx := context.Background()
 	mocker := newSQLMock(t)
 	nodeDao := NewNodeDao()
@@ -364,7 +364,7 @@ func TestNodeDaoHardDeleteAllTenantNodes_DeletesEveryNodeOfTenant(t *testing.T) 
 	require.NoError(t, nodeDao.HardDeleteAllTenantNodes(ctx, nodeTestTenantID))
 }
 
-func TestNodeDaoHardDeleteAllTenantNodes_ReturnsDBError(t *testing.T) {
+func TestHardDeleteAllTenantNodes_ReturnsDBError(t *testing.T) {
 	ctx := context.Background()
 	mocker := newSQLMock(t)
 	nodeDao := NewNodeDao()
@@ -373,7 +373,7 @@ func TestNodeDaoHardDeleteAllTenantNodes_ReturnsDBError(t *testing.T) {
 	require.ErrorIs(t, nodeDao.HardDeleteAllTenantNodes(ctx, nodeTestTenantID), errDB)
 }
 
-func TestNodeDaoDeleteClusterNodes_DeletesNodesOfOneTenantCluster(t *testing.T) {
+func TestDeleteClusterNodes_DeletesNodesOfOneTenantCluster(t *testing.T) {
 	ctx := context.Background()
 	mocker := newSQLMock(t)
 	nodeDao := NewNodeDao()
@@ -382,7 +382,7 @@ func TestNodeDaoDeleteClusterNodes_DeletesNodesOfOneTenantCluster(t *testing.T) 
 	require.NoError(t, nodeDao.DeleteClusterNodes(ctx, nodeTestTenantID, nodeTestClusterID))
 }
 
-func TestNodeDaoDeleteClusterNodes_ReturnsDBError(t *testing.T) {
+func TestDeleteClusterNodes_ReturnsDBError(t *testing.T) {
 	ctx := context.Background()
 	mocker := newSQLMock(t)
 	nodeDao := NewNodeDao()
@@ -391,51 +391,51 @@ func TestNodeDaoDeleteClusterNodes_ReturnsDBError(t *testing.T) {
 	require.ErrorIs(t, nodeDao.DeleteClusterNodes(ctx, nodeTestTenantID, nodeTestClusterID), errDB)
 }
 
-func TestNodeDaoGpuTelemetry_GpuNodesCountReadyNoFilterNoGroups(t *testing.T) {
+func TestGpuTelemetry_GpuNodesCountReadyNoFilterNoGroups(t *testing.T) {
 	assertGpuNodesCount(t, false, "", "", nil, true,
 		"SELECT COUNT(id) as data"+sqlGpuTelemetryWhere+" AND status = ?", nodeTestTenantID, "Ready")
 }
 
-func TestNodeDaoGpuTelemetry_GpuNodesCountReadyClusterFilterNodepoolGroups(t *testing.T) {
+func TestGpuTelemetry_GpuNodesCountReadyClusterFilterNodepoolGroups(t *testing.T) {
 	assertGpuNodesCount(t, false, nodeTestClusterID, "", [][]string{{"node_pool"}}, true,
 		"SELECT COUNT(id) as data, node_pool as group1_value"+sqlGpuTelemetryWhere+" AND status = ? AND cluster_uuid = ? GROUP BY node_pool",
 		nodeTestTenantID, "Ready", nodeTestClusterID)
 }
 
-func TestNodeDaoGpuTelemetry_GpuNodesCountTotalNodepoolFilterNodeGroups(t *testing.T) {
+func TestGpuTelemetry_GpuNodesCountTotalNodepoolFilterNodeGroups(t *testing.T) {
 	assertGpuNodesCount(t, false, "", "pool-a", [][]string{{"name"}}, false,
 		"SELECT COUNT(id) as data, name as group1_value"+sqlGpuTelemetryWhere+" AND node_pool = ? GROUP BY name", nodeTestTenantID, "pool-a")
 }
 
-func TestNodeDaoGpuTelemetry_GpuNodesCountTotalClusterFilterNodeAndNodepoolGroups(t *testing.T) {
+func TestGpuTelemetry_GpuNodesCountTotalClusterFilterNodeAndNodepoolGroups(t *testing.T) {
 	assertGpuNodesCount(t, false, nodeTestClusterID, "", [][]string{{"name"}, {"node_pool"}}, false,
 		"SELECT COUNT(id) as data, name as group1_value, node_pool as group2_value"+sqlGpuTelemetryWhere+" AND cluster_uuid = ? GROUP BY name,node_pool",
 		nodeTestTenantID, nodeTestClusterID)
 }
 
-func TestNodeDaoGpuTelemetry_GpuNodesCountManagementTenantSkipsTenantFilter(t *testing.T) {
+func TestGpuTelemetry_GpuNodesCountManagementTenantSkipsTenantFilter(t *testing.T) {
 	assertGpuNodesCount(t, true, "", "", [][]string{{"cluster_uuid"}}, true,
 		"SELECT COUNT(id) as data, cluster_uuid as group1_value FROM node WHERE gpu_count > 0 AND "+nodeTestClusterScope+" AND status = ? GROUP BY cluster_uuid",
 		"Ready")
 }
 
-func TestNodeDaoGpuTelemetry_GpuCountReadyNoFilterNoGroups(t *testing.T) {
+func TestGpuTelemetry_GpuCountReadyNoFilterNoGroups(t *testing.T) {
 	assertGpuCount(t, "", nil, nil, true,
 		"SELECT COALESCE(SUM(gpu_count), 0) as data"+sqlGpuTelemetryWhere+" AND status = ?", nodeTestTenantID, "Ready")
 }
 
-func TestNodeDaoGpuTelemetry_GpuCountTotalClusterFilterClusterAndNodeGroups(t *testing.T) {
+func TestGpuTelemetry_GpuCountTotalClusterFilterClusterAndNodeGroups(t *testing.T) {
 	assertGpuCount(t, nodeTestClusterID, nil, [][]string{{"cluster_uuid"}, {"name"}}, false,
 		"SELECT COALESCE(SUM(gpu_count), 0) as data, cluster_uuid as group1_value, name as group2_value"+sqlGpuTelemetryWhere+
 			" AND cluster_uuid = ? GROUP BY cluster_uuid,name", nodeTestTenantID, nodeTestClusterID)
 }
 
-func TestNodeDaoGpuTelemetry_GpuCountTenantIDsFilter(t *testing.T) {
+func TestGpuTelemetry_GpuCountTenantIDsFilter(t *testing.T) {
 	assertGpuCount(t, "", []string{"7", "8"}, nil, false,
 		"SELECT COALESCE(SUM(gpu_count), 0) as data"+sqlGpuTelemetryWhere+" AND tenant_id IN (?,?)", nodeTestTenantID, "7", "8")
 }
 
-func TestNodeDaoGpuTelemetry_GpuNodesCountReturns500OnDBError(t *testing.T) {
+func TestGpuTelemetry_GpuNodesCountReturns500OnDBError(t *testing.T) {
 	ctx := context.Background()
 	mocker := newSQLMock(t)
 	nodeDao := NewNodeDao()
@@ -447,7 +447,7 @@ func TestNodeDaoGpuTelemetry_GpuNodesCountReturns500OnDBError(t *testing.T) {
 	require.Equal(t, http.StatusInternalServerError, int(err.Code))
 }
 
-func TestNodeDaoGpuTelemetry_GpuCountReturns500OnDBError(t *testing.T) {
+func TestGpuTelemetry_GpuCountReturns500OnDBError(t *testing.T) {
 	ctx := context.Background()
 	mocker := newSQLMock(t)
 	nodeDao := NewNodeDao()
