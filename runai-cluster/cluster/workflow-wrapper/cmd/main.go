@@ -61,6 +61,9 @@ func install(destination string) error {
 	if err := os.WriteFile(destination, binary, 0755); err != nil { // #nosec G306,G703 -- The init container supplies the destination of the shared executable.
 		return fmt.Errorf("install wrapper at %s: %w", destination, err)
 	}
+	if err := os.Chmod(destination, 0755); err != nil { // #nosec G302,G703 -- Tasks must be able to read and execute the shared wrapper regardless of the installer's umask or existing file mode.
+		return fmt.Errorf("set wrapper permissions at %s: %w", destination, err)
+	}
 	fmt.Printf("Installed %s (%s/%s)\n", destination, runtime.GOOS, runtime.GOARCH)
 	return nil
 }

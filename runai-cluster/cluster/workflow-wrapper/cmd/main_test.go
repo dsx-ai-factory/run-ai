@@ -14,31 +14,49 @@ import (
 )
 
 func TestInstall(t *testing.T) {
-	destination := filepath.Join(t.TempDir(), "bin", "runai-wrapper")
-	if err := install(destination); err != nil {
-		t.Fatal(err)
-	}
-	self, err := os.Executable()
-	if err != nil {
-		t.Fatal(err)
-	}
-	want, err := os.ReadFile(self)
-	if err != nil {
-		t.Fatal(err)
-	}
-	got, err := os.ReadFile(destination)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !bytes.Equal(got, want) {
-		t.Fatal("installed executable differs from the running executable")
-	}
-	info, err := os.Stat(destination)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if info.Mode().Perm() != 0755 {
-		t.Fatalf("installed mode = %o, want 755", info.Mode().Perm())
+	for _, tc := range []struct {
+		name     string
+		existing bool
+	}{
+		{name: "new file"},
+		{name: "existing non-executable file", existing: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			destination := filepath.Join(t.TempDir(), "bin", "runai-wrapper")
+			if tc.existing {
+				if err := os.MkdirAll(filepath.Dir(destination), 0755); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(destination, []byte("old wrapper"), 0644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := install(destination); err != nil {
+				t.Fatal(err)
+			}
+			self, err := os.Executable()
+			if err != nil {
+				t.Fatal(err)
+			}
+			want, err := os.ReadFile(self)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got, err := os.ReadFile(destination)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !bytes.Equal(got, want) {
+				t.Fatal("installed executable differs from the running executable")
+			}
+			info, err := os.Stat(destination)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if info.Mode().Perm() != 0755 {
+				t.Fatalf("installed mode = %o, want 755", info.Mode().Perm())
+			}
+		})
 	}
 }
 

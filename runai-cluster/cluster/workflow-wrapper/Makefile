@@ -6,9 +6,9 @@ include ../../../build/makefile/runai-cluster.mk
 include ../../../build/makefile/index.mk
 DOCKER_WORK_DIR=${DOCKER_WORK_DIR_CLUSTER}
 
-# build-go-amd otherwise uses the host architecture while naming its output amd64.
 OS=linux
-ARCH=amd64
+# Keep tests native while ensuring that the amd64 artifact contains an amd64 binary.
+build-go-amd: override ARCH=amd64
 
 .PHONY: build test lint validate format test-dev
 
