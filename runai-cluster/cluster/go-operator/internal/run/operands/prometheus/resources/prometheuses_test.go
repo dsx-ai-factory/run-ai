@@ -632,7 +632,7 @@ var _ = Describe("Prometheuses", func() {
 
 	for caseName, caseDetails := range cases {
 		It(fmt.Sprintf("should propagate prometheus configuration correctly: %s", caseName), func() {
-			reader := client.Reader(k8sReader)
+			reader := client.Client(k8sReader)
 			if len(caseDetails.extraObjects) > 0 {
 				reader = fake.NewClientBuilder().
 					WithScheme(scheme_init.Scheme()).
@@ -667,7 +667,7 @@ var _ = Describe("Prometheuses", func() {
 		})
 	}
 
-	It("drops the RunaiConfig owner reference of a Prometheus created before 2.22, keeping other owners", func() {
+	It("removes the RunaiConfig owner reference of a Prometheus created before 2.22 from the live object, keeping other owners", func() {
 		var runaiConfig *runv1.RunaiConfig
 		for _, caseDetails := range cases {
 			runaiConfig = caseDetails.runaiConfig
@@ -691,6 +691,11 @@ var _ = Describe("Prometheuses", func() {
 		owners := obj.GetOwnerReferences()
 		Expect(owners).To(HaveLen(1))
 		Expect(owners[0].Kind).To(Equal("Other"))
+
+		live := &monitoringv1.Prometheus{}
+		Expect(k8sReader.Get(ctx, client.ObjectKey{Namespace: "runai", Name: "runai"}, live)).To(Succeed())
+		Expect(live.OwnerReferences).To(HaveLen(1))
+		Expect(live.OwnerReferences[0].Kind).To(Equal("Other"))
 	})
 })
 
