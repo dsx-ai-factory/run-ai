@@ -28,14 +28,6 @@ func TestCreateClusterWithNameOfDeletedCluster(t *testing.T) {
 	require.NotEqual(t, deleted.Uuid, recreated.Uuid)
 }
 
-func createClustersForNameFilter(t *testing.T) (*openapi.APIClient, *openapi.DisplayedCluster) {
-	t.Helper()
-	client, _ := tenantClient(t)
-	createCluster(t, client, uniqueName("by-name-a"), "1.0.0")
-	wanted := createCluster(t, client, uniqueName("by-name-b"), "2.0.0")
-	return client, wanted
-}
-
 func TestGetClustersMinimalDataByName_ReturnsOnlyClusterWithThatName(t *testing.T) {
 	t.Parallel()
 	client, wanted := createClustersForNameFilter(t)
@@ -68,4 +60,12 @@ func TestUpdateLivenessOfUnknownCluster(t *testing.T) {
 		ClusterLivenessSyncRequest(openapi.ClusterLivenessSyncRequest{TimeTag: time.Now().UnixMilli()}).Execute()
 	require.NoError(t, err)
 	require.Equal(t, http.StatusNoContent, resp.StatusCode)
+}
+
+func createClustersForNameFilter(t *testing.T) (*openapi.APIClient, *openapi.DisplayedCluster) {
+	t.Helper()
+	client, _ := tenantClient(t)
+	createCluster(t, client, uniqueName("by-name-a"), "1.0.0")
+	wanted := createCluster(t, client, uniqueName("by-name-b"), "2.0.0")
+	return client, wanted
 }

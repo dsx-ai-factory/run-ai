@@ -14,32 +14,6 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func reportClusterVersion(t *testing.T, client *openapi.APIClient, clusterID, version string) {
-	t.Helper()
-	resp, err := client.ClustersAPI.UpdateClusterInfo(context.Background(), clusterID).
-		ClusterInfoSyncRequest(openapi.ClusterInfoSyncRequest{Domain: "histories.example.com", Version: version}).Execute()
-	require.NoError(t, err)
-	require.Contains(t, []int{http.StatusOK, http.StatusNoContent}, resp.StatusCode)
-}
-
-func clusterHistories(t *testing.T, client *openapi.APIClient, clusterIDs ...string) []openapi.ClusterHistory {
-	t.Helper()
-	histories, resp, err := client.InternalAPI.GetClustersHistories(context.Background()).ClusterId(clusterIDs).Execute()
-	require.NoError(t, err)
-	require.Equal(t, http.StatusOK, resp.StatusCode)
-	return histories
-}
-
-func historyVersions(histories []openapi.ClusterHistory, clusterID string) []string {
-	versions := []string{}
-	for _, history := range histories {
-		if history.ClusterId == clusterID {
-			versions = append(versions, history.Version)
-		}
-	}
-	return versions
-}
-
 func TestClusterHistories_RecordsReportedVersion(t *testing.T) {
 	t.Parallel()
 	client, _ := tenantClient(t)
@@ -88,4 +62,30 @@ func TestClusterHistories_HidesHistoriesOfAnotherTenant(t *testing.T) {
 	reportClusterVersion(t, owner, cluster.Uuid, "2.11")
 
 	require.Empty(t, clusterHistories(t, intruder, cluster.Uuid))
+}
+
+func reportClusterVersion(t *testing.T, client *openapi.APIClient, clusterID, version string) {
+	t.Helper()
+	resp, err := client.ClustersAPI.UpdateClusterInfo(context.Background(), clusterID).
+		ClusterInfoSyncRequest(openapi.ClusterInfoSyncRequest{Domain: "histories.example.com", Version: version}).Execute()
+	require.NoError(t, err)
+	require.Contains(t, []int{http.StatusOK, http.StatusNoContent}, resp.StatusCode)
+}
+
+func clusterHistories(t *testing.T, client *openapi.APIClient, clusterIDs ...string) []openapi.ClusterHistory {
+	t.Helper()
+	histories, resp, err := client.InternalAPI.GetClustersHistories(context.Background()).ClusterId(clusterIDs).Execute()
+	require.NoError(t, err)
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+	return histories
+}
+
+func historyVersions(histories []openapi.ClusterHistory, clusterID string) []string {
+	versions := []string{}
+	for _, history := range histories {
+		if history.ClusterId == clusterID {
+			versions = append(versions, history.Version)
+		}
+	}
+	return versions
 }

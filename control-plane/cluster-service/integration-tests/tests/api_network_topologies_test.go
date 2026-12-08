@@ -14,59 +14,6 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func getTopology(t *testing.T, client *openapi.APIClient, id string) *openapi.NetworkTopology {
-	t.Helper()
-	topology, resp, err := client.NetworkTopologiesAPI.GetNetworkTopologyById(context.Background(), id).Execute()
-	require.NoError(t, err)
-	require.Equal(t, http.StatusOK, resp.StatusCode)
-	return topology
-}
-
-func listTopologies(t *testing.T, client *openapi.APIClient, clusterID string) map[string]openapi.NetworkTopology {
-	t.Helper()
-	list, resp, err := client.NetworkTopologiesAPI.GetNetworkTopologies(context.Background()).FilterBy(clusterFilter(clusterID)).Execute()
-	require.NoError(t, err)
-	require.Equal(t, http.StatusOK, resp.StatusCode)
-	byName := map[string]openapi.NetworkTopology{}
-	for _, topology := range list.NetworkTopologies {
-		require.Equal(t, clusterID, topology.ClusterId)
-		byName[topology.Name] = topology
-	}
-	return byName
-}
-
-func syncTopologies(t *testing.T, client *openapi.APIClient, clusterID string, fullSync bool, fields ...openapi.NetworkTopologySyncFields) {
-	t.Helper()
-	request := openapi.NetworkTopologySyncRequest{NetworkTopologies: fields}
-	request.SetFullSync(fullSync)
-	resp, err := client.NetworkTopologiesAPI.SyncNetworkTopologies(context.Background(), clusterID).NetworkTopologySyncRequest(request).Execute()
-	require.NoError(t, err)
-	require.Equal(t, http.StatusNoContent, resp.StatusCode)
-}
-
-func clusterTopology(name string, action *openapi.NetworkTopologySyncAction) openapi.NetworkTopologySyncFields {
-	fields := openapi.NewNetworkTopologySyncFields("Cluster", name, []string{"zone", "rack"})
-	if action != nil {
-		fields.SetAction(*action)
-	}
-	return *fields
-}
-
-func countTopologies(t *testing.T, client *openapi.APIClient) int64 {
-	t.Helper()
-	count, resp, err := client.NetworkTopologiesAPI.GetNetworkTopologiesCount(context.Background()).Execute()
-	require.NoError(t, err)
-	require.Equal(t, http.StatusOK, resp.StatusCode)
-	return count.Count
-}
-
-func setupTopologyInNewCluster(t *testing.T) (*openapi.APIClient, string, *openapi.NetworkTopology) {
-	t.Helper()
-	client, _ := tenantClient(t)
-	cluster := createCluster(t, client, uniqueName("nt-view"), "3.0.0")
-	return client, cluster.Uuid, createTestTopology(t, client, cluster.Uuid, uniqueName("nt"))
-}
-
 func TestNetworkTopologyNodepools_AggregatesNodepoolsInNameOrder(t *testing.T) {
 	t.Parallel()
 	client, clusterID, topology := setupTopologyInNewCluster(t)
@@ -290,4 +237,57 @@ func TestNetworkTopologySync_DeletingFromOneClusterKeepsSameNamedTopologyInAnoth
 	syncTopologies(t, client, cluster1.Uuid, false, clusterTopology(only1, &del))
 	require.Empty(t, listTopologies(t, client, cluster1.Uuid))
 	require.Len(t, listTopologies(t, client, cluster2.Uuid), 2)
+}
+
+func getTopology(t *testing.T, client *openapi.APIClient, id string) *openapi.NetworkTopology {
+	t.Helper()
+	topology, resp, err := client.NetworkTopologiesAPI.GetNetworkTopologyById(context.Background(), id).Execute()
+	require.NoError(t, err)
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+	return topology
+}
+
+func listTopologies(t *testing.T, client *openapi.APIClient, clusterID string) map[string]openapi.NetworkTopology {
+	t.Helper()
+	list, resp, err := client.NetworkTopologiesAPI.GetNetworkTopologies(context.Background()).FilterBy(clusterFilter(clusterID)).Execute()
+	require.NoError(t, err)
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+	byName := map[string]openapi.NetworkTopology{}
+	for _, topology := range list.NetworkTopologies {
+		require.Equal(t, clusterID, topology.ClusterId)
+		byName[topology.Name] = topology
+	}
+	return byName
+}
+
+func syncTopologies(t *testing.T, client *openapi.APIClient, clusterID string, fullSync bool, fields ...openapi.NetworkTopologySyncFields) {
+	t.Helper()
+	request := openapi.NetworkTopologySyncRequest{NetworkTopologies: fields}
+	request.SetFullSync(fullSync)
+	resp, err := client.NetworkTopologiesAPI.SyncNetworkTopologies(context.Background(), clusterID).NetworkTopologySyncRequest(request).Execute()
+	require.NoError(t, err)
+	require.Equal(t, http.StatusNoContent, resp.StatusCode)
+}
+
+func clusterTopology(name string, action *openapi.NetworkTopologySyncAction) openapi.NetworkTopologySyncFields {
+	fields := openapi.NewNetworkTopologySyncFields("Cluster", name, []string{"zone", "rack"})
+	if action != nil {
+		fields.SetAction(*action)
+	}
+	return *fields
+}
+
+func countTopologies(t *testing.T, client *openapi.APIClient) int64 {
+	t.Helper()
+	count, resp, err := client.NetworkTopologiesAPI.GetNetworkTopologiesCount(context.Background()).Execute()
+	require.NoError(t, err)
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+	return count.Count
+}
+
+func setupTopologyInNewCluster(t *testing.T) (*openapi.APIClient, string, *openapi.NetworkTopology) {
+	t.Helper()
+	client, _ := tenantClient(t)
+	cluster := createCluster(t, client, uniqueName("nt-view"), "3.0.0")
+	return client, cluster.Uuid, createTestTopology(t, client, cluster.Uuid, uniqueName("nt"))
 }

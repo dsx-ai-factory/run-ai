@@ -33,26 +33,6 @@ type historyIdRow struct {
 	ID uint
 }
 
-func historiesCacheKey(tenantId int32, clusterId string) string {
-	return fmt.Sprintf("%d-clusters-histories-%s", tenantId, clusterId)
-}
-
-func expectHistoryInsert(mocker dbtesting.Mocker, cluster *models.Cluster) {
-	tx := mocker.ExpectTransaction()
-	tx.Begin()
-	mocker.ExpectQuery(sqlHistoryInsert, dbtesting.AnyTime(), dbtesting.AnyTime(), nil, cluster.TenantId, cluster.ID, cluster.Version, dbtesting.AnyTime()).
-		Returns([]historyIdRow{{ID: 1}})
-	tx.Commit()
-}
-
-func newHistory(clusterId uuid.UUID, version string) models.ClusterHistory {
-	return models.ClusterHistory{ClusterID: clusterId, TenantId: historiesTestTenantId, Version: version}
-}
-
-func historiesMgmtCtx() context.Context {
-	return context.WithValue(context.Background(), runaictx.CfIsManagementTenant, "true")
-}
-
 func TestClustersHistoriesDaoGetClustersHistoriesByIds_ReadsTenantHistoriesFromDb(t *testing.T) {
 	mocker := newSQLMock(t)
 	clusterId := uuid.New()
@@ -201,4 +181,24 @@ func TestClustersHistoriesDaoInsertClusterHistory_LookupFailureReturnedWithoutIn
 	historiesDao := NewClustersHistoriesDao()
 
 	require.ErrorIs(t, historiesDao.InsertClusterHistory(context.Background(), cluster), errDB)
+}
+
+func historiesCacheKey(tenantId int32, clusterId string) string {
+	return fmt.Sprintf("%d-clusters-histories-%s", tenantId, clusterId)
+}
+
+func expectHistoryInsert(mocker dbtesting.Mocker, cluster *models.Cluster) {
+	tx := mocker.ExpectTransaction()
+	tx.Begin()
+	mocker.ExpectQuery(sqlHistoryInsert, dbtesting.AnyTime(), dbtesting.AnyTime(), nil, cluster.TenantId, cluster.ID, cluster.Version, dbtesting.AnyTime()).
+		Returns([]historyIdRow{{ID: 1}})
+	tx.Commit()
+}
+
+func newHistory(clusterId uuid.UUID, version string) models.ClusterHistory {
+	return models.ClusterHistory{ClusterID: clusterId, TenantId: historiesTestTenantId, Version: version}
+}
+
+func historiesMgmtCtx() context.Context {
+	return context.WithValue(context.Background(), runaictx.CfIsManagementTenant, "true")
 }

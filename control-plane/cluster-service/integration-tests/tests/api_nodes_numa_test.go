@@ -16,64 +16,6 @@ import (
 
 const nodeGiB = int64(1024 * 1024 * 1024)
 
-func nodeNumaSetup(t *testing.T) (*openapi.APIClient, string, map[string]string) {
-	t.Helper()
-	client, _ := tenantClient(t)
-	clusterID := nodeCluster(t, client)
-	policy := openapi.TOPOLOGYMANAGERPOLICY_RESTRICTED
-	ids := map[string]string{}
-	for _, name := range []string{"node-a", "node-b", "node-c"} {
-		info := nodeInfo("default", "Ready", nil)
-		info.Numa = *openapi.NewNullableNumaInfo(&openapi.NumaInfo{TopologyManagerPolicy: *openapi.NewNullableTopologyManagerPolicy(&policy)})
-		nodeUpsert(t, client, clusterID, name, info)
-		ids[name] = nodeID(t, client, clusterID, name)
-	}
-	return client, clusterID, ids
-}
-
-func nodeNumaDetails(name string, cpu float64, memory int64, gpus int32) openapi.NumaNodeDetails {
-	return openapi.NumaNodeDetails{
-		Name:                    name,
-		TotalCpuCores:           cpu,
-		AllocatedCpuCores:       1,
-		TotalCpuMemoryBytes:     memory,
-		AllocatedCpuMemoryBytes: 1024,
-		TotalGpus:               gpus,
-		AllocatedGpus:           0,
-	}
-}
-
-func nodeNumaSync(client *openapi.APIClient, clusterID string, request openapi.NumaNodesSyncRequest) (*http.Response, error) {
-	return client.NodesAPI.SyncNumaNodes(context.Background(), clusterID).NumaNodesSyncRequest(request).Execute()
-}
-
-func nodeNumaSyncOne(t *testing.T, client *openapi.APIClient, clusterID, nodeName string, numaNodes ...openapi.NumaNodeDetails) {
-	t.Helper()
-	if numaNodes == nil {
-		numaNodes = []openapi.NumaNodeDetails{}
-	}
-	resp, err := nodeNumaSync(client, clusterID, openapi.NumaNodesSyncRequest{Nodes: []openapi.NodeNumaForSync{{Name: nodeName, NumaNodes: numaNodes}}})
-	require.NoError(t, err)
-	require.Equal(t, http.StatusNoContent, resp.StatusCode)
-}
-
-func nodeNuma(t *testing.T, client *openapi.APIClient, nodeID string) *openapi.NumaInfoExtended {
-	t.Helper()
-	node, resp, err := client.NodesAPI.GetNode(context.Background(), nodeID).Execute()
-	require.NoError(t, err)
-	require.Equal(t, http.StatusOK, resp.StatusCode)
-	require.NotNil(t, node.Numa)
-	return node.Numa
-}
-
-func nodeNumaNames(numa *openapi.NumaInfoExtended) []string {
-	names := make([]string, 0, len(numa.Nodes))
-	for _, numaNode := range numa.Nodes {
-		names = append(names, numaNode.Name)
-	}
-	return names
-}
-
 func TestNodeNumaSyncReturnsDetails(t *testing.T) {
 	t.Parallel()
 	client, clusterID, ids := nodeNumaSetup(t)
@@ -176,4 +118,62 @@ func TestNodeNumaTenantIsolation(t *testing.T) {
 	require.Equal(t, http.StatusInternalServerError, statusOf(t, resp, err))
 
 	require.Equal(t, []string{"node-0"}, nodeNumaNames(nodeNuma(t, client, ids["node-a"])))
+}
+
+func nodeNumaSetup(t *testing.T) (*openapi.APIClient, string, map[string]string) {
+	t.Helper()
+	client, _ := tenantClient(t)
+	clusterID := nodeCluster(t, client)
+	policy := openapi.TOPOLOGYMANAGERPOLICY_RESTRICTED
+	ids := map[string]string{}
+	for _, name := range []string{"node-a", "node-b", "node-c"} {
+		info := nodeInfo("default", "Ready", nil)
+		info.Numa = *openapi.NewNullableNumaInfo(&openapi.NumaInfo{TopologyManagerPolicy: *openapi.NewNullableTopologyManagerPolicy(&policy)})
+		nodeUpsert(t, client, clusterID, name, info)
+		ids[name] = nodeID(t, client, clusterID, name)
+	}
+	return client, clusterID, ids
+}
+
+func nodeNumaDetails(name string, cpu float64, memory int64, gpus int32) openapi.NumaNodeDetails {
+	return openapi.NumaNodeDetails{
+		Name:                    name,
+		TotalCpuCores:           cpu,
+		AllocatedCpuCores:       1,
+		TotalCpuMemoryBytes:     memory,
+		AllocatedCpuMemoryBytes: 1024,
+		TotalGpus:               gpus,
+		AllocatedGpus:           0,
+	}
+}
+
+func nodeNumaSync(client *openapi.APIClient, clusterID string, request openapi.NumaNodesSyncRequest) (*http.Response, error) {
+	return client.NodesAPI.SyncNumaNodes(context.Background(), clusterID).NumaNodesSyncRequest(request).Execute()
+}
+
+func nodeNumaSyncOne(t *testing.T, client *openapi.APIClient, clusterID, nodeName string, numaNodes ...openapi.NumaNodeDetails) {
+	t.Helper()
+	if numaNodes == nil {
+		numaNodes = []openapi.NumaNodeDetails{}
+	}
+	resp, err := nodeNumaSync(client, clusterID, openapi.NumaNodesSyncRequest{Nodes: []openapi.NodeNumaForSync{{Name: nodeName, NumaNodes: numaNodes}}})
+	require.NoError(t, err)
+	require.Equal(t, http.StatusNoContent, resp.StatusCode)
+}
+
+func nodeNuma(t *testing.T, client *openapi.APIClient, nodeID string) *openapi.NumaInfoExtended {
+	t.Helper()
+	node, resp, err := client.NodesAPI.GetNode(context.Background(), nodeID).Execute()
+	require.NoError(t, err)
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+	require.NotNil(t, node.Numa)
+	return node.Numa
+}
+
+func nodeNumaNames(numa *openapi.NumaInfoExtended) []string {
+	names := make([]string, 0, len(numa.Nodes))
+	for _, numaNode := range numa.Nodes {
+		names = append(names, numaNode.Name)
+	}
+	return names
 }

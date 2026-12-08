@@ -68,27 +68,6 @@ type nodeCountRow struct {
 	Count int64
 }
 
-func nodeTestScopes() openapi.PermittedScopes {
-	return openapi.PermittedScopes{Clusters: []string{nodeTestClusterID}}
-}
-
-func nodeTestMgmtCtx() context.Context {
-	return context.WithValue(context.Background(), runaictx.CfIsManagementTenant, "true")
-}
-
-func assertNodeLabelKeysSearch(t *testing.T, search string) {
-	ctx := context.Background()
-	mocker := newSQLMock(t)
-	nodeDao := NewNodeDao()
-	mocker.ExpectQuery(sqlNodeLabelKeys, nodeTestClusterID, nodeTestTenantID, nodeTestMaxKeyLength, search, 100).
-		Returns([]nodeLabelKeyRow{{LabelKey: "a"}, {LabelKey: "worker"}})
-
-	keys, err := nodeDao.GetNodeLabelKeys(ctx, nodeTestTenantID, nodeTestClusterID, search, nodeTestScopes(), 0, 100)
-
-	require.Nil(t, err)
-	require.Equal(t, []string{"a", "worker"}, keys)
-}
-
 func TestNodeDaoGetNodeLabelKeys_EmptySearchListsEveryKey(t *testing.T) {
 	assertNodeLabelKeysSearch(t, "")
 }
@@ -160,19 +139,6 @@ func TestNodeDaoGetNodeLabelKeys_Returns500OnDBError(t *testing.T) {
 	require.Nil(t, keys)
 	require.NotNil(t, err)
 	require.Equal(t, http.StatusInternalServerError, int(err.Code))
-}
-
-func assertNodeLabelValuesSearch(t *testing.T, key, search string) {
-	ctx := context.Background()
-	mocker := newSQLMock(t)
-	nodeDao := NewNodeDao()
-	mocker.ExpectQuery(sqlNodeLabelValues, nodeTestClusterID, nodeTestTenantID, nodeTestMaxKeyLength, key, search, 100).
-		Returns([]nodeLabelValueRow{{LabelValue: "b"}, {LabelValue: "ba"}})
-
-	values, err := nodeDao.GetNodeLabelValues(ctx, nodeTestTenantID, nodeTestClusterID, key, search, nodeTestScopes(), 0, 100)
-
-	require.Nil(t, err)
-	require.Equal(t, []string{"b", "ba"}, values)
 }
 
 func TestNodeDaoGetNodeLabelValues_AllValuesOfKey(t *testing.T) {
@@ -252,21 +218,6 @@ func TestNodeDaoGetNodes_AppliesTenantScopeFilterSearchSortAndPaging(t *testing.
 	require.Nil(t, err)
 	require.Len(t, *nodes, 1)
 	require.Equal(t, "node-1", (*nodes)[0].Name)
-}
-
-func assertNodeTenantAndScopeFilters(t *testing.T, mgmt bool, scopes *openapi.PermittedScopes, query string, args ...any) {
-	mocker := newSQLMock(t)
-	nodeDao := NewNodeDao()
-	callCtx := context.Background()
-	if mgmt {
-		callCtx = nodeTestMgmtCtx()
-	}
-	mocker.ExpectQuery(query, args...).Returns([]nodeRow{})
-
-	nodes, err := nodeDao.GetNodes(callCtx, nodeTestTenantID, scopes, nil, "", "", 0, 0, "")
-
-	require.Nil(t, err)
-	require.Empty(t, *nodes)
 }
 
 func TestNodeDaoGetNodes_NoScopesFiltersByTenantOnly(t *testing.T) {
@@ -384,15 +335,6 @@ func TestNodeDaoUpsertNodes_RunsNoQueryForEmptyList(t *testing.T) {
 	require.Empty(t, results)
 }
 
-func assertDeleteUnreferencedNodes(t *testing.T, nodes []models.Node, from, to, query string, args ...any) {
-	ctx := context.Background()
-	mocker := newSQLMock(t)
-	nodeDao := NewNodeDao()
-	expectExecInTx(mocker, 1, query, args...)
-
-	require.Nil(t, nodeDao.DeleteUnreferencedNodes(ctx, &nodes, nodeTestTenantID, nodeTestClusterID, from, to))
-}
-
 func TestNodeDaoDeleteUnreferencedNodes_NoNodesSentAndNoRange(t *testing.T) {
 	assertDeleteUnreferencedNodes(t, []models.Node{}, "", "", sqlDeleteUnreferencedNodes, nodeTestTenantID, nodeTestClusterID)
 }
@@ -449,23 +391,6 @@ func TestNodeDaoDeleteClusterNodes_ReturnsDBError(t *testing.T) {
 	require.ErrorIs(t, nodeDao.DeleteClusterNodes(ctx, nodeTestTenantID, nodeTestClusterID), errDB)
 }
 
-func assertGpuNodesCount(t *testing.T, mgmt bool, clusterID, nodepool string, groupBy [][]string, onlyReady bool, query string, args ...any) {
-	mocker := newSQLMock(t)
-	nodeDao := NewNodeDao()
-	callCtx := context.Background()
-	if mgmt {
-		callCtx = nodeTestMgmtCtx()
-	}
-	scopes := nodeTestScopes()
-	mocker.ExpectQuery(query, args...).Returns([]models.TelemetryGroupValue{{Data: "2", Group1Value: "g"}})
-
-	values, err := nodeDao.GetGpuNodesCount(callCtx, nodeTestTenantID, nil, clusterID, nodepool, &scopes, groupBy, onlyReady)
-
-	require.Nil(t, err)
-	require.Len(t, *values, 1)
-	require.Equal(t, "2", (*values)[0].Data)
-}
-
 func TestNodeDaoGpuTelemetry_GpuNodesCountReadyNoFilterNoGroups(t *testing.T) {
 	assertGpuNodesCount(t, false, "", "", nil, true,
 		"SELECT COUNT(id) as data"+sqlGpuTelemetryWhere+" AND status = ?", nodeTestTenantID, "Ready")
@@ -492,19 +417,6 @@ func TestNodeDaoGpuTelemetry_GpuNodesCountManagementTenantSkipsTenantFilter(t *t
 	assertGpuNodesCount(t, true, "", "", [][]string{{"cluster_uuid"}}, true,
 		"SELECT COUNT(id) as data, cluster_uuid as group1_value FROM node WHERE gpu_count > 0 AND "+nodeTestClusterScope+" AND status = ? GROUP BY cluster_uuid",
 		"Ready")
-}
-
-func assertGpuCount(t *testing.T, clusterID string, tenantIDs []string, groupBy [][]string, onlyReady bool, query string, args ...any) {
-	ctx := context.Background()
-	mocker := newSQLMock(t)
-	nodeDao := NewNodeDao()
-	scopes := nodeTestScopes()
-	mocker.ExpectQuery(query, args...).Returns([]models.TelemetryGroupValue{{Data: "16"}})
-
-	values, err := nodeDao.GetGpuCount(ctx, nodeTestTenantID, tenantIDs, clusterID, "", &scopes, groupBy, onlyReady)
-
-	require.Nil(t, err)
-	require.Equal(t, "16", (*values)[0].Data)
 }
 
 func TestNodeDaoGpuTelemetry_GpuCountReadyNoFilterNoGroups(t *testing.T) {
@@ -545,4 +457,92 @@ func TestNodeDaoGpuTelemetry_GpuCountReturns500OnDBError(t *testing.T) {
 	_, err := nodeDao.GetGpuCount(ctx, nodeTestTenantID, nil, "", "", &scopes, nil, false)
 
 	require.Equal(t, http.StatusInternalServerError, int(err.Code))
+}
+
+func nodeTestScopes() openapi.PermittedScopes {
+	return openapi.PermittedScopes{Clusters: []string{nodeTestClusterID}}
+}
+
+func nodeTestMgmtCtx() context.Context {
+	return context.WithValue(context.Background(), runaictx.CfIsManagementTenant, "true")
+}
+
+func assertNodeLabelKeysSearch(t *testing.T, search string) {
+	ctx := context.Background()
+	mocker := newSQLMock(t)
+	nodeDao := NewNodeDao()
+	mocker.ExpectQuery(sqlNodeLabelKeys, nodeTestClusterID, nodeTestTenantID, nodeTestMaxKeyLength, search, 100).
+		Returns([]nodeLabelKeyRow{{LabelKey: "a"}, {LabelKey: "worker"}})
+
+	keys, err := nodeDao.GetNodeLabelKeys(ctx, nodeTestTenantID, nodeTestClusterID, search, nodeTestScopes(), 0, 100)
+
+	require.Nil(t, err)
+	require.Equal(t, []string{"a", "worker"}, keys)
+}
+
+func assertNodeLabelValuesSearch(t *testing.T, key, search string) {
+	ctx := context.Background()
+	mocker := newSQLMock(t)
+	nodeDao := NewNodeDao()
+	mocker.ExpectQuery(sqlNodeLabelValues, nodeTestClusterID, nodeTestTenantID, nodeTestMaxKeyLength, key, search, 100).
+		Returns([]nodeLabelValueRow{{LabelValue: "b"}, {LabelValue: "ba"}})
+
+	values, err := nodeDao.GetNodeLabelValues(ctx, nodeTestTenantID, nodeTestClusterID, key, search, nodeTestScopes(), 0, 100)
+
+	require.Nil(t, err)
+	require.Equal(t, []string{"b", "ba"}, values)
+}
+
+func assertNodeTenantAndScopeFilters(t *testing.T, mgmt bool, scopes *openapi.PermittedScopes, query string, args ...any) {
+	mocker := newSQLMock(t)
+	nodeDao := NewNodeDao()
+	callCtx := context.Background()
+	if mgmt {
+		callCtx = nodeTestMgmtCtx()
+	}
+	mocker.ExpectQuery(query, args...).Returns([]nodeRow{})
+
+	nodes, err := nodeDao.GetNodes(callCtx, nodeTestTenantID, scopes, nil, "", "", 0, 0, "")
+
+	require.Nil(t, err)
+	require.Empty(t, *nodes)
+}
+
+func assertDeleteUnreferencedNodes(t *testing.T, nodes []models.Node, from, to, query string, args ...any) {
+	ctx := context.Background()
+	mocker := newSQLMock(t)
+	nodeDao := NewNodeDao()
+	expectExecInTx(mocker, 1, query, args...)
+
+	require.Nil(t, nodeDao.DeleteUnreferencedNodes(ctx, &nodes, nodeTestTenantID, nodeTestClusterID, from, to))
+}
+
+func assertGpuNodesCount(t *testing.T, mgmt bool, clusterID, nodepool string, groupBy [][]string, onlyReady bool, query string, args ...any) {
+	mocker := newSQLMock(t)
+	nodeDao := NewNodeDao()
+	callCtx := context.Background()
+	if mgmt {
+		callCtx = nodeTestMgmtCtx()
+	}
+	scopes := nodeTestScopes()
+	mocker.ExpectQuery(query, args...).Returns([]models.TelemetryGroupValue{{Data: "2", Group1Value: "g"}})
+
+	values, err := nodeDao.GetGpuNodesCount(callCtx, nodeTestTenantID, nil, clusterID, nodepool, &scopes, groupBy, onlyReady)
+
+	require.Nil(t, err)
+	require.Len(t, *values, 1)
+	require.Equal(t, "2", (*values)[0].Data)
+}
+
+func assertGpuCount(t *testing.T, clusterID string, tenantIDs []string, groupBy [][]string, onlyReady bool, query string, args ...any) {
+	ctx := context.Background()
+	mocker := newSQLMock(t)
+	nodeDao := NewNodeDao()
+	scopes := nodeTestScopes()
+	mocker.ExpectQuery(query, args...).Returns([]models.TelemetryGroupValue{{Data: "16"}})
+
+	values, err := nodeDao.GetGpuCount(ctx, nodeTestTenantID, tenantIDs, clusterID, "", &scopes, groupBy, onlyReady)
+
+	require.Nil(t, err)
+	require.Equal(t, "16", (*values)[0].Data)
 }

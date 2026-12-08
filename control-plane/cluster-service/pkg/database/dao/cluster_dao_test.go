@@ -49,28 +49,6 @@ type clusterTenantIdRow struct {
 	TenantId string
 }
 
-func newClusterRow(tenantId int32, version string) models.Cluster {
-	return models.Cluster{
-		ID:       uuid.New(),
-		Name:     "cluster-" + version,
-		TenantId: tenantId,
-		Domain:   "https://cluster.example.com",
-		Version:  version,
-	}
-}
-
-func clusterCacheKey(tenantId int32, clusterId string) string {
-	return fmt.Sprintf("%d-clusters-%s", tenantId, clusterId)
-}
-
-func clusterTestScopes() openapi.PermittedScopes {
-	return openapi.PermittedScopes{Tenants: []string{"7"}}
-}
-
-func clusterTestMgmtCtx() context.Context {
-	return context.WithValue(context.Background(), runaictx.CfIsManagementTenant, "true")
-}
-
 func TestClusterDaoGetClusterByIdAndTenantId_FullVerbosityReadsTenantCluster(t *testing.T) {
 	mocker := newSQLMock(t)
 	row := newClusterRow(clusterTestTenantId, "2.20")
@@ -389,4 +367,26 @@ func TestClusterDaoGetTenantsWithConnectedClusters_DbFailureIsReturned(t *testin
 	_, err := clusterDao.GetTenantsWithConnectedClusters(context.Background())
 
 	require.ErrorIs(t, err, errDB)
+}
+
+func newClusterRow(tenantId int32, version string) models.Cluster {
+	return models.Cluster{
+		ID:       uuid.New(),
+		Name:     "cluster-" + version,
+		TenantId: tenantId,
+		Domain:   "https://cluster.example.com",
+		Version:  version,
+	}
+}
+
+func clusterCacheKey(tenantId int32, clusterId string) string {
+	return fmt.Sprintf("%d-clusters-%s", tenantId, clusterId)
+}
+
+func clusterTestScopes() openapi.PermittedScopes {
+	return openapi.PermittedScopes{Tenants: []string{"7"}}
+}
+
+func clusterTestMgmtCtx() context.Context {
+	return context.WithValue(context.Background(), runaictx.CfIsManagementTenant, "true")
 }

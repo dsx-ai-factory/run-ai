@@ -26,14 +26,6 @@ const (
 	clusterConfigTestTenantId  = int32(7)
 )
 
-func newClusterConfigRow(clusterId uuid.UUID) models.ClusterConfig {
-	return models.ClusterConfig{ID: clusterId, ClusterID: clusterId, TenantID: clusterConfigTestTenantId}
-}
-
-func expectClusterConfigClusterInvalidated(cacheMock *cacheTesting.MockCacher, clusterId uuid.UUID) {
-	cacheMock.On("Del", mock.Anything, cacheTesting.KeyFromType[models.Cluster](), clusterCacheKey(clusterConfigTestTenantId, clusterId.String())).Return(nil).Once()
-}
-
 func TestClusterConfigDaoSetClusterConfigStatus_LookupFailureRollsBackAndInvalidatesCluster(t *testing.T) {
 	mocker := newSQLMock(t)
 	cacheMock := newClustersCacheMock(t)
@@ -107,4 +99,12 @@ func TestClusterConfigDaoDeleteClusterConfig_DbFailureRollsBack(t *testing.T) {
 	clusterConfigDao := NewClusterConfigDao()
 
 	require.ErrorIs(t, clusterConfigDao.DeleteClusterConfig(context.Background(), clusterConfigTestTenantId, clusterId.String()), errDB)
+}
+
+func newClusterConfigRow(clusterId uuid.UUID) models.ClusterConfig {
+	return models.ClusterConfig{ID: clusterId, ClusterID: clusterId, TenantID: clusterConfigTestTenantId}
+}
+
+func expectClusterConfigClusterInvalidated(cacheMock *cacheTesting.MockCacher, clusterId uuid.UUID) {
+	cacheMock.On("Del", mock.Anything, cacheTesting.KeyFromType[models.Cluster](), clusterCacheKey(clusterConfigTestTenantId, clusterId.String())).Return(nil).Once()
 }

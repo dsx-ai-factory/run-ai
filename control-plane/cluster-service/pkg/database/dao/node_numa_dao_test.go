@@ -42,18 +42,6 @@ type numaNodeRow struct {
 	Name string
 }
 
-func numaTestNode(name string) models.NodeNuma {
-	return models.NodeNuma{Name: name, TotalCpuCores: 8, TotalCpuMemoryBytes: 1024, TotalGpus: 2}
-}
-
-func numaUpsertArgs(nodeID uuid.UUID, names ...string) []any {
-	args := []any{}
-	for _, name := range names {
-		args = append(args, dbtesting.AnyTime(), dbtesting.AnyTime(), dbtesting.AnyArg(), numaTestTenantID, numaTestClusterID, nodeID, name, 8.0, 0.0, 1024, 0, 2, 0)
-	}
-	return args
-}
-
 func TestNodeNumaDaoGetNumaNodes_ReturnsNumaNodesOrderedByName(t *testing.T) {
 	ctx := context.Background()
 	nodeID := uuid.New()
@@ -171,24 +159,6 @@ func TestNodeNumaDaoSyncNumaNodes_RollsBackFailedNodeAndKeepsOtherSnapshot(t *te
 	require.Equal(t, []string{"node-1"}, failed)
 }
 
-func assertNumaFullSyncDeletesMissing(t *testing.T, snapshots []NodeNumaSnapshot, from, to, query string, args ...any) {
-	ctx := context.Background()
-	mocker := newSQLMock(t)
-	numaDao := NewNodeNumaDao()
-	tx := mocker.ExpectTransaction()
-	tx.Begin()
-	if len(snapshots) > 0 {
-		mocker.ExpectQuery(sqlSelectNodesForNuma+"(?)", numaTestTenantID, numaTestClusterID.String(), "node-1").Returns([]numaNodeRow{})
-	}
-	mocker.ExpectExec(sqlNumaSavepoint).Returns(0)
-	mocker.ExpectExec(query, args...).Returns(3)
-	tx.Commit()
-
-	_, _, err := numaDao.SyncNumaNodes(ctx, snapshots, numaTestTenantID, numaTestClusterID, true, from, to)
-
-	require.Nil(t, err)
-}
-
 func TestNodeNumaDaoSyncNumaNodes_FullSyncDeletesMissingWithNoSnapshotsAndNoRange(t *testing.T) {
 	assertNumaFullSyncDeletesMissing(t, []NodeNumaSnapshot{}, "", "", sqlDeleteMissingNuma+")",
 		numaTestTenantID, numaTestClusterID, numaTestTenantID, numaTestClusterID.String())
@@ -226,4 +196,34 @@ func TestNodeNumaDaoSyncNumaNodes_Returns500AndRollsBackWhenDeletingMissingFails
 	_, _, err := numaDao.SyncNumaNodes(ctx, []NodeNumaSnapshot{}, numaTestTenantID, numaTestClusterID, true, "", "")
 
 	require.Equal(t, http.StatusInternalServerError, int(err.Code))
+}
+
+func numaTestNode(name string) models.NodeNuma {
+	return models.NodeNuma{Name: name, TotalCpuCores: 8, TotalCpuMemoryBytes: 1024, TotalGpus: 2}
+}
+
+func numaUpsertArgs(nodeID uuid.UUID, names ...string) []any {
+	args := []any{}
+	for _, name := range names {
+		args = append(args, dbtesting.AnyTime(), dbtesting.AnyTime(), dbtesting.AnyArg(), numaTestTenantID, numaTestClusterID, nodeID, name, 8.0, 0.0, 1024, 0, 2, 0)
+	}
+	return args
+}
+
+func assertNumaFullSyncDeletesMissing(t *testing.T, snapshots []NodeNumaSnapshot, from, to, query string, args ...any) {
+	ctx := context.Background()
+	mocker := newSQLMock(t)
+	numaDao := NewNodeNumaDao()
+	tx := mocker.ExpectTransaction()
+	tx.Begin()
+	if len(snapshots) > 0 {
+		mocker.ExpectQuery(sqlSelectNodesForNuma+"(?)", numaTestTenantID, numaTestClusterID.String(), "node-1").Returns([]numaNodeRow{})
+	}
+	mocker.ExpectExec(sqlNumaSavepoint).Returns(0)
+	mocker.ExpectExec(query, args...).Returns(3)
+	tx.Commit()
+
+	_, _, err := numaDao.SyncNumaNodes(ctx, snapshots, numaTestTenantID, numaTestClusterID, true, from, to)
+
+	require.Nil(t, err)
 }

@@ -14,39 +14,6 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func nodeLabelSuggestionsCluster(t *testing.T, client *openapi.APIClient) string {
-	t.Helper()
-	clusterID := nodeCluster(t, client)
-	nodeSync(t, client, clusterID,
-		nodeForSync("node-1", nodeInfo("default", "Ready", map[string]string{"a": "b", "b": "d", "worker": ""})),
-		nodeForSync("node-2", nodeInfo("default", "Ready", map[string]string{"a": "c"})),
-		nodeForSync("node-3", nodeInfo("default", "Ready", map[string]string{"a": "ba"})),
-		nodeForSync("node-4", nodeInfo("default", "Ready", map[string]string{"a": "b"})),
-		nodeForSync("node-5", nodeInfo("default", "Ready", nil)),
-	)
-	return clusterID
-}
-
-func nodeLabelSuggestionsSetup(t *testing.T) (*openapi.APIClient, string) {
-	t.Helper()
-	client, _ := tenantClient(t)
-	return client, nodeLabelSuggestionsCluster(t, client)
-}
-
-func assertNodeLabelKeySuggestions(t *testing.T, search string, want []string) {
-	t.Helper()
-	client, clusterID := nodeLabelSuggestionsSetup(t)
-	got := nodeLabelKeys(t, client.NodesAPI.GetNodeLabelKeys(context.Background(), clusterID).Search(search))
-	require.Equal(t, want, got)
-}
-
-func assertNodeLabelValueSuggestions(t *testing.T, key, search string, want []string) {
-	t.Helper()
-	client, clusterID := nodeLabelSuggestionsSetup(t)
-	got := nodeLabelValues(t, client.NodesAPI.GetNodeLabelValues(context.Background(), clusterID).Key(key).Search(search))
-	require.Equal(t, want, got)
-}
-
 func TestNodeLabelKeySuggestions_ListsEachKeyOnce(t *testing.T) {
 	t.Parallel()
 	assertNodeLabelKeySuggestions(t, "", []string{"a", "b", "worker"})
@@ -214,16 +181,6 @@ func TestNodeLabelKeysOmitTooLongKeysBeforePaging(t *testing.T) {
 	require.Empty(t, values)
 }
 
-func assertNodeLabelSuggestionsEmpty(t *testing.T, nodes ...openapi.NodeForSync) {
-	t.Helper()
-	client, _ := tenantClient(t)
-	clusterID := nodeCluster(t, client)
-	nodeSync(t, client, clusterID, nodes...)
-
-	require.Empty(t, nodeLabelKeys(t, client.NodesAPI.GetNodeLabelKeys(context.Background(), clusterID)))
-	require.Empty(t, nodeLabelValues(t, client.NodesAPI.GetNodeLabelValues(context.Background(), clusterID).Key("a")))
-}
-
 func TestNodeLabelSuggestionsEmpty_ClusterHasNoNodes(t *testing.T) {
 	t.Parallel()
 	assertNodeLabelSuggestionsEmpty(t)
@@ -268,19 +225,6 @@ func TestNodeLabelSuggestionsTenantIsolation(t *testing.T) {
 	require.Empty(t, nodeLabelValues(t, otherTenant.NodesAPI.GetNodeLabelValues(context.Background(), clusterID).Key("a")))
 }
 
-func nodeLabelsBeforeUpdate() map[string]string {
-	return map[string]string{"gpu-type": "a100", "removed-label": "old"}
-}
-
-func assertUpsertClearsNodeLabels(t *testing.T, labels map[string]string) {
-	t.Helper()
-	client, _ := tenantClient(t)
-	clusterID := nodeCluster(t, client)
-	nodeUpsert(t, client, clusterID, "node-1", nodeInfo("default", "Ready", nodeLabelsBeforeUpdate()))
-	nodeUpsert(t, client, clusterID, "node-1", nodeInfo("default", "Ready", labels))
-	require.Empty(t, clusterNodeLabels(t, client, clusterID))
-}
-
 func TestNodeLabelsReplacedOnUpdate_UpsertReplacesLabelSet(t *testing.T) {
 	t.Parallel()
 	client, _ := tenantClient(t)
@@ -318,4 +262,60 @@ func TestNodeLabelsReplacedOnUpdate_SyncReplacesEachNodesLabels(t *testing.T) {
 	)
 	require.Len(t, nodeClusterNodes(t, client, clusterID), 3)
 	require.Equal(t, map[string][]string{"gpu-type": {"l40"}, "new-label": {"value"}}, clusterNodeLabels(t, client, clusterID))
+}
+
+func nodeLabelSuggestionsCluster(t *testing.T, client *openapi.APIClient) string {
+	t.Helper()
+	clusterID := nodeCluster(t, client)
+	nodeSync(t, client, clusterID,
+		nodeForSync("node-1", nodeInfo("default", "Ready", map[string]string{"a": "b", "b": "d", "worker": ""})),
+		nodeForSync("node-2", nodeInfo("default", "Ready", map[string]string{"a": "c"})),
+		nodeForSync("node-3", nodeInfo("default", "Ready", map[string]string{"a": "ba"})),
+		nodeForSync("node-4", nodeInfo("default", "Ready", map[string]string{"a": "b"})),
+		nodeForSync("node-5", nodeInfo("default", "Ready", nil)),
+	)
+	return clusterID
+}
+
+func nodeLabelSuggestionsSetup(t *testing.T) (*openapi.APIClient, string) {
+	t.Helper()
+	client, _ := tenantClient(t)
+	return client, nodeLabelSuggestionsCluster(t, client)
+}
+
+func assertNodeLabelKeySuggestions(t *testing.T, search string, want []string) {
+	t.Helper()
+	client, clusterID := nodeLabelSuggestionsSetup(t)
+	got := nodeLabelKeys(t, client.NodesAPI.GetNodeLabelKeys(context.Background(), clusterID).Search(search))
+	require.Equal(t, want, got)
+}
+
+func assertNodeLabelValueSuggestions(t *testing.T, key, search string, want []string) {
+	t.Helper()
+	client, clusterID := nodeLabelSuggestionsSetup(t)
+	got := nodeLabelValues(t, client.NodesAPI.GetNodeLabelValues(context.Background(), clusterID).Key(key).Search(search))
+	require.Equal(t, want, got)
+}
+
+func assertNodeLabelSuggestionsEmpty(t *testing.T, nodes ...openapi.NodeForSync) {
+	t.Helper()
+	client, _ := tenantClient(t)
+	clusterID := nodeCluster(t, client)
+	nodeSync(t, client, clusterID, nodes...)
+
+	require.Empty(t, nodeLabelKeys(t, client.NodesAPI.GetNodeLabelKeys(context.Background(), clusterID)))
+	require.Empty(t, nodeLabelValues(t, client.NodesAPI.GetNodeLabelValues(context.Background(), clusterID).Key("a")))
+}
+
+func nodeLabelsBeforeUpdate() map[string]string {
+	return map[string]string{"gpu-type": "a100", "removed-label": "old"}
+}
+
+func assertUpsertClearsNodeLabels(t *testing.T, labels map[string]string) {
+	t.Helper()
+	client, _ := tenantClient(t)
+	clusterID := nodeCluster(t, client)
+	nodeUpsert(t, client, clusterID, "node-1", nodeInfo("default", "Ready", nodeLabelsBeforeUpdate()))
+	nodeUpsert(t, client, clusterID, "node-1", nodeInfo("default", "Ready", labels))
+	require.Empty(t, clusterNodeLabels(t, client, clusterID))
 }

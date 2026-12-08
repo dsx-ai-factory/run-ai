@@ -57,19 +57,6 @@ var nodepoolInsertColumns = []string{
 	"numa_aware_scheduling", "id",
 }
 
-func upsertNodepoolsSQL(rows int) string {
-	placeholders := "(" + strings.TrimSuffix(strings.Repeat("?,", len(nodepoolInsertColumns)), ",") + ")"
-	values := strings.TrimSuffix(strings.Repeat(placeholders+",", rows), ",")
-	updates := []string{"updated_at=?"}
-	for _, column := range nodepoolInsertColumns {
-		if column != "created_at" && column != "updated_at" && column != "id" {
-			updates = append(updates, column+"=excluded."+column)
-		}
-	}
-	return "INSERT INTO nodepools (" + strings.Join(nodepoolInsertColumns, ",") + ") VALUES " + values +
-		" ON CONFLICT (id) DO UPDATE SET " + strings.Join(updates, ",") + " RETURNING id"
-}
-
 type idRowNp struct {
 	ID int32
 }
@@ -78,22 +65,6 @@ type nodepoolRow struct {
 	ID    int32
 	Name  string
 	Phase string
-}
-
-func syncNodepoolArgs(name string, phase api.NodepoolPhase, deletedAt any) []any {
-	deleting := string(api.NODEPOOLPHASE_DELETING)
-	args := []any{deletedAt, string(phase)}
-	for range 10 {
-		args = append(args, dbtesting.AnyArg())
-	}
-	return append(args, npTenantId, npClusterId, name,
-		phase != api.NODEPOOLPHASE_DELETED, deleting,
-		phase == api.NODEPOOLPHASE_DELETED, deleting,
-		phase != api.NODEPOOLPHASE_DELETING, deleting)
-}
-
-func expectSyncNodepool(mocker dbtesting.Mocker, name string, phase api.NodepoolPhase, deletedAt any, rowsAffected int64) {
-	mocker.ExpectExec(sqlSyncNodepool, syncNodepoolArgs(name, phase, deletedAt)...).Returns(rowsAffected)
 }
 
 func TestNodepoolDaoSyncNodepools_UpdatesReadyNodepoolNotInDeleting(t *testing.T) {
@@ -249,25 +220,6 @@ func TestNodepoolDaoSyncNodepools_RollsBackWhenDeleteMissingFails(t *testing.T) 
 	require.Nil(t, failed)
 }
 
-func assertGetNodepoolsSortedByNetworkTopologyName(t *testing.T, sortOrder string, expectedSQL string) {
-	ctx := context.Background()
-	mocker := newSQLMock(t)
-	allScopes := openapi.PermittedScopes{System: ptr.To(true)}
-	nodepoolDao := NewNodepoolDao()
-	filters, err := models.NodepoolQueryParser.Filters([]string{"networkTopologyName==topo-a"})
-	require.NoError(t, err)
-	sortColumn, err := models.NodepoolQueryParser.GetMapping("networkTopologyName")
-	require.NoError(t, err)
-	mocker.ExpectQuery(expectedSQL, npTenantId, string(api.NODEPOOLPHASE_DELETED), "topo-a").
-		Returns([]nodepoolRow{{ID: 1, Name: "pool-a", Phase: string(api.NODEPOOLPHASE_READY)}})
-
-	nodepools, err := nodepoolDao.GetNodepools(ctx, npTenantId, allScopes, 0, 0, sortOrder, sortColumn, filters)
-
-	require.NoError(t, err)
-	require.Len(t, nodepools, 1)
-	require.Equal(t, "pool-a", nodepools[0].Name)
-}
-
 func TestNodepoolDaoGetNodepools_SortsByNetworkTopologyNameAscending(t *testing.T) {
 	assertGetNodepoolsSortedByNetworkTopologyName(t, "asc", sqlSelectNodepoolsByTopology+"ASC NULLS FIRST,id DESC")
 }
@@ -352,14 +304,6 @@ func TestNodepoolDaoGetNodepoolMinimalById_ReturnsErrorOnDbFailure(t *testing.T)
 	_, err := nodepoolDao.GetNodepoolMinimalById(ctx, npTenantId, GetNodepoolMinimalFields(), "7", allScopes)
 
 	require.ErrorIs(t, err, errDB)
-}
-
-func newTestNodepools(count int) []models.Nodepool {
-	pools := make([]models.Nodepool, 0, count)
-	for i := range count {
-		pools = append(pools, models.Nodepool{ID: int32(i + 1), Name: fmt.Sprintf("pool-%d", i), TenantId: npTenantId})
-	}
-	return pools
 }
 
 func TestNodepoolDaoCreateNodepools_DoesNothingForEmptyList(t *testing.T) {
@@ -483,4 +427,60 @@ func TestNodeDaoGetNodepoolsGpuTypes_Returns500OnDbFailure(t *testing.T) {
 
 	require.NotNil(t, apiErr)
 	require.Equal(t, int32(http.StatusInternalServerError), apiErr.Code)
+}
+
+func upsertNodepoolsSQL(rows int) string {
+	placeholders := "(" + strings.TrimSuffix(strings.Repeat("?,", len(nodepoolInsertColumns)), ",") + ")"
+	values := strings.TrimSuffix(strings.Repeat(placeholders+",", rows), ",")
+	updates := []string{"updated_at=?"}
+	for _, column := range nodepoolInsertColumns {
+		if column != "created_at" && column != "updated_at" && column != "id" {
+			updates = append(updates, column+"=excluded."+column)
+		}
+	}
+	return "INSERT INTO nodepools (" + strings.Join(nodepoolInsertColumns, ",") + ") VALUES " + values +
+		" ON CONFLICT (id) DO UPDATE SET " + strings.Join(updates, ",") + " RETURNING id"
+}
+
+func syncNodepoolArgs(name string, phase api.NodepoolPhase, deletedAt any) []any {
+	deleting := string(api.NODEPOOLPHASE_DELETING)
+	args := []any{deletedAt, string(phase)}
+	for range 10 {
+		args = append(args, dbtesting.AnyArg())
+	}
+	return append(args, npTenantId, npClusterId, name,
+		phase != api.NODEPOOLPHASE_DELETED, deleting,
+		phase == api.NODEPOOLPHASE_DELETED, deleting,
+		phase != api.NODEPOOLPHASE_DELETING, deleting)
+}
+
+func expectSyncNodepool(mocker dbtesting.Mocker, name string, phase api.NodepoolPhase, deletedAt any, rowsAffected int64) {
+	mocker.ExpectExec(sqlSyncNodepool, syncNodepoolArgs(name, phase, deletedAt)...).Returns(rowsAffected)
+}
+
+func assertGetNodepoolsSortedByNetworkTopologyName(t *testing.T, sortOrder string, expectedSQL string) {
+	ctx := context.Background()
+	mocker := newSQLMock(t)
+	allScopes := openapi.PermittedScopes{System: ptr.To(true)}
+	nodepoolDao := NewNodepoolDao()
+	filters, err := models.NodepoolQueryParser.Filters([]string{"networkTopologyName==topo-a"})
+	require.NoError(t, err)
+	sortColumn, err := models.NodepoolQueryParser.GetMapping("networkTopologyName")
+	require.NoError(t, err)
+	mocker.ExpectQuery(expectedSQL, npTenantId, string(api.NODEPOOLPHASE_DELETED), "topo-a").
+		Returns([]nodepoolRow{{ID: 1, Name: "pool-a", Phase: string(api.NODEPOOLPHASE_READY)}})
+
+	nodepools, err := nodepoolDao.GetNodepools(ctx, npTenantId, allScopes, 0, 0, sortOrder, sortColumn, filters)
+
+	require.NoError(t, err)
+	require.Len(t, nodepools, 1)
+	require.Equal(t, "pool-a", nodepools[0].Name)
+}
+
+func newTestNodepools(count int) []models.Nodepool {
+	pools := make([]models.Nodepool, 0, count)
+	for i := range count {
+		pools = append(pools, models.Nodepool{ID: int32(i + 1), Name: fmt.Sprintf("pool-%d", i), TenantId: npTenantId})
+	}
+	return pools
 }

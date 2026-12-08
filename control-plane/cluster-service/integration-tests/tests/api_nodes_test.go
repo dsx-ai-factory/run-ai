@@ -20,62 +20,6 @@ type nodeSearchFixture struct {
 	cluster1 string
 }
 
-func nodeSearchSetup(t *testing.T) nodeSearchFixture {
-	t.Helper()
-	client, _ := tenantClient(t)
-	fixture := nodeSearchFixture{client: client, cluster0: nodeCluster(t, client), cluster1: nodeCluster(t, client)}
-
-	domain := "DOMAIN-X"
-	alpha := nodeWithGpu(nodeInfo("gpupool", "Ready", nil), "Tesla-V100", 2)
-	alpha.NvLinkDomainUid = *openapi.NewNullableString(&domain)
-	nodeSync(t, client, fixture.cluster0,
-		nodeForSync("alpha", alpha),
-		nodeForSync("gamma", nodeInfo("cpupool", "Unknown", nil)),
-	)
-	nodeSync(t, client, fixture.cluster1, nodeForSync("beta", nodeWithGpu(nodeInfo("cpupool", "NotReady", nil), "Navi", 1)))
-	return fixture
-}
-
-func (f nodeSearchFixture) list() openapi.ApiGetTenantNodesRequest {
-	return f.client.NodesAPI.GetTenantNodes(context.Background()).SortBy(openapi.NODEFILTERSORTFIELDS_NAME).SortOrder("asc")
-}
-
-func (f nodeSearchFixture) countTenant() openapi.ApiCountTenantNodesRequest {
-	return f.client.NodesAPI.CountTenantNodes(context.Background())
-}
-
-func (f nodeSearchFixture) countCluster() openapi.ApiCountNodesRequest {
-	return f.client.NodesAPI.CountNodes(context.Background(), f.cluster0)
-}
-
-func assertTenantNodeNames(t *testing.T, req openapi.ApiGetTenantNodesRequest, want []string) {
-	t.Helper()
-	require.Equal(t, want, nodeNames(nodeList(t, req)))
-}
-
-func assertTenantNodeCount(t *testing.T, req openapi.ApiCountTenantNodesRequest, want int64) {
-	t.Helper()
-	got, resp, err := req.Execute()
-	require.NoError(t, err)
-	require.Equal(t, http.StatusOK, resp.StatusCode)
-	require.Equal(t, want, got.Count)
-}
-
-func assertTenantNodeCountRejectsFilter(t *testing.T, filter string) {
-	t.Helper()
-	f := nodeSearchSetup(t)
-	_, resp, err := f.countTenant().FilterBy([]string{filter}).Execute()
-	require.Equal(t, http.StatusBadRequest, statusOf(t, resp, err))
-}
-
-func assertClusterNodeCount(t *testing.T, req openapi.ApiCountNodesRequest, want int64) {
-	t.Helper()
-	got, resp, err := req.Execute()
-	require.NoError(t, err)
-	require.Equal(t, http.StatusOK, resp.StatusCode)
-	require.Equal(t, want, got.Count)
-}
-
 func TestGetTenantNodes_ListsAcrossClusters(t *testing.T) {
 	t.Parallel()
 	f := nodeSearchSetup(t)
@@ -361,31 +305,6 @@ func TestNodesTenantIsolation(t *testing.T) {
 	require.Equal(t, http.StatusNotFound, statusOf(t, resp, err))
 }
 
-func getNodeInternalSetup(t *testing.T) (*openapi.APIClient, string) {
-	t.Helper()
-	client, _ := tenantClient(t)
-	clusterID := nodeCluster(t, client)
-	withTopology := nodeInfo("default", "Ready", nil)
-	withTopology.NetworkTopologyLabels = []openapi.NetworkTopologyLabel{
-		{LabelKey: "zone", LabelValue: "rack-1"},
-		{LabelKey: "rack", LabelValue: "shelf-2"},
-	}
-	nodeSync(t, client, clusterID,
-		nodeForSync("with-topology", withTopology),
-		nodeForSync("without-topology", nodeInfo("default", "Ready", nil)),
-	)
-	return client, clusterID
-}
-
-func assertGetNodeInternalNotFound(t *testing.T, client *openapi.APIClient, clusterID, nodeName string) {
-	t.Helper()
-	_, resp, err := client.NodesAPI.GetNodeInternal(context.Background(), clusterID, nodeName).Execute()
-	require.Equal(t, http.StatusNotFound, statusOf(t, resp, err))
-	var apiErr *openapi.GenericOpenAPIError
-	require.ErrorAs(t, err, &apiErr)
-	require.Contains(t, string(apiErr.Body()), "Failed to get node")
-}
-
 func TestGetNodeInternal_ReturnsTopologyLabelValues(t *testing.T) {
 	t.Parallel()
 	client, clusterID := getNodeInternalSetup(t)
@@ -430,4 +349,85 @@ func TestGetNodeInternal_NotFoundForAnotherTenantsNode(t *testing.T) {
 	_, clusterID := getNodeInternalSetup(t)
 	otherTenant, _ := tenantClient(t)
 	assertGetNodeInternalNotFound(t, otherTenant, clusterID, "with-topology")
+}
+
+func nodeSearchSetup(t *testing.T) nodeSearchFixture {
+	t.Helper()
+	client, _ := tenantClient(t)
+	fixture := nodeSearchFixture{client: client, cluster0: nodeCluster(t, client), cluster1: nodeCluster(t, client)}
+
+	domain := "DOMAIN-X"
+	alpha := nodeWithGpu(nodeInfo("gpupool", "Ready", nil), "Tesla-V100", 2)
+	alpha.NvLinkDomainUid = *openapi.NewNullableString(&domain)
+	nodeSync(t, client, fixture.cluster0,
+		nodeForSync("alpha", alpha),
+		nodeForSync("gamma", nodeInfo("cpupool", "Unknown", nil)),
+	)
+	nodeSync(t, client, fixture.cluster1, nodeForSync("beta", nodeWithGpu(nodeInfo("cpupool", "NotReady", nil), "Navi", 1)))
+	return fixture
+}
+
+func (f nodeSearchFixture) list() openapi.ApiGetTenantNodesRequest {
+	return f.client.NodesAPI.GetTenantNodes(context.Background()).SortBy(openapi.NODEFILTERSORTFIELDS_NAME).SortOrder("asc")
+}
+
+func (f nodeSearchFixture) countTenant() openapi.ApiCountTenantNodesRequest {
+	return f.client.NodesAPI.CountTenantNodes(context.Background())
+}
+
+func (f nodeSearchFixture) countCluster() openapi.ApiCountNodesRequest {
+	return f.client.NodesAPI.CountNodes(context.Background(), f.cluster0)
+}
+
+func assertTenantNodeNames(t *testing.T, req openapi.ApiGetTenantNodesRequest, want []string) {
+	t.Helper()
+	require.Equal(t, want, nodeNames(nodeList(t, req)))
+}
+
+func assertTenantNodeCount(t *testing.T, req openapi.ApiCountTenantNodesRequest, want int64) {
+	t.Helper()
+	got, resp, err := req.Execute()
+	require.NoError(t, err)
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+	require.Equal(t, want, got.Count)
+}
+
+func assertTenantNodeCountRejectsFilter(t *testing.T, filter string) {
+	t.Helper()
+	f := nodeSearchSetup(t)
+	_, resp, err := f.countTenant().FilterBy([]string{filter}).Execute()
+	require.Equal(t, http.StatusBadRequest, statusOf(t, resp, err))
+}
+
+func assertClusterNodeCount(t *testing.T, req openapi.ApiCountNodesRequest, want int64) {
+	t.Helper()
+	got, resp, err := req.Execute()
+	require.NoError(t, err)
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+	require.Equal(t, want, got.Count)
+}
+
+func getNodeInternalSetup(t *testing.T) (*openapi.APIClient, string) {
+	t.Helper()
+	client, _ := tenantClient(t)
+	clusterID := nodeCluster(t, client)
+	withTopology := nodeInfo("default", "Ready", nil)
+	withTopology.NetworkTopologyLabels = []openapi.NetworkTopologyLabel{
+		{LabelKey: "zone", LabelValue: "rack-1"},
+		{LabelKey: "rack", LabelValue: "shelf-2"},
+	}
+	nodeSync(t, client, clusterID,
+		nodeForSync("with-topology", withTopology),
+		nodeForSync("without-topology", nodeInfo("default", "Ready", nil)),
+	)
+	return client, clusterID
+}
+
+func assertGetNodeInternalNotFound(t *testing.T, client *openapi.APIClient, clusterID, nodeName string) {
+	t.Helper()
+	_, resp, err := client.NodesAPI.GetNodeInternal(context.Background(), clusterID, nodeName).Execute()
+	require.Equal(t, http.StatusNotFound, statusOf(t, resp, err))
+	var apiErr *openapi.GenericOpenAPIError
+	require.ErrorAs(t, err, &apiErr)
+	require.Contains(t, string(apiErr.Body()), "Failed to get node")
 }

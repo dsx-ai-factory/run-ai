@@ -44,11 +44,6 @@ type ntRow struct {
 	Name string
 }
 
-func ntInsertArgs(name, source string) []any {
-	return []any{dbtesting.AnyTime(), dbtesting.AnyArg(), name, dbtesting.AnyArg(), source, dbtesting.AnyArg(), ntTestTenantId,
-		ntTestSubjectId, models.NetworkTopologyPhaseReady, dbtesting.AnyArg(), dbtesting.AnyArg(), dbtesting.AnyArg(), dbtesting.AnyArg()}
-}
-
 func TestNetworkTopologyDaoDeleteNetworkTopology_SoftDeletesAndClearsNodepoolReferences(t *testing.T) {
 	ctx := context.Background()
 	mocker := newSQLMock(t)
@@ -623,4 +618,9 @@ func TestNetworkTopologyDaoCreateNetworkTopology_Returns500WhenInsertFails(t *te
 	require.NotNil(t, err)
 	require.Equal(t, int32(http.StatusInternalServerError), err.Code)
 	require.Contains(t, err.Message, "Failed to create network topology <topology-a>")
+}
+
+func ntInsertArgs(name, source string) []any {
+	return []any{dbtesting.AnyTime(), dbtesting.AnyArg(), name, dbtesting.AnyArg(), source, dbtesting.AnyArg(), ntTestTenantId,
+		ntTestSubjectId, models.NetworkTopologyPhaseReady, dbtesting.AnyArg(), dbtesting.AnyArg(), dbtesting.AnyArg(), dbtesting.AnyArg()}
 }

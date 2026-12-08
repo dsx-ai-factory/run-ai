@@ -36,63 +36,6 @@ var (
 	gpuPoolHeterogeneousTypes = []openapi.NodepoolGpuTypeDetails{gpuTypeEntry(h100GPU, h100Memory, 8, 8), gpuTypeEntry(v100GPU, v100Memory, 2, 2)}
 )
 
-func minimalPoolsByName(t *testing.T, client *openapi.APIClient, clusterID string) map[string]openapi.NodepoolMinimal {
-	t.Helper()
-	list, resp, err := client.NodePoolsAPI.GetNodepoolsMinimal(context.Background()).FilterBy(clusterFilter(clusterID)).Execute()
-	require.NoError(t, err)
-	require.Equal(t, http.StatusOK, resp.StatusCode)
-	byName := map[string]openapi.NodepoolMinimal{}
-	for _, nodepool := range list.Nodepools {
-		require.Equal(t, clusterID, nodepool.ClusterId)
-		byName[nodepool.Name] = nodepool
-	}
-	return byName
-}
-
-func poolNames(t *testing.T, client *openapi.APIClient, clusterID string) []string {
-	t.Helper()
-	list, resp, err := client.NodePoolsAPI.GetNodepools(context.Background()).FilterBy(clusterFilter(clusterID)).Execute()
-	require.NoError(t, err)
-	require.Equal(t, http.StatusOK, resp.StatusCode)
-	names := []string{}
-	for _, nodepool := range list.Nodepools {
-		names = append(names, nodepool.Name)
-	}
-	return names
-}
-
-func requireNodepoolGone(t *testing.T, client *openapi.APIClient, nodepoolID string) {
-	t.Helper()
-	ctx := context.Background()
-	_, resp, err := client.NodePoolsAPI.GetNodepool(ctx, nodepoolID).Execute()
-	require.Equal(t, http.StatusNotFound, statusOf(t, resp, err))
-	_, resp, err = client.NodePoolsAPI.GetNodepoolMinimal(ctx, nodepoolID).Execute()
-	require.Equal(t, http.StatusNotFound, statusOf(t, resp, err))
-}
-
-func deleteTestNodepool(t *testing.T, client *openapi.APIClient, nodepoolID string, wantStatus int) {
-	t.Helper()
-	_, resp, err := client.NodePoolsAPI.DeleteNodepool(context.Background(), nodepoolID).Execute()
-	require.NoError(t, err)
-	require.Equal(t, wantStatus, resp.StatusCode)
-}
-
-func nodeGpu(model string, count int32, memory int64) *openapi.GpuInfo {
-	info := openapi.NewGpuInfo(model, count)
-	if memory != 0 {
-		info.SetGpuMemoryBytes(memory)
-	}
-	return info
-}
-
-func gpuTypeEntry(model string, memory int64, total int32, maxPerNode int64) openapi.NodepoolGpuTypeDetails {
-	details := openapi.NodepoolGpuTypeDetails{Type: model, TotalDevices: total, MaxDevicesPerNode: openapi.PtrInt64(maxPerNode)}
-	if memory != 0 {
-		details.GpuMemoryBytes = openapi.PtrInt64(memory)
-	}
-	return details
-}
-
 func TestNodepoolRecreateAfterDeletion(t *testing.T) {
 	t.Parallel()
 	client, _ := tenantClient(t)
@@ -168,19 +111,6 @@ func TestNodepoolMinimalOfDeletedNodepool_DeletedByClusterAfterDeleteRequest(t *
 	require.NotContains(t, minimalPoolsByName(t, client, cluster.Uuid), nodepool.Name)
 }
 
-func setupNodepoolsAcrossClusters(t *testing.T) (*openapi.APIClient, *openapi.DisplayedCluster, *openapi.DisplayedCluster, []*openapi.Nodepool) {
-	t.Helper()
-	client, _ := tenantClient(t)
-	cluster1 := createCluster(t, client, uniqueName("np-minimal-1"), "3.0.0")
-	cluster2 := createCluster(t, client, uniqueName("np-minimal-2"), "3.0.0")
-	created := []*openapi.Nodepool{
-		createTestNodepool(t, client, cluster1.Uuid, uniqueName("np-1"), nil),
-		createTestNodepool(t, client, cluster1.Uuid, uniqueName("np-2"), nil),
-		createTestNodepool(t, client, cluster2.Uuid, uniqueName("np-3"), nil),
-	}
-	return client, cluster1, cluster2, created
-}
-
 func TestNodepoolsMinimalAcrossClusters_ReturnsNothingForUnknownCluster(t *testing.T) {
 	t.Parallel()
 	client, _, _, _ := setupNodepoolsAcrossClusters(t)
@@ -252,40 +182,6 @@ type nodepoolGpuTypesFixture struct {
 	cluster      *openapi.DisplayedCluster
 	otherCluster *openapi.DisplayedCluster
 	ids          map[string]string
-}
-
-func setupNodepoolGpuTypes(t *testing.T) nodepoolGpuTypesFixture {
-	t.Helper()
-	client, _ := tenantClient(t)
-	cluster := createCluster(t, client, uniqueName("np-gpu"), "3.0.0")
-	otherCluster := createCluster(t, client, uniqueName("np-gpu-other"), "3.0.0")
-
-	ids := map[string]string{}
-	for _, name := range []string{gpuPoolHomogeneous, gpuPoolHeterogeneous, gpuPoolMixedMemory, gpuPoolUnknownMemory, gpuPoolNoMemory, gpuPoolCPUOnly, gpuPoolSharedName} {
-		ids[name] = createTestNodepool(t, client, cluster.Uuid, name, nil).Id
-	}
-	createTestNodepool(t, client, otherCluster.Uuid, gpuPoolSharedName, nil)
-
-	putTestNode(t, client, cluster.Uuid, "homogeneous-a", gpuPoolHomogeneous, nodeGpu(h100GPU, 8, h100Memory), nil)
-	putTestNode(t, client, cluster.Uuid, "homogeneous-b", gpuPoolHomogeneous, nodeGpu(h100GPU, 4, h100Memory), nil)
-	putTestNode(t, client, cluster.Uuid, "heterogeneous-a", gpuPoolHeterogeneous, nodeGpu(h100GPU, 8, h100Memory), nil)
-	putTestNode(t, client, cluster.Uuid, "heterogeneous-b", gpuPoolHeterogeneous, nodeGpu(v100GPU, 2, v100Memory), nil)
-	putTestNode(t, client, cluster.Uuid, "mixed-memory-a", gpuPoolMixedMemory, nodeGpu(h100GPU, 8, h100Memory), nil)
-	putTestNode(t, client, cluster.Uuid, "mixed-memory-b", gpuPoolMixedMemory, nodeGpu(h100GPU, 1, halfH100Memory), nil)
-	putTestNode(t, client, cluster.Uuid, "unknown-memory-a", gpuPoolUnknownMemory, nodeGpu(h100GPU, 8, h100Memory), nil)
-	putTestNode(t, client, cluster.Uuid, "unknown-memory-b", gpuPoolUnknownMemory, nodeGpu(h100GPU, 4, 0), nil)
-	putTestNode(t, client, cluster.Uuid, "no-memory-a", gpuPoolNoMemory, nodeGpu(v100GPU, 4, 0), nil)
-	putTestNode(t, client, cluster.Uuid, "no-memory-b", gpuPoolNoMemory, nodeGpu(v100GPU, 2, 0), nil)
-	putTestNode(t, client, cluster.Uuid, "cpu-only-a", gpuPoolCPUOnly, nil, nil)
-	putTestNode(t, client, otherCluster.Uuid, "other-cluster-a", gpuPoolSharedName, nodeGpu(v100GPU, 3, v100Memory), nil)
-
-	return nodepoolGpuTypesFixture{client: client, cluster: cluster, otherCluster: otherCluster, ids: ids}
-}
-
-func requireMinimalPoolGpuTypes(t *testing.T, nodepool string, want []openapi.NodepoolGpuTypeDetails) {
-	t.Helper()
-	f := setupNodepoolGpuTypes(t)
-	require.ElementsMatch(t, want, minimalPoolsByName(t, f.client, f.cluster.Uuid)[nodepool].GpuTypes)
 }
 
 func TestNodepoolGpuTypes_SumsDevicesKeepsLargestCountOnOneNode(t *testing.T) {
@@ -383,4 +279,108 @@ func TestInternalNodesSkipDeletingNodepools(t *testing.T) {
 	deleteTestNodepool(t, client, deleting.Id, http.StatusAccepted)
 
 	require.Equal(t, []openapi.NodeSummary{{Name: "worker-2", NodePoolId: kept.Id}}, list())
+}
+
+func minimalPoolsByName(t *testing.T, client *openapi.APIClient, clusterID string) map[string]openapi.NodepoolMinimal {
+	t.Helper()
+	list, resp, err := client.NodePoolsAPI.GetNodepoolsMinimal(context.Background()).FilterBy(clusterFilter(clusterID)).Execute()
+	require.NoError(t, err)
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+	byName := map[string]openapi.NodepoolMinimal{}
+	for _, nodepool := range list.Nodepools {
+		require.Equal(t, clusterID, nodepool.ClusterId)
+		byName[nodepool.Name] = nodepool
+	}
+	return byName
+}
+
+func poolNames(t *testing.T, client *openapi.APIClient, clusterID string) []string {
+	t.Helper()
+	list, resp, err := client.NodePoolsAPI.GetNodepools(context.Background()).FilterBy(clusterFilter(clusterID)).Execute()
+	require.NoError(t, err)
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+	names := []string{}
+	for _, nodepool := range list.Nodepools {
+		names = append(names, nodepool.Name)
+	}
+	return names
+}
+
+func requireNodepoolGone(t *testing.T, client *openapi.APIClient, nodepoolID string) {
+	t.Helper()
+	ctx := context.Background()
+	_, resp, err := client.NodePoolsAPI.GetNodepool(ctx, nodepoolID).Execute()
+	require.Equal(t, http.StatusNotFound, statusOf(t, resp, err))
+	_, resp, err = client.NodePoolsAPI.GetNodepoolMinimal(ctx, nodepoolID).Execute()
+	require.Equal(t, http.StatusNotFound, statusOf(t, resp, err))
+}
+
+func deleteTestNodepool(t *testing.T, client *openapi.APIClient, nodepoolID string, wantStatus int) {
+	t.Helper()
+	_, resp, err := client.NodePoolsAPI.DeleteNodepool(context.Background(), nodepoolID).Execute()
+	require.NoError(t, err)
+	require.Equal(t, wantStatus, resp.StatusCode)
+}
+
+func nodeGpu(model string, count int32, memory int64) *openapi.GpuInfo {
+	info := openapi.NewGpuInfo(model, count)
+	if memory != 0 {
+		info.SetGpuMemoryBytes(memory)
+	}
+	return info
+}
+
+func gpuTypeEntry(model string, memory int64, total int32, maxPerNode int64) openapi.NodepoolGpuTypeDetails {
+	details := openapi.NodepoolGpuTypeDetails{Type: model, TotalDevices: total, MaxDevicesPerNode: openapi.PtrInt64(maxPerNode)}
+	if memory != 0 {
+		details.GpuMemoryBytes = openapi.PtrInt64(memory)
+	}
+	return details
+}
+
+func setupNodepoolsAcrossClusters(t *testing.T) (*openapi.APIClient, *openapi.DisplayedCluster, *openapi.DisplayedCluster, []*openapi.Nodepool) {
+	t.Helper()
+	client, _ := tenantClient(t)
+	cluster1 := createCluster(t, client, uniqueName("np-minimal-1"), "3.0.0")
+	cluster2 := createCluster(t, client, uniqueName("np-minimal-2"), "3.0.0")
+	created := []*openapi.Nodepool{
+		createTestNodepool(t, client, cluster1.Uuid, uniqueName("np-1"), nil),
+		createTestNodepool(t, client, cluster1.Uuid, uniqueName("np-2"), nil),
+		createTestNodepool(t, client, cluster2.Uuid, uniqueName("np-3"), nil),
+	}
+	return client, cluster1, cluster2, created
+}
+
+func setupNodepoolGpuTypes(t *testing.T) nodepoolGpuTypesFixture {
+	t.Helper()
+	client, _ := tenantClient(t)
+	cluster := createCluster(t, client, uniqueName("np-gpu"), "3.0.0")
+	otherCluster := createCluster(t, client, uniqueName("np-gpu-other"), "3.0.0")
+
+	ids := map[string]string{}
+	for _, name := range []string{gpuPoolHomogeneous, gpuPoolHeterogeneous, gpuPoolMixedMemory, gpuPoolUnknownMemory, gpuPoolNoMemory, gpuPoolCPUOnly, gpuPoolSharedName} {
+		ids[name] = createTestNodepool(t, client, cluster.Uuid, name, nil).Id
+	}
+	createTestNodepool(t, client, otherCluster.Uuid, gpuPoolSharedName, nil)
+
+	putTestNode(t, client, cluster.Uuid, "homogeneous-a", gpuPoolHomogeneous, nodeGpu(h100GPU, 8, h100Memory), nil)
+	putTestNode(t, client, cluster.Uuid, "homogeneous-b", gpuPoolHomogeneous, nodeGpu(h100GPU, 4, h100Memory), nil)
+	putTestNode(t, client, cluster.Uuid, "heterogeneous-a", gpuPoolHeterogeneous, nodeGpu(h100GPU, 8, h100Memory), nil)
+	putTestNode(t, client, cluster.Uuid, "heterogeneous-b", gpuPoolHeterogeneous, nodeGpu(v100GPU, 2, v100Memory), nil)
+	putTestNode(t, client, cluster.Uuid, "mixed-memory-a", gpuPoolMixedMemory, nodeGpu(h100GPU, 8, h100Memory), nil)
+	putTestNode(t, client, cluster.Uuid, "mixed-memory-b", gpuPoolMixedMemory, nodeGpu(h100GPU, 1, halfH100Memory), nil)
+	putTestNode(t, client, cluster.Uuid, "unknown-memory-a", gpuPoolUnknownMemory, nodeGpu(h100GPU, 8, h100Memory), nil)
+	putTestNode(t, client, cluster.Uuid, "unknown-memory-b", gpuPoolUnknownMemory, nodeGpu(h100GPU, 4, 0), nil)
+	putTestNode(t, client, cluster.Uuid, "no-memory-a", gpuPoolNoMemory, nodeGpu(v100GPU, 4, 0), nil)
+	putTestNode(t, client, cluster.Uuid, "no-memory-b", gpuPoolNoMemory, nodeGpu(v100GPU, 2, 0), nil)
+	putTestNode(t, client, cluster.Uuid, "cpu-only-a", gpuPoolCPUOnly, nil, nil)
+	putTestNode(t, client, otherCluster.Uuid, "other-cluster-a", gpuPoolSharedName, nodeGpu(v100GPU, 3, v100Memory), nil)
+
+	return nodepoolGpuTypesFixture{client: client, cluster: cluster, otherCluster: otherCluster, ids: ids}
+}
+
+func requireMinimalPoolGpuTypes(t *testing.T, nodepool string, want []openapi.NodepoolGpuTypeDetails) {
+	t.Helper()
+	f := setupNodepoolGpuTypes(t)
+	require.ElementsMatch(t, want, minimalPoolsByName(t, f.client, f.cluster.Uuid)[nodepool].GpuTypes)
 }

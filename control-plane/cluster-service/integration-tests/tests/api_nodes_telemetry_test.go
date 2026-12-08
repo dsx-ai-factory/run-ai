@@ -21,38 +21,6 @@ type nodeTelemetryFixture struct {
 	cluster3 string
 }
 
-func nodeTelemetrySetup(t *testing.T) nodeTelemetryFixture {
-	t.Helper()
-	client, _ := tenantClient(t)
-	f := nodeTelemetryFixture{
-		client:   client,
-		cluster1: nodeClusterWithVersion(t, client, "2.16"),
-		cluster2: nodeClusterWithVersion(t, client, "0.0.0-1001030.master-982a2c2"),
-		cluster3: nodeClusterWithVersion(t, client, "2.15.1"),
-	}
-	nodeSync(t, client, f.cluster1,
-		nodeForSync("node1", nodeWithGpu(nodeInfo("default", "Ready", nil), "A100", 0)),
-		nodeForSync("node2", nodeWithGpu(nodeInfo("default", "Ready", nil), "A100", 1)),
-		nodeForSync("node3", nodeWithGpu(nodeInfo("default", "NotReady", nil), "A100", 1)),
-		nodeForSync("node4", nodeWithGpu(nodeInfo("pool2", "Ready", nil), "A100", 1)),
-	)
-	nodeSync(t, client, f.cluster2, nodeForSync("node5", nodeWithGpu(nodeInfo("pool3", "Ready", nil), "H100", 3)))
-	return f
-}
-
-func (f nodeTelemetryFixture) telemetry(telemetryType openapi.NodeTelemetryType) openapi.ApiGetNodeTelemetryRequest {
-	return f.client.NodesAPI.GetNodeTelemetry(context.Background()).TelemetryType(telemetryType)
-}
-
-func (f nodeTelemetryFixture) readyNodes() openapi.ApiGetNodeTelemetryRequest {
-	return f.telemetry(openapi.NODETELEMETRYTYPE_READY_GPU_NODES)
-}
-
-func assertNodeTelemetry(t *testing.T, req openapi.ApiGetNodeTelemetryRequest, want map[string]string) {
-	t.Helper()
-	require.Equal(t, want, nodeTelemetry(t, req))
-}
-
 func TestNodeTelemetryFromDatabase_ReadyGpuNodes(t *testing.T) {
 	t.Parallel()
 	f := nodeTelemetrySetup(t)
@@ -198,4 +166,36 @@ func TestNodeTelemetryRejectsDatabaseOnlyTypeForOldClusters(t *testing.T) {
 	_, resp, err := client.NodesAPI.GetNodeTelemetry(context.Background()).
 		TelemetryType(openapi.NODETELEMETRYTYPE_READY_GPU_NODES).ClusterId(clusterID).Execute()
 	require.Equal(t, http.StatusBadRequest, statusOf(t, resp, err))
+}
+
+func nodeTelemetrySetup(t *testing.T) nodeTelemetryFixture {
+	t.Helper()
+	client, _ := tenantClient(t)
+	f := nodeTelemetryFixture{
+		client:   client,
+		cluster1: nodeClusterWithVersion(t, client, "2.16"),
+		cluster2: nodeClusterWithVersion(t, client, "0.0.0-1001030.master-982a2c2"),
+		cluster3: nodeClusterWithVersion(t, client, "2.15.1"),
+	}
+	nodeSync(t, client, f.cluster1,
+		nodeForSync("node1", nodeWithGpu(nodeInfo("default", "Ready", nil), "A100", 0)),
+		nodeForSync("node2", nodeWithGpu(nodeInfo("default", "Ready", nil), "A100", 1)),
+		nodeForSync("node3", nodeWithGpu(nodeInfo("default", "NotReady", nil), "A100", 1)),
+		nodeForSync("node4", nodeWithGpu(nodeInfo("pool2", "Ready", nil), "A100", 1)),
+	)
+	nodeSync(t, client, f.cluster2, nodeForSync("node5", nodeWithGpu(nodeInfo("pool3", "Ready", nil), "H100", 3)))
+	return f
+}
+
+func (f nodeTelemetryFixture) telemetry(telemetryType openapi.NodeTelemetryType) openapi.ApiGetNodeTelemetryRequest {
+	return f.client.NodesAPI.GetNodeTelemetry(context.Background()).TelemetryType(telemetryType)
+}
+
+func (f nodeTelemetryFixture) readyNodes() openapi.ApiGetNodeTelemetryRequest {
+	return f.telemetry(openapi.NODETELEMETRYTYPE_READY_GPU_NODES)
+}
+
+func assertNodeTelemetry(t *testing.T, req openapi.ApiGetNodeTelemetryRequest, want map[string]string) {
+	t.Helper()
+	require.Equal(t, want, nodeTelemetry(t, req))
 }
