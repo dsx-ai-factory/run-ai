@@ -4515,363 +4515,43 @@ components:
       description: The saved configuration with the highest updateCount confirmed
         by a successful workload resource reconcile. Null until the first confirmation.
       example:
-        workloadManifest:
-          apiVersion: apps/v1
-          kind: Deployment
-          metadata:
-            name: my-app
-          spec:
-            replicas: 1
-            selector:
-              matchLabels:
-                app: my-app
-            template:
-              metadata:
-                labels:
-                  app: my-app
-              spec:
-                containers:
-                - name: app
-                  image: nginx:latest
-        updateCount: 12345
-        configuration:
-          mnnvl: mnnvl
-          inferenceRouting:
-            loadAwareRouting: false
-          pvcs:
-          - metadata:
-              name: my-pytorch-pvc
-              annotations:
-                key: annotations
-              labels:
-                team: research
-            spec:
-              storageClassName: standard
-              resources:
-                requests:
-                  storage: 1Gi
-              accessModes:
-              - ReadWriteOnce
-              volumeMode: volumeMode
-          - metadata:
-              name: my-pytorch-pvc
-              annotations:
-                key: annotations
-              labels:
-                team: research
-            spec:
-              storageClassName: standard
-              resources:
-                requests:
-                  storage: 1Gi
-              accessModes:
-              - ReadWriteOnce
-              volumeMode: volumeMode
-          - metadata:
-              name: my-pytorch-pvc
-              annotations:
-                key: annotations
-              labels:
-                team: research
-            spec:
-              storageClassName: standard
-              resources:
-                requests:
-                  storage: 1Gi
-              accessModes:
-              - ReadWriteOnce
-              volumeMode: volumeMode
-          - metadata:
-              name: my-pytorch-pvc
-              annotations:
-                key: annotations
-              labels:
-                team: research
-            spec:
-              storageClassName: standard
-              resources:
-                requests:
-                  storage: 1Gi
-              accessModes:
-              - ReadWriteOnce
-              volumeMode: volumeMode
-          - metadata:
-              name: my-pytorch-pvc
-              annotations:
-                key: annotations
-              labels:
-                team: research
-            spec:
-              storageClassName: standard
-              resources:
-                requests:
-                  storage: 1Gi
-              accessModes:
-              - ReadWriteOnce
-              volumeMode: volumeMode
-          userCredentials:
-            sources:
-            - ref: my-hf-token-abc1234567
-            - ref: my-hf-token-abc1234567
-            - ref: my-hf-token-abc1234567
-            - ref: my-hf-token-abc1234567
-            - ref: my-hf-token-abc1234567
-          networking:
-          - services:
-            - authorization:
-                forceJsonResponse: false
-                authorizationType: authenticatedUsers
-              ref:
-                port: 8000
-                name: existing-service
-              spec:
-                name: workload-service
-                selector:
-                  app: my-app
-                type: ClusterIP
-                ports:
-                - protocol: TCP
-                  port: 8000
-                  name: http
-                  targetPort: 8000
-                  nodePort: 30080
-                - protocol: TCP
-                  port: 8000
-                  name: http
-                  targetPort: 8000
-                  nodePort: 30080
-                - protocol: TCP
-                  port: 8000
-                  name: http
-                  targetPort: 8000
-                  nodePort: 30080
-                - protocol: TCP
-                  port: 8000
-                  name: http
-                  targetPort: 8000
-                  nodePort: 30080
-                - protocol: TCP
-                  port: 8000
-                  name: http
-                  targetPort: 8000
-                  nodePort: 30080
-                labels:
-                  app: my-app
-            externalAccess:
-              ingress: "{}"
-              route: "{}"
-              inference:
-                epp:
-                  key: ""
-              httpRoute: "{}"
-          - services:
-            - authorization:
-                forceJsonResponse: false
-                authorizationType: authenticatedUsers
-              ref:
-                port: 8000
-                name: existing-service
-              spec:
-                name: workload-service
-                selector:
-                  app: my-app
-                type: ClusterIP
-                ports:
-                - protocol: TCP
-                  port: 8000
-                  name: http
-                  targetPort: 8000
-                  nodePort: 30080
-                - protocol: TCP
-                  port: 8000
-                  name: http
-                  targetPort: 8000
-                  nodePort: 30080
-                - protocol: TCP
-                  port: 8000
-                  name: http
-                  targetPort: 8000
-                  nodePort: 30080
-                - protocol: TCP
-                  port: 8000
-                  name: http
-                  targetPort: 8000
-                  nodePort: 30080
-                - protocol: TCP
-                  port: 8000
-                  name: http
-                  targetPort: 8000
-                  nodePort: 30080
-                labels:
-                  app: my-app
-            externalAccess:
-              ingress: "{}"
-              route: "{}"
-              inference:
-                epp:
-                  key: ""
-              httpRoute: "{}"
-          - services:
-            - authorization:
-                forceJsonResponse: false
-                authorizationType: authenticatedUsers
-              ref:
-                port: 8000
-                name: existing-service
-              spec:
-                name: workload-service
-                selector:
-                  app: my-app
-                type: ClusterIP
-                ports:
-                - protocol: TCP
-                  port: 8000
-                  name: http
-                  targetPort: 8000
-                  nodePort: 30080
-                - protocol: TCP
-                  port: 8000
-                  name: http
-                  targetPort: 8000
-                  nodePort: 30080
-                - protocol: TCP
-                  port: 8000
-                  name: http
-                  targetPort: 8000
-                  nodePort: 30080
-                - protocol: TCP
-                  port: 8000
-                  name: http
-                  targetPort: 8000
-                  nodePort: 30080
-                - protocol: TCP
-                  port: 8000
-                  name: http
-                  targetPort: 8000
-                  nodePort: 30080
-                labels:
-                  app: my-app
-            externalAccess:
-              ingress: "{}"
-              route: "{}"
-              inference:
-                epp:
-                  key: ""
-              httpRoute: "{}"
-          - services:
-            - authorization:
-                forceJsonResponse: false
-                authorizationType: authenticatedUsers
-              ref:
-                port: 8000
-                name: existing-service
-              spec:
-                name: workload-service
-                selector:
-                  app: my-app
-                type: ClusterIP
-                ports:
-                - protocol: TCP
-                  port: 8000
-                  name: http
-                  targetPort: 8000
-                  nodePort: 30080
-                - protocol: TCP
-                  port: 8000
-                  name: http
-                  targetPort: 8000
-                  nodePort: 30080
-                - protocol: TCP
-                  port: 8000
-                  name: http
-                  targetPort: 8000
-                  nodePort: 30080
-                - protocol: TCP
-                  port: 8000
-                  name: http
-                  targetPort: 8000
-                  nodePort: 30080
-                - protocol: TCP
-                  port: 8000
-                  name: http
-                  targetPort: 8000
-                  nodePort: 30080
-                labels:
-                  app: my-app
-            externalAccess:
-              ingress: "{}"
-              route: "{}"
-              inference:
-                epp:
-                  key: ""
-              httpRoute: "{}"
-          - services:
-            - authorization:
-                forceJsonResponse: false
-                authorizationType: authenticatedUsers
-              ref:
-                port: 8000
-                name: existing-service
-              spec:
-                name: workload-service
-                selector:
-                  app: my-app
-                type: ClusterIP
-                ports:
-                - protocol: TCP
-                  port: 8000
-                  name: http
-                  targetPort: 8000
-                  nodePort: 30080
-                - protocol: TCP
-                  port: 8000
-                  name: http
-                  targetPort: 8000
-                  nodePort: 30080
-                - protocol: TCP
-                  port: 8000
-                  name: http
-                  targetPort: 8000
-                  nodePort: 30080
-                - protocol: TCP
-                  port: 8000
-                  name: http
-                  targetPort: 8000
-                  nodePort: 30080
-                - protocol: TCP
-                  port: 8000
-                  name: http
-                  targetPort: 8000
-                  nodePort: 30080
-                labels:
-                  app: my-app
-            externalAccess:
-              ingress: "{}"
-              route: "{}"
-              inference:
-                epp:
-                  key: ""
-              httpRoute: "{}"
-          pvcsConfig:
-            cleanupOnCompletion: true
+        updateCount: 120
         rawManifest:
           apiVersion: apps/v1
           kind: Deployment
           metadata:
-            name: my-app
+            name: demo
           spec:
             replicas: 1
             selector:
               matchLabels:
-                app: my-app
+                app: demo
             template:
               metadata:
                 labels:
-                  app: my-app
+                  app: demo
               spec:
                 containers:
-                - name: app
-                  image: nginx:latest
+                - name: web
+                  image: nginx:1.27
+        workloadManifest:
+          apiVersion: apps/v1
+          kind: Deployment
+          metadata:
+            name: demo
+          spec:
+            replicas: 1
+            selector:
+              matchLabels:
+                app: demo
+            template:
+              metadata:
+                labels:
+                  app: demo
+              spec:
+                containers:
+                - name: web
+                  image: nginx:1.27
       nullable: true
       properties:
         updateCount:
@@ -4941,363 +4621,43 @@ components:
           state: Pending
           message: message
         lastAccepted:
-          workloadManifest:
-            apiVersion: apps/v1
-            kind: Deployment
-            metadata:
-              name: my-app
-            spec:
-              replicas: 1
-              selector:
-                matchLabels:
-                  app: my-app
-              template:
-                metadata:
-                  labels:
-                    app: my-app
-                spec:
-                  containers:
-                  - name: app
-                    image: nginx:latest
-          updateCount: 12345
-          configuration:
-            mnnvl: mnnvl
-            inferenceRouting:
-              loadAwareRouting: false
-            pvcs:
-            - metadata:
-                name: my-pytorch-pvc
-                annotations:
-                  key: annotations
-                labels:
-                  team: research
-              spec:
-                storageClassName: standard
-                resources:
-                  requests:
-                    storage: 1Gi
-                accessModes:
-                - ReadWriteOnce
-                volumeMode: volumeMode
-            - metadata:
-                name: my-pytorch-pvc
-                annotations:
-                  key: annotations
-                labels:
-                  team: research
-              spec:
-                storageClassName: standard
-                resources:
-                  requests:
-                    storage: 1Gi
-                accessModes:
-                - ReadWriteOnce
-                volumeMode: volumeMode
-            - metadata:
-                name: my-pytorch-pvc
-                annotations:
-                  key: annotations
-                labels:
-                  team: research
-              spec:
-                storageClassName: standard
-                resources:
-                  requests:
-                    storage: 1Gi
-                accessModes:
-                - ReadWriteOnce
-                volumeMode: volumeMode
-            - metadata:
-                name: my-pytorch-pvc
-                annotations:
-                  key: annotations
-                labels:
-                  team: research
-              spec:
-                storageClassName: standard
-                resources:
-                  requests:
-                    storage: 1Gi
-                accessModes:
-                - ReadWriteOnce
-                volumeMode: volumeMode
-            - metadata:
-                name: my-pytorch-pvc
-                annotations:
-                  key: annotations
-                labels:
-                  team: research
-              spec:
-                storageClassName: standard
-                resources:
-                  requests:
-                    storage: 1Gi
-                accessModes:
-                - ReadWriteOnce
-                volumeMode: volumeMode
-            userCredentials:
-              sources:
-              - ref: my-hf-token-abc1234567
-              - ref: my-hf-token-abc1234567
-              - ref: my-hf-token-abc1234567
-              - ref: my-hf-token-abc1234567
-              - ref: my-hf-token-abc1234567
-            networking:
-            - services:
-              - authorization:
-                  forceJsonResponse: false
-                  authorizationType: authenticatedUsers
-                ref:
-                  port: 8000
-                  name: existing-service
-                spec:
-                  name: workload-service
-                  selector:
-                    app: my-app
-                  type: ClusterIP
-                  ports:
-                  - protocol: TCP
-                    port: 8000
-                    name: http
-                    targetPort: 8000
-                    nodePort: 30080
-                  - protocol: TCP
-                    port: 8000
-                    name: http
-                    targetPort: 8000
-                    nodePort: 30080
-                  - protocol: TCP
-                    port: 8000
-                    name: http
-                    targetPort: 8000
-                    nodePort: 30080
-                  - protocol: TCP
-                    port: 8000
-                    name: http
-                    targetPort: 8000
-                    nodePort: 30080
-                  - protocol: TCP
-                    port: 8000
-                    name: http
-                    targetPort: 8000
-                    nodePort: 30080
-                  labels:
-                    app: my-app
-              externalAccess:
-                ingress: "{}"
-                route: "{}"
-                inference:
-                  epp:
-                    key: ""
-                httpRoute: "{}"
-            - services:
-              - authorization:
-                  forceJsonResponse: false
-                  authorizationType: authenticatedUsers
-                ref:
-                  port: 8000
-                  name: existing-service
-                spec:
-                  name: workload-service
-                  selector:
-                    app: my-app
-                  type: ClusterIP
-                  ports:
-                  - protocol: TCP
-                    port: 8000
-                    name: http
-                    targetPort: 8000
-                    nodePort: 30080
-                  - protocol: TCP
-                    port: 8000
-                    name: http
-                    targetPort: 8000
-                    nodePort: 30080
-                  - protocol: TCP
-                    port: 8000
-                    name: http
-                    targetPort: 8000
-                    nodePort: 30080
-                  - protocol: TCP
-                    port: 8000
-                    name: http
-                    targetPort: 8000
-                    nodePort: 30080
-                  - protocol: TCP
-                    port: 8000
-                    name: http
-                    targetPort: 8000
-                    nodePort: 30080
-                  labels:
-                    app: my-app
-              externalAccess:
-                ingress: "{}"
-                route: "{}"
-                inference:
-                  epp:
-                    key: ""
-                httpRoute: "{}"
-            - services:
-              - authorization:
-                  forceJsonResponse: false
-                  authorizationType: authenticatedUsers
-                ref:
-                  port: 8000
-                  name: existing-service
-                spec:
-                  name: workload-service
-                  selector:
-                    app: my-app
-                  type: ClusterIP
-                  ports:
-                  - protocol: TCP
-                    port: 8000
-                    name: http
-                    targetPort: 8000
-                    nodePort: 30080
-                  - protocol: TCP
-                    port: 8000
-                    name: http
-                    targetPort: 8000
-                    nodePort: 30080
-                  - protocol: TCP
-                    port: 8000
-                    name: http
-                    targetPort: 8000
-                    nodePort: 30080
-                  - protocol: TCP
-                    port: 8000
-                    name: http
-                    targetPort: 8000
-                    nodePort: 30080
-                  - protocol: TCP
-                    port: 8000
-                    name: http
-                    targetPort: 8000
-                    nodePort: 30080
-                  labels:
-                    app: my-app
-              externalAccess:
-                ingress: "{}"
-                route: "{}"
-                inference:
-                  epp:
-                    key: ""
-                httpRoute: "{}"
-            - services:
-              - authorization:
-                  forceJsonResponse: false
-                  authorizationType: authenticatedUsers
-                ref:
-                  port: 8000
-                  name: existing-service
-                spec:
-                  name: workload-service
-                  selector:
-                    app: my-app
-                  type: ClusterIP
-                  ports:
-                  - protocol: TCP
-                    port: 8000
-                    name: http
-                    targetPort: 8000
-                    nodePort: 30080
-                  - protocol: TCP
-                    port: 8000
-                    name: http
-                    targetPort: 8000
-                    nodePort: 30080
-                  - protocol: TCP
-                    port: 8000
-                    name: http
-                    targetPort: 8000
-                    nodePort: 30080
-                  - protocol: TCP
-                    port: 8000
-                    name: http
-                    targetPort: 8000
-                    nodePort: 30080
-                  - protocol: TCP
-                    port: 8000
-                    name: http
-                    targetPort: 8000
-                    nodePort: 30080
-                  labels:
-                    app: my-app
-              externalAccess:
-                ingress: "{}"
-                route: "{}"
-                inference:
-                  epp:
-                    key: ""
-                httpRoute: "{}"
-            - services:
-              - authorization:
-                  forceJsonResponse: false
-                  authorizationType: authenticatedUsers
-                ref:
-                  port: 8000
-                  name: existing-service
-                spec:
-                  name: workload-service
-                  selector:
-                    app: my-app
-                  type: ClusterIP
-                  ports:
-                  - protocol: TCP
-                    port: 8000
-                    name: http
-                    targetPort: 8000
-                    nodePort: 30080
-                  - protocol: TCP
-                    port: 8000
-                    name: http
-                    targetPort: 8000
-                    nodePort: 30080
-                  - protocol: TCP
-                    port: 8000
-                    name: http
-                    targetPort: 8000
-                    nodePort: 30080
-                  - protocol: TCP
-                    port: 8000
-                    name: http
-                    targetPort: 8000
-                    nodePort: 30080
-                  - protocol: TCP
-                    port: 8000
-                    name: http
-                    targetPort: 8000
-                    nodePort: 30080
-                  labels:
-                    app: my-app
-              externalAccess:
-                ingress: "{}"
-                route: "{}"
-                inference:
-                  epp:
-                    key: ""
-                httpRoute: "{}"
-            pvcsConfig:
-              cleanupOnCompletion: true
+          updateCount: 120
           rawManifest:
             apiVersion: apps/v1
             kind: Deployment
             metadata:
-              name: my-app
+              name: demo
             spec:
               replicas: 1
               selector:
                 matchLabels:
-                  app: my-app
+                  app: demo
               template:
                 metadata:
                   labels:
-                    app: my-app
+                    app: demo
                 spec:
                   containers:
-                  - name: app
-                    image: nginx:latest
+                  - name: web
+                    image: nginx:1.27
+          workloadManifest:
+            apiVersion: apps/v1
+            kind: Deployment
+            metadata:
+              name: demo
+            spec:
+              replicas: 1
+              selector:
+                matchLabels:
+                  app: demo
+              template:
+                metadata:
+                  labels:
+                    app: demo
+                spec:
+                  containers:
+                  - name: web
+                    image: nginx:1.27
       nullable: true
       properties:
         updateStatus:
@@ -5317,363 +4677,43 @@ components:
             state: Pending
             message: message
           lastAccepted:
-            workloadManifest:
-              apiVersion: apps/v1
-              kind: Deployment
-              metadata:
-                name: my-app
-              spec:
-                replicas: 1
-                selector:
-                  matchLabels:
-                    app: my-app
-                template:
-                  metadata:
-                    labels:
-                      app: my-app
-                  spec:
-                    containers:
-                    - name: app
-                      image: nginx:latest
-            updateCount: 12345
-            configuration:
-              mnnvl: mnnvl
-              inferenceRouting:
-                loadAwareRouting: false
-              pvcs:
-              - metadata:
-                  name: my-pytorch-pvc
-                  annotations:
-                    key: annotations
-                  labels:
-                    team: research
-                spec:
-                  storageClassName: standard
-                  resources:
-                    requests:
-                      storage: 1Gi
-                  accessModes:
-                  - ReadWriteOnce
-                  volumeMode: volumeMode
-              - metadata:
-                  name: my-pytorch-pvc
-                  annotations:
-                    key: annotations
-                  labels:
-                    team: research
-                spec:
-                  storageClassName: standard
-                  resources:
-                    requests:
-                      storage: 1Gi
-                  accessModes:
-                  - ReadWriteOnce
-                  volumeMode: volumeMode
-              - metadata:
-                  name: my-pytorch-pvc
-                  annotations:
-                    key: annotations
-                  labels:
-                    team: research
-                spec:
-                  storageClassName: standard
-                  resources:
-                    requests:
-                      storage: 1Gi
-                  accessModes:
-                  - ReadWriteOnce
-                  volumeMode: volumeMode
-              - metadata:
-                  name: my-pytorch-pvc
-                  annotations:
-                    key: annotations
-                  labels:
-                    team: research
-                spec:
-                  storageClassName: standard
-                  resources:
-                    requests:
-                      storage: 1Gi
-                  accessModes:
-                  - ReadWriteOnce
-                  volumeMode: volumeMode
-              - metadata:
-                  name: my-pytorch-pvc
-                  annotations:
-                    key: annotations
-                  labels:
-                    team: research
-                spec:
-                  storageClassName: standard
-                  resources:
-                    requests:
-                      storage: 1Gi
-                  accessModes:
-                  - ReadWriteOnce
-                  volumeMode: volumeMode
-              userCredentials:
-                sources:
-                - ref: my-hf-token-abc1234567
-                - ref: my-hf-token-abc1234567
-                - ref: my-hf-token-abc1234567
-                - ref: my-hf-token-abc1234567
-                - ref: my-hf-token-abc1234567
-              networking:
-              - services:
-                - authorization:
-                    forceJsonResponse: false
-                    authorizationType: authenticatedUsers
-                  ref:
-                    port: 8000
-                    name: existing-service
-                  spec:
-                    name: workload-service
-                    selector:
-                      app: my-app
-                    type: ClusterIP
-                    ports:
-                    - protocol: TCP
-                      port: 8000
-                      name: http
-                      targetPort: 8000
-                      nodePort: 30080
-                    - protocol: TCP
-                      port: 8000
-                      name: http
-                      targetPort: 8000
-                      nodePort: 30080
-                    - protocol: TCP
-                      port: 8000
-                      name: http
-                      targetPort: 8000
-                      nodePort: 30080
-                    - protocol: TCP
-                      port: 8000
-                      name: http
-                      targetPort: 8000
-                      nodePort: 30080
-                    - protocol: TCP
-                      port: 8000
-                      name: http
-                      targetPort: 8000
-                      nodePort: 30080
-                    labels:
-                      app: my-app
-                externalAccess:
-                  ingress: "{}"
-                  route: "{}"
-                  inference:
-                    epp:
-                      key: ""
-                  httpRoute: "{}"
-              - services:
-                - authorization:
-                    forceJsonResponse: false
-                    authorizationType: authenticatedUsers
-                  ref:
-                    port: 8000
-                    name: existing-service
-                  spec:
-                    name: workload-service
-                    selector:
-                      app: my-app
-                    type: ClusterIP
-                    ports:
-                    - protocol: TCP
-                      port: 8000
-                      name: http
-                      targetPort: 8000
-                      nodePort: 30080
-                    - protocol: TCP
-                      port: 8000
-                      name: http
-                      targetPort: 8000
-                      nodePort: 30080
-                    - protocol: TCP
-                      port: 8000
-                      name: http
-                      targetPort: 8000
-                      nodePort: 30080
-                    - protocol: TCP
-                      port: 8000
-                      name: http
-                      targetPort: 8000
-                      nodePort: 30080
-                    - protocol: TCP
-                      port: 8000
-                      name: http
-                      targetPort: 8000
-                      nodePort: 30080
-                    labels:
-                      app: my-app
-                externalAccess:
-                  ingress: "{}"
-                  route: "{}"
-                  inference:
-                    epp:
-                      key: ""
-                  httpRoute: "{}"
-              - services:
-                - authorization:
-                    forceJsonResponse: false
-                    authorizationType: authenticatedUsers
-                  ref:
-                    port: 8000
-                    name: existing-service
-                  spec:
-                    name: workload-service
-                    selector:
-                      app: my-app
-                    type: ClusterIP
-                    ports:
-                    - protocol: TCP
-                      port: 8000
-                      name: http
-                      targetPort: 8000
-                      nodePort: 30080
-                    - protocol: TCP
-                      port: 8000
-                      name: http
-                      targetPort: 8000
-                      nodePort: 30080
-                    - protocol: TCP
-                      port: 8000
-                      name: http
-                      targetPort: 8000
-                      nodePort: 30080
-                    - protocol: TCP
-                      port: 8000
-                      name: http
-                      targetPort: 8000
-                      nodePort: 30080
-                    - protocol: TCP
-                      port: 8000
-                      name: http
-                      targetPort: 8000
-                      nodePort: 30080
-                    labels:
-                      app: my-app
-                externalAccess:
-                  ingress: "{}"
-                  route: "{}"
-                  inference:
-                    epp:
-                      key: ""
-                  httpRoute: "{}"
-              - services:
-                - authorization:
-                    forceJsonResponse: false
-                    authorizationType: authenticatedUsers
-                  ref:
-                    port: 8000
-                    name: existing-service
-                  spec:
-                    name: workload-service
-                    selector:
-                      app: my-app
-                    type: ClusterIP
-                    ports:
-                    - protocol: TCP
-                      port: 8000
-                      name: http
-                      targetPort: 8000
-                      nodePort: 30080
-                    - protocol: TCP
-                      port: 8000
-                      name: http
-                      targetPort: 8000
-                      nodePort: 30080
-                    - protocol: TCP
-                      port: 8000
-                      name: http
-                      targetPort: 8000
-                      nodePort: 30080
-                    - protocol: TCP
-                      port: 8000
-                      name: http
-                      targetPort: 8000
-                      nodePort: 30080
-                    - protocol: TCP
-                      port: 8000
-                      name: http
-                      targetPort: 8000
-                      nodePort: 30080
-                    labels:
-                      app: my-app
-                externalAccess:
-                  ingress: "{}"
-                  route: "{}"
-                  inference:
-                    epp:
-                      key: ""
-                  httpRoute: "{}"
-              - services:
-                - authorization:
-                    forceJsonResponse: false
-                    authorizationType: authenticatedUsers
-                  ref:
-                    port: 8000
-                    name: existing-service
-                  spec:
-                    name: workload-service
-                    selector:
-                      app: my-app
-                    type: ClusterIP
-                    ports:
-                    - protocol: TCP
-                      port: 8000
-                      name: http
-                      targetPort: 8000
-                      nodePort: 30080
-                    - protocol: TCP
-                      port: 8000
-                      name: http
-                      targetPort: 8000
-                      nodePort: 30080
-                    - protocol: TCP
-                      port: 8000
-                      name: http
-                      targetPort: 8000
-                      nodePort: 30080
-                    - protocol: TCP
-                      port: 8000
-                      name: http
-                      targetPort: 8000
-                      nodePort: 30080
-                    - protocol: TCP
-                      port: 8000
-                      name: http
-                      targetPort: 8000
-                      nodePort: 30080
-                    labels:
-                      app: my-app
-                externalAccess:
-                  ingress: "{}"
-                  route: "{}"
-                  inference:
-                    epp:
-                      key: ""
-                  httpRoute: "{}"
-              pvcsConfig:
-                cleanupOnCompletion: true
+            updateCount: 120
             rawManifest:
               apiVersion: apps/v1
               kind: Deployment
               metadata:
-                name: my-app
+                name: demo
               spec:
                 replicas: 1
                 selector:
                   matchLabels:
-                    app: my-app
+                    app: demo
                 template:
                   metadata:
                     labels:
-                      app: my-app
+                      app: demo
                   spec:
                     containers:
-                    - name: app
-                      image: nginx:latest
+                    - name: web
+                      image: nginx:1.27
+            workloadManifest:
+              apiVersion: apps/v1
+              kind: Deployment
+              metadata:
+                name: demo
+              spec:
+                replicas: 1
+                selector:
+                  matchLabels:
+                    app: demo
+                template:
+                  metadata:
+                    labels:
+                      app: demo
+                  spec:
+                    containers:
+                    - name: web
+                      image: nginx:1.27
         workload:
           workloadManifest:
             apiVersion: apps/v1

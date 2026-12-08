@@ -14,3 +14,27 @@ properties:
     $ref: "./Manifest.yaml"
   configuration:
     $ref: "./WorkloadV2Configuration.yaml"
+example:
+  updateCount: 120
+  rawManifest:
+    apiVersion: apps/v1
+    kind: Deployment
+    metadata: {name: demo}
+    spec:
+      replicas: 1
+      selector: {matchLabels: {app: demo}}
+      template:
+        metadata: {labels: {app: demo}}
+        spec:
+          containers: [{name: web, image: "nginx:1.27"}]
+  workloadManifest:
+    apiVersion: apps/v1
+    kind: Deployment
+    metadata: {name: demo}
+    spec:
+      replicas: 1
+      selector: {matchLabels: {app: demo}}
+      template:
+        metadata: {labels: {app: demo}}
+        spec:
+          containers: [{name: web, image: "nginx:1.27"}]
