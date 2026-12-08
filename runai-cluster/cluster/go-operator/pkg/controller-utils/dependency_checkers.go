@@ -138,16 +138,6 @@ func GetDCGMExporterService(ctx context.Context, k8sReader client.Reader) (*v1.S
 	return nil, fmt.Errorf("dcgm-exporter service not found in the cluster")
 }
 
-// IsGPUClusterDRAMode reports whether the GPU Operator runs in GPUCluster (DRA)
-// mode, identified by the "-dra" DCGM exporter Service it creates only in that mode.
-func IsGPUClusterDRAMode(ctx context.Context, k8sReader client.Reader) (bool, error) {
-	svcList := &v1.ServiceList{}
-	if err := k8sReader.List(ctx, svcList, client.MatchingLabels{consts.AppLabelKey: consts.NvidiaDCGMExporterDRALabelValue}); err != nil {
-		return false, fmt.Errorf("list dcgm-exporter services by label %s=%s: %w", consts.AppLabelKey, consts.NvidiaDCGMExporterDRALabelValue, err)
-	}
-	return len(svcList.Items) > 0, nil
-}
-
 func DCGMExporterPort(svc *v1.Service) (v1.ServicePort, error) {
 	if len(svc.Spec.Ports) == 0 {
 		return v1.ServicePort{}, fmt.Errorf("dcgm-exporter service %s/%s has no ports", svc.Namespace, svc.Name)

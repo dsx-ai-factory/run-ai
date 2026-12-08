@@ -53,6 +53,40 @@ var _ = Describe("CheckGpuFractioningReadiness", func() {
 		return fake.NewClientBuilder().WithScheme(gpuFractioningTestScheme()).WithObjects(objs...).Build()
 	}
 
+	It("reports unavailable when FractiondReady reports NoTargetNodes even though Ready is True", func() {
+		k8s = newClient(newGpuFractioningConfig(
+			map[string]interface{}{"type": "FractiondReady", "status": "True", "reason": "NoTargetNodes", "message": "no target nodes found"},
+			map[string]interface{}{"type": "MpsdReady", "status": "True", "reason": "NoTargetNodes", "message": "no target nodes found"},
+			readyCond("True", "all components are healthy"),
+		))
+
+		status := CheckGpuFractioningReadiness(apiAccessContext, k8s)
+		Expect(*status.Available).To(BeFalse())
+		Expect(status.Reason).To(Equal("no target nodes found"))
+	})
+
+	It("reports available when only MpsdReady reports NoTargetNodes", func() {
+		k8s = newClient(newGpuFractioningConfig(
+			map[string]interface{}{"type": "FractiondReady", "status": "True", "reason": "AllComponentsReady"},
+			map[string]interface{}{"type": "MpsdReady", "status": "True", "reason": "NoTargetNodes", "message": "no target nodes found"},
+			readyCond("True", "all components are healthy"),
+		))
+
+		status := CheckGpuFractioningReadiness(apiAccessContext, k8s)
+		Expect(*status.Available).To(BeTrue())
+	})
+
+	It("prefers the Ready=False message over NoTargetNodes", func() {
+		k8s = newClient(newGpuFractioningConfig(
+			map[string]interface{}{"type": "FractiondReady", "status": "True", "reason": "NoTargetNodes", "message": "no target nodes found"},
+			readyCond("False", "operator too old"),
+		))
+
+		status := CheckGpuFractioningReadiness(apiAccessContext, k8s)
+		Expect(*status.Available).To(BeFalse())
+		Expect(status.Reason).To(Equal("operator too old"))
+	})
+
 	It("reports available when the Ready condition is True", func() {
 		obj := newGpuFractioningConfig(
 			readyCond("True", "all components are healthy"),

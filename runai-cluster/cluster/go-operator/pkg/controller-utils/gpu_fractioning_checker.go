@@ -18,7 +18,12 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
-const gpuFractioningConfigName = "default"
+const (
+	gpuFractioningConfigName = "default"
+
+	fractiondReadyConditionType = "FractiondReady"
+	noTargetNodesReason         = "NoTargetNodes"
+)
 
 var gpuFractioningConfigGVK = schema.GroupVersionKind{
 	Group:   "gpu-fractioning.kai.scheduler",
@@ -41,14 +46,20 @@ func CheckGpuFractioningReadiness(ctx context.Context, reader client.Reader) run
 	}
 
 	status, reason, found := readyCondition(config)
-	if !found {
-		return runv1.PublicStatus{Available: runv1.AvailableStatus(true)}
+	if found && status == "False" {
+		return unavailableGpuFractioning(reason)
 	}
 
-	if status != "False" {
-		return runv1.PublicStatus{Available: runv1.AvailableStatus(true)}
+	// Ready stays True when no node is a fractioning target (e.g. GPUCluster/DRA mode), yet
+	// fractions cannot work: the fractiond daemonset runs nowhere.
+	if message, noTargets := noTargetNodesMessage(config); noTargets {
+		return unavailableGpuFractioning(message)
 	}
 
+	return runv1.PublicStatus{Available: runv1.AvailableStatus(true)}
+}
+
+func unavailableGpuFractioning(reason string) runv1.PublicStatus {
 	if reason == "" {
 		reason = "GPU fractions are not supported on this cluster: kai-gpu-fractioning reports Ready=False with no message"
 	}
@@ -85,4 +96,31 @@ func readyCondition(config *unstructured.Unstructured) (status, message string, 
 	}
 
 	return "", "", false
+}
+
+// noTargetNodesMessage reports whether FractiondReady says no node is a fractioning target.
+// MpsdReady is ignored: MPS may legitimately have no targets while fractions still work.
+func noTargetNodesMessage(config *unstructured.Unstructured) (string, bool) {
+	conditions, ok, err := unstructured.NestedSlice(config.Object, "status", "conditions")
+	if err != nil || !ok {
+		return "", false
+	}
+	for _, c := range conditions {
+		condMap, ok := c.(map[string]interface{})
+		if !ok {
+			continue
+		}
+		if condType, _, _ := unstructured.NestedString(condMap, "type"); condType != fractiondReadyConditionType {
+			continue
+		}
+		if reason, _, _ := unstructured.NestedString(condMap, "reason"); reason != noTargetNodesReason {
+			return "", false
+		}
+		message, _, _ := unstructured.NestedString(condMap, "message")
+		if message == "" {
+			message = "GPU fractions are not supported on this cluster: no target nodes found for fractioning"
+		}
+		return message, true
+	}
+	return "", false
 }
