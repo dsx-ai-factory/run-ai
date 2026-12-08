@@ -29,10 +29,9 @@ import (
 )
 
 const (
-	defaultServiceAccount        = "default"
-	controllerUsernameAnnotation = "run.ai/argo-setup-controller"
-	defaultControllerUsername    = "system:serviceaccount:kubeflow:argo"
-	legacyWorkflowGroupLabel     = "workflow-group"
+	defaultServiceAccount     = "default"
+	defaultControllerUsername = "system:serviceaccount:argo:argo"
+	legacyWorkflowGroupLabel  = "workflow-group"
 )
 
 var (

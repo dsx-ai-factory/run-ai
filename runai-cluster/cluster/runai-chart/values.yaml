@@ -32,6 +32,11 @@ global:
 # global:
 #   runtime: containerd
 clusterConfig: {}
+argoWorkflow:
+  # Kubernetes username of the external Argo workflow controller.
+  # Format: system:serviceaccount:<namespace>:<service-account>.
+  # Empty preserves any existing override. Without an override, the webhook trusts system:serviceaccount:argo:argo.
+  trustedController: ""
 thirdPartyImages:
   git-sync:
     registry: registry.k8s.io

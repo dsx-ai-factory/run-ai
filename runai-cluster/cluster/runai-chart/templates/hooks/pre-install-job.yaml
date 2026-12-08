@@ -30,6 +30,9 @@ spec:
           imagePullPolicy: {{ .Values.helmHooksHandler.image.pullPolicy }}
           args:
             - --pre-install
+            {{- with .Values.argoWorkflow.trustedController }}
+            - {{ printf "--argo-trusted-controller=%s" . | quote }}
+            {{- end }}
             - --control-plane-url={{ include "controlPlane.url" . }}
             - --cluster-version={{ .Chart.AppVersion }}
             - --control-plane-client-id={{ include "controlPlane.clientID" . }}

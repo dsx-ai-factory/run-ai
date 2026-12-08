@@ -103,10 +103,11 @@ var _ = Describe("Argo Workflow admission", func() {
 
 	It("only attests Pods created by the trusted controller", func(ctx SpecContext) {
 		req.Object.Raw = encode(pod)
+		req.UserInfo.Username = "system:serviceaccount:kubeflow:argo"
 		response := v.attestPod(ctx, req)
 		Expect(response.Allowed).To(BeTrue())
 		Expect(response.Patches).To(BeEmpty())
-		req.UserInfo.Username = defaultControllerUsername
+		req.UserInfo.Username = "system:serviceaccount:argo:argo"
 		response = v.attestPod(ctx, req)
 		Expect(response.Allowed).To(BeTrue())
 		Expect(response.Patches).To(HaveLen(2))
@@ -114,11 +115,26 @@ var _ = Describe("Argo Workflow admission", func() {
 		Expect(response.Patches[1].Value).To(Equal(pod.Annotations[constants.ArgoSetupProofAnnotation]))
 	})
 
+	It("uses the installer override in place of the default Argo controller", func(ctx SpecContext) {
+		var installation corev1.Namespace
+		Expect(kube.Get(ctx, client.ObjectKey{Name: constants.NamespaceRunAi}, &installation)).To(Succeed())
+		installation.Annotations = map[string]string{
+			constants.ArgoSetupControllerAnnotation: "system:serviceaccount:kubeflow:argo",
+		}
+		Expect(kube.Update(ctx, &installation)).To(Succeed())
+
+		req.Object.Raw = encode(pod)
+		req.UserInfo.Username = "system:serviceaccount:argo:argo"
+		Expect(v.attestPod(ctx, req).Patches).To(BeEmpty())
+		req.UserInfo.Username = "system:serviceaccount:kubeflow:argo"
+		Expect(v.attestPod(ctx, req).Patches).To(HaveLen(2))
+	})
+
 	It("allows independently managed Argo Pods without granting the protected selector", func(ctx SpecContext) {
 		delete(pod.Labels, constants.ArgoSetupWorkflowUIDLabel)
 		delete(pod.Annotations, constants.ArgoSetupProofAnnotation)
 		pod.Spec.ServiceAccountName = "dedicated"
-		req.UserInfo.Username = "system:serviceaccount:argo:argo"
+		req.UserInfo.Username = "system:serviceaccount:kubeflow:argo"
 		req.Object.Raw = encode(pod)
 		Expect(v.attestPod(ctx, req).Patches).To(BeEmpty())
 		Expect(v.validatePod(ctx, req).Allowed).To(BeTrue())

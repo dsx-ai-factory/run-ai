@@ -63,7 +63,7 @@ func (v *validator) isTrustedController(ctx context.Context, username string) (b
 	if err := v.reader.Get(ctx, client.ObjectKey{Name: constants.NamespaceRunAi}, installation); err != nil {
 		return false, fmt.Errorf("cannot read the trusted Argo controller configuration: %w", err)
 	}
-	controller := installation.Annotations[controllerUsernameAnnotation]
+	controller := installation.Annotations[constants.ArgoSetupControllerAnnotation]
 	if controller == "" {
 		controller = defaultControllerUsername
 	}

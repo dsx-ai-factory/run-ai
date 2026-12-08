@@ -137,5 +137,5 @@ func (p *PreUpgradeHook) Call(ctx context.Context, resources *clients.Clients) e
 		logger.Info("control-plane details successfully downloaded to secret")
 	}
 
-	return nil
+	return configureArgoTrustedController(ctx, resources.RemoteClusterClient, p.params.ArgoTrustedController)
 }

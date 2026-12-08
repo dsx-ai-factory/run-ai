@@ -18,6 +18,7 @@ const (
 	ArgoWorkflowGroupLabel          = "run.ai/workflow-group"
 	ArgoSetupWorkflowUIDLabel       = "run.ai/argo-setup-workflow-uid"
 	ArgoSetupProofAnnotation        = "run.ai/argo-pod-admission-proof"
+	ArgoSetupControllerAnnotation   = "run.ai/argo-setup-controller"
 	ArgoSetupPermissionResource     = "argoworkflowsetups"
 	ArgoSetupSigningKeyEnv          = "ARGO_SETUP_SIGNING_KEY"
 )
