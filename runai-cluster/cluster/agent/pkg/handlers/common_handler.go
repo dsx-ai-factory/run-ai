@@ -168,21 +168,14 @@ func (h *CommonHandler) CreateOrUpdateObjects(objects []client.Object) (map[stri
 // this function update existing only if its annotation "annotationName" has the value "annotationValue"
 // (see isAnnotationMatching), else, existing is not changed and an error is returned
 func (h *CommonHandler) CreateOrUpdateObjectIfAnnotationMatches(objectToReconcile client.Object, annotationName, annotationValue string) error {
-	existingObject, err := h.getObjectByGVK(objectToReconcile.GetName(), objectToReconcile.GetNamespace(),
-		objectToReconcile.GetObjectKind().GroupVersionKind())
-	if err != nil && !errors.IsNotFound(err) {
-		log.Error().Msgf("Failed getting %s <%s>, error: %s",
-			h.objectTypeStr(), objectToReconcile.GetName(), err.Error())
-		return err
-	}
-
-	if err == nil && !isAnnotationMatching(existingObject, annotationName, annotationValue) {
+	return h.createOrUpdateObject(objectToReconcile, "", func(existingObject client.Object) error {
+		if isAnnotationMatching(existingObject, annotationName, annotationValue) {
+			return nil
+		}
 		return fmt.Errorf("%s <%s/%s> already exists in the cluster with a different %s (%s)",
 			objectToReconcile.GetObjectKind().GroupVersionKind().Kind, existingObject.GetNamespace(), existingObject.GetName(),
 			annotationName, existingObject.GetAnnotations()[annotationName])
-	}
-
-	return h.CreateOrUpdateObject(objectToReconcile, "")
+	})
 }
 
 // isAnnotationMatching returns whether the annotation "annotationName" of the object has the value "annotationValue".
@@ -403,25 +396,22 @@ func (h *CommonHandler) createDeletionEvent(object client.Object, objectErr erro
 }
 
 func (h *CommonHandler) CreateOrUpdateObject(objectToReconcile client.Object, conflictLabel string) error {
+	return h.createOrUpdateObject(objectToReconcile, conflictLabel, nil)
+}
+
+func (h *CommonHandler) createOrUpdateObject(objectToReconcile client.Object, conflictLabel string, checkExisting func(client.Object) error) error {
 	log.Debug().Msgf("Reconciling %s %s", h.objectTypeStr(), objectToReconcile.GetName())
 
-	var existingObject client.Object
-	var err error
-
-	if h.isUnstructured {
-		clientObjectKey := client.ObjectKey{Name: objectToReconcile.GetName(), Namespace: objectToReconcile.GetNamespace()}
-
-		u := unstructured.Unstructured{}
-
-		u.SetGroupVersionKind(objectToReconcile.GetObjectKind().GroupVersionKind())
-		err = h.cachedClient.Get(context.Background(), clientObjectKey, &u)
-		if err == nil {
-			existingObject = &u
+	getExisting := func() (client.Object, error) {
+		existing, err := h.getObjectByGVK(objectToReconcile.GetName(), objectToReconcile.GetNamespace(),
+			objectToReconcile.GetObjectKind().GroupVersionKind())
+		if err == nil && checkExisting != nil {
+			err = checkExisting(existing)
 		}
-	} else {
-		existingObject, err = h.getObject(objectToReconcile.GetName(), objectToReconcile.GetNamespace())
+		return existing, err
 	}
 
+	existingObject, err := getExisting()
 	if err != nil {
 		if errors.IsNotFound(err) {
 			return h.handleNonExisting(objectToReconcile)
@@ -431,7 +421,7 @@ func (h *CommonHandler) CreateOrUpdateObject(objectToReconcile client.Object, co
 		return err
 	}
 
-	return h.handleExisting(objectToReconcile, existingObject, conflictLabel)
+	return h.handleExisting(objectToReconcile, existingObject, conflictLabel, getExisting)
 }
 
 // SetExpectedObjectGetter sets the getter for expected object before creation.
@@ -489,7 +479,7 @@ func (h *CommonHandler) handleNonExisting(objectToReconcile client.Object) error
 	return nil
 }
 
-func (h *CommonHandler) handleExisting(objectToReconcile, existingObject client.Object, conflictLabel string) error {
+func (h *CommonHandler) handleExisting(objectToReconcile, existingObject client.Object, conflictLabel string, getExisting func() (client.Object, error)) error {
 	if h.objectInspector.IsUpToDate(objectToReconcile, existingObject) {
 		log.Debug().Msgf("%s <%s> in cluster is up to date", h.objectTypeStr(), existingObject.GetName())
 		return nil
@@ -507,11 +497,7 @@ func (h *CommonHandler) handleExisting(objectToReconcile, existingObject client.
 	log.Info().Msgf("Updating %s <%s/%s/>", h.objectTypeStr(), objectToReconcile.GetNamespace(), objectToReconcile.GetName())
 	err := retry.RetryOnConflict(retry.DefaultRetry, func() error {
 		// Refetch the latest version of the object to ensure we have the most recent resourceVersion
-		latestObject, getErr := h.getObjectByGVK(
-			objectToReconcile.GetName(),
-			objectToReconcile.GetNamespace(),
-			objectToReconcile.GetObjectKind().GroupVersionKind(),
-		)
+		latestObject, getErr := getExisting()
 		if getErr != nil {
 			return getErr
 		}
