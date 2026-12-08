@@ -127,7 +127,7 @@ If your internal registry requires authentication, you must create the `runai-re
 
 Use the Helm command for the release type you are installing and update the values as follows. The `control-plane-airgap-values.yaml` file is written by the `airgap load` step in [Preparations](preparations.md#software-artifacts).
 
-* Replace `<WORKING_DIR>` with the `workingDir` path you set in `airgap-load.yaml`. `airgap load` extracts the bundle into `<WORKING_DIR>/bundle`.
+* Replace `<WORKING_DIR>` with the `workingDir` path you set in `airgap-load.yaml`. `airgap load` extracts the bundle into `<WORKING_DIR>/bundle`. If `workingDir` is a relative path such as `./airgap-work`, it resolves from the directory where you ran `airgap load`: run Helm from that directory or use the equivalent absolute path.
 * Replace `control-plane-<VERSION>.tgz` with the full filename of the control plane Helm chart, located in the `<WORKING_DIR>/bundle/charts` folder.
 * Replace `<VALUES_DIR>` with the `valuesDir` path you set in `airgap-load.yaml` during [Preparations](preparations.md#software-artifacts) - this is where `control-plane-airgap-values.yaml` was written.
 * Replace `global.domain=<DOMAIN>` with the fully qualified domain name (FQDN) obtained in [FQDN and DNS](../../system-requirements/networking-setup.md#fqdn-and-dns).
@@ -147,7 +147,7 @@ Use the Helm command for the release type you are installing and update the valu
 **Open Source**
 
 ```bash
-helm upgrade -i runai-backend <WORKING_DIR>/bundle/charts/control-plane-<VERSION>.tgz \
+helm upgrade -i runai-backend "<WORKING_DIR>/bundle/charts/control-plane-<VERSION>.tgz" \
     --set global.domain=<DOMAIN> \
     --set global.ingress.ingressClass=haproxy \
     --set tenantsManager.config.adminUsername=<ADMIN_EMAIL> \
@@ -160,7 +160,7 @@ helm upgrade -i runai-backend <WORKING_DIR>/bundle/charts/control-plane-<VERSION
 In addition to the values above, add `--set supportEntitled=true` to the `helm upgrade` command:
 
 ```bash
-helm upgrade -i runai-backend <WORKING_DIR>/bundle/charts/control-plane-<VERSION>.tgz \
+helm upgrade -i runai-backend "<WORKING_DIR>/bundle/charts/control-plane-<VERSION>.tgz" \
     --set global.domain=<DOMAIN> \
     --set global.ingress.ingressClass=haproxy \
     --set tenantsManager.config.adminUsername=<ADMIN_EMAIL> \
@@ -172,7 +172,7 @@ helm upgrade -i runai-backend <WORKING_DIR>/bundle/charts/control-plane-<VERSION
 For example:
 
 ```bash
-helm upgrade -i runai-backend <WORKING_DIR>/bundle/charts/control-plane-<VERSION>.tgz \
+helm upgrade -i runai-backend "<WORKING_DIR>/bundle/charts/control-plane-<VERSION>.tgz" \
     --set global.domain=runai.mycorp.local \
     --set global.ingress.ingressClass=haproxy \
     --set tenantsManager.config.adminUsername=email@local.com \
@@ -288,7 +288,7 @@ If your internal registry requires authentication, you must create the `runai-re
 
 Use the Helm command for the release type you are installing and update the values as follows. The `control-plane-airgap-values.yaml` file is written by the `airgap load` step in [Preparations](preparations.md#software-artifacts).
 
-* Replace `<WORKING_DIR>` with the `workingDir` path you set in `airgap-load.yaml`. `airgap load` extracts the bundle into `<WORKING_DIR>/bundle`.
+* Replace `<WORKING_DIR>` with the `workingDir` path you set in `airgap-load.yaml`. `airgap load` extracts the bundle into `<WORKING_DIR>/bundle`. If `workingDir` is a relative path such as `./airgap-work`, it resolves from the directory where you ran `airgap load`: run Helm from that directory or use the equivalent absolute path.
 * Replace `control-plane-<VERSION>.tgz` with the full filename of the control plane Helm chart, located in the `<WORKING_DIR>/bundle/charts` folder.
 * Replace `<VALUES_DIR>` with the `valuesDir` path you set in `airgap-load.yaml` during [Preparations](preparations.md#software-artifacts) - this is where `control-plane-airgap-values.yaml` was written.
 * Replace `<OPENSHIFT-CLUSTER-DOMAIN>` with the domain configured for the OpenShift cluster. To determine the OpenShift cluster domain, run `oc get routes -A`.
@@ -307,7 +307,7 @@ Use the Helm command for the release type you are installing and update the valu
 **Open Source**
 
 ```bash
-helm upgrade -i runai-backend <WORKING_DIR>/bundle/charts/control-plane-<VERSION>.tgz -n runai-backend \
+helm upgrade -i runai-backend "<WORKING_DIR>/bundle/charts/control-plane-<VERSION>.tgz" -n runai-backend \
     --set global.domain=runai.apps.<OPENSHIFT-CLUSTER-DOMAIN> \
     --set global.config.kubernetesDistribution=openshift \
     --set tenantsManager.config.adminUsername=<ADMIN_EMAIL> \
@@ -320,7 +320,7 @@ helm upgrade -i runai-backend <WORKING_DIR>/bundle/charts/control-plane-<VERSION
 In addition to the values above, add `--set supportEntitled=true` to the `helm upgrade` command:
 
 ```bash
-helm upgrade -i runai-backend <WORKING_DIR>/bundle/charts/control-plane-<VERSION>.tgz -n runai-backend \
+helm upgrade -i runai-backend "<WORKING_DIR>/bundle/charts/control-plane-<VERSION>.tgz" -n runai-backend \
     --set global.domain=runai.apps.<OPENSHIFT-CLUSTER-DOMAIN> \
     --set global.config.kubernetesDistribution=openshift \
     --set tenantsManager.config.adminUsername=<ADMIN_EMAIL> \
@@ -332,7 +332,7 @@ helm upgrade -i runai-backend <WORKING_DIR>/bundle/charts/control-plane-<VERSION
 For example:
 
 ```bash
-helm upgrade -i runai-backend <WORKING_DIR>/bundle/charts/control-plane-<VERSION>.tgz -n runai-backend \
+helm upgrade -i runai-backend "<WORKING_DIR>/bundle/charts/control-plane-<VERSION>.tgz" -n runai-backend \
     --set global.domain=runai.apps.mycorp.local \
     --set global.config.kubernetesDistribution=openshift \
     --set tenantsManager.config.adminUsername=email@local.com \
