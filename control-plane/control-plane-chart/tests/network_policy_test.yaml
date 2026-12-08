@@ -1,0 +1,67 @@
+suite: Test default-deny NetworkPolicy and Traefik's allow rule
+
+templates:
+  - templates/network-policy/default-deny.yaml
+  - templates/traefik/networkpolicy.yaml
+
+tests:
+  - it: should render default-deny and traefik allow policies when enabled (the default)
+    template: templates/network-policy/default-deny.yaml
+    asserts:
+      - hasDocuments:
+          count: 1
+      - equal:
+          path: spec.podSelector
+          value: {}
+      - equal:
+          path: spec.policyTypes
+          value:
+            - Ingress
+      - equal:
+          path: spec.ingress[0].from[0].podSelector
+          value: {}
+
+  - it: should scope Traefik's allow rule to the traefik pods and its HTTP port only
+    template: templates/traefik/networkpolicy.yaml
+    asserts:
+      - hasDocuments:
+          count: 1
+      - equal:
+          path: spec.podSelector.matchLabels
+          value:
+            app.kubernetes.io/name: traefik
+      - equal:
+          path: spec.ingress[0].ports[0].port
+          value: 8080
+
+  - it: should not render either policy when global.networkPolicy.enabled is false
+    set:
+      global.networkPolicy.enabled: false
+    template: templates/network-policy/default-deny.yaml
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: should not render Traefik's allow rule when global.networkPolicy.enabled is false
+    set:
+      global.networkPolicy.enabled: false
+    template: templates/traefik/networkpolicy.yaml
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: should not render Traefik's allow rule when traefik is disabled, even if networkPolicy stays enabled
+    set:
+      traefik.enabled: false
+    template: templates/traefik/networkpolicy.yaml
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: should still render the namespace-wide default-deny when traefik is disabled
+    set:
+      traefik.enabled: false
+    template: templates/network-policy/default-deny.yaml
+    asserts:
+      - hasDocuments:
+          count: 1

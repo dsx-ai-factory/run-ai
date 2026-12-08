@@ -43,6 +43,15 @@ global:
     serviceMonitorEnabled: false
   multiTenancy:
     enabled: false
+  networkPolicy:
+    ## @param global.networkPolicy.enabled Specifies whether NetworkPolicies should be created
+    ## to default-deny ingress to every pod in the control plane's namespace from outside that
+    ## namespace, with an explicit allow for same-namespace traffic. Traefik gets an additional,
+    ## narrower allow rule (see templates/traefik/networkpolicy.yaml) so it stays reachable from
+    ## the ingress controller/Route/Gateway on its HTTP port. Requires a CNI that enforces
+    ## NetworkPolicy (e.g. Calico, Cilium); on a non-enforcing CNI (e.g. Flannel) this is a no-op.
+    ##
+    enabled: true
   ingress:
     enabled: true
     # Ingress controller class. Supported: nginx (default), haproxy
@@ -2217,11 +2226,6 @@ clusterService:
     # external registry is involved.
     imagePullSecret:
       enabled: true
-
-  networkPolicy:
-    ## @param clusterService.networkPolicy.enabled Specifies whether a NetworkPolicy should be created
-    ##
-    enabled: true
 
 k8sObjectsTracker:
   enabled: true
