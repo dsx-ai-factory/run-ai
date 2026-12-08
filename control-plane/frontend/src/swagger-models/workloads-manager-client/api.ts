@@ -4293,7 +4293,7 @@ export const WorkloadsV2ApiAxiosParamCreator = function (configuration?: Configu
             };
         },
         /**
-         * Update the specification of an existing workload. For workloads submitted through the public YAML API, omit the manifest\'s metadata.name and metadata.namespace or keep their existing values. Changing either field returns HTTP 400.
+         * Update the specification of an existing workload. For workloads submitted through the public YAML API, omit the manifest\'s metadata.name and metadata.namespace or keep their existing values. Changing either field returns HTTP 400. On clusters that support update-result reporting, another YAML update returns HTTP 409 while the current request is Pending.
          * @summary Update workload spec.
          * @param {string} workloadV2Id 
          * @param {WorkloadV2UpdateRequest} workloadV2UpdateRequest 
@@ -4455,7 +4455,7 @@ export const WorkloadsV2ApiFp = function(configuration?: Configuration) {
             return createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration);
         },
         /**
-         * Update the specification of an existing workload. For workloads submitted through the public YAML API, omit the manifest\'s metadata.name and metadata.namespace or keep their existing values. Changing either field returns HTTP 400.
+         * Update the specification of an existing workload. For workloads submitted through the public YAML API, omit the manifest\'s metadata.name and metadata.namespace or keep their existing values. Changing either field returns HTTP 400. On clusters that support update-result reporting, another YAML update returns HTTP 409 while the current request is Pending.
          * @summary Update workload spec.
          * @param {string} workloadV2Id 
          * @param {WorkloadV2UpdateRequest} workloadV2UpdateRequest 
@@ -4576,7 +4576,7 @@ export const WorkloadsV2ApiFactory = function (configuration?: Configuration, ba
             return localVarFp.updateWorkloadInternal(workloadV2Id, workloadV2UpdateRequest, options).then((request) => request(axios, basePath));
         },
         /**
-         * Update the specification of an existing workload. For workloads submitted through the public YAML API, omit the manifest\'s metadata.name and metadata.namespace or keep their existing values. Changing either field returns HTTP 400.
+         * Update the specification of an existing workload. For workloads submitted through the public YAML API, omit the manifest\'s metadata.name and metadata.namespace or keep their existing values. Changing either field returns HTTP 400. On clusters that support update-result reporting, another YAML update returns HTTP 409 while the current request is Pending.
          * @summary Update workload spec.
          * @param {string} workloadV2Id 
          * @param {WorkloadV2UpdateRequest} workloadV2UpdateRequest 
@@ -4714,7 +4714,7 @@ export class WorkloadsV2Api extends BaseAPI {
     }
 
     /**
-     * Update the specification of an existing workload. For workloads submitted through the public YAML API, omit the manifest\'s metadata.name and metadata.namespace or keep their existing values. Changing either field returns HTTP 400.
+     * Update the specification of an existing workload. For workloads submitted through the public YAML API, omit the manifest\'s metadata.name and metadata.namespace or keep their existing values. Changing either field returns HTTP 400. On clusters that support update-result reporting, another YAML update returns HTTP 409 while the current request is Pending.
      * @summary Update workload spec.
      * @param {string} workloadV2Id 
      * @param {WorkloadV2UpdateRequest} workloadV2UpdateRequest 

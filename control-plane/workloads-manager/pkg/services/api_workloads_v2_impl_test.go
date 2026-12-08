@@ -203,7 +203,7 @@ var _ = Describe("WorkloadsV2Impl", func() {
 			WithRandoms(oldCluster))
 
 		checkerClusterClient.SetMock(checkerClusterClient.NewSimpleMockClient().
-			WithCluster(randoms.ClusterId, clusterInfoOf(randoms, testutils.DefaultClusterVersionForTesting)).
+			WithCluster(randoms.ClusterId, clusterInfoOf(randoms, "3.0.0")).
 			WithCluster(oldCluster.ClusterId, clusterInfoOf(oldCluster, "2.22.0")))
 
 		checker.InitClusterCapabilitiesChecker("", defaultClusterCacheConfig(), "")
@@ -327,6 +327,9 @@ var _ = Describe("WorkloadsV2Impl", func() {
 	})
 
 	It("returns requested 130, its rejection and the accepted snapshot of 120 on public GET", func() {
+		checkerClusterClient.SetMock(checkerClusterClient.NewSimpleMockClient().
+			WithCluster(randoms.ClusterId, clusterInfoOf(randoms, "3.1.0")))
+		checker.InitClustersCache(defaultClusterCacheConfig())
 		archive := &manifestSnapshotTestClient{SimpleMock: defaultWorkloadsMock}
 		workloads.SetMock(archive)
 		_, err := runaidb.DB().Exec("ALTER SEQUENCE workloads_queue_sequence RESTART WITH 120")
@@ -417,6 +420,149 @@ var _ = Describe("WorkloadsV2Impl", func() {
 		Expect(retried.UpdateInfo.UpdateStatus).To(Equal(api.WorkloadUpdateStatus{UpdateCount: 130, State: api.WORKLOADUPDATESTATE_ACCEPTED}))
 		Expect(retried.UpdateInfo.LastAccepted.UpdateCount).To(Equal(int64(130)))
 		Expect(retried.UpdateInfo.LastAccepted.RawManifest).To(Equal(requested.RawManifest))
+	})
+
+	Context("admitting public YAML updates while a configuration is Pending", func() {
+		var (
+			ctx       context.Context
+			id        string
+			runnerUID string
+			archived  []int64
+			archive   *manifestSnapshotTestClient
+			update    api.WorkloadV2UpdateRequest
+		)
+
+		status := func() *models.SyncStatusRecord {
+			record, err := dao.DbGetSyncStatus(ctx, id)
+			Expect(err).To(BeNil())
+			return record
+		}
+		report := func(count int64, state api.WorkloadUpdateReportState) {
+			result := api.WorkloadUpdateReport{UpdateCount: count, State: state, RunnerUid: runnerUID}
+			if state == api.WORKLOADUPDATEREPORTSTATE_ACCEPTED || state == api.WORKLOADUPDATEREPORTSTATE_ATTEMPT_FAILED {
+				result.ObservedGeneration = convutils.Ref(count)
+			}
+			Expect(dao.DbApplyWorkloadUpdateReport(ctx, randoms.ClusterId, id, &result)).To(BeNil())
+		}
+		expectBlocked := func() {
+			resp := tryToUpdateWorkloadForTest(router, randoms, id, &update)
+			Expect(resp.Code).To(Equal(http.StatusConflict), resp.Body.String())
+			Expect(resp.Body.String()).To(ContainSubstring("130"))
+		}
+
+		BeforeEach(func() {
+			checkerClusterClient.SetMock(checkerClusterClient.NewSimpleMockClient().
+				WithCluster(randoms.ClusterId, clusterInfoOf(randoms, "3.1.0")))
+			checker.InitClustersCache(defaultClusterCacheConfig())
+			ctx = setContext(randoms.TenantIdStr, adminUser, nil)
+			runnerUID = uuid.NewString()
+			_, err := runaidb.DB().Exec("ALTER SEQUENCE workloads_queue_sequence RESTART WITH 120")
+			Expect(err).NotTo(HaveOccurred())
+			id, _ = createWorkloadForTest(router, randoms, &api.WorkloadV2CreateRequest{
+				Metadata: api.WorkloadV2MetadataCreateParams{Name: "pending-update", ProjectId: randoms.ProjectIdStr,
+					Priority: convutils.Ref("high"), Category: convutils.Ref("train")},
+				Manifest: sampleManifest,
+			})
+			archived = nil
+			archive = &manifestSnapshotTestClient{SimpleMock: defaultWorkloadsMock}
+			archive.save = func(_ context.Context, _ string, count int64, _ workloadsApi.ManifestSnapshotRequest) *workloadsApi.Error {
+				archived = append(archived, count)
+				return nil
+			}
+			workloads.SetMock(archive)
+			sampleManifest["spec"].(map[string]interface{})["replicas"] = 2
+			update = api.WorkloadV2UpdateRequest{Manifest: sampleManifest}
+			_, err = runaidb.DB().Exec("ALTER SEQUENCE workloads_queue_sequence RESTART WITH 130")
+			Expect(err).NotTo(HaveOccurred())
+		})
+
+		DescribeTable("blocks before and after agent delivery, then admits a new update on a result",
+			func(state api.WorkloadUpdateReportState, lastAccepted int64) {
+				getUpdatesForTest(router, randoms, 0, 50, emptyClusterReports)
+				report(120, api.WORKLOADUPDATEREPORTSTATE_ACCEPTED)
+				updateWorkloadForTest(router, randoms, id, &update)
+				Expect(archived).To(Equal([]int64{120}))
+				_, err := runaidb.DB().Exec("ALTER SEQUENCE workloads_queue_sequence RESTART WITH 140")
+				Expect(err).NotTo(HaveOccurred())
+				update.Manifest["spec"].(map[string]interface{})["replicas"] = 3
+				expectBlocked()
+
+				updates := getUpdatesForTest(router, randoms, 120, 50, emptyClusterReports)
+				Expect(findWorkloadUpdate(updates, id).UpdateCount).To(Equal(int64(130)))
+				getUpdatesForTest(router, randoms, 130, 50, api.ClusterSyncReport{Updates: []api.ClusterSyncReportUpdate{
+					{Id: id, UpdateCount: 130, UpdateAttemptTime: time.Now()},
+				}})
+				expectBlocked()
+				Expect(archived).To(Equal([]int64{120}))
+				Expect(status().DesiredUpdateCount).To(Equal(int64(130)))
+				row, dbErr := dao.DbGetWorkload(ctx, id, nil)
+				Expect(dbErr).To(BeNil())
+				Expect(row.RawManifest["spec"]).To(HaveKeyWithValue("replicas", json.Number("2")))
+
+				report(130, state)
+				updateWorkloadForTest(router, randoms, id, &update)
+				Expect(archived).To(Equal([]int64{120, 130}))
+				latest := status()
+				Expect(latest.DesiredUpdateCount).To(Equal(int64(140)))
+				Expect(latest.LastAcceptedUpdateCount).To(Equal(lastAccepted))
+			},
+			Entry("Failed", api.WORKLOADUPDATEREPORTSTATE_ATTEMPT_FAILED, int64(120)),
+			Entry("Delivered", api.WORKLOADUPDATEREPORTSTATE_DELIVERED, int64(120)),
+			Entry("Accepted", api.WORKLOADUPDATEREPORTSTATE_ACCEPTED, int64(130)),
+		)
+
+		It("continues to accept edits on clusters older than 3.1", func() {
+			checkerClusterClient.SetMock(checkerClusterClient.NewSimpleMockClient().
+				WithCluster(randoms.ClusterId, clusterInfoOf(randoms, "3.0.9")))
+			checker.InitClustersCache(defaultClusterCacheConfig())
+			updateWorkloadForTest(router, randoms, id, &update)
+			Expect(archived).To(Equal([]int64{120}))
+			Expect(status().DesiredUpdateCount).To(Equal(int64(130)))
+		})
+
+		It("returns 503 without saving when cluster support cannot be checked", func() {
+			checkerClusterClient.SetMock(checkerClusterClient.NewSimpleMockClient())
+			checker.InitClustersCache(defaultClusterCacheConfig())
+			resp := tryToUpdateWorkloadForTest(router, randoms, id, &update)
+			Expect(resp.Code).To(Equal(http.StatusServiceUnavailable), resp.Body.String())
+			Expect(archived).To(BeEmpty())
+			Expect(status().DesiredUpdateCount).To(Equal(int64(120)))
+		})
+
+		It("retains the predecessor when it returns to Pending during the archive", func() {
+			getUpdatesForTest(router, randoms, 0, 50, emptyClusterReports)
+			getUpdatesForTest(router, randoms, 120, 50, api.ClusterSyncReport{Updates: []api.ClusterSyncReportUpdate{
+				{Id: id, UpdateCount: 120, UpdateAttemptTime: time.Now(), Message: convutils.Ref("runner update failed")},
+			}})
+			Expect(status().ToUpdateStatus().State).To(Equal(api.WORKLOADUPDATESTATE_FAILED))
+			archive.save = func(_ context.Context, _ string, count int64, _ workloadsApi.ManifestSnapshotRequest) *workloadsApi.Error {
+				Expect(count).To(Equal(int64(120)))
+				report(120, api.WORKLOADUPDATEREPORTSTATE_PENDING)
+				return nil
+			}
+			resp := tryToUpdateWorkloadForTest(router, randoms, id, &update)
+			Expect(resp.Code).To(Equal(http.StatusConflict), resp.Body.String())
+			Expect(status().ToUpdateStatus()).To(Equal(api.WorkloadUpdateStatus{UpdateCount: 120, State: api.WORKLOADUPDATESTATE_PENDING}))
+		})
+
+		It("admits only the first commit when a second PUT overlaps the archive", func() {
+			getUpdatesForTest(router, randoms, 0, 50, emptyClusterReports)
+			report(120, api.WORKLOADUPDATEREPORTSTATE_ACCEPTED)
+			archive.save = func(_ context.Context, _ string, count int64, _ workloadsApi.ManifestSnapshotRequest) *workloadsApi.Error {
+				archived = append(archived, count)
+				if len(archived) == 1 {
+					update.Manifest["spec"].(map[string]interface{})["replicas"] = 4
+					updateWorkloadForTest(router, randoms, id, &update)
+				}
+				return nil
+			}
+			Expect(tryToUpdateWorkloadForTest(router, randoms, id, &update).Code).To(Equal(http.StatusConflict))
+			Expect(archived).To(Equal([]int64{120, 120}))
+			Expect(status().DesiredUpdateCount).To(Equal(int64(130)))
+			row, dbErr := dao.DbGetWorkload(ctx, id, nil)
+			Expect(dbErr).To(BeNil())
+			Expect(row.RawManifest["spec"]).To(HaveKeyWithValue("replicas", json.Number("4")))
+		})
 	})
 
 	Context("archiving the outgoing public YAML configuration", func() {
@@ -562,29 +708,6 @@ var _ = Describe("WorkloadsV2Impl", func() {
 			Entry("invalid snapshot", int32(http.StatusBadRequest)),
 			Entry("conflicting snapshot for the same update count", int32(http.StatusConflict)),
 		)
-
-		It("rejects the first PUT if a competing PUT already replaced the archived count", func() {
-			calls := 0
-			var winningCount int64
-			archive.save = func(_ context.Context, workloadID string, count int64, _ workloadsApi.ManifestSnapshotRequest) *workloadsApi.Error {
-				calls++
-				Expect(count).To(Equal(previous.UpdateCount))
-				if calls == 1 {
-					// Hold the first PUT at the service boundary until the second PUT commits.
-					var winner map[string]interface{}
-					Expect(json.Unmarshal([]byte(sampleManifestSpec), &winner)).To(Succeed())
-					winner["spec"].(map[string]interface{})["replicas"] = 4
-					updateWorkloadForTest(router, randoms, workloadID, &api.WorkloadV2UpdateRequest{Manifest: winner})
-					winningCount = current().UpdateCount
-				}
-				return nil
-			}
-			Expect(tryToUpdateWorkloadForTest(router, randoms, id, &update).Code).To(Equal(http.StatusConflict))
-			Expect(calls).To(Equal(2))
-			Expect(winningCount).To(BeNumerically(">", previous.UpdateCount))
-			Expect(current().UpdateCount).To(Equal(winningCount))
-			Expect(current().RawManifest["spec"]).To(HaveKeyWithValue("replicas", json.Number("4")))
-		})
 
 		It("preserves a delete that commits during archiving and rejects a later PUT before archiving", func() {
 			calls := 0

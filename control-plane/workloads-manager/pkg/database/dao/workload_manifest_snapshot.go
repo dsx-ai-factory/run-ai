@@ -9,6 +9,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"net/http"
 
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-manager/internal/generated/pkg/api"
@@ -50,7 +51,25 @@ func DbGetManifestSnapshotContent(ctx context.Context, record *models.WorkloadsQ
 	return &content, nil
 }
 
-func DbReplaceWorkloadConfiguration(ctx context.Context, record *models.WorkloadsQueueRecord, expectedCount int64) *api.Error {
+func DbCheckPendingWorkloadUpdate(ctx context.Context, workloadID string) *api.Error {
+	return checkPendingWorkloadUpdate(ctx, runaidb.DB().WithContext(ctx), workloadID)
+}
+
+func checkPendingWorkloadUpdate(ctx context.Context, db orm.DB, workloadID string) *api.Error {
+	status, err := getSyncStatus(ctx, db, workloadID)
+	if err != nil {
+		if err.Code == http.StatusNotFound {
+			return nil
+		}
+		return err
+	}
+	if status.DesiredUpdateCount > 0 && status.ToUpdateStatus().State == api.WORKLOADUPDATESTATE_PENDING {
+		return api.NewError(http.StatusConflict, fmt.Sprintf("workload update %d is still pending", status.DesiredUpdateCount), nil)
+	}
+	return nil
+}
+
+func DbReplaceWorkloadConfiguration(ctx context.Context, record *models.WorkloadsQueueRecord, expectedCount int64, enforcePending bool) *api.Error {
 	// Select includes values explicitly cleared by the caller. Updates cannot
 	// recreate a row removed while the snapshot service was saving it.
 	return writeWorkloadConfiguration(ctx, record, func(tx orm.DB) *api.Error {
@@ -64,6 +83,11 @@ func DbReplaceWorkloadConfiguration(ctx context.Context, record *models.Workload
 		}
 		if n == 0 {
 			return workloadReplacementConflict()
+		}
+		if enforcePending {
+			// Feedback may have changed while the outgoing snapshot was being archived.
+			// Hold the status row until this transaction saves the new desired count.
+			return checkPendingWorkloadUpdate(ctx, tx.Clauses(clause.Locking{Strength: clause.LockingStrengthUpdate}), record.ID)
 		}
 		return nil
 	})

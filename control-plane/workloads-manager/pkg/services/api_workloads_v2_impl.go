@@ -836,12 +836,23 @@ func (w *WorkloadsV2Impl) updateWorkloadV2(ctx context.Context, workloadId strin
 	}
 
 	var outgoing *models.WorkloadsQueueRecord
+	var enforcePending bool
 	if !options.translatedFromNative && qRecord.IsPublicYAMLSubmission() {
 		if qRecord.DesiredPhase == string(api.DESIREDPHASE_DELETED) || qRecord.DeletedAt.Valid {
 			return nil, api.NewError(http.StatusConflict, "workload is being deleted", nil)
 		}
 		if err := validateSubmittedManifestIdentity(manifest, qRecord.RawManifest, qRecord.EffectiveManifest); err != nil {
 			return nil, err
+		}
+		var capErr error
+		enforcePending, capErr = checker.NewClusterCapabilitiesChecker(qRecord.ClusterId).ValidateClusterCapability(ctx, checker.MinVersionWorkloadUpdateResults)
+		if capErr != nil {
+			return nil, api.NewError(http.StatusServiceUnavailable, "could not check cluster support for workload update results", capErr)
+		}
+		if enforcePending {
+			if pendingErr := dao.DbCheckPendingWorkloadUpdate(ctx, workloadId); pendingErr != nil {
+				return nil, pendingErr
+			}
 		}
 		// Keep the outgoing audit fields while constructing the replacement. The
 		// archive reads the original JSONB directly from this version of the row.
@@ -997,7 +1008,7 @@ func (w *WorkloadsV2Impl) updateWorkloadV2(ctx context.Context, workloadId strin
 		if archiveErr := archiveWorkloadManifest(ctx, outgoing); archiveErr != nil {
 			return nil, archiveErr
 		}
-		dbErr = dao.DbReplaceWorkloadConfiguration(ctx, qRecord, outgoing.UpdateCount)
+		dbErr = dao.DbReplaceWorkloadConfiguration(ctx, qRecord, outgoing.UpdateCount, enforcePending)
 	} else {
 		dbErr = dao.DbUpsertWorkload(ctx, qRecord)
 	}
