@@ -15,7 +15,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/dsx-ai-factory/run-ai/runai-common-packages/config/bflags"
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/config/ftags"
 	"github.com/fsnotify/fsnotify"
 	"github.com/go-playground/validator/v10"
@@ -44,14 +43,14 @@ func newRegistry() *registry {
 
 func newRegistryWithConfig(conf *Config) *registry {
 	r := &registry{
-		mu:               sync.RWMutex{},
-		items:            make(map[reflect.Type]*registryItem),
-		v:                initViperWithOptions(conf.KeyDelimiter),
-		secretV:          viper.New(),
-		callbackOnChange: func() {},
-		conf:             conf,
-		secretFields:     ftags.NewApplier(newSecretFieldHandler()),
-		buildFlagFields:  ftags.NewApplier(bflags.NewHandler()),
+		mu:                  sync.RWMutex{},
+		items:               make(map[reflect.Type]*registryItem),
+		v:                   initViperWithOptions(conf.KeyDelimiter),
+		secretV:             viper.New(),
+		callbackOnChange:    func() {},
+		conf:                conf,
+		secretTagsWalker:    ftags.NewSecretTagsWalker[Configer](),
+		buildFlagTagsWalker: ftags.NewBuildFlagTagsWalker[Configer](),
 	}
 	r.confPool = newConfigPool(r.onConfigPoolChange, conf.KeyDelimiter)
 
@@ -67,8 +66,14 @@ type registry struct {
 	kbSecretsWatcher *fsnotify.Watcher
 	callbackOnChange func()
 	conf             *Config
-	secretFields     ftags.Applier
-	buildFlagFields  ftags.Applier
+	secretTagsWalker FieldTagsWalker
+	// buildFlagTagsWalker runs last on every path that stores a config, so a field tagged
+	// config:"bflag" never keeps a value from the environment, a file or an override.
+	buildFlagTagsWalker FieldTagsWalker
+}
+
+type FieldTagsWalker interface {
+	Walk(c Configer) error
 }
 
 func NewRegistryItem(item Configer, root bool) *registryItem {
@@ -170,7 +175,7 @@ func (r *registry) Register(c Configer) error {
 		return err
 	}
 
-	if err = r.applyToTaggedFields(c, r.secretFields); err != nil {
+	if err = r.secretTagsWalker.Walk(c); err != nil {
 		return err
 	}
 	err = r.secretV.Unmarshal(c)
@@ -182,7 +187,7 @@ func (r *registry) Register(c Configer) error {
 
 	r.restoreOverrides(item)
 
-	if err = r.applyBuildFlags(c); err != nil {
+	if err = r.buildFlagTagsWalker.Walk(c); err != nil {
 		return err
 	}
 	if err = item.validate(); err != nil {
@@ -209,7 +214,7 @@ func (r *registry) RegisterRoot(c Configer) error {
 		return err
 	}
 
-	if err = r.applyToTaggedFields(c, r.secretFields); err != nil {
+	if err = r.secretTagsWalker.Walk(c); err != nil {
 		return err
 	}
 	err = r.secretV.Unmarshal(cWithRoot)
@@ -219,7 +224,7 @@ func (r *registry) RegisterRoot(c Configer) error {
 
 	r.restoreOverrides(rItem)
 
-	if err = r.applyBuildFlags(c); err != nil {
+	if err = r.buildFlagTagsWalker.Walk(c); err != nil {
 		return err
 	}
 	if err = rItem.validate(); err != nil {
@@ -242,7 +247,7 @@ func (r *registry) Get(config Configer) Configer {
 }
 
 func (r *registry) Set(c Configer) error {
-	if err := r.applyBuildFlags(c); err != nil {
+	if err := r.buildFlagTagsWalker.Walk(c); err != nil {
 		return err
 	}
 	item := NewRegistryItem(c, false)
@@ -254,7 +259,7 @@ func (r *registry) Set(c Configer) error {
 
 func (r *registry) SetWithDefaults(c Configer) error {
 	cWithDefaults := applyDefaults(c)
-	if err := r.applyBuildFlags(cWithDefaults); err != nil {
+	if err := r.buildFlagTagsWalker.Walk(cWithDefaults); err != nil {
 		return err
 	}
 	item := NewRegistryItem(cWithDefaults, false)
@@ -281,7 +286,7 @@ func (r *registry) SetOverrides(c Configer) error {
 	newItem := NewRegistryItem(cloned, item.registeredRoot)
 	newItem.overrides = overrides
 	mergeOverridesRecursive(newItem.item, overrides)
-	if err := r.applyBuildFlags(newItem.item); err != nil {
+	if err := r.buildFlagTagsWalker.Walk(newItem.item); err != nil {
 		return err
 	}
 	if err := newItem.validate(); err != nil {
@@ -476,18 +481,6 @@ func mergeOverridesRecursive(dst, src any) {
 			dstField.Set(srcField)
 		}
 	}
-}
-
-// applyBuildFlags runs last on every path that stores a config, so a field tagged
-// config:"bflag" never keeps a value from the environment, a file or an override.
-func (r *registry) applyBuildFlags(c Configer) error {
-	return r.applyToTaggedFields(c, r.buildFlagFields)
-}
-
-func (r *registry) applyToTaggedFields(c Configer, applier ftags.Applier) error {
-	defaults := reflect.New(reflect.TypeOf(c).Elem()).Interface().(Configer)
-	defaults.SetDefaults()
-	return applier.ApplyToTaggedFields(c, defaults)
 }
 
 func trimConfigSuffixFromPascal(input string) string {

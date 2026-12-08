@@ -115,27 +115,27 @@ func TestBuildFlag_InvalidFieldFailsRegistration(t *testing.T) {
 	assert.ErrorContains(t, r.SetWithDefaults(&TestInvalidBuildFlagConfig{}), "unsupported type int")
 }
 
-type stubBuildFlagFieldsApplier struct {
+type stubBuildFlagTagsWalker struct {
 	useMocks bool
 	err      error
 }
 
-func (s *stubBuildFlagFieldsApplier) ApplyToTaggedFields(conf, _ any) error {
-	if c, ok := conf.(*TestBuildFlagConfig); ok {
-		c.UseMocks = s.useMocks
+func (s *stubBuildFlagTagsWalker) Walk(c Configer) error {
+	if conf, ok := c.(*TestBuildFlagConfig); ok {
+		conf.UseMocks = s.useMocks
 	}
 	return s.err
 }
 
-func TestBuildFlag_RegistryUsesItsApplier(t *testing.T) {
+func TestBuildFlag_RegistryUsesItsWalker(t *testing.T) {
 	t.Setenv("USE_MOCKS", "false")
 
 	r := newRegistry()
-	r.buildFlagFields = &stubBuildFlagFieldsApplier{useMocks: true}
+	r.buildFlagTagsWalker = &stubBuildFlagTagsWalker{useMocks: true}
 	require.NoError(t, r.Register(&TestBuildFlagConfig{}))
 	assert.True(t, r.Get(&TestBuildFlagConfig{}).(*TestBuildFlagConfig).UseMocks)
 
-	r.buildFlagFields = &stubBuildFlagFieldsApplier{err: assert.AnError}
+	r.buildFlagTagsWalker = &stubBuildFlagTagsWalker{err: assert.AnError}
 	assert.ErrorIs(t, r.Register(&TestBuildFlagConfig{}), assert.AnError)
 	assert.ErrorIs(t, r.RegisterRoot(&TestBuildFlagConfig{}), assert.AnError)
 	assert.ErrorIs(t, r.Set(&TestBuildFlagConfig{}), assert.AnError)

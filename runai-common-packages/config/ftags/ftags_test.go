@@ -13,127 +13,152 @@ import (
 	"testing"
 )
 
-type leaf struct {
-	Marked   string `config:"marked"`
-	Other    string `config:"other"`
-	Untagged string
+type nestedConf struct {
+	Marked string `config:"mark"`
+	Plain  string
 }
 
-type tree struct {
-	Marked   string `config:"marked"`
-	Inner    leaf
-	Ptr      *leaf
-	NilPtr   *leaf
-	Port     *int
-	internal leaf
+type walkConf struct {
+	Top          string `config:"mark"`
+	Other        string `config:"other"`
+	Plain        string
+	Nested       nestedConf
+	Ptr          *nestedConf
+	NilPtr       *nestedConf
+	PtrNoDefault *nestedConf
+	Count        *int
+	hidden       string `config:"mark"`
 }
 
-// markingHandler writes the default value followed by "!" into every field it is given.
-type markingHandler struct {
-	handled []string
-	err     error
+func (c *walkConf) SetDefaults() {
+	c.Top = "top-default"
+	c.Nested.Marked = "nested-default"
+	c.Ptr = &nestedConf{Marked: "ptr-default"}
 }
 
-func (h *markingHandler) Tag() string {
-	return "marked"
+type valueConf struct{}
+
+func (valueConf) SetDefaults() {}
+
+type notAStruct int
+
+func (*notAStruct) SetDefaults() {}
+
+type recordingHandler struct {
+	defaultsSeen []string
+	err          error
 }
 
-func (h *markingHandler) HandleField(field reflect.StructField, confField, defaultField reflect.Value) error {
-	h.handled = append(h.handled, field.Name)
-	confField.SetString(defaultField.String() + "!")
-	return h.err
+func (h *recordingHandler) Tag() string {
+	return "mark"
 }
 
-func TestApplyToTaggedFields(t *testing.T) {
-	port := 8080
-	conf := tree{
-		Marked:   "env",
-		Inner:    leaf{Marked: "env", Other: "env", Untagged: "env"},
-		Ptr:      &leaf{Marked: "env", Other: "env"},
-		Port:     &port,
-		internal: leaf{Marked: "env"},
+func (h *recordingHandler) HandleField(_ reflect.StructField, confField, defaultField reflect.Value) error {
+	if h.err != nil {
+		return h.err
 	}
-	defaults := tree{Marked: "top", Inner: leaf{Marked: "inner"}}
-	handler := &markingHandler{}
+	h.defaultsSeen = append(h.defaultsSeen, defaultField.String())
+	confField.SetString("handled")
+	return nil
+}
 
-	if err := NewApplier(handler).ApplyToTaggedFields(&conf, &defaults); err != nil {
-		t.Fatalf("ApplyToTaggedFields: %v", err)
+func TestWalkHandlesEveryTaggedField(t *testing.T) {
+	count := 3
+	conf := &walkConf{
+		Top:          "from-env",
+		Other:        "other",
+		Plain:        "plain",
+		Nested:       nestedConf{Marked: "from-env", Plain: "plain"},
+		Ptr:          &nestedConf{Marked: "from-env"},
+		PtrNoDefault: &nestedConf{Marked: "from-env"},
+		Count:        &count,
+		hidden:       "hidden",
 	}
+	handler := &recordingHandler{}
+	walker := &Walker[defaultsSetter]{handler: handler}
 
-	if want := []string{"Marked", "Marked", "Marked"}; !slices.Equal(handler.handled, want) {
-		t.Fatalf("handled fields: got %v, want %v", handler.handled, want)
-	}
-	if conf.Marked != "top!" {
-		t.Fatalf("top level field: got %q, want %q", conf.Marked, "top!")
-	}
-	if want := (leaf{Marked: "inner!", Other: "env", Untagged: "env"}); conf.Inner != want {
-		t.Fatalf("nested struct: got %+v, want %+v", conf.Inner, want)
-	}
-	if want := (leaf{Marked: "!", Other: "env"}); *conf.Ptr != want {
-		t.Fatalf("pointer without a default: got %+v, want %+v", *conf.Ptr, want)
-	}
-	if conf.NilPtr != nil {
-		t.Fatalf("nil pointer: got %+v, want nil", conf.NilPtr)
-	}
-	if conf.internal.Marked != "env" {
-		t.Fatal("an unexported field must be left alone")
+	if err := walker.Walk(conf); err != nil {
+		t.Fatalf("Walk: %v", err)
 	}
 
-	conf.Ptr = &leaf{Marked: "env"}
-	defaults.Ptr = &leaf{Marked: "ptr"}
-	if err := NewApplier(handler).ApplyToTaggedFields(&conf, &defaults); err != nil {
-		t.Fatalf("ApplyToTaggedFields: %v", err)
+	handled := map[string]string{
+		"Top":                 conf.Top,
+		"Nested.Marked":       conf.Nested.Marked,
+		"Ptr.Marked":          conf.Ptr.Marked,
+		"PtrNoDefault.Marked": conf.PtrNoDefault.Marked,
 	}
-	if conf.Ptr.Marked != "ptr!" {
-		t.Fatalf("pointer with a default: got %q, want %q", conf.Ptr.Marked, "ptr!")
+	for name, got := range handled {
+		if got != "handled" {
+			t.Errorf("%s = %q, want it handled", name, got)
+		}
+	}
+	if conf.Other != "other" || conf.Plain != "plain" || conf.Nested.Plain != "plain" || conf.hidden != "hidden" {
+		t.Errorf("fields without the handler's tag, or unexported, must stay as they were: %+v", conf)
+	}
+	if conf.NilPtr != nil || *conf.Count != 3 {
+		t.Errorf("a nil pointer and a pointer to a non-struct must stay as they were: %+v", conf)
+	}
+	wantDefaults := []string{"top-default", "nested-default", "ptr-default", ""}
+	if !slices.Equal(handler.defaultsSeen, wantDefaults) {
+		t.Errorf("defaults given to the handler = %q, want %q", handler.defaultsSeen, wantDefaults)
 	}
 }
 
-func TestApplyToTaggedFieldsReturnsHandlerError(t *testing.T) {
+func TestWalkReturnsHandlerError(t *testing.T) {
+	handlerErr := errors.New("handler failed")
+	walker := &Walker[defaultsSetter]{handler: &recordingHandler{err: handlerErr}}
+
+	err := walker.Walk(&walkConf{})
+	if !errors.Is(err, handlerErr) {
+		t.Fatalf("Walk error = %v, want it to wrap %v", err, handlerErr)
+	}
+	if !strings.HasPrefix(err.Error(), "ftags: ") {
+		t.Fatalf("Walk error = %q, want the ftags prefix", err)
+	}
+}
+
+func TestWalkReturnsNestedHandlerError(t *testing.T) {
+	handlerErr := errors.New("handler failed")
+	walker := &Walker[defaultsSetter]{handler: &nestedOnlyFailingHandler{err: handlerErr}}
+
+	err := walker.Walk(&walkConf{Ptr: &nestedConf{}})
+	if !errors.Is(err, handlerErr) {
+		t.Fatalf("Walk error = %v, want it to wrap %v", err, handlerErr)
+	}
+}
+
+type nestedOnlyFailingHandler struct {
+	err error
+}
+
+func (h *nestedOnlyFailingHandler) Tag() string {
+	return "mark"
+}
+
+func (h *nestedOnlyFailingHandler) HandleField(field reflect.StructField, _, _ reflect.Value) error {
+	if field.Name == "Marked" {
+		return h.err
+	}
+	return nil
+}
+
+func TestWalkRejectsWhatIsNotAPointerToStruct(t *testing.T) {
+	number := notAStruct(1)
 	tests := []struct {
 		name string
-		conf any
+		conf defaultsSetter
 	}{
-		{"top level field", &tree{}},
-		{"nested field", &struct{ Inner leaf }{}},
+		{"nil", nil},
+		{"nil pointer", (*walkConf)(nil)},
+		{"struct value", valueConf{}},
+		{"pointer to a non-struct", &number},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			wantErr := errors.New("handler failed")
-			handler := &markingHandler{err: wantErr}
-			defaults := reflect.New(reflect.TypeOf(tt.conf).Elem()).Interface()
-
-			err := NewApplier(handler).ApplyToTaggedFields(tt.conf, defaults)
-			if !errors.Is(err, wantErr) {
-				t.Fatalf("got %v, want %v", err, wantErr)
-			}
-			if len(handler.handled) != 1 {
-				t.Fatalf("handled %d fields after the error, want it to stop at 1", len(handler.handled))
-			}
-		})
-	}
-}
-
-func TestApplyToTaggedFieldsInputErrors(t *testing.T) {
-	tests := []struct {
-		name     string
-		conf     any
-		defaults any
-	}{
-		{"not a pointer", tree{}, &tree{}},
-		{"nil pointer", (*tree)(nil), &tree{}},
-		{"nil defaults", &tree{}, (*tree)(nil)},
-		{"pointer to a non struct", new(bool), new(bool)},
-		{"different types", &tree{}, &leaf{}},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			err := NewApplier(&markingHandler{}).ApplyToTaggedFields(tt.conf, tt.defaults)
-			if err == nil {
-				t.Fatal("want an error, got nil")
-			}
-			if want := "ftags: need two pointers to the same struct type"; !strings.HasPrefix(err.Error(), want) {
-				t.Fatalf("error = %q, want it to start with %q", err, want)
+			walker := &Walker[defaultsSetter]{handler: &recordingHandler{}}
+			err := walker.Walk(tt.conf)
+			if err == nil || !strings.Contains(err.Error(), "ftags: need a pointer to a struct") {
+				t.Fatalf("Walk error = %v, want a pointer-to-struct error", err)
 			}
 		})
 	}
