@@ -511,18 +511,30 @@ var _ = Describe("WorkloadsV2Impl", func() {
 			Entry("Accepted", api.WORKLOADUPDATEREPORTSTATE_ACCEPTED, int64(130)),
 		)
 
-		It("continues to accept edits on clusters older than 3.1", func() {
+		It("accepts edits on 3.0.9 and omits updateInfo from the public GET", func() {
 			checkerClusterClient.SetMock(checkerClusterClient.NewSimpleMockClient().
 				WithCluster(randoms.ClusterId, clusterInfoOf(randoms, "3.0.9")))
 			checker.InitClustersCache(defaultClusterCacheConfig())
-			updateWorkloadForTest(router, randoms, id, &update)
+			requested := updateWorkloadForTest(router, randoms, id, &update)
 			Expect(archived).To(Equal([]int64{120}))
 			Expect(status().DesiredUpdateCount).To(Equal(int64(130)))
+
+			resp := tryToGetWorkloadForTest(router, randoms, id)
+			Expect(resp.Code).To(Equal(http.StatusOK))
+			var fields map[string]json.RawMessage
+			Expect(json.Unmarshal(resp.Body.Bytes(), &fields)).To(Succeed())
+			Expect(fields).NotTo(HaveKey("updateInfo"))
+			Expect(fields).To(HaveKey("syncInfo"))
+			var workload api.WorkloadV2
+			Expect(json.Unmarshal(fields["workload"], &workload)).To(Succeed())
+			Expect(workload.RawManifest).To(Equal(requested.RawManifest))
+			Expect(workload.Metadata.UpdateCount).To(Equal(int64(130)))
 		})
 
 		It("returns 503 without saving when cluster support cannot be checked", func() {
 			checkerClusterClient.SetMock(checkerClusterClient.NewSimpleMockClient())
 			checker.InitClustersCache(defaultClusterCacheConfig())
+			Expect(tryToGetWorkloadForTest(router, randoms, id).Code).To(Equal(http.StatusServiceUnavailable))
 			resp := tryToUpdateWorkloadForTest(router, randoms, id, &update)
 			Expect(resp.Code).To(Equal(http.StatusServiceUnavailable), resp.Body.String())
 			Expect(archived).To(BeEmpty())

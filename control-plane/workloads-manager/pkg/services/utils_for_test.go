@@ -174,13 +174,18 @@ func createInternalWorkloadForTest(router chi.Router, randoms *testutils.RandomV
 	return id, &result
 }
 
-func getWorkloadForTest(router chi.Router, randoms *testutils.RandomValues, id string) *api.WorkloadV2GetResponse {
+func tryToGetWorkloadForTest(router chi.Router, randoms *testutils.RandomValues, id string) *httptest.ResponseRecorder {
 	getReq, err := http.NewRequest("GET", fmt.Sprintf("%s%s/%s", testHost, urlWorkloads, id), nil)
 	Expect(err).To(BeNil())
 	getReq.Header = *headerForAdmin(randoms)
 
 	getResp := httptest.NewRecorder()
 	router.ServeHTTP(getResp, getReq)
+	return getResp
+}
+
+func getWorkloadForTest(router chi.Router, randoms *testutils.RandomValues, id string) *api.WorkloadV2GetResponse {
+	getResp := tryToGetWorkloadForTest(router, randoms, id)
 	Expect(getResp.Code).To(Equal(http.StatusOK))
 
 	var result api.WorkloadV2GetResponse

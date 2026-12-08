@@ -703,6 +703,13 @@ func (w *WorkloadsV2Impl) GetWorkloadV2ById(ctx context.Context, workloadId stri
 			return &response, nil
 		}
 		response.Workload.Metadata.UpdateCount = status.DesiredUpdateCount
+		supported, capErr := clusterSupportsWorkloadUpdateResults(ctx, workload.ClusterId)
+		if capErr != nil {
+			return nil, capErr
+		}
+		if !supported {
+			return &response, nil
+		}
 		response.UpdateInfo = &api.WorkloadUpdateInfo{UpdateStatus: status.ToUpdateStatus()}
 		switch count := status.LastAcceptedUpdateCount; count {
 		case 0:
@@ -729,6 +736,14 @@ func (w *WorkloadsV2Impl) GetWorkloadV2ById(ctx context.Context, workloadId stri
 		}
 		return &response, nil
 	}
+}
+
+func clusterSupportsWorkloadUpdateResults(ctx context.Context, clusterId string) (bool, *api.Error) {
+	supported, err := checker.NewClusterCapabilitiesChecker(clusterId).ValidateClusterCapability(ctx, checker.MinVersionWorkloadUpdateResults)
+	if err != nil {
+		return false, api.NewError(http.StatusServiceUnavailable, "could not check cluster support for workload update results", err)
+	}
+	return supported, nil
 }
 
 type RecordModifier func(record *models.WorkloadsQueueRecord)
@@ -844,10 +859,10 @@ func (w *WorkloadsV2Impl) updateWorkloadV2(ctx context.Context, workloadId strin
 		if err := validateSubmittedManifestIdentity(manifest, qRecord.RawManifest, qRecord.EffectiveManifest); err != nil {
 			return nil, err
 		}
-		var capErr error
-		enforcePending, capErr = checker.NewClusterCapabilitiesChecker(qRecord.ClusterId).ValidateClusterCapability(ctx, checker.MinVersionWorkloadUpdateResults)
+		var capErr *api.Error
+		enforcePending, capErr = clusterSupportsWorkloadUpdateResults(ctx, qRecord.ClusterId)
 		if capErr != nil {
-			return nil, api.NewError(http.StatusServiceUnavailable, "could not check cluster support for workload update results", capErr)
+			return nil, capErr
 		}
 		if enforcePending {
 			if pendingErr := dao.DbCheckPendingWorkloadUpdate(ctx, workloadId); pendingErr != nil {
