@@ -35,7 +35,7 @@ clusterConfig: {}
 argoWorkflow:
   # Kubernetes username of the external Argo workflow controller.
   # Format: system:serviceaccount:<namespace>:<service-account>.
-  # Empty preserves any existing override. Without an override, the webhook trusts system:serviceaccount:argo:argo.
+  # Empty lets the webhook use the administrator's namespace annotation or the argo:argo default.
   trustedController: ""
 thirdPartyImages:
   git-sync:

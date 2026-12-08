@@ -82,7 +82,6 @@ func getClusterHookParams(opts *util.Options) (*hooks.ClusterHookParams, error) 
 		Affinity:                   opts.CMConfigParams.Affinity,
 		Tolerations:                opts.CMConfigParams.Tolerations,
 		ClusterConfig:              opts.CMConfigParams.ClusterConfig,
-		ArgoTrustedController:      opts.ArgoTrustedController,
 		Development: hooks.DevelopmentParams{
 			Headless:             opts.Development.Headless,
 			SkipDependencyChecks: opts.Development.SkipDependencyChecks,

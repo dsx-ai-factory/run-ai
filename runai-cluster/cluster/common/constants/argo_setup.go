@@ -21,4 +21,5 @@ const (
 	ArgoSetupControllerAnnotation   = "run.ai/argo-setup-controller"
 	ArgoSetupPermissionResource     = "argoworkflowsetups"
 	ArgoSetupSigningKeyEnv          = "ARGO_SETUP_SIGNING_KEY"
+	ArgoSetupTrustedControllerEnv   = "ARGO_SETUP_TRUSTED_CONTROLLER"
 )

@@ -41,14 +41,19 @@ var (
 )
 
 type validator struct {
-	reader     client.Reader
-	signingKey []byte
+	reader            client.Reader
+	signingKey        []byte
+	trustedController string
 }
 
 // NewSetup returns manager setup that registers the Argo Workflows endpoints.
 func NewSetup() func(context.Context, ctrl.Manager) error {
 	return func(_ context.Context, mgr ctrl.Manager) error {
-		v := &validator{reader: mgr.GetAPIReader(), signingKey: []byte(os.Getenv(constants.ArgoSetupSigningKeyEnv))}
+		v := &validator{
+			reader:            mgr.GetAPIReader(),
+			signingKey:        []byte(os.Getenv(constants.ArgoSetupSigningKeyEnv)),
+			trustedController: os.Getenv(constants.ArgoSetupTrustedControllerEnv),
+		}
 		server := mgr.GetWebhookServer()
 		server.Register(constants.ArgoSetupPodMutationPath, &admission.Webhook{Handler: admission.HandlerFunc(v.attestPod)})
 		server.Register(constants.ArgoSetupPodValidationPath, &admission.Webhook{Handler: admission.HandlerFunc(v.validatePod)})

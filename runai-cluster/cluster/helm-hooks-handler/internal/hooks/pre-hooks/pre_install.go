@@ -123,6 +123,5 @@ func (p *PreInstallHook) Call(ctx context.Context, resources *clients.Clients) e
 		logger.Info("control-plane details successfully downloaded to secret")
 	}
 
-	// AnyWorkload verifies Argo Pods against the runai namespace on the workload cluster.
-	return configureArgoTrustedController(ctx, resources.RemoteClusterClient, p.params.ArgoTrustedController)
+	return nil
 }

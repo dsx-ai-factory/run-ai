@@ -9,10 +9,8 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"strings"
 
 	cpclusterclient "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/client/generated"
-	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/helm-hooks-handler/internal/clients"
 	ra "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/helm-hooks-handler/internal/cluster-actions/resource-actions"
 	runaiv1 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1"
@@ -22,7 +20,6 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/apimachinery/pkg/types"
-	"k8s.io/apimachinery/pkg/util/validation"
 	"k8s.io/client-go/dynamic"
 	"k8s.io/utils/ptr"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -30,25 +27,6 @@ import (
 
 func addPrivilegedPodSecurityStandardToRunaiNamespace(k8s client.Client) error {
 	return labelNamespace(k8s, runaiv1.DefaultNamespace, "pod-security.kubernetes.io/enforce", "privileged")
-}
-
-func configureArgoTrustedController(ctx context.Context, k8s client.Client, username string) error {
-	if username == "" {
-		return nil
-	}
-	identity, ok := strings.CutPrefix(username, "system:serviceaccount:")
-	namespace, name, separated := strings.Cut(identity, ":")
-	if !ok || !separated || len(validation.IsDNS1123Label(namespace)) != 0 || len(validation.IsDNS1123Subdomain(name)) != 0 {
-		return fmt.Errorf("invalid trusted Argo controller username %q, expected system:serviceaccount:<namespace>:<service-account>", username)
-	}
-
-	base := &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: constants.NamespaceRunAi}}
-	updated := base.DeepCopy()
-	updated.Annotations = map[string]string{constants.ArgoSetupControllerAnnotation: username}
-	if err := k8s.Patch(ctx, updated, client.MergeFrom(base)); err != nil {
-		return fmt.Errorf("configure trusted Argo controller on the workload cluster: %w", err)
-	}
-	return nil
 }
 
 func labelNamespace(k8s client.Client, namespace, label, value string) error {

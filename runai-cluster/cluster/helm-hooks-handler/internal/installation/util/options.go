@@ -63,7 +63,6 @@ type Options struct {
 	NMCRemoteClusterURL          string
 	NMCServiceAccountName        string
 	NMCAllowedServiceAccounts    options.ArrayFlags
-	ArgoTrustedController        string
 
 	Development                             development
 	DisableInfrastructureMetricsRemoteWrite bool
@@ -185,9 +184,6 @@ func (opts *Options) parseCommandLineArgs(flagSet *flag.FlagSet) {
 	flagSet.Var(&opts.NMCAllowedServiceAccounts, "nmc-allowed-service-accounts",
 		"service accounts allowed privileged operations in NMC: bare names use the installation namespace; "+
 			"CR webhooks match full usernames exactly; Secret/PVC policies retain legacy substring matching")
-
-	flagSet.StringVar(&opts.ArgoTrustedController, "argo-trusted-controller", "",
-		"Kubernetes username of the trusted Argo Workflow controller (system:serviceaccount:<namespace>:<service-account>)")
 
 	flagSet.BoolVar(&opts.Development.Headless, "development-headless", false, "Install a headless cluster")
 

@@ -115,7 +115,7 @@ var _ = Describe("Argo Workflow admission", func() {
 		Expect(response.Patches[1].Value).To(Equal(pod.Annotations[constants.ArgoSetupProofAnnotation]))
 	})
 
-	It("uses the installer override in place of the default Argo controller", func(ctx SpecContext) {
+	It("uses the administrator annotation when the installer has no override", func(ctx SpecContext) {
 		var installation corev1.Namespace
 		Expect(kube.Get(ctx, client.ObjectKey{Name: constants.NamespaceRunAi}, &installation)).To(Succeed())
 		installation.Annotations = map[string]string{
@@ -127,6 +127,22 @@ var _ = Describe("Argo Workflow admission", func() {
 		req.UserInfo.Username = "system:serviceaccount:argo:argo"
 		Expect(v.attestPod(ctx, req).Patches).To(BeEmpty())
 		req.UserInfo.Username = "system:serviceaccount:kubeflow:argo"
+		Expect(v.attestPod(ctx, req).Patches).To(HaveLen(2))
+	})
+
+	It("prefers the release configuration over the administrator annotation", func(ctx SpecContext) {
+		var installation corev1.Namespace
+		Expect(kube.Get(ctx, client.ObjectKey{Name: constants.NamespaceRunAi}, &installation)).To(Succeed())
+		installation.Annotations = map[string]string{
+			constants.ArgoSetupControllerAnnotation: "system:serviceaccount:kubeflow:argo",
+		}
+		Expect(kube.Update(ctx, &installation)).To(Succeed())
+		v.trustedController = "system:serviceaccount:custom-argo:workflow-controller"
+
+		req.Object.Raw = encode(pod)
+		req.UserInfo.Username = "system:serviceaccount:kubeflow:argo"
+		Expect(v.attestPod(ctx, req).Patches).To(BeEmpty())
+		req.UserInfo.Username = v.trustedController
 		Expect(v.attestPod(ctx, req).Patches).To(HaveLen(2))
 	})
 

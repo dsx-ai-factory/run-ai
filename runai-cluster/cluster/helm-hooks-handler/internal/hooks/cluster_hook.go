@@ -46,7 +46,6 @@ type ClusterHookParams struct {
 	EngineToKAIMigrationEnabled                 bool
 	EnableRbacEscalation                        bool
 	ClusterConfig                               json.RawMessage
-	ArgoTrustedController                       string
 	FipsMode                                    string
 }
 
