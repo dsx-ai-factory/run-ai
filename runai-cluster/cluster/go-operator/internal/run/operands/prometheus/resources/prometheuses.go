@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"slices"
 
 	monitoringv1 "github.com/prometheus-operator/prometheus-operator/pkg/apis/monitoring/v1"
 	promv1 "github.com/prometheus-operator/prometheus-operator/pkg/apis/monitoring/v1"
@@ -162,7 +163,12 @@ func getMonitoredNamespaces(ctx context.Context, runaiConfig *runaiv1.RunaiConfi
 	}
 
 	monitoredNamespaces = append(monitoredNamespaces, projectsNamespacesNames...)
-	return monitoredNamespaces, nil
+
+	// The static entries can repeat (e.g. the Prometheus operator namespace is usually
+	// "monitoring") and the result is compared against the live selector, so keep it
+	// canonical: sorted and deduplicated.
+	slices.Sort(monitoredNamespaces)
+	return slices.Compact(monitoredNamespaces), nil
 }
 
 func getBuildInfo(config *runaiv1.RunaiConfig) (string, error) {
