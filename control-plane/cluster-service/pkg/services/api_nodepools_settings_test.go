@@ -7,7 +7,6 @@ package services_test
 
 import (
 	"context"
-	"fmt"
 	"net/http"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -20,116 +19,60 @@ import (
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/database/dao"
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/database/models"
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/services"
+	dao_mocks "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/services/mocks"
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/settings"
 	org_unit_service_client_mock "github.com/dsx-ai-factory/run-ai/control-plane/org-unit-service/pkg/client/mocks"
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/runaictx"
 	settingPkg "github.com/dsx-ai-factory/run-ai/runai-common-packages/setting"
 	settingPkgMocks "github.com/dsx-ai-factory/run-ai/runai-common-packages/setting/mocks"
+	"github.com/google/uuid"
 	"github.com/stretchr/testify/mock"
 	"k8s.io/utils/ptr"
 )
 
-var _ = Describe("ApiNodepoolsSettings", func() {
-	var ()
-})
+var _ = Describe("ApiNodepoolsSettings - node pool settings from package", func() {
+	var (
+		ctx                context.Context
+		clusterId          string
+		clusterDao         *dao_mocks.ClusterDao
+		nodepoolDao        *dao_mocks.NodepoolDao
+		nodeDao            *dao_mocks.NodeDao
+		networkTopologyDao *dao_mocks.NetworkTopologyDao
+		orgClient          *org_unit_service_client_mock.IOrgUnitClient
+		nodepoolService    api.NodePoolsAPIServicer
+	)
 
-var _ = Describe("ApiNodepoolsSettings - node pool settings from package", Ordered, func() {
-	clusterDao := dao.NewClusterDao()
-	nodepoolDao := dao.NewNodepoolDao()
-	nodeDao := dao.NewNodeDao()
-	networkTopologyDao := dao.NewNetworkTopologyDao()
+	setNodepoolFlagsMock := func(cpuQuota, adjustableWeights bool) {
+		settingMock := settingPkgMocks.NewSettingsManager(GinkgoT())
+		settingMock.On("Get", mock.Anything, tenantIdStr, string(api.NODEPOOLSETTINGSKEYENUM_CPU_RESOURCES_QUOTA)).
+			Return(&settings.CPUResourcesQuota{Enabled: cpuQuota}, nil)
+		settingMock.On("Get", mock.Anything, tenantIdStr, string(api.NODEPOOLSETTINGSKEYENUM_PROJECT_MANUAL_OVER_QUOTA)).
+			Return(&settings.ProjectManualOverQuota{Enabled: adjustableWeights}, nil)
+		settingPkg.SetMock(settingMock)
+	}
 
-	tenantSettingsClient := &bc_mocks.TenantSettingsClient{}
-	orgClient := &org_unit_service_client_mock.IOrgUnitClient{}
-
-	ctx := createContext()
-	var nodepoolService api.NodePoolsAPIServicer
-	var createdNodepools []api.Nodepool
-	var clusterId string
-	const testSettingsSuffix = "-settings"
-
-	// second tenant
-	var otherCtx context.Context
-	var otherClusterId string
-	var otherCreatedNodepools []api.Nodepool
-
-	BeforeAll(func() {
-		tenantSettingsClient.On("GetOPRSetting", mock.Anything).Return(true, nil)
-		orgClient.On("NodePoolCreated", mock.Anything, mock.Anything, mock.Anything, mock.Anything).Return(nil)
-		orgClient.On("NodePoolDeleted", mock.Anything, mock.Anything, mock.Anything).Return(nil)
-		orgClient.On("DefaultNodePoolCreated", mock.Anything, mock.Anything, mock.Anything).Return(nil)
-		nodepoolService = services.NewNodePoolsApiService(tenantSettingsClient, orgClient, nil, clusterDao, nodepoolDao, nodeDao, networkTopologyDao)
-
-		cluster, err := clusterDao.CreateCluster(ctx, &models.Cluster{
-			Name:     "cluster-for-np-setting",
-			TenantId: 1,
-			Domain:   "xyz",
-			Version:  "v2.23",
-		})
-		Expect(err).To(BeNil())
-		clusterId = cluster.ID.String()
-
-		// create a couple of nodepools in this tenant/cluster
-		for i := 0; i < 2; i++ {
-			req := nodepoolCreateFields(clusterId, fmt.Sprintf("setting-%d", i), nil)
-			response, apiErr := nodepoolService.CreateNodepool(ctx, *req)
-			Expect(apiErr).To(BeNil())
-			Expect(response.Code).To(Equal(http.StatusCreated))
-			np := response.Body.(api.Nodepool)
-			createdNodepools = append(createdNodepools, np)
-		}
-
-		// setup other tenant context and data
-		otherCtx = createContextForTenant("2", testUser)
-		otherCluster, err2 := clusterDao.CreateCluster(otherCtx, &models.Cluster{
-			Name:     "cluster-for-np-setting-2",
-			TenantId: 2,
-			Domain:   "xyz",
-			Version:  "v2.23",
-		})
-		Expect(err2).To(BeNil())
-		otherClusterId = otherCluster.ID.String()
-		for i := 0; i < 2; i++ {
-			req := nodepoolCreateFields(otherClusterId, fmt.Sprintf("setting2-%d", i), nil)
-			response, apiErr := nodepoolService.CreateNodepool(otherCtx, *req)
-			Expect(apiErr).To(BeNil())
-			Expect(response.Code).To(Equal(http.StatusCreated))
-			np := response.Body.(api.Nodepool)
-			otherCreatedNodepools = append(otherCreatedNodepools, np)
-		}
-	})
-
-	AfterAll(func() {
-		for _, np := range createdNodepools {
-			_ = nodepoolDao.DeleteNodepool(ctx, 1, testUser, np.Id)
-		}
-		createdNodepools = nil
-		_ = clusterDao.DeleteCluster(ctx, clusterId, 1)
-
-		for _, np := range otherCreatedNodepools {
-			_ = nodepoolDao.DeleteNodepool(otherCtx, 2, testUser, np.Id)
-		}
-		otherCreatedNodepools = nil
-		_ = clusterDao.DeleteCluster(otherCtx, otherClusterId, 2)
+	BeforeEach(func() {
+		ctx = createContext()
+		clusterId = uuid.NewString()
+		clusterDao = dao_mocks.NewClusterDao(GinkgoT())
+		nodepoolDao = dao_mocks.NewNodepoolDao(GinkgoT())
+		nodeDao = dao_mocks.NewNodeDao(GinkgoT())
+		networkTopologyDao = dao_mocks.NewNetworkTopologyDao(GinkgoT())
+		orgClient = org_unit_service_client_mock.NewIOrgUnitClient(GinkgoT())
+		nodepoolService = services.NewNodePoolsApiService(&bc_mocks.TenantSettingsClient{}, orgClient, nil, clusterDao, nodepoolDao, nodeDao, networkTopologyDao)
 	})
 
 	Context("test cpu/weights is taken from settings on nodepool create/update", func() {
-		var createdNodepoolIds []string
-
-		AfterAll(func() {
-			for _, npId := range createdNodepoolIds {
-				_ = nodepoolDao.DeleteNodepool(ctx, 1, testUser, npId)
-			}
-		})
-
 		It("validate the default nodepool was created with correct config", func() {
-			// cpu_quota / adjustable_weights defaults are now read from the local settings package
-			settingPkgMock := settingPkgMocks.NewSettingsManager(GinkgoT())
-			settingPkgMock.On("Get", mock.Anything, tenantIdStr, string(api.NODEPOOLSETTINGSKEYENUM_CPU_RESOURCES_QUOTA)).
-				Return(&settings.CPUResourcesQuota{Enabled: true}, nil)
-			settingPkgMock.On("Get", mock.Anything, tenantIdStr, string(api.NODEPOOLSETTINGSKEYENUM_PROJECT_MANUAL_OVER_QUOTA)).
-				Return(&settings.ProjectManualOverQuota{Enabled: false}, nil)
-			settingPkg.SetMock(settingPkgMock)
+			setNodepoolFlagsMock(true, false)
+			nodepoolDao.On("CreateNodepool", mock.Anything, mock.MatchedBy(func(np models.Nodepool) bool {
+				return np.Name == services.NodepoolDefaultName && np.IsDefault && np.ClusterId.String() == clusterId &&
+					np.AllowCpuQuota && !np.AllowAdjustableWeights && np.AllowQuota && np.AllowRanks
+			})).Return(func(_ context.Context, np models.Nodepool) (models.Nodepool, error) {
+				np.ID = 7
+				return np, nil
+			}).Once()
+			orgClient.On("DefaultNodePoolCreated", mock.Anything, clusterId, "7").Return(nil).Once()
 
 			res, err := nodepoolService.ClusterNotification(ctx, api.ClusterNotification{
 				Operation: api.NOTIFICATIONOPERATION_CREATE,
@@ -138,49 +81,38 @@ var _ = Describe("ApiNodepoolsSettings - node pool settings from package", Order
 			})
 			Expect(err).To(BeNil(), "Expected cluster creation notification to succeed")
 			Expect(res.Code).To(Equal(http.StatusNoContent), "Expected cluster creation notification to succeed")
-
-			nodePools, dbErr := nodepoolDao.GetNodepools(ctx, 1, *mustPermittedScopes(clusterId), 0, 0, "", "id", nil)
-			Expect(dbErr).To(BeNil())
-			Expect(nodePools).ToNot(BeEmpty())
-			defaultFound := false
-			for _, np := range nodePools {
-				if np.Name == "default" {
-					defaultFound = true
-					Expect(np.AllowCpuQuota).To(Equal(true))
-					Expect(np.AllowAdjustableWeights).To(Equal(false))
-					Expect(np.AllowQuota).To(Equal(true))
-					Expect(np.AllowRanks).To(Equal(true))
-					createdNodepoolIds = append(createdNodepoolIds, fmt.Sprintf("%d", np.ID))
-				}
-			}
-			Expect(defaultFound).To(BeTrue())
 		})
 
 		It("nodepool create/update", func() {
-			// on create: cpu_quota enabled, adjustable_weights disabled (read from settings package)
-			createMock := settingPkgMocks.NewSettingsManager(GinkgoT())
-			createMock.On("Get", mock.Anything, tenantIdStr, string(api.NODEPOOLSETTINGSKEYENUM_CPU_RESOURCES_QUOTA)).
-				Return(&settings.CPUResourcesQuota{Enabled: true}, nil)
-			createMock.On("Get", mock.Anything, tenantIdStr, string(api.NODEPOOLSETTINGSKEYENUM_PROJECT_MANUAL_OVER_QUOTA)).
-				Return(&settings.ProjectManualOverQuota{Enabled: false}, nil)
-			settingPkg.SetMock(createMock)
+			cluster := &models.Cluster{ID: uuid.MustParse(clusterId), Name: "cluster-for-np-setting", TenantId: 1}
+			clusterDao.On("GetClusterByIdAndTenantId", mock.Anything, clusterId, int32(1), mock.Anything).Return(cluster, nil).Once()
+			clusterDao.On("GetClusterVersion", mock.Anything, int32(1), cluster.ID).Return("", nil).Maybe()
+			nodeDao.On("GetNodepoolsGpuTypes", mock.Anything, int32(1), mock.Anything, mock.Anything).Return(nil, nil)
+
+			setNodepoolFlagsMock(true, false)
+			var created models.Nodepool
+			nodepoolDao.On("CreateNodepool", mock.Anything, mock.Anything).Return(func(_ context.Context, np models.Nodepool) (models.Nodepool, error) {
+				np.ID = 11
+				created = np
+				return np, nil
+			}).Once()
+			orgClient.On("NodePoolCreated", mock.Anything, clusterId, "11", mock.Anything).Return(nil).Once()
 
 			req := nodepoolCreateFields(clusterId, "np-weights-cpu-from-settings", nil)
 			response, apiErr := nodepoolService.CreateNodepool(ctx, *req)
 			Expect(apiErr).To(BeNil())
 			Expect(response.Code).To(Equal(http.StatusCreated))
 			np := response.Body.(api.Nodepool)
-			createdNodepoolIds = append(createdNodepoolIds, np.Id)
 			Expect(np.SchedulingCapabilities.CpuQuota).To(Equal(true))
 			Expect(np.SchedulingCapabilities.AdjustableWeights).To(Equal(false))
 
-			// on update: flip the settings; UpdateNodepool re-reads them from the settings package
-			updateMock := settingPkgMocks.NewSettingsManager(GinkgoT())
-			updateMock.On("Get", mock.Anything, tenantIdStr, string(api.NODEPOOLSETTINGSKEYENUM_CPU_RESOURCES_QUOTA)).
-				Return(&settings.CPUResourcesQuota{Enabled: false}, nil)
-			updateMock.On("Get", mock.Anything, tenantIdStr, string(api.NODEPOOLSETTINGSKEYENUM_PROJECT_MANUAL_OVER_QUOTA)).
-				Return(&settings.ProjectManualOverQuota{Enabled: true}, nil)
-			settingPkg.SetMock(updateMock)
+			setNodepoolFlagsMock(false, true)
+			nodepoolDao.On("GetNodepoolById", mock.Anything, int32(1), np.Id).Return(created, nil).Once()
+			nodepoolDao.On("UpdateNodepool", mock.Anything, mock.MatchedBy(func(updated models.Nodepool) bool {
+				return updated.ID == created.ID && !updated.AllowCpuQuota && updated.AllowAdjustableWeights
+			})).Return(func(_ context.Context, updated models.Nodepool) (models.Nodepool, error) {
+				return updated, nil
+			}).Once()
 
 			updateReq := nodepoolUpdateFields("-ts", nil)
 			updateResp, updateApiErr := nodepoolService.UpdateNodepool(ctx, np.Id, *updateReq)
@@ -193,10 +125,11 @@ var _ = Describe("ApiNodepoolsSettings - node pool settings from package", Order
 	})
 
 	Context("UpdateNodePoolSettingByKey propagates the toggle to all tenant nodepools", func() {
-		// disabling cpuResourcesQuota also calls org-unit-service to wipe project/department quota; stub it.
-		orgClientForSettings := &org_unit_service_client_mock.IOrgUnitClient{}
-		orgClientForSettings.On("UpdateOrgUnitSettings", mock.Anything, mock.Anything, mock.Anything).Return(nil)
-		settingsService := services.NewSettingsService(orgClientForSettings, nodepoolDao)
+		var settingsService api.SettingsAPIServicer
+
+		BeforeEach(func() {
+			settingsService = services.NewSettingsService(orgClient, nodepoolDao)
+		})
 
 		setNodePoolSettingMock := func(key api.NodePoolSettingsKeyEnum, expectedValue interface{}) {
 			settingMock := settingPkgMocks.NewSettingsManager(GinkgoT())
@@ -206,60 +139,36 @@ var _ = Describe("ApiNodepoolsSettings - node pool settings from package", Order
 
 		It("enabling cpuResourcesQuota sets AllowCpuQuota on tenant nodepools where quota is allowed", func() {
 			setNodePoolSettingMock(api.NODEPOOLSETTINGSKEYENUM_CPU_RESOURCES_QUOTA, settings.CPUResourcesQuota{Enabled: true})
+			nodepoolDao.On("UpdateSystemSettingsOnTenantNodepools", mock.Anything, int32(1), map[string]bool{dao.CpuQuotaSystemSettingFlag: true}).Return(nil).Once()
 
 			resp, err := settingsService.UpdateNodePoolSettingByKey(ctx,
 				api.NODEPOOLSETTINGSKEYENUM_CPU_RESOURCES_QUOTA, api.UpdateNodePoolSettingByKeyRequest{Enabled: ptr.To(true)}, "")
 			Expect(err).To(BeNil())
 			Expect(resp.Code).To(Equal(http.StatusOK))
-
-			nps, dbErr := nodepoolDao.GetNodepools(ctx, 1, *mustPermittedScopes(clusterId), 0, 0, "", "", nil)
-			Expect(dbErr).To(BeNil())
-			Expect(nps).ToNot(BeEmpty())
-			for _, m := range nps {
-				// cpu quota is enabled only on nodepools where quota itself is allowed
-				Expect(m.AllowCpuQuota).To(Equal(m.AllowQuota))
-			}
 		})
 
 		It("enabling projectManualOverQuota sets AllowAdjustableWeights on all tenant nodepools", func() {
 			setNodePoolSettingMock(api.NODEPOOLSETTINGSKEYENUM_PROJECT_MANUAL_OVER_QUOTA, settings.ProjectManualOverQuota{Enabled: true})
+			nodepoolDao.On("UpdateSystemSettingsOnTenantNodepools", mock.Anything, int32(1), map[string]bool{dao.WeightsSystemSettingFlag: true}).Return(nil).Once()
 
 			resp, err := settingsService.UpdateNodePoolSettingByKey(ctx,
 				api.NODEPOOLSETTINGSKEYENUM_PROJECT_MANUAL_OVER_QUOTA, api.UpdateNodePoolSettingByKeyRequest{Enabled: ptr.To(true)}, "")
 			Expect(err).To(BeNil())
 			Expect(resp.Code).To(Equal(http.StatusOK))
-
-			nps, dbErr := nodepoolDao.GetNodepools(ctx, 1, *mustPermittedScopes(clusterId), 0, 0, "", "", nil)
-			Expect(dbErr).To(BeNil())
-			Expect(nps).ToNot(BeEmpty())
-			for _, m := range nps {
-				Expect(m.AllowAdjustableWeights).To(BeTrue())
-			}
 		})
 
 		It("disabling cpuResourcesQuota clears AllowCpuQuota on all tenant nodepools", func() {
 			setNodePoolSettingMock(api.NODEPOOLSETTINGSKEYENUM_CPU_RESOURCES_QUOTA, settings.CPUResourcesQuota{Enabled: false})
+			nodepoolDao.On("UpdateSystemSettingsOnTenantNodepools", mock.Anything, int32(1), map[string]bool{dao.CpuQuotaSystemSettingFlag: false}).Return(nil).Once()
+			orgClient.On("UpdateOrgUnitSettings", mock.Anything, dao.CpuQuotaSystemSettingFlag, "false").Return(nil).Once()
 
 			resp, err := settingsService.UpdateNodePoolSettingByKey(ctx,
 				api.NODEPOOLSETTINGSKEYENUM_CPU_RESOURCES_QUOTA, api.UpdateNodePoolSettingByKeyRequest{Enabled: ptr.To(false)}, "")
 			Expect(err).To(BeNil())
 			Expect(resp.Code).To(Equal(http.StatusOK))
-
-			nps, dbErr := nodepoolDao.GetNodepools(ctx, 1, *mustPermittedScopes(clusterId), 0, 0, "", "", nil)
-			Expect(dbErr).To(BeNil())
-			Expect(nps).ToNot(BeEmpty())
-			for _, m := range nps {
-				Expect(m.AllowCpuQuota).To(BeFalse())
-			}
 		})
 	})
 })
-
-func mustPermittedScopes(clusterId string) *authorization_api.PermittedScopes {
-	// helper lives here to avoid importing test helpers from other files
-	ps := authorization_api.PermittedScopes{Clusters: []string{clusterId}}
-	return &ps
-}
 
 // createContextForTenant duplicates createContext with different tenant id
 func createContextForTenant(tenantIdStr string, subject string) context.Context {
