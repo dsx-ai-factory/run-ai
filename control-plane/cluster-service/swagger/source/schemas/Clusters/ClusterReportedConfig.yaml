@@ -45,10 +45,6 @@ properties:
     type: string
     nullable: true
     description: The fully qualified workflow wrapper image reference resolved by the cluster operator. Omitted by older clusters. Reporting this image does not enable workflow injection.
-  workflowWrapperImagePullPolicy:
-    type: string
-    nullable: true
-    description: The Kubernetes image pull policy resolved by the operator for the workflow wrapper installer. Omitted when unknown. Reporting this policy does not enable workflow injection.
   gitSyncImage:
     type: string
     nullable: true

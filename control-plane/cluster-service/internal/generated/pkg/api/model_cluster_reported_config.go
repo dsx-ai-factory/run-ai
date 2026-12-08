@@ -76,12 +76,6 @@ type ClusterReportedConfig struct {
 	WorkflowWrapperImage *string `json:"workflowWrapperImage,omitempty" gorm:""`
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
 
-	// The Kubernetes image pull policy resolved by the operator for the workflow wrapper installer. Omitted when unknown. Reporting this policy does not enable workflow injection.
-	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
-	//WorkflowWrapperImagePullPolicy *string `json:"workflowWrapperImagePullPolicy,omitempty"`
-	WorkflowWrapperImagePullPolicy *string `json:"workflowWrapperImagePullPolicy,omitempty" gorm:""`
-	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
-
 	// the fully qualified git-sync image reference used by init containers (format \"registry/name:tag\")
 	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
 	//GitSyncImage *string `json:"gitSyncImage,omitempty"`
@@ -242,11 +236,6 @@ func AssertClusterReportedConfigRequired(obj ClusterReportedConfig) error {
 
 // AssertClusterReportedConfigConstraints checks if the values respects the defined constraints
 func AssertClusterReportedConfigConstraints(obj ClusterReportedConfig) error {
-	//////////////////////// RUNAI START (18.2) //////////////////////////
-	//////////////////////// RUNAI END //////////////////////////
-	//////////////////////// RUNAI START (2.1) //////////////////////////
-
-	//////////////////////// RUNAI END //////////////////////////
 	//////////////////////// RUNAI START (18.2) //////////////////////////
 	//////////////////////// RUNAI END //////////////////////////
 	//////////////////////// RUNAI START (2.1) //////////////////////////

@@ -458,11 +458,6 @@ func (in *PublicConfiguration) DeepCopyInto(out *PublicConfiguration) {
 		*out = new(string)
 		**out = **in
 	}
-	if in.WorkflowWrapperImagePullPolicy != nil {
-		in, out := &in.WorkflowWrapperImagePullPolicy, &out.WorkflowWrapperImagePullPolicy
-		*out = new(string)
-		**out = **in
-	}
 	if in.InferenceEndpointSchemaVersion != nil {
 		in, out := &in.InferenceEndpointSchemaVersion, &out.InferenceEndpointSchemaVersion
 		*out = new(string)

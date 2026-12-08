@@ -39,8 +39,6 @@ type ClusterReportedConfig struct {
 	GatewayAPIEnabled NullableBool `json:"gatewayAPIEnabled,omitempty"`
 	// The fully qualified workflow wrapper image reference resolved by the cluster operator. Omitted by older clusters. Reporting this image does not enable workflow injection.
 	WorkflowWrapperImage NullableString `json:"workflowWrapperImage,omitempty"`
-	// The Kubernetes image pull policy resolved by the operator for the workflow wrapper installer. Omitted when unknown. Reporting this policy does not enable workflow injection.
-	WorkflowWrapperImagePullPolicy NullableString `json:"workflowWrapperImagePullPolicy,omitempty"`
 	// the fully qualified git-sync image reference used by init containers (format \"registry/name:tag\")
 	GitSyncImage     NullableString                              `json:"gitSyncImage,omitempty"`
 	GitSyncResources NullableClusterReportedResourceRequirements `json:"gitSyncResources,omitempty"`
@@ -478,49 +476,6 @@ func (o *ClusterReportedConfig) SetWorkflowWrapperImageNil() {
 // UnsetWorkflowWrapperImage ensures that no value is present for WorkflowWrapperImage, not even an explicit nil
 func (o *ClusterReportedConfig) UnsetWorkflowWrapperImage() {
 	o.WorkflowWrapperImage.Unset()
-}
-
-// GetWorkflowWrapperImagePullPolicy returns the WorkflowWrapperImagePullPolicy field value if set, zero value otherwise (both if not set or set to explicit null).
-func (o *ClusterReportedConfig) GetWorkflowWrapperImagePullPolicy() string {
-	if o == nil || IsNil(o.WorkflowWrapperImagePullPolicy.Get()) {
-		var ret string
-		return ret
-	}
-	return *o.WorkflowWrapperImagePullPolicy.Get()
-}
-
-// GetWorkflowWrapperImagePullPolicyOk returns a tuple with the WorkflowWrapperImagePullPolicy field value if set, nil otherwise
-// and a boolean to check if the value has been set.
-// NOTE: If the value is an explicit nil, `nil, true` will be returned
-func (o *ClusterReportedConfig) GetWorkflowWrapperImagePullPolicyOk() (*string, bool) {
-	if o == nil {
-		return nil, false
-	}
-	return o.WorkflowWrapperImagePullPolicy.Get(), o.WorkflowWrapperImagePullPolicy.IsSet()
-}
-
-// HasWorkflowWrapperImagePullPolicy returns a boolean if a field has been set.
-func (o *ClusterReportedConfig) HasWorkflowWrapperImagePullPolicy() bool {
-	if o != nil && o.WorkflowWrapperImagePullPolicy.IsSet() {
-		return true
-	}
-
-	return false
-}
-
-// SetWorkflowWrapperImagePullPolicy gets a reference to the given NullableString and assigns it to the WorkflowWrapperImagePullPolicy field.
-func (o *ClusterReportedConfig) SetWorkflowWrapperImagePullPolicy(v string) {
-	o.WorkflowWrapperImagePullPolicy.Set(&v)
-}
-
-// SetWorkflowWrapperImagePullPolicyNil sets the value for WorkflowWrapperImagePullPolicy to be an explicit nil
-func (o *ClusterReportedConfig) SetWorkflowWrapperImagePullPolicyNil() {
-	o.WorkflowWrapperImagePullPolicy.Set(nil)
-}
-
-// UnsetWorkflowWrapperImagePullPolicy ensures that no value is present for WorkflowWrapperImagePullPolicy, not even an explicit nil
-func (o *ClusterReportedConfig) UnsetWorkflowWrapperImagePullPolicy() {
-	o.WorkflowWrapperImagePullPolicy.Unset()
 }
 
 // GetGitSyncImage returns the GitSyncImage field value if set, zero value otherwise (both if not set or set to explicit null).
@@ -1462,9 +1417,6 @@ func (o ClusterReportedConfig) ToMap() (map[string]interface{}, error) {
 	}
 	if o.WorkflowWrapperImage.IsSet() {
 		toSerialize["workflowWrapperImage"] = o.WorkflowWrapperImage.Get()
-	}
-	if o.WorkflowWrapperImagePullPolicy.IsSet() {
-		toSerialize["workflowWrapperImagePullPolicy"] = o.WorkflowWrapperImagePullPolicy.Get()
 	}
 	if o.GitSyncImage.IsSet() {
 		toSerialize["gitSyncImage"] = o.GitSyncImage.Get()

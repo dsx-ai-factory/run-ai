@@ -18,7 +18,6 @@ const openshiftPlatformType = "openshift"
 
 type ClusterStorageConfig interface {
 	WorkflowWrapperImage() string
-	WorkflowWrapperImagePullPolicy() corev1.PullPolicy
 	GitSyncImage() string
 	GitSyncResources() (corev1.ResourceRequirements, error)
 	IsCustomCAGitEnabled() bool
@@ -64,13 +63,12 @@ type ClusterStorageConfig interface {
 }
 
 type StaticClusterStorageConfig struct {
-	workflowWrapperImage           string
-	workflowWrapperImagePullPolicy corev1.PullPolicy
-	gitSyncImage                   string
-	gitSyncResources               configuredResourceRequirements
-	isCustomCAGitEnabled           bool
-	customCAGitSecret              string
-	customCAGitKey                 string
+	workflowWrapperImage string
+	gitSyncImage         string
+	gitSyncResources     configuredResourceRequirements
+	isCustomCAGitEnabled bool
+	customCAGitSecret    string
+	customCAGitKey       string
 
 	oauth2ProxyImage                string
 	oauth2ProxyResources            configuredResourceRequirements
@@ -108,10 +106,7 @@ type StaticClusterStorageConfig struct {
 }
 
 func (c StaticClusterStorageConfig) WorkflowWrapperImage() string { return c.workflowWrapperImage }
-func (c StaticClusterStorageConfig) WorkflowWrapperImagePullPolicy() corev1.PullPolicy {
-	return c.workflowWrapperImagePullPolicy
-}
-func (c StaticClusterStorageConfig) GitSyncImage() string { return c.gitSyncImage }
+func (c StaticClusterStorageConfig) GitSyncImage() string         { return c.gitSyncImage }
 func (c StaticClusterStorageConfig) GitSyncResources() (corev1.ResourceRequirements, error) {
 	return c.gitSyncResources.valueOr(corev1.ResourceRequirements{})
 }
@@ -302,7 +297,6 @@ func NewClusterStorageConfigFromCluster(cluster *clustersApi.DisplayedCluster, o
 	var gitCA, s3CA, authCA *clustersApi.ClusterReportedCustomCA
 	if config != nil {
 		cfg.workflowWrapperImage = config.GetWorkflowWrapperImage()
-		cfg.workflowWrapperImagePullPolicy = corev1.PullPolicy(config.GetWorkflowWrapperImagePullPolicy())
 		cfg.gitSyncImage = config.GetGitSyncImage()
 		cfg.s3FsImage = config.GetS3FileSystemImage()
 		cfg.s3FsMountCheckImage = config.GetS3FileSystemMountCheckImage()

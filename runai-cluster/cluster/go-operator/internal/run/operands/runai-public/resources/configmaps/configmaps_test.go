@@ -153,33 +153,6 @@ func TestRunaiPublic_WorkflowWrapperImage(t *testing.T) {
 			require.NoError(t, yaml.Unmarshal([]byte(object.(*corev1.ConfigMap).Data["runai-public"]), &out))
 			require.NotNil(t, out.Configuration)
 			assert.Equal(t, tc.want, out.Configuration.WorkflowWrapperImage)
-			assert.Nil(t, out.Configuration.WorkflowWrapperImagePullPolicy)
-		})
-	}
-}
-
-func TestRunaiPublic_WorkflowWrapperImagePullPolicy(t *testing.T) {
-	for _, policy := range []corev1.PullPolicy{"", corev1.PullAlways, corev1.PullIfNotPresent, corev1.PullNever} {
-		name := string(policy)
-		if name == "" {
-			name = "default"
-		}
-		t.Run(name, func(t *testing.T) {
-			runaiConfig := getRunaiConfig()
-			want := corev1.PullAlways
-			if policy != "" {
-				runaiConfig.Spec.WorkflowWrapper.Image.PullPolicy = policy
-				want = policy
-			}
-			kbClient := createKubeClientMock(getTrainingOperatorCm())
-			kc := kcfake.New(kbClient, kbClient, createDynamicClient())
-			object, err := NewRunaiPublic("test", kc, runaiConfig).Object(&ContextMock{})
-			require.NoError(t, err)
-			out := v1.RunaiPublic{}
-			require.NoError(t, yaml.Unmarshal([]byte(object.(*corev1.ConfigMap).Data["runai-public"]), &out))
-			require.NotNil(t, out.Configuration)
-			require.NotNil(t, out.Configuration.WorkflowWrapperImage)
-			assert.Equal(t, ptr.To(string(want)), out.Configuration.WorkflowWrapperImagePullPolicy)
 		})
 	}
 }

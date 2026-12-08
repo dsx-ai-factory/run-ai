@@ -51,7 +51,7 @@ for a control-plane-managed cluster, or through
 `runai-operator.config.workflow-wrapper.image` when the chart creates RunaiConfig.
 It uses the standard `common.Image` fields and defaulting: the cluster registry,
 image name `workflow-wrapper`, the operator's release version, and optional digest
-and pull-policy overrides. Air-gapped installations can override registry and name.
+overrides. Air-gapped installations can override registry and name.
 
 ```yaml
 clusterConfig:
@@ -61,25 +61,25 @@ clusterConfig:
       name: workflow-wrapper
       tag: your-release-version
       digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
-      pullPolicy: IfNotPresent
 ```
 
 The image follows the existing git-sync/goofys reporting path. The operator
-resolves the configured image into `runai-public.configuration.workflowWrapperImage`
-and carries its pull policy in `configuration.workflowWrapperImagePullPolicy`.
-Cluster-sync reports both fields under `status.config` through cluster-service.
-The control-plane composer exposes them through
-`ClusterStorageConfig.WorkflowWrapperImage()` and `WorkflowWrapperImagePullPolicy()`.
-Mirror, digest and pull-policy overrides (`Always`, `IfNotPresent`, `Never`) are
-preserved. The existing image defaults set `Always` in the cluster; the control
-plane leaves unreported image and policy values empty instead of choosing defaults.
-No database migration is required because reported configuration is stored in the
-existing JSONB status.
+resolves the configured image into `runai-public.configuration.workflowWrapperImage`.
+Cluster-sync reports it as `status.config.workflowWrapperImage` through
+cluster-service. The control-plane composer exposes the target cluster's value
+through `ClusterStorageConfig.WorkflowWrapperImage()`. Mirror and digest overrides
+are preserved; an older cluster that does not report the image leaves it empty,
+without a control-plane image fallback. No database migration is required because
+reported configuration is stored in the existing JSONB status.
+
+The shared `common.Image` type also exposes `pullPolicy` in the CRD. As with
+git-sync and the S3 filesystem image, this reporting path carries only the image
+reference; it does not propagate `pullPolicy` to the control-plane composer.
+The CRD field alone therefore does not provide a workflow pull-policy override.
 
 Configuring or reporting this field does not enable injection or change submitted
 workflows. The workflow injector is intentionally not connected yet; when added,
-it must consume this per-cluster image and set the installer's `imagePullPolicy`
-from the reported policy. There is no separate workflow
+it must consume this per-cluster configuration. There is no separate workflow
 image setting for users and no runtime dependency on an image inventory file.
 The installer interface is `--install <destination>`; command handoff accepts
 `-- <command> [args...]`. The wrapper still only prints hello and executes the
