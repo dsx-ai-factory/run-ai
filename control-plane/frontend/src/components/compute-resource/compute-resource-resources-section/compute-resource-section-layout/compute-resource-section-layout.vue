@@ -29,7 +29,7 @@
       </div>
       <div class="right-panel">
         <gpu-resources-summary
-          v-if="!hideGpuResources && (!$slots.scheduling || modelValue.gpuDevicesRequest > 0)"
+          v-if="showGpuResourcesSummary"
           :gpu-resources="gpuResourcesModel"
           :workers="workers"
           :replicas="replicas"
@@ -84,7 +84,10 @@ export default defineComponent({
     "validation-state-changed": (_: boolean) => true,
   },
   props: {
-    cpuPresetKey: String,
+    cpuPresetKey: {
+      type: String,
+      required: false,
+    },
     modelValue: {
       type: Object as PropType<IResourcesSectionModel>,
       required: true,
@@ -138,6 +141,9 @@ export default defineComponent({
     },
   },
   computed: {
+    showGpuResourcesSummary(): boolean {
+      return !this.hideGpuResources && (!this.$slots.scheduling || this.modelValue.gpuDevicesRequest > 0);
+    },
     gpuResourcesModel(): IGpuRequestModel {
       return {
         gpuDevicesRequest: this.modelValue.gpuDevicesRequest,

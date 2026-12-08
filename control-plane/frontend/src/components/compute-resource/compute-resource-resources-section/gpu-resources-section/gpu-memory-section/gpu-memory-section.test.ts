@@ -99,6 +99,17 @@ describe("gpu-memory-section.vue", () => {
   });
 
   describe("Computed", () => {
+    it("defaults an empty memory request to GB and displays a saved limit in that unit", () => {
+      wrapper = createWrapper({
+        modelValue: { gpuRequestType: "memory", gpuMemoryLimit: "500M" },
+        supportGpuLimit: true,
+      });
+      const [request, limit] = wrapper.findAllComponents({ name: "policy-quantity-input" });
+      expect(wrapper.getComponent({ name: "runai-select" }).props("modelValue")).toBe("G");
+      expect(request.props()).toMatchObject({ modelValue: null, unitSize: "G", maxValue: 1000, step: 1 });
+      expect(limit.props()).toMatchObject({ modelValue: 0.5, unitSize: "G" });
+    });
+
     it.each([
       { request: "500M", limit: "1G", display: 1000, edit: "750", expected: "1G" },
       { request: "0.5G", limit: "800M", display: 0.8, edit: "0.9", expected: "0.90G" },

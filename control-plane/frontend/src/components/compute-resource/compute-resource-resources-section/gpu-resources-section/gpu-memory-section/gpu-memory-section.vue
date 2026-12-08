@@ -219,7 +219,8 @@ export default defineComponent({
       return memoryInUnit(this.modelValue.gpuMemoryLimit, this.gpuMemoryRequestUnit);
     },
     gpuMemoryRequestUnit(): EMemoryUnitValue {
-      return this.modelValue.gpuMemoryRequest?.endsWith(EMemoryUnitValue.GB) ? EMemoryUnitValue.GB : EMemoryUnitValue.MB;
+      const request = this.modelValue.gpuMemoryRequest;
+      return !request || request.endsWith(EMemoryUnitValue.GB) ? EMemoryUnitValue.GB : EMemoryUnitValue.MB;
     },
     gpuMemoryMaxValue(): number {
       return this.selectedRequestType === EMemoryUnitValue.MB ? 1000000 : 1000;
