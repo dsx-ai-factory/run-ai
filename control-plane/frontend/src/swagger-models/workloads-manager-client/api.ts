@@ -2046,6 +2046,37 @@ export type TolerationOperator = typeof TolerationOperator[keyof typeof Tolerati
 
 
 /**
+ * The saved configuration with the highest updateCount confirmed by a successful workload resource reconcile. Null until the first confirmation.
+ * @export
+ * @interface WorkloadConfigurationSnapshot
+ */
+export interface WorkloadConfigurationSnapshot {
+    /**
+     * the value of an update counter of a data in the system.
+     * @type {number}
+     * @memberof WorkloadConfigurationSnapshot
+     */
+    'updateCount': number;
+    /**
+     * The full Kubernetes manifest for the workload in JSON form. Mutually exclusive with manifestEncodedBase64.
+     * @type {{ [key: string]: any; }}
+     * @memberof WorkloadConfigurationSnapshot
+     */
+    'rawManifest': { [key: string]: any; };
+    /**
+     * The full Kubernetes manifest for the workload in JSON form. Mutually exclusive with manifestEncodedBase64.
+     * @type {{ [key: string]: any; }}
+     * @memberof WorkloadConfigurationSnapshot
+     */
+    'workloadManifest': { [key: string]: any; };
+    /**
+     *
+     * @type {WorkloadV2Configuration}
+     * @memberof WorkloadConfigurationSnapshot
+     */
+    'configuration'?: WorkloadV2Configuration;
+}
+/**
  * Request body for changing the run state of a workload.
  * @export
  * @interface WorkloadRunStateRequest
@@ -2057,6 +2088,25 @@ export interface WorkloadRunStateRequest {
      * @memberof WorkloadRunStateRequest
      */
     'value': RunState;
+}
+/**
+ * Update tracking for a public YAML workload.
+ * @export
+ * @interface WorkloadUpdateInfo
+ */
+export interface WorkloadUpdateInfo {
+    /**
+     *
+     * @type {WorkloadUpdateStatus}
+     * @memberof WorkloadUpdateInfo
+     */
+    'updateStatus': WorkloadUpdateStatus;
+    /**
+     *
+     * @type {WorkloadConfigurationSnapshot}
+     * @memberof WorkloadUpdateInfo
+     */
+    'lastAccepted': WorkloadConfigurationSnapshot | null;
 }
 /**
  * Cluster-sync\'s observation of a control-plane-managed WorkloadRunner.
@@ -2117,6 +2167,53 @@ export const WorkloadUpdateReportState = {
 export type WorkloadUpdateReportState = typeof WorkloadUpdateReportState[keyof typeof WorkloadUpdateReportState];
 
 
+/**
+ * Pending awaits a cluster result. Delivered confirms delivery to the WorkloadRunner when a reconcile cannot be attributed to this update. Accepted confirms a successful reconcile of the workload resource. Failed indicates a delivery or reconcile error.
+ * @export
+ * @enum {string}
+ */
+
+export const WorkloadUpdateState = {
+    Pending: 'Pending',
+    Delivered: 'Delivered',
+    Accepted: 'Accepted',
+    Failed: 'Failed'
+} as const;
+
+export type WorkloadUpdateState = typeof WorkloadUpdateState[keyof typeof WorkloadUpdateState];
+
+
+/**
+ * Result of the latest requested configuration.
+ * @export
+ * @interface WorkloadUpdateStatus
+ */
+export interface WorkloadUpdateStatus {
+    /**
+     * the value of an update counter of a data in the system.
+     * @type {number}
+     * @memberof WorkloadUpdateStatus
+     */
+    'updateCount': number;
+    /**
+     *
+     * @type {WorkloadUpdateState}
+     * @memberof WorkloadUpdateStatus
+     */
+    'state': WorkloadUpdateState;
+    /**
+     *
+     * @type {string}
+     * @memberof WorkloadUpdateStatus
+     */
+    'reason'?: string;
+    /**
+     *
+     * @type {string}
+     * @memberof WorkloadUpdateStatus
+     */
+    'message'?: string;
+}
 /**
  * 
  * @export
@@ -2247,6 +2344,12 @@ export interface WorkloadV2GetResponse {
      * @memberof WorkloadV2GetResponse
      */
     'syncInfo'?: WorkloadV2SyncInfo;
+    /**
+     *
+     * @type {WorkloadUpdateInfo}
+     * @memberof WorkloadV2GetResponse
+     */
+    'updateInfo'?: WorkloadUpdateInfo | null;
 }
 /**
  * 
@@ -2297,7 +2400,7 @@ export interface WorkloadV2Metadata {
      */
     'id': string;
     /**
-     * Queue count assigned when workloads-manager saves a typed workload submitted through the internal create or update endpoint.
+     * Count assigned to the saved configuration. Returned by GET for a tracked YAML workload and by internal create and update for typed workloads.
      * @type {number}
      * @memberof WorkloadV2Metadata
      */
@@ -2388,7 +2491,7 @@ export interface WorkloadV2MetadataAutoFill {
      */
     'id': string;
     /**
-     * Queue count assigned when workloads-manager saves a typed workload submitted through the internal create or update endpoint.
+     * Count assigned to the saved configuration. Returned by GET for a tracked YAML workload and by internal create and update for typed workloads.
      * @type {number}
      * @memberof WorkloadV2MetadataAutoFill
      */

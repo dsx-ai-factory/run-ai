@@ -12128,6 +12128,31 @@ export interface ManifestSnapshotRequest {
 /**
  * 
  * @export
+ * @interface ManifestSnapshotResponse
+ */
+export interface ManifestSnapshotResponse {
+    /**
+     * Saved raw manifest encoded as a JSON object.
+     * @type {string}
+     * @memberof ManifestSnapshotResponse
+     */
+    'rawManifest': string;
+    /**
+     * Saved effective manifest encoded as a JSON object.
+     * @type {string}
+     * @memberof ManifestSnapshotResponse
+     */
+    'effectiveManifest': string;
+    /**
+     * Saved plugin settings encoded as a JSON object, when present.
+     * @type {string}
+     * @memberof ManifestSnapshotResponse
+     */
+    'configuration'?: string;
+}
+/**
+ *
+ * @export
  * @interface MasterSpec
  */
 export interface MasterSpec {
@@ -40518,6 +40543,48 @@ export const WorkloadsApiAxiosParamCreator = function (configuration?: Configura
             };
         },
         /**
+         *
+         * @summary Get the archived YAML configuration for a workload and queue count.
+         * @param {string} workloadId The  Universally Unique Identifier (UUID) of the workload.
+         * @param {number} updateCount Queue count assigned to the archived configuration.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        internalGetManifestSnapshot: async (workloadId: string, updateCount: number, options: AxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'workloadId' is not null or undefined
+            assertParamExists('internalGetManifestSnapshot', 'workloadId', workloadId)
+            // verify required parameter 'updateCount' is not null or undefined
+            assertParamExists('internalGetManifestSnapshot', 'updateCount', updateCount)
+            const localVarPath = `/internal/workloads/{workloadId}/manifest-snapshots/{updateCount}`
+                .replace(`{${"workloadId"}}`, encodeURIComponent(String(workloadId)))
+                .replace(`{${"updateCount"}}`, encodeURIComponent(String(updateCount)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
          * Lists the workloads in the given scope whose pods reference the ResourceClaimTemplate with the given name, with the pods that use it and the ResourceClaim each pod is bound to. Standalone ResourceClaims are never included. Results are limited to the workloads the caller is permitted to read. Used by assets-service to serve the workloads view of a managed resource claim template. 
          * @summary List the workloads referencing a resource claim template (Internal API).
          * @param {InternalResourceClaimTemplateWorkloadsRequest} internalResourceClaimTemplateWorkloadsRequest 
@@ -41285,6 +41352,18 @@ export const WorkloadsApiFp = function(configuration?: Configuration) {
             return createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration);
         },
         /**
+         *
+         * @summary Get the archived YAML configuration for a workload and queue count.
+         * @param {string} workloadId The  Universally Unique Identifier (UUID) of the workload.
+         * @param {number} updateCount Queue count assigned to the archived configuration.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async internalGetManifestSnapshot(workloadId: string, updateCount: number, options?: AxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ManifestSnapshotResponse>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.internalGetManifestSnapshot(workloadId, updateCount, options);
+            return createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration);
+        },
+        /**
          * Lists the workloads in the given scope whose pods reference the ResourceClaimTemplate with the given name, with the pods that use it and the ResourceClaim each pod is bound to. Standalone ResourceClaims are never included. Results are limited to the workloads the caller is permitted to read. Used by assets-service to serve the workloads view of a managed resource claim template. 
          * @summary List the workloads referencing a resource claim template (Internal API).
          * @param {InternalResourceClaimTemplateWorkloadsRequest} internalResourceClaimTemplateWorkloadsRequest 
@@ -41649,6 +41728,17 @@ export const WorkloadsApiFactory = function (configuration?: Configuration, base
          */
         internalEnrichOrgUnitRanking(internalEnrichOrgUnitRankingRequest: InternalEnrichOrgUnitRankingRequest, options?: any): AxiosPromise<InternalEnrichOrgUnitRankingResponse> {
             return localVarFp.internalEnrichOrgUnitRanking(internalEnrichOrgUnitRankingRequest, options).then((request) => request(axios, basePath));
+        },
+        /**
+         *
+         * @summary Get the archived YAML configuration for a workload and queue count.
+         * @param {string} workloadId The  Universally Unique Identifier (UUID) of the workload.
+         * @param {number} updateCount Queue count assigned to the archived configuration.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        internalGetManifestSnapshot(workloadId: string, updateCount: number, options?: any): AxiosPromise<ManifestSnapshotResponse> {
+            return localVarFp.internalGetManifestSnapshot(workloadId, updateCount, options).then((request) => request(axios, basePath));
         },
         /**
          * Lists the workloads in the given scope whose pods reference the ResourceClaimTemplate with the given name, with the pods that use it and the ResourceClaim each pod is bound to. Standalone ResourceClaims are never included. Results are limited to the workloads the caller is permitted to read. Used by assets-service to serve the workloads view of a managed resource claim template. 
@@ -42036,6 +42126,19 @@ export class WorkloadsApi extends BaseAPI {
      */
     public internalEnrichOrgUnitRanking(internalEnrichOrgUnitRankingRequest: InternalEnrichOrgUnitRankingRequest, options?: AxiosRequestConfig) {
         return WorkloadsApiFp(this.configuration).internalEnrichOrgUnitRanking(internalEnrichOrgUnitRankingRequest, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     *
+     * @summary Get the archived YAML configuration for a workload and queue count.
+     * @param {string} workloadId The  Universally Unique Identifier (UUID) of the workload.
+     * @param {number} updateCount Queue count assigned to the archived configuration.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     * @memberof WorkloadsApi
+     */
+    public internalGetManifestSnapshot(workloadId: string, updateCount: number, options?: AxiosRequestConfig) {
+        return WorkloadsApiFp(this.configuration).internalGetManifestSnapshot(workloadId, updateCount, options).then((request) => request(this.axios, this.basePath));
     }
 
     /**

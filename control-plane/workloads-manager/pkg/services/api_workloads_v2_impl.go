@@ -686,28 +686,49 @@ func (w *WorkloadsV2Impl) GetWorkloadV2ById(ctx context.Context, workloadId stri
 		permittedScopes = nil
 	}
 
-	qRecord, dbErr := dao.DbGetWorkload(ctx, workloadId, permittedScopes)
-	if dbErr != nil {
-		return nil, dbErr
-	}
-
-	response := qRecord.ToGetResponse()
-	redactWorkloadV2GetResponseSensitiveValues(&response)
-
-	statusRecord, dbErr := dao.DbGetSyncStatus(ctx, workloadId)
-	if dbErr != nil {
-		if dbErr.Code != http.StatusNotFound {
+	var missingCount int64
+	for {
+		workload, status, dbErr := dao.DbGetWorkloadWithSyncStatus(ctx, workloadId, permittedScopes)
+		if dbErr != nil {
 			return nil, dbErr
 		}
-
-		response.SyncInfo = api.WorkloadV2SyncInfo{
-			Status: api.WORKLOADV2SYNCSTATUS_QUEUED,
+		response := workload.ToGetResponse()
+		redactWorkloadV2GetResponseSensitiveValues(&response)
+		response.SyncInfo.Status = api.WORKLOADV2SYNCSTATUS_QUEUED
+		if status == nil {
+			return &response, nil
 		}
-	} else {
-		response.SyncInfo = statusRecord.ToSyncInfo(qRecord.UpdateCount)
+		response.SyncInfo = status.ToSyncInfo(workload.UpdateCount)
+		if !workload.IsPublicYAMLSubmission() || status.DesiredUpdateCount == 0 {
+			return &response, nil
+		}
+		response.Workload.Metadata.UpdateCount = status.DesiredUpdateCount
+		response.UpdateInfo = &api.WorkloadUpdateInfo{UpdateStatus: status.ToUpdateStatus()}
+		switch count := status.LastAcceptedUpdateCount; count {
+		case 0:
+			return &response, nil
+		case status.DesiredUpdateCount:
+			response.UpdateInfo.LastAccepted = &api.WorkloadConfigurationSnapshot{
+				UpdateCount: count, RawManifest: response.Workload.RawManifest, WorkloadManifest: response.Workload.WorkloadManifest,
+				Configuration: response.Workload.Metadata.Configuration,
+			}
+		default:
+			if count == missingCount {
+				return nil, api.NewError(http.StatusServiceUnavailable, "the last accepted workload configuration is unavailable", nil)
+			}
+			snapshot, err := getManifestSnapshot(ctx, workload.ID, workload.Name, count)
+			if err != nil {
+				// Acceptance can advance and the old snapshot can be pruned between the two service reads.
+				if err.Code == http.StatusNotFound && missingCount == 0 {
+					missingCount = count
+					continue
+				}
+				return nil, api.NewError(http.StatusServiceUnavailable, "the last accepted workload configuration is unavailable", nil)
+			}
+			response.UpdateInfo.LastAccepted = snapshot
+		}
+		return &response, nil
 	}
-
-	return &response, nil
 }
 
 type RecordModifier func(record *models.WorkloadsQueueRecord)

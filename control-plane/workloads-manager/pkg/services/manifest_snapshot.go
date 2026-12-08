@@ -7,6 +7,7 @@ package services
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"time"
 
@@ -16,6 +17,7 @@ import (
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-manager/pkg/database/dao"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-manager/pkg/database/models"
 	workloadsApi "github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/client/generated"
+	"github.com/dsx-ai-factory/run-ai/runai-application-packages/jsonutils/gojsonq"
 	middlewares "github.com/dsx-ai-factory/run-ai/runai-application-packages/old-auth-token-middleware"
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/config"
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/logging"
@@ -34,14 +36,44 @@ func archiveWorkloadManifest(ctx context.Context, outgoing *models.WorkloadsQueu
 		UpdatedAt: outgoing.UpdatedAt, UpdatedBy: outgoing.UpdatedBy,
 		RawManifest: content.RawManifest, EffectiveManifest: content.EffectiveManifest, Configuration: content.Configuration,
 	}
-	// Forward the request context so workloads-service uses the authorized tenant.
-	snapshotCtx, cancel := context.WithTimeout(ctx, time.Duration(config.Get[*ourConfig.Server]().RetryMaxElapsedSec)*time.Second)
+	snapshotCtx, cancel := manifestSnapshotContext(ctx)
 	defer cancel()
-	snapshotCtx = context.WithValue(snapshotCtx, workloadsApi.ContextAccessToken, ctx.Value(middlewares.ContextJwtToken))
 	if saveErr := workloadsClient.Get().SaveManifestSnapshot(snapshotCtx, outgoing.ID, outgoing.UpdateCount, request); saveErr != nil {
 		logging.WithCtx(runaictx.LoggerHook(ctx)).Warnf("Could not confirm manifest snapshot for workload %s at update count %d: %s",
 			outgoing.ID, outgoing.UpdateCount, saveErr.Message)
 		return api.NewError(http.StatusServiceUnavailable, "could not confirm the outgoing workload snapshot was saved", nil)
 	}
 	return nil
+}
+
+func manifestSnapshotContext(ctx context.Context) (context.Context, context.CancelFunc) {
+	ctx = context.WithValue(ctx, workloadsApi.ContextAccessToken, ctx.Value(middlewares.ContextJwtToken))
+	return context.WithTimeout(ctx, time.Duration(config.Get[*ourConfig.Server]().RetryMaxElapsedSec)*time.Second)
+}
+
+func getManifestSnapshot(ctx context.Context, workloadID, workloadName string, count int64) (*api.WorkloadConfigurationSnapshot, *api.Error) {
+	snapshotCtx, cancel := manifestSnapshotContext(ctx)
+	defer cancel()
+	stored, readErr := workloadsClient.Get().GetManifestSnapshot(snapshotCtx, workloadID, count)
+	if readErr != nil {
+		return nil, api.NewError(int(readErr.Code), "could not read workload configuration snapshot", nil)
+	}
+	raw, err := gojsonq.LoadJsonBytes([]byte(stored.RawManifest))
+	if err != nil || raw == nil {
+		return nil, api.NewError(http.StatusServiceUnavailable, "could not decode raw manifest in snapshot", nil)
+	}
+	effective, err := gojsonq.LoadJsonBytes([]byte(stored.EffectiveManifest))
+	if err != nil || effective == nil {
+		return nil, api.NewError(http.StatusServiceUnavailable, "could not decode effective manifest in snapshot", nil)
+	}
+	var configuration *models.WorkloadConfiguration
+	if stored.Configuration != nil {
+		if err := json.Unmarshal([]byte(*stored.Configuration), &configuration); err != nil {
+			return nil, api.NewError(http.StatusServiceUnavailable, "could not decode configuration in snapshot", nil)
+		}
+	}
+	return &api.WorkloadConfigurationSnapshot{
+		UpdateCount: count, RawManifest: copyAndRedactSensitiveValues(raw), WorkloadManifest: copyAndRedactSensitiveValues(effective),
+		Configuration: configuration.ToPublicAPI(workloadName),
+	}, nil
 }

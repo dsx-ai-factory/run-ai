@@ -751,6 +751,42 @@ paths:
         '503':
           $ref: '#/components/responses/503ServiceUnavailable'
   /internal/workloads/{workloadId}/manifest-snapshots/{updateCount}:
+    get:
+      summary: Get the archived YAML configuration for a workload and queue count.
+      operationId: internal_get_manifest_snapshot
+      x-service: workloads
+      x-internal: true
+      x-no-authorization: true
+      x-test-coverage:
+        - control-plane/workloads/pkg/services/manifest_snapshot_http_test.go
+        - control-plane/workloads/pkg/services/manifest_snapshots_test.go
+      tags:
+        - Workloads
+      parameters:
+        - $ref: '#/components/parameters/WorkloadId'
+        - name: updateCount
+          in: path
+          required: true
+          description: Queue count assigned to the archived configuration.
+          schema:
+            type: integer
+            format: int64
+            minimum: 1
+      responses:
+        '200':
+          description: The saved YAML configuration.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ManifestSnapshotResponse'
+        '400':
+          $ref: '#/components/responses/400BadRequest'
+        '404':
+          $ref: '#/components/responses/404NotFound'
+        '412':
+          $ref: '#/components/responses/412PreconditionFailed'
+        '503':
+          $ref: '#/components/responses/503ServiceUnavailable'
     put:
       summary: Save the outgoing YAML configuration before its queue row is replaced.
       operationId: internal_save_manifest_snapshot
@@ -8658,6 +8694,24 @@ components:
         softDelete:
           type: boolean
           example: true
+    ManifestSnapshotResponse:
+      type: object
+      required:
+        - rawManifest
+        - effectiveManifest
+      properties:
+        rawManifest:
+          type: string
+          format: json
+          description: Saved raw manifest encoded as a JSON object.
+        effectiveManifest:
+          type: string
+          format: json
+          description: Saved effective manifest encoded as a JSON object.
+        configuration:
+          type: string
+          format: json
+          description: Saved plugin settings encoded as a JSON object, when present.
     ManifestSnapshotRequest:
       type: object
       required:

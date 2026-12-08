@@ -138,11 +138,17 @@ var defaultPrioritiesAndCategories = workloadsApi.GetAvailablePrioritiesAndCateg
 type manifestSnapshotTestClient struct {
 	*workloads.SimpleMock
 	save func(context.Context, string, int64, workloadsApi.ManifestSnapshotRequest) *workloadsApi.Error
+	get  func(context.Context, string, int64) (*workloadsApi.ManifestSnapshotResponse, *workloadsApi.Error)
 }
 
 func (c *manifestSnapshotTestClient) SaveManifestSnapshot(ctx context.Context, id string, count int64, request workloadsApi.ManifestSnapshotRequest) *workloadsApi.Error {
 	Expect(c.save).NotTo(BeNil(), "unexpected call to save a manifest snapshot")
 	return c.save(ctx, id, count, request)
+}
+
+func (c *manifestSnapshotTestClient) GetManifestSnapshot(ctx context.Context, id string, count int64) (*workloadsApi.ManifestSnapshotResponse, *workloadsApi.Error) {
+	Expect(c.get).NotTo(BeNil(), "unexpected call to read a manifest snapshot")
+	return c.get(ctx, id, count)
 }
 
 type PriorityPreemptCombo struct {
@@ -318,6 +324,99 @@ var _ = Describe("WorkloadsV2Impl", func() {
 			report.ObservedGeneration = convutils.Ref(int64(0))
 			Expect(sendReport(randoms.ClusterId).Code).To(Equal(http.StatusBadRequest))
 		})
+	})
+
+	It("returns requested 130, its rejection and the accepted snapshot of 120 on public GET", func() {
+		archive := &manifestSnapshotTestClient{SimpleMock: defaultWorkloadsMock}
+		workloads.SetMock(archive)
+		_, err := runaidb.DB().Exec("ALTER SEQUENCE workloads_queue_sequence RESTART WITH 120")
+		Expect(err).NotTo(HaveOccurred())
+		containers, found, err := unstructured.NestedSlice(sampleManifest, "spec", "template", "spec", "containers")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(found).To(BeTrue())
+		containers[0].(map[string]interface{})["env"] = []interface{}{map[string]interface{}{
+			"name": "HF_TOKEN", "value": "test-value-to-redact",
+		}}
+		Expect(unstructured.SetNestedSlice(sampleManifest, containers, "spec", "template", "spec", "containers")).To(Succeed())
+		id, submitted := createWorkloadForTest(router, randoms, &api.WorkloadV2CreateRequest{
+			Metadata: api.WorkloadV2MetadataCreateParams{
+				Name: "snapshot-get", ProjectId: randoms.ProjectIdStr,
+				Priority: convutils.Ref("high"), Category: convutils.Ref("train"),
+				Configuration: api.WorkloadV2Configuration{Mnnvl: convutils.Ref(api.MNNVLMODE_NONE)},
+			},
+			Manifest: sampleManifest,
+		})
+		initial := getWorkloadForTest(router, randoms, id)
+		Expect(initial.UpdateInfo).NotTo(BeNil())
+		Expect(initial.UpdateInfo.LastAccepted).To(BeNil())
+		Expect(initial.UpdateInfo.UpdateStatus).To(Equal(api.WorkloadUpdateStatus{UpdateCount: 120, State: api.WORKLOADUPDATESTATE_PENDING}))
+
+		runner := uuid.NewString()
+		sendReport := func(report api.WorkloadUpdateReport) {
+			path := fmt.Sprintf("%s%s/%s/update-result?clusterId=%s", testHost, urlWorkloads, id, randoms.ClusterId)
+			req := httptest.NewRequest(http.MethodPut, path, makePayload(report))
+			req.Header = *headerForAdmin(randoms)
+			resp := httptest.NewRecorder()
+			router.ServeHTTP(resp, req)
+			Expect(resp.Code).To(Equal(http.StatusNoContent), resp.Body.String())
+		}
+		getUpdatesForTest(router, randoms, 0, 50, emptyClusterReports)
+		sendReport(api.WorkloadUpdateReport{RunnerUid: runner, UpdateCount: 120, ObservedGeneration: convutils.Ref(int64(12)), State: api.WORKLOADUPDATEREPORTSTATE_ACCEPTED})
+		accepted := getWorkloadForTest(router, randoms, id).UpdateInfo.LastAccepted
+		Expect(accepted).NotTo(BeNil())
+		Expect(accepted.UpdateCount).To(Equal(int64(120)))
+		Expect(accepted.RawManifest).To(Equal(submitted.RawManifest))
+		Expect(accepted.WorkloadManifest).To(Equal(submitted.WorkloadManifest))
+		Expect(accepted.Configuration).To(Equal(submitted.Metadata.Configuration))
+		Expect(gojsonq.ToBytes(accepted.RawManifest)).NotTo(ContainSubstring("test-value-to-redact"))
+		Expect(gojsonq.ToBytes(accepted.WorkloadManifest)).NotTo(ContainSubstring("test-value-to-redact"))
+
+		var saved *workloadsApi.ManifestSnapshotResponse
+		archive.save = func(_ context.Context, workloadID string, count int64, request workloadsApi.ManifestSnapshotRequest) *workloadsApi.Error {
+			Expect(workloadID).To(Equal(id))
+			Expect(count).To(Equal(int64(120)))
+			Expect(request.RawManifest).To(ContainSubstring("test-value-to-redact"))
+			saved = &workloadsApi.ManifestSnapshotResponse{RawManifest: request.RawManifest, EffectiveManifest: request.EffectiveManifest, Configuration: request.Configuration}
+			return nil
+		}
+		_, err = runaidb.DB().Exec("ALTER SEQUENCE workloads_queue_sequence RESTART WITH 130")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(unstructured.SetNestedField(sampleManifest, "changed", "spec", "selector", "matchLabels", "app")).To(Succeed())
+		requested := updateWorkloadForTest(router, randoms, id, &api.WorkloadV2UpdateRequest{Manifest: sampleManifest})
+		Expect(saved).NotTo(BeNil())
+		getUpdatesForTest(router, randoms, 120, 50, emptyClusterReports)
+		reason, message := "ReconcileFailed", "spec.selector is immutable"
+		sendReport(api.WorkloadUpdateReport{RunnerUid: runner, UpdateCount: 130, State: api.WORKLOADUPDATEREPORTSTATE_ATTEMPT_FAILED,
+			ObservedGeneration: convutils.Ref(int64(13)), Reason: &reason, Message: &message})
+		archive.get = func(_ context.Context, workloadID string, count int64) (*workloadsApi.ManifestSnapshotResponse, *workloadsApi.Error) {
+			Expect(workloadID).To(Equal(id))
+			Expect(count).To(Equal(int64(120)))
+			return saved, nil
+		}
+		result := getWorkloadForTest(router, randoms, id)
+		Expect(result.Workload.Metadata.UpdateCount).To(Equal(int64(130)))
+		Expect(result.Workload.RawManifest).To(Equal(requested.RawManifest))
+		Expect(result.Workload.WorkloadManifest).To(Equal(requested.WorkloadManifest))
+		Expect(result.UpdateInfo.UpdateStatus).To(Equal(api.WorkloadUpdateStatus{UpdateCount: 130, State: api.WORKLOADUPDATESTATE_FAILED, Reason: &reason, Message: &message}))
+		Expect(result.UpdateInfo.LastAccepted).To(Equal(accepted))
+
+		archive.get = func(context.Context, string, int64) (*workloadsApi.ManifestSnapshotResponse, *workloadsApi.Error) {
+			return nil, workloadsApi.NewError(http.StatusNotFound, "snapshot missing")
+		}
+		req := httptest.NewRequest(http.MethodGet, testHost+urlWorkloads+"/"+id, nil)
+		req.Header = *headerForAdmin(randoms)
+		resp := httptest.NewRecorder()
+		router.ServeHTTP(resp, req)
+		Expect(resp.Code).To(Equal(http.StatusServiceUnavailable))
+
+		archive.get = func(context.Context, string, int64) (*workloadsApi.ManifestSnapshotResponse, *workloadsApi.Error) {
+			sendReport(api.WorkloadUpdateReport{RunnerUid: runner, UpdateCount: 130, ObservedGeneration: convutils.Ref(int64(13)), State: api.WORKLOADUPDATEREPORTSTATE_ACCEPTED})
+			return nil, workloadsApi.NewError(http.StatusNotFound, "older snapshot pruned")
+		}
+		retried := getWorkloadForTest(router, randoms, id)
+		Expect(retried.UpdateInfo.UpdateStatus).To(Equal(api.WorkloadUpdateStatus{UpdateCount: 130, State: api.WORKLOADUPDATESTATE_ACCEPTED}))
+		Expect(retried.UpdateInfo.LastAccepted.UpdateCount).To(Equal(int64(130)))
+		Expect(retried.UpdateInfo.LastAccepted.RawManifest).To(Equal(requested.RawManifest))
 	})
 
 	Context("archiving the outgoing public YAML configuration", func() {
@@ -1129,7 +1228,9 @@ var _ = Describe("WorkloadsV2Impl", func() {
 
 			// update should be marked as queue, because the agent did not saw it yet.
 			getPayload := getWorkloadForTest(router, randoms, id)
-			testutils.Expect(getPayload.Workload.Metadata).ToEqual(expectedMeta)
+			expectedGetMeta := *expectedMeta
+			expectedGetMeta.UpdateCount = 1
+			testutils.Expect(getPayload.Workload.Metadata).ToEqual(expectedGetMeta)
 			testutils.Expect(getPayload.Workload.RawManifest).ToEqual(sampleManifest)
 			Expect(len(getPayload.Workload.WorkloadManifest)).NotTo(Equal(0))
 			Expect(getPayload.Workload.DesiredPhase).To(Equal(api.DESIREDPHASE_RUNNING))
@@ -1147,7 +1248,7 @@ var _ = Describe("WorkloadsV2Impl", func() {
 			Expect(updates.Workloads[0]).To(Equal(expectedUpdate))
 
 			getPayload = getWorkloadForTest(router, randoms, id)
-			testutils.Expect(getPayload.Workload.Metadata).ToEqual(expectedMeta)
+			testutils.Expect(getPayload.Workload.Metadata).ToEqual(expectedGetMeta)
 			testutils.Expect(getPayload.Workload.RawManifest).ToEqual(sampleManifest)
 			Expect(len(getPayload.Workload.WorkloadManifest)).NotTo(Equal(0))
 			Expect(getPayload.Workload.DesiredPhase).To(Equal(api.DESIREDPHASE_RUNNING))
@@ -1176,7 +1277,7 @@ var _ = Describe("WorkloadsV2Impl", func() {
 
 			// now the status changed to synced because agent reported processing of this workload
 			getPayload = getWorkloadForTest(router, randoms, id)
-			testutils.Expect(getPayload.Workload.Metadata).ToEqual(expectedMeta)
+			testutils.Expect(getPayload.Workload.Metadata).ToEqual(expectedGetMeta)
 			testutils.Expect(getPayload.Workload.RawManifest).ToEqual(sampleManifest)
 			Expect(len(getPayload.Workload.WorkloadManifest)).NotTo(Equal(0))
 			Expect(getPayload.Workload.DesiredPhase).To(Equal(api.DESIREDPHASE_RUNNING))
@@ -1197,7 +1298,7 @@ var _ = Describe("WorkloadsV2Impl", func() {
 			Expect(updates.Workloads[0]).To(Equal(expectedUpdate))
 
 			getPayload = getWorkloadForTest(router, randoms, id)
-			testutils.Expect(getPayload.Workload.Metadata).ToEqual(expectedMeta)
+			testutils.Expect(getPayload.Workload.Metadata).ToEqual(expectedGetMeta)
 			testutils.Expect(getPayload.Workload.RawManifest).ToEqual(sampleManifest)
 			Expect(len(getPayload.Workload.WorkloadManifest)).NotTo(Equal(0))
 			Expect(getPayload.Workload.DesiredPhase).To(Equal(api.DESIREDPHASE_DELETED))

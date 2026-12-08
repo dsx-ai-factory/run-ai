@@ -2070,9 +2070,8 @@
                 "$ref": "#/components/schemas/UpdateCount"
               }
             ],
-            "description": "Queue count assigned when workloads-manager saves a typed workload submitted through the internal create or update endpoint.",
-            "example": 12345,
-            "x-internal": true
+            "description": "Count assigned to the saved configuration. Returned by GET for a tracked YAML workload and by internal create and update for typed workloads.",
+            "example": 12345
           },
           "gvk": {
             "$ref": "#/components/schemas/GVK"
@@ -2227,6 +2226,81 @@
           }
         }
       },
+      "WorkloadUpdateState": {
+        "type": "string",
+        "description": "Pending awaits a cluster result. Delivered confirms delivery to the WorkloadRunner when a reconcile cannot be attributed to this update. Accepted confirms a successful reconcile of the workload resource. Failed indicates a delivery or reconcile error.",
+        "enum": [
+          "Pending",
+          "Delivered",
+          "Accepted",
+          "Failed"
+        ]
+      },
+      "WorkloadUpdateStatus": {
+        "type": "object",
+        "description": "Result of the latest requested configuration.",
+        "required": [
+          "updateCount",
+          "state"
+        ],
+        "properties": {
+          "updateCount": {
+            "$ref": "#/components/schemas/UpdateCount"
+          },
+          "state": {
+            "$ref": "#/components/schemas/WorkloadUpdateState"
+          },
+          "reason": {
+            "type": "string",
+            "x-go-pointer": true
+          },
+          "message": {
+            "type": "string",
+            "x-go-pointer": true
+          }
+        }
+      },
+      "WorkloadConfigurationSnapshot": {
+        "type": "object",
+        "nullable": true,
+        "description": "The saved configuration with the highest updateCount confirmed by a successful workload resource reconcile. Null until the first confirmation.",
+        "required": [
+          "updateCount",
+          "rawManifest",
+          "workloadManifest"
+        ],
+        "properties": {
+          "updateCount": {
+            "$ref": "#/components/schemas/UpdateCount"
+          },
+          "rawManifest": {
+            "$ref": "#/components/schemas/Manifest"
+          },
+          "workloadManifest": {
+            "$ref": "#/components/schemas/Manifest"
+          },
+          "configuration": {
+            "$ref": "#/components/schemas/WorkloadV2Configuration"
+          }
+        }
+      },
+      "WorkloadUpdateInfo": {
+        "type": "object",
+        "nullable": true,
+        "description": "Update tracking for a public YAML workload.",
+        "required": [
+          "updateStatus",
+          "lastAccepted"
+        ],
+        "properties": {
+          "updateStatus": {
+            "$ref": "#/components/schemas/WorkloadUpdateStatus"
+          },
+          "lastAccepted": {
+            "$ref": "#/components/schemas/WorkloadConfigurationSnapshot"
+          }
+        }
+      },
       "WorkloadV2GetResponse": {
         "type": "object",
         "required": [
@@ -2238,6 +2312,9 @@
           },
           "syncInfo": {
             "$ref": "#/components/schemas/WorkloadV2SyncInfo"
+          },
+          "updateInfo": {
+            "$ref": "#/components/schemas/WorkloadUpdateInfo"
           }
         }
       },

@@ -17680,6 +17680,42 @@ paths:
         '503':
           $ref: '#/components/responses/503ServiceUnavailable'
   '/internal/workloads/{workloadId}/manifest-snapshots/{updateCount}':
+    get:
+      summary: Get the archived YAML configuration for a workload and queue count.
+      operationId: internal_get_manifest_snapshot
+      x-service: workloads
+      x-internal: true
+      x-no-authorization: true
+      x-test-coverage:
+        - control-plane/workloads/pkg/services/manifest_snapshot_http_test.go
+        - control-plane/workloads/pkg/services/manifest_snapshots_test.go
+      tags:
+        - Workloads
+      parameters:
+        - $ref: '#/components/parameters/WorkloadId'
+        - name: updateCount
+          in: path
+          required: true
+          description: Queue count assigned to the archived configuration.
+          schema:
+            type: integer
+            format: int64
+            minimum: 1
+      responses:
+        '200':
+          description: The saved YAML configuration.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ManifestSnapshotResponse'
+        '400':
+          $ref: '#/components/responses/400BadRequest'
+        '404':
+          $ref: '#/components/responses/404NotFound'
+        '412':
+          $ref: '#/components/responses/412PreconditionFailed'
+        '503':
+          $ref: '#/components/responses/503ServiceUnavailable'
     put:
       summary: Save the outgoing YAML configuration before its queue row is replaced.
       operationId: internal_save_manifest_snapshot
@@ -52617,6 +52653,24 @@ components:
         softDelete:
           type: boolean
           example: true
+    ManifestSnapshotResponse:
+      type: object
+      required:
+        - rawManifest
+        - effectiveManifest
+      properties:
+        rawManifest:
+          type: string
+          format: json
+          description: Saved raw manifest encoded as a JSON object.
+        effectiveManifest:
+          type: string
+          format: json
+          description: Saved effective manifest encoded as a JSON object.
+        configuration:
+          type: string
+          format: json
+          description: 'Saved plugin settings encoded as a JSON object, when present.'
     ManifestSnapshotRequest:
       type: object
       required:
@@ -58570,10 +58624,10 @@ components:
           allOf:
             - $ref: '#/components/schemas/UpdateCount'
           description: >-
-            Queue count assigned when workloads-manager saves a typed workload
-            submitted through the internal create or update endpoint.
+            Count assigned to the saved configuration. Returned by GET for a
+            tracked YAML workload and by internal create and update for typed
+            workloads.
           example: 12345
-          x-internal: true
         gvk:
           $ref: '#/components/schemas/GVK'
         projectName:
@@ -58668,6 +58722,67 @@ components:
           type: string
           maxLength: 250
           pattern: .*
+    WorkloadUpdateState:
+      type: string
+      description: >-
+        Pending awaits a cluster result. Delivered confirms delivery to the
+        WorkloadRunner when a reconcile cannot be attributed to this update.
+        Accepted confirms a successful reconcile of the workload resource.
+        Failed indicates a delivery or reconcile error.
+      enum:
+        - Pending
+        - Delivered
+        - Accepted
+        - Failed
+    WorkloadUpdateStatus:
+      type: object
+      description: Result of the latest requested configuration.
+      required:
+        - updateCount
+        - state
+      properties:
+        updateCount:
+          $ref: '#/components/schemas/UpdateCount'
+        state:
+          $ref: '#/components/schemas/WorkloadUpdateState'
+        reason:
+          type: string
+          x-go-pointer: true
+        message:
+          type: string
+          x-go-pointer: true
+    WorkloadConfigurationSnapshot:
+      type: object
+      nullable: true
+      description: >-
+        The saved configuration with the highest updateCount confirmed by a
+        successful workload resource reconcile. Null until the first
+        confirmation.
+      required:
+        - updateCount
+        - rawManifest
+        - workloadManifest
+      properties:
+        updateCount:
+          $ref: '#/components/schemas/UpdateCount'
+        rawManifest:
+          $ref: '#/components/schemas/Manifest'
+        workloadManifest:
+          $ref: '#/components/schemas/Manifest'
+        configuration:
+          $ref: '#/components/schemas/WorkloadV2Configuration'
+    WorkloadUpdateInfo:
+      type: object
+      nullable: true
+      description: Update tracking for a public YAML workload.
+      required:
+        - updateStatus
+        - lastAccepted
+      properties:
+        updateStatus:
+          $ref: '#/components/schemas/WorkloadUpdateStatus'
+        lastAccepted:
+          $ref: '#/components/schemas/WorkloadConfigurationSnapshot'
     WorkloadV2GetResponse:
       type: object
       required:
@@ -58677,6 +58792,8 @@ components:
           $ref: '#/components/schemas/WorkloadV2'
         syncInfo:
           $ref: '#/components/schemas/WorkloadV2SyncInfo'
+        updateInfo:
+          $ref: '#/components/schemas/WorkloadUpdateInfo'
     WorkloadV2MetadataUpdateParams:
       type: object
       properties:

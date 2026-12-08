@@ -348,6 +348,7 @@ pkg/api/model_list_categories_200_response.go
 pkg/api/model_list_pods_200_response.go
 pkg/api/model_list_workload_types_200_response.go
 pkg/api/model_manifest_snapshot_request.go
+pkg/api/model_manifest_snapshot_response.go
 pkg/api/model_master_spec.go
 pkg/api/model_master_template_spec.go
 pkg/api/model_match_expression.go

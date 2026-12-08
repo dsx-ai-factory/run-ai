@@ -1,0 +1,16 @@
+type: object
+nullable: true
+description: The saved configuration with the highest updateCount confirmed by a successful workload resource reconcile. Null until the first confirmation.
+required:
+  - updateCount
+  - rawManifest
+  - workloadManifest
+properties:
+  updateCount:
+    $ref: "../../../../../infra/openapi/docs/schemas/sync/UpdateCount.yaml"
+  rawManifest:
+    $ref: "./Manifest.yaml"
+  workloadManifest:
+    $ref: "./Manifest.yaml"
+  configuration:
+    $ref: "./WorkloadV2Configuration.yaml"

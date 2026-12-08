@@ -56,6 +56,26 @@ func (*SyncStatusRecord) TableName() string {
 	return SyncStatusTableName
 }
 
+func (q *SyncStatusRecord) ToUpdateStatus() api.WorkloadUpdateStatus {
+	result := api.WorkloadUpdateStatus{UpdateCount: q.DesiredUpdateCount, State: api.WORKLOADUPDATESTATE_PENDING}
+	if q.ControllerUpdateCount == q.DesiredUpdateCount {
+		switch q.ControllerUpdateState {
+		case api.WORKLOADUPDATEREPORTSTATE_ACCEPTED:
+			result.State = api.WORKLOADUPDATESTATE_ACCEPTED
+		case api.WORKLOADUPDATEREPORTSTATE_ATTEMPT_FAILED:
+			result.State = api.WORKLOADUPDATESTATE_FAILED
+		case api.WORKLOADUPDATEREPORTSTATE_DELIVERED:
+			result.State = api.WORKLOADUPDATESTATE_DELIVERED
+		}
+		result.Reason = q.ControllerUpdateReason
+		result.Message = q.ControllerUpdateMessage
+	} else if q.ProcessedByAgent == q.DesiredUpdateCount && !convutils.IsEmptyOrNull(q.SyncMessage) {
+		result.State = api.WORKLOADUPDATESTATE_FAILED
+		result.Message = q.SyncMessage
+	}
+	return result
+}
+
 func (q *SyncStatusRecord) ToSyncInfo(updateCount int64) api.WorkloadV2SyncInfo {
 	var result api.WorkloadV2SyncInfo
 

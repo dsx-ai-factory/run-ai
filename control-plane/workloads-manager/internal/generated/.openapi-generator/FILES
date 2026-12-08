@@ -91,9 +91,13 @@ pkg/api/model_system_info.go
 pkg/api/model_toleration.go
 pkg/api/model_toleration_effect.go
 pkg/api/model_toleration_operator.go
+pkg/api/model_workload_configuration_snapshot.go
 pkg/api/model_workload_run_state_request.go
+pkg/api/model_workload_update_info.go
 pkg/api/model_workload_update_report.go
 pkg/api/model_workload_update_report_state.go
+pkg/api/model_workload_update_state.go
+pkg/api/model_workload_update_status.go
 pkg/api/model_workload_v2.go
 pkg/api/model_workload_v2_configuration.go
 pkg/api/model_workload_v2_configuration_inference_routing.go

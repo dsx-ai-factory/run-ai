@@ -18,7 +18,7 @@ import (
 	. "github.com/onsi/gomega"
 )
 
-var _ = Describe("Internal manifest snapshot save", func() {
+var _ = Describe("Internal manifest snapshots", func() {
 	var id string
 	var ctx context.Context
 	var request api.ManifestSnapshotRequest
@@ -70,12 +70,45 @@ var _ = Describe("Internal manifest snapshot save", func() {
 		Expect(save(ctx, 130, changed)).To(Equal(http.StatusNoContent))
 	})
 
+	It("reads only the requested tenant, workload and count", func() {
+		Expect(save(ctx, 120, request)).To(Equal(http.StatusNoContent))
+		newer := request
+		newer.RawManifest = `{"replicas":3}`
+		Expect(save(ctx, 130, newer)).To(Equal(http.StatusNoContent))
+
+		result, err := service.InternalGetManifestSnapshot(ctx, id, 120)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(result.Code).To(Equal(http.StatusOK))
+		snapshot := result.Body.(*api.ManifestSnapshotResponse)
+		Expect(snapshot.RawManifest).To(ContainSubstring("9007199254740993"))
+		Expect(snapshot.RawManifest).To(MatchJSON(request.RawManifest))
+		Expect(snapshot.EffectiveManifest).To(MatchJSON(request.EffectiveManifest))
+		Expect(snapshot.Configuration).To(MatchJSON(request.Configuration))
+
+		otherTenant := testing.SetContext(testing.TestTenant2, testing.TestUser, nil)
+		for _, lookup := range []struct {
+			ctx   context.Context
+			id    string
+			count int64
+		}{{otherTenant, id, 120}, {ctx, uuid.NewString(), 120}, {ctx, id, 121}} {
+			result, err := service.InternalGetManifestSnapshot(lookup.ctx, lookup.id, lookup.count)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(result.Code).To(Equal(http.StatusNotFound))
+		}
+	})
+
 	It("distinguishes an absent configuration from an empty object", func() {
 		request.Configuration = ""
 		Expect(save(ctx, 120, request)).To(Equal(http.StatusNoContent))
 		request.Configuration = "{}"
 		Expect(save(ctx, 120, request)).To(Equal(http.StatusConflict))
 		Expect(save(ctx, 130, request)).To(Equal(http.StatusNoContent))
+		for count, want := range map[int64]string{120: "", 130: "{}"} {
+			result, err := service.InternalGetManifestSnapshot(ctx, id, count)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(result.Code).To(Equal(http.StatusOK))
+			Expect(result.Body.(*api.ManifestSnapshotResponse).Configuration).To(Equal(want))
+		}
 	})
 
 	It("compares empty metadata when confirming a retry", func() {
@@ -92,6 +125,9 @@ var _ = Describe("Internal manifest snapshot save", func() {
 			VALUES (?, 120, 'workflow_spec', 1, ?, 'p1', 'Workflow', 'pipeline', 'creator', now(), 'editor', now(), '{"groups":[]}')`, id, request.ClusterId)
 		Expect(err).NotTo(HaveOccurred())
 		Expect(save(ctx, 120, request)).To(Equal(http.StatusConflict))
+		response, err := service.InternalGetManifestSnapshot(ctx, id, 120)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(response.Code).To(Equal(http.StatusNotFound))
 		var native bool
 		Expect(runaidb.DB().Raw(`SELECT snapshot_kind = 'workflow_spec' AND spec = '{"groups":[]}'::jsonb
 			FROM workloads_v2_snapshots WHERE id = ? AND update_count = 120`, id).Row().Scan(&native)).To(Succeed())

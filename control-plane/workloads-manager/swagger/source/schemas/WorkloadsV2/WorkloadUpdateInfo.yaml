@@ -1,0 +1,11 @@
+type: object
+nullable: true
+description: Update tracking for a public YAML workload.
+required:
+  - updateStatus
+  - lastAccepted
+properties:
+  updateStatus:
+    $ref: "./WorkloadUpdateStatus.yaml"
+  lastAccepted:
+    $ref: "./WorkloadConfigurationSnapshot.yaml"

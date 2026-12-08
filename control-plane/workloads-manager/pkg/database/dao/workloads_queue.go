@@ -7,6 +7,7 @@ package dao
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"net/http"
@@ -134,6 +135,37 @@ func DbMarkWorkloadDeleted(ctx context.Context, record *models.WorkloadsQueueRec
 }
 
 func DbGetWorkload(ctx context.Context, workloadId string, permittedScopes *authorization.PermittedScopes) (*models.WorkloadsQueueRecord, *api.Error) {
+	return getWorkload(ctx, runaidb.DB().WithContext(ctx), workloadId, permittedScopes)
+}
+
+// Read the manifest and result from the same database snapshot. A concurrent PUT
+// can otherwise pair the old manifest with the new desired count.
+func DbGetWorkloadWithSyncStatus(ctx context.Context, workloadID string, scopes *authorization.PermittedScopes) (*models.WorkloadsQueueRecord, *models.SyncStatusRecord, *api.Error) {
+	var workload *models.WorkloadsQueueRecord
+	var status *models.SyncStatusRecord
+	err := runaidb.DB().WithContext(ctx).Transaction(func(tx orm.DB) error {
+		var readErr *api.Error
+		workload, readErr = getWorkload(ctx, tx, workloadID, scopes)
+		if readErr != nil {
+			return readErr
+		}
+		status, readErr = getSyncStatus(ctx, tx, workloadID)
+		if readErr != nil && readErr.Code != http.StatusNotFound {
+			return readErr
+		}
+		return nil
+	}, &sql.TxOptions{Isolation: sql.LevelRepeatableRead, ReadOnly: true})
+	if err != nil {
+		var readErr *api.Error
+		if errors.As(err, &readErr) {
+			return nil, nil, readErr
+		}
+		return nil, nil, api.NewError(http.StatusServiceUnavailable, "could not read workload and sync status", err)
+	}
+	return workload, status, nil
+}
+
+func getWorkload(ctx context.Context, db orm.DB, workloadId string, permittedScopes *authorization.PermittedScopes) (*models.WorkloadsQueueRecord, *api.Error) {
 	dbErr := api.NewError(http.StatusServiceUnavailable, fmt.Sprintf("Failed to get by id: %s", workloadId), nil)
 
 	var record models.WorkloadsQueueRecord
@@ -142,7 +174,7 @@ func DbGetWorkload(ctx context.Context, workloadId string, permittedScopes *auth
 		ID: workloadId,
 	}
 
-	tx := runaidb.DB().WithContext(ctx).Model(record).Unscoped().Where(&filters)
+	tx := db.Model(record).Unscoped().Where(&filters)
 	tx = addPermittedScopesQueries(tx, ctx, permittedScopes)
 
 	if err := tx.First(&record); err != nil {

@@ -21,6 +21,7 @@ Method | HTTP request | Description
 [**GetWorkloadsTelemetry**](WorkloadsAPI.md#GetWorkloadsTelemetry) | **Get** /api/v1/workloads/telemetry | Get the workloads telemetry.
 [**InternalCreateWorkload**](WorkloadsAPI.md#InternalCreateWorkload) | **Post** /internal/workloads | Create a workload by the control plane.
 [**InternalEnrichOrgUnitRanking**](WorkloadsAPI.md#InternalEnrichOrgUnitRanking) | **Post** /internal/workloads/enrich-ranking | Enrich org unit ranking with workload counts (Internal API).
+[**InternalGetManifestSnapshot**](WorkloadsAPI.md#InternalGetManifestSnapshot) | **Get** /internal/workloads/{workloadId}/manifest-snapshots/{updateCount} | Get the archived YAML configuration for a workload and queue count.
 [**InternalGetResourceClaimTemplateWorkloads**](WorkloadsAPI.md#InternalGetResourceClaimTemplateWorkloads) | **Post** /internal/workloads/resource-claim-templates/workloads | List the workloads referencing a resource claim template (Internal API).
 [**InternalPatchWorkloadPhase**](WorkloadsAPI.md#InternalPatchWorkloadPhase) | **Patch** /internal/workloads/{workloadId} | patch the workload phase from the client.
 [**InternalSaveManifestSnapshot**](WorkloadsAPI.md#InternalSaveManifestSnapshot) | **Put** /internal/workloads/{workloadId}/manifest-snapshots/{updateCount} | Save the outgoing YAML configuration before its queue row is replaced.
@@ -1266,6 +1267,77 @@ Name | Type | Description  | Notes
 ### HTTP request headers
 
 - **Content-Type**: application/json
+- **Accept**: application/json
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints)
+[[Back to Model list]](../README.md#documentation-for-models)
+[[Back to README]](../README.md)
+
+
+## InternalGetManifestSnapshot
+
+> ManifestSnapshotResponse InternalGetManifestSnapshot(ctx, workloadId, updateCount).Execute()
+
+Get the archived YAML configuration for a workload and queue count.
+
+### Example
+
+```go
+package main
+
+import (
+	"context"
+	"fmt"
+	"os"
+	openapiclient "github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/client"
+)
+
+func main() {
+	workloadId := "38400000-8cf0-11bd-b23e-10b96e4ef00d" // string | The  Universally Unique Identifier (UUID) of the workload.
+	updateCount := int64(789) // int64 | Queue count assigned to the archived configuration.
+
+	configuration := openapiclient.NewConfiguration()
+	apiClient := openapiclient.NewAPIClient(configuration)
+	resp, r, err := apiClient.WorkloadsAPI.InternalGetManifestSnapshot(context.Background(), workloadId, updateCount).Execute()
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "Error when calling `WorkloadsAPI.InternalGetManifestSnapshot``: %v\n", err)
+		fmt.Fprintf(os.Stderr, "Full HTTP response: %v\n", r)
+	}
+	// response from `InternalGetManifestSnapshot`: ManifestSnapshotResponse
+	fmt.Fprintf(os.Stdout, "Response from `WorkloadsAPI.InternalGetManifestSnapshot`: %v\n", resp)
+}
+```
+
+### Path Parameters
+
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+**ctx** | **context.Context** | context for authentication, logging, cancellation, deadlines, tracing, etc.
+**workloadId** | **string** | The  Universally Unique Identifier (UUID) of the workload. |
+**updateCount** | **int64** | Queue count assigned to the archived configuration. |
+
+### Other Parameters
+
+Other parameters are passed through a pointer to a apiInternalGetManifestSnapshotRequest struct via the builder pattern
+
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+
+
+
+### Return type
+
+[**ManifestSnapshotResponse**](ManifestSnapshotResponse.md)
+
+### Authorization
+
+[bearerAuth](../README.md#bearerAuth)
+
+### HTTP request headers
+
+- **Content-Type**: Not defined
 - **Accept**: application/json
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints)
