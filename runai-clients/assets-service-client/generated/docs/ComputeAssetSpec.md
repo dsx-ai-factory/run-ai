@@ -18,6 +18,7 @@ Name | Type | Description | Notes
 **GpuPortionLimit** | Pointer to **NullableFloat64** | Deprecated. Use gpuMemoryPortionLimit instead. Limitations on the portion consumed by the workload, per GPU device. The system guarantees The gpuPotionLimit must be no less than the gpuPortionRequest. | [optional] 
 **GpuPortionRequest** | Pointer to **NullableFloat64** | Deprecated. Use gpuMemoryPortionRequest instead. Required if and only if gpuRequestType is portion. States the portion of the GPU to allocate for the created workload, per GPU device, between 0 and 1. The default is no allocated GPUs. | [optional] 
 **GpuRequestType** | Pointer to [**NullableGpuRequestType**](GpuRequestType.md) |  | [optional] 
+**GpuType** | Pointer to **NullableString** | Exact device model label value required on the workload&#39;s nodes. Only the lowercase value any clears the model restriction. | [optional] 
 **LargeShmRequest** | Pointer to **NullableBool** | A large /dev/shm device to mount into a container running the created workload. An shm is a shared file system mounted on RAM. | [optional] 
 
 ## Methods
@@ -529,6 +530,41 @@ HasGpuRequestType returns a boolean if a field has been set.
 `func (o *ComputeAssetSpec) UnsetGpuRequestType()`
 
 UnsetGpuRequestType ensures that no value is present for GpuRequestType, not even an explicit nil
+### GetGpuType
+
+`func (o *ComputeAssetSpec) GetGpuType() string`
+
+GetGpuType returns the GpuType field if non-nil, zero value otherwise.
+
+### GetGpuTypeOk
+
+`func (o *ComputeAssetSpec) GetGpuTypeOk() (*string, bool)`
+
+GetGpuTypeOk returns a tuple with the GpuType field if it's non-nil, zero value otherwise
+and a boolean to check if the value has been set.
+
+### SetGpuType
+
+`func (o *ComputeAssetSpec) SetGpuType(v string)`
+
+SetGpuType sets GpuType field to given value.
+
+### HasGpuType
+
+`func (o *ComputeAssetSpec) HasGpuType() bool`
+
+HasGpuType returns a boolean if a field has been set.
+
+### SetGpuTypeNil
+
+`func (o *ComputeAssetSpec) SetGpuTypeNil(b bool)`
+
+ SetGpuTypeNil sets the value for GpuType to be an explicit nil
+
+### UnsetGpuType
+`func (o *ComputeAssetSpec) UnsetGpuType()`
+
+UnsetGpuType ensures that no value is present for GpuType, not even an explicit nil
 ### GetLargeShmRequest
 
 `func (o *ComputeAssetSpec) GetLargeShmRequest() bool`

@@ -358,6 +358,7 @@ fields:
         defaults: resources/GpuType.yaml
         rules: ../policy_rules/StringRules.yaml
         targets:
+          - AssetsComputeSpec
           - SupersetSpec
           - SupersetDefaults
           - SupersetRules

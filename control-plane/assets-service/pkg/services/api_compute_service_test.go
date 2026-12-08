@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"time"
 
 	"github.com/dsx-ai-factory/run-ai/control-plane/assets-service/pkg/clients/org_unit"
@@ -665,6 +666,52 @@ var _ = Describe("compute asset specific tests", func() {
 		})
 	})
 
+	Context("compute asset GPU type", func() {
+		DescribeTable("round trips the model and clears it on replacement", func(clearSpec map[string]any) {
+			creation := buildRandomTenantCompute()
+			creation.Spec = &api.ComputeAssetSpec{GpuType: convutils.Ref("NVIDIA-H100-80GB-HBM3")}
+			asset, _, _ := createComputeAsset(creation, router, headerForAdmin(randoms))
+			Expect(asset.Spec.GpuType).To(Equal(creation.Spec.GpuType))
+			validateAssetSpec(randoms, router, urlCompute, asset.Meta.Id, creation.Spec)
+			Expect(fetchComputeAssets(router, randoms, urlCompute).Entries).To(ContainElement(And(
+				HaveField("Meta.Id", asset.Meta.Id), HaveField("Spec.GpuType", creation.Spec.GpuType),
+			)))
+
+			update := map[string]any{"meta": map[string]string{"name": creation.Meta.Name}, "spec": clearSpec}
+			updateAssetSpec(randoms, router, urlCompute, asset.Meta.Id, update)
+			validateAssetSpec(randoms, router, urlCompute, asset.Meta.Id, &api.ComputeAssetSpec{})
+		},
+			Entry("omitted", map[string]any{}),
+			Entry("null", map[string]any{"gpuType": nil}),
+			Entry("lowercase any", map[string]any{"gpuType": "any"}),
+		)
+
+		DescribeTable("only treats lowercase any as an unconstrained model", func(input string, expected *string) {
+			creation := buildRandomTenantCompute()
+			creation.Spec = &api.ComputeAssetSpec{GpuType: &input}
+			asset, _, _ := createComputeAsset(creation, router, headerForAdmin(randoms))
+			Expect(asset.Spec.GpuType).To(Equal(expected))
+			validateAssetSpec(randoms, router, urlCompute, asset.Meta.Id, &api.ComputeAssetSpec{GpuType: expected})
+		},
+			Entry("reserved value", "any", (*string)(nil)),
+			Entry("case-sensitive model", "Any", convutils.Ref("Any")),
+		)
+
+		DescribeTable("rejects malformed model labels", func(model string) {
+			creation := buildRandomTenantCompute()
+			creation.Spec = &api.ComputeAssetSpec{GpuType: &model}
+			req := httptest.NewRequest(http.MethodPost, urlCompute, makePayload(creation))
+			req.Header = *headerForAdmin(randoms)
+			res := httptest.NewRecorder()
+			router.ServeHTTP(res, req)
+			Expect(res.Code).To(Equal(http.StatusBadRequest), res.Body.String())
+		},
+			Entry("empty", ""),
+			Entry("contains a slash", "NVIDIA/H100"),
+			Entry("exceeds label length", strings.Repeat("a", 64)),
+		)
+	})
+
 	Context("update compute asset's spec", func() {
 		It("should allow changing all fields", func() {
 			url := urlCompute
@@ -675,6 +722,7 @@ var _ = Describe("compute asset specific tests", func() {
 				GpuDevicesRequest: convutils.Ref(int32(1)),
 				GpuRequestType:    convutils.Ref(api.GPUREQUESTTYPE_MEMORY),
 				GpuComputeMode:    convutils.Ref(api.GPUCOMPUTEMODE_TIME_SLICING),
+				GpuType:           convutils.Ref("H100"),
 				GpuMemoryRequest:  convutils.Ref("2G"),
 				GpuMemoryLimit:    convutils.Ref("4G"),
 				CpuCoreRequest:    convutils.Ref(2.5),
@@ -704,6 +752,7 @@ var _ = Describe("compute asset specific tests", func() {
 					GpuDevicesRequest:       convutils.Ref(int32(1)),
 					GpuRequestType:          convutils.Ref(api.GPUREQUESTTYPE_PORTION),
 					GpuComputeMode:          convutils.Ref(api.GPUCOMPUTEMODE_SM_SHARING),
+					GpuType:                 convutils.Ref("A100"),
 					GpuMemoryPortionRequest: convutils.Ref(0.2),
 					GpuMemoryPortionLimit:   convutils.Ref(0.4),
 					CpuCoreRequest:          convutils.Ref(5.0),

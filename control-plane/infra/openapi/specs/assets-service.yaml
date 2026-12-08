@@ -4778,6 +4778,13 @@ components:
         - portion
         - memory
       nullable: true
+    GpuType:
+      description: Exact device model label value required on the workload's nodes. Only the lowercase value any clears the model restriction.
+      type: string
+      nullable: true
+      minLength: 1
+      maxLength: 63
+      example: NVIDIA-H100-80GB-HBM3
     LargeShmRequest:
       description: A large /dev/shm device to mount into a container running the created workload. An shm is a shared file system mounted on RAM.
       type: boolean
@@ -4813,6 +4820,8 @@ components:
           $ref: '#/components/schemas/GpuPortionRequest'
         gpuRequestType:
           $ref: '#/components/schemas/GpuRequestType'
+        gpuType:
+          $ref: '#/components/schemas/GpuType'
         largeShmRequest:
           $ref: '#/components/schemas/LargeShmRequest'
       type: object
@@ -8346,13 +8355,6 @@ components:
         $ref: '#/components/schemas/EnvironmentVariable'
       maxItems: 1000
       nullable: true
-    GpuType:
-      description: Exact device model label value required on the workload's nodes. Only the lowercase value any clears the model restriction.
-      type: string
-      nullable: true
-      minLength: 1
-      maxLength: 63
-      example: NVIDIA-H100-80GB-HBM3
     Privileged:
       description: Allow the container running the workload to operate in privileged mode, granting it elevated access to the host system. When enabled, the container receives all Linux capabilities, unrestricted access to host devices, and is exempt from security constraints. This effectively removes many of the isolation boundaries between the container and the host.
       type: boolean

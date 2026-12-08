@@ -296,13 +296,21 @@ func mutateTemplate(template *api.SupersetTemplate, workloadType api.WorkloadTyp
 		return api.NewError(int(buildErr.Code), buildErr.Message, nil)
 	}
 
+	// Only the combined spec inherits a linked GPU model. The saved template value
+	// becomes effective again if the asset later clears its selection.
 	if combinedSpec != nil {
+		if model, _ := assetsAsFlat.Worker.GetGpuTypeOk(); model != nil {
+			combinedSpec.GpuType = model
+		}
 		template.CombinedSpec = *combinedSpec
 	} else {
 		template.CombinedSpec = api.SupersetSpec{}
 	}
 
 	if combinedMasterSpec != nil {
+		if model, _ := assetsAsFlat.Master.Get().GetGpuTypeOk(); model != nil {
+			combinedMasterSpec.GpuType = model
+		}
 		template.CombinedMasterSpec = &api.MasterTemplateSpec{}
 
 		copyErr := convutils.CopySpecs(template.CombinedMasterSpec, combinedMasterSpec)

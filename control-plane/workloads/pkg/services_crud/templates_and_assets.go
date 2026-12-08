@@ -81,7 +81,7 @@ func loadTemplate(ctx context.Context, params *createWorkloadParams, masterSameA
 func loadAssets(ctx context.Context, params *createWorkloadParams,
 	masterSameAsWorker bool,
 ) (map[string]interface{}, *api.Error) {
-	if params.AssetIds == nil && params.MasterAssetIds == nil {
+	if params.AssetIds == nil && params.MasterAssetIds == nil && params.LeaderAssetIds == nil {
 		return nil, nil
 	}
 

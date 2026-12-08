@@ -50,6 +50,8 @@ type ComputeAssetSpec struct {
 	// Deprecated
 	GpuPortionRequest NullableFloat64        `json:"gpuPortionRequest,omitempty"`
 	GpuRequestType    NullableGpuRequestType `json:"gpuRequestType,omitempty"`
+	// Exact device model label value required on the workload's nodes. Only the lowercase value any clears the model restriction.
+	GpuType NullableString `json:"gpuType,omitempty"`
 	// A large /dev/shm device to mount into a container running the created workload. An shm is a shared file system mounted on RAM.
 	LargeShmRequest NullableBool `json:"largeShmRequest,omitempty"`
 }
@@ -669,6 +671,49 @@ func (o *ComputeAssetSpec) UnsetGpuRequestType() {
 	o.GpuRequestType.Unset()
 }
 
+// GetGpuType returns the GpuType field value if set, zero value otherwise (both if not set or set to explicit null).
+func (o *ComputeAssetSpec) GetGpuType() string {
+	if o == nil || IsNil(o.GpuType.Get()) {
+		var ret string
+		return ret
+	}
+	return *o.GpuType.Get()
+}
+
+// GetGpuTypeOk returns a tuple with the GpuType field value if set, nil otherwise
+// and a boolean to check if the value has been set.
+// NOTE: If the value is an explicit nil, `nil, true` will be returned
+func (o *ComputeAssetSpec) GetGpuTypeOk() (*string, bool) {
+	if o == nil {
+		return nil, false
+	}
+	return o.GpuType.Get(), o.GpuType.IsSet()
+}
+
+// HasGpuType returns a boolean if a field has been set.
+func (o *ComputeAssetSpec) HasGpuType() bool {
+	if o != nil && o.GpuType.IsSet() {
+		return true
+	}
+
+	return false
+}
+
+// SetGpuType gets a reference to the given NullableString and assigns it to the GpuType field.
+func (o *ComputeAssetSpec) SetGpuType(v string) {
+	o.GpuType.Set(&v)
+}
+
+// SetGpuTypeNil sets the value for GpuType to be an explicit nil
+func (o *ComputeAssetSpec) SetGpuTypeNil() {
+	o.GpuType.Set(nil)
+}
+
+// UnsetGpuType ensures that no value is present for GpuType, not even an explicit nil
+func (o *ComputeAssetSpec) UnsetGpuType() {
+	o.GpuType.Unset()
+}
+
 // GetLargeShmRequest returns the LargeShmRequest field value if set, zero value otherwise (both if not set or set to explicit null).
 func (o *ComputeAssetSpec) GetLargeShmRequest() bool {
 	if o == nil || IsNil(o.LargeShmRequest.Get()) {
@@ -763,6 +808,9 @@ func (o ComputeAssetSpec) ToMap() (map[string]interface{}, error) {
 	}
 	if o.GpuRequestType.IsSet() {
 		toSerialize["gpuRequestType"] = o.GpuRequestType.Get()
+	}
+	if o.GpuType.IsSet() {
+		toSerialize["gpuType"] = o.GpuType.Get()
 	}
 	if o.LargeShmRequest.IsSet() {
 		toSerialize["largeShmRequest"] = o.LargeShmRequest.Get()

@@ -13072,6 +13072,14 @@ components:
       minLength: 1
       nullable: true
       type: string
+    GpuType:
+      description: Exact device model label value required on the workload's nodes.
+        Only the lowercase value any clears the model restriction.
+      example: NVIDIA-H100-80GB-HBM3
+      maxLength: 63
+      minLength: 1
+      nullable: true
+      type: string
     LargeShmRequest:
       description: A large /dev/shm device to mount into a container running the created
         workload. An shm is a shared file system mounted on RAM.
@@ -13110,6 +13118,7 @@ components:
         largeShmRequest: false
         cpuCoreRequest: 0.5
         gpuPortionLimit: 0.5
+        gpuType: NVIDIA-H100-80GB-HBM3
       properties:
         cpuCoreLimit:
           description: "Limitations on the number of CPUs consumed by the workload\
@@ -13229,6 +13238,14 @@ components:
           type: number
         gpuRequestType:
           $ref: '#/components/schemas/GpuRequestType'
+        gpuType:
+          description: Exact device model label value required on the workload's nodes.
+            Only the lowercase value any clears the model restriction.
+          example: NVIDIA-H100-80GB-HBM3
+          maxLength: 63
+          minLength: 1
+          nullable: true
+          type: string
         largeShmRequest:
           description: A large /dev/shm device to mount into a container running the
             created workload. An shm is a shared file system mounted on RAM.
@@ -13296,6 +13313,7 @@ components:
           largeShmRequest: false
           cpuCoreRequest: 0.5
           gpuPortionLimit: 0.5
+          gpuType: NVIDIA-H100-80GB-HBM3
         usedBy:
           assets:
             compute:
@@ -13427,6 +13445,7 @@ components:
             largeShmRequest: false
             cpuCoreRequest: 0.5
             gpuPortionLimit: 0.5
+            gpuType: NVIDIA-H100-80GB-HBM3
           usedBy:
             assets:
               compute:
@@ -13541,6 +13560,7 @@ components:
             largeShmRequest: false
             cpuCoreRequest: 0.5
             gpuPortionLimit: 0.5
+            gpuType: NVIDIA-H100-80GB-HBM3
           usedBy:
             assets:
               compute:
@@ -31299,14 +31319,6 @@ components:
       maxItems: 1000
       nullable: true
       type: array
-    GpuType:
-      description: Exact device model label value required on the workload's nodes.
-        Only the lowercase value any clears the model restriction.
-      example: NVIDIA-H100-80GB-HBM3
-      maxLength: 63
-      minLength: 1
-      nullable: true
-      type: string
     Privileged:
       description: "Allow the container running the workload to operate in privileged\
         \ mode, granting it elevated access to the host system. When enabled, the\

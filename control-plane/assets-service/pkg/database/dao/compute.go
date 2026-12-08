@@ -10,7 +10,6 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/dsx-ai-factory/run-ai/runai-application-packages/convutils"
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/runaidb"
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/runaidb/orm"
 
@@ -70,7 +69,7 @@ func createComputeAssetInTransaction(ctx context.Context, tx orm.DB, request api
 
 	return &api.ComputeAsset{
 		Meta: *assetMeta,
-		Spec: dbmodel.LegacyCompatibleComputeAsset(convutils.Deref(request.Spec, api.ComputeAssetSpec{})),
+		Spec: dbmodel.LegacyCompatibleComputeAsset(ComputeAssetRec.ComputeAssetSpec),
 	}, nil
 }
 
@@ -193,7 +192,7 @@ func updateComputeAssetInTransaction(ctx context.Context, tx orm.DB, id string,
 
 	return &api.ComputeAsset{
 		Meta: assetMeta.ToApiAssetMeta(),
-		Spec: dbmodel.LegacyCompatibleComputeAsset(convutils.Deref(request.Spec, api.ComputeAssetSpec{})),
+		Spec: dbmodel.LegacyCompatibleComputeAsset(computeAssetUpdate.ComputeAssetSpec),
 	}, assetMeta, nil
 }
 
