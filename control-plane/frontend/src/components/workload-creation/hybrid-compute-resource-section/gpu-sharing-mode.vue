@@ -17,13 +17,15 @@
       @update:model-value="emit('update', $event)"
     />
     <div v-if="!supported && !locked" class="text-b-body1 text-b-sub" role="note">
-      Changing compute mode requires cluster version 3.0.14 or later.
+      Changing compute mode in this form requires cluster version {{ MIN_CLUSTER_VERSION_FOR_GPU_COMPUTE_MODE }} or
+      later.
     </div>
   </section>
 </template>
 <script setup lang="ts">
 import { computed, watch } from "vue";
 import { errorMessages } from "@/common/error-message.constant";
+import { MIN_CLUSTER_VERSION_FOR_GPU_COMPUTE_MODE } from "@/common/version.constant";
 import type { ISelectOption } from "@/models/global.model";
 import { RunaiRadioOptions } from "@/components/common/runai-radio-options";
 import { GpuComputeMode, type GpuComputeModeRules } from "@/swagger-models/workloads-client";

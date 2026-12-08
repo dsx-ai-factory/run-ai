@@ -262,14 +262,15 @@ describe("hybrid-compute-resource-section.vue", () => {
   });
 
   it.each([
-    ["3.0.13", false],
-    ["3.0.14", true],
+    ["3.0.14", false],
+    ["3.1", true],
+    ["3.1.1", true],
   ] as const)("gates changes to GPU sharing on cluster version %s", (version, supported) => {
     const versionCheck = vi.mocked(useClusterStore().isClusterVersionSufficient);
     versionCheck.mockImplementation((id, required) => id === "cluster" && isNewerVersion(version, required));
     const wrapper = factory({ clusterId: "cluster", workloadSpec: { compute: { gpuDevicesRequest: 1 } } });
     try {
-      expect(versionCheck).toHaveBeenCalledWith("cluster", "3.0.14");
+      expect(versionCheck).toHaveBeenCalledWith("cluster", "3.1");
       expect(wrapper.getComponent(RunaiRadioOptions).props("disable")).toBe(!supported);
       expect(wrapper.find('[role="note"]').exists()).toBe(!supported);
       expect(wrapper.emitted("update")).toBeUndefined();
