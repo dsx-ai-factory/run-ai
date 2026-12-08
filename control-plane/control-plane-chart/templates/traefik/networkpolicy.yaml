@@ -1,13 +1,4 @@
 {{- if and .Values.traefik.enabled .Values.global.networkPolicy.enabled }}
-# Traefik is the control plane's external entry point (behind an ingress
-# controller, OpenShift Route, or Gateway API implementation in another
-# namespace), so - unlike every other CP service - it must stay reachable
-# from outside this namespace. TLS terminates upstream of Traefik; the
-# Ingress/Route/HTTPRoute objects in templates/common/ all target Traefik's
-# Service on .Values.traefik.service.port (plain HTTP), so that is the only
-# port this rule reopens. Traefik's other ports (metrics, the insecure
-# dashboard/ping API) stay covered by the namespace-wide default-deny in
-# templates/network-policy/default-deny.yaml, i.e. same-namespace only.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:

@@ -45,11 +45,6 @@ global:
     enabled: false
   networkPolicy:
     ## @param global.networkPolicy.enabled Specifies whether NetworkPolicies should be created
-    ## to default-deny ingress to every pod in the control plane's namespace from outside that
-    ## namespace, with an explicit allow for same-namespace traffic. Traefik gets an additional,
-    ## narrower allow rule (see templates/traefik/networkpolicy.yaml) so it stays reachable from
-    ## the ingress controller/Route/Gateway on its HTTP port. Requires a CNI that enforces
-    ## NetworkPolicy (e.g. Calico, Cilium); on a non-enforcing CNI (e.g. Flannel) this is a no-op.
     ##
     enabled: true
   ingress:

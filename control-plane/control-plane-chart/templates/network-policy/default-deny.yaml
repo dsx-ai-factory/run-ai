@@ -1,15 +1,4 @@
 {{- if .Values.global.networkPolicy.enabled }}
-# Default-deny ingress for every pod in the control plane's namespace, with an
-# explicit allow for traffic originating from pods in the same namespace.
-#
-# This closes off direct access to internal-only CP services (e.g.
-# metrics-service's /internal/* APIs) from workload pods running in other
-# namespaces on the same Kubernetes cluster - see dsx-ai-factory/run-ai-internal#334.
-#
-# Traefik is the one component that must also stay reachable from outside
-# this namespace (the ingress controller, an OpenShift Route, or a Gateway
-# API implementation all live elsewhere); its own, additional allow rule is
-# defined in templates/traefik/networkpolicy.yaml and is additive to this one.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -19,8 +8,6 @@ spec:
   policyTypes:
     - Ingress
   ingress:
-    # podSelector with no namespaceSelector matches pods in this policy's own
-    # namespace only.
     - from:
         - podSelector: {}
 {{- end }}
