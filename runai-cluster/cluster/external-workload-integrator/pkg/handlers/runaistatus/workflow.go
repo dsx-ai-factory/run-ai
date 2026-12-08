@@ -89,12 +89,30 @@ func workflowRunningStatus(wf *workflow.Workflow, pods []corev1.Pod) (v1alpha1.E
 
 const (
 	msgWorkflowTaskFailed = "Task %s failed: %s"
+	msgGroupObjectExists  = "Group %s can't start: its %s %s already exists, probably for a group of another workflow " +
+		"in the project, since the PodGroup and the Service of a group of several tasks are named " +
+		"<workflow>-<group>. Rename the group or the workflow."
+	msgGroupObjectFailed = "Group %s can't start: creating its %s failed: %s"
 	// argoMainContainerPrefix starts Argo's message when the task's own container fails, while the failures of
 	// Argo's containers, such as wait, start with their names.
 	argoMainContainerPrefix = "main: "
+	// kubectlAlreadyExists is in kubectl's error when the object that a resource task creates exists.
+	kubectlAlreadyExists = "(AlreadyExists)"
 )
 
-var argoRetrySuffix = regexp.MustCompile(`\(\d+\)$`)
+var (
+	argoRetrySuffix = regexp.MustCompile(`\(\d+\)$`)
+	// kubectlCreateError matches kubectl's error in a resource task's message, after the manifest's path that Argo
+	// gave it.
+	kubectlCreateError = regexp.MustCompile(`error when creating "[^"]*": (.*)$`)
+)
+
+// groupObjectTasks are the prefixes of the resource tasks that Run:ai adds to a workflow, which create the PodGroup and
+// the Service of a group of several tasks, and are named after the group.
+var groupObjectTasks = []struct{ prefix, kind string }{
+	{prefix: "runai-podgroup-", kind: "PodGroup"},
+	{prefix: "runai-service-", kind: "Service"},
+}
 
 // workflowFailureMessage returns the message of the attempt that failed first, rather than Argo's status.message,
 // which is the message of the Workflow's main DAG and not of the task that failed. It names the task in place of the
@@ -122,7 +140,30 @@ func workflowFailureMessage(wf *workflow.Workflow) string {
 	if task == "" {
 		return message
 	}
+	if groupMessage, found := groupObjectFailureMessage(wf.Name, task, message); found {
+		return groupMessage
+	}
 	return fmt.Sprintf(msgWorkflowTaskFailed, task, message)
+}
+
+// groupObjectFailureMessage explains the failure of a resource task that creates a group's PodGroup or Service in terms
+// of the group, since the user never named the task. When the object exists, it's most likely the object of a group of
+// another workflow, whose name and group's name, joined by '-', are the same.
+func groupObjectFailureMessage(workflowName, task, message string) (string, bool) {
+	for _, object := range groupObjectTasks {
+		group, found := strings.CutPrefix(task, object.prefix)
+		if !found {
+			continue
+		}
+		if strings.Contains(message, kubectlAlreadyExists) {
+			return fmt.Sprintf(msgGroupObjectExists, group, object.kind, workflowName+"-"+group), true
+		}
+		if match := kubectlCreateError.FindStringSubmatch(message); match != nil {
+			message = match[1]
+		}
+		return fmt.Sprintf(msgGroupObjectFailed, group, object.kind, message), true
+	}
+	return "", false
 }
 
 // workflowTaskPath turns Argo's node name, <workflow>.<group>(<retry>).<task>(<retry>), into group/task, where a

@@ -112,6 +112,23 @@ var _ = Describe("ComputeWorkflowStatus", func() {
 				"a": node("other.a", workflow.NodeTypePod, workflow.NodeFailed, "main: Error (exit code 1)", 0),
 			}), nil, nil,
 			v1alpha1.ExWFailedPhase, "Error (exit code 1)"),
+		Entry("failed to create a group's PodGroup that exists -> Failed with the group and the likely cause",
+			workflowWith(workflow.WorkflowFailed, "", workflow.Nodes{
+				"podgroup": node("wf.runai-podgroup-b-c", workflow.NodeTypePod, workflow.NodeFailed,
+					`main: Error (exit code 1): no more retries Error from server (AlreadyExists): error when creating `+
+						`"/tmp/manifest.yaml": podgroups.scheduling.run.ai "wf-b-c" already exists`, 0),
+			}), nil, nil,
+			v1alpha1.ExWFailedPhase, "Group b-c can't start: its PodGroup wf-b-c already exists, probably for a group of "+
+				"another workflow in the project, since the PodGroup and the Service of a group of several tasks are named "+
+				"<workflow>-<group>. Rename the group or the workflow."),
+		Entry("failed to create a group's Service -> Failed with the group and kubectl's error",
+			workflowWith(workflow.WorkflowFailed, "", workflow.Nodes{
+				"service": node("wf.runai-service-b", workflow.NodeTypePod, workflow.NodeFailed,
+					`main: Error (exit code 1): no more retries Error from server (Forbidden): error when creating `+
+						`"/tmp/manifest.yaml": admission webhook "argo-setup.run.ai" denied the request: not allowed`, 0),
+			}), nil, nil,
+			v1alpha1.ExWFailedPhase, `Group b can't start: creating its Service failed: admission webhook "argo-setup.run.ai" `+
+				`denied the request: not allowed`),
 		Entry("error without nodes -> Failed with Argo's message",
 			workflowWith(workflow.WorkflowError, "", nil), nil, nil,
 			v1alpha1.ExWFailedPhase, argoMessage),
