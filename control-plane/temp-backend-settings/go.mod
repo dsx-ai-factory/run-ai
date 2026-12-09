@@ -1,6 +1,6 @@
 module github.com/dsx-ai-factory/run-ai/control-plane/temp-backend-settings
 
-go 1.27.4
+go 1.27.5
 
 require (
 	github.com/dsx-ai-factory/run-ai/control-plane/audit-service/pkg/client v1.0.18
