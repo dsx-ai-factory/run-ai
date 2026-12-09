@@ -532,11 +532,15 @@ var _ = Describe("GPU selection over the workload HTTP API", func() {
 				WithMapping(api.WORKLOADTYPE_DISTRIBUTED_INFERENCE, assetID, &flat))
 		})
 
-		It("refreshes preview and placement while preserving the template's saved GPU type", func() {
+		DescribeTable("resolves template GPU placement through the normal merge", func(savedModel string) {
 			const templates = "/api/v1/workload-templates/workspaces"
+			spec := map[string]string{"image": "ubuntu"}
+			if savedModel != "" {
+				spec["gpuType"] = savedModel
+			}
 			raw := request(http.MethodPost, templates, map[string]any{
 				"meta":   map[string]string{"name": "linked-gpu", "scopeType": "project", "scopeId": project.ProjectIdStr},
-				"assets": map[string]string{"compute": assetID}, "spec": map[string]string{"image": "ubuntu", "gpuType": "H100"},
+				"assets": map[string]string{"compute": assetID}, "spec": spec,
 			}, http.StatusOK)
 			var template api.WorkspaceTemplate
 			Expect(json.Unmarshal(raw, &template)).To(Succeed())
@@ -545,8 +549,16 @@ var _ = Describe("GPU selection over the workload HTTP API", func() {
 				raw := request(http.MethodGet, templates+"/"+template.Meta.Id, nil, http.StatusOK)
 				var saved api.WorkspaceTemplate
 				Expect(json.Unmarshal(raw, &saved)).To(Succeed())
-				Expect(saved.Spec.GpuType).To(HaveValue(Equal("H100")))
-				Expect(saved.CombinedSpec.GpuType).To(HaveValue(Equal(expected)))
+				if savedModel == "" {
+					Expect(saved.Spec.GpuType).To(BeNil())
+				} else {
+					Expect(saved.Spec.GpuType).To(HaveValue(Equal(savedModel)))
+				}
+				if expected == "" {
+					Expect(saved.CombinedSpec.GpuType).To(BeNil())
+				} else {
+					Expect(saved.CombinedSpec.GpuType).To(HaveValue(Equal(expected)))
+				}
 				preview, err := (UnifiedWorkloadRequest{WorkloadType: api.WORKLOADTYPE_WORKSPACE, TemplateId: &template.Meta.Id, ClusterId: &project.ClusterId}).Exec(ctx)
 				Expect(err).To(BeNil())
 				Expect(preview.Spec.Get().Worker.Get().GetGpuType()).To(Equal(expected))
@@ -555,15 +567,22 @@ var _ = Describe("GPU selection over the workload HTTP API", func() {
 				}, http.StatusAccepted)
 				assertPlacement(nvidia, nvidiaLabel, expected, 1)
 			}
-			checkModel("initial", "H100")
+			checkModel("initial", savedModel)
 			event := &events.AssetModified{TenantId: project.TenantIdStr, AssetId: assetID}
 			flat.SetGpuType("A100")
 			Expect(AssetModified(ctx, event)).To(Succeed())
-			checkModel("changed", "A100")
+			expected := savedModel
+			if expected == "" {
+				expected = "A100"
+			}
+			checkModel("changed", expected)
 			flat.UnsetGpuType()
 			Expect(AssetModified(ctx, event)).To(Succeed())
-			checkModel("cleared", "H100")
-		})
+			checkModel("cleared", savedModel)
+		},
+			Entry("a saved model wins over the linked asset", "H100"),
+			Entry("an unset model follows the linked asset", ""),
+		)
 
 		checkGPUReplica := func(spec corev1.PodSpec, model string) {
 			GinkgoHelper()

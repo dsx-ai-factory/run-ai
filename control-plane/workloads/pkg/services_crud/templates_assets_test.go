@@ -62,7 +62,7 @@ var _ = Describe("templates assets test", func() {
 	It("combines the linked compute asset GPU type independently for each distributed role", func() {
 		template := api.SupersetTemplate{
 			Spec:   api.SupersetSpec{GpuType: convutils.Ref("H100")},
-			Master: &api.TemplateMasterSection{Spec: &api.MasterTemplateSpec{GpuType: convutils.Ref("V100")}},
+			Master: &api.TemplateMasterSection{Spec: &api.MasterTemplateSpec{}},
 		}
 		worker := &assetsApi.SupersetSpec{}
 		worker.SetGpuType("A100")
@@ -71,12 +71,12 @@ var _ = Describe("templates assets test", func() {
 		flat := &assetsApi.AssetFlatResponse{Worker: worker, Master: *assetsApi.NewNullableMasterSpec(master)}
 
 		Expect(mutateTemplate(&template, Distributed, flat)).To(BeNil())
-		Expect(template.CombinedSpec.GpuType).To(HaveValue(Equal("A100")))
+		Expect(template.CombinedSpec.GpuType).To(HaveValue(Equal("H100")))
 		Expect(template.CombinedMasterSpec.GpuType).To(HaveValue(Equal("L4")))
 		master.UnsetGpuType()
 		Expect(mutateTemplate(&template, Distributed, flat)).To(BeNil())
-		Expect(template.CombinedSpec.GpuType).To(HaveValue(Equal("A100")))
-		Expect(template.CombinedMasterSpec.GpuType).To(HaveValue(Equal("V100")))
+		Expect(template.CombinedSpec.GpuType).To(HaveValue(Equal("H100")))
+		Expect(template.CombinedMasterSpec).To(BeNil())
 		Expect(template.Spec.GpuType).To(HaveValue(Equal("H100")))
 	})
 

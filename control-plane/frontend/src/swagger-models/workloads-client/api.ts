@@ -19885,7 +19885,7 @@ export interface TemplateAssets {
     'assets'?: TemplateAssetsIds;
 }
 /**
- * The template inherits values from its linked assets and reflects changes to them. A linked compute asset with a specific GPU type overrides the template\'s saved GPU type. Clearing the asset\'s GPU type restores the template\'s saved value.
+ * The template inherits values from its linked assets and reflects changes to them. A template with a saved GPU type uses that model. When the template leaves the GPU type unset, it inherits the model from its linked compute asset.
  * @export
  * @interface TemplateAssetsIds
  */
