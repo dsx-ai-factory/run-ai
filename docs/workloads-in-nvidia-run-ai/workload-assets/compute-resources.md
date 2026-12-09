@@ -144,4 +144,6 @@ To view the available actions on compute resources, see the compute resource [CL
 
 ## Using API
 
+Set `spec.gpuType` on a compute resource to select a GPU model. For example, if a workload template specifies H100 and its linked compute resource specifies A100, workloads submitted from the template inherit A100. Setting the compute resource’s `gpuType` to `"any"` clears its selection and restores H100 for subsequent submissions.
+
 Go to the [Compute resources](api:main-api:GET/api/v1/asset/compute) API reference to view the available actions

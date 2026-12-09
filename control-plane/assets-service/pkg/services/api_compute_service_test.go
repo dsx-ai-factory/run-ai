@@ -678,7 +678,11 @@ var _ = Describe("compute asset specific tests", func() {
 			)))
 
 			update := map[string]any{"meta": map[string]string{"name": creation.Meta.Name}, "spec": clearSpec}
-			updateAssetSpec(randoms, router, urlCompute, asset.Meta.Id, update)
+			body := updateAssetSpec(randoms, router, urlCompute, asset.Meta.Id, update)
+			var updated api.ComputeAsset
+			Expect(json.Unmarshal(body, &updated)).To(Succeed())
+			Expect(updated.Meta.Id).To(Equal(asset.Meta.Id))
+			Expect(updated.Spec.GpuType).To(BeNil())
 			validateAssetSpec(randoms, router, urlCompute, asset.Meta.Id, &api.ComputeAssetSpec{})
 		},
 			Entry("omitted", map[string]any{}),
