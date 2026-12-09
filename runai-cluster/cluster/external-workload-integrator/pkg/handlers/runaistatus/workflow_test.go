@@ -61,6 +61,11 @@ func node(name string, nodeType workflow.NodeType, phase workflow.NodePhase, mes
 	}
 }
 
+func withTemplate(status workflow.NodeStatus, template string) workflow.NodeStatus {
+	status.TemplateName = template
+	return status
+}
+
 func taskPod(pod corev1.Pod) corev1.Pod {
 	pod.Labels = map[string]string{constants.WorkflowLabelKey: "wf"}
 	return pod
@@ -121,21 +126,28 @@ var _ = Describe("ComputeWorkflowStatus", func() {
 			v1alpha1.ExWFailedPhase, "Error (exit code 1)"),
 		Entry("failed to create a group's PodGroup that exists -> Failed with the group and the likely cause",
 			workflowWith(workflow.WorkflowFailed, "", workflow.Nodes{
-				"podgroup": node("wf.runai-podgroup-b-c", workflow.NodeTypePod, workflow.NodeFailed,
+				"podgroup": withTemplate(node("wf.runai-podgroup-b-c", workflow.NodeTypePod, workflow.NodeFailed,
 					`main: Error (exit code 1): no more retries Error from server (AlreadyExists): error when creating `+
-						`"/tmp/manifest.yaml": podgroups.scheduling.run.ai "wf-b-c" already exists`, 0),
+						`"/tmp/manifest.yaml": podgroups.scheduling.run.ai "wf-b-c" already exists`, 0), "runai-podgroup-b-c"),
 			}), nil, nil,
 			v1alpha1.ExWFailedPhase, "Group b-c can't start: its PodGroup wf-b-c already exists, probably for a group of "+
 				"another workflow in the project, since the PodGroup and the Service of a group of several tasks are named "+
 				"<workflow>-<group>. Rename the group or the workflow."),
 		Entry("failed to create a group's Service -> Failed with the group and kubectl's error",
 			workflowWith(workflow.WorkflowFailed, "", workflow.Nodes{
-				"service": node("wf.runai-service-b", workflow.NodeTypePod, workflow.NodeFailed,
+				"service": withTemplate(node("wf.runai-service-b", workflow.NodeTypePod, workflow.NodeFailed,
 					`main: Error (exit code 1): no more retries Error from server (Forbidden): error when creating `+
 						`"/tmp/manifest.yaml": admission webhook "argo-setup.run.ai" denied the request: not allowed`, 0),
+					"runai-service-b"),
 			}), nil, nil,
 			v1alpha1.ExWFailedPhase, `Group b can't start: creating its Service failed: admission webhook "argo-setup.run.ai" `+
 				`denied the request: not allowed`),
+		Entry("failed in a task named as a resource task, before such names were reserved -> Failed with the task",
+			workflowWith(workflow.WorkflowFailed, "", workflow.Nodes{
+				"fetch": withTemplate(node("wf.runai-service-fetch", workflow.NodeTypePod, workflow.NodeFailed,
+					"main: Error (exit code 1)", 0), "task-0-runai-service-fetch"),
+			}), nil, nil,
+			v1alpha1.ExWFailedPhase, "Task runai-service-fetch failed: Error (exit code 1)"),
 		Entry("error without nodes -> Failed with Argo's message",
 			workflowWith(workflow.WorkflowError, "", nil), nil, nil,
 			v1alpha1.ExWFailedPhase, argoMessage),

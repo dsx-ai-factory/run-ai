@@ -106,11 +106,16 @@ Workflow:
               workloadKind: Workflow
               workloadName: compute
             name: compute-train
+            ownerReferences:
+            - apiVersion: argoproj.io/v1alpha1
+              controller: true
+              kind: Workflow
+              name: compute
+              uid: '{{workflow.uid}}'
           spec:
             minMember: 2
             queue: test
             stalenessGracePeriod: -1s
-        setOwnerReference: true
     - inputs: {}
       metadata:
         labels:
@@ -137,6 +142,12 @@ Workflow:
               workloadKind: Workflow
               workloadName: compute
             name: compute-train
+            ownerReferences:
+            - apiVersion: argoproj.io/v1alpha1
+              controller: true
+              kind: Workflow
+              name: compute
+              uid: '{{workflow.uid}}'
           spec:
             clusterIP: None
             publishNotReadyAddresses: true
@@ -145,7 +156,6 @@ Workflow:
               workflows.argoproj.io/workflow: compute
           status:
             loadBalancer: {}
-        setOwnerReference: true
     - dag:
         tasks:
         - arguments: {}

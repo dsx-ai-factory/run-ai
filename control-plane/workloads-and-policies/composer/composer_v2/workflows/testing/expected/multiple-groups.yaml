@@ -114,13 +114,18 @@ Workflow:
               workloadKind: Workflow
               workloadName: multiple-groups
             name: multiple-groups-hil
+            ownerReferences:
+            - apiVersion: argoproj.io/v1alpha1
+              controller: true
+              kind: Workflow
+              name: multiple-groups
+              uid: '{{workflow.uid}}'
           spec:
             minMember: 3
             preemptibility: preemptible
             priorityClassName: train
             queue: test
             stalenessGracePeriod: -1s
-        setOwnerReference: true
     - inputs: {}
       metadata:
         labels:
@@ -149,6 +154,12 @@ Workflow:
               workloadKind: Workflow
               workloadName: multiple-groups
             name: multiple-groups-hil
+            ownerReferences:
+            - apiVersion: argoproj.io/v1alpha1
+              controller: true
+              kind: Workflow
+              name: multiple-groups
+              uid: '{{workflow.uid}}'
           spec:
             clusterIP: None
             publishNotReadyAddresses: true
@@ -157,7 +168,6 @@ Workflow:
               workflows.argoproj.io/workflow: multiple-groups
           status:
             loadBalancer: {}
-        setOwnerReference: true
     - dag:
         tasks:
         - arguments: {}

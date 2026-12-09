@@ -143,6 +143,11 @@ func (wc *WorkflowComposer) composeJoinPodGroup(group *workloadsApi.WorkflowGrou
 // groupObjectMeta is the metadata of the PodGroup and the Service of a group of several tasks. They get the Workflow's
 // labels and submitter, as the PodGroups that the pod-grouper creates get them, since cluster-sync finds the workload
 // of a PodGroup by its labels, and the labels of the group's pods that identify their workflow and group.
+//
+// The Workflow owns them, so that they're deleted with it, and the cluster's admission allows the workflow's pods to
+// create only objects that the Workflow owns. The owner is set here rather than by Argo's setOwnerReference, which also
+// sets blockOwnerDeletion: a cluster that enforces the permissions of owner references, as OpenShift does, then requires
+// the permission to update the Workflow's finalizers, which the project's role doesn't grant.
 func groupObjectMeta(workflow *wfv1.Workflow, group *workloadsApi.WorkflowGroupsInner) metav1.ObjectMeta {
 	labels := map[string]string{
 		workflowPodLabel:   workflow.Name,
@@ -153,6 +158,14 @@ func groupObjectMeta(workflow *wfv1.Workflow, group *workloadsApi.WorkflowGroups
 		Name:        groupObjectName(workflow.Name, group),
 		Labels:      labels,
 		Annotations: map[string]string{composer.SubmittedByAnnotation: workflow.Annotations[composer.SubmittedByAnnotation]},
+		OwnerReferences: []metav1.OwnerReference{{
+			APIVersion: wfv1.SchemeGroupVersion.String(),
+			Kind:       wfv1.WorkflowSchemaGroupVersionKind.Kind,
+			Name:       workflow.Name,
+			// Argo puts the Workflow's UID in the manifest when it runs the task
+			UID:        "{{workflow.uid}}",
+			Controller: convutils.Ref(true),
+		}},
 	}
 }
 

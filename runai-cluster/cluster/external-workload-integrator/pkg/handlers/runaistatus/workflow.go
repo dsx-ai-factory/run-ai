@@ -107,8 +107,10 @@ var (
 	kubectlCreateError = regexp.MustCompile(`error when creating "[^"]*": (.*)$`)
 )
 
-// groupObjectTasks are the prefixes of the resource tasks that Run:ai adds to a workflow, which create the PodGroup and
-// the Service of a group of several tasks, and are named after the group.
+// groupObjectTasks are the prefixes of the templates of the resource tasks that Run:ai adds to a workflow, which create
+// the PodGroup and the Service of a group of several tasks, and are named after the group. They're matched by their
+// templates rather than by their names, since a workflow that was submitted before these names were reserved may have
+// a task of such a name.
 var groupObjectTasks = []struct{ prefix, kind string }{
 	{prefix: "runai-podgroup-", kind: "PodGroup"},
 	{prefix: "runai-service-", kind: "Service"},
@@ -140,7 +142,7 @@ func workflowFailureMessage(wf *workflow.Workflow) string {
 	if task == "" {
 		return message
 	}
-	if groupMessage, found := groupObjectFailureMessage(wf.Name, task, message); found {
+	if groupMessage, found := groupObjectFailureMessage(wf.Name, first.TemplateName, message); found {
 		return groupMessage
 	}
 	return fmt.Sprintf(msgWorkflowTaskFailed, task, message)
@@ -149,9 +151,9 @@ func workflowFailureMessage(wf *workflow.Workflow) string {
 // groupObjectFailureMessage explains the failure of a resource task that creates a group's PodGroup or Service in terms
 // of the group, since the user never named the task. When the object exists, it's most likely the object of a group of
 // another workflow, whose name and group's name, joined by '-', are the same.
-func groupObjectFailureMessage(workflowName, task, message string) (string, bool) {
+func groupObjectFailureMessage(workflowName, template, message string) (string, bool) {
 	for _, object := range groupObjectTasks {
-		group, found := strings.CutPrefix(task, object.prefix)
+		group, found := strings.CutPrefix(template, object.prefix)
 		if !found {
 			continue
 		}

@@ -114,11 +114,16 @@ Workflow:
               workloadKind: Workflow
               workloadName: placement
             name: placement-hil
+            ownerReferences:
+            - apiVersion: argoproj.io/v1alpha1
+              controller: true
+              kind: Workflow
+              name: placement
+              uid: '{{workflow.uid}}'
           spec:
             minMember: 3
             queue: test
             stalenessGracePeriod: -1s
-        setOwnerReference: true
     - inputs: {}
       metadata:
         labels:
@@ -145,6 +150,12 @@ Workflow:
               workloadKind: Workflow
               workloadName: placement
             name: placement-hil
+            ownerReferences:
+            - apiVersion: argoproj.io/v1alpha1
+              controller: true
+              kind: Workflow
+              name: placement
+              uid: '{{workflow.uid}}'
           spec:
             clusterIP: None
             publishNotReadyAddresses: true
@@ -153,7 +164,6 @@ Workflow:
               workflows.argoproj.io/workflow: placement
           status:
             loadBalancer: {}
-        setOwnerReference: true
     - dag:
         tasks:
         - arguments: {}

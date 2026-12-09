@@ -188,9 +188,7 @@ func podSpecPatchToString(src *podSpecPatch, target any, _ any) *workloadsApi.Er
 	return nil
 }
 
-// resourceToTemplate makes the template a resource task that creates the object, owned by the Workflow so that it's
-// deleted with the Workflow. The cluster's admission allows the workflow's pods to create only objects that the
-// Workflow owns.
+// resourceToTemplate makes the template a resource task that creates the object.
 func resourceToTemplate(src any, target any, _ any) *workloadsApi.Error {
 	template, ok := target.(*wfv1.Template)
 	if !ok || template == nil {
@@ -203,9 +201,8 @@ func resourceToTemplate(src any, target any, _ any) *workloadsApi.Error {
 		return workloadsApi.NewError(http.StatusInternalServerError, fmt.Sprintf("resourceToTemplate: %v", err))
 	}
 	template.Resource = &wfv1.ResourceTemplate{
-		Action:            "create",
-		SetOwnerReference: true,
-		Manifest:          string(manifest),
+		Action:   "create",
+		Manifest: string(manifest),
 	}
 	return nil
 }

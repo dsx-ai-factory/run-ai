@@ -94,11 +94,16 @@ Workflow:
               workloadKind: Workflow
               workloadName: similar-names
             name: similar-names-a
+            ownerReferences:
+            - apiVersion: argoproj.io/v1alpha1
+              controller: true
+              kind: Workflow
+              name: similar-names
+              uid: '{{workflow.uid}}'
           spec:
             minMember: 2
             queue: test
             stalenessGracePeriod: -1s
-        setOwnerReference: true
     - inputs: {}
       metadata:
         labels:
@@ -125,6 +130,12 @@ Workflow:
               workloadKind: Workflow
               workloadName: similar-names
             name: similar-names-a
+            ownerReferences:
+            - apiVersion: argoproj.io/v1alpha1
+              controller: true
+              kind: Workflow
+              name: similar-names
+              uid: '{{workflow.uid}}'
           spec:
             clusterIP: None
             publishNotReadyAddresses: true
@@ -133,7 +144,6 @@ Workflow:
               workflows.argoproj.io/workflow: similar-names
           status:
             loadBalancer: {}
-        setOwnerReference: true
     - dag:
         tasks:
         - arguments: {}
