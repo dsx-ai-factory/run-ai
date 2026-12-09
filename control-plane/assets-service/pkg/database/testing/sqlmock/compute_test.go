@@ -87,11 +87,15 @@ func TestUpdateComputeAsset(t *testing.T) {
 	m := setupDaoMock(t)
 	m.ExpectTransaction().Begin()
 	expectUpdateAssetMeta(m)
-	m.ExpectQuery(computeSpecFirst, dbtesting.AnyArg(), dbtesting.AnyArg()).Returns([]dbmodel.ComputeAssetRec{{}})
+	cpu := 2.0
+	m.ExpectQuery(computeSpecFirst, dbtesting.AnyArg(), dbtesting.AnyArg()).Returns([]dbmodel.ComputeAssetRec{{
+		ComputeAssetSpec: api.ComputeAssetSpec{CpuCoreRequest: &cpu},
+	}})
 	m.ExpectExec(computeSpecSave).Returns(1)
 	m.ExpectExec(sqlPolicyComplianceDel, dbtesting.AnyArg()).Returns(1)
 	m.ExpectTransaction().Commit()
 	got, apiErr := dao.UpdateComputeAsset(auth.MockAuthInfo(), "c-1", api.ComputeUpdateRequest{Meta: api.AssetUpdateRequest{Name: updateAssetMetaName}}, nil)
 	require.Nil(t, apiErr)
 	require.NotNil(t, got)
+	require.Equal(t, api.ComputeAssetSpec{}, got.Spec)
 }

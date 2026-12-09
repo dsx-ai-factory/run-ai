@@ -173,12 +173,14 @@ func updateComputeAssetInTransaction(ctx context.Context, tx orm.DB, id string,
 		return nil, assetMeta, database.Error(database.UPDATE, api.ASSETKIND_COMPUTE).WithDetails(err)
 	}
 
+	var responseSpec api.ComputeAssetSpec
 	if request.Spec != nil {
 		stored, err := dbmodel.ComputeAssetForDB(*request.Spec)
 		if err != nil {
 			return nil, assetMeta, api.NewValidationError(err.Error())
 		}
 		computeAssetUpdate.ComputeAssetSpec = stored
+		responseSpec = dbmodel.LegacyCompatibleComputeAsset(stored)
 	}
 
 	saveRows, saveErr := tx.Where(recId).Save(&computeAssetUpdate)
@@ -192,7 +194,7 @@ func updateComputeAssetInTransaction(ctx context.Context, tx orm.DB, id string,
 
 	return &api.ComputeAsset{
 		Meta: assetMeta.ToApiAssetMeta(),
-		Spec: dbmodel.LegacyCompatibleComputeAsset(computeAssetUpdate.ComputeAssetSpec),
+		Spec: responseSpec,
 	}, assetMeta, nil
 }
 

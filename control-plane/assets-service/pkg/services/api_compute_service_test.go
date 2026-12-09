@@ -717,6 +717,21 @@ var _ = Describe("compute asset specific tests", func() {
 	})
 
 	Context("update compute asset's spec", func() {
+		It("rejects a null PUT spec and preserves the stored spec on GET", func() {
+			creation := buildRandomTenantCompute()
+			creation.Spec = &api.ComputeAssetSpec{CpuCoreRequest: convutils.Ref(2.0), GpuType: convutils.Ref("H100")}
+			asset, _, _ := createComputeAsset(creation, router, headerForAdmin(randoms))
+
+			update := map[string]any{"meta": map[string]string{"name": creation.Meta.Name}, "spec": nil}
+			req := httptest.NewRequest(http.MethodPut, urlCompute+"/"+asset.Meta.Id, makePayload(update))
+			req.Header = *headerForAdmin(randoms)
+			resp := httptest.NewRecorder()
+			router.ServeHTTP(resp, req)
+			Expect(resp.Code).To(Equal(http.StatusBadRequest))
+			Expect(resp.Body.String()).To(ContainSubstring("required field 'spec'"))
+			validateAssetSpec(randoms, router, urlCompute, asset.Meta.Id, creation.Spec)
+		})
+
 		It("should allow changing all fields", func() {
 			url := urlCompute
 
