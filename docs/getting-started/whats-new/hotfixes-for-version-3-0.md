@@ -11,6 +11,15 @@ The versions listed on this page are the versions published in [NGC](https://cat
 </Note>
 
 <table><thead><tr><th width="113">Version</th><th width="130">Date (MM/DD/YYYY)</th><th width="100">Issue #</th><th>Description</th></tr></thead><tbody>
+<tr><td>3.0.28</td><td>12/08/2026</td><td>N/A</td><td>Fixed an issue where standard inference workloads ignored the large shared memory request and did not get a memory-backed <code>/dev/shm</code> mount.</td></tr>
+<tr><td>3.0.28</td><td>12/08/2026</td><td>N/A</td><td>Fixed an issue where GPUs assigned to fractional workloads appeared as free on the Nodes page.</td></tr>
+<tr><td>3.0.28</td><td>12/08/2026</td><td>#6237</td><td>Fixed an issue where inference workloads showed a generic readiness timeout in their status instead of the container failure reason reported by the latest Knative revision.</td></tr>
+<tr><td>3.0.28</td><td>12/08/2026</td><td>#5430</td><td>Fixed an issue where an access rule whose role has no Kubernetes permissions stayed <code>NotReady</code> on the cluster with a "clusterrole not found" message.</td></tr>
+<tr><td>3.0.28</td><td>12/08/2026</td><td>N/A</td><td>Fixed a security vulnerability related to CVE-2026-116804.</td></tr>
+<tr><td>3.0.28</td><td>12/08/2026</td><td>N/A</td><td>Fixed a security vulnerability related to GHSA-637c-6jxx-4rwm.</td></tr>
+<tr><td>3.0.28</td><td>12/08/2026</td><td>N/A</td><td>Fixed a security vulnerability related to GHSA-mgcc-cww5-fp2q.</td></tr>
+<tr><td>3.0.28</td><td>12/08/2026</td><td>N/A</td><td>Fixed a security vulnerability related to GO-2026-6860.</td></tr>
+<tr><td>3.0.28</td><td>12/08/2026</td><td>N/A</td><td>Fixed a security vulnerability related to GO-2026-6888.</td></tr>
 <tr><td>3.0.26</td><td>11/17/2026</td><td>#2683</td><td>Fixed an issue where the guided installer installed <code>kube-prometheus-stack</code> 76.2.0 by default, which is below the minimum supported version for 3.0 (88.6.5). The default is now 92.7.0.</td></tr>
 <tr><td>3.0.26</td><td>11/17/2026</td><td>#5205</td><td>Fixed an issue where images from the NGC catalog could be selected without an NGC API key credential.</td></tr>
 <tr><td>3.0.24</td><td>11/15/2026</td><td>#3239</td><td>Fixed an issue where the Prerequisites guide link did not appear in the Missing prerequisites and GPU fractions tooltips.</td></tr>
