@@ -152,7 +152,7 @@ helm upgrade -i runai-backend "<WORKING_DIR>/bundle/charts/control-plane-<VERSIO
     --set global.ingress.ingressClass=haproxy \
     --set tenantsManager.config.adminUsername=<ADMIN_EMAIL> \
     --set tenantsManager.config.adminPassword="<ADMIN_PASSWORD>" \
-    -n runai-backend -f <VALUES_DIR>/control-plane-airgap-values.yaml
+    -n runai-backend -f "<VALUES_DIR>/control-plane-airgap-values.yaml"
 ```
 
 **Support-Entitled**
@@ -166,7 +166,7 @@ helm upgrade -i runai-backend "<WORKING_DIR>/bundle/charts/control-plane-<VERSIO
     --set tenantsManager.config.adminUsername=<ADMIN_EMAIL> \
     --set tenantsManager.config.adminPassword="<ADMIN_PASSWORD>" \
     --set supportEntitled=true \
-    -n runai-backend -f <VALUES_DIR>/control-plane-airgap-values.yaml
+    -n runai-backend -f "<VALUES_DIR>/control-plane-airgap-values.yaml"
 ```
 
 For example:
@@ -178,7 +178,7 @@ helm upgrade -i runai-backend "<WORKING_DIR>/bundle/charts/control-plane-<VERSIO
     --set tenantsManager.config.adminUsername=email@local.com \
     --set tenantsManager.config.adminPassword="myPassw0rd\!" \
     --set supportEntitled=true \
-    -n runai-backend -f <VALUES_DIR>/control-plane-airgap-values.yaml
+    -n runai-backend -f "<VALUES_DIR>/control-plane-airgap-values.yaml"
 ```
 
 <Note>
@@ -312,7 +312,7 @@ helm upgrade -i runai-backend "<WORKING_DIR>/bundle/charts/control-plane-<VERSIO
     --set global.config.kubernetesDistribution=openshift \
     --set tenantsManager.config.adminUsername=<ADMIN_EMAIL> \
     --set tenantsManager.config.adminPassword="<ADMIN_PASSWORD>" \
-    -f <VALUES_DIR>/control-plane-airgap-values.yaml
+    -f "<VALUES_DIR>/control-plane-airgap-values.yaml"
 ```
 
 **Support-Entitled**
@@ -326,7 +326,7 @@ helm upgrade -i runai-backend "<WORKING_DIR>/bundle/charts/control-plane-<VERSIO
     --set tenantsManager.config.adminUsername=<ADMIN_EMAIL> \
     --set tenantsManager.config.adminPassword="<ADMIN_PASSWORD>" \
     --set supportEntitled=true \
-    -f <VALUES_DIR>/control-plane-airgap-values.yaml
+    -f "<VALUES_DIR>/control-plane-airgap-values.yaml"
 ```
 
 For example:
@@ -338,7 +338,7 @@ helm upgrade -i runai-backend "<WORKING_DIR>/bundle/charts/control-plane-<VERSIO
     --set tenantsManager.config.adminUsername=email@local.com \
     --set tenantsManager.config.adminPassword="myPassw0rd\!" \
     --set supportEntitled=true \
-    -f <VALUES_DIR>/control-plane-airgap-values.yaml
+    -f "<VALUES_DIR>/control-plane-airgap-values.yaml"
 ```
 
 <Note>

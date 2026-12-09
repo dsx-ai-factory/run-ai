@@ -134,7 +134,7 @@ helm upgrade -i runai-cluster "<WORKING_DIR>/bundle/charts/runai-cluster-<VERSIO
     --set cluster.uid=... \
     --set cluster.url=... --create-namespace \
     --set clusterConfig.global.ingress.ingressClass=haproxy \
-    -f <VALUES_DIR>/cluster-airgap-values.yaml
+    -f "<VALUES_DIR>/cluster-airgap-values.yaml"
 ```
 
 The wizard displays **Waiting for cluster to connect** while the cluster is being installed and connected to the control plane. Once the installation completes successfully and the cluster establishes communication with the control plane, the wizard updates to **Cluster connected**. After completing the wizard flow, the cluster is added to the [Clusters](../../operations/clusters.md#clusters-table) table.
@@ -237,7 +237,7 @@ In the next section, the NVIDIA Run:ai cluster installation steps will be presen
         --set controlPlane.bootstrapToken=... \
         --set cluster.uid=... \
         --set cluster.url=... --create-namespace \
-        -f <VALUES_DIR>/cluster-airgap-values.yaml
+        -f "<VALUES_DIR>/cluster-airgap-values.yaml"
     ```
 
 The wizard displays **Waiting for cluster to connect** while the cluster is being installed and connected to the control plane. Once the installation completes successfully and the cluster establishes communication with the control plane, the wizard updates to **Cluster connected**. After completing the wizard flow, the cluster is added to the [Clusters](../../operations/clusters.md#clusters-table) table.

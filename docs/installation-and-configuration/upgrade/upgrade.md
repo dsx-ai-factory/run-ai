@@ -182,7 +182,7 @@ Run the following command for the release type you are upgrading to and update t
 
 ```bash
 helm upgrade runai-backend "<WORKING_DIR>/bundle/charts/control-plane-<VERSION>.tgz" -n runai-backend \
-  -f <VALUES_DIR>/control-plane-airgap-values.yaml \
+  -f "<VALUES_DIR>/control-plane-airgap-values.yaml" \
   --reset-then-reuse-values
 ```
 
@@ -200,7 +200,7 @@ This flag is new in v3.0, so add it explicitly when upgrading from v2.26 or earl
 
 ```bash
 helm upgrade runai-backend "<WORKING_DIR>/bundle/charts/control-plane-<VERSION>.tgz" -n runai-backend \
-  -f <VALUES_DIR>/control-plane-airgap-values.yaml \
+  -f "<VALUES_DIR>/control-plane-airgap-values.yaml" \
   --reset-then-reuse-values \
   --set supportEntitled=true
 ```
@@ -289,7 +289,7 @@ The `bootstrapToken` in the generated Helm command is a short-lived token that e
       --set cluster.uid=... \
       --set cluster.url=... --create-namespace \
       --set clusterConfig.global.ingress.ingressClass=haproxy \
-      -f <VALUES_DIR>/cluster-airgap-values.yaml
+      -f "<VALUES_DIR>/cluster-airgap-values.yaml"
     ```
 3. Click **DONE**
 
