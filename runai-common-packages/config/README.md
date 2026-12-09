@@ -334,7 +334,7 @@ config.OnConfigChange(func(){
 
 ## Build-time flags
 
-A field tagged `config:"bflag"` is fixed when the binary is compiled, so, unlike everything above, no environment variable, config file, secret or override can change it. It is declared like any other field: `mapstructure` names the flag, and `SetDefaults` gives the value used when the build does not set it.
+A field tagged `config:"bflag"` is fixed when the binary is compiled, so, unlike everything above, no environment variable, config file or secret can change it. It is declared like any other field: `mapstructure` names the flag, and `SetDefaults` gives the value used when the build does not set it.
 
 ```go
 type Service struct {
@@ -351,7 +351,7 @@ func (s *Service) SetDefaults() {
 useMocks := config.Get[*Service]().UseMocks
 ```
 
-- The registry applies build flags last, on every path that stores a config (`Register`, `RegisterRoot`, `Set`, `SetWithDefaults`, `SetOverrides`, and each reload). The field gets its `SetDefaults` value, then the value from the build; whatever the environment or a file put there is dropped.
+- The registry applies build flags last when it loads a config (`Register`, `RegisterRoot`, and each reload). The field gets its `SetDefaults` value, then the value from the build; whatever the environment or a file put there is dropped. `Set`, `SetWithDefaults` and `SetOverrides` store the values they are given; an override on a build flag field is replaced by the build value on the next reload.
 - Supported field types are `bool` and `string`. The flag key is the field's own `mapstructure` name, also for a field in a nested struct or under `RegisterRoot`.
 - Registration returns an error for a value that cannot be parsed, a malformed flag list, an unsupported field type, or a build flag field without a `mapstructure` tag.
 - A flag in the build that no field claims is ignored, so a typo in the Makefile leaves the field at its default.

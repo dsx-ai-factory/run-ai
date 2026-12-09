@@ -20,8 +20,8 @@ func (h *secretFieldHandler) Tag() string {
 
 // HandleField drops what the environment or a config file put in a secret field,
 // so the only value it can end up with is the one from the secrets source.
-func (h *secretFieldHandler) HandleField(_ reflect.StructField, confField, _ reflect.Value) error {
-	confField.SetZero()
+func (h *secretFieldHandler) HandleField(conf defaultsSetter, fieldPath []int) error {
+	reflect.ValueOf(conf).Elem().FieldByIndex(fieldPath).SetZero()
 	return nil
 }
 
@@ -37,15 +37,30 @@ func (h *buildFlagHandler) Tag() string {
 	return "bflag"
 }
 
-func (h *buildFlagHandler) HandleField(field reflect.StructField, confField, defaultField reflect.Value) error {
+func (h *buildFlagHandler) HandleField(conf defaultsSetter, fieldPath []int) error {
 	flagValues, err := h.parser.Parse()
 	if err != nil {
 		return fmt.Errorf("build flags: %w", err)
 	}
-	if err := h.applyBuildFlagToField(field, confField, defaultField, flagValues); err != nil {
+	confStruct := reflect.ValueOf(conf).Elem()
+	field := confStruct.Type().FieldByIndex(fieldPath)
+	confField := confStruct.FieldByIndex(fieldPath)
+	if err := h.applyBuildFlagToField(field, confField, h.defaultOf(conf, fieldPath), flagValues); err != nil {
 		return fmt.Errorf("build flags: %w", err)
 	}
 	return nil
+}
+
+func (h *buildFlagHandler) defaultOf(conf defaultsSetter, fieldPath []int) reflect.Value {
+	confType := reflect.TypeOf(conf).Elem()
+	defaults := reflect.New(confType)
+	defaults.Interface().(defaultsSetter).SetDefaults()
+	defaultField, err := defaults.Elem().FieldByIndexErr(fieldPath)
+	if err != nil {
+		// The field sits under a pointer that SetDefaults leaves nil.
+		return reflect.Zero(confType.FieldByIndex(fieldPath).Type)
+	}
+	return defaultField
 }
 
 func (h *buildFlagHandler) applyBuildFlagToField(field reflect.StructField, confField, defaultField reflect.Value, flagValues map[string]string) error {

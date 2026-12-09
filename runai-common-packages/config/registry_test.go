@@ -837,8 +837,6 @@ func TestReloadItem_ConcurrentWithRegistryMutations(t *testing.T) {
 }
 
 func TestRegister_UnexportedFieldsDoNotPanic(t *testing.T) {
-	// Without field.IsExported(), clearing secret fields panics on
-	// Addr()/SetZero of unexported fields (e.g. sync.Mutex, secretPrivate).
 	tests := map[string]struct {
 		conf     Configer
 		register func(*registry, Configer) error

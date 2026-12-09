@@ -85,25 +85,30 @@ edition: enterprise
 	assertBuildFlagDefaults(t, r)
 }
 
-func TestBuildFlag_IgnoresOverrides(t *testing.T) {
+func TestBuildFlag_SetOverridesStoresTheGivenValues(t *testing.T) {
 	r := newRegistry()
-	require.NoError(t, r.SetOverrides(&TestBuildFlagConfig{UseMocks: true, Edition: "enterprise"}))
 	require.NoError(t, r.Register(&TestBuildFlagConfig{}))
 	assertBuildFlagDefaults(t, r)
 
 	require.NoError(t, r.SetOverrides(&TestBuildFlagConfig{UseMocks: true, Edition: "enterprise", TestVal1: "val"}))
-	conf := assertBuildFlagDefaults(t, r)
+	conf := r.Get(&TestBuildFlagConfig{}).(*TestBuildFlagConfig)
+	assert.True(t, conf.UseMocks)
+	assert.Equal(t, "enterprise", conf.Edition)
 	assert.Equal(t, "val", conf.TestVal1)
 }
 
-func TestBuildFlag_IgnoresSet(t *testing.T) {
+func TestBuildFlag_SetStoresTheGivenValues(t *testing.T) {
 	r := newRegistry()
 	require.NoError(t, r.Set(&TestBuildFlagConfig{UseMocks: true, Edition: "enterprise", TestVal1: "val"}))
-	conf := assertBuildFlagDefaults(t, r)
+	conf := r.Get(&TestBuildFlagConfig{}).(*TestBuildFlagConfig)
+	assert.True(t, conf.UseMocks)
+	assert.Equal(t, "enterprise", conf.Edition)
 	assert.Equal(t, "val", conf.TestVal1)
 
 	require.NoError(t, r.SetWithDefaults(&TestBuildFlagConfig{UseMocks: true, Edition: "enterprise"}))
-	conf = assertBuildFlagDefaults(t, r)
+	conf = r.Get(&TestBuildFlagConfig{}).(*TestBuildFlagConfig)
+	assert.True(t, conf.UseMocks)
+	assert.Equal(t, "enterprise", conf.Edition)
 	assert.Equal(t, "test", conf.TestVal1)
 }
 
@@ -111,8 +116,6 @@ func TestBuildFlag_InvalidFieldFailsRegistration(t *testing.T) {
 	r := newRegistry()
 	assert.ErrorContains(t, r.Register(&TestInvalidBuildFlagConfig{}), "unsupported type int")
 	assert.ErrorContains(t, r.RegisterRoot(&TestInvalidBuildFlagConfig{}), "unsupported type int")
-	assert.ErrorContains(t, r.Set(&TestInvalidBuildFlagConfig{}), "unsupported type int")
-	assert.ErrorContains(t, r.SetWithDefaults(&TestInvalidBuildFlagConfig{}), "unsupported type int")
 }
 
 type stubBuildFlagTagsWalker struct {
@@ -138,7 +141,4 @@ func TestBuildFlag_RegistryUsesItsWalker(t *testing.T) {
 	r.buildFlagTagsWalker = &stubBuildFlagTagsWalker{err: assert.AnError}
 	assert.ErrorIs(t, r.Register(&TestBuildFlagConfig{}), assert.AnError)
 	assert.ErrorIs(t, r.RegisterRoot(&TestBuildFlagConfig{}), assert.AnError)
-	assert.ErrorIs(t, r.Set(&TestBuildFlagConfig{}), assert.AnError)
-	assert.ErrorIs(t, r.SetWithDefaults(&TestBuildFlagConfig{}), assert.AnError)
-	assert.ErrorIs(t, r.SetOverrides(&TestBuildFlagConfig{}), assert.AnError)
 }

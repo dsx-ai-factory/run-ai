@@ -7,6 +7,7 @@ package ftags
 
 import (
 	"errors"
+	"fmt"
 	"reflect"
 	"slices"
 	"strings"
@@ -45,20 +46,20 @@ type notAStruct int
 func (*notAStruct) SetDefaults() {}
 
 type recordingHandler struct {
-	defaultsSeen []string
-	err          error
+	pathsSeen []string
+	err       error
 }
 
 func (h *recordingHandler) Tag() string {
 	return "mark"
 }
 
-func (h *recordingHandler) HandleField(_ reflect.StructField, confField, defaultField reflect.Value) error {
+func (h *recordingHandler) HandleField(conf defaultsSetter, fieldPath []int) error {
 	if h.err != nil {
 		return h.err
 	}
-	h.defaultsSeen = append(h.defaultsSeen, defaultField.String())
-	confField.SetString("handled")
+	h.pathsSeen = append(h.pathsSeen, fmt.Sprint(fieldPath))
+	reflect.ValueOf(conf).Elem().FieldByIndex(fieldPath).SetString("handled")
 	return nil
 }
 
@@ -98,9 +99,9 @@ func TestWalkHandlesEveryTaggedField(t *testing.T) {
 	if conf.NilPtr != nil || *conf.Count != 3 {
 		t.Errorf("a nil pointer and a pointer to a non-struct must stay as they were: %+v", conf)
 	}
-	wantDefaults := []string{"top-default", "nested-default", "ptr-default", ""}
-	if !slices.Equal(handler.defaultsSeen, wantDefaults) {
-		t.Errorf("defaults given to the handler = %q, want %q", handler.defaultsSeen, wantDefaults)
+	wantPaths := []string{"[0]", "[3 0]", "[4 0]", "[6 0]"}
+	if !slices.Equal(handler.pathsSeen, wantPaths) {
+		t.Errorf("field paths given to the handler = %q, want %q", handler.pathsSeen, wantPaths)
 	}
 }
 
@@ -135,8 +136,8 @@ func (h *nestedOnlyFailingHandler) Tag() string {
 	return "mark"
 }
 
-func (h *nestedOnlyFailingHandler) HandleField(field reflect.StructField, _, _ reflect.Value) error {
-	if field.Name == "Marked" {
+func (h *nestedOnlyFailingHandler) HandleField(_ defaultsSetter, fieldPath []int) error {
+	if len(fieldPath) > 1 {
 		return h.err
 	}
 	return nil

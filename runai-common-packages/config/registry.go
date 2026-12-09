@@ -58,17 +58,15 @@ func newRegistryWithConfig(conf *Config) *registry {
 }
 
 type registry struct {
-	mu               sync.RWMutex
-	items            map[reflect.Type]*registryItem
-	confPool         *configPool
-	v                *viper.Viper
-	secretV          *viper.Viper
-	kbSecretsWatcher *fsnotify.Watcher
-	callbackOnChange func()
-	conf             *Config
-	secretTagsWalker FieldTagsWalker
-	// buildFlagTagsWalker runs last on every path that stores a config, so a field tagged
-	// config:"bflag" never keeps a value from the environment, a file or an override.
+	mu                  sync.RWMutex
+	items               map[reflect.Type]*registryItem
+	confPool            *configPool
+	v                   *viper.Viper
+	secretV             *viper.Viper
+	kbSecretsWatcher    *fsnotify.Watcher
+	callbackOnChange    func()
+	conf                *Config
+	secretTagsWalker    FieldTagsWalker
 	buildFlagTagsWalker FieldTagsWalker
 }
 
@@ -247,9 +245,6 @@ func (r *registry) Get(config Configer) Configer {
 }
 
 func (r *registry) Set(c Configer) error {
-	if err := r.buildFlagTagsWalker.Walk(c); err != nil {
-		return err
-	}
 	item := NewRegistryItem(c, false)
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -259,9 +254,6 @@ func (r *registry) Set(c Configer) error {
 
 func (r *registry) SetWithDefaults(c Configer) error {
 	cWithDefaults := applyDefaults(c)
-	if err := r.buildFlagTagsWalker.Walk(cWithDefaults); err != nil {
-		return err
-	}
 	item := NewRegistryItem(cWithDefaults, false)
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -286,9 +278,6 @@ func (r *registry) SetOverrides(c Configer) error {
 	newItem := NewRegistryItem(cloned, item.registeredRoot)
 	newItem.overrides = overrides
 	mergeOverridesRecursive(newItem.item, overrides)
-	if err := r.buildFlagTagsWalker.Walk(newItem.item); err != nil {
-		return err
-	}
 	if err := newItem.validate(); err != nil {
 		return err
 	}

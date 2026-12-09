@@ -61,15 +61,18 @@ type buildFlagNested struct {
 }
 
 type buildFlagConf struct {
-	UseMocks bool   `mapstructure:"use_mocks" config:"bflag"`
-	Channel  string `mapstructure:"channel" config:"bflag"`
-	Name     string `mapstructure:"name"`
-	Nested   buildFlagNested
+	UseMocks     bool   `mapstructure:"use_mocks" config:"bflag"`
+	Channel      string `mapstructure:"channel" config:"bflag"`
+	Name         string `mapstructure:"name"`
+	Nested       buildFlagNested
+	Ptr          *buildFlagNested
+	PtrNoDefault *buildFlagNested
 }
 
 func (c *buildFlagConf) SetDefaults() {
 	c.Channel = "stable"
 	c.Nested.Edition = "community"
+	c.Ptr = &buildFlagNested{Edition: "community"}
 }
 
 func newBuildFlagWalker(flagValues map[string]string) *Walker[defaultsSetter] {
@@ -93,14 +96,23 @@ func TestBuildFlagTagsWalkerSetsBuildValues(t *testing.T) {
 }
 
 func TestBuildFlagTagsWalkerFallsBackToDefaults(t *testing.T) {
-	conf := &buildFlagConf{UseMocks: true, Channel: "from-env", Nested: buildFlagNested{Edition: "from-env"}}
+	conf := &buildFlagConf{
+		UseMocks:     true,
+		Channel:      "from-env",
+		Nested:       buildFlagNested{Edition: "from-env"},
+		Ptr:          &buildFlagNested{Edition: "from-env"},
+		PtrNoDefault: &buildFlagNested{Edition: "from-env"},
+	}
 
 	if err := newBuildFlagWalker(map[string]string{}).Walk(conf); err != nil {
 		t.Fatalf("Walk: %v", err)
 	}
 
-	if conf.UseMocks || conf.Channel != "stable" || conf.Nested.Edition != "community" {
-		t.Errorf("without a build value a bflag field must hold its default, whatever was there: %+v", conf)
+	if conf.UseMocks || conf.Channel != "stable" || conf.Nested.Edition != "community" || conf.Ptr.Edition != "community" {
+		t.Errorf("without a build value a bflag field must hold its default, whatever was there: %+v, %+v", conf, conf.Ptr)
+	}
+	if conf.PtrNoDefault.Edition != "" {
+		t.Errorf("a bflag field under a pointer that has no default must be empty, got %q", conf.PtrNoDefault.Edition)
 	}
 }
 
