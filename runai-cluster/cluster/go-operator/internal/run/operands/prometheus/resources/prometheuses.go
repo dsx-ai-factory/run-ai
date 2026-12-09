@@ -33,11 +33,11 @@ import (
 
 type PrometheusResource struct {
 	operandName string
-	k8sReader   client.Client
+	k8sReader   client.Reader
 	runaiConfig *runaiv1.RunaiConfig
 }
 
-func NewPrometheusResource(operandName string, k8sReader client.Client, runaiConfig *runaiv1.RunaiConfig) *PrometheusResource {
+func NewPrometheusResource(operandName string, k8sReader client.Reader, runaiConfig *runaiv1.RunaiConfig) *PrometheusResource {
 	return &PrometheusResource{
 		operandName: operandName,
 		k8sReader:   k8sReader,
@@ -67,9 +67,9 @@ func (r *PrometheusResource) Object(ctx context.Context) (client.Object, error) 
 	prom.Namespace = name
 	prom.Name = name
 
-	if err := r.removeRunaiConfigOwnerReference(ctx, prom); err != nil {
-		return nil, err
-	}
+	// The desired object is built on top of the live one, so a RunaiConfig owner reference set by
+	// operators before 2.22 would otherwise be carried over; the update is triggered by ownerRefDrift.
+	controller_utils.RemoveOwnerReferencesOfKind(prom, runaiv1.Group, runaiv1.RunaiConfigKind)
 
 	monitoredNamespaces, err := getMonitoredNamespaces(ctx, r.runaiConfig, r.k8sReader)
 	if err != nil {
@@ -93,21 +93,6 @@ func (r *PrometheusResource) Object(ctx context.Context) (client.Object, error) 
 		map[string]string{"prometheus": prom.Name}, r.runaiConfig.Spec.Global.RequireDefaultPodAntiAffinity)
 
 	return prom, nil
-}
-
-// removeRunaiConfigOwnerReference removes the RunaiConfig owner reference that operators before 2.22
-// set on the Prometheus. Since then the operator no longer sets it, but the desired object is built on
-// top of the live one and updates are only issued on a Spec change, so the reference would otherwise
-// stay forever. It is patched directly instead of waiting for an update, and is a no-op once removed.
-func (r *PrometheusResource) removeRunaiConfigOwnerReference(ctx context.Context, prom *monitoringv1.Prometheus) error {
-	original := prom.DeepCopy()
-	if !controller_utils.RemoveOwnerReferencesOfKind(prom, runaiv1.Group, runaiv1.RunaiConfigKind) {
-		return nil
-	}
-	if err := r.k8sReader.Patch(ctx, prom, client.MergeFrom(original)); err != nil {
-		return fmt.Errorf("remove RunaiConfig owner reference from prometheus %s/%s: %w", prom.Namespace, prom.Name, err)
-	}
-	return nil
 }
 
 func (r *PrometheusResource) Status(ctx context.Context) error {

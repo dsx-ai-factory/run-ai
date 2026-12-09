@@ -150,6 +150,16 @@ func isOwnerRefOfKind(ref metav1.OwnerReference, group, kind string) bool {
 	return err == nil && gv.Group == group && ref.Kind == kind
 }
 
+// HasOwnerReferenceOfKind reports whether obj has an owner reference of the given group and kind.
+func HasOwnerReferenceOfKind(obj client.Object, group, kind string) bool {
+	for _, ref := range obj.GetOwnerReferences() {
+		if isOwnerRefOfKind(ref, group, kind) {
+			return true
+		}
+	}
+	return false
+}
+
 // RemoveOwnerReferencesOfKind drops every owner reference of the given group and kind from obj,
 // and reports whether any was removed.
 func RemoveOwnerReferencesOfKind(obj client.Object, group, kind string) bool {
