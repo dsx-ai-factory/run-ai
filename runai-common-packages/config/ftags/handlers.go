@@ -18,8 +18,6 @@ func (h *secretFieldHandler) Tag() string {
 	return "secret"
 }
 
-// HandleField drops what the environment or a config file put in a secret field,
-// so the only value it can end up with is the one from the secrets source.
 func (h *secretFieldHandler) HandleField(conf defaultsSetter, fieldPath []int) error {
 	reflect.ValueOf(conf).Elem().FieldByIndex(fieldPath).SetZero()
 	return nil
@@ -57,7 +55,6 @@ func (h *buildFlagHandler) defaultOf(conf defaultsSetter, fieldPath []int) refle
 	defaults.Interface().(defaultsSetter).SetDefaults()
 	defaultField, err := defaults.Elem().FieldByIndexErr(fieldPath)
 	if err != nil {
-		// The field sits under a pointer that SetDefaults leaves nil.
 		return reflect.Zero(confType.FieldByIndex(fieldPath).Type)
 	}
 	return defaultField

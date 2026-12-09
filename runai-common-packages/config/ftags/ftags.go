@@ -9,14 +9,10 @@ import (
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/config/bflags"
 )
 
-// defaultsSetter lets the config package use its own Configer as the walker's
-// argument type, without this package importing the package that imports it.
 type defaultsSetter interface {
 	SetDefaults()
 }
 
-// Handler acts on one tagged field of conf. fieldPath is the index of the field
-// at each level of nesting, as reflect.Value.FieldByIndex takes it.
 type Handler interface {
 	Tag() string
 	HandleField(conf defaultsSetter, fieldPath []int) error
