@@ -26529,6 +26529,12 @@ export interface WorkloadSyncFields {
      */
     'conditions'?: Array<Condition>;
     /**
+     *
+     * @type {WorkloadSyncFieldsUpdateResult}
+     * @memberof WorkloadSyncFields
+     */
+    'updateResult'?: WorkloadSyncFieldsUpdateResult | null;
+    /**
      * 
      * @type {string}
      * @memberof WorkloadSyncFields
@@ -26715,6 +26721,55 @@ export interface WorkloadSyncFieldsTopology {
      * @memberof WorkloadSyncFieldsTopology
      */
     'requiredPlacement'?: string;
+}
+/**
+ *
+ * @export
+ * @interface WorkloadSyncFieldsUpdateResult
+ */
+export interface WorkloadSyncFieldsUpdateResult {
+    /**
+     *
+     * @type {string}
+     * @memberof WorkloadSyncFieldsUpdateResult
+     */
+    'runnerUid': string;
+    /**
+     *
+     * @type {number}
+     * @memberof WorkloadSyncFieldsUpdateResult
+     */
+    'updateCount': number;
+    /**
+     * Highest update count cluster-sync observed as accepted for this runner.
+     * @type {number}
+     * @memberof WorkloadSyncFieldsUpdateResult
+     */
+    'lastAcceptedUpdateCount'?: number | null;
+    /**
+     * Generation observed by the condition that established Accepted or AttemptFailed. Omitted for Pending and Delivered.
+     * @type {number}
+     * @memberof WorkloadSyncFieldsUpdateResult
+     */
+    'observedGeneration'?: number | null;
+    /**
+     *
+     * @type {WorkloadUpdateReportState}
+     * @memberof WorkloadSyncFieldsUpdateResult
+     */
+    'state': WorkloadUpdateReportState;
+    /**
+     *
+     * @type {string}
+     * @memberof WorkloadSyncFieldsUpdateResult
+     */
+    'reason'?: string;
+    /**
+     *
+     * @type {string}
+     * @memberof WorkloadSyncFieldsUpdateResult
+     */
+    'message'?: string;
 }
 /**
  * Select a telemetry type.
@@ -27383,6 +27438,71 @@ export interface WorkloadTypesForSync {
      */
     'workloadTypes'?: Array<WorkloadTypeForSync>;
 }
+/**
+ * Cluster-sync\'s observation of a control-plane-managed WorkloadRunner.
+ * @export
+ * @interface WorkloadUpdateReport
+ */
+export interface WorkloadUpdateReport {
+    /**
+     *
+     * @type {string}
+     * @memberof WorkloadUpdateReport
+     */
+    'runnerUid': string;
+    /**
+     *
+     * @type {number}
+     * @memberof WorkloadUpdateReport
+     */
+    'updateCount': number;
+    /**
+     * Highest update count cluster-sync observed as accepted for this runner.
+     * @type {number}
+     * @memberof WorkloadUpdateReport
+     */
+    'lastAcceptedUpdateCount'?: number | null;
+    /**
+     * Generation observed by the condition that established Accepted or AttemptFailed. Omitted for Pending and Delivered.
+     * @type {number}
+     * @memberof WorkloadUpdateReport
+     */
+    'observedGeneration'?: number | null;
+    /**
+     *
+     * @type {WorkloadUpdateReportState}
+     * @memberof WorkloadUpdateReport
+     */
+    'state': WorkloadUpdateReportState;
+    /**
+     *
+     * @type {string}
+     * @memberof WorkloadUpdateReport
+     */
+    'reason'?: string;
+    /**
+     *
+     * @type {string}
+     * @memberof WorkloadUpdateReport
+     */
+    'message'?: string;
+}
+/**
+ *
+ * @export
+ * @enum {string}
+ */
+
+export const WorkloadUpdateReportState = {
+    Pending: 'Pending',
+    Delivered: 'Delivered',
+    Accepted: 'Accepted',
+    AttemptFailed: 'AttemptFailed'
+} as const;
+
+export type WorkloadUpdateReportState = typeof WorkloadUpdateReportState[keyof typeof WorkloadUpdateReportState];
+
+
 /**
  * Quantity of an extended resource.
  * @export

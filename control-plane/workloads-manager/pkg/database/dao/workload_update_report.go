@@ -48,29 +48,29 @@ func mergeWorkloadUpdateReport(tx orm.DB, status *models.SyncStatusRecord, repor
 	if count <= 0 || count > status.DesiredUpdateCount || count > status.SentToAgent {
 		return nil
 	}
-	if count < status.DesiredUpdateCount {
-		if report.State != api.WORKLOADUPDATEREPORTSTATE_ACCEPTED || count <= status.LastAcceptedUpdateCount ||
-			(status.WorkloadRunnerUID != "" && status.WorkloadRunnerUID != report.RunnerUid) {
-			return nil
-		}
-		_, err := tx.Model(status).UpdateColumns(map[string]any{"last_accepted_update_count": count, "workload_runner_uid": report.RunnerUid})
-		return err
-	}
-
-	observedGeneration := convutils.Deref(report.ObservedGeneration, 0)
-	if !mayReplaceControllerResult(status, report, observedGeneration) {
-		return nil
-	}
 	candidate := *status
-	if report.State == api.WORKLOADUPDATEREPORTSTATE_ACCEPTED {
-		candidate.LastAcceptedUpdateCount = count
+	// A runner can report an older accepted write alongside a newer failed or pending attempt.
+	accepted := convutils.Deref(report.LastAcceptedUpdateCount, 0)
+	if accepted >= count {
+		accepted = 0
 	}
-	candidate.ControllerUpdateCount = count
-	candidate.ControllerUpdateState = report.State
-	candidate.ControllerUpdateReason = report.Reason
-	candidate.ControllerUpdateMessage = report.Message
-	candidate.ControllerObservedGeneration = observedGeneration
-	candidate.WorkloadRunnerUID = report.RunnerUid
+	if report.State == api.WORKLOADUPDATEREPORTSTATE_ACCEPTED {
+		accepted = count
+	}
+	observedGeneration := convutils.Deref(report.ObservedGeneration, 0)
+	replaceCurrent := count == status.DesiredUpdateCount && mayReplaceControllerResult(status, report, observedGeneration)
+	if accepted > candidate.LastAcceptedUpdateCount && (status.WorkloadRunnerUID == "" || status.WorkloadRunnerUID == report.RunnerUid || replaceCurrent) {
+		candidate.LastAcceptedUpdateCount = accepted
+		candidate.WorkloadRunnerUID = report.RunnerUid
+	}
+	if replaceCurrent {
+		candidate.ControllerUpdateCount = count
+		candidate.ControllerUpdateState = report.State
+		candidate.ControllerUpdateReason = report.Reason
+		candidate.ControllerUpdateMessage = report.Message
+		candidate.ControllerObservedGeneration = observedGeneration
+		candidate.WorkloadRunnerUID = report.RunnerUid
+	}
 	if reflect.DeepEqual(status, &candidate) {
 		return nil
 	}

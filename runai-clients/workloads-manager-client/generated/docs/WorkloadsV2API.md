@@ -10,7 +10,7 @@ Method | HTTP request | Description
 [**DeleteWorkloadV2**](WorkloadsV2API.md#DeleteWorkloadV2) | **Delete** /api/v2/workloads/{WorkloadV2Id} | Delete a workload.
 [**GetWorkloadV2ById**](WorkloadsV2API.md#GetWorkloadV2ById) | **Get** /api/v2/workloads/{WorkloadV2Id} | Get a specific workload.
 [**GetWorkloadV2Updates**](WorkloadsV2API.md#GetWorkloadV2Updates) | **Post** /api/v2/workloads/updates | Get workload updates for agent polling + report issues with previous updates
-[**ReportWorkloadV2UpdateResult**](WorkloadsV2API.md#ReportWorkloadV2UpdateResult) | **Put** /api/v2/workloads/{WorkloadV2Id}/update-result | Report a WorkloadRunner update result.
+[**ReportWorkloadV2UpdateResults**](WorkloadsV2API.md#ReportWorkloadV2UpdateResults) | **Post** /internal/v2/workloads/update-results | Report WorkloadRunner update results for a cluster.
 [**SetWorkloadRunState**](WorkloadsV2API.md#SetWorkloadRunState) | **Patch** /api/v2/workloads/{WorkloadV2Id}/runState | Set the run state of a workload.
 [**UpdateWorkloadInternal**](WorkloadsV2API.md#UpdateWorkloadInternal) | **Put** /internal/v2/workloads/{WorkloadV2Id} | Update a workload created through the internal v1-to-v2 conversion endpoint.
 [**UpdateWorkloadV2**](WorkloadsV2API.md#UpdateWorkloadV2) | **Put** /api/v2/workloads/{WorkloadV2Id} | Update workload spec.
@@ -429,11 +429,11 @@ Name | Type | Description  | Notes
 [[Back to README]](../README.md)
 
 
-## ReportWorkloadV2UpdateResult
+## ReportWorkloadV2UpdateResults
 
-> ReportWorkloadV2UpdateResult(ctx, workloadV2Id).ClusterId(clusterId).WorkloadUpdateReport(workloadUpdateReport).Execute()
+> ReportWorkloadV2UpdateResults(ctx).ClusterId(clusterId).WorkloadUpdateReportBatch(workloadUpdateReportBatch).Execute()
 
-Report a WorkloadRunner update result.
+Report WorkloadRunner update results for a cluster.
 
 ### Example
 
@@ -448,15 +448,14 @@ import (
 )
 
 func main() {
-	workloadV2Id := "38400000-8cf0-11bd-b23e-10b96e4ef00d" // string | 
 	clusterId := "d73a738f-fab3-430a-8fa3-5241493d7128" // string | The id of the cluster
-	workloadUpdateReport := *openapiclient.NewWorkloadUpdateReport("RunnerUid_example", int64(123), openapiclient.WorkloadUpdateReportState("Pending")) // WorkloadUpdateReport | 
+	workloadUpdateReportBatch := *openapiclient.NewWorkloadUpdateReportBatch([]openapiclient.WorkloadUpdateReportEntry{*openapiclient.NewWorkloadUpdateReportEntry("WorkloadId_example", *openapiclient.NewWorkloadUpdateReport("RunnerUid_example", int64(123), openapiclient.WorkloadUpdateReportState("Pending")))}) // WorkloadUpdateReportBatch |
 
 	configuration := openapiclient.NewConfiguration()
 	apiClient := openapiclient.NewAPIClient(configuration)
-	r, err := apiClient.WorkloadsV2API.ReportWorkloadV2UpdateResult(context.Background(), workloadV2Id).ClusterId(clusterId).WorkloadUpdateReport(workloadUpdateReport).Execute()
+	r, err := apiClient.WorkloadsV2API.ReportWorkloadV2UpdateResults(context.Background()).ClusterId(clusterId).WorkloadUpdateReportBatch(workloadUpdateReportBatch).Execute()
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "Error when calling `WorkloadsV2API.ReportWorkloadV2UpdateResult``: %v\n", err)
+		fmt.Fprintf(os.Stderr, "Error when calling `WorkloadsV2API.ReportWorkloadV2UpdateResults``: %v\n", err)
 		fmt.Fprintf(os.Stderr, "Full HTTP response: %v\n", r)
 	}
 }
@@ -465,21 +464,16 @@ func main() {
 ### Path Parameters
 
 
-Name | Type | Description  | Notes
-------------- | ------------- | ------------- | -------------
-**ctx** | **context.Context** | context for authentication, logging, cancellation, deadlines, tracing, etc.
-**workloadV2Id** | **string** |  | 
 
 ### Other Parameters
 
-Other parameters are passed through a pointer to a apiReportWorkloadV2UpdateResultRequest struct via the builder pattern
+Other parameters are passed through a pointer to a apiReportWorkloadV2UpdateResultsRequest struct via the builder pattern
 
 
 Name | Type | Description  | Notes
 ------------- | ------------- | ------------- | -------------
-
  **clusterId** | **string** | The id of the cluster | 
- **workloadUpdateReport** | [**WorkloadUpdateReport**](WorkloadUpdateReport.md) |  | 
+ **workloadUpdateReportBatch** | [**WorkloadUpdateReportBatch**](WorkloadUpdateReportBatch.md) |  |
 
 ### Return type
 

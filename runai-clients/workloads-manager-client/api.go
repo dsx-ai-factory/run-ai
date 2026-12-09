@@ -27,6 +27,8 @@ type IWorkloadsManagerClient interface {
 	CreateWorkloadV2(ctx context.Context, req openapi.WorkloadV2CreateRequest) (*openapi.WorkloadV2, *openapi.Error)
 
 	UpdateWorkloadInternal(ctx context.Context, workloadId string, req openapi.WorkloadV2UpdateRequest) (*openapi.WorkloadV2, *openapi.Error)
+
+	ReportWorkloadV2UpdateResults(ctx context.Context, clusterId string, batch openapi.WorkloadUpdateReportBatch) ([]string, *openapi.Error)
 }
 
 func NewWorkloadsManagerClient(baseURL string) IWorkloadsManagerClient {

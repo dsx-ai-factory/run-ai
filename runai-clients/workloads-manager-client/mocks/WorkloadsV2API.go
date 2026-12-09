@@ -789,84 +789,78 @@ func (_c *WorkloadsV2API_GetWorkloadV2UpdatesExecute_Call) RunAndReturn(run func
 	return _c
 }
 
-// ReportWorkloadV2UpdateResult provides a mock function for the type WorkloadsV2API
-func (_mock *WorkloadsV2API) ReportWorkloadV2UpdateResult(ctx context.Context, workloadV2Id string) openapi.ApiReportWorkloadV2UpdateResultRequest {
-	ret := _mock.Called(ctx, workloadV2Id)
+// ReportWorkloadV2UpdateResults provides a mock function for the type WorkloadsV2API
+func (_mock *WorkloadsV2API) ReportWorkloadV2UpdateResults(ctx context.Context) openapi.ApiReportWorkloadV2UpdateResultsRequest {
+	ret := _mock.Called(ctx)
 
 	if len(ret) == 0 {
-		panic("no return value specified for ReportWorkloadV2UpdateResult")
+		panic("no return value specified for ReportWorkloadV2UpdateResults")
 	}
 
-	var r0 openapi.ApiReportWorkloadV2UpdateResultRequest
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string) openapi.ApiReportWorkloadV2UpdateResultRequest); ok {
-		r0 = returnFunc(ctx, workloadV2Id)
+	var r0 openapi.ApiReportWorkloadV2UpdateResultsRequest
+	if returnFunc, ok := ret.Get(0).(func(context.Context) openapi.ApiReportWorkloadV2UpdateResultsRequest); ok {
+		r0 = returnFunc(ctx)
 	} else {
-		r0 = ret.Get(0).(openapi.ApiReportWorkloadV2UpdateResultRequest)
+		r0 = ret.Get(0).(openapi.ApiReportWorkloadV2UpdateResultsRequest)
 	}
 	return r0
 }
 
-// WorkloadsV2API_ReportWorkloadV2UpdateResult_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ReportWorkloadV2UpdateResult'
-type WorkloadsV2API_ReportWorkloadV2UpdateResult_Call struct {
+// WorkloadsV2API_ReportWorkloadV2UpdateResults_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ReportWorkloadV2UpdateResults'
+type WorkloadsV2API_ReportWorkloadV2UpdateResults_Call struct {
 	*mock.Call
 }
 
-// ReportWorkloadV2UpdateResult is a helper method to define mock.On call
+// ReportWorkloadV2UpdateResults is a helper method to define mock.On call
 //   - ctx context.Context
-//   - workloadV2Id string
-func (_e *WorkloadsV2API_Expecter) ReportWorkloadV2UpdateResult(ctx any, workloadV2Id any) *WorkloadsV2API_ReportWorkloadV2UpdateResult_Call {
-	return &WorkloadsV2API_ReportWorkloadV2UpdateResult_Call{Call: _e.mock.On("ReportWorkloadV2UpdateResult", ctx, workloadV2Id)}
+func (_e *WorkloadsV2API_Expecter) ReportWorkloadV2UpdateResults(ctx any) *WorkloadsV2API_ReportWorkloadV2UpdateResults_Call {
+	return &WorkloadsV2API_ReportWorkloadV2UpdateResults_Call{Call: _e.mock.On("ReportWorkloadV2UpdateResults", ctx)}
 }
 
-func (_c *WorkloadsV2API_ReportWorkloadV2UpdateResult_Call) Run(run func(ctx context.Context, workloadV2Id string)) *WorkloadsV2API_ReportWorkloadV2UpdateResult_Call {
+func (_c *WorkloadsV2API_ReportWorkloadV2UpdateResults_Call) Run(run func(ctx context.Context)) *WorkloadsV2API_ReportWorkloadV2UpdateResults_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 string
-		if args[1] != nil {
-			arg1 = args[1].(string)
-		}
 		run(
 			arg0,
-			arg1,
 		)
 	})
 	return _c
 }
 
-func (_c *WorkloadsV2API_ReportWorkloadV2UpdateResult_Call) Return(apiReportWorkloadV2UpdateResultRequest openapi.ApiReportWorkloadV2UpdateResultRequest) *WorkloadsV2API_ReportWorkloadV2UpdateResult_Call {
-	_c.Call.Return(apiReportWorkloadV2UpdateResultRequest)
+func (_c *WorkloadsV2API_ReportWorkloadV2UpdateResults_Call) Return(apiReportWorkloadV2UpdateResultsRequest openapi.ApiReportWorkloadV2UpdateResultsRequest) *WorkloadsV2API_ReportWorkloadV2UpdateResults_Call {
+	_c.Call.Return(apiReportWorkloadV2UpdateResultsRequest)
 	return _c
 }
 
-func (_c *WorkloadsV2API_ReportWorkloadV2UpdateResult_Call) RunAndReturn(run func(ctx context.Context, workloadV2Id string) openapi.ApiReportWorkloadV2UpdateResultRequest) *WorkloadsV2API_ReportWorkloadV2UpdateResult_Call {
+func (_c *WorkloadsV2API_ReportWorkloadV2UpdateResults_Call) RunAndReturn(run func(ctx context.Context) openapi.ApiReportWorkloadV2UpdateResultsRequest) *WorkloadsV2API_ReportWorkloadV2UpdateResults_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
-// ReportWorkloadV2UpdateResultExecute provides a mock function for the type WorkloadsV2API
-func (_mock *WorkloadsV2API) ReportWorkloadV2UpdateResultExecute(r openapi.ApiReportWorkloadV2UpdateResultRequest) (*http.Response, error) {
+// ReportWorkloadV2UpdateResultsExecute provides a mock function for the type WorkloadsV2API
+func (_mock *WorkloadsV2API) ReportWorkloadV2UpdateResultsExecute(r openapi.ApiReportWorkloadV2UpdateResultsRequest) (*http.Response, error) {
 	ret := _mock.Called(r)
 
 	if len(ret) == 0 {
-		panic("no return value specified for ReportWorkloadV2UpdateResultExecute")
+		panic("no return value specified for ReportWorkloadV2UpdateResultsExecute")
 	}
 
 	var r0 *http.Response
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(openapi.ApiReportWorkloadV2UpdateResultRequest) (*http.Response, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(openapi.ApiReportWorkloadV2UpdateResultsRequest) (*http.Response, error)); ok {
 		return returnFunc(r)
 	}
-	if returnFunc, ok := ret.Get(0).(func(openapi.ApiReportWorkloadV2UpdateResultRequest) *http.Response); ok {
+	if returnFunc, ok := ret.Get(0).(func(openapi.ApiReportWorkloadV2UpdateResultsRequest) *http.Response); ok {
 		r0 = returnFunc(r)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).(*http.Response)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(openapi.ApiReportWorkloadV2UpdateResultRequest) error); ok {
+	if returnFunc, ok := ret.Get(1).(func(openapi.ApiReportWorkloadV2UpdateResultsRequest) error); ok {
 		r1 = returnFunc(r)
 	} else {
 		r1 = ret.Error(1)
@@ -874,22 +868,22 @@ func (_mock *WorkloadsV2API) ReportWorkloadV2UpdateResultExecute(r openapi.ApiRe
 	return r0, r1
 }
 
-// WorkloadsV2API_ReportWorkloadV2UpdateResultExecute_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ReportWorkloadV2UpdateResultExecute'
-type WorkloadsV2API_ReportWorkloadV2UpdateResultExecute_Call struct {
+// WorkloadsV2API_ReportWorkloadV2UpdateResultsExecute_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ReportWorkloadV2UpdateResultsExecute'
+type WorkloadsV2API_ReportWorkloadV2UpdateResultsExecute_Call struct {
 	*mock.Call
 }
 
-// ReportWorkloadV2UpdateResultExecute is a helper method to define mock.On call
-//   - r openapi.ApiReportWorkloadV2UpdateResultRequest
-func (_e *WorkloadsV2API_Expecter) ReportWorkloadV2UpdateResultExecute(r any) *WorkloadsV2API_ReportWorkloadV2UpdateResultExecute_Call {
-	return &WorkloadsV2API_ReportWorkloadV2UpdateResultExecute_Call{Call: _e.mock.On("ReportWorkloadV2UpdateResultExecute", r)}
+// ReportWorkloadV2UpdateResultsExecute is a helper method to define mock.On call
+//   - r openapi.ApiReportWorkloadV2UpdateResultsRequest
+func (_e *WorkloadsV2API_Expecter) ReportWorkloadV2UpdateResultsExecute(r any) *WorkloadsV2API_ReportWorkloadV2UpdateResultsExecute_Call {
+	return &WorkloadsV2API_ReportWorkloadV2UpdateResultsExecute_Call{Call: _e.mock.On("ReportWorkloadV2UpdateResultsExecute", r)}
 }
 
-func (_c *WorkloadsV2API_ReportWorkloadV2UpdateResultExecute_Call) Run(run func(r openapi.ApiReportWorkloadV2UpdateResultRequest)) *WorkloadsV2API_ReportWorkloadV2UpdateResultExecute_Call {
+func (_c *WorkloadsV2API_ReportWorkloadV2UpdateResultsExecute_Call) Run(run func(r openapi.ApiReportWorkloadV2UpdateResultsRequest)) *WorkloadsV2API_ReportWorkloadV2UpdateResultsExecute_Call {
 	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 openapi.ApiReportWorkloadV2UpdateResultRequest
+		var arg0 openapi.ApiReportWorkloadV2UpdateResultsRequest
 		if args[0] != nil {
-			arg0 = args[0].(openapi.ApiReportWorkloadV2UpdateResultRequest)
+			arg0 = args[0].(openapi.ApiReportWorkloadV2UpdateResultsRequest)
 		}
 		run(
 			arg0,
@@ -898,12 +892,12 @@ func (_c *WorkloadsV2API_ReportWorkloadV2UpdateResultExecute_Call) Run(run func(
 	return _c
 }
 
-func (_c *WorkloadsV2API_ReportWorkloadV2UpdateResultExecute_Call) Return(response *http.Response, err error) *WorkloadsV2API_ReportWorkloadV2UpdateResultExecute_Call {
+func (_c *WorkloadsV2API_ReportWorkloadV2UpdateResultsExecute_Call) Return(response *http.Response, err error) *WorkloadsV2API_ReportWorkloadV2UpdateResultsExecute_Call {
 	_c.Call.Return(response, err)
 	return _c
 }
 
-func (_c *WorkloadsV2API_ReportWorkloadV2UpdateResultExecute_Call) RunAndReturn(run func(r openapi.ApiReportWorkloadV2UpdateResultRequest) (*http.Response, error)) *WorkloadsV2API_ReportWorkloadV2UpdateResultExecute_Call {
+func (_c *WorkloadsV2API_ReportWorkloadV2UpdateResultsExecute_Call) RunAndReturn(run func(r openapi.ApiReportWorkloadV2UpdateResultsRequest) (*http.Response, error)) *WorkloadsV2API_ReportWorkloadV2UpdateResultsExecute_Call {
 	_c.Call.Return(run)
 	return _c
 }

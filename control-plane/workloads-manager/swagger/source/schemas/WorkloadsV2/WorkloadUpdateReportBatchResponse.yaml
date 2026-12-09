@@ -1,0 +1,8 @@
+type: object
+required: [failedWorkloads]
+properties:
+  failedWorkloads:
+    type: array
+    items:
+      type: string
+      format: uuid

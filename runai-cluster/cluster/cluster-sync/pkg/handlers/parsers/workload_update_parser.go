@@ -9,7 +9,7 @@ import (
 	"strconv"
 	"strings"
 
-	workloadsmanager "github.com/dsx-ai-factory/run-ai/runai-clients/workloads-manager-client/generated"
+	openapi "github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/client/generated"
 	clusterconstants "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants"
 	dromosv1alpha1 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/dromos/api/v1alpha1"
 	commonconstants "github.com/dsx-ai-factory/run-ai/runai-cluster/common/constants"
@@ -24,7 +24,7 @@ const (
 )
 
 // ParseWorkloadUpdateReport captures the count and result from the same informer observation.
-func ParseWorkloadUpdateReport(wlr *dromosv1alpha1.WorkloadRunner) (string, *workloadsmanager.WorkloadUpdateReport) {
+func ParseWorkloadUpdateReport(wlr *dromosv1alpha1.WorkloadRunner) (string, *openapi.WorkloadUpdateReport) {
 	workloadID := wlr.Annotations[commonconstants.ControlPlaneWorkloadIdAnnotationForWorkload]
 	count, err := strconv.ParseInt(wlr.Annotations[clusterconstants.AnnotationsBackendWorkloadCounter], 10, 64)
 	if wlr.Labels[commonconstants.ControlPlaneManagedLabel] != "true" || workloadID == "" || err != nil || count <= 0 {
@@ -39,11 +39,11 @@ func ParseWorkloadUpdateReport(wlr *dromosv1alpha1.WorkloadRunner) (string, *wor
 
 // A condition must belong to a generation after delivery. The upper bound excludes
 // a status write from an older runner that was replaced under the same name.
-func classifyWorkloadUpdate(wlr *dromosv1alpha1.WorkloadRunner) workloadsmanager.WorkloadUpdateReport {
+func classifyWorkloadUpdate(wlr *dromosv1alpha1.WorkloadRunner) openapi.WorkloadUpdateReport {
 	base := baseGenerationOf(wlr)
 	if base == nil {
-		return workloadsmanager.WorkloadUpdateReport{
-			State:  workloadsmanager.WORKLOADUPDATEREPORTSTATE_DELIVERED,
+		return openapi.WorkloadUpdateReport{
+			State:  openapi.WORKLOADUPDATEREPORTSTATE_DELIVERED,
 			Reason: ptr.To(reasonMissingBaseline),
 		}
 	}
@@ -58,25 +58,25 @@ func classifyWorkloadUpdate(wlr *dromosv1alpha1.WorkloadRunner) workloadsmanager
 	// takes precedence over an older reconcile failure because it stops the next attempt.
 	switch {
 	case observedAfterDelivery(reconcile, metav1.ConditionTrue):
-		return workloadUpdateFromCondition(workloadsmanager.WORKLOADUPDATEREPORTSTATE_ACCEPTED, reconcile)
+		return workloadUpdateFromCondition(openapi.WORKLOADUPDATEREPORTSTATE_ACCEPTED, reconcile)
 	case observedAfterDelivery(prerequisites, metav1.ConditionFalse):
-		return workloadUpdateFromCondition(workloadsmanager.WORKLOADUPDATEREPORTSTATE_ATTEMPT_FAILED, prerequisites)
+		return workloadUpdateFromCondition(openapi.WORKLOADUPDATEREPORTSTATE_ATTEMPT_FAILED, prerequisites)
 	case observedAfterDelivery(reconcile, metav1.ConditionFalse):
-		report := workloadUpdateFromCondition(workloadsmanager.WORKLOADUPDATEREPORTSTATE_ATTEMPT_FAILED, reconcile)
+		report := workloadUpdateFromCondition(openapi.WORKLOADUPDATEREPORTSTATE_ATTEMPT_FAILED, reconcile)
 		report.Message = strPointerIfNotEmpty(failedReconcileMessage(wlr, reconcile))
 		return report
 	case wlr.Generation == *base:
-		return workloadsmanager.WorkloadUpdateReport{
-			State:  workloadsmanager.WORKLOADUPDATEREPORTSTATE_DELIVERED,
+		return openapi.WorkloadUpdateReport{
+			State:  openapi.WORKLOADUPDATEREPORTSTATE_DELIVERED,
 			Reason: ptr.To(reasonSpecUnchanged),
 		}
 	default:
-		return workloadsmanager.WorkloadUpdateReport{State: workloadsmanager.WORKLOADUPDATEREPORTSTATE_PENDING}
+		return openapi.WorkloadUpdateReport{State: openapi.WORKLOADUPDATEREPORTSTATE_PENDING}
 	}
 }
 
-func workloadUpdateFromCondition(state workloadsmanager.WorkloadUpdateReportState, condition *metav1.Condition) workloadsmanager.WorkloadUpdateReport {
-	result := workloadsmanager.WorkloadUpdateReport{
+func workloadUpdateFromCondition(state openapi.WorkloadUpdateReportState, condition *metav1.Condition) openapi.WorkloadUpdateReport {
+	result := openapi.WorkloadUpdateReport{
 		State:   state,
 		Reason:  strPointerIfNotEmpty(condition.Reason),
 		Message: strPointerIfNotEmpty(condition.Message),

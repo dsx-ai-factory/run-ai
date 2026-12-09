@@ -11655,6 +11655,60 @@
           }
         }
       },
+      "WorkloadUpdateReportState": {
+        "type": "string",
+        "enum": [
+          "Pending",
+          "Delivered",
+          "Accepted",
+          "AttemptFailed"
+        ]
+      },
+      "WorkloadUpdateReport": {
+        "type": "object",
+        "description": "Cluster-sync's observation of a control-plane-managed WorkloadRunner.",
+        "required": [
+          "runnerUid",
+          "updateCount",
+          "state"
+        ],
+        "properties": {
+          "runnerUid": {
+            "type": "string",
+            "minLength": 1
+          },
+          "updateCount": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "lastAcceptedUpdateCount": {
+            "description": "Highest update count cluster-sync observed as accepted for this runner.",
+            "type": "integer",
+            "format": "int64",
+            "nullable": true,
+            "minimum": 1
+          },
+          "observedGeneration": {
+            "description": "Generation observed by the condition that established Accepted or AttemptFailed. Omitted for Pending and Delivered.",
+            "type": "integer",
+            "format": "int64",
+            "nullable": true,
+            "minimum": 1
+          },
+          "state": {
+            "$ref": "#/components/schemas/WorkloadUpdateReportState"
+          },
+          "reason": {
+            "type": "string",
+            "x-go-pointer": true
+          },
+          "message": {
+            "type": "string",
+            "x-go-pointer": true
+          }
+        }
+      },
       "WorkloadNetworkStatus": {
         "type": "object",
         "properties": {
@@ -12118,6 +12172,15 @@
           },
           "conditions": {
             "$ref": "#/components/schemas/Conditions"
+          },
+          "updateResult": {
+            "writeOnly": true,
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WorkloadUpdateReport"
+              }
+            ]
           },
           "phaseMessage": {
             "type": "string",

@@ -26,6 +26,8 @@ var _ MappedNullable = &WorkloadUpdateReport{}
 type WorkloadUpdateReport struct {
 	RunnerUid   string `json:"runnerUid"`
 	UpdateCount int64  `json:"updateCount"`
+	// Highest update count cluster-sync observed as accepted for this runner.
+	LastAcceptedUpdateCount NullableInt64 `json:"lastAcceptedUpdateCount,omitempty"`
 	// Generation observed by the condition that established Accepted or AttemptFailed. Omitted for Pending and Delivered.
 	ObservedGeneration NullableInt64             `json:"observedGeneration,omitempty"`
 	State              WorkloadUpdateReportState `json:"state"`
@@ -101,6 +103,49 @@ func (o *WorkloadUpdateReport) GetUpdateCountOk() (*int64, bool) {
 // SetUpdateCount sets field value
 func (o *WorkloadUpdateReport) SetUpdateCount(v int64) {
 	o.UpdateCount = v
+}
+
+// GetLastAcceptedUpdateCount returns the LastAcceptedUpdateCount field value if set, zero value otherwise (both if not set or set to explicit null).
+func (o *WorkloadUpdateReport) GetLastAcceptedUpdateCount() int64 {
+	if o == nil || IsNil(o.LastAcceptedUpdateCount.Get()) {
+		var ret int64
+		return ret
+	}
+	return *o.LastAcceptedUpdateCount.Get()
+}
+
+// GetLastAcceptedUpdateCountOk returns a tuple with the LastAcceptedUpdateCount field value if set, nil otherwise
+// and a boolean to check if the value has been set.
+// NOTE: If the value is an explicit nil, `nil, true` will be returned
+func (o *WorkloadUpdateReport) GetLastAcceptedUpdateCountOk() (*int64, bool) {
+	if o == nil {
+		return nil, false
+	}
+	return o.LastAcceptedUpdateCount.Get(), o.LastAcceptedUpdateCount.IsSet()
+}
+
+// HasLastAcceptedUpdateCount returns a boolean if a field has been set.
+func (o *WorkloadUpdateReport) HasLastAcceptedUpdateCount() bool {
+	if o != nil && o.LastAcceptedUpdateCount.IsSet() {
+		return true
+	}
+
+	return false
+}
+
+// SetLastAcceptedUpdateCount gets a reference to the given NullableInt64 and assigns it to the LastAcceptedUpdateCount field.
+func (o *WorkloadUpdateReport) SetLastAcceptedUpdateCount(v int64) {
+	o.LastAcceptedUpdateCount.Set(&v)
+}
+
+// SetLastAcceptedUpdateCountNil sets the value for LastAcceptedUpdateCount to be an explicit nil
+func (o *WorkloadUpdateReport) SetLastAcceptedUpdateCountNil() {
+	o.LastAcceptedUpdateCount.Set(nil)
+}
+
+// UnsetLastAcceptedUpdateCount ensures that no value is present for LastAcceptedUpdateCount, not even an explicit nil
+func (o *WorkloadUpdateReport) UnsetLastAcceptedUpdateCount() {
+	o.LastAcceptedUpdateCount.Unset()
 }
 
 // GetObservedGeneration returns the ObservedGeneration field value if set, zero value otherwise (both if not set or set to explicit null).
@@ -246,6 +291,9 @@ func (o WorkloadUpdateReport) ToMap() (map[string]interface{}, error) {
 	toSerialize := map[string]interface{}{}
 	toSerialize["runnerUid"] = o.RunnerUid
 	toSerialize["updateCount"] = o.UpdateCount
+	if o.LastAcceptedUpdateCount.IsSet() {
+		toSerialize["lastAcceptedUpdateCount"] = o.LastAcceptedUpdateCount.Get()
+	}
 	if o.ObservedGeneration.IsSet() {
 		toSerialize["observedGeneration"] = o.ObservedGeneration.Get()
 	}

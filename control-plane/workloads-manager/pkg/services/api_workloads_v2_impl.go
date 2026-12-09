@@ -705,7 +705,9 @@ func (w *WorkloadsV2Impl) GetWorkloadV2ById(ctx context.Context, workloadId stri
 		response.Workload.Metadata.UpdateCount = status.DesiredUpdateCount
 		supported, capErr := clusterSupportsWorkloadUpdateResults(ctx, workload.ClusterId)
 		if capErr != nil {
-			return nil, capErr
+			logging.WithCtx(runaictx.LoggerHook(ctx)).Warnf("Omitting updateInfo for workload %s: could not check update result support for cluster %s: %s",
+				workloadId, workload.ClusterId, capErr.Details)
+			return &response, nil
 		}
 		if !supported {
 			return &response, nil
@@ -1164,19 +1166,28 @@ func (w *WorkloadsV2Impl) ProcessBatch(ctx context.Context, batch api.WorkloadsV
 	return &response, nil
 }
 
-func (w *WorkloadsV2Impl) ReportWorkloadV2UpdateResult(ctx context.Context, workloadId, clusterId string, report *api.WorkloadUpdateReport) *api.Error {
+func (w *WorkloadsV2Impl) ReportWorkloadV2UpdateResults(ctx context.Context, clusterId string, reports []api.WorkloadUpdateReportEntry) ([]string, *api.Error) {
 	scopes, err := authClient.ParsePermittedScopes(ctx)
 	if err != nil || scopes == nil {
-		return permissionError
+		return nil, permissionError
 	}
 	tenantId, err := runaictx.ParseTenantId(ctx)
 	if err != nil || tenantId == "" {
-		return permissionError
+		return nil, permissionError
 	}
 	if !scopes.GetSystem() && !slices.Contains(scopes.Tenants, tenantId) && !slices.Contains(scopes.Clusters, clusterId) {
-		return permissionError
+		return nil, permissionError
 	}
-	return dao.DbApplyWorkloadUpdateReport(ctx, clusterId, workloadId, report)
+	var failed []string
+	for i := range reports {
+		entry := &reports[i]
+		if rowErr := dao.DbApplyWorkloadUpdateReport(ctx, clusterId, entry.WorkloadId, &entry.Result); rowErr != nil {
+			logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("failed to save update result for workload %s in cluster %s: %s", entry.WorkloadId, clusterId, rowErr.Details)
+			failed = append(failed, entry.WorkloadId)
+		}
+	}
+
+	return failed, nil
 }
 
 func (w *WorkloadsV2Impl) GetWorkloadV2Updates(ctx context.Context, clusterId string, syncAfter int64, limit int32,

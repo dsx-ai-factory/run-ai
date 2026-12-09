@@ -8,12 +8,16 @@ package parsers
 import (
 	"encoding/json"
 
+	openapi "github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/client/generated"
 	clusterconstants "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants"
 	dromosv1alpha1 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/dromos/api/v1alpha1"
+	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1alpha1"
 	commonconstants "github.com/dsx-ai-factory/run-ai/runai-cluster/common/constants"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/runtime"
+	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 )
 
 var _ = Describe("ParseWorkloadUpdateReport", func() {
@@ -48,6 +52,103 @@ var _ = Describe("ParseWorkloadUpdateReport", func() {
 			Reason: dromosv1alpha1.ReasonKartaNotFound, Message: "Karta for GVK apps/v1, Kind=Deployment does not exist",
 			ObservedGeneration: observedGeneration}
 	}
+
+	It("retains an observed acceptance alongside the latest result, including a retry at the same count", func() {
+		var observations WorkloadUpdateObservations
+		first := runner("11", 12, reconciled(12))
+		first.Annotations[clusterconstants.AnnotationsBackendWorkloadCounter] = "120"
+		Expect(observations.Observe(first)).To(BeTrue())
+		Expect(observations.Observe(first)).To(BeFalse())
+
+		oldRetry := first.DeepCopy()
+		oldRetry.Status.Conditions = []metav1.Condition{failed(12, "temporary status read failure")}
+		Expect(observations.Observe(oldRetry)).To(BeFalse())
+		accepted := observations.resultFor(oldRetry, "workload-1")
+		Expect(string(accepted.State)).To(Equal("Accepted"))
+		Expect(accepted.GetObservedGeneration()).To(Equal(int64(12)))
+		Expect(accepted.GetLastAcceptedUpdateCount()).To(Equal(int64(120)))
+
+		latest := runner("12", 13, failed(13, "immutable selector"))
+		Expect(observations.Observe(latest)).To(BeTrue())
+		report := observations.resultFor(latest, "workload-1")
+		Expect(string(report.State)).To(Equal("AttemptFailed"))
+		Expect(report.UpdateCount).To(Equal(int64(130)))
+		Expect(report.GetLastAcceptedUpdateCount()).To(Equal(int64(120)))
+		Expect(report.GetMessage()).To(Equal("immutable selector"))
+
+		// A cached read can already be newer than the event the informer last delivered.
+		next := runner("13", 14, reconciled(14))
+		next.Annotations[clusterconstants.AnnotationsBackendWorkloadCounter] = "140"
+		report = observations.resultFor(next, "workload-1")
+		Expect(report.GetLastAcceptedUpdateCount()).To(Equal(int64(140)))
+		Expect(report.UpdateCount).To(Equal(int64(140)))
+	})
+
+	It("forgets previous identities when a runner is replaced, loses tracking, or changes CP workload ID", func() {
+		var observations WorkloadUpdateObservations
+		first := runner("11", 12, reconciled(12))
+		first.Annotations[clusterconstants.AnnotationsBackendWorkloadCounter] = "120"
+		Expect(observations.Observe(first)).To(BeTrue())
+
+		replacement := runner("12", 13, failed(13, "new runner"))
+		replacement.UID = "new-uid"
+		Expect(observations.resultFor(replacement, "workload-1").HasLastAcceptedUpdateCount()).To(BeFalse())
+		Expect(observations.Observe(replacement)).To(BeTrue())
+		replacement.Status.Conditions = []metav1.Condition{reconciled(13)}
+		Expect(observations.Observe(replacement)).To(BeTrue())
+		observations.Forget(first)
+		replacement.Status.Conditions = []metav1.Condition{failed(13, "later attempt")}
+		Expect(observations.resultFor(replacement, "workload-1").GetLastAcceptedUpdateCount()).To(Equal(int64(130)))
+
+		reassigned := replacement.DeepCopy()
+		reassigned.Annotations[commonconstants.ControlPlaneWorkloadIdAnnotationForWorkload] = "workload-2"
+		Expect(observations.resultFor(reassigned, "workload-1")).To(BeNil())
+		Expect(observations.Observe(reassigned)).To(BeTrue())
+		Expect(observations.resultFor(reassigned, "workload-2").HasLastAcceptedUpdateCount()).To(BeFalse())
+
+		untracked := reassigned.DeepCopy()
+		untracked.Labels = nil
+		Expect(observations.Observe(untracked)).To(BeTrue())
+		Expect(observations.Observe(untracked)).To(BeFalse())
+		Expect(observations.Observe(reassigned)).To(BeTrue())
+		observations.Forget(reassigned)
+		Expect(observations.Observe(reassigned)).To(BeTrue())
+	})
+
+	DescribeTable("attaches the result only to the ExternalWorkload for this CP workload and runner",
+		func(workloadID, runnerUID string, managed, want bool) {
+			wlr := runner("11", 12, reconciled(12))
+			wlr.Name, wlr.Namespace = "runner", "project"
+			if !managed {
+				delete(wlr.Labels, commonconstants.ControlPlaneManagedLabel)
+			}
+			scheme := runtime.NewScheme()
+			Expect(dromosv1alpha1.AddToScheme(scheme)).To(Succeed())
+			parser := NewWorkloadParser(fake.NewClientBuilder().WithScheme(scheme).WithObjects(wlr).Build())
+			fields := openapi.WorkloadSyncFields{Id: workloadID}
+			ew := &v1alpha1.ExternalWorkload{ObjectMeta: metav1.ObjectMeta{
+				Namespace: wlr.Namespace, Labels: map[string]string{
+					commonconstants.WorkloadRunnerNameLabel: wlr.Name, commonconstants.WorkloadRunnerUidLabel: runnerUID,
+				},
+			}}
+			parser.overrideFromWorkloadRunner(ew, &fields)
+			if want {
+				report, present := fields.GetUpdateResultOk()
+				Expect(present).To(BeTrue())
+				Expect(report).NotTo(BeNil())
+				Expect(string(report.State)).To(Equal("Accepted"))
+			} else {
+				wire, err := fields.ToMap()
+				Expect(err).NotTo(HaveOccurred())
+				Expect(wire).NotTo(HaveKey("updateResult"))
+			}
+		},
+		Entry("matching identities", "workload-1", "runner-uid", true, true),
+		Entry("different workload", "another-id", "runner-uid", true, false),
+		Entry("same-name replacement", "workload-1", "another-uid", true, false),
+		Entry("no runner UID", "workload-1", "", true, false),
+		Entry("untracked runner", "workload-1", "runner-uid", false, false),
+	)
 
 	DescribeTable("credits the update only with a reconcile that ran after delivery",
 		func(wlr *dromosv1alpha1.WorkloadRunner, state, reason string, observed int64) {

@@ -31,6 +31,7 @@ import (
 )
 
 type inferenceUpdateWorkloadsManagerMock struct {
+	workloadsMgrClient.ClientInterface
 	workload            *workloadMgrApi.WorkloadV2GetResponse
 	updatedWorkload     *workloadMgrApi.WorkloadV2
 	updateErr           *workloadMgrApi.Error

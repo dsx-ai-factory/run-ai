@@ -114,16 +114,15 @@ type WorkloadsV2API interface {
 	GetWorkloadV2UpdatesExecute(r ApiGetWorkloadV2UpdatesRequest) (*WorkloadsV2Updates, *http.Response, error)
 
 	/*
-		ReportWorkloadV2UpdateResult Report a WorkloadRunner update result.
+		ReportWorkloadV2UpdateResults Report WorkloadRunner update results for a cluster.
 
 		@param ctx context.Context - for authentication, logging, cancellation, deadlines, tracing, etc. Passed from http.Request or context.Background().
-		@param workloadV2Id
-		@return ApiReportWorkloadV2UpdateResultRequest
+		@return ApiReportWorkloadV2UpdateResultsRequest
 	*/
-	ReportWorkloadV2UpdateResult(ctx context.Context, workloadV2Id string) ApiReportWorkloadV2UpdateResultRequest
+	ReportWorkloadV2UpdateResults(ctx context.Context) ApiReportWorkloadV2UpdateResultsRequest
 
-	// ReportWorkloadV2UpdateResultExecute executes the request
-	ReportWorkloadV2UpdateResultExecute(r ApiReportWorkloadV2UpdateResultRequest) (*http.Response, error)
+	// ReportWorkloadV2UpdateResultsExecute executes the request
+	ReportWorkloadV2UpdateResultsExecute(r ApiReportWorkloadV2UpdateResultsRequest) (*http.Response, error)
 
 	/*
 		SetWorkloadRunState Set the run state of a workload.
@@ -1204,61 +1203,57 @@ func (a *WorkloadsV2APIService) GetWorkloadV2UpdatesExecute(r ApiGetWorkloadV2Up
 	return localVarReturnValue, localVarHTTPResponse, nil
 }
 
-type ApiReportWorkloadV2UpdateResultRequest struct {
-	ctx                  context.Context
-	ApiService           WorkloadsV2API
-	workloadV2Id         string
-	clusterId            *string
-	workloadUpdateReport *WorkloadUpdateReport
+type ApiReportWorkloadV2UpdateResultsRequest struct {
+	ctx                       context.Context
+	ApiService                WorkloadsV2API
+	clusterId                 *string
+	workloadUpdateReportBatch *WorkloadUpdateReportBatch
 }
 
 // The id of the cluster
-func (r ApiReportWorkloadV2UpdateResultRequest) ClusterId(clusterId string) ApiReportWorkloadV2UpdateResultRequest {
+func (r ApiReportWorkloadV2UpdateResultsRequest) ClusterId(clusterId string) ApiReportWorkloadV2UpdateResultsRequest {
 	r.clusterId = &clusterId
 	return r
 }
 
-func (r ApiReportWorkloadV2UpdateResultRequest) WorkloadUpdateReport(workloadUpdateReport WorkloadUpdateReport) ApiReportWorkloadV2UpdateResultRequest {
-	r.workloadUpdateReport = &workloadUpdateReport
+func (r ApiReportWorkloadV2UpdateResultsRequest) WorkloadUpdateReportBatch(workloadUpdateReportBatch WorkloadUpdateReportBatch) ApiReportWorkloadV2UpdateResultsRequest {
+	r.workloadUpdateReportBatch = &workloadUpdateReportBatch
 	return r
 }
 
-func (r ApiReportWorkloadV2UpdateResultRequest) Execute() (*http.Response, error) {
-	return r.ApiService.ReportWorkloadV2UpdateResultExecute(r)
+func (r ApiReportWorkloadV2UpdateResultsRequest) Execute() (*http.Response, error) {
+	return r.ApiService.ReportWorkloadV2UpdateResultsExecute(r)
 }
 
 /*
-ReportWorkloadV2UpdateResult Report a WorkloadRunner update result.
+ReportWorkloadV2UpdateResults Report WorkloadRunner update results for a cluster.
 
 	@param ctx context.Context - for authentication, logging, cancellation, deadlines, tracing, etc. Passed from http.Request or context.Background().
-	@param workloadV2Id
-	@return ApiReportWorkloadV2UpdateResultRequest
+	@return ApiReportWorkloadV2UpdateResultsRequest
 */
-func (a *WorkloadsV2APIService) ReportWorkloadV2UpdateResult(ctx context.Context, workloadV2Id string) ApiReportWorkloadV2UpdateResultRequest {
-	return ApiReportWorkloadV2UpdateResultRequest{
-		ApiService:   a,
-		ctx:          ctx,
-		workloadV2Id: workloadV2Id,
+func (a *WorkloadsV2APIService) ReportWorkloadV2UpdateResults(ctx context.Context) ApiReportWorkloadV2UpdateResultsRequest {
+	return ApiReportWorkloadV2UpdateResultsRequest{
+		ApiService: a,
+		ctx:        ctx,
 	}
 }
 
 // Execute executes the request
 ///////// RUNAI (remove isResponseFile filter on pointer)//////////
-func (a *WorkloadsV2APIService) ReportWorkloadV2UpdateResultExecute(r ApiReportWorkloadV2UpdateResultRequest) (*http.Response, error) {
+func (a *WorkloadsV2APIService) ReportWorkloadV2UpdateResultsExecute(r ApiReportWorkloadV2UpdateResultsRequest) (*http.Response, error) {
 	var (
-		localVarHTTPMethod = http.MethodPut
+		localVarHTTPMethod = http.MethodPost
 		localVarPostBody   interface{}
 		formFiles          []formFile
 	)
 	///////////////////////////
 
-	localBasePath, err := a.client.cfg.ServerURLWithContext(r.ctx, "WorkloadsV2APIService.ReportWorkloadV2UpdateResult")
+	localBasePath, err := a.client.cfg.ServerURLWithContext(r.ctx, "WorkloadsV2APIService.ReportWorkloadV2UpdateResults")
 	if err != nil {
 		return nil, &GenericOpenAPIError{error: err.Error()}
 	}
 
-	localVarPath := localBasePath + "/api/v2/workloads/{WorkloadV2Id}/update-result"
-	localVarPath = strings.Replace(localVarPath, "{"+"WorkloadV2Id"+"}", url.PathEscape(parameterValueToString(r.workloadV2Id, "workloadV2Id")), -1)
+	localVarPath := localBasePath + "/internal/v2/workloads/update-results"
 
 	localVarHeaderParams := make(map[string]string)
 	localVarQueryParams := url.Values{}
@@ -1266,8 +1261,8 @@ func (a *WorkloadsV2APIService) ReportWorkloadV2UpdateResultExecute(r ApiReportW
 	if r.clusterId == nil {
 		return nil, reportError("clusterId is required and must be specified")
 	}
-	if r.workloadUpdateReport == nil {
-		return nil, reportError("workloadUpdateReport is required and must be specified")
+	if r.workloadUpdateReportBatch == nil {
+		return nil, reportError("workloadUpdateReportBatch is required and must be specified")
 	}
 
 	parameterAddToHeaderOrQuery(localVarQueryParams, "clusterId", r.clusterId, "form", "")
@@ -1289,7 +1284,7 @@ func (a *WorkloadsV2APIService) ReportWorkloadV2UpdateResultExecute(r ApiReportW
 		localVarHeaderParams["Accept"] = localVarHTTPHeaderAccept
 	}
 	// body params
-	localVarPostBody = r.workloadUpdateReport
+	localVarPostBody = r.workloadUpdateReportBatch
 	req, err := a.client.prepareRequest(r.ctx, localVarPath, localVarHTTPMethod, localVarPostBody, localVarHeaderParams, localVarQueryParams, localVarFormParams, formFiles)
 	if err != nil {
 		return nil, err

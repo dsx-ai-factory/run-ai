@@ -27,7 +27,6 @@ import (
 	k8strackergenerated "github.com/dsx-ai-factory/run-ai/runai-clients/k8s-objects-tracker-client/generated"
 	policies "github.com/dsx-ai-factory/run-ai/runai-clients/policy-service-client"
 	policiesgenerated "github.com/dsx-ai-factory/run-ai/runai-clients/policy-service-client/generated"
-	workloadsmanager "github.com/dsx-ai-factory/run-ai/runai-clients/workloads-manager-client/generated"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/cluster-sync/pkg/config"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/cluster-sync/pkg/metrics"
 	"go.uber.org/zap"
@@ -40,7 +39,6 @@ type BackendClient struct {
 	ClusterServiceClient   *clustersvcswagger.APIClient
 	K8sObjectTrackerClient k8sobjectstracker.IK8SObjectTrackerExternalClient
 	WorkloadsClient        *workloadswagger.APIClient
-	WorkloadsMgrClient     *workloadsmanager.APIClient
 	PolicyClient           policies.IPolicyExternalClient
 	AssetsClient           asssets.IAssetsExternalClient
 	OrgUnitClient          orgUnit.IOrgUnitExternalClient
@@ -61,11 +59,6 @@ func (backendClient *BackendClient) IsRunaiBackendAvailable() bool {
 	backendClient.livenessLock.RLock()
 	defer backendClient.livenessLock.RUnlock()
 	return backendClient.runaiBackendAvailable
-}
-
-func (backendClient *BackendClient) ReportWorkloadUpdate(ctx context.Context, clusterID, workloadID string, report *workloadsmanager.WorkloadUpdateReport) (*http.Response, error) {
-	return backendClient.WorkloadsMgrClient.WorkloadsV2API.ReportWorkloadV2UpdateResult(ctx, workloadID).
-		ClusterId(clusterID).WorkloadUpdateReport(*report).Execute()
 }
 
 func NewBackendClient(basePath string, httpClient *http.Client) *BackendClient {
@@ -104,10 +97,6 @@ func NewBackendClient(basePath string, httpClient *http.Client) *BackendClient {
 					URL: basePath,
 				},
 			},
-			HTTPClient: httpClient,
-		}),
-		WorkloadsMgrClient: workloadsmanager.NewAPIClient(&workloadsmanager.Configuration{
-			Servers:    workloadsmanager.ServerConfigurations{{URL: basePath}},
 			HTTPClient: httpClient,
 		}),
 		PolicyClient: policies.NewPoliciesExternalClientWithConfig(&policiesgenerated.Configuration{

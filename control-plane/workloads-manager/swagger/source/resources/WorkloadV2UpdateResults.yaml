@@ -1,6 +1,6 @@
-put:
-  summary: Report a WorkloadRunner update result.
-  operationId: report_workload_v2_update_result
+post:
+  summary: Report WorkloadRunner update results for a cluster.
+  operationId: report_workload_v2_update_results
   x-service: workloads-manager
   x-internal: true
   x-test-coverage:
@@ -11,17 +11,22 @@ put:
   tags:
     - Workloads V2
   parameters:
-    - $ref: '../parameters/path/WorkloadV2Id.yaml'
     - $ref: '../../../../infra/openapi/docs/parameters/query/mandatory/ClusterIdRequired.yaml'
   requestBody:
     required: true
     content:
       application/json:
         schema:
-          $ref: '../schemas/WorkloadsV2/WorkloadUpdateReport.yaml'
+          $ref: '../schemas/WorkloadsV2/WorkloadUpdateReportBatch.yaml'
   responses:
     204:
-      description: The observation was recorded or no longer applies to the workload.
+      description: All reports were recorded or no longer apply to their workloads.
+    207:
+      description: Some reports could not be saved.
+      content:
+        application/json:
+          schema:
+            $ref: '../schemas/WorkloadsV2/WorkloadUpdateReportBatchResponse.yaml'
     400:
       $ref: '../../../../infra/openapi/docs/responses/400BadRequest.yaml'
     401:

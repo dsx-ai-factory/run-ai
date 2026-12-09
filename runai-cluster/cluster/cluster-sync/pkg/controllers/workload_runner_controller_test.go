@@ -6,16 +6,23 @@
 package controllers
 
 import (
+	"context"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/cluster-sync/pkg/cachedclient"
+	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/cluster-sync/pkg/handlers/parsers"
+	clusterconstants "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/endpoints"
 	dromosv1alpha1 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/dromos/api/v1alpha1"
+	commonconstants "github.com/dsx-ai-factory/run-ai/runai-cluster/common/constants"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
+	"k8s.io/client-go/tools/cache"
+	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
 func TestControllers(t *testing.T) {
@@ -141,3 +148,62 @@ func wlrWithTemplate(template []byte) *dromosv1alpha1.WorkloadRunner {
 		},
 	}
 }
+
+type runnerObservationInformer struct {
+	cachedclient.CachedInformer
+	handler cache.ResourceEventHandler
+}
+
+func (i *runnerObservationInformer) AddEventHandler(h cache.ResourceEventHandler) (cache.ResourceEventHandlerRegistration, error) {
+	i.handler = h
+	return nil, nil
+}
+
+type runnerObservationCache struct {
+	cachedclient.CachedClient
+	informer runnerObservationInformer
+	lookups  int
+}
+
+func (c *runnerObservationCache) GetInformer(cachedclient.SupportedType) cachedclient.CachedInformer {
+	return &c.informer
+}
+
+func (c *runnerObservationCache) List(context.Context, client.ObjectList, ...client.ListOption) error {
+	c.lookups++
+	return nil
+}
+
+var _ = Describe("WorkloadRunner update observations", func() {
+	It("captures initial state without fetching ExternalWorkloads and queues only changed outcomes", func() {
+		watch := &runnerObservationCache{}
+		results := &parsers.WorkloadUpdateObservations{}
+		AddWorkloadRunnerHandlerToCache(watch, nil, results)
+		runner := &dromosv1alpha1.WorkloadRunner{ObjectMeta: metav1.ObjectMeta{
+			Name: "model", Namespace: "project", UID: "runner-uid", Generation: 12,
+			Labels: map[string]string{commonconstants.ControlPlaneManagedLabel: "true"},
+			Annotations: map[string]string{
+				commonconstants.ControlPlaneWorkloadIdAnnotationForWorkload: "workload-id",
+				clusterconstants.AnnotationsBackendWorkloadCounter:          "120",
+				clusterconstants.AnnotationsBackendWorkloadBaseGeneration:   "11",
+			},
+		}}
+		runner.Status.Conditions = []metav1.Condition{{Type: dromosv1alpha1.LastReconcileSucceeded,
+			Status: metav1.ConditionTrue, ObservedGeneration: 12}}
+		watch.informer.handler.OnAdd(runner, true)
+		Expect(watch.lookups).To(Equal(0))
+		Expect(results.Observe(runner)).To(BeFalse())
+
+		countOnly := runner.DeepCopy()
+		countOnly.Annotations[clusterconstants.AnnotationsBackendWorkloadCounter] = "130"
+		countOnly.Annotations[clusterconstants.AnnotationsBackendWorkloadBaseGeneration] = "12"
+		watch.informer.handler.OnUpdate(runner, countOnly)
+		Expect(watch.lookups).To(Equal(1))
+		later := countOnly.DeepCopy()
+		later.Status.Conditions[0].LastTransitionTime = metav1.Now()
+		watch.informer.handler.OnUpdate(countOnly, later)
+		Expect(watch.lookups).To(Equal(1))
+		watch.informer.handler.OnDelete(cache.DeletedFinalStateUnknown{Key: "project/model", Obj: later})
+		Expect(results.Observe(later)).To(BeTrue())
+	})
+})

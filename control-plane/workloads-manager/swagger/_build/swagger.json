@@ -330,11 +330,11 @@
         }
       }
     },
-    "/api/v2/workloads/{WorkloadV2Id}/update-result": {
+    "/internal/v2/workloads/update-results": {
       "x-internal": true,
-      "put": {
-        "summary": "Report a WorkloadRunner update result.",
-        "operationId": "report_workload_v2_update_result",
+      "post": {
+        "summary": "Report WorkloadRunner update results for a cluster.",
+        "operationId": "report_workload_v2_update_results",
         "x-service": "workloads-manager",
         "x-internal": true,
         "x-test-coverage": [
@@ -349,9 +349,6 @@
         ],
         "parameters": [
           {
-            "$ref": "#/components/parameters/WorkloadV2Id"
-          },
-          {
             "$ref": "#/components/parameters/ClusterIdRequired"
           }
         ],
@@ -360,14 +357,24 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/WorkloadUpdateReport"
+                "$ref": "#/components/schemas/WorkloadUpdateReportBatch"
               }
             }
           }
         },
         "responses": {
           "204": {
-            "description": "The observation was recorded or no longer applies to the workload."
+            "description": "All reports were recorded or no longer apply to their workloads."
+          },
+          "207": {
+            "description": "Some reports could not be saved.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkloadUpdateReportBatchResponse"
+                }
+              }
+            }
           },
           "400": {
             "$ref": "#/components/responses/400BadRequest"
@@ -2462,6 +2469,13 @@
             "format": "int64",
             "minimum": 1
           },
+          "lastAcceptedUpdateCount": {
+            "description": "Highest update count cluster-sync observed as accepted for this runner.",
+            "type": "integer",
+            "format": "int64",
+            "nullable": true,
+            "minimum": 1
+          },
           "observedGeneration": {
             "description": "Generation observed by the condition that established Accepted or AttemptFailed. Omitted for Pending and Delivered.",
             "type": "integer",
@@ -2479,6 +2493,51 @@
           "message": {
             "type": "string",
             "x-go-pointer": true
+          }
+        }
+      },
+      "WorkloadUpdateReportEntry": {
+        "type": "object",
+        "required": [
+          "workloadId",
+          "result"
+        ],
+        "properties": {
+          "workloadId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "result": {
+            "$ref": "#/components/schemas/WorkloadUpdateReport"
+          }
+        }
+      },
+      "WorkloadUpdateReportBatch": {
+        "type": "object",
+        "required": [
+          "reports"
+        ],
+        "properties": {
+          "reports": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkloadUpdateReportEntry"
+            }
+          }
+        }
+      },
+      "WorkloadUpdateReportBatchResponse": {
+        "type": "object",
+        "required": [
+          "failedWorkloads"
+        ],
+        "properties": {
+          "failedWorkloads": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
           }
         }
       },

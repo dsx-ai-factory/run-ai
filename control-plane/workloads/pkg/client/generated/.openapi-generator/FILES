@@ -661,6 +661,8 @@ docs/WorkloadTypeStatus.md
 docs/WorkloadTypeStatusFields.md
 docs/WorkloadTypeUpdateFields.md
 docs/WorkloadTypesForSync.md
+docs/WorkloadUpdateReport.md
+docs/WorkloadUpdateReportState.md
 docs/WorkloadsAPI.md
 docs/WorkloadsBatchAPI.md
 docs/WorkloadsExtendedResource.md
@@ -1304,6 +1306,8 @@ model_workload_type_status.go
 model_workload_type_status_fields.go
 model_workload_type_update_fields.go
 model_workload_types_for_sync.go
+model_workload_update_report.go
+model_workload_update_report_state.go
 model_workloads_extended_resource.go
 model_workloads_settings_get_response.go
 model_workloads_settings_key_enum.go

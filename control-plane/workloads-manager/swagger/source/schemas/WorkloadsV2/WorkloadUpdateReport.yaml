@@ -9,6 +9,12 @@ properties:
     type: integer
     format: int64
     minimum: 1
+  lastAcceptedUpdateCount:
+    description: Highest update count cluster-sync observed as accepted for this runner.
+    type: integer
+    format: int64
+    nullable: true
+    minimum: 1
   observedGeneration:
     description: Generation observed by the condition that established Accepted or AttemptFailed. Omitted for Pending and Delivered.
     type: integer

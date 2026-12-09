@@ -23262,11 +23262,11 @@ paths:
           $ref: '#/components/responses/500InternalServerError'
         '503':
           $ref: '#/components/responses/503ServiceUnavailable'
-  '/api/v2/workloads/{WorkloadV2Id}/update-result':
+  /internal/v2/workloads/update-results:
     x-internal: true
-    put:
-      summary: Report a WorkloadRunner update result.
-      operationId: report_workload_v2_update_result
+    post:
+      summary: Report WorkloadRunner update results for a cluster.
+      operationId: report_workload_v2_update_results
       x-service: workloads-manager
       x-internal: true
       x-test-coverage:
@@ -23277,17 +23277,22 @@ paths:
       tags:
         - Workloads V2
       parameters:
-        - $ref: '#/components/parameters/WorkloadV2Id'
         - $ref: '#/components/parameters/ClusterIdRequired'
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/WorkloadUpdateReport'
+              $ref: '#/components/schemas/WorkloadUpdateReportBatch'
       responses:
         '204':
-          description: The observation was recorded or no longer applies to the workload.
+          description: All reports were recorded or no longer apply to their workloads.
+        '207':
+          description: Some reports could not be saved.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkloadUpdateReportBatchResponse'
         '400':
           $ref: '#/components/responses/400BadRequest'
         '401':
@@ -51764,6 +51769,52 @@ components:
           maxItems: 500
           items:
             $ref: '#/components/schemas/WorkloadActionRecordInput'
+    WorkloadUpdateReportState:
+      type: string
+      enum:
+        - Pending
+        - Delivered
+        - Accepted
+        - AttemptFailed
+    WorkloadUpdateReport:
+      type: object
+      description: Cluster-sync's observation of a control-plane-managed WorkloadRunner.
+      required:
+        - runnerUid
+        - updateCount
+        - state
+      properties:
+        runnerUid:
+          type: string
+          minLength: 1
+        updateCount:
+          type: integer
+          format: int64
+          minimum: 1
+        lastAcceptedUpdateCount:
+          description: >-
+            Highest update count cluster-sync observed as accepted for this
+            runner.
+          type: integer
+          format: int64
+          nullable: true
+          minimum: 1
+        observedGeneration:
+          description: >-
+            Generation observed by the condition that established Accepted or
+            AttemptFailed. Omitted for Pending and Delivered.
+          type: integer
+          format: int64
+          nullable: true
+          minimum: 1
+        state:
+          $ref: '#/components/schemas/WorkloadUpdateReportState'
+        reason:
+          type: string
+          x-go-pointer: true
+        message:
+          type: string
+          x-go-pointer: true
     WorkloadNetworkStatus:
       type: object
       properties:
@@ -52148,6 +52199,11 @@ components:
           $ref: '#/components/schemas/Source'
         conditions:
           $ref: '#/components/schemas/Conditions'
+        updateResult:
+          writeOnly: true
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/WorkloadUpdateReport'
         phaseMessage:
           type: string
           example: Not enough resources in the requested nodepool
@@ -59193,44 +59249,36 @@ components:
       properties:
         value:
           $ref: '#/components/schemas/RunState'
-    WorkloadUpdateReportState:
-      type: string
-      enum:
-        - Pending
-        - Delivered
-        - Accepted
-        - AttemptFailed
-    WorkloadUpdateReport:
+    WorkloadUpdateReportEntry:
       type: object
-      description: Cluster-sync's observation of a control-plane-managed WorkloadRunner.
       required:
-        - runnerUid
-        - updateCount
-        - state
+        - workloadId
+        - result
       properties:
-        runnerUid:
+        workloadId:
           type: string
-          minLength: 1
-        updateCount:
-          type: integer
-          format: int64
-          minimum: 1
-        observedGeneration:
-          description: >-
-            Generation observed by the condition that established Accepted or
-            AttemptFailed. Omitted for Pending and Delivered.
-          type: integer
-          format: int64
-          nullable: true
-          minimum: 1
-        state:
-          $ref: '#/components/schemas/WorkloadUpdateReportState'
-        reason:
-          type: string
-          x-go-pointer: true
-        message:
-          type: string
-          x-go-pointer: true
+          format: uuid
+        result:
+          $ref: '#/components/schemas/WorkloadUpdateReport'
+    WorkloadUpdateReportBatch:
+      type: object
+      required:
+        - reports
+      properties:
+        reports:
+          type: array
+          items:
+            $ref: '#/components/schemas/WorkloadUpdateReportEntry'
+    WorkloadUpdateReportBatchResponse:
+      type: object
+      required:
+        - failedWorkloads
+      properties:
+        failedWorkloads:
+          type: array
+          items:
+            type: string
+            format: uuid
     WorkloadV2UpdateConfigurationMnnvl:
       type: object
       additionalProperties: false

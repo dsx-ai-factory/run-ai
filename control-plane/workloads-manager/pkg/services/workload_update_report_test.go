@@ -84,7 +84,7 @@ var _ = Describe("Workload update reports", func() {
 	It("keeps the last accepted configuration when the next update fails", func() {
 		service := NewWorkloadsV2Service()
 		reportThroughAPI := func(result api.WorkloadUpdateReport) {
-			response, err := service.ReportWorkloadV2UpdateResult(ctx, workload.ID, workload.ClusterId, result)
+			response, err := service.ReportWorkloadV2UpdateResults(ctx, workload.ClusterId, api.WorkloadUpdateReportBatch{Reports: []api.WorkloadUpdateReportEntry{{WorkloadId: workload.ID, Result: result}}})
 			Expect(err).NotTo(HaveOccurred())
 			Expect(response.Code).To(Equal(http.StatusNoContent))
 		}
@@ -138,6 +138,71 @@ var _ = Describe("Workload update reports", func() {
 		save(report(older, api.WORKLOADUPDATEREPORTSTATE_ACCEPTED, 12))
 		Expect(getStatus().LastAcceptedUpdateCount).To(Equal(latest))
 		Expect(getStatus().ControllerUpdateState).To(Equal(api.WORKLOADUPDATEREPORTSTATE_ACCEPTED))
+	})
+
+	It("records a retained acceptance from the same runner even if the latest observation is stale", func() {
+		older := workload.UpdateCount
+		deliver()
+		Expect(dao.DbReplaceWorkloadConfiguration(ctx, workload, older, false)).To(BeNil())
+		deliver()
+		current := workload.UpdateCount
+		failure := report(current, api.WORKLOADUPDATEREPORTSTATE_ATTEMPT_FAILED, 14)
+		failure.Message = convutils.Ref("newer rejection")
+		save(failure)
+		stale := report(current, api.WORKLOADUPDATEREPORTSTATE_PENDING, 0)
+		stale.LastAcceptedUpdateCount = convutils.Ref(older)
+		foreign := stale
+		foreign.RunnerUid = uuid.NewString()
+		save(foreign)
+		Expect(getStatus().LastAcceptedUpdateCount).To(BeZero())
+		future := stale
+		future.LastAcceptedUpdateCount = convutils.Ref(current + 1)
+		save(future)
+		Expect(getStatus().LastAcceptedUpdateCount).To(BeZero())
+		save(stale)
+		save(stale)
+		status := getStatus()
+		Expect(status.LastAcceptedUpdateCount).To(Equal(older))
+		Expect(status.ControllerUpdateCount).To(Equal(current))
+		Expect(status.ControllerUpdateState).To(Equal(failure.State))
+		Expect(status.ControllerUpdateMessage).To(Equal(failure.Message))
+		Expect(status.ControllerObservedGeneration).To(Equal(int64(14)))
+	})
+
+	It("commits an independent workload when saving another report fails", func() {
+		deliver()
+		other := *workload
+		other.ID, other.Name = uuid.NewString(), uuid.NewString()
+		Expect(dao.DbUpsertWorkload(ctx, &other)).To(BeNil())
+		Expect(dao.DbUpdateSentToAgent(ctx, other.ClusterId, api.WorkloadsV2Updates{
+			Workloads: []api.WorkloadV2Update{{Id: other.ID, UpdateCount: other.UpdateCount, DesiredPhase: api.DESIREDPHASE_RUNNING}},
+		}, map[string]models.WorkloadsQueueRecord{other.ID: other})).To(BeNil())
+		bad := report(workload.UpdateCount, api.WORKLOADUPDATEREPORTSTATE_ATTEMPT_FAILED, 13)
+		// PostgreSQL text rejects NUL characters, so only this row's transaction fails.
+		bad.Message = convutils.Ref("invalid\x00diagnostic")
+		batch := api.WorkloadUpdateReportBatch{Reports: []api.WorkloadUpdateReportEntry{
+			{WorkloadId: workload.ID, Result: bad},
+			{WorkloadId: other.ID, Result: report(other.UpdateCount, api.WORKLOADUPDATEREPORTSTATE_ACCEPTED, 14)},
+		}}
+		service := NewWorkloadsV2Service()
+		response, err := service.ReportWorkloadV2UpdateResults(ctx, workload.ClusterId, batch)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(response.Code).To(Equal(http.StatusMultiStatus))
+		Expect(response.Body).To(Equal(api.WorkloadUpdateReportBatchResponse{FailedWorkloads: []string{workload.ID}}))
+		Expect(getStatus().ControllerUpdateCount).To(BeZero())
+		persisted, dbErr := dao.DbGetSyncStatus(ctx, other.ID)
+		Expect(dbErr).To(BeNil())
+		Expect(persisted.LastAcceptedUpdateCount).To(Equal(other.UpdateCount))
+		batch.Reports = batch.Reports[:1]
+		response, err = service.ReportWorkloadV2UpdateResults(ctx, workload.ClusterId, batch)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(response.Code).To(Equal(http.StatusMultiStatus))
+		Expect(response.Body).To(Equal(api.WorkloadUpdateReportBatchResponse{FailedWorkloads: []string{workload.ID}}))
+		batch.Reports[0].Result.Message = convutils.Ref("selector is immutable")
+		response, err = service.ReportWorkloadV2UpdateResults(ctx, workload.ClusterId, batch)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(response.Code).To(Equal(http.StatusNoContent))
+		Expect(getStatus().ControllerUpdateMessage).To(Equal(batch.Reports[0].Result.Message))
 	})
 
 	It("can receive the older acceptance first after a newer count has already been delivered", func() {

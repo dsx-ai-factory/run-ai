@@ -18177,6 +18177,50 @@ components:
       required:
       - actions
       type: object
+    WorkloadUpdateReportState:
+      enum:
+      - Pending
+      - Delivered
+      - Accepted
+      - AttemptFailed
+      type: string
+    WorkloadUpdateReport:
+      description: Cluster-sync's observation of a control-plane-managed WorkloadRunner.
+      properties:
+        runnerUid:
+          minLength: 1
+          type: string
+        updateCount:
+          format: int64
+          minimum: 1
+          type: integer
+        lastAcceptedUpdateCount:
+          description: Highest update count cluster-sync observed as accepted for
+            this runner.
+          format: int64
+          minimum: 1
+          nullable: true
+          type: integer
+        observedGeneration:
+          description: Generation observed by the condition that established Accepted
+            or AttemptFailed. Omitted for Pending and Delivered.
+          format: int64
+          minimum: 1
+          nullable: true
+          type: integer
+        state:
+          $ref: '#/components/schemas/WorkloadUpdateReportState'
+        reason:
+          type: string
+          x-go-pointer: true
+        message:
+          type: string
+          x-go-pointer: true
+      required:
+      - runnerUid
+      - state
+      - updateCount
+      type: object
     WorkloadNetworkStatus:
       example:
         services:
@@ -18931,6 +18975,7 @@ components:
           type: type
         - id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
           type: type
+        updateResult: ""
         requestedNodePools:
         - default
         - default
@@ -19171,6 +19216,11 @@ components:
             $ref: '#/components/schemas/Condition'
           type: array
           x-schema-name: Conditions
+        updateResult:
+          allOf:
+          - $ref: '#/components/schemas/WorkloadUpdateReport'
+          nullable: true
+          writeOnly: true
         phaseMessage:
           example: Not enough resources in the requested nodepool
           type: string
@@ -19762,6 +19812,7 @@ components:
             type: type
           - id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
             type: type
+          updateResult: ""
           requestedNodePools:
           - default
           - default
@@ -20395,6 +20446,7 @@ components:
             type: type
           - id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
             type: type
+          updateResult: ""
           requestedNodePools:
           - default
           - default
@@ -22522,6 +22574,7 @@ components:
             type: type
           - id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
             type: type
+          updateResult: ""
           requestedNodePools:
           - default
           - default
@@ -23155,6 +23208,7 @@ components:
             type: type
           - id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
             type: type
+          updateResult: ""
           requestedNodePools:
           - default
           - default

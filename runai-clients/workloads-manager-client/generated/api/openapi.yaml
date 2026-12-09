@@ -466,19 +466,10 @@ paths:
       x-authorize:
         resource-type: workloads
         action: update
-  /api/v2/workloads/{WorkloadV2Id}/update-result:
-    put:
-      operationId: report_workload_v2_update_result
+  /internal/v2/workloads/update-results:
+    post:
+      operationId: report_workload_v2_update_results
       parameters:
-      - explode: false
-        in: path
-        name: WorkloadV2Id
-        required: true
-        schema:
-          description: The ID of the workload.
-          format: uuid
-          type: string
-        style: simple
       - description: The id of the cluster
         explode: true
         in: query
@@ -493,11 +484,17 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/WorkloadUpdateReport'
+              $ref: '#/components/schemas/WorkloadUpdateReportBatch'
         required: true
       responses:
         "204":
-          description: The observation was recorded or no longer applies to the workload.
+          description: All reports were recorded or no longer apply to their workloads.
+        "207":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkloadUpdateReportBatchResponse'
+          description: Some reports could not be saved.
         "400":
           content:
             application/json:
@@ -543,7 +540,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
           description: unexpected error
-      summary: Report a WorkloadRunner update result.
+      summary: Report WorkloadRunner update results for a cluster.
       tags:
       - Workloads V2
       x-service: workloads-manager
@@ -5233,6 +5230,7 @@ components:
       example:
         reason: reason
         updateCount: 1
+        lastAcceptedUpdateCount: 1
         runnerUid: runnerUid
         state: Pending
         message: message
@@ -5244,6 +5242,13 @@ components:
         updateCount:
           format: int64
           minimum: 1
+          type: integer
+        lastAcceptedUpdateCount:
+          description: Highest update count cluster-sync observed as accepted for
+            this runner.
+          format: int64
+          minimum: 1
+          nullable: true
           type: integer
         observedGeneration:
           description: Generation observed by the condition that established Accepted
@@ -5264,6 +5269,70 @@ components:
       - runnerUid
       - state
       - updateCount
+      type: object
+    WorkloadUpdateReportEntry:
+      example:
+        result:
+          reason: reason
+          updateCount: 1
+          lastAcceptedUpdateCount: 1
+          runnerUid: runnerUid
+          state: Pending
+          message: message
+          observedGeneration: 1
+        workloadId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+      properties:
+        workloadId:
+          format: uuid
+          type: string
+        result:
+          $ref: '#/components/schemas/WorkloadUpdateReport'
+      required:
+      - result
+      - workloadId
+      type: object
+    WorkloadUpdateReportBatch:
+      example:
+        reports:
+        - result:
+            reason: reason
+            updateCount: 1
+            lastAcceptedUpdateCount: 1
+            runnerUid: runnerUid
+            state: Pending
+            message: message
+            observedGeneration: 1
+          workloadId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+        - result:
+            reason: reason
+            updateCount: 1
+            lastAcceptedUpdateCount: 1
+            runnerUid: runnerUid
+            state: Pending
+            message: message
+            observedGeneration: 1
+          workloadId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+      properties:
+        reports:
+          items:
+            $ref: '#/components/schemas/WorkloadUpdateReportEntry'
+          type: array
+      required:
+      - reports
+      type: object
+    WorkloadUpdateReportBatchResponse:
+      example:
+        failedWorkloads:
+        - 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+        - 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+      properties:
+        failedWorkloads:
+          items:
+            format: uuid
+            type: string
+          type: array
+      required:
+      - failedWorkloads
       type: object
     ClusterSyncReportUpdate:
       description: success/failure report of a single update attempt of the cluster

@@ -865,6 +865,8 @@ Class | Method | HTTP request | Description
  - [WorkloadTypeStatusFields](docs/WorkloadTypeStatusFields.md)
  - [WorkloadTypeUpdateFields](docs/WorkloadTypeUpdateFields.md)
  - [WorkloadTypesForSync](docs/WorkloadTypesForSync.md)
+ - [WorkloadUpdateReport](docs/WorkloadUpdateReport.md)
+ - [WorkloadUpdateReportState](docs/WorkloadUpdateReportState.md)
  - [WorkloadsExtendedResource](docs/WorkloadsExtendedResource.md)
  - [WorkloadsSettingsGetResponse](docs/WorkloadsSettingsGetResponse.md)
  - [WorkloadsSettingsKeyEnum](docs/WorkloadsSettingsKeyEnum.md)

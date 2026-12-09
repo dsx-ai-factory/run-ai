@@ -7,6 +7,7 @@ package internal
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
@@ -156,4 +157,40 @@ func (wc *WorkloadsManagerClient) UpdateWorkloadInternal(ctx context.Context, wo
 
 	logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("%s", formattedErr)
 	return nil, openapi.NewError(http.StatusServiceUnavailable, formattedErr)
+}
+
+func (wc *WorkloadsManagerClient) ReportWorkloadV2UpdateResults(ctx context.Context, clusterId string, batch openapi.WorkloadUpdateReportBatch) ([]string, *openapi.Error) {
+	response, err := wc.ApiClient.WorkloadsV2API.ReportWorkloadV2UpdateResults(ctx).
+		ClusterId(clusterId).WorkloadUpdateReportBatch(batch).Execute()
+	if response == nil {
+		return nil, openapi.NewError(http.StatusServiceUnavailable, fmt.Sprintf("sending the workload update results failed: %v", err))
+	}
+	defer response.Body.Close()
+	switch response.StatusCode {
+	case http.StatusNoContent:
+		if err == nil {
+			return nil, nil
+		}
+	case http.StatusMultiStatus:
+		var partial openapi.WorkloadUpdateReportBatchResponse
+		if err == nil && json.NewDecoder(response.Body).Decode(&partial) == nil && len(partial.FailedWorkloads) > 0 {
+			// An unrecognized ID cannot identify which submitted report to retry.
+			sent := make(map[string]bool, len(batch.Reports))
+			for _, entry := range batch.Reports {
+				sent[entry.WorkloadId] = true
+			}
+			for _, id := range partial.FailedWorkloads {
+				if !sent[id] {
+					return nil, openapi.NewError(http.StatusBadGateway, "unexpected workload ID in workload update results response")
+				}
+				delete(sent, id)
+			}
+			return partial.FailedWorkloads, nil
+		}
+	}
+	status := response.StatusCode
+	if status < http.StatusBadRequest {
+		status = http.StatusBadGateway
+	}
+	return nil, openapi.NewError(int32(status), fmt.Sprintf("sending the workload update results returned HTTP %d", response.StatusCode))
 }
