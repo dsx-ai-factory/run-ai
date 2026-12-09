@@ -10,7 +10,7 @@ require (
 	github.com/dsx-ai-factory/run-ai/runai-common-packages/tracing v1.0.37
 	github.com/pkg/errors v0.9.1
 	github.com/stretchr/testify v1.12.1
-	k8s.io/utils v0.0.0-20261203222508-229abab9d2c4
+	k8s.io/utils v0.0.0-20261209134722-0fdc4ec4e9cd
 )
 
 require (
