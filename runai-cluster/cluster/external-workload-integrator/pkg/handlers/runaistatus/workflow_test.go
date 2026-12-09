@@ -23,6 +23,13 @@ const argoMessage = "argo message"
 
 var workflowStart = time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 
+func taskTemplate(name, group, task string) workflow.Template {
+	return workflow.Template{Name: name, Metadata: workflow.Metadata{Labels: map[string]string{
+		constants.WorkflowGroupLabelKey: group,
+		constants.WorkflowTaskLabelKey:  task,
+	}}}
+}
+
 // workflowWith returns a Workflow of a group a of a single task and of a group b of several tasks, whose PodGroup a
 // resource task creates.
 func workflowWith(phase workflow.WorkflowPhase, shutdown string, nodes workflow.Nodes) *workflow.Workflow {
