@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"net/http"
 	"sync"
+	"sync/atomic"
 
 	"github.com/OneOfOne/xxhash"
 	openapi "github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/client/generated"
@@ -26,9 +27,16 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
-// maxProgressRequestSize is the size of the progress that a request sends, so that the request stays under the
-// control plane's limit of 1 MiB on the size of a request.
-const maxProgressRequestSize = 1_000_000
+const (
+	// maxProgressRequestSize is the size of the progress that a request sends at first, so that the request stays
+	// under the limit of the control plane's ingress on the size of a request, which is 1 MiB by default in
+	// ingress-nginx. Each request that the ingress rejects as too large lowers the size by 20%, as the other syncs
+	// lower their counts, down to minProgressRequestSize.
+	maxProgressRequestSize = 1_000_000
+	// minProgressRequestSize keeps the periodic sync sending the whole progress of a workflow of a few hundred entries
+	// in a request, since a workflow whose progress doesn't fit is sent as a change, which keeps its gone entries.
+	minProgressRequestSize = 100_000
+)
 
 // WorkflowProgressHandler sends the progress of the Run:ai workflows to the control plane, which it computes from their
 // Workflows and pods. A change of a Workflow sends only the entries that changed since the control plane got them (see
@@ -40,6 +48,8 @@ type WorkflowProgressHandler struct {
 
 	mutex      sync.Mutex
 	sentHashes map[string]*sentEntryHashes // by the IDs of the workflows
+
+	requestSizeLimit atomic.Int64 // see maxProgressRequestSize
 }
 
 // sentEntryHashes are the hashes of a workflow's progress entries as the control plane got them last, so that a change
@@ -47,7 +57,7 @@ type WorkflowProgressHandler struct {
 //   - byPath holds the xxhash of each entry's JSON by the entry's path, such as "train", "train(1)" or
 //     "train(1).worker". The entries are the groups, attempts and tasks of the progress, not Argo's nodes.
 //   - A change sends the entries whose paths aren't in byPath, or whose hashes differ, in requests of up to
-//     maxProgressRequestSize. The hashes of a request's entries are added to byPath once the control plane gets them,
+//     requestSizeLimit. The hashes of a request's entries are added to byPath once the control plane gets them,
 //     so that a failed request sends again only its own entries and those after it.
 //   - The periodic sync sends all the entries, and byPath is then replaced by their hashes.
 //   - A nil byPath means that the entries that the control plane has aren't known, so the next change sends all of
@@ -71,11 +81,13 @@ type syncedWorkflow struct {
 
 func NewWorkflowProgressHandler(backendClient *runaiBackendClient.BackendClient,
 	cachedClient client.Client) *WorkflowProgressHandler {
-	return &WorkflowProgressHandler{
+	progressHandler := &WorkflowProgressHandler{
 		backendClient: backendClient,
 		cachedClient:  cachedClient,
 		sentHashes:    map[string]*sentEntryHashes{},
 	}
+	progressHandler.requestSizeLimit.Store(maxProgressRequestSize)
+	return progressHandler
 }
 
 // HandleUpdateItem sends the entries of a workflow that changed since the control plane got them, once its Workflow
@@ -104,9 +116,10 @@ func (h *WorkflowProgressHandler) HandleDelete(argoWorkflow *workflow.Workflow) 
 	delete(h.sentHashes, workflowWorkloadId(argoWorkflow))
 }
 
-// Sync sends the whole progress of each workflow, in requests of up to maxProgressRequestSize. The hashes of each
-// workflow stay locked from reading its progress until its request ends (see sentEntryHashes).
+// Sync sends the whole progress of each workflow, in requests of up to requestSizeLimit. The hashes of each workflow
+// stay locked from reading its progress until its request ends (see sentEntryHashes).
 func (h *WorkflowProgressHandler) Sync() {
+	sizeLimit := int(h.requestSizeLimit.Load())
 	argoWorkflows := &workflow.WorkflowList{}
 	if err := h.cachedClient.List(context.Background(), argoWorkflows); err != nil {
 		zap.S().Errorf("Failed listing Workflows while syncing the progress of workflows, error: %s", err.Error())
@@ -143,7 +156,7 @@ func (h *WorkflowProgressHandler) Sync() {
 
 		// A sync request has all the entries of a workflow, so a workflow whose progress doesn't fit in a request is
 		// sent as a change instead, and the control plane keeps its entries that are gone.
-		if len(marshaled) > maxProgressRequestSize {
+		if len(marshaled) > sizeLimit {
 			if err = h.sendChanges(argoWorkflow, entries, sent); err != nil {
 				zap.S().Errorf("Failed syncing the progress of Workflow <%s/%s>, error: %s",
 					argoWorkflow.Namespace, argoWorkflow.Name, err.Error())
@@ -152,8 +165,8 @@ func (h *WorkflowProgressHandler) Sync() {
 			continue
 		}
 
-		if len(chunk) > 0 && chunkSize+len(marshaled) > maxProgressRequestSize {
-			h.sendSync(chunk, chunkWorkflows)
+		if len(chunk) > 0 && chunkSize+len(marshaled) > sizeLimit {
+			h.sendSync(chunk, chunkWorkflows, sizeLimit)
 			chunk, chunkWorkflows, chunkSize = nil, map[string]syncedWorkflow{}, 0
 		}
 		chunk = append(chunk, request)
@@ -164,7 +177,7 @@ func (h *WorkflowProgressHandler) Sync() {
 		chunkSize += len(marshaled)
 	}
 	if len(chunk) > 0 {
-		h.sendSync(chunk, chunkWorkflows)
+		h.sendSync(chunk, chunkWorkflows, sizeLimit)
 	}
 }
 
@@ -220,9 +233,10 @@ func (h *WorkflowProgressHandler) progressOf(argoWorkflow *workflow.Workflow) ([
 }
 
 // sendChanges sends the entries that changed since the control plane got them, in requests of up to
-// maxProgressRequestSize. The workflow's hashes must be locked.
+// requestSizeLimit. The workflow's hashes must be locked.
 func (h *WorkflowProgressHandler) sendChanges(argoWorkflow *workflow.Workflow, entries []openapi.WorkflowProgressEntry,
 	sent *sentEntryHashes) error {
+	sizeLimit := int(h.requestSizeLimit.Load())
 	byPath := make(map[string]uint64, len(entries))
 	var requests [][]openapi.WorkflowProgressEntry
 	requestSize := 0
@@ -235,7 +249,7 @@ func (h *WorkflowProgressHandler) sendChanges(argoWorkflow *workflow.Workflow, e
 		if sentHash, found := sent.byPath[entry.Path]; found && sentHash == byPath[entry.Path] {
 			continue
 		}
-		if len(requests) == 0 || requestSize+len(marshaled) > maxProgressRequestSize {
+		if len(requests) == 0 || requestSize+len(marshaled) > sizeLimit {
 			requests = append(requests, nil)
 			requestSize = 0
 		}
@@ -247,6 +261,7 @@ func (h *WorkflowProgressHandler) sendChanges(argoWorkflow *workflow.Workflow, e
 	msg := fmt.Sprintf("Updated the progress of Workflow <%s/%s>", argoWorkflow.Namespace, argoWorkflow.Name)
 	for _, request := range requests {
 		statusCode, err := h.sendUpdate(workloadId, request, msg)
+		h.lowerRequestSizeLimit(statusCode, sizeLimit)
 		if statusCode == http.StatusPreconditionFailed {
 			sent.byPath = nil
 			return nil
@@ -282,7 +297,7 @@ func (h *WorkflowProgressHandler) sendUpdate(workloadId string, entries []openap
 // hashes of those that it didn't sync, and of all of them when the request fails, are reset, so that their next change
 // sends all their entries. The workflows' hashes are unlocked once the request ends.
 func (h *WorkflowProgressHandler) sendSync(workflows []openapi.WorkflowProgressSyncRequest,
-	syncedWorkflows map[string]syncedWorkflow) {
+	syncedWorkflows map[string]syncedWorkflow, sizeLimit int) {
 	defer func() {
 		for _, synced := range syncedWorkflows {
 			synced.sent.Unlock()
@@ -296,7 +311,9 @@ func (h *WorkflowProgressHandler) sendSync(workflows []openapi.WorkflowProgressS
 		defer func() { _ = res.Body.Close() }()
 	}
 	logDetailedApiErrorMessageIfNeeded(res, err, "sync workflow progress")
-	if _, err = h.backendClient.HandleHttpResponseGetStatus(res, err, msg); err != nil {
+	statusCode, err := h.backendClient.HandleHttpResponseGetStatus(res, err, msg)
+	h.lowerRequestSizeLimit(statusCode, sizeLimit)
+	if err != nil {
 		zap.S().Errorf("Failed syncing the progress of %d workflows, error: %s", len(workflows), err.Error())
 		// the control plane might have synced the workflows, and deleted their entries that are gone, before it failed
 		for _, synced := range syncedWorkflows {
@@ -325,6 +342,16 @@ func (h *WorkflowProgressHandler) sendSync(workflows []openapi.WorkflowProgressS
 		} else {
 			synced.sent.byPath = synced.byPath
 		}
+	}
+}
+
+// lowerRequestSizeLimit lowers the size of the progress that a request sends by 20%, once the ingress rejects a request
+// of that size as too large. The other requests that were sent at that size don't lower it again once it's lowered.
+func (h *WorkflowProgressHandler) lowerRequestSizeLimit(statusCode, sizeLimit int) {
+	lowered := max(sizeLimit*4/5, minProgressRequestSize)
+	if statusCode == http.StatusRequestEntityTooLarge && lowered < sizeLimit &&
+		h.requestSizeLimit.CompareAndSwap(int64(sizeLimit), int64(lowered)) {
+		zap.S().Warnf("Changing the size of the progress that a request sends to: %d", lowered)
 	}
 }
 

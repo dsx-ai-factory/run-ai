@@ -233,6 +233,56 @@ var _ = Describe("WorkflowProgressHandler", func() {
 				Expect(updates).NotTo(Receive())
 			})
 		})
+
+		When("the ingress rejects a request as too large", func() {
+			BeforeEach(func() {
+				// the entries fit in a request at first, but not once its size is lowered
+				large := progressWorkflow(workloadName1, workloadId1, workflow.NodeRunning, workflow.NodeRunning)
+				for id, node := range large.Status.Nodes {
+					node.Message = strings.Repeat("x", 300_000)
+					large.Status.Nodes[id] = node
+				}
+				objects[0] = large
+			})
+
+			It("sends smaller requests", func() {
+				updateStatus = http.StatusRequestEntityTooLarge
+				Expect(handleUpdate(workloadName1)).NotTo(Succeed())
+				Expect(entryPaths((<-updates).Entries)).To(Equal([]string{"a", "a(0)", "a(0).a"}))
+
+				updateStatus = http.StatusNoContent
+				Expect(handleUpdate(workloadName1)).To(Succeed())
+				Expect(entryPaths((<-updates).Entries)).To(Equal([]string{"a", "a(0)"}))
+				Expect(entryPaths((<-updates).Entries)).To(Equal([]string{"a(0).a"}))
+				Expect(updates).NotTo(Receive())
+			})
+		})
+
+		When("the ingress keeps rejecting the requests as too large", func() {
+			BeforeEach(func() {
+				// two of the entries fit in a request of the lowest size, and a lower one would send each alone
+				large := progressWorkflow(workloadName1, workloadId1, workflow.NodeRunning, workflow.NodeRunning)
+				for id, node := range large.Status.Nodes {
+					node.Message = strings.Repeat("x", 40_000)
+					large.Status.Nodes[id] = node
+				}
+				objects[0] = large
+			})
+
+			It("doesn't lower the size of the requests below the lowest size", func() {
+				updateStatus = http.StatusRequestEntityTooLarge
+				for range 15 {
+					Expect(handleUpdate(workloadName1)).NotTo(Succeed())
+					Expect(updates).To(Receive())
+				}
+
+				updateStatus = http.StatusNoContent
+				Expect(handleUpdate(workloadName1)).To(Succeed())
+				Expect(entryPaths((<-updates).Entries)).To(Equal([]string{"a", "a(0)"}))
+				Expect(entryPaths((<-updates).Entries)).To(Equal([]string{"a(0).a"}))
+				Expect(updates).NotTo(Receive())
+			})
+		})
 	})
 
 	Context("the periodic sync", func() {
@@ -331,6 +381,30 @@ var _ = Describe("WorkflowProgressHandler", func() {
 			It("sends them in several requests", func() {
 				progressHandler.Sync()
 
+				Expect(syncs).To(Receive(HaveLen(1)))
+				Expect(syncs).To(Receive(HaveLen(1)))
+				Expect(syncs).NotTo(Receive())
+			})
+		})
+
+		When("the ingress rejects its request as too large", func() {
+			BeforeEach(func() {
+				// the workflows fit in a request at first, but not once its size is lowered
+				for _, object := range objects {
+					argoWorkflow := object.(*workflow.Workflow)
+					node := argoWorkflow.Status.Nodes["a"]
+					node.Message = strings.Repeat("x", 450_000)
+					argoWorkflow.Status.Nodes["a"] = node
+				}
+			})
+
+			It("sends smaller requests", func() {
+				syncResponse = ghttp.RespondWith(http.StatusRequestEntityTooLarge, nil)
+				progressHandler.Sync()
+				Expect(syncs).To(Receive(HaveLen(2)))
+
+				syncResponse = ghttp.RespondWith(http.StatusNoContent, nil)
+				progressHandler.Sync()
 				Expect(syncs).To(Receive(HaveLen(1)))
 				Expect(syncs).To(Receive(HaveLen(1)))
 				Expect(syncs).NotTo(Receive())
