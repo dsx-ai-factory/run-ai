@@ -7,14 +7,13 @@ package cluster_installation
 
 import (
 	"bytes"
-	"cmp"
 	"encoding/json"
 	"net/url"
-	"regexp"
 	"strings"
 	"text/template"
 
 	"github.com/Masterminds/semver/v3"
+	"github.com/dsx-ai-factory/run-ai/runai-common-packages/logging"
 )
 
 const (
@@ -25,8 +24,6 @@ const (
 	guidedNgcTokenPath       = "/path/to/ngc-token"
 	guidedDefaultDomain      = "cluster.example.com"
 )
-
-var minGuidedInstallationVersion = semver.MustParse("3.1.0")
 
 // installerPlatforms maps the supported platforms (the suffix of the installer release asset) to their label.
 var installerPlatforms = map[string]string{
@@ -54,7 +51,7 @@ cluster:
   version: {{.Version}}
   domain: {{.Domain}}
   controlPlaneUrl: {{.ControlPlaneUrl}}
-  uid: {{.Uid}}
+  uid: {{.Uuid}}
   bootstrapTokenPath: {{.BootstrapTokenPath}}
 
 prerequisites:
@@ -75,7 +72,7 @@ type guidedInstallationData struct {
 	Version            string
 	Domain             string
 	ControlPlaneUrl    string
-	Uid                string
+	Uuid               string
 	BootstrapTokenPath string
 	NgcTokenPath       string
 }
@@ -89,7 +86,10 @@ type guidedInstallerDownloadData struct {
 // IsSupportedInstallerPlatform reports whether platform names an installer release asset. The empty string is
 // supported and means DefaultInstallerPlatform.
 func IsSupportedInstallerPlatform(platform string) bool {
-	_, ok := installerPlatforms[cmp.Or(platform, DefaultInstallerPlatform)]
+	if platform == "" {
+		return true
+	}
+	_, ok := installerPlatforms[platform]
 	return ok
 }
 
@@ -107,14 +107,17 @@ func (v *ClusterInstallServiceImpl) GetGuidedInstallationString(data *Installati
 		Version:            yamlScalar(data.Version),
 		Domain:             yamlScalar(clusterDomain(data.RemoteClusterUrl)),
 		ControlPlaneUrl:    yamlScalar(data.Host),
-		Uid:                yamlScalar(data.Uuid),
+		Uuid:               yamlScalar(data.Uuid),
 		BootstrapTokenPath: guidedBootstrapTokenPath,
 		NgcTokenPath:       guidedNgcTokenPath,
 	})
 }
 
 func (v *ClusterInstallServiceImpl) GetGuidedInstallerDownloadString(data *InstallationData) string {
-	platform := cmp.Or(data.InstallerPlatform, DefaultInstallerPlatform)
+	platform := data.InstallerPlatform
+	if platform == "" {
+		platform = DefaultInstallerPlatform
+	}
 	label, supportedPlatform := installerPlatforms[platform]
 	if !supportedPlatform || !supportsGuidedInstallation(data.Version) {
 		return ""
@@ -134,12 +137,20 @@ func render(tmpl *template.Template, data any) string {
 
 // supportsGuidedInstallation reports whether runai-installer can install the version. A version that cannot be
 // parsed ("latest" constraints such as ">0.0.0-0") or a dev build (0.x.y) stands for the newest release.
-func supportsGuidedInstallation(version string) bool {
-	parsed, err := semver.NewVersion(version)
-	if err != nil || parsed.Major() == 0 {
+func supportsGuidedInstallation(desiredVersion string) bool {
+	minVer, err := semver.NewVersion(minVersionForGuidedInstallation)
+	if err != nil {
+		logging.Errorf("Failed to parse min version for guided installation: %s", err.Error())
+		return false
+	}
+
+	ver, err := semver.NewVersion(desiredVersion)
+	if err != nil {
+		logging.Errorf("Failed to parse desired version: %s", err.Error())
 		return true
 	}
-	return !parsed.LessThan(minGuidedInstallationVersion)
+
+	return ver.Major() == 0 || ver.GreaterThan(minVer) || ver.Equal(minVer)
 }
 
 // releaseTag returns the version as an installer release tag. A "latest" constraint or a dev build cannot name a
@@ -159,12 +170,10 @@ func clusterDomain(clusterUrl string) string {
 	return parsed.Hostname()
 }
 
-var plainYamlScalar = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:/-]*$`)
-
 // yamlScalar quotes anything that is not a plain scalar, as a JSON string (valid YAML). Besides YAML indicators
 // such as the ">" of a version constraint, this keeps a newline in a value from ending the heredoc early.
 func yamlScalar(value string) string {
-	if plainYamlScalar.MatchString(value) {
+	if isPlainYamlScalar(value) {
 		return value
 	}
 	var buf bytes.Buffer
@@ -172,4 +181,14 @@ func yamlScalar(value string) string {
 	encoder.SetEscapeHTML(false)
 	_ = encoder.Encode(value) // encoding a string cannot fail
 	return strings.TrimSuffix(buf.String(), "\n")
+}
+
+func isPlainYamlScalar(value string) bool {
+	for i, r := range value {
+		alphanumeric := r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9'
+		if !alphanumeric && (i == 0 || !strings.ContainsRune("._:/-", r)) {
+			return false
+		}
+	}
+	return value != ""
 }

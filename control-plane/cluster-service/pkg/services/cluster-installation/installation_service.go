@@ -23,6 +23,7 @@ const (
 	runaiRepoIdentifier                 = "runai"
 	minVersionForDisplayingIngressClass = "2.24.0"
 	defaultIngressClass                 = "haproxy"
+	minVersionForGuidedInstallation     = "3.1.0"
 )
 
 var installationTemplate, _ = template.New("InstallationStr").Parse(`helm repo add {{.RepositoryName}} {{.RepoURL}}{{if .HelmRegistryUsername}} \
