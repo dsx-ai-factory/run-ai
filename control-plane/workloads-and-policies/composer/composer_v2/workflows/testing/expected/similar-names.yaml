@@ -32,6 +32,15 @@ Workflow:
           name: main
           template: task-0-main
         - arguments: {}
+          name: runai-podgroup-a
+          template: runai-podgroup-a
+        - arguments: {}
+          name: runai-service-a
+          template: runai-service-a
+        - arguments: {}
+          dependencies:
+          - runai-podgroup-a
+          - runai-service-a
           name: a
           template: group-a
         - arguments: {}
@@ -59,6 +68,82 @@ Workflow:
           run.ai/workflow-task: main
       name: task-0-main
       outputs: {}
+    - inputs: {}
+      metadata:
+        labels:
+          run.ai/workflow: ""
+      name: runai-podgroup-a
+      outputs: {}
+      resource:
+        action: create
+        manifest: |
+          apiVersion: scheduling.run.ai/v2alpha2
+          kind: PodGroup
+          metadata:
+            annotations:
+              run.ai/submitted-by: tester
+            labels:
+              app: workflow
+              createdBy: Workflow
+              project: test
+              release: similar-names
+              run.ai/control-plane-managed: "true"
+              run.ai/converted-from-native: "true"
+              run.ai/workflow: similar-names
+              run.ai/workflow-group: a
+              workloadKind: Workflow
+              workloadName: similar-names
+            name: similar-names-a
+            ownerReferences:
+            - apiVersion: argoproj.io/v1alpha1
+              controller: true
+              kind: Workflow
+              name: similar-names
+              uid: '{{workflow.uid}}'
+          spec:
+            minMember: 2
+            queue: test
+            stalenessGracePeriod: -1s
+    - inputs: {}
+      metadata:
+        labels:
+          run.ai/workflow: ""
+      name: runai-service-a
+      outputs: {}
+      resource:
+        action: create
+        manifest: |
+          apiVersion: v1
+          kind: Service
+          metadata:
+            annotations:
+              run.ai/submitted-by: tester
+            labels:
+              app: workflow
+              createdBy: Workflow
+              project: test
+              release: similar-names
+              run.ai/control-plane-managed: "true"
+              run.ai/converted-from-native: "true"
+              run.ai/workflow: similar-names
+              run.ai/workflow-group: a
+              workloadKind: Workflow
+              workloadName: similar-names
+            name: similar-names-a
+            ownerReferences:
+            - apiVersion: argoproj.io/v1alpha1
+              controller: true
+              kind: Workflow
+              name: similar-names
+              uid: '{{workflow.uid}}'
+          spec:
+            clusterIP: None
+            publishNotReadyAddresses: true
+            selector:
+              run.ai/workflow-group: a
+              workflows.argoproj.io/workflow: similar-names
+          status:
+            loadBalancer: {}
     - dag:
         tasks:
         - arguments: {}
@@ -79,16 +164,22 @@ Workflow:
           valueFrom:
             fieldRef:
               fieldPath: metadata.labels['run.ai/workload-id']
+        - name: RUNAI_HOST_D
+          value: d.similar-names-a
         image: busybox:1.37
         name: main
         resources: {}
       inputs: {}
       metadata:
+        annotations:
+          kai.scheduler/skip-podgrouper: "true"
+          pod-group-name: similar-names-a
         labels:
           run.ai/workflow-group: a
           run.ai/workflow-task: b-c
       name: task-1-b-c
       outputs: {}
+      podSpecPatch: '{"hostname":"b-c","subdomain":"similar-names-a"}'
     - container:
         command:
         - "true"
@@ -97,16 +188,22 @@ Workflow:
           valueFrom:
             fieldRef:
               fieldPath: metadata.labels['run.ai/workload-id']
+        - name: RUNAI_HOST_B_C
+          value: b-c.similar-names-a
         image: busybox:1.37
         name: main
         resources: {}
       inputs: {}
       metadata:
+        annotations:
+          kai.scheduler/skip-podgrouper: "true"
+          pod-group-name: similar-names-a
         labels:
           run.ai/workflow-group: a
           run.ai/workflow-task: d
       name: task-1-d
       outputs: {}
+      podSpecPatch: '{"hostname":"d","subdomain":"similar-names-a"}'
     - container:
         command:
         - "true"
