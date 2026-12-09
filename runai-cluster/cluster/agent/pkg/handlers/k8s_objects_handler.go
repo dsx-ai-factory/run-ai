@@ -196,7 +196,8 @@ func (h *K8sObjectsHandler) setSyncCounter(highestUpdate int64) error {
 // processUpdatesConcurrently splits the batch across worker goroutines in
 // the same chunking scheme used by AssetsHandler.processAssetsConcurrently.
 // The sync report is filled in-place per-index so the next poll's piggyback
-// report is accurate even when individual assets fail.
+// report is accurate even when individual assets fail. It returns only after
+// every worker has recorded its error and written its report entries.
 func (h *K8sObjectsHandler) processUpdatesConcurrently(numUpdates, numWorkers int, updates *K8sObjectsUpdateFromBackend, report *AssetsSyncReportInfo) error {
 	var wg sync.WaitGroup
 	var err error
@@ -222,7 +223,12 @@ func (h *K8sObjectsHandler) processUpdatesConcurrently(numUpdates, numWorkers in
 
 		log.Debug().Msgf("k8s-objects worker %d: start processing, start: %v, end: %v", i, start, end)
 		go func() {
-			perAssetError, innerErr := h.processUpdates(updates.Assets[start:end], &wg)
+			// wg.Done is deferred here (and not inside processUpdates) so that
+			// wg.Wait only returns after this worker has appended its error and
+			// written its report entries; see processAssetsConcurrently.
+			defer wg.Done()
+
+			perAssetError, innerErr := h.processUpdates(updates.Assets[start:end])
 			if innerErr != nil {
 				errMu.Lock()
 				err = multierror.Append(err, innerErr)
@@ -254,8 +260,7 @@ func (h *K8sObjectsHandler) processUpdatesConcurrently(numUpdates, numWorkers in
 // missing namespace) are recorded in the returned per-asset error slice
 // so the sync report surfaces them to the control plane; apply/delete
 // failures from the cluster side come from each kind's CommonHandler.
-func (h *K8sObjectsHandler) processUpdates(updates []K8sObjectFromBackend, wg *sync.WaitGroup) ([]error, error) {
-	defer wg.Done()
+func (h *K8sObjectsHandler) processUpdates(updates []K8sObjectFromBackend) ([]error, error) {
 	var err error
 
 	projectToNamespaceMap, nsErr := h.anyKindHandler().ProjectToNamespaceList()
