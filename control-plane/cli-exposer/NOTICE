@@ -112,7 +112,7 @@ Dependencies
 | `golang.org/x/crypto` | v0.60.0 | BSD-3-Clause | https://pkg.go.dev/golang.org/x/crypto@v0.60.0?tab=licenses |
 | `golang.org/x/exp/slices` | v0.0.0-20261206190424-7640f1e0f9bf | BSD-3-Clause | https://pkg.go.dev/golang.org/x/exp@v0.0.0-20261206190424-7640f1e0f9bf?tab=licenses |
 | `golang.org/x/mod/semver` | v0.43.0 | BSD-3-Clause | https://pkg.go.dev/golang.org/x/mod@v0.43.0?tab=licenses |
-| `golang.org/x/net` | v0.63.0 | BSD-3-Clause | https://pkg.go.dev/golang.org/x/net@v0.63.0?tab=licenses |
+| `golang.org/x/net` | v0.64.0 | BSD-3-Clause | https://pkg.go.dev/golang.org/x/net@v0.64.0?tab=licenses |
 | `golang.org/x/sys` | v0.50.0 | BSD-3-Clause | https://pkg.go.dev/golang.org/x/sys@v0.50.0?tab=licenses |
 | `golang.org/x/text` | v0.44.0 | BSD-3-Clause | https://pkg.go.dev/golang.org/x/text@v0.44.0?tab=licenses |
 | `google.golang.org/genproto/googleapis/api/httpbody` | v0.0.0-20261208174415-ec42e8b014cb | Apache-2.0 | https://pkg.go.dev/google.golang.org/genproto/googleapis/api@v0.0.0-20261208174415-ec42e8b014cb?tab=licenses |
