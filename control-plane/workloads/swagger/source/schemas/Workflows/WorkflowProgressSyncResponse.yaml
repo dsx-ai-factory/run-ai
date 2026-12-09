@@ -1,0 +1,16 @@
+type: object
+required:
+  - successfullySyncedWorkloads
+  - failedWorkloads
+properties:
+  successfullySyncedWorkloads:
+    type: array
+    items:
+      type: string
+      format: uuid
+  failedWorkloads:
+    type: array
+    description: The workflows whose progress wasn't synced, such as workflows that aren't in the control plane yet.
+    items:
+      type: string
+      format: uuid
