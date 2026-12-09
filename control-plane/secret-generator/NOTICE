@@ -36,7 +36,7 @@ Dependencies
 | `github.com/fxamacker/cbor/v2` | v2.10.0 | MIT | https://pkg.go.dev/github.com/fxamacker/cbor/v2@v2.10.0?tab=licenses |
 | `github.com/gabriel-vasile/mimetype` | v1.4.16 | MIT | https://github.com/gabriel-vasile/mimetype/blob/v1.4.16/LICENSE |
 | `github.com/go-logr/logr` | v1.4.4 | Apache-2.0 | https://github.com/go-logr/logr/blob/v1.4.4/LICENSE |
-| `github.com/go-openapi/jsonpointer` | v1.0.3 | Apache-2.0 | https://github.com/go-openapi/jsonpointer/blob/v1.0.3/LICENSE |
+| `github.com/go-openapi/jsonpointer` | v1.0.4 | Apache-2.0 | https://github.com/go-openapi/jsonpointer/blob/v1.0.4/LICENSE |
 | `github.com/go-openapi/jsonreference` | v1.0.3 | Apache-2.0 | https://github.com/go-openapi/jsonreference/blob/v1.0.3/LICENSE |
 | `github.com/go-openapi/swag` | v0.29.3 | Apache-2.0 | https://github.com/go-openapi/swag/blob/v0.29.3/LICENSE |
 | `github.com/go-openapi/swag/cmdutils` | v0.29.3 | Apache-2.0 | https://github.com/go-openapi/swag/blob/cmdutils/v0.29.3/cmdutils/LICENSE |
@@ -54,7 +54,7 @@ Dependencies
 | `github.com/go-playground/universal-translator` | v0.18.2 | MIT | https://github.com/go-playground/universal-translator/blob/v0.18.2/LICENSE |
 | `github.com/go-playground/validator/v10` | v10.30.6 | MIT | https://github.com/go-playground/validator/blob/v10.30.6/LICENSE |
 | `github.com/go-viper/mapstructure/v2` | v2.5.0 | MIT | https://pkg.go.dev/github.com/go-viper/mapstructure/v2@v2.5.0?tab=licenses |
-| `github.com/google/gnostic-models` | v0.7.1 | Apache-2.0 | https://github.com/google/gnostic-models/blob/v0.7.1/LICENSE |
+| `github.com/google/gnostic-models` | v0.7.2 | Apache-2.0 | https://github.com/google/gnostic-models/blob/v0.7.2/LICENSE |
 | `github.com/google/uuid` | v1.6.0 | BSD-3-Clause | https://github.com/google/uuid/blob/v1.6.0/LICENSE |
 | `github.com/json-iterator/go` | v1.1.12 | MIT | https://github.com/json-iterator/go/blob/v1.1.12/LICENSE |
 | `github.com/leodido/go-urn` | v1.5.0 | MIT | https://github.com/leodido/go-urn/blob/v1.5.0/LICENSE |
@@ -2908,7 +2908,7 @@ section 4(d) of the Apache License, Version 2.0 requires.
 
 --------------------------------------------------------------------------------
 Notice of:
-  - `github.com/go-openapi/jsonpointer` v1.0.3
+  - `github.com/go-openapi/jsonpointer` v1.0.4
 --------------------------------------------------------------------------------
 
 Copyright 2015-2025 go-swagger maintainers

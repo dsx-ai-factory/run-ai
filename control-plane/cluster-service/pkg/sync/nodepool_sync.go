@@ -22,11 +22,11 @@ import (
 
 type NodePoolsSync struct {
 	SyncConfig      *config.Sync
-	nodepoolsClient api.NodePoolsAPIServicer
+	nodepoolsClient NodepoolsClient
 	clusterDao      ClusterDao
 }
 
-func NewNodePoolsSync(nodepoolsClient api.NodePoolsAPIServicer, clusterDao ClusterDao) *NodePoolsSync {
+func NewNodePoolsSync(nodepoolsClient NodepoolsClient, clusterDao ClusterDao) *NodePoolsSync {
 	return &NodePoolsSync{
 		SyncConfig:      runai_config.Get[*config.Sync](),
 		nodepoolsClient: nodepoolsClient,
