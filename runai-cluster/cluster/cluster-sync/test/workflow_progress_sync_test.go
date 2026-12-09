@@ -339,7 +339,7 @@ var _ = Describe("WorkflowProgressHandler", func() {
 			}
 		})
 
-		It("sends a change during its request only after the request, so that the request doesn't overwrite it", func() {
+		It("sends a change during its request only after the request, and reads its progress after it", func() {
 			release := make(chan struct{})
 			releaseOnce := sync.OnceFunc(func() { close(release) })
 			DeferCleanup(releaseOnce)
@@ -355,16 +355,19 @@ var _ = Describe("WorkflowProgressHandler", func() {
 			}()
 			Eventually(syncs).Should(Receive())
 
-			setWorkflow(progressWorkflow(workloadName1, workloadId1, workflow.NodeSucceeded, workflow.NodeSucceeded))
 			updated := make(chan error, 1)
 			go func() {
 				updated <- handleUpdate(workloadName1)
 			}()
 			Consistently(updates, "200ms").ShouldNot(Receive())
+			// the Workflow changes while the change waits for the sync's request
+			setWorkflow(progressWorkflow(workloadName1, workloadId1, workflow.NodeSucceeded, workflow.NodeSucceeded))
 
 			releaseOnce()
 			Eventually(synced).Should(BeClosed())
-			Expect(entryPaths((<-updates).Entries)).To(Equal([]string{"a", "a(0)", "a(0).a"}))
+			var update openapi.WorkflowProgressUpdateRequest
+			Eventually(updates).Should(Receive(&update))
+			Expect(entryPaths(update.Entries)).To(Equal([]string{"a", "a(0)", "a(0).a"}))
 			Expect(<-updated).To(Succeed())
 		})
 
@@ -420,13 +423,18 @@ var _ = Describe("WorkflowProgressHandler", func() {
 				}
 			})
 
-			It("sends it as a change, and syncs the others", func() {
-				progressHandler.Sync()
+			It("sends all its entries in update requests, and syncs the others", func() {
+				// the second sync sends the entries again, since the control plane may have lost them since the first
+				for range 2 {
+					progressHandler.Sync()
 
-				Expect(entryPaths((<-updates).Entries)).To(Equal([]string{"a"}))
-				Expect(entryPaths((<-updates).Entries)).To(Equal([]string{"a(0)"}))
-				Expect(entryPaths((<-updates).Entries)).To(Equal([]string{"a(0).a"}))
-				Expect(syncs).To(Receive(ConsistOf(HaveField("WorkloadId", trainId1))))
+					for _, path := range []string{"a", "a(0)", "a(0).a"} {
+						var update openapi.WorkflowProgressUpdateRequest
+						Expect(updates).To(Receive(&update))
+						Expect(entryPaths(update.Entries)).To(Equal([]string{path}))
+					}
+					Expect(syncs).To(Receive(ConsistOf(HaveField("WorkloadId", trainId1))))
+				}
 			})
 		})
 	})

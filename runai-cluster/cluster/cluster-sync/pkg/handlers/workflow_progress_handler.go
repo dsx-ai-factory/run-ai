@@ -34,8 +34,8 @@ const (
 	// minProgressRequestSizeLimit applies only when the ingress is configured with a lower limit than the initial one:
 	// each request that it rejects as too large (413) lowers the limit by 20%, as the other syncs lower their counts,
 	// down to this. It doesn't go lower since a workflow whose progress is over the limit doesn't fit in a request of
-	// the periodic sync, so it's sent as changes instead, and the control plane doesn't delete its entries that are
-	// gone. 100 KB still fits a workflow of a few hundred entries, at about 300 bytes each.
+	// the periodic sync, so it's sent in update requests instead, and the control plane doesn't delete its entries that
+	// are gone. 100 KB still fits a workflow of a few hundred entries, at about 300 bytes each.
 	minProgressRequestSizeLimit = 100_000
 )
 
@@ -66,8 +66,9 @@ type WorkflowProgressHandler struct {
 //     memory, after a 412 since the control plane doesn't have the workflow, and after the periodic sync failed for the
 //     workflow.
 //   - The mutex keeps the requests of a workflow from overlapping, so that byPath is of the entries that were sent last.
-//     The periodic sync holds it from reading the workflow's progress until its request ends, so that a change during
-//     the sync is sent after the sync's request, rather than be overwritten by it in the control plane.
+//     A change and the periodic sync both read the workflow's progress only once they hold it, so that neither sends
+//     a progress older than the one sent before it. The periodic sync holds it until its request ends, so that a
+//     change during the sync is sent after the sync's request, rather than be overwritten by it in the control plane.
 type sentEntryHashes struct {
 	sync.Mutex
 	byPath map[string]uint64
@@ -99,13 +100,14 @@ func (h *WorkflowProgressHandler) HandleUpdateItem(key client.ObjectKey) error {
 	if err := h.cachedClient.Get(context.Background(), key, argoWorkflow); err != nil {
 		return err
 	}
-	entries, err := h.progressOf(argoWorkflow)
-	if err != nil || len(entries) == 0 {
-		return err
+	if !isRunaiWorkflow(argoWorkflow) {
+		return nil
 	}
 
-	sent := h.sentHashesOf(workflowWorkloadId(argoWorkflow))
-	sent.Lock()
+	sent, argoWorkflow, entries, err := h.lockProgress(workflowWorkloadId(argoWorkflow), key)
+	if sent == nil {
+		return err
+	}
 	defer sent.Unlock()
 	return h.sendChanges(argoWorkflow, entries, sent)
 }
@@ -139,7 +141,12 @@ func (h *WorkflowProgressHandler) Sync() {
 		if _, found := chunkWorkflows[workloadId]; found {
 			continue
 		}
-		sent, argoWorkflow, entries := h.lockProgress(workloadId, client.ObjectKeyFromObject(&argoWorkflows.Items[i]))
+		key := client.ObjectKeyFromObject(&argoWorkflows.Items[i])
+		sent, argoWorkflow, entries, err := h.lockProgress(workloadId, key)
+		if err != nil {
+			zap.S().Errorf("Failed getting the progress of Workflow <%s> while syncing the progress of workflows, "+
+				"error: %s", key, err.Error())
+		}
 		if sent == nil {
 			continue
 		}
@@ -156,8 +163,10 @@ func (h *WorkflowProgressHandler) Sync() {
 		}
 
 		// A sync request has all the entries of a workflow, so a workflow whose progress doesn't fit in a request is
-		// sent as a change instead, and the control plane keeps its entries that are gone.
+		// sent in update requests instead. They send all its entries, as the sync does, so that the control plane gets
+		// again the entries that it's missing, but it keeps its entries that are gone.
 		if len(marshaled) > sizeLimit {
+			sent.byPath = nil
 			if err = h.sendChanges(argoWorkflow, entries, sent); err != nil {
 				zap.S().Errorf("Failed syncing the progress of Workflow <%s/%s>, error: %s",
 					argoWorkflow.Namespace, argoWorkflow.Name, err.Error())
@@ -182,33 +191,24 @@ func (h *WorkflowProgressHandler) Sync() {
 	}
 }
 
-// lockProgress locks the hashes of a workflow and reads its Workflow again, since a change that was sent after the
-// list has a newer progress than the list's. It returns nil, with the hashes unlocked, when the workflow has no
-// progress anymore.
-func (h *WorkflowProgressHandler) lockProgress(workloadId string,
-	key client.ObjectKey) (*sentEntryHashes, *workflow.Workflow, []openapi.WorkflowProgressEntry) {
+// lockProgress locks the hashes of a workflow, and only then reads its Workflow and computes its progress, so that the
+// progress isn't older than the progress that was sent while it waited for the lock. It returns nil, with the hashes
+// unlocked, when the workflow has no progress anymore.
+func (h *WorkflowProgressHandler) lockProgress(workloadId string, key client.ObjectKey) (*sentEntryHashes,
+	*workflow.Workflow, []openapi.WorkflowProgressEntry, error) {
 	sent := h.sentHashesOf(workloadId)
 	sent.Lock()
 	argoWorkflow := &workflow.Workflow{}
 	err := h.cachedClient.Get(context.Background(), key, argoWorkflow)
-	if err != nil {
-		if client.IgnoreNotFound(err) != nil {
-			zap.S().Errorf("Failed getting Workflow <%s> while syncing the progress of workflows, error: %s",
-				key, err.Error())
-		}
-		sent.Unlock()
-		return nil, nil, nil
-	}
-	entries, err := h.progressOf(argoWorkflow)
-	if err != nil {
-		zap.S().Errorf("Failed getting the progress of Workflow <%s> while syncing the progress of workflows, "+
-			"error: %s", key, err.Error())
+	var entries []openapi.WorkflowProgressEntry
+	if err == nil {
+		entries, err = h.progressOf(argoWorkflow)
 	}
 	if len(entries) == 0 {
 		sent.Unlock()
-		return nil, nil, nil
+		return nil, nil, nil, client.IgnoreNotFound(err)
 	}
-	return sent, argoWorkflow, entries
+	return sent, argoWorkflow, entries, nil
 }
 
 // progressOf returns the progress of a Run:ai workflow. A Workflow that was submitted as YAML has no groups and tasks
