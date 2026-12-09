@@ -28,14 +28,15 @@ import (
 )
 
 const (
-	// maxProgressRequestSize is the size of the progress that a request sends at first, so that the request stays
-	// under the limit of the control plane's ingress on the size of a request, which is 1 MiB by default in
-	// ingress-nginx. Each request that the ingress rejects as too large lowers the size by 20%, as the other syncs
-	// lower their counts, down to minProgressRequestSize.
-	maxProgressRequestSize = 1_000_000
-	// minProgressRequestSize keeps the periodic sync sending the whole progress of a workflow of a few hundred entries
-	// in a request, since a workflow whose progress doesn't fit is sent as a change, which keeps its gone entries.
-	minProgressRequestSize = 100_000
+	// initialProgressRequestSizeLimit is the limit on the size of the progress in a request, which keeps the request
+	// under the limit of the control plane's ingress, 1 MiB by default in ingress-nginx.
+	initialProgressRequestSizeLimit = 1_000_000
+	// minProgressRequestSizeLimit applies only when the ingress is configured with a lower limit than the initial one:
+	// each request that it rejects as too large (413) lowers the limit by 20%, as the other syncs lower their counts,
+	// down to this. It doesn't go lower since a workflow whose progress is over the limit doesn't fit in a request of
+	// the periodic sync, so it's sent as changes instead, and the control plane doesn't delete its entries that are
+	// gone. 100 KB still fits a workflow of a few hundred entries, at about 300 bytes each.
+	minProgressRequestSizeLimit = 100_000
 )
 
 // WorkflowProgressHandler sends the progress of the Run:ai workflows to the control plane, which it computes from their
@@ -49,7 +50,7 @@ type WorkflowProgressHandler struct {
 	mutex      sync.Mutex
 	sentHashes map[string]*sentEntryHashes // by the IDs of the workflows
 
-	requestSizeLimit atomic.Int64 // see maxProgressRequestSize
+	requestSizeLimit atomic.Int64 // see initialProgressRequestSizeLimit
 }
 
 // sentEntryHashes are the hashes of a workflow's progress entries as the control plane got them last, so that a change
@@ -86,7 +87,7 @@ func NewWorkflowProgressHandler(backendClient *runaiBackendClient.BackendClient,
 		cachedClient:  cachedClient,
 		sentHashes:    map[string]*sentEntryHashes{},
 	}
-	progressHandler.requestSizeLimit.Store(maxProgressRequestSize)
+	progressHandler.requestSizeLimit.Store(initialProgressRequestSizeLimit)
 	return progressHandler
 }
 
@@ -345,13 +346,13 @@ func (h *WorkflowProgressHandler) sendSync(workflows []openapi.WorkflowProgressS
 	}
 }
 
-// lowerRequestSizeLimit lowers the size of the progress that a request sends by 20%, once the ingress rejects a request
-// of that size as too large. The other requests that were sent at that size don't lower it again once it's lowered.
+// lowerRequestSizeLimit lowers the limit by 20% when the ingress rejects a request as too large (413). The other
+// requests that were sent under the same limit don't lower it again once it's lowered.
 func (h *WorkflowProgressHandler) lowerRequestSizeLimit(statusCode, sizeLimit int) {
-	lowered := max(sizeLimit*4/5, minProgressRequestSize)
+	lowered := max(sizeLimit*4/5, minProgressRequestSizeLimit)
 	if statusCode == http.StatusRequestEntityTooLarge && lowered < sizeLimit &&
 		h.requestSizeLimit.CompareAndSwap(int64(sizeLimit), int64(lowered)) {
-		zap.S().Warnf("Changing the size of the progress that a request sends to: %d", lowered)
+		zap.S().Warnf("Changing the limit on the size of the progress in a request to: %d", lowered)
 	}
 }
 

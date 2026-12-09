@@ -236,7 +236,7 @@ var _ = Describe("WorkflowProgressHandler", func() {
 
 		When("the ingress rejects a request as too large", func() {
 			BeforeEach(func() {
-				// the entries fit in a request at first, but not once its size is lowered
+				// the entries fit in a request under the initial limit, but not once it's lowered
 				large := progressWorkflow(workloadName1, workloadId1, workflow.NodeRunning, workflow.NodeRunning)
 				for id, node := range large.Status.Nodes {
 					node.Message = strings.Repeat("x", 300_000)
@@ -260,7 +260,7 @@ var _ = Describe("WorkflowProgressHandler", func() {
 
 		When("the ingress keeps rejecting the requests as too large", func() {
 			BeforeEach(func() {
-				// two of the entries fit in a request of the lowest size, and a lower one would send each alone
+				// two of the entries fit under the lowest limit, and a lower one would send each alone
 				large := progressWorkflow(workloadName1, workloadId1, workflow.NodeRunning, workflow.NodeRunning)
 				for id, node := range large.Status.Nodes {
 					node.Message = strings.Repeat("x", 40_000)
@@ -269,7 +269,7 @@ var _ = Describe("WorkflowProgressHandler", func() {
 				objects[0] = large
 			})
 
-			It("doesn't lower the size of the requests below the lowest size", func() {
+			It("doesn't lower the limit below the lowest limit", func() {
 				updateStatus = http.StatusRequestEntityTooLarge
 				for range 15 {
 					Expect(handleUpdate(workloadName1)).NotTo(Succeed())
@@ -389,7 +389,7 @@ var _ = Describe("WorkflowProgressHandler", func() {
 
 		When("the ingress rejects its request as too large", func() {
 			BeforeEach(func() {
-				// the workflows fit in a request at first, but not once its size is lowered
+				// the workflows fit in a request under the initial limit, but not once it's lowered
 				for _, object := range objects {
 					argoWorkflow := object.(*workflow.Workflow)
 					node := argoWorkflow.Status.Nodes["a"]
