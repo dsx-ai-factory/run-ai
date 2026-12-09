@@ -35,7 +35,7 @@ require (
 	github.com/onsi/gomega v1.45.0
 	golang.org/x/exp v0.0.0-20261206190424-7640f1e0f9bf
 	gorm.io/gorm v1.31.2
-	k8s.io/utils v0.0.0-20261203222508-229abab9d2c4
+	k8s.io/utils v0.0.0-20261209134722-0fdc4ec4e9cd
 )
 
 require (
@@ -189,7 +189,7 @@ require (
 	gorm.io/driver/mysql v1.6.0 // indirect
 	gorm.io/driver/postgres v1.6.3 // indirect
 	gorm.io/plugin/opentelemetry v0.1.16 // indirect
-	k8s.io/apimachinery v0.37.3 // indirect
+	k8s.io/apimachinery v0.37.4 // indirect
 	sigs.k8s.io/json v0.0.0-20260909141634-11ed52e25bc5 // indirect
 	sigs.k8s.io/yaml v1.6.0 // indirect
 )
