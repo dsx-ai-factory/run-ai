@@ -6,11 +6,11 @@ require (
 	github.com/Rican7/retry v0.3.1
 	github.com/ThreeDotsLabs/watermill v1.5.3
 	github.com/ThreeDotsLabs/watermill-redisstream v1.4.5
-	github.com/aws/smithy-go v1.28.13
-	github.com/dsx-ai-factory/run-ai/runai-common-packages/config v1.3.5
-	github.com/dsx-ai-factory/run-ai/runai-common-packages/logging v1.0.23
-	github.com/dsx-ai-factory/run-ai/runai-common-packages/metrics v1.2.13
-	github.com/dsx-ai-factory/run-ai/runai-common-packages/runaictx v1.1.15
+	github.com/aws/smithy-go v1.29.0
+	github.com/dsx-ai-factory/run-ai/runai-common-packages/config v1.3.6
+	github.com/dsx-ai-factory/run-ai/runai-common-packages/logging v1.0.24
+	github.com/dsx-ai-factory/run-ai/runai-common-packages/metrics v1.2.14
+	github.com/dsx-ai-factory/run-ai/runai-common-packages/runaictx v1.1.16
 	github.com/google/uuid v1.6.0
 	github.com/nats-io/nats.go v1.56.0
 	github.com/pkg/errors v0.9.1
@@ -61,7 +61,7 @@ require (
 	github.com/xdg-go/stringprep v1.0.5 // indirect
 	go.uber.org/atomic v1.12.0 // indirect
 	go.yaml.in/yaml/v3 v3.0.6 // indirect
-	golang.org/x/crypto v0.59.0 // indirect
+	golang.org/x/crypto v0.60.0 // indirect
 	golang.org/x/sys v0.50.0 // indirect
 	google.golang.org/appengine v1.6.8 // indirect
 	google.golang.org/protobuf v1.36.12 // indirect

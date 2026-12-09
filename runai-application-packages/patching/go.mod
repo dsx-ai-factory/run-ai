@@ -5,7 +5,7 @@ go 1.27.4
 require (
 	github.com/PaesslerAG/jsonpath v0.1.1
 	github.com/dsx-ai-factory/run-ai/runai-application-packages/convutils v1.0.10
-	github.com/dsx-ai-factory/run-ai/runai-application-packages/testutils v1.0.12
+	github.com/dsx-ai-factory/run-ai/runai-application-packages/testutils v1.0.13
 	github.com/onsi/ginkgo/v2 v2.35.0
 	github.com/onsi/gomega v1.44.0
 	sigs.k8s.io/yaml v1.6.0
@@ -17,7 +17,7 @@ require (
 	github.com/go-logr/logr v1.4.4 // indirect
 	github.com/go-task/slim-sprig/v3 v3.0.0 // indirect
 	github.com/google/go-cmp v0.7.0 // indirect
-	github.com/google/pprof v0.0.0-20261202234627-4b15199a2382 // indirect
+	github.com/google/pprof v0.0.0-20261207092506-5fc685c84086 // indirect
 	github.com/google/uuid v1.6.0 // indirect
 	github.com/shopspring/decimal v1.6.0 // indirect
 	github.com/stretchr/testify v1.12.1 // indirect

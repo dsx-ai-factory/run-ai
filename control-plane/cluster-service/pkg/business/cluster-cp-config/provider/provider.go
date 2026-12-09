@@ -15,7 +15,6 @@ import (
 	backendclient "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/clients/backend"
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/clients/tenantsmanager"
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/config"
-	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/database/dao"
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/database/models"
 	tmclient "github.com/dsx-ai-factory/run-ai/control-plane/tenants-manager/pkg/client/generated"
 	runai_config "github.com/dsx-ai-factory/run-ai/runai-common-packages/config"
@@ -43,6 +42,7 @@ type ClusterAccessControlCreator interface {
 }
 
 type ClusterControlPlaneConfigProvider struct {
+	clusterGetter               ClusterGetter
 	clusterOAuthClientGetter    ClusterOAuthClientGetter
 	clusterAccessControlCreator ClusterAccessControlCreator
 
@@ -51,12 +51,14 @@ type ClusterControlPlaneConfigProvider struct {
 }
 
 func NewClusterControlPlaneConfigProvider(
+	clusterGetter ClusterGetter,
 	clusterOAuthClientGetter ClusterOAuthClientGetter,
 	clusterAccessControlCreator ClusterAccessControlCreator,
 	tenantSettingsClient backendclient.TenantSettingsClient,
 	tmClient tenantsmanager.Client,
 ) *ClusterControlPlaneConfigProvider {
 	return &ClusterControlPlaneConfigProvider{
+		clusterGetter:               clusterGetter,
 		clusterOAuthClientGetter:    clusterOAuthClientGetter,
 		clusterAccessControlCreator: clusterAccessControlCreator,
 		tenantSettingsClient:        tenantSettingsClient,
@@ -73,7 +75,7 @@ func (p *ClusterControlPlaneConfigProvider) GetClusterControlPlaneConfig(ctx con
 		return nil, fmt.Errorf("failed to get tenant %d: %w", tenantID, err)
 	}
 
-	cluster, apiErr := dao.GetClusterByIdAndTenantId(ctx, clusterUUID, tenantID, ext_api.VerbosityMetadata)
+	cluster, apiErr := p.clusterGetter.GetClusterByIdAndTenantId(ctx, clusterUUID, tenantID, ext_api.VerbosityMetadata)
 	if apiErr != nil {
 		if apiErr.Code == http.StatusNotFound {
 			return nil, errors.Join(errtypes.ErrNotFound, fmt.Errorf("cluster %s not found: %v", clusterUUID, apiErr))

@@ -147,12 +147,13 @@ To iterate on just the control-plane (rebuild + redeploy, reuse the cluster):
 
 | Target | Description |
 |--------|-------------|
-| `make test` | `test-ginkgo` — run the Ginkgo unit/DB test suites (`GINKGO_PROCS=4`, `GINKGO_COMPILERS=4`) |
+| `make test` | `test-ginkgo` + `integration-tests` — Ginkgo unit suites (`GINKGO_PROCS=4`, `GINKGO_COMPILERS=4`), then the docker-compose integration suite |
+| `make integration-tests` | Build and run the docker-compose environment (Postgres, NATS, cluster-service) and the integration tests |
 | `make coverage` | Open the HTML coverage report (`go tool cover`) |
 
-Tests are Ginkgo suites; the DB-backed suites under `pkg/test` and
-`pkg/database` spin up test containers, so a working container runtime is
-required to run them locally.
+Unit tests need no database: business code runs against mockery mocks and DAOs
+against sqlmock. Real Postgres behaviour is covered by the docker-compose suite
+in `integration-tests`, which needs a container runtime.
 
 ## Configuration
 

@@ -590,6 +590,12 @@ pkg/api/model_workflow_fields.go
 pkg/api/model_workflow_group_fields.go
 pkg/api/model_workflow_groups_inner.go
 pkg/api/model_workflow_placement_profile.go
+pkg/api/model_workflow_progress_entry.go
+pkg/api/model_workflow_progress_entry_type.go
+pkg/api/model_workflow_progress_response.go
+pkg/api/model_workflow_progress_sync_request.go
+pkg/api/model_workflow_progress_sync_response.go
+pkg/api/model_workflow_progress_update_request.go
 pkg/api/model_workflow_s3_common.go
 pkg/api/model_workflow_s3_instance.go
 pkg/api/model_workflow_s3_storage_ref.go

@@ -1,6 +1,6 @@
 module github.com/dsx-ai-factory/run-ai/control-plane/k8s-objects-tracker
 
-go 1.27.4
+go 1.27.5
 
 require (
 	github.com/dsx-ai-factory/run-ai/control-plane/audit-service/pkg/client v1.0.17
@@ -35,7 +35,7 @@ require (
 	github.com/onsi/gomega v1.44.0
 	golang.org/x/exp v0.0.0-20261128033645-f63ec7c7eed0
 	gorm.io/gorm v1.31.2
-	k8s.io/utils v0.0.0-20261023123148-ca04ba58ecab
+	k8s.io/utils v0.0.0-20261203222508-229abab9d2c4
 )
 
 require (

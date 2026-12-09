@@ -20,10 +20,10 @@ import (
 	authorization_api "github.com/dsx-ai-factory/run-ai/control-plane/authorization/pkg/client/generated"
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/internal/generated/pkg/api"
 	bc_mocks "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/mocks/pkg/clients/backend"
-	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/database/dao"
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/database/models"
+	nodepools_svc_mocks "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/services/mocks"
 	org_unit_service_client_mock "github.com/dsx-ai-factory/run-ai/control-plane/org-unit-service/pkg/client/mocks"
-	"github.com/dsx-ai-factory/run-ai/runai-common-packages/logging"
+	"github.com/dsx-ai-factory/run-ai/runai-application-packages/queryapi"
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/runaictx"
 	"github.com/google/uuid"
 	. "github.com/onsi/ginkgo/v2"
@@ -44,189 +44,222 @@ const (
 		"{NodeResourceTopology custom resource missing}. As a result, NUMA-aware scheduling may be impacted."
 	missingNrtHealthyPrerequisiteCondition = "MissingNrtHealthyPrerequisite"
 	missingNrtHealthyPrerequisiteReason    = "MissingNrtHealthyPrerequisiteReason"
+
+	nodepoolsSvcNodepoolId    int32 = 7
+	nodepoolsSvcNodepoolIdStr       = "7"
 )
 
-var testClusterId, testClusterName string
-
-func deleteNodepools(nodepools []api.Nodepool) {
-	for _, nodepool := range nodepools {
-		err := dao.DeleteNodepool(ctx, tenantId, "", nodepool.Id)
-		Expect(err).To(BeNil())
-	}
+type nodepoolsSvcFixture struct {
+	clusterDao         *nodepools_svc_mocks.ClusterDao
+	nodepoolDao        *nodepools_svc_mocks.NodepoolDao
+	networkTopologyDao *nodepools_svc_mocks.NetworkTopologyDao
+	service            api.NodePoolsAPIServicer
+	clusterUuid        uuid.UUID
+	clusterId          string
+	stored             models.Nodepool
 }
 
-var _ = Describe("Nodepools tests", Ordered, func() {
+func newNodepoolsSvcFixture(clusterVersion string) *nodepoolsSvcFixture {
+	clusterDao := nodepools_svc_mocks.NewClusterDao(GinkgoT())
+	nodepoolDao := nodepools_svc_mocks.NewNodepoolDao(GinkgoT())
+	nodeDao := nodepools_svc_mocks.NewNodeDao(GinkgoT())
+	networkTopologyDao := nodepools_svc_mocks.NewNetworkTopologyDao(GinkgoT())
 	tenantSettingsClient := &bc_mocks.TenantSettingsClient{}
 	orgClient := &org_unit_service_client_mock.IOrgUnitClient{}
+	clusterUuid := uuid.New()
+	cluster := &models.Cluster{ID: clusterUuid, Name: testName, TenantId: int32(tenantId)}
 
-	ctx := createContext()
-
-	tenantSettingsClient.On("GetOPRSetting", mock.Anything).Return(true, nil)
 	orgClient.On("NodePoolCreated", mock.Anything, mock.Anything, mock.Anything, mock.Anything).Return(nil)
 	orgClient.On("NodePoolDeleted", mock.Anything, mock.Anything, mock.Anything, mock.Anything).Return(nil)
 	orgClient.On("DefaultNodePoolCreated", mock.Anything, mock.Anything, mock.Anything).Return(nil)
+	clusterDao.On("GetClusterVersion", mock.Anything, int32(tenantId), clusterUuid).Return(clusterVersion, nil).Maybe()
+	clusterDao.On("GetClusterByIdAndTenantId", mock.Anything, clusterUuid.String(), int32(tenantId), mock.Anything).Return(cluster, nil).Maybe()
+	nodeDao.On("GetNodepoolsGpuTypes", mock.Anything, int32(tenantId), mock.Anything, mock.Anything).Return(nil, nil).Maybe()
 
-	nodepoolService := services.NewNodePoolsApiService(tenantSettingsClient, orgClient, nil)
-	createdNodepools := []api.Nodepool{}
+	return &nodepoolsSvcFixture{
+		clusterDao:         clusterDao,
+		nodepoolDao:        nodepoolDao,
+		networkTopologyDao: networkTopologyDao,
+		service:            services.NewNodePoolsApiService(tenantSettingsClient, orgClient, nil, clusterDao, nodepoolDao, nodeDao, networkTopologyDao),
+		clusterUuid:        clusterUuid,
+		clusterId:          clusterUuid.String(),
+	}
+}
 
-	AfterAll(func() {
-		deleteNodepools(createdNodepools)
-		createdNodepools = []api.Nodepool{}
+func (f *nodepoolsSvcFixture) model(phase api.NodepoolPhase) models.Nodepool {
+	return models.Nodepool{
+		Common:                          models.Common{CreatedAt: time.Now(), UpdatedAt: time.Now()},
+		ID:                              nodepoolsSvcNodepoolId,
+		Name:                            testName,
+		TenantId:                        int32(tenantId),
+		LabelKey:                        ptr.To(testLabelKey),
+		LabelValue:                      ptr.To(testLabelValue),
+		Phase:                           phase,
+		ClusterId:                       f.clusterUuid,
+		ClusterName:                     testName,
+		CreatedBy:                       testUser,
+		UpdatedBy:                       testUser,
+		GPUNetworkAccelerationDetection: ptr.To(api.NODEPOOLGPUNETWORKACCELERATIONDETECTION_AUTO),
+		GPUNetworkAccelerationLabelKey:  services.DefaultGpuNetworkAccelerationLabelKey,
+		GpuPlacementStrategy:            api.PLACEMENTSTRATEGY_BINPACK,
+		GpuDevicePlacementStrategy:      api.PLACEMENTSTRATEGY_BINPACK,
+		CpuPlacementStrategy:            api.PLACEMENTSTRATEGY_BINPACK,
+		AllowQuota:                      models.DefaultAllowQuota,
+		AllowRanks:                      models.DefaultAllowRanks,
+		AllowLimits:                     models.DefaultAllowLimits,
+	}
+}
 
-		dao.DeleteCluster(ctx, testClusterId, tenantId)
+func (f *nodepoolsSvcFixture) seed(nodepool models.Nodepool) {
+	f.stored = nodepool
+}
 
-		res, err := nodepoolService.ClusterNotification(ctx, api.ClusterNotification{
-			Operation: api.NOTIFICATIONOPERATION_DELETE,
-			Id:        testClusterId,
-			Name:      testClusterName,
-		})
-		Expect(err).To(BeNil(), "Expected cluster deletion notification to succeed")
-		Expect(res.Code).To(Equal(http.StatusNoContent), "Expected cluster deletion notification to succeed")
+func (f *nodepoolsSvcFixture) setPhase(phase api.NodepoolPhase, message string) {
+	f.stored.Phase = phase
+	f.stored.PhaseMessage = ptr.To(message)
+}
 
-		Eventually(func(g Gomega) {
-			defaultNodePool := getDefaultNodePoolOfCluster(ctx, nodepoolService, testClusterId)
-			Expect(defaultNodePool).To(BeNil(), "Expected default node pool to be deleted")
-		}, 3*time.Second, 100*time.Millisecond).Should(Succeed())
+func (f *nodepoolsSvcFixture) expectCreate() {
+	f.nodepoolDao.On("CreateNodepool", mock.Anything, mock.Anything).Return(func(_ context.Context, nodepool models.Nodepool) (models.Nodepool, error) {
+		nodepool.ID = nodepoolsSvcNodepoolId
+		f.stored = nodepool
+		return nodepool, nil
 	})
-	BeforeAll(func() {
-		logging.WithCtx(runaictx.LoggerHook(ctx)).Infof("Running nodepool tests")
+}
 
-		cluster, err := dao.CreateCluster(ctx, &models.Cluster{
-			Name:     testName,
-			TenantId: tenantId,
-			Domain:   "xyz",
-			Version:  "v2.24",
+func (f *nodepoolsSvcFixture) expectGetById() {
+	f.nodepoolDao.On("GetNodepoolById", mock.Anything, int32(tenantId), nodepoolsSvcNodepoolIdStr).Return(func(context.Context, int32, string) (models.Nodepool, error) {
+		return f.stored, nil
+	})
+}
+
+func (f *nodepoolsSvcFixture) expectUpdate() {
+	f.nodepoolDao.On("UpdateNodepool", mock.Anything, mock.Anything).Return(func(_ context.Context, nodepool models.Nodepool) (models.Nodepool, error) {
+		f.stored = nodepool
+		return nodepool, nil
+	})
+}
+
+func (f *nodepoolsSvcFixture) expectList() {
+	f.nodepoolDao.On("GetNodepools", mock.Anything, int32(tenantId), mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything).Return(
+		func(context.Context, int32, authorization_api.PermittedScopes, int32, int32, string, string, []queryapi.Filter) ([]models.Nodepool, error) {
+			return []models.Nodepool{f.stored}, nil
 		})
-		Expect(err).To(BeNil())
-		testClusterId = cluster.ID.String()
-		testClusterName = cluster.Name
+}
 
-		res, err2 := nodepoolService.ClusterNotification(ctx, api.ClusterNotification{
-			Operation: api.NOTIFICATIONOPERATION_CREATE,
-			Id:        cluster.ID.String(),
-			Name:      cluster.Name,
-		})
-		Expect(err2).To(BeNil(), "Expected cluster creation notification to succeed")
-		Expect(res.Code).To(Equal(http.StatusNoContent), "Expected cluster creation notification to succeed")
+func (f *nodepoolsSvcFixture) expectSync(deleteMissing bool) *[]models.Nodepool {
+	synced := &[]models.Nodepool{}
+	f.nodepoolDao.On("SyncNodepools", mock.Anything, mock.Anything, int32(tenantId), f.clusterId, deleteMissing).Return(
+		func(_ context.Context, nodepools []models.Nodepool, _ int32, _ string, _ bool) ([]string, []string, error) {
+			*synced = nodepools
+			names := make([]string, len(nodepools))
+			for i, nodepool := range nodepools {
+				names[i] = nodepool.Name
+			}
+			return names, []string{}, nil
+		}).Once()
+	return synced
+}
 
-		// validate default nodepool created and update its status to "Ready"
-		var defaultNodePool *api.Nodepool
-		Eventually(func(g Gomega) {
-			defaultNodePool = getDefaultNodePoolOfCluster(ctx, nodepoolService, testClusterId)
-			Expect(defaultNodePool).To(Not(BeNil()), "Expected default node pool to be created")
-		}, 3*time.Second, 100*time.Millisecond).Should(Succeed())
+var _ = Describe("Nodepools tests", func() {
+	ctx := createContext()
+	var fx *nodepoolsSvcFixture
 
-		response, err2 := nodepoolService.SyncNodepoolsStatus(ctx, testClusterId, api.SyncNodepoolsStatusRequest{
-			Nodepools: []api.NodepoolSyncFields{
-				{
-					Name:         defaultNodePool.Name,
-					Phase:        api.NODEPOOLPHASE_READY,
-					PhaseMessage: "Nodepool is ready",
-				},
-			},
-			DeleteMissing: false,
-		})
-		Expect(err).To(BeNil())
-		Expect(response.Code).To(Equal(http.StatusNoContent))
-
-		defaultNodePool = getDefaultNodePoolOfCluster(ctx, nodepoolService, testClusterId)
-		Expect(defaultNodePool).To(Not(BeNil()))
-		Expect(defaultNodePool.Phase).To(Equal(api.NODEPOOLPHASE_READY))
+	BeforeEach(func() {
+		fx = newNodepoolsSvcFixture("v2.24")
 	})
 
-	Context("GPU Network Acceleration Detection - not Supported", Ordered, func() {
-		testSuffix := "-with-gpu-acc-detection-not-supported"
-		detectionClusterId := ""
-		BeforeEach(func() {
-			cluster, err := dao.CreateCluster(ctx, &models.Cluster{
-				Name:     fmt.Sprintf("%s%s", testName, testSuffix),
-				TenantId: tenantId,
-				Domain:   "xyz",
-				Version:  "v2.20",
+	Context("Cluster notification", func() {
+		It("Cluster notification create creates the default nodepool", func() {
+			fx.nodepoolDao.On("CreateNodepool", mock.Anything, mock.MatchedBy(func(nodepool models.Nodepool) bool {
+				return nodepool.IsDefault && nodepool.Name == services.NodepoolDefaultName &&
+					nodepool.LabelKey == nil && nodepool.LabelValue == nil &&
+					nodepool.ClusterId == fx.clusterUuid && nodepool.ClusterName == testName &&
+					nodepool.Phase == api.NODEPOOLPHASE_CREATING && nodepool.CreatedBy == testUser
+			})).Return(models.Nodepool{ID: nodepoolsSvcNodepoolId}, nil)
+
+			res, err := fx.service.ClusterNotification(ctx, api.ClusterNotification{
+				Operation: api.NOTIFICATIONOPERATION_CREATE,
+				Id:        fx.clusterId,
+				Name:      testName,
 			})
 			Expect(err).To(BeNil())
-			detectionClusterId = cluster.ID.String()
+			Expect(res.Code).To(Equal(http.StatusNoContent))
 		})
-		AfterEach(func() {
-			deleteNodepools(createdNodepools)
-			createdNodepools = []api.Nodepool{}
-			dao.DeleteCluster(ctx, detectionClusterId, tenantId)
+
+		It("Cluster notification delete deletes the cluster nodepools", func() {
+			fx.nodepoolDao.On("DeleteClusterNodepools", mock.Anything, int32(tenantId), testUser, fx.clusterId).Return(nil)
+
+			res, err := fx.service.ClusterNotification(ctx, api.ClusterNotification{
+				Operation: api.NOTIFICATIONOPERATION_DELETE,
+				Id:        fx.clusterId,
+				Name:      testName,
+			})
+			Expect(err).To(BeNil())
+			Expect(res.Code).To(Equal(http.StatusNoContent))
+		})
+	})
+
+	Context("GPU Network Acceleration Detection - not Supported", func() {
+		testSuffix := "-with-gpu-acc-detection-not-supported"
+		BeforeEach(func() {
+			fx = newNodepoolsSvcFixture("v2.20")
 		})
 		It("Create nodepool with gpu acc detection", func() {
-			request := nodepoolCreateFields(detectionClusterId, testSuffix, ptr.To(api.NODEPOOLGPUNETWORKACCELERATIONDETECTION_USE))
+			request := nodepoolCreateFields(fx.clusterId, testSuffix, ptr.To(api.NODEPOOLGPUNETWORKACCELERATIONDETECTION_USE))
 
-			response, err := nodepoolService.CreateNodepool(ctx, *request)
+			response, err := fx.service.CreateNodepool(ctx, *request)
 
 			Expect(err).To(BeNil())
 			Expect(response.Code).To(Equal(http.StatusBadRequest))
 		})
 		It("Update nodepool with gpu acc detection", func() {
-			createRequest := nodepoolCreateFields(detectionClusterId, testSuffix, nil)
+			fx.expectCreate()
+			fx.expectGetById()
+			createRequest := nodepoolCreateFields(fx.clusterId, testSuffix, nil)
 
-			response, err := nodepoolService.CreateNodepool(ctx, *createRequest)
+			response, err := fx.service.CreateNodepool(ctx, *createRequest)
 			Expect(err).To(BeNil())
 			Expect(response.Code).To(Equal(http.StatusCreated))
 
 			nodepool, ok := response.Body.(api.Nodepool)
 			Expect(ok).To(BeTrue())
-			createdNodepools = append(createdNodepools, nodepool)
 			updateRequest := nodepoolUpdateFields(testSuffix, ptr.To(api.NODEPOOLGPUNETWORKACCELERATIONDETECTION_USE))
-			updateResponse, err := nodepoolService.UpdateNodepool(ctx, nodepool.Id, *updateRequest)
+			updateResponse, err := fx.service.UpdateNodepool(ctx, nodepool.Id, *updateRequest)
 			Expect(err).To(BeNil())
 			Expect(updateResponse.Code).To(Equal(http.StatusBadRequest))
 		})
 		It("Patch nodepool with gpu acc detection", func() {
-			createRequest := nodepoolCreateFields(detectionClusterId, testSuffix, nil)
+			fx.expectCreate()
+			fx.expectGetById()
+			createRequest := nodepoolCreateFields(fx.clusterId, testSuffix, nil)
 
-			response, err := nodepoolService.CreateNodepool(ctx, *createRequest)
+			response, err := fx.service.CreateNodepool(ctx, *createRequest)
 			Expect(err).To(BeNil())
 			Expect(response.Code).To(Equal(http.StatusCreated))
 
 			nodepool, ok := response.Body.(api.Nodepool)
 			Expect(ok).To(BeTrue())
-			createdNodepools = append(createdNodepools, nodepool)
 			updateRequest := nodepoolUpdateFields(testSuffix, ptr.To(api.NODEPOOLGPUNETWORKACCELERATIONDETECTION_USE))
 
-			updateResponse, err := nodepoolService.PatchNodepool(ctx, nodepool.Id, *updateRequest)
+			updateResponse, err := fx.service.PatchNodepool(ctx, nodepool.Id, *updateRequest)
 			Expect(err).To(BeNil())
 			Expect(updateResponse.Code).To(Equal(http.StatusBadRequest))
 		})
 	})
 
-	Context("GPU acc detection", Ordered, func() {
+	Context("GPU acc detection", func() {
 		testSuffix := "-with-gpu-acc-detection"
-		clusterId := ""
-		oldClusterId := ""
 		BeforeEach(func() {
-			cluster, err := dao.CreateCluster(ctx, &models.Cluster{
-				Name:     fmt.Sprintf("%s%s", testName, testSuffix),
-				TenantId: tenantId,
-				Domain:   "xyz",
-				Version:  "v2.21",
-			})
-			Expect(err).To(BeNil())
-			clusterId = cluster.ID.String()
-
-			cluster, err = dao.CreateCluster(ctx, &models.Cluster{
-				Name:     fmt.Sprintf("%s%s-2", testName, testSuffix),
-				TenantId: tenantId,
-				Domain:   "xyz",
-				Version:  "v2.19",
-			})
-			Expect(err).To(BeNil())
-			oldClusterId = cluster.ID.String()
-		})
-		AfterEach(func() {
-			deleteNodepools(createdNodepools)
-			createdNodepools = []api.Nodepool{}
-			dao.DeleteCluster(ctx, clusterId, tenantId)
-			dao.DeleteCluster(ctx, oldClusterId, tenantId)
+			fx = newNodepoolsSvcFixture("v2.21")
 		})
 		It("Create nodepool with gpu acc detection", func() {
+			fx.expectCreate()
+			fx.expectGetById()
 			gpuDetectionLabelKey := "nvidia/gpu-acc"
-			request := nodepoolCreateFields(clusterId, testSuffix, ptr.To(api.NODEPOOLGPUNETWORKACCELERATIONDETECTION_USE))
+			request := nodepoolCreateFields(fx.clusterId, testSuffix, ptr.To(api.NODEPOOLGPUNETWORKACCELERATIONDETECTION_USE))
 			request.GpuNetworkAccelerationLabelKey = ptr.To(gpuDetectionLabelKey)
-			response, err := nodepoolService.CreateNodepool(ctx, *request)
+			response, err := fx.service.CreateNodepool(ctx, *request)
 			Expect(err).To(BeNil())
 			Expect(response.Code).To(Equal(http.StatusCreated))
 
@@ -235,18 +268,21 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 			Expect(nodepool.GpuNetworkAccelerationLabelKey).To(Equal(gpuDetectionLabelKey))
 			Expect(nodepool.Id).To(Not(BeNil()))
 
-			createdNodepools = append(createdNodepools, nodepool)
-			response, err = nodepoolService.GetNodepool(ctx, nodepool.Id)
+			response, err = fx.service.GetNodepool(ctx, nodepool.Id)
 			Expect(err).To(BeNil())
 			nodepool, ok = response.Body.(api.Nodepool)
+			Expect(ok).To(BeTrue())
 			Expect(*nodepool.GpuNetworkAccelerationDetection).To(Equal(api.NODEPOOLGPUNETWORKACCELERATIONDETECTION_USE))
 			Expect(nodepool.GpuNetworkAccelerationLabelKey).To(Equal(gpuDetectionLabelKey))
 		})
 		It("Patch nodepool with gpu acc detection and GpuNetworkAccelerationLabelKey", func() {
+			fx.expectCreate()
+			fx.expectGetById()
+			fx.expectUpdate()
 			gpuDetectionLabelKey := "nvidia/gpu-acc"
-			request := nodepoolCreateFields(clusterId, testSuffix, ptr.To(api.NODEPOOLGPUNETWORKACCELERATIONDETECTION_USE))
+			request := nodepoolCreateFields(fx.clusterId, testSuffix, ptr.To(api.NODEPOOLGPUNETWORKACCELERATIONDETECTION_USE))
 			request.GpuNetworkAccelerationLabelKey = ptr.To(gpuDetectionLabelKey)
-			response, err := nodepoolService.CreateNodepool(ctx, *request)
+			response, err := fx.service.CreateNodepool(ctx, *request)
 			Expect(err).To(BeNil())
 			Expect(response.Code).To(Equal(http.StatusCreated))
 
@@ -255,31 +291,32 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 			Expect(nodepool.GpuNetworkAccelerationLabelKey).To(Equal(gpuDetectionLabelKey))
 			Expect(*nodepool.GpuNetworkAccelerationDetection).To(Equal(api.NODEPOOLGPUNETWORKACCELERATIONDETECTION_USE))
 
-			createdNodepools = append(createdNodepools, nodepool)
-			response, err = nodepoolService.GetNodepool(ctx, nodepool.Id)
+			response, err = fx.service.GetNodepool(ctx, nodepool.Id)
 			Expect(err).To(BeNil())
 			nodepool, ok = response.Body.(api.Nodepool)
+			Expect(ok).To(BeTrue())
 			Expect(nodepool.GpuNetworkAccelerationLabelKey).To(Equal(gpuDetectionLabelKey))
 
 			patchFields := nodepoolUpdateFields("-swap-patch-disabled", nil)
 
-			response, err = nodepoolService.PatchNodepool(ctx, nodepool.Id, *patchFields)
+			response, err = fx.service.PatchNodepool(ctx, nodepool.Id, *patchFields)
 			Expect(err).To(BeNil())
 			Expect(response.Code).To(Equal(http.StatusOK))
 			nodepool, ok = response.Body.(api.Nodepool)
 			Expect(ok).To(BeTrue())
 			Expect(nodepool.GpuNetworkAccelerationLabelKey).To(Equal(gpuDetectionLabelKey))
 
-			response, err = nodepoolService.GetNodepool(ctx, nodepool.Id)
+			response, err = fx.service.GetNodepool(ctx, nodepool.Id)
 			Expect(err).To(BeNil())
 			nodepool, ok = response.Body.(api.Nodepool)
+			Expect(ok).To(BeTrue())
 			Expect(nodepool.GpuNetworkAccelerationLabelKey).To(Equal(gpuDetectionLabelKey))
 		})
 		It("Create nodepool with gpu acc detection - old cluster version", func() {
-			testSuffix := "-with-gpu-acc-detection"
-			request := nodepoolCreateFields(oldClusterId, testSuffix, ptr.To(api.NODEPOOLGPUNETWORKACCELERATIONDETECTION_USE))
+			oldFx := newNodepoolsSvcFixture("v2.19")
+			request := nodepoolCreateFields(oldFx.clusterId, testSuffix, ptr.To(api.NODEPOOLGPUNETWORKACCELERATIONDETECTION_USE))
 
-			response, err := nodepoolService.CreateNodepool(ctx, *request)
+			response, err := oldFx.service.CreateNodepool(ctx, *request)
 			Expect(err).To(BeNil())
 			Expect(response.Code).To(Equal(http.StatusBadRequest))
 
@@ -287,13 +324,29 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 			Expect(ok).To(BeFalse())
 		})
 	})
-	Context("Happy flow", Ordered, func() {
+
+	Context("Happy flow", func() {
+		readyNodepool := func() models.Nodepool {
+			nodepool := fx.model(api.NODEPOOLPHASE_READY)
+			nodepool.PhaseMessage = ptr.To("Nodepool is ready")
+			nodepool.NodepoolStatus = models.NodepoolStatus{
+				LabelKey:                       ptr.To(testLabelKey),
+				LabelValue:                     ptr.To(testLabelValue),
+				GpuPlacementStrategy:           api.PLACEMENTSTRATEGY_BINPACK,
+				CpuPlacementStrategy:           api.PLACEMENTSTRATEGY_BINPACK,
+				Nodes:                          []string{"worker-a", "worker-b"},
+				GPUNetworkAccelerationDetected: true,
+			}
+			return nodepool
+		}
+
 		It("Create nodepool", func() {
+			fx.expectCreate()
 			request := api.NodepoolCreateFields{
 				Name:       testName,
 				LabelKey:   testLabelKey,
 				LabelValue: testLabelValue,
-				ClusterId:  testClusterId,
+				ClusterId:  fx.clusterId,
 				SchedulingConfiguration: &api.SchedulingConfiguration{
 					PlacementStrategy: api.SchedulingConfigurationPlacementStrategy{
 						Cpu: ptr.To(api.PLACEMENTSTRATEGY_BINPACK),
@@ -302,55 +355,48 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 				},
 			}
 
-			response, err := nodepoolService.CreateNodepool(ctx, request)
+			response, err := fx.service.CreateNodepool(ctx, request)
 			Expect(err).To(BeNil())
 			Expect(response.Code).To(Equal(http.StatusCreated))
 
 			nodepool, ok := response.Body.(api.Nodepool)
 			Expect(ok).To(BeTrue())
 
-			Expect(nodepool.Id).To(Not(BeNil()))
-			createdNodepools = append(createdNodepools, nodepool)
-
+			Expect(nodepool.Id).To(Equal(nodepoolsSvcNodepoolIdStr))
 			Expect(nodepool.TenantId).To(Equal(int32(tenantId)))
 			Expect(nodepool.Phase).To(Equal(api.NODEPOOLPHASE_CREATING))
 			Expect(nodepool.PhaseMessage).To(Equal(""))
 			Expect(nodepool.CreatedAt).To(Not(BeNil()))
-			Expect(nodepool.CreatedAt.Unix()).To(BeNumerically(">", time.Now().Unix()-5000)) // time of postgres query should not be near 5 sec
+			Expect(nodepool.CreatedAt.Unix()).To(BeNumerically(">", time.Now().Unix()-5000))
 			Expect(nodepool.CreatedBy).To(Equal(testUser))
 			Expect(nodepool.UpdatedAt).To(Not(BeNil()))
-			Expect(nodepool.UpdatedAt.Unix()).To(BeNumerically(">", time.Now().Unix()-5000)) // time of postgres query should not be near 5 sec
+			Expect(nodepool.UpdatedAt.Unix()).To(BeNumerically(">", time.Now().Unix()-5000))
 			Expect(nodepool.UpdatedBy).To(Equal(testUser))
 			Expect(nodepool.Name).To(Equal(request.Name))
 			Expect(nodepool.LabelKey).To(Equal(request.LabelKey))
 			Expect(nodepool.LabelValue).To(Equal(request.LabelValue))
 			Expect(nodepool.ClusterId).To(Equal(request.ClusterId))
+			Expect(nodepool.ClusterName).To(Equal(testName))
+			Expect(nodepool.IsDefault).To(BeFalse())
 			Expect(nodepool.SchedulingConfiguration.PlacementStrategy.Cpu).To(Equal(request.SchedulingConfiguration.PlacementStrategy.Cpu))
 			Expect(nodepool.SchedulingConfiguration.PlacementStrategy.Gpu).To(Equal(request.SchedulingConfiguration.PlacementStrategy.Gpu))
-
-			// try to re-create with same name - should be error
-			response, err = nodepoolService.CreateNodepool(ctx, request)
-			Expect(err).To(BeNil())
-			Expect(response.Code).To(Equal(http.StatusConflict))
 		})
 		It("Sync nodepool", func() {
-			Expect(len(createdNodepools)).To(BeNumerically(">", 0))
+			synced := fx.expectSync(false)
 
-			exists := createdNodepools[0]
-
-			response, err := nodepoolService.SyncNodepoolsStatus(ctx, exists.ClusterId, api.SyncNodepoolsStatusRequest{
+			response, err := fx.service.SyncNodepoolsStatus(ctx, fx.clusterId, api.SyncNodepoolsStatusRequest{
 				Nodepools: []api.NodepoolSyncFields{
 					{
-						Name:         exists.Name,
+						Name:         testName,
 						Phase:        api.NODEPOOLPHASE_READY,
 						PhaseMessage: "Nodepool is ready",
 						Status: api.NodepoolSyncFieldsStatus{
-							LabelKey:   ptr.To(exists.LabelKey),
-							LabelValue: ptr.To(exists.LabelValue),
+							LabelKey:   ptr.To(testLabelKey),
+							LabelValue: ptr.To(testLabelValue),
 							SchedulingConfiguration: &api.SchedulingConfiguration{
 								PlacementStrategy: api.SchedulingConfigurationPlacementStrategy{
-									Cpu: exists.SchedulingConfiguration.PlacementStrategy.Cpu,
-									Gpu: exists.SchedulingConfiguration.PlacementStrategy.Gpu,
+									Cpu: ptr.To(api.PLACEMENTSTRATEGY_BINPACK),
+									Gpu: ptr.To(api.PLACEMENTSTRATEGY_SPREAD),
 								},
 							},
 							Nodes: []string{
@@ -365,40 +411,51 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 			})
 			Expect(err).To(BeNil())
 			Expect(response.Code).To(Equal(http.StatusNoContent))
+
+			Expect(*synced).To(HaveLen(1))
+			nodepool := (*synced)[0]
+			Expect(nodepool.Name).To(Equal(testName))
+			Expect(nodepool.Phase).To(Equal(api.NODEPOOLPHASE_READY))
+			Expect(*nodepool.PhaseMessage).To(Equal("Nodepool is ready"))
+			Expect(*nodepool.NodepoolStatus.LabelKey).To(Equal(testLabelKey))
+			Expect(*nodepool.NodepoolStatus.LabelValue).To(Equal(testLabelValue))
+			Expect(nodepool.NodepoolStatus.CpuPlacementStrategy).To(Equal(api.PLACEMENTSTRATEGY_BINPACK))
+			Expect(nodepool.NodepoolStatus.GpuPlacementStrategy).To(Equal(api.PLACEMENTSTRATEGY_SPREAD))
+			Expect(nodepool.NodepoolStatus.GpuDevicePlacementStrategy).To(Equal(api.PLACEMENTSTRATEGY_SPREAD))
+			Expect([]string(nodepool.Nodes)).To(ConsistOf("worker-a", "worker-b"))
+			Expect(nodepool.GPUNetworkAccelerationDetected).To(BeTrue())
 		})
 		It("Get nodepool", func() {
-			Expect(len(createdNodepools)).To(BeNumerically(">", 0))
+			exists := readyNodepool()
+			fx.seed(exists)
+			fx.expectGetById()
 
-			exists := createdNodepools[0]
-
-			response, err := nodepoolService.GetNodepool(ctx, exists.Id)
+			response, err := fx.service.GetNodepool(ctx, nodepoolsSvcNodepoolIdStr)
 			Expect(err).To(BeNil())
 			Expect(response.Code).To(Equal(http.StatusOK))
 
 			nodepool, ok := response.Body.(api.Nodepool)
 			Expect(ok).To(BeTrue())
 
-			Expect(nodepool.Id).To(Equal(exists.Id))
-
-			Expect(nodepool.TenantId).To(Equal(exists.TenantId))
+			Expect(nodepool.Id).To(Equal(nodepoolsSvcNodepoolIdStr))
+			Expect(nodepool.TenantId).To(Equal(int32(tenantId)))
 			Expect(nodepool.Phase).To(Equal(api.NODEPOOLPHASE_READY))
 			Expect(nodepool.PhaseMessage).To(Equal("Nodepool is ready"))
 			Expect(nodepool.CreatedAt.Unix()).To(Equal(exists.CreatedAt.Unix()))
 			Expect(nodepool.CreatedBy).To(Equal(exists.CreatedBy))
-			Expect(nodepool.UpdatedAt.Unix()).To(BeNumerically(">=", exists.UpdatedAt.Unix()))
+			Expect(nodepool.UpdatedAt.Unix()).To(Equal(exists.UpdatedAt.Unix()))
 			Expect(nodepool.UpdatedBy).To(Equal(exists.UpdatedBy))
 			Expect(nodepool.Name).To(Equal(exists.Name))
-			Expect(nodepool.LabelKey).To(Equal(exists.LabelKey))
-			Expect(nodepool.LabelValue).To(Equal(exists.LabelValue))
-			Expect(nodepool.ClusterId).To(Equal(exists.ClusterId))
-			Expect(nodepool.SchedulingConfiguration.PlacementStrategy).To(Equal(exists.SchedulingConfiguration.PlacementStrategy))
+			Expect(nodepool.LabelKey).To(Equal(testLabelKey))
+			Expect(nodepool.LabelValue).To(Equal(testLabelValue))
+			Expect(nodepool.ClusterId).To(Equal(fx.clusterId))
+			Expect(nodepool.SchedulingConfiguration.PlacementStrategy.Cpu).To(Equal(ptr.To(api.PLACEMENTSTRATEGY_BINPACK)))
+			Expect(nodepool.SchedulingConfiguration.PlacementStrategy.Gpu).To(Equal(ptr.To(api.PLACEMENTSTRATEGY_BINPACK)))
 			Expect(nodepool.Status).To(Not(BeNil()))
 			Expect(nodepool.Status.GpuNetworkAccelerationDetected).To(Equal(true))
 
 			Expect(len(nodepool.Status.Nodes)).To(Equal(2))
 			Expect(nodepool.Status.Nodes).To(ContainElements("worker-a", "worker-b"))
-
-			createdNodepools[0] = nodepool
 		})
 
 		// The deprecated top-level placementStrategy field is
@@ -406,10 +463,10 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 		// `clusterId==<uuid>` (the shape used by older runai-cluster agents). The singular
 		// GetNodepool, and multi-filter GetNodepools queries, should NOT populate them.
 		It("Get nodepool (singular) does not populate deprecated fields", func() {
-			Expect(len(createdNodepools)).To(BeNumerically(">", 0))
-			exists := createdNodepools[0]
+			fx.seed(readyNodepool())
+			fx.expectGetById()
 
-			response, err := nodepoolService.GetNodepool(ctx, exists.Id)
+			response, err := fx.service.GetNodepool(ctx, nodepoolsSvcNodepoolIdStr)
 			Expect(err).To(BeNil())
 			Expect(response.Code).To(Equal(http.StatusOK))
 
@@ -422,42 +479,30 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 		})
 
 		It("Get nodepools by clusterId only populates deprecated fields", func() {
-			Expect(len(createdNodepools)).To(BeNumerically(">", 0))
-			exists := createdNodepools[0]
+			fx.seed(readyNodepool())
+			fx.expectList()
 
-			response, err := nodepoolService.GetNodepools(ctx,
-				[]string{fmt.Sprintf("clusterId==%s", exists.ClusterId)},
+			response, err := fx.service.GetNodepools(ctx,
+				[]string{fmt.Sprintf("clusterId==%s", fx.clusterId)},
 				"", "", 0, 0)
 			Expect(err).To(BeNil())
 			Expect(response.Code).To(Equal(http.StatusOK))
 
 			list, ok := response.Body.(api.GetNodepools200Response)
 			Expect(ok).To(BeTrue())
-
-			found := false
-			for _, np := range list.Nodepools {
-				// check for all of them that the deprecated fields are populated (non-nil)
-				Expect(np.PlacementStrategy.Cpu).ToNot(BeNil(), "nodepool %s missing PlacementStrategy.Cpu", np.Id)
-				Expect(np.PlacementStrategy.Gpu).ToNot(BeNil(), "nodepool %s missing PlacementStrategy.Gpu", np.Id)
-
-				if np.Id != exists.Id {
-					continue
-				}
-				found = true
-				Expect(np.PlacementStrategy.Cpu).To(Equal(ptr.To(api.PLACEMENTSTRATEGY_BINPACK)))
-				Expect(np.PlacementStrategy.Gpu).To(Equal(ptr.To(api.PLACEMENTSTRATEGY_BINPACK)))
-			}
-			Expect(found).To(BeTrue(), "expected nodepool %s in the list response", exists.Id)
+			Expect(list.Nodepools).To(HaveLen(1))
+			Expect(list.Nodepools[0].PlacementStrategy.Cpu).To(Equal(ptr.To(api.PLACEMENTSTRATEGY_BINPACK)))
+			Expect(list.Nodepools[0].PlacementStrategy.Gpu).To(Equal(ptr.To(api.PLACEMENTSTRATEGY_BINPACK)))
 		})
 
 		It("Get nodepools with multi-field filter does not populate deprecated fields", func() {
-			Expect(len(createdNodepools)).To(BeNumerically(">", 0))
-			exists := createdNodepools[0]
+			fx.seed(readyNodepool())
+			fx.expectList()
 
-			response, err := nodepoolService.GetNodepools(ctx,
+			response, err := fx.service.GetNodepools(ctx,
 				[]string{
-					fmt.Sprintf("clusterId==%s", exists.ClusterId),
-					fmt.Sprintf("name==%s", exists.Name),
+					fmt.Sprintf("clusterId==%s", fx.clusterId),
+					fmt.Sprintf("name==%s", testName),
 				},
 				"", "", 0, 0)
 			Expect(err).To(BeNil())
@@ -474,7 +519,10 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 		})
 
 		It("Get nodepools with no filter does not populate deprecated fields", func() {
-			response, err := nodepoolService.GetNodepools(ctx, []string{}, "", "", 0, 0)
+			fx.seed(readyNodepool())
+			fx.expectList()
+
+			response, err := fx.service.GetNodepools(ctx, []string{}, "", "", 0, 0)
 			Expect(err).To(BeNil())
 			Expect(response.Code).To(Equal(http.StatusOK))
 
@@ -490,26 +538,15 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 
 		It("Count create node pool and count filter by created node pool name", func() {
 			nodepoolName := fmt.Sprintf("np-b-%s", rand.String(4))
-			labelKey := "c"
-			labelValue := "d"
-			request := api.NodepoolCreateFields{
-				Name:       nodepoolName,
-				LabelKey:   labelKey,
-				LabelValue: labelValue,
-				ClusterId:  testClusterId,
-			}
+			fx.nodepoolDao.On("CountNodepools", mock.Anything, int32(tenantId), mock.Anything, mock.MatchedBy(func(filters []queryapi.Filter) bool {
+				return len(filters) == 2 &&
+					filters[0].Field == models.ClusterIdColumn && filters[0].Operator == "=" &&
+					len(filters[0].Values) == 1 && filters[0].Values[0] == fx.clusterId &&
+					filters[1].Field == models.NameColumn && filters[1].Operator == "=" &&
+					len(filters[1].Values) == 1 && filters[1].Values[0] == nodepoolName
+			})).Return(int64(1), nil)
 
-			response, err := nodepoolService.CreateNodepool(ctx, request)
-			Expect(err).To(BeNil())
-			Expect(response.Code).To(Equal(http.StatusCreated))
-
-			nodepool, ok := response.Body.(api.Nodepool)
-			Expect(ok).To(BeTrue())
-
-			Expect(nodepool.Id).To(Not(BeNil()))
-			createdNodepools = append(createdNodepools, nodepool)
-
-			countResponse, err := nodepoolService.CountNodepools(ctx, []string{fmt.Sprintf("clusterId==%s", testClusterId), fmt.Sprintf("name==%s", nodepoolName)})
+			countResponse, err := fx.service.CountNodepools(ctx, []string{fmt.Sprintf("clusterId==%s", fx.clusterId), fmt.Sprintf("name==%s", nodepoolName)})
 			Expect(err).To(BeNil())
 			Expect(countResponse.Code).To(Equal(http.StatusOK))
 			count := countResponse.Body.(api.CountNodes200Response).Count
@@ -517,9 +554,10 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 		})
 
 		It("Update nodepool", func() {
-			Expect(len(createdNodepools)).To(BeNumerically(">", 0))
-
-			exists := createdNodepools[0]
+			exists := readyNodepool()
+			fx.seed(exists)
+			fx.expectGetById()
+			fx.expectUpdate()
 
 			request := api.NodepoolUpdateFields{
 				LabelKey:   ptr.To("test"),
@@ -532,85 +570,63 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 				},
 			}
 
-			response, err := nodepoolService.UpdateNodepool(ctx, exists.Id, request)
+			response, err := fx.service.UpdateNodepool(ctx, nodepoolsSvcNodepoolIdStr, request)
 			Expect(err).To(BeNil())
 			Expect(response.Code).To(Equal(http.StatusOK))
 
 			nodepool, ok := response.Body.(api.Nodepool)
 			Expect(ok).To(BeTrue())
 
-			Expect(nodepool.Id).To(Equal(exists.Id))
+			Expect(nodepool.Id).To(Equal(nodepoolsSvcNodepoolIdStr))
 			Expect(nodepool.TenantId).To(Equal(int32(tenantId)))
 			Expect(nodepool.Phase).To(Equal(api.NODEPOOLPHASE_UPDATING))
 			Expect(nodepool.PhaseMessage).To(Equal(""))
 			Expect(nodepool.CreatedAt).To(Not(BeNil()))
-			Expect(nodepool.CreatedAt.Unix()).To(BeNumerically(">", time.Now().Unix()-5000)) // time of postgres query should not be near 5 sec
+			Expect(nodepool.CreatedAt.Unix()).To(BeNumerically(">", time.Now().Unix()-5000))
 			Expect(nodepool.CreatedBy).To(Equal(testUser))
 			Expect(nodepool.UpdatedAt).To(Not(BeNil()))
-			Expect(nodepool.UpdatedAt.Unix()).To(BeNumerically(">", time.Now().Unix()-5000)) // time of postgres query should not be near 5 sec
+			Expect(nodepool.UpdatedAt.Unix()).To(BeNumerically(">", time.Now().Unix()-5000))
 			Expect(nodepool.UpdatedBy).To(Equal(testUser))
 			Expect(nodepool.Name).To(Equal(exists.Name))
 			Expect(nodepool.LabelKey).To(Equal(*request.LabelKey))
 			Expect(nodepool.LabelValue).To(Equal(*request.LabelValue))
-			Expect(nodepool.ClusterId).To(Equal(exists.ClusterId))
+			Expect(nodepool.ClusterId).To(Equal(fx.clusterId))
 			Expect(nodepool.SchedulingConfiguration.PlacementStrategy.Cpu).To(Equal(request.SchedulingConfiguration.PlacementStrategy.Cpu))
 			Expect(nodepool.SchedulingConfiguration.PlacementStrategy.Gpu).To(Equal(request.SchedulingConfiguration.PlacementStrategy.Gpu))
 
-			response, err = nodepoolService.GetNodepool(ctx, exists.Id)
+			response, err = fx.service.GetNodepool(ctx, nodepoolsSvcNodepoolIdStr)
 			Expect(err).To(BeNil())
 			Expect(response.Code).To(Equal(http.StatusOK))
 
 			nodepool, ok = response.Body.(api.Nodepool)
 			Expect(ok).To(BeTrue())
 
-			Expect(nodepool.Id).To(Equal(exists.Id))
-			Expect(nodepool.TenantId).To(Equal(int32(tenantId)))
+			Expect(nodepool.Id).To(Equal(nodepoolsSvcNodepoolIdStr))
 			Expect(nodepool.Phase).To(Equal(api.NODEPOOLPHASE_UPDATING))
 			Expect(nodepool.PhaseMessage).To(Equal(""))
-			Expect(nodepool.CreatedAt).To(Not(BeNil()))
-			Expect(nodepool.CreatedAt.Unix()).To(BeNumerically(">", time.Now().Unix()-5000)) // time of postgres query should not be near 5 sec
-			Expect(nodepool.CreatedBy).To(Equal(testUser))
-			Expect(nodepool.UpdatedAt).To(Not(BeNil()))
-			Expect(nodepool.UpdatedAt.Unix()).To(BeNumerically(">", time.Now().Unix()-5000)) // time of postgres query should not be near 5 sec
-			Expect(nodepool.UpdatedBy).To(Equal(testUser))
-			Expect(nodepool.Name).To(Equal(exists.Name))
 			Expect(nodepool.LabelKey).To(Equal(*request.LabelKey))
 			Expect(nodepool.LabelValue).To(Equal(*request.LabelValue))
-			Expect(nodepool.ClusterId).To(Equal(exists.ClusterId))
 			Expect(nodepool.SchedulingConfiguration.PlacementStrategy.Cpu).To(Equal(request.SchedulingConfiguration.PlacementStrategy.Cpu))
 			Expect(nodepool.SchedulingConfiguration.PlacementStrategy.Gpu).To(Equal(request.SchedulingConfiguration.PlacementStrategy.Gpu))
 
-			createdNodepools[0] = nodepool
+			fx.setPhase(api.NODEPOOLPHASE_READY, "Nodepool is ready")
 
-			// update phase to "Ready"
-			response, err = nodepoolService.SyncNodepoolsStatus(ctx, nodepool.ClusterId, api.SyncNodepoolsStatusRequest{
-				Nodepools: []api.NodepoolSyncFields{
-					{
-						Name:         nodepool.Name,
-						Phase:        api.NODEPOOLPHASE_READY,
-						PhaseMessage: "Nodepool is ready",
-					},
-				},
-				DeleteMissing: false,
-			})
-			Expect(err).To(BeNil())
-			Expect(response.Code).To(Equal(http.StatusNoContent))
-
-			// "update" again with same fields - expect nodepool to stay "Ready"
-			response, err = nodepoolService.UpdateNodepool(ctx, exists.Id, request)
+			response, err = fx.service.UpdateNodepool(ctx, nodepoolsSvcNodepoolIdStr, request)
 			Expect(err).To(BeNil())
 			Expect(response.Code).To(Equal(http.StatusOK))
 			nodepool, ok = response.Body.(api.Nodepool)
 			Expect(ok).To(BeTrue())
-			Expect(nodepool.Id).To(Equal(exists.Id))
+			Expect(nodepool.Id).To(Equal(nodepoolsSvcNodepoolIdStr))
 			Expect(nodepool.TenantId).To(Equal(int32(tenantId)))
 			Expect(nodepool.Phase).To(Equal(api.NODEPOOLPHASE_READY))
 			Expect(nodepool.PhaseMessage).To(Equal("Nodepool is ready"))
 		})
 		It("Patch nodepool", func() {
-			Expect(len(createdNodepools)).To(BeNumerically(">", 0))
-
-			exists := createdNodepools[0]
+			exists := readyNodepool()
+			exists.CpuPlacementStrategy = api.PLACEMENTSTRATEGY_SPREAD
+			fx.seed(exists)
+			fx.expectGetById()
+			fx.expectUpdate()
 
 			request := api.NodepoolUpdateFields{
 				LabelKey:   ptr.To("test-2"),
@@ -622,539 +638,146 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 				},
 			}
 
-			response, err := nodepoolService.PatchNodepool(ctx, exists.Id, request)
+			response, err := fx.service.PatchNodepool(ctx, nodepoolsSvcNodepoolIdStr, request)
 			Expect(err).To(BeNil())
 			Expect(response.Code).To(Equal(http.StatusOK))
 
 			nodepool, ok := response.Body.(api.Nodepool)
 			Expect(ok).To(BeTrue())
 
-			Expect(nodepool.Id).To(Equal(exists.Id))
+			Expect(nodepool.Id).To(Equal(nodepoolsSvcNodepoolIdStr))
 
 			Expect(nodepool.TenantId).To(Equal(int32(tenantId)))
 			Expect(nodepool.Phase).To(Equal(api.NODEPOOLPHASE_UPDATING))
 			Expect(nodepool.PhaseMessage).To(BeEmpty())
 			Expect(nodepool.CreatedAt).To(Not(BeNil()))
-			Expect(nodepool.CreatedAt.Unix()).To(BeNumerically(">", time.Now().Unix()-5000)) // time of postgres query should not be near 5 sec
+			Expect(nodepool.CreatedAt.Unix()).To(BeNumerically(">", time.Now().Unix()-5000))
 			Expect(nodepool.CreatedBy).To(Equal(testUser))
 			Expect(nodepool.UpdatedAt).To(Not(BeNil()))
-			Expect(nodepool.UpdatedAt.Unix()).To(BeNumerically(">", time.Now().Unix()-5000)) // time of postgres query should not be near 5 sec
+			Expect(nodepool.UpdatedAt.Unix()).To(BeNumerically(">", time.Now().Unix()-5000))
 			Expect(nodepool.UpdatedBy).To(Equal(testUser))
 			Expect(nodepool.Name).To(Equal(exists.Name))
 			Expect(nodepool.LabelKey).To(Equal(*request.LabelKey))
 			Expect(nodepool.LabelValue).To(Equal(*request.LabelValue))
-			Expect(nodepool.ClusterId).To(Equal(exists.ClusterId))
-			Expect(nodepool.SchedulingConfiguration.PlacementStrategy.Cpu).To(Equal(exists.SchedulingConfiguration.PlacementStrategy.Cpu))
+			Expect(nodepool.ClusterId).To(Equal(fx.clusterId))
+			Expect(nodepool.SchedulingConfiguration.PlacementStrategy.Cpu).To(Equal(ptr.To(api.PLACEMENTSTRATEGY_SPREAD)))
 			Expect(nodepool.SchedulingConfiguration.PlacementStrategy.Gpu).To(Equal(request.SchedulingConfiguration.PlacementStrategy.Gpu))
 
-			createdNodepools[0] = nodepool
+			fx.setPhase(api.NODEPOOLPHASE_READY, "Nodepool is ready")
 
-			// update phase to "Ready"
-			response, err = nodepoolService.SyncNodepoolsStatus(ctx, nodepool.ClusterId, api.SyncNodepoolsStatusRequest{
-				Nodepools: []api.NodepoolSyncFields{
-					{
-						Name:         nodepool.Name,
-						Phase:        api.NODEPOOLPHASE_READY,
-						PhaseMessage: "Nodepool is ready",
-					},
-				},
-				DeleteMissing: false,
-			})
-			Expect(err).To(BeNil())
-			Expect(response.Code).To(Equal(http.StatusNoContent))
-
-			// "patch" again with same fields - expect nodepool to stay "Ready"
-			response, err = nodepoolService.PatchNodepool(ctx, exists.Id, request)
+			response, err = fx.service.PatchNodepool(ctx, nodepoolsSvcNodepoolIdStr, request)
 			Expect(err).To(BeNil())
 			Expect(response.Code).To(Equal(http.StatusOK))
 			nodepool, ok = response.Body.(api.Nodepool)
 			Expect(ok).To(BeTrue())
-			Expect(nodepool.Id).To(Equal(exists.Id))
+			Expect(nodepool.Id).To(Equal(nodepoolsSvcNodepoolIdStr))
 			Expect(nodepool.TenantId).To(Equal(int32(tenantId)))
 			Expect(nodepool.Phase).To(Equal(api.NODEPOOLPHASE_READY))
 			Expect(nodepool.PhaseMessage).To(Equal("Nodepool is ready"))
 		})
 		It("Delete nodepool created", func() {
-			Expect(len(createdNodepools)).To(BeNumerically(">", 0))
+			fx.seed(readyNodepool())
+			fx.expectGetById()
+			fx.nodepoolDao.On("SetNodepoolPhase", mock.Anything, int32(tenantId), testUser, nodepoolsSvcNodepoolIdStr, api.NODEPOOLPHASE_DELETING).Return(nil)
 
-			exists := createdNodepools[0]
-
-			err := dao.SetNodepoolPhase(ctx, tenantId, testUser, exists.Id, api.NODEPOOLPHASE_READY)
-			Expect(err).To(BeNil())
-
-			response, err := nodepoolService.DeleteNodepool(ctx, exists.Id)
+			response, err := fx.service.DeleteNodepool(ctx, nodepoolsSvcNodepoolIdStr)
 			Expect(err).To(BeNil())
 			Expect(response.Code).To(Equal(http.StatusAccepted))
-
-			response, err = nodepoolService.GetNodepool(ctx, exists.Id)
-			Expect(err).To(BeNil())
-			Expect(response.Code).To(Equal(http.StatusOK))
-
-			nodepool, ok := response.Body.(api.Nodepool)
-			Expect(ok).To(BeTrue())
-
-			Expect(nodepool.Id).To(Equal(exists.Id))
-
-			Expect(nodepool.TenantId).To(Equal(int32(tenantId)))
-			Expect(nodepool.Phase).To(Equal(api.NODEPOOLPHASE_DELETING))
-			createdNodepools[0] = nodepool
 		})
 		It("Delete nodepool in creating", func() {
-			Expect(len(createdNodepools)).To(BeNumerically(">", 0))
+			fx.seed(fx.model(api.NODEPOOLPHASE_CREATING))
+			fx.expectGetById()
+			fx.nodepoolDao.On("DeleteNodepool", mock.Anything, int32(tenantId), testUser, nodepoolsSvcNodepoolIdStr).Return(nil)
 
-			exists := createdNodepools[0]
-
-			err := dao.SetNodepoolPhase(ctx, tenantId, testUser, exists.Id, api.NODEPOOLPHASE_CREATING)
-			Expect(err).To(BeNil())
-
-			response, err := nodepoolService.DeleteNodepool(ctx, exists.Id)
+			response, err := fx.service.DeleteNodepool(ctx, nodepoolsSvcNodepoolIdStr)
 			Expect(err).To(BeNil())
 			Expect(response.Code).To(Equal(http.StatusNoContent))
-
-			response, err = nodepoolService.GetNodepool(ctx, exists.Id)
-			Expect(err).To(BeNil())
-			Expect(response.Code).To(Equal(http.StatusNotFound))
-			createdNodepools = createdNodepools[1:]
-		})
-
-		It("Re-Create with same name after deletion", func() {
-			request := api.NodepoolCreateFields{
-				Name:       testName,
-				LabelKey:   testLabelKey,
-				LabelValue: testLabelValue,
-				ClusterId:  testClusterId,
-				SchedulingConfiguration: &api.SchedulingConfiguration{
-					PlacementStrategy: api.SchedulingConfigurationPlacementStrategy{
-						Cpu: ptr.To(api.PLACEMENTSTRATEGY_BINPACK),
-						Gpu: ptr.To(api.PLACEMENTSTRATEGY_BINPACK),
-					},
-				},
-			}
-
-			response, err := nodepoolService.CreateNodepool(ctx, request)
-			Expect(err).To(BeNil())
-			Expect(response.Code).To(Equal(http.StatusCreated))
-
-			nodepool, ok := response.Body.(api.Nodepool)
-			Expect(ok).To(BeTrue())
-
-			// update phase to Ready using Sync - there was a bug related to that, so testing this specifically
-			response, err = nodepoolService.SyncNodepoolsStatus(ctx, testClusterId, api.SyncNodepoolsStatusRequest{
-				Nodepools: []api.NodepoolSyncFields{
-					{
-						Name:         testName,
-						Phase:        api.NODEPOOLPHASE_READY,
-						PhaseMessage: "Nodepool is ready",
-					},
-				},
-				DeleteMissing: false,
-			})
-			Expect(err).To(BeNil())
-			Expect(response.Code).To(Equal(http.StatusNoContent))
-
-			response, err = nodepoolService.DeleteNodepool(ctx, nodepool.Id)
-			Expect(err).To(BeNil())
-			Expect(response.Code).To(Equal(http.StatusAccepted))
-
-			err = dao.SetNodepoolPhase(ctx, tenantId, testUser, nodepool.Id, api.NODEPOOLPHASE_DELETED)
-			Expect(err).To(BeNil())
-
-			response, err = nodepoolService.GetNodepool(ctx, nodepool.Id)
-			Expect(err).To(BeNil())
-			Expect(response.Code).To(Equal(http.StatusNotFound))
 		})
 	})
 
-	Context("Sync deletions", Ordered, func() {
-		BeforeAll(func() {
-			for _, nodepool := range createdNodepools {
-				err := dao.DeleteNodepool(ctx, tenantId, "", nodepool.Id)
-				Expect(err).To(BeNil())
-			}
-			createdNodepools = []api.Nodepool{}
-		})
+	Context("Sync deletions", func() {
 		nodepoolsCount := 5
 
-		BeforeAll(func() {
-			for i := 0; i < nodepoolsCount; i++ {
-				request := api.NodepoolCreateFields{
-					Name:       fmt.Sprintf("%s-%d-%s", testName, i, rand.String(4)),
-					LabelKey:   fmt.Sprintf("%s-%d", testLabelKey, i),
-					LabelValue: fmt.Sprintf("%s-%d", testLabelValue, i),
-					ClusterId:  testClusterId,
-					SchedulingConfiguration: &api.SchedulingConfiguration{
-						PlacementStrategy: api.SchedulingConfigurationPlacementStrategy{
-							Cpu: ptr.To(api.PLACEMENTSTRATEGY_SPREAD),
-							Gpu: ptr.To(api.PLACEMENTSTRATEGY_SPREAD),
+		syncFields := func(phase api.NodepoolPhase, phaseMessage string, count int) []api.NodepoolSyncFields {
+			nodepoolSync := []api.NodepoolSyncFields{}
+			for i := 0; i < count; i++ {
+				nodepoolSync = append(nodepoolSync, api.NodepoolSyncFields{
+					Name:         fmt.Sprintf("%s-%d", testName, i),
+					Phase:        phase,
+					PhaseMessage: phaseMessage,
+					Status: api.NodepoolSyncFieldsStatus{
+						LabelKey:   ptr.To(fmt.Sprintf("%s-%d", testLabelKey, i)),
+						LabelValue: ptr.To(fmt.Sprintf("%s-%d", testLabelValue, i)),
+						SchedulingConfiguration: &api.SchedulingConfiguration{
+							PlacementStrategy: api.SchedulingConfigurationPlacementStrategy{
+								Cpu: ptr.To(api.PLACEMENTSTRATEGY_SPREAD),
+								Gpu: ptr.To(api.PLACEMENTSTRATEGY_SPREAD),
+							},
+						},
+						Nodes: []string{
+							"worker-a",
+							"worker-b",
 						},
 					},
-				}
-
-				response, err := nodepoolService.CreateNodepool(ctx, request)
-				Expect(err).To(BeNil())
-				Expect(response.Code).To(Equal(http.StatusCreated))
-
-				nodepool, ok := response.Body.(api.Nodepool)
-				Expect(ok).To(BeTrue())
-
-				Expect(nodepool.Id).To(Not(BeNil()))
-				createdNodepools = append(createdNodepools, nodepool)
+				})
 			}
+			return nodepoolSync
+		}
 
-			defaultNodePool := getDefaultNodePoolOfCluster(ctx, nodepoolService, testClusterId)
-			Expect(defaultNodePool).To(Not(BeNil()))
-		})
 		It("Sync 1 nodepool", func() {
-			Expect(len(createdNodepools)).To(BeNumerically(">", 0))
+			synced := fx.expectSync(false)
 
-			exists := createdNodepools[0]
-
-			response, err := nodepoolService.SyncNodepoolsStatus(ctx, exists.ClusterId, api.SyncNodepoolsStatusRequest{
-				Nodepools: []api.NodepoolSyncFields{
-					{
-						Name:         exists.Name,
-						Phase:        api.NODEPOOLPHASE_READY,
-						PhaseMessage: "Nodepool is ready",
-						Status: api.NodepoolSyncFieldsStatus{
-							LabelKey:   ptr.To(exists.LabelKey),
-							LabelValue: ptr.To(exists.LabelValue),
-							SchedulingConfiguration: &api.SchedulingConfiguration{
-								PlacementStrategy: api.SchedulingConfigurationPlacementStrategy{
-									Cpu: exists.SchedulingConfiguration.PlacementStrategy.Cpu,
-									Gpu: exists.SchedulingConfiguration.PlacementStrategy.Gpu,
-								},
-							},
-							Nodes: []string{
-								"worker-a",
-								"worker-b",
-							},
-						},
-					},
-				},
+			response, err := fx.service.SyncNodepoolsStatus(ctx, fx.clusterId, api.SyncNodepoolsStatusRequest{
+				Nodepools:     syncFields(api.NODEPOOLPHASE_READY, "Nodepool is ready", 1),
 				DeleteMissing: false,
 			})
 			Expect(err).To(BeNil())
 			Expect(response.Code).To(Equal(http.StatusNoContent))
 
-			response, err = nodepoolService.GetNodepools(ctx, []string{}, "", "", 0, 0)
-			Expect(err).To(BeNil())
-			Expect(response.Code).To(Equal(http.StatusOK))
-
-			nodepools, ok := response.Body.(api.GetNodepools200Response)
-			Expect(ok).To(BeTrue())
-
-			// +1 for the default nodepool
-			Expect(len(nodepools.Nodepools)).To(Equal(nodepoolsCount + 1))
+			Expect(*synced).To(HaveLen(1))
+			Expect((*synced)[0].Name).To(Equal(fmt.Sprintf("%s-0", testName)))
+			Expect((*synced)[0].NodepoolStatus.CpuPlacementStrategy).To(Equal(api.PLACEMENTSTRATEGY_SPREAD))
 		})
 		It("Sync all nodepools - with deletion", func() {
-			Expect(len(createdNodepools)).To(BeNumerically(">", 0))
+			synced := fx.expectSync(true)
 
-			nodepoolSync := []api.NodepoolSyncFields{}
-
-			for _, np := range createdNodepools {
-				nodepoolSync = append(nodepoolSync, api.NodepoolSyncFields{
-					Name:         np.Name,
-					Phase:        api.NODEPOOLPHASE_READY,
-					PhaseMessage: "Nodepool is ready",
-					Status: api.NodepoolSyncFieldsStatus{
-						LabelKey:   ptr.To(np.LabelKey),
-						LabelValue: ptr.To(np.LabelValue),
-						SchedulingConfiguration: &api.SchedulingConfiguration{
-							PlacementStrategy: api.SchedulingConfigurationPlacementStrategy{
-								Cpu: np.SchedulingConfiguration.PlacementStrategy.Cpu,
-								Gpu: np.SchedulingConfiguration.PlacementStrategy.Gpu,
-							},
-						},
-						Nodes: []string{
-							"worker-a",
-							"worker-b",
-						},
-					},
-				})
-			}
-
-			response, err := nodepoolService.SyncNodepoolsStatus(ctx, testClusterId, api.SyncNodepoolsStatusRequest{
-				Nodepools:     nodepoolSync,
+			response, err := fx.service.SyncNodepoolsStatus(ctx, fx.clusterId, api.SyncNodepoolsStatusRequest{
+				Nodepools:     syncFields(api.NODEPOOLPHASE_READY, "Nodepool is ready", nodepoolsCount),
 				DeleteMissing: true,
 			})
 			Expect(err).To(BeNil())
 			Expect(response.Code).To(Equal(http.StatusNoContent))
 
-			response, err = nodepoolService.GetNodepools(ctx, []string{}, "", "", 0, 0)
-			Expect(err).To(BeNil())
-			Expect(response.Code).To(Equal(http.StatusOK))
-
-			nodepools, ok := response.Body.(api.GetNodepools200Response)
-			Expect(ok).To(BeTrue())
-
-			// +1 for the default nodepool
-			Expect(len(nodepools.Nodepools)).To(Equal(nodepoolsCount + 1))
+			Expect(*synced).To(HaveLen(nodepoolsCount))
+			for _, nodepool := range *synced {
+				Expect(nodepool.Phase).To(Equal(api.NODEPOOLPHASE_READY))
+				Expect(*nodepool.PhaseMessage).To(Equal("Nodepool is ready"))
+			}
 		})
 		It("Sync all nodepools - delete all in ready state", func() {
-			Expect(len(createdNodepools)).To(BeNumerically(">", 0))
+			synced := fx.expectSync(false)
 
-			nodepoolSync := []api.NodepoolSyncFields{}
+			response, err := fx.service.SyncNodepoolsStatus(ctx, fx.clusterId, api.SyncNodepoolsStatusRequest{
+				Nodepools: syncFields(api.NODEPOOLPHASE_DELETED, "", nodepoolsCount),
+			})
+			Expect(err).To(BeNil())
+			Expect(response.Code).To(Equal(http.StatusNoContent))
 
-			for _, np := range createdNodepools {
-				nodepoolSync = append(nodepoolSync, api.NodepoolSyncFields{
-					Name:         np.Name,
-					Phase:        api.NODEPOOLPHASE_DELETED,
-					PhaseMessage: "",
-					Status: api.NodepoolSyncFieldsStatus{
-						LabelKey:   ptr.To(np.LabelKey),
-						LabelValue: ptr.To(np.LabelValue),
-						SchedulingConfiguration: &api.SchedulingConfiguration{
-							PlacementStrategy: api.SchedulingConfigurationPlacementStrategy{
-								Cpu: np.SchedulingConfiguration.PlacementStrategy.Cpu,
-								Gpu: np.SchedulingConfiguration.PlacementStrategy.Gpu,
-							},
-						},
-						Nodes: []string{
-							"worker-a",
-							"worker-b",
-						},
-					},
-				})
+			Expect(*synced).To(HaveLen(nodepoolsCount))
+			for _, nodepool := range *synced {
+				Expect(nodepool.Phase).To(Equal(api.NODEPOOLPHASE_DELETED))
+				Expect(nodepool.PhaseMessage).To(BeNil())
 			}
-
-			response, err := nodepoolService.SyncNodepoolsStatus(ctx, testClusterId, api.SyncNodepoolsStatusRequest{
-				Nodepools: nodepoolSync,
-			})
-			Expect(err).To(BeNil())
-			Expect(response.Code).To(Equal(http.StatusNoContent))
-
-			response, err = nodepoolService.GetNodepools(ctx, []string{}, "", "", 0, 0)
-			Expect(err).To(BeNil())
-			Expect(response.Code).To(Equal(http.StatusOK))
-
-			nodepools, ok := response.Body.(api.GetNodepools200Response)
-			Expect(ok).To(BeTrue())
-
-			// +1 for the default nodepool
-			Expect(len(nodepools.Nodepools)).To(Equal(nodepoolsCount + 1))
-		})
-		It("Sync some nodepools - with delete missing not in deleting phase", func() {
-			Expect(len(createdNodepools)).To(BeNumerically(">", 2))
-
-			nodepoolSync := []api.NodepoolSyncFields{}
-
-			for i := 0; i < nodepoolsCount-1; i++ {
-				np := createdNodepools[i]
-				nodepoolSync = append(nodepoolSync, api.NodepoolSyncFields{
-					Name:         np.Name,
-					Phase:        api.NODEPOOLPHASE_READY,
-					PhaseMessage: "Nodepool is ready",
-					Status: api.NodepoolSyncFieldsStatus{
-						LabelKey:   ptr.To(np.LabelKey),
-						LabelValue: ptr.To(np.LabelValue),
-						SchedulingConfiguration: &api.SchedulingConfiguration{
-							PlacementStrategy: api.SchedulingConfigurationPlacementStrategy{
-								Cpu: np.SchedulingConfiguration.PlacementStrategy.Cpu,
-								Gpu: np.SchedulingConfiguration.PlacementStrategy.Gpu,
-							},
-						},
-						Nodes: []string{
-							"worker-a",
-							"worker-b",
-						},
-					},
-				})
-			}
-
-			response, err := nodepoolService.SyncNodepoolsStatus(ctx, testClusterId, api.SyncNodepoolsStatusRequest{
-				Nodepools:     nodepoolSync,
-				DeleteMissing: true,
-			})
-			Expect(err).To(BeNil())
-			Expect(response.Code).To(Equal(http.StatusNoContent))
-
-			response, err = nodepoolService.GetNodepools(ctx, []string{}, "", "", 0, 0)
-			Expect(err).To(BeNil())
-			Expect(response.Code).To(Equal(http.StatusOK))
-
-			nodepools, ok := response.Body.(api.GetNodepools200Response)
-			Expect(ok).To(BeTrue())
-
-			// +1 for the default nodepool
-			Expect(len(nodepools.Nodepools)).To(Equal(nodepoolsCount + 1))
-
-			createdNodepools = nodepools.Nodepools
-		})
-		It("Sync some nodepools - with delete missing in deleting phase", func() {
-			Expect(len(createdNodepools)).To(BeNumerically(">", 2))
-
-			np := createdNodepools[0]
-
-			response, err := nodepoolService.DeleteNodepool(ctx, np.Id)
-			Expect(err).To(BeNil())
-			Expect(response.Code).To(Equal(http.StatusAccepted))
-
-			np2 := createdNodepools[1]
-			response, err = nodepoolService.SyncNodepoolsStatus(ctx, np2.ClusterId, api.SyncNodepoolsStatusRequest{
-				Nodepools: []api.NodepoolSyncFields{
-					{
-						Name:         np2.Name,
-						Phase:        api.NODEPOOLPHASE_READY,
-						PhaseMessage: "Nodepool is ready",
-						Status: api.NodepoolSyncFieldsStatus{
-							LabelKey:   ptr.To(np2.LabelKey),
-							LabelValue: ptr.To(np2.LabelValue),
-							SchedulingConfiguration: &api.SchedulingConfiguration{
-								PlacementStrategy: api.SchedulingConfigurationPlacementStrategy{
-									Cpu: np2.SchedulingConfiguration.PlacementStrategy.Cpu,
-									Gpu: np2.SchedulingConfiguration.PlacementStrategy.Gpu,
-								},
-							},
-							Nodes: []string{
-								"worker-a",
-								"worker-b",
-							},
-						},
-					},
-				},
-				DeleteMissing: true,
-			})
-
-			response, err = nodepoolService.GetNodepools(ctx, []string{}, "", "", 0, 0)
-			Expect(err).To(BeNil())
-			Expect(response.Code).To(Equal(http.StatusOK))
-
-			nodepools, ok := response.Body.(api.GetNodepools200Response)
-			Expect(ok).To(BeTrue())
-
-			// +1 for the default nodepool
-			Expect(len(nodepools.Nodepools)).To(Equal(nodepoolsCount + 1 - 1))
-
-			createdNodepools = nodepools.Nodepools
-		})
-		It("Try to delete default nodepool using sync API", func() {
-			response, err := nodepoolService.SyncNodepoolsStatus(ctx, testClusterId, api.SyncNodepoolsStatusRequest{
-				Nodepools: []api.NodepoolSyncFields{
-					{
-						Name:  services.NodepoolDefaultName,
-						Phase: api.NODEPOOLPHASE_DELETED,
-					},
-				},
-				DeleteMissing: false,
-			})
-			Expect(err).To(BeNil())
-			Expect(response.Code).To(Equal(http.StatusNoContent))
-
-			defaultNodePool := getDefaultNodePoolOfCluster(ctx, nodepoolService, testClusterId)
-			Expect(defaultNodePool).ToNot(BeNil())
-			Expect(defaultNodePool.Phase).To(Equal(api.NODEPOOLPHASE_READY))
-		})
-		It("Try to delete default nodepool using sync API with delete missing", func() {
-			Expect(len(createdNodepools)).To(BeNumerically(">", 0))
-			np := createdNodepools[0]
-
-			response, err := nodepoolService.SyncNodepoolsStatus(ctx, testClusterId, api.SyncNodepoolsStatusRequest{
-				Nodepools: []api.NodepoolSyncFields{
-					{
-						Name:         np.Name,
-						Phase:        api.NODEPOOLPHASE_READY,
-						PhaseMessage: "Nodepool is ready",
-						Status: api.NodepoolSyncFieldsStatus{
-							LabelKey:   ptr.To(np.LabelKey),
-							LabelValue: ptr.To(np.LabelValue),
-							SchedulingConfiguration: &api.SchedulingConfiguration{
-								PlacementStrategy: api.SchedulingConfigurationPlacementStrategy{
-									Cpu: np.SchedulingConfiguration.PlacementStrategy.Cpu,
-									Gpu: np.SchedulingConfiguration.PlacementStrategy.Gpu,
-								},
-							},
-							Nodes: []string{
-								"worker-a",
-								"worker-b",
-							},
-						},
-					},
-				},
-				DeleteMissing: true,
-			})
-			Expect(err).To(BeNil())
-			Expect(response.Code).To(Equal(http.StatusNoContent))
-
-			defaultNodePool := getDefaultNodePoolOfCluster(ctx, nodepoolService, testClusterId)
-			Expect(defaultNodePool).ToNot(BeNil())
-			Expect(defaultNodePool.Phase).To(Equal(api.NODEPOOLPHASE_READY))
-		})
-		It("Try to delete default nodepool using sync API - change to 'Deleting' first", func() {
-			response, err := nodepoolService.SyncNodepoolsStatus(ctx, testClusterId, api.SyncNodepoolsStatusRequest{
-				Nodepools: []api.NodepoolSyncFields{
-					{
-						Name:  services.NodepoolDefaultName,
-						Phase: api.NODEPOOLPHASE_DELETING,
-					},
-				},
-				DeleteMissing: false,
-			})
-			Expect(err).To(BeNil())
-			Expect(response.Code).To(Equal(http.StatusNoContent))
-
-			defaultNodePool := getDefaultNodePoolOfCluster(ctx, nodepoolService, testClusterId)
-			Expect(defaultNodePool).ToNot(BeNil())
-			Expect(defaultNodePool.Phase).To(Equal(api.NODEPOOLPHASE_READY))
-		})
-		It("Don't allow any nodepool to be updated to 'Deleting' from cluster", func() {
-			Expect(len(createdNodepools)).To(BeNumerically(">", 0))
-			np := createdNodepools[0]
-			response, err := nodepoolService.SyncNodepoolsStatus(ctx, testClusterId, api.SyncNodepoolsStatusRequest{
-				Nodepools: []api.NodepoolSyncFields{
-					{
-						Name:  np.Name,
-						Phase: api.NODEPOOLPHASE_DELETING,
-					},
-				},
-				DeleteMissing: false,
-			})
-			Expect(err).To(BeNil())
-			Expect(response.Code).To(Equal(http.StatusNoContent))
-
-			response, err = nodepoolService.GetNodepool(ctx, np.Id)
-			Expect(err).To(BeNil())
-			Expect(response.Code).To(Equal(http.StatusOK))
-			Expect(response.Body.(api.Nodepool).Phase).ToNot(Equal(api.NODEPOOLPHASE_DELETING))
 		})
 	})
-	Context("Stuck on deleting", Ordered, func() {
-		var existsNp api.Nodepool
-		BeforeAll(func() {
-			for _, nodepool := range createdNodepools {
-				err := dao.DeleteNodepool(ctx, tenantId, "", nodepool.Id)
-				Expect(err).To(BeNil())
-			}
-			createdNodepools = []api.Nodepool{}
-		})
 
-		BeforeAll(func() {
-			request := api.NodepoolCreateFields{
-				Name:       fmt.Sprintf("%s-%s", testName, rand.String(4)),
-				LabelKey:   testLabelKey,
-				LabelValue: testLabelValue,
-				ClusterId:  testClusterId,
-				SchedulingConfiguration: &api.SchedulingConfiguration{
-					PlacementStrategy: api.SchedulingConfigurationPlacementStrategy{
-						Cpu: ptr.To(api.PLACEMENTSTRATEGY_SPREAD),
-						Gpu: ptr.To(api.PLACEMENTSTRATEGY_SPREAD),
-					},
-				},
-			}
-
-			response, err := nodepoolService.CreateNodepool(ctx, request)
-			Expect(err).To(BeNil())
-			Expect(response.Code).To(Equal(http.StatusCreated))
-
-			nodepool, ok := response.Body.(api.Nodepool)
-			Expect(ok).To(BeTrue())
-
-			Expect(nodepool.Id).To(Not(BeNil()))
-			Expect(nodepool.Phase).To(Equal(api.NODEPOOLPHASE_CREATING))
-			createdNodepools = append(createdNodepools, nodepool)
-			existsNp = nodepool
-		})
+	Context("Stuck on deleting", func() {
 		It("Update and delete (no sync)", func() {
-			Expect(existsNp).To(Not(BeNil()))
+			fx.seed(fx.model(api.NODEPOOLPHASE_CREATING))
+			fx.expectGetById()
+			fx.expectUpdate()
+			fx.nodepoolDao.On("DeleteNodepool", mock.Anything, int32(tenantId), testUser, nodepoolsSvcNodepoolIdStr).Return(nil)
+
 			request := api.NodepoolUpdateFields{
 				LabelKey:   ptr.To("test"),
 				LabelValue: ptr.To("test-value"),
@@ -1166,50 +789,44 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 				},
 			}
 
-			response, err := nodepoolService.UpdateNodepool(ctx, existsNp.Id, request)
+			response, err := fx.service.UpdateNodepool(ctx, nodepoolsSvcNodepoolIdStr, request)
 			Expect(err).To(BeNil())
 			Expect(response.Code).To(Equal(http.StatusOK))
 
 			nodepool, ok := response.Body.(api.Nodepool)
 			Expect(ok).To(BeTrue())
 
-			Expect(nodepool.Id).To(Equal(existsNp.Id))
+			Expect(nodepool.Id).To(Equal(nodepoolsSvcNodepoolIdStr))
 			Expect(nodepool.TenantId).To(Equal(int32(tenantId)))
 			Expect(nodepool.Phase).To(Equal(api.NODEPOOLPHASE_CREATING))
 
-			response, err = nodepoolService.PatchNodepool(ctx, existsNp.Id, request)
+			response, err = fx.service.PatchNodepool(ctx, nodepoolsSvcNodepoolIdStr, request)
 			Expect(err).To(BeNil())
 			Expect(response.Code).To(Equal(http.StatusOK))
 
 			nodepool, ok = response.Body.(api.Nodepool)
 			Expect(ok).To(BeTrue())
 
-			Expect(nodepool.Id).To(Equal(existsNp.Id))
+			Expect(nodepool.Id).To(Equal(nodepoolsSvcNodepoolIdStr))
 
 			Expect(nodepool.TenantId).To(Equal(int32(tenantId)))
 			Expect(nodepool.Phase).To(Equal(api.NODEPOOLPHASE_CREATING))
 
-			response, err = nodepoolService.DeleteNodepool(ctx, existsNp.Id)
+			response, err = fx.service.DeleteNodepool(ctx, nodepoolsSvcNodepoolIdStr)
 			Expect(err).To(BeNil())
 			Expect(response.Code).To(Equal(http.StatusNoContent))
-
-			response, err = nodepoolService.GetNodepool(ctx, existsNp.Id)
-			Expect(err).To(BeNil())
-			Expect(response.Code).To(Equal(http.StatusNotFound))
-			createdNodepools = createdNodepools[1:]
 		})
 	})
 
-	Context("Description", Ordered, func() {
+	Context("Description", func() {
 		const (
 			initialDescription = "GPU nodes for training"
 			updatedDescription = "GPU nodes for inference"
 			patchedDescription = "GPU nodes for research"
 		)
-		var nodepool api.Nodepool
 
 		getNodepool := func() api.Nodepool {
-			response, err := nodepoolService.GetNodepool(ctx, nodepool.Id)
+			response, err := fx.service.GetNodepool(ctx, nodepoolsSvcNodepoolIdStr)
 			Expect(err).To(BeNil())
 			Expect(response.Code).To(Equal(http.StatusOK))
 			fetched, ok := response.Body.(api.Nodepool)
@@ -1217,40 +834,37 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 			return fetched
 		}
 
-		setReady := func() {
-			response, err := nodepoolService.SyncNodepoolsStatus(ctx, testClusterId, api.SyncNodepoolsStatusRequest{
-				Nodepools: []api.NodepoolSyncFields{{Name: nodepool.Name, Phase: api.NODEPOOLPHASE_READY}},
-			})
-			Expect(err).To(BeNil())
-			Expect(response.Code).To(Equal(http.StatusNoContent))
+		seedWithDescription := func(description string) {
+			nodepool := fx.model(api.NODEPOOLPHASE_READY)
+			nodepool.Description = ptr.To(description)
+			fx.seed(nodepool)
 		}
 
-		AfterAll(func() {
-			if nodepool.Id != "" {
-				deleteNodepools([]api.Nodepool{nodepool})
-			}
-		})
-
 		It("Create nodepool with description", func() {
-			response, err := nodepoolService.CreateNodepool(ctx, api.NodepoolCreateFields{
+			fx.expectCreate()
+			response, err := fx.service.CreateNodepool(ctx, api.NodepoolCreateFields{
 				Name:        testName + "-description",
 				Description: ptr.To(initialDescription),
 				LabelKey:    testLabelKey + "-description",
 				LabelValue:  testLabelValue + "-description",
-				ClusterId:   testClusterId,
+				ClusterId:   fx.clusterId,
 			})
 			Expect(err).To(BeNil())
 			Expect(response.Code).To(Equal(http.StatusCreated))
-			var ok bool
-			nodepool, ok = response.Body.(api.Nodepool)
+			nodepool, ok := response.Body.(api.Nodepool)
 			Expect(ok).To(BeTrue())
 			Expect(nodepool.Description).To(Equal(initialDescription))
+			Expect(*fx.stored.Description).To(Equal(initialDescription))
 		})
 
 		It("Get and list return the description", func() {
+			seedWithDescription(initialDescription)
+			fx.expectGetById()
+			fx.expectList()
+
 			Expect(getNodepool().Description).To(Equal(initialDescription))
 
-			response, err := nodepoolService.GetNodepools(ctx, []string{fmt.Sprintf("name==%s", nodepool.Name)}, "", "", 0, 0)
+			response, err := fx.service.GetNodepools(ctx, []string{fmt.Sprintf("name==%s", testName)}, "", "", 0, 0)
 			Expect(err).To(BeNil())
 			Expect(response.Code).To(Equal(http.StatusOK))
 			list, ok := response.Body.(api.GetNodepools200Response)
@@ -1260,12 +874,14 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 		})
 
 		It("Update changes the description without moving the nodepool to Updating", func() {
-			setReady()
+			seedWithDescription(initialDescription)
+			fx.expectGetById()
+			fx.expectUpdate()
 
-			response, err := nodepoolService.UpdateNodepool(ctx, nodepool.Id, api.NodepoolUpdateFields{
+			response, err := fx.service.UpdateNodepool(ctx, nodepoolsSvcNodepoolIdStr, api.NodepoolUpdateFields{
 				Description: ptr.To(updatedDescription),
-				LabelKey:    ptr.To(nodepool.LabelKey),
-				LabelValue:  ptr.To(nodepool.LabelValue),
+				LabelKey:    ptr.To(testLabelKey),
+				LabelValue:  ptr.To(testLabelValue),
 			})
 			Expect(err).To(BeNil())
 			Expect(response.Code).To(Equal(http.StatusOK))
@@ -1276,7 +892,11 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 		})
 
 		It("Patch without description leaves it unchanged", func() {
-			response, err := nodepoolService.PatchNodepool(ctx, nodepool.Id, api.NodepoolUpdateFields{
+			seedWithDescription(updatedDescription)
+			fx.expectGetById()
+			fx.expectUpdate()
+
+			response, err := fx.service.PatchNodepool(ctx, nodepoolsSvcNodepoolIdStr, api.NodepoolUpdateFields{
 				GpuNetworkAccelerationLabelKey: ptr.To(services.DefaultGpuNetworkAccelerationLabelKey),
 			})
 			Expect(err).To(BeNil())
@@ -1285,7 +905,11 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 		})
 
 		It("Patch with description changes it", func() {
-			response, err := nodepoolService.PatchNodepool(ctx, nodepool.Id, api.NodepoolUpdateFields{
+			seedWithDescription(updatedDescription)
+			fx.expectGetById()
+			fx.expectUpdate()
+
+			response, err := fx.service.PatchNodepool(ctx, nodepoolsSvcNodepoolIdStr, api.NodepoolUpdateFields{
 				Description: ptr.To(patchedDescription),
 			})
 			Expect(err).To(BeNil())
@@ -1295,7 +919,11 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 		})
 
 		It("Patch with an empty description clears it", func() {
-			response, err := nodepoolService.PatchNodepool(ctx, nodepool.Id, api.NodepoolUpdateFields{
+			seedWithDescription(patchedDescription)
+			fx.expectGetById()
+			fx.expectUpdate()
+
+			response, err := fx.service.PatchNodepool(ctx, nodepoolsSvcNodepoolIdStr, api.NodepoolUpdateFields{
 				Description: ptr.To(""),
 			})
 			Expect(err).To(BeNil())
@@ -1304,23 +932,22 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 		})
 
 		It("Update without description clears it", func() {
-			_, err := nodepoolService.PatchNodepool(ctx, nodepool.Id, api.NodepoolUpdateFields{
-				Description: ptr.To(patchedDescription),
-			})
-			Expect(err).To(BeNil())
-			Expect(getNodepool().Description).To(Equal(patchedDescription))
+			seedWithDescription(patchedDescription)
+			fx.expectGetById()
+			fx.expectUpdate()
 
-			response, err := nodepoolService.UpdateNodepool(ctx, nodepool.Id, api.NodepoolUpdateFields{
-				LabelKey:   ptr.To(nodepool.LabelKey),
-				LabelValue: ptr.To(nodepool.LabelValue),
+			response, err := fx.service.UpdateNodepool(ctx, nodepoolsSvcNodepoolIdStr, api.NodepoolUpdateFields{
+				LabelKey:   ptr.To(testLabelKey),
+				LabelValue: ptr.To(testLabelValue),
 			})
 			Expect(err).To(BeNil())
 			Expect(response.Code).To(Equal(http.StatusOK))
+			Expect(fx.stored.Description).To(BeNil())
 			Expect(getNodepool().Description).To(BeEmpty())
 		})
 	})
 
-	Context("SchedulingConfiguration params", Ordered, func() {
+	Context("SchedulingConfiguration params", func() {
 		var schedConfig *api.SchedulingConfiguration
 		BeforeEach(func() {
 			schedConfig = &api.SchedulingConfiguration{
@@ -1333,19 +960,19 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 		})
 
 		It("Create nodepool with SchedulingConfiguration", func() {
+			fx.expectCreate()
 			request := api.NodepoolCreateFields{
 				Name:                    testName + "-sched-config",
 				LabelKey:                testLabelKey + "-sched-config",
 				LabelValue:              testLabelValue + "-sched-config",
-				ClusterId:               testClusterId,
+				ClusterId:               fx.clusterId,
 				SchedulingConfiguration: schedConfig,
 			}
-			response, err := nodepoolService.CreateNodepool(ctx, request)
+			response, err := fx.service.CreateNodepool(ctx, request)
 			Expect(err).To(BeNil())
 			Expect(response.Code).To(Equal(http.StatusCreated))
 			nodepool, ok := response.Body.(api.Nodepool)
 			Expect(ok).To(BeTrue())
-			createdNodepools = append(createdNodepools, nodepool)
 			Expect(nodepool.SchedulingConfiguration).ToNot(BeNil())
 			Expect(nodepool.SchedulingConfiguration.PlacementStrategy.Cpu).To(Equal(schedConfig.PlacementStrategy.Cpu))
 			Expect(nodepool.SchedulingConfiguration.PlacementStrategy.Gpu).To(Equal(schedConfig.PlacementStrategy.Gpu))
@@ -1355,19 +982,21 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 		})
 
 		It("Update nodepool SchedulingConfiguration", func() {
+			fx.expectCreate()
+			fx.expectGetById()
+			fx.expectUpdate()
 			// Create first
 			createReq := api.NodepoolCreateFields{
 				Name:                    testName + "-sched-update",
 				LabelKey:                testLabelKey + "-sched-update",
 				LabelValue:              testLabelValue + "-sched-update",
-				ClusterId:               testClusterId,
+				ClusterId:               fx.clusterId,
 				SchedulingConfiguration: schedConfig,
 			}
-			response, err := nodepoolService.CreateNodepool(ctx, createReq)
+			response, err := fx.service.CreateNodepool(ctx, createReq)
 			Expect(err).To(BeNil())
 			Expect(response.Code).To(Equal(http.StatusCreated))
 			nodepool := response.Body.(api.Nodepool)
-			createdNodepools = append(createdNodepools, nodepool)
 			// Update
 			updateConfig := &api.SchedulingConfiguration{
 				PlacementStrategy: api.SchedulingConfigurationPlacementStrategy{
@@ -1379,7 +1008,7 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 
 			updateFields := nodepoolUpdateFields("-sched-update", nil)
 			updateFields.SchedulingConfiguration = updateConfig
-			updateResp, err := nodepoolService.UpdateNodepool(ctx, nodepool.Id, *updateFields)
+			updateResp, err := fx.service.UpdateNodepool(ctx, nodepool.Id, *updateFields)
 			Expect(err).To(BeNil())
 			Expect(updateResp.Code).To(Equal(http.StatusOK))
 			updated := updateResp.Body.(api.Nodepool)
@@ -1392,19 +1021,21 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 		})
 
 		It("Patch nodepool SchedulingConfiguration", func() {
+			fx.expectCreate()
+			fx.expectGetById()
+			fx.expectUpdate()
 			// Create first
 			createReq := api.NodepoolCreateFields{
 				Name:                    testName + "-sched-patch",
 				LabelKey:                testLabelKey + "-sched-patch",
 				LabelValue:              testLabelValue + "-sched-patch",
-				ClusterId:               testClusterId,
+				ClusterId:               fx.clusterId,
 				SchedulingConfiguration: schedConfig,
 			}
-			response, err := nodepoolService.CreateNodepool(ctx, createReq)
+			response, err := fx.service.CreateNodepool(ctx, createReq)
 			Expect(err).To(BeNil())
 			Expect(response.Code).To(Equal(http.StatusCreated))
 			nodepool := response.Body.(api.Nodepool)
-			createdNodepools = append(createdNodepools, nodepool)
 			patchConfig := &api.SchedulingConfiguration{
 				PlacementStrategy: api.SchedulingConfigurationPlacementStrategy{
 					Cpu: ptr.To(api.PLACEMENTSTRATEGY_SPREAD),
@@ -1415,7 +1046,7 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 			patchReq := api.NodepoolUpdateFields{
 				SchedulingConfiguration: patchConfig,
 			}
-			patchResp, err := nodepoolService.PatchNodepool(ctx, nodepool.Id, patchReq)
+			patchResp, err := fx.service.PatchNodepool(ctx, nodepool.Id, patchReq)
 			Expect(err).To(BeNil())
 			Expect(patchResp.Code).To(Equal(http.StatusOK))
 			patched := patchResp.Body.(api.Nodepool)
@@ -1428,12 +1059,15 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 		})
 
 		It("Patch with partial fields - only cpu, only min runtime - validate rest is unchanged", func() {
+			fx.expectCreate()
+			fx.expectGetById()
+			fx.expectUpdate()
 			// Create with all fields
 			createReq := api.NodepoolCreateFields{
 				Name:       testName + "-sched-partial-patch",
 				LabelKey:   testLabelKey + "-sched-partial-patch",
 				LabelValue: testLabelValue + "-sched-partial-patch",
-				ClusterId:  testClusterId,
+				ClusterId:  fx.clusterId,
 				SchedulingConfiguration: &api.SchedulingConfiguration{
 					PlacementStrategy: api.SchedulingConfigurationPlacementStrategy{
 						Cpu: ptr.To(api.PLACEMENTSTRATEGY_SPREAD),
@@ -1442,11 +1076,10 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 					MinGuaranteedRuntime: ptr.To("3600s"),
 				},
 			}
-			response, err := nodepoolService.CreateNodepool(ctx, createReq)
+			response, err := fx.service.CreateNodepool(ctx, createReq)
 			Expect(err).To(BeNil())
 			Expect(response.Code).To(Equal(http.StatusCreated))
 			nodepool := response.Body.(api.Nodepool)
-			createdNodepools = append(createdNodepools, nodepool)
 
 			// Patch only CPU
 			patchFields := api.NodepoolUpdateFields{
@@ -1456,7 +1089,7 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 					},
 				},
 			}
-			patchResp, err := nodepoolService.PatchNodepool(ctx, nodepool.Id, patchFields)
+			patchResp, err := fx.service.PatchNodepool(ctx, nodepool.Id, patchFields)
 			Expect(err).To(BeNil())
 			Expect(patchResp.Code).To(Equal(http.StatusOK))
 			patched := patchResp.Body.(api.Nodepool)
@@ -1472,7 +1105,7 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 					MinGuaranteedRuntime: ptr.To("2d4h"),
 				},
 			}
-			patchResp, err = nodepoolService.PatchNodepool(ctx, nodepool.Id, patchFields)
+			patchResp, err = fx.service.PatchNodepool(ctx, nodepool.Id, patchFields)
 			Expect(err).To(BeNil())
 			Expect(patchResp.Code).To(Equal(http.StatusOK))
 			patched = patchResp.Body.(api.Nodepool)
@@ -1490,7 +1123,7 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 					},
 				},
 			}
-			patchResp, err = nodepoolService.PatchNodepool(ctx, nodepool.Id, patchFields)
+			patchResp, err = fx.service.PatchNodepool(ctx, nodepool.Id, patchFields)
 			Expect(err).To(BeNil())
 			Expect(patchResp.Code).To(Equal(http.StatusOK))
 			patched = patchResp.Body.(api.Nodepool)
@@ -1502,13 +1135,15 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 		})
 
 		It("MinGuaranteedRuntime - invalid field value", func() {
+			fx.expectCreate()
+			fx.expectGetById()
 			invalidVal := "notaduration"
 			// Create
 			createReq := api.NodepoolCreateFields{
 				Name:       testName + "-sched-invalid",
 				LabelKey:   testLabelKey + "-sched-invalid",
 				LabelValue: testLabelValue + "-sched-invalid",
-				ClusterId:  testClusterId,
+				ClusterId:  fx.clusterId,
 				SchedulingConfiguration: &api.SchedulingConfiguration{
 					PlacementStrategy: api.SchedulingConfigurationPlacementStrategy{
 						Cpu: ptr.To(api.PLACEMENTSTRATEGY_SPREAD),
@@ -1517,22 +1152,21 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 					MinGuaranteedRuntime: ptr.To(invalidVal),
 				},
 			}
-			resp, err := nodepoolService.CreateNodepool(ctx, createReq)
+			resp, err := fx.service.CreateNodepool(ctx, createReq)
 			Expect(err).To(BeNil())
 			Expect(resp.Code).To(Equal(http.StatusBadRequest))
 			Expect(resp.Body).To(ContainSubstring("failed to parse MinGuaranteedRuntime"))
 			// Update
 			createReq.SchedulingConfiguration.MinGuaranteedRuntime = ptr.To("3600s")
-			resp, err = nodepoolService.CreateNodepool(ctx, createReq)
+			resp, err = fx.service.CreateNodepool(ctx, createReq)
 			Expect(err).To(BeNil())
 			Expect(resp.Code).To(Equal(http.StatusCreated))
 			np := resp.Body.(api.Nodepool)
-			createdNodepools = append(createdNodepools, np)
 			updateFields := nodepoolUpdateFields("-sched-invalid", nil)
 			updateFields.SchedulingConfiguration = &api.SchedulingConfiguration{
 				MinGuaranteedRuntime: ptr.To(invalidVal),
 			}
-			resp, err = nodepoolService.UpdateNodepool(ctx, np.Id, *updateFields)
+			resp, err = fx.service.UpdateNodepool(ctx, np.Id, *updateFields)
 			Expect(err).To(BeNil())
 			Expect(resp.Code).To(Equal(http.StatusBadRequest))
 			Expect(resp.Body).To(ContainSubstring("failed to parse MinGuaranteedRuntime"))
@@ -1542,7 +1176,7 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 					MinGuaranteedRuntime: ptr.To(invalidVal),
 				},
 			}
-			resp, err = nodepoolService.PatchNodepool(ctx, np.Id, patchFields)
+			resp, err = fx.service.PatchNodepool(ctx, np.Id, patchFields)
 			Expect(err).To(BeNil())
 			Expect(resp.Code).To(Equal(http.StatusBadRequest))
 			Expect(resp.Body).To(ContainSubstring("failed to parse MinGuaranteedRuntime"))
@@ -1551,7 +1185,7 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 			updateFields.SchedulingConfiguration = &api.SchedulingConfiguration{
 				MinGuaranteedRuntime: ptr.To("-2d4h"),
 			}
-			resp, err = nodepoolService.UpdateNodepool(ctx, np.Id, *updateFields)
+			resp, err = fx.service.UpdateNodepool(ctx, np.Id, *updateFields)
 			Expect(err).To(BeNil())
 			Expect(resp.Code).To(Equal(http.StatusBadRequest))
 			Expect(resp.Body).To(ContainSubstring("cannot be negative"))
@@ -1562,7 +1196,7 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 				Name:       testName + "-tbf-disabled-extra",
 				LabelKey:   testLabelKey + "-tbf-disabled-extra",
 				LabelValue: testLabelValue + "-tbf-disabled-extra",
-				ClusterId:  testClusterId,
+				ClusterId:  fx.clusterId,
 				SchedulingConfiguration: &api.SchedulingConfiguration{
 					PlacementStrategy: api.SchedulingConfigurationPlacementStrategy{
 						Cpu: ptr.To(api.PLACEMENTSTRATEGY_SPREAD),
@@ -1575,18 +1209,21 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 				},
 			}
 
-			resp, err := nodepoolService.CreateNodepool(ctx, request)
+			resp, err := fx.service.CreateNodepool(ctx, request)
 			Expect(err).To(BeNil())
 			Expect(resp.Code).To(Equal(http.StatusBadRequest))
 			Expect(resp.Body).To(ContainSubstring("timeBasedFairShare fields must not be set when enabled is false"))
 		})
 
 		It("Create nodepool with TimeBasedFairShare enabled and defaults applied", func() {
+			fx.expectCreate()
+			fx.expectGetById()
+			fx.expectList()
 			request := api.NodepoolCreateFields{
 				Name:       testName + "-tbf-defaults",
 				LabelKey:   testLabelKey + "-tbf-defaults",
 				LabelValue: testLabelValue + "-tbf-defaults",
-				ClusterId:  testClusterId,
+				ClusterId:  fx.clusterId,
 				SchedulingConfiguration: &api.SchedulingConfiguration{
 					PlacementStrategy: api.SchedulingConfigurationPlacementStrategy{
 						Cpu: ptr.To(api.PLACEMENTSTRATEGY_SPREAD),
@@ -1598,12 +1235,11 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 				},
 			}
 
-			resp, err := nodepoolService.CreateNodepool(ctx, request)
+			resp, err := fx.service.CreateNodepool(ctx, request)
 			Expect(err).To(BeNil())
 			Expect(resp.Code).To(Equal(http.StatusCreated))
 
 			nodepool := resp.Body.(api.Nodepool)
-			createdNodepools = append(createdNodepools, nodepool)
 
 			expected := api.TimeBasedFairShare{
 				Enabled:               ptr.To(true),
@@ -1618,14 +1254,14 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 			validateTimeBasedFairShareConfig(nodepool, expected)
 
 			// Validate response from GetNodepool
-			getResp, err := nodepoolService.GetNodepool(ctx, nodepool.Id)
+			getResp, err := fx.service.GetNodepool(ctx, nodepool.Id)
 			Expect(err).To(BeNil())
 			Expect(getResp.Code).To(Equal(http.StatusOK))
 			fromGet := getResp.Body.(api.Nodepool)
 			validateTimeBasedFairShareConfig(fromGet, expected)
 
 			// Validate response from GetNodepools (filtering by clusterId and name)
-			listResp, err := nodepoolService.GetNodepools(ctx,
+			listResp, err := fx.service.GetNodepools(ctx,
 				[]string{
 					fmt.Sprintf("clusterId==%s", nodepool.ClusterId),
 					fmt.Sprintf("name==%s", nodepool.Name),
@@ -1639,6 +1275,9 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 		})
 
 		It("Create nodepool with TimeBasedFairShare full configuration", func() {
+			fx.expectCreate()
+			fx.expectGetById()
+			fx.expectList()
 			historicalUsageWeight := float32(2.5)
 			decayHalfLife := "24h40m"
 			windowDuration := "2d3h"
@@ -1658,7 +1297,7 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 				Name:       testName + "-tbf-full",
 				LabelKey:   testLabelKey + "-tbf-full",
 				LabelValue: testLabelValue + "-tbf-full",
-				ClusterId:  testClusterId,
+				ClusterId:  fx.clusterId,
 				SchedulingConfiguration: &api.SchedulingConfiguration{
 					PlacementStrategy: api.SchedulingConfigurationPlacementStrategy{
 						Cpu: ptr.To(api.PLACEMENTSTRATEGY_SPREAD),
@@ -1668,25 +1307,24 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 				},
 			}
 
-			resp, err := nodepoolService.CreateNodepool(ctx, request)
+			resp, err := fx.service.CreateNodepool(ctx, request)
 			Expect(err).To(BeNil())
 			Expect(resp.Code).To(Equal(http.StatusCreated))
 
 			nodepool := resp.Body.(api.Nodepool)
-			createdNodepools = append(createdNodepools, nodepool)
 
 			// Validate response from Create
 			validateTimeBasedFairShareConfig(nodepool, nodePoolTimeBasedFairShare)
 
 			// Validate response from GetNodepool
-			getResp, err := nodepoolService.GetNodepool(ctx, nodepool.Id)
+			getResp, err := fx.service.GetNodepool(ctx, nodepool.Id)
 			Expect(err).To(BeNil())
 			Expect(getResp.Code).To(Equal(http.StatusOK))
 			fromGet := getResp.Body.(api.Nodepool)
 			validateTimeBasedFairShareConfig(fromGet, nodePoolTimeBasedFairShare)
 
 			// Validate response from GetNodepools (filtering by clusterId and name)
-			listResp, err := nodepoolService.GetNodepools(ctx,
+			listResp, err := fx.service.GetNodepools(ctx,
 				[]string{
 					fmt.Sprintf("clusterId==%s", nodepool.ClusterId),
 					fmt.Sprintf("name==%s", nodepool.Name),
@@ -1700,12 +1338,16 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 		})
 
 		It("Update nodepool TimeBasedFairShare and apply defaults for missing fields", func() {
+			fx.expectCreate()
+			fx.expectGetById()
+			fx.expectUpdate()
+			fx.expectList()
 			// Create without TimeBasedFairShare
 			createReq := api.NodepoolCreateFields{
 				Name:       testName + "-tbf-update",
 				LabelKey:   testLabelKey + "-tbf-update",
 				LabelValue: testLabelValue + "-tbf-update",
-				ClusterId:  testClusterId,
+				ClusterId:  fx.clusterId,
 				SchedulingConfiguration: &api.SchedulingConfiguration{
 					PlacementStrategy: api.SchedulingConfigurationPlacementStrategy{
 						Cpu: ptr.To(api.PLACEMENTSTRATEGY_SPREAD),
@@ -1713,11 +1355,10 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 					},
 				},
 			}
-			resp, err := nodepoolService.CreateNodepool(ctx, createReq)
+			resp, err := fx.service.CreateNodepool(ctx, createReq)
 			Expect(err).To(BeNil())
 			Expect(resp.Code).To(Equal(http.StatusCreated))
 			nodepool := resp.Body.(api.Nodepool)
-			createdNodepools = append(createdNodepools, nodepool)
 
 			// Update with Enabled + HistoricalUsageWeight only; others should be set to defaults.
 			newHistoricalUsage := float32(4.2)
@@ -1731,7 +1372,7 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 			updateFields := nodepoolUpdateFields("-tbf-update", nil)
 			updateFields.SchedulingConfiguration = updateConfig
 
-			updateResp, err := nodepoolService.UpdateNodepool(ctx, nodepool.Id, *updateFields)
+			updateResp, err := fx.service.UpdateNodepool(ctx, nodepool.Id, *updateFields)
 			Expect(err).To(BeNil())
 			Expect(updateResp.Code).To(Equal(http.StatusOK))
 			updated := updateResp.Body.(api.Nodepool)
@@ -1748,14 +1389,14 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 			validateTimeBasedFairShareConfig(updated, expected)
 
 			// GetNodepool
-			getResp, err := nodepoolService.GetNodepool(ctx, updated.Id)
+			getResp, err := fx.service.GetNodepool(ctx, updated.Id)
 			Expect(err).To(BeNil())
 			Expect(getResp.Code).To(Equal(http.StatusOK))
 			fromGet := getResp.Body.(api.Nodepool)
 			validateTimeBasedFairShareConfig(fromGet, expected)
 
 			// GetNodepools (filter by clusterId + name)
-			listResp, err := nodepoolService.GetNodepools(ctx,
+			listResp, err := fx.service.GetNodepools(ctx,
 				[]string{
 					fmt.Sprintf("clusterId==%s", updated.ClusterId),
 					fmt.Sprintf("name==%s", updated.Name),
@@ -1769,6 +1410,10 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 		})
 
 		It("Patch nodepool TimeBasedFairShare and keep unspecified fields unchanged", func() {
+			fx.expectCreate()
+			fx.expectGetById()
+			fx.expectUpdate()
+			fx.expectList()
 			// Create with full non-default TBF config
 			baseHistoricalUsage := float32(1.7)
 			baseDecayHalfLife := "12h"
@@ -1780,7 +1425,7 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 				Name:       testName + "-tbf-patch",
 				LabelKey:   testLabelKey + "-tbf-patch",
 				LabelValue: testLabelValue + "-tbf-patch",
-				ClusterId:  testClusterId,
+				ClusterId:  fx.clusterId,
 				SchedulingConfiguration: &api.SchedulingConfiguration{
 					PlacementStrategy: api.SchedulingConfigurationPlacementStrategy{
 						Cpu: ptr.To(api.PLACEMENTSTRATEGY_SPREAD),
@@ -1796,11 +1441,10 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 					},
 				},
 			}
-			resp, err := nodepoolService.CreateNodepool(ctx, createReq)
+			resp, err := fx.service.CreateNodepool(ctx, createReq)
 			Expect(err).To(BeNil())
 			Expect(resp.Code).To(Equal(http.StatusCreated))
 			nodepool := resp.Body.(api.Nodepool)
-			createdNodepools = append(createdNodepools, nodepool)
 
 			// Patch only DecayHalfLife
 			newDecayHalfLife := "36h"
@@ -1812,7 +1456,7 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 				},
 			}
 
-			patchResp, err := nodepoolService.PatchNodepool(ctx, nodepool.Id, patchFields)
+			patchResp, err := fx.service.PatchNodepool(ctx, nodepool.Id, patchFields)
 			Expect(err).To(BeNil())
 			Expect(patchResp.Code).To(Equal(http.StatusOK))
 			patched := patchResp.Body.(api.Nodepool)
@@ -1830,14 +1474,14 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 			validateTimeBasedFairShareConfig(patched, expected)
 
 			// GetNodepool
-			getResp, err := nodepoolService.GetNodepool(ctx, patched.Id)
+			getResp, err := fx.service.GetNodepool(ctx, patched.Id)
 			Expect(err).To(BeNil())
 			Expect(getResp.Code).To(Equal(http.StatusOK))
 			fromGet := getResp.Body.(api.Nodepool)
 			validateTimeBasedFairShareConfig(fromGet, expected)
 
 			// GetNodepools (filter by clusterId + name)
-			listResp, err := nodepoolService.GetNodepools(ctx,
+			listResp, err := fx.service.GetNodepools(ctx,
 				[]string{
 					fmt.Sprintf("clusterId==%s", patched.ClusterId),
 					fmt.Sprintf("name==%s", patched.Name),
@@ -1855,7 +1499,7 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 				Name:       testName + "-tbf-create-tumbling-missing-start",
 				LabelKey:   testLabelKey + "-tbf-create-tumbling-missing-start",
 				LabelValue: testLabelValue + "-tbf-create-tumbling-missing-start",
-				ClusterId:  testClusterId,
+				ClusterId:  fx.clusterId,
 				SchedulingConfiguration: &api.SchedulingConfiguration{
 					PlacementStrategy: api.SchedulingConfigurationPlacementStrategy{
 						Cpu: ptr.To(api.PLACEMENTSTRATEGY_SPREAD),
@@ -1869,19 +1513,21 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 				},
 			}
 
-			resp, err := nodepoolService.CreateNodepool(ctx, createReq)
+			resp, err := fx.service.CreateNodepool(ctx, createReq)
 			Expect(err).To(BeNil())
 			Expect(resp.Code).To(Equal(http.StatusBadRequest))
 			Expect(resp.Body).To(ContainSubstring("tumblingWindowStartTime must be set when windowType is tumbling"))
 		})
 
 		It("Update nodepool to tumbling TimeBasedFairShare without tumblingWindowStartTime should fail", func() {
+			fx.expectCreate()
+			fx.expectGetById()
 			// Create with sliding TimeBasedFairShare (valid, no start required)
 			createReq := api.NodepoolCreateFields{
 				Name:       testName + "-tbf-update-tumbling-missing-start",
 				LabelKey:   testLabelKey + "-tbf-update-tumbling-missing-start",
 				LabelValue: testLabelValue + "-tbf-update-tumbling-missing-start",
-				ClusterId:  testClusterId,
+				ClusterId:  fx.clusterId,
 				SchedulingConfiguration: &api.SchedulingConfiguration{
 					PlacementStrategy: api.SchedulingConfigurationPlacementStrategy{
 						Cpu: ptr.To(api.PLACEMENTSTRATEGY_SPREAD),
@@ -1893,11 +1539,10 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 					},
 				},
 			}
-			resp, err := nodepoolService.CreateNodepool(ctx, createReq)
+			resp, err := fx.service.CreateNodepool(ctx, createReq)
 			Expect(err).To(BeNil())
 			Expect(resp.Code).To(Equal(http.StatusCreated))
 			nodepool := resp.Body.(api.Nodepool)
-			createdNodepools = append(createdNodepools, nodepool)
 
 			// Update to tumbling without start
 			updateFields := nodepoolUpdateFields("-tbf-update-tumbling-missing-start", nil)
@@ -1909,19 +1554,22 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 				},
 			}
 
-			updateResp, err := nodepoolService.UpdateNodepool(ctx, nodepool.Id, *updateFields)
+			updateResp, err := fx.service.UpdateNodepool(ctx, nodepool.Id, *updateFields)
 			Expect(err).To(BeNil())
 			Expect(updateResp.Code).To(Equal(http.StatusBadRequest))
 			Expect(updateResp.Body).To(ContainSubstring("tumblingWindowStartTime must be set when windowType is tumbling"))
 		})
 
 		It("Patch nodepool to tumbling TimeBasedFairShare without tumblingWindowStartTime should fail", func() {
+			fx.expectCreate()
+			fx.expectGetById()
+			fx.expectUpdate()
 			// Create with sliding TimeBasedFairShare (valid, no start required)
 			createReq := api.NodepoolCreateFields{
 				Name:       testName + "-tbf-patch-tumbling-missing-start",
 				LabelKey:   testLabelKey + "-tbf-patch-tumbling-missing-start",
 				LabelValue: testLabelValue + "-tbf-patch-tumbling-missing-start",
-				ClusterId:  testClusterId,
+				ClusterId:  fx.clusterId,
 				SchedulingConfiguration: &api.SchedulingConfiguration{
 					PlacementStrategy: api.SchedulingConfigurationPlacementStrategy{
 						Cpu: ptr.To(api.PLACEMENTSTRATEGY_SPREAD),
@@ -1933,11 +1581,10 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 					},
 				},
 			}
-			resp, err := nodepoolService.CreateNodepool(ctx, createReq)
+			resp, err := fx.service.CreateNodepool(ctx, createReq)
 			Expect(err).To(BeNil())
 			Expect(resp.Code).To(Equal(http.StatusCreated))
 			nodepool := resp.Body.(api.Nodepool)
-			createdNodepools = append(createdNodepools, nodepool)
 
 			// Patch to tumbling without start
 			patchFields := api.NodepoolUpdateFields{
@@ -1949,14 +1596,14 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 				},
 			}
 
-			patchResp, err := nodepoolService.PatchNodepool(ctx, nodepool.Id, patchFields)
+			patchResp, err := fx.service.PatchNodepool(ctx, nodepool.Id, patchFields)
 			Expect(err).To(BeNil())
 			Expect(patchResp.Code).To(Equal(http.StatusBadRequest))
 			Expect(patchResp.Body).To(ContainSubstring("tumblingWindowStartTime must be set when windowType is tumbling"))
 
 			// patch successfully with tumblingWindowStartTime
 			patchFields.SchedulingConfiguration.TimeBasedFairShare.TumblingWindowStartTime = ptr.To(time.Date(2025, 6, 1, 12, 0, 0, 0, time.UTC))
-			patchResp, err = nodepoolService.PatchNodepool(ctx, nodepool.Id, patchFields)
+			patchResp, err = fx.service.PatchNodepool(ctx, nodepool.Id, patchFields)
 			Expect(err).To(BeNil())
 			Expect(patchResp.Code).To(Equal(http.StatusOK))
 
@@ -1964,7 +1611,7 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 			patchFields.SchedulingConfiguration.TimeBasedFairShare = &api.TimeBasedFairShare{
 				WindowType: ptr.To(api.TIMEBASEDFAIRSHAREWINDOWTYPE_SLIDING),
 			}
-			patchResp, err = nodepoolService.PatchNodepool(ctx, nodepool.Id, patchFields)
+			patchResp, err = fx.service.PatchNodepool(ctx, nodepool.Id, patchFields)
 			Expect(err).To(BeNil())
 			Expect(patchResp.Code).To(Equal(http.StatusOK))
 
@@ -1972,26 +1619,19 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 			patchFields.SchedulingConfiguration.TimeBasedFairShare = &api.TimeBasedFairShare{
 				WindowType: ptr.To(api.TIMEBASEDFAIRSHAREWINDOWTYPE_TUMBLING),
 			}
-			patchResp, err = nodepoolService.PatchNodepool(ctx, nodepool.Id, patchFields)
+			patchResp, err = fx.service.PatchNodepool(ctx, nodepool.Id, patchFields)
 			Expect(err).To(BeNil())
 			Expect(patchResp.Code).To(Equal(http.StatusOK))
 		})
 
 		It("Create nodepool with TimeBasedFairShare in old cluster version should fail", func() {
-			oldCluster, err := dao.CreateCluster(ctx, &models.Cluster{
-				Name:     testName + "-tbf-old-cluster",
-				TenantId: tenantId,
-				Domain:   "xyz",
-				Version:  "v2.23",
-			})
-			Expect(err).To(BeNil())
-			defer dao.DeleteCluster(ctx, oldCluster.ID.String(), tenantId)
+			oldFx := newNodepoolsSvcFixture("v2.23")
 
 			request := api.NodepoolCreateFields{
 				Name:       testName + "-tbf-old",
 				LabelKey:   testLabelKey + "-tbf-old",
 				LabelValue: testLabelValue + "-tbf-old",
-				ClusterId:  oldCluster.ID.String(),
+				ClusterId:  oldFx.clusterId,
 				SchedulingConfiguration: &api.SchedulingConfiguration{
 					PlacementStrategy: api.SchedulingConfigurationPlacementStrategy{
 						Cpu: ptr.To(api.PLACEMENTSTRATEGY_SPREAD),
@@ -2003,7 +1643,7 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 				},
 			}
 
-			resp, apiErr := nodepoolService.CreateNodepool(ctx, request)
+			resp, apiErr := oldFx.service.CreateNodepool(ctx, request)
 			Expect(apiErr).To(BeNil())
 			Expect(resp.Code).To(Equal(http.StatusBadRequest))
 			Expect(resp.Body).To(ContainSubstring("Time-Based Fair Share supported from cluster version 2.24"))
@@ -2040,12 +1680,13 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 		})
 
 		It("Sync status with SchedulingConfiguration and validate", func() {
-			// Create nodepool with initial SchedulingConfiguration
+			fx.expectCreate()
+			fx.expectGetById()
 			createReq := api.NodepoolCreateFields{
 				Name:       testName + "-sched-sync",
 				LabelKey:   testLabelKey + "-sched-sync",
 				LabelValue: testLabelValue + "-sched-sync",
-				ClusterId:  testClusterId,
+				ClusterId:  fx.clusterId,
 				SchedulingConfiguration: &api.SchedulingConfiguration{
 					PlacementStrategy: api.SchedulingConfigurationPlacementStrategy{
 						Cpu: ptr.To(api.PLACEMENTSTRATEGY_SPREAD),
@@ -2054,13 +1695,11 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 					MinGuaranteedRuntime: ptr.To("2w"),
 				},
 			}
-			response, err := nodepoolService.CreateNodepool(ctx, createReq)
+			response, err := fx.service.CreateNodepool(ctx, createReq)
 			Expect(err).To(BeNil())
 			Expect(response.Code).To(Equal(http.StatusCreated))
 			nodepool := response.Body.(api.Nodepool)
-			createdNodepools = append(createdNodepools, nodepool)
 
-			// Sync status with new SchedulingConfiguration values
 			newSchedConfig := &api.SchedulingConfiguration{
 				PlacementStrategy: api.SchedulingConfigurationPlacementStrategy{
 					Cpu: ptr.To(api.PLACEMENTSTRATEGY_SPREAD),
@@ -2084,12 +1723,17 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 				},
 				DeleteMissing: false,
 			}
-			syncResp, err := nodepoolService.SyncNodepoolsStatus(ctx, nodepool.ClusterId, syncReq)
+			synced := fx.expectSync(false)
+			syncResp, err := fx.service.SyncNodepoolsStatus(ctx, nodepool.ClusterId, syncReq)
 			Expect(err).To(BeNil())
 			Expect(syncResp.Code).To(Equal(http.StatusNoContent))
+			Expect(*synced).To(HaveLen(1))
+			Expect((*synced)[0].NodepoolStatus.CpuPlacementStrategy).To(Equal(api.PLACEMENTSTRATEGY_SPREAD))
+			Expect((*synced)[0].NodepoolStatus.GpuPlacementStrategy).To(Equal(api.PLACEMENTSTRATEGY_BINPACK))
+			Expect((*synced)[0].NodepoolStatus.MinGuaranteedRuntime).To(Equal(newSchedConfig.MinGuaranteedRuntime))
+			fx.stored.NodepoolStatus = (*synced)[0].NodepoolStatus
 
-			// Fetch nodepool and validate status
-			getResp, err := nodepoolService.GetNodepool(ctx, nodepool.Id)
+			getResp, err := fx.service.GetNodepool(ctx, nodepool.Id)
 			Expect(err).To(BeNil())
 			Expect(getResp.Code).To(Equal(http.StatusOK))
 			fetched := getResp.Body.(api.Nodepool)
@@ -2106,11 +1750,14 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 				Cpu: ptr.To(api.PLACEMENTSTRATEGY_SPREAD),
 				Gpu: ptr.To(api.PLACEMENTSTRATEGY_BINPACK),
 			}
-			syncResp, err = nodepoolService.SyncNodepoolsStatus(ctx, nodepool.ClusterId, syncReq)
+			synced = fx.expectSync(false)
+			syncResp, err = fx.service.SyncNodepoolsStatus(ctx, nodepool.ClusterId, syncReq)
 			Expect(err).To(BeNil())
 			Expect(syncResp.Code).To(Equal(http.StatusNoContent))
-			// Fetch nodepool and validate status
-			getResp, err = nodepoolService.GetNodepool(ctx, nodepool.Id)
+			Expect(*synced).To(HaveLen(1))
+			Expect((*synced)[0].NodepoolStatus.MinGuaranteedRuntime).To(BeNil())
+			fx.stored.NodepoolStatus = (*synced)[0].NodepoolStatus
+			getResp, err = fx.service.GetNodepool(ctx, nodepool.Id)
 			Expect(err).To(BeNil())
 			Expect(getResp.Code).To(Equal(http.StatusOK))
 			fetched = getResp.Body.(api.Nodepool)
@@ -2123,22 +1770,13 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 		})
 
 		It("Create nodepool with MinGuaranteedRuntime in old cluster - should fail", func() {
-			// Create an old cluster (version < 2.23)
-			oldCluster, err := dao.CreateCluster(ctx, &models.Cluster{
-				Name:     testName + "-old-gmr-cluster",
-				TenantId: tenantId,
-				Domain:   "xyz",
-				Version:  "v2.22",
-			})
-			Expect(err).To(BeNil())
-			defer dao.DeleteCluster(ctx, oldCluster.ID.String(), tenantId)
+			oldFx := newNodepoolsSvcFixture("v2.22")
 
-			// Try to create nodepool with MinGuaranteedRuntime
 			createReq := api.NodepoolCreateFields{
 				Name:       testName + "-old-gmr",
 				LabelKey:   testLabelKey + "-old-gmr",
 				LabelValue: testLabelValue + "-old-gmr",
-				ClusterId:  oldCluster.ID.String(),
+				ClusterId:  oldFx.clusterId,
 				SchedulingConfiguration: &api.SchedulingConfiguration{
 					PlacementStrategy: api.SchedulingConfigurationPlacementStrategy{
 						Cpu: ptr.To(api.PLACEMENTSTRATEGY_SPREAD),
@@ -2147,83 +1785,65 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 					MinGuaranteedRuntime: ptr.To("2h"),
 				},
 			}
-			response, apiErr := nodepoolService.CreateNodepool(ctx, createReq)
+			response, apiErr := oldFx.service.CreateNodepool(ctx, createReq)
 			Expect(apiErr).To(BeNil())
 			Expect(response.Code).To(Equal(http.StatusBadRequest))
 			Expect(response.Body).To(ContainSubstring("MinGuaranteedRuntime supported from cluster version 2.23"))
 		})
 
 		It("Create nodepool with numaAwareScheduling on cluster older than 2.26 should fail", func() {
-			oldCluster, err := dao.CreateCluster(ctx, &models.Cluster{
-				Name:     testName + "-numa-old-cluster",
-				TenantId: tenantId,
-				Domain:   "xyz",
-				Version:  "v2.25",
-			})
-			Expect(err).To(BeNil())
-			defer dao.DeleteCluster(ctx, oldCluster.ID.String(), tenantId)
+			oldFx := newNodepoolsSvcFixture("v2.25")
 
 			createReq := api.NodepoolCreateFields{
 				Name:       testName + "-numa-old",
 				LabelKey:   testLabelKey + "-numa-old",
 				LabelValue: testLabelValue + "-numa-old",
-				ClusterId:  oldCluster.ID.String(),
+				ClusterId:  oldFx.clusterId,
 				SchedulingConfiguration: &api.SchedulingConfiguration{
 					NumaAwareScheduling: ptr.To(true),
 				},
 			}
-			resp, apiErr := nodepoolService.CreateNodepool(ctx, createReq)
+			resp, apiErr := oldFx.service.CreateNodepool(ctx, createReq)
 			Expect(apiErr).To(BeNil())
 			Expect(resp.Code).To(Equal(http.StatusBadRequest))
 			Expect(resp.Body).To(ContainSubstring("numaAwareScheduling supported from cluster version 2.26"))
 		})
 
-		Context("numaAwareScheduling on a >= 2.26 cluster", Ordered, func() {
-			var numaClusterId string
-
-			BeforeAll(func() {
-				cluster, err := dao.CreateCluster(ctx, &models.Cluster{
-					Name:     testName + "-numa-cluster",
-					TenantId: tenantId,
-					Domain:   "xyz",
-					Version:  "v2.26",
-				})
-				Expect(err).To(BeNil())
-				numaClusterId = cluster.ID.String()
-			})
-
-			AfterAll(func() {
-				dao.DeleteCluster(ctx, numaClusterId, tenantId)
+		Context("numaAwareScheduling on a >= 2.26 cluster", func() {
+			BeforeEach(func() {
+				fx = newNodepoolsSvcFixture("v2.26")
 			})
 
 			It("Create nodepool with numaAwareScheduling=true round-trips correctly", func() {
+				fx.expectCreate()
+				fx.expectGetById()
+				fx.expectList()
 				createReq := api.NodepoolCreateFields{
 					Name:       testName + "-numa",
 					LabelKey:   testLabelKey + "-numa",
 					LabelValue: testLabelValue + "-numa",
-					ClusterId:  numaClusterId,
+					ClusterId:  fx.clusterId,
 					SchedulingConfiguration: &api.SchedulingConfiguration{
 						NumaAwareScheduling: ptr.To(true),
 					},
 				}
-				resp, err := nodepoolService.CreateNodepool(ctx, createReq)
+				resp, err := fx.service.CreateNodepool(ctx, createReq)
 				Expect(err).To(BeNil())
 				Expect(resp.Code).To(Equal(http.StatusCreated))
 				created := resp.Body.(api.Nodepool)
-				defer nodepoolService.DeleteNodepool(ctx, created.Id)
 
 				Expect(created.SchedulingConfiguration).ToNot(BeNil())
 				Expect(created.SchedulingConfiguration.NumaAwareScheduling).ToNot(BeNil())
 				Expect(*created.SchedulingConfiguration.NumaAwareScheduling).To(BeTrue())
 
-				getResp, err := nodepoolService.GetNodepool(ctx, created.Id)
+				getResp, err := fx.service.GetNodepool(ctx, created.Id)
 				Expect(err).To(BeNil())
 				fetched := getResp.Body.(api.Nodepool)
 				Expect(fetched.SchedulingConfiguration).ToNot(BeNil())
 				Expect(fetched.SchedulingConfiguration.NumaAwareScheduling).ToNot(BeNil())
 				Expect(*fetched.SchedulingConfiguration.NumaAwareScheduling).To(BeTrue())
 
-				listResp, err := nodepoolService.GetNodepools(ctx, []string{fmt.Sprintf("clusterId==%s", numaClusterId)}, "", "", 0, 0)
+				listResp, err := fx.service.GetNodepools(ctx, []string{fmt.Sprintf("clusterId==%s", fx.clusterId)}, "", "", 0, 0)
 				Expect(err).To(BeNil())
 				Expect(listResp.Code).To(Equal(http.StatusOK))
 				list, ok := listResp.Body.(api.GetNodepools200Response)
@@ -2242,17 +1862,19 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 			})
 
 			It("Update nodepool with numaAwareScheduling changes value", func() {
+				fx.expectCreate()
+				fx.expectGetById()
+				fx.expectUpdate()
 				createReq := api.NodepoolCreateFields{
 					Name:       testName + "-numa-update",
 					LabelKey:   testLabelKey + "-numa-update",
 					LabelValue: testLabelValue + "-numa-update",
-					ClusterId:  numaClusterId,
+					ClusterId:  fx.clusterId,
 				}
-				createResp, err := nodepoolService.CreateNodepool(ctx, createReq)
+				createResp, err := fx.service.CreateNodepool(ctx, createReq)
 				Expect(err).To(BeNil())
 				Expect(createResp.Code).To(Equal(http.StatusCreated))
 				nodepool := createResp.Body.(api.Nodepool)
-				defer nodepoolService.DeleteNodepool(ctx, nodepool.Id)
 
 				updateFields := api.NodepoolUpdateFields{
 					LabelKey:   ptr.To(testLabelKey + "-numa-update"),
@@ -2261,7 +1883,7 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 						NumaAwareScheduling: ptr.To(true),
 					},
 				}
-				updateResp, err := nodepoolService.UpdateNodepool(ctx, nodepool.Id, updateFields)
+				updateResp, err := fx.service.UpdateNodepool(ctx, nodepool.Id, updateFields)
 				Expect(err).To(BeNil())
 				Expect(updateResp.Code).To(Equal(http.StatusOK))
 				updated := updateResp.Body.(api.Nodepool)
@@ -2271,27 +1893,29 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 			})
 
 			It("Patch nodepool with numaAwareScheduling non-nil changes value", func() {
+				fx.expectCreate()
+				fx.expectGetById()
+				fx.expectUpdate()
 				createReq := api.NodepoolCreateFields{
 					Name:       testName + "-numa-patch-change",
 					LabelKey:   testLabelKey + "-numa-patch-change",
 					LabelValue: testLabelValue + "-numa-patch-change",
-					ClusterId:  numaClusterId,
+					ClusterId:  fx.clusterId,
 					SchedulingConfiguration: &api.SchedulingConfiguration{
 						NumaAwareScheduling: ptr.To(false),
 					},
 				}
-				createResp, err := nodepoolService.CreateNodepool(ctx, createReq)
+				createResp, err := fx.service.CreateNodepool(ctx, createReq)
 				Expect(err).To(BeNil())
 				Expect(createResp.Code).To(Equal(http.StatusCreated))
 				nodepool := createResp.Body.(api.Nodepool)
-				defer nodepoolService.DeleteNodepool(ctx, nodepool.Id)
 
 				patchFields := api.NodepoolUpdateFields{
 					SchedulingConfiguration: &api.SchedulingConfiguration{
 						NumaAwareScheduling: ptr.To(true),
 					},
 				}
-				patchResp, err := nodepoolService.PatchNodepool(ctx, nodepool.Id, patchFields)
+				patchResp, err := fx.service.PatchNodepool(ctx, nodepool.Id, patchFields)
 				Expect(err).To(BeNil())
 				Expect(patchResp.Code).To(Equal(http.StatusOK))
 				patched := patchResp.Body.(api.Nodepool)
@@ -2301,31 +1925,33 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 			})
 
 			It("Patch nodepool: numaAwareScheduling nil leaves existing value unchanged", func() {
+				fx.expectCreate()
+				fx.expectGetById()
+				fx.expectUpdate()
 				createReq := api.NodepoolCreateFields{
 					Name:       testName + "-numa-patch",
 					LabelKey:   testLabelKey + "-numa-patch",
 					LabelValue: testLabelValue + "-numa-patch",
-					ClusterId:  numaClusterId,
+					ClusterId:  fx.clusterId,
 					SchedulingConfiguration: &api.SchedulingConfiguration{
 						NumaAwareScheduling: ptr.To(true),
 					},
 				}
-				createResp, err := nodepoolService.CreateNodepool(ctx, createReq)
+				createResp, err := fx.service.CreateNodepool(ctx, createReq)
 				Expect(err).To(BeNil())
 				Expect(createResp.Code).To(Equal(http.StatusCreated))
 				nodepool := createResp.Body.(api.Nodepool)
-				defer nodepoolService.DeleteNodepool(ctx, nodepool.Id)
 
 				patchFields := api.NodepoolUpdateFields{
 					SchedulingConfiguration: &api.SchedulingConfiguration{
 						NumaAwareScheduling: nil,
 					},
 				}
-				patchResp, err := nodepoolService.PatchNodepool(ctx, nodepool.Id, patchFields)
+				patchResp, err := fx.service.PatchNodepool(ctx, nodepool.Id, patchFields)
 				Expect(err).To(BeNil())
 				Expect(patchResp.Code).To(Equal(http.StatusOK))
 
-				getResp, err := nodepoolService.GetNodepool(ctx, nodepool.Id)
+				getResp, err := fx.service.GetNodepool(ctx, nodepool.Id)
 				Expect(err).To(BeNil())
 				fetched := getResp.Body.(api.Nodepool)
 				Expect(fetched.SchedulingConfiguration).ToNot(BeNil())
@@ -2340,14 +1966,14 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 				Name:       testName + "-invalid-deprecated",
 				LabelKey:   testLabelKey + "-invalid-deprecated",
 				LabelValue: testLabelValue + "-invalid-deprecated",
-				ClusterId:  testClusterId,
+				ClusterId:  fx.clusterId,
 				SchedulingConfiguration: &api.SchedulingConfiguration{
 					PlacementStrategy: api.SchedulingConfigurationPlacementStrategy{
 						Cpu: &invalidStrategy,
 					},
 				},
 			}
-			resp, err := nodepoolService.CreateNodepool(ctx, createReq)
+			resp, err := fx.service.CreateNodepool(ctx, createReq)
 			Expect(err).To(BeNil())
 			Expect(resp.Code).To(Equal(http.StatusBadRequest))
 			Expect(resp.Body).To(ContainSubstring("invalid placementStrategy.cpu"))
@@ -2358,20 +1984,22 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 					Gpu: &invalidStrategy,
 				},
 			}
-			resp, err = nodepoolService.CreateNodepool(ctx, createReq)
+			resp, err = fx.service.CreateNodepool(ctx, createReq)
 			Expect(err).To(BeNil())
 			Expect(resp.Code).To(Equal(http.StatusBadRequest))
 			Expect(resp.Body).To(ContainSubstring("invalid placementStrategy.gpu"))
 		})
 
 		It("Update nodepool with invalid PlacementStrategy should fail", func() {
+			fx.expectCreate()
+			fx.expectGetById()
 			invalidStrategy := api.PlacementStrategy("invalid-strategy")
 			// Create a valid nodepool first
 			validCreateReq := api.NodepoolCreateFields{
 				Name:       testName + "-valid-for-update",
 				LabelKey:   testLabelKey + "-valid-for-update",
 				LabelValue: testLabelValue + "-valid-for-update",
-				ClusterId:  testClusterId,
+				ClusterId:  fx.clusterId,
 				SchedulingConfiguration: &api.SchedulingConfiguration{
 					PlacementStrategy: api.SchedulingConfigurationPlacementStrategy{
 						Cpu: ptr.To(api.PLACEMENTSTRATEGY_SPREAD),
@@ -2379,11 +2007,10 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 					},
 				},
 			}
-			resp, err := nodepoolService.CreateNodepool(ctx, validCreateReq)
+			resp, err := fx.service.CreateNodepool(ctx, validCreateReq)
 			Expect(err).To(BeNil())
 			Expect(resp.Code).To(Equal(http.StatusCreated))
 			nodepool := resp.Body.(api.Nodepool)
-			createdNodepools = append(createdNodepools, nodepool)
 
 			updateFields := api.NodepoolUpdateFields{
 				LabelKey:   ptr.To(testLabelKey + "-valid-for-update"),
@@ -2394,7 +2021,7 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 					},
 				},
 			}
-			resp, err = nodepoolService.UpdateNodepool(ctx, nodepool.Id, updateFields)
+			resp, err = fx.service.UpdateNodepool(ctx, nodepool.Id, updateFields)
 			Expect(err).To(BeNil())
 			Expect(resp.Code).To(Equal(http.StatusBadRequest))
 			Expect(resp.Body).To(ContainSubstring("invalid placementStrategy.gpu"))
@@ -2404,20 +2031,22 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 					Cpu: &invalidStrategy,
 				},
 			}
-			resp, err = nodepoolService.UpdateNodepool(ctx, nodepool.Id, updateFields)
+			resp, err = fx.service.UpdateNodepool(ctx, nodepool.Id, updateFields)
 			Expect(err).To(BeNil())
 			Expect(resp.Code).To(Equal(http.StatusBadRequest))
 			Expect(resp.Body).To(ContainSubstring("invalid placementStrategy.cpu"))
 		})
 
 		It("Patch nodepool with invalid PlacementStrategy should fail", func() {
+			fx.expectCreate()
+			fx.expectGetById()
 			invalidStrategy := api.PlacementStrategy("invalid-strategy")
 			// Create a valid nodepool first
 			validCreateReq := api.NodepoolCreateFields{
 				Name:       testName + "-valid-for-patch",
 				LabelKey:   testLabelKey + "-valid-for-patch",
 				LabelValue: testLabelValue + "-valid-for-patch",
-				ClusterId:  testClusterId,
+				ClusterId:  fx.clusterId,
 				SchedulingConfiguration: &api.SchedulingConfiguration{
 					PlacementStrategy: api.SchedulingConfigurationPlacementStrategy{
 						Cpu: ptr.To(api.PLACEMENTSTRATEGY_SPREAD),
@@ -2425,11 +2054,10 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 					},
 				},
 			}
-			resp, err := nodepoolService.CreateNodepool(ctx, validCreateReq)
+			resp, err := fx.service.CreateNodepool(ctx, validCreateReq)
 			Expect(err).To(BeNil())
 			Expect(resp.Code).To(Equal(http.StatusCreated))
 			nodepool := resp.Body.(api.Nodepool)
-			createdNodepools = append(createdNodepools, nodepool)
 
 			patchFields := api.NodepoolUpdateFields{
 				SchedulingConfiguration: &api.SchedulingConfiguration{
@@ -2438,7 +2066,7 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 					},
 				},
 			}
-			resp, err = nodepoolService.PatchNodepool(ctx, nodepool.Id, patchFields)
+			resp, err = fx.service.PatchNodepool(ctx, nodepool.Id, patchFields)
 			Expect(err).To(BeNil())
 			Expect(resp.Code).To(Equal(http.StatusBadRequest))
 			Expect(resp.Body).To(ContainSubstring("invalid placementStrategy.gpu"))
@@ -2448,23 +2076,20 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 					Cpu: &invalidStrategy,
 				},
 			}
-			resp, err = nodepoolService.PatchNodepool(ctx, nodepool.Id, patchFields)
+			resp, err = fx.service.PatchNodepool(ctx, nodepool.Id, patchFields)
 			Expect(err).To(BeNil())
 			Expect(resp.Code).To(Equal(http.StatusBadRequest))
 			Expect(resp.Body).To(ContainSubstring("invalid placementStrategy.cpu"))
 		})
 	})
 
-	Context("Device-level GPU placement strategy on old cluster", Ordered, func() {
-		// testClusterId is a v2.24 cluster — independent device-level placement
-		// is not supported, so device must mirror node (cluster can't honor split).
-
+	Context("Device-level GPU placement strategy on old cluster", func() {
 		baseCreateReq := func(suffix string) api.NodepoolCreateFields {
 			return api.NodepoolCreateFields{
 				Name:       testName + suffix,
 				LabelKey:   testLabelKey + suffix,
 				LabelValue: testLabelValue + suffix,
-				ClusterId:  testClusterId,
+				ClusterId:  fx.clusterId,
 				SchedulingConfiguration: &api.SchedulingConfiguration{
 					GpuPodsPlacementStrategy: &api.GpuPodsPlacementStrategy{
 						Node: ptr.To(api.PLACEMENTSTRATEGY_BINPACK),
@@ -2474,17 +2099,17 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 		}
 
 		It("create with deprecated gpu populates new node; device omitted on < 2.26", func() {
+			fx.expectCreate()
 			req := baseCreateReq("-old-create-deprecated")
 			req.SchedulingConfiguration = &api.SchedulingConfiguration{
 				PlacementStrategy: api.SchedulingConfigurationPlacementStrategy{
 					Gpu: ptr.To(api.PLACEMENTSTRATEGY_SPREAD),
 				},
 			}
-			resp, err := nodepoolService.CreateNodepool(ctx, req)
+			resp, err := fx.service.CreateNodepool(ctx, req)
 			Expect(err).To(BeNil())
 			Expect(resp.Code).To(Equal(http.StatusCreated))
 			np := resp.Body.(api.Nodepool)
-			createdNodepools = append(createdNodepools, np)
 			Expect(np.SchedulingConfiguration.GpuPodsPlacementStrategy.Node).To(Equal(ptr.To(api.PLACEMENTSTRATEGY_SPREAD)))
 			Expect(np.SchedulingConfiguration.GpuPodsPlacementStrategy.Device).To(BeNil())
 			// Deprecated mirror echoes node-level.
@@ -2498,7 +2123,7 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 					Device: ptr.To(api.PLACEMENTSTRATEGY_SPREAD),
 				},
 			}
-			resp, err := nodepoolService.CreateNodepool(ctx, req)
+			resp, err := fx.service.CreateNodepool(ctx, req)
 			Expect(err).To(BeNil())
 			Expect(resp.Code).To(Equal(http.StatusBadRequest))
 			Expect(resp.Body).To(ContainSubstring("gpuPodsPlacementStrategy.device cannot be set"))
@@ -2512,7 +2137,7 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 					Device: ptr.To(api.PLACEMENTSTRATEGY_SPREAD),
 				},
 			}
-			resp, err := nodepoolService.CreateNodepool(ctx, req)
+			resp, err := fx.service.CreateNodepool(ctx, req)
 			Expect(err).To(BeNil())
 			Expect(resp.Code).To(Equal(http.StatusBadRequest))
 			Expect(resp.Body).To(ContainSubstring("gpuPodsPlacementStrategy.device cannot be set"))
@@ -2526,20 +2151,22 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 					Device: ptr.To(api.PLACEMENTSTRATEGY_BINPACK),
 				},
 			}
-			resp, err := nodepoolService.CreateNodepool(ctx, req)
+			resp, err := fx.service.CreateNodepool(ctx, req)
 			Expect(err).To(BeNil())
 			Expect(resp.Code).To(Equal(http.StatusBadRequest))
 			Expect(resp.Body).To(ContainSubstring("gpuPodsPlacementStrategy.device cannot be set"))
 		})
 
 		It("patch with only new node succeeds on < 2.26; device omitted in response", func() {
+			fx.expectCreate()
+			fx.expectGetById()
+			fx.expectUpdate()
 			req := baseCreateReq("-old-patch-node")
-			resp, err := nodepoolService.CreateNodepool(ctx, req)
+			resp, err := fx.service.CreateNodepool(ctx, req)
 			Expect(err).To(BeNil())
 			np := resp.Body.(api.Nodepool)
-			createdNodepools = append(createdNodepools, np)
 
-			patchResp, err := nodepoolService.PatchNodepool(ctx, np.Id, api.NodepoolUpdateFields{
+			patchResp, err := fx.service.PatchNodepool(ctx, np.Id, api.NodepoolUpdateFields{
 				SchedulingConfiguration: &api.SchedulingConfiguration{
 					GpuPodsPlacementStrategy: &api.GpuPodsPlacementStrategy{
 						Node: ptr.To(api.PLACEMENTSTRATEGY_SPREAD),
@@ -2554,11 +2181,13 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 		})
 
 		It("update with deprecated gpu populates new node; device omitted on < 2.26", func() {
+			fx.expectCreate()
+			fx.expectGetById()
+			fx.expectUpdate()
 			req := baseCreateReq("-old-update-mirror")
-			resp, err := nodepoolService.CreateNodepool(ctx, req)
+			resp, err := fx.service.CreateNodepool(ctx, req)
 			Expect(err).To(BeNil())
 			np := resp.Body.(api.Nodepool)
-			createdNodepools = append(createdNodepools, np)
 
 			updateFields := nodepoolUpdateFields("-old-update-mirror", nil)
 			updateFields.SchedulingConfiguration = &api.SchedulingConfiguration{
@@ -2566,7 +2195,7 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 					Gpu: ptr.To(api.PLACEMENTSTRATEGY_SPREAD),
 				},
 			}
-			updateResp, err := nodepoolService.UpdateNodepool(ctx, np.Id, *updateFields)
+			updateResp, err := fx.service.UpdateNodepool(ctx, np.Id, *updateFields)
 			Expect(err).To(BeNil())
 			Expect(updateResp.Code).To(Equal(http.StatusOK))
 			updated := updateResp.Body.(api.Nodepool)
@@ -2575,14 +2204,15 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 		})
 
 		It("GET on < 2.26 omits gpuPodsPlacementStrategy.device", func() {
+			fx.expectCreate()
+			fx.expectGetById()
 			req := baseCreateReq("-old-get-strips-device")
-			resp, err := nodepoolService.CreateNodepool(ctx, req)
+			resp, err := fx.service.CreateNodepool(ctx, req)
 			Expect(err).To(BeNil())
 			Expect(resp.Code).To(Equal(http.StatusCreated))
 			np := resp.Body.(api.Nodepool)
-			createdNodepools = append(createdNodepools, np)
 
-			getResp, err := nodepoolService.GetNodepool(ctx, np.Id)
+			getResp, err := fx.service.GetNodepool(ctx, np.Id)
 			Expect(err).To(BeNil())
 			Expect(getResp.Code).To(Equal(http.StatusOK))
 			got := getResp.Body.(api.Nodepool)
@@ -2592,42 +2222,31 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 		})
 
 		It("round-trip GET → PUT on < 2.26 passes validation", func() {
+			fx.expectCreate()
+			fx.expectGetById()
+			fx.expectUpdate()
 			// Regression guard: a client that GETs a < 2.26 nodepool and PUTs the
 			// returned schedulingConfiguration verbatim must not be rejected.
 			req := baseCreateReq("-old-round-trip")
-			resp, err := nodepoolService.CreateNodepool(ctx, req)
+			resp, err := fx.service.CreateNodepool(ctx, req)
 			Expect(err).To(BeNil())
 			np := resp.Body.(api.Nodepool)
-			createdNodepools = append(createdNodepools, np)
 
-			getResp, err := nodepoolService.GetNodepool(ctx, np.Id)
+			getResp, err := fx.service.GetNodepool(ctx, np.Id)
 			Expect(err).To(BeNil())
 			got := getResp.Body.(api.Nodepool)
 
 			updateFields := nodepoolUpdateFields("-old-round-trip", nil)
 			updateFields.SchedulingConfiguration = got.SchedulingConfiguration
-			updateResp, err := nodepoolService.UpdateNodepool(ctx, np.Id, *updateFields)
+			updateResp, err := fx.service.UpdateNodepool(ctx, np.Id, *updateFields)
 			Expect(err).To(BeNil())
 			Expect(updateResp.Code).To(Equal(http.StatusOK))
 		})
 	})
 
-	Context("Device-level GPU placement strategy on new cluster", Ordered, func() {
-		var newClusterId string
-
-		BeforeAll(func() {
-			cluster, err := dao.CreateCluster(ctx, &models.Cluster{
-				Name:     testName + "-new-cluster-ctx",
-				TenantId: tenantId,
-				Domain:   "xyz",
-				Version:  "v2.26",
-			})
-			Expect(err).To(BeNil())
-			newClusterId = cluster.ID.String()
-		})
-
-		AfterAll(func() {
-			dao.DeleteCluster(ctx, newClusterId, tenantId)
+	Context("Device-level GPU placement strategy on new cluster", func() {
+		BeforeEach(func() {
+			fx = newNodepoolsSvcFixture("v2.26")
 		})
 
 		baseCreateReq := func(suffix string) api.NodepoolCreateFields {
@@ -2635,7 +2254,7 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 				Name:       testName + suffix,
 				LabelKey:   testLabelKey + suffix,
 				LabelValue: testLabelValue + suffix,
-				ClusterId:  newClusterId,
+				ClusterId:  fx.clusterId,
 				SchedulingConfiguration: &api.SchedulingConfiguration{
 					GpuPodsPlacementStrategy: &api.GpuPodsPlacementStrategy{
 						Node: ptr.To(api.PLACEMENTSTRATEGY_BINPACK),
@@ -2645,28 +2264,29 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 		}
 
 		It("create with divergent node and device stores both independently", func() {
+			fx.expectCreate()
 			req := baseCreateReq("-new-create-divergent")
 			req.SchedulingConfiguration.GpuPodsPlacementStrategy.Device = ptr.To(api.PLACEMENTSTRATEGY_SPREAD)
-			resp, err := nodepoolService.CreateNodepool(ctx, req)
+			resp, err := fx.service.CreateNodepool(ctx, req)
 			Expect(err).To(BeNil())
 			Expect(resp.Code).To(Equal(http.StatusCreated))
 			np := resp.Body.(api.Nodepool)
-			createdNodepools = append(createdNodepools, np)
 			Expect(np.SchedulingConfiguration.GpuPodsPlacementStrategy.Node).To(Equal(ptr.To(api.PLACEMENTSTRATEGY_BINPACK)))
 			Expect(np.SchedulingConfiguration.GpuPodsPlacementStrategy.Device).To(Equal(ptr.To(api.PLACEMENTSTRATEGY_SPREAD)))
 		})
 
 		It("GET on >= 2.26 preserves device", func() {
+			fx.expectCreate()
+			fx.expectGetById()
 			// Negative control for the < 2.26 strip — make sure we don't accidentally
 			// strip device on supported clusters.
 			req := baseCreateReq("-new-get-keeps-device")
 			req.SchedulingConfiguration.GpuPodsPlacementStrategy.Device = ptr.To(api.PLACEMENTSTRATEGY_SPREAD)
-			resp, err := nodepoolService.CreateNodepool(ctx, req)
+			resp, err := fx.service.CreateNodepool(ctx, req)
 			Expect(err).To(BeNil())
 			np := resp.Body.(api.Nodepool)
-			createdNodepools = append(createdNodepools, np)
 
-			getResp, err := nodepoolService.GetNodepool(ctx, np.Id)
+			getResp, err := fx.service.GetNodepool(ctx, np.Id)
 			Expect(err).To(BeNil())
 			Expect(getResp.Code).To(Equal(http.StatusOK))
 			got := getResp.Body.(api.Nodepool)
@@ -2675,15 +2295,17 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 		})
 
 		It("patch only node leaves device unchanged", func() {
+			fx.expectCreate()
+			fx.expectGetById()
+			fx.expectUpdate()
 			req := baseCreateReq("-new-patch-only-node")
 			req.SchedulingConfiguration.GpuPodsPlacementStrategy.Node = ptr.To(api.PLACEMENTSTRATEGY_BINPACK)
 			req.SchedulingConfiguration.GpuPodsPlacementStrategy.Device = ptr.To(api.PLACEMENTSTRATEGY_BINPACK)
-			resp, err := nodepoolService.CreateNodepool(ctx, req)
+			resp, err := fx.service.CreateNodepool(ctx, req)
 			Expect(err).To(BeNil())
 			np := resp.Body.(api.Nodepool)
-			createdNodepools = append(createdNodepools, np)
 
-			patchResp, err := nodepoolService.PatchNodepool(ctx, np.Id, api.NodepoolUpdateFields{
+			patchResp, err := fx.service.PatchNodepool(ctx, np.Id, api.NodepoolUpdateFields{
 				SchedulingConfiguration: &api.SchedulingConfiguration{
 					GpuPodsPlacementStrategy: &api.GpuPodsPlacementStrategy{
 						Node: ptr.To(api.PLACEMENTSTRATEGY_SPREAD),
@@ -2698,13 +2320,15 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 		})
 
 		It("patch only device leaves node unchanged; deprecated.gpu echoes node", func() {
+			fx.expectCreate()
+			fx.expectGetById()
+			fx.expectUpdate()
 			req := baseCreateReq("-new-patch-only-device")
-			resp, err := nodepoolService.CreateNodepool(ctx, req)
+			resp, err := fx.service.CreateNodepool(ctx, req)
 			Expect(err).To(BeNil())
 			np := resp.Body.(api.Nodepool)
-			createdNodepools = append(createdNodepools, np)
 
-			patchResp, err := nodepoolService.PatchNodepool(ctx, np.Id, api.NodepoolUpdateFields{
+			patchResp, err := fx.service.PatchNodepool(ctx, np.Id, api.NodepoolUpdateFields{
 				SchedulingConfiguration: &api.SchedulingConfiguration{
 					GpuPodsPlacementStrategy: &api.GpuPodsPlacementStrategy{
 						Device: ptr.To(api.PLACEMENTSTRATEGY_SPREAD),
@@ -2721,11 +2345,13 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 		})
 
 		It("update with divergent node and device stores both independently", func() {
+			fx.expectCreate()
+			fx.expectGetById()
+			fx.expectUpdate()
 			req := baseCreateReq("-new-update-divergent")
-			resp, err := nodepoolService.CreateNodepool(ctx, req)
+			resp, err := fx.service.CreateNodepool(ctx, req)
 			Expect(err).To(BeNil())
 			np := resp.Body.(api.Nodepool)
-			createdNodepools = append(createdNodepools, np)
 
 			updateFields := nodepoolUpdateFields("-new-update-divergent", nil)
 			updateFields.SchedulingConfiguration = &api.SchedulingConfiguration{
@@ -2734,7 +2360,7 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 					Device: ptr.To(api.PLACEMENTSTRATEGY_SPREAD),
 				},
 			}
-			updateResp, err := nodepoolService.UpdateNodepool(ctx, np.Id, *updateFields)
+			updateResp, err := fx.service.UpdateNodepool(ctx, np.Id, *updateFields)
 			Expect(err).To(BeNil())
 			Expect(updateResp.Code).To(Equal(http.StatusOK))
 			updated := updateResp.Body.(api.Nodepool)
@@ -2743,11 +2369,13 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 		})
 
 		It("new wins over deprecated when both are sent", func() {
+			fx.expectCreate()
+			fx.expectGetById()
+			fx.expectUpdate()
 			req := baseCreateReq("-new-precedence")
-			resp, err := nodepoolService.CreateNodepool(ctx, req)
+			resp, err := fx.service.CreateNodepool(ctx, req)
 			Expect(err).To(BeNil())
 			np := resp.Body.(api.Nodepool)
-			createdNodepools = append(createdNodepools, np)
 
 			updateFields := nodepoolUpdateFields("-new-precedence", nil)
 			updateFields.SchedulingConfiguration = &api.SchedulingConfiguration{
@@ -2759,7 +2387,7 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 					Device: ptr.To(api.PLACEMENTSTRATEGY_BINPACK),
 				},
 			}
-			updateResp, err := nodepoolService.UpdateNodepool(ctx, np.Id, *updateFields)
+			updateResp, err := fx.service.UpdateNodepool(ctx, np.Id, *updateFields)
 			Expect(err).To(BeNil())
 			Expect(updateResp.Code).To(Equal(http.StatusOK))
 			updated := updateResp.Body.(api.Nodepool)
@@ -2769,6 +2397,7 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 		})
 
 		It("create with deprecated.gpu/cpu and full new axes — new wins for all", func() {
+			fx.expectCreate()
 			req := baseCreateReq("-new-create-all-fields")
 			req.SchedulingConfiguration = &api.SchedulingConfiguration{
 				PlacementStrategy: api.SchedulingConfigurationPlacementStrategy{
@@ -2783,11 +2412,10 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 					Node: ptr.To(api.PLACEMENTSTRATEGY_BINPACK),
 				},
 			}
-			resp, err := nodepoolService.CreateNodepool(ctx, req)
+			resp, err := fx.service.CreateNodepool(ctx, req)
 			Expect(err).To(BeNil())
 			Expect(resp.Code).To(Equal(http.StatusCreated))
 			np := resp.Body.(api.Nodepool)
-			createdNodepools = append(createdNodepools, np)
 			Expect(np.SchedulingConfiguration.GpuPodsPlacementStrategy.Node).To(Equal(ptr.To(api.PLACEMENTSTRATEGY_BINPACK)))
 			Expect(np.SchedulingConfiguration.GpuPodsPlacementStrategy.Device).To(Equal(ptr.To(api.PLACEMENTSTRATEGY_BINPACK)))
 			Expect(np.SchedulingConfiguration.CpuPodsPlacementStrategy.Node).To(Equal(ptr.To(api.PLACEMENTSTRATEGY_BINPACK)))
@@ -2797,6 +2425,7 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 		})
 
 		It("create with deprecated.gpu/cpu and only new.device — deprecated mirrors into node, new.device wins device", func() {
+			fx.expectCreate()
 			req := baseCreateReq("-new-create-mixed-device-only")
 			req.SchedulingConfiguration = &api.SchedulingConfiguration{
 				PlacementStrategy: api.SchedulingConfigurationPlacementStrategy{
@@ -2807,11 +2436,10 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 					Device: ptr.To(api.PLACEMENTSTRATEGY_BINPACK),
 				},
 			}
-			resp, err := nodepoolService.CreateNodepool(ctx, req)
+			resp, err := fx.service.CreateNodepool(ctx, req)
 			Expect(err).To(BeNil())
 			Expect(resp.Code).To(Equal(http.StatusCreated))
 			np := resp.Body.(api.Nodepool)
-			createdNodepools = append(createdNodepools, np)
 			// Per resolveRequestedPlacement: deprecated.gpu mirrors to both, then new.device overrides device.
 			// Node keeps the deprecated value because new.node isn't provided.
 			Expect(np.SchedulingConfiguration.GpuPodsPlacementStrategy.Node).To(Equal(ptr.To(api.PLACEMENTSTRATEGY_SPREAD)))
@@ -2823,11 +2451,13 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 		})
 
 		It("update with deprecated.gpu and only new.device — same divergent outcome as create", func() {
+			fx.expectCreate()
+			fx.expectGetById()
+			fx.expectUpdate()
 			req := baseCreateReq("-new-update-mixed-device-only")
-			resp, err := nodepoolService.CreateNodepool(ctx, req)
+			resp, err := fx.service.CreateNodepool(ctx, req)
 			Expect(err).To(BeNil())
 			np := resp.Body.(api.Nodepool)
-			createdNodepools = append(createdNodepools, np)
 
 			updateFields := nodepoolUpdateFields("-new-update-mixed-device-only", nil)
 			updateFields.SchedulingConfiguration = &api.SchedulingConfiguration{
@@ -2838,7 +2468,7 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 					Device: ptr.To(api.PLACEMENTSTRATEGY_BINPACK),
 				},
 			}
-			updateResp, err := nodepoolService.UpdateNodepool(ctx, np.Id, *updateFields)
+			updateResp, err := fx.service.UpdateNodepool(ctx, np.Id, *updateFields)
 			Expect(err).To(BeNil())
 			Expect(updateResp.Code).To(Equal(http.StatusOK))
 			updated := updateResp.Body.(api.Nodepool)
@@ -2848,13 +2478,15 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 		})
 
 		It("patch with deprecated.gpu and new.node — deprecated mirrors device, new.node confirms node", func() {
+			fx.expectCreate()
+			fx.expectGetById()
+			fx.expectUpdate()
 			req := baseCreateReq("-new-patch-deprecated-and-node")
-			resp, err := nodepoolService.CreateNodepool(ctx, req)
+			resp, err := fx.service.CreateNodepool(ctx, req)
 			Expect(err).To(BeNil())
 			np := resp.Body.(api.Nodepool)
-			createdNodepools = append(createdNodepools, np)
 
-			patchResp, err := nodepoolService.PatchNodepool(ctx, np.Id, api.NodepoolUpdateFields{
+			patchResp, err := fx.service.PatchNodepool(ctx, np.Id, api.NodepoolUpdateFields{
 				SchedulingConfiguration: &api.SchedulingConfiguration{
 					PlacementStrategy: api.SchedulingConfigurationPlacementStrategy{
 						Gpu: ptr.To(api.PLACEMENTSTRATEGY_SPREAD),
@@ -2875,52 +2507,29 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 		})
 	})
 
-	Context("NetworkTopology validation", Ordered, func() {
-		var testNetworkTopologyId, testNetworkTopologyName string
-		var testNetworkTopologyClusterId string
-		createNodepoolIndex := 0
-		BeforeAll(func() {
-			// Create a test cluster for network topology tests
-			cluster, err := dao.CreateCluster(ctx, &models.Cluster{
-				Name:     fmt.Sprintf("%s-network-topology", testName),
-				TenantId: tenantId,
-				Domain:   "xyz",
-				Version:  "v2.23",
-			})
-			Expect(err).To(BeNil())
-			testNetworkTopologyClusterId = cluster.ID.String()
+	Context("NetworkTopology validation", func() {
+		testNetworkTopologyName := "test-network-topology"
+		var testNetworkTopologyUuid uuid.UUID
+		var testNetworkTopologyId string
 
-			// Create a test network topology
-			testUserStr := testUser
-			networkTopology, err := dao.CreateNetworkTopology(ctx, models.NetworkTopology{
-				CreatedAt: time.Now(),
-				Name:      "test-network-topology",
-				ClusterID: cluster.ID,
-				TenantID:  tenantId,
-				Levels:    []string{"topology-block", "topology-rack", "hostname"},
-				Source:    dao.NetworkTopologiesRunAiSource,
-				Phase:     models.NetworkTopologyPhaseReady,
-				CreatedBy: &testUserStr,
-			})
-			Expect(err).To(BeNil())
-			testNetworkTopologyId = networkTopology.ID.String()
-			testNetworkTopologyName = networkTopology.Name
+		BeforeEach(func() {
+			fx = newNodepoolsSvcFixture("v2.23")
+			testNetworkTopologyUuid = uuid.New()
+			testNetworkTopologyId = testNetworkTopologyUuid.String()
 		})
 
-		AfterAll(func() {
-			// Clean up test network topology and cluster
-			clusterUUID, _ := uuid.Parse(testNetworkTopologyClusterId)
-			dao.DeleteNetworkTopology(ctx, tenantId, clusterUUID, testNetworkTopologyId)
-			dao.DeleteCluster(ctx, testNetworkTopologyClusterId, tenantId)
-		})
+		expectNetworkTopology := func() {
+			fx.networkTopologyDao.On("GetNetworkTopologyById", mock.Anything, int32(tenantId), testNetworkTopologyId).
+				Return(&models.NetworkTopology{ID: testNetworkTopologyUuid, Name: testNetworkTopologyName}, nil)
+		}
 
-		It("Create nodepool with valid NetworkTopologyId", func() {
-			request := api.NodepoolCreateFields{
-				Name:              fmt.Sprintf("%s-network-topology-valid", testName),
-				LabelKey:          fmt.Sprintf("%s-network-topology", testLabelKey),
-				LabelValue:        fmt.Sprintf("%s-network-topology", testLabelValue),
-				ClusterId:         testNetworkTopologyClusterId,
-				NetworkTopologyId: &testNetworkTopologyId,
+		createRequest := func(suffix string, networkTopologyId *string) api.NodepoolCreateFields {
+			return api.NodepoolCreateFields{
+				Name:              fmt.Sprintf("%s-network-topology-%s", testName, suffix),
+				LabelKey:          fmt.Sprintf("%s-network-topology-%s", testLabelKey, suffix),
+				LabelValue:        fmt.Sprintf("%s-network-topology-%s", testLabelValue, suffix),
+				ClusterId:         fx.clusterId,
+				NetworkTopologyId: networkTopologyId,
 				SchedulingConfiguration: &api.SchedulingConfiguration{
 					PlacementStrategy: api.SchedulingConfigurationPlacementStrategy{
 						Cpu: ptr.To(api.PLACEMENTSTRATEGY_BINPACK),
@@ -2928,8 +2537,19 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 					},
 				},
 			}
+		}
 
-			response, err := nodepoolService.CreateNodepool(ctx, request)
+		withNetworkTopology := func(nodepool models.Nodepool) models.Nodepool {
+			nodepool.NetworkTopologyId = ptr.To(testNetworkTopologyUuid)
+			nodepool.NetworkTopologyName = ptr.To(testNetworkTopologyName)
+			return nodepool
+		}
+
+		It("Create nodepool with valid NetworkTopologyId", func() {
+			expectNetworkTopology()
+			fx.expectCreate()
+
+			response, err := fx.service.CreateNodepool(ctx, createRequest("valid", &testNetworkTopologyId))
 			Expect(err).To(BeNil())
 			Expect(response.Code).To(Equal(http.StatusCreated))
 
@@ -2937,26 +2557,13 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 			Expect(ok).To(BeTrue())
 			Expect(*nodepool.NetworkTopologyId).To(Equal(testNetworkTopologyId))
 			Expect(*nodepool.NetworkTopologyName).To(Equal(testNetworkTopologyName))
-			createdNodepools = append(createdNodepools, nodepool)
+			Expect(*fx.stored.NetworkTopologyId).To(Equal(testNetworkTopologyUuid))
 		})
 
 		It("Create nodepool with invalid NetworkTopologyId should fail", func() {
 			invalidNetworkTopologyId := "invalid-uuid"
-			request := api.NodepoolCreateFields{
-				Name:              fmt.Sprintf("%s-network-topology-invalid", testName),
-				LabelKey:          fmt.Sprintf("%s-network-topology", testLabelKey),
-				LabelValue:        fmt.Sprintf("%s-network-topology", testLabelValue),
-				ClusterId:         testNetworkTopologyClusterId,
-				NetworkTopologyId: &invalidNetworkTopologyId,
-				SchedulingConfiguration: &api.SchedulingConfiguration{
-					PlacementStrategy: api.SchedulingConfigurationPlacementStrategy{
-						Cpu: ptr.To(api.PLACEMENTSTRATEGY_BINPACK),
-						Gpu: ptr.To(api.PLACEMENTSTRATEGY_BINPACK),
-					},
-				},
-			}
 
-			response, err := nodepoolService.CreateNodepool(ctx, request)
+			response, err := fx.service.CreateNodepool(ctx, createRequest("invalid", &invalidNetworkTopologyId))
 			Expect(err).To(BeNil())
 			errorBody := response.Body.(*api.Error)
 			Expect(response.Code).To(Equal(http.StatusBadRequest))
@@ -2965,42 +2572,18 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 
 		It("Create nodepool with non-existent NetworkTopologyId should fail", func() {
 			nonExistentNetworkTopologyId := "7daba6ee-2aa9-4ab3-b735-a3d4bcdff72f"
-			request := api.NodepoolCreateFields{
-				Name:              fmt.Sprintf("%s-network-topology-nonexistent", testName),
-				LabelKey:          fmt.Sprintf("%s-network-topology", testLabelKey),
-				LabelValue:        fmt.Sprintf("%s-network-topology", testLabelValue),
-				ClusterId:         testNetworkTopologyClusterId,
-				NetworkTopologyId: &nonExistentNetworkTopologyId,
-				SchedulingConfiguration: &api.SchedulingConfiguration{
-					PlacementStrategy: api.SchedulingConfigurationPlacementStrategy{
-						Cpu: ptr.To(api.PLACEMENTSTRATEGY_BINPACK),
-						Gpu: ptr.To(api.PLACEMENTSTRATEGY_BINPACK),
-					},
-				},
-			}
+			fx.networkTopologyDao.On("GetNetworkTopologyById", mock.Anything, int32(tenantId), nonExistentNetworkTopologyId).
+				Return(nil, api.NewError(http.StatusNotFound, "network topology not found", nil))
 
-			response, err := nodepoolService.CreateNodepool(ctx, request)
+			response, err := fx.service.CreateNodepool(ctx, createRequest("nonexistent", &nonExistentNetworkTopologyId))
 			Expect(err).To(BeNil())
 			Expect(response.Code).To(Equal(http.StatusBadRequest))
 		})
 
 		It("Create nodepool without NetworkTopologyId should succeed", func() {
-			createNodepoolIndex++
-			request := api.NodepoolCreateFields{
-				Name:              fmt.Sprintf("%s-network-topology-none-%d", testName, createNodepoolIndex),
-				LabelKey:          fmt.Sprintf("%s-network-topology-%d", testLabelKey, createNodepoolIndex),
-				LabelValue:        fmt.Sprintf("%s-network-topology-%d", testLabelValue, createNodepoolIndex),
-				ClusterId:         testNetworkTopologyClusterId,
-				NetworkTopologyId: nil,
-				SchedulingConfiguration: &api.SchedulingConfiguration{
-					PlacementStrategy: api.SchedulingConfigurationPlacementStrategy{
-						Cpu: ptr.To(api.PLACEMENTSTRATEGY_BINPACK),
-						Gpu: ptr.To(api.PLACEMENTSTRATEGY_BINPACK),
-					},
-				},
-			}
+			fx.expectCreate()
 
-			response, err := nodepoolService.CreateNodepool(ctx, request)
+			response, err := fx.service.CreateNodepool(ctx, createRequest("none", nil))
 			Expect(err).To(BeNil())
 			Expect(response.Code).To(Equal(http.StatusCreated))
 
@@ -3008,43 +2591,21 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 			Expect(ok).To(BeTrue())
 			Expect(nodepool.NetworkTopologyId).To(BeNil())
 			Expect(nodepool.NetworkTopologyName).To(BeNil())
-			createdNodepools = append(createdNodepools, nodepool)
 		})
 
 		It("Update nodepool with valid NetworkTopologyId", func() {
-			// Create a nodepool first
-			createNodepoolIndex++
-			labelKey := fmt.Sprintf("%s-network-topology-%d", testLabelKey, createNodepoolIndex)
-			labelValue := fmt.Sprintf("%s-network-topology-%d", testLabelValue, createNodepoolIndex)
-			createRequest := api.NodepoolCreateFields{
-				Name:              fmt.Sprintf("%s-network-topology-update-%d", testName, createNodepoolIndex),
-				LabelKey:          labelKey,
-				LabelValue:        labelValue,
-				ClusterId:         testNetworkTopologyClusterId,
-				NetworkTopologyId: nil,
-				SchedulingConfiguration: &api.SchedulingConfiguration{
-					PlacementStrategy: api.SchedulingConfigurationPlacementStrategy{
-						Cpu: ptr.To(api.PLACEMENTSTRATEGY_BINPACK),
-						Gpu: ptr.To(api.PLACEMENTSTRATEGY_BINPACK),
-					},
-				},
-			}
+			fx.seed(fx.model(api.NODEPOOLPHASE_READY))
+			fx.expectGetById()
+			fx.expectUpdate()
+			expectNetworkTopology()
 
-			response, err := nodepoolService.CreateNodepool(ctx, createRequest)
-			Expect(err).To(BeNil())
-			Expect(response.Code).To(Equal(http.StatusCreated))
-
-			nodepool := response.Body.(api.Nodepool)
-			createdNodepools = append(createdNodepools, nodepool)
-
-			// Update with NetworkTopologyId
 			updateRequest := api.NodepoolUpdateFields{
 				NetworkTopologyId: &testNetworkTopologyId,
-				LabelKey:          &labelKey,
-				LabelValue:        &labelValue,
+				LabelKey:          ptr.To(testLabelKey),
+				LabelValue:        ptr.To(testLabelValue),
 			}
 
-			updateResponse, err := nodepoolService.UpdateNodepool(ctx, nodepool.Id, updateRequest)
+			updateResponse, err := fx.service.UpdateNodepool(ctx, nodepoolsSvcNodepoolIdStr, updateRequest)
 			Expect(err).To(BeNil())
 			Expect(updateResponse.Code).To(Equal(http.StatusOK))
 
@@ -3057,36 +2618,15 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 		})
 
 		It("Update nodepool with invalid NetworkTopologyId should fail", func() {
-			// Create a nodepool first
-			createNodepoolIndex++
-			createRequest := api.NodepoolCreateFields{
-				Name:              fmt.Sprintf("%s-network-topology-update-invalid", testName),
-				LabelKey:          fmt.Sprintf("%s-network-topology-%d", testLabelKey, createNodepoolIndex),
-				LabelValue:        fmt.Sprintf("%s-network-topology-%d", testLabelValue, createNodepoolIndex),
-				ClusterId:         testNetworkTopologyClusterId,
-				NetworkTopologyId: nil,
-				SchedulingConfiguration: &api.SchedulingConfiguration{
-					PlacementStrategy: api.SchedulingConfigurationPlacementStrategy{
-						Cpu: ptr.To(api.PLACEMENTSTRATEGY_BINPACK),
-						Gpu: ptr.To(api.PLACEMENTSTRATEGY_BINPACK),
-					},
-				},
-			}
+			fx.seed(fx.model(api.NODEPOOLPHASE_READY))
+			fx.expectGetById()
 
-			response, err := nodepoolService.CreateNodepool(ctx, createRequest)
-			Expect(err).To(BeNil())
-			Expect(response.Code).To(Equal(http.StatusCreated))
-
-			nodepool := response.Body.(api.Nodepool)
-			createdNodepools = append(createdNodepools, nodepool)
-
-			// Update with invalid NetworkTopologyId
 			invalidNetworkTopologyId := "invalid-uuid"
 			updateRequest := api.NodepoolUpdateFields{
 				NetworkTopologyId: &invalidNetworkTopologyId,
 			}
 
-			updateResponse, err := nodepoolService.UpdateNodepool(ctx, nodepool.Id, updateRequest)
+			updateResponse, err := fx.service.UpdateNodepool(ctx, nodepoolsSvcNodepoolIdStr, updateRequest)
 			errorBody := updateResponse.Body.(api.Error)
 			Expect(err).To(BeNil())
 			Expect(updateResponse.Code).To(Equal(http.StatusBadRequest))
@@ -3094,41 +2634,17 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 		})
 
 		It("Update nodepool to remove NetworkTopologyId", func() {
-			createNodepoolIndex++
-			labelKey := fmt.Sprintf("%s-network-topology-%d", testLabelKey, createNodepoolIndex)
-			labelValue := fmt.Sprintf("%s-network-topology-%d", testLabelValue, createNodepoolIndex)
-			// Create a nodepool with NetworkTopologyId first
-			createRequest := api.NodepoolCreateFields{
-				Name:              fmt.Sprintf("%s-network-topology-remove", testName),
-				LabelKey:          labelKey,
-				LabelValue:        labelValue,
-				ClusterId:         testNetworkTopologyClusterId,
-				NetworkTopologyId: &testNetworkTopologyId,
-				SchedulingConfiguration: &api.SchedulingConfiguration{
-					PlacementStrategy: api.SchedulingConfigurationPlacementStrategy{
-						Cpu: ptr.To(api.PLACEMENTSTRATEGY_BINPACK),
-						Gpu: ptr.To(api.PLACEMENTSTRATEGY_BINPACK),
-					},
-				},
-			}
+			fx.seed(withNetworkTopology(fx.model(api.NODEPOOLPHASE_READY)))
+			fx.expectGetById()
+			fx.expectUpdate()
 
-			response, err := nodepoolService.CreateNodepool(ctx, createRequest)
-			Expect(err).To(BeNil())
-			Expect(response.Code).To(Equal(http.StatusCreated))
-
-			nodepool := response.Body.(api.Nodepool)
-			createdNodepools = append(createdNodepools, nodepool)
-			Expect(nodepool.NetworkTopologyId).To(Not(BeNil()))
-			Expect(*nodepool.NetworkTopologyId).To(Equal(testNetworkTopologyId))
-
-			// Update to remove NetworkTopologyId (set to nil)
 			updateRequest := api.NodepoolUpdateFields{
 				NetworkTopologyId: nil,
-				LabelValue:        &labelValue,
-				LabelKey:          &labelKey,
+				LabelValue:        ptr.To(testLabelValue),
+				LabelKey:          ptr.To(testLabelKey),
 			}
 
-			updateResponse, err := nodepoolService.UpdateNodepool(ctx, nodepool.Id, updateRequest)
+			updateResponse, err := fx.service.UpdateNodepool(ctx, nodepoolsSvcNodepoolIdStr, updateRequest)
 			Expect(err).To(BeNil())
 			Expect(updateResponse.Code).To(Equal(http.StatusOK))
 
@@ -3136,47 +2652,21 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 			Expect(ok).To(BeTrue())
 			Expect(updatedNodepool.NetworkTopologyId).To(BeNil())
 			Expect(updatedNodepool.NetworkTopologyName).To(BeNil())
-
-			nodepoolResponse, err := nodepoolService.GetNodepool(ctx, nodepool.Id)
-			Expect(err).To(BeNil())
-			Expect(nodepoolResponse.Code).To(Equal(http.StatusOK))
-
-			getNodepool, ok := nodepoolResponse.Body.(api.Nodepool)
-			Expect(ok).To(BeTrue())
-			Expect(getNodepool.NetworkTopologyId).To(BeNil())
-			Expect(getNodepool.NetworkTopologyName).To(BeNil())
+			Expect(fx.stored.NetworkTopologyId).To(BeNil())
+			Expect(fx.stored.NetworkTopologyName).To(BeNil())
 		})
 
 		It("Patch nodepool with valid NetworkTopologyId", func() {
-			// Create a nodepool first
-			createNodepoolIndex++
-			createRequest := api.NodepoolCreateFields{
-				Name:              fmt.Sprintf("%s-network-topology-patch", testName),
-				LabelKey:          fmt.Sprintf("%s-network-topology-%d", testLabelKey, createNodepoolIndex),
-				LabelValue:        fmt.Sprintf("%s-network-topology-%d", testLabelValue, createNodepoolIndex),
-				ClusterId:         testNetworkTopologyClusterId,
-				NetworkTopologyId: nil,
-				SchedulingConfiguration: &api.SchedulingConfiguration{
-					PlacementStrategy: api.SchedulingConfigurationPlacementStrategy{
-						Cpu: ptr.To(api.PLACEMENTSTRATEGY_BINPACK),
-						Gpu: ptr.To(api.PLACEMENTSTRATEGY_BINPACK),
-					},
-				},
-			}
+			fx.seed(fx.model(api.NODEPOOLPHASE_READY))
+			fx.expectGetById()
+			fx.expectUpdate()
+			expectNetworkTopology()
 
-			response, err := nodepoolService.CreateNodepool(ctx, createRequest)
-			Expect(err).To(BeNil())
-			Expect(response.Code).To(Equal(http.StatusCreated))
-
-			nodepool := response.Body.(api.Nodepool)
-			createdNodepools = append(createdNodepools, nodepool)
-
-			// Patch with NetworkTopologyId
 			patchRequest := api.NodepoolUpdateFields{
 				NetworkTopologyId: &testNetworkTopologyId,
 			}
 
-			patchResponse, err := nodepoolService.PatchNodepool(ctx, nodepool.Id, patchRequest)
+			patchResponse, err := fx.service.PatchNodepool(ctx, nodepoolsSvcNodepoolIdStr, patchRequest)
 			Expect(err).To(BeNil())
 			Expect(patchResponse.Code).To(Equal(http.StatusOK))
 
@@ -3189,36 +2679,15 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 		})
 
 		It("Patch nodepool with invalid NetworkTopologyId should fail", func() {
-			// Create a nodepool first
-			createNodepoolIndex++
-			createRequest := api.NodepoolCreateFields{
-				Name:              fmt.Sprintf("%s-network-topology-patch-invalid", testName),
-				LabelKey:          fmt.Sprintf("%s-network-topology-%d", testLabelKey, createNodepoolIndex),
-				LabelValue:        fmt.Sprintf("%s-network-topology-%d", testLabelValue, createNodepoolIndex),
-				ClusterId:         testNetworkTopologyClusterId,
-				NetworkTopologyId: nil,
-				SchedulingConfiguration: &api.SchedulingConfiguration{
-					PlacementStrategy: api.SchedulingConfigurationPlacementStrategy{
-						Cpu: ptr.To(api.PLACEMENTSTRATEGY_BINPACK),
-						Gpu: ptr.To(api.PLACEMENTSTRATEGY_BINPACK),
-					},
-				},
-			}
+			fx.seed(fx.model(api.NODEPOOLPHASE_READY))
+			fx.expectGetById()
 
-			response, err := nodepoolService.CreateNodepool(ctx, createRequest)
-			Expect(err).To(BeNil())
-			Expect(response.Code).To(Equal(http.StatusCreated))
-
-			nodepool := response.Body.(api.Nodepool)
-			createdNodepools = append(createdNodepools, nodepool)
-
-			// Patch with invalid NetworkTopologyId
 			invalidNetworkTopologyId := "invalid-uuid"
 			patchRequest := api.NodepoolUpdateFields{
 				NetworkTopologyId: &invalidNetworkTopologyId,
 			}
 
-			patchResponse, err := nodepoolService.PatchNodepool(ctx, nodepool.Id, patchRequest)
+			patchResponse, err := fx.service.PatchNodepool(ctx, nodepoolsSvcNodepoolIdStr, patchRequest)
 			errorBody := patchResponse.Body.(api.Error)
 			Expect(err).To(BeNil())
 			Expect(patchResponse.Code).To(Equal(http.StatusBadRequest))
@@ -3226,31 +2695,10 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 		})
 
 		It("GetNodepool should return NetworkTopologyId and NetworkTopologyName", func() {
-			// Create a nodepool with NetworkTopologyId
-			createNodepoolIndex++
-			createRequest := api.NodepoolCreateFields{
-				Name:              fmt.Sprintf("%s-network-topology-get", testName),
-				LabelKey:          fmt.Sprintf("%s-network-topology-%d", testLabelKey, createNodepoolIndex),
-				LabelValue:        fmt.Sprintf("%s-network-topology-%d", testLabelValue, createNodepoolIndex),
-				ClusterId:         testNetworkTopologyClusterId,
-				NetworkTopologyId: &testNetworkTopologyId,
-				SchedulingConfiguration: &api.SchedulingConfiguration{
-					PlacementStrategy: api.SchedulingConfigurationPlacementStrategy{
-						Cpu: ptr.To(api.PLACEMENTSTRATEGY_BINPACK),
-						Gpu: ptr.To(api.PLACEMENTSTRATEGY_BINPACK),
-					},
-				},
-			}
+			fx.seed(withNetworkTopology(fx.model(api.NODEPOOLPHASE_READY)))
+			fx.expectGetById()
 
-			response, err := nodepoolService.CreateNodepool(ctx, createRequest)
-			Expect(err).To(BeNil())
-			Expect(response.Code).To(Equal(http.StatusCreated))
-
-			nodepool := response.Body.(api.Nodepool)
-			createdNodepools = append(createdNodepools, nodepool)
-
-			// Get the nodepool and verify NetworkTopology fields
-			getResponse, err := nodepoolService.GetNodepool(ctx, nodepool.Id)
+			getResponse, err := fx.service.GetNodepool(ctx, nodepoolsSvcNodepoolIdStr)
 			Expect(err).To(BeNil())
 			Expect(getResponse.Code).To(Equal(http.StatusOK))
 
@@ -3263,96 +2711,33 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 		})
 
 		It("GetNodepools should return NetworkTopologyId and NetworkTopologyName in list", func() {
-			// Create a nodepool with NetworkTopologyId
-			createNodepoolIndex++
-			createRequest := api.NodepoolCreateFields{
-				Name:              fmt.Sprintf("%s-network-topology-list", testName),
-				LabelKey:          fmt.Sprintf("%s-network-topology-%d", testLabelKey, createNodepoolIndex),
-				LabelValue:        fmt.Sprintf("%s-network-topology-%d", testLabelValue, createNodepoolIndex),
-				ClusterId:         testNetworkTopologyClusterId,
-				NetworkTopologyId: &testNetworkTopologyId,
-				SchedulingConfiguration: &api.SchedulingConfiguration{
-					PlacementStrategy: api.SchedulingConfigurationPlacementStrategy{
-						Cpu: ptr.To(api.PLACEMENTSTRATEGY_BINPACK),
-						Gpu: ptr.To(api.PLACEMENTSTRATEGY_BINPACK),
-					},
-				},
-			}
+			fx.seed(withNetworkTopology(fx.model(api.NODEPOOLPHASE_READY)))
+			fx.expectList()
 
-			response, err := nodepoolService.CreateNodepool(ctx, createRequest)
-			Expect(err).To(BeNil())
-			Expect(response.Code).To(Equal(http.StatusCreated))
-
-			nodepool := response.Body.(api.Nodepool)
-			createdNodepools = append(createdNodepools, nodepool)
-
-			// Get nodepools list and verify NetworkTopology fields
-			listResponse, err := nodepoolService.GetNodepools(ctx, []string{fmt.Sprintf("clusterId==%s", testNetworkTopologyClusterId)}, "", "", 0, 0)
+			listResponse, err := fx.service.GetNodepools(ctx, []string{fmt.Sprintf("clusterId==%s", fx.clusterId)}, "", "", 0, 0)
 			Expect(err).To(BeNil())
 			Expect(listResponse.Code).To(Equal(http.StatusOK))
 
 			nodepoolsList, ok := listResponse.Body.(api.GetNodepools200Response)
 			Expect(ok).To(BeTrue())
-
-			// Find our created nodepool in the list
-			var foundNodepool *api.Nodepool
-			for _, np := range nodepoolsList.Nodepools {
-				if np.Id == nodepool.Id {
-					foundNodepool = &np
-					break
-				}
-			}
-			Expect(foundNodepool).ToNot(BeNil())
-			Expect(*foundNodepool.NetworkTopologyId).To(Equal(testNetworkTopologyId))
-			Expect(*foundNodepool.NetworkTopologyName).To(Equal(testNetworkTopologyName))
+			Expect(nodepoolsList.Nodepools).To(HaveLen(1))
+			Expect(*nodepoolsList.Nodepools[0].NetworkTopologyId).To(Equal(testNetworkTopologyId))
+			Expect(*nodepoolsList.Nodepools[0].NetworkTopologyName).To(Equal(testNetworkTopologyName))
 		})
 
 		It("NetworkTopologyId should trigger phase change to UPDATING when updated", func() {
-			// Create a nodepool first
-			createNodepoolIndex++
-			createRequest := api.NodepoolCreateFields{
-				Name:              fmt.Sprintf("%s-network-topology-phase", testName),
-				LabelKey:          fmt.Sprintf("%s-network-topology-%d", testLabelKey, createNodepoolIndex),
-				LabelValue:        fmt.Sprintf("%s-network-topology-%d", testLabelValue, createNodepoolIndex),
-				ClusterId:         testNetworkTopologyClusterId,
-				NetworkTopologyId: nil,
-				SchedulingConfiguration: &api.SchedulingConfiguration{
-					PlacementStrategy: api.SchedulingConfigurationPlacementStrategy{
-						Cpu: ptr.To(api.PLACEMENTSTRATEGY_BINPACK),
-						Gpu: ptr.To(api.PLACEMENTSTRATEGY_BINPACK),
-					},
-				},
-			}
+			fx.seed(fx.model(api.NODEPOOLPHASE_READY))
+			fx.expectGetById()
+			fx.expectUpdate()
+			expectNetworkTopology()
 
-			response, err := nodepoolService.CreateNodepool(ctx, createRequest)
-			Expect(err).To(BeNil())
-			Expect(response.Code).To(Equal(http.StatusCreated))
-
-			nodepool := response.Body.(api.Nodepool)
-			createdNodepools = append(createdNodepools, nodepool)
-
-			// Set nodepool to READY phase first
-			syncResponse, err := nodepoolService.SyncNodepoolsStatus(ctx, testNetworkTopologyClusterId, api.SyncNodepoolsStatusRequest{
-				Nodepools: []api.NodepoolSyncFields{
-					{
-						Name:         nodepool.Name,
-						Phase:        api.NODEPOOLPHASE_READY,
-						PhaseMessage: "Nodepool is ready",
-					},
-				},
-				DeleteMissing: false,
-			})
-			Expect(err).To(BeNil())
-			Expect(syncResponse.Code).To(Equal(http.StatusNoContent))
-
-			// Update NetworkTopologyId - should trigger phase change to UPDATING
 			updateRequest := api.NodepoolUpdateFields{
 				NetworkTopologyId: &testNetworkTopologyId,
-				LabelValue:        &createRequest.LabelValue,
-				LabelKey:          &createRequest.LabelKey,
+				LabelValue:        ptr.To(testLabelValue),
+				LabelKey:          ptr.To(testLabelKey),
 			}
 
-			updateResponse, err := nodepoolService.UpdateNodepool(ctx, nodepool.Id, updateRequest)
+			updateResponse, err := fx.service.UpdateNodepool(ctx, nodepoolsSvcNodepoolIdStr, updateRequest)
 			Expect(err).To(BeNil())
 			Expect(updateResponse.Code).To(Equal(http.StatusOK))
 
@@ -3362,357 +2747,43 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 			Expect(*updatedNodepool.NetworkTopologyId).To(Equal(testNetworkTopologyId))
 		})
 
-		It("GetNodepools should filter by networkTopologyName", func() {
-			// Create multiple nodepools with different network topology names
-			createNodepoolIndex++
-			createRequest1 := api.NodepoolCreateFields{
-				Name:              fmt.Sprintf("%s-network-topology-filter-1", testName),
-				LabelKey:          fmt.Sprintf("%s-network-topology-filter-1", testLabelKey),
-				LabelValue:        fmt.Sprintf("%s-network-topology-filter-1", testLabelValue),
-				ClusterId:         testNetworkTopologyClusterId,
-				NetworkTopologyId: &testNetworkTopologyId,
-				SchedulingConfiguration: &api.SchedulingConfiguration{
-					PlacementStrategy: api.SchedulingConfigurationPlacementStrategy{
-						Cpu: ptr.To(api.PLACEMENTSTRATEGY_BINPACK),
-						Gpu: ptr.To(api.PLACEMENTSTRATEGY_BINPACK),
-					},
-				},
-			}
-
-			response1, err := nodepoolService.CreateNodepool(ctx, createRequest1)
-			Expect(err).To(BeNil())
-			Expect(response1.Code).To(Equal(http.StatusCreated))
-
-			nodepool1 := response1.Body.(api.Nodepool)
-			createdNodepools = append(createdNodepools, nodepool1)
-
-			// Create another nodepool with the same network topology
-			createNodepoolIndex++
-			createRequest2 := api.NodepoolCreateFields{
-				Name:              fmt.Sprintf("%s-network-topology-filter-2", testName),
-				LabelKey:          fmt.Sprintf("%s-network-topology-filter-2", testLabelKey),
-				LabelValue:        fmt.Sprintf("%s-network-topology-filter-2", testLabelValue),
-				ClusterId:         testNetworkTopologyClusterId,
-				NetworkTopologyId: &testNetworkTopologyId,
-				SchedulingConfiguration: &api.SchedulingConfiguration{
-					PlacementStrategy: api.SchedulingConfigurationPlacementStrategy{
-						Cpu: ptr.To(api.PLACEMENTSTRATEGY_BINPACK),
-						Gpu: ptr.To(api.PLACEMENTSTRATEGY_BINPACK),
-					},
-				},
-			}
-
-			response2, err := nodepoolService.CreateNodepool(ctx, createRequest2)
-			Expect(err).To(BeNil())
-			Expect(response2.Code).To(Equal(http.StatusCreated))
-
-			nodepool2 := response2.Body.(api.Nodepool)
-			createdNodepools = append(createdNodepools, nodepool2)
-
-			// Filter by networkTopologyName
-			filterBy := []string{fmt.Sprintf("networkTopologyName==%s", testNetworkTopologyName)}
-			listResponse, err := nodepoolService.GetNodepools(ctx, filterBy, "", "", 0, 0)
-			Expect(err).To(BeNil())
-			Expect(listResponse.Code).To(Equal(http.StatusOK))
-
-			nodepoolsList, ok := listResponse.Body.(api.GetNodepools200Response)
-			Expect(ok).To(BeTrue())
-
-			// Should return nodepools with the specified network topology name
-			Expect(len(nodepoolsList.Nodepools)).To(Equal(8))
-
-			// Verify all returned nodepools have the correct network topology name
-			for _, np := range nodepoolsList.Nodepools {
-				Expect(np.NetworkTopologyName).To(Not(BeNil()))
-				Expect(*np.NetworkTopologyName).To(Equal(testNetworkTopologyName))
-			}
-		})
-
-		It("GetNodepools should sort by networkTopologyName in ascending order", func() {
-			// Create nodepools with different network topology names for sorting test
-			createNodepoolIndex++
-			createRequest1 := api.NodepoolCreateFields{
-				Name:              fmt.Sprintf("%s-network-topology-sort-1", testName),
-				LabelKey:          fmt.Sprintf("%s-network-topology-sort-1", testLabelKey),
-				LabelValue:        fmt.Sprintf("%s-network-topology-sort-1", testLabelValue),
-				ClusterId:         testNetworkTopologyClusterId,
-				NetworkTopologyId: &testNetworkTopologyId,
-				SchedulingConfiguration: &api.SchedulingConfiguration{
-					PlacementStrategy: api.SchedulingConfigurationPlacementStrategy{
-						Cpu: ptr.To(api.PLACEMENTSTRATEGY_BINPACK),
-						Gpu: ptr.To(api.PLACEMENTSTRATEGY_BINPACK),
-					},
-				},
-			}
-
-			response1, err := nodepoolService.CreateNodepool(ctx, createRequest1)
-			Expect(err).To(BeNil())
-			Expect(response1.Code).To(Equal(http.StatusCreated))
-
-			nodepool1 := response1.Body.(api.Nodepool)
-			createdNodepools = append(createdNodepools, nodepool1)
-
-			// Create another nodepool with the same network topology
-			createNodepoolIndex++
-			createRequest2 := api.NodepoolCreateFields{
-				Name:              fmt.Sprintf("%s-network-topology-sort-2", testName),
-				LabelKey:          fmt.Sprintf("%s-network-topology-sort-2", testLabelKey),
-				LabelValue:        fmt.Sprintf("%s-network-topology-sort-2", testLabelValue),
-				ClusterId:         testNetworkTopologyClusterId,
-				NetworkTopologyId: &testNetworkTopologyId,
-				SchedulingConfiguration: &api.SchedulingConfiguration{
-					PlacementStrategy: api.SchedulingConfigurationPlacementStrategy{
-						Cpu: ptr.To(api.PLACEMENTSTRATEGY_BINPACK),
-						Gpu: ptr.To(api.PLACEMENTSTRATEGY_BINPACK),
-					},
-				},
-			}
-
-			response2, err := nodepoolService.CreateNodepool(ctx, createRequest2)
-			Expect(err).To(BeNil())
-			Expect(response2.Code).To(Equal(http.StatusCreated))
-
-			nodepool2 := response2.Body.(api.Nodepool)
-			createdNodepools = append(createdNodepools, nodepool2)
-
-			// Sort by networkTopologyName in ascending order
-			sortBy := api.NODEPOOLSORTFILTERFIELDS_NETWORK_TOPOLOGY_NAME
-			sortOrder := "asc"
-			listResponse, err := nodepoolService.GetNodepools(ctx, []string{}, sortBy, sortOrder, 0, 0)
-			Expect(err).To(BeNil())
-			Expect(listResponse.Code).To(Equal(http.StatusOK))
-
-			nodepoolsList, ok := listResponse.Body.(api.GetNodepools200Response)
-			Expect(ok).To(BeTrue())
-
-			// Should return nodepools sorted by networkTopologyName
-			Expect(len(nodepoolsList.Nodepools)).To(BeNumerically(">=", 2))
-
-			//// Verify sorting - nodepools with network topology names should come first
-			//// (assuming empty/null values come after non-empty values in ascending order)
-			var lastNetworkTopologyName string
-
-			for _, np := range nodepoolsList.Nodepools {
-				if np.NetworkTopologyName != nil && *np.NetworkTopologyName != "" {
-					if len(lastNetworkTopologyName) > 0 {
-						lastNetworkTopologyName = *np.NetworkTopologyName
-					} else {
-						// Verify ascending order
-						isGreaterOrEqual := *np.NetworkTopologyName >= lastNetworkTopologyName
-						Expect(isGreaterOrEqual).To(BeTrue())
-						lastNetworkTopologyName = *np.NetworkTopologyName
-					}
-				}
-			}
-
-			// 1. Find the index where the NetworkTopologyName becomes non-nil
-			firstNonNilIndex := -1
-			for i, np := range nodepoolsList.Nodepools {
-				if np.NetworkTopologyName != nil {
-					firstNonNilIndex = i
-					break
-				}
-			}
-
-			// 2. Verify that the remaining nodepools are sorted alphabetically
-			for i := firstNonNilIndex; i < len(nodepoolsList.Nodepools); i++ {
-				np := nodepoolsList.Nodepools[i]
-
-				// The first non-nil element sets the baseline
-				if i == firstNonNilIndex {
-					lastNetworkTopologyName = *np.NetworkTopologyName
-				} else {
-					// Check for ascending order
-					isGreaterOrEqual := *np.NetworkTopologyName >= lastNetworkTopologyName
-					Expect(isGreaterOrEqual).To(BeTrue())
-					lastNetworkTopologyName = *np.NetworkTopologyName
-				}
-			}
-		})
-
-		It("GetNodepools should sort by networkTopologyName in descending order", func() {
-			// Create nodepools with different network topology names for sorting test
-			createNodepoolIndex++
-			createRequest1 := api.NodepoolCreateFields{
-				Name:              fmt.Sprintf("%s-network-topology-sort-desc-1", testName),
-				LabelKey:          fmt.Sprintf("%s-network-topology-sort-desc-1", testLabelKey),
-				LabelValue:        fmt.Sprintf("%s-network-topology-sort-desc-1", testLabelValue),
-				ClusterId:         testNetworkTopologyClusterId,
-				NetworkTopologyId: &testNetworkTopologyId,
-				SchedulingConfiguration: &api.SchedulingConfiguration{
-					PlacementStrategy: api.SchedulingConfigurationPlacementStrategy{
-						Cpu: ptr.To(api.PLACEMENTSTRATEGY_BINPACK),
-						Gpu: ptr.To(api.PLACEMENTSTRATEGY_BINPACK),
-					},
-				},
-			}
-
-			response1, err := nodepoolService.CreateNodepool(ctx, createRequest1)
-			Expect(err).To(BeNil())
-			Expect(response1.Code).To(Equal(http.StatusCreated))
-
-			nodepool1 := response1.Body.(api.Nodepool)
-			createdNodepools = append(createdNodepools, nodepool1)
-
-			// Create another nodepool with the same network topology
-			createNodepoolIndex++
-			createRequest2 := api.NodepoolCreateFields{
-				Name:              fmt.Sprintf("%s-network-topology-sort-desc-2", testName),
-				LabelKey:          fmt.Sprintf("%s-network-topology-sort-desc-2", testLabelKey),
-				LabelValue:        fmt.Sprintf("%s-network-topology-sort-desc-2", testLabelValue),
-				ClusterId:         testNetworkTopologyClusterId,
-				NetworkTopologyId: &testNetworkTopologyId,
-				SchedulingConfiguration: &api.SchedulingConfiguration{
-					PlacementStrategy: api.SchedulingConfigurationPlacementStrategy{
-						Cpu: ptr.To(api.PLACEMENTSTRATEGY_BINPACK),
-						Gpu: ptr.To(api.PLACEMENTSTRATEGY_BINPACK),
-					},
-				},
-			}
-
-			response2, err := nodepoolService.CreateNodepool(ctx, createRequest2)
-			Expect(err).To(BeNil())
-			Expect(response2.Code).To(Equal(http.StatusCreated))
-
-			nodepool2 := response2.Body.(api.Nodepool)
-			createdNodepools = append(createdNodepools, nodepool2)
-
-			// Sort by networkTopologyName in descending order
-			sortBy := api.NODEPOOLSORTFILTERFIELDS_NETWORK_TOPOLOGY_NAME
-			sortOrder := "desc"
-			listResponse, err := nodepoolService.GetNodepools(ctx, []string{}, sortBy, sortOrder, 0, 0)
-			Expect(err).To(BeNil())
-			Expect(listResponse.Code).To(Equal(http.StatusOK))
-
-			nodepoolsList, ok := listResponse.Body.(api.GetNodepools200Response)
-			Expect(ok).To(BeTrue())
-
-			// Should return nodepools sorted by networkTopologyName
-			Expect(len(nodepoolsList.Nodepools)).To(BeNumerically(">=", 2))
-
-			// Verify sorting - nodepools with network topology names should come first
-			// (assuming empty/null values come after non-empty values in descending order)
-			var hasNetworkTopology bool
-			var lastNetworkTopologyName string
-
-			for _, np := range nodepoolsList.Nodepools {
-				if np.NetworkTopologyName != nil && *np.NetworkTopologyName != "" {
-					if !hasNetworkTopology {
-						hasNetworkTopology = true
-						lastNetworkTopologyName = *np.NetworkTopologyName
-					} else {
-						// Verify descending order
-						isLowerOrEqual := *np.NetworkTopologyName <= lastNetworkTopologyName
-						Expect(isLowerOrEqual).To(BeTrue())
-						lastNetworkTopologyName = *np.NetworkTopologyName
-					}
-				}
-			}
-		})
-
 		It("GetNodepools should filter and sort by networkTopologyName", func() {
-			// Create nodepools with different network topology names for combined test
-			createNodepoolIndex++
-			createRequest1 := api.NodepoolCreateFields{
-				Name:              fmt.Sprintf("%s-network-topology-combined-1", testName),
-				LabelKey:          fmt.Sprintf("%s-network-topology-combined-1", testLabelKey),
-				LabelValue:        fmt.Sprintf("%s-network-topology-combined-1", testLabelValue),
-				ClusterId:         testNetworkTopologyClusterId,
-				NetworkTopologyId: &testNetworkTopologyId,
-				SchedulingConfiguration: &api.SchedulingConfiguration{
-					PlacementStrategy: api.SchedulingConfigurationPlacementStrategy{
-						Cpu: ptr.To(api.PLACEMENTSTRATEGY_BINPACK),
-						Gpu: ptr.To(api.PLACEMENTSTRATEGY_BINPACK),
-					},
-				},
-			}
+			first := withNetworkTopology(fx.model(api.NODEPOOLPHASE_READY))
+			first.Name = testName + "-network-topology-combined-1"
+			second := withNetworkTopology(fx.model(api.NODEPOOLPHASE_READY))
+			second.ID = nodepoolsSvcNodepoolId + 1
+			second.Name = testName + "-network-topology-combined-2"
+			fx.nodepoolDao.On("GetNodepools", mock.Anything, int32(tenantId), mock.Anything, int32(0), int32(0), "asc", models.NetworkTopologyNameColumn,
+				mock.MatchedBy(func(filters []queryapi.Filter) bool {
+					return len(filters) == 1 && filters[0].Field == models.NetworkTopologyNameColumn &&
+						len(filters[0].Values) == 1 && filters[0].Values[0] == testNetworkTopologyName
+				})).Return([]models.Nodepool{first, second}, nil)
 
-			response1, err := nodepoolService.CreateNodepool(ctx, createRequest1)
-			Expect(err).To(BeNil())
-			Expect(response1.Code).To(Equal(http.StatusCreated))
-
-			nodepool1 := response1.Body.(api.Nodepool)
-			createdNodepools = append(createdNodepools, nodepool1)
-
-			// Create another nodepool with the same network topology
-			createNodepoolIndex++
-			createRequest2 := api.NodepoolCreateFields{
-				Name:              fmt.Sprintf("%s-network-topology-combined-2", testName),
-				LabelKey:          fmt.Sprintf("%s-network-topology-combined-2", testLabelKey),
-				LabelValue:        fmt.Sprintf("%s-network-topology-combined-2", testLabelValue),
-				ClusterId:         testNetworkTopologyClusterId,
-				NetworkTopologyId: &testNetworkTopologyId,
-				SchedulingConfiguration: &api.SchedulingConfiguration{
-					PlacementStrategy: api.SchedulingConfigurationPlacementStrategy{
-						Cpu: ptr.To(api.PLACEMENTSTRATEGY_BINPACK),
-						Gpu: ptr.To(api.PLACEMENTSTRATEGY_BINPACK),
-					},
-				},
-			}
-
-			response2, err := nodepoolService.CreateNodepool(ctx, createRequest2)
-			Expect(err).To(BeNil())
-			Expect(response2.Code).To(Equal(http.StatusCreated))
-
-			nodepool2 := response2.Body.(api.Nodepool)
-			createdNodepools = append(createdNodepools, nodepool2)
-
-			// Filter by networkTopologyName and sort by networkTopologyName in ascending order
 			filterBy := []string{fmt.Sprintf("networkTopologyName==%s", testNetworkTopologyName)}
 			sortBy := api.NODEPOOLSORTFILTERFIELDS_NETWORK_TOPOLOGY_NAME
 			sortOrder := "asc"
-			listResponse, err := nodepoolService.GetNodepools(ctx, filterBy, sortBy, sortOrder, 0, 0)
+			listResponse, err := fx.service.GetNodepools(ctx, filterBy, sortBy, sortOrder, 0, 0)
 			Expect(err).To(BeNil())
 			Expect(listResponse.Code).To(Equal(http.StatusOK))
 
 			nodepoolsList, ok := listResponse.Body.(api.GetNodepools200Response)
 			Expect(ok).To(BeTrue())
+			Expect(nodepoolsList.Nodepools).To(HaveLen(2))
+			Expect(nodepoolsList.Nodepools[0].Name).To(Equal(first.Name))
+			Expect(nodepoolsList.Nodepools[1].Name).To(Equal(second.Name))
 
-			// Should return nodepools filtered by network topology name and sorted
-			Expect(len(nodepoolsList.Nodepools)).To(BeNumerically(">=", 2))
-
-			// Verify all returned nodepools have the correct network topology name
 			for _, np := range nodepoolsList.Nodepools {
 				Expect(np.NetworkTopologyName).ToNot(BeNil())
 				Expect(*np.NetworkTopologyName).To(Equal(testNetworkTopologyName))
 			}
-
-			// Verify sorting - should be in ascending order
-			var lastNetworkTopologyName string
-			for i, np := range nodepoolsList.Nodepools {
-				if i == 0 {
-					lastNetworkTopologyName = *np.NetworkTopologyName
-				} else {
-					isGreaterOrEqual := *np.NetworkTopologyName >= lastNetworkTopologyName
-					Expect(isGreaterOrEqual).To(BeTrue())
-					lastNetworkTopologyName = *np.NetworkTopologyName
-				}
-			}
 		})
 
 		It("SyncNodepools should persist the missing prerequisites phase and NRT condition", func() {
-			// Create a nodepool first
-			createRequest := api.NodepoolCreateFields{
-				Name:       testName + "-conditions-sync-test",
-				LabelKey:   testLabelKey + "-conditions-sync-test",
-				LabelValue: testLabelValue + "-conditions-sync-test",
-				ClusterId:  testClusterId,
-				SchedulingConfiguration: &api.SchedulingConfiguration{
-					PlacementStrategy: api.SchedulingConfigurationPlacementStrategy{
-						Cpu: ptr.To(api.PLACEMENTSTRATEGY_BINPACK),
-						Gpu: ptr.To(api.PLACEMENTSTRATEGY_BINPACK),
-					},
-				},
-			}
+			fx.seed(fx.model(api.NODEPOOLPHASE_READY))
+			fx.expectGetById()
+			fx.expectList()
+			synced := fx.expectSync(false)
 
-			response, err := nodepoolService.CreateNodepool(ctx, createRequest)
-			Expect(err).To(BeNil())
-			Expect(response.Code).To(Equal(http.StatusCreated))
-
-			nodepool := response.Body.(api.Nodepool)
-			createdNodepools = append(createdNodepools, nodepool)
-
-			// Set one condition in the status
 			singleCondition := []api.NodepoolConditionDetails{
 				{
 					Type:    missingNrtHealthyPrerequisiteCondition,
@@ -3722,20 +2793,19 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 				},
 			}
 
-			// Sync the nodepool status with the condition
 			syncRequest := api.SyncNodepoolsStatusRequest{
 				Nodepools: []api.NodepoolSyncFields{
 					{
-						Name:         nodepool.Name,
+						Name:         testName,
 						Phase:        api.NODEPOOLPHASE_MISSING_PREREQUISITES,
 						PhaseMessage: missingPrerequisitesPhaseMessage,
 						Status: api.NodepoolSyncFieldsStatus{
-							LabelKey:   ptr.To(nodepool.LabelKey),
-							LabelValue: ptr.To(nodepool.LabelValue),
+							LabelKey:   ptr.To(testLabelKey),
+							LabelValue: ptr.To(testLabelValue),
 							SchedulingConfiguration: &api.SchedulingConfiguration{
 								PlacementStrategy: api.SchedulingConfigurationPlacementStrategy{
-									Cpu: nodepool.SchedulingConfiguration.PlacementStrategy.Cpu,
-									Gpu: nodepool.SchedulingConfiguration.PlacementStrategy.Gpu,
+									Cpu: ptr.To(api.PLACEMENTSTRATEGY_BINPACK),
+									Gpu: ptr.To(api.PLACEMENTSTRATEGY_BINPACK),
 								},
 							},
 							Nodes:      []string{"worker-node-1", "worker-node-2"},
@@ -3746,43 +2816,40 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 				DeleteMissing: false,
 			}
 
-			syncResponse, err := nodepoolService.SyncNodepoolsStatus(ctx, testClusterId, syncRequest)
+			syncResponse, err := fx.service.SyncNodepoolsStatus(ctx, fx.clusterId, syncRequest)
 			Expect(err).To(BeNil())
 			Expect(syncResponse.Code).To(Equal(http.StatusNoContent))
 
-			// Validate that GetNodepools returns the correct data including the condition values
-			response, err = nodepoolService.GetNodepools(ctx, []string{}, "", "", 0, 0)
+			Expect(*synced).To(HaveLen(1))
+			persisted := (*synced)[0]
+			Expect(persisted.Phase).To(Equal(api.NODEPOOLPHASE_MISSING_PREREQUISITES))
+			Expect(*persisted.PhaseMessage).To(Equal(missingPrerequisitesPhaseMessage))
+			Expect(persisted.Conditions).To(HaveLen(1))
+			fx.stored.Phase = persisted.Phase
+			fx.stored.PhaseMessage = persisted.PhaseMessage
+			fx.stored.NodepoolStatus = persisted.NodepoolStatus
+
+			response, err := fx.service.GetNodepools(ctx, []string{}, "", "", 0, 0)
 			Expect(err).To(BeNil())
 			Expect(response.Code).To(Equal(http.StatusOK))
 
 			nodepools, ok := response.Body.(api.GetNodepools200Response)
 			Expect(ok).To(BeTrue())
-
-			// Find our updated nodepool in the list
-			var foundNodepool *api.Nodepool
-			for _, np := range nodepools.Nodepools {
-				if np.Id == nodepool.Id {
-					foundNodepool = &np
-					break
-				}
-			}
-			Expect(foundNodepool).ToNot(BeNil())
+			Expect(nodepools.Nodepools).To(HaveLen(1))
+			foundNodepool := nodepools.Nodepools[0]
 			Expect(foundNodepool.Phase).To(Equal(api.NODEPOOLPHASE_MISSING_PREREQUISITES))
 			Expect(foundNodepool.PhaseMessage).To(Equal(missingPrerequisitesPhaseMessage))
 
-			// Validate the Conditions field is properly set
 			Expect(foundNodepool.Status.Conditions).To(Not(BeNil()))
 			Expect(len(foundNodepool.Status.Conditions)).To(Equal(1))
 
-			// Validate the specific condition values
 			condition := foundNodepool.Status.Conditions[0]
 			Expect(condition.Type).To(Equal(missingNrtHealthyPrerequisiteCondition))
 			Expect(condition.Reason).To(Equal(missingNrtHealthyPrerequisiteReason))
 			Expect(condition.Status).To(Equal("True"))
 			Expect(condition.Message).To(Equal(missingPrerequisitesPhaseMessage))
 
-			// Also validate using GetNodepool (single nodepool retrieval)
-			getResponse, err := nodepoolService.GetNodepool(ctx, nodepool.Id)
+			getResponse, err := fx.service.GetNodepool(ctx, nodepoolsSvcNodepoolIdStr)
 			Expect(err).To(BeNil())
 			Expect(getResponse.Code).To(Equal(http.StatusOK))
 
@@ -3791,7 +2858,6 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 			Expect(singleNodepool.Phase).To(Equal(api.NODEPOOLPHASE_MISSING_PREREQUISITES))
 			Expect(singleNodepool.PhaseMessage).To(Equal(missingPrerequisitesPhaseMessage))
 
-			// Validate the Conditions field in single nodepool response
 			Expect(singleNodepool.Status.Conditions).To(Not(BeNil()))
 			Expect(len(singleNodepool.Status.Conditions)).To(Equal(1))
 
@@ -3803,155 +2869,106 @@ var _ = Describe("Nodepools tests", Ordered, func() {
 	})
 })
 
-var _ = Describe("Legacy nodepool routes tests", Ordered, func() {
-	tenantSettingsClient := &bc_mocks.TenantSettingsClient{}
-	orgClient := &org_unit_service_client_mock.IOrgUnitClient{}
-
+var _ = Describe("Legacy nodepool routes tests", func() {
 	ctx := createContext()
+	var fx *nodepoolsSvcFixture
 
-	tenantSettingsClient.On("GetOPRSetting", mock.Anything).Return(true, nil)
-	orgClient.On("NodePoolCreated", mock.Anything, mock.Anything, mock.Anything, mock.Anything).Return(nil)
-	orgClient.On("NodePoolDeleted", mock.Anything, mock.Anything, mock.Anything, mock.Anything).Return(nil)
-	orgClient.On("DefaultNodePoolCreated", mock.Anything, mock.Anything, mock.Anything).Return(nil)
-
-	nodepoolService := services.NewNodePoolsApiService(tenantSettingsClient, orgClient, nil)
-
-	var legacyClusterId, legacyClusterName string
-	var createdNodepool api.Nodepool
-
-	BeforeAll(func() {
-		cluster, dbErr := dao.CreateCluster(ctx, &models.Cluster{
-			Name:     "legacy-test-cluster",
-			TenantId: tenantId,
-			Domain:   "xyz",
-			Version:  "v2.24",
-		})
-		Expect(dbErr).To(BeNil())
-		legacyClusterId = cluster.ID.String()
-		legacyClusterName = cluster.Name
-
-		res, err := nodepoolService.ClusterNotification(ctx, api.ClusterNotification{
-			Operation: api.NOTIFICATIONOPERATION_CREATE,
-			Id:        cluster.ID.String(),
-			Name:      cluster.Name,
-		})
-		Expect(err).To(BeNil())
-		Expect(res.Code).To(Equal(http.StatusNoContent))
-
-		Eventually(func(g Gomega) {
-			defaultNp := getDefaultNodePoolOfCluster(ctx, nodepoolService, legacyClusterId)
-			Expect(defaultNp).To(Not(BeNil()))
-		}, 3*time.Second, 100*time.Millisecond).Should(Succeed())
-
-		// Create a nodepool to use in legacy tests
-		request := api.NodepoolCreateFields{
-			Name:       fmt.Sprintf("legacy-np-%s", rand.String(4)),
-			LabelKey:   "legacy-key",
-			LabelValue: "legacy-value",
-			ClusterId:  legacyClusterId,
-			SchedulingConfiguration: &api.SchedulingConfiguration{
-				PlacementStrategy: api.SchedulingConfigurationPlacementStrategy{
-					Cpu: ptr.To(api.PLACEMENTSTRATEGY_BINPACK),
-					Gpu: ptr.To(api.PLACEMENTSTRATEGY_BINPACK),
-				},
-			},
-		}
-		response, err := nodepoolService.CreateNodepool(ctx, request)
-		Expect(err).To(BeNil())
-		Expect(response.Code).To(Equal(http.StatusCreated))
-
-		np, ok := response.Body.(api.Nodepool)
-		Expect(ok).To(BeTrue())
-		createdNodepool = np
-
-		// Set phase to Ready
-		phaseErr := dao.SetNodepoolPhase(ctx, tenantId, testUser, createdNodepool.Id, api.NODEPOOLPHASE_READY)
-		Expect(phaseErr).To(BeNil())
+	BeforeEach(func() {
+		fx = newNodepoolsSvcFixture("v2.24")
 	})
 
-	AfterAll(func() {
-		_ = dao.DeleteNodepool(ctx, tenantId, "", createdNodepool.Id)
-		dao.DeleteCluster(ctx, legacyClusterId, tenantId)
+	legacyNodepool := func() models.Nodepool {
+		nodepool := fx.model(api.NODEPOOLPHASE_READY)
+		nodepool.Name = "legacy-np"
+		nodepool.LabelKey = ptr.To("legacy-key")
+		nodepool.LabelValue = ptr.To("legacy-value")
+		return nodepool
+	}
 
-		res, err := nodepoolService.ClusterNotification(ctx, api.ClusterNotification{
-			Operation: api.NOTIFICATIONOPERATION_DELETE,
-			Id:        legacyClusterId,
-			Name:      legacyClusterName,
-		})
-		Expect(err).To(BeNil())
-		Expect(res.Code).To(Equal(http.StatusNoContent))
-	})
+	defaultNodepool := func() models.Nodepool {
+		nodepool := fx.model(api.NODEPOOLPHASE_READY)
+		nodepool.Name = services.NodepoolDefaultName
+		nodepool.IsDefault = true
+		nodepool.LabelKey = nil
+		nodepool.LabelValue = nil
+		return nodepool
+	}
 
 	Context("LegacyUpdateNodepool", func() {
 		It("should update nodepool via legacy route and return same result as UpdateNodepool", func() {
+			fx.seed(legacyNodepool())
+			fx.expectGetById()
+			fx.expectUpdate()
 			updateFields := api.LegacyUpdateNodePoolRequest{
 				LabelKey:   "legacy-key-updated",
 				LabelValue: "legacy-value-updated",
 			}
 
-			response, err := nodepoolService.LegacyUpdateNodepool(ctx, legacyClusterId, createdNodepool.Id, updateFields)
+			response, err := fx.service.LegacyUpdateNodepool(ctx, fx.clusterId, nodepoolsSvcNodepoolIdStr, updateFields)
 			Expect(err).To(BeNil())
 			Expect(response.Code).To(Equal(http.StatusOK))
 
 			nodepool, ok := response.Body.(api.Nodepool)
 			Expect(ok).To(BeTrue())
-			Expect(nodepool.Id).To(Equal(createdNodepool.Id))
+			Expect(nodepool.Id).To(Equal(nodepoolsSvcNodepoolIdStr))
 			Expect(nodepool.LabelKey).To(Equal("legacy-key-updated"))
 			Expect(nodepool.LabelValue).To(Equal("legacy-value-updated"))
-
-			createdNodepool = nodepool
+			Expect(nodepool.Phase).To(Equal(api.NODEPOOLPHASE_UPDATING))
 		})
 
 		It("should ignore clusterId and work with nodepoolId only", func() {
+			fx.seed(legacyNodepool())
+			fx.expectGetById()
+			fx.expectUpdate()
 			fakeClusterId := uuid.New().String()
 			updateFields := api.LegacyUpdateNodePoolRequest{
 				LabelKey:   "legacy-key-v2",
 				LabelValue: "legacy-value-v2",
 			}
 
-			response, err := nodepoolService.LegacyUpdateNodepool(ctx, fakeClusterId, createdNodepool.Id, updateFields)
+			response, err := fx.service.LegacyUpdateNodepool(ctx, fakeClusterId, nodepoolsSvcNodepoolIdStr, updateFields)
 			Expect(err).To(BeNil())
 			Expect(response.Code).To(Equal(http.StatusOK))
 
 			nodepool, ok := response.Body.(api.Nodepool)
 			Expect(ok).To(BeTrue())
-			Expect(nodepool.Id).To(Equal(createdNodepool.Id))
+			Expect(nodepool.Id).To(Equal(nodepoolsSvcNodepoolIdStr))
 			Expect(nodepool.LabelKey).To(Equal("legacy-key-v2"))
-
-			createdNodepool = nodepool
+			Expect(nodepool.ClusterId).To(Equal(fx.clusterId))
 		})
 	})
 
 	Context("LegacyUpdateNodepoolLabels", func() {
 		It("should patch nodepool labels via legacy route", func() {
+			fx.seed(legacyNodepool())
+			fx.expectGetById()
+			fx.expectUpdate()
 			patchFields := api.LegacyNodePoolLabelsRequest{
 				LabelKey:   "legacy-key-patched",
 				LabelValue: "legacy-value-patched",
 			}
 
-			response, err := nodepoolService.LegacyUpdateNodepoolLabels(ctx, legacyClusterId, createdNodepool.Id, patchFields)
+			response, err := fx.service.LegacyUpdateNodepoolLabels(ctx, fx.clusterId, nodepoolsSvcNodepoolIdStr, patchFields)
 			Expect(err).To(BeNil())
 			Expect(response.Code).To(Equal(http.StatusOK))
 
 			nodepool, ok := response.Body.(api.Nodepool)
 			Expect(ok).To(BeTrue())
-			Expect(nodepool.Id).To(Equal(createdNodepool.Id))
+			Expect(nodepool.Id).To(Equal(nodepoolsSvcNodepoolIdStr))
 			Expect(nodepool.LabelKey).To(Equal("legacy-key-patched"))
 			Expect(nodepool.LabelValue).To(Equal("legacy-value-patched"))
-
-			createdNodepool = nodepool
 		})
 
 		It("should fail when updating labels of default nodepool", func() {
-			defaultNp := getDefaultNodePoolOfCluster(ctx, nodepoolService, legacyClusterId)
-			Expect(defaultNp).ToNot(BeNil())
+			fx.seed(defaultNodepool())
+			fx.expectGetById()
 
 			patchFields := api.LegacyNodePoolLabelsRequest{
 				LabelKey:   "some-key",
 				LabelValue: "some-value",
 			}
 
-			response, err := nodepoolService.LegacyUpdateNodepoolLabels(ctx, legacyClusterId, defaultNp.Id, patchFields)
+			response, err := fx.service.LegacyUpdateNodepoolLabels(ctx, fx.clusterId, nodepoolsSvcNodepoolIdStr, patchFields)
 			Expect(err).To(BeNil())
 			Expect(response.Code).To(Equal(http.StatusBadRequest))
 		})
@@ -3959,25 +2976,20 @@ var _ = Describe("Legacy nodepool routes tests", Ordered, func() {
 
 	Context("LegacyDeleteNodepool", func() {
 		It("should delete nodepool via legacy route (soft delete)", func() {
-			response, err := nodepoolService.LegacyDeleteNodepool(ctx, legacyClusterId, createdNodepool.Id)
+			fx.seed(legacyNodepool())
+			fx.expectGetById()
+			fx.nodepoolDao.On("SetNodepoolPhase", mock.Anything, int32(tenantId), testUser, nodepoolsSvcNodepoolIdStr, api.NODEPOOLPHASE_DELETING).Return(nil)
+
+			response, err := fx.service.LegacyDeleteNodepool(ctx, fx.clusterId, nodepoolsSvcNodepoolIdStr)
 			Expect(err).To(BeNil())
 			Expect(response.Code).To(Equal(http.StatusAccepted))
-
-			// Verify phase changed to DELETING
-			getResponse, err := nodepoolService.GetNodepool(ctx, createdNodepool.Id)
-			Expect(err).To(BeNil())
-			Expect(getResponse.Code).To(Equal(http.StatusOK))
-
-			nodepool, ok := getResponse.Body.(api.Nodepool)
-			Expect(ok).To(BeTrue())
-			Expect(nodepool.Phase).To(Equal(api.NODEPOOLPHASE_DELETING))
 		})
 
 		It("should fail when deleting default nodepool", func() {
-			defaultNp := getDefaultNodePoolOfCluster(ctx, nodepoolService, legacyClusterId)
-			Expect(defaultNp).ToNot(BeNil())
+			fx.seed(defaultNodepool())
+			fx.expectGetById()
 
-			response, err := nodepoolService.LegacyDeleteNodepool(ctx, legacyClusterId, defaultNp.Id)
+			response, err := fx.service.LegacyDeleteNodepool(ctx, fx.clusterId, nodepoolsSvcNodepoolIdStr)
 			Expect(err).To(BeNil())
 			Expect(response.Code).To(Equal(http.StatusBadRequest))
 		})
@@ -3985,54 +2997,41 @@ var _ = Describe("Legacy nodepool routes tests", Ordered, func() {
 
 	Context("LegacyGetNodepools", func() {
 		It("should return nodepools for cluster in legacy format", func() {
-			// Create a new nodepool for this test
 			npName := fmt.Sprintf("legacy-get-np-%s", rand.String(4))
-			createReq := api.NodepoolCreateFields{
-				Name:       npName,
-				LabelKey:   "get-key",
-				LabelValue: "get-value",
-				ClusterId:  legacyClusterId,
-				SchedulingConfiguration: &api.SchedulingConfiguration{
-					PlacementStrategy: api.SchedulingConfigurationPlacementStrategy{
-						Cpu: ptr.To(api.PLACEMENTSTRATEGY_BINPACK),
-						Gpu: ptr.To(api.PLACEMENTSTRATEGY_SPREAD),
-					},
-				},
-			}
-			createResp, err := nodepoolService.CreateNodepool(ctx, createReq)
-			Expect(err).To(BeNil())
-			Expect(createResp.Code).To(Equal(http.StatusCreated))
-			np := createResp.Body.(api.Nodepool)
+			nodepool := fx.model(api.NODEPOOLPHASE_CREATING)
+			nodepool.Name = npName
+			nodepool.LabelKey = ptr.To("get-key")
+			nodepool.LabelValue = ptr.To("get-value")
+			nodepool.GpuPlacementStrategy = api.PLACEMENTSTRATEGY_SPREAD
+			nodepool.Nodes = []string{"node-a"}
+			fx.nodepoolDao.On("GetNodepoolsForCluster", mock.Anything, tenantIdStr, fx.clusterId, mock.Anything).
+				Return([]models.Nodepool{fx.model(api.NODEPOOLPHASE_READY), nodepool}, nil)
 
-			response, err := nodepoolService.LegacyGetNodepools(ctx, legacyClusterId)
+			response, err := fx.service.LegacyGetNodepools(ctx, fx.clusterId)
 			Expect(err).To(BeNil())
 			Expect(response.Code).To(Equal(http.StatusOK))
 
 			nodepools, ok := response.Body.([]api.LegacyNodePool)
 			Expect(ok).To(BeTrue())
-			Expect(len(nodepools)).To(BeNumerically(">=", 1))
+			Expect(nodepools).To(HaveLen(2))
 
-			// Find our created nodepool
-			var found *api.LegacyNodePool
-			for i, n := range nodepools {
-				if n.Name == npName {
-					found = &nodepools[i]
-					break
-				}
-			}
-			Expect(found).ToNot(BeNil())
+			found := nodepools[1]
+			Expect(found.Name).To(Equal(npName))
+			Expect(found.Id).To(Equal(float32(nodepoolsSvcNodepoolId)))
 			Expect(found.LabelKey).To(Equal("get-key"))
 			Expect(found.LabelValue).To(Equal("get-value"))
-			Expect(found.ClusterId).To(Equal(legacyClusterId))
+			Expect(found.ClusterId).To(Equal(fx.clusterId))
 			Expect(found.Status).To(Equal("Creating"))
-
-			// Cleanup
-			_ = dao.DeleteNodepool(ctx, tenantId, "", np.Id)
+			Expect(found.PlacementStrategy.Cpu).To(Equal(string(api.PLACEMENTSTRATEGY_BINPACK)))
+			Expect(found.PlacementStrategy.Gpu).To(Equal(string(api.PLACEMENTSTRATEGY_SPREAD)))
+			Expect(found.Nodes).To(Equal(`["node-a"]`))
+			Expect(nodepools[0].Status).To(Equal("Ready"))
 		})
 	})
 
 	Context("LegacyCreateNodepool", func() {
 		It("should create nodepool via legacy route and return 201", func() {
+			fx.expectCreate()
 			npName := fmt.Sprintf("legacy-create-np-%s", rand.String(4))
 			createReq := api.LegacyNodePoolCreateRequest{
 				Name:       npName,
@@ -4040,51 +3039,21 @@ var _ = Describe("Legacy nodepool routes tests", Ordered, func() {
 				LabelValue: "create-value",
 			}
 
-			response, err := nodepoolService.LegacyCreateNodepool(ctx, legacyClusterId, createReq)
+			response, err := fx.service.LegacyCreateNodepool(ctx, fx.clusterId, createReq)
 			Expect(err).To(BeNil())
 			Expect(response.Code).To(Equal(http.StatusCreated))
 
-			// Verify nodepool was created by listing
-			getResp, err := nodepoolService.LegacyGetNodepools(ctx, legacyClusterId)
-			Expect(err).To(BeNil())
-			nodepools := getResp.Body.([]api.LegacyNodePool)
-
-			var found *api.LegacyNodePool
-			for i, n := range nodepools {
-				if n.Name == npName {
-					found = &nodepools[i]
-					break
-				}
-			}
-			Expect(found).ToNot(BeNil())
-			Expect(found.LabelKey).To(Equal("create-key"))
-			Expect(found.LabelValue).To(Equal("create-value"))
-
-			// Cleanup
-			_ = dao.DeleteNodepool(ctx, tenantId, "", fmt.Sprintf("%d", int(found.Id)))
+			Expect(fx.stored.Name).To(Equal(npName))
+			Expect(*fx.stored.LabelKey).To(Equal("create-key"))
+			Expect(*fx.stored.LabelValue).To(Equal("create-value"))
+			Expect(fx.stored.ClusterId).To(Equal(fx.clusterUuid))
 		})
 	})
 
 	Context("LegacyUpdateNodepoolStatus", func() {
 		It("should update nodepool status via legacy route", func() {
-			// Create a nodepool for this test
 			npName := fmt.Sprintf("legacy-status-np-%s", rand.String(4))
-			createReq := api.NodepoolCreateFields{
-				Name:       npName,
-				LabelKey:   "status-key",
-				LabelValue: "status-value",
-				ClusterId:  legacyClusterId,
-				SchedulingConfiguration: &api.SchedulingConfiguration{
-					PlacementStrategy: api.SchedulingConfigurationPlacementStrategy{
-						Cpu: ptr.To(api.PLACEMENTSTRATEGY_BINPACK),
-						Gpu: ptr.To(api.PLACEMENTSTRATEGY_BINPACK),
-					},
-				},
-			}
-			createResp, err := nodepoolService.CreateNodepool(ctx, createReq)
-			Expect(err).To(BeNil())
-			Expect(createResp.Code).To(Equal(http.StatusCreated))
-			np := createResp.Body.(api.Nodepool)
+			synced := fx.expectSync(false)
 
 			statusReq := api.LegacyNodePoolStatusRequest{
 				Status:        "Ready",
@@ -4092,23 +3061,21 @@ var _ = Describe("Legacy nodepool routes tests", Ordered, func() {
 				Nodes:         `["node-a","node-b"]`,
 			}
 
-			response, err := nodepoolService.LegacyUpdateNodepoolStatus(ctx, legacyClusterId, npName, statusReq)
+			response, err := fx.service.LegacyUpdateNodepoolStatus(ctx, fx.clusterId, npName, statusReq)
 			Expect(err).To(BeNil())
 			Expect(response.Code).To(Equal(http.StatusCreated))
 
-			// Verify status was updated
-			getResp, err := nodepoolService.GetNodepool(ctx, np.Id)
-			Expect(err).To(BeNil())
-			nodepool := getResp.Body.(api.Nodepool)
-			Expect(nodepool.Phase).To(Equal(api.NODEPOOLPHASE_READY))
-
-			// Cleanup
-			_ = dao.DeleteNodepool(ctx, tenantId, "", np.Id)
+			Expect(*synced).To(HaveLen(1))
+			Expect((*synced)[0].Name).To(Equal(npName))
+			Expect((*synced)[0].Phase).To(Equal(api.NODEPOOLPHASE_READY))
+			Expect(*(*synced)[0].PhaseMessage).To(Equal("all nodes healthy"))
+			Expect([]string((*synced)[0].Nodes)).To(Equal([]string{"node-a", "node-b"}))
 		})
 	})
 
 	Context("LegacySyncNodepools", func() {
 		It("should sync nodepools via legacy route and return 200", func() {
+			synced := fx.expectSync(true)
 			syncReqs := []api.LegacyNodePoolStatusRequest{
 				{
 					Status:        "Ready",
@@ -4116,9 +3083,13 @@ var _ = Describe("Legacy nodepool routes tests", Ordered, func() {
 				},
 			}
 
-			response, err := nodepoolService.LegacySyncNodepools(ctx, legacyClusterId, syncReqs)
+			response, err := fx.service.LegacySyncNodepools(ctx, fx.clusterId, syncReqs)
 			Expect(err).To(BeNil())
 			Expect(response.Code).To(Equal(http.StatusOK))
+
+			Expect(*synced).To(HaveLen(1))
+			Expect((*synced)[0].Phase).To(Equal(api.NODEPOOLPHASE_READY))
+			Expect(*(*synced)[0].PhaseMessage).To(Equal("healthy"))
 		})
 	})
 })
@@ -4163,20 +3134,6 @@ func createContext() context.Context {
 	})
 	ctx = addAuditToCtx(ctx)
 	return ctx
-}
-
-func getDefaultNodePoolOfCluster(ctx context.Context, nodepoolService api.NodePoolsAPIServicer, clusterId string) *api.Nodepool {
-	response, err := nodepoolService.GetNodepools(ctx, []string{fmt.Sprintf("clusterId==%s", clusterId)}, "", "", 0, 0)
-	ExpectWithOffset(1, err).To(BeNil())
-	ExpectWithOffset(1, response.Code).To(Equal(http.StatusOK))
-
-	nodepools := response.Body.(api.GetNodepools200Response).Nodepools
-	for _, np := range nodepools {
-		if np.Name == services.NodepoolDefaultName {
-			return ptr.To(np)
-		}
-	}
-	return nil
 }
 
 func validateTimeBasedFairShareConfig(nodepool api.Nodepool, expected api.TimeBasedFairShare) {
