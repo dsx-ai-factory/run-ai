@@ -7,6 +7,7 @@ package services
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -311,6 +312,65 @@ var _ = Describe("WorkloadsV2Impl", func() {
 			workloads.SetMock(archive)
 		})
 
+		DescribeTable("rejects changed manifest identity before saving a public YAML update", func(field string, value any, encoded bool) {
+			update.Manifest["metadata"].(map[string]interface{})[field] = value
+			if encoded {
+				data, err := json.Marshal(update.Manifest)
+				Expect(err).NotTo(HaveOccurred())
+				update.ManifestBase64Encoded = base64.StdEncoding.EncodeToString(data)
+				update.Manifest = nil
+			}
+			archiveCalls := 0
+			archive.save = func(context.Context, string, int64, workloadsApi.ManifestSnapshotRequest) *workloadsApi.Error {
+				archiveCalls++
+				return nil
+			}
+
+			resp := tryToUpdateWorkloadForTest(router, randoms, id, &update)
+			Expect(resp.Code).To(Equal(http.StatusBadRequest))
+			Expect(resp.Body.String()).To(ContainSubstring("metadata." + field))
+			Expect(archiveCalls).To(BeZero())
+			Expect(current()).To(Equal(previous))
+		},
+			Entry("name", "name", "renamed", false),
+			Entry("replacing the saved raw name with the assigned name", "name", "archive-test", false),
+			Entry("namespace", "namespace", "other-namespace", false),
+			Entry("explicit null namespace", "namespace", nil, false),
+			Entry("base64-encoded manifest", "name", "renamed", true),
+		)
+
+		It("rejects a public YAML update when its resolved project namespace would change", func() {
+			org_unit.SetMock(org_unit.NewSimpleMock().WithRandoms(randoms).
+				WithNamespaceForProject(randoms.ProjectIdStr, "new-project-namespace"))
+
+			resp := tryToUpdateWorkloadForTest(router, randoms, id, &update)
+			Expect(resp.Code).To(Equal(http.StatusBadRequest))
+			Expect(resp.Body.String()).To(ContainSubstring("metadata.namespace"))
+			Expect(current()).To(Equal(previous))
+		})
+
+		It("accepts unchanged and omitted manifest identity on successive public YAML updates", func() {
+			rawMetadata := previous.RawManifest["metadata"].(map[string]interface{})
+			effectiveMetadata := previous.EffectiveManifest["metadata"].(map[string]interface{})
+			archive.save = func(context.Context, string, int64, workloadsApi.ManifestSnapshotRequest) *workloadsApi.Error {
+				return nil
+			}
+
+			for _, metadata := range []map[string]interface{}{
+				{"name": rawMetadata["name"], "namespace": effectiveMetadata["namespace"]},
+				{"namespace": effectiveMetadata["namespace"]},
+				{},
+				{"name": effectiveMetadata["name"], "namespace": effectiveMetadata["namespace"]},
+			} {
+				update.Manifest["metadata"] = metadata
+				updateWorkloadForTest(router, randoms, id, &update)
+				saved := current()
+				Expect(saved.EffectiveManifest["metadata"]).To(HaveKeyWithValue("name", effectiveMetadata["name"]))
+				Expect(saved.EffectiveManifest["metadata"]).To(HaveKeyWithValue("namespace", effectiveMetadata["namespace"]))
+				Expect(saved.EffectiveManifest["spec"]).To(HaveKeyWithValue("replicas", json.Number("3")))
+			}
+		})
+
 		It("retries the same snapshot after a lost acknowledgment and advances the queue once confirmed", func() {
 			var first *workloadsApi.ManifestSnapshotRequest
 			calls := 0
@@ -422,6 +482,7 @@ var _ = Describe("WorkloadsV2Impl", func() {
 		It("preserves the existing update behavior for rows with unknown submission origin", func() {
 			_, err := runaidb.DB().Exec("UPDATE workloads_queue SET input_request_path = NULL WHERE id = ?", id)
 			Expect(err).NotTo(HaveOccurred())
+			update.Manifest["metadata"].(map[string]interface{})["name"] = "legacy-manifest-name"
 			updateWorkloadForTest(router, randoms, id, &update)
 			Expect(current().RawManifest["spec"]).To(HaveKeyWithValue("replicas", json.Number("3")))
 		})

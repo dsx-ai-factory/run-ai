@@ -17,7 +17,9 @@ import (
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/metrics_exporter/pkg/utils"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/common/constants"
 
+	kaiconstants "github.com/kai-scheduler/KAI-scheduler/pkg/common/constants"
 	v1 "k8s.io/api/core/v1"
+	"k8s.io/apimachinery/pkg/util/sets"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
@@ -37,16 +39,18 @@ const (
 )
 
 type PodExporter struct {
-	ctx    context.Context
-	client client.Client
-	pod    *v1.Pod
+	ctx              context.Context
+	client           client.Client
+	pod              *v1.Pod
+	gpuCountResolver *GpuCountResolver
 }
 
-func NewPodExporter(ctx context.Context, k8sClient client.Client, pod *v1.Pod) *PodExporter {
+func NewPodExporter(ctx context.Context, k8sClient client.Client, pod *v1.Pod, gpuResolver GPUResolver) *PodExporter {
 	return &PodExporter{
-		ctx:    ctx,
-		client: k8sClient,
-		pod:    pod,
+		ctx:              ctx,
+		client:           k8sClient,
+		pod:              pod,
+		gpuCountResolver: NewGpuCountResolver(gpuResolver),
 	}
 }
 
@@ -194,14 +198,7 @@ func (pe *PodExporter) IsBound() bool {
 }
 
 func (pe *PodExporter) GetGpusFromResourceRequest() float64 {
-	gpus := float64(0)
-	for _, container := range pe.pod.Spec.Containers {
-		gpuRequest := container.Resources.Requests[clustercommonconstants.NvidiaGpuResourceName]
-		gpus += float64(gpuRequest.Value())
-		amdGpuRequest := container.Resources.Requests[constants.AmdGpuResourceName]
-		gpus += float64(amdGpuRequest.Value())
-	}
-	return gpus
+	return float64(specRequestedGpus(pe.pod))
 }
 
 func (pe *PodExporter) GetTopOwnerWorkloadId() (string, error) {
@@ -223,28 +220,15 @@ func (pe *PodExporter) GetTopOwnerWorkloadName() string {
 }
 
 func (pe *PodExporter) GetGpuNumDevices() (string, error) {
-	if !pe.isActive() {
-		return "0", nil
+	gpus, err := pe.gpuCountResolver.Resolve(pe.ctx, pe.pod)
+	if err != nil {
+		return "", err
 	}
-
-	if pe.isFraction() {
-		if numDevices, found := pe.pod.Annotations[numberOfDevicesAnnotationName]; found {
-			return numDevices, nil
-		}
-		return "1", nil
-	}
-
-	return fmt.Sprintf("%.0f", pe.GetGpusFromResourceRequest()), nil
+	return strconv.FormatInt(gpus, 10), nil
 }
 
 func (pe *PodExporter) isActive() bool {
-	podStatus := getPodStatus(pe.pod)
-	for _, status := range activeUsedStatuses {
-		if podStatus == status {
-			return true
-		}
-	}
-	return false
+	return isActivePod(pe.pod)
 }
 
 func (pe *PodExporter) getMIGDeviceInfo() (*utils.MigDeviceInfo, error) {
@@ -276,10 +260,6 @@ func (pe *PodExporter) isMIG() bool {
 	return pe.getResourceReceivedType() == clustercommonconstants.ReceivedTypeMigInstance
 }
 
-func (pe *PodExporter) isFraction() bool {
-	return pe.getResourceReceivedType() == clustercommonconstants.ReceivedTypeFraction
-}
-
 func (pe *PodExporter) getResourceReceivedType() string {
 	receivedType, found := pe.pod.Annotations[receivedResourceTypeAnnotationName]
 	if !found {
@@ -293,23 +273,47 @@ func (pe *PodExporter) isOpportunisticAllocation() bool {
 	return found
 }
 
-// extractGPUIndex returns the nvidiaVisibleDevices set for the container by runai.
-// If no value is set, return with "", nil
+// extractGPUIndex reads the pod's GPU device identifiers for per-GPU metrics.
+// It checks assignment annotations before environment variables and ConfigMaps.
+// Returns "", nil when no assignment is found.
 func (pe *PodExporter) extractGPUIndex() (string, error) {
-	nvidiaVisibleDevicesValue, err := pe.extractGPUIndexFromEnv()
+	if gpuDeviceIDs := pe.extractGPUIndexFromAnnotations(); gpuDeviceIDs != "" {
+		return gpuDeviceIDs, nil
+	}
+
+	gpuDeviceIDs, err := pe.extractGPUIndexFromEnv()
 	if err != nil {
 		return "", err
 	}
-	if nvidiaVisibleDevicesValue != "" {
-		return nvidiaVisibleDevicesValue, nil
+	if gpuDeviceIDs != "" {
+		return gpuDeviceIDs, nil
 	}
 
-	nvidiaVisibleDevicesValue, err = pe.extractGpuIndexFromDirectEnvConfigMap()
+	gpuDeviceIDs, err = pe.extractGpuIndexFromDirectEnvConfigMap()
 	if err != nil {
 		return "", err
 	}
 
-	return nvidiaVisibleDevicesValue, nil
+	return gpuDeviceIDs, nil
+}
+
+// extractGPUIndexFromAnnotations reads assigned GPU IDs from pod annotations.
+// Reading these assignments prevents allocated GPUs from appearing free.
+// Returns sorted, comma-separated GPU IDs without duplicates.
+func (pe *PodExporter) extractGPUIndexFromAnnotations() string {
+	devices := sets.New[string]()
+	for _, container := range pe.pod.Spec.Containers {
+		// KAI records the GPU IDs assigned to a fractional GPU workload in this annotation
+		key := kaiconstants.NvFractionsAnnotationPrefix + container.Name + kaiconstants.NvFractionsVisibleDevicesSuffix
+		containerGPUDevices := strings.Split(stripCDIDevicePrefix(pe.pod.Annotations[key]), ",")
+		for _, device := range containerGPUDevices {
+			device = strings.TrimSpace(device)
+			if device != "" {
+				devices.Insert(device)
+			}
+		}
+	}
+	return strings.Join(sets.List(devices), ",")
 }
 
 func (pe *PodExporter) extractGPUIndexFromEnv() (string, error) {

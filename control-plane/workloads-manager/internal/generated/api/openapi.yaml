@@ -265,7 +265,10 @@ paths:
         resource-type: workloads
         action: read
     put:
-      description: Update the specification of an existing workload.
+      description: "Update the specification of an existing workload. For workloads\
+        \ submitted through the public YAML API, omit the manifest's metadata.name\
+        \ and metadata.namespace or keep their existing values. Changing either field\
+        \ returns HTTP 400."
       operationId: update_workload_v2
       parameters:
       - explode: false
@@ -290,6 +293,15 @@ paths:
               schema:
                 $ref: '#/components/schemas/WorkloadV2'
           description: Workload update request accepted
+        "400":
+          content:
+            application/json:
+              example:
+                code: 400
+                message: Required parameter is missing
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Bad request.
         "401":
           content:
             application/json:

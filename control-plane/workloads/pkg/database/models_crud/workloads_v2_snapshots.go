@@ -36,6 +36,7 @@ const (
 	WorkloadV2SnapshotsColumnAssetsMapping      = "assets_mapping"
 
 	SnapshotKindSupersetSpec = "superset_spec"
+	SnapshotKindWorkflowSpec = "workflow_spec"
 	SnapshotKindManifest     = "manifest"
 )
 
@@ -105,7 +106,7 @@ func (WorkloadV2Snapshot) TableName() string {
 }
 
 // WorkflowSnapshot is a workflow's row in the workloads_v2_snapshots table, with the workflow spec in the spec column.
-// Snapshot reads filter by workload type, so a workflow's spec is never decoded as a SupersetSpec.
+// Snapshot reads filter by snapshot kind, so a workflow's spec is never decoded as a SupersetSpec.
 type WorkflowSnapshot struct {
 	SnapshotBase `gorm:"embedded"`
 

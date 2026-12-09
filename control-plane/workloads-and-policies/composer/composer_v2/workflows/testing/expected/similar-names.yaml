@@ -20,8 +20,11 @@ Workflow:
     arguments: {}
     entrypoint: main
     podMetadata:
+      annotations:
+        run.ai/submitted-by: tester
       labels:
         run.ai/workflow: similar-names
+    schedulerName: runai-scheduler
     templates:
     - dag:
         tasks:
@@ -41,11 +44,19 @@ Workflow:
     - container:
         command:
         - "true"
+        env:
+        - name: RUNAI_WORKFLOW_ID
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.labels['run.ai/workload-id']
         image: busybox:1.37
         name: main
         resources: {}
       inputs: {}
-      metadata: {}
+      metadata:
+        labels:
+          run.ai/workflow-group: main
+          run.ai/workflow-task: main
       name: task-0-main
       outputs: {}
     - dag:
@@ -63,31 +74,55 @@ Workflow:
     - container:
         command:
         - "true"
+        env:
+        - name: RUNAI_WORKFLOW_ID
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.labels['run.ai/workload-id']
         image: busybox:1.37
         name: main
         resources: {}
       inputs: {}
-      metadata: {}
+      metadata:
+        labels:
+          run.ai/workflow-group: a
+          run.ai/workflow-task: b-c
       name: task-1-b-c
       outputs: {}
     - container:
         command:
         - "true"
+        env:
+        - name: RUNAI_WORKFLOW_ID
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.labels['run.ai/workload-id']
         image: busybox:1.37
         name: main
         resources: {}
       inputs: {}
-      metadata: {}
+      metadata:
+        labels:
+          run.ai/workflow-group: a
+          run.ai/workflow-task: d
       name: task-1-d
       outputs: {}
     - container:
         command:
         - "true"
+        env:
+        - name: RUNAI_WORKFLOW_ID
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.labels['run.ai/workload-id']
         image: busybox:1.37
         name: main
         resources: {}
       inputs: {}
-      metadata: {}
+      metadata:
+        labels:
+          run.ai/workflow-group: a-b
+          run.ai/workflow-task: c
       name: task-2-c
       outputs: {}
   status:

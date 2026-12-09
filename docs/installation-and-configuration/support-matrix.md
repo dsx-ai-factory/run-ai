@@ -37,13 +37,16 @@ Each NVIDIA Run:ai release is tested and validated against a single minor versio
 | Component    | Deployed On                | Supported Version |
 | ------------ | --------------------------- | ----------------- |
 | Keycloak     | NVIDIA Run:ai control plane | 26.6              |
-| PostgreSQL   | NVIDIA Run:ai control plane | 16                |
+| PostgreSQL (built-in)  | NVIDIA Run:ai control plane | 16                |
+| PostgreSQL (external)  | Customer-managed            | 16, 17\*, 18\*    |
 | Traefik      | NVIDIA Run:ai control plane | 3.7               |
 | NATS         | NVIDIA Run:ai control plane | 2.11.8            |
 | Thanos       | NVIDIA Run:ai control plane | 0.38.0            |
 | Valkey       | NVIDIA Run:ai cluster       | 9.0.4             |
 | oauth2-proxy | NVIDIA Run:ai cluster       | 7.15.4            |
 | git-sync     | NVIDIA Run:ai cluster       | 4.7.0             |
+
+\* New NVIDIA Run:ai installations only. Upgrading an existing installation to this version is not supported.
 
 ## Supported NVIDIA GPUs
 
@@ -88,15 +91,15 @@ For a per-version Kubernetes and OpenShift compatibility matrix, see [Kubernetes
 
 The following Kubernetes distributions are **partner-compatible**. They are tested and validated by the partner, who is responsible for maintaining compatibility with NVIDIA Run:ai:
 
-| Kubernetes distribution                                                                        | NVIDIA Run:ai version               | Supported Kubernetes versions                     |
-| ---------------------------------------------------------------------------------------------- | ----------------------------------- | ------------------------------------------------- |
-| Crusoe Managed Kubernetes (CMK)                                                                | 2.22              | 1.33                    |
-| [Mirantis k0rdent](https://catalog.k0rdent.io/v1.7.0/apps/runai-cp/)                           | 2.22<br>2.23      | 1.32-1.33<br>1.33-1.34  |
-| [OpenNebula Kubernetes Service (OneKS)](https://docs.opennebula.io/7.4/platform_services/oneks/catalog/nvidia_runai_platform/) | 2.25              | 1.34                    |
-| [Rafay platform](https://docs.rafay.co/aiml/app_marketplace/helm_app/apps/runai/requirements/) | 2.23<br>2.24      | 1.33-1.34<br>1.33-1.35  |
-| [Spectro Cloud](https://docs.palette-ai.com/docs/reference/featured-profile-bundles/runai/)    | 2.24              | 1.34                    |
-| [vCluster](https://www.vcluster.com/docs/platform/integrations/certified-stacks/runai)         | 2.24              | 1.34                    |
-| VMware vSphere Kubernetes Service (VKS)                                                        | 2.22<br>2.24      | 1.33<br>1.35            |
+| Kubernetes distribution                                                                                                        | NVIDIA Run:ai version | Supported Kubernetes versions |
+| ------------------------------------------------------------------------------------------------------------------------------ | --------------------- | ----------------------------- |
+| Crusoe Managed Kubernetes (CMK)                                                                                                | 2.22                  | 1.33                          |
+| [Mirantis k0rdent](https://catalog.k0rdent.io/v1.7.0/apps/runai-cp/)                                                           | 2.22<br>2.23          | 1.32-1.33<br>1.33-1.34        |
+| [OpenNebula Kubernetes Service (OneKS)](https://docs.opennebula.io/7.4/platform_services/oneks/catalog/nvidia_runai_platform/) | 2.25                  | 1.34                          |
+| [Rafay platform](https://docs.rafay.co/aiml/app_marketplace/helm_app/apps/runai/requirements/)                                 | 2.23<br>2.24          | 1.33-1.34<br>1.33-1.35        |
+| [Spectro Cloud](https://docs.palette-ai.com/docs/reference/featured-profile-bundles/runai/)                                    | 2.24                  | 1.34                          |
+| [vCluster](https://www.vcluster.com/docs/platform/integrations/certified-stacks/runai)                                         | 2.24                  | 1.34                          |
+| VMware vSphere Kubernetes Service (VKS)                                                                                        | 2.22<br>2.24<br>3.0   | 1.33<br>1.35<br>1.35          |
 
 ## Supported Browsers
 

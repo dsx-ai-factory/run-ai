@@ -46,6 +46,7 @@ import (
 	"k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
+	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -688,11 +689,23 @@ func (h *ExternalWorkloadHandler) updateObservedStatusIfNeeded(ctx context.Conte
 }
 
 func (h *ExternalWorkloadHandler) GetFreshObject(ctx context.Context, key client.ObjectKey, gvk schema.GroupVersionKind) (client.Object, error) {
-	gvkHandler, found := h.supportedGVKsHandlers[gvk]
-	if !found {
+	if handler, found := h.supportedGVKsHandlers[gvk]; found {
+		return handler.GetObject(ctx, key.Name, key.Namespace)
+	}
+
+	obj, err := h.cachedClient.Scheme().New(gvk)
+	if runtime.IsNotRegisteredError(err) {
 		return nil, errors.NewNotFound(v1alpha1.Resource("GVKsHandler"), "")
 	}
-	return gvkHandler.GetObject(ctx, key.Name, key.Namespace)
+	if err != nil {
+		return nil, fmt.Errorf("create object for %s: %w", gvk, err)
+	}
+	object, ok := obj.(client.Object)
+	if !ok {
+		return nil, fmt.Errorf("object for %s does not implement client.Object", gvk)
+	}
+	object.GetObjectKind().SetGroupVersionKind(gvk)
+	return utils.GetObject(ctx, h.cachedClient, key.Name, key.Namespace, func() client.Object { return object })
 }
 
 func (h *ExternalWorkloadHandler) parseObjectToExternalWorkload(ctx context.Context, object client.Object,
@@ -1353,11 +1366,13 @@ func (h *ExternalWorkloadHandler) createExternalWorkloadForRunner(ctx context.Co
 		return nil
 	}
 
-	// the workload object may have appeared since the runner was enqueued; its own handler
-	// creates the ExternalWorkload, and racing it here would produce a second one
-	key := client.ObjectKey{Name: template.GetName(), Namespace: runner.Namespace}
-	if child, getErr := h.GetFreshObject(ctx, key, gvk); getErr == nil && !utils.IsObjectNilOrEmpty(child) {
-		return nil
+	// Only registered workload handlers can create the ExternalWorkload when the template
+	// object appears; other registered Kubernetes kinds still need the runner fallback.
+	if _, supported := h.supportedGVKsHandlers[gvk]; supported {
+		key := client.ObjectKey{Name: template.GetName(), Namespace: runner.Namespace}
+		if child, getErr := h.GetFreshObject(ctx, key, gvk); getErr == nil && !utils.IsObjectNilOrEmpty(child) {
+			return nil
+		}
 	}
 
 	existing, err := utils.GetExternalWorkloadOfWorkloadRunner(ctx, string(runner.UID),

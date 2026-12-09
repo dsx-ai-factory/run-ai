@@ -796,6 +796,32 @@ var _ = Describe("WorkloadsV2Handler", func() {
 			Expect(errors.IsNotFound(err)).To(BeTrue())
 		})
 
+		It("records base generation 0 on a WorkloadRunner it creates", func() {
+			workloads = []workloadsManagerApi.WorkloadV2Update{
+				{
+					Id:          workloadId,
+					Name:        "new-workload",
+					UpdateCount: 1,
+					ProjectId:   &projectId,
+					WorkloadManifest: map[string]interface{}{
+						"apiVersion": "batch/v1",
+						"kind":       "Job",
+						"metadata":   map[string]interface{}{"name": "new-workload"},
+					},
+				},
+			}
+			wg.Add(1)
+
+			perWorkloadErrors, processError := handler.ProcessWorkloads(workloads, wg)
+
+			Expect(processError).ToNot(HaveOccurred())
+			Expect(perWorkloadErrors).To(HaveLen(1))
+			Expect(perWorkloadErrors[0]).ToNot(HaveOccurred())
+			runner := &dromosv1alpha1.WorkloadRunner{}
+			Expect(fakeClient.Get(context.TODO(), client.ObjectKey{Name: "new-workload"}, runner)).To(Succeed())
+			Expect(runner.GetAnnotations()).To(HaveKeyWithValue(clusterCommonConstants.AnnotationsBackendWorkloadBaseGeneration, "0"))
+		})
+
 		It("should handle workloads with DELETED desired phase", func() {
 			u.SetName("workload-to-delete")
 			err := fakeClient.Create(context.TODO(), u)
@@ -1007,6 +1033,86 @@ var _ = Describe("WorkloadsV2Handler", func() {
 				// the object of the other workload is left as is
 				Expect(existingAnnotations()).To(HaveKeyWithValue(clusterCommonConstants.AnnotationsBackendWorkloadCounter, "1"))
 				Expect(existingAnnotations()).To(HaveKeyWithValue(constants.ControlPlaneWorkloadIdAnnotationForWorkload, "other-workload-id"))
+			})
+
+			Context("recording the generation that the update replaced", func() {
+				const baseGenerationKey = clusterCommonConstants.AnnotationsBackendWorkloadBaseGeneration
+
+				setGeneration := func(generation int64) {
+					runner := &dromosv1alpha1.WorkloadRunner{}
+					Expect(fakeClient.Get(context.TODO(), client.ObjectKey{Name: objectName}, runner)).To(Succeed())
+					runner.Generation = generation
+					Expect(fakeClient.Update(context.TODO(), runner)).To(Succeed())
+				}
+
+				// conflictOnFirstUpdate lets another writer change the runner just before the agent's first update,
+				// which then fails with a conflict as it would against the API server
+				conflictOnFirstUpdate := func(otherWriter func(runner *dromosv1alpha1.WorkloadRunner)) *int {
+					updates := 0
+					cluster := interceptor.NewClient(fakeClient.(client.WithWatch), interceptor.Funcs{
+						Update: func(ctx context.Context, c client.WithWatch, obj client.Object, opts ...client.UpdateOption) error {
+							updates++
+							if updates > 1 {
+								return c.Update(ctx, obj, opts...)
+							}
+							runner := &dromosv1alpha1.WorkloadRunner{}
+							if err := c.Get(ctx, client.ObjectKeyFromObject(obj), runner); err != nil {
+								return err
+							}
+							otherWriter(runner)
+							if err := c.Update(ctx, runner); err != nil {
+								return err
+							}
+							return errors.NewConflict(schema.GroupResource{Resource: "workloadrunners"}, obj.GetName(),
+								fmt.Errorf("the object has been modified"))
+						},
+					})
+					handler.runaiClient = cluster
+					handler.cachedClient = cluster
+					return &updates
+				}
+
+				BeforeEach(func() {
+					createExisting(workloadId)
+					setGeneration(7)
+				})
+
+				It("records the generation of the runner it replaced", func() {
+					perWorkloadErrors, processError := processUpdate()
+
+					Expect(processError).ToNot(HaveOccurred())
+					Expect(perWorkloadErrors).To(HaveLen(1))
+					Expect(perWorkloadErrors[0]).ToNot(HaveOccurred())
+					Expect(existingAnnotations()).To(HaveKeyWithValue(baseGenerationKey, "7"))
+				})
+
+				It("records the newer generation when a conflicting writer changed the spec", func() {
+					conflictOnFirstUpdate(func(runner *dromosv1alpha1.WorkloadRunner) {
+						runner.Generation = 8
+					})
+
+					perWorkloadErrors, processError := processUpdate()
+
+					Expect(processError).ToNot(HaveOccurred())
+					Expect(perWorkloadErrors[0]).ToNot(HaveOccurred())
+					Expect(existingAnnotations()).To(HaveKeyWithValue(clusterCommonConstants.AnnotationsBackendWorkloadCounter, "2"))
+					Expect(existingAnnotations()).To(HaveKeyWithValue(baseGenerationKey, "8"))
+				})
+
+				It("keeps the generation recorded by a conflicting writer that already saved the count", func() {
+					updates := conflictOnFirstUpdate(func(runner *dromosv1alpha1.WorkloadRunner) {
+						runner.Generation = 8
+						runner.Annotations[clusterCommonConstants.AnnotationsBackendWorkloadCounter] = "2"
+						runner.Annotations[baseGenerationKey] = "7"
+					})
+
+					perWorkloadErrors, processError := processUpdate()
+
+					Expect(processError).ToNot(HaveOccurred())
+					Expect(perWorkloadErrors[0]).ToNot(HaveOccurred())
+					Expect(*updates).To(Equal(1))
+					Expect(existingAnnotations()).To(HaveKeyWithValue(baseGenerationKey, "7"))
+				})
 			})
 		})
 

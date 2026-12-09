@@ -24,6 +24,7 @@ const (
 		nativeSnapshotConflict + nativeCountGuard
 	snapshotGetSelect  = "SELECT * FROM workloads_v2_snapshots WHERE snapshot_kind = ? AND tenant_id = ? AND id = ? AND workload_type = ? ORDER BY workloads_v2_snapshots.id LIMIT ?"
 	snapshotGetScoped  = "SELECT * FROM workloads_v2_snapshots WHERE snapshot_kind = ? AND tenant_id = ? AND id = ? AND workload_type = ? AND ((false or project_id IN ( 'p1'))) ORDER BY workloads_v2_snapshots.id LIMIT ?"
+	workflowGetSelect  = "SELECT * FROM workloads_v2_snapshots WHERE snapshot_kind = ? AND tenant_id = ? AND id = ? ORDER BY workloads_v2_snapshots.id LIMIT ?"
 	snapshotDeleteOne  = "DELETE FROM workloads_v2_snapshots WHERE snapshot_kind <> 'manifest' AND tenant_id = ? AND id = ?"
 	snapshotDeleteMany = "DELETE FROM workloads_v2_snapshots WHERE snapshot_kind <> 'manifest' AND tenant_id = ? AND id IN (?,?)"
 )
@@ -117,7 +118,8 @@ var _ = Describe("DbUpsertWorkflowSnapshot", func() {
 var _ = Describe("DbGetWorkloadV2Snapshot", func() {
 	It("returns the snapshot", func() {
 		m := setupDaoMock(GinkgoT())
-		m.ExpectQuery(snapshotGetSelect).Returns([]snapshotRow{{ID: snapshotFixtureId, TenantId: 1, WorkloadType: "workspace", Name: "wl"}})
+		m.ExpectQuery(snapshotGetSelect, models_crud.SnapshotKindSupersetSpec, 1, snapshotFixtureId.String(), "workspace", 1).
+			Returns([]snapshotRow{{ID: snapshotFixtureId, TenantId: 1, WorkloadType: "workspace", Name: "wl"}})
 
 		snapshot, apiErr := DbGetWorkloadV2Snapshot(testCtx(1), 1, "workspace", snapshotFixtureId.String(), nil)
 
@@ -157,6 +159,31 @@ var _ = Describe("DbGetWorkloadV2Snapshot", func() {
 		Expect(snapshot).To(BeNil())
 		Expect(apiErr).ToNot(BeNil())
 		Expect(apiErr.Code).To(Equal(int32(503)))
+	})
+})
+
+var _ = Describe("DbGetWorkflowSnapshot", func() {
+	It("returns the snapshot", func() {
+		m := setupDaoMock(GinkgoT())
+		m.ExpectQuery(workflowGetSelect, models_crud.SnapshotKindWorkflowSpec, 1, snapshotFixtureId.String(), 1).
+			Returns([]snapshotRow{{ID: snapshotFixtureId, TenantId: 1, WorkloadType: "Workflow", Name: "wf"}})
+
+		snapshot, apiErr := DbGetWorkflowSnapshot(testCtx(1), 1, snapshotFixtureId.String(), nil)
+
+		Expect(apiErr).To(BeNil())
+		Expect(snapshot).ToNot(BeNil())
+		Expect(snapshot.Name).To(Equal("wf"))
+	})
+
+	It("returns a not found error when no row matches", func() {
+		m := setupDaoMock(GinkgoT())
+		m.ExpectQuery(workflowGetSelect).Returns([]snapshotRow{})
+
+		snapshot, apiErr := DbGetWorkflowSnapshot(testCtx(1), 1, snapshotFixtureId.String(), nil)
+
+		Expect(snapshot).To(BeNil())
+		Expect(apiErr).ToNot(BeNil())
+		Expect(apiErr.Code).To(Equal(int32(404)))
 	})
 })
 

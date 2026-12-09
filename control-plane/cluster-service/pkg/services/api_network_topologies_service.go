@@ -33,11 +33,15 @@ const (
 // NetworkTopologiesApiService is a service that implements the logic for the NetworkTopologiesApiServicer
 // This service should implement the business logic for every endpoint for the NetworkTopologiesApi API.
 // Include any external packages or services that will be required by this service.
-type NetworkTopologiesApiService struct{}
+type NetworkTopologiesApiService struct {
+	networkTopologyDao NetworkTopologyDao
+}
 
 // NewNetworkTopologiesApiService creates a default api service
-func NewNetworkTopologiesApiService() api.NetworkTopologiesAPIServicer {
-	return &NetworkTopologiesApiService{}
+func NewNetworkTopologiesApiService(networkTopologyDao NetworkTopologyDao) api.NetworkTopologiesAPIServicer {
+	return &NetworkTopologiesApiService{
+		networkTopologyDao: networkTopologyDao,
+	}
 }
 
 func (s *NetworkTopologiesApiService) SyncNetworkTopologies(ctx context.Context, clusterId string, request api.NetworkTopologySyncRequest) (api.ImplResponse, error) {
@@ -55,7 +59,7 @@ func (s *NetworkTopologiesApiService) SyncNetworkTopologies(ctx context.Context,
 	}
 
 	subjectId := convutils.Deref(runaictx.GetString(ctx, runaictx.CfSubjectID), "Cluster")
-	apiErr := dao.SyncNetworkTopologies(ctx, tenantId, subjectId, clusterUuid, request)
+	apiErr := s.networkTopologyDao.SyncNetworkTopologies(ctx, tenantId, subjectId, clusterUuid, request)
 	if apiErr != nil {
 		logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("Failed to sync network topologies. err: %v", apiErr)
 		return NewErrorResponse(apiErr), nil
@@ -80,7 +84,7 @@ func (s *NetworkTopologiesApiService) GetNetworkTopologies(ctx context.Context, 
 		return api.Response(http.StatusBadRequest, filterErr), nil
 	}
 	// Fetch from the view to include nodePools
-	networkTopologiesView, dbErr := dao.GetNetworkTopologiesView(ctx, tenantId, permittedScopes, filters)
+	networkTopologiesView, dbErr := s.networkTopologyDao.GetNetworkTopologiesView(ctx, tenantId, permittedScopes, filters)
 	if dbErr != nil {
 		return NewErrorResponse(dbErr), nil
 	}
@@ -118,7 +122,7 @@ func (s *NetworkTopologiesApiService) CreateNetworkTopology(ctx context.Context,
 
 	networkTopologyModel := createRequestToNetworkTopology(subjectId, networkTopologyCreateRequest, clusterId, tenantId)
 
-	createdNetworkTopology, dbErr := dao.CreateNetworkTopology(ctx, networkTopologyModel)
+	createdNetworkTopology, dbErr := s.networkTopologyDao.CreateNetworkTopology(ctx, networkTopologyModel)
 	if dbErr != nil {
 		return NewErrorResponse(dbErr), nil
 	}
@@ -163,7 +167,7 @@ func (s *NetworkTopologiesApiService) GetNetworkTopologiesCount(ctx context.Cont
 		return api.Response(http.StatusBadRequest, filterErr), nil
 	}
 
-	count, dbErr := dao.CountNetworkTopologies(ctx, tenantId, *permittedScopes, filters)
+	count, dbErr := s.networkTopologyDao.CountNetworkTopologies(ctx, tenantId, *permittedScopes, filters)
 	if dbErr != nil {
 		return NewErrorResponse(dbErr), nil
 	}
@@ -181,7 +185,7 @@ func (s *NetworkTopologiesApiService) GetNetworkTopologyById(ctx context.Context
 	if validationError != nil {
 		return api.Response(http.StatusBadRequest, validationError), nil
 	}
-	networkTopologyView, dbErr := dao.GetNetworkTopologyViewById(ctx, tenantId, networkTopologyId)
+	networkTopologyView, dbErr := s.networkTopologyDao.GetNetworkTopologyViewById(ctx, tenantId, networkTopologyId)
 	if dbErr != nil {
 		return NewErrorResponse(dbErr), nil
 	}
@@ -207,7 +211,7 @@ func (s *NetworkTopologiesApiService) DeleteNetworkTopology(ctx context.Context,
 		return api.Response(http.StatusBadRequest, validationError), nil
 	}
 
-	networkTopologyModel, dbErr := dao.GetNetworkTopologyById(ctx, tenantId, networkTopologyId)
+	networkTopologyModel, dbErr := s.networkTopologyDao.GetNetworkTopologyById(ctx, tenantId, networkTopologyId)
 	if dbErr != nil {
 		return NewErrorResponse(dbErr), nil
 	}
@@ -230,7 +234,7 @@ func (s *NetworkTopologiesApiService) DeleteNetworkTopology(ctx context.Context,
 		return api.Response(http.StatusBadRequest, validationErr.Error()), nil
 	}
 
-	dbErr = dao.DeleteNetworkTopology(ctx, tenantId, networkTopologyModel.ClusterID, networkTopologyId)
+	dbErr = s.networkTopologyDao.DeleteNetworkTopology(ctx, tenantId, networkTopologyModel.ClusterID, networkTopologyId)
 	if dbErr != nil {
 		logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("Delete network topology request failed. error: %v", dbErr)
 		return NewErrorResponse(dbErr), nil
