@@ -620,6 +620,8 @@ func (fc *FieldsComposer) ComposeRestartPolicy(allowedValues datastructs.Set[str
 	}
 }
 
+// ComposeAutoScaling validates the autoscaling section, fills in the minReplicas and
+// maxReplicas defaults, and passes the result to setter.
 func (fc *FieldsComposer) ComposeAutoScaling(src *workloadsApi.AutoScaling,
 	target any, setter FnAutoScalingSetter, cookie any,
 ) func() *workloadsApi.Error {
@@ -634,11 +636,12 @@ func (fc *FieldsComposer) ComposeAutoScaling(src *workloadsApi.AutoScaling,
 		// if max is not set, use min as default unless min is 0 and then use 1
 		maxReplicas := max(convutils.Deref(src.MaxReplicas.Get(), minReplicas), 1)
 
-		// if min is set to 0 and metric is set, metric must be either throughput or concurrency
+		// if the effective min is 0 and metric is set, metric must be either throughput or concurrency.
+		// an omitted min defaults to 1 above, so it does not scale to zero and any metric is allowed.
 		metric := src.Metric.Get()
 		isKpaMetric := metric == nil || *metric == AutoScalingMetric_THROUGHPUT || *metric == AutoScalingMetric_CONCURRENCY
 
-		if src.MinReplicas.Get() == nil || minReplicas == 0 {
+		if minReplicas == 0 {
 			if !isKpaMetric {
 				return workloadsApi.NewError(http.StatusBadRequest, fmt.Sprintf("autoscaling: metric '%s' is not supported when minReplicas is 0", *metric))
 			}
