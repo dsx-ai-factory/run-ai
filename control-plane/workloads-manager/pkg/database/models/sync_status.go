@@ -42,7 +42,7 @@ type SyncStatusRecord struct {
 
 	// Agent poll upserts insert only delivery fields. Configuration writes and
 	// cluster-sync reports own these columns.
-	DesiredUpdateCount           int64                         `gorm:"<-:update"`
+	LatestRequestedUpdateCount   int64                         `gorm:"<-:update"`
 	ControllerUpdateCount        int64                         `gorm:"<-:update"`
 	ControllerUpdateState        api.WorkloadUpdateReportState `gorm:"<-:update"`
 	ControllerObservedGeneration int64                         `gorm:"<-:update"`
@@ -57,8 +57,8 @@ func (*SyncStatusRecord) TableName() string {
 }
 
 func (q *SyncStatusRecord) ToUpdateStatus() api.WorkloadUpdateStatus {
-	result := api.WorkloadUpdateStatus{UpdateCount: q.DesiredUpdateCount, State: api.WORKLOADUPDATESTATE_PENDING}
-	if q.ControllerUpdateCount == q.DesiredUpdateCount {
+	result := api.WorkloadUpdateStatus{UpdateCount: q.LatestRequestedUpdateCount, State: api.WORKLOADUPDATESTATE_PENDING}
+	if q.ControllerUpdateCount == q.LatestRequestedUpdateCount {
 		switch q.ControllerUpdateState {
 		case api.WORKLOADUPDATEREPORTSTATE_ACCEPTED:
 			result.State = api.WORKLOADUPDATESTATE_ACCEPTED
@@ -69,7 +69,7 @@ func (q *SyncStatusRecord) ToUpdateStatus() api.WorkloadUpdateStatus {
 		}
 		result.Reason = q.ControllerUpdateReason
 		result.Message = q.ControllerUpdateMessage
-	} else if q.ProcessedByAgent == q.DesiredUpdateCount && !convutils.IsEmptyOrNull(q.SyncMessage) {
+	} else if q.ProcessedByAgent == q.LatestRequestedUpdateCount && !convutils.IsEmptyOrNull(q.SyncMessage) {
 		result.State = api.WORKLOADUPDATESTATE_FAILED
 		result.Message = q.SyncMessage
 	}

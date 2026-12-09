@@ -699,10 +699,10 @@ func (w *WorkloadsV2Impl) GetWorkloadV2ById(ctx context.Context, workloadId stri
 			return &response, nil
 		}
 		response.SyncInfo = status.ToSyncInfo(workload.UpdateCount)
-		if !workload.IsPublicYAMLSubmission() || status.DesiredUpdateCount == 0 {
+		if !workload.IsPublicYAMLSubmission() || status.LatestRequestedUpdateCount == 0 {
 			return &response, nil
 		}
-		response.Workload.Metadata.UpdateCount = status.DesiredUpdateCount
+		response.Workload.Metadata.UpdateCount = status.LatestRequestedUpdateCount
 		supported, capErr := clusterSupportsWorkloadUpdateResults(ctx, workload.ClusterId)
 		if capErr != nil {
 			logging.WithCtx(runaictx.LoggerHook(ctx)).Warnf("Omitting updateInfo for workload %s: could not check update result support for cluster %s: %s",
@@ -716,7 +716,7 @@ func (w *WorkloadsV2Impl) GetWorkloadV2ById(ctx context.Context, workloadId stri
 		switch count := status.LastAcceptedUpdateCount; count {
 		case 0:
 			return &response, nil
-		case status.DesiredUpdateCount:
+		case status.LatestRequestedUpdateCount:
 			response.UpdateInfo.AcceptedManifest = &api.WorkloadConfigurationSnapshot{
 				UpdateCount: count, RawManifest: response.Workload.RawManifest, WorkloadManifest: response.Workload.WorkloadManifest,
 				Configuration: response.Workload.Metadata.Configuration,
@@ -1025,7 +1025,7 @@ func (w *WorkloadsV2Impl) updateWorkloadV2(ctx context.Context, workloadId strin
 		if archiveErr := archiveWorkloadManifest(ctx, outgoing); archiveErr != nil {
 			return nil, archiveErr
 		}
-		dbErr = dao.DbReplaceWorkloadConfiguration(ctx, qRecord, outgoing.UpdateCount, enforcePending)
+		dbErr = dao.DbUpdateWorkloadQueueRecord(ctx, qRecord, outgoing.UpdateCount, enforcePending)
 	} else {
 		dbErr = dao.DbUpsertWorkload(ctx, qRecord)
 	}

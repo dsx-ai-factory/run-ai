@@ -2,7 +2,7 @@
 -- SPDX-License-Identifier: Apache-2.0
 
 ALTER TABLE sync_status
-    DROP COLUMN desired_update_count,
+    DROP COLUMN latest_requested_update_count,
     DROP COLUMN controller_update_count,
     DROP COLUMN controller_update_state,
     DROP COLUMN controller_observed_generation,

@@ -76,19 +76,19 @@ var _ = Describe("Workload update reports", func() {
 		first := workload.UpdateCount
 		Expect(first).To(BeNumerically(">", 0))
 		status := getStatus()
-		Expect(status.DesiredUpdateCount).To(Equal(first))
+		Expect(status.LatestRequestedUpdateCount).To(Equal(first))
 		Expect(status.ToSyncInfo(first).Status).To(Equal(api.WORKLOADV2SYNCSTATUS_QUEUED))
-		Expect(dao.DbReplaceWorkloadConfiguration(ctx, workload, first, false)).To(BeNil())
+		Expect(dao.DbUpdateWorkloadQueueRecord(ctx, workload, first, false)).To(BeNil())
 		second := workload.UpdateCount
 		Expect(second).To(BeNumerically(">", first))
-		Expect(getStatus().DesiredUpdateCount).To(Equal(second))
+		Expect(getStatus().LatestRequestedUpdateCount).To(Equal(second))
 		workload.DesiredPhase = string(api.DESIREDPHASE_STOPPED)
 		Expect(dao.DbUpdateWorkloadOptimistic(ctx, workload, second)).To(BeNil())
 		Expect(workload.UpdateCount).To(BeNumerically(">", second))
-		Expect(getStatus().DesiredUpdateCount).To(Equal(workload.UpdateCount))
+		Expect(getStatus().LatestRequestedUpdateCount).To(Equal(workload.UpdateCount))
 		Expect(getStatus().SentToAgent).To(BeZero())
-		Expect(dao.DbReplaceWorkloadConfiguration(ctx, workload, first, false)).To(HaveField("Code", int32(409)))
-		Expect(getStatus().DesiredUpdateCount).To(Equal(workload.UpdateCount))
+		Expect(dao.DbUpdateWorkloadQueueRecord(ctx, workload, first, false)).To(HaveField("Code", int32(409)))
+		Expect(getStatus().LatestRequestedUpdateCount).To(Equal(workload.UpdateCount))
 	})
 
 	It("keeps the last accepted configuration when the next update fails", func() {
@@ -101,7 +101,7 @@ var _ = Describe("Workload update reports", func() {
 		accepted := workload.UpdateCount
 		deliver()
 		reportThroughAPI(report(accepted, api.WORKLOADUPDATEREPORTSTATE_ACCEPTED, 12))
-		Expect(dao.DbReplaceWorkloadConfiguration(ctx, workload, accepted, true)).To(BeNil())
+		Expect(dao.DbUpdateWorkloadQueueRecord(ctx, workload, accepted, true)).To(BeNil())
 		deliver()
 		failure := report(workload.UpdateCount, api.WORKLOADUPDATEREPORTSTATE_ATTEMPT_FAILED, 13)
 		failure.Message = convutils.Ref("spec.selector is immutable")
@@ -120,7 +120,7 @@ var _ = Describe("Workload update reports", func() {
 	It("preserves a late acceptance separately from the current failure and ignores stale observations", func() {
 		older := workload.UpdateCount
 		deliver()
-		Expect(dao.DbReplaceWorkloadConfiguration(ctx, workload, older, false)).To(BeNil())
+		Expect(dao.DbUpdateWorkloadQueueRecord(ctx, workload, older, false)).To(BeNil())
 		deliver()
 		latest := workload.UpdateCount
 		failure := report(latest, api.WORKLOADUPDATEREPORTSTATE_ATTEMPT_FAILED, 14)
@@ -199,7 +199,7 @@ var _ = Describe("Workload update reports", func() {
 	It("can receive the older acceptance first after a newer count has already been delivered", func() {
 		older := workload.UpdateCount
 		deliver()
-		Expect(dao.DbReplaceWorkloadConfiguration(ctx, workload, older, false)).To(BeNil())
+		Expect(dao.DbUpdateWorkloadQueueRecord(ctx, workload, older, false)).To(BeNil())
 		deliver()
 		save(report(older, api.WORKLOADUPDATEREPORTSTATE_ACCEPTED, 12))
 		status := getStatus()
@@ -219,7 +219,7 @@ var _ = Describe("Workload update reports", func() {
 		workload.DesiredPhase = string(api.DESIREDPHASE_DELETED)
 		Expect(dao.DbMarkWorkloadDeleted(ctx, workload)).To(BeNil())
 		save(result)
-		Expect(getStatus().DesiredUpdateCount).To(Equal(result.UpdateCount))
+		Expect(getStatus().LatestRequestedUpdateCount).To(Equal(result.UpdateCount))
 		Expect(getStatus().LastAcceptedUpdateCount).To(BeZero())
 	})
 })

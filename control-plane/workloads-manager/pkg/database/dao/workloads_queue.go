@@ -100,9 +100,9 @@ func writeWorkloadConfiguration(ctx context.Context, workload *models.WorkloadsQ
 			return writeErr
 		}
 		_, err := tx.Exec(`INSERT INTO sync_status
-			(workload_id, tenant_id, cluster_id, department_id, project_id, deleting, sent_to_agent, processed_by_agent, desired_update_count)
+			(workload_id, tenant_id, cluster_id, department_id, project_id, deleting, sent_to_agent, processed_by_agent, latest_requested_update_count)
 			VALUES (?, ?, ?, ?, ?, false, 0, 0, ?)
-			ON CONFLICT (workload_id) DO UPDATE SET desired_update_count = EXCLUDED.desired_update_count`,
+			ON CONFLICT (workload_id) DO UPDATE SET latest_requested_update_count = EXCLUDED.latest_requested_update_count`,
 			workload.ID, workload.TenantId, workload.ClusterId, workload.DepartmentId, workload.ProjectId, workload.UpdateCount)
 		return err
 	})
@@ -139,7 +139,7 @@ func DbGetWorkload(ctx context.Context, workloadId string, permittedScopes *auth
 }
 
 // Read the manifest and result from the same database snapshot. A concurrent PUT
-// can otherwise pair the old manifest with the new desired count.
+// can otherwise pair the old manifest with the latest requested count.
 func DbGetWorkloadWithSyncStatus(ctx context.Context, workloadID string, scopes *authorization.PermittedScopes) (*models.WorkloadsQueueRecord, *models.SyncStatusRecord, *api.Error) {
 	var workload *models.WorkloadsQueueRecord
 	var status *models.SyncStatusRecord

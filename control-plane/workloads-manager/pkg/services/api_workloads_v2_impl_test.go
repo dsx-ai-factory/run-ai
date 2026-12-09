@@ -493,7 +493,7 @@ var _ = Describe("WorkloadsV2Impl", func() {
 				}})
 				expectBlocked()
 				Expect(archived).To(Equal([]int64{120}))
-				Expect(status().DesiredUpdateCount).To(Equal(int64(130)))
+				Expect(status().LatestRequestedUpdateCount).To(Equal(int64(130)))
 				row, dbErr := dao.DbGetWorkload(ctx, id, nil)
 				Expect(dbErr).To(BeNil())
 				Expect(row.RawManifest["spec"]).To(HaveKeyWithValue("replicas", json.Number("2")))
@@ -502,7 +502,7 @@ var _ = Describe("WorkloadsV2Impl", func() {
 				updateWorkloadForTest(router, randoms, id, &update)
 				Expect(archived).To(Equal([]int64{120, 130}))
 				latest := status()
-				Expect(latest.DesiredUpdateCount).To(Equal(int64(140)))
+				Expect(latest.LatestRequestedUpdateCount).To(Equal(int64(140)))
 				Expect(latest.LastAcceptedUpdateCount).To(Equal(lastAccepted))
 			},
 			Entry("Failed", api.WORKLOADUPDATEREPORTSTATE_ATTEMPT_FAILED, int64(120)),
@@ -521,7 +521,7 @@ var _ = Describe("WorkloadsV2Impl", func() {
 
 			updateWorkloadForTest(router, randoms, id, &update)
 			Expect(archived).To(Equal([]int64{120}))
-			Expect(status().DesiredUpdateCount).To(Equal(int64(130)))
+			Expect(status().LatestRequestedUpdateCount).To(Equal(int64(130)))
 		})
 
 		It("accepts edits on 3.0.9 and omits updateInfo from the public GET", func() {
@@ -530,7 +530,7 @@ var _ = Describe("WorkloadsV2Impl", func() {
 			checker.InitClustersCache(defaultClusterCacheConfig())
 			requested := updateWorkloadForTest(router, randoms, id, &update)
 			Expect(archived).To(Equal([]int64{120}))
-			Expect(status().DesiredUpdateCount).To(Equal(int64(130)))
+			Expect(status().LatestRequestedUpdateCount).To(Equal(int64(130)))
 
 			resp := tryToGetWorkloadForTest(router, randoms, id)
 			Expect(resp.Code).To(Equal(http.StatusOK))
@@ -558,7 +558,7 @@ var _ = Describe("WorkloadsV2Impl", func() {
 			resp := tryToUpdateWorkloadForTest(router, randoms, id, &update)
 			Expect(resp.Code).To(Equal(http.StatusServiceUnavailable), resp.Body.String())
 			Expect(archived).To(BeEmpty())
-			Expect(status().DesiredUpdateCount).To(Equal(int64(120)))
+			Expect(status().LatestRequestedUpdateCount).To(Equal(int64(120)))
 		})
 
 		It("retains the predecessor when it returns to Pending during the archive", func() {
@@ -590,7 +590,7 @@ var _ = Describe("WorkloadsV2Impl", func() {
 			}
 			Expect(tryToUpdateWorkloadForTest(router, randoms, id, &update).Code).To(Equal(http.StatusConflict))
 			Expect(archived).To(Equal([]int64{120, 120}))
-			Expect(status().DesiredUpdateCount).To(Equal(int64(130)))
+			Expect(status().LatestRequestedUpdateCount).To(Equal(int64(130)))
 			row, dbErr := dao.DbGetWorkload(ctx, id, nil)
 			Expect(dbErr).To(BeNil())
 			Expect(row.RawManifest["spec"]).To(HaveKeyWithValue("replicas", json.Number("4")))

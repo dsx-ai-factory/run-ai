@@ -112,9 +112,9 @@ var _ = Describe("DbUpsertWorkload", func() {
 		record.InputRequestPath = models.PublicWorkloadsAPIPath
 		mocker.ExpectTransaction().Begin()
 		mocker.ExpectQuery(sqlSaveWorkload + " RETURNING update_count").Returns([]returnedCount{{130}})
-		mocker.ExpectExec(`INSERT INTO sync_status (workload_id, tenant_id, cluster_id, department_id, project_id, deleting, sent_to_agent, processed_by_agent, desired_update_count) VALUES (?, ?, ?, ?, ?, false, 0, 0, ?) ON CONFLICT (workload_id) DO UPDATE SET desired_update_count = EXCLUDED.desired_update_count`,
+		mocker.ExpectExec(`INSERT INTO sync_status (workload_id, tenant_id, cluster_id, department_id, project_id, deleting, sent_to_agent, processed_by_agent, latest_requested_update_count) VALUES (?, ?, ?, ?, ?, false, 0, 0, ?) ON CONFLICT (workload_id) DO UPDATE SET latest_requested_update_count = EXCLUDED.latest_requested_update_count`,
 			record.ID, record.TenantId, record.ClusterId, record.DepartmentId, record.ProjectId, int64(130)).
-			ReturnsError(errors.New("cannot save desired count"))
+			ReturnsError(errors.New("cannot save latest requested count"))
 		mocker.ExpectTransaction().Rollback()
 		Expect(DbUpsertWorkload(ctxWithTenant(), record)).To(HaveField("Code", int32(http.StatusServiceUnavailable)))
 	})

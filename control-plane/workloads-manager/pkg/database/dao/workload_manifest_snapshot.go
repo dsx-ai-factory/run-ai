@@ -63,13 +63,13 @@ func checkPendingWorkloadUpdate(ctx context.Context, db orm.DB, workloadID strin
 		}
 		return err
 	}
-	if status.DesiredUpdateCount > 0 && status.ToUpdateStatus().State == api.WORKLOADUPDATESTATE_PENDING {
-		return api.NewError(http.StatusConflict, fmt.Sprintf("workload update %d is still pending", status.DesiredUpdateCount), nil)
+	if status.LatestRequestedUpdateCount > 0 && status.ToUpdateStatus().State == api.WORKLOADUPDATESTATE_PENDING {
+		return api.NewError(http.StatusConflict, fmt.Sprintf("workload update %d is still pending", status.LatestRequestedUpdateCount), nil)
 	}
 	return nil
 }
 
-func DbReplaceWorkloadConfiguration(ctx context.Context, record *models.WorkloadsQueueRecord, expectedCount int64, enforcePending bool) *api.Error {
+func DbUpdateWorkloadQueueRecord(ctx context.Context, record *models.WorkloadsQueueRecord, expectedCount int64, enforcePending bool) *api.Error {
 	// Select includes values explicitly cleared by the caller. Updates cannot
 	// recreate a row removed while the snapshot service was saving it.
 	return writeWorkloadConfiguration(ctx, record, func(tx orm.DB) *api.Error {
@@ -86,7 +86,7 @@ func DbReplaceWorkloadConfiguration(ctx context.Context, record *models.Workload
 		}
 		if enforcePending {
 			// Feedback may have changed while the outgoing snapshot was being archived.
-			// Hold the status row until this transaction saves the new desired count.
+			// Hold the status row until this transaction saves the latest requested count.
 			return checkPendingWorkloadUpdate(ctx, tx.Clauses(clause.Locking{Strength: clause.LockingStrengthUpdate}), record.ID)
 		}
 		return nil
