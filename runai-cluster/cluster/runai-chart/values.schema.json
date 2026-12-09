@@ -458,6 +458,12 @@
         },
         "numOfStatusRecordingWorkers": {
           "type": "integer"
+        },
+        "extraArgs": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
         }
       },
       "type": "object"
