@@ -1,6 +1,6 @@
 module github.com/dsx-ai-factory/run-ai/control-plane/secret-generator
 
-go 1.27.4
+go 1.27.5
 
 require (
 	github.com/dsx-ai-factory/run-ai/runai-common-packages/config v1.3.6
