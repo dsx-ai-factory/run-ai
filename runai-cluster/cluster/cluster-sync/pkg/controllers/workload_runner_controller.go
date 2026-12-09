@@ -9,6 +9,7 @@ import (
 	"bytes"
 	"cmp"
 	"context"
+	"reflect"
 	"slices"
 
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/cluster-sync/pkg/cachedclient"
@@ -29,7 +30,7 @@ const (
 )
 
 func AddWorkloadRunnerHandlerToCache(cachedClient cachedclient.CachedClient,
-	externalRLC *cachedclient.RateLimitedController, observations *parsers.WorkloadUpdateObservations) {
+	externalRLC *cachedclient.RateLimitedController) {
 	wlrInformer := cachedClient.GetInformer(cachedclient.WorkloadRunnerType)
 	if wlrInformer == nil {
 		zap.S().Warn("WorkloadRunner informer not available, skipping WLR handler registration")
@@ -38,21 +39,19 @@ func AddWorkloadRunnerHandlerToCache(cachedClient cachedclient.CachedClient,
 
 	_, err := wlrInformer.AddEventHandler(cache.ResourceEventHandlerDetailedFuncs{
 		AddFunc: func(obj any, isInInitialList bool) {
-			runner := obj.(*dromosv1alpha1.WorkloadRunner)
-			if observations.Observe(runner) && !isInInitialList {
-				triggerExternalWorkloadsForWLR(cachedClient, externalRLC, runner)
+			if isInInitialList {
+				return
 			}
-		},
-		DeleteFunc: func(obj any) {
-			if runner, ok := deletedObject[*dromosv1alpha1.WorkloadRunner](obj); ok {
-				observations.Forget(runner)
+			runner := obj.(*dromosv1alpha1.WorkloadRunner)
+			if _, report := parsers.ParseWorkloadUpdateReport(runner); report != nil {
+				triggerExternalWorkloadsForWLR(cachedClient, externalRLC, runner)
 			}
 		},
 		UpdateFunc: func(oldObj any, newObj any) {
 			oldWlr := oldObj.(*dromosv1alpha1.WorkloadRunner)
 			newWlr := newObj.(*dromosv1alpha1.WorkloadRunner)
 
-			if !observations.Observe(newWlr) && !wlrSyncFieldsChanged(oldWlr, newWlr) {
+			if !wlrSyncFieldsChanged(oldWlr, newWlr) {
 				return
 			}
 
@@ -113,7 +112,9 @@ func wlrSyncFieldsChanged(oldWlr, newWlr *dromosv1alpha1.WorkloadRunner) bool {
 		}
 	}
 
-	return false
+	oldID, oldReport := parsers.ParseWorkloadUpdateReport(oldWlr)
+	newID, newReport := parsers.ParseWorkloadUpdateReport(newWlr)
+	return oldID != newID || !reflect.DeepEqual(oldReport, newReport)
 }
 
 func inferenceEndpointConditionChanged(old, new *dromosv1alpha1.PluginStatus) bool {

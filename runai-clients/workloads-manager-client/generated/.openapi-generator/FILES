@@ -93,8 +93,6 @@ docs/WorkloadConfigurationSnapshot.md
 docs/WorkloadRunStateRequest.md
 docs/WorkloadUpdateInfo.md
 docs/WorkloadUpdateReport.md
-docs/WorkloadUpdateReportBatch.md
-docs/WorkloadUpdateReportBatchResponse.md
 docs/WorkloadUpdateReportEntry.md
 docs/WorkloadUpdateReportState.md
 docs/WorkloadUpdateState.md
@@ -217,8 +215,6 @@ model_workload_configuration_snapshot.go
 model_workload_run_state_request.go
 model_workload_update_info.go
 model_workload_update_report.go
-model_workload_update_report_batch.go
-model_workload_update_report_batch_response.go
 model_workload_update_report_entry.go
 model_workload_update_report_state.go
 model_workload_update_state.go

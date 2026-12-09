@@ -12,7 +12,6 @@ import (
 	"time"
 
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/cluster-sync/pkg/cachedclient"
-	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/cluster-sync/pkg/handlers/parsers"
 	clusterconstants "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/endpoints"
 	dromosv1alpha1 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/dromos/api/v1alpha1"
@@ -175,10 +174,9 @@ func (c *runnerObservationCache) List(context.Context, client.ObjectList, ...cli
 }
 
 var _ = Describe("WorkloadRunner update observations", func() {
-	It("captures initial state without fetching ExternalWorkloads and queues only changed outcomes", func() {
+	It("skips the initial list and syncs changes to the reported count or reconcile outcome", func() {
 		watch := &runnerObservationCache{}
-		results := &parsers.WorkloadUpdateObservations{}
-		AddWorkloadRunnerHandlerToCache(watch, nil, results)
+		AddWorkloadRunnerHandlerToCache(watch, nil)
 		runner := &dromosv1alpha1.WorkloadRunner{ObjectMeta: metav1.ObjectMeta{
 			Name: "model", Namespace: "project", UID: "runner-uid", Generation: 12,
 			Labels: map[string]string{commonconstants.ControlPlaneManagedLabel: "true"},
@@ -192,18 +190,29 @@ var _ = Describe("WorkloadRunner update observations", func() {
 			Status: metav1.ConditionTrue, ObservedGeneration: 12}}
 		watch.informer.handler.OnAdd(runner, true)
 		Expect(watch.lookups).To(Equal(0))
-		Expect(results.Observe(runner)).To(BeFalse())
+		watch.informer.handler.OnAdd(runner, false)
+		Expect(watch.lookups).To(Equal(1))
 
 		countOnly := runner.DeepCopy()
 		countOnly.Annotations[clusterconstants.AnnotationsBackendWorkloadCounter] = "130"
 		countOnly.Annotations[clusterconstants.AnnotationsBackendWorkloadBaseGeneration] = "12"
 		watch.informer.handler.OnUpdate(runner, countOnly)
-		Expect(watch.lookups).To(Equal(1))
-		later := countOnly.DeepCopy()
+		Expect(watch.lookups).To(Equal(2))
+
+		rejected := countOnly.DeepCopy()
+		rejected.Generation++
+		rejected.Status.Conditions[0] = metav1.Condition{Type: dromosv1alpha1.LastReconcileSucceeded,
+			Status: metav1.ConditionFalse, ObservedGeneration: rejected.Generation, Message: "selector is immutable"}
+		watch.informer.handler.OnUpdate(countOnly, rejected)
+		Expect(watch.lookups).To(Equal(3))
+
+		diagnostic := rejected.DeepCopy()
+		diagnostic.Status.Conditions[0].Message = "invalid selector"
+		watch.informer.handler.OnUpdate(rejected, diagnostic)
+		Expect(watch.lookups).To(Equal(4))
+		later := diagnostic.DeepCopy()
 		later.Status.Conditions[0].LastTransitionTime = metav1.Now()
-		watch.informer.handler.OnUpdate(countOnly, later)
-		Expect(watch.lookups).To(Equal(1))
-		watch.informer.handler.OnDelete(cache.DeletedFinalStateUnknown{Key: "project/model", Obj: later})
-		Expect(results.Observe(later)).To(BeTrue())
+		watch.informer.handler.OnUpdate(diagnostic, later)
+		Expect(watch.lookups).To(Equal(4))
 	})
 })

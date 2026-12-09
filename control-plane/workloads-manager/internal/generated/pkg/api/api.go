@@ -105,7 +105,7 @@ type WorkloadsV2APIServicer interface {
 	UpdateWorkloadV2(context.Context, string, WorkloadV2UpdateRequest) (ImplResponse, error)
 	DeleteWorkloadV2(context.Context, string) (ImplResponse, error)
 	SetWorkloadRunState(context.Context, string, WorkloadRunStateRequest) (ImplResponse, error)
-	ReportWorkloadV2UpdateResults(context.Context, string, WorkloadUpdateReportBatch) (ImplResponse, error)
+	ReportWorkloadV2UpdateResults(context.Context, string, []WorkloadUpdateReportEntry) (ImplResponse, error)
 	GetWorkloadV2Updates(context.Context, string, int64, int32, ClusterSyncReport) (ImplResponse, error)
 	CreateWorkloadInternal(context.Context, WorkloadV2CreateRequest, bool) (ImplResponse, error)
 	UpdateWorkloadInternal(context.Context, string, WorkloadV2UpdateRequest) (ImplResponse, error)

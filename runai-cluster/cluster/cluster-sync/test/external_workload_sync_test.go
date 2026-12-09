@@ -11,7 +11,6 @@ import (
 	"fmt"
 	"net/http"
 	"regexp"
-	"sigs.k8s.io/controller-runtime/pkg/client"
 	"strings"
 	"sync"
 	"time"
@@ -800,11 +799,10 @@ var _ = Describe("ExternalWorkloadHandler", Ordered, func() {
 				})
 			}
 
-			It("sends failure for 130 and the observed acceptance of 120 on one queued workload PUT", func(ctx SpecContext) {
+			It("sends the current failure for 130 when two updates are queued before the PUT", func(ctx SpecContext) {
 				capturePuts(http.StatusOK)
 				queue := fakeCachedClient.NewRateLimitedController(cachedclient.ExternalWorkloadRL, externalWorkloadHandler)
 				DeferCleanup(queue.ShutDown)
-				Expect(externalWorkloadHandler.UpdateObservations().Observe(workloadRunner)).To(BeTrue())
 				queue.AddRateLimited(key)
 
 				current := &dromosv1alpha1.WorkloadRunner{}
@@ -815,7 +813,6 @@ var _ = Describe("ExternalWorkloadHandler", Ordered, func() {
 				current.Status.Conditions[0] = metav1.Condition{Type: dromosv1alpha1.LastReconcileSucceeded,
 					Status: metav1.ConditionFalse, ObservedGeneration: 13, Reason: "ReconcileFailed", Message: "immutable selector"}
 				Expect(fakeCachedClient.Update(ctx, current)).To(Succeed())
-				Expect(externalWorkloadHandler.UpdateObservations().Observe(current)).To(BeTrue())
 				queue.AddRateLimited(key)
 				queue.Run()
 
@@ -825,22 +822,23 @@ var _ = Describe("ExternalWorkloadHandler", Ordered, func() {
 				Expect(report.UpdateCount).To(Equal(int64(130)))
 				Expect(string(report.State)).To(Equal("AttemptFailed"))
 				Expect(report.GetMessage()).To(Equal("immutable selector"))
-				Expect(report.GetLastAcceptedUpdateCount()).To(Equal(int64(120)))
 				Consistently(reports, 100*time.Millisecond).ShouldNot(Receive())
 			})
 
-			It("sends a changed result on the next full sync even when the ExternalWorkload is unchanged", func(ctx SpecContext) {
-				batches := make(chan openapi.WorkloadsSyncRequest, 3)
+			It("sends a changed runner result on full sync and retries it after a failed request", func(ctx SpecContext) {
+				batches := make(chan openapi.WorkloadsSyncRequest, 1)
+				status := make(chan int, 1)
 				server.RouteToHandler(http.MethodPost, syncPath, func(w http.ResponseWriter, r *http.Request) {
 					defer GinkgoRecover()
 					var batch openapi.WorkloadsSyncRequest
 					Expect(json.NewDecoder(r.Body).Decode(&batch)).To(Succeed())
 					batches <- batch
-					w.WriteHeader(http.StatusNoContent)
+					w.WriteHeader(<-status)
 				})
 				server.RouteToHandler(http.MethodPost, podSyncPath, ghttp.RespondWith(http.StatusNoContent, nil))
 
-				syncProject := func() openapi.WorkloadsSyncRequest {
+				syncProject := func(responseStatus int) openapi.WorkloadsSyncRequest {
+					status <- responseStatus
 					var wg sync.WaitGroup
 					wg.Add(1)
 					externalWorkloadHandler.HandleSyncEvent(&wg)
@@ -849,7 +847,7 @@ var _ = Describe("ExternalWorkloadHandler", Ordered, func() {
 					Expect(batches).To(Receive(&batch))
 					return batch
 				}
-				first := syncProject()
+				first := syncProject(http.StatusNoContent)
 				Expect(first.Workloads).To(HaveLen(1))
 				result, ok := first.Workloads[0].GetUpdateResultOk()
 				Expect(ok).To(BeTrue())
@@ -862,7 +860,7 @@ var _ = Describe("ExternalWorkloadHandler", Ordered, func() {
 					g.Expect(stored.Status.SyncStatus.LastSyncTimestamp.IsZero()).To(BeFalse())
 				}).Should(Succeed())
 
-				unchanged := syncProject()
+				unchanged := syncProject(http.StatusNoContent)
 				Expect(unchanged.Workloads).To(BeEmpty())
 				Expect(unchanged.IdsToIgnore).To(ContainElement(workloadId1))
 
@@ -872,12 +870,19 @@ var _ = Describe("ExternalWorkloadHandler", Ordered, func() {
 				current.Annotations[clusterconstants.AnnotationsBackendWorkloadBaseGeneration] = "12"
 				Expect(fakeCachedClient.Update(ctx, current)).To(Succeed())
 
-				next := syncProject()
+				next := syncProject(http.StatusServiceUnavailable)
 				Expect(next.Workloads).To(HaveLen(1))
 				result, ok = next.Workloads[0].GetUpdateResultOk()
 				Expect(ok).To(BeTrue())
 				Expect(result.UpdateCount).To(Equal(int64(130)))
 				Expect(string(result.State)).To(Equal("Delivered"))
+
+				Eventually(func(g Gomega) {
+					var stored v1alpha1.ExternalWorkload
+					g.Expect(fakeCachedClient.Get(ctx, key, &stored)).To(Succeed())
+					g.Expect(stored.Status.SyncStatus.SyncErrorMsg).NotTo(BeNil())
+				}).Should(Succeed())
+				Expect(syncProject(http.StatusNoContent).Workloads).To(Equal(next.Workloads))
 			})
 
 			It("retries the normal workload PUT after an HTTP 404", func() {
@@ -895,68 +900,6 @@ var _ = Describe("ExternalWorkloadHandler", Ordered, func() {
 					Expect(string(report.State)).To(Equal("Accepted"))
 				}
 			})
-		})
-
-		It("retries only the workload listed as failed in a partial batch response", func(ctx SpecContext) {
-			other, _, _ := BuildExternalWorkload("other", namespaceForTest, workloadId2, v1alpha1.ExWRunningPhase)
-			Expect(fakeCachedClient.Create(ctx, other)).To(Succeed())
-			batches := make(chan openapi.WorkloadsSyncRequest, 2)
-			outcomes := make(chan int, 2)
-			outcomes <- http.StatusMultiStatus
-			outcomes <- http.StatusNoContent
-			server.RouteToHandler(http.MethodPost, syncPath, func(w http.ResponseWriter, r *http.Request) {
-				defer GinkgoRecover()
-				var batch openapi.WorkloadsSyncRequest
-				Expect(json.NewDecoder(r.Body).Decode(&batch)).To(Succeed())
-				batches <- batch
-				status := <-outcomes
-				w.WriteHeader(status)
-				if status == http.StatusMultiStatus {
-					Expect(json.NewEncoder(w).Encode(openapi.InternalSyncWorkloads207Response{
-						SuccessfullySyncedWorkloads: []string{workloadId1}, FailedWorkloads: []string{workloadId2},
-					})).To(Succeed())
-				}
-			})
-			server.RouteToHandler(http.MethodPost, podSyncPath, ghttp.RespondWith(http.StatusNoContent, nil))
-			syncBatch := func() openapi.WorkloadsSyncRequest {
-				var wg sync.WaitGroup
-				wg.Add(1)
-				externalWorkloadHandler.HandleSyncEvent(&wg)
-				wg.Wait()
-				var batch openapi.WorkloadsSyncRequest
-				Expect(batches).To(Receive(&batch))
-				return batch
-			}
-			Expect(syncBatch().Workloads).To(HaveLen(2))
-			Eventually(func(g Gomega) {
-				var ok, failed v1alpha1.ExternalWorkload
-				g.Expect(fakeCachedClient.Get(ctx, key, &ok)).To(Succeed())
-				g.Expect(ok.Status.SyncStatus.LastSyncTimestamp.IsZero()).To(BeFalse())
-				g.Expect(fakeCachedClient.Get(ctx, client.ObjectKeyFromObject(other), &failed)).To(Succeed())
-				g.Expect(failed.Status.SyncStatus.SyncErrorMsg).NotTo(BeNil())
-				g.Expect(failed.Status.SyncStatus.LastSyncStatusChecksum).To(BeZero())
-			}).Should(Succeed())
-			retry := syncBatch()
-			Expect(retry.Workloads).To(HaveLen(1))
-			Expect(retry.Workloads[0].Id).To(Equal(workloadId2))
-			Expect(retry.IdsToIgnore).To(ContainElement(workloadId1))
-		})
-
-		It("leaves the workload unacknowledged when a partial response omits the failed IDs", func(ctx SpecContext) {
-			server.RouteToHandler(http.MethodPost, syncPath, ghttp.RespondWithJSONEncoded(http.StatusMultiStatus, map[string]any{}))
-			server.RouteToHandler(http.MethodPost, podSyncPath, ghttp.RespondWith(http.StatusNoContent, nil))
-
-			var wg sync.WaitGroup
-			wg.Add(1)
-			externalWorkloadHandler.HandleSyncEvent(&wg)
-			wg.Wait()
-
-			Eventually(func(g Gomega) {
-				var stored v1alpha1.ExternalWorkload
-				g.Expect(fakeCachedClient.Get(ctx, key, &stored)).To(Succeed())
-				g.Expect(stored.Status.SyncStatus.SyncErrorMsg).To(HaveValue(ContainSubstring("no failed workload IDs")))
-				g.Expect(stored.Status.SyncStatus.LastSyncStatusChecksum).To(BeZero())
-			}).Should(Succeed())
 		})
 
 		When("its WorkloadRunner was deleted", func() {

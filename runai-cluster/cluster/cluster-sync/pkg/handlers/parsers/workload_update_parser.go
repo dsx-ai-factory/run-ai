@@ -23,11 +23,11 @@ const (
 	reasonMissingBaseline = "MissingBaseline"
 )
 
-// ParseWorkloadUpdateReport captures the count and result from the same informer observation.
+// ParseWorkloadUpdateReport reads the count and its result from the same runner.
 func ParseWorkloadUpdateReport(wlr *dromosv1alpha1.WorkloadRunner) (string, *openapi.WorkloadUpdateReport) {
 	workloadID := wlr.Annotations[commonconstants.ControlPlaneWorkloadIdAnnotationForWorkload]
 	count, err := strconv.ParseInt(wlr.Annotations[clusterconstants.AnnotationsBackendWorkloadCounter], 10, 64)
-	if wlr.Labels[commonconstants.ControlPlaneManagedLabel] != "true" || workloadID == "" || err != nil || count <= 0 {
+	if wlr.Labels[commonconstants.ControlPlaneManagedLabel] != "true" || workloadID == "" || wlr.UID == "" || err != nil || count <= 0 {
 		return "", nil
 	}
 

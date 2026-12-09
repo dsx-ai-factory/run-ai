@@ -40,7 +40,6 @@ const (
 )
 
 type WorkloadParser struct {
-	UpdateObservations    WorkloadUpdateObservations
 	allowedWorkloadPhases map[openapi.Phase]bool
 	allowedPhaseReasons   map[openapi.PhaseReason]bool
 	cachedReader          client.Reader
@@ -614,7 +613,7 @@ func (p *WorkloadParser) overrideFromWorkloadRunner(
 		return
 	}
 	if runnerUID := externalWorkload.Labels[commonconstants.WorkloadRunnerUidLabel]; runnerUID != "" && runnerUID == string(wlr.UID) {
-		if result := p.UpdateObservations.resultFor(wlr, workloadSyncFields.Id); result != nil {
+		if id, result := ParseWorkloadUpdateReport(wlr); result != nil && id == workloadSyncFields.Id {
 			workloadSyncFields.SetUpdateResult(*result)
 		}
 	}

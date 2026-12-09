@@ -1,7 +1,0 @@
-type: object
-required: [reports]
-properties:
-  reports:
-    type: array
-    items:
-      $ref: './WorkloadUpdateReportEntry.yaml'

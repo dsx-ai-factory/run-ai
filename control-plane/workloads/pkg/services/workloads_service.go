@@ -623,14 +623,8 @@ func (s *WorkloadsService) UpsertWorkload(ctx context.Context, workloadId string
 		return NewErrorResponse(dbErr), nil
 	}
 
-	if workloadSyncFields.UpdateResult != nil {
-		failed, reportErr := forwardWorkloadUpdateResults(ctx, workloadSyncFields.ClusterId, []api.WorkloadSyncFields{workloadSyncFields}, nil)
-		if reportErr != nil {
-			return NewErrorResponse(reportErr), nil
-		}
-		if len(failed) > 0 {
-			return NewErrorResponse(api.NewError(http.StatusServiceUnavailable, "Could not save the workload update result", nil)), nil
-		}
+	if err := forwardWorkloadUpdateResults(ctx, workloadSyncFields.ClusterId, []api.WorkloadSyncFields{workloadSyncFields}, nil); err != nil {
+		return NewErrorResponse(err), nil
 	}
 
 	logging.WithCtx(runaictx.LoggerHook(ctx)).Infof(
@@ -640,12 +634,7 @@ func (s *WorkloadsService) UpsertWorkload(ctx context.Context, workloadId string
 }
 
 func workloadSyncResponse(ctx context.Context, clusterID string, workloads []api.WorkloadSyncFields, synced, failed []string) api.ImplResponse {
-	reportFailures, err := forwardWorkloadUpdateResults(ctx, clusterID, workloads, failed)
-	if len(reportFailures) > 0 {
-		failed = append(failed, reportFailures...)
-		synced = slices.DeleteFunc(synced, func(id string) bool { return slices.Contains(reportFailures, id) })
-	}
-	if err != nil && len(synced) == 0 {
+	if err := forwardWorkloadUpdateResults(ctx, clusterID, workloads, failed); err != nil {
 		return NewErrorResponse(err)
 	}
 	if len(failed) > 0 {
@@ -654,7 +643,7 @@ func workloadSyncResponse(ctx context.Context, clusterID string, workloads []api
 	return NoContentResponse()
 }
 
-func forwardWorkloadUpdateResults(ctx context.Context, clusterID string, workloads []api.WorkloadSyncFields, runtimeFailures []string) ([]string, *api.Error) {
+func forwardWorkloadUpdateResults(ctx context.Context, clusterID string, workloads []api.WorkloadSyncFields, runtimeFailures []string) *api.Error {
 	var reports []managerAPI.WorkloadUpdateReportEntry
 	for i := range workloads {
 		workload := &workloads[i]
@@ -674,24 +663,15 @@ func forwardWorkloadUpdateResults(ctx context.Context, clusterID string, workloa
 		if result.ObservedGeneration != nil {
 			report.SetObservedGeneration(*result.ObservedGeneration)
 		}
-		if result.LastAcceptedUpdateCount != nil {
-			report.SetLastAcceptedUpdateCount(*result.LastAcceptedUpdateCount)
-		}
 		reports = append(reports, managerAPI.WorkloadUpdateReportEntry{WorkloadId: id, Result: report})
 	}
 	if len(reports) == 0 {
-		return nil, nil
+		return nil
 	}
-	failed, err := workloadsMgr.Get().ReportWorkloadV2UpdateResults(ctx, clusterID, managerAPI.WorkloadUpdateReportBatch{Reports: reports})
-	if err != nil {
-		// Runtime writes have already committed. Only rows sent to workloads-manager still need confirmation.
-		unconfirmed := make([]string, 0, len(reports))
-		for _, report := range reports {
-			unconfirmed = append(unconfirmed, report.WorkloadId)
-		}
-		return unconfirmed, api.NewError(int(err.Code), err.Message, nil)
+	if err := workloadsMgr.Get().ReportWorkloadV2UpdateResults(ctx, clusterID, reports); err != nil {
+		return api.NewError(int(err.Code), err.Message, nil)
 	}
-	return failed, nil
+	return nil
 }
 
 func (s *WorkloadsService) PatchWorkloadPhase(ctx context.Context, workloadId string, patchFields api.WorkloadPatchFields) (api.ImplResponse, error) {
@@ -992,12 +972,8 @@ func (s *WorkloadsService) InternalSyncWorkloads(ctx context.Context, filterBy [
 	workloadModels := []models.Workload{}
 	workloadChildrenModels := []models.WorkloadChild{}
 	workloadElementsByID := make(map[uuid.UUID][]models.WorkloadElement)
-	reportClusterID := workloadSyncRequest.ClusterId
 	for _, workload := range workloadSyncRequest.Workloads {
-		if reportClusterID == "" && workload.UpdateResult != nil {
-			reportClusterID = workload.ClusterId
-		}
-		if workload.UpdateResult != nil && workload.ClusterId != reportClusterID {
+		if workload.UpdateResult != nil && workload.ClusterId != workloadSyncRequest.ClusterId {
 			return NewErrorResponse(api.NewError(http.StatusBadRequest, "The workload update result belongs to a different cluster than the sync request", nil)), nil
 		}
 
@@ -1027,7 +1003,7 @@ func (s *WorkloadsService) InternalSyncWorkloads(ctx context.Context, filterBy [
 		dao.DbUpsertWorkloadsElements(ctx, tenantId, workloadSyncRequest.ClusterId, workloadElementsByID, failedWorkloads)
 	}
 
-	return workloadSyncResponse(ctx, reportClusterID, workloadSyncRequest.Workloads, syncedWorkloads, failedWorkloads), nil
+	return workloadSyncResponse(ctx, workloadSyncRequest.ClusterId, workloadSyncRequest.Workloads, syncedWorkloads, failedWorkloads), nil
 }
 
 func (s *WorkloadsService) GetWorkloadElements(ctx context.Context, workloadId string, offset int32, limit int32) (api.ImplResponse, error) {

@@ -49,18 +49,11 @@ func mergeWorkloadUpdateReport(tx orm.DB, status *models.SyncStatusRecord, repor
 		return nil
 	}
 	candidate := *status
-	// A runner can report an older accepted write alongside a newer failed or pending attempt.
-	accepted := convutils.Deref(report.LastAcceptedUpdateCount, 0)
-	if accepted >= count {
-		accepted = 0
-	}
-	if report.State == api.WORKLOADUPDATEREPORTSTATE_ACCEPTED {
-		accepted = count
-	}
 	observedGeneration := convutils.Deref(report.ObservedGeneration, 0)
 	replaceCurrent := count == status.DesiredUpdateCount && mayReplaceControllerResult(status, report, observedGeneration)
-	if accepted > candidate.LastAcceptedUpdateCount && (status.WorkloadRunnerUID == "" || status.WorkloadRunnerUID == report.RunnerUid || replaceCurrent) {
-		candidate.LastAcceptedUpdateCount = accepted
+	if report.State == api.WORKLOADUPDATEREPORTSTATE_ACCEPTED && count > status.LastAcceptedUpdateCount &&
+		(status.WorkloadRunnerUID == "" || status.WorkloadRunnerUID == report.RunnerUid || replaceCurrent) {
+		candidate.LastAcceptedUpdateCount = count
 		candidate.WorkloadRunnerUID = report.RunnerUid
 	}
 	if replaceCurrent {

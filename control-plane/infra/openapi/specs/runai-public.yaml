@@ -34614,73 +34614,17 @@ components:
         message:
           type: string
           x-go-pointer: true
-    WorkloadConfigurationSnapshot:
-      type: object
-      nullable: true
-      description: The saved configuration with the highest updateCount confirmed by a successful workload resource reconcile. Null until the first confirmation.
-      required:
-        - updateCount
-        - rawManifest
-        - workloadManifest
-      properties:
-        updateCount:
-          $ref: '#/components/schemas/UpdateCount'
-        rawManifest:
-          $ref: '#/components/schemas/Manifest'
-        workloadManifest:
-          $ref: '#/components/schemas/Manifest'
-        configuration:
-          $ref: '#/components/schemas/WorkloadV2Configuration'
-      example:
-        updateCount: 120
-        rawManifest:
-          apiVersion: apps/v1
-          kind: Deployment
-          metadata:
-            name: demo
-          spec:
-            replicas: 1
-            selector:
-              matchLabels:
-                app: demo
-            template:
-              metadata:
-                labels:
-                  app: demo
-              spec:
-                containers:
-                  - name: web
-                    image: nginx:1.27
-        workloadManifest:
-          apiVersion: apps/v1
-          kind: Deployment
-          metadata:
-            name: demo
-          spec:
-            replicas: 1
-            selector:
-              matchLabels:
-                app: demo
-            template:
-              metadata:
-                labels:
-                  app: demo
-              spec:
-                containers:
-                  - name: web
-                    image: nginx:1.27
     WorkloadUpdateInfo:
       type: object
       nullable: true
       description: Update tracking for a public YAML workload.
-      required:
-        - updateStatus
-        - lastAccepted
-      properties:
-        updateStatus:
-          $ref: '#/components/schemas/WorkloadUpdateStatus'
-        lastAccepted:
-          $ref: '#/components/schemas/WorkloadConfigurationSnapshot'
+      allOf:
+        - type: object
+          required:
+            - updateStatus
+          properties:
+            updateStatus:
+              $ref: '#/components/schemas/WorkloadUpdateStatus'
     WorkloadV2GetResponse:
       type: object
       required:

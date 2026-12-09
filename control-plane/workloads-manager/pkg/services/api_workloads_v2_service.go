@@ -105,13 +105,9 @@ func (w WorkloadsV2Service) BatchWorkloads(ctx context.Context, batch api.Worklo
 	return api.Response(http.StatusOK, payload), nil
 }
 
-func (w WorkloadsV2Service) ReportWorkloadV2UpdateResults(ctx context.Context, clusterId string, batch api.WorkloadUpdateReportBatch) (api.ImplResponse, error) {
-	failed, err := impl.ReportWorkloadV2UpdateResults(ctx, clusterId, batch.Reports)
-	if err != nil {
+func (w WorkloadsV2Service) ReportWorkloadV2UpdateResults(ctx context.Context, clusterId string, reports []api.WorkloadUpdateReportEntry) (api.ImplResponse, error) {
+	if err := impl.ReportWorkloadV2UpdateResults(ctx, clusterId, reports); err != nil {
 		return api.Response(int(err.Code), err), nil
-	}
-	if len(failed) > 0 {
-		return api.Response(http.StatusMultiStatus, api.WorkloadUpdateReportBatchResponse{FailedWorkloads: failed}), nil
 	}
 	return api.Response(http.StatusNoContent, nil), nil
 }

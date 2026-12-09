@@ -180,15 +180,12 @@ func (s *WorkloadsV2APIService) SetWorkloadRunState(ctx context.Context, workloa
 }
 
 // ReportWorkloadV2UpdateResults - Report WorkloadRunner update results for a cluster.
-func (s *WorkloadsV2APIService) ReportWorkloadV2UpdateResults(ctx context.Context, clusterId string, workloadUpdateReportBatch WorkloadUpdateReportBatch) (ImplResponse, error) {
+func (s *WorkloadsV2APIService) ReportWorkloadV2UpdateResults(ctx context.Context, clusterId string, workloadUpdateReportEntry []WorkloadUpdateReportEntry) (ImplResponse, error) {
 	// TODO - update ReportWorkloadV2UpdateResults with the required logic for this service method.
 	// Add api_workloads_v2_service.go to the .openapi-generator-ignore to avoid overwriting this service implementation when updating open api generation.
 
 	// TODO: Uncomment the next line to return response Response(204, {}) or use other options such as http.Ok ...
 	// return Response(204, nil),nil
-
-	// TODO: Uncomment the next line to return response Response(207, WorkloadUpdateReportBatchResponse{}) or use other options such as http.Ok ...
-	// return Response(207, WorkloadUpdateReportBatchResponse{}), nil
 
 	// TODO: Uncomment the next line to return response Response(400, Error{}) or use other options such as http.Ok ...
 	// return Response(400, Error{}), nil

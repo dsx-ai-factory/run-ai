@@ -297,8 +297,8 @@ var _ = Describe("WorkloadsV2Impl", func() {
 
 		sendReport := func(clusterId string) *httptest.ResponseRecorder {
 			path := fmt.Sprintf("%s/internal/v2/workloads/update-results?clusterId=%s", testHost, clusterId)
-			batch := api.WorkloadUpdateReportBatch{Reports: []api.WorkloadUpdateReportEntry{{WorkloadId: uuid.NewString(), Result: report}}}
-			req := httptest.NewRequest(http.MethodPost, path, makePayload(batch))
+			reports := []api.WorkloadUpdateReportEntry{{WorkloadId: uuid.NewString(), Result: report}}
+			req := httptest.NewRequest(http.MethodPost, path, makePayload(reports))
 			req.Header = *headerForAdmin(randoms)
 			resp := httptest.NewRecorder()
 			router.ServeHTTP(resp, req)
@@ -327,7 +327,7 @@ var _ = Describe("WorkloadsV2Impl", func() {
 		})
 	})
 
-	DescribeTable("returns requested 130, its rejection and the accepted snapshot of 120 on public GET", func(separateAcceptance bool) {
+	It("returns requested 130, its rejection and the accepted snapshot of 120 on public GET", func() {
 		checkerClusterClient.SetMock(checkerClusterClient.NewSimpleMockClient().
 			WithCluster(randoms.ClusterId, clusterInfoOf(randoms, "3.1.0")))
 		checker.InitClustersCache(defaultClusterCacheConfig())
@@ -350,16 +350,17 @@ var _ = Describe("WorkloadsV2Impl", func() {
 			},
 			Manifest: sampleManifest,
 		})
-		initial := getWorkloadForTest(router, randoms, id)
-		Expect(initial.UpdateInfo).NotTo(BeNil())
-		Expect(initial.UpdateInfo.LastAccepted).To(BeNil())
-		Expect(initial.UpdateInfo.UpdateStatus).To(Equal(api.WorkloadUpdateStatus{UpdateCount: 120, State: api.WORKLOADUPDATESTATE_PENDING}))
+		initial := tryToGetWorkloadForTest(router, randoms, id)
+		Expect(initial.Code).To(Equal(http.StatusOK))
+		var initialBody map[string]json.RawMessage
+		Expect(json.Unmarshal(initial.Body.Bytes(), &initialBody)).To(Succeed())
+		Expect(initialBody["updateInfo"]).To(MatchJSON(`{"updateStatus":{"updateCount":120,"state":"Pending"},"lastAccepted":null}`))
 
 		runner := uuid.NewString()
 		sendReport := func(report api.WorkloadUpdateReport) {
 			path := fmt.Sprintf("%s/internal/v2/workloads/update-results?clusterId=%s", testHost, randoms.ClusterId)
-			batch := api.WorkloadUpdateReportBatch{Reports: []api.WorkloadUpdateReportEntry{{WorkloadId: id, Result: report}}}
-			req := httptest.NewRequest(http.MethodPost, path, makePayload(batch))
+			reports := []api.WorkloadUpdateReportEntry{{WorkloadId: id, Result: report}}
+			req := httptest.NewRequest(http.MethodPost, path, makePayload(reports))
 			req.Header = *headerForAdmin(randoms)
 			resp := httptest.NewRecorder()
 			router.ServeHTTP(resp, req)
@@ -367,14 +368,8 @@ var _ = Describe("WorkloadsV2Impl", func() {
 		}
 		getUpdatesForTest(router, randoms, 0, 50, emptyClusterReports)
 		accepted := &api.WorkloadConfigurationSnapshot{UpdateCount: 120, RawManifest: submitted.RawManifest, WorkloadManifest: submitted.WorkloadManifest, Configuration: submitted.Metadata.Configuration}
-		if separateAcceptance {
-			sendReport(api.WorkloadUpdateReport{RunnerUid: runner, UpdateCount: 120, ObservedGeneration: convutils.Ref(int64(12)), State: api.WORKLOADUPDATEREPORTSTATE_ACCEPTED})
-			Expect(getWorkloadForTest(router, randoms, id).UpdateInfo.LastAccepted).To(Equal(accepted))
-		} else {
-			// A delivery-only observation releases the update block without crediting a write.
-			sendReport(api.WorkloadUpdateReport{RunnerUid: runner, UpdateCount: 120, State: api.WORKLOADUPDATEREPORTSTATE_DELIVERED})
-			Expect(getWorkloadForTest(router, randoms, id).UpdateInfo.LastAccepted).To(BeNil())
-		}
+		sendReport(api.WorkloadUpdateReport{RunnerUid: runner, UpdateCount: 120, ObservedGeneration: convutils.Ref(int64(12)), State: api.WORKLOADUPDATEREPORTSTATE_ACCEPTED})
+		Expect(getWorkloadForTest(router, randoms, id).UpdateInfo.LastAccepted).To(Equal(accepted))
 
 		var saved *workloadsApi.ManifestSnapshotResponse
 		archive.save = func(_ context.Context, workloadID string, count int64, request workloadsApi.ManifestSnapshotRequest) *workloadsApi.Error {
@@ -392,7 +387,7 @@ var _ = Describe("WorkloadsV2Impl", func() {
 		getUpdatesForTest(router, randoms, 120, 50, emptyClusterReports)
 		reason, message := "ReconcileFailed", "spec.selector is immutable"
 		sendReport(api.WorkloadUpdateReport{RunnerUid: runner, UpdateCount: 130, State: api.WORKLOADUPDATEREPORTSTATE_ATTEMPT_FAILED,
-			ObservedGeneration: convutils.Ref(int64(13)), Reason: &reason, Message: &message, LastAcceptedUpdateCount: convutils.Ref(int64(120))})
+			ObservedGeneration: convutils.Ref(int64(13)), Reason: &reason, Message: &message})
 		archive.get = func(_ context.Context, workloadID string, count int64) (*workloadsApi.ManifestSnapshotResponse, *workloadsApi.Error) {
 			Expect(workloadID).To(Equal(id))
 			Expect(count).To(Equal(int64(120)))
@@ -424,10 +419,7 @@ var _ = Describe("WorkloadsV2Impl", func() {
 		Expect(retried.UpdateInfo.UpdateStatus).To(Equal(api.WorkloadUpdateStatus{UpdateCount: 130, State: api.WORKLOADUPDATESTATE_ACCEPTED}))
 		Expect(retried.UpdateInfo.LastAccepted.UpdateCount).To(Equal(int64(130)))
 		Expect(retried.UpdateInfo.LastAccepted.RawManifest).To(Equal(requested.RawManifest))
-	},
-		Entry("when 120 was already confirmed before 130 failed", true),
-		Entry("when 130 failed and its report first confirms 120", false),
-	)
+	})
 
 	Context("admitting public YAML updates while a configuration is Pending", func() {
 		var (

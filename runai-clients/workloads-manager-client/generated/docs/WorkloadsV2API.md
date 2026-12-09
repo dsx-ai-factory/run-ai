@@ -431,9 +431,11 @@ Name | Type | Description  | Notes
 
 ## ReportWorkloadV2UpdateResults
 
-> ReportWorkloadV2UpdateResults(ctx).ClusterId(clusterId).WorkloadUpdateReportBatch(workloadUpdateReportBatch).Execute()
+> ReportWorkloadV2UpdateResults(ctx).ClusterId(clusterId).WorkloadUpdateReportEntry(workloadUpdateReportEntry).Execute()
 
 Report WorkloadRunner update results for a cluster.
+
+
 
 ### Example
 
@@ -449,11 +451,11 @@ import (
 
 func main() {
 	clusterId := "d73a738f-fab3-430a-8fa3-5241493d7128" // string | The id of the cluster
-	workloadUpdateReportBatch := *openapiclient.NewWorkloadUpdateReportBatch([]openapiclient.WorkloadUpdateReportEntry{*openapiclient.NewWorkloadUpdateReportEntry("WorkloadId_example", *openapiclient.NewWorkloadUpdateReport("RunnerUid_example", int64(123), openapiclient.WorkloadUpdateReportState("Pending")))}) // WorkloadUpdateReportBatch |
+	workloadUpdateReportEntry := []openapiclient.WorkloadUpdateReportEntry{*openapiclient.NewWorkloadUpdateReportEntry("WorkloadId_example", *openapiclient.NewWorkloadUpdateReport("RunnerUid_example", int64(123), openapiclient.WorkloadUpdateReportState("Pending")))} // []WorkloadUpdateReportEntry |
 
 	configuration := openapiclient.NewConfiguration()
 	apiClient := openapiclient.NewAPIClient(configuration)
-	r, err := apiClient.WorkloadsV2API.ReportWorkloadV2UpdateResults(context.Background()).ClusterId(clusterId).WorkloadUpdateReportBatch(workloadUpdateReportBatch).Execute()
+	r, err := apiClient.WorkloadsV2API.ReportWorkloadV2UpdateResults(context.Background()).ClusterId(clusterId).WorkloadUpdateReportEntry(workloadUpdateReportEntry).Execute()
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "Error when calling `WorkloadsV2API.ReportWorkloadV2UpdateResults``: %v\n", err)
 		fmt.Fprintf(os.Stderr, "Full HTTP response: %v\n", r)
@@ -473,7 +475,7 @@ Other parameters are passed through a pointer to a apiReportWorkloadV2UpdateResu
 Name | Type | Description  | Notes
 ------------- | ------------- | ------------- | -------------
  **clusterId** | **string** | The id of the cluster | 
- **workloadUpdateReportBatch** | [**WorkloadUpdateReportBatch**](WorkloadUpdateReportBatch.md) |  |
+ **workloadUpdateReportEntry** | [**[]WorkloadUpdateReportEntry**](WorkloadUpdateReportEntry.md) |  |
 
 ### Return type
 

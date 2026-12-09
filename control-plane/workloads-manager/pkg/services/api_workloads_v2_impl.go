@@ -1166,28 +1166,40 @@ func (w *WorkloadsV2Impl) ProcessBatch(ctx context.Context, batch api.WorkloadsV
 	return &response, nil
 }
 
-func (w *WorkloadsV2Impl) ReportWorkloadV2UpdateResults(ctx context.Context, clusterId string, reports []api.WorkloadUpdateReportEntry) ([]string, *api.Error) {
+func (w *WorkloadsV2Impl) ReportWorkloadV2UpdateResults(ctx context.Context, clusterId string, reports []api.WorkloadUpdateReportEntry) *api.Error {
+	// The generated handler checks required fields on array items. Validate their
+	// constraints before saving any reports from the request.
+	if reports == nil {
+		return api.NewError(http.StatusBadRequest, "expected an array of workload update reports", nil)
+	}
+	for _, report := range reports {
+		if err := api.AssertWorkloadUpdateReportEntryConstraints(report); err != nil {
+			return api.NewError(http.StatusBadRequest, err.Error(), nil)
+		}
+	}
 	scopes, err := authClient.ParsePermittedScopes(ctx)
 	if err != nil || scopes == nil {
-		return nil, permissionError
+		return permissionError
 	}
 	tenantId, err := runaictx.ParseTenantId(ctx)
 	if err != nil || tenantId == "" {
-		return nil, permissionError
+		return permissionError
 	}
 	if !scopes.GetSystem() && !slices.Contains(scopes.Tenants, tenantId) && !slices.Contains(scopes.Clusters, clusterId) {
-		return nil, permissionError
+		return permissionError
 	}
-	var failed []string
+	var failed bool
 	for i := range reports {
 		entry := &reports[i]
 		if rowErr := dao.DbApplyWorkloadUpdateReport(ctx, clusterId, entry.WorkloadId, &entry.Result); rowErr != nil {
 			logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("failed to save update result for workload %s in cluster %s: %s", entry.WorkloadId, clusterId, rowErr.Details)
-			failed = append(failed, entry.WorkloadId)
+			failed = true
 		}
 	}
-
-	return failed, nil
+	if failed {
+		return api.NewError(http.StatusServiceUnavailable, "could not save workload update results", nil)
+	}
+	return nil
 }
 
 func (w *WorkloadsV2Impl) GetWorkloadV2Updates(ctx context.Context, clusterId string, syncAfter int64, limit int32,

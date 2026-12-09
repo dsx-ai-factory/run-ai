@@ -116,6 +116,8 @@ type WorkloadsV2API interface {
 	/*
 		ReportWorkloadV2UpdateResults Report WorkloadRunner update results for a cluster.
 
+		Processes all reports and returns 503 if any report could not be saved.
+
 		@param ctx context.Context - for authentication, logging, cancellation, deadlines, tracing, etc. Passed from http.Request or context.Background().
 		@return ApiReportWorkloadV2UpdateResultsRequest
 	*/
@@ -1207,7 +1209,7 @@ type ApiReportWorkloadV2UpdateResultsRequest struct {
 	ctx                       context.Context
 	ApiService                WorkloadsV2API
 	clusterId                 *string
-	workloadUpdateReportBatch *WorkloadUpdateReportBatch
+	workloadUpdateReportEntry *[]WorkloadUpdateReportEntry
 }
 
 // The id of the cluster
@@ -1216,8 +1218,8 @@ func (r ApiReportWorkloadV2UpdateResultsRequest) ClusterId(clusterId string) Api
 	return r
 }
 
-func (r ApiReportWorkloadV2UpdateResultsRequest) WorkloadUpdateReportBatch(workloadUpdateReportBatch WorkloadUpdateReportBatch) ApiReportWorkloadV2UpdateResultsRequest {
-	r.workloadUpdateReportBatch = &workloadUpdateReportBatch
+func (r ApiReportWorkloadV2UpdateResultsRequest) WorkloadUpdateReportEntry(workloadUpdateReportEntry []WorkloadUpdateReportEntry) ApiReportWorkloadV2UpdateResultsRequest {
+	r.workloadUpdateReportEntry = &workloadUpdateReportEntry
 	return r
 }
 
@@ -1227,6 +1229,8 @@ func (r ApiReportWorkloadV2UpdateResultsRequest) Execute() (*http.Response, erro
 
 /*
 ReportWorkloadV2UpdateResults Report WorkloadRunner update results for a cluster.
+
+Processes all reports and returns 503 if any report could not be saved.
 
 	@param ctx context.Context - for authentication, logging, cancellation, deadlines, tracing, etc. Passed from http.Request or context.Background().
 	@return ApiReportWorkloadV2UpdateResultsRequest
@@ -1261,8 +1265,8 @@ func (a *WorkloadsV2APIService) ReportWorkloadV2UpdateResultsExecute(r ApiReport
 	if r.clusterId == nil {
 		return nil, reportError("clusterId is required and must be specified")
 	}
-	if r.workloadUpdateReportBatch == nil {
-		return nil, reportError("workloadUpdateReportBatch is required and must be specified")
+	if r.workloadUpdateReportEntry == nil {
+		return nil, reportError("workloadUpdateReportEntry is required and must be specified")
 	}
 
 	parameterAddToHeaderOrQuery(localVarQueryParams, "clusterId", r.clusterId, "form", "")
@@ -1284,7 +1288,7 @@ func (a *WorkloadsV2APIService) ReportWorkloadV2UpdateResultsExecute(r ApiReport
 		localVarHeaderParams["Accept"] = localVarHTTPHeaderAccept
 	}
 	// body params
-	localVarPostBody = r.workloadUpdateReportBatch
+	localVarPostBody = r.workloadUpdateReportEntry
 	req, err := a.client.prepareRequest(r.ctx, localVarPath, localVarHTTPMethod, localVarPostBody, localVarHeaderParams, localVarQueryParams, localVarFormParams, formFiles)
 	if err != nil {
 		return nil, err

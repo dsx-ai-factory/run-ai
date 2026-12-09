@@ -26741,12 +26741,6 @@ export interface WorkloadSyncFieldsUpdateResult {
      */
     'updateCount': number;
     /**
-     * Highest update count cluster-sync observed as accepted for this runner.
-     * @type {number}
-     * @memberof WorkloadSyncFieldsUpdateResult
-     */
-    'lastAcceptedUpdateCount'?: number | null;
-    /**
      * Generation observed by the condition that established Accepted or AttemptFailed. Omitted for Pending and Delivered.
      * @type {number}
      * @memberof WorkloadSyncFieldsUpdateResult
@@ -27456,12 +27450,6 @@ export interface WorkloadUpdateReport {
      * @memberof WorkloadUpdateReport
      */
     'updateCount': number;
-    /**
-     * Highest update count cluster-sync observed as accepted for this runner.
-     * @type {number}
-     * @memberof WorkloadUpdateReport
-     */
-    'lastAcceptedUpdateCount'?: number | null;
     /**
      * Generation observed by the condition that established Accepted or AttemptFailed. Omitted for Pending and Delivered.
      * @type {number}

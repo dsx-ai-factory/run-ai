@@ -334,6 +334,7 @@
       "x-internal": true,
       "post": {
         "summary": "Report WorkloadRunner update results for a cluster.",
+        "description": "Processes all reports and returns 503 if any report could not be saved.",
         "operationId": "report_workload_v2_update_results",
         "x-service": "workloads-manager",
         "x-internal": true,
@@ -357,7 +358,10 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/WorkloadUpdateReportBatch"
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/WorkloadUpdateReportEntry"
+                }
               }
             }
           }
@@ -365,16 +369,6 @@
         "responses": {
           "204": {
             "description": "All reports were recorded or no longer apply to their workloads."
-          },
-          "207": {
-            "description": "Some reports could not be saved.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/WorkloadUpdateReportBatchResponse"
-                }
-              }
-            }
           },
           "400": {
             "$ref": "#/components/responses/400BadRequest"
@@ -2358,18 +2352,31 @@
         "type": "object",
         "nullable": true,
         "description": "Update tracking for a public YAML workload.",
-        "required": [
-          "updateStatus",
-          "lastAccepted"
-        ],
-        "properties": {
-          "updateStatus": {
-            "$ref": "#/components/schemas/WorkloadUpdateStatus"
+        "allOf": [
+          {
+            "type": "object",
+            "required": [
+              "updateStatus"
+            ],
+            "properties": {
+              "updateStatus": {
+                "$ref": "#/components/schemas/WorkloadUpdateStatus"
+              }
+            }
           },
-          "lastAccepted": {
-            "$ref": "#/components/schemas/WorkloadConfigurationSnapshot"
+          {
+            "x-internal": true,
+            "type": "object",
+            "required": [
+              "lastAccepted"
+            ],
+            "properties": {
+              "lastAccepted": {
+                "$ref": "#/components/schemas/WorkloadConfigurationSnapshot"
+              }
+            }
           }
-        }
+        ]
       },
       "WorkloadV2GetResponse": {
         "type": "object",
@@ -2469,13 +2476,6 @@
             "format": "int64",
             "minimum": 1
           },
-          "lastAcceptedUpdateCount": {
-            "description": "Highest update count cluster-sync observed as accepted for this runner.",
-            "type": "integer",
-            "format": "int64",
-            "nullable": true,
-            "minimum": 1
-          },
           "observedGeneration": {
             "description": "Generation observed by the condition that established Accepted or AttemptFailed. Omitted for Pending and Delivered.",
             "type": "integer",
@@ -2509,35 +2509,6 @@
           },
           "result": {
             "$ref": "#/components/schemas/WorkloadUpdateReport"
-          }
-        }
-      },
-      "WorkloadUpdateReportBatch": {
-        "type": "object",
-        "required": [
-          "reports"
-        ],
-        "properties": {
-          "reports": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/WorkloadUpdateReportEntry"
-            }
-          }
-        }
-      },
-      "WorkloadUpdateReportBatchResponse": {
-        "type": "object",
-        "required": [
-          "failedWorkloads"
-        ],
-        "properties": {
-          "failedWorkloads": {
-            "type": "array",
-            "items": {
-              "type": "string",
-              "format": "uuid"
-            }
           }
         }
       },

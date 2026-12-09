@@ -712,7 +712,7 @@ func (c *WorkloadsV2APIController) ReportWorkloadV2UpdateResults(w http.Response
 		c.errorHandler(w, r, &RequiredError{Field: "clusterId"}, nil, nil)
 		return
 	}
-	var workloadUpdateReportBatchParam WorkloadUpdateReportBatch
+	var workloadUpdateReportEntryParam []WorkloadUpdateReportEntry
 	//////////////////////////////////// RUNAI START (12) ///////////////////////////////////////////
 	// payloadBody is a per-request local slice, never a shared controller field,
 	// so concurrent requests on the singleton controller cannot race on it.
@@ -727,62 +727,23 @@ func (c *WorkloadsV2APIController) ReportWorkloadV2UpdateResults(w http.Response
 	//d := json.NewDecoder(r.Body)
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
 	d.DisallowUnknownFields()
-	if err := d.Decode(&workloadUpdateReportBatchParam); err != nil {
+	if err := d.Decode(&workloadUpdateReportEntryParam); err != nil {
 		c.errorHandler(w, r, &ParsingError{Err: err}, nil, payloadBody)
 		return
 	}
-	if err := AssertWorkloadUpdateReportBatchRequired(workloadUpdateReportBatchParam); err != nil {
-		c.errorHandler(w, r, err, nil, nil)
-		return
+	for _, el := range workloadUpdateReportEntryParam {
+		if err := AssertWorkloadUpdateReportEntryRequired(el); err != nil {
+			c.errorHandler(w, r, err, nil, nil)
+			return
+		}
 	}
-	if err := AssertWorkloadUpdateReportBatchConstraints(workloadUpdateReportBatchParam); err != nil {
-		c.errorHandler(w, r, err, nil, nil)
-		return
-	}
-	result, err := c.service.ReportWorkloadV2UpdateResults(r.Context(), clusterIdParam, workloadUpdateReportBatchParam)
+	result, err := c.service.ReportWorkloadV2UpdateResults(r.Context(), clusterIdParam, workloadUpdateReportEntryParam)
 	// If an error occurred, encode the error with the status code
 	if err != nil {
 		c.errorHandler(w, r, err, &result, nil)
 		return
 	}
 	////////////////////////////// RUNAI START (9.3) ///////////////////////////////
-
-	if result.Code == 207 {
-		// generated from status code: 207
-		acceptHeader := r.Header.Get("Accept")
-		acceptTypes := strings.Split(acceptHeader, ",")
-
-		var contentTypeHandler func(interface{}, *int, http.ResponseWriter) error
-
-		for _, acceptType := range acceptTypes {
-			// Trim spaces and handle quality values (e.g., "text/html;q=0.9")
-			acceptType = strings.TrimSpace(strings.Split(acceptType, ";")[0])
-
-			switch acceptType {
-			case "*/*":
-				// fallback to default server defined value
-				contentTypeHandler = nil
-			case "application/json", "application/*":
-				contentTypeHandler = EncodeJSONResponse
-			}
-
-			if contentTypeHandler != nil {
-				break
-			}
-		}
-
-		// If no acceptable content type was found, default to server defined default
-		if contentTypeHandler == nil {
-		}
-
-		// If no default content type was found, default to application/json
-		if contentTypeHandler == nil {
-			contentTypeHandler = EncodeJSONResponse
-		}
-		contentTypeHandler(result.Body, &result.Code, w)
-
-		return
-	}
 
 	////////////////////////////// RUNAI END ///////////////////////////////
 

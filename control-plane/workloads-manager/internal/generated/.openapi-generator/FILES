@@ -95,8 +95,6 @@ pkg/api/model_workload_configuration_snapshot.go
 pkg/api/model_workload_run_state_request.go
 pkg/api/model_workload_update_info.go
 pkg/api/model_workload_update_report.go
-pkg/api/model_workload_update_report_batch.go
-pkg/api/model_workload_update_report_batch_response.go
 pkg/api/model_workload_update_report_entry.go
 pkg/api/model_workload_update_report_state.go
 pkg/api/model_workload_update_state.go

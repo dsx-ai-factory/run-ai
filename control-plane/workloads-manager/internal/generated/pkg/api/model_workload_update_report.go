@@ -37,12 +37,6 @@ type WorkloadUpdateReport struct {
 	UpdateCount int64 `json:"updateCount" gorm:"not null;"`
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
 
-	// Highest update count cluster-sync observed as accepted for this runner.
-	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
-	//LastAcceptedUpdateCount *int64 `json:"lastAcceptedUpdateCount,omitempty"`
-	LastAcceptedUpdateCount *int64 `json:"lastAcceptedUpdateCount,omitempty" gorm:""`
-	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
-
 	// Generation observed by the condition that established Accepted or AttemptFailed. Omitted for Pending and Delivered.
 	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
 	//ObservedGeneration *int64 `json:"observedGeneration,omitempty"`
@@ -93,14 +87,6 @@ func AssertWorkloadUpdateReportConstraints(obj WorkloadUpdateReport) error {
 	//////////////////////// RUNAI END //////////////////////////
 	if obj.UpdateCount < 1 {
 		return &ParsingError{Param: "UpdateCount", Err: errors.New(errMsgMinValueConstraint)}
-	}
-	//////////////////////// RUNAI START (18.2) //////////////////////////
-	//////////////////////// RUNAI END //////////////////////////
-	//////////////////////// RUNAI START (2.1) //////////////////////////
-
-	//////////////////////// RUNAI END //////////////////////////
-	if obj.LastAcceptedUpdateCount != nil && *obj.LastAcceptedUpdateCount < 1 {
-		return &ParsingError{Param: "LastAcceptedUpdateCount", Err: errors.New(errMsgMinValueConstraint)}
 	}
 	//////////////////////// RUNAI START (18.2) //////////////////////////
 	//////////////////////// RUNAI END //////////////////////////

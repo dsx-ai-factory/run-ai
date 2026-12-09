@@ -181,8 +181,6 @@ Class | Method | HTTP request | Description
  - [WorkloadRunStateRequest](docs/WorkloadRunStateRequest.md)
  - [WorkloadUpdateInfo](docs/WorkloadUpdateInfo.md)
  - [WorkloadUpdateReport](docs/WorkloadUpdateReport.md)
- - [WorkloadUpdateReportBatch](docs/WorkloadUpdateReportBatch.md)
- - [WorkloadUpdateReportBatchResponse](docs/WorkloadUpdateReportBatchResponse.md)
  - [WorkloadUpdateReportEntry](docs/WorkloadUpdateReportEntry.md)
  - [WorkloadUpdateReportState](docs/WorkloadUpdateReportState.md)
  - [WorkloadUpdateState](docs/WorkloadUpdateState.md)

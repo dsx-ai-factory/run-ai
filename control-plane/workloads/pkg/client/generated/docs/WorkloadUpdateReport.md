@@ -6,7 +6,6 @@ Name | Type | Description | Notes
 ------------ | ------------- | ------------- | -------------
 **RunnerUid** | **string** |  |
 **UpdateCount** | **int64** |  |
-**LastAcceptedUpdateCount** | Pointer to **NullableInt64** | Highest update count cluster-sync observed as accepted for this runner. | [optional]
 **ObservedGeneration** | Pointer to **NullableInt64** | Generation observed by the condition that established Accepted or AttemptFailed. Omitted for Pending and Delivered. | [optional]
 **State** | [**WorkloadUpdateReportState**](WorkloadUpdateReportState.md) |  |
 **Reason** | Pointer to **string** |  | [optional]
@@ -71,41 +70,6 @@ and a boolean to check if the value has been set.
 SetUpdateCount sets UpdateCount field to given value.
 
 
-### GetLastAcceptedUpdateCount
-
-`func (o *WorkloadUpdateReport) GetLastAcceptedUpdateCount() int64`
-
-GetLastAcceptedUpdateCount returns the LastAcceptedUpdateCount field if non-nil, zero value otherwise.
-
-### GetLastAcceptedUpdateCountOk
-
-`func (o *WorkloadUpdateReport) GetLastAcceptedUpdateCountOk() (*int64, bool)`
-
-GetLastAcceptedUpdateCountOk returns a tuple with the LastAcceptedUpdateCount field if it's non-nil, zero value otherwise
-and a boolean to check if the value has been set.
-
-### SetLastAcceptedUpdateCount
-
-`func (o *WorkloadUpdateReport) SetLastAcceptedUpdateCount(v int64)`
-
-SetLastAcceptedUpdateCount sets LastAcceptedUpdateCount field to given value.
-
-### HasLastAcceptedUpdateCount
-
-`func (o *WorkloadUpdateReport) HasLastAcceptedUpdateCount() bool`
-
-HasLastAcceptedUpdateCount returns a boolean if a field has been set.
-
-### SetLastAcceptedUpdateCountNil
-
-`func (o *WorkloadUpdateReport) SetLastAcceptedUpdateCountNil(b bool)`
-
- SetLastAcceptedUpdateCountNil sets the value for LastAcceptedUpdateCount to be an explicit nil
-
-### UnsetLastAcceptedUpdateCount
-`func (o *WorkloadUpdateReport) UnsetLastAcceptedUpdateCount()`
-
-UnsetLastAcceptedUpdateCount ensures that no value is present for LastAcceptedUpdateCount, not even an explicit nil
 ### GetObservedGeneration
 
 `func (o *WorkloadUpdateReport) GetObservedGeneration() int64`

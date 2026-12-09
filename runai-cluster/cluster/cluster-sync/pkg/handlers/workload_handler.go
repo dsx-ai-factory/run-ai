@@ -38,7 +38,6 @@ import (
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/cluster-sync/pkg/util"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
-	"k8s.io/apimachinery/pkg/util/sets"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
@@ -109,10 +108,6 @@ func NewWorkloadHandler(runaiBackendClient *runaiBackendClient.BackendClient,
 		podHandler:                  podHandler,
 		podRateLimiter:              podRateLimiter,
 	}
-}
-
-func (h *WorkloadHandler) UpdateObservations() *parsers.WorkloadUpdateObservations {
-	return &h.parser.UpdateObservations
 }
 
 func (h *WorkloadHandler) HandleRunaiWorkloadDelete(object client.Object) error {
@@ -325,8 +320,7 @@ func (h *WorkloadHandler) handleUpdateInProject(project *util.ProjectData) {
 	}
 
 	var errMsg *string = nil
-	failedIDs := sets.New[string]()
-	err = h.handleSyncInProject(allWorkloadsToSync, allUpToDateIds, projectId, project.Name, failedIDs)
+	err = h.handleSyncInProject(allWorkloadsToSync, allUpToDateIds, projectId, project.Name)
 	if err != nil {
 		zap.S().Errorf("Had an error while syncing Workloads (v2) in project <%s[%s]>, error: %s",
 			project.Name, projectId, err.Error())
@@ -334,10 +328,11 @@ func (h *WorkloadHandler) handleUpdateInProject(project *util.ProjectData) {
 		errMsg = ptr.To(err.Error())
 	}
 
-	h.recordWorkloadSyncResults(allWorkloadsToUpdateSyncStatus, syncedInNamespace, failedIDs, errMsg)
 	h.syncedObjectsMutex.Lock()
 	h.syncedObjects[namespaceName] = syncedInNamespace
 	h.syncedObjectsMutex.Unlock()
+
+	go h.updateWorkloadsSyncStatus(allWorkloadsToUpdateSyncStatus, errMsg)
 }
 
 func (h *WorkloadHandler) handleUpdateInProjectWorkloadPagination(project *util.ProjectData) {
@@ -402,9 +397,9 @@ func (h *WorkloadHandler) getAllWorkloadsToSync(namespaceName string,
 
 func (h *WorkloadHandler) handleSyncInProject(
 	workloadsToSync []openapi.WorkloadSyncFields, upToDateIds []string,
-	projectId string, projectName string, failedIDs sets.Set[string]) error {
+	projectId string, projectName string) error {
 	if len(workloadsToSync) <= h.maxNumOfWorkloadsPerRequest {
-		return h.sendSyncWorkloadsRequests(workloadsToSync, upToDateIds, projectId, projectName, nil, nil, failedIDs)
+		return h.sendSyncWorkloadsRequests(workloadsToSync, upToDateIds, projectId, projectName, nil, nil)
 	}
 
 	// sort all workloads first
@@ -427,7 +422,7 @@ func (h *WorkloadHandler) handleSyncInProject(
 			to = ptr.To(chunk[len(chunk)-1].Id)
 		}
 
-		if err := h.sendSyncWorkloadsRequests(chunk, upToDateIds, projectId, projectName, from, to, failedIDs); err != nil {
+		if err := h.sendSyncWorkloadsRequests(chunk, upToDateIds, projectId, projectName, from, to); err != nil {
 			return err
 		}
 	}
@@ -480,18 +475,17 @@ func (h *WorkloadHandler) handleSyncInProjectPaginated(workloads *WorkloadsByTyp
 			}
 		}
 
-		failedIDs := sets.New[string]()
-		var errMsg *string
-		if err := h.sendSyncWorkloadsRequests(chunk, allUpToDateIds, projectId, projectName, from, to, failedIDs); err != nil {
+		var errMsg *string = nil
+		if err := h.sendSyncWorkloadsRequests(chunk, allUpToDateIds, projectId, projectName, from, to); err != nil {
 			zap.S().Errorf("Had an error while syncing Workloads (v2) in project <%s[%s]>, error: %s",
 				projectName, projectId, err.Error())
-			clear(syncedInNamespace)
+			syncedInNamespace = map[types.UID]bool{}
 			errMsg = ptr.To(err.Error())
 		}
 		// this is done since h.syncPodsWithWorkloads is true
 		h.podHandler.syncPodsFromWorkload(projectName, podsChunk, projectId, podsSyncedInNamespace, namespaceName)
 
-		h.recordWorkloadSyncResults(allWorkloadsToUpdateSyncStatus, syncedInNamespace, failedIDs, errMsg)
+		go h.updateWorkloadsSyncStatus(allWorkloadsToUpdateSyncStatus, errMsg)
 	}
 
 	return nil
@@ -528,7 +522,7 @@ func (h *WorkloadHandler) getWorkload(id string, workloads *WorkloadsByTypes, sy
 // upToDateIds - should be all up-to-date ids for each request, even with pagination.
 func (h *WorkloadHandler) sendSyncWorkloadsRequests(
 	workloadsToSync []openapi.WorkloadSyncFields, upToDateIds []string,
-	projectId string, projectName string, from, to *string, failedIDs sets.Set[string]) error {
+	projectId string, projectName string, from, to *string) error {
 	msg := fmt.Sprintf("Sync Workloads (v2) in project <%s[%s]>", projectName, projectId)
 
 	if from != nil && *from != "" {
@@ -556,18 +550,6 @@ func (h *WorkloadHandler) sendSyncWorkloadsRequests(
 		defer func() { _ = res.Body.Close() }()
 	}
 	logDetailedApiErrorMessageIfNeeded(res, err, msg)
-	if err == nil && res != nil && res.StatusCode == http.StatusMultiStatus {
-		var outcome openapi.InternalSyncWorkloads207Response
-		if decodeErr := json.NewDecoder(res.Body).Decode(&outcome); decodeErr != nil {
-			return fmt.Errorf("decode partial workload sync response: %w", decodeErr)
-		}
-		if len(outcome.FailedWorkloads) == 0 {
-			return fmt.Errorf("partial workload sync response contains no failed workload IDs")
-		}
-		failedIDs.Insert(outcome.FailedWorkloads...)
-		zap.S().Warnf("%s: failed workload IDs %v", msg, outcome.FailedWorkloads)
-		return nil
-	}
 	statusCode, err := h.backendClient.HandleHttpResponseGetStatus(res, err, msg)
 	if statusCode == http.StatusRequestEntityTooLarge && h.maxNumOfWorkloadsPerRequest > 2 {
 		// reduce by 20%
@@ -585,33 +567,13 @@ func (h *WorkloadHandler) sendSyncWorkloadsRequests(
 	return err
 }
 
-// Update status asynchronously after removing failed entries from the namespace's synced UID set.
-func (h *WorkloadHandler) recordWorkloadSyncResults(objects []client.Object, syncedInNamespace map[types.UID]bool, failedIDs sets.Set[string], batchError *string) {
-	var failed, succeeded []*v1alpha1.ExternalWorkload
-	for _, obj := range objects {
-		ew, ok := obj.(*v1alpha1.ExternalWorkload)
-		if !ok {
-			continue
-		}
-		id := topowner.GetRunaiWorkloadId(ew.Spec.OriginalWorkloadUID, ew.Annotations)
-		if batchError != nil || failedIDs.Has(id) {
-			delete(syncedInNamespace, ew.UID)
-			failed = append(failed, ew)
-		} else {
-			succeeded = append(succeeded, ew)
+func (h *WorkloadHandler) updateWorkloadsSyncStatus(workloadsToUpdateSyncStatus []client.Object, errMsg *string) {
+	for _, obj := range workloadsToUpdateSyncStatus {
+		switch workload := obj.(type) {
+		case *v1alpha1.ExternalWorkload:
+			_ = h.updateExternalWorkloadSyncStatus(workload, errMsg)
 		}
 	}
-	go func() {
-		for _, ew := range succeeded {
-			_ = h.updateExternalWorkloadSyncStatus(ew, nil)
-		}
-		if batchError == nil {
-			batchError = ptr.To("workloads-service reported that the workload failed to sync")
-		}
-		for _, ew := range failed {
-			_ = h.updateExternalWorkloadSyncStatus(ew, batchError)
-		}
-	}()
 }
 
 func sortWorkloadsById(workloads []openapi.WorkloadSyncFields) {

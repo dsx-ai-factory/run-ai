@@ -1,5 +1,6 @@
 post:
   summary: Report WorkloadRunner update results for a cluster.
+  description: Processes all reports and returns 503 if any report could not be saved.
   operationId: report_workload_v2_update_results
   x-service: workloads-manager
   x-internal: true
@@ -17,16 +18,12 @@ post:
     content:
       application/json:
         schema:
-          $ref: '../schemas/WorkloadsV2/WorkloadUpdateReportBatch.yaml'
+          type: array
+          items:
+            $ref: '../schemas/WorkloadsV2/WorkloadUpdateReportEntry.yaml'
   responses:
     204:
       description: All reports were recorded or no longer apply to their workloads.
-    207:
-      description: Some reports could not be saved.
-      content:
-        application/json:
-          schema:
-            $ref: '../schemas/WorkloadsV2/WorkloadUpdateReportBatchResponse.yaml'
     400:
       $ref: '../../../../infra/openapi/docs/responses/400BadRequest.yaml'
     401:

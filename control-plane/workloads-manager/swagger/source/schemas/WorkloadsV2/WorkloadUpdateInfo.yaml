@@ -1,11 +1,16 @@
 type: object
 nullable: true
 description: Update tracking for a public YAML workload.
-required:
-  - updateStatus
-  - lastAccepted
-properties:
-  updateStatus:
-    $ref: "./WorkloadUpdateStatus.yaml"
-  lastAccepted:
-    $ref: "./WorkloadConfigurationSnapshot.yaml"
+allOf:
+  - type: object
+    required: [updateStatus]
+    properties:
+      updateStatus:
+        $ref: "./WorkloadUpdateStatus.yaml"
+  # Product is reviewing the name. Keep the field and its requirement together in the internal schema.
+  - x-internal: true
+    type: object
+    required: [lastAccepted]
+    properties:
+      lastAccepted:
+        $ref: "./WorkloadConfigurationSnapshot.yaml"
