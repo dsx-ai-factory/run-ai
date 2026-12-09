@@ -5,8 +5,8 @@ go 1.27.4
 require (
 	github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants v0.0.0-00010101000000-000000000000
 	github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/dra v0.0.0-00010101000000-000000000000
-	github.com/dsx-ai-factory/run-ai/runai-cluster/common/constants v0.0.0-20261208170435-1a6f982c36ae
-	github.com/dsx-ai-factory/run-ai/runai-cluster/common/priority v0.0.0-20261208170435-1a6f982c36ae
+	github.com/dsx-ai-factory/run-ai/runai-cluster/common/constants v0.0.0-20261208215145-82373df66239
+	github.com/dsx-ai-factory/run-ai/runai-cluster/common/priority v0.0.0-20261208215145-82373df66239
 	github.com/dsx-ai-factory/run-ai/runai-common-packages/fips v1.0.10
 	github.com/dyson/certman v0.2.1
 	github.com/golang/mock v1.6.0
@@ -94,7 +94,7 @@ require (
 	go.yaml.in/yaml/v2 v2.4.5 // indirect
 	go.yaml.in/yaml/v3 v3.0.6 // indirect
 	golang.org/x/crypto v0.60.0 // indirect
-	golang.org/x/net v0.63.0 // indirect
+	golang.org/x/net v0.64.0 // indirect
 	golang.org/x/oauth2 v0.38.0 // indirect
 	golang.org/x/sync v0.25.0 // indirect
 	golang.org/x/sys v0.50.0 // indirect
