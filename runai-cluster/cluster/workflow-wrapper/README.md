@@ -1,63 +1,137 @@
 # Workflow wrapper
 
-A static Go executable for workflow task pods. It prints a hello message with
-the platform and Go version, then exits successfully. Additional command
-arguments are ignored. With
-`--install <destination>`, it copies itself into a shared pod volume so that an
-unmodified application image can execute it.
+A static Go executable and container artifact owned by the **viper Team** (see
+[artifact metadata](artifact-metadata.json)). It provides the workflow wrapper's
+image build, delivery and configuration infrastructure. Normal execution prints
+hello with the platform and Go version, then exits successfully; supplied
+application commands are ignored.
 
-This establishes the image build and delivery mechanism. It does not implement
-supervision, barriers, retry decisions, exit-code mapping, or S3 handling, and
-is not installed into workloads automatically.
+## Contents
 
-## Build and verify
+- [Overview](#overview)
+- [Repository layout](#repository-layout)
+- [Building and running](#building-and-running)
+- [Testing](#testing)
+- [Configuration](#configuration)
+- [CI integration](#ci-integration)
+- [Shared Make targets](#shared-make-targets)
 
-```bash
-make build test lint validate
+## Overview
+
+The executable has two modes: print hello, or copy itself to a supplied
+location with `--install <destination>`. The installer creates the destination's
+parent directory and makes the installed file executable with mode `0755`,
+including when it replaces an existing file.
+
+There is no application execution, supervision, synchronization barrier, retry
+handling, exit-code mapping or S3 logic. Image configuration and reporting do not
+install the wrapper into workloads or change workflow commands or pods.
+
+## Repository layout
+
+```text
+workflow-wrapper/
+├── cmd/
+│   ├── main.go                 # Hello-world executable and installer
+│   └── main_test.go            # Installer and command-line tests
+├── bin/                       # Generated Linux binaries; ignored by Git
+├── licenses/                  # Apache and Go license notices
+├── artifact-metadata.json     # CI artifact registration and owning team
+├── Dockerfile                 # Scratch image with the selected binary
+├── Makefile                   # Service targets and shared includes
+├── go.mod                     # Go version; standard-library-only module
+├── NOTICE                     # Image attribution
+├── CLAUDE.md                  # Agent build guidance
+├── .dockerignore              # Container build context exclusions
+└── .gitignore                 # Generated artifact exclusions
 ```
 
-The shared Go build targets produce both `bin/workflow-wrapper-amd64` and
-`bin/workflow-wrapper-arm64`. The Dockerfile selects the binary using
-`TARGETARCH`; Go's runtime is linked into each executable. The final image
-contains no Go compiler, shell, or package manager.
+## Building and running
+
+Run commands from this directory. Container-backed build, test and lint targets
+require Docker; the builder Go version comes from [go.mod](go.mod). Direct local
+Go commands require that version installed on the host.
+
+The [Makefile](Makefile) includes the repository's
+[shared build targets](../../../build/makefile/index.mk). These are the targets
+used for this artifact:
+
+| Target | Description |
+| --- | --- |
+| `make build`, `make build-go` | Build both static Linux binaries: `bin/workflow-wrapper-amd64` and `bin/workflow-wrapper-arm64`, with Go's runtime linked into each executable. |
+| `make build-go-amd` | Build the Linux AMD64 binary. The architecture override applies only to this target. |
+| `make build-go-arm` | Build the Linux ARM64 binary. |
+| `make lint`, `make lint-go` | Run the configured cluster Go linter through Docker. |
+| `make format`, `make format-go` | Format Go source through the shared Go container. |
+| `make help` | Display shared targets carrying help comments. The tables here also cover targets without help comments. |
+
+The [Dockerfile](Dockerfile) packages the prebuilt executable; it does not compile
+Go. It starts from `scratch`, uses `TARGETARCH` to select a binary, includes
+license notices, and runs as user/group `65532:65532`. The final image has no Go
+compiler, shell or package manager.
+
+### Local build (local-dev.sh)
+
+[local-dev.sh](../../../local-dev.sh) does not include `workflow-wrapper` in
+`RC_GO_SERVICES`, so it has no automatic build, deployment or image tag for this
+artifact. A separate manual local build is:
+
+```bash
+make build
+docker build -t runai-local/workflow-wrapper:0.0.0-dev .
+docker run --rm runai-local/workflow-wrapper:0.0.0-dev
+```
+
+Docker selects `TARGETARCH` for the target platform. To build a particular
+platform, pass `--platform linux/amd64` or `--platform linux/arm64`. The local tag
+above is only for manual use; building it does not deploy or enable injection.
+
+To package and publish both platforms manually after building both binaries:
 
 ```bash
 docker buildx build --platform linux/amd64,linux/arm64 \
   --tag registry.example.com/your-project/workflow-wrapper:your-version --push .
 ```
 
-Run this from the service directory after building the binaries. Docker handles
-registry authentication. This example does not configure a default publishing
-destination.
+This example requires registry authentication and an explicit destination; it
+does not change the normal CI publishing destination.
 
-## Local build (local-dev.sh)
+## Testing
 
-`local-dev.sh` does not include `workflow-wrapper` in `RC_GO_SERVICES`, so it
-does not build or deploy this image. To build a local image manually:
+| Target | Description |
+| --- | --- |
+| `make test`, `make test-go` | Run the Go tests through a Linux Go container on the host CPU architecture, with the shared coverage settings. |
+| `make test-dev` | Run `go test ./cmd/...` directly on the host. |
+| `make validate` | Check Go formatting and whitespace, plus the shared client/package import, replacement and development-version rules. |
+
+Installer tests compare the copied executable's contents and permissions for
+both a new destination and an existing non-executable file. Process tests check
+the greeting, successful exit without executing supplied application commands,
+and invalid installer arguments. These tests need no Kubernetes cluster or
+backing services.
+
+The normal service checks are:
 
 ```bash
-make build
-docker build -t runai-local/workflow-wrapper:0.0.0-dev .
+make build test lint validate
 ```
 
-The tag above is for this manual build. It does not install the image into
-workloads or enable injection.
+The separate CI integration gate consumes the normally published image and
+checks architecture-specific binary delivery, hello-world execution and Argo
+admission compatibility with test fixtures. It does not enable production
+workflow injection.
 
-## CI integration
+## Configuration
 
-`artifact-metadata.json` registers a cluster container artifact. The existing
-private CI selects the repository and version from the runai-cluster package
-configuration: lab for PRs, test for main-branch builds, staging for release
-branch builds, and preprod for tags. Promotion remains controlled by the
-existing release workflow. The shared publisher builds both image platforms
-and emits SBOM and provenance attestations.
+The executable reads no service-specific environment variables or configuration
+file. Its command-line interface is:
 
-The make stage caches `bin/`; the publishing stage restores those binaries.
-The generic container policy check is skipped for this scratch-based executable,
-as for the init-ca image. Go tests, lint, formatting, and vulnerability checks
-still apply. The scratch image includes the project and Go license notices.
+| Invocation | Behavior |
+| --- | --- |
+| No arguments, or arguments other than the installer mode | Print hello with the platform and Go version, then exit with code 0. Application commands are ignored. |
+| `--install <destination>` | Copy this executable to a writable destination, creating its parent directory and setting mode `0755`. Invalid arguments or installation errors exit with code 1. |
 
-## Deployment image contract
+### Deployment image contract
 
 The cluster's existing RunaiConfig API owns the wrapper image configuration:
 `spec.workflow-wrapper.image`. Set it through `clusterConfig.workflow-wrapper.image`
@@ -103,5 +177,86 @@ The installer interface is `--install <destination>`. Normal execution only
 prints hello; application execution, coordination and storage behavior remain
 future work.
 
+## CI integration
+
+`artifact-metadata.json` registers a cluster container artifact. The existing
+private CI selects the repository and version from the runai-cluster package
+configuration: lab for PRs, test for main-branch builds, staging for release
+branch builds, and preprod for tags. Promotion remains controlled by the
+existing release workflow. The shared publisher builds both image platforms
+and emits SBOM and provenance attestations.
+
+The make stage caches `bin/`; the publishing stage restores those binaries.
+The generic container policy check is skipped for this scratch-based executable,
+as for the init-ca image. Go tests, lint, formatting, and vulnerability checks
+still apply. The scratch image includes the project and Go license notices.
+
 Integration tests consume the image built by the normal pipeline. An image
 inventory written by a test is a diagnostic artifact, not runtime configuration.
+
+## Shared Make targets
+
+The targets below are inherited from the shared includes, not additional wrapper
+features. The wrapper has no OpenAPI spec, generated client, JavaScript package,
+mock configuration or Kubernetes controller test suite. Those generic helpers
+require inputs and tooling this module does not provide; use the service build
+and test commands above for normal development.
+
+### Build and maintenance helpers
+
+| Target | Description |
+| --- | --- |
+| `make docker-build-generic` | Build and load the configured AMD64 container image with the shared Buildx/SBOM/provenance flags; requires its prebuilt binary. |
+| `make docker-push-generic` | Push `DOCKER_IMAGE_NAME` to the configured registry. |
+| `make git-config-command` | Prepare the Git configuration used by build containers; invoked by shared prerequisites. |
+| `make gocache` | Create the host Go module and build-cache directories. |
+| `make go-list` | Validate the module graph when `GO_LIST_ENABLED=1`; otherwise skip. |
+| `make purify-go` | Run formatting, vet and module tidy; can modify source and module files. |
+| `make generate-mocks`, `make generate-mocks-client`, `make generate-mocks-local` | Generate mocks when their configuration exists. This module has no mock configuration or client module. |
+| `make validate-mockery` | Regenerate configured mocks and verify that generation does not change repository state. |
+| `make validate-imports` | Check client replacement and development-version rules. |
+| `make validate-package-imports`, `make validate-package-replaces`, `make validate-package-dev-versions` | Check shared package import paths, local replacements and development-version dependencies. |
+
+### Generic testing and tool helpers
+
+| Target | Description |
+| --- | --- |
+| `make build-integration-tests-generic` | Compile a configured integration-test package; this module has no such package. |
+| `make test-ginkgo`, `make test-ginkgo-local`, `make test-ginkgo-privileged` | Run Ginkgo suites locally or in the privileged test container. Wrapper tests use the standard Go test runner instead. |
+| `make test-go-acc`, `make test-go-acc-local` | Run the shared coverage helper; `test-go-acc` is skipped on Linux. |
+| `make envtest-go`, `make envtest-docker-go`, `make test-env-local` | Run Kubernetes/envtest helpers for controller suites. This module has no controller suite; `test-env-local` deletes and recreates its Kind cluster. |
+| `make kind`, `make envtest`, `make helm` | Install the shared Kind, envtest and Helm helper binaries. |
+
+### Generic OpenAPI and JavaScript helpers
+
+| Target | Description |
+| --- | --- |
+| `make openapi-build`, `make openapi-bundle` | Aggregate OpenAPI bundling, documentation, copying and, for `openapi-build`, code generation. |
+| `make openapi-bundle-generic`, `make openapi-bundle-json-generic`, `make openapi-html-doc-generic`, `make openapi-copy-central-spec` | Bundle service YAML/JSON specifications, render API HTML and copy the central specification. |
+| `make openapi-lint-generic`, `make validate-openapi-public-spec` | Lint service or public API specifications. |
+| `make openapi-generate-code`, `make openapi-generate-code-server-go`, `make openapi-code-server-go-compose`, `make openapi-code-server-go-format` | Generate and format Go server code. |
+| `make openapi-generate-code-client-go`, `make openapi-generate-code-client-go-raw`, `make openapi-code-client-go-format`, `make openapi-fix-client-go` | Generate, format and adjust a Go API client. |
+| `make openapi-generate-code-client-js` | Generate a TypeScript API client. |
+| `make openapi-check-yaml-uptodate-generic`, `make openapi-check-service-field`, `make openapi-validate-auth-exists`, `make openapi-validate-public-service-routes-published` | Validate bundled specifications, service/team metadata, authorization and publication of public routes. |
+| `make openapi-check-server-code-uptodate-go`, `make openapi-check-client-code-uptodate-go`, `make openapi-check-client-code-uptodate-js` | Regenerate API code and compare it with the checked-in output. |
+| `make openapi-validate`, `make openapi-validate-yaml`, `make openapi-validate-code` | Aggregate specification and generated-code checks. |
+| `make openapi-generate-public-spec`, `make openapi-generate-system-scoped-spec` | Merge public or system-scoped specifications. |
+| `make openapi-cleanup-spec`, `make openapi-publish-spec` | Clean authorization extensions and copy the selected specification to its destination. |
+| `make openapi-build-public-spec`, `make openapi-build-system-scoped-spec` | Generate, clean and publish public or system-scoped specifications. |
+| `make build-js`, `make test-js`, `make lint-js` | Run the corresponding npm scripts in the shared Node container. |
+
+### Generic library versioning helpers
+
+| Target | Description |
+| --- | --- |
+| `make client-bump-version`, `make client-bump-version-dev` | Version a service client module; this artifact has no `pkg/client` module. |
+| `make package-bump-version`, `make package-bump-version-dev`, `make check-breaking-changes` | Version or check supported common/application library modules; this artifact is not one of those libraries. |
+| `make _require-client`, `make _require-package` | Internal guards restricting versioning operations to the expected module type. |
+| `make _validate-main-sync`, `make _check-can-tag` | Internal guards requiring a current `main` branch before production tagging. |
+
+The shared files also declare these phony names without recipes or
+prerequisites of their own:
+
+| Target | Description |
+| --- | --- |
+| `make docker-build`, `make push`, `make openapi-lint`, `make openapi-check-code-uptodate-generic`, `make openapi-validate-code-uptodate`, `make openapi-validate-yaml-uptodate` | Empty phony declarations, not operational aliases. Use the corresponding implemented targets listed above. |
