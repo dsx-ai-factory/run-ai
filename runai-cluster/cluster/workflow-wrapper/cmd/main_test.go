@@ -60,7 +60,7 @@ func TestInstall(t *testing.T) {
 	}
 }
 
-func TestCommandHandoff(t *testing.T) {
+func TestHelloWorld(t *testing.T) {
 	for _, tc := range []struct {
 		name string
 		args []string
@@ -68,9 +68,8 @@ func TestCommandHandoff(t *testing.T) {
 		text string
 	}{
 		{name: "hello without command", text: "Hello from Run:ai workflow wrapper!"},
-		{name: "command arguments stay intact", args: []string{"--", "/bin/sh", "-c", "printf '%s' \"$1\"", "sh", "argument with spaces"}, text: "argument with spaces"},
-		{name: "nonzero application exit is preserved", args: []string{"--", "/bin/sh", "-c", "exit 7"}, code: 7},
-		{name: "missing command fails", args: []string{"--", "/no-such-workflow-wrapper-command"}, code: 1, text: "find user command"},
+		{name: "command is not executed", args: []string{"--", "/bin/sh", "-c", "exit 7"}, text: "Hello from Run:ai workflow wrapper!"},
+		{name: "missing command is ignored", args: []string{"--", "/no-such-workflow-wrapper-command"}, text: "Hello from Run:ai workflow wrapper!"},
 		{name: "install requires a destination", args: []string{"--install"}, code: 1, text: "usage:"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -95,7 +94,7 @@ func TestCommandHandoff(t *testing.T) {
 
 func TestWrapperProcess(t *testing.T) {
 	if os.Getenv("RUNAI_WRAPPER_TEST_PROCESS") != "1" {
-		t.Skip("runs in a child process because command handoff replaces the process")
+		t.Skip("runs main in a child process to check output and exit status")
 	}
 	for index, argument := range os.Args {
 		if argument == "--" {

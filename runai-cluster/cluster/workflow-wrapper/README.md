@@ -1,7 +1,8 @@
 # Workflow wrapper
 
-A static Go executable for workflow task pods. It prints a hello
-message and, when given a command, replaces itself with that command. With
+A static Go executable for workflow task pods. It prints a hello message with
+the platform and Go version, then exits successfully. Additional command
+arguments are ignored. With
 `--install <destination>`, it copies itself into a shared pod volume so that an
 unmodified application image can execute it.
 
@@ -98,9 +99,9 @@ Configuring or reporting this field does not enable injection or change submitte
 workflows. The workflow injector is intentionally not connected yet; when added,
 it must consume this per-cluster configuration. There is no separate workflow
 image setting for users and no runtime dependency on an image inventory file.
-The installer interface is `--install <destination>`; command handoff accepts
-`-- <command> [args...]`. The wrapper still only prints hello and executes the
-application; execution coordination and storage behavior remain future work.
+The installer interface is `--install <destination>`. Normal execution only
+prints hello; application execution, coordination and storage behavior remain
+future work.
 
 Integration tests consume the image built by the normal pipeline. An image
 inventory written by a test is a diagnostic artifact, not runtime configuration.
