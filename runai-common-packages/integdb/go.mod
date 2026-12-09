@@ -3,7 +3,7 @@ module github.com/dsx-ai-factory/run-ai/runai-common-packages/integdb
 go 1.27.4
 
 require (
-	github.com/aws/smithy-go v1.28.13
+	github.com/aws/smithy-go v1.29.0
 	github.com/dsx-ai-factory/run-ai/runai-common-packages/config v1.3.6
 	github.com/dsx-ai-factory/run-ai/runai-common-packages/runaidb v1.0.26
 	github.com/stretchr/testify v1.12.1
