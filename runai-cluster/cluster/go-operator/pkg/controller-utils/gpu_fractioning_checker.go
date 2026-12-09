@@ -100,8 +100,6 @@ func readyCondition(config *unstructured.Unstructured) (status, message string, 
 	return "", "", false
 }
 
-// hasNoTargetNodes reports whether FractiondReady says no node is a fractioning target.
-// MpsdReady is ignored: MPS may legitimately have no targets while fractions still work.
 func hasNoTargetNodes(config *unstructured.Unstructured) bool {
 	conditions, ok, err := unstructured.NestedSlice(config.Object, "status", "conditions")
 	if err != nil || !ok {
