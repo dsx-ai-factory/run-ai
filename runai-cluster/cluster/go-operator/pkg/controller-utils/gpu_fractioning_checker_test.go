@@ -62,7 +62,7 @@ var _ = Describe("CheckGpuFractioningReadiness", func() {
 
 		status := CheckGpuFractioningReadiness(apiAccessContext, k8s)
 		Expect(*status.Available).To(BeFalse())
-		Expect(status.Reason).To(Equal("no target nodes found"))
+		Expect(status.Reason).To(Equal("GPU fractions are not deployed on any node: kai-gpu-fractioning has no target nodes"))
 	})
 
 	It("reports available when only MpsdReady reports NoTargetNodes", func() {
