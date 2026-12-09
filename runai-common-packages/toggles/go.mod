@@ -4,7 +4,7 @@ go 1.27.4
 
 require (
 	github.com/Unleash/unleash-client-go/v3 v3.9.2
-	github.com/aws/smithy-go v1.28.13
+	github.com/aws/smithy-go v1.29.0
 	github.com/dsx-ai-factory/run-ai/runai-common-packages/config v1.3.6
 	github.com/dsx-ai-factory/run-ai/runai-common-packages/runaictx v1.1.16
 	github.com/stretchr/testify v1.12.1
