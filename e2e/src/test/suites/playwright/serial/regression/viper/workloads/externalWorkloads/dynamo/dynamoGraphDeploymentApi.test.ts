@@ -63,7 +63,10 @@ import {
 } from '../../../../../../../../../modules/helpers/utils/DynamoFixtureUtils';
 import { shouldRunDynamoPerComponentTopologyTests } from '../../../../../../../../../modules/helpers/utils/DynamoTopologyPrerequisites';
 
-const runPerComponentTopologyTests = await shouldRunDynamoPerComponentTopologyTests();
+// Defer unexpected probe errors to the topology group so collection can register the rest of the file.
+const topologyPrerequisites = await shouldRunDynamoPerComponentTopologyTests().catch((error: unknown) => ({
+    error
+}));
 
 // Test case configuration interface
 export interface TestCase {
@@ -618,7 +621,7 @@ test.describe(`DynamoGraphDeployment external workload API tests, tags: ${tags.t
             }
         });
 
-        shouldRunTests(runPerComponentTopologyTests)(function () {
+        shouldRunTests(topologyPrerequisites !== false)(function () {
             test.describe('DynamoGraphDeployment per-component topology', () => {
                 const workloads: BaseWorkload[] = [];
                 const componentTopologyName = objectGenerator.generateNameByPrefix('dgd-ctopo');
@@ -649,6 +652,9 @@ test.describe(`DynamoGraphDeployment external workload API tests, tags: ${tags.t
                     elements.filter((element) => element.instanceKey === instanceKey);
 
                 test.beforeAll(async () => {
+                    if (typeof topologyPrerequisites === 'object') {
+                        throw topologyPrerequisites.error;
+                    }
                     test.setTimeout(10 * 60 * 1000);
 
                     networkTopologiesApi.accessToken = flowRootState.users.system_administrator.accessToken;
