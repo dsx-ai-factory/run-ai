@@ -7,6 +7,7 @@ package dao
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 
@@ -35,6 +36,9 @@ func getSyncStatus(ctx context.Context, db orm.DB, workloadId string) (*models.S
 	}
 
 	if err := db.Model(record).Unscoped().Where(&filters).First(&record); err != nil {
+		if errors.Is(err, orm.ErrRecordNotFound) {
+			return nil, api.NewError(http.StatusNotFound, fmt.Sprintf("sync status for workload %s not found", workloadId), nil)
+		}
 		logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("%s: %v", dbErr.Message, err)
 		return nil, dbErr.WithDetails(err)
 	}

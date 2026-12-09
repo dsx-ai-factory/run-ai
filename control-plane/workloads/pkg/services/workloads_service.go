@@ -11,7 +11,6 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -623,7 +622,7 @@ func (s *WorkloadsService) UpsertWorkload(ctx context.Context, workloadId string
 		return NewErrorResponse(dbErr), nil
 	}
 
-	if err := forwardWorkloadUpdateResults(ctx, workloadSyncFields.ClusterId, []api.WorkloadSyncFields{workloadSyncFields}, nil); err != nil {
+	if err := forwardWorkloadUpdateResults(ctx, workloadSyncFields.ClusterId, []api.WorkloadSyncFields{workloadSyncFields}); err != nil {
 		return NewErrorResponse(err), nil
 	}
 
@@ -634,7 +633,9 @@ func (s *WorkloadsService) UpsertWorkload(ctx context.Context, workloadId string
 }
 
 func workloadSyncResponse(ctx context.Context, clusterID string, workloads []api.WorkloadSyncFields, synced, failed []string) api.ImplResponse {
-	if err := forwardWorkloadUpdateResults(ctx, clusterID, workloads, failed); err != nil {
+	// A 207 may be the last sync for this batch. Each runner's update result is valid
+	// even if saving its runtime workload row failed.
+	if err := forwardWorkloadUpdateResults(ctx, clusterID, workloads); err != nil {
 		return NewErrorResponse(err)
 	}
 	if len(failed) > 0 {
@@ -643,7 +644,7 @@ func workloadSyncResponse(ctx context.Context, clusterID string, workloads []api
 	return NoContentResponse()
 }
 
-func forwardWorkloadUpdateResults(ctx context.Context, clusterID string, workloads []api.WorkloadSyncFields, runtimeFailures []string) *api.Error {
+func forwardWorkloadUpdateResults(ctx context.Context, clusterID string, workloads []api.WorkloadSyncFields) *api.Error {
 	var reports []managerAPI.WorkloadUpdateReportEntry
 	for i := range workloads {
 		workload := &workloads[i]
@@ -651,11 +652,7 @@ func forwardWorkloadUpdateResults(ctx context.Context, clusterID string, workloa
 		if result == nil {
 			continue
 		}
-		// Workload IDs in the runtime DAO's success and failure lists are canonical UUIDs.
 		id := uuid.MustParse(workload.Id).String()
-		if slices.Contains(runtimeFailures, id) {
-			continue
-		}
 		report := managerAPI.WorkloadUpdateReport{
 			RunnerUid: result.RunnerUid, UpdateCount: result.UpdateCount, State: managerAPI.WorkloadUpdateReportState(result.State),
 			Reason: result.Reason, Message: result.Message,

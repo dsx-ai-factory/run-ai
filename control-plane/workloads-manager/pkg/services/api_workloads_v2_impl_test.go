@@ -510,6 +510,20 @@ var _ = Describe("WorkloadsV2Impl", func() {
 			Entry("Accepted", api.WORKLOADUPDATEREPORTSTATE_ACCEPTED, int64(130)),
 		)
 
+		It("returns the workload and admits the first tracked update when its sync status row is missing", func() {
+			_, err := runaidb.DB().Exec("DELETE FROM sync_status WHERE workload_id = ?", id)
+			Expect(err).NotTo(HaveOccurred())
+
+			current := getWorkloadForTest(router, randoms, id)
+			Expect(current.Workload.Metadata.Name).To(Equal("pending-update"))
+			Expect(current.SyncInfo.Status).To(Equal(api.WORKLOADV2SYNCSTATUS_QUEUED))
+			Expect(current.UpdateInfo).To(BeNil())
+
+			updateWorkloadForTest(router, randoms, id, &update)
+			Expect(archived).To(Equal([]int64{120}))
+			Expect(status().DesiredUpdateCount).To(Equal(int64(130)))
+		})
+
 		It("accepts edits on 3.0.9 and omits updateInfo from the public GET", func() {
 			checkerClusterClient.SetMock(checkerClusterClient.NewSimpleMockClient().
 				WithCluster(randoms.ClusterId, clusterInfoOf(randoms, "3.0.9")))

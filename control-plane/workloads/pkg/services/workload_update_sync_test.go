@@ -137,7 +137,7 @@ var _ = Describe("Forwarding workload update results during workload sync", func
 
 	})
 
-	It("forwards a saved workload when another workload in the same batch could not be saved", func() {
+	It("forwards both update results when one runtime row in the batch could not be saved", func() {
 		// PostgreSQL rejects NUL in text, which exercises the per-workload database failure.
 		workload.Name = "invalid\x00name"
 		workload.UpdateResult = &api.WorkloadUpdateReport{RunnerUid: uuid.NewString(), UpdateCount: 130, State: "Delivered"}
@@ -155,9 +155,11 @@ var _ = Describe("Forwarding workload update results during workload sync", func
 		Expect(partial.SuccessfullySyncedWorkloads).To(ConsistOf(savedWorkload.Id))
 		var independent receivedReport
 		Expect(received).To(Receive(&independent))
-		Expect(independent.entries).To(HaveLen(1))
-		Expect(independent.entries[0].WorkloadId).To(Equal(savedWorkload.Id))
-		Expect(independent.entries[0].Result.UpdateCount).To(Equal(int64(135)))
+		Expect(independent.entries).To(HaveLen(2))
+		Expect(independent.entries[0].WorkloadId).To(Equal(workload.Id))
+		Expect(independent.entries[0].Result.UpdateCount).To(Equal(int64(130)))
+		Expect(independent.entries[1].WorkloadId).To(Equal(savedWorkload.Id))
+		Expect(independent.entries[1].Result.UpdateCount).To(Equal(int64(135)))
 		Expect(received).To(BeEmpty())
 	})
 
