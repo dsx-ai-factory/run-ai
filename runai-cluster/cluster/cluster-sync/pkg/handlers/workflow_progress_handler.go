@@ -193,7 +193,7 @@ func (h *WorkflowProgressHandler) Sync() {
 
 // lockProgress locks the hashes of a workflow, and only then reads its Workflow and computes its progress, so that the
 // progress isn't older than the progress that was sent while it waited for the lock. It returns nil, with the hashes
-// unlocked, when the workflow has no progress anymore.
+// unlocked, when the workflow has no progress anymore, or its Workflow was replaced.
 func (h *WorkflowProgressHandler) lockProgress(workloadId string, key client.ObjectKey) (*sentEntryHashes,
 	*workflow.Workflow, []openapi.WorkflowProgressEntry, error) {
 	sent := h.sentHashesOf(workloadId)
@@ -201,7 +201,9 @@ func (h *WorkflowProgressHandler) lockProgress(workloadId string, key client.Obj
 	argoWorkflow := &workflow.Workflow{}
 	err := h.cachedClient.Get(context.Background(), key, argoWorkflow)
 	var entries []openapi.WorkflowProgressEntry
-	if err == nil {
+	// a Workflow that was created again under the same name is of another workflow, whose own event, or the next
+	// periodic sync, sends its progress under its own ID
+	if err == nil && workflowWorkloadId(argoWorkflow) == workloadId {
 		entries, err = h.progressOf(argoWorkflow)
 	}
 	if len(entries) == 0 {

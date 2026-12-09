@@ -371,6 +371,42 @@ var _ = Describe("WorkflowProgressHandler", func() {
 			Expect(<-updated).To(Succeed())
 		})
 
+		It("skips a Workflow that was created again under the same name after the list", func() {
+			release := make(chan struct{})
+			releaseOnce := sync.OnceFunc(func() { close(release) })
+			DeferCleanup(releaseOnce)
+			server.RouteToHandler(http.MethodPatch, updatePath, func(writer http.ResponseWriter, request *http.Request) {
+				body := openapi.WorkflowProgressUpdateRequest{}
+				Expect(json.NewDecoder(request.Body).Decode(&body)).To(Succeed())
+				updates <- body
+				<-release
+				ghttp.RespondWith(http.StatusNoContent, nil)(writer, request)
+			})
+			// the change holds the workflow's hashes until its request ends, so the sync waits for them after the list
+			updated := make(chan error, 1)
+			go func() {
+				updated <- handleUpdate(workloadName1)
+			}()
+			Eventually(updates).Should(Receive())
+			synced := make(chan struct{})
+			go func() {
+				defer GinkgoRecover()
+				progressHandler.Sync()
+				close(synced)
+			}()
+			Consistently(syncs, "200ms").ShouldNot(Receive())
+
+			replaced := objects[0].(*workflow.Workflow)
+			Expect(fakeCachedClient.Delete(context.Background(), replaced)).To(Succeed())
+			Expect(fakeCachedClient.Create(context.Background(),
+				progressWorkflow(workloadName1, workloadId2, workflow.NodeRunning, workflow.NodeRunning))).To(Succeed())
+
+			releaseOnce()
+			Expect(<-updated).To(Succeed())
+			Eventually(synced).Should(BeClosed())
+			Expect(syncs).To(Receive(ConsistOf(HaveField("WorkloadId", trainId1))))
+		})
+
 		When("the workflows' progress is too large for a single request", func() {
 			BeforeEach(func() {
 				for _, object := range objects {
