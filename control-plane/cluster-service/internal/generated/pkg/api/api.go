@@ -196,7 +196,7 @@ type ClustersAPIServicer interface {
 	GetClusterMetrics(context.Context, string, time.Time, time.Time, []MetricsType, int32, string, string) (ImplResponse, error)
 	UpdateClusterLiveness(context.Context, string, ClusterLivenessSyncRequest) (ImplResponse, error)
 	UpdateClusterInfo(context.Context, string, ClusterInfoSyncRequest) (ImplResponse, error)
-	GetClusterInstallInfoByUuid(context.Context, string, string, string) (ImplResponse, error)
+	GetClusterInstallInfoByUuid(context.Context, string, string, string, string) (ImplResponse, error)
 }
 
 // ControlPlaneConfigAPIServicer defines the api actions for the ControlPlaneConfigAPI service

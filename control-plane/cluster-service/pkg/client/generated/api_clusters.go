@@ -949,6 +949,7 @@ type ApiGetClusterInstallInfoByUuidRequest struct {
 	clusterUuid      string
 	version          *string
 	remoteClusterUrl *string
+	platform         *string
 }
 
 // The cluster version to install
@@ -960,6 +961,12 @@ func (r ApiGetClusterInstallInfoByUuidRequest) Version(version string) ApiGetClu
 // The remote URL of the runai cluster
 func (r ApiGetClusterInstallInfoByUuidRequest) RemoteClusterUrl(remoteClusterUrl string) ApiGetClusterInstallInfoByUuidRequest {
 	r.remoteClusterUrl = &remoteClusterUrl
+	return r
+}
+
+// The platform (operating system and architecture) of the machine that runs runai-installer. Selects the installer download commands returned in guidedInstallerDownloadStr. Defaults to linux-amd64.
+func (r ApiGetClusterInstallInfoByUuidRequest) Platform(platform string) ApiGetClusterInstallInfoByUuidRequest {
+	r.platform = &platform
 	return r
 }
 
@@ -1018,6 +1025,12 @@ func (a *ClustersAPIService) GetClusterInstallInfoByUuidExecute(r ApiGetClusterI
 	parameterAddToHeaderOrQuery(localVarQueryParams, "version", r.version, "form", "")
 	if r.remoteClusterUrl != nil {
 		parameterAddToHeaderOrQuery(localVarQueryParams, "remoteClusterUrl", r.remoteClusterUrl, "form", "")
+	}
+	if r.platform != nil {
+		parameterAddToHeaderOrQuery(localVarQueryParams, "platform", r.platform, "form", "")
+	} else {
+		var defaultValue string = "linux-amd64"
+		r.platform = &defaultValue
 	}
 	// to determine the Content-Type header
 	localVarHTTPContentTypes := []string{}

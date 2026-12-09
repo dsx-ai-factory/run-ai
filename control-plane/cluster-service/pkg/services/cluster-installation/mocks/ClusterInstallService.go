@@ -119,6 +119,108 @@ func (_c *ClusterInstallService_GetClusterSupportedVersions_Call) RunAndReturn(r
 	return _c
 }
 
+// GetGuidedInstallationString provides a mock function for the type ClusterInstallService
+func (_mock *ClusterInstallService) GetGuidedInstallationString(data *cluster_installation.InstallationData) string {
+	ret := _mock.Called(data)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetGuidedInstallationString")
+	}
+
+	var r0 string
+	if returnFunc, ok := ret.Get(0).(func(*cluster_installation.InstallationData) string); ok {
+		r0 = returnFunc(data)
+	} else {
+		r0 = ret.Get(0).(string)
+	}
+	return r0
+}
+
+// ClusterInstallService_GetGuidedInstallationString_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetGuidedInstallationString'
+type ClusterInstallService_GetGuidedInstallationString_Call struct {
+	*mock.Call
+}
+
+// GetGuidedInstallationString is a helper method to define mock.On call
+//   - data *cluster_installation.InstallationData
+func (_e *ClusterInstallService_Expecter) GetGuidedInstallationString(data any) *ClusterInstallService_GetGuidedInstallationString_Call {
+	return &ClusterInstallService_GetGuidedInstallationString_Call{Call: _e.mock.On("GetGuidedInstallationString", data)}
+}
+
+func (_c *ClusterInstallService_GetGuidedInstallationString_Call) Run(run func(data *cluster_installation.InstallationData)) *ClusterInstallService_GetGuidedInstallationString_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 *cluster_installation.InstallationData
+		if args[0] != nil {
+			arg0 = args[0].(*cluster_installation.InstallationData)
+		}
+		run(
+			arg0,
+		)
+	})
+	return _c
+}
+
+func (_c *ClusterInstallService_GetGuidedInstallationString_Call) Return(s string) *ClusterInstallService_GetGuidedInstallationString_Call {
+	_c.Call.Return(s)
+	return _c
+}
+
+func (_c *ClusterInstallService_GetGuidedInstallationString_Call) RunAndReturn(run func(data *cluster_installation.InstallationData) string) *ClusterInstallService_GetGuidedInstallationString_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// GetGuidedInstallerDownloadString provides a mock function for the type ClusterInstallService
+func (_mock *ClusterInstallService) GetGuidedInstallerDownloadString(data *cluster_installation.InstallationData) string {
+	ret := _mock.Called(data)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetGuidedInstallerDownloadString")
+	}
+
+	var r0 string
+	if returnFunc, ok := ret.Get(0).(func(*cluster_installation.InstallationData) string); ok {
+		r0 = returnFunc(data)
+	} else {
+		r0 = ret.Get(0).(string)
+	}
+	return r0
+}
+
+// ClusterInstallService_GetGuidedInstallerDownloadString_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetGuidedInstallerDownloadString'
+type ClusterInstallService_GetGuidedInstallerDownloadString_Call struct {
+	*mock.Call
+}
+
+// GetGuidedInstallerDownloadString is a helper method to define mock.On call
+//   - data *cluster_installation.InstallationData
+func (_e *ClusterInstallService_Expecter) GetGuidedInstallerDownloadString(data any) *ClusterInstallService_GetGuidedInstallerDownloadString_Call {
+	return &ClusterInstallService_GetGuidedInstallerDownloadString_Call{Call: _e.mock.On("GetGuidedInstallerDownloadString", data)}
+}
+
+func (_c *ClusterInstallService_GetGuidedInstallerDownloadString_Call) Run(run func(data *cluster_installation.InstallationData)) *ClusterInstallService_GetGuidedInstallerDownloadString_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 *cluster_installation.InstallationData
+		if args[0] != nil {
+			arg0 = args[0].(*cluster_installation.InstallationData)
+		}
+		run(
+			arg0,
+		)
+	})
+	return _c
+}
+
+func (_c *ClusterInstallService_GetGuidedInstallerDownloadString_Call) Return(s string) *ClusterInstallService_GetGuidedInstallerDownloadString_Call {
+	_c.Call.Return(s)
+	return _c
+}
+
+func (_c *ClusterInstallService_GetGuidedInstallerDownloadString_Call) RunAndReturn(run func(data *cluster_installation.InstallationData) string) *ClusterInstallService_GetGuidedInstallerDownloadString_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // GetHelmRepoForVersion provides a mock function for the type ClusterInstallService
 func (_mock *ClusterInstallService) GetHelmRepoForVersion(ctx context.Context, config1 *config.Installation, version string) cluster_installation.HelmRepo {
 	ret := _mock.Called(ctx, config1, version)

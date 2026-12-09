@@ -42,6 +42,8 @@ type InstallationData struct {
 	Host                 string
 	BootstrapToken       string
 	Uuid                 string
+	ClusterName          string
+	InstallerPlatform    string
 	RemoteClusterUrl     string
 	Version              string
 	IngressClass         *string
@@ -81,6 +83,10 @@ func privateHelmRepo(installationConfig *config.Installation) HelmRepo {
 type ClusterInstallService interface {
 	GetClusterSupportedVersions(ctx context.Context, config *config.Installation) (map[string]string, error)
 	GetInstallationString(data *InstallationData) string
+	// GetGuidedInstallationString and GetGuidedInstallerDownloadString return the guided installation steps (write
+	// the installer config and run it, download the installer), or "" for versions below 3.1.
+	GetGuidedInstallationString(data *InstallationData) string
+	GetGuidedInstallerDownloadString(data *InstallationData) string
 	// GetHelmRepoForVersion returns the repository whose chart should be installed for the given cluster version.
 	GetHelmRepoForVersion(ctx context.Context, config *config.Installation, version string) HelmRepo
 }

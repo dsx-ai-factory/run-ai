@@ -18,6 +18,7 @@ get:
     - $ref: "../../../../infra/openapi/docs/parameters/path/ClusterUuid.yaml"
     - $ref: "../parameters/query/ClusterVersion.yaml"
     - $ref: "../parameters/query/ClusterRemoteURL.yaml"
+    - $ref: "../parameters/query/ClusterInstallerPlatform.yaml"
   responses:
     '200':
       description: Executed successfully.

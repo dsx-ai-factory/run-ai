@@ -42,6 +42,18 @@ type ClusterInstallationInfoResponse struct {
 	BootstrapToken string `json:"bootstrapToken" gorm:"not null;"`
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
 
+	// Step 2 of a guided installation: a script that writes the runai-installer cluster configuration (cluster name, version, UID, control plane URL and domain filled in) to cluster.yaml and runs runai-installer install. Returned only for cluster versions 3.1 and above; omitted otherwise, where only installationStr (Helm) applies. The bootstrap token is not embedded: save bootstrapToken to a file and reference it from the installer configuration (cluster.bootstrapTokenPath).
+	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
+	//GuidedInstallationStr string `json:"guidedInstallationStr,omitempty"`
+	GuidedInstallationStr string `json:"guidedInstallationStr,omitempty" gorm:"not null;"`
+	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
+
+	// Step 1 of a guided installation: the commands that download runai-installer for the cluster version and the requested platform (query parameter platform, default linux-amd64). Returned together with guidedInstallationStr, for cluster versions 3.1 and above.
+	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
+	//GuidedInstallerDownloadStr string `json:"guidedInstallerDownloadStr,omitempty"`
+	GuidedInstallerDownloadStr string `json:"guidedInstallerDownloadStr,omitempty" gorm:"not null;"`
+	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
+
 	// Deprecated. Omitted on CP >= 3.0. Use bootstrapToken instead.
 	// Deprecated
 	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
@@ -69,6 +81,16 @@ func AssertClusterInstallationInfoResponseRequired(obj ClusterInstallationInfoRe
 
 // AssertClusterInstallationInfoResponseConstraints checks if the values respects the defined constraints
 func AssertClusterInstallationInfoResponseConstraints(obj ClusterInstallationInfoResponse) error {
+	//////////////////////// RUNAI START (18.2) //////////////////////////
+	//////////////////////// RUNAI END //////////////////////////
+	//////////////////////// RUNAI START (2.1) //////////////////////////
+
+	//////////////////////// RUNAI END //////////////////////////
+	//////////////////////// RUNAI START (18.2) //////////////////////////
+	//////////////////////// RUNAI END //////////////////////////
+	//////////////////////// RUNAI START (2.1) //////////////////////////
+
+	//////////////////////// RUNAI END //////////////////////////
 	//////////////////////// RUNAI START (18.2) //////////////////////////
 	//////////////////////// RUNAI END //////////////////////////
 	//////////////////////// RUNAI START (2.1) //////////////////////////

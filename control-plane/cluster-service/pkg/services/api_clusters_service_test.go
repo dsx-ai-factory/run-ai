@@ -730,6 +730,14 @@ var _ = Describe("ApiClustersService", Ordered, func() {
 			})
 		})
 
+		Describe("GetClusterInstallInfoByUuid with an unsupported platform", func() {
+			It("should be rejected before any cluster lookup", func() {
+				resp, err := clustersApiService.GetClusterInstallInfoByUuid(ctx, "00000000-0000-0000-0000-000000000000", "3.1.0", "", "windows-amd64")
+				Expect(err).ShouldNot(HaveOccurred())
+				Expect(resp.Code).To(Equal(400))
+			})
+		})
+
 		Describe("GetClusterInstallInfoByUuid", Ordered, func() {
 			var installCluster *models.Cluster
 			BeforeEach(func() {
@@ -741,7 +749,7 @@ var _ = Describe("ApiClustersService", Ordered, func() {
 				mocks.idmClient.On("MintInstallerBootstrapToken", mock.Anything, mock.Anything, mock.Anything).Return("Any_Secret", nil)
 
 				curCtx := context.WithValue(ctx, utils.FullHostKey, fullUrl)
-				resp, err := clustersApiService.GetClusterInstallInfoByUuid(curCtx, installCluster.ID.String(), "2.16.3", "https://test-url.runai")
+				resp, err := clustersApiService.GetClusterInstallInfoByUuid(curCtx, installCluster.ID.String(), "2.16.3", "https://test-url.runai", "")
 				Expect(err).ShouldNot(HaveOccurred())
 				Expect(resp.Code).To(Equal(200))
 
@@ -762,7 +770,7 @@ helm upgrade -i runai-cluster runai/runai-cluster -n runai \
 			It("should return correct installation information with null cluster url and no hostFullName in context", func() {
 				mocks.idmClient.On("MintInstallerBootstrapToken", mock.Anything, mock.Anything, mock.Anything).Return("Any_Secret", nil)
 
-				resp, err := clustersApiService.GetClusterInstallInfoByUuid(ctx, installCluster.ID.String(), "2.17.2", "")
+				resp, err := clustersApiService.GetClusterInstallInfoByUuid(ctx, installCluster.ID.String(), "2.17.2", "", "")
 
 				Expect(err).ShouldNot(HaveOccurred())
 				Expect(resp.Code).To(Equal(200))
@@ -785,7 +793,7 @@ helm upgrade -i runai-cluster runai/runai-cluster -n runai \
 				mocks.idmClient.On("MintInstallerBootstrapToken", mock.Anything, mock.Anything, mock.Anything).Return("Any_Secret", nil)
 				fullUrl := "tenant.mock-q7z3k.example.com"
 				curCtx := context.WithValue(ctx, utils.FullHostKey, fullUrl)
-				resp, err := clustersApiService.GetClusterInstallInfoByUuid(curCtx, installCluster.ID.String(), ">0.0.0-0", "")
+				resp, err := clustersApiService.GetClusterInstallInfoByUuid(curCtx, installCluster.ID.String(), ">0.0.0-0", "", "")
 				Expect(err).ShouldNot(HaveOccurred())
 				Expect(resp.Code).To(Equal(200))
 				expectedInstallationStr := `helm repo add runai  --force-update
@@ -806,7 +814,7 @@ helm upgrade -i runai-cluster runai/runai-cluster -n runai \
 				mocks.idmClient.On("MintInstallerBootstrapToken", mock.Anything, mock.Anything, mock.Anything).Return("", errors.New("error"))
 
 				// Act
-				resp, err := clustersApiService.GetClusterInstallInfoByUuid(ctx, installCluster.ID.String(), "test-version", "")
+				resp, err := clustersApiService.GetClusterInstallInfoByUuid(ctx, installCluster.ID.String(), "test-version", "", "")
 
 				// Assert
 				Expect(err).ShouldNot(HaveOccurred())
@@ -827,7 +835,7 @@ helm upgrade -i runai-cluster runai/runai-cluster -n runai \
 					System:  &myTrue,
 				})
 
-				resp, err := clustersApiService.GetClusterInstallInfoByUuid(curCtx, installCluster.ID.String(), "2.16.3", "https://test-url.runai")
+				resp, err := clustersApiService.GetClusterInstallInfoByUuid(curCtx, installCluster.ID.String(), "2.16.3", "https://test-url.runai", "")
 				Expect(err).ShouldNot(HaveOccurred())
 				Expect(resp.Code).To(Equal(200))
 
@@ -843,6 +851,29 @@ helm upgrade -i runai-cluster runai/runai-cluster -n runai \
 				Expect(installationInfo.InstallationStr).To(Equal(expectedInstallationStr))
 				Expect(installationInfo.RepositoryName).To(Equal("runai"))
 				Expect(installationInfo.BootstrapToken).To(Equal("Tenant_Secret"))
+				// 2.16.3 is below 3.1, so no guided installation is returned.
+				Expect(installationInfo.GuidedInstallationStr).To(BeEmpty())
+				Expect(installationInfo.GuidedInstallerDownloadStr).To(BeEmpty())
+			})
+
+			It("should return the guided installation command for 3.1 and above, leaving installationStr unchanged", func() {
+				mocks.idmClient.On("MintInstallerBootstrapToken", mock.Anything, "", installCluster.ID.String()).Return("Any_Secret", nil)
+
+				curCtx := context.WithValue(ctx, utils.FullHostKey, fullUrl)
+				resp, err := clustersApiService.GetClusterInstallInfoByUuid(curCtx, installCluster.ID.String(), "3.1.0", "", "")
+				Expect(err).ShouldNot(HaveOccurred())
+				Expect(resp.Code).To(Equal(200))
+
+				installationInfo, ok := resp.Body.(api.ClusterInstallationInfoResponse)
+				Expect(ok).To(BeTrue())
+				Expect(installationInfo.InstallationStr).To(ContainSubstring("helm upgrade -i runai-cluster"))
+				Expect(installationInfo.GuidedInstallationStr).To(ContainSubstring("cat > cluster.yaml <<'EOF'"))
+				Expect(installationInfo.GuidedInstallationStr).To(ContainSubstring("  name: " + installCluster.Name + "\n"))
+				Expect(installationInfo.GuidedInstallationStr).To(ContainSubstring("  version: 3.1.0\n"))
+				Expect(installationInfo.GuidedInstallationStr).To(ContainSubstring("  uid: " + installCluster.ID.String() + "\n"))
+				Expect(installationInfo.GuidedInstallationStr).To(ContainSubstring("./runai-installer install --config cluster.yaml"))
+				Expect(installationInfo.GuidedInstallerDownloadStr).To(ContainSubstring("/releases/download/3.1.0/runai-installer-linux-amd64"))
+				Expect(installationInfo.GuidedInstallationStr).NotTo(ContainSubstring("Any_Secret"))
 			})
 		})
 

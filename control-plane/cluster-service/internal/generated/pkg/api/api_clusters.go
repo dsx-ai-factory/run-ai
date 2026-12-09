@@ -1742,7 +1742,16 @@ func (c *ClustersAPIController) GetClusterInstallInfoByUuid(w http.ResponseWrite
 		remoteClusterUrlParam = param
 	} else {
 	}
-	result, err := c.service.GetClusterInstallInfoByUuid(r.Context(), clusterUuidParam, versionParam, remoteClusterUrlParam)
+	var platformParam string
+	if query.Has("platform") {
+		param := query.Get("platform")
+
+		platformParam = param
+	} else {
+		param := "linux-amd64"
+		platformParam = param
+	}
+	result, err := c.service.GetClusterInstallInfoByUuid(r.Context(), clusterUuidParam, versionParam, remoteClusterUrlParam, platformParam)
 	// If an error occurred, encode the error with the status code
 	if err != nil {
 		c.errorHandler(w, r, err, &result, nil)

@@ -768,6 +768,18 @@ export interface ClusterInstallationInfoResponse {
      */
     'bootstrapToken': string;
     /**
+     * Step 2 of a guided installation: a script that writes the runai-installer cluster configuration (cluster name, version, UID, control plane URL and domain filled in) to cluster.yaml and runs runai-installer install. Returned only for cluster versions 3.1 and above; omitted otherwise, where only installationStr (Helm) applies. The bootstrap token is not embedded: save bootstrapToken to a file and reference it from the installer configuration (cluster.bootstrapTokenPath). 
+     * @type {string}
+     * @memberof ClusterInstallationInfoResponse
+     */
+    'guidedInstallationStr'?: string;
+    /**
+     * Step 1 of a guided installation: the commands that download runai-installer for the cluster version and the requested platform (query parameter platform, default linux-amd64). Returned together with guidedInstallationStr, for cluster versions 3.1 and above. 
+     * @type {string}
+     * @memberof ClusterInstallationInfoResponse
+     */
+    'guidedInstallerDownloadStr'?: string;
+    /**
      * Deprecated. Omitted on CP >= 3.0. Use bootstrapToken instead.
      * @type {string}
      * @memberof ClusterInstallationInfoResponse
@@ -5777,10 +5789,11 @@ export const ClustersApiAxiosParamCreator = function (configuration?: Configurat
          * @param {string} clusterUuid The Universally Unique Identifier (UUID) of the cluster.
          * @param {string} version The cluster version to install
          * @param {string} [remoteClusterUrl] The remote URL of the runai cluster
+         * @param {'linux-amd64' | 'linux-arm64' | 'darwin-amd64' | 'darwin-arm64'} [platform] The platform (operating system and architecture) of the machine that runs runai-installer. Selects the installer download commands returned in guidedInstallerDownloadStr. Defaults to linux-amd64. 
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        getClusterInstallInfoByUuid: async (clusterUuid: string, version: string, remoteClusterUrl?: string, options: AxiosRequestConfig = {}): Promise<RequestArgs> => {
+        getClusterInstallInfoByUuid: async (clusterUuid: string, version: string, remoteClusterUrl?: string, platform?: 'linux-amd64' | 'linux-arm64' | 'darwin-amd64' | 'darwin-arm64', options: AxiosRequestConfig = {}): Promise<RequestArgs> => {
             // verify required parameter 'clusterUuid' is not null or undefined
             assertParamExists('getClusterInstallInfoByUuid', 'clusterUuid', clusterUuid)
             // verify required parameter 'version' is not null or undefined
@@ -5808,6 +5821,10 @@ export const ClustersApiAxiosParamCreator = function (configuration?: Configurat
 
             if (remoteClusterUrl !== undefined) {
                 localVarQueryParameter['remoteClusterUrl'] = remoteClusterUrl;
+            }
+
+            if (platform !== undefined) {
+                localVarQueryParameter['platform'] = platform;
             }
 
 
@@ -6455,11 +6472,12 @@ export const ClustersApiFp = function(configuration?: Configuration) {
          * @param {string} clusterUuid The Universally Unique Identifier (UUID) of the cluster.
          * @param {string} version The cluster version to install
          * @param {string} [remoteClusterUrl] The remote URL of the runai cluster
+         * @param {'linux-amd64' | 'linux-arm64' | 'darwin-amd64' | 'darwin-arm64'} [platform] The platform (operating system and architecture) of the machine that runs runai-installer. Selects the installer download commands returned in guidedInstallerDownloadStr. Defaults to linux-amd64. 
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        async getClusterInstallInfoByUuid(clusterUuid: string, version: string, remoteClusterUrl?: string, options?: AxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ClusterInstallationInfoResponse>> {
-            const localVarAxiosArgs = await localVarAxiosParamCreator.getClusterInstallInfoByUuid(clusterUuid, version, remoteClusterUrl, options);
+        async getClusterInstallInfoByUuid(clusterUuid: string, version: string, remoteClusterUrl?: string, platform?: 'linux-amd64' | 'linux-arm64' | 'darwin-amd64' | 'darwin-arm64', options?: AxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ClusterInstallationInfoResponse>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.getClusterInstallInfoByUuid(clusterUuid, version, remoteClusterUrl, platform, options);
             return createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration);
         },
         /**
@@ -6675,11 +6693,12 @@ export const ClustersApiFactory = function (configuration?: Configuration, baseP
          * @param {string} clusterUuid The Universally Unique Identifier (UUID) of the cluster.
          * @param {string} version The cluster version to install
          * @param {string} [remoteClusterUrl] The remote URL of the runai cluster
+         * @param {'linux-amd64' | 'linux-arm64' | 'darwin-amd64' | 'darwin-arm64'} [platform] The platform (operating system and architecture) of the machine that runs runai-installer. Selects the installer download commands returned in guidedInstallerDownloadStr. Defaults to linux-amd64. 
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        getClusterInstallInfoByUuid(clusterUuid: string, version: string, remoteClusterUrl?: string, options?: any): AxiosPromise<ClusterInstallationInfoResponse> {
-            return localVarFp.getClusterInstallInfoByUuid(clusterUuid, version, remoteClusterUrl, options).then((request) => request(axios, basePath));
+        getClusterInstallInfoByUuid(clusterUuid: string, version: string, remoteClusterUrl?: string, platform?: 'linux-amd64' | 'linux-arm64' | 'darwin-amd64' | 'darwin-arm64', options?: any): AxiosPromise<ClusterInstallationInfoResponse> {
+            return localVarFp.getClusterInstallInfoByUuid(clusterUuid, version, remoteClusterUrl, platform, options).then((request) => request(axios, basePath));
         },
         /**
          * Retrieve cluster details by Universally Unique Identifier (UUID).
@@ -6889,12 +6908,13 @@ export class ClustersApi extends BaseAPI {
      * @param {string} clusterUuid The Universally Unique Identifier (UUID) of the cluster.
      * @param {string} version The cluster version to install
      * @param {string} [remoteClusterUrl] The remote URL of the runai cluster
+     * @param {'linux-amd64' | 'linux-arm64' | 'darwin-amd64' | 'darwin-arm64'} [platform] The platform (operating system and architecture) of the machine that runs runai-installer. Selects the installer download commands returned in guidedInstallerDownloadStr. Defaults to linux-amd64. 
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
      * @memberof ClustersApi
      */
-    public getClusterInstallInfoByUuid(clusterUuid: string, version: string, remoteClusterUrl?: string, options?: AxiosRequestConfig) {
-        return ClustersApiFp(this.configuration).getClusterInstallInfoByUuid(clusterUuid, version, remoteClusterUrl, options).then((request) => request(this.axios, this.basePath));
+    public getClusterInstallInfoByUuid(clusterUuid: string, version: string, remoteClusterUrl?: string, platform?: 'linux-amd64' | 'linux-arm64' | 'darwin-amd64' | 'darwin-arm64', options?: AxiosRequestConfig) {
+        return ClustersApiFp(this.configuration).getClusterInstallInfoByUuid(clusterUuid, version, remoteClusterUrl, platform, options).then((request) => request(this.axios, this.basePath));
     }
 
     /**
