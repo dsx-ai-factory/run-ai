@@ -11,6 +11,7 @@ import (
 	runaiv1 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
+	"k8s.io/apimachinery/pkg/runtime/schema"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 )
@@ -142,4 +143,39 @@ func IsOwnedByMe(obj client.Object, ownerAPIVersion, ownerKind string) bool {
 	}
 
 	return false
+}
+
+func isOwnerRefOfKind(ref metav1.OwnerReference, group, kind string) bool {
+	gv, err := schema.ParseGroupVersion(ref.APIVersion)
+	return err == nil && gv.Group == group && ref.Kind == kind
+}
+
+// HasOwnerReferenceOfKind reports whether obj has an owner reference of the given group and kind.
+func HasOwnerReferenceOfKind(obj client.Object, group, kind string) bool {
+	for _, ref := range obj.GetOwnerReferences() {
+		if isOwnerRefOfKind(ref, group, kind) {
+			return true
+		}
+	}
+	return false
+}
+
+// RemoveOwnerReferencesOfKind drops every owner reference of the given group and kind from obj,
+// and reports whether any was removed.
+func RemoveOwnerReferencesOfKind(obj client.Object, group, kind string) bool {
+	refs := obj.GetOwnerReferences()
+	kept := make([]metav1.OwnerReference, 0, len(refs))
+	for _, ref := range refs {
+		if !isOwnerRefOfKind(ref, group, kind) {
+			kept = append(kept, ref)
+		}
+	}
+	if len(kept) == len(refs) {
+		return false
+	}
+	if len(kept) == 0 {
+		kept = nil
+	}
+	obj.SetOwnerReferences(kept)
+	return true
 }
