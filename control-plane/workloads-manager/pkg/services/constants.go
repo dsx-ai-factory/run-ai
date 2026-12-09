@@ -5,8 +5,6 @@
 
 package services
 
-import "github.com/dsx-ai-factory/run-ai/control-plane/workloads-manager/pkg/database/models"
-
 // RunAI label and annotation constants used across the platform
 const (
 	WorkloadLabel = "run.ai/workload"
@@ -39,7 +37,6 @@ const (
 
 // API endpoints
 const (
-	PublicWorkloadsAPIPath   = models.PublicWorkloadsAPIPath
 	InternalWorkloadsAPIPath = "/internal/v2/workloads"
 	NimServicesAPIPath       = "/api/v2/workloads/nim-services"
 )
