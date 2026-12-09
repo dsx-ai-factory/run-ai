@@ -42,7 +42,7 @@ func DbUpdateWorkloadOptimistic(ctx context.Context, record *models.WorkloadsQue
 		models.WorkloadsQueueColumnUpdatedBy:         record.UpdatedBy,
 	}
 
-	return writeWorkloadConfiguration(ctx, record, func(tx orm.DB) *api.Error {
+	return writeWorkloadQueueRecord(ctx, record, func(tx orm.DB) *api.Error {
 		write := tx.Table(models.WorkloadsQueueTableName).
 			Where(fmt.Sprintf("%s = ? AND %s = ? AND %s = ?",
 				models.WorkloadsQueueColumnId,
@@ -71,7 +71,7 @@ func DbUpdateWorkloadOptimistic(ctx context.Context, record *models.WorkloadsQue
 }
 
 func DbUpsertWorkload(ctx context.Context, qRecord *models.WorkloadsQueueRecord) *api.Error {
-	return writeWorkloadConfiguration(ctx, qRecord, func(tx orm.DB) *api.Error {
+	return writeWorkloadQueueRecord(ctx, qRecord, func(tx orm.DB) *api.Error {
 		dbErr := api.NewError(http.StatusServiceUnavailable, fmt.Sprintf("Failed to upsert %s", qRecord.DebugInfo()), nil)
 
 		// The trigger assigns the count. Reading it from this write keeps it paired
@@ -90,7 +90,7 @@ func DbUpsertWorkload(ctx context.Context, qRecord *models.WorkloadsQueueRecord)
 
 // Capture the trigger-assigned count before another write can change it. Deletion
 // has its own queue writer and deliberately leaves the configuration count alone.
-func writeWorkloadConfiguration(ctx context.Context, workload *models.WorkloadsQueueRecord, write func(orm.DB) *api.Error) *api.Error {
+func writeWorkloadQueueRecord(ctx context.Context, workload *models.WorkloadsQueueRecord, write func(orm.DB) *api.Error) *api.Error {
 	db := runaidb.DB().WithContext(ctx)
 	if !workload.IsPublicYAMLSubmission() {
 		return write(db)

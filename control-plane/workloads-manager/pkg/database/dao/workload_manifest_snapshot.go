@@ -72,7 +72,7 @@ func checkPendingWorkloadUpdate(ctx context.Context, db orm.DB, workloadID strin
 func DbUpdateWorkloadQueueRecord(ctx context.Context, record *models.WorkloadsQueueRecord, expectedCount int64, enforcePending bool) *api.Error {
 	// Select includes values explicitly cleared by the caller. Updates cannot
 	// recreate a row removed while the snapshot service was saving it.
-	return writeWorkloadConfiguration(ctx, record, func(tx orm.DB) *api.Error {
+	return writeWorkloadQueueRecord(ctx, record, func(tx orm.DB) *api.Error {
 		n, err := workloadAtUpdateCount(tx, record, expectedCount).
 			Select("updated_at", "updated_by", "category", "priority_class", "preemptibility", "configuration",
 				"resource_group", "resource_version", "resource_kind", "raw_manifest", "effective_manifest", "input_request_body").
