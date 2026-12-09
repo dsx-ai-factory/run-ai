@@ -108,6 +108,48 @@ var _ = Describe("buildShardArgs", func() {
 		})
 	})
 
+	Context("RunAIScheduler.Args.ExtraArgs", func() {
+		It("forwards extra args", func() {
+			config := &runai_scheduler.RunAIScheduler{Args: &runai_scheduler.Args{
+				ExtraArgs: map[string]string{"update-pod-eviction-condition": "true"},
+			}}
+			Expect(buildShardArgs(config, nil)).To(Equal(map[string]string{"update-pod-eviction-condition": "true"}))
+		})
+
+		It("lets a typed field win over the same key in extra args", func() {
+			config := &runai_scheduler.RunAIScheduler{Args: &runai_scheduler.Args{
+				Verbosity: ptr.To(5),
+				ExtraArgs: map[string]string{schedulingshardargs.Verbosity: "9", "other": "x"},
+			}}
+			args := buildShardArgs(config, nil)
+			Expect(args).To(HaveKeyWithValue(schedulingshardargs.Verbosity, "5"))
+			Expect(args).To(HaveKeyWithValue("other", "x"))
+		})
+
+		It("lets node affinity and top-level fields win over extra args", func() {
+			config := &runai_scheduler.RunAIScheduler{
+				DetailedFitErrors: ptr.To(true),
+				Args: &runai_scheduler.Args{ExtraArgs: map[string]string{
+					schedulingshardargs.RestrictNodeScheduling: "false",
+					schedulingshardargs.DetailedFitErrors:      "false",
+				}},
+			}
+			args := buildShardArgs(config, &global.NodeAffinity{RestrictScheduling: true})
+			Expect(args).To(HaveKeyWithValue(schedulingshardargs.RestrictNodeScheduling, "true"))
+			Expect(args).To(HaveKeyWithValue(schedulingshardargs.DetailedFitErrors, "true"))
+		})
+
+		It("skips empty keys", func() {
+			config := &runai_scheduler.RunAIScheduler{Args: &runai_scheduler.Args{ExtraArgs: map[string]string{"": "x"}}}
+			Expect(buildShardArgs(config, nil)).To(BeEmpty())
+		})
+
+		It("is a no-op when nil or empty", func() {
+			Expect(buildShardArgs(&runai_scheduler.RunAIScheduler{Args: &runai_scheduler.Args{}}, nil)).To(BeEmpty())
+			Expect(buildShardArgs(&runai_scheduler.RunAIScheduler{Args: &runai_scheduler.Args{ExtraArgs: map[string]string{}}}, nil)).To(BeEmpty())
+		})
+	})
+
 	Context("full conversion", func() {
 		It("combines the node-affinity policy with the scheduler config", func() {
 			config := &runai_scheduler.RunAIScheduler{

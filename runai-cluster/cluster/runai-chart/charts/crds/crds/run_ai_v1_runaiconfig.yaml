@@ -22991,6 +22991,15 @@ spec:
                         description: DefaultStalenessGracePeriod specifies the default
                           staleness grace period for jobs
                         type: string
+                      extraArgs:
+                        additionalProperties:
+                          type: string
+                        description: |-
+                          ExtraArgs sets arbitrary KAI scheduler flags that have no typed field above.
+                          Keys are the KAI scheduler flag names without the leading "--" and values are strings,
+                          e.g. update-pod-eviction-condition: "true".
+                          A typed field wins over the same flag set here.
+                        type: object
                       fullHierarchyFairness:
                         description: FullHierarchyFairness specifies whether fairness
                           is enforced across projects and departments levels
