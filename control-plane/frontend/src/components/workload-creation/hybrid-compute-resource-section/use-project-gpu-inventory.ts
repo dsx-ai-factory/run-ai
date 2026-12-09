@@ -13,7 +13,7 @@ export function useProjectGpuInventory(
   project: () => string | undefined,
   allowedNames: () => string[] | undefined,
 ) {
-  const inventory = ref<NodepoolMinimal[]>([]);
+  const inventory = ref<NodepoolMinimal[]>();
   const projectResourceNames = ref<string[]>();
   const loading = ref(false);
   const failed = ref(false);
@@ -25,7 +25,7 @@ export function useProjectGpuInventory(
       onCleanup(() => {
         current = false;
       });
-      inventory.value = [];
+      inventory.value = undefined;
       projectResourceNames.value = undefined;
       failed.value = false;
       loading.value = !!clusterId && hasPools;
@@ -60,10 +60,11 @@ export function useProjectGpuInventory(
     },
     { immediate: true },
   );
+  const unrestrictedProject = computed(() => !!project() && allowedNames() === undefined);
   const projectPools = computed(() => {
-    const names = allowedNames();
-    if (project() && names === undefined) return inventory.value;
-    const allowed = new Set(names);
+    if (!inventory.value) return [];
+    if (unrestrictedProject.value) return inventory.value;
+    const allowed = new Set(allowedNames());
     return inventory.value.filter((pool) => allowed.has(pool.name));
   });
   const gpuTypes = computed(() =>
@@ -74,14 +75,16 @@ export function useProjectGpuInventory(
     if (!project()) return allowed;
     if (!projectResourceNames.value) return null;
     // The inventory supplies names for project resources that identify a pool only by ID.
-    const members = new Set([...projectResourceNames.value, ...inventory.value.map((pool) => pool.name)]);
-    return allowed.filter((name) => members.has(name));
+    const members = new Set([...projectResourceNames.value, ...(inventory.value ?? []).map((pool) => pool.name)]);
+    return unrestrictedProject.value ? [...members] : allowed.filter((name) => members.has(name));
   });
   return {
+    unrestrictedProject,
     projectPools,
     addablePoolNames,
     gpuTypes,
     inventoryLoading: loading,
+    inventoryReady: computed(() => inventory.value !== undefined),
     inventoryFailed: failed,
     retryInventory: () => attempt.value++,
   };

@@ -95,6 +95,10 @@ export default defineComponent({
   emits: ["list-changed", "item-removed"],
   props: {
     inventory: Array as PropType<NodepoolMinimal[]>,
+    inventoryReady: {
+      type: Boolean,
+      default: true,
+    },
     gpuType: String,
     selectedNodePools: {
       type: Array as PropType<Array<string>>,
@@ -153,7 +157,7 @@ export default defineComponent({
       return new Map(this.list.map((pool, index) => [pool.name, index + 1]));
     },
     visiblePools(): INodePoolsRow[] {
-      if (!this.gpuType || !this.inventory) return this.list;
+      if (!this.gpuType || !this.inventory || !this.inventoryReady) return this.list;
       const matching = new Set(
         this.inventory
           .filter((pool) => pool.gpuTypes?.some((gpu) => gpu.type === this.gpuType))

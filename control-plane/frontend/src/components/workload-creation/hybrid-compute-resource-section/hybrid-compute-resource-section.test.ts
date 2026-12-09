@@ -198,6 +198,73 @@ describe("hybrid-compute-resource-section.vue", () => {
     }
   });
 
+  it("shows saved priorities during inventory loading and failure, then filters after retry", async () => {
+    let rejectInventory!: (reason: Error) => void;
+    const inventory = vi
+      .spyOn(clusterService, "getNodepoolsMinimal")
+      .mockImplementationOnce(
+        () =>
+          new Promise((_, reject) => {
+            rejectInventory = reject;
+          }),
+      )
+      .mockResolvedValue([
+        { id: "1", name: "east", clusterId: "cluster", gpuTypes: [{ type: "H100", totalDevices: 1 }] },
+        { id: "2", name: "west", clusterId: "cluster", gpuTypes: [{ type: "A100", totalDevices: 1 }] },
+      ]);
+    const saved = ["west", "east"];
+    const wrapper = factory({
+      clusterId: "cluster",
+      nodePoolsResources: saved.map((value) => ({ value })),
+      workloadSpec: { gpuType: "H100", nodePools: saved },
+    });
+    const visible = () => wrapper.findAll("tbody .pool-name").map((row) => row.text());
+    try {
+      await flushPromises();
+      expect(visible()).toEqual(saved);
+      rejectInventory(new Error("unavailable"));
+      await flushPromises();
+      expect(visible()).toEqual(saved);
+      await wrapper.get('[role="status"] button').trigger("click");
+      await flushPromises();
+      expect(visible()).toEqual(["east"]);
+      expect(wrapper.emitted("update")).toBeUndefined();
+    } finally {
+      wrapper.unmount();
+      inventory.mockRestore();
+    }
+  });
+
+  it("uses unrestricted project pools for additions and preserves saved priorities when selecting a GPU", async () => {
+    const pools = [
+      { id: "1", name: "east", clusterId: "cluster", gpuTypes: [{ type: "H100", totalDevices: 1 }] },
+      { id: "2", name: "west", clusterId: "cluster", gpuTypes: [{ type: "A100", totalDevices: 1 }] },
+      { id: "3", name: "north", clusterId: "cluster", gpuTypes: [{ type: "H100", totalDevices: 1 }] },
+      { id: "4", name: "outside", clusterId: "cluster", gpuTypes: [{ type: "B200", totalDevices: 1 }] },
+    ];
+    const inventory = vi.spyOn(clusterService, "getNodepoolsMinimal").mockResolvedValue(pools);
+    const project = vi.spyOn(orgUnitService, "getProject").mockResolvedValue({
+      resources: pools.slice(0, 3).map(({ id }) => ({ nodePool: { id } })),
+    } as Project);
+    const saved = ["west", "east"];
+    const wrapper = factory({ clusterId: "cluster", projectId: "project", workloadSpec: { nodePools: saved } });
+    try {
+      await flushPromises();
+      const menu = wrapper.getComponent(NodePoolsResourceSection).getComponent(RunaiDropdown);
+      expect(menu.props("options")).toEqual([{ id: "north", name: "north" }]);
+      const selector = wrapper.getComponent<typeof RunaiSelect>(".gpu-model-select");
+      await selector.vm.$emit("update:model-value", "H100");
+      expect(wrapper.emitted("update")?.at(-1)?.[0]).toEqual({ gpuType: "H100", nodePools: [...saved, "north"] });
+      await wrapper.setProps({ policy: { rules: { nodePools: { options: [] } } } });
+      expect(menu.props("options")).toEqual([]);
+      expect(selector.props("options")).toEqual([{ label: "Any", value: "any" }]);
+    } finally {
+      wrapper.unmount();
+      inventory.mockRestore();
+      project.mockRestore();
+    }
+  });
+
   it("keeps authorized named pools addable when GPU inventory is unavailable", async () => {
     const inventory = vi.spyOn(clusterService, "getNodepoolsMinimal").mockRejectedValue(new Error("unavailable"));
     const project = vi.spyOn(orgUnitService, "getProject").mockResolvedValue({

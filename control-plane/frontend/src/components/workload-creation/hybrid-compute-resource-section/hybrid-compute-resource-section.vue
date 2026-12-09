@@ -101,6 +101,7 @@
           :selected-node-pools="defaultNodePools"
           :all-node-pools="addablePoolNames"
           :inventory="projectPools"
+          :inventory-ready="inventoryReady"
           :gpu-type="hideGpuResources || workloadSpec.gpuType === 'any' ? undefined : workloadSpec.gpuType || undefined"
           :policy="nodePoolsPolicy"
           :disabled="sectionDisabled || disableFields?.nodePools"
@@ -510,16 +511,18 @@ export default defineComponent({
       const allowed = this.addablePoolNames;
       if (
         allowed &&
-        !this.inventoryLoading &&
-        !this.inventoryFailed &&
+        this.inventoryReady &&
         !this.sectionDisabled &&
         !this.hideSpecificSections?.nodes &&
         !this.disableFields?.nodePools &&
         this.nodePoolsPolicy?.rules?.canEdit !== false
       ) {
         const allowedNames = new Set(allowed);
-        const defaults = this.nodePoolsPolicy?.defaults ?? allowed;
-        const priorities = new Set(defaults.filter((name) => allowedNames.has(name)));
+        const initialOrder =
+          this.unrestrictedProject && spec.nodePools?.length
+            ? spec.nodePools
+            : (this.nodePoolsPolicy?.defaults ?? allowed);
+        const priorities = new Set(initialOrder.filter((name) => allowedNames.has(name)));
         if (gpuType) {
           const matching = new Set(
             this.projectPools
