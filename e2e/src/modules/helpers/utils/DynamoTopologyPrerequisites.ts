@@ -26,14 +26,19 @@ async function isGroveTopologyAwareSchedulingEnabled(): Promise<boolean> {
     } = await kubeCli.AppsV1Api.listDeploymentForAllNamespaces({
         fieldSelector: 'metadata.name=grove-operator'
     });
-    const configMapName = grove?.spec.template.spec.volumes?.find(
+    if (!grove) {
+        return omitTopologyTests('Grove deployment grove-operator was not found');
+    }
+
+    const configMapName = grove.spec.template.spec.volumes?.find(
         (volume) => volume.name === 'operator-config'
     )?.configMap?.name;
     if (!configMapName) {
-        return false;
+        return omitTopologyTests('Grove deployment grove-operator has no operator-config ConfigMap volume');
     }
     const { data } = await kubeCli.getConfigMap(configMapName, grove.metadata.namespace);
-    return get(load(data?.['config.yaml'] ?? ''), 'topologyAwareScheduling.enabled') === true;
+    const enabled = get(load(data?.['config.yaml'] ?? ''), 'topologyAwareScheduling.enabled');
+    return enabled === true || omitTopologyTests('Grove topology-aware scheduling is disabled');
 }
 
 function supportsRunaiPerComponentTopology(): boolean {
