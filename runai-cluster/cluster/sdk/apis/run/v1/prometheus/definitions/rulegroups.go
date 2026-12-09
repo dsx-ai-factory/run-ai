@@ -155,12 +155,16 @@ func DefaultRuleGroups(ruleGroupsConfig *RuleGroupsConfig) []monitoringv1.RuleGr
 			Expr:   intstr.FromString(fmt.Sprintf(`(runai_pod_info_enriched * on(%s, nodepool) group_left() topk(1, group(runai_pod_info_enriched) by(nodepool, %s)) by(%s))`, workloadIdLabel, workloadIdLabel, workloadIdLabel)),
 		},
 		{
+			Record: "runai_pod_info_enriched_workload_nodepool",
+			Expr:   intstr.FromString(fmt.Sprintf(`(runai_pod_info_enriched * on(%s, nodepool) group_left() runai_workload_info_unique) or on(%s) runai_pod_info_enriched_nodepool_unique`, workloadIdLabel, workloadIdLabel)),
+		},
+		{
 			Record: "runai_pod_completion_time",
 			Expr:   intstr.FromString(`runai_pod_info_enriched_nodepool_unique  * on(pod_uuid) group_left() label_replace(kube_pod_completion_time, "pod_uuid", "$1", "uid", "(.*)")`),
 		},
 		{
 			Record: "runai_pod_info_enriched_nodepool_unique_with_gpu_for_core_pods",
-			Expr:   intstr.FromString(fmt.Sprintf(`runai_pod_info_enriched_nodepool_unique * on(pod_uuid) group_right(%s) runai_pod_gpu_info_fixed{gpu!=""}  or on(pod_uuid) runai_pod_info_enriched_nodepool_unique`, podLabelsWithoutGpu)),
+			Expr:   intstr.FromString(fmt.Sprintf(`runai_pod_info_enriched_workload_nodepool * on(pod_uuid) group_right(%s) runai_pod_gpu_info_fixed{gpu!=""}  or on(pod_uuid) runai_pod_info_enriched_workload_nodepool`, podLabelsWithoutGpu)),
 		},
 		// ================================== Requested GPUs ===================================
 		{
@@ -275,7 +279,7 @@ func DefaultRuleGroups(ruleGroupsConfig *RuleGroupsConfig) []monitoringv1.RuleGr
 			// ================================== Allocated GPUs ===================================
 			{
 				Record: "runai_allocated_gpu_count_per_pod",
-				Expr:   intstr.FromString(fmt.Sprintf(`sum by(%s) (runai_scheduler_allocated_gpus_per_pod_unique) * on (pod_uuid) group_right() runai_pod_info_enriched_nodepool_unique`, podLabels)),
+				Expr:   intstr.FromString(fmt.Sprintf(`sum by(%s) (runai_scheduler_allocated_gpus_per_pod_unique) * on (pod_uuid) group_right() runai_pod_info_enriched_workload_nodepool`, podLabels)),
 			},
 			{
 				Record: "runai_allocated_gpu_count_per_workload",

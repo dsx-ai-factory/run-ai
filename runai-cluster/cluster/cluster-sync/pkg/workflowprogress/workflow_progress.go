@@ -1,0 +1,340 @@
+/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+package workflowprogress
+
+import (
+	"bytes"
+	"compress/gzip"
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+
+	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/cluster-sync/pkg/constants"
+	workflow "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/cluster-sync/pkg/thirdpartyapi/argo/v1alpha1"
+	corev1 "k8s.io/api/core/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/types"
+	"k8s.io/utils/ptr"
+)
+
+type EntryType string
+
+const (
+	EntryGroup   EntryType = "group"
+	EntryAttempt EntryType = "attempt"
+	EntryTask    EntryType = "task"
+)
+
+// ProgressEntry is the progress of a group of a workflow, of an attempt of a group, or of a task of an attempt.
+type ProgressEntry struct {
+	Path       string
+	Type       EntryType
+	Name       string
+	ParentPath string
+	DependsOn  []string
+	// Attempt is the number of an attempt, starting at 1.
+	Attempt    int32
+	Status     string
+	Message    string
+	StartedAt  *metav1.Time
+	FinishedAt *metav1.Time
+	PodUID     types.UID
+	NodeName   string
+	ExitCode   *int32
+	Action     string
+}
+
+// The statuses of the progress' entries, which are Argo's phases of their nodes until the status model sets the
+// statuses of a workflow's groups, attempts and tasks.
+const (
+	progressPending   = "Pending"
+	progressRunning   = "Running"
+	progressCompleted = "Completed"
+	progressFailed    = "Failed"
+	progressOmitted   = "Omitted"
+)
+
+// An exit action is the action that is determined for a task when it exits, by its exit code. The wrapper will report
+// it, and until then it is derived from Argo's phases.
+const (
+	exitActionComplete = "COMPLETE"
+	exitActionFail     = "FAIL"
+)
+
+// argoMainContainerPrefix starts Argo's message when the task's own container fails, while the failures of Argo's
+// containers, such as wait, start with their names.
+const argoMainContainerPrefix = "main: "
+
+// argoRetrySuffix is the index of an attempt at the end of its node's name, <workflow>.<group>(<index>).
+var argoRetrySuffix = regexp.MustCompile(`\((\d+)\)$`)
+
+// Compute derives the progress of a Run:ai workflow from its Workflow and its pods: an entry for each group that Argo
+// started, for each attempt of the group and for each task of the attempt. A group that hasn't started has no entries,
+// since the control plane adds the groups and the tasks that haven't started from the workflow's spec. The entries are
+// sorted by their paths, so that the same Workflow always has the same progress.
+func Compute(wf *workflow.Workflow, pods []corev1.Pod) ([]ProgressEntry, error) {
+	nodes, err := workflowNodes(wf)
+	if err != nil {
+		return nil, err
+	}
+	b := &progressBuilder{
+		nodes:        nodes,
+		nodeIdByName: make(map[string]string, len(nodes)),
+		templates:    make(map[string]*workflow.Template, len(wf.Spec.Templates)),
+		podUIDs:      make(map[string]types.UID, len(pods)),
+	}
+	for id, node := range nodes {
+		b.nodeIdByName[node.Name] = id
+	}
+	for i := range wf.Spec.Templates {
+		b.templates[wf.Spec.Templates[i].Name] = &wf.Spec.Templates[i]
+	}
+	for i := range pods {
+		if id := pods[i].Annotations[constants.ArgoNodeIdAnnotationKey]; id != "" {
+			b.podUIDs[id] = pods[i].UID
+		}
+	}
+
+	main := b.templates[wf.Spec.Entrypoint]
+	if main == nil || main.DAG == nil {
+		return nil, nil
+	}
+	// The main DAG has a task for each group, which is named after the group's task when the group has a single task.
+	groupOfMainTask := make(map[string]string, len(main.DAG.Tasks))
+	for _, task := range main.DAG.Tasks {
+		groupOfMainTask[task.Name] = b.templateGroup(task.Template)
+	}
+	for _, task := range main.DAG.Tasks {
+		group := groupOfMainTask[task.Name]
+		groupNodeId, started := b.nodeIdByName[wf.Name+"."+task.Name]
+		if group == "" || !started {
+			continue
+		}
+		var dependsOn []string
+		for _, dependency := range task.Dependencies {
+			if dependencyGroup := groupOfMainTask[dependency]; dependencyGroup != "" {
+				dependsOn = append(dependsOn, dependencyGroup)
+			}
+		}
+		b.addGroup(group, dependsOn, groupNodeId, task.Template)
+	}
+
+	slices.SortFunc(b.entries, func(a, b ProgressEntry) int {
+		return strings.Compare(a.Path, b.Path)
+	})
+	return b.entries, nil
+}
+
+// workflowNodes returns the Workflow's nodes, which Argo compresses into compressedNodes, the base64 of their gzipped
+// JSON, once the Workflow's status is over 1 MB.
+func workflowNodes(wf *workflow.Workflow) (workflow.Nodes, error) {
+	if wf.Status.CompressedNodes == "" {
+		return wf.Status.Nodes, nil
+	}
+	compressed, err := base64.StdEncoding.DecodeString(wf.Status.CompressedNodes)
+	if err != nil {
+		return nil, fmt.Errorf("decode the compressed nodes of workflow %s: %w", wf.Name, err)
+	}
+	reader, err := gzip.NewReader(bytes.NewReader(compressed))
+	if err != nil {
+		return nil, fmt.Errorf("decompress the nodes of workflow %s: %w", wf.Name, err)
+	}
+	nodes := workflow.Nodes{}
+	decodeErr := json.NewDecoder(reader).Decode(&nodes)
+	if err := errors.Join(decodeErr, reader.Close()); err != nil {
+		return nil, fmt.Errorf("decode the nodes of workflow %s: %w", wf.Name, err)
+	}
+	return nodes, nil
+}
+
+// progressPath is the path of a progress entry, which is unique in the workflow. A group's path is its name, such as
+// "train", an attempt's path adds the attempt's index to its group's path, such as "train(1)", and a task's path adds
+// the task's name to its attempt's path, such as "train(1).worker".
+type progressPath string
+
+func groupPath(group string) progressPath {
+	return progressPath(group)
+}
+
+func (p progressPath) attempt(index int32) progressPath {
+	return progressPath(fmt.Sprintf("%s(%d)", p, index))
+}
+
+func (p progressPath) task(task string) progressPath {
+	return p + "." + progressPath(task)
+}
+
+type progressBuilder struct {
+	nodes workflow.Nodes
+	// nodeIdByName are the IDs of the nodes by their names, which Argo builds from the names of the workflow and of the
+	// DAG tasks, such as "<workflow>.<task>(<index>).<task>", so they aren't the paths of the progress' entries.
+	nodeIdByName map[string]string
+	templates    map[string]*workflow.Template
+	// podUIDs are the UIDs of the tasks' pods, by the IDs of their nodes.
+	podUIDs map[string]types.UID
+	entries []ProgressEntry
+}
+
+// templateGroup returns the group of a main DAG task's template. The template of a task has the group's label, and
+// the DAG template of a group of several tasks has the templates of its tasks.
+func (b *progressBuilder) templateGroup(name string) string {
+	template := b.templates[name]
+	if template == nil {
+		return ""
+	}
+	if template.DAG == nil {
+		return template.Metadata.Labels[constants.WorkflowGroupLabelKey]
+	}
+	for _, task := range template.DAG.Tasks {
+		if taskTemplate := b.templates[task.Template]; taskTemplate != nil {
+			if group := taskTemplate.Metadata.Labels[constants.WorkflowGroupLabelKey]; group != "" {
+				return group
+			}
+		}
+	}
+	return ""
+}
+
+// addGroup adds a group and its attempts. A group that has a retry strategy is a Retry node, whose children are its
+// attempts, while a group without one runs once, and its node is also its single attempt.
+func (b *progressBuilder) addGroup(group string, dependsOn []string, groupNodeId, template string) {
+	groupNode := b.nodes[groupNodeId]
+	b.add(groupNode, ProgressEntry{
+		Path:      string(groupPath(group)),
+		Type:      EntryGroup,
+		Name:      group,
+		DependsOn: dependsOn,
+	})
+
+	switch groupNode.Type {
+	case workflow.NodeTypeSkipped:
+		// Argo won't run the group, so it has no attempts.
+	case workflow.NodeTypeRetry:
+		for _, attemptNodeId := range groupNode.Children {
+			if index, found := attemptIndex(b.nodes[attemptNodeId].Name); found {
+				b.addAttempt(group, index, attemptNodeId, template)
+			}
+		}
+	default:
+		b.addAttempt(group, 0, groupNodeId, template)
+	}
+}
+
+// addAttempt adds an attempt and its tasks. The attempt of a group of a single task is the task's pod, while the
+// attempt of a group of several tasks is a DAG, whose tasks have it as their boundary.
+func (b *progressBuilder) addAttempt(group string, index int32, attemptNodeId, template string) {
+	attemptNode := b.nodes[attemptNodeId]
+	path := groupPath(group).attempt(index)
+	b.add(attemptNode, ProgressEntry{
+		Path:       string(path),
+		Type:       EntryAttempt,
+		Name:       group,
+		ParentPath: string(groupPath(group)),
+		Attempt:    index + 1,
+	})
+
+	if attemptNode.Type == workflow.NodeTypePod {
+		b.addTask(path, attemptNodeId, template)
+		return
+	}
+	for taskNodeId, taskNode := range b.nodes {
+		if taskNode.BoundaryID == attemptNodeId && taskNode.Type == workflow.NodeTypePod {
+			b.addTask(path, taskNodeId, taskNode.TemplateName)
+		}
+	}
+}
+
+// addTask adds a task, unless its template isn't a task's, such as the template of a resource task that creates a
+// group's PodGroup.
+func (b *progressBuilder) addTask(attemptPath progressPath, taskNodeId, template string) {
+	task := ""
+	if taskTemplate := b.templates[template]; taskTemplate != nil {
+		task = taskTemplate.Metadata.Labels[constants.WorkflowTaskLabelKey]
+	}
+	if task == "" {
+		return
+	}
+	taskNode := b.nodes[taskNodeId]
+	b.add(taskNode, ProgressEntry{
+		Path:       string(attemptPath.task(task)),
+		Type:       EntryTask,
+		Name:       task,
+		ParentPath: string(attemptPath),
+		PodUID:     b.podUIDs[taskNodeId],
+		NodeName:   taskNode.HostNodeName,
+		ExitCode:   exitCode(taskNode),
+		Action:     taskExitAction(taskNode.Phase),
+	})
+}
+
+// add adds an entry with the status, the message and the times of its node.
+func (b *progressBuilder) add(node workflow.NodeStatus, entry ProgressEntry) {
+	entry.Status = progressStatus(node.Phase)
+	entry.Message = strings.TrimPrefix(node.Message, argoMainContainerPrefix)
+	entry.StartedAt = timeOrNil(node.StartedAt)
+	entry.FinishedAt = timeOrNil(node.FinishedAt)
+	b.entries = append(b.entries, entry)
+}
+
+func progressStatus(phase workflow.NodePhase) string {
+	switch phase {
+	case workflow.NodeRunning:
+		return progressRunning
+	case workflow.NodeSucceeded:
+		return progressCompleted
+	case workflow.NodeFailed, workflow.NodeError:
+		return progressFailed
+	case workflow.NodeSkipped, workflow.NodeOmitted:
+		return progressOmitted
+	default:
+		// Argo creates a node as Pending, and sets no phase on a node that it has just created
+		return progressPending
+	}
+}
+
+func taskExitAction(phase workflow.NodePhase) string {
+	switch phase {
+	case workflow.NodeSucceeded:
+		return exitActionComplete
+	case workflow.NodeFailed, workflow.NodeError:
+		return exitActionFail
+	default:
+		return ""
+	}
+}
+
+func exitCode(node workflow.NodeStatus) *int32 {
+	if node.Outputs == nil || node.Outputs.ExitCode == nil {
+		return nil
+	}
+	code, err := strconv.ParseInt(*node.Outputs.ExitCode, 10, 32)
+	if err != nil {
+		return nil
+	}
+	return ptr.To(int32(code))
+}
+
+// attemptIndex parses the index of an attempt from its node's name, <workflow>.<group>(<index>).
+func attemptIndex(nodeName string) (int32, bool) {
+	match := argoRetrySuffix.FindStringSubmatch(nodeName)
+	if match == nil {
+		return 0, false
+	}
+	index, err := strconv.ParseInt(match[1], 10, 32)
+	return int32(index), err == nil
+}
+
+func timeOrNil(t metav1.Time) *metav1.Time {
+	if t.IsZero() {
+		return nil
+	}
+	return &t
+}
