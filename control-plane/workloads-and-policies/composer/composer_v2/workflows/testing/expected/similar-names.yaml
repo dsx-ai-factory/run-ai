@@ -164,6 +164,8 @@ Workflow:
           valueFrom:
             fieldRef:
               fieldPath: metadata.labels['run.ai/workload-id']
+        - name: RUNAI_HOST_D
+          value: d.similar-names-a
         image: busybox:1.37
         name: main
         resources: {}
@@ -177,6 +179,7 @@ Workflow:
           run.ai/workflow-task: b-c
       name: task-1-b-c
       outputs: {}
+      podSpecPatch: '{"hostname":"b-c","subdomain":"similar-names-a"}'
     - container:
         command:
         - "true"
@@ -185,6 +188,8 @@ Workflow:
           valueFrom:
             fieldRef:
               fieldPath: metadata.labels['run.ai/workload-id']
+        - name: RUNAI_HOST_B_C
+          value: b-c.similar-names-a
         image: busybox:1.37
         name: main
         resources: {}
@@ -198,6 +203,7 @@ Workflow:
           run.ai/workflow-task: d
       name: task-1-d
       outputs: {}
+      podSpecPatch: '{"hostname":"d","subdomain":"similar-names-a"}'
     - container:
         command:
         - "true"

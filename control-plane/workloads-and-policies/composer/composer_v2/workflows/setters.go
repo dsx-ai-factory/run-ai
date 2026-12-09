@@ -40,6 +40,8 @@ type podSpecPatch struct {
 	HostIPC                       bool             `json:"hostIPC,omitempty"`
 	HostNetwork                   bool             `json:"hostNetwork,omitempty"`
 	DNSPolicy                     corev1.DNSPolicy `json:"dnsPolicy,omitempty"`
+	Hostname                      string           `json:"hostname,omitempty"`
+	Subdomain                     string           `json:"subdomain,omitempty"`
 	TerminationGracePeriodSeconds *int64           `json:"terminationGracePeriodSeconds,omitempty"`
 }
 

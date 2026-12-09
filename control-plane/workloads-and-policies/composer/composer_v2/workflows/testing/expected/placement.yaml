@@ -211,6 +211,10 @@ Workflow:
           valueFrom:
             fieldRef:
               fieldPath: metadata.labels['run.ai/workload-id']
+        - name: RUNAI_HOST_ROBOT
+          value: robot.placement-hil
+        - name: RUNAI_HOST_MONITOR
+          value: monitor.placement-hil
         image: nvcr.io/nvidia/pytorch:25.01-py3
         name: main
         resources: {}
@@ -225,6 +229,7 @@ Workflow:
           run.ai/workflow-task: train
       name: task-1-train
       outputs: {}
+      podSpecPatch: '{"hostname":"train","subdomain":"placement-hil"}'
     - affinity:
         nodeAffinity:
           requiredDuringSchedulingIgnoredDuringExecution:
@@ -273,6 +278,10 @@ Workflow:
           valueFrom:
             fieldRef:
               fieldPath: metadata.labels['run.ai/workload-id']
+        - name: RUNAI_HOST_TRAIN
+          value: train.placement-hil
+        - name: RUNAI_HOST_MONITOR
+          value: monitor.placement-hil
         image: my-robot:latest
         name: main
         resources: {}
@@ -287,6 +296,7 @@ Workflow:
           run.ai/workflow-task: robot
       name: task-1-robot
       outputs: {}
+      podSpecPatch: '{"hostname":"robot","subdomain":"placement-hil"}'
       tolerations:
       - effect: NoSchedule
         key: arch
@@ -316,6 +326,10 @@ Workflow:
           valueFrom:
             fieldRef:
               fieldPath: metadata.labels['run.ai/workload-id']
+        - name: RUNAI_HOST_TRAIN
+          value: train.placement-hil
+        - name: RUNAI_HOST_ROBOT
+          value: robot.placement-hil
         image: busybox:1.37
         name: main
         resources: {}
@@ -330,6 +344,7 @@ Workflow:
           run.ai/workflow-task: monitor
       name: task-1-monitor
       outputs: {}
+      podSpecPatch: '{"hostname":"monitor","subdomain":"placement-hil"}'
     - affinity:
         nodeAffinity:
           requiredDuringSchedulingIgnoredDuringExecution:

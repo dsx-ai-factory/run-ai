@@ -201,6 +201,10 @@ Workflow:
           valueFrom:
             fieldRef:
               fieldPath: metadata.labels['run.ai/workload-id']
+        - name: RUNAI_HOST_SIM
+          value: sim.multiple-groups-hil
+        - name: RUNAI_HOST_ROBOT
+          value: robot.multiple-groups-hil
         image: nvcr.io/nvidia/pytorch:25.01-py3
         imagePullPolicy: IfNotPresent
         name: main
@@ -217,6 +221,7 @@ Workflow:
           team: robotics
       name: task-1-train
       outputs: {}
+      podSpecPatch: '{"hostname":"train","subdomain":"multiple-groups-hil"}'
     - container:
         args:
         - --port
@@ -237,6 +242,10 @@ Workflow:
           valueFrom:
             fieldRef:
               fieldPath: metadata.labels['run.ai/workload-id']
+        - name: RUNAI_HOST_TRAIN
+          value: train.multiple-groups-hil
+        - name: RUNAI_HOST_ROBOT
+          value: robot.multiple-groups-hil
         image: nvcr.io/nvidia/isaac-sim:5.0.0
         name: main
         resources: {}
@@ -250,6 +259,7 @@ Workflow:
           run.ai/workflow-task: sim
       name: task-1-sim
       outputs: {}
+      podSpecPatch: '{"hostname":"sim","subdomain":"multiple-groups-hil"}'
     - container:
         args:
         - --sim
@@ -263,6 +273,10 @@ Workflow:
           valueFrom:
             fieldRef:
               fieldPath: metadata.labels['run.ai/workload-id']
+        - name: RUNAI_HOST_TRAIN
+          value: train.multiple-groups-hil
+        - name: RUNAI_HOST_SIM
+          value: sim.multiple-groups-hil
         image: my-robot:latest
         name: main
         resources: {}
@@ -276,6 +290,7 @@ Workflow:
           run.ai/workflow-task: robot
       name: task-1-robot
       outputs: {}
+      podSpecPatch: '{"hostname":"robot","subdomain":"multiple-groups-hil"}'
     - container:
         args:
         - evaluate.py

@@ -246,6 +246,8 @@ func (wc *WorkflowComposer) composeTaskTemplate(groupIndex int, group *workloads
 			// After the task's environment variables, so that a variable that the task sets itself is kept.
 			wc.fc.ComposeHomeDirEnvVar(task.CreateHomeDir.Get(), &container.Env, composer.EnvVarsToK8sEnv, nil),
 			wc.composeWorkflowIdEnvVar(&container.Env, composer.EnvVarsToK8sEnv, nil),
+			wc.composeGroupHostsEnvVars(group, name, &container.Env, composer.EnvVarsToK8sEnv, nil),
+			wc.composeGroupHostname(group, name, &patch),
 			wc.fc.CopyString(task.WorkingDir.Get(), &container.WorkingDir, composer.StringToString, nil),
 			wc.fc.CopyBoolean(task.Stdin.Get(), &container.Stdin, composer.BoolToBool, nil),
 			wc.fc.CopyBoolean(task.Tty.Get(), &container.TTY, composer.BoolToBool, nil),
