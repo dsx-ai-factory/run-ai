@@ -215,9 +215,8 @@ func anyPodUnschedulable(pods []corev1.Pod) bool {
 // runs, while its startedAt is the time that Argo created the pod. The resource tasks that create the PodGroup and the
 // Service of a group run in pods too, but their templates aren't a task's, so their nodes don't count.
 func anyTaskStarted(wf *workflow.Workflow) bool {
-	// Argo compresses the nodes only once the status passes 1 MB, long after the first task started. The compressed
-	// nodes will be decoded later, for the workflow's progress, and for now they only keep the workflow Running rather
-	// than Creating.
+	// Argo compresses the nodes only once the status passes 1 MB, long after the first task started, so the compressed
+	// nodes keep the workflow Running rather than Creating without decoding them.
 	if wf.Status.CompressedNodes != "" {
 		return true
 	}

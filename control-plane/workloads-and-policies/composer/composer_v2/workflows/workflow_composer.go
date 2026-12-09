@@ -94,8 +94,8 @@ func NewWorkflowComposer(workloadType string, workloadName string, projectName s
 }
 
 // Compose translates the workflow spec into an Argo Workflow. Each task becomes a container template, a group of several
-// tasks also becomes a DAG template of its tasks, with resource tasks that create its PodGroup and Service, and the
-// workflow's main DAG runs the groups by their dependencies.
+// tasks also becomes a DAG template of its tasks, and the workflow's main DAG runs the groups by their dependencies,
+// after the resource tasks that create the PodGroup and the Service of each group of several tasks.
 func (wc *WorkflowComposer) Compose(src *workloadsApi.WorkflowSpecSpec, target *WorkflowTarget) func() *workloadsApi.Error {
 	return func() *workloadsApi.Error {
 		if validationErr := validateWorkflowSpec(wc.fc.WorkloadName, src); validationErr != nil {
