@@ -909,6 +909,40 @@ subjects:
     namespace: runai
     name: init-ca
 ---
+# init-ca rolls these serving deployments after the webhook CA bundle is published.
+# The Role stays in the install namespace. The same rule on the ClusterRole
+# would allow the update in every namespace.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: runai-init-ca
+  namespace: runai
+rules:
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    resourceNames:
+      - runai-admission-controller
+      - anyworkload-controller
+      - accessrule-controller
+      - application-controller
+      - advice-restart-controller
+      - runai-agent
+    verbs: ["get", "update"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: runai-init-ca
+  namespace: runai
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: runai-init-ca
+subjects:
+  - kind: ServiceAccount
+    name: init-ca
+    namespace: runai
+---
 
 # Run:AI project deletion blockers
 # KRM grants the project-controller everything it needs to reconcile projects.
