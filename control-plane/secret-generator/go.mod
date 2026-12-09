@@ -46,7 +46,7 @@ require (
 	github.com/go-playground/validator/v10 v10.30.6 // indirect
 	github.com/go-task/slim-sprig/v3 v3.0.0 // indirect
 	github.com/go-viper/mapstructure/v2 v2.5.0 // indirect
-	github.com/google/gnostic-models v0.7.2 // indirect
+	github.com/google/gnostic-models v0.7.3 // indirect
 	github.com/google/go-cmp v0.7.0 // indirect
 	github.com/google/pprof v0.0.0-20261207092506-5fc685c84086 // indirect
 	github.com/json-iterator/go v1.1.12 // indirect
@@ -74,14 +74,14 @@ require (
 	github.com/x448/float16 v0.8.4 // indirect
 	go.yaml.in/yaml/v2 v2.4.5 // indirect
 	go.yaml.in/yaml/v3 v3.0.6 // indirect
-	golang.org/x/crypto v0.60.0 // indirect
-	golang.org/x/mod v0.43.0 // indirect
-	golang.org/x/net v0.64.0 // indirect
+	golang.org/x/crypto v0.61.0 // indirect
+	golang.org/x/mod v0.44.0 // indirect
+	golang.org/x/net v0.65.0 // indirect
 	golang.org/x/oauth2 v0.38.0 // indirect
 	golang.org/x/sync v0.25.0 // indirect
-	golang.org/x/sys v0.50.0 // indirect
-	golang.org/x/term v0.48.0 // indirect
-	golang.org/x/text v0.44.0 // indirect
+	golang.org/x/sys v0.51.0 // indirect
+	golang.org/x/term v0.49.0 // indirect
+	golang.org/x/text v0.45.0 // indirect
 	golang.org/x/time v0.16.0 // indirect
 	golang.org/x/tools v0.53.0 // indirect
 	google.golang.org/protobuf v1.36.12 // indirect
