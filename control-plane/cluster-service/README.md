@@ -148,6 +148,7 @@ To iterate on just the control-plane (rebuild + redeploy, reuse the cluster):
 | Target | Description |
 |--------|-------------|
 | `make test` | `test-go` + `integration-tests` — unit tests with `go test`, then the docker-compose integration suite |
+| `make test-go` | Unit tests only, with `go test` on `./pkg/... ./internal/... ./cmd/...` |
 | `make integration-tests` | Build and run the docker-compose environment (Postgres, NATS, cluster-service) and the integration tests |
 | `make coverage` | Open the HTML coverage report (`go tool cover`) |
 
