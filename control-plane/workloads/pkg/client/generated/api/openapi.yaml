@@ -72884,10 +72884,8 @@ components:
           nullable: true
           type: string
     TemplateAssetsIds:
-      description: "The template inherits values from its linked assets and reflects\
-        \ changes to them. A template with a saved GPU type uses that model. When\
-        \ the template leaves the GPU type unset, it inherits the model from its linked\
-        \ compute asset."
+      description: link template to assets. this means that values are obtained from
+        the asset and any change to the assets is reflected in the template
       example:
         compute: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
         environment: 046b6c7f-0b8a-43b9-b35d-6489e6daee91

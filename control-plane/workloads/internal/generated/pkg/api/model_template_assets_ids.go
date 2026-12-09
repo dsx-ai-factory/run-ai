@@ -20,7 +20,7 @@ var dummyTemplateAssetsIds = runaihttp.AssertPattern
 
 ////////////////////////// RUNAI END ////////////////////////////
 
-// TemplateAssetsIds - The template inherits values from its linked assets and reflects changes to them. A template with a saved GPU type uses that model. When the template leaves the GPU type unset, it inherits the model from its linked compute asset.
+// TemplateAssetsIds - link template to assets. this means that values are obtained from the asset and any change to the assets is reflected in the template
 type TemplateAssetsIds struct {
 
 	// Optional unique identifier of the asset.
