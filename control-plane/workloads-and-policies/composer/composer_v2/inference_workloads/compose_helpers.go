@@ -19,7 +19,24 @@ import (
 	"github.com/dsx-ai-factory/run-ai/runai-application-packages/convutils"
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/util/intstr"
+	knconfig "knative.dev/serving/pkg/apis/config"
 )
+
+// defaultServingProxyUpstreamTimeoutSeconds is the request timeout Knative
+// applies to a revision without timeoutSeconds (revision-timeout-seconds in
+// config-defaults). Without it the serving proxy would use the oauth2-proxy
+// default of 30 s and end longer non-streamed answers with a 502.
+const defaultServingProxyUpstreamTimeoutSeconds int64 = knconfig.DefaultRevisionTimeoutSeconds
+
+// servingProxyUpstreamTimeoutSeconds returns the --upstream-timeout of the
+// serving proxy: the revision's timeoutSeconds when set, else the Knative
+// default. Knative treats nil and 0 as unset, and so does this helper.
+func servingProxyUpstreamTimeoutSeconds(revisionTimeoutSeconds *int64) int64 {
+	if timeout := convutils.Deref(revisionTimeoutSeconds, 0); timeout > 0 {
+		return timeout
+	}
+	return defaultServingProxyUpstreamTimeoutSeconds
+}
 
 // inferenceServingURL is the upstream URL the serving proxy forwards to. It is
 // the workload's public URL when it is externally exposed, or an in-cluster DNS
@@ -231,7 +248,9 @@ func (itc *InferenceToKnativeComposer) processNetworkingFields(
 // sidecar in front of the Knative user container when the serving port is not
 // public. No-op for public serving ports. Must run after CopyInt has projected
 // the user container's port (the CustomizeServingProxy hook reads and clears
-// the container's Ports and ReadinessProbe).
+// the container's Ports and ReadinessProbe). The proxy's upstream timeout is
+// the revision's timeoutSeconds, or Knative's default revision timeout when it
+// is unset, so processServingConfigFields must run first.
 func (itc *InferenceToKnativeComposer) buildAuthProxySidecar(
 	src *workloadsApi.ServingPort,
 	auth ServingPortAuthFields,
@@ -265,7 +284,7 @@ func (itc *InferenceToKnativeComposer) buildAuthProxySidecar(
 				CookiePrefix:                  fmt.Sprintf("InferenceWorkload-%s-%s-0", itc.fc.Namespace, itc.fc.WorkloadName),
 				AuthorizedUsers:               auth.AuthorizedUsers,
 				AuthorizedGroups:              auth.AuthorizedGroups,
-				UpstreamTimeoutSeconds:        convutils.Deref(target.Service.Spec.Template.Spec.TimeoutSeconds, 0),
+				UpstreamTimeoutSeconds:        servingProxyUpstreamTimeoutSeconds(target.Service.Spec.Template.Spec.TimeoutSeconds),
 				WorkloadName:                  itc.fc.WorkloadName,
 				ProjectName:                   itc.fc.ProjectName,
 				Config:                        config,
