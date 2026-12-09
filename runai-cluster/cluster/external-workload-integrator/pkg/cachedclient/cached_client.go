@@ -7,6 +7,7 @@ package cachedclient
 
 import (
 	"context"
+	"slices"
 	"sync"
 	"time"
 
@@ -32,6 +33,8 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/cache"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
+
+const unsyncedInformersLogInterval = 30 * time.Second
 
 // kindsToDrop - if trying to get an object of this type, return a dedicated error that means we need to drop
 // and not proceed with external workload handler (those objects don't need externalworkloads created for them).
@@ -99,6 +102,8 @@ type ExternalWorkloadsCachedClient struct {
 	// gvks that should be supported, but do not exist in the k8s API server
 	unexistingGvks sync.Map       // map[schema.GroupVersionKind]bool
 	crdInformer    CachedInformer //nolint:unused // reserved for future use
+
+	trackedInformers sync.Map // map[schema.GroupVersionKind]CachedInformer
 }
 
 func NewCachedClient(ctx context.Context, writerClient client.Client,
@@ -142,6 +147,7 @@ func NewCachedClient(ctx context.Context, writerClient client.Client,
 	for gk := range supportedGroupKinds {
 		ewc.supportedGroupKinds.Store(gk, true)
 	}
+	ewc.trackIndexedExternalWorkload(ctx)
 	return ewc
 }
 
@@ -205,12 +211,14 @@ func (c *ExternalWorkloadsCachedClient) setInformer(ctx context.Context,
 		return
 	}
 
+	// Track the informer first so concurrent removal can clear its diagnostic entry.
+	c.trackedInformers.Store(gvk, objectInformer)
 	c.objectInformers.Store(gvk, objectInformer)
 	c.supportedGroupKinds.Store(gvk.GroupKind(), true)
 }
 
 func (c *ExternalWorkloadsCachedClient) RemoveInformer(ctx context.Context, gvk schema.GroupVersionKind) error {
-	if _, ok := c.objectInformers.Load(gvk); ok {
+	if removedInformer, ok := c.objectInformers.Load(gvk); ok {
 		obj := &unstructured.Unstructured{}
 		obj.SetGroupVersionKind(gvk)
 		err := c.cachedClient.RemoveInformer(ctx, obj)
@@ -218,6 +226,7 @@ func (c *ExternalWorkloadsCachedClient) RemoveInformer(ctx context.Context, gvk 
 			return err
 		}
 		c.objectInformers.Delete(gvk)
+		c.trackedInformers.CompareAndDelete(gvk, removedInformer)
 	}
 
 	c.unexistingGvks.Delete(gvk)
@@ -329,6 +338,7 @@ func (c *ExternalWorkloadsCachedClient) WaitForCachesToSync(ctx context.Context,
 	stopForwarding := context.AfterFunc(wait.ContextForChannel(stopCh), cancel)
 	defer stopForwarding()
 
+	lastUnsyncedLog := time.Now()
 	// Retry with a fresh snapshot if a removed informer prevents sync.
 	for ctx.Err() == nil {
 		// This timeout ends the wait attempt. Informers keep syncing.
@@ -339,8 +349,26 @@ func (c *ExternalWorkloadsCachedClient) WaitForCachesToSync(ctx context.Context,
 		if synced && ctx.Err() == nil {
 			return
 		}
+		if ctx.Err() == nil && time.Since(lastUnsyncedLog) >= unsyncedInformersLogInterval {
+			log.Warn().Strs("unsyncedTrackedInformers", c.unsyncedStartupInformers()).
+				Msg("Still waiting for EWI caches to sync")
+			lastUnsyncedLog = time.Now()
+		}
 	}
 	log.Fatal().Msg("failed waiting for cache to sync")
+}
+
+// unsyncedStartupInformers returns sorted GVK strings for tracked informers that have yet to sync.
+func (c *ExternalWorkloadsCachedClient) unsyncedStartupInformers() []string {
+	var unsynced []string
+	c.trackedInformers.Range(func(gvk, informer any) bool {
+		if !informer.(CachedInformer).HasSynced() {
+			unsynced = append(unsynced, gvk.(schema.GroupVersionKind).String())
+		}
+		return true
+	})
+	slices.Sort(unsynced)
+	return unsynced
 }
 
 func (c *ExternalWorkloadsCachedClient) GetObjectInformers() map[schema.GroupVersionKind]CachedInformer {
@@ -372,6 +400,7 @@ func (c *ExternalWorkloadsCachedClient) SetInformerForKind(ctx context.Context, 
 		return nil, err
 	}
 	c.supportedGroupKinds.Store(gvk.GroupKind(), true)
+	c.trackedInformers.Store(gvk, informer)
 	return informer, nil
 }
 
@@ -416,6 +445,16 @@ func addIndexers(ctx context.Context, cachedClient cache.Cache) {
 		log.Fatal().Msgf("Failed indexing externalWorkload field: %s, err: %s",
 			constants.ExternalWorkloadByOriginalUIDIndexerName, err.Error())
 	}
+}
+
+func (c *ExternalWorkloadsCachedClient) trackIndexedExternalWorkload(ctx context.Context) {
+	// IndexField has already registered this informer by the time the client is constructed.
+	informer, err := c.cachedClient.GetInformer(ctx, &v1alpha1.ExternalWorkload{})
+	if err != nil {
+		log.Warn().Err(err).Msg("Failed to track the ExternalWorkload informer for startup diagnostics")
+		return
+	}
+	c.trackedInformers.Store(v1alpha1.GroupVersion.WithKind(v1alpha1.ExternalWorkloadKind), informer)
 }
 
 func ExternalWorkloadByOriginalWorkloadUIDIndexer(obj client.Object) []string {

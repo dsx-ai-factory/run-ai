@@ -78,7 +78,9 @@ func (i *unsyncedInformer) HasSynced() bool {
 func newCacheWithUnsyncedInformers(scheme *runtime.Scheme, gvks ...schema.GroupVersionKind) cache.Cache {
 	mapper := meta.NewDefaultRESTMapper(nil)
 	for _, gvk := range gvks {
-		scheme.AddKnownTypeWithName(gvk, &unstructured.Unstructured{})
+		if !scheme.Recognizes(gvk) {
+			scheme.AddKnownTypeWithName(gvk, &unstructured.Unstructured{})
+		}
 		mapper.Add(gvk, meta.RESTScopeNamespace)
 	}
 
@@ -222,6 +224,27 @@ var _ = Describe("ExternalWorkloadsCachedClient", func() {
 			snap := ewc.GetObjectInformers()
 			Expect(snap).To(HaveKey(gvk))
 		})
+	})
+
+	It("reports unsynced startup informers for workload, reference, and indexed resources", func(ctx SpecContext) {
+		workloadGVK := makeGVK("startup.test", "v1", "KartaWorkload")
+		referenceGVK := workloadGVK.GroupVersion().WithKind("Reference")
+		indexedGVK := runv1alpha1.GroupVersion.WithKind(runv1alpha1.ExternalWorkloadKind)
+		Expect(runv1alpha1.AddToScheme(scheme)).To(Succeed())
+		ewc.cachedClient = newCacheWithUnsyncedInformers(scheme, workloadGVK, referenceGVK, indexedGVK)
+
+		ewc.SetInformers(ctx, []schema.GroupVersionKind{workloadGVK}, nil)
+		_, err := ewc.SetInformerForKind(ctx, referenceGVK)
+		Expect(err).NotTo(HaveOccurred())
+		addIndexers(ctx, ewc.cachedClient)
+		ewc.trackIndexedExternalWorkload(ctx)
+		ewc.trackedInformers.Store(workloadGVK.GroupVersion().WithKind("Synced"), &testCachedInformer{synced: true})
+		Expect(ewc.unsyncedStartupInformers()).To(Equal([]string{
+			indexedGVK.String(), workloadGVK.String(), referenceGVK.String(),
+		}))
+
+		Expect(ewc.RemoveInformer(ctx, workloadGVK)).To(Succeed())
+		Expect(ewc.unsyncedStartupInformers()).To(Equal([]string{indexedGVK.String(), referenceGVK.String()}))
 	})
 
 	Context("WaitForCachesToSync", Serial, func() {
