@@ -6,8 +6,8 @@ require (
 	github.com/PaesslerAG/jsonpath v0.1.1
 	github.com/dsx-ai-factory/run-ai/runai-application-packages/convutils v1.0.10
 	github.com/dsx-ai-factory/run-ai/runai-application-packages/testutils v1.0.13
-	github.com/onsi/ginkgo/v2 v2.35.0
-	github.com/onsi/gomega v1.44.0
+	github.com/onsi/ginkgo/v2 v2.36.0
+	github.com/onsi/gomega v1.45.0
 	sigs.k8s.io/yaml v1.6.0
 )
 
@@ -24,7 +24,7 @@ require (
 	go.yaml.in/yaml/v2 v2.4.5 // indirect
 	go.yaml.in/yaml/v3 v3.0.6 // indirect
 	golang.org/x/mod v0.43.0 // indirect
-	golang.org/x/net v0.63.0 // indirect
+	golang.org/x/net v0.64.0 // indirect
 	golang.org/x/sync v0.25.0 // indirect
 	golang.org/x/sys v0.50.0 // indirect
 	golang.org/x/text v0.44.0 // indirect
