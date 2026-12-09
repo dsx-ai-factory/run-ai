@@ -354,7 +354,7 @@ var _ = Describe("WorkloadsV2Impl", func() {
 		Expect(initial.Code).To(Equal(http.StatusOK))
 		var initialBody map[string]json.RawMessage
 		Expect(json.Unmarshal(initial.Body.Bytes(), &initialBody)).To(Succeed())
-		Expect(initialBody["updateInfo"]).To(MatchJSON(`{"updateStatus":{"updateCount":120,"state":"Pending"},"lastAccepted":null}`))
+		Expect(initialBody["updateInfo"]).To(MatchJSON(`{"updateStatus":{"updateCount":120,"state":"Pending"},"acceptedManifest":null}`))
 
 		runner := uuid.NewString()
 		sendReport := func(report api.WorkloadUpdateReport) {
@@ -369,7 +369,7 @@ var _ = Describe("WorkloadsV2Impl", func() {
 		getUpdatesForTest(router, randoms, 0, 50, emptyClusterReports)
 		accepted := &api.WorkloadConfigurationSnapshot{UpdateCount: 120, RawManifest: submitted.RawManifest, WorkloadManifest: submitted.WorkloadManifest, Configuration: submitted.Metadata.Configuration}
 		sendReport(api.WorkloadUpdateReport{RunnerUid: runner, UpdateCount: 120, ObservedGeneration: convutils.Ref(int64(12)), State: api.WORKLOADUPDATEREPORTSTATE_ACCEPTED})
-		Expect(getWorkloadForTest(router, randoms, id).UpdateInfo.LastAccepted).To(Equal(accepted))
+		Expect(getWorkloadForTest(router, randoms, id).UpdateInfo.AcceptedManifest).To(Equal(accepted))
 
 		var saved *workloadsApi.ManifestSnapshotResponse
 		archive.save = func(_ context.Context, workloadID string, count int64, request workloadsApi.ManifestSnapshotRequest) *workloadsApi.Error {
@@ -398,9 +398,9 @@ var _ = Describe("WorkloadsV2Impl", func() {
 		Expect(result.Workload.RawManifest).To(Equal(requested.RawManifest))
 		Expect(result.Workload.WorkloadManifest).To(Equal(requested.WorkloadManifest))
 		Expect(result.UpdateInfo.UpdateStatus).To(Equal(api.WorkloadUpdateStatus{UpdateCount: 130, State: api.WORKLOADUPDATESTATE_FAILED, Reason: &reason, Message: &message}))
-		Expect(result.UpdateInfo.LastAccepted).To(Equal(accepted))
-		Expect(gojsonq.ToBytes(result.UpdateInfo.LastAccepted.RawManifest)).NotTo(ContainSubstring("test-value-to-redact"))
-		Expect(gojsonq.ToBytes(result.UpdateInfo.LastAccepted.WorkloadManifest)).NotTo(ContainSubstring("test-value-to-redact"))
+		Expect(result.UpdateInfo.AcceptedManifest).To(Equal(accepted))
+		Expect(gojsonq.ToBytes(result.UpdateInfo.AcceptedManifest.RawManifest)).NotTo(ContainSubstring("test-value-to-redact"))
+		Expect(gojsonq.ToBytes(result.UpdateInfo.AcceptedManifest.WorkloadManifest)).NotTo(ContainSubstring("test-value-to-redact"))
 
 		archive.get = func(context.Context, string, int64) (*workloadsApi.ManifestSnapshotResponse, *workloadsApi.Error) {
 			return nil, workloadsApi.NewError(http.StatusNotFound, "snapshot missing")
@@ -417,8 +417,8 @@ var _ = Describe("WorkloadsV2Impl", func() {
 		}
 		retried := getWorkloadForTest(router, randoms, id)
 		Expect(retried.UpdateInfo.UpdateStatus).To(Equal(api.WorkloadUpdateStatus{UpdateCount: 130, State: api.WORKLOADUPDATESTATE_ACCEPTED}))
-		Expect(retried.UpdateInfo.LastAccepted.UpdateCount).To(Equal(int64(130)))
-		Expect(retried.UpdateInfo.LastAccepted.RawManifest).To(Equal(requested.RawManifest))
+		Expect(retried.UpdateInfo.AcceptedManifest.UpdateCount).To(Equal(int64(130)))
+		Expect(retried.UpdateInfo.AcceptedManifest.RawManifest).To(Equal(requested.RawManifest))
 	})
 
 	Context("admitting public YAML updates while a configuration is Pending", func() {

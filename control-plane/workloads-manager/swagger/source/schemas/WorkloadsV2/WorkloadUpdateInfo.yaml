@@ -7,10 +7,10 @@ allOf:
     properties:
       updateStatus:
         $ref: "./WorkloadUpdateStatus.yaml"
-  # Product is reviewing the name. Keep the field and its requirement together in the internal schema.
+  # Keep the field and its requirement together so both are excluded from the public schema.
   - x-internal: true
     type: object
-    required: [lastAccepted]
+    required: [acceptedManifest]
     properties:
-      lastAccepted:
+      acceptedManifest:
         $ref: "./WorkloadConfigurationSnapshot.yaml"

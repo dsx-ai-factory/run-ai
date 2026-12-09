@@ -4617,20 +4617,15 @@ components:
         - updateStatus
         type: object
       - properties:
-          lastAccepted:
+          acceptedManifest:
             $ref: '#/components/schemas/WorkloadConfigurationSnapshot'
         required:
-        - lastAccepted
+        - acceptedManifest
         type: object
         x-internal: true
       description: Update tracking for a public YAML workload.
       example:
-        updateStatus:
-          reason: reason
-          updateCount: 12345
-          state: Pending
-          message: message
-        lastAccepted:
+        acceptedManifest:
           updateCount: 120
           rawManifest:
             apiVersion: apps/v1
@@ -4668,17 +4663,17 @@ components:
                   containers:
                   - name: web
                     image: nginx:1.27
+        updateStatus:
+          reason: reason
+          updateCount: 12345
+          state: Pending
+          message: message
       nullable: true
       type: object
     WorkloadV2GetResponse:
       example:
         updateInfo:
-          updateStatus:
-            reason: reason
-            updateCount: 12345
-            state: Pending
-            message: message
-          lastAccepted:
+          acceptedManifest:
             updateCount: 120
             rawManifest:
               apiVersion: apps/v1
@@ -4716,6 +4711,11 @@ components:
                     containers:
                     - name: web
                       image: nginx:1.27
+          updateStatus:
+            reason: reason
+            updateCount: 12345
+            state: Pending
+            message: message
         workload:
           workloadManifest:
             apiVersion: apps/v1

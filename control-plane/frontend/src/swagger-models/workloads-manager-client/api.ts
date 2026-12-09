@@ -2106,7 +2106,7 @@ export interface WorkloadUpdateInfo {
      * @type {WorkloadConfigurationSnapshot}
      * @memberof WorkloadUpdateInfo
      */
-    'lastAccepted': WorkloadConfigurationSnapshot | null;
+    'acceptedManifest': WorkloadConfigurationSnapshot | null;
 }
 /**
  *
@@ -2132,7 +2132,7 @@ export interface WorkloadUpdateInfoAllOf1 {
      * @type {WorkloadConfigurationSnapshot}
      * @memberof WorkloadUpdateInfoAllOf1
      */
-    'lastAccepted': WorkloadConfigurationSnapshot | null;
+    'acceptedManifest': WorkloadConfigurationSnapshot | null;
 }
 /**
  * Cluster-sync\'s observation of a control-plane-managed WorkloadRunner.

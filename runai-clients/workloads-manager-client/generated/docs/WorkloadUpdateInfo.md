@@ -5,13 +5,13 @@
 Name | Type | Description | Notes
 ------------ | ------------- | ------------- | -------------
 **UpdateStatus** | [**WorkloadUpdateStatus**](WorkloadUpdateStatus.md) |  |
-**LastAccepted** | [**NullableWorkloadConfigurationSnapshot**](WorkloadConfigurationSnapshot.md) |  |
+**AcceptedManifest** | [**NullableWorkloadConfigurationSnapshot**](WorkloadConfigurationSnapshot.md) |  |
 
 ## Methods
 
 ### NewWorkloadUpdateInfo
 
-`func NewWorkloadUpdateInfo(updateStatus WorkloadUpdateStatus, lastAccepted NullableWorkloadConfigurationSnapshot, ) *WorkloadUpdateInfo`
+`func NewWorkloadUpdateInfo(updateStatus WorkloadUpdateStatus, acceptedManifest NullableWorkloadConfigurationSnapshot, ) *WorkloadUpdateInfo`
 
 NewWorkloadUpdateInfo instantiates a new WorkloadUpdateInfo object
 This constructor will assign default values to properties that have it defined,
@@ -46,35 +46,35 @@ and a boolean to check if the value has been set.
 SetUpdateStatus sets UpdateStatus field to given value.
 
 
-### GetLastAccepted
+### GetAcceptedManifest
 
-`func (o *WorkloadUpdateInfo) GetLastAccepted() WorkloadConfigurationSnapshot`
+`func (o *WorkloadUpdateInfo) GetAcceptedManifest() WorkloadConfigurationSnapshot`
 
-GetLastAccepted returns the LastAccepted field if non-nil, zero value otherwise.
+GetAcceptedManifest returns the AcceptedManifest field if non-nil, zero value otherwise.
 
-### GetLastAcceptedOk
+### GetAcceptedManifestOk
 
-`func (o *WorkloadUpdateInfo) GetLastAcceptedOk() (*WorkloadConfigurationSnapshot, bool)`
+`func (o *WorkloadUpdateInfo) GetAcceptedManifestOk() (*WorkloadConfigurationSnapshot, bool)`
 
-GetLastAcceptedOk returns a tuple with the LastAccepted field if it's non-nil, zero value otherwise
+GetAcceptedManifestOk returns a tuple with the AcceptedManifest field if it's non-nil, zero value otherwise
 and a boolean to check if the value has been set.
 
-### SetLastAccepted
+### SetAcceptedManifest
 
-`func (o *WorkloadUpdateInfo) SetLastAccepted(v WorkloadConfigurationSnapshot)`
+`func (o *WorkloadUpdateInfo) SetAcceptedManifest(v WorkloadConfigurationSnapshot)`
 
-SetLastAccepted sets LastAccepted field to given value.
+SetAcceptedManifest sets AcceptedManifest field to given value.
 
 
-### SetLastAcceptedNil
+### SetAcceptedManifestNil
 
-`func (o *WorkloadUpdateInfo) SetLastAcceptedNil(b bool)`
+`func (o *WorkloadUpdateInfo) SetAcceptedManifestNil(b bool)`
 
- SetLastAcceptedNil sets the value for LastAccepted to be an explicit nil
+ SetAcceptedManifestNil sets the value for AcceptedManifest to be an explicit nil
 
-### UnsetLastAccepted
-`func (o *WorkloadUpdateInfo) UnsetLastAccepted()`
+### UnsetAcceptedManifest
+`func (o *WorkloadUpdateInfo) UnsetAcceptedManifest()`
 
-UnsetLastAccepted ensures that no value is present for LastAccepted, not even an explicit nil
+UnsetAcceptedManifest ensures that no value is present for AcceptedManifest, not even an explicit nil
 
 [[Back to Model list]](../README.md#documentation-for-models) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to README]](../README.md)

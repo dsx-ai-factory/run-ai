@@ -1687,9 +1687,9 @@ components:
         - x-internal: true
           type: object
           required:
-            - lastAccepted
+            - acceptedManifest
           properties:
-            lastAccepted:
+            acceptedManifest:
               $ref: '#/components/schemas/WorkloadConfigurationSnapshot'
     WorkloadV2GetResponse:
       type: object

@@ -717,7 +717,7 @@ func (w *WorkloadsV2Impl) GetWorkloadV2ById(ctx context.Context, workloadId stri
 		case 0:
 			return &response, nil
 		case status.DesiredUpdateCount:
-			response.UpdateInfo.LastAccepted = &api.WorkloadConfigurationSnapshot{
+			response.UpdateInfo.AcceptedManifest = &api.WorkloadConfigurationSnapshot{
 				UpdateCount: count, RawManifest: response.Workload.RawManifest, WorkloadManifest: response.Workload.WorkloadManifest,
 				Configuration: response.Workload.Metadata.Configuration,
 			}
@@ -734,7 +734,7 @@ func (w *WorkloadsV2Impl) GetWorkloadV2ById(ctx context.Context, workloadId stri
 				}
 				return nil, api.NewError(http.StatusServiceUnavailable, "the last accepted workload configuration is unavailable", nil)
 			}
-			response.UpdateInfo.LastAccepted = snapshot
+			response.UpdateInfo.AcceptedManifest = snapshot
 		}
 		return &response, nil
 	}

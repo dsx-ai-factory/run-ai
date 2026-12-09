@@ -29,16 +29,16 @@ type WorkloadUpdateInfo struct {
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
 
 	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
-	//LastAccepted *WorkloadConfigurationSnapshot `json:"lastAccepted"`
-	LastAccepted *WorkloadConfigurationSnapshot `json:"lastAccepted" gorm:"serializer:json; type:jsonb;"`
+	//AcceptedManifest *WorkloadConfigurationSnapshot `json:"acceptedManifest"`
+	AcceptedManifest *WorkloadConfigurationSnapshot `json:"acceptedManifest" gorm:"serializer:json; type:jsonb;"`
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
 }
 
 // AssertWorkloadUpdateInfoRequired checks if the required fields are not zero-ed
 func AssertWorkloadUpdateInfoRequired(obj WorkloadUpdateInfo) error {
 	elements := map[string]interface{}{
-		"updateStatus": obj.UpdateStatus,
-		"lastAccepted": obj.LastAccepted,
+		"updateStatus":     obj.UpdateStatus,
+		"acceptedManifest": obj.AcceptedManifest,
 	}
 	for name, el := range elements {
 		if isZero := IsZeroValue(el); isZero {
@@ -49,8 +49,8 @@ func AssertWorkloadUpdateInfoRequired(obj WorkloadUpdateInfo) error {
 	if err := AssertWorkloadUpdateStatusRequired(obj.UpdateStatus); err != nil {
 		return err
 	}
-	if obj.LastAccepted != nil {
-		if err := AssertWorkloadConfigurationSnapshotRequired(*obj.LastAccepted); err != nil {
+	if obj.AcceptedManifest != nil {
+		if err := AssertWorkloadConfigurationSnapshotRequired(*obj.AcceptedManifest); err != nil {
 			return err
 		}
 	}
@@ -72,8 +72,8 @@ func AssertWorkloadUpdateInfoConstraints(obj WorkloadUpdateInfo) error {
 	//////////////////////// RUNAI START (2.1) //////////////////////////
 
 	//////////////////////// RUNAI END //////////////////////////
-	if obj.LastAccepted != nil {
-		if err := AssertWorkloadConfigurationSnapshotConstraints(*obj.LastAccepted); err != nil {
+	if obj.AcceptedManifest != nil {
+		if err := AssertWorkloadConfigurationSnapshotConstraints(*obj.AcceptedManifest); err != nil {
 			return err
 		}
 	}

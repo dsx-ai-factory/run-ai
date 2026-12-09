@@ -24,8 +24,8 @@ var _ MappedNullable = &WorkloadUpdateInfo{}
 
 // WorkloadUpdateInfo Update tracking for a public YAML workload.
 type WorkloadUpdateInfo struct {
-	UpdateStatus WorkloadUpdateStatus                  `json:"updateStatus"`
-	LastAccepted NullableWorkloadConfigurationSnapshot `json:"lastAccepted"`
+	UpdateStatus     WorkloadUpdateStatus                  `json:"updateStatus"`
+	AcceptedManifest NullableWorkloadConfigurationSnapshot `json:"acceptedManifest"`
 }
 
 type _WorkloadUpdateInfo WorkloadUpdateInfo
@@ -34,10 +34,10 @@ type _WorkloadUpdateInfo WorkloadUpdateInfo
 // This constructor will assign default values to properties that have it defined,
 // and makes sure properties required by API are set, but the set of arguments
 // will change when the set of required properties is changed
-func NewWorkloadUpdateInfo(updateStatus WorkloadUpdateStatus, lastAccepted NullableWorkloadConfigurationSnapshot) *WorkloadUpdateInfo {
+func NewWorkloadUpdateInfo(updateStatus WorkloadUpdateStatus, acceptedManifest NullableWorkloadConfigurationSnapshot) *WorkloadUpdateInfo {
 	this := WorkloadUpdateInfo{}
 	this.UpdateStatus = updateStatus
-	this.LastAccepted = lastAccepted
+	this.AcceptedManifest = acceptedManifest
 	return &this
 }
 
@@ -73,30 +73,30 @@ func (o *WorkloadUpdateInfo) SetUpdateStatus(v WorkloadUpdateStatus) {
 	o.UpdateStatus = v
 }
 
-// GetLastAccepted returns the LastAccepted field value
+// GetAcceptedManifest returns the AcceptedManifest field value
 // If the value is explicit nil, the zero value for WorkloadConfigurationSnapshot will be returned
-func (o *WorkloadUpdateInfo) GetLastAccepted() WorkloadConfigurationSnapshot {
-	if o == nil || o.LastAccepted.Get() == nil {
+func (o *WorkloadUpdateInfo) GetAcceptedManifest() WorkloadConfigurationSnapshot {
+	if o == nil || o.AcceptedManifest.Get() == nil {
 		var ret WorkloadConfigurationSnapshot
 		return ret
 	}
 
-	return *o.LastAccepted.Get()
+	return *o.AcceptedManifest.Get()
 }
 
-// GetLastAcceptedOk returns a tuple with the LastAccepted field value
+// GetAcceptedManifestOk returns a tuple with the AcceptedManifest field value
 // and a boolean to check if the value has been set.
 // NOTE: If the value is an explicit nil, `nil, true` will be returned
-func (o *WorkloadUpdateInfo) GetLastAcceptedOk() (*WorkloadConfigurationSnapshot, bool) {
+func (o *WorkloadUpdateInfo) GetAcceptedManifestOk() (*WorkloadConfigurationSnapshot, bool) {
 	if o == nil {
 		return nil, false
 	}
-	return o.LastAccepted.Get(), o.LastAccepted.IsSet()
+	return o.AcceptedManifest.Get(), o.AcceptedManifest.IsSet()
 }
 
-// SetLastAccepted sets field value
-func (o *WorkloadUpdateInfo) SetLastAccepted(v WorkloadConfigurationSnapshot) {
-	o.LastAccepted.Set(&v)
+// SetAcceptedManifest sets field value
+func (o *WorkloadUpdateInfo) SetAcceptedManifest(v WorkloadConfigurationSnapshot) {
+	o.AcceptedManifest.Set(&v)
 }
 
 func (o WorkloadUpdateInfo) MarshalJSON() ([]byte, error) {
@@ -110,7 +110,7 @@ func (o WorkloadUpdateInfo) MarshalJSON() ([]byte, error) {
 func (o WorkloadUpdateInfo) ToMap() (map[string]interface{}, error) {
 	toSerialize := map[string]interface{}{}
 	toSerialize["updateStatus"] = o.UpdateStatus
-	toSerialize["lastAccepted"] = o.LastAccepted.Get()
+	toSerialize["acceptedManifest"] = o.AcceptedManifest.Get()
 	return toSerialize, nil
 }
 
@@ -122,7 +122,7 @@ func (o *WorkloadUpdateInfo) UnmarshalJSON(data []byte) (err error) {
 	// requiredProperties := []string{
 	//
 	//  	"updateStatus",
-	//  	"lastAccepted",
+	//  	"acceptedManifest",
 	// }
 
 	allProperties := make(map[string]interface{})
