@@ -15,8 +15,8 @@ type Service struct {
 	MaxWaitForClusterGracefulDelete        time.Duration `mapstructure:"max_wait_for_cluster_graceful_delete"`
 	ClusterCleanerRunTiming                time.Duration `mapstructure:"cluster_cleaner_run_timing"`
 	PubsubInitialized                      bool
-	// UseMocks swaps the authorization client for a permissive mock. Integration tests only.
-	UseMocks bool `mapstructure:"use_mocks"`
+	// UseMocks swaps the authorization client and the service clients for permissive mocks. Integration tests only.
+	UseMocks bool `mapstructure:"use_mocks" config:"bflag"`
 }
 
 func (s *Service) SetDefaults() {
@@ -24,6 +24,7 @@ func (s *Service) SetDefaults() {
 	s.MaxWaitForClusterGracefulDelete = 30 * time.Minute
 	s.ClusterCleanerRunTiming = 1 * time.Hour
 	s.PubsubInitialized = false
+	s.UseMocks = false
 }
 
 // Environment holds environment-specific configuration

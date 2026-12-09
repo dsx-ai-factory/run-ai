@@ -23,12 +23,19 @@ SHARED_PACKAGES_PATH_ABS=control-plane/cluster-service/pkg
 
 GINKGO_COMMAND+=--skip-package=integration-tests
 
+BUILD_FLAGS=use_mocks=false
+
 ##@ Basic Commands
 
 test: build test-ginkgo integration-tests ## Run unit tests + integration tests.
 .PHONY: test
 
-build-integration-tests: build build-integration-tests-generic
+build-go-integration: BUILD_FLAGS=use_mocks=true
+build-go-integration: BUILD_DIR=bin/integration
+build-go-integration: build-go
+.PHONY: build-go-integration
+
+build-integration-tests: openapi-build build-go-integration build-integration-tests-generic
 	docker compose --profile tests -f ./integration-tests/docker-compose.yaml build
 
 integration-tests: build-integration-tests ## Build and run the docker-compose environment and the integration tests.
