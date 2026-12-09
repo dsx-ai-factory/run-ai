@@ -18478,9 +18478,11 @@ Components:
   k8s.io/utils v0.0.0-20260626114624-be93311217bd
   k8s.io/utils v0.0.0-20260707023825-cf1189d6abe3
   k8s.io/utils v0.0.0-20261203222508-229abab9d2c4
+  k8s.io/utils v0.0.0-20261209134722-0fdc4ec4e9cd
   k8s.io/utils/ptr v0.0.0-20260507154919-ff6756f316d2
   k8s.io/utils/ptr v0.0.0-20260707023825-cf1189d6abe3
   k8s.io/utils/ptr v0.0.0-20261203222508-229abab9d2c4
+  k8s.io/utils/ptr v0.0.0-20261209134722-0fdc4ec4e9cd
   k8s.io/utils/third_party/forked/golang/btree v0.0.0-20260626114624-be93311217bd
   k8s.io/utils/third_party/forked/golang/btree v0.0.0-20261203222508-229abab9d2c4
   knative.dev/serving/pkg v0.48.1
@@ -22950,6 +22952,7 @@ Components:
   golang.org/x/net v0.59.0
   golang.org/x/net v0.62.0
   golang.org/x/net v0.63.0
+  golang.org/x/net v0.64.0
   golang.org/x/oauth2 v0.32.0
   golang.org/x/oauth2 v0.36.0
   golang.org/x/oauth2 v0.37.0
@@ -22979,7 +22982,7 @@ Components:
   golang.org/x/time/rate v0.15.0
   golang.org/x/time/rate v0.16.0
   golang.org/x/tools v0.52.0
-  golang.org/x/tools v0.53.1-0.20261208211654-7438332848c8
+  golang.org/x/tools v0.53.1-0.20261208214115-d481a7d92bf2
 
 Copyright 2009 The Go Authors.
 
