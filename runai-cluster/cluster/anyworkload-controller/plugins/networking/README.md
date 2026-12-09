@@ -32,7 +32,7 @@ Setting **both** at once is rejected at admission with `field.Forbidden` on the 
 Validation rules largely mirror the legacy validator, applied per Endpoint, plus:
 - `services` is optional when `externalAccess` is provided. If present, it is currently capped at 1 (`field.TooMany` if `len > 1`); the slice is kept in the schema for forward compatibility.
 - K8s Service names must be unique across all Endpoints in the payload.
-- `auth` does not require `externalAccess`. An Endpoint with `auth` and no `externalAccess` gets the auth proxy Deployment and Service only. The proxy has no external host, so it is configured with its own Service address, `http://<service>-auth-proxy.<namespace>.svc.cluster.local/`. In-cluster callers send requests with a bearer token to that address; a request without a valid token is refused.
+- `auth` does not require `externalAccess`. An Endpoint with `auth` and no `externalAccess` gets the auth proxy Deployment and Service only. The proxy has no external host, so it is configured with its own Service address, `http://<service>-auth-proxy.<namespace>.svc.cluster.local/`. In-cluster callers send requests with a bearer token to that address; a request without a valid token is refused. The proxy serves plain HTTP, so the bearer token is not encrypted on the Pod network unless that network is encrypted, for example by service mesh mTLS or CNI encryption.
 - Mode (legacy vs annotation) is enforced mutually exclusive (see above).
 
 ### Inference routing (annotation mode)

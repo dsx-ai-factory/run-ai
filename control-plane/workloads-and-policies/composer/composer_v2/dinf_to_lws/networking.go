@@ -119,6 +119,12 @@ func (dinfComposer *DistributedInferenceToLWSComposer) buildAuthProxySidecar(
 			return workloadsApi.NewError(http.StatusInternalServerError,
 				"servingPort: projected port is missing")
 		}
+		// The sidecar listens on a fixed port in the leader Pod, so the model
+		// cannot serve on that port.
+		if *port == composer.Oauth2ContainerDefaultPort {
+			return workloadsApi.NewError(http.StatusBadRequest,
+				fmt.Sprintf("servingPort: port %d is reserved for the auth proxy on this cluster version", *port))
+		}
 		return init_containers.BuildOauth2ProxySidecar(
 			&target.LeaderWorkerSet.Spec.LeaderWorkerTemplate.LeaderTemplate.Spec,
 			init_containers.ServingProxySpec{

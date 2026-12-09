@@ -337,6 +337,12 @@ var ComposerTests = append([]TableEntry{
 		input:         "dinfw_no_leader_image",
 		expectedError: "image",
 	}),
+	Entry("protected serving port on the sidecar port (leader sidecar, cluster < 3.1)", ComposerTest{
+		input:           "dinfw_serving_port_authorized_users_sidecar_port",
+		expectedError:   "port 4180 is reserved for the auth proxy",
+		expectedCode:    400,
+		overrideOptions: disableStandaloneAuthProxy,
+	}),
 	Entry("no serving port", ComposerTest{
 		input:         "dinfw_no_serving_port",
 		expectedError: "servingPort is required",
