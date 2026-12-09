@@ -22,6 +22,7 @@ const (
 	gpuFractioningConfigName = "default"
 
 	fractiondReadyConditionType = "FractiondReady"
+	mpsdReadyConditionType      = "MpsdReady"
 	noTargetNodesReason         = "NoTargetNodes"
 
 	noTargetNodesUnavailableReason = "GPU fractions are not deployed on any node: kai-gpu-fractioning has no target nodes"
@@ -105,16 +106,18 @@ func hasNoTargetNodes(config *unstructured.Unstructured) bool {
 	if err != nil || !ok {
 		return false
 	}
+	noTargets := map[string]bool{}
 	for _, c := range conditions {
 		condMap, ok := c.(map[string]interface{})
 		if !ok {
 			continue
 		}
-		if condType, _, _ := unstructured.NestedString(condMap, "type"); condType != fractiondReadyConditionType {
+		condType, _, _ := unstructured.NestedString(condMap, "type")
+		if condType != fractiondReadyConditionType && condType != mpsdReadyConditionType {
 			continue
 		}
 		reason, _, _ := unstructured.NestedString(condMap, "reason")
-		return reason == noTargetNodesReason
+		noTargets[condType] = reason == noTargetNodesReason
 	}
-	return false
+	return noTargets[fractiondReadyConditionType] && noTargets[mpsdReadyConditionType]
 }
