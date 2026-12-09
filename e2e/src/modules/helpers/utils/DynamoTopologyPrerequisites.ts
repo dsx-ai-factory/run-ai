@@ -11,8 +11,14 @@ import { load } from 'js-yaml';
 import { get } from 'lodash-es';
 import { kubeCli } from '../../cli';
 import { versionUtils } from '../index';
+import { logger } from '../logger/logger';
 import { supportsDynamoRuntimeVersionOverride } from './DynamoFixtureUtils';
 import { SupportedVersions } from './SupporetedEnvsUtils';
+
+const omitTopologyTests = (reason: string): false => {
+    logger.info(`Omitting Dynamo per-component topology tests: ${reason}`);
+    return false;
+};
 
 async function isGroveTopologyAwareSchedulingEnabled(): Promise<boolean> {
     const {
@@ -54,19 +60,21 @@ async function readServedDynamoV1Beta1CRD(): Promise<V1CustomResourceDefinition 
  */
 export async function shouldRunDynamoPerComponentTopologyTests(): Promise<boolean> {
     if (!supportsRunaiPerComponentTopology()) {
-        return false;
+        return omitTopologyTests('Run:ai 3.0 or later is required');
     }
 
     try {
         const definition = await readServedDynamoV1Beta1CRD();
         if (!definition) {
-            return false;
+            return omitTopologyTests('Dynamo v1beta1 is not served');
         }
         const requiresGroveBindings = supportsDynamoRuntimeVersionOverride(definition, 'v1beta1');
         return !requiresGroveBindings || (await isGroveTopologyAwareSchedulingEnabled());
     } catch (error) {
         if (Number(error?.code) === 404) {
-            return false;
+            return omitTopologyTests(
+                error.body?.message || 'A required Kubernetes resource was not found (HTTP 404)'
+            );
         }
         throw error;
     }
