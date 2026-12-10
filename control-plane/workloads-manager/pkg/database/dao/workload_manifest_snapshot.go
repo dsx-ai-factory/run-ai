@@ -70,25 +70,32 @@ func checkPendingWorkloadUpdate(ctx context.Context, db orm.DB, workloadID strin
 }
 
 func DbUpdateWorkloadQueueRecord(ctx context.Context, record *models.WorkloadsQueueRecord, expectedCount int64, enforcePending bool) *api.Error {
-	// Select includes values explicitly cleared by the caller. Updates cannot
-	// recreate a row removed while the snapshot service was saving it.
 	return writeWorkloadQueueRecord(ctx, record, func(tx orm.DB) *api.Error {
-		n, err := workloadAtUpdateCount(tx, record, expectedCount).
-			Select("updated_at", "updated_by", "category", "priority_class", "preemptibility", "configuration",
-				"resource_group", "resource_version", "resource_kind", "raw_manifest", "effective_manifest", "input_request_body").
-			Clauses(clause.Returning{Columns: []clause.Column{{Name: models.WorkloadsQueueColumnUpdateCount}}}).
-			Updates(record)
-		if err != nil {
-			return api.NewError(http.StatusServiceUnavailable, "could not save the replacement workload configuration", nil)
+		if err := updateQueueRecordAtCount(tx, record, expectedCount); err != nil {
+			return err
 		}
-		if n == 0 {
-			return workloadReplacementConflict()
+		if !enforcePending {
+			return nil
 		}
-		if enforcePending {
-			// Feedback may have changed while the outgoing snapshot was being archived.
-			// Hold the status row until this transaction saves the latest requested count.
-			return checkPendingWorkloadUpdate(ctx, tx.Clauses(clause.Locking{Strength: clause.LockingStrengthUpdate}), record.ID)
-		}
-		return nil
+
+		// Feedback may have changed during archiving. Hold the status row through commit.
+		forUpdate := tx.Clauses(clause.Locking{Strength: clause.LockingStrengthUpdate})
+		return checkPendingWorkloadUpdate(ctx, forUpdate, record.ID)
 	})
+}
+
+func updateQueueRecordAtCount(tx orm.DB, record *models.WorkloadsQueueRecord, expectedCount int64) *api.Error {
+	// Select includes values explicitly cleared by the caller.
+	rowsAffected, err := workloadAtUpdateCount(tx, record, expectedCount).
+		Select("updated_at", "updated_by", "category", "priority_class", "preemptibility", "configuration",
+			"resource_group", "resource_version", "resource_kind", "raw_manifest", "effective_manifest", "input_request_body").
+		Clauses(clause.Returning{Columns: []clause.Column{{Name: models.WorkloadsQueueColumnUpdateCount}}}).
+		Updates(record)
+	if err != nil {
+		return api.NewError(http.StatusServiceUnavailable, "could not save the replacement workload configuration", nil)
+	}
+	if rowsAffected == 0 {
+		return workloadReplacementConflict()
+	}
+	return nil
 }
