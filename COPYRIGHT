@@ -18356,7 +18356,7 @@ Components:
   github.com/google/btree v1.1.3
   github.com/google/gnostic-models v0.7.0
   github.com/google/gnostic-models v0.7.1
-  github.com/google/gnostic-models v0.7.2
+  github.com/google/gnostic-models v0.7.3
   github.com/google/go-containerregistry v0.22.1
   github.com/google/go-containerregistry/pkg/name v0.20.5
   github.com/google/s2a-go v0.1.11
@@ -18402,27 +18402,28 @@ Components:
   google.golang.org/genproto/googleapis/type v0.0.0-20261208174415-ec42e8b014cb
   google.golang.org/grpc v1.84.0
   google.golang.org/grpc v1.85.0
+  google.golang.org/grpc v1.85.1
   k8s.io/api v0.35.4
   k8s.io/api v0.36.2
   k8s.io/api v0.36.4
   k8s.io/api v0.37.0
   k8s.io/api v0.37.1
-  k8s.io/api v0.37.3
+  k8s.io/api v0.37.4
   k8s.io/apiextensions-apiserver/pkg v0.35.4
   k8s.io/apiextensions-apiserver/pkg v0.36.2
   k8s.io/apiextensions-apiserver/pkg v0.36.4
   k8s.io/apiextensions-apiserver/pkg v0.37.1
-  k8s.io/apiextensions-apiserver/pkg v0.37.3
+  k8s.io/apiextensions-apiserver/pkg v0.37.4
   k8s.io/apiextensions-apiserver/pkg/apis/apiextensions v0.35.4
   k8s.io/apiextensions-apiserver/pkg/apis/apiextensions v0.36.4
   k8s.io/apiextensions-apiserver/pkg/apis/apiextensions v0.37.1
-  k8s.io/apiextensions-apiserver/pkg/apis/apiextensions v0.37.3
+  k8s.io/apiextensions-apiserver/pkg/apis/apiextensions v0.37.4
   k8s.io/apimachinery/pkg v0.35.4
   k8s.io/apimachinery/pkg v0.36.2
   k8s.io/apimachinery/pkg v0.36.4
   k8s.io/apimachinery/pkg v0.37.0
   k8s.io/apimachinery/pkg v0.37.1
-  k8s.io/apimachinery/pkg v0.37.3
+  k8s.io/apimachinery/pkg v0.37.4
   k8s.io/apimachinery/pkg/util v0.32.0-alpha.3
   k8s.io/apiserver/pkg v0.35.4
   k8s.io/apiserver/pkg v0.36.2
@@ -18435,21 +18436,21 @@ Components:
   k8s.io/client-go v0.36.4
   k8s.io/client-go v0.37.0
   k8s.io/client-go v0.37.1
-  k8s.io/client-go v0.37.3
+  k8s.io/client-go v0.37.4
   k8s.io/client-go v1.5.2
   k8s.io/client-go/util/workqueue v0.32.0-alpha.3
   k8s.io/code-generator v0.35.4
   k8s.io/component-base v0.35.4
   k8s.io/component-base v0.36.2
   k8s.io/component-base v0.36.4
-  k8s.io/component-base/cli/flag v0.37.3
+  k8s.io/component-base/cli/flag v0.37.4
   k8s.io/component-base/version v0.37.1
   k8s.io/component-helpers v0.35.4
   k8s.io/component-helpers v0.36.2
   k8s.io/component-helpers/resource v0.35.4
   k8s.io/dynamic-resource-allocation v0.35.4
   k8s.io/dynamic-resource-allocation v0.36.2
-  k8s.io/dynamic-resource-allocation v0.37.3
+  k8s.io/dynamic-resource-allocation v0.37.4
   k8s.io/dynamic-resource-allocation/cel v0.35.4
   k8s.io/kube-aggregator/pkg/apis/apiregistration v0.35.4
   k8s.io/kube-openapi/pkg v0.0.0-20250910181357-589584f1c912
@@ -18477,14 +18478,12 @@ Components:
   k8s.io/utils v0.0.0-20260507154919-ff6756f316d2
   k8s.io/utils v0.0.0-20260626114624-be93311217bd
   k8s.io/utils v0.0.0-20260707023825-cf1189d6abe3
-  k8s.io/utils v0.0.0-20261203222508-229abab9d2c4
   k8s.io/utils v0.0.0-20261209134722-0fdc4ec4e9cd
   k8s.io/utils/ptr v0.0.0-20260507154919-ff6756f316d2
   k8s.io/utils/ptr v0.0.0-20260707023825-cf1189d6abe3
-  k8s.io/utils/ptr v0.0.0-20261203222508-229abab9d2c4
   k8s.io/utils/ptr v0.0.0-20261209134722-0fdc4ec4e9cd
   k8s.io/utils/third_party/forked/golang/btree v0.0.0-20260626114624-be93311217bd
-  k8s.io/utils/third_party/forked/golang/btree v0.0.0-20261203222508-229abab9d2c4
+  k8s.io/utils/third_party/forked/golang/btree v0.0.0-20261209134722-0fdc4ec4e9cd
   knative.dev/serving/pkg v0.48.1
   public/static-cli/fonts/Roboto-Black.ttf 2.137; 2017
   public/static-cli/fonts/Roboto-BlackItalic.ttf 2.137; 2017
@@ -18748,6 +18747,7 @@ Components:
   go.opentelemetry.io/otel/trace v1.43.0
   go.opentelemetry.io/otel/trace v1.47.0
   go.opentelemetry.io/proto/otlp v1.11.1
+  go.opentelemetry.io/proto/otlp v1.12.0
   knative.dev/networking/pkg v0.0.0-20260120131110-a7cdca238a0d
   knative.dev/pkg v0.0.0-20260120122510-4a022ed9999a
   kubevirt.io/controller-lifecycle-operator-sdk/api v0.2.4
@@ -22937,9 +22937,11 @@ Components:
   golang.org/x/crypto v0.57.0
   golang.org/x/crypto v0.58.0
   golang.org/x/crypto v0.60.0
+  golang.org/x/crypto v0.61.0
   golang.org/x/crypto/sha3 v0.52.0
   golang.org/x/crypto/sha3 v0.58.0
   golang.org/x/crypto/sha3 v0.60.0
+  golang.org/x/crypto/sha3 v0.61.0
   golang.org/x/exp v0.0.0-20250103183323-7d7fa50e5329
   golang.org/x/exp v0.0.0-20260410095643-746e56fc9e2f
   golang.org/x/exp v0.0.0-20261014143641-f0251eb4aa3e
@@ -22947,12 +22949,13 @@ Components:
   golang.org/x/exp/slices v0.0.0-20261014143641-f0251eb4aa3e
   golang.org/x/exp/slices v0.0.0-20261206190424-7640f1e0f9bf
   golang.org/x/mod/semver v0.42.0
-  golang.org/x/mod/semver v0.43.0
+  golang.org/x/mod/semver v0.44.0
   golang.org/x/net v0.55.0
   golang.org/x/net v0.59.0
   golang.org/x/net v0.62.0
   golang.org/x/net v0.63.0
   golang.org/x/net v0.64.0
+  golang.org/x/net v0.65.0
   golang.org/x/oauth2 v0.32.0
   golang.org/x/oauth2 v0.36.0
   golang.org/x/oauth2 v0.37.0
@@ -22969,20 +22972,22 @@ Components:
   golang.org/x/sys v0.48.0
   golang.org/x/sys v0.49.0
   golang.org/x/sys v0.50.0
-  golang.org/x/sys/unix v0.50.0
+  golang.org/x/sys v0.51.0
+  golang.org/x/sys/unix v0.51.0
   golang.org/x/term v0.43.0
   golang.org/x/term v0.46.0
   golang.org/x/term v0.47.0
-  golang.org/x/term v0.48.0
+  golang.org/x/term v0.49.0
   golang.org/x/text v0.37.0
   golang.org/x/text v0.42.0
   golang.org/x/text v0.43.0
   golang.org/x/text v0.44.0
+  golang.org/x/text v0.45.0
   golang.org/x/time/rate v0.14.0
   golang.org/x/time/rate v0.15.0
   golang.org/x/time/rate v0.16.0
   golang.org/x/tools v0.52.0
-  golang.org/x/tools v0.53.1-0.20261208214115-d481a7d92bf2
+  golang.org/x/tools v0.53.1-0.20261209232227-840f0b128bba
 
 Copyright 2009 The Go Authors.
 
@@ -23030,7 +23035,7 @@ Components:
   k8s.io/apimachinery/third_party/forked/golang v0.36.4
   k8s.io/apimachinery/third_party/forked/golang v0.37.0
   k8s.io/apimachinery/third_party/forked/golang v0.37.1
-  k8s.io/apimachinery/third_party/forked/golang v0.37.3
+  k8s.io/apimachinery/third_party/forked/golang v0.37.4
   k8s.io/client-go/third_party/forked/golang/template v0.37.1
   k8s.io/client-go/third_party/forked/golang/template v1.5.2
   k8s.io/kubernetes/third_party/forked/golang/expansion v1.35.4
@@ -23253,10 +23258,10 @@ Components:
   k8s.io/utils/internal/third_party/forked/golang v0.0.0-20260507154919-ff6756f316d2
   k8s.io/utils/internal/third_party/forked/golang v0.0.0-20260626114624-be93311217bd
   k8s.io/utils/internal/third_party/forked/golang v0.0.0-20260707023825-cf1189d6abe3
-  k8s.io/utils/internal/third_party/forked/golang v0.0.0-20261203222508-229abab9d2c4
+  k8s.io/utils/internal/third_party/forked/golang v0.0.0-20261209134722-0fdc4ec4e9cd
   k8s.io/utils/internal/third_party/forked/golang/net v0.0.0-20260507154919-ff6756f316d2
   k8s.io/utils/internal/third_party/forked/golang/net v0.0.0-20260707023825-cf1189d6abe3
-  k8s.io/utils/internal/third_party/forked/golang/net v0.0.0-20261203222508-229abab9d2c4
+  k8s.io/utils/internal/third_party/forked/golang/net v0.0.0-20261209134722-0fdc4ec4e9cd
 
 Copyright (c) 2012 The Go Authors. All rights reserved.
 
@@ -36132,6 +36137,7 @@ NOTICE of google.golang.org/grpc
 Components:
   google.golang.org/grpc v1.84.0
   google.golang.org/grpc v1.85.0
+  google.golang.org/grpc v1.85.1
 
 Copyright 2014 gRPC authors.
 
