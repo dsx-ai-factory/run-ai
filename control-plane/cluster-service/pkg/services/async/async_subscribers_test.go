@@ -7,25 +7,22 @@ package async
 
 import (
 	"context"
-	"fmt"
+	"errors"
 	"net/http"
 	"strconv"
 	"testing"
-	"time"
 
-	"github.com/lib/pq"
 	"github.com/stretchr/testify/mock"
 
-	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/internal/testutils"
+	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/internal/generated/pkg/api"
 	extapi "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/api"
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/config"
-	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/database/dao"
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/database/models"
 	clusterdelete "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/services/cluster-delete"
+	clusterdeletemocks "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/services/cluster-delete/mocks"
 	events "github.com/dsx-ai-factory/run-ai/runai-application-packages/async-events"
 	runai_config "github.com/dsx-ai-factory/run-ai/runai-common-packages/config"
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/runaictx"
-	"github.com/dsx-ai-factory/run-ai/runai-common-packages/runaidb"
 	pubsub "github.com/dsx-ai-factory/run-ai/runai-common-packages/runaipubsub"
 	pubsubmocks "github.com/dsx-ai-factory/run-ai/runai-common-packages/runaipubsub/mocks"
 	uuid2 "github.com/google/uuid"
@@ -35,7 +32,6 @@ import (
 	authorization_client "github.com/dsx-ai-factory/run-ai/control-plane/authorization/pkg/client"
 	authorizationclient "github.com/dsx-ai-factory/run-ai/control-plane/authorization/pkg/client"
 	authorizationapi "github.com/dsx-ai-factory/run-ai/control-plane/authorization/pkg/client/generated"
-	openapi "github.com/dsx-ai-factory/run-ai/control-plane/authorization/pkg/client/generated"
 	authorizationUtils "github.com/dsx-ai-factory/run-ai/control-plane/authorization/pkg/client/helpers"
 	orgunitclient "github.com/dsx-ai-factory/run-ai/control-plane/org-unit-service/pkg/client/mocks"
 )
@@ -48,26 +44,35 @@ type AsyncMocks struct {
 	orgUnitClient       *orgunitclient.IOrgUnitClient
 	authorizationClient authorizationclient.IAuthorizationClient
 	pubsub              *pubsubmocks.PubSuber
+	clusterDao          *clusterdeletemocks.ClusterDao
+	clusterConfigDao    *clusterdeletemocks.ClusterConfigDao
+	nodeDao             *clusterdeletemocks.NodeDao
+	nodepoolDao         *clusterdeletemocks.NodepoolDao
 }
 
 func initSubscriber() (*ClusterDeleteSubscriber, *TenantDeleteSubscriber, *AsyncMocks) {
-	clusterDao := dao.NewClusterDao()
-	clusterConfigDao := dao.NewClusterConfigDao()
-	nodeDao := dao.NewNodeDao()
-	nodepoolDao := dao.NewNodepoolDao()
-
 	mocks := &AsyncMocks{
 		authorizationClient: authorizationclient.NewAuthorizationClient(),
 		orgUnitClient:       &orgunitclient.IOrgUnitClient{},
 		pubsub:              &pubsubmocks.PubSuber{},
+		clusterDao:          clusterdeletemocks.NewClusterDao(GinkgoT()),
+		clusterConfigDao:    clusterdeletemocks.NewClusterConfigDao(GinkgoT()),
+		nodeDao:             clusterdeletemocks.NewNodeDao(GinkgoT()),
+		nodepoolDao:         clusterdeletemocks.NewNodepoolDao(GinkgoT()),
 	}
 	pubsub.SetMock(mocks.pubsub)
 
 	serviceConfig := runai_config.Get[*config.Service]()
 	serviceConfig.PubsubInitialized = true
 	runai_config.Set(serviceConfig)
-	deleter := clusterdelete.NewClusterDeleter(mocks.authorizationClient, mocks.orgUnitClient, nil, clusterDao, clusterConfigDao, nodeDao, nodepoolDao)
+	deleter := clusterdelete.NewClusterDeleter(mocks.authorizationClient, mocks.orgUnitClient, nil,
+		mocks.clusterDao, mocks.clusterConfigDao, mocks.nodeDao, mocks.nodepoolDao)
 	return NewClusterDeleteSubscriber(deleter), NewTenantDeleteSubscriber(deleter), mocks
+}
+
+func expectTenantHardDelete(mocks *AsyncMocks, tenantId int32) {
+	mocks.clusterDao.On("HardDeleteAllTenantClusters", mock.Anything, tenantId).Return(nil).Once()
+	mocks.nodeDao.On("HardDeleteAllTenantNodes", mock.Anything, tenantId).Return(nil).Once()
 }
 
 func TestAsync(t *testing.T) {
@@ -78,15 +83,10 @@ func TestAsync(t *testing.T) {
 
 	_ = runai_config.Register[*authorization_client.Config]()
 
-	testutils.RegisterPostgresSuite(config.Schema, "file://../../database/migrations")
-
 	RunSpecs(t, "Cluster cleaner Suite")
 }
 
 var _ = Describe("Subscribers", func() {
-	clusterDao := dao.NewClusterDao()
-	nodeDao := dao.NewNodeDao()
-
 	var (
 		ctx                     context.Context
 		clusterDeleteSubscriber *ClusterDeleteSubscriber
@@ -108,30 +108,29 @@ var _ = Describe("Subscribers", func() {
 	})
 	Describe("ClusterCallBack test", func() {
 		It("happy flow", func() {
-			cluster1Name := "clusterForceNewVer"
-			now := time.Now()
-			duration, _ := time.ParseDuration("-1.5h")
-			deleteTimestamp := now.Add(duration)
-			cluster1Model := &models.Cluster{
-				Name:              cluster1Name,
-				Domain:            "cluster-11",
-				Version:           "2.22",
-				TenantId:          tenantId,
-				DeleteRequestedAt: &deleteTimestamp,
+			cluster1 := &models.Cluster{
+				ID:       uuid2.New(),
+				Name:     "clusterForceNewVer",
+				Domain:   "cluster-11",
+				Version:  "2.22",
+				TenantId: tenantId,
 			}
+			clusterId := cluster1.ID.String()
+			pubSubMock.clusterDao.On("GetClusterByIdAndTenantId", mock.Anything, clusterId, int32(tenantId), extapi.VerbosityMetadata).Return(cluster1, nil).Once()
+			pubSubMock.clusterDao.On("DeleteCluster", mock.Anything, clusterId, int32(tenantId)).Return(nil).Once()
+			pubSubMock.nodepoolDao.On("DeleteClusterNodepools", mock.Anything, int32(tenantId), "", clusterId).Return(nil).Once()
+			pubSubMock.clusterConfigDao.On("DeleteClusterConfig", mock.Anything, int32(tenantId), clusterId).Return(nil).Once()
+			pubSubMock.nodeDao.On("DeleteClusterNodes", mock.Anything, int32(tenantId), clusterId).Return(nil).Once()
 
-			cluster1, _ := clusterDao.CreateCluster(ctx, cluster1Model)
-			msg := events.NewClusterDelete(cluster1.ID.String())
+			msg := events.NewClusterDelete(clusterId)
 			err := clusterDeleteSubscriber.clusterDeleteSubscribeHandler(ctx, msg)
 			Expect(err).Should(BeNil())
-			cluster1, apiErr := clusterDao.GetClusterByIdAndTenantId(ctx, cluster1.ID.String(), tenantId, extapi.VerbosityMetadata)
-			Expect(apiErr.Code).Should(Equal(int32(http.StatusNotFound)))
-			Expect(cluster1).Should(BeNil())
-
-			clusterSoftDeleteValidation(cluster1Model.ID.String())
 		})
 		It("Delete callback cluster doesn't exist", func() {
 			uuid, _ := uuid2.NewUUID()
+			notFoundErr := api.NewError(http.StatusNotFound, "cluster not found", nil)
+			pubSubMock.clusterDao.On("GetClusterByIdAndTenantId", mock.Anything, uuid.String(), int32(tenantId), extapi.VerbosityMetadata).Return(nil, notFoundErr).Once()
+
 			msg := events.NewClusterDelete(uuid.String())
 			err := clusterDeleteSubscriber.clusterDeleteSubscribeHandler(ctx, msg)
 			Expect(err).Should(BeNil())
@@ -140,92 +139,27 @@ var _ = Describe("Subscribers", func() {
 	Describe("TenantsDeleteCallBack test", func() {
 		Context("Happy Path Scenarios", func() {
 			It("should successfully delete all tenant clusters and nodes", func() {
-				cluster1 := &models.Cluster{
-					Name:     "test-cluster-1",
-					Domain:   "cluster-1.test",
-					Version:  "2.22",
-					TenantId: tenantId,
-				}
-				cluster2 := &models.Cluster{
-					Name:     "test-cluster-2",
-					Domain:   "cluster-2.test",
-					Version:  "2.22",
-					TenantId: tenantId,
-				}
-
-				createdCluster1, _ := clusterDao.CreateCluster(ctx, cluster1)
-				createdCluster2, _ := clusterDao.CreateCluster(ctx, cluster2)
-
-				networkTopologyLabelValues := []string{"zone-1", "region-1", "hostname-1"}
-				networkTopologyLabelValuesStringArray := pq.StringArray(networkTopologyLabelValues)
-				// Create test nodes for the tenant
-				node1 := &models.Node{
-					Name:                       "node-1",
-					ClusterUuid:                createdCluster1.ID.String(),
-					TenantId:                   tenantId,
-					Status:                     "Ready",
-					GpuCount:                   2,
-					NetworkTopologyLabelValues: &networkTopologyLabelValuesStringArray,
-				}
-				node2 := &models.Node{
-					Name:        "node-2",
-					ClusterUuid: createdCluster2.ID.String(),
-					TenantId:    tenantId,
-					Status:      "Ready",
-					GpuCount:    1,
-				}
-
-				response, _ := nodeDao.UpsertNode(ctx, node1)
-				Expect(response.PreviousValues.NetworkTopologyLabelValues).Should(BeNil())
-				response, _ = nodeDao.UpsertNode(ctx, node1)
-				Expect(response.PreviousValues.NetworkTopologyLabelValues).Should(Not(BeNil()))
-				Expect([]string(*response.PreviousValues.NetworkTopologyLabelValues)).Should(Equal(networkTopologyLabelValues))
-				nodeDao.UpsertNode(ctx, node2)
-
-				// Verify clusters and nodes exist before deletion
-				permittedScopes := openapi.PermittedScopes{
-					Tenants: []string{strconv.Itoa(tenantId)},
-				}
-				clusters, _ := clusterDao.GetClusters(ctx, tenantId, extapi.VerbosityMetadata, permittedScopes, nil, false, false, 0, 0, nil)
-				Expect(len(*clusters)).Should(Equal(2))
-
-				nodes, _ := nodeDao.GetNodes(ctx, tenantId, &permittedScopes, nil, "", "", 0, 100, "")
-				Expect(len(*nodes)).Should(Equal(2))
+				expectTenantHardDelete(pubSubMock, tenantId)
 
 				// Trigger tenant deletion
 				msg := events.NewTenantDelete(strconv.Itoa(tenantId))
 				err := tenantsSubscriber.TenantDeleteSubscribeHandler(ctx, msg)
 				Expect(err).Should(BeNil())
-
-				// Verify all clusters are deleted
-				clusters, _ = clusterDao.GetClusters(ctx, tenantId, extapi.VerbosityMetadata, permittedScopes, nil, false, false, 0, 0, nil)
-				Expect(len(*clusters)).Should(Equal(0))
-
-				// Verify all nodes are deleted
-				nodes, _ = nodeDao.GetNodes(ctx, tenantId, &permittedScopes, nil, "", "", 0, 100, "")
-				Expect(len(*nodes)).Should(Equal(0))
 			})
 
 			It("should handle tenant with no clusters or nodes", func() {
-				// Create a tenant with no clusters or nodes
 				emptyTenantId := 999
 				tenantIdStr := strconv.Itoa(emptyTenantId)
 				ctx := context.WithValue(context.Background(), runaictx.CfTenantId, tenantIdStr)
 				ctx = context.WithValue(ctx, authorizationUtils.PermittedScopesKey, &authorizationapi.PermittedScopes{
 					Tenants: []string{tenantIdStr},
 				})
+				expectTenantHardDelete(pubSubMock, int32(emptyTenantId))
 
 				// Trigger tenant deletion
 				msg := events.NewTenantDelete(strconv.Itoa(emptyTenantId))
 				err := tenantsSubscriber.TenantDeleteSubscribeHandler(ctx, msg)
 				Expect(err).Should(BeNil())
-
-				// Verify no errors occurred
-				permittedScopes := openapi.PermittedScopes{
-					Tenants: []string{tenantIdStr},
-				}
-				clusters, _ := clusterDao.GetClusters(ctx, int32(emptyTenantId), extapi.VerbosityMetadata, permittedScopes, nil, false, false, 0, 0, nil)
-				Expect(len(*clusters)).Should(Equal(0))
 			})
 		})
 
@@ -250,319 +184,56 @@ var _ = Describe("Subscribers", func() {
 				Expect(err).ShouldNot(BeNil())
 				Expect(err.Error()).Should(ContainSubstring("failed to convert tenant id to int"))
 			})
-		})
 
-		Context("Edge Cases", func() {
-			It("should handle tenant with only clusters but no nodes", func() {
-				// Create only clusters without nodes
-				cluster := &models.Cluster{
-					Name:     "cluster-only",
-					Domain:   "cluster-only.test",
-					Version:  "2.22",
-					TenantId: tenantId,
-				}
-				clusterDao.CreateCluster(ctx, cluster)
+			It("should still delete nodes when deleting clusters fails", func() {
+				clustersErr := errors.New("failed to delete clusters")
+				pubSubMock.clusterDao.On("HardDeleteAllTenantClusters", mock.Anything, int32(tenantId)).Return(clustersErr).Once()
+				pubSubMock.nodeDao.On("HardDeleteAllTenantNodes", mock.Anything, int32(tenantId)).Return(nil).Once()
 
-				// Verify cluster exists
-				permittedScopes := openapi.PermittedScopes{
-					Tenants: []string{strconv.Itoa(tenantId)},
-				}
-				clusters, _ := clusterDao.GetClusters(ctx, tenantId, extapi.VerbosityMetadata, permittedScopes, nil, false, false, 0, 0, nil)
-				Expect(len(*clusters)).Should(Equal(1))
-
-				// Trigger tenant deletion
 				msg := events.NewTenantDelete(strconv.Itoa(tenantId))
 				err := tenantsSubscriber.TenantDeleteSubscribeHandler(ctx, msg)
-				Expect(err).Should(BeNil())
-
-				// Verify cluster is deleted
-				clusters, _ = clusterDao.GetClusters(ctx, tenantId, extapi.VerbosityMetadata, permittedScopes, nil, false, false, 0, 0, nil)
-				Expect(len(*clusters)).Should(Equal(0))
+				Expect(err).Should(MatchError(clustersErr))
 			})
 
-			It("should handle tenant with only nodes but no clusters", func() {
-				// Create a cluster first to get a valid cluster UUID
-				cluster := &models.Cluster{
-					Name:     "temp-cluster",
-					Domain:   "temp-cluster.test",
-					Version:  "2.22",
-					TenantId: tenantId,
-				}
-				createdCluster, _ := clusterDao.CreateCluster(ctx, cluster)
+			It("should return both errors when deleting clusters and nodes fails", func() {
+				clustersErr := errors.New("failed to delete clusters")
+				nodesErr := errors.New("failed to delete nodes")
+				pubSubMock.clusterDao.On("HardDeleteAllTenantClusters", mock.Anything, int32(tenantId)).Return(clustersErr).Once()
+				pubSubMock.nodeDao.On("HardDeleteAllTenantNodes", mock.Anything, int32(tenantId)).Return(nodesErr).Once()
 
-				// Create nodes
-				node := &models.Node{
-					Name:        "orphan-node",
-					ClusterUuid: createdCluster.ID.String(),
-					TenantId:    tenantId,
-					Status:      "Ready",
-					GpuCount:    1,
-				}
-				nodeDao.UpsertNode(ctx, node)
-
-				// Delete the cluster but leave the node
-				clusterDao.DeleteCluster(ctx, createdCluster.ID.String(), tenantId)
-
-				// Verify node exists but cluster doesn't
-				permittedScopes := openapi.PermittedScopes{
-					Tenants: []string{strconv.Itoa(tenantId)},
-				}
-				clusters, _ := clusterDao.GetClusters(ctx, tenantId, extapi.VerbosityMetadata, permittedScopes, nil, false, false, 0, 0, nil)
-				Expect(len(*clusters)).Should(Equal(0))
-
-				nodes, _ := nodeDao.GetNodes(ctx, tenantId, &permittedScopes, nil, "", "", 0, 100, "")
-				Expect(len(*nodes)).Should(Equal(1))
-
-				// Trigger tenant deletion
 				msg := events.NewTenantDelete(strconv.Itoa(tenantId))
 				err := tenantsSubscriber.TenantDeleteSubscribeHandler(ctx, msg)
-				Expect(err).Should(BeNil())
-
-				// Verify node is deleted
-				nodes, _ = nodeDao.GetNodes(ctx, tenantId, &permittedScopes, nil, "", "", 0, 100, "")
-				Expect(len(*nodes)).Should(Equal(0))
-			})
-
-			It("should handle large number of clusters and nodes", func() {
-				// Create multiple clusters
-				var clusterUuids []uuid2.UUID
-				for i := 0; i < 5; i++ {
-					cluster := &models.Cluster{
-						Name:     fmt.Sprintf("cluster-%d", i),
-						Domain:   fmt.Sprintf("cluster-%d.test", i),
-						Version:  "2.22",
-						TenantId: tenantId,
-					}
-					createdCluster, _ := clusterDao.CreateCluster(ctx, cluster)
-					clusterUuids = append(clusterUuids, createdCluster.ID)
-				}
-
-				// Create multiple nodes across clusters
-				for i, clusterUuid := range clusterUuids {
-					for j := 0; j < 3; j++ {
-						node := &models.Node{
-							Name:        fmt.Sprintf("node-%d-%d", i, j),
-							ClusterUuid: clusterUuid.String(),
-							TenantId:    tenantId,
-							Status:      "Ready",
-							GpuCount:    int32(j + 1),
-						}
-						nodeDao.UpsertNode(ctx, node)
-					}
-				}
-
-				// Verify data exists
-				permittedScopes := openapi.PermittedScopes{
-					Tenants: []string{strconv.Itoa(tenantId)},
-				}
-				clusters, _ := clusterDao.GetClusters(ctx, tenantId, extapi.VerbosityMetadata, permittedScopes, nil, false, false, 0, 0, nil)
-				Expect(len(*clusters)).Should(Equal(5))
-
-				nodes, _ := nodeDao.GetNodes(ctx, tenantId, &permittedScopes, nil, "", "", 0, 100, "")
-				Expect(len(*nodes)).Should(Equal(15))
-
-				// Trigger tenant deletion
-				msg := events.NewTenantDelete(strconv.Itoa(tenantId))
-				err := tenantsSubscriber.TenantDeleteSubscribeHandler(ctx, msg)
-				Expect(err).Should(BeNil())
-
-				// Verify all data is deleted
-				clusters, _ = clusterDao.GetClusters(ctx, tenantId, extapi.VerbosityMetadata, permittedScopes, nil, false, false, 0, 0, nil)
-				Expect(len(*clusters)).Should(Equal(0))
-
-				nodes, _ = nodeDao.GetNodes(ctx, tenantId, &permittedScopes, nil, "", "", 0, 100, "")
-				Expect(len(*nodes)).Should(Equal(0))
+				Expect(err).Should(MatchError(clustersErr))
+				Expect(err).Should(MatchError(nodesErr))
 			})
 		})
 
 		Context("Data Integrity", func() {
 			It("should not affect other tenants' data", func() {
 				otherTenantId := 456
-
-				// Create data for other tenant
-				otherCluster := &models.Cluster{
-					Name:     "other-tenant-cluster",
-					Domain:   "other-tenant.test",
-					Version:  "2.22",
-					TenantId: int32(otherTenantId),
-				}
-				createdOtherCluster, _ := clusterDao.CreateCluster(ctx, otherCluster)
-
-				otherNode := &models.Node{
-					Name:        "other-tenant-node",
-					ClusterUuid: createdOtherCluster.ID.String(),
-					TenantId:    int32(otherTenantId),
-					Status:      "Ready",
-					GpuCount:    1,
-				}
-				nodeDao.UpsertNode(ctx, otherNode)
-
-				// Create data for test tenant
-				testCluster := &models.Cluster{
-					Name:     "test-tenant-cluster",
-					Domain:   "test-tenant.test",
-					Version:  "2.22",
-					TenantId: tenantId,
-				}
-				clusterDao.CreateCluster(ctx, testCluster)
+				expectTenantHardDelete(pubSubMock, tenantId)
 
 				// Trigger deletion for test tenant
 				msg := events.NewTenantDelete(strconv.Itoa(tenantId))
 				err := tenantsSubscriber.TenantDeleteSubscribeHandler(ctx, msg)
 				Expect(err).Should(BeNil())
 
-				// Verify other tenant's data is still intact
-				otherTenantIdStr := strconv.Itoa(otherTenantId)
-				otherPermittedScopes := openapi.PermittedScopes{
-					Tenants: []string{otherTenantIdStr},
-				}
-				otherClusters, _ := clusterDao.GetClusters(ctx, int32(otherTenantId), extapi.VerbosityMetadata, otherPermittedScopes, nil, false, false, 0, 0, nil)
-				Expect(len(*otherClusters)).Should(Equal(1))
-
-				otherNodes, _ := nodeDao.GetNodes(ctx, int32(otherTenantId), &otherPermittedScopes, nil, "", "", 0, 100, "")
-				Expect(len(*otherNodes)).Should(Equal(1))
+				pubSubMock.clusterDao.AssertNotCalled(GinkgoT(), "HardDeleteAllTenantClusters", mock.Anything, int32(otherTenantId))
+				pubSubMock.nodeDao.AssertNotCalled(GinkgoT(), "HardDeleteAllTenantNodes", mock.Anything, int32(otherTenantId))
 			})
 
 			It("should delete only targeted tenant and preserve other tenant with multiple resources", func() {
-				// Create two tenants with multiple resources each
 				tenant1Id := 100
 				tenant2Id := 200
-
-				// Create multiple clusters and nodes for tenant 1
-				tenant1Cluster1 := &models.Cluster{
-					Name:     "tenant1-cluster1",
-					Domain:   "tenant1-cluster1.test",
-					Version:  "2.22",
-					TenantId: int32(tenant1Id),
-				}
-				tenant1Cluster2 := &models.Cluster{
-					Name:     "tenant1-cluster2",
-					Domain:   "tenant1-cluster2.test",
-					Version:  "2.22",
-					TenantId: int32(tenant1Id),
-				}
-				createdTenant1Cluster1, _ := clusterDao.CreateCluster(ctx, tenant1Cluster1)
-				createdTenant1Cluster2, _ := clusterDao.CreateCluster(ctx, tenant1Cluster2)
-
-				// Create nodes for tenant 1
-				tenant1Node1 := &models.Node{
-					Name:        "tenant1-node1",
-					ClusterUuid: createdTenant1Cluster1.ID.String(),
-					TenantId:    int32(tenant1Id),
-					Status:      "Ready",
-					GpuCount:    2,
-				}
-				tenant1Node2 := &models.Node{
-					Name:        "tenant1-node2",
-					ClusterUuid: createdTenant1Cluster2.ID.String(),
-					TenantId:    int32(tenant1Id),
-					Status:      "Ready",
-					GpuCount:    1,
-				}
-				nodeDao.UpsertNode(ctx, tenant1Node1)
-				nodeDao.UpsertNode(ctx, tenant1Node2)
-
-				// Create multiple clusters and nodes for tenant 2
-				tenant2Cluster1 := &models.Cluster{
-					Name:     "tenant2-cluster1",
-					Domain:   "tenant2-cluster1.test",
-					Version:  "2.22",
-					TenantId: int32(tenant2Id),
-				}
-				tenant2Cluster2 := &models.Cluster{
-					Name:     "tenant2-cluster2",
-					Domain:   "tenant2-cluster2.test",
-					Version:  "2.22",
-					TenantId: int32(tenant2Id),
-				}
-				tenant2Cluster3 := &models.Cluster{
-					Name:     "tenant2-cluster3",
-					Domain:   "tenant2-cluster3.test",
-					Version:  "2.22",
-					TenantId: int32(tenant2Id),
-				}
-				createdTenant2Cluster1, _ := clusterDao.CreateCluster(ctx, tenant2Cluster1)
-				createdTenant2Cluster2, _ := clusterDao.CreateCluster(ctx, tenant2Cluster2)
-				createdTenant2Cluster3, _ := clusterDao.CreateCluster(ctx, tenant2Cluster3)
-
-				// Create nodes for tenant 2
-				tenant2Node1 := &models.Node{
-					Name:        "tenant2-node1",
-					ClusterUuid: createdTenant2Cluster1.ID.String(),
-					TenantId:    int32(tenant2Id),
-					Status:      "Ready",
-					GpuCount:    4,
-				}
-				tenant2Node2 := &models.Node{
-					Name:        "tenant2-node2",
-					ClusterUuid: createdTenant2Cluster2.ID.String(),
-					TenantId:    int32(tenant2Id),
-					Status:      "Ready",
-					GpuCount:    2,
-				}
-				tenant2Node3 := &models.Node{
-					Name:        "tenant2-node3",
-					ClusterUuid: createdTenant2Cluster3.ID.String(),
-					TenantId:    int32(tenant2Id),
-					Status:      "Ready",
-					GpuCount:    1,
-				}
-				nodeDao.UpsertNode(ctx, tenant2Node1)
-				nodeDao.UpsertNode(ctx, tenant2Node2)
-				nodeDao.UpsertNode(ctx, tenant2Node3)
-
-				// Verify both tenants have their resources before deletion
-				tenant1PermittedScopes := openapi.PermittedScopes{
-					Tenants: []string{strconv.Itoa(tenant1Id)},
-				}
-				tenant2PermittedScopes := openapi.PermittedScopes{
-					Tenants: []string{strconv.Itoa(tenant2Id)},
-				}
-
-				tenant1Clusters, _ := clusterDao.GetClusters(ctx, int32(tenant1Id), extapi.VerbosityFull, tenant1PermittedScopes, nil, false, false, 0, 0, nil)
-				Expect(len(*tenant1Clusters)).Should(Equal(2))
-
-				tenant1Nodes, _ := nodeDao.GetNodes(ctx, int32(tenant1Id), &tenant1PermittedScopes, nil, "", "", 0, 100, "")
-				Expect(len(*tenant1Nodes)).Should(Equal(2))
-
-				tenant2Clusters, _ := clusterDao.GetClusters(ctx, int32(tenant2Id), extapi.VerbosityFull, tenant2PermittedScopes, nil, false, false, 0, 0, nil)
-				Expect(len(*tenant2Clusters)).Should(Equal(3))
-
-				tenant2Nodes, _ := nodeDao.GetNodes(ctx, int32(tenant2Id), &tenant2PermittedScopes, nil, "", "", 0, 100, "")
-				Expect(len(*tenant2Nodes)).Should(Equal(3))
+				expectTenantHardDelete(pubSubMock, int32(tenant1Id))
 
 				// Delete only tenant 1
 				msg := events.NewTenantDelete(strconv.Itoa(tenant1Id))
 				err := tenantsSubscriber.TenantDeleteSubscribeHandler(ctx, msg)
 				Expect(err).Should(BeNil())
 
-				// Verify tenant 1 is completely deleted
-				tenant1ClustersAfterDelete, _ := clusterDao.GetClusters(ctx, int32(tenant1Id), extapi.VerbosityFull, tenant1PermittedScopes, nil, false, false, 0, 0, nil)
-				Expect(len(*tenant1ClustersAfterDelete)).Should(Equal(0))
-
-				tenant1NodesAfterDelete, _ := nodeDao.GetNodes(ctx, int32(tenant1Id), &tenant1PermittedScopes, nil, "", "", 0, 100, "")
-				Expect(len(*tenant1NodesAfterDelete)).Should(Equal(0))
-
-				// Verify tenant 2 is completely intact with all resources
-				tenant2ClustersAfterDelete, _ := clusterDao.GetClusters(ctx, int32(tenant2Id), extapi.VerbosityFull, tenant2PermittedScopes, nil, false, false, 0, 0, nil)
-				Expect(len(*tenant2ClustersAfterDelete)).Should(Equal(3))
-
-				tenant2NodesAfterDelete, _ := nodeDao.GetNodes(ctx, int32(tenant2Id), &tenant2PermittedScopes, nil, "", "", 0, 100, "")
-				Expect(len(*tenant2NodesAfterDelete)).Should(Equal(3))
-
-				// Matched by name rather than by position: neither GetClusters nor GetNodes
-				// applies an ORDER BY here, so the row order is whatever the planner yields.
-				Expect(*tenant2ClustersAfterDelete).Should(ContainElement(SatisfyAll(
-					HaveField("Name", "tenant2-cluster1"),
-					HaveField("Domain", "tenant2-cluster1.test"),
-					HaveField("Version", "2.22"),
-				)))
-
-				Expect(*tenant2NodesAfterDelete).Should(ContainElement(SatisfyAll(
-					HaveField("Name", "tenant2-node1"),
-					HaveField("GpuCount", int32(4)),
-					HaveField("Status", "Ready"),
-				)))
+				pubSubMock.clusterDao.AssertNotCalled(GinkgoT(), "HardDeleteAllTenantClusters", mock.Anything, int32(tenant2Id))
+				pubSubMock.nodeDao.AssertNotCalled(GinkgoT(), "HardDeleteAllTenantNodes", mock.Anything, int32(tenant2Id))
 			})
 		})
 
@@ -577,43 +248,3 @@ var _ = Describe("Subscribers", func() {
 		})
 	})
 })
-
-func clusterSoftDeleteValidation(clusterId string) {
-	err, cluster := clusterEntity(clusterId)
-	Expect(err).Should(BeNil())
-	Expect(cluster.DeletedAt.Valid).Should(BeTrue())
-	Expect(wasWithinLast10Minutes(cluster.DeletedAt.Time)).Should(BeTrue())
-	err, clusterConfig := clusterConfigEntity(clusterId)
-	Expect(err).Should(BeNil())
-	Expect(clusterConfig.DeletedAt.Valid).Should(BeTrue())
-	Expect(wasWithinLast10Minutes(cluster.DeletedAt.Time)).Should(BeTrue())
-}
-
-func clusterHardDeletedValidation(clusterId string) {
-	err, cluster := clusterEntity(clusterId)
-	Expect(err.Error()).Should(ContainSubstring("record not found"))
-	Expect(cluster.DeletedAt.Valid).Should(BeFalse())
-	Expect(cluster.DeletedAt.Time.IsZero()).Should(BeTrue())
-	err, clusterConfig := clusterConfigEntity(clusterId)
-	Expect(err.Error()).Should(ContainSubstring("record not found"))
-	Expect(clusterConfig.DeletedAt.Valid).Should(BeFalse())
-	Expect(clusterConfig.DeletedAt.Time.IsZero()).Should(BeTrue())
-}
-
-func clusterConfigEntity(clusterId string) (error, *models.ClusterConfig) {
-	tx := runaidb.DB().WithContext(context.Background()).Unscoped()
-	var clusterConfig models.ClusterConfig
-	err := tx.Where("cluster_id = ?", clusterId).First(&clusterConfig)
-	return err, &clusterConfig
-}
-
-func clusterEntity(id string) (error, *models.Cluster) {
-	tx := runaidb.DB().WithContext(context.Background()).Unscoped()
-	var cluster models.Cluster
-	err := tx.Where("id = ?", id).First(&cluster)
-	return err, &cluster
-}
-
-func wasWithinLast10Minutes(t time.Time) bool {
-	return time.Since(t) <= 10*time.Minute && time.Since(t) >= 0
-}

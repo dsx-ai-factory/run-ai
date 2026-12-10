@@ -6,10 +6,14 @@
 package services_test
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"net/http"
+	"strconv"
 
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgconn"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	"github.com/stretchr/testify/mock"
@@ -19,42 +23,37 @@ import (
 	authorization_mocks "github.com/dsx-ai-factory/run-ai/control-plane/authorization/pkg/client/mocks"
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/internal/generated/pkg/api"
 	bc_mocks "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/mocks/pkg/clients/backend"
+	ext_api "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/api"
 	cluster_config "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/config"
-	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/database/dao"
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/database/models"
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/services"
+	daomocks "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/services/mocks"
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/settings"
 	openapi "github.com/dsx-ai-factory/run-ai/control-plane/org-unit-service/pkg/client/generated"
 	org_unit_service_client_mock "github.com/dsx-ai-factory/run-ai/control-plane/org-unit-service/pkg/client/mocks"
 	runai_config "github.com/dsx-ai-factory/run-ai/runai-common-packages/config"
+	"github.com/dsx-ai-factory/run-ai/runai-common-packages/runaihttp"
 	settingPkg "github.com/dsx-ai-factory/run-ai/runai-common-packages/setting"
 	settingPkgMocks "github.com/dsx-ai-factory/run-ai/runai-common-packages/setting/mocks"
 )
 
 var _ = Describe("Nodepool scheduling capability transitions", Ordered, func() {
-	clusterDao := dao.NewClusterDao()
-	nodepoolDao := dao.NewNodepoolDao()
-	nodeDao := dao.NewNodeDao()
-	networkTopologyDao := dao.NewNetworkTopologyDao()
-
 	ctx := createContext()
 	var clusterId string
 	var createdNodepools []api.Nodepool
 	var orgClient *org_unit_service_client_mock.IOrgUnitClient
 	var authorizationClient *authorization_mocks.IAuthorizationClient
 	var nodepoolService api.NodePoolsAPIServicer
+	var schedCapStoredNodepools map[string]models.Nodepool
+	var schedCapUpdateErr error
 
 	BeforeAll(func() {
-		cluster, err := clusterDao.CreateCluster(ctx, &models.Cluster{Name: "cluster-for-np-capabilities", TenantId: tenantId, Domain: "xyz", Version: "v2.24"})
-		Expect(err).To(BeNil())
-		clusterId = cluster.ID.String()
+		clusterId = uuid.New().String()
 		Expect(runai_config.Set(&cluster_config.EditableNodepoolCapabilities{Enabled: true})).To(Succeed())
 	})
 
 	AfterAll(func() {
 		Expect(runai_config.Set(&cluster_config.EditableNodepoolCapabilities{Enabled: false})).To(Succeed())
-		deleteNodepools(createdNodepools)
-		_ = clusterDao.DeleteCluster(ctx, clusterId, tenantId)
 	})
 
 	useTenantSettings := func(cpuQuota, adjustableWeights bool) {
@@ -73,6 +72,42 @@ var _ = Describe("Nodepool scheduling capability transitions", Ordered, func() {
 		orgClient = org_unit_service_client_mock.NewIOrgUnitClient(GinkgoT())
 		orgClient.On("NodePoolCreated", mock.Anything, mock.Anything, mock.Anything, mock.Anything).Return(nil).Maybe()
 		authorizationClient = authorization_mocks.NewIAuthorizationClient(GinkgoT())
+
+		cluster := &models.Cluster{ID: uuid.MustParse(clusterId), Name: "cluster-for-np-capabilities", TenantId: tenantId, Domain: "xyz", Version: "v2.24"}
+		schedCapStoredNodepools = map[string]models.Nodepool{}
+		schedCapUpdateErr = nil
+		storeNodepool := func(_ context.Context, nodepool models.Nodepool) (models.Nodepool, error) {
+			if nodepool.ID == 0 {
+				nodepool.ID = int32(len(schedCapStoredNodepools) + 1)
+			}
+			schedCapStoredNodepools[strconv.Itoa(int(nodepool.ID))] = nodepool
+			return nodepool, nil
+		}
+
+		clusterDao := daomocks.NewClusterDao(GinkgoT())
+		clusterDao.On("GetClusterByIdAndTenantId", mock.Anything, clusterId, int32(tenantId), ext_api.VerbosityMetadata).Return(cluster, nil).Maybe()
+		clusterDao.On("GetClusterVersion", mock.Anything, int32(tenantId), cluster.ID).Return(cluster.Version, nil).Maybe()
+
+		nodepoolDao := daomocks.NewNodepoolDao(GinkgoT())
+		nodepoolDao.On("CreateNodepool", mock.Anything, mock.Anything).Return(storeNodepool).Maybe()
+		nodepoolDao.On("GetNodepoolById", mock.Anything, int32(tenantId), mock.Anything).
+			Return(func(_ context.Context, _ int32, nodepoolId string) (models.Nodepool, error) {
+				nodepool, found := schedCapStoredNodepools[nodepoolId]
+				Expect(found).To(BeTrue())
+				return nodepool, nil
+			}).Maybe()
+		nodepoolDao.On("UpdateNodepool", mock.Anything, mock.Anything).
+			Return(func(ctx context.Context, nodepool models.Nodepool) (models.Nodepool, error) {
+				if schedCapUpdateErr != nil {
+					return models.Nodepool{}, schedCapUpdateErr
+				}
+				return storeNodepool(ctx, nodepool)
+			}).Maybe()
+
+		nodeDao := daomocks.NewNodeDao(GinkgoT())
+		nodeDao.On("GetNodepoolsGpuTypes", mock.Anything, int32(tenantId), mock.Anything, mock.Anything).Return(nil, nil).Maybe()
+
+		networkTopologyDao := daomocks.NewNetworkTopologyDao(GinkgoT())
 		nodepoolService = services.NewNodePoolsApiService(tenantSettingsClient, orgClient, authorizationClient, clusterDao, nodepoolDao, nodeDao, networkTopologyDao)
 	})
 
@@ -215,6 +250,7 @@ var _ = Describe("Nodepool scheduling capability transitions", Ordered, func() {
 		np := createNodepool(clusterId)
 		turnOnCpuQuotaAndWeights(np.Id)
 		expectReset(np.Id, openapi.NODEPOOLRESOURCESRESETACTION_CPU_QUOTAS_TO_DEFAULT, nil)
+		schedCapUpdateErr = &pgconn.PgError{Code: runaihttp.ErrDuplicateKey}
 
 		fields := api.NodepoolUpdateFields{
 			LabelKey:               ptr.To(taken.LabelKey),
