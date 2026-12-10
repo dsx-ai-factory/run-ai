@@ -5,21 +5,17 @@
 
 <template>
   <q-td :style="statusOptions.colStyle">
-    <div v-if="statusOptions.tooltipLines?.length" class="status-cell">
+    <div v-if="statusOptions.tooltipLines?.length" class="status-cell row items-center no-wrap">
       <runai-status :options="statusOptions">
         <template #tooltip>
           <runai-tooltip
-            class="status-cell-info"
+            class="q-ml-auto q-pa-none"
             icon="ph-bold ph-info"
             aria-label="Show status information"
             :tooltip-text="statusOptions.tooltipLines.join('. ')"
             tooltip-position="right"
             :width="statusOptions.tooltipMaxWidth || '300px'"
-            :popup-class="
-              statusOptions.tooltipLineDividers
-                ? 'status-cell-tooltip status-cell-issues-tooltip'
-                : 'status-cell-tooltip'
-            "
+            :popup-class="statusOptions.tooltipLineDividers ? 'status-cell-issues-tooltip' : undefined"
             interactive
             @click.stop
           >
@@ -28,7 +24,7 @@
                 v-if="statusOptions.tooltipLineDividers"
                 tag="ul"
                 separator
-                class="status-cell-issues-list"
+                class="status-cell-issues-list q-ma-none q-pa-none"
                 aria-label="Status details"
                 tabindex="0"
               >
@@ -89,8 +85,6 @@ export default defineComponent({
 </script>
 <style lang="scss" scoped>
 .status-cell {
-  display: flex;
-  align-items: center;
   gap: var(--space-3xs);
 
   :deep(.q-spinner) {
@@ -98,22 +92,7 @@ export default defineComponent({
   }
 }
 
-.status-cell-info {
-  min-width: 24px;
-  min-height: 24px;
-  margin-inline-start: auto;
-  padding: 0;
-}
-
-:global(.q-tooltip.status-cell-tooltip) {
-  padding: 10px;
-  border-radius: 3px;
-  box-shadow: var(--shadow-s, 0 1px 6px rgb(0 0 0 / 15%));
-  line-height: 1.4;
-  overflow-wrap: anywhere;
-}
-
-:global(.q-tooltip.status-cell-tooltip.status-cell-issues-tooltip) {
+:global(.q-tooltip.status-cell-issues-tooltip) {
   width: calc(100vw - 32px);
   padding: 0;
   overflow: hidden;
@@ -122,16 +101,8 @@ export default defineComponent({
 .status-cell-issues-list {
   max-height: min(336px, calc(100dvh - 52px));
   overflow-y: auto;
-  scrollbar-gutter: stable;
-  scrollbar-width: thin;
+  overflow-wrap: anywhere;
   user-select: text;
   list-style: none;
-  margin: 0;
-  padding: 0;
-
-  .q-item {
-    min-height: 0;
-    padding: 12px 10px;
-  }
 }
 </style>
