@@ -178,7 +178,7 @@ require (
 	github.com/onsi/gomega v1.45.0
 	github.com/stretchr/testify v1.12.1
 	gorm.io/gorm v1.31.2
-	k8s.io/utils v0.0.0-20261203222508-229abab9d2c4
+	k8s.io/utils v0.0.0-20261209134722-0fdc4ec4e9cd
 )
 
 replace github.com/dsx-ai-factory/run-ai/control-plane/authorization v0.0.0 => ../authorization
