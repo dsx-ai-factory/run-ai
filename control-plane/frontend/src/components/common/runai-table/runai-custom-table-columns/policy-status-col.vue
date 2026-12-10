@@ -71,7 +71,6 @@ const options = computed<IPolicyListStatusOptions>(() => getFieldContent(props.c
 }
 
 .policy-status-info {
-  --icon-size-default: 14px;
   min-width: 24px;
   min-height: 24px;
   padding: 0;
