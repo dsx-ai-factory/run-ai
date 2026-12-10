@@ -85,7 +85,7 @@ Check these rules before you submit:
 * For `httpRoute`, `parentRefs` must name a Gateway that exists in your cluster.
 * Networking is set when you submit the workload. A workload update keeps the existing networking configuration.
 
-The cluster checks these rules after the API accepts the request. If a rule fails, the submit request still succeeds, and the workload reports the error.
+The cluster enforces these rules when it validates the workload networking configuration.
 
 </Warning>
 
