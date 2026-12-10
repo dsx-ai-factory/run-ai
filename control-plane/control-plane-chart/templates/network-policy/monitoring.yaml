@@ -1,9 +1,13 @@
 {{- define "control-plane.metricsPort" -}}
 {{- $component := . -}}
+{{- $portName := ($component.serviceMonitor).port | default "metrics" -}}
 {{- $port := 9090 -}}
+{{- if eq $portName "http" }}
+{{- $port = $component.service.port }}
+{{- end }}
 {{- range (($component.service).extraPorts) }}
-{{- if eq .name "metrics" }}
-{{- $port = .port }}
+{{- if eq .name $portName }}
+{{- $port = (.targetPort | default .port) }}
 {{- end }}
 {{- end }}
 {{- $port -}}

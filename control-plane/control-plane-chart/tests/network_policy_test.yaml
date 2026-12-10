@@ -167,6 +167,44 @@ tests:
           path: spec.ingress[0].ports[0].port
           value: 9999
 
+  - it: should honor targetPort over the Service port when they differ
+    set:
+      metricsService:
+        serviceMonitor:
+          enabled: true
+        service:
+          extraPorts:
+            - name: metrics
+              port: 9999
+              targetPort: 9100
+              protocol: TCP
+    template: templates/network-policy/monitoring.yaml
+    asserts:
+      - hasDocuments:
+          count: 1
+      - equal:
+          path: spec.ingress[0].ports[0].port
+          value: 9100
+
+  - it: should resolve the metrics port via serviceMonitor.port instead of assuming the name "metrics"
+    set:
+      metricsService:
+        serviceMonitor:
+          enabled: true
+          port: custom-metrics
+        service:
+          extraPorts:
+            - name: custom-metrics
+              port: 9999
+              protocol: TCP
+    template: templates/network-policy/monitoring.yaml
+    asserts:
+      - hasDocuments:
+          count: 1
+      - equal:
+          path: spec.ingress[0].ports[0].port
+          value: 9999
+
   - it: should render only the single namespace-wide policy, not per-service ones, when the global flag is already on
     set:
       global.config.serviceMonitorEnabled: true
