@@ -7,8 +7,8 @@ package cluster_installation
 
 import (
 	"bytes"
-	"encoding/json"
 	"net/url"
+	"strconv"
 	"strings"
 	"text/template"
 
@@ -110,7 +110,7 @@ func (v *ClusterInstallServiceImpl) GetGuidedInstallationString(data *Installati
 	}
 	fipsModeValue := ""
 	if data.FipsMode != "" {
-		fipsModeValue = quoteYamlString(data.FipsMode)
+		fipsModeValue = yamlScalar(data.FipsMode)
 	}
 	return render(guidedInstallationTemplate, guidedInstallationData{
 		IngressClass:       yamlScalar(ingressClass),
@@ -190,29 +190,11 @@ func controlPlaneUrl(host string) string {
 	return "https://" + host
 }
 
-// yamlScalar quotes non-plain values so a newline cannot end the heredoc early.
+// yamlScalar renders value as a one-line YAML scalar. A newline is escaped so it cannot end the heredoc early.
 func yamlScalar(value string) string {
-	if isPlainYamlScalar(value) {
-		return value
+	if strings.ContainsAny(value, "\r\n") {
+		return strconv.Quote(value)
 	}
-	return quoteYamlString(value)
-}
-
-func quoteYamlString(value string) string {
-	var buf bytes.Buffer
-	encoder := json.NewEncoder(&buf)
-	encoder.SetEscapeHTML(false)
-	_ = encoder.Encode(value)
-	return strings.TrimSuffix(buf.String(), "\n")
-}
-
-func isPlainYamlScalar(value string) bool {
-	for i, r := range value {
-		alphanumeric := r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9'
-		if !alphanumeric && (i == 0 || !strings.ContainsRune("._:/-", r)) {
-			return false
-		}
-	}
-	var decoded any
-	return value != "" && yaml.Unmarshal([]byte(value), &decoded) == nil && decoded == value
+	out, _ := yaml.Marshal(value)
+	return strings.TrimSuffix(string(out), "\n")
 }

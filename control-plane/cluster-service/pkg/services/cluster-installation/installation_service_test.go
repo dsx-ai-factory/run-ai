@@ -724,7 +724,7 @@ chmod +x runai-installer`))
 
 		result := service.GetGuidedInstallationString(data)
 
-		Expect(result).To(ContainSubstring(`  version: "<VERSION>"`))
+		Expect(result).To(ContainSubstring("  version: <VERSION>\n"))
 		Expect(result).To(ContainSubstring(`  name: "evil\nEOF\nrm -rf /"`))
 		Expect(strings.Count(result, "\nEOF\n")).To(Equal(1))
 	})
@@ -772,7 +772,7 @@ chmod +x runai-installer`))
 	It("writes the configured FIPS mode as a string", func() {
 		data := &clusterinstallation.InstallationData{Version: "3.1.0", FipsMode: "only"}
 
-		Expect(service.GetGuidedInstallationString(data)).To(ContainSubstring("  bootstrapTokenPath: /path/to/bootstrap-token\n  customHelmValues:\n    global:\n      fipsMode: \"only\"\n"))
+		Expect(service.GetGuidedInstallationString(data)).To(ContainSubstring("  bootstrapTokenPath: /path/to/bootstrap-token\n  customHelmValues:\n    global:\n      fipsMode: only\n"))
 	})
 
 	It("omits the FIPS block when no mode is configured", func() {
@@ -785,11 +785,7 @@ chmod +x runai-installer`))
 		func(requested string, current string, expected string) {
 			data := &clusterinstallation.InstallationData{Version: requested, CurrentVersion: current, InstallerPlatform: "linux-x86"}
 
-			inConfig := expected
-			if expected == "<VERSION>" {
-				inConfig = `"<VERSION>"`
-			}
-			Expect(service.GetGuidedInstallationString(data)).To(ContainSubstring("  version: " + inConfig + "\n"))
+			Expect(service.GetGuidedInstallationString(data)).To(ContainSubstring("  version: " + expected + "\n"))
 			Expect(service.GetGuidedInstallerDownloadString(data)).To(ContainSubstring("/download/" + expected + "/"))
 		},
 		Entry("latest constraint", ">0.0.0-0", "3.1.2", "3.1.2"),
