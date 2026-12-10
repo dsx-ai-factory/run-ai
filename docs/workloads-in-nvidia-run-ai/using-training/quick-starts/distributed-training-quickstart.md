@@ -19,14 +19,6 @@ Before you start, make sure:
 * You have created a [project](../../../platform-management/aiinitiatives/organization/projects.md) or have one created for you.
 * The project has an assigned quota of at least 1 GPU.
 
-<Note>
-
-**Note**
-
-Flexible workload submission is enabled by default. If unavailable, contact your administrator to enable it under **General settings** → Workloads → Flexible workload submission.
-
-</Note>
-
 ## Step 1: Logging In
 
 <Tabs>
@@ -59,7 +51,7 @@ To use the API, you will need to obtain a token as shown in [API authentication]
 
 <Tabs>
 
-<Tab title="UI - Flexible">
+<Tab title="UI">
 
 1. Go to the Workload manager → Workloads
 2. Click **+NEW WORKLOAD** and select **Training**
@@ -84,47 +76,6 @@ To use the API, you will need to obtain a token as shown in [API authentication]
       * Optional: set the **CPU memory per pod** - 100 MB (default)
 13. Click **CONTINUE**
 14. Click **CREATE TRAINING**
-
-</Tab>
-
-<Tab title="UI - Original">
-
-1. Go to the Workload manager → Workloads
-2. Click **+NEW WORKLOAD** and select **Training**
-3. Select under which **cluster** to create the workload
-4. Select the **project** in which your workload will run
-5. Under **Workload architecture,** select **Distributed**
-6. Select **PyTorch** as the distributed framework and the distributed training configuration to **Worker & master**
-7. Select **Start from scratch** to launch a new workload quickly
-8. Enter a **name** for the training workload (if the name already exists in the project, you will be requested to submit a different name)
-9.  Click **CONTINUE**
-
-    In the next step:
-10. Create an environment for your workload
-
-    * Click **+NEW ENVIRONMENT**
-    * Enter pytorch-dt as the **name** for the environment. The name must be unique.
-    * Enter `kubeflow/pytorch-dist-mnist:latest` as the **Image URL**
-    * Set the runtime settings for the environment. Click **+COMMAND & ARGUMENTS** and enter the arguments - `--epochs 100`
-    * Click **CREATE ENVIRONMENT**
-
-    The newly created environment will be selected automatically
-11. Select the **‘small-fraction’** compute resource for your workload
-
-    * If ‘small-fraction’ is not displayed in the gallery, follow the below steps:
-      * Click **+NEW COMPUTE RESOURCE**
-      * Enter small-fraction as the **name** for the compute resource. The name must be unique.
-      * Set **GPU devices** per pod - 1
-      * Enable **GPU fractioning** to set the GPU memory per device:
-        * Select **% (of device)** - Fraction of a GPU device’s memory
-        * Set the memory **Request** - 10 (the workload will allocate 10% of the GPU memory)
-      * Optional: set the **CPU compute per pod** - 0.1 cores (default)
-      * Optional: set the **CPU memory per pod** - 100 MB (default)
-      * Click **CREATE COMPUTE RESOURCE**
-
-    The newly created compute resource will be selected automatically
-12. Click **CONTINUE**
-13. Click **CREATE TRAINING**
 
 </Tab>
 
