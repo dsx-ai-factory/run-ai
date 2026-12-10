@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/dsx-ai-factory/run-ai/runai-application-packages/convutils"
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/runaidb"
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/runaidb/orm"
 
@@ -69,7 +70,7 @@ func createComputeAssetInTransaction(ctx context.Context, tx orm.DB, request api
 
 	return &api.ComputeAsset{
 		Meta: *assetMeta,
-		Spec: dbmodel.LegacyCompatibleComputeAsset(ComputeAssetRec.ComputeAssetSpec),
+		Spec: dbmodel.LegacyCompatibleComputeAsset(convutils.Deref(request.Spec, api.ComputeAssetSpec{})),
 	}, nil
 }
 
@@ -173,14 +174,12 @@ func updateComputeAssetInTransaction(ctx context.Context, tx orm.DB, id string,
 		return nil, assetMeta, database.Error(database.UPDATE, api.ASSETKIND_COMPUTE).WithDetails(err)
 	}
 
-	var responseSpec api.ComputeAssetSpec
 	if request.Spec != nil {
 		stored, err := dbmodel.ComputeAssetForDB(*request.Spec)
 		if err != nil {
 			return nil, assetMeta, api.NewValidationError(err.Error())
 		}
 		computeAssetUpdate.ComputeAssetSpec = stored
-		responseSpec = dbmodel.LegacyCompatibleComputeAsset(stored)
 	}
 
 	saveRows, saveErr := tx.Where(recId).Save(&computeAssetUpdate)
@@ -194,7 +193,7 @@ func updateComputeAssetInTransaction(ctx context.Context, tx orm.DB, id string,
 
 	return &api.ComputeAsset{
 		Meta: assetMeta.ToApiAssetMeta(),
-		Spec: responseSpec,
+		Spec: dbmodel.LegacyCompatibleComputeAsset(convutils.Deref(request.Spec, api.ComputeAssetSpec{})),
 	}, assetMeta, nil
 }
 

@@ -1912,7 +1912,7 @@ export interface ComputeAssetSpec {
      */
     'gpuRequestType'?: GpuRequestType | null;
     /**
-     * Exact device model label value required on the workload\'s nodes. Only the lowercase value any clears the model restriction.
+     * Exact GPU model label required by the compute asset. Omit or set to null for any GPU model. The lowercase string \"any\" is reserved and rejected.
      * @type {string}
      * @memberof ComputeAssetSpec
      */
@@ -2036,7 +2036,7 @@ export interface ComputeCreationRequestSpec {
      */
     'gpuRequestType'?: GpuRequestType | null;
     /**
-     * Exact device model label value required on the workload\'s nodes. Only the lowercase value any clears the model restriction.
+     * Exact GPU model label required by the compute asset. Omit or set to null for any GPU model. The lowercase string \"any\" is reserved and rejected.
      * @type {string}
      * @memberof ComputeCreationRequestSpec
      */

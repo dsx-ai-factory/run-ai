@@ -687,21 +687,46 @@ var _ = Describe("compute asset specific tests", func() {
 		},
 			Entry("omitted", map[string]any{}),
 			Entry("null", map[string]any{"gpuType": nil}),
-			Entry("lowercase any", map[string]any{"gpuType": "any"}),
 		)
 
-		DescribeTable("only treats lowercase any as an unconstrained model", func(input string, expected *string) {
+		It("creates an unrestricted asset with a null GPU type", func() {
 			creation := buildRandomTenantCompute()
-			creation.Spec = &api.ComputeAssetSpec{GpuType: &input}
-			asset, _, _ := createComputeAsset(creation, router, headerForAdmin(randoms))
-			Expect(asset.Spec.GpuType).To(Equal(expected))
-			validateAssetSpec(randoms, router, urlCompute, asset.Meta.Id, &api.ComputeAssetSpec{GpuType: expected})
-		},
-			Entry("reserved value", "any", (*string)(nil)),
-			Entry("case-sensitive model", "Any", convutils.Ref("Any")),
-		)
+			req := httptest.NewRequest(http.MethodPost, urlCompute, makePayload(map[string]any{
+				"meta": creation.Meta, "spec": map[string]any{"gpuType": nil},
+			}))
+			req.Header = *headerForAdmin(randoms)
+			res := httptest.NewRecorder()
+			router.ServeHTTP(res, req)
+			Expect(res.Code).To(Equal(http.StatusAccepted), res.Body.String())
+			var asset api.ComputeAsset
+			Expect(json.Unmarshal(res.Body.Bytes(), &asset)).To(Succeed())
+			Expect(asset.Spec.GpuType).To(BeNil())
+			validateAssetSpec(randoms, router, urlCompute, asset.Meta.Id, &api.ComputeAssetSpec{})
+		})
 
-		DescribeTable("rejects malformed model labels", func(model string) {
+		It("preserves case-sensitive model labels", func() {
+			creation := buildRandomTenantCompute()
+			creation.Spec = &api.ComputeAssetSpec{GpuType: convutils.Ref("Any")}
+			asset, _, _ := createComputeAsset(creation, router, headerForAdmin(randoms))
+			Expect(asset.Spec.GpuType).To(HaveValue(Equal("Any")))
+			validateAssetSpec(randoms, router, urlCompute, asset.Meta.Id, creation.Spec)
+		})
+
+		It("rejects lowercase any on replacement and preserves the saved model", func() {
+			creation := buildRandomTenantCompute()
+			creation.Spec = &api.ComputeAssetSpec{GpuType: convutils.Ref("H100")}
+			asset, _, _ := createComputeAsset(creation, router, headerForAdmin(randoms))
+			update := map[string]any{"meta": map[string]string{"name": creation.Meta.Name}, "spec": map[string]string{"gpuType": "any"}}
+			req := httptest.NewRequest(http.MethodPut, urlCompute+"/"+asset.Meta.Id, makePayload(update))
+			req.Header = *headerForAdmin(randoms)
+			res := httptest.NewRecorder()
+			router.ServeHTTP(res, req)
+			Expect(res.Code).To(Equal(http.StatusBadRequest))
+			Expect(res.Body.String()).To(ContainSubstring("use null or omit gpuType"))
+			validateAssetSpec(randoms, router, urlCompute, asset.Meta.Id, creation.Spec)
+		})
+
+		DescribeTable("rejects invalid compute asset GPU types", func(model string) {
 			creation := buildRandomTenantCompute()
 			creation.Spec = &api.ComputeAssetSpec{GpuType: &model}
 			req := httptest.NewRequest(http.MethodPost, urlCompute, makePayload(creation))
@@ -711,6 +736,7 @@ var _ = Describe("compute asset specific tests", func() {
 			Expect(res.Code).To(Equal(http.StatusBadRequest), res.Body.String())
 		},
 			Entry("empty", ""),
+			Entry("reserved lowercase string", "any"),
 			Entry("contains a slash", "NVIDIA/H100"),
 			Entry("exceeds label length", strings.Repeat("a", 64)),
 		)

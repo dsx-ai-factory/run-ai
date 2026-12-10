@@ -8,7 +8,6 @@ package dbmodel
 import (
 	"github.com/dsx-ai-factory/run-ai/control-plane/assets-service/generated/pkg/api"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-and-policies/gpucompat"
-	clusterconstants "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants"
 )
 
 func NormalizeLegacyComputeAsset(source api.ComputeAssetSpec) (api.ComputeAssetSpec, error) {
@@ -25,14 +24,11 @@ func NormalizeLegacyComputeAsset(source api.ComputeAssetSpec) (api.ComputeAssetS
 	return source, nil
 }
 
-// ComputeAssetForDB canonicalizes model selection and maps memory aliases to their storage columns.
+// ComputeAssetForDB uses the existing columns; aliases are API-only fields.
 func ComputeAssetForDB(source api.ComputeAssetSpec) (api.ComputeAssetSpec, error) {
 	source, err := NormalizeLegacyComputeAsset(source)
 	if err != nil {
 		return api.ComputeAssetSpec{}, err
-	}
-	if source.GpuType != nil && *source.GpuType == clusterconstants.GPUTypeAny {
-		source.GpuType = nil
 	}
 	source.GpuPortionRequest, source.GpuPortionLimit = source.GpuMemoryPortionRequest, source.GpuMemoryPortionLimit
 	source.GpuMemoryPortionRequest, source.GpuMemoryPortionLimit = nil, nil

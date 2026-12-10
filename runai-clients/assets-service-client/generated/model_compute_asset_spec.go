@@ -50,7 +50,7 @@ type ComputeAssetSpec struct {
 	// Deprecated
 	GpuPortionRequest NullableFloat64        `json:"gpuPortionRequest,omitempty"`
 	GpuRequestType    NullableGpuRequestType `json:"gpuRequestType,omitempty"`
-	// Exact device model label value required on the workload's nodes. Only the lowercase value any clears the model restriction.
+	// Exact GPU model label required by the compute asset. Omit or set to null for any GPU model. The lowercase string \"any\" is reserved and rejected.
 	GpuType NullableString `json:"gpuType,omitempty"`
 	// A large /dev/shm device to mount into a container running the created workload. An shm is a shared file system mounted on RAM.
 	LargeShmRequest NullableBool `json:"largeShmRequest,omitempty"`

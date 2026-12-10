@@ -110,7 +110,7 @@ type ComputeAssetSpec struct {
 	GpuRequestType *GpuRequestType `json:"gpuRequestType,omitempty" gorm:""`
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
 
-	// Exact device model label value required on the workload's nodes. Only the lowercase value any clears the model restriction.
+	// Exact GPU model label required by the compute asset. Omit or set to null for any GPU model. The lowercase string \"any\" is reserved and rejected.
 	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
 	//GpuType *string `json:"gpuType,omitempty"`
 	GpuType *string `json:"gpuType,omitempty" gorm:""`

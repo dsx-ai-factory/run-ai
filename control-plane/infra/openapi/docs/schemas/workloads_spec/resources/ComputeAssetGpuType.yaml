@@ -1,0 +1,6 @@
+description: Exact GPU model label required by the compute asset. Omit or set to null for any GPU model. The lowercase string "any" is reserved and rejected.
+type: string
+nullable: true
+minLength: 1
+maxLength: 63
+example: NVIDIA-H100-80GB-HBM3

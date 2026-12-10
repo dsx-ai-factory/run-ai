@@ -10,9 +10,6 @@ import (
 )
 
 const (
-	// GPUTypeAny clears the GPU model restriction in a workload or compute asset.
-	GPUTypeAny = "any"
-
 	NamespaceRunAi       = "runai"
 	RunaiNamespacePrefix = NamespaceRunAi + "-"
 

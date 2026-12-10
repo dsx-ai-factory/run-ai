@@ -15,7 +15,6 @@ import (
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-and-policies/composer"
 	workloadsApi "github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/client/generated"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/clients/clusterservice"
-	clusterconstants "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants"
 )
 
 const (
@@ -76,7 +75,7 @@ func resolveWorkloadAccelerators(
 				return nil, workloadsApi.NewSubmissionErrorV2(http.StatusBadRequest, role.field+"."+err.Message)
 			}
 		}
-		if model == clusterconstants.GPUTypeAny {
+		if model == "any" {
 			role.spec.UnsetGpuType()
 			model = ""
 		}

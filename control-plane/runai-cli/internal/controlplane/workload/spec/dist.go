@@ -168,7 +168,7 @@ func GenerateWorkerSpec(gs *GeneralSpec, ctx context.Context, clusterId string, 
 		!inheritsFractionalGPU(gs.fullSpec.Compute.Get(), gs.templateWorkerCompute) {
 		// The API merges template fields before resolving "any". Omitting
 		// gpuType here would restore the template's model on a CPU worker.
-		gs.fullSpec.SetGpuType(clusterconstants.GPUTypeAny)
+		gs.fullSpec.SetGpuType("any")
 	}
 	workerSpec := gs.fullSpec.DistributedSpecSpec
 	return &workerSpec, nil

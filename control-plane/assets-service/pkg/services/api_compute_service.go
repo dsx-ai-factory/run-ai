@@ -302,6 +302,9 @@ func (s *ComputeApiService) UpdateComputeAssetById(ctx context.Context, id strin
 
 func validateComputeSpec(computeSpec api.ComputeAssetSpec, supportMultiFraction bool) *api.Error {
 	if computeSpec.GpuType != nil {
+		if *computeSpec.GpuType == "any" {
+			return api.NewValidationError(`gpuType "any" is reserved; use null or omit gpuType for any GPU model`)
+		}
 		if _, _, err := composer.ResolveGPUSelection(computeSpec.GpuType, nil); err != nil {
 			return api.NewValidationError(err.Message)
 		}

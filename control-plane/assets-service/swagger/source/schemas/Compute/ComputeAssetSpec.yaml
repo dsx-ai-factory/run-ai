@@ -32,7 +32,7 @@ properties:
   gpuRequestType:
     $ref: ../../../../../infra/openapi/docs/schemas/workloads_spec/compute/GpuRequestType.yaml
   gpuType:
-    $ref: ../../../../../infra/openapi/docs/schemas/workloads_spec/resources/GpuType.yaml
+    $ref: ../../../../../infra/openapi/docs/schemas/workloads_spec/resources/ComputeAssetGpuType.yaml
   largeShmRequest:
     $ref: ../../../../../infra/openapi/docs/schemas/workloads_spec/compute/LargeShmRequest.yaml
 type: object
