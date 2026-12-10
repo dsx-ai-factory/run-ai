@@ -18659,7 +18659,7 @@ paths:
       x-authorize:
         resource-type: workloads
         action: read
-        id: workloadId
+        resource-id: workloadId
       tags:
         - Events
       parameters:
