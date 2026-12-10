@@ -781,6 +781,23 @@ chmod +x runai-installer`))
 		Expect(service.GetGuidedInstallationString(data)).NotTo(ContainSubstring("fipsMode"))
 	})
 
+	DescribeTable("resolves a non-concrete version to the control plane version",
+		func(requested string, current string, expected string) {
+			data := &clusterinstallation.InstallationData{Version: requested, CurrentVersion: current, InstallerPlatform: "linux-x86"}
+
+			inConfig := expected
+			if expected == "<VERSION>" {
+				inConfig = `"<VERSION>"`
+			}
+			Expect(service.GetGuidedInstallationString(data)).To(ContainSubstring("  version: " + inConfig + "\n"))
+			Expect(service.GetGuidedInstallerDownloadString(data)).To(ContainSubstring("/download/" + expected + "/"))
+		},
+		Entry("latest constraint", ">0.0.0-0", "3.1.2", "3.1.2"),
+		Entry("concrete version wins", "3.1.0", "3.1.2", "3.1.0"),
+		Entry("current version is a dev build", ">0.0.0-0", "0.0.0-dev", "<VERSION>"),
+		Entry("current version is unknown", ">0.0.0-0", "", "<VERSION>"),
+	)
+
 	It("falls back to a placeholder domain when the cluster URL has no host", func() {
 		data := &clusterinstallation.InstallationData{Version: "3.1.0", RemoteClusterUrl: ""}
 

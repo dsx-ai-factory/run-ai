@@ -433,15 +433,21 @@ func (s *ClustersApiService) mintInstallerBootstrapToken(ctx context.Context, cl
 	return s.idmClient.MintInstallerBootstrapToken(ctx, "", clusterUuid)
 }
 
-func (s *ClustersApiService) getClusterInstallationInfo(ctx context.Context, clusterUuid string) (string, *string, *time.Time, error) {
+type clusterInstallationInfo struct {
+	name         string
+	ingressClass *string
+	lastLiveness *time.Time
+}
+
+func (s *ClustersApiService) getClusterInstallationInfo(ctx context.Context, clusterUuid string) (clusterInstallationInfo, error) {
 	tenantId, apiErr := extractTenantIdFromCtxAndClusterId(ctx, s.clusterDao, clusterUuid)
 	if apiErr != nil {
-		return "", nil, nil, fmt.Errorf("failed to extract tenant ID: %w", errors.New(apiErr.Message))
+		return clusterInstallationInfo{}, fmt.Errorf("failed to extract tenant ID: %w", errors.New(apiErr.Message))
 	}
 
 	cluster, err := s.clusterDao.GetClusterByIdAndTenantId(ctx, clusterUuid, tenantId, ext_api.VerbosityFull)
 	if err != nil {
-		return "", nil, nil, fmt.Errorf("failed to get cluster: %w", errors.New(err.Message))
+		return clusterInstallationInfo{}, fmt.Errorf("failed to get cluster: %w", errors.New(err.Message))
 	}
 
 	var ingressClass *string
@@ -449,7 +455,7 @@ func (s *ClustersApiService) getClusterInstallationInfo(ctx context.Context, clu
 		ingressClass = cluster.Status.Config.IngressClass
 	}
 
-	return cluster.Name, ingressClass, cluster.LastLiveness, nil
+	return clusterInstallationInfo{name: cluster.Name, ingressClass: ingressClass, lastLiveness: cluster.LastLiveness}, nil
 }
 
 func (s *ClustersApiService) GetClusterInstallInfoByUuid(ctx context.Context, clusterUuid string, version string, remoteClusterUrl string, platform string) (api.ImplResponse, error) {
@@ -460,7 +466,7 @@ func (s *ClustersApiService) GetClusterInstallInfoByUuid(ctx context.Context, cl
 		}), nil
 	}
 
-	clusterName, ingressClass, lastLiveness, err := s.getClusterInstallationInfo(ctx, clusterUuid)
+	clusterInfo, err := s.getClusterInstallationInfo(ctx, clusterUuid)
 	if err != nil {
 		return NewErrorResponse(&api.Error{
 			Code:    http.StatusInternalServerError,
@@ -501,15 +507,16 @@ func (s *ClustersApiService) GetClusterInstallInfoByUuid(ctx context.Context, cl
 		RepoURL:              helmRepo.URL,
 		HelmRegistryUsername: helmRepo.Username,
 		PasswordPlaceholder:  helmRepo.PasswordPlaceholder,
-		IngressClass:         ingressClass,
-		LastLiveness:         lastLiveness,
+		IngressClass:         clusterInfo.ingressClass,
+		LastLiveness:         clusterInfo.lastLiveness,
 		FipsMode:             installationConfig.FipsMode,
 		CustomCAEnabled:      installationConfig.CustomCAEnabled,
 		Host:                 tenantUrl,
 		BootstrapToken:       bootstrapToken,
 		Uuid:                 clusterUuid,
-		ClusterName:          clusterName,
+		ClusterName:          clusterInfo.name,
 		InstallerPlatform:    platform,
+		CurrentVersion:       installationConfig.Version,
 		RemoteClusterUrl:     clusterUrl,
 		Version:              version,
 	}

@@ -40,7 +40,7 @@ var installerPlatforms = map[string]installerPlatform{
 	"mac-arm":   {label: "macOS, ARM64 (Apple Silicon)", asset: "darwin-arm64"},
 }
 
-var guidedInstallationTemplate, _ = template.New("GuidedInstallationStr").Parse(`cat > cluster.yaml <<'EOF'
+var guidedInstallationTemplate = template.Must(template.New("GuidedInstallationStr").Parse(`cat > cluster.yaml <<'EOF'
 install:
   mode: runai_cluster_only
   connectivity: connected
@@ -68,11 +68,11 @@ prerequisites:
     #version: "<gpu-operator-version>"
     #customHelmValues: {driver: {}}
 EOF
-./runai-installer install --config cluster.yaml --ngc-token-path {{.NgcTokenPath}} --yes`)
+./runai-installer install --config cluster.yaml --ngc-token-path {{.NgcTokenPath}} --yes`))
 
-var guidedInstallerDownloadTemplate, _ = template.New("GuidedInstallerDownloadStr").Parse(`# {{.Label}}
+var guidedInstallerDownloadTemplate = template.Must(template.New("GuidedInstallerDownloadStr").Parse(`# {{.Label}}
 curl -Lo runai-installer https://github.com/dsx-ai-factory/run-ai/releases/download/{{.Version}}/runai-installer-{{.Asset}}
-chmod +x runai-installer`)
+chmod +x runai-installer`))
 
 type guidedInstallationData struct {
 	IngressClass       string
@@ -115,7 +115,7 @@ func (v *ClusterInstallServiceImpl) GetGuidedInstallationString(data *Installati
 	return render(guidedInstallationTemplate, guidedInstallationData{
 		IngressClass:       yamlScalar(ingressClass),
 		Name:               yamlScalar(data.ClusterName),
-		Version:            yamlScalar(releaseTag(data.Version)),
+		Version:            yamlScalar(releaseTag(data)),
 		Domain:             yamlScalar(clusterDomain(data.RemoteClusterUrl)),
 		ControlPlaneUrl:    yamlScalar(controlPlaneUrl(data.Host)),
 		Uuid:               yamlScalar(data.Uuid),
@@ -136,7 +136,7 @@ func (v *ClusterInstallServiceImpl) GetGuidedInstallerDownloadString(data *Insta
 	}
 	return render(guidedInstallerDownloadTemplate, guidedInstallerDownloadData{
 		Label:   installer.label,
-		Version: releaseTag(data.Version),
+		Version: releaseTag(data),
 		Asset:   installer.asset,
 	})
 }
@@ -160,9 +160,11 @@ func supportsGuidedInstallation(desiredVersion string) bool {
 	return ver.Major() == 0 || !ver.LessThan(minGuidedInstallationVersion)
 }
 
-func releaseTag(version string) string {
-	if parsed, err := semver.NewVersion(version); err == nil && parsed.Major() != 0 {
-		return version
+func releaseTag(data *InstallationData) string {
+	for _, candidate := range []string{data.Version, data.CurrentVersion} {
+		if parsed, err := semver.NewVersion(candidate); err == nil && parsed.Major() != 0 {
+			return candidate
+		}
 	}
 	return guidedVersionPlaceholder
 }

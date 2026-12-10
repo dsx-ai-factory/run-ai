@@ -45,6 +45,7 @@ type InstallationData struct {
 	Uuid                 string
 	ClusterName          string
 	InstallerPlatform    string
+	CurrentVersion       string
 	RemoteClusterUrl     string
 	Version              string
 	IngressClass         *string
