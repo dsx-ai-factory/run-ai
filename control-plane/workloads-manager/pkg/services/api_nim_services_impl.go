@@ -59,9 +59,13 @@ func (nsi *NimServicesImpl) CreateNimService(ctx context.Context, request api.Ni
 		return nil, ToSubmissionError(policyErr)
 	}
 
+	sentRoutingSettings := sentLoadAwareRoutingSettings(request.Spec.LoadAwareRouting)
 	mutatedSpec, mutateErr := MutateWorkload[api.NimServiceSpec](&request.Spec, nil /*template spec when supported*/, policyDefaults)
 	if mutateErr != nil {
 		return nil, mutateErr
+	}
+	if routingErr := normalizeLoadAwareRouting(mutatedSpec, sentRoutingSettings); routingErr != nil {
+		return nil, routingErr
 	}
 
 	// Even though the prepare for mutation is primarily needed for mutation function, we also need to call it before validateSpecAgainstPolicy.
@@ -102,6 +106,9 @@ func (nsi *NimServicesImpl) CreateNimService(ctx context.Context, request api.Ni
 	}
 	if err := validateNimServingPortAuthFieldsConsistency(request.Spec.ServingPort); err != nil {
 		return nil, ToSubmissionError(err)
+	}
+	if routingErr := validateLoadAwareRouting(request.Spec.LoadAwareRouting); routingErr != nil {
+		return nil, routingErr
 	}
 	inferenceRouting := nimInferenceRouting(request.Spec)
 	if inferenceRouting != nil {
@@ -468,6 +475,9 @@ func (nsi *NimServicesImpl) UpdateNimServiceSpec(ctx context.Context, id string,
 	if err := validateNimServingPortAuthFieldsConsistency(mergedSpec.ServingPort); err != nil {
 		return nil, err
 	}
+	if routingErr := validateLoadAwareRouting(mergedSpec.LoadAwareRouting); routingErr != nil {
+		return nil, SubmissionErrorToApiError(routingErr)
+	}
 	inferenceRouting := nimInferenceRouting(mergedSpec)
 	if routingErr := validateInferenceRoutingUnchanged(qRecord.Configuration, inferenceRouting); routingErr != nil {
 		return nil, SubmissionErrorToApiError(routingErr)
@@ -487,6 +497,11 @@ func (nsi *NimServicesImpl) UpdateNimServiceSpec(ctx context.Context, id string,
 		return nil, apiErr
 	}
 
+	// Store the resolved routing fields, as create does. The request replaces the
+	// stored block, so an update that repeats only the opt-in would drop them.
+	if inferenceRouting != nil {
+		mergedSpec.LoadAwareRouting = inferenceRouting.LoadAwareRouting
+	}
 	ctx, ctxErr := nsi.updateContextWithMergedSpec(ctx, metadata, mergedSpec)
 	if ctxErr != nil {
 		return nil, api.NewError(http.StatusInternalServerError, "failed to update context with merged spec", ctxErr)
@@ -506,7 +521,7 @@ func (nsi *NimServicesImpl) UpdateNimServiceSpec(ctx context.Context, id string,
 		if err != nil {
 			return nil, err
 		}
-		networking, routingErr := resolveNIMServiceInferenceRouting(ctx, inferenceRouting, qRecord.ClusterId, existingNimService.Metadata.Name, netCfg)
+		networking, routingErr := resolveNIMServiceInferenceRouting(ctx, inferenceRouting, qRecord.ClusterId, existingNimService.Metadata.Name, netCfg, qRecord.Configuration)
 		if routingErr != nil {
 			return nil, SubmissionErrorToApiError(routingErr)
 		}

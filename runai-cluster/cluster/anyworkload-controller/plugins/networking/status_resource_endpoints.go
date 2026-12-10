@@ -58,6 +58,7 @@ func (p *Plugin) statusEndpoints(
 	status.SetCondition(foldExternalAccessConditions(accessResults))
 	if inference != nil {
 		status.SetCondition(inference.condition)
+		status.SetCondition(inference.served)
 	} else {
 		setInferenceEndpointDisabled(runner, status)
 	}

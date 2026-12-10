@@ -343,6 +343,29 @@ var _ = Describe("InferenceEndpoint Controller", func() {
 		Expect(dep.Spec.Template.Annotations[render.ConfigHashAnnotation]).NotTo(Equal(hashBefore), "pod template must change so the EPP restarts")
 	})
 
+	DescribeTable("reads the metrics of the model server",
+		func(modelServer inferencev1alpha1.ModelServer, extractor string) {
+			Expect(k8sClient.Get(ctx, request.NamespacedName, endpoint)).To(Succeed())
+			endpoint.Spec.Epp.ModelServer = modelServer
+			Expect(k8sClient.Update(ctx, endpoint)).To(Succeed())
+			_, err := reconciler.Reconcile(ctx, request)
+			Expect(err).NotTo(HaveOccurred())
+
+			cm := &corev1.ConfigMap{}
+			Expect(k8sClient.Get(ctx, types.NamespacedName{Name: eppName, Namespace: ns}, cm)).To(Succeed())
+			Expect(cm.Data["default-plugins.yaml"]).To(MatchRegexp(extractor))
+		},
+		Entry("omitted reads vLLM metrics, the GIE default", inferencev1alpha1.ModelServer(""), `type: "?core-metrics-extractor"?\n\s*schedulingProfiles:`),
+		Entry("vllm reads vLLM metrics, the GIE default", inferencev1alpha1.ModelServerVLLM, `type: "?core-metrics-extractor"?\n\s*schedulingProfiles:`),
+		Entry("sglang reads SGLang metrics", inferencev1alpha1.ModelServerSGLang, `type: "?core-metrics-extractor"?\n\s+parameters:\n\s+defaultEngine: "?sglang"?\n`),
+	)
+
+	It("rejects a model server outside the enum", func() {
+		Expect(k8sClient.Get(ctx, request.NamespacedName, endpoint)).To(Succeed())
+		endpoint.Spec.Epp.ModelServer = "trtllm"
+		Expect(k8sClient.Update(ctx, endpoint)).To(MatchError(ContainSubstring("spec.epp.modelServer")))
+	})
+
 	It("waits for the updated EPP Deployment before reporting new scorer settings Ready", func() {
 		_, err := reconciler.Reconcile(ctx, request)
 		Expect(err).NotTo(HaveOccurred())

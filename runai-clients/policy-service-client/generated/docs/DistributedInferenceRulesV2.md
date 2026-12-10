@@ -5,7 +5,7 @@
 Name | Type | Description | Notes
 ------------ | ------------- | ------------- | -------------
 **Category** | Pointer to [**NullableStringRules**](StringRules.md) |  | [optional] 
-**LoadAwareRouting** | Pointer to [**NullableBooleanRules**](BooleanRules.md) |  | [optional] 
+**LoadAwareRouting** | Pointer to [**NullableLoadAwareRoutingRules**](LoadAwareRoutingRules.md) |  | [optional] 
 **NodePools** | Pointer to [**NullableArrayRules**](ArrayRules.md) |  | [optional] 
 **Preemptibility** | Pointer to [**NullablePreemptibilityRules**](PreemptibilityRules.md) |  | [optional] 
 **PriorityClass** | Pointer to [**NullableStringRules**](StringRules.md) |  | [optional] 
@@ -73,20 +73,20 @@ HasCategory returns a boolean if a field has been set.
 UnsetCategory ensures that no value is present for Category, not even an explicit nil
 ### GetLoadAwareRouting
 
-`func (o *DistributedInferenceRulesV2) GetLoadAwareRouting() BooleanRules`
+`func (o *DistributedInferenceRulesV2) GetLoadAwareRouting() LoadAwareRoutingRules`
 
 GetLoadAwareRouting returns the LoadAwareRouting field if non-nil, zero value otherwise.
 
 ### GetLoadAwareRoutingOk
 
-`func (o *DistributedInferenceRulesV2) GetLoadAwareRoutingOk() (*BooleanRules, bool)`
+`func (o *DistributedInferenceRulesV2) GetLoadAwareRoutingOk() (*LoadAwareRoutingRules, bool)`
 
 GetLoadAwareRoutingOk returns a tuple with the LoadAwareRouting field if it's non-nil, zero value otherwise
 and a boolean to check if the value has been set.
 
 ### SetLoadAwareRouting
 
-`func (o *DistributedInferenceRulesV2) SetLoadAwareRouting(v BooleanRules)`
+`func (o *DistributedInferenceRulesV2) SetLoadAwareRouting(v LoadAwareRoutingRules)`
 
 SetLoadAwareRouting sets LoadAwareRouting field to given value.
 
