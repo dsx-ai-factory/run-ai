@@ -31,6 +31,9 @@ navigation:
     - section: What's New
       slug: whats-new
       contents:
+      - page: What's New in Version 3.1
+        slug: whats-new-3-1
+        path: ../../docs/getting-started/whats-new/whats-new-3-1.md
       - page: What's New in Version 3.0
         slug: whats-new-3-0
         path: ../../docs/getting-started/whats-new/whats-new-3-0.md
