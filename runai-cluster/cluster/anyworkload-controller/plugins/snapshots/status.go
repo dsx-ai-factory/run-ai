@@ -73,9 +73,11 @@ func (p *Plugin) Status(
 		setEnabled(status, metav1.ConditionFalse, ReasonDisabled, msgDisabled)
 		return nil
 	}
-	// Opting in has no effect until the admin installs Snapshot (REQ-02-2).
+	// Opting in has no effect until the admin installs Snapshot (REQ-02-2). The
+	// issue says so: otherwise the workload just starts cold, unexplained.
 	if !p.snapshotInstalled {
 		setEnabled(status, metav1.ConditionFalse, ReasonNotInstalled, msgNotInstalled)
+		_ = state.AddPluginIssue(ctx, p, template, errNotInstalled, false, "", issue.Compute)
 		return nil
 	}
 	failed, err := recordKeys(ctx, c, runner, status)
@@ -140,6 +142,10 @@ type keyEvents struct {
 	SnapshotJob types.UID `json:"snapshotJob,omitempty"`
 	Reasons     []string  `json:"reasons,omitempty"`
 }
+
+// errNotInstalled is reported like errIneligible: the workload asked for
+// snapshots, and cannot have them.
+var errNotInstalled = fmt.Errorf("%w: %s", errIneligible, msgNotInstalled)
 
 // errCaptureFailed is reported while a key in use has a failed capture.
 var errCaptureFailed = errors.New(constants.SnapshotCaptureFailedMessage)
