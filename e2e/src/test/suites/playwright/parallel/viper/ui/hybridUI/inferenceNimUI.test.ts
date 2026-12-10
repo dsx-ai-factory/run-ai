@@ -10,6 +10,7 @@ import {
     credentialUtils,
     flowRootState,
     logger,
+    nodePoolUtils,
     objectGenerator,
     orgUnitUtils,
     tags,
@@ -24,11 +25,12 @@ import { isKnativeInstalled } from '../../../../../../../modules/helpers/utils/I
 import { WorkloadPage } from '../../../../../../../modules/ui/runaiV2/pages/WorkloadPage';
 import { expect } from 'chai';
 import { WorkloadType } from '../../../../../../../modules/helpers/utils/WorkloadsUtilsV2';
-import { test } from '@playwright/test';
+import { expect as expectPage, test } from '@playwright/test';
 import {
     ECredentialsSource,
     ECredentialsSourceType,
     EModelSourceForNim,
+    IInferenceType,
     IServingPortAccessOptions,
     IServingPortOptions
 } from '../../../../../../../modules/helpers/models/inferenceBaseFlatUI.models';
@@ -52,6 +54,7 @@ import {
 import { HybridForm } from '../../../../../../../modules/ui/runaiV2/pages/HybridSubmissionForm';
 import { NimElementValidationUtils } from '../../../../../../../modules/ui/utils/inference/NimElementValidationUtils';
 import { ElementValidationUtils } from '../../../../../../../modules/ui/utils/ElementValidationUtils';
+import { workloadTourUtils } from '../../../../../../../modules/ui/utils/guidedTourUtil';
 
 test.describe(
     `Inferences NIM UI, tags: ${tags.tool.ui} ${tags.resource.inferenceWorkload} ${tags.teams.viper} ${tags.runOn.nightly}`,
@@ -306,6 +309,13 @@ test.describe(
             expect(nimLabel.value).to.be.equal('true');
         }
 
+        async function getProjectGpuTypes(): Promise<string[]> {
+            const pools = await Promise.all(
+                project.resources.map(({ nodePool }) => nodePoolUtils.getNodepoolMinimalApi(nodePool.id))
+            );
+            return pools.flatMap(({ body }) => (body.gpuTypes ?? []).map(({ type }) => type));
+        }
+
         async function initBrowser(): Promise<BrowserEngine> {
             // Initialize browser once for all tests with video recording AND tracing support
             await browserEngine.start();
@@ -405,6 +415,84 @@ test.describe(
 
             // Stop and archive tracing for this test (browser, context, and page remain alive)
             await browserEngine.stopAndArchiveTracing(testInfo, traceName);
+        });
+
+        supportedFrom(SupportedVersions.V3_1)(function () {
+            test('should show the NIM recommendations badge after the drawer closes during loading', async function () {
+                const model = 'meta/llama-3.1-8b-instruct';
+                const tag = '2.0.13';
+                const gpuTypes = await getProjectGpuTypes();
+                test.skip(
+                    !gpuTypes.some((type) => type === 'NVIDIA-A100-SXM4-40GB' || type === 'NVIDIA-A100-SXM4-80GB'),
+                    'The live Catalog fixture requires an A100 in a node pool assigned to the test project'
+                );
+                const context = await browserEngine.browser.newContext({ ignoreHTTPSErrors: true });
+                let releaseCatalog: () => void;
+                const catalogGate = new Promise<void>((resolve) => {
+                    releaseCatalog = resolve;
+                });
+
+                try {
+                    const page = await context.newPage();
+                    await workloadTourUtils.setupTourSkipScript(page);
+                    await new AuthPage(page).signIn(currentUser.email, currentUser.password);
+                    await new WorkloadPage(page).navigateToWorkloads();
+                    const nimForm = new InferenceFlatUIUtil(page);
+                    await nimForm.openAndFillInferenceFirstStep(
+                        {
+                            clusterName: flowRootState.cluster.name,
+                            projectName: project.name,
+                            workloadName: inferenceName
+                        },
+                        IInferenceType.Nim
+                    );
+
+                    const sizingPath = (url: URL): boolean =>
+                        url.pathname === '/api/v1/catalog/right-sizing/recommendation';
+                    await page.route(sizingPath, async (route) => {
+                        const response = await route.fetch();
+                        await catalogGate;
+                        await route.fulfill({ response });
+                    });
+                    await nimForm.fillNimModelData({ modelName: `${model}:${tag}` });
+
+                    const compute = page.locator('[aid="hybrid-compute-resource-section"]');
+                    const badge = compute.locator('[aid="gpu-recommendations-hint"]');
+                    const load = compute.locator('[aid="load-existing-templates"]');
+                    const drawer = page.locator('.workload-creation-drawer');
+                    const recommendations = drawer.getByText('Recommended', { exact: true });
+                    const close = drawer.getByRole('button', { name: 'Close', exact: true });
+
+                    await expectPage(badge).toHaveCount(0);
+                    await load.click();
+                    await expectPage(drawer.getByText('Loading recommendations')).toBeVisible();
+                    await expectPage(recommendations).toHaveCount(0);
+                    await close.click();
+                    await expectPage(drawer).not.toBeVisible();
+
+                    const catalogResponse = page.waitForResponse(
+                        (response) => sizingPath(new URL(response.url())) && response.request().method() === 'POST'
+                    );
+                    releaseCatalog();
+                    const response = await catalogResponse;
+                    expect(response.status()).to.equal(200);
+                    expect(response.request().postDataJSON()).to.include({
+                        image: `nvcr.io/nim/${model}`,
+                        tag,
+                        clusterId: flowRootState.cluster.uuid
+                    });
+                    await expectPage(badge).toBeVisible({ timeout: 30000 });
+
+                    await load.click();
+                    await expectPage(recommendations.first()).toBeVisible();
+                    await close.click();
+                    await expectPage(drawer).not.toBeVisible();
+                    await expectPage(badge).toHaveCount(0);
+                } finally {
+                    releaseCatalog();
+                    await context.close();
+                }
+            });
         });
 
         supportedFrom(SupportedVersions.V2_19)(function () {
@@ -1106,20 +1194,29 @@ test.describe(
             });
 
             test('should create nim workload with custom compute resource', async function () {
-                await inferenceFlatUIUtil.createNimFlatWorkload({
-                    clusterName: flowRootState.cluster.name,
-                    projectName: project.name,
-                    workloadName: inferenceName,
-                    modelSection: {
-                        modelName: nimModelName,
-                        apiKey
+                const gpuDevices = 3;
+                const page = browserEngine.currentPage;
+                await inferenceFlatUIUtil.openAndFillInferenceFirstStep(
+                    {
+                        clusterName: flowRootState.cluster.name,
+                        projectName: project.name,
+                        workloadName: inferenceName
                     },
-                    computeSection: {
-                        gpu: {
-                            devicesInput: '3'
-                        }
-                    }
-                });
+                    IInferenceType.Nim
+                );
+                await inferenceFlatUIUtil.fillNimModelData({ modelName: nimModelName, apiKey });
+
+                let gpuType: string | undefined;
+                if (versionUtils.isVersionSupported(flowRootState.cluster.version, SupportedVersions.V3_1)) {
+                    [gpuType] = await getProjectGpuTypes();
+                    expect(gpuType, 'GPU type in a node pool assigned to the test project').to.be.a('string');
+                    const gpuTypeInput = page.locator('[aid="gpu-model-select"]');
+                    await gpuTypeInput.click();
+                    await page.getByRole('option', { name: gpuType, exact: true }).click();
+                    await expectPage(gpuTypeInput).toContainText(gpuType);
+                }
+                await inferenceFlatUIUtil.fillComputeData({ gpu: { devicesInput: String(gpuDevices) } });
+                await inferenceFlatUIUtil.clickOnSubmitInferenceBtn(inferenceName);
 
                 inferenceWorkload = await workloadsCrudUtils.getInferenceByName(
                     inferenceName,
@@ -1149,7 +1246,14 @@ test.describe(
                 expect(inferenceWorkload.spec.compute.largeShmRequest).to.be.true;
 
                 // other data
-                expect(inferenceWorkload.spec.compute.gpuDevicesRequest).to.be.equal(3);
+                expect(inferenceWorkload.spec.compute.gpuDevicesRequest).to.be.equal(gpuDevices);
+                if (gpuType) {
+                    const saved = await workloadsCrudUtils.getRawWorkloadById<{
+                        spec: { gpuType?: string; compute: { gpuDevicesRequest: number } };
+                    }>('inferences', inferenceWorkload.workloadId);
+                    expect(saved.spec.gpuType, 'saved manual GPU type').to.equal(gpuType);
+                    expect(saved.spec.compute.gpuDevicesRequest, 'saved GPU device count').to.equal(gpuDevices);
+                }
                 expect(inferenceWorkload.spec.compute.cpuMemoryRequest).to.be.equal('0M');
                 expect(inferenceWorkload.spec.nodePools).to.deep.equal(['default']);
                 expect(inferenceWorkload.spec.servingPort.container).to.be.equal(8000);
