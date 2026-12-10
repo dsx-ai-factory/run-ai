@@ -6,22 +6,31 @@
 package cachedclient
 
 import (
+	"context"
+	goruntime "runtime"
 	"sync"
 	"testing"
+	"time"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+	"github.com/rs/zerolog"
 
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/endpoints"
 	runv1alpha1 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1alpha1"
 	corev1 "k8s.io/api/core/v1"
 	apiextensionsv1 "k8s.io/apiextensions-apiserver/pkg/apis/apiextensions/v1"
+	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/apimachinery/pkg/types"
+	"k8s.io/client-go/rest"
 	clientgocache "k8s.io/client-go/tools/cache"
+	"sigs.k8s.io/controller-runtime/pkg/cache"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
+	"sigs.k8s.io/controller-runtime/pkg/controller/controllertest"
 )
 
 func TestCachedClient(t *testing.T) {
@@ -55,6 +64,37 @@ type unstructuredObj struct {
 
 func (u *unstructuredObj) DeepCopyObject() runtime.Object { c := *u; return &c }
 
+type unsyncedInformer struct {
+	controllertest.FakeInformer
+	firstSyncCheck chan struct{}
+	observeOnce    sync.Once
+}
+
+func (i *unsyncedInformer) HasSynced() bool {
+	i.observeOnce.Do(func() { close(i.firstSyncCheck) })
+	return false
+}
+
+func newCacheWithUnsyncedInformers(scheme *runtime.Scheme, gvks ...schema.GroupVersionKind) cache.Cache {
+	mapper := meta.NewDefaultRESTMapper(nil)
+	for _, gvk := range gvks {
+		if !scheme.Recognizes(gvk) {
+			scheme.AddKnownTypeWithName(gvk, &unstructured.Unstructured{})
+		}
+		mapper.Add(gvk, meta.RESTScopeNamespace)
+	}
+
+	backingCache, err := cache.New(&rest.Config{Host: "http://localhost"}, cache.Options{
+		Scheme: scheme,
+		Mapper: mapper,
+		NewInformer: func(clientgocache.ListerWatcher, runtime.Object, time.Duration, clientgocache.Indexers) clientgocache.SharedIndexInformer {
+			return &unsyncedInformer{firstSyncCheck: make(chan struct{})}
+		},
+	})
+	Expect(err).NotTo(HaveOccurred())
+	return backingCache
+}
+
 // ---------------------------
 // Tests
 // ---------------------------
@@ -82,9 +122,8 @@ var _ = Describe("ExternalWorkloadsCachedClient", func() {
 		}
 	})
 
-	// Note: tests avoid exercising controller-runtime cache directly to keep them hermetic
-
 	Context("Helpers and utilities", func() {
+		// Note: tests avoid exercising controller-runtime cache directly to keep them hermetic
 		It("RemoveDuplicateInformers removes older versions per group-kind", func() {
 			var m sync.Map
 			var unexisting sync.Map
@@ -184,6 +223,80 @@ var _ = Describe("ExternalWorkloadsCachedClient", func() {
 			ewc.objectInformers.Store(gvk, &testCachedInformer{synced: true})
 			snap := ewc.GetObjectInformers()
 			Expect(snap).To(HaveKey(gvk))
+		})
+	})
+
+	It("reports unsynced startup informers for workload, reference, and indexed resources", func(ctx SpecContext) {
+		workloadGVK := makeGVK("startup.test", "v1", "KartaWorkload")
+		referenceGVK := workloadGVK.GroupVersion().WithKind("Reference")
+		indexedGVK := runv1alpha1.GroupVersion.WithKind(runv1alpha1.ExternalWorkloadKind)
+		Expect(runv1alpha1.AddToScheme(scheme)).To(Succeed())
+		ewc.cachedClient = newCacheWithUnsyncedInformers(scheme, workloadGVK, referenceGVK, indexedGVK)
+
+		ewc.SetInformers(ctx, []schema.GroupVersionKind{workloadGVK}, nil)
+		_, err := ewc.SetInformerForKind(ctx, referenceGVK)
+		Expect(err).NotTo(HaveOccurred())
+		addIndexers(ctx, ewc.cachedClient)
+		ewc.trackIndexedExternalWorkload(ctx)
+		ewc.trackedInformers.Store(workloadGVK.GroupVersion().WithKind("Synced"), &testCachedInformer{synced: true})
+		Expect(ewc.unsyncedStartupInformers()).To(Equal([]string{
+			indexedGVK.String(), workloadGVK.String(), referenceGVK.String(),
+		}))
+
+		Expect(ewc.RemoveInformer(ctx, workloadGVK)).To(Succeed())
+		Expect(ewc.unsyncedStartupInformers()).To(Equal([]string{indexedGVK.String(), referenceGVK.String()}))
+	})
+
+	Context("WaitForCachesToSync", Serial, func() {
+		workloadGVK := makeGVK("startup.test", "v1", "KartaWorkload")
+		secondGVK := workloadGVK.GroupVersion().WithKind("SecondResource")
+		var (
+			ctx        context.Context
+			syncResult chan bool
+			stopCh     chan struct{}
+		)
+
+		BeforeEach(func() {
+			ewc.cachedClient = newCacheWithUnsyncedInformers(scheme, workloadGVK, secondGVK)
+			var cancel context.CancelFunc
+			ctx, cancel = context.WithCancel(context.Background())
+			ewc.SetInformers(ctx, nil, []schema.GroupVersionKind{workloadGVK})
+			informer := ewc.GetObjectInformers()[workloadGVK].(*unsyncedInformer)
+
+			syncResult, stopCh = make(chan bool, 1), make(chan struct{})
+			originalFatalExit := zerolog.FatalExitFunc
+			// Keep a fatal cache wait confined to its goroutine.
+			zerolog.FatalExitFunc = goruntime.Goexit
+			DeferCleanup(func() {
+				defer func() { zerolog.FatalExitFunc = originalFatalExit }()
+				cancel()
+				Eventually(syncResult).Should(BeClosed())
+			})
+			ewc.StartInformers(ctx)
+			go func() {
+				defer close(syncResult)
+				synced := false
+				defer func() { syncResult <- synced }()
+				ewc.WaitForCachesToSync(ctx, stopCh)
+				synced = true
+			}()
+			Eventually(informer.firstSyncCheck).Should(BeClosed())
+		})
+
+		It("completes after removing an informer that hasn't synced", func() {
+			Expect(ewc.RemoveInformer(ctx, workloadGVK)).To(Succeed())
+			Eventually(syncResult).Should(Receive(BeTrue()))
+		})
+
+		It("keeps waiting for the second informer until shutdown", func() {
+			// Add the second informer after the cache starts waiting for the first.
+			secondInformer, err := ewc.cachedClient.GetInformerForKind(ctx, secondGVK, cache.BlockUntilSynced(false))
+			Expect(err).NotTo(HaveOccurred())
+			Expect(ewc.RemoveInformer(ctx, workloadGVK)).To(Succeed())
+			Eventually(secondInformer.(*unsyncedInformer).firstSyncCheck).Should(BeClosed())
+
+			close(stopCh)
+			Eventually(syncResult).Should(Receive(BeFalse()))
 		})
 	})
 })

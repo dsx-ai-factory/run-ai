@@ -2713,6 +2713,49 @@ export interface WorkloadV2MetadataResponse {
     'configuration'?: WorkloadV2Configuration;
 }
 /**
+ * Specifies the features configuration to apply to a workload update. When this object is supplied, public workload updates preserve omitted networking. Other configuration fields replace their stored values.
+ * @export
+ * @interface WorkloadV2MetadataUpdateConfiguration
+ */
+export interface WorkloadV2MetadataUpdateConfiguration {
+    /**
+     *
+     * @type {MnnvlMode}
+     * @memberof WorkloadV2MetadataUpdateConfiguration
+     */
+    'mnnvl'?: MnnvlMode | null;
+    /**
+     * Networking endpoint configurations for the workload (external access, services with auth). Requires cluster version 3.0.0 or later.
+     * @type {Array<NetworkingEndpoint>}
+     * @memberof WorkloadV2MetadataUpdateConfiguration
+     */
+    'networking'?: Array<NetworkingEndpoint> | null;
+    /**
+     *
+     * @type {WorkloadV2UpdateConfigurationUserCredentials}
+     * @memberof WorkloadV2MetadataUpdateConfiguration
+     */
+    'userCredentials'?: WorkloadV2UpdateConfigurationUserCredentials | null;
+    /**
+     * PVCs to create and reconcile alongside the workload.
+     * @type {Array<WorkloadV2UpdateConfigurationPvc>}
+     * @memberof WorkloadV2MetadataUpdateConfiguration
+     */
+    'pvcs'?: Array<WorkloadV2UpdateConfigurationPvc> | null;
+    /**
+     *
+     * @type {WorkloadV2UpdateConfigurationPvcsConfig}
+     * @memberof WorkloadV2MetadataUpdateConfiguration
+     */
+    'pvcsConfig'?: WorkloadV2UpdateConfigurationPvcsConfig | null;
+    /**
+     *
+     * @type {WorkloadV2ConfigurationInferenceRouting}
+     * @memberof WorkloadV2MetadataUpdateConfiguration
+     */
+    'inferenceRouting'?: WorkloadV2ConfigurationInferenceRouting | null;
+}
+/**
  * 
  * @export
  * @interface WorkloadV2MetadataUpdateParams

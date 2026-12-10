@@ -57,6 +57,10 @@ import { Endpoint } from '../../../../../../modules/api/apis/workloadsApi/genera
 import { createInference } from '../../viper/inference/inferenceUtils';
 import { AIApplicationVerbosity } from '../../../../../../modules/api/apis/workloadsApi/generated/model/aIApplicationVerbosity';
 import { skipPlaywrightTest } from '../../../../../../modules/helpers/utils/SkippedTestUtils';
+import {
+    getDynamoOperatorImages,
+    resolveDynamoMockRuntimeVersion
+} from '../../../../../../modules/helpers/utils/DynamoFixtureUtils';
 
 test.describe(
     `Workloads endpoints tests, tags: ${tags.teams.viper} ${tags.resource.workloads} ${tags.runOn.parallelCI}`,
@@ -658,7 +662,23 @@ test.describe(
                     const ingressHost = getIngressHost();
                     const expectedUrl = `https://${app}-api.${ingressHost}`;
 
-                    const dgdYaml = createDgdYaml(namespace, dgdName, app, ingressHost);
+                    const dgdDefinition = await kubeCli.ApiextensionsV1Api.readCustomResourceDefinition({
+                        name: 'dynamographdeployments.nvidia.com'
+                    });
+                    const operatorImages = await getDynamoOperatorImages(kubeCli.AppsV1Api);
+                    const runtimeVersionOverride = resolveDynamoMockRuntimeVersion(
+                        dgdDefinition,
+                        'v1alpha1',
+                        operatorImages
+                    );
+
+                    const dgdYaml = createDgdYaml(
+                        namespace,
+                        dgdName,
+                        app,
+                        ingressHost,
+                        runtimeVersionOverride
+                    );
                     const tmpFile = `/tmp/dgd-${dgdName}.yaml`;
                     fs.writeFileSync(tmpFile, dgdYaml);
                     bashCli.exec(`kubectl apply -n ${namespace} -f ${tmpFile}`);

@@ -27912,6 +27912,13 @@ components:
             indicates if Gateway API HTTPRoute resources should be created for
             workload external URLs
           example: false
+        workflowWrapperImage:
+          type: string
+          nullable: true
+          description: >-
+            The fully qualified workflow wrapper image reference resolved by the
+            cluster operator. Omitted by older clusters. Reporting this image
+            does not enable workflow injection.
         gitSyncImage:
           type: string
           nullable: true
@@ -59127,8 +59134,8 @@ components:
       nullable: true
       description: >-
         The saved configuration with the highest updateCount confirmed by a
-        successful workload resource reconcile. Null until the first
-        confirmation.
+        successful workload resource reconcile. Null before the first
+        confirmation or when the saved snapshot cannot be read.
       required:
         - updateCount
         - rawManifest
@@ -59209,6 +59216,43 @@ components:
           $ref: '#/components/schemas/WorkloadV2SyncInfo'
         updateInfo:
           $ref: '#/components/schemas/WorkloadUpdateInfo'
+    WorkloadV2MetadataUpdateConfiguration:
+      type: object
+      description: >
+        Specifies the features configuration to apply to a workload update.
+
+        When this object is supplied, public workload updates preserve omitted
+        networking.
+
+        Other configuration fields replace their stored values.
+      properties:
+        mnnvl:
+          allOf:
+            - $ref: '#/components/schemas/MnnvlMode'
+            - default: None
+          type: string
+          nullable: true
+        networking:
+          x-internal: true
+          $ref: '#/components/schemas/NetworkingConfiguration'
+        userCredentials:
+          $ref: '#/components/schemas/WorkloadV2UpdateConfigurationUserCredentials'
+        pvcs:
+          type: array
+          nullable: true
+          maxItems: 1000
+          description: PVCs to create and reconcile alongside the workload.
+          items:
+            $ref: '#/components/schemas/WorkloadV2UpdateConfigurationPvc'
+        pvcsConfig:
+          nullable: true
+          description: >-
+            Configuration applied to PVCs that are created and reconciled
+            alongside the workload.
+          $ref: '#/components/schemas/WorkloadV2UpdateConfigurationPvcsConfig'
+        inferenceRouting:
+          x-internal: true
+          $ref: '#/components/schemas/WorkloadV2ConfigurationInferenceRouting'
     WorkloadV2MetadataUpdateParams:
       type: object
       properties:
@@ -59220,7 +59264,7 @@ components:
           type: object
           nullable: true
           allOf:
-            - $ref: '#/components/schemas/WorkloadV2Configuration'
+            - $ref: '#/components/schemas/WorkloadV2MetadataUpdateConfiguration'
     WorkloadV2UpdateRequest:
       type: object
       properties:

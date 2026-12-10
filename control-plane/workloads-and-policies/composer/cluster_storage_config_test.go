@@ -49,8 +49,10 @@ var _ = Describe("NewClusterStorageConfigFromCluster", func() {
 	defaults := DefaultClusterStorageConfig()
 
 	Context("images", func() {
-		It("maps the reported git-sync and S3 images through", func() {
+		It("maps the reported helper images through", func() {
 			config := clustersApi.ClusterReportedConfig{}
+			wrapper := "my.registry/workflow-wrapper:custom"
+			config.SetWorkflowWrapperImage(wrapper)
 			config.SetGitSyncImage("my.registry/git-sync:custom")
 			config.SetS3FileSystemImage("my.registry/goofys:custom")
 
@@ -58,6 +60,7 @@ var _ = Describe("NewClusterStorageConfigFromCluster", func() {
 
 			Expect(cfg.GitSyncImage()).To(Equal("my.registry/git-sync:custom"))
 			Expect(cfg.S3FsImage()).To(Equal("my.registry/goofys:custom"))
+			Expect(cfg.WorkflowWrapperImage()).To(Equal(wrapper))
 		})
 
 		It("returns empty image strings when the cluster has not reported them", func() {
@@ -65,6 +68,7 @@ var _ = Describe("NewClusterStorageConfigFromCluster", func() {
 
 			Expect(cfg.GitSyncImage()).To(Equal(""))
 			Expect(cfg.S3FsImage()).To(Equal(""))
+			Expect(cfg.WorkflowWrapperImage()).To(BeEmpty())
 		})
 
 		It("returns empty image strings when the cluster has no reported status", func() {
@@ -72,6 +76,12 @@ var _ = Describe("NewClusterStorageConfigFromCluster", func() {
 
 			Expect(cfg.GitSyncImage()).To(Equal(""))
 			Expect(cfg.S3FsImage()).To(Equal(""))
+			Expect(cfg.WorkflowWrapperImage()).To(BeEmpty())
+		})
+
+		It("has no control-plane default for the workflow wrapper image", func() {
+			Expect(defaults.WorkflowWrapperImage()).To(BeEmpty())
+			Expect(NewClusterStorageConfigFromCluster(nil).WorkflowWrapperImage()).To(BeEmpty())
 		})
 	})
 

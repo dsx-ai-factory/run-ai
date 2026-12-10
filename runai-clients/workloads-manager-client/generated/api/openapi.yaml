@@ -5111,6 +5111,41 @@ components:
       required:
       - workload
       type: object
+    WorkloadV2MetadataUpdateConfiguration:
+      description: |
+        Specifies the features configuration to apply to a workload update.
+        When this object is supplied, public workload updates preserve omitted networking.
+        Other configuration fields replace their stored values.
+      properties:
+        mnnvl:
+          allOf:
+          - $ref: '#/components/schemas/MnnvlMode'
+          - default: None
+          nullable: true
+          type: string
+        networking:
+          description: |
+            Networking endpoint configurations for the workload (external access, services with auth).
+            Requires cluster version 3.0.0 or later.
+          items:
+            $ref: '#/components/schemas/NetworkingEndpoint'
+          maxItems: 1000
+          nullable: true
+          type: array
+        userCredentials:
+          $ref: '#/components/schemas/WorkloadV2UpdateConfigurationUserCredentials'
+        pvcs:
+          description: PVCs to create and reconcile alongside the workload.
+          items:
+            $ref: '#/components/schemas/WorkloadV2UpdateConfigurationPvc'
+          maxItems: 1000
+          nullable: true
+          type: array
+        pvcsConfig:
+          $ref: '#/components/schemas/WorkloadV2UpdateConfigurationPvcsConfig'
+        inferenceRouting:
+          $ref: '#/components/schemas/WorkloadV2ConfigurationInferenceRouting'
+      type: object
     WorkloadV2MetadataUpdateParams:
       example:
         configuration: "{}"
@@ -5138,7 +5173,7 @@ components:
           type: string
         configuration:
           allOf:
-          - $ref: '#/components/schemas/WorkloadV2Configuration'
+          - $ref: '#/components/schemas/WorkloadV2MetadataUpdateConfiguration'
           nullable: true
           type: object
       type: object

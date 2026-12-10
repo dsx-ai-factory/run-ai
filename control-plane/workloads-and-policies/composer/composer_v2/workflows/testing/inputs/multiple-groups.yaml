@@ -1,3 +1,5 @@
+priorityClass: train
+preemptibility: preemptible
 groups:
 - name: prepare
   tasks:

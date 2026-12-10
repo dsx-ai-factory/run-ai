@@ -1,0 +1,9 @@
+NVIDIA Run:ai — workflow-wrapper
+Copyright (c) 2026 NVIDIA Corporation & Affiliates. All rights reserved.
+
+Run:ai workflow-wrapper is licensed under the Apache License, Version 2.0.
+See /licenses/Apache-2.0 for the license text.
+
+This executable includes the Go runtime and standard library, distributed
+under the BSD-style license in /licenses/Go-LICENSE. It has no external Go
+module dependencies.

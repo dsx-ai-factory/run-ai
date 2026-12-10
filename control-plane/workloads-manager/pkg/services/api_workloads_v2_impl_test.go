@@ -1015,7 +1015,7 @@ var _ = Describe("WorkloadsV2Impl", func() {
 			})
 			configuration := optedIn()
 			resp := tryToUpdateWorkloadForTest(router, randoms, id, &api.WorkloadV2UpdateRequest{
-				Metadata: api.WorkloadV2MetadataUpdateParams{Configuration: &configuration},
+				Metadata: api.WorkloadV2MetadataUpdateParams{Configuration: (*api.WorkloadV2MetadataUpdateConfiguration)(&configuration)},
 				Manifest: sampleManifest,
 			})
 			Expect(resp.Code).To(Equal(http.StatusBadRequest), resp.Body.String())
@@ -1171,7 +1171,7 @@ var _ = Describe("WorkloadsV2Impl", func() {
 				update := func(configuration api.WorkloadV2Configuration) *httptest.ResponseRecorder {
 					configuration.Networking = &networking
 					return tryToUpdateInternalWorkloadForTest(router, randoms, id, &api.WorkloadV2UpdateRequest{
-						Metadata: api.WorkloadV2MetadataUpdateParams{Configuration: &configuration},
+						Metadata: api.WorkloadV2MetadataUpdateParams{Configuration: (*api.WorkloadV2MetadataUpdateConfiguration)(&configuration)},
 						Manifest: manifest,
 					})
 				}
@@ -1226,7 +1226,7 @@ var _ = Describe("WorkloadsV2Impl", func() {
 					optedInConfiguration := optedIn()
 					optedInConfiguration.Networking = &networking
 					resp := tryToUpdateInternalWorkloadForTest(router, randoms, plainId, &api.WorkloadV2UpdateRequest{
-						Metadata: api.WorkloadV2MetadataUpdateParams{Configuration: &optedInConfiguration},
+						Metadata: api.WorkloadV2MetadataUpdateParams{Configuration: (*api.WorkloadV2MetadataUpdateConfiguration)(&optedInConfiguration)},
 						Manifest: manifest,
 					})
 					Expect(resp.Code).To(Equal(http.StatusBadRequest), resp.Body.String())
@@ -1686,7 +1686,7 @@ var _ = Describe("WorkloadsV2Impl", func() {
 			}
 			updatedPayload := updateWorkloadForTest(router, randoms, id, &api.WorkloadV2UpdateRequest{
 				Metadata: api.WorkloadV2MetadataUpdateParams{
-					Configuration: &api.WorkloadV2Configuration{
+					Configuration: &api.WorkloadV2MetadataUpdateConfiguration{
 						Networking: &[]api.NetworkingEndpoint{{
 							Services: &[]api.NetworkingService{{
 								Spec: &api.ServiceSpec{
@@ -1857,7 +1857,7 @@ var _ = Describe("WorkloadsV2Impl", func() {
 			}}}}}
 			updateWorkloadForTest(router, randoms, id, &api.WorkloadV2UpdateRequest{
 				Metadata: api.WorkloadV2MetadataUpdateParams{
-					Configuration: &api.WorkloadV2Configuration{Networking: &replacement},
+					Configuration: &api.WorkloadV2MetadataUpdateConfiguration{Networking: &replacement},
 				},
 				Manifest: sampleManifest,
 			})
@@ -1909,7 +1909,7 @@ var _ = Describe("WorkloadsV2Impl", func() {
 			updatedPort := int32(9000)
 			toUpdate := api.WorkloadV2UpdateRequest{
 				Metadata: api.WorkloadV2MetadataUpdateParams{
-					Configuration: &api.WorkloadV2Configuration{
+					Configuration: &api.WorkloadV2MetadataUpdateConfiguration{
 						Networking: &[]api.NetworkingEndpoint{{
 							Services: &[]api.NetworkingService{{
 								Ref:           &api.ServiceRef{Name: workloadName, Port: updatedPort},
@@ -1931,7 +1931,7 @@ var _ = Describe("WorkloadsV2Impl", func() {
 			Expect((*update.Configuration.Networking.Services)[0].Ref.Port).To(Equal(updatedPort))
 		})
 
-		It("clears create-time Configuration when an explicit empty configuration is sent", func() {
+		DescribeTable("handles omitted and empty networking on configuration updates", func(internal bool, configuration *api.WorkloadV2MetadataUpdateConfiguration, preserve bool) {
 			workloadName := "networking-clear-test"
 			authType := api.AUTHORIZATIONTYPE_AUTHENTICATED_USERS
 			port := int32(8000)
@@ -1953,21 +1953,40 @@ var _ = Describe("WorkloadsV2Impl", func() {
 				Manifest: sampleManifest,
 			}
 
-			id, _ := createWorkloadForTest(router, randoms, &toCreate)
+			create := createWorkloadForTest
+			update := tryToUpdateWorkloadForTest
+			if internal {
+				create = createInternalWorkloadForTest
+				update = tryToUpdateInternalWorkloadForTest
+			}
+			id, created := create(router, randoms, &toCreate)
 			Expect(id).NotTo(BeEmpty())
 
-			// An explicit (non-nil) empty configuration fully replaces the previous one, so the
-			// create-time networking must be cleared (not retained).
 			toUpdate := api.WorkloadV2UpdateRequest{
-				Metadata: api.WorkloadV2MetadataUpdateParams{Configuration: &api.WorkloadV2Configuration{}},
+				Metadata: api.WorkloadV2MetadataUpdateParams{Configuration: configuration},
 				Manifest: sampleManifest,
 			}
-			updateWorkloadForTest(router, randoms, id, &toUpdate)
+			response := update(router, randoms, id, &toUpdate)
+			Expect(response.Code).To(Equal(http.StatusAccepted), response.Body.String())
 
-			update := findWorkloadUpdate(getUpdatesForTest(router, randoms, 0, 50, emptyClusterReports), id)
-			Expect(update).NotTo(BeNil(), "workload update should be found")
-			Expect(update.Configuration.Networking).To(BeNil())
-		})
+			clusterUpdate := findWorkloadUpdate(getUpdatesForTest(router, randoms, 0, 50, emptyClusterReports), id)
+			Expect(clusterUpdate).NotTo(BeNil(), "workload update should be found")
+			if preserve {
+				Expect(getWorkloadForTest(router, randoms, id).Workload.Metadata.Configuration.Networking).To(Equal(created.Metadata.Configuration.Networking))
+				Expect(clusterUpdate.Configuration.Networking).NotTo(BeNil())
+				Expect((*clusterUpdate.Configuration.Networking.Services)[0].Ref.Port).To(Equal(port))
+			} else {
+				Expect(clusterUpdate.Configuration.Networking).To(BeNil())
+				Expect(clusterUpdate.Configuration.NetworkingEndpoints).To(Equal(configuration.Networking))
+				Expect(getWorkloadForTest(router, randoms, id).Workload.Metadata.Configuration.Networking).To(Equal(configuration.Networking))
+			}
+		},
+			Entry("public empty configuration preserves networking", false, &api.WorkloadV2MetadataUpdateConfiguration{}, true),
+			Entry("public update of another field preserves networking", false, &api.WorkloadV2MetadataUpdateConfiguration{Mnnvl: convutils.Ref(api.MNNVLMODE_NONE)}, true),
+			Entry("public explicit empty networking clears networking", false, &api.WorkloadV2MetadataUpdateConfiguration{Networking: &[]api.NetworkingEndpoint{}}, false),
+			Entry("native empty configuration clears networking", true, &api.WorkloadV2MetadataUpdateConfiguration{}, false),
+			Entry("native recomposition without networking clears networking", true, &api.WorkloadV2MetadataUpdateConfiguration{Mnnvl: convutils.Ref(api.MNNVLMODE_NONE)}, false),
+		)
 
 		It("preserves create-time Configuration on a config-less update", func() {
 			workloadName := "networking-preserve-test"
@@ -2042,7 +2061,7 @@ var _ = Describe("WorkloadsV2Impl", func() {
 				Manifest: sampleManifest,
 			})
 			request := api.WorkloadV2UpdateRequest{Manifest: sampleManifest, Metadata: api.WorkloadV2MetadataUpdateParams{
-				Configuration: &api.WorkloadV2Configuration{Networking: &[]api.NetworkingEndpoint{{
+				Configuration: &api.WorkloadV2MetadataUpdateConfiguration{Networking: &[]api.NetworkingEndpoint{{
 					Services: &[]api.NetworkingService{{Ref: &api.ServiceRef{Name: "networking-update-gate", Port: 8080}}},
 				}}},
 			}}

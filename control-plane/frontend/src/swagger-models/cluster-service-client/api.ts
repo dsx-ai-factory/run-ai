@@ -874,6 +874,12 @@ export interface ClusterReportedConfig {
      */
     'gatewayAPIEnabled'?: boolean | null;
     /**
+     * The fully qualified workflow wrapper image reference resolved by the cluster operator. Omitted by older clusters. Reporting this image does not enable workflow injection.
+     * @type {string}
+     * @memberof ClusterReportedConfig
+     */
+    'workflowWrapperImage'?: string | null;
+    /**
      * the fully qualified git-sync image reference used by init containers (format \"registry/name:tag\")
      * @type {string}
      * @memberof ClusterReportedConfig

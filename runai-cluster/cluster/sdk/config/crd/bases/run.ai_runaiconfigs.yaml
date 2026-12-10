@@ -22991,6 +22991,15 @@ spec:
                         description: DefaultStalenessGracePeriod specifies the default
                           staleness grace period for jobs
                         type: string
+                      extraArgs:
+                        additionalProperties:
+                          type: string
+                        description: |-
+                          ExtraArgs sets arbitrary KAI scheduler flags that have no typed field above.
+                          Keys are the KAI scheduler flag names without the leading "--" and values are strings,
+                          e.g. update-pod-eviction-condition: "true".
+                          A typed field wins over the same flag set here.
+                        type: object
                       fullHierarchyFairness:
                         description: FullHierarchyFairness specifies whether fairness
                           is enforced across projects and departments levels
@@ -24078,6 +24087,44 @@ spec:
                             - Auto
                             type: string
                         type: object
+                    type: object
+                type: object
+              workflow-wrapper:
+                description: |-
+                  WorkflowWrapper selects the image used to install the Run:ai task wrapper in workflow pods.
+                  The wrapper launches the task's application command. This setting does not enable pod injection.
+                properties:
+                  image:
+                    description: Image is the container image containing the Run:ai
+                      workflow task wrapper.
+                    properties:
+                      digest:
+                        description: Digest pins the image by content digest, in the
+                          form sha256:<64 hex characters>.
+                        pattern: ^sha256:[a-f0-9]{64}$
+                        type: string
+                      env:
+                        description: |-
+                          DEPRECATED: Use Registry instead
+                          Env is the repository suffix for the image
+                        type: string
+                      name:
+                        description: Name is the name of the image
+                        type: string
+                      pullPolicy:
+                        description: PullPolicy is the pull policy of the image
+                        type: string
+                      registry:
+                        description: Registry is the registry of the image
+                        type: string
+                      repository:
+                        description: |-
+                          DEPRECATED: Use Registry instead
+                          Repository is the repository prefix for the image
+                        type: string
+                      tag:
+                        description: Tag is the tag of the image
+                        type: string
                     type: object
                 type: object
               workload-exporter:
