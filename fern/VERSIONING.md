@@ -109,8 +109,11 @@ Versions built here (`v3.0` and later) have no external copy to redirect to.
 Until a policy is agreed, keep the entry and add `availability: deprecated`,
 which shows a warning banner on every page of that version.
 
-## Known Limitation
+## API Reference per Version
 
-The API reference tab (`api-name: main-api` / `multi-tenant-api`) resolves to
-`fern/apis/` on `main` for every version, so released versions show the spec
-of `main`.
+Each version's API reference is built from its own release branch. For every
+`fern/apis/<name>/` on `release-<X.Y>`, the script writes
+`fern/apis/<name>-v<X-Y>/` (gitignored), pointing at the OpenAPI specs copied
+from that branch into `fern/versions/v<X.Y>/control-plane/`, and repoints
+`api-name: <name>` in that version's product files to `<name>-v<X-Y>`. A
+release branch without `fern/apis/` falls back to the specs on `main`.
