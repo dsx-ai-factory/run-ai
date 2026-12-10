@@ -60,6 +60,7 @@ func (in *WorkflowSpec) DeepCopyInto(out *WorkflowSpec) {
 
 func (in *Template) DeepCopyInto(out *Template) {
 	*out = *in
+	out.Metadata.Labels = maps.Clone(in.Metadata.Labels)
 	if in.Container != nil {
 		out.Container = in.Container.DeepCopy()
 	}
