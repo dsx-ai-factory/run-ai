@@ -10,6 +10,14 @@ For a complete list of deprecated features, APIs, and capabilities, see [Depreca
 
 </Note>
 
+## Feature Life Cycle
+
+NVIDIA Run:ai uses life cycle labels to indicate the maturity and stability of features across releases:
+
+* <Badge intent="success" minimal outlined>Experimental</Badge> - This feature is in early development. It may not be stable and could be removed or changed significantly in future versions. Use with caution.
+* <Badge intent="warning" minimal outlined>Beta</Badge> - This feature is still being developed for official release in a future version and may have some limitations. Use with caution.
+* <Badge intent="note" minimal outlined>Legacy</Badge> - This feature is scheduled to be removed in future versions. We recommend using alternatives if available. Use only if necessary.
+
 ## AI Workloads and Applications
 
 ### Workloads and Scheduling
