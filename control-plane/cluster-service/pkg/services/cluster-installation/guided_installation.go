@@ -7,6 +7,7 @@ package cluster_installation
 
 import (
 	"bytes"
+	_ "embed"
 	"net/url"
 	"strconv"
 	"strings"
@@ -40,39 +41,16 @@ var installerPlatforms = map[string]installerPlatform{
 	"mac-arm":   {label: "macOS, ARM64 (Apple Silicon)", asset: "darwin-arm64"},
 }
 
-var guidedInstallationTemplate = template.Must(template.New("GuidedInstallationStr").Parse(`cat > cluster.yaml <<'EOF'
-install:
-  mode: runai_cluster_only
-  connectivity: connected
+//go:embed templates/guided_installation.yaml.tmpl
+var guidedInstallationText string
 
-externalConnection: # if you use another ingress controller, change accordingly
-  type: ingress
-  ingress:
-    className: {{.IngressClass}}
+//go:embed templates/guided_installer_download.tmpl
+var guidedInstallerDownloadText string
 
-cluster:
-  enabled: true
-  name: {{.Name}}
-  version: {{.Version}}
-  domain: {{.Domain}}
-  controlPlaneUrl: {{.ControlPlaneUrl}}
-  uid: {{.Uuid}}
-  bootstrapTokenPath: {{.BootstrapTokenPath}}{{if .FipsMode}}
-  customHelmValues:
-    global:
-      fipsMode: {{.FipsMode}}{{end}}
-
-prerequisites:
-  gpuOperator:
-    mode: install
-    #version: "<gpu-operator-version>"
-    #customHelmValues: {driver: {}}
-EOF
-./runai-installer install --config cluster.yaml --ngc-token-path {{.NgcTokenPath}} --yes`))
-
-var guidedInstallerDownloadTemplate = template.Must(template.New("GuidedInstallerDownloadStr").Parse(`# {{.Label}}
-curl -Lo runai-installer https://github.com/dsx-ai-factory/run-ai/releases/download/{{.Version}}/runai-installer-{{.Asset}}
-chmod +x runai-installer`))
+var (
+	guidedInstallationTemplate      = template.Must(template.New("GuidedInstallationStr").Parse(strings.TrimSuffix(guidedInstallationText, "\n")))
+	guidedInstallerDownloadTemplate = template.Must(template.New("GuidedInstallerDownloadStr").Parse(strings.TrimSuffix(guidedInstallerDownloadText, "\n")))
+)
 
 type guidedInstallationData struct {
 	IngressClass       string
