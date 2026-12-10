@@ -23,10 +23,25 @@ const argoMessage = "argo message"
 
 var workflowStart = time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 
+func taskTemplate(name, group, task string) workflow.Template {
+	return workflow.Template{Name: name, Metadata: workflow.Metadata{Labels: map[string]string{
+		constants.WorkflowGroupLabelKey: group,
+		constants.WorkflowTaskLabelKey:  task,
+	}}}
+}
+
+// workflowWith returns a Workflow of a group a of a single task and of a group b of several tasks, whose PodGroup a
+// resource task creates.
 func workflowWith(phase workflow.WorkflowPhase, shutdown string, nodes workflow.Nodes) *workflow.Workflow {
 	return &workflow.Workflow{
 		ObjectMeta: metav1.ObjectMeta{Name: "wf"},
-		Spec:       workflow.WorkflowSpec{Shutdown: shutdown},
+		Spec: workflow.WorkflowSpec{
+			Shutdown: shutdown,
+			Templates: []workflow.Template{
+				taskTemplate("task-0-a", "a", "a"),
+				{Name: "runai-podgroup-b"},
+			},
+		},
 		Status: workflow.WorkflowStatus{
 			Phase:   phase,
 			Message: argoMessage,
@@ -44,6 +59,11 @@ func node(name string, nodeType workflow.NodeType, phase workflow.NodePhase, mes
 		Message:    message,
 		FinishedAt: metav1.NewTime(workflowStart.Add(finishedAfter)),
 	}
+}
+
+func withTemplate(status workflow.NodeStatus, template string) workflow.NodeStatus {
+	status.TemplateName = template
+	return status
 }
 
 func taskPod(pod corev1.Pod) corev1.Pod {
@@ -65,10 +85,14 @@ func unschedulablePod() corev1.Pod {
 var (
 	noTaskStarted = workflow.Nodes{
 		"dag": {Type: "DAG", Phase: "Running"},
-		"a":   {Type: workflow.NodeTypePod, Phase: workflow.NodePending},
+		"a":   {Type: workflow.NodeTypePod, Phase: workflow.NodePending, TemplateName: "task-0-a"},
 	}
 	taskStarted = workflow.Nodes{
-		"a": {Type: workflow.NodeTypePod, Phase: "Running"},
+		"a": {Type: workflow.NodeTypePod, Phase: "Running", TemplateName: "task-0-a"},
+	}
+	resourceTaskStarted = workflow.Nodes{
+		"dag":      {Type: "DAG", Phase: "Running"},
+		"podgroup": {Type: workflow.NodeTypePod, Phase: "Succeeded", TemplateName: "runai-podgroup-b"},
 	}
 )
 
@@ -100,6 +124,30 @@ var _ = Describe("ComputeWorkflowStatus", func() {
 				"a": node("other.a", workflow.NodeTypePod, workflow.NodeFailed, "main: Error (exit code 1)", 0),
 			}), nil, nil,
 			v1alpha1.ExWFailedPhase, "Error (exit code 1)"),
+		Entry("failed to create a group's PodGroup that exists -> Failed with the group and the likely cause",
+			workflowWith(workflow.WorkflowFailed, "", workflow.Nodes{
+				"podgroup": withTemplate(node("wf.runai-podgroup-b-c", workflow.NodeTypePod, workflow.NodeFailed,
+					`main: Error (exit code 1): no more retries Error from server (AlreadyExists): error when creating `+
+						`"/tmp/manifest.yaml": podgroups.scheduling.run.ai "wf-b-c" already exists`, 0), "runai-podgroup-b-c"),
+			}), nil, nil,
+			v1alpha1.ExWFailedPhase, "Group b-c can't start: its PodGroup wf-b-c already exists, probably for a group of "+
+				"another workflow in the project, since the PodGroup and the Service of a group of several tasks are named "+
+				"<workflow>-<group>. Rename the group or the workflow."),
+		Entry("failed to create a group's Service -> Failed with the group and kubectl's error",
+			workflowWith(workflow.WorkflowFailed, "", workflow.Nodes{
+				"service": withTemplate(node("wf.runai-service-b", workflow.NodeTypePod, workflow.NodeFailed,
+					`main: Error (exit code 1): no more retries Error from server (Forbidden): error when creating `+
+						`"/tmp/manifest.yaml": admission webhook "argo-setup.run.ai" denied the request: not allowed`, 0),
+					"runai-service-b"),
+			}), nil, nil,
+			v1alpha1.ExWFailedPhase, `Group b can't start: creating its Service failed: admission webhook "argo-setup.run.ai" `+
+				`denied the request: not allowed`),
+		Entry("failed in a task named as a resource task, before such names were reserved -> Failed with the task",
+			workflowWith(workflow.WorkflowFailed, "", workflow.Nodes{
+				"fetch": withTemplate(node("wf.runai-service-fetch", workflow.NodeTypePod, workflow.NodeFailed,
+					"main: Error (exit code 1)", 0), "task-0-runai-service-fetch"),
+			}), nil, nil,
+			v1alpha1.ExWFailedPhase, "Task runai-service-fetch failed: Error (exit code 1)"),
 		Entry("error without nodes -> Failed with Argo's message",
 			workflowWith(workflow.WorkflowError, "", nil), nil, nil,
 			v1alpha1.ExWFailedPhase, argoMessage),
@@ -173,6 +221,12 @@ var _ = Describe("ComputeWorkflowStatus", func() {
 		Entry("no pods before any task started -> Creating",
 			workflowWith(workflow.WorkflowRunning, "", noTaskStarted), nil, nil,
 			v1alpha1.ExWCreatingPhase, ""),
+		Entry("no pods after only a resource task ran -> Creating",
+			workflowWith(workflow.WorkflowRunning, "", resourceTaskStarted), nil, nil,
+			v1alpha1.ExWCreatingPhase, ""),
+		Entry("a pod that the scheduler couldn't place after only a resource task ran -> Pending",
+			workflowWith(workflow.WorkflowRunning, "", resourceTaskStarted), []corev1.Pod{taskPod(unschedulablePod())}, nil,
+			v1alpha1.ExWPendingPhase, ""),
 		Entry("no pods after Argo compressed the nodes -> Running",
 			&workflow.Workflow{Status: workflow.WorkflowStatus{
 				Phase:           workflow.WorkflowRunning,
@@ -181,7 +235,7 @@ var _ = Describe("ComputeWorkflowStatus", func() {
 			v1alpha1.ExWRunningPhase, ""),
 		Entry("no pods after a task started, as between groups -> Running",
 			workflowWith(workflow.WorkflowRunning, "", workflow.Nodes{
-				"a": node("wf.a", workflow.NodeTypePod, "Succeeded", "", 0),
+				"a": {Name: "wf.a", Type: workflow.NodeTypePod, Phase: "Succeeded", TemplateName: "task-0-a"},
 			}), nil, nil,
 			v1alpha1.ExWRunningPhase, ""),
 	)
