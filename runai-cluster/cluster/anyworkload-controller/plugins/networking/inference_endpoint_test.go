@@ -534,6 +534,42 @@ var _ = Describe("Inference routing (endpoints path)", func() {
 			markReady(metav1.ConditionTrue)
 			Expect(statusAfter(failed).Phase).To(Equal(dromosv1alpha1.PluginPhaseReady))
 		})
+
+		It("fails the workload when the EPP is lost after another not-ready result", func() {
+			Expect(reconcileRunner()).To(Succeed())
+			markReady(metav1.ConditionTrue)
+			ready := newPluginStatus()
+			Expect(plugin.Status(ctx, runner, k8sClient, ready, state)).To(Succeed())
+			Expect(findEndpointsCondition(ready, InferenceEndpointHasServedCondition).Status).To(Equal(metav1.ConditionTrue))
+
+			markReadyWithReason(metav1.ConditionFalse, "RouteNotAccepted", "parent runai/runai-gateway: NotAllowedByListeners")
+			gatewayNotReady := statusAfter(ready)
+			Expect(findEndpointsCondition(gatewayNotReady, endpoints.InferenceEndpointReadyCondition).Reason).To(Equal(GatewayNotReadyReason))
+			Expect(findEndpointsCondition(gatewayNotReady, InferenceEndpointHasServedCondition).Status).To(Equal(metav1.ConditionTrue))
+
+			markReadyWithReason(metav1.ConditionFalse, "EppNotAvailable", "EPP Deployment has 0 available replicas")
+			failed := statusAfter(gatewayNotReady)
+			Expect(failed.Phase).To(Equal(dromosv1alpha1.PluginPhaseFailed))
+			Expect(findEndpointsCondition(failed, endpoints.InferenceEndpointReadyCondition).Reason).To(Equal(RoutingComponentFailedReason))
+		})
+
+		It("keeps the endpoint initializing while the EPP of a changed spec starts", func() {
+			Expect(reconcileRunner()).To(Succeed())
+			markReady(metav1.ConditionTrue)
+			ready := newPluginStatus()
+			Expect(plugin.Status(ctx, runner, k8sClient, ready, state)).To(Succeed())
+
+			setRunnerEndpoints(runner, inferenceEndpointConfig(false, 9000, inferenceTestBlock()))
+			pending := statusAfter(ready)
+			Expect(findEndpointsCondition(pending, endpoints.InferenceEndpointReadyCondition).Reason).To(Equal("Pending"))
+			Expect(findEndpointsCondition(pending, InferenceEndpointHasServedCondition).Status).To(Equal(metav1.ConditionFalse))
+
+			Expect(reconcileRunner()).To(Succeed())
+			markReadyWithReason(metav1.ConditionFalse, "EppNotAvailable", "EPP Deployment has 0 available replicas")
+			starting := statusAfter(pending)
+			Expect(starting.Phase).To(Equal(dromosv1alpha1.PluginPhaseInitializing))
+			Expect(findEndpointsCondition(starting, endpoints.InferenceEndpointReadyCondition).Reason).To(Equal("EndpointNotReady"))
+		})
 	})
 
 	It("reports a route the Gateway did not accept as an inactive routing issue", func() {
@@ -566,12 +602,16 @@ var _ = Describe("Inference routing (endpoints path)", func() {
 		status.SetCondition(metav1.Condition{
 			Type: endpoints.InferenceEndpointReadyCondition, Status: metav1.ConditionTrue, Reason: "Ready",
 		})
+		status.SetCondition(metav1.Condition{
+			Type: InferenceEndpointHasServedCondition, Status: metav1.ConditionTrue, Reason: "Served",
+		})
 		runner.Status.Plugins = map[string]*dromosv1alpha1.PluginStatus{PluginName: status}
 		setRunnerEndpoints(runner, inferenceEndpointConfig(false, 8000, nil))
 		Expect(plugin.Status(ctx, runner, k8sClient, status, state)).To(Succeed())
 		condition := findEndpointsCondition(status, endpoints.InferenceEndpointReadyCondition)
 		Expect(condition.Status).To(Equal(metav1.ConditionFalse))
 		Expect(condition.Reason).To(Equal("Disabled"))
+		Expect(findEndpointsCondition(status, InferenceEndpointHasServedCondition).Status).To(Equal(metav1.ConditionFalse))
 	})
 
 	It("does not report the condition for endpoints without inference", func() {

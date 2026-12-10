@@ -39,6 +39,11 @@ const (
 	GatewayNotReadyReason = "GatewayNotReady"
 )
 
+// InferenceEndpointHasServedCondition records that the runner's InferenceEndpoint
+// was ready with its current spec. Every probe overwrites InferenceEndpointReady,
+// so that condition cannot tell a starting EPP from one that stopped serving.
+const InferenceEndpointHasServedCondition = "InferenceEndpointHasServed"
+
 // InferenceEndpoint Ready reasons, as set by the inference endpoint controller.
 const (
 	inferenceEndpointReasonEppNotAvailable  = "EppNotAvailable"
@@ -459,7 +464,9 @@ type inferenceEndpointProbe struct {
 	name      string
 	phase     dromosv1alpha1.PluginPhase
 	condition metav1.Condition
-	err       error
+	// served is the InferenceEndpointHasServed condition to report with condition.
+	served metav1.Condition
+	err    error
 }
 
 // probeInferenceEndpoint mirrors the InferenceEndpoint Ready condition. Ready
@@ -472,12 +479,16 @@ func (p *Plugin) probeInferenceEndpoint(
 	k8sClient client.Client,
 ) inferenceEndpointProbe {
 	result := inferenceEndpointProbe{}
+	// served keeps its last reported value unless this probe finds the endpoint
+	// ready, or finds that its current spec is not running yet.
+	served := inferenceEndpointHasServed(runner)
 	set := func(phase dromosv1alpha1.PluginPhase, status metav1.ConditionStatus, reason, message string) inferenceEndpointProbe {
 		result.phase = phase
 		result.condition = metav1.Condition{
 			Type: endpoints.InferenceEndpointReadyCondition, Status: status,
 			Reason: reason, Message: message, ObservedGeneration: runner.Generation,
 		}
+		result.served = inferenceEndpointServedCondition(runner, served)
 		return result
 	}
 	// Only API read failures are returned as errors; invalid input cannot be fixed by a retry.
@@ -515,6 +526,7 @@ func (p *Plugin) probeInferenceEndpoint(
 	live.SetGroupVersionKind(endpoints.InferenceEndpointGVK)
 	if err := k8sClient.Get(ctx, client.ObjectKeyFromObject(desired), live); err != nil {
 		if apierrors.IsNotFound(err) {
+			served = false
 			return set(dromosv1alpha1.PluginPhaseCreating, metav1.ConditionFalse, "Pending", "waiting for InferenceEndpoint creation")
 		}
 		return fail(fmt.Errorf("read InferenceEndpoint: %w", err), true)
@@ -523,6 +535,7 @@ func (p *Plugin) probeInferenceEndpoint(
 		return fail(fmt.Errorf("InferenceEndpoint is not controlled by this runner"), false)
 	}
 	if !live.GetDeletionTimestamp().IsZero() || !apiequality.Semantic.DeepEqual(live.Object["spec"], desired.Object["spec"]) {
+		served = false
 		return set(dromosv1alpha1.PluginPhaseInitializing, metav1.ConditionFalse, "Pending", "waiting for desired InferenceEndpoint spec")
 	}
 	var observed struct {
@@ -538,12 +551,14 @@ func (p *Plugin) probeInferenceEndpoint(
 	}
 	ready := meta.FindStatusCondition(observed.Conditions, "Ready")
 	if ready == nil || observed.ObservedGeneration != live.GetGeneration() || ready.ObservedGeneration != live.GetGeneration() {
+		served = false
 		return set(dromosv1alpha1.PluginPhaseInitializing, metav1.ConditionFalse, "Pending", "waiting for current InferenceEndpoint generation")
 	}
 	switch {
 	case ready.Status == metav1.ConditionTrue:
+		served = true
 		return set(dromosv1alpha1.PluginPhaseReady, metav1.ConditionTrue, "Ready", ready.Message)
-	case ready.Reason == inferenceEndpointReasonEppNotAvailable && inferenceEndpointWasServing(runner):
+	case ready.Reason == inferenceEndpointReasonEppNotAvailable && served:
 		// A starting EPP is not a failure; one that stops serving is.
 		return set(dromosv1alpha1.PluginPhaseFailed, metav1.ConditionFalse, RoutingComponentFailedReason,
 			"Load-aware routing component failed: "+ready.Message)
@@ -554,14 +569,27 @@ func (p *Plugin) probeInferenceEndpoint(
 	return set(dromosv1alpha1.PluginPhaseInitializing, metav1.ConditionFalse, "EndpointNotReady", ready.Message)
 }
 
-// inferenceEndpointWasServing reports whether the runner's InferenceEndpoint was
-// ready, or had already failed, at the last status update.
-func inferenceEndpointWasServing(runner *dromosv1alpha1.WorkloadRunner) bool {
+// inferenceEndpointHasServed reports whether the last status update recorded
+// that the runner's InferenceEndpoint was ready with its current spec.
+func inferenceEndpointHasServed(runner *dromosv1alpha1.WorkloadRunner) bool {
 	if runner == nil || runner.Status.Plugins[PluginName] == nil {
 		return false
 	}
-	previous := meta.FindStatusCondition(runner.Status.Plugins[PluginName].Conditions, endpoints.InferenceEndpointReadyCondition)
-	return previous != nil && (previous.Status == metav1.ConditionTrue || previous.Reason == RoutingComponentFailedReason)
+	return meta.IsStatusConditionTrue(runner.Status.Plugins[PluginName].Conditions, InferenceEndpointHasServedCondition)
+}
+
+func inferenceEndpointServedCondition(runner *dromosv1alpha1.WorkloadRunner, served bool) metav1.Condition {
+	condition := metav1.Condition{
+		Type: InferenceEndpointHasServedCondition, Status: metav1.ConditionFalse,
+		Reason: "NotServed", Message: "the InferenceEndpoint has not been ready with its current spec",
+		ObservedGeneration: runner.Generation,
+	}
+	if served {
+		condition.Status = metav1.ConditionTrue
+		condition.Reason = "Served"
+		condition.Message = "the InferenceEndpoint was ready with its current spec"
+	}
+	return condition
 }
 
 // inferenceExternalAccessProbe reports the InferenceEndpoint in place of the
@@ -631,4 +659,5 @@ func setInferenceEndpointDisabled(runner *dromosv1alpha1.WorkloadRunner, status 
 		Type: endpoints.InferenceEndpointReadyCondition, Status: metav1.ConditionFalse,
 		Reason: "Disabled", Message: "inference routing is not configured", ObservedGeneration: runner.Generation,
 	})
+	status.SetCondition(inferenceEndpointServedCondition(runner, false))
 }

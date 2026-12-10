@@ -497,6 +497,11 @@ func (nsi *NimServicesImpl) UpdateNimServiceSpec(ctx context.Context, id string,
 		return nil, apiErr
 	}
 
+	// Store the resolved routing fields, as create does. The request replaces the
+	// stored block, so an update that repeats only the opt-in would drop them.
+	if inferenceRouting != nil {
+		mergedSpec.LoadAwareRouting = inferenceRouting.LoadAwareRouting
+	}
 	ctx, ctxErr := nsi.updateContextWithMergedSpec(ctx, metadata, mergedSpec)
 	if ctxErr != nil {
 		return nil, api.NewError(http.StatusInternalServerError, "failed to update context with merged spec", ctxErr)

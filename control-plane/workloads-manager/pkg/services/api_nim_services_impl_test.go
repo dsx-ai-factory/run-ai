@@ -738,6 +738,21 @@ var _ = Describe("NimServicesImpl", func() {
 			Expect(epp).To(MatchJSON(`{"profile": "gie-v1.5", "scheduling": {"scorers": [{"type": "queue", "weight": 30}, {"type": "kvCache", "weight": 20}, {"type": "prefixCache", "weight": 10}]}}`))
 		})
 
+		It("returns the resolved routing on GET after an update that repeats only the opt-in", func() {
+			setRoutingCluster(convutils.Ref(false))
+			id, _ := createNimServiceForTest(router, randoms, createRequest("nim-routed-repeat", routedSpec()))
+
+			updateNimServiceForTest(router, randoms, id, &api.NimServiceUpdateRequest{
+				Spec: api.NimServiceSpec{LoadAwareRouting: &api.LoadAwareRouting{Enabled: convutils.Ref(true)}},
+			})
+
+			stored, getErr := nimServicesImpl.GetNimService(setContext(randoms.TenantIdStr, adminUser, []string{}), id)
+			Expect(getErr).To(BeNil())
+			Expect(stored.Spec.LoadAwareRouting).To(Equal(&api.LoadAwareRouting{
+				Enabled: convutils.Ref(true), Profile: convutils.Ref(api.LOADAWAREROUTINGPROFILE_BALANCED), ModelServer: convutils.Ref(api.LOADAWAREROUTINGMODELSERVER_VLLM),
+			}))
+		})
+
 		DescribeTable("rejects an update that turns the routing on or off",
 			func(createSpec func() api.NimServiceSpec, update api.NimServiceUpdateRequest) {
 				setRoutingCluster(convutils.Ref(false))
