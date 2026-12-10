@@ -1,6 +1,6 @@
 module github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/runai-crd-upgrader
 
-go 1.27.4
+go 1.27.5
 
 require (
 	k8s.io/apiextensions-apiserver v0.37.3
