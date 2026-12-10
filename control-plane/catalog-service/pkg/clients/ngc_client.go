@@ -10,7 +10,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"net"
 	"net/http"
 	"net/url"
 	"strings"
@@ -28,18 +27,13 @@ import (
 
 // ngcClient implements the NGCClient interface
 type ngcClient struct {
-	httpClient  *http.Client
-	lookupHost  func(context.Context, string) ([]net.IP, error)
-	dialContext func(context.Context, string, string) (net.Conn, error)
+	httpClient *http.Client
 }
 
 // NewNGCClient creates a new NGC client instance
 func NewNGCClient() *ngcClient {
 	ngcTimeout := time.Duration(config.Get[*catalogConfig.NGC]().RequestTimeoutSec) * time.Second
-
-	client := &ngcClient{}
-	client.httpClient = newRegistryHTTPClient(client, ngcTimeout)
-	return client
+	return &ngcClient{httpClient: newNGCHTTPClient(ngcTimeout)}
 }
 
 const (
@@ -142,10 +136,6 @@ func buildImagesCacheKey(registryUrl string, search string) string {
 }
 
 func (c *ngcClient) sendNgcImagesRequest(ctx context.Context, registryUrl string, apiKey string, search string, isNgcCatalog bool) ([]string, error) {
-	if err := c.validateRegistryBaseURL(ctx, registryUrl); err != nil {
-		return nil, err
-	}
-
 	query := map[string]interface{}{
 		"pageSize": ngcImagesPageSize,
 		"page":     0,
@@ -297,10 +287,14 @@ func (c *ngcClient) buildNgcAuthenticatedTagsUrl(imageName string) (string, erro
 	return ngcFullUrl, nil
 }
 
-func (c *ngcClient) ngcGetRequest(ctx context.Context, url string, apiKey string) ([]byte, int, error) {
-	req, err := http.NewRequestWithContext(ctx, "GET", url, nil)
+func (c *ngcClient) ngcGetRequest(ctx context.Context, rawURL string, apiKey string) ([]byte, int, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
 	if err != nil {
 		return nil, http.StatusInternalServerError, fmt.Errorf("failed to create NGC API request")
+	}
+	// The API key is attached only after this check, so a rejected URL is never requested.
+	if err := validateNGCRequestURL(req.URL); err != nil {
+		return nil, http.StatusBadRequest, err
 	}
 
 	setHeaders(req, apiKey)

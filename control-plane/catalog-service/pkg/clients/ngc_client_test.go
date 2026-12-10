@@ -9,7 +9,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -17,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/dsx-ai-factory/run-ai/control-plane/catalog-service/pkg/constants"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -108,7 +108,7 @@ func TestSendNgcImagesRequestSearchesImageIdentifierAndPaginates(t *testing.T) {
 	defer server.Close()
 
 	client := registryTestClient(t, server)
-	images, err := client.sendNgcImagesRequest(context.Background(), "http://registry.example", "", "nvidia/pytorch", true)
+	images, err := client.sendNgcImagesRequest(context.Background(), constants.NgcImagesBaseURL, "", "nvidia/pytorch", true)
 
 	require.NoError(t, err)
 	assert.ElementsMatch(t, []string{"nvidia/pytorch", "nvidia/pytorch-ltsb2"}, images)
@@ -147,7 +147,7 @@ func TestSendNgcImagesRequestForwardsTextSearch(t *testing.T) {
 	defer server.Close()
 
 	client := registryTestClient(t, server)
-	images, err := client.sendNgcImagesRequest(context.Background(), "http://registry.example", "api-key", " pytorch ", false)
+	images, err := client.sendNgcImagesRequest(context.Background(), constants.NgcImagesBaseURL, "api-key", " pytorch ", false)
 
 	require.NoError(t, err)
 	assert.Equal(t, []string{"nvidia/pytorch"}, images)
@@ -158,55 +158,104 @@ func TestBuildImagesCacheKeyIncludesRegistryUrlAndSearch(t *testing.T) {
 	assert.Equal(t, "ngc_images_registry-url_nvidia/pytorch", buildImagesCacheKey("registry-url", " nvidia/pytorch "))
 }
 
+type rewriteHostTransport struct {
+	base   http.RoundTripper
+	target *url.URL
+}
+
+func (t rewriteHostTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	cloned := req.Clone(req.Context())
+	cloned.URL.Scheme = t.target.Scheme
+	cloned.URL.Host = t.target.Host
+	cloned.Host = ""
+	return t.base.RoundTrip(cloned)
+}
+
 func registryTestClient(t *testing.T, server *httptest.Server) *ngcClient {
 	t.Helper()
 	target, err := url.Parse(server.URL)
 	require.NoError(t, err)
-	base := server.Client().Transport
-	return &ngcClient{
-		lookupHost: func(context.Context, string) ([]net.IP, error) {
-			return []net.IP{net.ParseIP("8.8.8.8")}, nil
-		},
-		httpClient: &http.Client{Transport: ngcTagsRoundTripper(func(req *http.Request) (*http.Response, error) {
-			cloned := req.Clone(req.Context())
-			cloned.URL.Scheme = target.Scheme
-			cloned.URL.Host = target.Host
-			return base.RoundTrip(cloned)
-		})},
+	return &ngcClient{httpClient: &http.Client{Transport: rewriteHostTransport{
+		base:   server.Client().Transport,
+		target: target,
+	}}}
+}
+
+func TestNGCRequestURL(t *testing.T) {
+	for _, rawURL := range []string{
+		constants.NgcImagesBaseURL,
+		constants.NgcGuestTagsBaseURL + "/nvidia/pytorch/images",
+		constants.NgcAuthenticatedTagsBaseURL + "/nvidia/repos/pytorch/images",
+		"https://API.NGC.NVIDIA.COM/v2/search",
+		"https://api.ngc.nvidia.com:443/v2/search",
+		"https://api.ngc.nvidia.com./v2/search",
+		"HTTPS://api.ngc.nvidia.com/v2/search",
+		"https://api.ngc.nvidia.com/v2/search?.evil.com",
+		"https://api.ngc.nvidia.com/v2/search#@evil.com",
+	} {
+		t.Run(rawURL, func(t *testing.T) {
+			req, err := http.NewRequest(http.MethodGet, rawURL, nil)
+			require.NoError(t, err)
+			require.NoError(t, validateNGCRequestURL(req.URL))
+		})
 	}
 }
 
-func TestRegistryURLPolicy(t *testing.T) {
-	publicLookup := func(context.Context, string) ([]net.IP, error) {
-		return []net.IP{net.ParseIP("8.8.8.8")}, nil
+func TestNGCRequestURLRejectsOtherOrigins(t *testing.T) {
+	for _, rawURL := range []string{
+		"http://api.ngc.nvidia.com/v2/search",
+		"https://api.ngc.nvidia.com:8443/v2/search",
+		"https://api.ngc.nvidia.com.evil.com/v2/search",
+		"https://evil.api.ngc.nvidia.com/v2/search",
+		"https://evil.com/v2/search",
+		"https://user:pass@api.ngc.nvidia.com/v2/search",
+		"https://api.ngc.nvidia.com@evil.com/v2/search",
+		"https://evil.com@api.ngc.nvidia.com/v2/search",
+		"http://127.0.0.1/v2/search",
+		"http://[::1]/",
+		"http://[::ffff:127.0.0.1]/",
+		"http://169.254.169.254/latest/meta-data",
+		"https://10.1.2.3/v2/search",
+		"https://registry.example/v2/search",
+		"https://api.ngc.nvidia.com../v2/search",
+		"https://api.ngc.nvid\u0456a.com/v2/search",
+		"file:///etc/passwd",
+		"https:///api.ngc.nvidia.com/v2",
+		"https://api.ngc.nvidia.com%2e%2eevil.com/",
+		"https://api.ngc.nvidia.com%00.evil.com/",
+	} {
+		t.Run(rawURL, func(t *testing.T) {
+			req, err := http.NewRequest(http.MethodGet, rawURL, nil)
+			if err != nil {
+				return
+			}
+			require.Error(t, validateNGCRequestURL(req.URL))
+		})
 	}
+}
+
+func TestNGCRedirectStaysOnApprovedOrigin(t *testing.T) {
+	client := newNGCHTTPClient(time.Second)
+	first, err := http.NewRequest(http.MethodGet, constants.NgcImagesBaseURL, nil)
+	require.NoError(t, err)
+
 	for _, tc := range []struct {
 		name    string
 		rawURL  string
-		lookup  func(context.Context, string) ([]net.IP, error)
 		wantErr bool
 	}{
-		{name: "public name", rawURL: "https://registry.example/v2/search", lookup: publicLookup},
-		{name: "rfc1918 registry", rawURL: "https://10.1.2.3/v2/search"},
-		{name: "ula registry", rawURL: "https://[fd12::1]/v2/search"},
-		{name: "loopback", rawURL: "http://127.0.0.1", wantErr: true},
-		{name: "mapped loopback", rawURL: "http://[::ffff:127.0.0.1]", wantErr: true},
-		{name: "link local", rawURL: "http://169.254.169.254/latest", wantErr: true},
-		{name: "mapped link local", rawURL: "http://[::ffff:169.254.169.254]", wantErr: true},
-		{name: "unspecified v4", rawURL: "http://0.0.0.0", wantErr: true},
-		{name: "unspecified v4 subnet", rawURL: "http://0.1.2.3", wantErr: true},
-		{name: "unspecified v6", rawURL: "http://[::]", wantErr: true},
-		{name: "localhost name", rawURL: "http://localhost.", wantErr: true},
-		{name: "metadata name", rawURL: "http://metadata.google.internal", wantErr: true},
-		{name: "aws ipv6 metadata", rawURL: "http://[fd00:ec2::254]", wantErr: true},
-		{name: "file scheme", rawURL: "file:///etc/passwd", wantErr: true},
-		{name: "name resolving to loopback", rawURL: "http://rebind.example", lookup: func(context.Context, string) ([]net.IP, error) {
-			return []net.IP{net.ParseIP("8.8.8.8"), net.ParseIP("127.0.0.1")}, nil
-		}, wantErr: true},
+		{name: "same origin path", rawURL: constants.NgcAuthenticatedTagsBaseURL + "/nvidia/repos/pytorch/images"},
+		{name: "explicit port", rawURL: "https://api.ngc.nvidia.com:443/v2/next"},
+		{name: "metadata", rawURL: "https://169.254.169.254/latest/meta-data", wantErr: true},
+		{name: "http same host", rawURL: "http://api.ngc.nvidia.com/v2/search", wantErr: true},
+		{name: "suffix host", rawURL: "https://api.ngc.nvidia.com.evil.com/v2", wantErr: true},
+		{name: "userinfo", rawURL: "https://evil.com@api.ngc.nvidia.com/v2", wantErr: true},
+		{name: "other port", rawURL: "https://api.ngc.nvidia.com:8443/v2", wantErr: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			client := &ngcClient{lookupHost: tc.lookup}
-			err := client.validateRegistryBaseURL(context.Background(), tc.rawURL)
+			next, err := http.NewRequest(http.MethodGet, tc.rawURL, nil)
+			require.NoError(t, err)
+			err = client.CheckRedirect(next, []*http.Request{first})
 			if tc.wantErr {
 				require.Error(t, err)
 				return
@@ -214,110 +263,107 @@ func TestRegistryURLPolicy(t *testing.T) {
 			require.NoError(t, err)
 		})
 	}
+
+	via := make([]*http.Request, 10)
+	for i := range via {
+		via[i] = first
+	}
+	require.Error(t, client.CheckRedirect(first, via))
 }
 
-func TestDialRegistryUsesCheckedAddress(t *testing.T) {
-	var dialed string
-	client := &ngcClient{
-		lookupHost: func(context.Context, string) ([]net.IP, error) {
-			return []net.IP{net.ParseIP("8.8.8.8")}, nil
-		},
-		dialContext: func(_ context.Context, _ string, addr string) (net.Conn, error) {
-			dialed = addr
-			return nil, fmt.Errorf("stopped after dial")
-		},
-	}
-	_, err := client.dialRegistry(context.Background(), "tcp", "rebind.example:443")
-	require.Error(t, err)
-	assert.Equal(t, "8.8.8.8:443", dialed)
+func TestNGCClientDoesNotFollowCrossOriginRedirect(t *testing.T) {
+	hits := 0
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hits++
+		if hits == 1 {
+			http.Redirect(w, r, "https://169.254.169.254/latest/meta-data", http.StatusFound)
+			return
+		}
+		t.Errorf("followed redirect to %s", r.URL)
+	}))
+	t.Cleanup(server.Close)
 
-	blocked := &ngcClient{
-		lookupHost: func(context.Context, string) ([]net.IP, error) {
-			return []net.IP{net.ParseIP("127.0.0.1")}, nil
-		},
-		dialContext: func(context.Context, string, string) (net.Conn, error) {
-			t.Fatal("dialed a blocked address")
-			return nil, nil
-		},
-	}
-	_, err = blocked.dialRegistry(context.Background(), "tcp", "rebind.example:443")
-	require.Error(t, err)
-}
-
-func TestDialRegistryFallsBackToNextCheckedAddress(t *testing.T) {
-	lookups := 0
-	var dialed []string
-	clientConn, serverConn := net.Pipe()
-	t.Cleanup(func() {
-		_ = clientConn.Close()
-		_ = serverConn.Close()
-	})
-	client := &ngcClient{
-		lookupHost: func(context.Context, string) ([]net.IP, error) {
-			lookups++
-			return []net.IP{net.ParseIP("2001:db8::1"), net.ParseIP("8.8.8.8")}, nil
-		},
-		dialContext: func(_ context.Context, _ string, addr string) (net.Conn, error) {
-			dialed = append(dialed, addr)
-			if len(dialed) == 1 {
-				return nil, fmt.Errorf("unreachable")
-			}
-			return clientConn, nil
-		},
-	}
-	conn, err := client.dialRegistry(context.Background(), "tcp", "registry.example:443")
+	target, err := url.Parse(server.URL)
 	require.NoError(t, err)
-	require.Equal(t, clientConn, conn)
-	assert.Equal(t, []string{"[2001:db8::1]:443", "8.8.8.8:443"}, dialed)
-	assert.Equal(t, 1, lookups)
+	base, ok := http.DefaultTransport.(*http.Transport)
+	require.True(t, ok)
+	transport := base.Clone()
+	transport.Proxy = nil
+	client := &ngcClient{httpClient: newNGCHTTPClient(2 * time.Second)}
+	client.httpClient.Transport = rewriteHostTransport{base: transport, target: target}
 
-	canceled, cancel := context.WithCancel(context.Background())
-	cancel()
-	stopped := &ngcClient{
-		lookupHost: func(context.Context, string) ([]net.IP, error) {
-			return []net.IP{net.ParseIP("8.8.8.8"), net.ParseIP("1.1.1.1")}, nil
-		},
-		dialContext: func(context.Context, string, string) (net.Conn, error) {
-			t.Fatal("dialed after the deadline")
-			return nil, nil
-		},
-	}
-	_, err = stopped.dialRegistry(canceled, "tcp", "registry.example:443")
+	const apiKey = "secret-key"
+	_, _, err = client.ngcGetRequest(context.Background(), constants.NgcImagesBaseURL, apiKey)
 	require.Error(t, err)
+	assert.NotContains(t, err.Error(), apiKey)
+	assert.Equal(t, 1, hits)
 }
 
-func TestRegistryClientBlocksRedirectToLoopback(t *testing.T) {
-	client := newRegistryHTTPClient(&ngcClient{}, time.Second)
-	req, err := http.NewRequest(http.MethodGet, "http://127.0.0.1/next", nil)
-	require.NoError(t, err)
-	require.Error(t, client.CheckRedirect(req, nil))
+func TestNGCHTTPClientUsesHTTPSProxy(t *testing.T) {
+	var gotMethod, gotHost string
+	proxy := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotMethod = r.Method
+		gotHost = r.Host
+		http.Error(w, "stop", http.StatusBadGateway)
+	}))
+	t.Cleanup(proxy.Close)
 
-	allowed, err := http.NewRequest(http.MethodGet, "https://10.1.2.3/v2/search", nil)
-	require.NoError(t, err)
-	require.NoError(t, client.CheckRedirect(allowed, nil))
+	t.Setenv("HTTPS_PROXY", proxy.URL)
+	t.Setenv("HTTP_PROXY", proxy.URL)
+	t.Setenv("https_proxy", proxy.URL)
+	t.Setenv("http_proxy", proxy.URL)
+	t.Setenv("ALL_PROXY", "")
+	t.Setenv("all_proxy", "")
+	t.Setenv("NO_PROXY", "")
+	t.Setenv("no_proxy", "")
+
+	client := &ngcClient{httpClient: newNGCHTTPClient(2 * time.Second)}
+	require.Nil(t, client.httpClient.Transport)
+	_, _, err := client.ngcGetRequest(context.Background(), constants.NgcImagesBaseURL, "")
+	require.Error(t, err)
+	assert.Equal(t, http.MethodConnect, gotMethod)
+	assert.Equal(t, ngcAPIOriginHost+":443", gotHost)
 }
 
-func TestSendNgcImagesRequestRejectsLoopbackBeforeDial(t *testing.T) {
+func TestNgcGetRequestRejectsUnapprovedOriginBeforeSend(t *testing.T) {
+	const apiKey = "secret-key"
 	client := &ngcClient{httpClient: &http.Client{Transport: ngcTagsRoundTripper(func(*http.Request) (*http.Response, error) {
 		t.Fatal("request was sent")
 		return nil, nil
 	})}}
-	_, err := client.sendNgcImagesRequest(context.Background(), "http://127.0.0.1/v2/search", "secret", "", false)
-	require.Error(t, err)
-	assert.NotContains(t, err.Error(), "secret")
+	for _, rawURL := range []string{
+		"http://127.0.0.1/v2/search",
+		"http://169.254.169.254/latest/meta-data",
+		"https://api.ngc.nvidia.com.evil.com/v2/search",
+		"https://evil.com@api.ngc.nvidia.com/v2/search",
+		"http://api.ngc.nvidia.com/v2/search",
+		"https://10.1.2.3/v2/search",
+	} {
+		t.Run(rawURL, func(t *testing.T) {
+			_, _, err := client.ngcGetRequest(context.Background(), rawURL, apiKey)
+			require.Error(t, err)
+			assert.NotContains(t, err.Error(), apiKey)
+			assert.NotContains(t, err.Error(), rawURL)
+		})
+	}
 }
 
 func TestNgcGetRequestOmitsUpstreamBody(t *testing.T) {
 	const upstream = "upstream-secret-body"
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.WriteHeader(http.StatusBadGateway)
-		_, _ = w.Write([]byte(upstream))
-	}))
-	t.Cleanup(server.Close)
+	const apiKey = "secret-key"
+	client := &ngcClient{httpClient: &http.Client{Transport: ngcTagsRoundTripper(func(req *http.Request) (*http.Response, error) {
+		require.NoError(t, validateNGCRequestURL(req.URL))
+		assert.Equal(t, "Bearer "+apiKey, req.Header.Get("Authorization"))
+		response := httptest.NewRecorder()
+		response.WriteHeader(http.StatusBadGateway)
+		_, err := response.WriteString(upstream)
+		require.NoError(t, err)
+		return response.Result(), nil
+	})}}
 
-	client := &ngcClient{httpClient: server.Client()}
-	_, status, err := client.ngcGetRequest(context.Background(), server.URL, "")
+	_, status, err := client.ngcGetRequest(context.Background(), constants.NgcImagesBaseURL, apiKey)
 	require.Error(t, err)
 	assert.Equal(t, http.StatusBadGateway, status)
 	assert.NotContains(t, err.Error(), upstream)
+	assert.NotContains(t, err.Error(), apiKey)
 }
