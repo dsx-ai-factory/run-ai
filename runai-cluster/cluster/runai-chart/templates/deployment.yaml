@@ -1,4 +1,16 @@
 {{- $runai_operator := index .Values "runai-operator" -}}
+{{- $argoTrustedController := get (.Values.argoWorkflow | default dict) "trustedController" -}}
+{{- if not (kindIs "string" $argoTrustedController) -}}
+  {{- fail "argoWorkflow.trustedController must be a string" -}}
+{{- end -}}
+{{- if $argoTrustedController -}}
+  {{- $label := "[a-z0-9]([a-z0-9-]*[a-z0-9])?" -}}
+  {{- $pattern := printf "^system:serviceaccount:%s:%s(\\.%s)*$" $label $label $label -}}
+  {{- $parts := splitList ":" $argoTrustedController -}}
+  {{- if or (not (regexMatch $pattern $argoTrustedController)) (gt (len (index $parts 2)) 63) (gt (len (index $parts 3)) 253) -}}
+  {{- fail "argoWorkflow.trustedController must be a Kubernetes service account username (system:serviceaccount:<namespace>:<service-account>)" -}}
+  {{- end -}}
+{{- end -}}
 {{- if $runai_operator.enabled -}}
 apiVersion: apps/v1
 kind: Deployment
@@ -59,6 +71,8 @@ spec:
               value: {{ include "imageRegistry" . }}
             - name: IMG_DEFAULT_VERSION
               value: {{ include "operatorImageVersion" . | quote }}
+            - name: ARGO_SETUP_TRUSTED_CONTROLLER
+              value: {{ $argoTrustedController | quote }}
             {{- range $name, $image := .Values.thirdPartyImages }}
             - name: IMG_THIRD_PARTY_{{ $name | replace "-" "_" | upper }}_REGISTRY
               value: {{ required (printf "thirdPartyImages.%s.registry is required" $name) $image.registry | quote }}

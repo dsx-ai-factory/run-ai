@@ -19,6 +19,7 @@ import (
 	"github.com/dsx-ai-factory/run-ai/runai-application-packages/convutils"
 	openapi "github.com/dsx-ai-factory/run-ai/runai-clients/workloads-manager-client/generated"
 	pcreds "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/personalcreds"
+	"github.com/ghodss/yaml"
 	corev1 "k8s.io/api/core/v1"
 )
 
@@ -39,6 +40,8 @@ type podSpecPatch struct {
 	HostIPC                       bool             `json:"hostIPC,omitempty"`
 	HostNetwork                   bool             `json:"hostNetwork,omitempty"`
 	DNSPolicy                     corev1.DNSPolicy `json:"dnsPolicy,omitempty"`
+	Hostname                      string           `json:"hostname,omitempty"`
+	Subdomain                     string           `json:"subdomain,omitempty"`
 	TerminationGracePeriodSeconds *int64           `json:"terminationGracePeriodSeconds,omitempty"`
 }
 
@@ -184,6 +187,25 @@ func podSpecPatchToString(src *podSpecPatch, target any, _ any) *workloadsApi.Er
 		return workloadsApi.NewError(http.StatusInternalServerError, fmt.Sprintf("podSpecPatchToString: %v", err))
 	}
 	*patch = string(patchJson)
+	return nil
+}
+
+// resourceToTemplate makes the template a resource task that creates the object.
+func resourceToTemplate(src any, target any, _ any) *workloadsApi.Error {
+	template, ok := target.(*wfv1.Template)
+	if !ok || template == nil {
+		return workloadsApi.NewError(http.StatusInternalServerError,
+			fmt.Sprintf("resourceToTemplate: target type %T is not a non-nil *wfv1.Template", target))
+	}
+
+	manifest, err := yaml.Marshal(src)
+	if err != nil {
+		return workloadsApi.NewError(http.StatusInternalServerError, fmt.Sprintf("resourceToTemplate: %v", err))
+	}
+	template.Resource = &wfv1.ResourceTemplate{
+		Action:   "create",
+		Manifest: string(manifest),
+	}
 	return nil
 }
 

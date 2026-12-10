@@ -201,8 +201,8 @@ require (
 	gomodules.xyz/jsonpatch/v2 v2.5.0
 	k8s.io/api v0.37.0
 	k8s.io/apiextensions-apiserver v0.36.4
-	k8s.io/apiserver v0.36.4
 	k8s.io/apimachinery v0.37.0
+	k8s.io/apiserver v0.36.4
 	k8s.io/client-go v1.5.2
 	k8s.io/utils v0.0.0-20260626114624-be93311217bd
 	knative.dev/pkg v0.0.0-20260531000007-52dbd5ece63f
