@@ -774,7 +774,7 @@ export interface ClusterInstallationInfoResponse {
      */
     'guidedInstallationStr'?: string;
     /**
-     * Commands to download runai-installer for the specified cluster version and platform. The platform is determined by the platform query parameter (defaults to linux-x86). 
+     * Commands to download runai-installer for the specified cluster version and platform. The platform is determined by the platform query parameter (defaults to mac-arm). 
      * @type {string}
      * @memberof ClusterInstallationInfoResponse
      */

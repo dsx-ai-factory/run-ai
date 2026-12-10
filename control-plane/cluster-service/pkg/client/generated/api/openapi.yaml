@@ -4050,7 +4050,7 @@ paths:
         name: platform
         required: false
         schema:
-          default: linux-x86
+          default: mac-arm
           enum:
           - linux-x86
           - linux-arm
@@ -6678,7 +6678,7 @@ components:
       name: platform
       required: false
       schema:
-        default: linux-x86
+        default: mac-arm
         enum:
         - linux-x86
         - linux-arm
@@ -9834,8 +9834,8 @@ components:
           EOF
           ./runai-installer install --config cluster.yaml --ngc-token-path /path/to/ngc-token --yes
         guidedInstallerDownloadStr: |-
-          # Linux, AMD64 (x86_64)
-          curl -Lo runai-installer https://github.com/dsx-ai-factory/run-ai/releases/download/3.1.0/runai-installer-linux-amd64
+          # macOS, ARM64 (Apple Silicon)
+          curl -Lo runai-installer https://github.com/dsx-ai-factory/run-ai/releases/download/3.1.0/runai-installer-darwin-arm64
           chmod +x runai-installer
       properties:
         installationStr:
@@ -9855,7 +9855,7 @@ components:
           type: string
         guidedInstallerDownloadStr:
           description: |
-            Commands to download runai-installer for the specified cluster version and platform. The platform is determined by the platform query parameter (defaults to linux-x86).
+            Commands to download runai-installer for the specified cluster version and platform. The platform is determined by the platform query parameter (defaults to mac-arm).
           type: string
         clientSecret:
           deprecated: true

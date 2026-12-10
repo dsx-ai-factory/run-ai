@@ -889,7 +889,7 @@ helm upgrade -i runai-cluster runai/runai-cluster -n runai \
 				Expect(installationInfo.GuidedInstallationStr).To(ContainSubstring("  version: 3.1.0\n"))
 				Expect(installationInfo.GuidedInstallationStr).To(ContainSubstring("  uid: " + installCluster.ID.String() + "\n"))
 				Expect(installationInfo.GuidedInstallationStr).To(ContainSubstring("./runai-installer install --config cluster.yaml"))
-				Expect(installationInfo.GuidedInstallerDownloadStr).To(ContainSubstring("/releases/download/3.1.0/runai-installer-linux-amd64"))
+				Expect(installationInfo.GuidedInstallerDownloadStr).To(ContainSubstring("/releases/download/3.1.0/runai-installer-darwin-arm64"))
 				Expect(installationInfo.GuidedInstallationStr).NotTo(ContainSubstring("Any_Secret"))
 			})
 

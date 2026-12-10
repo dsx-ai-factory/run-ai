@@ -1029,7 +1029,7 @@ func (a *ClustersAPIService) GetClusterInstallInfoByUuidExecute(r ApiGetClusterI
 	if r.platform != nil {
 		parameterAddToHeaderOrQuery(localVarQueryParams, "platform", r.platform, "form", "")
 	} else {
-		var defaultValue string = "linux-x86"
+		var defaultValue string = "mac-arm"
 		r.platform = &defaultValue
 	}
 	// to determine the Content-Type header

@@ -9,4 +9,4 @@ schema:
     - linux-arm
     - mac-x86
     - mac-arm
-  default: linux-x86
+  default: mac-arm

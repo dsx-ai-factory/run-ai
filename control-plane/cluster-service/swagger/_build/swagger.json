@@ -4818,7 +4818,7 @@
             "mac-x86",
             "mac-arm"
           ],
-          "default": "linux-x86"
+          "default": "mac-arm"
         }
       },
       "clusterIds": {
@@ -7635,7 +7635,7 @@
           },
           "guidedInstallerDownloadStr": {
             "type": "string",
-            "description": "Commands to download runai-installer for the specified cluster version and platform. The platform is determined by the platform query parameter (defaults to linux-x86).\n"
+            "description": "Commands to download runai-installer for the specified cluster version and platform. The platform is determined by the platform query parameter (defaults to mac-arm).\n"
           },
           "clientSecret": {
             "type": "string",
@@ -7650,7 +7650,7 @@
           "chartRepoURL": "https://charts.example.com",
           "bootstrapToken": "<installer-bootstrap-jwt>",
           "guidedInstallationStr": "cat > cluster.yaml <<'EOF'\ninstall:\n  mode: runai_cluster_only\n  ...\nEOF\n./runai-installer install --config cluster.yaml --ngc-token-path /path/to/ngc-token --yes",
-          "guidedInstallerDownloadStr": "# Linux, AMD64 (x86_64)\ncurl -Lo runai-installer https://github.com/dsx-ai-factory/run-ai/releases/download/3.1.0/runai-installer-linux-amd64\nchmod +x runai-installer"
+          "guidedInstallerDownloadStr": "# macOS, ARM64 (Apple Silicon)\ncurl -Lo runai-installer https://github.com/dsx-ai-factory/run-ai/releases/download/3.1.0/runai-installer-darwin-arm64\nchmod +x runai-installer"
         }
       },
       "ClusterHistory": {

@@ -9,7 +9,7 @@ Name | Type | Description | Notes
 **ChartRepoURL** | **string** |  | 
 **BootstrapToken** | **string** | Short-lived JWT (2h TTL) for the installer service account. Pass to the Helm hook via --set controlPlane.bootstrapToken&#x3D;&lt;token&gt;.  | 
 **GuidedInstallationStr** | Pointer to **string** | A script that generates cluster.yaml with the cluster name, version, UID, control plane URL, and domain, and runs runai-installer install. The bootstrap token is not embedded in the script. Save bootstrapToken to a file and specify its path in cluster.bootstrapTokenPath.  | [optional] 
-**GuidedInstallerDownloadStr** | Pointer to **string** | Commands to download runai-installer for the specified cluster version and platform. The platform is determined by the platform query parameter (defaults to linux-x86).  | [optional] 
+**GuidedInstallerDownloadStr** | Pointer to **string** | Commands to download runai-installer for the specified cluster version and platform. The platform is determined by the platform query parameter (defaults to mac-arm).  | [optional] 
 **ClientSecret** | Pointer to **NullableString** | Deprecated. Omitted on CP &gt;&#x3D; 3.0. Use bootstrapToken instead. | [optional] 
 
 ## Methods

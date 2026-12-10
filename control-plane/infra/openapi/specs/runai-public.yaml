@@ -14694,7 +14694,7 @@ components:
         guidedInstallerDownloadStr:
           type: string
           description: |
-            Commands to download runai-installer for the specified cluster version and platform. The platform is determined by the platform query parameter (defaults to linux-x86).
+            Commands to download runai-installer for the specified cluster version and platform. The platform is determined by the platform query parameter (defaults to mac-arm).
         clientSecret:
           type: string
           deprecated: true
@@ -14719,8 +14719,8 @@ components:
           EOF
           ./runai-installer install --config cluster.yaml --ngc-token-path /path/to/ngc-token --yes
         guidedInstallerDownloadStr: |-
-          # Linux, AMD64 (x86_64)
-          curl -Lo runai-installer https://github.com/dsx-ai-factory/run-ai/releases/download/3.1.0/runai-installer-linux-amd64
+          # macOS, ARM64 (Apple Silicon)
+          curl -Lo runai-installer https://github.com/dsx-ai-factory/run-ai/releases/download/3.1.0/runai-installer-darwin-arm64
           chmod +x runai-installer
     NodeFilterSortFields:
       type: string
@@ -36483,7 +36483,7 @@ components:
           - linux-arm
           - mac-x86
           - mac-arm
-        default: linux-x86
+        default: mac-arm
     NodesSortBy:
       name: sortBy
       in: query

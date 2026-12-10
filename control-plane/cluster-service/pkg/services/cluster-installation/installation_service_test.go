@@ -677,11 +677,11 @@ EOF
 	)
 
 	Context("GetGuidedInstallerDownloadString", func() {
-		It("defaults to Linux AMD64 when no platform is requested", func() {
+		It("defaults to macOS ARM64 when no platform is requested", func() {
 			result := service.GetGuidedInstallerDownloadString(&clusterinstallation.InstallationData{Version: "3.1.0"})
 
-			Expect(result).To(Equal(`# Linux, AMD64 (x86_64)
-curl -Lo runai-installer https://github.com/dsx-ai-factory/run-ai/releases/download/3.1.0/runai-installer-linux-amd64
+			Expect(result).To(Equal(`# macOS, ARM64 (Apple Silicon)
+curl -Lo runai-installer https://github.com/dsx-ai-factory/run-ai/releases/download/3.1.0/runai-installer-darwin-arm64
 chmod +x runai-installer`))
 		})
 
@@ -708,7 +708,7 @@ chmod +x runai-installer`))
 		It("keeps a <VERSION> placeholder when the version is a 'latest' constraint", func() {
 			result := service.GetGuidedInstallerDownloadString(&clusterinstallation.InstallationData{Version: ">0.0.0-0"})
 
-			Expect(result).To(ContainSubstring("/releases/download/<VERSION>/runai-installer-linux-amd64"))
+			Expect(result).To(ContainSubstring("/releases/download/<VERSION>/runai-installer-darwin-arm64"))
 		})
 
 		It("is empty below 3.1", func() {

@@ -19,7 +19,7 @@ import (
 )
 
 const (
-	DefaultInstallerPlatform = "linux-x86"
+	DefaultInstallerPlatform = "mac-arm"
 
 	guidedVersionPlaceholder     = "<VERSION>"
 	guidedBootstrapTokenPath     = "/path/to/bootstrap-token"
