@@ -174,7 +174,9 @@ for version in $versions; do
         rm -f "$config.bak"
       done
       for product in "$dest"/fern/products/*.yml; do
-        sed -i.bak -E "s#^([[:space:]]*api-name:[[:space:]]*)$api[[:space:]]*\$#\1$api-$suffix#" "$product"
+        # Plain, quoted ("x" or 'x') or followed by a comment; quotes and the
+        # comment are kept.
+        sed -i.bak -E "s#^([[:space:]]*api-name:[[:space:]]*)([\"']?)$api([\"']?)([[:space:]]*(\#.*)?)\$#\1\2$api-$suffix\3\4#" "$product"
         rm -f "$product.bak"
       done
       echo "v$version: API $api -> $api_dest"
