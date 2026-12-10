@@ -49,7 +49,7 @@ require (
 	github.com/dsx-ai-factory/run-ai/runai-common-packages/tracing v1.0.29
 	github.com/dustin/go-humanize v1.0.1
 	github.com/ghodss/yaml v1.0.0
-	github.com/go-chi/chi/v5 v5.3.2
+	github.com/go-chi/chi/v5 v5.5.0
 	github.com/google/uuid v1.6.0
 	github.com/hashicorp/go-multierror v1.1.1
 	github.com/itchyny/gojq v0.12.19
