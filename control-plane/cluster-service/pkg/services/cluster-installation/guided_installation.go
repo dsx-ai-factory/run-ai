@@ -57,7 +57,10 @@ cluster:
   domain: {{.Domain}}
   controlPlaneUrl: {{.ControlPlaneUrl}}
   uid: {{.Uuid}}
-  bootstrapTokenPath: {{.BootstrapTokenPath}}
+  bootstrapTokenPath: {{.BootstrapTokenPath}}{{if .FipsMode}}
+  customHelmValues:
+    global:
+      fipsMode: {{.FipsMode}}{{end}}
 
 prerequisites:
   gpuOperator:
@@ -80,6 +83,7 @@ type guidedInstallationData struct {
 	Uuid               string
 	BootstrapTokenPath string
 	NgcTokenPath       string
+	FipsMode           string
 }
 
 type guidedInstallerDownloadData struct {
@@ -104,6 +108,10 @@ func (v *ClusterInstallServiceImpl) GetGuidedInstallationString(data *Installati
 	if data.LastLiveness != nil && data.IngressClass != nil && *data.IngressClass != "" {
 		ingressClass = *data.IngressClass
 	}
+	fipsModeValue := ""
+	if data.FipsMode != "" {
+		fipsModeValue = quoteYamlString(data.FipsMode)
+	}
 	return render(guidedInstallationTemplate, guidedInstallationData{
 		IngressClass:       yamlScalar(ingressClass),
 		Name:               yamlScalar(data.ClusterName),
@@ -113,6 +121,7 @@ func (v *ClusterInstallServiceImpl) GetGuidedInstallationString(data *Installati
 		Uuid:               yamlScalar(data.Uuid),
 		BootstrapTokenPath: guidedBootstrapTokenPath,
 		NgcTokenPath:       guidedNgcTokenPath,
+		FipsMode:           fipsModeValue,
 	})
 }
 
@@ -159,6 +168,9 @@ func releaseTag(version string) string {
 }
 
 func clusterDomain(clusterUrl string) string {
+	if clusterUrl != "" && !strings.Contains(clusterUrl, "://") {
+		clusterUrl = "https://" + clusterUrl
+	}
 	parsed, err := url.Parse(clusterUrl)
 	if err != nil || parsed.Hostname() == "" {
 		return guidedDefaultDomain
@@ -181,6 +193,10 @@ func yamlScalar(value string) string {
 	if isPlainYamlScalar(value) {
 		return value
 	}
+	return quoteYamlString(value)
+}
+
+func quoteYamlString(value string) string {
 	var buf bytes.Buffer
 	encoder := json.NewEncoder(&buf)
 	encoder.SetEscapeHTML(false)

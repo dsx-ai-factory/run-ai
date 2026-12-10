@@ -759,6 +759,28 @@ chmod +x runai-installer`))
 		Expect(service.GetGuidedInstallationString(data)).To(ContainSubstring("    className: nginx\n"))
 	})
 
+	DescribeTable("reads the domain from the cluster URL",
+		func(clusterUrl string, expected string) {
+			data := &clusterinstallation.InstallationData{Version: "3.1.0", RemoteClusterUrl: clusterUrl}
+
+			Expect(service.GetGuidedInstallationString(data)).To(ContainSubstring("  domain: " + expected + "\n"))
+		},
+		Entry("bare host", "tenant.example.com", "tenant.example.com"),
+		Entry("https URL", "https://tenant.example.com", "tenant.example.com"),
+	)
+
+	It("writes the configured FIPS mode as a string", func() {
+		data := &clusterinstallation.InstallationData{Version: "3.1.0", FipsMode: "only"}
+
+		Expect(service.GetGuidedInstallationString(data)).To(ContainSubstring("  bootstrapTokenPath: /path/to/bootstrap-token\n  customHelmValues:\n    global:\n      fipsMode: \"only\"\n"))
+	})
+
+	It("omits the FIPS block when no mode is configured", func() {
+		data := &clusterinstallation.InstallationData{Version: "3.1.0"}
+
+		Expect(service.GetGuidedInstallationString(data)).NotTo(ContainSubstring("fipsMode"))
+	})
+
 	It("falls back to a placeholder domain when the cluster URL has no host", func() {
 		data := &clusterinstallation.InstallationData{Version: "3.1.0", RemoteClusterUrl: ""}
 
