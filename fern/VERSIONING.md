@@ -62,8 +62,9 @@ before GA, only unlisted. If they must not be reachable at all, remove the
 `release-<X.Y>` is cut from `main` before GA. Every publish of `main` publishes
 every version `docs.yml` registers, so `v<X.Y>` is registered at GA, not at the
 cut: before GA it must not appear as a version, in the switcher, search or
-indexing. (The same content is reachable earlier only through the unlisted
-`next` URLs, as described above.)
+indexing. Before GA, `next` shows `main`, not `release-<X.Y>`: the two drift
+apart after the cut. To review the release's own docs, use the `v<X.Y>` entry
+in the PR preview (step 2).
 
 1. In `fern/docs.yml`, for **each** product (`self-hosted`, `multi-tenant`),
    add a `v<X.Y>` entry at the top of `versions:`. Nothing else changes: the
