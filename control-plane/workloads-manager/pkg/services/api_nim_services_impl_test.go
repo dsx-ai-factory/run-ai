@@ -1860,7 +1860,7 @@ var _ = Describe("NimServicesImpl", func() {
 			Expect(updatedIngress["enabled"]).To(Equal(true))
 		})
 
-		It("should update Configuration.Networking when updating new-flow NIM on >= 2.25 cluster", func() {
+		DescribeTable("updates networking when updating new-flow NIM", func(expose bool) {
 			specWithExpose := sampleNimServiceSpec
 			specWithExpose.ServingPort = &api.NimServiceServingPort{
 				Port:             convutils.Ref(int32(8000)),
@@ -1881,12 +1881,14 @@ var _ = Describe("NimServicesImpl", func() {
 				Spec: api.NimServiceSpec{
 					ServingPort: &api.NimServiceServingPort{
 						Port:             convutils.Ref(int32(8000)),
-						ExposeExternally: convutils.Ref(true),
-						ExposedUrl:       convutils.Ref("https://nim-updated.example.com"),
+						ExposeExternally: convutils.Ref(expose),
 					},
 				},
 			}
-			updateNimServiceForTest(router, randoms, id, &toUpdate)
+			if expose {
+				toUpdate.Spec.ServingPort.ExposedUrl = convutils.Ref("https://nim-updated.example.com")
+			}
+			response := updateNimServiceForTest(router, randoms, id, &toUpdate)
 
 			workloadsRouter := createRouterForTest()
 			updates := getUpdatesForTest(workloadsRouter, randoms, 0, 50, emptyClusterReports)
@@ -1898,9 +1900,18 @@ var _ = Describe("NimServicesImpl", func() {
 				}
 			}
 			Expect(update).NotTo(BeNil())
-			Expect(update.Configuration.Networking).NotTo(BeNil())
-			Expect(update.Configuration.NetworkingEndpoints).NotTo(BeNil())
-		})
+			if expose {
+				Expect(update.Configuration.Networking).NotTo(BeNil())
+				Expect(update.Configuration.NetworkingEndpoints).NotTo(BeNil())
+			} else {
+				Expect(response.Metadata.Configuration.Networking).To(BeNil())
+				Expect(update.Configuration.Networking).To(BeNil())
+				Expect(update.Configuration.NetworkingEndpoints).To(BeNil())
+			}
+		},
+			Entry("replaces networking when exposure changes", true),
+			Entry("clears networking when exposure is disabled", false),
+		)
 
 		It("should update nim service with spec changes", func() {
 			workloads.SetMock(&manifestSnapshotTestClient{SimpleMock: defaultWorkloadsMock})

@@ -99,6 +99,7 @@ docs/WorkloadV2Metadata.md
 docs/WorkloadV2MetadataAutoFill.md
 docs/WorkloadV2MetadataCreateParams.md
 docs/WorkloadV2MetadataResponse.md
+docs/WorkloadV2MetadataUpdateConfiguration.md
 docs/WorkloadV2MetadataUpdateParams.md
 docs/WorkloadV2SyncInfo.md
 docs/WorkloadV2SyncStatus.md
@@ -214,6 +215,7 @@ model_workload_v2_metadata.go
 model_workload_v2_metadata_auto_fill.go
 model_workload_v2_metadata_create_params.go
 model_workload_v2_metadata_response.go
+model_workload_v2_metadata_update_configuration.go
 model_workload_v2_metadata_update_params.go
 model_workload_v2_sync_info.go
 model_workload_v2_sync_status.go

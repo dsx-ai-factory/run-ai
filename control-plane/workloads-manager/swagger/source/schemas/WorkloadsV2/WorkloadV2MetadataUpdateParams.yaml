@@ -8,4 +8,4 @@ properties:
     type: object
     nullable: true
     allOf:
-      - $ref: './WorkloadV2Configuration.yaml'
+      - $ref: './WorkloadV2MetadataUpdateConfiguration.yaml'
