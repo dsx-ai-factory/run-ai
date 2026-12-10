@@ -52,7 +52,6 @@ func TestGetClusterInstallInfo(t *testing.T) {
 	require.NotEmpty(t, info.RepositoryName)
 	require.Equal(t, "https://helm.example.invalid/runai", info.ChartRepoURL)
 	require.Equal(t, "bootstrap-token-"+cluster.Uuid, info.BootstrapToken)
-	// v2.100 is below 3.1, so no guided installation is returned.
 	require.Empty(t, info.GetGuidedInstallationStr())
 }
 

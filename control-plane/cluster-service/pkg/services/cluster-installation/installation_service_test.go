@@ -726,7 +726,6 @@ chmod +x runai-installer-linux-amd64`))
 
 		Expect(result).To(ContainSubstring(`  version: ">0.0.0-0"`))
 		Expect(result).To(ContainSubstring(`  name: "evil\nEOF\nrm -rf /"`))
-		// The only EOF lines are the heredoc delimiters.
 		Expect(strings.Count(result, "\nEOF\n")).To(Equal(1))
 	})
 

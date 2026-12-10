@@ -738,6 +738,24 @@ var _ = Describe("ApiClustersService", Ordered, func() {
 			})
 		})
 
+		Describe("GetClusterInstallInfoByUuid for a cluster that cannot be loaded", func() {
+			It("should return 500", func() {
+				missingId := uuid.New().String()
+				mocks.clusterDao.On("GetClusterByIdAndTenantId", mock.Anything, missingId, int32(tenantId), ext_api.VerbosityFull).
+					Return(nil, api.NewError(http.StatusNotFound, "cluster not found", nil)).Once()
+
+				resp, err := clustersApiService.GetClusterInstallInfoByUuid(ctx, missingId, "3.1.0", "", "")
+				Expect(err).ShouldNot(HaveOccurred())
+				Expect(resp.Code).To(Equal(500))
+			})
+
+			It("should return 500 when the tenant cannot be extracted from the context", func() {
+				resp, err := clustersApiService.GetClusterInstallInfoByUuid(context.Background(), uuid.New().String(), "3.1.0", "", "")
+				Expect(err).ShouldNot(HaveOccurred())
+				Expect(resp.Code).To(Equal(500))
+			})
+		})
+
 		Describe("GetClusterInstallInfoByUuid", Ordered, func() {
 			var installCluster *models.Cluster
 			BeforeEach(func() {
@@ -851,7 +869,6 @@ helm upgrade -i runai-cluster runai/runai-cluster -n runai \
 				Expect(installationInfo.InstallationStr).To(Equal(expectedInstallationStr))
 				Expect(installationInfo.RepositoryName).To(Equal("runai"))
 				Expect(installationInfo.BootstrapToken).To(Equal("Tenant_Secret"))
-				// 2.16.3 is below 3.1, so no guided installation is returned.
 				Expect(installationInfo.GuidedInstallationStr).To(BeEmpty())
 				Expect(installationInfo.GuidedInstallerDownloadStr).To(BeEmpty())
 			})
@@ -874,6 +891,39 @@ helm upgrade -i runai-cluster runai/runai-cluster -n runai \
 				Expect(installationInfo.GuidedInstallationStr).To(ContainSubstring("./runai-installer install --config cluster.yaml"))
 				Expect(installationInfo.GuidedInstallerDownloadStr).To(ContainSubstring("/releases/download/3.1.0/runai-installer-linux-amd64"))
 				Expect(installationInfo.GuidedInstallationStr).NotTo(ContainSubstring("Any_Secret"))
+			})
+
+			It("should use the ingress class reported by the cluster in the guided installation", func() {
+				mocks.idmClient.On("MintInstallerBootstrapToken", mock.Anything, mock.Anything, mock.Anything).Return("Any_Secret", nil)
+				installCluster.Status.Config = &api.ClusterReportedConfig{IngressClass: ptr.To("nginx")}
+				installCluster.LastLiveness = ptr.To(time.Now())
+
+				curCtx := context.WithValue(ctx, utils.FullHostKey, fullUrl)
+				resp, err := clustersApiService.GetClusterInstallInfoByUuid(curCtx, installCluster.ID.String(), "3.1.0", "", "")
+				Expect(err).ShouldNot(HaveOccurred())
+				Expect(resp.Code).To(Equal(200))
+
+				installationInfo, ok := resp.Body.(api.ClusterInstallationInfoResponse)
+				Expect(ok).To(BeTrue())
+				Expect(installationInfo.GuidedInstallationStr).To(ContainSubstring("className: nginx"))
+			})
+
+			It("should fail when the tenant domain cannot be resolved", func() {
+				mocks.tmInternalApi.On("GetTenantDomain", mock.Anything, mock.Anything).Return(tm_client_api.ApiGetTenantDomainRequest{})
+				mocks.tmInternalApi.On("GetTenantDomainExecute", mock.Anything).Return("", nil, errors.New("tenant manager is down"))
+
+				myTrue := true
+				curCtx := context.WithValue(ctx, utils.FullHostKey, fullUrl)
+				curCtx = context.WithValue(curCtx, runaictx.CfIsManagementTenant, "true")
+				curCtx = context.WithValue(curCtx, runaictx.CfTenantId, "1")
+				curCtx = context.WithValue(curCtx, authorization_utils.PermittedScopesKey, &authorization_api.PermittedScopes{
+					Tenants: []string{"1"},
+					System:  &myTrue,
+				})
+
+				resp, err := clustersApiService.GetClusterInstallInfoByUuid(curCtx, installCluster.ID.String(), "3.1.0", "", "")
+				Expect(err).ShouldNot(HaveOccurred())
+				Expect(resp.Code).To(Equal(500))
 			})
 		})
 

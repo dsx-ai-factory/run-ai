@@ -25,7 +25,6 @@ const (
 	guidedDefaultDomain      = "cluster.example.com"
 )
 
-// installerPlatforms maps the supported platforms (the suffix of the installer release asset) to their label.
 var installerPlatforms = map[string]string{
 	"linux-amd64":  "Linux, AMD64 (x86_64)",
 	"linux-arm64":  "Linux, ARM64",
@@ -33,8 +32,6 @@ var installerPlatforms = map[string]string{
 	"darwin-arm64": "macOS, ARM64 (Apple Silicon)",
 }
 
-// runai-installer takes the per-cluster values only through its --config file, so the command writes it first.
-// The bootstrap token is not embedded: the config points to the file the admin saves it in.
 var guidedInstallationTemplate, _ = template.New("GuidedInstallationStr").Parse(`cat > cluster.yaml <<'EOF'
 install:
   mode: runai_cluster_only
@@ -83,8 +80,6 @@ type guidedInstallerDownloadData struct {
 	Platform string
 }
 
-// IsSupportedInstallerPlatform reports whether platform names an installer release asset. The empty string is
-// supported and means DefaultInstallerPlatform.
 func IsSupportedInstallerPlatform(platform string) bool {
 	if platform == "" {
 		return true
@@ -135,26 +130,19 @@ func render(tmpl *template.Template, data any) string {
 	return buf.String()
 }
 
-// supportsGuidedInstallation reports whether runai-installer can install the version. A version that cannot be
-// parsed ("latest" constraints such as ">0.0.0-0") or a dev build (0.x.y) stands for the newest release.
-func supportsGuidedInstallation(desiredVersion string) bool {
-	minVer, err := semver.NewVersion(minVersionForGuidedInstallation)
-	if err != nil {
-		logging.Errorf("Failed to parse min version for guided installation: %s", err.Error())
-		return false
-	}
+var minGuidedInstallationVersion = semver.MustParse(minVersionForGuidedInstallation)
 
+// Unparseable versions ("latest" constraints) and dev builds (0.x.y) count as the newest release.
+func supportsGuidedInstallation(desiredVersion string) bool {
 	ver, err := semver.NewVersion(desiredVersion)
 	if err != nil {
 		logging.Errorf("Failed to parse desired version: %s", err.Error())
 		return true
 	}
 
-	return ver.Major() == 0 || ver.GreaterThan(minVer) || ver.Equal(minVer)
+	return ver.Major() == 0 || !ver.LessThan(minGuidedInstallationVersion)
 }
 
-// releaseTag returns the version as an installer release tag. A "latest" constraint or a dev build cannot name a
-// release, so the admin gets a placeholder to fill in.
 func releaseTag(version string) string {
 	if parsed, err := semver.NewVersion(version); err == nil && parsed.Major() != 0 {
 		return version
@@ -170,8 +158,7 @@ func clusterDomain(clusterUrl string) string {
 	return parsed.Hostname()
 }
 
-// yamlScalar quotes anything that is not a plain scalar, as a JSON string (valid YAML). Besides YAML indicators
-// such as the ">" of a version constraint, this keeps a newline in a value from ending the heredoc early.
+// yamlScalar quotes non-plain values so a newline cannot end the heredoc early.
 func yamlScalar(value string) string {
 	if isPlainYamlScalar(value) {
 		return value
@@ -179,7 +166,7 @@ func yamlScalar(value string) string {
 	var buf bytes.Buffer
 	encoder := json.NewEncoder(&buf)
 	encoder.SetEscapeHTML(false)
-	_ = encoder.Encode(value) // encoding a string cannot fail
+	_ = encoder.Encode(value)
 	return strings.TrimSuffix(buf.String(), "\n")
 }
 
