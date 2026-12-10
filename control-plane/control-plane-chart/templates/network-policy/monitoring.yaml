@@ -1,0 +1,44 @@
+{{- define "control-plane.metricsPort" -}}
+{{- $component := . -}}
+{{- $portName := ($component.serviceMonitor).port | default "metrics" -}}
+{{- $port := 9090 -}}
+{{- if eq $portName "http" }}
+{{- $port = $component.service.port }}
+{{- end }}
+{{- range (($component.service).extraPorts) }}
+{{- if eq .name $portName }}
+{{- $port = (.targetPort | default .port) }}
+{{- end }}
+{{- end }}
+{{- $port -}}
+{{- end }}
+
+{{- if .Values.global.networkPolicy.enabled }}
+{{- $monitoredServices := list
+      "assetsService" "auditService" "authorization" "bffService"
+      "catalogService" "cliExposer" "clusterService" "datavolumes"
+      "identityManager" "k8sObjectsTracker" "metricsService" "notificationsProxy"
+      "notificationsService" "orgUnitService" "policyService" "tenantsManager"
+      "traefik" "workloads" "workloadsHelper" "workloadsManager"
+-}}
+{{- range $key := $monitoredServices }}
+{{- $component := index $.Values $key }}
+{{- if ($component.serviceMonitor).enabled | default $.Values.global.config.serviceMonitorEnabled }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "common.fullname" $ }}-monitoring-{{ $component.name }}
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: {{ $component.name }}
+  policyTypes:
+    - Ingress
+  ingress:
+    - ports:
+        - protocol: TCP
+          port: {{ include "control-plane.metricsPort" $component }}
+{{- end }}
+{{- end }}
+{{- end }}

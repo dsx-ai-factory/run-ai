@@ -43,6 +43,10 @@ global:
     serviceMonitorEnabled: false
   multiTenancy:
     enabled: false
+  networkPolicy:
+    ## @param global.networkPolicy.enabled Specifies whether NetworkPolicies should be created
+    ##
+    enabled: true
   ingress:
     enabled: true
     # Ingress controller class. Supported: nginx (default), haproxy
@@ -2217,11 +2221,6 @@ clusterService:
     # external registry is involved.
     imagePullSecret:
       enabled: true
-
-  networkPolicy:
-    ## @param clusterService.networkPolicy.enabled Specifies whether a NetworkPolicy should be created
-    ##
-    enabled: true
 
 k8sObjectsTracker:
   enabled: true
