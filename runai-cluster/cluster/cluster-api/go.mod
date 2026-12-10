@@ -21,7 +21,7 @@ require (
 	github.com/dsx-ai-factory/run-ai/runai-common-packages/metrics v1.2.6
 	github.com/dsx-ai-factory/run-ai/runai-common-packages/runaictx v1.1.7
 	github.com/dsx-ai-factory/run-ai/runai-common-packages/runaihttp v1.1.5
-	github.com/go-chi/chi/v5 v5.3.2
+	github.com/go-chi/chi/v5 v5.5.0
 	github.com/golang-jwt/jwt/v5 v5.3.1
 	github.com/golang/mock v1.6.0
 	github.com/google/uuid v1.6.0
@@ -226,7 +226,7 @@ require (
 	k8s.io/kubernetes v1.35.4 // indirect
 	k8s.io/mount-utils v0.35.4 // indirect
 	knative.dev/networking v0.0.0-20260120131110-a7cdca238a0d // indirect
-	knative.dev/pkg v0.0.0-20260120122510-4a022ed9999a // indirect
+	knative.dev/pkg v0.0.0-20260531000007-52dbd5ece63f // indirect
 	knative.dev/serving v0.48.1 // indirect
 	sigs.k8s.io/gateway-api v1.5.0 // indirect
 	sigs.k8s.io/json v0.0.0-20250730193827-2d320260d730 // indirect
@@ -284,7 +284,7 @@ replace sigs.k8s.io/controller-runtime => sigs.k8s.io/controller-runtime v0.23.3
 
 replace knative.dev/serving => knative.dev/serving v0.44.0
 
-replace knative.dev/pkg => knative.dev/pkg v0.0.0-20250424013628-d5e74d29daa3
+replace knative.dev/pkg => knative.dev/pkg v0.0.0-20260531000007-52dbd5ece63f
 
 replace knative.dev/networking => knative.dev/networking v0.0.0-20250117155906-67d1c274ba6a
 
