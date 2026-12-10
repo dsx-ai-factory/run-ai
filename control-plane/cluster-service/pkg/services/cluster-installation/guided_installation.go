@@ -13,16 +13,19 @@ import (
 	"text/template"
 
 	"github.com/Masterminds/semver/v3"
+	"gopkg.in/yaml.v3"
+
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/logging"
 )
 
 const (
 	DefaultInstallerPlatform = "linux-amd64"
 
-	guidedVersionPlaceholder = "<VERSION>"
-	guidedBootstrapTokenPath = "/path/to/bootstrap-token"
-	guidedNgcTokenPath       = "/path/to/ngc-token"
-	guidedDefaultDomain      = "cluster.example.com"
+	guidedVersionPlaceholder     = "<VERSION>"
+	guidedBootstrapTokenPath     = "/path/to/bootstrap-token"
+	guidedNgcTokenPath           = "/path/to/ngc-token"
+	guidedDefaultControlPlaneUrl = "https://runai.example.com"
+	guidedDefaultDomain          = "cluster.example.com"
 )
 
 var installerPlatforms = map[string]string{
@@ -60,8 +63,8 @@ EOF
 ./runai-installer install --config cluster.yaml --ngc-token-path {{.NgcTokenPath}} --yes`)
 
 var guidedInstallerDownloadTemplate, _ = template.New("GuidedInstallerDownloadStr").Parse(`# {{.Label}}
-curl -LO https://github.com/dsx-ai-factory/run-ai/releases/download/{{.Version}}/runai-installer-{{.Platform}}
-chmod +x runai-installer-{{.Platform}}`)
+curl -Lo runai-installer https://github.com/dsx-ai-factory/run-ai/releases/download/{{.Version}}/runai-installer-{{.Platform}}
+chmod +x runai-installer`)
 
 type guidedInstallationData struct {
 	IngressClass       string
@@ -99,9 +102,9 @@ func (v *ClusterInstallServiceImpl) GetGuidedInstallationString(data *Installati
 	return render(guidedInstallationTemplate, guidedInstallationData{
 		IngressClass:       yamlScalar(ingressClass),
 		Name:               yamlScalar(data.ClusterName),
-		Version:            yamlScalar(data.Version),
+		Version:            yamlScalar(releaseTag(data.Version)),
 		Domain:             yamlScalar(clusterDomain(data.RemoteClusterUrl)),
-		ControlPlaneUrl:    yamlScalar(data.Host),
+		ControlPlaneUrl:    yamlScalar(controlPlaneUrl(data.Host)),
 		Uuid:               yamlScalar(data.Uuid),
 		BootstrapTokenPath: guidedBootstrapTokenPath,
 		NgcTokenPath:       guidedNgcTokenPath,
@@ -158,6 +161,16 @@ func clusterDomain(clusterUrl string) string {
 	return parsed.Hostname()
 }
 
+func controlPlaneUrl(host string) string {
+	if host == "" {
+		return guidedDefaultControlPlaneUrl
+	}
+	if strings.HasPrefix(host, "https://") {
+		return host
+	}
+	return "https://" + host
+}
+
 // yamlScalar quotes non-plain values so a newline cannot end the heredoc early.
 func yamlScalar(value string) string {
 	if isPlainYamlScalar(value) {
@@ -177,5 +190,6 @@ func isPlainYamlScalar(value string) bool {
 			return false
 		}
 	}
-	return value != ""
+	var decoded any
+	return value != "" && yaml.Unmarshal([]byte(value), &decoded) == nil && decoded == value
 }

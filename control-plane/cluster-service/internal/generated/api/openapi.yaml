@@ -4066,6 +4066,15 @@ paths:
               schema:
                 $ref: '#/components/schemas/ClusterInstallationInfoResponse'
           description: Executed successfully.
+        "400":
+          content:
+            application/json:
+              example:
+                code: 400
+                message: Required parameter is missing
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Bad request.
         "401":
           content:
             application/json:

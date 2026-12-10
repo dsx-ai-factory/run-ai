@@ -681,8 +681,8 @@ EOF
 			result := service.GetGuidedInstallerDownloadString(&clusterinstallation.InstallationData{Version: "3.1.0"})
 
 			Expect(result).To(Equal(`# Linux, AMD64 (x86_64)
-curl -LO https://github.com/dsx-ai-factory/run-ai/releases/download/3.1.0/runai-installer-linux-amd64
-chmod +x runai-installer-linux-amd64`))
+curl -Lo runai-installer https://github.com/dsx-ai-factory/run-ai/releases/download/3.1.0/runai-installer-linux-amd64
+chmod +x runai-installer`))
 		})
 
 		DescribeTable("renders only the requested platform",
@@ -690,8 +690,8 @@ chmod +x runai-installer-linux-amd64`))
 				result := service.GetGuidedInstallerDownloadString(&clusterinstallation.InstallationData{Version: "3.1.0", InstallerPlatform: platform})
 
 				Expect(result).To(Equal("# " + label + "\n" +
-					"curl -LO https://github.com/dsx-ai-factory/run-ai/releases/download/3.1.0/runai-installer-" + platform + "\n" +
-					"chmod +x runai-installer-" + platform))
+					"curl -Lo runai-installer https://github.com/dsx-ai-factory/run-ai/releases/download/3.1.0/runai-installer-" + platform + "\n" +
+					"chmod +x runai-installer"))
 			},
 			Entry("linux-amd64", "linux-amd64", "Linux, AMD64 (x86_64)"),
 			Entry("linux-arm64", "linux-arm64", "Linux, ARM64"),
@@ -724,10 +724,32 @@ chmod +x runai-installer-linux-amd64`))
 
 		result := service.GetGuidedInstallationString(data)
 
-		Expect(result).To(ContainSubstring(`  version: ">0.0.0-0"`))
+		Expect(result).To(ContainSubstring(`  version: "<VERSION>"`))
 		Expect(result).To(ContainSubstring(`  name: "evil\nEOF\nrm -rf /"`))
 		Expect(strings.Count(result, "\nEOF\n")).To(Equal(1))
 	})
+
+	DescribeTable("quotes names that YAML would not read as a string",
+		func(name string) {
+			data := &clusterinstallation.InstallationData{Version: "3.1.0", ClusterName: name}
+
+			Expect(service.GetGuidedInstallationString(data)).To(ContainSubstring(`  name: "` + name + `"` + "\n"))
+		},
+		Entry("null", "null"),
+		Entry("true", "true"),
+		Entry("a number", "123"),
+	)
+
+	DescribeTable("renders the control plane as an https URL",
+		func(host string, expected string) {
+			data := &clusterinstallation.InstallationData{Version: "3.1.0", Host: host}
+
+			Expect(service.GetGuidedInstallationString(data)).To(ContainSubstring("  controlPlaneUrl: " + expected + "\n"))
+		},
+		Entry("bare host", "tenant.example.com", "https://tenant.example.com"),
+		Entry("https URL", "https://tenant.example.com", "https://tenant.example.com"),
+		Entry("no host", "", "https://runai.example.com"),
+	)
 
 	It("uses the ingress class reported by an installed cluster", func() {
 		reported := "nginx"

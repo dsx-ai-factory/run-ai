@@ -463,6 +463,9 @@ func (s *ClustersAPIService) GetClusterInstallInfoByUuid(ctx context.Context, cl
 	// TODO: Uncomment the next line to return response Response(200, ClusterInstallationInfoResponse{}) or use other options such as http.Ok ...
 	// return Response(200, ClusterInstallationInfoResponse{}), nil
 
+	// TODO: Uncomment the next line to return response Response(400, Error{}) or use other options such as http.Ok ...
+	// return Response(400, Error{}), nil
+
 	// TODO: Uncomment the next line to return response Response(401, Error{}) or use other options such as http.Ok ...
 	// return Response(401, Error{}), nil
 
