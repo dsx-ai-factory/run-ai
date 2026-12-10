@@ -1621,7 +1621,7 @@ components:
     WorkloadConfigurationSnapshot:
       type: object
       nullable: true
-      description: The saved configuration with the highest updateCount confirmed by a successful workload resource reconcile. Null until the first confirmation.
+      description: The saved configuration with the highest updateCount confirmed by a successful workload resource reconcile. Null before the first confirmation or when the saved snapshot cannot be read.
       required:
         - updateCount
         - rawManifest

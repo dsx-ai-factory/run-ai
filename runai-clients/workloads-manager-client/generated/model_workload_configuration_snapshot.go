@@ -22,7 +22,7 @@ import (
 // checks if the WorkloadConfigurationSnapshot type satisfies the MappedNullable interface at compile time
 var _ MappedNullable = &WorkloadConfigurationSnapshot{}
 
-// WorkloadConfigurationSnapshot The saved configuration with the highest updateCount confirmed by a successful workload resource reconcile. Null until the first confirmation.
+// WorkloadConfigurationSnapshot The saved configuration with the highest updateCount confirmed by a successful workload resource reconcile. Null before the first confirmation or when the saved snapshot cannot be read.
 type WorkloadConfigurationSnapshot struct {
 	// the value of an update counter of a data in the system.
 	UpdateCount int64 `json:"updateCount"`

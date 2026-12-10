@@ -402,14 +402,15 @@ var _ = Describe("WorkloadsV2Impl", func() {
 		Expect(gojsonq.ToBytes(result.UpdateInfo.AcceptedManifest.RawManifest)).NotTo(ContainSubstring("test-value-to-redact"))
 		Expect(gojsonq.ToBytes(result.UpdateInfo.AcceptedManifest.WorkloadManifest)).NotTo(ContainSubstring("test-value-to-redact"))
 
-		archive.get = func(context.Context, string, int64) (*workloadsApi.ManifestSnapshotResponse, *workloadsApi.Error) {
-			return nil, workloadsApi.NewError(http.StatusNotFound, "snapshot missing")
+		for _, code := range []int32{http.StatusNotFound, http.StatusServiceUnavailable} {
+			archive.get = func(context.Context, string, int64) (*workloadsApi.ManifestSnapshotResponse, *workloadsApi.Error) {
+				return nil, workloadsApi.NewError(code, "snapshot unavailable")
+			}
+			partial := getWorkloadForTest(router, randoms, id)
+			Expect(partial.Workload).To(Equal(result.Workload))
+			Expect(partial.UpdateInfo.UpdateStatus).To(Equal(result.UpdateInfo.UpdateStatus))
+			Expect(partial.UpdateInfo.AcceptedManifest).To(BeNil())
 		}
-		req := httptest.NewRequest(http.MethodGet, testHost+urlWorkloads+"/"+id, nil)
-		req.Header = *headerForAdmin(randoms)
-		resp := httptest.NewRecorder()
-		router.ServeHTTP(resp, req)
-		Expect(resp.Code).To(Equal(http.StatusServiceUnavailable))
 
 		archive.get = func(context.Context, string, int64) (*workloadsApi.ManifestSnapshotResponse, *workloadsApi.Error) {
 			sendReport(api.WorkloadUpdateReport{RunnerUid: runner, UpdateCount: 130, ObservedGeneration: convutils.Ref(int64(13)), State: api.WORKLOADUPDATEREPORTSTATE_ACCEPTED})

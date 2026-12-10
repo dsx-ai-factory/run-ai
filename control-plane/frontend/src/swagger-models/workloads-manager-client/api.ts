@@ -2046,7 +2046,7 @@ export type TolerationOperator = typeof TolerationOperator[keyof typeof Tolerati
 
 
 /**
- * The saved configuration with the highest updateCount confirmed by a successful workload resource reconcile. Null until the first confirmation.
+ * The saved configuration with the highest updateCount confirmed by a successful workload resource reconcile. Null before the first confirmation or when the saved snapshot cannot be read.
  * @export
  * @interface WorkloadConfigurationSnapshot
  */

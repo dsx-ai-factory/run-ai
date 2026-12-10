@@ -723,7 +723,8 @@ func (w *WorkloadsV2Impl) GetWorkloadV2ById(ctx context.Context, workloadId stri
 			}
 		default:
 			if count == missingCount {
-				return nil, api.NewError(http.StatusServiceUnavailable, "the last accepted workload configuration is unavailable", nil)
+				logging.WithCtx(runaictx.LoggerHook(ctx)).Warnf("Accepted manifest for workload %s at update count %d is missing", workload.ID, count)
+				return &response, nil
 			}
 			snapshot, err := getManifestSnapshot(ctx, workload.ID, workload.Name, count)
 			if err != nil {
@@ -732,7 +733,9 @@ func (w *WorkloadsV2Impl) GetWorkloadV2ById(ctx context.Context, workloadId stri
 					missingCount = count
 					continue
 				}
-				return nil, api.NewError(http.StatusServiceUnavailable, "the last accepted workload configuration is unavailable", nil)
+				logging.WithCtx(runaictx.LoggerHook(ctx)).Warnf("Could not load accepted manifest for workload %s at update count %d (HTTP %d): %s",
+					workload.ID, count, err.Code, err.Message)
+				return &response, nil
 			}
 			response.UpdateInfo.AcceptedManifest = snapshot
 		}
