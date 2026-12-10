@@ -15,6 +15,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/dsx-ai-factory/run-ai/runai-common-packages/config/ftags"
 	"github.com/fsnotify/fsnotify"
 	"github.com/go-playground/validator/v10"
 	"github.com/mitchellh/mapstructure"
@@ -42,12 +43,14 @@ func newRegistry() *registry {
 
 func newRegistryWithConfig(conf *Config) *registry {
 	r := &registry{
-		mu:               sync.RWMutex{},
-		items:            make(map[reflect.Type]*registryItem),
-		v:                initViperWithOptions(conf.KeyDelimiter),
-		secretV:          viper.New(),
-		callbackOnChange: func() {},
-		conf:             conf,
+		mu:                  sync.RWMutex{},
+		items:               make(map[reflect.Type]*registryItem),
+		v:                   initViperWithOptions(conf.KeyDelimiter),
+		secretV:             viper.New(),
+		callbackOnChange:    func() {},
+		conf:                conf,
+		secretTagsWalker:    ftags.NewSecretTagsWalker[Configer](),
+		buildFlagTagsWalker: ftags.NewBuildFlagTagsWalker[Configer](),
 	}
 	r.confPool = newConfigPool(r.onConfigPoolChange, conf.KeyDelimiter)
 
@@ -55,14 +58,20 @@ func newRegistryWithConfig(conf *Config) *registry {
 }
 
 type registry struct {
-	mu               sync.RWMutex
-	items            map[reflect.Type]*registryItem
-	confPool         *configPool
-	v                *viper.Viper
-	secretV          *viper.Viper
-	kbSecretsWatcher *fsnotify.Watcher
-	callbackOnChange func()
-	conf             *Config
+	mu                  sync.RWMutex
+	items               map[reflect.Type]*registryItem
+	confPool            *configPool
+	v                   *viper.Viper
+	secretV             *viper.Viper
+	kbSecretsWatcher    *fsnotify.Watcher
+	callbackOnChange    func()
+	conf                *Config
+	secretTagsWalker    FieldTagsWalker
+	buildFlagTagsWalker FieldTagsWalker
+}
+
+type FieldTagsWalker interface {
+	Walk(c Configer) error
 }
 
 func NewRegistryItem(item Configer, root bool) *registryItem {
@@ -164,7 +173,9 @@ func (r *registry) Register(c Configer) error {
 		return err
 	}
 
-	removeSecretValuesRecursive(c)
+	if err = r.secretTagsWalker.Walk(c); err != nil {
+		return err
+	}
 	err = r.secretV.Unmarshal(c)
 	if err != nil {
 		return err
@@ -174,6 +185,9 @@ func (r *registry) Register(c Configer) error {
 
 	r.restoreOverrides(item)
 
+	if err = r.buildFlagTagsWalker.Walk(c); err != nil {
+		return err
+	}
 	if err = item.validate(); err != nil {
 		return err
 	}
@@ -198,7 +212,9 @@ func (r *registry) RegisterRoot(c Configer) error {
 		return err
 	}
 
-	removeSecretValuesRecursive(c)
+	if err = r.secretTagsWalker.Walk(c); err != nil {
+		return err
+	}
 	err = r.secretV.Unmarshal(cWithRoot)
 	if err != nil {
 		return err
@@ -206,6 +222,9 @@ func (r *registry) RegisterRoot(c Configer) error {
 
 	r.restoreOverrides(rItem)
 
+	if err = r.buildFlagTagsWalker.Walk(c); err != nil {
+		return err
+	}
 	if err = rItem.validate(); err != nil {
 		return err
 	}
@@ -449,35 +468,6 @@ func mergeOverridesRecursive(dst, src any) {
 
 		if !srcField.IsZero() {
 			dstField.Set(srcField)
-		}
-	}
-}
-
-func removeSecretValuesRecursive(conf any) {
-	rv := reflect.ValueOf(conf)
-	if !isPointerToStruct(rv) {
-		return
-	}
-
-	rv = rv.Elem()
-	rt := rv.Type()
-
-	for i := 0; i < rt.NumField(); i++ {
-		field := rt.Field(i)
-		if !field.IsExported() {
-			continue
-		}
-
-		if val, ok := field.Tag.Lookup("config"); ok && val == "secret" {
-			rv.Field(i).SetZero()
-		}
-
-		if rv.Field(i).Kind() == reflect.Ptr && !rv.Field(i).IsNil() {
-			removeSecretValuesRecursive(rv.Field(i).Interface())
-		}
-
-		if rv.Field(i).Kind() == reflect.Struct {
-			removeSecretValuesRecursive(rv.Field(i).Addr().Interface())
 		}
 	}
 }

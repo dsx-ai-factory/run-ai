@@ -332,6 +332,48 @@ config.OnConfigChange(func(){
 })
 ```
 
+## Build-time flags
+
+A field tagged `config:"bflag"` is fixed when the binary is compiled, so, unlike everything above, no environment variable, config file or secret can change it. It is declared like any other field: `mapstructure` names the flag, and `SetDefaults` gives the value used when the build does not set it.
+
+```go
+type Service struct {
+    Port     int    `mapstructure:"service_port"`
+    UseMocks bool   `mapstructure:"use_mocks" config:"bflag"`
+    Edition  string `mapstructure:"edition" config:"bflag"`
+}
+
+func (s *Service) SetDefaults() {
+    s.Port = 8080
+    s.Edition = "community"
+}
+
+useMocks := config.Get[*Service]().UseMocks
+```
+
+- The registry applies build flags last when it loads a config (`Register`, `RegisterRoot`, and each reload). The field gets its `SetDefaults` value, then the value from the build; whatever the environment or a file put there is dropped. `Set`, `SetWithDefaults` and `SetOverrides` store the values they are given; an override on a build flag field is replaced by the build value on the next reload.
+- Supported field types are `bool` and `string`. The flag key is the field's own `mapstructure` name, also for a field in a nested struct or under `RegisterRoot`.
+- Registration returns an error for a value that cannot be parsed, a malformed flag list, an unsupported field type, or a build flag field without a `mapstructure` tag.
+- A flag in the build that no field claims is ignored, so a typo in the Makefile leaves the field at its default.
+
+The values come from a single linker variable, a comma-separated `key=value` list. A service Makefile only lists its flags in `BUILD_FLAGS`; the shared `build/makefile/golang.mk` turns that into the one `-X` for `bflags.raw` and appends it to the service's own `GO_LDFLAGS`:
+
+```make
+USE_MOCKS=false
+EDITION=community
+BUILD_FLAGS=use_mocks=${USE_MOCKS},edition=${EDITION}
+```
+
+Define a Make default for every variable in `BUILD_FLAGS`: an unset variable expands to an empty value, which fails registration for a `bool` and replaces the default of a `string`. Values cannot contain commas.
+
+A service that does not use the shared makefile passes the same list itself:
+
+```make
+GO_LDFLAGS='-X github.com/dsx-ai-factory/run-ai/runai-common-packages/config/bflags.raw=${BUILD_FLAGS}'
+```
+
+Keep a mock build out of release artifacts, for example by writing it to a separate output directory that only the integration-test image uses.
+
 ## Registering a Root Configuration
 
 In cases where your configuration file uses a nested structure with the name of the struct as the root key, you can use `RegisterRoot` to register and load the configuration. For instance, given the following struct:
