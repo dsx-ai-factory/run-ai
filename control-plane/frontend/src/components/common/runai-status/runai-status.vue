@@ -4,64 +4,35 @@
 -->
 
 <template>
-  <span :class="{ 'status-with-details': options.issueDetails?.messages.length || options.tooltipLines?.length }">
+  <span :class="{ 'status-with-details': options.tooltipLines?.length }">
     <span class="status-label">
       <span :class="getStatusClass"
         >{{ options.status }} <span v-if="displayUpdateTime" aid="status-update-time">({{ updateTime }})</span></span
       >
       <q-spinner-hourglass v-if="options.displayAnimation" class="on-left" />
     </span>
-    <template v-if="options.issueDetails?.messages.length">
-      <q-btn
-        class="status-info info-btn runai-icon-btn--default"
-        icon="ph-bold ph-info"
-        size="sm"
-        flat
-        round
-        aria-label="Show policy issues"
-        aria-haspopup="dialog"
-        @click.stop="isIssuesDialogOpen = true"
-      />
-      <runai-base-dialog
-        :model-value="isIssuesDialogOpen"
-        size="width-md"
-        body-max-height="min(400px, max(160px, calc(100dvh - 220px)))"
-        no-padding
-        @close="isIssuesDialogOpen = false"
-      >
-        <template #header>Policy issues</template>
-        <template #subheader>
-          {{ options.issueDetails.messages.length }}
-          {{ options.issueDetails.messages.length === 1 ? "issue" : "issues" }}
-          <span v-if="options.issueDetails.subject" class="issue-details-subject">
-            · {{ options.issueDetails.subject }}</span
-          >
-        </template>
-        <template #body>
-          <ul class="issue-details-list">
-            <li v-for="(message, index) in options.issueDetails.messages" :key="index">{{ message }}</li>
-          </ul>
-        </template>
-        <template #footer>
-          <q-btn color="primary" label="Close" @click="isIssuesDialogOpen = false" />
-        </template>
-      </runai-base-dialog>
-    </template>
     <runai-tooltip
-      v-else-if="options.tooltipLines?.length"
+      v-if="options.tooltipLines?.length"
       class="status-info"
       icon="ph-bold ph-info"
       aria-label="Show status information"
       :tooltip-text="options.tooltipLines.join('. ')"
       tooltip-position="right"
-      width="300px"
+      :width="options.tooltipMaxWidth || '300px'"
       size="sm"
-      popup-class="status-detail-tooltip"
+      :popup-class="
+        options.tooltipLineDividers ? 'status-detail-tooltip divided-status-tooltip' : 'status-detail-tooltip'
+      "
       interactive
       @click.stop
     >
       <template #content>
-        <div v-for="(line, index) in options.tooltipLines" :key="index">{{ line }}</div>
+        <ul v-if="options.tooltipLineDividers" class="status-tooltip-list" aria-label="Policy issues" tabindex="0">
+          <li v-for="(line, index) in options.tooltipLines" :key="index">{{ line }}</li>
+        </ul>
+        <template v-else>
+          <div v-for="(line, index) in options.tooltipLines" :key="index">{{ line }}</div>
+        </template>
       </template>
     </runai-tooltip>
     <template v-else-if="options.tooltipText">
@@ -90,7 +61,6 @@
 <script lang="ts">
 import { defineComponent } from "vue";
 import type { PropType } from "vue";
-import { RunaiBaseDialog } from "@/components/common/runai-base-dialog";
 import { RunaiTooltip } from "@/components/common/runai-tooltip";
 
 //utils
@@ -101,16 +71,13 @@ import type { IStatusColOptions } from "@/models/table.model";
 
 export default defineComponent({
   name: "runai-status",
-  components: { RunaiBaseDialog, RunaiTooltip },
+  components: { RunaiTooltip },
   emits: ["tooltip-clicked"],
   props: {
     options: {
       type: Object as PropType<IStatusColOptions>,
       required: true,
     },
-  },
-  data() {
-    return { isIssuesDialogOpen: false };
   },
   computed: {
     displayUpdateTime(): boolean {
@@ -176,23 +143,28 @@ export default defineComponent({
   overflow-wrap: anywhere;
 }
 
-.issue-details-subject,
-.issue-details-list {
-  overflow-wrap: anywhere;
+:global(.q-tooltip.divided-status-tooltip) {
+  width: calc(100vw - 32px);
+  padding: 0;
+  overflow: hidden;
 }
 
-.issue-details-list {
+.status-tooltip-list {
+  max-height: min(336px, calc(100dvh - 52px));
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  user-select: text;
   list-style: none;
   margin: 0;
   padding: 0;
-  user-select: text;
 
   li {
-    padding: 12px 16px;
+    padding: 12px 10px;
   }
 
   li + li {
-    border-top: 1px solid var(--border-subtle, #dedede);
+    border-top: 1px solid var(--border-subtle, #e0e0e0);
   }
 }
 

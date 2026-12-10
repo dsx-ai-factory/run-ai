@@ -218,10 +218,9 @@ function getPolicyListStatusColOptions(policy: PolicyListEntry): IStatusColOptio
         status: "Issues found",
         color: "warning",
         displayAnimation: false,
-        issueDetails: {
-          messages: availability.issues?.filter((issue) => issue.trim()) ?? [],
-          subject: policy.meta?.name,
-        },
+        tooltipLines: availability.issues?.filter((issue) => issue.trim()),
+        tooltipLineDividers: true,
+        tooltipMaxWidth: "614px",
       };
     case PolicyPhase.PendingUpdate:
       return {
