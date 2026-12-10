@@ -33,11 +33,14 @@ Write `path:` values unquoted: the script only recognizes
 | Change | Merge to | Goes live |
 |---|---|---|
 | Fix or addition for released `<X.Y>` | `release-<X.Y>` (and forward to `main`) | next publish of `main` |
-| Docs for the next release | `main` | when that release's version is registered at GA |
+| Docs for the next release | `main` | listed at GA, when its version is registered; reachable earlier only by direct `next` URL |
 
 A docs PR to `main` is previewed under the hidden `next` version
-(`/<product>/next/...`). `next` is hidden from the version switcher, search
-and indexing, but a direct URL to it does resolve on the published site.
+(`/<product>/next/...`). Every publish also publishes `next`: it is hidden
+from the version switcher, search and indexing, but a direct URL to it
+resolves on the published site. So `main`'s unreleased docs are not private
+before GA, only unlisted. If they must not be reachable at all, remove the
+`next` entries from `docs.yml` and add them in the preview lane only.
 
 ## Where It Runs
 
@@ -56,9 +59,11 @@ and indexing, but a direct URL to it does resolve on the published site.
 
 ## New Release: When `<X.Y>` Reaches GA
 
-`release-<X.Y>` is cut from `main` before GA. Its docs must not go public until
-GA, and every publish of `main` publishes every version `docs.yml` registers,
-so the version is registered at GA, not at the cut.
+`release-<X.Y>` is cut from `main` before GA. Every publish of `main` publishes
+every version `docs.yml` registers, so `v<X.Y>` is registered at GA, not at the
+cut: before GA it must not appear as a version, in the switcher, search or
+indexing. (The same content is reachable earlier only through the unlisted
+`next` URLs, as described above.)
 
 1. In `fern/docs.yml`, for **each** product (`self-hosted`, `multi-tenant`),
    add a `v<X.Y>` entry at the top of `versions:`. Nothing else changes: the
