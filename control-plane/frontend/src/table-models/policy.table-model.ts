@@ -4,12 +4,17 @@
  */
 
 import { CLUSTER_COLUMN_FILTER_NAME, EColumnFilterType } from "@/models/filter.model";
-import { ECustomCell, USER_DISPLAY_NAME_COL_DEFAULTS, type ITableColumn } from "@/models/table.model";
+import {
+  ECustomCell,
+  USER_DISPLAY_NAME_COL_DEFAULTS,
+  type IStatusColOptions,
+  type ITableColumn,
+} from "@/models/table.model";
 import { autocompleteUtil } from "@/utils/autocomplete.util/autocomplete.util";
 import { ScopeType } from "@/swagger-models/authorization-client";
 import { PolicyType, type PolicyListEntry } from "@/swagger-models/policy-service-client";
 import { dateUtil } from "@/utils/date.util";
-import { policyUtil, type IPolicyListStatusOptions } from "@/utils/policy.util/policy.util";
+import { policyUtil } from "@/utils/policy.util/policy.util";
 import { policyModelUtil } from "@/utils/policy.util/policy-model.util";
 import { capitalizeString } from "@/utils/string.util/string.util";
 
@@ -177,10 +182,9 @@ export const allPolicyColumnsMap: Record<string, ITableColumn> = {
     field: (row: PolicyListEntry) => policyUtil.getPolicyListStatusColOptions(row).status,
     sortable: true,
     align: "left",
-    format: (_status: string, row: PolicyListEntry): IPolicyListStatusOptions =>
-      policyUtil.getPolicyListStatusColOptions(row),
+    format: (_status: string, row: PolicyListEntry): IStatusColOptions => policyUtil.getPolicyListStatusColOptions(row),
     filterKey: "status",
-    customCell: ECustomCell.POLICY_STATUS_COL,
+    customCell: ECustomCell.STATUS_COL,
     filter: {
       type: EColumnFilterType.FreeText,
       autocompleteOptionsFn: autocompleteUtil.policies((p) => policyUtil.getPolicyListStatusColOptions(p).status),

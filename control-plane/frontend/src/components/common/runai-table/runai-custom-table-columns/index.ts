@@ -15,7 +15,6 @@ import OrgTreeCol from "./org-tree-col.vue";
 import RoleAssigmentCol from "./role-assigment-col.vue";
 import StringsListCol from "./strings-list-col.vue";
 import StatusCol from "./status-col.vue";
-import PolicyStatusCol from "./policy-status-col.vue";
 import WorkloadStatusCol from "./workload-status-col.vue";
 import HtmlCol from "./html-col.vue";
 import SourceNameCol from "./source-name-col.vue";
@@ -48,7 +47,6 @@ export {
   RoleAssigmentCol,
   StringsListCol,
   StatusCol,
-  PolicyStatusCol,
   HtmlCol,
   SourceNameCol,
   ClusterIdToNameCol,

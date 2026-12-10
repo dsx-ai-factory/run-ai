@@ -42,7 +42,6 @@ export enum ECustomCell {
   SCOPE_COL = "scope-col",
   STRINGS_LIST_COL = "strings-list-col",
   STATUS_COL = "status-col",
-  POLICY_STATUS_COL = "policy-status-col",
   WORKLOAD_STATUS_COL = "workload-status-col",
   HTML_COL = "html-col",
   SOURCE_NAME_COL = "source-name-col",
@@ -254,6 +253,8 @@ export type StatusColor = "success" | "warning" | "negative" | "info" | "neutral
 export interface IStatusColOptions {
   status: string;
   tooltipText?: string;
+  tooltipLines?: string[];
+  tooltipLineDividers?: boolean;
   displayAnimation: boolean;
   color?: StatusColor | string;
   filterKey?: string; //only for client side filtering

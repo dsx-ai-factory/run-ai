@@ -5,7 +5,39 @@
 
 <template>
   <q-td :style="statusOptions.colStyle">
-    <runai-status :options="statusOptions" @tooltip-clicked="handleToolTipClick" />
+    <div v-if="statusOptions.tooltipLines?.length" class="status-cell">
+      <div class="status-cell-label"><runai-status :options="statusOptions" /></div>
+      <runai-tooltip
+        class="status-cell-info"
+        icon="ph-bold ph-info"
+        aria-label="Show status information"
+        :tooltip-text="statusOptions.tooltipLines.join('. ')"
+        tooltip-position="right"
+        :width="statusOptions.tooltipMaxWidth || '300px'"
+        :popup-class="
+          statusOptions.tooltipLineDividers ? 'status-cell-tooltip status-cell-issues-tooltip' : 'status-cell-tooltip'
+        "
+        interactive
+        @click.stop
+      >
+        <template #content>
+          <q-list
+            v-if="statusOptions.tooltipLineDividers"
+            tag="ul"
+            separator
+            class="status-cell-issues-list"
+            aria-label="Status details"
+            tabindex="0"
+          >
+            <q-item v-for="(line, index) in statusOptions.tooltipLines" :key="index" tag="li">
+              <q-item-section>{{ line }}</q-item-section>
+            </q-item>
+          </q-list>
+          <div v-else v-for="(line, index) in statusOptions.tooltipLines" :key="index">{{ line }}</div>
+        </template>
+      </runai-tooltip>
+    </div>
+    <runai-status v-else :options="statusOptions" @tooltip-clicked="handleToolTipClick" />
   </q-td>
 </template>
 
@@ -19,9 +51,10 @@ import { getFieldContent } from "@/utils/table-format.util";
 import type { IStatusColOptions } from "@/models/table.model";
 import type { ITableColumn } from "@/models/table.model";
 import { RunaiStatus } from "@/components/common/runai-status/";
+import { RunaiTooltip } from "@/components/common/runai-tooltip";
 
 export default defineComponent({
-  components: { RunaiStatus },
+  components: { RunaiStatus, RunaiTooltip },
   emits: ["custom-cell-event"],
   props: {
     row: {
@@ -49,3 +82,55 @@ export default defineComponent({
   },
 });
 </script>
+<style lang="scss" scoped>
+.status-cell,
+.status-cell-label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3xs);
+}
+
+.status-cell {
+  justify-content: space-between;
+}
+
+.status-cell-label :deep(.q-spinner) {
+  margin: 0;
+}
+
+.status-cell-info {
+  min-width: 24px;
+  min-height: 24px;
+  padding: 0;
+}
+
+:global(.q-tooltip.status-cell-tooltip) {
+  padding: 10px;
+  border-radius: 3px;
+  box-shadow: var(--shadow-s, 0 1px 6px rgb(0 0 0 / 15%));
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+:global(.q-tooltip.status-cell-tooltip.status-cell-issues-tooltip) {
+  width: calc(100vw - 32px);
+  padding: 0;
+  overflow: hidden;
+}
+
+.status-cell-issues-list {
+  max-height: min(336px, calc(100dvh - 52px));
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  user-select: text;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+
+  .q-item {
+    min-height: 0;
+    padding: 12px 10px;
+  }
+}
+</style>
