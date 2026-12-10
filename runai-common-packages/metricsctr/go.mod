@@ -1,6 +1,6 @@
 module github.com/dsx-ai-factory/run-ai/runai-common-packages/metricsctr
 
-go 1.27.4
+go 1.27.5
 
 require (
 	github.com/dsx-ai-factory/run-ai/runai-common-packages/metrics v1.2.14
