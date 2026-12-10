@@ -768,13 +768,13 @@ export interface ClusterInstallationInfoResponse {
      */
     'bootstrapToken': string;
     /**
-     * Step 2 of a guided installation: a script that writes the runai-installer cluster configuration (cluster name, version, UID, control plane URL and domain filled in) to cluster.yaml and runs runai-installer install. Returned only for cluster versions 3.1 and above; omitted otherwise, where only installationStr (Helm) applies. The bootstrap token is not embedded: save bootstrapToken to a file and reference it from the installer configuration (cluster.bootstrapTokenPath). 
+     * Commands that write the cluster configuration and run runai-installer. Cluster versions 3.1 and above only.
      * @type {string}
      * @memberof ClusterInstallationInfoResponse
      */
     'guidedInstallationStr'?: string;
     /**
-     * Step 1 of a guided installation: the commands that download runai-installer for the cluster version and the requested platform (query parameter platform, default linux-amd64). Returned together with guidedInstallationStr, for cluster versions 3.1 and above. 
+     * Commands that download runai-installer for the requested platform. Cluster versions 3.1 and above only.
      * @type {string}
      * @memberof ClusterInstallationInfoResponse
      */
@@ -5789,7 +5789,7 @@ export const ClustersApiAxiosParamCreator = function (configuration?: Configurat
          * @param {string} clusterUuid The Universally Unique Identifier (UUID) of the cluster.
          * @param {string} version The cluster version to install
          * @param {string} [remoteClusterUrl] The remote URL of the runai cluster
-         * @param {'linux-amd64' | 'linux-arm64' | 'darwin-amd64' | 'darwin-arm64'} [platform] The platform (operating system and architecture) of the machine that runs runai-installer. Selects the installer download commands returned in guidedInstallerDownloadStr. Defaults to linux-amd64. 
+         * @param {'linux-amd64' | 'linux-arm64' | 'darwin-amd64' | 'darwin-arm64'} [platform] Platform of the machine that runs runai-installer. Selects the download in guidedInstallerDownloadStr.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
@@ -6472,7 +6472,7 @@ export const ClustersApiFp = function(configuration?: Configuration) {
          * @param {string} clusterUuid The Universally Unique Identifier (UUID) of the cluster.
          * @param {string} version The cluster version to install
          * @param {string} [remoteClusterUrl] The remote URL of the runai cluster
-         * @param {'linux-amd64' | 'linux-arm64' | 'darwin-amd64' | 'darwin-arm64'} [platform] The platform (operating system and architecture) of the machine that runs runai-installer. Selects the installer download commands returned in guidedInstallerDownloadStr. Defaults to linux-amd64. 
+         * @param {'linux-amd64' | 'linux-arm64' | 'darwin-amd64' | 'darwin-arm64'} [platform] Platform of the machine that runs runai-installer. Selects the download in guidedInstallerDownloadStr.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
@@ -6693,7 +6693,7 @@ export const ClustersApiFactory = function (configuration?: Configuration, baseP
          * @param {string} clusterUuid The Universally Unique Identifier (UUID) of the cluster.
          * @param {string} version The cluster version to install
          * @param {string} [remoteClusterUrl] The remote URL of the runai cluster
-         * @param {'linux-amd64' | 'linux-arm64' | 'darwin-amd64' | 'darwin-arm64'} [platform] The platform (operating system and architecture) of the machine that runs runai-installer. Selects the installer download commands returned in guidedInstallerDownloadStr. Defaults to linux-amd64. 
+         * @param {'linux-amd64' | 'linux-arm64' | 'darwin-amd64' | 'darwin-arm64'} [platform] Platform of the machine that runs runai-installer. Selects the download in guidedInstallerDownloadStr.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
@@ -6908,7 +6908,7 @@ export class ClustersApi extends BaseAPI {
      * @param {string} clusterUuid The Universally Unique Identifier (UUID) of the cluster.
      * @param {string} version The cluster version to install
      * @param {string} [remoteClusterUrl] The remote URL of the runai cluster
-     * @param {'linux-amd64' | 'linux-arm64' | 'darwin-amd64' | 'darwin-arm64'} [platform] The platform (operating system and architecture) of the machine that runs runai-installer. Selects the installer download commands returned in guidedInstallerDownloadStr. Defaults to linux-amd64. 
+     * @param {'linux-amd64' | 'linux-arm64' | 'darwin-amd64' | 'darwin-arm64'} [platform] Platform of the machine that runs runai-installer. Selects the download in guidedInstallerDownloadStr.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
      * @memberof ClustersApi

@@ -1,9 +1,7 @@
 name: platform
 in: query
 required: false
-description: |
-  The platform (operating system and architecture) of the machine that runs runai-installer. Selects the
-  installer download commands returned in guidedInstallerDownloadStr. Defaults to linux-amd64.
+description: Platform of the machine that runs runai-installer. Selects the download in guidedInstallerDownloadStr.
 schema:
   type: string
   enum:

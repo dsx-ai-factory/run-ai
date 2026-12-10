@@ -8,8 +8,8 @@ Name | Type | Description | Notes
 **RepositoryName** | **string** |  | 
 **ChartRepoURL** | **string** |  | 
 **BootstrapToken** | **string** | Short-lived JWT (2h TTL) for the installer service account. Pass to the Helm hook via --set controlPlane.bootstrapToken&#x3D;&lt;token&gt;.  | 
-**GuidedInstallationStr** | Pointer to **string** | Step 2 of a guided installation: a script that writes the runai-installer cluster configuration (cluster name, version, UID, control plane URL and domain filled in) to cluster.yaml and runs runai-installer install. Returned only for cluster versions 3.1 and above; omitted otherwise, where only installationStr (Helm) applies. The bootstrap token is not embedded: save bootstrapToken to a file and reference it from the installer configuration (cluster.bootstrapTokenPath).  | [optional] 
-**GuidedInstallerDownloadStr** | Pointer to **string** | Step 1 of a guided installation: the commands that download runai-installer for the cluster version and the requested platform (query parameter platform, default linux-amd64). Returned together with guidedInstallationStr, for cluster versions 3.1 and above.  | [optional] 
+**GuidedInstallationStr** | Pointer to **string** | Commands that write the cluster configuration and run runai-installer. Cluster versions 3.1 and above only. | [optional] 
+**GuidedInstallerDownloadStr** | Pointer to **string** | Commands that download runai-installer for the requested platform. Cluster versions 3.1 and above only. | [optional] 
 **ClientSecret** | Pointer to **NullableString** | Deprecated. Omitted on CP &gt;&#x3D; 3.0. Use bootstrapToken instead. | [optional] 
 
 ## Methods

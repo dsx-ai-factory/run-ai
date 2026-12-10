@@ -964,7 +964,7 @@ func (r ApiGetClusterInstallInfoByUuidRequest) RemoteClusterUrl(remoteClusterUrl
 	return r
 }
 
-// The platform (operating system and architecture) of the machine that runs runai-installer. Selects the installer download commands returned in guidedInstallerDownloadStr. Defaults to linux-amd64.
+// Platform of the machine that runs runai-installer. Selects the download in guidedInstallerDownloadStr.
 func (r ApiGetClusterInstallInfoByUuidRequest) Platform(platform string) ApiGetClusterInstallInfoByUuidRequest {
 	r.platform = &platform
 	return r
