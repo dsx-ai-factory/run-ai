@@ -206,7 +206,12 @@ function getPolicyStatusColOptions(
   return tableUtil.getStatusColOptions(policyStatusMap[status], errorMessage);
 }
 
-function getPolicyListStatusColOptions(policy: PolicyListEntry): IStatusColOptions {
+export interface IPolicyListStatusOptions extends IStatusColOptions {
+  tooltipLines?: string[];
+  tooltipLineDividers?: boolean;
+}
+
+function getPolicyListStatusColOptions(policy: PolicyListEntry): IPolicyListStatusOptions {
   const clusterStatus = policy.status?.clusters?.[0];
   const availability = isGvkPolicyListEntry(policy) ? policy.availability : undefined;
 
