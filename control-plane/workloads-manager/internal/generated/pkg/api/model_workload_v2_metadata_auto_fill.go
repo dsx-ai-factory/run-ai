@@ -32,7 +32,7 @@ type WorkloadV2MetadataAutoFill struct {
 	Id string `json:"id" gorm:"not null;"`
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
 
-	// Count assigned to the saved configuration. Returned by GET for a tracked YAML workload and by internal create and update for typed workloads.
+	// Count assigned to the saved configuration. Returned when creating or updating a YAML workload, when getting a tracked YAML workload, and on internal create and update for native workloads.
 	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
 	//UpdateCount int64 `json:"updateCount,omitempty"`
 	UpdateCount int64 `json:"updateCount,omitempty" gorm:"not null;"`

@@ -350,6 +350,7 @@ var _ = Describe("WorkloadsV2Impl", func() {
 			},
 			Manifest: sampleManifest,
 		})
+		Expect(submitted.Metadata.UpdateCount).To(Equal(int64(120)))
 		initial := tryToGetWorkloadForTest(router, randoms, id)
 		Expect(initial.Code).To(Equal(http.StatusOK))
 		var initialBody map[string]json.RawMessage
@@ -383,6 +384,7 @@ var _ = Describe("WorkloadsV2Impl", func() {
 		Expect(err).NotTo(HaveOccurred())
 		Expect(unstructured.SetNestedField(sampleManifest, "changed", "spec", "selector", "matchLabels", "app")).To(Succeed())
 		requested := updateWorkloadForTest(router, randoms, id, &api.WorkloadV2UpdateRequest{Manifest: sampleManifest})
+		Expect(requested.Metadata.UpdateCount).To(Equal(int64(130)))
 		Expect(saved).NotTo(BeNil())
 		getUpdatesForTest(router, randoms, 120, 50, emptyClusterReports)
 		reason, message := "ReconcileFailed", "spec.selector is immutable"
@@ -1398,12 +1400,12 @@ var _ = Describe("WorkloadsV2Impl", func() {
 			expectedMeta := requestToResponseMeta(&toCreate.Metadata, randoms, adminUser, sampleGvk, &expectedConfiguration)
 
 			id, payload := createWorkloadForTest(router, randoms, &toCreate)
+			expectedMeta.UpdateCount = 1
 			testutils.Expect(payload.Metadata).ToEqual(expectedMeta)
 
 			// update should be marked as queue, because the agent did not saw it yet.
 			getPayload := getWorkloadForTest(router, randoms, id)
 			expectedGetMeta := *expectedMeta
-			expectedGetMeta.UpdateCount = 1
 			testutils.Expect(getPayload.Workload.Metadata).ToEqual(expectedGetMeta)
 			testutils.Expect(getPayload.Workload.RawManifest).ToEqual(sampleManifest)
 			Expect(len(getPayload.Workload.WorkloadManifest)).NotTo(Equal(0))
@@ -1458,6 +1460,7 @@ var _ = Describe("WorkloadsV2Impl", func() {
 			Expect(getPayload.SyncInfo.Status).To(Equal(api.WORKLOADV2SYNCSTATUS_SYNCED))
 
 			deletedPayload := deleteWorkloadForTest(router, randoms, id)
+			expectedMeta.UpdateCount = 0
 			testutils.Expect(deletedPayload.Metadata).ToEqual(expectedMeta)
 			Expect(deletedPayload.DesiredPhase).To(Equal(api.DESIREDPHASE_DELETED))
 
@@ -2216,6 +2219,7 @@ var _ = Describe("WorkloadsV2Impl", func() {
 			expectedMeta := requestToResponseMeta(&toCreate.Metadata, randoms, adminUser, sampleGvk, nil)
 
 			id, payload := createWorkloadForTest(router, randoms, &toCreate)
+			expectedMeta.UpdateCount = 1
 			testutils.Expect(payload.Metadata).ToEqual(expectedMeta)
 
 			// agent pulls update #1
@@ -2247,6 +2251,7 @@ var _ = Describe("WorkloadsV2Impl", func() {
 
 			// now attempt to delete the record
 			deletedPayload := deleteWorkloadForTest(router, randoms, id)
+			expectedMeta.UpdateCount = 0
 			testutils.Expect(deletedPayload.Metadata).ToEqual(expectedMeta)
 			Expect(deletedPayload.DesiredPhase).To(Equal(api.DESIREDPHASE_DELETED))
 
@@ -2296,6 +2301,7 @@ var _ = Describe("WorkloadsV2Impl", func() {
 			expectedMeta := requestToResponseMeta(&toCreate.Metadata, randoms, adminUser, sampleGvk, nil)
 
 			_, payload := createWorkloadForTest(router, randoms, &toCreate)
+			expectedMeta.UpdateCount = 1
 			testutils.Expect(payload.Metadata).ToEqual(expectedMeta)
 
 			Eventually(func() int {
@@ -2326,6 +2332,7 @@ var _ = Describe("WorkloadsV2Impl", func() {
 			expectedMeta := requestToResponseMeta(&toCreate.Metadata, randoms, adminUser, sampleGvk, nil)
 
 			id, payload := createWorkloadForTest(router, randoms, &toCreate)
+			expectedMeta.UpdateCount = 1
 			testutils.Expect(payload.Metadata).ToEqual(expectedMeta)
 
 			// agent pulls update #1
@@ -2339,6 +2346,7 @@ var _ = Describe("WorkloadsV2Impl", func() {
 
 			// now attempt to delete the record
 			deletedPayload := deleteWorkloadForTest(router, randoms, id)
+			expectedMeta.UpdateCount = 0
 			testutils.Expect(deletedPayload.Metadata).ToEqual(expectedMeta)
 			Expect(deletedPayload.DesiredPhase).To(Equal(api.DESIREDPHASE_DELETED))
 
@@ -2417,9 +2425,11 @@ var _ = Describe("WorkloadsV2Impl", func() {
 			expectedMeta2 := requestToResponseMeta(&toCreate2.Metadata, randoms, adminUser, sampleGvk, nil)
 
 			id1, payload1 := createWorkloadForTest(router, randoms, &toCreate1)
+			expectedMeta1.UpdateCount = 1
 			testutils.Expect(payload1.Metadata).ToEqual(expectedMeta1)
 
 			id2, payload2 := createWorkloadForTest(router, randoms, &toCreate2)
+			expectedMeta2.UpdateCount = 2
 			testutils.Expect(payload2.Metadata).ToEqual(expectedMeta2)
 
 			// agent receives both updates

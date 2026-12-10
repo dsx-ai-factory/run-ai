@@ -416,7 +416,7 @@ func (h *CommonHandler) createOrUpdateObject(objectToReconcile client.Object, co
 		if errors.IsNotFound(err) {
 			return h.handleNonExisting(objectToReconcile)
 		}
-		log.Error().Msgf("Failed getting %s <%s>, error: %s",
+		log.Error().Msgf("Failed to check existing %s <%s>, error: %s",
 			h.objectTypeStr(), objectToReconcile.GetName(), err.Error())
 		return err
 	}

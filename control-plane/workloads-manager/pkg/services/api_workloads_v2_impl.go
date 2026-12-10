@@ -444,9 +444,10 @@ func (w *WorkloadsV2Impl) CreateWorkloadV2WithDryRun(ctx context.Context, reques
 	}
 
 	responsePayload := qRecord.ToWorkloadV2()
-	if options.TranslatedFromV1 {
+	if options.TranslatedFromV1 || qRecord.IsPublicYAMLSubmission() {
 		responsePayload.Metadata.UpdateCount = qRecord.UpdateCount
-	} else {
+	}
+	if !options.TranslatedFromV1 {
 		redactWorkloadV2SensitiveValues(&responsePayload)
 	}
 
@@ -1040,9 +1041,10 @@ func (w *WorkloadsV2Impl) updateWorkloadV2(ctx context.Context, workloadId strin
 	}
 
 	responsePayload := qRecord.ToWorkloadV2()
-	if options.translatedFromNative {
+	if options.translatedFromNative || qRecord.IsPublicYAMLSubmission() {
 		responsePayload.Metadata.UpdateCount = qRecord.UpdateCount
-	} else {
+	}
+	if !options.translatedFromNative {
 		redactWorkloadV2SensitiveValues(&responsePayload)
 	}
 

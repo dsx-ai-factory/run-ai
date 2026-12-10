@@ -2445,7 +2445,7 @@ export interface WorkloadV2Metadata {
      */
     'id': string;
     /**
-     * Count assigned to the saved configuration. Returned by GET for a tracked YAML workload and by internal create and update for typed workloads.
+     * Count assigned to the saved configuration. Returned when creating or updating a YAML workload, when getting a tracked YAML workload, and on internal create and update for native workloads.
      * @type {number}
      * @memberof WorkloadV2Metadata
      */
@@ -2536,7 +2536,7 @@ export interface WorkloadV2MetadataAutoFill {
      */
     'id': string;
     /**
-     * Count assigned to the saved configuration. Returned by GET for a tracked YAML workload and by internal create and update for typed workloads.
+     * Count assigned to the saved configuration. Returned when creating or updating a YAML workload, when getting a tracked YAML workload, and on internal create and update for native workloads.
      * @type {number}
      * @memberof WorkloadV2MetadataAutoFill
      */
