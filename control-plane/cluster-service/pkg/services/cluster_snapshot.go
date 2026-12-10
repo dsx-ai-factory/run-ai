@@ -10,13 +10,13 @@ import (
 )
 
 // ClusterSnapshot is the in-memory aggregator of cluster-reported
-// configuration values consumed by the anyworkload-path init container
-// constructors. Composers
+// configuration values consumed by workload helper container constructors. Composers
 // read it at workload-composition time so they don't have to traverse the
 // wire-format ClusterReportedConfig shape. Nil fields mean the cluster
 // hasn't reported the value yet; consumers should surface a typed
 // errClusterValueMissing for fields they treat as required.
 type ClusterSnapshot struct {
+	WorkflowWrapperImage                   *string
 	GitSyncImage                           *string
 	S3FileSystemImage                      *string
 	S3FileSystemMountCheckImage            *string
@@ -54,6 +54,7 @@ func NewClusterSnapshotFromCluster(cluster *api.DisplayedCluster) *ClusterSnapsh
 	}
 	cfg := cluster.Status.Config
 
+	snapshot.WorkflowWrapperImage = cfg.WorkflowWrapperImage
 	snapshot.GitSyncImage = cfg.GitSyncImage
 	snapshot.S3FileSystemImage = cfg.S3FileSystemImage
 	snapshot.S3FileSystemMountCheckImage = cfg.S3FileSystemMountCheckImage
