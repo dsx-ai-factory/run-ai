@@ -69,12 +69,12 @@ func checkPendingWorkloadUpdate(ctx context.Context, db orm.DB, workloadID strin
 	return nil
 }
 
-func DbUpdateWorkloadQueueRecord(ctx context.Context, record *models.WorkloadsQueueRecord, expectedCount int64, enforcePending bool) *api.Error {
+func DbUpdateWorkloadQueueRecord(ctx context.Context, record *models.WorkloadsQueueRecord, expectedCount int64, blockIfUpdatePending bool) *api.Error {
 	return writeWorkloadQueueRecord(ctx, record, func(tx orm.DB) *api.Error {
 		if err := updateQueueRecordAtCount(tx, record, expectedCount); err != nil {
 			return err
 		}
-		if !enforcePending {
+		if !blockIfUpdatePending {
 			return nil
 		}
 

@@ -421,6 +421,24 @@ var _ = Describe("WorkloadsV2Impl", func() {
 		Expect(retried.UpdateInfo.AcceptedManifest.RawManifest).To(Equal(requested.RawManifest))
 	})
 
+	It("omits updateInfo on public GET after the agent polls a native submission", func() {
+		checkerClusterClient.SetMock(checkerClusterClient.NewSimpleMockClient().
+			WithCluster(randoms.ClusterId, clusterInfoOf(randoms, "3.1.0")))
+		checker.InitClustersCache(defaultClusterCacheConfig())
+		Expect(unstructured.SetNestedField(sampleManifest, "true", "metadata", "labels", ConvertedFromNativeLabel)).To(Succeed())
+		id, _ := createInternalWorkloadForTest(router, randoms, &api.WorkloadV2CreateRequest{
+			Metadata: api.WorkloadV2MetadataCreateParams{Name: "native-get", ProjectId: randoms.ProjectIdStr},
+			Manifest: sampleManifest,
+		})
+		getUpdatesForTest(router, randoms, 0, 50, emptyClusterReports)
+
+		status, err := dao.DbGetSyncStatus(setContext(randoms.TenantIdStr, adminUser, nil), id)
+		Expect(err).To(BeNil())
+		Expect(status.SentToAgent).To(BeNumerically(">", 0))
+		Expect(status.LatestRequestedUpdateCount).To(BeZero())
+		Expect(getWorkloadForTest(router, randoms, id).UpdateInfo).To(BeNil())
+	})
+
 	Context("admitting public YAML updates while a configuration is Pending", func() {
 		var (
 			ctx       context.Context

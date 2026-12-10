@@ -699,7 +699,7 @@ func (w *WorkloadsV2Impl) GetWorkloadV2ById(ctx context.Context, workloadId stri
 			return &response, nil
 		}
 		response.SyncInfo = status.ToSyncInfo(workload.UpdateCount)
-		if !workload.IsPublicYAMLSubmission() || status.LatestRequestedUpdateCount == 0 {
+		if status.LatestRequestedUpdateCount == 0 {
 			return &response, nil
 		}
 		response.Workload.Metadata.UpdateCount = status.LatestRequestedUpdateCount
@@ -853,7 +853,7 @@ func (w *WorkloadsV2Impl) updateWorkloadV2(ctx context.Context, workloadId strin
 	}
 
 	var outgoing *models.WorkloadsQueueRecord
-	var enforcePending bool
+	var blockIfUpdatePending bool
 	if !options.translatedFromNative && qRecord.IsPublicYAMLSubmission() {
 		if qRecord.DesiredPhase == string(api.DESIREDPHASE_DELETED) || qRecord.DeletedAt.Valid {
 			return nil, api.NewError(http.StatusConflict, "workload is being deleted", nil)
@@ -862,11 +862,11 @@ func (w *WorkloadsV2Impl) updateWorkloadV2(ctx context.Context, workloadId strin
 			return nil, err
 		}
 		var capErr *api.Error
-		enforcePending, capErr = clusterSupportsWorkloadUpdateResults(ctx, qRecord.ClusterId)
+		blockIfUpdatePending, capErr = clusterSupportsWorkloadUpdateResults(ctx, qRecord.ClusterId)
 		if capErr != nil {
 			return nil, capErr
 		}
-		if enforcePending {
+		if blockIfUpdatePending {
 			if pendingErr := dao.DbCheckPendingWorkloadUpdate(ctx, workloadId); pendingErr != nil {
 				return nil, pendingErr
 			}
@@ -1025,7 +1025,7 @@ func (w *WorkloadsV2Impl) updateWorkloadV2(ctx context.Context, workloadId strin
 		if archiveErr := archiveWorkloadManifest(ctx, outgoing); archiveErr != nil {
 			return nil, archiveErr
 		}
-		dbErr = dao.DbUpdateWorkloadQueueRecord(ctx, qRecord, outgoing.UpdateCount, enforcePending)
+		dbErr = dao.DbUpdateWorkloadQueueRecord(ctx, qRecord, outgoing.UpdateCount, blockIfUpdatePending)
 	} else {
 		dbErr = dao.DbUpsertWorkload(ctx, qRecord)
 	}
