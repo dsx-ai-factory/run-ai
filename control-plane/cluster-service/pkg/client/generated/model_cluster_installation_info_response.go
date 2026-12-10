@@ -28,9 +28,9 @@ type ClusterInstallationInfoResponse struct {
 	ChartRepoURL    string `json:"chartRepoURL"`
 	// Short-lived JWT (2h TTL) for the installer service account. Pass to the Helm hook via --set controlPlane.bootstrapToken=<token>.
 	BootstrapToken string `json:"bootstrapToken"`
-	// Commands that write the cluster configuration and run runai-installer. Cluster versions 3.1 and above only.
+	// A script that generates cluster.yaml with the cluster name, version, UID, control plane URL, and domain, and runs runai-installer install. The bootstrap token is not embedded in the script. Save bootstrapToken to a file and specify its path in cluster.bootstrapTokenPath.
 	GuidedInstallationStr *string `json:"guidedInstallationStr,omitempty"`
-	// Commands that download runai-installer for the requested platform. Cluster versions 3.1 and above only.
+	// Commands to download runai-installer for the specified cluster version and platform. The platform is determined by the platform query parameter (defaults to linux-amd64).
 	GuidedInstallerDownloadStr *string `json:"guidedInstallerDownloadStr,omitempty"`
 	// Deprecated. Omitted on CP >= 3.0. Use bootstrapToken instead.
 	// Deprecated

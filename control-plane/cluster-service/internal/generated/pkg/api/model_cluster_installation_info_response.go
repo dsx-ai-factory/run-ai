@@ -42,13 +42,13 @@ type ClusterInstallationInfoResponse struct {
 	BootstrapToken string `json:"bootstrapToken" gorm:"not null;"`
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
 
-	// Commands that write the cluster configuration and run runai-installer. Cluster versions 3.1 and above only.
+	// A script that generates cluster.yaml with the cluster name, version, UID, control plane URL, and domain, and runs runai-installer install. The bootstrap token is not embedded in the script. Save bootstrapToken to a file and specify its path in cluster.bootstrapTokenPath.
 	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
 	//GuidedInstallationStr string `json:"guidedInstallationStr,omitempty"`
 	GuidedInstallationStr string `json:"guidedInstallationStr,omitempty" gorm:"not null;"`
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
 
-	// Commands that download runai-installer for the requested platform. Cluster versions 3.1 and above only.
+	// Commands to download runai-installer for the specified cluster version and platform. The platform is determined by the platform query parameter (defaults to linux-amd64).
 	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
 	//GuidedInstallerDownloadStr string `json:"guidedInstallerDownloadStr,omitempty"`
 	GuidedInstallerDownloadStr string `json:"guidedInstallerDownloadStr,omitempty" gorm:"not null;"`

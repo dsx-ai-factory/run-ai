@@ -768,13 +768,13 @@ export interface ClusterInstallationInfoResponse {
      */
     'bootstrapToken': string;
     /**
-     * Commands that write the cluster configuration and run runai-installer. Cluster versions 3.1 and above only.
+     * A script that generates cluster.yaml with the cluster name, version, UID, control plane URL, and domain, and runs runai-installer install. The bootstrap token is not embedded in the script. Save bootstrapToken to a file and specify its path in cluster.bootstrapTokenPath. 
      * @type {string}
      * @memberof ClusterInstallationInfoResponse
      */
     'guidedInstallationStr'?: string;
     /**
-     * Commands that download runai-installer for the requested platform. Cluster versions 3.1 and above only.
+     * Commands to download runai-installer for the specified cluster version and platform. The platform is determined by the platform query parameter (defaults to linux-amd64). 
      * @type {string}
      * @memberof ClusterInstallationInfoResponse
      */
