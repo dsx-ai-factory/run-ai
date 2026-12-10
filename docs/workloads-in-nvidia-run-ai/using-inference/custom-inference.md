@@ -41,22 +41,6 @@ The effects of the policy are reflected in the workspace creation form:
 * Disabled actions and permitted value ranges for values will be visibly explained per field.
 * Rules and defaults for entire sections (such as environments, compute resources, or data sources) may prevent selection and will appear on the entire library card with an option for additional information via an external modal.
 
-## Submission Form Options
-
-You can create a new workload using either the **Flexible** or **Original** submission form. The Flexible submission form offers greater customization and is the **recommended** method. Within the Flexible form, you have two options:
-
-* **Load from an existing setup** - You can select an existing setup to populate the workload form with predefined values. While the Original submission form also allows you to select an existing setup, with the Flexible submission you can customize any of the populated fields for a one-time configuration. These changes will apply only to this workload and will not modify the original setup. If needed, you can reset the configuration to the original setup at any time.
-* **Provide your own settings** - Manually fill in the workload configuration fields. This is a one-time setup that applies only to the current workload and will not be saved for future use.
-
-<Note>
-
-**Note**
-
-* Flexible workload submission is enabled by default. If unavailable, contact your administrator to enable it under **General settings** → Workloads → Flexible workload submission.
-* The Original submission form will be deprecated in a future release.
-
-</Note>
-
 ## Creating a Custom Inference Workload
 
 1. To create an inference workload, go to Workload manager → Workloads.
@@ -78,10 +62,6 @@ You can create a new workload using either the **Flexible** or **Original** subm
 * To select an image from the NGC private registry**,** your administrator must configure it under **General settings** → Workloads → NGC private registry.
 
 </Note>
-
-<Tabs>
-
-<Tab title="Flexible">
 
 **Load from existing setup**
 
@@ -144,39 +124,6 @@ Manually configure the settings below as needed. The changes will apply to this 
 9. Set where the UID, GID, and supplementary groups for the container should be taken from. If you select **Custom**, you’ll need to manually enter the **UID,** **GID and** **Supplementary groups values**.
 10. Select additional Linux capabilities for the container from the drop-down menu. This grants certain privileges to a container without granting all the root user's privileges.
 
-</Tab>
-
-<Tab title="Original">
-
-1. Select an environment or click **+NEW ENVIRONMENT** to add a new environment to the gallery. For a step-by-step guide on adding environments to the gallery, see [Environments](../workload-assets/environments.md). Once created, the new environment will be automatically selected.
-2. Set an inference **serving endpoint**. The connection protocol and the container port are defined within the environment.
-   * Modify who can access the endpoint:
-     * By default, **Public** is selected giving everyone within the network access to the endpoint with no authentication
-     * If you select **All authenticated users and service accounts**, access is given to everyone within the organization’s account that can log in (to NVIDIA Run:ai or SSO).
-     * For **Specific group(s)**, enter **group names** as they appear in your identity provider. You must be a member of one of the groups listed to have access.
-     * For **Specific user(s) and service account(s)**, enter a valid user email or name. If you remove yourself, you will lose access.
-3. Set the connection for your **tool(s)**. If you are loading from existing setup, the tools are configured as part of the environment.
-   * Select the connection type - **External URL** or **NodePort:**
-     * **Auto generate** - A unique URL/ port is automatically created for each workload using the environment.
-     * **Custom URL** / **Custom port** - Manually define the URL or port. For custom port, make sure to enter a port between `30000` and `32767.` If the node port is already in use, the workload will fail and display an error message.
-   * Optional: Modify who can **access** the tool:
-     * By default, **All authenticated users** **and service accounts** is selected giving access to everyone within the organization’s account.
-     * For **Specific group(s)**, enter **group names** as they appear in your identity provider. You must be a member of one of the groups listed to have access to the tool.
-     * For **Specific user(s) and service account(s)**, enter a valid user email or name. If you remove yourself, you will lose access to the tool.
-4. Optional: Set the **command and arguments** for the container running the workload. If no command is added, the container will use the image’s default command (entry-point):
-   * Modify the existing command or click **+COMMAND & ARGUMENTS** to add a new command.
-   * Set multiple arguments separated by spaces, using the following format (e.g.: `--arg1=val1`).
-5.  Set the **environment variable(s)**:
-
-    * Modify the existing environment variable(s) or click **+ENVIRONMENT VARIABLE**. The existing environment variables may include instructions to guide you with entering the correct values.
-    * You can either select **Custom** to define your own variable or choose from a predefined list of [**Credentials**](../workload-assets/credentials.md)**.**
-
-    Some environment variables are automatically injected by NVIDIA Run:ai. See [Built-in workload environment variables](../workloads.md#built-in-workload-environment-variables) for more details.
-
-</Tab>
-
-</Tabs>
-
 ### Setting Up Compute Resources
 
 <Note>
@@ -186,10 +133,6 @@ Manually configure the settings below as needed. The changes will apply to this 
 GPU memory limit is disabled by default. If unavailable, your administrator must enable it under **General Settings** → Resources → GPU resource optimization.
 
 </Note>
-
-<Tabs>
-
-<Tab title="Flexible">
 
 **Load from existing setup**
 
@@ -229,43 +172,17 @@ Manually configure the settings below as needed. The changes will apply to this 
    * If you select **Exists**, the effect will be applied if the key exists on the node.
    * If you select **Equals,** the effect will be applied if the key and the value set match the value on the node.
 
-</Tab>
-
-<Tab title="Original">
-
-1. Select a compute resource or click **+NEW COMPUTE RESOURCE** to add a new compute resource to the gallery. For a step-by-step guide on adding compute resources to the gallery, see [Compute resources](../workload-assets/compute-resources.md). Once created, the new compute resource will be automatically selected.
-2. Set the **minimum and maximum** number of replicas to be scaled up and down to meet the changing demands of inference services:
-   * If the number of minimum and maximum replicas are different, autoscaling will be triggered and you'll need to set **conditions for creating a new replica**. A replica will be created every time a condition is met. When a condition is no longer met after a replica was created, the replica will be automatically deleted to save resources.
-   * Select one of the **variables to set** the conditions for creating a new replica. The variable's values will be monitored via the container's port. When you set a **value**, this value is the threshold at which autoscaling is triggered.
-3. Set when the replicas should be automatically **scaled down to zero**. This allows compute resources to be freed up when the model is inactive (i.e., there are no requests being sent). When automatic scaling to zero is enabled, the minimum number of replicas set in the previous step, automatically changes to 0.
-4. Optional: Set the **order of priority** for the **node pools** on which the Scheduler tries to run the workload. When a workload is created, the scheduler will try to run it on the first node pool on the list. If the node pool doesn't have free resources, the Scheduler will move on to the next one until it finds one that is available:
-   * Drag and drop them to change the order, remove unwanted ones, or reset to the default order defined in the project.
-   * Click **+NODE POOL** to add a new node pool from the list of node pools that were defined on the cluster.\
-     To configure a new node pool and for additional information, see [Node pools](../../platform-management/aiinitiatives/resources/node-pools.md).
-5. Select a **node affinity** to schedule the workload on a specific node type. If the administrator added a ‘[node type (affinity)](../../platform-management/policies/scheduling-rules.md#node-type-affinity)’ scheduling rule to the project/department, then this field is mandatory. Otherwise, entering a node type (affinity) is optional. [Nodes must be tagged](../../platform-management/policies/scheduling-rules.md#labelling-nodes-for-node-types-grouping) with a label that matches the node type key and value.
-6. Optional: Click **+TOLERATION** to allow the workload to be scheduled on a node with a matching taint. Select the **operator** and the **effect**:
-   * If you select **Exists**, the effect will be applied if the key exists on the node.
-   * If you select **Equals**, the effect will be applied if the key and the value set match the value on the node.
-
-</Tab>
-
-</Tabs>
-
 ### Setting Up Data & Storage
 
 <Note>
 
 **Note**
 
-* Data volumes is enabled by default and applies only to flexible workload submission (enabled by default). If unavailable, contact your administrator to enable it under **General Settings** → Workloads → Data volumes.
+* Data volumes is enabled by default. If unavailable, contact your administrator to enable it under **General Settings** → Workloads → Data volumes.
 * If Data volumes is not enabled, **Data & storage** appears as **Data sources** only, and no data volumes will be available.
 * S3 data sources are not supported for inference workloads.
 
 </Note>
-
-<Tabs>
-
-<Tab title="Flexible">
 
 **Load from existing setup**
 
@@ -311,30 +228,6 @@ Select **Volume** to allocate a storage space to your workspace that is persiste
    2. **Block** - The volume is exposed as a block storage, which can be formatted or used directly by applications without a filesystem.
 4. Enter the **container path** to set the **data target location**.
 
-</Tab>
-
-<Tab title="Original">
-
-1. Optional: Click **+VOLUME** to set the volume needed for your workload. A volume allocates storage space to your workload that is persistent across restarts:
-   * Set the **Storage class** to **None** or select an existing storage class from the list. To add new storage classes, and for additional information, see [Kubernetes storage classes](../../installation-and-configuration/configuration/shared-storage.md). If the administrator defined the storage class configuration, the rest of the fields will appear accordingly.
-   * Select one or more **access mode(s)** and define the **claim size** and its **units**.
-   * Select the **volume mode.** If you select **Filesystem** (default), the volume will be mounted as a filesystem, enabling the usage of directories and files. If you select **Block**, the volume is exposed as a block storage, which can be formatted or used directly by applications without a filesystem.
-   * Set the **Container path** with the volume target location.
-2. Optional: Select an existing **data source**. Modify the data target location if needed.
-3. To add a new data source, click **+ NEW DATA SOURCE**. For a step-by-step guide, see [Data sources](../workload-assets/overview.md). Once created, it will be automatically selected.
-
-<Note>
-
-**Note**
-
-If there are connectivity issues with the cluster or problems during data source creation, the data source may not appear in the list.
-
-</Note>
-
-</Tab>
-
-</Tabs>
-
 ### Setting Up General Settings
 
 <Note>
@@ -344,10 +237,6 @@ If there are connectivity issues with the cluster or problems during data source
 The following general settings are optional.
 
 </Note>
-
-<Tabs>
-
-<Tab title="Flexible">
 
 1. Set whether the workload may be interrupted by selecting **Preemptible**, **Semi-preemptible**, or **Non-preemptible**:
    * Preemptible workloads may be interrupted if resources are needed for higher-priority workloads.
@@ -359,17 +248,6 @@ The following general settings are optional.
 5. Set **annotations(s).** Kubernetes annotations are key-value pairs attached to the workload. They are used for storing additional descriptive metadata to enable documentation, monitoring and automation.
 6. Set **labels(s).** Kubernetes labels are key-value pairs attached to the workload. They are used for categorizing to enable querying.
 
-</Tab>
-
-<Tab title="Original">
-
-1. Set **annotations(s).** Kubernetes annotations are key-value pairs attached to the workload. They are used for storing additional descriptive metadata to enable documentation, monitoring and automation.
-2. Set **labels(s).** Kubernetes labels are key-value pairs attached to the workload. They are used for categorizing to enable querying.
-
-</Tab>
-
-</Tabs>
-
 ### Completing the Workload
 
 1. Before finalizing your workload, review your configurations and make any necessary adjustments.
@@ -380,14 +258,6 @@ The following general settings are optional.
 After the workload is created, it is added to the [Workloads](../workloads.md) table, where it can be managed and monitored.
 
 ## Rolling Inference Updates
-<Note>
-
-**Note**
-
-Rolling inference update via the UI is supported only for workloads created using the flexible submission form.
-
-</Note>
-
 When deploying models and running inference workloads, you may need to update the workload configuration in real-time without disrupting critical services. Rolling inference updates allow you to submit changes to an existing inference workload, regardless of its current status (running, pending, etc.).
 
 To update an inference workload, select the workload and click **UPDATE**. Only the settings listed below can be modified.

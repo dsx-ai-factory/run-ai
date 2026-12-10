@@ -51,20 +51,6 @@ Before you start, make sure:
 * [Any feature-specific prerequisite — confirm in code before including]
 ```
 
-Follow with this exact `<Note>` block:
-
-```markdown
-<Note>
-
-**Note**
-
-Flexible workload submission is enabled by default. If unavailable, contact
-your administrator to enable it under **General settings** → Workloads →
-Flexible workload submission.
-
-</Note>
-```
-
 ### Step 1: Logging In
 
 Copy this block verbatim — it is identical across all quick starts:
@@ -101,9 +87,9 @@ To use the API, you will need to obtain a token as shown in [API authentication]
 
 ### Step 2: Submitting the Workload
 
-Four tabs: `UI - Flexible`, `UI - Original`, `CLI v2`, `API`.
+Three tabs: `UI`, `CLI v2`, `API`.
 
-- **UI - Flexible** and **UI - Original**: numbered steps using bold UI element
+- **UI**: numbered steps using bold UI element
   names. Start from **Workload manager** → **Workloads** → **+NEW WORKLOAD**.
 - **CLI v2**: one `runai` command with `project-name` and `workload-name`
   placeholders. Link to the specific command page under

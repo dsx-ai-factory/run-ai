@@ -151,7 +151,7 @@ curl -X POST \
 **Note**
 
 * Creating Docker registry user credentials is supported via UI only.
-* Pulling images from a private Docker registry using a user credential is supported in the UI (Flexible submission) and API.
+* Pulling images from a private Docker registry using a user credential is supported in the UI and API.
 
 </Note>
 
@@ -245,14 +245,6 @@ curl -L 'https://<COMPANY-URL>/api/v1/asset/datasource/pvc' \
 
 ## Step 6: Creating the Workload
 
-<Note>
-
-**Note**
-
-Flexible workload submission is enabled by default. If unavailable, contact your administrator to enable it under **General settings** → Workloads → Flexible workload submission.
-
-</Note>
-
 ### How the Configuration Works
 
 * Distributed workload configuration: Workers & master - Selected to enable coordination between pods during multi-node distributed training. This configuration is required for workloads that perform collective communication operations, such as `all_reduce`, to synchronize gradients across processes. In this example, the master pod participates in training rather than acting as a coordination-only process.
@@ -266,7 +258,7 @@ Flexible workload submission is enabled by default. If unavailable, contact your
 
 <Tabs>
 
-<Tab title="UI - Flexible">
+<Tab title="UI">
 
 1. To create the training workload, go to Workload manager → Workloads.
 2. Click **+NEW WORKLOAD** and select **Training** from the dropdown menu**.**
@@ -296,51 +288,6 @@ Flexible workload submission is enabled by default. If unavailable, contact your
 15. Click **CONTINUE**
 16. Ensure the **Allow different setup for the master** toggle is **disabled**. Although the master pod can be configured differently from worker pods, this example uses the same configuration for both.
 17. Click **CREATE TRAINING**
-
-</Tab>
-
-<Tab title="UI - Original">
-
-1. To create the training workload, go to Workload manager → Workloads.
-2. Click **+NEW WORKLOAD** and select **Training** from the dropdown menu**.**
-3. Within the new training form, select the **cluster** and **project**.
-4. Set the training workload **architecture** to **Distributed** workload**.** This runs multiple processes that can span across different nodes. Distributed workloads are supported only in environments where distributed training is enabled.
-5. Set the framework for the distributed workload to **PyTorch**. If PyTorch isn’t available, see [Distributed training prerequisites](../../installation-and-configuration/installation/guided-installation/prerequisites-and-features.md#distributed-training) for details on enabling.
-6. Set the **distributed workload configuration**, which defines how distributed training workloads are divided across multiple machines or processes. For this example, select **Workers & master**, which enables coordination between pods during distributed training.
-   * Choose **Workers & master** or **Workers only** based on training requirements and infrastructure.
-   * A **master pod** is typically required for multi-node training workloads that must coordinate across nodes, such as workloads that perform `all_reduce` operations.
-   * The master pod can either participate in training like a worker or act as a lightweight coordination process.
-   * If coordination is not required, select **Workers only**.
-7. Select **Start from scratch** to launch a new workload quickly.
-8. Enter a **name** for the distributed training workload. If the name already exists in the project, you will be requested to submit a different name.
-9. Click **CONTINUE**
-10. Click **+ NEW ENVIRONMENT**
-
-    * Enter a **name**
-    * Under **Image URL**, enter the image tag specified during the container build in the [Creating a Custom Docker Container](distributed-pytorch.md#step-1-creating-a-custom-docker-container) section above,(`<your-reg>/pytorch-ddp-example:24.07-py3`).
-    * Set the **image pull policy.** It is recommended to select **Pull the image only if it's not already present on the host**. If you are pushing new containers to your registry with the same tag, select **Always pull the image from the registry** to check if there are updates to the image.
-    * The **Runtime settings** define the working directory and command executed when the container starts. This example launches the `multinode.py` script using `torchrun`, which runs a multi-process application where each process has a unique rank. The PyTorch training operator coordinates with `torchrun` to automatically set environment variables such as `RANK`, `LOCAL_RANK`, and `WORLD_SIZE` based on the total number of GPUs allocated:
-      * Click **+COMMAND & ARGUMENTS**
-      * In the **Command** field, enter `bash run.sh`. This will run the script on all allocated GPUs with a batch size of 32 for 100 total epochs and save a checkpoint every 25 epochs. The final checkpoint will be saved to the `/checkpoints` directory.
-      * Set the **container working directory** to `/runai-distributed/examples/distributed/ddp-tutorial-series`.\
-        This directory contains the training scripts copied into the container during the image build and is the path the pod opens to when it starts.
-    * Click **CREATE ENVIRONMENT**
-
-    The newly created environment will be selected automatically
-11. Set the **number of workers** to **1**, resulting in **two pods** (1 master + 1 worker) running across **two nodes**. Since the master participates in training, specify one fewer worker than the total number of nodes.
-12. Select the **‘one-gpu’** compute resource for your workload:
-    *   If ‘one-gpu’ is not displayed in the gallery, follow the below steps:
-
-        * Click **+NEW COMPUTE RESOURCE**
-        * Enter one-gpu as the **name** for the compute resource. The name must be unique
-        * Set **GPU devices** per pod - 1
-        * Click **CREATE COMPUTE RESOURCE**
-
-        The newly created compute resource will be selected automatically
-13. In the **Data sources** form, select the PVC that was created in [Step 5](distributed-pytorch.md#step-5-creating-a-pvc-data-source).
-14. Click **CONTINUE**
-15. Ensure the **Allow different setup for the master** toggle is **disabled**. Although the master pod can be configured differently from worker pods, this example uses the same configuration for both.
-16. Click **CREATE TRAINING**
 
 </Tab>
 
