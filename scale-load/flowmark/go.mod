@@ -1,6 +1,6 @@
 module github.com/dsx-ai-factory/run-ai/scale-load/flowmark
 
-go 1.27.4
+go 1.27.5
 
 require (
 	github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/client v1.0.1
