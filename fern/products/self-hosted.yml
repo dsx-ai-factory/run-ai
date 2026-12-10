@@ -416,7 +416,7 @@ navigation:
       path: ../../docs/workloads-in-nvidia-run-ai/workload-templates/README.md
       contents:
       - page: Workspace Templates
-        path: ../../docs/workloads-in-nvidia-run-ai/workload-templates/workspace-templates/README.md
+        path: ../../docs/workloads-in-nvidia-run-ai/workload-templates/workspace-templates.md
       - section: Training Templates
         contents:
         - page: Standard Training Templates
@@ -652,7 +652,8 @@ navigation:
             summary: ../../docs/rest-api/self-hosted/tags/clusters.md
         - departments:
             summary: ../../docs/rest-api/self-hosted/tags/departments.md
-        - reports
+        - reports:
+            summary: ../../docs/rest-api/self-hosted/tags/reports.md
         - nodePools:
             summary: ../../docs/rest-api/self-hosted/tags/node-pools.md
         - nodes:
@@ -776,6 +777,8 @@ navigation:
         path: ../../docs/rest-api/api-guides/using-node-affinity-via-api.md
       - page: NIM Observability Metrics via API
         path: ../../docs/rest-api/api-guides/nim-observability-metrics-via-api.md
+      - page: vLLM Token Usage Metrics via API
+        path: ../../docs/rest-api/api-guides/vllm-token-usage-metrics-via-api.md
     - section: API Python Client Reference
       contents:
       - page: API Python Client (runapy)

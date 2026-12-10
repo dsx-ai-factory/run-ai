@@ -149,6 +149,12 @@ Class | Method | HTTP request | Description
 *TrainingsAPI* | [**ResumeTraining**](docs/TrainingsAPI.md#resumetraining) | **Post** /api/v1/workloads/trainings/{workloadId}/resume | Resume a training.
 *TrainingsAPI* | [**SuspendTraining**](docs/TrainingsAPI.md#suspendtraining) | **Post** /api/v1/workloads/trainings/{workloadId}/suspend | Suspend a training.
 *UnifiedAPI* | [**GetUnifiedWorkload**](docs/UnifiedAPI.md#getunifiedworkload) | **Post** /api/v1/workloads/unified | Request unified workload information (internal for UI purposes)
+*WorkflowsAPI* | [**CreateWorkflow**](docs/WorkflowsAPI.md#createworkflow) | **Post** /api/v1/workflows | Create a workflow.
+*WorkflowsAPI* | [**DeleteWorkflow**](docs/WorkflowsAPI.md#deleteworkflow) | **Delete** /api/v1/workflows/{workloadId} | Delete a workflow.
+*WorkflowsAPI* | [**GetWorkflow**](docs/WorkflowsAPI.md#getworkflow) | **Get** /api/v1/workflows/{workloadId} | Get workflow data.
+*WorkflowsAPI* | [**GetWorkflowProgress**](docs/WorkflowsAPI.md#getworkflowprogress) | **Get** /api/v1/workflows/{workloadId}/progress | Get the progress of a workflow.
+*WorkflowsAPI* | [**SyncWorkflowProgress**](docs/WorkflowsAPI.md#syncworkflowprogress) | **Post** /api/v1/workflows/progress-sync | Sync the progress of workflows from the cluster.
+*WorkflowsAPI* | [**UpdateWorkflowProgress**](docs/WorkflowsAPI.md#updateworkflowprogress) | **Patch** /api/v1/workloads/{workloadId}/workflow-progress | Update entries of a workflow&#39;s progress from the cluster.
 *WorkloadActionsAPI* | [**GetWorkloadActionsHistory**](docs/WorkloadActionsAPI.md#getworkloadactionshistory) | **Get** /api/v1/workloads/{workloadId}/actions | Get workload action history.
 *WorkloadActionsAPI* | [**InternalCreateWorkloadActions**](docs/WorkloadActionsAPI.md#internalcreateworkloadactions) | **Post** /internal/workloads/actions | Store workload actions.
 *WorkloadPropertiesAPI* | [**CreateWorkloadPriorities**](docs/WorkloadPropertiesAPI.md#createworkloadpriorities) | **Post** /api/v1/workload-priorities | Create workload priorities.
@@ -219,6 +225,7 @@ Class | Method | HTTP request | Description
 *WorkloadsAPI* | [**InternalEnrichOrgUnitRanking**](docs/WorkloadsAPI.md#internalenrichorgunitranking) | **Post** /internal/workloads/enrich-ranking | Enrich org unit ranking with workload counts (Internal API).
 *WorkloadsAPI* | [**InternalGetResourceClaimTemplateWorkloads**](docs/WorkloadsAPI.md#internalgetresourceclaimtemplateworkloads) | **Post** /internal/workloads/resource-claim-templates/workloads | List the workloads referencing a resource claim template (Internal API).
 *WorkloadsAPI* | [**InternalPatchWorkloadPhase**](docs/WorkloadsAPI.md#internalpatchworkloadphase) | **Patch** /internal/workloads/{workloadId} | patch the workload phase from the client.
+*WorkloadsAPI* | [**InternalSaveManifestSnapshot**](docs/WorkloadsAPI.md#internalsavemanifestsnapshot) | **Put** /internal/workloads/{workloadId}/manifest-snapshots/{updateCount} | Save the outgoing YAML configuration before its queue row is replaced.
 *WorkloadsAPI* | [**InternalSyncWorkloads**](docs/WorkloadsAPI.md#internalsyncworkloads) | **Post** /internal/workloads/sync | Sync workloads.
 *WorkloadsAPI* | [**PatchWorkloadPhase**](docs/WorkloadsAPI.md#patchworkloadphase) | **Patch** /api/v1/workloads/{workloadId} | patch the workload phase from the client.
 *WorkloadsAPI* | [**PostSyncPodgroupsBackwards**](docs/WorkloadsAPI.md#postsyncpodgroupsbackwards) | **Post** /v1/k8s/clusters/{clusterId}/podGroups/sync | Sync pod groups.
@@ -263,6 +270,7 @@ Class | Method | HTTP request | Description
  - [AIApplicationVerbosity](docs/AIApplicationVerbosity.md)
  - [AIApplicationsForSync](docs/AIApplicationsForSync.md)
  - [AIApplicationsSortFilterFields](docs/AIApplicationsSortFilterFields.md)
+ - [AcceleratorSelection](docs/AcceleratorSelection.md)
  - [Action](docs/Action.md)
  - [ActionsSupport](docs/ActionsSupport.md)
  - [ActivationReplicasField](docs/ActivationReplicasField.md)
@@ -538,6 +546,7 @@ Class | Method | HTTP request | Description
  - [ListCategories200Response](docs/ListCategories200Response.md)
  - [ListPods200Response](docs/ListPods200Response.md)
  - [ListWorkloadTypes200Response](docs/ListWorkloadTypes200Response.md)
+ - [ManifestSnapshotRequest](docs/ManifestSnapshotRequest.md)
  - [MasterSpec](docs/MasterSpec.md)
  - [MasterTemplateSpec](docs/MasterTemplateSpec.md)
  - [MatchExpression](docs/MatchExpression.md)
@@ -693,6 +702,7 @@ Class | Method | HTTP request | Description
  - [StringRulesOptions](docs/StringRulesOptions.md)
  - [SubmissionError](docs/SubmissionError.md)
  - [SubmissionErrorV2](docs/SubmissionErrorV2.md)
+ - [SubmissionWarning](docs/SubmissionWarning.md)
  - [SubmitWithAssetIds](docs/SubmitWithAssetIds.md)
  - [SubmitWithTemplateId](docs/SubmitWithTemplateId.md)
  - [SupersetDefaults](docs/SupersetDefaults.md)
@@ -713,7 +723,10 @@ Class | Method | HTTP request | Description
  - [SyncPodsBackwards200Response](docs/SyncPodsBackwards200Response.md)
  - [SyncPriority](docs/SyncPriority.md)
  - [SyncRevisions207Response](docs/SyncRevisions207Response.md)
+ - [SynchronizedStart](docs/SynchronizedStart.md)
  - [SystemInfo](docs/SystemInfo.md)
+ - [TaskExitCodeRange](docs/TaskExitCodeRange.md)
+ - [TaskRetry](docs/TaskRetry.md)
  - [TelemetryResponse](docs/TelemetryResponse.md)
  - [TelemetryResponseValuesInner](docs/TelemetryResponseValuesInner.md)
  - [TelemetryResponseValuesInnerGroupsInner](docs/TelemetryResponseValuesInnerGroupsInner.md)
@@ -769,6 +782,30 @@ Class | Method | HTTP request | Description
  - [UpdateSpec](docs/UpdateSpec.md)
  - [UpdateSpecSpec](docs/UpdateSpecSpec.md)
  - [UpdateWorkloadsSettingByKeyRequest](docs/UpdateWorkloadsSettingByKeyRequest.md)
+ - [Workflow](docs/Workflow.md)
+ - [WorkflowComputeProfile](docs/WorkflowComputeProfile.md)
+ - [WorkflowCreationRequest](docs/WorkflowCreationRequest.md)
+ - [WorkflowFields](docs/WorkflowFields.md)
+ - [WorkflowGroupFields](docs/WorkflowGroupFields.md)
+ - [WorkflowGroupsInner](docs/WorkflowGroupsInner.md)
+ - [WorkflowPlacementProfile](docs/WorkflowPlacementProfile.md)
+ - [WorkflowProgressEntry](docs/WorkflowProgressEntry.md)
+ - [WorkflowProgressEntryType](docs/WorkflowProgressEntryType.md)
+ - [WorkflowProgressResponse](docs/WorkflowProgressResponse.md)
+ - [WorkflowProgressSyncRequest](docs/WorkflowProgressSyncRequest.md)
+ - [WorkflowProgressSyncResponse](docs/WorkflowProgressSyncResponse.md)
+ - [WorkflowProgressUpdateRequest](docs/WorkflowProgressUpdateRequest.md)
+ - [WorkflowS3Common](docs/WorkflowS3Common.md)
+ - [WorkflowS3Instance](docs/WorkflowS3Instance.md)
+ - [WorkflowS3StorageRef](docs/WorkflowS3StorageRef.md)
+ - [WorkflowS3StorageRefOutput](docs/WorkflowS3StorageRefOutput.md)
+ - [WorkflowSpec](docs/WorkflowSpec.md)
+ - [WorkflowSpecSpec](docs/WorkflowSpecSpec.md)
+ - [WorkflowStorageProfile](docs/WorkflowStorageProfile.md)
+ - [WorkflowStorageRefInput](docs/WorkflowStorageRefInput.md)
+ - [WorkflowStorageType](docs/WorkflowStorageType.md)
+ - [WorkflowTask](docs/WorkflowTask.md)
+ - [WorkflowTaskStorage](docs/WorkflowTaskStorage.md)
  - [Workload](docs/Workload.md)
  - [WorkloadActionRecord](docs/WorkloadActionRecord.md)
  - [WorkloadActionRecordInput](docs/WorkloadActionRecordInput.md)

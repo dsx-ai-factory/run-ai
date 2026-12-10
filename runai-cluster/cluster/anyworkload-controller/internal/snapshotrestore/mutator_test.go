@@ -99,7 +99,7 @@ func request(t *testing.T, operation admissionv1.Operation, pod *corev1.Pod) adm
 func stampedKey(t *testing.T, pod *corev1.Pod) (string, bool) {
 	t.Helper()
 
-	response := NewMutator(emptyReader(t), nil).Handle(context.Background(), request(t, admissionv1.Create, pod))
+	response := NewMutator(emptyReader(t), nil, true).Handle(context.Background(), request(t, admissionv1.Create, pod))
 	if !response.Allowed {
 		t.Fatalf("pod not admitted: %v", response.Result)
 	}
@@ -199,7 +199,7 @@ func TestMutatorAdmitsUnchangedOnFailure(t *testing.T) {
 
 	for name, req := range tests {
 		t.Run(name, func(t *testing.T) {
-			response := NewMutator(emptyReader(t), nil).Handle(context.Background(), req)
+			response := NewMutator(emptyReader(t), nil, true).Handle(context.Background(), req)
 
 			if !response.Allowed {
 				t.Fatalf("pod not admitted: %v", response.Result)
@@ -258,12 +258,18 @@ func failed() metav1.Condition {
 func restoredPod(t *testing.T, pod *corev1.Pod, reader client.Reader,
 	agentNodeSelector map[string]string) *corev1.Pod {
 	t.Helper()
+	return admittedPod(t, NewMutator(reader, agentNodeSelector, true), pod)
+}
+
+// admittedPod runs the given handler and returns the pod as it was admitted.
+func admittedPod(t *testing.T, mutator *Mutator, pod *corev1.Pod) *corev1.Pod {
+	t.Helper()
 
 	raw, err := json.Marshal(pod)
 	if err != nil {
 		t.Fatalf("marshal pod: %v", err)
 	}
-	response := NewMutator(reader, agentNodeSelector).Handle(context.Background(),
+	response := mutator.Handle(context.Background(),
 		admission.Request{AdmissionRequest: admissionv1.AdmissionRequest{
 			Operation: admissionv1.Create,
 			Object:    runtime.RawExtension{Raw: raw},
@@ -309,6 +315,40 @@ func TestReadySnapshotProducesARestorePod(t *testing.T) {
 	}
 	if admitted.Labels[constants.SnapshotKeyLabel] == "" {
 		t.Error("the key label was not stamped")
+	}
+}
+
+// A restore pod names Snapshot's seccomp profile only when Snapshot sets it on
+// capture pods. Where it does not, the profile may be missing from the nodes or
+// refused at admission, and a restore pod naming it would never run.
+func TestRestorePodNamesTheSeccompProfileOnlyWhenApplied(t *testing.T) {
+	for name, applied := range map[string]bool{"applied": true, "not applied": false} {
+		t.Run(name, func(t *testing.T) {
+			pod := optedInPod("replica-0")
+			mutator := NewMutator(snapshotReader(t, readySnapshot(t, pod, ready())),
+				map[string]string{"nvidia.com/gpu.present": "true"}, applied)
+
+			admitted := admittedPod(t, mutator, pod)
+
+			if _, ok := admitted.Annotations[podcontract.RestoreFromAnnotation]; !ok {
+				t.Fatalf("no %s annotation; the pod was not built as a restore pod", podcontract.RestoreFromAnnotation)
+			}
+
+			var profile *corev1.SeccompProfile
+			if securityContext := admitted.Spec.Containers[0].SecurityContext; securityContext != nil {
+				profile = securityContext.SeccompProfile
+			}
+			if !applied {
+				if profile != nil {
+					t.Errorf("named seccomp profile %v, which capture pods do not get", profile)
+				}
+				return
+			}
+			if profile == nil || profile.Type != corev1.SeccompProfileTypeLocalhost ||
+				ptr.Deref(profile.LocalhostProfile, "") != podcontract.DefaultSeccompLocalhostProfile {
+				t.Errorf("seccomp profile = %v, want Localhost %s", profile, podcontract.DefaultSeccompLocalhostProfile)
+			}
+		})
 	}
 }
 

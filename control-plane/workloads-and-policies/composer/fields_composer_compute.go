@@ -141,6 +141,20 @@ func (fc *FieldsComposer) ComposeGpuRequestsAndLimits(_ context.Context, devices
 	portionRequest *float64, portionLimit *float64, memoryRequest *string, memoryLimit *string, setter FnGpuSizingInfo,
 	target any, cookie any, sizingInfo *GpuSizingInfo,
 ) func() *workloadsApi.Error {
+	return fc.composeGPUSizing(devicesReq, requestType, portionRequest, portionLimit, memoryRequest, memoryLimit, nil, target, setter, cookie, sizingInfo)
+}
+
+func (fc *FieldsComposer) ComposeContainerGPUSizing(src *workloadsApi.WorkspaceSpecSpecAllOfCompute, accelerator *workloadsApi.AcceleratorSelection,
+	target any, setter FnGpuSizingInfo, cookie any, sizingInfo *GpuSizingInfo,
+) func() *workloadsApi.Error {
+	return fc.composeGPUSizing(src.GpuDevicesRequest.Get(), src.GpuRequestType.Get(), src.GpuMemoryPortionRequest.Get(), src.GpuMemoryPortionLimit.Get(),
+		src.GpuMemoryRequest.Get(), src.GpuMemoryLimit.Get(), accelerator, target, setter, cookie, sizingInfo)
+}
+
+func (fc *FieldsComposer) composeGPUSizing(devicesReq *int32, requestType *workloadsApi.GpuRequestType,
+	portionRequest, portionLimit *float64, memoryRequest, memoryLimit *string, accelerator *workloadsApi.AcceleratorSelection,
+	target any, setter FnGpuSizingInfo, cookie any, sizingInfo *GpuSizingInfo,
+) func() *workloadsApi.Error {
 	return func() *workloadsApi.Error {
 		var gpuSizing GpuSizingInfo
 
@@ -254,6 +268,15 @@ func (fc *FieldsComposer) ComposeGpuRequestsAndLimits(_ context.Context, devices
 			}
 		}
 
+		resourceName, _, err := ResolveGPUSelection(nil, accelerator)
+		if err != nil {
+			return err
+		}
+		if resourceName != NvidiaResourceName && (gpuSizing.IsFractionalPortion() || memoryRequest != nil || memoryLimit != nil || portionLimit != nil) {
+			return workloadsApi.NewError(http.StatusBadRequest, "non-default accelerator resources require whole GPU units")
+		}
+		gpuSizing.ResourceName = resourceName
+		gpuSizing.explicitAccelerator = accelerator != nil
 		*sizingInfo = gpuSizing
 
 		if gpuSizing.IsGpuRequested() {
@@ -264,7 +287,25 @@ func (fc *FieldsComposer) ComposeGpuRequestsAndLimits(_ context.Context, devices
 	}
 }
 
+// Whole-device portions of one or more supply the count when no device count was requested.
+func (sizing *GpuSizingInfo) wholeDeviceCount() int32 {
+	if sizing.IsFractionalPortion() || (sizing.MemoryRequest != nil && *sizing.MemoryRequest != "") {
+		return 0
+	}
+	count := convutils.Deref(sizing.NumDevices, 0)
+	if count == 0 && sizing.PortionRequest != nil && *sizing.PortionRequest >= 1 {
+		return int32(*sizing.PortionRequest)
+	}
+	return count
+}
+
 func (fc *FieldsComposer) ComposeExtendedResources(itemPrefix string, src []workloadsApi.ExtendedResource,
+	target any, setter FnMapToMapSetter[workloadsApi.ExtendedResource], cookie any,
+) func() *workloadsApi.Error {
+	return fc.ComposeContainerExtendedResources(itemPrefix, src, nil, target, setter, cookie)
+}
+
+func (fc *FieldsComposer) ComposeContainerExtendedResources(itemPrefix string, src []workloadsApi.ExtendedResource, sizing *GpuSizingInfo,
 	target any, setter FnMapToMapSetter[workloadsApi.ExtendedResource], cookie any,
 ) func() *workloadsApi.Error {
 	return func() *workloadsApi.Error {
@@ -291,6 +332,13 @@ func (fc *FieldsComposer) ComposeExtendedResources(itemPrefix string, src []work
 			extendedResourcesItems[extendedKey] = &src[idx]
 		}
 
+		if sizing != nil && sizing.explicitAccelerator && sizing.wholeDeviceCount() > 0 {
+			for _, entry := range extendedResourcesItems {
+				if !convutils.BoolIsTrue(entry.Exclude.Get()) && entry.GetResource() == sizing.ResourceName {
+					return workloadsApi.NewError(http.StatusBadRequest, fmt.Sprintf("compute.extendedResources duplicates the requested accelerator resource %q", sizing.ResourceName))
+				}
+			}
+		}
 		return setter(extendedResourcesItems, target, cookie)
 	}
 }

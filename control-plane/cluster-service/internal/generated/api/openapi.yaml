@@ -2316,6 +2316,110 @@ paths:
       x-test-coverage:
       - e2e/src/test/suites/playwright/serial/regression/node-pools/advancedNodePoolsApi.test.ts
     x-internal: true
+  /internal/clusters/{clusterUuid}/nodes:
+    get:
+      description: "Returns nodes in active node pools for the current tenant and\
+        \ cluster, ordered by node name."
+      operationId: get_nodes_internal
+      parameters:
+      - description: The Universally Unique Identifier (UUID) of the cluster.
+        explode: false
+        in: path
+        name: clusterUuid
+        required: true
+        schema:
+          example: 9f55255e-11ed-47c7-acef-fc4054768dbc
+          format: uuid
+          minLength: 1
+          type: string
+        style: simple
+      - description: Comma-separated node pool IDs. Omit to list all pools in the
+          cluster. An explicitly empty filter matches no nodes.
+        explode: false
+        in: query
+        name: nodePoolIds
+        required: false
+        schema:
+          items:
+            type: string
+          type: array
+        style: form
+      - description: Exact node label key to match. Supply together with labelValue.
+        explode: true
+        in: query
+        name: labelKey
+        required: false
+        schema:
+          minLength: 1
+          nullable: true
+          type: string
+        style: form
+      - allowEmptyValue: true
+        description: "Exact, case-sensitive value of labelKey. An empty value matches\
+          \ nodes that carry the key with an empty value."
+        explode: true
+        in: query
+        name: labelValue
+        required: false
+        schema:
+          nullable: true
+          type: string
+        style: form
+      - description: The offset of the first item returned in the collection.
+        explode: true
+        in: query
+        name: offset
+        required: false
+        schema:
+          example: 100
+          format: int32
+          type: integer
+        style: form
+      - description: The maximum number of entries to return.
+        explode: true
+        in: query
+        name: limit
+        required: false
+        schema:
+          default: 50
+          format: int32
+          maximum: 500
+          minimum: 1
+          type: integer
+        style: form
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/get_nodes_internal_200_response'
+          description: One page of matching nodes.
+        "400":
+          content:
+            application/json:
+              example:
+                code: 400
+                message: Required parameter is missing
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Bad request.
+        "500":
+          content:
+            application/json:
+              example:
+                code: 500
+                message: Something went wrong.
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: unexpected error
+      summary: List nodes in a cluster
+      tags:
+      - Nodes
+      x-no-authorization: true
+      x-service: cluster-service
+      x-test-coverage:
+      - control-plane/cluster-service/pkg/services/api_nodepools_gpu_types_test.go
+    x-internal: true
   /internal/clusters/{clusterUuid}/nodes/{nodeName}:
     get:
       description: Returns minimal node data including topology labels for internal
@@ -7044,6 +7148,12 @@ components:
           example: false
           nullable: true
           type: boolean
+        workflowWrapperImage:
+          description: The fully qualified workflow wrapper image reference resolved
+            by the cluster operator. Omitted by older clusters. Reporting this image
+            does not enable workflow injection.
+          nullable: true
+          type: string
         gitSyncImage:
           description: the fully qualified git-sync image reference used by init containers
             (format "registry/name:tag")
@@ -8944,6 +9054,25 @@ components:
       - id
       - name
       type: object
+    NodeSummary:
+      example:
+        nodePoolId: "5"
+        name: worker-07
+      properties:
+        name:
+          description: The name of the node.
+          example: worker-07
+          type: string
+        nodePoolId:
+          description: The NodePool id
+          example: "5"
+          readOnly: true
+          type: string
+      required:
+      - name
+      - nodePoolId
+      type: object
+      x-schema-name: NodeSummary
     NetworkTopologyLabelValuesOptional:
       description: The topology levels of node (node address) according to nodepool
         assigned topology
@@ -11139,6 +11268,21 @@ components:
           items:
             $ref: '#/components/schemas/NodepoolMinimal'
           type: array
+      type: object
+    get_nodes_internal_200_response:
+      example:
+        nodes:
+        - nodePoolId: "5"
+          name: worker-07
+        - nodePoolId: "5"
+          name: worker-07
+      properties:
+        nodes:
+          items:
+            $ref: '#/components/schemas/NodeSummary'
+          type: array
+      required:
+      - nodes
       type: object
     get_nodepools_200_response:
       example:

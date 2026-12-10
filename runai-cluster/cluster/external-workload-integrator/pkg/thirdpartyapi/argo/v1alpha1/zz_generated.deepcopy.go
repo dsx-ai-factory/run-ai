@@ -8,6 +8,8 @@
 // longer machine-generated: we only carry the few types the handler reads.
 package v1alpha1
 
+import "maps"
+
 func (in *Workflow) DeepCopyInto(out *Workflow) {
 	*out = *in
 	out.TypeMeta = in.TypeMeta
@@ -58,6 +60,7 @@ func (in *WorkflowSpec) DeepCopyInto(out *WorkflowSpec) {
 
 func (in *Template) DeepCopyInto(out *Template) {
 	*out = *in
+	out.Metadata.Labels = maps.Clone(in.Metadata.Labels)
 	if in.Container != nil {
 		out.Container = in.Container.DeepCopy()
 	}
@@ -69,4 +72,5 @@ func (in *WorkflowStatus) DeepCopyInto(out *WorkflowStatus) {
 		out.Conditions = make(Conditions, len(in.Conditions))
 		copy(out.Conditions, in.Conditions)
 	}
+	out.Nodes = maps.Clone(in.Nodes)
 }

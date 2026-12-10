@@ -9,12 +9,15 @@ import (
 	"context"
 
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/endpoints"
+	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/external-workload-integrator/pkg/constants"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime"
+	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	fakeclient "sigs.k8s.io/controller-runtime/pkg/client/fake"
@@ -81,4 +84,35 @@ var _ = Describe("ExternalWorkloadHandler.getTopResourceOwnerWithHandler", func(
 		Expect(err).ToNot(HaveOccurred())
 		Expect(topOwner.GetName()).To(Equal(deploymentName))
 	})
+})
+
+var _ = Describe("ExternalWorkloadHandler.isPartOfDroppedWorkload", func() {
+	const namespace = "test-ns"
+	workflowGVK := schema.GroupVersionKind{Group: "argoproj.io", Version: "v1alpha1", Kind: "Workflow"}
+	trainingGVK := schema.GroupVersionKind{Group: "run.ai", Version: "v2alpha1", Kind: "TrainingWorkload"}
+
+	DescribeTable("a workflow-labeled pod",
+		func(ownerGVK schema.GroupVersionKind, ownerLabels map[string]string, expected bool) {
+			owner := &unstructured.Unstructured{}
+			owner.SetGroupVersionKind(ownerGVK)
+			owner.SetName("owner")
+			owner.SetNamespace(namespace)
+			owner.SetUID("owner-uid")
+			owner.SetLabels(ownerLabels)
+			pod := &corev1.Pod{ObjectMeta: metav1.ObjectMeta{
+				Name: "owner-pod", Namespace: namespace, UID: "pod-uid",
+				Labels: map[string]string{constants.WorkflowLabelKey: "owner"},
+				OwnerReferences: []metav1.OwnerReference{{
+					APIVersion: ownerGVK.GroupVersion().String(), Kind: ownerGVK.Kind, Name: "owner", UID: "owner-uid",
+				}},
+			}}
+			handler := &ExternalWorkloadHandler{cachedClient: fakeclient.NewClientBuilder().WithObjects(owner).Build()}
+
+			Expect(handler.isPartOfDroppedWorkload(context.Background(), pod)).To(Equal(expected))
+		},
+		Entry("is not dropped under a workflow", workflowGVK, nil, false),
+		Entry("is dropped under a kind that is dropped", trainingGVK, nil, true),
+		Entry("is dropped under an owner with a label that is dropped", workflowGVK,
+			map[string]string{endpoints.InferenceEndpointLabel: "inference"}, true),
+	)
 })

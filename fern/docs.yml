@@ -19,7 +19,7 @@ products:
     versions:
       - display-name: "v3.0"
         slug: v3.0
-        path: products/self-hosted.yml
+        path: versions/v3.0/fern/products/self-hosted.yml
       - display-name: "v2.26"
         slug: v2.26
         path: archived-versions.yml
@@ -29,13 +29,20 @@ products:
       - display-name: "v2.24"
         slug: v2.24
         path: archived-versions.yml
+      # Unreleased work on main. Hidden from the version switcher, search and
+      # indexing; it exists so PR previews can show main's docs. Not linked from
+      # anywhere public. See VERSIONING.md.
+      - display-name: "Next (unreleased)"
+        slug: next
+        path: products/self-hosted.yml
+        hidden: true
   - display-name: Multi-Tenant
     slug: multi-tenant
     path: products/multi-tenant.yml
     versions:
       - display-name: "v3.0"
         slug: v3.0
-        path: products/multi-tenant.yml
+        path: versions/v3.0/fern/products/multi-tenant.yml
       - display-name: "v2.26"
         slug: v2.26
         path: archived-versions.yml
@@ -45,6 +52,13 @@ products:
       - display-name: "v2.24"
         slug: v2.24
         path: archived-versions.yml
+      # Unreleased work on main. Hidden from the version switcher, search and
+      # indexing; it exists so PR previews can show main's docs. Not linked from
+      # anywhere public. See VERSIONING.md.
+      - display-name: "Next (unreleased)"
+        slug: next
+        path: products/multi-tenant.yml
+        hidden: true
 
 redirects:
   - source: /self-hosted/reference/rest-api/endpoints/ai-applications/ai-applications

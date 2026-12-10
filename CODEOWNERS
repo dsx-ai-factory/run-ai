@@ -3,7 +3,7 @@
 # Every new service require every team to approve PRs by default.
 
 # Default codeowners every team
-/* @dsx-ai-factory/resource-mgmt @dsx-ai-factory/dev-team-leads @dsx-ai-factory/workloads @dsx-ai-factory/infra @dsx-ai-factory/ops
+/* @dsx-ai-factory/dev-team-leads @dsx-ai-factory/runai-platform @dsx-ai-factory/infra @dsx-ai-factory/ops
 
 # Root markdown files
 /*.md @camielRunai @itayvallach
@@ -20,31 +20,39 @@
 /**/artifact-metadata.json @dsx-ai-factory/ops
 
 # Code Rabbit
-.coderabbit.yaml @dsx-ai-factory/workloads
-code-rabbit/ @dsx-ai-factory/workloads
+.coderabbit.yaml @dsx-ai-factory/runai-platform @dsx-ai-factory/infra
+code-rabbit/ @dsx-ai-factory/runai-platform @dsx-ai-factory/infra
 
 ### Control-Plane: ###
 
-# Suricata
-/control-plane/authorization/ @dsx-ai-factory/resource-mgmt
-/control-plane/org-unit-service/ @dsx-ai-factory/resource-mgmt
-
-# Viper
-/control-plane/assets-service/ @dsx-ai-factory/workloads
-/control-plane/k8s-objects-tracker/ @dsx-ai-factory/workloads
-/control-plane/policy-service/ @dsx-ai-factory/workloads
-/control-plane/datavolumes-service/ @dsx-ai-factory/workloads
-/control-plane/infra/openapi/docs/schemas/workloads_spec @dsx-ai-factory/workloads
-/control-plane/fielder/ @dsx-ai-factory/workloads
-/control-plane/workloads-manager/ @dsx-ai-factory/workloads
-/control-plane/runai-cli/ @dsx-ai-factory/workloads
-/control-plane/cli-exposer/ @dsx-ai-factory/workloads
-/.github/instructions/runai-cli @dsx-ai-factory/workloads
-/plugins/viper-design-docs/ @dsx-ai-factory/workloads
-/plugins/viper-dev/ @dsx-ai-factory/workloads
-/plugins/viper-e2e/ @dsx-ai-factory/workloads
-/plugins/viper-refresh/ @dsx-ai-factory/workloads
-/plugins/viper-setup/ @dsx-ai-factory/workloads
+# Platform
+/control-plane/authorization/ @dsx-ai-factory/runai-platform
+/control-plane/org-unit-service/ @dsx-ai-factory/runai-platform
+/control-plane/assets-service/ @dsx-ai-factory/runai-platform
+/control-plane/k8s-objects-tracker/ @dsx-ai-factory/runai-platform
+/control-plane/policy-service/ @dsx-ai-factory/runai-platform
+/control-plane/datavolumes-service/ @dsx-ai-factory/runai-platform
+/control-plane/infra/openapi/docs/schemas/workloads_spec @dsx-ai-factory/runai-platform
+/control-plane/fielder/ @dsx-ai-factory/runai-platform
+/control-plane/workloads-manager/ @dsx-ai-factory/runai-platform
+/control-plane/runai-cli/ @dsx-ai-factory/runai-platform
+/control-plane/cli-exposer/ @dsx-ai-factory/runai-platform
+/control-plane/workloads/ @dsx-ai-factory/runai-platform
+/control-plane/workloads/pkg/clients  @dsx-ai-factory/runai-platform
+/control-plane/workloads/pkg/clients/backend  @dsx-ai-factory/runai-platform
+/control-plane/workloads/pkg/database/dao_crud  @dsx-ai-factory/runai-platform
+/control-plane/workloads/pkg/database/models_crud  @dsx-ai-factory/runai-platform
+/control-plane/workloads/pkg/services_crud  @dsx-ai-factory/runai-platform
+/control-plane/workloads/pkg/testing_crud  @dsx-ai-factory/runai-platform
+/control-plane/workloads/pkg/services/ai_applications_service_test.go  @dsx-ai-factory/runai-platform
+/control-plane/workloads/pkg/services/ai_applications_service.go  @dsx-ai-factory/runai-platform
+/control-plane/workloads-and-policies/ @dsx-ai-factory/runai-platform
+/.github/instructions/runai-cli @dsx-ai-factory/runai-platform
+/plugins/viper-design-docs/ @dsx-ai-factory/runai-platform
+/plugins/viper-dev/ @dsx-ai-factory/runai-platform
+/plugins/viper-e2e/ @dsx-ai-factory/runai-platform
+/plugins/viper-refresh/ @dsx-ai-factory/runai-platform
+/plugins/viper-setup/ @dsx-ai-factory/runai-platform
 
 # Infra
 /control-plane/grafana/ @dsx-ai-factory/infra
@@ -81,8 +89,6 @@ code-rabbit/ @dsx-ai-factory/workloads
 /docs/** @dsx-ai-factory/tech-docs
 /fern/** @dsx-ai-factory/tech-docs
 
-
-
 ### Groups
 
 # Backend Guild
@@ -109,20 +115,6 @@ control-plane/infra/openapi/scripts/openapi-scanner @dsx-ai-factory/appsec-guild
 # DB Furom
 /control-plane/**/*.sql @dsx-ai-factory/db
 
-# Workloads Service
-/control-plane/workloads/ @dsx-ai-factory/resource-mgmt
-/control-plane/workloads/pkg/clients  @dsx-ai-factory/workloads
-/control-plane/workloads/pkg/clients/backend  @dsx-ai-factory/resource-mgmt
-/control-plane/workloads/pkg/database/dao_crud  @dsx-ai-factory/workloads
-/control-plane/workloads/pkg/database/models_crud  @dsx-ai-factory/workloads
-/control-plane/workloads/pkg/services_crud  @dsx-ai-factory/workloads
-/control-plane/workloads/pkg/testing_crud  @dsx-ai-factory/workloads
-/control-plane/workloads/pkg/services/ai_applications_service_test.go  @dsx-ai-factory/workloads
-/control-plane/workloads/pkg/services/ai_applications_service.go  @dsx-ai-factory/workloads
-
-# Workloads and policies
-/control-plane/workloads-and-policies/ @dsx-ai-factory/workloads
-
 # Everyone
 /control-plane/ubi/
 /control-plane/**/generated/
@@ -131,26 +123,24 @@ control-plane/infra/openapi/scripts/openapi-scanner @dsx-ai-factory/appsec-guild
 
 ### Runai-Cluster: ###
 
-# Suricata
-/runai-cluster/cluster/cluster-sync/ @dsx-ai-factory/resource-mgmt
-/runai-cluster/cluster/agent/ @dsx-ai-factory/resource-mgmt
-/runai-cluster/cluster/accessrule-controller/ @dsx-ai-factory/resource-mgmt
-/runai-cluster/cluster/external-workload-integrator/ @dsx-ai-factory/resource-mgmt
-/runai-cluster/cluster/workload-exporter/ @dsx-ai-factory/resource-mgmt
-/runai-cluster/cluster/cluster-api/internal/k8sobject/ @dsx-ai-factory/resource-mgmt
+# Platform
+/runai-cluster/cluster/cluster-sync/ @dsx-ai-factory/runai-platform
+/runai-cluster/cluster/agent/ @dsx-ai-factory/runai-platform
+/runai-cluster/cluster/accessrule-controller/ @dsx-ai-factory/runai-platform
+/runai-cluster/cluster/external-workload-integrator/ @dsx-ai-factory/runai-platform
+/runai-cluster/cluster/workload-exporter/ @dsx-ai-factory/runai-platform
+/runai-cluster/cluster/cluster-api/internal/k8sobject/ @dsx-ai-factory/runai-platform
+/runai-cluster/cluster/application-controller/ @dsx-ai-factory/runai-platform
+/runai-cluster/cluster/assets-sync/ @dsx-ai-factory/runai-platform
+/runai-cluster/cluster/application-controller/pkg/deployers/ @dsx-ai-factory/runai-platform
+/runai-cluster/common/flat-workloads/ @dsx-ai-factory/runai-platform
+/runai-cluster/cluster/workload-common/ @dsx-ai-factory/workload-runtime @dsx-ai-factory/runai-platform
+/runai-cluster/cluster/shared-objects-controller/ @dsx-ai-factory/runai-platform
+/runai-cluster/cluster/anyworkload-controller/ @dsx-ai-factory/runai-platform
+/runai-cluster/cluster/workload-controller/ @dsx-ai-factory/runai-platform
+/runai-cluster/cluster/cluster-api/ @dsx-ai-factory/runai-platform
 
-# Viper
-/runai-cluster/cluster/application-controller/ @dsx-ai-factory/workloads
-/runai-cluster/cluster/assets-sync/ @dsx-ai-factory/workloads
-/runai-cluster/cluster/application-controller/pkg/deployers/ @dsx-ai-factory/workloads
-/runai-cluster/common/flat-workloads/ @dsx-ai-factory/workloads
-/runai-cluster/cluster/workload-common/ @dsx-ai-factory/workload-runtime @dsx-ai-factory/workloads
-/runai-cluster/cluster/shared-objects-controller/ @dsx-ai-factory/workloads
-/runai-cluster/cluster/anyworkload-controller/ @dsx-ai-factory/workloads
-/runai-cluster/cluster/workload-controller/ @dsx-ai-factory/workloads
-/runai-cluster/cluster/cluster-api/ @dsx-ai-factory/workloads
-
-# Fox
+# Workload Runtime
 /runai-cluster/cluster/runtime-rules/ @dsx-ai-factory/workload-runtime
 /runai-cluster/cluster/advice-restart-controller/ @dsx-ai-factory/workload-runtime
 /runai-cluster/cluster/dromos/ @dsx-ai-factory/workload-runtime
@@ -160,6 +150,7 @@ control-plane/infra/openapi/scripts/openapi-scanner @dsx-ai-factory/appsec-guild
 /runai-cluster/cluster/cluster-installer-helm/ @dsx-ai-factory/infra
 /runai-cluster/cluster/ocp-cluster-installer/ @dsx-ai-factory/infra
 /runai-cluster/cluster/runai-chart @dsx-ai-factory/infra
+/runai-cluster/cluster/runai-chart/templates/clusterroles/ @dsx-ai-factory/runai-platform
 /runai-cluster/cluster/runai-crd-upgrader/ @dsx-ai-factory/infra
 /runai-installer/ @dsx-ai-factory/infra
 
@@ -167,7 +158,6 @@ control-plane/infra/openapi/scripts/openapi-scanner @dsx-ai-factory/appsec-guild
 /runai-cluster/cluster/runai-chart/Chart.yaml @dsx-ai-factory/ops @dsx-ai-factory/dev-team-leads @dsx-ai-factory/scheduler @dsx-ai-factory/core
 
 ### Groups
-
 
 # Everyone
 /runai-cluster/common/
@@ -179,83 +169,83 @@ control-plane/infra/openapi/scripts/openapi-scanner @dsx-ai-factory/appsec-guild
 /runai-cluster/cluster/new-service-template/
 /runai-cluster/cluster/status-updater/
 
-# Suricata - go-operator operands
-/runai-cluster/cluster/go-operator/internal/run/operands/accessrule-controller/ @dsx-ai-factory/resource-mgmt
-/runai-cluster/cluster/go-operator/internal/run/operands/agent/ @dsx-ai-factory/resource-mgmt
-/runai-cluster/cluster/go-operator/internal/run/operands/cluster-sync/ @dsx-ai-factory/resource-mgmt
-/runai-cluster/cluster/go-operator/internal/run/operands/external-workload-integrator/ @dsx-ai-factory/resource-mgmt
-/runai-cluster/cluster/go-operator/internal/run/operands/managed-nodes-config/ @dsx-ai-factory/resource-mgmt
-/runai-cluster/cluster/go-operator/internal/run/operands/nodepool-controller/ @dsx-ai-factory/resource-mgmt
-/runai-cluster/cluster/go-operator/internal/run/operands/project-controller/ @dsx-ai-factory/resource-mgmt
-/runai-cluster/cluster/go-operator/internal/run/operands/workload-exporter/ @dsx-ai-factory/resource-mgmt
+# Platform - go-operator operands
+/runai-cluster/cluster/go-operator/internal/run/operands/accessrule-controller/ @dsx-ai-factory/runai-platform
+/runai-cluster/cluster/go-operator/internal/run/operands/agent/ @dsx-ai-factory/runai-platform
+/runai-cluster/cluster/go-operator/internal/run/operands/cluster-sync/ @dsx-ai-factory/runai-platform
+/runai-cluster/cluster/go-operator/internal/run/operands/external-workload-integrator/ @dsx-ai-factory/runai-platform
+/runai-cluster/cluster/go-operator/internal/run/operands/managed-nodes-config/ @dsx-ai-factory/runai-platform
+/runai-cluster/cluster/go-operator/internal/run/operands/nodepool-controller/ @dsx-ai-factory/runai-platform
+/runai-cluster/cluster/go-operator/internal/run/operands/project-controller/ @dsx-ai-factory/runai-platform
+/runai-cluster/cluster/go-operator/internal/run/operands/workload-exporter/ @dsx-ai-factory/runai-platform
 
-# Suricata - SDK CRD types for Suricata services
-/runai-cluster/cluster/sdk/apis/run/v1/accessrule-controller/ @dsx-ai-factory/resource-mgmt
-/runai-cluster/cluster/sdk/apis/run/v1/agent/ @dsx-ai-factory/resource-mgmt
-/runai-cluster/cluster/sdk/apis/run/v1/cluster-sync/ @dsx-ai-factory/resource-mgmt
-/runai-cluster/cluster/sdk/apis/run/v1/external-workload-integrator/ @dsx-ai-factory/resource-mgmt
-/runai-cluster/cluster/sdk/apis/run/v1/nodepool-controller/ @dsx-ai-factory/resource-mgmt
-/runai-cluster/cluster/sdk/apis/run/v1/pod-group-assigner/ @dsx-ai-factory/resource-mgmt
-/runai-cluster/cluster/sdk/apis/run/v1/project-controller/ @dsx-ai-factory/resource-mgmt
-/runai-cluster/cluster/sdk/apis/run/v1/workload-exporter/ @dsx-ai-factory/resource-mgmt
+# Platform - SDK CRD types
+/runai-cluster/cluster/sdk/apis/run/v1/accessrule-controller/ @dsx-ai-factory/runai-platform
+/runai-cluster/cluster/sdk/apis/run/v1/agent/ @dsx-ai-factory/runai-platform
+/runai-cluster/cluster/sdk/apis/run/v1/cluster-sync/ @dsx-ai-factory/runai-platform
+/runai-cluster/cluster/sdk/apis/run/v1/external-workload-integrator/ @dsx-ai-factory/runai-platform
+/runai-cluster/cluster/sdk/apis/run/v1/nodepool-controller/ @dsx-ai-factory/runai-platform
+/runai-cluster/cluster/sdk/apis/run/v1/pod-group-assigner/ @dsx-ai-factory/runai-platform
+/runai-cluster/cluster/sdk/apis/run/v1/project-controller/ @dsx-ai-factory/runai-platform
+/runai-cluster/cluster/sdk/apis/run/v1/workload-exporter/ @dsx-ai-factory/runai-platform
 
-# Suricata - SDK run.ai CRD type source.
-/runai-cluster/cluster/sdk/apis/run/v1alpha1/accessrule_types.go @dsx-ai-factory/resource-mgmt
-/runai-cluster/cluster/sdk/apis/run/v1alpha1/externalworkload_types.go @dsx-ai-factory/resource-mgmt
-/runai-cluster/cluster/sdk/apis/run/v1alpha1/managed_nodes_config_types.go @dsx-ai-factory/resource-mgmt
-/runai-cluster/cluster/sdk/apis/run/v1alpha1/nodepool_types.go @dsx-ai-factory/resource-mgmt
-/runai-cluster/cluster/sdk/apis/run/v1alpha1/nodepool_types_test.go @dsx-ai-factory/resource-mgmt
-/runai-cluster/cluster/sdk/apis/run/v1/project_types.go @dsx-ai-factory/resource-mgmt
-/runai-cluster/cluster/sdk/apis/run/v1/project_types_test.go @dsx-ai-factory/resource-mgmt
-/runai-cluster/cluster/sdk/apis/run/v2/ @dsx-ai-factory/resource-mgmt
-/runai-cluster/cluster/sdk/apis/run/v2alpha1/ @dsx-ai-factory/resource-mgmt
-/runai-cluster/cluster/sdk/apis/run/v2alpha2/ @dsx-ai-factory/resource-mgmt
-/runai-cluster/cluster/sdk/apis/scheduling/ @dsx-ai-factory/resource-mgmt
+# Platform - SDK run.ai CRD type source
+/runai-cluster/cluster/sdk/apis/run/v1alpha1/accessrule_types.go @dsx-ai-factory/runai-platform
+/runai-cluster/cluster/sdk/apis/run/v1alpha1/externalworkload_types.go @dsx-ai-factory/runai-platform
+/runai-cluster/cluster/sdk/apis/run/v1alpha1/managed_nodes_config_types.go @dsx-ai-factory/runai-platform
+/runai-cluster/cluster/sdk/apis/run/v1alpha1/nodepool_types.go @dsx-ai-factory/runai-platform
+/runai-cluster/cluster/sdk/apis/run/v1alpha1/nodepool_types_test.go @dsx-ai-factory/runai-platform
+/runai-cluster/cluster/sdk/apis/run/v1/project_types.go @dsx-ai-factory/runai-platform
+/runai-cluster/cluster/sdk/apis/run/v1/project_types_test.go @dsx-ai-factory/runai-platform
+/runai-cluster/cluster/sdk/apis/run/v2/ @dsx-ai-factory/runai-platform
+/runai-cluster/cluster/sdk/apis/run/v2alpha1/ @dsx-ai-factory/runai-platform
+/runai-cluster/cluster/sdk/apis/run/v2alpha2/ @dsx-ai-factory/runai-platform
+/runai-cluster/cluster/sdk/apis/scheduling/ @dsx-ai-factory/runai-platform
 
-# Suricata - generated run.ai CRD manifests for Suricata services.
-/runai-cluster/cluster/sdk/config/crd/bases/run.ai_accessrules.yaml @dsx-ai-factory/resource-mgmt
-/runai-cluster/cluster/sdk/config/crd/bases/run.ai_externalworkloads.yaml @dsx-ai-factory/resource-mgmt
-/runai-cluster/cluster/sdk/config/crd/bases/run.ai_managednodesconfigs.yaml @dsx-ai-factory/resource-mgmt
-/runai-cluster/cluster/sdk/config/crd/bases/run.ai_nodepools.yaml @dsx-ai-factory/resource-mgmt
-/runai-cluster/cluster/sdk/config/crd/bases/run.ai_projects.yaml @dsx-ai-factory/resource-mgmt
-/runai-cluster/cluster/sdk/config/crd/bases/scheduling.run.ai_departments.yaml @dsx-ai-factory/resource-mgmt
-/runai-cluster/cluster/runai-crd-upgrader/crds/run_ai_accessrule.yaml @dsx-ai-factory/resource-mgmt
-/runai-cluster/cluster/runai-crd-upgrader/crds/run_ai_externalworkload.yaml @dsx-ai-factory/resource-mgmt
-/runai-cluster/cluster/runai-crd-upgrader/crds/run.ai_managednodesconfigs.yaml @dsx-ai-factory/resource-mgmt
-/runai-cluster/cluster/runai-crd-upgrader/crds/run_ai_nodepool.yaml @dsx-ai-factory/resource-mgmt
-/runai-cluster/cluster/runai-chart/charts/crds/crds/run_ai_accessrule.yaml @dsx-ai-factory/resource-mgmt
-/runai-cluster/cluster/runai-chart/charts/crds/crds/run_ai_externalworkload.yaml @dsx-ai-factory/resource-mgmt
-/runai-cluster/cluster/runai-chart/charts/crds/crds/run.ai_managednodesconfigs.yaml @dsx-ai-factory/resource-mgmt
-/runai-cluster/cluster/runai-chart/charts/crds/crds/run_ai_nodepool.yaml @dsx-ai-factory/resource-mgmt
+# Platform - generated run.ai CRD manifests for Platform services.
+/runai-cluster/cluster/sdk/config/crd/bases/run.ai_accessrules.yaml @dsx-ai-factory/runai-platform
+/runai-cluster/cluster/sdk/config/crd/bases/run.ai_externalworkloads.yaml @dsx-ai-factory/runai-platform
+/runai-cluster/cluster/sdk/config/crd/bases/run.ai_managednodesconfigs.yaml @dsx-ai-factory/runai-platform
+/runai-cluster/cluster/sdk/config/crd/bases/run.ai_nodepools.yaml @dsx-ai-factory/runai-platform
+/runai-cluster/cluster/sdk/config/crd/bases/run.ai_projects.yaml @dsx-ai-factory/runai-platform
+/runai-cluster/cluster/sdk/config/crd/bases/scheduling.run.ai_departments.yaml @dsx-ai-factory/runai-platform
+/runai-cluster/cluster/runai-crd-upgrader/crds/run_ai_accessrule.yaml @dsx-ai-factory/runai-platform
+/runai-cluster/cluster/runai-crd-upgrader/crds/run_ai_externalworkload.yaml @dsx-ai-factory/runai-platform
+/runai-cluster/cluster/runai-crd-upgrader/crds/run.ai_managednodesconfigs.yaml @dsx-ai-factory/runai-platform
+/runai-cluster/cluster/runai-crd-upgrader/crds/run_ai_nodepool.yaml @dsx-ai-factory/runai-platform
+/runai-cluster/cluster/runai-chart/charts/crds/crds/run_ai_accessrule.yaml @dsx-ai-factory/runai-platform
+/runai-cluster/cluster/runai-chart/charts/crds/crds/run_ai_externalworkload.yaml @dsx-ai-factory/runai-platform
+/runai-cluster/cluster/runai-chart/charts/crds/crds/run.ai_managednodesconfigs.yaml @dsx-ai-factory/runai-platform
+/runai-cluster/cluster/runai-chart/charts/crds/crds/run_ai_nodepool.yaml @dsx-ai-factory/runai-platform
 
-# Suricata - SDK KAI CRDs
-/runai-cluster/cluster/sdk/apis/kai/ @dsx-ai-factory/resource-mgmt
-/runai-cluster/cluster/sdk/config/crd/bases/kai.resources_departments.yaml @dsx-ai-factory/resource-mgmt
-/runai-cluster/cluster/sdk/config/crd/bases/kai.resources_managednodesconfigs.yaml @dsx-ai-factory/resource-mgmt
-/runai-cluster/cluster/sdk/config/crd/bases/kai.resources_nodepools.yaml @dsx-ai-factory/resource-mgmt
-/runai-cluster/cluster/sdk/config/crd/bases/kai.resources_projects.yaml @dsx-ai-factory/resource-mgmt
-/runai-cluster/cluster/runai-crd-upgrader/crds/kai.resources_departments.yaml @dsx-ai-factory/resource-mgmt
-/runai-cluster/cluster/runai-crd-upgrader/crds/kai.resources_managednodesconfigs.yaml @dsx-ai-factory/resource-mgmt
-/runai-cluster/cluster/runai-crd-upgrader/crds/kai.resources_nodepools.yaml @dsx-ai-factory/resource-mgmt
-/runai-cluster/cluster/runai-crd-upgrader/crds/kai.resources_projects.yaml @dsx-ai-factory/resource-mgmt
-/runai-cluster/cluster/runai-chart/charts/crds/crds/kai.resources_departments.yaml @dsx-ai-factory/resource-mgmt
-/runai-cluster/cluster/runai-chart/charts/crds/crds/kai.resources_managednodesconfigs.yaml @dsx-ai-factory/resource-mgmt
-/runai-cluster/cluster/runai-chart/charts/crds/crds/kai.resources_nodepools.yaml @dsx-ai-factory/resource-mgmt
-/runai-cluster/cluster/runai-chart/charts/crds/crds/kai.resources_projects.yaml @dsx-ai-factory/resource-mgmt
+# Platform - SDK KAI CRDs
+/runai-cluster/cluster/sdk/apis/kai/ @dsx-ai-factory/runai-platform
+/runai-cluster/cluster/sdk/config/crd/bases/kai.resources_departments.yaml @dsx-ai-factory/runai-platform
+/runai-cluster/cluster/sdk/config/crd/bases/kai.resources_managednodesconfigs.yaml @dsx-ai-factory/runai-platform
+/runai-cluster/cluster/sdk/config/crd/bases/kai.resources_nodepools.yaml @dsx-ai-factory/runai-platform
+/runai-cluster/cluster/sdk/config/crd/bases/kai.resources_projects.yaml @dsx-ai-factory/runai-platform
+/runai-cluster/cluster/runai-crd-upgrader/crds/kai.resources_departments.yaml @dsx-ai-factory/runai-platform
+/runai-cluster/cluster/runai-crd-upgrader/crds/kai.resources_managednodesconfigs.yaml @dsx-ai-factory/runai-platform
+/runai-cluster/cluster/runai-crd-upgrader/crds/kai.resources_nodepools.yaml @dsx-ai-factory/runai-platform
+/runai-cluster/cluster/runai-crd-upgrader/crds/kai.resources_projects.yaml @dsx-ai-factory/runai-platform
+/runai-cluster/cluster/runai-chart/charts/crds/crds/kai.resources_departments.yaml @dsx-ai-factory/runai-platform
+/runai-cluster/cluster/runai-chart/charts/crds/crds/kai.resources_managednodesconfigs.yaml @dsx-ai-factory/runai-platform
+/runai-cluster/cluster/runai-chart/charts/crds/crds/kai.resources_nodepools.yaml @dsx-ai-factory/runai-platform
+/runai-cluster/cluster/runai-chart/charts/crds/crds/kai.resources_projects.yaml @dsx-ai-factory/runai-platform
 
-# Suricata - runai-chart ClusterRoles for Suricata services
-/runai-cluster/cluster/runai-chart/templates/clusterroles/accessrule-controller.yaml @dsx-ai-factory/resource-mgmt
-/runai-cluster/cluster/runai-chart/templates/clusterroles/agent.yaml @dsx-ai-factory/resource-mgmt
-/runai-cluster/cluster/runai-chart/templates/clusterroles/cluster-sync.yaml @dsx-ai-factory/resource-mgmt
-/runai-cluster/cluster/runai-chart/templates/clusterroles/external-workload-integrator.yaml @dsx-ai-factory/resource-mgmt
-/runai-cluster/cluster/runai-chart/templates/clusterroles/nodepool-controller.yaml @dsx-ai-factory/resource-mgmt
-/runai-cluster/cluster/runai-chart/templates/clusterroles/pod-group-assigner.yaml @dsx-ai-factory/resource-mgmt
-/runai-cluster/cluster/runai-chart/templates/clusterroles/project-controller-cluster-wide-resources.yaml @dsx-ai-factory/resource-mgmt
-/runai-cluster/cluster/runai-chart/templates/clusterroles/project-controller-limit-range.yaml @dsx-ai-factory/resource-mgmt
-/runai-cluster/cluster/runai-chart/templates/clusterroles/project-controller-ns-creation.yaml @dsx-ai-factory/resource-mgmt
-/runai-cluster/cluster/runai-chart/templates/clusterroles/project-controller-rb-creation.yaml @dsx-ai-factory/resource-mgmt
-/runai-cluster/cluster/runai-chart/templates/clusterroles/project-controller-resources-patcher.yaml @dsx-ai-factory/resource-mgmt
-/runai-cluster/cluster/runai-chart/templates/clusterroles/workload-exporter.yaml @dsx-ai-factory/resource-mgmt
+# Platform - runai-chart ClusterRoles
+/runai-cluster/cluster/runai-chart/templates/clusterroles/accessrule-controller.yaml @dsx-ai-factory/runai-platform
+/runai-cluster/cluster/runai-chart/templates/clusterroles/agent.yaml @dsx-ai-factory/runai-platform
+/runai-cluster/cluster/runai-chart/templates/clusterroles/cluster-sync.yaml @dsx-ai-factory/runai-platform
+/runai-cluster/cluster/runai-chart/templates/clusterroles/external-workload-integrator.yaml @dsx-ai-factory/runai-platform
+/runai-cluster/cluster/runai-chart/templates/clusterroles/nodepool-controller.yaml @dsx-ai-factory/runai-platform
+/runai-cluster/cluster/runai-chart/templates/clusterroles/pod-group-assigner.yaml @dsx-ai-factory/runai-platform
+/runai-cluster/cluster/runai-chart/templates/clusterroles/project-controller-cluster-wide-resources.yaml @dsx-ai-factory/runai-platform
+/runai-cluster/cluster/runai-chart/templates/clusterroles/project-controller-limit-range.yaml @dsx-ai-factory/runai-platform
+/runai-cluster/cluster/runai-chart/templates/clusterroles/project-controller-ns-creation.yaml @dsx-ai-factory/runai-platform
+/runai-cluster/cluster/runai-chart/templates/clusterroles/project-controller-rb-creation.yaml @dsx-ai-factory/runai-platform
+/runai-cluster/cluster/runai-chart/templates/clusterroles/project-controller-resources-patcher.yaml @dsx-ai-factory/runai-platform
+/runai-cluster/cluster/runai-chart/templates/clusterroles/workload-exporter.yaml @dsx-ai-factory/runai-platform
 
 
 # runai-common-chart
@@ -264,18 +254,18 @@ control-plane/infra/openapi/scripts/openapi-scanner @dsx-ai-factory/appsec-guild
 # runai-application-packages
 /runai-application-packages/async-events @dsx-ai-factory/infra
 /runai-application-packages/concurrency @dsx-ai-factory/infra
-/runai-application-packages/convutils @dsx-ai-factory/workloads
+/runai-application-packages/convutils @dsx-ai-factory/runai-platform
 /runai-application-packages/client-utils @dsx-ai-factory/infra
-/runai-application-packages/datastructs @dsx-ai-factory/workloads
+/runai-application-packages/datastructs @dsx-ai-factory/runai-platform
 /runai-application-packages/dbmodels @dsx-ai-factory/infra
-/runai-application-packages/jsonutils @dsx-ai-factory/workloads
-/runai-application-packages/patching @dsx-ai-factory/workloads
+/runai-application-packages/jsonutils @dsx-ai-factory/runai-platform
+/runai-application-packages/patching @dsx-ai-factory/runai-platform
 /runai-application-packages/old-auth-token-middleware @dsx-ai-factory/infra
-/runai-application-packages/testutils @dsx-ai-factory/workloads
-/runai-application-packages/telemetry @dsx-ai-factory/resource-mgmt
+/runai-application-packages/testutils @dsx-ai-factory/runai-platform
+/runai-application-packages/telemetry @dsx-ai-factory/runai-platform
 /runai-application-packages/versions @dsx-ai-factory/infra
-/runai-application-packages/scopeinfo @dsx-ai-factory/workloads
-/runai-application-packages/validation @dsx-ai-factory/workloads
+/runai-application-packages/scopeinfo @dsx-ai-factory/runai-platform
+/runai-application-packages/validation @dsx-ai-factory/runai-platform
 
 # runai-common-packages
 /runai-common-packages/** @dsx-ai-factory/infra
@@ -302,22 +292,30 @@ control-plane/infra/openapi/scripts/openapi-scanner @dsx-ai-factory/appsec-guild
 /build @dsx-ai-factory/infra
 **/Makefile  @dsx-ai-factory/infra 
 
-# Inference endpoint (Viper)
-/runai-cluster/cluster/inference-endpoint-controller/ @dsx-ai-factory/workloads
-/runai-cluster/cluster/sdk/apis/run/v1/inference-endpoint-controller/ @dsx-ai-factory/workloads
-/runai-cluster/cluster/go-operator/internal/run/operands/inference-endpoint-controller/ @dsx-ai-factory/workloads
-/runai-cluster/cluster/runai-chart/templates/clusterroles/inference-endpoint-controller.yaml @dsx-ai-factory/workloads
+# Inference endpoint
+/runai-cluster/cluster/inference-endpoint-controller/ @dsx-ai-factory/runai-platform
+/runai-cluster/cluster/sdk/apis/run/v1/inference-endpoint-controller/ @dsx-ai-factory/runai-platform
+/runai-cluster/cluster/go-operator/internal/run/operands/inference-endpoint-controller/ @dsx-ai-factory/runai-platform
+/runai-cluster/cluster/runai-chart/templates/clusterroles/inference-endpoint-controller.yaml @dsx-ai-factory/runai-platform
 
 # E2E rules follow the generic file rules so package and build files retain owners.
-# Pegasus owns all E2E code during the migration.
-/e2e/** @dsx-ai-factory/e2e
+# Either team can approve E2E files without a more specific owner.
+/e2e/** @dsx-ai-factory/infra @dsx-ai-factory/workloads
 
-# Future team ownership, enable when ownership is transferred from Pegasus.
-# /e2e/src/test/suites/playwright/parallel/phoenix/ @dsx-ai-factory/infra
-# /e2e/src/test/suites/playwright/serial/phoenix/ @dsx-ai-factory/infra
-# /e2e/src/test/suites/playwright/serial/regression/phoenix/ @dsx-ai-factory/infra
-# /e2e/src/test/suites/playwright/parallel/viper/ @dsx-ai-factory/workloads
-# /e2e/src/test/suites/playwright/serial/regression/viper/ @dsx-ai-factory/workloads
-# /e2e/src/test/suites/playwright/parallel/suricata/ @dsx-ai-factory/workloads
-# /e2e/src/test/suites/playwright/serial/regression/suricata/ @dsx-ai-factory/workloads
-# /e2e/src/test/suites/playwright/serial/regression/00-suricata-pre/ @dsx-ai-factory/workloads
+# Pegasus-owned E2E infrastructure.
+/e2e/playwright.config.ts @dsx-ai-factory/e2e
+/e2e/playwright-global-setup.ts @dsx-ai-factory/e2e
+/e2e/certificate_kit/ @dsx-ai-factory/e2e
+/e2e/src/test/suites/playwright/serial/envHealthCheck/ @dsx-ai-factory/e2e
+
+# Per-team Playwright parallel suites.
+/e2e/src/test/suites/playwright/parallel/phoenix/ @dsx-ai-factory/infra
+/e2e/src/test/suites/playwright/parallel/viper/ @dsx-ai-factory/workloads
+
+# Per-team Playwright serial suites.
+/e2e/src/test/suites/playwright/serial/phoenix/ @dsx-ai-factory/infra
+
+# Per-team Playwright serial regression suites.
+/e2e/src/test/suites/playwright/serial/regression/00-viper-pre/ @dsx-ai-factory/workloads
+/e2e/src/test/suites/playwright/serial/regression/phoenix/ @dsx-ai-factory/infra
+/e2e/src/test/suites/playwright/serial/regression/viper/ @dsx-ai-factory/workloads

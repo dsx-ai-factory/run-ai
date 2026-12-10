@@ -1178,7 +1178,7 @@ func (s *ProjectApiService) CountProjectNodePoolResources(ctx context.Context, f
 	return api.Response(http.StatusOK, api.CountResponse{Count: *nodePoolResourcesCount}), nil
 }
 
-func (s *ProjectApiService) SumProjectNodePoolResources(ctx context.Context, nodePoolId string, filterBy []string) (api.ImplResponse, error) {
+func (s *ProjectApiService) SumProjectNodePoolResources(ctx context.Context, nodePoolId string, filterBy []string, groupBy string) (api.ImplResponse, error) {
 	tenantId, err := services.ParseTenantId(ctx)
 	if err != nil {
 		return services.HandleError(err, http.StatusBadRequest, "Failed to parse tenant id"), nil
@@ -1188,6 +1188,10 @@ func (s *ProjectApiService) SumProjectNodePoolResources(ctx context.Context, nod
 		errResponse := services.HandleError(filterErr, http.StatusBadRequest, fmt.Sprintf("filters %s invalid", filterBy))
 		return errResponse, nil
 	}
+	if groupByErr := services.ValidateNodePoolResourcesSumGroupBy(groupBy); groupByErr != nil {
+		return services.HandleError(groupByErr, http.StatusBadRequest, fmt.Sprintf("groupBy %s invalid", groupBy)), nil
+	}
+
 	permittedScopes, err := auth_client.ParsePermittedScopes(ctx)
 	if err != nil {
 		permittedScopes = nil
@@ -1200,13 +1204,21 @@ func (s *ProjectApiService) SumProjectNodePoolResources(ctx context.Context, nod
 	}
 	capabilities := ptr.Deref(nodePoolMetadata.SchedulingCapabilities, cluster_openapi.SchedulingCapabilities{})
 
-	gpuWeightSum, err := dao.SumProjectNodePoolResourcesGpuWeights(ctx, *tenantId, nodePoolId, filters, capabilities.AdjustableWeights, permittedScopes)
+	if groupBy == services.NodePoolResourcesSumGroupByRank {
+		rankSums, err := dao.SumProjectNodePoolResourcesByRank(ctx, *tenantId, nodePoolId, filters, capabilities.AdjustableWeights, permittedScopes)
+		if err != nil {
+			return services.HandleDbError(ctx, err, "Failed to get project nodePool resources"), nil
+		}
+		return api.Response(http.StatusOK, services.RankSumsResponse(rankSums)), nil
+	}
+
+	sums, err := dao.SumProjectNodePoolResources(ctx, *tenantId, nodePoolId, filters, capabilities.AdjustableWeights, permittedScopes)
 	if err != nil {
 		errResponse := services.HandleDbError(ctx, err, "Failed to get project nodePool resources")
 		return errResponse, nil
 	}
 
-	return api.Response(http.StatusOK, api.SumResponse{WeightsSum: *gpuWeightSum}), nil
+	return api.Response(http.StatusOK, api.SumResponse{DeservedSum: sums.DeservedSum, WeightsSum: sums.WeightsSum}), nil
 }
 
 func (s *ProjectApiService) getProjectsTelemetry(ctx context.Context, telemetryType string,

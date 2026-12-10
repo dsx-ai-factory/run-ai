@@ -23,4 +23,10 @@ const (
 	ManagedByLabelKey                 = "app.kubernetes.io/managed-by"
 	HelmReleaseAnnotationKey          = "meta.helm.sh/release-name"
 	DynamoGraphDeploymentNameLabelKey = "nvidia.com/dynamo-graph-deployment-name"
+
+	WorkflowLabelKey          = "run.ai/workflow"
+	WorkflowGroupLabelKey     = "run.ai/workflow-group"
+	WorkflowTaskLabelKey      = "run.ai/workflow-task"
+	ArgoWorkflowLabelKey      = "workflows.argoproj.io/workflow"
+	ArgoNodeNameAnnotationKey = "workflows.argoproj.io/node-name"
 )

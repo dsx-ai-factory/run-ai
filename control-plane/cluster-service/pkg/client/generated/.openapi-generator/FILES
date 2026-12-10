@@ -77,6 +77,7 @@ docs/GetNodepools200Response.md
 docs/GetNodepoolsInternal200Response.md
 docs/GetNodepoolsMinimal200Response.md
 docs/GetNodepoolsMinimalInternal200Response.md
+docs/GetNodesInternal200Response.md
 docs/GetPutPatchClusterConfigResponse.md
 docs/GpuInfo.md
 docs/GpuPodsPlacementStrategy.md
@@ -126,6 +127,7 @@ docs/NodePoolSettingsGetResponse.md
 docs/NodePoolSettingsKeyEnum.md
 docs/NodePoolsAPI.md
 docs/NodeStatusConditionDetails.md
+docs/NodeSummary.md
 docs/NodeTaint.md
 docs/NodeTelemetryType.md
 docs/Nodepool.md
@@ -238,6 +240,7 @@ model_get_nodepools_200_response.go
 model_get_nodepools_internal_200_response.go
 model_get_nodepools_minimal_200_response.go
 model_get_nodepools_minimal_internal_200_response.go
+model_get_nodes_internal_200_response.go
 model_get_put_patch_cluster_config_response.go
 model_gpu_info.go
 model_gpu_pods_placement_strategy.go
@@ -284,6 +287,7 @@ model_node_pool_setting.go
 model_node_pool_settings_get_response.go
 model_node_pool_settings_key_enum.go
 model_node_status_condition_details.go
+model_node_summary.go
 model_node_taint.go
 model_node_telemetry_type.go
 model_nodepool.go

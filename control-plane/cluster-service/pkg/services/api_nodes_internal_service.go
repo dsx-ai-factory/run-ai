@@ -18,8 +18,9 @@ import (
 	"context"
 	"net/http"
 
+	"github.com/google/uuid"
+
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/internal/generated/pkg/api"
-	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/database/dao"
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/logging"
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/runaictx"
 )
@@ -34,7 +35,7 @@ func (s *NodeService) GetNodeInternal(ctx context.Context, clusterUuid string, n
 	// Select only the fields we need for performance
 	selectFields := []string{"name", "cluster_uuid", "network_topology_label_values"}
 
-	node, err := dao.GetNodeInternal(ctx, tenantId, clusterUuid, nodeName, selectFields)
+	node, err := s.nodeDao.GetNodeInternal(ctx, tenantId, clusterUuid, nodeName, selectFields)
 	if err != nil {
 		logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("Failed to get node <%s> in cluster <%s>, error: %v",
 			nodeName, clusterUuid, err)
@@ -47,4 +48,28 @@ func (s *NodeService) GetNodeInternal(ctx context.Context, clusterUuid string, n
 		nodeName, clusterUuid)
 
 	return api.Response(http.StatusOK, nodeInternal), nil
+}
+
+func (s *NodeService) GetNodesInternal(
+	ctx context.Context, clusterUuid string, nodePoolIds []string, labelKey, labelValue *string, offset, limit int32,
+) (api.ImplResponse, error) {
+	tenantID, err := ParseTenantId(ctx)
+	if err != nil {
+		return NewErrorResponse(err), nil
+	}
+	clusterID, parseErr := uuid.Parse(clusterUuid)
+	if parseErr != nil {
+		return NewErrorResponse(api.NewError(http.StatusBadRequest, "Invalid cluster UUID", parseErr)), nil
+	}
+	if offset < 0 {
+		return NewErrorResponse(api.NewError(http.StatusBadRequest, "Offset must not be negative", nil)), nil
+	}
+	if (labelKey == nil) != (labelValue == nil) || (labelKey != nil && *labelKey == "") {
+		return NewErrorResponse(api.NewError(http.StatusBadRequest, "Supply a nonempty labelKey together with labelValue", nil)), nil
+	}
+	nodes, dbErr := s.nodeDao.ListClusterNodes(ctx, tenantID, clusterID.String(), nodePoolIds, labelKey, labelValue, offset, limit)
+	if dbErr != nil {
+		return NewErrorResponse(dbErr), nil
+	}
+	return api.Response(http.StatusOK, api.GetNodesInternal200Response{Nodes: nodes}), nil
 }

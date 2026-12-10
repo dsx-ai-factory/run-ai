@@ -74,6 +74,7 @@
           :entity-type="EQuotaEntity.department"
           :org-unit="localDepartment as Department"
           :cluster-id="localDepartment.clusterId || ''"
+          :node-pools-minimal="nodePoolsMinimal"
           @save-over-quota="handleSaveGpuOverQuota"
           @close="handleClose"
         />
@@ -524,7 +525,7 @@ const handleSaveGpuQuota = async (payload: {
 const handleSaveGpuOverQuota = async (payload: {
   nodePoolName: string;
   limit: number | null;
-  overQuotaWeight?: number;
+  overQuotaWeight?: number | null;
   peerOrgUnitChanges?: Array<{
     orgUnitId: string;
     nodePoolId: string;

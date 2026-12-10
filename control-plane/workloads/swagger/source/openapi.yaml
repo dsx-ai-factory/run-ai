@@ -69,6 +69,9 @@ paths:
   /internal/workloads/{workloadId}:
     $ref: './resources/InternalWorkloadById.yaml'
 
+  /internal/workloads/{workloadId}/manifest-snapshots/{updateCount}:
+    $ref: './resources/InternalManifestSnapshot.yaml'
+
   /api/v1/workloads/count:
     $ref: './resources/WorkloadsCount.yaml'
 
@@ -96,6 +99,9 @@ paths:
 
   /api/v1/workloads/{workloadId}/pods:
     $ref: './resources/WorkloadPods.yaml'
+
+  /api/v1/workloads/{workloadId}/workflow-progress:
+    $ref: "./resources/WorkloadWorkflowProgress.yaml"
 
   /api/v1/workloads/pods/count:
     $ref: './resources/WorkloadPodsCount.yaml'
@@ -193,6 +199,15 @@ paths:
     $ref: './resources/RevisionEvents.yaml'
   /api/v1/workloads/inferences/revisions/{revisionId}/history:
     $ref: './resources/RevisionHistory.yaml'
+
+  /api/v1/workflows:
+    $ref: "./resources/Workflows.yaml"
+  /api/v1/workflows/{workloadId}:
+    $ref: "./resources/WorkflowsById.yaml"
+  /api/v1/workflows/{workloadId}/progress:
+    $ref: "./resources/WorkflowProgress.yaml"
+  /api/v1/workflows/progress-sync:
+    $ref: "./resources/WorkflowProgressSync.yaml"
 
   /api/v1/workload-templates:
     $ref: './resources/Templates.yaml'

@@ -1,0 +1,5 @@
+type: string
+nullable: true
+description: The action that a task's exit code asks for, such as COMPLETE, FAIL or RESCHEDULE.
+example: FAIL
+maxLength: 63

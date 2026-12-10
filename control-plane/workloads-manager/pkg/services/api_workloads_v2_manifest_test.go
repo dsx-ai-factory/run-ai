@@ -575,6 +575,7 @@ var _ = Describe("WorkloadsV2Impl", func() {
 			}, CreateWorkloadV2Options{DryRun: true, TranslatedFromV1: true})
 			Expect(dryRunErrs).To(BeEmpty())
 			Expect(validated).ToNot(BeNil())
+			Expect(json.Marshal(validated.Metadata)).NotTo(ContainSubstring(`"updateCount":`))
 
 			created, submissionErrs := impl.CreateWorkloadV2WithDryRun(ctx, api.WorkloadV2CreateRequest{
 				Metadata: api.WorkloadV2MetadataCreateParams{

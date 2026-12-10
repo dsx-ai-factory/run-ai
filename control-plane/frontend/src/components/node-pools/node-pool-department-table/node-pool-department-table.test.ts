@@ -3,10 +3,10 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 import { ENodePoolSchedulingMode as ESchedulingMode } from "@/models/node-pool.model";
-import { flushPromises, mount } from "@vue/test-utils";
+import { DOMWrapper, flushPromises, mount } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createTestingPinia } from "@pinia/testing";
-import { QCheckbox, QToggle, QResizeObserver, Quasar } from "quasar";
+import { Notify, QCheckbox, QToggle, QResizeObserver, Quasar } from "quasar";
 import type { SchedulingDraft } from "@/models/node-pool-scheduling.model";
 import type { DepartmentNodePoolResources } from "@/swagger-models/org-unit-service-client/index";
 import { SchedulingMoveToRankDialog as MoveToRankModal } from "@/components/node-pools/scheduling-move-to-rank-dialog";
@@ -107,8 +107,9 @@ const draft: SchedulingDraft = {
   departments: {},
 };
 
-function renderSimulation(capacity?: number) {
+function renderSimulation(capacity?: number, attachTo?: HTMLElement) {
   return mount(Table, {
+    attachTo,
     props: {
       poolId: "17",
       rows,
@@ -120,14 +121,40 @@ function renderSimulation(capacity?: number) {
       loading: false,
     },
     global: {
-      plugins: [Quasar, createTestingPinia({ createSpy: vi.fn })],
+      plugins: [[Quasar, { plugins: { Notify } }], createTestingPinia({ createSpy: vi.fn })],
       directives: { "click-outside": {}, permission: {} },
     },
   });
 }
 
+it("explains how weight within rank allocates unused GPUs when automatic weights are enabled", () => {
+  const wrapper = mount(Table, {
+    props: {
+      rows,
+      draft: { ...draft, mode: ESchedulingMode.Guaranteed, automaticWeights: true },
+      aggregates: {},
+      ranks: ["MediumLow"],
+      readonly: false,
+      loading: false,
+    },
+    global: {
+      plugins: [Quasar, createTestingPinia({ createSpy: vi.fn })],
+      directives: { "click-outside": {}, permission: {} },
+      stubs: { QTooltip: { template: "<div><slot /></div>" } },
+    },
+  });
+  try {
+    const weightHeader = wrapper.get("th.column-weight");
+    expect(weightHeader.text()).toContain("proportional share of the over-quota resources within its rank");
+    expect(weightHeader.text()).toContain("Unused capacity flows down to the next rank");
+  } finally {
+    wrapper.unmount();
+  }
+});
+
 describe("simulation capacity", () => {
   const hint = "Simulation needs the node pool’s GPU capacity.";
+  const emptyPoolHint = "The demand can’t be simulated since the node pool is empty and no GPUs were found";
   let wrapper: ReturnType<typeof renderSimulation>;
 
   beforeEach(() => {
@@ -139,40 +166,70 @@ describe("simulation capacity", () => {
     vi.useRealTimers();
   });
 
-  it("explains the disabled switch when capacity is unknown and skips simulation requests", async () => {
+  it("explains the initially disabled switch before capacity is available", async () => {
     wrapper = renderSimulation();
     const toggle = wrapper.get('[role="switch"]');
     expect(toggle.isVisible()).toBe(true);
     expect(toggle.attributes("aria-checked")).toBe("false");
     expect(toggle.attributes("aria-disabled")).toBe("true");
-    const description = wrapper.get(`[id="${toggle.attributes("aria-describedby")}"]`);
-    expect(description.text()).toBe(hint);
-    expect(description.isVisible()).toBe(true);
-    expect(toggle.element.closest("th")?.contains(description.element)).toBe(true);
+    const trigger = wrapper.get('.simulation-control [tabindex="0"]');
+    const description = wrapper.get(`[id="${trigger.attributes("aria-describedby")}"]`);
+    expect(description.text()).toBe(emptyPoolHint);
     await toggle.trigger("click");
     await vi.advanceTimersByTimeAsync(500);
     expect(wrapper.find(".demand-slider").exists()).toBe(false);
     expect(simulateNodePool).not.toHaveBeenCalled();
   });
 
-  it("enables simulation for a confirmed zero only with department read permission", async () => {
+  it("blocks a confirmed empty pool and describes why when departments can be viewed", async () => {
     wrapper = renderSimulation();
     await wrapper.setProps({ capacity: 0, canView: false });
     const toggle = wrapper.get('[role="switch"]');
     expect(toggle.attributes("aria-disabled")).toBe("true");
     expect(toggle.attributes("aria-describedby")).toBeUndefined();
+    expect(wrapper.find(".simulation-toggle--empty").exists()).toBe(false);
     expect(wrapper.text()).not.toContain(hint);
     await toggle.trigger("click");
     await vi.advanceTimersByTimeAsync(500);
     expect(simulateNodePool).not.toHaveBeenCalled();
 
     await wrapper.setProps({ canView: true });
-    expect(toggle.attributes("aria-disabled")).toBeUndefined();
+    expect(toggle.attributes("aria-disabled")).toBe("true");
     expect(toggle.attributes("aria-checked")).toBe("false");
+    const focusTarget = wrapper.get('.simulation-control [tabindex="0"]');
+    const description = wrapper.get(`[id="${focusTarget.attributes("aria-describedby")}"]`);
+    expect(description.text()).toBe(emptyPoolHint);
     await toggle.trigger("click");
     await vi.advanceTimersByTimeAsync(500);
-    expect(toggle.attributes("aria-checked")).toBe("true");
-    expect(vi.mocked(simulateNodePool).mock.lastCall?.[1].nodePool?.capacity?.gpu).toBe(0);
+    expect(toggle.attributes("aria-checked")).toBe("false");
+    expect(wrapper.find(".demand-slider").exists()).toBe(false);
+    expect(simulateNodePool).not.toHaveBeenCalled();
+  });
+
+  it("shows the tooltip on the first hover and keeps it open when zero capacity arrives", async () => {
+    wrapper = renderSimulation(undefined, document.body);
+    await wrapper.setProps({ loading: true });
+    const trigger = wrapper.get<HTMLElement>('.simulation-control [tabindex="0"]');
+    const tooltip = () => document.body.querySelector('[role="tooltip"].scheduling-help-popup');
+    expect(tooltip()).toBeNull();
+
+    await trigger.trigger("mouseenter");
+    await vi.advanceTimersByTimeAsync(500);
+    expect(tooltip()?.textContent).toBe(emptyPoolHint);
+    await wrapper.setProps({ capacity: 0, loading: false });
+    expect(tooltip()?.textContent).toBe(emptyPoolHint);
+    await trigger.trigger("mouseleave");
+    await vi.advanceTimersByTimeAsync(500);
+    expect(tooltip()).toBeNull();
+
+    trigger.element.focus();
+    await vi.advanceTimersByTimeAsync(500);
+    expect(document.activeElement).toBe(trigger.element);
+    expect(tooltip()?.textContent).toBe(emptyPoolHint);
+
+    await wrapper.setProps({ capacity: 8 });
+    expect(tooltip()).toBeNull();
+    expect(wrapper.get('[role="switch"]').attributes("aria-disabled")).toBeUndefined();
   });
 
   it("simulates Custom with the same initial and edited weights as the Guaranteed grid", async () => {
@@ -325,55 +382,144 @@ describe("simulation capacity", () => {
     await wrapper.setProps({ searchTerm: "no match" });
     expect(toggle.attributes("aria-disabled")).toBe("true");
     expect(toggle.attributes("aria-checked")).toBe("false");
-    expect(wrapper.find(".simulation-notice").exists()).toBe(false);
+    expect(document.querySelector(".q-notification")).toBeNull();
     await vi.advanceTimersByTimeAsync(500);
     expect(simulateNodePool).not.toHaveBeenCalled();
   });
 
-  it("cancels a queued simulation if capacity disappears before the request is sent", async () => {
+  it("describes a rejected local draft at the simulation control without showing a notification", async () => {
+    wrapper = renderSimulation(40);
+    await wrapper.setProps({ draft: { ...draft, departments: { a: { id: "a", weight: -1 } } } });
+    const toggle = wrapper.get('[aid="simulate-demand"]');
+    await toggle.trigger("click");
+    await vi.advanceTimersByTimeAsync(300);
+
+    const description = toggle.attributes("aria-describedby");
+    expect(description).toBeTruthy();
+    expect(wrapper.get(`[id="${description}"]`).text()).toBe("Weight must be a whole number from 0 to 20.");
+    expect(document.querySelector('.q-notification[role="alert"]')).toBeNull();
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false);
+    expect(simulateNodePool).not.toHaveBeenCalled();
+  });
+
+  it("keeps an invalid weight in its editor without changing the active simulation", async () => {
+    wrapper = renderSimulation(40, document.body);
+    await wrapper.setProps({ readonly: false });
+    await wrapper.get('[aid="simulate-demand"]').trigger("click");
+    await vi.advanceTimersByTimeAsync(300);
+    expect(simulateNodePool).toHaveBeenCalledTimes(1);
+
+    await wrapper.getComponent(DepartmentResourceEditor).get(".cell-trigger").trigger("click");
+    await vi.advanceTimersByTimeAsync(300);
+    const popup = new DOMWrapper(document.body).get(".scheduling-resource-popup--weight");
+    await popup.get('input[type="number"]').setValue("21");
+    expect(popup.text()).toContain("Enter a whole number from 0 to 20");
+    const apply = popup.findAll("button").find((button) => button.text() === "APPLY");
+    expect(apply).toBeDefined();
+    await apply?.trigger("click");
+    await vi.advanceTimersByTimeAsync(300);
+    expect(wrapper.emitted("edit")).toBeUndefined();
+    expect(simulateNodePool).toHaveBeenCalledTimes(1);
+    expect(document.querySelector('.q-notification[role="alert"]')).toBeNull();
+  });
+
+  it("explains the scenario limit near the simulation switch without sending a request", async () => {
+    wrapper = renderSimulation(40, document.body);
+    await wrapper.setProps({
+      rows: Array.from({ length: 501 }, (_, index) => ({
+        ...rows[0],
+        orgUnitId: String(index),
+        orgUnitName: `Department ${index}`,
+      })),
+    });
+    const toggle = wrapper.get('[aid="simulate-demand"]');
+    await toggle.trigger("click");
+    await wrapper.get(".simulation-control > span").trigger("mouseenter");
+    await vi.advanceTimersByTimeAsync(300);
+
+    const description = toggle.attributes("aria-describedby");
+    expect(description).toBeTruthy();
+    expect(wrapper.get(`[id="${description}"]`).text()).toBe("Simulation supports 1–500 departments.");
+    expect(document.querySelector('[role="tooltip"].scheduling-help-popup')?.textContent).toBe(
+      "Simulation supports 1–500 departments.",
+    );
+    expect(document.querySelector('.q-notification[role="alert"]')).toBeNull();
+    expect(simulateNodePool).not.toHaveBeenCalled();
+  });
+
+  it.each([undefined, 0])("cancels a queued simulation when capacity becomes %s", async (capacity) => {
     wrapper = renderSimulation(8);
     await wrapper.get('[role="switch"]').trigger("click");
     expect(wrapper.find(".demand-slider").exists()).toBe(true);
-    await wrapper.setProps({ capacity: undefined });
+    await wrapper.setProps({ capacity });
     await vi.advanceTimersByTimeAsync(500);
     expect(simulateNodePool).not.toHaveBeenCalled();
   });
 
-  it("restores the normal Result view on capacity loss and keeps demand for an explicit restart", async () => {
-    wrapper = renderSimulation(40);
-    const toggle = wrapper.get('[role="switch"]');
-    await toggle.trigger("click");
-    await wrapper.get('input[aria-label="Simulated GPU demand for Alpha"]').setValue("13");
-    await vi.advanceTimersByTimeAsync(500);
-    expect(simulateNodePool).toHaveBeenCalledTimes(1);
-    expect(vi.mocked(simulateNodePool).mock.lastCall?.[1].orgUnits[0].demand?.gpu).toBe(13);
+  it.each([undefined, 0])(
+    "clears simulation at capacity %s and keeps demand for an explicit restart",
+    async (capacity) => {
+      wrapper = renderSimulation(40);
+      const toggle = wrapper.get('[role="switch"]');
+      await toggle.trigger("click");
+      await wrapper.get('input[aria-label="Simulated GPU demand for Alpha"]').setValue("13");
+      await vi.advanceTimersByTimeAsync(500);
+      expect(simulateNodePool).toHaveBeenCalledTimes(1);
+      expect(vi.mocked(simulateNodePool).mock.lastCall?.[1].orgUnits[0].demand?.gpu).toBe(13);
 
-    await wrapper.setProps({ capacity: undefined });
-    expect(toggle.attributes("aria-checked")).toBe("false");
-    expect(toggle.attributes("aria-disabled")).toBe("true");
-    expect(wrapper.get(`[id="${toggle.attributes("aria-describedby")}"]`).text()).toBe(hint);
-    expect(wrapper.find(".demand-slider").exists()).toBe(false);
-    expect(wrapper.get(".result-bar").classes()).not.toContain("simulation-bar");
-    expect(wrapper.find(".quota-marker").exists()).toBe(true);
-    await vi.advanceTimersByTimeAsync(500);
-    expect(simulateNodePool).toHaveBeenCalledTimes(1);
+      await wrapper.setProps({ capacity });
+      expect(toggle.attributes("aria-checked")).toBe("false");
+      expect(toggle.attributes("aria-disabled")).toBe("true");
+      expect(wrapper.text()).not.toContain(hint);
+      expect(wrapper.find(".demand-slider").exists()).toBe(false);
+      expect(wrapper.get(".result-bar").classes()).not.toContain("simulation-bar");
+      expect(wrapper.find(".quota-marker").exists()).toBe(true);
+      await vi.advanceTimersByTimeAsync(500);
+      expect(simulateNodePool).toHaveBeenCalledTimes(1);
 
-    await wrapper.setProps({ capacity: 32 });
-    expect(toggle.attributes("aria-checked")).toBe("false");
-    expect(toggle.attributes("aria-disabled")).toBeUndefined();
-    expect(toggle.attributes("aria-describedby")).toBeUndefined();
-    expect(wrapper.text()).not.toContain(hint);
-    await vi.advanceTimersByTimeAsync(500);
-    expect(simulateNodePool).toHaveBeenCalledTimes(1);
-    await toggle.trigger("click");
-    expect((wrapper.get(".demand-slider").element as HTMLInputElement).value).toBe("13");
-    await vi.advanceTimersByTimeAsync(500);
-    expect(vi.mocked(simulateNodePool).mock.lastCall?.[1].orgUnits[0].demand?.gpu).toBe(13);
-    expect(simulateNodePool).toHaveBeenCalledTimes(2);
-  });
+      await wrapper.setProps({ capacity: 32 });
+      expect(toggle.attributes("aria-checked")).toBe("false");
+      expect(toggle.attributes("aria-disabled")).toBeUndefined();
+      expect(toggle.attributes("aria-describedby")).toBeUndefined();
+      expect(wrapper.text()).not.toContain(hint);
+      expect(wrapper.text()).not.toContain(emptyPoolHint);
+      await vi.advanceTimersByTimeAsync(500);
+      expect(simulateNodePool).toHaveBeenCalledTimes(1);
+      await toggle.trigger("click");
+      expect((wrapper.get(".demand-slider").element as HTMLInputElement).value).toBe("13");
+      await vi.advanceTimersByTimeAsync(500);
+      expect(vi.mocked(simulateNodePool).mock.lastCall?.[1].orgUnits[0].demand?.gpu).toBe(13);
+      expect(simulateNodePool).toHaveBeenCalledTimes(2);
+    },
+  );
 });
 
 describe("scheduling department table", () => {
+  it("keeps Reset active by default but respects an explicit discard restriction and temporary locks", async () => {
+    const wrapper = renderSimulation(40);
+    try {
+      const reset = wrapper.get<HTMLButtonElement>('[aid="reset-scheduling"]');
+      await wrapper.setProps({ readonly: false });
+      expect(reset.element.disabled).toBe(false);
+      await reset.trigger("click");
+      expect(wrapper.emitted("discard")).toHaveLength(1);
+
+      await wrapper.setProps({ canDiscard: false });
+      expect(reset.element.disabled).toBe(true);
+      await reset.trigger("click");
+      expect(wrapper.emitted("discard")).toHaveLength(1);
+
+      await wrapper.setProps({ canDiscard: true, loading: true });
+      expect(reset.element.disabled).toBe(true);
+      await wrapper.setProps({ loading: false, readonly: true });
+      expect(reset.element.disabled).toBe(true);
+      await wrapper.setProps({ readonly: false });
+      expect(reset.element.disabled).toBe(false);
+    } finally {
+      wrapper.unmount();
+    }
+  });
+
   it("shows rank filters and row selection only for ranked scheduling modes", async () => {
     const wrapper = mount(Table, {
       props: { rows, draft, aggregates: {}, ranks: ["MediumLow"], readonly: false, canView: true, loading: false },
@@ -392,18 +538,34 @@ describe("scheduling department table", () => {
       wrapper.unmount();
     }
   });
-  it("clamps demand and immediately corrects the native handle without changing the pool scale", async () => {
+  it("shows demand beyond a finite maximum and caps the result as limits change", async () => {
+    vi.useFakeTimers();
+    const response = {
+      orgUnits: [
+        {
+          id: "a",
+          demand: { gpu: 8 },
+          fairShare: { gpu: 8 },
+          guaranteed: { gpu: 3 },
+          overQuota: { gpu: 5 },
+          unmet: { gpu: 0 },
+          weightShareInRank: 1,
+        },
+      ],
+    };
+    const transport = vi.mocked(simulateNodePool).mockReset().mockResolvedValue(response);
+    const currentDraft = {
+      ...draft,
+      mode: ESchedulingMode.Guaranteed,
+      maxAllocation: true,
+      departments: { a: { id: "a", limit: 8 } },
+    };
     const wrapper = mount(Table, {
       props: {
+        poolId: "17",
         rows,
-        draft: {
-          ...draft,
-          mode: ESchedulingMode.Guaranteed,
-          automaticWeights: false,
-          maxAllocation: true,
-          departments: { a: { id: "a", limit: 50 } },
-        },
-        capacity: 64,
+        draft: currentDraft,
+        capacity: 16,
         aggregates: {},
         ranks: ["MediumLow"],
         readonly: false,
@@ -412,28 +574,53 @@ describe("scheduling department table", () => {
       global: {
         plugins: [Quasar, createTestingPinia({ createSpy: vi.fn })],
         directives: { "click-outside": {}, permission: {} },
+        stubs: { QTooltip: { template: "<div><slot /></div>" } },
       },
     });
     try {
-      await wrapper.findComponent(QToggle).vm.$emit("update:modelValue", true);
-      await wrapper.vm.$nextTick();
+      await wrapper.get('[role="switch"]').trigger("click");
+      await vi.advanceTimersByTimeAsync(300);
       const input = wrapper.get('input[type="range"]');
-      await input.setValue("64");
-      expect((input.element as HTMLInputElement).value).toBe("50");
-      expect(input.attributes("max")).toBe("64");
-      await input.setValue("64");
-      expect((input.element as HTMLInputElement).value).toBe("50");
-      await wrapper.setProps({
-        draft: {
-          ...draft,
-          mode: ESchedulingMode.Guaranteed,
-          maxAllocation: true,
-          departments: { a: { id: "a", limit: 12 } },
-        },
+      const markerPosition = () =>
+        (wrapper.get(".max-allocation-marker").element.parentElement as HTMLElement).style.getPropertyValue(
+          "--max-allocation",
+        );
+      const width = (part: string) => (wrapper.get(part).element as HTMLElement).style.width;
+      expect(markerPosition()).toBe("50%");
+      (input.element as HTMLInputElement).value = "12";
+      await input.trigger("input");
+      expect(wrapper.get(".demand-chip").text()).toBe("12 GPUs");
+      expect(width(".unmet")).toBe("0%");
+      expect(wrapper.text()).toContain("Simulated real-time GPU demand 8");
+      transport.mockImplementationOnce(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 100));
+        return response;
       });
-      expect((input.element as HTMLInputElement).value).toBe("12");
+      await input.trigger("change");
+      await vi.advanceTimersByTimeAsync(300);
+      expect(transport.mock.calls.at(-1)?.[1].orgUnits[0].demand?.gpu).toBe(12);
+      expect(width(".unmet")).toBe("0%");
+      expect(wrapper.text()).toContain("Simulated real-time GPU demand 8");
+      await vi.advanceTimersByTimeAsync(100);
+      expect(width(".allocated")).toBe("50%");
+      expect(width(".unmet")).toBe("25%");
+      expect(wrapper.get(".demand-chip").text()).toBe("12 GPUs");
+      expect(wrapper.text()).toContain("Expected over-quota GPU allocation 5");
+      expect(wrapper.text()).toContain("Unmet GPU demand 4");
+      for (const limit of [4, 0]) {
+        await wrapper.setProps({ draft: { ...currentDraft, departments: { a: { id: "a", limit } } } });
+        expect(markerPosition()).toBe(`${(limit / 16) * 100}%`);
+        expect(width(".allocated")).toBe(`${(limit / 16) * 100}%`);
+        expect(width(".unmet")).toBe(`${((12 - limit) / 16) * 100}%`);
+        expect((input.element as HTMLInputElement).value).toBe("12");
+      }
+      await wrapper.setProps({ draft: { ...currentDraft, departments: { a: { id: "a", limit: -1 } } } });
+      expect(wrapper.find(".max-allocation-marker").exists()).toBe(false);
+      await wrapper.setProps({ draft: { ...currentDraft, maxAllocation: false } });
+      expect(wrapper.find(".max-allocation-marker").exists()).toBe(false);
     } finally {
       wrapper.unmount();
+      vi.useRealTimers();
     }
   });
   it("commits integer demand on change, keeps drag previews local, and preserves demand across modes", async () => {
@@ -485,7 +672,6 @@ describe("scheduling department table", () => {
       const input = wrapper.get('input[type="range"]');
       expect(input.attributes("step")).toBe("1");
       expect(input.attributes("max")).toBe("65");
-      expect(input.attributes("aria-valuemax")).toBe("40");
       expect((input.element as HTMLInputElement).value).toBe("33");
       const chip = wrapper.get(".demand-chip");
       expect(chip.text()).toBe("33 GPUs");
@@ -497,13 +683,13 @@ describe("scheduling department table", () => {
       expect(chip.text()).toBe("1 GPU");
       (input.element as HTMLInputElement).value = "45.7";
       await input.trigger("input");
-      expect((input.element as HTMLInputElement).value).toBe("40");
-      expect(chip.text()).toBe("40 GPUs");
+      expect((input.element as HTMLInputElement).value).toBe("46");
+      expect(chip.text()).toBe("46 GPUs");
       await vi.advanceTimersByTimeAsync(600);
       expect(transport).toHaveBeenCalledTimes(1);
       await input.trigger("change");
       await vi.advanceTimersByTimeAsync(300);
-      expect(transport.mock.calls.at(-1)?.[1].orgUnits[0].demand).toEqual({ gpu: 40 });
+      expect(transport.mock.calls.at(-1)?.[1].orgUnits[0].demand).toEqual({ gpu: 46 });
       // A native keyboard change also commits without requiring a drag/input event.
       (input.element as HTMLInputElement).value = "39";
       await input.trigger("change");
@@ -532,8 +718,8 @@ describe("scheduling department table", () => {
             fairShare: { gpu: 1.4 },
             guaranteed: { gpu: 0.6 },
             overQuota: { gpu: 0.8 },
-            unmet: { gpu: 1.4 },
-            demand: { gpu: 2.8 },
+            unmet: { gpu: 1.1 },
+            demand: { gpu: 2.5 },
             weightShareInRank: 0.12345,
           },
         ],
@@ -567,7 +753,7 @@ describe("scheduling department table", () => {
       expect(wrapper.get(".allocated").text()).toBe("1");
       expect(wrapper.get(".unmet").text()).toBe("2");
       expect(parseFloat((wrapper.get(".allocated").element as HTMLElement).style.width)).toBeCloseTo(28, 8);
-      expect(parseFloat((wrapper.get(".unmet").element as HTMLElement).style.width)).toBeCloseTo(28, 8);
+      expect(parseFloat((wrapper.get(".unmet").element as HTMLElement).style.width)).toBeCloseTo(22, 8);
       const entries = wrapper.findAll(".result-tooltip-description").map((entry) => entry.text());
       expect(entries).toEqual([
         "Guaranteed GPU allocation 0.6",
@@ -1066,7 +1252,7 @@ describe("scheduling department table", () => {
     expect(wrapper.get('[aid="advanced-settings"]').text()).toBe("Show settings");
     wrapper.unmount();
   });
-  it("renders API results, defaults demand to half capacity, and preserves drafts on errors", async () => {
+  it("renders the server’s default demand and dismisses a failure without another request", async () => {
     vi.useFakeTimers();
     const transport = vi.mocked(simulateNodePool).mockResolvedValue({
       orgUnits: [
@@ -1082,9 +1268,9 @@ describe("scheduling department table", () => {
       ],
     });
     const wrapper = mount(Table, {
-      props: { poolId: "17", rows, draft, capacity: 144, aggregates: {}, ranks: [], readonly: true, loading: false },
+      props: { poolId: "17", rows, draft, capacity: 160, aggregates: {}, ranks: [], readonly: true, loading: false },
       global: {
-        plugins: [Quasar, createTestingPinia({ createSpy: vi.fn })],
+        plugins: [[Quasar, { plugins: { Notify } }], createTestingPinia({ createSpy: vi.fn })],
         directives: { "click-outside": {}, permission: {} },
       },
     });
@@ -1095,7 +1281,7 @@ describe("scheduling department table", () => {
     await vi.advanceTimersByTimeAsync(300);
     expect((wrapper.get(".demand-slider").element as HTMLInputElement).value).toBe("72");
     expect(wrapper.get(".allocated").text()).toBe("12");
-    expect(wrapper.get(".unmet").attributes("style")).toContain("41.666");
+    expect(wrapper.get(".unmet").attributes("style")).toContain("37.5");
     expect(wrapper.get(".demand-slider").attributes("disabled")).toBeUndefined();
     expect(wrapper.text()).toContain("25%");
     expect(wrapper.text()).not.toContain("mock results");
@@ -1103,13 +1289,30 @@ describe("scheduling department table", () => {
     expect(wrapper.text()).not.toContain("Previous results shown");
     expect(wrapper.text()).not.toContain("Calculating simulation");
     expect(wrapper.text()).not.toContain("Simulation results are not available yet");
-    transport.mockRejectedValue({ response: { status: 501 } });
+    transport.mockRejectedValueOnce({ response: { status: 501 } });
     await wrapper.setProps({ draft: { ...draft, departments: { a: { id: "a", weight: 8 } } } });
     await vi.advanceTimersByTimeAsync(300);
     expect(wrapper.find(".allocated").exists()).toBe(false);
-    expect(wrapper.get(".simulation-notice").text()).toContain("Simulation failed.");
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false);
+    const notification = document.querySelector('.q-notification[role="alert"]');
+    expect(notification?.querySelector(".q-notification__message")?.textContent).toBe("Simulation failed.");
+    const actions = notification?.querySelectorAll("button");
+    expect(actions).toHaveLength(1);
+    expect(actions?.[0].querySelector(".ph-x")).not.toBeNull();
     expect(wrapper.text()).not.toContain("Your changes are preserved");
     expect(wrapper.props("draft").departments.a.weight).toBe(8);
+    const attempts = transport.mock.calls.length;
+    actions?.[0].click();
+    await vi.advanceTimersByTimeAsync(500);
+    expect(transport).toHaveBeenCalledTimes(attempts);
+    expect(document.querySelector(".q-notification__message")).toBeNull();
+
+    wrapper.findComponent(QToggle).vm.$emit("update:modelValue", false);
+    await wrapper.vm.$nextTick();
+    wrapper.findComponent(QToggle).vm.$emit("update:modelValue", true);
+    await vi.advanceTimersByTimeAsync(300);
+    expect(transport).toHaveBeenCalledTimes(attempts + 1);
+    expect(wrapper.get(".allocated").text()).toBe("12");
     wrapper.unmount();
     vi.useRealTimers();
   });

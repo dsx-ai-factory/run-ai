@@ -15,19 +15,20 @@ import (
 	"testing"
 
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/internal/generated/pkg/api"
-	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/internal/testutils"
 	pmocks "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/mocks/pkg/business/cluster-cp-config/provider"
 	bcmocks "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/mocks/pkg/clients/backend"
+	ext_api "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/api"
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/business/cluster-cp-config/provider"
+	cgmocks "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/business/cluster-cp-config/provider/mocks"
 	errtypes "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/common/errors"
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/config"
-	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/database/dao"
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/database/models"
 	runai_config "github.com/dsx-ai-factory/run-ai/runai-common-packages/config"
 	"github.com/google/uuid"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
+	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/clients/tenantsmanager"
 	idmclienttypes "github.com/dsx-ai-factory/run-ai/control-plane/identity-manager/pkg/client/generated"
 	metrics_api "github.com/dsx-ai-factory/run-ai/control-plane/metrics-service/pkg/client/generated"
 	tmclient "github.com/dsx-ai-factory/run-ai/control-plane/tenants-manager/pkg/client/generated"
@@ -51,12 +52,11 @@ func TestProvider(t *testing.T) {
 	_ = runai_config.Register[*config.ImagePullSecret]()
 	_ = runai_config.Register[*authorization_client.Config]()
 
-	testutils.RegisterPostgresSuite(config.Schema, "file://../../../database/migrations")
-
 	RunSpecs(t, "ClusterControlPlaneConfigProvider Suite")
 }
 
 type Mocks struct {
+	clusterGetter               *cgmocks.ClusterGetter
 	clusterOAuthClientGetter    *pmocks.ClusterOAuthClientGetter
 	clusterAccessControlCreator *pmocks.ClusterAccessControlCreator
 	tenantSettingsClient        *bcmocks.TenantSettingsClient
@@ -74,8 +74,9 @@ var _ = Describe("ClusterControlPlaneConfigProvider", func() {
 		mocks *Mocks
 		p     *provider.ClusterControlPlaneConfigProvider
 
-		tenantID    int32 = 1
-		clusterUUID uuid.UUID
+		tenantID           int32 = 1
+		clusterUUID              = uuid.New()
+		missingClusterUUID       = uuid.New()
 	)
 
 	BeforeEach(func() {
@@ -83,12 +84,9 @@ var _ = Describe("ClusterControlPlaneConfigProvider", func() {
 			authConfig := runai_config.Get[*config.Auth]()
 			authConfig.KeycloakExternalEndpoint = "keycloak"
 			runai_config.Set(authConfig)
-
-			cluster := createCluster()
-			clusterUUID = cluster.ID
 		})
 
-		mocks = initNaiveMocks()
+		mocks = initNaiveMocks(clusterUUID, tenantID)
 		installation := runai_config.Get[*config.Installation]()
 		installation.InstallationType = "selfhosted"
 		runai_config.Set(installation)
@@ -102,14 +100,14 @@ var _ = Describe("ClusterControlPlaneConfigProvider", func() {
 		imagePullSecret.StaticImagePullSecret = "imagepullsecret"
 		runai_config.Set(imagePullSecret)
 
-		p = provider.NewClusterControlPlaneConfigProvider(
+		p = provider.NewClusterControlPlaneConfigProvider(mocks.clusterGetter,
 			mocks.clusterOAuthClientGetter,
 			mocks.clusterAccessControlCreator,
 			mocks.tenantSettingsClient,
-			&tmclient.APIClient{
+			tenantsmanager.NewWithAPIClient(&tmclient.APIClient{
 				InternalAPI: mocks.tmInternalApi,
 				TenantsAPI:  mocks.tmTenantsApi,
-			},
+			}),
 		)
 	})
 
@@ -326,10 +324,15 @@ var _ = Describe("ClusterControlPlaneConfigProvider", func() {
 			},
 		},
 		"failure - non-existing cluster": {
+			setup: func(mocks *Mocks) {
+				notFoundErr := &api.Error{Code: http.StatusNotFound, Message: "not found"}
+				mocks.clusterGetter.On("GetClusterByIdAndTenantId", mock.Anything, missingClusterUUID.String(), tenantID, ext_api.VerbosityMetadata).
+					Return(nil, notFoundErr).Once()
+			},
 			input: func() Input {
 				return Input{
 					tenantID:    tenantID,
-					clusterUUID: uuid.New().String(), // non-existing cluster
+					clusterUUID: missingClusterUUID.String(),
 				}
 			},
 			assertion: func(config *api.ClusterControlPlaneConfig, err error) {
@@ -337,22 +340,22 @@ var _ = Describe("ClusterControlPlaneConfigProvider", func() {
 				Expect(errors.Is(err, errtypes.ErrNotFound)).To(BeTrue())
 			},
 		},
-		"failure - cluster belongs to a different tenant": {
+		"failure - cluster getter internal error": {
+			setup: func(mocks *Mocks) {
+				internalErr := &api.Error{Code: http.StatusInternalServerError, Message: "db down"}
+				mocks.clusterGetter.On("GetClusterByIdAndTenantId", mock.Anything, missingClusterUUID.String(), tenantID, ext_api.VerbosityMetadata).
+					Return(nil, internalErr).Once()
+			},
 			input: func() Input {
-				otherTenantCluster, apiErr := dao.CreateCluster(context.Background(), &models.Cluster{
-					Name:     "other-tenant-cluster",
-					TenantId: tenantID + 1,
-				})
-				Expect(apiErr).To(BeNil())
-
 				return Input{
 					tenantID:    tenantID,
-					clusterUUID: otherTenantCluster.ID.String(),
+					clusterUUID: missingClusterUUID.String(),
 				}
 			},
 			assertion: func(config *api.ClusterControlPlaneConfig, err error) {
-				Expect(err).NotTo(BeNil())
-				Expect(errors.Is(err, errtypes.ErrNotFound)).To(BeTrue())
+				Expect(config).To(BeNil())
+				Expect(err).To(MatchError(ContainSubstring("db down")))
+				Expect(errors.Is(err, errtypes.ErrNotFound)).To(BeFalse())
 			},
 		},
 		"failure - non-existing tenant": {
@@ -388,14 +391,23 @@ var _ = Describe("ClusterControlPlaneConfigProvider", func() {
 	}
 })
 
-func initNaiveMocks() *Mocks {
+func initNaiveMocks(clusterUUID uuid.UUID, tenantID int32) *Mocks {
 	mocks := &Mocks{
+		clusterGetter:               cgmocks.NewClusterGetter(GinkgoT()),
 		clusterOAuthClientGetter:    &pmocks.ClusterOAuthClientGetter{},
 		clusterAccessControlCreator: &pmocks.ClusterAccessControlCreator{},
 		tenantSettingsClient:        &bcmocks.TenantSettingsClient{},
 		tmInternalApi:               tmmocks.NewInternalAPI(GinkgoT()),
 		tmTenantsApi:                tmmocks.NewTenantsAPI(GinkgoT()),
 	}
+
+	cluster := &models.Cluster{
+		ID:       clusterUUID,
+		Name:     "name",
+		TenantId: tenantID,
+	}
+	mocks.clusterGetter.On("GetClusterByIdAndTenantId", mock.Anything, clusterUUID.String(), tenantID, ext_api.VerbosityMetadata).
+		Return(cluster, nil).Maybe()
 
 	mocks.clusterOAuthClientGetter.On("GetClient", mock.Anything, mock.Anything, mock.Anything).
 		Return(idmclienttypes.Client{
@@ -431,15 +443,4 @@ func initNaiveMocks() *Mocks {
 		}, nil, nil).Maybe()
 
 	return mocks
-}
-
-func createCluster() *models.Cluster {
-	cluster, apiErr := dao.CreateCluster(context.Background(), &models.Cluster{
-		Name:     "name",
-		TenantId: 1,
-	})
-	Expect(apiErr).To(BeNil())
-	Expect(cluster).NotTo(BeNil())
-
-	return cluster
 }

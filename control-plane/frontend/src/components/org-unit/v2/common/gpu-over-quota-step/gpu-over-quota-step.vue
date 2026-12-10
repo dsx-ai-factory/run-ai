@@ -44,6 +44,7 @@
           :cluster-id="clusterId"
           :current-org-unit-id="currentOrgUnitId"
           :current-org-unit-rank="currentOrgUnitRank"
+          :adjustable-weights="selectedNodePoolAdjustableWeights"
           @current-entity-weight-changed="handleCurrentEntityWeightChanged"
           @pending-changes-update="handlePendingChangesUpdate"
         />
@@ -55,6 +56,7 @@
 <script setup lang="ts">
 import { computed, ref, watch, onBeforeUnmount, nextTick } from "vue";
 import type { Department, Project, Resources } from "@/swagger-models/org-unit-service-client";
+import type { NodepoolMinimal } from "@/swagger-models/cluster-service-client";
 import { NodePoolTabs } from "@/components/org-unit/v2/common/node-pool-tabs";
 import { useOrgUnitNodePools } from "@/composables/org-unit/use-org-unit-node-pools.composable";
 import { OrgUnitStepWrapper } from "@/components/org-unit/v2/common/org-unit-step-wrapper";
@@ -72,10 +74,12 @@ export interface Props {
   orgUnit: Project | Department; // The current entity being edited
   parentOrgUnit?: Department | null; // Parent department (only for projects)
   clusterId: string;
+  nodePoolsMinimal?: NodepoolMinimal[];
 }
 
 const props = withDefaults(defineProps<Props>(), {
   parentOrgUnit: null,
+  nodePoolsMinimal: undefined,
 });
 
 const emit = defineEmits<{
@@ -85,7 +89,7 @@ const emit = defineEmits<{
       nodePoolName: string;
       limit: number | null;
       // Omitted when over-quota priority feature is off — backend requires "deserved or empty"
-      overQuotaWeight?: number;
+      overQuotaWeight?: number | null;
       peerOrgUnitChanges?: Array<{
         orgUnitId: string;
         nodePoolId: string;
@@ -140,7 +144,7 @@ const unsavedGuard = useUnsavedChangesGuard();
 const STEP_NAME = EStepNames.OverQuota;
 
 const limit = ref<number | null>(null);
-const overQuotaWeight = ref<number>(0);
+const overQuotaWeight = ref<number | null>(null);
 const deserved = ref<number | null>(null);
 const isOverQuotaEnabled = ref(false);
 
@@ -167,6 +171,15 @@ const currentOrgUnitRank = computed(() => {
   const resource = findResourceByNodePool(resources.value, id);
   return resource?.rank ?? undefined;
 });
+
+const selectedNodePoolAdjustableWeights = computed(
+  () =>
+    props.nodePoolsMinimal?.find((nodePool) => nodePool.id === selectedNodePoolId.value)?.schedulingCapabilities
+      ?.adjustableWeights,
+);
+const selectedPoolAdjustableWeights = computed(
+  () => selectedNodePoolAdjustableWeights.value ?? isOverQuotaPriorityEnabled.value,
+);
 
 // Parent ID for peer list - department ID for projects, cluster ID for departments
 const peerListParentId = computed(() => {
@@ -206,7 +219,7 @@ const loadSnapshot = (id: string | null | undefined) => {
   const limitValue = normalizeLimit(resource?.gpu?.limit);
   const deservedValue = resource?.gpu?.deserved ?? null;
   limit.value = limitValue;
-  overQuotaWeight.value = resource?.gpu?.overQuotaWeight ?? 0;
+  overQuotaWeight.value = resource?.gpu?.overQuotaWeight ?? null;
   deserved.value = deservedValue;
   isOverQuotaEnabled.value = computeIsOverQuotaEnabled(limitValue, deservedValue);
 };
@@ -271,7 +284,7 @@ const isLimitDirty = computed(() => {
   if (!id) return false;
   const resource = findResourceByNodePool(resources.value, id);
   const currentLimit = normalizeLimit(resource?.gpu?.limit);
-  const currentWeight = resource?.gpu?.overQuotaWeight ?? 0;
+  const currentWeight = resource?.gpu?.overQuotaWeight ?? null;
   return limit.value !== currentLimit || overQuotaWeight.value !== currentWeight;
 });
 
@@ -341,7 +354,7 @@ const save = (navigateAfterSave = false): Promise<void> => {
     const payload: {
       nodePoolName: string;
       limit: number | null;
-      overQuotaWeight?: number;
+      overQuotaWeight?: number | null;
       peerOrgUnitChanges?: Array<{
         orgUnitId: string;
         nodePoolId: string;
@@ -359,8 +372,9 @@ const save = (navigateAfterSave = false): Promise<void> => {
     } = {
       nodePoolName,
       limit: limit.value,
-      // Omit when feature is off — backend rejects 0 unless it equals deserved
-      overQuotaWeight: isOverQuotaPriorityEnabled.value ? overQuotaWeight.value : undefined,
+      // Omitted where weights aren't adjustable: the backend rejects a weight that differs from the quota there.
+      // Elsewhere the stored value is sent as is, so a weight that isn't set stays unset.
+      overQuotaWeight: selectedPoolAdjustableWeights.value ? overQuotaWeight.value : undefined,
       peerOrgUnitChanges: peerOrgUnitChanges.length > 0 ? peerOrgUnitChanges : undefined,
       navigateAfterSave,
       // onComplete is called by parent after API save completes

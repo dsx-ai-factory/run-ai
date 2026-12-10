@@ -1,0 +1,215 @@
+/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+package workflows
+
+import (
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"slices"
+	"strings"
+
+	wfv1 "github.com/argoproj/argo-workflows/v4/pkg/apis/workflow/v1alpha1"
+	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-and-policies/composer"
+	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-and-policies/composer/composer_v2"
+	workloadsApi "github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/client/generated"
+	"github.com/dsx-ai-factory/run-ai/runai-application-packages/convutils"
+	openapi "github.com/dsx-ai-factory/run-ai/runai-clients/workloads-manager-client/generated"
+	pcreds "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/personalcreds"
+	"github.com/ghodss/yaml"
+	corev1 "k8s.io/api/core/v1"
+)
+
+type fnS3BucketSetter func(*s3BucketInfo, any, any) *workloadsApi.Error
+type fnS3OutputSetter func(*s3ArtifactInfo, any, any) *workloadsApi.Error
+type fnS3InputsSetter func(*s3InputsInfo, any, any) *workloadsApi.Error
+type fnPodSpecPatchSetter func(*podSpecPatch, any, any) *workloadsApi.Error
+
+type imagePullSecretsTarget struct {
+	spec   *wfv1.WorkflowSpec
+	config *openapi.WorkloadV2Configuration
+}
+
+// podSpecPatch holds the fields of the task's pod that an Argo template has no field for, which Argo merges into the pod
+// from the template's podSpecPatch. Its fields are omitted when empty, because Argo merges every field of the patch into
+// the pod: a corev1.PodSpec, for example, would patch the pod's containers with null.
+type podSpecPatch struct {
+	HostIPC                       bool             `json:"hostIPC,omitempty"`
+	HostNetwork                   bool             `json:"hostNetwork,omitempty"`
+	DNSPolicy                     corev1.DNSPolicy `json:"dnsPolicy,omitempty"`
+	Hostname                      string           `json:"hostname,omitempty"`
+	Subdomain                     string           `json:"subdomain,omitempty"`
+	TerminationGracePeriodSeconds *int64           `json:"terminationGracePeriodSeconds,omitempty"`
+}
+
+type s3BucketInfo struct {
+	Bucket   string
+	Endpoint string
+	Insecure bool
+
+	SecretName         string
+	AccessKeyIdKey     string
+	SecretAccessKeyKey string
+}
+
+// s3ArtifactInfo is a folder of the task that Argo copies to the key in the storage, or from it.
+type s3ArtifactInfo struct {
+	Name   string
+	Path   string
+	Bucket wfv1.S3Bucket
+	Key    string
+}
+
+// s3InputsInfo are the outputs of other tasks that the task reads from a storage, with the folders that get a volume
+// for Argo to download them into.
+type s3InputsInfo struct {
+	Folders   []s3FolderInfo
+	Artifacts []s3ArtifactInfo
+}
+
+type s3FolderInfo struct {
+	VolumeName string
+	Path       string
+}
+
+// imagePullSecretsToWorkflow adds a task's image pull secrets to the workflow's, since an Argo template can't set its
+// own. A user credential is replaced by the copy of its secret that the WorkloadRunner's plugin creates in the
+// workflow's namespace.
+func imagePullSecretsToWorkflow(src []string, target any, cookie any) *workloadsApi.Error {
+	pullSecretsTarget, ok := target.(*imagePullSecretsTarget)
+	if !ok || pullSecretsTarget == nil {
+		return workloadsApi.NewError(http.StatusInternalServerError,
+			fmt.Sprintf("imagePullSecretsToWorkflow: target type %T is not a non-nil *imagePullSecretsTarget", target))
+	}
+	credsCookie, ok := cookie.(*composer_v2.PersonalCredsCookie)
+	if !ok || credsCookie == nil {
+		return workloadsApi.NewError(http.StatusInternalServerError,
+			fmt.Sprintf("imagePullSecretsToWorkflow: cookie type %T is not a non-nil *PersonalCredsCookie", cookie))
+	}
+
+	for _, secretName := range src {
+		name := secretName
+		if strings.HasPrefix(secretName, composer.UserCredentialsPrefix+":") {
+			sourceSecret, _, parseErr := composer.ParseUserCredentialRef(secretName)
+			if parseErr != nil {
+				return parseErr
+			}
+			composer.RecordUserCredSource(pullSecretsTarget.config, sourceSecret)
+			name = pcreds.DestName(credsCookie.WorkloadName, sourceSecret)
+		}
+		if !slices.ContainsFunc(pullSecretsTarget.spec.ImagePullSecrets, func(secret corev1.LocalObjectReference) bool { return secret.Name == name }) {
+			pullSecretsTarget.spec.ImagePullSecrets = append(pullSecretsTarget.spec.ImagePullSecrets, corev1.LocalObjectReference{Name: name})
+		}
+	}
+	return nil
+}
+
+func s3BucketToArgo(src *s3BucketInfo, target any, _ any) *workloadsApi.Error {
+	bucket, ok := target.(*wfv1.S3Bucket)
+	if !ok || bucket == nil {
+		return workloadsApi.NewError(http.StatusInternalServerError,
+			fmt.Sprintf("s3BucketToArgo: target type %T is not a non-nil *wfv1.S3Bucket", target))
+	}
+
+	bucket.Bucket = src.Bucket
+	bucket.Endpoint = src.Endpoint
+	if src.Insecure {
+		bucket.Insecure = convutils.Ref(true)
+	}
+	if src.SecretName != "" {
+		bucket.AccessKeySecret = &corev1.SecretKeySelector{
+			LocalObjectReference: corev1.LocalObjectReference{Name: src.SecretName},
+			Key:                  src.AccessKeyIdKey,
+		}
+		bucket.SecretKeySecret = &corev1.SecretKeySelector{
+			LocalObjectReference: corev1.LocalObjectReference{Name: src.SecretName},
+			Key:                  src.SecretAccessKeyKey,
+		}
+	}
+	return nil
+}
+
+func s3OutputToTemplate(src *s3ArtifactInfo, target any, _ any) *workloadsApi.Error {
+	template, ok := target.(*wfv1.Template)
+	if !ok || template == nil || template.Container == nil {
+		return workloadsApi.NewError(http.StatusInternalServerError,
+			fmt.Sprintf("s3OutputToTemplate: target type %T is not a non-nil *wfv1.Template with a container", target))
+	}
+
+	addEmptyDirVolume(template, src.Name, src.Path)
+	template.Outputs.Artifacts = append(template.Outputs.Artifacts, wfv1.Artifact{
+		Name: src.Name,
+		Path: src.Path,
+		// The files are uploaded as they are, rather than as one archive, so that users can open each of them in the
+		// bucket.
+		Archive:          &wfv1.ArchiveStrategy{None: &wfv1.NoneStrategy{}},
+		ArtifactLocation: wfv1.ArtifactLocation{S3: &wfv1.S3Artifact{S3Bucket: src.Bucket, Key: src.Key}},
+	})
+	return nil
+}
+
+func s3InputsToTemplate(src *s3InputsInfo, target any, _ any) *workloadsApi.Error {
+	template, ok := target.(*wfv1.Template)
+	if !ok || template == nil || template.Container == nil {
+		return workloadsApi.NewError(http.StatusInternalServerError,
+			fmt.Sprintf("s3InputsToTemplate: target type %T is not a non-nil *wfv1.Template with a container", target))
+	}
+
+	for _, folder := range src.Folders {
+		addEmptyDirVolume(template, folder.VolumeName, folder.Path)
+	}
+	for _, input := range src.Artifacts {
+		template.Inputs.Artifacts = append(template.Inputs.Artifacts, wfv1.Artifact{
+			Name: input.Name,
+			Path: input.Path,
+			// A task that wrote nothing uploaded nothing, so its key doesn't exist, and Argo skips the input without
+			// creating its folder. The Run:ai init container will create the folder (mkdir -p), so that the input is an
+			// empty folder.
+			Optional:         true,
+			ArtifactLocation: wfv1.ArtifactLocation{S3: &wfv1.S3Artifact{S3Bucket: input.Bucket, Key: input.Key}},
+		})
+	}
+	return nil
+}
+
+func podSpecPatchToString(src *podSpecPatch, target any, _ any) *workloadsApi.Error {
+	patch, ok := target.(*string)
+	if !ok || patch == nil {
+		return workloadsApi.NewError(http.StatusInternalServerError,
+			fmt.Sprintf("podSpecPatchToString: target type %T is not a non-nil *string", target))
+	}
+
+	patchJson, err := json.Marshal(src)
+	if err != nil {
+		return workloadsApi.NewError(http.StatusInternalServerError, fmt.Sprintf("podSpecPatchToString: %v", err))
+	}
+	*patch = string(patchJson)
+	return nil
+}
+
+// resourceToTemplate makes the template a resource task that creates the object.
+func resourceToTemplate(src any, target any, _ any) *workloadsApi.Error {
+	template, ok := target.(*wfv1.Template)
+	if !ok || template == nil {
+		return workloadsApi.NewError(http.StatusInternalServerError,
+			fmt.Sprintf("resourceToTemplate: target type %T is not a non-nil *wfv1.Template", target))
+	}
+
+	manifest, err := yaml.Marshal(src)
+	if err != nil {
+		return workloadsApi.NewError(http.StatusInternalServerError, fmt.Sprintf("resourceToTemplate: %v", err))
+	}
+	template.Resource = &wfv1.ResourceTemplate{
+		Action:   "create",
+		Manifest: string(manifest),
+	}
+	return nil
+}
+
+func addEmptyDirVolume(template *wfv1.Template, name, mountPath string) {
+	template.Volumes = append(template.Volumes, corev1.Volume{Name: name, VolumeSource: corev1.VolumeSource{EmptyDir: &corev1.EmptyDirVolumeSource{}}})
+	template.Container.VolumeMounts = append(template.Container.VolumeMounts, corev1.VolumeMount{Name: name, MountPath: mountPath})
+}

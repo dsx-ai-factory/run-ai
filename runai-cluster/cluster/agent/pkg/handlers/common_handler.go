@@ -64,6 +64,12 @@ type ObjectInspector interface {
 	IsUpToDate(left, right client.Object) bool
 }
 
+// refetchedObjectChecker is implemented by inspectors that must not overwrite an object that another writer
+// brought up to date between the first read and the update retry.
+type refetchedObjectChecker interface {
+	IsRefetchedUpToDate(desired, refetched client.Object) bool
+}
+
 // ExpectedObjectGetter is an interface for getting expected objects.
 // Sometimes, if the parsing from backend object to cluster object is a heavy operation,
 // we want to do it only when we actually need to create or update the object in the cluster.
@@ -156,6 +162,37 @@ func (h *CommonHandler) CreateOrUpdateObjectsIgnoreConflicts(objects []client.Ob
 // CreateOrUpdateObjects creates or updates the 'objects' in the cluster.
 func (h *CommonHandler) CreateOrUpdateObjects(objects []client.Object) (map[string]bool, []error, error) {
 	return h.CreateOrUpdateObjectsIgnoreConflicts(objects, "")
+}
+
+// CreateOrUpdateObjectIfAnnotationMatches creates the object in the cluster, or updates the existing object.
+// this function update existing only if its annotation "annotationName" has the value "annotationValue"
+// (see isAnnotationMatching), else, existing is not changed and an error is returned
+func (h *CommonHandler) CreateOrUpdateObjectIfAnnotationMatches(objectToReconcile client.Object, annotationName, annotationValue string) error {
+	existingObject, err := h.getObjectByGVK(objectToReconcile.GetName(), objectToReconcile.GetNamespace(),
+		objectToReconcile.GetObjectKind().GroupVersionKind())
+	if err != nil && !errors.IsNotFound(err) {
+		log.Error().Msgf("Failed getting %s <%s>, error: %s",
+			h.objectTypeStr(), objectToReconcile.GetName(), err.Error())
+		return err
+	}
+
+	if err == nil && !isAnnotationMatching(existingObject, annotationName, annotationValue) {
+		return fmt.Errorf("%s <%s/%s> already exists in the cluster with a different %s (%s)",
+			objectToReconcile.GetObjectKind().GroupVersionKind().Kind, existingObject.GetNamespace(), existingObject.GetName(),
+			annotationName, existingObject.GetAnnotations()[annotationName])
+	}
+
+	return h.CreateOrUpdateObject(objectToReconcile, "")
+}
+
+// isAnnotationMatching returns whether the annotation "annotationName" of the object has the value "annotationValue".
+// if the value is missing on either side there is nothing to compare, so it is treated as matching.
+func isAnnotationMatching(object client.Object, annotationName, annotationValue string) bool {
+	objectValue := object.GetAnnotations()[annotationName]
+	if objectValue == "" || annotationValue == "" {
+		return true
+	}
+	return objectValue == annotationValue
 }
 
 // RecreateObjects deletes and re-creates each object in a single call,
@@ -479,6 +516,11 @@ func (h *CommonHandler) handleExisting(objectToReconcile, existingObject client.
 			return getErr
 		}
 
+		if checker, ok := h.objectInspector.(refetchedObjectChecker); ok && checker.IsRefetchedUpToDate(objectToReconcile, latestObject) {
+			log.Debug().Msgf("%s <%s> was brought up to date by another writer", h.objectTypeStr(), latestObject.GetName())
+			return nil
+		}
+
 		// deep copy will run over the entire object, this will copy attributes that needed to be kept from the existing object.
 		existingPreCopy(objectToReconcile, latestObject)
 
@@ -661,7 +703,9 @@ func (h *CommonHandler) getObjectByGVK(name, namespace string, gvk schema.GroupV
 	return object, err
 }
 
-func (h *CommonHandler) deleteObject(object client.Object) error {
+// deleteObject deletes the object from the cluster.
+// extraOptions are added to the delete request, for example preconditions that tie the delete to a specific object.
+func (h *CommonHandler) deleteObject(object client.Object, extraOptions ...client.DeleteOption) error {
 	deleteOptions := &client.DeleteOptions{}
 	deleteOptionsMsg := ""
 	if h.deletePropagationOrphan {
@@ -672,7 +716,7 @@ func (h *CommonHandler) deleteObject(object client.Object) error {
 
 	log.Info().Msgf("%s <%s> does not exist in the control-plane anymore, deleting it from the cluster%s",
 		h.objectTypeStr(), object.GetName(), deleteOptionsMsg)
-	err := h.runaiClient.Delete(context.Background(), object, deleteOptions)
+	err := h.runaiClient.Delete(context.Background(), object, append([]client.DeleteOption{deleteOptions}, extraOptions...)...)
 	if err != nil && !errors.IsNotFound(err) {
 		log.Error().Msgf("Failed deleting %s <%s>, error: %s",
 			h.objectTypeStr(), object.GetName(), err.Error())

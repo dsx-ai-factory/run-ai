@@ -26,6 +26,11 @@ export async function isDynamoInstalled(): Promise<boolean> {
     return kubeCli.isCrdInstalled(crds.dynamoGraphDeploymentCrd);
 }
 
+export async function isSnapshotInstalled(): Promise<boolean> {
+    // The same fact Run:ai turns its snapshot integration on by.
+    return kubeCli.isCrdInstalled(crds.snapshotJobCrd);
+}
+
 const isDgdVersionServed = async (crd: CustomResourceDefinition): Promise<boolean> => {
     try {
         await kubeCli.CustomObjectsApi.listClusterCustomObject({

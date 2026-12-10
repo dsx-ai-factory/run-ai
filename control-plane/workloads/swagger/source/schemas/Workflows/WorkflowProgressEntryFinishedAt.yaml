@@ -1,0 +1,5 @@
+type: string
+format: date-time
+nullable: true
+description: The time that the entry ended.
+example: 2026-11-18T12:54:40Z
