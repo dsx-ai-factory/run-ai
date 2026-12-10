@@ -18,7 +18,15 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
-const gpuFractioningConfigName = "default"
+const (
+	gpuFractioningConfigName = "default"
+
+	fractiondReadyConditionType = "FractiondReady"
+	mpsdReadyConditionType      = "MpsdReady"
+	noTargetNodesReason         = "NoTargetNodes"
+
+	noTargetNodesUnavailableReason = "GPU fractions are not deployed on any node: kai-gpu-fractioning has no target nodes"
+)
 
 var gpuFractioningConfigGVK = schema.GroupVersionKind{
 	Group:   "gpu-fractioning.kai.scheduler",
@@ -41,14 +49,20 @@ func CheckGpuFractioningReadiness(ctx context.Context, reader client.Reader) run
 	}
 
 	status, reason, found := readyCondition(config)
-	if !found {
-		return runv1.PublicStatus{Available: runv1.AvailableStatus(true)}
+	if found && status == "False" {
+		return unavailableGpuFractioning(reason)
 	}
 
-	if status != "False" {
-		return runv1.PublicStatus{Available: runv1.AvailableStatus(true)}
+	// Ready stays True when no node is a fractioning target (e.g. GPUCluster/DRA mode), yet
+	// fractions cannot work: the fractiond daemonset runs nowhere.
+	if hasNoTargetNodes(config) {
+		return unavailableGpuFractioning(noTargetNodesUnavailableReason)
 	}
 
+	return runv1.PublicStatus{Available: runv1.AvailableStatus(true)}
+}
+
+func unavailableGpuFractioning(reason string) runv1.PublicStatus {
 	if reason == "" {
 		reason = "GPU fractions are not supported on this cluster: kai-gpu-fractioning reports Ready=False with no message"
 	}
@@ -85,4 +99,25 @@ func readyCondition(config *unstructured.Unstructured) (status, message string, 
 	}
 
 	return "", "", false
+}
+
+func hasNoTargetNodes(config *unstructured.Unstructured) bool {
+	conditions, ok, err := unstructured.NestedSlice(config.Object, "status", "conditions")
+	if err != nil || !ok {
+		return false
+	}
+	noTargets := map[string]bool{}
+	for _, c := range conditions {
+		condMap, ok := c.(map[string]interface{})
+		if !ok {
+			continue
+		}
+		condType, _, _ := unstructured.NestedString(condMap, "type")
+		if condType != fractiondReadyConditionType && condType != mpsdReadyConditionType {
+			continue
+		}
+		reason, _, _ := unstructured.NestedString(condMap, "reason")
+		noTargets[condType] = reason == noTargetNodesReason
+	}
+	return noTargets[fractiondReadyConditionType] && noTargets[mpsdReadyConditionType]
 }
