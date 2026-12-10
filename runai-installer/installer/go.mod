@@ -1,6 +1,6 @@
 module github.com/dsx-ai-factory/run-ai/runai-installer/installer
 
-go 1.27.4
+go 1.27.5
 
 replace github.com/dsx-ai-factory/run-ai/runai-installer/clients => ../clients
 
