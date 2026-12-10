@@ -903,7 +903,8 @@ func (w *WorkloadsV2Impl) updateWorkloadV2(ctx context.Context, workloadId strin
 	// does send configuration, it fully replaces the previous one, so an explicit empty configuration
 	// clears networking/MNNVL/credentials/PVCs.
 	if request.Metadata.Configuration != nil {
-		configuration, configErr := w.buildConfiguration(ctx, api.WorkloadV2Configuration(*request.Metadata.Configuration), project, workloadType, manifestResourceInfo, qRecord.Name, networkingSubmissionProfileForRecord(qRecord))
+		configParams := api.WorkloadV2Configuration(*request.Metadata.Configuration)
+		configuration, configErr := w.buildConfiguration(ctx, configParams, project, workloadType, manifestResourceInfo, qRecord.Name, networkingSubmissionProfileForRecord(qRecord))
 		if configErr != nil {
 			return nil, SubmissionErrorToApiError(configErr)
 		}
