@@ -1,6 +1,6 @@
 module github.com/dsx-ai-factory/run-ai/runai-common-packages/cache/v2
 
-go 1.27.4
+go 1.27.5
 
 require (
 	github.com/aws/smithy-go v1.29.0
