@@ -2186,7 +2186,7 @@
       },
       "WorkloadV2MetadataUpdateConfiguration": {
         "type": "object",
-        "description": "Specifies the features configuration to apply to a workload.",
+        "description": "Specifies the features configuration to apply to a workload update.\nWhen this object is supplied, public workload updates preserve omitted networking.\nOther configuration fields replace their stored values.\n",
         "properties": {
           "mnnvl": {
             "allOf": [

@@ -20,7 +20,7 @@ import (
 // checks if the WorkloadV2MetadataUpdateConfiguration type satisfies the MappedNullable interface at compile time
 var _ MappedNullable = &WorkloadV2MetadataUpdateConfiguration{}
 
-// WorkloadV2MetadataUpdateConfiguration Specifies the features configuration to apply to a workload.
+// WorkloadV2MetadataUpdateConfiguration Specifies the features configuration to apply to a workload update. When this object is supplied, public workload updates preserve omitted networking. Other configuration fields replace their stored values.
 type WorkloadV2MetadataUpdateConfiguration struct {
 	Mnnvl NullableMnnvlMode `json:"mnnvl,omitempty"`
 	// Networking endpoint configurations for the workload (external access, services with auth). Requires cluster version 3.0.0 or later.

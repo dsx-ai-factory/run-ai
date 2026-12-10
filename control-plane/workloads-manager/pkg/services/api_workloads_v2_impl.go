@@ -898,15 +898,17 @@ func (w *WorkloadsV2Impl) updateWorkloadV2(ctx context.Context, workloadId strin
 	qRecord.RawManifest = manifest
 	qRecord.EffectiveManifest = effectiveManifest
 
-	// Recompute configuration only when the caller sent it; a priority/category- or manifest-only
-	// update (configuration omitted) leaves the create-time configuration untouched. When the caller
-	// does send configuration, it fully replaces the previous one, so an explicit empty configuration
-	// clears networking/MNNVL/credentials/PVCs.
+	// Omitted configuration leaves the stored configuration untouched. A supplied configuration
+	// replaces it, except public YAML updates preserve networking when that field is omitted:
+	// networking is not part of their published update schema. Native updates still replace it.
 	if request.Metadata.Configuration != nil {
 		configParams := api.WorkloadV2Configuration(*request.Metadata.Configuration)
 		configuration, configErr := w.buildConfiguration(ctx, configParams, project, workloadType, manifestResourceInfo, qRecord.Name, networkingSubmissionProfileForRecord(qRecord))
 		if configErr != nil {
 			return nil, SubmissionErrorToApiError(configErr)
+		}
+		if !options.translatedFromNative && isPublicYAMLSubmission(qRecord) && configParams.Networking == nil && qRecord.Configuration != nil {
+			configuration.Networking = cloneNetworkingConfig((*[]api.NetworkingEndpoint)(qRecord.Configuration.Networking))
 		}
 		// The routing path is fixed at creation, so the replaced configuration keeps
 		// externalAccess.inference exactly when the existing workload has it.

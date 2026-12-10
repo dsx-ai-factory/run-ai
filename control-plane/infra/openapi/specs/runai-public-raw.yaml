@@ -58974,7 +58974,13 @@ components:
           $ref: '#/components/schemas/WorkloadV2SyncInfo'
     WorkloadV2MetadataUpdateConfiguration:
       type: object
-      description: Specifies the features configuration to apply to a workload.
+      description: >
+        Specifies the features configuration to apply to a workload update.
+
+        When this object is supplied, public workload updates preserve omitted
+        networking.
+
+        Other configuration fields replace their stored values.
       properties:
         mnnvl:
           allOf:

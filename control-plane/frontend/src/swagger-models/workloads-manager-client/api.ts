@@ -2506,7 +2506,7 @@ export interface WorkloadV2MetadataResponse {
     'configuration'?: WorkloadV2Configuration;
 }
 /**
- * Specifies the features configuration to apply to a workload.
+ * Specifies the features configuration to apply to a workload update. When this object is supplied, public workload updates preserve omitted networking. Other configuration fields replace their stored values.
  * @export
  * @interface WorkloadV2MetadataUpdateConfiguration
  */

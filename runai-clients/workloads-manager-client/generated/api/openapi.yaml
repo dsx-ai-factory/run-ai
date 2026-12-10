@@ -4783,7 +4783,10 @@ components:
       - workload
       type: object
     WorkloadV2MetadataUpdateConfiguration:
-      description: Specifies the features configuration to apply to a workload.
+      description: |
+        Specifies the features configuration to apply to a workload update.
+        When this object is supplied, public workload updates preserve omitted networking.
+        Other configuration fields replace their stored values.
       properties:
         mnnvl:
           allOf:

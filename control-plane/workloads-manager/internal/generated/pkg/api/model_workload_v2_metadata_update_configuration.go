@@ -20,7 +20,7 @@ var dummyWorkloadV2MetadataUpdateConfiguration = runaihttp.AssertPattern
 
 ////////////////////////// RUNAI END ////////////////////////////
 
-// WorkloadV2MetadataUpdateConfiguration - Specifies the features configuration to apply to a workload.
+// WorkloadV2MetadataUpdateConfiguration - Specifies the features configuration to apply to a workload update. When this object is supplied, public workload updates preserve omitted networking. Other configuration fields replace their stored values.
 type WorkloadV2MetadataUpdateConfiguration struct {
 
 	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////

@@ -1571,7 +1571,7 @@ var _ = Describe("WorkloadsV2Impl", func() {
 			Expect((*update.Configuration.Networking.Services)[0].Ref.Port).To(Equal(updatedPort))
 		})
 
-		It("clears create-time Configuration when an explicit empty configuration is sent", func() {
+		DescribeTable("handles omitted and empty networking on configuration updates", func(internal bool, configuration *api.WorkloadV2MetadataUpdateConfiguration, preserve bool) {
 			workloadName := "networking-clear-test"
 			authType := api.AUTHORIZATIONTYPE_AUTHENTICATED_USERS
 			port := int32(8000)
@@ -1593,21 +1593,40 @@ var _ = Describe("WorkloadsV2Impl", func() {
 				Manifest: sampleManifest,
 			}
 
-			id, _ := createWorkloadForTest(router, randoms, &toCreate)
+			create := createWorkloadForTest
+			update := tryToUpdateWorkloadForTest
+			if internal {
+				create = createInternalWorkloadForTest
+				update = tryToUpdateInternalWorkloadForTest
+			}
+			id, created := create(router, randoms, &toCreate)
 			Expect(id).NotTo(BeEmpty())
 
-			// An explicit (non-nil) empty configuration fully replaces the previous one, so the
-			// create-time networking must be cleared (not retained).
 			toUpdate := api.WorkloadV2UpdateRequest{
-				Metadata: api.WorkloadV2MetadataUpdateParams{Configuration: &api.WorkloadV2MetadataUpdateConfiguration{}},
+				Metadata: api.WorkloadV2MetadataUpdateParams{Configuration: configuration},
 				Manifest: sampleManifest,
 			}
-			updateWorkloadForTest(router, randoms, id, &toUpdate)
+			response := update(router, randoms, id, &toUpdate)
+			Expect(response.Code).To(Equal(http.StatusAccepted), response.Body.String())
 
-			update := findWorkloadUpdate(getUpdatesForTest(router, randoms, 0, 50, emptyClusterReports), id)
-			Expect(update).NotTo(BeNil(), "workload update should be found")
-			Expect(update.Configuration.Networking).To(BeNil())
-		})
+			clusterUpdate := findWorkloadUpdate(getUpdatesForTest(router, randoms, 0, 50, emptyClusterReports), id)
+			Expect(clusterUpdate).NotTo(BeNil(), "workload update should be found")
+			if preserve {
+				Expect(getWorkloadForTest(router, randoms, id).Workload.Metadata.Configuration.Networking).To(Equal(created.Metadata.Configuration.Networking))
+				Expect(clusterUpdate.Configuration.Networking).NotTo(BeNil())
+				Expect((*clusterUpdate.Configuration.Networking.Services)[0].Ref.Port).To(Equal(port))
+			} else {
+				Expect(clusterUpdate.Configuration.Networking).To(BeNil())
+				Expect(clusterUpdate.Configuration.NetworkingEndpoints).To(Equal(configuration.Networking))
+				Expect(getWorkloadForTest(router, randoms, id).Workload.Metadata.Configuration.Networking).To(Equal(configuration.Networking))
+			}
+		},
+			Entry("public empty configuration preserves networking", false, &api.WorkloadV2MetadataUpdateConfiguration{}, true),
+			Entry("public update of another field preserves networking", false, &api.WorkloadV2MetadataUpdateConfiguration{Mnnvl: convutils.Ref(api.MNNVLMODE_NONE)}, true),
+			Entry("public explicit empty networking clears networking", false, &api.WorkloadV2MetadataUpdateConfiguration{Networking: &[]api.NetworkingEndpoint{}}, false),
+			Entry("native empty configuration clears networking", true, &api.WorkloadV2MetadataUpdateConfiguration{}, false),
+			Entry("native recomposition without networking clears networking", true, &api.WorkloadV2MetadataUpdateConfiguration{Mnnvl: convutils.Ref(api.MNNVLMODE_NONE)}, false),
+		)
 
 		It("preserves create-time Configuration on a config-less update", func() {
 			workloadName := "networking-preserve-test"
