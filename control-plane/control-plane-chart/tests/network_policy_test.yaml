@@ -101,3 +101,80 @@ tests:
     asserts:
       - hasDocuments:
           count: 0
+
+  - it: should not render any per-service monitoring policy when no service opts in
+    template: templates/network-policy/monitoring.yaml
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: should open only the metrics port of a service that opts in via its own serviceMonitor.enabled
+    set:
+      clusterService.serviceMonitor.enabled: true
+    template: templates/network-policy/monitoring.yaml
+    asserts:
+      - hasDocuments:
+          count: 1
+      - equal:
+          path: spec.podSelector.matchLabels
+          value:
+            app.kubernetes.io/name: cluster-service
+      - equal:
+          path: spec.ingress[0].ports
+          value:
+            - protocol: TCP
+              port: 9090
+
+  - it: should read Traefik's per-service metrics port from its own extraPorts, not the 9090 default
+    set:
+      traefik.serviceMonitor.enabled: true
+    template: templates/network-policy/monitoring.yaml
+    asserts:
+      - hasDocuments:
+          count: 1
+      - equal:
+          path: spec.podSelector.matchLabels
+          value:
+            app.kubernetes.io/name: traefik
+      - equal:
+          path: spec.ingress[0].ports[0].port
+          value: 9100
+
+  - it: should render one policy per opted-in service, each scoped to only that service
+    set:
+      clusterService.serviceMonitor.enabled: true
+      traefik.serviceMonitor.enabled: true
+    template: templates/network-policy/monitoring.yaml
+    asserts:
+      - hasDocuments:
+          count: 2
+
+  - it: should pick up a customized metrics port instead of the hardcoded default
+    set:
+      metricsService:
+        serviceMonitor:
+          enabled: true
+        service:
+          extraPorts:
+            - name: metrics
+              port: 9999
+              protocol: TCP
+    template: templates/network-policy/monitoring.yaml
+    asserts:
+      - hasDocuments:
+          count: 1
+      - equal:
+          path: spec.ingress[0].ports[0].port
+          value: 9999
+
+  - it: should render only the single namespace-wide policy, not per-service ones, when the global flag is already on
+    set:
+      global.config.serviceMonitorEnabled: true
+      clusterService.serviceMonitor.enabled: true
+    template: templates/network-policy/monitoring.yaml
+    asserts:
+      - hasDocuments:
+          count: 1
+      - equal:
+          path: metadata.name
+          value: runai-backend-monitoring
