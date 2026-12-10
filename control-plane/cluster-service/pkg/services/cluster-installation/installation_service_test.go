@@ -686,23 +686,23 @@ chmod +x runai-installer`))
 		})
 
 		DescribeTable("renders only the requested platform",
-			func(platform string, label string) {
+			func(platform string, asset string, label string) {
 				result := service.GetGuidedInstallerDownloadString(&clusterinstallation.InstallationData{Version: "3.1.0", InstallerPlatform: platform})
 
 				Expect(result).To(Equal("# " + label + "\n" +
-					"curl -Lo runai-installer https://github.com/dsx-ai-factory/run-ai/releases/download/3.1.0/runai-installer-" + platform + "\n" +
+					"curl -Lo runai-installer https://github.com/dsx-ai-factory/run-ai/releases/download/3.1.0/runai-installer-" + asset + "\n" +
 					"chmod +x runai-installer"))
 			},
-			Entry("linux-amd64", "linux-amd64", "Linux, AMD64 (x86_64)"),
-			Entry("linux-arm64", "linux-arm64", "Linux, ARM64"),
-			Entry("darwin-amd64", "darwin-amd64", "macOS, AMD64 (Intel)"),
-			Entry("darwin-arm64", "darwin-arm64", "macOS, ARM64 (Apple Silicon)"),
+			Entry("linux-x86", "linux-x86", "linux-amd64", "Linux, AMD64 (x86_64)"),
+			Entry("linux-arm", "linux-arm", "linux-arm64", "Linux, ARM64"),
+			Entry("mac-x86", "mac-x86", "darwin-amd64", "macOS, AMD64 (Intel)"),
+			Entry("mac-arm", "mac-arm", "darwin-arm64", "macOS, ARM64 (Apple Silicon)"),
 		)
 
 		It("recognizes supported platforms", func() {
 			Expect(clusterinstallation.IsSupportedInstallerPlatform("")).To(BeTrue())
-			Expect(clusterinstallation.IsSupportedInstallerPlatform("darwin-arm64")).To(BeTrue())
-			Expect(clusterinstallation.IsSupportedInstallerPlatform("windows-amd64")).To(BeFalse())
+			Expect(clusterinstallation.IsSupportedInstallerPlatform("mac-arm")).To(BeTrue())
+			Expect(clusterinstallation.IsSupportedInstallerPlatform("windows-x86")).To(BeFalse())
 		})
 
 		It("keeps a <VERSION> placeholder when the version is a 'latest' constraint", func() {

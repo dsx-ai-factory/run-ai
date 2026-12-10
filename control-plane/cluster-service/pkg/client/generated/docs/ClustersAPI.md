@@ -327,7 +327,7 @@ func main() {
 	clusterUuid := "9f55255e-11ed-47c7-acef-fc4054768dbc" // string | The Universally Unique Identifier (UUID) of the cluster.
 	version := "2.16" // string | The cluster version to install
 	remoteClusterUrl := "https://cluster.runai" // string | The remote URL of the runai cluster (optional)
-	platform := "platform_example" // string | Platform of the machine that runs runai-installer. Selects the download in guidedInstallerDownloadStr. (optional) (default to "linux-amd64")
+	platform := "platform_example" // string | Platform of the machine that runs runai-installer. Selects the download in guidedInstallerDownloadStr. (optional) (default to "linux-x86")
 
 	configuration := openapiclient.NewConfiguration()
 	apiClient := openapiclient.NewAPIClient(configuration)
@@ -359,7 +359,7 @@ Name | Type | Description  | Notes
 
  **version** | **string** | The cluster version to install | 
  **remoteClusterUrl** | **string** | The remote URL of the runai cluster | 
- **platform** | **string** | Platform of the machine that runs runai-installer. Selects the download in guidedInstallerDownloadStr. | [default to &quot;linux-amd64&quot;]
+ **platform** | **string** | Platform of the machine that runs runai-installer. Selects the download in guidedInstallerDownloadStr. | [default to &quot;linux-x86&quot;]
 
 ### Return type
 

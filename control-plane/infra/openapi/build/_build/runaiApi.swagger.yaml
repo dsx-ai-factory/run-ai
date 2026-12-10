@@ -14694,7 +14694,7 @@ components:
         guidedInstallerDownloadStr:
           type: string
           description: |
-            Commands to download runai-installer for the specified cluster version and platform. The platform is determined by the platform query parameter (defaults to linux-amd64).
+            Commands to download runai-installer for the specified cluster version and platform. The platform is determined by the platform query parameter (defaults to linux-x86).
         clientSecret:
           type: string
           deprecated: true
@@ -36479,11 +36479,11 @@ components:
       schema:
         type: string
         enum:
-          - linux-amd64
-          - linux-arm64
-          - darwin-amd64
-          - darwin-arm64
-        default: linux-amd64
+          - linux-x86
+          - linux-arm
+          - mac-x86
+          - mac-arm
+        default: linux-x86
     NodesSortBy:
       name: sortBy
       in: query

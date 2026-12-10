@@ -30,7 +30,7 @@ type ClusterInstallationInfoResponse struct {
 	BootstrapToken string `json:"bootstrapToken"`
 	// A script that generates cluster.yaml with the cluster name, version, UID, control plane URL, and domain, and runs runai-installer install. The bootstrap token is not embedded in the script. Save bootstrapToken to a file and specify its path in cluster.bootstrapTokenPath.
 	GuidedInstallationStr *string `json:"guidedInstallationStr,omitempty"`
-	// Commands to download runai-installer for the specified cluster version and platform. The platform is determined by the platform query parameter (defaults to linux-amd64).
+	// Commands to download runai-installer for the specified cluster version and platform. The platform is determined by the platform query parameter (defaults to linux-x86).
 	GuidedInstallerDownloadStr *string `json:"guidedInstallerDownloadStr,omitempty"`
 	// Deprecated. Omitted on CP >= 3.0. Use bootstrapToken instead.
 	// Deprecated

@@ -732,7 +732,7 @@ var _ = Describe("ApiClustersService", Ordered, func() {
 
 		Describe("GetClusterInstallInfoByUuid with an unsupported platform", func() {
 			It("should be rejected before any cluster lookup", func() {
-				resp, err := clustersApiService.GetClusterInstallInfoByUuid(ctx, "00000000-0000-0000-0000-000000000000", "3.1.0", "", "windows-amd64")
+				resp, err := clustersApiService.GetClusterInstallInfoByUuid(ctx, "00000000-0000-0000-0000-000000000000", "3.1.0", "", "windows-x86")
 				Expect(err).ShouldNot(HaveOccurred())
 				Expect(resp.Code).To(Equal(400))
 			})

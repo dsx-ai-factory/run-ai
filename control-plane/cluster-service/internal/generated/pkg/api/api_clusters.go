@@ -1748,7 +1748,7 @@ func (c *ClustersAPIController) GetClusterInstallInfoByUuid(w http.ResponseWrite
 
 		platformParam = param
 	} else {
-		param := "linux-amd64"
+		param := "linux-x86"
 		platformParam = param
 	}
 	result, err := c.service.GetClusterInstallInfoByUuid(r.Context(), clusterUuidParam, versionParam, remoteClusterUrlParam, platformParam)

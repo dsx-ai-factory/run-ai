@@ -5,8 +5,8 @@ description: Platform of the machine that runs runai-installer. Selects the down
 schema:
   type: string
   enum:
-    - linux-amd64
-    - linux-arm64
-    - darwin-amd64
-    - darwin-arm64
-  default: linux-amd64
+    - linux-x86
+    - linux-arm
+    - mac-x86
+    - mac-arm
+  default: linux-x86

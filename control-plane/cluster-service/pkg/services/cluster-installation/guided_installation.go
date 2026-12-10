@@ -19,7 +19,7 @@ import (
 )
 
 const (
-	DefaultInstallerPlatform = "linux-amd64"
+	DefaultInstallerPlatform = "linux-x86"
 
 	guidedVersionPlaceholder     = "<VERSION>"
 	guidedBootstrapTokenPath     = "/path/to/bootstrap-token"
@@ -28,11 +28,16 @@ const (
 	guidedDefaultDomain          = "cluster.example.com"
 )
 
-var installerPlatforms = map[string]string{
-	"linux-amd64":  "Linux, AMD64 (x86_64)",
-	"linux-arm64":  "Linux, ARM64",
-	"darwin-amd64": "macOS, AMD64 (Intel)",
-	"darwin-arm64": "macOS, ARM64 (Apple Silicon)",
+type installerPlatform struct {
+	label string
+	asset string
+}
+
+var installerPlatforms = map[string]installerPlatform{
+	"linux-x86": {label: "Linux, AMD64 (x86_64)", asset: "linux-amd64"},
+	"linux-arm": {label: "Linux, ARM64", asset: "linux-arm64"},
+	"mac-x86":   {label: "macOS, AMD64 (Intel)", asset: "darwin-amd64"},
+	"mac-arm":   {label: "macOS, ARM64 (Apple Silicon)", asset: "darwin-arm64"},
 }
 
 var guidedInstallationTemplate, _ = template.New("GuidedInstallationStr").Parse(`cat > cluster.yaml <<'EOF'
@@ -63,7 +68,7 @@ EOF
 ./runai-installer install --config cluster.yaml --ngc-token-path {{.NgcTokenPath}} --yes`)
 
 var guidedInstallerDownloadTemplate, _ = template.New("GuidedInstallerDownloadStr").Parse(`# {{.Label}}
-curl -Lo runai-installer https://github.com/dsx-ai-factory/run-ai/releases/download/{{.Version}}/runai-installer-{{.Platform}}
+curl -Lo runai-installer https://github.com/dsx-ai-factory/run-ai/releases/download/{{.Version}}/runai-installer-{{.Asset}}
 chmod +x runai-installer`)
 
 type guidedInstallationData struct {
@@ -78,9 +83,9 @@ type guidedInstallationData struct {
 }
 
 type guidedInstallerDownloadData struct {
-	Label    string
-	Version  string
-	Platform string
+	Label   string
+	Version string
+	Asset   string
 }
 
 func IsSupportedInstallerPlatform(platform string) bool {
@@ -116,14 +121,14 @@ func (v *ClusterInstallServiceImpl) GetGuidedInstallerDownloadString(data *Insta
 	if platform == "" {
 		platform = DefaultInstallerPlatform
 	}
-	label, supportedPlatform := installerPlatforms[platform]
+	installer, supportedPlatform := installerPlatforms[platform]
 	if !supportedPlatform || !supportsGuidedInstallation(data.Version) {
 		return ""
 	}
 	return render(guidedInstallerDownloadTemplate, guidedInstallerDownloadData{
-		Label:    label,
-		Version:  releaseTag(data.Version),
-		Platform: platform,
+		Label:   installer.label,
+		Version: releaseTag(data.Version),
+		Asset:   installer.asset,
 	})
 }
 

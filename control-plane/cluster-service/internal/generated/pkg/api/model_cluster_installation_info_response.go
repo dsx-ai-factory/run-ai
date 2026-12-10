@@ -48,7 +48,7 @@ type ClusterInstallationInfoResponse struct {
 	GuidedInstallationStr string `json:"guidedInstallationStr,omitempty" gorm:"not null;"`
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
 
-	// Commands to download runai-installer for the specified cluster version and platform. The platform is determined by the platform query parameter (defaults to linux-amd64).
+	// Commands to download runai-installer for the specified cluster version and platform. The platform is determined by the platform query parameter (defaults to linux-x86).
 	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
 	//GuidedInstallerDownloadStr string `json:"guidedInstallerDownloadStr,omitempty"`
 	GuidedInstallerDownloadStr string `json:"guidedInstallerDownloadStr,omitempty" gorm:"not null;"`
