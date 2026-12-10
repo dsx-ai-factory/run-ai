@@ -3463,6 +3463,10 @@ components:
           nullable: true
           description: indicates if Gateway API HTTPRoute resources should be created for workload external URLs
           example: false
+        workflowWrapperImage:
+          type: string
+          nullable: true
+          description: The fully qualified workflow wrapper image reference resolved by the cluster operator. Omitted by older clusters. Reporting this image does not enable workflow injection.
         gitSyncImage:
           type: string
           nullable: true
