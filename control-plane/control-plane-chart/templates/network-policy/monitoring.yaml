@@ -21,30 +21,9 @@
       "notificationsService" "orgUnitService" "policyService" "tenantsManager"
       "traefik" "workloads" "workloadsHelper" "workloadsManager"
 -}}
-{{- if .Values.global.config.serviceMonitorEnabled }}
-{{- $ports := dict }}
-{{- range $key := $monitoredServices }}
-{{- $port := include "control-plane.metricsPort" (index $.Values $key) }}
-{{- $_ := set $ports $port $port }}
-{{- end }}
-apiVersion: networking.k8s.io/v1
-kind: NetworkPolicy
-metadata:
-  name: {{ include "common.fullname" . }}-monitoring
-spec:
-  podSelector: {}
-  policyTypes:
-    - Ingress
-  ingress:
-    - ports:
-        {{- range $port, $_ := $ports }}
-        - protocol: TCP
-          port: {{ $port }}
-        {{- end }}
-{{- else }}
 {{- range $key := $monitoredServices }}
 {{- $component := index $.Values $key }}
-{{- if (($component.serviceMonitor).enabled) }}
+{{- if ($component.serviceMonitor).enabled | default $.Values.global.config.serviceMonitorEnabled }}
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -60,7 +39,6 @@ spec:
     - ports:
         - protocol: TCP
           port: {{ include "control-plane.metricsPort" $component }}
-{{- end }}
 {{- end }}
 {{- end }}
 {{- end }}

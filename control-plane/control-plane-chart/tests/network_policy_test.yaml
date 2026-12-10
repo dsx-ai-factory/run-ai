@@ -73,25 +73,24 @@ tests:
       - hasDocuments:
           count: 0
 
-  - it: should open the metrics ports from anywhere once serviceMonitorEnabled is true
+  - it: should render one scoped policy per monitored service once serviceMonitorEnabled is true
     set:
       global.config.serviceMonitorEnabled: true
     template: templates/network-policy/monitoring.yaml
     asserts:
       - hasDocuments:
-          count: 1
+          count: 20
       - equal:
-          path: spec.podSelector
-          value: {}
-      - notExists:
-          path: spec.ingress[0].from
+          path: spec.podSelector.matchLabels
+          value:
+            app.kubernetes.io/name: traefik
+        documentIndex: 16
       - equal:
           path: spec.ingress[0].ports
           value:
             - protocol: TCP
-              port: 9090
-            - protocol: TCP
               port: 9100
+        documentIndex: 16
 
   - it: should not render the monitoring allow rule when global.networkPolicy.enabled is false, even if serviceMonitorEnabled is true
     set:
@@ -205,14 +204,33 @@ tests:
           path: spec.ingress[0].ports[0].port
           value: 9999
 
-  - it: should render only the single namespace-wide policy, not per-service ones, when the global flag is already on
+  - it: should not render a duplicate policy for a service that opts in explicitly while the global flag is already on
     set:
       global.config.serviceMonitorEnabled: true
       clusterService.serviceMonitor.enabled: true
     template: templates/network-policy/monitoring.yaml
     asserts:
       - hasDocuments:
+          count: 20
+
+  - it: should still render a service's own policy when it opts in explicitly but the global flag is off
+    set:
+      global.config.serviceMonitorEnabled: false
+      clusterService.serviceMonitor.enabled: true
+    template: templates/network-policy/monitoring.yaml
+    asserts:
+      - hasDocuments:
           count: 1
       - equal:
-          path: metadata.name
-          value: runai-backend-monitoring
+          path: spec.podSelector.matchLabels
+          value:
+            app.kubernetes.io/name: cluster-service
+
+  - it: should keep a service's policy when the global flag is on, even if it sets serviceMonitor.enabled to false (matches common.serviceMonitor's own enablement precedence)
+    set:
+      global.config.serviceMonitorEnabled: true
+      clusterService.serviceMonitor.enabled: false
+    template: templates/network-policy/monitoring.yaml
+    asserts:
+      - hasDocuments:
+          count: 20
