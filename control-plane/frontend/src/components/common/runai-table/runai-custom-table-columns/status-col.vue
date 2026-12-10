@@ -6,36 +6,41 @@
 <template>
   <q-td :style="statusOptions.colStyle">
     <div v-if="statusOptions.tooltipLines?.length" class="status-cell">
-      <div class="status-cell-label"><runai-status :options="statusOptions" /></div>
-      <runai-tooltip
-        class="status-cell-info"
-        icon="ph-bold ph-info"
-        aria-label="Show status information"
-        :tooltip-text="statusOptions.tooltipLines.join('. ')"
-        tooltip-position="right"
-        :width="statusOptions.tooltipMaxWidth || '300px'"
-        :popup-class="
-          statusOptions.tooltipLineDividers ? 'status-cell-tooltip status-cell-issues-tooltip' : 'status-cell-tooltip'
-        "
-        interactive
-        @click.stop
-      >
-        <template #content>
-          <q-list
-            v-if="statusOptions.tooltipLineDividers"
-            tag="ul"
-            separator
-            class="status-cell-issues-list"
-            aria-label="Status details"
-            tabindex="0"
+      <runai-status :options="statusOptions">
+        <template #tooltip>
+          <runai-tooltip
+            class="status-cell-info"
+            icon="ph-bold ph-info"
+            aria-label="Show status information"
+            :tooltip-text="statusOptions.tooltipLines.join('. ')"
+            tooltip-position="right"
+            :width="statusOptions.tooltipMaxWidth || '300px'"
+            :popup-class="
+              statusOptions.tooltipLineDividers
+                ? 'status-cell-tooltip status-cell-issues-tooltip'
+                : 'status-cell-tooltip'
+            "
+            interactive
+            @click.stop
           >
-            <q-item v-for="(line, index) in statusOptions.tooltipLines" :key="index" tag="li">
-              <q-item-section>{{ line }}</q-item-section>
-            </q-item>
-          </q-list>
-          <div v-else v-for="(line, index) in statusOptions.tooltipLines" :key="index">{{ line }}</div>
+            <template #content>
+              <q-list
+                v-if="statusOptions.tooltipLineDividers"
+                tag="ul"
+                separator
+                class="status-cell-issues-list"
+                aria-label="Status details"
+                tabindex="0"
+              >
+                <q-item v-for="(line, index) in statusOptions.tooltipLines" :key="index" tag="li">
+                  <q-item-section>{{ line }}</q-item-section>
+                </q-item>
+              </q-list>
+              <div v-else v-for="(line, index) in statusOptions.tooltipLines" :key="index">{{ line }}</div>
+            </template>
+          </runai-tooltip>
         </template>
-      </runai-tooltip>
+      </runai-status>
     </div>
     <runai-status v-else :options="statusOptions" @tooltip-clicked="handleToolTipClick" />
   </q-td>
@@ -83,24 +88,20 @@ export default defineComponent({
 });
 </script>
 <style lang="scss" scoped>
-.status-cell,
-.status-cell-label {
+.status-cell {
   display: flex;
   align-items: center;
   gap: var(--space-3xs);
-}
 
-.status-cell {
-  justify-content: space-between;
-}
-
-.status-cell-label :deep(.q-spinner) {
-  margin: 0;
+  :deep(.q-spinner) {
+    margin: 0;
+  }
 }
 
 .status-cell-info {
   min-width: 24px;
   min-height: 24px;
+  margin-inline-start: auto;
   padding: 0;
 }
 

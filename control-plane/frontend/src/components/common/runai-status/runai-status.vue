@@ -8,26 +8,28 @@
     >{{ options.status }} <span v-if="displayUpdateTime" aid="status-update-time">({{ updateTime }})</span></span
   >
   <q-spinner-hourglass class="on-left" v-if="options.displayAnimation" />
-  <template v-if="options.tooltipText">
-    <q-btn
-      @click.stop
-      class="q-ml-sm q-pa-none info-btn runai-icon-btn--default"
-      icon="ph-bold ph-info"
-      flat
-      round
-      aria-label="Show status information"
-    >
-      <q-menu class="q-pa-sm" v-if="options.tooltipText" anchor="center right"
-        ><!-- eslint-disable-next-line vuejs-accessibility/click-events-have-key-events, vuejs-accessibility/no-static-element-interactions -->
-        <div
-          class="tooltip"
-          :style="tooltipStyle"
-          v-dompurify-html="options.tooltipText"
-          @click="handleToolTipClick"
-        ></div
-      ></q-menu>
-    </q-btn>
-  </template>
+  <slot name="tooltip">
+    <template v-if="options.tooltipText">
+      <q-btn
+        @click.stop
+        class="q-ml-sm q-pa-none info-btn runai-icon-btn--default"
+        icon="ph-bold ph-info"
+        flat
+        round
+        aria-label="Show status information"
+      >
+        <q-menu class="q-pa-sm" v-if="options.tooltipText" anchor="center right"
+          ><!-- eslint-disable-next-line vuejs-accessibility/click-events-have-key-events, vuejs-accessibility/no-static-element-interactions -->
+          <div
+            class="tooltip"
+            :style="tooltipStyle"
+            v-dompurify-html="options.tooltipText"
+            @click="handleToolTipClick"
+          ></div
+        ></q-menu>
+      </q-btn>
+    </template>
+  </slot>
 </template>
 
 <script lang="ts">
