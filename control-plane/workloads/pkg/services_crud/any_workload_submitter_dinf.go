@@ -227,7 +227,7 @@ func (s *AnyWorkloadSubmitterDinf) Update(ctx context.Context, wc *workloadConte
 	return &Update{
 		Request: workloadMgrApi.WorkloadV2UpdateRequest{
 			Metadata: &workloadMgrApi.WorkloadV2MetadataUpdateParams{
-				Configuration: *workloadMgrApi.NewNullableWorkloadV2Configuration(&target.Config),
+				Configuration: *workloadMgrApi.NewNullableWorkloadV2MetadataUpdateConfiguration((*workloadMgrApi.WorkloadV2MetadataUpdateConfiguration)(&target.Config)),
 			},
 			Manifest: manifest,
 		},

@@ -658,7 +658,7 @@ var _ = Describe("WorkloadsV2Impl", func() {
 			})
 			configuration := optedIn()
 			resp := tryToUpdateWorkloadForTest(router, randoms, id, &api.WorkloadV2UpdateRequest{
-				Metadata: api.WorkloadV2MetadataUpdateParams{Configuration: &configuration},
+				Metadata: api.WorkloadV2MetadataUpdateParams{Configuration: (*api.WorkloadV2MetadataUpdateConfiguration)(&configuration)},
 				Manifest: sampleManifest,
 			})
 			Expect(resp.Code).To(Equal(http.StatusBadRequest), resp.Body.String())
@@ -814,7 +814,7 @@ var _ = Describe("WorkloadsV2Impl", func() {
 				update := func(configuration api.WorkloadV2Configuration) *httptest.ResponseRecorder {
 					configuration.Networking = &networking
 					return tryToUpdateInternalWorkloadForTest(router, randoms, id, &api.WorkloadV2UpdateRequest{
-						Metadata: api.WorkloadV2MetadataUpdateParams{Configuration: &configuration},
+						Metadata: api.WorkloadV2MetadataUpdateParams{Configuration: (*api.WorkloadV2MetadataUpdateConfiguration)(&configuration)},
 						Manifest: manifest,
 					})
 				}
@@ -869,7 +869,7 @@ var _ = Describe("WorkloadsV2Impl", func() {
 					optedInConfiguration := optedIn()
 					optedInConfiguration.Networking = &networking
 					resp := tryToUpdateInternalWorkloadForTest(router, randoms, plainId, &api.WorkloadV2UpdateRequest{
-						Metadata: api.WorkloadV2MetadataUpdateParams{Configuration: &optedInConfiguration},
+						Metadata: api.WorkloadV2MetadataUpdateParams{Configuration: (*api.WorkloadV2MetadataUpdateConfiguration)(&optedInConfiguration)},
 						Manifest: manifest,
 					})
 					Expect(resp.Code).To(Equal(http.StatusBadRequest), resp.Body.String())
@@ -1326,7 +1326,7 @@ var _ = Describe("WorkloadsV2Impl", func() {
 			}
 			updatedPayload := updateWorkloadForTest(router, randoms, id, &api.WorkloadV2UpdateRequest{
 				Metadata: api.WorkloadV2MetadataUpdateParams{
-					Configuration: &api.WorkloadV2Configuration{
+					Configuration: &api.WorkloadV2MetadataUpdateConfiguration{
 						Networking: &[]api.NetworkingEndpoint{{
 							Services: &[]api.NetworkingService{{
 								Spec: &api.ServiceSpec{
@@ -1497,7 +1497,7 @@ var _ = Describe("WorkloadsV2Impl", func() {
 			}}}}}
 			updateWorkloadForTest(router, randoms, id, &api.WorkloadV2UpdateRequest{
 				Metadata: api.WorkloadV2MetadataUpdateParams{
-					Configuration: &api.WorkloadV2Configuration{Networking: &replacement},
+					Configuration: &api.WorkloadV2MetadataUpdateConfiguration{Networking: &replacement},
 				},
 				Manifest: sampleManifest,
 			})
@@ -1549,7 +1549,7 @@ var _ = Describe("WorkloadsV2Impl", func() {
 			updatedPort := int32(9000)
 			toUpdate := api.WorkloadV2UpdateRequest{
 				Metadata: api.WorkloadV2MetadataUpdateParams{
-					Configuration: &api.WorkloadV2Configuration{
+					Configuration: &api.WorkloadV2MetadataUpdateConfiguration{
 						Networking: &[]api.NetworkingEndpoint{{
 							Services: &[]api.NetworkingService{{
 								Ref:           &api.ServiceRef{Name: workloadName, Port: updatedPort},
@@ -1599,7 +1599,7 @@ var _ = Describe("WorkloadsV2Impl", func() {
 			// An explicit (non-nil) empty configuration fully replaces the previous one, so the
 			// create-time networking must be cleared (not retained).
 			toUpdate := api.WorkloadV2UpdateRequest{
-				Metadata: api.WorkloadV2MetadataUpdateParams{Configuration: &api.WorkloadV2Configuration{}},
+				Metadata: api.WorkloadV2MetadataUpdateParams{Configuration: &api.WorkloadV2MetadataUpdateConfiguration{}},
 				Manifest: sampleManifest,
 			}
 			updateWorkloadForTest(router, randoms, id, &toUpdate)
@@ -1682,7 +1682,7 @@ var _ = Describe("WorkloadsV2Impl", func() {
 				Manifest: sampleManifest,
 			})
 			request := api.WorkloadV2UpdateRequest{Manifest: sampleManifest, Metadata: api.WorkloadV2MetadataUpdateParams{
-				Configuration: &api.WorkloadV2Configuration{Networking: &[]api.NetworkingEndpoint{{
+				Configuration: &api.WorkloadV2MetadataUpdateConfiguration{Networking: &[]api.NetworkingEndpoint{{
 					Services: &[]api.NetworkingService{{Ref: &api.ServiceRef{Name: "networking-update-gate", Port: 8080}}},
 				}}},
 			}}
