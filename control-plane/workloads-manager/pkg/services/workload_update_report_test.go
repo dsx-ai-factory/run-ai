@@ -117,6 +117,40 @@ var _ = Describe("Workload update reports", func() {
 		Expect(requested.UpdateCount).To(Equal(workload.UpdateCount))
 	})
 
+	Context("reports for the same requested count", func() {
+		originalRunner, replacementRunner := uuid.NewString(), uuid.NewString()
+		failure := api.WorkloadUpdateReport{
+			RunnerUid: originalRunner, State: api.WORKLOADUPDATEREPORTSTATE_ATTEMPT_FAILED, ObservedGeneration: convutils.Ref(int64(14)),
+			Reason: convutils.Ref("ReconcileFailed"), Message: convutils.Ref("spec.selector is immutable"),
+		}
+		delivered := api.WorkloadUpdateReport{RunnerUid: replacementRunner, State: api.WORKLOADUPDATEREPORTSTATE_DELIVERED}
+		pending := api.WorkloadUpdateReport{RunnerUid: replacementRunner, State: api.WORKLOADUPDATEREPORTSTATE_PENDING}
+		replacementFailure := api.WorkloadUpdateReport{
+			RunnerUid: replacementRunner, State: api.WORKLOADUPDATEREPORTSTATE_ATTEMPT_FAILED, ObservedGeneration: convutils.Ref(int64(1)),
+			Reason: convutils.Ref("KartaNotReady"), Message: convutils.Ref("Karta is not ready"),
+		}
+
+		DescribeTable("saves the applicable result", func(first, next, want api.WorkloadUpdateReport) {
+			deliver()
+			first.UpdateCount = workload.UpdateCount
+			next.UpdateCount = workload.UpdateCount
+			save(first)
+			save(next)
+
+			status := getStatus()
+			Expect(status.ControllerUpdateCount).To(Equal(workload.UpdateCount))
+			Expect(status.ControllerUpdateState).To(Equal(want.State))
+			Expect(status.ControllerUpdateReason).To(Equal(want.Reason))
+			Expect(status.ControllerUpdateMessage).To(Equal(want.Message))
+			Expect(status.WorkloadRunnerUID).To(Equal(want.RunnerUid))
+			Expect(status.ControllerObservedGeneration).To(Equal(convutils.Deref(want.ObservedGeneration, 0)))
+		},
+			Entry("a late delivery preserves the failure and its diagnostic", failure, delivered, failure),
+			Entry("a late Pending report preserves Delivered", delivered, pending, delivered),
+			Entry("a replacement runner can report a new failure at a lower generation", failure, replacementFailure, replacementFailure),
+		)
+	})
+
 	It("preserves a late acceptance separately from the current failure and ignores stale observations", func() {
 		older := workload.UpdateCount
 		deliver()

@@ -598,6 +598,45 @@ var _ = Describe("WorkloadsV2Impl", func() {
 			Expect(status().ToUpdateStatus()).To(Equal(api.WorkloadUpdateStatus{UpdateCount: 120, State: api.WORKLOADUPDATESTATE_PENDING}))
 		})
 
+		It("waits for an in-flight report on 120 before admitting the PUT for 130", func() {
+			getUpdatesForTest(router, randoms, 0, 50, emptyClusterReports)
+			getUpdatesForTest(router, randoms, 120, 50, api.ClusterSyncReport{Updates: []api.ClusterSyncReportUpdate{
+				{Id: id, UpdateCount: 120, UpdateAttemptTime: time.Now(), Message: convutils.Ref("runner update failed")},
+			}})
+			Expect(status().ToUpdateStatus().State).To(Equal(api.WORKLOADUPDATESTATE_FAILED))
+
+			db := runaidb.DB()
+			feedback := db.Begin()
+			defer func() { _ = feedback.Rollback() }()
+			rows, err := feedback.Exec("UPDATE sync_status SET controller_update_count = 120, controller_update_state = ? WHERE workload_id = ?",
+				api.WORKLOADUPDATEREPORTSTATE_PENDING, id)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(rows).To(Equal(int64(1)))
+			var feedbackPID int
+			Expect(feedback.Raw("SELECT pg_backend_pid()").Row().Scan(&feedbackPID)).To(Succeed())
+
+			response := make(chan *httptest.ResponseRecorder, 1)
+			go func() {
+				defer GinkgoRecover()
+				response <- tryToUpdateWorkloadForTest(router, randoms, id, &update)
+			}()
+			// Commit only once the PUT has passed its initial check and is waiting on the feedback transaction.
+			Eventually(func() (bool, error) {
+				var waiting bool
+				err := db.Raw("SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE ? = ANY(pg_blocking_pids(pid)))", feedbackPID).Row().Scan(&waiting)
+				return waiting, err
+			}, 10*time.Second).Should(BeTrue())
+			Expect(feedback.Commit()).To(Succeed())
+
+			var resp *httptest.ResponseRecorder
+			Eventually(response, 10*time.Second).Should(Receive(&resp))
+			Expect(resp.Code).To(Equal(http.StatusConflict))
+			Expect(resp.Body.String()).To(ContainSubstring("120"))
+			row, dbErr := dao.DbGetWorkload(ctx, id, nil)
+			Expect(dbErr).To(BeNil())
+			Expect(row.UpdateCount).To(Equal(int64(120)))
+		})
+
 		It("admits only the first commit when a second PUT overlaps the archive", func() {
 			getUpdatesForTest(router, randoms, 0, 50, emptyClusterReports)
 			report(120, api.WORKLOADUPDATEREPORTSTATE_ACCEPTED)
