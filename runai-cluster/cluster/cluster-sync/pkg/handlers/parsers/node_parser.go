@@ -71,9 +71,16 @@ const (
 )
 
 var (
-	nvidiaComponentNameToConditionType = map[string]string{
-		"container-toolkit": MissingNvidiaContainerToolkit,
-		"dcgm-exporter":     MissingNvidiaDcgmExporter,
+	knownNotReadyConditionTypes = map[string]bool{
+		NodeNotReadyConditionType:     true,
+		"MemoryPressure":              true,
+		"DiskPressure":                true,
+		"PIDPressure":                 true,
+		"NetworkUnavailable":          true,
+		SchedulingDisabled:            true,
+		UndrainedMigratedNode:         true,
+		MissingNvidiaContainerToolkit: true,
+		MissingNvidiaDcgmExporter:     true,
 	}
 
 	// https://github.com/RadeonOpenCompute/k8s-device-plugin/tree/master/cmd/k8s-node-labeller#deployment
@@ -86,18 +93,6 @@ var (
 		"AI": "Arctic Islands",
 		"RV": "Raven",
 		"NV": "Navi",
-	}
-
-	knownNotReadyConditionTypes = map[string]bool{
-		NodeNotReadyConditionType:     true,
-		"MemoryPressure":              true,
-		"DiskPressure":                true,
-		"PIDPressure":                 true,
-		"NetworkUnavailable":          true,
-		SchedulingDisabled:            true,
-		UndrainedMigratedNode:         true,
-		MissingNvidiaContainerToolkit: true,
-		MissingNvidiaDcgmExporter:     true,
 	}
 
 	knownMissingPrerequisiteConditionTypes = map[string]bool{
@@ -332,21 +327,131 @@ func gpuFractioningSupported(clusterInfoCm *corev1.ConfigMap) (bool, error) {
 	return true, nil
 }
 
+type nvidiaComponentSpec struct {
+	name          string
+	conditionType string
+}
+
+// NvidiaComponentsReader knows what marks a component as present on a node for one GPU Operator mode.
+type NvidiaComponentsReader interface {
+	Components() []nvidiaComponentSpec
+	DeployedLabels(component string) []string
+	PodSelectors(component string) []client.MatchingLabels
+}
+
+type ClusterPolicyNodeLabelsReader struct {
+	nodeLabelNvidiaContainerToolkit string
+	nodeLabelNvidiaDcgmExporter     string
+}
+
+func (r ClusterPolicyNodeLabelsReader) Components() []nvidiaComponentSpec {
+	return []nvidiaComponentSpec{
+		{name: "nvidia-container-toolkit", conditionType: MissingNvidiaContainerToolkit},
+		{name: "nvidia-dcgm-exporter", conditionType: MissingNvidiaDcgmExporter},
+	}
+}
+
+func (r ClusterPolicyNodeLabelsReader) DeployedLabels(component string) []string {
+	switch component {
+	case "nvidia-container-toolkit":
+		return appendNonEmptyUnique([]string{"nvidia.com/gpu.deploy.container-toolkit"}, r.nodeLabelNvidiaContainerToolkit)
+	case "nvidia-dcgm-exporter":
+		return appendNonEmptyUnique([]string{"nvidia.com/gpu.deploy.dcgm-exporter"}, r.nodeLabelNvidiaDcgmExporter)
+	default:
+		return nil
+	}
+}
+
+func (r ClusterPolicyNodeLabelsReader) PodSelectors(component string) []client.MatchingLabels {
+	switch component {
+	case "nvidia-container-toolkit":
+		return matchingAppLabels("nvidia-container-toolkit", "nvidia-container-toolkit-daemonset", "container-toolkit-daemonset", "container-toolkit")
+	case "nvidia-dcgm-exporter":
+		return matchingAppLabels("nvidia-dcgm-exporter", "nvidia-dcgm-exporter-daemonset", "dcgm-exporter-daemonset", "dcgm-exporter")
+	default:
+		return nil
+	}
+}
+
+type GPUClusterNodeLabelsReader struct{}
+
+func (GPUClusterNodeLabelsReader) Components() []nvidiaComponentSpec {
+	return []nvidiaComponentSpec{
+		{name: "nvidia-dra-driver-kubelet-plugin", conditionType: MissingNvidiaContainerToolkit},
+		{name: "nvidia-dcgm-exporter-dra", conditionType: MissingNvidiaDcgmExporter},
+	}
+}
+
+func (GPUClusterNodeLabelsReader) DeployedLabels(component string) []string {
+	switch component {
+	case "nvidia-dcgm-exporter-dra":
+		return []string{"nvidia.com/gpu.deploy.dcgm-exporter-dra"}
+	default:
+		return nil
+	}
+}
+
+func (GPUClusterNodeLabelsReader) PodSelectors(component string) []client.MatchingLabels {
+	switch component {
+	case "nvidia-dra-driver-kubelet-plugin":
+		return []client.MatchingLabels{{"app": "nvidia-dra-driver-kubelet-plugin"}}
+	case "nvidia-dcgm-exporter-dra":
+		return matchingAppLabels("nvidia-dcgm-exporter-dra", "dcgm-exporter-dra")
+	default:
+		return nil
+	}
+}
+
+func appendNonEmptyUnique(labels []string, extra string) []string {
+	if extra == "" {
+		return labels
+	}
+	for _, label := range labels {
+		if label == extra {
+			return labels
+		}
+	}
+	return append(labels, extra)
+}
+
+func matchingAppLabels(appValues ...string) []client.MatchingLabels {
+	// different gpu-operator versions have different labels on the components
+	appKeys := []string{"app", "app.kubernetes.io/name"}
+	result := make([]client.MatchingLabels, 0, len(appValues)*len(appKeys))
+	for _, appValue := range appValues {
+		for _, appKey := range appKeys {
+			result = append(result, client.MatchingLabels{appKey: appValue})
+		}
+	}
+	return result
+}
+
+func (nodeParser *NodeParser) selectNvidiaComponentsReader(node *corev1.Node) NvidiaComponentsReader {
+	if node.Labels["nvidia.com/gpu.deploy.dra-driver"] == "true" {
+		return GPUClusterNodeLabelsReader{}
+	}
+	return ClusterPolicyNodeLabelsReader{
+		nodeLabelNvidiaContainerToolkit: nodeParser.nodeLabelNvidiaContainerToolkit,
+		nodeLabelNvidiaDcgmExporter:     nodeParser.nodeLabelNvidiaDcgmExporter,
+	}
+}
+
 func (nodeParser *NodeParser) calculateMissingNvidiaComponentsConditions(node *corev1.Node) []swagger.NodeStatusConditionDetails {
 	if !shouldNodeHaveNvidiaComponents(node.Labels) {
 		return []swagger.NodeStatusConditionDetails{}
 	}
 
+	reader := nodeParser.selectNvidiaComponentsReader(node)
 	result := []swagger.NodeStatusConditionDetails{}
-	for nvidiaComponentName, conditionType := range nvidiaComponentNameToConditionType {
-		if nodeParser.isNodeLabeledWithNvidiaComponent(node, nvidiaComponentName) {
+	for _, component := range reader.Components() {
+		if isNodeLabeledWithNvidiaComponent(node, reader.DeployedLabels(component.name)) {
 			continue
 		}
 
-		foundOnNode, err := nodeParser.isNvidiaComponentPodRunningOnNode(node.Name, nvidiaComponentName)
+		foundOnNode, err := nodeParser.isNvidiaComponentPodRunningOnNode(node.Name, component.name, reader.PodSelectors(component.name))
 		if err != nil {
 			result = append(result, swagger.NodeStatusConditionDetails{
-				Type:    conditionType,
+				Type:    component.conditionType,
 				Reason:  "ErrorSearchingForNvidiaComponent",
 				Message: utils.Ref(err.Error()),
 			})
@@ -355,9 +460,9 @@ func (nodeParser *NodeParser) calculateMissingNvidiaComponentsConditions(node *c
 
 		if !foundOnNode {
 			result = append(result, swagger.NodeStatusConditionDetails{
-				Type:    conditionType,
-				Reason:  conditionType,
-				Message: utils.Ref(fmt.Sprintf("nvidia-%s pod is missing from node", nvidiaComponentName)),
+				Type:    component.conditionType,
+				Reason:  component.conditionType,
+				Message: utils.Ref(fmt.Sprintf("%s pod is missing from node", component.name)),
 			})
 		}
 	}
@@ -365,43 +470,20 @@ func (nodeParser *NodeParser) calculateMissingNvidiaComponentsConditions(node *c
 	return result
 }
 
-func (nodeParser *NodeParser) isNodeLabeledWithNvidiaComponent(node *corev1.Node, nvidiaComponentName string) bool {
-	dgxKey := fmt.Sprintf("nvidia.com/gpu.deploy.%s", nvidiaComponentName)
-	dgxValue := "true"
-
-	var labelKeyFromConfig string
-	switch nvidiaComponentName {
-	case "container-toolkit":
-		labelKeyFromConfig = nodeParser.nodeLabelNvidiaContainerToolkit
-	case "dcgm-exporter":
-		labelKeyFromConfig = nodeParser.nodeLabelNvidiaDcgmExporter
-	}
-
-	if labelKeyFromConfig == dgxKey {
-		labelKeyFromConfig = ""
-	}
-
-	for key, value := range node.Labels {
-		if value != dgxValue {
-			continue
-		}
-		if key == dgxKey {
-			return true
-		}
-		if labelKeyFromConfig != "" && key == labelKeyFromConfig {
+func isNodeLabeledWithNvidiaComponent(node *corev1.Node, deployedLabels []string) bool {
+	for _, labelKey := range deployedLabels {
+		if node.Labels[labelKey] == "true" {
 			return true
 		}
 	}
-
 	return false
 }
 
-func (nodeParser *NodeParser) isNvidiaComponentPodRunningOnNode(nodeName, nvidiaComponentName string) (bool, error) {
-	nvidiaComponentLabelOptions := getLabelSelectorsForNvidiaComponent(nvidiaComponentName)
+func (nodeParser *NodeParser) isNvidiaComponentPodRunningOnNode(nodeName, componentName string, selectors []client.MatchingLabels) (bool, error) {
 	podsByNodeNameFieldSelector := fields.OneTermEqualSelector(constants.NonRunaiPodByNodeNameIndexer, nodeName)
 
-	for _, nvidiaComponentLabelOption := range nvidiaComponentLabelOptions {
-		pods, err := nodeParser.listPodsWithFieldSelectorAndLabelOption(podsByNodeNameFieldSelector, nvidiaComponentLabelOption)
+	for _, selector := range selectors {
+		pods, err := nodeParser.listPodsWithFieldSelectorAndLabelOption(podsByNodeNameFieldSelector, selector)
 		if err != nil {
 			return false, err
 		}
@@ -411,7 +493,7 @@ func (nodeParser *NodeParser) isNvidiaComponentPodRunningOnNode(nodeName, nvidia
 		}
 	}
 
-	zap.S().Warnf("Couldn't find nvidia-%s pod running on node %s", nvidiaComponentName, nodeName)
+	zap.S().Warnf("Couldn't find %s pod running on node %s", componentName, nodeName)
 	return false, nil
 }
 
@@ -558,24 +640,6 @@ func findNodeCondition(node *corev1.Node, conditionType corev1.NodeConditionType
 func shouldNodeHaveNvidiaComponents(nodeLabels map[string]string) bool {
 	val, found := nodeLabels[config.Config().NvidiaGPULabel]
 	return found && val == "true"
-}
-
-func getLabelSelectorsForNvidiaComponent(nvidiaComponentName string) []client.ListOption {
-	// different gpu-operator versions have different labels on the components
-	appKeys := []string{"app", "app.kubernetes.io/name"}
-	appValues := []string{
-		fmt.Sprintf("nvidia-%s", nvidiaComponentName), fmt.Sprintf("nvidia-%s-daemonset", nvidiaComponentName),
-		fmt.Sprintf("%s-daemonset", nvidiaComponentName), nvidiaComponentName,
-	}
-
-	result := []client.ListOption{}
-	for _, appValue := range appValues {
-		for _, appKey := range appKeys {
-			result = append(result, client.MatchingLabels{appKey: appValue})
-		}
-	}
-
-	return result
 }
 
 func parseTaints(taints []corev1.Taint) []swagger.NodeTaint {
