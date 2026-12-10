@@ -19,6 +19,7 @@ import (
 	discoveryv1 "k8s.io/api/discovery/v1"
 	networkingv1 "k8s.io/api/networking/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -460,7 +461,7 @@ func (p *Plugin) deleteAuthProxy(
 	name string,
 	k8sClient client.Client,
 ) error {
-	return p.deleteResourcesIfOwned(ctx, runner, []managedResource{
+	cleanupErr := p.deleteResourcesIfOwned(ctx, runner, []managedResource{
 		{
 			object: &corev1.Service{
 				ObjectMeta: objectMeta(runner.Namespace, name),
@@ -474,6 +475,14 @@ func (p *Plugin) deleteAuthProxy(
 			description: "auth proxy deployment",
 		},
 	}, k8sClient)
+	// Only the proxy of a LeaderWorkerSet workload has a PodGroup. A cluster
+	// without the PodGroup API has none to delete.
+	if err := p.deleteIfOwned(
+		ctx, runner, newAuthProxyPodGroup(runner.Namespace, name), k8sClient, authProxyPodGroupDescription,
+	); err != nil && !meta.IsNoMatchError(err) {
+		cleanupErr = errors.Join(cleanupErr, err)
+	}
+	return cleanupErr
 }
 
 func objectMeta(namespace, name string) metav1.ObjectMeta {

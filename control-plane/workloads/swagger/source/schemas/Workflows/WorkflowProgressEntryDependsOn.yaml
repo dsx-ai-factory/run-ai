@@ -1,0 +1,7 @@
+type: array
+nullable: true
+description: The paths of the groups that a group depends on, which are the groups' names.
+items:
+  $ref: './WorkflowProgressEntryPath.yaml'
+example:
+  - prepare

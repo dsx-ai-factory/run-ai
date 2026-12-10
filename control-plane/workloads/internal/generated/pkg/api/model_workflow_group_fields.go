@@ -30,14 +30,14 @@ type WorkflowGroupFields struct {
 
 	// The name of the group's lead task. When the leader ends, the group ends with the leader's result, and the group's other tasks are stopped. Without a leader, the group ends when all its tasks have ended, and fails if any of them failed.
 	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
-	//Leader *string `json:"leader,omitempty" validate:"regexp=^[a-z][-a-z0-9]{0,62}$"`
-	Leader *string `json:"leader,omitempty" gorm:"" validate:"regexp=^[a-z][-a-z0-9]{0,62}$"`
+	//Leader *string `json:"leader,omitempty" validate:"regexp=^[a-z]([-a-z0-9]{0,61}[a-z0-9])?$"`
+	Leader *string `json:"leader,omitempty" gorm:"" validate:"regexp=^[a-z]([-a-z0-9]{0,61}[a-z0-9])?$"`
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
 
-	// The name of the group. It must be unique in the workflow, and begin with a letter. (mandatory)
+	// The name of the group. It must be unique in the workflow, begin with a letter, and end with a letter or a digit. (mandatory)
 	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
-	//Name *string `json:"name,omitempty" validate:"regexp=^[a-z][-a-z0-9]{0,62}$"`
-	Name *string `json:"name,omitempty" gorm:"" validate:"regexp=^[a-z][-a-z0-9]{0,62}$"`
+	//Name *string `json:"name,omitempty" validate:"regexp=^[a-z]([-a-z0-9]{0,61}[a-z0-9])?$"`
+	Name *string `json:"name,omitempty" gorm:"" validate:"regexp=^[a-z]([-a-z0-9]{0,61}[a-z0-9])?$"`
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
 
 	// A prioritized list of node pools for the scheduler to run the workload on. The scheduler will always try to use the first node pool before moving to the next one if the first is not available.
@@ -73,7 +73,7 @@ func AssertWorkflowGroupFieldsConstraints(obj WorkflowGroupFields) error {
 
 	//////////////////////// RUNAI END //////////////////////////
 	//////////////////////// RUNAI START (18.2) //////////////////////////
-	if patternErr := runaihttp.AssertPattern(obj.Leader, "Leader", "/^[a-z][-a-z0-9]{0,62}$/"); patternErr != nil {
+	if patternErr := runaihttp.AssertPattern(obj.Leader, "Leader", "/^[a-z]([-a-z0-9]{0,61}[a-z0-9])?$/"); patternErr != nil {
 		return &ParsingError{Param: "Leader", Err: patternErr}
 	}
 	if minLengthErr := runaihttp.AssertMinLength(obj.Leader, "Leader", 1); minLengthErr != nil {
@@ -87,7 +87,7 @@ func AssertWorkflowGroupFieldsConstraints(obj WorkflowGroupFields) error {
 
 	//////////////////////// RUNAI END //////////////////////////
 	//////////////////////// RUNAI START (18.2) //////////////////////////
-	if patternErr := runaihttp.AssertPattern(obj.Name, "Name", "/^[a-z][-a-z0-9]{0,62}$/"); patternErr != nil {
+	if patternErr := runaihttp.AssertPattern(obj.Name, "Name", "/^[a-z]([-a-z0-9]{0,61}[a-z0-9])?$/"); patternErr != nil {
 		return &ParsingError{Param: "Name", Err: patternErr}
 	}
 	if minLengthErr := runaihttp.AssertMinLength(obj.Name, "Name", 1); minLengthErr != nil {

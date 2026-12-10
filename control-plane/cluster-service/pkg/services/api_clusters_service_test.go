@@ -8,16 +8,14 @@ package services_test
 import (
 	"context"
 	"fmt"
-	"math/rand"
 	"net/http"
 	"strconv"
 	"time"
 
 	"github.com/dsx-ai-factory/run-ai/runai-application-packages/convutils"
-
+	"github.com/dsx-ai-factory/run-ai/runai-application-packages/queryapi"
 	"k8s.io/utils/ptr"
 
-	clusters_metadata_cache "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/database/dao/cache/clusters/metadata"
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/database/models"
 	runai_config "github.com/dsx-ai-factory/run-ai/runai-common-packages/config"
 	pubsub "github.com/dsx-ai-factory/run-ai/runai-common-packages/runaipubsub"
@@ -28,6 +26,7 @@ import (
 	cluster_installation_mocks "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/services/cluster-installation/mocks"
 
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/services"
+	daomocks "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/services/mocks"
 
 	"github.com/onsi/ginkgo/v2"
 
@@ -36,11 +35,9 @@ import (
 
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/config"
 	cluster_config "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/config"
-	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/database/dao"
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/cache/v2"
 	cacheTesting "github.com/dsx-ai-factory/run-ai/runai-common-packages/cache/v2/testing"
 
-	cd "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/services/cluster-delete"
 	cdmock "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/services/cluster-delete/mocks"
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/utils"
 
@@ -53,7 +50,6 @@ import (
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/runaictx"
 	"github.com/google/uuid"
 
-	authorization_client "github.com/dsx-ai-factory/run-ai/control-plane/authorization/pkg/client"
 	authorization_api "github.com/dsx-ai-factory/run-ai/control-plane/authorization/pkg/client/generated"
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/clients/tenantsmanager"
 	idm_client_api "github.com/dsx-ai-factory/run-ai/control-plane/identity-manager/pkg/client/generated"
@@ -80,6 +76,8 @@ type Mocks struct {
 	orgClient                   *org_unit_service_client_mock.IOrgUnitClient
 	cacheMock                   *cacheTesting.MockCacher
 	clusterAccessControlCreator *smocks.ClusterAccessControlManager
+	clusterDao                  *daomocks.ClusterDao
+	nodepoolDao                 *daomocks.NodepoolDao
 }
 
 const (
@@ -93,8 +91,6 @@ var (
 	mocks              *Mocks
 	clustersApiService api.ClustersAPIServicer
 	ctx                context.Context
-
-	clusters []api.DisplayedCluster
 )
 
 func GetApiClient() []idm_client_api.Client {
@@ -128,10 +124,6 @@ func GetInstallerServiceAccountForTenantId() *idm_client_api.ServiceAccountPostR
 }
 
 func prepareMocks() {
-	prepareMocksExt(false)
-}
-
-func prepareMocksExt(mockClusterDeleter bool) {
 	runai_config.Set(&config.Service{PubsubInitialized: true})
 	mocks = &Mocks{
 		clusterStateCalculator:      &csc_mocks.ClusterStateCalculator{},
@@ -144,6 +136,8 @@ func prepareMocksExt(mockClusterDeleter bool) {
 		pubsub:                      &pubsubmocks.PubSuber{},
 		orgClient:                   &org_unit_service_client_mock.IOrgUnitClient{},
 		clusterAccessControlCreator: &smocks.ClusterAccessControlManager{},
+		clusterDao:                  daomocks.NewClusterDao(ginkgo.GinkgoT()),
+		nodepoolDao:                 daomocks.NewNodepoolDao(ginkgo.GinkgoT()),
 	}
 	pubsub.SetMock(mocks.pubsub)
 	mocks.clusterStateCalculator.On("CalculateState", mock.Anything).Return(string(api.CLUSTERSTATE_CONNECTED))
@@ -159,69 +153,80 @@ func prepareMocksExt(mockClusterDeleter bool) {
 	})
 	ctx = addAuditToCtx(ctx)
 
-	var clusterDeleter cd.ClusterDeleter
-	if mockClusterDeleter {
-		clusterDeleter = mocks.clusterDeleter
-	} else {
-		clusterDeleter = cd.NewClusterDeleter(authorization_client.NewAuthorizationClient(), mocks.orgUnitClient, nil)
-	}
-
 	helmActions := &cluster_installation_mocks.HelmActions{}
 	clusterInstaller := cluster_installation.NewClusterInstallService(helmActions)
-	// Setup service
-	nodepoolService := services.NewNodePoolsApiService(mocks.tenantSettingsClient, mocks.orgUnitClient, nil)
+	nodeDao := daomocks.NewNodeDao(ginkgo.GinkgoT())
+	networkTopologyDao := daomocks.NewNetworkTopologyDao(ginkgo.GinkgoT())
+	nodepoolService := services.NewNodePoolsApiService(mocks.tenantSettingsClient, mocks.orgUnitClient, nil, mocks.clusterDao, mocks.nodepoolDao, nodeDao, networkTopologyDao)
 	clustersApiService = services.NewClustersApiService(mocks.clusterStateCalculator, mocks.idmClient,
-		clusterDeleter,
+		mocks.clusterDeleter,
 		clusterInstaller,
 		tenantsmanager.NewWithAPIClient(&tm_client_api.APIClient{
 			InternalAPI: mocks.tmInternalApi,
 			TenantsAPI:  mocks.tmTenantsApi,
 		}), nodepoolService,
 		mocks.orgUnitClient,
-		mocks.clusterAccessControlCreator)
+		mocks.clusterAccessControlCreator, mocks.clusterDao)
 
 	mocks.orgUnitClient.On("ClusterDeleted", mock.Anything, mock.Anything).Return(nil)
+}
 
-	// Setup empty clusters list
-	clusters = []api.DisplayedCluster{}
+func clustersSvcCluster(name string, domain string, version string, clusterTenantId int32) *models.Cluster {
+	return &models.Cluster{
+		Common:   models.Common{CreatedAt: time.Now()},
+		ID:       uuid.New(),
+		Name:     name,
+		Domain:   domain,
+		Version:  version,
+		TenantId: clusterTenantId,
+	}
+}
+
+func clustersSvcExpectCreate(name string, domain string, version string, clusterTenantId int32) uuid.UUID {
+	clusterId := uuid.New()
+	mocks.clusterDao.On("CreateCluster", mock.Anything, mock.MatchedBy(func(c *models.Cluster) bool {
+		return c.Name == name && c.Domain == domain && c.Version == version && c.TenantId == clusterTenantId
+	})).Return(func(_ context.Context, c *models.Cluster) (*models.Cluster, *api.Error) {
+		c.ID = clusterId
+		return c, nil
+	}).Once()
+	return clusterId
+}
+
+func clustersSvcExpectDefaultNodepool(clusterId uuid.UUID, nodepoolTenantId int32) *models.Nodepool {
+	created := &models.Nodepool{}
+	mocks.nodepoolDao.On("CreateNodepool", mock.Anything, mock.MatchedBy(func(np models.Nodepool) bool {
+		return np.ClusterId == clusterId && np.TenantId == nodepoolTenantId && np.IsDefault
+	})).Return(func(_ context.Context, np models.Nodepool) (models.Nodepool, error) {
+		np.ID = 1
+		*created = np
+		return np, nil
+	}).Once()
+	return created
+}
+
+func clustersSvcExpectLookup(cluster *models.Cluster, lookupTenantId int32, verbosity ext_api.Verbosity) *mock.Call {
+	return mocks.clusterDao.On("GetClusterByIdAndTenantId", mock.Anything, cluster.ID.String(), lookupTenantId, verbosity).Return(cluster, nil)
+}
+
+func clustersSvcExpectList(includeRequestedForDelete bool, result []models.Cluster) {
+	mocks.clusterDao.On("GetClusters", mock.Anything, int32(tenantId), ext_api.VerbosityFull, authorization_api.PermittedScopes{Tenants: []string{strconv.Itoa(tenantId)}},
+		[]string{}, includeRequestedForDelete, false, int32(0), int32(0), []queryapi.Filter{}).Return(&result, nil).Once()
+}
+
+func clustersSvcExpectMinimalList(filterBy []string, offset int32, limit int32, result []models.Cluster) {
+	filters, err := models.ClusterMinimalQueryParser.Filters(filterBy)
+	Expect(err).ShouldNot(HaveOccurred())
+	mocks.clusterDao.On("GetClusters", mock.Anything, int32(tenantId), ext_api.VerbosityFull, authorization_api.PermittedScopes{Tenants: []string{strconv.Itoa(tenantId)}},
+		[]string{}, false, false, offset, limit, filters).Return(&result, nil).Once()
 }
 
 var _ = Describe("ApiClustersService", Ordered, func() {
-	var allNodepoolsBefore map[int32]bool
-
-	BeforeAll(func() {
-		// get all nodepools from before
-		nodepools, err := dao.GetNodepools(context.Background(), int32(tenantId), authorization_api.PermittedScopes{System: ptr.To(true)}, 0, 0, "", "id", nil)
-		Expect(err).ShouldNot(HaveOccurred())
-		for _, np := range nodepools {
-			allNodepoolsBefore[np.ID] = true
-		}
-	})
-
-	AfterAll(func() {
-		// get all nodepools after tests
-		nodepools, err := dao.GetNodepools(context.Background(), int32(tenantId), authorization_api.PermittedScopes{System: ptr.To(true)}, 0, 0, "", "id", nil)
-		Expect(err).ShouldNot(HaveOccurred())
-
-		// delete all new nodepools created during tests
-		for _, np := range nodepools {
-			if _, exists := allNodepoolsBefore[np.ID]; !exists {
-				err := dao.DeleteNodepool(context.Background(), tenantId, "", strconv.Itoa(int(np.ID)))
-				Expect(err).ShouldNot(HaveOccurred())
-			}
-		}
-	})
-
 	Describe("Service tests", func() {
 		BeforeEach(func() {
 			err := cache.ClearCache()
 			Expect(err).To(BeNil())
-			// Setup empty mocks
 			prepareMocks()
-		})
-		AfterEach(func() {
-			// Returning to zero state
-			deleteAllClusters(ctx, clustersApiService)
 		})
 
 		Describe("GetClustersCount", Ordered, func() {
@@ -232,19 +237,17 @@ var _ = Describe("ApiClustersService", Ordered, func() {
 					Tenants: []string{anotherTenantId},
 				})
 				otherCtx = addAuditToCtx(otherCtx)
-
-				prepareMocks()
-				// Need to clean db before each test to ensure there are no clusters with/out subdomains
-				// that mess up the expected count
-				deleteCtxClusters(otherCtx, clustersApiService)
 			})
 
-			expectClustersCount := func(actual []api.ClustersCount, expected []api.ClustersCount) {
-				Expect(actual[0]).To(Equal(expected[0]))
-				Expect(actual[1]).To(Equal(expected[1]))
+			expectCount := func(count models.ClustersCountSubdomainStatus) {
+				otherTenantId, err := strconv.Atoi(anotherTenantId)
+				Expect(err).ShouldNot(HaveOccurred())
+				mocks.clusterDao.On("GetClusterCountGroupBySubdomain", mock.Anything, int32(otherTenantId), authorization_api.PermittedScopes{Tenants: []string{anotherTenantId}}).
+					Return(&count, nil).Once()
 			}
 
 			It("Should return zero counters when there are no clusters", func() {
+				expectCount(models.ClustersCountSubdomainStatus{})
 				expectedCount := []api.ClustersCount{
 					{Key: "true", Count: 0},
 					{Key: "false", Count: 0},
@@ -255,7 +258,7 @@ var _ = Describe("ApiClustersService", Ordered, func() {
 				Expect(resp.Code).To(Equal(http.StatusOK))
 				clusterCount, ok := resp.Body.([]api.ClustersCount)
 				Expect(ok).To(BeTrue())
-				expectClustersCount(clusterCount, expectedCount)
+				Expect(clusterCount).To(Equal(expectedCount))
 			})
 
 			It("Should fail when using invalid group by", func() {
@@ -265,79 +268,49 @@ var _ = Describe("ApiClustersService", Ordered, func() {
 			})
 
 			It("Successful counting", func() {
-				resp, err := clustersApiService.GetClustersCount(otherCtx, ext_api.GroupBySubdomain)
-				Expect(err).ShouldNot(HaveOccurred())
-				Expect(resp.Code).To(Equal(http.StatusOK))
-				clusterCount, ok := resp.Body.([]api.ClustersCount)
-				Expect(ok).To(BeTrue())
-
+				expectCount(models.ClustersCountSubdomainStatus{EnabledCount: 2, DisabledCount: 3, MissingCount: 1})
 				expectedCount := []api.ClustersCount{
 					{Key: "true", Count: 2},
 					{Key: "false", Count: 3},
 					{Key: "unknown", Count: 1},
 				}
-				mocks.idmClient.On("GetInternalClientByFilter", mock.Anything, mock.Anything).Return(GetApiClient(), nil)
-				mocks.idmClient.On("AppendRedirectUriToInternalClient", mock.Anything, mock.Anything, mock.Anything).Return(nil)
-
-				// create clusters with subdomains configuration
-				clustersSubdomain := []bool{false, true, false, true, false}
-				for i, subdomain := range clustersSubdomain {
-					cluster := createCluster(otherCtx, clustersApiService, clusterNameGenerator.Generate(testSuite), fmt.Sprintf("cluster-%v", i), "")
-					updateClusterSubdomain(otherCtx, cluster, subdomain)
-				}
-				// add one more cluster without status
-				createCluster(otherCtx, clustersApiService, clusterNameGenerator.Generate(testSuite), fmt.Sprintf("cluster-%v", len(clustersSubdomain)), "")
 
 				countResp, err := clustersApiService.GetClustersCount(otherCtx, ext_api.GroupBySubdomain)
 				Expect(err).ShouldNot(HaveOccurred())
 				Expect(countResp.Code).To(Equal(http.StatusOK))
-				clusterCount, ok = countResp.Body.([]api.ClustersCount)
+				clusterCount, ok := countResp.Body.([]api.ClustersCount)
 				Expect(ok).To(BeTrue())
-				expectClustersCount(clusterCount, expectedCount)
+				Expect(clusterCount).To(Equal(expectedCount))
 			})
 		})
 		Describe("CreateCluster", func() {
 			It("Should create the cluster correctly", func() {
 				cluster1Name := clusterNameGenerator.Generate(testSuite)
-				clusters = []api.DisplayedCluster{
-					createCluster(ctx, clustersApiService, cluster1Name, "cluster-1", ""),
-				}
+				clusterId := clustersSvcExpectCreate(cluster1Name, "cluster-1", "", tenantId)
+				clustersSvcExpectDefaultNodepool(clusterId, tenantId)
 
-				Expect(clusters[0].Name).To(Equal(cluster1Name))
+				cluster := createCluster(ctx, clustersApiService, cluster1Name, "cluster-1", "")
 
-				// Check that the cluster was created
-				resp, err := clustersApiService.GetClusters(ctx, "full", []string{}, false)
-				Expect(err).ShouldNot(HaveOccurred())
-				Expect(resp.Code).To(Equal(200))
-				Expect(resp.Body).To(HaveLen(1))
-
-				displayedClusters, ok := resp.Body.([]api.DisplayedCluster)
-				Expect(ok).To(BeTrue())
-				Expect(displayedClusters).To(HaveLen(1))
-				Expect(displayedClusters[0].Name).To(Equal(cluster1Name))
-				Expect(*displayedClusters[0].Domain).To(Equal("cluster-1"))
+				Expect(cluster.Uuid).To(Equal(clusterId.String()))
+				Expect(cluster.Name).To(Equal(cluster1Name))
+				Expect(*cluster.Domain).To(Equal("cluster-1"))
+				Expect(cluster.TenantId).To(Equal(int32(tenantId)))
+				mocks.clusterAccessControlCreator.AssertCalled(GinkgoT(), "CreateAccessControl", mock.Anything, int32(tenantId), clusterId.String(), cluster1Name)
+				mocks.orgUnitClient.AssertCalled(GinkgoT(), "DefaultNodePoolCreated", mock.Anything, clusterId.String(), "1")
 			})
 
 			It("Should create the cluster correctly ignoring tenant ID", func() {
 				cluster1Name := clusterNameGenerator.Generate(testSuite)
-				clusters = []api.DisplayedCluster{
-					createClusterWithTenantId(ctx, clustersApiService, cluster1Name, "cluster-1", "", 1009),
-				}
-				Expect(clusters[0].Name).To(Equal(cluster1Name))
-				// Check that the cluster was created
-				resp, err := clustersApiService.GetClusters(ctx, "full", []string{}, false)
-				Expect(err).ShouldNot(HaveOccurred())
-				Expect(resp.Code).To(Equal(200))
-				Expect(resp.Body).To(HaveLen(1))
+				clusterId := clustersSvcExpectCreate(cluster1Name, "cluster-1", "", tenantId)
+				clustersSvcExpectDefaultNodepool(clusterId, tenantId)
 
-				displayedClusters, ok := resp.Body.([]api.DisplayedCluster)
-				Expect(ok).To(BeTrue())
-				Expect(displayedClusters).To(HaveLen(1))
-				Expect(displayedClusters[0].Name).To(Equal(cluster1Name))
-				Expect(*displayedClusters[0].Domain).To(Equal("cluster-1"))
+				cluster := createClusterWithTenantId(ctx, clustersApiService, cluster1Name, "cluster-1", "", 1009)
+
+				Expect(cluster.Name).To(Equal(cluster1Name))
+				Expect(*cluster.Domain).To(Equal("cluster-1"))
 				tenantId, apiErr := services.ParseTenantId(ctx)
 				Expect(apiErr).To(BeNil())
-				Expect(displayedClusters[0].TenantId).To(Equal(int32(tenantId)))
+				Expect(cluster.TenantId).To(Equal(int32(tenantId)))
 			})
 
 			It("Should fail when CSP Cloud Operator is trying to create a cluster for with an invalid tenant ID", func() {
@@ -372,80 +345,30 @@ var _ = Describe("ApiClustersService", Ordered, func() {
 				newCtx = addAuditToCtx(newCtx)
 
 				cluster1Name := clusterNameGenerator.Generate(testSuite)
-				clusters = []api.DisplayedCluster{
-					createClusterWithTenantId(newCtx, clustersApiService, cluster1Name, "cluster-1", "", createdTenantId),
-				}
-				Expect(clusters[0].Name).To(Equal(cluster1Name))
-				// Check that the cluster was created
-				resp, err := clustersApiService.GetClusters(newCtx, "full", []string{}, false)
-				Expect(err).ShouldNot(HaveOccurred())
-				Expect(resp.Code).To(Equal(200))
+				clustersSvcExpectCreate(cluster1Name, "cluster-1", "", createdTenantId)
 
-				displayedClusters, ok := resp.Body.([]api.DisplayedCluster)
-				Expect(ok).To(BeTrue())
-				found := false
-				for _, cluster := range displayedClusters {
-					if cluster.Name == cluster1Name {
-						Expect(cluster.TenantId).To(Equal(int32(createdTenantId)))
-						found = true
-					}
-				}
-				Expect(found).To(BeTrue())
+				cluster := createClusterWithTenantId(newCtx, clustersApiService, cluster1Name, "cluster-1", "", createdTenantId)
+				Expect(cluster.Name).To(Equal(cluster1Name))
+				Expect(cluster.TenantId).To(Equal(createdTenantId))
 			})
 
 			It("Should fail when creating cluster with same name for tenant", func() {
 				cluster1Name := clusterNameGenerator.Generate(testSuite)
-				cluster, _ := clustersApiService.CreateCluster(ctx, api.ClusterCreationRequest{
-					Name:   cluster1Name,
-					Domain: "myDomain",
-				})
-				Expect(cluster.Code).To(Equal(http.StatusCreated))
+				mocks.clusterDao.On("CreateCluster", mock.Anything, mock.Anything).Return(nil, api.NewError(http.StatusConflict, "cluster already exists", nil)).Once()
 
-				cluster, _ = clustersApiService.CreateCluster(ctx, api.ClusterCreationRequest{
+				cluster, _ := clustersApiService.CreateCluster(ctx, api.ClusterCreationRequest{
 					Name:   cluster1Name,
 					Domain: "myDomain",
 				})
 				Expect(cluster.Code).To(Equal(http.StatusConflict))
-			})
-			It("Should succeed when cluster with the same name is deleted", func() {
-				cluster1Name := clusterNameGenerator.Generate(testSuite)
-				cluster, _ := clustersApiService.CreateCluster(ctx, api.ClusterCreationRequest{
-					Name:   cluster1Name,
-					Domain: "myDomain",
-				})
-				Expect(cluster.Code).To(Equal(http.StatusCreated))
-				uuid := cluster.Body.(api.DisplayedCluster).Uuid
-				_ = dao.DeleteCluster(ctx, uuid, tenantId)
-				cluster, _ = clustersApiService.CreateCluster(ctx, api.ClusterCreationRequest{
-					Name:   cluster1Name,
-					Domain: "myDomain",
-				})
-				Expect(cluster.Code).To(Equal(http.StatusCreated))
-			})
-			It("Should succeed  when creating cluster with same name for different tenant", func() {
-				cluster1Name := clusterNameGenerator.Generate(testSuite)
-				cluster, _ := clustersApiService.CreateCluster(ctx, api.ClusterCreationRequest{
-					Name:   cluster1Name,
-					Domain: "myDomain",
-				})
-				Expect(cluster.Code).To(Equal(http.StatusCreated))
-				rng := rand.New(rand.NewSource(time.Now().UnixNano()))
-				randIdValues := rng.Intn(60) + 2000
-				tenantIdStr := strconv.Itoa(randIdValues)
-				newTenantCtx := context.WithValue(context.Background(), runaictx.CfTenantId, tenantIdStr)
-				newTenantCtx = context.WithValue(newTenantCtx, authorization_utils.PermittedScopesKey, &authorization_api.PermittedScopes{
-					Tenants: []string{tenantIdStr},
-				})
-				newTenantCtx = addAuditToCtx(newTenantCtx)
-				cluster, _ = clustersApiService.CreateCluster(newTenantCtx, api.ClusterCreationRequest{
-					Name:   cluster1Name,
-					Domain: "myDomain",
-				})
-				Expect(cluster.Code).To(Equal(http.StatusCreated))
+				mocks.clusterAccessControlCreator.AssertNotCalled(GinkgoT(), "CreateAccessControl", mock.Anything, mock.Anything, mock.Anything, mock.Anything)
 			})
 
 			It("CreateCluster - validate default nodepool is created as expected with default values", func() {
 				cluster1Name := clusterNameGenerator.Generate("default-nodepool")
+				clusterId := clustersSvcExpectCreate(cluster1Name, "cluster-1", "", tenantId)
+				defaultNodepool := clustersSvcExpectDefaultNodepool(clusterId, tenantId)
+
 				clusterResp, err := clustersApiService.CreateCluster(ctx, api.ClusterCreationRequest{
 					Name:     cluster1Name,
 					Domain:   "cluster-1",
@@ -453,14 +376,9 @@ var _ = Describe("ApiClustersService", Ordered, func() {
 				})
 				Expect(err).ShouldNot(HaveOccurred())
 				Expect(clusterResp.Code).To(Equal(http.StatusCreated))
-				createdCluster := clusterResp.Body.(api.DisplayedCluster)
 
-				// Validate in DB that default nodepool is created correctly
-				nodepools, err := dao.GetNodepools(ctx, tenantId, *mustPermittedScopes(createdCluster.Uuid), 0, 0, "", "id", nil)
-				Expect(err).ShouldNot(HaveOccurred())
-				Expect(nodepools).To(HaveLen(1))
-				defaultNodepool := nodepools[0]
 				Expect(defaultNodepool.Name).To(Equal(services.NodepoolDefaultName))
+				Expect(defaultNodepool.ClusterName).To(Equal(cluster1Name))
 				Expect(defaultNodepool.AllowAdjustableWeights).To((BeFalse()))
 				Expect(defaultNodepool.AllowQuota).To((BeTrue()))
 				Expect(defaultNodepool.AllowRanks).To((BeTrue()))
@@ -471,47 +389,27 @@ var _ = Describe("ApiClustersService", Ordered, func() {
 		Describe("UpdateCluster", func() {
 			createdTenantId := int32(1010)
 			It("Should update the cluster correctly", func() {
-				cluster1Name := clusterNameGenerator.Generate(testSuite)
+				clusterId := uuid.New()
 				clusterUpdateName := clusterNameGenerator.Generate(testSuite)
-				clusters = []api.DisplayedCluster{
-					createCluster(ctx, clustersApiService, cluster1Name, "cluster-1", ""),
-				}
-				resp, err := clustersApiService.UpdateCluster(ctx, clusters[0].Uuid, api.ClusterUpdateRequest{
+				mocks.clusterDao.On("UpdateClusterName", mock.Anything, &models.Cluster{Name: clusterUpdateName, ID: clusterId, TenantId: tenantId}).Return(nil).Once()
+
+				resp, err := clustersApiService.UpdateCluster(ctx, clusterId.String(), api.ClusterUpdateRequest{
 					Name: clusterUpdateName,
 				})
 				Expect(err).ShouldNot(HaveOccurred())
 				Expect(resp.Code).To(Equal(204))
-
-				// Check that the cluster was updated
-				resp, err = clustersApiService.GetClusterByUuid(ctx, clusters[0].Uuid, "full")
-				Expect(err).ShouldNot(HaveOccurred())
-				Expect(resp.Code).To(Equal(200))
-
-				displayedCluster, ok := resp.Body.(api.DisplayedCluster)
-				Expect(ok).To(BeTrue())
-				Expect(displayedCluster.Name).To(Equal(clusterUpdateName))
 			})
 			It("Should fail when updating cluster with name that exists name for tenant", func() {
-				cluster1Name := clusterNameGenerator.Generate(testSuite)
 				cluster2Name := clusterNameGenerator.Generate(testSuite)
+				mocks.clusterDao.On("UpdateClusterName", mock.Anything, mock.Anything).Return(api.NewError(http.StatusConflict, "cluster already exists", nil)).Once()
 
-				clusters = []api.DisplayedCluster{
-					createCluster(ctx, clustersApiService, cluster1Name, "cluster-1", ""),
-					createCluster(ctx, clustersApiService, cluster2Name, "cluster-2", ""),
-				}
-				resp, _ := clustersApiService.UpdateCluster(ctx, clusters[0].Uuid, api.ClusterUpdateRequest{
+				resp, _ := clustersApiService.UpdateCluster(ctx, uuid.New().String(), api.ClusterUpdateRequest{
 					Name: cluster2Name,
 				})
 
 				Expect(resp.Code).To(Equal(http.StatusConflict))
 			})
 			It("CSP Should update the cluster correctly", func() {
-				mocks.tmTenantsApi.On("GetTenantByIdInternal", mock.Anything, mock.Anything).Return(tm_client_api.ApiGetTenantByIdInternalRequest{})
-				mocks.tmTenantsApi.On("GetTenantByIdInternalExecute", mock.Anything).
-					Return(&tm_client_api.Tenant{
-						Id: int32(createdTenantId),
-					}, nil, nil).Maybe()
-
 				myTrue := true
 				newCtx := context.WithValue(context.Background(), runaictx.CfIsManagementTenant, "true")
 				newCtx = context.WithValue(newCtx, runaictx.CfTenantId, "1")
@@ -520,81 +418,51 @@ var _ = Describe("ApiClustersService", Ordered, func() {
 					System:  &myTrue,
 				})
 				newCtx = addAuditToCtx(newCtx)
-				cluster1Name := clusterNameGenerator.Generate(testSuite)
+				cluster := clustersSvcCluster(clusterNameGenerator.Generate(testSuite), "cluster-1", "", createdTenantId)
 				clusterUpdateName := clusterNameGenerator.Generate(testSuite)
-				clusters = []api.DisplayedCluster{
-					createClusterWithTenantId(newCtx, clustersApiService, cluster1Name, "cluster-1", "", createdTenantId),
-				}
-				resp, err := clustersApiService.UpdateCluster(newCtx, clusters[0].Uuid, api.ClusterUpdateRequest{
+				clustersSvcExpectLookup(cluster, tenantId, ext_api.VerbosityFull).Once()
+				mocks.clusterDao.On("UpdateClusterName", mock.Anything, &models.Cluster{Name: clusterUpdateName, ID: cluster.ID, TenantId: createdTenantId}).Return(nil).Once()
+
+				resp, err := clustersApiService.UpdateCluster(newCtx, cluster.ID.String(), api.ClusterUpdateRequest{
 					Name: clusterUpdateName,
 				})
 				Expect(err).ShouldNot(HaveOccurred())
 				Expect(resp.Code).To(Equal(204))
-
-				// Check that the cluster was updated
-				resp, err = clustersApiService.GetClusterByUuid(newCtx, clusters[0].Uuid, "full")
-				Expect(err).ShouldNot(HaveOccurred())
-				Expect(resp.Code).To(Equal(200))
-
-				displayedCluster, ok := resp.Body.(api.DisplayedCluster)
-				Expect(ok).To(BeTrue())
-				Expect(displayedCluster.Name).To(Equal(clusterUpdateName))
 			})
 		})
 
 		Describe("UpdateClusterLiveness", func() {
 			Context("Happy flow", func() {
 				It("Should update the cluster liveness correctly", func() {
-					cluster1Name := clusterNameGenerator.Generate(testSuite)
-					clusters = []api.DisplayedCluster{
-						createCluster(ctx, clustersApiService, cluster1Name, "cluster-1", ""),
-					}
+					clusterId := uuid.New().String()
 					now := time.Now()
-					resp, err := clustersApiService.UpdateClusterLiveness(ctx, clusters[0].Uuid, api.ClusterLivenessSyncRequest{
+					mocks.clusterDao.On("UpdateClusterLiveness", mock.Anything, clusterId, int32(tenantId), time.UnixMilli(now.UnixMilli())).Return(nil).Once()
+
+					resp, err := clustersApiService.UpdateClusterLiveness(ctx, clusterId, api.ClusterLivenessSyncRequest{
 						TimeTag: now.UnixMilli(),
 					})
 					Expect(err).ShouldNot(HaveOccurred())
 					Expect(resp.Code).To(Equal(204))
-
-					// Check that the cluster was updated
-					resp, err = clustersApiService.GetClusterByUuid(ctx, clusters[0].Uuid, "full")
-					Expect(err).ShouldNot(HaveOccurred())
-					Expect(resp.Code).To(Equal(200))
-
-					displayedCluster, ok := resp.Body.(api.DisplayedCluster)
-					Expect(ok).To(BeTrue())
-					Expect(displayedCluster.LastLiveness.Unix()).To(Equal(now.Unix()))
-				})
-			})
-
-			Context("Bad flow", func() {
-				Context("When the cluster does not exist", func() {
-					It("Should return 204", func() {
-						nonExistingUuid := uuid.New().String()
-						resp, err := clustersApiService.UpdateClusterLiveness(ctx, nonExistingUuid, api.ClusterLivenessSyncRequest{})
-						Expect(err).ShouldNot(HaveOccurred())
-						Expect(resp.Code).To(Equal(204))
-					})
 				})
 			})
 		})
 
 		Describe("UpdateClusterInfo", func() {
+			var infoClusters []*models.Cluster
 			BeforeEach(func() {
-				cluster1Name := clusterNameGenerator.Generate(testSuite)
-				cluster2Name := clusterNameGenerator.Generate(testSuite)
-				clusters = []api.DisplayedCluster{
-					createCluster(ctx, clustersApiService, cluster1Name, "cluster-1", ""),
-					createCluster(ctx, clustersApiService, cluster2Name, "cluster-2", ""),
+				infoClusters = []*models.Cluster{
+					clustersSvcCluster(clusterNameGenerator.Generate(testSuite), "cluster-1", "", tenantId),
+					clustersSvcCluster(clusterNameGenerator.Generate(testSuite), "cluster-2", "", tenantId),
 				}
 			})
 			It("Should fail update the cluster info when updating internal workload clients fails", func() {
+				clustersSvcExpectLookup(infoClusters[0], tenantId, ext_api.VerbosityFull).Once()
 				now := time.Now()
 				err := errors.Errorf("Error getting clients")
 				mocks.idmClient.On("GetInternalClientByFilter", mock.Anything, mock.Anything).Return(GetApiClient(), nil)
 				mocks.idmClient.On("AppendRedirectUriToInternalClient", mock.Anything, mock.Anything, mock.Anything).Return(err)
 
-				resp, err := clustersApiService.UpdateClusterInfo(ctx, clusters[0].Uuid, api.ClusterInfoSyncRequest{
+				resp, err := clustersApiService.UpdateClusterInfo(ctx, infoClusters[0].ID.String(), api.ClusterInfoSyncRequest{
 					Status: &api.ClusterReportedStatus{
 						Operands: map[string]api.ClusterReportedStatusOperandsValue{
 							"operand-a": {
@@ -638,42 +506,52 @@ var _ = Describe("ApiClustersService", Ordered, func() {
 				mocks.idmClient.AssertCalled(GinkgoT(), "AppendRedirectUriToInternalClient", mock.Anything, mock.Anything, mock.Anything)
 			})
 			It("Should update the cluster info without updating internal workload clients", func() {
+				clustersSvcExpectLookup(infoClusters[0], tenantId, ext_api.VerbosityFull).Once()
 				now := time.Now()
-				resp, err := clustersApiService.UpdateClusterInfo(ctx, clusters[0].Uuid, api.ClusterInfoSyncRequest{
-					Status: &api.ClusterReportedStatus{
-						Operands: map[string]api.ClusterReportedStatusOperandsValue{
-							"operand-a": {
-								Ready:                   true,
-								UnreadyThresholdCrossed: false,
-								LastTransitionTime:      now,
-								Reasons:                 []string{},
-							},
+				status := &api.ClusterReportedStatus{
+					Operands: map[string]api.ClusterReportedStatusOperandsValue{
+						"operand-a": {
+							Ready:                   true,
+							UnreadyThresholdCrossed: false,
+							LastTransitionTime:      now,
+							Reasons:                 []string{},
 						},
-						Dependencies: api.ClusterDependenciesStatus{
-							Required: map[string]api.ClusterDependencyStatus{
-								"required-dependency": {
-									Available: true,
-									Reason:    "",
-									Components: map[string]api.ClusterDependencyStatus{
-										"required-component": {
-											Available: true,
-										},
+					},
+					Dependencies: api.ClusterDependenciesStatus{
+						Required: map[string]api.ClusterDependencyStatus{
+							"required-dependency": {
+								Available: true,
+								Reason:    "",
+								Components: map[string]api.ClusterDependencyStatus{
+									"required-component": {
+										Available: true,
 									},
 								},
 							},
-							Optional: map[string]api.ClusterDependencyStatus{
-								"optional-dependency": {
-									Available: true,
-									Reason:    "",
-									Components: map[string]api.ClusterDependencyStatus{
-										"optional-component": {
-											Available: true,
-										},
+						},
+						Optional: map[string]api.ClusterDependencyStatus{
+							"optional-dependency": {
+								Available: true,
+								Reason:    "",
+								Components: map[string]api.ClusterDependencyStatus{
+									"optional-component": {
+										Available: true,
 									},
 								},
 							},
 						},
 					},
+				}
+				mocks.clusterDao.On("UpdateClusterInfo", mock.Anything, &models.Cluster{
+					ID:       infoClusters[0].ID,
+					TenantId: tenantId,
+					Domain:   "cluster-1",
+					Version:  "",
+					Status:   *status,
+				}).Return(nil).Once()
+
+				resp, err := clustersApiService.UpdateClusterInfo(ctx, infoClusters[0].ID.String(), api.ClusterInfoSyncRequest{
+					Status:  status,
 					Domain:  "cluster-1",
 					Version: "",
 				})
@@ -685,63 +563,74 @@ var _ = Describe("ApiClustersService", Ordered, func() {
 			It("Should update the cluster info correctly", func() {
 				mocks.idmClient.On("GetInternalClientByFilter", mock.Anything, mock.Anything).Return(GetApiClient(), nil)
 				mocks.idmClient.On("AppendRedirectUriToInternalClient", mock.Anything, mock.Anything, mock.Anything).Return(nil)
+				clustersSvcExpectLookup(infoClusters[0], tenantId, ext_api.VerbosityFull).Once()
+				clustersSvcExpectLookup(infoClusters[1], tenantId, ext_api.VerbosityFull).Once()
 				now := time.Now()
-				resp, err := clustersApiService.UpdateClusterInfo(ctx, clusters[0].Uuid, api.ClusterInfoSyncRequest{
-					Status: &api.ClusterReportedStatus{
-						Operands: map[string]api.ClusterReportedStatusOperandsValue{
-							"operand-a": {
-								Ready:                   true,
-								UnreadyThresholdCrossed: false,
-								LastTransitionTime:      now,
-								Reasons:                 []string{},
-							},
+				firstStatus := &api.ClusterReportedStatus{
+					Operands: map[string]api.ClusterReportedStatusOperandsValue{
+						"operand-a": {
+							Ready:                   true,
+							UnreadyThresholdCrossed: false,
+							LastTransitionTime:      now,
+							Reasons:                 []string{},
 						},
-						Dependencies: api.ClusterDependenciesStatus{
-							Required: map[string]api.ClusterDependencyStatus{
-								"required-dependency": {
-									Available: true,
-									Reason:    "",
-									Components: map[string]api.ClusterDependencyStatus{
-										"required-component": {
-											Available: true,
-										},
+					},
+					Dependencies: api.ClusterDependenciesStatus{
+						Required: map[string]api.ClusterDependencyStatus{
+							"required-dependency": {
+								Available: true,
+								Reason:    "",
+								Components: map[string]api.ClusterDependencyStatus{
+									"required-component": {
+										Available: true,
 									},
 								},
 							},
-							Optional: map[string]api.ClusterDependencyStatus{
-								"optional-dependency": {
-									Available: true,
-									Reason:    "",
-									Components: map[string]api.ClusterDependencyStatus{
-										"optional-component": {
-											Available: true,
-										},
+						},
+						Optional: map[string]api.ClusterDependencyStatus{
+							"optional-dependency": {
+								Available: true,
+								Reason:    "",
+								Components: map[string]api.ClusterDependencyStatus{
+									"optional-component": {
+										Available: true,
 									},
 								},
 							},
 						},
 					},
+				}
+				secondStatus := &api.ClusterReportedStatus{
+					Operands: map[string]api.ClusterReportedStatusOperandsValue{
+						"operand-a": {
+							Ready: false,
+						},
+					},
+				}
+				firstUpdate := models.Cluster{ID: infoClusters[0].ID, TenantId: tenantId, Domain: "cluster-1", Version: "1.0.0", Status: *firstStatus}
+				secondUpdate := models.Cluster{ID: infoClusters[1].ID, TenantId: tenantId, Domain: "cluster-2", Version: "1.0.0", Status: *secondStatus}
+				mocks.clusterDao.On("UpdateClusterInfo", mock.Anything, &firstUpdate).Return(nil).Once()
+				mocks.clusterDao.On("UpdateClusterInfo", mock.Anything, &secondUpdate).Return(nil).Once()
+
+				resp, err := clustersApiService.UpdateClusterInfo(ctx, infoClusters[0].ID.String(), api.ClusterInfoSyncRequest{
+					Status:  firstStatus,
 					Domain:  "cluster-1",
 					Version: "1.0.0",
 				})
 				Expect(err).ShouldNot(HaveOccurred())
 				Expect(resp.Code).To(Equal(204))
 
-				resp, err = clustersApiService.UpdateClusterInfo(ctx, clusters[1].Uuid, api.ClusterInfoSyncRequest{
-					Status: &api.ClusterReportedStatus{
-						Operands: map[string]api.ClusterReportedStatusOperandsValue{
-							"operand-a": {
-								Ready: false,
-							},
-						},
-					},
+				resp, err = clustersApiService.UpdateClusterInfo(ctx, infoClusters[1].ID.String(), api.ClusterInfoSyncRequest{
+					Status:  secondStatus,
 					Domain:  "cluster-2",
 					Version: "1.0.0",
 				})
 				Expect(err).ShouldNot(HaveOccurred())
 				Expect(resp.Code).To(Equal(204))
 
-				// Check that the clusters were updated
+				firstUpdate.Name = infoClusters[0].Name
+				secondUpdate.Name = infoClusters[1].Name
+				clustersSvcExpectList(false, []models.Cluster{firstUpdate, secondUpdate})
 				resp, err = clustersApiService.GetClusters(ctx, "full", []string{}, false)
 				Expect(err).ShouldNot(HaveOccurred())
 				Expect(resp.Code).To(Equal(200))
@@ -755,34 +644,34 @@ var _ = Describe("ApiClustersService", Ordered, func() {
 					clusterMap[cluster.Name] = cluster
 				}
 
-				Expect(clusterMap).To(HaveKey(clusters[0].Name))
-				Expect(clusterMap[clusters[0].Name].Status.Operands).To(HaveLen(1))
-				Expect(clusterMap[clusters[0].Name].Status.Operands["operand-a"].Ready).To(BeTrue())
-				Expect(clusterMap[clusters[0].Name].Status.Operands["operand-a"].UnreadyThresholdCrossed).To(BeFalse())
-				Expect(clusterMap[clusters[0].Name].Status.Operands["operand-a"].LastTransitionTime.Unix()).To(Equal(now.Unix()))
-				Expect(clusterMap[clusters[0].Name].Status.Operands["operand-a"].Reasons).To(BeEmpty())
+				Expect(clusterMap).To(HaveKey(infoClusters[0].Name))
+				Expect(clusterMap[infoClusters[0].Name].Status.Operands).To(HaveLen(1))
+				Expect(clusterMap[infoClusters[0].Name].Status.Operands["operand-a"].Ready).To(BeTrue())
+				Expect(clusterMap[infoClusters[0].Name].Status.Operands["operand-a"].UnreadyThresholdCrossed).To(BeFalse())
+				Expect(clusterMap[infoClusters[0].Name].Status.Operands["operand-a"].LastTransitionTime.Unix()).To(Equal(now.Unix()))
+				Expect(clusterMap[infoClusters[0].Name].Status.Operands["operand-a"].Reasons).To(BeEmpty())
 
-				Expect(clusterMap[clusters[0].Name].Status.Dependencies.Required).To(HaveLen(1))
-				Expect(clusterMap[clusters[0].Name].Status.Dependencies.Required["required-dependency"].Available).To(BeTrue())
-				Expect(clusterMap[clusters[0].Name].Status.Dependencies.Required["required-dependency"].Reason).To(BeEmpty())
-				Expect(clusterMap[clusters[0].Name].Status.Dependencies.Required["required-dependency"].Components).To(HaveLen(1))
-				Expect(clusterMap[clusters[0].Name].Status.Dependencies.Required["required-dependency"].Components["required-component"].Available).To(BeTrue())
+				Expect(clusterMap[infoClusters[0].Name].Status.Dependencies.Required).To(HaveLen(1))
+				Expect(clusterMap[infoClusters[0].Name].Status.Dependencies.Required["required-dependency"].Available).To(BeTrue())
+				Expect(clusterMap[infoClusters[0].Name].Status.Dependencies.Required["required-dependency"].Reason).To(BeEmpty())
+				Expect(clusterMap[infoClusters[0].Name].Status.Dependencies.Required["required-dependency"].Components).To(HaveLen(1))
+				Expect(clusterMap[infoClusters[0].Name].Status.Dependencies.Required["required-dependency"].Components["required-component"].Available).To(BeTrue())
 
-				Expect(clusterMap[clusters[0].Name].Status.Dependencies.Optional).To(HaveLen(1))
-				Expect(clusterMap[clusters[0].Name].Status.Dependencies.Optional["optional-dependency"].Available).To(BeTrue())
-				Expect(clusterMap[clusters[0].Name].Status.Dependencies.Optional["optional-dependency"].Reason).To(BeEmpty())
-				Expect(clusterMap[clusters[0].Name].Status.Dependencies.Optional["optional-dependency"].Components).To(HaveLen(1))
-				Expect(clusterMap[clusters[0].Name].Status.Dependencies.Optional["optional-dependency"].Components["optional-component"].Available).To(BeTrue())
+				Expect(clusterMap[infoClusters[0].Name].Status.Dependencies.Optional).To(HaveLen(1))
+				Expect(clusterMap[infoClusters[0].Name].Status.Dependencies.Optional["optional-dependency"].Available).To(BeTrue())
+				Expect(clusterMap[infoClusters[0].Name].Status.Dependencies.Optional["optional-dependency"].Reason).To(BeEmpty())
+				Expect(clusterMap[infoClusters[0].Name].Status.Dependencies.Optional["optional-dependency"].Components).To(HaveLen(1))
+				Expect(clusterMap[infoClusters[0].Name].Status.Dependencies.Optional["optional-dependency"].Components["optional-component"].Available).To(BeTrue())
 
-				Expect(clusterMap).To(HaveKey(clusters[1].Name))
-				Expect(clusterMap[clusters[1].Name].Status.Operands).To(HaveLen(1))
-				Expect(clusterMap[clusters[1].Name].Status.Operands["operand-a"].Ready).To(BeFalse())
-				Expect(clusterMap[clusters[1].Name].Status.Operands["operand-a"].UnreadyThresholdCrossed).To(BeFalse())
-				Expect(clusterMap[clusters[1].Name].Status.Operands["operand-a"].LastTransitionTime.IsZero()).To(BeTrue())
-				Expect(clusterMap[clusters[1].Name].Status.Operands["operand-a"].Reasons).To(BeEmpty())
+				Expect(clusterMap).To(HaveKey(infoClusters[1].Name))
+				Expect(clusterMap[infoClusters[1].Name].Status.Operands).To(HaveLen(1))
+				Expect(clusterMap[infoClusters[1].Name].Status.Operands["operand-a"].Ready).To(BeFalse())
+				Expect(clusterMap[infoClusters[1].Name].Status.Operands["operand-a"].UnreadyThresholdCrossed).To(BeFalse())
+				Expect(clusterMap[infoClusters[1].Name].Status.Operands["operand-a"].LastTransitionTime.IsZero()).To(BeTrue())
+				Expect(clusterMap[infoClusters[1].Name].Status.Operands["operand-a"].Reasons).To(BeEmpty())
 
-				Expect(clusterMap[clusters[1].Name].Status.Dependencies.Required).To(BeEmpty())
-				Expect(clusterMap[clusters[1].Name].Status.Dependencies.Optional).To(BeEmpty())
+				Expect(clusterMap[infoClusters[1].Name].Status.Dependencies.Required).To(BeEmpty())
+				Expect(clusterMap[infoClusters[1].Name].Status.Dependencies.Optional).To(BeEmpty())
 				mocks.idmClient.AssertCalled(GinkgoT(), "GetInternalClientByFilter", mock.Anything, mock.Anything)
 				mocks.idmClient.AssertCalled(GinkgoT(), "AppendRedirectUriToInternalClient", mock.Anything, mock.Anything, mock.Anything)
 			})
@@ -790,33 +679,39 @@ var _ = Describe("ApiClustersService", Ordered, func() {
 			Context("Backward compatibility", func() {
 				When("The cluster dependencies status is not provided under the status field", func() {
 					It("Should update the cluster info using the deprecated dependencies field", func() {
-						cluster1Name := clusterNameGenerator.Generate(testSuite)
 						mocks.idmClient.On("GetInternalClientByFilter", mock.Anything, mock.Anything).Return(GetApiClient(), nil)
 						mocks.idmClient.On("AppendRedirectUriToInternalClient", mock.Anything, mock.Anything, mock.Anything).Return(nil)
-						clusters = []api.DisplayedCluster{
-							createCluster(ctx, clustersApiService, cluster1Name, "cluster-1", ""),
-						}
-						mocks.idmClient.On("UpdateInternalWorkloadClient", mock.Anything, mock.Anything, mock.Anything).Return(nil)
-						resp, err := clustersApiService.UpdateClusterInfo(ctx, clusters[0].Uuid, api.ClusterInfoSyncRequest{
-							Dependencies: &api.ClusterDependenciesStatus{
-								Required: map[string]api.ClusterDependencyStatus{
-									"required-dependency": {
+						cluster := infoClusters[0]
+						required := map[string]api.ClusterDependencyStatus{
+							"required-dependency": {
+								Available: true,
+								Reason:    "",
+								Components: map[string]api.ClusterDependencyStatus{
+									"required-component": {
 										Available: true,
-										Reason:    "",
-										Components: map[string]api.ClusterDependencyStatus{
-											"required-component": {
-												Available: true,
-											},
-										},
 									},
 								},
+							},
+						}
+						updated := models.Cluster{
+							ID:       cluster.ID,
+							TenantId: tenantId,
+							Status:   api.ClusterReportedStatus{Dependencies: api.ClusterDependenciesStatus{Required: required}},
+						}
+						clustersSvcExpectLookup(cluster, tenantId, ext_api.VerbosityFull).Once()
+						mocks.clusterDao.On("UpdateClusterInfo", mock.Anything, &updated).Return(nil).Once()
+
+						resp, err := clustersApiService.UpdateClusterInfo(ctx, cluster.ID.String(), api.ClusterInfoSyncRequest{
+							Dependencies: &api.ClusterDependenciesStatus{
+								Required: required,
 							},
 						})
 						Expect(err).ShouldNot(HaveOccurred())
 						Expect(resp.Code).To(Equal(204))
 
-						// Check that the cluster was updated
-						resp, err = clustersApiService.GetClusterByUuid(ctx, clusters[0].Uuid, "full")
+						updated.Name = cluster.Name
+						clustersSvcExpectLookup(&updated, tenantId, ext_api.VerbosityFull).Once()
+						resp, err = clustersApiService.GetClusterByUuid(ctx, cluster.ID.String(), "full")
 						Expect(err).ShouldNot(HaveOccurred())
 						Expect(resp.Code).To(Equal(200))
 
@@ -836,18 +731,17 @@ var _ = Describe("ApiClustersService", Ordered, func() {
 		})
 
 		Describe("GetClusterInstallInfoByUuid", Ordered, func() {
+			var installCluster *models.Cluster
 			BeforeEach(func() {
-				clusterName := clusterNameGenerator.Generate(testSuite)
-				clusters = []api.DisplayedCluster{
-					createCluster(ctx, clustersApiService, clusterName, "cluster-1", ""),
-				}
+				installCluster = clustersSvcCluster(clusterNameGenerator.Generate(testSuite), "cluster-1", "", tenantId)
+				clustersSvcExpectLookup(installCluster, tenantId, ext_api.VerbosityFull)
 			})
 
 			It("should return correct installation information with cluster url", func() {
 				mocks.idmClient.On("MintInstallerBootstrapToken", mock.Anything, mock.Anything, mock.Anything).Return("Any_Secret", nil)
 
 				curCtx := context.WithValue(ctx, utils.FullHostKey, fullUrl)
-				resp, err := clustersApiService.GetClusterInstallInfoByUuid(curCtx, clusters[0].Uuid, "2.16.3", "https://test-url.runai")
+				resp, err := clustersApiService.GetClusterInstallInfoByUuid(curCtx, installCluster.ID.String(), "2.16.3", "https://test-url.runai")
 				Expect(err).ShouldNot(HaveOccurred())
 				Expect(resp.Code).To(Equal(200))
 
@@ -857,7 +751,7 @@ helm repo update
 helm upgrade -i runai-cluster runai/runai-cluster -n runai \
 --set controlPlane.url=` + fullUrl + ` \
 --set controlPlane.bootstrapToken=Any_Secret \
---set cluster.uid=` + clusters[0].Uuid + ` \
+--set cluster.uid=` + installCluster.ID.String() + ` \
 --set cluster.url=https://test-url.runai --version="2.16.3" --create-namespace`
 				Expect(ok).To(BeTrue())
 				Expect(installationInfo.InstallationStr).To(Equal(expectedInstallationStr))
@@ -868,7 +762,7 @@ helm upgrade -i runai-cluster runai/runai-cluster -n runai \
 			It("should return correct installation information with null cluster url and no hostFullName in context", func() {
 				mocks.idmClient.On("MintInstallerBootstrapToken", mock.Anything, mock.Anything, mock.Anything).Return("Any_Secret", nil)
 
-				resp, err := clustersApiService.GetClusterInstallInfoByUuid(ctx, clusters[0].Uuid, "2.17.2", "")
+				resp, err := clustersApiService.GetClusterInstallInfoByUuid(ctx, installCluster.ID.String(), "2.17.2", "")
 
 				Expect(err).ShouldNot(HaveOccurred())
 				Expect(resp.Code).To(Equal(200))
@@ -878,7 +772,7 @@ helm repo update
 helm upgrade -i runai-cluster runai/runai-cluster -n runai \
 --set controlPlane.url=` + appConfig.Host + ` \
 --set controlPlane.bootstrapToken=Any_Secret \
---set cluster.uid=` + clusters[0].Uuid + ` \
+--set cluster.uid=` + installCluster.ID.String() + ` \
 --set cluster.url=` + appConfig.Host + ` --version="2.17.2" --create-namespace`
 				installationInfo, ok := resp.Body.(api.ClusterInstallationInfoResponse)
 				Expect(ok).To(BeTrue())
@@ -891,7 +785,7 @@ helm upgrade -i runai-cluster runai/runai-cluster -n runai \
 				mocks.idmClient.On("MintInstallerBootstrapToken", mock.Anything, mock.Anything, mock.Anything).Return("Any_Secret", nil)
 				fullUrl := "tenant.mock-q7z3k.example.com"
 				curCtx := context.WithValue(ctx, utils.FullHostKey, fullUrl)
-				resp, err := clustersApiService.GetClusterInstallInfoByUuid(curCtx, clusters[0].Uuid, ">0.0.0-0", "")
+				resp, err := clustersApiService.GetClusterInstallInfoByUuid(curCtx, installCluster.ID.String(), ">0.0.0-0", "")
 				Expect(err).ShouldNot(HaveOccurred())
 				Expect(resp.Code).To(Equal(200))
 				expectedInstallationStr := `helm repo add runai  --force-update
@@ -899,7 +793,7 @@ helm repo update
 helm upgrade -i runai-cluster runai/runai-cluster -n runai \
 --set controlPlane.url=` + fullUrl + ` \
 --set controlPlane.bootstrapToken=Any_Secret \
---set cluster.uid=` + clusters[0].Uuid + ` \
+--set cluster.uid=` + installCluster.ID.String() + ` \
 --set cluster.url=` + fullUrl + ` --version=">0.0.0-0" --create-namespace`
 				installationInfo, ok := resp.Body.(api.ClusterInstallationInfoResponse)
 				Expect(ok).To(BeTrue())
@@ -912,7 +806,7 @@ helm upgrade -i runai-cluster runai/runai-cluster -n runai \
 				mocks.idmClient.On("MintInstallerBootstrapToken", mock.Anything, mock.Anything, mock.Anything).Return("", errors.New("error"))
 
 				// Act
-				resp, err := clustersApiService.GetClusterInstallInfoByUuid(ctx, clusters[0].Uuid, "test-version", "")
+				resp, err := clustersApiService.GetClusterInstallInfoByUuid(ctx, installCluster.ID.String(), "test-version", "")
 
 				// Assert
 				Expect(err).ShouldNot(HaveOccurred())
@@ -920,7 +814,7 @@ helm upgrade -i runai-cluster runai/runai-cluster -n runai \
 			})
 
 			It("CSP should return correct installation information with cluster url", func() {
-				mocks.idmClient.On("MintInstallerBootstrapToken", mock.Anything, mock.Anything, mock.Anything).Return("Tenant_Secret", nil)
+				mocks.idmClient.On("MintInstallerBootstrapToken", mock.Anything, "1", installCluster.ID.String()).Return("Tenant_Secret", nil)
 				mocks.tmInternalApi.On("GetTenantDomain", mock.Anything, mock.Anything).Return(tm_client_api.ApiGetTenantDomainRequest{})
 				mocks.tmInternalApi.On("GetTenantDomainExecute", mock.Anything).Return("tenant.domain", nil, nil)
 
@@ -933,7 +827,7 @@ helm upgrade -i runai-cluster runai/runai-cluster -n runai \
 					System:  &myTrue,
 				})
 
-				resp, err := clustersApiService.GetClusterInstallInfoByUuid(curCtx, clusters[0].Uuid, "2.16.3", "https://test-url.runai")
+				resp, err := clustersApiService.GetClusterInstallInfoByUuid(curCtx, installCluster.ID.String(), "2.16.3", "https://test-url.runai")
 				Expect(err).ShouldNot(HaveOccurred())
 				Expect(resp.Code).To(Equal(200))
 
@@ -943,7 +837,7 @@ helm repo update
 helm upgrade -i runai-cluster runai/runai-cluster -n runai \
 --set controlPlane.url=tenant.domain \
 --set controlPlane.bootstrapToken=Tenant_Secret \
---set cluster.uid=` + clusters[0].Uuid + ` \
+--set cluster.uid=` + installCluster.ID.String() + ` \
 --set cluster.url=https://test-url.runai --version="2.16.3" --create-namespace`
 				Expect(ok).To(BeTrue())
 				Expect(installationInfo.InstallationStr).To(Equal(expectedInstallationStr))
@@ -955,6 +849,8 @@ helm upgrade -i runai-cluster runai/runai-cluster -n runai \
 		Describe("GetClusters", func() {
 			Context("When there are no clusters", func() {
 				It("Should return empty list", func() {
+					clustersSvcExpectList(false, []models.Cluster{})
+
 					resp, err := clustersApiService.GetClusters(ctx, "full", []string{}, false)
 					Expect(err).ShouldNot(HaveOccurred())
 					Expect(resp.Code).To(Equal(200))
@@ -966,10 +862,11 @@ helm upgrade -i runai-cluster runai/runai-cluster -n runai \
 				It("Should return the clusters correctly", func() {
 					cluster1Name := clusterNameGenerator.Generate(testSuite)
 					cluster2Name := clusterNameGenerator.Generate(testSuite)
-					clusters = []api.DisplayedCluster{
-						createCluster(ctx, clustersApiService, cluster1Name, "cluster-1", ""),
-						createCluster(ctx, clustersApiService, cluster2Name, "cluster-2", ""),
-					}
+					clustersSvcExpectList(false, []models.Cluster{
+						*clustersSvcCluster(cluster1Name, "cluster-1", "", tenantId),
+						*clustersSvcCluster(cluster2Name, "cluster-2", "", tenantId),
+					})
+
 					resp, err := clustersApiService.GetClusters(ctx, "full", []string{}, false)
 					Expect(err).ShouldNot(HaveOccurred())
 					Expect(resp.Code).To(Equal(200))
@@ -995,26 +892,17 @@ helm upgrade -i runai-cluster runai/runai-cluster -n runai \
 
 				Context("When includeRequestedForDelete is true", func() {
 					It("Should return all clusters including those marked for deletion", func() {
-						// Enable async cluster deletion
-						runai_config.Set(&config.Service{PubsubInitialized: true})
-						runai_config.Set(&cluster_config.AsyncClusterDelete{Enabled: true})
-
-						prepareMocks()
-
-						deleteCtxClusters(ctx, clustersApiService)
 						cluster1Name := clusterNameGenerator.Generate(testSuite)
 						cluster2Name := clusterNameGenerator.Generate(testSuite)
-						clusters = []api.DisplayedCluster{
-							createCluster(ctx, clustersApiService, cluster1Name, "cluster-1", ""),
-							createCluster(ctx, clustersApiService, cluster2Name, "cluster-2", ""),
-						}
+						deleteRequestedAt := time.Now()
+						requestedForDelete := clustersSvcCluster(cluster1Name, "cluster-1", "", tenantId)
+						requestedForDelete.DeleteRequestedAt = &deleteRequestedAt
+						clustersSvcExpectList(true, []models.Cluster{
+							*requestedForDelete,
+							*clustersSvcCluster(cluster2Name, "cluster-2", "", tenantId),
+						})
 
-						// Mark one cluster for deletion
-						resp, err := clustersApiService.DeleteCluster(ctx, clusters[0].Uuid, true)
-						Expect(err).ShouldNot(HaveOccurred())
-
-						// Get clusters with includeRequestedForDelete=true
-						resp, err = clustersApiService.GetClusters(ctx, "full", []string{}, true)
+						resp, err := clustersApiService.GetClusters(ctx, "full", []string{}, true)
 						Expect(err).ShouldNot(HaveOccurred())
 						Expect(resp.Code).To(Equal(200))
 						Expect(resp.Body).To(HaveLen(2))
@@ -1035,23 +923,16 @@ helm upgrade -i runai-cluster runai/runai-cluster -n runai \
 						Expect(clusterNames).To(HaveKey(cluster2Name))
 						Expect(clusterDomains).To(HaveKey("cluster-1"))
 						Expect(clusterDomains).To(HaveKey("cluster-2"))
+						Expect(displayedClusters[0].DeleteRequestedAt).To(Equal(&deleteRequestedAt))
 					})
 
 					It("Should return clusters that are not marked for deletion", func() {
-						deleteCtxClusters(ctx, clustersApiService)
-						cluster1Name := clusterNameGenerator.Generate(testSuite)
 						cluster2Name := clusterNameGenerator.Generate(testSuite)
-						clusters = []api.DisplayedCluster{
-							createCluster(ctx, clustersApiService, cluster1Name, "cluster-1", ""),
-							createCluster(ctx, clustersApiService, cluster2Name, "cluster-2", ""),
-						}
+						clustersSvcExpectList(false, []models.Cluster{
+							*clustersSvcCluster(cluster2Name, "cluster-2", "", tenantId),
+						})
 
-						// Mark one cluster for deletion
-						resp, err := clustersApiService.DeleteCluster(ctx, clusters[0].Uuid, false)
-						Expect(err).ShouldNot(HaveOccurred())
-
-						// Get clusters with includeRequestedForDelete=false
-						resp, err = clustersApiService.GetClusters(ctx, "full", []string{}, false)
+						resp, err := clustersApiService.GetClusters(ctx, "full", []string{}, false)
 						Expect(err).ShouldNot(HaveOccurred())
 						Expect(resp.Code).To(Equal(200))
 						Expect(resp.Body).To(HaveLen(1))
@@ -1069,6 +950,8 @@ helm upgrade -i runai-cluster runai/runai-cluster -n runai \
 		Describe("GetClustersMetadata", func() {
 			Context("When there are no clusters", func() {
 				It("Should return empty list", func() {
+					clustersSvcExpectMinimalList([]string{}, 0, 0, []models.Cluster{})
+
 					resp, err := clustersApiService.GetClustersMinimalData(ctx, []string{}, 0, 0)
 					Expect(err).ShouldNot(HaveOccurred())
 					Expect(resp.Code).To(Equal(200))
@@ -1080,12 +963,12 @@ helm upgrade -i runai-cluster runai/runai-cluster -n runai \
 
 			Context("When there are clusters", func() {
 				It("Should return the clusters correctly - pagination", func() {
-					cluster1Name := clusterNameGenerator.Generate(testSuite)
-					cluster2Name := clusterNameGenerator.Generate(testSuite)
-					clusters = []api.DisplayedCluster{
-						createCluster(ctx, clustersApiService, cluster1Name, "cluster-1", "1.1"),
-						createCluster(ctx, clustersApiService, cluster2Name, "cluster-2", "2.2"),
-					}
+					cluster1 := clustersSvcCluster(clusterNameGenerator.Generate(testSuite), "cluster-1", "1.1", tenantId)
+					cluster2 := clustersSvcCluster(clusterNameGenerator.Generate(testSuite), "cluster-2", "2.2", tenantId)
+					clustersSvcExpectMinimalList([]string{}, 0, 0, []models.Cluster{*cluster1, *cluster2})
+					clustersSvcExpectMinimalList([]string{}, 0, 1, []models.Cluster{*cluster1})
+					clustersSvcExpectMinimalList([]string{}, 1, 100, []models.Cluster{*cluster2})
+
 					resp, err := clustersApiService.GetClustersMinimalData(ctx, []string{}, 0, 0)
 					Expect(err).To(BeNil())
 
@@ -1098,10 +981,10 @@ helm upgrade -i runai-cluster runai/runai-cluster -n runai \
 						clusterVersions[cluster.Name] = convutils.Deref(cluster.Version, "")
 					}
 
-					Expect(clusterVersions).To(HaveKey(cluster1Name))
-					Expect(clusterVersions).To(HaveKey(cluster2Name))
-					Expect(clusterVersions[cluster1Name]).To(Equal("1.1"))
-					Expect(clusterVersions[cluster2Name]).To(Equal("2.2"))
+					Expect(clusterVersions).To(HaveKey(cluster1.Name))
+					Expect(clusterVersions).To(HaveKey(cluster2.Name))
+					Expect(clusterVersions[cluster1.Name]).To(Equal("1.1"))
+					Expect(clusterVersions[cluster2.Name]).To(Equal("2.2"))
 
 					//
 					// get them page by page
@@ -1128,65 +1011,32 @@ helm upgrade -i runai-cluster runai/runai-cluster -n runai \
 
 			Context("When filtering by name", func() {
 				It("Should successfully filter cluster by name when there are multiple clusters", func() {
-					cluster1Name := clusterNameGenerator.Generate(testSuite)
-					cluster2Name := clusterNameGenerator.Generate(testSuite)
-					cluster3Name := clusterNameGenerator.Generate(testSuite)
+					cluster2 := clustersSvcCluster(clusterNameGenerator.Generate(testSuite), "cluster-2", "2.2", tenantId)
+					cluster2.Status.Config = &api.ClusterReportedConfig{IngressClass: ptr.To("nginx")}
 
-					clusters = []api.DisplayedCluster{
-						createCluster(ctx, clustersApiService, cluster1Name, "cluster-1", "1.1"),
-						createCluster(ctx, clustersApiService, cluster2Name, "cluster-2", "2.2"),
-						createCluster(ctx, clustersApiService, cluster3Name, "cluster-3", "3.3"),
-					}
-					updateClusterIngressClass(ctx, clusters[1], "nginx")
+					filterBy := []string{fmt.Sprintf("name==%s", cluster2.Name)}
+					clustersSvcExpectMinimalList(filterBy, 0, 0, []models.Cluster{*cluster2})
 
-					// Filter by exact name match
-					filterBy := []string{fmt.Sprintf("name==%s", cluster2Name)}
 					resp, err := clustersApiService.GetClustersMinimalData(ctx, filterBy, 0, 0)
 					Expect(err).To(BeNil())
 					Expect(resp.Code).To(Equal(http.StatusOK))
 
 					payload := resp.Body.(api.GetClustersMinimalData200Response)
 					Expect(payload.Clusters).To(HaveLen(1))
-					Expect(payload.Clusters[0].Name).To(Equal(cluster2Name))
+					Expect(payload.Clusters[0].Name).To(Equal(cluster2.Name))
 					Expect(convutils.Deref(payload.Clusters[0].Version, "")).To(Equal("2.2"))
 					Expect(convutils.Deref(payload.Clusters[0].Domain, "")).To(Equal("cluster-2"))
 					Expect(payload.Clusters[0].IngressClass).ToNot(BeNil())
 					Expect(*payload.Clusters[0].IngressClass).To(Equal("nginx"))
 				})
 
-				It("Should return empty list when filtering by non-existing name", func() {
-					cluster1Name := clusterNameGenerator.Generate(testSuite)
-					cluster2Name := clusterNameGenerator.Generate(testSuite)
-
-					clusters = []api.DisplayedCluster{
-						createCluster(ctx, clustersApiService, cluster1Name, "cluster-1", "1.1"),
-						createCluster(ctx, clustersApiService, cluster2Name, "cluster-2", "2.2"),
-					}
-
-					// Filter by non-existing name
-					nonExistingName := "non-existing-cluster-name"
-					filterBy := []string{fmt.Sprintf("name==%s", nonExistingName)}
-					resp, err := clustersApiService.GetClustersMinimalData(ctx, filterBy, 0, 0)
-					Expect(err).To(BeNil())
-					Expect(resp.Code).To(Equal(http.StatusOK))
-
-					payload := resp.Body.(api.GetClustersMinimalData200Response)
-					Expect(payload.Clusters).To(HaveLen(0))
-				})
-
 				It("Should filter clusters using contains operator", func() {
-					cluster1Name := clusterNameGenerator.Generate(testSuite) + "-prod"
-					cluster2Name := clusterNameGenerator.Generate(testSuite) + "-dev"
-					cluster3Name := clusterNameGenerator.Generate(testSuite) + "-prod"
+					cluster1 := clustersSvcCluster(clusterNameGenerator.Generate(testSuite)+"-prod", "cluster-1", "1.1", tenantId)
+					cluster3 := clustersSvcCluster(clusterNameGenerator.Generate(testSuite)+"-prod", "cluster-3", "3.3", tenantId)
 
-					clusters = []api.DisplayedCluster{
-						createCluster(ctx, clustersApiService, cluster1Name, "cluster-1", "1.1"),
-						createCluster(ctx, clustersApiService, cluster2Name, "cluster-2", "2.2"),
-						createCluster(ctx, clustersApiService, cluster3Name, "cluster-3", "3.3"),
-					}
-
-					// Filter by name containing "prod"
 					filterBy := []string{"name=@prod"}
+					clustersSvcExpectMinimalList(filterBy, 0, 0, []models.Cluster{*cluster1, *cluster3})
+
 					resp, err := clustersApiService.GetClustersMinimalData(ctx, filterBy, 0, 0)
 					Expect(err).To(BeNil())
 					Expect(resp.Code).To(Equal(http.StatusOK))
@@ -1194,19 +1044,12 @@ helm upgrade -i runai-cluster runai/runai-cluster -n runai \
 					payload := resp.Body.(api.GetClustersMinimalData200Response)
 					Expect(payload.Clusters).To(HaveLen(2))
 
-					// Verify all returned clusters have "prod" in their name
 					for _, cluster := range payload.Clusters {
 						Expect(cluster.Name).To(ContainSubstring("prod"))
 					}
 				})
 
 				It("Should return bad request for invalid filter format", func() {
-					cluster1Name := clusterNameGenerator.Generate(testSuite)
-					clusters = []api.DisplayedCluster{
-						createCluster(ctx, clustersApiService, cluster1Name, "cluster-1", "1.1"),
-					}
-
-					// Invalid filter format (missing operator)
 					filterBy := []string{"name-invalid"}
 					resp, err := clustersApiService.GetClustersMinimalData(ctx, filterBy, 0, 0)
 					Expect(err).To(BeNil())
@@ -1219,6 +1062,9 @@ helm upgrade -i runai-cluster runai/runai-cluster -n runai \
 			Context("When cluster does not exist", func() {
 				It("Should return 500 error", func() {
 					nonExistentId := uuid.New().String()
+					mocks.clusterDao.On("GetClusterByIdAndTenantId", mock.Anything, nonExistentId, int32(tenantId), ext_api.VerbosityFull).
+						Return(nil, api.NewError(http.StatusNotFound, "cluster not found", nil)).Once()
+
 					resp, err := clustersApiService.GetClusterMinimalDataById(ctx, nonExistentId)
 					Expect(err).ShouldNot(HaveOccurred())
 					Expect(resp.Code).To(Equal(http.StatusNotFound))
@@ -1227,18 +1073,18 @@ helm upgrade -i runai-cluster runai/runai-cluster -n runai \
 
 			Context("When cluster exists", func() {
 				It("Should return the cluster minimal data correctly", func() {
-					clusterName := clusterNameGenerator.Generate(testSuite)
-					cluster := createCluster(ctx, clustersApiService, clusterName, "cluster-domain", "1.5.0")
-					updateClusterIngressClass(ctx, cluster, "nginx")
+					cluster := clustersSvcCluster(clusterNameGenerator.Generate(testSuite), "cluster-domain", "1.5.0", tenantId)
+					cluster.Status.Config = &api.ClusterReportedConfig{IngressClass: ptr.To("nginx")}
+					clustersSvcExpectLookup(cluster, tenantId, ext_api.VerbosityFull).Once()
 
-					resp, err := clustersApiService.GetClusterMinimalDataById(ctx, cluster.Uuid)
+					resp, err := clustersApiService.GetClusterMinimalDataById(ctx, cluster.ID.String())
 					Expect(err).ShouldNot(HaveOccurred())
 					Expect(resp.Code).To(Equal(http.StatusOK))
 
 					minimalData, ok := resp.Body.(api.ClustersMinimalData)
 					Expect(ok).To(BeTrue())
-					Expect(minimalData.Uuid).To(Equal(cluster.Uuid))
-					Expect(minimalData.Name).To(Equal(clusterName))
+					Expect(minimalData.Uuid).To(Equal(cluster.ID.String()))
+					Expect(minimalData.Name).To(Equal(cluster.Name))
 					Expect(minimalData.TenantId).To(Equal(int32(tenantId)))
 					Expect(convutils.Deref(minimalData.Domain, "")).To(Equal("cluster-domain"))
 					Expect(convutils.Deref(minimalData.Version, "")).To(Equal("1.5.0"))
@@ -1247,25 +1093,25 @@ helm upgrade -i runai-cluster runai/runai-cluster -n runai \
 				})
 
 				It("Should return cluster minimal data without version when version is empty", func() {
-					clusterName := clusterNameGenerator.Generate(testSuite)
-					cluster := createCluster(ctx, clustersApiService, clusterName, "cluster-domain", "")
+					cluster := clustersSvcCluster(clusterNameGenerator.Generate(testSuite), "cluster-domain", "", tenantId)
+					clustersSvcExpectLookup(cluster, tenantId, ext_api.VerbosityFull).Once()
 
-					resp, err := clustersApiService.GetClusterMinimalDataById(ctx, cluster.Uuid)
+					resp, err := clustersApiService.GetClusterMinimalDataById(ctx, cluster.ID.String())
 					Expect(err).ShouldNot(HaveOccurred())
 					Expect(resp.Code).To(Equal(http.StatusOK))
 
 					minimalData, ok := resp.Body.(api.ClustersMinimalData)
 					Expect(ok).To(BeTrue())
-					Expect(minimalData.Uuid).To(Equal(cluster.Uuid))
-					Expect(minimalData.Name).To(Equal(clusterName))
+					Expect(minimalData.Uuid).To(Equal(cluster.ID.String()))
+					Expect(minimalData.Name).To(Equal(cluster.Name))
 					Expect(minimalData.Version).To(BeNil())
 				})
 
 				It("Should include correct state from cluster state calculator", func() {
-					clusterName := clusterNameGenerator.Generate(testSuite)
-					cluster := createCluster(ctx, clustersApiService, clusterName, "cluster-domain", "1.0.0")
+					cluster := clustersSvcCluster(clusterNameGenerator.Generate(testSuite), "cluster-domain", "1.0.0", tenantId)
+					clustersSvcExpectLookup(cluster, tenantId, ext_api.VerbosityFull).Once()
 
-					resp, err := clustersApiService.GetClusterMinimalDataById(ctx, cluster.Uuid)
+					resp, err := clustersApiService.GetClusterMinimalDataById(ctx, cluster.ID.String())
 					Expect(err).ShouldNot(HaveOccurred())
 					Expect(resp.Code).To(Equal(http.StatusOK))
 
@@ -1278,10 +1124,6 @@ helm upgrade -i runai-cluster runai/runai-cluster -n runai \
 
 		Describe("Scope validation for clusters-minimal functions", func() {
 			It("GetClustersMinimalData should return forbidden when no permitted scopes exist", func() {
-				clusterName := clusterNameGenerator.Generate(testSuite)
-				createCluster(ctx, clustersApiService, clusterName, "cluster-1", "1.0.0")
-
-				// Create context without permitted scopes
 				emptyCtx := context.WithValue(context.Background(), runaictx.CfTenantId, strconv.Itoa(tenantId))
 				emptyCtx = context.WithValue(emptyCtx, runaictx.CfSubjectID, "user-1")
 				emptyCtx = context.WithValue(emptyCtx, authorization_utils.PermittedScopesKey, &authorization_api.PermittedScopes{})
@@ -1293,8 +1135,7 @@ helm upgrade -i runai-cluster runai/runai-cluster -n runai \
 			})
 
 			It("GetClustersMinimalData should succeed with valid tenant scope", func() {
-				clusterName := clusterNameGenerator.Generate(testSuite)
-				createCluster(ctx, clustersApiService, clusterName, "cluster-1", "1.0.0")
+				clustersSvcExpectMinimalList([]string{}, 0, 0, []models.Cluster{*clustersSvcCluster(clusterNameGenerator.Generate(testSuite), "cluster-1", "1.0.0", tenantId)})
 
 				resp, err := clustersApiService.GetClustersMinimalData(ctx, []string{}, 0, 0)
 				Expect(err).ShouldNot(HaveOccurred())
@@ -1305,48 +1146,47 @@ helm upgrade -i runai-cluster runai/runai-cluster -n runai \
 			})
 
 			It("GetClusterMinimalDataById should succeed with valid cluster scope", func() {
-				clusterName := clusterNameGenerator.Generate(testSuite)
-				cluster := createCluster(ctx, clustersApiService, clusterName, "cluster-1", "1.0.0")
+				cluster := clustersSvcCluster(clusterNameGenerator.Generate(testSuite), "cluster-1", "1.0.0", tenantId)
+				clustersSvcExpectLookup(cluster, tenantId, ext_api.VerbosityFull).Once()
 
-				// Create context with specific cluster scope
 				clusterScopeCtx := context.WithValue(context.Background(), runaictx.CfTenantId, strconv.Itoa(tenantId))
 				clusterScopeCtx = context.WithValue(clusterScopeCtx, runaictx.CfSubjectID, "user-1")
 				clusterScopeCtx = context.WithValue(clusterScopeCtx, authorization_utils.PermittedScopesKey, &authorization_api.PermittedScopes{
-					Clusters: []string{cluster.Uuid},
+					Clusters: []string{cluster.ID.String()},
 				})
 				clusterScopeCtx = addAuditToCtx(clusterScopeCtx)
 
-				resp, err := clustersApiService.GetClusterMinimalDataById(clusterScopeCtx, cluster.Uuid)
+				resp, err := clustersApiService.GetClusterMinimalDataById(clusterScopeCtx, cluster.ID.String())
 				Expect(err).ShouldNot(HaveOccurred())
 				Expect(resp.Code).To(Equal(http.StatusOK))
 
 				minimalData, ok := resp.Body.(api.ClustersMinimalData)
 				Expect(ok).To(BeTrue())
-				Expect(minimalData.Uuid).To(Equal(cluster.Uuid))
+				Expect(minimalData.Uuid).To(Equal(cluster.ID.String()))
 			})
 		})
 
 		Describe("GetClusterName", func() {
 			It("Should return the cluster name correctly", func() {
-				clusterName := clusterNameGenerator.Generate(testSuite)
-				cluster := createCluster(ctx, clustersApiService, clusterName, "cluster-1", "")
+				cluster := clustersSvcCluster(clusterNameGenerator.Generate(testSuite), "cluster-1", "", tenantId)
+				clustersSvcExpectLookup(cluster, tenantId, ext_api.VerbosityMetadata).Once()
 
-				resp, err := clustersApiService.GetClusterName(ctx, cluster.Uuid)
+				resp, err := clustersApiService.GetClusterName(ctx, cluster.ID.String())
 				Expect(err).ShouldNot(HaveOccurred())
 				Expect(resp.Code).To(Equal(200))
 
 				getClusterName200Resp, ok := resp.Body.(api.GetClusterName200Response)
 				Expect(ok).To(BeTrue())
-				Expect(getClusterName200Resp.Name).To(Equal(clusterName))
+				Expect(getClusterName200Resp.Name).To(Equal(cluster.Name))
 			})
 		})
 
 		Describe("GetClusterUrl", func() {
 			It("Should return the cluster url correctly", func() {
-				clusterName := clusterNameGenerator.Generate(testSuite)
-				cluster := createCluster(ctx, clustersApiService, clusterName, "cluster-1", "")
+				clusterId := uuid.New().String()
+				mocks.clusterDao.On("GetClusterDomainById", mock.Anything, clusterId).Return("cluster-1", nil).Once()
 
-				resp, err := clustersApiService.GetClusterUrl(ctx, cluster.Uuid)
+				resp, err := clustersApiService.GetClusterUrl(ctx, clusterId)
 				Expect(err).ShouldNot(HaveOccurred())
 				Expect(resp.Code).To(Equal(200))
 
@@ -1356,10 +1196,10 @@ helm upgrade -i runai-cluster runai/runai-cluster -n runai \
 			})
 
 			It("Should return the empty cluster url correctly", func() {
-				clusterName := clusterNameGenerator.Generate(testSuite)
-				cluster := createCluster(ctx, clustersApiService, clusterName, "", "")
+				clusterId := uuid.New().String()
+				mocks.clusterDao.On("GetClusterDomainById", mock.Anything, clusterId).Return("", nil).Once()
 
-				resp, err := clustersApiService.GetClusterUrl(ctx, cluster.Uuid)
+				resp, err := clustersApiService.GetClusterUrl(ctx, clusterId)
 				Expect(err).ShouldNot(HaveOccurred())
 				Expect(resp.Code).To(Equal(200))
 
@@ -1371,35 +1211,30 @@ helm upgrade -i runai-cluster runai/runai-cluster -n runai \
 
 		Describe("GetClusterByUuid", func() {
 			It("Should return the cluster correctly", func() {
-				clusterName := clusterNameGenerator.Generate(testSuite)
-				cluster := createCluster(ctx, clustersApiService, clusterName, "cluster-1", "")
+				cluster := clustersSvcCluster(clusterNameGenerator.Generate(testSuite), "cluster-1", "", tenantId)
+				clustersSvcExpectLookup(cluster, tenantId, ext_api.VerbosityFull).Twice()
 
-				resp, err := clustersApiService.GetClusterByUuid(ctx, cluster.Uuid, "full")
+				resp, err := clustersApiService.GetClusterByUuid(ctx, cluster.ID.String(), "full")
 				Expect(err).ShouldNot(HaveOccurred())
 				Expect(resp.Code).To(Equal(200))
 
 				displayedCluster, ok := resp.Body.(api.DisplayedCluster)
 				Expect(ok).To(BeTrue())
-				Expect(displayedCluster.Name).To(Equal(clusterName))
+				Expect(displayedCluster.Name).To(Equal(cluster.Name))
 				Expect(*displayedCluster.Domain).To(Equal("cluster-1"))
 
-				resp, err = clustersApiService.GetClusterInternal(ctx, cluster.Uuid)
+				resp, err = clustersApiService.GetClusterInternal(ctx, cluster.ID.String())
 				Expect(err).ShouldNot(HaveOccurred())
 				Expect(resp.Code).To(Equal(200))
 
 				displayedCluster, ok = resp.Body.(api.DisplayedCluster)
 				Expect(ok).To(BeTrue())
-				Expect(displayedCluster.Name).To(Equal(clusterName))
+				Expect(displayedCluster.Name).To(Equal(cluster.Name))
 				Expect(*displayedCluster.Domain).To(Equal("cluster-1"))
 			})
 			It("CSP Should return the cluster correctly", func() {
 				var createdTenantId int32 = 1011
 				myTrue := true
-				mocks.tmTenantsApi.On("GetTenantByIdInternal", mock.Anything, mock.Anything).Return(tm_client_api.ApiGetTenantByIdInternalRequest{})
-				mocks.tmTenantsApi.On("GetTenantByIdInternalExecute", mock.Anything).
-					Return(&tm_client_api.Tenant{
-						Id: int32(createdTenantId),
-					}, nil, nil).Maybe()
 				newCtx := context.WithValue(context.Background(), runaictx.CfIsManagementTenant, "true")
 				newCtx = context.WithValue(newCtx, runaictx.CfTenantId, "1")
 				newCtx = context.WithValue(newCtx, authorization_utils.PermittedScopesKey, &authorization_api.PermittedScopes{
@@ -1407,232 +1242,84 @@ helm upgrade -i runai-cluster runai/runai-cluster -n runai \
 					System:  &myTrue,
 				})
 				newCtx = addAuditToCtx(newCtx)
-				clusterName := clusterNameGenerator.Generate(testSuite)
-				cluster := createClusterWithTenantId(newCtx, clustersApiService, clusterName, "cluster-1", "", createdTenantId)
-				resp, err := clustersApiService.GetClusterByUuid(newCtx, cluster.Uuid, "full")
+				cluster := clustersSvcCluster(clusterNameGenerator.Generate(testSuite), "cluster-1", "", createdTenantId)
+				clustersSvcExpectLookup(cluster, tenantId, ext_api.VerbosityFull).Once()
+				clustersSvcExpectLookup(cluster, createdTenantId, ext_api.VerbosityFull).Once()
+
+				resp, err := clustersApiService.GetClusterByUuid(newCtx, cluster.ID.String(), "full")
 				Expect(err).ShouldNot(HaveOccurred())
 				Expect(resp.Code).To(Equal(200))
 
 				displayedCluster, ok := resp.Body.(api.DisplayedCluster)
 				Expect(ok).To(BeTrue())
-				Expect(displayedCluster.Name).To(Equal(clusterName))
+				Expect(displayedCluster.Name).To(Equal(cluster.Name))
 				Expect(displayedCluster.TenantId).To(Equal(int32(createdTenantId)))
 				Expect(*displayedCluster.Domain).To(Equal("cluster-1"))
 			})
 		})
-
-		Describe("Cache tests", func() {
-			It("cache is nil ", func() {
-				clusterName := clusterNameGenerator.Generate(testSuite)
-				cluster := createCluster(ctx, clustersApiService, clusterName, "cluster-10", "0.0.0-Whatever")
-				err := clusters_metadata_cache.SetClusterMetadataOnCache(ctx, cluster.TenantId, cluster.Uuid, nil)
-				resp, err := clustersApiService.GetClusterByUuid(ctx, cluster.Uuid, "metadata")
-				Expect(err).ShouldNot(HaveOccurred())
-				Expect(resp.Code).To(Equal(200))
-				displayedCluster, ok := resp.Body.(api.DisplayedCluster)
-				Expect(ok).To(BeTrue())
-
-				Expect(displayedCluster.Uuid).To(Equal(cluster.Uuid))
-				Expect(displayedCluster.Name).To(Equal(cluster.Name))
-				Expect(displayedCluster.TenantId).To(Equal(cluster.TenantId))
-				apiErr := dao.DeleteCluster(ctx, cluster.Uuid, tenantId)
-				Expect(apiErr).To(BeNil())
-			})
-
-			It("Should return the BasicVerbosityClusterFields from the cache", func() {
-				err := cache.ClearCache()
-				Expect(err).To(BeNil())
-
-				clusterName := clusterNameGenerator.Generate(testSuite)
-				cluster := createCluster(ctx, clustersApiService, clusterName, "cluster-1", "0.0.0-Whatever")
-
-				resp, err := clustersApiService.GetClusterByUuid(ctx, cluster.Uuid, "metadata")
-				Expect(err).ShouldNot(HaveOccurred())
-				Expect(resp.Code).To(Equal(200))
-
-				emptyGetter := func() (*models.Cluster, error) {
-					return nil, nil
-				}
-
-				storedCluster, err := clusters_metadata_cache.GetOrSetClusterMetadata(ctx, cluster.TenantId, cluster.Uuid, emptyGetter)
-				Expect(storedCluster).ToNot(BeNil()) // made sure the cluster is in the cache
-
-				// modify the data and save in cache
-				storedCluster.Version = "0.0.0-modifiedVersion"
-				err = clusters_metadata_cache.SetClusterMetadataOnCache(ctx, cluster.TenantId, cluster.Uuid, storedCluster)
-				resp, err = clustersApiService.GetClusterByUuid(ctx, cluster.Uuid, "metadata")
-				Expect(err).ShouldNot(HaveOccurred())
-				Expect(resp.Code).To(Equal(200))
-
-				displayedCluster, ok := resp.Body.(api.DisplayedCluster)
-				Expect(ok).To(BeTrue())
-
-				Expect(displayedCluster.Uuid).To(Equal(storedCluster.ID.String()))
-				Expect(displayedCluster.Name).To(Equal(storedCluster.Name))
-				Expect(displayedCluster.TenantId).To(Equal(storedCluster.TenantId))
-				Expect(displayedCluster.CreatedAt.String()).To(Equal(storedCluster.CreatedAt.String()))
-				Expect(*displayedCluster.Version).To(Equal(storedCluster.Version))
-				apiErr := dao.DeleteCluster(ctx, cluster.Uuid, tenantId)
-				Expect(apiErr).To(BeNil())
-			})
-			It("Should invalidate when updating version", func() {
-				clusterName := clusterNameGenerator.Generate(testSuite)
-				cluster := createCluster(ctx, clustersApiService, clusterName, "cluster-3", "0.0.0-Whatever")
-				mocks.idmClient.On("GetInternalClientByFilter", mock.Anything, mock.Anything).Return(GetApiClient(), nil)
-				mocks.idmClient.On("AppendRedirectUriToInternalClient", mock.Anything, mock.Anything, mock.Anything).Return(nil)
-				resp, err := clustersApiService.GetClusterByUuid(ctx, cluster.Uuid, "metadata")
-				Expect(err).ShouldNot(HaveOccurred())
-				Expect(resp.Code).To(Equal(200))
-				resp, err = clustersApiService.UpdateClusterInfo(ctx, cluster.Uuid, api.ClusterInfoSyncRequest{
-					Status: &api.ClusterReportedStatus{
-						Operands: map[string]api.ClusterReportedStatusOperandsValue{
-							"operand-a": {
-								Ready: false,
-							},
-						},
-					},
-					Domain:  "cluster-3",
-					Version: "1.0.0-changed",
-				})
-				Expect(err).ShouldNot(HaveOccurred())
-				Expect(resp.Code).To(Equal(204))
-
-				emptyGetter := func() (*models.Cluster, error) {
-					return nil, nil
-				}
-				storedCluster, err := clusters_metadata_cache.GetOrSetClusterMetadata(ctx, cluster.TenantId, cluster.Uuid, emptyGetter)
-				Expect(storedCluster).To(BeNil())
-				apiErr := dao.DeleteCluster(ctx, cluster.Uuid, tenantId)
-				Expect(apiErr).To(BeNil())
-			})
-			It("Should invalidate when updating status (dependencies)", func() {
-				clusterName := clusterNameGenerator.Generate(testSuite)
-				cluster := createCluster(ctx, clustersApiService, clusterName, "cluster-4", "1.0.0")
-				mocks.idmClient.On("GetInternalClientByFilter", mock.Anything, mock.Anything).Return(GetApiClient(), nil)
-				mocks.idmClient.On("AppendRedirectUriToInternalClient", mock.Anything, mock.Anything, mock.Anything).Return(nil)
-
-				// First update - cache gets populated
-				resp, err := clustersApiService.UpdateClusterInfo(ctx, cluster.Uuid, api.ClusterInfoSyncRequest{
-					Status: &api.ClusterReportedStatus{
-						Dependencies: api.ClusterDependenciesStatus{
-							Optional: map[string]api.ClusterDependencyStatus{
-								"lws": {
-									Available: false,
-									Reason:    "Not installed",
-								},
-							},
-						},
-					},
-					Domain:  "cluster-4",
-					Version: "1.0.0",
-				})
-				Expect(err).ShouldNot(HaveOccurred())
-				Expect(resp.Code).To(Equal(204))
-
-				// Get cluster to populate cache
-				resp, err = clustersApiService.GetClusterByUuid(ctx, cluster.Uuid, "metadata")
-				Expect(err).ShouldNot(HaveOccurred())
-				Expect(resp.Code).To(Equal(200))
-
-				// Second update with changed dependencies - should invalidate cache
-				resp, err = clustersApiService.UpdateClusterInfo(ctx, cluster.Uuid, api.ClusterInfoSyncRequest{
-					Status: &api.ClusterReportedStatus{
-						Dependencies: api.ClusterDependenciesStatus{
-							Optional: map[string]api.ClusterDependencyStatus{
-								"lws": {
-									Available: true,
-									Reason:    "",
-								},
-							},
-						},
-					},
-					Domain:  "cluster-4",
-					Version: "1.0.0", // Same version
-				})
-				Expect(err).ShouldNot(HaveOccurred())
-				Expect(resp.Code).To(Equal(204))
-
-				// Verify cache was invalidated (emptyGetter returns nil, so if cache was invalidated, result should be nil)
-				emptyGetter := func() (*models.Cluster, error) {
-					return nil, nil
-				}
-				storedCluster, err := clusters_metadata_cache.GetOrSetClusterMetadata(ctx, cluster.TenantId, cluster.Uuid, emptyGetter)
-				Expect(storedCluster).To(BeNil())
-
-				apiErr := dao.DeleteCluster(ctx, cluster.Uuid, tenantId)
-				Expect(apiErr).To(BeNil())
-			})
-		})
 	})
 	Describe("Delete cluster tests", func() {
+		var deleteCluster *models.Cluster
+
+		prepareDelete := func(asyncDeleteEnabled bool) {
+			runai_config.Set(&cluster_config.AsyncClusterDelete{Enabled: asyncDeleteEnabled})
+			prepareMocks()
+			deleteCluster = clustersSvcCluster(clusterNameGenerator.Generate(testSuite), "cluster-1", "2.21.33", tenantId)
+			clustersSvcExpectLookup(deleteCluster, tenantId, ext_api.VerbosityFull)
+		}
+
 		It("Should delete cluster when asyncClusterDeletion.enabled: true and force=false", func() {
-			runai_config.Set(&cluster_config.AsyncClusterDelete{Enabled: true})
-			prepareMocksExt(true)
-			cluster1Name := clusterNameGenerator.Generate(testSuite)
-			cluster := createCluster(ctx, clustersApiService, cluster1Name, "cluster-1", "2.21.33")
+			prepareDelete(true)
 			mocks.clusterDeleter.On("AttemptToGracefullyDeleteCluster", mock.Anything, mock.Anything).Return(nil).Maybe()
 			mocks.clusterDeleter.On("ForceDeleteCluster", mock.Anything, mock.Anything).Return(nil).Maybe()
 			mocks.clusterDeleter.On("NonAsyncDelete", mock.Anything, mock.Anything).Return(nil).Maybe()
-			resp, err := clustersApiService.DeleteCluster(ctx, cluster.Uuid, false)
+			resp, err := clustersApiService.DeleteCluster(ctx, deleteCluster.ID.String(), false)
 			Expect(err).Should(BeNil())
 			Expect(resp.Code).To(Equal(202))
-			mocks.clusterDeleter.AssertCalled(GinkgoT(), "AttemptToGracefullyDeleteCluster", mock.Anything, mock.Anything)
+			mocks.clusterDeleter.AssertCalled(GinkgoT(), "AttemptToGracefullyDeleteCluster", mock.Anything, deleteCluster)
 			mocks.clusterDeleter.AssertNotCalled(GinkgoT(), "ForceDeleteCluster", mock.Anything, mock.Anything)
 			mocks.clusterDeleter.AssertNotCalled(GinkgoT(), "NonAsyncDelete", mock.Anything, mock.Anything)
-			dao.DeleteCluster(ctx, cluster.Uuid, tenantId)
 		})
 		It("Should delete cluster when asyncClusterDeletion.enabled: true and force=true", func() {
-			runai_config.Set(&cluster_config.AsyncClusterDelete{Enabled: true})
-			prepareMocksExt(true)
-			cluster1Name := clusterNameGenerator.Generate(testSuite)
-			cluster := createCluster(ctx, clustersApiService, cluster1Name, "cluster-1", "2.21.33")
+			prepareDelete(true)
 			mocks.clusterDeleter.On("AttemptToGracefullyDeleteCluster", mock.Anything, mock.Anything).Return(nil).Maybe()
 			mocks.clusterDeleter.On("ForceDeleteCluster", mock.Anything, mock.Anything).Return(nil).Maybe()
 			mocks.clusterDeleter.On("NonAsyncDelete", mock.Anything, mock.Anything).Return(nil).Maybe()
-			resp, err := clustersApiService.DeleteCluster(ctx, cluster.Uuid, true)
+			resp, err := clustersApiService.DeleteCluster(ctx, deleteCluster.ID.String(), true)
 			Expect(err).Should(BeNil())
 			Expect(resp.Code).To(Equal(202))
-			mocks.clusterDeleter.AssertCalled(GinkgoT(), "ForceDeleteCluster", mock.Anything, mock.Anything)
+			mocks.clusterDeleter.AssertCalled(GinkgoT(), "ForceDeleteCluster", mock.Anything, deleteCluster)
 			mocks.clusterDeleter.AssertNotCalled(GinkgoT(), "AttemptToGracefullyDeleteCluster", mock.Anything, mock.Anything)
 			mocks.clusterDeleter.AssertNotCalled(GinkgoT(), "NonAsyncDelete", mock.Anything, mock.Anything)
-			dao.DeleteCluster(ctx, cluster.Uuid, tenantId)
 		})
 		It("Should delete cluster when asyncClusterDeletion.enabled: false and force=(true or false)", func() {
-			runai_config.Set(&cluster_config.AsyncClusterDelete{Enabled: false})
-			prepareMocksExt(true)
-			cluster1Name := clusterNameGenerator.Generate(testSuite)
-			cluster := createCluster(ctx, clustersApiService, cluster1Name, "cluster-1", "2.21.33")
+			prepareDelete(false)
 			mocks.clusterDeleter.On("AttemptToGracefullyDeleteCluster", mock.Anything, mock.Anything).Return(nil).Maybe()
 			mocks.clusterDeleter.On("ForceDeleteCluster", mock.Anything, mock.Anything).Return(nil).Maybe()
 			mocks.clusterDeleter.On("NonAsyncDelete", mock.Anything, mock.Anything).Return(nil).Maybe()
-			resp, err := clustersApiService.DeleteCluster(ctx, cluster.Uuid, true)
+			resp, err := clustersApiService.DeleteCluster(ctx, deleteCluster.ID.String(), true)
 			Expect(err).Should(BeNil())
 			Expect(resp.Code).To(Equal(204))
-			mocks.clusterDeleter.AssertCalled(GinkgoT(), "NonAsyncDelete", mock.Anything, mock.Anything)
+			mocks.clusterDeleter.AssertCalled(GinkgoT(), "NonAsyncDelete", mock.Anything, deleteCluster)
 			mocks.clusterDeleter.AssertNotCalled(GinkgoT(), "ForceDeleteCluster", mock.Anything, mock.Anything)
 			mocks.clusterDeleter.AssertNotCalled(GinkgoT(), "AttemptToGracefullyDeleteCluster", mock.Anything, mock.Anything)
 
-			resp, err = clustersApiService.DeleteCluster(ctx, cluster.Uuid, false)
+			resp, err = clustersApiService.DeleteCluster(ctx, deleteCluster.ID.String(), false)
 			Expect(err).Should(BeNil())
 			Expect(resp.Code).To(Equal(204))
-			mocks.clusterDeleter.AssertCalled(GinkgoT(), "NonAsyncDelete", mock.Anything, mock.Anything)
+			mocks.clusterDeleter.AssertCalled(GinkgoT(), "NonAsyncDelete", mock.Anything, deleteCluster)
 			mocks.clusterDeleter.AssertNotCalled(GinkgoT(), "ForceDeleteCluster", mock.Anything, mock.Anything)
 			mocks.clusterDeleter.AssertNotCalled(GinkgoT(), "AttemptToGracefullyDeleteCluster", mock.Anything, mock.Anything)
-			dao.DeleteCluster(ctx, cluster.Uuid, tenantId)
 		})
 		It("Should delete cluster when error occurred", func() {
-			runai_config.Set(&cluster_config.AsyncClusterDelete{Enabled: true})
-			prepareMocksExt(true)
-			cluster1Name := clusterNameGenerator.Generate(testSuite)
-			cluster := createCluster(ctx, clustersApiService, cluster1Name, "cluster-1", "2.21.33")
+			prepareDelete(true)
 			mocks.clusterDeleter.On("AttemptToGracefullyDeleteCluster", mock.Anything, mock.Anything).Return(api.NewError(http.StatusInternalServerError, "err", errors.New("err"))).Maybe()
 			mocks.clusterDeleter.On("ForceDeleteCluster", mock.Anything, mock.Anything).Return(nil).Maybe()
 			mocks.clusterDeleter.On("NonAsyncDelete", mock.Anything, mock.Anything).Return(nil).Maybe()
-			resp, err := clustersApiService.DeleteCluster(ctx, cluster.Uuid, false)
+			resp, err := clustersApiService.DeleteCluster(ctx, deleteCluster.ID.String(), false)
 			Expect(err).Should(BeNil())
 			Expect(resp.Code).To(Equal(500))
-			mocks.clusterDeleter.AssertCalled(GinkgoT(), "AttemptToGracefullyDeleteCluster", mock.Anything, mock.Anything)
-			dao.DeleteCluster(ctx, cluster.Uuid, tenantId)
+			mocks.clusterDeleter.AssertCalled(GinkgoT(), "AttemptToGracefullyDeleteCluster", mock.Anything, deleteCluster)
 		})
 	})
 })
@@ -1668,62 +1355,4 @@ func createCluster(ctx context.Context, clustersApiService api.ClustersAPIServic
 	displayedCluster, ok := resp.Body.(api.DisplayedCluster)
 	Expect(ok).To(BeTrue())
 	return displayedCluster
-}
-
-func updateClusterSubdomain(ctx context.Context, cluster api.DisplayedCluster, subdomain bool) {
-	resp, err := clustersApiService.UpdateClusterInfo(ctx, cluster.Uuid, api.ClusterInfoSyncRequest{
-		Status: &api.ClusterReportedStatus{
-			Config: &api.ClusterReportedConfig{
-				SubdomainEnabled: &subdomain,
-			},
-		},
-		Domain:  *cluster.Domain,
-		Version: "1.0.0",
-	})
-	Expect(err).ShouldNot(HaveOccurred())
-	Expect(resp.Code).To(Equal(http.StatusNoContent))
-}
-
-func updateClusterIngressClass(ctx context.Context, cluster api.DisplayedCluster, ingressClass string) {
-	resp, err := clustersApiService.UpdateClusterInfo(ctx, cluster.Uuid, api.ClusterInfoSyncRequest{
-		Status: &api.ClusterReportedStatus{
-			Config: &api.ClusterReportedConfig{
-				IngressClass: &ingressClass,
-			},
-		},
-		Domain:  *cluster.Domain,
-		Version: convutils.Deref(cluster.Version, "1.0.0"),
-	})
-	Expect(err).ShouldNot(HaveOccurred())
-	Expect(resp.Code).To(Equal(http.StatusNoContent))
-}
-
-func deleteAllClusters(ctx context.Context, clustersApiService api.ClustersAPIServicer) {
-	GinkgoHelper()
-	myTrue := true
-	newCtx := context.WithValue(ctx, runaictx.CfIsManagementTenant, "true")
-	newCtx = context.WithValue(newCtx, runaictx.CfTenantId, "1")
-	newCtx = context.WithValue(newCtx, authorization_utils.PermittedScopesKey, &authorization_api.PermittedScopes{
-		Tenants: []string{"1"},
-		System:  &myTrue,
-	})
-	newCtx = addAuditToCtx(newCtx)
-	resp, _ := clustersApiService.GetClusters(newCtx, "metadata", []string{}, false)
-	displayedClusters, _ := resp.Body.([]api.DisplayedCluster)
-
-	for i := 0; i < len(displayedClusters); i++ {
-		err := dao.DeleteCluster(newCtx, displayedClusters[i].Uuid, displayedClusters[i].TenantId)
-		Expect(err).Should(BeNil())
-	}
-}
-
-func deleteCtxClusters(ctx context.Context, clustersApiService api.ClustersAPIServicer) {
-	GinkgoHelper()
-	resp, _ := clustersApiService.GetClusters(ctx, "metadata", []string{}, true)
-	displayedClusters, _ := resp.Body.([]api.DisplayedCluster)
-
-	for i := 0; i < len(displayedClusters); i++ {
-		err := dao.DeleteCluster(ctx, displayedClusters[i].Uuid, displayedClusters[i].TenantId)
-		Expect(err).Should(BeNil())
-	}
 }

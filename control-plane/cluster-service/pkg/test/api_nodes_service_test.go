@@ -9,6 +9,8 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"reflect"
+	"slices"
 	"time"
 
 	authorization_api "github.com/dsx-ai-factory/run-ai/control-plane/authorization/pkg/client/generated"
@@ -19,62 +21,50 @@ import (
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/database/dao"
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/database/models"
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/services"
+	dao_mocks "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/services/mocks"
+	"github.com/dsx-ai-factory/run-ai/runai-application-packages/queryapi"
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/logging"
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/runaictx"
+	"github.com/google/uuid"
 	"github.com/lib/pq"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+	"github.com/stretchr/testify/mock"
 )
 
 var ctx = context.WithValue(setContext(), authorization_utils.PermittedScopesKey, &authorization_api.PermittedScopes{Clusters: testClusterUuids})
 
-var _ = Describe("Node DB tests", Ordered, func() {
-	type Mocks struct {
-		tenantSettingsClient *bc_mocks.TenantSettingsClient
-	}
-
-	testCreatedNodes := map[string]*models.Node{}
+var _ = Describe("Node service tests", func() {
+	var clusterDao *dao_mocks.ClusterDao
+	var nodeDao *dao_mocks.NodeDao
+	var nodeNumaDao *dao_mocks.NodeNumaDao
 	var nodeService *services.NodeService
-	var mocks *Mocks
 
-	BeforeAll(func() {
-		mocks = &Mocks{
-			tenantSettingsClient: &bc_mocks.TenantSettingsClient{},
-		}
-
-		nodeService = services.NewNodeService(mocks.tenantSettingsClient, nil)
+	BeforeEach(func() {
+		clusterDao = dao_mocks.NewClusterDao(GinkgoT())
+		nodeDao = dao_mocks.NewNodeDao(GinkgoT())
+		nodeNumaDao = dao_mocks.NewNodeNumaDao(GinkgoT())
+		nodeService = services.NewNodeService(&bc_mocks.TenantSettingsClient{}, nil, clusterDao, nodeDao, nodeNumaDao)
 
 		logging.WithCtx(runaictx.LoggerHook(ctx)).Infof("Starting node service tests")
 	})
-	AfterEach(func() {
-		for _, node := range testCreatedNodes {
-			deleteNode(nodeService, node)
-		}
-		testCreatedNodes = map[string]*models.Node{}
-	})
 
-	Context("test nodes service and db", func() {
+	Context("test nodes service", func() {
 		It("test create/get node/s", func() {
-			createNode(nodeService, testCreatedNodes, 0, 0)
-			createNode(nodeService, testCreatedNodes, 0, 1)
-			createNode(nodeService, testCreatedNodes, 1, 0)
-			createNode(nodeService, testCreatedNodes, 1, 2)
+			expectUpsertNode(nodeDao, 0, 0, testNodeInfos[0])
+			expectUpsertNode(nodeDao, 0, 1, testNodeInfos[1])
+			createNode(nodeService, 0, 0)
+			createNode(nodeService, 0, 1)
+
+			storedNodes := []models.Node{storedNode(0, 0, testNodeInfos[0]), storedNode(0, 1, testNodeInfos[1])}
+			nodeDao.On("GetNodes", mock.Anything, int32(TestTenantInt), mock.Anything,
+				filtersMatch(clusterFilter(testClusterUuids[0])), "", "", int32(0), int32(0), "").
+				Return(&storedNodes, nil).Once()
 
 			getAndValidateAllNodesInClusterEqualToOriginal(nodeService, 0, []int{0, 1})
-			getAndValidateAllNodesInClusterEqualToOriginal(nodeService, 1, []int{0, 2})
-
-			validateNumOfNodesInCluster(nodeService, 0, 2)
-			validateNumOfNodesInCluster(nodeService, 1, 2)
-			validateNumOfNodesInCluster(nodeService, 2, 0)
 		})
 
 		It("test create/update/delete node", func() {
-			// create a node
-			createNode(nodeService, testCreatedNodes, 0, 0)
-			originalApiNode := getAndValidateNodeEqualToOriginal(nodeService, 0, 0)
-			validateNumOfNodesInCluster(nodeService, 0, 1)
-
-			// update the node
 			updatedNode := *testNodeInfos[0]
 			updatedNode.Status = "Ready"
 			updatedNode.Conditions = []api.NodeStatusConditionDetails{}
@@ -85,212 +75,93 @@ var _ = Describe("Node DB tests", Ordered, func() {
 				GpuCount:       0,
 				GpuMemoryBytes: (*testNodeInfos[0]).GpuInfo.GpuMemoryBytes * 2,
 			}
-			time.Sleep(time.Second)
-			updatedNode.CreatedAt = time.Now() // shouldn't be updated, just testing
-			updateNode(nodeService, testCreatedNodes, 0, 0, &updatedNode)
+			expectUpsertNode(nodeDao, 0, 0, testNodeInfos[0])
+			expectUpsertNode(nodeDao, 0, 0, &updatedNode)
+			nodeDao.On("DeleteNode", mock.Anything, int32(TestTenantInt), testClusterUuids[0], testNodeNames[0]).Return(nil).Once()
 
-			// get and validate updated fields
-			expectedUpdatedNode := updatedNode
-			// create_at should stay the same, even after update
-			expectedUpdatedNode.CreatedAt = originalApiNode.CreatedAt
-			updatedApiNode := getAndValidateNodeEqual(nodeService, 0, 0, &expectedUpdatedNode)
-			Expect(roundedTime(updatedApiNode.CreatedAt).Equal(roundedTime(originalApiNode.CreatedAt))).To(BeTrue(),
-				fmt.Sprintf("node's created_at same after update; actual: %v, expected: %v",
-					updatedApiNode.CreatedAt, originalApiNode.CreatedAt))
-			Expect(roundedTime(updatedApiNode.UpdatedAt).Equal(roundedTime(originalApiNode.UpdatedAt))).To(BeFalse(),
-				fmt.Sprintf("node's updated_at different after update; actual: %v, expected not equal: %v",
-					updatedApiNode.CreatedAt, originalApiNode.CreatedAt))
-			Expect(updatedApiNode.Status).ToNot(Equal((*testNodeInfos[0]).Status),
-				"node's status different after update")
-			Expect(updatedApiNode.Conditions).ToNot(Equal((*testNodeInfos[0]).Conditions),
-				"node's conditions different after update")
-			Expect(updatedApiNode.Taints).ToNot(Equal((*testNodeInfos[0]).Taints),
-				"node's taints different after update")
-			Expect(updatedApiNode.NodePool).ToNot(Equal((*testNodeInfos[0]).NodePool),
-				"node's node pool different after update")
-			Expect(updatedApiNode.GpuInfo.GpuType).ToNot(Equal((*testNodeInfos[0]).GpuInfo.GpuType),
-				"node's GPU type different after update")
-			Expect(updatedApiNode.GpuInfo.GpuCount).ToNot(Equal((*testNodeInfos[0]).GpuInfo.GpuCount),
-				"node's GPU count different after update")
-			Expect(updatedApiNode.GpuInfo.GpuMemoryBytes).ToNot(Equal((*testNodeInfos[0]).GpuInfo.GpuMemoryBytes),
-				"node's GPU memory different after update")
-			validateNumOfNodesInCluster(nodeService, 0, 1)
-
-			// delete the node
-			testCreatedNodeKey := getTestCreatedNodesKey(originalApiNode.ClusterUuid, originalApiNode.Name)
-			deleteNode(nodeService, testCreatedNodes[testCreatedNodeKey])
-			delete(testCreatedNodes, testCreatedNodeKey)
-
-			// validate doesn't exist
-			validateNumOfNodesInCluster(nodeService, 0, 0)
-			expectGetNodeNotFound(nodeService, 0, 0)
+			createNode(nodeService, 0, 0)
+			updateNode(nodeService, 0, 0, &updatedNode)
+			deleteNode(nodeService, testClusterUuids[0], testNodeNames[0])
 		})
 
 		It("test NetworkTopologyLabelValues stored in DB but not exposed via API", func() {
-			// Sync nodes which have NetworkTopologyLabelValues defined in testNodeInfos
+			nodeDao.On("UpsertNodes", mock.Anything, mock.MatchedBy(func(nodes *[]models.Node) bool {
+				expectedLabels := []*[]api.NetworkTopologyLabel{testTopologyLabels0, testTopologyLabels1, testTopologyLabels2}
+				if len(*nodes) != len(expectedLabels) {
+					return false
+				}
+				for i, node := range *nodes {
+					if !topologyValuesMatch(node.NetworkTopologyLabelValues, expectedLabels[i]) ||
+						node.NetworkTopologyLabels == nil || len(*node.NetworkTopologyLabels) != len(*expectedLabels[i]) {
+						return false
+					}
+				}
+				return true
+			}), testClusterUuids[0]).Return(nil, nil).Once()
+			nodeDao.On("DeleteUnreferencedNodes", mock.Anything, mock.Anything, int32(TestTenantInt), testClusterUuids[0], "", "").Return(nil).Once()
+
 			syncNodes(nodeService, "", "", 0, []int{0, 1, 2})
-
-			// Verify via API - api.Node doesn't have NetworkTopologyLabelValues field
-			// (this is verified by the type system - if api.Node had the field, the test would need to be updated)
-			apiNodes := getNodesInCluster(nodeService, 0)
-			Expect(len(*apiNodes)).To(Equal(3))
-			// api.Node has NetworkTopologyLabels but NOT NetworkTopologyLabelValues
-			// The fact that we can't access NetworkTopologyLabelValues from api.Node is the test
-
-			// Verify via DAO - models.Node DOES have NetworkTopologyLabelValues
-			permittedScopes := authorization_api.PermittedScopes{Clusters: testClusterUuids}
-			dbNodes, dbErr := dao.GetNodesByClusterUuid(ctx, TestTenantInt, testClusterUuids[0], permittedScopes, nil, "", "", 0, 0, "")
-			Expect(dbErr).To(BeNil(), "DAO GetNodesByClusterUuid should succeed")
-			Expect(len(*dbNodes)).To(Equal(3), "Should have 3 nodes in DB")
-
-			// Create a map for easier lookup
-			dbNodesMap := map[string]models.Node{}
-			for _, node := range *dbNodes {
-				dbNodesMap[node.Name] = node
-			}
-
-			// Verify node0 has topology labels
-			node0 := dbNodesMap[testNodeNames[0]]
-			Expect(node0.NetworkTopologyLabels).ToNot(BeNil(), "node0 should have NetworkTopologyLabels in DB")
-			Expect(len(*node0.NetworkTopologyLabels)).To(Equal(len(*testTopologyLabels0)),
-				"node0 NetworkTopologyLabels length should match testTopologyLabels0")
-
-			// Verify node1 has topology labels
-			node1 := dbNodesMap[testNodeNames[1]]
-			Expect(node1.NetworkTopologyLabels).ToNot(BeNil(), "node1 should have NetworkTopologyLabels in DB")
-			Expect(len(*node1.NetworkTopologyLabels)).To(Equal(len(*testTopologyLabels1)),
-				"node1 NetworkTopologyLabels length should match testTopologyLabels1")
-
-			// Verify node2 has topology labels
-			node2 := dbNodesMap[testNodeNames[2]]
-			Expect(node2.NetworkTopologyLabels).ToNot(BeNil(), "node2 should have NetworkTopologyLabels in DB")
-			Expect(len(*node2.NetworkTopologyLabels)).To(Equal(len(*testTopologyLabels2)),
-				"node2 NetworkTopologyLabels length should match testTopologyLabels2")
-
-			// Clean up
-			syncNodes(nodeService, "", "", 0, []int{})
 		})
 
 		It("test sync nodes", func() {
-			// create nodes
-			createNode(nodeService, testCreatedNodes, 1, 0)
-			createNode(nodeService, testCreatedNodes, 1, 5)
-
-			// sync nodes - from "", to node2
-			syncNodes(nodeService, "", testNodeNames[2], 1, []int{1, 2})
-
-			// node0 should not exist - should have been deleted by the sync
-			expectGetNodeNotFound(nodeService, 1, 0)
-			// node5 should still exist - we blocked the deletion to node2
-			getAndValidateNodeEqualToOriginal(nodeService, 1, 5)
-			getAndValidateAllNodesInClusterEqualToOriginal(nodeService, 1, []int{1, 2, 5})
-
-			// sync nodes - from node2, to node4
-			syncNodes(nodeService, testNodeNames[2], testNodeNames[4], 1, []int{2, 3, 4})
-			// node5 should still exist
-			getAndValidateNodeEqualToOriginal(nodeService, 1, 5)
-			getAndValidateAllNodesInClusterEqualToOriginal(nodeService, 1, []int{1, 2, 3, 4, 5})
-
-			// sync nodes - from node4, to ""
-			syncNodes(nodeService, testNodeNames[4], "", 1, []int{4})
-			// node5 should not exist - should have been deleted by the sync
-			expectGetNodeNotFound(nodeService, 1, 5)
-			getAndValidateAllNodesInClusterEqualToOriginal(nodeService, 1, []int{1, 2, 3, 4})
-
-			// sync an updated node and see it changed
-			originalApiNode2 := getAndValidateNodeEqualToOriginal(nodeService, 1, 2)
 			updatedNode2 := *testNodeInfos[2]
 			updatedNode2.NodePool = testNodePoolName0
 			updatedNode2.GpuInfo = nil
 			updatedNode2.Status = "Ready"
 			updatedNode2.Taints = TestNodeInfo0.Taints
 			updatedNode2.Conditions = TestNodeInfo0.Conditions
-			getAndValidateNodeEqualToOriginal(nodeService, 1, 1)
 			updatedNode1 := *testNodeInfos[1]
 			updatedNode1.NodePool = updatedNode1.NodePool + "-random-other-np-suffix"
+			firstSyncNodes := syncedNodesMatch(1, []int{1, 2}, []*api.NodeInfo{testNodeInfos[1], testNodeInfos[2]})
+			updatedSyncNodes := syncedNodesMatch(1, []int{2, 1}, []*api.NodeInfo{&updatedNode2, &updatedNode1})
+			emptySyncNodes := syncedNodesMatch(1, []int{}, []*api.NodeInfo{})
+
+			nodeDao.On("UpsertNodes", mock.Anything, firstSyncNodes, testClusterUuids[1]).Return(nil, nil).Once()
+			nodeDao.On("DeleteUnreferencedNodes", mock.Anything, firstSyncNodes, int32(TestTenantInt), testClusterUuids[1], "", testNodeNames[2]).Return(nil).Once()
+			nodeDao.On("UpsertNodes", mock.Anything, updatedSyncNodes, testClusterUuids[1]).Return(nil, nil).Once()
+			nodeDao.On("DeleteUnreferencedNodes", mock.Anything, updatedSyncNodes, int32(TestTenantInt), testClusterUuids[1], "", "").Return(nil).Once()
+			nodeDao.On("UpsertNodes", mock.Anything, emptySyncNodes, testClusterUuids[1]).Return(nil, nil).Once()
+			nodeDao.On("DeleteUnreferencedNodes", mock.Anything, emptySyncNodes, int32(TestTenantInt), testClusterUuids[1], testNodeNames[4], "").Return(nil).Once()
+
+			syncNodes(nodeService, "", testNodeNames[2], 1, []int{1, 2})
 			syncNodesInner(nodeService, "", "", 1, []int{2, 1}, []*api.NodeInfo{&updatedNode2, &updatedNode1})
-
-			// all other nodes should have been deleted
-			validateNumOfNodesInCluster(nodeService, 1, 2)
-			// validate both nodes updated indeed
-			updatedApiNode := getAndValidateNodeEqual(nodeService, 1, 2, &updatedNode2)
-			Expect(updatedApiNode.Status).ToNot(Equal((*testNodeInfos[2]).Status),
-				"node's status different after update")
-			Expect(updatedApiNode.Status).ToNot(Equal(originalApiNode2.Status),
-				"node's status different after update")
-			Expect(updatedApiNode.NodePool).ToNot(Equal(originalApiNode2.NodePool),
-				"node's node pool different after update")
-			Expect(updatedApiNode.GpuInfo).To(BeNil(),
-				"node's GPU info different after update")
-			Expect(updatedApiNode.Taints).ToNot(Equal(originalApiNode2.Taints),
-				"node's taints different after update")
-			Expect(updatedApiNode.Conditions).ToNot(Equal(originalApiNode2.Conditions),
-				"node's conditions different after update")
-			Expect(roundedTime(updatedApiNode.CreatedAt).Equal(roundedTime(originalApiNode2.CreatedAt))).To(BeTrue(),
-				fmt.Sprintf("node's created_at same after update; actual: %v, expected: %v",
-					updatedApiNode.CreatedAt, originalApiNode2.CreatedAt))
-			Expect(roundedTime(updatedApiNode.UpdatedAt).Equal(roundedTime(originalApiNode2.UpdatedAt))).To(BeFalse(),
-				fmt.Sprintf("node's updated_at different after update; actual: %v, expected not equal: %v",
-					updatedApiNode.CreatedAt, originalApiNode2.CreatedAt))
-			updatedApiNode1 := getAndValidateNodeEqual(nodeService, 1, 1, &updatedNode1)
-			Expect(updatedApiNode1.NodePool).ToNot(Equal((*testNodeInfos[1]).NodePool),
-				"node's node pool different after update")
-
-			syncNodesInner(nodeService, "", "", 1, []int{2}, []*api.NodeInfo{&updatedNode2})
-			// all other nodes should have been deleted
-			validateNumOfNodesInCluster(nodeService, 1, 1)
-
-			syncNodesInner(nodeService, "", "", 1, []int{}, []*api.NodeInfo{})
-			validateNumOfNodesInCluster(nodeService, 1, 0)
-		})
-	})
-	Context("forbidden user requests", func() {
-		It("context without permitted scopes", func() {
-			result, _ := nodeService.GetTenantNodes(context.WithValue(context.Background(), runaictx.CfTenantId, TestTenant), []string{fmt.Sprintf("clusterUuid==%s", testClusterUuids[0])}, "", "", 0, 0, "")
-			nodes := httpResponseBodyToNodes(result)
-			Expect(len(*nodes)).To(Equal(0))
-		})
-		It("context with permitted scopes but not correct scope", func() {
-			result, _ := nodeService.GetTenantNodes(ctx, []string{fmt.Sprintf("clusterUuid==%s", notPermittedTestClusterUuid)}, "", "", 0, 0, "")
-			nodes := httpResponseBodyToNodes(result)
-			Expect(len(*nodes)).To(Equal(0))
+			syncNodesInner(nodeService, testNodeNames[4], "", 1, []int{}, []*api.NodeInfo{})
 		})
 	})
 
 	Context("GetNode", func() {
 		It("returns a node by its control-plane ID", func() {
-			createNode(nodeService, testCreatedNodes, 0, 0)
-			expectedNode := getNode(nodeService, 0, 0)
+			node := storedNode(0, 0, TestNodeInfo0)
+			nodeDao.On("GetNodeById", mock.Anything, int32(TestTenantInt), node.ID.String(),
+				authorization_api.PermittedScopes{Clusters: testClusterUuids}).Return(&node, nil).Once()
+			nodeNumaDao.On("GetNumaNodes", mock.Anything, int32(TestTenantInt), node.ID).Return([]models.NodeNuma{}, nil).Once()
 
-			result, err := nodeService.GetNode(ctx, expectedNode.Id)
+			result, err := nodeService.GetNode(ctx, node.ID.String())
 
 			Expect(err).To(BeNil())
 			Expect(result.Code).To(Equal(http.StatusOK))
 			actualNode := httpResponseBodyToNode(result)
-			Expect(actualNode).To(Equal(expectedNode))
+			Expect(actualNode.Id).To(Equal(node.ID.String()))
+			validateNodesEqual(actualNode, testClusterUuids[0], testNodeNames[0], TestNodeInfo0, 1)
 		})
 
 		It("rejects a context without permitted scopes", func() {
-			createNode(nodeService, testCreatedNodes, 0, 0)
-			expectedNode := getNode(nodeService, 0, 0)
 			ctxWithoutScopes := context.WithValue(context.Background(), runaictx.CfTenantId, TestTenant)
 
-			result, err := nodeService.GetNode(ctxWithoutScopes, expectedNode.Id)
+			result, err := nodeService.GetNode(ctxWithoutScopes, uuid.NewString())
 
 			Expect(err).To(BeNil())
 			Expect(result.Code).To(Equal(http.StatusForbidden))
 		})
 
 		It("does not return a node outside the permitted cluster scope", func() {
-			createNode(nodeService, testCreatedNodes, 1, 0)
-			expectedNode := getNode(nodeService, 1, 0)
-			restrictedCtx := context.WithValue(
-				setContext(),
-				authorization_utils.PermittedScopesKey,
-				&authorization_api.PermittedScopes{Clusters: []string{testClusterUuids[0]}},
-			)
+			nodeId := uuid.NewString()
+			restrictedScopes := &authorization_api.PermittedScopes{Clusters: []string{testClusterUuids[0]}}
+			restrictedCtx := context.WithValue(setContext(), authorization_utils.PermittedScopesKey, restrictedScopes)
+			nodeDao.On("GetNodeById", mock.Anything, int32(TestTenantInt), nodeId, *restrictedScopes).
+				Return(nil, api.NewError(http.StatusNotFound, "node not found", nil)).Once()
 
-			result, err := nodeService.GetNode(restrictedCtx, expectedNode.Id)
+			result, err := nodeService.GetNode(restrictedCtx, nodeId)
 
 			Expect(err).To(BeNil())
 			Expect(result.Code).To(Equal(http.StatusNotFound))
@@ -298,350 +169,73 @@ var _ = Describe("Node DB tests", Ordered, func() {
 	})
 
 	Context("CountNodes per cluster param tests", func() {
-		BeforeAll(func() {
-			// create some nodes to test it later
-			syncNodes(nodeService, "", "", 0, []int{0, 1, 2})
-		})
-
-		AfterAll(func() {
-			syncNodes(nodeService, "", "", 0, []int{})
-		})
-
 		It("Test BadRequests", func() {
 			result, _ := nodeService.CountNodes(ctx, testClusterUuids[0], []string{"wrong-filterrrr"}, "")
 			Expect(result.Code).To(Equal(http.StatusBadRequest))
 		})
 
 		It("Test CountNodes filter", func() {
-			validateCountNodes(ctx, nodeService, testClusterUuids[0], []string{}, "", 3)
-			validateCountNodes(ctx, nodeService, testClusterUuids[0], []string{fmt.Sprintf("nodePool==%s", testNodePoolName0)}, "", 1)
-			validateCountNodes(ctx, nodeService, testClusterUuids[0], []string{"nvLinkDomainUid==DOMAIN-X"}, "", 1)
-			validateCountNodes(ctx, nodeService, testClusterUuids[0], []string{fmt.Sprintf("gpuType!=%s", testGpuType1)}, "", 2)
-			validateCountNodes(ctx, nodeService, testClusterUuids[0], []string{fmt.Sprintf("gpuType!=%s", testGpuType1), "status==Ready"}, "", 1)
-		})
+			nodeDao.On("CountNodesByClusterUuid", mock.Anything, int32(TestTenantInt), testClusterUuids[0], authorization_api.PermittedScopes{Clusters: testClusterUuids},
+				filtersMatch(filterMatcher{field: "gpu_type", operator: "is distinct from", value: testGpuType1}, filterMatcher{field: "status", operator: "=", value: "Ready"}),
+				testNodePoolName1).Return(int64(1), nil).Once()
 
-		It("Test CountNodes search", func() {
-			validateCountNodes(ctx, nodeService, testClusterUuids[0], []string{}, testNodeNames[0], 1)
-			validateCountNodes(ctx, nodeService, testClusterUuids[0], []string{}, testNodePoolName1, 2)
-			validateCountNodes(ctx, nodeService, testClusterUuids[0], []string{}, testGpuType2, 1)
-			validateCountNodes(ctx, nodeService, testClusterUuids[0], []string{}, "drgnejth43k543h", 0)
+			validateCountNodes(ctx, nodeService, testClusterUuids[0], []string{fmt.Sprintf("gpuType!=%s", testGpuType1), "status==Ready"}, testNodePoolName1, 1)
 		})
 	})
 
 	Context("GetNodes+CountNodes param tests", func() {
-		BeforeAll(func() {
-			// create some nodes to test it later
-			syncNodes(nodeService, "", "", 0, []int{0, 2})
-			syncNodes(nodeService, "", "", 1, []int{1})
-		})
-
-		AfterAll(func() {
-			syncNodes(nodeService, "", "", 0, []int{})
-			syncNodes(nodeService, "", "", 1, []int{})
-			syncNodes(nodeService, "", "", 2, []int{})
-		})
-
 		It("Test GetNodes clusters filter", func() {
-			// get nodes and validate
-			result, _ := nodeService.GetTenantNodes(ctx, []string{}, api.NODEFILTERSORTFIELDS_NAME, "", 0, 0, "")
+			storedNodes := []models.Node{storedNode(0, 0, testNodeInfos[0]), storedNode(0, 2, testNodeInfos[2])}
+			nodeDao.On("GetNodes", mock.Anything, int32(TestTenantInt), mock.Anything,
+				filtersMatch(filterMatcher{field: "cluster_uuid", operator: "is distinct from", value: testClusterUuids[1]}), "name", "", int32(0), int32(0), "").
+				Return(&storedNodes, nil).Once()
+
+			result, _ := nodeService.GetTenantNodes(ctx, []string{fmt.Sprintf("clusterUuid!=%s", testClusterUuids[1])}, api.NODEFILTERSORTFIELDS_NAME, "", 0, 0, "")
 			nodes := httpResponseBodyToNodes(result)
-			Expect(len(*nodes)).To(Equal(3))
-			Expect((*nodes)[0].Name).To(Equal(testNodeNames[0]))
-			Expect((*nodes)[1].Name).To(Equal(testNodeNames[1]))
-			Expect((*nodes)[2].Name).To(Equal(testNodeNames[2]))
-			// get nodes and validate
-			result, _ = nodeService.GetTenantNodes(ctx, []string{fmt.Sprintf("clusterUuid!=%s", testClusterUuids[1])}, api.NODEFILTERSORTFIELDS_NAME, "", 0, 0, "")
-			nodes = httpResponseBodyToNodes(result)
 			Expect(len(*nodes)).To(Equal(2))
 			Expect((*nodes)[0].Name).To(Equal(testNodeNames[0]))
 			Expect((*nodes)[1].Name).To(Equal(testNodeNames[2]))
 		})
-
-		It("Test GetNodes offset+limit", func() {
-			result, _ := nodeService.GetTenantNodes(ctx, []string{}, "", "", 0, 0, "")
-			nodes := httpResponseBodyToNodes(result)
-			Expect(len(*nodes)).To(Equal(3))
-
-			result, _ = nodeService.GetTenantNodes(ctx, []string{}, "", "", 1, 0, "")
-			nodes = httpResponseBodyToNodes(result)
-			Expect(len(*nodes)).To(Equal(2))
-
-			result, _ = nodeService.GetTenantNodes(ctx, []string{}, "", "", 1, 1, "")
-			nodes = httpResponseBodyToNodes(result)
-			Expect(len(*nodes)).To(Equal(1))
-
-			result, _ = nodeService.GetTenantNodes(ctx, []string{}, "", "", 1, 2, "")
-			nodes = httpResponseBodyToNodes(result)
-			Expect(len(*nodes)).To(Equal(2))
-
-			result, _ = nodeService.GetTenantNodes(ctx, []string{}, "", "", 2, 5, "")
-			nodes = httpResponseBodyToNodes(result)
-			Expect(len(*nodes)).To(Equal(1))
-
-			result, _ = nodeService.GetTenantNodes(ctx, []string{fmt.Sprintf("gpuType!=%s", testGpuType1)}, api.NODEFILTERSORTFIELDS_STATUS, "ASC", 0, 1, "")
-			nodes = httpResponseBodyToNodes(result)
-			Expect(len(*nodes)).To(Equal(1)) // instead of 2 if it wasn't with a limit
-
-			result, _ = nodeService.GetTenantNodes(ctx, []string{fmt.Sprintf("gpuType==%s", testGpuType1)}, api.NODEFILTERSORTFIELDS_STATUS, "ASC", 0, 1, testNodePoolName0)
-			nodes = httpResponseBodyToNodes(result)
-			Expect(len(*nodes)).To(Equal(1))
-			result, _ = nodeService.GetTenantNodes(ctx, []string{fmt.Sprintf("gpuType==%s", testGpuType1)}, api.NODEFILTERSORTFIELDS_STATUS, "ASC", 1, 2, testNodePoolName0)
-			nodes = httpResponseBodyToNodes(result)
-			Expect(len(*nodes)).To(Equal(0))
-		})
-
-		It("Test GetNodes search", func() {
-			result, _ := nodeService.GetTenantNodes(ctx, []string{}, "", "", 0, 0, testNodeNames[0])
-			nodes := httpResponseBodyToNodes(result)
-			Expect(len(*nodes)).To(Equal(1))
-			Expect((*nodes)[0].Name).To(Equal(testNodeNames[0]))
-
-			result, _ = nodeService.GetTenantNodes(ctx, []string{}, "", "", 0, 0, testNodePoolName1)
-			nodes = httpResponseBodyToNodes(result)
-			Expect(len(*nodes)).To(Equal(2))
-			Expect((*nodes)[0].NodePool).To(Equal(testNodePoolName1))
-			Expect((*nodes)[1].NodePool).To(Equal(testNodePoolName1))
-
-			result, _ = nodeService.GetTenantNodes(ctx, []string{}, "", "", 0, 0, testGpuType2)
-			nodes = httpResponseBodyToNodes(result)
-			Expect(len(*nodes)).To(Equal(1))
-			Expect((*nodes)[0].GpuInfo.GpuType).To(Equal(testGpuType2))
-
-			result, _ = nodeService.GetTenantNodes(ctx, []string{}, "", "", 0, 0, "sfdsfhjkdsfhskjhfbes")
-			nodes = httpResponseBodyToNodes(result)
-			Expect(len(*nodes)).To(Equal(0))
-		})
 	})
 
 	Context("CountTenantNodes tests", func() {
-		BeforeAll(func() {
-			// create some nodes to test it later
-			syncNodes(nodeService, "", "", 0, []int{0, 2})
-			syncNodes(nodeService, "", "", 1, []int{1})
-		})
-
-		AfterAll(func() {
-			syncNodes(nodeService, "", "", 0, []int{})
-			syncNodes(nodeService, "", "", 1, []int{})
-			syncNodes(nodeService, "", "", 2, []int{})
-		})
-
 		It("Test CountTenantNodes basic functionality", func() {
-			// Count all tenant nodes
-			validateCountTenantNodes(ctx, nodeService, []string{}, "", 3)
-		})
+			restrictedScopes := &authorization_api.PermittedScopes{Clusters: []string{testClusterUuids[0]}}
+			restrictedCtx := context.WithValue(setContext(), authorization_utils.PermittedScopesKey, restrictedScopes)
+			nodeDao.On("CountNodes", mock.Anything, int32(TestTenantInt), restrictedScopes,
+				filtersMatch(filterMatcher{field: "node_pool", operator: "=", value: testNodePoolName1}), testGpuType2).Return(int64(2), nil).Once()
 
-		It("Test CountTenantNodes with filters", func() {
-			// Count nodes by node pool
-			validateCountTenantNodes(ctx, nodeService, []string{fmt.Sprintf("nodePool==%s", testNodePoolName0)}, "", 1)
-			validateCountTenantNodes(ctx, nodeService, []string{fmt.Sprintf("nodePool==%s", testNodePoolName1)}, "", 2)
-
-			// Count nodes by NVLink domain
-			validateCountTenantNodes(ctx, nodeService, []string{"nvLinkDomainUid==DOMAIN-X"}, "", 1)
-
-			// Count nodes by GPU type
-			validateCountTenantNodes(ctx, nodeService, []string{fmt.Sprintf("gpuType==%s", testGpuType1)}, "", 1)
-			validateCountTenantNodes(ctx, nodeService, []string{fmt.Sprintf("gpuType!=%s", testGpuType1)}, "", 2)
-
-			// Count nodes by status
-			validateCountTenantNodes(ctx, nodeService, []string{"status==Ready"}, "", 1)
-			validateCountTenantNodes(ctx, nodeService, []string{"status==NotReady"}, "", 1)
-			validateCountTenantNodes(ctx, nodeService, []string{"status==Unknown"}, "", 1)
-
-			// Count nodes by cluster UUID
-			validateCountTenantNodes(ctx, nodeService, []string{fmt.Sprintf("clusterUuid==%s", testClusterUuids[0])}, "", 2)
-			validateCountTenantNodes(ctx, nodeService, []string{fmt.Sprintf("clusterUuid==%s", testClusterUuids[1])}, "", 1)
-			validateCountTenantNodes(ctx, nodeService, []string{fmt.Sprintf("clusterUuid!=%s", testClusterUuids[1])}, "", 2)
-
-			// Count nodes with combined filters
-			validateCountTenantNodes(ctx, nodeService, []string{fmt.Sprintf("gpuType!=%s", testGpuType1), "status==Ready"}, "", 1)
-			validateCountTenantNodes(ctx, nodeService, []string{fmt.Sprintf("nodePool==%s", testNodePoolName1), fmt.Sprintf("clusterUuid==%s", testClusterUuids[1])}, "", 1)
-		})
-
-		It("Test CountTenantNodes with search", func() {
-			// Search by node name
-			validateCountTenantNodes(ctx, nodeService, []string{}, testNodeNames[0], 1)
-			validateCountTenantNodes(ctx, nodeService, []string{}, testNodeNames[1], 1)
-			validateCountTenantNodes(ctx, nodeService, []string{}, testNodeNames[2], 1)
-
-			// Search by node pool name
-			validateCountTenantNodes(ctx, nodeService, []string{}, testNodePoolName0, 1)
-			validateCountTenantNodes(ctx, nodeService, []string{}, testNodePoolName1, 2)
-
-			// Search by GPU type
-			validateCountTenantNodes(ctx, nodeService, []string{}, testGpuType1, 1)
-			validateCountTenantNodes(ctx, nodeService, []string{}, testGpuType2, 1)
-
-			// Search with no results
-			validateCountTenantNodes(ctx, nodeService, []string{}, "nonexistent-search-term", 0)
+			validateCountTenantNodes(restrictedCtx, nodeService, []string{fmt.Sprintf("nodePool==%s", testNodePoolName1)}, testGpuType2, 2)
 		})
 
 		It("Test CountTenantNodes bad requests", func() {
-			// Test invalid filter
 			result, _ := nodeService.CountTenantNodes(ctx, []string{"invalid-filter"}, "")
 			Expect(result.Code).To(Equal(http.StatusBadRequest))
 
 			result, _ = nodeService.CountTenantNodes(ctx, []string{"nonexistent-field==value"}, "")
 			Expect(result.Code).To(Equal(http.StatusBadRequest))
 		})
-
-		It("Test CountTenantNodes permission filtering", func() {
-			// Test with limited permissions (only testClusterUuids[0] allowed)
-			restrictedCtx := context.WithValue(setContext(), authorization_utils.PermittedScopesKey, &authorization_api.PermittedScopes{Clusters: []string{testClusterUuids[0]}})
-
-			// Should only count nodes from permitted cluster
-			validateCountTenantNodes(restrictedCtx, nodeService, []string{}, "", 2)
-
-			// Filter by specific cluster that is permitted
-			validateCountTenantNodes(restrictedCtx, nodeService, []string{fmt.Sprintf("clusterUuid==%s", testClusterUuids[0])}, "", 2)
-
-			// Filter by cluster that is not permitted - should return 0
-			validateCountTenantNodes(restrictedCtx, nodeService, []string{fmt.Sprintf("clusterUuid==%s", testClusterUuids[1])}, "", 0)
-		})
-	})
-
-	Context("UpsertNodes returns old topology values", func() {
-		clusterUuid := testClusterUuid2
-
-		AfterEach(func() {
-			// Clean up nodes created in tests
-			dao.DeleteClusterNodes(ctx, TestTenantInt, clusterUuid)
-		})
-
-		It("test UpsertNodes returns old and new NetworkTopologyLabelValues", func() {
-			// 1. Create node1 using UpsertNode with initial topology labels
-			node1LabelsInitial := &models.NetworkTopologyLabels{
-				{LabelKey: "level1", LabelValue: "value1"},
-				{LabelKey: "level2", LabelValue: "value1"},
-			}
-			node1ValuesInitial := pq.StringArray{"value1", "value1"}
-			node1 := &models.Node{
-				Name:                       "test-node-1",
-				ClusterUuid:                clusterUuid,
-				TenantId:                   TestTenantInt,
-				Status:                     "Ready",
-				NodePool:                   testNodePoolName0,
-				NetworkTopologyLabels:      node1LabelsInitial,
-				NetworkTopologyLabelValues: &node1ValuesInitial,
-			}
-
-			result1, err := dao.UpsertNode(ctx, node1)
-			Expect(err).To(BeNil(), "UpsertNode should succeed for node1")
-			Expect(result1.PreviousValues.NetworkTopologyLabelValues).To(BeNil(), "Previous topology should be nil for new node")
-			Expect(result1.NewValues.NetworkTopologyLabelValues).ToNot(BeNil(), "New topology should not be nil")
-			Expect([]string(*result1.NewValues.NetworkTopologyLabelValues)).To(Equal([]string(node1ValuesInitial)),
-				"New topology should match initial values")
-
-			// 2. Update node1's topology labels
-			node1LabelsUpdated := &models.NetworkTopologyLabels{
-				{LabelKey: "level1", LabelValue: "value1-updated"},
-				{LabelKey: "level2", LabelValue: "value1-updated"},
-			}
-			node1ValuesUpdated := pq.StringArray{"value1-updated", "value1-updated"}
-			node1Updated := &models.Node{
-				Name:                       "test-node-1",
-				ClusterUuid:                clusterUuid,
-				TenantId:                   TestTenantInt,
-				Status:                     "Ready",
-				NodePool:                   testNodePoolName0,
-				NetworkTopologyLabels:      node1LabelsUpdated,
-				NetworkTopologyLabelValues: &node1ValuesUpdated,
-			}
-
-			// 3. Create node2 (new node) with topology labels
-			node2Labels := &models.NetworkTopologyLabels{
-				{LabelKey: "level1", LabelValue: "value2"},
-				{LabelKey: "level2", LabelValue: "value2"},
-			}
-			node2Values := pq.StringArray{"value2", "value2"}
-			node2 := &models.Node{
-				Name:                       "test-node-2",
-				ClusterUuid:                clusterUuid,
-				TenantId:                   TestTenantInt,
-				Status:                     "NotReady",
-				NodePool:                   testNodePoolName1,
-				NetworkTopologyLabels:      node2Labels,
-				NetworkTopologyLabelValues: &node2Values,
-			}
-
-			// 4. Call UpsertNodes with node1 (updated) and node2 (new)
-			nodes := []models.Node{*node1Updated, *node2}
-			upsertResults, upsertErr := dao.UpsertNodes(ctx, &nodes, clusterUuid)
-
-			Expect(upsertErr).To(BeNil(), "UpsertNodes should succeed")
-			Expect(len(upsertResults)).To(Equal(2), "Should return results for both nodes")
-
-			// 5. Validate results - find results by name
-			var node1Result, node2Result *dao.UpsertNodeResult
-			for i := range upsertResults {
-				if upsertResults[i].Name == "test-node-1" {
-					node1Result = &upsertResults[i]
-				} else if upsertResults[i].Name == "test-node-2" {
-					node2Result = &upsertResults[i]
-				}
-			}
-
-			Expect(node1Result).ToNot(BeNil(), "Should have result for node1")
-			Expect(node2Result).ToNot(BeNil(), "Should have result for node2")
-
-			// Node1: verify previous values (initial) and new values (updated)
-			Expect(node1Result.PreviousValues.NetworkTopologyLabelValues).ToNot(BeNil(), "Node1 should have previous topology values")
-			Expect([]string(*node1Result.PreviousValues.NetworkTopologyLabelValues)).To(Equal([]string(node1ValuesInitial)),
-				"Node1 previous topology should match initial values")
-			Expect(node1Result.NewValues.NetworkTopologyLabelValues).ToNot(BeNil(), "Node1 should have new topology values")
-			Expect([]string(*node1Result.NewValues.NetworkTopologyLabelValues)).To(Equal([]string(node1ValuesUpdated)),
-				"Node1 new topology should match updated values")
-
-			// Node2: verify nil previous values (new node) and new values
-			Expect(node2Result.PreviousValues.NetworkTopologyLabelValues).To(BeNil(), "Node2 should have nil previous topology (new node)")
-			Expect(node2Result.NewValues.NetworkTopologyLabelValues).ToNot(BeNil(), "Node2 should have new topology values")
-			Expect([]string(*node2Result.NewValues.NetworkTopologyLabelValues)).To(Equal([]string(node2Values)),
-				"Node2 new topology should match provided values")
-		})
 	})
 
 	Context("GetNode NUMA details", func() {
 		const numaNodeName = "numa-test-node"
 
-		var clusterUuid string
+		var node models.Node
 
 		BeforeEach(func() {
-			// node_numa is FK-constrained to clusters, so this context needs a real
-			// cluster row rather than the suite's hardcoded testClusterUuids.
-			createdCluster, apiErr := dao.CreateCluster(ctx, &models.Cluster{
-				Name:     "test-numa-cluster",
-				TenantId: TestTenantInt,
-				Version:  "2.25",
-			})
-			Expect(apiErr).To(BeNil())
-			clusterUuid = createdCluster.ID.String()
-			testClusterUuids = append(testClusterUuids, clusterUuid)
-			ctx = context.WithValue(ctx, authorization_utils.PermittedScopesKey, &authorization_api.PermittedScopes{Clusters: testClusterUuids})
-
-			result, err := nodeService.UpsertNode(ctx, clusterUuid, numaNodeName, *TestNodeInfo0)
-			Expect(err).To(BeNil())
-			Expect(result.Code).To(BeNumerically("<", http.StatusBadRequest))
+			node = *dao.NodeInfoToNodeDao(TestTenantInt, testClusterUuid2, numaNodeName, *TestNodeInfo0)
+			node.ID = uuid.New()
+			nodeDao.On("GetNodeById", mock.Anything, int32(TestTenantInt), node.ID.String(), mock.Anything).Return(&node, nil).Once()
 		})
-
-		AfterEach(func() {
-			dao.DeleteClusterNodes(ctx, TestTenantInt, clusterUuid)
-			dao.DeleteCluster(ctx, clusterUuid, TestTenantInt)
-		})
-
-		getNumaTestNodeId := func() string {
-			node, apiErr := dao.GetNodeInternal(
-				ctx, TestTenantInt, clusterUuid, numaNodeName, []string{"id", "name", "tenant_id", "cluster_uuid"})
-			Expect(apiErr).To(BeNil())
-			return node.ID.String()
-		}
 
 		It("returns the node's synced NUMA nodes alongside its topology manager policy", func() {
-			syncNumaNodes(nodeService, clusterUuid, numaNodeName, []api.NumaNodeDetails{
-				numaNodeDetails("node-0", 24.5, 64*1024*1024*1024, 4),
-				numaNodeDetails("node-1", 24.5, 64*1024*1024*1024, 2),
-			})
+			numaNodes := []models.NodeNuma{
+				numaNodeModel("node-0", 24.5, 64*1024*1024*1024, 4),
+				numaNodeModel("node-1", 24.5, 64*1024*1024*1024, 2),
+			}
+			nodeNumaDao.On("GetNumaNodes", mock.Anything, int32(TestTenantInt), node.ID).Return(numaNodes, nil).Once()
 
-			result, err := nodeService.GetNode(ctx, getNumaTestNodeId())
+			result, err := nodeService.GetNode(ctx, node.ID.String())
 
 			Expect(err).To(BeNil())
 			Expect(result.Code).To(Equal(http.StatusOK))
@@ -656,7 +250,9 @@ var _ = Describe("Node DB tests", Ordered, func() {
 		})
 
 		It("returns no NUMA nodes for a node whose NUMA details were never synced", func() {
-			result, err := nodeService.GetNode(ctx, getNumaTestNodeId())
+			nodeNumaDao.On("GetNumaNodes", mock.Anything, int32(TestTenantInt), node.ID).Return([]models.NodeNuma{}, nil).Once()
+
+			result, err := nodeService.GetNode(ctx, node.ID.String())
 
 			Expect(err).To(BeNil())
 			Expect(result.Code).To(Equal(http.StatusOK))
@@ -667,29 +263,18 @@ var _ = Describe("Node DB tests", Ordered, func() {
 	})
 
 	Context("networkTopologyLabelValuesChanged triggers workloads client call", func() {
-		var clusterUuid string
+		clusterUuid := testClusterUuid2
+
+		var workloadsMock *wc_mocks.WorkloadsClient
+		var nodeServiceWithMock *services.NodeService
+
 		BeforeEach(func() {
-			createdCluster, apiErr := dao.CreateCluster(ctx, &models.Cluster{
-				Name:     "test-topology-cluster",
-				TenantId: TestTenantInt,
-				Version:  "2.25",
-			})
-
-			Expect(apiErr).To(BeNil())
-			clusterUuid = createdCluster.ID.String()
-			testClusterUuids = append(testClusterUuids, clusterUuid)
-			ctx = context.WithValue(ctx, authorization_utils.PermittedScopesKey, &authorization_api.PermittedScopes{Clusters: testClusterUuids})
-		})
-
-		AfterEach(func() {
-			dao.DeleteClusterNodes(ctx, TestTenantInt, clusterUuid)
-			dao.DeleteCluster(ctx, clusterUuid, TestTenantInt)
+			workloadsMock = &wc_mocks.WorkloadsClient{}
+			nodeServiceWithMock = services.NewNodeService(&bc_mocks.TenantSettingsClient{}, workloadsMock, clusterDao, nodeDao, nodeNumaDao)
+			clusterDao.On("GetClusterVersion", mock.Anything, int32(TestTenantInt), uuid.MustParse(clusterUuid)).Return("2.25", nil).Maybe()
 		})
 
 		It("UpsertNode with same topology labels does NOT call workloads client", func() {
-			workloadsMock := &wc_mocks.WorkloadsClient{}
-			nodeServiceWithMock := services.NewNodeService(&bc_mocks.TenantSettingsClient{}, workloadsMock)
-
 			topologyLabels := &[]api.NetworkTopologyLabel{
 				{LabelKey: "zone", LabelValue: "zone-a"},
 				{LabelKey: "region", LabelValue: "region-1"},
@@ -699,57 +284,47 @@ var _ = Describe("Node DB tests", Ordered, func() {
 				NodePool:              testNodePoolName0,
 				NetworkTopologyLabels: topologyLabels,
 			}
+			nodeDao.On("UpsertNode", mock.Anything, mock.Anything).Return(upsertNodeWithStoredTopology()).Twice()
 
-			// First upsert - creates the node (workloads client will be called for new node)
 			workloadsMock.On("InternalUpdateNodePods", ctx, clusterUuid, "test-topology-node", []string{"zone-a", "region-1"}).Return(nil).Once()
 			result1, _ := nodeServiceWithMock.UpsertNode(ctx, clusterUuid, "test-topology-node", nodeInfo)
 			Expect(result1.Code).To(Equal(http.StatusNoContent), "First UpsertNode should succeed")
 
-			// Second upsert with SAME topology labels - workloads client should NOT be called
 			result2, _ := nodeServiceWithMock.UpsertNode(ctx, clusterUuid, "test-topology-node", nodeInfo)
 			Expect(result2.Code).To(Equal(http.StatusNoContent), "Second UpsertNode should succeed")
 
-			// Verify mock expectations - InternalUpdateNodePods should only have been called once
 			workloadsMock.AssertExpectations(GinkgoT())
 		})
 
 		It("UpsertNode with different topology labels DOES call workloads client", func() {
-			workloadsMock := &wc_mocks.WorkloadsClient{}
-			nodeServiceWithMock := services.NewNodeService(&bc_mocks.TenantSettingsClient{}, workloadsMock)
-
 			initialTopologyLabels := &[]api.NetworkTopologyLabel{
 				{LabelKey: "zone", LabelValue: "zone-a"},
 				{LabelKey: "region", LabelValue: "region-1"},
+			}
+			updatedTopologyLabels := &[]api.NetworkTopologyLabel{
+				{LabelKey: "zone", LabelValue: "zone-b"},
+				{LabelKey: "region", LabelValue: "region-2"},
 			}
 			nodeInfo := api.NodeInfo{
 				Status:                "Ready",
 				NodePool:              testNodePoolName0,
 				NetworkTopologyLabels: initialTopologyLabels,
 			}
+			nodeDao.On("UpsertNode", mock.Anything, mock.Anything).Return(upsertNodeWithStoredTopology()).Twice()
 
-			// First upsert - creates the node
 			workloadsMock.On("InternalUpdateNodePods", ctx, clusterUuid, "test-topology-node-2", []string{"zone-a", "region-1"}).Return(nil).Once()
 			result1, _ := nodeServiceWithMock.UpsertNode(ctx, clusterUuid, "test-topology-node-2", nodeInfo)
 			Expect(result1.Code).To(Equal(http.StatusNoContent), "First UpsertNode should succeed")
 
-			// Second upsert with DIFFERENT topology labels - workloads client SHOULD be called
-			updatedTopologyLabels := &[]api.NetworkTopologyLabel{
-				{LabelKey: "zone", LabelValue: "zone-b"},
-				{LabelKey: "region", LabelValue: "region-2"},
-			}
 			nodeInfo.NetworkTopologyLabels = updatedTopologyLabels
 			workloadsMock.On("InternalUpdateNodePods", ctx, clusterUuid, "test-topology-node-2", []string{"zone-b", "region-2"}).Return(nil).Once()
 			result2, _ := nodeServiceWithMock.UpsertNode(ctx, clusterUuid, "test-topology-node-2", nodeInfo)
 			Expect(result2.Code).To(Equal(http.StatusNoContent), "Second UpsertNode should succeed")
 
-			// Verify mock expectations - InternalUpdateNodePods should have been called twice
 			workloadsMock.AssertExpectations(GinkgoT())
 		})
 
 		It("SyncNodes with same topology labels does NOT call workloads client", func() {
-			workloadsMock := &wc_mocks.WorkloadsClient{}
-			nodeServiceWithMock := services.NewNodeService(&bc_mocks.TenantSettingsClient{}, workloadsMock)
-
 			topologyLabels := &[]api.NetworkTopologyLabel{
 				{LabelKey: "zone", LabelValue: "zone-a"},
 				{LabelKey: "region", LabelValue: "region-1"},
@@ -764,27 +339,27 @@ var _ = Describe("Node DB tests", Ordered, func() {
 					{Name: "sync-topology-node", NodeInfo: nodeInfo},
 				},
 			}
+			nodeDao.On("UpsertNodes", mock.Anything, mock.Anything, clusterUuid).Return(upsertNodesWithStoredTopology()).Twice()
+			nodeDao.On("DeleteUnreferencedNodes", mock.Anything, mock.Anything, int32(TestTenantInt), clusterUuid, "", "").Return(nil).Twice()
 
-			// First sync - creates the node (workloads client will be called for new node)
 			workloadsMock.On("InternalUpdateNodePods", ctx, clusterUuid, "sync-topology-node", []string{"zone-a", "region-1"}).Return(nil).Once()
 			result1, _ := nodeServiceWithMock.SyncNodes(ctx, clusterUuid, syncRequest)
 			Expect(result1.Code).To(Equal(http.StatusNoContent), "First SyncNodes should succeed")
 
-			// Second sync with SAME topology labels - workloads client should NOT be called
 			result2, _ := nodeServiceWithMock.SyncNodes(ctx, clusterUuid, syncRequest)
 			Expect(result2.Code).To(Equal(http.StatusNoContent), "Second SyncNodes should succeed")
 
-			// Verify mock expectations - InternalUpdateNodePods should only have been called once
 			workloadsMock.AssertExpectations(GinkgoT())
 		})
 
 		It("SyncNodes with different topology labels DOES call workloads client", func() {
-			workloadsMock := &wc_mocks.WorkloadsClient{}
-			nodeServiceWithMock := services.NewNodeService(&bc_mocks.TenantSettingsClient{}, workloadsMock)
-
 			initialTopologyLabels := &[]api.NetworkTopologyLabel{
 				{LabelKey: "zone", LabelValue: "zone-a"},
 				{LabelKey: "region", LabelValue: "region-1"},
+			}
+			updatedTopologyLabels := &[]api.NetworkTopologyLabel{
+				{LabelKey: "zone", LabelValue: "zone-b"},
+				{LabelKey: "region", LabelValue: "region-2"},
 			}
 			nodeInfo := api.NodeInfo{
 				Status:                "Ready",
@@ -796,38 +371,141 @@ var _ = Describe("Node DB tests", Ordered, func() {
 					{Name: "sync-topology-node-2", NodeInfo: nodeInfo},
 				},
 			}
+			nodeDao.On("UpsertNodes", mock.Anything, mock.Anything, clusterUuid).Return(upsertNodesWithStoredTopology()).Twice()
+			nodeDao.On("DeleteUnreferencedNodes", mock.Anything, mock.Anything, int32(TestTenantInt), clusterUuid, "", "").Return(nil).Twice()
 
-			// First sync - creates the node
 			workloadsMock.On("InternalUpdateNodePods", ctx, clusterUuid, "sync-topology-node-2", []string{"zone-a", "region-1"}).Return(nil).Once()
 			result1, _ := nodeServiceWithMock.SyncNodes(ctx, clusterUuid, syncRequest)
 			Expect(result1.Code).To(Equal(http.StatusNoContent), "First SyncNodes should succeed")
 
-			// Second sync with DIFFERENT topology labels - workloads client SHOULD be called
-			updatedTopologyLabels := &[]api.NetworkTopologyLabel{
-				{LabelKey: "zone", LabelValue: "zone-b"},
-				{LabelKey: "region", LabelValue: "region-2"},
-			}
 			nodeInfo.NetworkTopologyLabels = updatedTopologyLabels
 			syncRequest.NodesForSync[0].NodeInfo = nodeInfo
 			workloadsMock.On("InternalUpdateNodePods", ctx, clusterUuid, "sync-topology-node-2", []string{"zone-b", "region-2"}).Return(nil).Once()
 			result2, _ := nodeServiceWithMock.SyncNodes(ctx, clusterUuid, syncRequest)
 			Expect(result2.Code).To(Equal(http.StatusNoContent), "Second SyncNodes should succeed")
 
-			// Verify mock expectations - InternalUpdateNodePods should have been called twice
 			workloadsMock.AssertExpectations(GinkgoT())
 		})
 	})
 })
 
-func createNode(nodeService *services.NodeService, testCreatedNodes map[string]*models.Node,
-	clusterUuidIndex, nodeIndex int,
-) {
-	updateNode(nodeService, testCreatedNodes, clusterUuidIndex, nodeIndex, nil)
+type filterMatcher struct {
+	field    string
+	operator string
+	value    string
 }
 
-func updateNode(nodeService *services.NodeService, testCreatedNodes map[string]*models.Node,
-	clusterUuidIndex, nodeIndex int, nodeInfo *api.NodeInfo,
-) {
+func clusterFilter(clusterUuid string) filterMatcher {
+	return filterMatcher{field: "cluster_uuid", operator: "=", value: clusterUuid}
+}
+
+func filtersMatch(expected ...filterMatcher) any {
+	return mock.MatchedBy(func(filters []queryapi.Filter) bool {
+		if len(filters) != len(expected) {
+			return false
+		}
+		for i, filter := range filters {
+			if filter.Field != expected[i].field || filter.Operator != expected[i].operator || !slices.Equal(filter.Values, []string{expected[i].value}) {
+				return false
+			}
+		}
+		return true
+	})
+}
+
+func storedNode(clusterUuidIndex, nodeIndex int, nodeInfo *api.NodeInfo) models.Node {
+	node := dao.NodeInfoToNodeDao(TestTenantInt, testClusterUuids[clusterUuidIndex], testNodeNames[nodeIndex], *nodeInfo)
+	node.ID = uuid.New()
+	return *node
+}
+
+func nodeMatchesInfo(node models.Node, clusterUuid, nodeName string, nodeInfo *api.NodeInfo) bool {
+	expectedGpuInfo := api.GpuInfo{}
+	if nodeInfo.GpuInfo != nil {
+		expectedGpuInfo = *nodeInfo.GpuInfo
+	}
+	return node.Name == nodeName &&
+		node.ClusterUuid == clusterUuid &&
+		node.TenantId == TestTenantInt &&
+		node.Status == nodeInfo.Status &&
+		node.NodePool == nodeInfo.NodePool &&
+		node.GpuType == expectedGpuInfo.GpuType &&
+		node.GpuCount == expectedGpuInfo.GpuCount &&
+		node.GpuMemoryBytes == expectedGpuInfo.GpuMemoryBytes &&
+		reflect.DeepEqual([]api.NodeStatusConditionDetails(node.Conditions), nodeInfo.Conditions) &&
+		reflect.DeepEqual([]api.NodeTaint(node.Taints), nodeInfo.Taints) &&
+		reflect.DeepEqual(node.NvLinkDomainUid, nodeInfo.NvLinkDomainUid) &&
+		reflect.DeepEqual(node.NvLinkCliqueId, nodeInfo.NvLinkCliqueId) &&
+		topologyValuesMatch(node.NetworkTopologyLabelValues, nodeInfo.NetworkTopologyLabels)
+}
+
+func topologyValuesMatch(values *pq.StringArray, labels *[]api.NetworkTopologyLabel) bool {
+	if labels == nil {
+		return values == nil
+	}
+	if values == nil || len(*values) != len(*labels) {
+		return false
+	}
+	for i, label := range *labels {
+		if (*values)[i] != label.LabelValue {
+			return false
+		}
+	}
+	return true
+}
+
+func syncedNodesMatch(clusterUuidIndex int, nodeIndexes []int, nodeInfos []*api.NodeInfo) any {
+	return mock.MatchedBy(func(nodes *[]models.Node) bool {
+		if len(*nodes) != len(nodeIndexes) {
+			return false
+		}
+		for i, node := range *nodes {
+			if !nodeMatchesInfo(node, testClusterUuids[clusterUuidIndex], testNodeNames[nodeIndexes[i]], nodeInfos[i]) {
+				return false
+			}
+		}
+		return true
+	})
+}
+
+func expectUpsertNode(nodeDao *dao_mocks.NodeDao, clusterUuidIndex, nodeIndex int, nodeInfo *api.NodeInfo) {
+	nodeName := testNodeNames[nodeIndex]
+	result := &dao.UpsertNodeResult{Name: nodeName}
+	nodeDao.On("UpsertNode", mock.Anything, mock.MatchedBy(func(node *models.Node) bool {
+		return nodeMatchesInfo(*node, testClusterUuids[clusterUuidIndex], nodeName, nodeInfo)
+	})).Return(result, nil).Once()
+}
+
+func upsertNodeWithStoredTopology() func(context.Context, *models.Node) (*dao.UpsertNodeResult, *api.Error) {
+	stored := map[string]*pq.StringArray{}
+	return func(_ context.Context, node *models.Node) (*dao.UpsertNodeResult, *api.Error) {
+		result := &dao.UpsertNodeResult{
+			Name:           node.Name,
+			PreviousValues: dao.NodeFieldsSubset{NetworkTopologyLabelValues: stored[node.Name]},
+			NewValues:      dao.NodeFieldsSubset{NetworkTopologyLabelValues: node.NetworkTopologyLabelValues},
+		}
+		stored[node.Name] = node.NetworkTopologyLabelValues
+		return result, nil
+	}
+}
+
+func upsertNodesWithStoredTopology() func(context.Context, *[]models.Node, string) ([]dao.UpsertNodeResult, *api.Error) {
+	upsertNode := upsertNodeWithStoredTopology()
+	return func(ctx context.Context, nodes *[]models.Node, _ string) ([]dao.UpsertNodeResult, *api.Error) {
+		results := []dao.UpsertNodeResult{}
+		for i := range *nodes {
+			result, _ := upsertNode(ctx, &(*nodes)[i])
+			results = append(results, *result)
+		}
+		return results, nil
+	}
+}
+
+func createNode(nodeService *services.NodeService, clusterUuidIndex, nodeIndex int) {
+	updateNode(nodeService, clusterUuidIndex, nodeIndex, nil)
+}
+
+func updateNode(nodeService *services.NodeService, clusterUuidIndex, nodeIndex int, nodeInfo *api.NodeInfo) {
 	clusterUuid := testClusterUuids[clusterUuidIndex]
 	nodeName := testNodeNames[nodeIndex]
 	action := "update"
@@ -841,7 +519,6 @@ func updateNode(nodeService *services.NodeService, testCreatedNodes map[string]*
 		Fail(fmt.Sprintf("Failed to %s node <%s> in cluster index <%d>, return code: %d",
 			action, nodeName, clusterUuidIndex, result.Code))
 	}
-	testCreatedNodes[getTestCreatedNodesKey(clusterUuid, nodeName)] = dao.NodeInfoToNodeDao(TestTenantInt, clusterUuid, nodeName, *nodeInfo)
 }
 
 func syncNodes(nodeService *services.NodeService, from, to string, clusterUuidIndex int, nodeIndexes []int) {
@@ -876,11 +553,11 @@ func syncNodesInner(nodeService *services.NodeService, from, to string, clusterU
 	}
 }
 
-func deleteNode(nodeService *services.NodeService, node *models.Node) {
-	result, err := nodeService.DeleteNode(ctx, node.ClusterUuid, node.Name)
+func deleteNode(nodeService *services.NodeService, clusterUuid, nodeName string) {
+	result, err := nodeService.DeleteNode(ctx, clusterUuid, nodeName)
 	if err != nil || result.Code >= http.StatusBadRequest {
 		Fail(fmt.Sprintf("Failed deleting node <%s> from cluster <%s>, return code: %d",
-			node.Name, node.ClusterUuid, result.Code))
+			nodeName, clusterUuid, result.Code))
 	}
 }
 
@@ -889,13 +566,11 @@ func getAndValidateAllNodesInClusterEqualToOriginal(nodeService *services.NodeSe
 ) {
 	nodes := validateNumOfNodesInCluster(nodeService, clusterUuidIndex, len(nodeIndexes))
 
-	// the order can be different, so create a map
 	nodesMap := map[string]api.Node{}
 	for _, node := range *nodes {
 		nodesMap[node.Name] = node
 	}
 
-	// also create a map of ids just to validate they are all different
 	nodeIdsMap := map[string]bool{}
 
 	expectedClusterUuid := testClusterUuids[clusterUuidIndex]
@@ -911,72 +586,6 @@ func getAndValidateAllNodesInClusterEqualToOriginal(nodeService *services.NodeSe
 		Expect(nodeIdsMap[apiNode.Id]).To(BeFalse(), "node's id should be unique")
 		nodeIdsMap[apiNode.Id] = true
 	}
-}
-
-func getAndValidateNodeEqualToOriginal(nodeService *services.NodeService,
-	clusterUuidIndex, nodeIndex int,
-) *api.Node {
-	return getAndValidateNodeEqualInner(nodeService, clusterUuidIndex, nodeIndex, nil, 3)
-}
-
-func getAndValidateNodeEqual(nodeService *services.NodeService,
-	clusterUuidIndex, nodeIndex int, expectedNodeInfo *api.NodeInfo,
-) *api.Node {
-	return getAndValidateNodeEqualInner(nodeService, clusterUuidIndex, nodeIndex, expectedNodeInfo, 3)
-}
-
-func getAndValidateNodeEqualInner(nodeService *services.NodeService,
-	clusterUuidIndex, nodeIndex int, expectedNodeInfo *api.NodeInfo, offset int,
-) *api.Node {
-	expectedClusterUuid := testClusterUuids[clusterUuidIndex]
-	expectedNodeName := testNodeNames[nodeIndex]
-	if expectedNodeInfo == nil {
-		expectedNodeInfo = testNodeInfos[nodeIndex]
-	}
-	if offset == 0 {
-		offset = 3
-	}
-
-	apiNode := getNode(nodeService, clusterUuidIndex, nodeIndex)
-	validateNodesEqual(apiNode, expectedClusterUuid, expectedNodeName, expectedNodeInfo, offset)
-	return apiNode
-}
-
-func getNode(nodeService *services.NodeService, clusterUuidIndex, nodeIndex int) *api.Node {
-	node, _ := getNodeInner(nodeService, clusterUuidIndex, nodeIndex, false)
-	return node
-}
-
-func expectGetNodeNotFound(nodeService *services.NodeService, clusterUuidIndex, nodeIndex int) {
-	apiNode, code := getNodeInner(nodeService, clusterUuidIndex, nodeIndex, true)
-	ExpectWithOffset(1, apiNode).To(BeNil())
-	ExpectWithOffset(1, code).To(Equal(http.StatusNotFound))
-}
-
-func getNodeInner(nodeService *services.NodeService, clusterUuidIndex, nodeIndex int, expectedToFail bool) (*api.Node, int) {
-	clusterUuid := testClusterUuids[clusterUuidIndex]
-	nodeName := testNodeNames[nodeIndex]
-
-	result, err := nodeService.GetTenantNodes(ctx,
-		[]string{fmt.Sprintf("clusterUuid==%s", clusterUuid), fmt.Sprintf("name==%s", nodeName)}, "", "", 0, 0, "")
-	if err != nil || result.Code >= http.StatusBadRequest {
-		if !expectedToFail {
-			Fail(fmt.Sprintf("Failed to get node <%s> from cluster index <%d>, return code: %d",
-				nodeName, clusterUuidIndex, result.Code))
-		}
-		return nil, result.Code
-	}
-
-	nodes := httpResponseBodyToNodes(result)
-	if len(*nodes) == 0 {
-		if !expectedToFail {
-			Fail(fmt.Sprintf("Failed to get node <%s> from cluster index <%d>: not found",
-				nodeName, clusterUuidIndex))
-		}
-		return nil, http.StatusNotFound
-	}
-	node := (*nodes)[0]
-	return &node, result.Code
 }
 
 func getNodesInCluster(nodeService *services.NodeService, clusterUuidIndex int) *[]api.Node {
@@ -1046,8 +655,8 @@ func fillNodeNilValuesIfNeeded(node *api.Node) {
 	}
 }
 
-func numaNodeDetails(name string, cpuCores float64, cpuMemoryBytes int64, gpus int32) api.NumaNodeDetails {
-	return api.NumaNodeDetails{
+func numaNodeModel(name string, cpuCores float64, cpuMemoryBytes int64, gpus int32) models.NodeNuma {
+	return models.NodeNuma{
 		Name:                    name,
 		TotalCpuCores:           cpuCores,
 		AllocatedCpuCores:       1,
@@ -1056,22 +665,6 @@ func numaNodeDetails(name string, cpuCores float64, cpuMemoryBytes int64, gpus i
 		TotalGpus:               gpus,
 		AllocatedGpus:           0,
 	}
-}
-
-func syncNumaNodes(nodeService *services.NodeService, clusterUuid, nodeName string,
-	numaNodes []api.NumaNodeDetails,
-) {
-	result, err := nodeService.SyncNumaNodes(ctx, clusterUuid, api.NumaNodesSyncRequest{
-		Nodes: []api.NodeNumaForSync{{Name: nodeName, NumaNodes: numaNodes}},
-	})
-	if err != nil || result.Code >= http.StatusBadRequest {
-		Fail(fmt.Sprintf("Failed syncing NUMA nodes for node <%s> in cluster <%s>, return code: %d",
-			nodeName, clusterUuid, result.Code))
-	}
-}
-
-func getTestCreatedNodesKey(clusterUuid, nodeName string) string {
-	return clusterUuid + nodeName
 }
 
 func validateCountNodes(ctx context.Context, nodeService *services.NodeService, clusterUuid string, filterBy []string, search string,

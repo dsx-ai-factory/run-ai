@@ -10,8 +10,8 @@ Targets come from the service `Makefile` plus the shared includes
 (`../../build/makefile/control-plane.mk`, `index.mk`, and the `golang.mk` /
 `openapi.mk` / `versioning.mk` they pull in). The service overrides
 `OPENAPI_GENERATOR_VERSION_SERVER` / `_CLIENT_GO` to `v7.12.0`, sets
-`VERSIONED_CLIENT=true`, and runs Ginkgo with `GINKGO_PROCS=4` /
-`GINKGO_COMPILERS=4`.
+`VERSIONED_CLIENT=true`, and limits `go test` to
+`./pkg/... ./internal/... ./cmd/...`.
 
 | Target | What it does |
 |--------|-------------|
@@ -19,7 +19,7 @@ Targets come from the service `Makefile` plus the shared includes
 | `build-go` | `build-go-amd` + `build-go-arm` |
 | `build-go-amd` | Compiles `cmd/main.go` for `GOOS=linux GOARCH=amd64` (FIPS `GOFIPS140=v1.0.0`) in the Go builder container → `bin/cluster-service-amd64` |
 | `build-go-arm` | Same for `arm64` → `bin/cluster-service-arm64` |
-| `test` | `test-ginkgo` — runs the Ginkgo unit/DB suites |
+| `test` | `build` + `test-go` + `integration-tests` — unit tests with `go test`, then the docker-compose integration suite |
 | `coverage` | Opens the HTML coverage report (`go tool cover -html`) |
 | `lint` | `lint-go` — golangci-lint (shared config `../infra/lint/.golangci.yaml`) |
 | `purify` | `purify-go` — `go fmt` + `go vet` + `go mod tidy` |
@@ -40,7 +40,7 @@ Targets come from the service `Makefile` plus the shared includes
   2. Build + load the image: `docker buildx build --platform linux/amd64 --provenance=false --load --build-arg TARGETARCH=amd64 -t runai-local/cluster-service:0.0.0 .`
      Image ref: `runai-local/cluster-service:0.0.0` (tag `0.0.0` — the CP chart appVersion; any other tag breaks the local deploy).
 - Config: config-driven via registered structs in `pkg/config` (schema `cluster_service`); any config key is overridable by its uppercase env-var equivalent. Also registers the shared `runaidb` database config and the authorization-client config. Do not hand-invent config keys — read `pkg/config/types.go`.
-- Tests: Ginkgo suites; DB-backed suites (`pkg/test`, `pkg/database`) require a container runtime. No docker-compose integration-test target exists for this service.
+- Tests: unit tests need no database (mockery mocks for business code, sqlmock for `pkg/database/dao`). Real Postgres behaviour lives in `integration-tests` (`make integration-tests`, docker-compose; part of `make test`).
 
 ## local-dev.sh iteration
 

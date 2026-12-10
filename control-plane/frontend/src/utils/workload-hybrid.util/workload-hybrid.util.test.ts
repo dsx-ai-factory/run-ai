@@ -820,6 +820,121 @@ describe("workload-hybrid.util", () => {
         expect(connections[0].authorizedGroups).toEqual(["rtee21"]);
       });
     });
+
+    describe("template exposedUrls itemName and toolName preservation (#5643)", () => {
+      it("uses toolName as the UI connection display name while preserving the template item name", () => {
+        const connections = workloadHybridUtil.getConnectionsField(
+          [],
+          [
+            {
+              container: 4191,
+              name: "templt-0",
+              toolName: "Terminal",
+              toolType: ToolType.Custom,
+            },
+            {
+              container: 4192,
+              name: "templt-1",
+              toolName: "JupyterLab",
+              toolType: ToolType.JupyterNotebook,
+            },
+            {
+              container: 4195,
+              name: "templt-2",
+              toolType: ToolType.Custom,
+            },
+          ],
+          [],
+        );
+
+        expect(connections[0].name).toBe("Terminal");
+        expect(connections[0].itemName).toBe("templt-0");
+        expect(connections[1].name).toBe("JupyterLab");
+        expect(connections[1].itemName).toBe("templt-1");
+        expect(connections[2].name).toBe("templt-2");
+        expect(connections[2].itemName).toBe("templt-2");
+      });
+
+      it("preserves both name and toolName on exposedUrls after editing a template in the Workspace form", () => {
+        const templateModel = workloadHybridUtil.getHybridWorkspaceTemplateModel({
+          meta: {
+            id: "template-id-1",
+            name: "dev-workspace-template",
+            workloadType: WorkloadType.Workspace,
+            scopeType: ScopeType.Project,
+            scopeId: "1",
+            projectId: 1,
+            clusterId: "cluster-1",
+            createdBy: "user@example.com",
+            createdAt: "2026-01-01T00:00:00Z",
+          },
+          spec: {
+            image: "nvcr.io/nvidia/pytorch:24.01-py3",
+            exposedUrls: [
+              { container: 4191, name: "templt-0", toolType: ToolType.Custom, toolName: "Terminal" },
+              { container: 4192, name: "templt-1", toolType: ToolType.JupyterNotebook, toolName: "JupyterLab" },
+              { container: 4195, name: "templt-2", toolType: ToolType.Custom, toolName: "SSH" },
+            ],
+          },
+        });
+
+        // Simulate editing an unrelated field (e.g. GPU portion under Compute) and submitting the Workspace form
+        templateModel.spec.compute = {
+          ...templateModel.spec.compute,
+          gpuPortionRequest: 0.5,
+        };
+
+        const creationRequest = workloadHybridUtil.prepareWorkloadFlatRequest(templateModel);
+
+        expect(creationRequest.spec?.exposedUrls).toEqual([
+          expect.objectContaining({
+            container: 4191,
+            name: "templt-0",
+            toolName: "Terminal",
+            toolType: ToolType.Custom,
+          }),
+          expect.objectContaining({
+            container: 4192,
+            name: "templt-1",
+            toolName: "JupyterLab",
+            toolType: ToolType.JupyterNotebook,
+          }),
+          expect.objectContaining({
+            container: 4195,
+            name: "templt-2",
+            toolName: "SSH",
+            toolType: ToolType.Custom,
+          }),
+        ]);
+      });
+
+      it("omits name on newly added exposedUrls that do not originate from a template item", () => {
+        const connections: IUIConnection[] = [
+          {
+            id: "new-tool-id",
+            name: "Custom UI",
+            toolType: ToolType.Custom,
+            connectionType: InternalConnectionType.ExternalUrl,
+            containerPort: 3000,
+          },
+        ];
+
+        const result = workloadHybridUtil._getCleanedConnectionsFieldsFromUI(connections);
+
+        expect(result.exposedUrls).toEqual([
+          {
+            container: 3000,
+            toolName: "Custom UI",
+            toolType: ToolType.Custom,
+            url: undefined,
+            authorizedUsers: undefined,
+            authorizedGroups: undefined,
+            authorizationType: undefined,
+          },
+        ]);
+        expect(result.exposedUrls?.[0]).not.toHaveProperty("name");
+      });
+    });
   });
 
   describe("_getBaseFlatWorkloadSpecData", () => {

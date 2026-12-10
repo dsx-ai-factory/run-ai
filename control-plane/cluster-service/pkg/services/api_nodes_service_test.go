@@ -8,9 +8,11 @@ package services_test
 import (
 	"context"
 	"net/http"
+	"slices"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+	"github.com/stretchr/testify/mock"
 
 	authorization_api "github.com/dsx-ai-factory/run-ai/control-plane/authorization/pkg/client/generated"
 	authorization_utils "github.com/dsx-ai-factory/run-ai/control-plane/authorization/pkg/client/helpers"
@@ -19,21 +21,21 @@ import (
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/database/dao"
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/database/models"
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/services"
+	dao_mocks "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/services/mocks"
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/runaictx"
-	"k8s.io/utils/ptr"
+	"github.com/google/uuid"
 )
 
-var _ = Describe("NodeService excluded-node filtering", Ordered, func() {
+var _ = Describe("NodeService excluded-node filtering", func() {
 	const tenantId = int32(1)
 
 	var (
 		nodeService *services.NodeService
+		nodeDao     *dao_mocks.NodeDao
 		ctx         context.Context
-		testCluster *models.Cluster
 		clusterId   string
 	)
 
-	// nodeForSync builds a sync payload entry with the given node-pool.
 	nodeForSync := func(name, nodePool string) api.NodeForSync {
 		return api.NodeForSync{
 			Name: name,
@@ -44,11 +46,7 @@ var _ = Describe("NodeService excluded-node filtering", Ordered, func() {
 		}
 	}
 
-	// clusterNodeNames returns the names of all nodes currently stored for the cluster.
-	clusterNodeNames := func() []string {
-		nodes, err := dao.GetNodesByClusterUuid(ctx, tenantId, clusterId,
-			authorization_api.PermittedScopes{System: ptr.To(true)}, nil, "", "", 0, 0, "")
-		Expect(err).To(BeNil())
+	nodeNames := func(nodes *[]models.Node) []string {
 		names := make([]string, 0, len(*nodes))
 		for _, node := range *nodes {
 			names = append(names, node.Name)
@@ -56,31 +54,18 @@ var _ = Describe("NodeService excluded-node filtering", Ordered, func() {
 		return names
 	}
 
-	BeforeAll(func() {
+	BeforeEach(func() {
 		tenantSettingsClient := &bc_mocks.TenantSettingsClient{}
-		nodeService = services.NewNodeService(tenantSettingsClient, nil)
+		nodeDao = dao_mocks.NewNodeDao(GinkgoT())
+		clusterDao := dao_mocks.NewClusterDao(GinkgoT())
+		nodeNumaDao := dao_mocks.NewNodeNumaDao(GinkgoT())
+		nodeService = services.NewNodeService(tenantSettingsClient, nil, clusterDao, nodeDao, nodeNumaDao)
 
 		ctx = context.WithValue(context.Background(), runaictx.CfTenantId, "1")
 		ctx = context.WithValue(ctx, authorization_utils.PermittedScopesKey, &authorization_api.PermittedScopes{
 			Tenants: []string{"1"},
 		})
-
-		var apiErr *api.Error
-		testCluster, apiErr = dao.CreateCluster(ctx, &models.Cluster{
-			Name:     "test-cluster-excluded-nodes",
-			TenantId: tenantId,
-			Domain:   "mock-q7z3k.example.com",
-			Version:  "v2.24",
-		})
-		Expect(apiErr).To(BeNil())
-		clusterId = testCluster.ID.String()
-	})
-
-	AfterAll(func() {
-		if testCluster != nil {
-			_ = dao.DeleteClusterNodes(ctx, tenantId, clusterId)
-			dao.DeleteCluster(ctx, clusterId, tenantId)
-		}
+		clusterId = uuid.NewString()
 	})
 
 	Context("SyncNodes", func() {
@@ -92,50 +77,45 @@ var _ = Describe("NodeService excluded-node filtering", Ordered, func() {
 					nodeForSync("managed-b", "gpu-pool"),
 				},
 			}
+			managedOnly := mock.MatchedBy(func(nodes *[]models.Node) bool {
+				return slices.Equal(nodeNames(nodes), []string{"managed-a", "managed-b"})
+			})
+			nodeDao.On("UpsertNodes", mock.Anything, managedOnly, clusterId).Return(nil, nil).Once()
+			nodeDao.On("DeleteUnreferencedNodes", mock.Anything, managedOnly, tenantId, clusterId, "", "").Return(nil).Once()
 
 			response, err := nodeService.SyncNodes(ctx, clusterId, req)
 			Expect(err).To(BeNil())
 			Expect(response.Code).To(Equal(http.StatusNoContent))
-
-			Expect(clusterNodeNames()).To(ConsistOf("managed-a", "managed-b"))
 		})
 
 		It("cleans up a stale excluded node already in the DB (self-heal)", func() {
-			// Simulate a stale excluded row that an older agent persisted directly.
-			_, daoErr := dao.UpsertNode(ctx, &models.Node{
-				Name:        "stale-excluded",
-				ClusterUuid: clusterId,
-				TenantId:    tenantId,
-				Status:      "Ready",
-				NodePool:    services.ExcludedNodepoolName,
-			})
-			Expect(daoErr).To(BeNil())
-			Expect(clusterNodeNames()).To(ContainElement("stale-excluded"))
-
-			// A full resync that reports only the managed node should reconcile the
-			// whole cluster: excluded + unreferenced nodes get pruned.
 			req := api.NodesSyncRequest{
 				NodesForSync: []api.NodeForSync{
 					nodeForSync("managed-a", "default"),
 				},
 			}
+			managedOnly := mock.MatchedBy(func(nodes *[]models.Node) bool {
+				return slices.Equal(nodeNames(nodes), []string{"managed-a"})
+			})
+			nodeDao.On("UpsertNodes", mock.Anything, managedOnly, clusterId).Return(nil, nil).Once()
+			nodeDao.On("DeleteUnreferencedNodes", mock.Anything, managedOnly, tenantId, clusterId, "", "").Return(nil).Once()
 
 			response, err := nodeService.SyncNodes(ctx, clusterId, req)
 			Expect(err).To(BeNil())
 			Expect(response.Code).To(Equal(http.StatusNoContent))
-
-			Expect(clusterNodeNames()).To(ConsistOf("managed-a"))
 		})
 	})
 
 	Context("UpsertNode", func() {
 		It("persists a managed node", func() {
+			nodeDao.On("UpsertNode", mock.Anything, mock.MatchedBy(func(node *models.Node) bool {
+				return node.Name == "managed-single" && node.ClusterUuid == clusterId && node.TenantId == tenantId && node.NodePool == "default"
+			})).Return(&dao.UpsertNodeResult{Name: "managed-single"}, nil).Once()
+
 			response, err := nodeService.UpsertNode(ctx, clusterId, "managed-single",
 				api.NodeInfo{Status: "Ready", NodePool: "default"})
 			Expect(err).To(BeNil())
 			Expect(response.Code).To(Equal(http.StatusNoContent))
-
-			Expect(clusterNodeNames()).To(ContainElement("managed-single"))
 		})
 	})
 })

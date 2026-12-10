@@ -48,7 +48,7 @@ require (
 	k8s.io/component-helpers v0.35.4
 	k8s.io/kubernetes v1.35.4
 	k8s.io/utils v0.0.0-20260707023825-cf1189d6abe3
-	knative.dev/pkg v0.0.0-20260120122510-4a022ed9999a
+	knative.dev/pkg v0.0.0-20260531000007-52dbd5ece63f
 	knative.dev/serving v0.48.1
 	sigs.k8s.io/lws v0.7.0
 )

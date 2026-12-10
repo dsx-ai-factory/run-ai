@@ -20,6 +20,8 @@ Workflow:
     arguments: {}
     entrypoint: main
     podMetadata:
+      annotations:
+        run.ai/submitted-by: tester
       labels:
         run.ai/workflow: placement
     schedulerName: runai-scheduler
@@ -32,6 +34,18 @@ Workflow:
         - arguments: {}
           dependencies:
           - prepare
+          name: runai-podgroup-hil
+          template: runai-podgroup-hil
+        - arguments: {}
+          dependencies:
+          - prepare
+          name: runai-service-hil
+          template: runai-service-hil
+        - arguments: {}
+          dependencies:
+          - prepare
+          - runai-podgroup-hil
+          - runai-service-hil
           name: hil
           template: group-hil
         - arguments: {}
@@ -69,8 +83,87 @@ Workflow:
       metadata:
         annotations:
           runai-nodepools: cpu
+        labels:
+          run.ai/workflow-group: prepare
+          run.ai/workflow-task: prepare
       name: task-0-prepare
       outputs: {}
+    - inputs: {}
+      metadata:
+        labels:
+          run.ai/workflow: ""
+      name: runai-podgroup-hil
+      outputs: {}
+      resource:
+        action: create
+        manifest: |
+          apiVersion: scheduling.run.ai/v2alpha2
+          kind: PodGroup
+          metadata:
+            annotations:
+              run.ai/submitted-by: tester
+            labels:
+              app: workflow
+              createdBy: Workflow
+              project: test
+              release: placement
+              run.ai/control-plane-managed: "true"
+              run.ai/converted-from-native: "true"
+              run.ai/workflow: placement
+              run.ai/workflow-group: hil
+              workloadKind: Workflow
+              workloadName: placement
+            name: placement-hil
+            ownerReferences:
+            - apiVersion: argoproj.io/v1alpha1
+              controller: true
+              kind: Workflow
+              name: placement
+              uid: '{{workflow.uid}}'
+          spec:
+            minMember: 3
+            queue: test
+            stalenessGracePeriod: -1s
+    - inputs: {}
+      metadata:
+        labels:
+          run.ai/workflow: ""
+      name: runai-service-hil
+      outputs: {}
+      resource:
+        action: create
+        manifest: |
+          apiVersion: v1
+          kind: Service
+          metadata:
+            annotations:
+              run.ai/submitted-by: tester
+            labels:
+              app: workflow
+              createdBy: Workflow
+              project: test
+              release: placement
+              run.ai/control-plane-managed: "true"
+              run.ai/converted-from-native: "true"
+              run.ai/workflow: placement
+              run.ai/workflow-group: hil
+              workloadKind: Workflow
+              workloadName: placement
+            name: placement-hil
+            ownerReferences:
+            - apiVersion: argoproj.io/v1alpha1
+              controller: true
+              kind: Workflow
+              name: placement
+              uid: '{{workflow.uid}}'
+          spec:
+            clusterIP: None
+            publishNotReadyAddresses: true
+            selector:
+              run.ai/workflow-group: hil
+              workflows.argoproj.io/workflow: placement
+          status:
+            loadBalancer: {}
     - dag:
         tasks:
         - arguments: {}
@@ -118,15 +211,25 @@ Workflow:
           valueFrom:
             fieldRef:
               fieldPath: metadata.labels['run.ai/workload-id']
+        - name: RUNAI_HOST_ROBOT
+          value: robot.placement-hil
+        - name: RUNAI_HOST_MONITOR
+          value: monitor.placement-hil
         image: nvcr.io/nvidia/pytorch:25.01-py3
         name: main
         resources: {}
       inputs: {}
       metadata:
         annotations:
+          kai.scheduler/skip-podgrouper: "true"
+          pod-group-name: placement-hil
           runai-nodepools: robotics robotics-spare
+        labels:
+          run.ai/workflow-group: hil
+          run.ai/workflow-task: train
       name: task-1-train
       outputs: {}
+      podSpecPatch: '{"hostname":"train","subdomain":"placement-hil"}'
     - affinity:
         nodeAffinity:
           requiredDuringSchedulingIgnoredDuringExecution:
@@ -175,15 +278,25 @@ Workflow:
           valueFrom:
             fieldRef:
               fieldPath: metadata.labels['run.ai/workload-id']
+        - name: RUNAI_HOST_TRAIN
+          value: train.placement-hil
+        - name: RUNAI_HOST_MONITOR
+          value: monitor.placement-hil
         image: my-robot:latest
         name: main
         resources: {}
       inputs: {}
       metadata:
         annotations:
+          kai.scheduler/skip-podgrouper: "true"
+          pod-group-name: placement-hil
           runai-nodepools: robotics robotics-spare
+        labels:
+          run.ai/workflow-group: hil
+          run.ai/workflow-task: robot
       name: task-1-robot
       outputs: {}
+      podSpecPatch: '{"hostname":"robot","subdomain":"placement-hil"}'
       tolerations:
       - effect: NoSchedule
         key: arch
@@ -213,15 +326,25 @@ Workflow:
           valueFrom:
             fieldRef:
               fieldPath: metadata.labels['run.ai/workload-id']
+        - name: RUNAI_HOST_TRAIN
+          value: train.placement-hil
+        - name: RUNAI_HOST_ROBOT
+          value: robot.placement-hil
         image: busybox:1.37
         name: main
         resources: {}
       inputs: {}
       metadata:
         annotations:
+          kai.scheduler/skip-podgrouper: "true"
+          pod-group-name: placement-hil
           runai-nodepools: robotics robotics-spare
+        labels:
+          run.ai/workflow-group: hil
+          run.ai/workflow-task: monitor
       name: task-1-monitor
       outputs: {}
+      podSpecPatch: '{"hostname":"monitor","subdomain":"placement-hil"}'
     - affinity:
         nodeAffinity:
           requiredDuringSchedulingIgnoredDuringExecution:
@@ -248,6 +371,9 @@ Workflow:
       metadata:
         annotations:
           runai-nodepools: default
+        labels:
+          run.ai/workflow-group: evaluate
+          run.ai/workflow-task: evaluate
       name: task-2-evaluate
       outputs: {}
   status:

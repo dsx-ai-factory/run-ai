@@ -1452,7 +1452,8 @@ function convertPortToUiConnection(port: Port): IUIConnection {
 function convertExposedUrlToUiConnection(url: ExposedUrl): IUIConnection {
   return {
     id: makeId(),
-    name: url.name || url.toolName || "",
+    name: url.toolName || url.name || "",
+    ...(url.name ? { itemName: url.name } : {}),
     toolType: url.toolType as ToolType,
     connectionType: InternalConnectionType.ExternalUrl,
     isCustomUrl: !!url.url,
@@ -2140,6 +2141,7 @@ function _connectionsToFlatRequest(connections?: Array<IUIConnection>): IURLAndP
         urlsAndPorts.relatedUrls && urlsAndPorts.relatedUrls.push(relatedUrl);
       } else {
         const exposedUrl: ExposedUrl = {
+          ...(connection.itemName ? { name: connection.itemName } : {}),
           toolName: connection.name,
           toolType: connection.toolType,
           url: connection.externalUrl,

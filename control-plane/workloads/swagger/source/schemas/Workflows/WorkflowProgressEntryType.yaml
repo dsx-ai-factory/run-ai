@@ -1,0 +1,6 @@
+type: string
+description: Whether the entry is a group, an attempt of a group, or a task of an attempt.
+enum:
+  - group
+  - attempt
+  - task

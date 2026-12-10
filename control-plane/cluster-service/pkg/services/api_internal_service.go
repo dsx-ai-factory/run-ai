@@ -24,9 +24,9 @@ type InternalApiService struct {
 }
 
 // NewInternalApiService creates a default api service
-func NewInternalApiService(clusterAccessControlManager ClusterAccessControlManager) api.InternalAPIServicer {
+func NewInternalApiService(clusterAccessControlManager ClusterAccessControlManager, clusterDao ClusterDao, clustersHistoriesDao ClustersHistoriesDao) api.InternalAPIServicer {
 	return &InternalApiService{
-		ClustersHistoriesApiService: NewClustersHistoriesApiService(),
-		AccessControlApiService:     NewAccessControlApiService(clusterAccessControlManager),
+		ClustersHistoriesApiService: NewClustersHistoriesApiService(clustersHistoriesDao),
+		AccessControlApiService:     NewAccessControlApiService(clusterAccessControlManager, clusterDao),
 	}
 }
