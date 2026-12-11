@@ -161,6 +161,7 @@ const (
 	GpuCountLabel    = "nvidia.com/gpu.count"
 	NvidiaGPUProduct = "nvidia.com/gpu.product"
 	NvidiaGpuMemory  = "nvidia.com/gpu.memory"
+	GpuWorkloadLabel = "run.ai/gpu-workload"
 
 	// GPU binding / sharing constants.
 	GPUGroup                 = "runai-gpu-group"

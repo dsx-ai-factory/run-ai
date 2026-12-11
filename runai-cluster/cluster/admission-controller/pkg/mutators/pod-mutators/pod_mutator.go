@@ -68,6 +68,7 @@ func (pm *PodMutator) listSingleActionPodMutators() []PodMutatingFunc {
 		pm.mutateNodeAffinityForDefaultNodePools,
 		pm.patchVolumesAndMounts,
 		pm.setAutoScalerAnnotations,
+		pm.mutateGpuWorkloadLabel,
 	}
 
 	if pod_identifier.IsGKECluster(pm.params) || pod_identifier.IsOKECluster(pm.params) {
