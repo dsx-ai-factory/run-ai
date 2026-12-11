@@ -2046,6 +2046,37 @@ export type TolerationOperator = typeof TolerationOperator[keyof typeof Tolerati
 
 
 /**
+ * The saved configuration with the highest updateCount confirmed by a successful workload resource reconcile. Null before the first confirmation or when the saved snapshot cannot be read.
+ * @export
+ * @interface WorkloadConfigurationSnapshot
+ */
+export interface WorkloadConfigurationSnapshot {
+    /**
+     * the value of an update counter of a data in the system.
+     * @type {number}
+     * @memberof WorkloadConfigurationSnapshot
+     */
+    'updateCount': number;
+    /**
+     * The full Kubernetes manifest for the workload in JSON form. Mutually exclusive with manifestEncodedBase64.
+     * @type {{ [key: string]: any; }}
+     * @memberof WorkloadConfigurationSnapshot
+     */
+    'rawManifest': { [key: string]: any; };
+    /**
+     * The full Kubernetes manifest for the workload in JSON form. Mutually exclusive with manifestEncodedBase64.
+     * @type {{ [key: string]: any; }}
+     * @memberof WorkloadConfigurationSnapshot
+     */
+    'workloadManifest': { [key: string]: any; };
+    /**
+     *
+     * @type {WorkloadV2Configuration}
+     * @memberof WorkloadConfigurationSnapshot
+     */
+    'configuration'?: WorkloadV2Configuration;
+}
+/**
  * Request body for changing the run state of a workload.
  * @export
  * @interface WorkloadRunStateRequest
@@ -2057,6 +2088,176 @@ export interface WorkloadRunStateRequest {
      * @memberof WorkloadRunStateRequest
      */
     'value': RunState;
+}
+/**
+ * Update tracking for a public YAML workload.
+ * @export
+ * @interface WorkloadUpdateInfo
+ */
+export interface WorkloadUpdateInfo {
+    /**
+     *
+     * @type {WorkloadUpdateStatus}
+     * @memberof WorkloadUpdateInfo
+     */
+    'updateStatus': WorkloadUpdateStatus;
+    /**
+     *
+     * @type {WorkloadConfigurationSnapshot}
+     * @memberof WorkloadUpdateInfo
+     */
+    'acceptedManifest': WorkloadConfigurationSnapshot | null;
+}
+/**
+ *
+ * @export
+ * @interface WorkloadUpdateInfoAllOf
+ */
+export interface WorkloadUpdateInfoAllOf {
+    /**
+     *
+     * @type {WorkloadUpdateStatus}
+     * @memberof WorkloadUpdateInfoAllOf
+     */
+    'updateStatus': WorkloadUpdateStatus;
+}
+/**
+ *
+ * @export
+ * @interface WorkloadUpdateInfoAllOf1
+ */
+export interface WorkloadUpdateInfoAllOf1 {
+    /**
+     *
+     * @type {WorkloadConfigurationSnapshot}
+     * @memberof WorkloadUpdateInfoAllOf1
+     */
+    'acceptedManifest': WorkloadConfigurationSnapshot | null;
+}
+/**
+ * Cluster-sync\'s observation of a control-plane-managed WorkloadRunner.
+ * @export
+ * @interface WorkloadUpdateReport
+ */
+export interface WorkloadUpdateReport {
+    /**
+     * 
+     * @type {string}
+     * @memberof WorkloadUpdateReport
+     */
+    'runnerUid': string;
+    /**
+     * 
+     * @type {number}
+     * @memberof WorkloadUpdateReport
+     */
+    'updateCount': number;
+    /**
+     * Generation observed by the condition that established Accepted or AttemptFailed. Omitted for Pending and Delivered.
+     * @type {number}
+     * @memberof WorkloadUpdateReport
+     */
+    'observedGeneration'?: number | null;
+    /**
+     * 
+     * @type {WorkloadUpdateReportState}
+     * @memberof WorkloadUpdateReport
+     */
+    'state': WorkloadUpdateReportState;
+    /**
+     * 
+     * @type {string}
+     * @memberof WorkloadUpdateReport
+     */
+    'reason'?: string;
+    /**
+     * 
+     * @type {string}
+     * @memberof WorkloadUpdateReport
+     */
+    'message'?: string;
+}
+/**
+ *
+ * @export
+ * @interface WorkloadUpdateReportEntry
+ */
+export interface WorkloadUpdateReportEntry {
+    /**
+     *
+     * @type {string}
+     * @memberof WorkloadUpdateReportEntry
+     */
+    'workloadId': string;
+    /**
+     *
+     * @type {WorkloadUpdateReport}
+     * @memberof WorkloadUpdateReportEntry
+     */
+    'result': WorkloadUpdateReport;
+}
+/**
+ * 
+ * @export
+ * @enum {string}
+ */
+
+export const WorkloadUpdateReportState = {
+    Pending: 'Pending',
+    Delivered: 'Delivered',
+    Accepted: 'Accepted',
+    AttemptFailed: 'AttemptFailed'
+} as const;
+
+export type WorkloadUpdateReportState = typeof WorkloadUpdateReportState[keyof typeof WorkloadUpdateReportState];
+
+
+/**
+ * Pending awaits a cluster result. Delivered confirms delivery to the WorkloadRunner when a reconcile cannot be attributed to this update. Accepted confirms a successful reconcile of the workload resource. Failed indicates a delivery or reconcile error.
+ * @export
+ * @enum {string}
+ */
+
+export const WorkloadUpdateState = {
+    Pending: 'Pending',
+    Delivered: 'Delivered',
+    Accepted: 'Accepted',
+    Failed: 'Failed'
+} as const;
+
+export type WorkloadUpdateState = typeof WorkloadUpdateState[keyof typeof WorkloadUpdateState];
+
+
+/**
+ * Result of the latest requested configuration.
+ * @export
+ * @interface WorkloadUpdateStatus
+ */
+export interface WorkloadUpdateStatus {
+    /**
+     * the value of an update counter of a data in the system.
+     * @type {number}
+     * @memberof WorkloadUpdateStatus
+     */
+    'updateCount': number;
+    /**
+     *
+     * @type {WorkloadUpdateState}
+     * @memberof WorkloadUpdateStatus
+     */
+    'state': WorkloadUpdateState;
+    /**
+     *
+     * @type {string}
+     * @memberof WorkloadUpdateStatus
+     */
+    'reason'?: string;
+    /**
+     *
+     * @type {string}
+     * @memberof WorkloadUpdateStatus
+     */
+    'message'?: string;
 }
 /**
  * 
@@ -2188,6 +2389,12 @@ export interface WorkloadV2GetResponse {
      * @memberof WorkloadV2GetResponse
      */
     'syncInfo'?: WorkloadV2SyncInfo;
+    /**
+     *
+     * @type {WorkloadUpdateInfo}
+     * @memberof WorkloadV2GetResponse
+     */
+    'updateInfo'?: WorkloadUpdateInfo | null;
 }
 /**
  * 
@@ -2238,7 +2445,7 @@ export interface WorkloadV2Metadata {
      */
     'id': string;
     /**
-     * Queue count assigned when workloads-manager saves a typed workload submitted through the internal create or update endpoint.
+     * Count assigned to the saved configuration. Returned when creating or updating a YAML workload, when getting a tracked YAML workload, and on internal create and update for native workloads.
      * @type {number}
      * @memberof WorkloadV2Metadata
      */
@@ -2329,7 +2536,7 @@ export interface WorkloadV2MetadataAutoFill {
      */
     'id': string;
     /**
-     * Queue count assigned when workloads-manager saves a typed workload submitted through the internal create or update endpoint.
+     * Count assigned to the saved configuration. Returned when creating or updating a YAML workload, when getting a tracked YAML workload, and on internal create and update for native workloads.
      * @type {number}
      * @memberof WorkloadV2MetadataAutoFill
      */
@@ -4035,6 +4242,53 @@ export const WorkloadsV2ApiAxiosParamCreator = function (configuration?: Configu
             };
         },
         /**
+         * Processes all reports and returns 503 if any report could not be saved.
+         * @summary Report WorkloadRunner update results for a cluster.
+         * @param {string} clusterId The id of the cluster
+         * @param {Array<WorkloadUpdateReportEntry>} workloadUpdateReportEntry
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        reportWorkloadV2UpdateResults: async (clusterId: string, workloadUpdateReportEntry: Array<WorkloadUpdateReportEntry>, options: AxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'clusterId' is not null or undefined
+            assertParamExists('reportWorkloadV2UpdateResults', 'clusterId', clusterId)
+            // verify required parameter 'workloadUpdateReportEntry' is not null or undefined
+            assertParamExists('reportWorkloadV2UpdateResults', 'workloadUpdateReportEntry', workloadUpdateReportEntry)
+            const localVarPath = `/internal/v2/workloads/update-results`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+            if (clusterId !== undefined) {
+                localVarQueryParameter['clusterId'] = clusterId;
+            }
+
+
+    
+            localVarHeaderParameter['Content-Type'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+            localVarRequestOptions.data = serializeDataIfNeeded(workloadUpdateReportEntry, localVarRequestOptions, configuration)
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
          * Sets the run state of a specific workload by ID. The desired state is provided in the request body.
          * @summary Set the run state of a workload.
          * @param {string} workloadV2Id 
@@ -4123,7 +4377,7 @@ export const WorkloadsV2ApiAxiosParamCreator = function (configuration?: Configu
             };
         },
         /**
-         * Update the specification of an existing workload. For workloads submitted through the public YAML API, omit the manifest\'s metadata.name and metadata.namespace or keep their existing values. Changing either field returns HTTP 400.
+         * Update the specification of an existing workload. For workloads submitted through the public YAML API, omit the manifest\'s metadata.name and metadata.namespace or keep their existing values. Changing either field returns HTTP 400. On clusters that support update-result reporting, another YAML update returns HTTP 409 while the current request is Pending.
          * @summary Update workload spec.
          * @param {string} workloadV2Id 
          * @param {WorkloadV2UpdateRequest} workloadV2UpdateRequest 
@@ -4248,6 +4502,18 @@ export const WorkloadsV2ApiFp = function(configuration?: Configuration) {
             return createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration);
         },
         /**
+         * Processes all reports and returns 503 if any report could not be saved.
+         * @summary Report WorkloadRunner update results for a cluster.
+         * @param {string} clusterId The id of the cluster
+         * @param {Array<WorkloadUpdateReportEntry>} workloadUpdateReportEntry
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async reportWorkloadV2UpdateResults(clusterId: string, workloadUpdateReportEntry: Array<WorkloadUpdateReportEntry>, options?: AxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<void>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.reportWorkloadV2UpdateResults(clusterId, workloadUpdateReportEntry, options);
+            return createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration);
+        },
+        /**
          * Sets the run state of a specific workload by ID. The desired state is provided in the request body.
          * @summary Set the run state of a workload.
          * @param {string} workloadV2Id 
@@ -4272,7 +4538,7 @@ export const WorkloadsV2ApiFp = function(configuration?: Configuration) {
             return createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration);
         },
         /**
-         * Update the specification of an existing workload. For workloads submitted through the public YAML API, omit the manifest\'s metadata.name and metadata.namespace or keep their existing values. Changing either field returns HTTP 400.
+         * Update the specification of an existing workload. For workloads submitted through the public YAML API, omit the manifest\'s metadata.name and metadata.namespace or keep their existing values. Changing either field returns HTTP 400. On clusters that support update-result reporting, another YAML update returns HTTP 409 while the current request is Pending.
          * @summary Update workload spec.
          * @param {string} workloadV2Id 
          * @param {WorkloadV2UpdateRequest} workloadV2UpdateRequest 
@@ -4359,6 +4625,17 @@ export const WorkloadsV2ApiFactory = function (configuration?: Configuration, ba
             return localVarFp.getWorkloadV2Updates(clusterId, updatesAfter, limit, clusterSyncReport, options).then((request) => request(axios, basePath));
         },
         /**
+         * Processes all reports and returns 503 if any report could not be saved.
+         * @summary Report WorkloadRunner update results for a cluster.
+         * @param {string} clusterId The id of the cluster
+         * @param {Array<WorkloadUpdateReportEntry>} workloadUpdateReportEntry
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        reportWorkloadV2UpdateResults(clusterId: string, workloadUpdateReportEntry: Array<WorkloadUpdateReportEntry>, options?: any): AxiosPromise<void> {
+            return localVarFp.reportWorkloadV2UpdateResults(clusterId, workloadUpdateReportEntry, options).then((request) => request(axios, basePath));
+        },
+        /**
          * Sets the run state of a specific workload by ID. The desired state is provided in the request body.
          * @summary Set the run state of a workload.
          * @param {string} workloadV2Id 
@@ -4381,7 +4658,7 @@ export const WorkloadsV2ApiFactory = function (configuration?: Configuration, ba
             return localVarFp.updateWorkloadInternal(workloadV2Id, workloadV2UpdateRequest, options).then((request) => request(axios, basePath));
         },
         /**
-         * Update the specification of an existing workload. For workloads submitted through the public YAML API, omit the manifest\'s metadata.name and metadata.namespace or keep their existing values. Changing either field returns HTTP 400.
+         * Update the specification of an existing workload. For workloads submitted through the public YAML API, omit the manifest\'s metadata.name and metadata.namespace or keep their existing values. Changing either field returns HTTP 400. On clusters that support update-result reporting, another YAML update returns HTTP 409 while the current request is Pending.
          * @summary Update workload spec.
          * @param {string} workloadV2Id 
          * @param {WorkloadV2UpdateRequest} workloadV2UpdateRequest 
@@ -4479,6 +4756,19 @@ export class WorkloadsV2Api extends BaseAPI {
     }
 
     /**
+     * Processes all reports and returns 503 if any report could not be saved.
+     * @summary Report WorkloadRunner update results for a cluster.
+     * @param {string} clusterId The id of the cluster
+     * @param {Array<WorkloadUpdateReportEntry>} workloadUpdateReportEntry
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     * @memberof WorkloadsV2Api
+     */
+    public reportWorkloadV2UpdateResults(clusterId: string, workloadUpdateReportEntry: Array<WorkloadUpdateReportEntry>, options?: AxiosRequestConfig) {
+        return WorkloadsV2ApiFp(this.configuration).reportWorkloadV2UpdateResults(clusterId, workloadUpdateReportEntry, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
      * Sets the run state of a specific workload by ID. The desired state is provided in the request body.
      * @summary Set the run state of a workload.
      * @param {string} workloadV2Id 
@@ -4505,7 +4795,7 @@ export class WorkloadsV2Api extends BaseAPI {
     }
 
     /**
-     * Update the specification of an existing workload. For workloads submitted through the public YAML API, omit the manifest\'s metadata.name and metadata.namespace or keep their existing values. Changing either field returns HTTP 400.
+     * Update the specification of an existing workload. For workloads submitted through the public YAML API, omit the manifest\'s metadata.name and metadata.namespace or keep their existing values. Changing either field returns HTTP 400. On clusters that support update-result reporting, another YAML update returns HTTP 409 while the current request is Pending.
      * @summary Update workload spec.
      * @param {string} workloadV2Id 
      * @param {WorkloadV2UpdateRequest} workloadV2UpdateRequest 

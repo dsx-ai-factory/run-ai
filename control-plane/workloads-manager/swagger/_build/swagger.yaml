@@ -130,7 +130,7 @@ paths:
     put:
       summary: Update workload spec.
       operationId: update_workload_v2
-      description: Update the specification of an existing workload. For workloads submitted through the public YAML API, omit the manifest's metadata.name and metadata.namespace or keep their existing values. Changing either field returns HTTP 400.
+      description: Update the specification of an existing workload. For workloads submitted through the public YAML API, omit the manifest's metadata.name and metadata.namespace or keep their existing values. Changing either field returns HTTP 400. On clusters that support update-result reporting, another YAML update returns HTTP 409 while the current request is Pending.
       x-service: workloads-manager
       x-test-coverage:
         - control-plane/workloads-manager/pkg/services/services_test.go
@@ -207,6 +207,44 @@ paths:
           $ref: '#/components/responses/404NotFound'
         '409':
           $ref: '#/components/responses/409Conflict'
+        '500':
+          $ref: '#/components/responses/500InternalServerError'
+        '503':
+          $ref: '#/components/responses/503ServiceUnavailable'
+  /internal/v2/workloads/update-results:
+    x-internal: true
+    post:
+      summary: Report WorkloadRunner update results for a cluster.
+      description: Processes all reports and returns 503 if any report could not be saved.
+      operationId: report_workload_v2_update_results
+      x-service: workloads-manager
+      x-internal: true
+      x-test-coverage:
+        - control-plane/workloads-manager/pkg/services/services_test.go
+      x-authorize:
+        resource-type: workloads
+        action: sync
+      tags:
+        - Workloads V2
+      parameters:
+        - $ref: '#/components/parameters/ClusterIdRequired'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: array
+              items:
+                $ref: '#/components/schemas/WorkloadUpdateReportEntry'
+      responses:
+        '204':
+          description: All reports were recorded or no longer apply to their workloads.
+        '400':
+          $ref: '#/components/responses/400BadRequest'
+        '401':
+          $ref: '#/components/responses/401Unauthorized'
+        '403':
+          $ref: '#/components/responses/403Forbidden'
         '500':
           $ref: '#/components/responses/500InternalServerError'
         '503':
@@ -1443,9 +1481,8 @@ components:
         updateCount:
           allOf:
             - $ref: '#/components/schemas/UpdateCount'
-          description: Queue count assigned when workloads-manager saves a typed workload submitted through the internal create or update endpoint.
+          description: Count assigned to the saved configuration. Returned when creating or updating a YAML workload, when getting a tracked YAML workload, and on internal create and update for native workloads.
           example: 12345
-          x-internal: true
         gvk:
           $ref: '#/components/schemas/GVK'
         projectName:
@@ -1556,6 +1593,104 @@ components:
           type: string
           maxLength: 250
           pattern: .*
+    WorkloadUpdateState:
+      type: string
+      description: Pending awaits a cluster result. Delivered confirms delivery to the WorkloadRunner when a reconcile cannot be attributed to this update. Accepted confirms a successful reconcile of the workload resource. Failed indicates a delivery or reconcile error.
+      enum:
+        - Pending
+        - Delivered
+        - Accepted
+        - Failed
+    WorkloadUpdateStatus:
+      type: object
+      description: Result of the latest requested configuration.
+      required:
+        - updateCount
+        - state
+      properties:
+        updateCount:
+          $ref: '#/components/schemas/UpdateCount'
+        state:
+          $ref: '#/components/schemas/WorkloadUpdateState'
+        reason:
+          type: string
+          x-go-pointer: true
+        message:
+          type: string
+          x-go-pointer: true
+    WorkloadConfigurationSnapshot:
+      type: object
+      nullable: true
+      description: The saved configuration with the highest updateCount confirmed by a successful workload resource reconcile. Null before the first confirmation or when the saved snapshot cannot be read.
+      required:
+        - updateCount
+        - rawManifest
+        - workloadManifest
+      properties:
+        updateCount:
+          $ref: '#/components/schemas/UpdateCount'
+        rawManifest:
+          $ref: '#/components/schemas/Manifest'
+        workloadManifest:
+          $ref: '#/components/schemas/Manifest'
+        configuration:
+          $ref: '#/components/schemas/WorkloadV2Configuration'
+      example:
+        updateCount: 120
+        rawManifest:
+          apiVersion: apps/v1
+          kind: Deployment
+          metadata:
+            name: demo
+          spec:
+            replicas: 1
+            selector:
+              matchLabels:
+                app: demo
+            template:
+              metadata:
+                labels:
+                  app: demo
+              spec:
+                containers:
+                  - name: web
+                    image: nginx:1.27
+        workloadManifest:
+          apiVersion: apps/v1
+          kind: Deployment
+          metadata:
+            name: demo
+          spec:
+            replicas: 1
+            selector:
+              matchLabels:
+                app: demo
+            template:
+              metadata:
+                labels:
+                  app: demo
+              spec:
+                containers:
+                  - name: web
+                    image: nginx:1.27
+    WorkloadUpdateInfo:
+      type: object
+      nullable: true
+      description: Update tracking for a public YAML workload.
+      allOf:
+        - type: object
+          required:
+            - updateStatus
+          properties:
+            updateStatus:
+              $ref: '#/components/schemas/WorkloadUpdateStatus'
+        - x-internal: true
+          type: object
+          required:
+            - acceptedManifest
+          properties:
+            acceptedManifest:
+              $ref: '#/components/schemas/WorkloadConfigurationSnapshot'
     WorkloadV2GetResponse:
       type: object
       required:
@@ -1565,6 +1700,8 @@ components:
           $ref: '#/components/schemas/WorkloadV2'
         syncInfo:
           $ref: '#/components/schemas/WorkloadV2SyncInfo'
+        updateInfo:
+          $ref: '#/components/schemas/WorkloadUpdateInfo'
     WorkloadV2MetadataUpdateConfiguration:
       type: object
       description: |
@@ -1632,6 +1769,53 @@ components:
       properties:
         value:
           $ref: '#/components/schemas/RunState'
+    WorkloadUpdateReportState:
+      type: string
+      enum:
+        - Pending
+        - Delivered
+        - Accepted
+        - AttemptFailed
+    WorkloadUpdateReport:
+      type: object
+      description: Cluster-sync's observation of a control-plane-managed WorkloadRunner.
+      required:
+        - runnerUid
+        - updateCount
+        - state
+      properties:
+        runnerUid:
+          type: string
+          minLength: 1
+        updateCount:
+          type: integer
+          format: int64
+          minimum: 1
+        observedGeneration:
+          description: Generation observed by the condition that established Accepted or AttemptFailed. Omitted for Pending and Delivered.
+          type: integer
+          format: int64
+          nullable: true
+          minimum: 1
+        state:
+          $ref: '#/components/schemas/WorkloadUpdateReportState'
+        reason:
+          type: string
+          x-go-pointer: true
+        message:
+          type: string
+          x-go-pointer: true
+    WorkloadUpdateReportEntry:
+      type: object
+      required:
+        - workloadId
+        - result
+      properties:
+        workloadId:
+          type: string
+          format: uuid
+        result:
+          $ref: '#/components/schemas/WorkloadUpdateReport'
     ClusterSyncReportUpdate:
       description: success/failure report of a single update attempt of the cluster
       properties:

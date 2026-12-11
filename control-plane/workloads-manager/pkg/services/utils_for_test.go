@@ -128,7 +128,6 @@ func tryToCreateWorkloadForTest(router chi.Router, randoms *testutils.RandomValu
 func createWorkloadForTest(router chi.Router, randoms *testutils.RandomValues, request *api.WorkloadV2CreateRequest) (string, *api.WorkloadV2) {
 	createResp := tryToCreateWorkloadForTest(router, randoms, request)
 	Expect(createResp.Code).To(Equal(http.StatusAccepted), "Create workload failed: %s", createResp.Body.String())
-	expectPublicMetadataOmitsUpdateCount(createResp.Body.Bytes())
 
 	var result api.WorkloadV2
 	jsonErr := json.Unmarshal(createResp.Body.Bytes(), &result)
@@ -174,13 +173,18 @@ func createInternalWorkloadForTest(router chi.Router, randoms *testutils.RandomV
 	return id, &result
 }
 
-func getWorkloadForTest(router chi.Router, randoms *testutils.RandomValues, id string) *api.WorkloadV2GetResponse {
+func tryToGetWorkloadForTest(router chi.Router, randoms *testutils.RandomValues, id string) *httptest.ResponseRecorder {
 	getReq, err := http.NewRequest("GET", fmt.Sprintf("%s%s/%s", testHost, urlWorkloads, id), nil)
 	Expect(err).To(BeNil())
 	getReq.Header = *headerForAdmin(randoms)
 
 	getResp := httptest.NewRecorder()
 	router.ServeHTTP(getResp, getReq)
+	return getResp
+}
+
+func getWorkloadForTest(router chi.Router, randoms *testutils.RandomValues, id string) *api.WorkloadV2GetResponse {
+	getResp := tryToGetWorkloadForTest(router, randoms, id)
 	Expect(getResp.Code).To(Equal(http.StatusOK))
 
 	var result api.WorkloadV2GetResponse
@@ -206,7 +210,6 @@ func verifyWorkloadNotFound(router chi.Router, randoms *testutils.RandomValues, 
 func updateWorkloadForTest(router chi.Router, randoms *testutils.RandomValues, id string, request *api.WorkloadV2UpdateRequest) *api.WorkloadV2 {
 	updateResp := tryToUpdateWorkloadForTest(router, randoms, id, request)
 	Expect(updateResp.Code).To(Equal(http.StatusAccepted))
-	expectPublicMetadataOmitsUpdateCount(updateResp.Body.Bytes())
 
 	var result api.WorkloadV2
 	jsonErr := json.Unmarshal(updateResp.Body.Bytes(), &result)
@@ -215,15 +218,6 @@ func updateWorkloadForTest(router chi.Router, randoms *testutils.RandomValues, i
 	sanitizeMeta(&result.Metadata)
 
 	return &result
-}
-
-func expectPublicMetadataOmitsUpdateCount(body []byte) {
-	var response struct {
-		Metadata map[string]json.RawMessage `json:"metadata"`
-	}
-	Expect(json.Unmarshal(body, &response)).To(Succeed())
-	Expect(response.Metadata).To(HaveKey("id"))
-	Expect(response.Metadata).NotTo(HaveKey("updateCount"))
 }
 
 func tryToUpdateWorkloadForTest(router chi.Router, randoms *testutils.RandomValues, id string, request *api.WorkloadV2UpdateRequest) *httptest.ResponseRecorder {

@@ -612,6 +612,11 @@ func (p *WorkloadParser) overrideFromWorkloadRunner(
 		writeIssuesToSyncFields(workloadSyncFields, issues)
 		return
 	}
+	if runnerUID := externalWorkload.Labels[commonconstants.WorkloadRunnerUidLabel]; runnerUID != "" && runnerUID == string(wlr.UID) {
+		if id, result := ParseWorkloadUpdateReport(wlr); result != nil && id == workloadSyncFields.Id {
+			workloadSyncFields.SetUpdateResult(*result)
+		}
+	}
 	projectProfileCompatibilityFields(wlr, workloadSyncFields)
 	appendInferenceEndpointCondition(wlr, workloadSyncFields)
 	if externalWorkload.Spec.Type == distributedInferenceWorkloadType {

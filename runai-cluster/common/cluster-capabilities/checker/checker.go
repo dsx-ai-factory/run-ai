@@ -277,6 +277,10 @@ const (
 	// vLLM token counters and request token histograms used for token usage totals.
 	MinVersionVLLMTokenUsageMetrics
 
+	// MinVersionWorkloadUpdateResults is the first cluster release that reports
+	// WorkloadRunner update results to workloads-manager.
+	MinVersionWorkloadUpdateResults
+
 	// NOTE -> Make sure to add the min version to the map below
 )
 
@@ -361,6 +365,7 @@ var clusterVersionToCapabilityMap = map[int]string{
 	MinVersionNetworkingOwnershipEnforcement:            "3.0.0",
 	MinVersionOAuth2ProxyTemplates:                      "3.0.18",
 	MinVersionVLLMTokenUsageMetrics:                     "3.1.0",
+	MinVersionWorkloadUpdateResults:                     "3.1.0",
 }
 
 // ClustersCacheConfig is a struct that holds the configuration for the clusters cache.

@@ -32,7 +32,7 @@ type WorkloadV2MetadataAutoFill struct {
 	Id string `json:"id" gorm:"not null;"`
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
 
-	// Queue count assigned when workloads-manager saves a typed workload submitted through the internal create or update endpoint.
+	// Count assigned to the saved configuration. Returned when creating or updating a YAML workload, when getting a tracked YAML workload, and on internal create and update for native workloads.
 	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
 	//UpdateCount int64 `json:"updateCount,omitempty"`
 	UpdateCount int64 `json:"updateCount,omitempty" gorm:"not null;"`

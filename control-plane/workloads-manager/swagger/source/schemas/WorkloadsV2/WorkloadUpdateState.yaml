@@ -1,0 +1,10 @@
+type: string
+description: >-
+  Pending awaits a cluster result. Delivered confirms delivery to the WorkloadRunner
+  when a reconcile cannot be attributed to this update. Accepted confirms a successful
+  reconcile of the workload resource. Failed indicates a delivery or reconcile error.
+enum:
+  - Pending
+  - Delivered
+  - Accepted
+  - Failed

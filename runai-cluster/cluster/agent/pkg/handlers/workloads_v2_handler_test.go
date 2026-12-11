@@ -1047,7 +1047,7 @@ var _ = Describe("WorkloadsV2Handler", func() {
 
 				// conflictOnFirstUpdate lets another writer change the runner just before the agent's first update,
 				// which then fails with a conflict as it would against the API server
-				conflictOnFirstUpdate := func(otherWriter func(runner *dromosv1alpha1.WorkloadRunner)) *int {
+				conflictOnFirstUpdate := func(otherWriter func(context.Context, *dromosv1alpha1.WorkloadRunner) error) *int {
 					updates := 0
 					cluster := interceptor.NewClient(fakeClient.(client.WithWatch), interceptor.Funcs{
 						Update: func(ctx context.Context, c client.WithWatch, obj client.Object, opts ...client.UpdateOption) error {
@@ -1059,8 +1059,7 @@ var _ = Describe("WorkloadsV2Handler", func() {
 							if err := c.Get(ctx, client.ObjectKeyFromObject(obj), runner); err != nil {
 								return err
 							}
-							otherWriter(runner)
-							if err := c.Update(ctx, runner); err != nil {
+							if err := otherWriter(ctx, runner); err != nil {
 								return err
 							}
 							return errors.NewConflict(schema.GroupResource{Resource: "workloadrunners"}, obj.GetName(),
@@ -1087,8 +1086,9 @@ var _ = Describe("WorkloadsV2Handler", func() {
 				})
 
 				It("records the newer generation when a conflicting writer changed the spec", func() {
-					conflictOnFirstUpdate(func(runner *dromosv1alpha1.WorkloadRunner) {
+					conflictOnFirstUpdate(func(ctx context.Context, runner *dromosv1alpha1.WorkloadRunner) error {
 						runner.Generation = 8
+						return fakeClient.Update(ctx, runner)
 					})
 
 					perWorkloadErrors, processError := processUpdate()
@@ -1100,10 +1100,11 @@ var _ = Describe("WorkloadsV2Handler", func() {
 				})
 
 				It("keeps the generation recorded by a conflicting writer that already saved the count", func() {
-					updates := conflictOnFirstUpdate(func(runner *dromosv1alpha1.WorkloadRunner) {
+					updates := conflictOnFirstUpdate(func(ctx context.Context, runner *dromosv1alpha1.WorkloadRunner) error {
 						runner.Generation = 8
 						runner.Annotations[clusterCommonConstants.AnnotationsBackendWorkloadCounter] = "2"
 						runner.Annotations[baseGenerationKey] = "7"
+						return fakeClient.Update(ctx, runner)
 					})
 
 					perWorkloadErrors, processError := processUpdate()
@@ -1113,6 +1114,32 @@ var _ = Describe("WorkloadsV2Handler", func() {
 					Expect(*updates).To(Equal(1))
 					Expect(existingAnnotations()).To(HaveKeyWithValue(baseGenerationKey, "7"))
 				})
+
+				DescribeTable("rejects a same-name replacement owned by another workload on retry", func(count string) {
+					const otherID = "other-workload-id"
+					updates := conflictOnFirstUpdate(func(ctx context.Context, runner *dromosv1alpha1.WorkloadRunner) error {
+						if err := fakeClient.Delete(ctx, runner); err != nil {
+							return err
+						}
+						runner.ObjectMeta = metav1.ObjectMeta{Name: runner.Name, Namespace: runner.Namespace, Annotations: map[string]string{
+							constants.ControlPlaneWorkloadIdAnnotationForWorkload:    otherID,
+							clusterCommonConstants.AnnotationsBackendWorkloadCounter: count,
+						}}
+						return fakeClient.Create(ctx, runner)
+					})
+
+					perWorkloadErrors, processError := processUpdate()
+
+					Expect(processError).To(HaveOccurred())
+					Expect(perWorkloadErrors[0]).To(MatchError(ContainSubstring("already exists in the cluster with a different workloadId (" + otherID + ")")))
+					Expect(*updates).To(Equal(1))
+					annotations := existingAnnotations()
+					Expect(annotations).To(HaveKeyWithValue(constants.ControlPlaneWorkloadIdAnnotationForWorkload, otherID))
+					Expect(annotations).To(HaveKeyWithValue(clusterCommonConstants.AnnotationsBackendWorkloadCounter, count))
+				},
+					Entry("when its count is lower than the requested update", "1"),
+					Entry("when its count is higher than the requested update", "3"),
+				)
 			})
 		})
 

@@ -27,6 +27,8 @@ type ClientInterface interface {
 	UpdateWorkloadV2(ctx context.Context, workloadId string, req openapi.WorkloadV2UpdateRequest) (*openapi.WorkloadV2, *openapi.Error)
 
 	UpdateWorkloadInternal(ctx context.Context, workloadId string, req openapi.WorkloadV2UpdateRequest) (*openapi.WorkloadV2, *openapi.Error)
+
+	ReportWorkloadV2UpdateResults(ctx context.Context, clusterId string, reports []openapi.WorkloadUpdateReportEntry) *openapi.Error
 }
 
 var once sync.Once

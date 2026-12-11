@@ -332,6 +332,7 @@ docs/ListCategories200Response.md
 docs/ListPods200Response.md
 docs/ListWorkloadTypes200Response.md
 docs/ManifestSnapshotRequest.md
+docs/ManifestSnapshotResponse.md
 docs/MasterSpec.md
 docs/MasterTemplateSpec.md
 docs/MatchExpression.md
@@ -660,6 +661,8 @@ docs/WorkloadTypeStatus.md
 docs/WorkloadTypeStatusFields.md
 docs/WorkloadTypeUpdateFields.md
 docs/WorkloadTypesForSync.md
+docs/WorkloadUpdateReport.md
+docs/WorkloadUpdateReportState.md
 docs/WorkloadsAPI.md
 docs/WorkloadsBatchAPI.md
 docs/WorkloadsExtendedResource.md
@@ -986,6 +989,7 @@ model_list_categories_200_response.go
 model_list_pods_200_response.go
 model_list_workload_types_200_response.go
 model_manifest_snapshot_request.go
+model_manifest_snapshot_response.go
 model_master_spec.go
 model_master_template_spec.go
 model_match_expression.go
@@ -1302,6 +1306,8 @@ model_workload_type_status.go
 model_workload_type_status_fields.go
 model_workload_type_update_fields.go
 model_workload_types_for_sync.go
+model_workload_update_report.go
+model_workload_update_report_state.go
 model_workloads_extended_resource.go
 model_workloads_settings_get_response.go
 model_workloads_settings_key_enum.go

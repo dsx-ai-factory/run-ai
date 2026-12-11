@@ -1,0 +1,16 @@
+type: object
+nullable: true
+description: Update tracking for a public YAML workload.
+allOf:
+  - type: object
+    required: [updateStatus]
+    properties:
+      updateStatus:
+        $ref: "./WorkloadUpdateStatus.yaml"
+  # Keep the field and its requirement together so both are excluded from the public schema.
+  - x-internal: true
+    type: object
+    required: [acceptedManifest]
+    properties:
+      acceptedManifest:
+        $ref: "./WorkloadConfigurationSnapshot.yaml"

@@ -9,9 +9,11 @@ import (
 	"bytes"
 	"cmp"
 	"context"
+	"reflect"
 	"slices"
 
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/cluster-sync/pkg/cachedclient"
+	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/cluster-sync/pkg/handlers/parsers"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/endpoints"
 	dromosv1alpha1 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/dromos/api/v1alpha1"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1alpha1"
@@ -35,7 +37,16 @@ func AddWorkloadRunnerHandlerToCache(cachedClient cachedclient.CachedClient,
 		return
 	}
 
-	_, err := wlrInformer.AddEventHandler(cache.ResourceEventHandlerFuncs{
+	_, err := wlrInformer.AddEventHandler(cache.ResourceEventHandlerDetailedFuncs{
+		AddFunc: func(obj any, isInInitialList bool) {
+			if isInInitialList {
+				return
+			}
+			runner := obj.(*dromosv1alpha1.WorkloadRunner)
+			if _, report := parsers.ParseWorkloadUpdateReport(runner); report != nil {
+				triggerExternalWorkloadsForWLR(cachedClient, externalRLC, runner)
+			}
+		},
 		UpdateFunc: func(oldObj any, newObj any) {
 			oldWlr := oldObj.(*dromosv1alpha1.WorkloadRunner)
 			newWlr := newObj.(*dromosv1alpha1.WorkloadRunner)
@@ -101,7 +112,9 @@ func wlrSyncFieldsChanged(oldWlr, newWlr *dromosv1alpha1.WorkloadRunner) bool {
 		}
 	}
 
-	return false
+	oldID, oldReport := parsers.ParseWorkloadUpdateReport(oldWlr)
+	newID, newReport := parsers.ParseWorkloadUpdateReport(newWlr)
+	return oldID != newID || !reflect.DeepEqual(oldReport, newReport)
 }
 
 func inferenceEndpointConditionChanged(old, new *dromosv1alpha1.PluginStatus) bool {

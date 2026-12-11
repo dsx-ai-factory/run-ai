@@ -348,6 +348,7 @@ pkg/api/model_list_categories_200_response.go
 pkg/api/model_list_pods_200_response.go
 pkg/api/model_list_workload_types_200_response.go
 pkg/api/model_manifest_snapshot_request.go
+pkg/api/model_manifest_snapshot_response.go
 pkg/api/model_master_spec.go
 pkg/api/model_master_template_spec.go
 pkg/api/model_match_expression.go
@@ -664,6 +665,8 @@ pkg/api/model_workload_type_status.go
 pkg/api/model_workload_type_status_fields.go
 pkg/api/model_workload_type_update_fields.go
 pkg/api/model_workload_types_for_sync.go
+pkg/api/model_workload_update_report.go
+pkg/api/model_workload_update_report_state.go
 pkg/api/model_workloads_extended_resource.go
 pkg/api/model_workloads_settings_get_response.go
 pkg/api/model_workloads_settings_key_enum.go

@@ -6,24 +6,16 @@
 package parsers
 
 import (
-	"slices"
 	"strconv"
+	"strings"
 
+	openapi "github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/client/generated"
 	clusterconstants "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants"
 	dromosv1alpha1 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/dromos/api/v1alpha1"
 	commonconstants "github.com/dsx-ai-factory/run-ai/runai-cluster/common/constants"
 	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-	"k8s.io/apimachinery/pkg/types"
-)
-
-type workloadUpdateState string
-
-const (
-	workloadUpdatePending       workloadUpdateState = "Pending"
-	workloadUpdateDelivered     workloadUpdateState = "Delivered"
-	workloadUpdateAccepted      workloadUpdateState = "Accepted"
-	workloadUpdateAttemptFailed workloadUpdateState = "AttemptFailed"
+	"k8s.io/utils/ptr"
 )
 
 const (
@@ -31,72 +23,89 @@ const (
 	reasonMissingBaseline = "MissingBaseline"
 )
 
-// workloadUpdateReport is what a control-plane-managed WorkloadRunner shows for its current update count, together
-// with the state that this observation supports.
-type workloadUpdateReport struct {
-	WorkloadID     string
-	RunnerUID      types.UID
-	UpdateCount    int64
-	BaseGeneration *int64
-	Generation     int64
-	LastReconcile  *metav1.Condition
-	Prerequisites  *metav1.Condition
-	Issues         []dromosv1alpha1.Issue
-	State          workloadUpdateState
-	Reason         string
-	Message        string
-}
-
-// workloadUpdateReportOf returns nil for a runner that the control plane did not deliver.
-func workloadUpdateReportOf(wlr *dromosv1alpha1.WorkloadRunner) *workloadUpdateReport {
+// ParseWorkloadUpdateReport reads the count and its result from the same runner.
+func ParseWorkloadUpdateReport(wlr *dromosv1alpha1.WorkloadRunner) (string, *openapi.WorkloadUpdateReport) {
 	workloadID := wlr.Annotations[commonconstants.ControlPlaneWorkloadIdAnnotationForWorkload]
 	count, err := strconv.ParseInt(wlr.Annotations[clusterconstants.AnnotationsBackendWorkloadCounter], 10, 64)
-	if wlr.Labels[commonconstants.ControlPlaneManagedLabel] != "true" || workloadID == "" || err != nil || count <= 0 {
-		return nil
+	if wlr.Labels[commonconstants.ControlPlaneManagedLabel] != "true" || workloadID == "" || wlr.UID == "" || err != nil || count <= 0 {
+		return "", nil
 	}
 
-	report := &workloadUpdateReport{
-		WorkloadID:     workloadID,
-		RunnerUID:      wlr.UID,
-		UpdateCount:    count,
-		BaseGeneration: baseGenerationOf(wlr),
-		Generation:     wlr.Generation,
-		LastReconcile:  meta.FindStatusCondition(wlr.Status.Conditions, dromosv1alpha1.LastReconcileSucceeded).DeepCopy(),
-		Prerequisites:  meta.FindStatusCondition(wlr.Status.Conditions, dromosv1alpha1.ConditionTypePrerequisitesPassed).DeepCopy(),
-		Issues:         slices.Clone(wlr.Status.Issues),
-	}
-	report.State, report.Reason, report.Message = classifyWorkloadUpdate(report)
-	return report
+	report := classifyWorkloadUpdate(wlr)
+	report.RunnerUid = string(wlr.UID)
+	report.UpdateCount = count
+	return workloadID, &report
 }
 
-// classifyWorkloadUpdate credits the update only with a condition observed above its base generation, since only a
-// reconcile of a later generation can have run after the agent delivered the update. The condition must also be no
-// later than the runner's own generation: dromos writes status by name, so a status computed for a deleted runner
-// can land on one recreated under the same name. An accepted write stays accepted when a later prerequisite check
-// fails, and a failing prerequisite outranks an older failed reconcile because dromos stops at that check without
-// attempting the write.
-func classifyWorkloadUpdate(report *workloadUpdateReport) (workloadUpdateState, string, string) {
-	if report.BaseGeneration == nil {
-		return workloadUpdateDelivered, reasonMissingBaseline, ""
+// A condition must belong to a generation after delivery. The upper bound excludes
+// a status write from an older runner that was replaced under the same name.
+func classifyWorkloadUpdate(wlr *dromosv1alpha1.WorkloadRunner) openapi.WorkloadUpdateReport {
+	base := baseGenerationOf(wlr)
+	if base == nil {
+		return openapi.WorkloadUpdateReport{
+			State:  openapi.WORKLOADUPDATEREPORTSTATE_DELIVERED,
+			Reason: ptr.To(reasonMissingBaseline),
+		}
 	}
-	base := *report.BaseGeneration
 	observedAfterDelivery := func(condition *metav1.Condition, status metav1.ConditionStatus) bool {
 		return condition != nil && condition.Status == status &&
-			condition.ObservedGeneration > base && condition.ObservedGeneration <= report.Generation
+			condition.ObservedGeneration > *base && condition.ObservedGeneration <= wlr.Generation
 	}
 
+	reconcile := meta.FindStatusCondition(wlr.Status.Conditions, dromosv1alpha1.LastReconcileSucceeded)
+	prerequisites := meta.FindStatusCondition(wlr.Status.Conditions, dromosv1alpha1.ConditionTypePrerequisitesPassed)
+	// A later prerequisite failure preserves an accepted write. A failed prerequisite
+	// takes precedence over an older reconcile failure because it stops the next attempt.
 	switch {
-	case observedAfterDelivery(report.LastReconcile, metav1.ConditionTrue):
-		return workloadUpdateAccepted, report.LastReconcile.Reason, report.LastReconcile.Message
-	case observedAfterDelivery(report.Prerequisites, metav1.ConditionFalse):
-		return workloadUpdateAttemptFailed, report.Prerequisites.Reason, report.Prerequisites.Message
-	case observedAfterDelivery(report.LastReconcile, metav1.ConditionFalse):
-		return workloadUpdateAttemptFailed, report.LastReconcile.Reason, report.LastReconcile.Message
-	case report.Generation == base:
-		return workloadUpdateDelivered, reasonSpecUnchanged, ""
+	case observedAfterDelivery(reconcile, metav1.ConditionTrue):
+		return workloadUpdateFromCondition(openapi.WORKLOADUPDATEREPORTSTATE_ACCEPTED, reconcile)
+	case observedAfterDelivery(prerequisites, metav1.ConditionFalse):
+		return workloadUpdateFromCondition(openapi.WORKLOADUPDATEREPORTSTATE_ATTEMPT_FAILED, prerequisites)
+	case observedAfterDelivery(reconcile, metav1.ConditionFalse):
+		report := workloadUpdateFromCondition(openapi.WORKLOADUPDATEREPORTSTATE_ATTEMPT_FAILED, reconcile)
+		report.Message = strPointerIfNotEmpty(failedReconcileMessage(wlr, reconcile))
+		return report
+	case wlr.Generation == *base:
+		return openapi.WorkloadUpdateReport{
+			State:  openapi.WORKLOADUPDATEREPORTSTATE_DELIVERED,
+			Reason: ptr.To(reasonSpecUnchanged),
+		}
 	default:
-		return workloadUpdatePending, "", ""
+		return openapi.WorkloadUpdateReport{State: openapi.WORKLOADUPDATEREPORTSTATE_PENDING}
 	}
+}
+
+func workloadUpdateFromCondition(state openapi.WorkloadUpdateReportState, condition *metav1.Condition) openapi.WorkloadUpdateReport {
+	result := openapi.WorkloadUpdateReport{
+		State:   state,
+		Reason:  strPointerIfNotEmpty(condition.Reason),
+		Message: strPointerIfNotEmpty(condition.Message),
+	}
+	result.SetObservedGeneration(condition.ObservedGeneration)
+	return result
+}
+
+// When Dromos cannot read the resource state, the failed condition describes the read.
+// The runner's critical issues can still describe an earlier step of that reconcile.
+func failedReconcileMessage(wlr *dromosv1alpha1.WorkloadRunner, condition *metav1.Condition) string {
+	message := condition.Message
+	if condition.ObservedGeneration != wlr.Generation || wlr.Status.Phase != dromosv1alpha1.WorkloadRunnerPhaseFailed ||
+		wlr.Status.ResourcePhase != dromosv1alpha1.WorkloadRunnerPhaseUnknown {
+		return message
+	}
+	for _, issue := range wlr.Status.Issues {
+		detail := strings.TrimSpace(issue.Description)
+		if !issue.IsCritical || detail == "" || strings.Contains(message, detail) {
+			continue
+		}
+		if message == "" {
+			return "Runner issue: " + detail
+		}
+		if !strings.Contains(detail, message) {
+			return message + "\nRunner issue: " + detail
+		}
+	}
+	return message
 }
 
 // baseGenerationOf treats a base generation above the runner's generation as missing, since the agent records the

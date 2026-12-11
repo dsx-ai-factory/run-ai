@@ -444,9 +444,10 @@ func (w *WorkloadsV2Impl) CreateWorkloadV2WithDryRun(ctx context.Context, reques
 	}
 
 	responsePayload := qRecord.ToWorkloadV2()
-	if options.TranslatedFromV1 {
+	if options.TranslatedFromV1 || qRecord.IsPublicYAMLSubmission() {
 		responsePayload.Metadata.UpdateCount = qRecord.UpdateCount
-	} else {
+	}
+	if !options.TranslatedFromV1 {
 		redactWorkloadV2SensitiveValues(&responsePayload)
 	}
 
@@ -686,28 +687,69 @@ func (w *WorkloadsV2Impl) GetWorkloadV2ById(ctx context.Context, workloadId stri
 		permittedScopes = nil
 	}
 
-	qRecord, dbErr := dao.DbGetWorkload(ctx, workloadId, permittedScopes)
-	if dbErr != nil {
-		return nil, dbErr
-	}
-
-	response := qRecord.ToGetResponse()
-	redactWorkloadV2GetResponseSensitiveValues(&response)
-
-	statusRecord, dbErr := dao.DbGetSyncStatus(ctx, workloadId)
-	if dbErr != nil {
-		if dbErr.Code != http.StatusNotFound {
+	var missingCount int64
+	for {
+		workload, status, dbErr := dao.DbGetWorkloadWithSyncStatus(ctx, workloadId, permittedScopes)
+		if dbErr != nil {
 			return nil, dbErr
 		}
-
-		response.SyncInfo = api.WorkloadV2SyncInfo{
-			Status: api.WORKLOADV2SYNCSTATUS_QUEUED,
+		response := workload.ToGetResponse()
+		redactWorkloadV2GetResponseSensitiveValues(&response)
+		response.SyncInfo.Status = api.WORKLOADV2SYNCSTATUS_QUEUED
+		if status == nil {
+			return &response, nil
 		}
-	} else {
-		response.SyncInfo = statusRecord.ToSyncInfo(qRecord.UpdateCount)
+		response.SyncInfo = status.ToSyncInfo(workload.UpdateCount)
+		if status.LatestRequestedUpdateCount == 0 {
+			return &response, nil
+		}
+		response.Workload.Metadata.UpdateCount = status.LatestRequestedUpdateCount
+		supported, capErr := clusterSupportsWorkloadUpdateResults(ctx, workload.ClusterId)
+		if capErr != nil {
+			logging.WithCtx(runaictx.LoggerHook(ctx)).Warnf("Omitting updateInfo for workload %s: could not check update result support for cluster %s: %s",
+				workloadId, workload.ClusterId, capErr.Details)
+			return &response, nil
+		}
+		if !supported {
+			return &response, nil
+		}
+		response.UpdateInfo = &api.WorkloadUpdateInfo{UpdateStatus: status.ToUpdateStatus()}
+		switch count := status.LastAcceptedUpdateCount; count {
+		case 0:
+			return &response, nil
+		case status.LatestRequestedUpdateCount:
+			response.UpdateInfo.AcceptedManifest = &api.WorkloadConfigurationSnapshot{
+				UpdateCount: count, RawManifest: response.Workload.RawManifest, WorkloadManifest: response.Workload.WorkloadManifest,
+				Configuration: response.Workload.Metadata.Configuration,
+			}
+		default:
+			if count == missingCount {
+				logging.WithCtx(runaictx.LoggerHook(ctx)).Warnf("Accepted manifest for workload %s at update count %d is missing", workload.ID, count)
+				return &response, nil
+			}
+			snapshot, err := getManifestSnapshot(ctx, workload.ID, workload.Name, count)
+			if err != nil {
+				// Acceptance can advance and the old snapshot can be pruned between the two service reads.
+				if err.Code == http.StatusNotFound && missingCount == 0 {
+					missingCount = count
+					continue
+				}
+				logging.WithCtx(runaictx.LoggerHook(ctx)).Warnf("Could not load accepted manifest for workload %s at update count %d (HTTP %d): %s",
+					workload.ID, count, err.Code, err.Message)
+				return &response, nil
+			}
+			response.UpdateInfo.AcceptedManifest = snapshot
+		}
+		return &response, nil
 	}
+}
 
-	return &response, nil
+func clusterSupportsWorkloadUpdateResults(ctx context.Context, clusterId string) (bool, *api.Error) {
+	supported, err := checker.NewClusterCapabilitiesChecker(clusterId).ValidateClusterCapability(ctx, checker.MinVersionWorkloadUpdateResults)
+	if err != nil {
+		return false, api.NewError(http.StatusServiceUnavailable, "could not check cluster support for workload update results", err)
+	}
+	return supported, nil
 }
 
 type RecordModifier func(record *models.WorkloadsQueueRecord)
@@ -815,12 +857,23 @@ func (w *WorkloadsV2Impl) updateWorkloadV2(ctx context.Context, workloadId strin
 	}
 
 	var outgoing *models.WorkloadsQueueRecord
-	if !options.translatedFromNative && isPublicYAMLSubmission(qRecord) {
+	var blockIfUpdatePending bool
+	if !options.translatedFromNative && qRecord.IsPublicYAMLSubmission() {
 		if qRecord.DesiredPhase == string(api.DESIREDPHASE_DELETED) || qRecord.DeletedAt.Valid {
 			return nil, api.NewError(http.StatusConflict, "workload is being deleted", nil)
 		}
 		if err := validateSubmittedManifestIdentity(manifest, qRecord.RawManifest, qRecord.EffectiveManifest); err != nil {
 			return nil, err
+		}
+		var capErr *api.Error
+		blockIfUpdatePending, capErr = clusterSupportsWorkloadUpdateResults(ctx, qRecord.ClusterId)
+		if capErr != nil {
+			return nil, capErr
+		}
+		if blockIfUpdatePending {
+			if pendingErr := dao.DbCheckPendingWorkloadUpdate(ctx, workloadId); pendingErr != nil {
+				return nil, pendingErr
+			}
 		}
 		// Keep the outgoing audit fields while constructing the replacement. The
 		// archive reads the original JSONB directly from this version of the row.
@@ -907,7 +960,7 @@ func (w *WorkloadsV2Impl) updateWorkloadV2(ctx context.Context, workloadId strin
 		if configErr != nil {
 			return nil, SubmissionErrorToApiError(configErr)
 		}
-		if !options.translatedFromNative && isPublicYAMLSubmission(qRecord) && configParams.Networking == nil && qRecord.Configuration != nil {
+		if !options.translatedFromNative && qRecord.IsPublicYAMLSubmission() && configParams.Networking == nil && qRecord.Configuration != nil {
 			configuration.Networking = cloneNetworkingConfig((*[]api.NetworkingEndpoint)(qRecord.Configuration.Networking))
 		}
 		// The routing path is fixed at creation, so the replaced configuration keeps
@@ -979,7 +1032,7 @@ func (w *WorkloadsV2Impl) updateWorkloadV2(ctx context.Context, workloadId strin
 		if archiveErr := archiveWorkloadManifest(ctx, outgoing); archiveErr != nil {
 			return nil, archiveErr
 		}
-		dbErr = dao.DbReplaceWorkloadConfiguration(ctx, qRecord, outgoing.UpdateCount)
+		dbErr = dao.DbUpdateWorkloadQueueRecord(ctx, qRecord, outgoing.UpdateCount, blockIfUpdatePending)
 	} else {
 		dbErr = dao.DbUpsertWorkload(ctx, qRecord)
 	}
@@ -991,9 +1044,10 @@ func (w *WorkloadsV2Impl) updateWorkloadV2(ctx context.Context, workloadId strin
 	}
 
 	responsePayload := qRecord.ToWorkloadV2()
-	if options.translatedFromNative {
+	if options.translatedFromNative || qRecord.IsPublicYAMLSubmission() {
 		responsePayload.Metadata.UpdateCount = qRecord.UpdateCount
-	} else {
+	}
+	if !options.translatedFromNative {
 		redactWorkloadV2SensitiveValues(&responsePayload)
 	}
 
@@ -1118,6 +1172,42 @@ func (w *WorkloadsV2Impl) ProcessBatch(ctx context.Context, batch api.WorkloadsV
 	}
 
 	return &response, nil
+}
+
+func (w *WorkloadsV2Impl) ReportWorkloadV2UpdateResults(ctx context.Context, clusterId string, reports []api.WorkloadUpdateReportEntry) *api.Error {
+	// The generated handler checks required fields on array items. Validate their
+	// constraints before saving any reports from the request.
+	if reports == nil {
+		return api.NewError(http.StatusBadRequest, "expected an array of workload update reports", nil)
+	}
+	for _, report := range reports {
+		if err := api.AssertWorkloadUpdateReportEntryConstraints(report); err != nil {
+			return api.NewError(http.StatusBadRequest, err.Error(), nil)
+		}
+	}
+	scopes, err := authClient.ParsePermittedScopes(ctx)
+	if err != nil || scopes == nil {
+		return permissionError
+	}
+	tenantId, err := runaictx.ParseTenantId(ctx)
+	if err != nil || tenantId == "" {
+		return permissionError
+	}
+	if !scopes.GetSystem() && !slices.Contains(scopes.Tenants, tenantId) && !slices.Contains(scopes.Clusters, clusterId) {
+		return permissionError
+	}
+	var failed bool
+	for i := range reports {
+		entry := &reports[i]
+		if rowErr := dao.DbApplyWorkloadUpdateReport(ctx, clusterId, entry.WorkloadId, &entry.Result); rowErr != nil {
+			logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("failed to save update result for workload %s in cluster %s: %s", entry.WorkloadId, clusterId, rowErr.Details)
+			failed = true
+		}
+	}
+	if failed {
+		return api.NewError(http.StatusServiceUnavailable, "could not save workload update results", nil)
+	}
+	return nil
 }
 
 func (w *WorkloadsV2Impl) GetWorkloadV2Updates(ctx context.Context, clusterId string, syncAfter int64, limit int32,
@@ -1816,7 +1906,7 @@ func (w *WorkloadsV2Impl) setWorkloadRunState(ctx context.Context, workloadId st
 		return nil, patchErr
 	}
 
-	if isPublicYAMLSubmission(qRecord) {
+	if qRecord.IsPublicYAMLSubmission() {
 		if archiveErr := archiveWorkloadManifest(ctx, qRecord); archiveErr != nil {
 			return nil, archiveErr
 		}
