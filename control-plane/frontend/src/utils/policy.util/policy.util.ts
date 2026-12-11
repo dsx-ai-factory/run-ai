@@ -7,6 +7,7 @@
 
 import type { PolicyMeta } from "@/swagger-models/policy-service-client";
 import {
+  PolicyPhase,
   PolicyType,
   PolicySyncStatusOfClusterStatusEnum,
   ScopeType,
@@ -38,6 +39,7 @@ export const policyUtil = {
   isGvkPolicyListEntry,
   gvkKindFromPolicyType,
   getPolicyStatusColOptions,
+  getPolicyListStatusColOptions,
   getQueryObjectFromPolicyId,
   getPolicyScopePropertiesFromPolicyId,
   getOptionsWithRules,
@@ -202,6 +204,38 @@ function getPolicyStatusColOptions(
     };
   }
   return tableUtil.getStatusColOptions(policyStatusMap[status], errorMessage);
+}
+
+function getPolicyListStatusColOptions(policy: PolicyListEntry): IStatusColOptions {
+  const clusterStatus = policy.status?.clusters?.[0];
+  const availability = isGvkPolicyListEntry(policy) ? policy.availability : undefined;
+
+  switch (availability?.phase) {
+    case PolicyPhase.Ready:
+      return getPolicyStatusColOptions(PolicySyncStatusOfClusterStatusEnum.Ready);
+    case PolicyPhase.Degraded:
+      return {
+        status: "Issues found",
+        color: "warning",
+        displayAnimation: false,
+        tooltipLines: availability.issues?.filter((issue) => issue.trim()),
+        tooltipLineDividers: true,
+        tooltipMaxWidth: "614px",
+      };
+    case PolicyPhase.PendingUpdate:
+      return {
+        ...getPolicyStatusColOptions(PolicySyncStatusOfClusterStatusEnum.Applying),
+        tooltipLines: [
+          `The policy status is being recalculated because the mapping of workload ${gvkKindFromPolicyType(policy.type)} changed. To speed this up, view or edit the policy.`,
+        ],
+      };
+  }
+
+  const options = getPolicyStatusColOptions(clusterStatus?.status, clusterStatus?.errorMessage ?? undefined);
+  if (clusterStatus?.status === PolicySyncStatusOfClusterStatusEnum.Applying && !options.tooltipText) {
+    return { ...options, tooltipLines: ["Applying changes"] };
+  }
+  return options;
 }
 
 export const policyStatusMap: Record<PolicySyncStatusOfClusterStatusEnum, IStatusColOptions> = {

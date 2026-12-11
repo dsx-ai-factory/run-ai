@@ -34,6 +34,23 @@ describe("RunaiStatus.vue", () => {
     expect(wrapper.text()).toBe("Running");
   });
 
+  test("renders the supplied tooltip in place of the default status information button", () => {
+    const options = { status: Phase.Failed, tooltipText: "Default details", displayAnimation: false };
+
+    createComponent(options);
+    expect(wrapper.find('[aria-label="Show status information"]').exists()).toBe(true);
+
+    const custom = mount(RunaiStatus, {
+      global: { plugins: [Quasar] },
+      props: { options },
+      slots: { tooltip: '<button type="button">Policy issue details</button>' },
+    });
+
+    expect(custom.text()).toContain(Phase.Failed);
+    expect(custom.get("button").text()).toBe("Policy issue details");
+    expect(custom.find('[aria-label="Show status information"]').exists()).toBe(false);
+  });
+
   test("renders animation when displayAnimation is true", async () => {
     const options = {
       status: Phase.Creating,

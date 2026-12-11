@@ -25,6 +25,7 @@ import { toPolicy, usePolicyStore, type IPolicy } from "./policy.store";
 import { policyService } from "@/services/control-plane/policy.service/policy.service";
 import { policyUtil } from "@/utils/policy.util/policy.util";
 import {
+  PolicyPhase,
   PolicySyncStatusOfClusterStatusEnum,
   PolicyType,
   ScopeType,
@@ -231,22 +232,83 @@ describe("policies grid — sort & filter through the real column model (unified
   });
 });
 
-describe("policies grid — Status column renders the unified per-cluster status", () => {
+describe("policies grid — Status column", () => {
+  const column = allPolicyColumnsMap.status;
   function statusOf(row: IPolicy) {
-    return allPolicyColumnsMap.status.format?.(row.status, row);
+    return column.format?.(getField(column, row as unknown as Record<string, unknown>), row);
   }
 
-  it("renders 'Ready' (green) for a GVK row whose selected cluster reports Ready", () => {
+  it("shows all reported GVK issues even when cluster sync reports Ready", () => {
+    const issues = ["Field group <worker> is missing", "Selector is no longer valid"];
     const row = toPolicy(
-      gvkEntry({ clusterId: "cluster-a", status: { clusters: [{ clusterId: "cluster-a", status: READY }] } }),
+      {
+        ...gvkEntry({ status: { clusters: [{ clusterId: "cluster-a", status: READY }] } }),
+        availability: { phase: PolicyPhase.Degraded, issues },
+      },
       "cluster-a",
     );
-    const opts = statusOf(row);
-    expect(opts?.status).toBe("Ready");
-    expect(opts?.color).toBe("success");
+
+    expect(statusOf(row)).toMatchObject({
+      status: "Issues found",
+      color: "warning",
+      tooltipLines: issues,
+      tooltipLineDividers: true,
+    });
+    expect(getField(column, row as unknown as Record<string, unknown>)).toBe("Issues found");
+    const filters = [{ name: "status", term: "issues found", field: column.field }];
+    expect(filterService.filterByColumns([row], filters, policyIndexColumns)).toEqual([row]);
   });
 
-  it("falls back to '-' when no cluster is selected", () => {
+  it("shows the mapping change explanation while GVK availability is pending", () => {
+    const row = toPolicy({ ...gvkEntry(), availability: { phase: PolicyPhase.PendingUpdate } }, "");
+    expect(statusOf(row)).toMatchObject({
+      status: "Updating...",
+      displayAnimation: true,
+      tooltipLines: [
+        "The policy status is being recalculated because the mapping of workload Deployment changed. To speed this up, view or edit the policy.",
+      ],
+    });
+  });
+
+  it("shows Ready for GVK availability without relying on cluster sync", () => {
+    const row = toPolicy({ ...gvkEntry(), availability: { phase: PolicyPhase.Ready } }, "");
+    expect(statusOf(row)).toMatchObject({ status: "Ready", color: "success" });
+  });
+
+  it("uses cluster sync for a GVK policy from a server without availability", () => {
+    const row = toPolicy(gvkEntry({ status: { clusters: [{ clusterId: "cluster-a", status: READY }] } }), "cluster-a");
+    expect(statusOf(row)).toMatchObject({ status: "Ready", color: "success" });
+  });
+
+  it("describes an applying cluster status as a policy change", () => {
+    const row = toPolicy(
+      nativeEntry({
+        status: { clusters: [{ clusterId: "cluster-a", status: PolicySyncStatusOfClusterStatusEnum.Applying }] },
+      }),
+      "cluster-a",
+    );
+    expect(statusOf(row)).toMatchObject({
+      status: "Updating...",
+      displayAnimation: true,
+      tooltipLines: ["Applying changes"],
+    });
+  });
+
+  it("keeps the native sync failure details", () => {
+    const row = toPolicy(
+      nativeEntry({
+        status: {
+          clusters: [
+            { clusterId: "cluster-a", status: PolicySyncStatusOfClusterStatusEnum.Failed, errorMessage: "Sync failed" },
+          ],
+        },
+      }),
+      "cluster-a",
+    );
+    expect(statusOf(row)).toMatchObject({ status: "Failed", color: "negative", tooltipText: "Sync failed" });
+  });
+
+  it("falls back to '-' when neither availability nor a selected cluster status exists", () => {
     const row = toPolicy(gvkEntry({ status: { clusters: [{ clusterId: "cluster-a", status: READY }] } }), "");
     expect(statusOf(row)?.status).toBe("-");
   });
