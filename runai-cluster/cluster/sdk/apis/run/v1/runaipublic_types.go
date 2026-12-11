@@ -69,7 +69,6 @@ type PublicConfiguration struct {
 	// SnapshotAgentNodeSelector is the node selector on the NVIDIA Snapshot agent DaemonSet.
 	SnapshotAgentNodeSelector *string `yaml:"snapshotAgentNodeSelector,omitempty"`
 
-	// RuntimeClasses lists the runtime classes installed on the cluster.
 	RuntimeClasses []string `yaml:"runtimeClasses,omitempty"`
 
 	// DistGPUNetworkAcceleration mirrors AnyWorkload's GPUNetworkAccelerationEnabled for distributed training.
