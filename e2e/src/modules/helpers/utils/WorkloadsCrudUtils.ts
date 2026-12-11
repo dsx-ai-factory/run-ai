@@ -17,7 +17,7 @@ import { InferenceCreationRequest } from '../../api/apis/workloadsApi/generated/
 import { DistributedWorkload } from '../../api/apis/workloadsApi/generated/model/distributedWorkload';
 import { DistributedSpecSpec } from '../../api/apis/workloadsApi/generated/model/distributedSpecSpec';
 import { DistributedCreationRequest } from '../../api/apis/workloadsApi/generated/model/distributedCreationRequest';
-import { flowRootState } from '../config/config';
+import { config, flowRootState } from '../config/config';
 import { InferenceUpdateRequest } from '../../api/apis/workloadsApi/generated/model/inferenceUpdateRequest';
 import { InferenceUpdateSpecSpec } from '../../api/apis/workloadsApi/generated/model/inferenceUpdateSpecSpec';
 import { HttpResponse, MasterSpec } from '../../api/apis/workloadsApi/generated/api';
@@ -232,6 +232,22 @@ export class WorkloadsCrudApiUtils {
         workloadId: string
     ): Promise<{ response: http.IncomingMessage; body: DistributedInference }> {
         return workloadsCrudService.distributedInferencesApi.getDistributedInference(workloadId);
+    }
+
+    async getRawWorkloadById<T>(
+        workloadPath: 'inferences' | 'distributed-inferences',
+        workloadId: string,
+        accessToken = flowRootState.users.system_administrator.accessToken
+    ): Promise<T> {
+        // The generated clients discard fields that have not landed in their schemas yet.
+        const response = await fetch(
+            `${config.tenantUrl}/api/v1/workloads/${workloadPath}/${encodeURIComponent(workloadId)}`,
+            { headers: { Authorization: `Bearer ${accessToken}` }, signal: AbortSignal.timeout(30000) }
+        );
+        if (!response.ok) {
+            throw new Error(`Workloads API GET ${workloadPath}/${workloadId} returned ${response.status}`);
+        }
+        return (await response.json()) as T;
     }
 
     async getDistributedInferenceByName(

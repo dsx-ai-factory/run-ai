@@ -11,6 +11,7 @@ import {
     dataSourcesUtils,
     flowRootState,
     logger,
+    nodePoolUtils,
     objectGenerator,
     orgUnitUtils,
     runaiHealthChecker,
@@ -49,6 +50,7 @@ import {
     IComputeOptions
 } from '../../../../../../../modules/helpers/models/inferenceBaseFlatUI.models';
 import {
+    ComputeAsset,
     ComputeAssetSpec,
     PVCAsset,
     PVCAssetSpec,
@@ -57,8 +59,14 @@ import {
     Scope
 } from '../../../../../../../modules/api/apis/assetsApi/generated/api';
 import { InferenceFlatUIUtil } from '../../../../../../../modules/ui/utils/inference/inferenceFlatUI.util';
-import { ComputeAsset } from '../../../../../../../modules/api/apis/assetsApi/generated/api';
 import { InferencePage } from '../../../../../../../modules/ui/runaiV2/pages/InferencePage';
+
+type DistributedGpuTypeSelection = {
+    spec: {
+        leader: { gpuType?: string | null };
+        worker: { gpuType?: string | null };
+    };
+};
 
 test.describe(
     `Inferences distributed UI, tags: ${tags.tool.ui} ${tags.resource.inferenceWorkload} ${tags.teams.viper} ${tags.runOn.nightly}`,
@@ -76,6 +84,8 @@ test.describe(
         let inferenceFlatUIUtil: InferenceFlatUIUtil;
         let inferenceName: string;
         let inferenceWorkload: DistributedInference;
+        let savedComputeAsset: ComputeAsset;
+        let savedPvcAsset: PVCAsset;
 
         const currentUser: User = flowRootState.users.system_administrator;
 
@@ -88,25 +98,37 @@ test.describe(
             return !!item;
         }
 
-        async function createCompute(spec: ComputeAssetSpec): Promise<ComputeAsset> {
-            try {
-                const computeResourceName = objectGenerator.generateShortNameByPrefix('cr', 5);
-                const computeCreationRequest = {
-                    meta: {
-                        name: computeResourceName,
-                        scope: Scope.Cluster,
-                        clusterId: flowRootState.cluster.uuid
-                    },
-                    spec
-                };
+        async function getProjectGpuType(): Promise<string | undefined> {
+            const poolIds = project.resources.map(({ nodePool }) => nodePool?.id).filter(Boolean);
+            const pools = await Promise.all(poolIds.map((id) => nodePoolUtils.getNodepoolMinimalApi(id)));
+            return pools
+                .flatMap(({ body }) => body.gpuTypes ?? [])
+                .find(({ type, totalDevices }) => type && totalDevices > 0)?.type;
+        }
 
-                const computeAsset = await computeResourceUtils.create(computeCreationRequest);
-                logger.debug(`computeAsset created: ${JSON.stringify(computeAsset)}`);
-                return computeAsset;
-            } catch (error) {
-                logger.error(`failed to create compute resource: ${error}`);
-                throw error;
-            }
+        async function createCompute(spec: ComputeAssetSpec & { gpuType: string }): Promise<ComputeAsset> {
+            const request = {
+                meta: {
+                    name: objectGenerator.generateShortNameByPrefix('cr', 5),
+                    scope: Scope.Cluster,
+                    clusterId: flowRootState.cluster.uuid
+                },
+                spec
+            };
+
+            // The generated Assets client drops gpuType during serialization.
+            const response = await browserEngine.currentPage.request.post(
+                `${config.tenantUrl}/api/v1/asset/compute`,
+                {
+                    data: request,
+                    headers: { Authorization: `Bearer ${currentUser.accessToken}` }
+                }
+            );
+            expect(response.ok(), `Compute resource creation returned HTTP ${response.status()}`).to.be.true;
+            const data: ComputeAsset & { spec: { gpuType: string } } = await response.json();
+            savedComputeAsset = data;
+            expect(data.spec.gpuType, 'GPU type saved on the compute resource asset').to.equal(spec.gpuType);
+            return data;
         }
 
         async function createPvcAsset(specOverrides?: Partial<PVCAssetSpec>): Promise<PVCAsset> {
@@ -138,6 +160,7 @@ test.describe(
                 };
 
                 const pvcAsset = await dataSourcesUtils.createPvcAsset(pvc);
+                savedPvcAsset = pvcAsset;
                 logger.info(`created pvc asset ${pvcAsset.meta.name}`);
 
                 await dataSourcesUtils.waitForPvcAssetToBeReady(
@@ -244,20 +267,36 @@ test.describe(
         test.afterEach('after each create distributed inference workload', async ({}, testInfo) => {
             logger.debug(`waiting for workload ${inferenceName} to be deleted`);
 
-            // delete inference
-            if (inferenceWorkload) {
-                await workloadsUtilsV2.deleteWorkload(
-                    inferenceWorkload.workloadId,
-                    WorkloadType.INFERENCE,
-                    flowRootState.users.system_administrator.accessToken
-                );
+            try {
+                if (inferenceWorkload) {
+                    await workloadsUtilsV2.deleteWorkload(
+                        inferenceWorkload.workloadId,
+                        WorkloadType.DISTRIBUTED_INFERENCE,
+                        flowRootState.users.system_administrator.accessToken
+                    );
+                }
+                logger.debug(`inference ${inferenceName} deleted!`);
+            } finally {
+                inferenceWorkload = undefined;
+                const computeAsset = savedComputeAsset;
+                const pvcAsset = savedPvcAsset;
+                savedComputeAsset = undefined;
+                savedPvcAsset = undefined;
+                try {
+                    await Promise.all([
+                        computeAsset && computeResourceUtils.delete(computeAsset.meta.id),
+                        pvcAsset && dataSourcesUtils.deletePvcAsset(pvcAsset.meta.id)
+                    ]);
+                    await Promise.all([
+                        computeAsset &&
+                            computeResourceUtils.waitForComputeResourceToBeDeleted(computeAsset.meta.name),
+                        pvcAsset && dataSourcesUtils.waitForDataSourceToBeDeleted(pvcAsset.meta.name)
+                    ]);
+                } finally {
+                    // Stop and archive tracing for this test (browser, context, and page remain alive)
+                    await browserEngine.stopAndArchiveTracing(testInfo, traceName);
+                }
             }
-            inferenceWorkload = undefined;
-
-            logger.debug(`inference ${inferenceName} deleted!`);
-
-            // Stop and archive tracing for this test (browser, context, and page remain alive)
-            await browserEngine.stopAndArchiveTracing(testInfo, traceName);
         });
 
         supportedFrom(SupportedVersions.V2_23)(function () {
@@ -653,10 +692,13 @@ test.describe(
             });
 
             test('should create distributed inference with leader using existing compute and PVC assets', async function () {
+                const gpuType = await getProjectGpuType();
+                test.skip(!gpuType, 'The test project needs a node pool that reports an available GPU type');
                 const computeAsset = await createCompute({
                     cpuCoreRequest: 0.2,
                     cpuMemoryRequest: '200M',
-                    gpuDevicesRequest: 2
+                    gpuDevicesRequest: 1,
+                    gpuType
                 });
 
                 const pvcAsset = await createPvcAsset();
@@ -707,6 +749,13 @@ test.describe(
                     computeAsset.spec.gpuDevicesRequest
                 );
 
+                const saved = await workloadsCrudUtils.getRawWorkloadById<DistributedGpuTypeSelection>(
+                    'distributed-inferences',
+                    inferenceWorkload.workloadId
+                );
+                expect(saved.spec.leader.gpuType, 'Leader GPU type').to.equal(gpuType);
+                expect(saved.spec.worker.gpuType, 'GPU type inherited by Worker').to.equal(gpuType);
+
                 // storage section
                 expect(inferenceWorkload.spec.leader.storage.pvc[0]).to.be.exist;
                 expect(inferenceWorkload.spec.leader.storage.pvc[0].path).to.equal(pvcAsset.spec.path);
@@ -718,25 +767,17 @@ test.describe(
                     pvcAsset.spec.readOnly
                 );
 
-                // cleanup
-                await Promise.all([
-                    computeResourceUtils.delete(computeAsset.meta.id),
-                    dataSourcesUtils.deletePvcAsset(pvcAsset.meta.id)
-                ]);
-
-                await Promise.all([
-                    computeResourceUtils.waitForComputeResourceToBeDeleted(computeAsset.meta.name),
-                    dataSourcesUtils.waitForDataSourceToBeDeleted(pvcAsset.meta.name)
-                ]);
-
                 logger.debug(`distributedWorkload ${inferenceName} test ended successfully!`);
             });
 
             test('should create distributed inference with worker using existing compute and PVC assets', async function () {
+                const gpuType = await getProjectGpuType();
+                test.skip(!gpuType, 'The test project needs a node pool that reports an available GPU type');
                 const computeAsset = await createCompute({
                     cpuCoreRequest: 0.2,
                     cpuMemoryRequest: '200M',
-                    gpuDevicesRequest: 2
+                    gpuDevicesRequest: 1,
+                    gpuType
                 });
 
                 const pvcAsset = await createPvcAsset();
@@ -791,6 +832,13 @@ test.describe(
                     computeAsset.spec.gpuDevicesRequest
                 );
 
+                const saved = await workloadsCrudUtils.getRawWorkloadById<DistributedGpuTypeSelection>(
+                    'distributed-inferences',
+                    inferenceWorkload.workloadId
+                );
+                expect(saved.spec.worker.gpuType, 'Worker GPU type').to.equal(gpuType);
+                expect(saved.spec.leader.gpuType ?? null, 'Leader GPU type').to.be.null;
+
                 // storage section
                 expect(inferenceWorkload.spec.worker.storage.pvc[0]).to.be.exist;
                 expect(inferenceWorkload.spec.worker.storage.pvc[0].path).to.equal(pvcAsset.spec.path);
@@ -801,16 +849,6 @@ test.describe(
                 expect(inferenceWorkload.spec.worker.storage.pvc[0].readOnly).to.equal(
                     pvcAsset.spec.readOnly
                 );
-
-                // cleanup
-                await Promise.all([
-                    computeResourceUtils.delete(computeAsset.meta.id),
-                    dataSourcesUtils.deletePvcAsset(pvcAsset.meta.id)
-                ]);
-                await Promise.all([
-                    computeResourceUtils.waitForComputeResourceToBeDeleted(computeAsset.meta.name),
-                    dataSourcesUtils.waitForDataSourceToBeDeleted(pvcAsset.meta.name)
-                ]);
 
                 logger.debug(`distributedWorkload ${inferenceName} test ended successfully!`);
             });
