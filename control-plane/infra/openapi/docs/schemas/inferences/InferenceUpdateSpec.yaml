@@ -76,6 +76,8 @@ properties:
           $ref: ../workloads_spec/resources/PriorityClass.yaml
         probes:
           $ref: ../workloads_spec/container/Probes.yaml
+        runtimeClassName:
+          $ref: ../workloads_spec/resources/RuntimeClassName.yaml
         workingDir:
           $ref: ../workloads_spec/container/WorkingDir.yaml
       type: object

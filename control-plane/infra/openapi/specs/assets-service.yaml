@@ -7492,6 +7492,14 @@ components:
         - Never
         - OnFailure
       nullable: true
+    RuntimeClassName:
+      description: The Kubernetes runtime class the workload runs under. A cluster may install several container runtimes, for example a sandboxed runtime that runs each workload in a virtual machine. Leave it unset to use the node default. The available names are reported on the cluster.
+      type: string
+      minLength: 1
+      maxLength: 253
+      example: kata-qemu-nvidia-gpu-runtime-rs
+      nullable: true
+      pattern: .*
     TerminateAfterPreemption:
       description: Indicates if the job should be terminated by the system after it has been preempted.
       type: boolean
@@ -7795,6 +7803,8 @@ components:
               $ref: '#/components/schemas/RunAsGid'
             runAsUid:
               $ref: '#/components/schemas/RunAsUid'
+            runtimeClassName:
+              $ref: '#/components/schemas/RuntimeClassName'
             supplementalGroups:
               $ref: '#/components/schemas/SupplementalGroups'
             terminateAfterPreemption:
@@ -8579,6 +8589,8 @@ components:
           $ref: '#/components/schemas/PodAffinity'
         probes:
           $ref: '#/components/schemas/Probes'
+        runtimeClassName:
+          $ref: '#/components/schemas/RuntimeClassName'
         security:
           $ref: '#/components/schemas/DistributedInferenceLeaderWorkerSpecSecurity'
         storage:
@@ -9383,6 +9395,8 @@ components:
               $ref: '#/components/schemas/RelatedUrls'
             restartPolicy:
               $ref: '#/components/schemas/SupersetRestartPolicy'
+            runtimeClassName:
+              $ref: '#/components/schemas/RuntimeClassName'
             security:
               nullable: true
               properties:
@@ -9571,6 +9585,8 @@ components:
           $ref: '#/components/schemas/RelatedUrls'
         restartPolicy:
           $ref: '#/components/schemas/RestartPolicy'
+        runtimeClassName:
+          $ref: '#/components/schemas/RuntimeClassName'
         security:
           nullable: true
           properties:

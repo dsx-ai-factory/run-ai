@@ -3640,6 +3640,12 @@ export interface DistributedInferenceLeaderDefaultsFieldsLeader {
      */
     'probes'?: Probes | null;
     /**
+     * The Kubernetes runtime class the workload runs under. A cluster may install several container runtimes, for example a sandboxed runtime that runs each workload in a virtual machine. Leave it unset to use the node default. The available names are reported on the cluster.
+     * @type {string}
+     * @memberof DistributedInferenceLeaderDefaultsFieldsLeader
+     */
+    'runtimeClassName'?: string | null;
+    /**
      * 
      * @type {DistributedInferenceLeaderWorkerDefaultsV2Security}
      * @memberof DistributedInferenceLeaderDefaultsFieldsLeader
@@ -3779,6 +3785,12 @@ export interface DistributedInferenceLeaderRulesFieldsLeader {
      * @memberof DistributedInferenceLeaderRulesFieldsLeader
      */
     'probes'?: ProbesRules | null;
+    /**
+     * 
+     * @type {StringRules}
+     * @memberof DistributedInferenceLeaderRulesFieldsLeader
+     */
+    'runtimeClassName'?: StringRules | null;
     /**
      * 
      * @type {DistributedInferenceLeaderWorkerRulesV2Security}
@@ -3921,6 +3933,12 @@ export interface DistributedInferenceLeaderSpecFieldsLeader {
      */
     'probes'?: Probes | null;
     /**
+     * The Kubernetes runtime class the workload runs under. A cluster may install several container runtimes, for example a sandboxed runtime that runs each workload in a virtual machine. Leave it unset to use the node default. The available names are reported on the cluster.
+     * @type {string}
+     * @memberof DistributedInferenceLeaderSpecFieldsLeader
+     */
+    'runtimeClassName'?: string | null;
+    /**
      * 
      * @type {DistributedInferenceLeaderWorkerSpecSecurity}
      * @memberof DistributedInferenceLeaderSpecFieldsLeader
@@ -4056,6 +4074,12 @@ export interface DistributedInferenceLeaderTemplateSpecFieldsLeader {
      */
     'probes'?: Probes | null;
     /**
+     * The Kubernetes runtime class the workload runs under. A cluster may install several container runtimes, for example a sandboxed runtime that runs each workload in a virtual machine. Leave it unset to use the node default. The available names are reported on the cluster.
+     * @type {string}
+     * @memberof DistributedInferenceLeaderTemplateSpecFieldsLeader
+     */
+    'runtimeClassName'?: string | null;
+    /**
      * 
      * @type {DistributedInferenceLeaderWorkerSpecSecurity}
      * @memberof DistributedInferenceLeaderTemplateSpecFieldsLeader
@@ -4183,6 +4207,12 @@ export interface DistributedInferenceLeaderWorkerDefaultsV2 {
      * @memberof DistributedInferenceLeaderWorkerDefaultsV2
      */
     'probes'?: Probes | null;
+    /**
+     * The Kubernetes runtime class the workload runs under. A cluster may install several container runtimes, for example a sandboxed runtime that runs each workload in a virtual machine. Leave it unset to use the node default. The available names are reported on the cluster.
+     * @type {string}
+     * @memberof DistributedInferenceLeaderWorkerDefaultsV2
+     */
+    'runtimeClassName'?: string | null;
     /**
      * 
      * @type {DistributedInferenceLeaderWorkerDefaultsV2Security}
@@ -4414,6 +4444,12 @@ export interface DistributedInferenceLeaderWorkerRulesV2 {
      * @memberof DistributedInferenceLeaderWorkerRulesV2
      */
     'probes'?: ProbesRules | null;
+    /**
+     * 
+     * @type {StringRules}
+     * @memberof DistributedInferenceLeaderWorkerRulesV2
+     */
+    'runtimeClassName'?: StringRules | null;
     /**
      * 
      * @type {DistributedInferenceLeaderWorkerRulesV2Security}
@@ -4672,6 +4708,12 @@ export interface DistributedInferenceLeaderWorkerSpec {
      */
     'probes'?: Probes | null;
     /**
+     * The Kubernetes runtime class the workload runs under. A cluster may install several container runtimes, for example a sandboxed runtime that runs each workload in a virtual machine. Leave it unset to use the node default. The available names are reported on the cluster.
+     * @type {string}
+     * @memberof DistributedInferenceLeaderWorkerSpec
+     */
+    'runtimeClassName'?: string | null;
+    /**
      * 
      * @type {DistributedInferenceLeaderWorkerSpecSecurity}
      * @memberof DistributedInferenceLeaderWorkerSpec
@@ -4897,6 +4939,12 @@ export interface DistributedInferenceLeaderWorkerTemplateSpec {
      * @memberof DistributedInferenceLeaderWorkerTemplateSpec
      */
     'probes'?: Probes | null;
+    /**
+     * The Kubernetes runtime class the workload runs under. A cluster may install several container runtimes, for example a sandboxed runtime that runs each workload in a virtual machine. Leave it unset to use the node default. The available names are reported on the cluster.
+     * @type {string}
+     * @memberof DistributedInferenceLeaderWorkerTemplateSpec
+     */
+    'runtimeClassName'?: string | null;
     /**
      * 
      * @type {DistributedInferenceLeaderWorkerSpecSecurity}
@@ -5892,6 +5940,12 @@ export interface DistributedInferenceWorkerDefaultsFieldsWorker {
      */
     'probes'?: Probes | null;
     /**
+     * The Kubernetes runtime class the workload runs under. A cluster may install several container runtimes, for example a sandboxed runtime that runs each workload in a virtual machine. Leave it unset to use the node default. The available names are reported on the cluster.
+     * @type {string}
+     * @memberof DistributedInferenceWorkerDefaultsFieldsWorker
+     */
+    'runtimeClassName'?: string | null;
+    /**
      * 
      * @type {DistributedInferenceLeaderWorkerDefaultsV2Security}
      * @memberof DistributedInferenceWorkerDefaultsFieldsWorker
@@ -6031,6 +6085,12 @@ export interface DistributedInferenceWorkerRulesFieldsWorker {
      * @memberof DistributedInferenceWorkerRulesFieldsWorker
      */
     'probes'?: ProbesRules | null;
+    /**
+     * 
+     * @type {StringRules}
+     * @memberof DistributedInferenceWorkerRulesFieldsWorker
+     */
+    'runtimeClassName'?: StringRules | null;
     /**
      * 
      * @type {DistributedInferenceLeaderWorkerRulesV2Security}
@@ -6173,6 +6233,12 @@ export interface DistributedInferenceWorkerSpecFieldsWorker {
      */
     'probes'?: Probes | null;
     /**
+     * The Kubernetes runtime class the workload runs under. A cluster may install several container runtimes, for example a sandboxed runtime that runs each workload in a virtual machine. Leave it unset to use the node default. The available names are reported on the cluster.
+     * @type {string}
+     * @memberof DistributedInferenceWorkerSpecFieldsWorker
+     */
+    'runtimeClassName'?: string | null;
+    /**
      * 
      * @type {DistributedInferenceLeaderWorkerSpecSecurity}
      * @memberof DistributedInferenceWorkerSpecFieldsWorker
@@ -6307,6 +6373,12 @@ export interface DistributedInferenceWorkerTemplateSpecFieldsWorker {
      * @memberof DistributedInferenceWorkerTemplateSpecFieldsWorker
      */
     'probes'?: Probes | null;
+    /**
+     * The Kubernetes runtime class the workload runs under. A cluster may install several container runtimes, for example a sandboxed runtime that runs each workload in a virtual machine. Leave it unset to use the node default. The available names are reported on the cluster.
+     * @type {string}
+     * @memberof DistributedInferenceWorkerTemplateSpecFieldsWorker
+     */
+    'runtimeClassName'?: string | null;
     /**
      * 
      * @type {DistributedInferenceLeaderWorkerSpecSecurity}
@@ -6589,6 +6661,12 @@ export interface DistributedSpecSpec {
      */
     'restartPolicy'?: RestartPolicy | null;
     /**
+     * The Kubernetes runtime class the workload runs under. A cluster may install several container runtimes, for example a sandboxed runtime that runs each workload in a virtual machine. Leave it unset to use the node default. The available names are reported on the cluster.
+     * @type {string}
+     * @memberof DistributedSpecSpec
+     */
+    'runtimeClassName'?: string | null;
+    /**
      * 
      * @type {WorkspaceSpecSpecAllOfSecurity}
      * @memberof DistributedSpecSpec
@@ -6854,6 +6932,12 @@ export interface DistributedSpecSpecAllOf {
      * @memberof DistributedSpecSpecAllOf
      */
     'restartPolicy'?: RestartPolicy | null;
+    /**
+     * The Kubernetes runtime class the workload runs under. A cluster may install several container runtimes, for example a sandboxed runtime that runs each workload in a virtual machine. Leave it unset to use the node default. The available names are reported on the cluster.
+     * @type {string}
+     * @memberof DistributedSpecSpecAllOf
+     */
+    'runtimeClassName'?: string | null;
     /**
      * 
      * @type {WorkspaceSpecSpecAllOfSecurity}
@@ -7331,6 +7415,12 @@ export interface DistributedTemplateSpec {
      */
     'restartPolicy'?: RestartPolicy | null;
     /**
+     * The Kubernetes runtime class the workload runs under. A cluster may install several container runtimes, for example a sandboxed runtime that runs each workload in a virtual machine. Leave it unset to use the node default. The available names are reported on the cluster.
+     * @type {string}
+     * @memberof DistributedTemplateSpec
+     */
+    'runtimeClassName'?: string | null;
+    /**
      * 
      * @type {WorkspaceSpecSpecAllOfSecurity}
      * @memberof DistributedTemplateSpec
@@ -7590,6 +7680,12 @@ export interface DistributedTemplateSpecAllOf {
      * @memberof DistributedTemplateSpecAllOf
      */
     'restartPolicy'?: RestartPolicy | null;
+    /**
+     * The Kubernetes runtime class the workload runs under. A cluster may install several container runtimes, for example a sandboxed runtime that runs each workload in a virtual machine. Leave it unset to use the node default. The available names are reported on the cluster.
+     * @type {string}
+     * @memberof DistributedTemplateSpecAllOf
+     */
+    'runtimeClassName'?: string | null;
     /**
      * 
      * @type {WorkspaceSpecSpecAllOfSecurity}
@@ -10351,6 +10447,12 @@ export interface InferenceSpecSpec {
      */
     'relatedUrls'?: Array<RelatedUrl> | null;
     /**
+     * The Kubernetes runtime class the workload runs under. A cluster may install several container runtimes, for example a sandboxed runtime that runs each workload in a virtual machine. Leave it unset to use the node default. The available names are reported on the cluster.
+     * @type {string}
+     * @memberof InferenceSpecSpec
+     */
+    'runtimeClassName'?: string | null;
+    /**
      * 
      * @type {InferenceSpecSpecAllOfSecurity}
      * @memberof InferenceSpecSpec
@@ -10538,6 +10640,12 @@ export interface InferenceSpecSpecAllOf {
      * @memberof InferenceSpecSpecAllOf
      */
     'relatedUrls'?: Array<RelatedUrl> | null;
+    /**
+     * The Kubernetes runtime class the workload runs under. A cluster may install several container runtimes, for example a sandboxed runtime that runs each workload in a virtual machine. Leave it unset to use the node default. The available names are reported on the cluster.
+     * @type {string}
+     * @memberof InferenceSpecSpecAllOf
+     */
+    'runtimeClassName'?: string | null;
     /**
      * 
      * @type {InferenceSpecSpecAllOfSecurity}
@@ -10956,6 +11064,12 @@ export interface InferenceTemplateSpec {
      */
     'relatedUrls'?: Array<RelatedUrl> | null;
     /**
+     * The Kubernetes runtime class the workload runs under. A cluster may install several container runtimes, for example a sandboxed runtime that runs each workload in a virtual machine. Leave it unset to use the node default. The available names are reported on the cluster.
+     * @type {string}
+     * @memberof InferenceTemplateSpec
+     */
+    'runtimeClassName'?: string | null;
+    /**
      * 
      * @type {InferenceSpecSpecAllOfSecurity}
      * @memberof InferenceTemplateSpec
@@ -11137,6 +11251,12 @@ export interface InferenceTemplateSpecAllOf {
      * @memberof InferenceTemplateSpecAllOf
      */
     'relatedUrls'?: Array<RelatedUrl> | null;
+    /**
+     * The Kubernetes runtime class the workload runs under. A cluster may install several container runtimes, for example a sandboxed runtime that runs each workload in a virtual machine. Leave it unset to use the node default. The available names are reported on the cluster.
+     * @type {string}
+     * @memberof InferenceTemplateSpecAllOf
+     */
+    'runtimeClassName'?: string | null;
     /**
      * 
      * @type {InferenceSpecSpecAllOfSecurity}
@@ -11423,6 +11543,12 @@ export interface InferenceUpdateSpecSpec {
      */
     'probes'?: Probes | null;
     /**
+     * The Kubernetes runtime class the workload runs under. A cluster may install several container runtimes, for example a sandboxed runtime that runs each workload in a virtual machine. Leave it unset to use the node default. The available names are reported on the cluster.
+     * @type {string}
+     * @memberof InferenceUpdateSpecSpec
+     */
+    'runtimeClassName'?: string | null;
+    /**
      * Container\'s working directory. If not specified, the container runtime default will be used. This may be configured in the container image.
      * @type {string}
      * @memberof InferenceUpdateSpecSpec
@@ -11556,6 +11682,12 @@ export interface InferenceUpdateSpecSpecAllOf {
      * @memberof InferenceUpdateSpecSpecAllOf
      */
     'probes'?: Probes | null;
+    /**
+     * The Kubernetes runtime class the workload runs under. A cluster may install several container runtimes, for example a sandboxed runtime that runs each workload in a virtual machine. Leave it unset to use the node default. The available names are reported on the cluster.
+     * @type {string}
+     * @memberof InferenceUpdateSpecSpecAllOf
+     */
+    'runtimeClassName'?: string | null;
     /**
      * Container\'s working directory. If not specified, the container runtime default will be used. This may be configured in the container image.
      * @type {string}
@@ -12292,6 +12424,12 @@ export interface MasterSpec {
      */
     'restartPolicy'?: RestartPolicy | null;
     /**
+     * The Kubernetes runtime class the workload runs under. A cluster may install several container runtimes, for example a sandboxed runtime that runs each workload in a virtual machine. Leave it unset to use the node default. The available names are reported on the cluster.
+     * @type {string}
+     * @memberof MasterSpec
+     */
+    'runtimeClassName'?: string | null;
+    /**
      * 
      * @type {WorkspaceSpecSpecAllOfSecurity}
      * @memberof MasterSpec
@@ -12501,6 +12639,12 @@ export interface MasterTemplateSpec {
      * @memberof MasterTemplateSpec
      */
     'restartPolicy'?: RestartPolicy | null;
+    /**
+     * The Kubernetes runtime class the workload runs under. A cluster may install several container runtimes, for example a sandboxed runtime that runs each workload in a virtual machine. Leave it unset to use the node default. The available names are reported on the cluster.
+     * @type {string}
+     * @memberof MasterTemplateSpec
+     */
+    'runtimeClassName'?: string | null;
     /**
      * 
      * @type {WorkspaceSpecSpecAllOfSecurity}
@@ -17151,6 +17295,12 @@ export interface SupersetDefaults {
      */
     'relatedUrls'?: RelatedUrlsDefaults | null;
     /**
+     * The Kubernetes runtime class the workload runs under. A cluster may install several container runtimes, for example a sandboxed runtime that runs each workload in a virtual machine. Leave it unset to use the node default. The available names are reported on the cluster.
+     * @type {string}
+     * @memberof SupersetDefaults
+     */
+    'runtimeClassName'?: string | null;
+    /**
      * 
      * @type {SupersetDefaultsAllOfSecurity}
      * @memberof SupersetDefaults
@@ -17422,6 +17572,12 @@ export interface SupersetDefaultsAllOf {
      * @memberof SupersetDefaultsAllOf
      */
     'restartPolicy'?: string | null;
+    /**
+     * The Kubernetes runtime class the workload runs under. A cluster may install several container runtimes, for example a sandboxed runtime that runs each workload in a virtual machine. Leave it unset to use the node default. The available names are reported on the cluster.
+     * @type {string}
+     * @memberof SupersetDefaultsAllOf
+     */
+    'runtimeClassName'?: string | null;
     /**
      * 
      * @type {SupersetDefaultsAllOfSecurity}
@@ -17994,6 +18150,12 @@ export interface SupersetRules {
     'relatedUrls'?: RelatedUrlsRules | null;
     /**
      * 
+     * @type {StringRules}
+     * @memberof SupersetRules
+     */
+    'runtimeClassName'?: StringRules | null;
+    /**
+     * 
      * @type {SupersetRulesAllOfSecurity}
      * @memberof SupersetRules
      */
@@ -18263,6 +18425,12 @@ export interface SupersetRulesAllOf {
      * @memberof SupersetRulesAllOf
      */
     'restartPolicy'?: StringRules | null;
+    /**
+     * 
+     * @type {StringRules}
+     * @memberof SupersetRulesAllOf
+     */
+    'runtimeClassName'?: StringRules | null;
     /**
      * 
      * @type {SupersetRulesAllOfSecurity}
@@ -19006,6 +19174,12 @@ export interface SupersetSpec {
      */
     'relatedUrls'?: Array<RelatedUrl> | null;
     /**
+     * The Kubernetes runtime class the workload runs under. A cluster may install several container runtimes, for example a sandboxed runtime that runs each workload in a virtual machine. Leave it unset to use the node default. The available names are reported on the cluster.
+     * @type {string}
+     * @memberof SupersetSpec
+     */
+    'runtimeClassName'?: string | null;
+    /**
      * 
      * @type {WorkspaceSpecSpecAllOfSecurity}
      * @memberof SupersetSpec
@@ -19283,6 +19457,12 @@ export interface SupersetSpecAllOf {
      * @memberof SupersetSpecAllOf
      */
     'restartPolicy'?: string | null;
+    /**
+     * The Kubernetes runtime class the workload runs under. A cluster may install several container runtimes, for example a sandboxed runtime that runs each workload in a virtual machine. Leave it unset to use the node default. The available names are reported on the cluster.
+     * @type {string}
+     * @memberof SupersetSpecAllOf
+     */
+    'runtimeClassName'?: string | null;
     /**
      * 
      * @type {WorkspaceSpecSpecAllOfSecurity}
@@ -20812,6 +20992,12 @@ export interface TrainingSpecSpec {
      */
     'restartPolicy'?: RestartPolicy | null;
     /**
+     * The Kubernetes runtime class the workload runs under. A cluster may install several container runtimes, for example a sandboxed runtime that runs each workload in a virtual machine. Leave it unset to use the node default. The available names are reported on the cluster.
+     * @type {string}
+     * @memberof TrainingSpecSpec
+     */
+    'runtimeClassName'?: string | null;
+    /**
      * 
      * @type {WorkspaceSpecSpecAllOfSecurity}
      * @memberof TrainingSpecSpec
@@ -21035,6 +21221,12 @@ export interface TrainingSpecSpecAllOf {
      * @memberof TrainingSpecSpecAllOf
      */
     'restartPolicy'?: RestartPolicy | null;
+    /**
+     * The Kubernetes runtime class the workload runs under. A cluster may install several container runtimes, for example a sandboxed runtime that runs each workload in a virtual machine. Leave it unset to use the node default. The available names are reported on the cluster.
+     * @type {string}
+     * @memberof TrainingSpecSpecAllOf
+     */
+    'runtimeClassName'?: string | null;
     /**
      * 
      * @type {WorkspaceSpecSpecAllOfSecurity}
@@ -21379,6 +21571,12 @@ export interface TrainingTemplateSpec {
      */
     'restartPolicy'?: RestartPolicy | null;
     /**
+     * The Kubernetes runtime class the workload runs under. A cluster may install several container runtimes, for example a sandboxed runtime that runs each workload in a virtual machine. Leave it unset to use the node default. The available names are reported on the cluster.
+     * @type {string}
+     * @memberof TrainingTemplateSpec
+     */
+    'runtimeClassName'?: string | null;
+    /**
      * 
      * @type {WorkspaceSpecSpecAllOfSecurity}
      * @memberof TrainingTemplateSpec
@@ -21596,6 +21794,12 @@ export interface TrainingTemplateSpecAllOf {
      * @memberof TrainingTemplateSpecAllOf
      */
     'restartPolicy'?: RestartPolicy | null;
+    /**
+     * The Kubernetes runtime class the workload runs under. A cluster may install several container runtimes, for example a sandboxed runtime that runs each workload in a virtual machine. Leave it unset to use the node default. The available names are reported on the cluster.
+     * @type {string}
+     * @memberof TrainingTemplateSpecAllOf
+     */
+    'runtimeClassName'?: string | null;
     /**
      * 
      * @type {WorkspaceSpecSpecAllOfSecurity}
@@ -22120,6 +22324,12 @@ export interface UnifiedPolicyInfoPerReplicaTypeDefaults {
      */
     'relatedUrls'?: RelatedUrlsDefaults | null;
     /**
+     * The Kubernetes runtime class the workload runs under. A cluster may install several container runtimes, for example a sandboxed runtime that runs each workload in a virtual machine. Leave it unset to use the node default. The available names are reported on the cluster.
+     * @type {string}
+     * @memberof UnifiedPolicyInfoPerReplicaTypeDefaults
+     */
+    'runtimeClassName'?: string | null;
+    /**
      * 
      * @type {SupersetDefaultsAllOfSecurity}
      * @memberof UnifiedPolicyInfoPerReplicaTypeDefaults
@@ -22446,6 +22656,12 @@ export interface UnifiedPolicyInfoPerReplicaTypeRules {
     'relatedUrls'?: RelatedUrlsRules | null;
     /**
      * 
+     * @type {StringRules}
+     * @memberof UnifiedPolicyInfoPerReplicaTypeRules
+     */
+    'runtimeClassName'?: StringRules | null;
+    /**
+     * 
      * @type {SupersetRulesAllOfSecurity}
      * @memberof UnifiedPolicyInfoPerReplicaTypeRules
      */
@@ -22709,6 +22925,12 @@ export interface UnifiedSpecMaster {
      * @memberof UnifiedSpecMaster
      */
     'restartPolicy'?: RestartPolicy | null;
+    /**
+     * The Kubernetes runtime class the workload runs under. A cluster may install several container runtimes, for example a sandboxed runtime that runs each workload in a virtual machine. Leave it unset to use the node default. The available names are reported on the cluster.
+     * @type {string}
+     * @memberof UnifiedSpecMaster
+     */
+    'runtimeClassName'?: string | null;
     /**
      * 
      * @type {WorkspaceSpecSpecAllOfSecurity}
@@ -23024,6 +23246,12 @@ export interface UnifiedSpecWorker {
      * @memberof UnifiedSpecWorker
      */
     'relatedUrls'?: Array<RelatedUrl> | null;
+    /**
+     * The Kubernetes runtime class the workload runs under. A cluster may install several container runtimes, for example a sandboxed runtime that runs each workload in a virtual machine. Leave it unset to use the node default. The available names are reported on the cluster.
+     * @type {string}
+     * @memberof UnifiedSpecWorker
+     */
+    'runtimeClassName'?: string | null;
     /**
      * 
      * @type {WorkspaceSpecSpecAllOfSecurity}
@@ -27834,6 +28062,12 @@ export interface WorkspaceSpecSpec {
      */
     'restartPolicy'?: RestartPolicy | null;
     /**
+     * The Kubernetes runtime class the workload runs under. A cluster may install several container runtimes, for example a sandboxed runtime that runs each workload in a virtual machine. Leave it unset to use the node default. The available names are reported on the cluster.
+     * @type {string}
+     * @memberof WorkspaceSpecSpec
+     */
+    'runtimeClassName'?: string | null;
+    /**
      * 
      * @type {WorkspaceSpecSpecAllOfSecurity}
      * @memberof WorkspaceSpecSpec
@@ -28045,6 +28279,12 @@ export interface WorkspaceSpecSpecAllOf {
      * @memberof WorkspaceSpecSpecAllOf
      */
     'restartPolicy'?: RestartPolicy | null;
+    /**
+     * The Kubernetes runtime class the workload runs under. A cluster may install several container runtimes, for example a sandboxed runtime that runs each workload in a virtual machine. Leave it unset to use the node default. The available names are reported on the cluster.
+     * @type {string}
+     * @memberof WorkspaceSpecSpecAllOf
+     */
+    'runtimeClassName'?: string | null;
     /**
      * 
      * @type {WorkspaceSpecSpecAllOfSecurity}
@@ -28616,6 +28856,12 @@ export interface WorkspaceTemplateSpec {
      */
     'restartPolicy'?: RestartPolicy | null;
     /**
+     * The Kubernetes runtime class the workload runs under. A cluster may install several container runtimes, for example a sandboxed runtime that runs each workload in a virtual machine. Leave it unset to use the node default. The available names are reported on the cluster.
+     * @type {string}
+     * @memberof WorkspaceTemplateSpec
+     */
+    'runtimeClassName'?: string | null;
+    /**
      * 
      * @type {WorkspaceSpecSpecAllOfSecurity}
      * @memberof WorkspaceTemplateSpec
@@ -28821,6 +29067,12 @@ export interface WorkspaceTemplateSpecAllOf {
      * @memberof WorkspaceTemplateSpecAllOf
      */
     'restartPolicy'?: RestartPolicy | null;
+    /**
+     * The Kubernetes runtime class the workload runs under. A cluster may install several container runtimes, for example a sandboxed runtime that runs each workload in a virtual machine. Leave it unset to use the node default. The available names are reported on the cluster.
+     * @type {string}
+     * @memberof WorkspaceTemplateSpecAllOf
+     */
+    'runtimeClassName'?: string | null;
     /**
      * 
      * @type {WorkspaceSpecSpecAllOfSecurity}

@@ -107,6 +107,12 @@ type DistributedInferenceLeaderWorkerTemplateSpec struct {
 	Probes *Probes `json:"probes,omitempty" gorm:"serializer:json; type:jsonb;"`
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
 
+	// The Kubernetes runtime class the workload runs under. A cluster may install several container runtimes, for example a sandboxed runtime that runs each workload in a virtual machine. Leave it unset to use the node default. The available names are reported on the cluster.
+	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
+	//RuntimeClassName *string `json:"runtimeClassName,omitempty" validate:"regexp=.*"`
+	RuntimeClassName *string `json:"runtimeClassName,omitempty" gorm:"" validate:"regexp=.*"`
+	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
+
 	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
 	//Security *DistributedInferenceLeaderWorkerSpecSecurity `json:"security,omitempty"`
 	Security *DistributedInferenceLeaderWorkerSpecSecurity `json:"security,omitempty" gorm:"serializer:json; type:jsonb;"`
@@ -375,6 +381,20 @@ func AssertDistributedInferenceLeaderWorkerTemplateSpecConstraints(obj Distribut
 			return err
 		}
 	}
+	//////////////////////// RUNAI START (18.2) //////////////////////////
+	if patternErr := runaihttp.AssertPattern(obj.RuntimeClassName, "RuntimeClassName", "/.*/"); patternErr != nil {
+		return &ParsingError{Param: "RuntimeClassName", Err: patternErr}
+	}
+	if minLengthErr := runaihttp.AssertMinLength(obj.RuntimeClassName, "RuntimeClassName", 1); minLengthErr != nil {
+		return &ParsingError{Param: "RuntimeClassName", Err: minLengthErr}
+	}
+	if maxLengthErr := runaihttp.AssertMaxLength(obj.RuntimeClassName, "RuntimeClassName", 253); maxLengthErr != nil {
+		return &ParsingError{Param: "RuntimeClassName", Err: maxLengthErr}
+	}
+	//////////////////////// RUNAI END //////////////////////////
+	//////////////////////// RUNAI START (2.1) //////////////////////////
+
+	//////////////////////// RUNAI END //////////////////////////
 	//////////////////////// RUNAI START (18.2) //////////////////////////
 	//////////////////////// RUNAI END //////////////////////////
 	//////////////////////// RUNAI START (2.1) //////////////////////////

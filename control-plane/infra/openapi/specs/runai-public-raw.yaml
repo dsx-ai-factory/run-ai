@@ -38423,6 +38423,18 @@ components:
         - Never
         - OnFailure
       nullable: true
+    RuntimeClassName:
+      description: >-
+        The Kubernetes runtime class the workload runs under. A cluster may
+        install several container runtimes, for example a sandboxed runtime that
+        runs each workload in a virtual machine. Leave it unset to use the node
+        default. The available names are reported on the cluster.
+      type: string
+      minLength: 1
+      maxLength: 253
+      example: kata-qemu-nvidia-gpu-runtime-rs
+      nullable: true
+      pattern: .*
     TerminateAfterPreemption:
       description: >-
         Indicates if the job should be terminated by the system after it has
@@ -38792,6 +38804,8 @@ components:
               $ref: '#/components/schemas/RunAsGid'
             runAsUid:
               $ref: '#/components/schemas/RunAsUid'
+            runtimeClassName:
+              $ref: '#/components/schemas/RuntimeClassName'
             supplementalGroups:
               $ref: '#/components/schemas/SupplementalGroups'
             terminateAfterPreemption:
@@ -39625,6 +39639,8 @@ components:
           $ref: '#/components/schemas/PodAffinity'
         probes:
           $ref: '#/components/schemas/Probes'
+        runtimeClassName:
+          $ref: '#/components/schemas/RuntimeClassName'
         security:
           $ref: '#/components/schemas/DistributedInferenceLeaderWorkerSpecSecurity'
         storage:
@@ -40566,6 +40582,8 @@ components:
               $ref: '#/components/schemas/RelatedUrls'
             restartPolicy:
               $ref: '#/components/schemas/SupersetRestartPolicy'
+            runtimeClassName:
+              $ref: '#/components/schemas/RuntimeClassName'
             security:
               nullable: true
               properties:
@@ -40774,6 +40792,8 @@ components:
           $ref: '#/components/schemas/RelatedUrls'
         restartPolicy:
           $ref: '#/components/schemas/RestartPolicy'
+        runtimeClassName:
+          $ref: '#/components/schemas/RuntimeClassName'
         security:
           nullable: true
           properties:
@@ -41314,6 +41334,8 @@ components:
           $ref: '#/components/schemas/PodAffinity'
         probes:
           $ref: '#/components/schemas/Probes'
+        runtimeClassName:
+          $ref: '#/components/schemas/RuntimeClassName'
         security:
           $ref: >-
             #/components/schemas/DistributedInferenceLeaderWorkerDefaultsV2Security
@@ -41551,6 +41573,8 @@ components:
               $ref: '#/components/schemas/RelatedUrlsDefaults'
             restartPolicy:
               $ref: '#/components/schemas/SupersetRestartPolicy'
+            runtimeClassName:
+              $ref: '#/components/schemas/RuntimeClassName'
             security:
               $ref: '#/components/schemas/SupersetDefaultsAllOfSecurity'
             servingPort:
@@ -42448,6 +42472,8 @@ components:
           $ref: '#/components/schemas/PodAffinityRules'
         probes:
           $ref: '#/components/schemas/ProbesRules'
+        runtimeClassName:
+          $ref: '#/components/schemas/StringRules'
         security:
           nullable: true
           properties:
@@ -43083,6 +43109,8 @@ components:
               $ref: '#/components/schemas/RelatedUrlsRules'
             restartPolicy:
               $ref: '#/components/schemas/StringRules'
+            runtimeClassName:
+              $ref: '#/components/schemas/StringRules'
             security:
               $ref: '#/components/schemas/SupersetRulesAllOfSecurity'
             servingPort:
@@ -43284,6 +43312,8 @@ components:
               $ref: '#/components/schemas/RelatedUrlsDefaults'
             restartPolicy:
               $ref: '#/components/schemas/RestartPolicy'
+            runtimeClassName:
+              $ref: '#/components/schemas/RuntimeClassName'
             security:
               $ref: '#/components/schemas/SupersetDefaultsAllOfSecurity'
             stdin:
@@ -43408,6 +43438,8 @@ components:
               $ref: '#/components/schemas/RelatedUrlsRules'
             restartPolicy:
               $ref: '#/components/schemas/RestartPolicyRule'
+            runtimeClassName:
+              $ref: '#/components/schemas/StringRules'
             security:
               $ref: '#/components/schemas/SupersetRulesAllOfSecurity'
             stdin:
@@ -43563,6 +43595,8 @@ components:
           $ref: '#/components/schemas/RelatedUrlsDefaults'
         restartPolicy:
           $ref: '#/components/schemas/RestartPolicy'
+        runtimeClassName:
+          $ref: '#/components/schemas/RuntimeClassName'
         security:
           $ref: '#/components/schemas/SupersetDefaultsAllOfSecurity'
         stdin:
@@ -43685,6 +43719,8 @@ components:
           $ref: '#/components/schemas/RelatedUrlsRules'
         restartPolicy:
           $ref: '#/components/schemas/RestartPolicyRule'
+        runtimeClassName:
+          $ref: '#/components/schemas/StringRules'
         security:
           $ref: '#/components/schemas/SupersetRulesAllOfSecurity'
         stdin:
@@ -43917,6 +43953,8 @@ components:
               $ref: '#/components/schemas/RelatedUrlsDefaults'
             restartPolicy:
               $ref: '#/components/schemas/RestartPolicy'
+            runtimeClassName:
+              $ref: '#/components/schemas/RuntimeClassName'
             security:
               $ref: '#/components/schemas/SupersetDefaultsAllOfSecurity'
             stdin:
@@ -44010,6 +44048,8 @@ components:
               $ref: '#/components/schemas/RelatedUrlsRules'
             restartPolicy:
               $ref: '#/components/schemas/RestartPolicyRule'
+            runtimeClassName:
+              $ref: '#/components/schemas/StringRules'
             security:
               $ref: '#/components/schemas/SupersetRulesAllOfSecurity'
             stdin:
@@ -44195,6 +44235,8 @@ components:
               $ref: '#/components/schemas/Probes'
             relatedUrls:
               $ref: '#/components/schemas/RelatedUrlsDefaults'
+            runtimeClassName:
+              $ref: '#/components/schemas/RuntimeClassName'
             security:
               nullable: true
               properties:
@@ -44361,6 +44403,8 @@ components:
               $ref: '#/components/schemas/ProbesRules'
             relatedUrls:
               $ref: '#/components/schemas/RelatedUrlsRules'
+            runtimeClassName:
+              $ref: '#/components/schemas/StringRules'
             security:
               nullable: true
               properties:
@@ -53485,6 +53529,8 @@ components:
               $ref: '#/components/schemas/RelatedUrls'
             restartPolicy:
               $ref: '#/components/schemas/RestartPolicy'
+            runtimeClassName:
+              $ref: '#/components/schemas/RuntimeClassName'
             security:
               nullable: true
               properties:
@@ -53711,6 +53757,8 @@ components:
           $ref: '#/components/schemas/PodAffinity'
         probes:
           $ref: '#/components/schemas/Probes'
+        runtimeClassName:
+          $ref: '#/components/schemas/RuntimeClassName'
         security:
           $ref: '#/components/schemas/DistributedInferenceLeaderWorkerSpecSecurity'
         storage:
@@ -53880,6 +53928,8 @@ components:
               $ref: '#/components/schemas/RelatedUrls'
             restartPolicy:
               $ref: '#/components/schemas/RestartPolicy'
+            runtimeClassName:
+              $ref: '#/components/schemas/RuntimeClassName'
             security:
               nullable: true
               properties:
@@ -54060,6 +54110,8 @@ components:
               $ref: '#/components/schemas/RelatedUrls'
             restartPolicy:
               $ref: '#/components/schemas/RestartPolicy'
+            runtimeClassName:
+              $ref: '#/components/schemas/RuntimeClassName'
             security:
               nullable: true
               properties:
@@ -54384,6 +54436,8 @@ components:
               $ref: '#/components/schemas/Probes'
             relatedUrls:
               $ref: '#/components/schemas/RelatedUrls'
+            runtimeClassName:
+              $ref: '#/components/schemas/RuntimeClassName'
             security:
               nullable: true
               properties:
@@ -54534,6 +54588,8 @@ components:
                   $ref: '#/components/schemas/PriorityClass'
                 probes:
                   $ref: '#/components/schemas/Probes'
+                runtimeClassName:
+                  $ref: '#/components/schemas/RuntimeClassName'
                 workingDir:
                   $ref: '#/components/schemas/WorkingDir'
               type: object
@@ -55507,6 +55563,8 @@ components:
           $ref: '#/components/schemas/RelatedUrls'
         restartPolicy:
           $ref: '#/components/schemas/RestartPolicy'
+        runtimeClassName:
+          $ref: '#/components/schemas/RuntimeClassName'
         security:
           nullable: true
           properties:
@@ -55720,6 +55778,8 @@ components:
               $ref: '#/components/schemas/RelatedUrls'
             restartPolicy:
               $ref: '#/components/schemas/RestartPolicy'
+            runtimeClassName:
+              $ref: '#/components/schemas/RuntimeClassName'
             security:
               nullable: true
               properties:
@@ -55998,6 +56058,8 @@ components:
               $ref: '#/components/schemas/RelatedUrls'
             restartPolicy:
               $ref: '#/components/schemas/RestartPolicy'
+            runtimeClassName:
+              $ref: '#/components/schemas/RuntimeClassName'
             security:
               nullable: true
               properties:
@@ -56208,6 +56270,8 @@ components:
               $ref: '#/components/schemas/RelatedUrls'
             restartPolicy:
               $ref: '#/components/schemas/RestartPolicy'
+            runtimeClassName:
+              $ref: '#/components/schemas/RuntimeClassName'
             security:
               nullable: true
               properties:
@@ -56435,6 +56499,8 @@ components:
               $ref: '#/components/schemas/Probes'
             relatedUrls:
               $ref: '#/components/schemas/RelatedUrls'
+            runtimeClassName:
+              $ref: '#/components/schemas/RuntimeClassName'
             security:
               nullable: true
               properties:
@@ -56603,6 +56669,8 @@ components:
           $ref: '#/components/schemas/PodAffinity'
         probes:
           $ref: '#/components/schemas/Probes'
+        runtimeClassName:
+          $ref: '#/components/schemas/RuntimeClassName'
         security:
           $ref: '#/components/schemas/DistributedInferenceLeaderWorkerSpecSecurity'
         storage:
@@ -56781,6 +56849,8 @@ components:
           $ref: '#/components/schemas/PodAffinity'
         probes:
           $ref: '#/components/schemas/Probes'
+        runtimeClassName:
+          $ref: '#/components/schemas/RuntimeClassName'
         security:
           $ref: >-
             #/components/schemas/DistributedInferenceLeaderWorkerDefaultsV2Security

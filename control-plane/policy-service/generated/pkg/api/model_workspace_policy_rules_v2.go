@@ -153,6 +153,11 @@ type WorkspacePolicyRulesV2 struct {
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
 
 	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
+	//RuntimeClassName *StringRules `json:"runtimeClassName,omitempty"`
+	RuntimeClassName *StringRules `json:"runtimeClassName,omitempty" gorm:"serializer:json; type:jsonb;"`
+	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
+
+	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
 	//Security *SupersetRulesAllOfSecurity `json:"security,omitempty"`
 	Security *SupersetRulesAllOfSecurity `json:"security,omitempty" gorm:"serializer:json; type:jsonb;"`
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
@@ -322,6 +327,11 @@ func AssertWorkspacePolicyRulesV2Required(obj WorkspacePolicyRulesV2) error {
 	}
 	if obj.RestartPolicy != nil {
 		if err := AssertRestartPolicyRuleRequired(*obj.RestartPolicy); err != nil {
+			return err
+		}
+	}
+	if obj.RuntimeClassName != nil {
+		if err := AssertStringRulesRequired(*obj.RuntimeClassName); err != nil {
 			return err
 		}
 	}
@@ -627,6 +637,16 @@ func AssertWorkspacePolicyRulesV2Constraints(obj WorkspacePolicyRulesV2) error {
 	//////////////////////// RUNAI END //////////////////////////
 	if obj.RestartPolicy != nil {
 		if err := AssertRestartPolicyRuleConstraints(*obj.RestartPolicy); err != nil {
+			return err
+		}
+	}
+	//////////////////////// RUNAI START (18.2) //////////////////////////
+	//////////////////////// RUNAI END //////////////////////////
+	//////////////////////// RUNAI START (2.1) //////////////////////////
+
+	//////////////////////// RUNAI END //////////////////////////
+	if obj.RuntimeClassName != nil {
+		if err := AssertStringRulesConstraints(*obj.RuntimeClassName); err != nil {
 			return err
 		}
 	}

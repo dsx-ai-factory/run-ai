@@ -82,6 +82,8 @@ allOf:
       $ref: ../workloads_spec/container/Probes.yaml
     relatedUrls:
       $ref: ../workloads_spec/connectivity/RelatedUrls.yaml
+    runtimeClassName:
+      $ref: ../workloads_spec/resources/RuntimeClassName.yaml
     security:
       nullable: true
       properties:

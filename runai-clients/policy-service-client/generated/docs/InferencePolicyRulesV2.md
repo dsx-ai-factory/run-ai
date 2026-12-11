@@ -29,6 +29,7 @@ Name | Type | Description | Notes
 **PriorityClass** | Pointer to [**NullableStringRules**](StringRules.md) |  | [optional] 
 **Probes** | Pointer to [**NullableProbesRules**](ProbesRules.md) |  | [optional] 
 **RelatedUrls** | Pointer to [**NullableRelatedUrlsRules**](RelatedUrlsRules.md) |  | [optional] 
+**RuntimeClassName** | Pointer to [**NullableStringRules**](StringRules.md) |  | [optional] 
 **Security** | Pointer to [**NullableInferencePolicyRulesV2AllOfSecurity**](InferencePolicyRulesV2AllOfSecurity.md) |  | [optional] 
 **ServingPort** | Pointer to [**NullableServingPortRules**](ServingPortRules.md) |  | [optional] 
 **Storage** | Pointer to [**NullableInferencePolicyRulesV2AllOfStorage**](InferencePolicyRulesV2AllOfStorage.md) |  | [optional] 
@@ -929,6 +930,41 @@ HasRelatedUrls returns a boolean if a field has been set.
 `func (o *InferencePolicyRulesV2) UnsetRelatedUrls()`
 
 UnsetRelatedUrls ensures that no value is present for RelatedUrls, not even an explicit nil
+### GetRuntimeClassName
+
+`func (o *InferencePolicyRulesV2) GetRuntimeClassName() StringRules`
+
+GetRuntimeClassName returns the RuntimeClassName field if non-nil, zero value otherwise.
+
+### GetRuntimeClassNameOk
+
+`func (o *InferencePolicyRulesV2) GetRuntimeClassNameOk() (*StringRules, bool)`
+
+GetRuntimeClassNameOk returns a tuple with the RuntimeClassName field if it's non-nil, zero value otherwise
+and a boolean to check if the value has been set.
+
+### SetRuntimeClassName
+
+`func (o *InferencePolicyRulesV2) SetRuntimeClassName(v StringRules)`
+
+SetRuntimeClassName sets RuntimeClassName field to given value.
+
+### HasRuntimeClassName
+
+`func (o *InferencePolicyRulesV2) HasRuntimeClassName() bool`
+
+HasRuntimeClassName returns a boolean if a field has been set.
+
+### SetRuntimeClassNameNil
+
+`func (o *InferencePolicyRulesV2) SetRuntimeClassNameNil(b bool)`
+
+ SetRuntimeClassNameNil sets the value for RuntimeClassName to be an explicit nil
+
+### UnsetRuntimeClassName
+`func (o *InferencePolicyRulesV2) UnsetRuntimeClassName()`
+
+UnsetRuntimeClassName ensures that no value is present for RuntimeClassName, not even an explicit nil
 ### GetSecurity
 
 `func (o *InferencePolicyRulesV2) GetSecurity() InferencePolicyRulesV2AllOfSecurity`

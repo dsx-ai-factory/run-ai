@@ -451,6 +451,40 @@ fields:
           - DinfLeaderWorkerDefaults
           - DinfLeaderWorkerRules
           - SpecificRunParamsSpec
+  runtimeClassName:
+    name: "runtimeClassName"
+    variants:
+      - spec: resources/RuntimeClassName.yaml
+        defaults: resources/RuntimeClassName.yaml
+        rules: ../policy_rules/StringRules.yaml
+        targets:
+          - SupersetSpec
+          - SupersetDefaults
+          - SupersetRules
+          - WorkspaceSpec
+          - WorkspaceTemplateSpec
+          - WorkspaceDefaults
+          - WorkspaceRules
+          - TrainingSpec
+          - TrainingTemplateSpec
+          - TrainingDefaults
+          - TrainingRules
+          - DistributedSpec
+          - DistributedTemplateSpec
+          - MasterSpec
+          - MasterTemplateSpec
+          - ReplicaDefaults
+          - ReplicaRules
+          - InferenceSpec
+          - InferenceTemplateSpec
+          - InferenceUpdateSpec
+          - InferenceDefaults
+          - InferenceRules
+          - DinfLeaderWorkerSpec
+          - DinfLeaderWorkerTemplateSpec
+          - DinfLeaderWorkerDefaults
+          - DinfLeaderWorkerRules
+          - SpecificRunParamsSpec
   nodePools:
     name: "nodePools"
     variants:

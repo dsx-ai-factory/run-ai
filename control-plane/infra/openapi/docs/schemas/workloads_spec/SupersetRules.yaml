@@ -77,6 +77,8 @@ allOf:
       $ref: ./connectivity/RelatedUrlsRules.yaml
     restartPolicy:
       $ref: ../policy_rules/StringRules.yaml
+    runtimeClassName:
+      $ref: ../policy_rules/StringRules.yaml
     security:
       $ref: ./security/SupersetRulesAllOfSecurity.yaml
     servingPort:

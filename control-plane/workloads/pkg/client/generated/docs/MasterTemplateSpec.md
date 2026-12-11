@@ -29,6 +29,7 @@ Name | Type | Description | Notes
 **Probes** | Pointer to [**NullableProbes**](Probes.md) |  | [optional] 
 **RelatedUrls** | Pointer to [**[]RelatedUrl**](RelatedUrl.md) | Set of URLs that are related to the workload. | [optional] 
 **RestartPolicy** | Pointer to [**NullableRestartPolicy**](RestartPolicy.md) |  | [optional] 
+**RuntimeClassName** | Pointer to **NullableString** | The Kubernetes runtime class the workload runs under. A cluster may install several container runtimes, for example a sandboxed runtime that runs each workload in a virtual machine. Leave it unset to use the node default. The available names are reported on the cluster. | [optional] 
 **Security** | Pointer to [**NullableWorkspaceSpecSpecAllOfSecurity**](WorkspaceSpecSpecAllOfSecurity.md) |  | [optional] 
 **Stdin** | Pointer to **NullableBool** | Whether this container should allocate a buffer for stdin in the container runtime. If this is not set, reads from stdin in the container will always result in EOF | [optional] 
 **Storage** | Pointer to [**NullableWorkspaceSpecSpecAllOfStorage**](WorkspaceSpecSpecAllOfStorage.md) |  | [optional] 
@@ -932,6 +933,41 @@ HasRestartPolicy returns a boolean if a field has been set.
 `func (o *MasterTemplateSpec) UnsetRestartPolicy()`
 
 UnsetRestartPolicy ensures that no value is present for RestartPolicy, not even an explicit nil
+### GetRuntimeClassName
+
+`func (o *MasterTemplateSpec) GetRuntimeClassName() string`
+
+GetRuntimeClassName returns the RuntimeClassName field if non-nil, zero value otherwise.
+
+### GetRuntimeClassNameOk
+
+`func (o *MasterTemplateSpec) GetRuntimeClassNameOk() (*string, bool)`
+
+GetRuntimeClassNameOk returns a tuple with the RuntimeClassName field if it's non-nil, zero value otherwise
+and a boolean to check if the value has been set.
+
+### SetRuntimeClassName
+
+`func (o *MasterTemplateSpec) SetRuntimeClassName(v string)`
+
+SetRuntimeClassName sets RuntimeClassName field to given value.
+
+### HasRuntimeClassName
+
+`func (o *MasterTemplateSpec) HasRuntimeClassName() bool`
+
+HasRuntimeClassName returns a boolean if a field has been set.
+
+### SetRuntimeClassNameNil
+
+`func (o *MasterTemplateSpec) SetRuntimeClassNameNil(b bool)`
+
+ SetRuntimeClassNameNil sets the value for RuntimeClassName to be an explicit nil
+
+### UnsetRuntimeClassName
+`func (o *MasterTemplateSpec) UnsetRuntimeClassName()`
+
+UnsetRuntimeClassName ensures that no value is present for RuntimeClassName, not even an explicit nil
 ### GetSecurity
 
 `func (o *MasterTemplateSpec) GetSecurity() WorkspaceSpecSpecAllOfSecurity`

@@ -35,6 +35,8 @@ properties:
     $ref: ../../../../../infra/openapi/docs/schemas/workloads_spec/resources/PodAffinityRules.yaml
   probes:
     $ref: ../../../../../infra/openapi/docs/schemas/workloads_spec/container/ProbesRules.yaml
+  runtimeClassName:
+    $ref: ../../../../../infra/openapi/docs/schemas/policy_rules/StringRules.yaml
   security:
     nullable: true
     properties:

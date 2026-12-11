@@ -51,6 +51,8 @@ allOf:
       $ref: ../../../../../infra/openapi/docs/schemas/workloads_spec/container/Probes.yaml
     relatedUrls:
       $ref: ../../../../../infra/openapi/docs/schemas/workloads_spec/connectivity/RelatedUrlsDefaults.yaml
+    runtimeClassName:
+      $ref: ../../../../../infra/openapi/docs/schemas/workloads_spec/resources/RuntimeClassName.yaml
     security:
       nullable: true
       properties:

@@ -35,6 +35,8 @@ properties:
     $ref: ../../../../../infra/openapi/docs/schemas/workloads_spec/resources/PodAffinity.yaml
   probes:
     $ref: ../../../../../infra/openapi/docs/schemas/workloads_spec/container/Probes.yaml
+  runtimeClassName:
+    $ref: ../../../../../infra/openapi/docs/schemas/workloads_spec/resources/RuntimeClassName.yaml
   security:
     $ref: ../../../../../infra/openapi/docs/schemas/workloads_spec/security/DistributedInferenceLeaderWorkerDefaultsV2Security.yaml
   storage:

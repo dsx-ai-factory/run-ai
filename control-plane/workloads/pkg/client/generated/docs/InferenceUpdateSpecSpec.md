@@ -24,6 +24,7 @@ Name | Type | Description | Notes
 **Preemptibility** | Pointer to [**NullablePreemptibility**](Preemptibility.md) |  | [optional] 
 **PriorityClass** | Pointer to **NullableString** | Specifies the priority class for the workload, which determines its scheduling behavior. Valid values are: very-low, low, medium-low, medium, medium-high, high, and very-high. Each workload type has a default priority. To view the default priority for each workload type, use the GET /workload-types endpoint. Once you change the priority from the default value defined for that workload type, the preemptibility field is not automatically updated. Make sure to set the desired preemptibility value. | [optional] 
 **Probes** | Pointer to [**NullableProbes**](Probes.md) |  | [optional] 
+**RuntimeClassName** | Pointer to **NullableString** | The Kubernetes runtime class the workload runs under. A cluster may install several container runtimes, for example a sandboxed runtime that runs each workload in a virtual machine. Leave it unset to use the node default. The available names are reported on the cluster. | [optional] 
 **WorkingDir** | Pointer to **NullableString** | Container&#39;s working directory. If not specified, the container runtime default will be used. This may be configured in the container image. | [optional] 
 
 ## Methods
@@ -745,6 +746,41 @@ HasProbes returns a boolean if a field has been set.
 `func (o *InferenceUpdateSpecSpec) UnsetProbes()`
 
 UnsetProbes ensures that no value is present for Probes, not even an explicit nil
+### GetRuntimeClassName
+
+`func (o *InferenceUpdateSpecSpec) GetRuntimeClassName() string`
+
+GetRuntimeClassName returns the RuntimeClassName field if non-nil, zero value otherwise.
+
+### GetRuntimeClassNameOk
+
+`func (o *InferenceUpdateSpecSpec) GetRuntimeClassNameOk() (*string, bool)`
+
+GetRuntimeClassNameOk returns a tuple with the RuntimeClassName field if it's non-nil, zero value otherwise
+and a boolean to check if the value has been set.
+
+### SetRuntimeClassName
+
+`func (o *InferenceUpdateSpecSpec) SetRuntimeClassName(v string)`
+
+SetRuntimeClassName sets RuntimeClassName field to given value.
+
+### HasRuntimeClassName
+
+`func (o *InferenceUpdateSpecSpec) HasRuntimeClassName() bool`
+
+HasRuntimeClassName returns a boolean if a field has been set.
+
+### SetRuntimeClassNameNil
+
+`func (o *InferenceUpdateSpecSpec) SetRuntimeClassNameNil(b bool)`
+
+ SetRuntimeClassNameNil sets the value for RuntimeClassName to be an explicit nil
+
+### UnsetRuntimeClassName
+`func (o *InferenceUpdateSpecSpec) UnsetRuntimeClassName()`
+
+UnsetRuntimeClassName ensures that no value is present for RuntimeClassName, not even an explicit nil
 ### GetWorkingDir
 
 `func (o *InferenceUpdateSpecSpec) GetWorkingDir() string`

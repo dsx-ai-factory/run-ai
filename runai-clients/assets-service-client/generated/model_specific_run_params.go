@@ -64,6 +64,8 @@ type SpecificRunParams struct {
 	RunAsGid NullableInt64 `json:"runAsGid,omitempty"`
 	// The user id to run the entrypoint of the container which executes the workspace. Default to the value specified in the environment asset `runAsUid` field (optional). Use only when the source uid/gid of the environment asset is not `fromTheImage`, and `overrideUidGidInWorkspace` is enabled.
 	RunAsUid NullableInt64 `json:"runAsUid,omitempty"`
+	// The Kubernetes runtime class the workload runs under. A cluster may install several container runtimes, for example a sandboxed runtime that runs each workload in a virtual machine. Leave it unset to use the node default. The available names are reported on the cluster.
+	RuntimeClassName NullableString `json:"runtimeClassName,omitempty" validate:"regexp=.*"`
 	// Comma separated list of groups that the user running the container belongs to, in addition to the group indicated by runAsGid. Use only when the source uid/gid of the environment asset is not `fromTheImage`, and `overrideUidGidInWorkspace` is enabled. Using an empty string implies reverting the supplementary groups of the image.
 	SupplementalGroups NullableString `json:"supplementalGroups,omitempty" validate:"regexp=.*"`
 	// Indicates if the job should be terminated by the system after it has been preempted.
@@ -1066,6 +1068,49 @@ func (o *SpecificRunParams) UnsetRunAsUid() {
 	o.RunAsUid.Unset()
 }
 
+// GetRuntimeClassName returns the RuntimeClassName field value if set, zero value otherwise (both if not set or set to explicit null).
+func (o *SpecificRunParams) GetRuntimeClassName() string {
+	if o == nil || IsNil(o.RuntimeClassName.Get()) {
+		var ret string
+		return ret
+	}
+	return *o.RuntimeClassName.Get()
+}
+
+// GetRuntimeClassNameOk returns a tuple with the RuntimeClassName field value if set, nil otherwise
+// and a boolean to check if the value has been set.
+// NOTE: If the value is an explicit nil, `nil, true` will be returned
+func (o *SpecificRunParams) GetRuntimeClassNameOk() (*string, bool) {
+	if o == nil {
+		return nil, false
+	}
+	return o.RuntimeClassName.Get(), o.RuntimeClassName.IsSet()
+}
+
+// HasRuntimeClassName returns a boolean if a field has been set.
+func (o *SpecificRunParams) HasRuntimeClassName() bool {
+	if o != nil && o.RuntimeClassName.IsSet() {
+		return true
+	}
+
+	return false
+}
+
+// SetRuntimeClassName gets a reference to the given NullableString and assigns it to the RuntimeClassName field.
+func (o *SpecificRunParams) SetRuntimeClassName(v string) {
+	o.RuntimeClassName.Set(&v)
+}
+
+// SetRuntimeClassNameNil sets the value for RuntimeClassName to be an explicit nil
+func (o *SpecificRunParams) SetRuntimeClassNameNil() {
+	o.RuntimeClassName.Set(nil)
+}
+
+// UnsetRuntimeClassName ensures that no value is present for RuntimeClassName, not even an explicit nil
+func (o *SpecificRunParams) UnsetRuntimeClassName() {
+	o.RuntimeClassName.Unset()
+}
+
 // GetSupplementalGroups returns the SupplementalGroups field value if set, zero value otherwise (both if not set or set to explicit null).
 func (o *SpecificRunParams) GetSupplementalGroups() string {
 	if o == nil || IsNil(o.SupplementalGroups.Get()) {
@@ -1309,6 +1354,9 @@ func (o SpecificRunParams) ToMap() (map[string]interface{}, error) {
 	}
 	if o.RunAsUid.IsSet() {
 		toSerialize["runAsUid"] = o.RunAsUid.Get()
+	}
+	if o.RuntimeClassName.IsSet() {
+		toSerialize["runtimeClassName"] = o.RuntimeClassName.Get()
 	}
 	if o.SupplementalGroups.IsSet() {
 		toSerialize["supplementalGroups"] = o.SupplementalGroups.Get()

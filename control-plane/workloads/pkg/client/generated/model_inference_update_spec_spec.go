@@ -54,6 +54,8 @@ type InferenceUpdateSpecSpec struct {
 	// Specifies the priority class for the workload, which determines its scheduling behavior. Valid values are: very-low, low, medium-low, medium, medium-high, high, and very-high. Each workload type has a default priority. To view the default priority for each workload type, use the GET /workload-types endpoint. Once you change the priority from the default value defined for that workload type, the preemptibility field is not automatically updated. Make sure to set the desired preemptibility value.
 	PriorityClass NullableString `json:"priorityClass,omitempty" validate:"regexp=.*"`
 	Probes        NullableProbes `json:"probes,omitempty"`
+	// The Kubernetes runtime class the workload runs under. A cluster may install several container runtimes, for example a sandboxed runtime that runs each workload in a virtual machine. Leave it unset to use the node default. The available names are reported on the cluster.
+	RuntimeClassName NullableString `json:"runtimeClassName,omitempty" validate:"regexp=.*"`
 	// Container's working directory. If not specified, the container runtime default will be used. This may be configured in the container image.
 	WorkingDir NullableString `json:"workingDir,omitempty" validate:"regexp=.*"`
 }
@@ -908,6 +910,49 @@ func (o *InferenceUpdateSpecSpec) UnsetProbes() {
 	o.Probes.Unset()
 }
 
+// GetRuntimeClassName returns the RuntimeClassName field value if set, zero value otherwise (both if not set or set to explicit null).
+func (o *InferenceUpdateSpecSpec) GetRuntimeClassName() string {
+	if o == nil || IsNil(o.RuntimeClassName.Get()) {
+		var ret string
+		return ret
+	}
+	return *o.RuntimeClassName.Get()
+}
+
+// GetRuntimeClassNameOk returns a tuple with the RuntimeClassName field value if set, nil otherwise
+// and a boolean to check if the value has been set.
+// NOTE: If the value is an explicit nil, `nil, true` will be returned
+func (o *InferenceUpdateSpecSpec) GetRuntimeClassNameOk() (*string, bool) {
+	if o == nil {
+		return nil, false
+	}
+	return o.RuntimeClassName.Get(), o.RuntimeClassName.IsSet()
+}
+
+// HasRuntimeClassName returns a boolean if a field has been set.
+func (o *InferenceUpdateSpecSpec) HasRuntimeClassName() bool {
+	if o != nil && o.RuntimeClassName.IsSet() {
+		return true
+	}
+
+	return false
+}
+
+// SetRuntimeClassName gets a reference to the given NullableString and assigns it to the RuntimeClassName field.
+func (o *InferenceUpdateSpecSpec) SetRuntimeClassName(v string) {
+	o.RuntimeClassName.Set(&v)
+}
+
+// SetRuntimeClassNameNil sets the value for RuntimeClassName to be an explicit nil
+func (o *InferenceUpdateSpecSpec) SetRuntimeClassNameNil() {
+	o.RuntimeClassName.Set(nil)
+}
+
+// UnsetRuntimeClassName ensures that no value is present for RuntimeClassName, not even an explicit nil
+func (o *InferenceUpdateSpecSpec) UnsetRuntimeClassName() {
+	o.RuntimeClassName.Unset()
+}
+
 // GetWorkingDir returns the WorkingDir field value if set, zero value otherwise (both if not set or set to explicit null).
 func (o *InferenceUpdateSpecSpec) GetWorkingDir() string {
 	if o == nil || IsNil(o.WorkingDir.Get()) {
@@ -1020,6 +1065,9 @@ func (o InferenceUpdateSpecSpec) ToMap() (map[string]interface{}, error) {
 	}
 	if o.Probes.IsSet() {
 		toSerialize["probes"] = o.Probes.Get()
+	}
+	if o.RuntimeClassName.IsSet() {
+		toSerialize["runtimeClassName"] = o.RuntimeClassName.Get()
 	}
 	if o.WorkingDir.IsSet() {
 		toSerialize["workingDir"] = o.WorkingDir.Get()

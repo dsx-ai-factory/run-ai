@@ -109,6 +109,8 @@ allOf:
       $ref: ./connectivity/RelatedUrls.yaml
     restartPolicy:
       $ref: ./supersetHack/SupersetRestartPolicy.yaml
+    runtimeClassName:
+      $ref: ./resources/RuntimeClassName.yaml
     security:
       nullable: true
       properties:

@@ -67,6 +67,8 @@ properties:
     $ref: ../resources/PodAffinity.yaml
   probes:
     $ref: ../container/Probes.yaml
+  runtimeClassName:
+    $ref: ../resources/RuntimeClassName.yaml
   security:
     $ref: ../security/DistributedInferenceLeaderWorkerSpecSecurity.yaml
   storage:
