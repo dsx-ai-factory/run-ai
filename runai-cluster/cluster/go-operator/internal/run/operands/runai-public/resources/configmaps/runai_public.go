@@ -365,6 +365,10 @@ func getGpuStackStatus(ctx context.Context, kbClient client.Client) runv1.Public
 }
 
 func getNvidiaStatus(ctx context.Context, kbClient client.Client) runv1.PublicStatus {
+	if controller_utils.GPUStack(ctx, kbClient).HasGPUStackWithoutOperator() {
+		return getInGuestNvidiaStatus()
+	}
+
 	svc, nvidiaStackVerificationErr := controller_utils.GetDCGMExporterService(ctx, kbClient)
 	if svc == nil || nvidiaStackVerificationErr != nil {
 		return getUnavailableNvidiaStatus(nvidiaStackVerificationErr)
@@ -372,6 +376,19 @@ func getNvidiaStatus(ctx context.Context, kbClient client.Client) runv1.PublicSt
 
 	nvidiaExporterVerificationErr, missingMetrics := controller_utils.VerifyNvidiaStackExistsInRightState(svc)
 	return getAvailableNvidiaStatus(nvidiaExporterVerificationErr, missingMetrics)
+}
+
+func getInGuestNvidiaStatus() runv1.PublicStatus {
+	return runv1.PublicStatus{
+		Available: runv1.AvailableStatus(true),
+		Reason:    "",
+		Components: map[string]runv1.PublicStatus{
+			"nvidia-metrics": {
+				Available: runv1.AvailableStatus(true),
+				Reason:    "DCGM runs inside the sandboxed workload; metrics are scraped per pod",
+			},
+		},
+	}
 }
 
 func getUnavailableNvidiaStatus(nvidiaStackVerificationErr error) runv1.PublicStatus {
