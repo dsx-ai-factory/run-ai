@@ -235,6 +235,9 @@ func parseClusterInfoConfigToServerScheme(configuration *runv1.PublicConfigurati
 	if configuration.S3FileSystemMountCheckImage != nil {
 		configServerScheme.SetS3FileSystemMountCheckImage(*configuration.S3FileSystemMountCheckImage)
 	}
+	if len(configuration.RuntimeClasses) > 0 {
+		configServerScheme.RuntimeClasses = configuration.RuntimeClasses
+	}
 	if configuration.FipsMode != nil {
 		configServerScheme.SetFipsMode(swagger.FipsModeEnum(*configuration.FipsMode))
 	}

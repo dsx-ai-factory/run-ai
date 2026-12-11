@@ -850,6 +850,12 @@ export interface ClusterReportedConfig {
      */
     'ingressClass'?: string | null;
     /**
+     * the runtime classes installed on the cluster, as reported by the operator
+     * @type {Array<string>}
+     * @memberof ClusterReportedConfig
+     */
+    'runtimeClasses'?: Array<string> | null;
+    /**
      * indicates if Ingress or Route resources should be created for workload external URLs
      * @type {boolean}
      * @memberof ClusterReportedConfig

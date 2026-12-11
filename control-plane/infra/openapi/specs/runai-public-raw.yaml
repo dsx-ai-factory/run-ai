@@ -27808,6 +27808,17 @@ components:
           nullable: true
           description: the ingress class that is configured for the cluster
           example: nginx
+        runtimeClasses:
+          type: array
+          nullable: true
+          description: >-
+            the runtime classes installed on the cluster, as reported by the
+            operator
+          items:
+            type: string
+          example:
+            - nvidia
+            - kata-qemu-nvidia-gpu-runtime-rs
         ingressEnabled:
           type: boolean
           nullable: true
