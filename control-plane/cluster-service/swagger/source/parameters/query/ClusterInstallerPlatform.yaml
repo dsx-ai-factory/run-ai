@@ -1,0 +1,12 @@
+name: platform
+in: query
+required: false
+description: Platform of the machine that runs runai-installer. Selects the download in guidedInstallerDownloadStr.
+schema:
+  type: string
+  enum:
+    - linux-x86
+    - linux-arm
+    - mac-x86
+    - mac-arm
+  default: mac-arm

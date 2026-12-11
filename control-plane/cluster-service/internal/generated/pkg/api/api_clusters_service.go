@@ -456,12 +456,15 @@ func (s *ClustersAPIService) UpdateClusterInfo(ctx context.Context, clusterUuid 
 }
 
 // GetClusterInstallInfoByUuid - Retrieve the installation instructions of a cluster by ID.
-func (s *ClustersAPIService) GetClusterInstallInfoByUuid(ctx context.Context, clusterUuid string, version string, remoteClusterUrl string) (ImplResponse, error) {
+func (s *ClustersAPIService) GetClusterInstallInfoByUuid(ctx context.Context, clusterUuid string, version string, remoteClusterUrl string, platform string) (ImplResponse, error) {
 	// TODO - update GetClusterInstallInfoByUuid with the required logic for this service method.
 	// Add api_clusters_service.go to the .openapi-generator-ignore to avoid overwriting this service implementation when updating open api generation.
 
 	// TODO: Uncomment the next line to return response Response(200, ClusterInstallationInfoResponse{}) or use other options such as http.Ok ...
 	// return Response(200, ClusterInstallationInfoResponse{}), nil
+
+	// TODO: Uncomment the next line to return response Response(400, Error{}) or use other options such as http.Ok ...
+	// return Response(400, Error{}), nil
 
 	// TODO: Uncomment the next line to return response Response(401, Error{}) or use other options such as http.Ok ...
 	// return Response(401, Error{}), nil

@@ -42,6 +42,18 @@ type ClusterInstallationInfoResponse struct {
 	BootstrapToken string `json:"bootstrapToken" gorm:"not null;"`
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
 
+	// A script that generates cluster.yaml with the cluster name, version, UID, control plane URL, and domain, and runs runai-installer install. The bootstrap token is not embedded in the script. Save bootstrapToken to a file and specify its path in cluster.bootstrapTokenPath.
+	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
+	//GuidedInstallationStr string `json:"guidedInstallationStr,omitempty"`
+	GuidedInstallationStr string `json:"guidedInstallationStr,omitempty" gorm:"not null;"`
+	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
+
+	// Commands to download runai-installer for the specified cluster version and platform. The platform is determined by the platform query parameter (defaults to mac-arm).
+	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
+	//GuidedInstallerDownloadStr string `json:"guidedInstallerDownloadStr,omitempty"`
+	GuidedInstallerDownloadStr string `json:"guidedInstallerDownloadStr,omitempty" gorm:"not null;"`
+	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
+
 	// Deprecated. Omitted on CP >= 3.0. Use bootstrapToken instead.
 	// Deprecated
 	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
@@ -69,6 +81,16 @@ func AssertClusterInstallationInfoResponseRequired(obj ClusterInstallationInfoRe
 
 // AssertClusterInstallationInfoResponseConstraints checks if the values respects the defined constraints
 func AssertClusterInstallationInfoResponseConstraints(obj ClusterInstallationInfoResponse) error {
+	//////////////////////// RUNAI START (18.2) //////////////////////////
+	//////////////////////// RUNAI END //////////////////////////
+	//////////////////////// RUNAI START (2.1) //////////////////////////
+
+	//////////////////////// RUNAI END //////////////////////////
+	//////////////////////// RUNAI START (18.2) //////////////////////////
+	//////////////////////// RUNAI END //////////////////////////
+	//////////////////////// RUNAI START (2.1) //////////////////////////
+
+	//////////////////////// RUNAI END //////////////////////////
 	//////////////////////// RUNAI START (18.2) //////////////////////////
 	//////////////////////// RUNAI END //////////////////////////
 	//////////////////////// RUNAI START (2.1) //////////////////////////

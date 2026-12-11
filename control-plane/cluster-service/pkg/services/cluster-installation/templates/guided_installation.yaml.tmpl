@@ -1,0 +1,29 @@
+cat > cluster.yaml <<'EOF'
+install:
+  mode: runai_cluster_only
+  connectivity: connected
+
+externalConnection: # if you use another ingress controller, change accordingly
+  type: ingress
+  ingress:
+    className: {{.IngressClass}}
+
+cluster:
+  enabled: true
+  name: {{.Name}}
+  version: {{.Version}}
+  domain: {{.Domain}}
+  controlPlaneUrl: {{.ControlPlaneUrl}}
+  uid: {{.Uuid}}
+  bootstrapTokenPath: {{.BootstrapTokenPath}}{{if .FipsMode}}
+  customHelmValues:
+    global:
+      fipsMode: {{.FipsMode}}{{end}}
+
+prerequisites:
+  gpuOperator:
+    mode: install
+    #version: "<gpu-operator-version>"
+    #customHelmValues: {driver: {}}
+EOF
+./runai-installer install --config cluster.yaml --ngc-token-path {{.NgcTokenPath}} --yes

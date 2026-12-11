@@ -433,15 +433,21 @@ func (s *ClustersApiService) mintInstallerBootstrapToken(ctx context.Context, cl
 	return s.idmClient.MintInstallerBootstrapToken(ctx, "", clusterUuid)
 }
 
-func (s *ClustersApiService) getClusterInstallationInfo(ctx context.Context, clusterUuid string) (*string, *time.Time, error) {
+type clusterInstallationInfo struct {
+	name         string
+	ingressClass *string
+	lastLiveness *time.Time
+}
+
+func (s *ClustersApiService) getClusterInstallationInfo(ctx context.Context, clusterUuid string) (clusterInstallationInfo, error) {
 	tenantId, apiErr := extractTenantIdFromCtxAndClusterId(ctx, s.clusterDao, clusterUuid)
 	if apiErr != nil {
-		return nil, nil, fmt.Errorf("failed to extract tenant ID: %w", errors.New(apiErr.Message))
+		return clusterInstallationInfo{}, fmt.Errorf("failed to extract tenant ID: %w", errors.New(apiErr.Message))
 	}
 
 	cluster, err := s.clusterDao.GetClusterByIdAndTenantId(ctx, clusterUuid, tenantId, ext_api.VerbosityFull)
 	if err != nil {
-		return nil, nil, fmt.Errorf("failed to get cluster: %w", errors.New(err.Message))
+		return clusterInstallationInfo{}, fmt.Errorf("failed to get cluster: %w", errors.New(err.Message))
 	}
 
 	var ingressClass *string
@@ -449,11 +455,18 @@ func (s *ClustersApiService) getClusterInstallationInfo(ctx context.Context, clu
 		ingressClass = cluster.Status.Config.IngressClass
 	}
 
-	return ingressClass, cluster.LastLiveness, nil
+	return clusterInstallationInfo{name: cluster.Name, ingressClass: ingressClass, lastLiveness: cluster.LastLiveness}, nil
 }
 
-func (s *ClustersApiService) GetClusterInstallInfoByUuid(ctx context.Context, clusterUuid string, version string, remoteClusterUrl string) (api.ImplResponse, error) {
-	ingressClass, lastLiveness, err := s.getClusterInstallationInfo(ctx, clusterUuid)
+func (s *ClustersApiService) GetClusterInstallInfoByUuid(ctx context.Context, clusterUuid string, version string, remoteClusterUrl string, platform string) (api.ImplResponse, error) {
+	if !clusterinstallation.IsSupportedInstallerPlatform(platform) {
+		return NewErrorResponse(&api.Error{
+			Code:    http.StatusBadRequest,
+			Message: fmt.Sprintf("Unsupported platform %q", platform),
+		}), nil
+	}
+
+	clusterInfo, err := s.getClusterInstallationInfo(ctx, clusterUuid)
 	if err != nil {
 		return NewErrorResponse(&api.Error{
 			Code:    http.StatusInternalServerError,
@@ -494,23 +507,28 @@ func (s *ClustersApiService) GetClusterInstallInfoByUuid(ctx context.Context, cl
 		RepoURL:              helmRepo.URL,
 		HelmRegistryUsername: helmRepo.Username,
 		PasswordPlaceholder:  helmRepo.PasswordPlaceholder,
-		IngressClass:         ingressClass,
-		LastLiveness:         lastLiveness,
+		IngressClass:         clusterInfo.ingressClass,
+		LastLiveness:         clusterInfo.lastLiveness,
 		FipsMode:             installationConfig.FipsMode,
 		CustomCAEnabled:      installationConfig.CustomCAEnabled,
 		Host:                 tenantUrl,
 		BootstrapToken:       bootstrapToken,
 		Uuid:                 clusterUuid,
+		ClusterName:          clusterInfo.name,
+		InstallerPlatform:    platform,
+		CurrentVersion:       installationConfig.Version,
 		RemoteClusterUrl:     clusterUrl,
 		Version:              version,
 	}
 
 	installStr := s.clusterInstallService.GetInstallationString(&installationData)
 	res := api.ClusterInstallationInfoResponse{
-		InstallationStr: installStr,
-		RepositoryName:  installationData.RepositoryName,
-		ChartRepoURL:    installationData.RepoURL,
-		BootstrapToken:  bootstrapToken,
+		InstallationStr:            installStr,
+		RepositoryName:             installationData.RepositoryName,
+		ChartRepoURL:               installationData.RepoURL,
+		BootstrapToken:             bootstrapToken,
+		GuidedInstallationStr:      s.clusterInstallService.GetGuidedInstallationString(&installationData),
+		GuidedInstallerDownloadStr: s.clusterInstallService.GetGuidedInstallerDownloadString(&installationData),
 	}
 	logging.WithCtx(runaictx.LoggerHook(ctx)).Debugf("Returning cluster installation instruction "+
 		"for cluster:<%s> ,chart repo name: <%s>, "+

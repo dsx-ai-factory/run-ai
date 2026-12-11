@@ -28,6 +28,10 @@ type ClusterInstallationInfoResponse struct {
 	ChartRepoURL    string `json:"chartRepoURL"`
 	// Short-lived JWT (2h TTL) for the installer service account. Pass to the Helm hook via --set controlPlane.bootstrapToken=<token>.
 	BootstrapToken string `json:"bootstrapToken"`
+	// A script that generates cluster.yaml with the cluster name, version, UID, control plane URL, and domain, and runs runai-installer install. The bootstrap token is not embedded in the script. Save bootstrapToken to a file and specify its path in cluster.bootstrapTokenPath.
+	GuidedInstallationStr *string `json:"guidedInstallationStr,omitempty"`
+	// Commands to download runai-installer for the specified cluster version and platform. The platform is determined by the platform query parameter (defaults to mac-arm).
+	GuidedInstallerDownloadStr *string `json:"guidedInstallerDownloadStr,omitempty"`
 	// Deprecated. Omitted on CP >= 3.0. Use bootstrapToken instead.
 	// Deprecated
 	ClientSecret NullableString `json:"clientSecret,omitempty"`
@@ -152,6 +156,70 @@ func (o *ClusterInstallationInfoResponse) SetBootstrapToken(v string) {
 	o.BootstrapToken = v
 }
 
+// GetGuidedInstallationStr returns the GuidedInstallationStr field value if set, zero value otherwise.
+func (o *ClusterInstallationInfoResponse) GetGuidedInstallationStr() string {
+	if o == nil || IsNil(o.GuidedInstallationStr) {
+		var ret string
+		return ret
+	}
+	return *o.GuidedInstallationStr
+}
+
+// GetGuidedInstallationStrOk returns a tuple with the GuidedInstallationStr field value if set, nil otherwise
+// and a boolean to check if the value has been set.
+func (o *ClusterInstallationInfoResponse) GetGuidedInstallationStrOk() (*string, bool) {
+	if o == nil || IsNil(o.GuidedInstallationStr) {
+		return nil, false
+	}
+	return o.GuidedInstallationStr, true
+}
+
+// HasGuidedInstallationStr returns a boolean if a field has been set.
+func (o *ClusterInstallationInfoResponse) HasGuidedInstallationStr() bool {
+	if o != nil && !IsNil(o.GuidedInstallationStr) {
+		return true
+	}
+
+	return false
+}
+
+// SetGuidedInstallationStr gets a reference to the given string and assigns it to the GuidedInstallationStr field.
+func (o *ClusterInstallationInfoResponse) SetGuidedInstallationStr(v string) {
+	o.GuidedInstallationStr = &v
+}
+
+// GetGuidedInstallerDownloadStr returns the GuidedInstallerDownloadStr field value if set, zero value otherwise.
+func (o *ClusterInstallationInfoResponse) GetGuidedInstallerDownloadStr() string {
+	if o == nil || IsNil(o.GuidedInstallerDownloadStr) {
+		var ret string
+		return ret
+	}
+	return *o.GuidedInstallerDownloadStr
+}
+
+// GetGuidedInstallerDownloadStrOk returns a tuple with the GuidedInstallerDownloadStr field value if set, nil otherwise
+// and a boolean to check if the value has been set.
+func (o *ClusterInstallationInfoResponse) GetGuidedInstallerDownloadStrOk() (*string, bool) {
+	if o == nil || IsNil(o.GuidedInstallerDownloadStr) {
+		return nil, false
+	}
+	return o.GuidedInstallerDownloadStr, true
+}
+
+// HasGuidedInstallerDownloadStr returns a boolean if a field has been set.
+func (o *ClusterInstallationInfoResponse) HasGuidedInstallerDownloadStr() bool {
+	if o != nil && !IsNil(o.GuidedInstallerDownloadStr) {
+		return true
+	}
+
+	return false
+}
+
+// SetGuidedInstallerDownloadStr gets a reference to the given string and assigns it to the GuidedInstallerDownloadStr field.
+func (o *ClusterInstallationInfoResponse) SetGuidedInstallerDownloadStr(v string) {
+	o.GuidedInstallerDownloadStr = &v
+}
+
 // GetClientSecret returns the ClientSecret field value if set, zero value otherwise (both if not set or set to explicit null).
 // Deprecated
 func (o *ClusterInstallationInfoResponse) GetClientSecret() string {
@@ -212,6 +280,12 @@ func (o ClusterInstallationInfoResponse) ToMap() (map[string]interface{}, error)
 	toSerialize["repositoryName"] = o.RepositoryName
 	toSerialize["chartRepoURL"] = o.ChartRepoURL
 	toSerialize["bootstrapToken"] = o.BootstrapToken
+	if !IsNil(o.GuidedInstallationStr) {
+		toSerialize["guidedInstallationStr"] = o.GuidedInstallationStr
+	}
+	if !IsNil(o.GuidedInstallerDownloadStr) {
+		toSerialize["guidedInstallerDownloadStr"] = o.GuidedInstallerDownloadStr
+	}
 	if o.ClientSecret.IsSet() {
 		toSerialize["clientSecret"] = o.ClientSecret.Get()
 	}

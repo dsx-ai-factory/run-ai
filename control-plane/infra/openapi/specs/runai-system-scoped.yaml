@@ -326,6 +326,7 @@ paths:
         - $ref: '#/components/parameters/ClusterUuid'
         - $ref: '#/components/parameters/ClusterVersion'
         - $ref: '#/components/parameters/ClusterRemoteURL'
+        - $ref: '#/components/parameters/ClusterInstallerPlatform'
       responses:
         '200':
           description: Executed successfully.
@@ -333,6 +334,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ClusterInstallationInfoResponse'
+        '400':
+          $ref: '#/components/responses/400BadRequest'
         '401':
           $ref: '#/components/responses/401Unauthorized'
         '403':
@@ -4074,6 +4077,14 @@ components:
           description: |
             Short-lived JWT (2h TTL) for the installer service account.
             Pass to the Helm hook via --set controlPlane.bootstrapToken=<token>.
+        guidedInstallationStr:
+          type: string
+          description: |
+            A script that generates cluster.yaml with the cluster name, version, UID, control plane URL, and domain, and runs runai-installer install. The bootstrap token is not embedded in the script. Save bootstrapToken to a file and specify its path in cluster.bootstrapTokenPath.
+        guidedInstallerDownloadStr:
+          type: string
+          description: |
+            Commands to download runai-installer for the specified cluster version and platform. The platform is determined by the platform query parameter (defaults to mac-arm).
         clientSecret:
           type: string
           deprecated: true
@@ -4084,6 +4095,23 @@ components:
         repositoryName: runai
         chartRepoURL: https://charts.example.com
         bootstrapToken: <installer-bootstrap-jwt>
+        guidedInstallationStr: |-
+          cat > cluster.yaml <<'EOF'
+          install:
+
+
+
+
+
+
+            mode: runai_cluster_only
+            ...
+          EOF
+          ./runai-installer install --config cluster.yaml --ngc-token-path /path/to/ngc-token --yes
+        guidedInstallerDownloadStr: |-
+          # macOS, ARM64 (Apple Silicon)
+          curl -Lo runai-installer https://github.com/dsx-ai-factory/run-ai/releases/download/3.1.0/runai-installer-darwin-arm64
+          chmod +x runai-installer
     NodeAdditionalReadFields:
       type: object
       required:
@@ -6452,6 +6480,19 @@ components:
       schema:
         type: string
         example: https://cluster.runai
+    ClusterInstallerPlatform:
+      name: platform
+      in: query
+      required: false
+      description: Platform of the machine that runs runai-installer. Selects the download in guidedInstallerDownloadStr.
+      schema:
+        type: string
+        enum:
+          - linux-x86
+          - linux-arm
+          - mac-x86
+          - mac-arm
+        default: mac-arm
     FilterByCluster:
       name: clusterId
       in: query

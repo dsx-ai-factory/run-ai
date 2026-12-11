@@ -730,6 +730,32 @@ var _ = Describe("ApiClustersService", Ordered, func() {
 			})
 		})
 
+		Describe("GetClusterInstallInfoByUuid with an unsupported platform", func() {
+			It("should be rejected before any cluster lookup", func() {
+				resp, err := clustersApiService.GetClusterInstallInfoByUuid(ctx, "00000000-0000-0000-0000-000000000000", "3.1.0", "", "windows-x86")
+				Expect(err).ShouldNot(HaveOccurred())
+				Expect(resp.Code).To(Equal(400))
+			})
+		})
+
+		Describe("GetClusterInstallInfoByUuid for a cluster that cannot be loaded", func() {
+			It("should return 500", func() {
+				missingId := uuid.New().String()
+				mocks.clusterDao.On("GetClusterByIdAndTenantId", mock.Anything, missingId, int32(tenantId), ext_api.VerbosityFull).
+					Return(nil, api.NewError(http.StatusNotFound, "cluster not found", nil)).Once()
+
+				resp, err := clustersApiService.GetClusterInstallInfoByUuid(ctx, missingId, "3.1.0", "", "")
+				Expect(err).ShouldNot(HaveOccurred())
+				Expect(resp.Code).To(Equal(500))
+			})
+
+			It("should return 500 when the tenant cannot be extracted from the context", func() {
+				resp, err := clustersApiService.GetClusterInstallInfoByUuid(context.Background(), uuid.New().String(), "3.1.0", "", "")
+				Expect(err).ShouldNot(HaveOccurred())
+				Expect(resp.Code).To(Equal(500))
+			})
+		})
+
 		Describe("GetClusterInstallInfoByUuid", Ordered, func() {
 			var installCluster *models.Cluster
 			BeforeEach(func() {
@@ -741,7 +767,7 @@ var _ = Describe("ApiClustersService", Ordered, func() {
 				mocks.idmClient.On("MintInstallerBootstrapToken", mock.Anything, mock.Anything, mock.Anything).Return("Any_Secret", nil)
 
 				curCtx := context.WithValue(ctx, utils.FullHostKey, fullUrl)
-				resp, err := clustersApiService.GetClusterInstallInfoByUuid(curCtx, installCluster.ID.String(), "2.16.3", "https://test-url.runai")
+				resp, err := clustersApiService.GetClusterInstallInfoByUuid(curCtx, installCluster.ID.String(), "2.16.3", "https://test-url.runai", "")
 				Expect(err).ShouldNot(HaveOccurred())
 				Expect(resp.Code).To(Equal(200))
 
@@ -762,7 +788,7 @@ helm upgrade -i runai-cluster runai/runai-cluster -n runai \
 			It("should return correct installation information with null cluster url and no hostFullName in context", func() {
 				mocks.idmClient.On("MintInstallerBootstrapToken", mock.Anything, mock.Anything, mock.Anything).Return("Any_Secret", nil)
 
-				resp, err := clustersApiService.GetClusterInstallInfoByUuid(ctx, installCluster.ID.String(), "2.17.2", "")
+				resp, err := clustersApiService.GetClusterInstallInfoByUuid(ctx, installCluster.ID.String(), "2.17.2", "", "")
 
 				Expect(err).ShouldNot(HaveOccurred())
 				Expect(resp.Code).To(Equal(200))
@@ -785,7 +811,7 @@ helm upgrade -i runai-cluster runai/runai-cluster -n runai \
 				mocks.idmClient.On("MintInstallerBootstrapToken", mock.Anything, mock.Anything, mock.Anything).Return("Any_Secret", nil)
 				fullUrl := "tenant.mock-q7z3k.example.com"
 				curCtx := context.WithValue(ctx, utils.FullHostKey, fullUrl)
-				resp, err := clustersApiService.GetClusterInstallInfoByUuid(curCtx, installCluster.ID.String(), ">0.0.0-0", "")
+				resp, err := clustersApiService.GetClusterInstallInfoByUuid(curCtx, installCluster.ID.String(), ">0.0.0-0", "", "")
 				Expect(err).ShouldNot(HaveOccurred())
 				Expect(resp.Code).To(Equal(200))
 				expectedInstallationStr := `helm repo add runai  --force-update
@@ -806,7 +832,7 @@ helm upgrade -i runai-cluster runai/runai-cluster -n runai \
 				mocks.idmClient.On("MintInstallerBootstrapToken", mock.Anything, mock.Anything, mock.Anything).Return("", errors.New("error"))
 
 				// Act
-				resp, err := clustersApiService.GetClusterInstallInfoByUuid(ctx, installCluster.ID.String(), "test-version", "")
+				resp, err := clustersApiService.GetClusterInstallInfoByUuid(ctx, installCluster.ID.String(), "test-version", "", "")
 
 				// Assert
 				Expect(err).ShouldNot(HaveOccurred())
@@ -827,7 +853,7 @@ helm upgrade -i runai-cluster runai/runai-cluster -n runai \
 					System:  &myTrue,
 				})
 
-				resp, err := clustersApiService.GetClusterInstallInfoByUuid(curCtx, installCluster.ID.String(), "2.16.3", "https://test-url.runai")
+				resp, err := clustersApiService.GetClusterInstallInfoByUuid(curCtx, installCluster.ID.String(), "2.16.3", "https://test-url.runai", "")
 				Expect(err).ShouldNot(HaveOccurred())
 				Expect(resp.Code).To(Equal(200))
 
@@ -843,6 +869,61 @@ helm upgrade -i runai-cluster runai/runai-cluster -n runai \
 				Expect(installationInfo.InstallationStr).To(Equal(expectedInstallationStr))
 				Expect(installationInfo.RepositoryName).To(Equal("runai"))
 				Expect(installationInfo.BootstrapToken).To(Equal("Tenant_Secret"))
+				Expect(installationInfo.GuidedInstallationStr).To(BeEmpty())
+				Expect(installationInfo.GuidedInstallerDownloadStr).To(BeEmpty())
+			})
+
+			It("should return the guided installation command for 3.1 and above, leaving installationStr unchanged", func() {
+				mocks.idmClient.On("MintInstallerBootstrapToken", mock.Anything, "", installCluster.ID.String()).Return("Any_Secret", nil)
+
+				curCtx := context.WithValue(ctx, utils.FullHostKey, fullUrl)
+				resp, err := clustersApiService.GetClusterInstallInfoByUuid(curCtx, installCluster.ID.String(), "3.1.0", "", "")
+				Expect(err).ShouldNot(HaveOccurred())
+				Expect(resp.Code).To(Equal(200))
+
+				installationInfo, ok := resp.Body.(api.ClusterInstallationInfoResponse)
+				Expect(ok).To(BeTrue())
+				Expect(installationInfo.InstallationStr).To(ContainSubstring("helm upgrade -i runai-cluster"))
+				Expect(installationInfo.GuidedInstallationStr).To(ContainSubstring("cat > cluster.yaml <<'EOF'"))
+				Expect(installationInfo.GuidedInstallationStr).To(ContainSubstring("  name: " + installCluster.Name + "\n"))
+				Expect(installationInfo.GuidedInstallationStr).To(ContainSubstring("  version: 3.1.0\n"))
+				Expect(installationInfo.GuidedInstallationStr).To(ContainSubstring("  uid: " + installCluster.ID.String() + "\n"))
+				Expect(installationInfo.GuidedInstallationStr).To(ContainSubstring("./runai-installer install --config cluster.yaml"))
+				Expect(installationInfo.GuidedInstallerDownloadStr).To(ContainSubstring("/releases/download/3.1.0/runai-installer-darwin-arm64"))
+				Expect(installationInfo.GuidedInstallationStr).NotTo(ContainSubstring("Any_Secret"))
+			})
+
+			It("should use the ingress class reported by the cluster in the guided installation", func() {
+				mocks.idmClient.On("MintInstallerBootstrapToken", mock.Anything, mock.Anything, mock.Anything).Return("Any_Secret", nil)
+				installCluster.Status.Config = &api.ClusterReportedConfig{IngressClass: ptr.To("nginx")}
+				installCluster.LastLiveness = ptr.To(time.Now())
+
+				curCtx := context.WithValue(ctx, utils.FullHostKey, fullUrl)
+				resp, err := clustersApiService.GetClusterInstallInfoByUuid(curCtx, installCluster.ID.String(), "3.1.0", "", "")
+				Expect(err).ShouldNot(HaveOccurred())
+				Expect(resp.Code).To(Equal(200))
+
+				installationInfo, ok := resp.Body.(api.ClusterInstallationInfoResponse)
+				Expect(ok).To(BeTrue())
+				Expect(installationInfo.GuidedInstallationStr).To(ContainSubstring("className: nginx"))
+			})
+
+			It("should fail when the tenant domain cannot be resolved", func() {
+				mocks.tmInternalApi.On("GetTenantDomain", mock.Anything, mock.Anything).Return(tm_client_api.ApiGetTenantDomainRequest{})
+				mocks.tmInternalApi.On("GetTenantDomainExecute", mock.Anything).Return("", nil, errors.New("tenant manager is down"))
+
+				myTrue := true
+				curCtx := context.WithValue(ctx, utils.FullHostKey, fullUrl)
+				curCtx = context.WithValue(curCtx, runaictx.CfIsManagementTenant, "true")
+				curCtx = context.WithValue(curCtx, runaictx.CfTenantId, "1")
+				curCtx = context.WithValue(curCtx, authorization_utils.PermittedScopesKey, &authorization_api.PermittedScopes{
+					Tenants: []string{"1"},
+					System:  &myTrue,
+				})
+
+				resp, err := clustersApiService.GetClusterInstallInfoByUuid(curCtx, installCluster.ID.String(), "3.1.0", "", "")
+				Expect(err).ShouldNot(HaveOccurred())
+				Expect(resp.Code).To(Equal(500))
 			})
 		})
 

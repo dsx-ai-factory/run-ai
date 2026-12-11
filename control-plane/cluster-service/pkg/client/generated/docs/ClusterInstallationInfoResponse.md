@@ -8,6 +8,8 @@ Name | Type | Description | Notes
 **RepositoryName** | **string** |  | 
 **ChartRepoURL** | **string** |  | 
 **BootstrapToken** | **string** | Short-lived JWT (2h TTL) for the installer service account. Pass to the Helm hook via --set controlPlane.bootstrapToken&#x3D;&lt;token&gt;.  | 
+**GuidedInstallationStr** | Pointer to **string** | A script that generates cluster.yaml with the cluster name, version, UID, control plane URL, and domain, and runs runai-installer install. The bootstrap token is not embedded in the script. Save bootstrapToken to a file and specify its path in cluster.bootstrapTokenPath.  | [optional] 
+**GuidedInstallerDownloadStr** | Pointer to **string** | Commands to download runai-installer for the specified cluster version and platform. The platform is determined by the platform query parameter (defaults to mac-arm).  | [optional] 
 **ClientSecret** | Pointer to **NullableString** | Deprecated. Omitted on CP &gt;&#x3D; 3.0. Use bootstrapToken instead. | [optional] 
 
 ## Methods
@@ -108,6 +110,56 @@ and a boolean to check if the value has been set.
 
 SetBootstrapToken sets BootstrapToken field to given value.
 
+
+### GetGuidedInstallationStr
+
+`func (o *ClusterInstallationInfoResponse) GetGuidedInstallationStr() string`
+
+GetGuidedInstallationStr returns the GuidedInstallationStr field if non-nil, zero value otherwise.
+
+### GetGuidedInstallationStrOk
+
+`func (o *ClusterInstallationInfoResponse) GetGuidedInstallationStrOk() (*string, bool)`
+
+GetGuidedInstallationStrOk returns a tuple with the GuidedInstallationStr field if it's non-nil, zero value otherwise
+and a boolean to check if the value has been set.
+
+### SetGuidedInstallationStr
+
+`func (o *ClusterInstallationInfoResponse) SetGuidedInstallationStr(v string)`
+
+SetGuidedInstallationStr sets GuidedInstallationStr field to given value.
+
+### HasGuidedInstallationStr
+
+`func (o *ClusterInstallationInfoResponse) HasGuidedInstallationStr() bool`
+
+HasGuidedInstallationStr returns a boolean if a field has been set.
+
+### GetGuidedInstallerDownloadStr
+
+`func (o *ClusterInstallationInfoResponse) GetGuidedInstallerDownloadStr() string`
+
+GetGuidedInstallerDownloadStr returns the GuidedInstallerDownloadStr field if non-nil, zero value otherwise.
+
+### GetGuidedInstallerDownloadStrOk
+
+`func (o *ClusterInstallationInfoResponse) GetGuidedInstallerDownloadStrOk() (*string, bool)`
+
+GetGuidedInstallerDownloadStrOk returns a tuple with the GuidedInstallerDownloadStr field if it's non-nil, zero value otherwise
+and a boolean to check if the value has been set.
+
+### SetGuidedInstallerDownloadStr
+
+`func (o *ClusterInstallationInfoResponse) SetGuidedInstallerDownloadStr(v string)`
+
+SetGuidedInstallerDownloadStr sets GuidedInstallerDownloadStr field to given value.
+
+### HasGuidedInstallerDownloadStr
+
+`func (o *ClusterInstallationInfoResponse) HasGuidedInstallerDownloadStr() bool`
+
+HasGuidedInstallerDownloadStr returns a boolean if a field has been set.
 
 ### GetClientSecret
 

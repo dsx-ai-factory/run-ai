@@ -949,6 +949,7 @@ type ApiGetClusterInstallInfoByUuidRequest struct {
 	clusterUuid      string
 	version          *string
 	remoteClusterUrl *string
+	platform         *string
 }
 
 // The cluster version to install
@@ -960,6 +961,12 @@ func (r ApiGetClusterInstallInfoByUuidRequest) Version(version string) ApiGetClu
 // The remote URL of the runai cluster
 func (r ApiGetClusterInstallInfoByUuidRequest) RemoteClusterUrl(remoteClusterUrl string) ApiGetClusterInstallInfoByUuidRequest {
 	r.remoteClusterUrl = &remoteClusterUrl
+	return r
+}
+
+// Platform of the machine that runs runai-installer. Selects the download in guidedInstallerDownloadStr.
+func (r ApiGetClusterInstallInfoByUuidRequest) Platform(platform string) ApiGetClusterInstallInfoByUuidRequest {
+	r.platform = &platform
 	return r
 }
 
@@ -1019,6 +1026,12 @@ func (a *ClustersAPIService) GetClusterInstallInfoByUuidExecute(r ApiGetClusterI
 	if r.remoteClusterUrl != nil {
 		parameterAddToHeaderOrQuery(localVarQueryParams, "remoteClusterUrl", r.remoteClusterUrl, "form", "")
 	}
+	if r.platform != nil {
+		parameterAddToHeaderOrQuery(localVarQueryParams, "platform", r.platform, "form", "")
+	} else {
+		var defaultValue string = "mac-arm"
+		r.platform = &defaultValue
+	}
 	// to determine the Content-Type header
 	localVarHTTPContentTypes := []string{}
 
@@ -1057,6 +1070,17 @@ func (a *ClustersAPIService) GetClusterInstallInfoByUuidExecute(r ApiGetClusterI
 		newErr := &GenericOpenAPIError{
 			body:  localVarBody,
 			error: localVarHTTPResponse.Status,
+		}
+		if localVarHTTPResponse.StatusCode == 400 {
+			var v Error
+			err = a.client.decode(&v, localVarBody, localVarHTTPResponse.Header.Get("Content-Type"))
+			if err != nil {
+				newErr.error = err.Error()
+				return localVarReturnValue, localVarHTTPResponse, newErr
+			}
+			newErr.error = formatErrorMessage(localVarHTTPResponse.Status, &v)
+			newErr.model = v
+			return localVarReturnValue, localVarHTTPResponse, newErr
 		}
 		if localVarHTTPResponse.StatusCode == 401 {
 			var v Error
