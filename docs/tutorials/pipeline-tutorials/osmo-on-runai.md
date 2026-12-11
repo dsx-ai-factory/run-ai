@@ -266,14 +266,20 @@ When the NVIDIA Run:ai Scheduler evicts a pod of an OSMO workflow to free its re
      -p '{"spec":{"runai-scheduler":{"args":{"extraArgs":{"update-pod-eviction-condition":"true"}}}}}'
    ```
 
-2. **Check the setting.** Wait a few seconds for the Scheduler to restart, then check that it is using the argument:
+2. **Check the setting.** The operator updates the Scheduler a few seconds after the patch. Run the following command until it prints the argument. If it prints nothing, or shows `--update-pod-eviction-condition=false`, wait a few seconds and run it again:
 
    ```bash
    kubectl -n runai get deployment runai-scheduler-default \
      -o jsonpath='{.spec.template.spec.containers[0].args}' | grep -o -- '--update-pod-eviction-condition=[a-z]*'
    ```
 
-   The output must be `--update-pod-eviction-condition=true`. If nothing is printed, wait a few more seconds and run the command again.
+   The output must be `--update-pod-eviction-condition=true`.
+
+3. **Wait for the Scheduler to restart.** After the argument appears, wait for the updated Scheduler to roll out:
+
+   ```bash
+   kubectl -n runai rollout status deployment/runai-scheduler-default
+   ```
 
 ## Step 4: Running and Monitoring a Workflow
 
