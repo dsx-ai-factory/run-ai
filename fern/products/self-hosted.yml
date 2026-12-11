@@ -528,6 +528,9 @@ navigation:
       - page: Model-Free NIM Service Deployment
         slug: nim-service
         path: ../../docs/tutorials/inference-tutorials/nim-service.md
+      - page: Exposing a Workload Endpoint with Authorization
+        slug: workload-endpoint-authorization
+        path: ../../docs/tutorials/inference-tutorials/workload-endpoint-authorization.md
     - section: Blueprint Tutorials
       contents:
       - page: RAG Blueprint Deployment from NGC Catalog
