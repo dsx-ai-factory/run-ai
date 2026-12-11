@@ -209,7 +209,7 @@ func DefaultRuleGroups(ruleGroupsConfig *RuleGroupsConfig) []monitoringv1.RuleGr
 			// ==================================== Total GPUs =====================================
 			{
 				Record: "runai_gpu_count_per_node",
-				Expr:   intstr.FromString(fmt.Sprintf(`sum by (%s) ((count by (node) (runai_gpu_memory_total_mebibytes_per_gpu) or on(node) kube_node_info*0) * on(node) group_right() runai_node_info_enriched)`, nodeLabels)),
+				Expr:   intstr.FromString(fmt.Sprintf(`sum by (%s) ((count by (node) (runai_gpu_memory_total_mebibytes_per_gpu) or on(node) sum by (node) (kube_node_status_capacity{resource="nvidia_com_gpu"}) or on(node) kube_node_info*0) * on(node) group_right() runai_node_info_enriched)`, nodeLabels)),
 			},
 			// TODO: remove this, use the next one instead
 			{
