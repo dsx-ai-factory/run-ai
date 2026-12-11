@@ -354,6 +354,9 @@ fields:
   gpuType:
     name: "gpuType"
     variants:
+      - spec: resources/ComputeAssetGpuType.yaml
+        targets:
+          - AssetsComputeSpec
       - spec: resources/GpuType.yaml
         defaults: resources/GpuType.yaml
         rules: ../policy_rules/StringRules.yaml

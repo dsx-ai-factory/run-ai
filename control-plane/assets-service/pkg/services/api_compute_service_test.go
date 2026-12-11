@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"time"
 
 	"github.com/dsx-ai-factory/run-ai/control-plane/assets-service/pkg/clients/org_unit"
@@ -665,7 +666,98 @@ var _ = Describe("compute asset specific tests", func() {
 		})
 	})
 
+	Context("compute asset GPU type", func() {
+		DescribeTable("round trips the model and clears it on replacement", func(clearSpec map[string]any) {
+			creation := buildRandomTenantCompute()
+			creation.Spec = &api.ComputeAssetSpec{GpuType: convutils.Ref("NVIDIA-H100-80GB-HBM3")}
+			asset, _, _ := createComputeAsset(creation, router, headerForAdmin(randoms))
+			Expect(asset.Spec.GpuType).To(Equal(creation.Spec.GpuType))
+			validateAssetSpec(randoms, router, urlCompute, asset.Meta.Id, creation.Spec)
+			Expect(fetchComputeAssets(router, randoms, urlCompute).Entries).To(ContainElement(And(
+				HaveField("Meta.Id", asset.Meta.Id), HaveField("Spec.GpuType", creation.Spec.GpuType),
+			)))
+
+			update := map[string]any{"meta": map[string]string{"name": creation.Meta.Name}, "spec": clearSpec}
+			body := updateAssetSpec(randoms, router, urlCompute, asset.Meta.Id, update)
+			var updated api.ComputeAsset
+			Expect(json.Unmarshal(body, &updated)).To(Succeed())
+			Expect(updated.Meta.Id).To(Equal(asset.Meta.Id))
+			Expect(updated.Spec.GpuType).To(BeNil())
+			validateAssetSpec(randoms, router, urlCompute, asset.Meta.Id, &api.ComputeAssetSpec{})
+		},
+			Entry("omitted", map[string]any{}),
+			Entry("null", map[string]any{"gpuType": nil}),
+		)
+
+		It("creates an unrestricted asset with a null GPU type", func() {
+			creation := buildRandomTenantCompute()
+			req := httptest.NewRequest(http.MethodPost, urlCompute, makePayload(map[string]any{
+				"meta": creation.Meta, "spec": map[string]any{"gpuType": nil},
+			}))
+			req.Header = *headerForAdmin(randoms)
+			res := httptest.NewRecorder()
+			router.ServeHTTP(res, req)
+			Expect(res.Code).To(Equal(http.StatusAccepted), res.Body.String())
+			var asset api.ComputeAsset
+			Expect(json.Unmarshal(res.Body.Bytes(), &asset)).To(Succeed())
+			Expect(asset.Spec.GpuType).To(BeNil())
+			validateAssetSpec(randoms, router, urlCompute, asset.Meta.Id, &api.ComputeAssetSpec{})
+		})
+
+		It("preserves case-sensitive model labels", func() {
+			creation := buildRandomTenantCompute()
+			creation.Spec = &api.ComputeAssetSpec{GpuType: convutils.Ref("Any")}
+			asset, _, _ := createComputeAsset(creation, router, headerForAdmin(randoms))
+			Expect(asset.Spec.GpuType).To(HaveValue(Equal("Any")))
+			validateAssetSpec(randoms, router, urlCompute, asset.Meta.Id, creation.Spec)
+		})
+
+		It("rejects lowercase any on replacement and preserves the saved model", func() {
+			creation := buildRandomTenantCompute()
+			creation.Spec = &api.ComputeAssetSpec{GpuType: convutils.Ref("H100")}
+			asset, _, _ := createComputeAsset(creation, router, headerForAdmin(randoms))
+			update := map[string]any{"meta": map[string]string{"name": creation.Meta.Name}, "spec": map[string]string{"gpuType": "any"}}
+			req := httptest.NewRequest(http.MethodPut, urlCompute+"/"+asset.Meta.Id, makePayload(update))
+			req.Header = *headerForAdmin(randoms)
+			res := httptest.NewRecorder()
+			router.ServeHTTP(res, req)
+			Expect(res.Code).To(Equal(http.StatusBadRequest))
+			Expect(res.Body.String()).To(ContainSubstring("use null or omit gpuType"))
+			validateAssetSpec(randoms, router, urlCompute, asset.Meta.Id, creation.Spec)
+		})
+
+		DescribeTable("rejects invalid compute asset GPU types", func(model string) {
+			creation := buildRandomTenantCompute()
+			creation.Spec = &api.ComputeAssetSpec{GpuType: &model}
+			req := httptest.NewRequest(http.MethodPost, urlCompute, makePayload(creation))
+			req.Header = *headerForAdmin(randoms)
+			res := httptest.NewRecorder()
+			router.ServeHTTP(res, req)
+			Expect(res.Code).To(Equal(http.StatusBadRequest), res.Body.String())
+		},
+			Entry("empty", ""),
+			Entry("reserved lowercase string", "any"),
+			Entry("contains a slash", "NVIDIA/H100"),
+			Entry("exceeds label length", strings.Repeat("a", 64)),
+		)
+	})
+
 	Context("update compute asset's spec", func() {
+		It("rejects a null PUT spec and preserves the stored spec on GET", func() {
+			creation := buildRandomTenantCompute()
+			creation.Spec = &api.ComputeAssetSpec{CpuCoreRequest: convutils.Ref(2.0), GpuType: convutils.Ref("H100")}
+			asset, _, _ := createComputeAsset(creation, router, headerForAdmin(randoms))
+
+			update := map[string]any{"meta": map[string]string{"name": creation.Meta.Name}, "spec": nil}
+			req := httptest.NewRequest(http.MethodPut, urlCompute+"/"+asset.Meta.Id, makePayload(update))
+			req.Header = *headerForAdmin(randoms)
+			resp := httptest.NewRecorder()
+			router.ServeHTTP(resp, req)
+			Expect(resp.Code).To(Equal(http.StatusBadRequest))
+			Expect(resp.Body.String()).To(ContainSubstring("required field 'spec'"))
+			validateAssetSpec(randoms, router, urlCompute, asset.Meta.Id, creation.Spec)
+		})
+
 		It("should allow changing all fields", func() {
 			url := urlCompute
 
@@ -675,6 +767,7 @@ var _ = Describe("compute asset specific tests", func() {
 				GpuDevicesRequest: convutils.Ref(int32(1)),
 				GpuRequestType:    convutils.Ref(api.GPUREQUESTTYPE_MEMORY),
 				GpuComputeMode:    convutils.Ref(api.GPUCOMPUTEMODE_TIME_SLICING),
+				GpuType:           convutils.Ref("H100"),
 				GpuMemoryRequest:  convutils.Ref("2G"),
 				GpuMemoryLimit:    convutils.Ref("4G"),
 				CpuCoreRequest:    convutils.Ref(2.5),
@@ -704,6 +797,7 @@ var _ = Describe("compute asset specific tests", func() {
 					GpuDevicesRequest:       convutils.Ref(int32(1)),
 					GpuRequestType:          convutils.Ref(api.GPUREQUESTTYPE_PORTION),
 					GpuComputeMode:          convutils.Ref(api.GPUCOMPUTEMODE_SM_SHARING),
+					GpuType:                 convutils.Ref("A100"),
 					GpuMemoryPortionRequest: convutils.Ref(0.2),
 					GpuMemoryPortionLimit:   convutils.Ref(0.4),
 					CpuCoreRequest:          convutils.Ref(5.0),

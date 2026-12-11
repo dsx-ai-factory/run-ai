@@ -19,7 +19,7 @@ import (
 
 var _ = Describe("GPU overrides with asset and template references", func() {
 	DescribeTable("preserves references and sends only the explicit compute overrides",
-		func(source, args, expected string) {
+		func(source, args, expected, expectedModel string) {
 			gs := spec.NewWorkspaceSpec()
 			command := &cobra.Command{Use: "workspace"}
 			project := "project"
@@ -41,6 +41,7 @@ var _ = Describe("GPU overrides with asset and template references", func() {
 				} `json:"assets"`
 				Spec struct {
 					Compute json.RawMessage `json:"compute"`
+					GpuType *string         `json:"gpuType"`
 				} `json:"spec"`
 			}
 			Expect(json.Unmarshal([]byte(body), &request)).To(Succeed())
@@ -49,18 +50,25 @@ var _ = Describe("GPU overrides with asset and template references", func() {
 			} else {
 				Expect(request.TemplateID).To(Equal("template-id"))
 			}
+			if expectedModel == "" {
+				Expect(request.Spec.GpuType).To(BeNil())
+			} else {
+				Expect(request.Spec.GpuType).To(HaveValue(Equal(expectedModel)))
+			}
 			if expected == "" {
 				Expect(request.Spec.Compute).To(BeEmpty())
 			} else {
 				Expect(request.Spec.Compute).To(MatchJSON(expected))
 			}
 		},
-		Entry("asset without overrides", "asset", "", ""),
-		Entry("template without overrides", "template", "", ""),
-		Entry("asset with new memory names", "asset", "--gpu-memory-portion-request 0.5 --gpu-memory-portion-limit 0.75", `{"gpuMemoryPortionRequest":0.5,"gpuMemoryPortionLimit":0.75}`),
-		Entry("asset with old memory names", "asset", "--gpu-portion-request 0.5 --gpu-portion-limit 0.75", `{"gpuPortionRequest":0.5,"gpuPortionLimit":0.75}`),
-		Entry("template with new memory names", "template", "--gpu-memory-portion-request 0.5", `{"gpuMemoryPortionRequest":0.5}`),
-		Entry("template with old memory names", "template", "--gpu-portion-request 0.5", `{"gpuPortionRequest":0.5}`),
-		Entry("explicit mode overriding a template", "template", "--gpu-compute-mode sm-sharing", `{"gpuComputeMode":"sm-sharing"}`),
+		Entry("asset without overrides", "asset", "", "", ""),
+		Entry("asset with an explicit model", "asset", "--gpu-type H100", "", "H100"),
+		Entry("asset with an explicit any", "asset", "--gpu-type any", "", "any"),
+		Entry("template without overrides", "template", "", "", ""),
+		Entry("asset with new memory names", "asset", "--gpu-memory-portion-request 0.5 --gpu-memory-portion-limit 0.75", `{"gpuMemoryPortionRequest":0.5,"gpuMemoryPortionLimit":0.75}`, ""),
+		Entry("asset with old memory names", "asset", "--gpu-portion-request 0.5 --gpu-portion-limit 0.75", `{"gpuPortionRequest":0.5,"gpuPortionLimit":0.75}`, ""),
+		Entry("template with new memory names", "template", "--gpu-memory-portion-request 0.5", `{"gpuMemoryPortionRequest":0.5}`, ""),
+		Entry("template with old memory names", "template", "--gpu-portion-request 0.5", `{"gpuPortionRequest":0.5}`, ""),
+		Entry("explicit mode overriding a template", "template", "--gpu-compute-mode sm-sharing", `{"gpuComputeMode":"sm-sharing"}`, ""),
 	)
 })

@@ -13,6 +13,7 @@ import (
 	"net/http/httptest"
 	"slices"
 	"strings"
+	"time"
 
 	clusterapi "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/client/generated"
 	orgapi "github.com/dsx-ai-factory/run-ai/control-plane/org-unit-service/pkg/client/generated"
@@ -30,14 +31,18 @@ import (
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/database/dao_crud"
 	workloadtest "github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/test"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/testing_crud"
+	events "github.com/dsx-ai-factory/run-ai/runai-application-packages/async-events"
 	"github.com/dsx-ai-factory/run-ai/runai-application-packages/testutils"
+	assetsapi "github.com/dsx-ai-factory/run-ai/runai-clients/assets-service-client/generated"
 	policyapi "github.com/dsx-ai-factory/run-ai/runai-clients/policy-service-client/generated"
 	manager "github.com/dsx-ai-factory/run-ai/runai-clients/workloads-manager-client/generated"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/common/cluster-capabilities/checker"
 	checkerCluster "github.com/dsx-ai-factory/run-ai/runai-cluster/common/cluster-capabilities/clients/cluster"
+	"github.com/google/uuid"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	corev1 "k8s.io/api/core/v1"
+	lwsv1 "sigs.k8s.io/lws/api/leaderworkerset/v1"
 )
 
 type gpuManifestRecorder struct {
@@ -117,6 +122,7 @@ var _ = Describe("GPU selection over the workload HTTP API", func() {
 		policies.SetMock(policies.SimpleMockClientFactory{})
 		assets.SetMock(assets.NewSimpleMock())
 		cluster := workloadtest.BuildDisplayedCluster(project.ClusterId, "3.1.0", nil)
+		cluster.SetDomain("https://cluster.example.com")
 		checkerCluster.SetMock(checkerCluster.NewSimpleMockClient().WithCluster(project.ClusterId, cluster))
 		checker.InitClusterCapabilitiesChecker("", workloadtest.GetDefaultClustersCacheConfig(), "")
 		clusterClient := clusterMock.NewSimpleMock().WithDefaultNodePool(project.ClusterId).WithNodePools(project.ClusterId, "h100", "cpu").WithCluster(project.ClusterId, &cluster)
@@ -154,7 +160,7 @@ var _ = Describe("GPU selection over the workload HTTP API", func() {
 		settings := &backendMock.TenantSettingsClient{}
 		router = api.NewRouter(api.NewWorkspacesAPIController(NewWorkspacesService(settings)), api.NewTrainingsAPIController(NewTrainingsService(settings)),
 			api.NewInferencesAPIController(NewInferencesService(settings)), api.NewWorkloadTemplatesAPIController(NewTemplatesService()),
-			api.NewDistributedAPIController(NewDistributedService(settings)))
+			api.NewDistributedAPIController(NewDistributedService(settings)), api.NewDistributedInferencesAPIController(NewDistributedInferenceService(settings)))
 		DeferCleanup(func() {
 			Expect(dao_crud.DbDeleteWorkloadV2Snapshots(ctx, project.TenantId, recorder.createdIDs, nil)).To(BeNil())
 			workloadtest.CleanTables()
@@ -509,6 +515,180 @@ var _ = Describe("GPU selection over the workload HTTP API", func() {
 		Entry("training honors the explicit custom device label", "trainings", "Model-X", customResource, customLabel, false),
 		Entry("inference warns when H100 appears only under a different label key", "inferences", "H100", customResource, customLabel, true),
 	)
+	Context("compute asset GPU type", func() {
+		var assetID string
+		var flat assetsapi.SupersetSpec
+
+		BeforeEach(func() {
+			meta := assetsapi.NewAssetMeta("gpu-compute", assetsapi.SCOPE_TENANT, uuid.NewString(), assetsapi.ASSETKIND_COMPUTE, workloadtest.TestUser, time.Now(), workloadtest.TestUser, time.Now())
+			assetID = meta.Id
+			flat = assetsapi.SupersetSpec{}
+			compute := assetsapi.DistributedInferenceLeaderWorkerSpecCompute{}
+			compute.SetGpuDevicesRequest(1)
+			flat.SetCompute(compute)
+			assets.SetMock(assets.NewSimpleMock().WithAssetMeta(meta).
+				WithMapping(api.WORKLOADTYPE_WORKSPACE, assetID, &flat).
+				WithMapping(api.WORKLOADTYPE_DISTRIBUTED, assetID, &flat).
+				WithMapping(api.WORKLOADTYPE_DISTRIBUTED_INFERENCE, assetID, &flat))
+		})
+
+		DescribeTable("resolves template GPU placement through the normal merge", func(savedModel string) {
+			const templates = "/api/v1/workload-templates/workspaces"
+			spec := map[string]string{"image": "ubuntu"}
+			if savedModel != "" {
+				spec["gpuType"] = savedModel
+			}
+			raw := request(http.MethodPost, templates, map[string]any{
+				"meta":   map[string]string{"name": "linked-gpu", "scopeType": "project", "scopeId": project.ProjectIdStr},
+				"assets": map[string]string{"compute": assetID}, "spec": spec,
+			}, http.StatusOK)
+			var template api.WorkspaceTemplate
+			Expect(json.Unmarshal(raw, &template)).To(Succeed())
+			checkModel := func(name, expected string) {
+				GinkgoHelper()
+				raw := request(http.MethodGet, templates+"/"+template.Meta.Id, nil, http.StatusOK)
+				var saved api.WorkspaceTemplate
+				Expect(json.Unmarshal(raw, &saved)).To(Succeed())
+				if savedModel == "" {
+					Expect(saved.Spec.GpuType).To(BeNil())
+				} else {
+					Expect(saved.Spec.GpuType).To(HaveValue(Equal(savedModel)))
+				}
+				if expected == "" {
+					Expect(saved.CombinedSpec.GpuType).To(BeNil())
+				} else {
+					Expect(saved.CombinedSpec.GpuType).To(HaveValue(Equal(expected)))
+				}
+				preview, err := (UnifiedWorkloadRequest{WorkloadType: api.WORKLOADTYPE_WORKSPACE, TemplateId: &template.Meta.Id, ClusterId: &project.ClusterId}).Exec(ctx)
+				Expect(err).To(BeNil())
+				Expect(preview.Spec.Get().Worker.Get().GetGpuType()).To(Equal(expected))
+				request(http.MethodPost, "/api/v1/workloads/workspaces", map[string]any{
+					"name": name, "clusterId": project.ClusterId, "projectId": project.ProjectIdStr, "templateId": template.Meta.Id,
+				}, http.StatusAccepted)
+				assertPlacement(nvidia, nvidiaLabel, expected, 1)
+			}
+			checkModel("initial", savedModel)
+			event := &events.AssetModified{TenantId: project.TenantIdStr, AssetId: assetID}
+			flat.SetGpuType("A100")
+			Expect(AssetModified(ctx, event)).To(Succeed())
+			expected := savedModel
+			if expected == "" {
+				expected = "A100"
+			}
+			checkModel("changed", expected)
+			flat.UnsetGpuType()
+			Expect(AssetModified(ctx, event)).To(Succeed())
+			checkModel("cleared", savedModel)
+		},
+			Entry("a saved model wins over the linked asset", "H100"),
+			Entry("an unset model follows the linked asset", ""),
+		)
+
+		checkGPUReplica := func(spec corev1.PodSpec, model string) {
+			GinkgoHelper()
+			Expect(spec.Containers).NotTo(BeEmpty())
+			Expect(spec.Containers[0].Resources.Requests).To(HaveKey(corev1.ResourceName(nvidia)))
+			requirement := corev1.NodeSelectorRequirement{Key: nvidiaLabel, Operator: corev1.NodeSelectorOpIn, Values: []string{model}}
+			terms := spec.Affinity.NodeAffinity.RequiredDuringSchedulingIgnoredDuringExecution.NodeSelectorTerms
+			Expect(terms).NotTo(BeEmpty())
+			for _, term := range terms {
+				Expect(term.MatchExpressions).To(ContainElement(requirement))
+			}
+		}
+
+		checkCPUReplica := func(spec corev1.PodSpec) {
+			GinkgoHelper()
+			Expect(spec.Containers).NotTo(BeEmpty())
+			Expect(spec.Containers[0].Resources.Requests).NotTo(HaveKey(corev1.ResourceName(nvidia)))
+			affinity, err := json.Marshal(spec.Affinity)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(string(affinity)).NotTo(ContainSubstring(nvidiaLabel))
+		}
+
+		It("applies a leader-only compute asset to the distributed inference leader pod", func() {
+			flat.SetGpuType("A100")
+			raw := request(http.MethodPost, "/api/v1/workloads/distributed-inferences", map[string]any{
+				"name": "leader-asset", "projectId": project.ProjectIdStr, "clusterId": project.ClusterId,
+				"assets": map[string]any{"leader": map[string]string{"compute": assetID}},
+				"spec": map[string]any{
+					"workers": 1, "replicas": 1, "servingPort": map[string]any{"port": 8080, "protocol": "http"},
+					"leader": map[string]string{"image": "leader-image"}, "worker": map[string]string{"image": "worker-image"},
+				},
+			}, http.StatusAccepted)
+			var created workloadsapi.SupersetWorkload
+			Expect(json.Unmarshal(raw, &created)).To(Succeed())
+			Expect(created.Warnings).To(HaveLen(1))
+			Expect(created.Warnings[0].Field).To(Equal("spec.leader.gpuType"))
+
+			var submitted lwsv1.LeaderWorkerSet
+			data, err := json.Marshal(recorder.getResponse.Workload.WorkloadManifest)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(json.Unmarshal(data, &submitted)).To(Succeed())
+			templates := submitted.Spec.LeaderWorkerTemplate
+			checkGPUReplica(templates.LeaderTemplate.Spec, "A100")
+			checkCPUReplica(templates.WorkerTemplate.Spec)
+		})
+
+		It("applies the compute asset to the MPI worker and leaves the inherited launcher CPU-only", func() {
+			flat.SetGpuType("A100")
+			raw := request(http.MethodPost, "/api/v1/workloads/distributed", map[string]any{
+				"name": "mpi-asset", "projectId": project.ProjectIdStr, "clusterId": project.ClusterId, "masterSpecSameAsWorker": true,
+				"assets": map[string]string{"compute": assetID},
+				"spec":   map[string]any{"distributedFramework": "MPI", "numWorkers": 1, "image": "ubuntu"},
+			}, http.StatusAccepted)
+			var created workloadsapi.SupersetWorkload
+			Expect(json.Unmarshal(raw, &created)).To(Succeed())
+			Expect(created.Warnings).To(HaveLen(1))
+			Expect(created.Warnings[0].Field).To(Equal("spec.gpuType"))
+			var job struct {
+				Spec struct {
+					MPIReplicaSpecs map[string]struct{ Template corev1.PodTemplateSpec }
+				}
+			}
+			data, err := json.Marshal(recorder.getResponse.Workload.WorkloadManifest)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(json.Unmarshal(data, &job)).To(Succeed())
+			checkGPUReplica(job.Spec.MPIReplicaSpecs["Worker"].Template.Spec, "A100")
+			checkCPUReplica(job.Spec.MPIReplicaSpecs["Launcher"].Template.Spec)
+		})
+
+		DescribeTable("applies the existing workload submission rules", func(override, expected string, locked bool, status int) {
+			flat.SetGpuType("A100")
+			spec := map[string]string{"image": "ubuntu"}
+			if override != "" {
+				spec["gpuType"] = override
+			}
+			if locked {
+				var policy policyapi.WorkspacePolicyDefaultsAndRulesV2
+				Expect(json.Unmarshal([]byte(`{"defaults":{"gpuType":"A100"},"rules":{"gpuType":{"canEdit":false}}}`), &policy)).To(Succeed())
+				policies.SetMock(policies.SimpleMockClientFactory{SimpleMockClient: policies.SimpleMockClient{EffectiveWorkspacePolicyV2: &policy}})
+			}
+			raw := request(http.MethodPost, "/api/v1/workloads/workspaces", map[string]any{
+				"name": "asset-submission", "projectId": project.ProjectIdStr, "clusterId": project.ClusterId,
+				"assets": map[string]string{"compute": assetID}, "spec": spec,
+			}, status)
+			if status == http.StatusBadRequest {
+				Expect(string(raw)).To(ContainSubstring("gpuType"))
+				return
+			}
+			var created workloadsapi.SupersetWorkload
+			Expect(json.Unmarshal(raw, &created)).To(Succeed())
+			Expect(created.Spec.GetGpuType()).To(Equal(expected))
+			if expected == "A100" {
+				Expect(created.Warnings).To(HaveLen(1))
+				Expect(created.Warnings[0].Code).To(Equal(gpuTypeNotFound))
+			} else {
+				Expect(created.Warnings).To(BeEmpty())
+			}
+			assertPlacement(nvidia, nvidiaLabel, expected, 1)
+		},
+			Entry("unavailable asset model is retained with a warning", "", "A100", false, http.StatusAccepted),
+			Entry("explicit model overrides the asset", "H100", "H100", false, http.StatusAccepted),
+			Entry("explicit any clears the placement", "any", "", false, http.StatusAccepted),
+			Entry("project policy rejects a conflicting override", "H100", "", true, http.StatusBadRequest),
+		)
+	})
+
 	It("retains custom accelerator placement from template through read, copy and resume", func() {
 		const templates = "/api/v1/workload-templates/workspaces"
 		const workspaces = "/api/v1/workloads/workspaces"

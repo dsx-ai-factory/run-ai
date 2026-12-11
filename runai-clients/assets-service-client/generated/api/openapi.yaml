@@ -13072,6 +13072,14 @@ components:
       minLength: 1
       nullable: true
       type: string
+    ComputeAssetGpuType:
+      description: Exact GPU model label required by the compute asset. Omit or set
+        to null for any GPU model. The lowercase string "any" is reserved and rejected.
+      example: NVIDIA-H100-80GB-HBM3
+      maxLength: 63
+      minLength: 1
+      nullable: true
+      type: string
     LargeShmRequest:
       description: A large /dev/shm device to mount into a container running the created
         workload. An shm is a shared file system mounted on RAM.
@@ -13110,6 +13118,7 @@ components:
         largeShmRequest: false
         cpuCoreRequest: 0.5
         gpuPortionLimit: 0.5
+        gpuType: NVIDIA-H100-80GB-HBM3
       properties:
         cpuCoreLimit:
           description: "Limitations on the number of CPUs consumed by the workload\
@@ -13229,6 +13238,15 @@ components:
           type: number
         gpuRequestType:
           $ref: '#/components/schemas/GpuRequestType'
+        gpuType:
+          description: Exact GPU model label required by the compute asset. Omit or
+            set to null for any GPU model. The lowercase string "any" is reserved
+            and rejected.
+          example: NVIDIA-H100-80GB-HBM3
+          maxLength: 63
+          minLength: 1
+          nullable: true
+          type: string
         largeShmRequest:
           description: A large /dev/shm device to mount into a container running the
             created workload. An shm is a shared file system mounted on RAM.
@@ -13296,6 +13314,7 @@ components:
           largeShmRequest: false
           cpuCoreRequest: 0.5
           gpuPortionLimit: 0.5
+          gpuType: NVIDIA-H100-80GB-HBM3
         usedBy:
           assets:
             compute:
@@ -13427,6 +13446,7 @@ components:
             largeShmRequest: false
             cpuCoreRequest: 0.5
             gpuPortionLimit: 0.5
+            gpuType: NVIDIA-H100-80GB-HBM3
           usedBy:
             assets:
               compute:
@@ -13541,6 +13561,7 @@ components:
             largeShmRequest: false
             cpuCoreRequest: 0.5
             gpuPortionLimit: 0.5
+            gpuType: NVIDIA-H100-80GB-HBM3
           usedBy:
             assets:
               compute:
