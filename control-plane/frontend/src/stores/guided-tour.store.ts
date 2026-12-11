@@ -18,14 +18,17 @@ import {
   OVERVIEW_GUIDED_TOUR_STEPS,
   getProjectGuidedTourSteps,
   getDepartmentGuidedTourSteps,
+  getNodePoolGuidedTourSteps,
   type ProjectTourOptions,
   type DepartmentTourOptions,
+  type INodePoolTourOptions,
 } from "@/services/guided-tour.service/guided-tours";
 import {
   DEFAULT_CONFIG,
   OVERVIEW_TOUR_CONFIG,
   PROJECT_TOUR_CONFIG,
   DEPARTMENT_TOUR_CONFIG,
+  NODE_POOL_TOUR_CONFIG,
 } from "@/services/guided-tour.service/guided-tour-configs";
 import { usePermissionStore } from "./permissions.store";
 import { Action, ResourceType } from "@/swagger-models/authorization-client";
@@ -104,6 +107,8 @@ export const useGuidedTourStore = defineStore("GuidedTour", {
 
     // Flag to track if department was created successfully (used by nextOn eventCondition)
     departmentCreatedSuccessfully: false,
+
+    isNodePoolTourActive: false,
 
     // Current step data
     currentStep: null as TourStep | null,
@@ -200,6 +205,8 @@ export const useGuidedTourStore = defineStore("GuidedTour", {
       this.departmentTourCreateCallback = null;
       this.departmentTourCompletionCallback = null;
       this.departmentCreatedSuccessfully = false;
+
+      this.isNodePoolTourActive = false;
 
       // Clean up current state
       guidedTourService.removeOverlay(this.tourState);
@@ -979,6 +986,25 @@ export const useGuidedTourStore = defineStore("GuidedTour", {
       // Execute the callback after destroy to navigate to the correct step
       if (callback) {
         callback();
+      }
+    },
+    openNodePoolGuidedTour(options: INodePoolTourOptions): void {
+      if (this.isActive) {
+        this.destroy();
+      }
+
+      this.isNodePoolTourActive = true;
+
+      this.setConfig(NODE_POOL_TOUR_CONFIG);
+      this.setSteps(getNodePoolGuidedTourSteps(options));
+      this.initialize();
+      this.drive(0);
+    },
+    // The creation form calls this once the node pool exists; a click listener with a timeout would leave the
+    // first step's popover behind when creation is slow.
+    continueNodePoolTourAfterCreate(): void {
+      if (this.isNodePoolTourActive && this.isFirstStep) {
+        this.moveNext();
       }
     },
     async setWorkloadTourAllowed(): Promise<void> {

@@ -10,7 +10,11 @@ import { ForbiddenError } from "@/models/http-response.model";
 import { usePermissionStore } from "@/stores/permissions.store";
 import { useAppStore } from "@/stores/app.store";
 import { requestToLeave } from "@/services/infra/router.service/router.service";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { useGuidedTourStore } from "@/stores/guided-tour.store";
+import { STORAGE_KEYS } from "@/models/storage.model";
+import { storageUtil } from "@/utils/storage.util";
+import { Action, ResourceType } from "@/swagger-models/authorization-client";
 import NodePoolApp from "../node-pool-app.vue";
 import NodePoolEdit from "./node-pool-edit.vue";
 import { NODE_POOL_ROUTE_NAMES } from "@/router/node-pool.routes/node-pool.routes.names";
@@ -173,6 +177,135 @@ describe("shared node pool new/edit entry", () => {
     await router.push("/node-pools/new");
     await flushPromises();
     expect(wrapper.text()).toContain("New node pool");
+    wrapper.unmount();
+  });
+});
+
+describe("node pool guided tour entry", () => {
+  beforeEach(() => localStorage.clear());
+
+  async function mountAt(path: string) {
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: "/node-pools", name: NODE_POOL_ROUTE_NAMES.NODE_POOL_INDEX, component: { template: "<p>Index</p>" } },
+        { path: "/node-pools/new", name: NODE_POOL_ROUTE_NAMES.NODE_POOL_NEW, component: NodePoolEdit },
+        { path: "/node-pools/edit/:id", name: NODE_POOL_ROUTE_NAMES.NODE_POOL_EDIT, component: NodePoolEdit },
+      ],
+    });
+    await router.push(path);
+    await router.isReady();
+    const pinia = createTestingPinia({ createSpy: vi.fn });
+    const wrapper = mount(
+      { template: "<router-view />" },
+      {
+        global: {
+          plugins: [Quasar, pinia, router],
+          stubs: {
+            NodePoolEditFormV2: {
+              name: "NodePoolEditFormV2",
+              emits: ["created", "leave-approved"],
+              template: "<p>New node pool</p>",
+            },
+            ExploreNewExperienceDialog: {
+              name: "ExploreNewExperienceDialog",
+              props: ["modelValue", "entityType"],
+              emits: ["skip", "start-tour", "update:model-value"],
+              template: "<p v-if='modelValue'>Tour dialog</p>",
+            },
+            NodePoolScheduling: { template: "<p>Scheduling</p>" },
+            NodePoolIdentity: { template: "<p>Identity</p>" },
+          },
+        },
+      },
+    );
+    await flushPromises();
+    return { wrapper, router, tourStore: useGuidedTourStore(pinia), permissionStore: usePermissionStore(pinia) };
+  }
+
+  it("offers the tour on the first visit to the creation form", async () => {
+    const { wrapper } = await mountAt("/node-pools/new");
+
+    expect(wrapper.text()).toContain("Tour dialog");
+    expect(wrapper.findComponent({ name: "ExploreNewExperienceDialog" }).props("entityType")).toBe("node-pool");
+    wrapper.unmount();
+  });
+
+  it("doesn't offer it again once seen, unless opened from Help > Guided steps", async () => {
+    storageUtil.save(STORAGE_KEYS.NODE_POOL_TOUR_SEEN, true);
+
+    const seen = await mountAt("/node-pools/new");
+    expect(seen.wrapper.text()).not.toContain("Tour dialog");
+    seen.wrapper.unmount();
+
+    const fromHelp = await mountAt("/node-pools/new?startTour=true");
+    expect(fromHelp.wrapper.text()).toContain("Tour dialog");
+    fromHelp.wrapper.unmount();
+  });
+
+  it("doesn't offer it when editing an existing node pool", async () => {
+    const { wrapper } = await mountAt("/node-pools/edit/saved?startTour=true");
+
+    expect(wrapper.findComponent({ name: "ExploreNewExperienceDialog" }).exists()).toBe(false);
+    wrapper.unmount();
+  });
+
+  it("marks the tour as seen when it is skipped", async () => {
+    const { wrapper, tourStore } = await mountAt("/node-pools/new");
+
+    wrapper.findComponent({ name: "ExploreNewExperienceDialog" }).vm.$emit("skip");
+
+    expect(storageUtil.get(STORAGE_KEYS.NODE_POOL_TOUR_SEEN)).toBe(true);
+    expect(tourStore.openNodePoolGuidedTour).not.toHaveBeenCalled();
+    wrapper.unmount();
+  });
+
+  it.each([true, false])("starts the tour with canViewDepartments=%s from the user's permissions", async (canView) => {
+    const { wrapper, tourStore, permissionStore } = await mountAt("/node-pools/new");
+    vi.mocked(permissionStore.hasPermission).mockImplementation(
+      (resource, action) => resource === ResourceType.Department && action === Action.Read && canView,
+    );
+
+    wrapper.findComponent({ name: "ExploreNewExperienceDialog" }).vm.$emit("start-tour");
+
+    expect(tourStore.openNodePoolGuidedTour).toHaveBeenCalledWith({ canViewDepartments: canView });
+    expect(storageUtil.get(STORAGE_KEYS.NODE_POOL_TOUR_SEEN)).toBe(true);
+    wrapper.unmount();
+  });
+
+  it("advances the tour on Create & continue and ends it on Create & close", async () => {
+    const pool = { id: "saved", name: "saved-pool", clusterId: "cluster" };
+    const continued = await mountAt("/node-pools/new");
+    continued.tourStore.isNodePoolTourActive = true;
+    const form = continued.wrapper.findComponent({ name: "NodePoolEditFormV2" });
+    form.vm.$emit("leave-approved");
+    form.vm.$emit("created", pool, {}, "continue");
+    await flushPromises();
+    expect(continued.tourStore.continueNodePoolTourAfterCreate).toHaveBeenCalled();
+    expect(continued.tourStore.destroy).not.toHaveBeenCalled();
+    expect(continued.router.currentRoute.value.name).toBe(NODE_POOL_ROUTE_NAMES.NODE_POOL_EDIT);
+    continued.wrapper.unmount();
+
+    const closed = await mountAt("/node-pools/new");
+    closed.tourStore.isNodePoolTourActive = true;
+    const closedForm = closed.wrapper.findComponent({ name: "NodePoolEditFormV2" });
+    closedForm.vm.$emit("leave-approved");
+    closedForm.vm.$emit("created", pool, {}, "close");
+    await flushPromises();
+    expect(closed.tourStore.destroy).toHaveBeenCalled();
+    expect(closed.tourStore.continueNodePoolTourAfterCreate).not.toHaveBeenCalled();
+    closed.wrapper.unmount();
+  });
+
+  it("ends the tour when the wizard is left", async () => {
+    storageUtil.save(STORAGE_KEYS.NODE_POOL_TOUR_SEEN, true);
+    const { wrapper, router, tourStore } = await mountAt("/node-pools/edit/saved?stepName=scheduling");
+    tourStore.isNodePoolTourActive = true;
+
+    await router.push("/node-pools");
+    await flushPromises();
+
+    expect(tourStore.destroy).toHaveBeenCalled();
     wrapper.unmount();
   });
 });
