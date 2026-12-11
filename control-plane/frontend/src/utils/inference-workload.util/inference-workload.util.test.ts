@@ -15,6 +15,7 @@ import {
 import { ENimAccessModelMethod } from "@/components/workload-creation/hybrid-nim-model-section/nim-access-model/nim-access-model.model";
 
 import {
+  NIM_IMAGE_FOR_HF_MODELS,
   ARGS_PREFIX_FOR_TGI,
   ARGS_PREFIX_FOR_VLLM,
   EInferenceArchitecture,
@@ -1816,8 +1817,35 @@ describe("inference-workload.util", () => {
     });
   });
 
+  describe("NIM model selection", () => {
+    it("restores NGC model images and hides resources when a source has no model", () => {
+      expect(inferenceWorkloadUtil.getNimModelSelection({ image: "nvcr.io/nim/meta/llama" }).name).toBe("meta/llama");
+      expect(inferenceWorkloadUtil.getNimModelSelection({}).name).toBe("");
+      expect(inferenceWorkloadUtil.getNimModelSelection({ image: "nvcr.io/nim/" }).name).toBe("");
+    });
+
+    it("derives a saved Hugging Face selection from its model variable, independent of the runtime image", () => {
+      const image = NIM_IMAGE_FOR_HF_MODELS;
+      expect(inferenceWorkloadUtil.getNimModelSelection({ image }).name).toBe("");
+      const environmentVariables = [{ name: ENimEnvVariableNames.NimModelName, value: "hf://meta/llama" }];
+      expect(inferenceWorkloadUtil.getNimModelSelection({ image, environmentVariables })).toEqual({
+        source: "hugging-face",
+        name: "meta/llama",
+      });
+    });
+  });
+
   describe("getHFModelNameFromArgs", () => {
     const { getHFModelNameFromArgs } = inferenceWorkloadUtil;
+
+    it.each([
+      ["--max-model-len 1024", ""],
+      ["--model --dtype auto", ""],
+      ["--model-id foo/bar --dtype auto", "foo/bar"],
+      ['--model="foo/bar" --max-model-len 4096', "foo/bar"],
+    ])("reads only the model argument from %s", (args, expected) => {
+      expect(getHFModelNameFromArgs(args)).toBe(expected);
+    });
 
     it("should extract model name for TGI prefix", () => {
       const modelName = "my-tgi-model";

@@ -1560,7 +1560,7 @@ test.describe(
                 logger.debug(`NIM inference: ${inferenceName} copied successfully!`);
             });
 
-            test('should support modifying advanced setup fields, navigating back to NIM configuration, and completing submission with the origin data', async function () {
+            test('keeps the selected model and edited GPU count in Advanced setup', async function () {
                 const port: number = 4000;
                 const servingPort: IServingPortOptions = {
                     port,
@@ -1569,7 +1569,6 @@ test.describe(
                     }
                 };
 
-                const dataSourceName = objectGenerator.generateNameByPrefix('inf-nfs-storage');
                 await inferenceFlatUIUtil.createNimFlatWorkload({
                     clusterName: flowRootState.cluster.name,
                     projectName: project.name,
@@ -1606,13 +1605,8 @@ test.describe(
 
                 await nimElementValidationUtils.expectEnvironmentVariables(environmentVariables);
 
-                // change the environment and compute data
-                await inferenceFlatUIUtil.fillEnvironmentData({ assetName: 'gpt2' });
-                await inferenceFlatUIUtil.fillComputeData({ assetName: 'two-gpus' });
-                await inferenceFlatUIUtil.fillDataSourceData({ nfs: dataSourceName });
-
-                // go back to the nim page
-                await inference.locator('[aid="model-section"] [aid="back-btn"]').click();
+                await inferenceFlatUIUtil.fillComputeData({ gpu: { devicesInput: '2' } });
+                expect(await inference.locator('[aid="model-section"] [aid="back-btn"]').count()).to.equal(0);
 
                 // submit the inference
                 await inference.clickOnCreateInferenceBtn();
@@ -1623,7 +1617,7 @@ test.describe(
                 );
 
                 expectNimWorkload(inferenceWorkload, inferenceName, servingPort, environmentVariables, false);
-                logger.debug(`NIM inference: ${inferenceName} copied successfully!`);
+                expect(inferenceWorkload.spec.compute.gpuDevicesRequest).to.equal(2);
             });
 
             test('should check that the nim label is added to the workload', async function () {
