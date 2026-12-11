@@ -855,3 +855,17 @@ func annotationPreCopy(origin client.Object, existing client.Object) {
 	}
 	origin.SetAnnotations(originAnnotations)
 }
+
+// syncCounterAheadOfBackend reports whether a stored sync counter is past the
+// backend's highest update. The backend numbers updates from a database
+// sequence, so this happens after the cluster is attached to a control plane
+// with a new database; requesting updates after the stale counter would skip
+// every update until the sequence catches up. A highest update of 0 is not
+// trusted: the backend also reports 0 when it fails to read the sequence.
+func syncCounterAheadOfBackend(kind string, syncCounter int64, highestSysUpdate *int64) bool {
+	if highestSysUpdate == nil || *highestSysUpdate <= 0 || *highestSysUpdate >= syncCounter {
+		return false
+	}
+	log.Warn().Msgf("%s sync counter %d is ahead of the backend's highest update %d, resetting it to 0", kind, syncCounter, *highestSysUpdate)
+	return true
+}

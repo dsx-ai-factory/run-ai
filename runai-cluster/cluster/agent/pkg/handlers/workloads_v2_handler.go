@@ -151,6 +151,12 @@ func (w *WorkloadsV2Handler) Handle() error {
 		syncReport.numWorkloads = numWorkloads
 
 		if numWorkloads == 0 {
+			if backendWorkloads.SystemInfo != nil && syncCounterAheadOfBackend("workloads v2", w.updateCount, backendWorkloads.SystemInfo.HighestUpdate) {
+				if setErr := w.setSyncCounter(0); setErr != nil {
+					return setErr
+				}
+				continue
+			}
 			log.Debug().Msgf("No v2 workloads to handle for update count > %d", w.updateCount)
 			break
 		}
