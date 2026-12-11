@@ -17,12 +17,14 @@ import (
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-and-policies/composer/notifications"
 	workloadsApi "github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/client/generated"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/clients/clusterservice"
+	"github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/database/models_crud"
 	testing_pkg "github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/test"
 	"github.com/dsx-ai-factory/run-ai/runai-application-packages/convutils"
 	workloadMgrApi "github.com/dsx-ai-factory/run-ai/runai-clients/workloads-manager-client/generated"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/common/cluster-capabilities/checker"
 	checkerClusterClient "github.com/dsx-ai-factory/run-ai/runai-cluster/common/cluster-capabilities/clients/cluster"
 	"github.com/stretchr/testify/require"
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 )
 
 func TestProjectDistributedInferenceSpec(t *testing.T) {
@@ -99,6 +101,8 @@ func TestAnyWorkloadSubmitterDinfCreateReturnsConnectionMetadata(t *testing.T) {
 	require.Empty(t, workerEnvironment.Connections)
 }
 
+const dinfClusterIDForTest = "dinf-connections-cluster"
+
 func newDinfSpecForTest() *workloadsApi.DistributedInferenceSpecSpec {
 	spec := workloadsApi.NewDistributedInferenceSpecSpec()
 	spec.SetWorkers(1)
@@ -119,8 +123,21 @@ func newDinfSpecForTest() *workloadsApi.DistributedInferenceSpecSpec {
 
 func newDinfCreateContextForTest(t *testing.T, spec *workloadsApi.DistributedInferenceSpecSpec) (*workloadContext, *notifications.NotificationsComposer) {
 	t.Helper()
-	const clusterID = "dinf-connections-cluster"
-	displayedCluster := testing_pkg.BuildDisplayedCluster(clusterID, "3.0.0", nil)
+	return newDinfCreateContextForClusterVersionForTest(t, spec, "3.0.0")
+}
+
+func newDinfCreateContextForClusterVersionForTest(
+	t *testing.T,
+	spec *workloadsApi.DistributedInferenceSpecSpec,
+	clusterVersion string,
+) (*workloadContext, *notifications.NotificationsComposer) {
+	t.Helper()
+	const clusterID = dinfClusterIDForTest
+	displayedCluster := testing_pkg.BuildDisplayedCluster(clusterID, clusterVersion, nil)
+	// The leader auth sidecar is built from the image that the cluster reports.
+	clusterConfig := displayedCluster.Status.Get().GetConfig()
+	clusterConfig.SetRunaiOauth2ProxyImage("test.registry/oauth2-proxy:test")
+	displayedCluster.Status.Get().SetConfig(clusterConfig)
 
 	originalCapabilitiesClient := checkerClusterClient.Get()
 	checkerClusterClient.SetMock(checkerClusterClient.NewSimpleMockClient().WithCluster(clusterID, displayedCluster))
@@ -131,7 +148,7 @@ func newDinfCreateContextForTest(t *testing.T, spec *workloadsApi.DistributedInf
 	})
 
 	originalClusterService := clusterservice.Get()
-	clusterservice.SetMock(clientsclusterservice.NewSimpleMock().WithCluster(clusterID, &displayedCluster))
+	clusterservice.SetMock(clientsclusterservice.NewSimpleMock().WithCluster(clusterID, &displayedCluster).WithDefaultNodePool(clusterID))
 	t.Cleanup(func() { clusterservice.SetMock(originalClusterService) })
 
 	supersetSpec := workloadsApi.NewSupersetSpec()
@@ -231,6 +248,85 @@ func TestAnyWorkloadSubmitterDinfCreateCarriesInferenceRouting(t *testing.T) {
 				routing := configuration.GetInferenceRouting()
 				require.True(t, routing.GetLoadAwareRouting())
 			}
+		})
+	}
+}
+
+// The cluster version decides how a protected serving port is protected, on
+// submit and on update: the networking plugin's standalone auth proxy from 3.1,
+// the leader's oauth2-proxy sidecar before. Load-aware routing uses the
+// standalone proxy on every cluster.
+func TestAnyWorkloadSubmitterDinfProtectsServingPortByClusterVersion(t *testing.T) {
+	const servingPort = int32(8080)
+	for _, tc := range []struct {
+		name             string
+		clusterVersion   string
+		loadAwareRouting bool
+		standaloneProxy  bool
+	}{
+		{name: "leader sidecar on the last version before support", clusterVersion: "3.0.99"},
+		{name: "standalone auth proxy from 3.1", clusterVersion: "3.1.0", standaloneProxy: true},
+		{name: "load-aware routing before 3.1 uses the standalone auth proxy", clusterVersion: "3.0.99", loadAwareRouting: true, standaloneProxy: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			spec := newDinfSpecForTest()
+			spec.ServingPort.Get().SetAuthorizationType(workloadsApi.DISTRIBUTEDINFERENCESERVINGPORTACCESSAUTHORIZATIONTYPEENUM_AUTHENTICATED_USERS)
+			if tc.loadAwareRouting {
+				spec.SetLoadAwareRouting(true)
+			}
+			wc, _ := newDinfCreateContextForClusterVersionForTest(t, spec, tc.clusterVersion)
+
+			requireServingPortProtection := func(t *testing.T, manifest map[string]interface{}, configuration *workloadMgrApi.WorkloadV2Configuration) {
+				t.Helper()
+				require.NotNil(t, configuration)
+				require.Len(t, configuration.Networking, 1)
+				require.Len(t, configuration.Networking[0].Services, 1)
+				service := configuration.Networking[0].Services[0]
+				serviceSpec := service.GetSpec()
+				require.Len(t, serviceSpec.Ports, 1)
+				leaderContainers, found, err := unstructured.NestedSlice(manifest, "spec", "leaderWorkerTemplate", "leaderTemplate", "spec", "containers")
+				require.NoError(t, err)
+				require.True(t, found)
+
+				require.Equal(t, tc.standaloneProxy, service.HasAuthorization())
+				if tc.standaloneProxy {
+					require.Equal(t, servingPort, serviceSpec.Ports[0].GetTargetPort())
+					require.Len(t, leaderContainers, 1)
+					return
+				}
+				require.Equal(t, composer.Oauth2ContainerDefaultPort, serviceSpec.Ports[0].GetTargetPort())
+				require.Len(t, leaderContainers, 2)
+			}
+
+			t.Run("submit", func(t *testing.T) {
+				submission, submissionErr := (&AnyWorkloadSubmitterDinf{}).Create(context.Background(), wc)
+
+				require.Nil(t, submissionErr)
+				require.NotNil(t, submission)
+				requireServingPortProtection(t, submission.Request.Manifest, submission.Request.Metadata.Configuration)
+			})
+
+			t.Run("update", func(t *testing.T) {
+				existingWorkload := &workloadMgrApi.WorkloadV2GetResponse{}
+				existingWorkload.Workload.Metadata.ProjectName = "project"
+				existingWorkload.Workload.WorkloadManifest = map[string]interface{}{
+					"metadata": map[string]interface{}{"name": "dist-inf-0123"},
+				}
+				mergedWorkload := &models_crud.Workload{
+					Name:      "dist-inf",
+					Namespace: "runai-project",
+					CreatedBy: "requester@example.com",
+					ClusterId: dinfClusterIDForTest,
+					Spec:      wc.spec,
+				}
+
+				update, updateErr := (&AnyWorkloadSubmitterDinf{}).Update(context.Background(), wc, "00000000-0000-0000-0000-000000000123", existingWorkload, mergedWorkload)
+
+				require.Nil(t, updateErr)
+				require.NotNil(t, update)
+				require.NotNil(t, update.Request.Metadata)
+				requireServingPortProtection(t, update.Request.Manifest, update.Request.Metadata.Configuration.Get())
+			})
 		})
 	}
 }

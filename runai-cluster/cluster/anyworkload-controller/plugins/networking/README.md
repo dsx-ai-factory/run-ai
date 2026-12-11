@@ -32,6 +32,7 @@ Setting **both** at once is rejected at admission with `field.Forbidden` on the 
 Validation rules largely mirror the legacy validator, applied per Endpoint, plus:
 - `services` is optional when `externalAccess` is provided. If present, it is currently capped at 1 (`field.TooMany` if `len > 1`); the slice is kept in the schema for forward compatibility.
 - K8s Service names must be unique across all Endpoints in the payload.
+- `auth` does not require `externalAccess`. An Endpoint with `auth` and no `externalAccess` gets the auth proxy Deployment and Service only. The proxy has no external host, so it is configured with its own Service address, `http://<service>-auth-proxy.<namespace>.svc.cluster.local/`. In-cluster callers send requests with a bearer token to that address; a request without a valid token is refused. The proxy serves plain HTTP, so the bearer token is not encrypted on the Pod network unless that network is encrypted, for example by service mesh mTLS or CNI encryption.
 - Mode (legacy vs annotation) is enforced mutually exclusive (see above).
 
 ### Inference routing (annotation mode)
@@ -305,7 +306,7 @@ instructions:
 |------|-----------------|------|
 | Present | Ingress/Route | `Ingress/Route → Auth Proxy → Workload Service → Pods` |
 | Absent | Ingress/Route | `Ingress/Route → Workload Service → Pods` |
-| Present | None | `Auth Proxy Service → Workload Service → Pods` (ClusterIP access) |
+| Present | None | `Auth Proxy Service → Workload Service → Pods` (ClusterIP access, annotation mode only) |
 | Absent | None | `Workload Service → Pods` (ClusterIP access) |
 
 ## Auth-Enabled Ingress Behavior
@@ -354,7 +355,7 @@ The plugin validates:
 - **Service definition**: Optional. If provided, must specify either `create` OR `ref` (mutually exclusive)
 - **Service selector**: When using `create`, service must have a `selector`
 - **Service reference with auth**: When using `ref`, `auth` is REQUIRED (if no auth needed, use plain Ingress instead)
-- **Auth requires external access**: When `auth` is present, `externalAccess` (Ingress or Route) is required
+- **Auth requires external access (legacy mode only)**: When `auth` is present, `externalAccess` (Ingress or Route) is required. Annotation mode accepts `auth` without `externalAccess`
 - **Authorization type**: `authorizationType` is required when auth section is present
 - **Authorized users**: `authorizedUsers` required when `authorizationType=authorizedUsers`
 - **Authorized groups**: `authorizedGroups` required when `authorizationType=authorizedGroups`

@@ -26,7 +26,11 @@ import (
 	gatewayv1 "sigs.k8s.io/gateway-api/apis/v1"
 )
 
-const upstreamURLFormat = "http://%s.%s.svc.cluster.local:%d"
+const (
+	clusterLocalServiceHostFormat = "%s.%s.svc.cluster.local"
+	clusterLocalServiceScheme     = "http"
+	upstreamURLFormat             = clusterLocalServiceScheme + "://" + clusterLocalServiceHostFormat + ":%d"
+)
 
 // HandleAdditionalResources dispatches on the configured input shape; see README "Input shapes".
 func (p *Plugin) HandleAdditionalResources(
