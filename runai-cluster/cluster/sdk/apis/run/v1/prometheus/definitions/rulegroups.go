@@ -2247,8 +2247,16 @@ func amdMetricsRule(amdMetric string) string {
 }
 
 func dcgmMetricsRule(dcgmMetric string) string {
+	return fmt.Sprintf(`%s or %s`, hostDcgmMetricsRule(dcgmMetric), inGuestDcgmMetricsRule(dcgmMetric))
+}
+
+func hostDcgmMetricsRule(dcgmMetric string) string {
 	return fmt.Sprintf(`label_replace(label_replace(label_replace(label_replace(%s, "pod_ip", "$1", "instance", "(.*):(.*)"), "pod_name", "$1", "exported_pod", "(.+)"), "pod_namespace", "$1", "exported_namespace", "(.+)"), "gpu_instance_id",
 	"$1", "GPU_I_ID", "(.+)") * on (pod_ip) group_left(node) kube_pod_info{created_by_name=~".*dcgm-exporter(-dra)?", pod_ip!=""} * on(node) group_left(nodepool) runai_node_nodepool_excluded`, dcgmMetric)
+}
+
+func inGuestDcgmMetricsRule(dcgmMetric string) string {
+	return fmt.Sprintf(`label_replace(label_replace(label_replace(%s, "pod_ip", "$1", "instance", "(.*):(.*)"), "pod_name", "$1", "pod", "(.+)"), "pod_namespace", "$1", "namespace", "(.+)") * on (pod_ip) group_left(node) topk(1, kube_pod_info{created_by_name!~".*dcgm-exporter(-dra)?", pod_ip!=""}) by (pod_ip) * on(node) group_left(nodepool) runai_node_nodepool_excluded`, dcgmMetric)
 }
 
 func gpuMetricsPerWholePodRule(runaiDcgmMetric string) string {
