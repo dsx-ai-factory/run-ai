@@ -62,6 +62,8 @@ const (
 
 	name      = runv1.RunaiPublicConfigMapName
 	namespace = runv1.DefaultNamespace
+
+	nvidiaMetricsComponentName = "nvidia-metrics"
 )
 
 const gatewayAPIGroupVersion = "gateway.networking.k8s.io/v1"
@@ -383,7 +385,7 @@ func getInGuestNvidiaStatus() runv1.PublicStatus {
 		Available: runv1.AvailableStatus(true),
 		Reason:    "",
 		Components: map[string]runv1.PublicStatus{
-			"nvidia-metrics": {
+			nvidiaMetricsComponentName: {
 				Available: runv1.AvailableStatus(true),
 				Reason:    "DCGM runs inside the sandboxed workload; metrics are scraped per pod",
 			},
@@ -396,7 +398,7 @@ func getUnavailableNvidiaStatus(nvidiaStackVerificationErr error) runv1.PublicSt
 		Available: runv1.AvailableStatus(false),
 		Reason:    errToString(nvidiaStackVerificationErr),
 		Components: map[string]runv1.PublicStatus{
-			"nvidia-metrics": {
+			nvidiaMetricsComponentName: {
 				Available: runv1.AvailableStatus(false),
 			},
 		},
@@ -408,7 +410,7 @@ func getAvailableNvidiaStatus(nvidiaExporterVerificationErr error, missingMetric
 		Available: runv1.AvailableStatus(true),
 		Reason:    "",
 		Components: map[string]runv1.PublicStatus{
-			"nvidia-metrics": {
+			nvidiaMetricsComponentName: {
 				Available: runv1.AvailableStatus(nvidiaExporterVerificationErr == nil && len(missingMetrics) == 0),
 				Reason:    getMissingMetricsErrorStr(nvidiaExporterVerificationErr, missingMetrics),
 			},
