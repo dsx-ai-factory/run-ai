@@ -4799,6 +4799,7 @@ License Text(https://spdx.org/licenses/MIT.html)
 Components:
   k8s.io/kube-openapi/pkg/internal/third_party/govalidator v0.0.0-20260317180543-43fb72c5454a
   k8s.io/kube-openapi/pkg/internal/third_party/govalidator v0.0.0-20260721132016-d427ff9ee9ad
+  k8s.io/kube-openapi/pkg/internal/third_party/govalidator v0.0.0-20260821135717-be32def86098
 
 The MIT License (MIT)
 
@@ -7052,6 +7053,7 @@ Components:
   github.com/cenkalti/backoff/v3 v3.2.2
   github.com/cenkalti/backoff/v4 v4.3.0
   github.com/cenkalti/backoff/v5 v5.0.3
+  github.com/cenkalti/backoff/v7 v7.0.3
 
 The MIT License (MIT)
 
@@ -7378,7 +7380,7 @@ License Text(https://spdx.org/licenses/Apache-2.0.html)
 Components:
   github.com/ClickHouse/clickhouse-go/v2 v2.49.0
   github.com/ClickHouse/clickhouse-go/v2 v2.50.0
-  github.com/ClickHouse/clickhouse-go/v2 v2.51.0
+  github.com/ClickHouse/clickhouse-go/v2 v2.52.0
 
 Copyright 2016-2023 ClickHouse, Inc.
 
@@ -7589,7 +7591,7 @@ Copyright ClickHouse, Inc - Apache-2.0
 License Text(https://spdx.org/licenses/Apache-2.0.html)
 Components:
   github.com/ClickHouse/ch-go v0.74.0
-  github.com/ClickHouse/ch-go v0.75.0
+  github.com/ClickHouse/ch-go v0.76.0
 
 Copyright 2016-2023 ClickHouse, Inc.
                                  Apache License
@@ -10620,7 +10622,7 @@ License Text(https://spdx.org/licenses/MIT.html)
 Components:
   github.com/fxamacker/cbor/v2 v2.10.0
   github.com/fxamacker/cbor/v2 v2.9.0
-  github.com/fxamacker/cbor/v2 v2.9.1
+  github.com/fxamacker/cbor/v2 v2.9.3
   github.com/fxamacker/cbor/v2 v2.9.6
 
 MIT License
@@ -10747,7 +10749,7 @@ SOFTWARE.
 Copyright Frank Schroeder - BSD-2-Clause
 License Text(https://spdx.org/licenses/BSD-2-Clause.html)
 Components:
-  github.com/magiconair/properties v1.18.13
+  github.com/magiconair/properties v1.19.0
   github.com/magiconair/properties v1.8.10
 
 Copyright (c) 2013-2020, Frank Schroeder
@@ -10934,34 +10936,6 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 --------------------------------------------------------------------------------
-Copyright Go kit - MIT
-License Text(https://spdx.org/licenses/MIT.html)
-Components:
-  github.com/go-kit/log v0.2.1
-
-MIT License
-
-Copyright (c) 2021 Go kit
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-
---------------------------------------------------------------------------------
 Copyright Go Playground - MIT
 License Text(https://spdx.org/licenses/MIT.html)
 Components:
@@ -10973,34 +10947,6 @@ Components:
 The MIT License (MIT)
 
 Copyright (c) 2016 Go Playground
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-
---------------------------------------------------------------------------------
-Copyright go-logfmt - MIT
-License Text(https://spdx.org/licenses/MIT.html)
-Components:
-  github.com/go-logfmt/logfmt v0.6.0
-
-The MIT License (MIT)
-
-Copyright (c) 2015 go-logfmt
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -11105,8 +11051,8 @@ limitations under the License.
 Copyright Google Inc - BSD-3-Clause
 License Text(https://spdx.org/licenses/BSD-3-Clause.html)
 Components:
-  github.com/googleapis/gax-go/v2 v2.23.0
-  github.com/googleapis/gax-go/v2 v2.27.0
+  github.com/googleapis/gax-go/v2 v2.24.1
+  github.com/googleapis/gax-go/v2 v2.27.1
 
 Copyright 2016, Google Inc.
 All rights reserved.
@@ -11174,9 +11120,8 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 Copyright Google Inc - BSD-3-Clause
 License Text(https://spdx.org/licenses/BSD-3-Clause.html)
 Components:
-  google.golang.org/api v0.288.0
+  google.golang.org/api v0.298.0
   google.golang.org/api v0.317.0
-  google.golang.org/api/support/bundler v0.278.0
 
 Copyright (c) 2011 Google Inc. All rights reserved.
 
@@ -11800,7 +11745,7 @@ SOFTWARE.
 Copyright Jeff Wendling, Yann Collet - BSD-2-Clause
 License Text(https://spdx.org/licenses/BSD-2-Clause.html)
 Components:
-  github.com/zeebo/xxh3 v1.1.0
+  github.com/zeebo/xxh3 v1.2.0
 
 BSD 2-Clause License
 
@@ -12289,7 +12234,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 Copyright Joshua Tacoma - BSD-3-Clause
 License Text(https://spdx.org/licenses/BSD-3-Clause.html)
 Components:
-  google.golang.org/api/internal/third_party/uritemplates v0.288.0
+  google.golang.org/api/internal/third_party/uritemplates v0.298.0
   google.golang.org/api/internal/third_party/uritemplates v0.317.0
 
 Copyright (c) 2013 Joshua Tacoma. All rights reserved.
@@ -12324,7 +12269,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 Copyright JSON Schema Go Project Authors - MIT
 License Text(https://spdx.org/licenses/MIT.html)
 Components:
-  github.com/google/jsonschema-go/jsonschema v0.4.3
+  github.com/google/jsonschema-go/jsonschema v0.4.4
 
 MIT License
 
@@ -13952,8 +13897,8 @@ Components:
 Copyright Microsoft Corporation - MIT
 License Text(https://spdx.org/licenses/MIT.html)
 Components:
-  github.com/Azure/azure-sdk-for-go/sdk/azcore v1.22.0
-  github.com/Azure/azure-sdk-for-go/sdk/azidentity v1.14.0
+  github.com/Azure/azure-sdk-for-go/sdk/azcore v1.23.1
+  github.com/Azure/azure-sdk-for-go/sdk/azidentity v1.14.1
   github.com/Azure/azure-sdk-for-go/sdk/internal v1.12.0
 
 MIT License
@@ -14117,7 +14062,7 @@ Components:
   @types/sortablejs 1.15.9
   @types/trusted-types 2.0.7
   @types/web-bluetooth 0.0.20
-  github.com/AzureAD/microsoft-authentication-library-for-go/apps v1.7.2
+  github.com/AzureAD/microsoft-authentication-library-for-go/apps v1.9.0
 
     MIT License
 
@@ -14648,7 +14593,7 @@ THE SOFTWARE.
 Copyright Model Context Protocol a Series of LF Projects, LLC - Apache-2.0
 License Text(https://spdx.org/licenses/Apache-2.0.html)
 Components:
-  github.com/modelcontextprotocol/go-sdk v1.9.0
+  github.com/modelcontextprotocol/go-sdk v1.9.1
 
 The MCP project is undergoing a licensing transition from the MIT License to the Apache License, Version 2.0 ("Apache-2.0"). All new code and specification contributions to the project are licensed under Apache-2.0. Documentation contributions (excluding specifications) are licensed under CC-BY-4.0.
 
@@ -14961,7 +14906,7 @@ THE SOFTWARE.
 Copyright Naoya Inada <naoina@kuune.org> - MIT
 License Text(https://spdx.org/licenses/MIT.html)
 Components:
-  github.com/go-openapi/runtime/middleware/denco v0.33.5
+  github.com/go-openapi/runtime/middleware/denco v0.33.6
 
 Copyright (c) 2014 Naoya Inada <naoina@kuune.org>
 
@@ -15125,6 +15070,197 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
+
+--------------------------------------------------------------------------------
+Copyright NVIDIA CORPORATION & AFFILIATES - Apache-2.0
+License Text(https://spdx.org/licenses/Apache-2.0.html)
+Components:
+  github.com/dsx-ai-factory/nvidia-recovery/advice-operator/api/v1alpha1 v0.0.0-20261022230236-295f5e2d16c3
+
+Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+
+
+                                 Apache License
+                           Version 2.0, January 2004
+                        http://www.apache.org/licenses/
+
+   TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION
+
+   1. Definitions.
+
+      "License" shall mean the terms and conditions for use, reproduction,
+      and distribution as defined by Sections 1 through 9 of this document.
+
+      "Licensor" shall mean the copyright owner or entity authorized by
+      the copyright owner that is granting the License.
+
+      "Legal Entity" shall mean the union of the acting entity and all
+      other entities that control, are controlled by, or are under common
+      control with that entity. For the purposes of this definition,
+      "control" means (i) the power, direct or indirect, to cause the
+      direction or management of such entity, whether by contract or
+      otherwise, or (ii) ownership of fifty percent (50%) or more of the
+      outstanding shares, or (iii) beneficial ownership of such entity.
+
+      "You" (or "Your") shall mean an individual or Legal Entity
+      exercising permissions granted by this License.
+
+      "Source" form shall mean the preferred form for making modifications,
+      including but not limited to software source code, documentation
+      source, and configuration files.
+
+      "Object" form shall mean any form resulting from mechanical
+      transformation or translation of a Source form, including but
+      not limited to compiled object code, generated documentation,
+      and conversions to other media types.
+
+      "Work" shall mean the work of authorship, whether in Source or
+      Object form, made available under the License, as indicated by a
+      copyright notice that is included in or attached to the work
+      (an example is provided in the Appendix below).
+
+      "Derivative Works" shall mean any work, whether in Source or Object
+      form, that is based on (or derived from) the Work and for which the
+      editorial revisions, annotations, elaborations, or other modifications
+      represent, as a whole, an original work of authorship. For the purposes
+      of this License, Derivative Works shall not include works that remain
+      separable from, or merely link (or bind by name) to the interfaces of,
+      the Work and Derivative Works thereof.
+
+      "Contribution" shall mean any work of authorship, including
+      the original version of the Work and any modifications or additions
+      to that Work or Derivative Works thereof, that is intentionally
+      submitted to Licensor for inclusion in the Work by the copyright owner
+      or by an individual or Legal Entity authorized to submit on behalf of
+      the copyright owner. For the purposes of this definition, "submitted"
+      means any form of electronic, verbal, or written communication sent
+      to the Licensor or its representatives, including but not limited to
+      communication on electronic mailing lists, source code control systems,
+      and issue tracking systems that are managed by, or on behalf of, the
+      Licensor for the purpose of discussing and improving the Work, but
+      excluding communication that is conspicuously marked or otherwise
+      designated in writing by the copyright owner as "Not a Contribution."
+
+      "Contributor" shall mean Licensor and any individual or Legal Entity
+      on behalf of whom a Contribution has been received by Licensor and
+      subsequently incorporated within the Work.
+
+   2. Grant of Copyright License. Subject to the terms and conditions of
+      this License, each Contributor hereby grants to You a perpetual,
+      worldwide, non-exclusive, no-charge, royalty-free, irrevocable
+      copyright license to reproduce, prepare Derivative Works of,
+      publicly display, publicly perform, sublicense, and distribute the
+      Work and such Derivative Works in Source or Object form.
+
+   3. Grant of Patent License. Subject to the terms and conditions of
+      this License, each Contributor hereby grants to You a perpetual,
+      worldwide, non-exclusive, no-charge, royalty-free, irrevocable
+      (except as stated in this section) patent license to make, have made,
+      use, offer to sell, sell, import, and otherwise transfer the Work,
+      where such license applies only to those patent claims licensable
+      by such Contributor that are necessarily infringed by their
+      Contribution(s) alone or by combination of their Contribution(s)
+      with the Work to which such Contribution(s) was submitted. If You
+      institute patent litigation against any entity (including a
+      cross-claim or counterclaim in a lawsuit) alleging that the Work
+      or a Contribution incorporated within the Work constitutes direct
+      or contributory patent infringement, then any patent licenses
+      granted to You under this License for that Work shall terminate
+      as of the date such litigation is filed.
+
+   4. Redistribution. You may reproduce and distribute copies of the
+      Work or Derivative Works thereof in any medium, with or without
+      modifications, and in Source or Object form, provided that You
+      meet the following conditions:
+
+      (a) You must give any other recipients of the Work or
+          Derivative Works a copy of this License; and
+
+      (b) You must cause any modified files to carry prominent notices
+          stating that You changed the files; and
+
+      (c) You must retain, in the Source form of any Derivative Works
+          that You distribute, all copyright, patent, trademark, and
+          attribution notices from the Source form of the Work,
+          excluding those notices that do not pertain to any part of
+          the Derivative Works; and
+
+      (d) If the Work includes a "NOTICE" text file as part of its
+          distribution, then any Derivative Works that You distribute must
+          include a readable copy of the attribution notices contained
+          within such NOTICE file, excluding those notices that do not
+          pertain to any part of the Derivative Works, in at least one
+          of the following places: within a NOTICE text file distributed
+          as part of the Derivative Works; within the Source form or
+          documentation, if provided along with the Derivative Works; or,
+          within a display generated by the Derivative Works, if and
+          wherever such third-party notices normally appear. The contents
+          of the NOTICE file are for informational purposes only and
+          do not modify the License. You may add Your own attribution
+          notices within Derivative Works that You distribute, alongside
+          or as an addendum to the NOTICE text from the Work, provided
+          that such additional attribution notices cannot be construed
+          as modifying the License.
+
+      You may add Your own copyright statement to Your modifications and
+      may provide additional or different license terms and conditions
+      for use, reproduction, or distribution of Your modifications, or
+      for any such Derivative Works as a whole, provided Your use,
+      reproduction, and distribution of the Work otherwise complies with
+      the conditions stated in this License.
+
+   5. Submission of Contributions. Unless You explicitly state otherwise,
+      any Contribution intentionally submitted for inclusion in the Work
+      by You to the Licensor shall be under the terms and conditions of
+      this License, without any additional terms or conditions.
+      Notwithstanding the above, nothing herein shall supersede or modify
+      the terms of any separate license agreement you may have executed
+      with Licensor regarding such Contributions.
+
+   6. Trademarks. This License does not grant permission to use the trade
+      names, trademarks, service marks, or product names of the Licensor,
+      except as required for reasonable and customary use in describing the
+      origin of the Work and reproducing the content of the NOTICE file.
+
+   7. Disclaimer of Warranty. Unless required by applicable law or
+      agreed to in writing, Licensor provides the Work (and each
+      Contributor provides its Contributions) on an "AS IS" BASIS,
+      WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or
+      implied, including, without limitation, any warranties or conditions
+      of TITLE, NON-INFRINGEMENT, MERCHANTABILITY, or FITNESS FOR A
+      PARTICULAR PURPOSE. You are solely responsible for determining the
+      appropriateness of using or redistributing the Work and assume any
+      risks associated with Your exercise of permissions under this License.
+
+   8. Limitation of Liability. In no event and under no legal theory,
+      whether in tort (including negligence), contract, or otherwise,
+      unless required by applicable law (such as deliberate and grossly
+      negligent acts) or agreed to in writing, shall any Contributor be
+      liable to You for damages, including any direct, indirect, special,
+      incidental, or consequential damages of any character arising as a
+      result of this License or out of the use or inability to use the
+      Work (including but not limited to damages for loss of goodwill,
+      work stoppage, computer failure or malfunction, or any and all
+      other commercial damages or losses), even if such Contributor
+      has been advised of the possibility of such damages.
+
+   9. Accepting Warranty or Additional Liability. While redistributing
+      the Work or Derivative Works thereof, You may choose to offer,
+      and charge a fee for, acceptance of support, warranty, indemnity,
+      or other liability obligations and/or rights consistent with this
+      License. However, in accepting such obligations, You may act only
+      on Your own behalf and on Your sole responsibility, not on behalf
+      of any other Contributor, and only if You agree to indemnify,
+      defend, and hold each Contributor harmless for any liability
+      incurred by, or claims asserted against, such Contributor by reason
+      of your accepting any such warranty or additional liability.
+
+   END OF TERMS AND CONDITIONS
+
+[The upstream file continues with the Apache-2.0 appendix, a fill-in-the-blank
+template for applying the license to a new work. It is expressly not part of
+the license terms, and this copy of it was never filled in, so it is omitted
+here rather than reproduced with unresolved placeholders.]
 
 --------------------------------------------------------------------------------
 Copyright objx contributors, Stretchr, Inc - MIT
@@ -15370,14 +15506,15 @@ THE SOFTWARE.
 Copyright Onsi Fakhouri - MIT
 License Text(https://spdx.org/licenses/MIT.html)
 Components:
-  github.com/onsi/ginkgo/v2 v2.27.2
   github.com/onsi/ginkgo/v2 v2.32.0
-  github.com/onsi/ginkgo/v2 v2.34.0
+  github.com/onsi/ginkgo/v2 v2.33.0
+  github.com/onsi/ginkgo/v2 v2.36.0
   github.com/onsi/gomega v1.38.2
   github.com/onsi/gomega v1.40.0
   github.com/onsi/gomega v1.41.0
   github.com/onsi/gomega v1.42.1
-  github.com/onsi/gomega v1.44.0
+  github.com/onsi/gomega v1.43.1
+  github.com/onsi/gomega v1.45.0
 
 Copyright (c) 2013-2014 Onsi Fakhouri
 
@@ -15814,7 +15951,6 @@ THE SOFTWARE.
 Copyright Peter Kieltyka (https://github.com/pkieltyka), Google Inc - MIT
 License Text(https://spdx.org/licenses/MIT.html)
 Components:
-  github.com/go-chi/chi/v5 v5.3.2
   github.com/go-chi/chi/v5 v5.5.0
 
 Copyright (c) 2015-present Peter Kieltyka (https://github.com/pkieltyka), Google Inc.
@@ -15930,7 +16066,7 @@ Copyright Pierre Curto - BSD-3-Clause
 License Text(https://spdx.org/licenses/BSD-3-Clause.html)
 Components:
   github.com/pierrec/lz4/v4 v4.1.33
-  github.com/pierrec/lz4/v4 v4.1.34
+  github.com/pierrec/lz4/v4 v4.1.35
 
 Copyright (c) 2015, Pierre Curto
 All rights reserved.
@@ -16110,7 +16246,7 @@ SOFTWARE.
 Copyright Razvan Stoenescu - MIT
 License Text(https://spdx.org/licenses/MIT.html)
 Components:
-  quasar 2.22.0
+  quasar 2.23.3
 
 The MIT License (MIT)
 
@@ -17910,40 +18046,37 @@ Components:
    limitations under the License.
 
 --------------------------------------------------------------------------------
-Copyright the authors of cel.dev/expr, cloud.google.com/go/auth, cloud.google.com/go/auth/oauth2adapt and 126 others - (MPL-2.0 OR Apache-2.0) / Apache-2.0
+Copyright the authors of cel.dev/expr, cloud.google.com/go/auth, cloud.google.com/go/auth/oauth2adapt and 121 others - (MPL-2.0 OR Apache-2.0) / Apache-2.0
 License Text(http://www.apache.org/licenses/LICENSE-2.0)
 Components:
   cel.dev/expr v0.25.2
   cel.dev/expr v0.25.3
-  cloud.google.com/go/auth v0.20.0
-  cloud.google.com/go/auth v0.24.5
+  cloud.google.com/go/auth v0.23.2
+  cloud.google.com/go/auth v0.24.6
   cloud.google.com/go/auth/oauth2adapt v0.2.8
   cloud.google.com/go/auth/oauth2adapt v0.3.1
   cloud.google.com/go/compute/metadata v0.10.0
-  cloud.google.com/go/compute/metadata v0.9.0
-  cloud.google.com/go/iam v1.11.0
+  cloud.google.com/go/compute/metadata v0.9.1
+  cloud.google.com/go/iam v1.13.0
   cloud.google.com/go/iam v1.15.1
   cloud.google.com/go/internal v0.123.0
-  cloud.google.com/go/monitoring v1.29.0
+  cloud.google.com/go/monitoring v1.30.0
   cloud.google.com/go/monitoring v1.32.1
-  cloud.google.com/go/storage v1.63.1
+  cloud.google.com/go/storage v1.68.0
   cloud.google.com/go/storage v1.71.1
-  dompurify 3.4.16
-  echarts 6.1.0
-  github.com/GoogleCloudPlatform/opentelemetry-operations-go/detectors/gcp v1.34.0
-  github.com/GoogleCloudPlatform/opentelemetry-operations-go/exporter/metric v0.57.0
+  dompurify 3.4.17
+  github.com/GoogleCloudPlatform/opentelemetry-operations-go/detectors/gcp v1.37.0
+  github.com/GoogleCloudPlatform/opentelemetry-operations-go/exporter/metric v0.61.0
   github.com/GoogleCloudPlatform/opentelemetry-operations-go/exporter/metric v0.63.0
-  github.com/GoogleCloudPlatform/opentelemetry-operations-go/internal/resourcemapping v0.57.0
+  github.com/GoogleCloudPlatform/opentelemetry-operations-go/internal/resourcemapping v0.61.0
   github.com/GoogleCloudPlatform/opentelemetry-operations-go/internal/resourcemapping v0.63.0
   github.com/Masterminds/goutils v1.1.1
   github.com/NVIDIA/k8s-dra-driver-gpu v0.0.0-20260329235847-c657396bd619
   github.com/aws/amazon-ssm-agent/agent/versionutil v0.0.0-20260407151232-1233a2a55f57
   github.com/aws/aws-sdk-go v1.55.6
   github.com/aws/aws-sdk-go v1.55.8
-  github.com/census-instrumentation/opencensus-proto/gen-go v0.4.1
   github.com/coreos/go-semver/semver v0.3.1
   github.com/envoyproxy/protoc-gen-validate/validate v1.3.3
-  github.com/go-jose/go-jose/v4 v4.1.4
   github.com/go-jose/go-jose/v4 v4.1.6
   github.com/go-jose/go-jose/v4 v4.1.9
   github.com/go-openapi/analysis v1.0.2
@@ -17954,64 +18087,74 @@ Components:
   github.com/go-openapi/jsonreference v0.21.6
   github.com/go-openapi/jsonreference v1.0.2
   github.com/go-openapi/jsonreference v1.0.3
-  github.com/go-openapi/loads v0.25.4
-  github.com/go-openapi/runtime v0.33.5
+  github.com/go-openapi/loads v0.25.5
+  github.com/go-openapi/runtime v0.33.6
   github.com/go-openapi/runtime/server-middleware v0.33.5
-  github.com/go-openapi/spec v1.0.1
-  github.com/go-openapi/strfmt v0.27.4
+  github.com/go-openapi/spec v1.0.2
+  github.com/go-openapi/strfmt v0.27.5
   github.com/go-openapi/swag v0.25.1
   github.com/go-openapi/swag v0.27.1
   github.com/go-openapi/swag v0.29.2
+  github.com/go-openapi/swag v0.29.3
   github.com/go-openapi/swag/cmdutils v0.25.1
   github.com/go-openapi/swag/cmdutils v0.27.1
   github.com/go-openapi/swag/cmdutils v0.29.2
+  github.com/go-openapi/swag/cmdutils v0.29.3
   github.com/go-openapi/swag/conv v0.25.1
   github.com/go-openapi/swag/conv v0.27.1
   github.com/go-openapi/swag/conv v0.29.2
+  github.com/go-openapi/swag/conv v0.29.3
   github.com/go-openapi/swag/fileutils v0.25.1
   github.com/go-openapi/swag/fileutils v0.27.1
   github.com/go-openapi/swag/fileutils v0.29.2
+  github.com/go-openapi/swag/fileutils v0.29.3
   github.com/go-openapi/swag/jsonname v0.25.1
   github.com/go-openapi/swag/jsonutils v0.25.1
   github.com/go-openapi/swag/jsonutils v0.27.1
   github.com/go-openapi/swag/jsonutils v0.29.2
+  github.com/go-openapi/swag/jsonutils v0.29.3
   github.com/go-openapi/swag/loading v0.25.1
   github.com/go-openapi/swag/loading v0.27.1
   github.com/go-openapi/swag/loading v0.29.2
+  github.com/go-openapi/swag/loading v0.29.3
   github.com/go-openapi/swag/mangling v0.25.1
   github.com/go-openapi/swag/mangling v0.27.1
   github.com/go-openapi/swag/mangling v0.29.2
+  github.com/go-openapi/swag/mangling v0.29.3
   github.com/go-openapi/swag/netutils v0.25.1
   github.com/go-openapi/swag/netutils v0.27.1
   github.com/go-openapi/swag/netutils v0.29.2
+  github.com/go-openapi/swag/netutils v0.29.3
   github.com/go-openapi/swag/pools v0.27.1
   github.com/go-openapi/swag/pools v0.29.2
+  github.com/go-openapi/swag/pools v0.29.3
   github.com/go-openapi/swag/stringutils v0.25.1
   github.com/go-openapi/swag/stringutils v0.27.1
   github.com/go-openapi/swag/stringutils v0.29.2
+  github.com/go-openapi/swag/stringutils v0.29.3
   github.com/go-openapi/swag/typeutils v0.25.1
   github.com/go-openapi/swag/typeutils v0.27.1
   github.com/go-openapi/swag/typeutils v0.29.2
+  github.com/go-openapi/swag/typeutils v0.29.3
   github.com/go-openapi/swag/yamlutils v0.25.1
   github.com/go-openapi/swag/yamlutils v0.27.1
   github.com/go-openapi/swag/yamlutils v0.29.2
-  github.com/go-openapi/validate v1.0.3
+  github.com/go-openapi/swag/yamlutils v0.29.3
+  github.com/go-openapi/validate v1.0.4
   github.com/golang/mock/gomock v1.6.0
   github.com/google/btree v1.1.3
-  github.com/google/cel-go v0.29.0
   github.com/google/gnostic-models v0.7.0
   github.com/google/gnostic-models v0.7.1
+  github.com/google/gnostic-models v0.7.3
   github.com/google/go-containerregistry v0.22.1
-  github.com/google/go-containerregistry/pkg/name v0.20.5
   github.com/google/go-containerregistry/pkg/name v0.21.7
   github.com/google/s2a-go v0.1.11
   github.com/google/s2a-go v0.1.9
-  github.com/googleapis/enterprise-certificate-proxy/client v0.3.17
-  github.com/googleapis/enterprise-certificate-proxy/client v0.3.25
+  github.com/googleapis/enterprise-certificate-proxy/client v0.3.21
+  github.com/googleapis/enterprise-certificate-proxy/client v0.3.26
   github.com/googleapis/google-cloud-go-testing/storage/stiface v0.0.0-20210719221736-1c9a4c676720
   github.com/jmespath/go-jmespath v0.4.1-0.20220621161143-b0104c826a24
   github.com/kai-scheduler/KAI-scheduler/pkg v0.18.2
-  github.com/kai-scheduler/KAI-scheduler/pkg/apis/scheduling/v2 v0.18.2
   github.com/kai-scheduler/KAI-scheduler/pkg/fairshare v0.19.0
   github.com/kubeflow/mpi-operator/pkg/apis/kubeflow/v2beta1 v0.6.0
   github.com/kylelemons/godebug v1.1.0
@@ -18021,10 +18164,9 @@ Components:
   github.com/minio/minio-go/v7 v7.4.1
   github.com/moby/go-archive v0.3.3
   github.com/moby/moby/api v1.56.1
-  github.com/moby/moby/api v1.57.0
+  github.com/moby/moby/api v1.57.1
   github.com/moby/moby/client v0.6.0
-  github.com/moby/moby/client v0.6.2
-  github.com/moby/moby/client v0.6.3
+  github.com/moby/moby/client v0.6.4
   github.com/moby/spdystream v0.5.1
   github.com/moby/sys/mountinfo v0.7.2
   github.com/moby/sys/sequential v0.7.0
@@ -18032,54 +18174,55 @@ Components:
   github.com/moby/sys/userns v0.1.0
   github.com/sethvargo/go-retry v0.3.0
   github.com/sethvargo/go-retry v0.4.0
-  github.com/tektoncd/pipeline v1.0.2
+  github.com/tektoncd/pipeline v1.15.0
   github.com/tklauser/numcpus v0.12.0
-  go.opencensus.io v0.24.0
   go.uber.org/mock/gomock v0.6.0
   google.golang.org/genproto/googleapis/api v0.0.0-20261012220534-4341edf3f941
   google.golang.org/genproto/googleapis/api v0.0.0-20261104224025-d1e00e9f33ab
-  google.golang.org/genproto/googleapis/api v0.0.0-20261130183617-828f6ef09496
+  google.golang.org/genproto/googleapis/api v0.0.0-20261208174415-ec42e8b014cb
   google.golang.org/genproto/googleapis/api/expr/v1alpha1 v0.0.0-20261104224025-d1e00e9f33ab
   google.golang.org/genproto/googleapis/api/httpbody v0.0.0-20261012220534-4341edf3f941
   google.golang.org/genproto/googleapis/api/httpbody v0.0.0-20261104224025-d1e00e9f33ab
-  google.golang.org/genproto/googleapis/api/httpbody v0.0.0-20261130183617-828f6ef09496
+  google.golang.org/genproto/googleapis/api/httpbody v0.0.0-20261208174415-ec42e8b014cb
   google.golang.org/genproto/googleapis/rpc v0.0.0-20261012220534-4341edf3f941
   google.golang.org/genproto/googleapis/rpc v0.0.0-20261104224025-d1e00e9f33ab
-  google.golang.org/genproto/googleapis/rpc v0.0.0-20261130183617-828f6ef09496
+  google.golang.org/genproto/googleapis/rpc v0.0.0-20261208174415-ec42e8b014cb
   google.golang.org/genproto/googleapis/rpc/status v0.0.0-20261104224025-d1e00e9f33ab
-  google.golang.org/genproto/googleapis/type v0.0.0-20260519071638-aa98bba5eb94
-  google.golang.org/genproto/googleapis/type v0.0.0-20261130183617-828f6ef09496
-  google.golang.org/genproto/protobuf/field_mask v0.0.0-20260519071638-aa98bba5eb94
+  google.golang.org/genproto/googleapis/type v0.0.0-20260904194346-d0f1323225a4
+  google.golang.org/genproto/googleapis/type v0.0.0-20261208174415-ec42e8b014cb
+  google.golang.org/genproto/protobuf/field_mask v0.0.0-20260904194346-d0f1323225a4
   google.golang.org/grpc v1.84.0
   google.golang.org/grpc v1.85.0
+  google.golang.org/grpc v1.85.1
   k8s.io/api v0.35.4
   k8s.io/api v0.36.2
   k8s.io/api v0.36.4
   k8s.io/api v0.37.0
   k8s.io/api v0.37.1
-  k8s.io/api v0.37.3
+  k8s.io/api v0.37.4
   k8s.io/apiextensions-apiserver/pkg v0.35.4
-  k8s.io/apiextensions-apiserver/pkg v0.36.0
+  k8s.io/apiextensions-apiserver/pkg v0.35.7
   k8s.io/apiextensions-apiserver/pkg v0.36.2
+  k8s.io/apiextensions-apiserver/pkg v0.36.4
   k8s.io/apiextensions-apiserver/pkg v0.37.1
-  k8s.io/apiextensions-apiserver/pkg v0.37.3
+  k8s.io/apiextensions-apiserver/pkg v0.37.4
   k8s.io/apiextensions-apiserver/pkg/apis/apiextensions v0.35.4
-  k8s.io/apiextensions-apiserver/pkg/apis/apiextensions v0.36.0
   k8s.io/apiextensions-apiserver/pkg/apis/apiextensions v0.36.4
   k8s.io/apiextensions-apiserver/pkg/apis/apiextensions v0.37.0
   k8s.io/apiextensions-apiserver/pkg/apis/apiextensions v0.37.1
-  k8s.io/apiextensions-apiserver/pkg/apis/apiextensions v0.37.3
+  k8s.io/apiextensions-apiserver/pkg/apis/apiextensions v0.37.4
   k8s.io/apimachinery/pkg v0.35.4
   k8s.io/apimachinery/pkg v0.36.2
+  k8s.io/apimachinery/pkg v0.36.3
   k8s.io/apimachinery/pkg v0.36.4
   k8s.io/apimachinery/pkg v0.37.0
   k8s.io/apimachinery/pkg v0.37.1
-  k8s.io/apimachinery/pkg v0.37.3
+  k8s.io/apimachinery/pkg v0.37.4
   k8s.io/apimachinery/pkg/util v0.36.2
   k8s.io/apiserver v0.37.0
   k8s.io/apiserver/pkg v0.35.4
-  k8s.io/apiserver/pkg v0.36.0
   k8s.io/apiserver/pkg v0.36.2
+  k8s.io/apiserver/pkg v0.36.4
   k8s.io/apiserver/pkg/endpoints/deprecation v0.37.1
   k8s.io/autoscaler/vertical-pod-autoscaler/pkg/apis/autoscaling.k8s.io/v1 v1.5.1
   k8s.io/cli-runtime/pkg v0.36.2
@@ -18088,36 +18231,40 @@ Components:
   k8s.io/client-go v0.36.4
   k8s.io/client-go v0.37.0
   k8s.io/client-go v0.37.1
-  k8s.io/client-go v0.37.3
+  k8s.io/client-go v0.37.4
   k8s.io/client-go v1.5.2
   k8s.io/client-go/util/workqueue v0.35.4
   k8s.io/code-generator v0.36.0
   k8s.io/component-base v0.35.4
-  k8s.io/component-base v0.36.0
   k8s.io/component-base v0.36.2
+  k8s.io/component-base v0.36.4
   k8s.io/component-base v0.37.0
-  k8s.io/component-base/cli/flag v0.37.3
+  k8s.io/component-base/cli/flag v0.37.4
   k8s.io/component-base/version v0.37.1
   k8s.io/component-helpers v0.35.4
   k8s.io/component-helpers v0.36.2
   k8s.io/component-helpers/resource v0.35.4
   k8s.io/dynamic-resource-allocation v0.35.4
   k8s.io/dynamic-resource-allocation v0.36.2
-  k8s.io/dynamic-resource-allocation v0.37.3
+  k8s.io/dynamic-resource-allocation v0.37.4
   k8s.io/dynamic-resource-allocation/cel v0.35.4
   k8s.io/kube-aggregator/pkg/apis/apiregistration v0.35.4
   k8s.io/kube-openapi/pkg v0.0.0-20250910181357-589584f1c912
   k8s.io/kube-openapi/pkg v0.0.0-20260317180543-43fb72c5454a
   k8s.io/kube-openapi/pkg v0.0.0-20260501160325-927ab1f70cd6
   k8s.io/kube-openapi/pkg v0.0.0-20260721132016-d427ff9ee9ad
+  k8s.io/kube-openapi/pkg v0.0.0-20260821135717-be32def86098
   k8s.io/kube-openapi/pkg/validation/errors v0.0.0-20260317180543-43fb72c5454a
   k8s.io/kube-openapi/pkg/validation/errors v0.0.0-20260721132016-d427ff9ee9ad
+  k8s.io/kube-openapi/pkg/validation/errors v0.0.0-20260821135717-be32def86098
   k8s.io/kube-openapi/pkg/validation/spec v0.0.0-20250910181357-589584f1c912
   k8s.io/kube-openapi/pkg/validation/spec v0.0.0-20260317180543-43fb72c5454a
   k8s.io/kube-openapi/pkg/validation/spec v0.0.0-20260501160325-927ab1f70cd6
   k8s.io/kube-openapi/pkg/validation/spec v0.0.0-20260721132016-d427ff9ee9ad
+  k8s.io/kube-openapi/pkg/validation/spec v0.0.0-20260821135717-be32def86098
   k8s.io/kube-openapi/pkg/validation/strfmt v0.0.0-20260317180543-43fb72c5454a
   k8s.io/kube-openapi/pkg/validation/strfmt v0.0.0-20260721132016-d427ff9ee9ad
+  k8s.io/kube-openapi/pkg/validation/strfmt v0.0.0-20260821135717-be32def86098
   k8s.io/kube-scheduler v0.35.4
   k8s.io/kube-scheduler v0.36.2
   k8s.io/kubelet/pkg/apis v0.35.4
@@ -18125,16 +18272,19 @@ Components:
   k8s.io/kubernetes/pkg v1.35.4
   k8s.io/kubernetes/pkg v1.36.2
   k8s.io/kubernetes/pkg/apis v1.35.4
-  k8s.io/kubernetes/pkg/apis v1.37.3
+  k8s.io/kubernetes/pkg/apis v1.37.4
   k8s.io/streaming/pkg v0.36.2
-  k8s.io/streaming/pkg v0.37.3
+  k8s.io/streaming/pkg v0.37.4
   k8s.io/utils v0.0.0-20260319190234-28399d86e0b5
   k8s.io/utils v0.0.0-20260507154919-ff6756f316d2
   k8s.io/utils v0.0.0-20260707023825-cf1189d6abe3
   k8s.io/utils v0.0.0-20261023123148-ca04ba58ecab
+  k8s.io/utils v0.0.0-20261209134722-0fdc4ec4e9cd
   k8s.io/utils/ptr v0.0.0-20260507154919-ff6756f316d2
   k8s.io/utils/ptr v0.0.0-20261023123148-ca04ba58ecab
+  k8s.io/utils/ptr v0.0.0-20261209134722-0fdc4ec4e9cd
   k8s.io/utils/third_party/forked/golang/btree v0.0.0-20261023123148-ca04ba58ecab
+  k8s.io/utils/third_party/forked/golang/btree v0.0.0-20261209134722-0fdc4ec4e9cd
   knative.dev/serving/pkg v0.48.1
   public/static-cli/fonts/Roboto-Black.ttf 2.137; 2017
   public/static-cli/fonts/Roboto-BlackItalic.ttf 2.137; 2017
@@ -18333,77 +18483,11 @@ the license terms, and this copy of it was never filled in, so it is omitted
 here rather than reproduced with unresolved placeholders.]
 
 --------------------------------------------------------------------------------
-Copyright the authors of contrib.go.opencensus.io/exporter/ocagent, contrib.go.opencensus.io/exporter/prometheus, github.com/NVIDIA/k8s-nim-operator and 45 others - Apache-2.0
+Copyright the authors of echarts - Apache-2.0
 License Text(https://spdx.org/licenses/Apache-2.0.html)
 Components:
-  contrib.go.opencensus.io/exporter/ocagent v0.7.1-0.20200907061046-05415f1de66d
-  contrib.go.opencensus.io/exporter/prometheus v0.4.2
-  github.com/NVIDIA/k8s-nim-operator v0.0.0-20260601160319-679627a97be7
-  github.com/NVIDIA/k8s-nim-operator v1.0.0
-  github.com/cert-manager/cert-manager/pkg v1.21.3
-  github.com/cert-manager/cert-manager/pkg/apis v1.20.3
-  github.com/cncf/xds/go v0.0.0-20260202195803-dba9d589def2
-  github.com/devfile/api/v2/pkg v2.2.2
-  github.com/go-logr/stdr v1.2.2
-  github.com/go-openapi/jsonpointer v1.0.0
-  github.com/go-openapi/jsonpointer v1.0.1
-  github.com/go-openapi/jsonpointer v1.0.2
-  github.com/go-openapi/jsonpointer v1.0.3
-  github.com/kai-scheduler/kai-resource-management-api/kai/v1alpha1 v0.1.3
-  github.com/kserve/kserve/pkg v0.17.1
-  github.com/mattermost/xml-roundtrip-validator v0.1.0
-  github.com/moby/docker-image-spec/specs-go/v1 v1.3.1
-  github.com/modern-go/concurrent v0.0.0-20180306012644-bacd9c7ef1dd
-  github.com/modern-go/reflect2 v1.0.3-0.20250322232337-35a7c28c31ee
-  github.com/nats-io/nats.go v1.54.0
-  github.com/nats-io/nats.go v1.56.0
-  github.com/nats-io/nkeys v0.4.16
-  github.com/nats-io/nkeys v0.4.17
-  github.com/nats-io/nuid v1.0.1
-  github.com/oklog/ulid v1.3.1
-  github.com/oklog/ulid/v2 v2.1.2
-  github.com/openshift/cluster-monitoring-operator/pkg v0.1.1-0.20260630153100-436164286f78
-  github.com/openshift/custom-resource-status/conditions/v1 v1.1.2
-  github.com/openshift/library-go/pkg v0.0.0-20260409165127-c57da2bf5720
-  github.com/prometheus/alertmanager/api/v2 v0.34.2
-  github.com/prometheus/client_golang v1.25.0
-  github.com/prometheus/client_golang/prometheus v1.23.2
-  github.com/prometheus/client_golang/prometheus v1.24.1
-  github.com/prometheus/client_golang/prometheus v1.25.0
-  github.com/prometheus/client_model/go v0.6.2
-  github.com/prometheus/client_model/go v0.6.3
-  github.com/prometheus/common v0.67.1
-  github.com/prometheus/common v0.67.5
-  github.com/prometheus/common v0.71.0
-  github.com/prometheus/common v0.72.0
-  github.com/prometheus/common v0.72.1
-  github.com/prometheus/procfs v0.19.1
-  github.com/prometheus/procfs v0.20.1
-  github.com/prometheus/procfs v0.21.1
-  github.com/prometheus/procfs v0.22.0
-  github.com/prometheus/prometheus v0.312.0
-  github.com/prometheus/statsd_exporter/pkg v0.27.1
-  github.com/run-ai/karta/pkg v0.1.0
-  github.com/run-ai/karta/pkg v0.1.1-0.20260708043952-998140308a96
-  github.com/run-ai/karta/pkg/jq v0.1.1-0.20260708043952-998140308a96
-  github.com/spiffe/go-spiffe/v2 v2.10.0
-  github.com/spiffe/go-spiffe/v2 v2.8.1
-  go.opentelemetry.io/auto/sdk v1.2.1
-  go.opentelemetry.io/auto/sdk v1.2.2
-  go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc v0.72.0
-  go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp v0.71.0
-  go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp v0.72.0
-  go.opentelemetry.io/otel v1.47.0
-  go.opentelemetry.io/otel/exporters/otlp/otlptrace v1.47.0
-  go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc v1.47.0
-  go.opentelemetry.io/otel/log v1.47.0
-  go.opentelemetry.io/otel/metric v1.47.0
-  go.opentelemetry.io/otel/sdk v1.47.0
-  go.opentelemetry.io/otel/trace v1.47.0
-  go.opentelemetry.io/proto/otlp v1.11.1
-  knative.dev/networking/pkg v0.0.0-20260120131110-a7cdca238a0d
-  knative.dev/pkg v0.0.0-20260120122510-4a022ed9999a
-  kubevirt.io/controller-lifecycle-operator-sdk/api v0.2.4
+  echarts 6.1.0
+
 
                                  Apache License
                            Version 2.0, January 2004
@@ -18586,6 +18670,22 @@ Components:
 template for applying the license to a new work. It is expressly not part of
 the license terms, and this copy of it was never filled in, so it is omitted
 here rather than reproduced with unresolved placeholders.]
+
+========================================================================
+Apache ECharts Subcomponents:
+
+The Apache ECharts project contains subcomponents with separate copyright
+notices and license terms. Your use of the source code for these
+subcomponents is also subject to the terms and conditions of the following
+licenses.
+
+BSD 3-Clause (d3.js):
+The following files embed [d3.js](https://github.com/d3/d3) BSD 3-Clause:
+    `/src/chart/treemap/treemapLayout.ts`,
+    `/src/chart/tree/layoutHelper.ts`,
+    `/src/chart/graph/forceHelper.ts`,
+    `/src/util/number.ts`
+See `/licenses/LICENSE-d3` for details of the license.
 
 --------------------------------------------------------------------------------
 Copyright the authors of github.com/ai-dynamo/dynamo/deploy/operator - Apache-2.0
@@ -18788,8 +18888,8 @@ here rather than reproduced with unresolved placeholders.]
 Copyright the authors of github.com/aws/smithy-go/ptr, github.com/awslabs/operatorpkg, github.com/russellhaering/goxmldsig and 4 others - Apache-2.0
 License Text(https://spdx.org/licenses/Apache-2.0.html)
 Components:
-  github.com/aws/smithy-go/ptr v1.28.11
   github.com/aws/smithy-go/ptr v1.28.5
+  github.com/aws/smithy-go/ptr v1.29.0
   github.com/awslabs/operatorpkg v0.0.0-20261030165915-63f6f735c934
   github.com/russellhaering/goxmldsig v1.6.1
   github.com/santhosh-tekuri/jsonschema/v6 v6.0.2
@@ -19573,7 +19673,7 @@ Exhibit B - "Incompatible With Secondary Licenses" Notice
 Copyright the authors of github.com/envoyproxy/go-control-plane/envoy, github.com/go-logr/logr, github.com/go-logr/zapr and 26 others - Apache-2.0
 License Text(https://spdx.org/licenses/Apache-2.0.html)
 Components:
-  github.com/envoyproxy/go-control-plane/envoy v1.37.0
+  github.com/envoyproxy/go-control-plane/envoy v1.39.0
   github.com/envoyproxy/go-control-plane/envoy v1.40.0
   github.com/go-logr/logr v1.4.4
   github.com/go-logr/zapr v1.3.0
@@ -19608,12 +19708,11 @@ Components:
   sigs.k8s.io/controller-runtime v0.23.3
   sigs.k8s.io/controller-runtime v0.24.1
   sigs.k8s.io/controller-runtime v0.25.3
-  sigs.k8s.io/controller-runtime/pkg v0.23.3
   sigs.k8s.io/controller-runtime/pkg v0.24.1
   sigs.k8s.io/controller-runtime/pkg v0.25.2
   sigs.k8s.io/controller-runtime/pkg v0.25.3
   sigs.k8s.io/gateway-api-inference-extension v1.3.0
-  sigs.k8s.io/karpenter/pkg v1.15.1
+  sigs.k8s.io/karpenter/pkg v1.15.2
   sigs.k8s.io/kustomize/api v0.21.1
   sigs.k8s.io/kustomize/api v0.21.2
   sigs.k8s.io/kustomize/kyaml v0.21.1
@@ -19621,7 +19720,7 @@ Components:
   sigs.k8s.io/lws/api/leaderworkerset v0.7.0
   sigs.k8s.io/structured-merge-diff/v6 v6.3.0
   sigs.k8s.io/structured-merge-diff/v6 v6.3.2
-  sigs.k8s.io/structured-merge-diff/v6 v6.4.1
+  sigs.k8s.io/structured-merge-diff/v6 v6.3.3
   sigs.k8s.io/structured-merge-diff/v6 v6.4.2
 
                                  Apache License
@@ -20208,11 +20307,10 @@ Exhibit B - "Incompatible With Secondary Licenses" Notice
   defined by the Mozilla Public License, v. 2.0.
 
 --------------------------------------------------------------------------------
-Copyright the authors of github.com/golang/glog, github.com/golang/groupcache/lru, k8s.io/klog/v2 - Apache-2.0
+Copyright the authors of github.com/golang/glog, k8s.io/klog/v2 - Apache-2.0
 License Text(https://spdx.org/licenses/Apache-2.0.html)
 Components:
   github.com/golang/glog v1.2.5
-  github.com/golang/groupcache/lru v0.0.0-20241129210726-2c02b8208cf8
   k8s.io/klog/v2 v2.130.1
   k8s.io/klog/v2 v2.140.0
 
@@ -20383,6 +20481,256 @@ incurred by, or claims asserted against, such Contributor by reason of your
 accepting any such warranty or additional liability.
 
 END OF TERMS AND CONDITIONS
+
+[The upstream file continues with the Apache-2.0 appendix, a fill-in-the-blank
+template for applying the license to a new work. It is expressly not part of
+the license terms, and this copy of it was never filled in, so it is omitted
+here rather than reproduced with unresolved placeholders.]
+
+--------------------------------------------------------------------------------
+Copyright the authors of github.com/NVIDIA/k8s-nim-operator, github.com/cert-manager/cert-manager/pkg, github.com/cert-manager/cert-manager/pkg/apis and 39 others - Apache-2.0
+License Text(https://spdx.org/licenses/Apache-2.0.html)
+Components:
+  github.com/NVIDIA/k8s-nim-operator v0.0.0-20260601160319-679627a97be7
+  github.com/NVIDIA/k8s-nim-operator v1.0.0
+  github.com/cert-manager/cert-manager/pkg v1.21.3
+  github.com/cert-manager/cert-manager/pkg/apis v1.20.3
+  github.com/cncf/xds/go v0.0.0-20260202195803-dba9d589def2
+  github.com/devfile/api/v2/pkg v2.2.2
+  github.com/go-logr/stdr v1.2.2
+  github.com/go-openapi/jsonpointer v1.0.0
+  github.com/go-openapi/jsonpointer v1.0.1
+  github.com/go-openapi/jsonpointer v1.0.2
+  github.com/go-openapi/jsonpointer v1.0.4
+  github.com/kai-scheduler/kai-resource-management-api/kai/v1alpha1 v0.1.3
+  github.com/kserve/kserve/pkg v0.17.1
+  github.com/mattermost/xml-roundtrip-validator v0.1.0
+  github.com/moby/docker-image-spec/specs-go/v1 v1.3.1
+  github.com/modern-go/concurrent v0.0.0-20180306012644-bacd9c7ef1dd
+  github.com/modern-go/reflect2 v1.0.3-0.20250322232337-35a7c28c31ee
+  github.com/nats-io/nats.go v1.54.0
+  github.com/nats-io/nats.go v1.56.0
+  github.com/nats-io/nkeys v0.4.16
+  github.com/nats-io/nkeys v0.4.18
+  github.com/nats-io/nuid v1.0.1
+  github.com/oklog/ulid v1.3.1
+  github.com/oklog/ulid/v2 v2.1.2
+  github.com/openshift/cluster-monitoring-operator/pkg v0.1.1-0.20260630153100-436164286f78
+  github.com/openshift/custom-resource-status/conditions/v1 v1.1.2
+  github.com/openshift/library-go/pkg v0.0.0-20260409165127-c57da2bf5720
+  github.com/prometheus/alertmanager/api/v2 v0.34.2
+  github.com/prometheus/client_golang v1.25.0
+  github.com/prometheus/client_golang/prometheus v1.23.2
+  github.com/prometheus/client_golang/prometheus v1.24.1
+  github.com/prometheus/client_golang/prometheus v1.25.0
+  github.com/prometheus/client_model/go v0.6.2
+  github.com/prometheus/client_model/go v0.6.3
+  github.com/prometheus/common v0.67.1
+  github.com/prometheus/common v0.67.5
+  github.com/prometheus/common v0.71.0
+  github.com/prometheus/common v0.72.0
+  github.com/prometheus/common v0.72.1
+  github.com/prometheus/otlptranslator v1.0.0
+  github.com/prometheus/procfs v0.19.1
+  github.com/prometheus/procfs v0.20.1
+  github.com/prometheus/procfs v0.21.1
+  github.com/prometheus/procfs v0.22.0
+  github.com/prometheus/prometheus v0.312.0
+  github.com/run-ai/karta/pkg v0.1.0
+  github.com/run-ai/karta/pkg v0.1.1-0.20260708043952-998140308a96
+  github.com/run-ai/karta/pkg/jq v0.1.1-0.20260708043952-998140308a96
+  github.com/spiffe/go-spiffe/v2 v2.10.0
+  github.com/spiffe/go-spiffe/v2 v2.8.1
+  go.opentelemetry.io/auto/sdk v1.2.1
+  go.opentelemetry.io/auto/sdk v1.2.2
+  go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp v0.71.0
+  go.opentelemetry.io/otel v1.47.0
+  go.opentelemetry.io/otel/log v1.47.0
+  go.opentelemetry.io/otel/metric v1.47.0
+  go.opentelemetry.io/otel/trace v1.47.0
+  go.opentelemetry.io/proto/otlp v1.11.1
+  go.opentelemetry.io/proto/otlp v1.12.0
+  knative.dev/networking/pkg v0.0.0-20260120131110-a7cdca238a0d
+  knative.dev/pkg v0.0.0-20260531000007-52dbd5ece63f
+  knative.dev/pkg v0.0.0-20260622140654-39ebae2ee2dc
+  kubevirt.io/controller-lifecycle-operator-sdk/api v0.2.4
+
+                                 Apache License
+                           Version 2.0, January 2004
+                        http://www.apache.org/licenses/
+
+   TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION
+
+   1. Definitions.
+
+      "License" shall mean the terms and conditions for use, reproduction,
+      and distribution as defined by Sections 1 through 9 of this document.
+
+      "Licensor" shall mean the copyright owner or entity authorized by
+      the copyright owner that is granting the License.
+
+      "Legal Entity" shall mean the union of the acting entity and all
+      other entities that control, are controlled by, or are under common
+      control with that entity. For the purposes of this definition,
+      "control" means (i) the power, direct or indirect, to cause the
+      direction or management of such entity, whether by contract or
+      otherwise, or (ii) ownership of fifty percent (50%) or more of the
+      outstanding shares, or (iii) beneficial ownership of such entity.
+
+      "You" (or "Your") shall mean an individual or Legal Entity
+      exercising permissions granted by this License.
+
+      "Source" form shall mean the preferred form for making modifications,
+      including but not limited to software source code, documentation
+      source, and configuration files.
+
+      "Object" form shall mean any form resulting from mechanical
+      transformation or translation of a Source form, including but
+      not limited to compiled object code, generated documentation,
+      and conversions to other media types.
+
+      "Work" shall mean the work of authorship, whether in Source or
+      Object form, made available under the License, as indicated by a
+      copyright notice that is included in or attached to the work
+      (an example is provided in the Appendix below).
+
+      "Derivative Works" shall mean any work, whether in Source or Object
+      form, that is based on (or derived from) the Work and for which the
+      editorial revisions, annotations, elaborations, or other modifications
+      represent, as a whole, an original work of authorship. For the purposes
+      of this License, Derivative Works shall not include works that remain
+      separable from, or merely link (or bind by name) to the interfaces of,
+      the Work and Derivative Works thereof.
+
+      "Contribution" shall mean any work of authorship, including
+      the original version of the Work and any modifications or additions
+      to that Work or Derivative Works thereof, that is intentionally
+      submitted to Licensor for inclusion in the Work by the copyright owner
+      or by an individual or Legal Entity authorized to submit on behalf of
+      the copyright owner. For the purposes of this definition, "submitted"
+      means any form of electronic, verbal, or written communication sent
+      to the Licensor or its representatives, including but not limited to
+      communication on electronic mailing lists, source code control systems,
+      and issue tracking systems that are managed by, or on behalf of, the
+      Licensor for the purpose of discussing and improving the Work, but
+      excluding communication that is conspicuously marked or otherwise
+      designated in writing by the copyright owner as "Not a Contribution."
+
+      "Contributor" shall mean Licensor and any individual or Legal Entity
+      on behalf of whom a Contribution has been received by Licensor and
+      subsequently incorporated within the Work.
+
+   2. Grant of Copyright License. Subject to the terms and conditions of
+      this License, each Contributor hereby grants to You a perpetual,
+      worldwide, non-exclusive, no-charge, royalty-free, irrevocable
+      copyright license to reproduce, prepare Derivative Works of,
+      publicly display, publicly perform, sublicense, and distribute the
+      Work and such Derivative Works in Source or Object form.
+
+   3. Grant of Patent License. Subject to the terms and conditions of
+      this License, each Contributor hereby grants to You a perpetual,
+      worldwide, non-exclusive, no-charge, royalty-free, irrevocable
+      (except as stated in this section) patent license to make, have made,
+      use, offer to sell, sell, import, and otherwise transfer the Work,
+      where such license applies only to those patent claims licensable
+      by such Contributor that are necessarily infringed by their
+      Contribution(s) alone or by combination of their Contribution(s)
+      with the Work to which such Contribution(s) was submitted. If You
+      institute patent litigation against any entity (including a
+      cross-claim or counterclaim in a lawsuit) alleging that the Work
+      or a Contribution incorporated within the Work constitutes direct
+      or contributory patent infringement, then any patent licenses
+      granted to You under this License for that Work shall terminate
+      as of the date such litigation is filed.
+
+   4. Redistribution. You may reproduce and distribute copies of the
+      Work or Derivative Works thereof in any medium, with or without
+      modifications, and in Source or Object form, provided that You
+      meet the following conditions:
+
+      (a) You must give any other recipients of the Work or
+          Derivative Works a copy of this License; and
+
+      (b) You must cause any modified files to carry prominent notices
+          stating that You changed the files; and
+
+      (c) You must retain, in the Source form of any Derivative Works
+          that You distribute, all copyright, patent, trademark, and
+          attribution notices from the Source form of the Work,
+          excluding those notices that do not pertain to any part of
+          the Derivative Works; and
+
+      (d) If the Work includes a "NOTICE" text file as part of its
+          distribution, then any Derivative Works that You distribute must
+          include a readable copy of the attribution notices contained
+          within such NOTICE file, excluding those notices that do not
+          pertain to any part of the Derivative Works, in at least one
+          of the following places: within a NOTICE text file distributed
+          as part of the Derivative Works; within the Source form or
+          documentation, if provided along with the Derivative Works; or,
+          within a display generated by the Derivative Works, if and
+          wherever such third-party notices normally appear. The contents
+          of the NOTICE file are for informational purposes only and
+          do not modify the License. You may add Your own attribution
+          notices within Derivative Works that You distribute, alongside
+          or as an addendum to the NOTICE text from the Work, provided
+          that such additional attribution notices cannot be construed
+          as modifying the License.
+
+      You may add Your own copyright statement to Your modifications and
+      may provide additional or different license terms and conditions
+      for use, reproduction, or distribution of Your modifications, or
+      for any such Derivative Works as a whole, provided Your use,
+      reproduction, and distribution of the Work otherwise complies with
+      the conditions stated in this License.
+
+   5. Submission of Contributions. Unless You explicitly state otherwise,
+      any Contribution intentionally submitted for inclusion in the Work
+      by You to the Licensor shall be under the terms and conditions of
+      this License, without any additional terms or conditions.
+      Notwithstanding the above, nothing herein shall supersede or modify
+      the terms of any separate license agreement you may have executed
+      with Licensor regarding such Contributions.
+
+   6. Trademarks. This License does not grant permission to use the trade
+      names, trademarks, service marks, or product names of the Licensor,
+      except as required for reasonable and customary use in describing the
+      origin of the Work and reproducing the content of the NOTICE file.
+
+   7. Disclaimer of Warranty. Unless required by applicable law or
+      agreed to in writing, Licensor provides the Work (and each
+      Contributor provides its Contributions) on an "AS IS" BASIS,
+      WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or
+      implied, including, without limitation, any warranties or conditions
+      of TITLE, NON-INFRINGEMENT, MERCHANTABILITY, or FITNESS FOR A
+      PARTICULAR PURPOSE. You are solely responsible for determining the
+      appropriateness of using or redistributing the Work and assume any
+      risks associated with Your exercise of permissions under this License.
+
+   8. Limitation of Liability. In no event and under no legal theory,
+      whether in tort (including negligence), contract, or otherwise,
+      unless required by applicable law (such as deliberate and grossly
+      negligent acts) or agreed to in writing, shall any Contributor be
+      liable to You for damages, including any direct, indirect, special,
+      incidental, or consequential damages of any character arising as a
+      result of this License or out of the use or inability to use the
+      Work (including but not limited to damages for loss of goodwill,
+      work stoppage, computer failure or malfunction, or any and all
+      other commercial damages or losses), even if such Contributor
+      has been advised of the possibility of such damages.
+
+   9. Accepting Warranty or Additional Liability. While redistributing
+      the Work or Derivative Works thereof, You may choose to offer,
+      and charge a fee for, acceptance of support, warranty, indemnity,
+      or other liability obligations and/or rights consistent with this
+      License. However, in accepting such obligations, You may act only
+      on Your own behalf and on Your sole responsibility, not on behalf
+      of any other Contributor, and only if You agree to indemnify,
+      defend, and hold each Contributor harmless for any liability
+      incurred by, or claims asserted against, such Contributor by reason
+      of your accepting any such warranty or additional liability.
+
+   END OF TERMS AND CONDITIONS
 
 [The upstream file continues with the Apache-2.0 appendix, a fill-in-the-blank
 template for applying the license to a new work. It is expressly not part of
@@ -21177,6 +21525,7 @@ License Text(https://spdx.org/licenses/Apache-2.0.html)
 Components:
   github.com/spf13/afero v1.12.0
   github.com/spf13/afero v1.15.0
+  github.com/spf13/afero v1.16.1
   github.com/spf13/cobra v1.10.2
 
                                 Apache License
@@ -21678,19 +22027,32 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 Copyright The Go Authors - Apache-2.0
 License Text(https://spdx.org/licenses/Apache-2.0.html)
 Components:
-  go.opentelemetry.io/contrib/detectors/gcp v1.44.0
-  go.opentelemetry.io/contrib/detectors/gcp v1.47.0
+  go.opentelemetry.io/contrib/detectors/gcp v1.46.0
+  go.opentelemetry.io/contrib/detectors/gcp v1.48.0
   go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc v0.72.0
   go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp v0.69.0
   go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp v0.72.0
   go.opentelemetry.io/otel v1.47.0
+  go.opentelemetry.io/otel v1.48.0
+  go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetricgrpc v1.44.0
+  go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetrichttp v1.44.0
   go.opentelemetry.io/otel/exporters/otlp/otlptrace v1.47.0
+  go.opentelemetry.io/otel/exporters/otlp/otlptrace v1.48.0
   go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc v1.47.0
+  go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc v1.48.0
+  go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp v1.44.0
+  go.opentelemetry.io/otel/exporters/prometheus v0.66.0
+  go.opentelemetry.io/otel/exporters/stdout/stdouttrace v1.47.0
   go.opentelemetry.io/otel/log v1.47.0
+  go.opentelemetry.io/otel/log v1.48.0
   go.opentelemetry.io/otel/metric v1.47.0
+  go.opentelemetry.io/otel/metric v1.48.0
   go.opentelemetry.io/otel/sdk v1.47.0
+  go.opentelemetry.io/otel/sdk v1.48.0
   go.opentelemetry.io/otel/sdk/metric v1.47.0
+  go.opentelemetry.io/otel/sdk/metric v1.48.0
   go.opentelemetry.io/otel/trace v1.47.0
+  go.opentelemetry.io/otel/trace v1.48.0
 
                                  Apache License
                            Version 2.0, January 2004
@@ -21908,8 +22270,9 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 Copyright The Go Authors - Apache-2.0
 License Text(https://spdx.org/licenses/Apache-2.0.html)
 Components:
+  github.com/google/cel-go v0.29.0
   github.com/google/cel-go v0.29.2
-  github.com/google/cel-go v0.30.0
+  github.com/google/cel-go v0.31.0
 
 
                                  Apache License
@@ -22378,21 +22741,22 @@ Components:
   golang.org/x/crypto v0.57.0
   golang.org/x/crypto v0.58.0
   golang.org/x/crypto v0.59.0
+  golang.org/x/crypto v0.61.0
   golang.org/x/crypto/sha3 v0.57.0
   golang.org/x/crypto/sha3 v0.58.0
-  golang.org/x/crypto/sha3 v0.59.0
+  golang.org/x/crypto/sha3 v0.61.0
   golang.org/x/exp v0.0.0-20250103183323-7d7fa50e5329
   golang.org/x/exp v0.0.0-20260410095643-746e56fc9e2f
   golang.org/x/exp v0.0.0-20261014143641-f0251eb4aa3e
-  golang.org/x/exp v0.0.0-20261128033645-f63ec7c7eed0
+  golang.org/x/exp v0.0.0-20261210151726-b1bff2ab1152
   golang.org/x/exp/slices v0.0.0-20261014143641-f0251eb4aa3e
-  golang.org/x/exp/slices v0.0.0-20261128033645-f63ec7c7eed0
+  golang.org/x/exp/slices v0.0.0-20261206190424-7640f1e0f9bf
+  golang.org/x/exp/slices v0.0.0-20261210151726-b1bff2ab1152
   golang.org/x/mod/semver v0.42.0
-  golang.org/x/mod/semver v0.43.0
+  golang.org/x/mod/semver v0.44.0
   golang.org/x/net v0.59.0
-  golang.org/x/net v0.61.0
   golang.org/x/net v0.62.0
-  golang.org/x/net v0.63.0
+  golang.org/x/net v0.65.0
   golang.org/x/oauth2 v0.32.0
   golang.org/x/oauth2 v0.36.0
   golang.org/x/oauth2 v0.37.0
@@ -22408,18 +22772,21 @@ Components:
   golang.org/x/sys v0.48.0
   golang.org/x/sys v0.49.0
   golang.org/x/sys v0.50.0
-  golang.org/x/sys/unix v0.50.0
+  golang.org/x/sys v0.51.0
+  golang.org/x/sys/unix v0.51.0
   golang.org/x/term v0.46.0
   golang.org/x/term v0.47.0
   golang.org/x/term v0.48.0
+  golang.org/x/term v0.49.0
   golang.org/x/text v0.42.0
   golang.org/x/text v0.43.0
   golang.org/x/text v0.44.0
+  golang.org/x/text v0.45.0
   golang.org/x/time/rate v0.14.0
   golang.org/x/time/rate v0.15.0
   golang.org/x/time/rate v0.16.0
   golang.org/x/tools v0.52.0
-  golang.org/x/tools v0.53.1-0.20261130225650-ddc11b0ffe2a
+  golang.org/x/tools v0.54.0
 
 Copyright 2009 The Go Authors.
 
@@ -22464,10 +22831,11 @@ Components:
   github.com/xhit/go-str2duration/v2 v2.1.0
   k8s.io/apimachinery/third_party/forked/golang v0.35.4
   k8s.io/apimachinery/third_party/forked/golang v0.36.2
+  k8s.io/apimachinery/third_party/forked/golang v0.36.3
   k8s.io/apimachinery/third_party/forked/golang v0.36.4
   k8s.io/apimachinery/third_party/forked/golang v0.37.0
   k8s.io/apimachinery/third_party/forked/golang v0.37.1
-  k8s.io/apimachinery/third_party/forked/golang v0.37.3
+  k8s.io/apimachinery/third_party/forked/golang v0.37.4
   k8s.io/client-go/third_party/forked/golang/template v0.37.1
   k8s.io/client-go/third_party/forked/golang/template v1.5.2
   k8s.io/kubernetes/third_party/forked/golang/expansion v1.35.4
@@ -22544,6 +22912,7 @@ Components:
   k8s.io/kube-openapi/pkg/internal/third_party/go-json-experiment/json v0.0.0-20260317180543-43fb72c5454a
   k8s.io/kube-openapi/pkg/internal/third_party/go-json-experiment/json v0.0.0-20260501160325-927ab1f70cd6
   k8s.io/kube-openapi/pkg/internal/third_party/go-json-experiment/json v0.0.0-20260721132016-d427ff9ee9ad
+  k8s.io/kube-openapi/pkg/internal/third_party/go-json-experiment/json v0.0.0-20260821135717-be32def86098
 
 Copyright (c) 2020 The Go Authors. All rights reserved.
 
@@ -22612,7 +22981,6 @@ Copyright The Go Authors - BSD-3-Clause
 License Text(https://spdx.org/licenses/BSD-3-Clause.html)
 Components:
   github.com/golang/protobuf v1.5.4
-  github.com/golang/protobuf/ptypes/timestamp v1.5.4
 
 Copyright 2010 The Go Authors.  All rights reserved.
 
@@ -22680,7 +23048,6 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 Copyright The Go Authors - BSD-3-Clause
 License Text(https://spdx.org/licenses/BSD-3-Clause.html)
 Components:
-  github.com/go-jose/go-jose/v4/json v4.1.4
   github.com/go-jose/go-jose/v4/json v4.1.6
   github.com/go-jose/go-jose/v4/json v4.1.9
   github.com/kardianos/osext v0.0.0-20190222173326-2bc1f35cddc0
@@ -22690,9 +23057,10 @@ Components:
   k8s.io/utils/internal/third_party/forked/golang v0.0.0-20260507154919-ff6756f316d2
   k8s.io/utils/internal/third_party/forked/golang v0.0.0-20260707023825-cf1189d6abe3
   k8s.io/utils/internal/third_party/forked/golang v0.0.0-20261023123148-ca04ba58ecab
+  k8s.io/utils/internal/third_party/forked/golang v0.0.0-20261209134722-0fdc4ec4e9cd
   k8s.io/utils/internal/third_party/forked/golang/net v0.0.0-20260507154919-ff6756f316d2
   k8s.io/utils/internal/third_party/forked/golang/net v0.0.0-20260707023825-cf1189d6abe3
-  k8s.io/utils/internal/third_party/forked/golang/net v0.0.0-20261023123148-ca04ba58ecab
+  k8s.io/utils/internal/third_party/forked/golang/net v0.0.0-20261209134722-0fdc4ec4e9cd
 
 Copyright (c) 2012 The Go Authors. All rights reserved.
 
@@ -22835,7 +23203,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 Copyright The Go Authors, WAKAYAMA Shirou - BSD-3-Clause
 License Text(https://spdx.org/licenses/BSD-3-Clause.html)
 Components:
-  github.com/shirou/gopsutil/v4 v4.26.10
+  github.com/shirou/gopsutil/v4 v4.26.11
   github.com/shirou/gopsutil/v4 v4.26.6
 
 gopsutil is distributed under BSD license reproduced below.
@@ -23421,7 +23789,7 @@ Components:
 Copyright The KEDA Authors - Apache-2.0
 License Text(https://spdx.org/licenses/Apache-2.0.html)
 Components:
-  github.com/kedacore/keda/v2 v2.20.0
+  github.com/kedacore/keda/v2 v2.21.0
 
 
                                  Apache License
@@ -26130,8 +26498,8 @@ Copyright 2014-2015 Stripe, Inc.
 --------------------------------------------------------------------------------
 NOTICE of github.com/aws/smithy-go, github.com/awslabs/operatorpkg
 Components:
-  github.com/aws/smithy-go v1.28.11
   github.com/aws/smithy-go v1.28.5
+  github.com/aws/smithy-go v1.29.0
   github.com/awslabs/operatorpkg v0.0.0-20261030165915-63f6f735c934
 
 Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
@@ -26164,7 +26532,7 @@ Components:
   github.com/go-openapi/jsonpointer v1.0.0
   github.com/go-openapi/jsonpointer v1.0.1
   github.com/go-openapi/jsonpointer v1.0.2
-  github.com/go-openapi/jsonpointer v1.0.3
+  github.com/go-openapi/jsonpointer v1.0.4
 
 Copyright 2015-2025 go-swagger maintainers
 
@@ -26301,7 +26669,7 @@ limitations under the License.
 --------------------------------------------------------------------------------
 NOTICE of github.com/go-openapi/runtime
 Components:
-  github.com/go-openapi/runtime v0.33.5
+  github.com/go-openapi/runtime v0.33.6
 
 Copyright 2015-2025 go-swagger maintainers
 
@@ -35452,17 +35820,6 @@ We also use code from a large number of npm packages. For details, see:
   the npm_licenses.tar.bz2 archive in release tarballs and Docker images.
 
 --------------------------------------------------------------------------------
-NOTICE of github.com/prometheus/statsd_exporter
-Components:
-  github.com/prometheus/statsd_exporter v0.27.1
-
-StatsD-to-Prometheus exporter
-Copyright 2013-2015 The Prometheus Authors
-
-This product includes software developed at
-SoundCloud Ltd. (http://soundcloud.com/).
-
---------------------------------------------------------------------------------
 NOTICE of github.com/run-ai/karta
 Components:
   github.com/run-ai/karta v0.1.0
@@ -35595,6 +35952,7 @@ NOTICE of google.golang.org/grpc
 Components:
   google.golang.org/grpc v1.84.0
   google.golang.org/grpc v1.85.0
+  google.golang.org/grpc v1.85.1
 
 Copyright 2014 gRPC authors.
 
@@ -35613,7 +35971,7 @@ limitations under the License.
 --------------------------------------------------------------------------------
 NOTICE of sigs.k8s.io/karpenter
 Components:
-  sigs.k8s.io/karpenter v1.15.1
+  sigs.k8s.io/karpenter v1.15.2
 
 When donating the karpenter-core project to the CNCF, not all contributors were reached
 to sign the CNCF CLA prior to donation. As such, according to the CNCF rules to donate a repository,
