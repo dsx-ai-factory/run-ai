@@ -57,7 +57,7 @@ Dependencies
 | `github.com/fxamacker/cbor/v2` | v2.9.3 | MIT | https://pkg.go.dev/github.com/fxamacker/cbor/v2@v2.9.3?tab=licenses |
 | `github.com/gabriel-vasile/mimetype` | v1.4.16 | MIT | https://github.com/gabriel-vasile/mimetype/blob/v1.4.16/LICENSE |
 | `github.com/ghodss/yaml` | v1.0.0 | MIT | https://github.com/ghodss/yaml/blob/v1.0.0/LICENSE |
-| `github.com/go-chi/chi/v5` | v5.3.2 | MIT | https://pkg.go.dev/github.com/go-chi/chi/v5@v5.3.2?tab=licenses |
+| `github.com/go-chi/chi/v5` | v5.5.0 | MIT | https://pkg.go.dev/github.com/go-chi/chi/v5@v5.5.0?tab=licenses |
 | `github.com/go-faster/city` | v1.0.1 | MIT | https://github.com/go-faster/city/blob/v1.0.1/LICENSE |
 | `github.com/go-faster/errors` | v0.8.0 | BSD-3-Clause | https://github.com/go-faster/errors/blob/v0.8.0/LICENSE |
 | `github.com/go-logr/logr` | v1.4.4 | Apache-2.0 | https://github.com/go-logr/logr/blob/v1.4.4/LICENSE |
