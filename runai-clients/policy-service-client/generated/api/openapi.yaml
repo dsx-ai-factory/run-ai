@@ -8905,6 +8905,17 @@ components:
         readiness:
           $ref: '#/components/schemas/Probe'
       type: object
+    RuntimeClassName:
+      description: "The Kubernetes runtime class the workload runs under. A cluster\
+        \ may install several container runtimes, for example a sandboxed runtime\
+        \ that runs each workload in a virtual machine. Leave it unset to use the\
+        \ node default. The available names are reported on the cluster."
+      example: kata-qemu-nvidia-gpu-runtime-rs
+      maxLength: 253
+      minLength: 1
+      nullable: true
+      pattern: .*
+      type: string
     Capability:
       enum:
       - AUDIT_CONTROL
@@ -10084,6 +10095,17 @@ components:
           $ref: '#/components/schemas/PodAffinity'
         probes:
           $ref: '#/components/schemas/Probes'
+        runtimeClassName:
+          description: "The Kubernetes runtime class the workload runs under. A cluster\
+            \ may install several container runtimes, for example a sandboxed runtime\
+            \ that runs each workload in a virtual machine. Leave it unset to use\
+            \ the node default. The available names are reported on the cluster."
+          example: kata-qemu-nvidia-gpu-runtime-rs
+          maxLength: 253
+          minLength: 1
+          nullable: true
+          pattern: .*
+          type: string
         security:
           $ref: '#/components/schemas/DistributedInferenceLeaderWorkerDefaultsV2Security'
         storage:
@@ -11802,6 +11824,8 @@ components:
             $ref: '#/components/schemas/RelatedUrlsDefaults'
           restartPolicy:
             $ref: '#/components/schemas/SupersetRestartPolicy'
+          runtimeClassName:
+            $ref: '#/components/schemas/RuntimeClassName'
           security:
             $ref: '#/components/schemas/SupersetDefaultsAllOfSecurity'
           servingPort:
@@ -13960,6 +13984,8 @@ components:
           $ref: '#/components/schemas/PodAffinityRules'
         probes:
           $ref: '#/components/schemas/ProbesRules'
+        runtimeClassName:
+          $ref: '#/components/schemas/StringRules'
         security:
           $ref: '#/components/schemas/DistributedInferenceLeaderWorkerRulesV2_security'
         storage:
@@ -15476,6 +15502,8 @@ components:
             $ref: '#/components/schemas/RelatedUrlsRules'
           restartPolicy:
             $ref: '#/components/schemas/StringRules'
+          runtimeClassName:
+            $ref: '#/components/schemas/StringRules'
           security:
             $ref: '#/components/schemas/SupersetRulesAllOfSecurity'
           servingPort:
@@ -15872,6 +15900,8 @@ components:
             $ref: '#/components/schemas/RelatedUrlsDefaults'
           restartPolicy:
             $ref: '#/components/schemas/RestartPolicy'
+          runtimeClassName:
+            $ref: '#/components/schemas/RuntimeClassName'
           security:
             $ref: '#/components/schemas/SupersetDefaultsAllOfSecurity'
           stdin:
@@ -15978,6 +16008,8 @@ components:
             $ref: '#/components/schemas/RelatedUrlsRules'
           restartPolicy:
             $ref: '#/components/schemas/RestartPolicyRule'
+          runtimeClassName:
+            $ref: '#/components/schemas/StringRules'
           security:
             $ref: '#/components/schemas/SupersetRulesAllOfSecurity'
           stdin:
@@ -16906,6 +16938,7 @@ components:
           cpuCoreRequest: 0.5
           gpuPortionLimit: 0.5
         preemptibility: preemptible
+        runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
         security:
           privileged: ""
           capabilities:
@@ -17461,6 +17494,17 @@ components:
           $ref: '#/components/schemas/RelatedUrlsDefaults'
         restartPolicy:
           $ref: '#/components/schemas/RestartPolicy'
+        runtimeClassName:
+          description: "The Kubernetes runtime class the workload runs under. A cluster\
+            \ may install several container runtimes, for example a sandboxed runtime\
+            \ that runs each workload in a virtual machine. Leave it unset to use\
+            \ the node default. The available names are reported on the cluster."
+          example: kata-qemu-nvidia-gpu-runtime-rs
+          maxLength: 253
+          minLength: 1
+          nullable: true
+          pattern: .*
+          type: string
         security:
           $ref: '#/components/schemas/SupersetDefaultsAllOfSecurity'
         stdin:
@@ -18188,6 +18232,7 @@ components:
             gpuPortionLimit: 0.5
           preemptibility: null
           cleanPodPolicy: None
+          runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
           security:
             privileged: ""
             capabilities:
@@ -19290,6 +19335,7 @@ components:
             cpuCoreRequest: 0.5
             gpuPortionLimit: 0.5
           preemptibility: preemptible
+          runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
           security:
             privileged: ""
             capabilities:
@@ -20616,6 +20662,18 @@ components:
           - displayed: displayed
             value: null
           required: true
+        runtimeClassName:
+          sourceOfRule:
+            scope: project
+            projectId: 3
+          blocked: true
+          canEdit: true
+          options:
+          - value: value
+            displayed: A description of the value.
+          - value: value
+            displayed: A description of the value.
+          required: true
         security:
           privileged: ""
           capabilities:
@@ -21203,6 +21261,8 @@ components:
           $ref: '#/components/schemas/RelatedUrlsRules'
         restartPolicy:
           $ref: '#/components/schemas/RestartPolicyRule'
+        runtimeClassName:
+          $ref: '#/components/schemas/StringRules'
         security:
           $ref: '#/components/schemas/SupersetRulesAllOfSecurity'
         stdin:
@@ -22153,6 +22213,18 @@ components:
               value: null
             - displayed: displayed
               value: null
+            required: true
+          runtimeClassName:
+            sourceOfRule:
+              scope: project
+              projectId: 3
+            blocked: true
+            canEdit: true
+            options:
+            - value: value
+              displayed: A description of the value.
+            - value: value
+              displayed: A description of the value.
             required: true
           security:
             privileged: ""
@@ -23643,6 +23715,18 @@ components:
             - displayed: displayed
               value: null
             required: true
+          runtimeClassName:
+            sourceOfRule:
+              scope: project
+              projectId: 3
+            blocked: true
+            canEdit: true
+            options:
+            - value: value
+              displayed: A description of the value.
+            - value: value
+              displayed: A description of the value.
+            required: true
           security:
             privileged: ""
             capabilities:
@@ -24915,6 +24999,7 @@ components:
               gpuPortionLimit: 0.5
             preemptibility: null
             cleanPodPolicy: None
+            runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
             security:
               privileged: ""
               capabilities:
@@ -26017,6 +26102,7 @@ components:
               cpuCoreRequest: 0.5
               gpuPortionLimit: 0.5
             preemptibility: preemptible
+            runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
             security:
               privileged: ""
               capabilities:
@@ -27371,6 +27457,18 @@ components:
                 value: null
               - displayed: displayed
                 value: null
+              required: true
+            runtimeClassName:
+              sourceOfRule:
+                scope: project
+                projectId: 3
+              blocked: true
+              canEdit: true
+              options:
+              - value: value
+                displayed: A description of the value.
+              - value: value
+                displayed: A description of the value.
               required: true
             security:
               privileged: ""
@@ -28861,6 +28959,18 @@ components:
               - displayed: displayed
                 value: null
               required: true
+            runtimeClassName:
+              sourceOfRule:
+                scope: project
+                projectId: 3
+              blocked: true
+              canEdit: true
+              options:
+              - value: value
+                displayed: A description of the value.
+              - value: value
+                displayed: A description of the value.
+              required: true
             security:
               privileged: ""
               capabilities:
@@ -30128,6 +30238,7 @@ components:
                   gpuPortionLimit: 0.5
                 preemptibility: null
                 cleanPodPolicy: None
+                runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
                 security:
                   privileged: ""
                   capabilities:
@@ -31230,6 +31341,7 @@ components:
                   cpuCoreRequest: 0.5
                   gpuPortionLimit: 0.5
                 preemptibility: preemptible
+                runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
                 security:
                   privileged: ""
                   capabilities:
@@ -32584,6 +32696,18 @@ components:
                     value: null
                   - displayed: displayed
                     value: null
+                  required: true
+                runtimeClassName:
+                  sourceOfRule:
+                    scope: project
+                    projectId: 3
+                  blocked: true
+                  canEdit: true
+                  options:
+                  - value: value
+                    displayed: A description of the value.
+                  - value: value
+                    displayed: A description of the value.
                   required: true
                 security:
                   privileged: ""
@@ -34073,6 +34197,18 @@ components:
                     value: null
                   - displayed: displayed
                     value: null
+                  required: true
+                runtimeClassName:
+                  sourceOfRule:
+                    scope: project
+                    projectId: 3
+                  blocked: true
+                  canEdit: true
+                  options:
+                  - value: value
+                    displayed: A description of the value.
+                  - value: value
+                    displayed: A description of the value.
                   required: true
                 security:
                   privileged: ""
@@ -35323,6 +35459,7 @@ components:
                   gpuPortionLimit: 0.5
                 preemptibility: null
                 cleanPodPolicy: None
+                runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
                 security:
                   privileged: ""
                   capabilities:
@@ -36425,6 +36562,7 @@ components:
                   cpuCoreRequest: 0.5
                   gpuPortionLimit: 0.5
                 preemptibility: preemptible
+                runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
                 security:
                   privileged: ""
                   capabilities:
@@ -37779,6 +37917,18 @@ components:
                     value: null
                   - displayed: displayed
                     value: null
+                  required: true
+                runtimeClassName:
+                  sourceOfRule:
+                    scope: project
+                    projectId: 3
+                  blocked: true
+                  canEdit: true
+                  options:
+                  - value: value
+                    displayed: A description of the value.
+                  - value: value
+                    displayed: A description of the value.
                   required: true
                 security:
                   privileged: ""
@@ -39269,6 +39419,18 @@ components:
                   - displayed: displayed
                     value: null
                   required: true
+                runtimeClassName:
+                  sourceOfRule:
+                    scope: project
+                    projectId: 3
+                  blocked: true
+                  canEdit: true
+                  options:
+                  - value: value
+                    displayed: A description of the value.
+                  - value: value
+                    displayed: A description of the value.
+                  required: true
                 security:
                   privileged: ""
                   capabilities:
@@ -39975,6 +40137,8 @@ components:
             $ref: '#/components/schemas/RelatedUrlsDefaults'
           restartPolicy:
             $ref: '#/components/schemas/RestartPolicy'
+          runtimeClassName:
+            $ref: '#/components/schemas/RuntimeClassName'
           security:
             $ref: '#/components/schemas/SupersetDefaultsAllOfSecurity'
           stdin:
@@ -40048,6 +40212,8 @@ components:
             $ref: '#/components/schemas/RelatedUrlsRules'
           restartPolicy:
             $ref: '#/components/schemas/RestartPolicyRule'
+          runtimeClassName:
+            $ref: '#/components/schemas/StringRules'
           security:
             $ref: '#/components/schemas/SupersetRulesAllOfSecurity'
           stdin:
@@ -40987,6 +41153,7 @@ components:
                 gpuPortionLimit: 0.5
               preemptibility: null
               cleanPodPolicy: None
+              runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
               security:
                 privileged: ""
                 capabilities:
@@ -42089,6 +42256,7 @@ components:
                 cpuCoreRequest: 0.5
                 gpuPortionLimit: 0.5
               preemptibility: preemptible
+              runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
               security:
                 privileged: ""
                 capabilities:
@@ -43443,6 +43611,18 @@ components:
                   value: null
                 - displayed: displayed
                   value: null
+                required: true
+              runtimeClassName:
+                sourceOfRule:
+                  scope: project
+                  projectId: 3
+                blocked: true
+                canEdit: true
+                options:
+                - value: value
+                  displayed: A description of the value.
+                - value: value
+                  displayed: A description of the value.
                 required: true
               security:
                 privileged: ""
@@ -44932,6 +45112,18 @@ components:
                   value: null
                 - displayed: displayed
                   value: null
+                required: true
+              runtimeClassName:
+                sourceOfRule:
+                  scope: project
+                  projectId: 3
+                blocked: true
+                canEdit: true
+                options:
+                - value: value
+                  displayed: A description of the value.
+                - value: value
+                  displayed: A description of the value.
                 required: true
               security:
                 privileged: ""
@@ -46184,6 +46376,7 @@ components:
                 gpuPortionLimit: 0.5
               preemptibility: null
               cleanPodPolicy: None
+              runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
               security:
                 privileged: ""
                 capabilities:
@@ -47286,6 +47479,7 @@ components:
                 cpuCoreRequest: 0.5
                 gpuPortionLimit: 0.5
               preemptibility: preemptible
+              runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
               security:
                 privileged: ""
                 capabilities:
@@ -48640,6 +48834,18 @@ components:
                   value: null
                 - displayed: displayed
                   value: null
+                required: true
+              runtimeClassName:
+                sourceOfRule:
+                  scope: project
+                  projectId: 3
+                blocked: true
+                canEdit: true
+                options:
+                - value: value
+                  displayed: A description of the value.
+                - value: value
+                  displayed: A description of the value.
                 required: true
               security:
                 privileged: ""
@@ -50129,6 +50335,18 @@ components:
                   value: null
                 - displayed: displayed
                   value: null
+                required: true
+              runtimeClassName:
+                sourceOfRule:
+                  scope: project
+                  projectId: 3
+                blocked: true
+                canEdit: true
+                options:
+                - value: value
+                  displayed: A description of the value.
+                - value: value
+                  displayed: A description of the value.
                 required: true
               security:
                 privileged: ""
@@ -51391,6 +51609,7 @@ components:
                 gpuPortionLimit: 0.5
               preemptibility: null
               cleanPodPolicy: None
+              runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
               security:
                 privileged: ""
                 capabilities:
@@ -52493,6 +52712,7 @@ components:
                 cpuCoreRequest: 0.5
                 gpuPortionLimit: 0.5
               preemptibility: preemptible
+              runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
               security:
                 privileged: ""
                 capabilities:
@@ -53847,6 +54067,18 @@ components:
                   value: null
                 - displayed: displayed
                   value: null
+                required: true
+              runtimeClassName:
+                sourceOfRule:
+                  scope: project
+                  projectId: 3
+                blocked: true
+                canEdit: true
+                options:
+                - value: value
+                  displayed: A description of the value.
+                - value: value
+                  displayed: A description of the value.
                 required: true
               security:
                 privileged: ""
@@ -55336,6 +55568,18 @@ components:
                   value: null
                 - displayed: displayed
                   value: null
+                required: true
+              runtimeClassName:
+                sourceOfRule:
+                  scope: project
+                  projectId: 3
+                blocked: true
+                canEdit: true
+                options:
+                - value: value
+                  displayed: A description of the value.
+                - value: value
+                  displayed: A description of the value.
                 required: true
               security:
                 privileged: ""
@@ -56592,6 +56836,7 @@ components:
                 gpuPortionLimit: 0.5
               preemptibility: null
               cleanPodPolicy: None
+              runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
               security:
                 privileged: ""
                 capabilities:
@@ -57694,6 +57939,7 @@ components:
                 cpuCoreRequest: 0.5
                 gpuPortionLimit: 0.5
               preemptibility: preemptible
+              runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
               security:
                 privileged: ""
                 capabilities:
@@ -59048,6 +59294,18 @@ components:
                   value: null
                 - displayed: displayed
                   value: null
+                required: true
+              runtimeClassName:
+                sourceOfRule:
+                  scope: project
+                  projectId: 3
+                blocked: true
+                canEdit: true
+                options:
+                - value: value
+                  displayed: A description of the value.
+                - value: value
+                  displayed: A description of the value.
                 required: true
               security:
                 privileged: ""
@@ -60538,6 +60796,18 @@ components:
                 - displayed: displayed
                   value: null
                 required: true
+              runtimeClassName:
+                sourceOfRule:
+                  scope: project
+                  projectId: 3
+                blocked: true
+                canEdit: true
+                options:
+                - value: value
+                  displayed: A description of the value.
+                - value: value
+                  displayed: A description of the value.
+                required: true
               security:
                 privileged: ""
                 capabilities:
@@ -61220,6 +61490,8 @@ components:
             $ref: '#/components/schemas/Probes'
           relatedUrls:
             $ref: '#/components/schemas/RelatedUrlsDefaults'
+          runtimeClassName:
+            $ref: '#/components/schemas/RuntimeClassName'
           security:
             $ref: '#/components/schemas/InferencePolicyDefaultsV2_allOf_security'
           servingPort:
@@ -61328,6 +61600,8 @@ components:
             $ref: '#/components/schemas/ProbesRules'
           relatedUrls:
             $ref: '#/components/schemas/RelatedUrlsRules'
+          runtimeClassName:
+            $ref: '#/components/schemas/StringRules'
           security:
             $ref: '#/components/schemas/InferencePolicyRulesV2_allOf_security'
           servingPort:
@@ -63456,6 +63730,7 @@ components:
                   gpuPortionLimit: 0.5
                 preemptibility: null
                 cleanPodPolicy: None
+                runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
                 security:
                   privileged: ""
                   capabilities:
@@ -64558,6 +64833,7 @@ components:
                   cpuCoreRequest: 0.5
                   gpuPortionLimit: 0.5
                 preemptibility: preemptible
+                runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
                 security:
                   privileged: ""
                   capabilities:
@@ -65912,6 +66188,18 @@ components:
                     value: null
                   - displayed: displayed
                     value: null
+                  required: true
+                runtimeClassName:
+                  sourceOfRule:
+                    scope: project
+                    projectId: 3
+                  blocked: true
+                  canEdit: true
+                  options:
+                  - value: value
+                    displayed: A description of the value.
+                  - value: value
+                    displayed: A description of the value.
                   required: true
                 security:
                   privileged: ""
@@ -67401,6 +67689,18 @@ components:
                     value: null
                   - displayed: displayed
                     value: null
+                  required: true
+                runtimeClassName:
+                  sourceOfRule:
+                    scope: project
+                    projectId: 3
+                  blocked: true
+                  canEdit: true
+                  options:
+                  - value: value
+                    displayed: A description of the value.
+                  - value: value
+                    displayed: A description of the value.
                   required: true
                 security:
                   privileged: ""
@@ -68653,6 +68953,7 @@ components:
                   gpuPortionLimit: 0.5
                 preemptibility: null
                 cleanPodPolicy: None
+                runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
                 security:
                   privileged: ""
                   capabilities:
@@ -69755,6 +70056,7 @@ components:
                   cpuCoreRequest: 0.5
                   gpuPortionLimit: 0.5
                 preemptibility: preemptible
+                runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
                 security:
                   privileged: ""
                   capabilities:
@@ -71109,6 +71411,18 @@ components:
                     value: null
                   - displayed: displayed
                     value: null
+                  required: true
+                runtimeClassName:
+                  sourceOfRule:
+                    scope: project
+                    projectId: 3
+                  blocked: true
+                  canEdit: true
+                  options:
+                  - value: value
+                    displayed: A description of the value.
+                  - value: value
+                    displayed: A description of the value.
                   required: true
                 security:
                   privileged: ""
@@ -72598,6 +72912,18 @@ components:
                     value: null
                   - displayed: displayed
                     value: null
+                  required: true
+                runtimeClassName:
+                  sourceOfRule:
+                    scope: project
+                    projectId: 3
+                  blocked: true
+                  canEdit: true
+                  options:
+                  - value: value
+                    displayed: A description of the value.
+                  - value: value
+                    displayed: A description of the value.
                   required: true
                 security:
                   privileged: ""
@@ -77855,6 +78181,7 @@ components:
           gpuPortionLimit: 0.5
         preemptibility: null
         cleanPodPolicy: None
+        runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
         security:
           privileged: ""
           capabilities:
@@ -79238,6 +79565,18 @@ components:
           - displayed: displayed
             value: null
           required: true
+        runtimeClassName:
+          sourceOfRule:
+            scope: project
+            projectId: 3
+          blocked: true
+          canEdit: true
+          options:
+          - value: value
+            displayed: A description of the value.
+          - value: value
+            displayed: A description of the value.
+          required: true
         security:
           privileged: ""
           capabilities:
@@ -80583,6 +80922,7 @@ components:
                 gpuPortionLimit: 0.5
               preemptibility: null
               cleanPodPolicy: None
+              runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
               security:
                 privileged: ""
                 capabilities:
@@ -81685,6 +82025,7 @@ components:
                 cpuCoreRequest: 0.5
                 gpuPortionLimit: 0.5
               preemptibility: preemptible
+              runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
               security:
                 privileged: ""
                 capabilities:
@@ -83039,6 +83380,18 @@ components:
                   value: null
                 - displayed: displayed
                   value: null
+                required: true
+              runtimeClassName:
+                sourceOfRule:
+                  scope: project
+                  projectId: 3
+                blocked: true
+                canEdit: true
+                options:
+                - value: value
+                  displayed: A description of the value.
+                - value: value
+                  displayed: A description of the value.
                 required: true
               security:
                 privileged: ""
@@ -84528,6 +84881,18 @@ components:
                   value: null
                 - displayed: displayed
                   value: null
+                required: true
+              runtimeClassName:
+                sourceOfRule:
+                  scope: project
+                  projectId: 3
+                blocked: true
+                canEdit: true
+                options:
+                - value: value
+                  displayed: A description of the value.
+                - value: value
+                  displayed: A description of the value.
                 required: true
               security:
                 privileged: ""

@@ -22592,6 +22592,17 @@ components:
       minLength: 1
       nullable: true
       type: string
+    RuntimeClassName:
+      description: "The Kubernetes runtime class the workload runs under. A cluster\
+        \ may install several container runtimes, for example a sandboxed runtime\
+        \ that runs each workload in a virtual machine. Leave it unset to use the\
+        \ node default. The available names are reported on the cluster."
+      example: kata-qemu-nvidia-gpu-runtime-rs
+      maxLength: 253
+      minLength: 1
+      nullable: true
+      pattern: .*
+      type: string
     TerminateAfterPreemption:
       description: Indicates if the job should be terminated by the system after it
         has been preempted.
@@ -22965,6 +22976,8 @@ components:
             $ref: '#/components/schemas/RunAsGid'
           runAsUid:
             $ref: '#/components/schemas/RunAsUid'
+          runtimeClassName:
+            $ref: '#/components/schemas/RuntimeClassName'
           supplementalGroups:
             $ref: '#/components/schemas/SupplementalGroups'
           terminateAfterPreemption:
@@ -23019,6 +23032,7 @@ components:
         autoDeletionTimeAfterCompletionSeconds: 15
         runAsUid: 500
         preemptibility: preemptible
+        runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
         tolerations:
         - seconds: 1
           effect: NoSchedule
@@ -23452,6 +23466,7 @@ components:
           autoDeletionTimeAfterCompletionSeconds: 15
           runAsUid: 500
           preemptibility: preemptible
+          runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
           tolerations:
           - seconds: 1
             effect: NoSchedule
@@ -23869,6 +23884,7 @@ components:
             autoDeletionTimeAfterCompletionSeconds: 15
             runAsUid: 500
             preemptibility: preemptible
+            runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
             tolerations:
             - seconds: 1
               effect: NoSchedule
@@ -24290,6 +24306,7 @@ components:
               autoDeletionTimeAfterCompletionSeconds: 15
               runAsUid: 500
               preemptibility: preemptible
+              runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
               tolerations:
               - seconds: 1
                 effect: NoSchedule
@@ -24662,6 +24679,7 @@ components:
           autoDeletionTimeAfterCompletionSeconds: 15
           runAsUid: 500
           preemptibility: preemptible
+          runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
           tolerations:
           - seconds: 1
             effect: NoSchedule
@@ -25298,6 +25316,7 @@ components:
                 autoDeletionTimeAfterCompletionSeconds: 15
                 runAsUid: 500
                 preemptibility: preemptible
+                runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
                 tolerations:
                 - seconds: 1
                   effect: NoSchedule
@@ -25670,6 +25689,7 @@ components:
             autoDeletionTimeAfterCompletionSeconds: 15
             runAsUid: 500
             preemptibility: preemptible
+            runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
             tolerations:
             - seconds: 1
               effect: NoSchedule
@@ -26157,6 +26177,7 @@ components:
                   autoDeletionTimeAfterCompletionSeconds: 15
                   runAsUid: 500
                   preemptibility: preemptible
+                  runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
                   tolerations:
                   - seconds: 1
                     effect: NoSchedule
@@ -26529,6 +26550,7 @@ components:
               autoDeletionTimeAfterCompletionSeconds: 15
               runAsUid: 500
               preemptibility: preemptible
+              runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
               tolerations:
               - seconds: 1
                 effect: NoSchedule
@@ -26999,6 +27021,7 @@ components:
                   autoDeletionTimeAfterCompletionSeconds: 15
                   runAsUid: 500
                   preemptibility: preemptible
+                  runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
                   tolerations:
                   - seconds: 1
                     effect: NoSchedule
@@ -27371,6 +27394,7 @@ components:
               autoDeletionTimeAfterCompletionSeconds: 15
               runAsUid: 500
               preemptibility: preemptible
+              runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
               tolerations:
               - seconds: 1
                 effect: NoSchedule
@@ -27854,6 +27878,7 @@ components:
                 autoDeletionTimeAfterCompletionSeconds: 15
                 runAsUid: 500
                 preemptibility: preemptible
+                runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
                 tolerations:
                 - seconds: 1
                   effect: NoSchedule
@@ -28226,6 +28251,7 @@ components:
             autoDeletionTimeAfterCompletionSeconds: 15
             runAsUid: 500
             preemptibility: preemptible
+            runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
             tolerations:
             - seconds: 1
               effect: NoSchedule
@@ -28713,6 +28739,7 @@ components:
                   autoDeletionTimeAfterCompletionSeconds: 15
                   runAsUid: 500
                   preemptibility: preemptible
+                  runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
                   tolerations:
                   - seconds: 1
                     effect: NoSchedule
@@ -29085,6 +29112,7 @@ components:
               autoDeletionTimeAfterCompletionSeconds: 15
               runAsUid: 500
               preemptibility: preemptible
+              runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
               tolerations:
               - seconds: 1
                 effect: NoSchedule
@@ -29555,6 +29583,7 @@ components:
                   autoDeletionTimeAfterCompletionSeconds: 15
                   runAsUid: 500
                   preemptibility: preemptible
+                  runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
                   tolerations:
                   - seconds: 1
                     effect: NoSchedule
@@ -29927,6 +29956,7 @@ components:
               autoDeletionTimeAfterCompletionSeconds: 15
               runAsUid: 500
               preemptibility: preemptible
+              runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
               tolerations:
               - seconds: 1
                 effect: NoSchedule
@@ -31674,6 +31704,17 @@ components:
           $ref: '#/components/schemas/PodAffinity'
         probes:
           $ref: '#/components/schemas/Probes'
+        runtimeClassName:
+          description: "The Kubernetes runtime class the workload runs under. A cluster\
+            \ may install several container runtimes, for example a sandboxed runtime\
+            \ that runs each workload in a virtual machine. Leave it unset to use\
+            \ the node default. The available names are reported on the cluster."
+          example: kata-qemu-nvidia-gpu-runtime-rs
+          maxLength: 253
+          minLength: 1
+          nullable: true
+          pattern: .*
+          type: string
         security:
           $ref: '#/components/schemas/DistributedInferenceLeaderWorkerSpecSecurity'
         storage:
@@ -32659,6 +32700,8 @@ components:
             $ref: '#/components/schemas/RelatedUrls'
           restartPolicy:
             $ref: '#/components/schemas/SupersetRestartPolicy'
+          runtimeClassName:
+            $ref: '#/components/schemas/RuntimeClassName'
           security:
             $ref: '#/components/schemas/SupersetSpec_allOf_security'
           segmentSize:
@@ -33542,6 +33585,7 @@ components:
           exclude: false
           toolType: pytorch
           toolName: my-pytorch
+        runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
         security:
           privileged: ""
           capabilities:
@@ -34269,6 +34313,7 @@ components:
           cpuCoreRequest: 0.5
           gpuPortionLimit: 0.5
         preemptibility: null
+        runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
         security:
           privileged: ""
           capabilities:
@@ -34848,6 +34893,17 @@ components:
           type: array
         restartPolicy:
           $ref: '#/components/schemas/RestartPolicy'
+        runtimeClassName:
+          description: "The Kubernetes runtime class the workload runs under. A cluster\
+            \ may install several container runtimes, for example a sandboxed runtime\
+            \ that runs each workload in a virtual machine. Leave it unset to use\
+            \ the node default. The available names are reported on the cluster."
+          example: kata-qemu-nvidia-gpu-runtime-rs
+          maxLength: 253
+          minLength: 1
+          nullable: true
+          pattern: .*
+          type: string
         security:
           $ref: '#/components/schemas/SupersetSpec_allOf_security'
         stdin:
@@ -35792,6 +35848,7 @@ components:
             exclude: false
             toolType: pytorch
             toolName: my-pytorch
+          runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
           security:
             privileged: ""
             capabilities:
@@ -36475,6 +36532,7 @@ components:
             cpuCoreRequest: 0.5
             gpuPortionLimit: 0.5
           preemptibility: null
+          runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
           security:
             privileged: ""
             capabilities:

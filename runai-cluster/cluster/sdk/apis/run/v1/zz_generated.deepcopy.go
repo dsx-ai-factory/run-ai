@@ -598,6 +598,11 @@ func (in *PublicConfiguration) DeepCopyInto(out *PublicConfiguration) {
 		*out = new(string)
 		**out = **in
 	}
+	if in.RuntimeClasses != nil {
+		in, out := &in.RuntimeClasses, &out.RuntimeClasses
+		*out = make([]string, len(*in))
+		copy(*out, *in)
+	}
 	if in.DistGPUNetworkAcceleration != nil {
 		in, out := &in.DistGPUNetworkAcceleration, &out.DistGPUNetworkAcceleration
 		*out = new(bool)

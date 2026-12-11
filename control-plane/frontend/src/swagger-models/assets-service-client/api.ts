@@ -3898,6 +3898,12 @@ export interface DistributedInferenceLeaderSpecFieldsLeader {
      */
     'probes'?: Probes | null;
     /**
+     * The Kubernetes runtime class the workload runs under. A cluster may install several container runtimes, for example a sandboxed runtime that runs each workload in a virtual machine. Leave it unset to use the node default. The available names are reported on the cluster.
+     * @type {string}
+     * @memberof DistributedInferenceLeaderSpecFieldsLeader
+     */
+    'runtimeClassName'?: string | null;
+    /**
      * 
      * @type {DistributedInferenceLeaderWorkerSpecSecurity}
      * @memberof DistributedInferenceLeaderSpecFieldsLeader
@@ -4025,6 +4031,12 @@ export interface DistributedInferenceLeaderWorkerSpec {
      * @memberof DistributedInferenceLeaderWorkerSpec
      */
     'probes'?: Probes | null;
+    /**
+     * The Kubernetes runtime class the workload runs under. A cluster may install several container runtimes, for example a sandboxed runtime that runs each workload in a virtual machine. Leave it unset to use the node default. The available names are reported on the cluster.
+     * @type {string}
+     * @memberof DistributedInferenceLeaderWorkerSpec
+     */
+    'runtimeClassName'?: string | null;
     /**
      * 
      * @type {DistributedInferenceLeaderWorkerSpecSecurity}
@@ -4557,6 +4569,12 @@ export interface DistributedInferenceWorkerSpecFieldsWorker {
      * @memberof DistributedInferenceWorkerSpecFieldsWorker
      */
     'probes'?: Probes | null;
+    /**
+     * The Kubernetes runtime class the workload runs under. A cluster may install several container runtimes, for example a sandboxed runtime that runs each workload in a virtual machine. Leave it unset to use the node default. The available names are reported on the cluster.
+     * @type {string}
+     * @memberof DistributedInferenceWorkerSpecFieldsWorker
+     */
+    'runtimeClassName'?: string | null;
     /**
      * 
      * @type {DistributedInferenceLeaderWorkerSpecSecurity}
@@ -7028,6 +7046,12 @@ export interface MasterSpec {
      * @memberof MasterSpec
      */
     'restartPolicy'?: RestartPolicy | null;
+    /**
+     * The Kubernetes runtime class the workload runs under. A cluster may install several container runtimes, for example a sandboxed runtime that runs each workload in a virtual machine. Leave it unset to use the node default. The available names are reported on the cluster.
+     * @type {string}
+     * @memberof MasterSpec
+     */
+    'runtimeClassName'?: string | null;
     /**
      * 
      * @type {SupersetSpecAllOfSecurity}
@@ -10143,6 +10167,12 @@ export interface SpecificRunParams {
      */
     'runAsUid'?: number | null;
     /**
+     * The Kubernetes runtime class the workload runs under. A cluster may install several container runtimes, for example a sandboxed runtime that runs each workload in a virtual machine. Leave it unset to use the node default. The available names are reported on the cluster.
+     * @type {string}
+     * @memberof SpecificRunParams
+     */
+    'runtimeClassName'?: string | null;
+    /**
      * Comma separated list of groups that the user running the container belongs to, in addition to the group indicated by runAsGid. Use only when the source uid/gid of the environment asset is not `fromTheImage`, and `overrideUidGidInWorkspace` is enabled. Using an empty string implies reverting the supplementary groups of the image.
      * @type {string}
      * @memberof SpecificRunParams
@@ -10312,6 +10342,12 @@ export interface SpecificRunParamsAllOf {
      * @memberof SpecificRunParamsAllOf
      */
     'runAsUid'?: number | null;
+    /**
+     * The Kubernetes runtime class the workload runs under. A cluster may install several container runtimes, for example a sandboxed runtime that runs each workload in a virtual machine. Leave it unset to use the node default. The available names are reported on the cluster.
+     * @type {string}
+     * @memberof SpecificRunParamsAllOf
+     */
+    'runtimeClassName'?: string | null;
     /**
      * Comma separated list of groups that the user running the container belongs to, in addition to the group indicated by runAsGid. Use only when the source uid/gid of the environment asset is not `fromTheImage`, and `overrideUidGidInWorkspace` is enabled. Using an empty string implies reverting the supplementary groups of the image.
      * @type {string}
@@ -10752,6 +10788,12 @@ export interface SupersetSpec {
      */
     'relatedUrls'?: Array<RelatedUrl> | null;
     /**
+     * The Kubernetes runtime class the workload runs under. A cluster may install several container runtimes, for example a sandboxed runtime that runs each workload in a virtual machine. Leave it unset to use the node default. The available names are reported on the cluster.
+     * @type {string}
+     * @memberof SupersetSpec
+     */
+    'runtimeClassName'?: string | null;
+    /**
      * 
      * @type {SupersetSpecAllOfSecurity}
      * @memberof SupersetSpec
@@ -11029,6 +11071,12 @@ export interface SupersetSpecAllOf {
      * @memberof SupersetSpecAllOf
      */
     'restartPolicy'?: string | null;
+    /**
+     * The Kubernetes runtime class the workload runs under. A cluster may install several container runtimes, for example a sandboxed runtime that runs each workload in a virtual machine. Leave it unset to use the node default. The available names are reported on the cluster.
+     * @type {string}
+     * @memberof SupersetSpecAllOf
+     */
+    'runtimeClassName'?: string | null;
     /**
      * 
      * @type {SupersetSpecAllOfSecurity}

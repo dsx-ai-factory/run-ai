@@ -7124,6 +7124,16 @@ components:
           example: nginx
           nullable: true
           type: string
+        runtimeClasses:
+          description: "the runtime classes installed on the cluster, as reported\
+            \ by the operator"
+          example:
+          - nvidia
+          - kata-qemu-nvidia-gpu-runtime-rs
+          items:
+            type: string
+          nullable: true
+          type: array
         ingressEnabled:
           description: indicates if Ingress or Route resources should be created for
             workload external URLs

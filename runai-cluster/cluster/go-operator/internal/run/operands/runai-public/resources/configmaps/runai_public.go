@@ -62,6 +62,8 @@ const (
 
 	name      = runv1.RunaiPublicConfigMapName
 	namespace = runv1.DefaultNamespace
+
+	nvidiaMetricsComponentName = "nvidia-metrics"
 )
 
 const gatewayAPIGroupVersion = "gateway.networking.k8s.io/v1"
@@ -185,6 +187,8 @@ func (rp *RunaiPublic) Object(ctx context.Context) (client.Object, error) {
 	if selector := snapshotsAgentNodeSelector(ctx, rp.kbClient, rp.runaiConfig); selector != "" {
 		configuration.SnapshotAgentNodeSelector = ptr.To(selector)
 	}
+
+	configuration.RuntimeClasses = controller_utils.RuntimeClassNames(ctx, rp.kbClient)
 
 	if wrapper := rp.runaiConfig.Spec.WorkflowWrapper; wrapper != nil {
 		configuration.WorkflowWrapperImage = formatImageRef(wrapper.Image)
@@ -365,6 +369,10 @@ func getGpuStackStatus(ctx context.Context, kbClient client.Client) runv1.Public
 }
 
 func getNvidiaStatus(ctx context.Context, kbClient client.Client) runv1.PublicStatus {
+	if controller_utils.GPUStack(ctx, kbClient).HasGPUStackWithoutOperator() {
+		return getInGuestNvidiaStatus()
+	}
+
 	svc, nvidiaStackVerificationErr := controller_utils.GetDCGMExporterService(ctx, kbClient)
 	if svc == nil || nvidiaStackVerificationErr != nil {
 		return getUnavailableNvidiaStatus(nvidiaStackVerificationErr)
@@ -374,12 +382,25 @@ func getNvidiaStatus(ctx context.Context, kbClient client.Client) runv1.PublicSt
 	return getAvailableNvidiaStatus(nvidiaExporterVerificationErr, missingMetrics)
 }
 
+func getInGuestNvidiaStatus() runv1.PublicStatus {
+	return runv1.PublicStatus{
+		Available: runv1.AvailableStatus(true),
+		Reason:    "",
+		Components: map[string]runv1.PublicStatus{
+			nvidiaMetricsComponentName: {
+				Available: runv1.AvailableStatus(true),
+				Reason:    "DCGM runs inside the sandboxed workload; metrics are scraped per pod",
+			},
+		},
+	}
+}
+
 func getUnavailableNvidiaStatus(nvidiaStackVerificationErr error) runv1.PublicStatus {
 	return runv1.PublicStatus{
 		Available: runv1.AvailableStatus(false),
 		Reason:    errToString(nvidiaStackVerificationErr),
 		Components: map[string]runv1.PublicStatus{
-			"nvidia-metrics": {
+			nvidiaMetricsComponentName: {
 				Available: runv1.AvailableStatus(false),
 			},
 		},
@@ -391,7 +412,7 @@ func getAvailableNvidiaStatus(nvidiaExporterVerificationErr error, missingMetric
 		Available: runv1.AvailableStatus(true),
 		Reason:    "",
 		Components: map[string]runv1.PublicStatus{
-			"nvidia-metrics": {
+			nvidiaMetricsComponentName: {
 				Available: runv1.AvailableStatus(nvidiaExporterVerificationErr == nil && len(missingMetrics) == 0),
 				Reason:    getMissingMetricsErrorStr(nvidiaExporterVerificationErr, missingMetrics),
 			},
