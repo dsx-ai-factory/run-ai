@@ -7892,6 +7892,7 @@ components:
       - CPU_QUOTAS_TO_DEFAULT
       - LIMITS_TO_DEFAULT
       - NEGATIVE_WEIGHTS_TO_DEFAULT
+      - WEIGHTS_FROM_QUOTA
       type: string
     OrgUnitsNodepoolResourcesResetRequest:
       example:
