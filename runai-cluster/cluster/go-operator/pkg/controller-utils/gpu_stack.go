@@ -7,11 +7,13 @@ package controller_utils
 
 import (
 	"context"
+	"sort"
 	"strings"
 	"sync"
 	"time"
 
 	v1 "k8s.io/api/core/v1"
+	nodev1 "k8s.io/api/node/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	clusterconstants "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants"
@@ -93,6 +95,21 @@ func DetectGPUStack(ctx context.Context, k8sReader client.Reader) GPUStackCapabi
 	}
 
 	return capabilities
+}
+
+func RuntimeClassNames(ctx context.Context, k8sReader client.Reader) []string {
+	runtimeClasses := &nodev1.RuntimeClassList{}
+	if err := k8sReader.List(ctx, runtimeClasses); err != nil {
+		return nil
+	}
+
+	names := make([]string, 0, len(runtimeClasses.Items))
+	for _, runtimeClass := range runtimeClasses.Items {
+		names = append(names, runtimeClass.Name)
+	}
+	sort.Strings(names)
+
+	return names
 }
 
 func applyNodeCapabilities(node *v1.Node, capabilities *GPUStackCapabilities) {

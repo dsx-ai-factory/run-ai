@@ -11,6 +11,7 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	v1 "k8s.io/api/core/v1"
+	nodev1 "k8s.io/api/node/v1"
 	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
@@ -67,6 +68,19 @@ var _ = Describe("GPU stack detection", func() {
 		Expect(capabilities.KataNodes).To(BeTrue())
 		Expect(capabilities.HostGPUMetrics).To(BeFalse())
 		Expect(capabilities.StackName()).To(Equal(GPUStackNameKrab))
+	})
+
+	It("lists the runtime classes installed on the cluster", func() {
+		runtimeClassScheme := runtime.NewScheme()
+		Expect(nodev1.AddToScheme(runtimeClassScheme)).To(Succeed())
+
+		fakeClient := fake.NewClientBuilder().WithScheme(runtimeClassScheme).WithObjects(
+			&nodev1.RuntimeClass{ObjectMeta: metav1.ObjectMeta{Name: "nvidia"}, Handler: "nvidia"},
+			&nodev1.RuntimeClass{ObjectMeta: metav1.ObjectMeta{Name: "kata-qemu-nvidia-gpu-runtime-rs"}, Handler: "kata"},
+		).Build()
+
+		Expect(RuntimeClassNames(context.Background(), fakeClient)).To(Equal(
+			[]string{"kata-qemu-nvidia-gpu-runtime-rs", "nvidia"}))
 	})
 
 	It("reports no stack when the cluster has no GPU nodes", func() {
