@@ -21,6 +21,20 @@ import { WorkloadDetailed } from '../../api/apis/workloadsApi/generated/model/wo
 import { Connection } from '../../api/apis/workloadsApi/generated/model/connection';
 import { WorkloadsUtilsV2 } from './WorkloadsUtilsV2';
 
+/** Token usage vLLM reports in one chat completion response. */
+export interface ChatCompletionUsage {
+    promptTokens: number;
+    completionTokens: number;
+    cachedTokens: number;
+}
+
+/** vLLM's own token counters, summed over engines. */
+export interface VllmTokenCounters {
+    prompt?: number;
+    generation?: number;
+    cached?: number;
+}
+
 export class InferenceUtils {
     private workloadsCrudUtils: WorkloadsCrudApiUtils;
 
@@ -259,6 +273,124 @@ export class InferenceUtils {
             },
             data: payloadString
         });
+    }
+
+    /**
+     * Sends chat completion requests one after another from a single client job and returns the usage vLLM
+     * reported for each response, in the order of the prompts. Requests are sequential so that a later request
+     * can reuse the prefix cache of an earlier one. The serving workload must run with
+     * `--enable-prompt-tokens-details`, otherwise vLLM does not report cached tokens.
+     */
+    async sendChatCompletionBatch(
+        namespace: string,
+        url: string,
+        model: string,
+        prompts: string[],
+        maxTokens = 50,
+        token = ''
+    ): Promise<ChatCompletionUsage[]> {
+        const chatUrl = `${url.endsWith('/') ? url.slice(0, -1) : url}/v1/chat/completions`;
+        const authHeader = token === '' ? '' : ` -H "Authorization: Bearer ${token}"`;
+        const requests = prompts.map((prompt, index) => {
+            // The payload travels base64 encoded, so prompts need no shell or JSON escaping.
+            const payload = JSON.stringify({
+                model,
+                messages: [{ role: 'user', content: prompt }],
+                max_tokens: maxTokens,
+                n: 1
+            });
+            const payloadBase64 = Buffer.from(payload).toString('base64');
+            return (
+                `echo '${payloadBase64}' | base64 -d > /tmp/request.json\n` +
+                `response=$(curl -sS --fail-with-body -X POST '${chatUrl}' -H 'Content-Type: application/json'${authHeader} -d @/tmp/request.json | tr -d '\\n')\n` +
+                `printf 'RESPONSE_${index} %s\\n' "$response"`
+            );
+        });
+        const logs = await this.runClientScript(namespace, ['set -eo pipefail', ...requests].join('\n'), 300);
+
+        return prompts.map((_, index) => {
+            const line = logs.match(new RegExp(`^RESPONSE_${index} (\\{.*\\})\\s*$`, 'm'));
+            if (!line) {
+                throw new Error(`no response found for request ${index} in the client job logs`);
+            }
+            const usage = JSON.parse(line[1]).usage;
+            const cachedTokens = usage?.prompt_tokens_details?.cached_tokens;
+            if (usage?.prompt_tokens === undefined || usage?.completion_tokens === undefined) {
+                throw new Error(`response ${index} has no token usage: ${line[1]}`);
+            }
+            if (cachedTokens === undefined || cachedTokens === null) {
+                throw new Error(
+                    `response ${index} has no usage.prompt_tokens_details.cached_tokens; start vLLM with --enable-prompt-tokens-details`
+                );
+            }
+            return {
+                promptTokens: usage.prompt_tokens,
+                completionTokens: usage.completion_tokens,
+                cachedTokens
+            };
+        });
+    }
+
+    /**
+     * Reads vLLM's own token counters from its /metrics endpoint, summed over engines. A counter that vLLM
+     * does not expose is returned as undefined.
+     */
+    async readVllmTokenCounters(namespace: string, url: string): Promise<VllmTokenCounters> {
+        const metricsUrl = `${url.endsWith('/') ? url.slice(0, -1) : url}/metrics`;
+        const script =
+            'set -eo pipefail\n' +
+            `curl -sS --fail '${metricsUrl}' | grep -E '^vllm:(prompt_tokens|generation_tokens|prompt_tokens_cached)_total[{ ]' | sed 's/^/METRIC /' || true`;
+        const logs = await this.runClientScript(namespace, script, 90);
+
+        const counters: VllmTokenCounters = {};
+        const lines = logs.matchAll(
+            /^METRIC vllm:(prompt_tokens|generation_tokens|prompt_tokens_cached)_total(?:\{[^}]*\})?\s+(\S+)\s*$/gm
+        );
+        for (const [, name, value] of lines) {
+            const key =
+                name === 'prompt_tokens' ? 'prompt' : name === 'generation_tokens' ? 'generation' : 'cached';
+            counters[key] = (counters[key] ?? 0) + parseFloat(value);
+        }
+        return counters;
+    }
+
+    /**
+     * Runs a bash script in a one-off client job in the namespace and returns the job's logs.
+     */
+    private async runClientScript(
+        namespace: string,
+        script: string,
+        timeoutSeconds: number
+    ): Promise<string> {
+        const jobName = this.objectGenerator.generateNameByPrefix('inference-client');
+        const scriptBase64 = Buffer.from(script).toString('base64');
+        logger.info(`creating client job ${jobName} in namespace ${namespace}`);
+        await kubeCli.BatchV1Api.createNamespacedJob({
+            namespace,
+            body: {
+                apiVersion: 'batch/v1',
+                kind: 'Job',
+                metadata: { name: jobName, namespace },
+                spec: {
+                    backoffLimit: 0,
+                    template: {
+                        metadata: { labels: { app: jobName } },
+                        spec: {
+                            restartPolicy: 'Never',
+                            containers: [
+                                {
+                                    name: 'client',
+                                    image: config.quickStartImage.networkTools,
+                                    command: ['/bin/bash', '-c', `echo '${scriptBase64}' | base64 -d | bash`]
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        });
+        await this.waitUtils.waitForBatchJobToBeCompleted(jobName, namespace, timeoutSeconds);
+        return await kubeCli.getLogs(jobName, namespace, 2000);
     }
 
     /**

@@ -45,6 +45,7 @@ export class SupersetRules {
     'leader'?: DistributedInferenceLeaderRulesFieldsLeader | null;
     'worker'?: DistributedInferenceWorkerRulesFieldsWorker | null;
     'category'?: StringRules | null;
+    'loadAwareRouting'?: BooleanRules;
     'nodePools'?: ArrayRules | null;
     'preemptibility'?: PreemptibilityRules | null;
     'priorityClass'?: StringRules | null;
@@ -53,6 +54,7 @@ export class SupersetRules {
     'startupPolicy'?: DistributedInferenceStartupPolicyFieldRulesStartupPolicy | null;
     'workers'?: IntegerRules | null;
     'replicas'?: IntegerRules | null;
+    'accelerator'?: ArbitraryRules | null;
     'annotations'?: InstancesRules | null;
     'args'?: StringRules | null;
     'autoDeletionTimeAfterCompletionSeconds'?: IntegerRules | null;
@@ -65,6 +67,7 @@ export class SupersetRules {
     'distributedFramework'?: DistributedFrameworkRules | null;
     'environmentVariables'?: InstancesRules | null;
     'exposedUrls'?: ExposedUrlsRules | null;
+    'gpuType'?: StringRules | null;
     'image'?: StringRules | null;
     'imagePullPolicy'?: ImagePullPolicyRules | null;
     'imagePullSecrets'?: ImagePullSecretsRules | null;
@@ -120,6 +123,11 @@ export class SupersetRules {
             "type": "StringRules"
         },
         {
+            "name": "loadAwareRouting",
+            "baseName": "loadAwareRouting",
+            "type": "BooleanRules"
+        },
+        {
             "name": "nodePools",
             "baseName": "nodePools",
             "type": "ArrayRules"
@@ -158,6 +166,11 @@ export class SupersetRules {
             "name": "replicas",
             "baseName": "replicas",
             "type": "IntegerRules"
+        },
+        {
+            "name": "accelerator",
+            "baseName": "accelerator",
+            "type": "ArbitraryRules"
         },
         {
             "name": "annotations",
@@ -218,6 +231,11 @@ export class SupersetRules {
             "name": "exposedUrls",
             "baseName": "exposedUrls",
             "type": "ExposedUrlsRules"
+        },
+        {
+            "name": "gpuType",
+            "baseName": "gpuType",
+            "type": "StringRules"
         },
         {
             "name": "image",
