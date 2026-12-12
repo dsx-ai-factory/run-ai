@@ -21,10 +21,12 @@ import (
 const (
 	startMilliCpus   = 1000
 	startMemoryBytes = 1073741824 // 1Gi
+	draStatusPodUID  = "pod-uid"
 )
 
 // podStatusReader serves one Pod whose status is the given JSON, as the API server returns it.
 type podStatusReader struct {
+	uid        string
 	statusJSON string
 	err        error
 	reads      int
@@ -42,7 +44,7 @@ func (r *podStatusReader) Get(_ context.Context, key client.ObjectKey, obj clien
 	obj.(*unstructured.Unstructured).Object = map[string]interface{}{
 		"apiVersion": "v1",
 		"kind":       "Pod",
-		"metadata":   map[string]interface{}{"name": key.Name, "namespace": key.Namespace},
+		"metadata":   map[string]interface{}{"name": key.Name, "namespace": key.Namespace, "uid": r.uid},
 		"status":     status,
 	}
 	return nil
@@ -69,6 +71,14 @@ func TestAddDRANodeAllocatableResources(t *testing.T) {
 				{"resourceClaimName":"c","containers":["c"],"resources":{"cpu":"4","memory":"8Gi"}}]}`,
 			wantMilli: 5000,
 			wantBytes: 9663676416,
+		},
+		{
+			name: "Kubernetes 1.37 field with a mapping of 4 CPUs and 2Gi: adds them to the 1 CPU and 1Gi of the spec",
+			statusJSON: `{"nodeAllocatableResourceClaimStatuses":[
+				{"resourceClaimName":"c","containers":["c"],
+				 "mapping":[{"name":"cpu","quantity":"4"},{"name":"memory","quantity":"2Gi"}]}]}`,
+			wantMilli: 5000,
+			wantBytes: 3221225472,
 		},
 		{
 			name: "Later field with a mapping of 2 CPUs and 4Gi: adds them to the 1 CPU and 1Gi of the spec",
@@ -100,9 +110,11 @@ func TestAddDRANodeAllocatableResources(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			allocated := newStartingAllocation()
-			reader := &podStatusReader{statusJSON: tc.statusJSON}
+			pod := newDRATestPod()
+			pod.UID = draStatusPodUID
+			reader := &podStatusReader{uid: draStatusPodUID, statusJSON: tc.statusJSON}
 
-			err := AddDRANodeAllocatableResources(context.Background(), newDRATestPod(), running, reader, allocated)
+			err := AddDRANodeAllocatableResources(context.Background(), pod, running, reader, allocated)
 
 			if err != nil {
 				t.Fatal(err)
@@ -165,6 +177,25 @@ func TestAddDRANodeAllocatableResourcesFailures(t *testing.T) {
 
 		if !errors.Is(err, readErr) {
 			t.Fatalf("expected the read error, got %v", err)
+		}
+		if allocated.CpuMilliCores != startMilliCpus || allocated.CpuMemoryBytes != startMemoryBytes {
+			t.Fatalf("got %+v, want the starting allocation", *allocated)
+		}
+	})
+
+	t.Run("Another pod took the name of the pod: returns an error and leaves the allocation unchanged", func(t *testing.T) {
+		allocated := newStartingAllocation()
+		pod := newDRATestPod()
+		pod.UID = draStatusPodUID
+		reader := &podStatusReader{
+			uid:        "replacement-pod-uid",
+			statusJSON: `{"nodeAllocatableResourceClaimStatuses":[{"resources":{"cpu":"4"}}]}`,
+		}
+
+		err := AddDRANodeAllocatableResources(context.Background(), pod, running, reader, allocated)
+
+		if err == nil {
+			t.Fatal("expected an error")
 		}
 		if allocated.CpuMilliCores != startMilliCpus || allocated.CpuMemoryBytes != startMemoryBytes {
 			t.Fatalf("got %+v, want the starting allocation", *allocated)

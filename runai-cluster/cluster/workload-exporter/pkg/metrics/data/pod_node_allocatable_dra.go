@@ -19,20 +19,24 @@ import (
 
 // draNodeAllocatableStatus is the part of the Pod status in which the scheduler records the node-allocatable
 // resources (cpu, memory) that DRA claims give to the Pod. It is alpha (feature gate DRANodeAllocatableResources)
-// and its field was renamed between Kubernetes releases, so both names are read.
+// and its shape changed between Kubernetes releases, so every known shape is read.
 type draNodeAllocatableStatus struct {
-	// ClaimStatuses is the Kubernetes 1.36 field, with the aggregated amounts of each claim.
+	// ClaimStatuses holds the aggregated amounts of each claim. Kubernetes 1.36 lists them in a resources map and
+	// Kubernetes 1.37 in a mapping list.
 	ClaimStatuses []struct {
 		Resources map[corev1.ResourceName]resource.Quantity `json:"resources"`
+		Mapping   []nodeAllocatableMapping                  `json:"mapping"`
 	} `json:"nodeAllocatableResourceClaimStatuses"`
 
-	// Additional is the field of later releases, with the amounts a claim maps onto node resources.
+	// Additional is the field of the releases that renamed ClaimStatuses.
 	Additional []struct {
-		Mapping []struct {
-			Name     corev1.ResourceName `json:"name"`
-			Quantity *resource.Quantity  `json:"quantity"`
-		} `json:"mapping"`
+		Mapping []nodeAllocatableMapping `json:"mapping"`
 	} `json:"additionalNodeAllocatableResources"`
+}
+
+type nodeAllocatableMapping struct {
+	Name     corev1.ResourceName `json:"name"`
+	Quantity *resource.Quantity  `json:"quantity"`
 }
 
 // AddDRANodeAllocatableResources adds the CPU and memory that the Pod got through DRA claims to its allocated
@@ -68,6 +72,10 @@ func getDRANodeAllocatableResources(ctx context.Context, pod *corev1.Pod, reader
 		}
 		return nil, err
 	}
+	if podObject.GetUID() != pod.UID {
+		// The pod was deleted and another one took its name, so its status is not this pod's.
+		return nil, fmt.Errorf("found pod with uid %q instead of %q", podObject.GetUID(), pod.UID)
+	}
 
 	rawStatus, found, err := unstructured.NestedMap(podObject.Object, "status")
 	if err != nil {
@@ -88,6 +96,10 @@ func getDRANodeAllocatableResources(ctx context.Context, pod *corev1.Pod, reader
 	total := corev1.ResourceList{}
 	if len(status.ClaimStatuses) > 0 {
 		for _, claimStatus := range status.ClaimStatuses {
+			if len(claimStatus.Mapping) > 0 {
+				addNodeAllocatableMappings(total, claimStatus.Mapping)
+				continue
+			}
 			for name, quantity := range claimStatus.Resources {
 				addNodeAllocatableQuantity(total, name, quantity)
 			}
@@ -96,13 +108,17 @@ func getDRANodeAllocatableResources(ctx context.Context, pod *corev1.Pod, reader
 	}
 
 	for _, additional := range status.Additional {
-		for _, mapped := range additional.Mapping {
-			if mapped.Quantity != nil {
-				addNodeAllocatableQuantity(total, mapped.Name, *mapped.Quantity)
-			}
-		}
+		addNodeAllocatableMappings(total, additional.Mapping)
 	}
 	return total, nil
+}
+
+func addNodeAllocatableMappings(total corev1.ResourceList, mappings []nodeAllocatableMapping) {
+	for _, mapped := range mappings {
+		if mapped.Quantity != nil {
+			addNodeAllocatableQuantity(total, mapped.Name, *mapped.Quantity)
+		}
+	}
 }
 
 func addNodeAllocatableQuantity(total corev1.ResourceList, name corev1.ResourceName, quantity resource.Quantity) {
