@@ -88,7 +88,7 @@ Dependencies
 | `go.uber.org/zap` | v1.28.0 | MIT | https://pkg.go.dev/go.uber.org/zap@v1.28.0?tab=licenses |
 | `go.yaml.in/yaml/v2` | v2.4.5 | Apache-2.0 | https://pkg.go.dev/go.yaml.in/yaml/v2@v2.4.5?tab=licenses |
 | `go.yaml.in/yaml/v3` | v3.0.6 | MIT | https://pkg.go.dev/go.yaml.in/yaml/v3@v3.0.6?tab=licenses |
-| `golang.org/x/exp/slices` | v0.0.0-20261206190424-7640f1e0f9bf | BSD-3-Clause | https://pkg.go.dev/golang.org/x/exp@v0.0.0-20261206190424-7640f1e0f9bf?tab=licenses |
+| `golang.org/x/exp/slices` | v0.0.0-20261210151726-b1bff2ab1152 | BSD-3-Clause | https://pkg.go.dev/golang.org/x/exp@v0.0.0-20261210151726-b1bff2ab1152?tab=licenses |
 | `golang.org/x/mod/semver` | v0.44.0 | BSD-3-Clause | https://pkg.go.dev/golang.org/x/mod@v0.44.0?tab=licenses |
 | `golang.org/x/net` | v0.65.0 | BSD-3-Clause | https://pkg.go.dev/golang.org/x/net@v0.65.0?tab=licenses |
 | `golang.org/x/oauth2` | v0.38.0 | BSD-3-Clause | https://pkg.go.dev/golang.org/x/oauth2@v0.38.0?tab=licenses |

@@ -5,115 +5,100 @@ SPDX-License-Identifier: Apache-2.0
 
 # Versioned Docs
 
-One Fern build of `main` publishes every supported version. **Every public
-version is built from its release branch, including the newest one.** `main`'s
-own docs are the next, unreleased version: they are never published under a
-version label.
+One Fern publish of `main` builds the whole site. `main`'s `fern/docs.yml`
+holds the **list of versions**. Every released version is built **from its
+release branch** with Fern's `ref:` option: its pages, navigation and API
+Reference all come from `release-<X.Y>`. `main`'s own docs are the next,
+unreleased version and are not published.
 
-| Version | Nav file in `fern/docs.yml` | Content comes from |
+| Version | Entry in `fern/docs.yml` | Content comes from |
 |---|---|---|
-| Released and supported (newest first) | `versions/v<X.Y>/fern/products/<product>.yml` | tip of `release-<X.Y>` |
-| Next, unreleased (`hidden: true`, slug `next`) | `products/<product>.yml` | `main` |
-| End of life | `archived-versions.yml` + redirect | externally hosted docs |
+| Released and supported (newest first) | `ref: release-<X.Y>` | tip of `release-<X.Y>` |
+| End of life | `path: archived-versions.yml` + redirect | externally hosted docs |
 
-The first entry under `versions:` is the default version.
+The first entry under `versions:` is the default version: it is served at the
+unversioned URLs and used for the sitemap, search and `llms.txt`.
 
-`fern/versions/` is generated and gitignored.
-`tools/materialize-fern-versions.sh` reads which versions `docs.yml` registers
-and fills `fern/versions/v<X.Y>/` from each `release-<X.Y>` branch, mirroring
-the repo layout so the branch's `../../docs/...` nav paths resolve unchanged.
-Nothing is synced back to `main`: every build reads the branch tip, so a docs
-fix merged to `release-<X.Y>` is live on the next publish of `main`.
+See [Fern: build a version from a git ref](https://buildwithfern.com/learn/docs/configuration/versions#build-a-version-from-a-git-ref).
+Theme and the version list come from the ref being published (`main`); a
+ref-backed version's pages, navigation, assets and API Reference come from its
+ref. Fern builds the ref's **default version**: the first entry of that
+branch's own `docs.yml`, which must be the branch's own `products/<product>.yml`
+(see [New Release](#new-release-when-xy-reaches-ga)).
 
-Write `path:` values unquoted: the script only recognizes
-`path: versions/v<X.Y>/...`.
+Requires Fern CLI 5.91.0 or later; the `nvidia` org requires 5.168.0 or later.
+The version in `fern/fern.config.json` must match `FERN_CLI_VERSION` in the
+`run-ai/saas-configuration` preview and publish workflows.
 
 ## Where a Docs Change Goes
 
 | Change | Merge to | Goes live |
 |---|---|---|
-| Fix or addition for released `<X.Y>` | `release-<X.Y>` (and forward to `main`) | next publish of `main` |
-| Docs for the next release | `main` | listed at GA, when its version is registered; reachable earlier only by direct `next` URL |
+| Fix or addition for released `<X.Y>` | `release-<X.Y>` (and forward to `main`) | next publish |
+| Docs for the next release | `main` | at GA, when `v<X.Y>` is registered |
 
-A docs PR to `main` is previewed under the hidden `next` version
-(`/<product>/next/...`). Every publish also publishes `next`: it is hidden
-from the version switcher, search and indexing, but a direct URL to it
-resolves on the published site. So `main`'s unreleased docs are not private
-before GA, only unlisted. If they must not be reachable at all, remove the
-`next` entries from `docs.yml` and add them in the preview lane only.
+A docs PR to `main` is previewed under a hidden `next` version
+(`/<product>/next/...`), which only the preview lane adds to `docs.yml`. The
+published site has no `next` version.
 
-## Where It Runs
+## Publishing
 
-- `fern-docs-ci.yaml`, before the nav check and `fern check`. It also runs on
-  docs pushes to `release-*.*`, validating `main` against the new branch tip.
-- The `run-ai/saas-configuration` preview and publish lanes, before
-  `fern generate`. Publishing is manual: run **Publish Fern Docs (trigger)**
-  (`publish-fern-docs.yaml`) with `ref: main`. Release tags do not publish
-  self-hosted docs.
-- Locally, before `fern check` or `fern docs dev`:
+Publishing is manual: run **Publish Fern Docs (trigger)**
+(`publish-fern-docs.yaml`) with `ref: main`. Release tags do not publish docs.
+Publish after a release is out, since a released version shows the tip of its
+release branch.
 
-  ```bash
-  tools/materialize-fern-versions.sh --fetch
-  python3 ./tools/check-fern-nav.py fern
-  ```
+Do not publish from a release branch: a publish replaces the whole site, and
+a release branch's `docs.yml` does not list the other versions.
+
+## Validation
+
+- `fern-docs-ci.yaml` runs the nav check and `fern check` on docs PRs, and on
+  docs pushes to `release-*.*`.
+- Locally: `python3 ./tools/check-fern-nav.py fern` and
+  `(cd fern && fern check)`. `fern docs dev` shows only `main`'s working tree:
+  ref-backed versions can't be previewed locally. Use the PR preview.
 
 ## New Release: When `<X.Y>` Reaches GA
 
-`release-<X.Y>` is cut from `main` before GA. Every publish of `main` publishes
-every version `docs.yml` registers, so `v<X.Y>` is registered at GA, not at the
-cut: before GA it must not appear as a version, in the switcher, search or
-indexing. Before GA, `next` shows `main`, not `release-<X.Y>`: the two drift
-apart after the cut. To review the release's own docs, use the `v<X.Y>` entry
-in the PR preview (step 2).
-
-1. In `fern/docs.yml`, for **each** product (`self-hosted`, `multi-tenant`),
-   add a `v<X.Y>` entry at the top of `versions:`. Nothing else changes: the
-   previous version already reads from its own release branch.
+1. **Right after the cut**, on `release-<X.Y>`: make the branch's own docs its
+   default version. In its `fern/docs.yml`, for each product, the first entry
+   under `versions:` must be `path: products/<product>.yml`:
 
    ```yaml
    versions:
      - display-name: "v<X.Y>"
        slug: v<X.Y>
-       path: versions/v<X.Y>/fern/products/self-hosted.yml
+       path: products/self-hosted.yml
+   ```
+
+   Otherwise Fern builds whatever that branch lists first, which after the cut
+   is the previous release.
+
+2. **At GA**, on `main`: in `fern/docs.yml`, for each product, add a `v<X.Y>`
+   entry at the top of `versions:`:
+
+   ```yaml
+   versions:
+     - display-name: "v<X.Y>"
+       slug: v<X.Y>
+       ref: release-<X.Y>
      - display-name: "v<X.Y-1>"
-       ...
+       slug: v<X.Y-1>
+       ref: release-<X.Y-1>
    ```
 
-2. Verify locally:
+   In the PR preview, open pages and API endpoints under `/<product>/v<X.Y>/`
+   and confirm they show the release's content.
 
-   ```bash
-   tools/materialize-fern-versions.sh --fetch
-   python3 ./tools/check-fern-nav.py fern
-   (cd fern && fern check && fern docs dev)
-   ```
-
-   In the preview, open a page under `/<product>/v<X.Y>/` and confirm its links
-   stay under `/<product>/v<X.Y>/`.
-
-3. Merge at GA, then run **Publish Fern Docs (trigger)** with `ref: main`.
-
-4. Make sure `release-<X.Y>` carries `tools/materialize-fern-versions.sh`,
-   `tools/check-fern-nav.py`, and the current `fern-docs-ci.yaml`. A `push`
-   workflow runs from the pushed branch's copy, so without them, docs pushes
-   to `release-<X.Y>` are not validated against `main`. Branches cut from `main`
-   after these files landed already have them.
+3. Merge, then run **Publish Fern Docs (trigger)** with `ref: main`.
 
 ## End of Life
 
 For a version whose docs are hosted outside this site (`v2.2x`): point its
 `docs.yml` entries at `archived-versions.yml` and add redirects for
-`/<product>/v<X.Y>/:slug*`, as the `v2.2x` entries do. The script stops
-materializing it automatically.
+`/<product>/v<X.Y>/:slug*`, as the `v2.2x` entries do.
 
 Versions built here (`v3.0` and later) have no external copy to redirect to.
 Until a policy is agreed, keep the entry and add `availability: deprecated`,
 which shows a warning banner on every page of that version.
-
-## API Reference per Version
-
-Each version's API reference is built from its own release branch. For every
-`fern/apis/<name>/` on `release-<X.Y>`, the script writes
-`fern/apis/<name>-v<X-Y>/` (gitignored), pointing at the OpenAPI specs copied
-from that branch into `fern/versions/v<X.Y>/control-plane/`, and repoints
-`api-name: <name>` in that version's product files to `<name>-v<X-Y>`. A
-release branch without `fern/apis/` falls back to the specs on `main`.
