@@ -156,6 +156,11 @@ func SetPodMetrics(ctx context.Context, pod *corev1.Pod, client client.Client, d
 	limitGPUsMemory := resourcesLimit.GpuMemoryMegaBytes
 
 	allocatedResources := data.GetPodAllocatedResources(pod, podDetailedPhase)
+	// A failed read returns before any metric is reset, so the values reported earlier stay in place until the retry.
+	err = data.AddDRANodeAllocatableResources(ctx, pod, podDetailedPhase, client, allocatedResources)
+	if err != nil {
+		return err
+	}
 	allocatedGPUs := allocatedResources.Gpus
 	allocatedGpuMemory := allocatedResources.GpuMemoryMegaBytes
 	allocatedCPUs := allocatedResources.CpuMilliCores
