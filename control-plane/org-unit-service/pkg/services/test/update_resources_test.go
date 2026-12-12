@@ -53,4 +53,24 @@ var _ = Describe("Update org unit resources", func() {
 		Entry("stored GB, request MB", 1.0, models.GB, 4000.0, api.UNITS_MB, models.MB),
 		Entry("same units", 1000.0, models.MB, 3000.0, api.UNITS_MB, models.MB),
 	)
+
+	It("keeps the stored memory unit when the request has no memory section", func() {
+		orgUnitData := models.OrgUnitData{Resources: []models.Resources{{
+			NodePoolId:     "1",
+			NodePoolName:   "default",
+			GpuDeserved:    ptr.To(0.0),
+			MemoryDeserved: ptr.To(2.0),
+			MemoryUnits:    models.GB,
+		}}}
+		request := []api.ResourcesNullable{{
+			NodePool: &api.ResourcesNodePool{Id: "1", Name: "default"},
+			Gpu:      api.ResourcesNullableGpu{Deserved: ptr.To(1.0)},
+		}}
+
+		newResources, err := services.ApiResourcesToModel(context.Background(), request, false, nodePools, true, map[string]uuid.UUID{})
+		Expect(err).NotTo(HaveOccurred())
+		services.UpdateOrgUnitDataResources(newResources, &orgUnitData)
+
+		Expect(orgUnitData.Resources[0].MemoryUnits).To(Equal(models.GB))
+	})
 })
