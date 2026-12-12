@@ -337,9 +337,12 @@ export class InferenceUtils {
      */
     async readVllmTokenCounters(namespace: string, url: string): Promise<VllmTokenCounters> {
         const metricsUrl = `${url.endsWith('/') ? url.slice(0, -1) : url}/metrics`;
+        const counterPattern = '^vllm:(prompt_tokens|generation_tokens|prompt_tokens_cached)_total[{ ]';
+        // Fetch before filtering so a failed request fails the script; only grep's "no match" status is tolerated.
         const script =
             'set -eo pipefail\n' +
-            `curl -sS --fail '${metricsUrl}' | grep -E '^vllm:(prompt_tokens|generation_tokens|prompt_tokens_cached)_total[{ ]' | sed 's/^/METRIC /' || true`;
+            `metrics=$(curl -sS --fail '${metricsUrl}')\n` +
+            `printf '%s\\n' "$metrics" | { grep -E '${counterPattern}' || test "$?" -eq 1; } | sed 's/^/METRIC /'`;
         const logs = await this.runClientScript(namespace, script, 90);
 
         const counters: VllmTokenCounters = {};
