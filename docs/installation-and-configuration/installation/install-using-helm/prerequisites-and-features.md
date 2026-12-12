@@ -15,6 +15,7 @@ Prerequisites and features are additional infrastructure required by the NVIDIA 
 | NIM Operator | Feature | NVIDIA Inference Microservices |
 | Grove | Feature | Multi-component, gang-scheduled workload orchestration (for example, disaggregated Dynamo deployments) |
 | Dynamo | Feature | Inference pipeline optimization |
+| Snapshot | Feature | Fast replica startup for inference by restoring from a snapshot |
 
 ## Before You Start
 
@@ -648,6 +649,36 @@ For air-gapped installation instructions, see [Installation](https://github.com/
 The [Dynamo Operator](https://docs.nvidia.com/dynamo) is a Kubernetes operator that simplifies the deployment, configuration, and lifecycle management of DynamoGraphs. NVIDIA Run:ai provides out-of-the-box support for submitting Dynamo workloads [via YAML](../../../workloads-in-nvidia-run-ai/submit-via-yaml.md).
 
 For air-gapped installation instructions, see the [Installation Guide for Dynamo Kubernetes Platform](https://docs.nvidia.com/dynamo/kubernetes/getting-started/introduction).
+
+### Snapshot
+
+Snapshot restores inference replicas from a checkpoint to start them faster. NVIDIA Run:ai detects it automatically when it is installed on the cluster. To learn how it works and how users opt in, see [Start Inference Replicas Faster with Snapshot](../../../workloads-in-nvidia-run-ai/using-inference/snapshot-fast-startup.md).
+
+1.  Review the Snapshot [prerequisites](https://github.com/ai-dynamo/snapshot/blob/main/docs/get-started/prerequisites.md). The Snapshot node agent runs as a privileged DaemonSet, so the namespace you install it in must allow privileged pods.
+2.  Choose the snapshot store: the snapshot volume, a `ReadWriteMany` volume (the default), or an S3-compatible bucket. See [Configure Storage](https://github.com/ai-dynamo/snapshot/blob/main/docs/operate/configure-storage.md).
+3.  Install the Snapshot chart. Replace `<version>` with a release from the [Snapshot releases page](https://github.com/ai-dynamo/snapshot/releases):
+
+    ```bash
+    helm install snapshot oci://ghcr.io/ai-dynamo/snapshot/snapshot \
+      --version <version> \
+      --namespace snapshot --create-namespace
+    ```
+
+    If your cluster has no default storage class, add `--set storage.pvc.storageClass=<storage-class>`. For OpenShift and for all other chart values, see [Install Snapshot](https://github.com/ai-dynamo/snapshot/blob/main/docs/get-started/installation.md) and [Helm Chart Values](https://github.com/ai-dynamo/snapshot/blob/main/docs/reference/helm-values.md) in the Snapshot repository.
+4.  Verify that the Snapshot custom resource definitions exist. NVIDIA Run:ai uses them to detect Snapshot:
+
+    ```bash
+    kubectl get crd snapshotjobs.nvidia.com
+    ```
+
+<Note>
+
+**Note**
+
+* Use the default namespace and release name (`snapshot` for both). Otherwise, set `clusterConfig.snapshot.namespace` and `clusterConfig.snapshot.releaseName` when you install the NVIDIA Run:ai cluster, as described in [Advanced cluster configurations](../../configuration/cluster-config.md).
+* For standard inference, Knative Serving must also be installed, as described in [Standard Inference](prerequisites-and-features.md#standard-inference).
+
+</Note>
 
 ## Next Steps
 
