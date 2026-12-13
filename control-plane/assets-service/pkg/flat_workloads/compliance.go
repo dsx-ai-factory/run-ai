@@ -540,7 +540,7 @@ func validateComplianceOfAsset(ctx context.Context, assetInfo assetChanInfo) {
 			*defaultFromOrder, &fieldsWithCantEditRule, nil, &complianceResults)
 
 		for _, complianceResult := range complianceResults {
-			belongsToAsset, shortName := fieldBelongsToTheAsset(complianceResult.PolicyField, assetKind)
+			belongsToAsset, shortName := fieldBelongsToTheAsset(complianceResult.PolicyField, assetKind, payloadMap)
 			if !belongsToAsset {
 				continue
 			}
@@ -626,15 +626,18 @@ func getImposedAssetIds(effectivePolicy *policy_compliance.EffectivePolicyOfProj
 	return result
 }
 
-func fieldBelongsToTheAsset(fieldName string, assetKind api.AssetKind) (bool, string) {
+func fieldBelongsToTheAsset(fieldName string, assetKind api.AssetKind, payload map[string]interface{}) (bool, string) {
 	if fieldName == "" {
 		return false, ""
 	}
 
 	assetKindAsString := string(assetKind)
 
-	// compute is 1:1 b/w the asset and the workload section
 	if assetKind == api.ASSETKIND_COMPUTE {
+		if fieldName == workloadGpuTypeField {
+			// A legacy or Any asset leaves the model to the template, caller, or policy.
+			return payload[fieldName] != nil, fieldName
+		}
 		if strings.HasPrefix(fieldName, assetKindAsString+".") {
 			return true, fieldName[len(assetKindAsString)+1:]
 		}
