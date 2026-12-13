@@ -85,6 +85,26 @@ for (const viewport of gpuParityViewports) {
                 expect(request.postDataJSON().spec.compute.gpuDevicesRequest).toBe(3);
             });
 
+            test('repeated pool priorities retain the first position and count quota once', async ({
+                page,
+                openTraining
+            }) => {
+                await mockPoolInventory(page, pools, names, { selected: [...names, 'guaranteed'] });
+                await openTraining();
+                await setDevices(page, 2);
+                const table = page.getByRole('table', { name: 'Node pool scheduling priority' });
+                await expect(table.locator('tbody .pool-name')).toHaveText(names);
+                await expect(table.locator('tbody .rank-badge')).toHaveText(['1', '2', '3']);
+                await expect(page.locator('[aid=project-quota]')).toContainText('3 / 3');
+                await page.getByRole('textbox', { name: 'Image URL' }).fill(image);
+                const request = await captureBlockedWorkloadSubmission(
+                    page,
+                    '/api/v1/workloads/trainings',
+                    page.getByRole('button', { name: /^Create training$/i })
+                );
+                expect(request.postDataJSON().spec.nodePools).toEqual(names);
+            });
+
             test('a locked preemptibility policy only suggests changes the user can make', async ({
                 page,
                 openTraining
