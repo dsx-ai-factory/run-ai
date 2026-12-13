@@ -744,7 +744,7 @@ export interface ClusterInfoSyncRequestStatus {
  */
 export interface ClusterInstallationInfoResponse {
     /**
-     * 
+     * The installation commands for the requested installationType. For helm, the Helm commands. For installer, a script that saves the bootstrap token to a file, generates cluster.yaml with the cluster name, version, UID, control plane URL, and domain, and runs runai-installer install. 
      * @type {string}
      * @memberof ClusterInstallationInfoResponse
      */
@@ -767,18 +767,6 @@ export interface ClusterInstallationInfoResponse {
      * @memberof ClusterInstallationInfoResponse
      */
     'bootstrapToken': string;
-    /**
-     * A script that generates cluster.yaml with the cluster name, version, UID, control plane URL, and domain, and runs runai-installer install. The bootstrap token is not embedded in the script. Save bootstrapToken to a file and specify its path in cluster.bootstrapTokenPath. 
-     * @type {string}
-     * @memberof ClusterInstallationInfoResponse
-     */
-    'guidedInstallationStr'?: string;
-    /**
-     * Commands to download runai-installer for the specified cluster version and platform. The platform is determined by the platform query parameter (defaults to mac-arm). 
-     * @type {string}
-     * @memberof ClusterInstallationInfoResponse
-     */
-    'guidedInstallerDownloadStr'?: string;
     /**
      * Deprecated. Omitted on CP >= 3.0. Use bootstrapToken instead.
      * @type {string}
@@ -5795,11 +5783,11 @@ export const ClustersApiAxiosParamCreator = function (configuration?: Configurat
          * @param {string} clusterUuid The Universally Unique Identifier (UUID) of the cluster.
          * @param {string} version The cluster version to install
          * @param {string} [remoteClusterUrl] The remote URL of the runai cluster
-         * @param {'linux-x86' | 'linux-arm' | 'mac-x86' | 'mac-arm'} [platform] Platform of the machine that runs runai-installer. Selects the download in guidedInstallerDownloadStr.
+         * @param {'installer' | 'helm'} [installationType] Selects which installation instructions are returned in installationStr. helm returns the Helm commands. installer returns the runai-installer script, which requires cluster version 3.0 or above. 
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        getClusterInstallInfoByUuid: async (clusterUuid: string, version: string, remoteClusterUrl?: string, platform?: 'linux-x86' | 'linux-arm' | 'mac-x86' | 'mac-arm', options: AxiosRequestConfig = {}): Promise<RequestArgs> => {
+        getClusterInstallInfoByUuid: async (clusterUuid: string, version: string, remoteClusterUrl?: string, installationType?: 'installer' | 'helm', options: AxiosRequestConfig = {}): Promise<RequestArgs> => {
             // verify required parameter 'clusterUuid' is not null or undefined
             assertParamExists('getClusterInstallInfoByUuid', 'clusterUuid', clusterUuid)
             // verify required parameter 'version' is not null or undefined
@@ -5829,8 +5817,8 @@ export const ClustersApiAxiosParamCreator = function (configuration?: Configurat
                 localVarQueryParameter['remoteClusterUrl'] = remoteClusterUrl;
             }
 
-            if (platform !== undefined) {
-                localVarQueryParameter['platform'] = platform;
+            if (installationType !== undefined) {
+                localVarQueryParameter['installationType'] = installationType;
             }
 
 
@@ -6478,12 +6466,12 @@ export const ClustersApiFp = function(configuration?: Configuration) {
          * @param {string} clusterUuid The Universally Unique Identifier (UUID) of the cluster.
          * @param {string} version The cluster version to install
          * @param {string} [remoteClusterUrl] The remote URL of the runai cluster
-         * @param {'linux-x86' | 'linux-arm' | 'mac-x86' | 'mac-arm'} [platform] Platform of the machine that runs runai-installer. Selects the download in guidedInstallerDownloadStr.
+         * @param {'installer' | 'helm'} [installationType] Selects which installation instructions are returned in installationStr. helm returns the Helm commands. installer returns the runai-installer script, which requires cluster version 3.0 or above. 
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        async getClusterInstallInfoByUuid(clusterUuid: string, version: string, remoteClusterUrl?: string, platform?: 'linux-x86' | 'linux-arm' | 'mac-x86' | 'mac-arm', options?: AxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ClusterInstallationInfoResponse>> {
-            const localVarAxiosArgs = await localVarAxiosParamCreator.getClusterInstallInfoByUuid(clusterUuid, version, remoteClusterUrl, platform, options);
+        async getClusterInstallInfoByUuid(clusterUuid: string, version: string, remoteClusterUrl?: string, installationType?: 'installer' | 'helm', options?: AxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ClusterInstallationInfoResponse>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.getClusterInstallInfoByUuid(clusterUuid, version, remoteClusterUrl, installationType, options);
             return createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration);
         },
         /**
@@ -6699,12 +6687,12 @@ export const ClustersApiFactory = function (configuration?: Configuration, baseP
          * @param {string} clusterUuid The Universally Unique Identifier (UUID) of the cluster.
          * @param {string} version The cluster version to install
          * @param {string} [remoteClusterUrl] The remote URL of the runai cluster
-         * @param {'linux-x86' | 'linux-arm' | 'mac-x86' | 'mac-arm'} [platform] Platform of the machine that runs runai-installer. Selects the download in guidedInstallerDownloadStr.
+         * @param {'installer' | 'helm'} [installationType] Selects which installation instructions are returned in installationStr. helm returns the Helm commands. installer returns the runai-installer script, which requires cluster version 3.0 or above. 
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        getClusterInstallInfoByUuid(clusterUuid: string, version: string, remoteClusterUrl?: string, platform?: 'linux-x86' | 'linux-arm' | 'mac-x86' | 'mac-arm', options?: any): AxiosPromise<ClusterInstallationInfoResponse> {
-            return localVarFp.getClusterInstallInfoByUuid(clusterUuid, version, remoteClusterUrl, platform, options).then((request) => request(axios, basePath));
+        getClusterInstallInfoByUuid(clusterUuid: string, version: string, remoteClusterUrl?: string, installationType?: 'installer' | 'helm', options?: any): AxiosPromise<ClusterInstallationInfoResponse> {
+            return localVarFp.getClusterInstallInfoByUuid(clusterUuid, version, remoteClusterUrl, installationType, options).then((request) => request(axios, basePath));
         },
         /**
          * Retrieve cluster details by Universally Unique Identifier (UUID).
@@ -6914,13 +6902,13 @@ export class ClustersApi extends BaseAPI {
      * @param {string} clusterUuid The Universally Unique Identifier (UUID) of the cluster.
      * @param {string} version The cluster version to install
      * @param {string} [remoteClusterUrl] The remote URL of the runai cluster
-     * @param {'linux-x86' | 'linux-arm' | 'mac-x86' | 'mac-arm'} [platform] Platform of the machine that runs runai-installer. Selects the download in guidedInstallerDownloadStr.
+     * @param {'installer' | 'helm'} [installationType] Selects which installation instructions are returned in installationStr. helm returns the Helm commands. installer returns the runai-installer script, which requires cluster version 3.0 or above. 
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
      * @memberof ClustersApi
      */
-    public getClusterInstallInfoByUuid(clusterUuid: string, version: string, remoteClusterUrl?: string, platform?: 'linux-x86' | 'linux-arm' | 'mac-x86' | 'mac-arm', options?: AxiosRequestConfig) {
-        return ClustersApiFp(this.configuration).getClusterInstallInfoByUuid(clusterUuid, version, remoteClusterUrl, platform, options).then((request) => request(this.axios, this.basePath));
+    public getClusterInstallInfoByUuid(clusterUuid: string, version: string, remoteClusterUrl?: string, installationType?: 'installer' | 'helm', options?: AxiosRequestConfig) {
+        return ClustersApiFp(this.configuration).getClusterInstallInfoByUuid(clusterUuid, version, remoteClusterUrl, installationType, options).then((request) => request(this.axios, this.basePath));
     }
 
     /**

@@ -1965,7 +1965,7 @@ paths:
         - $ref: '#/components/parameters/ClusterUuid'
         - $ref: '#/components/parameters/ClusterVersion'
         - $ref: '#/components/parameters/ClusterRemoteURL'
-        - $ref: '#/components/parameters/ClusterInstallerPlatform'
+        - $ref: '#/components/parameters/ClusterInstallationType'
       responses:
         '200':
           description: Executed successfully.
@@ -3136,19 +3136,19 @@ components:
       schema:
         type: string
         example: https://cluster.runai
-    ClusterInstallerPlatform:
-      name: platform
+    ClusterInstallationType:
+      name: installationType
       in: query
       required: false
-      description: Platform of the machine that runs runai-installer. Selects the download in guidedInstallerDownloadStr.
+      description: |
+        Selects which installation instructions are returned in installationStr.
+        helm returns the Helm commands. installer returns the runai-installer script, which requires cluster version 3.0 or above.
       schema:
         type: string
         enum:
-          - linux-x86
-          - linux-arm
-          - mac-x86
-          - mac-arm
-        default: mac-arm
+          - installer
+          - helm
+        default: helm
     clusterIds:
       name: clusterId
       in: query
@@ -5277,6 +5277,8 @@ components:
       properties:
         installationStr:
           type: string
+          description: |
+            The installation commands for the requested installationType. For helm, the Helm commands. For installer, a script that saves the bootstrap token to a file, generates cluster.yaml with the cluster name, version, UID, control plane URL, and domain, and runs runai-installer install.
         repositoryName:
           type: string
         chartRepoURL:
@@ -5286,14 +5288,6 @@ components:
           description: |
             Short-lived JWT (2h TTL) for the installer service account.
             Pass to the Helm hook via --set controlPlane.bootstrapToken=<token>.
-        guidedInstallationStr:
-          type: string
-          description: |
-            A script that generates cluster.yaml with the cluster name, version, UID, control plane URL, and domain, and runs runai-installer install. The bootstrap token is not embedded in the script. Save bootstrapToken to a file and specify its path in cluster.bootstrapTokenPath.
-        guidedInstallerDownloadStr:
-          type: string
-          description: |
-            Commands to download runai-installer for the specified cluster version and platform. The platform is determined by the platform query parameter (defaults to mac-arm).
         clientSecret:
           type: string
           deprecated: true
@@ -5304,17 +5298,6 @@ components:
         repositoryName: runai
         chartRepoURL: https://charts.example.com
         bootstrapToken: <installer-bootstrap-jwt>
-        guidedInstallationStr: |-
-          cat > cluster.yaml <<'EOF'
-          install:
-            mode: runai_cluster_only
-            ...
-          EOF
-          ./runai-installer install --config cluster.yaml --ngc-token-path /path/to/ngc-token --yes
-        guidedInstallerDownloadStr: |-
-          # macOS, ARM64 (Apple Silicon)
-          curl -Lo runai-installer https://github.com/dsx-ai-factory/run-ai/releases/download/3.1.0/runai-installer-darwin-arm64
-          chmod +x runai-installer
     ClusterHistory:
       type: object
       required:

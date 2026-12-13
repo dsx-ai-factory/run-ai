@@ -305,7 +305,7 @@ Name | Type | Description  | Notes
 
 ## GetClusterInstallInfoByUuid
 
-> ClusterInstallationInfoResponse GetClusterInstallInfoByUuid(ctx, clusterUuid).Version(version).RemoteClusterUrl(remoteClusterUrl).Platform(platform).Execute()
+> ClusterInstallationInfoResponse GetClusterInstallInfoByUuid(ctx, clusterUuid).Version(version).RemoteClusterUrl(remoteClusterUrl).InstallationType(installationType).Execute()
 
 Retrieve the installation instructions of a cluster by ID.
 
@@ -327,11 +327,11 @@ func main() {
 	clusterUuid := "9f55255e-11ed-47c7-acef-fc4054768dbc" // string | The Universally Unique Identifier (UUID) of the cluster.
 	version := "2.16" // string | The cluster version to install
 	remoteClusterUrl := "https://cluster.runai" // string | The remote URL of the runai cluster (optional)
-	platform := "platform_example" // string | Platform of the machine that runs runai-installer. Selects the download in guidedInstallerDownloadStr. (optional) (default to "mac-arm")
+	installationType := "installationType_example" // string | Selects which installation instructions are returned in installationStr. helm returns the Helm commands. installer returns the runai-installer script, which requires cluster version 3.0 or above.  (optional) (default to "helm")
 
 	configuration := openapiclient.NewConfiguration()
 	apiClient := openapiclient.NewAPIClient(configuration)
-	resp, r, err := apiClient.ClustersAPI.GetClusterInstallInfoByUuid(context.Background(), clusterUuid).Version(version).RemoteClusterUrl(remoteClusterUrl).Platform(platform).Execute()
+	resp, r, err := apiClient.ClustersAPI.GetClusterInstallInfoByUuid(context.Background(), clusterUuid).Version(version).RemoteClusterUrl(remoteClusterUrl).InstallationType(installationType).Execute()
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "Error when calling `ClustersAPI.GetClusterInstallInfoByUuid``: %v\n", err)
 		fmt.Fprintf(os.Stderr, "Full HTTP response: %v\n", r)
@@ -359,7 +359,7 @@ Name | Type | Description  | Notes
 
  **version** | **string** | The cluster version to install | 
  **remoteClusterUrl** | **string** | The remote URL of the runai cluster | 
- **platform** | **string** | Platform of the machine that runs runai-installer. Selects the download in guidedInstallerDownloadStr. | [default to &quot;mac-arm&quot;]
+ **installationType** | **string** | Selects which installation instructions are returned in installationStr. helm returns the Helm commands. installer returns the runai-installer script, which requires cluster version 3.0 or above.  | [default to &quot;helm&quot;]
 
 ### Return type
 

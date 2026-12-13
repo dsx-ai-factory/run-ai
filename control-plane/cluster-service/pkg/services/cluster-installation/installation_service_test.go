@@ -614,7 +614,7 @@ var _ = Describe("GetGuidedInstallationString", func() {
 		service = clusterinstallation.NewClusterInstallService(mocks.NewHelmActions(GinkgoT()))
 	})
 
-	It("fills in the per-cluster values and never embeds the bootstrap token", func() {
+	It("fills in the per-cluster values and saves the bootstrap token to a file", func() {
 		data := &clusterinstallation.InstallationData{
 			Version:          "3.1.0",
 			ClusterName:      "my-cluster",
@@ -626,7 +626,8 @@ var _ = Describe("GetGuidedInstallationString", func() {
 
 		result := service.GetGuidedInstallationString(data)
 
-		Expect(result).To(Equal(`cat > cluster.yaml <<'EOF'
+		Expect(result).To(Equal(`echo 'secret-token' > bootstrap-token
+cat > cluster.yaml <<'EOF'
 install:
   mode: runai_cluster_only
   connectivity: connected
@@ -643,14 +644,13 @@ cluster:
   domain: cluster.example.com
   controlPlaneUrl: https://runai.example.com
   uid: 6b0f2c1e-1111-2222-3333-444455556666
-  bootstrapTokenPath: /path/to/bootstrap-token
+  bootstrapTokenPath: ./bootstrap-token
 
 prerequisites:
   gpuOperator:
     mode: install
 EOF
 ./runai-installer install --config cluster.yaml --ngc-token-path /path/to/ngc-token --yes`))
-		Expect(result).NotTo(ContainSubstring("secret-token"))
 	})
 
 	DescribeTable("version gate",
@@ -675,46 +675,6 @@ EOF
 		Entry("dev build is treated as newest", "0.0.0-latest", true),
 		Entry("unparseable version is treated as newest", "not-a-version", true),
 	)
-
-	Context("GetGuidedInstallerDownloadString", func() {
-		It("defaults to macOS ARM64 when no platform is requested", func() {
-			result := service.GetGuidedInstallerDownloadString(&clusterinstallation.InstallationData{Version: "3.1.0"})
-
-			Expect(result).To(Equal(`# macOS, ARM64 (Apple Silicon)
-curl -Lo runai-installer https://github.com/dsx-ai-factory/run-ai/releases/download/3.1.0/runai-installer-darwin-arm64
-chmod +x runai-installer`))
-		})
-
-		DescribeTable("renders only the requested platform",
-			func(platform string, asset string, label string) {
-				result := service.GetGuidedInstallerDownloadString(&clusterinstallation.InstallationData{Version: "3.1.0", InstallerPlatform: platform})
-
-				Expect(result).To(Equal("# " + label + "\n" +
-					"curl -Lo runai-installer https://github.com/dsx-ai-factory/run-ai/releases/download/3.1.0/runai-installer-" + asset + "\n" +
-					"chmod +x runai-installer"))
-			},
-			Entry("linux-x86", "linux-x86", "linux-amd64", "Linux, AMD64 (x86_64)"),
-			Entry("linux-arm", "linux-arm", "linux-arm64", "Linux, ARM64"),
-			Entry("mac-x86", "mac-x86", "darwin-amd64", "macOS, AMD64 (Intel)"),
-			Entry("mac-arm", "mac-arm", "darwin-arm64", "macOS, ARM64 (Apple Silicon)"),
-		)
-
-		It("recognizes supported platforms", func() {
-			Expect(clusterinstallation.IsSupportedInstallerPlatform("")).To(BeTrue())
-			Expect(clusterinstallation.IsSupportedInstallerPlatform("mac-arm")).To(BeTrue())
-			Expect(clusterinstallation.IsSupportedInstallerPlatform("windows-x86")).To(BeFalse())
-		})
-
-		It("keeps a <VERSION> placeholder when the version is a 'latest' constraint", func() {
-			result := service.GetGuidedInstallerDownloadString(&clusterinstallation.InstallationData{Version: ">0.0.0-0"})
-
-			Expect(result).To(ContainSubstring("/releases/download/<VERSION>/runai-installer-darwin-arm64"))
-		})
-
-		It("is empty below 3.0", func() {
-			Expect(service.GetGuidedInstallerDownloadString(&clusterinstallation.InstallationData{Version: "2.26.3"})).To(BeEmpty())
-		})
-	})
 
 	It("leaves the FIPS values out when FIPS mode is off", func() {
 		data := &clusterinstallation.InstallationData{Version: "3.1.0", FipsMode: "off"}
@@ -778,7 +738,7 @@ chmod +x runai-installer`))
 	It("writes the configured FIPS mode as a string", func() {
 		data := &clusterinstallation.InstallationData{Version: "3.1.0", FipsMode: "only"}
 
-		Expect(service.GetGuidedInstallationString(data)).To(ContainSubstring("  bootstrapTokenPath: /path/to/bootstrap-token\n  customHelmValues:\n    global:\n      fipsMode: only\n"))
+		Expect(service.GetGuidedInstallationString(data)).To(ContainSubstring("  bootstrapTokenPath: ./bootstrap-token\n  customHelmValues:\n    global:\n      fipsMode: only\n"))
 	})
 
 	It("omits the FIPS block when no mode is configured", func() {
@@ -789,10 +749,9 @@ chmod +x runai-installer`))
 
 	DescribeTable("resolves a non-concrete version to the control plane version",
 		func(requested string, current string, expected string) {
-			data := &clusterinstallation.InstallationData{Version: requested, CurrentVersion: current, InstallerPlatform: "linux-x86"}
+			data := &clusterinstallation.InstallationData{Version: requested, CurrentVersion: current}
 
 			Expect(service.GetGuidedInstallationString(data)).To(ContainSubstring("  version: " + expected + "\n"))
-			Expect(service.GetGuidedInstallerDownloadString(data)).To(ContainSubstring("/download/" + expected + "/"))
 		},
 		Entry("latest constraint", ">0.0.0-0", "3.1.2", "3.1.2"),
 		Entry("concrete version wins", "3.1.0", "3.1.2", "3.1.0"),

@@ -52,7 +52,7 @@ func TestGetClusterInstallInfo(t *testing.T) {
 	require.NotEmpty(t, info.RepositoryName)
 	require.Equal(t, "https://helm.example.invalid/runai", info.ChartRepoURL)
 	require.Equal(t, "bootstrap-token-"+cluster.Uuid, info.BootstrapToken)
-	require.Empty(t, info.GetGuidedInstallationStr())
+	require.Contains(t, info.InstallationStr, "helm upgrade")
 }
 
 func TestGetClusterInstallInfoGuidedInstallation(t *testing.T) {
@@ -61,12 +61,11 @@ func TestGetClusterInstallInfoGuidedInstallation(t *testing.T) {
 	cluster := createCluster(t, client, uniqueName("install-info-guided"), "3.1.0")
 
 	info, resp, err := client.ClustersAPI.GetClusterInstallInfoByUuid(context.Background(), cluster.Uuid).
-		Version("3.1.0").Execute()
+		Version("3.1.0").InstallationType("installer").Execute()
 	require.NoError(t, err)
 	require.Equal(t, http.StatusOK, resp.StatusCode)
-	require.Contains(t, info.InstallationStr, "3.1.0")
-	require.Contains(t, info.GetGuidedInstallationStr(), "./runai-installer install")
-	require.NotContains(t, info.GetGuidedInstallationStr(), info.BootstrapToken)
+	require.Contains(t, info.InstallationStr, "./runai-installer install")
+	require.NotContains(t, info.InstallationStr, "helm upgrade")
 }
 
 func TestGetClusterVersions(t *testing.T) {

@@ -1742,16 +1742,16 @@ func (c *ClustersAPIController) GetClusterInstallInfoByUuid(w http.ResponseWrite
 		remoteClusterUrlParam = param
 	} else {
 	}
-	var platformParam string
-	if query.Has("platform") {
-		param := query.Get("platform")
+	var installationTypeParam string
+	if query.Has("installationType") {
+		param := query.Get("installationType")
 
-		platformParam = param
+		installationTypeParam = param
 	} else {
-		param := "mac-arm"
-		platformParam = param
+		param := "helm"
+		installationTypeParam = param
 	}
-	result, err := c.service.GetClusterInstallInfoByUuid(r.Context(), clusterUuidParam, versionParam, remoteClusterUrlParam, platformParam)
+	result, err := c.service.GetClusterInstallInfoByUuid(r.Context(), clusterUuidParam, versionParam, remoteClusterUrlParam, installationTypeParam)
 	// If an error occurred, encode the error with the status code
 	if err != nil {
 		c.errorHandler(w, r, err, &result, nil)

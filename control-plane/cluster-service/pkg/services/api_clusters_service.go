@@ -458,11 +458,25 @@ func (s *ClustersApiService) getClusterInstallationInfo(ctx context.Context, clu
 	return clusterInstallationInfo{name: cluster.Name, ingressClass: ingressClass, lastLiveness: cluster.LastLiveness}, nil
 }
 
-func (s *ClustersApiService) GetClusterInstallInfoByUuid(ctx context.Context, clusterUuid string, version string, remoteClusterUrl string, platform string) (api.ImplResponse, error) {
-	if !clusterinstallation.IsSupportedInstallerPlatform(platform) {
+const (
+	installationTypeHelm      = "helm"
+	installationTypeInstaller = "installer"
+)
+
+func (s *ClustersApiService) GetClusterInstallInfoByUuid(ctx context.Context, clusterUuid string, version string, remoteClusterUrl string, installationType string) (api.ImplResponse, error) {
+	if installationType == "" {
+		installationType = installationTypeHelm
+	}
+	if installationType != installationTypeHelm && installationType != installationTypeInstaller {
 		return NewErrorResponse(&api.Error{
 			Code:    http.StatusBadRequest,
-			Message: fmt.Sprintf("Unsupported platform %q", platform),
+			Message: fmt.Sprintf("Unsupported installationType %q", installationType),
+		}), nil
+	}
+	if installationType == installationTypeInstaller && !clusterinstallation.SupportsGuidedInstallation(version) {
+		return NewErrorResponse(&api.Error{
+			Code:    http.StatusBadRequest,
+			Message: fmt.Sprintf("installationType %q requires cluster version %s or above", installationTypeInstaller, clusterinstallation.MinVersionForGuidedInstallation),
 		}), nil
 	}
 
@@ -515,20 +529,22 @@ func (s *ClustersApiService) GetClusterInstallInfoByUuid(ctx context.Context, cl
 		BootstrapToken:       bootstrapToken,
 		Uuid:                 clusterUuid,
 		ClusterName:          clusterInfo.name,
-		InstallerPlatform:    platform,
 		CurrentVersion:       installationConfig.Version,
 		RemoteClusterUrl:     clusterUrl,
 		Version:              version,
 	}
 
-	installStr := s.clusterInstallService.GetInstallationString(&installationData)
+	var installStr string
+	if installationType == installationTypeInstaller {
+		installStr = s.clusterInstallService.GetGuidedInstallationString(&installationData)
+	} else {
+		installStr = s.clusterInstallService.GetInstallationString(&installationData)
+	}
 	res := api.ClusterInstallationInfoResponse{
-		InstallationStr:            installStr,
-		RepositoryName:             installationData.RepositoryName,
-		ChartRepoURL:               installationData.RepoURL,
-		BootstrapToken:             bootstrapToken,
-		GuidedInstallationStr:      s.clusterInstallService.GetGuidedInstallationString(&installationData),
-		GuidedInstallerDownloadStr: s.clusterInstallService.GetGuidedInstallerDownloadString(&installationData),
+		InstallationStr: installStr,
+		RepositoryName:  installationData.RepositoryName,
+		ChartRepoURL:    installationData.RepoURL,
+		BootstrapToken:  bootstrapToken,
 	}
 	logging.WithCtx(runaictx.LoggerHook(ctx)).Debugf("Returning cluster installation instruction "+
 		"for cluster:<%s> ,chart repo name: <%s>, "+

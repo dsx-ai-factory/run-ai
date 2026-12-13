@@ -23,7 +23,7 @@ const (
 	runaiRepoIdentifier                 = "runai"
 	minVersionForDisplayingIngressClass = "2.24.0"
 	defaultIngressClass                 = "haproxy"
-	minVersionForGuidedInstallation     = "3.0.0"
+	MinVersionForGuidedInstallation     = "3.0.0"
 )
 
 var installationTemplate, _ = template.New("InstallationStr").Parse(`helm repo add {{.RepositoryName}} {{.RepoURL}}{{if .HelmRegistryUsername}} \
@@ -44,7 +44,6 @@ type InstallationData struct {
 	BootstrapToken       string
 	Uuid                 string
 	ClusterName          string
-	InstallerPlatform    string
 	CurrentVersion       string
 	RemoteClusterUrl     string
 	Version              string
@@ -86,7 +85,6 @@ type ClusterInstallService interface {
 	GetClusterSupportedVersions(ctx context.Context, config *config.Installation) (map[string]string, error)
 	GetInstallationString(data *InstallationData) string
 	GetGuidedInstallationString(data *InstallationData) string
-	GetGuidedInstallerDownloadString(data *InstallationData) string
 	// GetHelmRepoForVersion returns the repository whose chart should be installed for the given cluster version.
 	GetHelmRepoForVersion(ctx context.Context, config *config.Installation, version string) HelmRepo
 }

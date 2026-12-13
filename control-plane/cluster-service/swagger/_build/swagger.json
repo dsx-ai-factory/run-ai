@@ -3054,7 +3054,7 @@
             "$ref": "#/components/parameters/ClusterRemoteURL"
           },
           {
-            "$ref": "#/components/parameters/ClusterInstallerPlatform"
+            "$ref": "#/components/parameters/ClusterInstallationType"
           }
         ],
         "responses": {
@@ -4805,20 +4805,18 @@
           "example": "https://cluster.runai"
         }
       },
-      "ClusterInstallerPlatform": {
-        "name": "platform",
+      "ClusterInstallationType": {
+        "name": "installationType",
         "in": "query",
         "required": false,
-        "description": "Platform of the machine that runs runai-installer. Selects the download in guidedInstallerDownloadStr.",
+        "description": "Selects which installation instructions are returned in installationStr.\nhelm returns the Helm commands. installer returns the runai-installer script, which requires cluster version 3.0 or above.\n",
         "schema": {
           "type": "string",
           "enum": [
-            "linux-x86",
-            "linux-arm",
-            "mac-x86",
-            "mac-arm"
+            "installer",
+            "helm"
           ],
-          "default": "mac-arm"
+          "default": "helm"
         }
       },
       "clusterIds": {
@@ -5218,6 +5216,11 @@
             "nullable": true,
             "description": "indicates if Gateway API HTTPRoute resources should be created for workload external URLs",
             "example": false
+          },
+          "workflowWrapperImage": {
+            "type": "string",
+            "nullable": true,
+            "description": "The fully qualified workflow wrapper image reference resolved by the cluster operator. Omitted by older clusters. Reporting this image does not enable workflow injection."
           },
           "gitSyncImage": {
             "type": "string",
@@ -7617,7 +7620,8 @@
         ],
         "properties": {
           "installationStr": {
-            "type": "string"
+            "type": "string",
+            "description": "The installation commands for the requested installationType. For helm, the Helm commands. For installer, a script that saves the bootstrap token to a file, generates cluster.yaml with the cluster name, version, UID, control plane URL, and domain, and runs runai-installer install.\n"
           },
           "repositoryName": {
             "type": "string"
@@ -7628,14 +7632,6 @@
           "bootstrapToken": {
             "type": "string",
             "description": "Short-lived JWT (2h TTL) for the installer service account.\nPass to the Helm hook via --set controlPlane.bootstrapToken=<token>.\n"
-          },
-          "guidedInstallationStr": {
-            "type": "string",
-            "description": "A script that generates cluster.yaml with the cluster name, version, UID, control plane URL, and domain, and runs runai-installer install. The bootstrap token is not embedded in the script. Save bootstrapToken to a file and specify its path in cluster.bootstrapTokenPath.\n"
-          },
-          "guidedInstallerDownloadStr": {
-            "type": "string",
-            "description": "Commands to download runai-installer for the specified cluster version and platform. The platform is determined by the platform query parameter (defaults to mac-arm).\n"
           },
           "clientSecret": {
             "type": "string",
@@ -7648,9 +7644,7 @@
           "installationStr": "helm upgrade -i runai-cluster runai/runai-cluster -n runai --set cluster.uid=... --set controlPlane.bootstrapToken=<installer-bootstrap-jwt>",
           "repositoryName": "runai",
           "chartRepoURL": "https://charts.example.com",
-          "bootstrapToken": "<installer-bootstrap-jwt>",
-          "guidedInstallationStr": "cat > cluster.yaml <<'EOF'\ninstall:\n  mode: runai_cluster_only\n  ...\nEOF\n./runai-installer install --config cluster.yaml --ngc-token-path /path/to/ngc-token --yes",
-          "guidedInstallerDownloadStr": "# macOS, ARM64 (Apple Silicon)\ncurl -Lo runai-installer https://github.com/dsx-ai-factory/run-ai/releases/download/3.1.0/runai-installer-darwin-arm64\nchmod +x runai-installer"
+          "bootstrapToken": "<installer-bootstrap-jwt>"
         }
       },
       "ClusterHistory": {

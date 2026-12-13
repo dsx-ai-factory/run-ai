@@ -730,9 +730,15 @@ var _ = Describe("ApiClustersService", Ordered, func() {
 			})
 		})
 
-		Describe("GetClusterInstallInfoByUuid with an unsupported platform", func() {
+		Describe("GetClusterInstallInfoByUuid with an invalid installationType", func() {
 			It("should be rejected before any cluster lookup", func() {
-				resp, err := clustersApiService.GetClusterInstallInfoByUuid(ctx, "00000000-0000-0000-0000-000000000000", "3.1.0", "", "windows-x86")
+				resp, err := clustersApiService.GetClusterInstallInfoByUuid(ctx, "00000000-0000-0000-0000-000000000000", "3.1.0", "", "docker")
+				Expect(err).ShouldNot(HaveOccurred())
+				Expect(resp.Code).To(Equal(400))
+			})
+
+			It("should reject installationType installer below version 3.0", func() {
+				resp, err := clustersApiService.GetClusterInstallInfoByUuid(ctx, "00000000-0000-0000-0000-000000000000", "2.26.0", "", "installer")
 				Expect(err).ShouldNot(HaveOccurred())
 				Expect(resp.Code).To(Equal(400))
 			})
@@ -869,28 +875,39 @@ helm upgrade -i runai-cluster runai/runai-cluster -n runai \
 				Expect(installationInfo.InstallationStr).To(Equal(expectedInstallationStr))
 				Expect(installationInfo.RepositoryName).To(Equal("runai"))
 				Expect(installationInfo.BootstrapToken).To(Equal("Tenant_Secret"))
-				Expect(installationInfo.GuidedInstallationStr).To(BeEmpty())
-				Expect(installationInfo.GuidedInstallerDownloadStr).To(BeEmpty())
 			})
 
-			It("should return the guided installation command for 3.0 and above, leaving installationStr unchanged", func() {
+			It("should return the Helm commands when installationType is helm", func() {
 				mocks.idmClient.On("MintInstallerBootstrapToken", mock.Anything, "", installCluster.ID.String()).Return("Any_Secret", nil)
 
 				curCtx := context.WithValue(ctx, utils.FullHostKey, fullUrl)
-				resp, err := clustersApiService.GetClusterInstallInfoByUuid(curCtx, installCluster.ID.String(), "3.1.0", "", "")
+				resp, err := clustersApiService.GetClusterInstallInfoByUuid(curCtx, installCluster.ID.String(), "3.1.0", "", "helm")
 				Expect(err).ShouldNot(HaveOccurred())
 				Expect(resp.Code).To(Equal(200))
 
 				installationInfo, ok := resp.Body.(api.ClusterInstallationInfoResponse)
 				Expect(ok).To(BeTrue())
 				Expect(installationInfo.InstallationStr).To(ContainSubstring("helm upgrade -i runai-cluster"))
-				Expect(installationInfo.GuidedInstallationStr).To(ContainSubstring("cat > cluster.yaml <<'EOF'"))
-				Expect(installationInfo.GuidedInstallationStr).To(ContainSubstring("  name: " + installCluster.Name + "\n"))
-				Expect(installationInfo.GuidedInstallationStr).To(ContainSubstring("  version: 3.1.0\n"))
-				Expect(installationInfo.GuidedInstallationStr).To(ContainSubstring("  uid: " + installCluster.ID.String() + "\n"))
-				Expect(installationInfo.GuidedInstallationStr).To(ContainSubstring("./runai-installer install --config cluster.yaml"))
-				Expect(installationInfo.GuidedInstallerDownloadStr).To(ContainSubstring("/releases/download/3.1.0/runai-installer-darwin-arm64"))
-				Expect(installationInfo.GuidedInstallationStr).NotTo(ContainSubstring("Any_Secret"))
+			})
+
+			It("should return the installer command in installationStr when installationType is installer", func() {
+				mocks.idmClient.On("MintInstallerBootstrapToken", mock.Anything, "", installCluster.ID.String()).Return("Any_Secret", nil)
+
+				curCtx := context.WithValue(ctx, utils.FullHostKey, fullUrl)
+				resp, err := clustersApiService.GetClusterInstallInfoByUuid(curCtx, installCluster.ID.String(), "3.1.0", "", "installer")
+				Expect(err).ShouldNot(HaveOccurred())
+				Expect(resp.Code).To(Equal(200))
+
+				installationInfo, ok := resp.Body.(api.ClusterInstallationInfoResponse)
+				Expect(ok).To(BeTrue())
+				Expect(installationInfo.InstallationStr).NotTo(ContainSubstring("helm upgrade"))
+				Expect(installationInfo.InstallationStr).To(ContainSubstring("echo 'Any_Secret' > bootstrap-token"))
+				Expect(installationInfo.InstallationStr).To(ContainSubstring("  bootstrapTokenPath: ./bootstrap-token\n"))
+				Expect(installationInfo.InstallationStr).To(ContainSubstring("cat > cluster.yaml <<'EOF'"))
+				Expect(installationInfo.InstallationStr).To(ContainSubstring("  name: " + installCluster.Name + "\n"))
+				Expect(installationInfo.InstallationStr).To(ContainSubstring("  version: 3.1.0\n"))
+				Expect(installationInfo.InstallationStr).To(ContainSubstring("  uid: " + installCluster.ID.String() + "\n"))
+				Expect(installationInfo.InstallationStr).To(ContainSubstring("./runai-installer install --config cluster.yaml"))
 			})
 
 			It("should use the ingress class reported by the cluster in the guided installation", func() {
@@ -899,13 +916,13 @@ helm upgrade -i runai-cluster runai/runai-cluster -n runai \
 				installCluster.LastLiveness = ptr.To(time.Now())
 
 				curCtx := context.WithValue(ctx, utils.FullHostKey, fullUrl)
-				resp, err := clustersApiService.GetClusterInstallInfoByUuid(curCtx, installCluster.ID.String(), "3.1.0", "", "")
+				resp, err := clustersApiService.GetClusterInstallInfoByUuid(curCtx, installCluster.ID.String(), "3.1.0", "", "installer")
 				Expect(err).ShouldNot(HaveOccurred())
 				Expect(resp.Code).To(Equal(200))
 
 				installationInfo, ok := resp.Body.(api.ClusterInstallationInfoResponse)
 				Expect(ok).To(BeTrue())
-				Expect(installationInfo.GuidedInstallationStr).To(ContainSubstring("className: nginx"))
+				Expect(installationInfo.InstallationStr).To(ContainSubstring("className: nginx"))
 			})
 
 			It("should fail when the tenant domain cannot be resolved", func() {

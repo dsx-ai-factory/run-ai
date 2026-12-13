@@ -20,38 +20,18 @@ import (
 )
 
 const (
-	DefaultInstallerPlatform = "mac-arm"
-
 	fipsModeOff                  = "off"
 	guidedVersionPlaceholder     = "<VERSION>"
-	guidedBootstrapTokenPath     = "/path/to/bootstrap-token"
+	guidedBootstrapTokenPath     = "./bootstrap-token"
 	guidedNgcTokenPath           = "/path/to/ngc-token"
 	guidedDefaultControlPlaneUrl = "https://runai.example.com"
 	guidedDefaultDomain          = "cluster.example.com"
 )
 
-type installerPlatform struct {
-	label string
-	asset string
-}
-
-var installerPlatforms = map[string]installerPlatform{
-	"linux-x86": {label: "Linux, AMD64 (x86_64)", asset: "linux-amd64"},
-	"linux-arm": {label: "Linux, ARM64", asset: "linux-arm64"},
-	"mac-x86":   {label: "macOS, AMD64 (Intel)", asset: "darwin-amd64"},
-	"mac-arm":   {label: "macOS, ARM64 (Apple Silicon)", asset: "darwin-arm64"},
-}
-
 //go:embed templates/guided_installation.yaml.tmpl
 var guidedInstallationText string
 
-//go:embed templates/guided_installer_download.tmpl
-var guidedInstallerDownloadText string
-
-var (
-	guidedInstallationTemplate      = template.Must(template.New("GuidedInstallationStr").Parse(strings.TrimSuffix(guidedInstallationText, "\n")))
-	guidedInstallerDownloadTemplate = template.Must(template.New("GuidedInstallerDownloadStr").Parse(strings.TrimSuffix(guidedInstallerDownloadText, "\n")))
-)
+var guidedInstallationTemplate = template.Must(template.New("GuidedInstallationStr").Parse(strings.TrimSuffix(guidedInstallationText, "\n")))
 
 type guidedInstallationData struct {
 	IngressClass       string
@@ -60,27 +40,14 @@ type guidedInstallationData struct {
 	Domain             string
 	ControlPlaneUrl    string
 	Uuid               string
+	BootstrapToken     string
 	BootstrapTokenPath string
 	NgcTokenPath       string
 	FipsMode           string
 }
 
-type guidedInstallerDownloadData struct {
-	Label   string
-	Version string
-	Asset   string
-}
-
-func IsSupportedInstallerPlatform(platform string) bool {
-	if platform == "" {
-		return true
-	}
-	_, ok := installerPlatforms[platform]
-	return ok
-}
-
 func (v *ClusterInstallServiceImpl) GetGuidedInstallationString(data *InstallationData) string {
-	if !supportsGuidedInstallation(data.Version) {
+	if !SupportsGuidedInstallation(data.Version) {
 		return ""
 	}
 	ingressClass := defaultIngressClass
@@ -98,25 +65,10 @@ func (v *ClusterInstallServiceImpl) GetGuidedInstallationString(data *Installati
 		Domain:             yamlScalar(clusterDomain(data.RemoteClusterUrl)),
 		ControlPlaneUrl:    yamlScalar(controlPlaneUrl(data.Host)),
 		Uuid:               yamlScalar(data.Uuid),
+		BootstrapToken:     data.BootstrapToken,
 		BootstrapTokenPath: guidedBootstrapTokenPath,
 		NgcTokenPath:       guidedNgcTokenPath,
 		FipsMode:           fipsModeValue,
-	})
-}
-
-func (v *ClusterInstallServiceImpl) GetGuidedInstallerDownloadString(data *InstallationData) string {
-	platform := data.InstallerPlatform
-	if platform == "" {
-		platform = DefaultInstallerPlatform
-	}
-	installer, supportedPlatform := installerPlatforms[platform]
-	if !supportedPlatform || !supportsGuidedInstallation(data.Version) {
-		return ""
-	}
-	return render(guidedInstallerDownloadTemplate, guidedInstallerDownloadData{
-		Label:   installer.label,
-		Version: releaseTag(data),
-		Asset:   installer.asset,
 	})
 }
 
@@ -126,10 +78,10 @@ func render(tmpl *template.Template, data any) string {
 	return buf.String()
 }
 
-var minGuidedInstallationVersion = semver.MustParse(minVersionForGuidedInstallation)
+var minGuidedInstallationVersion = semver.MustParse(MinVersionForGuidedInstallation)
 
 // Unparseable versions ("latest" constraints) and dev builds (0.x.y) count as the newest release.
-func supportsGuidedInstallation(desiredVersion string) bool {
+func SupportsGuidedInstallation(desiredVersion string) bool {
 	ver, err := semver.NewVersion(desiredVersion)
 	if err != nil {
 		logging.Errorf("Failed to parse desired version: %s", err.Error())
