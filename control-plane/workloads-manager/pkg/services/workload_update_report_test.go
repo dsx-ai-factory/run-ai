@@ -184,13 +184,30 @@ var _ = Describe("Workload update reports", func() {
 		Expect(getStatus().ControllerUpdateState).To(Equal(api.WORKLOADUPDATEREPORTSTATE_ACCEPTED))
 	})
 
-	It("rejects an invalid second entry before saving the first", func() {
+	DescribeTable("rejects an invalid second entry before saving the first", func(invalidate func(*api.WorkloadUpdateReportEntry)) {
 		deliver()
+		before := getStatus()
 		valid := api.WorkloadUpdateReportEntry{WorkloadId: workload.ID, Result: report(workload.UpdateCount, api.WORKLOADUPDATEREPORTSTATE_ACCEPTED, 12)}
 		invalid := valid
-		invalid.Result.ObservedGeneration = convutils.Ref(int64(0))
+		invalidate(&invalid)
 		Expect(postReports([]api.WorkloadUpdateReportEntry{valid, invalid}).Code).To(Equal(http.StatusBadRequest))
-		Expect(getStatus().LastAcceptedUpdateCount).To(BeZero())
+		Expect(getStatus()).To(Equal(before))
+	},
+		Entry("invalid observed generation", func(entry *api.WorkloadUpdateReportEntry) {
+			entry.Result.ObservedGeneration = convutils.Ref(int64(0))
+		}),
+		Entry("malformed workload ID", func(entry *api.WorkloadUpdateReportEntry) {
+			entry.WorkloadId = "invalid-id"
+		}),
+	)
+
+	It("saves a report when its workload ID is a UUID URN", func() {
+		deliver()
+		entry := api.WorkloadUpdateReportEntry{
+			WorkloadId: "urn:uuid:" + workload.ID, Result: report(workload.UpdateCount, api.WORKLOADUPDATEREPORTSTATE_ACCEPTED, 12),
+		}
+		Expect(postReports([]api.WorkloadUpdateReportEntry{entry}).Code).To(Equal(http.StatusNoContent))
+		Expect(getStatus().LastAcceptedUpdateCount).To(Equal(workload.UpdateCount))
 	})
 
 	It("accepts an empty array and rejects a null body", func() {

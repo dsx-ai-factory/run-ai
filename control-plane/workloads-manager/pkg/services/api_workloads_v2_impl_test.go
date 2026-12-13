@@ -607,7 +607,13 @@ var _ = Describe("WorkloadsV2Impl", func() {
 
 			db := runaidb.DB()
 			feedback := db.Begin()
-			defer func() { _ = feedback.Rollback() }()
+			requestCtx, cancel := context.WithCancel(context.Background())
+			var put sync.WaitGroup
+			defer func() {
+				cancel()
+				_ = feedback.Rollback()
+				put.Wait()
+			}()
 			rows, err := feedback.Exec("UPDATE sync_status SET controller_update_count = 120, controller_update_state = ? WHERE workload_id = ?",
 				api.WORKLOADUPDATEREPORTSTATE_PENDING, id)
 			Expect(err).NotTo(HaveOccurred())
@@ -615,11 +621,15 @@ var _ = Describe("WorkloadsV2Impl", func() {
 			var feedbackPID int
 			Expect(feedback.Raw("SELECT pg_backend_pid()").Row().Scan(&feedbackPID)).To(Succeed())
 
+			req := httptest.NewRequestWithContext(requestCtx, http.MethodPut, urlWorkloads+"/"+id, makePayload(&update))
+			req.Header = *headerForAdmin(randoms)
 			response := make(chan *httptest.ResponseRecorder, 1)
-			go func() {
+			put.Go(func() {
 				defer GinkgoRecover()
-				response <- tryToUpdateWorkloadForTest(router, randoms, id, &update)
-			}()
+				resp := httptest.NewRecorder()
+				router.ServeHTTP(resp, req)
+				response <- resp
+			})
 			// Commit only once the PUT has passed its initial check and is waiting on the feedback transaction.
 			Eventually(func() (bool, error) {
 				var waiting bool

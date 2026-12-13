@@ -1180,8 +1180,16 @@ func (w *WorkloadsV2Impl) ReportWorkloadV2UpdateResults(ctx context.Context, clu
 	if reports == nil {
 		return api.NewError(http.StatusBadRequest, "expected an array of workload update reports", nil)
 	}
-	for _, report := range reports {
-		if err := api.AssertWorkloadUpdateReportEntryConstraints(report); err != nil {
+	for i := range reports {
+		report := &reports[i]
+		if err := uuid.Validate(report.WorkloadId); err != nil {
+			return api.NewError(http.StatusBadRequest, "workloadId must be a UUID", nil)
+		}
+		if len(report.WorkloadId) != 36 {
+			// PostgreSQL needs the plain UUID for forms such as urn:uuid:...
+			report.WorkloadId = uuid.MustParse(report.WorkloadId).String()
+		}
+		if err := api.AssertWorkloadUpdateReportEntryConstraints(*report); err != nil {
 			return api.NewError(http.StatusBadRequest, err.Error(), nil)
 		}
 	}
