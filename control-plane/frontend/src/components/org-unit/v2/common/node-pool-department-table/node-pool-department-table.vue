@@ -660,7 +660,7 @@ const headerTooltips = computed<Record<string, string>>(() => {
   const name = entityName.value;
   return {
     selection: "The numbers indicate the order in which the Scheduler considers resource allocation in real time.",
-    quota: `These GPUs are guaranteed to the ${name} and allocated before any sharing whenever its workloads request them. Cluster conditions such as fragmentation can occasionally prevent the full quota from being allocated. ${isProject.value ? "Across all projects, quota cannot exceed the department’s quota." : "Across all departments, quota cannot exceed the node pool capacity."}`,
+    quota: `These GPUs are guaranteed to the ${name} and allocated before any sharing whenever its workloads request them. Cluster conditions such as fragmentation can occasionally prevent the full quota from being allocated. ${isProject.value ? "Across all projects, quota can’t exceed the department’s quota." : "Across all departments, quota can’t exceed the node pool’s capacity."}`,
     department: `The highest rank receives over-quota capacity first. Unused capacity flows down to the next rank, where it is distributed proportionally by weight within the rank. Select ${name}s to move them to another rank.`,
     weight: ranked.value
       ? `The weight determines each ${name}’s proportional share of the over-quota resources within its rank. Unused capacity flows down to the next rank, where it is distributed by weight. A ${name} with 0 guaranteed GPUs gets the minimum weight (<0.1%${isProject.value ? " share" : ""}) and receives resources only when higher ranks or other ${name}s in its rank leave capacity unused.`

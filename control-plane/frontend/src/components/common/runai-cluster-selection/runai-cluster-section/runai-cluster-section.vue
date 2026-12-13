@@ -15,7 +15,7 @@
     <template #subheader>
       <span aid="cluster-section-subheader"> {{ clusterName || "None" }}</span>
     </template>
-    <div class="q-pt-sm q-pb-md">Set under which cluster to create this {{ entityName }}</div>
+    <div class="q-pt-sm q-pb-md">Select the cluster under which to create this {{ entityName }}</div>
     <div class="row">
       <div class="col-10">
         <runai-cluster-dropdown

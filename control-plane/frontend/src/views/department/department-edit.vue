@@ -400,7 +400,7 @@ const handleSaveSuccess = (savedDepartment: Department, action: ESaveOrgUnitActi
 const handleSaveError = (error: unknown): void => {
   const errorAlert = new ErrorAlert({
     generalMessage: isNewDepartment.value
-      ? ErrorAlert.failedCreateMessage("department")
+      ? ErrorAlert.failedCreateMessage(department.value?.name ? `department ${department.value.name}` : "department")
       : ErrorAlert.failedUpdateMessage("department"),
   });
   $q.notify(errorAlert.getNotification(error));
