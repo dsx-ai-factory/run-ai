@@ -97,8 +97,9 @@ export const test = base.extend<
     ],
     signedInPage: [
         async ({ page }, use): Promise<void> => {
-            const { AuthPage } = await import('../../../../../../../modules/ui/runaiV2/pages/AuthPage');
+            // Load helpers first so CliOidcPage can extend BaseV2Page during module initialization.
             const { flowRootState } = await import('../../../../../../../modules/helpers');
+            const { AuthPage } = await import('../../../../../../../modules/ui/runaiV2/pages/AuthPage');
             const user = flowRootState.users.system_administrator;
             await new AuthPage(page).signIn(user.email, user.password);
             await use(page);
