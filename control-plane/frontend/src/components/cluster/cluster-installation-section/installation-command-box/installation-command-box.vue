@@ -5,7 +5,7 @@
 
 <template>
   <section class="installation-command-box q-pa-md q-my-md">
-    <div class="q-mb-md">
+    <div class="q-mb-sm">
       <slot name="top"></slot>
     </div>
     <section class="middle row no-wrap items-center">
