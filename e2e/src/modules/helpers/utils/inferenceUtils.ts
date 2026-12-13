@@ -392,8 +392,28 @@ export class InferenceUtils {
                 }
             }
         });
-        await this.waitUtils.waitForBatchJobToBeCompleted(jobName, namespace, timeoutSeconds);
-        return await kubeCli.getLogs(jobName, namespace, 2000);
+        // Stop as soon as the Job fails (backoffLimit is 0) instead of waiting for the timeout, so the error
+        // from the script, such as a failed curl, reaches the caller.
+        const isCompleted = this.waitUtils.isBatchJobInState('completed', jobName, namespace);
+        const isFailed = this.waitUtils.isBatchJobInState('failed', jobName, namespace);
+        let failed = false;
+        await this.waitUtils.waitForCondition(
+            async () => {
+                if (await isCompleted()) {
+                    return true;
+                }
+                failed = await isFailed();
+                return failed;
+            },
+            `wait for client job ${jobName} in namespace ${namespace} to finish`,
+            true,
+            timeoutSeconds
+        );
+        const logs = await kubeCli.getLogs(jobName, namespace, 2000);
+        if (failed) {
+            throw new Error(`client job ${jobName} failed: ${logs}`);
+        }
+        return logs;
     }
 
     /**
