@@ -302,7 +302,9 @@ export class InferenceUtils {
             const payloadBase64 = Buffer.from(payload).toString('base64');
             return (
                 `echo '${payloadBase64}' | base64 -d > /tmp/request.json\n` +
-                `response=$(curl -sS --fail-with-body -X POST '${chatUrl}' -H 'Content-Type: application/json'${authHeader} -d @/tmp/request.json | tr -d '\\n')\n` +
+                // `||` keeps set -e from exiting before the error body is printed. With --fail-with-body, curl
+                // leaves the server's explanation in $response when it fails.
+                `response=$(curl -sS --fail-with-body -X POST '${chatUrl}' -H 'Content-Type: application/json'${authHeader} -d @/tmp/request.json | tr -d '\\n') || { status=$?; printf 'REQUEST_${index}_FAILED status=%s body=%s\\n' "$status" "$response"; exit "$status"; }\n` +
                 `printf 'RESPONSE_${index} %s\\n' "$response"`
             );
         });
