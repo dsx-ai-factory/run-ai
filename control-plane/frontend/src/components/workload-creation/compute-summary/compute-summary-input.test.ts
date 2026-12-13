@@ -156,6 +156,12 @@ describe("computeSummaryInput", () => {
     expect(groups).toMatchObject([{ role: "worker", unit: "worker", devices: 2, count: 4, min, max, elastic }]);
   });
 
+  it("uses project defaults for both roles when no worker pools were supplied", () => {
+    const input = computeSummaryInput({ numWorkers: 2 }, { nodePools: ["master-only"] });
+    expect(input.nodePools).toEqual([]);
+    expect(input.groups.map((group) => group.nodePools)).toEqual([[], []]);
+  });
+
   it("keeps a single master separate from workers and counts shared pools only once", () => {
     const { groups, nodePools } = computeSummaryInput(
       { distributedFramework: DistributedFramework.Tf, numWorkers: 2, minReplicas: 1, nodePools: ["a", "b"] },

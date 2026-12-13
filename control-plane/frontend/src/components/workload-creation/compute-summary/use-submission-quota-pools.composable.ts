@@ -58,7 +58,7 @@ function useQuotaSnapshot(source: () => Project | undefined) {
           error.value = false;
         } catch {
           if (!active) return;
-          project.value = undefined;
+          // Keep the last pool selection for hardware estimates, but hide stale quota data.
           error.value = true;
         } finally {
           pending = false;
@@ -99,12 +99,14 @@ export function provideSubmissionQuotaPools(
 
   // Form edits can replace the selection array on every keystroke. Only reindex when the data changes.
   const indexes = computed(() => {
-    const current = isAsset?.() ? selected.value : quota.project.value;
+    const scope = isAsset?.() ? selected.value : quota.project.value;
+    const current = quota.error.value ? undefined : scope;
     const byName = new Map(source.inventory.value?.map((pool) => [pool.name, pool]));
     const resources = new Map(current?.resources?.map((resource) => [resource.nodePool?.id, resource.gpu]));
     const statuses = new Map(current?.status?.nodePoolQuotaStatuses?.map((status) => [status.nodePoolId, status]));
-    const defaults = current?.effective?.defaultNodePools ?? current?.defaultNodePools;
-    return { current, byName, resources, statuses, defaults };
+    const defaults = scope?.effective?.defaultNodePools ?? scope?.defaultNodePools;
+    const fallback = scope ? [DEFAULT_NODE_POOL_NAME] : source.projectId.value ? [] : [...byName.keys()];
+    return { current, byName, resources, statuses, defaults: defaults?.length ? defaults : fallback };
   });
 
   const pools = computed<ISubmissionQuotaPool[]>(() => {
@@ -122,9 +124,7 @@ export function provideSubmissionQuotaPools(
     }
 
     const selected = getNames();
-    // Match the workload service when both the form and project omit scheduling priorities.
-    const fallback = current ? [DEFAULT_NODE_POOL_NAME] : byName.keys();
-    const names = selected?.length ? selected : defaults?.length ? defaults : fallback;
+    const names = selected?.length ? selected : defaults;
 
     return [...new Set(names)].map((name) => {
       const pool = byName.get(name);

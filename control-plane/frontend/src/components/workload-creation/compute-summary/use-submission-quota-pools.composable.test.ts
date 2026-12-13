@@ -426,6 +426,22 @@ describe("quota changes while a submission is open", () => {
     expect(form.error.value).toBe(false);
   });
 
+  it("retains the last project defaults when a quota refresh fails", async () => {
+    vi.mocked(clusterService.getNodepoolsMinimal).mockResolvedValue([pool("guaranteed"), pool("outside")]);
+    vi.mocked(orgUnitService.getProject)
+      .mockResolvedValueOnce({ ...project, effective: { ...project.effective, defaultNodePools: ["guaranteed"] } })
+      .mockRejectedValueOnce(new Error("Project unavailable"));
+    const form = setup(project);
+    await flushPromises();
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(form.pools.value.map(({ name }) => name)).toEqual(["guaranteed"]);
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(form.error.value).toBe(true);
+    expect(form.pools.value.map(({ name }) => name)).toEqual(["guaranteed"]);
+    expect(form.pools.value[0].guaranteed).toBeUndefined();
+    expect(form.pools.value[0].allocated).toBeUndefined();
+  });
+
   it("hides outdated quota on refresh failure and recovers without clearing the GPU selection", async () => {
     vi.mocked(orgUnitService.getProject)
       .mockResolvedValueOnce(project)

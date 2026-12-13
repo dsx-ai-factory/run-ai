@@ -70,7 +70,9 @@ function requestGroups(spec: IUISuperWorkloadSpec, master?: IUISuperWorkloadSpec
     }
     if (!master) return [worker];
 
-    const launcher = podGroup(master, 1, master.nodePools ?? spec.nodePools);
+    // Submission assigns the project defaults to both roles when worker pools are omitted.
+    const masterPools = spec.nodePools?.length && master.nodePools?.length ? master.nodePools : spec.nodePools;
+    const launcher = podGroup(master, 1, masterPools ?? []);
     launcher.role = "master";
     // The MPI launcher strips GPU requests at submission even when initialized from a worker preset.
     if (spec.distributedFramework === DistributedFramework.Mpi) {
