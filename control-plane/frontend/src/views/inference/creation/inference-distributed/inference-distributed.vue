@@ -13,9 +13,9 @@
       text-align="center"
       aid="policy-mismatch-alert"
     />
-    <runai-wizard-layout
-      disable-navigation
-      transparent-steps-panel
+    <compute-summary-layout
+      :project="selectedProject"
+      :spec="summarySpec"
       :steps="wizardLayout.steps.value"
       :active-step="wizardLayout.activeStep.value"
       @step-click="onStepClicked"
@@ -71,7 +71,7 @@
           />
         </template>
       </template>
-    </runai-wizard-layout>
+    </compute-summary-layout>
   </section>
 </template>
 
@@ -88,7 +88,7 @@ import { useDataSourceStore } from "@/stores/data-source.store";
 import { useWorkloadStore } from "@/stores/workload.store";
 
 // cmps
-import { RunaiWizardLayout } from "@/components/common/runai-wizard-layout";
+import { ComputeSummaryLayout } from "@/components/workload-creation/compute-summary";
 import { NotificationAlertBar, ENotificationBarVariant } from "@/components/common/notification-alert-bar";
 import InferenceDistributedLeaderForm from "./inference-distributed-leader-form.vue";
 import InferenceDistributedWorkerForm from "./inference-distributed-worker-form.vue";
@@ -171,7 +171,7 @@ import { getInferenceDistributedPolicyViewDetails } from "@/utils/policy.util/po
 export default defineComponent({
   name: "inference-distributed",
   components: {
-    RunaiWizardLayout,
+    ComputeSummaryLayout,
     NotificationAlertBar,
     InferenceDistributedLeaderForm,
     InferenceDistributedWorkerForm,
@@ -373,6 +373,15 @@ export default defineComponent({
       return {
         secrets: this.secrets,
         allowedDataSourceOptions: this.allowedDatasourceOptions || new Set(),
+      };
+    },
+    summarySpec(): IUISuperWorkloadCreationRequest["spec"] {
+      const leader = this.leaderContext.hybridWorkloadModel.value.spec;
+      const worker = this.workerContext.hybridWorkloadModel.value.spec;
+      return {
+        ...leader,
+        worker: worker.worker ?? leader.worker,
+        workers: worker.workers ?? leader.workers,
       };
     },
     workloadSetupModel(): IWorkloadSetupModel {

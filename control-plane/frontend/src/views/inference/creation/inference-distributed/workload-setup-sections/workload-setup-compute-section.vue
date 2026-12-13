@@ -36,7 +36,7 @@
             </div>
           </div>
         </div>
-        <div class="right-panel">
+        <div v-if="!hasComputeSummary" class="right-panel">
           <distributed-gpu-resources-summary
             :leader-compute="model.leaderCompute"
             :worker-compute="model.workerCompute"
@@ -50,6 +50,7 @@
 </template>
 
 <script lang="ts">
+import { useComputeSummary } from "@/components/workload-creation/compute-summary/compute-summary-key";
 import { defineComponent, type PropType } from "vue";
 
 // components
@@ -83,6 +84,9 @@ export default defineComponent({
       type: Object as PropType<IComputeSectionConfig>,
       default: () => ({}),
     },
+  },
+  setup() {
+    return { hasComputeSummary: useComputeSummary() };
   },
   computed: {
     summary(): string {

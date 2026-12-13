@@ -4,7 +4,7 @@
 -->
 
 <template>
-  <section class="workspace-hybrid column items-center q-pt-md">
+  <compute-summary-layout class="workspace-hybrid" :spec="workspaceModel.spec" :project="selectedProject">
     <workload-form-wrapper
       ref="formWrapperRef"
       :greedy="triggerValidationOnStartUp"
@@ -116,10 +116,11 @@
       @select-multiple="handleMultiSelection"
       @create-new="onCreateNew"
     />
-  </section>
+  </compute-summary-layout>
 </template>
 
 <script lang="ts">
+import { ComputeSummaryLayout } from "@/components/workload-creation/compute-summary";
 import { defineComponent, type DefineComponent } from "vue";
 // Components
 import { WorkloadCreationDrawer } from "@/components/workload-creation/workload-creation-drawer";
@@ -190,6 +191,7 @@ import type { Project } from "@/swagger-models/org-unit-service-client";
 const WorkspaceHybrid = defineComponent({
   name: "workspace-hybrid",
   components: {
+    ComputeSummaryLayout,
     WorkloadCreationDrawer,
     HybridEnvironmentSection,
     HybridComputeResourceSection,

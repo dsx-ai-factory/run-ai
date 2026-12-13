@@ -5,9 +5,12 @@
 
 <template>
   <section class="distributed-hybrid column items-center" v-if="!appStore.isPageLoading">
-    <runai-wizard-layout
-      disable-navigation
-      transparent-steps-panel
+    <compute-summary-layout
+      :project="selectedProject"
+      :spec="workerContext.hybridWorkloadModel.value.spec"
+      :master="
+        workerContext.hybridWorkloadModel.value.masterSpec ? masterContext.hybridWorkloadModel.value.spec : undefined
+      "
       :steps="wizardLayout.steps.value"
       :active-step="wizardLayout.activeStep.value"
       @step-click="onStepClicked"
@@ -80,14 +83,14 @@
           />
         </template>
       </template>
-    </runai-wizard-layout>
+    </compute-summary-layout>
   </section>
 </template>
 
 <script lang="ts">
 import { defineComponent, type DefineComponent } from "vue";
 import type { IRunaiWizardLayoutStep } from "@/models/runai-wizard-layout.model";
-import { RunaiWizardLayout } from "@/components/common/runai-wizard-layout";
+import { ComputeSummaryLayout } from "@/components/workload-creation/compute-summary";
 import { useWizardLayout } from "@/composables/use-wizard-layout.composable";
 import type { IUISuperWorkloadSpec } from "@/models/workload.model";
 import { EDistributedReplicaType, EWorkloadFormType, EWorkloadName, EWorkloadType } from "@/models/workload.model";
@@ -156,7 +159,7 @@ import {
 const DistributedHybrid = defineComponent({
   name: "distributed-hybrid",
   components: {
-    RunaiWizardLayout,
+    ComputeSummaryLayout,
     DistributedHybridWorker,
     DistributedHybridMaster,
     DistributedHybridSetup,
