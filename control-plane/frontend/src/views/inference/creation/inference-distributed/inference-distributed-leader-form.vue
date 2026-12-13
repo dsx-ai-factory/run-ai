@@ -102,6 +102,7 @@
             :policy="leaderPolicy"
             :support-multi-fraction-gpu="supportMultiFractionGpu"
             :cluster-id="hybridContext.hybridWorkloadModel.value.clusterId"
+            :project-id="hybridContext.hybridWorkloadModel.value.projectId?.toString()"
             :auto-scale-options="clusterConfig.autoScaleOptions"
             :node-pools-resources="clusterConfig.projectNodePoolsResources"
             :support-tolerations="supportTolerations"
@@ -176,6 +177,7 @@ import { TitleAndBackSection } from "@/components/section/title-and-back-section
 import { WorkloadNameSection } from "@/components/section/workload-name-section";
 import { HybridEnvironmentSection } from "@/components/workload-creation/hybrid-environment-section";
 import { HybridComputeResourceSection } from "@/components/workload-creation/hybrid-compute-resource-section";
+import { manuallyAddedGpuPoolsKey } from "@/components/section/compute-resource-section/node-pools-resource-section/node-pools-resource-section.models";
 import { HybridDataSourceSection } from "@/components/workload-creation/hybrid-data-source-section";
 import { GeneralSection, type IUIGeneralSectionModel } from "@/components/section/general-section";
 import { WorkloadCreationDrawer } from "@/components/workload-creation/workload-creation-drawer";
@@ -307,6 +309,9 @@ export default defineComponent({
       type: Object as PropType<IInferenceSubmitFormDataSources>,
       required: true,
     },
+  },
+  provide() {
+    return { [manuallyAddedGpuPoolsKey]: this.hybridContext.manuallyAddedGpuPools };
   },
   data() {
     return {

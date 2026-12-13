@@ -41,7 +41,7 @@ describe("gpu-memory-section.vue", () => {
   describe("Html elements check", () => {
     it("renders the section and select", () => {
       wrapper = createWrapper();
-      expect(wrapper.html()).toContain("Set the fraction for each device");
+      expect(wrapper.html()).toContain("Set the memory fractions for each device");
       expect(wrapper.findComponent({ name: "runai-select" }).exists()).toBe(true);
     });
 
@@ -99,6 +99,31 @@ describe("gpu-memory-section.vue", () => {
   });
 
   describe("Computed", () => {
+    it("defaults an empty memory request to GB and displays a saved limit in that unit", () => {
+      wrapper = createWrapper({
+        modelValue: { gpuRequestType: "memory", gpuMemoryLimit: "500M" },
+        supportGpuLimit: true,
+      });
+      const [request, limit] = wrapper.findAllComponents({ name: "policy-quantity-input" });
+      expect(wrapper.getComponent({ name: "runai-select" }).props("modelValue")).toBe("G");
+      expect(request.props()).toMatchObject({ modelValue: null, unitSize: "G", maxValue: 1000, step: 1 });
+      expect(limit.props()).toMatchObject({ modelValue: 0.5, unitSize: "G" });
+    });
+
+    it.each([
+      { request: "500M", limit: "1G", display: 1000, edit: "750", expected: "1G" },
+      { request: "0.5G", limit: "800M", display: 0.8, edit: "0.9", expected: "0.90G" },
+    ])("compares a saved $limit limit in the units of its $request request", async (example) => {
+      wrapper = createWrapper({
+        modelValue: { gpuRequestType: "memory", gpuMemoryRequest: example.request, gpuMemoryLimit: example.limit },
+        supportGpuLimit: true,
+      });
+      const [request, limit] = wrapper.findAllComponents({ name: "policy-quantity-input" });
+      expect(limit.props("modelValue")).toBe(example.display);
+      await request.vm.$emit("update:model-value", example.edit);
+      expect(wrapper.emitted("update:model-value")?.at(-1)?.[0]).toMatchObject({ gpuMemoryLimit: example.expected });
+    });
+
     it("computes gpuPortionRequest and gpuPortionLimit correctly", () => {
       wrapper = createWrapper({ modelValue: { ...defaultModelValue, gpuPortionRequest: 0.25, gpuPortionLimit: 0.75 } });
       const vm = wrapper.vm as InstanceType<typeof GpuMemorySection>;
