@@ -205,7 +205,6 @@ export default defineComponent({
       selectedProject: {} as Project,
       supportImagePullSecrets: true as boolean,
       submitting: false as boolean,
-      hasPolicyMismatch: false as boolean,
       isCopyFlow: false as boolean,
     };
   },
@@ -311,6 +310,9 @@ export default defineComponent({
     },
     isPageReady(): boolean {
       return !this.appStore.isPageLoading;
+    },
+    hasPolicyMismatch(): boolean {
+      return !distributedInferenceUtil.shouldCopyLeaderToWorker(this.policy);
     },
     showPolicyMismatchAlert(): boolean {
       return this.wizardLayout.activeStep.value === EDistributedInferenceType.Workers && this.hasPolicyMismatch;
@@ -545,7 +547,6 @@ export default defineComponent({
     syncWorkerContextFromLeader(): void {
       const previous = this.workerContext.hybridWorkloadModel.value.spec;
       const model = deepCopy(this.leaderContext.hybridWorkloadModel.value);
-      this.hasPolicyMismatch = !distributedInferenceUtil.shouldCopyLeaderToWorker(this.policy);
       const canInherit = !this.isCopyFlow && !this.hasPolicyMismatch;
 
       // The worker context holds the leader snapshot from which this worker inherited its defaults.
@@ -605,7 +606,8 @@ export default defineComponent({
         projectInfo: this.projectInfo,
         projectNodePoolsResources: this.projectNodePoolsResources,
         selectedTemplates: this.leaderContext.selectedTemplates.value,
-        policy: null,
+        // The unified API nests both roles under worker. Keep their shared policy with the leader.
+        policy: this.policy?.worker,
         policyViewDetails: this.policyViewDetails,
         selectedProjectNodeTypes: this.selectedProjectNodeTypes,
         workloadModel: this.leaderContext.hybridWorkloadModel.value,
@@ -622,17 +624,19 @@ export default defineComponent({
         workloadModel: this.workerContext.hybridWorkloadModel.value,
       };
     },
-    loadFormState(distributedState: IInferenceDistributedState): void {
-      this.leaderContext.hybridWorkloadModel.value = distributedState.leader?.workloadModel;
-      if (distributedState.worker) {
-        this.workerContext.hybridWorkloadModel.value = distributedState.worker?.workloadModel;
+    loadFormState({ leader, worker, isCopyFlow }: IInferenceDistributedState): void {
+      this.leaderContext.hybridWorkloadModel.value = leader.workloadModel;
+      this.leaderContext.selectedTemplates.value = leader.selectedTemplates;
+      if (worker) {
+        this.workerContext.hybridWorkloadModel.value = worker.workloadModel;
+        this.workerContext.selectedTemplates.value = worker.selectedTemplates;
       }
-      this.isCopyFlow = distributedState.isCopyFlow ?? false;
-
-      this.projectInfo = distributedState.leader?.projectInfo;
-      this.policyViewDetails = distributedState.leader?.policyViewDetails;
-      this.selectedProjectNodeTypes = distributedState.leader?.selectedProjectNodeTypes;
-      this.projectNodePoolsResources = distributedState.leader?.projectNodePoolsResources;
+      this.isCopyFlow = isCopyFlow ?? false;
+      this.policy = { worker: leader.policy };
+      this.projectInfo = leader.projectInfo;
+      this.policyViewDetails = leader.policyViewDetails;
+      this.selectedProjectNodeTypes = leader.selectedProjectNodeTypes;
+      this.projectNodePoolsResources = leader.projectNodePoolsResources;
     },
     async createInference(): Promise<void> {
       try {

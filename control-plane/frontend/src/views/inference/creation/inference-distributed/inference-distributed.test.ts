@@ -608,6 +608,88 @@ describe("inference-distributed.vue", () => {
       });
     });
 
+    describe("returning from nested asset creation", () => {
+      const restoreSavedForm = async () => {
+        const saved = mockSaveDistributedFormState.mock.lastCall?.[0];
+        wrapper.unmount();
+        wrapper = createWrapper();
+        await flushPromises();
+        wrapper.vm.loadFormState(saved);
+      };
+
+      it("restores the worker default and the shared preemptibility lock before leaving the leader", async () => {
+        wrapper = createWrapper();
+        await flushPromises();
+        const worker = { compute: { cpuMemoryRequest: "750M", gpuDevicesRequest: 1 } };
+        mockLeaderModel.value.spec.worker = worker;
+        mockWorkerModel.value.spec = {};
+        wrapper.vm.policy = {
+          worker: {
+            defaults: { worker },
+            rules: { preemptibility: { canEdit: false } },
+          },
+        };
+        wrapper.vm.saveFormState();
+        wrapper.vm.policy.worker.rules.preemptibility.canEdit = true;
+        await restoreSavedForm();
+
+        expect(wrapper.vm.policyData.distributedPolicy.worker?.rules.preemptibility.canEdit).toBe(false);
+        await wrapper.vm.continueToWorkers();
+        expect(mockWorkerModel.value.spec.worker).toEqual(worker);
+        expect(wrapper.vm.hasPolicyMismatch).toBe(true);
+      });
+
+      it("restores a worker-only memory lock and policy notice without resetting the edited count", async () => {
+        wrapper = createWrapper();
+        await flushPromises();
+        const rules = { worker: { compute: { cpuMemoryRequest: { canEdit: false } } } };
+        wrapper.vm.policy = { worker: { rules } };
+        mockLeaderModel.value.spec.worker = { compute: { cpuMemoryRequest: "750M" } };
+        await wrapper.vm.continueToWorkers();
+        mockWorkerModel.value.spec.workers = 3;
+        wrapper.vm.saveFormState();
+        await restoreSavedForm();
+
+        expect(wrapper.vm.policyData.distributedPolicy.worker?.rules).toEqual(rules);
+        expect(wrapper.vm.hasPolicyMismatch).toBe(true);
+        expect(wrapper.vm.summarySpec).toMatchObject({ workers: 3, worker: { compute: { cpuMemoryRequest: "750M" } } });
+      });
+
+      it("restores each role's selected assets and protects a worker preset matching the original leader", async () => {
+        wrapper = createWrapper();
+        await flushPromises();
+        const defaults = { compute: { gpuDevicesRequest: 2 } };
+        wrapper.vm.policy = { worker: { defaults: { leader: defaults, worker: defaults } } };
+        wrapper.vm.leaderContext.selectedTemplates.value.environment = { id: "leader-env" };
+        await wrapper.vm.continueToWorkers();
+        wrapper.vm.workerContext.selectedTemplates.value["compute-resource"] = { id: "worker-preset" };
+        wrapper.vm.saveFormState();
+        await restoreSavedForm();
+
+        expect(wrapper.vm.hasPolicyMismatch).toBe(false);
+        expect(wrapper.vm.leaderContext.selectedTemplates.value.environment?.id).toBe("leader-env");
+        expect(wrapper.vm.workerContext.selectedTemplates.value["compute-resource"]?.id).toBe("worker-preset");
+        wrapper.vm.onBackToLeader();
+        mockLeaderModel.value.spec.leader = { compute: { gpuDevicesRequest: 4 } };
+        await wrapper.vm.continueToWorkers();
+        expect(mockWorkerModel.value.spec.worker?.compute).toMatchObject({ gpuDevicesRequest: 2 });
+      });
+
+      it("still inherits a changed leader with no policy or selected worker preset", async () => {
+        wrapper = createWrapper();
+        await flushPromises();
+        wrapper.vm.policy = null;
+        await wrapper.vm.continueToWorkers();
+        await restoreSavedForm();
+        wrapper.vm.onBackToLeader();
+        mockLeaderModel.value.spec.leader = { compute: { gpuDevicesRequest: 4 } };
+        await wrapper.vm.continueToWorkers();
+
+        expect(wrapper.vm.hasPolicyMismatch).toBe(false);
+        expect(mockWorkerModel.value.spec.worker).toEqual(mockLeaderModel.value.spec.leader);
+      });
+    });
+
     describe("shared fields always copied", () => {
       it("should always copy clusterId from leader to worker", async () => {
         wrapper = createWrapper();
