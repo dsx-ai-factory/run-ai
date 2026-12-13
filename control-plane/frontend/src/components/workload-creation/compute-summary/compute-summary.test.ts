@@ -4,8 +4,9 @@
  */
 
 import { enableAutoUnmount, mount } from "@vue/test-utils";
-import { QTooltip, Quasar } from "quasar";
+import { QResizeObserver, QTooltip, Quasar } from "quasar";
 import { afterEach, describe, expect, it } from "vitest";
+import { nextTick } from "vue";
 import { ENodePoolSchedulingMode } from "@/models/node-pool.model";
 import type { IUISuperWorkloadSpec } from "@/models/workload.model";
 import { DistributedFramework, GpuRequestType } from "@/swagger-models/workloads-client";
@@ -46,6 +47,25 @@ describe("ComputeSummary", () => {
     await wrapper.setProps({ error: false, estimate: estimate(single) });
     expect(wrapper.find("[role=status]").exists()).toBe(false);
     expect(wrapper.get("[aid=project-quota]").text()).toContain("2 / 4");
+  });
+
+  it("hides only labels that cannot fit their segment and rechecks them after resizing", async () => {
+    const wrapper = render(estimate({ compute: half }));
+    const bar = wrapper.get("[aid=quota-breakdown]");
+    const label = bar.get('[data-label="This workload"]');
+    const segment = label.element.parentElement!;
+    let width = 12;
+    Object.defineProperty(segment, "clientWidth", { get: () => width });
+    Object.defineProperty(label.element, "getBoundingClientRect", { value: () => ({ width: 20 }) });
+    const observer = bar.getComponent(QResizeObserver);
+    observer.vm.$emit("resize");
+    await nextTick();
+    expect(label.classes()).toContain("clipped");
+    expect(bar.attributes("aria-label")).toContain("This workload 0.5");
+    width = 40;
+    observer.vm.$emit("resize");
+    await nextTick();
+    expect(label.classes()).not.toContain("clipped");
   });
 
   it("updates fractional requests, memory, totals and the accessible quota breakdown together", async () => {

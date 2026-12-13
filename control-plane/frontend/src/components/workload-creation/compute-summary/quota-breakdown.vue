@@ -17,15 +17,21 @@
       @mouseleave="hovered = false"
       @keydown.esc="focused = hovered = false"
     >
+      <q-resize-observer @resize="measure" />
       <span
         v-for="segment in segments"
         :key="segment.label"
         class="segment"
         :style="{ backgroundColor: segment.dotColor, flexGrow: (segment.amount / scale) * 100 }"
       >
-        <span v-if="segment.amount && (segment.amount / scale) * 318 > segment.value.length * 7 + 3" class="amount">{{
-          segment.value
-        }}</span>
+        <span
+          v-if="segment.amount"
+          ref="amounts"
+          class="amount"
+          :data-label="segment.label"
+          :class="{ clipped: clipped.has(segment.label) }"
+          >{{ segment.value }}</span
+        >
       </span>
       <q-tooltip no-parent-event :model-value="focused || hovered" class="no-padding bg-transparent shadow-0">
         <runai-data-tooltip class="quota-tooltip" heading="GPU memory" :rows="rows" />
@@ -40,7 +46,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
 import { RunaiDataTooltip } from "@/components/common/runai-data-tooltip";
 import { CHART_COLOR_PALETTE } from "@/models/chart.model";
 import { formatGpu } from "./compute-estimate";
@@ -65,16 +71,35 @@ const segments = computed(() => {
   const { guaranteed, inUse, request, minimum } = props;
   const workload =
     minimum == null
-      ? [segment("This workload", request, "#90caf9")]
+      ? [segment("This workload", request, "var(--quota-request)")]
       : [
-          segment("Min replicas", minimum, "#42a5f5"),
-          segment("Max replicas", Math.max(0, request - minimum), "#90caf9"),
+          segment("Min replicas", minimum, "var(--quota-minimum)"),
+          segment("Max replicas", Math.max(0, request - minimum), "var(--quota-request)"),
         ];
   return [
     segment("In use", inUse, CHART_COLOR_PALETTE.PURPLE),
     ...workload,
     segment("Free", Math.max(0, +(guaranteed - (inUse + request)).toFixed(9)), "var(--bg-primary-hover)"),
   ];
+});
+
+// Measure the actual font and segment widths in both sidebar and stacked layouts.
+const amounts = ref<HTMLElement[]>([]);
+const clipped = ref(new Set<string>());
+function measure() {
+  const hidden = new Set<string>();
+  for (const amount of amounts.value) {
+    const { label } = amount.dataset;
+    if (label && amount.parentElement && amount.getBoundingClientRect().width + 4 > amount.parentElement.clientWidth)
+      hidden.add(label);
+  }
+  clipped.value = hidden;
+}
+
+watch(segments, measure, { flush: "post" });
+onMounted(() => {
+  measure();
+  void document.fonts?.ready.then(measure);
 });
 
 const rows = computed(() => [
@@ -85,6 +110,12 @@ const description = computed(() => rows.value.map((row) => `${row.label} ${row.v
 </script>
 
 <style scoped lang="scss">
+.quota-breakdown,
+.quota-tooltip.runai-data-tooltip {
+  --quota-minimum: #{$blue-5};
+  --quota-request: #{$blue-3};
+}
+
 .quota-tooltip.runai-data-tooltip {
   background: var(--bg-primary-tooltip, #000000de);
   border-radius: var(--b-border-radius-radius-xs);
@@ -121,6 +152,11 @@ const description = computed(() => rows.value.map((row) => `${row.label} ${row.v
   overflow: hidden;
 }
 .amount {
+  white-space: nowrap;
+  width: max-content;
+  &.clipped {
+    visibility: hidden;
+  }
   line-height: 16px;
   -webkit-text-stroke: 1.5px var(--text-inverse);
   paint-order: stroke fill;
