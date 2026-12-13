@@ -3,7 +3,7 @@ module github.com/dsx-ai-factory/run-ai/runai-application-packages/queryapi
 go 1.27.5
 
 require (
-	github.com/dsx-ai-factory/run-ai/runai-common-packages/runaidb v1.0.26
+	github.com/dsx-ai-factory/run-ai/runai-common-packages/runaidb v1.0.27
 	github.com/google/uuid v1.6.0
 	github.com/stretchr/testify v1.12.1
 )
@@ -14,13 +14,13 @@ require (
 	github.com/ClickHouse/clickhouse-go/v2 v2.52.0 // indirect
 	github.com/DATA-DOG/go-sqlmock v1.5.2 // indirect
 	github.com/andybalholm/brotli v1.3.0 // indirect
-	github.com/aws/smithy-go v1.29.0 // indirect
+	github.com/aws/smithy-go v1.30.0 // indirect
 	github.com/beorn7/perks v1.0.1 // indirect
 	github.com/cenkalti/backoff/v7 v7.0.3 // indirect
 	github.com/cespare/xxhash/v2 v2.3.0 // indirect
-	github.com/dsx-ai-factory/run-ai/runai-common-packages/config v1.3.6 // indirect
-	github.com/dsx-ai-factory/run-ai/runai-common-packages/metrics v1.2.14 // indirect
-	github.com/dsx-ai-factory/run-ai/runai-common-packages/tracing v1.0.37 // indirect
+	github.com/dsx-ai-factory/run-ai/runai-common-packages/config v1.3.7 // indirect
+	github.com/dsx-ai-factory/run-ai/runai-common-packages/metrics v1.2.15 // indirect
+	github.com/dsx-ai-factory/run-ai/runai-common-packages/tracing v1.0.38 // indirect
 	github.com/fsnotify/fsnotify v1.10.1 // indirect
 	github.com/gabriel-vasile/mimetype v1.4.16 // indirect
 	github.com/go-faster/city v1.0.1 // indirect
@@ -80,7 +80,7 @@ require (
 	golang.org/x/text v0.45.0 // indirect
 	google.golang.org/genproto/googleapis/api v0.0.0-20261208174415-ec42e8b014cb // indirect
 	google.golang.org/genproto/googleapis/rpc v0.0.0-20261208174415-ec42e8b014cb // indirect
-	google.golang.org/grpc v1.85.1 // indirect
+	google.golang.org/grpc v1.86.0 // indirect
 	google.golang.org/protobuf v1.36.12 // indirect
 	gorm.io/driver/clickhouse v0.7.0 // indirect
 	gorm.io/driver/mysql v1.6.0 // indirect
