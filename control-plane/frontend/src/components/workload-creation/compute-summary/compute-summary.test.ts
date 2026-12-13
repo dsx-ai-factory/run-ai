@@ -1,0 +1,144 @@
+/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+import { enableAutoUnmount, mount } from "@vue/test-utils";
+import { QTooltip, Quasar } from "quasar";
+import { afterEach, describe, expect, it } from "vitest";
+import { ENodePoolSchedulingMode } from "@/models/node-pool.model";
+import type { IUISuperWorkloadSpec } from "@/models/workload.model";
+import { DistributedFramework, GpuRequestType } from "@/swagger-models/workloads-client";
+import { estimateCompute, type TComputeEstimate } from "./compute-estimate";
+import { computeSummaryInput } from "./compute-summary-input";
+import ComputeSummary from "./compute-summary.vue";
+import type { ISubmissionQuotaPool } from "./use-submission-quota-pools.composable";
+
+enableAutoUnmount(afterEach);
+
+const pool: ISubmissionQuotaPool = {
+  name: "gpu-east",
+  mode: ENodePoolSchedulingMode.Guaranteed,
+  guaranteed: 4,
+  allocated: 1,
+  gpuTypes: [{ type: "A100", totalDevices: 8, gpuMemoryBytes: 40e9 }],
+};
+const single = { compute: { gpuDevicesRequest: 1 } };
+const half = { gpuDevicesRequest: 1, gpuRequestType: GpuRequestType.Portion, gpuPortionRequest: 0.5 };
+
+function estimate(spec: IUISuperWorkloadSpec, pools = [pool]) {
+  return estimateCompute(computeSummaryInput(spec), pools);
+}
+
+function render(estimate: TComputeEstimate, options: { loading?: boolean; asset?: boolean } = {}) {
+  return mount(ComputeSummary, { props: { estimate, ...options }, global: { plugins: [Quasar] } });
+}
+
+describe("ComputeSummary", () => {
+  it("retains the requested total while the quota loads, fails and is retried", async () => {
+    const wrapper = render(estimate(single, []), { loading: true });
+    expect(wrapper.get("[role=status]").text()).toContain("Loading quota");
+    expect(wrapper.get("[aid=compute-summary-total]").text()).toBe("1");
+    await wrapper.setProps({ loading: false, error: true });
+    expect(wrapper.get("[role=status]").text()).toContain("Project quota could not be loaded");
+    await wrapper.get("[aid=project-quota] button").trigger("click");
+    expect(wrapper.emitted("retry")).toHaveLength(1);
+    await wrapper.setProps({ error: false, estimate: estimate(single) });
+    expect(wrapper.find("[role=status]").exists()).toBe(false);
+    expect(wrapper.get("[aid=project-quota]").text()).toContain("2 / 4");
+  });
+
+  it("updates fractional requests, memory, totals and the accessible quota breakdown together", async () => {
+    const wrapper = render(estimate({ gpuType: "A100", compute: half }));
+    expect(wrapper.get("[aid=compute-summary-total]").text()).toBe("0.5");
+    expect(wrapper.text()).toContain("20 GB (50%)");
+    const bar = wrapper.get("[aid=quota-breakdown]");
+    expect(bar.attributes("aria-label")).toBe("Quota 4, In use 1, This workload 0.5, Free 2.5");
+    await bar.trigger("focus");
+    expect(wrapper.getComponent(QTooltip).props("modelValue")).toBe(true);
+    await bar.trigger("keydown.esc");
+    expect(wrapper.getComponent(QTooltip).props("modelValue")).toBe(false);
+
+    await wrapper.setProps({ estimate: estimate({ compute: { gpuDevicesRequest: 4 } }) });
+    expect(wrapper.get("[aid=compute-summary-total]").text()).toBe("4");
+    expect(wrapper.text()).not.toContain("20 GB");
+    expect(bar.attributes("aria-label")).toBe("Quota 4, In use 1, This workload 4, Free 0");
+    expect(wrapper.get("[aid=project-quota]").text()).toContain("5 / 4");
+    expect(wrapper.get("[aid=quota-warning]").text()).toContain("exceed the project quota");
+  });
+
+  it("distinguishes a zero guarantee from unavailable data and clears the warning for CPU-only requests", async () => {
+    const pools = [{ ...pool, guaranteed: 0, allocated: 0 }];
+    const wrapper = render(estimate(single, pools));
+    expect(wrapper.get("[aid=quota-warning]").text()).toContain("no guaranteed quota");
+    expect(wrapper.find("[aid=quota-breakdown]").exists()).toBe(false);
+    await wrapper.setProps({ estimate: estimate({ compute: { cpuCoreRequest: 0.5, cpuMemoryRequest: "1G" } }, pools) });
+    expect(wrapper.get("[aid=compute-summary-total]").text()).toBe("0");
+    expect(wrapper.text()).toContain("500 millicores");
+    expect(wrapper.text()).toContain("1 GB");
+    expect(wrapper.find("[aid=quota-warning]").exists()).toBe(false);
+    await wrapper.setProps({ estimate: estimate(single, [{ ...pool, allocated: undefined }]) });
+    expect(wrapper.get("[aid=project-quota]").text()).toContain("— / 4");
+    expect(wrapper.find("[aid=quota-breakdown]").exists()).toBe(false);
+    await wrapper.setProps({ estimate: estimate(single, []) });
+    expect(wrapper.get("[aid=project-quota]").text()).toContain("GPU quota estimate unavailable");
+    expect(wrapper.find("[aid=quota-warning]").exists()).toBe(false);
+  });
+
+  it("identifies an incompatible pool separately from quota exhaustion", () => {
+    const wrapper = render(estimate({ ...single, gpuType: "H100" }));
+    expect(wrapper.get("[aid=node-pool-warning]").text()).toContain("gpu-east");
+    expect(wrapper.find("[aid=quota-warning]").exists()).toBe(false);
+    expect(wrapper.find("[aid=quota-breakdown]").exists()).toBe(false);
+  });
+
+  it("shows per-replica demand and splits projected usage between minimum and additional replicas", () => {
+    const wrapper = render(estimate({ compute: half, autoscaling: { minReplicas: 2, maxReplicas: 5 } }));
+    expect(wrapper.get("[aid=compute-summary-total]").text()).toBe("0.5");
+    expect(wrapper.text()).toContain("Replica autoscaling");
+    expect(wrapper.get(".scaling-rows").text()).toContain("1 device");
+    expect(wrapper.get(".scaling-rows").text()).toContain("2.5 devices");
+    expect(wrapper.get("[aid=quota-breakdown]").attributes("aria-label")).toBe(
+      "Quota 4, In use 1, Min replicas 1, Max replicas 1.5, Free 0.5",
+    );
+  });
+
+  it("shows elastic worker bounds alongside the current training total including the master", () => {
+    const worker = {
+      distributedFramework: DistributedFramework.PyTorch,
+      numWorkers: 4,
+      minReplicas: 2,
+      maxReplicas: 6,
+      compute: half,
+    };
+    const wrapper = render(estimateCompute(computeSummaryInput(worker, single), [pool]));
+    expect(wrapper.text()).toContain("Workers elasticity");
+    expect(wrapper.get(".scaling-rows").text()).toContain("min (2×)");
+    expect(wrapper.get(".scaling-rows").text()).toContain("max (6×)");
+    expect(wrapper.get("[aid=compute-summary-total]").text()).toBe("3");
+    expect(wrapper.text()).toContain("4 workers × 0.5 GPU + master × 1 GPU");
+    expect(wrapper.get("[aid=quota-warning]").text()).toContain("Maximum workers");
+  });
+
+  it("applies distributed inference replica count to the leader and all workers", () => {
+    const wrapper = render(estimate({ replicas: 3, workers: 2, leader: single, worker: { compute: half } }));
+    expect(wrapper.get("[aid=compute-summary-total]").text()).toBe("6");
+    expect(wrapper.text()).toContain("3 rep × (leader × 1 GPU + 2 workers × 0.5 GPU)");
+    expect(wrapper.text()).not.toContain("Replica autoscaling");
+  });
+
+  it("keeps memory warnings and relevant guides on compute assets without project quota", async () => {
+    const cpu = { cpuMemoryRequest: "1G", cpuMemoryLimit: "2G" };
+    const wrapper = render(estimate({ compute: { ...cpu, ...half, gpuPortionLimit: 1 } }), { asset: true });
+    expect(wrapper.find("[aid=project-quota]").exists()).toBe(false);
+    const warning = wrapper.get("[aid=memory-limit-warning]");
+    expect(warning.text()).toContain("GPU and CPU memory limits");
+    expect(warning.findAll("a")).toHaveLength(2);
+    await wrapper.setProps({ estimate: estimate({ compute: cpu }) });
+    expect(warning.text()).toContain("CPU memory limit");
+    expect(warning.findAll("a")).toHaveLength(1);
+    expect(warning.get("a").attributes("href")).toContain("kubernetes.io");
+    await wrapper.setProps({ estimate: estimate(single) });
+    expect(wrapper.find("[aid=memory-limit-warning]").exists()).toBe(false);
+  });
+});
