@@ -15,6 +15,8 @@
     />
     <compute-summary-layout
       :project="selectedProject"
+      :support-preemptibility="supportPreemptibility"
+      :preemptibility-rules="policy?.worker?.rules?.preemptibility"
       :spec="summarySpec"
       :steps="wizardLayout.steps.value"
       :active-step="wizardLayout.activeStep.value"

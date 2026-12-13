@@ -9,7 +9,7 @@ import type { IUISuperWorkloadSpec } from "@/models/workload.model";
 import { DistributedFramework, GpuRequestType, Preemptibility } from "@/swagger-models/workloads-client";
 import { computeSummaryInput } from "./compute-summary-input";
 import { estimateCompute } from "./compute-estimate";
-import { quotaWarning } from "./quota-warning";
+import { canSetPreemptible, quotaWarning } from "./quota-warning";
 import type { ISubmissionQuotaPool } from "./use-submission-quota-pools.composable";
 
 const pool: ISubmissionQuotaPool = {
@@ -28,8 +28,21 @@ const distributed = { replicas: 2, workers: 2, leader: single, worker: single };
 const nonPreemptible = { preemptibility: Preemptibility.NonPreemptible };
 
 function warning(spec: IUISuperWorkloadSpec, quota: Partial<ISubmissionQuotaPool> = {}, master?: IUISuperWorkloadSpec) {
-  return quotaWarning(estimateCompute(computeSummaryInput(spec, master), [{ ...pool, ...quota }]));
+  return quotaWarning(estimateCompute(computeSummaryInput(spec, master), [{ ...pool, ...quota }]), true);
 }
+
+describe("preemptibility control", () => {
+  it("requires a visible, editable control with the preemptible option available", () => {
+    expect(canSetPreemptible(false)).toBe(false);
+    expect(canSetPreemptible(true, { blocked: true })).toBe(false);
+    expect(canSetPreemptible(true, { canEdit: false })).toBe(false);
+    expect(canSetPreemptible(true, { options: [{ value: Preemptibility.NonPreemptible }] })).toBe(false);
+    expect(canSetPreemptible(true, { options: [{ value: Preemptibility.SemiPreemptible }] })).toBe(false);
+    expect(canSetPreemptible(true, { options: [{ value: Preemptibility.Preemptible }] })).toBe(true);
+    expect(canSetPreemptible(true, { options: [] })).toBe(true);
+    expect(canSetPreemptible(true)).toBe(true);
+  });
+});
 
 describe("project quota warnings", () => {
   it("does not warn for a CPU-only workload or unavailable quota and memory data", () => {
@@ -187,6 +200,21 @@ describe("project quota warnings", () => {
     const message = warning(single, { guaranteed: 1, allocated: 0.9999999 });
     expect(message).toContain("exceed the project quota");
     expect(message).not.toContain("up to");
+  });
+
+  it.each([
+    [request, { guaranteed: 0 }],
+    [request, { guaranteed: 4 }],
+    [request, { guaranteed: 1, allocated: 1 }],
+    [distributed, { guaranteed: 3 }],
+    [{ ...single, autoscaling: { minReplicas: 1, maxReplicas: 5 } }, { guaranteed: 4 }],
+    [{ ...single, autoscaling: { minReplicas: 4, maxReplicas: 5 } }, { guaranteed: 4 }],
+  ] as const)("does not suggest a policy-blocked change for %j with %j", (spec, quota) => {
+    const estimate = estimateCompute(computeSummaryInput({ ...spec, ...nonPreemptible }), [{ ...pool, ...quota }]);
+    const message = quotaWarning(estimate, false);
+    expect(message).toContain("will remain pending");
+    expect(message).not.toMatch(/set the workload as preemptible|may be pending or preempted/i);
+    expect(quotaWarning(estimate, true)).toMatch(/set the workload as preemptible/i);
   });
 
   it.each([4, 5])("does not recommend a nonpositive GPU budget with %i already allocated", (allocated) => {

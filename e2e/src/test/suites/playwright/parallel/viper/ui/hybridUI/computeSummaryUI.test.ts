@@ -85,6 +85,21 @@ for (const viewport of gpuParityViewports) {
                 expect(request.postDataJSON().spec.compute.gpuDevicesRequest).toBe(3);
             });
 
+            test('a locked preemptibility policy only suggests changes the user can make', async ({
+                page,
+                openTraining
+            }) => {
+                await mockPoolInventory(page, pools, names, { lockNonPreemptible: true });
+                await openTraining();
+                await setDevices(page, 3);
+                const warning = page.locator('[aid=quota-warning]');
+                await expect(warning).toContainText('will remain pending');
+                await expect(warning).toContainText('enter up to 2 GPUs');
+                await expect(warning).not.toContainText('set the workload as preemptible');
+                await setDevices(page, 2);
+                await expect(warning).toBeHidden();
+            });
+
             test('returning to a submission refreshes quota without replacing the request', async ({
                 page,
                 openTraining

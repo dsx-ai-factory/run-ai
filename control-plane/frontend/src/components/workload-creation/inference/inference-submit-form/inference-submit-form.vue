@@ -10,6 +10,8 @@
     :template-mode="uiState.isWorkloadTemplate"
     :cluster-id="modelValue.clusterId"
     :project="project"
+    :support-preemptibility="features.supportPreemptibility"
+    :preemptibility-rules="policy?.policyData?.rules?.preemptibility"
   >
     <workload-form-wrapper
       ref="formWrapperRef"

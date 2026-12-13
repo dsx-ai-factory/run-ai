@@ -101,7 +101,13 @@ import ComputeGroup from "./compute-group.vue";
 import ScalingRows from "./scaling-rows.vue";
 import QuotaBreakdown from "./quota-breakdown.vue";
 
-const props = defineProps<{ estimate: TComputeEstimate; asset?: boolean; loading?: boolean; error?: boolean }>();
+const props = defineProps<{
+  estimate: TComputeEstimate;
+  allowPreemptible?: boolean;
+  asset?: boolean;
+  loading?: boolean;
+  error?: boolean;
+}>();
 defineEmits<{ retry: [] }>();
 
 const first = computed(() => props.estimate.groups[0]);
@@ -111,7 +117,7 @@ const projected = computed(() => {
   return quota.value?.inUse != null && props.estimate.max ? quota.value.inUse + props.estimate.max.high : undefined;
 });
 const precision = computed(() => quotaPrecision(projected.value, quota.value?.guaranteed));
-const warning = computed(() => quotaWarning(props.estimate));
+const warning = computed(() => quotaWarning(props.estimate, props.allowPreemptible));
 const poolWarning = computed(() => {
   const { unmatchedRoles, incompatible } = props.estimate;
   if (unmatchedRoles.length) return `No selected node pool can meet the ${unmatchedRoles.join(" or ")} GPU request.`;

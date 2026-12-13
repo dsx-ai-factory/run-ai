@@ -7,6 +7,8 @@
   <section class="distributed-hybrid column items-center" v-if="!appStore.isPageLoading">
     <compute-summary-layout
       :project="selectedProject"
+      :support-preemptibility="supportPreemptibility"
+      :preemptibility-rules="distPolicy?.worker?.rules?.preemptibility"
       :spec="workerContext.hybridWorkloadModel.value.spec"
       :master="
         workerContext.hybridWorkloadModel.value.masterSpec ? masterContext.hybridWorkloadModel.value.spec : undefined

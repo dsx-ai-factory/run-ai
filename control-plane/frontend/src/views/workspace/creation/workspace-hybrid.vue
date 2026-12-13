@@ -4,7 +4,13 @@
 -->
 
 <template>
-  <compute-summary-layout class="workspace-hybrid" :spec="workspaceModel.spec" :project="selectedProject">
+  <compute-summary-layout
+    class="workspace-hybrid"
+    :spec="workspaceModel.spec"
+    :project="selectedProject"
+    :support-preemptibility="supportPreemptibility"
+    :preemptibility-rules="policy?.rules?.preemptibility"
+  >
     <workload-form-wrapper
       ref="formWrapperRef"
       :greedy="triggerValidationOnStartUp"

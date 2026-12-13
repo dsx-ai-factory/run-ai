@@ -239,7 +239,13 @@ export async function mockPoolInventory(
         projectGpu?: { deserved: number; allocated: number; limit?: number | null };
     })[],
     allowed: string[],
-    policy: { selected?: string[]; canEdit?: boolean; options?: string[]; lockedMode?: string } = {}
+    policy: {
+        selected?: string[];
+        canEdit?: boolean;
+        options?: string[];
+        lockedMode?: string;
+        lockNonPreemptible?: boolean;
+    } = {}
 ): Promise<void> {
     const { selected = allowed, canEdit = true, options = allowed } = policy;
     await page.route('**/api/v1/node-pools/minimal*', (route) => {
@@ -282,6 +288,12 @@ export async function mockPoolInventory(
         const workerPolicy = body.policyInfo.worker;
         workerPolicy.defaults.nodePools = selected;
         workerPolicy.rules.nodePools = { canEdit, options: options.map((value) => ({ value })) };
+        if (policy.lockNonPreemptible) {
+            const value = 'non-preemptible';
+            body.spec.worker.preemptibility = value;
+            workerPolicy.defaults.preemptibility = value;
+            workerPolicy.rules.preemptibility = { canEdit: false, options: [{ value }] };
+        }
         if (policy.lockedMode) {
             workerPolicy.defaults.compute = {
                 ...workerPolicy.defaults.compute,

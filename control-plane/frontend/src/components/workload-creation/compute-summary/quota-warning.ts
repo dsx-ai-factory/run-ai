@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import type { PreemptibilityRules } from "@/swagger-models/policy-service-client";
 import { Preemptibility } from "@/swagger-models/workloads-client";
 import { formatGpu, type TComputeEstimate } from "./compute-estimate";
 
@@ -13,7 +14,13 @@ function exceeds(amount: number, bound: number) {
   return amount - bound > GPU_TOLERANCE;
 }
 
-export function quotaWarning(estimate: TComputeEstimate): string | undefined {
+export function canSetPreemptible(supported?: boolean, rule?: PreemptibilityRules | null): boolean {
+  if (!supported || rule?.blocked || rule?.canEdit === false) return false;
+  // As in the policy-aware select, only a nonempty closed list restricts the options.
+  return !rule?.options?.length || rule.options.some(({ value }) => value === Preemptibility.Preemptible);
+}
+
+export function quotaWarning(estimate: TComputeEstimate, allowPreemptible: boolean): string | undefined {
   const { quota, min, max, groups, scaling, preemptibility } = estimate;
   if (!quota || !max || !min || !max.high) return;
 
@@ -33,7 +40,7 @@ export function quotaWarning(estimate: TComputeEstimate): string | undefined {
 
   if (!quota.guaranteed) {
     const reason = "The project has no guaranteed quota in the selected node pools.";
-    if (!canStartOverQuota)
+    if (!canStartOverQuota || (nonPreemptible && !allowPreemptible))
       return `${reason} The workload will remain pending. Select node pools with guaranteed quota.`;
     if (nonPreemptible) {
       return `${reason} The workload will remain pending. Select node pools with guaranteed quota or set the workload as preemptible.${startupNote}`;
@@ -45,7 +52,8 @@ export function quotaWarning(estimate: TComputeEstimate): string | undefined {
 
   const minimumExceeded = min.high > 0 && exceeds(min.high, available);
   const canBurst = minimumExceeded ? canStartOverQuota : canScaleOverQuota;
-  const canSwitch = nonPreemptible && canBurst;
+  const restrictedByPreemptibility = nonPreemptible && canBurst;
+  const canSwitch = restrictedByPreemptibility && allowPreemptible;
   const outcome = canBurst ? "may be pending or preempted" : "will remain pending";
   const restriction = "Non-preemptible workloads can't use over-quota GPUs";
   // A suggested upper bound must fit. Rounding 0.499989 to 0.5 would repeat the warning.
@@ -61,7 +69,7 @@ export function quotaWarning(estimate: TComputeEstimate): string | undefined {
 
   if (scaling) {
     if (minimumExceeded) {
-      const reason = canSwitch
+      const reason = restrictedByPreemptibility
         ? `${restriction}, so the workload will remain pending.`
         : `The workload will start only when all minimum ${scaling} fit, and ${outcome}.`;
       const remedy = `reduce minimum ${scaling} or GPUs per ${unit} (up to ${budget} in total)`;
@@ -71,7 +79,7 @@ export function quotaWarning(estimate: TComputeEstimate): string | undefined {
     if (perPod) {
       const fixed = min.high - groups[0].min * perPod;
       const count = Math.floor((available - fixed) / perPod + 1e-9);
-      const reason = canSwitch
+      const reason = restrictedByPreemptibility
         ? `${restriction}, so additional ${scaling} will remain pending.`
         : `Additional ${scaling} ${outcome}.`;
       const remedy =
@@ -92,7 +100,7 @@ export function quotaWarning(estimate: TComputeEstimate): string | undefined {
     remedy = `reduce replicas, workers or GPUs per pod (up to ${budget} in total)`;
   }
 
-  if (canSwitch) {
+  if (restrictedByPreemptibility) {
     if (distributedInference) reason = `${restriction}, so replicas over quota will remain pending.`;
     else if (distributedTraining) reason = `${restriction}, so the workload will remain pending.`;
     else reason = `${restriction} and will remain pending.`;
