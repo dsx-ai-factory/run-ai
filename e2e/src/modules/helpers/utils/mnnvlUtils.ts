@@ -14,6 +14,12 @@ import {
 export class MnnvlUtils {
     static mnnvlLabel = 'nvidia.com/gpu.clique';
 
+    // Since v0.4.0 the DRA driver lives in kubernetes-sigs, uses SemVer and publishes the chart
+    // to registry.k8s.io under the name dra-driver-nvidia-gpu (it was nvidia-dra-driver-gpu on NGC).
+    static draDriverChart = 'oci://registry.k8s.io/dra-driver-nvidia/charts/dra-driver-nvidia-gpu';
+
+    static draDriverVersion = '0.5.1';
+
     isDraSupportedInCluster(): boolean {
         try {
             bashCli.exec('kubectl get resourceslices');
@@ -30,10 +36,12 @@ export class MnnvlUtils {
             return;
         }
         try {
+            // nameOverride keeps the objects named nvidia-dra-driver-gpu-* (the chart was renamed),
+            // which isNvidiaDraDriverInstalled and the preflight probe match on.
+            // resources.gpus.enabled=false: the GPU Operator device plugin owns the GPUs, and the
+            // chart refuses to enable GPU resources next to it without gpuResourcesEnabledOverride.
             console.log(
-                bashCli.execFile(`helm repo add nvidia https://helm.ngc.nvidia.com/nvidia
-    helm repo update
-    helm repo update && helm install nvidia-dra-driver-gpu nvidia/nvidia-dra-driver-gpu --version="25.8.1" --create-namespace --namespace nvidia-dra-driver-gpu --set resources.gpus.enabled=false --set nvidiaDriverRoot=/run/nvidia/driver
+                bashCli.execFile(`helm install nvidia-dra-driver-gpu ${MnnvlUtils.draDriverChart} --version="${MnnvlUtils.draDriverVersion}" --create-namespace --namespace nvidia-dra-driver-gpu --set nameOverride=nvidia-dra-driver-gpu --set resources.gpus.enabled=false --set nvidiaDriverRoot=/run/nvidia/driver
     `)
             );
         } catch (error) {
