@@ -102,7 +102,7 @@ export default defineComponent({
       useClusterStore().setSelectedClusterById(pool.clusterId);
       if (guidedTourStore.isNodePoolTourActive) {
         if (destination === ENodePoolFormDestination.Close) guidedTourStore.destroy();
-        else guidedTourStore.continueNodePoolTourAfterCreate();
+        else guidedTourStore.continueNodePoolTourAfterCreate(pool.id);
       }
       await router.push(
         destination === ENodePoolFormDestination.Close
@@ -130,14 +130,15 @@ export default defineComponent({
   },
   unmounted() {
     useAppStore().setPageTitleOverride(null);
-    // The tour continues from the creation route into the edit route, so it only ends when the wizard is left.
+    // The keyed router view remounts on every route change. The tour carries over only into the pool it just
+    // created; Back to the creation form or any other route would leave its overlay on a page it doesn't describe.
     const guidedTourStore = useGuidedTourStore();
-    const routeName = this.$router.currentRoute.value.name;
-    if (
-      guidedTourStore.isNodePoolTourActive &&
-      routeName !== NODE_POOL_ROUTE_NAMES.NODE_POOL_NEW &&
-      routeName !== NODE_POOL_ROUTE_NAMES.NODE_POOL_EDIT
-    ) {
+    const next = this.$router.currentRoute.value;
+    const intoCreatedPool =
+      next.name === NODE_POOL_ROUTE_NAMES.NODE_POOL_EDIT &&
+      !!guidedTourStore.nodePoolTourPoolId &&
+      next.params.id === guidedTourStore.nodePoolTourPoolId;
+    if (guidedTourStore.isNodePoolTourActive && !intoCreatedPool) {
       guidedTourStore.destroy();
     }
   },

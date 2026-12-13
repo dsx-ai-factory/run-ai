@@ -197,7 +197,8 @@ describe("node pool guided tour entry", () => {
     await router.isReady();
     const pinia = createTestingPinia({ createSpy: vi.fn });
     const wrapper = mount(
-      { template: "<router-view />" },
+      // Keyed like node-pool-app, so a route change remounts the view.
+      { template: "<router-view :key=\"`${String($route.name)}:${$route.params.id ?? ''}`\" />" },
       {
         global: {
           plugins: [Quasar, pinia, router],
@@ -277,11 +278,12 @@ describe("node pool guided tour entry", () => {
     const pool = { id: "saved", name: "saved-pool", clusterId: "cluster" };
     const continued = await mountAt("/node-pools/new");
     continued.tourStore.isNodePoolTourActive = true;
+    continued.tourStore.nodePoolTourPoolId = pool.id;
     const form = continued.wrapper.findComponent({ name: "NodePoolEditFormV2" });
     form.vm.$emit("leave-approved");
     form.vm.$emit("created", pool, {}, "continue");
     await flushPromises();
-    expect(continued.tourStore.continueNodePoolTourAfterCreate).toHaveBeenCalled();
+    expect(continued.tourStore.continueNodePoolTourAfterCreate).toHaveBeenCalledWith(pool.id);
     expect(continued.tourStore.destroy).not.toHaveBeenCalled();
     expect(continued.router.currentRoute.value.name).toBe(NODE_POOL_ROUTE_NAMES.NODE_POOL_EDIT);
     continued.wrapper.unmount();
@@ -295,6 +297,19 @@ describe("node pool guided tour entry", () => {
     expect(closed.tourStore.destroy).toHaveBeenCalled();
     expect(closed.tourStore.continueNodePoolTourAfterCreate).not.toHaveBeenCalled();
     closed.wrapper.unmount();
+  });
+
+  it("ends the tour when Back returns from the created pool to the creation form", async () => {
+    storageUtil.save(STORAGE_KEYS.NODE_POOL_TOUR_SEEN, true);
+    const { wrapper, router, tourStore } = await mountAt("/node-pools/edit/saved?stepName=scheduling");
+    tourStore.isNodePoolTourActive = true;
+    tourStore.nodePoolTourPoolId = "saved";
+
+    await router.push("/node-pools/new");
+    await flushPromises();
+
+    expect(tourStore.destroy).toHaveBeenCalled();
+    wrapper.unmount();
   });
 
   it("ends the tour when the wizard is left", async () => {

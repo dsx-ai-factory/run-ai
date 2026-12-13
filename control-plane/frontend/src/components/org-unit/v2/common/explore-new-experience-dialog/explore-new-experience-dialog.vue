@@ -44,7 +44,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
 import { RunaiBaseDialog } from "@/components/common/runai-base-dialog";
 import { GuidedTourLeaveConfirmModal } from "@/components/common/guided-tour-popup";
 
@@ -78,6 +78,14 @@ const emit = defineEmits<{
 
 const showConfirmModal = ref(false);
 const isLeaving = ref(false);
+
+// Stays set while the dialog hides, so a second click can't act again; a later open starts fresh.
+watch(
+  () => props.modelValue,
+  (open) => {
+    if (open) isLeaving.value = false;
+  },
+);
 
 const content = computed<IDialogContent>(() =>
   props.entityType === "node-pool"

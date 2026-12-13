@@ -20,6 +20,16 @@ export const NODE_POOL_TOUR_SELECTORS = {
   continue: "[aid='scheduling-save-continue'], [aid='scheduling-continue']",
 };
 
+const SIMULATION_DESCRIPTION =
+  "Enable to preview GPU split under real-time demand. The allocation varies depending on the selected mode.";
+const SIMULATION_UNAVAILABLE_DESCRIPTION =
+  "Simulate workload demand becomes available once this node pool has GPU capacity and departments to split it between. Then enable it to preview the GPU split under real-time demand.";
+
+const isToggleDisabled = (selector: string): boolean => {
+  const toggle = document.querySelector(selector);
+  return !!toggle && (toggle.getAttribute("aria-disabled") === "true" || toggle.classList.contains("disabled"));
+};
+
 export const getNodePoolGuidedTourSteps = (options: INodePoolTourOptions): TourStep[] => {
   const steps: TourStep[] = [
     {
@@ -77,10 +87,16 @@ export const getNodePoolGuidedTourSteps = (options: INodePoolTourOptions): TourS
         disableActiveInteraction: true,
         beforeShowStep: {
           waitForElement: NODE_POOL_TOUR_SELECTORS.simulation,
+          // A new pool often has no GPUs yet, which keeps the switch disabled; asking to enable it would mislead.
+          setup: (step) => {
+            if (!step.popover) return;
+            step.popover.description = isToggleDisabled(NODE_POOL_TOUR_SELECTORS.simulation)
+              ? SIMULATION_UNAVAILABLE_DESCRIPTION
+              : SIMULATION_DESCRIPTION;
+          },
         },
         popover: {
-          description:
-            "Enable to preview GPU split under real-time demand. The allocation varies depending on the selected mode.",
+          description: SIMULATION_DESCRIPTION,
           side: "top",
           align: "center",
           offset: [0, 10],

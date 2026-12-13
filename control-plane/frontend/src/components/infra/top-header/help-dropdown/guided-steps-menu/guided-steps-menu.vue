@@ -120,7 +120,7 @@ export default defineComponent({
         {
           id: "node-pool-creation",
           label: "Node pool creation",
-          tooltip: "Learn how to create a node pool and set its scheduling mode",
+          tooltip: "Create a node pool and review scheduling",
           aid: "node-pool-creation-guided-steps-option",
           labelAid: "guided-steps-option-node-pool-creation",
           visible: this.permissionStore.hasPermission(ResourceType.Nodepools, Action.Create),

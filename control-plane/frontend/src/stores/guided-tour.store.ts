@@ -109,6 +109,9 @@ export const useGuidedTourStore = defineStore("GuidedTour", {
     departmentCreatedSuccessfully: false,
 
     isNodePoolTourActive: false,
+    nodePoolTourPoolId: null as string | null,
+    awaitingNodePoolScheduling: false,
+    highlightRun: 0,
 
     // Current step data
     currentStep: null as TourStep | null,
@@ -207,6 +210,9 @@ export const useGuidedTourStore = defineStore("GuidedTour", {
       this.departmentCreatedSuccessfully = false;
 
       this.isNodePoolTourActive = false;
+      this.nodePoolTourPoolId = null;
+      this.awaitingNodePoolScheduling = false;
+      this.highlightRun++;
 
       // Clean up current state
       guidedTourService.removeOverlay(this.tourState);
@@ -239,11 +245,16 @@ export const useGuidedTourStore = defineStore("GuidedTour", {
         return;
       }
 
+      const run = ++this.highlightRun;
+
       // Handle beforeShowStep setup
       if (step.beforeShowStep) {
         try {
           await guidedTourService.handleBeforeShowStep(step, this.config, this.tourState);
+          // The tour may have ended or moved on while waiting; showing this step now would revive it.
+          if (run !== this.highlightRun) return;
         } catch (error) {
+          if (run !== this.highlightRun) return;
           console.error("beforeShowStep failed, cancelling tour:", error);
           // Cancel the tour if critical elements are not found
           this.destroy();
@@ -1000,12 +1011,18 @@ export const useGuidedTourStore = defineStore("GuidedTour", {
       this.initialize();
       this.drive(0);
     },
-    // The creation form calls this once the node pool exists; a click listener with a timeout would leave the
-    // first step's popover behind when creation is slow.
-    continueNodePoolTourAfterCreate(): void {
-      if (this.isNodePoolTourActive && this.isFirstStep) {
-        this.moveNext();
-      }
+    // The creation form calls this once the node pool exists. The next step waits for the scheduling view to load
+    // that pool rather than for its element, which would time out when the pool details are slow.
+    continueNodePoolTourAfterCreate(poolId: string): void {
+      if (!this.isNodePoolTourActive || !this.isFirstStep) return;
+      this.nodePoolTourPoolId = poolId;
+      this.awaitingNodePoolScheduling = true;
+      this.showPopover = false;
+    },
+    nodePoolSchedulingReady(poolId: string): void {
+      if (!this.awaitingNodePoolScheduling || this.nodePoolTourPoolId !== poolId) return;
+      this.awaitingNodePoolScheduling = false;
+      this.moveNext();
     },
     async setWorkloadTourAllowed(): Promise<void> {
       const permissionStore = usePermissionStore();

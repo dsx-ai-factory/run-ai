@@ -43,21 +43,43 @@ describe("node pool guided tour", () => {
     expect(first.nextOn).toBeUndefined();
   });
 
-  it("moves past the first step once the node pool is created, and only from the first step", () => {
+  it("after creation, waits for the created pool's scheduling view before moving on", () => {
     const store = useGuidedTourStore();
     const moveNext = vi.spyOn(store, "moveNext").mockImplementation(() => undefined);
 
-    store.continueNodePoolTourAfterCreate();
-    expect(moveNext).not.toHaveBeenCalled();
+    store.continueNodePoolTourAfterCreate("saved");
+    expect(store.awaitingNodePoolScheduling).toBe(false);
 
     store.isNodePoolTourActive = true;
     store.tourState.activeIndex = 0;
-    store.continueNodePoolTourAfterCreate();
-    expect(moveNext).toHaveBeenCalledTimes(1);
+    store.showPopover = true;
+    store.continueNodePoolTourAfterCreate("saved");
+    expect(store.showPopover).toBe(false);
+    expect(moveNext).not.toHaveBeenCalled();
 
-    store.tourState.activeIndex = 1;
-    store.continueNodePoolTourAfterCreate();
+    store.nodePoolSchedulingReady("another-pool");
+    expect(moveNext).not.toHaveBeenCalled();
+
+    store.nodePoolSchedulingReady("saved");
+    store.nodePoolSchedulingReady("saved");
     expect(moveNext).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    { disabled: true, expected: /becomes available once this node pool has GPU capacity and departments/ },
+    { disabled: false, expected: /^Enable to preview GPU split/ },
+  ])("describes simulation by whether its switch is usable (disabled=$disabled)", async ({ disabled, expected }) => {
+    const toggle = document.createElement("div");
+    toggle.setAttribute("aid", "simulate-demand");
+    if (disabled) toggle.setAttribute("aria-disabled", "true");
+    document.body.appendChild(toggle);
+    const step = getNodePoolGuidedTourSteps({ canViewDepartments: true })[3];
+    const store = useGuidedTourStore();
+
+    await step.beforeShowStep?.setup?.(step, store.context);
+
+    expect(step.popover?.description).toMatch(expected);
+    toggle.remove();
   });
 
   it("ends with the completion dialog", () => {
