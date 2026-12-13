@@ -1,12 +1,12 @@
 module github.com/dsx-ai-factory/run-ai/runai-common-packages/runaipubsub
 
-go 1.27.4
+go 1.27.5
 
 require (
 	github.com/Rican7/retry v0.3.1
 	github.com/ThreeDotsLabs/watermill v1.5.3
 	github.com/ThreeDotsLabs/watermill-redisstream v1.4.5
-	github.com/aws/smithy-go v1.28.13
+	github.com/aws/smithy-go v1.29.0
 	github.com/dsx-ai-factory/run-ai/runai-common-packages/config v1.3.6
 	github.com/dsx-ai-factory/run-ai/runai-common-packages/logging v1.0.24
 	github.com/dsx-ai-factory/run-ai/runai-common-packages/metrics v1.2.14
@@ -17,7 +17,7 @@ require (
 	github.com/redis/go-redis/v9 v9.24.1
 	github.com/segmentio/kafka-go v0.4.51
 	github.com/stretchr/testify v1.12.1
-	golang.org/x/text v0.44.0
+	golang.org/x/text v0.45.0
 )
 
 require (
@@ -61,8 +61,8 @@ require (
 	github.com/xdg-go/stringprep v1.0.5 // indirect
 	go.uber.org/atomic v1.12.0 // indirect
 	go.yaml.in/yaml/v3 v3.0.6 // indirect
-	golang.org/x/crypto v0.60.0 // indirect
-	golang.org/x/sys v0.50.0 // indirect
+	golang.org/x/crypto v0.61.0 // indirect
+	golang.org/x/sys v0.51.0 // indirect
 	google.golang.org/appengine v1.6.8 // indirect
 	google.golang.org/protobuf v1.36.12 // indirect
 	gopkg.in/check.v1 v1.0.0-20201130134442-10cb98267c6c // indirect
