@@ -20,25 +20,32 @@ export function canSetPreemptible(supported?: boolean, rule?: PreemptibilityRule
   return !rule?.options?.length || rule.options.some(({ value }) => value === Preemptibility.Preemptible);
 }
 
-function roleLimitWarning(groups: TComputeEstimate["groups"], projectLimit: number): string | undefined {
+function roleLimitWarning(groups: TComputeEstimate["groups"], projectLimit = Infinity, minimum = 0): string | undefined {
+  let scalingWarning: string | undefined;
   // A role cannot use the limit of a pool that cannot run it. Only warn if even the
   // cheapest matching card exceeds a known ceiling, regardless of current usage.
   for (const { role, limit, perPod, min, max, elastic } of groups) {
     if (!role || limit == null || limit >= projectLimit || !perPod || !exceeds(max * perPod.low, limit)) continue;
-    let subject = "Requested GPUs";
-    if (elastic) subject = exceeds(min * perPod.low, limit) ? "Minimum workers" : "Maximum workers";
+    const maximumOnly = elastic && !exceeds(min * perPod.low, limit);
+    const subject = maximumOnly ? "Maximum workers" : elastic ? "Minimum workers" : "Requested GPUs";
     const target = role === "worker" ? "workers" : role;
-    return `${subject} exceed the project GPU limit in the node pools that can run the ${target}. Reduce the GPU request or select other node pools.`;
+    const warning = `${subject} exceed the project GPU limit in the node pools that can run the ${target}. Reduce the GPU request or select other node pools.`;
+    // A master that cannot start takes precedence over a ceiling on later scaling.
+    if (!maximumOnly) return warning;
+    scalingWarning = warning;
   }
+  // Even when each role fits separately, the combined minimum can be too large.
+  return exceeds(minimum, projectLimit) ? undefined : scalingWarning;
 }
 
 export function quotaWarning(estimate: TComputeEstimate, allowPreemptible: boolean): string | undefined {
   const { quota, min, max, groups, scaling, preemptibility } = estimate;
-  if (!quota || !max || !min || !max.high) return;
+  // A known role limit still applies when another role prevents a complete estimate.
+  if (!quota || !max || !min || (quota.guaranteed && quota.inUse == null)) return roleLimitWarning(groups);
+  if (!max.high) return;
 
-  const roleWarning = roleLimitWarning(groups, quota.limit);
+  const roleWarning = roleLimitWarning(groups, quota.limit, min.low);
   if (roleWarning) return roleWarning;
-  if (quota.guaranteed && quota.inUse == null) return;
   const available = quota.guaranteed - (quota.inUse ?? 0);
   if (!exceeds(max.high, available)) return;
   const nonPreemptible = preemptibility === Preemptibility.NonPreemptible;

@@ -305,9 +305,43 @@ describe("GPU limits in the node pools that can run each role", () => {
     expect(quotaWarning(estimateCompute(inference, leaderPools), true)).toContain("node pools that can run the leader.");
   });
 
+  it("prioritizes a master that cannot start over the maximum worker count", () => {
+    const estimate = estimateCompute(input, [a100, { ...h100, guaranteed: 0.25, limit: 0.25 }]);
+    expect(quotaWarning(estimate, true)).toContain("node pools that can run the master.");
+  });
+
+  it("prioritizes the combined startup demand when roles share a pool", () => {
+    const shared = {
+      ...a100,
+      guaranteed: 0.8,
+      limit: 0.8,
+      allocated: 0,
+      gpuTypes: [...(a100.gpuTypes ?? []), ...(h100.gpuTypes ?? [])],
+    };
+    const estimate = (limit: number) => estimateCompute(input, [shared, { ...h100, guaranteed: limit, limit }]);
+    expect(quotaWarning(estimate(0.2), true)).toContain("Minimum workers exceed the project GPU quota");
+    expect(quotaWarning(estimate(0.45), true)).toContain("Maximum workers exceed the project GPU limit");
+  });
+
+  it("checks a known worker limit even if the master's memory fraction is unknown", () => {
+    const memory = { gpuDevicesRequest: 1, gpuRequestType: GpuRequestType.Memory, gpuMemoryRequest: "30G" };
+    const training = computeSummaryInput({ ...worker, numWorkers: 2 }, { ...master, compute: memory });
+    const estimate = estimateCompute(training, [a100, { ...h100, gpuTypes: [{ type: "H100", totalDevices: 8 }] }]);
+    expect(estimate.max).toBeUndefined();
+    expect(quotaWarning(estimate, true)).toContain("node pools that can run the workers.");
+  });
+
+  it("keeps known worker limits independent of missing guarantees without inferring a missing limit", () => {
+    const pools = [a100, { ...h100, guaranteed: undefined }];
+    expect(estimateCompute(input, pools).quota).toBeUndefined();
+    expect(quotaWarning(estimateCompute(input, pools), true)).toContain("Maximum workers exceed");
+    expect(quotaWarning(estimateCompute(input, [{ ...a100, limit: undefined }, pools[1]]), true)).toBeUndefined();
+  });
+
   it("counts every eligible pool and allows an exact fit or an unbounded pool", () => {
-    const second = { ...a100, name: "extra", limit: 1.25, guaranteed: 1.25, allocated: 0 };
-    expect(quotaWarning(estimateCompute(input, [a100, second, h100]), true)).toBeUndefined();
+    const first = { ...a100, limit: 0.75, guaranteed: 0.75, allocated: 0 };
+    const second = { ...a100, name: "extra", limit: 1.5, guaranteed: 1.5, allocated: 0 };
+    expect(quotaWarning(estimateCompute(input, [first, second, h100]), true)).toBeUndefined();
     expect(quotaWarning(estimateCompute(input, [a100, { ...second, limit: undefined }, h100]), true)).toBeUndefined();
     expect(quotaWarning(estimateCompute(input, [{ ...a100, limit: undefined }, h100]), true)).toBeUndefined();
   });
