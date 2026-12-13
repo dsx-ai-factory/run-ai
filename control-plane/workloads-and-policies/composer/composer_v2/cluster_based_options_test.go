@@ -58,6 +58,19 @@ var _ = Describe("cluster-based composer options", func() {
 		Entry("first request-capable release", "3.1.0", true, true),
 		Entry("development build", "0.0.0-dev", true, true),
 	)
+	DescribeTable("gates the DistributedInference standalone auth proxy by cluster version",
+		func(version string, expected bool) {
+			capabilities, err := checker.NewClusterCapabilitiesCheckerForVersion(version)
+			Expect(err).NotTo(HaveOccurred())
+			options := composer.FieldsComposerOptions{}
+
+			Expect(SetClusterDependentOptions(context.Background(), &options, capabilities)).To(Succeed())
+			Expect(options.DistributedInferenceStandaloneAuthProxySupported).To(Equal(expected))
+		},
+		Entry("keeps the leader sidecar on the last version before support", "3.0.99", false),
+		Entry("uses the standalone auth proxy from 3.1", "3.1.0", true),
+		Entry("development build", "0.0.0-dev", true),
+	)
 	DescribeTable("gates GPU compute mode by cluster version",
 		func(version string, expected bool) {
 			capabilities, err := checker.NewClusterCapabilitiesCheckerForVersion(version)

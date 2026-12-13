@@ -277,6 +277,12 @@ const (
 	// vLLM token counters and request token histograms used for token usage totals.
 	MinVersionVLLMTokenUsageMetrics
 
+	// MinVersionDistributedInferenceStandaloneAuthProxy - the first cluster release whose networking
+	// plugin can run its standalone auth proxy in front of a LeaderWorkerSet workload. On older
+	// clusters the proxy Pod is never scheduled and a protected serving port without external
+	// access is rejected, so a protected port needs the leader's oauth2-proxy sidecar there.
+	MinVersionDistributedInferenceStandaloneAuthProxy
+
 	// NOTE -> Make sure to add the min version to the map below
 )
 
@@ -361,6 +367,7 @@ var clusterVersionToCapabilityMap = map[int]string{
 	MinVersionNetworkingOwnershipEnforcement:            "3.0.0",
 	MinVersionOAuth2ProxyTemplates:                      "3.0.18",
 	MinVersionVLLMTokenUsageMetrics:                     "3.1.0",
+	MinVersionDistributedInferenceStandaloneAuthProxy:   "3.1.0",
 }
 
 // ClustersCacheConfig is a struct that holds the configuration for the clusters cache.
