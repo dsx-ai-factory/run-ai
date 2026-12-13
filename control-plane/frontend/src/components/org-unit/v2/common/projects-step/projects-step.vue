@@ -105,7 +105,7 @@ import { NodePoolSchedulingSettings } from "@/components/node-pools/node-pool-sc
 import { NodePoolNewProjectDialog } from "@/components/node-pools/node-pool-new-project-dialog";
 import { useNodePoolSchedulingData } from "@/composables/node-pool/use-node-pool-scheduling-data.composable";
 import { useOrgUnitSchedulingEdits } from "@/composables/org-unit/use-org-unit-scheduling-edits.composable";
-import { CapacityOverview } from "@/components/org-unit/v2/department/steps/capacity-overview";
+import { CapacityOverview } from "@/components/org-unit/v2/common/capacity-overview";
 import {
   ECapacityHeaderTitle,
   EOrgUnitSchedulingEntity,
