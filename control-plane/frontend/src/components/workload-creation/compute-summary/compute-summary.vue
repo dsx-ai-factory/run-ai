@@ -21,7 +21,7 @@
       <div class="separated">
         <div class="summary-row" aria-live="polite">
           <span class="text-b-body1-md">Total requested GPU</span>
-          <span aid="compute-summary-total">{{ formatRange(total) }}</span>
+          <span aid="compute-summary-total">{{ formatRange(total, 1, precision) }}</span>
         </div>
         <div v-if="formula && total?.high" class="formula">{{ formula }}</div>
       </div>
@@ -44,15 +44,16 @@
           <span>GPU memory</span>
           <span>
             <span v-if="projected != null" :class="{ exceeded: projected - quota.guaranteed > 1e-9 }">{{
-              formatGpu(projected)
+              formatGpu(projected, precision)
             }}</span>
             <span v-else>—</span>
-            / {{ formatGpu(quota.guaranteed) }}
+            / {{ formatGpu(quota.guaranteed, precision) }}
           </span>
         </div>
         <quota-breakdown
           v-if="quota.guaranteed && quota.inUse != null && estimate.max"
           :guaranteed="quota.guaranteed"
+          :precision="precision"
           :in-use="quota.inUse"
           :request="estimate.max.high"
           :minimum="estimate.scaling === 'replicas' ? estimate.min?.high : undefined"
@@ -94,7 +95,7 @@
 import { computed } from "vue";
 import { ENotificationBarVariant, NotificationAlertBar } from "@/components/common/notification-alert-bar";
 import DOCS from "@/constants/docs";
-import { formatGpu, formatRange, type TComputeEstimate } from "./compute-estimate";
+import { formatGpu, formatRange, quotaPrecision, type TComputeEstimate } from "./compute-estimate";
 import { quotaWarning } from "./quota-warning";
 import ComputeGroup from "./compute-group.vue";
 import ScalingRows from "./scaling-rows.vue";
@@ -109,6 +110,7 @@ const quota = computed(() => props.estimate.quota);
 const projected = computed(() => {
   return quota.value?.inUse != null && props.estimate.max ? quota.value.inUse + props.estimate.max.high : undefined;
 });
+const precision = computed(() => quotaPrecision(projected.value, quota.value?.guaranteed));
 const warning = computed(() => quotaWarning(props.estimate));
 const poolWarning = computed(() => {
   const { unmatchedRoles, incompatible } = props.estimate;

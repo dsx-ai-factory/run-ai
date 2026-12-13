@@ -68,6 +68,34 @@ describe("ComputeSummary", () => {
     expect(wrapper.get("[aid=quota-warning]").text()).toContain("exceed the project quota");
   });
 
+  it.each([
+    ["20971M", "0.499988", false],
+    ["20972M", "0.500011", true],
+    ["20000M", "0.477", false],
+  ] as const)("distinguishes %s against a half-GPU cap when rounding hides the boundary", (memory, expected, warns) => {
+    const hardware = {
+      ...pool,
+      allocated: 0,
+      guaranteed: 0.5,
+      limit: 0.5,
+      gpuTypes: [{ type: "A100", totalDevices: 1, gpuMemoryBytes: 41_943_040_000 }],
+    };
+    const compute = { gpuDevicesRequest: 1, gpuRequestType: GpuRequestType.Memory, gpuMemoryRequest: memory };
+    const wrapper = render(estimate({ gpuType: "A100", compute }, [hardware]));
+    expect(wrapper.get("[aid=compute-summary-total]").text()).toBe(expected);
+    expect(wrapper.get("[aid=project-quota]").text()).toContain(expected + " / 0.5");
+    expect(wrapper.get("[aid=quota-breakdown]").attributes("aria-label")).toContain("This workload " + expected);
+    expect(wrapper.find("[aid=quota-warning]").exists()).toBe(warns);
+  });
+
+  it("does not turn floating-point noise at an exact quota into excess demand", () => {
+    const wrapper = render(
+      estimate({ compute: { ...half, gpuPortionRequest: 0.1 } }, [{ ...pool, allocated: 0.2, guaranteed: 0.3 }]),
+    );
+    expect(wrapper.get("[aid=project-quota]").text()).toContain("0.3 / 0.3");
+    expect(wrapper.find("[aid=quota-warning]").exists()).toBe(false);
+  });
+
   it("distinguishes a zero guarantee from unavailable data and clears the warning for CPU-only requests", async () => {
     const pools = [{ ...pool, guaranteed: 0, allocated: 0 }];
     const wrapper = render(estimate(single, pools));

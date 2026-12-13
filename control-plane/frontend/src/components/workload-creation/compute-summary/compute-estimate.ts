@@ -125,15 +125,22 @@ export function estimateCompute(input: IComputeSummaryInput, pools: ISubmissionQ
 
 export type TComputeEstimate = ReturnType<typeof estimateCompute>;
 
-export function formatGpu(value: number): string {
-  if (value > 0 && value < 0.001) return "<0.001";
-  return String(+value.toFixed(3));
+export function formatGpu(value: number, precision = 3): string {
+  if (precision === 3 && value > 0 && value < 0.001) return "<0.001";
+  return value.toFixed(precision).replace(/\.?0+$/, "");
 }
 
-export function formatRange(value: IGpuRange | undefined, factor = 1): string {
+// Show the difference when a rounded projection would look exactly equal to the guarantee.
+export function quotaPrecision(projected?: number, guaranteed?: number): number {
+  if (projected == null || guaranteed == null || Math.abs(projected - guaranteed) <= 1e-9) return 3;
+  if (formatGpu(projected) !== formatGpu(guaranteed)) return 3;
+  return projected.toFixed(6) === guaranteed.toFixed(6) ? 9 : 6;
+}
+
+export function formatRange(value: IGpuRange | undefined, factor = 1, precision = 3): string {
   if (!value) return "—";
-  const low = formatGpu(value.low * factor);
-  const high = formatGpu(value.high * factor);
+  const low = formatGpu(value.low * factor, precision);
+  const high = formatGpu(value.high * factor, precision);
   return low === high ? low : `${low}–${high}`;
 }
 

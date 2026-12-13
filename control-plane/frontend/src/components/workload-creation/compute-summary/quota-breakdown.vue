@@ -47,6 +47,7 @@ import { formatGpu } from "./compute-estimate";
 
 const props = defineProps<{
   guaranteed: number;
+  precision: number;
   inUse: number;
   request: number;
   minimum?: number;
@@ -57,7 +58,7 @@ const hovered = ref(false);
 const scale = computed(() => Math.max(props.guaranteed, props.inUse + props.request));
 
 function segment(label: string, amount: number, dotColor: string) {
-  return { label, amount, value: formatGpu(amount), dotColor };
+  return { label, amount, value: formatGpu(amount, props.precision), dotColor };
 }
 
 const segments = computed(() => {
@@ -76,7 +77,10 @@ const segments = computed(() => {
   ];
 });
 
-const rows = computed(() => [{ label: "Quota", value: formatGpu(props.guaranteed) }, ...segments.value]);
+const rows = computed(() => [
+  { label: "Quota", value: formatGpu(props.guaranteed, props.precision) },
+  ...segments.value,
+]);
 const description = computed(() => rows.value.map((row) => `${row.label} ${row.value}`).join(", "));
 </script>
 

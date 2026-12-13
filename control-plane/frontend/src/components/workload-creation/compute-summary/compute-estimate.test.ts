@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import { ENodePoolSchedulingMode as Mode } from "@/models/node-pool.model";
 import { DistributedFramework, GpuRequestType } from "@/swagger-models/workloads-client";
 import { computeSummaryInput } from "./compute-summary-input";
-import { estimateCompute, formatGpu, formatMemory, formatRange } from "./compute-estimate";
+import { estimateCompute, formatGpu, formatMemory, formatRange, quotaPrecision } from "./compute-estimate";
 import type { ISubmissionQuotaPool } from "./use-submission-quota-pools.composable";
 
 const mixed: ISubmissionQuotaPool = {
@@ -177,6 +177,16 @@ describe("compute estimate formatting", () => {
     expect(formatGpu(0.0001)).toBe("<0.001");
     expect(formatRange({ low: 0.125, high: 0.12501 })).toBe("0.125");
     expect(formatRange(undefined)).toBe("—");
+  });
+
+  it("adds precision only for indistinguishable projections and keeps leading and trailing integer zeros", () => {
+    expect(quotaPrecision(undefined, 0.5)).toBe(3);
+    expect(quotaPrecision(0.2 + 0.1, 0.3)).toBe(3);
+    expect(quotaPrecision(0.500011, 0.5)).toBe(6);
+    expect(quotaPrecision(0.50000023, 0.5)).toBe(9);
+    expect(formatGpu(0.50000023, 9)).toBe("0.50000023");
+    expect(formatGpu(0.000012, 6)).toBe("0.000012");
+    expect(formatGpu(100, 6)).toBe("100");
   });
 
   it("labels decimal MB and GB ranges using the same unit at both ends", () => {
