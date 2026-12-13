@@ -44,7 +44,6 @@ import { errorMessages } from "@/common/error-message.constant";
 import { RunaiExpansionItem } from "@/components/common/runai-expansion-item";
 import { RunaiSelect } from "@/components/common/runai-select";
 import { RunaiRadioOptions } from "@/components/common/runai-radio-options";
-// models
 import { GUIDED_INSTALLATION_TYPE_OPTIONS, type EClusterInstallationTypes } from "@/models/cluster.model";
 // helpers
 import { isEmpty, isNotEmpty } from "@/common/form.validators";
@@ -66,7 +65,6 @@ export default {
       type: Array as PropType<string[]>,
       required: true,
     },
-    // Only versions that support the guided installer offer a choice between guided and manual Helm.
     showInstallationType: {
       type: Boolean as PropType<boolean>,
       default: false,

@@ -78,7 +78,6 @@ export enum EClusterErrorMessage {
 }
 
 export const clusterNewInstallerThreshold = "2.15";
-// First cluster version for which the server returns the guided installation (runai-installer) commands.
 export const clusterGuidedInstallerThreshold = "3.0";
 export const TEST_ENV_VERSION = "master";
 export const CLUSTER_PR_TO_MASTER_VERSION_PREFIX = "0.0.0";
@@ -176,14 +175,12 @@ export enum EClusterInstallationTypes {
   MANUAL = "manual",
 }
 
-// Which installation instructions the second step of the cluster wizard renders.
 export enum EClusterInstallVariant {
   LEGACY_HELM = "legacyHelm",
   MANUAL_HELM = "manualHelm",
   GUIDED = "guided",
 }
 
-// Logical platform names accepted by the cluster-install-info `platform` query parameter.
 export type TInstallerPlatform = "linux-x86" | "linux-arm" | "mac-x86" | "mac-arm";
 
 export interface IClusterInstallationInfo {

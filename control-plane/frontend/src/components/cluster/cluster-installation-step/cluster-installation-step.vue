@@ -76,7 +76,6 @@ export default {
     },
   },
   computed: {
-    // The guided flow has no Settings step, so there is nothing to summarize.
     showSettingsSummary(): boolean {
       return (
         getInstallVariant(this.clusterFormModel.version, this.clusterFormModel.installationType, this.isMultiTenant) !==

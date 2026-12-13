@@ -93,7 +93,6 @@ export default defineComponent({
     isGuidedSupported(): boolean {
       return !this.isMultiTenant && isGuidedInstallerSupported(this.clusterFormModel.version);
     },
-    // The guided installer takes everything from the control plane, so there are no Settings to fill in.
     showSettings(): boolean {
       return (
         getInstallVariant(this.clusterFormModel.version, this.clusterFormModel.installationType, this.isMultiTenant) !==

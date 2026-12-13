@@ -268,9 +268,7 @@ export default defineComponent({
         getInstallVariant(version, this.clusterFormModel.installationType, this.isMultiTenant) ===
         EClusterInstallVariant.GUIDED;
       try {
-        // The guided flow has no Settings step, so a stale cluster URL must not leak into the generated config.
         const clusterUrl = isGuided ? "" : this.clusterFormModel.prerequisites.clusterUrl;
-        // Undefined when the browser can't tell: the server then falls back to its default platform.
         const platform = isGuided ? await detectInstallerPlatform() : undefined;
         const response = await clusterService.getClusterInstallationInfo(
           this.createdCluster.uuid,

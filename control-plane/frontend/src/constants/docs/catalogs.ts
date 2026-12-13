@@ -58,7 +58,6 @@ export const DOCS_CATALOG_V1 = {
   workloadTemplates: "workloads-in-nvidia-run-ai/workload-templates",
   yamlSubmission: "workloads-in-nvidia-run-ai/submit-via-yaml",
   aiApplications: "ai-applications/ai-applications",
-  // The guided installer and the Manual Helm preparations pages only exist in the newer docs.
   manualHelmPreparations: "getting-started/installation/install-using-helm/helm-install",
   guidedInstallationPreparations: null,
   guidedInstallation: null,

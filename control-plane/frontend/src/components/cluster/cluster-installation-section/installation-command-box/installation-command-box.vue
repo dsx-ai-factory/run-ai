@@ -47,7 +47,6 @@ export default {
       type: Number as PropType<number>,
       required: false,
     },
-    // Multi-line scripts (e.g. a YAML heredoc) need their indentation and line breaks kept as is.
     preserveWhitespace: {
       type: Boolean as PropType<boolean>,
       default: false,

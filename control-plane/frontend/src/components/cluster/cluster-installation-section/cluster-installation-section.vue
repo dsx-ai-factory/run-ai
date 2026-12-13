@@ -10,7 +10,6 @@
     default-opened
     :section-invalid="false"
   >
-    <!-- The guided flow has no prerequisites sentence, divider or "Once all the requirements are met" line -->
     <template v-if="!isGuidedView">
       <div class="q-pb-md" aid="installation-prerequisites-intro">
         Before installing the Run:ai cluster, refer to the
@@ -64,7 +63,6 @@
       For a new one, go to the Clusters table, select the cluster, and click "Get installation instructions".
     </notification-alert-bar>
 
-    <!-- GUIDED -->
     <template v-if="isGuidedView">
       <installation-command-box aid="guided-download-box" preserve-whitespace>
         <template #top>1. Download the installer by running the following command:</template>
@@ -220,7 +218,6 @@ export default defineComponent({
         this.isMultiTenant,
       );
     },
-    // The server leaves the guided strings empty when it can't produce them; show the Helm instructions instead.
     isGuidedView(): boolean {
       return (
         this.installVariant === EClusterInstallVariant.GUIDED &&
