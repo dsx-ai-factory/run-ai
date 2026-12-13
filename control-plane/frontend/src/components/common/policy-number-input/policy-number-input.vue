@@ -120,7 +120,7 @@ export default defineComponent({
       required: false,
     },
     inputStep: {
-      type: Number as PropType<number>,
+      type: [Number, String] as PropType<number | "any">,
       required: false,
     },
     inputClass: {
@@ -200,7 +200,7 @@ export default defineComponent({
     min(): number | undefined {
       return typeof this.policyRules?.min === "number" ? this.policyRules.min : this.minValue;
     },
-    step(): number | undefined {
+    step(): number | "any" | undefined {
       return this.policyRules?.step || this.inputStep || undefined;
     },
     rulesWithPolicy(): ValidationRule[] {
@@ -219,7 +219,7 @@ export default defineComponent({
     valueErrorMessage(): string {
       const isMinDefined = !isNullOrUndefined(this.min);
       const isMaxDefined = !isNullOrUndefined(this.max);
-      const isStepDefined = !isNullOrUndefined(this.step);
+      const isStepDefined = typeof this.step === "number";
 
       // product wanted a combo message if either min and max are defined or min and step are defined
 
@@ -272,9 +272,12 @@ export default defineComponent({
     stepRule(val: number): boolean | string {
       if ((val === null || val === undefined) && !this.policyRules?.required) return true;
       const min = this.min || 0;
-      const step = this.step || 1;
+      const step = typeof this.step === "number" ? this.step : 1;
+      // Decimal steps can pick up floating-point noise, especially with a nonzero minimum.
+      const offset = val - min;
+      const distance = Math.abs(offset - Math.round(offset / step) * step);
       return (
-        (val - min) % step === 0 ||
+        distance <= Number.EPSILON * Math.max(Math.abs(val), Math.abs(min)) ||
         this.valueErrorMessage ||
         errorMessages.VALUE_MUST_FOLLOW_STEPS_OF.replace("${step}", `${step}`)
       );

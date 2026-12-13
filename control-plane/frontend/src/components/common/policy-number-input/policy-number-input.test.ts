@@ -269,6 +269,19 @@ describe("policy-number-input.vue", () => {
       expect(wrapper.vm.maxRule(30)).toBe(true);
     });
 
+    it("uses the administrator's step even on inputs that accept arbitrary decimals", () => {
+      const wrapper = createWrapper({ inputStep: "any", policyRules: { step: 0.1, min: 50 } });
+      expect(wrapper.get("input").attributes("step")).toBe("0.1");
+      expect(wrapper.vm.stepRule(50.1)).toBe(true);
+      expect(wrapper.vm.stepRule(50.11)).not.toBe(true);
+    });
+
+    it("does not show a step requirement for unrestricted decimal input", () => {
+      const wrapper = createWrapper({ inputStep: "any", minValue: 0, maxValue: 99, policyRules: null });
+      expect(wrapper.get("input").attributes("step")).toBe("any");
+      expect(wrapper.vm.valueErrorMessage).not.toContain("any");
+    });
+
     it("validates the step rule correctly", () => {
       const wrapper = createWrapper({ policyRules: { step: 5 } });
       expect(wrapper.vm.stepRule(7)).toBe("Enter a value that follows steps of 5");
