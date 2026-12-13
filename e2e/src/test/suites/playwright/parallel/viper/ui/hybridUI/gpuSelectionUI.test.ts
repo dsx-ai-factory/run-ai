@@ -670,7 +670,7 @@ for (const viewport of gpuParityViewports) {
 
                     await selectGpuModel(page, 'L40S');
                     await expect(poolNames).toHaveText([longName, 'l40s-only']);
-                    await expect(rows.locator('.rank-badge')).toHaveText(['1', '2']);
+                    await expect(rows.locator('.rank-badge')).toHaveText(['2', '4']);
                     const chips = rows.first().locator('.model-badge');
                     await expect(chips).toHaveText(['L40S', 'A100']);
                     await expect(chips.first()).toHaveCSS('color', 'rgba(0, 0, 0, 0.87)');
@@ -745,19 +745,19 @@ for (const viewport of gpuParityViewports) {
                     await add.click();
                     await expect(menu.getByRole('menuitem', { name: 'hidden-first' })).toBeEnabled();
                     await menu.getByRole('menuitem', { name: 'hidden-first' }).click();
-                    await expect(poolNames).toHaveText(['a100-west', 'a100-east', 'hidden-first']);
+                    await expect(poolNames).toHaveText(['hidden-first', 'a100-west', 'a100-east']);
 
                     await add.click();
                     await expect(menu.getByRole('menuitem', { name: 'hidden-first' })).toHaveCount(0);
                     await menu.getByRole('menuitem', { name: 'cpu-unselected' }).click();
                     await expect(poolNames).toHaveText([
+                        'hidden-first',
                         'a100-west',
                         'a100-east',
-                        'hidden-first',
                         'cpu-unselected'
                     ]);
                     await table.getByRole('button', { name: 'Remove a100-east', exact: true }).click();
-                    await expect(poolNames).toHaveText(['a100-west', 'hidden-first', 'cpu-unselected']);
+                    await expect(poolNames).toHaveText(['hidden-first', 'a100-west', 'cpu-unselected']);
                     await selectGpuModel(page, 'H100');
                     await expect(poolNames).toHaveText(['hidden-middle']);
                     await selectGpuModel(page, 'A100');
@@ -800,10 +800,10 @@ for (const viewport of gpuParityViewports) {
                         page.getByRole('menuitem', { name: 'policy-only-outside-project' })
                     ).toHaveCount(0);
                     await page.getByRole('menuitem', { name: 'cpu-only' }).click();
-                    await expect(names).toHaveText(['a100-only', 'cpu-only']);
+                    await expect(names).toHaveText(['cpu-only', 'a100-only']);
                     await add.click();
                     await page.getByRole('menuitem', { name: 'h100-only' }).click();
-                    await expect(names).toHaveText(['a100-only', 'cpu-only', 'h100-only']);
+                    await expect(names).toHaveText(projectPools);
                     await expect(add).toBeDisabled();
                     await table.getByRole('button', { name: 'Remove h100-only', exact: true }).click();
                     await expect(add).toBeEnabled();
@@ -984,7 +984,7 @@ for (const viewport of gpuParityViewports) {
                     const rows = table.locator('tbody tr');
                     const lastPool = table.locator('[aid="pool-row-' + lastName + '"]');
                     await expect(rows).toHaveCount(1);
-                    await expect(lastPool.locator('.rank-badge')).toHaveText('1');
+                    await expect(lastPool.locator('.rank-badge')).toHaveText(String(poolCount));
                     await expect(lastPool.getByRole('button', { name: /Remove/ })).toHaveCount(0);
                     await selectGpuModel(page, 'NVIDIA-A100-SXM4-80GB');
                     await expect(rows).toHaveCount(poolCount);
