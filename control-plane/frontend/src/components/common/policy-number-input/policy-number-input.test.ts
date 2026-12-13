@@ -65,6 +65,23 @@ describe("policy-number-input.vue", () => {
         expect(wrapper.vm.rulesWithPolicy[0]).toEqual(wrapper.vm.maxRule);
       });
 
+      it("enforces a policy maximum of zero", async () => {
+        const wrapper = createWrapper({ modelValue: 0, policyRules: { max: 0 } });
+        const input = wrapper.getComponent(QInput);
+        expect(await input.vm.validate(0)).toBe(true);
+        expect(await input.vm.validate(1)).toBe(false);
+      });
+
+      it("removes previous policy rules without mutating the caller's validators", async () => {
+        const customRule = () => true;
+        const rules = [customRule];
+        const wrapper = createWrapper({ rules });
+        expect(wrapper.vm.rulesWithPolicy).toContain(wrapper.vm.requiredRule);
+        expect(rules).toEqual([customRule]);
+        await wrapper.setProps({ policyRules: {} });
+        expect(wrapper.vm.rulesWithPolicy).toEqual([customRule]);
+      });
+
       it("adds min rule if this.min (either from policy or from prop) holds a value", async () => {
         let wrapper = createWrapper({ policyRules: {}, rules: [], minValue: 10 });
         expect(wrapper.vm.rulesWithPolicy[0]).toEqual(wrapper.vm.minRule);
@@ -274,6 +291,13 @@ describe("policy-number-input.vue", () => {
       expect(wrapper.get("input").attributes("step")).toBe("0.1");
       expect(wrapper.vm.stepRule(50.1)).toBe(true);
       expect(wrapper.vm.stepRule(50.11)).not.toBe(true);
+    });
+
+    it("accepts exact decimal steps from a nonzero minimum and rejects neighboring values", () => {
+      const wrapper = createWrapper({ policyRules: { min: 0.01, step: 0.29 } });
+      expect(wrapper.vm.stepRule(3.49)).toBe(true);
+      expect(wrapper.vm.stepRule(3.489)).not.toBe(true);
+      expect(wrapper.vm.stepRule(3.491)).not.toBe(true);
     });
 
     it("does not show a step requirement for unrestricted decimal input", () => {

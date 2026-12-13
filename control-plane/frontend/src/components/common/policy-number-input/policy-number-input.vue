@@ -204,9 +204,9 @@ export default defineComponent({
       return this.policyRules?.step || this.inputStep || undefined;
     },
     rulesWithPolicy(): ValidationRule[] {
-      const rules = this.rules || [];
+      const rules = [...(this.rules ?? [])];
       this.policyRules?.required && rules.push(this.requiredRule);
-      this.max && rules.push(this.maxRule);
+      !isNullOrUndefined(this.max) && rules.push(this.maxRule);
       !isNullOrUndefined(this.min) && rules.push(this.minRule);
       this.policyRules?.step && rules.push(this.stepRule);
 
@@ -250,7 +250,7 @@ export default defineComponent({
     },
     maxRule(val: number): boolean | string {
       if ((val === null || val === undefined) && !this.policyRules?.required) return true;
-      const max = this.max || Infinity;
+      const max = this.max ?? Infinity;
       // if combo message is defined we don't want to show the default message
       return (
         isValueLowerOrEqualToMax(val, max) ||
@@ -276,8 +276,9 @@ export default defineComponent({
       // Decimal steps can pick up floating-point noise, especially with a nonzero minimum.
       const offset = val - min;
       const distance = Math.abs(offset - Math.round(offset / step) * step);
+      const tolerance = Number.EPSILON * (Math.abs(val) + Math.abs(min) + Math.abs(offset));
       return (
-        distance <= Number.EPSILON * Math.max(Math.abs(val), Math.abs(min)) ||
+        distance <= tolerance ||
         this.valueErrorMessage ||
         errorMessages.VALUE_MUST_FOLLOW_STEPS_OF.replace("${step}", `${step}`)
       );
