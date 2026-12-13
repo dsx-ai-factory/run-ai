@@ -276,12 +276,12 @@ func TestAnyWorkloadSubmitterDinfProtectsServingPortByClusterVersion(t *testing.
 			}
 			wc, _ := newDinfCreateContextForClusterVersionForTest(t, spec, tc.clusterVersion)
 
-			requireServingPortProtection := func(t *testing.T, manifest map[string]interface{}, configuration *workloadMgrApi.WorkloadV2Configuration) {
+			// Create and update carry the networking in different configuration types.
+			requireServingPortProtection := func(t *testing.T, manifest map[string]interface{}, networking []workloadMgrApi.NetworkingEndpoint) {
 				t.Helper()
-				require.NotNil(t, configuration)
-				require.Len(t, configuration.Networking, 1)
-				require.Len(t, configuration.Networking[0].Services, 1)
-				service := configuration.Networking[0].Services[0]
+				require.Len(t, networking, 1)
+				require.Len(t, networking[0].Services, 1)
+				service := networking[0].Services[0]
 				serviceSpec := service.GetSpec()
 				require.Len(t, serviceSpec.Ports, 1)
 				leaderContainers, found, err := unstructured.NestedSlice(manifest, "spec", "leaderWorkerTemplate", "leaderTemplate", "spec", "containers")
@@ -303,7 +303,8 @@ func TestAnyWorkloadSubmitterDinfProtectsServingPortByClusterVersion(t *testing.
 
 				require.Nil(t, submissionErr)
 				require.NotNil(t, submission)
-				requireServingPortProtection(t, submission.Request.Manifest, submission.Request.Metadata.Configuration)
+				require.NotNil(t, submission.Request.Metadata.Configuration)
+				requireServingPortProtection(t, submission.Request.Manifest, submission.Request.Metadata.Configuration.Networking)
 			})
 
 			t.Run("update", func(t *testing.T) {
@@ -325,7 +326,9 @@ func TestAnyWorkloadSubmitterDinfProtectsServingPortByClusterVersion(t *testing.
 				require.Nil(t, updateErr)
 				require.NotNil(t, update)
 				require.NotNil(t, update.Request.Metadata)
-				requireServingPortProtection(t, update.Request.Manifest, update.Request.Metadata.Configuration.Get())
+				configuration := update.Request.Metadata.Configuration.Get()
+				require.NotNil(t, configuration)
+				requireServingPortProtection(t, update.Request.Manifest, configuration.Networking)
 			})
 		})
 	}
