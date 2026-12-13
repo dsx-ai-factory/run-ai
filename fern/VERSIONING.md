@@ -37,9 +37,14 @@ The version in `fern/fern.config.json` must match `FERN_CLI_VERSION` in the
 | Fix or addition for released `<X.Y>` | `release-<X.Y>` (and forward to `main`) | next publish |
 | Docs for the next release | `main` | at GA, when `v<X.Y>` is registered |
 
-A docs PR to `main` is previewed under a hidden `next` version
-(`/<product>/next/...`), which only the preview lane adds to `docs.yml`. The
-published site has no `next` version.
+The PR preview link opens the PR's own content:
+
+- A docs PR to `main` is previewed as a "Next (this PR)" version, which the
+  preview lane adds first in `docs.yml`. The released versions stay in the
+  version menu, built from their release branches.
+- A docs PR to `release-<X.Y>` is previewed as `v<X.Y>`. No `next` is added.
+
+The published site has no `next` version.
 
 ## Publishing
 
