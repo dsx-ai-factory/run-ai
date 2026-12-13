@@ -453,9 +453,9 @@ describe("quota changes while a submission is open", () => {
     vi.mocked(clusterService.getNodepoolsMinimal).mockResolvedValue([pool("ranked"), pool("guaranteed"), extra]);
     const updated = {
       ...project,
-      resources: [{ ...project.resources![0], nodePool: { ...project.resources![0].nodePool, id: extra.id } }],
+      resources: [{ nodePool: { id: extra.id }, gpu: { deserved: 1 } }],
       effective: { ...project.effective, defaultNodePools: ["new"] },
-    };
+    } as Project;
     vi.mocked(orgUnitService.getProject)
       .mockResolvedValueOnce(updated)
       .mockRejectedValueOnce(new Error("Unavailable"))

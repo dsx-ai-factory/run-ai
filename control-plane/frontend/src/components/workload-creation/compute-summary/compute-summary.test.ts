@@ -53,7 +53,8 @@ describe("ComputeSummary", () => {
     const wrapper = render(estimate({ compute: half }));
     const bar = wrapper.get("[aid=quota-breakdown]");
     const label = bar.get('[data-label="This workload"]');
-    const segment = label.element.parentElement!;
+    const segment = label.element.parentElement;
+    if (!segment) throw new Error("Missing quota segment");
     let width = 12;
     Object.defineProperty(segment, "clientWidth", { get: () => width });
     Object.defineProperty(label.element, "getBoundingClientRect", { value: () => ({ width: 20 }) });
