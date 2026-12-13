@@ -185,7 +185,12 @@ export default defineComponent({
     numberInputLanguage(): string | undefined {
       // Firefox parses noncancelable composition events using the number field's language.
       const language = navigator.language;
-      return new Intl.NumberFormat(language).format(1.1) === "1,1" ? language : undefined;
+      try {
+        return new Intl.NumberFormat(language).format(1.1) === "1,1" ? language : undefined;
+      } catch {
+        // Headless Firefox can return an invalid language tag. Keep native parsing in that case.
+        return undefined;
+      }
     },
     selectedRequestType(): string {
       if (this.modelValue.gpuRequestType === GpuRequestType.Memory) {

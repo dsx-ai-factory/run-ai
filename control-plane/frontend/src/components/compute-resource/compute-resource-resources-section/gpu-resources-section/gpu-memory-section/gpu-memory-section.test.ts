@@ -181,6 +181,14 @@ describe("gpu-memory-section.vue", () => {
       expect(fields.map(({ element }) => element.closest("[lang]")?.getAttribute("lang"))).toEqual(["de-DE", "de-DE"]);
     });
 
+    it("keeps native number fields usable if the browser has no valid locale", () => {
+      vi.spyOn(navigator, "language", "get").mockReturnValue("undefined");
+      wrapper = createWrapper();
+      const field = wrapper.get<HTMLInputElement>('input[type="number"]').element;
+      expect(field.value).toBe("50");
+      expect(dispatch(field, ",")).toBe(false);
+    });
+
     it("normalizes a typed comma and pasted decimal on the active request and limit", () => {
       vi.spyOn(navigator, "language", "get").mockReturnValue("de-DE");
       wrapper = createWrapper({ supportGpuLimit: true });
