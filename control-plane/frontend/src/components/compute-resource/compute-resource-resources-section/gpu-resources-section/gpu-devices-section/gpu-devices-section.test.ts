@@ -5,7 +5,7 @@
 
 import { mount, type VueWrapper } from "@vue/test-utils";
 import GpuDevicesSection from "./gpu-devices-section.vue";
-import { Quasar } from "quasar";
+import { QInput, Quasar } from "quasar";
 import { createTestingPinia } from "@pinia/testing";
 import { setActivePinia } from "pinia";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -173,6 +173,37 @@ describe("gpu-devices-section.vue", () => {
       expect(wrapper.vm.fractioningDisabledTooltip).toBe("To use GPU fractioning, set at least 1 GPU device");
       await wrapper.findComponent({ name: "policy-number-input" }).vm.$emit("update:model-value", 1);
       expect(wrapper.emitted("update:model-value")).toEqual([[{ gpuDevicesRequest: 1, ...request }]]);
+    });
+
+    it.each([portion, memory])(
+      "preserves the $gpuRequestType draft while rejecting an unsupported second device",
+      async (request) => {
+        wrapper = createWrapper({
+          modelValue: { gpuDevicesRequest: 1, ...request },
+          policyRules: { gpuRequestType: locked },
+          supportMultiFractionGpu: false,
+        });
+        const input = wrapper.getComponent(QInput);
+        expect(await input.vm.validate()).toBe(true);
+        for (const devices of [2, 1]) {
+          await input.get("input").setValue(String(devices));
+          const draft = wrapper.emitted<[IGpuRequestModel]>("update:model-value")?.at(-1)?.[0];
+          expect(draft).toEqual({ gpuDevicesRequest: devices, ...request });
+          await wrapper.setProps({ modelValue: draft });
+          expect(await input.vm.validate()).toBe(devices === 1);
+        }
+      },
+    );
+
+    it("allows multiple devices for whole GPUs and supported fractions", async () => {
+      wrapper = createWrapper({ modelValue: { gpuDevicesRequest: 2 } });
+      const input = wrapper.getComponent(QInput);
+      expect(await input.vm.validate()).toBe(true);
+      await wrapper.setProps({
+        modelValue: { gpuDevicesRequest: 2, gpuRequestType: "portion", gpuPortionRequest: 0.5 },
+        supportMultiFractionGpu: true,
+      });
+      expect(await input.vm.validate()).toBe(true);
     });
 
     it("restores a locked fraction when returning from an unsupported device count after a reset", async () => {

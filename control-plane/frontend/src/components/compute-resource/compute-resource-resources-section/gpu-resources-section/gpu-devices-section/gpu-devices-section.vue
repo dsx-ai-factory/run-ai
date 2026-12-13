@@ -13,6 +13,8 @@
       :model-value="modelValue.gpuDevicesRequest"
       @update:model-value="updateGpuDevicesRequest"
       :policy-rules="policyRules?.gpuDevicesRequest"
+      :rules="[isValidDeviceCount]"
+      reactive-rules
       :disable="sectionDisabled"
       is-integer
     />
@@ -115,6 +117,12 @@ export default defineComponent({
     },
   },
   methods: {
+    isValidDeviceCount(devices: number): boolean | string {
+      if (this.isFractioning && !this.supportMultiFractionGpu && devices > 1) {
+        return "Set GPU devices to 1 to use GPU fractioning on this cluster";
+      }
+      return true;
+    },
     supportsFractioning(devices: number): boolean {
       return this.supportGpuFractioning && devices > 0 && (devices === 1 || this.supportMultiFractionGpu);
     },
