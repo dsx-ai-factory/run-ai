@@ -248,6 +248,29 @@ describe("gpu-memory-section.vue", () => {
       await requestInput.vm.$emit("update:model-value", "60");
       expect(wrapper.emitted("update:model-value")).toBeTruthy();
     });
+    it.each([
+      { request: "1G", limit: "30G", redo: "2.5", undone: "25.00G", redone: "2.50G" },
+      { request: "1M", limit: "30M", redo: "2", undone: "25M", redone: "2M" },
+    ])("propagates each history edit before blur for a $request request and $limit limit", (example) => {
+      wrapper = createWrapper({
+        modelValue: { gpuRequestType: "memory", gpuMemoryRequest: example.request, gpuMemoryLimit: example.limit },
+        supportGpuLimit: true,
+      });
+
+      for (const { element } of wrapper.findAll<HTMLInputElement>('input[type="number"]')) {
+        element.value = "25";
+        element.dispatchEvent(new InputEvent("input", { inputType: "historyUndo", bubbles: true }));
+        element.value = example.redo;
+        element.dispatchEvent(new InputEvent("input", { inputType: "historyRedo", bubbles: true }));
+      }
+
+      expect(wrapper.emitted("update:model-value")).toMatchObject([
+        [{ gpuMemoryRequest: example.undone }],
+        [{ gpuMemoryRequest: example.redone }],
+        [{ gpuMemoryLimit: example.undone }],
+        [{ gpuMemoryLimit: example.redone }],
+      ]);
+    });
     it("emits update:model-value when memory request is changed", async () => {
       wrapper = createWrapper({
         modelValue: { ...defaultModelValue, gpuRequestType: "memory", gpuMemoryRequest: "500M" },

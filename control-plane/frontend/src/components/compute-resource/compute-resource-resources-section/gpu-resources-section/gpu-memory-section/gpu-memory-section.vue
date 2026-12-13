@@ -56,6 +56,7 @@
       </template>
 
       <template v-else-if="modelValue.gpuRequestType === 'memory'">
+        <!-- WebKit can replay several request and limit edits in a single undo or redo. -->
         <policy-quantity-input
           aid="gpu-request-input"
           :lang="numberInputLanguage"
@@ -66,6 +67,7 @@
           :min-value="0"
           :max-value="gpuMemoryMaxValue"
           :step="gpuMemoryStep"
+          :debounce="0"
           :rules="[isValidMemoryRequest]"
           @update:model-value="updateGpuMemoryRequest"
           :disable="sectionDisabled"
@@ -84,6 +86,7 @@
           :min-value="0"
           :max-value="gpuMemoryMaxValue"
           :step="gpuMemoryStep"
+          :debounce="0"
           @update:model-value="updateGpuMemoryLimit"
           :disable="sectionDisabled"
           :rules="[isValidMemoryLimit]"
