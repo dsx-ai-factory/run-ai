@@ -6,49 +6,48 @@
 package ftags
 
 import (
-	"fmt"
 	"reflect"
-	"slices"
 )
 
 const tagKey = "config"
 
-type Walker[C defaultsSetter] struct {
+type Walker[C any] struct {
 	handler Handler
 }
 
 func (w *Walker[C]) Walk(c C) error {
-	confValue := reflect.ValueOf(c)
-	if !isPointerToStruct(confValue) {
-		return fmt.Errorf("ftags: need a pointer to a struct, got %T", c)
-	}
-	if err := w.handleTaggedFields(c, confValue.Elem(), nil); err != nil {
-		return fmt.Errorf("ftags: %w", err)
-	}
-	return nil
+	return w.handleTaggedFields(c)
 }
 
-func (w *Walker[C]) handleTaggedFields(c C, structValue reflect.Value, structPath []int) error {
-	for i := range structValue.NumField() {
-		field := structValue.Type().Field(i)
+func (w *Walker[C]) handleTaggedFields(conf any) error {
+	rv := reflect.ValueOf(conf)
+	if !isPointerToStruct(rv) {
+		return nil
+	}
+
+	rv = rv.Elem()
+	rt := rv.Type()
+
+	for i := 0; i < rt.NumField(); i++ {
+		field := rt.Field(i)
 		if !field.IsExported() {
 			continue
 		}
-		fieldValue := structValue.Field(i)
-		fieldPath := append(slices.Clone(structPath), i)
 
-		if field.Tag.Get(tagKey) == w.handler.Tag() {
-			if err := w.handler.HandleField(c, fieldPath); err != nil {
+		if val, ok := field.Tag.Lookup(tagKey); ok && val == w.handler.Tag() {
+			if err := w.handler.HandleField(field, rv.Field(i)); err != nil {
 				return err
 			}
-			continue
 		}
 
-		if isPointerToStruct(fieldValue) {
-			fieldValue = fieldValue.Elem()
+		if rv.Field(i).Kind() == reflect.Pointer && !rv.Field(i).IsNil() {
+			if err := w.handleTaggedFields(rv.Field(i).Interface()); err != nil {
+				return err
+			}
 		}
-		if fieldValue.Kind() == reflect.Struct {
-			if err := w.handleTaggedFields(c, fieldValue, fieldPath); err != nil {
+
+		if rv.Field(i).Kind() == reflect.Struct {
+			if err := w.handleTaggedFields(rv.Field(i).Addr().Interface()); err != nil {
 				return err
 			}
 		}

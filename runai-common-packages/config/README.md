@@ -334,7 +334,7 @@ config.OnConfigChange(func(){
 
 ## Build-time flags
 
-A field tagged `config:"bflag"` is fixed when the binary is compiled, so, unlike everything above, no environment variable, config file or secret can change it. It is declared like any other field: `mapstructure` names the flag, and `SetDefaults` gives the value used when the build does not set it.
+A field tagged `config:"bflag"` is fixed when the binary is compiled, so, unlike everything above, no environment variable, config file or secret can change it. It is declared like any other field, and `mapstructure` names the flag. When the build does not set the flag, the field holds its zero value (`false` or `""`); a value given to it in `SetDefaults` is not used.
 
 ```go
 type Service struct {
@@ -345,18 +345,17 @@ type Service struct {
 
 func (s *Service) SetDefaults() {
     s.Port = 8080
-    s.Edition = "community"
 }
 
 useMocks := config.Get[*Service]().UseMocks
 ```
 
-- The registry applies build flags last when it loads a config (`Register`, `RegisterRoot`, and each reload). The field gets its `SetDefaults` value, then the value from the build; whatever the environment or a file put there is dropped. `Set`, `SetWithDefaults` and `SetOverrides` store the values they are given; an override on a build flag field is replaced by the build value on the next reload.
+- The registry applies build flags last when it loads a config (`Register`, `RegisterRoot`, and each reload). The field is cleared, then set to the value from the build; whatever the environment or a file put there is dropped. `Set`, `SetWithDefaults` and `SetOverrides` store the values they are given; an override on a build flag field is replaced by the build value on the next reload.
 - Supported field types are `bool` and `string`. The flag key is the field's own `mapstructure` name, also for a field in a nested struct or under `RegisterRoot`.
 - Registration returns an error for a value that cannot be parsed, a malformed flag list, an unsupported field type, or a build flag field without a `mapstructure` tag.
-- A flag in the build that no field claims is ignored, so a typo in the Makefile leaves the field at its default.
+- A flag in the build that no field claims is ignored, so a typo in the Makefile leaves the field at its zero value.
 
-The values come from a single linker variable, a comma-separated `key=value` list. A service Makefile only lists its flags in `BUILD_FLAGS`; the shared `build/makefile/golang.mk` turns that into the one `-X` for `bflags.raw` and appends it to the service's own `GO_LDFLAGS`:
+The values come from a single linker variable, a comma-separated `key=value` list. A service Makefile only lists its flags in `BUILD_FLAGS`; the shared `build/makefile/golang.mk` turns that into the one `-X` for `config.BuildFlags` and appends it to the service's own `GO_LDFLAGS`:
 
 ```make
 USE_MOCKS=false
@@ -364,12 +363,12 @@ EDITION=community
 BUILD_FLAGS=use_mocks=${USE_MOCKS},edition=${EDITION}
 ```
 
-Define a Make default for every variable in `BUILD_FLAGS`: an unset variable expands to an empty value, which fails registration for a `bool` and replaces the default of a `string`. Values cannot contain commas.
+Define a Make default for every variable in `BUILD_FLAGS`, since this is where a build flag gets its default: an unset variable expands to an empty value, which fails registration for a `bool` and leaves a `string` empty. Values cannot contain commas.
 
 A service that does not use the shared makefile passes the same list itself:
 
 ```make
-GO_LDFLAGS='-X github.com/dsx-ai-factory/run-ai/runai-common-packages/config/bflags.raw=${BUILD_FLAGS}'
+GO_LDFLAGS='-X github.com/dsx-ai-factory/run-ai/runai-common-packages/config.BuildFlags=${BUILD_FLAGS}'
 ```
 
 Keep a mock build out of release artifacts, for example by writing it to a separate output directory that only the integration-test image uses.

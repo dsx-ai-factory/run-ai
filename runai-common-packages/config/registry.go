@@ -50,7 +50,7 @@ func newRegistryWithConfig(conf *Config) *registry {
 		callbackOnChange:    func() {},
 		conf:                conf,
 		secretTagsWalker:    ftags.NewSecretTagsWalker[Configer](),
-		buildFlagTagsWalker: ftags.NewBuildFlagTagsWalker[Configer](),
+		buildFlagTagsWalker: ftags.NewBuildFlagTagsWalker[Configer](BuildFlags),
 	}
 	r.confPool = newConfigPool(r.onConfigPoolChange, conf.KeyDelimiter)
 

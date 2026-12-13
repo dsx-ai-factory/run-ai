@@ -7,10 +7,8 @@ package ftags
 
 import (
 	"errors"
-	"fmt"
 	"reflect"
 	"slices"
-	"strings"
 	"testing"
 )
 
@@ -20,73 +18,56 @@ type nestedConf struct {
 }
 
 type walkConf struct {
-	Top          string `config:"mark"`
-	Other        string `config:"other"`
-	Plain        string
-	Nested       nestedConf
-	Ptr          *nestedConf
-	NilPtr       *nestedConf
-	PtrNoDefault *nestedConf
-	Count        *int
-	hidden       string `config:"mark"`
+	Top    string `config:"mark"`
+	Other  string `config:"other"`
+	Plain  string
+	Nested nestedConf
+	Ptr    *nestedConf
+	NilPtr *nestedConf
+	Count  *int
+	hidden string `config:"mark"`
 }
-
-func (c *walkConf) SetDefaults() {
-	c.Top = "top-default"
-	c.Nested.Marked = "nested-default"
-	c.Ptr = &nestedConf{Marked: "ptr-default"}
-}
-
-type valueConf struct{}
-
-func (valueConf) SetDefaults() {}
-
-type notAStruct int
-
-func (*notAStruct) SetDefaults() {}
 
 type recordingHandler struct {
-	pathsSeen []string
-	err       error
+	fieldsSeen []string
+	err        error
 }
 
 func (h *recordingHandler) Tag() string {
 	return "mark"
 }
 
-func (h *recordingHandler) HandleField(conf defaultsSetter, fieldPath []int) error {
+func (h *recordingHandler) HandleField(field reflect.StructField, value reflect.Value) error {
 	if h.err != nil {
 		return h.err
 	}
-	h.pathsSeen = append(h.pathsSeen, fmt.Sprint(fieldPath))
-	reflect.ValueOf(conf).Elem().FieldByIndex(fieldPath).SetString("handled")
+	h.fieldsSeen = append(h.fieldsSeen, field.Name)
+	value.SetString("handled")
 	return nil
 }
 
 func TestWalkHandlesEveryTaggedField(t *testing.T) {
 	count := 3
 	conf := &walkConf{
-		Top:          "from-env",
-		Other:        "other",
-		Plain:        "plain",
-		Nested:       nestedConf{Marked: "from-env", Plain: "plain"},
-		Ptr:          &nestedConf{Marked: "from-env"},
-		PtrNoDefault: &nestedConf{Marked: "from-env"},
-		Count:        &count,
-		hidden:       "hidden",
+		Top:    "from-env",
+		Other:  "other",
+		Plain:  "plain",
+		Nested: nestedConf{Marked: "from-env", Plain: "plain"},
+		Ptr:    &nestedConf{Marked: "from-env"},
+		Count:  &count,
+		hidden: "hidden",
 	}
 	handler := &recordingHandler{}
-	walker := &Walker[defaultsSetter]{handler: handler}
+	walker := &Walker[any]{handler: handler}
 
 	if err := walker.Walk(conf); err != nil {
 		t.Fatalf("Walk: %v", err)
 	}
 
 	handled := map[string]string{
-		"Top":                 conf.Top,
-		"Nested.Marked":       conf.Nested.Marked,
-		"Ptr.Marked":          conf.Ptr.Marked,
-		"PtrNoDefault.Marked": conf.PtrNoDefault.Marked,
+		"Top":           conf.Top,
+		"Nested.Marked": conf.Nested.Marked,
+		"Ptr.Marked":    conf.Ptr.Marked,
 	}
 	for name, got := range handled {
 		if got != "handled" {
@@ -99,32 +80,30 @@ func TestWalkHandlesEveryTaggedField(t *testing.T) {
 	if conf.NilPtr != nil || *conf.Count != 3 {
 		t.Errorf("a nil pointer and a pointer to a non-struct must stay as they were: %+v", conf)
 	}
-	wantPaths := []string{"[0]", "[3 0]", "[4 0]", "[6 0]"}
-	if !slices.Equal(handler.pathsSeen, wantPaths) {
-		t.Errorf("field paths given to the handler = %q, want %q", handler.pathsSeen, wantPaths)
+	wantFields := []string{"Top", "Marked", "Marked"}
+	if !slices.Equal(handler.fieldsSeen, wantFields) {
+		t.Errorf("fields given to the handler = %q, want %q", handler.fieldsSeen, wantFields)
 	}
 }
 
 func TestWalkReturnsHandlerError(t *testing.T) {
 	handlerErr := errors.New("handler failed")
-	walker := &Walker[defaultsSetter]{handler: &recordingHandler{err: handlerErr}}
-
-	err := walker.Walk(&walkConf{})
-	if !errors.Is(err, handlerErr) {
-		t.Fatalf("Walk error = %v, want it to wrap %v", err, handlerErr)
+	tests := []struct {
+		name    string
+		handler Handler
+		conf    *walkConf
+	}{
+		{"top-level field", &recordingHandler{err: handlerErr}, &walkConf{}},
+		{"field of a nested struct", &nestedOnlyFailingHandler{err: handlerErr}, &walkConf{}},
+		{"field under a pointer", &nestedOnlyFailingHandler{err: handlerErr}, &walkConf{Nested: nestedConf{Marked: "skip"}, Ptr: &nestedConf{}}},
 	}
-	if !strings.HasPrefix(err.Error(), "ftags: ") {
-		t.Fatalf("Walk error = %q, want the ftags prefix", err)
-	}
-}
-
-func TestWalkReturnsNestedHandlerError(t *testing.T) {
-	handlerErr := errors.New("handler failed")
-	walker := &Walker[defaultsSetter]{handler: &nestedOnlyFailingHandler{err: handlerErr}}
-
-	err := walker.Walk(&walkConf{Ptr: &nestedConf{}})
-	if !errors.Is(err, handlerErr) {
-		t.Fatalf("Walk error = %v, want it to wrap %v", err, handlerErr)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			walker := &Walker[any]{handler: tt.handler}
+			if err := walker.Walk(tt.conf); !errors.Is(err, handlerErr) {
+				t.Fatalf("Walk error = %v, want %v", err, handlerErr)
+			}
+		})
 	}
 }
 
@@ -136,30 +115,33 @@ func (h *nestedOnlyFailingHandler) Tag() string {
 	return "mark"
 }
 
-func (h *nestedOnlyFailingHandler) HandleField(_ defaultsSetter, fieldPath []int) error {
-	if len(fieldPath) > 1 {
-		return h.err
+func (h *nestedOnlyFailingHandler) HandleField(field reflect.StructField, value reflect.Value) error {
+	if field.Name != "Marked" || value.String() == "skip" {
+		return nil
 	}
-	return nil
+	return h.err
 }
 
-func TestWalkRejectsWhatIsNotAPointerToStruct(t *testing.T) {
-	number := notAStruct(1)
+func TestWalkIgnoresWhatIsNotAPointerToStruct(t *testing.T) {
+	number := 1
 	tests := []struct {
 		name string
-		conf defaultsSetter
+		conf any
 	}{
 		{"nil", nil},
 		{"nil pointer", (*walkConf)(nil)},
-		{"struct value", valueConf{}},
+		{"struct value", walkConf{Top: "from-env"}},
 		{"pointer to a non-struct", &number},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			walker := &Walker[defaultsSetter]{handler: &recordingHandler{}}
-			err := walker.Walk(tt.conf)
-			if err == nil || !strings.Contains(err.Error(), "ftags: need a pointer to a struct") {
-				t.Fatalf("Walk error = %v, want a pointer-to-struct error", err)
+			handler := &recordingHandler{}
+			walker := &Walker[any]{handler: handler}
+			if err := walker.Walk(tt.conf); err != nil {
+				t.Fatalf("Walk: %v", err)
+			}
+			if len(handler.fieldsSeen) != 0 {
+				t.Fatalf("the handler must not be called, got %q", handler.fieldsSeen)
 			}
 		})
 	}

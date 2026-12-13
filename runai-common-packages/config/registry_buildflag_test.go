@@ -29,11 +29,11 @@ type TestInvalidBuildFlagConfig struct {
 
 func (t *TestInvalidBuildFlagConfig) SetDefaults() {}
 
-func assertBuildFlagDefaults(t *testing.T, r *registry) *TestBuildFlagConfig {
+func assertBuildFlagsNotSet(t *testing.T, r *registry) *TestBuildFlagConfig {
 	t.Helper()
 	conf := r.Get(&TestBuildFlagConfig{}).(*TestBuildFlagConfig)
 	assert.False(t, conf.UseMocks)
-	assert.Equal(t, "community", conf.Edition)
+	assert.Empty(t, conf.Edition)
 	return conf
 }
 
@@ -44,7 +44,7 @@ func TestBuildFlag_WontLoadFromEnv(t *testing.T) {
 
 	r := newRegistry()
 	require.NoError(t, r.Register(&TestBuildFlagConfig{}))
-	conf := assertBuildFlagDefaults(t, r)
+	conf := assertBuildFlagsNotSet(t, r)
 	assert.Equal(t, "val", conf.TestVal1)
 }
 
@@ -54,7 +54,7 @@ func TestBuildFlag_WontLoadFromEnvOnRegisterRoot(t *testing.T) {
 
 	r := newRegistry()
 	require.NoError(t, r.RegisterRoot(&TestBuildFlagConfig{}))
-	assertBuildFlagDefaults(t, r)
+	assertBuildFlagsNotSet(t, r)
 }
 
 func TestBuildFlag_WontLoadFromConfigFile(t *testing.T) {
@@ -68,7 +68,7 @@ test_val1: val
 	r := newRegistry()
 	require.NoError(t, r.SetConfigFiles(f.Name()))
 	require.NoError(t, r.Register(&TestBuildFlagConfig{}))
-	conf := assertBuildFlagDefaults(t, r)
+	conf := assertBuildFlagsNotSet(t, r)
 	assert.Equal(t, "val", conf.TestVal1)
 }
 
@@ -82,13 +82,13 @@ edition: enterprise
 	r := newRegistry()
 	require.NoError(t, r.SetSecretConfigFile(f.Name()))
 	require.NoError(t, r.Register(&TestBuildFlagConfig{}))
-	assertBuildFlagDefaults(t, r)
+	assertBuildFlagsNotSet(t, r)
 }
 
 func TestBuildFlag_SetOverridesStoresTheGivenValues(t *testing.T) {
 	r := newRegistry()
 	require.NoError(t, r.Register(&TestBuildFlagConfig{}))
-	assertBuildFlagDefaults(t, r)
+	assertBuildFlagsNotSet(t, r)
 
 	require.NoError(t, r.SetOverrides(&TestBuildFlagConfig{UseMocks: true, Edition: "enterprise", TestVal1: "val"}))
 	conf := r.Get(&TestBuildFlagConfig{}).(*TestBuildFlagConfig)
@@ -116,6 +116,20 @@ func TestBuildFlag_InvalidFieldFailsRegistration(t *testing.T) {
 	r := newRegistry()
 	assert.ErrorContains(t, r.Register(&TestInvalidBuildFlagConfig{}), "unsupported type int")
 	assert.ErrorContains(t, r.RegisterRoot(&TestInvalidBuildFlagConfig{}), "unsupported type int")
+}
+
+func TestBuildFlag_RegistryReadsBuildFlags(t *testing.T) {
+	previous := BuildFlags
+	t.Cleanup(func() { BuildFlags = previous })
+	BuildFlags = "use_mocks=true,edition=enterprise"
+	t.Setenv("USE_MOCKS", "false")
+	t.Setenv("EDITION", "from-env")
+
+	r := newRegistry()
+	require.NoError(t, r.Register(&TestBuildFlagConfig{}))
+	conf := r.Get(&TestBuildFlagConfig{}).(*TestBuildFlagConfig)
+	assert.True(t, conf.UseMocks)
+	assert.Equal(t, "enterprise", conf.Edition)
 }
 
 type stubBuildFlagTagsWalker struct {

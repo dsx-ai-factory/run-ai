@@ -6,22 +6,18 @@
 package ftags
 
 import (
-	"github.com/dsx-ai-factory/run-ai/runai-common-packages/config/bflags"
+	"reflect"
 )
-
-type defaultsSetter interface {
-	SetDefaults()
-}
 
 type Handler interface {
 	Tag() string
-	HandleField(conf defaultsSetter, fieldPath []int) error
+	HandleField(field reflect.StructField, value reflect.Value) error
 }
 
-func NewSecretTagsWalker[C defaultsSetter]() *Walker[C] {
+func NewSecretTagsWalker[C any]() *Walker[C] {
 	return &Walker[C]{handler: &secretFieldHandler{}}
 }
 
-func NewBuildFlagTagsWalker[C defaultsSetter]() *Walker[C] {
-	return &Walker[C]{handler: &buildFlagHandler{parser: bflags.NewParser()}}
+func NewBuildFlagTagsWalker[C any](rawBuildFlags string) *Walker[C] {
+	return &Walker[C]{handler: &buildFlagHandler{rawBuildFlags: rawBuildFlags}}
 }
