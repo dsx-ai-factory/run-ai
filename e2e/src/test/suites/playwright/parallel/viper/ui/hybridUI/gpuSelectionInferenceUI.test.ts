@@ -95,6 +95,8 @@ for (const viewport of gpuParityViewports) {
                         await page.getByRole('option').filter({ hasText: modelName }).first().click();
                         await expect(compute).toBeVisible();
                         await expect(store).toBeVisible();
+                        await setDevices(page, 2);
+                        await expect(page.locator('[aid=compute-summary-total]')).toHaveText('2');
                         await model.locator('.q-field__focusable-action').click();
                         await expect(compute).toHaveCount(0);
                         await expect(store).toHaveCount(0);
