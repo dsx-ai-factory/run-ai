@@ -39,6 +39,7 @@ import { RunaiToggle } from "@/components/common/runai-toggle";
 import type { IGpuRequestModel } from "@/models/compute-resource.model";
 import type { SupersetDefaultsAllOfCompute, SupersetRulesAllOfCompute } from "@/swagger-models/workloads-client";
 import { GpuRequestType } from "@/swagger-models/assets-service-client";
+import { errorMessages } from "@/common/error-message.constant";
 
 export enum EEmitNames {
   UpdateModelValue = "update:model-value",
@@ -95,9 +96,8 @@ export default defineComponent({
     isFractioningDisabled(): boolean {
       return (
         this.sectionDisabled ||
-        !this.supportGpuFractioning ||
-        this.modelValue.gpuDevicesRequest < 1 ||
-        (this.modelValue.gpuDevicesRequest > 1 && !this.supportMultiFractionGpu)
+        !this.supportsFractioning(this.modelValue.gpuDevicesRequest) ||
+        this.policyLocksFractioning(this.modelValue.gpuRequestType)
       );
     },
     fractioningDisabledTooltip(): string {
@@ -110,11 +110,30 @@ export default defineComponent({
       if (this.modelValue.gpuDevicesRequest > 1 && !this.supportMultiFractionGpu) {
         return "Cluster version does not support GPU fractioning for multiple devices, to enable this set 1 GPU device";
       }
-      return "To use GPU fractioning, set at least 1 GPU device";
+      if (this.modelValue.gpuDevicesRequest < 1) return "To use GPU fractioning, set at least 1 GPU device";
+      return errorMessages.CANT_BE_MODIFIED_POLICY;
     },
   },
   methods: {
+    supportsFractioning(devices: number): boolean {
+      return this.supportGpuFractioning && devices > 0 && (devices === 1 || this.supportMultiFractionGpu);
+    },
+    policyLocksFractioning(type?: GpuRequestType | null): boolean {
+      const rules = this.policyRules;
+      if (rules?.gpuRequestType?.blocked) return !type;
+      if (rules?.gpuRequestType?.canEdit === false) return true;
+      // Whole GPUs omit both fields. A required fraction can be set but cannot be cleared.
+      if (!type) return false;
+      const memory = type === GpuRequestType.Memory;
+      const request = memory ? rules?.gpuMemoryRequest : rules?.gpuPortionRequest;
+      const limit = memory ? rules?.gpuMemoryLimit : rules?.gpuPortionLimit;
+      return (
+        !!rules?.gpuRequestType?.required ||
+        [request, this.supportGpuLimit ? limit : undefined].some((rule) => rule?.required || rule?.canEdit === false)
+      );
+    },
     updateIsFractioning(value: boolean): void {
+      if (this.isFractioningDisabled) return;
       const defaultPortionLimit = this.supportGpuLimit ? this.policyDefaults?.gpuPortionLimit || 0.5 : undefined;
 
       this.$emit(EEmitNames.UpdateModelValue, {
@@ -137,12 +156,29 @@ export default defineComponent({
           gpuPortionLimit: undefined,
           gpuRequestType: undefined,
         });
-      } else {
-        this.$emit(EEmitNames.UpdateModelValue, {
-          ...this.modelValue,
-          gpuDevicesRequest: +gpuDevicesRequest,
-        });
+        return;
       }
+
+      const next = { ...this.modelValue, gpuDevicesRequest: +gpuDevicesRequest };
+      const defaults = this.policyDefaults;
+      // A zero-device reset cleared these fields, and a locked toggle cannot restore them.
+      if (
+        !this.modelValue.gpuDevicesRequest &&
+        defaults?.gpuRequestType &&
+        this.supportsFractioning(next.gpuDevicesRequest) &&
+        this.policyLocksFractioning(defaults.gpuRequestType)
+      ) {
+        if (defaults.gpuRequestType === GpuRequestType.Memory) {
+          next.gpuRequestType = GpuRequestType.Memory;
+          next.gpuMemoryRequest = defaults.gpuMemoryRequest;
+          if (this.supportGpuLimit) next.gpuMemoryLimit = defaults.gpuMemoryLimit;
+        } else if ((defaults.gpuPortionRequest ?? 0) < 1) {
+          next.gpuRequestType = GpuRequestType.Portion;
+          next.gpuPortionRequest = defaults.gpuPortionRequest;
+          if (this.supportGpuLimit) next.gpuPortionLimit = defaults.gpuPortionLimit;
+        }
+      }
+      this.$emit(EEmitNames.UpdateModelValue, next);
     },
   },
 });

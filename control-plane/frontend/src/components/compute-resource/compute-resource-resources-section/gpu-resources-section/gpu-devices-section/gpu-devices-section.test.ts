@@ -9,6 +9,7 @@ import { Quasar } from "quasar";
 import { createTestingPinia } from "@pinia/testing";
 import { setActivePinia } from "pinia";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { errorMessages } from "@/common/error-message.constant";
 import type { IGpuRequestModel } from "@/models/compute-resource.model";
 import type { SupersetDefaultsAllOfCompute, SupersetRulesAllOfCompute } from "@/swagger-models/workloads-client";
 
@@ -89,6 +90,99 @@ describe("gpu-devices-section.vue", () => {
       wrapper = createWrapper({ supportGpuFractioning: false });
       expect(wrapper.findComponent({ name: "runai-toggle" }).props("disable")).toBe(true);
       expect(wrapper.vm.fractioningDisabledTooltip).toBe("GPU fractioning is not supported for the selected cluster");
+    });
+  });
+
+  describe("GPU fractioning policy", () => {
+    const portion = { gpuRequestType: "portion", gpuPortionRequest: 0.25, gpuPortionLimit: 0.5 };
+    const memory = { gpuRequestType: "memory", gpuMemoryRequest: "2G", gpuMemoryLimit: "4G" };
+    const locked = { canEdit: false };
+    const required = { required: true };
+
+    it.each([
+      ["blocked type", {}, { gpuRequestType: { blocked: true } }],
+      ["locked whole GPU", {}, { gpuRequestType: locked }],
+      ["locked type", portion, { gpuRequestType: locked }],
+      ["required type", memory, { gpuRequestType: required }],
+      ["locked percentage", portion, { gpuPortionRequest: locked }],
+      ["required percentage", portion, { gpuPortionRequest: required }],
+      ["locked memory", memory, { gpuMemoryRequest: locked }],
+      ["required memory", memory, { gpuMemoryRequest: required }],
+      ["locked percentage limit", portion, { gpuPortionLimit: locked }],
+      ["required memory limit", memory, { gpuMemoryLimit: required }],
+    ])("prevents toggling a %s and explains why", async (_, request, policyRules) => {
+      wrapper = createWrapper({
+        modelValue: { gpuDevicesRequest: 1, ...request },
+        policyDefaults: request,
+        policyRules,
+      });
+      const toggle = wrapper.findComponent({ name: "runai-toggle" });
+      expect(toggle.props("disable")).toBe(true);
+      expect(toggle.props("tooltip")).toBe(errorMessages.CANT_BE_MODIFIED_POLICY);
+      await toggle.vm.$emit("update:modelValue", !toggle.props("modelValue"));
+      expect(wrapper.emitted("update:model-value")).toBeUndefined();
+    });
+
+    it.each([
+      ["an optional percentage", { gpuPortionRequest: { required: false, canEdit: true } }],
+      ["a locked device count", { gpuDevicesRequest: locked }],
+      ["a lock on the inactive memory field", { gpuMemoryRequest: locked }],
+      ["defaults and no rules", null],
+      ["a policy blocking a previously selected fraction", { gpuRequestType: { blocked: true } }],
+    ])("allows a whole GPU with %s", async (_, policyRules) => {
+      wrapper = createWrapper({
+        modelValue: { gpuDevicesRequest: 1, ...portion },
+        policyDefaults: portion,
+        policyRules,
+      });
+      const toggle = wrapper.findComponent({ name: "runai-toggle" });
+      expect(toggle.props("disable")).toBe(false);
+      expect(toggle.props("tooltip")).toBe("");
+      await toggle.vm.$emit("update:modelValue", false);
+      expect(wrapper.emitted("update:model-value")).toEqual([[{ gpuDevicesRequest: 1 }]]);
+    });
+
+    it("ignores limit rules when GPU limits are unsupported", () => {
+      wrapper = createWrapper({
+        modelValue: { gpuDevicesRequest: 1, ...portion },
+        policyRules: { gpuPortionLimit: locked },
+        supportGpuLimit: false,
+      });
+      expect(wrapper.findComponent({ name: "runai-toggle" }).props("disable")).toBe(false);
+    });
+
+    it("allows enabling a required request when the form starts with whole GPUs", async () => {
+      wrapper = createWrapper({ policyRules: { gpuRequestType: required }, policyDefaults: portion });
+      const toggle = wrapper.findComponent({ name: "runai-toggle" });
+      expect(toggle.props("disable")).toBe(false);
+      await toggle.vm.$emit("update:modelValue", true);
+      expect(wrapper.emitted("update:model-value")).toEqual([[{ gpuDevicesRequest: 1, ...portion }]]);
+    });
+
+    it.each([
+      ["locked type", portion, { gpuRequestType: locked }],
+      ["required type", memory, { gpuRequestType: required }],
+      ["locked percentage", portion, { gpuPortionRequest: locked }],
+      ["locked memory", memory, { gpuMemoryRequest: locked }],
+    ])("restores a %s after resetting the device count", async (_, request, policyRules) => {
+      wrapper = createWrapper({
+        modelValue: { gpuDevicesRequest: 0 },
+        policyRules,
+        policyDefaults: request,
+      });
+      expect(wrapper.vm.fractioningDisabledTooltip).toBe("To use GPU fractioning, set at least 1 GPU device");
+      await wrapper.findComponent({ name: "policy-number-input" }).vm.$emit("update:model-value", 1);
+      expect(wrapper.emitted("update:model-value")).toEqual([[{ gpuDevicesRequest: 1, ...request }]]);
+    });
+
+    it.each([
+      ["the default is editable", {}, portion, 1],
+      ["the default is a whole GPU", { gpuRequestType: locked }, { gpuRequestType: "portion", gpuPortionRequest: 1 }, 1],
+      ["the cluster does not support multiple fractions", { gpuRequestType: locked }, portion, 2],
+    ])("keeps whole GPUs after a reset when %s", async (_, policyRules, policyDefaults, devices) => {
+      wrapper = createWrapper({ modelValue: { gpuDevicesRequest: 0 }, policyRules, policyDefaults });
+      await wrapper.findComponent({ name: "policy-number-input" }).vm.$emit("update:model-value", devices);
+      expect(wrapper.emitted("update:model-value")).toEqual([[{ gpuDevicesRequest: devices }]]);
     });
   });
 
