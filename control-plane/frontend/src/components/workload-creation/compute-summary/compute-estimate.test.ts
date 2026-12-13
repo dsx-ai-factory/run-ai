@@ -7,8 +7,14 @@ import { describe, expect, it } from "vitest";
 import { ENodePoolSchedulingMode as Mode } from "@/models/node-pool.model";
 import { DistributedFramework, GpuRequestType } from "@/swagger-models/workloads-client";
 import { computeSummaryInput } from "./compute-summary-input";
-import { estimateCompute, formatGpu, formatMemory, formatRange, quotaPrecision } from "./compute-estimate";
-import type { ISubmissionQuotaPool } from "./use-submission-quota-pools.composable";
+import {
+  estimateCompute,
+  formatGpu,
+  formatMemory,
+  formatRange,
+  quotaPrecision,
+  type ISubmissionQuotaPool,
+} from "./compute-estimate";
 
 const mixed: ISubmissionQuotaPool = {
   name: "mixed",
@@ -68,6 +74,19 @@ describe("compute estimate", () => {
     expect(result.requested).toEqual({ low: 1, high: 2 });
     expect(result.min).toEqual(result.requested);
     expect(result.max).toEqual({ low: 2.5, high: 5 });
+  });
+
+  it("computes extrema without spreading the inventory into function arguments", () => {
+    const input = computeSummaryInput({ compute: memory, nodePools: ["large"] });
+    const gpuTypes = Array<{ type: string; gpuMemoryBytes: number; totalDevices: number }>(150_000).fill({
+      type: "A100",
+      gpuMemoryBytes: 40e9,
+      totalDevices: 8,
+    });
+    gpuTypes.push({ type: "A100", gpuMemoryBytes: 80e9, totalDevices: 8 });
+    const estimate = estimateCompute(input, [mixed, { ...mixed, name: "large", gpuTypes }]);
+    expect(estimate.max).toEqual({ low: 0.5, high: 1 });
+    expect(estimate.groups[0].eligible).toEqual(["large"]);
   });
 
   it("excludes undersized cards, accepting exact memory and per-node device boundaries", () => {

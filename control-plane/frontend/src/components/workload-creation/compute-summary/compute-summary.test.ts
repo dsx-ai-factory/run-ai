@@ -9,10 +9,9 @@ import { afterEach, describe, expect, it } from "vitest";
 import { ENodePoolSchedulingMode } from "@/models/node-pool.model";
 import type { IUISuperWorkloadSpec } from "@/models/workload.model";
 import { DistributedFramework, GpuRequestType } from "@/swagger-models/workloads-client";
-import { estimateCompute, type TComputeEstimate } from "./compute-estimate";
+import { estimateCompute, type TComputeEstimate, type ISubmissionQuotaPool } from "./compute-estimate";
 import { computeSummaryInput } from "./compute-summary-input";
 import ComputeSummary from "./compute-summary.vue";
-import type { ISubmissionQuotaPool } from "./use-submission-quota-pools.composable";
 
 enableAutoUnmount(afterEach);
 

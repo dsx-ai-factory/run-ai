@@ -8,18 +8,9 @@ import { EIntervalTime } from "@/models/interval.model";
 import { ENodePoolSchedulingMode, getSchedulingMode } from "@/models/node-pool.model";
 import { DEFAULT_NODE_POOL_NAME } from "@/models/resource.model";
 import { orgUnitService } from "@/services/control-plane/org-unit.service/org-unit.service";
-import type { NodepoolGpuTypeDetails } from "@/swagger-models/cluster-service-client";
 import type { Project } from "@/swagger-models/org-unit-service-client";
 import { submissionInventoryKey, useSubmissionInventory } from "../use-submission-inventory.composable";
-
-export interface ISubmissionQuotaPool {
-  name: string;
-  mode: ENodePoolSchedulingMode;
-  gpuTypes?: NodepoolGpuTypeDetails[];
-  guaranteed?: number;
-  allocated?: number;
-  limit?: number;
-}
+import type { ISubmissionQuotaPool } from "./compute-estimate";
 
 function nonNegative(value?: number | null) {
   return value != null && Number.isFinite(value) && value >= 0 ? value : undefined;

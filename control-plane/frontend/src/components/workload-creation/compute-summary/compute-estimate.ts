@@ -3,8 +3,25 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import type { ENodePoolSchedulingMode } from "@/models/node-pool.model";
+import type { NodepoolGpuTypeDetails } from "@/swagger-models/cluster-service-client";
 import type { IComputeSummaryGroup, IComputeSummaryInput } from "./compute-summary-input";
-import type { ISubmissionQuotaPool } from "./use-submission-quota-pools.composable";
+
+export interface ISubmissionQuotaPool {
+  name: string;
+  mode: ENodePoolSchedulingMode;
+  gpuTypes?: NodepoolGpuTypeDetails[];
+  guaranteed?: number;
+  allocated?: number;
+  limit?: number;
+}
+
+// Fractional requests can sum to slightly more than an exact guarantee or limit.
+export const GPU_TOLERANCE = 1e-9;
+
+export function exceedsGpu(amount: number, bound: number) {
+  return amount - bound > GPU_TOLERANCE;
+}
 
 export interface IGpuRange {
   low: number;
@@ -27,37 +44,49 @@ function gpuLimit(pools: ISubmissionQuotaPool[]) {
   return pools.reduce((sum, pool) => sum + (pool.limit ?? Infinity), 0);
 }
 
-function estimateGroup(group: IComputeSummaryGroup, pools: ISubmissionQuotaPool[]) {
-  const { devices, gpuType, memory, nodePools } = group;
+function matchPools({ devices, gpuType, memory, nodePools }: IComputeSummaryGroup, pools: ISubmissionQuotaPool[]) {
+  const selected = new Set(nodePools);
   const incompatible: string[] = [];
   const matchingPools: ISubmissionQuotaPool[] = [];
-  const capacities: number[] = [];
+  let smallest = Infinity;
+  let largest = 0;
   let unknownCapacity = false;
 
   for (const pool of pools) {
-    if (nodePools.length && !nodePools.includes(pool.name)) continue;
+    if (selected.size && !selected.has(pool.name)) continue;
     if (!pool.gpuTypes) {
       matchingPools.push(pool);
       unknownCapacity = true;
       continue;
     }
-    const matches = pool.gpuTypes.filter((gpu) => {
-      if (gpuType && gpu.type !== gpuType) return false;
-      if (devices > (gpu.maxDevicesPerNode ?? gpu.totalDevices)) return false;
-      return memory.type !== "memory" || !gpu.gpuMemoryBytes || gpu.gpuMemoryBytes >= memory.bytes;
-    });
-    if (!matches.length && devices > 0) incompatible.push(pool.name);
-    else matchingPools.push(pool);
-    for (const gpu of matches) {
-      if (gpu.gpuMemoryBytes) capacities.push(gpu.gpuMemoryBytes);
-      else unknownCapacity = true;
+
+    let matches = false;
+    for (const gpu of pool.gpuTypes) {
+      if (gpuType && gpu.type !== gpuType) continue;
+      if (devices > (gpu.maxDevicesPerNode ?? gpu.totalDevices)) continue;
+      const bytes = gpu.gpuMemoryBytes;
+      if (memory.type === "memory" && bytes && bytes < memory.bytes) continue;
+      matches = true;
+      if (!bytes) {
+        unknownCapacity = true;
+        continue;
+      }
+      smallest = Math.min(smallest, bytes);
+      largest = Math.max(largest, bytes);
     }
+    if (matches || !devices) matchingPools.push(pool);
+    else incompatible.push(pool.name);
   }
 
-  // An absolute request can consume different fractions on different cards.
   // Missing capacity is unknown, never a zero-cost request.
-  const capacity =
-    !unknownCapacity && capacities.length ? { low: Math.min(...capacities), high: Math.max(...capacities) } : undefined;
+  const capacity = !unknownCapacity && largest ? { low: smallest, high: largest } : undefined;
+  return { matchingPools, incompatible, capacity };
+}
+
+function estimateGroup(group: IComputeSummaryGroup, pools: ISubmissionQuotaPool[]) {
+  const { devices, gpuType, memory } = group;
+  const { matchingPools, incompatible, capacity } = matchPools(group, pools);
+  // An absolute request can consume different fractions on different cards.
   let fraction: IGpuRange | undefined;
   let bytes: IGpuRange | undefined;
   if (memory.type === "memory") {
@@ -98,7 +127,7 @@ function projectQuota(pools: ISubmissionQuotaPool[]): IQuotaEstimate | undefined
     // Missing usage must not hide a known guarantee or imply that the full quota is free.
     inUse = inUse != null && pool.allocated != null ? inUse + pool.allocated : undefined;
   }
-  return { guaranteed, inUse, limit, overQuotaAllowed: limit > guaranteed };
+  return { guaranteed, inUse, limit, overQuotaAllowed: exceedsGpu(limit, guaranteed) };
 }
 
 export function estimateCompute(input: IComputeSummaryInput, pools: ISubmissionQuotaPool[]) {
@@ -140,7 +169,7 @@ export function formatGpu(value: number, precision = 3): string {
 
 // Show the difference when a rounded projection would look exactly equal to the guarantee.
 export function quotaPrecision(projected?: number, guaranteed?: number): number {
-  if (projected == null || guaranteed == null || Math.abs(projected - guaranteed) <= 1e-9) return 3;
+  if (projected == null || guaranteed == null || Math.abs(projected - guaranteed) <= GPU_TOLERANCE) return 3;
   if (formatGpu(projected) !== formatGpu(guaranteed)) return 3;
   return formatGpu(projected, 6) === formatGpu(guaranteed, 6) ? 9 : 6;
 }

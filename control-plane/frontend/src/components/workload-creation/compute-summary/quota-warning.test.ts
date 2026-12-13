@@ -8,9 +8,8 @@ import { ENodePoolSchedulingMode } from "@/models/node-pool.model";
 import type { IUISuperWorkloadSpec } from "@/models/workload.model";
 import { DistributedFramework, GpuRequestType, Preemptibility } from "@/swagger-models/workloads-client";
 import { computeSummaryInput } from "./compute-summary-input";
-import { estimateCompute } from "./compute-estimate";
+import { estimateCompute, type ISubmissionQuotaPool } from "./compute-estimate";
 import { canSetPreemptible, quotaWarning } from "./quota-warning";
-import type { ISubmissionQuotaPool } from "./use-submission-quota-pools.composable";
 
 const pool: ISubmissionQuotaPool = {
   name: "pool",

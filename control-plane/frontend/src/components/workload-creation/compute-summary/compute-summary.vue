@@ -43,7 +43,7 @@
         <div class="summary-row">
           <span>GPU memory</span>
           <span>
-            <span v-if="projected != null" :class="{ exceeded: projected - quota.guaranteed > 1e-9 }">{{
+            <span v-if="projected != null" :class="{ exceeded: exceedsGpu(projected, quota.guaranteed) }">{{
               formatGpu(projected, precision)
             }}</span>
             <span v-else>—</span>
@@ -95,7 +95,7 @@
 import { computed } from "vue";
 import { ENotificationBarVariant, NotificationAlertBar } from "@/components/common/notification-alert-bar";
 import DOCS from "@/constants/docs";
-import { formatGpu, formatRange, quotaPrecision, type TComputeEstimate } from "./compute-estimate";
+import { exceedsGpu, formatGpu, formatRange, quotaPrecision, type TComputeEstimate } from "./compute-estimate";
 import { quotaWarning } from "./quota-warning";
 import ComputeGroup from "./compute-group.vue";
 import ScalingRows from "./scaling-rows.vue";
