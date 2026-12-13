@@ -105,6 +105,34 @@ for (const viewport of gpuParityViewports) {
                 expect(request.postDataJSON().spec.nodePools).toEqual(names);
             });
 
+            test('GPU percentage entry keeps a decimal request and accepts whole percentages off the tens grid', async ({
+                page,
+                openTraining
+            }) => {
+                await mockPoolInventory(page, pools, names);
+                await openTraining();
+                await setDevices(page, 1);
+                await page.locator('[aid=gpu-fraction-toggle]').click();
+                const request = page.locator('[aid=gpu-request-input]');
+                await fillNumber(page, 'gpu-request-input', 25);
+                expect(await request.evaluate((field: HTMLInputElement) => field.validity.stepMismatch)).toBe(
+                    false
+                );
+                await request.press('ArrowDown');
+                await expect(request).toHaveValue('24');
+                await fillNumber(page, 'gpu-request-input', 50.1);
+                await expect(request).toHaveValue('50.1');
+                await expect(page.locator('[aid=compute-summary-total]')).toHaveText('0.501');
+                await expect(page.locator('[aid=project-quota]')).toContainText('1.501 / 3');
+                await page.getByRole('textbox', { name: 'Image URL' }).fill(image);
+                const submission = await captureBlockedWorkloadSubmission(
+                    page,
+                    '/api/v1/workloads/trainings',
+                    page.getByRole('button', { name: /^Create training$/i })
+                );
+                expect(submission.postDataJSON().spec.compute.gpuPortionRequest).toBe(0.501);
+            });
+
             test('a locked preemptibility policy only suggests changes the user can make', async ({
                 page,
                 openTraining

@@ -130,6 +130,43 @@ describe("gpu-memory-section.vue", () => {
       expect(vm.gpuPortionRequest).toBe(25);
       expect(vm.gpuPortionLimit).toBe(75);
     });
+    it.each([
+      [0.501, 0.755, "50.1", "75.5"],
+      [0.005, 0.015, "0.5", "1.5"],
+      [0.29, 0.57, "29", "57"],
+    ] as const)(
+      "shows the full percentage for request %s and limit %s",
+      (gpuPortionRequest, gpuPortionLimit, request, limit) => {
+        wrapper = createWrapper({
+          modelValue: { ...defaultModelValue, gpuPortionRequest, gpuPortionLimit },
+          supportGpuLimit: true,
+        });
+        const inputs = wrapper.findAll<HTMLInputElement>('input[type="number"]');
+        expect(inputs.map((input) => input.element.value)).toEqual([request, limit]);
+        expect(inputs.map((input) => input.element.validity.stepMismatch)).toEqual([false, false]);
+      },
+    );
+
+    it("converts fractional policy constraints without rounding to whole percentages", () => {
+      wrapper = createWrapper({
+        policyRules: { gpuPortionRequest: { min: 0.005, step: 0.001, max: 0.995 }, gpuPortionLimit: { step: 0.05 } },
+        supportGpuLimit: true,
+      });
+      const [request, limit] = wrapper.findAll('input[type="number"]');
+      expect(request.attributes()).toMatchObject({ min: "0.5", step: "0.1", max: "99.5" });
+      expect(limit.attributes("step")).toBe("5");
+    });
+
+    it("keeps an entered percentage when raising the request above a smaller limit", async () => {
+      wrapper = createWrapper({ supportGpuLimit: true });
+      const [input] = wrapper.findAllComponents({ name: "policy-number-input" });
+      await input.vm.$emit("update:model-value", "57.1");
+      expect(wrapper.emitted("update:model-value")?.at(-1)?.[0]).toMatchObject({
+        gpuPortionRequest: 0.571,
+        gpuPortionLimit: 0.571,
+      });
+    });
+
     it("computes gpuMemoryRequest and gpuMemoryLimit correctly", () => {
       wrapper = createWrapper({
         modelValue: {

@@ -25,7 +25,7 @@
           aid="gpu-request-input"
           label="Request"
           :min-value="0"
-          :input-step="10"
+          input-step="any"
           :max-value="99"
           :rules="[isValidPortionRequest]"
           :model-value="gpuPortionRequest"
@@ -43,7 +43,7 @@
           label="Limit"
           :model-value="gpuPortionLimit"
           :min-value="0"
-          :input-step="10"
+          input-step="any"
           :max-value="100"
           :disable="sectionDisabled"
           @update:model-value="updateGpuPortionLimit"
@@ -114,6 +114,15 @@ import { errorMessagesUtils } from "@/common/error-message.constant";
 
 const GPU_PORTION_FACTOR = 100;
 const PortionRequestMax = 99;
+
+// Convert units without turning 50.1% into 50% or 0.29 into 28.999999999999996%.
+function portionToPercent(portion: number): number {
+  return Number((portion * GPU_PORTION_FACTOR).toPrecision(15));
+}
+
+function percentToPortion(percent: string): number {
+  return Number((Number(percent) / GPU_PORTION_FACTOR).toPrecision(15));
+}
 
 function memoryInUnit(quantity: string | null | undefined, unit: EMemoryUnitValue): number | null {
   if (!quantity) return null;
@@ -206,11 +215,11 @@ export default defineComponent({
     },
     gpuPortionRequest(): number {
       if (!this.modelValue.gpuPortionRequest) return 0;
-      return +(this.modelValue.gpuPortionRequest * GPU_PORTION_FACTOR).toFixed(0);
+      return portionToPercent(this.modelValue.gpuPortionRequest);
     },
     gpuPortionLimit(): number | null {
       if (!this.modelValue.gpuPortionLimit) return null;
-      return +(this.modelValue.gpuPortionLimit * GPU_PORTION_FACTOR).toFixed(0);
+      return portionToPercent(this.modelValue.gpuPortionLimit);
     },
     gpuMemoryRequest(): number | null {
       return memoryInUnit(this.modelValue.gpuMemoryRequest, this.gpuMemoryRequestUnit);
@@ -267,7 +276,7 @@ export default defineComponent({
     },
     // Portion
     updateGpuPortionRequest(gpuPortionRequest: string): void {
-      const request: number = +gpuPortionRequest / GPU_PORTION_FACTOR;
+      const request: number = percentToPortion(gpuPortionRequest);
       const portionLimit = this.modelValue.gpuPortionLimit;
       if (portionLimit && request > portionLimit) {
         this.$emit("update:model-value", {
@@ -283,7 +292,7 @@ export default defineComponent({
       }
     },
     updateGpuPortionLimit(gpuPortionLimit: string): void {
-      const limit: number | null = gpuPortionLimit === "" ? null : +gpuPortionLimit / GPU_PORTION_FACTOR;
+      const limit: number | null = gpuPortionLimit === "" ? null : percentToPortion(gpuPortionLimit);
       this.$emit("update:model-value", {
         ...this.modelValue,
         gpuPortionLimit: limit,
@@ -333,24 +342,12 @@ export default defineComponent({
     },
     convertGpuPortionRules(portionRules: NumberRules): NumberRules | undefined {
       if (!portionRules) return undefined;
-      let convertedMax;
-      let convertedMin;
-      let convertedStep;
-
-      if (portionRules.max) {
-        convertedMax = +(portionRules.max * GPU_PORTION_FACTOR).toFixed(0);
-      }
-      if (portionRules.min) {
-        convertedMin = +(portionRules.min * GPU_PORTION_FACTOR).toFixed(0);
-      }
-      if (portionRules.step) {
-        convertedStep = +(portionRules.step * GPU_PORTION_FACTOR).toFixed(0);
-      }
+      const { min, max, step } = portionRules;
       return {
         ...portionRules,
-        max: convertedMax,
-        min: convertedMin,
-        step: convertedStep,
+        min: min == null ? undefined : portionToPercent(min),
+        max: max == null ? undefined : portionToPercent(max),
+        step: step == null ? undefined : portionToPercent(step),
       };
     },
     // Rules
