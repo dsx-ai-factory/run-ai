@@ -209,6 +209,11 @@ export class BrowserEngine {
         }
 
         const videoPath = await video.path();
+        // A test skipped right after the browser starts has no frames, so Playwright never creates the file.
+        if (!fs.existsSync(videoPath)) {
+            logger.warn(`No video file at ${videoPath} - skipping video save`);
+            return newVideoFullPath;
+        }
         fs.renameSync(videoPath, newVideoFullPath);
         return newVideoFullPath;
     }
