@@ -152,6 +152,43 @@ describe("ComputeSummary", () => {
     );
   });
 
+  it.each([
+    [0.6665, "1.9995", false],
+    [0.6667, "2.0001", true],
+  ] as const)("keeps replica and worker bounds consistent with quota at %s GPU per pod", (portion, max, warns) => {
+    const compute = { ...half, gpuPortionRequest: portion };
+    const bounds = { minReplicas: 1, maxReplicas: 3 };
+    const pools = [{ ...pool, allocated: 0, guaranteed: 2 }];
+    const replicas = render(estimate({ compute, autoscaling: bounds }, pools));
+    const workers = render(
+      estimate({ compute, distributedFramework: DistributedFramework.PyTorch, numWorkers: 3, ...bounds }, pools),
+    );
+
+    for (const wrapper of [replicas, workers]) {
+      expect(wrapper.get("[aid=project-quota]").text()).toContain(max + " / 2");
+      expect(wrapper.find("[aid=quota-warning]").exists()).toBe(warns);
+      expect(wrapper.get(".scaling-rows").text()).toContain(portion + " devices");
+      expect(wrapper.get(".scaling-rows").text()).toContain(max + " devices");
+    }
+    expect(workers.text()).toContain(`3 workers × ${portion} GPU`);
+  });
+
+  it("uses the same precision for both roles in a distributed inference formula near quota", () => {
+    const leader = { compute: { ...half, gpuPortionRequest: 0.4998 } };
+    const worker = { compute: { ...half, gpuPortionRequest: 0.5001 } };
+    const wrapper = render(estimate({ leader, worker, workers: 1 }, [{ ...pool, allocated: 0, guaranteed: 1 }]));
+    expect(wrapper.get("[aid=compute-summary-total]").text()).toBe("0.9999");
+    expect(wrapper.text()).toContain("leader × 0.4998 GPU + 1 worker × 0.5001 GPU");
+  });
+
+  it("keeps precise percentages near quota without expanding CPU or memory labels", () => {
+    const compute = { ...half, gpuPortionRequest: 0.4999996, cpuCoreRequest: 1.23456 };
+    const wrapper = render(estimate({ gpuType: "A100", compute }, [{ ...pool, allocated: 0, guaranteed: 0.5 }]));
+    expect(wrapper.get("[aid=compute-summary-total]").text()).toBe("0.4999996");
+    expect(wrapper.text()).toContain("20 GB (49.99996%)");
+    expect(wrapper.text()).toContain("1.235 cores");
+  });
+
   it("shows elastic worker bounds alongside the current training total including the master", () => {
     const worker = {
       distributedFramework: DistributedFramework.PyTorch,

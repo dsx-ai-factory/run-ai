@@ -9,10 +9,10 @@
     <div class="block-section" :class="{ distributed: first.role }">
       <h3 v-if="!asset">This workload</h3>
       <template v-for="group in estimate.groups" :key="group.role ?? 'single'">
-        <compute-group :group="group" />
+        <compute-group :group="group" :precision="precision" />
         <div v-if="group.elastic" class="separated">
           <div class="text-b-body1-md elasticity">Workers elasticity</div>
-          <scaling-rows :group="group" />
+          <scaling-rows :group="group" :precision="precision" />
         </div>
       </template>
       <div v-if="first.role === 'leader'" class="separated summary-row replicas">
@@ -29,7 +29,7 @@
 
     <div v-if="estimate.scaling === 'replicas'" class="block-section">
       <h3>Replica autoscaling</h3>
-      <scaling-rows :group="first" />
+      <scaling-rows :group="first" :precision="precision" />
     </div>
 
     <div v-if="!asset" class="block-section" aid="project-quota">
@@ -134,16 +134,17 @@ const limitMessage = computed(() => {
 
 const formula = computed(() => {
   const [primary, secondary] = props.estimate.groups;
-  const gpu = formatRange(primary.perPod);
+  const gpu = formatRange(primary.perPod, 1, precision.value);
+  const secondaryGpu = formatRange(secondary?.perPod, 1, precision.value);
   const workersLabel = (count: number) => `${count} ${count === 1 ? "worker" : "workers"}`;
   if (primary.role === "leader") {
     const workers = secondary
-      ? ` + ${workersLabel(secondary.workersPerReplica ?? secondary.count)} × ${formatRange(secondary.perPod)} GPU`
+      ? ` + ${workersLabel(secondary.workersPerReplica ?? secondary.count)} × ${secondaryGpu} GPU`
       : "";
     return `${primary.count} rep × (leader × ${gpu} GPU${workers})`;
   }
   if (primary.role === "worker") {
-    const master = secondary ? ` + master × ${formatRange(secondary.perPod)} GPU` : "";
+    const master = secondary ? ` + master × ${secondaryGpu} GPU` : "";
     return `(${workersLabel(primary.count)} × ${gpu} GPU${master})`;
   }
   if (primary.unit === "pod") return `(${primary.count} pods × ${gpu} GPU)`;

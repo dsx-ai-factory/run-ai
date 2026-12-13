@@ -42,9 +42,9 @@
 import { computed } from "vue";
 import { formatGpu, formatMemory, formatRange, type TGroupEstimate } from "./compute-estimate";
 
-const props = defineProps<{ group: TGroupEstimate }>();
+const props = defineProps<{ group: TGroupEstimate; precision: number }>();
 const roleLabels = { worker: "Workers", leader: "Leader", master: "Master" };
-const percent = computed(() => `${formatRange(props.group.fraction, 100)}%`);
+const percent = computed(() => `${formatRange(props.group.fraction, 100, props.precision)}%`);
 const showCpu = computed(() => {
   const { devices, role, cpuCores, cpuMemoryBytes, higherCpuLimit } = props.group;
   return !devices || role || cpuCores || cpuMemoryBytes || higherCpuLimit;
