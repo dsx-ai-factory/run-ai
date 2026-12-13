@@ -127,14 +127,17 @@ export type TComputeEstimate = ReturnType<typeof estimateCompute>;
 
 export function formatGpu(value: number, precision = 3): string {
   if (precision === 3 && value > 0 && value < 0.001) return "<0.001";
-  return value.toFixed(precision).replace(/\.?0+$/, "");
+  // Normalize multiplication noise before rounding a decimal tie, e.g. 3 × 51.25% vs 2 × 76.875%.
+  const scale = 10 ** precision;
+  const scaled = Number((value * scale).toPrecision(15));
+  return (Math.round(scaled) / scale).toFixed(precision).replace(/\.?0+$/, "");
 }
 
 // Show the difference when a rounded projection would look exactly equal to the guarantee.
 export function quotaPrecision(projected?: number, guaranteed?: number): number {
   if (projected == null || guaranteed == null || Math.abs(projected - guaranteed) <= 1e-9) return 3;
   if (formatGpu(projected) !== formatGpu(guaranteed)) return 3;
-  return projected.toFixed(6) === guaranteed.toFixed(6) ? 9 : 6;
+  return formatGpu(projected, 6) === formatGpu(guaranteed, 6) ? 9 : 6;
 }
 
 export function formatRange(value: IGpuRange | undefined, factor = 1, precision = 3): string {

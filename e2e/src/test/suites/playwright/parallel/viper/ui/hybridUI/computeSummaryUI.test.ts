@@ -173,6 +173,27 @@ for (const viewport of gpuParityViewports) {
                 await expect(page.locator('[aid=gpu-devices-input]')).toHaveValue('2');
             });
 
+            test('equivalent fractional GPU requests round consistently at a decimal midpoint', async ({
+                page,
+                openTraining
+            }) => {
+                await mockPoolInventory(page, pools, names);
+                await openTraining();
+                await setDevices(page, 2);
+                await page.locator('[aid=gpu-fraction-toggle]').click();
+                const total = page.locator('[aid=compute-summary-total]');
+                const quota = page.locator('[aid=project-quota]');
+                await fillNumber(page, 'gpu-request-input', 76.875);
+                await expect(total).toHaveText('1.538');
+                await setDevices(page, 3);
+                await fillNumber(page, 'gpu-request-input', 51.25);
+                await expect(total).toHaveText('1.538');
+                await expect(quota).toContainText('2.538 / 3');
+                await fillNumber(page, 'gpu-request-input', 66.65);
+                await expect(quota).toContainText('2.9995 / 3');
+                await expect(page.locator('[aid=quota-warning]')).toBeHidden();
+            });
+
             test('GPU memory entry accepts single MB and hundredths of GB in requests and limits', async ({
                 page,
                 openTraining

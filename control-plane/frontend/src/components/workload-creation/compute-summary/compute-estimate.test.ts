@@ -172,6 +172,25 @@ describe("compute estimate", () => {
 });
 
 describe("compute estimate formatting", () => {
+  it.each([
+    [3 * 0.5125, "1.538"],
+    [2 * 0.76875, "1.538"],
+    [3 * 0.5125 + 0.25, "1.788"],
+    [2 * 0.33325, "0.667"],
+    [2 * 0.33375, "0.668"],
+    [1.53749999, "1.537"],
+    [1.53750001, "1.538"],
+  ] as const)("rounds the decimal demand %s consistently across device counts", (value, expected) => {
+    expect(formatGpu(value)).toBe(expected);
+  });
+
+  it("retains extra precision when a decimal midpoint would round up to quota", () => {
+    expect(quotaPrecision(3 * 0.6665, 2)).toBe(6);
+    expect(formatGpu(3 * 0.6665, 6)).toBe("1.9995");
+    expect(quotaPrecision(0.4999995, 0.5)).toBe(9);
+    expect(formatGpu(0.4999995, 9)).toBe("0.4999995");
+  });
+
   it("keeps small positive quantities visible and collapses ranges with identical rounded ends", () => {
     expect(formatGpu(0)).toBe("0");
     expect(formatGpu(0.0001)).toBe("<0.001");
