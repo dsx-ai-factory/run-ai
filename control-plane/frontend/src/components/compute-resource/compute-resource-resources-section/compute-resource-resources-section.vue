@@ -22,7 +22,18 @@
       @update:model-value="updateResources"
       @validation-state-changed="cpuResourcesHasError = $event"
       section-title="Set the resources"
-    />
+    >
+      <template #gpu-type>
+        <gpu-model-select
+          :model-value="resourcesModel.gpuType"
+          :gpu-types="gpuTypes"
+          :loading="inventoryLoading"
+          :failed="inventoryFailed"
+          @update:model-value="updateResources({ ...resourcesModel, gpuType: $event })"
+          @retry="retryInventory"
+        />
+      </template>
+    </compute-resource-section-layout>
 
     <runai-folding-sub-section
       label="Extended resources"
@@ -54,9 +65,12 @@ import { LargeShmToggle } from "../large-shm-toggle";
 import { computeResourceUtil } from "@/utils/compute-resource.util";
 import { ComputeResourceSectionLayout } from "./compute-resource-section-layout";
 import { RunaiFoldingSubSection } from "@/components/common/runai-folding-sub-section";
+import GpuModelSelect from "./gpu-resources-section/gpu-model-select.vue";
+import { useProjectGpuInventory } from "@/components/workload-creation/hybrid-compute-resource-section/use-project-gpu-inventory";
 
 export default defineComponent({
   components: {
+    GpuModelSelect,
     RunaiExpansionItem,
     ExtendedResources,
     LargeShmToggle,
@@ -65,6 +79,8 @@ export default defineComponent({
   },
   emits: ["update-resources-model", "update-shm-request", "update-extended-resources", "is-section-invalid"],
   props: {
+    clusterId: String,
+    projectId: String,
     resourcesModel: {
       type: Object as PropType<IResourcesSectionModel>,
       required: true,
@@ -94,6 +110,12 @@ export default defineComponent({
       cpuResourcesHasError: false,
     };
   },
+  setup(props) {
+    return useProjectGpuInventory(
+      () => props.clusterId,
+      () => props.projectId,
+    );
+  },
   computed: {
     hasFoldingSubSectionErrors(): boolean {
       return this.moreSettingsHasError || this.cpuResourcesHasError;
@@ -120,3 +142,9 @@ export default defineComponent({
   },
 });
 </script>
+
+<style lang="scss" scoped>
+.compute-resource-resources-section {
+  --gpu-model-min-width: 250px;
+}
+</style>

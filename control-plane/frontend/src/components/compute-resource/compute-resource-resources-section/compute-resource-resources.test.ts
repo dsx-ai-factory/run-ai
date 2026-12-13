@@ -4,7 +4,7 @@
  */
 
 import type { VueWrapper } from "@vue/test-utils";
-import { mount } from "@vue/test-utils";
+import { flushPromises, mount } from "@vue/test-utils";
 import ComputeResourceResources from "./compute-resource-resources-section.vue";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { Quasar } from "quasar";
@@ -13,6 +13,10 @@ import { createTestingPinia } from "@pinia/testing";
 import { setActivePinia } from "pinia";
 import { GpuRequestType, type ExtendedResource } from "@/swagger-models/assets-service-client";
 import type { IResourcesSectionModel } from "@/models/compute-resource.model";
+import type { RunaiSelect } from "@/components/common/runai-select";
+import { clusterService } from "@/services/control-plane/cluster.service/cluster.service";
+import { orgUnitService } from "@/services/control-plane/org-unit.service/org-unit.service";
+import type { Project } from "@/swagger-models/org-unit-service-client";
 
 const pinia = createTestingPinia({ createSpy: vi.fn });
 
@@ -44,6 +48,8 @@ describe("compute-resource-resources-section.vue", () => {
     });
   });
   afterEach(() => {
+    computeResourceCmp.unmount();
+    vi.restoreAllMocks();
     vi.clearAllMocks();
     vi.resetAllMocks();
   });
@@ -51,6 +57,33 @@ describe("compute-resource-resources-section.vue", () => {
   test("component is loading properly", () => {
     expect(computeResourceCmp.html()).toContain("Resources");
     expect(computeResourceCmp.classes()).toContain("compute-resource-resources-section");
+  });
+
+  test("offers Any without a cluster and retains a saved GPU type even when unavailable", async () => {
+    const select = computeResourceCmp.getComponent<typeof RunaiSelect>(".gpu-model-select");
+    expect(select.props("options")).toEqual([{ label: "Any", value: "any" }]);
+    await computeResourceCmp.setProps({
+      resourcesModel: { ...computeResourceCmp.props("resourcesModel"), gpuType: "A100" },
+    });
+    expect(select.props("modelValue")).toBe("A100");
+    expect(select.props("options")).toContainEqual({ label: "A100", value: "A100", disable: true });
+    expect(computeResourceCmp.emitted("update-resources-model")).toBeUndefined();
+  });
+
+  test("lists cluster GPU types and narrows them to the selected project", async () => {
+    vi.spyOn(clusterService, "getNodepoolsMinimal").mockResolvedValue([
+      { id: "1", name: "gpu-a", clusterId: "cluster", gpuTypes: [{ type: "A100", totalDevices: 4 }] },
+      { id: "2", name: "gpu-b", clusterId: "cluster", gpuTypes: [{ type: "H100", totalDevices: 1 }] },
+    ]);
+    vi.spyOn(orgUnitService, "getProject").mockResolvedValue({ resources: [{ nodePool: { id: "2" } }] } as Project);
+    await computeResourceCmp.setProps({ clusterId: "cluster" });
+    await flushPromises();
+    const select = computeResourceCmp.getComponent<typeof RunaiSelect>(".gpu-model-select");
+    const options = () => select.props("options").map((option) => (typeof option === "object" ? option.value : option));
+    expect(options()).toEqual(["any", "A100", "H100"]);
+    await computeResourceCmp.setProps({ projectId: "project" });
+    await flushPromises();
+    expect(options()).toEqual(["any", "H100"]);
   });
 
   test("component will emit the correct data when receiving new data from the shm-toggle component", async () => {

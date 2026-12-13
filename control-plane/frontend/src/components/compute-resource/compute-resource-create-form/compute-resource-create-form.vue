@@ -4,7 +4,13 @@
 -->
 
 <template>
-  <section class="compute-resource-create-form">
+  <compute-summary-layout
+    class="compute-resource-create-form"
+    asset
+    :spec="{ compute: computeModel.spec }"
+    :cluster-id="parentClusterId || undefined"
+    :project-id="scopeModel.projectId?.toString()"
+  >
     <runai-form-wrapper class="compute-resource-form" :form-state="computeModel" :enter-callback="save">
       <q-form ref="elComputeResourceForm">
         <runai-scope-section
@@ -31,6 +37,8 @@
         <transition name="fade">
           <compute-resource-resources-section
             v-if="isScopeSelected"
+            :cluster-id="parentClusterId || undefined"
+            :project-id="scopeModel.projectId?.toString()"
             :resources-model="resourceSectionModel"
             :large-shm-request="computeModel.spec.largeShmRequest || false"
             :extended-resources="computeModel.spec.extendedResources || []"
@@ -70,10 +78,11 @@
         </section>
       </q-form>
     </runai-form-wrapper>
-  </section>
+  </compute-summary-layout>
 </template>
 
 <script lang="ts">
+import { ComputeSummaryLayout } from "@/components/workload-creation/compute-summary";
 import { defineComponent, type PropType } from "vue";
 // Components
 import { RunaiFormWrapper } from "@/components/common/runai-form-wrapper";
@@ -108,6 +117,7 @@ export interface ISectionValidation {
 
 export default defineComponent({
   components: {
+    ComputeSummaryLayout,
     RunaiFormWrapper,
     RunaiNameSection,
     ComputeResourceResourcesSection,
@@ -215,6 +225,7 @@ export default defineComponent({
     updateResourceSectionModel(resourceSectionModel: IResourcesSectionModel): void {
       this.computeModel.spec = {
         ...this.computeModel.spec,
+        gpuType: resourceSectionModel.gpuType,
         gpuRequestType: resourceSectionModel.gpuRequestType,
         gpuDevicesRequest: resourceSectionModel.gpuDevicesRequest,
         gpuPortionLimit: resourceSectionModel.gpuPortionLimit,
@@ -289,9 +300,3 @@ export default defineComponent({
   },
 });
 </script>
-
-<style lang="scss" scoped>
-.runai-form-wrapper {
-  width: 800px;
-}
-</style>

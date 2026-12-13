@@ -58,28 +58,16 @@
       </template>
 
       <template #gpu-type v-if="!hideGpuResources">
-        <div class="gpu-model-field b-mb-m">
-          <span class="gpu-model-field-sizer" aria-hidden="true" :data-labels="gpuTypeSizingLabels" />
-          <runai-select
-            class="gpu-model-select"
-            aid="gpu-model-select"
-            label="GPU type"
-            stack-label
-            unclearable
-            emit-value
-            selected-ellipsis
-            :model-value="workloadSpec.gpuType || 'any'"
-            :options="gpuTypeOptions"
-            :disable="sectionDisabled || policy?.rules?.gpuType?.canEdit === false"
-            :loading="inventoryLoading"
-            :policy-rules="policy?.rules?.gpuType ? { ...policy.rules.gpuType, isClosedList: true } : undefined"
-            @update:model-value="updateGpuType"
-          />
-        </div>
-        <div v-if="inventoryFailed" role="status" class="text-b-body1">
-          GPU types could not be loaded.
-          <q-btn flat dense no-caps label="Retry" @click="retryInventory" />
-        </div>
+        <gpu-model-select
+          :model-value="workloadSpec.gpuType"
+          :gpu-types="gpuTypes"
+          :rules="policy?.rules?.gpuType"
+          :disabled="sectionDisabled"
+          :loading="inventoryLoading"
+          :failed="inventoryFailed"
+          @update:model-value="updateGpuType"
+          @retry="retryInventory"
+        />
       </template>
       <template #below-gpu-resources-section>
         <gpu-sharing-mode
@@ -220,7 +208,7 @@
 import { defineComponent, type PropType } from "vue";
 // Components
 import GpuSharingMode from "./gpu-sharing-mode.vue";
-import { RunaiSelect } from "@/components/common/runai-select";
+import GpuModelSelect from "@/components/compute-resource/compute-resource-resources-section/gpu-resources-section/gpu-model-select.vue";
 import { useProjectGpuInventory } from "./use-project-gpu-inventory";
 import { HybridSectionWrapper } from "../hybrid-section-wrapper";
 import { RunaiFoldingSubSection } from "@/components/common/runai-folding-sub-section";
@@ -269,7 +257,7 @@ export default defineComponent({
   name: "hybrid-compute-resource-section",
   components: {
     GpuSharingMode,
-    RunaiSelect,
+    GpuModelSelect,
     NodePoolsResourceSection,
     HybridSectionWrapper,
     RunaiFoldingSubSection,
@@ -394,23 +382,6 @@ export default defineComponent({
     );
   },
   computed: {
-    gpuTypeOptions() {
-      const options = this.gpuTypes.map((value) => ({ label: value, value, disable: false }));
-      // A saved type can outlive its inventory. Keep it visible when reopening a workload.
-      const saved = this.workloadSpec.gpuType;
-      if (saved && saved !== "any" && !this.gpuTypes.includes(saved)) {
-        options.push({ label: saved, value: saved, disable: true });
-      }
-      return [{ label: "Any", value: "any" }, ...options];
-    },
-    gpuTypeSizingLabels(): string {
-      const labels = this.gpuTypeOptions.map(({ label }) => label);
-      const inventory = new Set(this.gpuTypeOptions.map(({ value }) => value));
-      for (const option of this.policy?.rules?.gpuType?.options || []) {
-        if (option.displayed && option.value && inventory.has(option.value)) labels.push(option.displayed);
-      }
-      return labels.join("\n");
-    },
     supportsComputeMode(): boolean {
       return this.clusterStore.isClusterVersionSufficient(
         this.clusterId || null,
@@ -504,9 +475,7 @@ export default defineComponent({
     },
   },
   methods: {
-    updateGpuType(value: string) {
-      if (value === (this.workloadSpec.gpuType || "any")) return;
-      const gpuType = value === "any" ? undefined : value;
+    updateGpuType(gpuType: string | undefined) {
       const spec = { ...this.workloadSpec, gpuType };
       const allowed = this.addablePoolNames;
       if (
@@ -637,37 +606,7 @@ $gpu-small-input-width: 120px;
   padding-inline: calc(var(--space-m) - 1px);
   padding-block-end: var(--space-m);
 }
-.gpu-model-field {
-  display: grid;
-  inline-size: max-content;
-  min-inline-size: min(#{$gpu-small-input-width}, 100%);
-  max-inline-size: min(360px, 100%);
-  grid-template-columns: minmax(0, 1fr);
-  > * {
-    grid-area: 1 / 1;
-  }
-}
-.gpu-model-field-sizer {
-  visibility: hidden;
-  height: 0;
-  white-space: pre;
-  overflow: hidden;
-  // Quasar reserves 12px before the dropdown icon.
-  padding-inline-end: calc(var(--icon-size-small) + 12px);
-  &::before {
-    content: attr(data-labels);
-  }
-}
-.gpu-model-select {
-  :deep(.q-field__native) {
-    padding-bottom: map-get($space-sm, y);
-  }
-  :deep(.selected-text) {
-    line-height: $body-line-height;
-    letter-spacing: normal;
-  }
-}
-.hybrid-compute-resource-section :deep(:is(.gpu-model-select, .gpu-memory-section .q-select)) {
+.hybrid-compute-resource-section :deep(.gpu-memory-section .q-select) {
   .q-field__append {
     padding-top: var(--space-l);
   }
@@ -675,7 +614,6 @@ $gpu-small-input-width: 120px;
     font-size: var(--icon-size-small);
   }
 }
-.gpu-model-select.q-field--float :deep(.q-field__label),
 .hybrid-compute-resource-section :deep(.gpu-devices-section .q-field--float .q-field__label),
 .hybrid-compute-resource-section :deep(.gpu-memory-section .q-field--float .q-field__label) {
   @include text-b-body1-metrics;
@@ -734,7 +672,7 @@ $gpu-small-input-width: 120px;
   }
 }
 .hybrid-compute-resource-section {
-  :deep(:is(.gpu-model-select, .gpu-devices-section .q-field, .gpu-memory-section .q-field)) {
+  :deep(:is(.gpu-devices-section .q-field, .gpu-memory-section .q-field)) {
     // Keep the validation space and the field's total height while moving its visible bottom edge.
     --gpu-field-extra-height: 2px;
     &.q-field--with-bottom {
