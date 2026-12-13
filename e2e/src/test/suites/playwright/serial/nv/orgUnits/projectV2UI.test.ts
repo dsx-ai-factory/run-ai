@@ -1077,16 +1077,18 @@ test.describe(`Project UI E2E Tests, tags: ${tags.tool.ui} ${tags.resource.proje
                 const proj1GpuQuota = 1;
 
                 await test.step('create a department', async () => {
-                    await departmentPage.goToPage();
-                    await departmentPage.createDepartment(deptName, 'test-desc', [
-                        { [npName1]: deptGpuQuota }
-                    ]);
-                });
-
-                await test.step('wait for department appear', async () => {
-                    await departmentPage.waitForDepartmentToAppear(deptName);
-                    const deptId = await departmentUtils.getDepartmentId(deptName);
-                    deptIds.push(deptId);
+                    const department = await orgUnitUtils.createDepartment({
+                        name: deptName,
+                        clusterId: flowRootState.cluster.uuid,
+                        description: 'test-desc',
+                        resources: [
+                            {
+                                nodePool: { name: npName1, id: npId1 },
+                                gpu: { deserved: deptGpuQuota, limit: -1 }
+                            }
+                        ]
+                    });
+                    deptIds.push(Number(department.id));
                 });
 
                 await test.step(`create project ${projectName} under dept ${deptName}`, async () => {
@@ -1109,6 +1111,8 @@ test.describe(`Project UI E2E Tests, tags: ${tags.tool.ui} ${tags.resource.proje
                 });
 
                 await test.step('navigate to the project page', async () => {
+                    // The scope picker lists the org units loaded at sign-in, so it needs a reload to show the new department.
+                    await projectPage.page.reload();
                     await projectPage.goToPage();
                 });
 
