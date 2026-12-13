@@ -175,6 +175,22 @@ describe("gpu-devices-section.vue", () => {
       expect(wrapper.emitted("update:model-value")).toEqual([[{ gpuDevicesRequest: 1, ...request }]]);
     });
 
+    it("restores a locked fraction when returning from an unsupported device count after a reset", async () => {
+      wrapper = createWrapper({
+        modelValue: { gpuDevicesRequest: 0 },
+        policyRules: { gpuRequestType: locked },
+        policyDefaults: memory,
+      });
+      const input = wrapper.getComponent({ name: "policy-number-input" });
+      await input.vm.$emit("update:model-value", 2);
+      await wrapper.setProps({ modelValue: { gpuDevicesRequest: 2 } });
+      await input.vm.$emit("update:model-value", 1);
+      expect(wrapper.emitted("update:model-value")).toEqual([
+        [{ gpuDevicesRequest: 2 }],
+        [{ gpuDevicesRequest: 1, ...memory }],
+      ]);
+    });
+
     it.each([
       ["the default is editable", {}, portion, 1],
       ["the default is a whole GPU", { gpuRequestType: locked }, { gpuRequestType: "portion", gpuPortionRequest: 1 }, 1],

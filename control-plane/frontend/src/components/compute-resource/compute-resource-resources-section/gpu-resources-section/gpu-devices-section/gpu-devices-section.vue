@@ -161,9 +161,10 @@ export default defineComponent({
 
       const next = { ...this.modelValue, gpuDevicesRequest: +gpuDevicesRequest };
       const defaults = this.policyDefaults;
-      // A zero-device reset cleared these fields, and a locked toggle cannot restore them.
+      // After a reset the first nonzero count may still be ineligible for fractions.
       if (
-        !this.modelValue.gpuDevicesRequest &&
+        !this.isFractioning &&
+        !this.supportsFractioning(this.modelValue.gpuDevicesRequest) &&
         defaults?.gpuRequestType &&
         this.supportsFractioning(next.gpuDevicesRequest) &&
         this.policyLocksFractioning(defaults.gpuRequestType)
