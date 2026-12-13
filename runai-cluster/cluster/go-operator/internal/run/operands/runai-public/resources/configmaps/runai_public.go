@@ -369,7 +369,7 @@ func getGpuStackStatus(ctx context.Context, kbClient client.Client) runv1.Public
 }
 
 func getNvidiaStatus(ctx context.Context, kbClient client.Client) runv1.PublicStatus {
-	if controller_utils.GPUStack(ctx, kbClient).HasGPUStackWithoutOperator() {
+	if controller_utils.GPUStack(ctx, kbClient).HasKrabGPUStack() {
 		return getInGuestNvidiaStatus()
 	}
 

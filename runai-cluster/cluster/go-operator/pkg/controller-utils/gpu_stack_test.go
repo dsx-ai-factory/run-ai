@@ -52,6 +52,7 @@ var _ = Describe("GPU stack detection", func() {
 		Expect(capabilities.NvidiaOperandLabels).To(BeTrue())
 		Expect(capabilities.KataNodes).To(BeFalse())
 		Expect(capabilities.StackName()).To(Equal(GPUStackNameOperator))
+		Expect(capabilities.HasKrabGPUStack()).To(BeFalse())
 	})
 
 	It("reports the krab stack when a node runs the kata runtime without vendor labels", func() {
@@ -68,6 +69,19 @@ var _ = Describe("GPU stack detection", func() {
 		Expect(capabilities.KataNodes).To(BeTrue())
 		Expect(capabilities.HostGPUMetrics).To(BeFalse())
 		Expect(capabilities.StackName()).To(Equal(GPUStackNameKrab))
+		Expect(capabilities.HasKrabGPUStack()).To(BeTrue())
+	})
+
+	It("reports no krab stack for GPU nodes that carry neither kata nor vendor labels", func() {
+		node := gpuStackNode("bare-gpu-node", 1, nil)
+		fakeClient := fake.NewClientBuilder().WithScheme(scheme).WithObjects(node).Build()
+
+		capabilities := DetectGPUStack(context.Background(), fakeClient)
+
+		Expect(capabilities.GPUNodes).To(BeTrue())
+		Expect(capabilities.KataNodes).To(BeFalse())
+		Expect(capabilities.StackName()).To(Equal(GPUStackNameNone))
+		Expect(capabilities.HasKrabGPUStack()).To(BeFalse())
 	})
 
 	It("lists the runtime classes installed on the cluster", func() {
@@ -91,5 +105,6 @@ var _ = Describe("GPU stack detection", func() {
 
 		Expect(capabilities.GPUNodes).To(BeFalse())
 		Expect(capabilities.StackName()).To(Equal(GPUStackNameNone))
+		Expect(capabilities.HasKrabGPUStack()).To(BeFalse())
 	})
 })

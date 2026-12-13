@@ -159,7 +159,7 @@ func checkDependencies(ctx context.Context, kubeClient kube_client.HybridClient,
 		multiErr.Append(fmt.Errorf(format, consts.PrometheusOperatorDeploymentName, err))
 	}
 
-	if !controller_utils.GPUStack(ctx, kubeClient).HasGPUStackWithoutOperator() {
+	if !controller_utils.GPUStack(ctx, kubeClient).HasKrabGPUStack() {
 		err = controller_utils.CheckGpuOperatorDependency(ctx, kubeClient)
 		if err != nil {
 			multiErr.Append(fmt.Errorf(format, consts.GPUOperatorDeploymentName, err))

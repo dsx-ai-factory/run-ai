@@ -46,7 +46,7 @@ func (p *PodMonitor) OperandName() string {
 }
 
 func (p *PodMonitor) Enabled() bool {
-	return !controller_utils.GPUStack(context.Background(), p.k8sReader).HostGPUMetrics
+	return controller_utils.GPUStack(context.Background(), p.k8sReader).HasKrabGPUStack()
 }
 
 func (p *PodMonitor) Object(ctx context.Context) (client.Object, error) {

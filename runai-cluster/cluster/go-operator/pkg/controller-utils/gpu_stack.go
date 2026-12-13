@@ -49,8 +49,8 @@ func (c GPUStackCapabilities) StackName() string {
 	}
 }
 
-func (c GPUStackCapabilities) HasGPUStackWithoutOperator() bool {
-	return c.GPUNodes && !c.HostGPUMetrics && !c.NvidiaOperandLabels
+func (c GPUStackCapabilities) HasKrabGPUStack() bool {
+	return c.GPUNodes && c.StackName() == GPUStackNameKrab
 }
 
 type gpuStackCache struct {

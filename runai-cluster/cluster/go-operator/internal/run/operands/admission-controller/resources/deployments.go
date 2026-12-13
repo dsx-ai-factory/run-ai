@@ -104,7 +104,7 @@ func DeploymentForRunaiConfig(ctx context.Context, k8sReader client.Reader,
 						args = append(args, "--runai-kubevirt-enabled-cluster")
 					}
 
-					if controller_utils.GPUStack(ctx, k8sReader).HasGPUStackWithoutOperator() {
+					if controller_utils.GPUStack(ctx, k8sReader).HasKrabGPUStack() {
 						args = append(args, "--runai-in-guest-gpu-metrics")
 					}
 
