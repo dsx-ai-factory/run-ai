@@ -249,13 +249,7 @@ export async function mockPoolInventory(
         const clusterId = params.get('filterBy')?.match(/clusterId==([\w-]+)/)?.[1];
         const nodepools = pools
             .slice(offset, offset + limit)
-            .map(({ id, name, gpuTypes, schedulingCapabilities }) => ({
-                clusterId,
-                id,
-                name,
-                gpuTypes,
-                schedulingCapabilities
-            }));
+            .map(({ projectGpu: _projectGpu, ...pool }) => ({ clusterId, ...pool }));
         return route.fulfill({ json: { nodepools, total: pools.length } });
     });
     await page.route(/\/api\/v1\/org-unit\/projects\/\d+(?:\?.*)?$/, async (route) => {

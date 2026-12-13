@@ -337,7 +337,8 @@ for (const viewport of gpuParityViewports) {
                     const menu = page.getByRole('menu');
                     await expect(menu.getByRole('menuitem')).toHaveCount(49);
                     await menu.getByRole('menuitem', { name: 'pool-01', exact: true }).click();
-                    await expect(rows).toHaveText(['pool-50', 'pool-01']);
+                    // Revealing a filtered pool does not change the policy order.
+                    await expect(rows).toHaveText(['pool-01', 'pool-50']);
                     await page.getByRole('button', { name: /Reset to policy/ }).click();
                     await expect(rows).toHaveText(['pool-50']);
                     await selectGpuModel(page, 'Any');
@@ -366,14 +367,15 @@ for (const viewport of gpuParityViewports) {
                     await expect(names).toHaveText(['h100-west']);
                     await add.click();
                     await page.getByRole('menuitem', { name: 'cpu-only', exact: true }).click();
-                    await expect(names).toHaveText(['h100-west', 'cpu-only']);
+                    await expect(names).toHaveText(['cpu-only', 'h100-west']);
                     await table.getByRole('button', { name: 'Remove h100-west', exact: true }).click();
                     await expect(names).toHaveText(['cpu-only']);
                     await expect(table.getByRole('button', { name: /^Remove / })).toHaveCount(0);
                     await add.click();
                     await page.getByRole('menuitem', { name: 'h100-west', exact: true }).click();
                     await expect(names).toHaveText(['cpu-only', 'h100-west']);
-                    await expect(table.locator('tbody tr td:first-child')).toHaveText(['1', '2']);
+                    // The hidden a100-east pool retains priority 1.
+                    await expect(table.locator('tbody tr td:first-child')).toHaveText(['2', '3']);
                     await page.getByRole('button', { name: /Reset to policy/ }).click();
                     await expect(names).toHaveCount(0);
                     await expect(add).toBeEnabled();
@@ -451,7 +453,9 @@ for (const viewport of gpuParityViewports) {
                     const add = page.getByRole('button', { name: 'Add node pool' });
                     await add.click();
                     await page.getByRole('menuitem', { name: 'h100-west' }).click();
-                    await expect(rows).toHaveText([...matches, 'h100-west']);
+                    // The fallback is already in the policy. Revealing it keeps its original priority.
+                    const withFallback = ['a100-east', 'h100-west', 'a100-west'];
+                    await expect(rows).toHaveText(withFallback);
                     await fillInferenceEnvironment(page);
                     await page.getByRole('button', { name: 'Continue', exact: true }).click();
                     await expect(
@@ -461,13 +465,20 @@ for (const viewport of gpuParityViewports) {
                     await expect(add).toBeDisabled();
                     await expect(table.getByRole('button', { name: /Remove|Reorder/ })).toHaveCount(0);
                     await selectGpuModel(page, 'H100');
+                    await setDevices(page, 1);
                     await expect(rows).toHaveText(['h100-west']);
+                    const summary = page.locator('[aid=compute-summary]');
+                    await expect(summary).toContainText('A100');
+                    await expect(summary).toContainText('H100');
+                    // Each GPU pool serves at least one role. A CPU-only pool can still be incompatible.
+                    const warning = summary.locator('[aid=node-pool-warning]');
+                    await expect(warning.filter({ hasText: /a100-east|a100-west|h100-west/ })).toHaveCount(0);
                     await page.getByRole('button', { name: 'Back', exact: true }).click();
                     await expect(
                         page.getByText('Set the resources for the leader', { exact: true })
                     ).toBeVisible();
                     await expect(page.locator('.gpu-model-select')).toContainText('A100');
-                    await expect(rows).toHaveText([...matches, 'h100-west']);
+                    await expect(rows).toHaveText(withFallback);
                     await add.click();
                     await expect(page.getByRole('menuitem')).toHaveText(['cpu-only']);
                     await page.keyboard.press('Escape');
