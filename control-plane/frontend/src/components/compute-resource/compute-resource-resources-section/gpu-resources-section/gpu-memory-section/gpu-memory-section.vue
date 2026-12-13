@@ -23,6 +23,7 @@
         <policy-number-input
           class="col-3"
           aid="gpu-request-input"
+          :lang="numberInputLanguage"
           label="Request"
           :min-value="0"
           input-step="any"
@@ -39,6 +40,7 @@
           v-if="supportGpuLimit"
           class="col-3"
           aid="gpu-limit-input"
+          :lang="numberInputLanguage"
           stack-label
           label="Limit"
           :model-value="gpuPortionLimit"
@@ -56,6 +58,7 @@
       <template v-else-if="modelValue.gpuRequestType === 'memory'">
         <policy-quantity-input
           aid="gpu-request-input"
+          :lang="numberInputLanguage"
           label="Request"
           class="col-3"
           :model-value="gpuMemoryRequest"
@@ -72,6 +75,7 @@
         <policy-quantity-input
           v-if="supportGpuLimit"
           aid="gpu-limit-input"
+          :lang="numberInputLanguage"
           label="Limit"
           stack-label
           class="col-3"
@@ -178,6 +182,11 @@ export default defineComponent({
     },
   },
   computed: {
+    numberInputLanguage(): string | undefined {
+      // Firefox parses noncancelable composition events using the number field's language.
+      const language = navigator.language;
+      return new Intl.NumberFormat(language).format(1.1) === "1,1" ? language : undefined;
+    },
     selectedRequestType(): string {
       if (this.modelValue.gpuRequestType === GpuRequestType.Memory) {
         return this.gpuMemoryRequestUnit;
@@ -260,7 +269,7 @@ export default defineComponent({
       if (!data?.includes(",") || event.isComposing || !event.cancelable || event.defaultPrevented) return;
       if (!(target instanceof HTMLInputElement) || target.type !== "number" || target.disabled || target.readOnly)
         return;
-      if (!/^\d*,\d*$/.test(data) || new Intl.NumberFormat(navigator.language).format(1.1) !== "1,1") return;
+      if (!/^\d*,\d*$/.test(data) || !this.numberInputLanguage) return;
 
       // Some browsers silently turn 2,5 into 25. Native number fields have no selection API.
       // Insert at the caret with undo support and leave native editing alone if unsupported.

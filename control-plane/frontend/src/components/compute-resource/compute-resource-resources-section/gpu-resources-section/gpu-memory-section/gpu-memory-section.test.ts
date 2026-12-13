@@ -171,6 +171,16 @@ describe("gpu-memory-section.vue", () => {
       Reflect.deleteProperty(document, "execCommand");
     });
 
+    it.each([
+      ["portion", defaultModelValue],
+      ["memory", { gpuDevicesRequest: 1, gpuRequestType: "memory", gpuMemoryRequest: "1G", gpuMemoryLimit: "2G" }],
+    ])("uses the browser's decimal separator for native %s composition", (_, modelValue) => {
+      vi.spyOn(navigator, "language", "get").mockReturnValue("de-DE");
+      wrapper = createWrapper({ modelValue, supportGpuLimit: true });
+      const fields = wrapper.findAll<HTMLInputElement>('input[type="number"]');
+      expect(fields.map(({ element }) => element.closest("[lang]")?.getAttribute("lang"))).toEqual(["de-DE", "de-DE"]);
+    });
+
     it("normalizes a typed comma and pasted decimal on the active request and limit", () => {
       vi.spyOn(navigator, "language", "get").mockReturnValue("de-DE");
       wrapper = createWrapper({ supportGpuLimit: true });
@@ -194,13 +204,20 @@ describe("gpu-memory-section.vue", () => {
       expect(dispatch(field, ",")).toBe(false);
     });
 
-    it("leaves decimal points, other locales, composition and inactive inputs alone", () => {
-      const lang = vi.spyOn(navigator, "language", "get").mockReturnValue("en-US");
+    it("leaves grouping separators alone for locales with decimal points", () => {
+      vi.spyOn(navigator, "language", "get").mockReturnValue("en-US");
+      wrapper = createWrapper();
+      const field = wrapper.get<HTMLInputElement>('input[type="number"]').element;
+      vi.spyOn(document, "activeElement", "get").mockReturnValue(field);
+      expect(dispatch(field, "1,000")).toBe(false);
+      expect(insert).not.toHaveBeenCalled();
+    });
+
+    it("leaves decimal points, composition and inactive inputs alone", () => {
+      vi.spyOn(navigator, "language", "get").mockReturnValue("fr-FR");
       wrapper = createWrapper();
       const field = wrapper.get<HTMLInputElement>('input[type="number"]').element;
       const focus = vi.spyOn(document, "activeElement", "get").mockReturnValue(field);
-      expect(dispatch(field, "1,000")).toBe(false);
-      lang.mockReturnValue("fr-FR");
       expect(dispatch(field, ".")).toBe(false);
       expect(dispatch(field, ",", { isComposing: true })).toBe(false);
       expect(dispatch(field, ",", { cancelable: false })).toBe(false);
