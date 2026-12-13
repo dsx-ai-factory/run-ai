@@ -771,7 +771,11 @@ func (s *NodePoolsApiService) mapUpdateFieldsToModel(
 	if err := setSchedulingConfigurationFieldsOnUpdate(ctx, result, updateFields, capChecker); err != nil {
 		return nil, api.NewError(http.StatusInternalServerError, "Failed to apply scheduling configuration on update", err)
 	}
-	setSchedulingCapabilitiesOnCreateUpdate(ctx, result, updateFields.SchedulingCapabilities)
+	capabilities := updateFields.SchedulingCapabilities
+	if capabilities.AdjustableWeights == nil {
+		capabilities.AdjustableWeights = ptr.To(nodepoolModel.AllowAdjustableWeights)
+	}
+	setSchedulingCapabilitiesOnCreateUpdate(ctx, result, capabilities)
 
 	ntErr := setNetworkTopology(ctx, s.networkTopologyDao, nodepoolModel.TenantId, result, updateFields.NetworkTopologyId)
 	if ntErr != nil {
