@@ -218,22 +218,22 @@ function getPolicyListStatusColOptions(policy: PolicyListEntry): IStatusColOptio
         status: "Issues found",
         color: "warning",
         displayAnimation: false,
-        tooltipLines: availability.issues?.filter((issue) => issue.trim()),
-        tooltipLineDividers: true,
+        tooltip: { kind: "dividerList", items: availability.issues?.filter((issue) => issue.trim()) ?? [] },
         tooltipMaxWidth: "614px",
       };
     case PolicyPhase.PendingUpdate:
       return {
         ...getPolicyStatusColOptions(PolicySyncStatusOfClusterStatusEnum.Applying),
-        tooltipLines: [
-          `The policy status is being recalculated because the mapping of workload ${gvkKindFromPolicyType(policy.type)} changed. To speed this up, view or edit the policy.`,
-        ],
+        tooltip: {
+          kind: "hoverText",
+          text: `The policy status is being recalculated because the mapping of workload ${gvkKindFromPolicyType(policy.type)} changed. To speed this up, view or edit the policy.`,
+        },
       };
   }
 
   const options = getPolicyStatusColOptions(clusterStatus?.status, clusterStatus?.errorMessage ?? undefined);
   if (clusterStatus?.status === PolicySyncStatusOfClusterStatusEnum.Applying && !options.tooltipText) {
-    return { ...options, tooltipLines: ["Applying changes"] };
+    return { ...options, tooltip: { kind: "hoverText", text: "Applying changes" } };
   }
   return options;
 }

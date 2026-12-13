@@ -251,8 +251,7 @@ describe("policies grid — Status column", () => {
     expect(statusOf(row)).toMatchObject({
       status: "Issues found",
       color: "warning",
-      tooltipLines: issues,
-      tooltipLineDividers: true,
+      tooltip: { kind: "dividerList", items: issues },
     });
     expect(getField(column, row as unknown as Record<string, unknown>)).toBe("Issues found");
     const filters = [{ name: "status", term: "issues found", field: column.field }];
@@ -264,9 +263,10 @@ describe("policies grid — Status column", () => {
     expect(statusOf(row)).toMatchObject({
       status: "Updating...",
       displayAnimation: true,
-      tooltipLines: [
-        "The policy status is being recalculated because the mapping of workload Deployment changed. To speed this up, view or edit the policy.",
-      ],
+      tooltip: {
+        kind: "hoverText",
+        text: "The policy status is being recalculated because the mapping of workload Deployment changed. To speed this up, view or edit the policy.",
+      },
     });
   });
 
@@ -290,7 +290,7 @@ describe("policies grid — Status column", () => {
     expect(statusOf(row)).toMatchObject({
       status: "Updating...",
       displayAnimation: true,
-      tooltipLines: ["Applying changes"],
+      tooltip: { kind: "hoverText", text: "Applying changes" },
     });
   });
 

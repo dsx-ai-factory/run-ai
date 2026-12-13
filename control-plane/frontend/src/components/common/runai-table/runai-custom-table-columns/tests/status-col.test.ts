@@ -15,10 +15,7 @@ function mountCell(options: IStatusColOptions) {
   const column: ITableColumn = { name: "status", label: "Status", field: () => options, align: "left" };
   return mount(StatusCol, {
     props: { row: {}, column },
-    global: {
-      plugins: [Quasar],
-      stubs: { RunaiTooltip: { template: '<div><slot name="content" /></div>' } },
-    },
+    global: { plugins: [Quasar] },
   });
 }
 
@@ -43,21 +40,13 @@ describe("StatusCol", () => {
     expect(wrapper.emitted("custom-cell-event")).toHaveLength(1);
   });
 
-  it("renders every issue as a separated Quasar list row when requested", () => {
-    const messages = Array.from({ length: 30 }, (_, index) => `Issue <${index + 1}>`);
-    const wrapper = mountCell({
+  it("passes the configured tooltip to RunaiStatus", () => {
+    const options: IStatusColOptions = {
       status: "Issues found",
       displayAnimation: false,
-      tooltipLines: messages,
-      tooltipLineDividers: true,
-    });
+      tooltip: { kind: "dividerList", items: ["Rule issue"] },
+    };
 
-    expect(
-      wrapper
-        .get(".q-list--separator")
-        .findAll("li")
-        .map((item) => item.text()),
-    ).toEqual(messages);
-    expect(wrapper.find(".status-cell-issues-list").exists()).toBe(true);
+    expect(mountCell(options).getComponent(RunaiStatus).props("options")).toEqual(options);
   });
 });

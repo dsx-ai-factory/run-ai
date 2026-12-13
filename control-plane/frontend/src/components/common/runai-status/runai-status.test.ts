@@ -6,6 +6,7 @@
 import type { VueWrapper } from "@vue/test-utils";
 import { mount } from "@vue/test-utils";
 import { RunaiStatus } from "@/components/common/runai-status";
+import { RunaiTooltip } from "@/components/common/runai-tooltip";
 import { Quasar } from "quasar";
 import { describe, test, expect } from "vitest";
 import type { IStatusColOptions } from "@/models/table.model";
@@ -34,21 +35,79 @@ describe("RunaiStatus.vue", () => {
     expect(wrapper.text()).toBe("Running");
   });
 
-  test("renders the supplied tooltip in place of the default status information button", () => {
-    const options = { status: Phase.Failed, tooltipText: "Default details", displayAnimation: false };
-
-    createComponent(options);
-    expect(wrapper.find('[aria-label="Show status information"]').exists()).toBe(true);
-
-    const custom = mount(RunaiStatus, {
-      global: { plugins: [Quasar] },
-      props: { options },
-      slots: { tooltip: '<button type="button">Policy issue details</button>' },
+  test("shows the legacy HTML menu and emits its existing click event", async () => {
+    const legacy = mount(RunaiStatus, {
+      global: {
+        plugins: [Quasar],
+        stubs: { QMenu: { template: "<div><slot /></div>" } },
+      },
+      props: {
+        options: {
+          status: Phase.Failed,
+          tooltipText: '<a id="status-col-emit-details">View details</a>',
+          displayAnimation: false,
+        },
+      },
     });
 
-    expect(custom.text()).toContain(Phase.Failed);
-    expect(custom.get("button").text()).toBe("Policy issue details");
-    expect(custom.find('[aria-label="Show status information"]').exists()).toBe(false);
+    expect(legacy.findComponent(RunaiTooltip).exists()).toBe(false);
+    expect(legacy.find('[aria-label="Show status information"]').exists()).toBe(true);
+    await legacy.get("#status-col-emit-details").trigger("click");
+    expect(legacy.emitted("tooltip-clicked")).toHaveLength(1);
+  });
+
+  test("renders all divider list issues as plain text in Quasar rows", () => {
+    const items = Array.from({ length: 30 }, (_, index) => `Issue <${index + 1}>`);
+    const status = mount(RunaiStatus, {
+      global: {
+        plugins: [Quasar],
+        stubs: { QTooltip: { template: "<div><slot /></div>" } },
+      },
+      props: {
+        options: { status: "Issues found", displayAnimation: false, tooltip: { kind: "dividerList", items } },
+      },
+    });
+
+    expect(
+      status
+        .get(".q-list--separator")
+        .findAll("li")
+        .map((item) => item.text()),
+    ).toEqual(items);
+  });
+
+  test("shows hover text and keeps the status spinner", () => {
+    const status = mount(RunaiStatus, {
+      global: { plugins: [Quasar] },
+      props: {
+        options: {
+          status: "Updating...",
+          displayAnimation: true,
+          tooltip: { kind: "hoverText", text: "Applying changes" },
+        },
+      },
+    });
+
+    expect(status.getComponent(RunaiTooltip).props("tooltipText")).toBe("Applying changes");
+    expect(status.find(".q-spinner").exists()).toBe(true);
+    expect(status.find(".q-list--separator").exists()).toBe(false);
+  });
+
+  test("keeps the fallback when no divider list items are available", () => {
+    const status = mount(RunaiStatus, {
+      global: { plugins: [Quasar] },
+      props: {
+        options: {
+          status: "Issues found",
+          displayAnimation: false,
+          tooltip: { kind: "dividerList", items: [] },
+          tooltipText: "Existing details",
+        },
+      },
+    });
+
+    expect(status.findComponent(RunaiTooltip).exists()).toBe(false);
+    expect(status.find('[aria-label="Show status information"]').exists()).toBe(true);
   });
 
   test("renders animation when displayAnimation is true", async () => {

@@ -4,11 +4,42 @@
 -->
 
 <template>
-  <span :class="getStatusClass"
-    >{{ options.status }} <span v-if="displayUpdateTime" aid="status-update-time">({{ updateTime }})</span></span
-  >
-  <q-spinner-hourglass class="on-left" v-if="options.displayAnimation" />
-  <slot name="tooltip">
+  <div v-if="hoverTooltip" class="status-with-tooltip row items-center no-wrap">
+    <span :class="getStatusClass"
+      >{{ options.status }} <span v-if="displayUpdateTime" aid="status-update-time">({{ updateTime }})</span></span
+    >
+    <q-spinner-hourglass class="on-left" v-if="options.displayAnimation" />
+    <runai-tooltip
+      class="q-ml-auto q-pa-none"
+      icon="ph-bold ph-info"
+      aria-label="Show status information"
+      :tooltip-text="hoverTooltip.kind === 'hoverText' ? hoverTooltip.text : ''"
+      tooltip-position="right"
+      :width="options.tooltipMaxWidth || '300px'"
+      :popup-class="hoverTooltip.kind === 'dividerList' ? 'status-issues-tooltip' : undefined"
+      interactive
+      @click.stop
+    >
+      <template v-if="hoverTooltip.kind === 'dividerList'" #content>
+        <q-list
+          tag="ul"
+          separator
+          class="status-issues-list q-ma-none q-pa-none"
+          aria-label="Status details"
+          tabindex="0"
+        >
+          <q-item v-for="(item, index) in hoverTooltip.items" :key="index" tag="li">
+            <q-item-section>{{ item }}</q-item-section>
+          </q-item>
+        </q-list>
+      </template>
+    </runai-tooltip>
+  </div>
+  <template v-else>
+    <span :class="getStatusClass"
+      >{{ options.status }} <span v-if="displayUpdateTime" aid="status-update-time">({{ updateTime }})</span></span
+    >
+    <q-spinner-hourglass class="on-left" v-if="options.displayAnimation" />
     <template v-if="options.tooltipText">
       <q-btn
         @click.stop
@@ -29,12 +60,13 @@
         ></q-menu>
       </q-btn>
     </template>
-  </slot>
+  </template>
 </template>
 
 <script lang="ts">
 import { defineComponent } from "vue";
 import type { PropType } from "vue";
+import { RunaiTooltip } from "@/components/common/runai-tooltip";
 
 //utils
 import { dateUtil } from "@/utils/date.util";
@@ -44,6 +76,7 @@ import type { IStatusColOptions } from "@/models/table.model";
 
 export default defineComponent({
   name: "runai-status",
+  components: { RunaiTooltip },
   emits: ["tooltip-clicked"],
   props: {
     options: {
@@ -52,6 +85,12 @@ export default defineComponent({
     },
   },
   computed: {
+    hoverTooltip(): IStatusColOptions["tooltip"] {
+      const tooltip = this.options.tooltip;
+      if (tooltip?.kind === "dividerList" && tooltip.items.length) return tooltip;
+      if (tooltip?.kind === "hoverText" && tooltip.text.trim()) return tooltip;
+      return undefined;
+    },
     displayUpdateTime(): boolean {
       if (!this.updateTime) return false;
       return !this.options.displayAnimation;
@@ -99,5 +138,27 @@ export default defineComponent({
 }
 .info-btn {
   color: var(--icon-default);
+}
+
+.status-with-tooltip {
+  gap: var(--space-3xs);
+
+  :deep(.q-spinner) {
+    margin: 0;
+  }
+}
+
+:global(.q-tooltip.status-issues-tooltip) {
+  width: calc(100vw - 32px);
+  padding: 0;
+  overflow: hidden;
+}
+
+.status-issues-list {
+  max-height: min(336px, calc(100dvh - 52px));
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  user-select: text;
+  list-style: none;
 }
 </style>
