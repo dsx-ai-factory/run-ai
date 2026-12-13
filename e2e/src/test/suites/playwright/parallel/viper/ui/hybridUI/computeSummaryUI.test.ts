@@ -161,6 +161,39 @@ for (const viewport of gpuParityViewports) {
                 await expect(warning).toBeHidden();
             });
 
+            test('the summary stays below the header and clear of inputs on short viewports', async ({
+                page,
+                openTraining
+            }) => {
+                await mockPoolInventory(page, pools, names);
+                await openTraining(true);
+                await setDevices(page, 3);
+                await fillNumber(page, 'workers-input', 2);
+                await expect(page.locator('[aid=quota-warning]')).toBeVisible();
+                const summary = page.locator('[aid=compute-summary]');
+                const frame = page.locator('.app-main .scroll').first();
+                await frame.evaluate((el) => el.scrollTo({ top: 0, behavior: 'instant' }));
+                const initialTop = await summary.evaluate((el) => el.getBoundingClientRect().top);
+                await frame.evaluate((el) => el.scrollTo({ top: el.scrollHeight, behavior: 'instant' }));
+                await expect.poll(() => frame.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+                await expect
+                    .poll(() => summary.evaluate((el) => el.getBoundingClientRect().top))
+                    .toBe(initialTop);
+
+                // A 1440 × 900 display at 200% zoom uses this CSS viewport.
+                await page.setViewportSize({ width: 720, height: 450 });
+                const input = page.locator('[aid=gpu-devices-input]');
+                await input.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+                await expect
+                    .poll(() =>
+                        input.evaluate((el) => {
+                            const { x, y, width, height } = el.getBoundingClientRect();
+                            return document.elementFromPoint(x + width / 2, y + height / 2) === el;
+                        })
+                    )
+                    .toBe(true);
+            });
+
             test('elastic workers recalculate without losing the fixed worker request', async ({
                 page,
                 openTraining

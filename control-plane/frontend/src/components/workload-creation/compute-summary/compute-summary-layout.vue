@@ -83,12 +83,19 @@ const panel = computed(() => ({
 </script>
 
 <style lang="scss" scoped>
+$summary-top: 86px; // App header plus the form's top margin.
+$stacked-height: 32dvh;
+
 .compute-summary-layout {
   width: 100%;
   min-width: 0;
 
   :deep(.runai-panel-container:not(.runai-panel-container--transparent)) {
     box-shadow: var(--shadow-s);
+  }
+  :deep(.compute-summary) {
+    // The version and login footer takes up to 68px at the end of the page.
+    max-height: calc(100dvh - $summary-top - 68px);
   }
   :deep(.wizard-content-scroll > section) {
     padding-top: 0;
@@ -112,7 +119,7 @@ const panel = computed(() => ({
 }
 .summary-panel {
   position: sticky;
-  top: 86px;
+  top: $summary-top;
 }
 
 @media (max-width: 1000px) {
@@ -139,7 +146,11 @@ const panel = computed(() => ({
       grid-row: 1 / 3;
     }
     :deep(.compute-summary) {
-      max-height: 32dvh;
+      max-height: $stacked-height;
+    }
+    // Keep scrolled controls below the summary when it sits above the form.
+    :deep(:is(.form-content, .panel-main) :is(input, textarea, button, select, [tabindex])) {
+      scroll-margin-top: calc($summary-top + $stacked-height + var(--space-s));
     }
   }
 }

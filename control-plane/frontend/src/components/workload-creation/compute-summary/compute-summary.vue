@@ -147,7 +147,6 @@ const formula = computed(() => {
 
 <style lang="scss" scoped>
 .compute-summary {
-  max-height: calc(100dvh - 112px);
   overflow: auto;
   overflow-wrap: anywhere;
   scrollbar-width: thin;
