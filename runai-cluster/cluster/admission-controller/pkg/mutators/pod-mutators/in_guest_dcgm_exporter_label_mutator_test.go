@@ -32,14 +32,14 @@ func podRequestingGpu(gpus string) *v1.Pod {
 	}
 }
 
-func createInGuestGpuMetricsMutator() *PodMutator {
+func createKrabGPUStackMutator() *PodMutator {
 	mutator := createMutator(testNamespaceName, false)
-	mutator.params.InGuestGpuMetrics = true
+	mutator.params.KrabGPUStack = true
 	return mutator
 }
 
 func TestMutateInGuestDcgmExporterLabel(t *testing.T) {
-	mutator := createInGuestGpuMetricsMutator()
+	mutator := createKrabGPUStackMutator()
 
 	pod := podRequestingGpu("1")
 	assert.NoError(t, mutator.mutateInGuestDcgmExporterLabel(pod, nil))
@@ -47,7 +47,7 @@ func TestMutateInGuestDcgmExporterLabel(t *testing.T) {
 }
 
 func TestMutateInGuestDcgmExporterLabelWithoutGpuRequest(t *testing.T) {
-	mutator := createInGuestGpuMetricsMutator()
+	mutator := createKrabGPUStackMutator()
 
 	pod := &v1.Pod{
 		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespaceName},
@@ -59,7 +59,7 @@ func TestMutateInGuestDcgmExporterLabelWithoutGpuRequest(t *testing.T) {
 }
 
 func TestMutateInGuestDcgmExporterLabelWithZeroGpus(t *testing.T) {
-	mutator := createInGuestGpuMetricsMutator()
+	mutator := createKrabGPUStackMutator()
 
 	pod := podRequestingGpu("0")
 	assert.NoError(t, mutator.mutateInGuestDcgmExporterLabel(pod, nil))

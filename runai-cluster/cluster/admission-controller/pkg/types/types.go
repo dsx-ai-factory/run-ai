@@ -56,7 +56,7 @@ type MutatingParams struct {
 	ScheduleWorkflowPods           bool
 	SpecificClusterType            string
 	OverProvisioningRoute          bool
-	InGuestGpuMetrics              bool
+	KrabGPUStack                   bool
 }
 
 func (pcc *PodControllerCommon) DeepCopy() *PodControllerCommon {

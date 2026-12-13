@@ -105,7 +105,7 @@ func DeploymentForRunaiConfig(ctx context.Context, k8sReader client.Reader,
 					}
 
 					if controller_utils.GPUStack(ctx, k8sReader).HasKrabGPUStack() {
-						args = append(args, "--runai-in-guest-gpu-metrics")
+						args = append(args, "--runai-krab-gpu-stack")
 					}
 
 					if global.ScheduleWorkflowPods.Enabled != nil && *global.ScheduleWorkflowPods.Enabled {

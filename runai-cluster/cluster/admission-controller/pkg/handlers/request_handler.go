@@ -44,7 +44,7 @@ func NewRequestHandler(
 	scheduleWorkflowPods bool,
 	specificClusterType string,
 	overProvisioningRoute bool,
-	inGuestGpuMetrics bool,
+	krabGPUStack bool,
 ) *RequestHandler {
 	handlerParams := &types.MutatingParams{
 		MinAllocationEnforcementBytes:  minAllocationEnforcementBytes,
@@ -58,7 +58,7 @@ func NewRequestHandler(
 		ScheduleWorkflowPods:           scheduleWorkflowPods,
 		SpecificClusterType:            specificClusterType,
 		OverProvisioningRoute:          overProvisioningRoute,
-		InGuestGpuMetrics:              inGuestGpuMetrics,
+		KrabGPUStack:                   krabGPUStack,
 	}
 
 	client, err := kube_client2.NewClient(getClientConfig(), initScheme())

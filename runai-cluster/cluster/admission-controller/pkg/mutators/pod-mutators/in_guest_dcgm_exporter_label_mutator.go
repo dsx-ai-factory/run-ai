@@ -15,7 +15,7 @@ import (
 )
 
 func (pm *PodMutator) mutateInGuestDcgmExporterLabel(pod *v1.Pod, _ *v1beta1.AdmissionRequest) error {
-	if !pm.params.InGuestGpuMetrics || !podRequestsGpu(pod) {
+	if !pm.params.KrabGPUStack || !podRequestsGpu(pod) {
 		return nil
 	}
 
