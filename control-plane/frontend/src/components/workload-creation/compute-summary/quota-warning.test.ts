@@ -96,6 +96,37 @@ describe("project quota warnings", () => {
     },
   );
 
+  it.each([Preemptibility.Preemptible, Preemptibility.NonPreemptible])(
+    "only recommends bursting when the next replica fits the remaining limit (%s)",
+    (preemptibility) => {
+      const spec = { ...single, preemptibility, autoscaling: { minReplicas: 0, maxReplicas: 1 } };
+      for (const limit of [4, 5, 5.5]) {
+        const pending = warning(spec, { allocated: 5, limit });
+        expect(pending).toContain("will remain pending");
+        expect(pending).not.toMatch(/set the workload as preemptible|may be pending or preempted|up to/i);
+      }
+      const recovered = warning(spec, { allocated: 5, limit: 6 });
+      expect(recovered?.toLowerCase()).toContain(
+        preemptibility === Preemptibility.Preemptible
+          ? "may be pending or preempted"
+          : "set the workload as preemptible",
+      );
+    },
+  );
+
+  it("distinguishes temporary usage from a permanent maximum", () => {
+    const spec = { ...single, autoscaling: { minReplicas: 1, maxReplicas: 3 } };
+    const message = warning(spec, { guaranteed: 4, allocated: 3, limit: 5 });
+    expect(message).toContain("will remain pending");
+    expect(message).not.toContain("limit prevents scaling");
+  });
+
+  it("does not offer unused burst capacity when current allocations fill a zero-guarantee pool", () => {
+    const message = warning({ ...single, ...nonPreemptible }, { guaranteed: 0, allocated: 1, limit: 1 });
+    expect(message).toContain("will remain pending");
+    expect(message).not.toContain("set the workload as preemptible");
+  });
+
   it("does not offer burst capacity beyond a finite project limit", () => {
     expect(warning({ ...single, ...nonPreemptible }, { guaranteed: 0, allocated: 0, limit: 0 })).not.toContain(
       "set the workload as preemptible",

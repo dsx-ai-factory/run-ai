@@ -53,10 +53,15 @@ export function quotaWarning(estimate: TComputeEstimate, allowPreemptible: boole
   const distributedTraining = groups[0].role === "worker";
   // A scale-to-zero deployment still needs room for its first replica.
   const startup = scaling ? min.high || groups[0].perPod?.high || max.high : max.high;
-  const canStartOverQuota = quota.overQuotaAllowed && !exceeds(startup, quota.limit);
-  const canScaleOverQuota = quota.overQuotaAllowed && !exceeds(max.high, quota.limit);
+  // Switching priority cannot free capacity already in use. Only the absolute limit
+  // can prevent scaling permanently, even after other workloads release their GPUs.
+  const remaining = quota.limit - (quota.inUse ?? 0);
+  const canStartOverQuota = quota.overQuotaAllowed && !exceeds(startup, remaining);
+  const canScaleOverQuota = quota.overQuotaAllowed && !exceeds(max.high, remaining);
   const scaleLimit =
-    canStartOverQuota && !canScaleOverQuota ? "The project GPU limit prevents scaling to the maximum." : undefined;
+    canStartOverQuota && exceeds(max.high, quota.limit)
+      ? "The project GPU limit prevents scaling to the maximum."
+      : undefined;
   const startupNote = scaleLimit ? ` ${scaleLimit}` : "";
 
   if (!quota.guaranteed) {
