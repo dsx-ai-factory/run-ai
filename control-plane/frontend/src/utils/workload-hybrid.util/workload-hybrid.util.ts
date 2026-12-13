@@ -136,6 +136,7 @@ export const workloadHybridUtil = {
   setTrainingUIDefaults,
   setDistributedUIDefaults,
   getRelevantComputeFields,
+  getEffectiveGpuType,
   getRelevantStorageFields,
   getRelevantEnvironmentFields,
   getInferenceRelevantEnvironmentFields,
@@ -1718,6 +1719,12 @@ function getUIDefaultsByClusterVersion(clusterVersion: string, uiModelSpec: IUIS
 function getRelevantComputeFields(model: IUISuperWorkloadCreationRequest, role?: "leader" | "worker"): ComputeAssetSpec {
   const spec = role === "leader" ? model.spec.leader : role === "worker" ? model.spec.worker : model.spec;
   return { ...spec?.compute, gpuType: spec?.gpuType };
+}
+
+// Resolve placement for display or an independent copy. Only the override belongs in a linked template request.
+function getEffectiveGpuType(override?: string | null, linkedType?: string | null): string | undefined {
+  const gpuType = override ?? linkedType;
+  return gpuType && gpuType !== "any" ? gpuType : undefined;
 }
 
 // A compute asset stores gpuType alongside its resources. Workloads store it at the replica level.

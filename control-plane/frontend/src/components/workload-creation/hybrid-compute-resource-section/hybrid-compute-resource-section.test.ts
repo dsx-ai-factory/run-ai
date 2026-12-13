@@ -77,6 +77,21 @@ describe("hybrid-compute-resource-section.vue", () => {
     wrapper.unmount();
   });
 
+  it("shows the linked GPU type until the user explicitly overrides it, including Any", async () => {
+    const wrapper = factory({ isLinked: true, linkedGpuType: "A100" });
+    const selector = wrapper.getComponent<typeof RunaiSelect>(".gpu-model-select");
+    expect(selector.props("modelValue")).toBe("A100");
+    await selector.vm.$emit("update:model-value", "any");
+    expect(wrapper.emitted("update")?.at(-1)?.[0]).toMatchObject({ gpuType: "any" });
+    await wrapper.setProps({ workloadSpec: { gpuType: "any" } });
+    expect(selector.props("modelValue")).toBe("any");
+    await wrapper.setProps({ workloadSpec: { gpuType: "H100" } });
+    expect(selector.props("modelValue")).toBe("H100");
+    await wrapper.setProps({ workloadSpec: {}, isLinked: false });
+    expect(selector.props("modelValue")).toBe("any");
+    wrapper.unmount();
+  });
+
   it("offers each exact model once across the accessible project pools", async () => {
     const inventory = vi.spyOn(clusterService, "getNodepoolsMinimal").mockResolvedValue([
       {

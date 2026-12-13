@@ -126,6 +126,7 @@
             :support-tolerations="features.supportTolerations"
             :support-linking="uiState.isWorkloadTemplate"
             :is-linked="!!sectionTemplates.selectedTemplates['compute-resource'].isLinked"
+            :linked-gpu-type="sectionTemplates.selectedTemplates['compute-resource'].defaultData?.gpuType"
             section-sub-title="Set the resources for each replica"
             @load-section-templates="$emit(EEmitName.DisplayComputesList)"
             @update="handleWorkloadSpecUpdate"

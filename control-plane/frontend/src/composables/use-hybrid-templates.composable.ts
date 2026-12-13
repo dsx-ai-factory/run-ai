@@ -5,11 +5,7 @@
 
 import { WorkloadCreationDrawerEntities } from "@/models/workload-creation-drawer-model";
 import type { THybridSelectedTemplates } from "@/models/workload-hybrid.model";
-import {
-  type IUIEnvironmentFields,
-  type IUISuperWorkloadCreationRequest,
-  EWorkloadTypeSupportedInAssetsService,
-} from "@/models/workload.model";
+import { type IUISuperWorkloadCreationRequest, EWorkloadTypeSupportedInAssetsService } from "@/models/workload.model";
 import { AssetKind, Scope, type ComputeAssetSpec } from "@/swagger-models/assets-service-client";
 import type { ScopeType, TemplateAssetsIds, UnifiedWorkloadRequest } from "@/swagger-models/workloads-client";
 import { alertUtil } from "@/utils/alert.util";
@@ -101,6 +97,16 @@ export function useHybridTemplates(
   const combineWorkloadModelWithComputeDetails =
     mapper.combineWorkloadModelWithComputeDetails || whUtil.combineWorkloadModelWithComputeDetails;
 
+  const applyComputeAsset = (fields: ComputeAssetSpec): void => {
+    const selected = selectedTemplates.value[WorkloadCreationDrawerEntities.Compute];
+    // A linked template stores only explicit GPU overrides. Its default stays on the asset.
+    hybridWorkloadModel.value = combineWorkloadModelWithComputeDetails(
+      hybridWorkloadModel.value,
+      selected.isLinked ? { ...fields, gpuType: undefined } : fields,
+    );
+    updateComputeRenderKey();
+  };
+
   const combineModels = async (
     assetId: string | string[],
     dataVolumeId?: string | string[],
@@ -136,9 +142,8 @@ export function useHybridTemplates(
       }
       case WorkloadCreationDrawerEntities.Compute: {
         const computeFields = getRelevantComputeFields(uiModel);
-        hybridWorkloadModel.value = combineWorkloadModelWithComputeDetails(hybridWorkloadModel.value, computeFields);
         selectedTemplates.value[WorkloadCreationDrawerEntities.Compute].defaultData = computeFields;
-        updateComputeRenderKey();
+        applyComputeAsset(computeFields);
         break;
       }
       case WorkloadCreationDrawerEntities.DataSource: {
@@ -215,13 +220,8 @@ export function useHybridTemplates(
   };
 
   const resetComputeToDefault = (): void => {
-    if (!selectedTemplates.value[WorkloadCreationDrawerEntities.Compute].defaultData) return;
-
-    hybridWorkloadModel.value = combineWorkloadModelWithComputeDetails(
-      hybridWorkloadModel.value,
-      selectedTemplates.value[WorkloadCreationDrawerEntities.Compute].defaultData,
-    );
-    updateComputeRenderKey();
+    const defaults = selectedTemplates.value[WorkloadCreationDrawerEntities.Compute].defaultData;
+    if (defaults) applyComputeAsset(defaults);
   };
 
   const resetDataSourcesToDefault = (): void => {
@@ -487,57 +487,39 @@ export function useHybridTemplates(
   };
 
   const toggleComputeLinked = (): void => {
-    selectedTemplates.value[WorkloadCreationDrawerEntities.Compute].isLinked =
-      !selectedTemplates.value[WorkloadCreationDrawerEntities.Compute].isLinked;
-
-    if (selectedTemplates.value[WorkloadCreationDrawerEntities.Compute].isLinked) resetComputeToDefault();
-  };
-
-  // NOTE: for setup purposes only (when we load a template with linked assets)
-  const _linkedAssetSetup = async (
-    entity: WorkloadCreationDrawerEntities.Compute | WorkloadCreationDrawerEntities.Environment,
-    id?: string | null,
-    name?: string | null,
-  ) => {
-    if (!id || !name || !entity) return;
-
-    selectedTemplates.value[entity].isLinked = true;
-    selectedTemplates.value[entity].id = id;
-    selectedTemplates.value[entity].name = name;
-
-    let defaultData: ComputeAssetSpec | IUIEnvironmentFields | null = null;
-    if (entity === WorkloadCreationDrawerEntities.Environment) {
-      defaultData = whUtil.getRelevantEnvironmentFields(hybridWorkloadModel.value);
-    } else if (entity === WorkloadCreationDrawerEntities.Compute) {
-      defaultData = getRelevantComputeFields(hybridWorkloadModel.value);
+    const selected = selectedTemplates.value[WorkloadCreationDrawerEntities.Compute];
+    selected.isLinked = !selected.isLinked;
+    if (selected.isLinked) {
+      resetComputeToDefault();
+    } else {
+      const { spec } = hybridWorkloadModel.value;
+      spec.gpuType = whUtil.getEffectiveGpuType(spec.gpuType, selected.defaultData?.gpuType);
     }
-
-    selectedTemplates.value[entity].defaultData = defaultData;
   };
 
-  // NOTE: only to be used for the initial setup of a template model which is based on an existing template (edit/clone)
-  const setupLinkedEntities = async (entities: TemplateAssetsIds): Promise<void> => {
+  // The editable model starts with combinedSpec. Keep the saved override separate even if it matches the asset.
+  const setupLinkedEntities = async (entities: TemplateAssetsIds, savedGpuType?: string | null): Promise<void> => {
     if (!entities) return;
 
     try {
-      const loadedAssets = await Promise.all([
+      const [environment, compute] = await Promise.all([
         !!entities.environment && environmentService.getById(entities.environment),
         !!entities.compute && computeResourceService.getById(entities.compute),
       ]);
-      if (loadedAssets) {
-        const envSetupPromise = loadedAssets[0]
-          ? _linkedAssetSetup(
-              WorkloadCreationDrawerEntities.Environment,
-              entities.environment,
-              loadedAssets[0]?.meta?.name,
-            )
-          : Promise.resolve();
-
-        const computeSetupPromise = loadedAssets[1]
-          ? _linkedAssetSetup(WorkloadCreationDrawerEntities.Compute, entities.compute, loadedAssets[1]?.meta?.name)
-          : Promise.resolve();
-
-        await Promise.all([envSetupPromise, computeSetupPromise]);
+      if (environment && entities.environment) {
+        const selected = selectedTemplates.value[WorkloadCreationDrawerEntities.Environment];
+        selected.id = entities.environment;
+        selected.name = environment.meta.name;
+        selected.isLinked = true;
+        selected.defaultData = whUtil.getRelevantEnvironmentFields(hybridWorkloadModel.value);
+      }
+      if (compute && entities.compute) {
+        const selected = selectedTemplates.value[WorkloadCreationDrawerEntities.Compute];
+        selected.id = entities.compute;
+        selected.name = compute.meta.name;
+        selected.isLinked = true;
+        selected.defaultData = { ...getRelevantComputeFields(hybridWorkloadModel.value), gpuType: compute.spec.gpuType };
+        hybridWorkloadModel.value.spec.gpuType = savedGpuType ?? undefined;
       }
     } catch (error: unknown) {
       console.error("Failed to load linked assets:\n", error);
@@ -678,10 +660,10 @@ export function useHybridTemplates(
             (compute) => compute.meta.id === selectedTemplates.value[WorkloadCreationDrawerEntities.Compute].id,
           ) !== -1;
         if (!computeExistsInScope) {
+          if (selectedTemplates.value[WorkloadCreationDrawerEntities.Compute].isLinked) toggleComputeLinked();
           selectedTemplates.value[WorkloadCreationDrawerEntities.Compute].name = "";
           selectedTemplates.value[WorkloadCreationDrawerEntities.Compute].id = "";
           selectedTemplates.value[WorkloadCreationDrawerEntities.Compute].defaultData = null;
-          selectedTemplates.value[WorkloadCreationDrawerEntities.Compute].isLinked = false;
         }
       }
       // verify data source in use

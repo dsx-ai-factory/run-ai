@@ -59,7 +59,7 @@
 
       <template #gpu-type v-if="!hideGpuResources">
         <gpu-model-select
-          :model-value="workloadSpec.gpuType"
+          :model-value="effectiveGpuType"
           :gpu-types="gpuTypes"
           :rules="policy?.rules?.gpuType"
           :disabled="sectionDisabled"
@@ -90,7 +90,7 @@
           :all-node-pools="addablePoolNames"
           :inventory="projectPools"
           :inventory-ready="inventoryReady"
-          :gpu-type="hideGpuResources || workloadSpec.gpuType === 'any' ? undefined : workloadSpec.gpuType || undefined"
+          :gpu-type="hideGpuResources ? undefined : effectiveGpuType"
           :policy="nodePoolsPolicy"
           :disabled="sectionDisabled || disableFields?.nodePools"
           :disabled-tooltip="disableFields?.nodePoolsTooltip"
@@ -250,6 +250,7 @@ import { useSettingStore } from "@/stores/setting.store";
 import { useClusterStore } from "@/stores/cluster.store";
 import { inferenceWorkloadUtil } from "@/utils/inference-workload.util/inference-workload.util";
 import { computeResourceUtil } from "@/utils/compute-resource.util";
+import { workloadHybridUtil } from "@/utils/workload-hybrid.util/workload-hybrid.util";
 
 // Constants
 
@@ -341,6 +342,10 @@ export default defineComponent({
       required: false,
       default: false,
     },
+    linkedGpuType: {
+      type: String as PropType<string | null>,
+      required: false,
+    },
     renderKey: {
       type: String as PropType<string>,
       required: false,
@@ -382,6 +387,12 @@ export default defineComponent({
     );
   },
   computed: {
+    effectiveGpuType(): string | undefined {
+      return workloadHybridUtil.getEffectiveGpuType(
+        this.workloadSpec.gpuType,
+        this.isLinked ? this.linkedGpuType : undefined,
+      );
+    },
     supportsComputeMode(): boolean {
       return this.clusterStore.isClusterVersionSufficient(
         this.clusterId || null,
@@ -476,7 +487,8 @@ export default defineComponent({
   },
   methods: {
     updateGpuType(gpuType: string | undefined) {
-      const spec = { ...this.workloadSpec, gpuType };
+      // An omitted model inherits the linked asset's type. Explicit Any must override it.
+      const spec = { ...this.workloadSpec, gpuType: gpuType ?? (this.isLinked ? "any" : undefined) };
       const allowed = this.addablePoolNames;
       if (
         allowed &&

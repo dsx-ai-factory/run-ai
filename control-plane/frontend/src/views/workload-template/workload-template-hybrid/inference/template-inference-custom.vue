@@ -434,13 +434,15 @@ export default defineComponent({
         if (fromCopyId) {
           const workloadTemplate = await workloadTemplateService.getInferenceTemplateById(fromCopyId);
 
-          if (workloadTemplate.combinedSpec) workloadTemplate.spec = workloadTemplate.combinedSpec;
-          if (workloadTemplate.assets) await this.setupLinkedEntities(workloadTemplate.assets);
-
           this.updateShowRequestTimeout(workloadTemplate.meta.clusterId || "");
-          const uiModel = inferenceTemplateUtil.getTemplateModel(workloadTemplate);
+          const uiModel = inferenceTemplateUtil.getTemplateModel({
+            ...workloadTemplate,
+            spec: workloadTemplate.combinedSpec ?? workloadTemplate.spec,
+          });
 
           this.inference = uiModel;
+          if (workloadTemplate.assets)
+            await this.setupLinkedEntities(workloadTemplate.assets, workloadTemplate.spec?.gpuType);
 
           if (this.isEditMode) {
             this.originalName = uiModel.name;
