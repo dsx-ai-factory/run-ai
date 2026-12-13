@@ -35,6 +35,7 @@ type PublicPlatform struct {
 }
 
 type PublicConfiguration struct {
+	WorkflowWrapperImage *string `yaml:"workflowWrapperImage,omitempty"`
 	// InferenceEndpointSchemaVersion declares the installed integration contract;
 	// operand readiness and administrator Gateway settings are checked separately.
 	InferenceEndpointSchemaVersion         *string                     `yaml:"inferenceEndpointSchemaVersion,omitempty"`

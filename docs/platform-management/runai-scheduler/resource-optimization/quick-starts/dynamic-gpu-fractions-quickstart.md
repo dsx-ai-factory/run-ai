@@ -16,8 +16,7 @@ Before you start, make sure:
 
 **Note**
 
-* Flexible workload submission is enabled by default. If unavailable, contact your administrator to enable it under **General settings** → Workloads → Flexible workload submission.
-* Dynamic GPU memory fractions is disabled by default. To set a memory Limit through the UI, the CLI, or the APIs, it must be enabled by your administrator under **General settings** → **Resources** → **GPU resource optimization**.
+Dynamic GPU memory fractions is disabled by default. To set a memory Limit through the UI, the CLI, or the APIs, it must be enabled by your administrator under **General settings** → **Resources** → **GPU resource optimization**.
 
 </Note>
 
@@ -53,7 +52,7 @@ To use the API, you will need to obtain a token as shown in [API authentication]
 
 <Tabs>
 
-<Tab title="UI - Flexible">
+<Tab title="UI">
 
 1. Go to the Workload manager → Workloads
 2. Click **+NEW WORKLOAD** and select **Workspace**
@@ -92,53 +91,6 @@ To use the API, you will need to obtain a token as shown in [API authentication]
    * Select **More settings** and toggle **Increase shared memory size**
    * Click **CREATE COMPUTE RESOURCE**
    * Select the newly created compute resource from the side pane
-10. Click **CREATE WORKSPACE**
-
-</Tab>
-
-<Tab title="UI - Original">
-
-1. Go to the Workload manager → Workloads
-2. Click **+NEW WORKLOAD** and select **Workspace**
-3. Select under which **cluster** to create the workload
-4. Select the **project** in which your workspace will run
-5. Select **Start from scratch** to launch a new workspace quickly
-6. Enter a **name** for the workspace (if the name already exists in the project, you will be requested to submit a different name)
-7.  Click **CONTINUE**
-
-    In the next step:
-8.  Create an environment for your workspace
-
-    * Click **+NEW ENVIRONMENT**
-    * Enter quick-start as the **name** for the environment. The name must be unique.
-    * Enter the **Image URL** - `quay.io/jupyter/pytorch-notebook`
-    * Tools - Set the connection for your tool
-      * Click **+TOOL**
-      * Select **Jupyter** tool from the list
-    *   Set the runtime settings for the environment. Click **+COMMAND & ARGUMENTS** and add the following:
-
-        * Enter the command - `start-notebook.sh`
-        * Enter the arguments - `--NotebookApp.token=''`
-
-        **Note:** If [path-based routing](../../../../installation-and-configuration/configuration/networking/external-access-to-containers.md#access-to-the-running-workloads-container) is enabled on the cluster, enter `--NotebookApp.base_url=/${RUNAI_PROJECT}/${RUNAI_JOB_NAME} --NotebookApp.token=''`.
-    * Click **CREATE ENVIRONMENT**
-
-    The newly created environment will be selected automatically
-9.  Create a new “**request-limit**” compute resource for your workspace
-
-    * Click **+NEW COMPUTE RESOURCE**
-    * Enter request-limit as the **name** for the compute resource. The name must be unique.
-    * Set **GPU devices** per pod - 1
-    * Enable **GPU fractioning** to set the GPU memory per device:
-      * Select **GB** **-** Fraction of a GPU device’s memory
-      * Set the memory **Request** - 4GB (the workload will allocate 4GB of the GPU memory)
-      * Set the memory **Limit** - 12GB
-    * Optional: set the **CPU compute per pod** - 0.1 cores (default)
-    * Optional: set the **CPU memory per pod** - 100 MB (default)
-    * Select **More settings** and toggle **Increase shared memory size**
-    * Click **CREATE COMPUTE RESOURCE**
-
-    The newly created compute resource will be selected automatically
 10. Click **CREATE WORKSPACE**
 
 </Tab>
@@ -216,7 +168,7 @@ The above API snippet runs with NVIDIA Run:ai clusters of 2.18 and above only.
 
 <Tabs>
 
-<Tab title="UI - Flexible">
+<Tab title="UI">
 
 1. Go to the Workload manager → Workloads
 2. Click **+NEW WORKLOAD** and select **Workspace**
@@ -229,23 +181,6 @@ The above API snippet runs with NVIDIA Run:ai clusters of 2.18 and above only.
     In the next step:
 8. Under **Environment**, click the **load** icon. A side pane appears, displaying a list of available environments. Select the environment created in [Step 2](dynamic-gpu-fractions-quickstart.md#step-2-submitting-the-first-workspace).
 9. Under **Compute resources**, click the **load** icon. A side pane appears, displaying a list of available compute resources. Select the compute resources created in [Step 2](dynamic-gpu-fractions-quickstart.md#step-2-submitting-the-first-workspace).
-10. Click **CREATE WORKSPACE**
-
-</Tab>
-
-<Tab title="UI - Original">
-
-1. Go to the Workload manager → Workloads
-2. Click **+NEW WORKLOAD** and select **Workspace**
-3. Select the **cluster** where the previous workspace was created
-4. Select the **project** where the previous workspace was created
-5. Select **Start from scratch** to launch a new workspace quickly
-6. Enter a **name** for the workspace (if the name already exists in the project, you will be requested to submit a different name)
-7.  Click **CONTINUE**
-
-    In the next step:
-8. Select the environment created in [Step 2](dynamic-gpu-fractions-quickstart.md#step-2-submitting-the-first-workspace)
-9. Select the compute resource created in [Step 2](dynamic-gpu-fractions-quickstart.md#step-2-submitting-the-first-workspace)
 10. Click **CREATE WORKSPACE**
 
 </Tab>

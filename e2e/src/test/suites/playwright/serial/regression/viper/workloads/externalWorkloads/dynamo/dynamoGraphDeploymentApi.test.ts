@@ -59,6 +59,7 @@ import { WorkloadElement } from '../../../../../../../../../modules/api/apis/wor
 import { Scope } from '../../../../../../../../../modules/helpers/models/customResourceDefinition';
 import {
     isDynamoTopologyBindingInSync,
+    getDynamoOperatorImages,
     resolveDynamoMockRuntimeVersion
 } from '../../../../../../../../../modules/helpers/utils/DynamoFixtureUtils';
 import { shouldRunDynamoPerComponentTopologyTests } from '../../../../../../../../../modules/helpers/utils/DynamoTopologyPrerequisites';
@@ -137,17 +138,7 @@ test.describe(`DynamoGraphDeployment external workload API tests, tags: ${tags.t
             const dgdDefinition = await kubeCli.ApiextensionsV1Api.readCustomResourceDefinition({
                 name: 'dynamographdeployments.nvidia.com'
             });
-            const deployments = await kubeCli.AppsV1Api.listDeploymentForAllNamespaces();
-            const operatorImages = deployments.items.flatMap((deployment) =>
-                deployment.spec.template.spec.containers
-                    .filter(
-                        (container) =>
-                            container.image.includes('/ai-dynamo/kubernetes-operator:') ||
-                            (deployment.metadata.labels?.['app.kubernetes.io/name'] === 'dynamo-operator' &&
-                                container.name === 'manager')
-                    )
-                    .map((container) => container.image)
-            );
+            const operatorImages = await getDynamoOperatorImages(kubeCli.AppsV1Api);
             alphaRuntimeVersionOverride = resolveDynamoMockRuntimeVersion(
                 dgdDefinition,
                 'v1alpha1',
