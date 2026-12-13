@@ -6,7 +6,7 @@
 <template>
   <compute-summary-layout
     class="hf-inference-submit-form"
-    :spec="modelValue.spec"
+    :spec="summarySpec"
     :template-mode="uiState.isWorkloadTemplate"
     :cluster-id="modelValue.clusterId"
     :project-id="gpuInventoryProjectId"
@@ -221,6 +221,7 @@
 </template>
 
 <script lang="ts">
+import { useInferenceSummarySpec } from "../use-inference-summary-spec.composable";
 import { ComputeSummaryLayout } from "@/components/workload-creation/compute-summary";
 import { defineComponent, type PropType } from "vue";
 
@@ -393,6 +394,9 @@ export default defineComponent({
       EInferenceSubmitFormNavigationSection,
       applyItemModificationsAfterLoaded: applyItemModificationsAfterLoaded,
     };
+  },
+  setup(props) {
+    return { summarySpec: useInferenceSummarySpec(props) };
   },
   computed: {
     gpuInventoryProjectId(): string | undefined {
