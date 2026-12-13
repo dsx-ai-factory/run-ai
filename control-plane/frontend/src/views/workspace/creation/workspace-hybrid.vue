@@ -323,13 +323,18 @@ const WorkspaceHybrid = defineComponent({
         templateId?.toString(),
       );
 
-    await Promise.all([
-      this.loadSourceValueOptions(true, this.workspaceModel.projectId),
-      this.loadSecrets(),
-      this.loadAvailableDataSource(),
-      this.loadWorkloadPriorities(this.workspaceModel.clusterId),
-      this.loadProjectById(this.workspaceModel.projectId.toString()),
-    ]);
+    try {
+      await Promise.all([
+        this.loadSourceValueOptions(true, this.workspaceModel.projectId),
+        this.loadSecrets(),
+        this.loadAvailableDataSource(),
+        this.loadWorkloadPriorities(this.workspaceModel.clusterId),
+        this.loadProjectById(this.workspaceModel.projectId.toString()),
+      ]);
+    } catch {
+      this.appStore.setFallback(true);
+      return;
+    }
 
     if (this.supportPriorityClass) {
       const defaultPriority = await this.loadDefaultWorkloadPriority(EWorkloadName.Workspace);

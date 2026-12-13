@@ -283,13 +283,18 @@ const DistributedHybrid = defineComponent({
     this.initRelevantFormSteps();
     if (workloadFormName) this.wizardLayout.goToStep(workloadFormName as EDistributedReplicaType);
 
-    await Promise.all([
-      this.loadSecrets(),
-      this.loadSourceValueOptions(true, this.distributedMetaInfo.projectId),
-      this.loadAvailableDataSource(),
-      this.loadWorkloadPriorities(this.distributedMetaInfo.clusterId || ""),
-      this.loadProjectById(this.distributedMetaInfo.projectId.toString()),
-    ]);
+    try {
+      await Promise.all([
+        this.loadSecrets(),
+        this.loadSourceValueOptions(true, this.distributedMetaInfo.projectId),
+        this.loadAvailableDataSource(),
+        this.loadWorkloadPriorities(this.distributedMetaInfo.clusterId || ""),
+        this.loadProjectById(this.distributedMetaInfo.projectId.toString()),
+      ]);
+    } catch {
+      this.appStore.setFallback(true);
+      return;
+    }
 
     if (this.supportPriorityClass) {
       const defaultPriority = await this.loadDefaultWorkloadPriority(EWorkloadName.Distributed);

@@ -324,13 +324,18 @@ const TrainingHybrid = defineComponent({
         templateId?.toString(),
       );
 
-    await Promise.all([
-      this.loadSourceValueOptions(true, this.trainingModel.projectId),
-      this.loadSecrets(),
-      this.loadAvailableDataSource(),
-      this.loadWorkloadPriorities(this.trainingModel.clusterId),
-      this.loadProjectById(this.trainingModel.projectId.toString()),
-    ]);
+    try {
+      await Promise.all([
+        this.loadSourceValueOptions(true, this.trainingModel.projectId),
+        this.loadSecrets(),
+        this.loadAvailableDataSource(),
+        this.loadWorkloadPriorities(this.trainingModel.clusterId),
+        this.loadProjectById(this.trainingModel.projectId.toString()),
+      ]);
+    } catch {
+      this.appStore.setFallback(true);
+      return;
+    }
 
     // Load default priority
     if (this.supportPriorityClass) {

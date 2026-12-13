@@ -240,6 +240,23 @@ describe("distributed-hybrid.vue", () => {
     vi.clearAllMocks();
   });
 
+  it("shows the recovery page when cluster priorities fail to load", async () => {
+    await flushPromises();
+    wrapper.unmount();
+    vi.mocked(workloadService.getDefaultWorkloadPriorityByType).mockClear();
+    const failure = new Error("Priorities unavailable");
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.mocked(workloadService.getWorkloadClusterPriorities).mockRejectedValueOnce(failure);
+    vi.mocked(useClusterStore(pinia).isClusterVersionSufficient).mockReturnValue(true);
+
+    factory({ ...defaultQuery, clusterId: "test-cluster-id" });
+    await flushPromises();
+
+    expect(errorSpy).toHaveBeenCalledWith(expect.any(String), failure);
+    expect(useAppStore(pinia).isFallback).toBe(true);
+    expect(workloadService.getDefaultWorkloadPriorityByType).not.toHaveBeenCalled();
+  });
+
   it("should render correctly", () => {
     expect(wrapper.html()).toContain("distributed-hybrid");
   });
