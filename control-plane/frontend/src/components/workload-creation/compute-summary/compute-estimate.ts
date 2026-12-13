@@ -23,17 +23,21 @@ export function multiply(value: IGpuRange | undefined, count: number): IGpuRange
   if (value) return { low: value.low * count, high: value.high * count };
 }
 
+function gpuLimit(pools: ISubmissionQuotaPool[]) {
+  return pools.reduce((sum, pool) => sum + (pool.limit ?? Infinity), 0);
+}
+
 function estimateGroup(group: IComputeSummaryGroup, pools: ISubmissionQuotaPool[]) {
   const { devices, gpuType, memory, nodePools } = group;
   const incompatible: string[] = [];
-  const eligible: string[] = [];
+  const matchingPools: ISubmissionQuotaPool[] = [];
   const capacities: number[] = [];
   let unknownCapacity = false;
 
   for (const pool of pools) {
     if (nodePools.length && !nodePools.includes(pool.name)) continue;
     if (!pool.gpuTypes) {
-      eligible.push(pool.name);
+      matchingPools.push(pool);
       unknownCapacity = true;
       continue;
     }
@@ -43,7 +47,7 @@ function estimateGroup(group: IComputeSummaryGroup, pools: ISubmissionQuotaPool[
       return memory.type !== "memory" || !gpu.gpuMemoryBytes || gpu.gpuMemoryBytes >= memory.bytes;
     });
     if (!matches.length && devices > 0) incompatible.push(pool.name);
-    else eligible.push(pool.name);
+    else matchingPools.push(pool);
     for (const gpu of matches) {
       if (gpu.gpuMemoryBytes) capacities.push(gpu.gpuMemoryBytes);
       else unknownCapacity = true;
@@ -64,7 +68,9 @@ function estimateGroup(group: IComputeSummaryGroup, pools: ISubmissionQuotaPool[
     fraction = { low: portion, high: portion };
     if (gpuType) bytes = multiply(capacity, portion);
   }
-  return { ...group, fraction, bytes, perPod: multiply(fraction, devices), eligible, incompatible };
+  const eligible = matchingPools.map((pool) => pool.name);
+  const limit = group.role && eligible.length ? gpuLimit(matchingPools) : undefined;
+  return { ...group, fraction, bytes, perPod: multiply(fraction, devices), eligible, incompatible, limit };
 }
 
 export type TGroupEstimate = ReturnType<typeof estimateGroup>;
@@ -85,13 +91,12 @@ function projectQuota(pools: ISubmissionQuotaPool[]): IQuotaEstimate | undefined
   if (!pools.length) return;
   let guaranteed = 0;
   let inUse: number | undefined = 0;
-  let limit = 0;
+  const limit = gpuLimit(pools);
   for (const pool of pools) {
     if (pool.guaranteed == null) return;
     guaranteed += pool.guaranteed;
     // Missing usage must not hide a known guarantee or imply that the full quota is free.
     inUse = inUse != null && pool.allocated != null ? inUse + pool.allocated : undefined;
-    limit += pool.limit ?? Infinity;
   }
   return { guaranteed, inUse, limit, overQuotaAllowed: limit > guaranteed };
 }

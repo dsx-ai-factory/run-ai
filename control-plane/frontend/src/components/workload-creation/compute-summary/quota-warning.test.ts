@@ -252,3 +252,77 @@ describe("project quota warnings", () => {
     expect(warning({ ...distributed, ...nonPreemptible })).toContain("replicas over quota will remain pending");
   });
 });
+
+describe("GPU limits in the node pools that can run each role", () => {
+  const a100: ISubmissionQuotaPool = { ...pool, name: "a100", guaranteed: 1, limit: 1, allocated: 0.25 };
+  const h100: ISubmissionQuotaPool = {
+    ...pool,
+    name: "h100",
+    guaranteed: 2,
+    limit: 2,
+    allocated: 0,
+    gpuTypes: [{ type: "H100", totalDevices: 8, gpuMemoryBytes: 80e9 }],
+  };
+  const master = {
+    gpuType: "H100",
+    compute: { gpuDevicesRequest: 1, gpuRequestType: GpuRequestType.Portion, gpuPortionRequest: 0.5 },
+  };
+  const worker = { gpuType: "A100", compute: { ...master.compute, gpuPortionRequest: 0.75 } };
+  const elastic = {
+    ...worker,
+    ...nonPreemptible,
+    distributedFramework: DistributedFramework.PyTorch,
+    numWorkers: 3,
+    minReplicas: 1,
+    maxReplicas: 3,
+  };
+  const input = computeSummaryInput(elastic, master);
+
+  it.each([3, 4])("warns about a worker-only ceiling at max %i without changing the aggregate", (maxReplicas) => {
+    const estimate = estimateCompute(computeSummaryInput({ ...elastic, maxReplicas }, master), [a100, h100]);
+    expect(estimate.quota).toMatchObject({ guaranteed: 3, limit: 3, inUse: 0.25 });
+    const message = quotaWarning(estimate, true);
+    expect(message).toContain(
+      "Maximum workers exceed the project GPU limit in the node pools that can run the workers.",
+    );
+    expect(message).not.toMatch(/up to 3|preemptible/);
+  });
+
+  it("identifies a minimum that cannot fit even in empty worker pools", () => {
+    const estimate = estimateCompute(computeSummaryInput({ ...elastic, minReplicas: 2 }, master), [a100, h100]);
+    expect(quotaWarning(estimate, true)).toContain("Minimum workers exceed the project GPU limit");
+  });
+
+  it("identifies a fixed role, including the leaders of every inference replica", () => {
+    const training = computeSummaryInput({ ...worker, numWorkers: 1 }, master);
+    const inference = computeSummaryInput({ replicas: 2, workers: 1, leader: master, worker });
+    const pools = [
+      { ...a100, limit: 3, guaranteed: 3 },
+      { ...h100, limit: 0.25, guaranteed: 0.25 },
+    ];
+    expect(quotaWarning(estimateCompute(training, pools), true)).toContain("node pools that can run the master.");
+    const leaderPools = [pools[0], { ...h100, limit: 0.5, guaranteed: 0.5 }];
+    expect(quotaWarning(estimateCompute(inference, leaderPools), true)).toContain("node pools that can run the leader.");
+  });
+
+  it("counts every eligible pool and allows an exact fit or an unbounded pool", () => {
+    const second = { ...a100, name: "extra", limit: 1.25, guaranteed: 1.25, allocated: 0 };
+    expect(quotaWarning(estimateCompute(input, [a100, second, h100]), true)).toBeUndefined();
+    expect(quotaWarning(estimateCompute(input, [a100, { ...second, limit: undefined }, h100]), true)).toBeUndefined();
+    expect(quotaWarning(estimateCompute(input, [{ ...a100, limit: undefined }, h100]), true)).toBeUndefined();
+  });
+
+  it("uses the lowest possible fraction when card sizes differ", () => {
+    const memory = computeSummaryInput(
+      {
+        gpuType: "A100",
+        numWorkers: 2,
+        compute: { gpuDevicesRequest: 1, gpuRequestType: GpuRequestType.Memory, gpuMemoryRequest: "30G" },
+      },
+      master,
+    );
+    const estimate = estimateCompute(memory, [a100, h100]);
+    expect(estimate.groups[0].perPod).toEqual({ low: 0.375, high: 0.75 });
+    expect(quotaWarning(estimate, true)).toBeUndefined();
+  });
+});

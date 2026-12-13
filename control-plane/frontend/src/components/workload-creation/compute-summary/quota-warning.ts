@@ -20,10 +20,24 @@ export function canSetPreemptible(supported?: boolean, rule?: PreemptibilityRule
   return !rule?.options?.length || rule.options.some(({ value }) => value === Preemptibility.Preemptible);
 }
 
+function roleLimitWarning(groups: TComputeEstimate["groups"], projectLimit: number): string | undefined {
+  // A role cannot use the limit of a pool that cannot run it. Only warn if even the
+  // cheapest matching card exceeds a known ceiling, regardless of current usage.
+  for (const { role, limit, perPod, min, max, elastic } of groups) {
+    if (!role || limit == null || limit >= projectLimit || !perPod || !exceeds(max * perPod.low, limit)) continue;
+    let subject = "Requested GPUs";
+    if (elastic) subject = exceeds(min * perPod.low, limit) ? "Minimum workers" : "Maximum workers";
+    const target = role === "worker" ? "workers" : role;
+    return `${subject} exceed the project GPU limit in the node pools that can run the ${target}. Reduce the GPU request or select other node pools.`;
+  }
+}
+
 export function quotaWarning(estimate: TComputeEstimate, allowPreemptible: boolean): string | undefined {
   const { quota, min, max, groups, scaling, preemptibility } = estimate;
   if (!quota || !max || !min || !max.high) return;
 
+  const roleWarning = roleLimitWarning(groups, quota.limit);
+  if (roleWarning) return roleWarning;
   if (quota.guaranteed && quota.inUse == null) return;
   const available = quota.guaranteed - (quota.inUse ?? 0);
   if (!exceeds(max.high, available)) return;
