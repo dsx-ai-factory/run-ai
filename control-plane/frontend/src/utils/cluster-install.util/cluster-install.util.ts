@@ -54,3 +54,22 @@ export async function detectInstallerPlatform(): Promise<TInstallerPlatform | un
   const os = /mac/i.test(userAgent) ? "mac" : /linux/i.test(userAgent) ? "linux" : "";
   return toPlatform(os, /\b(arm|aarch64)/i.test(userAgent) ? "arm" : "");
 }
+
+const INSTALLER_RELEASES_URL = "https://github.com/dsx-ai-factory/run-ai/releases/download";
+const DEFAULT_INSTALLER_PLATFORM: TInstallerPlatform = "mac-arm";
+const INSTALLER_PLATFORMS: Record<TInstallerPlatform, { label: string; asset: string }> = {
+  "linux-x86": { label: "Linux, AMD64 (x86_64)", asset: "linux-amd64" },
+  "linux-arm": { label: "Linux, ARM64", asset: "linux-arm64" },
+  "mac-x86": { label: "macOS, AMD64 (Intel)", asset: "darwin-amd64" },
+  "mac-arm": { label: "macOS, ARM64 (Apple Silicon)", asset: "darwin-arm64" },
+};
+
+export function buildInstallerDownloadCommand(version?: string, platform?: TInstallerPlatform): string {
+  const { label, asset } = INSTALLER_PLATFORMS[platform ?? DEFAULT_INSTALLER_PLATFORM];
+  const release = version && /^\d+\.\d+\.\d+/.test(version) ? version : "<VERSION>";
+  return [
+    `# ${label}`,
+    `curl -Lo runai-installer ${INSTALLER_RELEASES_URL}/${release}/runai-installer-${asset}`,
+    "chmod +x runai-installer",
+  ].join("\n");
+}

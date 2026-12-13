@@ -3,4 +3,9 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-export { detectInstallerPlatform, getInstallVariant, isGuidedInstallerSupported } from "./cluster-install.util";
+export {
+  buildInstallerDownloadCommand,
+  detectInstallerPlatform,
+  getInstallVariant,
+  isGuidedInstallerSupported,
+} from "./cluster-install.util";

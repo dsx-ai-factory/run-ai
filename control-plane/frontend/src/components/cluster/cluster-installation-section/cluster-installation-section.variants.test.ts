@@ -15,13 +15,12 @@ vi.mock("@/services/control-plane/cluster.service/cluster.service", () => ({
 }));
 
 const GUIDED_INFO: IClusterInstallationInfo = {
-  installationStr: "helm upgrade -i runai-cluster",
-  guidedInstallerDownloadStr:
-    "# Linux, AMD64 (x86_64)\ncurl -Lo runai-installer https://example.com\nchmod +x runai-installer",
-  guidedInstallationStr: "cat > cluster.yaml <<'EOF'\ninstall:\n  mode: runai_cluster_only\nEOF",
+  installationStr: "cat > cluster.yaml <<'EOF'\ninstall:\n  mode: runai_cluster_only\nEOF",
 };
 
-function mountSection(version: string, installationType?: EClusterInstallationTypes, info = GUIDED_INFO) {
+const HELM_INFO: IClusterInstallationInfo = { installationStr: "helm upgrade -i runai-cluster" };
+
+function mountSection(version: string, installationType?: EClusterInstallationTypes, info = HELM_INFO) {
   return mount(ClusterInstallationSection, {
     props: {
       createdCluster: { uuid: "cluster-uuid", name: "c1" } as never,
@@ -59,25 +58,26 @@ describe("cluster-installation-section variants", () => {
   });
 
   it(">=3.0 guided: no intro sentence, divider or run-commands line; two numbered blocks from the server", () => {
-    const wrapper = mountSection("3.0", EClusterInstallationTypes.GUIDED);
+    const wrapper = mountSection("3.0", EClusterInstallationTypes.GUIDED, GUIDED_INFO);
 
     expect(wrapper.find('[aid="installation-prerequisites-intro"]').exists()).toBe(false);
     expect(wrapper.find('[aid="installation-run-commands-text"]').exists()).toBe(false);
     expect(wrapper.find(".dashed-seperator").exists()).toBe(false);
     expect(wrapper.find('[aid="bootstrap-token-expiry-notice"]').exists()).toBe(true);
     expect(wrapper.find('[aid="guided-download-box"]').text()).toContain("1. Download the installer");
-    expect(wrapper.find('[aid="guided-download-box"]').text()).toContain("# Linux, AMD64 (x86_64)");
+    expect(wrapper.find('[aid="guided-download-box"]').text()).toContain(
+      "curl -Lo runai-installer https://github.com/dsx-ai-factory/run-ai/releases/download/3.0.0/runai-installer-",
+    );
     expect(wrapper.find('[aid="guided-install-box"]').text()).toContain("2. Install the cluster");
     expect(wrapper.find('[aid="guided-install-box"]').text()).toContain("cat > cluster.yaml");
     expect(wrapper.find('[aid="guided-install-box"] pre').classes()).toContain("preserve-whitespace");
     expect(wrapper.text()).not.toContain("helm upgrade -i runai-cluster");
   });
 
-  it("guided selected but the server returned no guided commands: falls back to the Helm instructions", () => {
-    const wrapper = mountSection("3.0", EClusterInstallationTypes.GUIDED, { installationStr: "helm upgrade -i x" });
+  it("guided selected but the server returned no commands: falls back to the Helm instructions", () => {
+    const wrapper = mountSection("3.0", EClusterInstallationTypes.GUIDED, {});
 
     expect(wrapper.find('[aid="guided-install-box"]').exists()).toBe(false);
     expect(wrapper.find('[aid="installation-prerequisites-intro"]').text()).toContain("Preparations");
-    expect(wrapper.text()).toContain("helm upgrade -i x");
   });
 });

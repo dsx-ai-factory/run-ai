@@ -5,7 +5,12 @@
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { EClusterInstallationTypes, EClusterInstallVariant } from "@/models/cluster.model";
-import { detectInstallerPlatform, getInstallVariant, isGuidedInstallerSupported } from "./cluster-install.util";
+import {
+  buildInstallerDownloadCommand,
+  detectInstallerPlatform,
+  getInstallVariant,
+  isGuidedInstallerSupported,
+} from "./cluster-install.util";
 
 describe("isGuidedInstallerSupported", () => {
   it.each([
@@ -85,5 +90,30 @@ describe("detectInstallerPlatform", () => {
       },
     });
     expect(await detectInstallerPlatform()).toBe("linux-x86");
+  });
+});
+
+describe("buildInstallerDownloadCommand", () => {
+  it("renders the download for the requested platform", () => {
+    expect(buildInstallerDownloadCommand("3.1.0", "linux-x86")).toBe(
+      "# Linux, AMD64 (x86_64)\ncurl -Lo runai-installer https://github.com/dsx-ai-factory/run-ai/releases/download/3.1.0/runai-installer-linux-amd64\nchmod +x runai-installer",
+    );
+  });
+
+  it.each([
+    ["linux-arm", "linux-arm64"],
+    ["mac-x86", "darwin-amd64"],
+    ["mac-arm", "darwin-arm64"],
+  ] as const)("maps %s to the %s asset", (platform, asset) => {
+    expect(buildInstallerDownloadCommand("3.1.0", platform)).toContain(`/runai-installer-${asset}\n`);
+  });
+
+  it("defaults to macOS ARM64 when the platform is unknown", () => {
+    expect(buildInstallerDownloadCommand("3.1.0")).toContain("# macOS, ARM64 (Apple Silicon)");
+  });
+
+  it("keeps a <VERSION> placeholder when the version is not a release", () => {
+    expect(buildInstallerDownloadCommand(">0.0.0-0", "mac-arm")).toContain("/download/<VERSION>/");
+    expect(buildInstallerDownloadCommand(undefined, "mac-arm")).toContain("/download/<VERSION>/");
   });
 });

@@ -80,7 +80,7 @@ import { alertUtil } from "@/utils/alert.util";
 import { ErrorAlert } from "@/utils/error-alert.util";
 import { clusterService } from "@/services/control-plane/cluster.service/cluster.service";
 import { clusterUtil } from "@/utils/cluster.util";
-import { detectInstallerPlatform, getInstallVariant, isGuidedInstallerSupported } from "@/utils/cluster-install.util";
+import { getInstallVariant, isGuidedInstallerSupported } from "@/utils/cluster-install.util";
 // models
 import { CLUSTER_ROUTE_NAMES } from "@/router/cluster.routes/cluster.routes.names";
 import { HttpErrorResponse } from "@/models/http-response.model";
@@ -269,12 +269,11 @@ export default defineComponent({
         EClusterInstallVariant.GUIDED;
       try {
         const clusterUrl = isGuided ? "" : this.clusterFormModel.prerequisites.clusterUrl;
-        const platform = isGuided ? await detectInstallerPlatform() : undefined;
         const response = await clusterService.getClusterInstallationInfo(
           this.createdCluster.uuid,
           String(this.operatorVersionsMap[version]),
           clusterUrl,
-          platform,
+          isGuided ? "installer" : undefined,
         );
         this.installationInfo = response?.data;
       } catch (error: unknown) {

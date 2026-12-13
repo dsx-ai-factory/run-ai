@@ -16,7 +16,7 @@ import type {
   NodeTelemetryType,
   TelemetryResponse,
 } from "@/swagger-models/cluster-service-client";
-import type { ENodeTelemetryGroupBy, TInstallerPlatform } from "@/models/cluster.model";
+import type { ENodeTelemetryGroupBy } from "@/models/cluster.model";
 import { API } from "@/common/api.constant";
 import type { AxiosResponse } from "axios";
 import { clusterServiceApi } from "@/services/infra/client-apis/cluster-service-api/cluster-service-api";
@@ -143,10 +143,15 @@ function getClusterInstallationInfo(
   clusterId: string,
   version: string,
   remoteClusterUrl?: string,
-  platform?: TInstallerPlatform,
+  installationType?: "installer" | "helm",
 ): Promise<AxiosResponse<ClusterInstallationInfoResponse>> {
   try {
-    return clusterServiceApi.clustersApi.getClusterInstallInfoByUuid(clusterId, version, remoteClusterUrl, platform);
+    return clusterServiceApi.clustersApi.getClusterInstallInfoByUuid(
+      clusterId,
+      version,
+      remoteClusterUrl,
+      installationType,
+    );
   } catch (err: unknown) {
     throw httpService.handleHttpError(err);
   }

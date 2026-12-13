@@ -66,7 +66,7 @@
     <template v-if="isGuidedView">
       <installation-command-box aid="guided-download-box" preserve-whitespace>
         <template #top>1. Download the installer by running the following command:</template>
-        <template #commands>{{ installationInfo?.guidedInstallerDownloadStr }}</template>
+        <template #commands>{{ guidedDownloadStr }}</template>
         <template #bottom>
           <div class="italic">
             For more information, see the
@@ -84,7 +84,7 @@
       </installation-command-box>
       <installation-command-box aid="guided-install-box" preserve-whitespace>
         <template #top>2. Install the cluster by running the following command:</template>
-        <template #commands>{{ installationInfo?.guidedInstallationStr }}</template>
+        <template #commands>{{ installationInfo?.installationStr }}</template>
         <template #bottom>
           <div class="italic">
             For more information, see the
@@ -151,8 +151,8 @@ import { NotificationAlertBar, ENotificationBarVariant } from "@/components/comm
 import { InstallationCommandBox } from "./installation-command-box";
 import { clusterK8SDistributionOptions } from "@/models/cluster.model";
 import { EClusterInstallVariant } from "@/models/cluster.model";
-import type { IClusterInstallationInfo, IClusterInstalltionModel } from "@/models/cluster.model";
-import { detectInstallerPlatform, getInstallVariant } from "@/utils/cluster-install.util";
+import type { IClusterInstallationInfo, IClusterInstalltionModel, TInstallerPlatform } from "@/models/cluster.model";
+import { buildInstallerDownloadCommand, detectInstallerPlatform, getInstallVariant } from "@/utils/cluster-install.util";
 // types
 import type { PropType } from "vue";
 import { useAuthStore } from "@/stores/auth.store";
@@ -202,11 +202,13 @@ export default defineComponent({
     return {
       authStore: useAuthStore(),
       installationInfo: this.preloadedInfo as IClusterInstallationInfo | undefined,
+      installerPlatform: undefined as TInstallerPlatform | undefined,
       DOCS,
       ENotificationBarVariant,
     };
   },
   async created() {
+    this.installerPlatform = await detectInstallerPlatform();
     if (this.preloadedInfo !== undefined) return;
     this.installationInfo = await this.getInstallationInfo();
   },
@@ -218,12 +220,11 @@ export default defineComponent({
         this.isMultiTenant,
       );
     },
+    guidedDownloadStr(): string {
+      return buildInstallerDownloadCommand(this.getClusterVersion, this.installerPlatform);
+    },
     isGuidedView(): boolean {
-      return (
-        this.installVariant === EClusterInstallVariant.GUIDED &&
-        !!this.installationInfo?.guidedInstallationStr &&
-        !!this.installationInfo?.guidedInstallerDownloadStr
-      );
+      return this.installVariant === EClusterInstallVariant.GUIDED && !!this.installationInfo?.installationStr;
     },
     isManualHelmView(): boolean {
       return !this.isGuidedView && this.installVariant !== EClusterInstallVariant.LEGACY_HELM;
@@ -264,7 +265,7 @@ export default defineComponent({
         this.createdCluster?.uuid as string,
         String(this.getClusterVersion),
         isGuided ? "" : this.selectedInstallationModel.prerequisites.clusterUrl,
-        isGuided ? await detectInstallerPlatform() : undefined,
+        isGuided ? "installer" : undefined,
       );
       return response?.data;
     },
