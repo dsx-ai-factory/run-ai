@@ -495,3 +495,66 @@ func TestSnapshotSettingsComeFromRunaiPublic(t *testing.T) {
 		})
 	}
 }
+
+// The Snapshot chart passes seccomp.applyToSourcePods to its operator as the
+// profile to set on capture pods, empty when off, so that argument is how the
+// setting is read.
+func TestSnapshotSeccompProfileAppliedFollowsTheSnapshotOperator(t *testing.T) {
+	snapshotOperator := func(args ...string) *appsv1.Deployment {
+		return &appsv1.Deployment{
+			ObjectMeta: metav1.ObjectMeta{Name: "snapshot-operator", Namespace: "snapshot"},
+			Spec: appsv1.DeploymentSpec{
+				Template: corev1.PodTemplateSpec{Spec: corev1.PodSpec{
+					Containers: []corev1.Container{{Name: "operator", Args: args}},
+				}},
+			},
+		}
+	}
+
+	tests := []struct {
+		name    string
+		objects []client.Object
+		want    string
+	}{
+		{
+			name: "capture pods get the profile",
+			objects: []client.Object{snapshotOperator("--bind-new-contents=true",
+				"--source-pod-seccomp-profile=profiles/block-iouring.json")},
+			want: "true",
+		},
+		{
+			name: "capture pods get no profile",
+			objects: []client.Object{snapshotOperator("--source-pod-seccomp-profile=",
+				"--bind-new-contents=true")},
+			want: "false",
+		},
+		{
+			// A Snapshot release from before the setting existed always sets
+			// the profile on capture pods.
+			name:    "the argument is not passed",
+			objects: []client.Object{snapshotOperator("--bind-new-contents=true")},
+			want:    "true",
+		},
+		{
+			// Unknown is not "off": restore pods stay as they were before the
+			// setting was read.
+			name: "no Snapshot operator to read",
+			want: "true",
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			k8sClient := fake.NewClientBuilder().WithObjects(tc.objects...).Build()
+
+			object, err := NewDeploymentResource("anyworkload-controller", k8sClient,
+				utils.GetDefaultRunaiConfig()).Object(context.Background())
+			if err != nil {
+				t.Fatalf("build deployment: %v", err)
+			}
+
+			envVars := object.(*appsv1.Deployment).Spec.Template.Spec.Containers[0].Env
+			assertEnvValue(t, envVars, "SNAPSHOT_SECCOMP_PROFILE_APPLIED", tc.want)
+		})
+	}
+}

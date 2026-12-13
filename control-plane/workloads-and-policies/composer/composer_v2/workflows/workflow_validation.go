@@ -19,6 +19,7 @@ import (
 	workloadsApi "github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/client/generated"
 	"github.com/dsx-ai-factory/run-ai/runai-application-packages/convutils"
 	"github.com/dsx-ai-factory/run-ai/runai-application-packages/datastructs"
+	"k8s.io/apimachinery/pkg/util/validation"
 )
 
 // namePattern is the pattern of group and task names. They become the names of Argo's DAG tasks, which can't begin
@@ -44,7 +45,7 @@ const (
 	argoMetadataPrefix = "workflows.argoproj.io/"
 )
 
-func validateWorkflowSpec(spec *workloadsApi.WorkflowSpecSpec) *workloadsApi.Error {
+func validateWorkflowSpec(workflowName string, spec *workloadsApi.WorkflowSpecSpec) *workloadsApi.Error {
 	if len(spec.Groups) == 0 {
 		return badRequest("groups: at least one group must be provided")
 	}
@@ -86,6 +87,12 @@ func validateWorkflowSpec(spec *workloadsApi.WorkflowSpecSpec) *workloadsApi.Err
 			return badRequest(fmt.Sprintf("group '%s' is defined more than once", name))
 		}
 		groupNames.Add(name)
+		// A Service's name is a DNS label.
+		if len(group.Tasks) > 1 && len(groupObjectName(workflowName, group)) > validation.DNS1035LabelMaxLength {
+			return badRequest(fmt.Sprintf("group '%s': the workflow's name and the group's name, joined by '-', must be at most "+
+				"%d characters long, since they name the PodGroup and the Service of a group of several tasks",
+				name, validation.DNS1035LabelMaxLength))
+		}
 
 		dagTaskName := mainDAGTaskName(group)
 		if mainDAGTaskNames.Has(dagTaskName) {
@@ -397,6 +404,10 @@ func validateName(location, name string) *workloadsApi.Error {
 	if !namePattern.MatchString(name) {
 		return badRequest(location + ": the name must begin with a lowercase letter, end with a lowercase letter or a digit, " +
 			"contain only lowercase letters, digits and '-', and be at most 63 characters long")
+	}
+	if strings.HasPrefix(name, runaiTaskPrefix) {
+		return badRequest(fmt.Sprintf("%s: the name can't begin with '%s', which is reserved for the tasks that Run:ai adds "+
+			"to the workflow", location, runaiTaskPrefix))
 	}
 	return nil
 }

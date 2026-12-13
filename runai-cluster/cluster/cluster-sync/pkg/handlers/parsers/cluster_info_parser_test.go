@@ -181,6 +181,7 @@ var _ = Describe("ClusterInfoParser", func() {
 		})
 
 		It("maps init container constructor inputs when set", func() {
+			wrapper := "reg.example.com/workflow-wrapper:v5"
 			gitSync := "reg.example.com/git-sync:v1"
 			s3 := "reg.example.com/goofys:v2"
 			oauth := "reg.example.com/oauth2-proxy:v3"
@@ -195,6 +196,7 @@ var _ = Describe("ClusterInfoParser", func() {
 			dinfGPUNetworkAcceleration := false
 
 			configuration := &runv1.PublicConfiguration{
+				WorkflowWrapperImage:        &wrapper,
 				GitSyncImage:                &gitSync,
 				S3FileSystemImage:           &s3,
 				S3FileSystemMountCheckImage: &s3,
@@ -240,6 +242,7 @@ var _ = Describe("ClusterInfoParser", func() {
 			Expect(result).NotTo(BeNil())
 
 			Expect(result.GitSyncImage.Get()).To(Equal(&gitSync))
+			Expect(result.WorkflowWrapperImage.Get()).To(Equal(&wrapper))
 			Expect(result.S3FileSystemImage.Get()).To(Equal(&s3))
 			Expect(result.S3FileSystemMountCheckImage.Get()).To(Equal(&s3))
 			Expect(result.RunaiOauth2ProxyImage.Get()).To(Equal(&oauth))
@@ -286,6 +289,7 @@ var _ = Describe("ClusterInfoParser", func() {
 			Expect(result).NotTo(BeNil())
 
 			Expect(result.GitSyncImage.Get()).To(BeNil())
+			Expect(result.WorkflowWrapperImage.Get()).To(BeNil())
 			Expect(result.S3FileSystemImage.Get()).To(BeNil())
 			Expect(result.S3FileSystemMountCheckImage.Get()).To(BeNil())
 			wire, err := result.ToMap()

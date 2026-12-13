@@ -361,7 +361,17 @@ spec:
 `;
 }
 
-export function createDgdYaml(namespace: string, name: string, app: string, ingressHost: string): string {
+export function createDgdYaml(
+    namespace: string,
+    name: string,
+    app: string,
+    ingressHost: string,
+    runtimeVersionOverride?: string
+): string {
+    // The mock image has no Dynamo version tag. Operators that enforce a runtime version require the override.
+    const runtimeVersionLine = runtimeVersionOverride
+        ? `\n      runtimeVersionOverride: "${runtimeVersionOverride}"`
+        : '';
     return `
 apiVersion: nvidia.com/v1alpha1
 kind: DynamoGraphDeployment
@@ -375,7 +385,7 @@ spec:
     Frontend:
       componentType: frontend
       dynamoNamespace: ${name}
-      replicas: 1
+      replicas: 1${runtimeVersionLine}
       ingress:
         enabled: true
         host: api
@@ -401,7 +411,7 @@ spec:
     Worker:
       componentType: worker
       dynamoNamespace: ${name}
-      replicas: 1
+      replicas: 1${runtimeVersionLine}
       extraPodSpec:
         mainContainer:
           image: gcr.io/knative-samples/helloworld-go

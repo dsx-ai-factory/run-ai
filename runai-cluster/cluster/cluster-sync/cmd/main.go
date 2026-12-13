@@ -37,6 +37,7 @@ import (
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/cluster-sync/pkg/controllers"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/cluster-sync/pkg/handlers"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/cluster-sync/pkg/logger"
+	argov1alpha1 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/cluster-sync/pkg/thirdpartyapi/argo/v1alpha1"
 	dinfwv1 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/workload-controller/pkg/api/distributedinferenceworkload/v1alpha1"
 	diwv2 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/workload-controller/pkg/api/distributedworkload/v2alpha1"
 	inferencewv2 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/workload-controller/pkg/api/inferenceworkload/v2alpha1"
@@ -148,6 +149,7 @@ func initSchema() *apiruntime.Scheme {
 	addToScheme(kartav1alpha1.AddToScheme, "kai bolt resource interface")
 	addToScheme(nrtv1alpha2.AddToScheme, "node resource topology")
 	addToScheme(resourcev1.AddToScheme, "dra resource.k8s.io (device classes)")
+	addToScheme(argov1alpha1.AddToScheme, "argo workflow")
 	return scheme
 }
 
@@ -219,6 +221,7 @@ func startWatchClients(kubeConfig *rest.Config, scheme *apiruntime.Scheme, ctx c
 	distributedRLC := controllers.AddDistributedHandlerToCache(runaiBackendClient, cachedClient, workloadHandler)
 	inferenceRLC := controllers.AddInferenceHandlerToCache(runaiBackendClient, cachedClient, workloadHandler)
 	externalRLC := controllers.AddExternalWorkloadHandlerToCache(runaiBackendClient, cachedClient, workloadHandler)
+	controllers.AddWorkflowProgressHandlerToCache(runaiBackendClient, cachedClient, workloadHandler)
 	distributedInferenceRLC := controllers.AddDistributedInferenceHandlerToCache(runaiBackendClient, cachedClient, workloadHandler)
 	controllers.AddPodGroupHandlerToCache(cachedClient, trainingRLC, workspaceRLC, distributedRLC, inferenceRLC, externalRLC, distributedInferenceRLC)
 	controllers.AddWorkloadRunnerHandlerToCache(cachedClient, externalRLC)

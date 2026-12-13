@@ -186,6 +186,9 @@ func (rp *RunaiPublic) Object(ctx context.Context) (client.Object, error) {
 		configuration.SnapshotAgentNodeSelector = ptr.To(selector)
 	}
 
+	if wrapper := rp.runaiConfig.Spec.WorkflowWrapper; wrapper != nil {
+		configuration.WorkflowWrapperImage = formatImageRef(wrapper.Image)
+	}
 	if aw := rp.runaiConfig.Spec.AnyworkloadController; aw != nil {
 		configuration.GitSyncImage = formatImageRef(aw.GitSyncImage)
 		configuration.S3FileSystemImage = formatImageRef(aw.S3FileSystemImage)
