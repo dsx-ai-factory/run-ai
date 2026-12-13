@@ -5,7 +5,7 @@
 
 <template>
   <runai-section class="gpu-memory-section" title="Set the memory fractions for each device">
-    <section class="row q-gutter-x-md">
+    <section class="row q-gutter-x-md" @beforeinput="onDecimalInput">
       <runai-select
         class="col-3"
         aid="gpu-type-select"
@@ -239,6 +239,20 @@ export default defineComponent({
     },
   },
   methods: {
+    onDecimalInput(event: InputEvent) {
+      const { data, target } = event;
+      if (!data?.includes(",") || event.isComposing || !event.cancelable || event.defaultPrevented) return;
+      if (!(target instanceof HTMLInputElement) || target.type !== "number" || target.disabled || target.readOnly)
+        return;
+      if (!/^\d*,\d*$/.test(data) || new Intl.NumberFormat(navigator.language).format(1.1) !== "1,1") return;
+
+      // Some browsers silently turn 2,5 into 25. Native number fields have no selection API.
+      // Insert at the caret with undo support and leave native editing alone if unsupported.
+      const doc = target.ownerDocument;
+      if (doc.activeElement === target && doc.execCommand?.("insertText", false, data.replace(",", "."))) {
+        event.preventDefault();
+      }
+    },
     updateGpuRequestType(requestType: ISelectOption): void {
       const fieldsDefaults = {
         gpuDevicesRequest: this.modelValue.gpuDevicesRequest,

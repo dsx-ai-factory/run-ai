@@ -173,6 +173,42 @@ for (const viewport of gpuParityViewports) {
                 await expect(page.locator('[aid=gpu-devices-input]')).toHaveValue('2');
             });
 
+            test.describe('GPU decimal separator', () => {
+                test.use({ locale: 'de-DE' });
+
+                test('preserves comma decimals through typing, blur and submission', async ({
+                    page,
+                    openTraining
+                }) => {
+                    await mockPoolInventory(page, pools, names);
+                    await mockGpuMemoryLimit(page, true);
+                    await openTraining();
+                    await setDevices(page, 1);
+                    await page.locator('[aid=gpu-fraction-toggle]').click();
+                    const request = page.locator('[aid=gpu-request-input]');
+                    const limit = page.locator('[aid=gpu-limit-input]');
+                    await request.clear();
+                    await request.pressSequentially('2,5');
+                    await request.press('Tab');
+                    await expect(request).toHaveValue('2.5');
+                    await limit.clear();
+                    await limit.pressSequentially('50,1');
+                    await limit.press('Tab');
+                    await expect(limit).toHaveValue('50.1');
+                    await expect(page.locator('[aid=compute-summary-total]')).toHaveText('0.025');
+                    await page.getByRole('textbox', { name: 'Image URL' }).fill(image);
+                    const submission = await captureBlockedWorkloadSubmission(
+                        page,
+                        '/api/v1/workloads/trainings',
+                        page.getByRole('button', { name: /^Create training$/i })
+                    );
+                    expect(submission.postDataJSON().spec.compute).toMatchObject({
+                        gpuPortionRequest: 0.025,
+                        gpuPortionLimit: 0.501
+                    });
+                });
+            });
+
             test('equivalent fractional GPU requests round consistently at a decimal midpoint', async ({
                 page,
                 openTraining

@@ -6,7 +6,7 @@
 import { mount, type VueWrapper } from "@vue/test-utils";
 import GpuMemorySection from "./gpu-memory-section.vue";
 import { Quasar } from "quasar";
-import { describe, it, expect, afterEach, vi } from "vitest";
+import { describe, it, expect, afterEach, beforeEach, vi } from "vitest";
 import type { IGpuRequestModel } from "@/models/compute-resource.model";
 import type { SupersetDefaultsAllOfCompute, SupersetRulesAllOfCompute } from "@/swagger-models/workloads-client";
 
@@ -72,6 +72,63 @@ describe("gpu-memory-section.vue", () => {
         expect(input.props("disable")).toBe(true);
       });
       expect(wrapper.findComponent({ name: "runai-select" }).props("disable")).toBe(true);
+    });
+  });
+
+  describe("Decimal input", () => {
+    function dispatch(field: HTMLInputElement, data: string, overrides: InputEventInit = {}) {
+      const event = new InputEvent("beforeinput", { data, bubbles: true, cancelable: true, ...overrides });
+      field.dispatchEvent(event);
+      return event.defaultPrevented;
+    }
+
+    const insert = vi.fn();
+    beforeEach(() => {
+      Object.defineProperty(document, "execCommand", { value: insert, configurable: true });
+      insert.mockReturnValue(true);
+    });
+
+    afterEach(() => {
+      vi.restoreAllMocks();
+      Reflect.deleteProperty(document, "execCommand");
+    });
+
+    it("normalizes a typed comma and pasted decimal on the active request and limit", () => {
+      vi.spyOn(navigator, "language", "get").mockReturnValue("de-DE");
+      wrapper = createWrapper({ supportGpuLimit: true });
+      const [request, limit] = wrapper.findAll<HTMLInputElement>('input[type="number"]');
+      const focus = vi.spyOn(document, "activeElement", "get").mockReturnValue(request.element);
+      expect(dispatch(request.element, ",")).toBe(true);
+      expect(insert).toHaveBeenLastCalledWith("insertText", false, ".");
+      focus.mockReturnValue(limit.element);
+      expect(dispatch(limit.element, "50,1", { inputType: "insertFromPaste" })).toBe(true);
+      expect(insert).toHaveBeenLastCalledWith("insertText", false, "50.1");
+    });
+
+    it("leaves native editing alone if insertion is unsupported or fails", () => {
+      vi.spyOn(navigator, "language", "get").mockReturnValue("fr-FR");
+      wrapper = createWrapper();
+      const field = wrapper.get<HTMLInputElement>('input[type="number"]').element;
+      vi.spyOn(document, "activeElement", "get").mockReturnValue(field);
+      insert.mockReturnValue(false);
+      expect(dispatch(field, ",")).toBe(false);
+      Reflect.deleteProperty(document, "execCommand");
+      expect(dispatch(field, ",")).toBe(false);
+    });
+
+    it("leaves decimal points, other locales, composition and inactive inputs alone", () => {
+      const lang = vi.spyOn(navigator, "language", "get").mockReturnValue("en-US");
+      wrapper = createWrapper();
+      const field = wrapper.get<HTMLInputElement>('input[type="number"]').element;
+      const focus = vi.spyOn(document, "activeElement", "get").mockReturnValue(field);
+      expect(dispatch(field, "1,000")).toBe(false);
+      lang.mockReturnValue("fr-FR");
+      expect(dispatch(field, ".")).toBe(false);
+      expect(dispatch(field, ",", { isComposing: true })).toBe(false);
+      expect(dispatch(field, ",", { cancelable: false })).toBe(false);
+      focus.mockReturnValue(document.body);
+      expect(dispatch(field, ",")).toBe(false);
+      expect(insert).not.toHaveBeenCalled();
     });
   });
 
