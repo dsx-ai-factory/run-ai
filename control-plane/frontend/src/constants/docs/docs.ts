@@ -25,6 +25,7 @@ export const DOCS = {
     NETWORK_REQUIREMENTS: getDocsLink("networkRequirements"),
     HELM_INSTALL: getDocsLink("clusterInstallation"),
     CUSTOM_INSTALL: getDocsLink("customInstallation"),
+    MANUAL_HELM_PREPARATIONS: getDocsLink("manualHelmPreparations"),
     GUIDED_PREPARATIONS: getDocsLink("guidedInstallationPreparations"),
     GUIDED_INSTALL: getDocsLink("guidedInstallation"),
     UNINSTALL: getDocsLink("uninstallation"),

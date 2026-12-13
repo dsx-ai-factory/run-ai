@@ -17,8 +17,8 @@
         <template v-if="isManualHelmView">
           <a
             aid="preparations-link"
-            v-if="DOCS.INSTALLATION.GUIDED_PREPARATIONS"
-            :href="DOCS.INSTALLATION.GUIDED_PREPARATIONS"
+            v-if="DOCS.INSTALLATION.MANUAL_HELM_PREPARATIONS"
+            :href="DOCS.INSTALLATION.MANUAL_HELM_PREPARATIONS"
             target="_blank"
             >Preparations</a
           >
@@ -134,7 +134,7 @@
         <template #bottom>
           <div class="italic">
             For more information, see the
-            <a target="_blank" :href="DOCS.INSTALLATION.HELM_INSTALL">Manual Helm</a>
+            <a target="_blank" :href="DOCS.INSTALLATION.MANUAL_HELM_PREPARATIONS">Manual Helm</a>
             guide
           </div>
         </template>
