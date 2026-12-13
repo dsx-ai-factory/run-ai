@@ -274,6 +274,21 @@ describe("policy-number-input.vue", () => {
       expect(wrapper.vm.requiredRule(10)).toBe(true);
     });
 
+    it("rejects fractional counts even when input bypasses keydown", async () => {
+      const wrapper = createWrapper({ isInteger: true, policyRules: null, modelValue: 0 });
+      const input = wrapper.getComponent(QInput);
+      expect(await input.vm.validate(0)).toBe(true);
+      expect(await input.vm.validate(2)).toBe(true);
+      expect(await input.vm.validate(2.5)).toBe(false);
+      expect(await input.vm.validate("1e-1")).toBe(false);
+      expect(await input.vm.validate(null)).toBe(true);
+    });
+
+    it("accepts fractional values in decimal fields", async () => {
+      const wrapper = createWrapper({ policyRules: null });
+      expect(await wrapper.getComponent(QInput).vm.validate(2.5)).toBe(true);
+    });
+
     it("validates the min rule correctly", () => {
       const wrapper = createWrapper({ policyRules: { min: 5 } });
       expect(wrapper.vm.minRule(3)).toBe(`${errorMessages.ENTER_A_VALUE_ABOVE_MIN}`.replace("${min}", "5"));

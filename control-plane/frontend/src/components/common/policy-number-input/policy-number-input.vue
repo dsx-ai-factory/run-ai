@@ -58,23 +58,6 @@ import { isMaxEqualOrHigherThenMin, isValueLowerOrEqualToMax } from "@/common/fo
 import { errorMessages } from "@/common/error-message.constant";
 import { isNullOrUndefined } from "@/utils/common.util";
 
-export enum AllowedKeys {
-  Backspace = "Backspace",
-  Delete = "Delete",
-  ArrowLeft = "ArrowLeft",
-  ArrowRight = "ArrowRight",
-  ArrowUp = "ArrowUp",
-  ArrowDown = "ArrowDown",
-  Tab = "Tab",
-  Dot = ".",
-}
-
-// validate floating-point numbers with up to 5 digits before the decimal point and up to 2 digits after
-const FLOATING_NUMBER_REGEX = /^\d{0,5}(\.\d{0,2})?$/;
-
-// validate integers with up to 7 digits
-const INTEGER_NUMBER_REGEX = /^\d{0,7}?$/;
-
 export default defineComponent({
   name: "policy-number-input",
   components: {
@@ -208,6 +191,7 @@ export default defineComponent({
       this.policyRules?.required && rules.push(this.requiredRule);
       !isNullOrUndefined(this.max) && rules.push(this.maxRule);
       !isNullOrUndefined(this.min) && rules.push(this.minRule);
+      this.isInteger && rules.push(this.integerRule);
       this.policyRules?.step && rules.push(this.stepRule);
 
       return rules;
@@ -237,16 +221,13 @@ export default defineComponent({
 
       return "";
     },
-    decimalRegex() {
-      if (this.isInteger) {
-        return INTEGER_NUMBER_REGEX;
-      }
-      return FLOATING_NUMBER_REGEX;
-    },
   },
   methods: {
     requiredRule(val: number): boolean | string {
       return !isNullOrUndefined(val) || this.customRequiredMessage || errorMessages.REQUIRED_FIELD;
+    },
+    integerRule(val: number | string | null): boolean | string {
+      return isNullOrUndefined(val) || Number.isInteger(Number(val)) || "Enter a whole number";
     },
     maxRule(val: number): boolean | string {
       if ((val === null || val === undefined) && !this.policyRules?.required) return true;
@@ -287,27 +268,8 @@ export default defineComponent({
       this.$emit("update:model-value", val);
     },
     onKeyDown(event: KeyboardEvent) {
-      if (event.key === AllowedKeys.Dot && this.isInteger) {
+      if (event.key === "." && (this.isInteger || (event.target as HTMLInputElement).value.includes("."))) {
         event.preventDefault();
-      }
-
-      const input = event.target as HTMLInputElement;
-      const value = input.value;
-
-      // check if the key being pressed is a dot
-      if (event.key === AllowedKeys.Dot) {
-        // check if there is already a dot in the input
-        if (value.indexOf(".") !== -1) {
-          event.preventDefault();
-        } else {
-          // allow the dot to be typed if there is not already one in the input
-          return;
-        }
-      }
-
-      if (Object.values(AllowedKeys).includes(event.key as AllowedKeys)) {
-        // allow navigation and deletion
-        return;
       }
     },
   },
