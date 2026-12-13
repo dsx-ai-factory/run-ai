@@ -7,7 +7,12 @@
   <runai-form-wrapper class="cluster-form" :form-state="{}">
     <runai-expansion-item class="name-section" label="Cluster name" :subheader="nameSummary"></runai-expansion-item>
     <runai-expansion-item class="version" label="Run:ai version" :subheader="versionSummary"></runai-expansion-item>
-    <runai-expansion-item class="settings" label="Settings" :subheader="prerequisitesSummary"></runai-expansion-item>
+    <runai-expansion-item
+      v-if="showSettingsSummary"
+      class="settings"
+      label="Settings"
+      :subheader="prerequisitesSummary"
+    ></runai-expansion-item>
     <cluster-installation-section
       :created-cluster="createdCluster"
       :selected-installation-model="clusterFormModel"
@@ -15,7 +20,7 @@
       :is-higher-cluster-version="isHigherClusterVersion"
       :is-multi-tenant="isMultiTenant"
       :versions-map="versionsMap"
-      :preloaded-instructions="preloadedInstructions"
+      :preloaded-info="preloadedInfo"
     />
   </runai-form-wrapper>
 </template>
@@ -31,7 +36,9 @@ import {
   clusterK8SDistributionOptions,
   clusterLocationText,
 } from "@/models/cluster.model";
-import type { IClusterInstalltionModel } from "@/models/cluster.model";
+import { EClusterInstallVariant } from "@/models/cluster.model";
+import type { IClusterInstallationInfo, IClusterInstalltionModel } from "@/models/cluster.model";
+import { getInstallVariant } from "@/utils/cluster-install.util";
 import type { PropType } from "vue";
 import type { ClustersMinimalData } from "@/swagger-models/cluster-service-client";
 
@@ -63,12 +70,19 @@ export default {
       type: Boolean as PropType<boolean>,
       required: true,
     },
-    preloadedInstructions: {
-      type: String as PropType<string>,
+    preloadedInfo: {
+      type: Object as PropType<IClusterInstallationInfo>,
       required: false,
     },
   },
   computed: {
+    // The guided flow has no Settings step, so there is nothing to summarize.
+    showSettingsSummary(): boolean {
+      return (
+        getInstallVariant(this.clusterFormModel.version, this.clusterFormModel.installationType, this.isMultiTenant) !==
+        EClusterInstallVariant.GUIDED
+      );
+    },
     nameSummary(): string {
       return this.clusterFormModel.name || "None";
     },

@@ -1,0 +1,87 @@
+/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { EClusterInstallationTypes, EClusterInstallVariant } from "@/models/cluster.model";
+import { detectInstallerPlatform, getInstallVariant, isGuidedInstallerSupported } from "./cluster-install.util";
+
+describe("isGuidedInstallerSupported", () => {
+  it.each([
+    ["3.1", true],
+    ["3.2.1", true],
+    ["3.0", false],
+    ["2.24", false],
+    ["master", true],
+    ["", false],
+    [undefined, false],
+  ])("version %s -> %s", (version, expected) => {
+    expect(isGuidedInstallerSupported(version)).toBe(expected);
+  });
+});
+
+describe("getInstallVariant", () => {
+  it("uses the legacy Helm instructions below the guided threshold, whatever the type", () => {
+    expect(getInstallVariant("3.0", EClusterInstallationTypes.GUIDED)).toBe(EClusterInstallVariant.LEGACY_HELM);
+    expect(getInstallVariant("2.24", undefined)).toBe(EClusterInstallVariant.LEGACY_HELM);
+  });
+
+  it("offers guided (default) and manual Helm from the guided threshold", () => {
+    expect(getInstallVariant("3.1", undefined)).toBe(EClusterInstallVariant.GUIDED);
+    expect(getInstallVariant("3.1", EClusterInstallationTypes.GUIDED)).toBe(EClusterInstallVariant.GUIDED);
+    expect(getInstallVariant("3.1", EClusterInstallationTypes.MANUAL)).toBe(EClusterInstallVariant.MANUAL_HELM);
+  });
+
+  it("keeps the legacy Helm instructions for multi-tenant", () => {
+    expect(getInstallVariant("3.1", EClusterInstallationTypes.GUIDED, true)).toBe(EClusterInstallVariant.LEGACY_HELM);
+  });
+});
+
+describe("detectInstallerPlatform", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  function stubNavigator(userAgent: string, uaData?: unknown): void {
+    vi.stubGlobal("navigator", { userAgent, userAgentData: uaData });
+  }
+
+  it("uses the high entropy client hints when available", async () => {
+    stubNavigator("", {
+      getHighEntropyValues: async () => ({ platform: "macOS", architecture: "x86" }),
+    });
+    expect(await detectInstallerPlatform()).toBe("mac-x86");
+
+    stubNavigator("", {
+      getHighEntropyValues: async () => ({ platform: "Linux", architecture: "arm" }),
+    });
+    expect(await detectInstallerPlatform()).toBe("linux-arm");
+  });
+
+  it("falls back to the user agent and assumes Apple Silicon for macOS", async () => {
+    stubNavigator("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Safari/605.1.15");
+    expect(await detectInstallerPlatform()).toBe("mac-arm");
+  });
+
+  it("detects Linux from the user agent", async () => {
+    stubNavigator("Mozilla/5.0 (X11; Linux x86_64) Firefox/120.0");
+    expect(await detectInstallerPlatform()).toBe("linux-x86");
+    stubNavigator("Mozilla/5.0 (X11; Linux aarch64) Firefox/120.0");
+    expect(await detectInstallerPlatform()).toBe("linux-arm");
+  });
+
+  it("returns undefined when it can't tell, so the server default applies", async () => {
+    stubNavigator("Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/120.0");
+    expect(await detectInstallerPlatform()).toBeUndefined();
+    stubNavigator("Mozilla/5.0 (Linux; Android 14) Chrome/120.0 Mobile");
+    expect(await detectInstallerPlatform()).toBeUndefined();
+  });
+
+  it("falls back to the user agent when the client hints throw", async () => {
+    stubNavigator("Mozilla/5.0 (X11; Linux x86_64)", {
+      getHighEntropyValues: async () => {
+        throw new Error("blocked");
+      },
+    });
+    expect(await detectInstallerPlatform()).toBe("linux-x86");
+  });
+});

@@ -22,7 +22,7 @@ function createWrapper() {
       isMultiTenant: false,
       selectedInstallationModel: { name: "c1", version: "v1", prerequisites: {} } as never,
       versionsMap: { v1: "3.0.0" },
-      preloadedInstructions: "helm upgrade -i runai-cluster",
+      preloadedInfo: { installationStr: "helm upgrade -i runai-cluster" },
     },
     global: { plugins: [Quasar, createTestingPinia({ stubActions: false })] },
   });

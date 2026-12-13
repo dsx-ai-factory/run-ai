@@ -78,6 +78,8 @@ export enum EClusterErrorMessage {
 }
 
 export const clusterNewInstallerThreshold = "2.15";
+// First cluster version for which the server returns the guided installation (runai-installer) commands.
+export const clusterGuidedInstallerThreshold = "3.1";
 export const TEST_ENV_VERSION = "master";
 export const CLUSTER_PR_TO_MASTER_VERSION_PREFIX = "0.0.0";
 export const TRAINING_DISTRIBUTED_MIN_VERSION = "2.13";
@@ -169,11 +171,47 @@ export interface IPrerequisites {
   clusterUrl: string;
   k8sDistribution: string;
 }
+export enum EClusterInstallationTypes {
+  GUIDED = "guided",
+  MANUAL = "manual",
+}
+
+// Which installation instructions the second step of the cluster wizard renders.
+export enum EClusterInstallVariant {
+  LEGACY_HELM = "legacyHelm",
+  MANUAL_HELM = "manualHelm",
+  GUIDED = "guided",
+}
+
+// Logical platform names accepted by the cluster-install-info `platform` query parameter.
+export type TInstallerPlatform = "linux-x86" | "linux-arm" | "mac-x86" | "mac-arm";
+
+export interface IClusterInstallationInfo {
+  installationStr?: string;
+  guidedInstallationStr?: string;
+  guidedInstallerDownloadStr?: string;
+}
+
 export interface IClusterInstalltionModel {
   name: string;
   version?: string;
+  installationType?: EClusterInstallationTypes;
   prerequisites: IPrerequisites;
 }
+
+export const GUIDED_INSTALLATION_TYPE_OPTIONS = [
+  {
+    label: "Guided (recommended)",
+    value: EClusterInstallationTypes.GUIDED,
+    toolTip:
+      "The runai-installer CLI reads one config YAML, validates it against your cluster, and installs every required component",
+  },
+  {
+    label: "Manual Helm",
+    value: EClusterInstallationTypes.MANUAL,
+    toolTip: "You run the Helm charts",
+  },
+];
 
 export const REMOTE_CLUSTER_LOCATION = "Remote control plane";
 export const SAME_CLUSTER_LOCATION = "Same as control plane";

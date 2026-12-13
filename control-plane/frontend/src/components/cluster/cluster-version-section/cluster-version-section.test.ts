@@ -64,3 +64,28 @@ describe("cluster-version-section.vue", () => {
     expect(clusterVersionSectionCmp.vm.sectionInvalid).toBe(false);
   });
 });
+
+describe("cluster-version-section.vue installation type", () => {
+  function mountWith(props: Record<string, unknown>) {
+    return mount(ClusterVersionSection, {
+      global: { plugins: [Quasar] },
+      props: { allowedVersions: ["3.1"], modelValue: "3.1", ...props },
+    });
+  }
+
+  test("does not render the installation type when the version doesn't support the guided installer", () => {
+    expect(mountWith({ showInstallationType: false }).find('[aid="installation-type-section"]').exists()).toBe(false);
+  });
+
+  test("renders Guided (recommended) and Manual Helm with tooltips and emits the selected type", async () => {
+    const wrapper = mountWith({ showInstallationType: true, installationType: "guided" });
+    const section = wrapper.find('[aid="installation-type-section"]');
+
+    expect(section.text()).toContain("Installation type");
+    expect(section.text()).toContain("Guided (recommended)");
+    expect(section.text()).toContain("Manual Helm");
+
+    await wrapper.findComponent({ name: "runai-radio-options" }).vm.$emit("update:model-value", "manual");
+    expect(wrapper.emitted("update:installation-type")).toEqual([["manual"]]);
+  });
+});

@@ -10,30 +10,48 @@
     default-opened
     :section-invalid="false"
   >
-    <div class="q-pb-md">
-      Before installing the Run:ai cluster, refer to the
-      <a
-        aid="system-requirements-link"
-        v-if="DOCS.INSTALLATION.PREREQUISITES"
-        :href="DOCS.INSTALLATION.PREREQUISITES"
-        target="_blank"
-        >system</a
-      >
-      <span v-else>system</span>
-      and
-      <a
-        aid="network-requirements-link"
-        v-if="DOCS.INSTALLATION.NETWORK_REQUIREMENTS"
-        :href="DOCS.INSTALLATION.NETWORK_REQUIREMENTS"
-        target="_blank"
-      >
-        network
-      </a>
-      <span v-else>network</span>
-      requirements and follow the instructions.
-    </div>
-    <div class="dashed-seperator"></div>
-    <div class="q-my-md">Once all the requirements are met, run the following commands:</div>
+    <!-- The guided flow has no prerequisites sentence, divider or "Once all the requirements are met" line -->
+    <template v-if="!isGuidedView">
+      <div class="q-pb-md" aid="installation-prerequisites-intro">
+        Before installing the Run:ai cluster, refer to the
+        <template v-if="isManualHelmView">
+          <a
+            aid="preparations-link"
+            v-if="DOCS.INSTALLATION.GUIDED_PREPARATIONS"
+            :href="DOCS.INSTALLATION.GUIDED_PREPARATIONS"
+            target="_blank"
+            >Preparations</a
+          >
+          <span v-else>Preparations</span>
+          guide and follow the instructions.
+        </template>
+        <template v-else>
+          <a
+            aid="system-requirements-link"
+            v-if="DOCS.INSTALLATION.PREREQUISITES"
+            :href="DOCS.INSTALLATION.PREREQUISITES"
+            target="_blank"
+            >system</a
+          >
+          <span v-else>system</span>
+          and
+          <a
+            aid="network-requirements-link"
+            v-if="DOCS.INSTALLATION.NETWORK_REQUIREMENTS"
+            :href="DOCS.INSTALLATION.NETWORK_REQUIREMENTS"
+            target="_blank"
+          >
+            network
+          </a>
+          <span v-else>network</span>
+          requirements and follow the instructions.
+        </template>
+      </div>
+      <div class="dashed-seperator"></div>
+      <div class="q-my-md" aid="installation-run-commands-text">
+        Once all the requirements are met, run the following commands:
+      </div>
+    </template>
 
     <notification-alert-bar
       aid="bootstrap-token-expiry-notice"
@@ -46,45 +64,86 @@
       For a new one, go to the Clusters table, select the cluster, and click "Get installation instructions".
     </notification-alert-bar>
 
-    <!-- HELM -->
-    <template v-if="showHelmInstructions">
-      <installation-command-box :max-height="60">
-        <template #top>Download the Run:ai Helm values file by running the following command:</template>
-
-        <template #commands>
-          curl '{{ currentURL }}/v1/k8s/clusters/{{ createdCluster?.uuid }}/installfile?cloud={{ k8sDist
-          }}{{ clusterURL }}' --header 'Authorization: Bearer {{ authBearer }}' > runai-{{
-            selectedInstallationModel.name
-          }}.yaml
-        </template>
-
+    <!-- GUIDED -->
+    <template v-if="isGuidedView">
+      <installation-command-box aid="guided-download-box" preserve-whitespace>
+        <template #top>1. Download the installer by running the following command:</template>
+        <template #commands>{{ installationInfo?.guidedInstallerDownloadStr }}</template>
         <template #bottom>
           <div class="italic">
-            Optional: To customize the cluster installation,
-            <a aid="helm-values-guide-link" v-if="helmLink" :href="helmLink" target="_blank">
-              edit the Helm values file</a
+            For more information, see the
+            <a
+              aid="guided-preparations-link"
+              v-if="DOCS.INSTALLATION.GUIDED_PREPARATIONS"
+              :href="DOCS.INSTALLATION.GUIDED_PREPARATIONS"
+              target="_blank"
+              >Preparations</a
             >
-            <span v-else> edit the Helm values file</span>
+            <span v-else>Preparations</span>
+            guide
+          </div>
+        </template>
+      </installation-command-box>
+      <installation-command-box aid="guided-install-box" preserve-whitespace>
+        <template #top>2. Install the cluster by running the following command:</template>
+        <template #commands>{{ installationInfo?.guidedInstallationStr }}</template>
+        <template #bottom>
+          <div class="italic">
+            For more information, see the
+            <a
+              aid="guided-installation-link"
+              v-if="DOCS.INSTALLATION.GUIDED_INSTALL"
+              :href="DOCS.INSTALLATION.GUIDED_INSTALL"
+              target="_blank"
+              >Guided Installation</a
+            >
+            <span v-else>Guided Installation</span>
           </div>
         </template>
       </installation-command-box>
     </template>
 
-    <!-- RUN COMMAND -->
-    <installation-command-box>
-      <template #top>Install the cluster by running the following command:</template>
-      <template #bottom>
-        <div class="italic">
-          For more information, see the
-          <a target="_blank" :href="DOCS.INSTALLATION.HELM_INSTALL">install using Helm</a>
-          guide
-        </div>
+    <!-- HELM -->
+    <template v-else>
+      <template v-if="showHelmInstructions">
+        <installation-command-box :max-height="60">
+          <template #top>Download the Run:ai Helm values file by running the following command:</template>
+
+          <template #commands>
+            curl '{{ currentURL }}/v1/k8s/clusters/{{ createdCluster?.uuid }}/installfile?cloud={{ k8sDist
+            }}{{ clusterURL }}' --header 'Authorization: Bearer {{ authBearer }}' > runai-{{
+              selectedInstallationModel.name
+            }}.yaml
+          </template>
+
+          <template #bottom>
+            <div class="italic">
+              Optional: To customize the cluster installation,
+              <a aid="helm-values-guide-link" v-if="helmLink" :href="helmLink" target="_blank">
+                edit the Helm values file</a
+              >
+              <span v-else> edit the Helm values file</span>
+            </div>
+          </template>
+        </installation-command-box>
       </template>
 
-      <template #commands>
-        {{ installationInstructions }}
-      </template>
-    </installation-command-box>
+      <!-- RUN COMMAND -->
+      <installation-command-box>
+        <template #top>Install the cluster by running the following command:</template>
+        <template #bottom>
+          <div class="italic">
+            For more information, see the
+            <a target="_blank" :href="DOCS.INSTALLATION.HELM_INSTALL">Manual Helm</a>
+            guide
+          </div>
+        </template>
+
+        <template #commands>
+          {{ installationInfo?.installationStr }}
+        </template>
+      </installation-command-box>
+    </template>
   </runai-expansion-item>
 </template>
 <script lang="ts">
@@ -93,7 +152,9 @@ import { RunaiExpansionItem } from "@/components/common/runai-expansion-item";
 import { NotificationAlertBar, ENotificationBarVariant } from "@/components/common/notification-alert-bar";
 import { InstallationCommandBox } from "./installation-command-box";
 import { clusterK8SDistributionOptions } from "@/models/cluster.model";
-import type { IClusterInstalltionModel } from "@/models/cluster.model";
+import { EClusterInstallVariant } from "@/models/cluster.model";
+import type { IClusterInstallationInfo, IClusterInstalltionModel } from "@/models/cluster.model";
+import { detectInstallerPlatform, getInstallVariant } from "@/utils/cluster-install.util";
 // types
 import type { PropType } from "vue";
 import { useAuthStore } from "@/stores/auth.store";
@@ -134,24 +195,42 @@ export default defineComponent({
       type: Object as PropType<Record<string, string>>,
       required: true,
     },
-    preloadedInstructions: {
-      type: String as PropType<string>,
+    preloadedInfo: {
+      type: Object as PropType<IClusterInstallationInfo>,
       required: false,
     },
   },
   data() {
     return {
       authStore: useAuthStore(),
-      installationInstructions: this.preloadedInstructions ?? ("" as string | undefined),
+      installationInfo: this.preloadedInfo as IClusterInstallationInfo | undefined,
       DOCS,
       ENotificationBarVariant,
     };
   },
   async created() {
-    if (this.preloadedInstructions !== undefined) return;
-    this.installationInstructions = await this.getInstallationInstructions();
+    if (this.preloadedInfo !== undefined) return;
+    this.installationInfo = await this.getInstallationInfo();
   },
   computed: {
+    installVariant(): EClusterInstallVariant {
+      return getInstallVariant(
+        this.selectedInstallationModel.version,
+        this.selectedInstallationModel.installationType,
+        this.isMultiTenant,
+      );
+    },
+    // The server leaves the guided strings empty when it can't produce them; show the Helm instructions instead.
+    isGuidedView(): boolean {
+      return (
+        this.installVariant === EClusterInstallVariant.GUIDED &&
+        !!this.installationInfo?.guidedInstallationStr &&
+        !!this.installationInfo?.guidedInstallerDownloadStr
+      );
+    },
+    isManualHelmView(): boolean {
+      return !this.isGuidedView && this.installVariant !== EClusterInstallVariant.LEGACY_HELM;
+    },
     helmLink(): string | undefined {
       return DOCS.INSTALLATION.CUSTOM_INSTALL;
     },
@@ -182,13 +261,15 @@ export default defineComponent({
     },
   },
   methods: {
-    async getInstallationInstructions(): Promise<string | undefined> {
+    async getInstallationInfo(): Promise<IClusterInstallationInfo | undefined> {
+      const isGuided = this.installVariant === EClusterInstallVariant.GUIDED;
       const response = await clusterService.getClusterInstallationInfo(
         this.createdCluster?.uuid as string,
         String(this.getClusterVersion),
-        this.selectedInstallationModel.prerequisites.clusterUrl,
+        isGuided ? "" : this.selectedInstallationModel.prerequisites.clusterUrl,
+        isGuided ? await detectInstallerPlatform() : undefined,
       );
-      return response ? response.data.installationStr : undefined;
+      return response?.data;
     },
   },
 });

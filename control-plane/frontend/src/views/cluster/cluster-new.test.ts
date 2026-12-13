@@ -289,10 +289,10 @@ describe("cluster-new.vue", () => {
     await flushPromises();
 
     expect(clusterNewCmp.vm.currentStep).toBe(2);
-    expect(clusterNewCmp.vm.installationInstructions).toBe("preloaded-install-command");
+    expect(clusterNewCmp.vm.installationInfo).toEqual({ installationStr: "preloaded-install-command" });
     expect(clusterNewCmp.text()).toContain("preloaded-install-command");
     expect(clusterService.getClusterInstallationInfo).toHaveBeenCalledTimes(1);
-    expect(clusterService.getClusterInstallationInfo).toHaveBeenCalledWith("new-id", "2.23.17", "");
+    expect(clusterService.getClusterInstallationInfo).toHaveBeenCalledWith("new-id", "2.23.17", "", undefined);
   });
 
   test("moves to the installation step and lets it load the command itself when preloading fails", async () => {
@@ -310,7 +310,7 @@ describe("cluster-new.vue", () => {
     await flushPromises();
 
     expect(clusterNewCmp.vm.currentStep).toBe(2);
-    expect(clusterNewCmp.vm.installationInstructions).toBeUndefined();
+    expect(clusterNewCmp.vm.installationInfo).toBeUndefined();
     expect(clusterNewCmp.text()).toContain("fallback-install-command");
   });
 

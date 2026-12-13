@@ -12,11 +12,10 @@
       <div class="commands col-11 q-pa-sm">
         <pre
           class="text-b-mono"
+          :class="{ 'preserve-whitespace': preserveWhitespace }"
           ref="elCommands"
           :style="{ 'max-height': maxHeight ? maxHeight + 'px' : 'unset', 'overflow-y': 'auto' }"
-        >
-           <slot name="commands"/>
-        </pre>
+        ><slot name="commands"/></pre>
       </div>
       <runai-btn
         class="copy-btn runai-icon-btn--default"
@@ -48,6 +47,11 @@ export default {
       type: Number as PropType<number>,
       required: false,
     },
+    // Multi-line scripts (e.g. a YAML heredoc) need their indentation and line breaks kept as is.
+    preserveWhitespace: {
+      type: Boolean as PropType<boolean>,
+      default: false,
+    },
   },
   methods: {
     async copyText(): Promise<void> {
@@ -69,6 +73,9 @@ export default {
       text-overflow: ellipsis;
       overflow-wrap: break-word;
     }
+  }
+  .middle pre.preserve-whitespace {
+    white-space: pre-wrap;
   }
   .copy-btn {
     color: $black-54;

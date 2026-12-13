@@ -58,6 +58,8 @@ export const DOCS_CATALOG_V1 = {
   workloadTemplates: "workloads-in-nvidia-run-ai/workload-templates",
   yamlSubmission: "workloads-in-nvidia-run-ai/submit-via-yaml",
   aiApplications: "ai-applications/ai-applications",
+  guidedInstallationPreparations: null,
+  guidedInstallation: null,
 } as const;
 
 export type DocsKey = keyof typeof DOCS_CATALOG_V1;
@@ -121,4 +123,6 @@ export const DOCS_CATALOG_V2 = {
   workloadTemplates: "documentation/workloads-in-nvidia-run-ai/workload-templates",
   yamlSubmission: "documentation/workloads-in-nvidia-run-ai/submit-via-yaml",
   aiApplications: "documentation/ai-applications/ai-applications",
+  guidedInstallationPreparations: null,
+  guidedInstallation: null,
 } as const satisfies Record<DocsKey, string | null>;

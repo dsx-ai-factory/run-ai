@@ -15,10 +15,13 @@
       :model-value="clusterFormModel.version"
       @update:model-value="updateVersion"
       :allowed-versions="versions"
+      :show-installation-type="isGuidedSupported"
+      :installation-type="clusterFormModel.installationType"
+      @update:installation-type="updateInstallationType"
     />
 
     <cluster-prerequisites-section
-      v-if="clusterFormModel.version"
+      v-if="clusterFormModel.version && showSettings"
       :is-higher-cluster-version="isHigherClusterVersion"
       :is-multi-tenant="isMultiTenant"
       :prerequisites="clusterFormModel.prerequisites"
@@ -34,9 +37,12 @@ import { ClusterVersionSection } from "@/components/cluster/cluster-version-sect
 import { ClusterPrerequisitesSection } from "@/components/cluster/cluster-prerequisites-section";
 // utils
 import { isNewerVersion } from "@/utils/version.util";
+import { getInstallVariant, isGuidedInstallerSupported } from "@/utils/cluster-install.util";
 // type
 import {
   EClusterDistIds,
+  EClusterInstallationTypes,
+  EClusterInstallVariant,
   EClusterLocations,
   type IClusterInstalltionModel,
   type IPrerequisites,
@@ -83,7 +89,22 @@ export default defineComponent({
       clusterForm: null as HTMLFormElement | null,
     };
   },
+  computed: {
+    isGuidedSupported(): boolean {
+      return !this.isMultiTenant && isGuidedInstallerSupported(this.clusterFormModel.version);
+    },
+    // The guided installer takes everything from the control plane, so there are no Settings to fill in.
+    showSettings(): boolean {
+      return (
+        getInstallVariant(this.clusterFormModel.version, this.clusterFormModel.installationType, this.isMultiTenant) !==
+        EClusterInstallVariant.GUIDED
+      );
+    },
+  },
   methods: {
+    updateInstallationType(installationType: EClusterInstallationTypes): void {
+      this.updateFormModel({ ...this.clusterFormModel, installationType });
+    },
     updateClusterName(name: string): void {
       const newModel: IClusterInstalltionModel = { ...this.clusterFormModel, name: name };
       this.updateFormModel(newModel);
@@ -92,6 +113,10 @@ export default defineComponent({
       const newModel: IClusterInstalltionModel = {
         ...this.clusterFormModel,
         version: val,
+        installationType:
+          !this.isMultiTenant && isGuidedInstallerSupported(val)
+            ? (this.clusterFormModel.installationType ?? EClusterInstallationTypes.GUIDED)
+            : undefined,
         prerequisites: this.resetModelPrerequisites(val),
       };
       this.updateFormModel(newModel);

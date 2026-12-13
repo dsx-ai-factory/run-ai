@@ -25,6 +25,16 @@
         />
       </div>
     </section>
+    <section v-if="showInstallationType" class="installation-type q-mt-lg" aid="installation-type-section">
+      <div class="q-mb-sm">Installation type</div>
+      <runai-radio-options
+        class="installation-type-options"
+        :model-value="installationType ?? ''"
+        :options="installationTypeOptions"
+        color="primary"
+        @update:model-value="$emit('update:installation-type', $event)"
+      />
+    </section>
   </runai-expansion-item>
 </template>
 <script lang="ts">
@@ -33,6 +43,9 @@ import { errorMessages } from "@/common/error-message.constant";
 // cmps
 import { RunaiExpansionItem } from "@/components/common/runai-expansion-item";
 import { RunaiSelect } from "@/components/common/runai-select";
+import { RunaiRadioOptions } from "@/components/common/runai-radio-options";
+// models
+import { GUIDED_INSTALLATION_TYPE_OPTIONS, type EClusterInstallationTypes } from "@/models/cluster.model";
 // helpers
 import { isEmpty, isNotEmpty } from "@/common/form.validators";
 // types
@@ -41,8 +54,9 @@ export default {
   components: {
     RunaiExpansionItem,
     RunaiSelect,
+    RunaiRadioOptions,
   },
-  emits: ["update:model-value"],
+  emits: ["update:model-value", "update:installation-type"],
   props: {
     modelValue: {
       type: String as PropType<string | undefined>,
@@ -52,6 +66,18 @@ export default {
       type: Array as PropType<string[]>,
       required: true,
     },
+    // Only versions that support the guided installer offer a choice between guided and manual Helm.
+    showInstallationType: {
+      type: Boolean as PropType<boolean>,
+      default: false,
+    },
+    installationType: {
+      type: String as PropType<EClusterInstallationTypes | undefined>,
+      default: undefined,
+    },
+  },
+  data() {
+    return { installationTypeOptions: GUIDED_INSTALLATION_TYPE_OPTIONS };
   },
   computed: {
     selectedClusterVersionText(): string {

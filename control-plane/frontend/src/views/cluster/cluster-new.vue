@@ -29,7 +29,7 @@
           :created-cluster="createdCluster"
           :versions-map="operatorVersionsMap"
           :is-higher-cluster-version="isHigherClusterVersion"
-          :preloaded-instructions="installationInstructions"
+          :preloaded-info="installationInfo"
         ></cluster-installation-step>
       </div>
     </div>
@@ -56,7 +56,14 @@
 </template>
 
 <script lang="ts">
-import { clusterNewInstallerThreshold, EClusterLocations, type IClusterInstalltionModel } from "@/models/cluster.model";
+import {
+  clusterNewInstallerThreshold,
+  EClusterInstallationTypes,
+  EClusterInstallVariant,
+  EClusterLocations,
+  type IClusterInstallationInfo,
+  type IClusterInstalltionModel,
+} from "@/models/cluster.model";
 // stores
 import { useAppStore } from "@/stores/app.store";
 import { useClusterStore } from "@/stores/cluster.store";
@@ -73,6 +80,7 @@ import { alertUtil } from "@/utils/alert.util";
 import { ErrorAlert } from "@/utils/error-alert.util";
 import { clusterService } from "@/services/control-plane/cluster.service/cluster.service";
 import { clusterUtil } from "@/utils/cluster.util";
+import { detectInstallerPlatform, getInstallVariant, isGuidedInstallerSupported } from "@/utils/cluster-install.util";
 // models
 import { CLUSTER_ROUTE_NAMES } from "@/router/cluster.routes/cluster.routes.names";
 import { HttpErrorResponse } from "@/models/http-response.model";
@@ -104,7 +112,7 @@ export default defineComponent({
         },
       } as IClusterInstalltionModel,
       operatorVersionsMap: null as Record<string, string> | null,
-      installationInstructions: undefined as string | undefined,
+      installationInfo: undefined as IClusterInstallationInfo | undefined,
     };
   },
   async created() {
@@ -179,13 +187,19 @@ export default defineComponent({
       this.clusterFormModel.prerequisites.location = isSameAsControlPlane
         ? EClusterLocations.CONTROL_PLANE
         : EClusterLocations.REMOTE;
+      this.setDefaultInstallationType();
       this.isClusterEditMode = true;
+    },
+    setDefaultInstallationType(): void {
+      const canUseGuided = !this.isMultiTenant && isGuidedInstallerSupported(this.clusterFormModel.version);
+      this.clusterFormModel.installationType = canUseGuided ? EClusterInstallationTypes.GUIDED : undefined;
     },
     setClusterDataCreateMode(): void {
       this.clusterFormModel.version = this.sortedVersions[0];
       this.clusterFormModel.prerequisites.location = this.isMultiTenant
         ? EClusterLocations.REMOTE
         : EClusterLocations.CONTROL_PLANE;
+      this.setDefaultInstallationType();
     },
     async setOperatorVersionMap(): Promise<void> {
       try {
@@ -247,16 +261,24 @@ export default defineComponent({
       await this.createCluster();
     },
     async loadInstallationInstructions(): Promise<void> {
-      this.installationInstructions = undefined;
+      this.installationInfo = undefined;
       const version = this.clusterFormModel.version;
       if (!this.createdCluster?.uuid || !this.operatorVersionsMap || !version) return;
+      const isGuided =
+        getInstallVariant(version, this.clusterFormModel.installationType, this.isMultiTenant) ===
+        EClusterInstallVariant.GUIDED;
       try {
+        // The guided flow has no Settings step, so a stale cluster URL must not leak into the generated config.
+        const clusterUrl = isGuided ? "" : this.clusterFormModel.prerequisites.clusterUrl;
+        // Undefined when the browser can't tell: the server then falls back to its default platform.
+        const platform = isGuided ? await detectInstallerPlatform() : undefined;
         const response = await clusterService.getClusterInstallationInfo(
           this.createdCluster.uuid,
           String(this.operatorVersionsMap[version]),
-          this.clusterFormModel.prerequisites.clusterUrl,
+          clusterUrl,
+          platform,
         );
-        this.installationInstructions = response?.data.installationStr;
+        this.installationInfo = response?.data;
       } catch (error: unknown) {
         console.error("Failed to preload installation instructions:", error);
       }
