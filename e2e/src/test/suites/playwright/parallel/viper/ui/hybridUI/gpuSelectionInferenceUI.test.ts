@@ -19,7 +19,8 @@ import {
     mockGpuMemoryLimit,
     mockPoolInventory,
     selectGpuModel,
-    setDevices
+    setDevices,
+    waitForGpuForm
 } from './gpuSelection.fixture';
 import { gpuParityTags, gpuParityViewports, figma, test } from './gpuSelection.parity';
 
@@ -337,7 +338,6 @@ for (const viewport of gpuParityViewports) {
                     const menu = page.getByRole('menu');
                     await expect(menu.getByRole('menuitem')).toHaveCount(49);
                     await menu.getByRole('menuitem', { name: 'pool-01', exact: true }).click();
-                    // Revealing a filtered pool does not change the policy order.
                     await expect(rows).toHaveText(['pool-01', 'pool-50']);
                     await page.getByRole('button', { name: /Reset to policy/ }).click();
                     await expect(rows).toHaveText(['pool-50']);
@@ -374,7 +374,6 @@ for (const viewport of gpuParityViewports) {
                     await add.click();
                     await page.getByRole('menuitem', { name: 'h100-west', exact: true }).click();
                     await expect(names).toHaveText(['cpu-only', 'h100-west']);
-                    // The hidden a100-east pool retains priority 1.
                     await expect(table.locator('tbody tr td:first-child')).toHaveText(['2', '3']);
                     await page.getByRole('button', { name: /Reset to policy/ }).click();
                     await expect(names).toHaveCount(0);
@@ -453,7 +452,6 @@ for (const viewport of gpuParityViewports) {
                     const add = page.getByRole('button', { name: 'Add node pool' });
                     await add.click();
                     await page.getByRole('menuitem', { name: 'h100-west' }).click();
-                    // The fallback is already in the policy. Revealing it keeps its original priority.
                     const withFallback = ['a100-east', 'h100-west', 'a100-west'];
                     await expect(rows).toHaveText(withFallback);
                     await fillInferenceEnvironment(page);
@@ -461,6 +459,7 @@ for (const viewport of gpuParityViewports) {
                     await expect(
                         page.getByText('Set the resources for each worker', { exact: true })
                     ).toBeVisible();
+                    await waitForGpuForm(page);
                     // The workers receive the leader's scheduling priorities, and can choose a different GPU type.
                     await expect(add).toBeDisabled();
                     await expect(table.getByRole('button', { name: /Remove|Reorder/ })).toHaveCount(0);
@@ -477,6 +476,7 @@ for (const viewport of gpuParityViewports) {
                     await expect(
                         page.getByText('Set the resources for the leader', { exact: true })
                     ).toBeVisible();
+                    await waitForGpuForm(page);
                     await expect(page.locator('.gpu-model-select')).toContainText('A100');
                     await expect(rows).toHaveText(withFallback);
                     await add.click();

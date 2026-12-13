@@ -670,7 +670,6 @@ for (const viewport of gpuParityViewports) {
 
                     await selectGpuModel(page, 'L40S');
                     await expect(poolNames).toHaveText([longName, 'l40s-only']);
-                    // GPU filtering preserves the priorities in the full submitted list.
                     await expect(rows.locator('.rank-badge')).toHaveText(['2', '4']);
                     const chips = rows.first().locator('.model-badge');
                     await expect(chips).toHaveText(['L40S', 'A100']);
@@ -746,7 +745,6 @@ for (const viewport of gpuParityViewports) {
                     await add.click();
                     await expect(menu.getByRole('menuitem', { name: 'hidden-first' })).toBeEnabled();
                     await menu.getByRole('menuitem', { name: 'hidden-first' }).click();
-                    // Revealed pools keep their original slots. New pools are appended.
                     await expect(poolNames).toHaveText(['hidden-first', 'a100-west', 'a100-east']);
 
                     await add.click();
@@ -805,7 +803,7 @@ for (const viewport of gpuParityViewports) {
                     await expect(names).toHaveText(['cpu-only', 'a100-only']);
                     await add.click();
                     await page.getByRole('menuitem', { name: 'h100-only' }).click();
-                    await expect(names).toHaveText(['h100-only', 'cpu-only', 'a100-only']);
+                    await expect(names).toHaveText(projectPools);
                     await expect(add).toBeDisabled();
                     await table.getByRole('button', { name: 'Remove h100-only', exact: true }).click();
                     await expect(add).toBeEnabled();

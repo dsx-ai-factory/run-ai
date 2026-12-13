@@ -15,9 +15,12 @@ export async function waitForGpuForm(page: Page): Promise<void> {
     await page.evaluate(() => document.fonts.ready.then(() => undefined));
 }
 
+const waitForCards = (section: Locator): Promise<void> =>
+    expect(section.locator('[aid$="-card"]').first()).toBeVisible({ timeout: 30000 });
+
 export async function selectCard(section: Locator, name?: string): Promise<void> {
     const card = section.locator('[aid="' + (name ?? 'create-new') + '-card"]');
-    await expect(section.locator('[aid$="-card"]').first()).toBeVisible({ timeout: 30000 });
+    await waitForCards(section);
     if (name && !(await card.isVisible())) {
         // Large project and template lists are split into carousel pages.
         const search = section.getByRole('searchbox', { name: 'Search' });
@@ -43,7 +46,7 @@ export async function openTrainingGallery(
 
     await page.goto(new URL('/trainings/new', page.url()).href);
     const projects = page.locator('[aid=project-section]');
-    await expect(projects.locator('[aid$="-card"]').first()).toBeVisible();
+    await waitForCards(projects);
     const selected = projects.locator('[aid="' + projectName + '-card"] .card-content.is-checked');
     if (!(await selected.isVisible())) {
         await Promise.all([templatesLoaded('trainings'), selectCard(projects, projectName)]);
@@ -284,17 +287,23 @@ export async function mockPoolInventory(
     await page.route('**/api/v1/workloads/unified*', async (route) => {
         const response = await route.fetch();
         const body = await response.json();
-        body.spec.worker.nodePools = selected;
-        const workerPolicy = body.policyInfo.worker;
-        workerPolicy.defaults.nodePools = selected;
-        workerPolicy.rules.nodePools = { canEdit, options: options.map((value) => ({ value })) };
+        const nodePoolRule = { canEdit, options: options.map((value) => ({ value })) };
+        for (const role of ['worker', 'master']) {
+            if (body.spec[role]) body.spec[role].nodePools = selected;
+            const rolePolicy = body.policyInfo[role];
+            if (!rolePolicy) continue;
+            rolePolicy.defaults = { ...rolePolicy.defaults, nodePools: selected };
+            rolePolicy.rules = { ...rolePolicy.rules, nodePools: nodePoolRule };
+        }
         if (policy.lockNonPreemptible) {
+            const workerPolicy = body.policyInfo.worker;
             const value = 'non-preemptible';
             body.spec.worker.preemptibility = value;
             workerPolicy.defaults.preemptibility = value;
             workerPolicy.rules.preemptibility = { canEdit: false, options: [{ value }] };
         }
         if (policy.lockedMode) {
+            const workerPolicy = body.policyInfo.worker;
             workerPolicy.defaults.compute = {
                 ...workerPolicy.defaults.compute,
                 gpuComputeMode: policy.lockedMode
