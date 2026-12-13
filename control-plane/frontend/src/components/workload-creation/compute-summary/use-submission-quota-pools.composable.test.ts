@@ -1,0 +1,261 @@
+/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+import { flushPromises, mount } from "@vue/test-utils";
+import { defineComponent, h, nextTick, ref } from "vue";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { ENodePoolSchedulingMode as Mode } from "@/models/node-pool.model";
+import { clusterService } from "@/services/control-plane/cluster.service/cluster.service";
+import { orgUnitService } from "@/services/control-plane/org-unit.service/org-unit.service";
+import type { NodepoolMinimal } from "@/swagger-models/cluster-service-client";
+import type { Project } from "@/swagger-models/org-unit-service-client";
+import { useProjectGpuInventory } from "../hybrid-compute-resource-section/use-project-gpu-inventory";
+import { provideSubmissionQuotaPools } from "./use-submission-quota-pools.composable";
+
+vi.mock("@/services/control-plane/cluster.service/cluster.service", () => ({
+  clusterService: { getNodepoolsMinimal: vi.fn() },
+}));
+vi.mock("@/services/control-plane/org-unit.service/org-unit.service", () => ({
+  orgUnitService: { getProject: vi.fn() },
+}));
+
+const inventory = [
+  { type: "A100", totalDevices: 8, gpuMemoryBytes: 40e9, maxDevicesPerNode: 4 },
+  { type: "A100", totalDevices: 2, gpuMemoryBytes: 80e9, maxDevicesPerNode: 1 },
+];
+
+function pool(name: string, mode = Mode.Guaranteed, clusterId = "cluster"): NodepoolMinimal {
+  return {
+    name,
+    id: "id-" + name,
+    clusterId,
+    gpuTypes: inventory,
+    schedulingCapabilities: {
+      quota: mode === Mode.Guaranteed,
+      adjustableWeights: true,
+      cpuQuota: false,
+      ranks: mode === Mode.Ranked,
+      limits: true,
+    },
+  };
+}
+
+const project = {
+  id: "123",
+  clusterId: "cluster",
+  effective: { defaultNodePools: ["ranked", "guaranteed"] },
+  resources: [
+    { nodePool: { id: "id-guaranteed" }, gpu: { deserved: 1.5, limit: 4 } },
+    { nodePool: { id: "id-ranked" }, gpu: { deserved: 10, limit: -1 }, rank: "High" },
+    { nodePool: { id: "id-proportional" }, gpu: { deserved: 5, limit: null } },
+  ],
+  status: {
+    nodePoolQuotaStatuses: [
+      { nodePoolId: "id-ranked", nodePoolName: "ranked", allocated: {} },
+      {
+        nodePoolId: "id-guaranteed",
+        nodePoolName: "guaranteed",
+        allocated: { gpu: 1 },
+        allocatedNonPreemptible: { gpu: 0.5 },
+      },
+    ],
+  },
+} as Project;
+
+const wrappers: { unmount(): void }[] = [];
+
+function setup(current?: Project) {
+  const supplied = ref(current);
+  const names = ref<string[]>();
+  const clusterId = ref<string>();
+  const projectId = ref<string>();
+  let state!: ReturnType<typeof provideSubmissionQuotaPools>;
+  let worker!: ReturnType<typeof useProjectGpuInventory>;
+  let master!: ReturnType<typeof useProjectGpuInventory>;
+  const fields = defineComponent({
+    setup() {
+      const cluster = () => clusterId.value ?? supplied.value?.clusterId;
+      const id = () => projectId.value ?? supplied.value?.id;
+      worker = useProjectGpuInventory(cluster, id);
+      master = useProjectGpuInventory(cluster, id, () => ["ranked"]);
+      return () => null;
+    },
+  });
+  wrappers.push(
+    mount(
+      defineComponent({
+        setup() {
+          state = provideSubmissionQuotaPools(
+            () => supplied.value,
+            () => names.value,
+            () => clusterId.value,
+            () => projectId.value,
+          );
+          return () => h(fields);
+        },
+      }),
+    ),
+  );
+  return { ...state, supplied, names, clusterId, projectId, worker, master };
+}
+
+afterEach(() => {
+  wrappers.splice(0).forEach((wrapper) => wrapper.unmount());
+  vi.resetAllMocks();
+});
+
+describe("submission quota pools", () => {
+  it("matches project resources and usage by pool ID, counts only guaranteed quotas and follows selection order", async () => {
+    vi.mocked(clusterService.getNodepoolsMinimal).mockResolvedValue([
+      pool("guaranteed"),
+      pool("proportional", Mode.Proportional),
+      pool("ranked", Mode.Ranked),
+    ]);
+    const state = setup(project);
+    state.projectId.value = project.id;
+    expect(state.loading.value).toBe(true);
+    await flushPromises();
+    expect(state.pools.value.map((pool) => pool.name)).toEqual(["ranked", "guaranteed"]);
+    expect(state.pools.value[0]).toMatchObject({ mode: Mode.Ranked, guaranteed: 0, allocated: 0 });
+    expect(state.pools.value[0].limit).toBeUndefined();
+    expect(state.pools.value[1]).toMatchObject({
+      mode: Mode.Guaranteed,
+      guaranteed: 1.5,
+      allocated: 1,
+      allocatedNonPreemptible: 0.5,
+      limit: 4,
+      gpuTypes: inventory,
+    });
+
+    state.names.value = ["proportional", "guaranteed", "guaranteed", "ranked"];
+    expect(state.pools.value.map((pool) => pool.guaranteed)).toEqual([0, 1.5, 0]);
+    expect(state.pools.value[0].allocated).toBeUndefined();
+    state.names.value = ["proportional"];
+    expect(state.pools.value.map((pool) => pool.mode)).toEqual([Mode.Proportional]);
+    expect(clusterService.getNodepoolsMinimal).toHaveBeenCalledTimes(1);
+    expect(orgUnitService.getProject).not.toHaveBeenCalled();
+  });
+
+  it("distinguishes unavailable metadata, a CPU-only pool and an unknown scheduling mode", async () => {
+    vi.mocked(clusterService.getNodepoolsMinimal).mockResolvedValue([
+      { ...pool("guaranteed"), schedulingCapabilities: undefined },
+      { ...pool("empty"), gpuTypes: undefined },
+    ]);
+    const state = setup(project);
+    state.names.value = ["guaranteed", "empty", "missing"];
+    await flushPromises();
+    expect(state.pools.value[0].guaranteed).toBeUndefined();
+    expect(state.pools.value[1].gpuTypes).toEqual([]);
+    expect(state.pools.value[2].gpuTypes).toBeUndefined();
+    expect(state.pools.value[2].guaranteed).toBeUndefined();
+  });
+
+  it("skips unscoped compute assets and paginates cluster inventory without fabricating project quota", async () => {
+    const state = setup();
+    expect(clusterService.getNodepoolsMinimal).not.toHaveBeenCalled();
+    vi.mocked(clusterService.getNodepoolsMinimal)
+      .mockResolvedValueOnce(Array.from({ length: 500 }, (_, i) => pool(String(i))))
+      .mockResolvedValueOnce([pool("last", Mode.Ranked)]);
+    state.clusterId.value = "cluster";
+    await flushPromises();
+    expect(clusterService.getNodepoolsMinimal).toHaveBeenLastCalledWith(
+      ["clusterId==cluster"],
+      undefined,
+      undefined,
+      500,
+      500,
+    );
+    expect(state.pools.value).toHaveLength(501);
+    expect(state.worker.projectPools.value).toHaveLength(501);
+    expect(state.pools.value.at(-1)?.guaranteed).toBeUndefined();
+    expect(orgUnitService.getProject).not.toHaveBeenCalled();
+  });
+
+  it("loads an inference project by ID when the form provides only metadata", async () => {
+    vi.mocked(orgUnitService.getProject).mockResolvedValue(project);
+    vi.mocked(clusterService.getNodepoolsMinimal).mockResolvedValue([pool("guaranteed")]);
+    const state = setup();
+    state.projectId.value = project.id;
+    state.names.value = ["guaranteed"];
+    await flushPromises();
+    expect(orgUnitService.getProject).toHaveBeenCalledWith(project.id);
+    expect(state.pools.value[0].guaranteed).toBe(1.5);
+    expect(state.loading.value).toBe(false);
+  });
+
+  it("clears a previous project's guarantee immediately and preserves available hardware if project access fails", async () => {
+    vi.mocked(orgUnitService.getProject).mockResolvedValueOnce(project).mockRejectedValueOnce(new Error("Forbidden"));
+    vi.mocked(clusterService.getNodepoolsMinimal).mockResolvedValue([pool("guaranteed")]);
+    const state = setup();
+    state.clusterId.value = "cluster";
+    state.projectId.value = project.id;
+    state.names.value = ["guaranteed"];
+    await flushPromises();
+    expect(state.pools.value[0].guaranteed).toBe(1.5);
+    state.projectId.value = "other";
+    expect(state.pools.value[0].guaranteed).toBeUndefined();
+    await flushPromises();
+    expect(state.error.value).toBe(true);
+    expect(state.pools.value[0].gpuTypes).toEqual(inventory);
+    expect(clusterService.getNodepoolsMinimal).toHaveBeenCalledTimes(1);
+  });
+
+  it("shares one project and inventory across the summary and role selectors while retaining separate filters and retries", async () => {
+    vi.mocked(orgUnitService.getProject).mockResolvedValue(project);
+    vi.mocked(clusterService.getNodepoolsMinimal)
+      .mockRejectedValueOnce(new Error("Unavailable"))
+      .mockResolvedValue([pool("guaranteed"), pool("ranked", Mode.Ranked), pool("outside")]);
+    const state = setup();
+    state.names.value = ["guaranteed"];
+    state.clusterId.value = "cluster";
+    state.projectId.value = project.id;
+    await flushPromises();
+    expect(state.error.value).toBe(true);
+    expect(state.master.inventoryFailed.value).toBe(true);
+    state.worker.retryInventory();
+    await flushPromises();
+    expect(state.error.value).toBe(false);
+    expect(state.master.inventoryFailed.value).toBe(false);
+    expect(state.master.projectPools.value.map((pool) => pool.name)).toEqual(["ranked"]);
+    expect(state.worker.projectPools.value.map((pool) => pool.name)).toEqual(["guaranteed", "ranked"]);
+    expect(state.pools.value.map((pool) => pool.name)).toEqual(["guaranteed"]);
+    expect(orgUnitService.getProject).toHaveBeenCalledTimes(1);
+    expect(clusterService.getNodepoolsMinimal).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not share inventory across separate submission forms", async () => {
+    vi.mocked(clusterService.getNodepoolsMinimal)
+      .mockResolvedValueOnce([pool("guaranteed")])
+      .mockResolvedValueOnce([pool("ranked")]);
+    const first = setup(project);
+    const second = setup(project);
+    await flushPromises();
+    expect(first.worker.projectPools.value.map((pool) => pool.name)).toEqual(["guaranteed"]);
+    expect(second.worker.projectPools.value.map((pool) => pool.name)).toEqual(["ranked"]);
+    expect(clusterService.getNodepoolsMinimal).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not apply stale pool data after changing cluster or losing read access", async () => {
+    let resolve!: (pools: NodepoolMinimal[]) => void;
+    vi.mocked(clusterService.getNodepoolsMinimal)
+      .mockImplementationOnce(() => new Promise((r) => (resolve = r)))
+      .mockRejectedValueOnce(new Error("Forbidden"))
+      .mockResolvedValueOnce([pool("current", Mode.Guaranteed, "current")]);
+    const state = setup();
+    state.clusterId.value = "first";
+    await nextTick();
+    state.clusterId.value = "second";
+    await flushPromises();
+    resolve([pool("stale", Mode.Guaranteed, "first")]);
+    await flushPromises();
+    expect(state.error.value).toBeTruthy();
+    expect(state.loading.value).toBe(false);
+    expect(state.pools.value).toEqual([]);
+    state.clusterId.value = "current";
+    await flushPromises();
+    expect(state.error.value).toBeFalsy();
+    expect(state.pools.value.map((pool) => pool.name)).toEqual(["current"]);
+  });
+});
