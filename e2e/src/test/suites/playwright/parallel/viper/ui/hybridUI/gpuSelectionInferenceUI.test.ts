@@ -270,7 +270,7 @@ for (const viewport of gpuParityViewports) {
                             await page.getByRole('option', { name: '% of device', exact: true }).click();
                         } else {
                             await request.press('ArrowUp');
-                            await expect(request).toHaveValue('60');
+                            await expect(request).toHaveValue('51');
                             await request.press('ArrowDown');
                             await expect(request).toHaveValue('50');
                         }

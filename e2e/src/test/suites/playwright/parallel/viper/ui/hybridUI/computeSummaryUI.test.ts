@@ -313,29 +313,92 @@ for (const viewport of gpuParityViewports) {
                 await expect(warning).toBeHidden();
             });
 
-            test('the summary stays below the header and clear of inputs on short viewports', async ({
+            test('scale-to-zero inference only offers preemption when the first replica fits the GPU limit', async ({
+                page,
+                openInference
+            }) => {
+                const projectGpu = { deserved: 4, allocated: 5, limit: 5 };
+                const pool = { ...pools[0], projectGpu };
+                await mockPoolInventory(page, [pool], [pool.name]);
+                await openInference();
+                await setDevices(page, 1);
+                await page.locator('[aid=compute-section-auto-scale-btn]').click();
+                await fillNumber(page, 'min-rep-input', 0);
+                await fillNumber(page, 'max-rep-input', 1);
+                await expect(page.locator('[aid=quota-breakdown]')).toHaveAccessibleName(
+                    'Quota 4, In use 5, Min replicas 0, Max replicas 1, Free 0'
+                );
+
+                await page.locator('[aid=general-expansion-label]').click();
+                const priority = page.locator('[aid=preemptibility-select]');
+                const warning = page.locator('[aid=quota-warning]');
+                const selectPriority = async (name: string): Promise<void> => {
+                    await priority.click();
+                    await page.getByRole('option', { name, exact: true }).click();
+                    await expect(priority).toContainText(name);
+                };
+                for (const name of ['Preemptible', 'Non-preemptible']) {
+                    await selectPriority(name);
+                    await expect(warning).toContainText('Maximum replicas exceed the project GPU quota.');
+                    await expect(warning).toContainText('will remain pending');
+                    await expect(warning).not.toContainText(
+                        /set the workload as preemptible|enter up to|reduce GPUs/i
+                    );
+                }
+
+                projectGpu.limit = 6;
+                await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+                await expect(warning).toContainText(/set the workload as preemptible/i);
+                await selectPriority('Preemptible');
+                await expect(warning).toContainText('may be pending or preempted');
+                await expect(warning).not.toContainText(/set the workload as preemptible/i);
+            });
+
+            test('the summary stays below the header and clear of keyboard focus on short viewports', async ({
                 page,
                 openTraining
             }) => {
                 await mockPoolInventory(page, pools, names);
+                await mockGpuMemoryLimit(page, false);
                 await openTraining(true);
-                await setDevices(page, 3);
-                await fillNumber(page, 'workers-input', 2);
+                await setDevices(page, 1);
+                await fillNumber(page, 'workers-input', 5);
+                await page.locator('[aid=gpu-fraction-toggle]').click();
+                await fillNumber(page, 'gpu-request-input', 50);
                 await expect(page.locator('[aid=quota-warning]')).toBeVisible();
+                const header = page.locator('.runai-header');
                 const summary = page.locator('[aid=compute-summary]');
                 const frame = page.locator('.app-main .scroll').first();
-                await frame.evaluate((el) => el.scrollTo({ top: 0, behavior: 'instant' }));
+                await frame.evaluate((el) => el.scrollTo(0, 0));
+                await expect(header).toBeVisible();
                 const initialTop = await summary.evaluate((el) => el.getBoundingClientRect().top);
-                await frame.evaluate((el) => el.scrollTo({ top: el.scrollHeight, behavior: 'instant' }));
+                expect(initialTop).toBeGreaterThanOrEqual(
+                    await header.evaluate((el) => el.getBoundingClientRect().bottom)
+                );
+                await frame.evaluate((el) => el.scrollTo(0, el.scrollHeight));
                 await expect.poll(() => frame.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
                 await expect
                     .poll(() => summary.evaluate((el) => el.getBoundingClientRect().top))
                     .toBe(initialTop);
 
+                const input = page.locator('[aid=gpu-request-input]');
+                await input.click();
                 // A 1440 × 900 display at 200% zoom uses this CSS viewport.
                 await page.setViewportSize({ width: 720, height: 450 });
-                const input = page.locator('[aid=gpu-devices-input]');
-                await input.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+                await page.keyboard.press('Tab');
+                await expect(input).not.toBeFocused();
+                await page.keyboard.press('Shift+Tab');
+                await expect(input).toBeFocused();
+                await expect(input).toBeInViewport({ ratio: 1 });
+                await expect(summary).toBeInViewport({ ratio: 1 });
+                await expect
+                    .poll(() => summary.evaluate((el) => el.getBoundingClientRect().top))
+                    .toBeGreaterThanOrEqual(await header.evaluate((el) => el.getBoundingClientRect().bottom));
+                await expect
+                    .poll(() => input.evaluate((el) => el.getBoundingClientRect().top))
+                    .toBeGreaterThanOrEqual(
+                        await summary.evaluate((el) => el.getBoundingClientRect().bottom)
+                    );
                 await expect
                     .poll(() =>
                         input.evaluate((el) => {
