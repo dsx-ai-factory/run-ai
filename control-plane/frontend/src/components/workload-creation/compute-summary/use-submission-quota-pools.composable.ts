@@ -5,6 +5,7 @@
 
 import { computed, provide } from "vue";
 import { ENodePoolSchedulingMode, getSchedulingMode } from "@/models/node-pool.model";
+import { DEFAULT_NODE_POOL_NAME } from "@/models/resource.model";
 import type { NodepoolGpuTypeDetails } from "@/swagger-models/cluster-service-client";
 import type { Project } from "@/swagger-models/org-unit-service-client";
 import { submissionInventoryKey, useSubmissionInventory } from "../use-submission-inventory.composable";
@@ -60,7 +61,9 @@ export function provideSubmissionQuotaPools(
     }
 
     const selected = getNames();
-    const names = selected?.length ? selected : (defaults ?? byName.keys());
+    // Match the workload service when both the form and project omit scheduling priorities.
+    const fallback = current ? [DEFAULT_NODE_POOL_NAME] : byName.keys();
+    const names = selected?.length ? selected : defaults?.length ? defaults : fallback;
 
     return [...new Set(names)].map((name) => {
       const pool = byName.get(name);

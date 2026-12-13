@@ -97,12 +97,16 @@ function requestGroups(spec: IUISuperWorkloadSpec, master?: IUISuperWorkloadSpec
 function podGroup(spec: IUISuperWorkloadSpec, count: number, nodePools = spec.nodePools): IComputeSummaryGroup {
   const compute: ComputeAssetSpec = legacyComputeForForm(spec.compute) ?? {};
   const gpuType = spec.gpuType ?? compute.gpuType;
-  const devices = compute.gpuDevicesRequest ?? 0;
+  // Older workspace presets encoded a whole-device count in gpuPortionRequest.
+  // Respect an explicit zero when the user clears the device field.
+  const portion = compute.gpuPortionRequest ?? 0;
+  const legacyDevices = compute.gpuDevicesRequest == null && Number.isInteger(portion) && portion >= 1;
+  const devices = compute.gpuDevicesRequest ?? (legacyDevices ? portion : 0);
   const cpuMemoryBytes = memoryBytes(compute.cpuMemoryRequest);
   let memory: IComputeSummaryGroup["memory"] = { type: "whole" };
   let higherGpuLimit = false;
 
-  if (devices && compute.gpuRequestType === GpuRequestType.Portion) {
+  if (devices && !legacyDevices && compute.gpuRequestType === GpuRequestType.Portion) {
     memory = { type: "portion", fraction: compute.gpuPortionRequest ?? 0 };
     higherGpuLimit = (compute.gpuPortionLimit ?? 0) > memory.fraction;
   } else if (devices && compute.gpuRequestType === GpuRequestType.Memory) {

@@ -139,6 +139,22 @@ describe("submission quota pools", () => {
     expect(orgUnitService.getProject).not.toHaveBeenCalled();
   });
 
+  it.each([{ defaults: undefined }, { defaults: [] }])(
+    "matches the submission fallback for %j",
+    async ({ defaults }) => {
+      vi.mocked(clusterService.getNodepoolsMinimal).mockResolvedValue([pool("guaranteed"), pool("default")]);
+      const state = setup({
+        ...project,
+        effective: { ...project.effective, defaultNodePools: defaults },
+        defaultNodePools: defaults,
+      });
+      await flushPromises();
+      expect(state.pools.value.map((entry) => entry.name)).toEqual(["default"]);
+      state.names.value = ["guaranteed"];
+      expect(state.pools.value.map((entry) => entry.name)).toEqual(["guaranteed"]);
+    },
+  );
+
   it("distinguishes unavailable metadata, a CPU-only pool and an unknown scheduling mode", async () => {
     vi.mocked(clusterService.getNodepoolsMinimal).mockResolvedValue([
       { ...pool("guaranteed"), schedulingCapabilities: undefined },

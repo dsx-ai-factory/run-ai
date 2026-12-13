@@ -105,6 +105,12 @@ describe("computeSummaryInput", () => {
     });
   });
 
+  it("reads legacy whole-device presets without treating a portion as a multiplier or overriding cleared devices", () => {
+    const compute = { gpuRequestType: GpuRequestType.Portion, gpuPortionRequest: 4 };
+    expect(computeSummaryInput({ compute }).groups[0]).toMatchObject({ devices: 4, memory: { type: "whole" } });
+    expect(computeSummaryInput({ compute: { ...compute, gpuDevicesRequest: 0 } }).groups[0].devices).toBe(0);
+  });
+
   it("uses zero for incomplete quantities and ignores a cleared GPU request", () => {
     expect(
       computeSummaryInput({
