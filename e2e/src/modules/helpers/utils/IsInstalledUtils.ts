@@ -253,15 +253,11 @@ export async function isPrometheusAdapterInstalled(): Promise<boolean> {
 }
 
 export async function isNvidiaDraDriverInstalled(): Promise<boolean> {
-    // The indication for Nvidia DRA Driver installation is the existence of a deployment named after the chart:
-    // 'dra-driver-nvidia-gpu' (v0.4.0 and later) or 'nvidia-dra-driver-gpu' (legacy 25.x releases).
+    // The indication for Nvidia DRA Driver installation is the existence of a deployment called 'dra-driver-nvidia-gpu'.
     try {
         const deps = await kubeCli.AppsV1Api.listDeploymentForAllNamespaces();
         for (const dep of deps.items) {
-            if (
-                dep.metadata.name.includes('dra-driver-nvidia-gpu') ||
-                dep.metadata.name.includes('nvidia-dra-driver-gpu')
-            ) {
+            if (dep.metadata.name.includes('dra-driver-nvidia-gpu')) {
                 return true;
             }
         }
