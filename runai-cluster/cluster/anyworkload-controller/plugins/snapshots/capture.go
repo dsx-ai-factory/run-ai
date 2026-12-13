@@ -31,6 +31,7 @@ import (
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/labels"
 	"k8s.io/apimachinery/pkg/types"
+	"k8s.io/apimachinery/pkg/util/intstr"
 	"k8s.io/client-go/tools/record"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
@@ -39,12 +40,38 @@ import (
 // the dump. Unset, Snapshot's one-hour default applies.
 const timeoutAnnotation = "run.ai/snapshot-capture-timeout-seconds"
 
+const (
+	// signalAnnotation, on the workload, is how its engine says it is safe to
+	// checkpoint and learns it was restored.
+	signalAnnotation = "run.ai/snapshot-signal"
+	// signalSentinel, the default, is Snapshot's sentinel files, which a wrapper
+	// around the engine writes and waits for. Not "file": to Snapshot that is a
+	// hook on a file the workload names.
+	signalSentinel = "sentinel"
+	// signalHTTP is for an engine with checkpoint routes of its own, such as vLLM.
+	signalHTTP = "http"
+	// signalPortAnnotation is the port of those routes: a number, or the name of
+	// one of the container's ports. Unset, it is the container's only port.
+	signalPortAnnotation = "run.ai/snapshot-signal-port"
+)
+
+// The checkpoint routes and flag that vLLM and SGLang share.
+const (
+	checkpointStatusPath  = "/checkpoint/status"
+	checkpointRestorePath = "/checkpoint/restore"
+	prepareOnStartupArg   = "--checkpoint-prepare-on-startup"
+)
+
 var (
 	// errShapeDrift is reported: a capture would not match the replicas it restores into.
 	errShapeDrift = errors.New("snapshots are off for this workload: its replicas don't share one shape")
 	// errNoAgentNodes is reported, as the restore webhook treats it: a capture
 	// pod with nowhere known to run would sit Pending for the whole timeout.
 	errNoAgentNodes = errors.New("no nodes are known to run Snapshot's agent")
+	// errSignalsUnsupported is reported: the capture would hold a GPU for its
+	// whole timeout, waiting for a sentinel file the engine never writes.
+	errSignalsUnsupported = errors.New(signalAnnotation + ": " + signalHTTP +
+		" needs Snapshot 0.3.0 or later, and the one installed is older")
 )
 
 // knativeLabelPrefix marks the labels Knative and Run:ai find a revision's pods by.
@@ -70,6 +97,8 @@ type captureInput struct {
 	agentNodeSelector map[string]string
 	serviceSelectors  []map[string]string
 	timeoutSeconds    *int64
+	httpSignals       bool
+	signalPort        string
 }
 
 // HandleAdditionalResources deletes the workload's snapshots that are no longer
@@ -150,12 +179,21 @@ func (p *Plugin) capture(ctx context.Context, c client.Client, runner *dromosv1a
 	if in.timeoutSeconds, err = captureTimeout(workload); err != nil {
 		return err
 	}
+	if in.httpSignals, err = httpSignals(workload); err != nil {
+		return err
+	}
+	in.signalPort = workload.GetAnnotations()[signalPortAnnotation]
 	if in.serviceSelectors, err = serviceSelectors(ctx, c, runner.Namespace); err != nil {
 		return err
 	}
 	job, err := buildSnapshotJob(runner, replica, in)
 	if err != nil {
 		return fmt.Errorf("capture key %s: %w", key, err)
+	}
+	if in.httpSignals {
+		if err := checkSignalsSupported(ctx, c, job); err != nil {
+			return err
+		}
 	}
 	if err := c.Create(ctx, job); err != nil {
 		// Already there: an earlier reconcile created it and reported its start.
@@ -481,6 +519,86 @@ func captureTimeout(workload *unstructured.Unstructured) (*int64, error) {
 	return &seconds, nil
 }
 
+func httpSignals(workload *unstructured.Unstructured) (bool, error) {
+	switch value, set := workload.GetAnnotations()[signalAnnotation]; {
+	case !set, value == signalSentinel:
+		return false, nil
+	case value == signalHTTP:
+		return true, nil
+	default:
+		return false, fmt.Errorf("%s must be %q or %q, not %q", signalAnnotation, signalSentinel, signalHTTP, value)
+	}
+}
+
+// signalOverHTTP has the capture pod's engine prepare for a checkpoint as soon
+// as it has loaded, and Snapshot call its checkpoint routes: the status route to
+// learn it is prepared, and the restore route to resume a replica restored from
+// the snapshot.
+func signalOverHTTP(container *corev1.Container, annotatedPort string) ([]snapshotv1alpha1.ContainerSnapshotConfig, error) {
+	port, err := signalPort(container, annotatedPort)
+	if err != nil {
+		return nil, err
+	}
+	// On the capture pod only: a replica started with it would wait, prepared,
+	// for a resume call that nothing sends.
+	container.Args = append(container.Args, prepareOnStartupArg)
+	return []snapshotv1alpha1.ContainerSnapshotConfig{{
+		Name: container.Name,
+		CheckpointReadinessProbe: &snapshotv1alpha1.CheckpointReadinessProbe{
+			CheckpointReadinessProbeHandler: snapshotv1alpha1.CheckpointReadinessProbeHandler{
+				HTTPGet: &snapshotv1alpha1.HTTPGetAction{Path: checkpointStatusPath, Port: port},
+			},
+		},
+		Lifecycle: &snapshotv1alpha1.SnapshotLifecycle{
+			PostRestore: &snapshotv1alpha1.PostRestoreAction{
+				PostRestoreHandler: snapshotv1alpha1.PostRestoreHandler{
+					HTTPPost: &snapshotv1alpha1.HTTPPostAction{Path: checkpointRestorePath, Port: port},
+				},
+			},
+		},
+	}}, nil
+}
+
+// checkSignalsSupported fails on a Snapshot older than 0.3.0. Its CRD has no
+// field for the signals, so the API server drops them from the SnapshotJob, as
+// a dry run of the create shows. Not by Snapshot's version: a build from main
+// reports none to compare.
+func checkSignalsSupported(ctx context.Context, c client.Client, job *snapshotv1alpha1.SnapshotJob) error {
+	// A copy: the dry run fills in fields that a create must not carry.
+	stored := job.DeepCopy()
+	// Already there: the create that follows passes it by.
+	if err := client.IgnoreAlreadyExists(c.Create(ctx, stored, client.DryRunAll)); err != nil {
+		return fmt.Errorf("dry-run SnapshotJob %s: %w", job.Name, err)
+	}
+	if len(stored.Spec.PodSnapshotTemplate.Containers) == 0 {
+		return errSignalsUnsupported
+	}
+	return nil
+}
+
+func signalPort(container *corev1.Container, annotated string) (intstr.IntOrString, error) {
+	if annotated == "" {
+		if len(container.Ports) != 1 {
+			return intstr.IntOrString{}, fmt.Errorf("set %s: container %s declares %d ports, not one",
+				signalPortAnnotation, container.Name, len(container.Ports))
+		}
+		return intstr.FromInt32(container.Ports[0].ContainerPort), nil
+	}
+	port := intstr.Parse(annotated)
+	valid := port.IntVal >= 1 && port.IntVal <= 65535
+	// Snapshot resolves a name against the container's ports.
+	if port.Type == intstr.String {
+		valid = slices.ContainsFunc(container.Ports, func(declared corev1.ContainerPort) bool {
+			return declared.Name == annotated
+		})
+	}
+	if !valid {
+		return port, fmt.Errorf("%s must be a port from 1 to 65535 or the name of one of container %s's ports, not %q",
+			signalPortAnnotation, container.Name, annotated)
+	}
+	return port, nil
+}
+
 func serviceSelectors(ctx context.Context, c client.Reader, namespace string) ([]map[string]string, error) {
 	services := &corev1.ServiceList{}
 	if err := c.List(ctx, services, client.InNamespace(namespace)); err != nil {
@@ -505,6 +623,12 @@ func buildSnapshotJob(runner *dromosv1alpha1.WorkloadRunner, replica *corev1.Pod
 	if err != nil {
 		return nil, err
 	}
+	var signals []snapshotv1alpha1.ContainerSnapshotConfig
+	if in.httpSignals {
+		if signals, err = signalOverHTTP(&spec.Containers[0], in.signalPort); err != nil {
+			return nil, err
+		}
+	}
 
 	identity := map[string]string{
 		constants.SnapshotKeyLabel:              in.key,
@@ -528,6 +652,7 @@ func buildSnapshotJob(runner *dromosv1alpha1.WorkloadRunner, replica *corev1.Pod
 				// Copied to the PodSnapshot, so it is tied to its runner and key too.
 				Metadata:         &snapshotv1alpha1.PodSnapshotTemplateMetadata{Labels: maps.Clone(identity)},
 				TargetContainers: []string{target},
+				Containers:       signals,
 			},
 		},
 	}, nil
