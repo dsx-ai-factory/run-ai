@@ -143,7 +143,7 @@
             v-else-if="currentStep?.name === EStepNames.CPUQuota && currentDepartmentId() && selectedNodePoolId"
             ref="cpuAllocationRef"
             :key="selectedNodePoolId"
-            :department-id="currentDepartmentId() ?? ''"
+            :org-unit-id="currentDepartmentId() ?? ''"
             :node-pool-id="selectedNodePoolId"
             :node-pool-name="selectedNodePool"
             :resources="localDepartment.resources ?? []"

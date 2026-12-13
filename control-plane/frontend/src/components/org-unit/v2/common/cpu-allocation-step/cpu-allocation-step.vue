@@ -4,7 +4,7 @@
 -->
 
 <template>
-  <div class="cpu-allocation-step" :aid="`department-cpu-allocation-${nodePoolName}`">
+  <div class="cpu-allocation-step" :aid="`${entityType}-cpu-allocation-${nodePoolName}`">
     <div class="cpu-allocation-content">
       <p class="cpu-allocation-description text-b-subtitle2">{{ description }}</p>
       <!-- eslint-disable vuejs-accessibility/no-autofocus -- turns off the input's default autofocus -->
@@ -61,10 +61,13 @@ import { Units } from "@/swagger-models/org-unit-service-client";
 import type { AggregatedResources, QuotaStatusNodePool, Resources } from "@/swagger-models/org-unit-service-client";
 
 export interface Props {
-  departmentId: string;
+  entityType?: EQuotaEntity;
+  orgUnitId: string;
   nodePoolId: string;
   nodePoolName: string;
   resources?: Resources[];
+  // Projects only: the department's resources, which the project's quota is checked against.
+  parentResources?: Resources[] | null;
   nodePoolQuotaStatuses?: QuotaStatusNodePool[] | null;
   subordinateResources?: AggregatedResources[] | null;
   nodePoolTotals?: INodePoolTotals | null;
@@ -73,7 +76,9 @@ export interface Props {
 }
 
 const props = withDefaults(defineProps<Props>(), {
+  entityType: EQuotaEntity.department,
   resources: () => [],
+  parentResources: null,
   nodePoolQuotaStatuses: null,
   subordinateResources: null,
   nodePoolTotals: null,
@@ -153,12 +158,12 @@ watch([cpuQuota, memoryQuota, memoryUnit], () => (message.value = ""));
 
 const nodePoolName = computed(() => props.nodePoolName);
 const { cpuQuotaState, cpuQuotaMessage, memoryQuotaState, memoryQuotaMessage } = useCpuQuotaValidation({
-  entityType: EQuotaEntity.department,
+  entityType: props.entityType,
   nodePoolName,
   cpuQuota,
   memoryQuota,
   memoryUnit,
-  parentResources: () => null,
+  parentResources: () => props.parentResources,
   nodePoolQuotaStatuses: () => props.nodePoolQuotaStatuses,
   subordinateResources: () => props.subordinateResources,
   nodePoolTotals: () => props.nodePoolTotals,
@@ -173,8 +178,8 @@ const hasError = computed(
 
 const description = computed(() =>
   props.isOnlyNodePool
-    ? "Set the CPU quota for the department"
-    : "Set the CPU quota for the department in the selected node pool",
+    ? `Set the CPU quota for the ${props.entityType}`
+    : `Set the CPU quota for the ${props.entityType} in the selected node pool`,
 );
 const savesInFooter = computed(() => !props.readOnly && props.isOnlyNodePool);
 const showSaveButton = computed(() => !props.readOnly && !savesInFooter.value);
@@ -193,7 +198,7 @@ function patchRequest() {
   const cpuDeserved = cpu === null ? UNLIMITED : Math.round(cpu * CPU_VALUE_FACTOR);
   const memoryDeserved = memory === null ? UNLIMITED : memory;
   return {
-    orgUnitId: props.departmentId,
+    orgUnitId: props.orgUnitId,
     nodePoolId: props.nodePoolId,
     resources: {
       cpu: { deserved: cpuDeserved, limit: isGpuOverQuotaEnabled.value ? UNLIMITED : cpuDeserved },
@@ -221,10 +226,11 @@ async function save(): Promise<void> {
   saving.value = true;
   message.value = "";
   try {
-    const result = await orgUnitService.batchPatchDepartmentNodePoolResources(
-      { patchRequests: [patchRequest()] },
-      { resolveRowFailures: true },
-    );
+    const batchPatch =
+      props.entityType === EQuotaEntity.project
+        ? orgUnitService.batchPatchProjectNodePoolResources
+        : orgUnitService.batchPatchDepartmentNodePoolResources;
+    const result = await batchPatch({ patchRequests: [patchRequest()] }, { resolveRowFailures: true });
     const failure = result.failed?.[0];
     if (failure) throw new Error(failure.message || "The CPU quota wasn't saved.");
     savedSnapshot.value = {

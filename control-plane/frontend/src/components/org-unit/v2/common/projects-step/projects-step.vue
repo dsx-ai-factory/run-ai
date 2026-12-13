@@ -4,7 +4,11 @@
 -->
 
 <template>
-  <div ref="stepRef" class="projects-step" :aid="`department-projects-${nodePoolName}`">
+  <div
+    ref="stepRef"
+    class="projects-step"
+    :aid="`${currentProjectId ? 'project-gpu-allocation' : 'department-projects'}-${nodePoolName}`"
+  >
     <capacity-overview
       aid="projects-gpu-capacity"
       :title="capacityHeader.title"
@@ -31,8 +35,8 @@
       :quota-ceiling="quotaCeiling"
       :pool-id="nodePoolId"
       :department-pages="departmentPages"
-      :rows="baselineRows"
-      :baseline-rows="baselineRows"
+      :rows="rows"
+      :baseline-rows="rows"
       :draft="draft"
       :aggregates="aggregates"
       :ranks="ranks"
@@ -50,7 +54,8 @@
       :search-term="search"
       :rank-filter="rank"
       :load-quota-context="loadQuotaContext"
-      :hide-new-department="readOnly || !canCreateProject || !pool"
+      :hide-new-department="readOnly || !!currentProjectId || !canCreateProject || !pool"
+      :current-department-id="currentProjectId"
       settings-readonly
       :loading-rows="loadingRows"
       @edit="applyEdit"
@@ -121,12 +126,20 @@ import { ENTITY_PRIORITY_SELECT_OPTIONS } from "@/models/org-unit.model";
 import { getGpuSchedulingFields } from "@/models/scheduling-mode.model";
 import { orgUnitService } from "@/services/control-plane/org-unit.service/org-unit.service";
 import { savedSchedulingDraft } from "@/utils/node-pool-scheduling.util/saved-scheduling-draft.util";
-import { DepartmentNodePoolResourcesFilterSortFields, type Project } from "@/swagger-models/org-unit-service-client";
+import {
+  DepartmentNodePoolResourcesFilterSortFields,
+  ProjectNodePoolResourcesFilterSortFields,
+  type Project,
+  type ProjectNodePoolResources,
+} from "@/swagger-models/org-unit-service-client";
+import type { IDepartmentPoolValues } from "@/components/org-unit/v2/common/node-pool-department-table/node-pool-department-table.util";
 import type { Nodepool, NodepoolMinimal } from "@/swagger-models/cluster-service-client";
 import { filterUtil } from "@/utils/filter.util/filter.util";
 
 export interface Props {
   departmentId: string;
+  // Set by the project form: this project's row leads the table, and projects aren't created from here.
+  currentProjectId?: string;
   nodePoolId: string;
   nodePoolName: string;
   clusterName?: string;
@@ -136,9 +149,15 @@ export interface Props {
   loadingRows?: number;
 }
 
-const props = withDefaults(defineProps<Props>(), { readOnly: false, isOnlyNodePool: false, loadingRows: 5 });
+const props = withDefaults(defineProps<Props>(), {
+  currentProjectId: undefined,
+  readOnly: false,
+  isOnlyNodePool: false,
+  loadingRows: 5,
+});
 
 const emit = defineEmits<{
+  "update:current-values": [nodePoolName: string, values: IDepartmentPoolValues | undefined];
   "update:table-rows": [count: number];
   "project-created": [project: Project];
   saved: [];
@@ -178,11 +197,51 @@ const savedDraft = computed<SchedulingDraft>(() =>
   savedSchedulingDraft(capabilities.value, pool.value?.schedulingConfiguration),
 );
 
+// The project being edited may sit beyond the loaded pages; fetch its row so it can lead the table.
+// Checked after every completed load, since a reload can replace the pages that held it.
+const currentRow = ref<ProjectNodePoolResources>();
+let currentRowRequest = 0;
+watch(
+  [pool, loading],
+  async ([loadedPool, isLoading]) => {
+    if (isLoading) return;
+    const request = ++currentRowRequest;
+    const projectId = props.currentProjectId;
+    if (!projectId || !loadedPool || baselineRows.value.some((row) => row.orgUnitId === projectId)) {
+      currentRow.value = undefined;
+      return;
+    }
+    try {
+      const page = await orgUnitService.getProjectNodePoolResources(
+        [
+          filterUtil.getEqualsFilterString(ProjectNodePoolResourcesFilterSortFields.ClusterId, loadedPool.clusterId),
+          filterUtil.getEqualsFilterString(ProjectNodePoolResourcesFilterSortFields.NodePoolId, loadedPool.id),
+          filterUtil.getEqualsFilterString(ProjectNodePoolResourcesFilterSortFields.OrgUnitId, projectId),
+        ],
+        ProjectNodePoolResourcesFilterSortFields.OrgUnitId,
+        "asc",
+        0,
+        1,
+      );
+      if (request === currentRowRequest) currentRow.value = page.nodePoolResources[0];
+    } catch {
+      if (request === currentRowRequest) currentRow.value = undefined;
+    }
+  },
+  { immediate: true },
+);
+// The separately fetched row can arrive after the list already includes it; counting it twice skews the totals.
+const rows = computed(() =>
+  currentRow.value && !baselineRows.value.some((row) => row.orgUnitId === currentRow.value?.orgUnitId)
+    ? [currentRow.value, ...baselineRows.value]
+    : baselineRows.value,
+);
+
 const { draft, saving, isDirty, applyEdit, validationError, message, save, discard } = useOrgUnitSchedulingEdits({
   entity: EOrgUnitSchedulingEntity.Project,
   pool,
   savedDraft,
-  rows: baselineRows,
+  rows,
   readOnly: () => props.readOnly,
   canEdit: (id) => canEditDepartment(id) !== false,
   refresh,
@@ -195,7 +254,7 @@ function projectsOverDepartmentQuota(edited: SchedulingDraft): string | undefine
   const ceiling = quotaCeiling.value;
   if (!quotaPolicy.value || ceiling == null || !totalsComplete.value) return;
   const baseline = Object.fromEntries(
-    baselineRows.value.map((row) => [
+    rows.value.map((row) => [
       row.orgUnitId,
       { id: row.orgUnitId, quota: row.resources.gpu?.deserved ?? undefined, rank: row.rank },
     ]),
@@ -317,6 +376,28 @@ watch(
     const count = stepRef.value?.querySelectorAll(".scheduling-table tbody tr").length ?? 0;
     if (count) emit("update:table-rows", count);
   },
+);
+
+const currentProjectValues = computed<IDepartmentPoolValues | undefined>(() => {
+  const projectId = props.currentProjectId;
+  const row = projectId ? rows.value.find((candidate) => candidate.orgUnitId === projectId) : undefined;
+  if (!projectId || !row) return undefined;
+  const edit = draft.value.departments[projectId];
+  const gpu = row.resources.gpu;
+  return {
+    quota: edit?.quota ?? gpu?.deserved ?? undefined,
+    rank: edit?.rank ?? row.rank,
+    weight: edit?.weight ?? gpu?.overQuotaWeight ?? undefined,
+    limit: edit?.limit !== undefined ? edit.limit : gpu?.limit,
+  };
+});
+// Until the rows load, the summary keeps the project's saved values for this pool.
+watch(
+  [currentProjectValues, loading],
+  ([values, isLoading]) => {
+    if (props.currentProjectId && !isLoading) emit("update:current-values", props.nodePoolName, values);
+  },
+  { immediate: true },
 );
 
 const savesInFooter = computed(() => !props.readOnly && props.isOnlyNodePool);

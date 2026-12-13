@@ -140,7 +140,7 @@ const CpuAllocationStepStub = defineComponent({
   name: "CpuAllocationStep",
   emits: ["saved"],
   props: {
-    departmentId: String,
+    orgUnitId: String,
     nodePoolId: String,
     nodePoolName: String,
     resources: Array,
@@ -1323,7 +1323,7 @@ describe("DepartmentEditFormV3", () => {
         alwaysShow: true,
       });
       expect(cpuStub(wrapper).props()).toMatchObject({
-        departmentId: twoPoolDepartment.id,
+        orgUnitId: twoPoolDepartment.id,
         nodePoolId: mockCpuEnabledNodePool.id,
         nodePoolName: mockCpuEnabledNodePool.name,
         resources: twoPoolDepartment.resources,

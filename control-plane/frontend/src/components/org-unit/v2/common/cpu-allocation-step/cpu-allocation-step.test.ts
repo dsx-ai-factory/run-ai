@@ -13,10 +13,11 @@ import { CpuMemoryQuotaInput } from "@/components/org-unit/v2/common/cpu-memory-
 import { QuotaInput } from "@/components/org-unit/v2/common/quota-input";
 import { orgUnitService } from "@/services/control-plane/org-unit.service/org-unit.service";
 import { EQuotaInputState } from "@/models/org-unit.model";
+import { EQuotaEntity } from "@/models/resource.model";
 import { Units, type AggregatedResources, type Resources } from "@/swagger-models/org-unit-service-client";
 
 vi.mock("@/services/control-plane/org-unit.service/org-unit.service", () => ({
-  orgUnitService: { batchPatchDepartmentNodePoolResources: vi.fn() },
+  orgUnitService: { batchPatchDepartmentNodePoolResources: vi.fn(), batchPatchProjectNodePoolResources: vi.fn() },
 }));
 
 const POOL = { id: "pool-1", name: "default" };
@@ -34,7 +35,7 @@ let wrapper: VueWrapper;
 const mountStep = async (props: Record<string, unknown> = {}, overSubscription = false) => {
   wrapper = mount(CpuAllocationStep, {
     props: {
-      departmentId: "dep-1",
+      orgUnitId: "dep-1",
       nodePoolId: POOL.id,
       nodePoolName: POOL.name,
       resources: [resource()],
@@ -417,6 +418,46 @@ describe("CpuAllocationStep", () => {
 
       expect(cpuInput().props("modelValue")).toBe(9);
       expect(step().isDirty).toBe(false);
+    });
+  });
+
+  describe("for a project", () => {
+    const mountProjectStep = (props: Record<string, unknown> = {}, overSubscription = false) =>
+      mountStep({ entityType: EQuotaEntity.project, orgUnitId: "project-1", ...props }, overSubscription);
+
+    beforeEach(() => {
+      vi.mocked(orgUnitService.batchPatchProjectNodePoolResources)
+        .mockReset()
+        .mockResolvedValue({ failed: [], totalFailed: 0 } as never);
+    });
+
+    it("describes the project's quota", async () => {
+      await mountProjectStep();
+
+      expect(wrapper.text()).toContain("Set the CPU quota for the project in the selected node pool");
+      expect(wrapper.find('[aid="project-cpu-allocation-default"]').exists()).toBe(true);
+    });
+
+    it("saves through the projects API", async () => {
+      await mountProjectStep();
+      await setCpu(6);
+
+      await step().save();
+
+      expect(orgUnitService.batchPatchProjectNodePoolResources).toHaveBeenCalledWith(
+        { patchRequests: [expect.objectContaining({ orgUnitId: "project-1", nodePoolId: POOL.id })] },
+        { resolveRowFailures: true },
+      );
+      expect(orgUnitService.batchPatchDepartmentNodePoolResources).not.toHaveBeenCalled();
+    });
+
+    it("warns when the quota goes above the department's quota in the node pool", async () => {
+      await mountProjectStep({ parentResources: [resource({ cpu: { deserved: 5000 } } as Partial<Resources>)] });
+      expect(cpuInput().props("state")).toBe(EQuotaInputState.Default);
+
+      await setCpu(6);
+
+      expect(cpuInput().props("state")).toBe(EQuotaInputState.Warning);
     });
   });
 });
