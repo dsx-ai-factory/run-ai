@@ -18444,7 +18444,7 @@ paths:
       x-authorize:
         resource-type: workloads
         action: read
-        id: workloadId
+        resource-id: workloadId
       tags:
         - Events
       parameters:
@@ -18537,7 +18537,7 @@ paths:
       x-authorize:
         resource-type: workloads
         action: read
-        id: workloadId
+        resource-id: workloadId
       tags:
         - Workloads
       parameters:
@@ -27836,6 +27836,13 @@ components:
             indicates if Gateway API HTTPRoute resources should be created for
             workload external URLs
           example: false
+        workflowWrapperImage:
+          type: string
+          nullable: true
+          description: >-
+            The fully qualified workflow wrapper image reference resolved by the
+            cluster operator. Omitted by older clusters. Reporting this image
+            does not enable workflow injection.
         gitSyncImage:
           type: string
           nullable: true
@@ -30834,6 +30841,7 @@ components:
         - CPU_QUOTAS_TO_DEFAULT
         - LIMITS_TO_DEFAULT
         - NEGATIVE_WEIGHTS_TO_DEFAULT
+        - WEIGHTS_FROM_QUOTA
     OrgUnitsNodepoolResourcesResetRequest:
       type: object
       required:
@@ -35371,6 +35379,15 @@ components:
         - portion
         - memory
       nullable: true
+    ComputeAssetGpuType:
+      description: >-
+        Exact GPU model label required by the compute asset. Omit or set to null
+        for any GPU model. The lowercase string "any" is reserved and rejected.
+      type: string
+      nullable: true
+      minLength: 1
+      maxLength: 63
+      example: NVIDIA-H100-80GB-HBM3
     LargeShmRequest:
       description: >-
         A large /dev/shm device to mount into a container running the created
@@ -35408,6 +35425,8 @@ components:
           $ref: '#/components/schemas/GpuPortionRequest'
         gpuRequestType:
           $ref: '#/components/schemas/GpuRequestType'
+        gpuType:
+          $ref: '#/components/schemas/ComputeAssetGpuType'
         largeShmRequest:
           $ref: '#/components/schemas/LargeShmRequest'
       type: object
@@ -59097,6 +59116,43 @@ components:
           $ref: '#/components/schemas/WorkloadV2'
         syncInfo:
           $ref: '#/components/schemas/WorkloadV2SyncInfo'
+    WorkloadV2MetadataUpdateConfiguration:
+      type: object
+      description: >
+        Specifies the features configuration to apply to a workload update.
+
+        When this object is supplied, public workload updates preserve omitted
+        networking.
+
+        Other configuration fields replace their stored values.
+      properties:
+        mnnvl:
+          allOf:
+            - $ref: '#/components/schemas/MnnvlMode'
+            - default: None
+          type: string
+          nullable: true
+        networking:
+          x-internal: true
+          $ref: '#/components/schemas/NetworkingConfiguration'
+        userCredentials:
+          $ref: '#/components/schemas/WorkloadV2UpdateConfigurationUserCredentials'
+        pvcs:
+          type: array
+          nullable: true
+          maxItems: 1000
+          description: PVCs to create and reconcile alongside the workload.
+          items:
+            $ref: '#/components/schemas/WorkloadV2UpdateConfigurationPvc'
+        pvcsConfig:
+          nullable: true
+          description: >-
+            Configuration applied to PVCs that are created and reconciled
+            alongside the workload.
+          $ref: '#/components/schemas/WorkloadV2UpdateConfigurationPvcsConfig'
+        inferenceRouting:
+          x-internal: true
+          $ref: '#/components/schemas/WorkloadV2ConfigurationInferenceRouting'
     WorkloadV2MetadataUpdateParams:
       type: object
       properties:
@@ -59108,7 +59164,7 @@ components:
           type: object
           nullable: true
           allOf:
-            - $ref: '#/components/schemas/WorkloadV2Configuration'
+            - $ref: '#/components/schemas/WorkloadV2MetadataUpdateConfiguration'
     WorkloadV2UpdateRequest:
       type: object
       properties:

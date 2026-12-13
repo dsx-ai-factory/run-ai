@@ -186,6 +186,9 @@ func (rp *RunaiPublic) Object(ctx context.Context) (client.Object, error) {
 		configuration.SnapshotAgentNodeSelector = ptr.To(selector)
 	}
 
+	if wrapper := rp.runaiConfig.Spec.WorkflowWrapper; wrapper != nil {
+		configuration.WorkflowWrapperImage = formatImageRef(wrapper.Image)
+	}
 	if aw := rp.runaiConfig.Spec.AnyworkloadController; aw != nil {
 		configuration.GitSyncImage = formatImageRef(aw.GitSyncImage)
 		configuration.S3FileSystemImage = formatImageRef(aw.S3FileSystemImage)
@@ -342,17 +345,15 @@ func getGpuStackStatus(ctx context.Context, kbClient client.Client) runv1.Public
 	nvidiaStatus := getNvidiaStatus(ctx, kbClient)
 	gpuFractioningStatus := controller_utils.CheckGpuFractioningReadiness(ctx, kbClient)
 
-	available := *nvidiaStatus.Available && *gpuFractioningStatus.Available
-
+	// gpu-fractioning is reported as a component but does not gate the stack:
+	// GPUCluster (DRA) mode has no GPU fractions, and the stack must stay available there.
 	var reason string
-	if !*gpuFractioningStatus.Available {
-		reason = gpuFractioningStatus.Reason
-	} else if !*nvidiaStatus.Available {
+	if !*nvidiaStatus.Available {
 		reason = nvidiaStatus.Reason
 	}
 
 	return runv1.PublicStatus{
-		Available: runv1.AvailableStatus(available),
+		Available: nvidiaStatus.Available,
 		Reason:    reason,
 		Components: map[string]runv1.PublicStatus{
 			"nvidia":          nvidiaStatus,

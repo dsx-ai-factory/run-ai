@@ -70,8 +70,8 @@ func nodePod(uid types.UID, nodeId string) corev1.Pod {
 }
 
 // progressWorkflow is composed as the composer composes a workflow: prepare is a group of a single task, train is a
-// group of two tasks with retries, whose attempts also run a resource task, evaluate hasn't started, and report won't
-// run since train failed.
+// group of two tasks with retries, which runs after the resource tasks that create its PodGroup and its Service,
+// evaluate hasn't started, and report won't run since train failed.
 func progressWorkflow() *workflow.Workflow {
 	return &workflow.Workflow{
 		ObjectMeta: metav1.ObjectMeta{Name: "wf"},
@@ -80,16 +80,22 @@ func progressWorkflow() *workflow.Workflow {
 			Templates: []workflow.Template{
 				{Name: "main", DAG: &workflow.DAGTemplate{Tasks: []workflow.DAGTask{
 					{Name: "prepare", Template: "task-0-prepare"},
-					{Name: "train", Template: "group-train", Dependencies: []string{"prepare"}},
+					{Name: "runai-podgroup-train", Template: "runai-podgroup-train", Dependencies: []string{"prepare"}},
+					{Name: "runai-service-train", Template: "runai-service-train", Dependencies: []string{"prepare"}},
+					{
+						Name:         "train",
+						Template:     "group-train",
+						Dependencies: []string{"prepare", "runai-podgroup-train", "runai-service-train"},
+					},
 					{Name: "evaluate", Template: "task-2-evaluate", Dependencies: []string{"train"}},
 					{Name: "report", Template: "task-3-report", Dependencies: []string{"train"}},
 				}}},
 				{Name: "group-train", DAG: &workflow.DAGTemplate{Tasks: []workflow.DAGTask{
-					{Name: "train-podgroup", Template: "podgroup-1"},
 					{Name: "worker", Template: "task-1-worker"},
 					{Name: "master", Template: "task-1-master"},
 				}}},
-				{Name: "podgroup-1"},
+				{Name: "runai-podgroup-train"},
+				{Name: "runai-service-train"},
 				taskTemplate("task-0-prepare", "prepare", "prepare"),
 				taskTemplate("task-1-worker", "train", "worker"),
 				taskTemplate("task-1-master", "train", "master"),
@@ -100,10 +106,12 @@ func progressWorkflow() *workflow.Workflow {
 		Status: workflow.WorkflowStatus{Nodes: workflow.Nodes{
 			"wf":         progressNode("wf", workflow.NodeTypeDAG, workflow.NodeRunning, "", "main", "wf-prepare"),
 			"wf-prepare": onNode(finished(progressNode("wf.prepare", workflow.NodeTypePod, workflow.NodeSucceeded, "wf", "task-0-prepare"), "", "0"), "node-a"),
+			"wf-podgroup-train": progressNode("wf.runai-podgroup-train", workflow.NodeTypePod, workflow.NodeSucceeded, "wf",
+				"runai-podgroup-train"),
+			"wf-service-train": progressNode("wf.runai-service-train", workflow.NodeTypePod, workflow.NodeSucceeded, "wf",
+				"runai-service-train"),
 			"wf-train":   progressNode("wf.train", workflow.NodeTypeRetry, workflow.NodeRunning, "wf", "group-train", "wf-train-0", "wf-train-1"),
 			"wf-train-0": finished(progressNode("wf.train(0)", workflow.NodeTypeDAG, workflow.NodeFailed, "wf", "group-train"), "child failed", ""),
-			"wf-train-0-podgroup": progressNode("wf.train(0).train-podgroup", workflow.NodeTypePod, workflow.NodeSucceeded,
-				"wf-train-0", "podgroup-1"),
 			"wf-train-0-worker": onNode(finished(progressNode("wf.train(0).worker", workflow.NodeTypePod, workflow.NodeFailed,
 				"wf-train-0", "task-1-worker"), "main: Error (exit code 3)", "3"), "node-b"),
 			"wf-train-0-master": finished(progressNode("wf.train(0).master", workflow.NodeTypePod, workflow.NodeFailed,

@@ -10,8 +10,8 @@ Targets come from the service `Makefile` plus the shared includes
 (`../../build/makefile/control-plane.mk`, `index.mk`, and the `golang.mk` /
 `openapi.mk` / `versioning.mk` they pull in). The service overrides
 `OPENAPI_GENERATOR_VERSION_SERVER` / `_CLIENT_GO` to `v7.12.0`, sets
-`VERSIONED_CLIENT=true`, and runs Ginkgo with `GINKGO_PROCS=4` /
-`GINKGO_COMPILERS=4`.
+`VERSIONED_CLIENT=true`, and limits `go test` to
+`./pkg/... ./internal/... ./cmd/...`.
 
 | Target | What it does |
 |--------|-------------|
@@ -19,7 +19,7 @@ Targets come from the service `Makefile` plus the shared includes
 | `build-go` | `build-go-amd` + `build-go-arm` |
 | `build-go-amd` | Compiles `cmd/main.go` for `GOOS=linux GOARCH=amd64` (FIPS `GOFIPS140=v1.0.0`) in the Go builder container → `bin/cluster-service-amd64` |
 | `build-go-arm` | Same for `arm64` → `bin/cluster-service-arm64` |
-| `test` | `test-ginkgo` — runs the Ginkgo unit/DB suites |
+| `test` | `build` + `test-go` + `integration-tests` — unit tests with `go test`, then the docker-compose integration suite |
 | `coverage` | Opens the HTML coverage report (`go tool cover -html`) |
 | `lint` | `lint-go` — golangci-lint (shared config `../infra/lint/.golangci.yaml`) |
 | `purify` | `purify-go` — `go fmt` + `go vet` + `go mod tidy` |

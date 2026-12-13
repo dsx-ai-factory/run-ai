@@ -107,7 +107,9 @@ func Compute(wf *workflow.Workflow, pods []corev1.Pod) ([]ProgressEntry, error) 
 	if main == nil || main.DAG == nil {
 		return nil, nil
 	}
-	// The main DAG has a task for each group, which is named after the group's task when the group has a single task.
+	// The main DAG has a task for each group, which is named after the group's task when the group has a single task,
+	// and the resource tasks that create the PodGroup and the Service of each group of several tasks. A resource task
+	// has no group, so it's left out of the progress and of the dependencies of its group.
 	groupOfMainTask := make(map[string]string, len(main.DAG.Tasks))
 	for _, task := range main.DAG.Tasks {
 		groupOfMainTask[task.Name] = b.templateGroup(task.Template)
@@ -252,8 +254,7 @@ func (b *progressBuilder) addAttempt(group string, index int32, attemptNodeId, t
 	}
 }
 
-// addTask adds a task, unless its template isn't a task's, such as the template of a resource task that creates a
-// group's PodGroup.
+// addTask adds a task, unless its template isn't a task's.
 func (b *progressBuilder) addTask(attemptPath progressPath, taskNodeId, template string) {
 	task := ""
 	if taskTemplate := b.templates[template]; taskTemplate != nil {

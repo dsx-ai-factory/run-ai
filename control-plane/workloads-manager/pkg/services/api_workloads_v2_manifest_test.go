@@ -243,7 +243,7 @@ var _ = Describe("WorkloadsV2Impl", func() {
 		})
 		It("preserves stamping across explicit configuration replacement and original YAML edits", func() {
 			created := submit()
-			updated, err := impl.UpdateWorkloadV2(ctx, created.Metadata.Id, api.WorkloadV2UpdateRequest{Metadata: api.WorkloadV2MetadataUpdateParams{Configuration: &api.WorkloadV2Configuration{}}, Manifest: newPyTorchJobManifest(nil)})
+			updated, err := impl.UpdateWorkloadV2(ctx, created.Metadata.Id, api.WorkloadV2UpdateRequest{Metadata: api.WorkloadV2MetadataUpdateParams{Configuration: &api.WorkloadV2MetadataUpdateConfiguration{}}, Manifest: newPyTorchJobManifest(nil)})
 			Expect(err).To(BeNil())
 			checkLabels(updated)
 			updated, err = impl.UpdateWorkloadV2(ctx, created.Metadata.Id, api.WorkloadV2UpdateRequest{Manifest: newPyTorchJobManifest(nil)})

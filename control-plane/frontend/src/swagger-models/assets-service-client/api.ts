@@ -1912,6 +1912,12 @@ export interface ComputeAssetSpec {
      */
     'gpuRequestType'?: GpuRequestType | null;
     /**
+     * Exact GPU model label required by the compute asset. Omit or set to null for any GPU model. The lowercase string \"any\" is reserved and rejected.
+     * @type {string}
+     * @memberof ComputeAssetSpec
+     */
+    'gpuType'?: string | null;
+    /**
      * A large /dev/shm device to mount into a container running the created workload. An shm is a shared file system mounted on RAM.
      * @type {boolean}
      * @memberof ComputeAssetSpec
@@ -2029,6 +2035,12 @@ export interface ComputeCreationRequestSpec {
      * @memberof ComputeCreationRequestSpec
      */
     'gpuRequestType'?: GpuRequestType | null;
+    /**
+     * Exact GPU model label required by the compute asset. Omit or set to null for any GPU model. The lowercase string \"any\" is reserved and rejected.
+     * @type {string}
+     * @memberof ComputeCreationRequestSpec
+     */
+    'gpuType'?: string | null;
     /**
      * A large /dev/shm device to mount into a container running the created workload. An shm is a shared file system mounted on RAM.
      * @type {boolean}
