@@ -96,7 +96,9 @@ export function useHybridTemplates(
     hybridWorkloadModel.value.name = name;
   };
 
-  const getUnifiedHybridWorkload = useHybridTemplatesMapper[workloadType].getUnified;
+  const templateMapper = useHybridTemplatesMapper[workloadType];
+  const getUnifiedHybridWorkload = templateMapper.getUnified;
+  const getRelevantComputeFields = templateMapper.getRelevantComputeFields || whUtil.getRelevantComputeFields;
 
   const combineModels = async (
     assetId: string | string[],
@@ -132,8 +134,6 @@ export function useHybridTemplates(
         break;
       }
       case WorkloadCreationDrawerEntities.Compute: {
-        const getRelevantComputeFields =
-          useHybridTemplatesMapper[workloadType].getRelevantComputeFields || whUtil.getRelevantComputeFields;
         const computeFields = getRelevantComputeFields(uiModel);
         const combineWorkloadModelWithComputeDetails =
           useHybridTemplatesMapper[workloadType].combineWorkloadModelWithComputeDetails ||
@@ -318,11 +318,14 @@ export function useHybridTemplates(
     );
   };
 
-  const createSectionsClearedStates = (): void => {
+  const createSectionsClearedStates = ({ preserveComputeBaseline = false } = {}): void => {
     const base = deepCopy(hybridWorkloadModel.value);
     selectedTemplates.value[WorkloadCreationDrawerEntities.Environment].clearedState =
       useHybridTemplatesMapper[workloadType].getRelevantEnvironmentFields(base);
-    selectedTemplates.value[WorkloadCreationDrawerEntities.Compute].clearedState = whUtil.getRelevantComputeFields(base);
+    const compute = selectedTemplates.value[WorkloadCreationDrawerEntities.Compute];
+    if (!preserveComputeBaseline || !compute.clearedState) {
+      compute.clearedState = getRelevantComputeFields(base);
+    }
     selectedTemplates.value[WorkloadCreationDrawerEntities.DataSource].clearedState =
       whUtil.getRelevantStorageFields(base);
   };

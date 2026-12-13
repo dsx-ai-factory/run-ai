@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { nextTick } from "vue";
 import type { VueWrapper } from "@vue/test-utils";
 import { mount } from "@vue/test-utils";
 import { describe, expect, it, beforeEach, vi } from "vitest";
@@ -74,6 +75,84 @@ describe("workload-creation-drawer-content", () => {
       name: workloadCreationDrawerContenatMock.items[2].name,
     });
     expect(wrapper.emitted("select")).toBeTruthy();
+  });
+
+  const savedAsset = {
+    id: "saved",
+    name: "A saved asset",
+    icons: [{ name: "default", icon: "ph-bold ph-hard-drives" }],
+    details: [],
+  };
+  const recommendation = {
+    id: "recommendation:h100",
+    name: "H100 - Min resources",
+    description: "1 H100 GPU 50% per device, 80 GB",
+    recommendation: { estimated: false },
+    icons: [{ name: "default", icon: "ph-bold ph-sparkle" }],
+    details: [{ title: "GPU type", content: ["H100"] }],
+  };
+
+  it("reveals recommendations on mount when they are visible in the open compute drawer", async () => {
+    wrapper = factory({ entity: WorkloadCreationDrawerEntities.Compute, isOpen: true, items: [recommendation] });
+    await nextTick();
+
+    expect(wrapper.text()).toContain(recommendation.name);
+    expect(wrapper.emitted("recommendations-revealed")).toHaveLength(1);
+  });
+
+  it("waits until the drawer opens before reporting visible recommendations", async () => {
+    wrapper = factory({ entity: WorkloadCreationDrawerEntities.Compute, isOpen: false, items: [recommendation] });
+    await nextTick();
+    expect(wrapper.emitted("recommendations-revealed")).toBeUndefined();
+
+    await wrapper.setProps({ isOpen: true });
+    await nextTick();
+    expect(wrapper.emitted("recommendations-revealed")).toHaveLength(1);
+  });
+
+  it("waits for search to reveal late recommendations and reports them only once while visible", async () => {
+    wrapper = factory({
+      entity: WorkloadCreationDrawerEntities.Compute,
+      isOpen: true,
+      items: [savedAsset],
+      recommendationsLoading: true,
+    });
+    await nextTick();
+    expect(wrapper.emitted("recommendations-revealed")).toBeUndefined();
+
+    const search = wrapper.get("[aid='search-input-drawer']");
+    await search.setValue("saved");
+    await wrapper.setProps({ items: [recommendation, savedAsset], recommendationsLoading: false });
+    await nextTick();
+    expect(wrapper.text()).toContain(savedAsset.name);
+    expect(wrapper.text()).not.toContain(recommendation.name);
+    expect(wrapper.emitted("recommendations-revealed")).toBeUndefined();
+
+    await search.setValue("");
+    await nextTick();
+    expect(wrapper.text()).toContain(recommendation.name);
+    expect(wrapper.emitted("recommendations-revealed")).toHaveLength(1);
+
+    await search.setValue("H100");
+    await nextTick();
+    expect(wrapper.emitted("recommendations-revealed")).toHaveLength(1);
+  });
+
+  it("keeps recommendations above saved assets and opens their details independently of selection", async () => {
+    wrapper = factory({
+      entity: WorkloadCreationDrawerEntities.Compute,
+      items: [savedAsset, recommendation],
+      createdEntityId: "saved",
+    });
+    await wrapper.setData({ sortBy: "name" });
+
+    const rows = wrapper.findAllComponents({ name: "workload-drawer-item" });
+    expect(rows.map((row) => row.find(".item-label").text())).toEqual(["H100 - Min resources", "A saved asset"]);
+    expect(rows[0].text()).toContain("Recommended");
+    expect(rows[1].text()).not.toContain("Recommended");
+    await rows[0].find("[aid='workload-drawer-item-details-button']").trigger("click");
+    expect(wrapper.emitted("show-details")).toEqual([["recommendation:h100"]]);
+    expect(wrapper.emitted("select")).toBeUndefined();
   });
 
   it("shows no data message when there are no filtered items", async () => {

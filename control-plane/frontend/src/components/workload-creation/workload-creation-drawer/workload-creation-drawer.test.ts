@@ -16,6 +16,7 @@ import { computeResourceService } from "@/services/control-plane/compute-resourc
 import { workloadCreationDrawerMock } from "./workload-creation-drawer.mock";
 import { dataSourceService } from "@/services/control-plane/data-source.service/data-source.service";
 import { AssetKind } from "@/swagger-models/assets-service-client";
+import { workloadHybridUtil } from "@/utils/workload-hybrid.util/workload-hybrid.util";
 
 vi.mock("@/services/control-plane/compute-resource.service/compute-resource.service");
 
@@ -88,6 +89,18 @@ describe("workload-creation-drawer.vue", () => {
     expect(wrapper.vm.loadedItems[WorkloadCreationDrawerEntities.Compute]).toEqual(
       workloadCreationDrawerMock.computesItems,
     );
+  });
+
+  it("includes a saved asset GPU type in the subtitle and in its details when it is set", () => {
+    const asset = workloadCreationDrawerMock.computeList[0];
+    const [typed, untyped] = workloadHybridUtil.computeListToDrawerItems([
+      { ...asset, spec: { ...asset.spec, gpuType: "L4" } },
+      asset,
+    ]);
+
+    expect(typed.description).toContain("L4");
+    expect(typed.details).toContainEqual({ title: "GPU type", content: ["L4"] });
+    expect(untyped.details.some((detail) => detail.title === "GPU type")).toBe(false);
   });
 
   it("handles selection correctly", async () => {

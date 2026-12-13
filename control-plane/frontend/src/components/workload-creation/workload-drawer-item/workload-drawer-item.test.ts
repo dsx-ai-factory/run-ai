@@ -29,7 +29,7 @@ describe("workload-drawer-item.vue", () => {
     ],
   };
 
-  it("renders item name and description", () => {
+  it("keeps the existing line limits for saved assets", () => {
     const wrapper = mount(WorkloadDrawerItem, {
       global: {
         plugins: [Quasar],
@@ -38,6 +38,24 @@ describe("workload-drawer-item.vue", () => {
     });
     expect(wrapper.find(".item-label").text()).toBe(item.name);
     expect(wrapper.find(".item-description").text()).toBe(item.description);
+    expect(wrapper.get(".item-label").classes()).toContain("ellipsis");
+    expect(wrapper.get(".item-description").attributes("style")).toContain("-webkit-line-clamp: 2");
+  });
+
+  it("keeps long recommendation titles and descriptions free of line limits", () => {
+    const name = "H100 NVIDIA Multiprocessor - Min resources";
+    const description = "2 H100 GPUs 50% per device, 100 MB";
+    const wrapper = mount(WorkloadDrawerItem, {
+      global: { plugins: [Quasar] },
+      props: { item: { ...item, name, description, recommendation: { estimated: false } } },
+    });
+
+    expect(wrapper.get(".item-label").text()).toBe(name);
+    expect(wrapper.get(".item-description").text()).toBe(description);
+    for (const label of wrapper.findAll(".item-label, .item-description")) {
+      expect(label.classes()).not.toContain("ellipsis");
+      expect(label.attributes("style") ?? "").not.toContain("line-clamp");
+    }
   });
 
   it("emits item-clicked event when item is clicked", async () => {

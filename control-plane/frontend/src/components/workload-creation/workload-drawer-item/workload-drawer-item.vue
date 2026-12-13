@@ -8,15 +8,32 @@
     class="workload-drawer-item q-pa-md"
     :clickable="!item.disabled"
     :focused="focused"
-    :class="{ selected, focused: focused && !selected }"
+    :class="{ selected, focused: focused && !selected, 'workload-drawer-item--recommendation': item.recommendation }"
     @click.stop="$emit('item-clicked', { id: item.id, name: item.name, kind: item.kind })"
   >
-    <section class="icons-section row items-center q-mr-md" :class="disabledClass">
-      <item-icon-with-counter :icons="icons" />
+    <section class="icons-section row items-center" :class="[disabledClass, item.recommendation ? 'b-mr-s' : 'q-mr-md']">
+      <q-icon
+        v-if="item.recommendation"
+        name="ph-bold ph-sparkle"
+        size="24px"
+        class="recommendation-icon"
+        aria-hidden="true"
+      />
+      <item-icon-with-counter v-else :icons="icons" />
     </section>
     <q-item-section class="text-section row justify-center" :class="disabledClass">
-      <q-item-label class="item-label" lines="1">{{ item.name }}</q-item-label>
-      <q-item-label class="item-description" lines="2">{{ item.description || "" }}</q-item-label>
+      <template v-if="item.recommendation">
+        <q-badge class="recommendation-badge self-start" label="Recommended" />
+        <div class="recommendation-title row no-wrap items-start full-width">
+          <span class="item-label text-b-h6-md col-shrink">{{ item.name }}</span>
+          <gpu-recommendation-help class="recommendation-help col-auto" :estimated="item.recommendation.estimated" />
+        </div>
+        <span v-if="item.description" class="item-description text-b-body1 text-b-sub">{{ item.description }}</span>
+      </template>
+      <template v-else>
+        <q-item-label class="item-label" lines="1">{{ item.name }}</q-item-label>
+        <q-item-label class="item-description" lines="2">{{ item.description || "" }}</q-item-label>
+      </template>
     </q-item-section>
     <section class="actions-section row">
       <q-btn
@@ -36,6 +53,7 @@
         v-if="item.details.length"
         aid="workload-drawer-item-details-button"
         @click="onDetailsClicked"
+        :aria-label="`More information about ${item.name}`"
         icon="ph-bold ph-info"
         class="btn-icon-md"
         flat
@@ -55,6 +73,7 @@
 <script lang="ts">
 import type { IDrawerListItem, IDrawerListItemIcon } from "@/models/workload-creation-drawer-model";
 import { ItemIconWithCounter } from "../item-icon-with-counter";
+import GpuRecommendationHelp from "./gpu-recommendation-help.vue";
 import { defineComponent } from "vue";
 import type { PropType } from "vue";
 
@@ -62,6 +81,7 @@ export default defineComponent({
   name: "workload-drawer-item",
   components: {
     ItemIconWithCounter,
+    GpuRecommendationHelp,
   },
   emits: ["item-clicked", "policy-clicked", "details-clicked"],
   props: {
@@ -112,7 +132,41 @@ export default defineComponent({
   &.focused {
     background-color: rgba(238, 238, 238, 0.9);
   }
-  .text-section {
+  &.workload-drawer-item--recommendation {
+    min-height: 80px;
+    padding-block: var(--space-2xs);
+    padding-inline-end: var(--space-xs);
+
+    .text-section {
+      gap: var(--space-3xs);
+    }
+    .item-label,
+    .item-description {
+      max-width: 245px;
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+    .recommendation-help {
+      min-width: 20px;
+      min-height: 20px;
+      margin-left: var(--space-xs);
+    }
+
+    &.focused {
+      background-color: var(--bg-primary-disabled);
+    }
+  }
+  .recommendation-icon {
+    color: var(--text-brand);
+  }
+  .recommendation-badge {
+    padding: var(--space-3xs) var(--space-2xs);
+    background-color: var(--bg-primary-pressed);
+    color: var(--text-brand);
+    font-weight: 500;
+    line-height: 18px;
+  }
+  &:not(.workload-drawer-item--recommendation) .text-section {
     .item-label {
       font-size: 16px;
       font-weight: 700;

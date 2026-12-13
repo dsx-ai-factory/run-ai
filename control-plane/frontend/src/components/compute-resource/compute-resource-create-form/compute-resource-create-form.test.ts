@@ -6,6 +6,7 @@
 import type { VueWrapper } from "@vue/test-utils";
 import { flushPromises, mount } from "@vue/test-utils";
 import ComputeCreateForm from "./compute-resource-create-form.vue";
+import { RunaiSelect } from "@/components/common/runai-select";
 import { afterEach, beforeEach, describe, expect, test, vi, type MockedFunction } from "vitest";
 import type { DefineComponent } from "vue";
 import { setActivePinia } from "pinia";
@@ -19,6 +20,9 @@ import { computeResourceService } from "@/services/control-plane/compute-resourc
 import { orgTreeService } from "@/services/control-plane/rbac/org-tree.service/org-tree.service";
 import { orgTreeServiceMock } from "@/services/control-plane/rbac/org-tree.service/org-tree.service.mock";
 import { useClusterStore } from "@/stores/cluster.store";
+import { clusterService } from "@/services/control-plane/cluster.service/cluster.service";
+import { orgUnitService } from "@/services/control-plane/org-unit.service/org-unit.service";
+import { projectsMock } from "@/components/project/project-modal/project-modal.mock";
 
 vi.mock("@/services/control-plane/asset.service/asset.service");
 
@@ -50,10 +54,12 @@ describe("compute-resource-create-form.vue", () => {
   const emptyComputeModel: IUIComputeResourceCreation = computeResourceService.getEmptyComputeResourceModel();
 
   const spyGetOrgTree = vi.spyOn(orgTreeService, "getOrgTree");
+  const getProject = vi.spyOn(orgUnitService, "getProject");
 
   let clusterStore = useClusterStore(pinia);
   beforeEach(() => {
     spyGetOrgTree.mockReturnValue(orgTreeServiceMock.orgTree);
+    getProject.mockResolvedValue({ ...projectsMock[0], resources: [] });
     clusterStore = useClusterStore(pinia);
     clusterStore.$patch({ currentCluster: { uuid: "34234-322-sdfs323" } });
     clusterStore.isClusterVersionSufficient = vi.fn().mockReturnValue(true);
@@ -197,6 +203,49 @@ describe("compute-resource-create-form.vue", () => {
       expect(submitted?.spec).not.toHaveProperty("gpuMemoryPortionLimit");
     },
   );
+
+  test.each([
+    { mode: "create", saved: undefined, selection: "Tesla-V100" },
+    { mode: "edit", saved: "NVIDIA-A100-SXM4-40GB", selection: null },
+  ])("submits the GPU type selected on $mode", async ({ mode, saved, selection }) => {
+    const clusterId = "cluster-1";
+    const loadPools = vi.spyOn(clusterService, "getNodepoolsMinimal").mockResolvedValueOnce([
+      {
+        id: "pool-1",
+        name: "default",
+        clusterId,
+        gpuTypes: [{ type: "Tesla-V100", gpuMemoryBytes: 16_000_000_000, totalDevices: 1 }],
+      },
+    ]);
+    vi.spyOn(computeCreateFormCmp.vm, "validate").mockResolvedValue(true);
+    try {
+      await computeCreateFormCmp.setProps({ isEditMode: mode === "edit" });
+      await computeCreateFormCmp.setData({
+        computeModel: {
+          meta: { name: "gpu-compute", scope: Scope.Cluster, clusterId },
+          spec: { gpuDevicesRequest: 1, gpuType: saved },
+        },
+      });
+      await flushPromises();
+
+      expect(computeCreateFormCmp.get("[aid='compute-resource-gpu-type']").text()).toContain(saved ?? "Any");
+      const picker = computeCreateFormCmp
+        .findAllComponents(RunaiSelect)
+        .find((select) => select.props("label") === "GPU type");
+      if (!picker) throw new Error("GPU type select component missing");
+      expect(picker.props("modelValue")).toBe(saved ?? null);
+      expect(picker.props("options")).toContainEqual({ label: "Any", value: null });
+      expect(picker.props("options")).toContainEqual({ label: "Tesla-V100", value: "Tesla-V100" });
+      if (saved) expect(picker.props("options")).toContainEqual({ label: saved, value: saved });
+
+      picker.vm.$emit("update:model-value", selection);
+      await computeCreateFormCmp.vm.save();
+      const submitted = computeCreateFormCmp.emitted<[IUIComputeResourceCreation]>("submit")?.[0][0];
+      expect(submitted?.spec).toMatchObject({ gpuType: selection, gpuDevicesRequest: 1 });
+    } finally {
+      loadPools.mockRestore();
+    }
+  });
 
   test("isExists is called when submitting the form", async () => {
     mockIsExist.mockResolvedValue(false);

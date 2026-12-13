@@ -561,6 +561,7 @@ export default defineComponent({
     async continueToWorkers(): Promise<void> {
       this.workerContext.hybridWorkloadModel.value = deepCopy(this.leaderContext.hybridWorkloadModel.value);
       this.syncWorkerContextFromLeader();
+      this.workerContext.createSectionsClearedStates();
 
       this.saveFormState();
       this.wizardLayout.markStepComplete(EDistributedInferenceType.Leader);

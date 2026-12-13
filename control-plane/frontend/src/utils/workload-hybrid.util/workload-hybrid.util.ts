@@ -110,7 +110,7 @@ import {
 } from "@/models/workload.model";
 import { isNullOrUndefined } from "../common.util";
 import { UI_EMPTY_DIR_KIND, UI_VOLUME_KIND } from "@/models/data-source.model";
-import type { THybridSelectedTemplates } from "@/models/workload-hybrid.model";
+import type { IUIComputeAssetFields, THybridSelectedTemplates } from "@/models/workload-hybrid.model";
 import { isBoolean } from "../common.util/common.util";
 import { computeResourceUtil } from "@/utils/compute-resource.util";
 import { EAccessOptions } from "@/components/environment/connection-access/connection-access-modal/connection-access-modal.model";
@@ -196,7 +196,7 @@ function computeListToDrawerItems(computes: ComputeAsset[]): IDrawerListItem[] {
     name: compute.meta.name,
     id: compute.meta.id,
     kind: compute.meta.kind,
-    description: compute.meta.description || "",
+    description: [compute.meta.description, compute.spec.gpuType].filter(Boolean).join(" · "),
     icons: [{ name: "default", icon: "ph-bold ph-hard-drives" }],
     policy: compute.compliance,
     createdAt: compute.meta.createdAt,
@@ -457,6 +457,10 @@ function _computeResourceRawToDetails(compute: ComputeAsset): TItemDetail[] {
 
   _hasValue(compute.meta.description) &&
     itemDetails.push({ title: "Description", content: [compute.meta.description || ""] });
+
+  if (compute.spec.gpuType) {
+    itemDetails.push({ title: "GPU type", content: [compute.spec.gpuType] });
+  }
 
   _hasValue(compute.spec.gpuDevicesRequest) &&
     itemDetails.push({
@@ -1713,10 +1717,12 @@ function getUIDefaultsByClusterVersion(clusterVersion: string, uiModelSpec: IUIS
   };
 }
 
-function getRelevantComputeFields(model: IUISuperWorkloadCreationRequest): IUISuperWorkloadSpec["compute"] {
-  return {
-    ...model.spec.compute,
-  };
+function getRelevantComputeFields(
+  model: IUISuperWorkloadCreationRequest,
+  role?: "leader" | "worker",
+): IUIComputeAssetFields {
+  const spec = role ? model.spec[role] : model.spec;
+  return { ...spec?.compute, gpuType: spec?.gpuType };
 }
 
 function getRelevantStorageFields(model: IUISuperWorkloadCreationRequest): IUISuperWorkloadSpec["storage"] {
@@ -1785,36 +1791,43 @@ function getDistributedInferenceLeaderClearedEnvironmentFields(
   return environmentFields;
 }
 
+function combineSpecWithComputeAsset(
+  spec: IUISuperWorkloadSpec | undefined,
+  computeFields: IUIComputeAssetFields | null | undefined,
+): IUISuperWorkloadSpec {
+  const { gpuType, ...compute } = computeFields ?? {};
+  return { ...spec, gpuType, compute: computeFields ? compute : computeFields };
+}
+
 function combineWorkloadModelWithComputeDetails(
   initialWorkloadModel: IUISuperWorkloadCreationRequest,
-  computeFields: IUISuperWorkloadSpec["compute"],
+  computeFields: IUIComputeAssetFields | null | undefined,
 ): IUISuperWorkloadCreationRequest {
   return {
     ...initialWorkloadModel,
-    spec: {
-      ...initialWorkloadModel.spec,
-      compute: computeFields,
-    },
+    spec: combineSpecWithComputeAsset(initialWorkloadModel.spec, computeFields),
   };
 }
 
 function combineDistributedInferenceLeaderWorkloadModelWithComputeDetails(
   initialWorkloadModel: IUISuperWorkloadCreationRequest,
-  computeFields: IUISuperWorkloadSpec["compute"],
+  computeFields: IUIComputeAssetFields | null | undefined,
 ): IUISuperWorkloadCreationRequest {
+  const { spec } = initialWorkloadModel;
   return {
     ...initialWorkloadModel,
-    spec: { ...initialWorkloadModel.spec, leader: { ...initialWorkloadModel.spec.leader, compute: computeFields } },
+    spec: { ...spec, leader: combineSpecWithComputeAsset(spec.leader, computeFields) },
   };
 }
 
 function combineDistributedInferenceWorkerWorkloadModelWithComputeDetails(
   initialWorkloadModel: IUISuperWorkloadCreationRequest,
-  computeFields: IUISuperWorkloadSpec["compute"],
+  computeFields: IUIComputeAssetFields | null | undefined,
 ): IUISuperWorkloadCreationRequest {
+  const { spec } = initialWorkloadModel;
   return {
     ...initialWorkloadModel,
-    spec: { ...initialWorkloadModel.spec, worker: { ...initialWorkloadModel.spec.worker, compute: computeFields } },
+    spec: { ...spec, worker: combineSpecWithComputeAsset(spec.worker, computeFields) },
   };
 }
 
@@ -2185,8 +2198,8 @@ function getWorkloadHybridTemplatesSetup(): THybridSelectedTemplates {
     [WorkloadCreationDrawerEntities.Compute]: {
       name: "",
       id: "",
-      defaultData: null as IUISuperWorkloadSpec["compute"] | null,
-      clearedState: null as IUISuperWorkloadSpec["compute"] | null,
+      defaultData: null,
+      clearedState: null,
       renderKey: 1001,
       sectionKey: 2000,
     },

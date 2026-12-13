@@ -6,13 +6,22 @@ import { computed, ref, watch } from "vue";
 import { orgUnitService } from "@/services/control-plane/org-unit.service/org-unit.service";
 import { clusterService } from "@/services/control-plane/cluster.service/cluster.service";
 import { NodepoolSortFilterFields, type NodepoolMinimal } from "@/swagger-models/cluster-service-client";
+import type { StringOption } from "@/swagger-models/policy-service-client";
 import { filterUtil } from "@/utils/filter.util/filter.util";
 
 export function useProjectGpuInventory(
   cluster: () => string | undefined,
   project: () => string | undefined,
-  allowedNames: () => string[] | undefined,
+  policyOptions: () => StringOption[] | null | undefined,
+  poolResources: () => StringOption[] | undefined,
 ) {
+  const allowedNames = () => {
+    // Template forms without policy can pass an empty resource list.
+    const options = policyOptions();
+    const resources = poolResources() ?? [];
+    if (options == null && !resources.length) return undefined;
+    return (options ?? resources).map((pool) => pool.value);
+  };
   const inventory = ref<NodepoolMinimal[]>();
   const projectResourceNames = ref<string[]>();
   const loading = ref(false);

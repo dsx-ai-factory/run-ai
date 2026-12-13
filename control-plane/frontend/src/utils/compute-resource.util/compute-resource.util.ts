@@ -34,6 +34,10 @@ function _gpuSummary(resourcesModel: IResourcesSectionModel): string | number {
   return "None";
 }
 
+function formatCount(count: number | string, unit: "GPU" | "Worker" | "worker" | "Replica"): string {
+  return `${count} ${unit}${Number(count) === 1 ? "" : "s"}`;
+}
+
 function totalGpuResources(
   gpuResources: Partial<IGpuRequestModel>,
   workers?: number,
@@ -52,7 +56,8 @@ function totalGpuResources(
     return totalGpuMemory(gpuResources, gpuResources.gpuMemoryRequest, workers, replicas);
   }
 
-  return { totalGpus: `${totalGpus.toFixed(2)} GPUs`, tooltipText: `(${totalGpus.toFixed(2)} GPUs)` };
+  const display = formatCount(totalGpus.toFixed(2), "GPU");
+  return { totalGpus: display, tooltipText: `(${display})` };
 }
 
 function totalGpuResourcesNumeric(
@@ -80,6 +85,7 @@ function totalGpuDevices(
   const replicasMin = replicas?.min || 0;
   const replicasMax = replicas?.max || 0;
   const gpuDevices = gpuResources.gpuDevicesRequest || 0;
+  const deviceLabel = formatCount(gpuDevices, "GPU");
 
   // Special handling for workers with elasticity
   if (workers && replicas) {
@@ -90,13 +96,13 @@ function totalGpuDevices(
     if (hasMin && hasMax) {
       if (replicasMin === replicasMax) {
         return {
-          totalGpus: `${gpuDevices * replicasMin} GPUs`,
-          tooltipText: `(${gpuDevices} GPUs) x (${replicas.min} workers)`,
+          totalGpus: formatCount(gpuDevices * replicasMin, "GPU"),
+          tooltipText: `(${deviceLabel}) x (${formatCount(replicasMin, "worker")})`,
         };
       }
       return {
         totalGpus: `${gpuDevices * replicasMin}-${gpuDevices * replicasMax} GPUs`,
-        tooltipText: `(${gpuDevices} GPUs) x (${replicas.min}-${replicas.max} workers)`,
+        tooltipText: `(${deviceLabel}) x (${replicas.min}-${replicas.max} workers)`,
       };
     }
 
@@ -104,7 +110,7 @@ function totalGpuDevices(
     if (hasMax) {
       return {
         totalGpus: `${gpuDevices * workers}-${gpuDevices * replicasMax} GPUs`,
-        tooltipText: `(${gpuDevices} GPUs) x (${workers}-${replicas.max} workers)`,
+        tooltipText: `(${deviceLabel}) x (${workers}-${replicas.max} workers)`,
       };
     }
 
@@ -112,7 +118,7 @@ function totalGpuDevices(
     if (hasMin) {
       return {
         totalGpus: `${gpuDevices * replicasMin}-${gpuDevices * workers} GPUs`,
-        tooltipText: `(${gpuDevices} GPUs) x (${replicas.min}-${workers} workers)`,
+        tooltipText: `(${deviceLabel}) x (${replicas.min}-${workers} workers)`,
       };
     }
   }
@@ -125,29 +131,29 @@ function totalGpuDevices(
     replicas.min !== null &&
     replicas.max !== null
   ) {
-    const label = workers ? "Workers" : "Replicas";
+    const label = workers ? "Worker" : "Replica";
     if (replicasMin === replicasMax) {
       return {
-        totalGpus: `${gpuDevices * replicasMin} GPUs`,
-        tooltipText: `(${gpuDevices} GPUs) x (${replicas.min} ${label})`,
+        totalGpus: formatCount(gpuDevices * replicasMin, "GPU"),
+        tooltipText: `(${deviceLabel}) x (${formatCount(replicasMin, label)})`,
       };
     }
     return {
       totalGpus: `${gpuDevices * replicasMin}-${gpuDevices * replicasMax} GPUs`,
-      tooltipText: `(${gpuDevices} GPUs) x (${replicas.min}-${replicas.max} ${label})`,
+      tooltipText: `(${deviceLabel}) x (${replicas.min}-${replicas.max} ${label}s)`,
     };
   }
 
   if (workers) {
     return {
-      totalGpus: `${gpuDevices * workers} GPUs`,
-      tooltipText: `(${gpuDevices} GPUs) x (${workers} Workers)`,
+      totalGpus: formatCount(gpuDevices * workers, "GPU"),
+      tooltipText: `(${deviceLabel}) x (${formatCount(workers, "Worker")})`,
     };
   }
 
   return {
-    totalGpus: `${gpuDevices} GPUs`,
-    tooltipText: `(${gpuDevices} GPUs)`,
+    totalGpus: deviceLabel,
+    tooltipText: `(${deviceLabel})`,
   };
 }
 
@@ -160,6 +166,7 @@ function totalGpuPortion(
   const replicasMin = replicas?.min || 0;
   const replicasMax = replicas?.max || 0;
   const gpuDevices = gpuResources.gpuDevicesRequest || 0;
+  const deviceLabel = formatCount(gpuDevices, "GPU");
 
   // Special handling for workers with elasticity
   if (workers && replicas) {
@@ -172,13 +179,13 @@ function totalGpuPortion(
       const maxTotalGpus = gpuDevices * gpuPortionRequest * replicasMax;
       if (replicasMin === replicasMax) {
         return {
-          totalGpus: `${minTotalGpus.toFixed(2)} GPUs`,
-          tooltipText: `(${gpuDevices} GPUs) x (${(gpuPortionRequest * 100).toFixed(0)}%) x (${replicas.min} Workers)`,
+          totalGpus: formatCount(minTotalGpus.toFixed(2), "GPU"),
+          tooltipText: `(${deviceLabel}) x (${(gpuPortionRequest * 100).toFixed(0)}%) x (${formatCount(replicasMin, "Worker")})`,
         };
       }
       return {
         totalGpus: `${minTotalGpus.toFixed(2)}-${maxTotalGpus.toFixed(2)} GPUs`,
-        tooltipText: `(${gpuDevices} GPUs) x (${(gpuPortionRequest * 100).toFixed(0)}%) x (${replicas.min}-${
+        tooltipText: `(${deviceLabel}) x (${(gpuPortionRequest * 100).toFixed(0)}%) x (${replicas.min}-${
           replicas.max
         } Workers)`,
       };
@@ -190,7 +197,7 @@ function totalGpuPortion(
       const maxTotalGpus = gpuDevices * gpuPortionRequest * replicasMax;
       return {
         totalGpus: `${minTotalGpus.toFixed(2)}-${maxTotalGpus.toFixed(2)} GPUs`,
-        tooltipText: `(${gpuDevices} GPUs) x (${(gpuPortionRequest * 100).toFixed(0)}%) x (${workers}-${
+        tooltipText: `(${deviceLabel}) x (${(gpuPortionRequest * 100).toFixed(0)}%) x (${workers}-${
           replicas.max
         } Workers)`,
       };
@@ -202,7 +209,7 @@ function totalGpuPortion(
       const maxTotalGpus = gpuDevices * gpuPortionRequest * workers;
       return {
         totalGpus: `${minTotalGpus.toFixed(2)}-${maxTotalGpus.toFixed(2)} GPUs`,
-        tooltipText: `(${gpuDevices} GPUs) x (${(gpuPortionRequest * 100).toFixed(0)}%) x (${
+        tooltipText: `(${deviceLabel}) x (${(gpuPortionRequest * 100).toFixed(0)}%) x (${
           replicas.min
         }-${workers} Workers)`,
       };
@@ -217,33 +224,33 @@ function totalGpuPortion(
     replicas.min !== null &&
     replicas.max !== null
   ) {
-    const label = workers ? "Workers" : "Replicas";
+    const label = workers ? "Worker" : "Replica";
     const minTotalGpus = gpuDevices * gpuPortionRequest * replicasMin;
     const maxTotalGpus = gpuDevices * gpuPortionRequest * replicasMax;
     if (replicasMin === replicasMax) {
       return {
-        totalGpus: `${minTotalGpus.toFixed(2)} GPUs`,
-        tooltipText: `(${gpuDevices} GPUs) x (${(gpuPortionRequest * 100).toFixed(0)}%) x (${replicas.min} ${label})`,
+        totalGpus: formatCount(minTotalGpus.toFixed(2), "GPU"),
+        tooltipText: `(${deviceLabel}) x (${(gpuPortionRequest * 100).toFixed(0)}%) x (${formatCount(replicasMin, label)})`,
       };
     }
     return {
       totalGpus: `${minTotalGpus.toFixed(2)}-${maxTotalGpus.toFixed(2)} GPUs`,
-      tooltipText: `(${gpuDevices} GPUs) x (${(gpuPortionRequest * 100).toFixed(0)}%) x (${replicas.min}-${
+      tooltipText: `(${deviceLabel}) x (${(gpuPortionRequest * 100).toFixed(0)}%) x (${replicas.min}-${
         replicas.max
-      } ${label})`,
+      } ${label}s)`,
     };
   }
 
   if (workers) {
     return {
-      totalGpus: `${(gpuDevices * gpuPortionRequest * workers).toFixed(2)} GPUs`,
-      tooltipText: `(${gpuDevices} GPUs) x (${(gpuPortionRequest * 100).toFixed(0)}%) x (${workers} Workers)`,
+      totalGpus: formatCount((gpuDevices * gpuPortionRequest * workers).toFixed(2), "GPU"),
+      tooltipText: `(${deviceLabel}) x (${(gpuPortionRequest * 100).toFixed(0)}%) x (${formatCount(workers, "Worker")})`,
     };
   }
 
   return {
-    totalGpus: `${(gpuPortionRequest * gpuDevices).toFixed(2)} GPUs`,
-    tooltipText: `(${gpuDevices} GPUs) x (${(gpuPortionRequest * 100).toFixed(0)}%)`,
+    totalGpus: formatCount((gpuPortionRequest * gpuDevices).toFixed(2), "GPU"),
+    tooltipText: `(${deviceLabel}) x (${(gpuPortionRequest * 100).toFixed(0)}%)`,
   };
 }
 
@@ -258,6 +265,7 @@ function totalGpuMemory(
   const replicasMin = replicas?.min || 0;
   const replicasMax = replicas?.max || 0;
   const gpuDevices = gpuResources.gpuDevicesRequest || 0;
+  const deviceLabel = formatCount(gpuDevices, "GPU");
 
   // Special handling for workers with elasticity
   if (workers && replicas) {
@@ -271,12 +279,12 @@ function totalGpuMemory(
       if (replicasMin === replicasMax) {
         return {
           totalGpus: `${minTotalGpus.toFixed(0)} ${memoryUnit}`,
-          tooltipText: `(${gpuDevices} GPUs) x (${memoryValue} ${memoryUnit}) x (${replicas.min} Workers)`,
+          tooltipText: `(${deviceLabel}) x (${memoryValue} ${memoryUnit}) x (${formatCount(replicasMin, "Worker")})`,
         };
       }
       return {
         totalGpus: `${minTotalGpus.toFixed(0)}-${maxTotalGpus.toFixed(0)} ${memoryUnit}`,
-        tooltipText: `(${gpuDevices} GPUs) x (${memoryValue} ${memoryUnit}) x (${replicas.min}-${replicas.max} Workers)`,
+        tooltipText: `(${deviceLabel}) x (${memoryValue} ${memoryUnit}) x (${replicas.min}-${replicas.max} Workers)`,
       };
     }
 
@@ -286,7 +294,7 @@ function totalGpuMemory(
       const maxTotalGpus = gpuDevices * memoryValue * replicasMax;
       return {
         totalGpus: `${minTotalGpus.toFixed(0)}-${maxTotalGpus.toFixed(0)} ${memoryUnit}`,
-        tooltipText: `(${gpuDevices} GPUs) x (${memoryValue} ${memoryUnit}) x (${workers}-${replicas.max} Workers)`,
+        tooltipText: `(${deviceLabel}) x (${memoryValue} ${memoryUnit}) x (${workers}-${replicas.max} Workers)`,
       };
     }
 
@@ -296,7 +304,7 @@ function totalGpuMemory(
       const maxTotalGpus = gpuDevices * memoryValue * workers;
       return {
         totalGpus: `${minTotalGpus.toFixed(0)}-${maxTotalGpus.toFixed(0)} ${memoryUnit}`,
-        tooltipText: `(${gpuDevices} GPUs) x (${memoryValue} ${memoryUnit}) x (${replicas.min}-${workers} Workers)`,
+        tooltipText: `(${deviceLabel}) x (${memoryValue} ${memoryUnit}) x (${replicas.min}-${workers} Workers)`,
       };
     }
   }
@@ -309,31 +317,31 @@ function totalGpuMemory(
     replicas.min !== null &&
     replicas.max !== null
   ) {
-    const label = workers ? "Workers" : "Replicas";
+    const label = workers ? "Worker" : "Replica";
     const minTotalGpus = gpuDevices * memoryValue * replicasMin;
     const maxTotalGpus = gpuDevices * memoryValue * replicasMax;
     if (replicasMin === replicasMax) {
       return {
         totalGpus: `${minTotalGpus.toFixed(0)} ${memoryUnit}`,
-        tooltipText: `(${gpuDevices} GPUs) x (${memoryValue} ${memoryUnit}) x (${replicas.min} ${label})`,
+        tooltipText: `(${deviceLabel}) x (${memoryValue} ${memoryUnit}) x (${formatCount(replicasMin, label)})`,
       };
     }
     return {
       totalGpus: `${minTotalGpus.toFixed(0)}-${maxTotalGpus.toFixed(0)} ${memoryUnit}`,
-      tooltipText: `(${gpuDevices} GPUs) x (${memoryValue} ${memoryUnit}) x (${replicas.min}-${replicas.max} ${label})`,
+      tooltipText: `(${deviceLabel}) x (${memoryValue} ${memoryUnit}) x (${replicas.min}-${replicas.max} ${label}s)`,
     };
   }
 
   if (workers) {
     return {
       totalGpus: `${(gpuDevices * memoryValue * workers).toLocaleString()} ${memoryUnit}`,
-      tooltipText: `(${gpuDevices} GPUs) x (${memoryValue} ${memoryUnit}) x (${workers} Workers)`,
+      tooltipText: `(${deviceLabel}) x (${memoryValue} ${memoryUnit}) x (${formatCount(workers, "Worker")})`,
     };
   }
 
   return {
     totalGpus: `${(gpuDevices * memoryValue).toLocaleString()} ${memoryUnit}`,
-    tooltipText: `(${gpuDevices} GPUs) x (${memoryValue} ${memoryUnit})`,
+    tooltipText: `(${deviceLabel}) x (${memoryValue} ${memoryUnit})`,
   };
 }
 

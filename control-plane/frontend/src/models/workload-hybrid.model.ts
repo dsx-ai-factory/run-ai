@@ -20,6 +20,8 @@ export type THybridFormState = {
   completedSteps?: string[];
 };
 
+export type IUIComputeAssetFields = NonNullable<IUISuperWorkloadSpec["compute"]> & Pick<IUISuperWorkloadSpec, "gpuType">;
+
 export type THybridSelectedTemplates = {
   [WorkloadCreationDrawerEntities.Environment]: {
     name: string;
@@ -33,8 +35,8 @@ export type THybridSelectedTemplates = {
   [WorkloadCreationDrawerEntities.Compute]: {
     name: string;
     id: string;
-    defaultData: IUISuperWorkloadSpec["compute"] | null;
-    clearedState: IUISuperWorkloadSpec["compute"] | null;
+    defaultData: IUIComputeAssetFields | null;
+    clearedState: IUIComputeAssetFields | null;
     renderKey: number;
     sectionKey: number;
     isLinked?: boolean;

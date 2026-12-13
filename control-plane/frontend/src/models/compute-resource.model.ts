@@ -20,6 +20,7 @@ export const gpuRequestTypeOptions = [
 export interface IUIComputeResourceCreation {
   meta: IUIAssetCreationMeta;
   spec: {
+    gpuType?: string | null;
     gpuDevicesRequest: number;
     gpuRequestType?: GpuRequestType | null;
     gpuPortionRequest?: number | null;

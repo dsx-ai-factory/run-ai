@@ -77,6 +77,21 @@ describe("hybrid-compute-resource-section.vue", () => {
     wrapper.unmount();
   });
 
+  it("requires a specific GPU type for NIM only when devices are requested", async () => {
+    const versionCheck = vi.mocked(useClusterStore().isClusterVersionSufficient).mockReturnValue(true);
+    const wrapper = factory({ requireGpuType: true, workloadSpec: { compute: { gpuDevicesRequest: 2 } } });
+    const selector = wrapper.getComponent<typeof RunaiSelect>(".gpu-model-select");
+    expect(selector.props("options")).toEqual([]);
+    expect(selector.props("modelValue")).toBeNull();
+    expect(wrapper.vm.validateGpuType(null)).toBe("Select a GPU type");
+    expect(wrapper.vm.validateGpuType("any")).toBe("Select a GPU type");
+    expect(wrapper.vm.validateGpuType("H100")).toBe(true);
+    await wrapper.setProps({ workloadSpec: { compute: { gpuDevicesRequest: 0 } } });
+    expect(wrapper.vm.validateGpuType(null)).toBe(true);
+    versionCheck.mockReset();
+    wrapper.unmount();
+  });
+
   it("offers each exact model once across the accessible project pools", async () => {
     const inventory = vi.spyOn(clusterService, "getNodepoolsMinimal").mockResolvedValue([
       {

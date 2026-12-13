@@ -7,6 +7,7 @@ import type { Mock } from "vitest";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createPinia, setActivePinia } from "pinia";
 import { useAuthStore } from "./auth.store";
+import { STORAGE_KEYS } from "@/models/storage.model";
 import { authService } from "@/services/control-plane/auth.service/auth.service";
 import { storageUtil } from "@/utils/storage.util";
 import jwt_decode from "jwt-decode";
@@ -680,6 +681,18 @@ describe("Auth Store - postLogin (fragment mode)", () => {
       "https://runai.example.com/login/callback",
       "test-verifier",
     );
+  });
+
+  it("resets the NIM discovery hint on a new sign-in but preserves it through token refresh", async () => {
+    const tokens = { accessToken: "a", idToken: "i", refreshToken: "" };
+    (authService.refreshToken as Mock).mockResolvedValue(tokens);
+    (authService.exchangeCode as Mock).mockResolvedValue(tokens);
+    const key = STORAGE_KEYS.NIM_GPU_RECOMMENDATIONS_DISPLAYED;
+    sessionStorage.setItem(key, "true");
+    await authStore.updateAccessToken();
+    expect(sessionStorage.getItem(key)).toBe("true");
+    await authStore.postLogin();
+    expect(sessionStorage.getItem(key)).toBeNull();
   });
 
   it("throws on state mismatch", async () => {

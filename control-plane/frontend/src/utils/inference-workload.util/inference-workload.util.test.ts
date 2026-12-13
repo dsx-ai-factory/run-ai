@@ -58,6 +58,7 @@ import type {
 } from "@/swagger-models/workloads-client";
 import type { WorkspaceSpecSpecAllOfCompute } from "@/swagger-models/workloads-client/api";
 
+import { EHybridFormTypes, useHybridTemplatesMapper } from "@/composables/helpers/use-hybrid-templates.mapper";
 import { deepCopy, omit } from "@/utils/common.util/common.util";
 import { inferenceWorkloadUtil } from "@/utils/inference-workload.util/inference-workload.util";
 import { workloadHybridUtil } from "@/utils/workload-hybrid.util/workload-hybrid.util";
@@ -1628,6 +1629,57 @@ describe("inference-workload.util", () => {
         },
       } as IUISuperWorkloadCreationRequest;
     }
+
+    function applyDistributedComputeAsset(
+      form: EHybridFormTypes,
+      model: IUISuperWorkloadCreationRequest,
+      unifiedAsset: UnifiedWorkload,
+    ): IUISuperWorkloadCreationRequest {
+      const mapper = useHybridTemplatesMapper[form];
+      if (!mapper.combineWorkloadModelWithComputeDetails || !mapper.getRelevantComputeFields) {
+        throw new Error("The distributed inference form must map compute assets");
+      }
+      return mapper.combineWorkloadModelWithComputeDetails(
+        model,
+        mapper.getRelevantComputeFields(mapper.getUIModel(unifiedAsset)),
+      );
+    }
+
+    it.each([
+      { role: "leader", form: EHybridFormTypes.DistributedInferenceLeader, otherRole: "worker" },
+      { role: "worker", form: EHybridFormTypes.DistributedInferenceWorker, otherRole: "leader" },
+    ] as const)(
+      "preserves the $role GPU type from the compute asset through submission",
+      ({ role, form, otherRole }) => {
+        const model = makeDistributedModel();
+        model.spec[otherRole] = { ...model.spec[otherRole], gpuType: "NVIDIA-A100", compute: { gpuDevicesRequest: 2 } };
+
+        const selected = applyDistributedComputeAsset(form, model, {
+          spec: { worker: { [role]: { gpuType: "Tesla-V100", compute: { gpuDevicesRequest: 1 } } } },
+        });
+        const request = inferenceWorkloadUtil.prepareDistributedInferenceFlatRequest(selected, 1);
+
+        expect(request.spec?.[role]).toMatchObject({ gpuType: "Tesla-V100", compute: { gpuDevicesRequest: 1 } });
+        expect(request.spec?.[role]?.compute).not.toHaveProperty("gpuType");
+        expect(request.spec?.[otherRole]).toMatchObject({ gpuType: "NVIDIA-A100", compute: { gpuDevicesRequest: 2 } });
+      },
+    );
+
+    it.each([
+      { role: "leader", form: EHybridFormTypes.DistributedInferenceLeader },
+      { role: "worker", form: EHybridFormTypes.DistributedInferenceWorker },
+    ] as const)("replaces the selected $role GPU type when loading an untyped asset", ({ role, form }) => {
+      const model = makeDistributedModel();
+      model.spec[role] = { ...model.spec[role], gpuType: "Tesla-V100", compute: { gpuDevicesRequest: 2 } };
+
+      const selected = applyDistributedComputeAsset(form, model, {
+        spec: { worker: { [role]: { compute: { gpuDevicesRequest: 1 } } } },
+      });
+      const request = inferenceWorkloadUtil.prepareDistributedInferenceFlatRequest(selected, 1);
+
+      expect(request.spec?.[role]?.gpuType).toBeUndefined();
+      expect(request.spec?.[role]?.compute?.gpuDevicesRequest).toBe(1);
+    });
 
     it("should include the selected replicas in the distributed inference creation request", () => {
       const result = inferenceWorkloadUtil.prepareDistributedInferenceFlatRequest(makeDistributedModel(3), 2);

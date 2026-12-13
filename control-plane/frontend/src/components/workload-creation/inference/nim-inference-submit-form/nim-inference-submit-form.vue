@@ -106,9 +106,11 @@
 
           <hybrid-compute-resource-section
             v-if="showModelResources"
+            :gpu-inventory="gpuInventory"
+            :require-gpu-type="isNimCatalogSource"
             :key="`hc-${sectionTemplates.selectedTemplates['compute-resource'].sectionKey}`"
             :render-key="sectionTemplates.selectedTemplates['compute-resource'].renderKey.toString()"
-            :selected-name="sectionTemplates.selectedComputeName"
+            :selected-name="selectedRecommendation?.gpuType || sectionTemplates.selectedComputeName"
             :workload-spec="modelValue.spec"
             :project-node-types="clusterConfig.selectedProjectNodeTypes"
             :node-pools-resources="clusterConfig.projectNodePoolsResources"
@@ -123,14 +125,26 @@
             section-sub-title="Set the resources for each replica"
             @load-section-templates="$emit(EEmitName.DisplayComputesList)"
             @update="handleWorkloadSpecUpdate"
-            @reset="$emit(EEmitName.ResetCompute)"
-            @clear="$emit(EEmitName.ClearComputeTemplate)"
+            @reset="resetCompute"
+            @clear="clearCompute"
             :hide-specific-sections="{
               nodes: uiState.isWorkloadTemplate,
               affinity: uiState.isWorkloadTemplate,
             }"
             @toggle-linked="$emit(EEmitName.ToggleLinked)"
-          />
+          >
+            <template #load-action>
+              <q-badge
+                v-if="showRecommendationHint"
+                outline
+                class="recommendations-hint q-ml-sm q-pa-xs"
+                aid="gpu-recommendations-hint"
+              >
+                <q-icon name="ph-bold ph-sparkle" size="16px" class="q-mr-xs" />
+                Recommendations
+              </q-badge>
+            </template>
+          </hybrid-compute-resource-section>
 
           <hybrid-data-source-section
             v-if="showModelResources"
@@ -210,12 +224,15 @@
         handleDrawerAction({ action: ENimInferenceSubmitFormDrawerActionType.CreateNew, createNewData: $event })
       "
       :apply-item-modifications-after-loaded="applyItemModificationsAfterLoaded"
+      :recommendations="gpuRecommendationItems"
+      @recommendations-revealed="markRecommendationsRevealed"
+      :recommendations-loading="recommendationsLoading"
     />
   </section>
 </template>
 
 <script lang="ts">
-import { defineComponent, type PropType } from "vue";
+import { computed, defineComponent, type PropType } from "vue";
 
 // components
 import { WorkloadFormWrapper } from "@/components/workload/workload-form-wrapper";
@@ -260,6 +277,7 @@ import { useAppStore } from "@/stores/app.store";
 import { useInferenceStore } from "@/stores/inference.store";
 import { useClusterStore } from "@/stores/cluster.store";
 import { useAuthStore } from "@/stores/auth.store";
+import { STORAGE_KEYS } from "@/models/storage.model";
 import { useDataSourceStore } from "@/stores/data-source.store";
 import { useWorkloadStore } from "@/stores/workload.store";
 import { useWorkloadTemplateStore } from "@/stores/workload-template.store";
@@ -271,7 +289,21 @@ import { scopeUtil } from "@/utils/scope.util";
 // validators
 import { WorkloadCreationDrawerEntities, type IDrawerListItem } from "@/models/workload-creation-drawer-model";
 import { inferenceDataSourceRestrictionsUtil } from "@/utils/inference-data-source-restrictions.util/inference-data-source-restrictions.util";
-import { ENimEnvVariableNames } from "@/models/inference.model";
+import { ENimEnvVariableNames, NIM_IMAGE_FOR_HF_MODELS } from "@/models/inference.model";
+import { EModelSource } from "@/components/workload-creation/hybrid-nim-model-section/model-source-selector/model-source-selector.model";
+import type { RecommendationRequest } from "@/swagger-models/catalog-service-client";
+import { alertUtil } from "@/utils/alert.util";
+import {
+  applyGpuRecommendation,
+  applyGpuSettings,
+  getGpuSettings,
+  getNimRecommendationRequest,
+  gpuRecommendationToDrawerItem,
+  type IGpuRecommendation,
+  GPU_RECOMMENDATION_ID_PREFIX,
+} from "./nim-gpu-recommendations";
+import { useProjectGpuInventory } from "@/components/workload-creation/hybrid-compute-resource-section/use-project-gpu-inventory";
+import { useNimGpuRecommendations } from "./use-nim-gpu-recommendations";
 
 export enum EEmitName {
   UpdateModelValue = "update:model-value",
@@ -279,6 +311,7 @@ export enum EEmitName {
   DisplayComputesList = "display-computes-list",
   ResetCompute = "reset-compute",
   ClearComputeTemplate = "clear-compute-template",
+  DetachComputeAsset = "detach-compute-asset",
   DisplayModelStorageList = "display-model-storage-list",
   Cancel = "cancel",
   Submit = "submit",
@@ -323,6 +356,7 @@ export default defineComponent({
     [EEmitName.DisplayComputesList]: () => true,
     [EEmitName.ResetCompute]: () => true,
     [EEmitName.ClearComputeTemplate]: () => true,
+    [EEmitName.DetachComputeAsset]: () => true,
     [EEmitName.DisplayModelStorageList]: () => true,
     [EEmitName.Cancel]: () => true,
     [EEmitName.Submit]: (submitType: string) => submitType,
@@ -380,6 +414,9 @@ export default defineComponent({
         ? [SUBMIT_OPTIONS.submitTemplate, SUBMIT_OPTIONS.advancedSetup]
         : [SUBMIT_OPTIONS.submit, SUBMIT_OPTIONS.advancedSetup],
       workloadFormWrapper: "workloadFormWrapper" as string,
+      selectedRecommendation: null as IGpuRecommendation | null,
+      previousGpuSettings: null as ReturnType<typeof getGpuSettings> | null,
+      recommendationsRevealed: sessionStorage.getItem(STORAGE_KEYS.NIM_GPU_RECOMMENDATIONS_DISPLAYED) === "true",
       EEmitName,
       ENimInferenceSubmitFormDrawerActionType,
       EInferenceSubmitFormNavigationActionType,
@@ -387,15 +424,53 @@ export default defineComponent({
       applyItemModificationsAfterLoaded: applyItemModificationsAfterLoaded,
     };
   },
+  setup(props) {
+    const isNimCatalogSource = computed(
+      () =>
+        !props.uiState.isWorkloadTemplate &&
+        props.uiState.uiState.selectedModelSource !== EModelSource.HuggingFace &&
+        props.modelValue.spec.image !== NIM_IMAGE_FOR_HF_MODELS,
+    );
+    const showModelResources = computed(
+      () =>
+        !!props.uiState.isWorkloadTemplate ||
+        !!inferenceWorkloadUtil.getNimModelSelection(props.modelValue.spec, props.uiState.uiState.selectedModelSource)
+          .name,
+    );
+    const gpuInventoryProjectId = computed(() =>
+      scopeUtil.getGpuInventoryProject(props.modelValue, !!props.uiState.isWorkloadTemplate),
+    );
+    const gpuInventory = useProjectGpuInventory(
+      () => (showModelResources.value ? props.modelValue.clusterId : undefined),
+      () => gpuInventoryProjectId.value,
+      () => props.policy?.policyData?.rules?.nodePools?.options,
+      () => props.clusterConfig.projectNodePoolsResources,
+    );
+    // Keep the request stable when applying a recommendation replaces the workload spec.
+    const cluster = computed(() => (isNimCatalogSource.value ? props.modelValue.clusterId : ""));
+    const image = computed(() => props.modelValue.spec.image);
+    const nimRecommendationRequest = computed<RecommendationRequest | undefined>(() =>
+      getNimRecommendationRequest(cluster.value, image.value),
+    );
+    return {
+      ...useNimGpuRecommendations(
+        gpuInventory,
+        () => props.modelValue.projectId,
+        () => nimRecommendationRequest.value,
+      ),
+      gpuInventory,
+      gpuInventoryProjectId,
+      showModelResources,
+      isNimCatalogSource,
+      nimRecommendationRequest,
+    };
+  },
   computed: {
-    gpuInventoryProjectId(): string | undefined {
-      return scopeUtil.getGpuInventoryProject(this.modelValue, !!this.uiState.isWorkloadTemplate);
+    gpuRecommendationItems(): IDrawerListItem[] {
+      return this.gpuRecommendations.map(gpuRecommendationToDrawerItem);
     },
-    showModelResources(): boolean {
-      return (
-        !!this.uiState.isWorkloadTemplate ||
-        !!inferenceWorkloadUtil.getNimModelSelection(this.modelValue.spec, this.uiState.uiState.selectedModelSource).name
-      );
+    showRecommendationHint(): boolean {
+      return !this.recommendationsRevealed && this.gpuRecommendations.length > 0;
     },
     allowedScopes(): PermittedScopes {
       return this.workloadTemplateStore.actionPermissionsByScopes[Action.Create];
@@ -415,10 +490,44 @@ export default defineComponent({
     },
   },
   methods: {
+    markRecommendationsRevealed(): void {
+      if (this.recommendationsRevealed) return;
+      this.recommendationsRevealed = true;
+      sessionStorage.setItem(STORAGE_KEYS.NIM_GPU_RECOMMENDATIONS_DISPLAYED, "true");
+    },
+    resetCompute(): void {
+      if (!this.selectedRecommendation) {
+        this.$emit(EEmitName.ResetCompute);
+        return;
+      }
+      this.handleWorkloadSpecUpdate(applyGpuRecommendation(this.modelValue.spec, this.selectedRecommendation));
+    },
+    clearCompute(): void {
+      if (!this.previousGpuSettings) {
+        this.$emit(EEmitName.ClearComputeTemplate);
+        return;
+      }
+      this.handleWorkloadSpecUpdate(applyGpuSettings(this.modelValue.spec, this.previousGpuSettings));
+      this.previousGpuSettings = null;
+      this.selectedRecommendation = null;
+    },
     closeDrawer() {
       this.handleDrawerAction({ action: ENimInferenceSubmitFormDrawerActionType.Close });
     },
     handleDrawerAction(drawerAction: INimInferenceSubmitFormDrawerAction) {
+      const selectedId = drawerAction.selectData?.id;
+      if (selectedId?.startsWith(GPU_RECOMMENDATION_ID_PREFIX)) {
+        if (this.uiState.applyingSelection) return;
+        const type = selectedId.slice(GPU_RECOMMENDATION_ID_PREFIX.length);
+        const recommendation = this.gpuRecommendations.find((item) => item.gpuType === type);
+        if (!recommendation) return;
+        this.previousGpuSettings ??= getGpuSettings(this.modelValue.spec);
+        this.selectedRecommendation = recommendation;
+        this.$emit(EEmitName.DetachComputeAsset);
+        this.handleWorkloadSpecUpdate(applyGpuRecommendation(this.modelValue.spec, recommendation));
+        this.closeDrawer();
+        return;
+      }
       this.$emit(EEmitName.DrawerAction, drawerAction);
     },
     handleNameChanged(name: string): void {
@@ -470,5 +579,43 @@ export default defineComponent({
       this.$emit(EEmitName.ScopeChanged, scope);
     },
   },
+  watch: {
+    nimRecommendationRequest() {
+      if (this.selectedRecommendation) this.clearCompute();
+    },
+    "modelValue.projectId"() {
+      if (this.selectedRecommendation) this.clearCompute();
+    },
+    recommendationsFailed(failed: boolean) {
+      if (failed) this.$q.notify(alertUtil.getError("GPU recommendations could not be loaded"));
+    },
+    "sectionTemplates.selectedComputeName"(name: string) {
+      if (name) {
+        this.selectedRecommendation = null;
+        this.previousGpuSettings = null;
+      }
+    },
+  },
 });
 </script>
+
+<style scoped>
+.recommendations-hint {
+  position: relative;
+  color: var(--text-brand);
+  background: var(--bg-primary);
+}
+
+.recommendations-hint::before {
+  position: absolute;
+  top: 50%;
+  left: -4px;
+  width: 6px;
+  height: 6px;
+  border: solid currentColor;
+  border-width: 0 0 1px 1px;
+  background: inherit;
+  content: "";
+  transform: translateY(-50%) rotate(45deg);
+}
+</style>

@@ -19,6 +19,9 @@
     @reset="$emit('reset')"
     @toggle-linked="$emit('toggle-linked')"
   >
+    <template #load-action>
+      <slot name="load-action" />
+    </template>
     <template #subheader>
       <span>{{ computeSummary }}</span>
     </template>
@@ -68,7 +71,8 @@
             unclearable
             emit-value
             selected-ellipsis
-            :model-value="workloadSpec.gpuType || 'any'"
+            :model-value="selectedGpuType"
+            :rules="requireGpuType ? [validateGpuType] : []"
             :options="gpuTypeOptions"
             :disable="sectionDisabled || policy?.rules?.gpuType?.canEdit === false"
             :loading="inventoryLoading"
@@ -319,6 +323,8 @@ export default defineComponent({
       default: false,
     },
     projectId: String,
+    gpuInventory: Object as PropType<ReturnType<typeof useProjectGpuInventory>>,
+    requireGpuType: Boolean,
     clusterId: {
       type: String as PropType<string>,
       required: false,
@@ -382,18 +388,22 @@ export default defineComponent({
     };
   },
   setup(props) {
-    return useProjectGpuInventory(
-      () => props.clusterId,
-      () => props.projectId,
-      () => {
-        // Template forms without policy can pass an empty resource list.
-        const options = props.policy?.rules?.nodePools?.options;
-        if (options == null && !props.nodePoolsResources.length) return undefined;
-        return (options ?? props.nodePoolsResources).map((pool) => pool.value);
-      },
+    return (
+      props.gpuInventory ??
+      useProjectGpuInventory(
+        () => props.clusterId,
+        () => props.projectId,
+        () => props.policy?.rules?.nodePools?.options,
+        () => props.nodePoolsResources,
+      )
     );
   },
   computed: {
+    selectedGpuType(): string | null {
+      const type = this.workloadSpec.gpuType;
+      if (type && type !== "any") return type;
+      return this.requireGpuType ? null : "any";
+    },
     gpuTypeOptions() {
       const options = this.gpuTypes.map((value) => ({ label: value, value, disable: false }));
       // A saved type can outlive its inventory. Keep it visible when reopening a workload.
@@ -401,7 +411,7 @@ export default defineComponent({
       if (saved && saved !== "any" && !this.gpuTypes.includes(saved)) {
         options.push({ label: saved, value: saved, disable: true });
       }
-      return [{ label: "Any", value: "any" }, ...options];
+      return this.requireGpuType ? options : [{ label: "Any", value: "any" }, ...options];
     },
     gpuTypeSizingLabels(): string {
       const labels = this.gpuTypeOptions.map(({ label }) => label);
@@ -504,6 +514,9 @@ export default defineComponent({
     },
   },
   methods: {
+    validateGpuType(value: string | null): boolean | string {
+      return !this.resourcesModel.gpuDevicesRequest || (!!value && value !== "any") || "Select a GPU type";
+    },
     updateGpuType(value: string) {
       if (value === (this.workloadSpec.gpuType || "any")) return;
       const gpuType = value === "any" ? undefined : value;
