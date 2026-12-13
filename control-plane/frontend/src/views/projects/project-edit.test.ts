@@ -42,6 +42,20 @@ import {
 // Mock Setup
 // ============================================================================
 
+const orgUnitFormsV3Gate = vi.hoisted(() => ({ enabled: false }));
+vi.mock("@/constants/org-unit.constants", () => ({
+  get ENABLE_ORG_UNIT_FORMS_V3() {
+    return orgUnitFormsV3Gate.enabled;
+  },
+}));
+vi.mock("@/components/org-unit/v2/project/project-edit-form-v3", () => ({
+  ProjectEditFormV3: {
+    name: "ProjectEditFormV3",
+    props: ["project", "department", "isNewProject", "isProjectSubmitting", "nodePoolsMinimal"],
+    emits: ["on-cancel", "on-save", "update-scope"],
+    template: "<div />",
+  },
+}));
 vi.mock("@/services/control-plane/org-unit.service/org-unit.service");
 vi.mock("@/services/control-plane/cluster.service/cluster.service");
 vi.mock("@/services/infra/router.service/router.service");
@@ -54,6 +68,7 @@ vi.mock("@/services/control-plane/rbac/access-rule.service/access-rule.service",
 const mockRouter = {
   push: vi.fn(),
   back: vi.fn(),
+  replace: vi.fn(),
 };
 
 const createMockRoute = (overrides = {}) => ({
@@ -109,6 +124,7 @@ describe("ProjectEdit", () => {
   };
 
   beforeEach(() => {
+    orgUnitFormsV3Gate.enabled = false;
     vi.clearAllMocks();
 
     // Default mock implementations
@@ -303,6 +319,88 @@ describe("ProjectEdit", () => {
       await flushPromises();
 
       expect(mockRouter.back).not.toHaveBeenCalled();
+    });
+  });
+
+  // ==========================================================================
+  // V3 form
+  // ==========================================================================
+
+  describe("V3 form", () => {
+    const v3Form = () => wrapper.findComponent({ name: "ProjectEditFormV3" });
+    const newProject = { name: "New Project", clusterId: CLUSTER_ID, parentId: DEPARTMENT_ID };
+
+    beforeEach(() => {
+      orgUnitFormsV3Gate.enabled = true;
+    });
+
+    it("opens the new form in place of today's form", async () => {
+      await mountComponent();
+
+      expect(v3Form().exists()).toBe(true);
+      expect(wrapper.findComponent({ name: "ProjectEditFormV2" }).exists()).toBe(false);
+      expect(v3Form().props()).toMatchObject({ isNewProject: true, department: mockDepartment });
+    });
+
+    it("gives a new project CPU and memory only in node pools with CPU quota on", async () => {
+      vi.mocked(clusterService.getNodepoolsMinimal).mockResolvedValue([
+        mockCpuEnabledNodePool,
+        mockCpuDisabledNodePool,
+      ] as NodepoolMinimal[]);
+      vi.mocked(orgUnitService.getDefaultDepartment).mockResolvedValue({
+        ...mockDepartment,
+        resources: [mockCpuEnabledNodePool, mockCpuDisabledNodePool].map(({ id, name }) => ({
+          nodePool: { id, name },
+          gpu: { deserved: 0 },
+        })),
+      } as Department);
+
+      await mountComponent();
+
+      const resources = v3Form().props("project").resources as ResourcesNullable[];
+      const byPool = (id: string) => resources.find((resource) => resource.nodePool?.id === id);
+      expect(byPool(mockCpuEnabledNodePool.id)?.cpu).toBeTruthy();
+      expect(byPool(mockCpuDisabledNodePool.id)).toMatchObject({ cpu: null, memory: null });
+    });
+
+    it("moves to the edit route after creating with Continue", async () => {
+      await mountComponent();
+
+      v3Form().vm.$emit("on-save", { project: newProject, action: ESaveOrgUnitAction.Continue });
+      await flushPromises();
+
+      expect(mockRouter.replace).toHaveBeenCalledWith(
+        expect.objectContaining({ name: PROJECT_ROUTE_NAMES.PROJECT_EDIT, params: { id: PROJECT_ID } }),
+      );
+      expect(mockRouter.push).not.toHaveBeenCalled();
+    });
+
+    it("goes back to the projects page after creating with Close", async () => {
+      await mountComponent();
+
+      v3Form().vm.$emit("on-save", { project: newProject, action: ESaveOrgUnitAction.Close });
+      await flushPromises();
+
+      expect(mockRouter.replace).not.toHaveBeenCalled();
+      expect(mockRouter.push).toHaveBeenCalledWith({
+        name: PROJECT_ROUTE_NAMES.PROJECT_INDEX,
+        query: { createdEntityId: PROJECT_ID },
+      });
+    });
+
+    it("runs the follow-up before completing, and stays open when it fails", async () => {
+      await mountComponent();
+      const onSaved = vi.fn().mockRejectedValue(new Error("administrators failed"));
+      const onComplete = vi.fn();
+      const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+
+      v3Form().vm.$emit("on-save", { project: newProject, action: ESaveOrgUnitAction.Close, onSaved, onComplete });
+      await flushPromises();
+
+      expect(onSaved).toHaveBeenCalledWith(expect.objectContaining({ id: PROJECT_ID }));
+      expect(onComplete).toHaveBeenCalled();
+      expect(mockRouter.push).not.toHaveBeenCalled();
+      errorSpy.mockRestore();
     });
   });
 

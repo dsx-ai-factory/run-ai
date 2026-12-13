@@ -35,7 +35,7 @@ import { RunaiTooltip } from "@/components/common/runai-tooltip";
 import { stringUtil } from "@/utils/string.util";
 import { useWizardPreview } from "@/composables/org-unit/use-wizard-preview.composable";
 import type { SchedulingRules } from "@/swagger-models/org-unit-service-client";
-import type { EQuotaEntity } from "@/models/resource.model";
+import { EQuotaEntity } from "@/models/resource.model";
 
 interface ISummarySection {
   aid: string;
@@ -56,6 +56,8 @@ export interface IProps {
   accessRulesCount: number;
   schedulingRules?: SchedulingRules | null;
   clusterName?: string;
+  // Projects only: a project's scope is its department.
+  departmentName?: string;
   administratorsCount?: number;
   nodePoolResources?: ISummaryNodePoolResources[];
   projectsCount?: number;
@@ -73,12 +75,18 @@ const schedulingRulesCount = computed(() => {
   return Object.values(schedulingRules ?? {}).filter((rule) => rule !== undefined && rule !== null).length;
 });
 
+const isProject = computed(() => props.entityType === EQuotaEntity.project);
+
 const sections = computed<ISummarySection[]>(() => [
-  { aid: "cluster", title: "Cluster", value: props.clusterName ?? NOT_SET },
+  isProject.value
+    ? { aid: "department", title: "Department", value: props.departmentName ?? NOT_SET }
+    : { aid: "cluster", title: "Cluster", value: props.clusterName ?? NOT_SET },
   {
     aid: "administrators",
     title: "Administrator(s)",
-    tooltip: `${stringUtil.capitalizeString(props.entityType)} administrators can manage the ${props.entityType} and its projects`,
+    tooltip: isProject.value
+      ? "Project administrators can manage the project"
+      : `${stringUtil.capitalizeString(props.entityType)} administrators can manage the ${props.entityType} and its projects`,
     value: props.administratorsCount === undefined ? NOT_SET : String(props.administratorsCount),
     isCount: true,
   },
@@ -89,12 +97,16 @@ const sections = computed<ISummarySection[]>(() => [
     value: NOT_SET,
     lines: props.nodePoolResources?.flatMap(({ name, details }) => [name, ...details]),
   },
-  {
-    aid: "projects",
-    title: "Projects",
-    value: props.projectsCount === undefined ? NOT_SET : String(props.projectsCount),
-    isCount: true,
-  },
+  ...(isProject.value
+    ? []
+    : [
+        {
+          aid: "projects",
+          title: "Projects",
+          value: props.projectsCount === undefined ? NOT_SET : String(props.projectsCount),
+          isCount: true,
+        },
+      ]),
   {
     aid: "scheduling-rules",
     title: "Scheduling rules",
