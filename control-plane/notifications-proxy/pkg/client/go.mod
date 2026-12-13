@@ -3,8 +3,8 @@ module github.com/dsx-ai-factory/run-ai/control-plane/notifications-proxy/pkg/cl
 go 1.27.5
 
 require (
-	github.com/dsx-ai-factory/run-ai/runai-common-packages/runaictx v1.1.16
-	github.com/dsx-ai-factory/run-ai/runai-common-packages/tracing v1.0.37
+	github.com/dsx-ai-factory/run-ai/runai-common-packages/runaictx v1.1.17
+	github.com/dsx-ai-factory/run-ai/runai-common-packages/tracing v1.0.38
 )
 
 require (
