@@ -37,8 +37,8 @@ function useQuotaSnapshot(source: () => Project | undefined) {
     (initial, _, onCleanup) => {
       project.value = initial;
       error.value = false;
-      const id = initial?.id;
-      if (!id) return;
+      if (!initial?.id) return;
+      const { id, clusterId } = initial;
 
       let active = true;
       let pending = false;
@@ -51,7 +51,7 @@ function useQuotaSnapshot(source: () => Project | undefined) {
         try {
           const latest = await orgUnitService.getProject(id);
           if (!active) return;
-          if (latest.id !== id || latest.clusterId !== initial?.clusterId) {
+          if (latest.id !== id || latest.clusterId !== clusterId) {
             throw new Error("Unexpected quota project");
           }
           project.value = latest;
@@ -91,9 +91,10 @@ export function provideSubmissionQuotaPools(
 ) {
   const source = useSubmissionInventory(getClusterId, getProjectId, getProject);
   provide(submissionInventoryKey, source);
-  const selected = computed(() =>
-    source.project.value?.clusterId === source.clusterId.value ? source.project.value : undefined,
-  );
+  const selected = computed(() => {
+    const project = source.project.value;
+    return project && project.clusterId === source.clusterId.value ? project : undefined;
+  });
   const quota = useQuotaSnapshot(() => (isAsset?.() ? undefined : selected.value));
 
   // Form edits can replace the selection array on every keystroke. Only reindex when the data changes.
