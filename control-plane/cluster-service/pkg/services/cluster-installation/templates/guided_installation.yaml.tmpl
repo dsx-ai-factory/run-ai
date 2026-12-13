@@ -3,7 +3,7 @@ install:
   mode: runai_cluster_only
   connectivity: connected
 
-externalConnection: # if you use another ingress controller, change accordingly
+externalConnection:
   type: ingress
   ingress:
     className: {{.IngressClass}}
@@ -23,7 +23,5 @@ cluster:
 prerequisites:
   gpuOperator:
     mode: install
-    #version: "<gpu-operator-version>"
-    #customHelmValues: {driver: {}}
 EOF
 ./runai-installer install --config cluster.yaml --ngc-token-path {{.NgcTokenPath}} --yes

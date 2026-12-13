@@ -631,7 +631,7 @@ install:
   mode: runai_cluster_only
   connectivity: connected
 
-externalConnection: # if you use another ingress controller, change accordingly
+externalConnection:
   type: ingress
   ingress:
     className: haproxy
@@ -648,8 +648,6 @@ cluster:
 prerequisites:
   gpuOperator:
     mode: install
-    #version: "<gpu-operator-version>"
-    #customHelmValues: {driver: {}}
 EOF
 ./runai-installer install --config cluster.yaml --ngc-token-path /path/to/ngc-token --yes`))
 		Expect(result).NotTo(ContainSubstring("secret-token"))
@@ -716,6 +714,12 @@ chmod +x runai-installer`))
 		It("is empty below 3.0", func() {
 			Expect(service.GetGuidedInstallerDownloadString(&clusterinstallation.InstallationData{Version: "2.26.3"})).To(BeEmpty())
 		})
+	})
+
+	It("leaves the FIPS values out when FIPS mode is off", func() {
+		data := &clusterinstallation.InstallationData{Version: "3.1.0", FipsMode: "off"}
+
+		Expect(service.GetGuidedInstallationString(data)).NotTo(ContainSubstring("fipsMode"))
 	})
 
 	It("quotes values that are not plain YAML scalars", func() {

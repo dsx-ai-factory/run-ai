@@ -22,6 +22,7 @@ import (
 const (
 	DefaultInstallerPlatform = "mac-arm"
 
+	fipsModeOff                  = "off"
 	guidedVersionPlaceholder     = "<VERSION>"
 	guidedBootstrapTokenPath     = "/path/to/bootstrap-token"
 	guidedNgcTokenPath           = "/path/to/ngc-token"
@@ -87,7 +88,7 @@ func (v *ClusterInstallServiceImpl) GetGuidedInstallationString(data *Installati
 		ingressClass = *data.IngressClass
 	}
 	fipsModeValue := ""
-	if data.FipsMode != "" {
+	if data.FipsMode != "" && data.FipsMode != fipsModeOff {
 		fipsModeValue = yamlScalar(data.FipsMode)
 	}
 	return render(guidedInstallationTemplate, guidedInstallationData{
