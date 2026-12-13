@@ -316,7 +316,7 @@ export default defineComponent({
       return this.wizardLayout.activeStep.value === EDistributedInferenceType.Workers && this.hasPolicyMismatch;
     },
     policyMismatchMessage(): string {
-      return "All settings in this step have been reset due to a policy your administrator set.";
+      return "Different policies apply to the leader and workers. Review the worker settings before continuing.";
     },
     supportPreemptibility(): boolean {
       return this.clusterStore.isClusterVersionSufficient(
@@ -545,8 +545,8 @@ export default defineComponent({
     syncWorkerContextFromLeader(): void {
       const previous = this.workerContext.hybridWorkloadModel.value.spec;
       const model = deepCopy(this.leaderContext.hybridWorkloadModel.value);
-      const canInherit = !this.isCopyFlow && distributedInferenceUtil.shouldCopyLeaderToWorker(this.policy);
-      this.hasPolicyMismatch = !canInherit;
+      this.hasPolicyMismatch = !distributedInferenceUtil.shouldCopyLeaderToWorker(this.policy);
+      const canInherit = !this.isCopyFlow && !this.hasPolicyMismatch;
 
       // The worker context holds the leader snapshot from which this worker inherited its defaults.
       const hasWorkerAsset = Object.values(this.workerContext.selectedTemplates.value).some((asset) => asset.id);

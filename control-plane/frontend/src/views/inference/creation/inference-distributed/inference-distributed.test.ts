@@ -402,6 +402,19 @@ describe("inference-distributed.vue", () => {
     });
 
     describe("when copy flow (isCopyFlow is true)", () => {
+      it("keeps the copied worker without a policy notice when both policies match", async () => {
+        wrapper = createWrapper();
+        await flushPromises();
+        wrapper.vm.isCopyFlow = true;
+        wrapper.vm.policy = { worker: { defaults: { leader: {}, worker: {} } } };
+        mockLeaderModel.value.spec.worker = { image: "copied-worker" };
+
+        await wrapper.vm.continueToWorkers();
+
+        expect(mockWorkerModel.value.spec.worker).toEqual({ image: "copied-worker" });
+        expect(wrapper.vm.hasPolicyMismatch).toBe(false);
+      });
+
       it("should NOT copy leader spec into worker spec (do not overwrite worker with leader)", async () => {
         wrapper = createWrapper();
         await flushPromises();
@@ -430,6 +443,26 @@ describe("inference-distributed.vue", () => {
     });
 
     describe("when policies are NOT equal", () => {
+      it.each([true, false])(
+        "describes the policy difference without claiming a reset (copy=%s)",
+        async (isCopyFlow) => {
+          wrapper = createWrapper();
+          await flushPromises();
+          wrapper.vm.isCopyFlow = isCopyFlow;
+          wrapper.vm.policy = { worker: { defaults: { worker: { compute: { cpuMemoryRequest: "750M" } } } } };
+          await wrapper.vm.continueToWorkers();
+          mockWorkerModel.value.spec.worker = { compute: { cpuMemoryRequest: "1500M" } };
+          wrapper.vm.onBackToLeader();
+          await wrapper.vm.continueToWorkers();
+
+          expect(mockWorkerModel.value.spec.worker?.compute).toMatchObject({ cpuMemoryRequest: "1500M" });
+          expect(wrapper.vm.hasPolicyMismatch).toBe(true);
+          expect(wrapper.vm.policyMismatchMessage).toBe(
+            "Different policies apply to the leader and workers. Review the worker settings before continuing.",
+          );
+        },
+      );
+
       it("should NOT copy spec.leader to spec.worker and set hasPolicyMismatch to true when defaults differ", async () => {
         wrapper = createWrapper();
         await flushPromises();
