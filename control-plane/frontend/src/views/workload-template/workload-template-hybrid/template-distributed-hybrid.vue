@@ -551,15 +551,18 @@ const TemplateDistributedHybrid = defineComponent({
       this.masterContext.createSectionsClearedStates();
     },
     matchMasterToWorkerSelectedAssetTemplates(): void {
-      // policy has no effect on templates therefore master is always initialized based on the worker spec,
-      // when worker has chosen to link its selected assets,
-      // we need to match master selected templates states to be the same as the worker's
-      const workerSelectedTemplates = this.workerContext.selectedTemplates.value;
+      const selected = deepCopy(this.workerContext.selectedTemplates.value);
+      const compute = selected[WorkloadCreationDrawerEntities.Compute];
       if (
-        workerSelectedTemplates?.[WorkloadCreationDrawerEntities.Compute].isLinked ||
-        workerSelectedTemplates?.environment.isLinked
-      )
-        this.masterContext.selectedTemplates.value = deepCopy(workerSelectedTemplates);
+        this.masterMetaData.framework === DistributedFramework.Mpi &&
+        compute.isLinked &&
+        (compute.defaultData?.gpuDevicesRequest ?? 0) > 0
+      ) {
+        // The launcher keeps the worker's CPU values. A compute link would restore the stripped GPU fields.
+        selected[WorkloadCreationDrawerEntities.Compute] =
+          workloadHybridUtil.getWorkloadHybridTemplatesSetup()[WorkloadCreationDrawerEntities.Compute];
+      }
+      this.masterContext.selectedTemplates.value = selected;
     },
     updateWorkerSpec(spec: IUISuperWorkloadSpec): void {
       this.workerContext.hybridWorkloadModel.value.spec = spec;
