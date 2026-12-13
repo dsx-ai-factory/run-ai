@@ -445,6 +445,39 @@ describe("quota changes while a submission is open", () => {
     expect(form.error.value).toBe(false);
   });
 
+  it("updates default pools and both selectors together when project membership changes", async () => {
+    const extra = {
+      ...pool("new"),
+      gpuTypes: [{ type: "H100", totalDevices: 4, gpuMemoryBytes: 80e9 }],
+    };
+    vi.mocked(clusterService.getNodepoolsMinimal).mockResolvedValue([pool("ranked"), pool("guaranteed"), extra]);
+    const updated = {
+      ...project,
+      resources: [{ ...project.resources![0], nodePool: { ...project.resources![0].nodePool, id: extra.id } }],
+      effective: { ...project.effective, defaultNodePools: ["new"] },
+    };
+    vi.mocked(orgUnitService.getProject)
+      .mockResolvedValueOnce(updated)
+      .mockRejectedValueOnce(new Error("Unavailable"))
+      .mockResolvedValueOnce(project);
+    const form = setup(project);
+    await flushPromises();
+    expect(form.worker.gpuTypes.value).toEqual(["A100"]);
+    expect(form.master.gpuTypes.value).toEqual(["A100"]);
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(form.pools.value.map(({ name }) => name)).toEqual(["new"]);
+    expect(form.worker.gpuTypes.value).toEqual(["H100"]);
+    expect(form.master.gpuTypes.value).toEqual([]);
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(form.error.value).toBe(true);
+    expect(form.pools.value[0].guaranteed).toBeUndefined();
+    expect(form.worker.gpuTypes.value).toEqual(["H100"]);
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(form.worker.gpuTypes.value).toEqual(["A100"]);
+    expect(form.master.gpuTypes.value).toEqual(["A100"]);
+    expect(clusterService.getNodepoolsMinimal).toHaveBeenCalledTimes(1);
+  });
+
   it("retains the last project defaults when a quota refresh fails", async () => {
     vi.mocked(clusterService.getNodepoolsMinimal).mockResolvedValue([pool("guaranteed"), pool("outside")]);
     vi.mocked(orgUnitService.getProject)

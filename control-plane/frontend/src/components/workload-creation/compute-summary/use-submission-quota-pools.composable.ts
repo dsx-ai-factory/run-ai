@@ -84,27 +84,31 @@ interface ISubmissionQuotaOptions extends ISubmissionInventoryScope {
 
 export function provideSubmissionQuotaPools(options: ISubmissionQuotaOptions) {
   const source = useSubmissionInventory(options);
-  provide(submissionInventoryKey, source);
   const quota = useQuotaSnapshot(() => (options.isAsset() ? undefined : (source.project.value ?? undefined)));
 
+  // Pool membership can change along with usage. Selectors and estimates need the same
+  // last successful project without writing back to the editable wizard model.
+  const project = computed(() => (options.isAsset() ? source.project.value : quota.project.value));
+  provide(submissionInventoryKey, { ...source, project });
+
   // Form edits can replace the selection array on every keystroke. Only reindex when the data changes.
+  const byName = computed(() => new Map(source.inventory.value?.map((pool) => [pool.name, pool])));
   const indexes = computed(() => {
-    const scope = options.isAsset() ? source.project.value : quota.project.value;
+    const scope = project.value;
     const current = quota.error.value ? undefined : scope;
-    const byName = new Map(source.inventory.value?.map((pool) => [pool.name, pool]));
     const resources = new Map(current?.resources?.map((resource) => [resource.nodePool?.id, resource.gpu]));
     const statuses = new Map(current?.status?.nodePoolQuotaStatuses?.map((status) => [status.nodePoolId, status]));
     const defaults = scope?.effective?.defaultNodePools ?? scope?.defaultNodePools;
-    const fallback = scope ? [DEFAULT_NODE_POOL_NAME] : source.projectId.value ? [] : [...byName.keys()];
-    return { current, byName, resources, statuses, defaults: defaults?.length ? defaults : fallback };
+    const fallback = scope ? [DEFAULT_NODE_POOL_NAME] : source.projectId.value ? [] : [...byName.value.keys()];
+    return { current, resources, statuses, defaults: defaults?.length ? defaults : fallback };
   });
 
   const pools = computed<ISubmissionQuotaPool[]>(() => {
-    const { current, byName, resources, statuses, defaults } = indexes.value;
+    const { current, resources, statuses, defaults } = indexes.value;
     if (options.isAsset()) {
       // Assets can use every model in scope, including pools outside the workload defaults.
       const projectId = source.projectId.value;
-      return [...byName.values()]
+      return [...byName.value.values()]
         .filter((pool) => !projectId || resources.has(pool.id))
         .map((pool) => ({
           name: pool.name,
@@ -117,7 +121,7 @@ export function provideSubmissionQuotaPools(options: ISubmissionQuotaOptions) {
     const names = selected?.length ? selected : defaults;
 
     return [...new Set(names)].map((name) => {
-      const pool = byName.get(name);
+      const pool = byName.value.get(name);
       const mode = getSchedulingMode(pool?.schedulingCapabilities);
       if (!pool) return { name, mode };
 
