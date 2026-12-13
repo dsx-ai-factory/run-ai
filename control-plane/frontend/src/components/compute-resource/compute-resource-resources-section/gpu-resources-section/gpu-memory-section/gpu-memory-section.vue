@@ -235,7 +235,7 @@ export default defineComponent({
       return this.selectedRequestType === EMemoryUnitValue.MB ? 1000000 : 1000;
     },
     gpuMemoryStep(): number {
-      return this.selectedRequestType === EMemoryUnitValue.MB ? 100 : 1;
+      return this.selectedRequestType === EMemoryUnitValue.MB ? 1 : 0.01;
     },
   },
   methods: {

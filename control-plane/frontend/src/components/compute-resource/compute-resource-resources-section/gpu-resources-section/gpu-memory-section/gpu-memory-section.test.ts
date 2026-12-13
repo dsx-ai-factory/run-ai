@@ -99,6 +99,21 @@ describe("gpu-memory-section.vue", () => {
   });
 
   describe("Computed", () => {
+    it.each([
+      ["20971M", "20972M", "1"],
+      ["20.97G", "20.98G", "0.01"],
+    ])("accepts the saved precision of a %s memory request and %s limit", (gpuMemoryRequest, gpuMemoryLimit, step) => {
+      wrapper = createWrapper({
+        modelValue: { gpuRequestType: "memory", gpuMemoryRequest, gpuMemoryLimit },
+        supportGpuLimit: true,
+      });
+      const inputs = wrapper.findAll<HTMLInputElement>('input[type="number"]');
+      expect(inputs.map((input) => input.element.validity.stepMismatch)).toEqual([false, false]);
+      expect(inputs.map((input) => input.element.step)).toEqual([step, step]);
+      inputs[0].element.stepUp();
+      expect(inputs[0].element.value).toBe(inputs[1].element.value);
+    });
+
     it("defaults an empty memory request to GB and displays a saved limit in that unit", () => {
       wrapper = createWrapper({
         modelValue: { gpuRequestType: "memory", gpuMemoryLimit: "500M" },
@@ -106,7 +121,7 @@ describe("gpu-memory-section.vue", () => {
       });
       const [request, limit] = wrapper.findAllComponents({ name: "policy-quantity-input" });
       expect(wrapper.getComponent({ name: "runai-select" }).props("modelValue")).toBe("G");
-      expect(request.props()).toMatchObject({ modelValue: null, unitSize: "G", maxValue: 1000, step: 1 });
+      expect(request.props()).toMatchObject({ modelValue: null, unitSize: "G", maxValue: 1000, step: 0.01 });
       expect(limit.props()).toMatchObject({ modelValue: 0.5, unitSize: "G" });
     });
 

@@ -173,6 +173,38 @@ for (const viewport of gpuParityViewports) {
                 await expect(page.locator('[aid=gpu-devices-input]')).toHaveValue('2');
             });
 
+            test('GPU memory entry accepts single MB and hundredths of GB in requests and limits', async ({
+                page,
+                openTraining
+            }) => {
+                await mockPoolInventory(page, pools, names);
+                await mockGpuMemoryLimit(page, true);
+                await openTraining();
+                await selectGpuModel(page, 'A100');
+                await setDevices(page, 1);
+                await page.locator('[aid=gpu-fraction-toggle]').click();
+                const request = page.locator('[aid=gpu-request-input]');
+                const limit = page.locator('[aid=gpu-limit-input]');
+                for (const [unit, value, maximum, next] of [
+                    ['MB', 20971, 20972, '20972'],
+                    ['GB', 20.97, 20.98, '20.98']
+                ] as const) {
+                    await page.locator('[aid=gpu-type-select]').click();
+                    await page.getByRole('option', { name: unit, exact: true }).click();
+                    await fillNumber(page, 'gpu-request-input', value);
+                    await fillNumber(page, 'gpu-limit-input', maximum);
+                    await expect(page.locator('[aid=memory-limit-warning]')).toBeVisible();
+                    for (const input of [request, limit]) {
+                        expect(
+                            await input.evaluate((field: HTMLInputElement) => field.validity.stepMismatch)
+                        ).toBe(false);
+                    }
+                    await request.press('ArrowUp');
+                    await expect(request).toHaveValue(next);
+                    await expect(page.locator('[aid=memory-limit-warning]')).toBeHidden();
+                }
+            });
+
             test('GPU memory changes update the request independently of limits and sharing mode', async ({
                 page,
                 openTraining
