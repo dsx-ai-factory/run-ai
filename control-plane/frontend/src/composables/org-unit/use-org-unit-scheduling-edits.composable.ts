@@ -80,15 +80,20 @@ export function useOrgUnitSchedulingEdits(options: IOrgUnitSchedulingEditsOption
     else draft.value.departments[edit.id] = next;
   }
 
+  // These editors can't change the pool's settings, and the server rejects a field whose saved capability is off.
+  function savedCapabilities(pool: Nodepool) {
+    return pool.schedulingCapabilities ?? toSchedulingCapabilities(draft.value);
+  }
+
   const validationError = computed(() => {
     const pool = options.pool.value;
     if (!pool) return "";
     try {
-      buildDepartmentSchedulingPatches(pool, draft.value);
+      buildDepartmentSchedulingPatches(pool, draft.value, savedCapabilities(pool));
     } catch (error) {
       return extractErrorMessages(error).join("; ");
     }
-    const fields = getGpuSchedulingFields(toSchedulingCapabilities(draft.value));
+    const fields = getGpuSchedulingFields(savedCapabilities(pool));
     for (const edit of Object.values(draft.value.departments)) {
       if (!options.canEdit(edit.id)) return `You do not have permission to update one of the edited ${entityName}s.`;
       const original = options.rows.value.find((row) => row.orgUnitId === edit.id)?.resources.gpu;
@@ -135,7 +140,7 @@ export function useOrgUnitSchedulingEdits(options: IOrgUnitSchedulingEditsOption
     let anySaved = false;
     try {
       await options.validateBeforeSave?.(draft.value);
-      const patchRequests = buildDepartmentSchedulingPatches(pool, draft.value);
+      const patchRequests = buildDepartmentSchedulingPatches(pool, draft.value, savedCapabilities(pool));
       if (options.entity === EOrgUnitSchedulingEntity.Project) patchRequests.sort(byQuotaChange);
       try {
         for (let start = 0; start < patchRequests.length; start += NODE_POOL_RESOURCES_PATCH_BATCH_SIZE) {
@@ -144,12 +149,13 @@ export function useOrgUnitSchedulingEdits(options: IOrgUnitSchedulingEditsOption
           const failedIds = new Set((result.failed ?? []).map((failure) => failure.payload?.orgUnitId));
           for (const row of batch) if (!failedIds.has(row.orgUnitId)) delete draft.value.departments[row.orgUnitId];
           failed.push(...(result.failed ?? []));
-          if (batch.some((row) => !failedIds.has(row.orgUnitId))) anySaved = true;
-          else break;
+          if (!batch.some((row) => !failedIds.has(row.orgUnitId))) break;
+          // The refresh can outlive the step that started the save, so the parent hears of it before awaiting.
+          if (!anySaved) options.onSaved();
+          anySaved = true;
         }
       } finally {
         await options.refresh();
-        if (anySaved) options.onSaved();
       }
       if (failed.length) throw new Error(failedRowsMessage(failed));
     } catch (error) {

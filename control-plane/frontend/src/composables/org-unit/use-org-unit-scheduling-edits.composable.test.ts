@@ -87,6 +87,22 @@ describe("useOrgUnitSchedulingEdits", () => {
     expect(options.onSaved).toHaveBeenCalledOnce();
   });
 
+  it("reports the save before the refresh settles", async () => {
+    let finishRefresh!: () => void;
+    const refresh = vi.fn(() => new Promise<void>((resolve) => (finishRefresh = resolve)));
+    const { edits, options } = setup({ refresh });
+    edits.applyEdit({ id: "a", quota: 3 });
+
+    const saving = edits.save();
+    await flushPromises();
+
+    expect(refresh).toHaveBeenCalledOnce();
+    expect(options.onSaved).toHaveBeenCalledOnce();
+    finishRefresh();
+    await saving;
+    expect(options.onSaved).toHaveBeenCalledOnce();
+  });
+
   it("keeps only the rejected rows in the draft and notifies why", async () => {
     const batchPatch = vi
       .fn()

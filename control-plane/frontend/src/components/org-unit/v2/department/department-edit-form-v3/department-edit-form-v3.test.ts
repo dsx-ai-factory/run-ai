@@ -65,8 +65,14 @@ vi.mock("@/services/control-plane/rbac/roles.service/roles.service", () => ({
   rolesService: { list: vi.fn().mockResolvedValue([]) },
 }));
 
+interface IRouteStub {
+  params: Record<string, string | undefined>;
+  query: Record<string, string | undefined>;
+}
+
 const routeGuards = vi.hoisted(() => ({
   leave: undefined as ((to: { name?: string; params: Record<string, string> }) => Promise<boolean>) | undefined,
+  update: undefined as ((to: IRouteStub, from: IRouteStub) => Promise<boolean>) | undefined,
   replace: vi.fn(),
   name: "department-new",
 }));
@@ -76,7 +82,9 @@ vi.mock("vue-router", () => ({
   onBeforeRouteLeave: (guard: typeof routeGuards.leave) => {
     routeGuards.leave = guard;
   },
-  onBeforeRouteUpdate: vi.fn(),
+  onBeforeRouteUpdate: (guard: typeof routeGuards.update) => {
+    routeGuards.update = guard;
+  },
 }));
 
 const leaveRequest = vi.hoisted(() => vi.fn());
@@ -803,6 +811,34 @@ describe("DepartmentEditFormV3", () => {
       expect(leaveRequest).not.toHaveBeenCalled();
     });
 
+    describe("starting a guide on a new department", () => {
+      const newRoute: IRouteStub = { params: {}, query: {} };
+      const guideRoute: IRouteStub = { params: {}, query: { startTour: "true", t: "1700000000000" } };
+      const mountNew = async () => {
+        const wrapper = mountForm({ isNewDepartment: true }, { ScopeNameStep: true });
+        await flushPromises();
+        return wrapper;
+      };
+
+      it("asks before dropping a typed name, and cancelling keeps it", async () => {
+        leaveRequest.mockResolvedValue(false);
+        const wrapper = await mountNew();
+        wrapper.findComponent(ScopeNameStep).vm.$emit("update:name", "draft");
+        await flushPromises();
+
+        await expect(routeGuards.update?.(guideRoute, newRoute)).resolves.toBe(false);
+        expect(leaveRequest).toHaveBeenCalledOnce();
+        expect(wrapper.findComponent(ScopeNameStep).props("name")).toBe("draft");
+      });
+
+      it("starts without asking when nothing was entered", async () => {
+        await mountNew();
+
+        await expect(routeGuards.update?.(guideRoute, newRoute)).resolves.toBe(true);
+        expect(leaveRequest).not.toHaveBeenCalled();
+      });
+    });
+
     it("keeps the open step in the URL", async () => {
       routeGuards.name = "department-edit";
       const wrapper = await mountAtStep(EStepNames.GpuQuota, { isNewDepartment: false });
@@ -937,6 +973,26 @@ describe("DepartmentEditFormV3", () => {
 
       const [payload] = wrapper.emitted("on-save")?.[0] as [ISaveOrgUnitPayload<Department>];
       expect(payload.department?.resources[0]).toMatchObject({ gpu: { deserved: 22 }, cpu: { deserved: 2000 } });
+    });
+
+    it("sends the GPU maximum the step saved after it's gone, when only the description is saved", async () => {
+      const wrapper = await mountAtStep(EStepNames.GpuQuota, { isNewDepartment: false });
+      vi.mocked(orgUnitService.getDepartment).mockResolvedValue({
+        ...twoPoolDepartment,
+        resources: [{ ...twoPoolDepartment.resources[0], gpu: { deserved: 10, limit: 5 } }],
+      });
+      wrapper.findComponent(GpuAllocationStepStub).vm.$emit("saved");
+
+      await clickStep(wrapper, EStepNames.ScopeName);
+      expect(wrapper.findComponent(GpuAllocationStepStub).exists()).toBe(false);
+      wrapper.findComponent(ScopeNameStep).vm.$emit("update:description", "changed");
+      wrapper.findComponent(OrgUnitFormFooter).vm.$emit("submit-and-continue");
+      await flushPromises();
+
+      expect(orgUnitService.getDepartment).toHaveBeenCalledWith(twoPoolDepartment.id);
+      const [payload] = wrapper.emitted("on-save")?.[0] as [ISaveOrgUnitPayload<Department>];
+      expect(payload.department).toMatchObject({ description: "changed" });
+      expect(payload.department?.resources[0]).toMatchObject({ gpu: { deserved: 10, limit: 5 } });
     });
 
     it.each(["submit-and-continue", "submit-and-close"] as const)(
@@ -1384,6 +1440,68 @@ describe("DepartmentEditFormV3", () => {
       expect(cpuStub(wrapper).props("resources")).toEqual(twoPoolDepartment.resources);
     });
 
+    const withResource = (resource: Partial<Department["resources"][number]>) =>
+      ({
+        ...twoPoolDepartment,
+        resources: twoPoolDepartment.resources.map((saved) => ({ ...saved, ...resource })),
+      }) as Department;
+
+    const pendingDepartment = () => {
+      let resolve!: (department: Department) => void;
+      const promise = new Promise<Department>((done) => (resolve = done));
+      return { promise, resolve };
+    };
+
+    it("keeps the later CPU values when an earlier reload answers last, and sends them with the next update", async () => {
+      const wrapper = await mountAtStep(EStepNames.CPUQuota, { isNewDepartment: false });
+      const first = pendingDepartment();
+      const second = pendingDepartment();
+      vi.mocked(orgUnitService.getDepartment).mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
+
+      cpuStub(wrapper).vm.$emit("saved");
+      cpuStub(wrapper).vm.$emit("saved");
+      second.resolve(withResource({ cpu: { deserved: 4000 } }));
+      await flushPromises();
+      first.resolve(withResource({ cpu: { deserved: 3000 } }));
+      await flushPromises();
+
+      expect(cpuStub(wrapper).props("resources")).toEqual([expect.objectContaining({ cpu: { deserved: 4000 } })]);
+      await clickStep(wrapper, EStepNames.ScopeName);
+      wrapper.findComponent(ScopeNameStep).vm.$emit("update:description", "changed");
+      wrapper.findComponent(OrgUnitFormFooter).vm.$emit("submit-and-continue");
+      await flushPromises();
+
+      const [payload] = wrapper.emitted("on-save")?.[0] as [ISaveOrgUnitPayload<Department>];
+      expect(payload.department?.resources[0]).toMatchObject({ cpu: { deserved: 4000 } });
+    });
+
+    it("ignores a reload that answers after the form moved to another department", async () => {
+      const wrapper = await mountAtStep(EStepNames.CPUQuota, { isNewDepartment: false });
+      const stale = pendingDepartment();
+      vi.mocked(orgUnitService.getDepartment)
+        .mockReturnValueOnce(stale.promise)
+        .mockReturnValueOnce(pendingDepartment().promise);
+
+      cpuStub(wrapper).vm.$emit("saved");
+      await wrapper.setProps({ department: { ...twoPoolDepartment, id: "dept-2" } });
+      stale.resolve(withResource({ cpu: { deserved: 9000 } }));
+      await flushPromises();
+
+      expect(cpuStub(wrapper).props("resources")).toEqual(twoPoolDepartment.resources);
+    });
+
+    it("takes the GPU maximum saved in the GPU step, so the CPU limits follow it", async () => {
+      const wrapper = await mountAtStep(EStepNames.GpuQuota, { isNewDepartment: false });
+      wrapper.findComponent(GpuAllocationStepStub).vm.$emit("saved");
+      vi.mocked(orgUnitService.getDepartment).mockResolvedValue(withResource({ gpu: { deserved: 10, limit: -1 } }));
+
+      await clickStep(wrapper, EStepNames.CPUQuota);
+
+      expect(cpuStub(wrapper).props("resources")).toEqual([
+        expect.objectContaining({ gpu: { deserved: 10, limit: -1 } }),
+      ]);
+    });
+
     it("asks before leaving the step with unsaved CPU values, and saves them first", async () => {
       const wrapper = await mountAtStep(EStepNames.CPUQuota, { isNewDepartment: false });
       cpuStep.dirty = true;
@@ -1676,15 +1794,13 @@ describe("DepartmentEditFormV3", () => {
       exploreDialog(wrapper).vm.$emit("start-tour");
 
       expect(save).toHaveBeenCalledWith(STORAGE_KEYS.DEPARTMENT_V3_TOUR_SEEN, true);
-      expect(useGuidedTourStore().openDepartmentV3GuidedTour).toHaveBeenCalledWith(
-        {
-          variant: EDepartmentTourVariant.Creation,
-          hasMultipleNodePools: true,
-          hasProjectsStep: true,
-          hasCpuQuota: true,
-        },
-        expect.any(Function),
-      );
+      const [getOptions] = vi.mocked(useGuidedTourStore().openDepartmentV3GuidedTour).mock.calls[0];
+      expect(getOptions()).toEqual({
+        variant: EDepartmentTourVariant.Creation,
+        hasMultipleNodePools: true,
+        hasProjectsStep: true,
+        hasCpuQuota: true,
+      });
     });
 
     it("marks the tour seen when skipped", async () => {
@@ -1708,10 +1824,8 @@ describe("DepartmentEditFormV3", () => {
       await flushPromises();
 
       expect(adminWrapper.findComponent({ name: "RunaiWizardLayout" }).props("activeStep")).toBe(EStepNames.Projects);
-      expect(useGuidedTourStore().openDepartmentV3GuidedTour).toHaveBeenCalledWith(
-        expect.objectContaining({ variant: EDepartmentTourVariant.Projects }),
-        expect.any(Function),
-      );
+      const [getOptions] = vi.mocked(useGuidedTourStore().openDepartmentV3GuidedTour).mock.calls[0];
+      expect(getOptions()).toMatchObject({ variant: EDepartmentTourVariant.Projects });
     });
 
     it("moves the tour on once the department is created", async () => {

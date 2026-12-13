@@ -442,6 +442,7 @@ import { SchedulingMoveToRankDialog as MoveToRankModal } from "@/components/node
 import { ENTITY_PRIORITY_DEFAULT_VALUE } from "@/models/org-unit.model";
 import { EQuotaEntity } from "@/models/resource.model";
 import type { DepartmentNodePoolResources } from "@/swagger-models/org-unit-service-client/index";
+import type { SchedulingCapabilitiesNullable } from "@/swagger-models/cluster-service-client/index";
 import { DepartmentResourceEditor } from "@/components/node-pools/department-resource-editor";
 import {
   DEPARTMENT_PAGE_SIZE,
@@ -492,6 +493,9 @@ const props = withDefaults(
     // Projects share their department's quota instead of the node pool's capacity; undefined when unlimited.
     quotaCeiling?: number;
     parentId?: string;
+    // Org-unit editors can't change the pool's settings, and the server rejects a field whose saved capability is
+    // off, so their columns follow the saved capabilities rather than what the draft's mode implies.
+    savedCapabilities?: SchedulingCapabilitiesNullable;
   }>(),
   {
     totalsComplete: true,
@@ -560,11 +564,12 @@ const expanded = ref(new Set<string>([ENTITY_PRIORITY_DEFAULT_VALUE]));
 const showMove = ref(false);
 // A saved pool whose settings match no mode keeps its saved fields; before a new pool's mode is chosen,
 // the table shows weights only.
-const gpuFields = computed<IGpuSchedulingFields>(() =>
-  isSupportedSchedulingMode(props.draft.mode) || props.draft.capabilities
+const gpuFields = computed<IGpuSchedulingFields>(() => {
+  if (props.savedCapabilities) return getGpuSchedulingFields(props.savedCapabilities);
+  return isSupportedSchedulingMode(props.draft.mode) || props.draft.capabilities
     ? getGpuSchedulingFields(toSchedulingCapabilities(props.draft))
-    : { ...getGpuSchedulingFields({ quota: false, ranks: false, limits: false }), weight: true },
-);
+    : { ...getGpuSchedulingFields({ quota: false, ranks: false, limits: false }), weight: true };
+});
 const hasQuota = computed(() => gpuFields.value.guaranteedGpus);
 const maxAllocation = computed(() => gpuFields.value.maxGpuAllocation);
 const ranked = computed(() => gpuFields.value.rank);

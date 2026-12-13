@@ -315,6 +315,27 @@ describe("CpuAllocationStep", () => {
     });
   });
 
+  it.each([
+    { from: { deserved: 2, limit: 2 }, to: { deserved: 2, limit: -1 }, cpuLimit: -1, memoryLimit: -1 },
+    { from: { deserved: 2, limit: -1 }, to: { deserved: 2, limit: 2 }, cpuLimit: 6000, memoryLimit: 4 },
+  ])(
+    "sends limits that follow a GPU maximum changed after the step opened: $from.limit → $to.limit",
+    async ({ from, to, cpuLimit, memoryLimit }) => {
+      await mountStep({ resources: [resource({ gpu: from })] });
+      await wrapper.setProps({ resources: [resource({ gpu: to })] });
+      await setCpu(6);
+      memoryInput().vm.$emit("update:model-value", 4);
+      await flushPromises();
+
+      await step().save();
+
+      expect(sentResources()).toEqual({
+        cpu: { deserved: 6000, limit: cpuLimit },
+        memory: { deserved: 4, limit: memoryLimit, units: Units.Mb },
+      });
+    },
+  );
+
   it("sends an unlimited quota's limit as -1 even without GPU over-quota", async () => {
     await mountStep({ resources: [resource({ gpu: { deserved: 2, limit: 2 } } as Partial<Resources>)] });
     await setCpu(null);
@@ -356,7 +377,7 @@ describe("CpuAllocationStep", () => {
     const select = () => memoryInput().findComponent({ name: "QSelect" });
     await select().vm.$emit("update:modelValue", Units.Gb);
     await flushPromises();
-    expect(memoryInput().props()).toMatchObject({ modelValue: 1.02, unit: Units.Gb });
+    expect(memoryInput().props()).toMatchObject({ modelValue: 1.024, unit: Units.Gb });
 
     await select().vm.$emit("update:modelValue", Units.Mb);
     await flushPromises();
@@ -366,7 +387,7 @@ describe("CpuAllocationStep", () => {
   });
 
   it("shows the node pool's total over the unlimited projects warning", async () => {
-    const subordinateResources = [{ nodePool: POOL, cpu: { deserved: null }, memory: null }] as AggregatedResources[];
+    const subordinateResources: AggregatedResources[] = [{ nodePool: POOL, cpu: { deserved: null } }];
     await mountStep({ subordinateResources, nodePoolTotals: { [POOL.name]: { cpuCores: 192 } } });
     await setCpu(5000);
 

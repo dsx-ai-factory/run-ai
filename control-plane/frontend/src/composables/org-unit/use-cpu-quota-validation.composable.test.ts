@@ -55,7 +55,10 @@ describe("useCpuQuotaValidation", () => {
     });
 
     it("warns when the CPU quota exceeds a known total", () => {
-      const { cpuQuotaState, cpuQuotaMessage } = setup({ cpu: 200, totals: { [POOL]: { cpuCores: 192 } } });
+      const { cpuQuotaState, cpuQuotaMessage } = setup({
+        cpu: 200,
+        totals: { [POOL]: { cpuCores: 192, memoryBytes: 0, totalGpus: 0 } },
+      });
 
       expect(cpuQuotaState.value).toBe(EQuotaInputState.Warning);
       expect(cpuQuotaMessage.value).toContain("enter a number up to 192 cores");
@@ -66,7 +69,11 @@ describe("useCpuQuotaValidation", () => {
       { unit: Units.Gb, total: "Node pool's total: 16 GB" },
       { unit: Units.Mib, total: "Node pool's total: 15258.79 MiB" },
     ])("shows the memory total in $unit with the server's factors", ({ unit, total }) => {
-      const { memoryQuotaMessage } = setup({ memory: 1, unit, totals: { [POOL]: { memoryBytes: 16e9 } } });
+      const { memoryQuotaMessage } = setup({
+        memory: 1,
+        unit,
+        totals: { [POOL]: { cpuCores: 0, memoryBytes: 16e9, totalGpus: 0 } },
+      });
 
       expect(memoryQuotaMessage.value).toContain(total);
     });
@@ -75,7 +82,7 @@ describe("useCpuQuotaValidation", () => {
       const { memoryQuotaState, memoryUnit } = setup({
         memory: 17,
         unit: Units.Gb,
-        totals: { [POOL]: { memoryBytes: 16e9 } },
+        totals: { [POOL]: { cpuCores: 0, memoryBytes: 16e9, totalGpus: 0 } },
       });
       expect(memoryQuotaState.value).toBe(EQuotaInputState.Warning);
 
@@ -86,7 +93,11 @@ describe("useCpuQuotaValidation", () => {
 
   describe("subordinate projects", () => {
     const projects = (cpuDeserved: number | null): AggregatedResources[] => [
-      { nodePool: { name: POOL }, cpu: { deserved: cpuDeserved }, memory: { deserved: 2000, units: Units.Mb } },
+      {
+        nodePool: { id: "pool-1", name: POOL },
+        cpu: { deserved: cpuDeserved },
+        memory: { deserved: 2000, units: Units.Mb },
+      },
     ];
 
     it("skips the check when there's no projects data", () => {
@@ -116,8 +127,8 @@ describe("useCpuQuotaValidation", () => {
   });
 
   describe("whole GB", () => {
-    it("rejects a fractional GB quota", () => {
-      const { memoryQuotaState, memoryQuotaMessage } = setup({ memory: 1.5, unit: Units.Gb });
+    it.each([1.5, 0.004])("rejects a fractional GB quota of %s", (memory) => {
+      const { memoryQuotaState, memoryQuotaMessage } = setup({ memory, unit: Units.Gb });
 
       expect(memoryQuotaState.value).toBe(EQuotaInputState.Error);
       expect(memoryQuotaMessage.value).toBe(FRACTIONAL_GB_MESSAGE);

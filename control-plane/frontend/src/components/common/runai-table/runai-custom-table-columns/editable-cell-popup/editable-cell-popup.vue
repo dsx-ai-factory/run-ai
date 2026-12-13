@@ -22,6 +22,7 @@
     <q-menu
       ref="menuRef"
       v-model="isOpen"
+      no-parent-event
       anchor="bottom middle"
       self="top middle"
       class="editable-cell-popup-menu"
@@ -60,7 +61,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref } from "vue";
+import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { QCard, QMenu } from "quasar";
 
 export type EditableCellState = "default" | "active" | "warning" | "error";
@@ -103,6 +104,13 @@ const cellClass = computed(() => {
   return "";
 });
 
+watch(
+  () => props.disabled,
+  (disabled) => {
+    if (disabled) isOpen.value = false;
+  },
+);
+
 const handleTriggerClick = () => {
   if (props.disabled) return;
   isOpen.value = true;
@@ -142,7 +150,7 @@ const handleInputEnter = (event: KeyboardEvent) => {
 };
 
 const handleApplyClick = () => {
-  if (props.isSubmitDisabled || props.canApply?.() === false) return;
+  if (props.disabled || props.isSubmitDisabled || props.canApply?.() === false) return;
   emit("apply");
   isOpen.value = false;
 };

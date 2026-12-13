@@ -107,6 +107,9 @@ export const useGuidedTourStore = defineStore("GuidedTour", {
     // Flag to track if department was created successfully (used by nextOn eventCondition)
     departmentCreatedSuccessfully: false,
 
+    // Read again after creation: the tour can start before a cluster is chosen and its node pools load.
+    departmentV3TourOptions: null as (() => IDepartmentV3TourOptions) | null,
+
     // Current step data
     currentStep: null as TourStep | null,
     currentElement: null as Element | null,
@@ -202,6 +205,7 @@ export const useGuidedTourStore = defineStore("GuidedTour", {
       this.departmentTourCreateCallback = null;
       this.departmentTourCompletionCallback = null;
       this.departmentCreatedSuccessfully = false;
+      this.departmentV3TourOptions = null;
 
       // Clean up current state
       guidedTourService.removeOverlay(this.tourState);
@@ -932,14 +936,18 @@ export const useGuidedTourStore = defineStore("GuidedTour", {
       this.initialize();
       this.drive(0);
     },
-    openDepartmentV3GuidedTour(options: IDepartmentV3TourOptions, onStepCallback: (stepName: string) => void): void {
+    openDepartmentV3GuidedTour(
+      getOptions: () => IDepartmentV3TourOptions,
+      onStepCallback: (stepName: string) => void,
+    ): void {
       if (this.isActive) {
         this.destroy();
       }
       this.isDepartmentTourActive = true;
       this.departmentTourStepCallback = onStepCallback;
+      this.departmentV3TourOptions = getOptions;
       this.setConfig(DEPARTMENT_TOUR_CONFIG);
-      this.setSteps(getDepartmentV3GuidedTourSteps(options));
+      this.setSteps(getDepartmentV3GuidedTourSteps(getOptions()));
       this.initialize();
       this.drive(0);
     },
@@ -947,6 +955,7 @@ export const useGuidedTourStore = defineStore("GuidedTour", {
     // first step's popover behind when creation is slow.
     continueDepartmentTourAfterCreate(): void {
       if (this.isDepartmentTourActive && this.isFirstStep) {
+        if (this.departmentV3TourOptions) this.setSteps(getDepartmentV3GuidedTourSteps(this.departmentV3TourOptions()));
         this.moveNext();
       }
     },

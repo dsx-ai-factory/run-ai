@@ -44,6 +44,7 @@
       :can-discard="isDirty"
       :totals-complete="totalsComplete"
       :raw-weights-available="capabilities?.adjustableWeights === true"
+      :saved-capabilities="capabilities"
       :can-edit-department="canEditDepartment"
       :loading="loading"
       :has-error="!!loadError"
@@ -112,6 +113,7 @@ import {
   WEIGHT_SHARE_CAPACITY_TOOLTIP,
   adjustableSchedulerWeight,
   schedulingTotalsWithEdits,
+  roundGpuQuota,
   toSchedulingCapabilities,
   weightShareOfCapacity,
   type SchedulingDraft,
@@ -201,8 +203,10 @@ function projectsOverDepartmentQuota(edited: SchedulingDraft): string | undefine
     ]),
   );
   const assigned = schedulingTotalsWithEdits(aggregates.value, baseline, edited.departments, false).all;
-  const finiteTotal = assigned?.finiteQuotaSum ?? assigned?.deservedSum;
-  if (finiteTotal == null || !Number.isFinite(finiteTotal) || finiteTotal <= ceiling) return;
+  const assignedTotal = assigned?.finiteQuotaSum ?? assigned?.deservedSum;
+  if (assignedTotal == null || !Number.isFinite(assignedTotal)) return;
+  const finiteTotal = roundGpuQuota(assignedTotal);
+  if (finiteTotal <= roundGpuQuota(ceiling)) return;
   return `Projects' quota totals ${finiteTotal} GPUs, above the department's quota of ${ceiling} GPUs. Reduce projects' quota to save.`;
 }
 

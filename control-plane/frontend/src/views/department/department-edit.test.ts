@@ -22,6 +22,7 @@ import { ESaveOrgUnitAction } from "@/models/org-unit-forms.model";
 import { requestToLeave } from "@/services/infra/router.service/router.service";
 import { orgUnitUtil } from "@/utils/org-unit.util";
 import { useAppStore } from "@/stores/app.store";
+import { useAuthStore } from "@/stores/auth.store";
 import { RunaiViewOnlyBadge } from "@/components/common/runai-view-only-badge";
 
 // ============================================================================
@@ -314,6 +315,25 @@ describe("DepartmentEdit", () => {
       expect(mockRouter.replace).toHaveBeenCalledWith(
         expect.objectContaining({ name: DEPARTMENT_ROUTE_NAMES.DEPARTMENT_VIEW }),
       );
+    });
+
+    it("reloads the department when browser Back returns from New to its edit route", async () => {
+      orgUnitFormsV3Gate.enabled = true;
+      await mountComponent({ ...editRoute, params: { id: DEPARTMENT_ID } });
+
+      mockRoute.name = DEPARTMENT_ROUTE_NAMES.DEPARTMENT_NEW;
+      mockRoute.params.id = "";
+      mockRoute.query = { clusterId: CLUSTER_ID, startTour: "true", t: "1700000000000" };
+      await flushPromises();
+      expect(wrapper.findComponent({ name: "DepartmentEditFormV3" }).props("department").name).toBe("");
+
+      mockRoute.name = DEPARTMENT_ROUTE_NAMES.DEPARTMENT_EDIT;
+      mockRoute.params.id = DEPARTMENT_ID;
+      mockRoute.query = { clusterId: CLUSTER_ID };
+      await flushPromises();
+
+      expect(vi.mocked(orgUnitService.getDepartment).mock.calls).toEqual([[DEPARTMENT_ID], [DEPARTMENT_ID]]);
+      expect(wrapper.findComponent({ name: "DepartmentEditFormV3" }).props("department").name).toBe(mockDepartment.name);
     });
 
     it("rechecks access when the route switches from view to edit", async () => {
@@ -1096,6 +1116,58 @@ describe("DepartmentEdit", () => {
       expect(useAppStore(wrapper.vm.$pinia).setPageTitleOverride).toHaveBeenLastCalledWith(
         `Edit department: ${mockDepartment.name}`,
       );
+    });
+
+    it("keeps the created department when reloading the user's org units fails, so a retry updates it", async () => {
+      await mountComponent();
+      const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+      vi.mocked(useAuthStore(wrapper.vm.$pinia).loadUserOrgUnits).mockRejectedValueOnce(new Error("503"));
+      const onSaved = vi.fn();
+      const onError = vi.fn();
+      const form = () => wrapper.findComponent({ name: "DepartmentEditFormV3" });
+
+      form().vm.$emit("on-save", {
+        department: { ...mockDepartment, id: undefined },
+        action: ESaveOrgUnitAction.Save,
+        onSaved,
+        onError,
+      });
+      await flushPromises();
+
+      expect(onSaved).toHaveBeenCalledWith(mockDepartment);
+      expect(onError).not.toHaveBeenCalled();
+      expect(mockRouter.replace).toHaveBeenCalledWith(
+        expect.objectContaining({
+          name: DEPARTMENT_ROUTE_NAMES.DEPARTMENT_EDIT,
+          params: { id: mockDepartment.id },
+        }),
+      );
+      mockRoute.name = DEPARTMENT_ROUTE_NAMES.DEPARTMENT_EDIT;
+      mockRoute.params.id = mockDepartment.id as string;
+      await flushPromises();
+
+      form().vm.$emit("on-save", { department: form().props("department"), action: ESaveOrgUnitAction.Save });
+      await flushPromises();
+
+      expect(orgUnitService.createDepartment).toHaveBeenCalledTimes(1);
+      expect(orgUnitService.updateDepartment).toHaveBeenCalledWith(mockDepartment.id, expect.anything());
+      consoleError.mockRestore();
+    });
+
+    it("keeps the created department without loading it again once Create & Continue moves to its edit route", async () => {
+      await mountComponent();
+
+      wrapper.findComponent({ name: "DepartmentEditFormV3" }).vm.$emit("on-save", {
+        department: { ...mockDepartment, id: undefined },
+        action: ESaveOrgUnitAction.Continue,
+      });
+      await flushPromises();
+      mockRoute.name = DEPARTMENT_ROUTE_NAMES.DEPARTMENT_EDIT;
+      mockRoute.params.id = mockDepartment.id as string;
+      await flushPromises();
+
+      expect(orgUnitService.getDepartment).not.toHaveBeenCalled();
+      expect(wrapper.findComponent({ name: "DepartmentEditFormV3" }).props("department").id).toBe(mockDepartment.id);
     });
 
     it("keeps the latest cluster's node pools when an earlier cluster answers last", async () => {

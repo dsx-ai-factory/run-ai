@@ -58,13 +58,22 @@ import type { INodePoolTotals } from "@/models/org-unit-forms.model";
 import { orgUnitService } from "@/services/control-plane/org-unit.service/org-unit.service";
 import { extractErrorMessages } from "@/utils/error-alert.util";
 import { Units } from "@/swagger-models/org-unit-service-client";
-import type { AggregatedResources, QuotaStatusNodePool, Resources } from "@/swagger-models/org-unit-service-client";
+import type {
+  AggregatedResources,
+  QuotaStatusNodePool,
+  Resources,
+  ResourcesGpu,
+} from "@/swagger-models/org-unit-service-client";
+
+export interface ICpuStepResources extends Omit<Resources, "gpu"> {
+  gpu?: Partial<ResourcesGpu>;
+}
 
 export interface Props {
   departmentId: string;
   nodePoolId: string;
   nodePoolName: string;
-  resources?: Resources[];
+  resources?: ICpuStepResources[];
   nodePoolQuotaStatuses?: QuotaStatusNodePool[] | null;
   subordinateResources?: AggregatedResources[] | null;
   nodePoolTotals?: INodePoolTotals | null;
@@ -165,7 +174,7 @@ const { cpuQuotaState, cpuQuotaMessage, memoryQuotaState, memoryQuotaMessage } =
 });
 
 // The shared hint breaks after each sentence; this step's design runs it as one paragraph.
-const flowing = (text: string) => text.replaceAll("<br>", "");
+const flowing = (text: string) => text.replace(/<br>/g, "");
 
 const hasError = computed(
   () => cpuQuotaState.value === EQuotaInputState.Error || memoryQuotaState.value === EQuotaInputState.Error,
