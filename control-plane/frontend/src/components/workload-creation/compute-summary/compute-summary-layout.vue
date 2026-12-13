@@ -71,13 +71,13 @@ provide(
   computed(() => !props.templateMode),
 );
 const input = computed(() => computeSummaryInput(props.spec, props.master));
-const { pools, loading, error, retry } = provideSubmissionQuotaPools(
-  () => (props.templateMode ? undefined : props.project),
-  () => input.value.nodePools,
-  () => (props.templateMode ? undefined : props.clusterId),
-  () => (props.templateMode ? undefined : props.projectId),
-  () => props.asset,
-);
+const { pools, loading, error, retry } = provideSubmissionQuotaPools({
+  getProject: () => (props.templateMode ? undefined : props.project),
+  getClusterId: () => (props.templateMode ? undefined : props.clusterId),
+  getProjectId: () => (props.templateMode ? undefined : props.projectId),
+  getNames: () => input.value.nodePools,
+  isAsset: () => props.asset,
+});
 const panel = computed(() => ({
   estimate: estimateCompute(input.value, pools.value),
   asset: props.asset,

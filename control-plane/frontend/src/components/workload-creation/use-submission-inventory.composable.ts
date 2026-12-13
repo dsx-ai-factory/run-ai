@@ -65,22 +65,29 @@ function useScopedData<T>(source: () => string | undefined, load: (id: string, c
   };
 }
 
+export interface ISubmissionInventoryScope {
+  getClusterId?: () => string | null | undefined;
+  getProjectId?: () => string | number | null | undefined;
+  getProject?: () => Project | null | undefined;
+}
+
 // One source per form. Selection, policy and GPU model filtering belong to its consumers.
-export function useSubmissionInventory(
-  getClusterId?: () => string | null | undefined,
-  getProjectId?: () => string | number | null | undefined,
-  getProject?: () => Project | null | undefined,
-) {
+export function useSubmissionInventory({ getClusterId, getProjectId, getProject }: ISubmissionInventoryScope) {
   const projectId = computed(() => getProjectId?.()?.toString() || getProject?.()?.id);
   const fallback = useScopedData(
     () => (projectId.value !== getProject?.()?.id ? projectId.value : undefined),
-    (id) => orgUnitService.getProject(id),
+    async (id) => {
+      const project = await orgUnitService.getProject(id);
+      if (project.id !== id) throw new Error("Unexpected submission project");
+      return project;
+    },
   );
-  const project = computed(() => {
+  const selected = computed(() => {
     const supplied = getProject?.();
     return supplied?.id === projectId.value ? supplied : fallback.data.value;
   });
-  const clusterId = computed(() => getClusterId?.() || project.value?.clusterId);
+  const clusterId = computed(() => getClusterId?.() || selected.value?.clusterId);
+  const project = computed(() => (selected.value?.clusterId === clusterId.value ? selected.value : undefined));
   const pools = useScopedData(() => clusterId.value, loadClusterPools);
 
   return {

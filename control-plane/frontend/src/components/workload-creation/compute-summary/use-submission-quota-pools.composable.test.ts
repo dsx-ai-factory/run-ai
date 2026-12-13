@@ -88,13 +88,13 @@ function setup(current?: Project) {
     mount(
       defineComponent({
         setup() {
-          state = provideSubmissionQuotaPools(
-            () => supplied.value,
-            () => names.value,
-            () => clusterId.value,
-            () => projectId.value,
-            () => asset.value,
-          );
+          state = provideSubmissionQuotaPools({
+            getProject: () => supplied.value,
+            getNames: () => names.value,
+            getClusterId: () => clusterId.value,
+            getProjectId: () => projectId.value,
+            isAsset: () => asset.value,
+          });
           return () => h(fields);
         },
       }),
@@ -264,6 +264,25 @@ describe("submission quota pools", () => {
     await flushPromises();
     expect(state.pools.value.map((pool) => pool.name)).toEqual(["guaranteed", "proportional", "outside"]);
     expect(clusterService.getNodepoolsMinimal).toHaveBeenCalledTimes(1);
+  });
+
+  it("rejects a mismatched project lookup for both quota and GPU choices and retries", async () => {
+    vi.mocked(orgUnitService.getProject)
+      .mockResolvedValueOnce({ ...project, id: "other" })
+      .mockResolvedValueOnce(project);
+    vi.mocked(clusterService.getNodepoolsMinimal).mockResolvedValue([pool("guaranteed")]);
+    const state = setup();
+    state.projectId.value = project.id;
+    state.clusterId.value = "cluster";
+    await flushPromises();
+    expect(state.error.value).toBe(true);
+    expect(state.pools.value).toEqual([]);
+    expect(state.worker.gpuTypes.value).toEqual([]);
+    state.retry();
+    await flushPromises();
+    expect(state.error.value).toBe(false);
+    expect(state.worker.gpuTypes.value).toEqual(["A100"]);
+    expect(state.pools.value[1].guaranteed).toBe(1.5);
   });
 
   it("loads an inference project by ID when the form provides only metadata", async () => {

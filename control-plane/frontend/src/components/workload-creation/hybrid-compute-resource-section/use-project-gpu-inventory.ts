@@ -17,10 +17,10 @@ export function useProjectGpuInventory(
   );
   const enabled = computed(() => !!cluster() && (!!project() || !allowedNames || !!allowedNames()?.length));
   const standalone = computed(() => enabled.value && !matches.value);
-  const local = useSubmissionInventory(
-    () => (standalone.value ? cluster() : undefined),
-    () => (standalone.value ? project() : undefined),
-  );
+  const local = useSubmissionInventory({
+    getClusterId: () => (standalone.value ? cluster() : undefined),
+    getProjectId: () => (standalone.value ? project() : undefined),
+  });
   const source = computed(() => (matches.value && shared ? shared : local));
   const resources = computed(() => (project() ? source.value.project.value?.resources : undefined));
   const inventory = computed(() => {

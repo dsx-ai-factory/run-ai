@@ -9,7 +9,11 @@ import { ENodePoolSchedulingMode, getSchedulingMode } from "@/models/node-pool.m
 import { DEFAULT_NODE_POOL_NAME } from "@/models/resource.model";
 import { orgUnitService } from "@/services/control-plane/org-unit.service/org-unit.service";
 import type { Project } from "@/swagger-models/org-unit-service-client";
-import { submissionInventoryKey, useSubmissionInventory } from "../use-submission-inventory.composable";
+import {
+  type ISubmissionInventoryScope,
+  submissionInventoryKey,
+  useSubmissionInventory,
+} from "../use-submission-inventory.composable";
 import type { ISubmissionQuotaPool } from "./compute-estimate";
 
 function nonNegative(value?: number | null) {
@@ -73,24 +77,19 @@ function useQuotaSnapshot(source: () => Project | undefined) {
   return { project, error, retry: () => error.value && retry?.() };
 }
 
-export function provideSubmissionQuotaPools(
-  getProject: () => Project | null | undefined,
-  getNames: () => readonly string[] | null | undefined,
-  getClusterId?: () => string | null | undefined,
-  getProjectId?: () => string | number | null | undefined,
-  isAsset?: () => boolean | undefined,
-) {
-  const source = useSubmissionInventory(getClusterId, getProjectId, getProject);
+interface ISubmissionQuotaOptions extends ISubmissionInventoryScope {
+  getNames: () => readonly string[] | null | undefined;
+  isAsset: () => boolean | undefined;
+}
+
+export function provideSubmissionQuotaPools(options: ISubmissionQuotaOptions) {
+  const source = useSubmissionInventory(options);
   provide(submissionInventoryKey, source);
-  const selected = computed(() => {
-    const project = source.project.value;
-    return project && project.clusterId === source.clusterId.value ? project : undefined;
-  });
-  const quota = useQuotaSnapshot(() => (isAsset?.() ? undefined : selected.value));
+  const quota = useQuotaSnapshot(() => (options.isAsset() ? undefined : (source.project.value ?? undefined)));
 
   // Form edits can replace the selection array on every keystroke. Only reindex when the data changes.
   const indexes = computed(() => {
-    const scope = isAsset?.() ? selected.value : quota.project.value;
+    const scope = options.isAsset() ? source.project.value : quota.project.value;
     const current = quota.error.value ? undefined : scope;
     const byName = new Map(source.inventory.value?.map((pool) => [pool.name, pool]));
     const resources = new Map(current?.resources?.map((resource) => [resource.nodePool?.id, resource.gpu]));
@@ -102,7 +101,7 @@ export function provideSubmissionQuotaPools(
 
   const pools = computed<ISubmissionQuotaPool[]>(() => {
     const { current, byName, resources, statuses, defaults } = indexes.value;
-    if (isAsset?.()) {
+    if (options.isAsset()) {
       // Assets can use every model in scope, including pools outside the workload defaults.
       const projectId = source.projectId.value;
       return [...byName.values()]
@@ -114,7 +113,7 @@ export function provideSubmissionQuotaPools(
         }));
     }
 
-    const selected = getNames();
+    const selected = options.getNames();
     const names = selected?.length ? selected : defaults;
 
     return [...new Set(names)].map((name) => {
