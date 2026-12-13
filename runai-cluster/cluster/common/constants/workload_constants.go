@@ -131,6 +131,7 @@ const (
 	LabelNIMWorkloadMetricsService   = "run.ai/nim-workload-metrics-service"
 	LabelVLLMWorkload                = "run.ai/vllm-workload"
 	LabelVLLMWorkloadMetricsService  = "run.ai/vllm-workload-metrics-service"
+	LabelInGuestDcgmExporter         = "run.ai/in-guest-dcgm-exporter"
 
 	LabelWorkloadName      = "workloadName"
 	LabelWorkloadKind      = "workloadKind"
@@ -161,7 +162,6 @@ const (
 	GpuCountLabel    = "nvidia.com/gpu.count"
 	NvidiaGPUProduct = "nvidia.com/gpu.product"
 	NvidiaGpuMemory  = "nvidia.com/gpu.memory"
-	GpuWorkloadLabel = "run.ai/gpu-workload"
 
 	// GPU binding / sharing constants.
 	GPUGroup                 = "runai-gpu-group"

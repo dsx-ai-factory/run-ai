@@ -14,12 +14,12 @@ import (
 	clusterconstants "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants"
 )
 
-func (pm *PodMutator) mutateGpuWorkloadLabel(pod *v1.Pod, _ *v1beta1.AdmissionRequest) error {
-	if !podRequestsGpu(pod) {
+func (pm *PodMutator) mutateInGuestDcgmExporterLabel(pod *v1.Pod, _ *v1beta1.AdmissionRequest) error {
+	if !pm.params.InGuestGpuMetrics || !podRequestsGpu(pod) {
 		return nil
 	}
 
-	patch.AddLabelToObjectMeta(&pod.ObjectMeta, clusterconstants.GpuWorkloadLabel, "true")
+	patch.AddLabelToObjectMeta(&pod.ObjectMeta, clusterconstants.LabelInGuestDcgmExporter, "true")
 	return nil
 }
 

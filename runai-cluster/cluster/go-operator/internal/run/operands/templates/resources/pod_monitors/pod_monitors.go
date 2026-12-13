@@ -76,7 +76,7 @@ func (p *PodMonitor) Object(ctx context.Context) (client.Object, error) {
 	podMonitor.Spec.NamespaceSelector = monitoringv1.NamespaceSelector{Any: true}
 	podMonitor.Spec.Selector = metav1.LabelSelector{
 		MatchLabels: map[string]string{
-			clusterconstants.GpuWorkloadLabel: "true",
+			clusterconstants.LabelInGuestDcgmExporter: "true",
 		},
 	}
 	podMonitor.Spec.PodMetricsEndpoints = []monitoringv1.PodMetricsEndpoint{
