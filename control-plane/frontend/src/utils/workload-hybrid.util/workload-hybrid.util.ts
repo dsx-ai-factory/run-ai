@@ -458,6 +458,8 @@ function _computeResourceRawToDetails(compute: ComputeAsset): TItemDetail[] {
   _hasValue(compute.meta.description) &&
     itemDetails.push({ title: "Description", content: [compute.meta.description || ""] });
 
+  if (compute.spec.gpuType) itemDetails.push({ title: "GPU type", content: [compute.spec.gpuType] });
+
   _hasValue(compute.spec.gpuDevicesRequest) &&
     itemDetails.push({
       title: "GPU devices per pod",
@@ -1713,10 +1715,15 @@ function getUIDefaultsByClusterVersion(clusterVersion: string, uiModelSpec: IUIS
   };
 }
 
-function getRelevantComputeFields(model: IUISuperWorkloadCreationRequest): IUISuperWorkloadSpec["compute"] {
-  return {
-    ...model.spec.compute,
-  };
+function getRelevantComputeFields(model: IUISuperWorkloadCreationRequest, role?: "leader" | "worker"): ComputeAssetSpec {
+  const spec = role === "leader" ? model.spec.leader : role === "worker" ? model.spec.worker : model.spec;
+  return { ...spec?.compute, gpuType: spec?.gpuType };
+}
+
+// A compute asset stores gpuType alongside its resources. Workloads store it at the replica level.
+function workloadComputeFields(preset: ComputeAssetSpec) {
+  const { gpuType, ...compute } = preset;
+  return { compute, gpuType };
 }
 
 function getRelevantStorageFields(model: IUISuperWorkloadCreationRequest): IUISuperWorkloadSpec["storage"] {
@@ -1787,34 +1794,40 @@ function getDistributedInferenceLeaderClearedEnvironmentFields(
 
 function combineWorkloadModelWithComputeDetails(
   initialWorkloadModel: IUISuperWorkloadCreationRequest,
-  computeFields: IUISuperWorkloadSpec["compute"],
+  computeFields: ComputeAssetSpec,
 ): IUISuperWorkloadCreationRequest {
   return {
     ...initialWorkloadModel,
     spec: {
       ...initialWorkloadModel.spec,
-      compute: computeFields,
+      ...workloadComputeFields(computeFields),
     },
   };
 }
 
 function combineDistributedInferenceLeaderWorkloadModelWithComputeDetails(
   initialWorkloadModel: IUISuperWorkloadCreationRequest,
-  computeFields: IUISuperWorkloadSpec["compute"],
+  computeFields: ComputeAssetSpec,
 ): IUISuperWorkloadCreationRequest {
   return {
     ...initialWorkloadModel,
-    spec: { ...initialWorkloadModel.spec, leader: { ...initialWorkloadModel.spec.leader, compute: computeFields } },
+    spec: {
+      ...initialWorkloadModel.spec,
+      leader: { ...initialWorkloadModel.spec.leader, ...workloadComputeFields(computeFields) },
+    },
   };
 }
 
 function combineDistributedInferenceWorkerWorkloadModelWithComputeDetails(
   initialWorkloadModel: IUISuperWorkloadCreationRequest,
-  computeFields: IUISuperWorkloadSpec["compute"],
+  computeFields: ComputeAssetSpec,
 ): IUISuperWorkloadCreationRequest {
   return {
     ...initialWorkloadModel,
-    spec: { ...initialWorkloadModel.spec, worker: { ...initialWorkloadModel.spec.worker, compute: computeFields } },
+    spec: {
+      ...initialWorkloadModel.spec,
+      worker: { ...initialWorkloadModel.spec.worker, ...workloadComputeFields(computeFields) },
+    },
   };
 }
 
@@ -2185,8 +2198,8 @@ function getWorkloadHybridTemplatesSetup(): THybridSelectedTemplates {
     [WorkloadCreationDrawerEntities.Compute]: {
       name: "",
       id: "",
-      defaultData: null as IUISuperWorkloadSpec["compute"] | null,
-      clearedState: null as IUISuperWorkloadSpec["compute"] | null,
+      defaultData: null,
+      clearedState: null,
       renderKey: 1001,
       sectionKey: 2000,
     },

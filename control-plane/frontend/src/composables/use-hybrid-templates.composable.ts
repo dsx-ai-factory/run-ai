@@ -7,11 +7,10 @@ import { WorkloadCreationDrawerEntities } from "@/models/workload-creation-drawe
 import type { THybridSelectedTemplates } from "@/models/workload-hybrid.model";
 import {
   type IUIEnvironmentFields,
-  type IUISuperWorkloadSpec,
   type IUISuperWorkloadCreationRequest,
   EWorkloadTypeSupportedInAssetsService,
 } from "@/models/workload.model";
-import { AssetKind, Scope } from "@/swagger-models/assets-service-client";
+import { AssetKind, Scope, type ComputeAssetSpec } from "@/swagger-models/assets-service-client";
 import type { ScopeType, TemplateAssetsIds, UnifiedWorkloadRequest } from "@/swagger-models/workloads-client";
 import { alertUtil } from "@/utils/alert.util";
 import { deepCopy } from "@/utils/common.util";
@@ -96,7 +95,11 @@ export function useHybridTemplates(
     hybridWorkloadModel.value.name = name;
   };
 
-  const getUnifiedHybridWorkload = useHybridTemplatesMapper[workloadType].getUnified;
+  const mapper = useHybridTemplatesMapper[workloadType];
+  const getUnifiedHybridWorkload = mapper.getUnified;
+  const getRelevantComputeFields = mapper.getRelevantComputeFields || whUtil.getRelevantComputeFields;
+  const combineWorkloadModelWithComputeDetails =
+    mapper.combineWorkloadModelWithComputeDetails || whUtil.combineWorkloadModelWithComputeDetails;
 
   const combineModels = async (
     assetId: string | string[],
@@ -132,12 +135,7 @@ export function useHybridTemplates(
         break;
       }
       case WorkloadCreationDrawerEntities.Compute: {
-        const getRelevantComputeFields =
-          useHybridTemplatesMapper[workloadType].getRelevantComputeFields || whUtil.getRelevantComputeFields;
         const computeFields = getRelevantComputeFields(uiModel);
-        const combineWorkloadModelWithComputeDetails =
-          useHybridTemplatesMapper[workloadType].combineWorkloadModelWithComputeDetails ||
-          whUtil.combineWorkloadModelWithComputeDetails;
         hybridWorkloadModel.value = combineWorkloadModelWithComputeDetails(hybridWorkloadModel.value, computeFields);
         selectedTemplates.value[WorkloadCreationDrawerEntities.Compute].defaultData = computeFields;
         updateComputeRenderKey();
@@ -219,9 +217,6 @@ export function useHybridTemplates(
   const resetComputeToDefault = (): void => {
     if (!selectedTemplates.value[WorkloadCreationDrawerEntities.Compute].defaultData) return;
 
-    const combineWorkloadModelWithComputeDetails =
-      useHybridTemplatesMapper[workloadType].combineWorkloadModelWithComputeDetails ||
-      whUtil.combineWorkloadModelWithComputeDetails;
     hybridWorkloadModel.value = combineWorkloadModelWithComputeDetails(
       hybridWorkloadModel.value,
       selectedTemplates.value[WorkloadCreationDrawerEntities.Compute].defaultData,
@@ -282,10 +277,6 @@ export function useHybridTemplates(
 
     if (!selectedTemplates.value[WorkloadCreationDrawerEntities.Compute].clearedState) return;
 
-    const combineWorkloadModelWithComputeDetails =
-      useHybridTemplatesMapper[workloadType].combineWorkloadModelWithComputeDetails ||
-      whUtil.combineWorkloadModelWithComputeDetails;
-
     hybridWorkloadModel.value = combineWorkloadModelWithComputeDetails(
       hybridWorkloadModel.value,
       selectedTemplates.value[WorkloadCreationDrawerEntities.Compute].clearedState,
@@ -322,7 +313,7 @@ export function useHybridTemplates(
     const base = deepCopy(hybridWorkloadModel.value);
     selectedTemplates.value[WorkloadCreationDrawerEntities.Environment].clearedState =
       useHybridTemplatesMapper[workloadType].getRelevantEnvironmentFields(base);
-    selectedTemplates.value[WorkloadCreationDrawerEntities.Compute].clearedState = whUtil.getRelevantComputeFields(base);
+    selectedTemplates.value[WorkloadCreationDrawerEntities.Compute].clearedState = getRelevantComputeFields(base);
     selectedTemplates.value[WorkloadCreationDrawerEntities.DataSource].clearedState =
       whUtil.getRelevantStorageFields(base);
   };
@@ -514,11 +505,11 @@ export function useHybridTemplates(
     selectedTemplates.value[entity].id = id;
     selectedTemplates.value[entity].name = name;
 
-    let defaultData: IUISuperWorkloadSpec["compute"] | IUIEnvironmentFields | null = null;
+    let defaultData: ComputeAssetSpec | IUIEnvironmentFields | null = null;
     if (entity === WorkloadCreationDrawerEntities.Environment) {
       defaultData = whUtil.getRelevantEnvironmentFields(hybridWorkloadModel.value);
     } else if (entity === WorkloadCreationDrawerEntities.Compute) {
-      defaultData = whUtil.getRelevantComputeFields(hybridWorkloadModel.value);
+      defaultData = getRelevantComputeFields(hybridWorkloadModel.value);
     }
 
     selectedTemplates.value[entity].defaultData = defaultData;
