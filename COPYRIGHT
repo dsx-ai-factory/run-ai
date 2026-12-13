@@ -15509,6 +15509,7 @@ Components:
   github.com/onsi/ginkgo/v2 v2.32.0
   github.com/onsi/ginkgo/v2 v2.33.0
   github.com/onsi/ginkgo/v2 v2.36.0
+  github.com/onsi/ginkgo/v2 v2.37.0
   github.com/onsi/gomega v1.38.2
   github.com/onsi/gomega v1.40.0
   github.com/onsi/gomega v1.41.0
@@ -18079,7 +18080,7 @@ Components:
   github.com/envoyproxy/protoc-gen-validate/validate v1.3.3
   github.com/go-jose/go-jose/v4 v4.1.6
   github.com/go-jose/go-jose/v4 v4.1.9
-  github.com/go-openapi/analysis v1.0.2
+  github.com/go-openapi/analysis v1.0.3
   github.com/go-openapi/errors v0.22.9
   github.com/go-openapi/jsonpointer v0.22.1
   github.com/go-openapi/jsonreference v0.21.2
@@ -18087,60 +18088,61 @@ Components:
   github.com/go-openapi/jsonreference v0.21.6
   github.com/go-openapi/jsonreference v1.0.2
   github.com/go-openapi/jsonreference v1.0.3
-  github.com/go-openapi/loads v0.25.5
+  github.com/go-openapi/jsonreference v1.0.4
+  github.com/go-openapi/loads v0.26.0
   github.com/go-openapi/runtime v0.33.6
   github.com/go-openapi/runtime/server-middleware v0.33.5
-  github.com/go-openapi/spec v1.0.2
-  github.com/go-openapi/strfmt v0.27.5
+  github.com/go-openapi/spec v1.0.3
+  github.com/go-openapi/strfmt v0.28.0
   github.com/go-openapi/swag v0.25.1
   github.com/go-openapi/swag v0.27.1
   github.com/go-openapi/swag v0.29.2
-  github.com/go-openapi/swag v0.29.3
+  github.com/go-openapi/swag v0.30.0
   github.com/go-openapi/swag/cmdutils v0.25.1
   github.com/go-openapi/swag/cmdutils v0.27.1
   github.com/go-openapi/swag/cmdutils v0.29.2
-  github.com/go-openapi/swag/cmdutils v0.29.3
+  github.com/go-openapi/swag/cmdutils v0.30.0
   github.com/go-openapi/swag/conv v0.25.1
   github.com/go-openapi/swag/conv v0.27.1
   github.com/go-openapi/swag/conv v0.29.2
-  github.com/go-openapi/swag/conv v0.29.3
+  github.com/go-openapi/swag/conv v0.30.0
   github.com/go-openapi/swag/fileutils v0.25.1
   github.com/go-openapi/swag/fileutils v0.27.1
   github.com/go-openapi/swag/fileutils v0.29.2
-  github.com/go-openapi/swag/fileutils v0.29.3
+  github.com/go-openapi/swag/fileutils v0.30.0
   github.com/go-openapi/swag/jsonname v0.25.1
   github.com/go-openapi/swag/jsonutils v0.25.1
   github.com/go-openapi/swag/jsonutils v0.27.1
   github.com/go-openapi/swag/jsonutils v0.29.2
-  github.com/go-openapi/swag/jsonutils v0.29.3
+  github.com/go-openapi/swag/jsonutils v0.30.0
   github.com/go-openapi/swag/loading v0.25.1
   github.com/go-openapi/swag/loading v0.27.1
   github.com/go-openapi/swag/loading v0.29.2
-  github.com/go-openapi/swag/loading v0.29.3
+  github.com/go-openapi/swag/loading v0.30.0
   github.com/go-openapi/swag/mangling v0.25.1
   github.com/go-openapi/swag/mangling v0.27.1
   github.com/go-openapi/swag/mangling v0.29.2
-  github.com/go-openapi/swag/mangling v0.29.3
+  github.com/go-openapi/swag/mangling v0.30.0
   github.com/go-openapi/swag/netutils v0.25.1
   github.com/go-openapi/swag/netutils v0.27.1
   github.com/go-openapi/swag/netutils v0.29.2
-  github.com/go-openapi/swag/netutils v0.29.3
+  github.com/go-openapi/swag/netutils v0.30.0
   github.com/go-openapi/swag/pools v0.27.1
   github.com/go-openapi/swag/pools v0.29.2
-  github.com/go-openapi/swag/pools v0.29.3
+  github.com/go-openapi/swag/pools v0.30.0
   github.com/go-openapi/swag/stringutils v0.25.1
   github.com/go-openapi/swag/stringutils v0.27.1
   github.com/go-openapi/swag/stringutils v0.29.2
-  github.com/go-openapi/swag/stringutils v0.29.3
+  github.com/go-openapi/swag/stringutils v0.30.0
   github.com/go-openapi/swag/typeutils v0.25.1
   github.com/go-openapi/swag/typeutils v0.27.1
   github.com/go-openapi/swag/typeutils v0.29.2
-  github.com/go-openapi/swag/typeutils v0.29.3
+  github.com/go-openapi/swag/typeutils v0.30.0
   github.com/go-openapi/swag/yamlutils v0.25.1
   github.com/go-openapi/swag/yamlutils v0.27.1
   github.com/go-openapi/swag/yamlutils v0.29.2
-  github.com/go-openapi/swag/yamlutils v0.29.3
-  github.com/go-openapi/validate v1.0.4
+  github.com/go-openapi/swag/yamlutils v0.30.0
+  github.com/go-openapi/validate v1.0.5
   github.com/golang/mock/gomock v1.6.0
   github.com/google/btree v1.1.3
   github.com/google/gnostic-models v0.7.0
@@ -18194,6 +18196,7 @@ Components:
   google.golang.org/grpc v1.84.0
   google.golang.org/grpc v1.85.0
   google.golang.org/grpc v1.85.1
+  google.golang.org/grpc v1.86.0
   k8s.io/api v0.35.4
   k8s.io/api v0.36.2
   k8s.io/api v0.36.4
@@ -18890,6 +18893,7 @@ License Text(https://spdx.org/licenses/Apache-2.0.html)
 Components:
   github.com/aws/smithy-go/ptr v1.28.5
   github.com/aws/smithy-go/ptr v1.29.0
+  github.com/aws/smithy-go/ptr v1.30.0
   github.com/awslabs/operatorpkg v0.0.0-20261030165915-63f6f735c934
   github.com/russellhaering/goxmldsig v1.6.1
   github.com/santhosh-tekuri/jsonschema/v6 v6.0.2
@@ -18898,6 +18902,7 @@ Components:
   github.com/xdg-go/scram v1.1.2
   github.com/xdg-go/scram v1.2.0
   github.com/xdg-go/scram v1.4.0
+  github.com/xdg-go/scram v1.4.1
   github.com/xdg-go/stringprep v1.0.4
   github.com/xdg-go/stringprep v1.0.5
 
@@ -19674,7 +19679,7 @@ Copyright the authors of github.com/envoyproxy/go-control-plane/envoy, github.co
 License Text(https://spdx.org/licenses/Apache-2.0.html)
 Components:
   github.com/envoyproxy/go-control-plane/envoy v1.39.0
-  github.com/envoyproxy/go-control-plane/envoy v1.40.0
+  github.com/envoyproxy/go-control-plane/envoy v1.40.1-0.20261014170222-9c4befd3c419
   github.com/go-logr/logr v1.4.4
   github.com/go-logr/zapr v1.3.0
   github.com/go-logr/zerologr v1.2.3
@@ -20488,7 +20493,7 @@ the license terms, and this copy of it was never filled in, so it is omitted
 here rather than reproduced with unresolved placeholders.]
 
 --------------------------------------------------------------------------------
-Copyright the authors of github.com/NVIDIA/k8s-nim-operator, github.com/cert-manager/cert-manager/pkg, github.com/cert-manager/cert-manager/pkg/apis and 39 others - Apache-2.0
+Copyright the authors of github.com/NVIDIA/k8s-nim-operator, github.com/cert-manager/cert-manager/pkg, github.com/cert-manager/cert-manager/pkg/apis and 41 others - Apache-2.0
 License Text(https://spdx.org/licenses/Apache-2.0.html)
 Components:
   github.com/NVIDIA/k8s-nim-operator v0.0.0-20260601160319-679627a97be7
@@ -20498,6 +20503,9 @@ Components:
   github.com/cncf/xds/go v0.0.0-20260202195803-dba9d589def2
   github.com/devfile/api/v2/pkg v2.2.2
   github.com/go-logr/stdr v1.2.2
+  github.com/go-openapi/core/json v0.0.3
+  github.com/go-openapi/core/json v0.0.5
+  github.com/go-openapi/go-yaml v0.0.5
   github.com/go-openapi/jsonpointer v1.0.0
   github.com/go-openapi/jsonpointer v1.0.1
   github.com/go-openapi/jsonpointer v1.0.2
@@ -20512,6 +20520,7 @@ Components:
   github.com/nats-io/nats.go v1.56.0
   github.com/nats-io/nkeys v0.4.16
   github.com/nats-io/nkeys v0.4.18
+  github.com/nats-io/nkeys v0.5.1
   github.com/nats-io/nuid v1.0.1
   github.com/oklog/ulid v1.3.1
   github.com/oklog/ulid/v2 v2.1.2
@@ -22749,9 +22758,10 @@ Components:
   golang.org/x/exp v0.0.0-20260410095643-746e56fc9e2f
   golang.org/x/exp v0.0.0-20261014143641-f0251eb4aa3e
   golang.org/x/exp v0.0.0-20261210151726-b1bff2ab1152
+  golang.org/x/exp v0.0.0-20261211212107-2c960c75c82f
   golang.org/x/exp/slices v0.0.0-20261014143641-f0251eb4aa3e
-  golang.org/x/exp/slices v0.0.0-20261206190424-7640f1e0f9bf
   golang.org/x/exp/slices v0.0.0-20261210151726-b1bff2ab1152
+  golang.org/x/exp/slices v0.0.0-20261211212107-2c960c75c82f
   golang.org/x/mod/semver v0.42.0
   golang.org/x/mod/semver v0.44.0
   golang.org/x/net v0.59.0
@@ -26500,6 +26510,7 @@ NOTICE of github.com/aws/smithy-go, github.com/awslabs/operatorpkg
 Components:
   github.com/aws/smithy-go v1.28.5
   github.com/aws/smithy-go v1.29.0
+  github.com/aws/smithy-go v1.30.0
   github.com/awslabs/operatorpkg v0.0.0-20261030165915-63f6f735c934
 
 Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
@@ -26525,6 +26536,136 @@ Copyright 2018 CoreOS, Inc
 
 This product includes software developed at CoreOS, Inc.
 (http://www.coreos.com/).
+
+--------------------------------------------------------------------------------
+NOTICE of github.com/go-openapi/go-yaml
+Components:
+  github.com/go-openapi/go-yaml v0.0.5
+
+Copyright 2026 go-swagger maintainers
+
+// SPDX-FileCopyrightText: Copyright 2026 go-swagger maintainers
+// SPDX-License-Identifier: Apache-2.0
+
+This software library, github.com/go-openapi/go-yaml, includes software developed
+by the go-swagger and go-openapi maintainers ("go-swagger maintainers").
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this software except in compliance with the License.
+
+You may obtain a copy of the License at
+
+  http://www.apache.org/licenses/LICENSE-2.0.
+
+This software is copied from, derived from, and inspired by other original software products.
+It ships with copies of other software which license terms are recalled below.
+
+Third-party notices for github.com/go-openapi/go-yaml
+============================================================
+
+github.com/goccy/go-yaml
+------------------------------------------------------------
+
+The original software was authored by Masaaki Goshima and contributors to github.com/goccy/go-yaml.
+
+MIT License
+
+Copyright (c) 2019 Masaaki Goshima
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+This repository is a hard fork of github.com/goccy/go-yaml. Work by the
+go-swagger maintainers is licensed under the Apache License, Version 2.0, as
+stated in the LICENSE file at the root of this repository. The MIT License
+permits that, and requires its copyright notice and permission notice to be
+kept with the code it covers; they are reproduced in full above.
+
+
+github.com/yaml/yaml-test-suite -- testdata/internal/yamltestsuite/
+------------------------------------------------------------
+
+The conformance fixtures under testdata/internal/yamltestsuite are used unmodified from
+https://github.com/yaml/yaml-test-suite, under the MIT License. A copy of that
+license is provided verbatim below and vendored alongside the fixtures at
+testdata/internal/yamltestsuite/LICENSE.
+
+(internal/yamltestsuite/yaml.go is not part of the suite: it is this project's
+loader for the fixtures, and is covered by the root LICENSE.)
+
+MIT License
+
+Copyright (c) 2016-2020 Ingy döt Net
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+
+The Go Authors -- codec/stdlib_quote.go
+------------------------------------------------------------
+
+codec/stdlib_quote.go is copied and trimmed down from the Go standard library's
+strconv package, so that quoting uses the standard library's unexported
+quoteWith rather than a reimplementation. It is distributed under the Go
+project's BSD-3-Clause license, reproduced below from https://go.dev/LICENSE.
+
+Copyright 2009 The Go Authors.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are
+met:
+
+   * Redistributions of source code must retain the above copyright
+notice, this list of conditions and the following disclaimer.
+   * Redistributions in binary form must reproduce the above
+copyright notice, this list of conditions and the following disclaimer
+in the documentation and/or other materials provided with the
+distribution.
+   * Neither the name of Google LLC nor the names of its
+contributors may be used to endorse or promote products derived from
+this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+"AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 --------------------------------------------------------------------------------
 NOTICE of github.com/go-openapi/jsonpointer
@@ -26625,6 +26766,7 @@ Components:
   github.com/go-openapi/jsonreference v0.21.6
   github.com/go-openapi/jsonreference v1.0.2
   github.com/go-openapi/jsonreference v1.0.3
+  github.com/go-openapi/jsonreference v1.0.4
 
 Copyright 2015-2025 go-swagger maintainers
 
@@ -35953,6 +36095,7 @@ Components:
   google.golang.org/grpc v1.84.0
   google.golang.org/grpc v1.85.0
   google.golang.org/grpc v1.85.1
+  google.golang.org/grpc v1.86.0
 
 Copyright 2014 gRPC authors.
 
