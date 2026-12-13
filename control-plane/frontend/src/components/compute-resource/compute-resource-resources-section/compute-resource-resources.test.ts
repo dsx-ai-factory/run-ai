@@ -75,7 +75,11 @@ describe("compute-resource-resources-section.vue", () => {
       { id: "1", name: "gpu-a", clusterId: "cluster", gpuTypes: [{ type: "A100", totalDevices: 4 }] },
       { id: "2", name: "gpu-b", clusterId: "cluster", gpuTypes: [{ type: "H100", totalDevices: 1 }] },
     ]);
-    vi.spyOn(orgUnitService, "getProject").mockResolvedValue({ resources: [{ nodePool: { id: "2" } }] } as Project);
+    vi.spyOn(orgUnitService, "getProject").mockResolvedValue({
+      id: "project",
+      clusterId: "cluster",
+      resources: [{ nodePool: { id: "2" } }],
+    } as Project);
     await computeResourceCmp.setProps({ clusterId: "cluster" });
     await flushPromises();
     const select = computeResourceCmp.getComponent<typeof RunaiSelect>(".gpu-model-select");

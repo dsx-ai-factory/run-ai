@@ -142,6 +142,8 @@ describe("hybrid-compute-resource-section.vue", () => {
       { id: "4", name: "restricted", clusterId: "cluster", gpuTypes: [{ type: "H100", totalDevices: 1 }] },
     ]);
     const project = vi.spyOn(orgUnitService, "getProject").mockResolvedValue({
+      id: "project",
+      clusterId: "cluster",
       resources: [
         { nodePool: { id: "1" }, gpu: { limit: 0 } },
         { nodePool: { id: "3", name: "cpu" } },
@@ -187,7 +189,7 @@ describe("hybrid-compute-resource-section.vue", () => {
     const project = vi
       .spyOn(orgUnitService, "getProject")
       .mockReturnValueOnce(previous)
-      .mockResolvedValue({ resources: [{ nodePool: { id: "new" } }] } as Project);
+      .mockResolvedValue({ id: "current", clusterId: "cluster", resources: [{ nodePool: { id: "new" } }] } as Project);
     const inventory = vi.spyOn(clusterService, "getNodepoolsMinimal").mockResolvedValue([
       { id: "old", name: "old", clusterId: "cluster", gpuTypes: [{ type: "A100", totalDevices: 1 }] },
       { id: "new", name: "new", clusterId: "cluster", gpuTypes: [{ type: "H100", totalDevices: 1 }] },
@@ -202,7 +204,7 @@ describe("hybrid-compute-resource-section.vue", () => {
         { label: "H100", value: "H100", disable: false },
       ];
       expect(selector.props("options")).toEqual(currentOptions);
-      finishPrevious({ resources: [{ nodePool: { id: "old" } }] } as Project);
+      finishPrevious({ id: "previous", clusterId: "cluster", resources: [{ nodePool: { id: "old" } }] } as Project);
       await flushPromises();
       expect(selector.props("options")).toEqual(currentOptions);
       expect(inventory).toHaveBeenCalledTimes(1);
@@ -259,6 +261,8 @@ describe("hybrid-compute-resource-section.vue", () => {
     ];
     const inventory = vi.spyOn(clusterService, "getNodepoolsMinimal").mockResolvedValue(pools);
     const project = vi.spyOn(orgUnitService, "getProject").mockResolvedValue({
+      id: "project",
+      clusterId: "cluster",
       resources: pools.slice(0, 3).map(({ id }) => ({ nodePool: { id } })),
     } as Project);
     const saved = ["west", "east"];
@@ -283,6 +287,8 @@ describe("hybrid-compute-resource-section.vue", () => {
   it("keeps authorized named pools addable when GPU inventory is unavailable", async () => {
     const inventory = vi.spyOn(clusterService, "getNodepoolsMinimal").mockRejectedValue(new Error("unavailable"));
     const project = vi.spyOn(orgUnitService, "getProject").mockResolvedValue({
+      id: "project",
+      clusterId: "cluster",
       resources: [{ nodePool: { id: "1", name: "cpu" }, gpu: { limit: 0 } }],
     } as Project);
     try {
