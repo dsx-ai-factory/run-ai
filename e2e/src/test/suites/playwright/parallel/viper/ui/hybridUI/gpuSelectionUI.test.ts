@@ -876,7 +876,7 @@ for (const viewport of gpuParityViewports) {
             );
 
             test(
-                'quick drops keep the pool names in the released priority slots in both directions',
+                'quick drops keep the pool names in the released priority slots and allow the first Create click',
                 figma('trainingWorker', 'poolBehavior'),
                 async ({ page, openTraining }) => {
                     const names = ['east', 'west', 'north', 'south'];
@@ -889,10 +889,18 @@ for (const viewport of gpuParityViewports) {
                     await openTraining();
                     await selectGpuModel(page, 'A100');
                     await setDevices(page, 1);
+                    await page.getByRole('textbox', { name: 'Image URL' }).fill('registry.k8s.io/pause:3.10');
                     const table = page.getByRole('table', { name: 'Node pool scheduling priority' });
                     const rows = table.locator('tbody tr');
                     await expect(rows.locator('.pool-name')).toHaveText(names);
                     await table.scrollIntoViewIfNeeded();
+                    const tableClicks = await table.evaluateHandle((element) => {
+                        const clicks: string[] = [];
+                        element.addEventListener('click', (event) => {
+                            clicks.push((event.target as Element).tagName);
+                        });
+                        return clicks;
+                    });
 
                     for (const [from, to, expected] of [
                         [0, 3, ['west', 'north', 'south', 'east']],
@@ -910,7 +918,6 @@ for (const viewport of gpuParityViewports) {
                         await page.mouse.move(x, y);
                         await page.mouse.down();
                         await page.mouse.move(x, y + Math.sign(to - from) * 8, { steps: 4 });
-                        await page.mouse.move(x, target.y + target.height / 2, { steps: 3 });
                         const preview = page.locator('body > .pool-drag-preview');
                         await expect(preview).toBeVisible();
                         const landing = await table
@@ -932,6 +939,7 @@ for (const viewport of gpuParityViewports) {
                                     );
                                 })
                             }));
+                        await page.mouse.move(x, target.y + target.height / 2);
                         await page.mouse.up();
                         const positions = await landing.evaluate((sample) => sample.frames);
                         await landing.dispose();
@@ -941,9 +949,14 @@ for (const viewport of gpuParityViewports) {
                         await expect(preview).toHaveCount(0);
                         await expect(rows.locator('.pool-name')).toHaveText([...expected]);
                     }
-                    // Sortable can suppress the next click after a quick drop. Click into the field before filling it.
-                    await page.getByRole('textbox', { name: 'Image URL' }).click();
-                    expect((await previewSpec(page)).nodePools).toEqual(['south', 'west', 'north', 'east']);
+                    expect(await tableClicks.jsonValue()).toEqual([]);
+                    await tableClicks.dispose();
+                    const request = await captureBlockedWorkloadSubmission(
+                        page,
+                        '/api/v1/workloads/trainings',
+                        page.getByRole('button', { name: /^Create training$/i })
+                    );
+                    expect(request.postDataJSON().spec.nodePools).toEqual(['south', 'west', 'north', 'east']);
                 }
             );
 
