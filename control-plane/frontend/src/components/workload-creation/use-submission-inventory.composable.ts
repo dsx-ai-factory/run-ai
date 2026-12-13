@@ -23,7 +23,8 @@ async function loadClusterPools(clusterId: string, current: () => boolean): Prom
     page = await clusterService.getNodepoolsMinimal(filter, undefined, undefined, pools.length, PAGE_SIZE);
     pools.push(...page);
   } while (current() && page.length === PAGE_SIZE);
-  return pools;
+  // Filter after pagination so every consumer sees the same cluster and offsets count all returned rows.
+  return pools.filter((pool) => pool.clusterId === clusterId);
 }
 
 function useScopedData<T>(source: () => string | undefined, load: (id: string, current: () => boolean) => Promise<T>) {

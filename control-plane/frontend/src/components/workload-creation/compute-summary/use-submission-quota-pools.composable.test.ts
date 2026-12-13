@@ -191,6 +191,49 @@ describe("submission quota pools", () => {
     expect(orgUnitService.getProject).not.toHaveBeenCalled();
   });
 
+  it("excludes foreign pools from both the asset summary and the GPU selector without shifting pagination", async () => {
+    const foreign = {
+      ...pool("default", Mode.Guaranteed, "other"),
+      id: "foreign-default",
+      gpuTypes: [{ type: "H100", totalDevices: 8, gpuMemoryBytes: 80e9 }],
+    };
+    vi.mocked(clusterService.getNodepoolsMinimal)
+      .mockResolvedValueOnce([foreign, ...Array.from({ length: 499 }, (_, i) => pool(String(i)))])
+      .mockResolvedValueOnce([pool("default")]);
+    const state = setup();
+    state.asset.value = true;
+    state.clusterId.value = "cluster";
+    await flushPromises();
+
+    expect(clusterService.getNodepoolsMinimal).toHaveBeenLastCalledWith(
+      ["clusterId==cluster"],
+      undefined,
+      undefined,
+      500,
+      500,
+    );
+    expect(state.pools.value).toHaveLength(500);
+    expect(state.worker.gpuTypes.value).toEqual(["A100"]);
+    expect(state.worker.projectPools.value).toHaveLength(500);
+  });
+
+  it("ignores a different cluster even if its pool has the same ID as a project resource", async () => {
+    vi.mocked(clusterService.getNodepoolsMinimal).mockResolvedValue([
+      pool("guaranteed"),
+      {
+        ...pool("guaranteed", Mode.Guaranteed, "other"),
+        gpuTypes: [{ type: "H100", totalDevices: 4, gpuMemoryBytes: 80e9 }],
+      },
+    ]);
+    const state = setup(project);
+    state.names.value = ["guaranteed"];
+    await flushPromises();
+
+    expect(state.pools.value[0].gpuTypes).toEqual(inventory);
+    expect(state.worker.gpuTypes.value).toEqual(["A100"]);
+    expect(state.worker.projectPools.value).toHaveLength(1);
+  });
+
   it("uses the same hardware as the asset selector, including non-default pools, without quota data", async () => {
     const h100 = [{ type: "H100", totalDevices: 2, gpuMemoryBytes: 80e9 }];
     vi.mocked(clusterService.getNodepoolsMinimal).mockResolvedValue([

@@ -99,11 +99,8 @@ export function provideSubmissionQuotaPools(
 
   // Form edits can replace the selection array on every keystroke. Only reindex when the data changes.
   const indexes = computed(() => {
-    const id = source.clusterId.value;
     const current = isAsset?.() ? selected.value : quota.project.value;
-    const byName = new Map(
-      source.inventory.value?.filter((pool) => pool.clusterId === id).map((pool) => [pool.name, pool]),
-    );
+    const byName = new Map(source.inventory.value?.map((pool) => [pool.name, pool]));
     const resources = new Map(current?.resources?.map((resource) => [resource.nodePool?.id, resource.gpu]));
     const statuses = new Map(current?.status?.nodePoolQuotaStatuses?.map((status) => [status.nodePoolId, status]));
     const defaults = current?.effective?.defaultNodePools ?? current?.defaultNodePools;
