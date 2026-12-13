@@ -9,9 +9,11 @@ import { detectInstallerPlatform, getInstallVariant, isGuidedInstallerSupported 
 
 describe("isGuidedInstallerSupported", () => {
   it.each([
+    ["3.0", true],
+    ["3.0.26", true],
     ["3.1", true],
     ["3.2.1", true],
-    ["3.0", false],
+    ["2.26", false],
     ["2.24", false],
     ["master", true],
     ["", false],
@@ -23,14 +25,14 @@ describe("isGuidedInstallerSupported", () => {
 
 describe("getInstallVariant", () => {
   it("uses the legacy Helm instructions below the guided threshold, whatever the type", () => {
-    expect(getInstallVariant("3.0", EClusterInstallationTypes.GUIDED)).toBe(EClusterInstallVariant.LEGACY_HELM);
+    expect(getInstallVariant("2.26", EClusterInstallationTypes.GUIDED)).toBe(EClusterInstallVariant.LEGACY_HELM);
     expect(getInstallVariant("2.24", undefined)).toBe(EClusterInstallVariant.LEGACY_HELM);
   });
 
   it("offers guided (default) and manual Helm from the guided threshold", () => {
-    expect(getInstallVariant("3.1", undefined)).toBe(EClusterInstallVariant.GUIDED);
-    expect(getInstallVariant("3.1", EClusterInstallationTypes.GUIDED)).toBe(EClusterInstallVariant.GUIDED);
-    expect(getInstallVariant("3.1", EClusterInstallationTypes.MANUAL)).toBe(EClusterInstallVariant.MANUAL_HELM);
+    expect(getInstallVariant("3.0", undefined)).toBe(EClusterInstallVariant.GUIDED);
+    expect(getInstallVariant("3.0", EClusterInstallationTypes.GUIDED)).toBe(EClusterInstallVariant.GUIDED);
+    expect(getInstallVariant("3.0", EClusterInstallationTypes.MANUAL)).toBe(EClusterInstallVariant.MANUAL_HELM);
   });
 
   it("keeps the legacy Helm instructions for multi-tenant", () => {

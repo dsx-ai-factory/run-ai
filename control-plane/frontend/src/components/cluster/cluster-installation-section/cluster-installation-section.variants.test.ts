@@ -37,8 +37,8 @@ function mountSection(version: string, installationType?: EClusterInstallationTy
 }
 
 describe("cluster-installation-section variants", () => {
-  it("<3.1: system and network requirements sentence, run-commands line and the Helm command", () => {
-    const wrapper = mountSection("2.24");
+  it("<3.0: system and network requirements sentence, run-commands line and the Helm command", () => {
+    const wrapper = mountSection("2.26");
 
     expect(wrapper.find('[aid="installation-prerequisites-intro"]').text()).toContain("system");
     expect(wrapper.find('[aid="installation-prerequisites-intro"]').text()).toContain("network");
@@ -47,8 +47,8 @@ describe("cluster-installation-section variants", () => {
     expect(wrapper.find('[aid="guided-install-box"]').exists()).toBe(false);
   });
 
-  it(">=3.1 manual: Preparations sentence instead of system/network, same Helm command", () => {
-    const wrapper = mountSection("3.1", EClusterInstallationTypes.MANUAL);
+  it(">=3.0 manual: Preparations sentence instead of system/network, same Helm command", () => {
+    const wrapper = mountSection("3.0", EClusterInstallationTypes.MANUAL);
     const intro = wrapper.find('[aid="installation-prerequisites-intro"]').text();
 
     expect(intro).toContain("Preparations");
@@ -58,8 +58,8 @@ describe("cluster-installation-section variants", () => {
     expect(wrapper.find('[aid="guided-install-box"]').exists()).toBe(false);
   });
 
-  it(">=3.1 guided: no intro sentence, divider or run-commands line; two numbered blocks from the server", () => {
-    const wrapper = mountSection("3.1", EClusterInstallationTypes.GUIDED);
+  it(">=3.0 guided: no intro sentence, divider or run-commands line; two numbered blocks from the server", () => {
+    const wrapper = mountSection("3.0", EClusterInstallationTypes.GUIDED);
 
     expect(wrapper.find('[aid="installation-prerequisites-intro"]').exists()).toBe(false);
     expect(wrapper.find('[aid="installation-run-commands-text"]').exists()).toBe(false);
@@ -74,7 +74,7 @@ describe("cluster-installation-section variants", () => {
   });
 
   it("guided selected but the server returned no guided commands: falls back to the Helm instructions", () => {
-    const wrapper = mountSection("3.1", EClusterInstallationTypes.GUIDED, { installationStr: "helm upgrade -i x" });
+    const wrapper = mountSection("3.0", EClusterInstallationTypes.GUIDED, { installationStr: "helm upgrade -i x" });
 
     expect(wrapper.find('[aid="guided-install-box"]').exists()).toBe(false);
     expect(wrapper.find('[aid="installation-prerequisites-intro"]').text()).toContain("Preparations");

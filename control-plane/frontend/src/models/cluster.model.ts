@@ -79,7 +79,7 @@ export enum EClusterErrorMessage {
 
 export const clusterNewInstallerThreshold = "2.15";
 // First cluster version for which the server returns the guided installation (runai-installer) commands.
-export const clusterGuidedInstallerThreshold = "3.1";
+export const clusterGuidedInstallerThreshold = "3.0";
 export const TEST_ENV_VERSION = "master";
 export const CLUSTER_PR_TO_MASTER_VERSION_PREFIX = "0.0.0";
 export const TRAINING_DISTRIBUTED_MIN_VERSION = "2.13";
