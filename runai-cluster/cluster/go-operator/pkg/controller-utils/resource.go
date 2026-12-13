@@ -52,7 +52,7 @@ func CreateOrUpdateWithOptionsIfNeeded(ctx context.Context, k8sClient client.Cli
 	}
 
 	if found {
-		if specsDiffer(existingResource, resource) {
+		if specsDiffer(existingResource, resource) || ownerRefDrift(existingResource, resource) {
 			logger.Info(fmt.Sprintf("updating resource [%s/%s/%s]",
 				resource.GetNamespace(),
 				utils.ResourceStructType(resource),
@@ -121,6 +121,16 @@ func specsDiffer(existing, desired client.Object) bool {
 	}
 	desiredSpec, _ := specField(desired)
 	return !equality.Semantic.DeepEqual(existingSpec, desiredSpec)
+}
+
+// ownerRefDrift reports whether the existing object still carries a RunaiConfig owner reference
+// that the desired object does not set. specsDiffer ignores metadata, so without this a reference
+// the operator stopped setting (see ownResources in CreateOrUpdateResources) would never be removed.
+// Only the RunaiConfig reference is considered, so owner references added by other controllers are
+// not fought over.
+func ownerRefDrift(existing, desired client.Object) bool {
+	return HasOwnerReferenceOfKind(existing, runaiv1.Group, runaiv1.RunaiConfigKind) &&
+		!HasOwnerReferenceOfKind(desired, runaiv1.Group, runaiv1.RunaiConfigKind)
 }
 
 // specField returns obj.Spec via reflection, or (nil, false) if the type has no

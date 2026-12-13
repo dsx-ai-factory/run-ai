@@ -20,14 +20,6 @@ Before you start, make sure:
 * The project has an assigned quota of at least 1 GPU.
 * [Knative](../../../installation-and-configuration/installation/guided-installation/prerequisites-and-features.md#standard-inference) is properly installed by your administrator.
 
-<Note>
-
-**Note**
-
-Flexible workload submission is enabled by default. If unavailable, contact your administrator to enable it under **General settings** → Workloads → Flexible workload submission.
-
-</Note>
-
 ## Step 1: Logging In
 
 <Tabs>
@@ -68,7 +60,7 @@ The container images used in this example are publicly available and do not requ
 
 <Tabs>
 
-<Tab title="UI - Flexible">
+<Tab title="UI">
 
 1. Go to Workload manager → Workloads
 2. Click **+NEW WORKLOAD** and select **Inference**
@@ -98,53 +90,6 @@ The container images used in this example are publicly available and do not requ
     * Set the conditions for creating a new replica to **Concurrency (Requests)** and the **value** to 3
     * Set when the replicas should be automatically scaled down to zero to **After 5 minutes of inactivity**
 14. Click **CREATE INFERENCE**
-
-This would start a triton inference server with a maximum of 2 instances, each instance consumes half a GPU.
-
-</Tab>
-
-<Tab title="UI - Original">
-
-1. Go to Workload manager → Workloads.
-2. Click **+NEW WORKLOAD** and select **Inference**
-3. Select under which **cluster** to create the workload
-4. Select the **project** in which your workload will run
-5. Select **custom** inference from **Inference type** (if applicable)
-6. Enter a unique **name** for the workload. If the name already exists in the project, you will be requested to submit a different name.
-7.  Click **CONTINUE**
-
-    In the next step:
-8.  Create an environment for your workload
-
-    * Click **+NEW ENVIRONMENT**
-    * Enter a **name** for the environment. The name must be unique.
-    * Enter the **Image URL** - `nvcr.io/nvidia/tritonserver:26.02-py3`
-    * Set the runtime settings for the environment. Click **+COMMAND & ARGUMENTS** and add the following:
-      * Enter the command: `/bin/bash -c`
-      * Enter the arguments (include the surrounding quotation marks): `"mkdir -p /models/mnist/1 && wget -q -O /models/mnist/1/model.onnx https://github.com/onnx/models/raw/main/validated/vision/classification/mnist/model/mnist-12.onnx && tritonserver --model-repository=/models --strict-model-config=false --allow-metrics=true --allow-gpu-metrics=true"`
-    * Set the inference **serving endpoint** to **HTTP** and the container port to `8000`
-    * Click **CREATE ENVIRONMENT**
-
-    The newly created environment will be selected automatically
-9.  Select the **‘half-gpu’** compute resource for your workload
-
-    * If ‘half-gpu’ is not displayed in the gallery, follow the below steps:
-      * Click **+NEW COMPUTE RESOURCE**
-      * Enter a **name** for the compute resource. The name must be unique.
-      * Set **GPU devices** per pod - 1
-      * Enable **GPU fractioning** to set the GPU memory per device
-        * Select **% (of device) -** Fraction of a GPU device’s memory
-        * Set the memory **Request** - 50 (the workload will allocate 50% of the GPU memory)
-      * Optional: set the **CPU compute** per pod - 0.1 cores (default)
-      * Optional: set the **CPU memory** per pod - 100 MB (default)
-      * Click **CREATE COMPUTE RESOURCE**
-
-    The newly created compute resource will be selected automatically
-10. Under **Replica autoscaling**:
-    * Set a **minimum** of 0 replicas and **maximum** of 2 replicas
-    * Set the conditions for creating a new replica to **Concurrency (Requests)** and set the **value** to 3
-    * Set when the replicas should be automatically scaled down to zero to **After 5 minutes of inactivity**
-11. Click **CREATE INFERENCE**
 
 This would start a triton inference server with a maximum of 2 instances, each instance consumes half a GPU.
 
@@ -237,7 +182,7 @@ In this step, you'll test the deployed model by sending a request to the inferen
 
 <Tabs>
 
-<Tab title="UI - Flexible">
+<Tab title="UI">
 
 1. Go to the Workload manager → Workloads.
 2. Click COLUMNS and select **Connections.**
@@ -261,46 +206,6 @@ In this step, you'll test the deployed model by sending a request to the inferen
       * Set **CPU compute** per pod - 0.1 cores
       * Set the **CPU memory** per pod - 100 MB (default)
 14. Click **CREATE TRAINING**
-
-</Tab>
-
-<Tab title="UI - Original">
-
-1. Go to the Workload manager → Workloads.
-2. Click COLUMNS and select **Connections.**
-3. Select the link under the Connections column for the inference workload created in [Step 2](inference-quickstart.md#step-2-submitting-an-inference-workload)
-4. In the **Connections Associated with Workload form,** copy the URL under the **Address** column
-5. Click **+NEW WORKLOAD** and select **Training**
-6. Select the **cluster** and **project** where the inference workload was created
-7. Under **Workload architecture**, select **Standard**
-8. Select **Start from scratch** to launch a new workload quickly
-9. Enter a unique **name** for the workload. If the name already exists in the project, you will be requested to submit a different name.
-10. Click **CONTINUE**
-
-    In the next step:
-11. Create an environment for your workload
-
-    * Click **+NEW ENVIRONMENT**
-    * Enter quick-start as the **name** for the environment. The name must be unique.
-    * Enter the **Image URL** - `nvcr.io/nvidia/tritonserver:26.02-py3-sdk`
-    * Set the runtime settings for the environment. Click **+COMMAND & ARGUMENTS** and add the following:
-      * Enter the command: `perf_analyzer`
-      * Enter the arguments: `-m mnist -p 3600000 -u <INFERENCE-ENDPOINT> -i http`. Make sure to replace the inference endpoint with the **Address** you retrieved above.
-    * Click **CREATE ENVIRONMENT**
-
-    The newly created environment will be selected automatically
-12. Select the **‘cpu-only’** compute resource for your workspace
-
-    * If ‘cpu-only’ is not displayed in the gallery, follow the below steps:
-      * Click **+NEW COMPUTE RESOURCE**
-      * Enter cpu-only as the **name** for the compute resource. The name must be unique.
-      * Set **GPU devices** per pod - 0
-      * Set **CPU compute** per pod - 0.1 cores
-      * Set the **CPU memory** per pod - 100 MB (default)
-      * Click **CREATE COMPUTE RESOURCE**
-
-    The newly created compute resource will be selected automatically
-13. Click **CREATE TRAINING**
 
 </Tab>
 
