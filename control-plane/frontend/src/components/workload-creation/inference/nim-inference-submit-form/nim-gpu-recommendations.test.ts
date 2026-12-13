@@ -9,6 +9,8 @@ import {
   getNimRecommendationRequest,
   getGpuRecommendations,
   applyGpuRecommendation,
+  applyGpuSettings,
+  getGpuSettings,
   gpuRecommendationToDrawerItem,
 } from "./nim-gpu-recommendations";
 
@@ -116,6 +118,15 @@ describe("NIM GPU recommendations", () => {
         cpuCoreRequest: 4,
         cpuMemoryRequest: "16G",
       },
+    });
+  });
+
+  it("restores the original node pool priorities when clearing a recommendation and keeps CPU edits", () => {
+    const original = { gpuType: "A100", nodePools: ["west", "east"], compute: { gpuDevicesRequest: 1 } };
+    const edited = { gpuType: "H100", nodePools: ["north"], compute: { gpuDevicesRequest: 2, cpuCoreRequest: 4 } };
+    expect(applyGpuSettings(edited, getGpuSettings(original))).toEqual({
+      ...original,
+      compute: { gpuDevicesRequest: 1, cpuCoreRequest: 4 },
     });
   });
 

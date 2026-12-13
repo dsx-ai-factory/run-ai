@@ -7,6 +7,7 @@ import { orgUnitService } from "@/services/control-plane/org-unit.service/org-un
 import { clusterService } from "@/services/control-plane/cluster.service/cluster.service";
 import { NodepoolSortFilterFields, type NodepoolMinimal } from "@/swagger-models/cluster-service-client";
 import type { StringOption } from "@/swagger-models/policy-service-client";
+import type { UnifiedPolicyInfoPerReplicaType } from "@/swagger-models/workloads-client";
 import { filterUtil } from "@/utils/filter.util/filter.util";
 
 export function useProjectGpuInventory(
@@ -87,8 +88,29 @@ export function useProjectGpuInventory(
     const members = new Set([...projectResourceNames.value, ...(inventory.value ?? []).map((pool) => pool.name)]);
     return unrestrictedProject.value ? [...members] : allowed.filter((name) => members.has(name));
   });
+  function nodePoolsForGpuType(
+    gpuType: string | undefined,
+    current: string[] | null | undefined,
+    policy?: UnifiedPolicyInfoPerReplicaType | null,
+  ) {
+    const allowed = addablePoolNames.value;
+    if (!allowed || !inventory.value || policy?.rules?.nodePools?.canEdit === false) return current;
+    const allowedSet = new Set(allowed);
+    const initialOrder =
+      unrestrictedProject.value && current?.length ? current : (policy?.defaults?.nodePools ?? allowed);
+    const priorities = new Set(initialOrder.filter((name) => allowedSet.has(name)));
+    if (gpuType) {
+      const matching = new Set(
+        projectPools.value.filter((pool) => pool.gpuTypes?.some((gpu) => gpu.type === gpuType)).map((pool) => pool.name),
+      );
+      for (const name of allowed) {
+        if (matching.has(name)) priorities.add(name);
+      }
+    }
+    return [...priorities];
+  }
   return {
-    unrestrictedProject,
+    nodePoolsForGpuType,
     projectPools,
     addablePoolNames,
     gpuTypes,

@@ -521,32 +521,8 @@ export default defineComponent({
       if (value === (this.workloadSpec.gpuType || "any")) return;
       const gpuType = value === "any" ? undefined : value;
       const spec = { ...this.workloadSpec, gpuType };
-      const allowed = this.addablePoolNames;
-      if (
-        allowed &&
-        this.inventoryReady &&
-        !this.sectionDisabled &&
-        !this.hideSpecificSections?.nodes &&
-        !this.disableFields?.nodePools &&
-        this.nodePoolsPolicy?.rules?.canEdit !== false
-      ) {
-        const allowedNames = new Set(allowed);
-        const initialOrder =
-          this.unrestrictedProject && spec.nodePools?.length
-            ? spec.nodePools
-            : (this.nodePoolsPolicy?.defaults ?? allowed);
-        const priorities = new Set(initialOrder.filter((name) => allowedNames.has(name)));
-        if (gpuType) {
-          const matching = new Set(
-            this.projectPools
-              .filter((pool) => pool.gpuTypes?.some((gpu) => gpu.type === gpuType))
-              .map((pool) => pool.name),
-          );
-          for (const name of allowed) {
-            if (matching.has(name)) priorities.add(name);
-          }
-        }
-        spec.nodePools = [...priorities];
+      if (!this.sectionDisabled && !this.hideSpecificSections?.nodes && !this.disableFields?.nodePools) {
+        spec.nodePools = this.nodePoolsForGpuType(gpuType, spec.nodePools, this.policy);
       }
       this.$emit("update", spec);
     },

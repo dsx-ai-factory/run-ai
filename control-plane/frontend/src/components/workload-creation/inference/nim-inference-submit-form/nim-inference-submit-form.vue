@@ -495,12 +495,23 @@ export default defineComponent({
       this.recommendationsRevealed = true;
       sessionStorage.setItem(STORAGE_KEYS.NIM_GPU_RECOMMENDATIONS_DISPLAYED, "true");
     },
+    applyRecommendation(recommendation: IGpuRecommendation): void {
+      const spec = applyGpuRecommendation(this.modelValue.spec, recommendation);
+      if (!this.uiState.isWorkloadTemplate) {
+        spec.nodePools = this.gpuInventory.nodePoolsForGpuType(
+          recommendation.gpuType,
+          spec.nodePools,
+          this.policy?.policyData,
+        );
+      }
+      this.handleWorkloadSpecUpdate(spec);
+    },
     resetCompute(): void {
       if (!this.selectedRecommendation) {
         this.$emit(EEmitName.ResetCompute);
         return;
       }
-      this.handleWorkloadSpecUpdate(applyGpuRecommendation(this.modelValue.spec, this.selectedRecommendation));
+      this.applyRecommendation(this.selectedRecommendation);
     },
     clearCompute(): void {
       if (!this.previousGpuSettings) {
@@ -524,7 +535,7 @@ export default defineComponent({
         this.previousGpuSettings ??= getGpuSettings(this.modelValue.spec);
         this.selectedRecommendation = recommendation;
         this.$emit(EEmitName.DetachComputeAsset);
-        this.handleWorkloadSpecUpdate(applyGpuRecommendation(this.modelValue.spec, recommendation));
+        this.applyRecommendation(recommendation);
         this.closeDrawer();
         return;
       }

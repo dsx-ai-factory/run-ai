@@ -116,6 +116,7 @@ export function gpuRecommendationToDrawerItem(recommendation: IGpuRecommendation
 export function getGpuSettings(spec: IUISuperWorkloadSpec) {
   return {
     gpuType: spec.gpuType,
+    nodePools: spec.nodePools,
     gpuDevicesRequest: spec.compute?.gpuDevicesRequest,
     gpuComputeMode: spec.compute?.gpuComputeMode,
     gpuRequestType: spec.compute?.gpuRequestType,
@@ -127,8 +128,8 @@ export function getGpuSettings(spec: IUISuperWorkloadSpec) {
 }
 
 export function applyGpuSettings(spec: IUISuperWorkloadSpec, settings: ReturnType<typeof getGpuSettings>) {
-  const { gpuType, ...compute } = settings;
-  return { ...spec, gpuType, compute: { ...spec.compute, ...compute } };
+  const { gpuType, nodePools, ...compute } = settings;
+  return { ...spec, gpuType, nodePools, compute: { ...spec.compute, ...compute } };
 }
 
 export function applyGpuRecommendation(spec: IUISuperWorkloadSpec, recommendation: IGpuRecommendation) {
@@ -137,6 +138,7 @@ export function applyGpuRecommendation(spec: IUISuperWorkloadSpec, recommendatio
   const memory = memoryBytes % GB === 0 ? memoryBytes / GB + "G" : Math.ceil(memoryBytes / MB) + "M";
   return applyGpuSettings(spec, {
     gpuType: recommendation.gpuType,
+    nodePools: spec.nodePools,
     gpuDevicesRequest: recommendation.gpuCount,
     gpuComputeMode: spec.compute?.gpuComputeMode,
     gpuRequestType: fractional ? GpuRequestType.Memory : undefined,
