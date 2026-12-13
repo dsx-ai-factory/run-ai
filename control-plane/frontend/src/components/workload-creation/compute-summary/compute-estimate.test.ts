@@ -1,0 +1,186 @@
+/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+import { describe, expect, it } from "vitest";
+import { ENodePoolSchedulingMode as Mode } from "@/models/node-pool.model";
+import { DistributedFramework, GpuRequestType } from "@/swagger-models/workloads-client";
+import { computeSummaryInput } from "./compute-summary-input";
+import { estimateCompute, formatGpu, formatMemory, formatRange } from "./compute-estimate";
+import type { ISubmissionQuotaPool } from "./use-submission-quota-pools.composable";
+
+const mixed: ISubmissionQuotaPool = {
+  name: "mixed",
+  mode: Mode.Guaranteed,
+  guaranteed: 3,
+  allocated: 0.25,
+  limit: 3,
+  gpuTypes: [
+    { type: "A100", gpuMemoryBytes: 40e9, totalDevices: 8, maxDevicesPerNode: 4 },
+    { type: "A100", gpuMemoryBytes: 80e9, totalDevices: 4, maxDevicesPerNode: 2 },
+    { type: "H100", gpuMemoryBytes: 96e9, totalDevices: 1 },
+  ],
+};
+const memory = {
+  gpuRequestType: GpuRequestType.Memory,
+  gpuDevicesRequest: 2,
+  gpuMemoryRequest: "20G",
+  gpuMemoryLimit: "80G",
+};
+const fractional = {
+  gpuRequestType: GpuRequestType.Portion,
+  gpuDevicesRequest: 2,
+  gpuPortionRequest: 0.25,
+  gpuPortionLimit: 0.75,
+};
+const whole = { gpuDevicesRequest: 1 };
+
+describe("compute estimate", () => {
+  it("charges whole devices and translates only a selected model into per-device memory", () => {
+    const any = estimateCompute(computeSummaryInput({ compute: whole }), [mixed]);
+    expect(any.requested).toEqual({ low: 1, high: 1 });
+    expect(any.groups[0].bytes).toBeUndefined();
+    const named = estimateCompute(computeSummaryInput({ compute: whole, gpuType: "H100" }), [mixed]);
+    expect(named.groups[0].bytes).toEqual({ low: 96e9, high: 96e9 });
+  });
+
+  it("uses the memory portion per device, then multiplies by devices and concurrent pods", () => {
+    const input = computeSummaryInput({ compute: fractional, gpuType: "A100", parallelism: 3 });
+    const result = estimateCompute(input, [mixed]);
+    expect(result.groups[0]).toMatchObject({
+      bytes: { low: 10e9, high: 20e9 },
+      perPod: { low: 0.5, high: 0.5 },
+      higherGpuLimit: true,
+    });
+    expect(result.requested).toEqual({ low: 1.5, high: 1.5 });
+  });
+
+  it("uses the largest and smallest fitting cards for the low and high estimates, independent of the limit", () => {
+    const input = computeSummaryInput({ compute: memory, autoscaling: { minReplicas: 2, maxReplicas: 5 } });
+    const result = estimateCompute(input, [mixed]);
+    expect(result.groups[0]).toMatchObject({
+      bytes: { low: 20e9, high: 20e9 },
+      fraction: { low: 0.25, high: 0.5 },
+      perPod: { low: 0.5, high: 1 },
+    });
+    expect(result.scaling).toBe("replicas");
+    expect(result.requested).toEqual({ low: 1, high: 2 });
+    expect(result.min).toEqual(result.requested);
+    expect(result.max).toEqual({ low: 2.5, high: 5 });
+  });
+
+  it("excludes undersized cards, accepting exact memory and per-node device boundaries", () => {
+    const input = computeSummaryInput({ gpuType: "A100", compute: { ...memory, gpuMemoryRequest: "80G" } });
+    expect(estimateCompute(input, [mixed]).requested).toEqual({ low: 2, high: 2 });
+  });
+
+  it.each([
+    { gpuType: "V100", compute: whole },
+    { gpuType: "A100", compute: { ...memory, gpuMemoryRequest: "81G" } },
+    { gpuType: "A100", compute: { gpuDevicesRequest: 5 } },
+    { gpuType: "H100", compute: { gpuDevicesRequest: 2 } },
+  ])("identifies incompatible models, memory and per-node counts for %j", (spec) => {
+    const result = estimateCompute(computeSummaryInput(spec), [mixed, { ...mixed, name: "cpu", gpuTypes: [] }]);
+    expect(result.incompatible).toEqual(["mixed", "cpu"]);
+    expect(result.quota).toBeUndefined();
+  });
+
+  it("keeps a zero replica minimum and marks unknown memory costs unavailable without inventing a fit warning", () => {
+    const input = computeSummaryInput({ compute: memory, autoscaling: { minReplicas: 0, maxReplicas: 3 } });
+    const result = estimateCompute(input, [
+      mixed,
+      { ...mixed, name: "unreported", gpuTypes: [{ type: "A100", totalDevices: 8 }] },
+      { name: "unknown", mode: Mode.Unknown },
+    ]);
+    expect(result.min).toEqual({ low: 0, high: 0 });
+    expect(result.max).toBeUndefined();
+    expect(result.quota).toBeUndefined();
+    expect(result.incompatible).toEqual([]);
+  });
+
+  it("keeps fixed costs when hardware metadata is unavailable and avoids partial quota totals", () => {
+    const input = computeSummaryInput({ compute: fractional });
+    const missing = estimateCompute(input, []);
+    expect(missing.requested).toEqual({ low: 0.5, high: 0.5 });
+    expect(missing.quota).toBeUndefined();
+    const ranked = { ...mixed, name: "ranked", mode: Mode.Ranked, guaranteed: 0, allocated: undefined };
+    const partial = estimateCompute(input, [mixed, ranked]);
+    expect(partial.quota).toMatchObject({ guaranteed: 3, inUse: undefined });
+  });
+
+  it("counts eligible guarantees and allocation once across a mixed scheduling-mode selection", () => {
+    const input = computeSummaryInput({ compute: whole, nodePools: ["mixed", "ranked", "proportional"] });
+    const pools = [
+      mixed,
+      { ...mixed, mode: Mode.Ranked, name: "ranked", guaranteed: 0, allocated: 0.5 },
+      { ...mixed, mode: Mode.Proportional, name: "proportional", guaranteed: 0, allocated: 1 },
+      { ...mixed, name: "unselected" },
+    ];
+    expect(estimateCompute(input, pools).quota).toMatchObject({ guaranteed: 3, inUse: 1.75, overQuotaAllowed: true });
+    expect(estimateCompute(input, [mixed]).quota?.overQuotaAllowed).toBe(false);
+  });
+
+  it("adds an elastic PyTorch worker range to the fixed master without doubling shared pool quota", () => {
+    const input = computeSummaryInput(
+      {
+        distributedFramework: DistributedFramework.PyTorch,
+        numWorkers: 3,
+        minReplicas: 2,
+        maxReplicas: 7,
+        compute: fractional,
+      },
+      { compute: whole },
+    );
+    const result = estimateCompute(input, [mixed]);
+    expect(result.scaling).toBe("workers");
+    expect(result.requested).toEqual({ low: 2.5, high: 2.5 });
+    expect(result.min).toEqual({ low: 2, high: 2 });
+    expect(result.max).toEqual({ low: 4.5, high: 4.5 });
+    expect(result.quota?.guaranteed).toBe(3);
+  });
+
+  it("excludes the MPI launcher's inherited GPU request and its separate CPU-only pool", () => {
+    const input = computeSummaryInput(
+      {
+        distributedFramework: DistributedFramework.Mpi,
+        numWorkers: 2,
+        compute: whole,
+        nodePools: ["mixed"],
+      },
+      { compute: whole, nodePools: ["launcher"] },
+    );
+    const result = estimateCompute(input, [mixed, { ...mixed, name: "launcher", gpuTypes: [] }]);
+    expect(result.requested).toEqual({ low: 2, high: 2 });
+    expect(result.incompatible).toEqual([]);
+    expect(result.quota?.guaranteed).toBe(3);
+  });
+
+  it("counts every distributed inference replica's leader and workers and de-duplicates incompatible pools", () => {
+    const input = computeSummaryInput({
+      replicas: 3,
+      workers: 2,
+      leader: { compute: whole, gpuType: "H100" },
+      worker: { compute: memory, gpuType: "A100" },
+    });
+    const result = estimateCompute(input, [mixed, { ...mixed, name: "cpu", gpuTypes: [] }]);
+    expect(result.incompatible).toEqual(["cpu"]);
+    expect(result.requested).toEqual({ low: 6, high: 9 });
+    expect(result.scaling).toBeUndefined();
+    expect(result.quota?.guaranteed).toBe(3);
+  });
+});
+
+describe("compute estimate formatting", () => {
+  it("keeps small positive quantities visible and collapses ranges with identical rounded ends", () => {
+    expect(formatGpu(0)).toBe("0");
+    expect(formatGpu(0.0001)).toBe("<0.001");
+    expect(formatRange({ low: 0.125, high: 0.12501 })).toBe("0.125");
+    expect(formatRange(undefined)).toBe("—");
+  });
+
+  it("labels decimal MB and GB ranges using the same unit at both ends", () => {
+    expect(formatMemory({ low: 125e6, high: 500e6 })).toBe("125–500 MB");
+    expect(formatMemory({ low: 1e9, high: 2.5e9 })).toBe("1–2.5 GB");
+  });
+});

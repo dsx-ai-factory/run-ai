@@ -1,0 +1,97 @@
+/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+import { Preemptibility } from "@/swagger-models/workloads-client";
+import { formatGpu, type TComputeEstimate } from "./compute-estimate";
+
+// Fractional requests can sum to slightly more than an exact guarantee or limit.
+function exceeds(amount: number, bound: number) {
+  return amount - bound > 1e-9;
+}
+
+export function quotaWarning(estimate: TComputeEstimate): string | undefined {
+  const { quota, min, max, groups, scaling, preemptibility } = estimate;
+  if (!quota || !max || !min || !max.high) return;
+
+  if (quota.guaranteed && quota.inUse == null) return;
+  const available = quota.guaranteed - (quota.inUse ?? 0);
+  if (!exceeds(max.high, available)) return;
+  const nonPreemptible = preemptibility === Preemptibility.NonPreemptible;
+  const distributedInference = groups[0].role === "leader";
+  const distributedTraining = groups[0].role === "worker";
+  // A scale-to-zero deployment still needs room for its first replica.
+  const startup = scaling ? min.high || groups[0].perPod?.high || max.high : max.high;
+  const canStartOverQuota = quota.overQuotaAllowed && !exceeds(startup, quota.limit);
+  const canScaleOverQuota = quota.overQuotaAllowed && !exceeds(max.high, quota.limit);
+  const scaleLimit =
+    canStartOverQuota && !canScaleOverQuota ? "The project GPU limit prevents scaling to the maximum." : undefined;
+  const startupNote = scaleLimit ? ` ${scaleLimit}` : "";
+
+  if (!quota.guaranteed) {
+    const reason = "The project has no guaranteed quota in the selected node pools.";
+    if (!canStartOverQuota)
+      return `${reason} The workload will remain pending. Select node pools with guaranteed quota.`;
+    if (nonPreemptible) {
+      return `${reason} The workload will remain pending. Select node pools with guaranteed quota or set the workload as preemptible.${startupNote}`;
+    }
+    if (distributedInference)
+      return `${reason} Each replica starts only when all its pods fit. Replicas may be pending or preempted.`;
+    return `${reason} ${scaling === "replicas" ? "Replicas" : "The workload"} may be pending or preempted.${startupNote}`;
+  }
+
+  const minimumExceeded = min.high > 0 && exceeds(min.high, available);
+  const canBurst = minimumExceeded ? canStartOverQuota : canScaleOverQuota;
+  const canSwitch = nonPreemptible && canBurst;
+  const outcome = canBurst ? "may be pending or preempted" : "will remain pending";
+  const restriction = "Non-preemptible workloads can't use over-quota GPUs";
+  const amount = formatGpu(available);
+  const budget = `${amount} ${amount === "1" ? "GPU" : "GPUs"}`;
+  const unit = scaling === "workers" ? "pod" : "replica";
+
+  function recommendation(remedy: string) {
+    if (available <= 0) return canSwitch ? " Set the workload as preemptible." : "";
+    return ` To stay within quota, ${remedy}${canSwitch ? " or set the workload as preemptible" : ""}.`;
+  }
+
+  if (scaling) {
+    if (minimumExceeded) {
+      const reason = canSwitch
+        ? `${restriction}, so the workload will remain pending.`
+        : `The workload will start only when all minimum ${scaling} fit, and ${outcome}.`;
+      const remedy = `reduce minimum ${scaling} or GPUs per ${unit} (up to ${budget} in total)`;
+      return `Minimum ${scaling} exceed the project GPU quota. ${reason}${recommendation(remedy)}${startupNote}`;
+    }
+    const perPod = groups[0].perPod?.high;
+    if (perPod) {
+      const fixed = min.high - groups[0].min * perPod;
+      const count = Math.floor((available - fixed) / perPod + 1e-9);
+      const reason = canSwitch
+        ? `${restriction}, so additional ${scaling} will remain pending.`
+        : `Additional ${scaling} ${outcome}.`;
+      const remedy =
+        count > 0
+          ? `enter up to ${count} ${count === 1 ? scaling.slice(0, -1) : scaling}`
+          : `reduce GPUs per ${unit} (up to ${budget} in total)`;
+      return `Maximum ${scaling} exceed the project GPU quota. ${scaleLimit ?? reason}${recommendation(remedy)}`;
+    }
+  }
+
+  let reason = `The workload ${outcome}.`;
+  let remedy = `enter up to ${budget}`;
+  if (distributedTraining) {
+    reason = `The workload will be scheduled only when all its pods fit, and ${outcome}.`;
+    remedy = `reduce workers or GPUs per pod (up to ${budget} in total)`;
+  } else if (distributedInference) {
+    reason = `A replica is scheduled only when all its pods fit. Replicas over quota ${outcome}.`;
+    remedy = `reduce replicas, workers or GPUs per pod (up to ${budget} in total)`;
+  }
+
+  if (canSwitch) {
+    if (distributedInference) reason = `${restriction}, so replicas over quota will remain pending.`;
+    else if (distributedTraining) reason = `${restriction}, so the workload will remain pending.`;
+    else reason = `${restriction} and will remain pending.`;
+  }
+  return `Requested GPUs exceed the project quota. ${reason}${recommendation(remedy)}`;
+}

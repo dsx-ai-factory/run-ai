@@ -68,6 +68,7 @@ const wrappers: { unmount(): void }[] = [];
 
 function setup(current?: Project) {
   const supplied = ref(current);
+  const asset = ref(false);
   const names = ref<string[]>();
   const clusterId = ref<string>();
   const projectId = ref<string>();
@@ -92,13 +93,14 @@ function setup(current?: Project) {
             () => names.value,
             () => clusterId.value,
             () => projectId.value,
+            () => asset.value,
           );
           return () => h(fields);
         },
       }),
     ),
   );
-  return { ...state, supplied, names, clusterId, projectId, worker, master };
+  return { ...state, asset, supplied, names, clusterId, projectId, worker, master };
 }
 
 afterEach(() => {
@@ -124,7 +126,6 @@ describe("submission quota pools", () => {
       mode: Mode.Guaranteed,
       guaranteed: 1.5,
       allocated: 1,
-      allocatedNonPreemptible: 0.5,
       limit: 4,
       gpuTypes: inventory,
     });
@@ -154,6 +155,7 @@ describe("submission quota pools", () => {
 
   it("skips unscoped compute assets and paginates cluster inventory without fabricating project quota", async () => {
     const state = setup();
+    state.asset.value = true;
     expect(clusterService.getNodepoolsMinimal).not.toHaveBeenCalled();
     vi.mocked(clusterService.getNodepoolsMinimal)
       .mockResolvedValueOnce(Array.from({ length: 500 }, (_, i) => pool(String(i))))
@@ -171,6 +173,38 @@ describe("submission quota pools", () => {
     expect(state.worker.projectPools.value).toHaveLength(501);
     expect(state.pools.value.at(-1)?.guaranteed).toBeUndefined();
     expect(orgUnitService.getProject).not.toHaveBeenCalled();
+  });
+
+  it("uses the same hardware as the asset selector, including non-default pools, without quota data", async () => {
+    const h100 = [{ type: "H100", totalDevices: 2, gpuMemoryBytes: 80e9 }];
+    vi.mocked(clusterService.getNodepoolsMinimal).mockResolvedValue([
+      pool("guaranteed"),
+      { ...pool("proportional", Mode.Proportional), gpuTypes: h100 },
+      pool("outside"),
+    ]);
+    vi.mocked(orgUnitService.getProject).mockResolvedValueOnce(project).mockRejectedValueOnce(new Error("Forbidden"));
+    const state = setup();
+    state.asset.value = true;
+    state.clusterId.value = "cluster";
+    state.projectId.value = project.id;
+    await flushPromises();
+
+    expect(state.worker.gpuTypes.value).toEqual(["A100", "H100"]);
+    expect(state.pools.value.map((pool) => pool.name)).toEqual(["guaranteed", "proportional"]);
+    expect(state.pools.value[1].gpuTypes).toEqual(h100);
+    expect(state.pools.value[0].guaranteed).toBeUndefined();
+    expect(state.pools.value[0].allocated).toBeUndefined();
+
+    state.projectId.value = "unavailable";
+    expect(state.pools.value).toEqual([]);
+    await flushPromises();
+    expect(state.error.value).toBe(true);
+    expect(state.pools.value).toEqual([]);
+
+    state.projectId.value = undefined;
+    await flushPromises();
+    expect(state.pools.value.map((pool) => pool.name)).toEqual(["guaranteed", "proportional", "outside"]);
+    expect(clusterService.getNodepoolsMinimal).toHaveBeenCalledTimes(1);
   });
 
   it("loads an inference project by ID when the form provides only metadata", async () => {

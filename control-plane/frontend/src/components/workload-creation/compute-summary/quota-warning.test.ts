@@ -1,0 +1,206 @@
+/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+import { describe, expect, it } from "vitest";
+import { ENodePoolSchedulingMode } from "@/models/node-pool.model";
+import type { IUISuperWorkloadSpec } from "@/models/workload.model";
+import { DistributedFramework, GpuRequestType, Preemptibility } from "@/swagger-models/workloads-client";
+import { computeSummaryInput } from "./compute-summary-input";
+import { estimateCompute } from "./compute-estimate";
+import { quotaWarning } from "./quota-warning";
+import type { ISubmissionQuotaPool } from "./use-submission-quota-pools.composable";
+
+const pool: ISubmissionQuotaPool = {
+  name: "pool",
+  mode: ENodePoolSchedulingMode.Guaranteed,
+  guaranteed: 4,
+  allocated: 1,
+  gpuTypes: [
+    { type: "A100", totalDevices: 8, gpuMemoryBytes: 40e9 },
+    { type: "A100", totalDevices: 8, gpuMemoryBytes: 80e9 },
+  ],
+};
+const single = { compute: { gpuDevicesRequest: 1 } };
+const request = { compute: { gpuDevicesRequest: 4 } };
+const distributed = { replicas: 2, workers: 2, leader: single, worker: single };
+const nonPreemptible = { preemptibility: Preemptibility.NonPreemptible };
+
+function warning(spec: IUISuperWorkloadSpec, quota: Partial<ISubmissionQuotaPool> = {}, master?: IUISuperWorkloadSpec) {
+  return quotaWarning(estimateCompute(computeSummaryInput(spec, master), [{ ...pool, ...quota }]));
+}
+
+describe("project quota warnings", () => {
+  it("does not warn for a CPU-only workload or unavailable quota and memory data", () => {
+    expect(warning({}, { guaranteed: 0 })).toBeUndefined();
+    expect(warning(request, { guaranteed: undefined })).toBeUndefined();
+    expect(warning(request, { allocated: undefined })).toBeUndefined();
+    expect(warning(request, { guaranteed: 0, allocated: undefined })).toContain("no guaranteed quota");
+    expect(
+      warning(
+        { compute: { ...request.compute, gpuRequestType: GpuRequestType.Memory, gpuMemoryRequest: "30G" } },
+        { gpuTypes: undefined },
+      ),
+    ).toBeUndefined();
+  });
+
+  it("respects exact headroom including floating point noise in fractional requests", () => {
+    expect(warning({ ...single, autoscaling: { minReplicas: 1, maxReplicas: 3 } })).toBeUndefined();
+    expect(
+      warning(
+        { compute: { gpuDevicesRequest: 3, gpuRequestType: GpuRequestType.Portion, gpuPortionRequest: 0.1 } },
+        { guaranteed: 0.3, allocated: 0 },
+      ),
+    ).toBeUndefined();
+  });
+
+  it("warns when only the high end of the memory estimate exceeds the available amount", () => {
+    const message = warning({
+      compute: { gpuDevicesRequest: 4, gpuRequestType: GpuRequestType.Memory, gpuMemoryRequest: "40G" },
+    });
+    expect(message).toContain("Requested GPUs exceed the project quota");
+    expect(message).toContain("up to 3 GPUs");
+  });
+
+  it.each([
+    [single, "The workload may be pending or preempted"],
+    [{ ...single, autoscaling: { minReplicas: 0, maxReplicas: 4 } }, "Replicas may be pending or preempted"],
+    [distributed, "Each replica starts only when all its pods fit"],
+    [{ ...single, ...nonPreemptible }, "Select node pools with guaranteed quota or set the workload as preemptible"],
+  ] as const)("explains zero guarantees for %j", (spec, outcome) => {
+    const message = warning(spec, { guaranteed: 0, allocated: 0 });
+    expect(message).toContain("no guaranteed quota");
+    expect(message).toContain(outcome);
+  });
+
+  it.each([Preemptibility.Preemptible, Preemptibility.NonPreemptible])(
+    "does not offer a preemptibility switch at a hard limit (%s)",
+    (preemptibility) => {
+      const message = warning({ ...request, preemptibility }, { limit: 4 });
+      expect(message).toContain("will remain pending");
+      expect(message).not.toContain("set the workload as preemptible");
+    },
+  );
+
+  it("does not offer burst capacity beyond a finite project limit", () => {
+    expect(warning({ ...single, ...nonPreemptible }, { guaranteed: 0, allocated: 0, limit: 0 })).not.toContain(
+      "set the workload as preemptible",
+    );
+    expect(warning({ ...request, ...nonPreemptible }, { guaranteed: 1, limit: 2 })).toContain("will remain pending");
+    expect(warning({ ...request, ...nonPreemptible }, { guaranteed: 1, limit: 2 })).not.toContain(
+      "set the workload as preemptible",
+    );
+  });
+
+  it.each([Preemptibility.Preemptible, Preemptibility.NonPreemptible])(
+    "does not suggest bursting beyond a finite limit with no guarantee (%s)",
+    (preemptibility) => {
+      const message = warning({ ...request, preemptibility }, { guaranteed: 0, allocated: 0, limit: 2 });
+      expect(message).toContain("will remain pending");
+      expect(message).not.toContain("set the workload as preemptible");
+      expect(message).not.toContain("may be pending or preempted");
+    },
+  );
+
+  it.each([0, 1])("distinguishes a startable minimum from a capped maximum with %i guaranteed", (guaranteed) => {
+    const spec = { ...single, autoscaling: { minReplicas: 2, maxReplicas: 5 } };
+    const quota = { guaranteed, limit: 2, allocated: 0 };
+    const message = warning(spec, quota);
+    expect(message).toContain("may be pending or preempted");
+    expect(message).toContain("limit prevents scaling to the maximum");
+    const nonPreemptibleMessage = warning({ ...spec, ...nonPreemptible }, quota);
+    expect(nonPreemptibleMessage).toContain("set the workload as preemptible");
+    expect(nonPreemptibleMessage).toContain("limit prevents scaling to the maximum");
+  });
+
+  it("does not recommend a switch for a capped maximum when the minimum already fits the guarantee", () => {
+    const spec = { ...single, ...nonPreemptible, autoscaling: { minReplicas: 1, maxReplicas: 5 } };
+    const message = warning(spec, { guaranteed: 1, allocated: 0, limit: 2 });
+    expect(message).toContain("Maximum replicas exceed");
+    expect(message).toContain("limit prevents scaling to the maximum");
+    expect(message).not.toContain("set the workload as preemptible");
+    expect(message).toContain("up to 1 replica.");
+  });
+
+  it("checks the first replica against the limit when the minimum is zero", () => {
+    const spec = { ...request, ...nonPreemptible, autoscaling: { minReplicas: 0, maxReplicas: 3 } };
+    const message = warning(spec, { guaranteed: 0, allocated: 0, limit: 2 });
+    expect(message).toContain("will remain pending");
+    expect(message).not.toContain("set the workload as preemptible");
+  });
+
+  it("warns about maximum replicas when other workloads have exceeded quota and the minimum is zero", () => {
+    const spec = { ...single, autoscaling: { minReplicas: 0, maxReplicas: 2 } };
+    const message = warning(spec, { guaranteed: 1, allocated: 2 });
+    expect(message).toContain("Maximum replicas exceed");
+    expect(message).not.toContain("up to");
+  });
+
+  it("allows a fractional request exactly at the project limit despite floating point noise", () => {
+    const spec = {
+      ...nonPreemptible,
+      compute: { gpuDevicesRequest: 3, gpuRequestType: GpuRequestType.Portion, gpuPortionRequest: 0.1 },
+    };
+    expect(warning(spec, { guaranteed: 0, allocated: 0, limit: 0.3 })).toContain("set the workload as preemptible");
+  });
+
+  it("counts the master against the startup limit and uses a singular GPU budget", () => {
+    const spec = {
+      ...single,
+      ...nonPreemptible,
+      distributedFramework: DistributedFramework.PyTorch,
+      numWorkers: 2,
+      minReplicas: 2,
+      maxReplicas: 4,
+    };
+    const quota = { guaranteed: 1, allocated: 0, limit: 2 };
+    const message = warning(spec, quota, single);
+    expect(message).toContain("Minimum workers exceed");
+    expect(message).toContain("up to 1 GPU in total");
+    expect(message).not.toContain("set the workload as preemptible");
+    expect(warning(spec, { ...quota, limit: 3 }, single)).toContain("set the workload as preemptible");
+  });
+
+  it("offers a switch only when over-quota allocation is allowed and the workload is non-preemptible", () => {
+    expect(warning(request)).toContain("may be pending or preempted");
+    const message = warning({ ...request, ...nonPreemptible });
+    expect(message).toContain("Non-preemptible workloads can't use over-quota GPUs");
+    expect(message).toContain("or set the workload as preemptible");
+  });
+
+  it.each([4, 5])("does not recommend a nonpositive GPU budget with %i already allocated", (allocated) => {
+    const message = warning(single, { allocated });
+    expect(message).toContain("exceed the project quota");
+    expect(message).not.toContain("up to");
+  });
+
+  it("distinguishes an unschedulable minimum from a scale-out warning and floors the suggested replica count", () => {
+    const compute = { gpuDevicesRequest: 2 };
+    const min = warning({ compute, autoscaling: { minReplicas: 2, maxReplicas: 6 } });
+    expect(min).toContain("Minimum replicas exceed");
+    expect(min).toContain("reduce minimum replicas or GPUs per replica");
+    const max = warning({ compute, ...nonPreemptible, autoscaling: { minReplicas: 0, maxReplicas: 6 } });
+    expect(max).toContain("Maximum replicas exceed");
+    expect(max).toContain("additional replicas will remain pending");
+    expect(max).toContain("up to 1 ");
+  });
+
+  it("reserves the fixed master before suggesting a maximum number of elastic workers", () => {
+    const spec = { ...single, distributedFramework: DistributedFramework.PyTorch, numWorkers: 2, maxReplicas: 5 };
+    const max = warning({ ...spec, minReplicas: 1 }, { limit: 4 }, single);
+    expect(max).toContain("Maximum workers exceed");
+    expect(max).toContain("up to 2 workers");
+    const min = warning({ ...spec, numWorkers: 3, minReplicas: 3, ...nonPreemptible }, {}, single);
+    expect(min).toContain("Minimum workers exceed");
+    expect(min).toContain("reduce minimum workers or GPUs per pod");
+  });
+
+  it("describes gang scheduling and an actionable total for distributed training and inference", () => {
+    const training = warning({ ...single, distributedFramework: DistributedFramework.Mpi, numWorkers: 4 }, {}, single);
+    expect(training).toContain("only when all its pods fit");
+    expect(training).toContain("reduce workers or GPUs per pod");
+    expect(warning(distributed)).toContain("reduce replicas, workers or GPUs per pod");
+    expect(warning({ ...distributed, ...nonPreemptible })).toContain("replicas over quota will remain pending");
+  });
+});

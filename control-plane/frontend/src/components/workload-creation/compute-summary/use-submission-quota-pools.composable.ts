@@ -15,7 +15,6 @@ export interface ISubmissionQuotaPool {
   gpuTypes?: NodepoolGpuTypeDetails[];
   guaranteed?: number;
   allocated?: number;
-  allocatedNonPreemptible?: number;
   limit?: number;
 }
 
@@ -28,6 +27,7 @@ export function provideSubmissionQuotaPools(
   getNames: () => readonly string[] | null | undefined,
   getClusterId?: () => string | null | undefined,
   getProjectId?: () => string | number | null | undefined,
+  isAsset?: () => boolean | undefined,
 ) {
   const source = useSubmissionInventory(getClusterId, getProjectId, getProject);
   provide(submissionInventoryKey, source);
@@ -46,8 +46,20 @@ export function provideSubmissionQuotaPools(
   });
 
   const pools = computed<ISubmissionQuotaPool[]>(() => {
-    const selected = getNames();
     const { current, byName, resources, statuses, defaults } = indexes.value;
+    if (isAsset?.()) {
+      // Assets can use every model in scope, including pools outside the workload defaults.
+      const projectId = source.projectId.value;
+      return [...byName.values()]
+        .filter((pool) => !projectId || resources.has(pool.id))
+        .map((pool) => ({
+          name: pool.name,
+          mode: getSchedulingMode(pool.schedulingCapabilities),
+          gpuTypes: pool.gpuTypes ?? [],
+        }));
+    }
+
+    const selected = getNames();
     const names = selected?.length ? selected : (defaults ?? byName.keys());
 
     return [...new Set(names)].map((name) => {
@@ -66,9 +78,6 @@ export function provideSubmissionQuotaPools(
         limit: pool.schedulingCapabilities?.limits ? nonNegative(gpu?.limit) : undefined,
         // A reported allocation omits zero GPU values. An absent allocation is unknown.
         allocated: status?.allocated ? nonNegative(status.allocated.gpu ?? 0) : undefined,
-        allocatedNonPreemptible: status?.allocatedNonPreemptible
-          ? nonNegative(status.allocatedNonPreemptible.gpu ?? 0)
-          : undefined,
       };
     });
   });

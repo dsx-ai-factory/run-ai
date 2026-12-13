@@ -1,0 +1,138 @@
+/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+import type { IComputeSummaryGroup, IComputeSummaryInput } from "./compute-summary-input";
+import type { ISubmissionQuotaPool } from "./use-submission-quota-pools.composable";
+
+export interface IGpuRange {
+  low: number;
+  high: number;
+}
+
+export interface IQuotaEstimate {
+  guaranteed: number;
+  inUse?: number;
+  overQuotaAllowed: boolean;
+  limit: number;
+}
+
+export function multiply(value: IGpuRange | undefined, count: number): IGpuRange | undefined {
+  if (!count) return { low: 0, high: 0 };
+  if (value) return { low: value.low * count, high: value.high * count };
+}
+
+function estimateGroup(group: IComputeSummaryGroup, pools: ISubmissionQuotaPool[]) {
+  const { devices, gpuType, memory, nodePools } = group;
+  const incompatible: string[] = [];
+  const capacities: number[] = [];
+  let unknownCapacity = false;
+
+  for (const pool of pools) {
+    if (nodePools.length && !nodePools.includes(pool.name)) continue;
+    if (!pool.gpuTypes) {
+      unknownCapacity = true;
+      continue;
+    }
+    const matches = pool.gpuTypes.filter((gpu) => {
+      if (gpuType && gpu.type !== gpuType) return false;
+      if (devices > (gpu.maxDevicesPerNode ?? gpu.totalDevices)) return false;
+      return memory.type !== "memory" || !gpu.gpuMemoryBytes || gpu.gpuMemoryBytes >= memory.bytes;
+    });
+    if (!matches.length && devices > 0) incompatible.push(pool.name);
+    for (const gpu of matches) {
+      if (gpu.gpuMemoryBytes) capacities.push(gpu.gpuMemoryBytes);
+      else unknownCapacity = true;
+    }
+  }
+
+  // An absolute request can consume different fractions on different cards.
+  // Missing capacity is unknown, never a zero-cost request.
+  const capacity =
+    !unknownCapacity && capacities.length ? { low: Math.min(...capacities), high: Math.max(...capacities) } : undefined;
+  let fraction: IGpuRange | undefined;
+  let bytes: IGpuRange | undefined;
+  if (memory.type === "memory") {
+    bytes = { low: memory.bytes, high: memory.bytes };
+    if (capacity) fraction = { low: memory.bytes / capacity.high, high: memory.bytes / capacity.low };
+  } else {
+    const portion = memory.type === "portion" ? memory.fraction : 1;
+    fraction = { low: portion, high: portion };
+    if (gpuType) bytes = multiply(capacity, portion);
+  }
+  return { ...group, fraction, bytes, perPod: multiply(fraction, devices), incompatible };
+}
+
+export type TGroupEstimate = ReturnType<typeof estimateGroup>;
+
+function total(groups: TGroupEstimate[], getCount: (group: TGroupEstimate) => number) {
+  let low = 0;
+  let high = 0;
+  for (const group of groups) {
+    const request = multiply(group.perPod, getCount(group));
+    if (!request) return;
+    low += request.low;
+    high += request.high;
+  }
+  return { low, high };
+}
+
+function projectQuota(pools: ISubmissionQuotaPool[]): IQuotaEstimate | undefined {
+  if (!pools.length) return;
+  let guaranteed = 0;
+  let inUse: number | undefined = 0;
+  let limit = 0;
+  for (const pool of pools) {
+    if (pool.guaranteed == null) return;
+    guaranteed += pool.guaranteed;
+    // Missing usage must not hide a known guarantee or imply that the full quota is free.
+    inUse = inUse != null && pool.allocated != null ? inUse + pool.allocated : undefined;
+    limit += pool.limit ?? Infinity;
+  }
+  return { guaranteed, inUse, limit, overQuotaAllowed: limit > guaranteed };
+}
+
+export function estimateCompute(input: IComputeSummaryInput, pools: ISubmissionQuotaPool[]) {
+  const groups = input.groups.map((group) => estimateGroup(group, pools));
+  const incompatible = [...new Set(groups.flatMap((group) => group.incompatible))];
+  const gpuGroups = groups.filter((group) => group.devices > 0);
+  const eligible = pools.filter(
+    (pool) =>
+      !gpuGroups.length ||
+      gpuGroups.some(
+        (group) =>
+          (!group.nodePools.length || group.nodePools.includes(pool.name)) && !group.incompatible.includes(pool.name),
+      ),
+  );
+  const first = groups[0];
+  const replicas = first.unit === "replica" && !first.role && (first.min !== first.max || first.max > 1);
+  return {
+    groups,
+    incompatible,
+    preemptibility: input.preemptibility,
+    quota: projectQuota(eligible),
+    requested: total(groups, (group) => group.count),
+    min: total(groups, (group) => group.min),
+    max: total(groups, (group) => group.max),
+    scaling: replicas ? ("replicas" as const) : first.elastic ? ("workers" as const) : undefined,
+  };
+}
+
+export type TComputeEstimate = ReturnType<typeof estimateCompute>;
+
+export function formatGpu(value: number): string {
+  if (value > 0 && value < 0.001) return "<0.001";
+  return String(+value.toFixed(3));
+}
+
+export function formatRange(value: IGpuRange | undefined, factor = 1): string {
+  if (!value) return "—";
+  const low = formatGpu(value.low * factor);
+  const high = formatGpu(value.high * factor);
+  return low === high ? low : `${low}–${high}`;
+}
+
+export function formatMemory(bytes: IGpuRange): string {
+  return bytes.low >= 1e9 ? `${formatRange(bytes, 1e-9)} GB` : `${formatRange(bytes, 1e-6)} MB`;
+}
