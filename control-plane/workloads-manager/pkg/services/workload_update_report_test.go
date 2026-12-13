@@ -73,12 +73,13 @@ var _ = Describe("Workload update reports", func() {
 	})
 
 	It("captures the count assigned to create, replacement and suspend without recording an agent delivery", func() {
-		first := workload.UpdateCount
+		outgoing := *workload
+		first := outgoing.UpdateCount
 		Expect(first).To(BeNumerically(">", 0))
 		status := getStatus()
 		Expect(status.LatestRequestedUpdateCount).To(Equal(first))
 		Expect(status.ToSyncInfo(first).Status).To(Equal(api.WORKLOADV2SYNCSTATUS_QUEUED))
-		Expect(dao.DbUpdateWorkloadQueueRecord(ctx, workload, first, false)).To(BeNil())
+		Expect(dao.DbUpdateWorkloadQueueRecord(ctx, workload, &outgoing, false)).To(BeNil())
 		second := workload.UpdateCount
 		Expect(second).To(BeNumerically(">", first))
 		Expect(getStatus().LatestRequestedUpdateCount).To(Equal(second))
@@ -87,7 +88,7 @@ var _ = Describe("Workload update reports", func() {
 		Expect(workload.UpdateCount).To(BeNumerically(">", second))
 		Expect(getStatus().LatestRequestedUpdateCount).To(Equal(workload.UpdateCount))
 		Expect(getStatus().SentToAgent).To(BeZero())
-		Expect(dao.DbUpdateWorkloadQueueRecord(ctx, workload, first, false)).To(HaveField("Code", int32(409)))
+		Expect(dao.DbUpdateWorkloadQueueRecord(ctx, workload, &outgoing, false)).To(HaveField("Code", int32(409)))
 		Expect(getStatus().LatestRequestedUpdateCount).To(Equal(workload.UpdateCount))
 	})
 
@@ -98,10 +99,11 @@ var _ = Describe("Workload update reports", func() {
 			Expect(err).NotTo(HaveOccurred())
 			Expect(response.Code).To(Equal(http.StatusNoContent))
 		}
-		accepted := workload.UpdateCount
+		outgoing := *workload
+		accepted := outgoing.UpdateCount
 		deliver()
 		reportThroughAPI(report(accepted, api.WORKLOADUPDATEREPORTSTATE_ACCEPTED, 12))
-		Expect(dao.DbUpdateWorkloadQueueRecord(ctx, workload, accepted, true)).To(BeNil())
+		Expect(dao.DbUpdateWorkloadQueueRecord(ctx, workload, &outgoing, true)).To(BeNil())
 		deliver()
 		failure := report(workload.UpdateCount, api.WORKLOADUPDATEREPORTSTATE_ATTEMPT_FAILED, 13)
 		failure.Message = convutils.Ref("spec.selector is immutable")
@@ -152,9 +154,10 @@ var _ = Describe("Workload update reports", func() {
 	})
 
 	It("preserves a late acceptance separately from the current failure and ignores stale observations", func() {
-		older := workload.UpdateCount
+		outgoing := *workload
+		older := outgoing.UpdateCount
 		deliver()
-		Expect(dao.DbUpdateWorkloadQueueRecord(ctx, workload, older, false)).To(BeNil())
+		Expect(dao.DbUpdateWorkloadQueueRecord(ctx, workload, &outgoing, false)).To(BeNil())
 		deliver()
 		latest := workload.UpdateCount
 		failure := report(latest, api.WORKLOADUPDATEREPORTSTATE_ATTEMPT_FAILED, 14)
@@ -248,9 +251,10 @@ var _ = Describe("Workload update reports", func() {
 	})
 
 	It("can receive the older acceptance first after a newer count has already been delivered", func() {
-		older := workload.UpdateCount
+		outgoing := *workload
+		older := outgoing.UpdateCount
 		deliver()
-		Expect(dao.DbUpdateWorkloadQueueRecord(ctx, workload, older, false)).To(BeNil())
+		Expect(dao.DbUpdateWorkloadQueueRecord(ctx, workload, &outgoing, false)).To(BeNil())
 		deliver()
 		save(report(older, api.WORKLOADUPDATEREPORTSTATE_ACCEPTED, 12))
 		status := getStatus()

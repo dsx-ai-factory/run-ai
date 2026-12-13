@@ -713,7 +713,7 @@ func (w *WorkloadsV2Impl) GetWorkloadV2ById(ctx context.Context, workloadId stri
 		if !supported {
 			return &response, nil
 		}
-		response.UpdateInfo = &api.WorkloadUpdateInfo{UpdateStatus: status.ToUpdateStatus()}
+		response.UpdateInfo = &api.WorkloadUpdateInfo{UpdateStatus: status.ToUpdateStatus(time.Since(workload.UpdatedAt))}
 		switch count := status.LastAcceptedUpdateCount; count {
 		case 0:
 			return &response, nil
@@ -871,7 +871,7 @@ func (w *WorkloadsV2Impl) updateWorkloadV2(ctx context.Context, workloadId strin
 			return nil, capErr
 		}
 		if blockIfUpdatePending {
-			if pendingErr := dao.DbCheckPendingWorkloadUpdate(ctx, workloadId); pendingErr != nil {
+			if pendingErr := dao.DbCheckPendingWorkloadUpdate(ctx, qRecord); pendingErr != nil {
 				return nil, pendingErr
 			}
 		}
@@ -1032,7 +1032,7 @@ func (w *WorkloadsV2Impl) updateWorkloadV2(ctx context.Context, workloadId strin
 		if archiveErr := archiveWorkloadManifest(ctx, outgoing); archiveErr != nil {
 			return nil, archiveErr
 		}
-		dbErr = dao.DbUpdateWorkloadQueueRecord(ctx, qRecord, outgoing.UpdateCount, blockIfUpdatePending)
+		dbErr = dao.DbUpdateWorkloadQueueRecord(ctx, qRecord, outgoing, blockIfUpdatePending)
 	} else {
 		dbErr = dao.DbUpsertWorkload(ctx, qRecord)
 	}

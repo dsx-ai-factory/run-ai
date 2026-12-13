@@ -531,6 +531,51 @@ var _ = Describe("WorkloadsV2Impl", func() {
 			Entry("Accepted", api.WORKLOADUPDATEREPORTSTATE_ACCEPTED, int64(130)),
 		)
 
+		It("releases an expired 130 only after the agent confirms 130 and still accepts a late result", func() {
+			getUpdatesForTest(router, randoms, 0, 50, emptyClusterReports)
+			getUpdatesForTest(router, randoms, 120, 50, api.ClusterSyncReport{Updates: []api.ClusterSyncReportUpdate{
+				{Id: id, UpdateCount: 120, UpdateAttemptTime: time.Now()},
+			}})
+			report(120, api.WORKLOADUPDATEREPORTSTATE_ACCEPTED)
+			archive.get = func(_ context.Context, _ string, count int64) (*workloadsApi.ManifestSnapshotResponse, *workloadsApi.Error) {
+				Expect(count).To(Equal(int64(120)))
+				return &workloadsApi.ManifestSnapshotResponse{RawManifest: sampleManifestSpec, EffectiveManifest: sampleManifestSpec}, nil
+			}
+
+			requested := updateWorkloadForTest(router, randoms, id, &update)
+			Expect(requested.Metadata.UpdateCount).To(Equal(int64(130)))
+			update.Manifest["spec"].(map[string]interface{})["replicas"] = 3
+
+			// The queue trigger assigns a count on every UPDATE, including this change to the timestamp.
+			_, err := runaidb.DB().Exec("ALTER SEQUENCE workloads_queue_sequence RESTART WITH 130")
+			Expect(err).NotTo(HaveOccurred())
+			rows, err := runaidb.DB().Exec("UPDATE workloads_queue SET updated_at = updated_at - INTERVAL '3 minutes' WHERE id = ?", id)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(rows).To(Equal(int64(1)))
+			Expect(status().ProcessedByAgent).To(Equal(int64(120)))
+			Expect(getWorkloadForTest(router, randoms, id).UpdateInfo.UpdateStatus.State).To(Equal(api.WORKLOADUPDATESTATE_PENDING))
+			expectBlocked()
+			getUpdatesForTest(router, randoms, 120, 50, emptyClusterReports)
+			Expect(status().SentToAgent).To(Equal(int64(130)))
+			Expect(getWorkloadForTest(router, randoms, id).UpdateInfo.UpdateStatus.State).To(Equal(api.WORKLOADUPDATESTATE_PENDING))
+			expectBlocked()
+			Expect(archived).To(Equal([]int64{120}))
+
+			getUpdatesForTest(router, randoms, 130, 50, api.ClusterSyncReport{Updates: []api.ClusterSyncReportUpdate{
+				{Id: id, UpdateCount: 130, UpdateAttemptTime: time.Now()},
+			}})
+			Expect(status().ProcessedByAgent).To(Equal(int64(130)))
+			info := getWorkloadForTest(router, randoms, id).UpdateInfo
+			Expect(info.UpdateStatus).To(Equal(api.WorkloadUpdateStatus{UpdateCount: 130, State: api.WORKLOADUPDATESTATE_DELIVERED}))
+			Expect(info.AcceptedManifest.UpdateCount).To(Equal(int64(120)))
+			latest := updateWorkloadForTest(router, randoms, id, &update)
+			Expect(archived).To(Equal([]int64{120, 130}))
+
+			report(130, api.WORKLOADUPDATEREPORTSTATE_ACCEPTED)
+			Expect(status().LastAcceptedUpdateCount).To(Equal(int64(130)))
+			Expect(status().LatestRequestedUpdateCount).To(Equal(latest.Metadata.UpdateCount))
+		})
+
 		It("returns the workload and admits the first tracked update when its sync status row is missing", func() {
 			_, err := runaidb.DB().Exec("DELETE FROM sync_status WHERE workload_id = ?", id)
 			Expect(err).NotTo(HaveOccurred())
@@ -587,7 +632,7 @@ var _ = Describe("WorkloadsV2Impl", func() {
 			getUpdatesForTest(router, randoms, 120, 50, api.ClusterSyncReport{Updates: []api.ClusterSyncReportUpdate{
 				{Id: id, UpdateCount: 120, UpdateAttemptTime: time.Now(), Message: convutils.Ref("runner update failed")},
 			}})
-			Expect(status().ToUpdateStatus().State).To(Equal(api.WORKLOADUPDATESTATE_FAILED))
+			Expect(getWorkloadForTest(router, randoms, id).UpdateInfo.UpdateStatus.State).To(Equal(api.WORKLOADUPDATESTATE_FAILED))
 			archive.save = func(_ context.Context, _ string, count int64, _ workloadsApi.ManifestSnapshotRequest) *workloadsApi.Error {
 				Expect(count).To(Equal(int64(120)))
 				report(120, api.WORKLOADUPDATEREPORTSTATE_PENDING)
@@ -595,7 +640,7 @@ var _ = Describe("WorkloadsV2Impl", func() {
 			}
 			resp := tryToUpdateWorkloadForTest(router, randoms, id, &update)
 			Expect(resp.Code).To(Equal(http.StatusConflict), resp.Body.String())
-			Expect(status().ToUpdateStatus()).To(Equal(api.WorkloadUpdateStatus{UpdateCount: 120, State: api.WORKLOADUPDATESTATE_PENDING}))
+			Expect(getWorkloadForTest(router, randoms, id).UpdateInfo.UpdateStatus).To(Equal(api.WorkloadUpdateStatus{UpdateCount: 120, State: api.WORKLOADUPDATESTATE_PENDING}))
 		})
 
 		It("waits for an in-flight report on 120 before admitting the PUT for 130", func() {
@@ -603,7 +648,7 @@ var _ = Describe("WorkloadsV2Impl", func() {
 			getUpdatesForTest(router, randoms, 120, 50, api.ClusterSyncReport{Updates: []api.ClusterSyncReportUpdate{
 				{Id: id, UpdateCount: 120, UpdateAttemptTime: time.Now(), Message: convutils.Ref("runner update failed")},
 			}})
-			Expect(status().ToUpdateStatus().State).To(Equal(api.WORKLOADUPDATESTATE_FAILED))
+			Expect(getWorkloadForTest(router, randoms, id).UpdateInfo.UpdateStatus.State).To(Equal(api.WORKLOADUPDATESTATE_FAILED))
 
 			db := runaidb.DB()
 			feedback := db.Begin()

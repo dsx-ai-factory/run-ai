@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"time"
 
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-manager/internal/generated/pkg/api"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-manager/pkg/database/models"
@@ -51,27 +52,28 @@ func DbGetManifestSnapshotContent(ctx context.Context, record *models.WorkloadsQ
 	return &content, nil
 }
 
-func DbCheckPendingWorkloadUpdate(ctx context.Context, workloadID string) *api.Error {
-	return checkPendingWorkloadUpdate(ctx, runaidb.DB().WithContext(ctx), workloadID)
+func DbCheckPendingWorkloadUpdate(ctx context.Context, outgoing *models.WorkloadsQueueRecord) *api.Error {
+	return checkPendingWorkloadUpdate(ctx, runaidb.DB().WithContext(ctx), outgoing)
 }
 
-func checkPendingWorkloadUpdate(ctx context.Context, db orm.DB, workloadID string) *api.Error {
-	status, err := getSyncStatus(ctx, db, workloadID)
+func checkPendingWorkloadUpdate(ctx context.Context, db orm.DB, outgoing *models.WorkloadsQueueRecord) *api.Error {
+	status, err := getSyncStatus(ctx, db, outgoing.ID)
 	if err != nil {
 		if err.Code == http.StatusNotFound {
 			return nil
 		}
 		return err
 	}
-	if status.LatestRequestedUpdateCount > 0 && status.ToUpdateStatus().State == api.WORKLOADUPDATESTATE_PENDING {
-		return api.NewError(http.StatusConflict, fmt.Sprintf("workload update %d is still pending", status.LatestRequestedUpdateCount), nil)
+	update := status.ToUpdateStatus(time.Since(outgoing.UpdatedAt))
+	if update.UpdateCount > 0 && update.State == api.WORKLOADUPDATESTATE_PENDING {
+		return api.NewError(http.StatusConflict, fmt.Sprintf("workload update %d is still pending", update.UpdateCount), nil)
 	}
 	return nil
 }
 
-func DbUpdateWorkloadQueueRecord(ctx context.Context, record *models.WorkloadsQueueRecord, expectedCount int64, blockIfUpdatePending bool) *api.Error {
+func DbUpdateWorkloadQueueRecord(ctx context.Context, record, outgoing *models.WorkloadsQueueRecord, blockIfUpdatePending bool) *api.Error {
 	return writeWorkloadQueueRecord(ctx, record, func(tx orm.DB) *api.Error {
-		if err := updateQueueRecordAtCount(tx, record, expectedCount); err != nil {
+		if err := updateQueueRecordAtCount(tx, record, outgoing.UpdateCount); err != nil {
 			return err
 		}
 		if !blockIfUpdatePending {
@@ -80,7 +82,7 @@ func DbUpdateWorkloadQueueRecord(ctx context.Context, record *models.WorkloadsQu
 
 		// Feedback may have changed during archiving. Hold the status row through commit.
 		forUpdate := tx.Clauses(clause.Locking{Strength: clause.LockingStrengthUpdate})
-		return checkPendingWorkloadUpdate(ctx, forUpdate, record.ID)
+		return checkPendingWorkloadUpdate(ctx, forUpdate, outgoing)
 	})
 }
 

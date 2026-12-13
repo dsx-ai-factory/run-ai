@@ -6,11 +6,15 @@
 package models
 
 import (
+	"time"
+
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-manager/internal/generated/pkg/api"
 	"github.com/dsx-ai-factory/run-ai/runai-application-packages/convutils"
 )
 
 const (
+	workloadUpdateResultTimeout = 3 * time.Minute
+
 	SyncStatusTableName = "sync_status"
 
 	SyncStatusColumnProcessedByAgent = "processed_by_agent"
@@ -56,8 +60,9 @@ func (*SyncStatusRecord) TableName() string {
 	return SyncStatusTableName
 }
 
-func (q *SyncStatusRecord) ToUpdateStatus() api.WorkloadUpdateStatus {
+func (q *SyncStatusRecord) ToUpdateStatus(requestAge time.Duration) api.WorkloadUpdateStatus {
 	result := api.WorkloadUpdateStatus{UpdateCount: q.LatestRequestedUpdateCount, State: api.WORKLOADUPDATESTATE_PENDING}
+	processedByAgent := q.LatestRequestedUpdateCount > 0 && q.ProcessedByAgent == q.LatestRequestedUpdateCount
 	if q.ControllerUpdateCount == q.LatestRequestedUpdateCount {
 		switch q.ControllerUpdateState {
 		case api.WORKLOADUPDATEREPORTSTATE_ACCEPTED:
@@ -69,9 +74,15 @@ func (q *SyncStatusRecord) ToUpdateStatus() api.WorkloadUpdateStatus {
 		}
 		result.Reason = q.ControllerUpdateReason
 		result.Message = q.ControllerUpdateMessage
-	} else if q.ProcessedByAgent == q.LatestRequestedUpdateCount && !convutils.IsEmptyOrNull(q.SyncMessage) {
+	} else if processedByAgent && !convutils.IsEmptyOrNull(q.SyncMessage) {
 		result.State = api.WORKLOADUPDATESTATE_FAILED
 		result.Message = q.SyncMessage
+	}
+
+	// Without an ExternalWorkload, cluster-sync may never report a reconcile result.
+	if result.State == api.WORKLOADUPDATESTATE_PENDING && requestAge >= workloadUpdateResultTimeout &&
+		processedByAgent && convutils.IsEmptyOrNull(q.SyncMessage) {
+		result.State = api.WORKLOADUPDATESTATE_DELIVERED
 	}
 	return result
 }

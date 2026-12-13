@@ -6,6 +6,8 @@
 package models
 
 import (
+	"time"
+
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-manager/internal/generated/pkg/api"
 	"github.com/dsx-ai-factory/run-ai/runai-application-packages/convutils"
 	. "github.com/onsi/ginkgo/v2"
@@ -13,7 +15,8 @@ import (
 )
 
 var _ = DescribeTable("latest public YAML update status", func(record SyncStatusRecord, expected api.WorkloadUpdateStatus) {
-	Expect(record.ToUpdateStatus()).To(Equal(expected))
+	Expect(record.ToUpdateStatus(0)).To(Equal(expected))
+	Expect(record.ToUpdateStatus(3 * time.Minute)).To(Equal(expected))
 },
 	Entry("an older failure does not fail the latest request",
 		SyncStatusRecord{LatestRequestedUpdateCount: 130, ProcessedByAgent: 120, SyncMessage: convutils.Ref("old delivery error"),
@@ -30,3 +33,16 @@ var _ = DescribeTable("latest public YAML update status", func(record SyncStatus
 			ControllerUpdateCount: 130, ControllerUpdateState: api.WORKLOADUPDATEREPORTSTATE_ACCEPTED},
 		api.WorkloadUpdateStatus{UpdateCount: 130, State: api.WORKLOADUPDATESTATE_ACCEPTED}),
 )
+
+var _ = It("waits three minutes for a reconcile result after saving the request, even with an agent acknowledgment", func() {
+	record := SyncStatusRecord{LatestRequestedUpdateCount: 130, ProcessedByAgent: 130,
+		ControllerUpdateCount: 130, ControllerUpdateState: api.WORKLOADUPDATEREPORTSTATE_PENDING}
+
+	Expect(record.ToUpdateStatus(3*time.Minute - time.Nanosecond).State).To(Equal(api.WORKLOADUPDATESTATE_PENDING))
+	Expect(record.ToUpdateStatus(3 * time.Minute).State).To(Equal(api.WORKLOADUPDATESTATE_DELIVERED))
+
+	record.ControllerUpdateState = api.WORKLOADUPDATEREPORTSTATE_ATTEMPT_FAILED
+	Expect(record.ToUpdateStatus(4 * time.Minute).State).To(Equal(api.WORKLOADUPDATESTATE_FAILED))
+	record.ControllerUpdateState = api.WORKLOADUPDATEREPORTSTATE_ACCEPTED
+	Expect(record.ToUpdateStatus(4 * time.Minute).State).To(Equal(api.WORKLOADUPDATESTATE_ACCEPTED))
+})
