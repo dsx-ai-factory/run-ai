@@ -772,8 +772,6 @@ func (s *NodePoolsApiService) mapUpdateFieldsToModel(
 		return nil, api.NewError(http.StatusInternalServerError, "Failed to apply scheduling configuration on update", err)
 	}
 	capabilities := updateFields.SchedulingCapabilities
-	// falling back to the tenant setting here would turn custom weights on, and reset every org unit's weights,
-	// for a client that never asked about weights
 	if capabilities.AdjustableWeights == nil {
 		capabilities.AdjustableWeights = ptr.To(nodepoolModel.AllowAdjustableWeights)
 	}
