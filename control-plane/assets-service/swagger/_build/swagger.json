@@ -7402,6 +7402,14 @@
         ],
         "nullable": true
       },
+      "ComputeAssetGpuType": {
+        "description": "Exact GPU model label required by the compute asset. Omit or set to null for any GPU model. The lowercase string \"any\" is reserved and rejected.",
+        "type": "string",
+        "nullable": true,
+        "minLength": 1,
+        "maxLength": 63,
+        "example": "NVIDIA-H100-80GB-HBM3"
+      },
       "LargeShmRequest": {
         "description": "A large /dev/shm device to mount into a container running the created workload. An shm is a shared file system mounted on RAM.",
         "type": "boolean",
@@ -7451,6 +7459,9 @@
           },
           "gpuRequestType": {
             "$ref": "#/components/schemas/GpuRequestType"
+          },
+          "gpuType": {
+            "$ref": "#/components/schemas/ComputeAssetGpuType"
           },
           "largeShmRequest": {
             "$ref": "#/components/schemas/LargeShmRequest"

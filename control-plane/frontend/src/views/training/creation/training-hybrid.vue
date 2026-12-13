@@ -68,6 +68,7 @@
           :node-pools-resources="projectNodePoolsResources"
           :policy="policy"
           :cluster-id="trainingModel.clusterId"
+          :project-id="trainingModel.projectId?.toString()"
           :support-multi-fraction-gpu="supportMultiFractionGpu"
           :support-tolerations="supportTolerations"
           section-sub-title="Set the resources for your workload"
