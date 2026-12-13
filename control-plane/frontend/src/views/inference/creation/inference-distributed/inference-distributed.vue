@@ -135,7 +135,7 @@ import type {
 // utils
 import { alertUtil } from "@/utils/alert.util";
 import { inferenceWorkloadUtil } from "@/utils/inference-workload.util/inference-workload.util";
-import { deepCopy } from "@/utils/common.util";
+import { deepCopy, isEqual } from "@/utils/common.util";
 import { distributedInferenceUtil } from "@/utils/distributed-inference.util";
 import { ErrorAlert } from "@/utils/error-alert.util/error-alert.util";
 
@@ -543,34 +543,23 @@ export default defineComponent({
       this.$router.push({ name: INFERENCE_ROUTE_NAMES.INFERENCE_NEW });
     },
     syncWorkerContextFromLeader(): void {
-      // Policy handling logic:
-      // 1. No policy or no worker policy => copy leader data into worker
-      // 2. Policy is equal between leader and worker => copy leader data into worker
-      // 3. Policy is NOT equal => do not change worker data, show mismatch alert
-      // 4. Copy flow (from copy workload) => do not overwrite worker with leader; keep copied worker spec
-      const shouldCopyLeaderToWorker =
-        !this.isCopyFlow && distributedInferenceUtil.shouldCopyLeaderToWorker(this.policy);
+      const previous = this.workerContext.hybridWorkloadModel.value.spec;
+      const model = deepCopy(this.leaderContext.hybridWorkloadModel.value);
+      const canInherit = !this.isCopyFlow && distributedInferenceUtil.shouldCopyLeaderToWorker(this.policy);
+      this.hasPolicyMismatch = !canInherit;
 
-      // Always copy basic identifying info and shared fields to worker context
-      this.workerContext.hybridWorkloadModel.value.clusterId = this.leaderContext.hybridWorkloadModel.value.clusterId;
-      this.workerContext.hybridWorkloadModel.value.projectId = this.leaderContext.hybridWorkloadModel.value.projectId;
-      this.workerContext.hybridWorkloadModel.value.name = this.leaderContext.hybridWorkloadModel.value.name;
-      // Node pools are shared and can only be modified in the leader step
-      this.workerContext.hybridWorkloadModel.value.spec.nodePools =
-        this.leaderContext.hybridWorkloadModel.value.spec.nodePools;
-
-      if (shouldCopyLeaderToWorker) {
-        this.hasPolicyMismatch = false;
-        this.workerContext.hybridWorkloadModel.value.spec.worker = deepCopy(
-          this.leaderContext.hybridWorkloadModel.value.spec.leader,
-        );
-      } else {
-        // Policies are different - don't copy leader data, show mismatch alert
-        this.hasPolicyMismatch = true;
+      // The worker context holds the leader snapshot from which this worker inherited its defaults.
+      const hasWorkerAsset = Object.values(this.workerContext.selectedTemplates.value).some((asset) => asset.id);
+      if (previous.leader && (!canInherit || hasWorkerAsset || !isEqual(previous.worker, previous.leader))) {
+        model.spec.worker = previous.worker;
+        model.spec.leader = previous.leader;
+      } else if (canInherit && model.spec.leader) {
+        model.spec.worker = deepCopy(model.spec.leader);
       }
+      model.spec.workers = previous.workers ?? model.spec.workers;
+      this.workerContext.hybridWorkloadModel.value = model;
     },
     async continueToWorkers(): Promise<void> {
-      this.workerContext.hybridWorkloadModel.value = deepCopy(this.leaderContext.hybridWorkloadModel.value);
       this.syncWorkerContextFromLeader();
 
       this.saveFormState();
