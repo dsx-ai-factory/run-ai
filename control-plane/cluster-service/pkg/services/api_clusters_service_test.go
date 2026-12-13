@@ -873,7 +873,7 @@ helm upgrade -i runai-cluster runai/runai-cluster -n runai \
 				Expect(installationInfo.GuidedInstallerDownloadStr).To(BeEmpty())
 			})
 
-			It("should return the guided installation command for 3.1 and above, leaving installationStr unchanged", func() {
+			It("should return the guided installation command for 3.0 and above, leaving installationStr unchanged", func() {
 				mocks.idmClient.On("MintInstallerBootstrapToken", mock.Anything, "", installCluster.ID.String()).Return("Any_Secret", nil)
 
 				curCtx := context.WithValue(ctx, utils.FullHostKey, fullUrl)

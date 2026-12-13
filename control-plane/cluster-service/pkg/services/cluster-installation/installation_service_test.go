@@ -665,11 +665,13 @@ EOF
 				Expect(result).To(BeEmpty())
 			}
 		},
+		Entry("3.0.0 is supported", "3.0.0", true),
+		Entry("3.0.9 is supported", "3.0.9", true),
 		Entry("3.1.0 is supported", "3.1.0", true),
 		Entry("3.1.4 is supported", "3.1.4", true),
 		Entry("3.2.0 is supported", "3.2.0", true),
 		Entry("4.0.0 is supported", "4.0.0", true),
-		Entry("3.0.9 is not supported", "3.0.9", false),
+		Entry("2.99.9 is not supported", "2.99.9", false),
 		Entry("2.26.3 is not supported", "2.26.3", false),
 		Entry("latest constraint is treated as newest", ">0.0.0-0", true),
 		Entry("dev build is treated as newest", "0.0.0-latest", true),
@@ -711,7 +713,7 @@ chmod +x runai-installer`))
 			Expect(result).To(ContainSubstring("/releases/download/<VERSION>/runai-installer-darwin-arm64"))
 		})
 
-		It("is empty below 3.1", func() {
+		It("is empty below 3.0", func() {
 			Expect(service.GetGuidedInstallerDownloadString(&clusterinstallation.InstallationData{Version: "2.26.3"})).To(BeEmpty())
 		})
 	})
