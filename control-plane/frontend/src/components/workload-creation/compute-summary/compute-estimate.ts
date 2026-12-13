@@ -26,12 +26,14 @@ export function multiply(value: IGpuRange | undefined, count: number): IGpuRange
 function estimateGroup(group: IComputeSummaryGroup, pools: ISubmissionQuotaPool[]) {
   const { devices, gpuType, memory, nodePools } = group;
   const incompatible: string[] = [];
+  const eligible: string[] = [];
   const capacities: number[] = [];
   let unknownCapacity = false;
 
   for (const pool of pools) {
     if (nodePools.length && !nodePools.includes(pool.name)) continue;
     if (!pool.gpuTypes) {
+      eligible.push(pool.name);
       unknownCapacity = true;
       continue;
     }
@@ -41,6 +43,7 @@ function estimateGroup(group: IComputeSummaryGroup, pools: ISubmissionQuotaPool[
       return memory.type !== "memory" || !gpu.gpuMemoryBytes || gpu.gpuMemoryBytes >= memory.bytes;
     });
     if (!matches.length && devices > 0) incompatible.push(pool.name);
+    else eligible.push(pool.name);
     for (const gpu of matches) {
       if (gpu.gpuMemoryBytes) capacities.push(gpu.gpuMemoryBytes);
       else unknownCapacity = true;
@@ -61,7 +64,7 @@ function estimateGroup(group: IComputeSummaryGroup, pools: ISubmissionQuotaPool[
     fraction = { low: portion, high: portion };
     if (gpuType) bytes = multiply(capacity, portion);
   }
-  return { ...group, fraction, bytes, perPod: multiply(fraction, devices), incompatible };
+  return { ...group, fraction, bytes, perPod: multiply(fraction, devices), eligible, incompatible };
 }
 
 export type TGroupEstimate = ReturnType<typeof estimateGroup>;
@@ -95,21 +98,22 @@ function projectQuota(pools: ISubmissionQuotaPool[]): IQuotaEstimate | undefined
 
 export function estimateCompute(input: IComputeSummaryInput, pools: ISubmissionQuotaPool[]) {
   const groups = input.groups.map((group) => estimateGroup(group, pools));
-  const incompatible = [...new Set(groups.flatMap((group) => group.incompatible))];
   const gpuGroups = groups.filter((group) => group.devices > 0);
-  const eligible = pools.filter(
-    (pool) =>
-      !gpuGroups.length ||
-      gpuGroups.some(
-        (group) =>
-          (!group.nodePools.length || group.nodePools.includes(pool.name)) && !group.incompatible.includes(pool.name),
-      ),
+  // A leader and its workers can run on different models. Each pool only needs
+  // to serve one role, but each role needs at least one eligible pool.
+  const eligibleNames = new Set(gpuGroups.flatMap((group) => group.eligible));
+  const rejectedNames = new Set(gpuGroups.flatMap((group) => group.incompatible));
+  const eligible = gpuGroups.length ? pools.filter((pool) => eligibleNames.has(pool.name)) : pools;
+  const incompatible = [...rejectedNames].filter((name) => !eligibleNames.has(name));
+  const unmatchedRoles = gpuGroups.flatMap((group) =>
+    group.role && group.incompatible.length && !group.eligible.length ? [group.role] : [],
   );
   const first = groups[0];
   const replicas = first.unit === "replica" && !first.role && (first.min !== first.max || first.max > 1);
   return {
     groups,
     incompatible,
+    unmatchedRoles: eligible.length ? unmatchedRoles : [],
     preemptibility: input.preemptibility,
     quota: projectQuota(eligible),
     requested: total(groups, (group) => group.count),

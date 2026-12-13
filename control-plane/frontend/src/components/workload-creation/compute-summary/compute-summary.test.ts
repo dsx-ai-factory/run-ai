@@ -41,6 +41,7 @@ describe("ComputeSummary", () => {
     expect(wrapper.get("[aid=compute-summary-total]").text()).toBe("1");
     await wrapper.setProps({ loading: false, error: true });
     expect(wrapper.get("[role=status]").text()).toContain("Project quota could not be loaded");
+    expect(wrapper.get("[aid=project-quota] button").text()).toBe("Reload project quota");
     await wrapper.get("[aid=project-quota] button").trigger("click");
     expect(wrapper.emitted("retry")).toHaveLength(1);
     await wrapper.setProps({ error: false, estimate: estimate(single) });
@@ -90,6 +91,26 @@ describe("ComputeSummary", () => {
     expect(wrapper.get("[aid=node-pool-warning]").text()).toContain("gpu-east");
     expect(wrapper.find("[aid=quota-warning]").exists()).toBe(false);
     expect(wrapper.find("[aid=quota-breakdown]").exists()).toBe(false);
+  });
+
+  it("treats a pool that can host either distributed role as eligible and identifies an unsupported role", async () => {
+    const spec = {
+      leader: { ...single, gpuType: "A100" },
+      worker: { ...single, gpuType: "H100" },
+      workers: 1,
+      replicas: 1,
+    };
+    const other = { ...pool, name: "gpu-west", gpuTypes: [{ type: "H100", totalDevices: 4 }] };
+    const wrapper = render(estimate(spec, [pool, other]));
+    expect(wrapper.get("[aid=project-quota]").text()).toContain("4 / 8");
+    expect(wrapper.find("[aid=node-pool-warning]").exists()).toBe(false);
+    await wrapper.setProps({ estimate: estimate(spec, [pool]) });
+    expect(wrapper.get("[aid=node-pool-warning]").text()).toContain("worker");
+    await wrapper.setProps({ estimate: estimate(spec, [other]) });
+    expect(wrapper.get("[aid=node-pool-warning]").text()).toContain("leader");
+    await wrapper.setProps({ estimate: estimate(spec, [other, pool, { ...pool, name: "cpu-only", gpuTypes: [] }]) });
+    expect(wrapper.get("[aid=node-pool-warning]").text()).toContain("cpu-only");
+    expect(wrapper.get("[aid=node-pool-warning]").text()).not.toContain("gpu-west");
   });
 
   it("shows per-replica demand and splits projected usage between minimum and additional replicas", () => {

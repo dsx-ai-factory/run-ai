@@ -15,7 +15,7 @@
           <scaling-rows :group="group" />
         </div>
       </template>
-      <div v-if="first.role === 'leader'" class="separated summary-row">
+      <div v-if="first.role === 'leader'" class="separated summary-row replicas">
         <span class="text-b-body1-md">Replicas</span><span>{{ first.count }}</span>
       </div>
       <div class="separated">
@@ -37,7 +37,7 @@
       <div v-if="loading" role="status">Loading quota…</div>
       <div v-else-if="error" role="status">
         Project quota could not be loaded.
-        <q-btn flat dense no-caps label="Retry" @click="$emit('retry')" />
+        <q-btn flat dense no-caps label="Reload project quota" @click="$emit('retry')" />
       </div>
       <template v-else-if="quota">
         <div class="summary-row">
@@ -62,14 +62,9 @@
         </div>
       </template>
       <div v-else>GPU quota estimate unavailable</div>
-      <div v-if="warning || estimate.incompatible.length" class="warnings" role="status">
-        <notification-alert-bar
-          v-if="estimate.incompatible.length"
-          aid="node-pool-warning"
-          :variant="ENotificationBarVariant.Warning"
-        >
-          The GPU request cannot be met in {{ estimate.incompatible.length === 1 ? "node pool" : "node pools" }}
-          {{ estimate.incompatible.join(", ") }}. Select another pool or adjust the request.
+      <div v-if="warning || poolWarning" class="warnings" role="status">
+        <notification-alert-bar v-if="poolWarning" aid="node-pool-warning" :variant="ENotificationBarVariant.Warning">
+          {{ poolWarning }} Select another pool or adjust the request.
         </notification-alert-bar>
         <notification-alert-bar v-if="warning" aid="quota-warning" :variant="ENotificationBarVariant.Warning">
           {{ warning }}
@@ -115,6 +110,13 @@ const projected = computed(() => {
   return quota.value?.inUse != null && props.estimate.max ? quota.value.inUse + props.estimate.max.high : undefined;
 });
 const warning = computed(() => quotaWarning(props.estimate));
+const poolWarning = computed(() => {
+  const { unmatchedRoles, incompatible } = props.estimate;
+  if (unmatchedRoles.length) return `No selected node pool can meet the ${unmatchedRoles.join(" or ")} GPU request.`;
+  if (!incompatible.length) return undefined;
+  const label = incompatible.length === 1 ? "node pool" : "node pools";
+  return `The GPU request cannot be met in ${label} ${incompatible.join(", ")}.`;
+});
 const gpuLimit = computed(() => props.estimate.groups.some((group) => group.higherGpuLimit));
 const cpuLimit = computed(() => props.estimate.groups.some((group) => group.higherCpuLimit));
 const limitMessage = computed(() => {
@@ -125,13 +127,16 @@ const limitMessage = computed(() => {
 const formula = computed(() => {
   const [primary, secondary] = props.estimate.groups;
   const gpu = formatRange(primary.perPod);
+  const workersLabel = (count: number) => `${count} ${count === 1 ? "worker" : "workers"}`;
   if (primary.role === "leader") {
-    const workers = secondary ? ` + ${secondary.workersPerReplica} workers × ${formatRange(secondary.perPod)} GPU` : "";
+    const workers = secondary
+      ? ` + ${workersLabel(secondary.workersPerReplica ?? secondary.count)} × ${formatRange(secondary.perPod)} GPU`
+      : "";
     return `${primary.count} rep × (leader × ${gpu} GPU${workers})`;
   }
   if (primary.role === "worker") {
     const master = secondary ? ` + master × ${formatRange(secondary.perPod)} GPU` : "";
-    return `(${primary.count} workers × ${gpu} GPU${master})`;
+    return `(${workersLabel(primary.count)} × ${gpu} GPU${master})`;
   }
   if (primary.unit === "pod") return `(${primary.count} pods × ${gpu} GPU)`;
   return undefined;
@@ -209,6 +214,9 @@ h3 {
   align-items: center;
   min-height: 28px;
   margin-bottom: var(--space-2xs);
+}
+.replicas {
+  padding-bottom: var(--space-3xs);
 }
 .distributed .formula {
   line-height: 18px;
