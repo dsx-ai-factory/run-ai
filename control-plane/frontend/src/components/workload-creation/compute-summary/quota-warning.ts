@@ -7,8 +7,10 @@ import { Preemptibility } from "@/swagger-models/workloads-client";
 import { formatGpu, type TComputeEstimate } from "./compute-estimate";
 
 // Fractional requests can sum to slightly more than an exact guarantee or limit.
+const GPU_TOLERANCE = 1e-9;
+
 function exceeds(amount: number, bound: number) {
-  return amount - bound > 1e-9;
+  return amount - bound > GPU_TOLERANCE;
 }
 
 export function quotaWarning(estimate: TComputeEstimate): string | undefined {
@@ -46,12 +48,14 @@ export function quotaWarning(estimate: TComputeEstimate): string | undefined {
   const canSwitch = nonPreemptible && canBurst;
   const outcome = canBurst ? "may be pending or preempted" : "will remain pending";
   const restriction = "Non-preemptible workloads can't use over-quota GPUs";
-  const amount = formatGpu(available);
+  // A suggested upper bound must fit. Rounding 0.499989 to 0.5 would repeat the warning.
+  const maxSuggested = Math.floor((available + GPU_TOLERANCE) * 1e6) / 1e6;
+  const amount = formatGpu(maxSuggested, 6);
   const budget = `${amount} ${amount === "1" ? "GPU" : "GPUs"}`;
   const unit = scaling === "workers" ? "pod" : "replica";
 
   function recommendation(remedy: string) {
-    if (available <= 0) return canSwitch ? " Set the workload as preemptible." : "";
+    if (maxSuggested <= 0) return canSwitch ? " Set the workload as preemptible." : "";
     return ` To stay within quota, ${remedy}${canSwitch ? " or set the workload as preemptible" : ""}.`;
   }
 

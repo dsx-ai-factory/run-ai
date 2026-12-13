@@ -169,6 +169,26 @@ describe("project quota warnings", () => {
     expect(message).toContain("or set the workload as preemptible");
   });
 
+  it.each([
+    [0.500011, "0.499989"],
+    [0.50001144, "0.499988"],
+    [0.999999, "0.000001"],
+    [0.9, "0.1"],
+  ] as const)("keeps the recommended GPU amount within quota when %s is allocated", (allocated, amount) => {
+    const quota = { guaranteed: 1, limit: 1, allocated };
+    const spec = (fraction: number) => ({
+      compute: { gpuDevicesRequest: 1, gpuRequestType: GpuRequestType.Portion, gpuPortionRequest: fraction },
+    });
+    expect(warning(spec(0.5), quota)).toContain(`enter up to ${amount} GPUs`);
+    expect(warning(spec(Number(amount)), quota)).toBeUndefined();
+  });
+
+  it("omits a numeric recommendation if the remaining quota is too small to express", () => {
+    const message = warning(single, { guaranteed: 1, allocated: 0.9999999 });
+    expect(message).toContain("exceed the project quota");
+    expect(message).not.toContain("up to");
+  });
+
   it.each([4, 5])("does not recommend a nonpositive GPU budget with %i already allocated", (allocated) => {
     const message = warning(single, { allocated });
     expect(message).toContain("exceed the project quota");
