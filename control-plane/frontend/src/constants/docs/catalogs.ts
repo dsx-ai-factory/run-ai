@@ -91,7 +91,8 @@ export const DOCS_CATALOG_V2 = {
   policies: "documentation/platform-management/policies/policies-and-rules",
   schedulingRules: "documentation/platform-management/policies/scheduling-rules",
   schedulingConcepts: "documentation/platform-management/runai-scheduler/scheduling/concepts-and-principles",
-  dynamicFractions: "documentation/platform-management/runai-scheduler/resource-optimization/dynamic-fractions",
+  dynamicFractions:
+    "documentation/platform-management/runai-scheduler/resource-optimization/gpu-fractions/dynamic-memory-fractions",
   nodePools: "documentation/platform-management/manage-ai-initiatives/resources/node-pools",
   reports: "documentation/platform-management/monitor-performance/reports",
   dataVolumes: "documentation/workloads-in-nvidia-run-ai/assets/data-volumes",
