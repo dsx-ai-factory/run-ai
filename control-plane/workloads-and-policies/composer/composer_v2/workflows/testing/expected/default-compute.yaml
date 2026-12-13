@@ -53,10 +53,12 @@ Workflow:
       outputs: {}
     - container:
         args:
-        - echo start a; sleep 10; echo done a
-        command:
+        - --
         - bash
         - -c
+        - echo start a; sleep 10; echo done a
+        command:
+        - /runai/bin/runai-wrapper
         env:
         - name: RUNAI_WORKFLOW_ID
           valueFrom:
@@ -65,6 +67,31 @@ Workflow:
         image: ubuntu:24.04
         name: main
         resources: {}
+        volumeMounts:
+        - mountPath: /runai
+          name: runai-wrapper
+          readOnly: true
+      initContainers:
+      - args:
+        - --install
+        - /runai/bin/runai-wrapper
+        - --require-command-handover
+        command:
+        - /runai-wrapper
+        image: registry.example.com/workflow-wrapper@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+        name: runai-init
+        resources: {}
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          runAsGroup: 0
+          runAsNonRoot: false
+          runAsUser: 0
+        volumeMounts:
+        - mountPath: /runai
+          name: runai-wrapper
       inputs: {}
       metadata:
         labels:
@@ -72,12 +99,17 @@ Workflow:
           run.ai/workflow-task: a
       name: task-0-a
       outputs: {}
+      volumes:
+      - emptyDir: {}
+        name: runai-wrapper
     - container:
         args:
-        - echo start b; sleep 30; echo done b
-        command:
+        - --
         - bash
         - -c
+        - echo start b; sleep 30; echo done b
+        command:
+        - /runai/bin/runai-wrapper
         env:
         - name: RUNAI_WORKFLOW_ID
           valueFrom:
@@ -92,6 +124,31 @@ Workflow:
           requests:
             cpu: "2"
             memory: 2Gi
+        volumeMounts:
+        - mountPath: /runai
+          name: runai-wrapper
+          readOnly: true
+      initContainers:
+      - args:
+        - --install
+        - /runai/bin/runai-wrapper
+        - --require-command-handover
+        command:
+        - /runai-wrapper
+        image: registry.example.com/workflow-wrapper@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+        name: runai-init
+        resources: {}
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          runAsGroup: 0
+          runAsNonRoot: false
+          runAsUser: 0
+        volumeMounts:
+        - mountPath: /runai
+          name: runai-wrapper
       inputs: {}
       metadata:
         labels:
@@ -99,12 +156,17 @@ Workflow:
           run.ai/workflow-task: b
       name: task-1-b
       outputs: {}
+      volumes:
+      - emptyDir: {}
+        name: runai-wrapper
     - container:
         args:
-        - echo start c; sleep 30; echo done c
-        command:
+        - --
         - bash
         - -c
+        - echo start c; sleep 30; echo done c
+        command:
+        - /runai/bin/runai-wrapper
         env:
         - name: RUNAI_WORKFLOW_ID
           valueFrom:
@@ -113,6 +175,31 @@ Workflow:
         image: ubuntu:24.04
         name: main
         resources: {}
+        volumeMounts:
+        - mountPath: /runai
+          name: runai-wrapper
+          readOnly: true
+      initContainers:
+      - args:
+        - --install
+        - /runai/bin/runai-wrapper
+        - --require-command-handover
+        command:
+        - /runai-wrapper
+        image: registry.example.com/workflow-wrapper@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+        name: runai-init
+        resources: {}
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          runAsGroup: 0
+          runAsNonRoot: false
+          runAsUser: 0
+        volumeMounts:
+        - mountPath: /runai
+          name: runai-wrapper
       inputs: {}
       metadata:
         labels:
@@ -120,12 +207,17 @@ Workflow:
           run.ai/workflow-task: c
       name: task-2-c
       outputs: {}
+      volumes:
+      - emptyDir: {}
+        name: runai-wrapper
     - container:
         args:
-        - echo start d; sleep 10; echo done d
-        command:
+        - --
         - bash
         - -c
+        - echo start d; sleep 10; echo done d
+        command:
+        - /runai/bin/runai-wrapper
         env:
         - name: RUNAI_WORKFLOW_ID
           valueFrom:
@@ -134,6 +226,31 @@ Workflow:
         image: ubuntu:24.04
         name: main
         resources: {}
+        volumeMounts:
+        - mountPath: /runai
+          name: runai-wrapper
+          readOnly: true
+      initContainers:
+      - args:
+        - --install
+        - /runai/bin/runai-wrapper
+        - --require-command-handover
+        command:
+        - /runai-wrapper
+        image: registry.example.com/workflow-wrapper@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+        name: runai-init
+        resources: {}
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          runAsGroup: 0
+          runAsNonRoot: false
+          runAsUser: 0
+        volumeMounts:
+        - mountPath: /runai
+          name: runai-wrapper
       inputs: {}
       metadata:
         labels:
@@ -141,6 +258,9 @@ Workflow:
           run.ai/workflow-task: d
       name: task-3-d
       outputs: {}
+      volumes:
+      - emptyDir: {}
+        name: runai-wrapper
   status:
     finishedAt: null
     startedAt: null

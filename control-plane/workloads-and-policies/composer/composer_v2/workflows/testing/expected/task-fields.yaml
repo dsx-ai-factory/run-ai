@@ -48,9 +48,11 @@ Workflow:
       outputs: {}
     - container:
         args:
+        - --
+        - python
         - train.py
         command:
-        - python
+        - /runai/bin/runai-wrapper
         env:
         - name: HOME
           value: /home/runai-home
@@ -72,6 +74,30 @@ Workflow:
         volumeMounts:
         - mountPath: /home/runai-home
           name: user-data
+        - mountPath: /runai
+          name: runai-wrapper
+          readOnly: true
+      initContainers:
+      - args:
+        - --install
+        - /runai/bin/runai-wrapper
+        - --require-command-handover
+        command:
+        - /runai-wrapper
+        image: registry.example.com/workflow-wrapper@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+        name: runai-init
+        resources: {}
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          runAsGroup: 0
+          runAsNonRoot: false
+          runAsUser: 0
+        volumeMounts:
+        - mountPath: /runai
+          name: runai-wrapper
       inputs: {}
       metadata:
         labels:
@@ -83,11 +109,15 @@ Workflow:
       volumes:
       - emptyDir: {}
         name: user-data
+      - emptyDir: {}
+        name: runai-wrapper
     - container:
         args:
+        - --
+        - python
         - evaluate.py
         command:
-        - python
+        - /runai/bin/runai-wrapper
         env:
         - name: HOME
           value: /workspace
@@ -101,6 +131,30 @@ Workflow:
         volumeMounts:
         - mountPath: /home/runai-home
           name: user-data
+        - mountPath: /runai
+          name: runai-wrapper
+          readOnly: true
+      initContainers:
+      - args:
+        - --install
+        - /runai/bin/runai-wrapper
+        - --require-command-handover
+        command:
+        - /runai-wrapper
+        image: registry.example.com/workflow-wrapper@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+        name: runai-init
+        resources: {}
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          runAsGroup: 0
+          runAsNonRoot: false
+          runAsUser: 0
+        volumeMounts:
+        - mountPath: /runai
+          name: runai-wrapper
       inputs: {}
       metadata:
         labels:
@@ -111,6 +165,8 @@ Workflow:
       volumes:
       - emptyDir: {}
         name: user-data
+      - emptyDir: {}
+        name: runai-wrapper
   status:
     finishedAt: null
     startedAt: null

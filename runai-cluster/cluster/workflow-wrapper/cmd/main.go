@@ -6,8 +6,10 @@ package main
 import (
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
+	"syscall"
 )
 
 func main() {
@@ -19,13 +21,32 @@ func main() {
 
 func run(args []string) error {
 	if len(args) > 0 && args[0] == "--install" {
-		if len(args) != 2 {
-			return fmt.Errorf("usage: runai-wrapper --install <destination>")
+		// Older hello-world installers reject the extra argument, so a newer composer
+		// cannot silently run a wrapper that discards the application command.
+		if len(args) != 2 && (len(args) != 3 || args[2] != "--require-command-handover") {
+			return fmt.Errorf("usage: runai-wrapper --install <destination> [--require-command-handover]")
 		}
 		return install(args[1])
 	}
 
 	fmt.Printf("Hello from Run:ai workflow wrapper! platform=%s/%s go=%s\n", runtime.GOOS, runtime.GOARCH, runtime.Version())
+	if len(args) == 0 {
+		return nil
+	}
+	if args[0] == "--" {
+		args = args[1:]
+	}
+	if len(args) == 0 {
+		return fmt.Errorf("application command is required after --")
+	}
+	executable, err := exec.LookPath(args[0])
+	if err != nil {
+		return fmt.Errorf("find application command %q: %w", args[0], err)
+	}
+	// Replace the wrapper so the application receives signals and retains its own exit status.
+	if err := syscall.Exec(executable, args, os.Environ()); err != nil { // #nosec G204,G702 -- Executing the explicit application command is the wrapper's purpose.
+		return fmt.Errorf("execute application command %q: %w", args[0], err)
+	}
 	return nil
 }
 
