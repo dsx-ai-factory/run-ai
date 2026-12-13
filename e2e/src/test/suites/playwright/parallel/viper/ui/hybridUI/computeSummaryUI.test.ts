@@ -85,6 +85,31 @@ for (const viewport of gpuParityViewports) {
                 expect(request.postDataJSON().spec.compute.gpuDevicesRequest).toBe(3);
             });
 
+            test('returning to a submission refreshes quota without replacing the request', async ({
+                page,
+                openTraining
+            }) => {
+                const changing = structuredClone(pools);
+                await mockPoolInventory(page, changing, names);
+                await openTraining();
+                await setDevices(page, 2);
+                const quota = page.locator('[aid=project-quota]');
+                const warning = page.locator('[aid=quota-warning]');
+                await expect(quota).toContainText('3 / 3');
+                await expect(warning).toBeHidden();
+
+                changing[0].projectGpu.allocated = 2;
+                await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+                await expect(quota).toContainText('4 / 3');
+                await expect(warning).toContainText('Requested GPUs exceed');
+
+                changing[0].projectGpu.allocated = 0;
+                await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+                await expect(quota).toContainText('2 / 3');
+                await expect(warning).toBeHidden();
+                await expect(page.locator('[aid=gpu-devices-input]')).toHaveValue('2');
+            });
+
             test('GPU memory changes update the request independently of limits and sharing mode', async ({
                 page,
                 openTraining

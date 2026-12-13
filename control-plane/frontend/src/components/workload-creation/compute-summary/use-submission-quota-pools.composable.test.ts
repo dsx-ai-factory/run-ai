@@ -5,7 +5,7 @@
 
 import { flushPromises, mount } from "@vue/test-utils";
 import { defineComponent, h, nextTick, ref } from "vue";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ENodePoolSchedulingMode as Mode } from "@/models/node-pool.model";
 import { clusterService } from "@/services/control-plane/cluster.service/cluster.service";
 import { orgUnitService } from "@/services/control-plane/org-unit.service/org-unit.service";
@@ -307,5 +307,101 @@ describe("submission quota pools", () => {
     await flushPromises();
     expect(state.error.value).toBeFalsy();
     expect(state.pools.value.map((pool) => pool.name)).toEqual(["current"]);
+  });
+});
+
+describe("quota changes while a submission is open", () => {
+  const allocation = (gpu: number) =>
+    ({
+      ...project,
+      status: { nodePoolQuotaStatuses: [{ nodePoolId: "id-guaranteed", allocated: { gpu } }] },
+    }) as Project;
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    vi.mocked(clusterService.getNodepoolsMinimal).mockResolvedValue([pool("guaranteed")]);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it("reads usage once per form, updates on allocation and release, and leaves hardware and edits intact", async () => {
+    vi.mocked(orgUnitService.getProject).mockResolvedValueOnce(allocation(1.5)).mockResolvedValueOnce(allocation(0));
+    const form = setup(project);
+    form.names.value = ["guaranteed"];
+    await flushPromises();
+    expect(form.pools.value[0].allocated).toBe(1);
+    expect(orgUnitService.getProject).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(form.pools.value[0].allocated).toBe(1.5);
+    expect(form.loading.value).toBe(false);
+    expect(form.worker.inventoryFailed.value).toBe(false);
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(form.pools.value[0].allocated).toBe(0);
+    expect(orgUnitService.getProject).toHaveBeenCalledTimes(2);
+    expect(clusterService.getNodepoolsMinimal).toHaveBeenCalledTimes(1);
+    expect(form.names.value).toEqual(["guaranteed"]);
+    expect(form.supplied.value?.status?.nodePoolQuotaStatuses?.[1].allocated?.gpu).toBe(1);
+  });
+
+  it("skips hidden tabs and assets, refreshes on return, and releases timers and listeners", async () => {
+    const visibility = vi.spyOn(document, "hidden", "get").mockReturnValue(true);
+    vi.mocked(orgUnitService.getProject).mockResolvedValue(allocation(0));
+    const form = setup(project);
+    form.names.value = ["guaranteed"];
+    const asset = setup(project);
+    asset.asset.value = true;
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(orgUnitService.getProject).not.toHaveBeenCalled();
+    visibility.mockReturnValue(false);
+    document.dispatchEvent(new Event("visibilitychange"));
+    await flushPromises();
+    expect(orgUnitService.getProject).toHaveBeenCalledTimes(1);
+    expect(form.pools.value[0].allocated).toBe(0);
+    wrappers.splice(0).forEach((wrapper) => wrapper.unmount());
+    document.dispatchEvent(new Event("visibilitychange"));
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(orgUnitService.getProject).toHaveBeenCalledTimes(1);
+  });
+
+  it("ignores an old project response and never overlaps requests", async () => {
+    let finish!: (result: Project) => void;
+    vi.mocked(orgUnitService.getProject).mockImplementationOnce(() => new Promise((resolve) => (finish = resolve)));
+    const form = setup(project);
+    form.names.value = ["guaranteed"];
+    await vi.advanceTimersByTimeAsync(60_000);
+    window.dispatchEvent(new Event("online"));
+    expect(orgUnitService.getProject).toHaveBeenCalledTimes(1);
+    expect(form.pools.value[0].allocated).toBe(1);
+    form.supplied.value = { ...allocation(0.25), id: "different" };
+    await nextTick();
+    finish(allocation(1.5));
+    await flushPromises();
+    expect(form.pools.value[0].allocated).toBe(0.25);
+    expect(form.error.value).toBe(false);
+  });
+
+  it("hides outdated quota on refresh failure and recovers without clearing the GPU selection", async () => {
+    vi.mocked(orgUnitService.getProject)
+      .mockResolvedValueOnce(project)
+      .mockRejectedValueOnce(new Error("Project unavailable"))
+      .mockResolvedValueOnce(allocation(0.5));
+    const form = setup();
+    form.clusterId.value = "cluster";
+    form.projectId.value = project.id;
+    form.names.value = ["guaranteed"];
+    await flushPromises();
+    expect(form.pools.value[0].allocated).toBe(1);
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(form.error.value).toBe(true);
+    expect(form.pools.value[0].allocated).toBeUndefined();
+    expect(form.worker.gpuTypes.value).toEqual(["A100"]);
+    form.retry();
+    await flushPromises();
+    expect(form.error.value).toBe(false);
+    expect(form.pools.value[0].allocated).toBe(0.5);
+    expect(clusterService.getNodepoolsMinimal).toHaveBeenCalledTimes(1);
   });
 });

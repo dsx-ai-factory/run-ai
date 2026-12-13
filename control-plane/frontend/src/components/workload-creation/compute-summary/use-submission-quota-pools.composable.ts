@@ -3,9 +3,11 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { computed, provide } from "vue";
+import { computed, provide, ref, shallowRef, watch } from "vue";
+import { EIntervalTime } from "@/models/interval.model";
 import { ENodePoolSchedulingMode, getSchedulingMode } from "@/models/node-pool.model";
 import { DEFAULT_NODE_POOL_NAME } from "@/models/resource.model";
+import { orgUnitService } from "@/services/control-plane/org-unit.service/org-unit.service";
 import type { NodepoolGpuTypeDetails } from "@/swagger-models/cluster-service-client";
 import type { Project } from "@/swagger-models/org-unit-service-client";
 import { submissionInventoryKey, useSubmissionInventory } from "../use-submission-inventory.composable";
@@ -23,6 +25,63 @@ function nonNegative(value?: number | null) {
   return value != null && Number.isFinite(value) && value >= 0 ? value : undefined;
 }
 
+// The wizard owns the selected project and all form edits. Only the summary needs a
+// fresh quota snapshot when another workload starts or stops in the same project.
+function useQuotaSnapshot(source: () => Project | undefined) {
+  const project = shallowRef<Project>();
+  const error = ref(false);
+  let retry: (() => void) | undefined;
+
+  watch(
+    source,
+    (initial, _, onCleanup) => {
+      project.value = initial;
+      error.value = false;
+      const id = initial?.id;
+      if (!id) return;
+
+      let active = true;
+      let pending = false;
+      // Keep timers local to the form and schedule from completion to avoid overlapping reads.
+      let timer = window.setTimeout(refresh, EIntervalTime.ThirtySeconds);
+      async function refresh() {
+        if (pending || document.hidden || !navigator.onLine) return;
+        window.clearTimeout(timer);
+        pending = true;
+        try {
+          const latest = await orgUnitService.getProject(id);
+          if (!active) return;
+          if (latest.id !== id || latest.clusterId !== initial?.clusterId) {
+            throw new Error("Unexpected quota project");
+          }
+          project.value = latest;
+          error.value = false;
+        } catch {
+          if (!active) return;
+          project.value = undefined;
+          error.value = true;
+        } finally {
+          pending = false;
+          if (active) timer = window.setTimeout(refresh, EIntervalTime.ThirtySeconds);
+        }
+      }
+      retry = refresh;
+      document.addEventListener("visibilitychange", refresh);
+      window.addEventListener("online", refresh);
+      onCleanup(() => {
+        active = false;
+        retry = undefined;
+        window.clearTimeout(timer);
+        document.removeEventListener("visibilitychange", refresh);
+        window.removeEventListener("online", refresh);
+      });
+    },
+    { immediate: true, flush: "sync" },
+  );
+
+  return { project, error, retry: () => error.value && retry?.() };
+}
+
 export function provideSubmissionQuotaPools(
   getProject: () => Project | null | undefined,
   getNames: () => readonly string[] | null | undefined,
@@ -32,11 +91,15 @@ export function provideSubmissionQuotaPools(
 ) {
   const source = useSubmissionInventory(getClusterId, getProjectId, getProject);
   provide(submissionInventoryKey, source);
+  const selected = computed(() =>
+    source.project.value?.clusterId === source.clusterId.value ? source.project.value : undefined,
+  );
+  const quota = useQuotaSnapshot(() => (isAsset?.() ? undefined : selected.value));
 
   // Form edits can replace the selection array on every keystroke. Only reindex when the data changes.
   const indexes = computed(() => {
     const id = source.clusterId.value;
-    const current = source.project.value?.clusterId === id ? source.project.value : undefined;
+    const current = isAsset?.() ? selected.value : quota.project.value;
     const byName = new Map(
       source.inventory.value?.filter((pool) => pool.clusterId === id).map((pool) => [pool.name, pool]),
     );
@@ -85,5 +148,13 @@ export function provideSubmissionQuotaPools(
     });
   });
 
-  return { pools, loading: source.loading, error: source.error, retry: source.retry };
+  return {
+    pools,
+    loading: source.loading,
+    error: computed(() => source.error.value || quota.error.value),
+    retry() {
+      source.retry();
+      quota.retry();
+    },
+  };
 }
