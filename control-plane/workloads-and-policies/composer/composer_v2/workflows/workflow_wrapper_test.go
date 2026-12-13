@@ -9,6 +9,7 @@ import (
 	wfv1 "github.com/argoproj/argo-workflows/v4/pkg/apis/workflow/v1alpha1"
 	clusterApi "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/client/generated"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-and-policies/composer"
+	"github.com/dsx-ai-factory/run-ai/runai-application-packages/convutils"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	corev1 "k8s.io/api/core/v1"
@@ -35,7 +36,7 @@ var _ = Describe("workflow wrapper", func() {
 		original := template.Container.DeepCopy()
 		wc := NewWorkflowComposer("Workflow", "wf", "test", "runai-test", "tester", nil, composer.FieldsComposerOptions{}, nil).
 			WithClusterStorageConfig(workflowWrapperTestConfig())
-		Expect(wc.composeWrapper(template)()).To(BeNil())
+		Expect(wc.fc.ComposeWorkflowWrapperImage(template, workflowWrapperImageToTemplate, nil)()).To(BeNil())
 		Expect(template.Container.Command).To(Equal([]string{wrapperPath}))
 		Expect(template.Container.Args).To(Equal(append(append([]string{"--"}, original.Command...), original.Args...)))
 		Expect(template.Container.VolumeMounts).To(ContainElement(original.VolumeMounts[0]))
@@ -48,22 +49,28 @@ var _ = Describe("workflow wrapper", func() {
 		Expect(*template.InitContainers[0].SecurityContext.RunAsUser).To(Equal(int64(0)))
 	})
 
-	DescribeTable("rejects missing reported images", func(config composer.ClusterStorageConfig) {
-		wc := NewWorkflowComposer("Workflow", "wf", "test", "runai-test", "tester", nil, composer.FieldsComposerOptions{}, nil).
-			WithClusterStorageConfig(config)
-		err := wc.composeWrapper(&wfv1.Template{Container: &corev1.Container{}})()
+	DescribeTable("rejects invalid setter targets without panicking", func(target any) {
+		err := workflowWrapperImageToTemplate(convutils.Ref(testWrapperImage), target, nil)
 		Expect(err).NotTo(BeNil())
-		Expect(err.Code).To(Equal(int32(http.StatusServiceUnavailable)))
+		Expect(err.Code).To(Equal(int32(http.StatusInternalServerError)))
 	},
-		Entry("without cluster configuration", nil),
-		Entry("without a cluster-reported image", composer.NewClusterStorageConfigFromCluster(nil)),
+		Entry("nil", nil),
+		Entry("typed nil template", (*wfv1.Template)(nil)),
+		Entry("a PodSpec instead of an Argo template", &corev1.PodSpec{}),
+		Entry("a template without a container", &wfv1.Template{}),
 	)
+
+	It("rejects a missing image at the setter boundary", func() {
+		err := workflowWrapperImageToTemplate(nil, &wfv1.Template{Container: &corev1.Container{}}, nil)
+		Expect(err).NotTo(BeNil())
+		Expect(err.Code).To(Equal(int32(http.StatusInternalServerError)))
+	})
 
 	DescribeTable("rejects mounts that hide the wrapper", func(path string) {
 		template := &wfv1.Template{Container: &corev1.Container{
 			VolumeMounts: []corev1.VolumeMount{{Name: "data", MountPath: path}},
 		}}
-		err := wrapperToTemplate(testWrapperImage, template, nil)
+		err := workflowWrapperImageToTemplate(convutils.Ref(testWrapperImage), template, nil)
 		Expect(err).NotTo(BeNil())
 		Expect(err.Code).To(Equal(int32(http.StatusBadRequest)))
 	}, Entry("the shared directory", "/runai"), Entry("the binary directory", "/runai/bin"),

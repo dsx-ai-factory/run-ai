@@ -276,7 +276,7 @@ func (wc *WorkflowComposer) composeTaskTemplate(groupIndex int, group *workloads
 		runner.Batch(
 			wc.composeTaskStorage(task.Storage.Get(), task.CreateHomeDir.Get(), template),
 			wc.composeStorageRefs(group, task, profiles, template),
-			wc.composeWrapper(template),
+			wc.fc.ComposeWorkflowWrapperImage(template, workflowWrapperImageToTemplate, nil),
 			wc.composePodSpecPatch(&patch, &template.PodSpecPatch, podSpecPatchToString, nil),
 		)
 		if err := runner.Error(); err != nil {
