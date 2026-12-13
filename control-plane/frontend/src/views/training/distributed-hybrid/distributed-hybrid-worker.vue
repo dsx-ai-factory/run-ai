@@ -48,7 +48,7 @@
           >
             <template #custom-button v-if="!isEditMode">
               <runai-btn
-                icon="ph-fill ph-pencil-simple"
+                icon="ph-bold ph-pencil-simple"
                 flat
                 round
                 size="sm"
@@ -108,6 +108,7 @@
             :policy="policy"
             :support-multi-fraction-gpu="supportMultiFractionGpu"
             :cluster-id="hybridContext.hybridWorkloadModel.value.clusterId"
+            :project-id="gpuInventoryProjectId"
             :support-tolerations="supportTolerations"
             :hide-specific-sections="hideSpecificSections?.computeResource"
             :is-linked="!!hybridContext.selectedTemplates.value['compute-resource'].isLinked"
@@ -162,6 +163,7 @@
 
 <script lang="ts">
 import type { PropType } from "vue";
+import { scopeUtil } from "@/utils/scope.util";
 import { defineComponent, type DefineComponent } from "vue";
 // Components
 import { WorkloadCreationDrawer } from "@/components/workload-creation/workload-creation-drawer";
@@ -201,6 +203,7 @@ import type { ILoadedItemizeDefaults } from "@/models/policy.model";
 import { type UnifiedPolicyInfoPerReplicaType, type ClusterPriority } from "@/swagger-models/workloads-client";
 import type { SecretListInfo } from "@/swagger-models/k8s-objects-tracker-client";
 import type { TEnvVarNoneCustomSourceOption } from "@/models/environment.model";
+import { manuallyAddedGpuPoolsKey } from "@/components/section/compute-resource-section/node-pools-resource-section/node-pools-resource-section.models";
 import type { useHybridTemplates } from "@/composables/use-hybrid-templates.composable";
 import type { IHideSpecificSections } from "@/models/workload-hybrid.model";
 
@@ -300,6 +303,9 @@ const DistributedHybridWorker = defineComponent({
       default: false,
     },
   },
+  provide() {
+    return { [manuallyAddedGpuPoolsKey]: this.hybridContext.manuallyAddedGpuPools };
+  },
   data() {
     return {
       clusterStore: useClusterStore(),
@@ -340,6 +346,9 @@ const DistributedHybridWorker = defineComponent({
     }
   },
   computed: {
+    gpuInventoryProjectId(): string | undefined {
+      return scopeUtil.getGpuInventoryProject(this.hybridContext.hybridWorkloadModel.value, this.isTemplate);
+    },
     scopeModel() {
       return {
         scopeType: this.hybridContext.hybridWorkloadModel.value.scopeType || "project",

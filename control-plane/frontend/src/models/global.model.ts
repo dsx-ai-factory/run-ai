@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import type { QTooltipProps } from "quasar";
 import type { ITableColumn } from "@/models/table.model";
 import type { EWorkloadStatus } from "@/common/status.constant";
 import type { AssetCreationRequest, Scope } from "@/swagger-models/assets-service-client";
@@ -65,6 +66,7 @@ export interface ISelectOption {
   disable?: boolean;
   toolTip?: string;
   toolTipWidth?: string;
+  toolTipProps?: Pick<QTooltipProps, "anchor" | "self"> & { offset?: [number, number]; popupClass?: string };
   disabledTooltip?: string; // when the line is disabled, you can add a tooltip without a question mark icon
   disabledTooltipWidth?: string;
   svg?: string;
