@@ -12,8 +12,6 @@ import (
 	"testing"
 
 	audit "github.com/dsx-ai-factory/run-ai/control-plane/audit-service/pkg/client"
-	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/internal/testutils"
-	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/config"
 
 	authorization_client "github.com/dsx-ai-factory/run-ai/control-plane/authorization/pkg/client"
 	authorizationclient "github.com/dsx-ai-factory/run-ai/control-plane/authorization/pkg/client"
@@ -42,8 +40,6 @@ func TestServices(t *testing.T) {
 
 	// Register config types needed for tests
 	_ = runai_config.Register[*authorization_client.Config]()
-
-	testutils.RegisterPostgresSuite(config.Schema, "file://../database/migrations")
 
 	authConfig := runai_config.Get[*authorizationclient.Config]()
 

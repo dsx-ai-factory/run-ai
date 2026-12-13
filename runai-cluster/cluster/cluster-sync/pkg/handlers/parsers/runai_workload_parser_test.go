@@ -1400,6 +1400,48 @@ var _ = Describe("Parsers", func() {
 				})
 			})
 
+			Context("SubmittedBy", func() {
+				DescribeTable("sends the submitter only when the ExternalWorkload has one",
+					func(annotations map[string]string, expected *string) {
+						externalWorkload := &v1alpha1.ExternalWorkload{
+							ObjectMeta: metav1.ObjectMeta{
+								Name:        "ew-pod-wf-train-abcd",
+								Namespace:   "test-namespace",
+								Annotations: annotations,
+							},
+							Spec: v1alpha1.ExternalWorkloadSpec{
+								Type:                 "Task",
+								OriginalWorkloadName: "wf.train",
+								OriginalWorkloadUID:  "original-uid",
+								ProjectName:          "test-project",
+								ProjectId:            "project-id",
+								DepartmentName:       "test-department",
+								DepartmentId:         "department-id",
+								CreationTimestamp:    metav1.Now(),
+							},
+						}
+
+						namespaceObj := test.BuildNamespace("test-namespace", map[string]string{constants.RunaiQueueLabel: "test-project"})
+						project := test.BuildProjectWithDepId("test-project", "project-id", "test-namespace", "department-id")
+						kaiProject := test.BuildKaiProjectWithDepId("test-project", "project-id", "test-namespace", "department-id")
+						workloadsConfig := test.BuildWorkloadTypeConfigMap()
+						fakeClientBuilder := fakerunaiclient.NewClientBuilder().WithScheme(test.GetTestScheme()).WithObjects(namespaceObj, project, kaiProject, workloadsConfig)
+						parser := NewWorkloadParser(fakecachedclient.NewFakeCachedClient(fakeClientBuilder))
+
+						result, _, _, err := parser.ParseExternalWorkloadToServerScheme(externalWorkload)
+
+						Expect(err).NotTo(HaveOccurred())
+						Expect(result.SubmittedBy).To(Equal(expected))
+					},
+					Entry("a workflow task's ExternalWorkload, which carries the workflow's submitter",
+						map[string]string{commonconstants.SubmittedByAnnotation: "user@example.com"},
+						ptr.To("user@example.com")),
+					Entry("another ExternalWorkload, whose submitter the control plane sets",
+						nil,
+						nil),
+				)
+			})
+
 			Context("ClusterCrName", func() {
 				It("should set ClusterCrName to external workload name", func() {
 					// Create external workload

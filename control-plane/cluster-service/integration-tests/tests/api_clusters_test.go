@@ -50,6 +50,7 @@ func TestGetClusterInstallInfo(t *testing.T) {
 	require.Equal(t, http.StatusOK, resp.StatusCode)
 	require.Contains(t, info.InstallationStr, "v2.100")
 	require.NotEmpty(t, info.RepositoryName)
+	require.Equal(t, "https://helm.example.invalid/runai", info.ChartRepoURL)
 	require.Equal(t, "bootstrap-token-"+cluster.Uuid, info.BootstrapToken)
 }
 
@@ -158,6 +159,7 @@ func TestGetClusters(t *testing.T) {
 	for i := range clusters {
 		byUUID[clusters[i].Uuid] = &clusters[i]
 	}
+	require.Len(t, clusters, 2)
 	require.Contains(t, byUUID, first.Uuid)
 	require.Equal(t, first.Name, byUUID[first.Uuid].Name)
 	require.Equal(t, "1.0.0", byUUID[first.Uuid].GetVersion())

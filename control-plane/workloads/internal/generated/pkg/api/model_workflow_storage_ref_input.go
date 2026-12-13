@@ -23,16 +23,16 @@ var dummyWorkflowStorageRefInput = runaihttp.AssertPattern
 // WorkflowStorageRefInput - The outputs of another task that the task reads.
 type WorkflowStorageRefInput struct {
 
-	// The name of the group. It must be unique in the workflow, and begin with a letter. (mandatory)
+	// The name of the group. It must be unique in the workflow, begin with a letter, and end with a letter or a digit. (mandatory)
 	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
-	//Group *string `json:"group,omitempty" validate:"regexp=^[a-z][-a-z0-9]{0,62}$"`
-	Group *string `json:"group,omitempty" gorm:"" validate:"regexp=^[a-z][-a-z0-9]{0,62}$"`
+	//Group *string `json:"group,omitempty" validate:"regexp=^[a-z]([-a-z0-9]{0,61}[a-z0-9])?$"`
+	Group *string `json:"group,omitempty" gorm:"" validate:"regexp=^[a-z]([-a-z0-9]{0,61}[a-z0-9])?$"`
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
 
-	// The name of the task. It must be unique in its group, and begin with a letter. It can be omitted in a group with a single task, which then takes the group's name.
+	// The name of the task. It must be unique in its group, begin with a letter, and end with a letter or a digit. It can be omitted in a group with a single task, which then takes the group's name.
 	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
-	//Task *string `json:"task,omitempty" validate:"regexp=^[a-z][-a-z0-9]{0,62}$"`
-	Task *string `json:"task,omitempty" gorm:"" validate:"regexp=^[a-z][-a-z0-9]{0,62}$"`
+	//Task *string `json:"task,omitempty" validate:"regexp=^[a-z]([-a-z0-9]{0,61}[a-z0-9])?$"`
+	Task *string `json:"task,omitempty" gorm:"" validate:"regexp=^[a-z]([-a-z0-9]{0,61}[a-z0-9])?$"`
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
 
 	// The path of the folder in the task's container. (mandatory)
@@ -50,7 +50,7 @@ func AssertWorkflowStorageRefInputRequired(obj WorkflowStorageRefInput) error {
 // AssertWorkflowStorageRefInputConstraints checks if the values respects the defined constraints
 func AssertWorkflowStorageRefInputConstraints(obj WorkflowStorageRefInput) error {
 	//////////////////////// RUNAI START (18.2) //////////////////////////
-	if patternErr := runaihttp.AssertPattern(obj.Group, "Group", "/^[a-z][-a-z0-9]{0,62}$/"); patternErr != nil {
+	if patternErr := runaihttp.AssertPattern(obj.Group, "Group", "/^[a-z]([-a-z0-9]{0,61}[a-z0-9])?$/"); patternErr != nil {
 		return &ParsingError{Param: "Group", Err: patternErr}
 	}
 	if minLengthErr := runaihttp.AssertMinLength(obj.Group, "Group", 1); minLengthErr != nil {
@@ -64,7 +64,7 @@ func AssertWorkflowStorageRefInputConstraints(obj WorkflowStorageRefInput) error
 
 	//////////////////////// RUNAI END //////////////////////////
 	//////////////////////// RUNAI START (18.2) //////////////////////////
-	if patternErr := runaihttp.AssertPattern(obj.Task, "Task", "/^[a-z][-a-z0-9]{0,62}$/"); patternErr != nil {
+	if patternErr := runaihttp.AssertPattern(obj.Task, "Task", "/^[a-z]([-a-z0-9]{0,61}[a-z0-9])?$/"); patternErr != nil {
 		return &ParsingError{Param: "Task", Err: patternErr}
 	}
 	if minLengthErr := runaihttp.AssertMinLength(obj.Task, "Task", 1); minLengthErr != nil {

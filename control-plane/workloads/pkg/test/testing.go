@@ -132,6 +132,7 @@ func CleanTables() {
 	gormDb.Unscoped().Delete(&models.Pod{}, All)
 	gormDb.Unscoped().Delete(&models.WorkloadChild{}, All)
 	gormDb.Unscoped().Delete(&models.WorkloadElement{}, All)
+	gormDb.Unscoped().Delete(&models.WorkflowProgressEntry{}, All)
 	gormDb.Unscoped().Delete(&models.Event{}, All)
 	gormDb.Unscoped().Delete(&models.Workload{}, All)
 	gormDb.Unscoped().Delete(&models.Revision{}, All)

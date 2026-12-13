@@ -12,6 +12,7 @@ import { requestToLeave } from "@/services/infra/router.service/router.service";
 import View from "./node-pool-topology.vue";
 import Step from "@/components/node-pools/node-pool-topology-step/node-pool-topology-step.vue";
 import { clusterService } from "@/services/control-plane/cluster.service/cluster.service";
+import { loadSchedulingResources } from "@/composables/node-pool/node-pool-scheduling-data.util";
 import { nodePoolUtil } from "@/utils/node-pool.util/node-pool.util";
 import { NODE_POOL_ROUTE_NAMES } from "@/router/node-pool.routes/node-pool.routes.names";
 import type { Nodepool } from "@/swagger-models/cluster-service-client";
@@ -69,15 +70,53 @@ describe("topology route", () => {
     wrapper.unmount();
   });
 
-  it("loads a direct URL by saved pool ID and retries failed reads", async () => {
-    vi.mocked(clusterService.getNodepool).mockRejectedValueOnce(new Error("Unavailable"));
+  it("uses the standard notification when a saved pool cannot load", async () => {
+    vi.mocked(clusterService.getNodepool).mockRejectedValueOnce(new Error("Unavailable upstream"));
     const { wrapper } = await render();
-    expect(wrapper.get('[role="alert"]').text()).toContain("Unavailable");
-    await wrapper.get('[aid="retry-topology-pool"]').trigger("click");
-    await flushPromises();
-    expect(wrapper.findComponent(Step).props("pool").id).toBe("one");
-    wrapper.unmount();
+    try {
+      const notification = document.querySelector(".q-notification");
+      expect(notification?.querySelector(".q-notification__message")?.textContent).toBe("Node pool couldn't be loaded");
+      expect(notification?.textContent).not.toContain("Unavailable upstream");
+      expect(wrapper.find('[role="alert"]').exists()).toBe(false);
+      expect(wrapper.findComponent(Step).exists()).toBe(false);
+
+      const actions = notification?.querySelectorAll("button");
+      expect(actions).toHaveLength(1);
+      const dismiss = actions?.item(0);
+      expect(dismiss?.querySelector(".ph-x")).toBeTruthy();
+      dismiss?.click();
+      await vi.waitFor(() => expect(document.querySelector(".q-notification")).toBeNull());
+      expect(clusterService.getNodepool).toHaveBeenCalledOnce();
+    } finally {
+      wrapper.unmount();
+    }
   });
+
+  it("shows a dismissible capacity notification and keeps the loaded topology editor", async () => {
+    vi.mocked(loadSchedulingResources).mockRejectedValueOnce(new Error("Metrics server unavailable"));
+    const { wrapper } = await render();
+    try {
+      const step = wrapper.getComponent(Step);
+      const notification = document.querySelector(".q-notification");
+      expect(notification?.querySelector(".q-notification__message")?.textContent).toBe(
+        "Node pool capacity couldn't be loaded",
+      );
+      expect(notification?.textContent).not.toContain("Metrics server unavailable");
+      expect(wrapper.text()).not.toContain("Metrics server unavailable");
+      expect(step.props("resources")).toBeUndefined();
+      const actions = notification?.querySelectorAll("button");
+      expect(actions).toHaveLength(1);
+      const dismiss = actions?.item(0);
+      expect(dismiss?.querySelector(".ph-x")).toBeTruthy();
+      dismiss?.click();
+      await vi.waitFor(() => expect(document.querySelector(".q-notification")).toBeNull());
+      expect(wrapper.getComponent(Step).vm).toBe(step.vm);
+      expect(loadSchedulingResources).toHaveBeenCalledOnce();
+    } finally {
+      wrapper.unmount();
+    }
+  });
+
   it("blocks route changes during a save and leaves after confirmed persistence", async () => {
     const { wrapper, router } = await render();
     wrapper.findComponent(Step).vm.$emit("saving", true);

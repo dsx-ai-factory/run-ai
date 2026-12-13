@@ -148,7 +148,7 @@ type WorkloadsV2API interface {
 	/*
 		UpdateWorkloadV2 Update workload spec.
 
-		Update the specification of an existing workload.
+		Update the specification of an existing workload. For workloads submitted through the public YAML API, omit the manifest's metadata.name and metadata.namespace or keep their existing values. Changing either field returns HTTP 400.
 
 		@param ctx context.Context - for authentication, logging, cancellation, deadlines, tracing, etc. Passed from http.Request or context.Background().
 		@param workloadV2Id
@@ -1574,7 +1574,7 @@ func (r ApiUpdateWorkloadV2Request) Execute() (*WorkloadV2, *http.Response, erro
 /*
 UpdateWorkloadV2 Update workload spec.
 
-Update the specification of an existing workload.
+Update the specification of an existing workload. For workloads submitted through the public YAML API, omit the manifest's metadata.name and metadata.namespace or keep their existing values. Changing either field returns HTTP 400.
 
 	@param ctx context.Context - for authentication, logging, cancellation, deadlines, tracing, etc. Passed from http.Request or context.Background().
 	@param workloadV2Id
@@ -1656,6 +1656,17 @@ func (a *WorkloadsV2APIService) UpdateWorkloadV2Execute(r ApiUpdateWorkloadV2Req
 			body:  localVarBody,
 			error: localVarHTTPResponse.Status,
 		}
+		if localVarHTTPResponse.StatusCode == 400 {
+			var v Error
+			err = a.client.decode(&v, localVarBody, localVarHTTPResponse.Header.Get("Content-Type"))
+			if err != nil {
+				newErr.error = err.Error()
+				return localVarReturnValue, localVarHTTPResponse, newErr
+			}
+			newErr.error = formatErrorMessage(localVarHTTPResponse.Status, &v)
+			newErr.model = v
+			return localVarReturnValue, localVarHTTPResponse, newErr
+		}
 		if localVarHTTPResponse.StatusCode == 401 {
 			var v Error
 			err = a.client.decode(&v, localVarBody, localVarHTTPResponse.Header.Get("Content-Type"))
@@ -1679,6 +1690,17 @@ func (a *WorkloadsV2APIService) UpdateWorkloadV2Execute(r ApiUpdateWorkloadV2Req
 			return localVarReturnValue, localVarHTTPResponse, newErr
 		}
 		if localVarHTTPResponse.StatusCode == 404 {
+			var v Error
+			err = a.client.decode(&v, localVarBody, localVarHTTPResponse.Header.Get("Content-Type"))
+			if err != nil {
+				newErr.error = err.Error()
+				return localVarReturnValue, localVarHTTPResponse, newErr
+			}
+			newErr.error = formatErrorMessage(localVarHTTPResponse.Status, &v)
+			newErr.model = v
+			return localVarReturnValue, localVarHTTPResponse, newErr
+		}
+		if localVarHTTPResponse.StatusCode == 409 {
 			var v Error
 			err = a.client.decode(&v, localVarBody, localVarHTTPResponse.Header.Get("Content-Type"))
 			if err != nil {

@@ -85,6 +85,7 @@ var (
 	ApplicationRL                   RateLimiterName = "Application"
 	KartaRL                         RateLimiterName = "Karta"
 	WorkloadRunnerRL                RateLimiterName = "WorkloadRunner"
+	WorkflowProgressRL              RateLimiterName = "WorkflowProgress"
 
 	rateLimitersConfigurations = map[RateLimiterName]rateLimiterConfigurationSettings{
 		ClusterInfoRL:                   {},
@@ -123,6 +124,7 @@ var (
 		ApplicationRL:                   {},
 		KartaRL:                         {},
 		WorkloadRunnerRL:                {workloadsScale: true},
+		WorkflowProgressRL:              {workloadsScale: true},
 	}
 )
 

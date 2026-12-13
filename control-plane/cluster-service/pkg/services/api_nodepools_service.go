@@ -67,18 +67,27 @@ type NodePoolsApiService struct {
 	authorizationClient             permittedScopesGetter
 	metricsService                  QueryMetricsService
 	clusterCapabilityCheckerFactory clients_local.ClusterCapabilityCheckerFactory
+	clusterDao                      ClusterDao
+	nodepoolDao                     NodepoolDao
+	nodeDao                         NodeDao
+	networkTopologyDao              NetworkTopologyDao
 }
 
 // NewNodePoolsApiService creates a default api service
 func NewNodePoolsApiService(client clients.TenantSettingsClient, orgUnitClient org_unit_service_client.IOrgUnitClient,
 	authorizationClient permittedScopesGetter,
+	clusterDao ClusterDao, nodepoolDao NodepoolDao, nodeDao NodeDao, networkTopologyDao NetworkTopologyDao,
 ) api.NodePoolsAPIServicer {
 	return &NodePoolsApiService{
 		tenantSettingsClient:            client,
 		orgUnitClient:                   orgUnitClient,
 		authorizationClient:             authorizationClient,
 		metricsService:                  NewDefaultMetricsService(),
-		clusterCapabilityCheckerFactory: clients_local.LocalClusterCapabilityCheckerFactory,
+		clusterCapabilityCheckerFactory: clients_local.NewLocalClusterCapabilityCheckerFactory(clusterDao),
+		clusterDao:                      clusterDao,
+		nodepoolDao:                     nodepoolDao,
+		nodeDao:                         nodeDao,
+		networkTopologyDao:              networkTopologyDao,
 	}
 }
 
@@ -160,12 +169,12 @@ func (s *NodePoolsApiService) CreateNodepool(ctx context.Context, fields api.Nod
 		nodepoolModel.GPUNetworkAccelerationLabelKey = *fields.GpuNetworkAccelerationLabelKey
 	}
 
-	ntErr := setNetworkTopology(ctx, tenantId, &nodepoolModel, fields.NetworkTopologyId)
+	ntErr := setNetworkTopology(ctx, s.networkTopologyDao, tenantId, &nodepoolModel, fields.NetworkTopologyId)
 	if ntErr != nil {
 		return api.Response(http.StatusBadRequest, ntErr), nil
 	}
 
-	cluster, err := dao.GetClusterByIdAndTenantId(ctx, fields.ClusterId, tenantId, verbosity.VerbosityMetadata)
+	cluster, err := s.clusterDao.GetClusterByIdAndTenantId(ctx, fields.ClusterId, tenantId, verbosity.VerbosityMetadata)
 	if err != nil {
 		return NewErrorResponse(err), nil
 	}
@@ -193,7 +202,7 @@ func (s *NodePoolsApiService) CreateNodepool(ctx context.Context, fields api.Nod
 	nodepoolModel.ClusterId = cluster.ID
 	nodepoolModel.ClusterName = cluster.Name
 
-	nodepool, dbErr := dao.CreateNodepool(ctx, nodepoolModel)
+	nodepool, dbErr := s.nodepoolDao.CreateNodepool(ctx, nodepoolModel)
 	if dbErr != nil {
 		logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("Create nodepool %s request failed. error: %v", nodepoolModel.Name, dbErr)
 		return NewErrorResponse(api.NewError(http.StatusInternalServerError,
@@ -223,7 +232,7 @@ func (s *NodePoolsApiService) DeleteNodepool(ctx context.Context, nodepoolId str
 		return NewErrorResponse(err), nil
 	}
 
-	nodepool, dbErr := dao.GetNodepoolById(ctx, tenantId, nodepoolId)
+	nodepool, dbErr := s.nodepoolDao.GetNodepoolById(ctx, tenantId, nodepoolId)
 	if dbErr != nil {
 		return NewErrorResponse(api.NewError(http.StatusInternalServerError,
 			fmt.Sprintf("Failed to get nodepool with id %s", nodepoolId), dbErr)), nil
@@ -237,9 +246,9 @@ func (s *NodePoolsApiService) DeleteNodepool(ctx context.Context, nodepoolId str
 
 	stillCreating := nodepool.Phase == api.NODEPOOLPHASE_CREATING
 	if stillCreating {
-		dbErr = dao.DeleteNodepool(ctx, tenantId, subjectId, nodepoolId)
+		dbErr = s.nodepoolDao.DeleteNodepool(ctx, tenantId, subjectId, nodepoolId)
 	} else {
-		dbErr = dao.SetNodepoolPhase(ctx, tenantId, subjectId, nodepoolId, api.NODEPOOLPHASE_DELETING)
+		dbErr = s.nodepoolDao.SetNodepoolPhase(ctx, tenantId, subjectId, nodepoolId, api.NODEPOOLPHASE_DELETING)
 	}
 	if dbErr != nil {
 		logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("Delete nodepool %s with id %s request failed. error: %v", nodepool.Name, nodepoolId, dbErr)
@@ -268,7 +277,7 @@ func (s *NodePoolsApiService) GetNodepool(ctx context.Context, nodepoolId string
 		return NewErrorResponse(err), nil
 	}
 
-	nodepool, dbErr := dao.GetNodepoolById(ctx, tenantId, nodepoolId)
+	nodepool, dbErr := s.nodepoolDao.GetNodepoolById(ctx, tenantId, nodepoolId)
 	if dbErr != nil {
 		return NewErrorResponse(api.NewError(http.StatusInternalServerError,
 			fmt.Sprintf("Failed to get nodepool with id %s", nodepoolId), dbErr)), nil
@@ -289,7 +298,7 @@ func (s *NodePoolsApiService) GetNodepoolsMinimal(ctx context.Context, filterBy 
 		return NewErrorResponse(apiErr), nil
 	}
 
-	gpuTypes, apiErr := gpuTypesByNodepool(ctx, nodepools, nil)
+	gpuTypes, apiErr := s.gpuTypesByNodepool(ctx, nodepools, nil)
 	if apiErr != nil {
 		return NewErrorResponse(apiErr), nil
 	}
@@ -319,7 +328,7 @@ func (s *NodePoolsApiService) GetNodepoolMinimal(ctx context.Context, nodepoolId
 		return NewErrorResponse(apiErr), nil
 	}
 
-	gpuTypes, apiErr := gpuTypesByNodepool(ctx, []models.Nodepool{nodepool}, permittedScopes)
+	gpuTypes, apiErr := s.gpuTypesByNodepool(ctx, []models.Nodepool{nodepool}, permittedScopes)
 	if apiErr != nil {
 		return NewErrorResponse(apiErr), nil
 	}
@@ -349,7 +358,7 @@ func (s *NodePoolsApiService) GetNodepools(ctx context.Context, filterBy []strin
 		return api.Response(http.StatusBadRequest, sortError), nil
 	}
 
-	nodepools, dbErr := dao.GetNodepools(ctx, tenantId, *permittedScopes, offset, limit, sortOrder, sortColumn, filters)
+	nodepools, dbErr := s.nodepoolDao.GetNodepools(ctx, tenantId, *permittedScopes, offset, limit, sortOrder, sortColumn, filters)
 	if dbErr != nil {
 		logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("Get nodepools request failed. error: %v", dbErr)
 		return NewErrorResponse(api.NewError(http.StatusInternalServerError, "Failed to list nodepools", dbErr)), nil
@@ -359,7 +368,7 @@ func (s *NodePoolsApiService) GetNodepools(ctx context.Context, filterBy []strin
 	// still read the deprecated top-level placementStrategy field.
 	includeDeprecatedFields := isClusterIdOnlyFilter(filters)
 
-	gpuTypes, gpuTypesErr := gpuTypesByNodepool(ctx, nodepools, permittedScopes)
+	gpuTypes, gpuTypesErr := s.gpuTypesByNodepool(ctx, nodepools, permittedScopes)
 	if gpuTypesErr != nil {
 		return NewErrorResponse(gpuTypesErr), nil
 	}
@@ -397,7 +406,7 @@ func populateDeprecatedNodepoolFields(apiNp *api.Nodepool, np models.Nodepool) {
 }
 
 func (s *NodePoolsApiService) GetNodepoolsMinimalInternal(ctx context.Context, tenantIds []string) (api.ImplResponse, error) {
-	nodepools, dbErr := dao.GetNodepoolsForTenants(ctx, tenantIds, nil)
+	nodepools, dbErr := s.nodepoolDao.GetNodepoolsForTenants(ctx, tenantIds, nil)
 	if dbErr != nil {
 		logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("Get nodepools request failed. error: %v", dbErr)
 		return NewErrorResponse(api.NewError(http.StatusInternalServerError, "Failed to list nodepools", dbErr)), nil
@@ -416,7 +425,7 @@ func (s *NodePoolsApiService) GetNodepoolsInternal(ctx context.Context, clusterU
 	if err != nil {
 		return NewErrorResponse(err), nil
 	}
-	nodepools, dbErr := dao.GetNodepoolsForCluster(ctx, fmt.Sprint(tenantId), clusterUuid, nil)
+	nodepools, dbErr := s.nodepoolDao.GetNodepoolsForCluster(ctx, fmt.Sprint(tenantId), clusterUuid, nil)
 	if dbErr != nil {
 		logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("Get nodepools request failed. error: %v", dbErr)
 		return NewErrorResponse(api.NewError(http.StatusInternalServerError, "Failed to list nodepools", dbErr)), nil
@@ -450,7 +459,7 @@ func (s *NodePoolsApiService) CountNodepools(ctx context.Context, filterBy []str
 		return api.Response(http.StatusBadRequest, filterErr), nil
 	}
 
-	count, dbErr := dao.CountNodepools(ctx, tenantId, *permittedScopes, filters)
+	count, dbErr := s.nodepoolDao.CountNodepools(ctx, tenantId, *permittedScopes, filters)
 
 	if dbErr != nil {
 		logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("Count nodepools request failed. error: %v", dbErr)
@@ -467,7 +476,7 @@ func (s *NodePoolsApiService) PatchNodepool(ctx context.Context, nodepoolId stri
 		return NewErrorResponse(err), nil
 	}
 
-	nodepoolModel, dbErr := dao.GetNodepoolById(ctx, tenantId, nodepoolId)
+	nodepoolModel, dbErr := s.nodepoolDao.GetNodepoolById(ctx, tenantId, nodepoolId)
 	if dbErr != nil {
 		return NewErrorResponse(api.NewError(http.StatusInternalServerError,
 			fmt.Sprintf("Failed to get nodepool with id %s", nodepoolId), dbErr)), nil
@@ -479,7 +488,7 @@ func (s *NodePoolsApiService) PatchNodepool(ctx context.Context, nodepoolId stri
 		return api.Response(http.StatusBadRequest, validationErr.Error()), nil
 	}
 
-	patched, mapErr := mapPatchFieldsToModel(ctx, nodepoolModel, fields, capChecker)
+	patched, mapErr := s.mapPatchFieldsToModel(ctx, nodepoolModel, fields, capChecker)
 	if mapErr != nil {
 		return NewErrorResponse(mapErr), nil
 	}
@@ -501,7 +510,7 @@ func (s *NodePoolsApiService) PatchNodepool(ctx context.Context, nodepoolId stri
 		patched.Phase = api.NODEPOOLPHASE_UPDATING
 		patched.PhaseMessage = nil
 	}
-	nodepool, dbErr := dao.UpdateNodepool(ctx, *patched)
+	nodepool, dbErr := s.nodepoolDao.UpdateNodepool(ctx, *patched)
 	if dbErr != nil {
 		logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("Patch nodepool %s with id %s request failed. error: %v", nodepoolModel.Name, nodepoolId, dbErr)
 		return NewErrorResponse(api.NewError(http.StatusInternalServerError,
@@ -528,7 +537,7 @@ func (s *NodePoolsApiService) SyncNodepoolsStatus(ctx context.Context, clusterId
 
 	nodepoolsForSync := parseNodepoolsForSync(request)
 
-	synced, failed, dbErr := dao.SyncNodepools(ctx, nodepoolsForSync, tenantId, clusterId, request.DeleteMissing)
+	synced, failed, dbErr := s.nodepoolDao.SyncNodepools(ctx, nodepoolsForSync, tenantId, clusterId, request.DeleteMissing)
 	if dbErr != nil {
 		logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("Failed to sync nodepools in cluster %s. error: %v", clusterId, dbErr)
 		return NewErrorResponse(api.NewError(http.StatusInternalServerError,
@@ -586,7 +595,7 @@ func (s *NodePoolsApiService) UpdateNodepool(ctx context.Context, nodepoolId str
 		return NewErrorResponse(err), nil
 	}
 
-	nodepoolModel, dbErr := dao.GetNodepoolById(ctx, tenantId, nodepoolId)
+	nodepoolModel, dbErr := s.nodepoolDao.GetNodepoolById(ctx, tenantId, nodepoolId)
 	if dbErr != nil {
 		return NewErrorResponse(api.NewError(http.StatusInternalServerError,
 			fmt.Sprintf("Failed to get nodepool with id %s", nodepoolId), dbErr)), nil
@@ -599,7 +608,7 @@ func (s *NodePoolsApiService) UpdateNodepool(ctx context.Context, nodepoolId str
 		return api.Response(http.StatusBadRequest, validationErr.Error()), nil
 	}
 
-	updated, ntErr := mapUpdateFieldsToModel(ctx, nodepoolModel, fields, capChecker)
+	updated, ntErr := s.mapUpdateFieldsToModel(ctx, nodepoolModel, fields, capChecker)
 	if ntErr != nil {
 		return NewErrorResponse(ntErr), nil
 	}
@@ -622,7 +631,7 @@ func (s *NodePoolsApiService) UpdateNodepool(ctx context.Context, nodepoolId str
 		updated.Phase = api.NODEPOOLPHASE_UPDATING
 		updated.PhaseMessage = nil
 	}
-	nodepool, dbErr := dao.UpdateNodepool(ctx, *updated)
+	nodepool, dbErr := s.nodepoolDao.UpdateNodepool(ctx, *updated)
 	if dbErr != nil {
 		logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("Update nodepool %s with id %s request failed. error: %v", nodepoolModel.Name, nodepoolId, dbErr)
 		return NewErrorResponse(api.NewError(http.StatusInternalServerError,
@@ -652,7 +661,7 @@ func (s *NodePoolsApiService) GetNodepoolAncestors(ctx context.Context, nodepool
 	}
 	logging.WithCtx(runaictx.LoggerHook(ctx)).Debugf("Could not find nodepoolId <%s> ancestors in cache. err: %v, continuing", nodepoolId, cacheErr)
 
-	nodepool, dbErr := dao.GetNodepoolById(ctx, tenantId, nodepoolId)
+	nodepool, dbErr := s.nodepoolDao.GetNodepoolById(ctx, tenantId, nodepoolId)
 	if dbErr != nil {
 		return NewErrorResponse(api.NewError(http.StatusInternalServerError,
 			fmt.Sprintf("Failed to get nodepool with id %s", nodepoolId), dbErr)), nil
@@ -672,7 +681,7 @@ func (s *NodePoolsApiService) ClusterNotification(ctx context.Context, clusterNo
 	case api.NOTIFICATIONOPERATION_CREATE:
 		return s.createDefaultNodepool(ctx, clusterNotification)
 	case api.NOTIFICATIONOPERATION_DELETE:
-		return deleteClusterNodepools(ctx, clusterNotification)
+		return s.deleteClusterNodepools(ctx, clusterNotification)
 	}
 
 	return api.Response(http.StatusBadRequest, fmt.Sprintf("Unsupported notification operation %s", clusterNotification.Operation)), nil
@@ -712,7 +721,7 @@ func (s *NodePoolsApiService) createDefaultNodepool(ctx context.Context, cluster
 	nodepoolModel.ClusterId = uuid.MustParse(clusterNotification.Id)
 	nodepoolModel.ClusterName = clusterNotification.Name
 
-	nodepoolModel, dbErr := dao.CreateNodepool(ctx, nodepoolModel)
+	nodepoolModel, dbErr := s.nodepoolDao.CreateNodepool(ctx, nodepoolModel)
 	if dbErr != nil {
 		logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("Create nodepool %s request failed. error: %v", nodepoolModel.Name, dbErr)
 		return NewErrorResponse(api.NewError(http.StatusInternalServerError,
@@ -728,14 +737,14 @@ func (s *NodePoolsApiService) createDefaultNodepool(ctx context.Context, cluster
 	return api.Response(http.StatusNoContent, nil), nil
 }
 
-func deleteClusterNodepools(ctx context.Context, clusterNotification api.ClusterNotification) (api.ImplResponse, error) {
+func (s *NodePoolsApiService) deleteClusterNodepools(ctx context.Context, clusterNotification api.ClusterNotification) (api.ImplResponse, error) {
 	logging.WithCtx(runaictx.LoggerHook(ctx)).Infof("delete cluster %s nodepools request received", clusterNotification.Id)
 	tenantId, subjectId, err := ParseAuthData(ctx)
 	if err != nil {
 		return NewErrorResponse(err), nil
 	}
 
-	dbErr := dao.DeleteClusterNodepools(ctx, tenantId, subjectId, clusterNotification.Id)
+	dbErr := s.nodepoolDao.DeleteClusterNodepools(ctx, tenantId, subjectId, clusterNotification.Id)
 	if dbErr != nil {
 		logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("delete cluster %s nodepools request failed. error: %v", clusterNotification.Id, dbErr)
 		return NewErrorResponse(api.NewError(http.StatusInternalServerError,
@@ -746,7 +755,9 @@ func deleteClusterNodepools(ctx context.Context, clusterNotification api.Cluster
 	return api.Response(http.StatusNoContent, nil), nil
 }
 
-func mapUpdateFieldsToModel(ctx context.Context, nodepoolModel models.Nodepool, updateFields api.NodepoolUpdateFields, capChecker clients_local.ClusterCapabilityChecker) (*models.Nodepool, *api.Error) {
+func (s *NodePoolsApiService) mapUpdateFieldsToModel(
+	ctx context.Context, nodepoolModel models.Nodepool, updateFields api.NodepoolUpdateFields, capChecker clients_local.ClusterCapabilityChecker,
+) (*models.Nodepool, *api.Error) {
 	result := &models.Nodepool{}
 	(&nodepoolModel).DeepCopyInto(result)
 
@@ -762,14 +773,16 @@ func mapUpdateFieldsToModel(ctx context.Context, nodepoolModel models.Nodepool, 
 	}
 	setSchedulingCapabilitiesOnCreateUpdate(ctx, result, updateFields.SchedulingCapabilities)
 
-	ntErr := setNetworkTopology(ctx, nodepoolModel.TenantId, result, updateFields.NetworkTopologyId)
+	ntErr := setNetworkTopology(ctx, s.networkTopologyDao, nodepoolModel.TenantId, result, updateFields.NetworkTopologyId)
 	if ntErr != nil {
 		return nil, ntErr
 	}
 	return result, nil
 }
 
-func mapPatchFieldsToModel(ctx context.Context, nodepoolModel models.Nodepool, patchFields api.NodepoolUpdateFields, capChecker clients_local.ClusterCapabilityChecker) (*models.Nodepool, *api.Error) {
+func (s *NodePoolsApiService) mapPatchFieldsToModel(
+	ctx context.Context, nodepoolModel models.Nodepool, patchFields api.NodepoolUpdateFields, capChecker clients_local.ClusterCapabilityChecker,
+) (*models.Nodepool, *api.Error) {
 	result := &models.Nodepool{}
 	(&nodepoolModel).DeepCopyInto(result)
 
@@ -796,7 +809,7 @@ func mapPatchFieldsToModel(ctx context.Context, nodepoolModel models.Nodepool, p
 	}
 	setSchedulingCapabilitiesOnPatch(result, patchFields.SchedulingCapabilities)
 
-	ntErr := setNetworkTopology(ctx, nodepoolModel.TenantId, result, patchFields.NetworkTopologyId)
+	ntErr := setNetworkTopology(ctx, s.networkTopologyDao, nodepoolModel.TenantId, result, patchFields.NetworkTopologyId)
 	if ntErr != nil {
 		return nil, ntErr
 	}
@@ -821,14 +834,14 @@ func (s *NodePoolsApiService) nodepoolToApiResponse(
 func (s *NodePoolsApiService) nodepoolToApiResponseWithGpuTypes(
 	ctx context.Context, nodepool models.Nodepool,
 ) (api.Nodepool, error) {
-	gpuTypes, apiErr := gpuTypesByNodepool(ctx, []models.Nodepool{nodepool}, nil)
+	gpuTypes, apiErr := s.gpuTypesByNodepool(ctx, []models.Nodepool{nodepool}, nil)
 	if apiErr != nil {
 		return api.Nodepool{}, apiErr
 	}
 	return s.nodepoolToApiResponse(ctx, nodepool, gpuTypesOf(gpuTypes, nodepool))
 }
 
-func gpuTypesByNodepool(
+func (s *NodePoolsApiService) gpuTypesByNodepool(
 	ctx context.Context, nodepools []models.Nodepool, permittedScopes *authorization_api.PermittedScopes,
 ) (map[dao.NodepoolKey][]api.NodepoolGpuTypeDetails, *api.Error) {
 	tenantId, err := ParseTenantId(ctx)
@@ -850,7 +863,7 @@ func gpuTypesByNodepool(
 		keys[i] = dao.NewNodepoolKey(nodepool.ClusterId.String(), nodepool.Name)
 	}
 
-	return dao.GetNodepoolsGpuTypes(ctx, tenantId, *permittedScopes, keys)
+	return s.nodeDao.GetNodepoolsGpuTypes(ctx, tenantId, *permittedScopes, keys)
 }
 
 // gpuTypesOf picks one nodepool's entry out of a gpuTypesByNodepool result.
@@ -1082,7 +1095,7 @@ func (s *NodePoolsApiService) getNodepoolByIdWithFields(ctx context.Context, nod
 		return models.Nodepool{}, api.NewError(http.StatusInternalServerError, "no permitted scopes defined", nil)
 	}
 
-	nodepool, dbErr := dao.GetNodepoolMinimalById(ctx, tenantId, selectFields, nodepoolId, *permittedScopes)
+	nodepool, dbErr := s.nodepoolDao.GetNodepoolMinimalById(ctx, tenantId, selectFields, nodepoolId, *permittedScopes)
 	if dbErr != nil {
 		if errors.Is(dbErr, gorm.ErrRecordNotFound) {
 			return models.Nodepool{}, api.NewError(http.StatusNotFound,
@@ -1124,7 +1137,7 @@ func (s *NodePoolsApiService) getNodepoolsWithFields(ctx context.Context, select
 		return nil, api.NewError(http.StatusBadRequest, sortError.Error(), sortError)
 	}
 
-	nodepools, dbErr := dao.GetNodepoolsWithFields(ctx, tenantId, selectFields, offset, limit, sortOrder, sortColumn, filters, *permittedScopes)
+	nodepools, dbErr := s.nodepoolDao.GetNodepoolsWithFields(ctx, tenantId, selectFields, offset, limit, sortOrder, sortColumn, filters, *permittedScopes)
 	if dbErr != nil {
 		logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("%s request failed. error: %v", errorContext, dbErr)
 		return nil, api.NewError(http.StatusInternalServerError, fmt.Sprintf("Failed to list %s", errorContext), dbErr)
@@ -1185,7 +1198,7 @@ func (s *NodePoolsApiService) LegacyGetNodepools(ctx context.Context, clusterId 
 		return NewErrorResponse(err), nil
 	}
 
-	nodepools, dbErr := dao.GetNodepoolsForCluster(ctx, fmt.Sprint(tenantId), clusterId, nil)
+	nodepools, dbErr := s.nodepoolDao.GetNodepoolsForCluster(ctx, fmt.Sprint(tenantId), clusterId, nil)
 	if dbErr != nil {
 		logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("Legacy get nodepools for cluster %s failed. error: %v", clusterId, dbErr)
 		return NewErrorResponse(api.NewError(http.StatusInternalServerError, "Failed to list nodepools", dbErr)), nil
@@ -1245,7 +1258,7 @@ func (s *NodePoolsApiService) LegacyUpdateNodepoolStatus(ctx context.Context, cl
 		},
 	}
 
-	_, failed, dbErr := dao.SyncNodepools(ctx, nodepoolsForSync, tenantId, clusterId, false)
+	_, failed, dbErr := s.nodepoolDao.SyncNodepools(ctx, nodepoolsForSync, tenantId, clusterId, false)
 	if dbErr != nil {
 		logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("Legacy update nodepool status for cluster %s failed. error: %v", clusterId, dbErr)
 		return NewErrorResponse(api.NewError(http.StatusInternalServerError,
@@ -1288,7 +1301,7 @@ func (s *NodePoolsApiService) LegacySyncNodepools(ctx context.Context, clusterId
 		})
 	}
 
-	_, _, dbErr := dao.SyncNodepools(ctx, nodepoolsForSync, tenantId, clusterId, true)
+	_, _, dbErr := s.nodepoolDao.SyncNodepools(ctx, nodepoolsForSync, tenantId, clusterId, true)
 	if dbErr != nil {
 		logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("Legacy sync nodepools for cluster %s failed. error: %v", clusterId, dbErr)
 		return NewErrorResponse(api.NewError(http.StatusInternalServerError,

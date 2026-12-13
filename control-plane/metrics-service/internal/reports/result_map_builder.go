@@ -99,17 +99,20 @@ func formatDecimalValue(value string) string {
 	if err != nil {
 		return value
 	}
-	rounded := round(parsedNumber, metricValueDecimalPrecision)
+	rounded := roundToDecimalPlaces(parsedNumber, metricValueDecimalPrecision)
 	return strconv.FormatFloat(rounded, 'f', -1, 64)
 }
 
-func round(num float64, precision int) float64 {
+func roundToDecimalPlaces(num float64, precision int) float64 {
+	if math.IsNaN(num) || math.IsInf(num, 0) {
+		return num
+	}
 	pow := math.Pow(10, float64(precision))
-	return float64(roundToNearestInt(num*pow)) / pow
-}
-
-func roundToNearestInt(num float64) int {
-	return int(num + math.Copysign(0.5, num))
+	scaled := num * pow
+	if math.IsInf(scaled, 0) {
+		return num
+	}
+	return math.Round(scaled) / pow
 }
 
 func (b *resultMapBuilder) extractLabelValues(neededLabels []string, metricLabels map[string]string, tenantId int32) (string, error) {

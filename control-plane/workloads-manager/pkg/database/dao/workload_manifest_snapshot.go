@@ -1,0 +1,68 @@
+/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+package dao
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"net/http"
+
+	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-manager/internal/generated/pkg/api"
+	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-manager/pkg/database/models"
+	"github.com/dsx-ai-factory/run-ai/runai-common-packages/runaidb"
+	"github.com/dsx-ai-factory/run-ai/runai-common-packages/runaidb/orm"
+	"github.com/dsx-ai-factory/run-ai/runai-common-packages/runaidb/orm/clause"
+)
+
+type ManifestSnapshotContent struct {
+	RawManifest       string
+	EffectiveManifest string
+	Configuration     *string
+}
+
+func workloadAtUpdateCount(ctx context.Context, record *models.WorkloadsQueueRecord, expectedCount int64) orm.DB {
+	return runaidb.DB().WithContext(ctx).Model(record).
+		Where("tenant_id = ? AND id = ? AND update_count = ? AND desired_phase <> ?",
+			record.TenantId, record.ID, expectedCount, string(api.DESIREDPHASE_DELETED))
+}
+
+func workloadReplacementConflict() *api.Error {
+	return api.NewError(http.StatusConflict, "workload was modified or deleted before the update could be saved", nil)
+}
+
+func DbGetManifestSnapshotContent(ctx context.Context, record *models.WorkloadsQueueRecord) (*ManifestSnapshotContent, *api.Error) {
+	// Keep the exact JSON objects, including numbers and plugin fields this
+	// version of workloads-manager may not understand.
+	var content ManifestSnapshotContent
+	err := workloadAtUpdateCount(ctx, record, record.UpdateCount).
+		Select("raw_manifest::text, effective_manifest::text, NULLIF(configuration, 'null'::jsonb)::text").
+		Row().Scan(&content.RawManifest, &content.EffectiveManifest, &content.Configuration)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, workloadReplacementConflict()
+	}
+	if err != nil {
+		return nil, api.NewError(http.StatusServiceUnavailable, "could not read the outgoing workload configuration", nil)
+	}
+	return &content, nil
+}
+
+func DbReplaceWorkloadConfiguration(ctx context.Context, record *models.WorkloadsQueueRecord, expectedCount int64) *api.Error {
+	// Select includes values explicitly cleared by the caller. Updates cannot
+	// recreate a row removed while the snapshot service was saving it.
+	n, err := workloadAtUpdateCount(ctx, record, expectedCount).
+		Select("updated_at", "updated_by", "category", "priority_class", "preemptibility", "configuration",
+			"resource_group", "resource_version", "resource_kind", "raw_manifest", "effective_manifest", "input_request_body").
+		Clauses(clause.Returning{Columns: []clause.Column{{Name: models.WorkloadsQueueColumnUpdateCount}}}).
+		Updates(record)
+	if err != nil {
+		return api.NewError(http.StatusServiceUnavailable, "could not save the replacement workload configuration", nil)
+	}
+	if n == 0 {
+		return workloadReplacementConflict()
+	}
+	return nil
+}

@@ -14,6 +14,12 @@ required:
 properties:
   id:
     $ref: '../../../../../infra/openapi/docs/schemas/workloads/WorkloadId.yaml'
+  updateCount:
+    allOf:
+      - $ref: '../../../../../infra/openapi/docs/schemas/sync/UpdateCount.yaml'
+    description: Queue count assigned when workloads-manager saves a typed workload submitted through the internal create or update endpoint.
+    example: 12345
+    x-internal: true
   gvk:
     $ref: "./GVK.yaml"
   projectName:

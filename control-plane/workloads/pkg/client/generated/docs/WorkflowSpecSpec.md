@@ -11,7 +11,7 @@ Name | Type | Description | Notes
 **Groups** | Pointer to [**[]WorkflowGroupsInner**](WorkflowGroupsInner.md) | Definitions of the workflow groups. | [optional] 
 **Compute** | Pointer to [**[]WorkflowComputeProfile**](WorkflowComputeProfile.md) | Defines the workflow compute profiles. | [optional] 
 **Placement** | Pointer to [**[]WorkflowPlacementProfile**](WorkflowPlacementProfile.md) | Defines the workflow placement profiles. | [optional] 
-**Storage** | Pointer to [**[]WorkflowStorageProfile**](WorkflowStorageProfile.md) | Defines the workflow storage profiles. | [optional] 
+**Storage** | Pointer to [**NullableWorkflowStorageProfile**](WorkflowStorageProfile.md) |  | [optional] 
 
 ## Methods
 
@@ -249,20 +249,20 @@ HasPlacement returns a boolean if a field has been set.
 
 ### GetStorage
 
-`func (o *WorkflowSpecSpec) GetStorage() []WorkflowStorageProfile`
+`func (o *WorkflowSpecSpec) GetStorage() WorkflowStorageProfile`
 
 GetStorage returns the Storage field if non-nil, zero value otherwise.
 
 ### GetStorageOk
 
-`func (o *WorkflowSpecSpec) GetStorageOk() (*[]WorkflowStorageProfile, bool)`
+`func (o *WorkflowSpecSpec) GetStorageOk() (*WorkflowStorageProfile, bool)`
 
 GetStorageOk returns a tuple with the Storage field if it's non-nil, zero value otherwise
 and a boolean to check if the value has been set.
 
 ### SetStorage
 
-`func (o *WorkflowSpecSpec) SetStorage(v []WorkflowStorageProfile)`
+`func (o *WorkflowSpecSpec) SetStorage(v WorkflowStorageProfile)`
 
 SetStorage sets Storage field to given value.
 
@@ -272,6 +272,16 @@ SetStorage sets Storage field to given value.
 
 HasStorage returns a boolean if a field has been set.
 
+### SetStorageNil
+
+`func (o *WorkflowSpecSpec) SetStorageNil(b bool)`
+
+ SetStorageNil sets the value for Storage to be an explicit nil
+
+### UnsetStorage
+`func (o *WorkflowSpecSpec) UnsetStorage()`
+
+UnsetStorage ensures that no value is present for Storage, not even an explicit nil
 
 [[Back to Model list]](../README.md#documentation-for-models) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to README]](../README.md)
 

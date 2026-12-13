@@ -513,7 +513,7 @@ var _ = DescribeTable("GPU memory DB boundary", func(snapshot bool) {
 
 	query, count, specIndex := crudWorkloadUpsertUpdate, 21, 15
 	if snapshot {
-		query, count, specIndex = snapshotUpsertUpdate, 17, 12
+		query, count, specIndex = snapshotUpsert, 19, 14
 	}
 	args := make([]any, count)
 	for i := range args {

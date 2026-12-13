@@ -1,0 +1,4 @@
+type: string
+description: The status of the entry.
+example: Running
+maxLength: 63

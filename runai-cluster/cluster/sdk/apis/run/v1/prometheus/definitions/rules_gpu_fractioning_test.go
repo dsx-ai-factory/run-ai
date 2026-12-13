@@ -13,25 +13,8 @@ import (
 )
 
 // runai_pod_gpu_info_fixed is what maps a pod to its GPU. For KAI fraction pods the exporter
-// cannot populate it, so it is sourced from metricsd instead. These cover both branches and
+// may not populate it, so it is sourced from metricsd instead. These cover both branches and
 // the boundary between them.
-
-func TestPodGpuInfoFixed_FractionPodFromMetricsd(t *testing.T) {
-	// No runai_pod_gpu_info at all: the exporter never resolves a GPU for KAI fraction pods.
-	newTester(t).Test(TestCase{
-		Interval: "1m",
-		Inputs: []Input{
-			{Series: `runai_pod_gpu_utilization{pod_uuid="pod-1", gpu="3", gpu_uuid="gpu-3", namespace="team-a", pod="frac-1"}`, Values: "0x3"},
-		},
-		Tests: []Test{
-			{
-				Expr:     `runai_pod_gpu_info_fixed`,
-				EvalTime: "2m",
-				Samples:  []Sample{{Labels: `runai_pod_gpu_info_fixed{pod_uuid="pod-1", gpu="3", UUID="gpu-3"}`, Value: 1}},
-			},
-		},
-	})
-}
 
 func TestPodGpuInfoFixed_ExporterPathUnchanged(t *testing.T) {
 	// The pre-existing branch: gpu on runai_pod_gpu_info actually holds the UUID, and the real
@@ -64,6 +47,27 @@ func TestPodGpuInfoFixed_NoDoubleCountWhenBothSourcesReport(t *testing.T) {
 		},
 		Tests: []Test{
 			{Expr: `count(runai_pod_gpu_info_fixed) by (pod_uuid)`, EvalTime: "2m", Samples: []Sample{{Labels: `{pod_uuid="pod-1"}`, Value: 1}}},
+		},
+	})
+}
+
+func TestPodGpuInfoFixed_UsesMetricsdForMissingGPUInSamePod(t *testing.T) {
+	newTester(t).Test(TestCase{
+		Interval: "1m",
+		Inputs: []Input{
+			{Series: `runai_pod_gpu_info{pod_uuid="pod-1", gpu="gpu-0"}`, Values: "1x3"},
+			{Series: `runai_dcgm_gpu_utilization{UUID="gpu-0", gpu="0"}`, Values: "50x3"},
+			{Series: `runai_pod_gpu_utilization{pod_uuid="pod-1", gpu="1", gpu_uuid="gpu-1"}`, Values: "10x3"},
+		},
+		Tests: []Test{
+			{
+				Expr:     `runai_pod_gpu_info_fixed`,
+				EvalTime: "2m",
+				Samples: []Sample{
+					{Labels: `runai_pod_gpu_info_fixed{pod_uuid="pod-1", gpu="0", UUID="gpu-0"}`, Value: 1},
+					{Labels: `runai_pod_gpu_info_fixed{pod_uuid="pod-1", gpu="1", UUID="gpu-1"}`, Value: 1},
+				},
+			},
 		},
 	})
 }
@@ -118,11 +122,12 @@ func TestPodGpuInfoFixed_ValueIsOnePerPodGpuRegardlessOfSeriesCount(t *testing.T
 	// Downstream rules multiply by this value — runai_allocated_gpu_count_per_gpu divides by
 	// count(...) by(pod_uuid) and then multiplies the mapping back in — so several metricsd
 	// series for one pod and GPU must still yield 1, not their count.
+	// A zero utilization sample still identifies an assigned GPU.
 	newTester(t).Test(TestCase{
 		Interval: "1m",
 		Inputs: []Input{
-			{Series: `runai_pod_gpu_utilization{pod_uuid="pod-1", gpu="3", gpu_uuid="gpu-3", namespace="team-a", pod="frac-1", container="a"}`, Values: "10x3"},
-			{Series: `runai_pod_gpu_utilization{pod_uuid="pod-1", gpu="3", gpu_uuid="gpu-3", namespace="team-a", pod="frac-1", container="b"}`, Values: "20x3"},
+			{Series: `runai_pod_gpu_utilization{pod_uuid="pod-1", gpu="3", gpu_uuid="gpu-3", namespace="team-a", pod="frac-1", container="a"}`, Values: "0x3"},
+			{Series: `runai_pod_gpu_utilization{pod_uuid="pod-1", gpu="3", gpu_uuid="gpu-3", namespace="team-a", pod="frac-1", container="b"}`, Values: "0x3"},
 		},
 		Tests: []Test{
 			{

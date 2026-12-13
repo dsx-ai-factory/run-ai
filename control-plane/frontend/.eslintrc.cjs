@@ -121,5 +121,5 @@ module.exports = {
   globals: {
     globals: true,
   },
-  ignorePatterns: ["*/setup.js"],
+  ignorePatterns: ["*/setup.js", "dist/"],
 };

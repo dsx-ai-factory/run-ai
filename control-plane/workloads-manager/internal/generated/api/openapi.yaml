@@ -265,7 +265,10 @@ paths:
         resource-type: workloads
         action: read
     put:
-      description: Update the specification of an existing workload.
+      description: "Update the specification of an existing workload. For workloads\
+        \ submitted through the public YAML API, omit the manifest's metadata.name\
+        \ and metadata.namespace or keep their existing values. Changing either field\
+        \ returns HTTP 400."
       operationId: update_workload_v2
       parameters:
       - explode: false
@@ -290,6 +293,15 @@ paths:
               schema:
                 $ref: '#/components/schemas/WorkloadV2'
           description: Workload update request accepted
+        "400":
+          content:
+            application/json:
+              example:
+                code: 400
+                message: Required parameter is missing
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Bad request.
         "401":
           content:
             application/json:
@@ -317,6 +329,15 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
           description: The specified resource was not found
+        "409":
+          content:
+            application/json:
+              example:
+                code: 409
+                message: Resource with this name already exists
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: The specified resource already exists
         "500":
           content:
             application/json:
@@ -3387,6 +3408,11 @@ components:
       description: A unique ID of the workload.
       format: uuid
       type: string
+    UpdateCount:
+      description: the value of an update counter of a data in the system.
+      example: 12345
+      format: int64
+      type: integer
     GVK:
       description: "Specifies the Group, Version, and Kind (GVK) of the Kubernetes\
         \ resource that defines the workload."
@@ -3445,6 +3471,13 @@ components:
           description: A unique ID of the workload.
           format: uuid
           type: string
+        updateCount:
+          allOf:
+          - $ref: '#/components/schemas/UpdateCount'
+          description: Queue count assigned when workloads-manager saves a typed workload
+            submitted through the internal create or update endpoint.
+          example: 12345
+          x-internal: true
         gvk:
           $ref: '#/components/schemas/GVK'
         projectName:
@@ -3529,6 +3562,7 @@ components:
       - $ref: '#/components/schemas/WorkloadV2MetadataAutoFill'
       example:
         departmentName: default
+        updateCount: 12345
         updatedBy: user@run.ai
         configuration:
           mnnvl: mnnvl
@@ -3898,6 +3932,7 @@ components:
                   image: nginx:latest
         metadata:
           departmentName: default
+          updateCount: 12345
           updatedBy: user@run.ai
           configuration:
             mnnvl: mnnvl
@@ -4376,6 +4411,7 @@ components:
                     image: nginx:latest
           metadata:
             departmentName: default
+            updateCount: 12345
             updatedBy: user@run.ai
             configuration:
               mnnvl: mnnvl
@@ -4746,6 +4782,41 @@ components:
       required:
       - workload
       type: object
+    WorkloadV2MetadataUpdateConfiguration:
+      description: |
+        Specifies the features configuration to apply to a workload update.
+        When this object is supplied, public workload updates preserve omitted networking.
+        Other configuration fields replace their stored values.
+      properties:
+        mnnvl:
+          allOf:
+          - $ref: '#/components/schemas/MnnvlMode'
+          - default: None
+          nullable: true
+          type: string
+        networking:
+          description: |
+            Networking endpoint configurations for the workload (external access, services with auth).
+            Requires cluster version 3.0.0 or later.
+          items:
+            $ref: '#/components/schemas/NetworkingEndpoint'
+          maxItems: 1000
+          nullable: true
+          type: array
+        userCredentials:
+          $ref: '#/components/schemas/WorkloadV2UpdateConfigurationUserCredentials'
+        pvcs:
+          description: PVCs to create and reconcile alongside the workload.
+          items:
+            $ref: '#/components/schemas/WorkloadV2UpdateConfigurationPvc'
+          maxItems: 1000
+          nullable: true
+          type: array
+        pvcsConfig:
+          $ref: '#/components/schemas/WorkloadV2UpdateConfigurationPvcsConfig'
+        inferenceRouting:
+          $ref: '#/components/schemas/WorkloadV2ConfigurationInferenceRouting'
+      type: object
     WorkloadV2MetadataUpdateParams:
       example:
         configuration: "{}"
@@ -4773,7 +4844,7 @@ components:
           type: string
         configuration:
           allOf:
-          - $ref: '#/components/schemas/WorkloadV2Configuration'
+          - $ref: '#/components/schemas/WorkloadV2MetadataUpdateConfiguration'
           nullable: true
           type: object
       type: object
@@ -4858,11 +4929,6 @@ components:
       required:
       - value
       type: object
-    UpdateCount:
-      description: the value of an update counter of a data in the system.
-      example: 12345
-      format: int64
-      type: integer
     ClusterSyncReportUpdate:
       description: success/failure report of a single update attempt of the cluster
       example:
@@ -7027,6 +7093,7 @@ components:
       example:
         metadata:
           departmentName: default
+          updateCount: 12345
           updatedBy: user@run.ai
           configuration:
             mnnvl: mnnvl

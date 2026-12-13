@@ -7148,6 +7148,12 @@ components:
           example: false
           nullable: true
           type: boolean
+        workflowWrapperImage:
+          description: The fully qualified workflow wrapper image reference resolved
+            by the cluster operator. Omitted by older clusters. Reporting this image
+            does not enable workflow injection.
+          nullable: true
+          type: string
         gitSyncImage:
           description: the fully qualified git-sync image reference used by init containers
             (format "registry/name:tag")

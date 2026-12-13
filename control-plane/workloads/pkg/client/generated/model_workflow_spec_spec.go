@@ -34,9 +34,8 @@ type WorkflowSpecSpec struct {
 	// Defines the workflow compute profiles.
 	Compute []WorkflowComputeProfile `json:"compute,omitempty"`
 	// Defines the workflow placement profiles.
-	Placement []WorkflowPlacementProfile `json:"placement,omitempty"`
-	// Defines the workflow storage profiles.
-	Storage []WorkflowStorageProfile `json:"storage,omitempty"`
+	Placement []WorkflowPlacementProfile     `json:"placement,omitempty"`
+	Storage   NullableWorkflowStorageProfile `json:"storage,omitempty"`
 }
 
 // NewWorkflowSpecSpec instantiates a new WorkflowSpecSpec object
@@ -314,36 +313,47 @@ func (o *WorkflowSpecSpec) SetPlacement(v []WorkflowPlacementProfile) {
 	o.Placement = v
 }
 
-// GetStorage returns the Storage field value if set, zero value otherwise.
-func (o *WorkflowSpecSpec) GetStorage() []WorkflowStorageProfile {
-	if o == nil || IsNil(o.Storage) {
-		var ret []WorkflowStorageProfile
+// GetStorage returns the Storage field value if set, zero value otherwise (both if not set or set to explicit null).
+func (o *WorkflowSpecSpec) GetStorage() WorkflowStorageProfile {
+	if o == nil || IsNil(o.Storage.Get()) {
+		var ret WorkflowStorageProfile
 		return ret
 	}
-	return o.Storage
+	return *o.Storage.Get()
 }
 
 // GetStorageOk returns a tuple with the Storage field value if set, nil otherwise
 // and a boolean to check if the value has been set.
-func (o *WorkflowSpecSpec) GetStorageOk() ([]WorkflowStorageProfile, bool) {
-	if o == nil || IsNil(o.Storage) {
+// NOTE: If the value is an explicit nil, `nil, true` will be returned
+func (o *WorkflowSpecSpec) GetStorageOk() (*WorkflowStorageProfile, bool) {
+	if o == nil {
 		return nil, false
 	}
-	return o.Storage, true
+	return o.Storage.Get(), o.Storage.IsSet()
 }
 
 // HasStorage returns a boolean if a field has been set.
 func (o *WorkflowSpecSpec) HasStorage() bool {
-	if o != nil && !IsNil(o.Storage) {
+	if o != nil && o.Storage.IsSet() {
 		return true
 	}
 
 	return false
 }
 
-// SetStorage gets a reference to the given []WorkflowStorageProfile and assigns it to the Storage field.
-func (o *WorkflowSpecSpec) SetStorage(v []WorkflowStorageProfile) {
-	o.Storage = v
+// SetStorage gets a reference to the given NullableWorkflowStorageProfile and assigns it to the Storage field.
+func (o *WorkflowSpecSpec) SetStorage(v WorkflowStorageProfile) {
+	o.Storage.Set(&v)
+}
+
+// SetStorageNil sets the value for Storage to be an explicit nil
+func (o *WorkflowSpecSpec) SetStorageNil() {
+	o.Storage.Set(nil)
+}
+
+// UnsetStorage ensures that no value is present for Storage, not even an explicit nil
+func (o *WorkflowSpecSpec) UnsetStorage() {
+	o.Storage.Unset()
 }
 
 func (o WorkflowSpecSpec) MarshalJSON() ([]byte, error) {
@@ -377,8 +387,8 @@ func (o WorkflowSpecSpec) ToMap() (map[string]interface{}, error) {
 	if !IsNil(o.Placement) {
 		toSerialize["placement"] = o.Placement
 	}
-	if !IsNil(o.Storage) {
-		toSerialize["storage"] = o.Storage
+	if o.Storage.IsSet() {
+		toSerialize["storage"] = o.Storage.Get()
 	}
 	return toSerialize, nil
 }

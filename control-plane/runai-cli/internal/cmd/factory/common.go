@@ -6,14 +6,10 @@
 package factory
 
 import (
-	"errors"
-
 	commAttr "github.com/dsx-ai-factory/run-ai/control-plane/runai-cli/cmd/common/attributes"
 	"github.com/dsx-ai-factory/run-ai/control-plane/runai-cli/internal/api"
-	token "github.com/dsx-ai-factory/run-ai/control-plane/runai-cli/internal/auth"
 	"github.com/dsx-ai-factory/run-ai/control-plane/runai-cli/internal/cmdtxn"
 	"github.com/dsx-ai-factory/run-ai/control-plane/runai-cli/internal/helper"
-	"github.com/dsx-ai-factory/run-ai/control-plane/runai-cli/internal/helper/validators"
 	"github.com/dsx-ai-factory/run-ai/control-plane/runai-cli/pkg/config"
 	"github.com/spf13/cobra"
 )
@@ -57,27 +53,5 @@ func WorkloadsCmdInit(cmd *cobra.Command, framework api.Framework, workloadType 
 }
 
 func InstanceInit(cmd *cobra.Command) error {
-	instance := config.GetInstance()
-	txn := instance.GetTxn()
-	if txn == nil {
-		return errors.New("transaction is nil")
-	}
-	cpUrl := instance.GetConfigValue(config.ControlPlaneUrl)
-	clusterUrl := instance.GetConfigValue(config.ClusterDomain)
-
-	cmdHelper := helper.Cmd{}
-	cmdHelper.AddValidation(validators.NewCpValidator(cpUrl))
-	cmdHelper.AddValidation(validators.NewClusterValidator(clusterUrl))
-
-	if msg, err := cmdHelper.Check(); err != nil {
-		return cmdtxn.CmdErrorValidationMessage(cmd, msg, err)
-	}
-
-	tokenStr, err := token.GetToken(txn.GetCtx())
-	if err != nil {
-		return err
-	}
-	instance.SetToken(tokenStr)
-
-	return nil
+	return helper.InitInstance(cmd)
 }

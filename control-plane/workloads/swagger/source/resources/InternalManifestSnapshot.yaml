@@ -1,0 +1,37 @@
+put:
+  summary: Save the outgoing YAML configuration before its queue row is replaced.
+  operationId: internal_save_manifest_snapshot
+  x-service: workloads
+  x-internal: true
+  x-no-authorization: true # workloads-manager authorizes the workload operation before archiving its configuration
+  x-test-coverage:
+    - control-plane/workloads/pkg/services/manifest_snapshots_test.go
+    - control-plane/workloads/pkg/services/manifest_snapshot_http_test.go
+  tags: [Workloads]
+  parameters:
+    - $ref: '../../../../infra/openapi/docs/parameters/path/WorkloadId.yaml'
+    - name: updateCount
+      in: path
+      required: true
+      description: Queue count assigned to the outgoing configuration.
+      schema:
+        type: integer
+        format: int64
+        minimum: 1
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: '../schemas/Workloads/ManifestSnapshotRequest.yaml'
+  responses:
+    204:
+      description: The snapshot was saved or an identical snapshot already exists.
+    400:
+      $ref: '../../../../infra/openapi/docs/responses/400BadRequest.yaml'
+    409:
+      $ref: '../../../../infra/openapi/docs/responses/409Conflict.yaml'
+    412:
+      $ref: '../../../../infra/openapi/docs/responses/412PreconditionFailed.yaml'
+    503:
+      $ref: '../../../../infra/openapi/docs/responses/503ServiceUnavailable.yaml'

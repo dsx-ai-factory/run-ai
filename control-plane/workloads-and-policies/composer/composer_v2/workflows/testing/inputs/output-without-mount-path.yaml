@@ -1,0 +1,13 @@
+groups:
+- name: prepare
+  tasks:
+  - image: busybox:1.37
+    command: echo
+    storageRef:
+    - name: data
+      type: s3
+      output: {}
+storage:
+  s3:
+  - name: data
+    bucket: robotics-data

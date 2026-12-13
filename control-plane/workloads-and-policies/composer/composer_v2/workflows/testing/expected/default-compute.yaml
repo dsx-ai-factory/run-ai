@@ -20,8 +20,11 @@ Workflow:
     arguments: {}
     entrypoint: main
     podMetadata:
+      annotations:
+        run.ai/submitted-by: tester
       labels:
         run.ai/workflow: default-compute
+    schedulerName: runai-scheduler
     templates:
     - dag:
         tasks:
@@ -54,11 +57,19 @@ Workflow:
         command:
         - bash
         - -c
+        env:
+        - name: RUNAI_WORKFLOW_ID
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.labels['run.ai/workload-id']
         image: ubuntu:24.04
         name: main
         resources: {}
       inputs: {}
-      metadata: {}
+      metadata:
+        labels:
+          run.ai/workflow-group: a
+          run.ai/workflow-task: a
       name: task-0-a
       outputs: {}
     - container:
@@ -67,6 +78,11 @@ Workflow:
         command:
         - bash
         - -c
+        env:
+        - name: RUNAI_WORKFLOW_ID
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.labels['run.ai/workload-id']
         image: ubuntu:24.04
         name: main
         resources:
@@ -77,7 +93,10 @@ Workflow:
             cpu: "2"
             memory: 2Gi
       inputs: {}
-      metadata: {}
+      metadata:
+        labels:
+          run.ai/workflow-group: b
+          run.ai/workflow-task: b
       name: task-1-b
       outputs: {}
     - container:
@@ -86,11 +105,19 @@ Workflow:
         command:
         - bash
         - -c
+        env:
+        - name: RUNAI_WORKFLOW_ID
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.labels['run.ai/workload-id']
         image: ubuntu:24.04
         name: main
         resources: {}
       inputs: {}
-      metadata: {}
+      metadata:
+        labels:
+          run.ai/workflow-group: c
+          run.ai/workflow-task: c
       name: task-2-c
       outputs: {}
     - container:
@@ -99,11 +126,19 @@ Workflow:
         command:
         - bash
         - -c
+        env:
+        - name: RUNAI_WORKFLOW_ID
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.labels['run.ai/workload-id']
         image: ubuntu:24.04
         name: main
         resources: {}
       inputs: {}
-      metadata: {}
+      metadata:
+        labels:
+          run.ai/workflow-group: d
+          run.ai/workflow-task: d
       name: task-3-d
       outputs: {}
   status:

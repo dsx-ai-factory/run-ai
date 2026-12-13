@@ -128,6 +128,7 @@ func tryToCreateWorkloadForTest(router chi.Router, randoms *testutils.RandomValu
 func createWorkloadForTest(router chi.Router, randoms *testutils.RandomValues, request *api.WorkloadV2CreateRequest) (string, *api.WorkloadV2) {
 	createResp := tryToCreateWorkloadForTest(router, randoms, request)
 	Expect(createResp.Code).To(Equal(http.StatusAccepted), "Create workload failed: %s", createResp.Body.String())
+	expectPublicMetadataOmitsUpdateCount(createResp.Body.Bytes())
 
 	var result api.WorkloadV2
 	jsonErr := json.Unmarshal(createResp.Body.Bytes(), &result)
@@ -205,6 +206,7 @@ func verifyWorkloadNotFound(router chi.Router, randoms *testutils.RandomValues, 
 func updateWorkloadForTest(router chi.Router, randoms *testutils.RandomValues, id string, request *api.WorkloadV2UpdateRequest) *api.WorkloadV2 {
 	updateResp := tryToUpdateWorkloadForTest(router, randoms, id, request)
 	Expect(updateResp.Code).To(Equal(http.StatusAccepted))
+	expectPublicMetadataOmitsUpdateCount(updateResp.Body.Bytes())
 
 	var result api.WorkloadV2
 	jsonErr := json.Unmarshal(updateResp.Body.Bytes(), &result)
@@ -213,6 +215,15 @@ func updateWorkloadForTest(router chi.Router, randoms *testutils.RandomValues, i
 	sanitizeMeta(&result.Metadata)
 
 	return &result
+}
+
+func expectPublicMetadataOmitsUpdateCount(body []byte) {
+	var response struct {
+		Metadata map[string]json.RawMessage `json:"metadata"`
+	}
+	Expect(json.Unmarshal(body, &response)).To(Succeed())
+	Expect(response.Metadata).To(HaveKey("id"))
+	Expect(response.Metadata).NotTo(HaveKey("updateCount"))
 }
 
 func tryToUpdateWorkloadForTest(router chi.Router, randoms *testutils.RandomValues, id string, request *api.WorkloadV2UpdateRequest) *httptest.ResponseRecorder {

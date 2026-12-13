@@ -4,7 +4,7 @@
 -->
 
 <template>
-  <component :is="tag">
+  <component :is="tag" v-on="pointerEvents">
     <slot></slot>
     <div v-if="toggleWithIcon" class="row">
       <q-btn
@@ -32,10 +32,13 @@
       v-else-if="displayTooltip && tooltipText.length > 0"
       class="runai-tooltip-wrapper tooltip-content"
       :class="{ 'disable-break-line': disableBreakLine }"
-      :anchor="anchor"
-      :self="self"
+      :anchor="pointerOffset ? 'top left' : anchor"
+      :self="pointerOffset ? 'bottom middle' : self"
       :max-width="maxWidth"
-      :offset="offset"
+      :offset="pointerOffset ?? offset"
+      @before-show="prepareTooltip"
+      @before-hide="hiding = true"
+      @hide="resetPointerOffset"
     >
       <slot name="tooltip-content">{{ tooltipText }}</slot>
     </q-tooltip>
@@ -107,6 +110,10 @@ export default defineComponent({
       type: Array as PropType<number[]>,
       default: () => [14, 14],
     },
+    followPointer: {
+      type: Boolean as PropType<boolean>,
+      default: false,
+    },
     toggleWithIcon: {
       type: Boolean as PropType<boolean>,
       default: false,
@@ -119,7 +126,39 @@ export default defineComponent({
   data() {
     return {
       showIconTooltip: false as boolean,
+      pointerOffset: null as [number, number] | null,
+      hiding: false,
     };
+  },
+  computed: {
+    pointerEvents(): Record<string, (event: PointerEvent) => void> {
+      if (!this.followPointer) return {};
+      return {
+        pointerenter: this.trackPointer,
+        pointermove: this.trackPointer,
+      };
+    },
+  },
+  methods: {
+    trackPointer(event: MouseEvent) {
+      if (this.hiding || ("pointerType" in event && event.pointerType === "touch")) return;
+      const { left, top } = (this.$el as HTMLElement).getBoundingClientRect();
+      this.pointerOffset = [left - event.clientX, top - event.clientY + 8];
+      void this.$nextTick(() => (this.$refs.wrapperToolTip as QTooltip | undefined)?.updatePosition());
+    },
+    prepareTooltip(event?: Event) {
+      const wasHiding = this.hiding;
+      this.hiding = false;
+      if (event?.type !== "mouseenter") {
+        this.pointerOffset = null;
+      } else if (this.followPointer && wasHiding && event instanceof MouseEvent) {
+        this.trackPointer(event);
+      }
+    },
+    resetPointerOffset() {
+      this.hiding = false;
+      this.pointerOffset = null;
+    },
   },
   watch: {
     toggleTooltip: {

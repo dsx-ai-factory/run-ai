@@ -1,0 +1,36 @@
+groups:
+- name: prepare
+  tasks:
+  - image: busybox:1.37
+    command: echo
+    storageRef:
+    - name: data
+      type: s3
+      output:
+        mountPath: /mnt/out
+    - name: logs
+      type: s3
+      output:
+        mountPath: /mnt/logs
+- name: train
+  dependsOn: [prepare]
+  tasks:
+  - image: busybox:1.37
+    command: echo
+    storageRef:
+    - name: data
+      type: s3
+      inputs:
+      - group: prepare
+        mountPath: /mnt/in/prepare
+    - name: logs
+      type: s3
+      inputs:
+      - group: prepare
+        mountPath: /mnt/in/prepare/logs
+storage:
+  s3:
+  - name: data
+    bucket: robotics-data
+  - name: logs
+    bucket: logs

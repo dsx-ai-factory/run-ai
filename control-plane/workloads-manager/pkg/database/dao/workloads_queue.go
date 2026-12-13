@@ -23,6 +23,7 @@ import (
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/runaictx"
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/runaidb"
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/runaidb/orm"
+	"github.com/dsx-ai-factory/run-ai/runai-common-packages/runaidb/orm/clause"
 	"golang.org/x/exp/slices"
 )
 
@@ -66,12 +67,34 @@ func DbUpdateWorkloadOptimistic(ctx context.Context, record *models.WorkloadsQue
 func DbUpsertWorkload(ctx context.Context, qRecord *models.WorkloadsQueueRecord) *api.Error {
 	dbErr := api.NewError(http.StatusServiceUnavailable, fmt.Sprintf("Failed to upsert %s", qRecord.DebugInfo()), nil)
 
-	_, err := runaidb.DB().WithContext(ctx).Table(models.WorkloadsQueueTableName).Save(&qRecord)
+	// The trigger assigns the count. Reading it from this write keeps it paired
+	// with this configuration even if another request updates the same row.
+	_, err := runaidb.DB().WithContext(ctx).Table(models.WorkloadsQueueTableName).
+		Clauses(clause.Returning{Columns: []clause.Column{{Name: models.WorkloadsQueueColumnUpdateCount}}}).
+		Save(qRecord)
 	if err != nil {
 		logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("%s: %v", dbErr.Message, err)
 		return dbErr.WithDetails(err)
 	}
 
+	return nil
+}
+
+func DbMarkWorkloadDeleted(ctx context.Context, record *models.WorkloadsQueueRecord) *api.Error {
+	// A PUT can finish after deletion read the row. Save only the deletion fields
+	// so the previously read configuration cannot overwrite the replacement.
+	n, err := runaidb.DB().WithContext(ctx).Unscoped().Model(record).
+		Where("id = ? AND tenant_id = ?", record.ID, record.TenantId).
+		Select("desired_phase", "updated_at", "updated_by").
+		Clauses(clause.Returning{}).Updates(record)
+	if err != nil {
+		dbErr := api.NewError(http.StatusServiceUnavailable, "could not mark workload for deletion", err)
+		logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("Could not mark workload %s for deletion (HTTP %d)", record.ID, dbErr.Code)
+		return dbErr
+	}
+	if n == 0 {
+		return api.NewError(http.StatusNotFound, "workload no longer exists", nil)
+	}
 	return nil
 }
 

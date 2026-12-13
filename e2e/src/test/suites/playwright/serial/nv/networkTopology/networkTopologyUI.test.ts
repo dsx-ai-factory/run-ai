@@ -425,7 +425,8 @@ test.describe(`Network Topology UI Tests, tags: ${tags.tool.ui} ${tags.resource.
                 });
 
                 await test.step('create a new network topology via node pool', async () => {
-                    await nodePoolPage.createTopo(topoName, labels);
+                    const response = await nodePoolPage.createTopo(topoName, labels);
+                    expect(response.status()).toBe(201);
                     topoNames.push(topoName);
 
                     await nodePoolPage.clickCancelBtn();

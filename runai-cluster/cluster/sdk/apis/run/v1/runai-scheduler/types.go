@@ -127,6 +127,13 @@ type Args struct {
 	// NumOfStatusRecordingWorkers specifies the max number of go routines spawned to update pod and podgroups conditions and events
 	// +kubebuilder:validation:Optional
 	NumOfStatusRecordingWorkers *int `json:"numOfStatusRecordingWorkers,omitempty"`
+
+	// ExtraArgs sets arbitrary KAI scheduler flags that have no typed field above.
+	// Keys are the KAI scheduler flag names without the leading "--" and values are strings,
+	// e.g. update-pod-eviction-condition: "true".
+	// A typed field wins over the same flag set here.
+	// +kubebuilder:validation:Optional
+	ExtraArgs map[string]string `json:"extraArgs,omitempty"`
 }
 
 // Service defines configuration for the runai-scheduler service

@@ -36,8 +36,10 @@ type WorkloadV2Metadata struct {
 	Preemptibility NullablePreemptibility   `json:"preemptibility,omitempty"`
 	Configuration  *WorkloadV2Configuration `json:"configuration,omitempty"`
 	// A unique ID of the workload.
-	Id  string `json:"id"`
-	Gvk GVK    `json:"gvk"`
+	Id string `json:"id"`
+	// Queue count assigned when workloads-manager saves a typed workload submitted through the internal create or update endpoint.
+	UpdateCount *int64 `json:"updateCount,omitempty"`
+	Gvk         GVK    `json:"gvk"`
 	// The name of the project
 	ProjectName string `json:"projectName" validate:"regexp=^[a-z0-9]([a-z0-9-]*[a-z0-9])?$"`
 	// The id of the cluster.
@@ -325,6 +327,38 @@ func (o *WorkloadV2Metadata) GetIdOk() (*string, bool) {
 // SetId sets field value
 func (o *WorkloadV2Metadata) SetId(v string) {
 	o.Id = v
+}
+
+// GetUpdateCount returns the UpdateCount field value if set, zero value otherwise.
+func (o *WorkloadV2Metadata) GetUpdateCount() int64 {
+	if o == nil || IsNil(o.UpdateCount) {
+		var ret int64
+		return ret
+	}
+	return *o.UpdateCount
+}
+
+// GetUpdateCountOk returns a tuple with the UpdateCount field value if set, nil otherwise
+// and a boolean to check if the value has been set.
+func (o *WorkloadV2Metadata) GetUpdateCountOk() (*int64, bool) {
+	if o == nil || IsNil(o.UpdateCount) {
+		return nil, false
+	}
+	return o.UpdateCount, true
+}
+
+// HasUpdateCount returns a boolean if a field has been set.
+func (o *WorkloadV2Metadata) HasUpdateCount() bool {
+	if o != nil && !IsNil(o.UpdateCount) {
+		return true
+	}
+
+	return false
+}
+
+// SetUpdateCount gets a reference to the given int64 and assigns it to the UpdateCount field.
+func (o *WorkloadV2Metadata) SetUpdateCount(v int64) {
+	o.UpdateCount = &v
 }
 
 // GetGvk returns the Gvk field value
@@ -678,6 +712,9 @@ func (o WorkloadV2Metadata) ToMap() (map[string]interface{}, error) {
 		toSerialize["configuration"] = o.Configuration
 	}
 	toSerialize["id"] = o.Id
+	if !IsNil(o.UpdateCount) {
+		toSerialize["updateCount"] = o.UpdateCount
+	}
 	toSerialize["gvk"] = o.Gvk
 	toSerialize["projectName"] = o.ProjectName
 	toSerialize["clusterId"] = o.ClusterId

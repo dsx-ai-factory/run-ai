@@ -6,7 +6,7 @@ import { mount, flushPromises } from "@vue/test-utils";
 import { createTestingPinia } from "@pinia/testing";
 import { createRouter, createMemoryHistory } from "vue-router";
 import { Notify, Quasar } from "quasar";
-import { ForbiddenError, NotFoundError } from "@/models/http-response.model";
+import { ForbiddenError } from "@/models/http-response.model";
 import { usePermissionStore } from "@/stores/permissions.store";
 import { useAppStore } from "@/stores/app.store";
 import { requestToLeave } from "@/services/infra/router.service/router.service";
@@ -25,12 +25,11 @@ vi.mock("@/services/control-plane/cluster.service/cluster.service", () => ({
 
 describe("shared node pool new/edit entry", () => {
   it.each(["identity", "scheduling", "topology"])(
-    "shows a retry screen at the direct %s URL for a deleted pool",
+    "shows a dismissible notification at the direct %s URL for an inaccessible pool",
     async (step) => {
       const poolId = "deleted-pool";
       const forbidden = new ForbiddenError();
-      const notFound = new NotFoundError("Node pool not found");
-      vi.mocked(clusterService.getNodepool).mockClear().mockRejectedValueOnce(forbidden).mockRejectedValueOnce(notFound);
+      vi.mocked(clusterService.getNodepool).mockClear().mockRejectedValueOnce(forbidden);
       const router = createRouter({
         history: createMemoryHistory(),
         routes: [{ path: "/node-pools/edit/:id", name: NODE_POOL_ROUTE_NAMES.NODE_POOL_EDIT, component: NodePoolEdit }],
@@ -42,24 +41,33 @@ describe("shared node pool new/edit entry", () => {
       });
       await router.isReady();
       const wrapper = mount(NodePoolApp, {
-        global: { plugins: [Quasar, createTestingPinia({ createSpy: vi.fn }), router] },
+        global: { plugins: [[Quasar, { plugins: { Notify } }], createTestingPinia({ createSpy: vi.fn }), router] },
       });
       try {
-        const retry = `[aid="retry-${step}-pool"]`;
+        const getNotification = () => document.querySelector(".q-notification");
         const save = `[aid="${step}-save-close"]`;
-        await vi.waitFor(() => expect(wrapper.get('[role="alert"]').text()).toContain(forbidden.message), {
-          timeout: 5000,
-        });
+        await vi.waitFor(
+          () =>
+            expect(getNotification()?.querySelector(".q-notification__message")?.textContent).toBe(
+              "Node pool couldn't be loaded",
+            ),
+          { timeout: 5000 },
+        );
+        const notification = getNotification();
+        expect(notification?.textContent).not.toContain(forbidden.message);
+        expect(wrapper.find('[role="alert"]').exists()).toBe(false);
         expect(wrapper.find(save).exists()).toBe(false);
         expect(useAppStore().setPageTitleOverride).toHaveBeenLastCalledWith(null);
         expect(await requestToLeave()).toBe(true);
 
-        await wrapper.get(retry).trigger("click");
-        await flushPromises();
-        expect(wrapper.get('[role="alert"]').text()).toContain(notFound.message);
-        expect(wrapper.get(retry).isVisible()).toBe(true);
+        const actions = notification?.querySelectorAll("button");
+        expect(actions).toHaveLength(1);
+        const dismiss = actions?.item(0);
+        expect(dismiss?.querySelector(".ph-x")).toBeTruthy();
+        dismiss?.click();
+        await vi.waitFor(() => expect(getNotification()).toBeNull());
         expect(wrapper.find(save).exists()).toBe(false);
-        expect(vi.mocked(clusterService.getNodepool).mock.calls).toEqual([[poolId], [poolId]]);
+        expect(vi.mocked(clusterService.getNodepool).mock.calls).toEqual([[poolId]]);
         expect(router.currentRoute.value.query.stepName).toBe(step);
       } finally {
         wrapper.unmount();

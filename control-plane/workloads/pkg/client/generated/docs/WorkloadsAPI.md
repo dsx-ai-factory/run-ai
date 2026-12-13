@@ -23,6 +23,7 @@ Method | HTTP request | Description
 [**InternalEnrichOrgUnitRanking**](WorkloadsAPI.md#InternalEnrichOrgUnitRanking) | **Post** /internal/workloads/enrich-ranking | Enrich org unit ranking with workload counts (Internal API).
 [**InternalGetResourceClaimTemplateWorkloads**](WorkloadsAPI.md#InternalGetResourceClaimTemplateWorkloads) | **Post** /internal/workloads/resource-claim-templates/workloads | List the workloads referencing a resource claim template (Internal API).
 [**InternalPatchWorkloadPhase**](WorkloadsAPI.md#InternalPatchWorkloadPhase) | **Patch** /internal/workloads/{workloadId} | patch the workload phase from the client.
+[**InternalSaveManifestSnapshot**](WorkloadsAPI.md#InternalSaveManifestSnapshot) | **Put** /internal/workloads/{workloadId}/manifest-snapshots/{updateCount} | Save the outgoing YAML configuration before its queue row is replaced.
 [**InternalSyncWorkloads**](WorkloadsAPI.md#InternalSyncWorkloads) | **Post** /internal/workloads/sync | Sync workloads.
 [**PatchWorkloadPhase**](WorkloadsAPI.md#PatchWorkloadPhase) | **Patch** /api/v1/workloads/{workloadId} | patch the workload phase from the client.
 [**PostSyncPodgroupsBackwards**](WorkloadsAPI.md#PostSyncPodgroupsBackwards) | **Post** /v1/k8s/clusters/{clusterId}/podGroups/sync | Sync pod groups.
@@ -1391,6 +1392,78 @@ Name | Type | Description  | Notes
 ------------- | ------------- | ------------- | -------------
 
  **workloadPatchFields** | [**WorkloadPatchFields**](WorkloadPatchFields.md) | The workload info in the cluster. | 
+
+### Return type
+
+ (empty response body)
+
+### Authorization
+
+[bearerAuth](../README.md#bearerAuth)
+
+### HTTP request headers
+
+- **Content-Type**: application/json
+- **Accept**: application/json
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints)
+[[Back to Model list]](../README.md#documentation-for-models)
+[[Back to README]](../README.md)
+
+
+## InternalSaveManifestSnapshot
+
+> InternalSaveManifestSnapshot(ctx, workloadId, updateCount).ManifestSnapshotRequest(manifestSnapshotRequest).Execute()
+
+Save the outgoing YAML configuration before its queue row is replaced.
+
+### Example
+
+```go
+package main
+
+import (
+	"context"
+	"fmt"
+	"os"
+    "time"
+	openapiclient "github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/client"
+)
+
+func main() {
+	workloadId := "38400000-8cf0-11bd-b23e-10b96e4ef00d" // string | The  Universally Unique Identifier (UUID) of the workload.
+	updateCount := int64(789) // int64 | Queue count assigned to the outgoing configuration.
+	manifestSnapshotRequest := *openapiclient.NewManifestSnapshotRequest("ClusterId_example", "ProjectId_example", "DepartmentId_example", "WorkloadType_example", "Name_example", time.Now(), "CreatedBy_example", time.Now(), "UpdatedBy_example", "RawManifest_example", "EffectiveManifest_example") // ManifestSnapshotRequest | 
+
+	configuration := openapiclient.NewConfiguration()
+	apiClient := openapiclient.NewAPIClient(configuration)
+	r, err := apiClient.WorkloadsAPI.InternalSaveManifestSnapshot(context.Background(), workloadId, updateCount).ManifestSnapshotRequest(manifestSnapshotRequest).Execute()
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "Error when calling `WorkloadsAPI.InternalSaveManifestSnapshot``: %v\n", err)
+		fmt.Fprintf(os.Stderr, "Full HTTP response: %v\n", r)
+	}
+}
+```
+
+### Path Parameters
+
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+**ctx** | **context.Context** | context for authentication, logging, cancellation, deadlines, tracing, etc.
+**workloadId** | **string** | The  Universally Unique Identifier (UUID) of the workload. | 
+**updateCount** | **int64** | Queue count assigned to the outgoing configuration. | 
+
+### Other Parameters
+
+Other parameters are passed through a pointer to a apiInternalSaveManifestSnapshotRequest struct via the builder pattern
+
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+
+
+ **manifestSnapshotRequest** | [**ManifestSnapshotRequest**](ManifestSnapshotRequest.md) |  | 
 
 ### Return type
 

@@ -67,14 +67,11 @@
               v-model="role"
               :options="roleOptions"
               :rules="[validateRole]"
-              :loading="rolesLoading"
-              :disable="fieldsDisabled || !canAssignRoles || rolesLoading || !!rolesError"
+              :loading="roleOptionsLoading"
+              :disable="fieldsDisabled || !canAssignRoles || roleOptionsLoading || roleLoadFailed"
               label="Role"
               class="role-select"
             />
-            <p v-if="rolesError" role="alert" class="text-negative">
-              {{ rolesError }} <runai-btn aid="retry-department-roles" flat label="Retry" @click="loadRoleOptions" />
-            </p>
           </div>
           <runai-btn
             v-else
@@ -85,13 +82,13 @@
             class="add-administrator"
             aid="add-department-administrator"
             :disable="!canAssignRoles"
-            @click="administrator = true"
+            @click="addAdministrator"
           />
         </fieldset>
       </q-form>
     </template>
     <template #footer-left>
-      <p v-if="saveError" class="text-negative department-save-error" role="alert">{{ saveError }}</p>
+      <p v-if="missingSubject" class="text-negative department-save-error" role="alert">Select at least one subject.</p>
     </template>
     <template #footer
       ><runai-btn
@@ -105,25 +102,27 @@
         :label="createdDepartment ? 'Retry role assignments' : 'Create department'"
         aid="create-department"
         :loading="saving"
-        :disable="!canCreateDepartment"
+        :disable="!canCreateDepartment || rolesBlockCreation"
+        :disabled-tooltip="roleLoadErrorMessage"
         @click="createDepartment"
     /></template>
   </runai-base-dialog>
 </template>
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from "vue";
+import { computed, ref, watch } from "vue";
 import { useAccessRuleRoles } from "@/composables/node-pool/use-access-rule-roles.composable";
+import { useNodePoolErrorNotification } from "@/composables/node-pool/use-node-pool-error-notification.composable";
 import { useAuthStore } from "@/stores/auth.store/index";
 import { errorMessages } from "@/common/error-message.constant";
 import { QForm, useQuasar } from "quasar";
 import { alertUtil } from "@/utils/alert.util";
+import { ErrorAlert } from "@/utils/error-alert.util";
 import { orgUnitService } from "@/services/control-plane/org-unit.service/org-unit.service";
 import { accessRuleService } from "@/services/control-plane/rbac/access-rule.service/access-rule.service";
 import { usePermissionStore } from "@/stores/permissions.store/index";
 import type { SubjectType } from "@/swagger-models/authorization-client/index";
 import { Action, ResourceType, ScopeType } from "@/swagger-models/authorization-client/index";
 import type { Department } from "@/swagger-models/org-unit-service-client/index";
-import { extractErrorMessages } from "@/utils/error-alert.util/index";
 import { RunaiBaseDialog } from "@/components/common/runai-base-dialog/index";
 import RunaiBtn from "@/components/common/runai-btn/runai-btn.vue";
 import { RunaiSectionTitle } from "@/components/common/runai-section-title/index";
@@ -140,7 +139,11 @@ const name = ref(""),
   description = ref(""),
   administrator = ref(false);
 const saving = ref(false);
-const saveError = ref("");
+const missingSubject = ref(false);
+const roleAssignmentsFailed = ref(false);
+useNodePoolErrorNotification(() =>
+  roleAssignmentsFailed.value ? ErrorAlert.failedCreateMessage("access rules") : undefined,
+);
 const createdDepartment = ref<Department>();
 const fieldsDisabled = computed(() => saving.value || !!createdDepartment.value);
 const completedSubjects = new Set<string>();
@@ -161,36 +164,46 @@ watch(
   },
   { immediate: true },
 );
-const rolesError = ref("");
+const roleLoadFailed = ref(false);
+const loadingRoleOptions = ref(false);
+const roleOptionsLoading = computed(() => loadingRoleOptions.value || rolesLoading.value);
+const roleLoadErrorMessage = computed(() =>
+  administrator.value && roleLoadFailed.value ? "Failed to load roles" : undefined,
+);
+const rolesBlockCreation = computed(
+  () => administrator.value && (!canAssignRoles.value || roleOptionsLoading.value || roleLoadFailed.value),
+);
+useNodePoolErrorNotification(() => roleLoadErrorMessage.value);
 const requiredSubject = (value: ISelectOption | null) => !!value || errorMessages.SUBJECT_NOT_EMPTY;
-async function loadRoleOptions() {
-  rolesError.value = "";
+async function addAdministrator() {
+  administrator.value = true;
+  if (loadingRoleOptions.value) return;
+  roleLoadFailed.value = false;
+  loadingRoleOptions.value = true;
   try {
     await loadRoles();
   } catch {
-    rolesError.value = "Could not load roles.";
+    roleLoadFailed.value = true;
+  } finally {
+    loadingRoleOptions.value = false;
   }
 }
-onMounted(loadRoleOptions);
 const form = ref<QForm>();
 async function createDepartment() {
-  if (saving.value || !canCreateDepartment.value) return;
+  if (saving.value || !canCreateDepartment.value || rolesBlockCreation.value) return;
   saving.value = true;
   emit("saving", true);
-  saveError.value = "";
+  missingSubject.value = false;
+  roleAssignmentsFailed.value = false;
   try {
     if (!createdDepartment.value && !(await form.value?.validate())) return;
-    if (
-      administrator.value &&
-      (!canAssignRoles.value || rolesLoading.value || rolesError.value || validateRole(role.value) !== true)
-    )
-      return;
+    if (rolesBlockCreation.value || (administrator.value && validateRole(role.value) !== true)) return;
     if (
       administrator.value &&
       subject.value?.value !== SubjectTypeExtended.AllAuthenticatedUsers &&
       !subjects.value.length
     ) {
-      saveError.value = "Select at least one subject.";
+      missingSubject.value = true;
       return;
     }
     if (!createdDepartment.value) {
@@ -225,10 +238,9 @@ async function createDepartment() {
       }
     }
     emit("close");
-  } catch (error) {
+  } catch {
     if (createdDepartment.value) {
-      const message = extractErrorMessages(error, "Could not complete department creation.").join(" ");
-      saveError.value = `Department created, but role assignments are incomplete. Retry to finish. ${message}`;
+      roleAssignmentsFailed.value = true;
     } else {
       $q.notify(alertUtil.getError(`Department ${name.value.trim()} couldn't be created`));
     }

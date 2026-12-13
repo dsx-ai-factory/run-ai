@@ -43,3 +43,23 @@
 .q-field__suffix {
   color: var(--b-text-label);
 }
+
+.node-pool-label-input {
+  .q-field__label {
+    line-height: 1.4;
+  }
+
+  &.q-field--float .q-field__label {
+    // Keep the 22px offset from the top of the floating label to the entered text.
+    transform: translateY(-14.5px) scale(0.75);
+  }
+
+  .q-field__native,
+  .q-field__input {
+    line-height: 21px;
+  }
+
+  .q-field__input {
+    min-height: 21px;
+  }
+}

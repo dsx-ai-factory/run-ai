@@ -2238,6 +2238,12 @@ export interface WorkloadV2Metadata {
      */
     'id': string;
     /**
+     * Queue count assigned when workloads-manager saves a typed workload submitted through the internal create or update endpoint.
+     * @type {number}
+     * @memberof WorkloadV2Metadata
+     */
+    'updateCount'?: number;
+    /**
      * 
      * @type {GVK}
      * @memberof WorkloadV2Metadata
@@ -2322,6 +2328,12 @@ export interface WorkloadV2MetadataAutoFill {
      * @memberof WorkloadV2MetadataAutoFill
      */
     'id': string;
+    /**
+     * Queue count assigned when workloads-manager saves a typed workload submitted through the internal create or update endpoint.
+     * @type {number}
+     * @memberof WorkloadV2MetadataAutoFill
+     */
+    'updateCount'?: number;
     /**
      * 
      * @type {GVK}
@@ -2492,6 +2504,49 @@ export interface WorkloadV2MetadataResponse {
      * @memberof WorkloadV2MetadataResponse
      */
     'configuration'?: WorkloadV2Configuration;
+}
+/**
+ * Specifies the features configuration to apply to a workload update. When this object is supplied, public workload updates preserve omitted networking. Other configuration fields replace their stored values.
+ * @export
+ * @interface WorkloadV2MetadataUpdateConfiguration
+ */
+export interface WorkloadV2MetadataUpdateConfiguration {
+    /**
+     *
+     * @type {MnnvlMode}
+     * @memberof WorkloadV2MetadataUpdateConfiguration
+     */
+    'mnnvl'?: MnnvlMode | null;
+    /**
+     * Networking endpoint configurations for the workload (external access, services with auth). Requires cluster version 3.0.0 or later.
+     * @type {Array<NetworkingEndpoint>}
+     * @memberof WorkloadV2MetadataUpdateConfiguration
+     */
+    'networking'?: Array<NetworkingEndpoint> | null;
+    /**
+     *
+     * @type {WorkloadV2UpdateConfigurationUserCredentials}
+     * @memberof WorkloadV2MetadataUpdateConfiguration
+     */
+    'userCredentials'?: WorkloadV2UpdateConfigurationUserCredentials | null;
+    /**
+     * PVCs to create and reconcile alongside the workload.
+     * @type {Array<WorkloadV2UpdateConfigurationPvc>}
+     * @memberof WorkloadV2MetadataUpdateConfiguration
+     */
+    'pvcs'?: Array<WorkloadV2UpdateConfigurationPvc> | null;
+    /**
+     *
+     * @type {WorkloadV2UpdateConfigurationPvcsConfig}
+     * @memberof WorkloadV2MetadataUpdateConfiguration
+     */
+    'pvcsConfig'?: WorkloadV2UpdateConfigurationPvcsConfig | null;
+    /**
+     *
+     * @type {WorkloadV2ConfigurationInferenceRouting}
+     * @memberof WorkloadV2MetadataUpdateConfiguration
+     */
+    'inferenceRouting'?: WorkloadV2ConfigurationInferenceRouting | null;
 }
 /**
  * 
@@ -4068,7 +4123,7 @@ export const WorkloadsV2ApiAxiosParamCreator = function (configuration?: Configu
             };
         },
         /**
-         * Update the specification of an existing workload.
+         * Update the specification of an existing workload. For workloads submitted through the public YAML API, omit the manifest\'s metadata.name and metadata.namespace or keep their existing values. Changing either field returns HTTP 400.
          * @summary Update workload spec.
          * @param {string} workloadV2Id 
          * @param {WorkloadV2UpdateRequest} workloadV2UpdateRequest 
@@ -4217,7 +4272,7 @@ export const WorkloadsV2ApiFp = function(configuration?: Configuration) {
             return createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration);
         },
         /**
-         * Update the specification of an existing workload.
+         * Update the specification of an existing workload. For workloads submitted through the public YAML API, omit the manifest\'s metadata.name and metadata.namespace or keep their existing values. Changing either field returns HTTP 400.
          * @summary Update workload spec.
          * @param {string} workloadV2Id 
          * @param {WorkloadV2UpdateRequest} workloadV2UpdateRequest 
@@ -4326,7 +4381,7 @@ export const WorkloadsV2ApiFactory = function (configuration?: Configuration, ba
             return localVarFp.updateWorkloadInternal(workloadV2Id, workloadV2UpdateRequest, options).then((request) => request(axios, basePath));
         },
         /**
-         * Update the specification of an existing workload.
+         * Update the specification of an existing workload. For workloads submitted through the public YAML API, omit the manifest\'s metadata.name and metadata.namespace or keep their existing values. Changing either field returns HTTP 400.
          * @summary Update workload spec.
          * @param {string} workloadV2Id 
          * @param {WorkloadV2UpdateRequest} workloadV2UpdateRequest 
@@ -4450,7 +4505,7 @@ export class WorkloadsV2Api extends BaseAPI {
     }
 
     /**
-     * Update the specification of an existing workload.
+     * Update the specification of an existing workload. For workloads submitted through the public YAML API, omit the manifest\'s metadata.name and metadata.namespace or keep their existing values. Changing either field returns HTTP 400.
      * @summary Update workload spec.
      * @param {string} workloadV2Id 
      * @param {WorkloadV2UpdateRequest} workloadV2UpdateRequest 

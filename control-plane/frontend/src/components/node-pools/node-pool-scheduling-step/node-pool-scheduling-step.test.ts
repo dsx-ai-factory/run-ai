@@ -5,7 +5,7 @@
 import { orgUnitService } from "@/services/control-plane/org-unit.service/org-unit.service";
 import type { clusterService } from "@/services/control-plane/cluster.service/cluster.service";
 import { mount, flushPromises } from "@vue/test-utils";
-import { Quasar } from "quasar";
+import { Notify, Quasar } from "quasar";
 import * as nodePoolFlags from "@/constants/node-pool.constants";
 import { PROPORTIONAL_CAPABILITIES } from "@/models/node-pool.model";
 import { assert, beforeEach, describe, expect, it, vi } from "vitest";
@@ -50,11 +50,15 @@ function render(input = pool, stubs = {}) {
   return mount(NodePoolSchedulingStep, {
     props: { pool: input },
     global: {
-      plugins: [Quasar, createTestingPinia({ createSpy: vi.fn })],
+      plugins: [[Quasar, { plugins: { Notify } }], createTestingPinia({ createSpy: vi.fn })],
       directives: { "click-outside": {}, permission: {} },
       stubs,
     },
   });
+}
+
+function notificationText() {
+  return Array.from(document.querySelectorAll(".q-notification__message"), (element) => element.textContent).join(" ");
 }
 
 describe("temporarily restricted scheduling modes", () => {
@@ -426,12 +430,12 @@ describe("scheduling step with all modes enabled", () => {
     wrapper.findComponent(Table).vm.$emit("edit", { id: "a", weight: 5 });
     await wrapper.get('[aid="scheduling-save-close"]').trigger("click");
     await flushPromises();
-    expect(wrapper.get('[role="alert"]').text()).toContain("Pool settings were saved");
+    expect(notificationText()).toContain("Pool settings were saved");
     await wrapper.get('[aid="mode-ranked"]').trigger("click");
     saveMocks.patchPool.mockRejectedValueOnce(new Error("latest pool update failed"));
     await wrapper.get('[aid="scheduling-save-close"]').trigger("click");
     await flushPromises();
-    expect(wrapper.get('[role="alert"]').text()).toContain("Current pool settings were not saved");
+    expect(notificationText()).toContain("Update scheduling settings failed");
     expect(wrapper.get('[aid="mode-ranked"]').attributes("aria-checked")).toBe("true");
     expect(wrapper.findComponent(Table).props("draft").departments.a.weight).toBe(5);
     wrapper.unmount();
@@ -726,7 +730,9 @@ describe("scheduling step with all modes enabled", () => {
     expect(wrapper.emitted("saved")).toBeUndefined();
     expect(wrapper.emitted("pool-saved")).toBeUndefined();
     expect(saveMocks.patchDepartments).not.toHaveBeenCalled();
-    expect(wrapper.get('[role="alert"]').text()).toContain("pool update failed");
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false);
+    expect(notificationText()).toContain("Update scheduling settings failed");
+    expect(notificationText()).not.toContain("pool update failed");
     expect(wrapper.get('[aid="mode-ranked"]').attributes("aria-checked")).toBe("true");
     wrapper.unmount();
   });
@@ -743,7 +749,8 @@ describe("scheduling step with all modes enabled", () => {
     await wrapper.get('[aid="scheduling-save-continue"]').trigger("click");
     await flushPromises();
     expect(wrapper.emitted("saved")).toBeUndefined();
-    expect(wrapper.get('[role="alert"]').text()).toContain("remain unsaved");
+    expect(notificationText()).toContain("remain unsaved");
+    expect(notificationText()).not.toContain("department conflict");
     expect(wrapper.findComponent(Table).props("draft").departments.a.weight).toBe(5);
     await wrapper.get('[aid="scheduling-save-continue"]').trigger("click");
     await flushPromises();

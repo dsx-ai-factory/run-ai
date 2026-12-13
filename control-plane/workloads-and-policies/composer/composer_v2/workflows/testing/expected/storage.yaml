@@ -1,0 +1,383 @@
+Config: {}
+Workflow:
+  apiVersion: argoproj.io/v1alpha1
+  kind: Workflow
+  metadata:
+    annotations:
+      run.ai/submitted-by: tester
+    labels:
+      app: workflow
+      createdBy: Workflow
+      project: test
+      release: storage
+      run.ai/control-plane-managed: "true"
+      run.ai/converted-from-native: "true"
+      workloadKind: Workflow
+      workloadName: storage
+    name: storage
+    namespace: runai-test
+  spec:
+    arguments: {}
+    entrypoint: main
+    podMetadata:
+      annotations:
+        run.ai/submitted-by: tester
+      labels:
+        run.ai/workflow: storage
+    schedulerName: runai-scheduler
+    templates:
+    - dag:
+        tasks:
+        - arguments: {}
+          name: prepare
+          template: task-0-prepare
+        - arguments: {}
+          dependencies:
+          - prepare
+          name: runai-podgroup-hil
+          template: runai-podgroup-hil
+        - arguments: {}
+          dependencies:
+          - prepare
+          name: runai-service-hil
+          template: runai-service-hil
+        - arguments: {}
+          dependencies:
+          - prepare
+          - runai-podgroup-hil
+          - runai-service-hil
+          name: hil
+          template: group-hil
+        - arguments: {}
+          dependencies:
+          - hil
+          name: evaluate
+          template: task-2-evaluate
+      inputs: {}
+      metadata: {}
+      name: main
+      outputs: {}
+    - container:
+        command:
+        - ./prepare.sh
+        env:
+        - name: RUNAI_WORKFLOW_ID
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.labels['run.ai/workload-id']
+        image: busybox:1.37
+        name: main
+        resources: {}
+        volumeMounts:
+        - mountPath: /mnt/out
+          name: s3-out-0
+      inputs: {}
+      metadata:
+        labels:
+          run.ai/workflow-group: prepare
+          run.ai/workflow-task: prepare
+      name: task-0-prepare
+      outputs:
+        artifacts:
+        - archive:
+            none: {}
+          name: s3-out-0
+          path: /mnt/out
+          s3:
+            accessKeySecret:
+              key: AccessKeyId
+              name: robotics-s3
+            bucket: robotics-data
+            endpoint: s3.amazonaws.com
+            key: '{{workflow.namespace}}/{{workflow.name}}/prepare/prepare/0/'
+            secretKeySecret:
+              key: SecretKey
+              name: robotics-s3
+      volumes:
+      - emptyDir: {}
+        name: s3-out-0
+    - inputs: {}
+      metadata:
+        labels:
+          run.ai/workflow: ""
+      name: runai-podgroup-hil
+      outputs: {}
+      resource:
+        action: create
+        manifest: |
+          apiVersion: scheduling.run.ai/v2alpha2
+          kind: PodGroup
+          metadata:
+            annotations:
+              run.ai/submitted-by: tester
+            labels:
+              app: workflow
+              createdBy: Workflow
+              project: test
+              release: storage
+              run.ai/control-plane-managed: "true"
+              run.ai/converted-from-native: "true"
+              run.ai/workflow: storage
+              run.ai/workflow-group: hil
+              workloadKind: Workflow
+              workloadName: storage
+            name: storage-hil
+            ownerReferences:
+            - apiVersion: argoproj.io/v1alpha1
+              controller: true
+              kind: Workflow
+              name: storage
+              uid: '{{workflow.uid}}'
+          spec:
+            minMember: 2
+            queue: test
+            stalenessGracePeriod: -1s
+    - inputs: {}
+      metadata:
+        labels:
+          run.ai/workflow: ""
+      name: runai-service-hil
+      outputs: {}
+      resource:
+        action: create
+        manifest: |
+          apiVersion: v1
+          kind: Service
+          metadata:
+            annotations:
+              run.ai/submitted-by: tester
+            labels:
+              app: workflow
+              createdBy: Workflow
+              project: test
+              release: storage
+              run.ai/control-plane-managed: "true"
+              run.ai/converted-from-native: "true"
+              run.ai/workflow: storage
+              run.ai/workflow-group: hil
+              workloadKind: Workflow
+              workloadName: storage
+            name: storage-hil
+            ownerReferences:
+            - apiVersion: argoproj.io/v1alpha1
+              controller: true
+              kind: Workflow
+              name: storage
+              uid: '{{workflow.uid}}'
+          spec:
+            clusterIP: None
+            publishNotReadyAddresses: true
+            selector:
+              run.ai/workflow-group: hil
+              workflows.argoproj.io/workflow: storage
+          status:
+            loadBalancer: {}
+    - dag:
+        tasks:
+        - arguments: {}
+          name: train
+          template: task-1-train
+        - arguments: {}
+          name: monitor
+          template: task-1-monitor
+      inputs: {}
+      metadata: {}
+      name: group-hil
+      outputs: {}
+    - container:
+        args:
+        - train.py
+        command:
+        - python
+        env:
+        - name: RUNAI_WORKFLOW_ID
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.labels['run.ai/workload-id']
+        - name: RUNAI_HOST_MONITOR
+          value: monitor.storage-hil
+        image: nvcr.io/nvidia/pytorch:25.01-py3
+        name: main
+        resources: {}
+        volumeMounts:
+        - mountPath: /mnt/out
+          name: s3-out-0
+        - mountPath: /mnt/in
+          name: s3-in-0
+        - mountPath: /mnt/logs
+          name: s3-out-1
+      inputs:
+        artifacts:
+        - name: s3-in-0-0
+          optional: true
+          path: /mnt/in/prepare
+          s3:
+            accessKeySecret:
+              key: AccessKeyId
+              name: robotics-s3
+            bucket: robotics-data
+            endpoint: s3.amazonaws.com
+            key: '{{workflow.namespace}}/{{workflow.name}}/prepare/prepare/0/'
+            secretKeySecret:
+              key: SecretKey
+              name: robotics-s3
+      metadata:
+        annotations:
+          kai.scheduler/skip-podgrouper: "true"
+          pod-group-name: storage-hil
+        labels:
+          run.ai/workflow-group: hil
+          run.ai/workflow-task: train
+      name: task-1-train
+      outputs:
+        artifacts:
+        - archive:
+            none: {}
+          name: s3-out-0
+          path: /mnt/out
+          s3:
+            accessKeySecret:
+              key: AccessKeyId
+              name: robotics-s3
+            bucket: robotics-data
+            endpoint: s3.amazonaws.com
+            key: '{{workflow.namespace}}/{{workflow.name}}/hil/train/0/'
+            secretKeySecret:
+              key: SecretKey
+              name: robotics-s3
+        - archive:
+            none: {}
+          name: s3-out-1
+          path: /mnt/logs
+          s3:
+            accessKeySecret:
+              key: user
+              name: minio-creds
+            bucket: logs
+            endpoint: minio.storage:9000
+            insecure: true
+            key: '{{workflow.namespace}}/{{workflow.name}}/hil/train/0/'
+            secretKeySecret:
+              key: password
+              name: minio-creds
+      podSpecPatch: '{"hostname":"train","subdomain":"storage-hil"}'
+      volumes:
+      - emptyDir: {}
+        name: s3-out-0
+      - emptyDir: {}
+        name: s3-in-0
+      - emptyDir: {}
+        name: s3-out-1
+    - container:
+        args:
+        - monitor
+        command:
+        - echo
+        env:
+        - name: RUNAI_WORKFLOW_ID
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.labels['run.ai/workload-id']
+        - name: RUNAI_HOST_TRAIN
+          value: train.storage-hil
+        image: busybox:1.37
+        name: main
+        resources: {}
+      inputs: {}
+      metadata:
+        annotations:
+          kai.scheduler/skip-podgrouper: "true"
+          pod-group-name: storage-hil
+        labels:
+          run.ai/workflow-group: hil
+          run.ai/workflow-task: monitor
+      name: task-1-monitor
+      outputs: {}
+      podSpecPatch: '{"hostname":"monitor","subdomain":"storage-hil"}'
+    - container:
+        args:
+        - evaluate.py
+        command:
+        - python
+        env:
+        - name: RUNAI_WORKFLOW_ID
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.labels['run.ai/workload-id']
+        image: nvcr.io/nvidia/pytorch:25.01-py3
+        name: main
+        resources: {}
+        volumeMounts:
+        - mountPath: /mnt/in
+          name: s3-in-0
+        - mountPath: /mnt/logs-in
+          name: s3-in-1
+        - mountPath: /mnt/results
+          name: s3-out-2
+      inputs:
+        artifacts:
+        - name: s3-in-0-0
+          optional: true
+          path: /mnt/in/train
+          s3:
+            accessKeySecret:
+              key: AccessKeyId
+              name: robotics-s3
+            bucket: robotics-data
+            endpoint: s3.amazonaws.com
+            key: '{{workflow.namespace}}/{{workflow.name}}/hil/train/0/'
+            secretKeySecret:
+              key: SecretKey
+              name: robotics-s3
+        - name: s3-in-0-1
+          optional: true
+          path: /mnt/in/prepare
+          s3:
+            accessKeySecret:
+              key: AccessKeyId
+              name: robotics-s3
+            bucket: robotics-data
+            endpoint: s3.amazonaws.com
+            key: '{{workflow.namespace}}/{{workflow.name}}/prepare/prepare/0/'
+            secretKeySecret:
+              key: SecretKey
+              name: robotics-s3
+        - name: s3-in-1-0
+          optional: true
+          path: /mnt/logs-in/train
+          s3:
+            accessKeySecret:
+              key: user
+              name: minio-creds
+            bucket: logs
+            endpoint: minio.storage:9000
+            insecure: true
+            key: '{{workflow.namespace}}/{{workflow.name}}/hil/train/0/'
+            secretKeySecret:
+              key: password
+              name: minio-creds
+      metadata:
+        labels:
+          run.ai/workflow-group: evaluate
+          run.ai/workflow-task: evaluate
+      name: task-2-evaluate
+      outputs:
+        artifacts:
+        - archive:
+            none: {}
+          name: s3-out-2
+          path: /mnt/results
+          s3:
+            bucket: public-results
+            endpoint: storage.example.com
+            key: '{{workflow.namespace}}/{{workflow.name}}/evaluate/evaluate/0/'
+      volumes:
+      - emptyDir: {}
+        name: s3-in-0
+      - emptyDir: {}
+        name: s3-in-1
+      - emptyDir: {}
+        name: s3-out-2
+  status:
+    finishedAt: null
+    startedAt: null

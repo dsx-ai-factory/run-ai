@@ -20,8 +20,11 @@ Workflow:
     arguments: {}
     entrypoint: main
     podMetadata:
+      annotations:
+        run.ai/submitted-by: tester
       labels:
         run.ai/workflow: basic
+    schedulerName: runai-scheduler
     templates:
     - dag:
         tasks:
@@ -38,11 +41,19 @@ Workflow:
         - world
         command:
         - echo
+        env:
+        - name: RUNAI_WORKFLOW_ID
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.labels['run.ai/workload-id']
         image: busybox:1.37
         name: main
         resources: {}
       inputs: {}
-      metadata: {}
+      metadata:
+        labels:
+          run.ai/workflow-group: hello
+          run.ai/workflow-task: hello
       name: task-0-hello
       outputs: {}
   status:

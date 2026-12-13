@@ -300,6 +300,7 @@ func UpdateInferenceSpec(ctx context.Context, workloadId string, tenantSettingsC
 	// the workload update already succeeded in workloads-manager, so a snapshot failure must
 	// not turn a successful update into an error response - log it and preserve the success.
 	snapshot.Spec = mergedWorkload.Spec
+	snapshot.UpdateCount = updatedWorkload.Metadata.GetUpdateCount()
 	response := workloadFromV2Snapshot(snapshot, workloadsApi.WorkloadDesiredPhase(updatedWorkload.DesiredPhase))
 	response.Warnings = warnings
 

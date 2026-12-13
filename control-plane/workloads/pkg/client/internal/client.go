@@ -220,6 +220,20 @@ func (wc *WorkloadsClient) CreateWorkloadActions(ctx context.Context, actions op
 	return openapi.NewError(http.StatusServiceUnavailable, fmt.Sprintf("failed to request workloads service to create workload actions: %v", err))
 }
 
+func (wc *WorkloadsClient) SaveManifestSnapshot(ctx context.Context, workloadId string, updateCount int64, snapshot openapi.ManifestSnapshotRequest) *openapi.Error {
+	request := wc.ApiClient.WorkloadsAPI.InternalSaveManifestSnapshot(ctx, workloadId, updateCount).ManifestSnapshotRequest(snapshot)
+	response, err := request.Execute()
+	if response == nil {
+		return openapi.NewError(http.StatusServiceUnavailable, "no HTTP response from workloads-service")
+	}
+	defer response.Body.Close()
+	if response.StatusCode == http.StatusNoContent && err == nil {
+		return nil
+	}
+	// The response body can include submitted manifest values. Report only the HTTP status.
+	return openapi.NewError(int32(response.StatusCode), fmt.Sprintf("saving the manifest snapshot returned HTTP %d", response.StatusCode))
+}
+
 func (wc *WorkloadsClient) PatchWorkload(ctx context.Context, workloadId string, fields openapi.WorkloadPatchFields) *openapi.Error {
 	request := wc.ApiClient.WorkloadsAPI.InternalPatchWorkloadPhase(ctx, workloadId)
 

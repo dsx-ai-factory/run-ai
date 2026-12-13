@@ -101,6 +101,7 @@ pkg/api/model_workload_v2_metadata.go
 pkg/api/model_workload_v2_metadata_auto_fill.go
 pkg/api/model_workload_v2_metadata_create_params.go
 pkg/api/model_workload_v2_metadata_response.go
+pkg/api/model_workload_v2_metadata_update_configuration.go
 pkg/api/model_workload_v2_metadata_update_params.go
 pkg/api/model_workload_v2_sync_info.go
 pkg/api/model_workload_v2_sync_status.go
