@@ -14,7 +14,7 @@
         :options="requestTypeOptions"
         :policy-rules="requestTypeRules"
         :policy-defaults="policyDefaults?.gpuRequestType"
-        :disable="sectionDisabled"
+        :disable="requestTypeDisabled"
         unclearable
         @update:model-value="updateGpuRequestType"
       />
@@ -184,6 +184,22 @@ export default defineComponent({
       }
       return this.modelValue.gpuRequestType || GpuRequestType.Portion;
     },
+    lockedLimit(): number | null {
+      if (!this.supportGpuLimit) return null;
+      if (this.modelValue.gpuRequestType === GpuRequestType.Memory) {
+        return this.policyRules?.gpuMemoryLimit?.canEdit === false ? this.gpuMemoryLimit : null;
+      }
+      return this.policyRules?.gpuPortionLimit?.canEdit === false ? this.gpuPortionLimit : null;
+    },
+    requestTypeDisabled(): boolean {
+      if (this.sectionDisabled || this.policyRules?.gpuRequestType?.canEdit === false) return true;
+      // Changing units replaces both values. Even equivalent quantities can violate a policy lock.
+      if (this.lockedLimit !== null) return true;
+      if (this.modelValue.gpuRequestType === GpuRequestType.Memory) {
+        return this.policyRules?.gpuMemoryRequest?.canEdit === false && this.modelValue.gpuMemoryRequest != null;
+      }
+      return this.policyRules?.gpuPortionRequest?.canEdit === false && this.modelValue.gpuPortionRequest != null;
+    },
     requestTypeOptions(): ISelectOption[] {
       return gpuRequestTypeOptions;
     },
@@ -254,6 +270,7 @@ export default defineComponent({
       }
     },
     updateGpuRequestType(requestType: ISelectOption): void {
+      if (this.requestTypeDisabled) return;
       const fieldsDefaults = {
         gpuDevicesRequest: this.modelValue.gpuDevicesRequest,
         gpuPortionRequest: undefined,
@@ -292,7 +309,7 @@ export default defineComponent({
     updateGpuPortionRequest(gpuPortionRequest: string): void {
       const request: number = percentToPortion(gpuPortionRequest);
       const portionLimit = this.modelValue.gpuPortionLimit;
-      if (portionLimit && request > portionLimit) {
+      if (this.lockedLimit === null && portionLimit && request > portionLimit) {
         this.$emit("update:model-value", {
           ...this.modelValue,
           gpuPortionRequest: request,
@@ -322,7 +339,7 @@ export default defineComponent({
       }
       request += this.selectedRequestType;
 
-      if (this.gpuMemoryLimit !== null && parseFloat(request) > this.gpuMemoryLimit) {
+      if (this.lockedLimit === null && this.gpuMemoryLimit !== null && parseFloat(request) > this.gpuMemoryLimit) {
         this.$emit("update:model-value", {
           ...this.modelValue,
           gpuMemoryRequest: request,
@@ -365,17 +382,24 @@ export default defineComponent({
       };
     },
     // Rules
+    isWithinLockedLimit(value: number): boolean | string {
+      return (
+        this.lockedLimit === null ||
+        value <= this.lockedLimit ||
+        errorMessagesUtils.VALUE_OVER_UP_TO(0, this.lockedLimit)
+      );
+    },
     isValidMemoryRequest(value: number): boolean | string {
       if (value <= 0 || value > this.gpuMemoryMaxValue) {
         return errorMessagesUtils.VALUE_OVER_UP_TO(0, this.gpuMemoryMaxValue);
       }
-      return true;
+      return this.isWithinLockedLimit(value);
     },
     isValidPortionRequest(value: number): boolean | string {
       if (value <= 0 || value >= 100) {
         return errorMessagesUtils.VALUE_OVER_UP_TO(0, PortionRequestMax);
       }
-      return true;
+      return this.isWithinLockedLimit(value);
     },
     isValidPortionLimit(value: number | null): boolean | string {
       if (value === null) {

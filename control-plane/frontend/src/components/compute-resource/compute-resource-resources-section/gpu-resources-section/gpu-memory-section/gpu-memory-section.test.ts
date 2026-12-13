@@ -5,7 +5,7 @@
 
 import { mount, type VueWrapper } from "@vue/test-utils";
 import GpuMemorySection from "./gpu-memory-section.vue";
-import { Quasar } from "quasar";
+import { Quasar, QInput } from "quasar";
 import { describe, it, expect, afterEach, beforeEach, vi } from "vitest";
 import type { IGpuRequestModel } from "@/models/compute-resource.model";
 import type { SupersetDefaultsAllOfCompute, SupersetRulesAllOfCompute } from "@/swagger-models/workloads-client";
@@ -73,6 +73,84 @@ describe("gpu-memory-section.vue", () => {
       });
       expect(wrapper.findComponent({ name: "runai-select" }).props("disable")).toBe(true);
     });
+  });
+
+  describe("GPU memory policy", () => {
+    const memory = {
+      gpuDevicesRequest: 2,
+      gpuRequestType: "memory",
+      gpuMemoryRequest: "20G",
+      gpuMemoryLimit: "20500M",
+    } satisfies IGpuRequestModel;
+    const locked = { canEdit: false };
+
+    it.each([
+      { field: "gpuPortionRequest", modelValue: defaultModelValue, target: "M" },
+      { field: "gpuMemoryRequest", modelValue: memory, target: "M" },
+      { field: "gpuPortionLimit", modelValue: defaultModelValue, target: "G" },
+      { field: "gpuMemoryLimit", modelValue: memory, target: "portion" },
+      { field: "gpuRequestType", modelValue: memory, target: "portion" },
+    ])("prevents the selector from replacing $field", async ({ field, modelValue, target }) => {
+      wrapper = createWrapper({ modelValue, policyRules: { [field]: locked }, supportGpuLimit: true });
+      const selector = wrapper.getComponent({ name: "runai-select" });
+      expect(selector.getComponent({ name: "QSelect" }).props("disable")).toBe(true);
+      await selector.vm.$emit("update:model-value", { value: target });
+      expect(wrapper.emitted("update:model-value")).toBeUndefined();
+    });
+
+    it.each([
+      ["an editable request", { policyRules: { gpuPortionRequest: { canEdit: true } } }],
+      ["a required type", { policyRules: { gpuRequestType: { required: true } } }],
+      ["an inactive rule", { policyRules: { gpuMemoryRequest: locked, gpuMemoryLimit: locked } }],
+      ["an unsupported limit", { policyRules: { gpuPortionLimit: locked }, supportGpuLimit: false }],
+      [
+        "an unset limit",
+        { policyRules: { gpuPortionLimit: locked }, modelValue: { ...defaultModelValue, gpuPortionLimit: null } },
+      ],
+      [
+        "an unset request",
+        { policyRules: { gpuPortionRequest: locked }, modelValue: { ...defaultModelValue, gpuPortionRequest: null } },
+      ],
+    ])("allows switching units with %s", async (_, props) => {
+      wrapper = createWrapper({ supportGpuLimit: true, ...props });
+      const selector = wrapper.getComponent({ name: "runai-select" });
+      expect(selector.getComponent({ name: "QSelect" }).props("disable")).toBe(false);
+      await selector.vm.$emit("update:model-value", { value: "M" });
+      expect(wrapper.emitted("update:model-value")?.[0]?.[0]).toMatchObject({
+        gpuRequestType: "memory",
+        gpuMemoryRequest: "500M",
+      });
+    });
+
+    it.each([
+      {
+        modelValue: defaultModelValue,
+        field: "gpuPortionLimit",
+        atLimit: 50,
+        above: "50.1",
+        expected: { gpuPortionRequest: 0.501, gpuPortionLimit: 0.5 },
+      },
+      {
+        modelValue: memory,
+        field: "gpuMemoryLimit",
+        atLimit: 20.5,
+        above: "20.51",
+        expected: { gpuMemoryRequest: "20.51G", gpuMemoryLimit: "20500M" },
+      },
+    ])(
+      "validates a higher request without raising a locked $field",
+      async ({ modelValue, field, atLimit, above, expected }) => {
+        wrapper = createWrapper({ modelValue, policyRules: { [field]: locked }, supportGpuLimit: true });
+        const request = wrapper.getComponent({
+          name: modelValue.gpuRequestType === "portion" ? "policy-number-input" : "policy-quantity-input",
+        });
+        const input = request.getComponent(QInput);
+        expect(await input.vm.validate(atLimit)).toBe(true);
+        expect(await input.vm.validate(+above)).toBe(false);
+        await request.vm.$emit("update:model-value", above);
+        expect(wrapper.emitted("update:model-value")?.[0]?.[0]).toMatchObject(expected);
+      },
+    );
   });
 
   describe("Decimal input", () => {
