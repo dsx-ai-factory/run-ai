@@ -36,12 +36,10 @@ export class MnnvlUtils {
             return;
         }
         try {
-            // nameOverride keeps the objects named nvidia-dra-driver-gpu-* (the chart was renamed),
-            // which isNvidiaDraDriverInstalled and the preflight probe match on.
             // resources.gpus.enabled=false: the GPU Operator device plugin owns the GPUs, and the
             // chart refuses to enable GPU resources next to it without gpuResourcesEnabledOverride.
             console.log(
-                bashCli.execFile(`helm install nvidia-dra-driver-gpu ${MnnvlUtils.draDriverChart} --version="${MnnvlUtils.draDriverVersion}" --create-namespace --namespace nvidia-dra-driver-gpu --set nameOverride=nvidia-dra-driver-gpu --set resources.gpus.enabled=false --set nvidiaDriverRoot=/run/nvidia/driver
+                bashCli.execFile(`helm install nvidia-dra-driver-gpu ${MnnvlUtils.draDriverChart} --version="${MnnvlUtils.draDriverVersion}" --create-namespace --namespace nvidia-dra-driver-gpu --set resources.gpus.enabled=false --set nvidiaDriverRoot=/run/nvidia/driver
     `)
             );
         } catch (error) {

@@ -284,8 +284,18 @@ export const supportMatrix2_26: SupportMatrix = {
             requirement: 'conditional',
             appliesWhen: 'the cluster has Multi-Node NVLink nodes (for example GB200)',
             supported: { min: '25.8', max: '25.12' },
+            // The chart was renamed from nvidia-dra-driver-gpu to dra-driver-nvidia-gpu in v0.4.0,
+            // so look for the current name first and fall back to the legacy one.
             probes: [
+                { kind: 'helm', chart: 'dra-driver-nvidia-gpu' },
                 { kind: 'helm', chart: 'nvidia-dra-driver-gpu' },
+                {
+                    kind: 'kubectl',
+                    resource: 'deployment',
+                    namespaces: ['nvidia-dra-driver-gpu', 'nvidia-dra-driver'],
+                    labelSelector: 'app.kubernetes.io/name=dra-driver-nvidia-gpu',
+                    extract: firstOf(versionLabel, imageTag())
+                },
                 {
                     kind: 'kubectl',
                     resource: 'deployment',
