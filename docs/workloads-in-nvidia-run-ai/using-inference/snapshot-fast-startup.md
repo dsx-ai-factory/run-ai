@@ -15,9 +15,9 @@ Snapshot checkpoints and restores pods. NVIDIA Run:ai decides when to capture a 
 
 NVIDIA Run:ai creates the snapshot from the workload itself. You do not create it manually.
 
-1. The first replica of the workload starts normally, without a snapshot, and loads the model.
-2. When that replica becomes ready, NVIDIA Run:ai captures a snapshot from a copy of it. Snapshot runs the copy as a temporary capture pod, checkpoints it, and then deletes it. The first replica keeps serving. The capture pod uses its own GPU until the capture ends.
-3. Later replicas with the same pod shape start by restoring the snapshot. This includes the first replica after the workload scales down to zero.
+1. Replicas that start before a snapshot exists start normally, without a snapshot, and load the model. This includes every replica the workload starts with. For example, if the minimum is two replicas, both start normally.
+2. When the first of these replicas becomes ready, NVIDIA Run:ai captures a snapshot from a copy of it. Snapshot runs the copy as a temporary capture pod, checkpoints it, and then deletes it. The replicas keep serving. The capture pod uses its own GPU until the capture ends.
+3. Replicas with the same pod shape that start after the capture completes restore the snapshot. This includes the first replica after the workload scales down to zero. Replicas that start while the capture is still running start normally.
 
 <Note>
 
@@ -27,7 +27,7 @@ The capture pod needs the same GPU resources as one replica, in addition to the 
 
 </Note>
 
-NVIDIA Run:ai identifies a snapshot by the shape of the pod: the target container, any init containers that run to completion, the volumes, and the pod spec. Sidecar containers, probes, scheduling settings, and metadata are not part of the shape. When you change the shape, for example by changing the container image, NVIDIA Run:ai treats it as a new version of the workload. The first replica of the new version starts normally and a new snapshot is captured.
+NVIDIA Run:ai identifies a snapshot by the shape of the pod: the target container, any init containers that run to completion, the volumes, and the pod spec. Sidecar containers, probes, scheduling settings, and metadata are not part of the shape. When you change the shape, for example by changing the container image, NVIDIA Run:ai treats it as a new version of the workload. The replicas of the new version start normally until a new snapshot is captured.
 
 ## Requirements
 
@@ -51,7 +51,7 @@ Snapshot provides a guide for each supported inference framework. Each guide inc
 * [SGLang](https://github.com/ai-dynamo/snapshot/blob/v0.3.2/docs/guides/sglang.md)
 * [TensorRT-LLM](https://github.com/ai-dynamo/snapshot/blob/v0.3.2/docs/guides/tensorrt-llm.md)
 
-NVIDIA Run:ai starts the first replica of the workload without Snapshot, so that replica has no Snapshot control directory. Use the `app.py` from the [examples](#examples) below. It is the `app.py` from the Snapshot guide with one change: it serves right away when the control directory is missing.
+Replicas that start before a snapshot exists run without Snapshot, so they have no Snapshot control directory. Use the `app.py` from the [examples](#examples) below. It is the `app.py` from the Snapshot guide with one change: it serves right away when the control directory is missing.
 
 To prepare the workload, create the `app.py` ConfigMap in your project's namespace and add the label `run.ai/resource: <resource-name>`, so it can be selected as a data source. See [Creating ConfigMaps in Advance](../workload-assets/datasources.md#creating-configmaps-in-advance).
 
@@ -85,7 +85,7 @@ When you submit using YAML, mount the ConfigMap as a volume at `/snapshot-app` i
 
 The following examples serve Qwen3-0.6B on one GPU with vLLM, SGLang, and TensorRT-LLM. Each one is based on the recipe in the Snapshot guide for that framework ([vLLM](https://github.com/ai-dynamo/snapshot/blob/v0.3.2/docs/guides/vllm.md), [SGLang](https://github.com/ai-dynamo/snapshot/blob/v0.3.2/docs/guides/sglang.md), [TensorRT-LLM](https://github.com/ai-dynamo/snapshot/blob/v0.3.2/docs/guides/tensorrt-llm.md)), Snapshot version 0.3.2, with these changes:
 
-* `app.py` serves right away when the pod has no Snapshot control directory, as the first replica does in NVIDIA Run:ai.
+* `app.py` serves right away when the pod has no Snapshot control directory, as replicas that start before a snapshot exists do in NVIDIA Run:ai.
 * The Deployment does not set the Snapshot control volume, the readiness check on `ready-for-snapshot`, or the seccomp profile. Snapshot adds them to the capture pod and to restored replicas.
 * The readiness probe checks the API port.
 * The `run.ai/snapshot` annotation opts the workload in.
@@ -229,8 +229,9 @@ async def serve_api(engine: AsyncLLM, restored_text: str | None) -> None:
 
 async def main() -> None:
     # A pod that Snapshot did not prepare has no control directory. Some
-    # platforms start the first replica this way and capture a copy of it.
-    # That replica serves right away, like the plain engine.
+    # platforms start replicas this way until a snapshot exists, and capture
+    # a copy of one of them. Those replicas serve right away, like the plain
+    # engine.
     snapshot_mode = CONTROL_DIR.is_dir()
     if snapshot_mode:
         CONTROL_DIR.joinpath("ready-for-snapshot").unlink(missing_ok=True)
@@ -573,8 +574,9 @@ def serve_api(engine: Any, restored_text: str | None) -> None:
 def main() -> None:
     args = parse_args()
     # A pod that Snapshot did not prepare has no control directory. Some
-    # platforms start the first replica this way and capture a copy of it.
-    # That replica serves right away, like the plain engine.
+    # platforms start replicas this way until a snapshot exists, and capture
+    # a copy of one of them. Those replicas serve right away, like the plain
+    # engine.
     serve_now = args.mode == "snapshot" and not CONTROL_DIR.is_dir()
     snapshot_mode = args.mode == "snapshot" and not serve_now
     if snapshot_mode:
@@ -873,8 +875,9 @@ def serve_api(llm: LLM, restored_text: str | None) -> None:
 
 def main() -> None:
     # A pod that Snapshot did not prepare has no control directory. Some
-    # platforms start the first replica this way and capture a copy of it.
-    # That replica serves right away, like the plain engine.
+    # platforms start replicas this way until a snapshot exists, and capture
+    # a copy of one of them. Those replicas serve right away, like the plain
+    # engine.
     snapshot_mode = CONTROL_DIR.is_dir()
     if snapshot_mode:
         CONTROL_DIR.joinpath("ready-for-snapshot").unlink(missing_ok=True)
@@ -1101,5 +1104,5 @@ If the capture of a snapshot that the workload uses fails, the workload status b
 
 ## Limitations
 
-* The first replica of each new workload version starts without a snapshot.
+* The replicas of each new workload version start without a snapshot until its snapshot is captured. This includes all the replicas the version starts with.
 * Snapshot works only with workloads that are snapshot ready, as described in [Prepare the Workload](#prepare-the-workload). It does not work with every inference workload in NVIDIA Run:ai.
