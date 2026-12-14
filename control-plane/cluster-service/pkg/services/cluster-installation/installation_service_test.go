@@ -649,7 +649,7 @@ prerequisites:
   gpuOperator:
     mode: install
 EOF
-./runai-installer install --config cluster.yaml --ngc-token-path /path/to/ngc-token --yes`))
+./runai-installer install --config cluster.yaml --yes`))
 	})
 
 	DescribeTable("version gate",

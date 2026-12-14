@@ -22,7 +22,6 @@ import (
 const (
 	fipsModeOff                  = "off"
 	guidedVersionPlaceholder     = "<VERSION>"
-	guidedNgcTokenPath           = "/path/to/ngc-token"
 	guidedDefaultControlPlaneUrl = "https://runai.example.com"
 	guidedDefaultDomain          = "cluster.example.com"
 )
@@ -40,7 +39,6 @@ type guidedInstallationData struct {
 	ControlPlaneUrl string
 	Uuid            string
 	BootstrapToken  string
-	NgcTokenPath    string
 	FipsMode        string
 }
 
@@ -64,7 +62,6 @@ func (v *ClusterInstallServiceImpl) GetGuidedInstallationString(data *Installati
 		ControlPlaneUrl: yamlScalar(controlPlaneUrl(data.Host)),
 		Uuid:            yamlScalar(data.Uuid),
 		BootstrapToken:  yamlScalar(data.BootstrapToken),
-		NgcTokenPath:    guidedNgcTokenPath,
 		FipsMode:        fipsModeValue,
 	})
 }
