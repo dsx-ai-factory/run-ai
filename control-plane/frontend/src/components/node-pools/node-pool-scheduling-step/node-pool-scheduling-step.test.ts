@@ -63,6 +63,41 @@ function notificationText() {
 }
 
 describe("temporarily restricted scheduling modes", () => {
+  it("shows the configured GPU share and wizard editors before simulation", async () => {
+    const wrapper = render({
+      ...pool,
+      schedulingCapabilities: { quota: true, ranks: true, adjustableWeights: true, cpuQuota: false, limits: true },
+    });
+    try {
+      await wrapper.setProps({
+        resources: { gpus: 144 },
+        rows: [
+          {
+            id: "resource-1",
+            orgUnitId: "1",
+            orgUnitName: "Research",
+            rank: "MediumLow",
+            resources: { gpu: { deserved: 4, overQuotaWeight: 5, limit: 36 } },
+            clusterId: pool.clusterId,
+            nodePoolId: pool.id,
+            nodePoolName: pool.name,
+          },
+        ],
+        ranks: ["MediumLow"],
+      });
+      const fill = wrapper.get<HTMLElement>(".guaranteed-allocation");
+      expect(parseFloat(fill.element.style.width)).toBeCloseTo((4 / 144) * 100);
+      expect(wrapper.get<HTMLElement>(".result-bar").element.style.getPropertyValue("--max-allocation")).toBe("25%");
+      const editors = wrapper.findAllComponents(DepartmentResourceEditor);
+      expect(editors.filter((editor) => editor.props("nodePoolWizard")).map((editor) => editor.props("kind"))).toEqual([
+        "quota",
+        "limit",
+      ]);
+    } finally {
+      wrapper.unmount();
+    }
+  });
+
   it.each([false, true])("only allows Guaranteed quota for a saved non-quota pool (ranks=%s)", async (ranks) => {
     const wrapper = render({ ...pool, schedulingCapabilities: { ...PROPORTIONAL_CAPABILITIES, ranks } });
     try {

@@ -231,6 +231,7 @@
                 v-if="hasQuota"
                 :id="row.id"
                 :kind="EResourceEditorKind.Quota"
+                :node-pool-wizard="nodePoolWizard"
                 :entity="entity"
                 :department-name="row.name"
                 :value="row.quota"
@@ -275,6 +276,7 @@
                 v-if="maxAllocation"
                 :id="row.id"
                 :kind="EResourceEditorKind.Limit"
+                :node-pool-wizard="nodePoolWizard"
                 :entity="entity"
                 :department-name="row.name"
                 :value="row.limit ?? -1"
@@ -292,12 +294,13 @@
                   "
                   :tabindex="simulation ? undefined : 0"
                   class="result-bar"
-                  :class="{ 'simulation-bar': simulation }"
+                  :class="{ 'simulation-bar': simulation, 'wizard-quota': wizardQuota }"
                   :style="{ '--max-allocation': maxAllocationPosition(row) }"
                   :aria-busy="simulation && simulationStatus === 'loading'"
                 >
                   <simulation-result-bar
                     v-if="simulation && simulationResults?.[row.id]"
+                    :hide-allocation-marker="wizardQuota"
                     :allocated="simulationResults[row.id].allocated"
                     :unmet="simulationResults[row.id].unmet"
                     :capacity="capacity ?? 0"
@@ -311,9 +314,15 @@
                     height="100%"
                     aria-hidden="true"
                   />
-                  <div v-else-if="percentage(row) !== 'Unknown'" class="simulation-segments">
+                  <span
+                    v-else-if="!simulation && wizardQuota && row.quota > 0 && capacityShare(row.quota)"
+                    class="guaranteed-allocation"
+                    aria-hidden="true"
+                    :style="{ width: capacityShare(row.quota) }"
+                  />
+                  <div v-if="showWeightMarker(row)" class="weight-track">
                     <span
-                      class="quota-marker"
+                      class="weight-marker"
                       aria-hidden="true"
                       :style="{
                         left: `${Math.min(100, Math.max(0, rowWeightPercentage(row) ?? 0))}%`,
@@ -339,7 +348,7 @@
                     </div>
                   </template>
                   <span
-                    v-if="simulation && maxAllocationPosition(row)"
+                    v-if="(wizardQuota || simulation) && maxAllocationPosition(row)"
                     class="max-allocation-marker"
                     aria-hidden="true"
                   />
@@ -462,6 +471,7 @@ import {
 const props = withDefaults(
   defineProps<{
     poolId?: string;
+    nodePoolWizard?: boolean;
     rows: DepartmentNodePoolResources[];
     departmentPages?: IDepartmentPages;
     baselineRows?: DepartmentNodePoolResources[];
@@ -571,6 +581,7 @@ const gpuFields = computed<IGpuSchedulingFields>(() => {
     : { ...getGpuSchedulingFields({ quota: false, ranks: false, limits: false }), weight: true };
 });
 const hasQuota = computed(() => gpuFields.value.guaranteedGpus);
+const wizardQuota = computed(() => props.nodePoolWizard && props.draft.mode === ESchedulingMode.Guaranteed);
 const maxAllocation = computed(() => gpuFields.value.maxGpuAllocation);
 const ranked = computed(() => gpuFields.value.rank);
 const automatic = computed(() => gpuFields.value.automaticWeight);
@@ -928,7 +939,7 @@ function resultLegend(row: IDepartmentSchedulingEdit) {
   const result = simulation.value ? simulationResults.value?.[row.id] : undefined;
   if (result) {
     const display = integerSimulationValues(result);
-    if (hasQuota.value)
+    if (hasQuota.value && !wizardQuota.value)
       entries.push({
         label: "Expected guaranteed GPU allocation",
         value: display.guaranteed,
@@ -981,9 +992,22 @@ function percentage(row: IDepartmentSchedulingEdit) {
   if (value > 0 && value < 0.1) return "<0.1%";
   return `${formatUtil.roundToDecimal(value, 2)}%`;
 }
+function showWeightMarker(row: IDepartmentSchedulingEdit) {
+  if (
+    !wizardQuota.value &&
+    simulation.value &&
+    (simulationResults.value?.[row.id] || simulationStatus.value === "loading")
+  )
+    return false;
+  return Number.isFinite(rowWeightPercentage(row));
+}
+function capacityShare(gpus: number | null | undefined) {
+  const capacity = simulationCapacity.value;
+  if (!capacity || gpus == null || !Number.isFinite(gpus) || gpus < 0) return;
+  return `${Math.min(100, (gpus / capacity) * 100)}%`;
+}
 function maxAllocationPosition(row: IDepartmentSchedulingEdit) {
-  if (!maxAllocation.value || row.limit == null || row.limit < 0 || !props.capacity) return;
-  return `${Math.min(100, (row.limit / props.capacity) * 100)}%`;
+  return maxAllocation.value ? capacityShare(row.limit) : undefined;
 }
 const maximumDemand = computed(() => Math.max(0, Math.floor(props.capacity ?? 0)));
 function clampDemand(value: number) {
@@ -1369,7 +1393,7 @@ async function quotaContext(row: IDepartmentSchedulingEdit) {
   line-height: 16.8px;
   font-weight: 500;
 }
-.quota-marker {
+.weight-marker {
   border-inline: 1px solid var(--text-inverse);
   background: repeating-linear-gradient(to bottom, var(--b-text-main) 0 3px, var(--text-inverse) 3px 6px);
   position: absolute;
@@ -1378,13 +1402,29 @@ async function quotaContext(row: IDepartmentSchedulingEdit) {
   height: 38px;
   transform: translate(-3px, -50%);
 }
-.simulation-segments {
-  position: relative;
-  display: flex;
-  width: 100%;
+.guaranteed-allocation {
   height: 100%;
-  overflow: hidden;
   border-radius: 2px;
+  background: $blue-5;
+}
+.weight-track {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+// The demand thumb can land directly on a marker. Keep both visible and let clicks reach the slider.
+.wizard-quota .weight-track,
+.wizard-quota .max-allocation-marker {
+  z-index: 1;
+}
+.wizard-quota .weight-track {
+  // Keep the full 4px marker visible even at zero and 100%.
+  inset-inline: 3px 1px;
+  overflow: visible;
+}
+.wizard-quota .weight-track .weight-marker {
+  height: 100%;
 }
 .simulation-bar {
   container-type: inline-size;

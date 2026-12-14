@@ -119,9 +119,13 @@ describe("department resource editor", () => {
     wrapper.unmount();
   });
 
-  it("keeps Apply available for an invalid weight and lets the user correct it", async () => {
+  it.each([
+    { kind: EResourceEditorKind.Weight, invalid: "400", corrected: "4" },
+    { kind: EResourceEditorKind.Quota, invalid: "", corrected: "0" },
+    { kind: EResourceEditorKind.Quota, invalid: "-2", corrected: "6" },
+  ])("keeps the wizard open for invalid $kind '$invalid' until corrected", async ({ kind, invalid, corrected }) => {
     const wrapper = mount(Editor, {
-      props: { id: "a", kind: EResourceEditorKind.Weight, value: 2 },
+      props: { nodePoolWizard: true, id: "a", kind, value: 2, context: { childQuotaSum: 0 } },
       global: { plugins: [Quasar] },
       attachTo: document.body,
     });
@@ -129,17 +133,46 @@ describe("department resource editor", () => {
       await wrapper.get(".cell-trigger").trigger("click");
       await flushPromises();
       const input = wrapper.getComponent(QInput).get("input");
-      await input.setValue("400");
+      await input.setValue(invalid);
       const apply = wrapper.findAllComponents(QBtn).find((btn) => btn.props("label") === "APPLY");
-      if (!apply) throw new Error("Missing weight Apply button");
+      if (!apply) throw new Error("Missing Apply button");
       expect(apply.attributes("disabled")).toBeUndefined();
       await apply.trigger("click");
       expect(wrapper.getComponent(QMenu).props("modelValue")).toBe(true);
+      expect(wrapper.getComponent(QInput).props("error")).toBe(true);
       expect(wrapper.emitted("apply")).toBeUndefined();
-      await input.setValue("4");
+      await input.setValue(corrected);
       await apply.trigger("click");
-      expect(wrapper.emitted("apply")).toEqual([[4]]);
+      expect(wrapper.emitted("apply")).toEqual([[Number(corrected)]]);
       expect(wrapper.getComponent(QMenu).props("modelValue")).toBe(false);
+    } finally {
+      wrapper.unmount();
+    }
+  });
+
+  it("closes the wizard quota editor without changing an existing Unlimited quota", async () => {
+    const wrapper = mount(Editor, {
+      props: {
+        nodePoolWizard: true,
+        id: "default",
+        kind: EResourceEditorKind.Quota,
+        value: -1,
+        context: { childQuotaSum: 0 },
+      },
+      global: { plugins: [Quasar] },
+      attachTo: document.body,
+    });
+    try {
+      await wrapper.get(".cell-trigger").trigger("click");
+      await flushPromises();
+      expect(wrapper.getComponent(QInput).props("hideBottomSpace")).toBe(true);
+      expect(wrapper.getComponent(QInput).get("input").attributes("placeholder")).toBe("Unlimited");
+      const apply = wrapper.findAllComponents(QBtn).find((btn) => btn.props("label") === "APPLY");
+      if (!apply) throw new Error("Missing Apply button");
+      expect(apply.attributes("disabled")).toBeUndefined();
+      await apply.trigger("click");
+      expect(wrapper.getComponent(QMenu).props("modelValue")).toBe(false);
+      expect(wrapper.emitted("apply")).toBeUndefined();
     } finally {
       wrapper.unmount();
     }
@@ -172,6 +205,17 @@ describe("department resource editor", () => {
     const navigation = new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true, cancelable: true });
     input.dispatchEvent(navigation);
     expect(navigation.defaultPrevented).toBe(false);
+    wrapper.unmount();
+  });
+  it("shows Max GPU allocation once in the wizard and retains the accessible input name", () => {
+    const wrapper = mount(Editor, {
+      props: { nodePoolWizard: true, id: "a", kind: EResourceEditorKind.Limit, value: -1 },
+      global: { plugins: [Quasar], stubs: { QMenu: { template: "<div><slot /></div>" } } },
+    });
+    expect(wrapper.get(".resource-editor-title").text()).toBe("Max GPU allocation");
+    expect(wrapper.find(".q-field__label").exists()).toBe(false);
+    expect(wrapper.get("input").attributes("aria-label")).toBe("Max GPU allocation");
+    expect(wrapper.get("input").attributes("placeholder")).toBe("Unlimited");
     wrapper.unmount();
   });
   it("shows the maximum-allocation input label as well as its popup title", () => {

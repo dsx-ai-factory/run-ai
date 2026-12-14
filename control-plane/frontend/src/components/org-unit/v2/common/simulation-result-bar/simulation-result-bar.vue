@@ -18,7 +18,7 @@
       >
         <span ref="allocatedLabel" class="segment-value">{{ display.allocated }}</span>
       </span>
-      <span class="allocation-marker" aria-hidden="true" />
+      <span v-if="!hideAllocationMarker" class="allocation-marker" aria-hidden="true" />
       <span ref="unmetSegment" class="unmet" :style="{ width: `${width(unmet)}%` }">
         <span ref="unmetLabel" class="segment-value">{{ display.unmet }}</span>
       </span>
@@ -28,7 +28,14 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from "vue";
 import { integerSimulationValues } from "@/utils/node-pool-scheduling.util/node-pool-simulation-display.util";
-const props = defineProps<{ allocated: number; guaranteed: number; unmet: number; demand: number; capacity: number }>();
+const props = defineProps<{
+  allocated: number;
+  guaranteed: number;
+  unmet: number;
+  demand: number;
+  capacity: number;
+  hideAllocationMarker?: boolean;
+}>();
 const allocatedSegment = ref<HTMLElement>();
 const unmetSegment = ref<HTMLElement>();
 const allocatedLabel = ref<HTMLElement>();

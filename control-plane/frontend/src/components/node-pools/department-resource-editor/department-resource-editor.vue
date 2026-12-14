@@ -15,7 +15,7 @@
     :display-value="shownValue"
     :disabled="disabled"
     :disabled-tooltip="disabledTooltip"
-    :is-submit-disabled="kind === EResourceEditorKind.Weight ? loading || unchangedInheritedWeight : applyDisabled"
+    :is-submit-disabled="applyDisabled"
     :can-apply="canApply"
     @before-show="opened"
     @reset="reset"
@@ -58,9 +58,10 @@
           @beforeinput="numericBeforeInput($event, kind === EResourceEditorKind.Weight)"
           @input.capture="updateNativeValidity"
           min="0"
-          :dense="kind !== EResourceEditorKind.Limit"
-          :label="kind === EResourceEditorKind.Limit ? editorTitle : undefined"
-          :stack-label="kind === EResourceEditorKind.Limit"
+          :dense="!showLimitLabel"
+          :label="showLimitLabel ? editorTitle : undefined"
+          :stack-label="showLimitLabel"
+          :hide-bottom-space="wizardQuota"
           :aria-label="editorTitle"
           :max="kind === EResourceEditorKind.Weight ? 20 : undefined"
           :step="kind === EResourceEditorKind.Weight ? 1 : 'any'"
@@ -69,7 +70,7 @@
           :color="!validation.errors.length && validation.warnings.length ? 'warning' : 'primary'"
           :class="{
             'resource-input-warning': !validation.errors.length && validation.warnings.length,
-            'resource-limit-input': kind === EResourceEditorKind.Limit,
+            'resource-limit-input': showLimitLabel,
           }"
           :error-message="errorMessage"
           no-error-icon
@@ -81,6 +82,7 @@
       <p
         v-if="kind === EResourceEditorKind.Quota && !loading && !validation.errors.length && !validation.warnings.length"
         class="quota-hint"
+        :class="{ 'quota-hint--wizard': nodePoolWizard }"
       >
         <template v-if="recommendedMinimum != null"
           >Recommended: From {{ recommendedMinimum
@@ -132,7 +134,10 @@ const props = defineProps<{
   context?: IDepartmentValidationContext;
   loadContext?: () => Promise<IDepartmentValidationContext>;
   entity?: EOrgUnitSchedulingEntity;
+  nodePoolWizard?: boolean;
 }>();
+const wizardQuota = computed(() => props.nodePoolWizard && props.kind === EResourceEditorKind.Quota);
+const showLimitLabel = computed(() => !props.nodePoolWizard && props.kind === EResourceEditorKind.Limit);
 const isProject = computed(() => props.entity === EOrgUnitSchedulingEntity.Project);
 const entityName = computed(() => (isProject.value ? "project" : "department"));
 const capacityLabel = computed(() => (isProject.value ? "Department’s quota" : "Node pool’s total"));
@@ -296,18 +301,16 @@ async function opened() {
     if (version === request) loading.value = false;
   }
 }
-const applyDisabled = computed(
-  () =>
-    loading.value ||
-    unchangedUnlimitedQuota.value ||
-    unchangedInheritedWeight.value ||
-    validation.value.errors.length > 0,
-);
+const applyDisabled = computed(() => {
+  if (loading.value || unchangedInheritedWeight.value) return true;
+  if (props.kind === EResourceEditorKind.Weight || wizardQuota.value) return false;
+  return unchangedUnlimitedQuota.value || validation.value.errors.length > 0;
+});
 function canApply() {
-  return !applyDisabled.value;
+  return !applyDisabled.value && validation.value.errors.length === 0;
 }
 function apply() {
-  if (!applyDisabled.value) emit("apply", parsedValue());
+  if (canApply() && !unchangedUnlimitedQuota.value) emit("apply", parsedValue());
 }
 watch(() => props.value, reset);
 </script>
@@ -362,6 +365,11 @@ p {
   font-size: 12px;
   line-height: 16.8px;
   margin: 12px 0 0;
+}
+
+.quota-hint--wizard {
+  margin-top: 7px;
+  color: var(--text-hint);
 }
 </style>
 

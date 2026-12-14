@@ -360,6 +360,42 @@ describe("simulation capacity", () => {
     ]);
   });
 
+  it("scales the wizard's guaranteed quota and finite maximum independently of weight", async () => {
+    wrapper = renderSimulation(16);
+    const settings = (quota: number, limit: number) => ({
+      ...draft,
+      mode: ESchedulingMode.Guaranteed,
+      maxAllocation: true,
+      departments: { a: { id: "a", quota, limit } },
+    });
+    await wrapper.setProps({
+      nodePoolWizard: true,
+      draft: settings(4, 8),
+      ranks: ["MediumLow"],
+      totalsComplete: false,
+    });
+    const fill = () => (wrapper.get(".guaranteed-allocation").element as HTMLElement).style.width;
+    const max = () => (wrapper.get(".result-bar").element as HTMLElement).style.getPropertyValue("--max-allocation");
+    expect(fill()).toBe("25%");
+    expect(max()).toBe("50%");
+    expect(wrapper.find(".max-allocation-marker").exists()).toBe(true);
+    expect(wrapper.find(".weight-marker").exists()).toBe(false);
+
+    await wrapper.setProps({ draft: settings(0, 0) });
+    expect(wrapper.find(".guaranteed-allocation").exists()).toBe(false);
+    expect(wrapper.find(".max-allocation-marker").exists()).toBe(true);
+    expect(max()).toBe("0%");
+    await wrapper.setProps({ draft: settings(-1, -1) });
+    expect(wrapper.find(".guaranteed-allocation").exists()).toBe(false);
+    expect(wrapper.find(".max-allocation-marker").exists()).toBe(false);
+    await wrapper.setProps({ draft: { ...settings(20, 24), maxAllocation: false } });
+    expect(fill()).toBe("100%");
+    expect(wrapper.find(".max-allocation-marker").exists()).toBe(false);
+    await wrapper.setProps({ draft: settings(4, 8), capacity: 0 });
+    expect(wrapper.find(".guaranteed-allocation").exists()).toBe(false);
+    expect(wrapper.find(".max-allocation-marker").exists()).toBe(false);
+  });
+
   it("shows a loading track until the selected mode has allocations", async () => {
     const result = {
       orgUnits: [
@@ -631,7 +667,7 @@ describe("simulation capacity", () => {
       expect(wrapper.text()).not.toContain(hint);
       expect(wrapper.find(".demand-slider").exists()).toBe(false);
       expect(wrapper.get(".result-bar").classes()).not.toContain("simulation-bar");
-      expect(wrapper.find(".quota-marker").exists()).toBe(true);
+      expect(wrapper.find(".weight-marker").exists()).toBe(true);
       await vi.advanceTimersByTimeAsync(500);
       expect(simulateNodePool).toHaveBeenCalledTimes(1);
 
@@ -885,6 +921,7 @@ describe("scheduling department table", () => {
     const wrapper = mount(Table, {
       props: {
         poolId: "17",
+        nodePoolWizard: true,
         rows,
         draft: {
           ...draft,
@@ -905,6 +942,8 @@ describe("scheduling department table", () => {
       },
     });
     try {
+      expect(wrapper.findAll(".result-tooltip-description")).toHaveLength(3);
+      expect(wrapper.find(".max-allocation-marker").exists()).toBe(true);
       wrapper.findComponent(QToggle).vm.$emit("update:modelValue", true);
       await wrapper.vm.$nextTick();
       await vi.advanceTimersByTimeAsync(300);
@@ -912,12 +951,15 @@ describe("scheduling department table", () => {
       expect(wrapper.get(".unmet").text()).toBe("2");
       expect(parseFloat((wrapper.get(".allocated").element as HTMLElement).style.width)).toBeCloseTo(28, 8);
       expect(parseFloat((wrapper.get(".unmet").element as HTMLElement).style.width)).toBeCloseTo(22, 8);
+      expect(wrapper.find(".guaranteed-allocation").exists()).toBe(false);
+      expect(wrapper.find(".allocation-marker").exists()).toBe(false);
+      expect(wrapper.find(".max-allocation-marker").exists()).toBe(true);
+      expect((wrapper.get(".weight-marker").element as HTMLElement).style.left).toBe("12.345%");
       const entries = wrapper.findAll(".result-tooltip-description").map((entry) => entry.text());
       expect(entries).toEqual([
         "Guaranteed GPU allocation 0.6",
         "Weight within rank 12.35%",
         "Max GPU allocation 3.7",
-        "Expected guaranteed GPU allocation 1",
         "Expected over-quota GPU allocation 0",
         "Unmet GPU demand 2",
         "Simulated real-time GPU demand 3",
@@ -935,9 +977,20 @@ describe("scheduling department table", () => {
           entry.text().includes("over-quota") ? "swatch-over-quota" : "swatch-guaranteed",
         );
       }
+      await wrapper.setProps({ draft: { ...wrapper.props("draft"), maxAllocation: false } });
+      await vi.advanceTimersByTimeAsync(300);
+      expect(wrapper.findAll(".result-tooltip-description")).toHaveLength(5);
+      expect(wrapper.find(".max-allocation-marker").exists()).toBe(false);
+      await wrapper.setProps({ nodePoolWizard: false });
+      expect(wrapper.text()).toContain("Expected guaranteed GPU allocation 1");
+      expect(wrapper.find(".allocation-marker").exists()).toBe(true);
+      expect(wrapper.find(".weight-marker").exists()).toBe(false);
+      await wrapper.setProps({ nodePoolWizard: true });
       for (const mode of [ESchedulingMode.Proportional, ESchedulingMode.Ranked]) {
         await wrapper.setProps({ draft: { ...draft, mode } });
         await vi.advanceTimersByTimeAsync(300);
+        expect(wrapper.find(".allocation-marker").exists()).toBe(true);
+        expect(wrapper.find(".weight-marker").exists()).toBe(false);
         const [expected] = allocationMarkers();
         expect(expected.text()).toContain("Expected GPU allocation");
         expect(expected.get(".result-tooltip-swatch").classes()).toContain("swatch-guaranteed");
@@ -977,7 +1030,7 @@ describe("scheduling department table", () => {
       try {
         const editor = wrapper.findAllComponents(DepartmentResourceEditor).find((e) => e.props("kind") === "weight");
         expect(editor?.props("displayValue")).toBe(display);
-        expect(parseFloat((wrapper.get(".quota-marker").element as HTMLElement).style.left)).toBeCloseTo(
+        expect(parseFloat((wrapper.get(".weight-marker").element as HTMLElement).style.left)).toBeCloseTo(
           parseFloat(marker),
           8,
         );
@@ -1079,12 +1132,12 @@ describe("scheduling department table", () => {
         .find((item) => item.props("kind") === "weight" && item.props("id") === "a");
       if (!editor) throw new Error("Weight editor is unavailable.");
       const applied = editor.get(".applied-weight").text();
-      const markerBefore = wrapper.findAll(".quota-marker").map((marker) => marker.attributes("style"));
+      const markerBefore = wrapper.findAll(".weight-marker").map((marker) => marker.attributes("style"));
       editor.findComponent(weightPopup).vm.$emit("before-show");
       await editor.get("input").setValue("7");
       expect(editor.get(".weight-percentage").text()).toBe(`(${proposed})`);
       expect(editor.get(".applied-weight").text()).toBe(applied);
-      expect(wrapper.findAll(".quota-marker").map((marker) => marker.attributes("style"))).toEqual(markerBefore);
+      expect(wrapper.findAll(".weight-marker").map((marker) => marker.attributes("style"))).toEqual(markerBefore);
       expect(wrapper.emitted("edit")).toBeUndefined();
       editor.findComponent(weightPopup).vm.$emit("reset");
       await wrapper.vm.$nextTick();
@@ -1494,10 +1547,10 @@ describe("scheduling department table", () => {
       },
     });
     expect(wrapper.text()).toContain("20%");
-    expect(wrapper.get(".quota-marker").attributes("style")).toContain("left: 20%");
+    expect(wrapper.get(".weight-marker").attributes("style")).toContain("left: 20%");
     await wrapper.setProps({ draft: { ...draft, departments: { a: { id: "a", weight: 5 } } } });
     expect(wrapper.text()).toContain("38.46%");
-    expect(parseFloat((wrapper.get(".quota-marker").element as HTMLElement).style.left)).toBeCloseTo(38.4615, 3);
+    expect(parseFloat((wrapper.get(".weight-marker").element as HTMLElement).style.left)).toBeCloseTo(38.4615, 3);
     await wrapper.setProps({ rows: [] });
     await wrapper.setProps({ rows });
     expect(wrapper.text()).toContain("38.46%");

@@ -115,6 +115,7 @@
             <div class="department-scheduling-body">
               <div class="scheduling-content">
                 <node-pool-department-table
+                  node-pool-wizard
                   :pool-id="pool.id"
                   :department-pages="departmentPages"
                   :rows="rows"
