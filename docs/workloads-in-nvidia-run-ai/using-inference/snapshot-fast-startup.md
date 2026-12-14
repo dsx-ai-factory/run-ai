@@ -1117,3 +1117,5 @@ If the capture of a snapshot that the workload uses fails, the workload status b
 ## Limitations
 
 * Snapshot works only with workloads that are snapshot ready, as described in [Prepare the Workload](#prepare-the-workload). It does not work with every inference workload in NVIDIA Run:ai.
+* Frameworks that signal over HTTP instead of writing files, such as Triton Inference Server, are not supported yet.
+* Replicas that use more than one GPU are not supported yet.
