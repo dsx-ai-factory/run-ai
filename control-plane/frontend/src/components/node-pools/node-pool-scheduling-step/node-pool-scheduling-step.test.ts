@@ -101,6 +101,57 @@ describe("temporarily restricted scheduling modes", () => {
     }
   });
 
+  it.each([
+    { role: "editor", canEdit: true, canReset: true, savedCustom: false, contactAdmin: false },
+    { role: "department viewer", canEdit: false, canReset: false, savedCustom: false, contactAdmin: true },
+    { role: "limited editor", canEdit: true, canReset: false, savedCustom: false, contactAdmin: true },
+    { role: "editor reverting to saved Custom", canEdit: true, canReset: false, savedCustom: true, contactAdmin: false },
+  ])("explains how to change Automatic weights for $role", async ({ canEdit, canReset, savedCustom, contactAdmin }) => {
+    const wrapper = render({
+      ...pool,
+      schedulingCapabilities: {
+        quota: true,
+        ranks: true,
+        adjustableWeights: savedCustom,
+        cpuQuota: false,
+        limits: false,
+      },
+    });
+    try {
+      await wrapper.setProps({
+        canSavePool: true,
+        canEditDepartments: canEdit,
+        canEditDepartment: () => canEdit,
+        canResetResources: canReset,
+        ranks: ["MediumLow"],
+        rows: [
+          {
+            id: "resource-1",
+            orgUnitId: "1",
+            orgUnitName: "Research",
+            clusterId: pool.clusterId,
+            nodePoolId: pool.id,
+            nodePoolName: pool.name,
+            rank: "MediumLow",
+            resources: { gpu: { deserved: 4, overQuotaWeight: 5 } },
+          },
+        ],
+      });
+      if (savedCustom) {
+        await wrapper.get('[aid="advanced-settings"]').trigger("click");
+        await wrapper.get('[aid="radio-option-Automatic"]').trigger("click");
+      }
+      const weight = wrapper.findAllComponents(DepartmentResourceEditor).find((cell) => cell.props("kind") === "weight");
+      expect(weight?.props("disabled")).toBe(true);
+      expect(weight?.props("disabledTooltip")).toBe(
+        "The department’s weight is proportional to its assigned GPU quota. To set a custom value, " +
+          (contactAdmin ? "contact your administrator." : "select Custom in Advanced settings."),
+      );
+    } finally {
+      wrapper.unmount();
+    }
+  });
+
   it.each([false, true])("only allows Guaranteed quota for a saved non-quota pool (ranks=%s)", async (ranks) => {
     const wrapper = render({ ...pool, schedulingCapabilities: { ...PROPORTIONAL_CAPABILITIES, ranks } });
     try {

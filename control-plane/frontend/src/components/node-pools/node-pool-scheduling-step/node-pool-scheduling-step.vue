@@ -128,6 +128,7 @@
                   :readonly="saving || discarding || departmentsReadOnly"
                   :can-view="canViewDepartments"
                   :settings-open="showSettings"
+                  :settings-readonly="customWeightsReadOnly"
                   :totals-complete="totalsComplete"
                   :raw-weights-available="pool.schedulingCapabilities?.adjustableWeights === true"
                   :can-edit-department="canEditDepartment"
@@ -331,6 +332,13 @@ const modeExplanations: Record<string, string> = {
 const steps = computed(() => getNodePoolWizardSteps(false, completedNodePoolSteps(props.pool.id)));
 const topologySupport = useNodePoolTopologySupport(() => props.pool.clusterId);
 const departmentsReadOnly = computed(() => !props.canViewDepartments || !props.canEditDepartments);
+const customWeightsReadOnly = computed(
+  () =>
+    departmentsReadOnly.value ||
+    !props.canSavePool ||
+    (!props.canResetResources &&
+      switchingToCustomWeights(props.pool.schedulingCapabilities, { quota: true, adjustableWeights: true })),
+);
 function onStepClick({ name }: { name: string }) {
   if (navigationDisabled.value || (name !== "identity" && name !== "topology")) return;
   void requestStep(() => {

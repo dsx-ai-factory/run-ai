@@ -271,7 +271,7 @@
                 :preview-weight-percentage="(weight) => previewWeightPercentage(row, weight)"
                 :class="{ 'resource-cell--no-permission': cannotEdit(row.id) }"
                 :disabled="readonly || automatic || cannotEdit(row.id)"
-                :disabled-tooltip="cannotEdit(row.id) ? NO_PERMISSION_TOOLTIP : automatic ? automaticWeightTooltip : ''"
+                :disabled-tooltip="weightTooltip(row.id)"
                 @apply="emit('edit', { id: row.id, weight: $event })"
               />
               <department-resource-editor
@@ -746,10 +746,15 @@ const currentDepartmentRank = computed(
 );
 const NO_PERMISSION_TOOLTIP = "You don’t have permission to perform this action";
 const cannotEdit = (id: string) => props.canEditDepartment?.(id) === false;
-const automaticWeightTooltip = computed(
-  () =>
-    `The ${entityName.value}’s weight is proportional to its assigned GPU quota. To set a custom value, ${props.settingsReadonly ? "contact your administrator" : "select Custom in Advanced settings"}.`,
-);
+function weightTooltip(id: string) {
+  const rowReadOnly = cannotEdit(id);
+  if (automatic.value && (props.nodePoolWizard || !rowReadOnly)) {
+    const action =
+      props.settingsReadonly || rowReadOnly ? "contact your administrator" : "select Custom in Advanced settings";
+    return `The ${entityName.value}’s weight is proportional to its assigned GPU quota. To set a custom value, ${action}.`;
+  }
+  return rowReadOnly ? NO_PERMISSION_TOOLTIP : "";
+}
 const matchingRows = computed(() =>
   ranked.value && !props.ownRowOnly
     ? rankedDepartmentRows(effectiveRows.value, {
