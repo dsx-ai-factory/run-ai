@@ -1672,6 +1672,79 @@ paths:
       - control-plane/workloads/pkg/services/workloads_api_test.go
       x-no-authorization: true
   /internal/workloads/{workloadId}/manifest-snapshots/{updateCount}:
+    get:
+      operationId: internal_get_manifest_snapshot
+      parameters:
+      - description: The  Universally Unique Identifier (UUID) of the workload.
+        explode: false
+        in: path
+        name: workloadId
+        required: true
+        schema:
+          format: uuid
+          type: string
+        style: simple
+      - description: Queue count assigned to the archived configuration.
+        explode: false
+        in: path
+        name: updateCount
+        required: true
+        schema:
+          format: int64
+          minimum: 1
+          type: integer
+        style: simple
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ManifestSnapshotResponse'
+          description: The saved YAML configuration.
+        "400":
+          content:
+            application/json:
+              example:
+                code: 400
+                message: Required parameter is missing
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Bad request.
+        "404":
+          content:
+            application/json:
+              example:
+                code: 404
+                message: Resource id not found.
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: The specified resource was not found
+        "412":
+          content:
+            application/json:
+              example:
+                code: 412
+                message: Precondition failed
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: The specified resource was not found.
+        "503":
+          content:
+            application/json:
+              example:
+                code: 503
+                message: Please try again in few minutes.
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: unexpected error
+      summary: Get the archived YAML configuration for a workload and queue count.
+      tags:
+      - Workloads
+      x-service: workloads
+      x-no-authorization: true
+      x-test-coverage:
+      - control-plane/workloads/pkg/services/manifest_snapshot_http_test.go
+      - control-plane/workloads/pkg/services/manifest_snapshots_test.go
     put:
       operationId: internal_save_manifest_snapshot
       parameters:
@@ -18104,6 +18177,43 @@ components:
       required:
       - actions
       type: object
+    WorkloadUpdateReportState:
+      enum:
+      - Pending
+      - Delivered
+      - Accepted
+      - AttemptFailed
+      type: string
+    WorkloadUpdateReport:
+      description: Cluster-sync's observation of a control-plane-managed WorkloadRunner.
+      properties:
+        runnerUid:
+          minLength: 1
+          type: string
+        updateCount:
+          format: int64
+          minimum: 1
+          type: integer
+        observedGeneration:
+          description: Generation observed by the condition that established Accepted
+            or AttemptFailed. Omitted for Pending and Delivered.
+          format: int64
+          minimum: 1
+          nullable: true
+          type: integer
+        state:
+          $ref: '#/components/schemas/WorkloadUpdateReportState'
+        reason:
+          type: string
+          x-go-pointer: true
+        message:
+          type: string
+          x-go-pointer: true
+      required:
+      - runnerUid
+      - state
+      - updateCount
+      type: object
     WorkloadNetworkStatus:
       example:
         services:
@@ -18858,6 +18968,7 @@ components:
           type: type
         - id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
           type: type
+        updateResult: ""
         requestedNodePools:
         - default
         - default
@@ -19098,6 +19209,11 @@ components:
             $ref: '#/components/schemas/Condition'
           type: array
           x-schema-name: Conditions
+        updateResult:
+          allOf:
+          - $ref: '#/components/schemas/WorkloadUpdateReport'
+          nullable: true
+          writeOnly: true
         phaseMessage:
           example: Not enough resources in the requested nodepool
           type: string
@@ -19689,6 +19805,7 @@ components:
             type: type
           - id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
             type: type
+          updateResult: ""
           requestedNodePools:
           - default
           - default
@@ -20322,6 +20439,7 @@ components:
             type: type
           - id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
             type: type
+          updateResult: ""
           requestedNodePools:
           - default
           - default
@@ -22449,6 +22567,7 @@ components:
             type: type
           - id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
             type: type
+          updateResult: ""
           requestedNodePools:
           - default
           - default
@@ -23082,6 +23201,7 @@ components:
             type: type
           - id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
             type: type
+          updateResult: ""
           requestedNodePools:
           - default
           - default
@@ -24100,6 +24220,28 @@ components:
           type: boolean
       required:
       - phase
+      type: object
+    ManifestSnapshotResponse:
+      example:
+        effectiveManifest: effectiveManifest
+        configuration: configuration
+        rawManifest: rawManifest
+      properties:
+        rawManifest:
+          description: Saved raw manifest encoded as a JSON object.
+          format: json
+          type: string
+        effectiveManifest:
+          description: Saved effective manifest encoded as a JSON object.
+          format: json
+          type: string
+        configuration:
+          description: "Saved plugin settings encoded as a JSON object, when present."
+          format: json
+          type: string
+      required:
+      - effectiveManifest
+      - rawManifest
       type: object
     ManifestSnapshotRequest:
       example:
