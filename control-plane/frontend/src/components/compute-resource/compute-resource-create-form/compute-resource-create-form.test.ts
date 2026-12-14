@@ -248,11 +248,12 @@ describe("compute-resource-create-form.vue", () => {
   });
 
   test.each([
-    { destinationType: "L4", expected: null },
-    { destinationType: "H100", expected: "H100" },
+    { destinationType: "L4", failed: false, expected: null },
+    { destinationType: "H100", failed: false, expected: "H100" },
+    { destinationType: "L4", failed: true, expected: "H100" },
   ])(
-    "keeps a selected GPU type only if it exists in the new scope ($destinationType)",
-    async ({ destinationType, expected }) => {
+    "clears a selected GPU type only on confirmed incompatibility ($destinationType, inventory failed: $failed)",
+    async ({ destinationType, failed, expected }) => {
       const inventory = [
         { clusterId: "cluster", id: "a", name: "a", gpuTypes: [{ type: "H100", totalDevices: 1 }] },
         { clusterId: "cluster", id: "b", name: "b", gpuTypes: [{ type: destinationType, totalDevices: 1 }] },
@@ -285,6 +286,7 @@ describe("compute-resource-create-form.vue", () => {
           await new Promise<void>((resolve) => {
             finish = resolve;
           });
+          if (failed) throw new Error("Inventory unavailable");
           return inventory;
         });
         const scope = computeCreateFormCmp.findComponent<DefineComponent>("[aid='runai-scope-section']");
@@ -294,10 +296,12 @@ describe("compute-resource-create-form.vue", () => {
         expect(computeCreateFormCmp.emitted("submit")).toBeUndefined();
         finish();
         await flushPromises();
+        const option = failed ? "H100" : destinationType;
         expect(computeCreateFormCmp.vm.gpuTypeOptions).toEqual([
           { label: "Any", value: null },
-          { label: destinationType, value: destinationType },
+          { label: option, value: option },
         ]);
+        if (failed) expect(picker.props("hint")).toBe("GPU types could not be loaded");
         await computeCreateFormCmp.vm.save();
         const submitted = computeCreateFormCmp.emitted<[IUIComputeResourceCreation]>("submit")?.[0][0];
         expect(submitted?.meta.projectId).toBe(25);

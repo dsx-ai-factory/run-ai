@@ -60,6 +60,24 @@ describe("NIM GPU recommendations", () => {
     ]);
   });
 
+  it("checks fractional requests against capacity after rounding up to MB", () => {
+    const capacity = 80 * 1024 ** 3;
+    const inventory = [{ type: "H100", gpuMemoryBytes: capacity, totalDevices: 1 }];
+    const candidate = (bytes: number) =>
+      recommendation({
+        gpuMemoryCapacityBytes: capacity,
+        recommendation: { allocationType: "gpu_memory", gpuCount: 1, gpuMemoryPerDeviceBytes: bytes },
+      });
+    expect(getGpuRecommendations([candidate(85_899_000_001)], inventory)).toHaveLength(0);
+    const [valid] = getGpuRecommendations([candidate(85_898_999_999)], inventory);
+    expect(applyGpuRecommendation({}, valid).compute.gpuMemoryRequest).toBe("85899M");
+    const whole = recommendation({
+      gpuMemoryCapacityBytes: capacity,
+      recommendation: { allocationType: "gpu_count", gpuCount: 1, gpuMemoryPerDeviceBytes: capacity },
+    });
+    expect(getGpuRecommendations([whole], inventory)).toHaveLength(1);
+  });
+
   it.each([
     { capacity: 100e6, gpuCount: 2, description: "2 H100 GPUs 50% per device, 100 MB", memory: "50 MB" },
     { capacity: 1e9, gpuCount: 1, description: "1 H100 GPU 50% per device, 1 GB", memory: "500 MB" },

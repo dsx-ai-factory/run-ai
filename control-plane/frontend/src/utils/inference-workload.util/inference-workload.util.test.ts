@@ -1760,6 +1760,30 @@ describe("inference-workload.util", () => {
       expect(model).toEqual(original);
     });
 
+    it("adds memory to field-only terms and leaves empty field selectors unchanged", () => {
+      const matchFields = [{ key: "metadata.name", operator: "In", values: ["node-a"] }];
+      const memory = { key: "nvidia.com/gpu.memory", operator: "In", values: ["85899345920", "81920"] };
+      const nodeAffinityRequired = {
+        nodeSelectorTerms: [{ matchFields }, { matchExpressions: [], matchFields }, { matchFields: [] }],
+      };
+      const result = inferenceWorkloadUtil._getFlatInferenceSpecData({ ...spec, nodeAffinityRequired });
+      expect(result.nodeAffinityRequired?.nodeSelectorTerms).toEqual([
+        { matchFields, matchExpressions: [memory] },
+        { matchFields, matchExpressions: [memory] },
+        { matchFields: [] },
+      ]);
+    });
+
+    it.each([{ recommendedGpuCapacityBytes: undefined }, { compute: { gpuDevicesRequest: 0 } }, { gpuType: "any" }])(
+      "keeps existing node affinity for %o",
+      (overrides) => {
+        const zone = { key: "zone", operator: "In" as const, values: ["west"] };
+        const nodeAffinityRequired = { nodeSelectorTerms: [{ matchExpressions: [zone] }] };
+        const result = inferenceWorkloadUtil._getFlatInferenceSpecData({ ...spec, ...overrides, nodeAffinityRequired });
+        expect(result.nodeAffinityRequired).toEqual({ nodeSelectorTerms: [{ matchExpressions: [zone] }] });
+      },
+    );
+
     it.each([{}, { nodeSelectorTerms: [] }])("preserves an empty selector %o", (nodeAffinityRequired) => {
       const result = inferenceWorkloadUtil._getFlatInferenceSpecData({ ...spec, nodeAffinityRequired });
       expect(result.nodeAffinityRequired).toEqual(nodeAffinityRequired);

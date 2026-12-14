@@ -1430,9 +1430,13 @@ function getRecommendedGpuAffinity(spec: IUISuperWorkloadSpec): NodeAffinityRequ
   if (!nodeAffinityRequired.nodeSelectorTerms?.length) return nodeAffinityRequired;
   return {
     ...nodeAffinityRequired,
-    nodeSelectorTerms: nodeAffinityRequired.nodeSelectorTerms.map((term) =>
-      term?.matchExpressions?.length ? { ...term, matchExpressions: [...term.matchExpressions, memory] } : term,
-    ),
+    nodeSelectorTerms: nodeAffinityRequired.nodeSelectorTerms.map((term) => {
+      if (!term) return term;
+      // Native Kubernetes selectors may include matchFields outside the generated model.
+      const hasFields = "matchFields" in term && Array.isArray(term.matchFields) && term.matchFields.length > 0;
+      if (!term.matchExpressions?.length && !hasFields) return term;
+      return { ...term, matchExpressions: [...(term.matchExpressions ?? []), memory] };
+    }),
   };
 }
 
@@ -1447,7 +1451,7 @@ function _getFlatInferenceSpecData(workloadSpec: IUISuperWorkloadSpec): Inferenc
     ...pick(workloadSpec, "minReplicas", "maxReplicas", "servingPort", "autoscaling", "servingConfiguration"),
   } as InferenceSpecSpec;
 
-  const affinity = getRecommendedGpuAffinity(workloadSpec);
+  const affinity = getRecommendedGpuAffinity(workloadSpec) ?? workloadSpec.nodeAffinityRequired;
   if (affinity) retWorkloadSpec.nodeAffinityRequired = affinity;
 
   return retWorkloadSpec;

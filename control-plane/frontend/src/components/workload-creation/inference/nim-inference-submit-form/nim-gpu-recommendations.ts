@@ -58,6 +58,11 @@ export function getGpuRecommendationLabel({
   return hasMultipleCapacities ? gpuType + " (" + formatGpuMemory(gpuMemoryCapacityBytes) + ")" : gpuType;
 }
 
+// The form submits memory in whole decimal MB, so validate that same quantity.
+function roundedMemoryBytes(bytes: number) {
+  return Math.ceil(bytes / MB) * MB;
+}
+
 export function getGpuRecommendations(
   results: RecommendationResult[],
   projectGpus: NodepoolGpuTypeDetails[],
@@ -68,7 +73,12 @@ export function getGpuRecommendations(
     const { gpuType, status, recommendation, gpuMemoryCapacityBytes } = result;
     if (status !== RecommendationStatus.Recommended || !recommendation || !gpuMemoryCapacityBytes) continue;
     const { allocationType, gpuCount, gpuMemoryPerDeviceBytes } = recommendation;
-    if (!gpuMemoryPerDeviceBytes || gpuCount < 1 || gpuMemoryPerDeviceBytes > gpuMemoryCapacityBytes) continue;
+    if (!gpuMemoryPerDeviceBytes || gpuCount < 1) continue;
+    const requestBytes =
+      allocationType === RecommendationAllocationType.Memory
+        ? roundedMemoryBytes(gpuMemoryPerDeviceBytes)
+        : gpuMemoryPerDeviceBytes;
+    if (requestBytes > gpuMemoryCapacityBytes) continue;
 
     const available = projectGpus.some(
       (gpu) =>
@@ -161,8 +171,8 @@ export function applyGpuSettings(spec: IUISuperWorkloadSpec, settings: ReturnTyp
 
 export function applyGpuRecommendation(spec: IUISuperWorkloadSpec, recommendation: IGpuRecommendation) {
   const fractional = recommendation.allocationType === RecommendationAllocationType.Memory;
-  const memoryBytes = recommendation.gpuMemoryPerDeviceBytes;
-  const memory = memoryBytes % GB === 0 ? memoryBytes / GB + "G" : Math.ceil(memoryBytes / MB) + "M";
+  const memoryBytes = roundedMemoryBytes(recommendation.gpuMemoryPerDeviceBytes);
+  const memory = memoryBytes % GB === 0 ? memoryBytes / GB + "G" : memoryBytes / MB + "M";
   return applyGpuSettings(spec, {
     gpuType: recommendation.gpuType,
     recommendedGpuCapacityBytes: recommendation.hasMultipleCapacities

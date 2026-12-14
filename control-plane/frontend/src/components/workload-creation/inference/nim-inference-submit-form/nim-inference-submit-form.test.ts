@@ -127,15 +127,26 @@ describe("NIM recommendations in the submission form", () => {
     expect(catalogService.recommendInferenceResources).toHaveBeenCalledTimes(1);
   });
 
+  const oneGpuPolicy = {
+    policyData: { rules: { compute: { gpuDevicesRequest: { max: 1 } } } },
+    policyViewDetails: {},
+  } as InstanceType<typeof Form>["$props"]["policy"];
+
+  it("restores the previous GPU settings when Reset can no longer apply the selected row", async () => {
+    const { wrapper, vm, modelValue, lastUpdate } = await mountForm();
+    wrapper.getComponent({ name: "WorkloadCreationDrawer" }).vm.$emit("select", vm.gpuRecommendationItems[0]);
+    expect(lastUpdate().spec.compute?.gpuDevicesRequest).toBe(2);
+    await wrapper.setProps({ modelValue: lastUpdate(), policy: oneGpuPolicy });
+    vm.resetCompute();
+    expect(vm.selectedRecommendation).toBeNull();
+    expect(lastUpdate().spec).toMatchObject(modelValue.spec);
+    expect(lastUpdate().spec.recommendedGpuCapacityBytes).toBeUndefined();
+  });
+
   it("filters without refetching and refuses a previously visible item once policy changes", async () => {
     const { wrapper, vm } = await mountForm();
     const { id, name } = vm.gpuRecommendationItems[0];
-    await wrapper.setProps({
-      policy: {
-        policyData: { rules: { compute: { gpuDevicesRequest: { max: 1 } } } },
-        policyViewDetails: {},
-      } as InstanceType<typeof Form>["$props"]["policy"],
-    });
+    await wrapper.setProps({ policy: oneGpuPolicy });
     expect(vm.gpuRecommendationItems.map((row) => row.name)).toEqual(["H100 (80 GB) - Min resources"]);
     wrapper.getComponent({ name: "WorkloadCreationDrawer" }).vm.$emit("select", { id, name });
     expect(wrapper.emitted("update:model-value")).toBeUndefined();

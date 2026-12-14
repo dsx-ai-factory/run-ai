@@ -525,6 +525,7 @@ export default defineComponent({
       const id = getGpuRecommendationId(this.selectedRecommendation);
       const current = this.gpuRecommendations.find((item) => getGpuRecommendationId(item) === id);
       if (current) this.applyRecommendation(current);
+      else this.clearCompute();
     },
     clearCompute(): void {
       if (!this.previousGpuSettings) {

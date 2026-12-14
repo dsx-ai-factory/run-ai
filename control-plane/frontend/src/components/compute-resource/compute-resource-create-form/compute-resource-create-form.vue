@@ -351,19 +351,17 @@ export default defineComponent({
         this.gpuTypesLoading = true;
         try {
           const types = await this.loadGpuTypes(scope, scopeId, () => active);
-          if (active) this.gpuTypes = types;
+          if (!active) return;
+          this.gpuTypes = types;
+          const selected = this.computeModel.spec.gpuType;
+          const scopeChanged = previous && (scope !== previous.scope || scopeId !== scopeUtil.getScopeId(previous));
+          if (scopeChanged && !this.isEditMode && selected && !types.includes(selected)) {
+            this.computeModel.spec.gpuType = null;
+          }
         } catch {
           if (active) this.gpuTypesUnavailable = true;
         } finally {
-          if (active) {
-            this.gpuTypesLoading = false;
-            // Preserve a saved type on initial load, but never submit a type from a previous scope.
-            const selected = this.computeModel.spec.gpuType;
-            const scopeChanged = previous && (scope !== previous.scope || scopeId !== scopeUtil.getScopeId(previous));
-            if (scopeChanged && !this.isEditMode && selected && !this.gpuTypes.includes(selected)) {
-              this.computeModel.spec.gpuType = null;
-            }
-          }
+          if (active) this.gpuTypesLoading = false;
         }
       },
     },
