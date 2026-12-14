@@ -15,7 +15,7 @@
     <template #body>
       <q-form ref="form" class="new-department-form" @submit.prevent="createProject">
         <fieldset :disabled="fieldsDisabled" class="department-fields">
-          <p>The project will be created under this department, in the following cluster</p>
+          <p>Select the department under which to create this project</p>
           <q-input
             :model-value="clusterName || clusterId"
             label="Cluster"

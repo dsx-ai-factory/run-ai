@@ -138,11 +138,12 @@ const createUnsavedChangesGuard = (): IUnsavedChangesGuard => {
   };
 
   const confirmAction = async (decision: UnsavedGuardDecision): Promise<void> => {
-    // An async save can outlast this request; a later confirm or cancel must not reach into it.
+    // Claimed before the save is awaited, so a second decision made meanwhile finds nothing to act on.
     const current = pending;
     if (!current) {
       return;
     }
+    pending = null;
 
     try {
       if (decision === "save") {
@@ -159,7 +160,6 @@ const createUnsavedChangesGuard = (): IUnsavedChangesGuard => {
     } catch (error) {
       current.reject(error);
     } finally {
-      if (pending === current) pending = null;
       closeDialog();
     }
   };

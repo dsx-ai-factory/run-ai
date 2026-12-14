@@ -143,6 +143,42 @@ describe("project scheduling validation", () => {
     expect(result).toEqual({ errors: [], warnings: ["Assigned quota exceeds node pool capacity."] });
   });
 });
+describe("three-decimal GPU quotas", () => {
+  const context = {
+    entity: EOrgUnitSchedulingEntity.Project,
+    enforceQuotaLimit: true,
+    capacity: 0.3,
+    finiteQuotaSum: 0.1,
+    unlimitedQuotaCount: 0,
+  };
+  const editorCheck = (quota: number) => {
+    const budget = departmentQuotaBudget(0, context);
+    return {
+      budget,
+      ...validateDepartmentEdit(
+        { id: "p2", quota },
+        { ...context, totalQuota: (budget?.otherFiniteQuota ?? 0) + quota },
+      ),
+    };
+  };
+  const totalWith = (quota: number) =>
+    schedulingTotalsWithEdits(
+      { all: { weightsSum: 0, deservedSum: 0.1, finiteQuotaSum: 0.1, unlimitedQuotaCount: 0 } },
+      { p1: { id: "p1", quota: 0.1 }, p2: { id: "p2", quota: 0 } },
+      { p2: { id: "p2", quota } },
+      false,
+    ).all;
+
+  it("lets a 0.3 GPU department with 0.1 assigned take 0.2 more", () => {
+    expect(editorCheck(0.2)).toEqual({ budget: { available: 0.2, otherFiniteQuota: 0.1 }, errors: [], warnings: [] });
+    expect(totalWith(0.2)).toMatchObject({ finiteQuotaSum: 0.3, deservedSum: 0.3 });
+  });
+
+  it("rejects 0.201 more in the same department", () => {
+    expect(editorCheck(0.201).errors).toEqual(["Assigned quota exceeds the department's quota."]);
+    expect(totalWith(0.201)).toMatchObject({ finiteQuotaSum: 0.301 });
+  });
+});
 describe("primitive scheduling values without project context", () => {
   it("validates a merged limit without requiring child project totals", () => {
     expect(validateDepartmentValues({ id: "a", quota: 3, limit: 2 })).toEqual([

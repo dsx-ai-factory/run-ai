@@ -192,7 +192,7 @@ describe("department resource editor", () => {
       },
       global: { plugins: [Quasar], stubs: { EditableCellPopup: popup } },
     });
-    expect(wrapper.get(".quota-hint").text()).toContain("from 10");
+    expect(wrapper.get(".quota-hint").text()).toContain("From 10");
     wrapper.unmount();
   });
   it("recommends and warns against the capacity remaining after other finite quotas", async () => {

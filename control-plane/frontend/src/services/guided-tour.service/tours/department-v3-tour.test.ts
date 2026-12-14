@@ -109,6 +109,28 @@ describe("V3 department guided tour", () => {
     expect(moveNext).toHaveBeenCalledTimes(1);
   });
 
+  it("resolves the steps after creation from the pools loaded since the tour started", () => {
+    const store = useGuidedTourStore();
+    vi.spyOn(store, "initialize").mockImplementation(() => undefined);
+    vi.spyOn(store, "drive").mockResolvedValue(undefined);
+    vi.spyOn(store, "moveNext").mockImplementation(() => undefined);
+    let options: IDepartmentV3TourOptions = { ...CREATION, hasMultipleNodePools: true, hasCpuQuota: false };
+    store.openDepartmentV3GuidedTour(
+      () => options,
+      () => undefined,
+    );
+    store.tourState.activeIndex = 0;
+
+    options = { ...options, hasMultipleNodePools: false, hasCpuQuota: true };
+    store.continueDepartmentTourAfterCreate();
+
+    expect(store.steps.map((step) => step.element)).not.toContain(S.nodePools);
+    expect(store.steps.at(-1)?.popover?.description).toBe(
+      "Continue to configure CPU allocation, projects, scheduling and access rules, or close the form.",
+    );
+    expect(store.moveNext).toHaveBeenCalledOnce();
+  });
+
   it("ends with the completion dialog", () => {
     const store = useGuidedTourStore();
     const destroy = vi.spyOn(store, "destroy");

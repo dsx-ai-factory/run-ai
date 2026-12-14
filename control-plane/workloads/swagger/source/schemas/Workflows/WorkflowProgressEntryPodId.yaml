@@ -1,0 +1,4 @@
+type: string
+format: uuid
+nullable: true
+description: The ID of the pod of a task.

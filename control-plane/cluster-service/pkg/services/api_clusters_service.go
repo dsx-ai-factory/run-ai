@@ -46,7 +46,6 @@ import (
 	ext_api "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/api"
 	clients_local "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/clients"
 	cluster_config "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/config"
-	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/database/dao"
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/database/models"
 	clusterstatecalculator "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/services/cluster-state-calculator"
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/utils"
@@ -75,6 +74,7 @@ type ClustersApiService struct {
 	orgUnitClient                   org_unit_service_client.IOrgUnitClient
 	clusterCapabilityCheckerFactory clients_local.ClusterCapabilityCheckerFactory
 	clusterAccessControlCreator     ClusterAccessControlManager
+	clusterDao                      ClusterDao
 }
 
 // NewClustersApiService creates a default api service
@@ -86,6 +86,7 @@ func NewClustersApiService(clusterStateCalculator clusterstatecalculator.Cluster
 	nodepoolsApiService api.NodePoolsAPIServicer,
 	orgUnitClient org_unit_service_client.IOrgUnitClient,
 	clusterAccessControlCreator ClusterAccessControlManager,
+	clusterDao ClusterDao,
 ) api.ClustersAPIServicer {
 	return &ClustersApiService{
 		appConfig:                       runai_config.Get[*cluster_config.App](),
@@ -97,8 +98,9 @@ func NewClustersApiService(clusterStateCalculator clusterstatecalculator.Cluster
 		tmClient:                        tmClient,
 		nodepoolsApiService:             nodepoolsApiService,
 		orgUnitClient:                   orgUnitClient,
-		clusterCapabilityCheckerFactory: clients_local.LocalClusterCapabilityCheckerFactory,
+		clusterCapabilityCheckerFactory: clients_local.NewLocalClusterCapabilityCheckerFactory(clusterDao),
 		clusterAccessControlCreator:     clusterAccessControlCreator,
+		clusterDao:                      clusterDao,
 	}
 }
 
@@ -143,7 +145,7 @@ func (s *ClustersApiService) GetClusterMetrics(ctx context.Context, clusterId st
 
 // GetClusterAncestors Internal API, used by authorization service to evaluate scoped permissions
 func (s *ClustersApiService) GetClusterAncestors(ctx context.Context, clusterId string) (api.ImplResponse, error) {
-	tenantId, apiErr := extractTenantIdFromCtxAndClusterId(ctx, clusterId)
+	tenantId, apiErr := extractTenantIdFromCtxAndClusterId(ctx, s.clusterDao, clusterId)
 	if apiErr != nil {
 		return NewErrorResponse(apiErr), nil
 	}
@@ -153,7 +155,7 @@ func (s *ClustersApiService) GetClusterAncestors(ctx context.Context, clusterId 
 	}
 	logging.WithCtx(runaictx.LoggerHook(ctx)).Debugf("Could not find cluster <%s> ancestors in cache. err: %v, continuing", clusterId, cacheErr)
 
-	cluster, err := dao.GetClusterByIdAndTenantId(ctx, clusterId, tenantId, ext_api.VerbosityMetadata)
+	cluster, err := s.clusterDao.GetClusterByIdAndTenantId(ctx, clusterId, tenantId, ext_api.VerbosityMetadata)
 	if err != nil {
 		return NewErrorResponse(err), nil
 	}
@@ -179,12 +181,12 @@ func (s *ClustersApiService) GetClusterVersions(ctx context.Context) (api.ImplRe
 
 // GetClusterName Internal API, used by authorization service to get a scope resource name for UI requirements
 func (s *ClustersApiService) GetClusterName(ctx context.Context, clusterId string) (api.ImplResponse, error) {
-	tenantId, apiErr := extractTenantIdFromCtxAndClusterId(ctx, clusterId)
+	tenantId, apiErr := extractTenantIdFromCtxAndClusterId(ctx, s.clusterDao, clusterId)
 	if apiErr != nil {
 		return NewErrorResponse(apiErr), nil
 	}
 
-	cluster, err := dao.GetClusterByIdAndTenantId(ctx, clusterId, tenantId, ext_api.VerbosityMetadata)
+	cluster, err := s.clusterDao.GetClusterByIdAndTenantId(ctx, clusterId, tenantId, ext_api.VerbosityMetadata)
 	if err != nil {
 		return NewErrorResponse(err), nil
 	}
@@ -198,7 +200,7 @@ func (s *ClustersApiService) GetClusterName(ctx context.Context, clusterId strin
 
 // GetClusterUrl - Get the cluster url.
 func (s *ClustersApiService) GetClusterUrl(ctx context.Context, clusterUuid string) (api.ImplResponse, error) {
-	domain, err := dao.GetClusterDomainById(ctx, clusterUuid)
+	domain, err := s.clusterDao.GetClusterDomainById(ctx, clusterUuid)
 	if err != nil {
 		return NewErrorResponse(err), nil
 	}
@@ -226,7 +228,7 @@ func (s *ClustersApiService) GetInternalClusters(ctx context.Context, includeDel
 	if includeDeleted {
 		verbosity = ext_api.VerbosityFull
 	}
-	clusters, apiErr = dao.GetClusters(ctx, tenantId, verbosity, permittedScopes, []string{}, false, includeDeleted, 0, 0, []queryapi.Filter{})
+	clusters, apiErr = s.clusterDao.GetClusters(ctx, tenantId, verbosity, permittedScopes, []string{}, false, includeDeleted, 0, 0, []queryapi.Filter{})
 	if apiErr != nil {
 		return NewErrorResponse(apiErr), nil
 	}
@@ -260,7 +262,7 @@ func (s *ClustersApiService) GetClusters(ctx context.Context, verbosityStr strin
 
 	permittedScopes, _ := authorization_utils.GetPermittedScopesFromCtx(ctx)
 	var clusters *[]models.Cluster
-	clusters, apiErr = dao.GetClusters(ctx, tenantId, verbosity, *permittedScopes, tenantIds, includeRequestedForDelete, false, 0, 0, []queryapi.Filter{})
+	clusters, apiErr = s.clusterDao.GetClusters(ctx, tenantId, verbosity, *permittedScopes, tenantIds, includeRequestedForDelete, false, 0, 0, []queryapi.Filter{})
 	if apiErr != nil {
 		return NewErrorResponse(apiErr), nil
 	}
@@ -281,12 +283,12 @@ func (s *ClustersApiService) GetClusterByUuid(ctx context.Context, clusterId str
 		return NewErrorResponse(&api.Error{Code: http.StatusBadRequest, Message: fmt.Sprintf("Failed to parse verbosity: %s", err.Error())}), nil
 	}
 
-	tenantId, apiErr := extractTenantIdFromCtxAndClusterId(ctx, clusterId)
+	tenantId, apiErr := extractTenantIdFromCtxAndClusterId(ctx, s.clusterDao, clusterId)
 	if apiErr != nil {
 		return NewErrorResponse(apiErr), nil
 	}
 
-	cluster, apiErr := dao.GetClusterByIdAndTenantId(ctx, clusterId, tenantId, verbosity)
+	cluster, apiErr := s.clusterDao.GetClusterByIdAndTenantId(ctx, clusterId, tenantId, verbosity)
 	if apiErr != nil {
 		return NewErrorResponse(apiErr), nil
 	}
@@ -318,7 +320,7 @@ func (s *ClustersApiService) CreateCluster(ctx context.Context, ClusterCreationR
 	cluster := s.clusterApiToDao(ClusterCreationRequest)
 	cluster.TenantId = tenantId
 
-	_, apiErr = dao.CreateCluster(ctx, cluster)
+	_, apiErr = s.clusterDao.CreateCluster(ctx, cluster)
 	if apiErr != nil {
 		return NewErrorResponse(apiErr), nil
 	}
@@ -342,7 +344,7 @@ func (s *ClustersApiService) CreateCluster(ctx context.Context, ClusterCreationR
 }
 
 func (s *ClustersApiService) DeleteCluster(ctx context.Context, clusterId string, force bool) (api.ImplResponse, error) {
-	tenantId, err := extractTenantIdFromCtxAndClusterId(ctx, clusterId)
+	tenantId, err := extractTenantIdFromCtxAndClusterId(ctx, s.clusterDao, clusterId)
 	if err != nil {
 		return NewErrorResponse(err), nil
 	}
@@ -353,7 +355,7 @@ func (s *ClustersApiService) DeleteCluster(ctx context.Context, clusterId string
 		return NewErrorResponse(err), nil
 	}
 
-	existingCluster, err := dao.GetClusterByIdAndTenantId(ctx, clusterId, tenantId, ext_api.VerbosityFull)
+	existingCluster, err := s.clusterDao.GetClusterByIdAndTenantId(ctx, clusterId, tenantId, ext_api.VerbosityFull)
 	if err != nil {
 		return NewErrorResponse(err), nil
 	}
@@ -366,7 +368,7 @@ func (s *ClustersApiService) DeleteCluster(ctx context.Context, clusterId string
 }
 
 func (s *ClustersApiService) UpdateCluster(ctx context.Context, clusterId string, UpdatedCluster api.ClusterUpdateRequest) (api.ImplResponse, error) {
-	tenantId, apiErr := extractTenantIdFromCtxAndClusterId(ctx, clusterId)
+	tenantId, apiErr := extractTenantIdFromCtxAndClusterId(ctx, s.clusterDao, clusterId)
 	if apiErr != nil {
 		return NewErrorResponse(apiErr), nil
 	}
@@ -382,7 +384,7 @@ func (s *ClustersApiService) UpdateCluster(ctx context.Context, clusterId string
 		TenantId: tenantId,
 	}
 
-	apiErr = dao.UpdateClusterName(ctx, c)
+	apiErr = s.clusterDao.UpdateClusterName(ctx, c)
 	if apiErr != nil {
 		return NewErrorResponse(apiErr), nil
 	}
@@ -392,13 +394,13 @@ func (s *ClustersApiService) UpdateCluster(ctx context.Context, clusterId string
 }
 
 func (s *ClustersApiService) UpdateClusterLiveness(ctx context.Context, clusterId string, lastLivenessRequest api.ClusterLivenessSyncRequest) (api.ImplResponse, error) {
-	tenantId, apiErr := extractTenantIdFromCtxAndClusterId(ctx, clusterId)
+	tenantId, apiErr := extractTenantIdFromCtxAndClusterId(ctx, s.clusterDao, clusterId)
 	if apiErr != nil {
 		return NewErrorResponse(apiErr), nil
 	}
 
 	liveness := time.UnixMilli(lastLivenessRequest.TimeTag)
-	apiErr = dao.UpdateClusterLiveness(ctx, clusterId, tenantId, liveness)
+	apiErr = s.clusterDao.UpdateClusterLiveness(ctx, clusterId, tenantId, liveness)
 	if apiErr != nil {
 		return NewErrorResponse(apiErr), nil
 	}
@@ -408,7 +410,7 @@ func (s *ClustersApiService) UpdateClusterLiveness(ctx context.Context, clusterI
 }
 
 func (s *ClustersApiService) GetTenantDomainForClusterId(ctx context.Context, clusterUuid string) (string, error) {
-	tenantId, err := extractTenantIdFromCtxAndClusterId(ctx, clusterUuid)
+	tenantId, err := extractTenantIdFromCtxAndClusterId(ctx, s.clusterDao, clusterUuid)
 	if err != nil {
 		return "", fmt.Errorf("%s", err.Message)
 	}
@@ -422,7 +424,7 @@ func (s *ClustersApiService) GetTenantDomainForClusterId(ctx context.Context, cl
 
 func (s *ClustersApiService) mintInstallerBootstrapToken(ctx context.Context, clusterUuid string) (string, error) {
 	if runaictx.IsManagementTenant(ctx) {
-		tenantId, apiErr := extractTenantIdFromCtxAndClusterId(ctx, clusterUuid)
+		tenantId, apiErr := extractTenantIdFromCtxAndClusterId(ctx, s.clusterDao, clusterUuid)
 		if apiErr != nil {
 			return "", errors.New(apiErr.Message)
 		}
@@ -432,12 +434,12 @@ func (s *ClustersApiService) mintInstallerBootstrapToken(ctx context.Context, cl
 }
 
 func (s *ClustersApiService) getClusterInstallationInfo(ctx context.Context, clusterUuid string) (*string, *time.Time, error) {
-	tenantId, apiErr := extractTenantIdFromCtxAndClusterId(ctx, clusterUuid)
+	tenantId, apiErr := extractTenantIdFromCtxAndClusterId(ctx, s.clusterDao, clusterUuid)
 	if apiErr != nil {
 		return nil, nil, fmt.Errorf("failed to extract tenant ID: %w", errors.New(apiErr.Message))
 	}
 
-	cluster, err := dao.GetClusterByIdAndTenantId(ctx, clusterUuid, tenantId, ext_api.VerbosityFull)
+	cluster, err := s.clusterDao.GetClusterByIdAndTenantId(ctx, clusterUuid, tenantId, ext_api.VerbosityFull)
 	if err != nil {
 		return nil, nil, fmt.Errorf("failed to get cluster: %w", errors.New(err.Message))
 	}
@@ -517,7 +519,7 @@ func (s *ClustersApiService) GetClusterInstallInfoByUuid(ctx context.Context, cl
 }
 
 func (s *ClustersApiService) UpdateClusterInfo(ctx context.Context, clusterId string, clusterInfo api.ClusterInfoSyncRequest) (api.ImplResponse, error) {
-	tenantId, apiErr := extractTenantIdFromCtxAndClusterId(ctx, clusterId)
+	tenantId, apiErr := extractTenantIdFromCtxAndClusterId(ctx, s.clusterDao, clusterId)
 	if apiErr != nil {
 		return NewErrorResponse(apiErr), nil
 	}
@@ -537,7 +539,7 @@ func (s *ClustersApiService) UpdateClusterInfo(ctx context.Context, clusterId st
 			Optional: clusterInfo.Dependencies.Optional,
 		}
 	}
-	existingCluster, err := dao.GetClusterByIdAndTenantId(ctx, clusterId, tenantId, ext_api.VerbosityFull)
+	existingCluster, err := s.clusterDao.GetClusterByIdAndTenantId(ctx, clusterId, tenantId, ext_api.VerbosityFull)
 	if err != nil {
 		return NewErrorResponse(err), nil
 	}
@@ -558,7 +560,7 @@ func (s *ClustersApiService) UpdateClusterInfo(ctx context.Context, clusterId st
 		Status:   utils.DerefOrZero(clusterInfo.Status),
 	}
 
-	apiErr = dao.UpdateClusterInfo(ctx, c)
+	apiErr = s.clusterDao.UpdateClusterInfo(ctx, c)
 	if apiErr != nil {
 		return NewErrorResponse(apiErr), nil
 	}
@@ -586,7 +588,7 @@ func (s *ClustersApiService) GetClustersCount(ctx context.Context, groupBy strin
 
 	// Since the API supports only group by subdomain, we can safely assume that the groupBy is subdomain
 	// and call handle the request accordingly
-	clustersResponse, apiErr := getClustersCountGroupBySubdomain(ctx, tenantId, *permittedScopes)
+	clustersResponse, apiErr := s.getClustersCountGroupBySubdomain(ctx, tenantId, *permittedScopes)
 	if apiErr != nil {
 		return NewErrorResponse(apiErr), nil
 	}
@@ -685,9 +687,9 @@ func (s *ClustersApiService) clusterApiToDao(c api.ClusterCreationRequest) *mode
 	return cluster
 }
 
-func getClustersCountGroupBySubdomain(ctx context.Context, tenantId int32, permittedScopes authorization_api.PermittedScopes) ([]api.ClustersCount, *api.Error) {
+func (s *ClustersApiService) getClustersCountGroupBySubdomain(ctx context.Context, tenantId int32, permittedScopes authorization_api.PermittedScopes) ([]api.ClustersCount, *api.Error) {
 	var clustersCount *models.ClustersCountSubdomainStatus
-	clustersCount, apiErr := dao.GetClusterCountGroupBySubdomain(ctx, tenantId, permittedScopes)
+	clustersCount, apiErr := s.clusterDao.GetClusterCountGroupBySubdomain(ctx, tenantId, permittedScopes)
 	if apiErr != nil {
 		return nil, apiErr
 	}
@@ -726,7 +728,7 @@ func (s *ClustersApiService) GetClustersMinimalData(ctx context.Context, filterB
 		return NewErrorResponse(api.NewError(http.StatusBadRequest, validationErr.Error(), validationErr)), nil
 	}
 
-	clusters, apiErr := dao.GetClusters(ctx, tenantId, ext_api.VerbosityFull, *permittedScopes, []string{}, false, false, offset, limit, filters)
+	clusters, apiErr := s.clusterDao.GetClusters(ctx, tenantId, ext_api.VerbosityFull, *permittedScopes, []string{}, false, false, offset, limit, filters)
 	if apiErr != nil {
 		return NewErrorResponse(apiErr), nil
 	}
@@ -745,12 +747,12 @@ func (s *ClustersApiService) GetClustersMinimalData(ctx context.Context, filterB
 }
 
 func (s *ClustersApiService) GetClusterMinimalDataById(ctx context.Context, clusterUuid string) (api.ImplResponse, error) {
-	tenantId, apiErr := extractTenantIdFromCtxAndClusterId(ctx, clusterUuid)
+	tenantId, apiErr := extractTenantIdFromCtxAndClusterId(ctx, s.clusterDao, clusterUuid)
 	if apiErr != nil {
 		return NewErrorResponse(apiErr), nil
 	}
 
-	cluster, apiErr := dao.GetClusterByIdAndTenantId(ctx, clusterUuid, tenantId, ext_api.VerbosityFull)
+	cluster, apiErr := s.clusterDao.GetClusterByIdAndTenantId(ctx, clusterUuid, tenantId, ext_api.VerbosityFull)
 	if apiErr != nil {
 		return NewErrorResponse(apiErr), nil
 	}

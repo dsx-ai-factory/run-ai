@@ -44,7 +44,7 @@
         class="remove-administrator"
         aria-label="Remove administrator"
         :disable="disable"
-        @click="administrator = false"
+        @click="removeAdministrator"
       />
       <runai-select
         v-model="subject"
@@ -149,9 +149,8 @@ const closeIcon = toQuasarIconName(runaiIcons.action.close);
 const administrator = ref(false);
 const authStore = useAuthStore();
 const subjectOptions = computed(() => (authStore.isSSO ? subjectTypeOptionsWithSSO : subjectTypeOptions));
-const subject = ref<ISelectOption | null>(
-  subjectOptions.value.find((option) => option.value === SubjectTypeExtended.User) ?? null,
-);
+const defaultSubject = () => subjectOptions.value.find((option) => option.value === SubjectTypeExtended.User) ?? null;
+const subject = ref<ISelectOption | null>(defaultSubject());
 const subjects = ref<ISelectOption[]>([]);
 const {
   roleOptions,
@@ -209,10 +208,11 @@ function onSubjectTypeChange(): void {
   subjects.value = [];
 }
 
+const defaultRoleOption = () => roleOptions.value.find((option) => option.label === props.defaultRole) ?? null;
 watch(
   roleOptions,
-  (options) => {
-    if (!role.value) role.value = options.find((option) => option.label === props.defaultRole) ?? null;
+  () => {
+    if (!role.value) role.value = defaultRoleOption();
   },
   { immediate: true },
 );
@@ -272,6 +272,14 @@ async function save(scope: IAdministratorsScope): Promise<void> {
     throw new Error(`Couldn't add as administrator: ${failures.join("; ")}`);
   }
   reset();
+}
+
+// The rule's values outlive its card, so adding it again would otherwise bring back what was removed.
+function removeAdministrator(): void {
+  administrator.value = false;
+  subjects.value = [];
+  subject.value = defaultSubject();
+  role.value = defaultRoleOption();
 }
 
 function reset(): void {

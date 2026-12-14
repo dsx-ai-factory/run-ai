@@ -124,6 +124,28 @@ describe("OrgUnitAdministratorsFields", () => {
     expect(wrapper.emitted("update:count")?.at(-1)).toEqual([0]);
   });
 
+  it("starts over after the rule is removed, so only the subjects picked after re-adding it are saved", async () => {
+    await addAdministrator();
+    findSelect("administrator-role").vm.$emit("update:model-value", ROLE_OPTIONS[0]);
+    wrapper.findComponent(SubjectAddableMultiSelect).vm.$emit("add-subject", { label: "ada", value: "ada@run.ai" });
+    await flushPromises();
+
+    await wrapper.get('[aid="remove-administrator"]').trigger("click");
+    await addAdministrator();
+    expect(findSelect("administrator-subject-type").props("modelValue")).toMatchObject({
+      value: SubjectTypeExtended.User,
+    });
+    expect(findSelect("administrator-role").props("modelValue")).toMatchObject({ value: 7 });
+    wrapper.findComponent(SubjectAddableMultiSelect).vm.$emit("add-subject", { label: "grace", value: "grace@run.ai" });
+    await flushPromises();
+
+    expect(wrapper.findComponent(SubjectAddableMultiSelect).props("selectedSubjectsOptions")).toHaveLength(1);
+    expect(wrapper.emitted("update:count")?.at(-1)).toEqual([1]);
+    await wrapper.vm.save(SCOPE);
+    const subjectIds = vi.mocked(accessRuleService.createAccessRule).mock.calls.map(([rule]) => rule.subjectId);
+    expect(subjectIds).toEqual(["grace@run.ai"]);
+  });
+
   it("shows why the administrators can't be saved, until they change", async () => {
     await addAdministrator();
 

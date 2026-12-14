@@ -66,6 +66,7 @@ const TableStub = defineComponent({
     currentDepartmentId: String,
     readonly: Boolean,
     draft: Object,
+    savedCapabilities: Object,
   },
   setup: () => () => h("div", { class: "table-stub" }),
 });
@@ -314,6 +315,29 @@ describe("ProjectsStep", () => {
       expect(wrapper.get('[aid="save-projects"]').attributes("disabled")).toBeDefined();
     });
 
+    it.each([
+      { quota: 0.2, saves: true },
+      { quota: 0.201, saves: false },
+    ])("checks a $quota GPU project against a 0.3 GPU department to three decimals", async ({ quota, saves }) => {
+      setData({
+        quotaPolicy: ref(true),
+        baselineRows: ref([row("p-1", 0.1), row("p-2", 0)]),
+        aggregates: ref({ all: { weightsSum: 4, deservedSum: 0.1, finiteQuotaSum: 0.1, unlimitedQuotaCount: 0 } }),
+      });
+      vi.mocked(orgUnitService.getDepartmentNodePoolResources).mockResolvedValue({
+        nodePoolResources: [{ resources: { gpu: { deserved: 0.3 } } }],
+      } as never);
+      await mountStep();
+      table().vm.$emit("edit", { id: "p-2", quota });
+      await flushPromises();
+
+      expect(wrapper.findAll('[role="alert"]')).toHaveLength(saves ? 0 : 1);
+      expect(wrapper.get('[aid="save-projects"]').attributes("disabled") === undefined).toBe(saves);
+      if (!saves) return;
+      await step().save();
+      expect(orgUnitService.batchPatchProjectNodePoolResources).toHaveBeenCalledOnce();
+    });
+
     it("saves a transfer between projects, sending the reduction first", async () => {
       setData({
         quotaPolicy: ref(true),
@@ -368,6 +392,22 @@ describe("ProjectsStep", () => {
 
     expect(orgUnitService.batchPatchProjectNodePoolResources).toHaveBeenCalledTimes(1);
     expect(step().isDirty).toBe(true);
+  });
+
+  it("follows the pool's saved capabilities, so a ranked pool without adjustable weights saves no weight", async () => {
+    const ranksOnly = { quota: false, ranks: true, adjustableWeights: false, limits: false };
+    setData({ snapshot: ref({ ...POOL, schedulingCapabilities: ranksOnly }) });
+    await mountStep();
+    expect(table().props("savedCapabilities")).toEqual(ranksOnly);
+
+    table().vm.$emit("edit", { id: "p-1", weight: 5, rank: "High" });
+    await flushPromises();
+    await step().save();
+
+    const [[request]] = vi.mocked(orgUnitService.batchPatchProjectNodePoolResources).mock.calls;
+    expect(request.patchRequests).toEqual([
+      { orgUnitId: "p-1", nodePoolId: POOL.id, rank: "High", resources: { gpu: {} } },
+    ]);
   });
 
   it("hides New project when the user can't create projects under this department", async () => {

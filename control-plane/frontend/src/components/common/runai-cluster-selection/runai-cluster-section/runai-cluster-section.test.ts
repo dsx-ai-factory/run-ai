@@ -42,7 +42,7 @@ describe("cluster-selection-section", () => {
 
   it("renders correctly with props", () => {
     factory({ clusterId: "1", entityName: "data-source", disabled: false });
-    expect(wrapper.text()).toContain("Set under which cluster to create this data-source");
+    expect(wrapper.text()).toContain("Select the cluster under which to create this data-source");
     expect(wrapper.find('[aid="cluster-selection-section"]').exists()).toBe(true);
   });
 

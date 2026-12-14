@@ -129,7 +129,9 @@ describe("CpuMemoryQuotaInput", () => {
 
     it.each([
       { from: Units.Mb, to: Units.Gb, value: 2000, want: 2 },
-      { from: Units.Mb, to: Units.Gb, value: 2048, want: 2.05 },
+      { from: Units.Mb, to: Units.Gb, value: 2048, want: 2.048 },
+      { from: Units.Mb, to: Units.Gb, value: 4, want: 0.004 },
+      { from: Units.Mib, to: Units.Gb, value: 1, want: 0.001049 },
       { from: Units.Gb, to: Units.Mb, value: 2, want: 2000 },
       { from: Units.Gb, to: Units.Mib, value: 2, want: 1907.35 },
       { from: Units.Mib, to: Units.Mb, value: 1024, want: 1073.74 },

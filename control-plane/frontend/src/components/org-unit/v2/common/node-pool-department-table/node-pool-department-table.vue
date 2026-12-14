@@ -442,6 +442,7 @@ import { SchedulingMoveToRankDialog as MoveToRankModal } from "@/components/node
 import { ENTITY_PRIORITY_DEFAULT_VALUE } from "@/models/org-unit.model";
 import { EQuotaEntity } from "@/models/resource.model";
 import type { DepartmentNodePoolResources } from "@/swagger-models/org-unit-service-client/index";
+import type { SchedulingCapabilitiesNullable } from "@/swagger-models/cluster-service-client/index";
 import { DepartmentResourceEditor } from "@/components/node-pools/department-resource-editor";
 import {
   DEPARTMENT_PAGE_SIZE,
@@ -492,6 +493,9 @@ const props = withDefaults(
     // Projects share their department's quota instead of the node pool's capacity; undefined when unlimited.
     quotaCeiling?: number;
     parentId?: string;
+    // Org-unit editors can't change the pool's settings, and the server rejects a field whose saved capability is
+    // off, so their columns follow the saved capabilities rather than what the draft's mode implies.
+    savedCapabilities?: SchedulingCapabilitiesNullable;
   }>(),
   {
     totalsComplete: true,
@@ -560,11 +564,12 @@ const expanded = ref(new Set<string>([ENTITY_PRIORITY_DEFAULT_VALUE]));
 const showMove = ref(false);
 // A saved pool whose settings match no mode keeps its saved fields; before a new pool's mode is chosen,
 // the table shows weights only.
-const gpuFields = computed<IGpuSchedulingFields>(() =>
-  isSupportedSchedulingMode(props.draft.mode) || props.draft.capabilities
+const gpuFields = computed<IGpuSchedulingFields>(() => {
+  if (props.savedCapabilities) return getGpuSchedulingFields(props.savedCapabilities);
+  return isSupportedSchedulingMode(props.draft.mode) || props.draft.capabilities
     ? getGpuSchedulingFields(toSchedulingCapabilities(props.draft))
-    : { ...getGpuSchedulingFields({ quota: false, ranks: false, limits: false }), weight: true },
-);
+    : { ...getGpuSchedulingFields({ quota: false, ranks: false, limits: false }), weight: true };
+});
 const hasQuota = computed(() => gpuFields.value.guaranteedGpus);
 const maxAllocation = computed(() => gpuFields.value.maxGpuAllocation);
 const ranked = computed(() => gpuFields.value.rank);
@@ -660,7 +665,7 @@ const headerTooltips = computed<Record<string, string>>(() => {
   const name = entityName.value;
   return {
     selection: "The numbers indicate the order in which the Scheduler considers resource allocation in real time.",
-    quota: `These GPUs are guaranteed to the ${name} and allocated before any sharing whenever its workloads request them. Cluster conditions such as fragmentation can occasionally prevent the full quota from being allocated. ${isProject.value ? "Across all projects, quota cannot exceed the department’s quota." : "Across all departments, quota cannot exceed the node pool capacity."}`,
+    quota: `These GPUs are guaranteed to the ${name} and allocated before any sharing whenever its workloads request them. Cluster conditions such as fragmentation can occasionally prevent the full quota from being allocated. ${isProject.value ? "Across all projects, quota can’t exceed the department’s quota." : "Across all departments, quota can’t exceed the node pool’s capacity."}`,
     department: `The highest rank receives over-quota capacity first. Unused capacity flows down to the next rank, where it is distributed proportionally by weight within the rank. Select ${name}s to move them to another rank.`,
     weight: ranked.value
       ? `The weight determines each ${name}’s proportional share of the over-quota resources within its rank. Unused capacity flows down to the next rank, where it is distributed by weight. A ${name} with 0 guaranteed GPUs gets the minimum weight (<0.1%${isProject.value ? " share" : ""}) and receives resources only when higher ranks or other ${name}s in its rank leave capacity unused.`

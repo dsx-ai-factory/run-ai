@@ -26,7 +26,7 @@ import { computed } from "vue";
 import { QuotaInput } from "@/components/org-unit/v2/common/quota-input";
 import type { UnitOption } from "@/components/org-unit/v2/common/quota-input/quota-input.vue";
 import { CPU_MEMORY_UNIT_OPTIONS, EQuotaInputState, ECpuMemoryUnit } from "@/models/org-unit.model";
-import type { Units } from "@/swagger-models/org-unit-service-client";
+import { Units } from "@/swagger-models/org-unit-service-client";
 import { orgUnitUtil } from "@/utils/org-unit.util";
 
 export interface Props {
@@ -67,7 +67,9 @@ function changeUnit(unit: Units): void {
     const converted =
       unit === source.unit ? source.value : orgUnitUtil.convertMemoryValue(source.value, source.unit, unit);
     if (converted != null) {
-      const rounded = unit === source.unit ? converted : Math.round(converted * 100) / 100;
+      // Rounding could turn a fractional GB (4 MB is 0.004 GB) into a whole one and hide it from the whole-GB validation.
+      const keepsExact = unit === source.unit || (unit === Units.Gb && !Number.isInteger(converted));
+      const rounded = keepsExact ? converted : Math.round(converted * 100) / 100;
       origin = { value: source.value, unit: source.unit, convertedValue: rounded, convertedUnit: unit };
       emit("update:model-value", rounded);
     }

@@ -53,6 +53,7 @@ const TableStub = defineComponent({
     ownRowOnly: Boolean,
     readonly: Boolean,
     draft: Object,
+    savedCapabilities: Object,
   },
   setup: () => () => h("div", { class: "table-stub" }),
 });
@@ -242,6 +243,25 @@ describe("GpuAllocationStep", () => {
       { resolveRowFailures: true },
     );
     expect(step().isDirty).toBe(false);
+  });
+
+  it("follows the pool's saved capabilities, so a ranked pool without adjustable weights saves no weight", async () => {
+    const ranksOnly = { quota: false, ranks: true, adjustableWeights: false, limits: false };
+    setData({ snapshot: ref({ ...POOL, schedulingCapabilities: ranksOnly }) });
+    await mountStep();
+    expect(table().props("savedCapabilities")).toEqual(ranksOnly);
+
+    table().vm.$emit("edit", { id: DEPARTMENT_ID, weight: 5, rank: "High" });
+    await flushPromises();
+    await wrapper.get('[aid="save-gpu-allocation"]').trigger("click");
+    await flushPromises();
+
+    expect(orgUnitService.batchPatchDepartmentNodePoolResources).toHaveBeenCalledWith(
+      {
+        patchRequests: [{ orgUnitId: DEPARTMENT_ID, nodePoolId: POOL.id, rank: "High", resources: { gpu: {} } }],
+      },
+      { resolveRowFailures: true },
+    );
   });
 
   it("saves a changed pool order from its Save, even with no table edits", async () => {

@@ -186,6 +186,7 @@ Class | Method | HTTP request | Description
  - [WorkloadV2MetadataAutoFill](docs/WorkloadV2MetadataAutoFill.md)
  - [WorkloadV2MetadataCreateParams](docs/WorkloadV2MetadataCreateParams.md)
  - [WorkloadV2MetadataResponse](docs/WorkloadV2MetadataResponse.md)
+ - [WorkloadV2MetadataUpdateConfiguration](docs/WorkloadV2MetadataUpdateConfiguration.md)
  - [WorkloadV2MetadataUpdateParams](docs/WorkloadV2MetadataUpdateParams.md)
  - [WorkloadV2SyncInfo](docs/WorkloadV2SyncInfo.md)
  - [WorkloadV2SyncStatus](docs/WorkloadV2SyncStatus.md)

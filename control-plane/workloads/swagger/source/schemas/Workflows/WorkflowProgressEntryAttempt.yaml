@@ -1,0 +1,6 @@
+type: integer
+format: int32
+nullable: true
+minimum: 1
+description: The number of an attempt, starting at 1.
+example: 2

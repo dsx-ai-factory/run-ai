@@ -14,9 +14,11 @@ import (
 
 	kaicommon "github.com/kai-scheduler/KAI-scheduler/pkg/apis/kai/v1/common"
 	kaiv1alpha1 "github.com/kai-scheduler/kai-resource-management-api/kai/v1alpha1"
+	admissionv1 "k8s.io/api/admissionregistration/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/kubernetes/scheme"
 	"k8s.io/utils/ptr"
+	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 
 	clustercommonconstants "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants"
@@ -40,15 +42,37 @@ var openShiftSCCBindings = []string{
 	"runai-user-job",
 }
 
-func krmConfigFor(runaiConfig *runaiv1.RunaiConfig) *kaiv1alpha1.KRMConfig {
+func krmConfigFor(runaiConfig *runaiv1.RunaiConfig, objects ...client.Object) *kaiv1alpha1.KRMConfig {
 	Expect(kaiv1alpha1.AddToScheme(scheme.Scheme)).To(Succeed())
-	k8sClient := fake.NewClientBuilder().WithScheme(scheme.Scheme).Build()
+	k8sClient := fake.NewClientBuilder().WithScheme(scheme.Scheme).WithObjects(objects...).Build()
 
 	resource, err := KRMConfigForRunaiConfig(context.TODO(), k8sClient, runaiConfig)
 	Expect(err).NotTo(HaveOccurred())
 	Expect(resource).NotTo(BeNil())
 
 	return resource.(*kaiv1alpha1.KRMConfig)
+}
+
+func argoAdmissionFixtures() (*admissionv1.ValidatingWebhookConfiguration, *admissionv1.MutatingWebhookConfiguration) {
+	clientConfig := func(path string) admissionv1.WebhookClientConfig {
+		return admissionv1.WebhookClientConfig{
+			CABundle: []byte("test-ca"),
+			Service:  &admissionv1.ServiceReference{Namespace: "runai", Name: "anyworkload-controller", Path: &path},
+		}
+	}
+	return &admissionv1.ValidatingWebhookConfiguration{
+		ObjectMeta: metav1.ObjectMeta{Name: clustercommonconstants.ArgoSetupValidationName},
+		Webhooks: []admissionv1.ValidatingWebhook{
+			{ClientConfig: clientConfig(clustercommonconstants.ArgoSetupPodValidationPath), FailurePolicy: ptr.To(admissionv1.Fail)},
+			{ClientConfig: clientConfig(clustercommonconstants.ArgoSetupResourceValidationPath), FailurePolicy: ptr.To(admissionv1.Fail)},
+		},
+	}, &admissionv1.MutatingWebhookConfiguration{
+		ObjectMeta: metav1.ObjectMeta{Name: clustercommonconstants.ArgoSetupMutationName},
+		Webhooks: []admissionv1.MutatingWebhook{
+			{ClientConfig: clientConfig(clustercommonconstants.ArgoSetupPodMutationPath), FailurePolicy: ptr.To(admissionv1.Fail)},
+			{ClientConfig: clientConfig(clustercommonconstants.ArgoSetupServiceMutationPath), FailurePolicy: ptr.To(admissionv1.Fail)},
+		},
+	}
 }
 
 var _ = Describe("KRMConfigForRunaiConfig", func() {
@@ -234,21 +258,51 @@ var _ = Describe("KRMConfigForRunaiConfig", func() {
 		})
 
 		It("carries the per-project role bindings KRM now owns", func() {
-			projectController := krmConfigFor(defaultRunaiConfig()).Spec.ProjectController
-			Expect(projectController.ExtraProjectRoleBindings).To(HaveLen(18))
+			validating, mutating := argoAdmissionFixtures()
+			projectController := krmConfigFor(defaultRunaiConfig(), validating, mutating).Spec.ProjectController
+			Expect(projectController.ExtraProjectRoleBindings).To(HaveLen(19))
 
 			var names []string
 			for _, binding := range projectController.ExtraProjectRoleBindings {
 				names = append(names, binding.Name)
 				Expect(binding.ServiceAccountName).NotTo(BeEmpty())
-				// Everything outside the OpenShift set binds the install namespace.
-				Expect(binding.BindProjectServiceAccount).To(BeNil())
+				if binding.Name == "runai-argo-workflow" {
+					Expect(binding.ServiceAccountName).To(Equal("default"))
+					Expect(binding.BindProjectServiceAccount).To(HaveValue(BeTrue()))
+				} else {
+					Expect(binding.BindProjectServiceAccount).To(BeNil())
+				}
 			}
-			Expect(names).To(ContainElements("runai-agent", "cluster-sync", "anyworkload-controller", "inference-endpoint-controller"))
+			Expect(names).To(ContainElements("runai-agent", "cluster-sync", "anyworkload-controller", "inference-endpoint-controller", "runai-argo-workflow"))
 			// KRM's controller reaches project namespaces cluster-wide, and the Run:ai
 			// service account this bound no longer exists.
 			Expect(names).NotTo(ContainElement("runai-project-controller-project"))
 			Expect(names).NotTo(ContainElements(openShiftSCCBindings))
+		})
+
+		It("omits the Argo grant until both fail-closed webhook configurations are installed", func() {
+			validating, mutating := argoAdmissionFixtures()
+			Expect(krmConfigFor(defaultRunaiConfig(), validating).Spec.ProjectController.ExtraProjectRoleBindings).To(HaveLen(18))
+			mutating.Webhooks[0].FailurePolicy = ptr.To(admissionv1.Ignore)
+			Expect(krmConfigFor(defaultRunaiConfig(), validating, mutating).Spec.ProjectController.ExtraProjectRoleBindings).To(HaveLen(18))
+		})
+
+		It("omits the Argo binding when the admission controller is disabled", func() {
+			runaiConfig := defaultRunaiConfig()
+			runaiConfig.Spec.AnyworkloadController.Enabled = ptr.To(false)
+			validating, mutating := argoAdmissionFixtures()
+			var names []string
+			for _, binding := range krmConfigFor(runaiConfig, validating, mutating).Spec.ProjectController.ExtraProjectRoleBindings {
+				names = append(names, binding.Name)
+			}
+			Expect(names).NotTo(ContainElement("runai-argo-workflow"))
+		})
+
+		It("omits the Argo binding when KRM role binding creation is disabled", func() {
+			runaiConfig := defaultRunaiConfig()
+			runaiConfig.Spec.ProjectController.CreateRoleBindings = ptr.To(false)
+			validating, mutating := argoAdmissionFixtures()
+			Expect(krmConfigFor(runaiConfig, validating, mutating).Spec.ProjectController.ExtraProjectRoleBindings).To(HaveLen(18))
 		})
 
 		It("adds the OpenShift SCC bindings against the project's own service account", func() {

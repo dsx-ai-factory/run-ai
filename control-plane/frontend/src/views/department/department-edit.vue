@@ -340,7 +340,12 @@ const prepareDepartmentForSave = (
 const saveDepartment = async (departmentData: Department | DepartmentCreationRequest): Promise<Department> => {
   if (isNewDepartment.value) {
     const created = await orgUnitService.createDepartment(departmentData as DepartmentCreationRequest);
-    await authStore.loadUserOrgUnits();
+    try {
+      await authStore.loadUserOrgUnits();
+    } catch (error) {
+      // Failing here would lose the new department's id, so a retry would create it again.
+      console.error("Department created, but reloading the user's org units failed:", error);
+    }
     return created;
   } else {
     const updateRequest = orgUnitUtil.getDepartmentUpdateRequest(departmentData as Department);
@@ -400,7 +405,7 @@ const handleSaveSuccess = (savedDepartment: Department, action: ESaveOrgUnitActi
 const handleSaveError = (error: unknown): void => {
   const errorAlert = new ErrorAlert({
     generalMessage: isNewDepartment.value
-      ? ErrorAlert.failedCreateMessage("department")
+      ? ErrorAlert.failedCreateMessage(department.value?.name ? `department ${department.value.name}` : "department")
       : ErrorAlert.failedUpdateMessage("department"),
   });
   $q.notify(errorAlert.getNotification(error));
@@ -491,8 +496,9 @@ const clearFormState = async (): Promise<void> => {
 // The router reuses this view across departments and between edit and view, so onMounted runs only once.
 watch(
   () => route.params.id,
-  async (newId, oldId) => {
-    if (!newId || !oldId || newId === oldId) return;
+  async (newId) => {
+    // Create-and-continue lands here with the saved record already loaded; arriving from New otherwise needs a load.
+    if (!newId || newId === (department.value as Department | null)?.id) return;
     redirectedFromEdit.value = false;
     initialLoading.value = true;
     department.value = null;
