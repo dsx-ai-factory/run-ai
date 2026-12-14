@@ -15265,7 +15265,7 @@ THE SOFTWARE.
 Copyright Naoya Inada <naoina@kuune.org> - MIT
 License Text(https://spdx.org/licenses/MIT.html)
 Components:
-  github.com/go-openapi/runtime/middleware/denco v0.33.6
+  github.com/go-openapi/runtime/middleware/denco v0.34.0
 
 Copyright (c) 2014 Naoya Inada <naoina@kuune.org>
 
@@ -18241,8 +18241,8 @@ Components:
   github.com/go-openapi/jsonreference v1.0.3
   github.com/go-openapi/jsonreference v1.0.4
   github.com/go-openapi/loads v0.26.0
-  github.com/go-openapi/runtime v0.33.6
-  github.com/go-openapi/runtime/server-middleware v0.33.5
+  github.com/go-openapi/runtime v0.34.0
+  github.com/go-openapi/runtime/server-middleware v0.34.0
   github.com/go-openapi/spec v1.0.3
   github.com/go-openapi/strfmt v0.28.0
   github.com/go-openapi/swag v0.25.1
@@ -18341,7 +18341,6 @@ Components:
   google.golang.org/genproto/googleapis/type v0.0.0-20260904194346-d0f1323225a4
   google.golang.org/genproto/googleapis/type v0.0.0-20261208174415-ec42e8b014cb
   google.golang.org/grpc v1.84.0
-  google.golang.org/grpc v1.85.1
   google.golang.org/grpc v1.86.0
   k8s.io/api v0.35.4
   k8s.io/api v0.36.2
@@ -19030,7 +19029,6 @@ Copyright the authors of github.com/aws/smithy-go/ptr, github.com/awslabs/operat
 License Text(https://spdx.org/licenses/Apache-2.0.html)
 Components:
   github.com/aws/smithy-go/ptr v1.28.5
-  github.com/aws/smithy-go/ptr v1.29.0
   github.com/aws/smithy-go/ptr v1.30.0
   github.com/awslabs/operatorpkg v0.0.0-20261030165915-63f6f735c934
   github.com/russellhaering/goxmldsig v1.6.1
@@ -19039,7 +19037,6 @@ Components:
   github.com/xdg-go/pbkdf2 v1.0.0
   github.com/xdg-go/scram v1.1.2
   github.com/xdg-go/scram v1.2.0
-  github.com/xdg-go/scram v1.4.0
   github.com/xdg-go/scram v1.4.1
   github.com/xdg-go/stringprep v1.0.4
   github.com/xdg-go/stringprep v1.0.5
@@ -20656,7 +20653,6 @@ Components:
   github.com/nats-io/nats.go v1.54.0
   github.com/nats-io/nats.go v1.56.0
   github.com/nats-io/nkeys v0.4.16
-  github.com/nats-io/nkeys v0.4.18
   github.com/nats-io/nkeys v0.5.1
   github.com/nats-io/nuid v1.0.1
   github.com/oklog/ulid v1.3.1
@@ -22896,7 +22892,6 @@ Components:
   golang.org/x/exp v0.0.0-20261014143641-f0251eb4aa3e
   golang.org/x/exp v0.0.0-20261211212107-2c960c75c82f
   golang.org/x/exp/slices v0.0.0-20261014143641-f0251eb4aa3e
-  golang.org/x/exp/slices v0.0.0-20261210151726-b1bff2ab1152
   golang.org/x/exp/slices v0.0.0-20261211212107-2c960c75c82f
   golang.org/x/mod/semver v0.42.0
   golang.org/x/mod/semver v0.44.0
@@ -26615,7 +26610,6 @@ Copyright 2014-2015 Stripe, Inc.
 NOTICE of github.com/aws/smithy-go, github.com/awslabs/operatorpkg
 Components:
   github.com/aws/smithy-go v1.28.5
-  github.com/aws/smithy-go v1.29.0
   github.com/aws/smithy-go v1.30.0
   github.com/awslabs/operatorpkg v0.0.0-20261030165915-63f6f735c934
 
@@ -26915,7 +26909,7 @@ limitations under the License.
 --------------------------------------------------------------------------------
 NOTICE of github.com/go-openapi/runtime
 Components:
-  github.com/go-openapi/runtime v0.33.6
+  github.com/go-openapi/runtime v0.34.0
 
 Copyright 2015-2025 go-swagger maintainers
 
@@ -36168,7 +36162,6 @@ limitations under the License.
 NOTICE of google.golang.org/grpc
 Components:
   google.golang.org/grpc v1.84.0
-  google.golang.org/grpc v1.85.1
   google.golang.org/grpc v1.86.0
 
 Copyright 2014 gRPC authors.
