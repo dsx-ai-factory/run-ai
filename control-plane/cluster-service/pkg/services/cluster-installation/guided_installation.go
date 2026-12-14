@@ -22,7 +22,6 @@ import (
 const (
 	fipsModeOff                  = "off"
 	guidedVersionPlaceholder     = "<VERSION>"
-	guidedBootstrapTokenPath     = "./bootstrap-token"
 	guidedNgcTokenPath           = "/path/to/ngc-token"
 	guidedDefaultControlPlaneUrl = "https://runai.example.com"
 	guidedDefaultDomain          = "cluster.example.com"
@@ -34,16 +33,15 @@ var guidedInstallationText string
 var guidedInstallationTemplate = template.Must(template.New("GuidedInstallationStr").Parse(strings.TrimSuffix(guidedInstallationText, "\n")))
 
 type guidedInstallationData struct {
-	IngressClass       string
-	Name               string
-	Version            string
-	Domain             string
-	ControlPlaneUrl    string
-	Uuid               string
-	BootstrapToken     string
-	BootstrapTokenPath string
-	NgcTokenPath       string
-	FipsMode           string
+	IngressClass    string
+	Name            string
+	Version         string
+	Domain          string
+	ControlPlaneUrl string
+	Uuid            string
+	BootstrapToken  string
+	NgcTokenPath    string
+	FipsMode        string
 }
 
 func (v *ClusterInstallServiceImpl) GetGuidedInstallationString(data *InstallationData) string {
@@ -59,16 +57,15 @@ func (v *ClusterInstallServiceImpl) GetGuidedInstallationString(data *Installati
 		fipsModeValue = yamlScalar(data.FipsMode)
 	}
 	return render(guidedInstallationTemplate, guidedInstallationData{
-		IngressClass:       yamlScalar(ingressClass),
-		Name:               yamlScalar(data.ClusterName),
-		Version:            yamlScalar(releaseTag(data)),
-		Domain:             yamlScalar(clusterDomain(data.RemoteClusterUrl)),
-		ControlPlaneUrl:    yamlScalar(controlPlaneUrl(data.Host)),
-		Uuid:               yamlScalar(data.Uuid),
-		BootstrapToken:     data.BootstrapToken,
-		BootstrapTokenPath: guidedBootstrapTokenPath,
-		NgcTokenPath:       guidedNgcTokenPath,
-		FipsMode:           fipsModeValue,
+		IngressClass:    yamlScalar(ingressClass),
+		Name:            yamlScalar(data.ClusterName),
+		Version:         yamlScalar(releaseTag(data)),
+		Domain:          yamlScalar(clusterDomain(data.RemoteClusterUrl)),
+		ControlPlaneUrl: yamlScalar(controlPlaneUrl(data.Host)),
+		Uuid:            yamlScalar(data.Uuid),
+		BootstrapToken:  yamlScalar(data.BootstrapToken),
+		NgcTokenPath:    guidedNgcTokenPath,
+		FipsMode:        fipsModeValue,
 	})
 }
 

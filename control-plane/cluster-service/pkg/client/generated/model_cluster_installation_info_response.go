@@ -23,7 +23,7 @@ var _ MappedNullable = &ClusterInstallationInfoResponse{}
 
 // ClusterInstallationInfoResponse struct for ClusterInstallationInfoResponse
 type ClusterInstallationInfoResponse struct {
-	// The installation commands for the requested installationType. For helm, the Helm commands. For installer, a script that saves the bootstrap token to a file, generates cluster.yaml with the cluster name, version, UID, control plane URL, and domain, and runs runai-installer install.
+	// The installation commands for the requested installationType. For helm, the Helm commands. For installer, a script that generates cluster.yaml with the cluster name, version, UID, bootstrap token, control plane URL, and domain, and runs runai-installer install.
 	InstallationStr string `json:"installationStr"`
 	RepositoryName  string `json:"repositoryName"`
 	ChartRepoURL    string `json:"chartRepoURL"`

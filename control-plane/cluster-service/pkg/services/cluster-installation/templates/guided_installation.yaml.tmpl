@@ -1,4 +1,3 @@
-echo '{{.BootstrapToken}}' > bootstrap-token
 cat > cluster.yaml <<'EOF'
 install:
   mode: runai_cluster_only
@@ -16,7 +15,7 @@ cluster:
   domain: {{.Domain}}
   controlPlaneUrl: {{.ControlPlaneUrl}}
   uid: {{.Uuid}}
-  bootstrapTokenPath: {{.BootstrapTokenPath}}{{if .FipsMode}}
+  bootstrapToken: {{.BootstrapToken}}{{if .FipsMode}}
   customHelmValues:
     global:
       fipsMode: {{.FipsMode}}{{end}}

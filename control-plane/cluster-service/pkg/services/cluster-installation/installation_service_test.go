@@ -614,7 +614,7 @@ var _ = Describe("GetGuidedInstallationString", func() {
 		service = clusterinstallation.NewClusterInstallService(mocks.NewHelmActions(GinkgoT()))
 	})
 
-	It("fills in the per-cluster values and saves the bootstrap token to a file", func() {
+	It("fills in the per-cluster values and writes the bootstrap token into the config", func() {
 		data := &clusterinstallation.InstallationData{
 			Version:          "3.1.0",
 			ClusterName:      "my-cluster",
@@ -626,8 +626,7 @@ var _ = Describe("GetGuidedInstallationString", func() {
 
 		result := service.GetGuidedInstallationString(data)
 
-		Expect(result).To(Equal(`echo 'secret-token' > bootstrap-token
-cat > cluster.yaml <<'EOF'
+		Expect(result).To(Equal(`cat > cluster.yaml <<'EOF'
 install:
   mode: runai_cluster_only
   connectivity: connected
@@ -644,7 +643,7 @@ cluster:
   domain: cluster.example.com
   controlPlaneUrl: https://runai.example.com
   uid: 6b0f2c1e-1111-2222-3333-444455556666
-  bootstrapTokenPath: ./bootstrap-token
+  bootstrapToken: secret-token
 
 prerequisites:
   gpuOperator:
@@ -736,9 +735,9 @@ EOF
 	)
 
 	It("writes the configured FIPS mode as a string", func() {
-		data := &clusterinstallation.InstallationData{Version: "3.1.0", FipsMode: "only"}
+		data := &clusterinstallation.InstallationData{Version: "3.1.0", FipsMode: "only", BootstrapToken: "secret-token"}
 
-		Expect(service.GetGuidedInstallationString(data)).To(ContainSubstring("  bootstrapTokenPath: ./bootstrap-token\n  customHelmValues:\n    global:\n      fipsMode: only\n"))
+		Expect(service.GetGuidedInstallationString(data)).To(ContainSubstring("  bootstrapToken: secret-token\n  customHelmValues:\n    global:\n      fipsMode: only\n"))
 	})
 
 	It("omits the FIPS block when no mode is configured", func() {
