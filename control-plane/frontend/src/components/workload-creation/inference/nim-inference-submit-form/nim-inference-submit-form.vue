@@ -107,10 +107,13 @@
           <hybrid-compute-resource-section
             v-if="showModelResources"
             :gpu-inventory="gpuInventory"
-            :require-gpu-type="isNimCatalogSource"
             :key="`hc-${sectionTemplates.selectedTemplates['compute-resource'].sectionKey}`"
             :render-key="sectionTemplates.selectedTemplates['compute-resource'].renderKey.toString()"
-            :selected-name="selectedRecommendation?.gpuType || sectionTemplates.selectedComputeName"
+            :selected-name="
+              selectedRecommendation
+                ? getGpuRecommendationLabel(selectedRecommendation)
+                : sectionTemplates.selectedComputeName
+            "
             :workload-spec="modelValue.spec"
             :project-node-types="clusterConfig.selectedProjectNodeTypes"
             :node-pools-resources="clusterConfig.projectNodePoolsResources"
@@ -297,6 +300,8 @@ import {
   applyGpuRecommendation,
   applyGpuSettings,
   getGpuSettings,
+  getGpuRecommendationId,
+  getGpuRecommendationLabel,
   getNimRecommendationRequest,
   gpuRecommendationToDrawerItem,
   type IGpuRecommendation,
@@ -457,11 +462,16 @@ export default defineComponent({
         gpuInventory,
         () => props.modelValue.projectId,
         () => nimRecommendationRequest.value,
+        () => ({
+          policy: props.policy?.policyData,
+          spec: props.modelValue.spec,
+          supportMultiFractionGpu: props.features.supportMultiFractionGpu,
+        }),
       ),
       gpuInventory,
       gpuInventoryProjectId,
       showModelResources,
-      isNimCatalogSource,
+      getGpuRecommendationLabel,
       nimRecommendationRequest,
     };
   },
@@ -502,6 +512,7 @@ export default defineComponent({
           recommendation.gpuType,
           spec.nodePools,
           this.policy?.policyData,
+          recommendation.gpuMemoryCapacityBytes,
         );
       }
       this.handleWorkloadSpecUpdate(spec);
@@ -511,7 +522,9 @@ export default defineComponent({
         this.$emit(EEmitName.ResetCompute);
         return;
       }
-      this.applyRecommendation(this.selectedRecommendation);
+      const id = getGpuRecommendationId(this.selectedRecommendation);
+      const current = this.gpuRecommendations.find((item) => getGpuRecommendationId(item) === id);
+      if (current) this.applyRecommendation(current);
     },
     clearCompute(): void {
       if (!this.previousGpuSettings) {
@@ -529,8 +542,7 @@ export default defineComponent({
       const selectedId = drawerAction.selectData?.id;
       if (selectedId?.startsWith(GPU_RECOMMENDATION_ID_PREFIX)) {
         if (this.uiState.applyingSelection) return;
-        const type = selectedId.slice(GPU_RECOMMENDATION_ID_PREFIX.length);
-        const recommendation = this.gpuRecommendations.find((item) => item.gpuType === type);
+        const recommendation = this.gpuRecommendations.find((item) => getGpuRecommendationId(item) === selectedId);
         if (!recommendation) return;
         this.previousGpuSettings ??= getGpuSettings(this.modelValue.spec);
         this.selectedRecommendation = recommendation;
@@ -614,7 +626,7 @@ export default defineComponent({
 .recommendations-hint {
   position: relative;
   color: var(--text-brand);
-  background: var(--bg-primary);
+  background: var(--bg-primary-default);
 }
 
 .recommendations-hint::before {

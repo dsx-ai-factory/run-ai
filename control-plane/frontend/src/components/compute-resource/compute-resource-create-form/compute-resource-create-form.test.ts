@@ -247,6 +247,67 @@ describe("compute-resource-create-form.vue", () => {
     }
   });
 
+  test.each([
+    { destinationType: "L4", expected: null },
+    { destinationType: "H100", expected: "H100" },
+  ])(
+    "keeps a selected GPU type only if it exists in the new scope ($destinationType)",
+    async ({ destinationType, expected }) => {
+      const inventory = [
+        { clusterId: "cluster", id: "a", name: "a", gpuTypes: [{ type: "H100", totalDevices: 1 }] },
+        { clusterId: "cluster", id: "b", name: "b", gpuTypes: [{ type: destinationType, totalDevices: 1 }] },
+      ];
+      const pools = vi.spyOn(clusterService, "getNodepoolsMinimal").mockResolvedValue(inventory);
+      getProject.mockImplementation(async (id) => ({
+        ...projectsMock[0],
+        clusterId: "cluster",
+        resources: [{ ...projectsMock[0].resources[0], nodePool: { id: id === "1" ? "a" : "b", name: "pool" } }],
+      }));
+      mockIsExist.mockResolvedValue(false);
+      try {
+        await computeCreateFormCmp.setData({
+          computeModel: {
+            meta: { name: "gpu-compute", scope: Scope.Project, projectId: 1 },
+            spec: { gpuDevicesRequest: 0, cpuCoreRequest: 1, cpuMemoryRequest: "80M" },
+          },
+        });
+        await flushPromises();
+        expect(computeCreateFormCmp.vm.gpuTypes).toEqual(["H100"]);
+        const picker = computeCreateFormCmp
+          .findAllComponents(RunaiSelect)
+          .find((select) => select.props("label") === "GPU type");
+        if (!picker) throw new Error("GPU type select component missing");
+        picker.vm.$emit("update:model-value", "H100");
+        await flushPromises();
+        expect(computeCreateFormCmp.vm.computeModel.spec.gpuType).toBe("H100");
+        let finish!: () => void;
+        pools.mockImplementationOnce(async () => {
+          await new Promise<void>((resolve) => {
+            finish = resolve;
+          });
+          return inventory;
+        });
+        const scope = computeCreateFormCmp.findComponent<DefineComponent>("[aid='runai-scope-section']");
+        scope.vm.$emit("changed-scope", { scope: Scope.Project, projectId: 25 });
+        await flushPromises();
+        await computeCreateFormCmp.vm.save();
+        expect(computeCreateFormCmp.emitted("submit")).toBeUndefined();
+        finish();
+        await flushPromises();
+        expect(computeCreateFormCmp.vm.gpuTypeOptions).toEqual([
+          { label: "Any", value: null },
+          { label: destinationType, value: destinationType },
+        ]);
+        await computeCreateFormCmp.vm.save();
+        const submitted = computeCreateFormCmp.emitted<[IUIComputeResourceCreation]>("submit")?.[0][0];
+        expect(submitted?.meta.projectId).toBe(25);
+        expect(submitted?.spec).toMatchObject({ gpuType: expected, gpuDevicesRequest: 0 });
+      } finally {
+        pools.mockRestore();
+      }
+    },
+  );
+
   test("isExists is called when submitting the form", async () => {
     mockIsExist.mockResolvedValue(false);
     const validModel: IUIComputeResourceCreation = {

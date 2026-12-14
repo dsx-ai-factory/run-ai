@@ -30,6 +30,7 @@ export interface IGpuRecommendation {
   gpuMemoryCapacityBytes: number;
   allocationType: RecommendationAllocationType;
   estimated: boolean;
+  hasMultipleCapacities?: boolean;
 }
 
 export function getNimRecommendationRequest(
@@ -45,11 +46,24 @@ export function getNimRecommendationRequest(
   if (segments.length === 2 && segments.every(Boolean)) return { clusterId, image: prefix + model, tag };
 }
 
+export function getGpuRecommendationId({ gpuType, gpuMemoryCapacityBytes }: IGpuRecommendation): string {
+  return GPU_RECOMMENDATION_ID_PREFIX + gpuType + ":" + gpuMemoryCapacityBytes;
+}
+
+export function getGpuRecommendationLabel({
+  gpuType,
+  gpuMemoryCapacityBytes,
+  hasMultipleCapacities,
+}: IGpuRecommendation): string {
+  return hasMultipleCapacities ? gpuType + " (" + formatGpuMemory(gpuMemoryCapacityBytes) + ")" : gpuType;
+}
+
 export function getGpuRecommendations(
   results: RecommendationResult[],
   projectGpus: NodepoolGpuTypeDetails[],
+  isAllowed: (recommendation: IGpuRecommendation) => boolean = () => true,
 ): IGpuRecommendation[] {
-  const byType = new Map<string, IGpuRecommendation>();
+  const byVariant = new Map<string, IGpuRecommendation>();
   for (const result of results) {
     const { gpuType, status, recommendation, gpuMemoryCapacityBytes } = result;
     if (status !== RecommendationStatus.Recommended || !recommendation || !gpuMemoryCapacityBytes) continue;
@@ -64,23 +78,32 @@ export function getGpuRecommendations(
     );
     if (!available) continue;
 
-    const previous = byType.get(gpuType);
+    const candidate = {
+      gpuType,
+      gpuCount,
+      gpuMemoryPerDeviceBytes,
+      gpuMemoryCapacityBytes,
+      allocationType,
+      estimated: result.estimated === true,
+      // Placement must distinguish capacities even if only one has a viable model profile.
+      hasMultipleCapacities: projectGpus.some(
+        (gpu) => gpu.type === gpuType && gpu.gpuMemoryBytes !== gpuMemoryCapacityBytes,
+      ),
+    };
+    if (!isAllowed(candidate)) continue;
+    const id = getGpuRecommendationId(candidate);
+    const previous = byVariant.get(id);
     if (
       !previous ||
       gpuCount < previous.gpuCount ||
       (gpuCount === previous.gpuCount && gpuMemoryPerDeviceBytes < previous.gpuMemoryPerDeviceBytes)
     ) {
-      byType.set(gpuType, {
-        gpuType,
-        gpuCount,
-        gpuMemoryPerDeviceBytes,
-        gpuMemoryCapacityBytes,
-        allocationType,
-        estimated: result.estimated === true,
-      });
+      byVariant.set(id, candidate);
     }
   }
-  return [...byType.values()].sort((a, b) => a.gpuType.localeCompare(b.gpuType));
+  return [...byVariant.values()].sort(
+    (a, b) => a.gpuType.localeCompare(b.gpuType) || a.gpuMemoryCapacityBytes - b.gpuMemoryCapacityBytes,
+  );
 }
 
 function formatGpuMemory(bytes: number): string {
@@ -98,8 +121,8 @@ export function gpuRecommendationToDrawerItem(recommendation: IGpuRecommendation
   const memory = formatGpuMemory(gpuMemoryPerDeviceBytes);
   const percent = sizingFormat.format((100 * gpuMemoryPerDeviceBytes) / gpuMemoryCapacityBytes) + "%";
   return {
-    id: GPU_RECOMMENDATION_ID_PREFIX + gpuType,
-    name: gpuType + " - Min resources",
+    id: getGpuRecommendationId(recommendation),
+    name: getGpuRecommendationLabel(recommendation) + " - Min resources",
     description:
       recommendation.allocationType === RecommendationAllocationType.Memory
         ? `${devices} ${percent} per device, ${formatGpuMemory(gpuMemoryCapacityBytes)}`
@@ -107,6 +130,9 @@ export function gpuRecommendationToDrawerItem(recommendation: IGpuRecommendation
     recommendation: { estimated },
     details: [
       { title: "GPU type", content: [gpuType] },
+      ...(recommendation.hasMultipleCapacities
+        ? [{ title: "GPU capacity", content: [formatGpuMemory(gpuMemoryCapacityBytes)] }]
+        : []),
       { title: "GPU devices", content: [String(gpuCount)] },
       { title: "GPU memory per device", content: [memory + " (" + percent + ")"] },
     ],
@@ -116,6 +142,7 @@ export function gpuRecommendationToDrawerItem(recommendation: IGpuRecommendation
 export function getGpuSettings(spec: IUISuperWorkloadSpec) {
   return {
     gpuType: spec.gpuType,
+    recommendedGpuCapacityBytes: spec.recommendedGpuCapacityBytes,
     nodePools: spec.nodePools,
     gpuDevicesRequest: spec.compute?.gpuDevicesRequest,
     gpuComputeMode: spec.compute?.gpuComputeMode,
@@ -128,8 +155,8 @@ export function getGpuSettings(spec: IUISuperWorkloadSpec) {
 }
 
 export function applyGpuSettings(spec: IUISuperWorkloadSpec, settings: ReturnType<typeof getGpuSettings>) {
-  const { gpuType, nodePools, ...compute } = settings;
-  return { ...spec, gpuType, nodePools, compute: { ...spec.compute, ...compute } };
+  const { gpuType, nodePools, recommendedGpuCapacityBytes, ...compute } = settings;
+  return { ...spec, gpuType, nodePools, recommendedGpuCapacityBytes, compute: { ...spec.compute, ...compute } };
 }
 
 export function applyGpuRecommendation(spec: IUISuperWorkloadSpec, recommendation: IGpuRecommendation) {
@@ -138,6 +165,9 @@ export function applyGpuRecommendation(spec: IUISuperWorkloadSpec, recommendatio
   const memory = memoryBytes % GB === 0 ? memoryBytes / GB + "G" : Math.ceil(memoryBytes / MB) + "M";
   return applyGpuSettings(spec, {
     gpuType: recommendation.gpuType,
+    recommendedGpuCapacityBytes: recommendation.hasMultipleCapacities
+      ? recommendation.gpuMemoryCapacityBytes
+      : undefined,
     nodePools: spec.nodePools,
     gpuDevicesRequest: recommendation.gpuCount,
     gpuComputeMode: spec.compute?.gpuComputeMode,

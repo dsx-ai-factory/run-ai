@@ -23,7 +23,7 @@
     </section>
     <q-item-section class="text-section row justify-center" :class="disabledClass">
       <template v-if="item.recommendation">
-        <q-badge class="recommendation-badge self-start" label="Recommended" />
+        <q-badge class="recommendation-badge text-b-body1-md self-start" label="Recommended" />
         <div class="recommendation-title row no-wrap items-start full-width">
           <span class="item-label text-b-h6-md col-shrink">{{ item.name }}</span>
           <gpu-recommendation-help class="recommendation-help col-auto" :estimated="item.recommendation.estimated" />
@@ -153,7 +153,7 @@ export default defineComponent({
     }
 
     &.focused {
-      background-color: var(--bg-primary-disabled);
+      background-color: var(--bg-primary-hover);
     }
   }
   .recommendation-icon {
@@ -163,8 +163,6 @@ export default defineComponent({
     padding: var(--space-3xs) var(--space-2xs);
     background-color: var(--bg-primary-pressed);
     color: var(--text-brand);
-    font-weight: 500;
-    line-height: 18px;
   }
   &:not(.workload-drawer-item--recommendation) .text-section {
     .item-label {

@@ -5,6 +5,7 @@
 
 <template>
   <runai-tooltip
+    aid="gpu-recommendation-help"
     class="runai-icon-btn--xsmall q-ml-xs"
     interactive
     tooltip-position="left"

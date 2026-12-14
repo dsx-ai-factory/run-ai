@@ -71,8 +71,7 @@
             unclearable
             emit-value
             selected-ellipsis
-            :model-value="selectedGpuType"
-            :rules="requireGpuType ? [validateGpuType] : []"
+            :model-value="workloadSpec.gpuType || 'any'"
             :options="gpuTypeOptions"
             :disable="sectionDisabled || policy?.rules?.gpuType?.canEdit === false"
             :loading="inventoryLoading"
@@ -103,8 +102,8 @@
           :node-pools-list-origin="ENodePoolsListOrigin.Project"
           :apply-policy-defaults="false"
           :selected-node-pools="defaultNodePools"
-          :all-node-pools="addablePoolNames"
-          :inventory="projectPools"
+          :all-node-pools="capacityPoolNames ?? addablePoolNames"
+          :inventory="schedulingInventory"
           :inventory-ready="inventoryReady"
           :gpu-type="hideGpuResources || workloadSpec.gpuType === 'any' ? undefined : workloadSpec.gpuType || undefined"
           :policy="nodePoolsPolicy"
@@ -324,7 +323,6 @@ export default defineComponent({
     },
     projectId: String,
     gpuInventory: Object as PropType<ReturnType<typeof useProjectGpuInventory>>,
-    requireGpuType: Boolean,
     clusterId: {
       type: String as PropType<string>,
       required: false,
@@ -399,11 +397,6 @@ export default defineComponent({
     );
   },
   computed: {
-    selectedGpuType(): string | null {
-      const type = this.workloadSpec.gpuType;
-      if (type && type !== "any") return type;
-      return this.requireGpuType ? null : "any";
-    },
     gpuTypeOptions() {
       const options = this.gpuTypes.map((value) => ({ label: value, value, disable: false }));
       // A saved type can outlive its inventory. Keep it visible when reopening a workload.
@@ -411,7 +404,7 @@ export default defineComponent({
       if (saved && saved !== "any" && !this.gpuTypes.includes(saved)) {
         options.push({ label: saved, value: saved, disable: true });
       }
-      return this.requireGpuType ? options : [{ label: "Any", value: "any" }, ...options];
+      return [{ label: "Any", value: "any" }, ...options];
     },
     gpuTypeSizingLabels(): string {
       const labels = this.gpuTypeOptions.map(({ label }) => label);
@@ -435,6 +428,22 @@ export default defineComponent({
     },
     nodeAffinities(): string[] {
       return this.policy?.rules?.nodeType?.options?.map((nt) => nt.value) || [];
+    },
+    capacityPoolNames() {
+      const { gpuType, recommendedGpuCapacityBytes } = this.workloadSpec;
+      if (
+        !gpuType ||
+        !recommendedGpuCapacityBytes ||
+        !this.inventoryReady ||
+        this.policy?.rules?.nodePools?.canEdit === false
+      )
+        return undefined;
+      return this.nodePoolsForGpuType(gpuType, this.addablePoolNames, this.policy, recommendedGpuCapacityBytes);
+    },
+    schedulingInventory() {
+      if (!this.capacityPoolNames) return this.projectPools;
+      const names = new Set(this.capacityPoolNames);
+      return this.projectPools.filter((pool) => names.has(pool.name));
     },
     nodePoolsPolicy(): IComputeSectionNodePoolsPolicy | null {
       return {
@@ -514,17 +523,20 @@ export default defineComponent({
     },
   },
   methods: {
-    validateGpuType(value: string | null): boolean | string {
-      return !this.resourcesModel.gpuDevicesRequest || (!!value && value !== "any") || "Select a GPU type";
+    gpuTypePriorities(gpuType?: string) {
+      const current = this.workloadSpec.nodePools;
+      if (this.sectionDisabled || this.hideSpecificSections?.nodes || this.disableFields?.nodePools) return current;
+      return this.nodePoolsForGpuType(gpuType, current, this.policy);
     },
     updateGpuType(value: string) {
       if (value === (this.workloadSpec.gpuType || "any")) return;
       const gpuType = value === "any" ? undefined : value;
-      const spec = { ...this.workloadSpec, gpuType };
-      if (!this.sectionDisabled && !this.hideSpecificSections?.nodes && !this.disableFields?.nodePools) {
-        spec.nodePools = this.nodePoolsForGpuType(gpuType, spec.nodePools, this.policy);
-      }
-      this.$emit("update", spec);
+      this.$emit("update", {
+        ...this.workloadSpec,
+        gpuType,
+        recommendedGpuCapacityBytes: undefined,
+        nodePools: this.gpuTypePriorities(gpuType),
+      });
     },
     updateGpuMode(gpuComputeMode: GpuComputeMode) {
       this.$emit("update", { ...this.workloadSpec, compute: { ...this.workloadSpec.compute, gpuComputeMode } });
@@ -583,11 +595,37 @@ export default defineComponent({
       this.$emit("update", { ...this.workloadSpec, nodeType });
     },
     updateNodePools(nodePools: Array<string>): void {
-      this.$emit("update", { ...this.workloadSpec, nodePools });
+      // Reset can restore defaults that predate a capacity-specific recommendation.
+      const names = this.capacityPoolNames && new Set(this.capacityPoolNames);
+      this.$emit("update", {
+        ...this.workloadSpec,
+        nodePools: names ? nodePools.filter((name) => names.has(name)) : nodePools,
+      });
     },
     onAutoScaleChanged(autoScaleData: IAutoScaleData): void {
       const autoscaling: AutoScaling = inferenceWorkloadUtil.convertAutoScaleUIToFlat(autoScaleData);
       this.$emit("update", { ...this.workloadSpec, autoscaling });
+    },
+  },
+  watch: {
+    // Applying or resetting a compute asset increments renderKey. Reopening a saved workload does not.
+    renderKey(_, __, onCleanup: (cleanup: () => void) => void) {
+      const { gpuType, nodePools } = this.workloadSpec;
+      if (!gpuType || gpuType === "any" || this.hideGpuResources) return;
+      const { projectId, clusterId } = this;
+      const apply = () => {
+        if (
+          this.projectId !== projectId ||
+          this.clusterId !== clusterId ||
+          this.workloadSpec.gpuType !== gpuType ||
+          this.workloadSpec.nodePools !== nodePools
+        )
+          return;
+        const priorities = this.gpuTypePriorities(gpuType);
+        if (priorities && priorities !== nodePools) this.updateNodePools(priorities);
+      };
+      if (this.inventoryReady) apply();
+      else onCleanup(this.$watch("inventoryReady", apply, { once: true }));
     },
   },
 });

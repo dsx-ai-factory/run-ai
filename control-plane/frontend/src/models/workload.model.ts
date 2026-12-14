@@ -664,6 +664,8 @@ export interface IUISuperWorkloadSpec
   extends Omit<SupersetSpec, "ports" | "exposedUrls" | "relatedUrls" | "storage" | "leader" | "worker"> {
   leader?: IUIDistributedWorkloadSpec;
   worker?: IUIDistributedWorkloadSpec;
+  // UI only. Disambiguates a selected GPU type that has multiple device capacities.
+  recommendedGpuCapacityBytes?: number;
   connections?: Array<IUIConnection>;
   storage?: IUIWorkloadStorageFields;
   mnnvl?: MnnvlMode | null;

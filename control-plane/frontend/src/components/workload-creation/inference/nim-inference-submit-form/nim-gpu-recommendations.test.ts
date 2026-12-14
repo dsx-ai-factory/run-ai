@@ -37,11 +37,12 @@ describe("NIM GPU recommendations", () => {
     expect(getNimRecommendationRequest("cluster", "docker.io/meta/llama:1")).toBeUndefined();
   });
 
-  it("keeps one smallest available allocation per type and matches memory and devices within one project node", () => {
+  it("keeps one smallest available allocation per type and capacity and matches memory and devices within one project node", () => {
     const wholeGpu = { allocationType: "gpu_count", gpuCount: 1, gpuMemoryPerDeviceBytes: 40e9 } as const;
     const results = [
       recommendation({ gpuMemoryCapacityBytes: 40e9, recommendation: wholeGpu }),
       recommendation({ gpuType: "A100" }),
+      recommendation({ recommendation: wholeGpu }),
       recommendation(),
       recommendation({ gpuType: "L4", status: "no_recommendation", recommendation: undefined }),
       recommendation({ gpuType: "A40", gpuMemoryCapacityBytes: 80e9, recommendation: { ...wholeGpu, gpuCount: 2 } }),
@@ -54,6 +55,7 @@ describe("NIM GPU recommendations", () => {
     ];
     const selected = getGpuRecommendations(results, projectGpus);
     expect(selected.map(({ gpuType, gpuMemoryPerDeviceBytes }) => [gpuType, gpuMemoryPerDeviceBytes])).toEqual([
+      ["H100", 40e9],
       ["H100", 39_000_000_001],
     ]);
   });

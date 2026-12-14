@@ -58,6 +58,17 @@ describe("workload-drawer-item.vue", () => {
     }
   });
 
+  it("lets users open recommendation help without selecting the recommendation", async () => {
+    const wrapper = mount(WorkloadDrawerItem, {
+      global: { plugins: [Quasar] },
+      props: { item: { ...item, recommendation: { estimated: true } } },
+    });
+
+    await wrapper.get('button[aid="gpu-recommendation-help"]').trigger("click");
+    expect(wrapper.emitted("item-clicked")).toBeUndefined();
+    wrapper.unmount();
+  });
+
   it("emits item-clicked event when item is clicked", async () => {
     const wrapper = mount(WorkloadDrawerItem, {
       global: {

@@ -80,7 +80,7 @@
               color="primary"
               aid="form-create-compute-btn"
               @click="save"
-              :loading="validating || submitting"
+              :loading="validating || submitting || checkingGpuType"
               :label="`${isEditMode ? 'save' : 'create'} compute resource`"
             />
           </div>
@@ -108,11 +108,9 @@ import {
   Scope,
   type ExtendedResource,
 } from "@/swagger-models/assets-service-client";
-import { NodepoolSortFilterFields } from "@/swagger-models/cluster-service-client";
 // Services
-import { clusterService } from "@/services/control-plane/cluster.service/cluster.service";
 import { orgUnitService } from "@/services/control-plane/org-unit.service/org-unit.service";
-import { filterUtil } from "@/utils/filter.util/filter.util";
+import { gpuTypesForPools, loadGpuPools } from "@/utils/gpu-inventory.util/gpu-inventory.util";
 import { scopeUtil } from "@/utils/scope.util";
 import { deepCopy } from "@/utils/common.util";
 // Stores
@@ -123,8 +121,6 @@ import { orgTreeService } from "@/services/control-plane/rbac/org-tree.service/o
 import { useAuthStore } from "@/stores/auth.store";
 import { assetsUtil } from "@/utils/assets.util/assets.util";
 import { useSettingStore } from "@/stores/setting.store";
-
-const NODE_POOL_PAGE_SIZE = 500;
 
 export interface ISectionValidation {
   resources: boolean;
@@ -186,6 +182,9 @@ export default defineComponent({
     this.computeForm = this.$refs.elComputeResourceForm as HTMLFormElement;
   },
   computed: {
+    checkingGpuType(): boolean {
+      return !this.isEditMode && this.gpuTypesLoading && !!this.computeModel.spec.gpuType;
+    },
     isScopeSelected(): boolean {
       return !!this.scopeModel.scope;
     },
@@ -243,36 +242,16 @@ export default defineComponent({
     },
   },
   methods: {
-    async loadGpuTypes(scope: Scope, scopeId: string): Promise<string[]> {
+    async loadGpuTypes(scope: Scope, scopeId: string, isCurrent: () => boolean): Promise<string[]> {
       const orgUnit =
         scope === Scope.Project
           ? await orgUnitService.getProject(scopeId)
           : scope === Scope.Department
             ? await orgUnitService.getDepartment(scopeId)
             : undefined;
-      const poolIds = orgUnit && new Set((orgUnit.resources ?? []).map(({ nodePool }) => nodePool?.id));
-      if (poolIds?.size === 0) return [];
-
       const clusterId = scope === Scope.Cluster ? scopeId : orgUnit?.clusterId;
-      const filters = clusterId
-        ? [filterUtil.getEqualsFilterString(NodepoolSortFilterFields.ClusterId, clusterId)]
-        : undefined;
-      const gpuTypes = new Set<string>();
-      for (let offset = 0; ; offset += NODE_POOL_PAGE_SIZE) {
-        const pools = await clusterService.getNodepoolsMinimal(
-          filters,
-          undefined,
-          undefined,
-          offset,
-          NODE_POOL_PAGE_SIZE,
-        );
-        for (const pool of pools) {
-          if (poolIds && !poolIds.has(pool.id)) continue;
-          for (const gpu of pool.gpuTypes ?? []) gpuTypes.add(gpu.type);
-        }
-        if (pools.length < NODE_POOL_PAGE_SIZE) break;
-      }
-      return [...gpuTypes].sort();
+      const pools = await loadGpuPools(clusterId, orgUnit ? (orgUnit.resources ?? []) : undefined, isCurrent);
+      return gpuTypesForPools(pools);
     },
     updateDescription(description: string): void {
       this.computeModel.meta.description = description;
@@ -314,6 +293,7 @@ export default defineComponent({
           this.showHint();
           return;
         }
+        if (this.checkingGpuType) return;
         this.prepareModelForRequest();
         this.$emit("submit", this.computeModel);
       } catch (error) {
@@ -355,7 +335,11 @@ export default defineComponent({
   watch: {
     scopeModel: {
       immediate: true,
-      async handler({ scope }: IScopeModel, _, onCleanup: (cleanup: () => void) => void) {
+      async handler(
+        { scope }: IScopeModel,
+        previous: IScopeModel | undefined,
+        onCleanup: (cleanup: () => void) => void,
+      ) {
         this.gpuTypes = [];
         this.gpuTypesLoading = false;
         this.gpuTypesUnavailable = false;
@@ -366,12 +350,20 @@ export default defineComponent({
         onCleanup(() => (active = false));
         this.gpuTypesLoading = true;
         try {
-          const types = await this.loadGpuTypes(scope, scopeId);
+          const types = await this.loadGpuTypes(scope, scopeId, () => active);
           if (active) this.gpuTypes = types;
         } catch {
           if (active) this.gpuTypesUnavailable = true;
         } finally {
-          if (active) this.gpuTypesLoading = false;
+          if (active) {
+            this.gpuTypesLoading = false;
+            // Preserve a saved type on initial load, but never submit a type from a previous scope.
+            const selected = this.computeModel.spec.gpuType;
+            const scopeChanged = previous && (scope !== previous.scope || scopeId !== scopeUtil.getScopeId(previous));
+            if (scopeChanged && !this.isEditMode && selected && !this.gpuTypes.includes(selected)) {
+              this.computeModel.spec.gpuType = null;
+            }
+          }
         }
       },
     },

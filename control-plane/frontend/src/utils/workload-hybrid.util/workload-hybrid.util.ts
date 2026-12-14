@@ -1796,7 +1796,7 @@ function combineSpecWithComputeAsset(
   computeFields: IUIComputeAssetFields | null | undefined,
 ): IUISuperWorkloadSpec {
   const { gpuType, ...compute } = computeFields ?? {};
-  return { ...spec, gpuType, compute: computeFields ? compute : computeFields };
+  return { ...spec, gpuType, recommendedGpuCapacityBytes: undefined, compute: computeFields ? compute : computeFields };
 }
 
 function combineWorkloadModelWithComputeDetails(

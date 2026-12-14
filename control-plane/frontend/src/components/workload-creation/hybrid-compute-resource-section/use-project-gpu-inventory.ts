@@ -4,11 +4,10 @@
  */
 import { computed, ref, watch } from "vue";
 import { orgUnitService } from "@/services/control-plane/org-unit.service/org-unit.service";
-import { clusterService } from "@/services/control-plane/cluster.service/cluster.service";
-import { NodepoolSortFilterFields, type NodepoolMinimal } from "@/swagger-models/cluster-service-client";
+import type { NodepoolMinimal } from "@/swagger-models/cluster-service-client";
 import type { StringOption } from "@/swagger-models/policy-service-client";
 import type { UnifiedPolicyInfoPerReplicaType } from "@/swagger-models/workloads-client";
-import { filterUtil } from "@/utils/filter.util/filter.util";
+import { gpuTypesForPools, loadGpuPools } from "@/utils/gpu-inventory.util/gpu-inventory.util";
 
 export function useProjectGpuInventory(
   cluster: () => string | undefined,
@@ -47,21 +46,8 @@ export function useProjectGpuInventory(
           // Project membership also applies to CPU-only pools and survives a GPU inventory read failure.
           projectResourceNames.value = resources.flatMap(({ nodePool }) => (nodePool?.name ? [nodePool.name] : []));
         }
-        const filter = [filterUtil.getEqualsFilterString(NodepoolSortFilterFields.ClusterId, clusterId)];
-        const pools: NodepoolMinimal[] = [];
-        const pageSize = 500;
-        while (current) {
-          const page = await clusterService.getNodepoolsMinimal(filter, undefined, undefined, pools.length, pageSize);
-          pools.push(...page);
-          if (page.length < pageSize) break;
-        }
-        if (!current) return;
-        if (resources) {
-          const ids = new Set(resources.map(({ nodePool }) => nodePool?.id));
-          inventory.value = pools.filter((pool) => ids.has(pool.id));
-        } else {
-          inventory.value = pools;
-        }
+        const pools = await loadGpuPools(clusterId, resources, () => current);
+        if (current) inventory.value = pools;
       } catch {
         if (current) failed.value = true;
       } finally {
@@ -77,9 +63,7 @@ export function useProjectGpuInventory(
     const allowed = new Set(allowedNames());
     return inventory.value.filter((pool) => allowed.has(pool.name));
   });
-  const gpuTypes = computed(() =>
-    [...new Set(projectPools.value.flatMap((pool) => pool.gpuTypes?.map((gpu) => gpu.type) || []))].sort(),
-  );
+  const gpuTypes = computed(() => gpuTypesForPools(projectPools.value));
   const addablePoolNames = computed(() => {
     const allowed = allowedNames() ?? [];
     if (!project()) return allowed;
@@ -92,6 +76,7 @@ export function useProjectGpuInventory(
     gpuType: string | undefined,
     current: string[] | null | undefined,
     policy?: UnifiedPolicyInfoPerReplicaType | null,
+    capacityBytes?: number,
   ) {
     const allowed = addablePoolNames.value;
     if (!allowed || !inventory.value || policy?.rules?.nodePools?.canEdit === false) return current;
@@ -101,11 +86,19 @@ export function useProjectGpuInventory(
     const priorities = new Set(initialOrder.filter((name) => allowedSet.has(name)));
     if (gpuType) {
       const matching = new Set(
-        projectPools.value.filter((pool) => pool.gpuTypes?.some((gpu) => gpu.type === gpuType)).map((pool) => pool.name),
+        projectPools.value
+          .filter((pool) =>
+            pool.gpuTypes?.some(
+              (gpu) => gpu.type === gpuType && (capacityBytes === undefined || gpu.gpuMemoryBytes === capacityBytes),
+            ),
+          )
+          .map((pool) => pool.name),
       );
       for (const name of allowed) {
         if (matching.has(name)) priorities.add(name);
       }
+      // A capacity-specific recommendation must also exclude incompatible saved priorities.
+      if (capacityBytes !== undefined) return [...priorities].filter((name) => matching.has(name));
     }
     return [...priorities];
   }

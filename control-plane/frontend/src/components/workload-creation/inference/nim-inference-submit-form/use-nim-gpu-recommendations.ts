@@ -8,13 +8,14 @@ import { catalogService } from "@/services/control-plane/catalog.service/catalog
 import type { RecommendationRequest, RecommendationResponse } from "@/swagger-models/catalog-service-client";
 import type { useProjectGpuInventory } from "@/components/workload-creation/hybrid-compute-resource-section/use-project-gpu-inventory";
 import { getGpuRecommendations } from "./nim-gpu-recommendations";
+import { isRecommendationAllowed, type IRecommendationContext } from "./nim-gpu-recommendation-policy";
 
 export function useNimGpuRecommendations(
   inventory: ReturnType<typeof useProjectGpuInventory>,
   project: () => string,
   request: () => RecommendationRequest | undefined,
+  context: () => IRecommendationContext,
 ) {
-  const projectGpus = computed(() => inventory.projectPools.value.flatMap((pool) => pool.gpuTypes ?? []));
   const results = ref<RecommendationResponse["results"]>([]);
   const recommendationLoading = ref(false);
   const recommendationFailed = ref(false);
@@ -42,7 +43,18 @@ export function useNimGpuRecommendations(
   );
 
   return {
-    gpuRecommendations: computed(() => getGpuRecommendations(results.value, projectGpus.value)),
+    gpuRecommendations: computed(() => {
+      const options = context();
+      const { policy, spec } = options;
+      const lockedPools =
+        policy?.rules?.nodePools?.canEdit === false ? (spec.nodePools ?? policy.defaults?.nodePools) : undefined;
+      const projectGpus = inventory.projectPools.value
+        .filter((pool) => !lockedPools?.length || lockedPools.includes(pool.name))
+        .flatMap((pool) => pool.gpuTypes ?? []);
+      return getGpuRecommendations(results.value, projectGpus, (candidate) =>
+        isRecommendationAllowed(candidate, options),
+      );
+    }),
     recommendationsLoading: computed(
       () => !!request() && (inventory.inventoryLoading.value || recommendationLoading.value),
     ),

@@ -95,6 +95,14 @@ describe("inference-workload.util", () => {
   });
 
   describe("getHybridInferenceModel", () => {
+    it("retains required node affinity for combining it with a selected GPU capacity", () => {
+      const nodeAffinityRequired = { nodeSelectorTerms: [{ matchExpressions: [{ key: "zone", operator: "Exists" }] }] };
+      const model = inferenceWorkloadUtil.getHybridInferenceModel({
+        spec: { worker: { nodeAffinityRequired } },
+      } as UnifiedWorkload);
+      expect(model.spec.nodeAffinityRequired).toEqual(nodeAffinityRequired);
+    });
+
     it("clears copied plaintext tokens while preserving credential references", () => {
       vi.spyOn(workloadHybridUtil, "getHybridBaseWorkloadModel").mockReturnValue({
         spec: {
@@ -1694,6 +1702,80 @@ describe("inference-workload.util", () => {
 
       expect(result.spec).toBeDefined();
       expect(result.spec?.replicas).toBe(1);
+    });
+  });
+
+  describe("recommended GPU capacity", () => {
+    const spec: IUISuperWorkloadSpec = {
+      image: "nvcr.io/nim/bigcode/starcoder2-7b",
+      servingPort: { protocol: "http", container: 8000 },
+      autoscaling: { minReplicas: 1, maxReplicas: 1 },
+      gpuType: "H100",
+      compute: { gpuDevicesRequest: 1 },
+      recommendedGpuCapacityBytes: 80 * 1024 ** 3,
+    };
+
+    it.each([
+      [80 * 1024 ** 3, ["85899345920", "81920"]],
+      [80_000_000_000, ["80000000000"]],
+      [1024 ** 2, ["1"]],
+      [1024 ** 4, ["1099511627776", "1048576"]],
+      [1024 ** 4 + 1024 ** 2, ["1099512676352"]],
+    ])("matches only exact node label representations of %i bytes", (recommendedGpuCapacityBytes, values) => {
+      const result = inferenceWorkloadUtil._getFlatInferenceSpecData({ ...spec, recommendedGpuCapacityBytes });
+      expect(result.nodeAffinityRequired).toEqual({
+        nodeSelectorTerms: [{ matchExpressions: [{ key: "nvidia.com/gpu.memory", operator: "In", values }] }],
+      });
+      expect(result).not.toHaveProperty("recommendedGpuCapacityBytes");
+    });
+
+    it("constrains every nonempty alternative without overwriting existing rules or changing the UI model", () => {
+      const zone = { key: "zone", operator: "In" as const, values: ["west"] };
+      const previous = { key: "nvidia.com/gpu.memory", operator: "Gt" as const, values: ["40960"] };
+      const memory = { key: "nvidia.com/gpu.memory", operator: "In", values: ["85899345920", "81920"] };
+      const model = {
+        name: "nim",
+        clusterId: "cluster",
+        projectId: "project",
+        spec: {
+          ...spec,
+          nodeAffinityRequired: {
+            nodeSelectorTerms: [
+              { matchExpressions: [zone] },
+              {},
+              { matchExpressions: [] },
+              { matchExpressions: [previous] },
+            ],
+          },
+        },
+      };
+      const original = deepCopy(model);
+      const result = inferenceWorkloadUtil.prepareInferenceFlatRequest(model);
+      expect(result.spec?.nodeAffinityRequired?.nodeSelectorTerms).toEqual([
+        { matchExpressions: [zone, memory] },
+        {},
+        { matchExpressions: [] },
+        { matchExpressions: [previous, memory] },
+      ]);
+      expect(model).toEqual(original);
+    });
+
+    it.each([{}, { nodeSelectorTerms: [] }])("preserves an empty selector %o", (nodeAffinityRequired) => {
+      const result = inferenceWorkloadUtil._getFlatInferenceSpecData({ ...spec, nodeAffinityRequired });
+      expect(result.nodeAffinityRequired).toEqual(nodeAffinityRequired);
+    });
+
+    it.each([
+      { recommendedGpuCapacityBytes: undefined },
+      { recommendedGpuCapacityBytes: 0 },
+      { gpuType: undefined },
+      { gpuType: "any" },
+      { compute: { gpuDevicesRequest: 0 } },
+      { compute: undefined },
+    ])("skips the capacity constraint for %o", (overrides) => {
+      const result = inferenceWorkloadUtil._getFlatInferenceSpecData({ ...spec, ...overrides });
+      expect(result.nodeAffinityRequired).toBeUndefined();
+      expect(result).not.toHaveProperty("recommendedGpuCapacityBytes");
     });
   });
 
