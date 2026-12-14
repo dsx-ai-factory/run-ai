@@ -17,7 +17,7 @@ NVIDIA Run:ai creates the snapshot from the workload itself. You do not create i
 
 1. Replicas that start before a snapshot exists start normally, without a snapshot, and load the model. This includes every replica the workload starts with. For example, if the minimum is two replicas, both start normally.
 2. When the first of these replicas becomes ready, NVIDIA Run:ai captures a snapshot from a copy of it. Snapshot runs the copy as a temporary capture pod, checkpoints it, and then deletes it. The replicas keep serving. The capture pod uses its own GPU until the capture ends.
-3. Replicas of the same version that start after the capture completes restore the snapshot. This includes the first replica after the workload scales down to zero. Replicas that start while the capture is still running start normally.
+3. Replicas of the same version that start after the capture completes restore the snapshot. See [When Replicas Restore](#when-replicas-restore).
 
 <Note>
 
@@ -27,7 +27,20 @@ The capture pod needs the same GPU resources as one replica, in addition to the 
 
 </Note>
 
-Each version of the workload has its own snapshot. When an update rolls out a new version, for example a new container image, its replicas start normally until a snapshot of the new version is captured. For an inference workload, a change to its replica settings also rolls out a new version.
+## When Replicas Restore
+
+A replica restores when its pod is created after the snapshot of its workload version is ready. Each version of the workload has its own snapshot, so an update that rolls out a new version needs a new capture.
+
+| When | The new replica |
+|---|---|
+| The autoscaler adds replicas, for example because concurrency rises above the target | Restores |
+| The workload scales up from zero | Restores. NVIDIA Run:ai keeps the newest snapshot while no replica runs |
+| A replica is replaced, for example after its pod is deleted, evicted, or preempted | Restores |
+| The workload starts, or replicas start while the capture is still running | Starts normally |
+| An update rolls out a new version, for example a new container image. For an inference workload, a change to its replica settings also rolls out a new version | Starts normally until the new version is captured |
+| The capture failed | Starts normally. NVIDIA Run:ai does not capture again until an update rolls out a new version |
+
+A restored replica runs only on nodes where Snapshot runs. If the workload's own node placement excludes those nodes, the replica starts normally.
 
 ## Requirements
 
@@ -1103,5 +1116,4 @@ If the capture of a snapshot that the workload uses fails, the workload status b
 
 ## Limitations
 
-* The replicas of each new workload version start without a snapshot until its snapshot is captured. This includes all the replicas the version starts with.
 * Snapshot works only with workloads that are snapshot ready, as described in [Prepare the Workload](#prepare-the-workload). It does not work with every inference workload in NVIDIA Run:ai.
