@@ -283,6 +283,10 @@ const (
 	// access is rejected, so a protected port needs the leader's oauth2-proxy sidecar there.
 	MinVersionDistributedInferenceStandaloneAuthProxy
 
+	// MinVersionWorkloadUpdateResults is the first cluster release that reports
+	// WorkloadRunner update results to workloads-manager.
+	MinVersionWorkloadUpdateResults
+
 	// NOTE -> Make sure to add the min version to the map below
 )
 
@@ -368,6 +372,7 @@ var clusterVersionToCapabilityMap = map[int]string{
 	MinVersionOAuth2ProxyTemplates:                      "3.0.18",
 	MinVersionVLLMTokenUsageMetrics:                     "3.1.0",
 	MinVersionDistributedInferenceStandaloneAuthProxy:   "3.1.0",
+	MinVersionWorkloadUpdateResults:                     "3.1.0",
 }
 
 // ClustersCacheConfig is a struct that holds the configuration for the clusters cache.

@@ -258,7 +258,7 @@ $guided-tour-animation-easing: cubic-bezier(0.25, 0.46, 0.45, 0.94);
     &::after,
     &::before {
       right: 100%;
-      top: 50%;
+      top: var(--guided-tour-arrow-offset, 50%);
     }
     &::after {
       border-right-color: white;
@@ -274,7 +274,7 @@ $guided-tour-animation-easing: cubic-bezier(0.25, 0.46, 0.45, 0.94);
     &::after,
     &::before {
       left: 100%;
-      top: 50%;
+      top: var(--guided-tour-arrow-offset, 50%);
     }
     &::after {
       border-left-color: white;
@@ -290,7 +290,7 @@ $guided-tour-animation-easing: cubic-bezier(0.25, 0.46, 0.45, 0.94);
     &::after,
     &::before {
       bottom: 100%;
-      left: 50%;
+      left: var(--guided-tour-arrow-offset, 50%);
     }
     &::after {
       border-bottom-color: white;
@@ -306,7 +306,7 @@ $guided-tour-animation-easing: cubic-bezier(0.25, 0.46, 0.45, 0.94);
     &::after,
     &::before {
       top: 100%;
-      left: 50%;
+      left: var(--guided-tour-arrow-offset, 50%);
     }
     &::after {
       border-top-color: white;
