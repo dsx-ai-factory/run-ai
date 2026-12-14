@@ -4,7 +4,8 @@ Compute resources are one type of [workload assets](overview.md). A compute reso
 
 A compute resource asset is a preconfigured building block that encapsulates all the specifications of compute requirements for the workload including:
 
-* GPU devices and GPU memory
+* GPU type, GPU devices, and GPU memory
+* GPU compute mode
 * CPU memory and CPU compute
 
 ## Compute Resource Table
@@ -63,6 +64,7 @@ To add a new compute resource:
 5. Enter a **name** for the compute resource. The name must be unique.
 6. Optional: Provide a **description** of the essence of the compute resource
 7. Set the resource types needed within a single node. The NVIDIA Run:ai Scheduler tries to match a single node that complies with the compute resource for each of the workload’s pods.
+   * **GPU type** - Optional: Select the GPU model that pods of workloads using this compute resource run on. The default, **Any**, places no restriction on the GPU model.
    *   **GPU devices** - The number of devices (physical GPUs) per pod. For example, if you requested 3 devices per pod and the running workload using this compute resource consists of 3 pods, there are 9 physical GPU devices used in total.
 
        <Note><p><strong>Note</strong></p><ul><li>When setting it to zero, the workload using this computer resource neither requests nor uses GPU resources while running.</li><li>You can set any number of GPU devices and specify the memory requirement to any portion size (1..100), or memory size value using GB or MB units per device.</li></ul></Note>
@@ -75,6 +77,7 @@ To add a new compute resource:
      *   Optional: Set the memory **Limit** - The maximum amount of GPU memory that is provisioned per device. This means that any pod of a running workload that uses this compute resource, receives **at most** this amount of GPU memory for each device(s) the pod utilizes. The limit value must be equal to or higher than the request.
 
          <Note><p><strong>Note</strong></p><ul><li>GPU memory limit is disabled by default. If you cannot see <strong>Limit</strong> in the compute resource form, then it must be enabled by your Administrator, under <strong>General settings</strong> → Resources → GPU resource optimization.</li><li>When a <strong>Limit</strong> is set and is bigger than the <strong>Request</strong>, the Scheduler allows each pod to reach the maximum amount of GPU memory in an opportunistic manner (only upon availability).</li><li>If the GPU memory <strong>Limit</strong> is bigger that the <strong>Request</strong>, the pod is prone to be killed by the NVIDIA Run:ai toolkit (out of memory signal). The greater the difference between the GPU memory used and the request, the higher the risk of being killed.</li><li>If GPU resource optimization is turned off, the minimum and maximum are in fact equal.</li></ul></Note>
+     * Select the **GPU compute mode** - How workloads sharing the same GPU divide the GPU compute between them. Select **Time-slicing** (the default) or **SM sharing**. For more information, refer to [GPU compute modes](../../platform-management/runai-scheduler/resource-optimization/compute-modes.md).
    * **CPU resources**
      * Select the units for the CPU compute (Cores / Millicores)
        * Set the CPU compute **Request** - The minimum amount of CPU compute that is provisioned per pod. This means that any pod of a running workload that uses this compute resource, receives this amount of CPU compute for each pod.

@@ -44,36 +44,6 @@ Some supported workload types require additional installation or cluster prepara
 ## Workload Priority and Preemption
 By default, supported workload types are assigned a priority and preemptibility based on their workload type. These defaults determine how workloads are scheduled relative to others within the same project, whether they can use over-quota resources, and whether they may be interrupted once running. You can override the defaults by configuring priority and preemptibility. For more details on the default values per workload type, see [Workload types default](workload-types/supported-workload-types.md#workload-types-defaults).
 
-## Setting GPU Fractions
-
-To enable GPU fractions for workloads submitted via YAML, use the following annotations to define the GPU fraction configuration. You can configure `gpu-fraction`, `gpu-memory`, or the NVIDIA-native `nvidia.com/container.<container-name>.gpu-memory.request` alternative. For concept details, deployment considerations, and a full example, see [GPU Fractions](../platform-management/runai-scheduler/resource-optimization/memory-fractions.md#setting-gpu-memory-fractions-via-yaml).
-
-GPU fractions can be assigned to only one container in the pod. By default, GPU fraction allocation is applied to the first container (index 0) in the pod. Set the `gpu-fraction-container-name` annotation to specify which container should consume the fractional GPU resources. The specified container can be the main container, a sidecar, or an init container, any container other than the default first container.
-
-| Variable | Input Format | Where to Set |
-| --- | --- | --- |
-| `gpu-fraction` | A portion of GPU memory as a double-precision floating-point number. Example: `0.25`, `0.75`. | Pod annotation (`metadata.annotations`) |
-| `gpu-memory` | Memory size in MiB. Example: `2500,` `4096`. The `gpu-memory` values are always in MiB. | Pod annotation (`metadata.annotations`) |
-| `gpu-fraction-num-devices` | The number of GPU devices to allocate using the specified `gpu-fraction` or `gpu-memory` value. Set this annotation only if you want to request multiple GPU devices. | Pod annotation (`metadata.annotations`) |
-| `gpu-fraction-container-name` | By default, GPU fraction allocation is applied to the first container (index 0) in the pod. Set this annotation to specify a different container to receive the GPU allocation. | Pod annotation (`metadata.annotations`) |
-| `nvidia.com/container.<container-name>.gpu-memory.request` | Memory size in Kubernetes resource quantity format. Example: `40G`. This is the official NVIDIA alternative to `gpu-memory`, and names the container directly instead of relying on `gpu-fraction-container-name`. | Pod annotation (`metadata.annotations`) |
-
-## Setting DRA Resource Claims
-
-To request hardware managed via Kubernetes [Dynamic Resource Allocation (DRA)](../platform-management/runai-scheduler/scheduling/concepts-and-principles.md#dynamic-resource-allocation-dra), reference a `ResourceClaim` or `ResourceClaimTemplate` in the pod spec. For the field reference and a full example, see the Kubernetes documentation on [scheduling DRA resources](https://kubernetes.io/docs/tasks/configure-pod-container/assign-resources/allocate-devices-dra/).
-
-## Setting Stale Gang Eviction Timeout
-
-For gang-scheduled workloads (for example, distributed training or distributed inference), set the `kai.scheduler/staleness-grace-period` annotation to override the cluster-wide default grace period before the Scheduler evicts a stale pod group. For concept details, see [Stale Gang Eviction](../platform-management/runai-scheduler/scheduling/concepts-and-principles.md#stale-gang-eviction).
-
-```yaml
-metadata:
-  annotations:
-    kai.scheduler/staleness-grace-period: "1m"
-```
-
-The value is a duration string, a number followed by a unit (`s`, `m`, or `h`), for example `30s`, `5m`, or `1h`. An invalid value is ignored, and the cluster-wide default applies. A negative value disables stale gang eviction for that pod group entirely.
-
 ## Creating a New Workload
 
 1. To create a workload, go to Workload manager → Workloads.
@@ -116,6 +86,92 @@ The value is a duration string, a number followed by a unit (`s`, `m`, or `h`), 
 
     For more information, see [Using GB200 NVL72 and Multi-Node NVLink Domains](../platform-management/aiinitiatives/resources/using-gb200.md).
 9. Click **CREATE WORKLOAD**
+
+## Configuring Scheduling and Resources
+
+The following scheduling and resource options can be defined in the YAML manifest of a supported workload type.
+
+### GPU Fractions
+
+To enable GPU fractions for workloads submitted via YAML, use the following annotations to define the GPU fraction configuration. You can configure `gpu-fraction`, `gpu-memory`, or the NVIDIA-native `nvidia.com/container.<container-name>.gpu-memory.request` alternative. For concept details, deployment considerations, and a full example, see [GPU Fractions](../platform-management/runai-scheduler/resource-optimization/memory-fractions.md#setting-gpu-memory-fractions-via-yaml).
+
+GPU fractions can be assigned to only one container in the pod. By default, GPU fraction allocation is applied to the first container (index 0) in the pod. Set the `gpu-fraction-container-name` annotation to specify which container should consume the fractional GPU resources. The specified container can be the main container, a sidecar, or an init container, any container other than the default first container.
+
+| Variable | Input Format | Where to Set |
+| --- | --- | --- |
+| `gpu-fraction` | A portion of GPU memory as a double-precision floating-point number. Example: `0.25`, `0.75`. | Pod annotation (`metadata.annotations`) |
+| `gpu-memory` | Memory size in MiB. Example: `2500,` `4096`. The `gpu-memory` values are always in MiB. | Pod annotation (`metadata.annotations`) |
+| `gpu-fraction-num-devices` | The number of GPU devices to allocate using the specified `gpu-fraction` or `gpu-memory` value. Set this annotation only if you want to request multiple GPU devices. | Pod annotation (`metadata.annotations`) |
+| `gpu-fraction-container-name` | By default, GPU fraction allocation is applied to the first container (index 0) in the pod. Set this annotation to specify a different container to receive the GPU allocation. | Pod annotation (`metadata.annotations`) |
+| `nvidia.com/container.<container-name>.gpu-memory.request` | Memory size in Kubernetes resource quantity format. Example: `40G`. This is the official NVIDIA alternative to `gpu-memory`, and names the container directly instead of relying on `gpu-fraction-container-name`. | Pod annotation (`metadata.annotations`) |
+
+To set a memory Limit or a GPU compute mode, use the annotations described in [Dynamic GPU Memory Fractions](../platform-management/runai-scheduler/resource-optimization/dynamic-memory-fractions.md#setting-dynamic-gpu-memory-fractions-via-yaml) and [GPU Compute Modes](../platform-management/runai-scheduler/resource-optimization/compute-modes.md#setting-the-gpu-compute-mode). The following examples combine them:
+
+* Requests a portion of GPU memory with a Limit, SM-sharing, and two node pools:
+
+  ```yaml
+  metadata:
+    annotations:
+      runai-nodepools: "pool-a pool-b"
+      gpu-fraction: "0.5"
+      gpu-fraction-num-devices: "1"
+      gpu-fraction-container-name: "main"
+      kai.scheduler/container.main.gpu-memory.portion.limit: "0.8"
+      nvidia.com/container.main.gpu-compute.mode: "sm-sharing"
+  ```
+
+* Requests an absolute amount of GPU memory with a Limit and time-slicing:
+
+  ```yaml
+  metadata:
+    annotations:
+      nvidia.com/container.main.gpu-memory.request: "40G"
+      nvidia.com/container.main.gpu-memory.limit: "60G"
+      nvidia.com/container.main.gpu-compute.mode: "time-slicing"
+  ```
+
+### Node Pools
+
+To run the workload on specific [node pools](../platform-management/aiinitiatives/resources/node-pools.md), set the `runai-nodepools` annotation on the pod. The value is a list of node pool names separated by a single space. The first node pool in the list has the highest priority. If the annotation is not set, the workload uses the default node pools of its project, or the default node pool if the project has none.
+
+```yaml
+metadata:
+  annotations:
+    runai-nodepools: "pool-a pool-b"
+```
+
+### GPU Type
+
+To run the workload on a specific GPU model, set a required node affinity on the `nvidia.com/gpu.product` label. The value must be the exact GPU model string of the node, for example `NVIDIA-H100-80GB-HBM3`.
+
+```yaml
+spec:
+  affinity:
+    nodeAffinity:
+      requiredDuringSchedulingIgnoredDuringExecution:
+        nodeSelectorTerms:
+          - matchExpressions:
+              - key: nvidia.com/gpu.product
+                operator: In
+                values:
+                  - NVIDIA-H100-80GB-HBM3
+```
+
+### DRA Resource Claims
+
+To request hardware managed via Kubernetes [Dynamic Resource Allocation (DRA)](../platform-management/runai-scheduler/scheduling/concepts-and-principles.md#dynamic-resource-allocation-dra), reference a `ResourceClaim` or `ResourceClaimTemplate` in the pod spec. For the field reference and a full example, see the Kubernetes documentation on [scheduling DRA resources](https://kubernetes.io/docs/tasks/configure-pod-container/assign-resources/allocate-devices-dra/).
+
+### Stale Gang Eviction Timeout
+
+For gang-scheduled workloads (for example, distributed training or distributed inference), set the `kai.scheduler/staleness-grace-period` annotation to override the cluster-wide default grace period before the Scheduler evicts a stale pod group. For concept details, see [Stale Gang Eviction](../platform-management/runai-scheduler/scheduling/concepts-and-principles.md#stale-gang-eviction).
+
+```yaml
+metadata:
+  annotations:
+    kai.scheduler/staleness-grace-period: "1m"
+```
+
+The value is a duration string, a number followed by a unit (`s`, `m`, or `h`), for example `30s`, `5m`, or `1h`. An invalid value is ignored, and the cluster-wide default applies. A negative value disables stale gang eviction for that pod group entirely.
 
 ## Managing and Monitoring
 

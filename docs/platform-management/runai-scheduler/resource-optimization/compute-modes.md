@@ -76,7 +76,23 @@ GPU compute modes require the following on every GPU node in the cluster. GPU no
 
 ## Setting the GPU Compute Mode
 
-The compute mode is set per workload. In the UI, select **Time-slicing** or **SM sharing** in the **Compute resources** section of the workload form. In the CLI, use the `--gpu-compute-mode` flag with `time-slicing` or `sm-sharing`. In the API, set the `gpuComputeMode` field in the `compute` section of the workload spec. When you submit directly in YAML, use the `nvidia.com/container.<container-name>.gpu-compute.mode` annotation. Set this in addition to the [GPU memory fraction](memory-fractions.md) or [dynamic GPU memory fraction](dynamic-memory-fractions.md) request - the compute mode has no effect without a memory fraction already requested on the same container. After the workload is submitted, the compute mode is visible in the workload's [YAML tab](../../../workloads-in-nvidia-run-ai/workloads.md#yaml). For a full step-by-step walkthrough of each interface, refer to [Launching Workloads with GPU Compute Modes](quick-starts/compute-modes-quickstart.md).
+The compute mode is set per workload. For native workloads, set it when you submit through the UI, the CLI, or the API. For workloads submitted directly in YAML, set it with the `nvidia.com/container.<container-name>.gpu-compute.mode` annotation. Set this in addition to the [GPU memory fraction](memory-fractions.md) or [dynamic GPU memory fraction](dynamic-memory-fractions.md) request - the compute mode has no effect without a memory fraction already requested on the same container. After the workload is submitted, the compute mode is visible in the workload's [YAML tab](../../../workloads-in-nvidia-run-ai/workloads.md#yaml). For a full step-by-step walkthrough of each interface, refer to [Launching Workloads with GPU Compute Modes](quick-starts/compute-modes-quickstart.md).
+
+### Setting the GPU Compute Share
+
+By default, workloads sharing a GPU split the compute equally, as described in [How the Modes Differ](#how-the-modes-differ). For native workloads submitted through the API, you can also set an explicit compute share, as a Request that is guaranteed to the workload and an optional Limit that caps it. This is the same Request and Limit model as [dynamic GPU memory fractions](dynamic-memory-fractions.md).
+
+* **Time-slicing** - Set `gpuComputePortionRequest` in the `compute` section of the workload spec, as a percentage from 1 to 99 of the GPU time. Optionally set `gpuComputePortionLimit` to cap the share.
+* **SM-sharing** - Request a number of chunks. [Field name to be added.]
+
+<Note>
+
+**Note**
+
+* The compute share is intended for advanced users who understand how GPU compute is divided. For how chunks work, refer to the [NVIDIA MPS documentation](https://docs.nvidia.com/deploy/mps/latest/index.html).
+* The compute share is not available in the UI, the CLI, or for workloads submitted via YAML.
+
+</Note>
 
 ### Annotation Reference
 
