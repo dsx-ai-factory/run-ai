@@ -6650,6 +6650,7 @@ Components:
   github.com/klauspost/compress/zstd/internal/xxhash v1.20.1
   github.com/klauspost/compress/zstd/internal/xxhash v1.20.3
   github.com/klauspost/compress/zstd/internal/xxhash v1.20.5
+  github.com/klauspost/compress/zstd/internal/xxhash v1.21.0
 
 Copyright (c) 2016 Caleb Spare
 
@@ -12425,6 +12426,7 @@ Components:
   github.com/klauspost/compress v1.20.1
   github.com/klauspost/compress v1.20.3
   github.com/klauspost/compress v1.20.5
+  github.com/klauspost/compress v1.21.0
 
 Copyright (c) 2012 The Go Authors. All rights reserved.
 Copyright (c) 2019 Klaus Post. All rights reserved.
@@ -12737,6 +12739,7 @@ License Text(https://spdx.org/licenses/BSD-3-Clause.html)
 Components:
   github.com/klauspost/compress/s2 v1.20.3
   github.com/klauspost/compress/s2 v1.20.5
+  github.com/klauspost/compress/s2 v1.21.0
 
 Copyright (c) 2011 The Snappy-Go Authors. All rights reserved.
 Copyright (c) 2019 Klaus Post. All rights reserved.
@@ -18185,9 +18188,11 @@ Components:
   google.golang.org/genproto/googleapis/api/httpbody v0.0.0-20261012220534-4341edf3f941
   google.golang.org/genproto/googleapis/api/httpbody v0.0.0-20261104224025-d1e00e9f33ab
   google.golang.org/genproto/googleapis/api/httpbody v0.0.0-20261208174415-ec42e8b014cb
+  google.golang.org/genproto/googleapis/api/httpbody v0.0.0-20261214173527-5f09e1c32006
   google.golang.org/genproto/googleapis/rpc v0.0.0-20261012220534-4341edf3f941
   google.golang.org/genproto/googleapis/rpc v0.0.0-20261104224025-d1e00e9f33ab
   google.golang.org/genproto/googleapis/rpc v0.0.0-20261208174415-ec42e8b014cb
+  google.golang.org/genproto/googleapis/rpc v0.0.0-20261214173527-5f09e1c32006
   google.golang.org/genproto/googleapis/rpc/status v0.0.0-20261104224025-d1e00e9f33ab
   google.golang.org/genproto/googleapis/type v0.0.0-20260904194346-d0f1323225a4
   google.golang.org/genproto/googleapis/type v0.0.0-20261208174415-ec42e8b014cb
@@ -18891,6 +18896,7 @@ License Text(https://spdx.org/licenses/Apache-2.0.html)
 Components:
   github.com/aws/smithy-go/ptr v1.28.5
   github.com/aws/smithy-go/ptr v1.30.0
+  github.com/aws/smithy-go/ptr v1.30.1
   github.com/awslabs/operatorpkg v0.0.0-20261030165915-63f6f735c934
   github.com/russellhaering/goxmldsig v1.6.1
   github.com/santhosh-tekuri/jsonschema/v6 v6.0.2
@@ -19675,7 +19681,7 @@ Copyright the authors of github.com/envoyproxy/go-control-plane/envoy, github.co
 License Text(https://spdx.org/licenses/Apache-2.0.html)
 Components:
   github.com/envoyproxy/go-control-plane/envoy v1.39.0
-  github.com/envoyproxy/go-control-plane/envoy v1.40.1-0.20261213043247-eaae2ef67457
+  github.com/envoyproxy/go-control-plane/envoy v1.40.1-0.20261214014304-cc9511831a1e
   github.com/go-logr/logr v1.4.4
   github.com/go-logr/zapr v1.3.0
   github.com/go-logr/zerologr v1.2.3
@@ -22752,8 +22758,10 @@ Components:
   golang.org/x/exp v0.0.0-20260410095643-746e56fc9e2f
   golang.org/x/exp v0.0.0-20261014143641-f0251eb4aa3e
   golang.org/x/exp v0.0.0-20261211212107-2c960c75c82f
+  golang.org/x/exp v0.0.0-20261214193729-c46b427933ef
   golang.org/x/exp/slices v0.0.0-20261014143641-f0251eb4aa3e
   golang.org/x/exp/slices v0.0.0-20261211212107-2c960c75c82f
+  golang.org/x/exp/slices v0.0.0-20261214193729-c46b427933ef
   golang.org/x/mod/semver v0.42.0
   golang.org/x/mod/semver v0.44.0
   golang.org/x/net v0.59.0
@@ -25077,8 +25085,10 @@ Components:
   github.com/klauspost/compress/internal/snapref v1.20.1
   github.com/klauspost/compress/internal/snapref v1.20.3
   github.com/klauspost/compress/internal/snapref v1.20.5
+  github.com/klauspost/compress/internal/snapref v1.21.0
   github.com/klauspost/compress/snappy v1.20.3
   github.com/klauspost/compress/snappy v1.20.5
+  github.com/klauspost/compress/snappy v1.21.0
 
 Copyright (c) 2011 The Snappy-Go Authors. All rights reserved.
 
@@ -26502,6 +26512,7 @@ NOTICE of github.com/aws/smithy-go, github.com/awslabs/operatorpkg
 Components:
   github.com/aws/smithy-go v1.28.5
   github.com/aws/smithy-go v1.30.0
+  github.com/aws/smithy-go v1.30.1
   github.com/awslabs/operatorpkg v0.0.0-20261030165915-63f6f735c934
 
 Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
