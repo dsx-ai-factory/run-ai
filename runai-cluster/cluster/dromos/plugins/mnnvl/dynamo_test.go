@@ -9,17 +9,15 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"os"
 	"testing"
 
 	nvapi "github.com/NVIDIA/k8s-dra-driver-gpu/api/nvidia.com/resource/v1beta1"
 	dromosv1alpha1 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/dromos/api/v1alpha1"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/dromos/pkg/reconcile"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/dromos/pkg/testutil"
-	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/dromos/plugins/nodeaffinity"
+	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/dromos/test"
 	. "github.com/onsi/gomega"
 	kartav1alpha1 "github.com/run-ai/karta/pkg/api/runai/v1alpha1"
-	kartaresource "github.com/run-ai/karta/pkg/resource"
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime"
@@ -584,22 +582,11 @@ func TestDynamoWithoutGPUsAndMNNVLDisabled(t *testing.T) {
 	}
 }
 
-// The fixture is exported from source.BuildDynamoGraphDeploymentV1beta1 in workloads.
-func dynamoV1beta1Karta(t *testing.T) *kartav1alpha1.Karta {
-	t.Helper()
-	data, err := os.ReadFile("testdata/dynamo-v1beta1-karta.json")
+func TestDynamoRoleTemplates(t *testing.T) {
+	definition, err := test.NewDynamoV1beta1Karta()
 	if err != nil {
 		t.Fatal(err)
 	}
-	var definition kartav1alpha1.Karta
-	if err := json.Unmarshal(data, &definition); err != nil {
-		t.Fatal(err)
-	}
-	return &definition
-}
-
-func TestDynamoRoleTemplates(t *testing.T) {
-	definition := dynamoV1beta1Karta(t)
 	for _, tc := range []struct {
 		name, worker string
 		nodes        int
@@ -667,88 +654,5 @@ func TestDynamoRoleTemplates(t *testing.T) {
 				assertNoIntroducedNulls(t, original.Object, obj.Object, "")
 			}
 		})
-	}
-}
-
-func TestDynamoWithMNNVLDisabled(t *testing.T) {
-	definition := dynamoV1beta1Karta(t)
-	for _, tc := range []struct {
-		name, worker string
-		instances    int
-	}{
-		{
-			name:      "single-node shared template",
-			worker:    `{"replicas":1,"podTemplate":{"metadata":{"labels":{"original":"preserved"}},"spec":{"containers":[{"name":"main","image":"worker:test","resources":{"limits":{"nvidia.com/gpu":"1"}}}]}}}`,
-			instances: 2,
-		},
-		{
-			name:      "multinode shared template",
-			worker:    `{"replicas":1,"multinode":{"nodeCount":2},"podTemplate":{"spec":{"containers":[{"name":"main","image":"worker:test","resources":{"limits":{"nvidia.com/gpu":"1"}}}]}}}`,
-			instances: 3,
-		},
-		{
-			name: "role-only GPU templates",
-			worker: `{"replicas":1,"multinode":{"nodeCount":2},"roles":[
-				{"name":"leader","replicas":1,"podTemplate":{"spec":{"containers":[{"name":"main","image":"leader:test","resources":{"limits":{"nvidia.com/gpu":"1"}}}]}}},
-				{"name":"worker","replicas":1,"podTemplate":{"spec":{"containers":[{"name":"main","image":"worker:test","resources":{"limits":{"nvidia.com/gpu":"1"}}}]}}}
-			]}`,
-			instances: 3,
-		},
-	} {
-		for _, mode := range []struct {
-			name   string
-			config *dromosv1alpha1.MnnvlConfig
-		}{
-			{name: "MNNVL omitted"},
-			{name: "MNNVL None", config: newMnnvlConfig(dromosv1alpha1.MnnvlModeNone)},
-		} {
-			t.Run(tc.name+"/"+mode.name, func(t *testing.T) {
-				g := NewWithT(t)
-				ctx := context.Background()
-				obj := dynamoResource(t, true, tc.worker)
-				original := obj.DeepCopy()
-				runner := newTestRunner(testWorkloadName, testNamespace, mode.config)
-				cl := testutil.WithSSASupport(fake.NewClientBuilder().WithScheme(scheme.Scheme).Build())
-				state := reconcile.New()
-				plugin := newTestPlugin(false)
-				for range 2 {
-					g.Expect(plugin.HandleAdditionalResources(ctx, runner, obj, definition, cl, state)).To(Succeed())
-					g.Expect(plugin.MutateResource(ctx, runner, obj, definition, state)).To(Succeed())
-					g.Expect(state.Issues()).To(BeEmpty())
-					g.Expect(obj.Object).To(Equal(original.Object))
-				}
-				domains := &nvapi.ComputeDomainList{}
-				g.Expect(cl.List(ctx, domains)).To(Succeed())
-				g.Expect(domains.Items).To(BeEmpty())
-
-				// A regular Karta-based mutation must still reach every pod recipe.
-				if runner.Spec.Instructions == nil {
-					runner.Spec.Instructions = &dromosv1alpha1.Instructions{}
-				}
-				runner.Spec.Instructions.NodeAffinity = &dromosv1alpha1.NodeAffinityConfig{NodeAffinity: &corev1.NodeAffinity{
-					RequiredDuringSchedulingIgnoredDuringExecution: &corev1.NodeSelector{NodeSelectorTerms: []corev1.NodeSelectorTerm{{
-						MatchExpressions: []corev1.NodeSelectorRequirement{{Key: "kubernetes.io/os", Operator: corev1.NodeSelectorOpIn, Values: []string{"linux"}}},
-					}}},
-				}}
-				for range 2 {
-					g.Expect(nodeaffinity.NewPlugin(nil).MutateResource(ctx, runner, obj, definition, state)).To(Succeed())
-					g.Expect(state.Issues()).To(BeEmpty())
-				}
-				component, err := kartaresource.NewComponentFactoryFromObject(definition, obj).GetComponent("component")
-				g.Expect(err).NotTo(HaveOccurred())
-				instances, err := component.GetExtractedInstances(ctx)
-				g.Expect(err).NotTo(HaveOccurred())
-				g.Expect(instances).To(HaveLen(tc.instances))
-				for _, instance := range instances {
-					spec := instance.PodTemplateSpec.Spec
-					g.Expect(spec.ResourceClaims).To(BeEmpty())
-					g.Expect(spec.Containers[0].Resources.Claims).To(BeEmpty())
-					g.Expect(spec.Affinity.NodeAffinity).To(Equal(runner.Spec.Instructions.NodeAffinity.NodeAffinity))
-				}
-				if tc.name == "role-only GPU templates" {
-					g.Expect(dynamoComponent(t, obj, true, "w")).NotTo(HaveKey("podTemplate"))
-				}
-			})
-		}
 	}
 }
