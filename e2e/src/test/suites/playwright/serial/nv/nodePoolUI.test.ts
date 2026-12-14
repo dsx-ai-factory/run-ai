@@ -337,7 +337,8 @@ test.describe(`Node Pool UI E2E Tests, tags: ${tags.tool.ui} ${tags.resource.wor
                     nodePoolList: nodePoolList,
                     nodeAffinity: nodeAffinity,
                     envTemplate: envTemplate,
-                    computeTemplate: computeTemplate
+                    computeTemplate: computeTemplate,
+                    preemptibility: 'Preemptible'
                 });
                 // Preserve cleanup targets if a later submission or status wait fails.
                 currentWorkloadNames.push(workloadName);
