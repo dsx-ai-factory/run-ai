@@ -228,7 +228,7 @@ Dependencies
 | `k8s.io/utils` | v0.0.0-20260507154919-ff6756f316d2 | Apache-2.0 | https://pkg.go.dev/k8s.io/utils@v0.0.0-20260507154919-ff6756f316d2?tab=licenses |
 | `k8s.io/utils/internal/third_party/forked/golang` | v0.0.0-20260507154919-ff6756f316d2 | BSD-3-Clause | https://pkg.go.dev/k8s.io/utils@v0.0.0-20260507154919-ff6756f316d2?tab=licenses |
 | `knative.dev/networking/pkg` | v0.0.0-20260120131110-a7cdca238a0d | Apache-2.0 | https://pkg.go.dev/knative.dev/networking@v0.0.0-20260120131110-a7cdca238a0d?tab=licenses |
-| `knative.dev/pkg` | v0.0.0-20260120122510-4a022ed9999a | Apache-2.0 | https://pkg.go.dev/knative.dev/pkg@v0.0.0-20260120122510-4a022ed9999a?tab=licenses |
+| `knative.dev/pkg` | v0.0.0-20260531000007-52dbd5ece63f | Apache-2.0 | https://pkg.go.dev/knative.dev/pkg@v0.0.0-20260531000007-52dbd5ece63f?tab=licenses |
 | `knative.dev/serving/pkg` | v0.48.1 | Apache-2.0 | https://pkg.go.dev/knative.dev/serving@v0.48.1?tab=licenses |
 | `nhooyr.io/websocket` | v1.8.11 | ISC | https://pkg.go.dev/nhooyr.io/websocket@v1.8.11?tab=licenses |
 | `sigs.k8s.io/controller-runtime` | v0.23.3 | Apache-2.0 | https://pkg.go.dev/sigs.k8s.io/controller-runtime@v0.23.3?tab=licenses |
