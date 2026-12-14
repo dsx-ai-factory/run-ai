@@ -23,7 +23,7 @@
       @validation-state-changed="cpuResourcesHasError = $event"
       section-title="Set the resources"
     >
-      <template #top-left>
+      <template #gpu-type>
         <slot name="gpu-type" />
       </template>
     </compute-resource-section-layout>

@@ -52,7 +52,6 @@
                 :hint="gpuTypesUnavailable ? 'GPU types could not be loaded' : undefined"
                 emit-value
                 stack-label
-                hide-bottom-space
                 selected-ellipsis
                 @update:model-value="computeModel.spec.gpuType = $event"
               />

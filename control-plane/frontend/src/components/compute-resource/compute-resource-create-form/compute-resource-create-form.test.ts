@@ -228,6 +228,9 @@ describe("compute-resource-create-form.vue", () => {
       });
       await flushPromises();
 
+      const resources = computeCreateFormCmp.get(".compute-resource-section-layout .left-panel .runai-section");
+      expect(computeCreateFormCmp.findAll("[aid='compute-resource-gpu-type']")).toHaveLength(1);
+      expect(resources.text()).toMatch(/Set the resources.*GPU type.*GPU devices/s);
       expect(computeCreateFormCmp.get("[aid='compute-resource-gpu-type']").text()).toContain(saved ?? "Any");
       const picker = computeCreateFormCmp
         .findAllComponents(RunaiSelect)
