@@ -792,6 +792,13 @@ var _ = Describe("NewInstallerFactory", func() {
 		Entry("empty defaults to helm", api.ClusterInstallationTypeEnum(""), clusterinstallation.HelmInstaller{}),
 	)
 
+	It("fails to render an unknown type through the service", func() {
+		svc := clusterinstallation.NewClusterInstallService(nil)
+		out, err := svc.GetInstallationString(api.ClusterInstallationTypeEnum("docker"), &clusterinstallation.InstallationData{})
+		Expect(err).To(HaveOccurred())
+		Expect(out).To(BeEmpty())
+	})
+
 	It("rejects an unknown type", func() {
 		_, err := clusterinstallation.NewInstallerFactory(api.ClusterInstallationTypeEnum("docker"))
 		Expect(err).To(HaveOccurred())
