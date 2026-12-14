@@ -197,3 +197,22 @@ describe("Guided Tour Service - Scroll Behavior", () => {
     });
   });
 });
+
+describe("scroll lock keys", () => {
+  it("blocks Space on the page but leaves it to a focused control", () => {
+    const state = {} as Parameters<typeof guidedTourService.lockScrolling>[1];
+    guidedTourService.lockScrolling({ lockScrolling: true } as TourConfig, state);
+    const button = document.createElement("button");
+    document.body.appendChild(button);
+
+    const onButton = new KeyboardEvent("keydown", { key: " ", bubbles: true, cancelable: true });
+    button.dispatchEvent(onButton);
+    const onPage = new KeyboardEvent("keydown", { key: " ", bubbles: true, cancelable: true });
+    document.body.dispatchEvent(onPage);
+
+    expect(onButton.defaultPrevented).toBe(false);
+    expect(onPage.defaultPrevented).toBe(true);
+    guidedTourService.unlockScrolling({ lockScrolling: true } as TourConfig, state);
+    button.remove();
+  });
+});

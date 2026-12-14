@@ -10849,7 +10849,7 @@ paths:
     put:
       summary: Update workload spec.
       operationId: update_workload_v2
-      description: Update the specification of an existing workload. For workloads submitted through the public YAML API, omit the manifest's metadata.name and metadata.namespace or keep their existing values. Changing either field returns HTTP 400.
+      description: Update the specification of an existing workload. For workloads submitted through the public YAML API, omit the manifest's metadata.name and metadata.namespace or keep their existing values. Changing either field returns HTTP 400. On clusters that support update-result reporting, another YAML update returns HTTP 409 while the current request is Pending.
       tags:
         - Workloads V2
       parameters:
@@ -17812,6 +17812,13 @@ components:
         - portion
         - memory
       nullable: true
+    ComputeAssetGpuType:
+      description: Exact GPU model label required by the compute asset. Omit or set to null for any GPU model. The lowercase string "any" is reserved and rejected.
+      type: string
+      nullable: true
+      minLength: 1
+      maxLength: 63
+      example: NVIDIA-H100-80GB-HBM3
     LargeShmRequest:
       description: A large /dev/shm device to mount into a container running the created workload. An shm is a shared file system mounted on RAM.
       type: boolean
@@ -17847,6 +17854,8 @@ components:
           $ref: '#/components/schemas/GpuPortionRequest'
         gpuRequestType:
           $ref: '#/components/schemas/GpuRequestType'
+        gpuType:
+          $ref: '#/components/schemas/ComputeAssetGpuType'
         largeShmRequest:
           $ref: '#/components/schemas/LargeShmRequest'
       type: object
@@ -34509,6 +34518,11 @@ components:
       properties:
         id:
           $ref: '#/components/schemas/WorkloadId'
+        updateCount:
+          allOf:
+            - $ref: '#/components/schemas/UpdateCount'
+          description: Count assigned to the saved configuration. Returned when creating or updating a YAML workload, when getting a tracked YAML workload, and on internal create and update for native workloads.
+          example: 12345
         gvk:
           $ref: '#/components/schemas/GVK'
         projectName:
@@ -34603,6 +34617,42 @@ components:
           type: string
           maxLength: 250
           pattern: .*
+    WorkloadUpdateState:
+      type: string
+      description: Pending awaits a cluster result. Delivered confirms delivery to the WorkloadRunner when a reconcile cannot be attributed to this update. Accepted confirms a successful reconcile of the workload resource. Failed indicates a delivery or reconcile error.
+      enum:
+        - Pending
+        - Delivered
+        - Accepted
+        - Failed
+    WorkloadUpdateStatus:
+      type: object
+      description: Result of the latest requested configuration.
+      required:
+        - updateCount
+        - state
+      properties:
+        updateCount:
+          $ref: '#/components/schemas/UpdateCount'
+        state:
+          $ref: '#/components/schemas/WorkloadUpdateState'
+        reason:
+          type: string
+          x-go-pointer: true
+        message:
+          type: string
+          x-go-pointer: true
+    WorkloadUpdateInfo:
+      type: object
+      nullable: true
+      description: Update tracking for a public YAML workload.
+      allOf:
+        - type: object
+          required:
+            - updateStatus
+          properties:
+            updateStatus:
+              $ref: '#/components/schemas/WorkloadUpdateStatus'
     WorkloadV2GetResponse:
       type: object
       required:
@@ -34612,6 +34662,8 @@ components:
           $ref: '#/components/schemas/WorkloadV2'
         syncInfo:
           $ref: '#/components/schemas/WorkloadV2SyncInfo'
+        updateInfo:
+          $ref: '#/components/schemas/WorkloadUpdateInfo'
     WorkloadV2MetadataUpdateConfiguration:
       type: object
       description: |

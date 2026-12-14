@@ -134,7 +134,7 @@ var _ = Describe("Status", func() {
 		Expect(status.Conditions).To(haveEnabled(metav1.ConditionFalse, ReasonDisabled))
 	})
 
-	It("is Disabled without Snapshot, with no warning", func() {
+	It("is Disabled without Snapshot, with a warning that it is not installed", func() {
 		plugin := newPlugin(kartaStub{karta: deploymentKarta()}, false)
 		status := &dromosv1alpha1.PluginStatus{Phase: dromosv1alpha1.PluginPhaseUnknown}
 		state := reconcile.New()
@@ -143,7 +143,10 @@ var _ = Describe("Status", func() {
 
 		Expect(status.Phase).To(Equal(dromosv1alpha1.PluginPhaseDisabled))
 		Expect(status.Conditions).To(haveEnabled(metav1.ConditionFalse, ReasonNotInstalled))
-		Expect(state.PluginIssues(plugin)).To(BeEmpty())
+		issues := state.PluginIssues(plugin)
+		Expect(issues).To(HaveLen(1))
+		Expect(issues[0].IsCritical).To(BeFalse(), "the workload still starts, cold")
+		Expect(issues[0].Error()).To(ContainSubstring(msgNotInstalled))
 	})
 
 	It("records the key of the most recently created replica, Ready or not", func() {
@@ -300,14 +303,16 @@ var _ = Describe("Status", func() {
 	})
 
 	// NotInstalled is for an opt-in that can't be honoured; a workload that never
-	// opted in has none.
-	It("reports a workload that never opted in as Disabled, not NotInstalled", func() {
+	// opted in has none, and without Snapshot that is every other workload.
+	It("reports a workload that never opted in as Disabled, not NotInstalled, with no warning", func() {
 		plugin := newPlugin(kartaStub{karta: deploymentKarta()}, false)
 		status := &dromosv1alpha1.PluginStatus{Phase: dromosv1alpha1.PluginPhaseUnknown}
+		state := reconcile.New()
 
-		Expect(plugin.Status(ctx, runnerFor(deployment(nil, gpu)), captureClient(), status, reconcile.New())).To(Succeed())
+		Expect(plugin.Status(ctx, runnerFor(deployment(nil, gpu)), captureClient(), status, state)).To(Succeed())
 
 		Expect(status.Conditions).To(haveEnabled(metav1.ConditionFalse, ReasonDisabled))
+		Expect(state.PluginIssues(plugin)).To(BeEmpty())
 	})
 })
 

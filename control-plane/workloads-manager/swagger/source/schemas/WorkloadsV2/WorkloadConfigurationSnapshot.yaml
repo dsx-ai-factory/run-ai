@@ -1,0 +1,40 @@
+type: object
+nullable: true
+description: The saved configuration with the highest updateCount confirmed by a successful workload resource reconcile. Null before the first confirmation or when the saved snapshot cannot be read.
+required:
+  - updateCount
+  - rawManifest
+  - workloadManifest
+properties:
+  updateCount:
+    $ref: "../../../../../infra/openapi/docs/schemas/sync/UpdateCount.yaml"
+  rawManifest:
+    $ref: "./Manifest.yaml"
+  workloadManifest:
+    $ref: "./Manifest.yaml"
+  configuration:
+    $ref: "./WorkloadV2Configuration.yaml"
+example:
+  updateCount: 120
+  rawManifest:
+    apiVersion: apps/v1
+    kind: Deployment
+    metadata: {name: demo}
+    spec:
+      replicas: 1
+      selector: {matchLabels: {app: demo}}
+      template:
+        metadata: {labels: {app: demo}}
+        spec:
+          containers: [{name: web, image: "nginx:1.27"}]
+  workloadManifest:
+    apiVersion: apps/v1
+    kind: Deployment
+    metadata: {name: demo}
+    spec:
+      replicas: 1
+      selector: {matchLabels: {app: demo}}
+      template:
+        metadata: {labels: {app: demo}}
+        spec:
+          containers: [{name: web, image: "nginx:1.27"}]

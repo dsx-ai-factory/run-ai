@@ -169,6 +169,22 @@ describe("workspace-new.vue", () => {
     expect(workspaceNewCmp.vm.selectedTemplateId).toBe(newTemplateId);
   });
 
+  test("keeps the active project's template count and choice when its earlier request finishes last", async () => {
+    await flushPromises();
+    let finishPrevious!: (count: number) => void;
+    vi.mocked(workloadTemplateService.templatesCount).mockReturnValueOnce(
+      new Promise<number>((resolve) => (finishPrevious = resolve)),
+    );
+    const first = workspaceNewCmp.vm.onSelectedProject(101);
+    await workspaceNewCmp.vm.onSelectedProject(202);
+    workspaceNewCmp.vm.onSelectedTemplate("project-202-template");
+    finishPrevious(5);
+    await first;
+
+    expect(workspaceNewCmp.vm.flatTotalCount).toBe(0);
+    expect(workspaceNewCmp.vm.selectedTemplateId).toBe("project-202-template");
+  });
+
   test("component will redirect the user workspace index page when 'Cancel' is clicked", async () => {
     vi.mocked(requestToLeave).mockResolvedValue(true);
     await workspaceNewCmp.find("[aid=cancel-btn]").trigger("click");
@@ -236,6 +252,7 @@ describe("workspace-new.vue", () => {
         "123",
         false,
         undefined,
+        expect.any(Function),
       );
     });
 

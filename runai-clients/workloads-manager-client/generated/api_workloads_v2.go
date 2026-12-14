@@ -114,6 +114,19 @@ type WorkloadsV2API interface {
 	GetWorkloadV2UpdatesExecute(r ApiGetWorkloadV2UpdatesRequest) (*WorkloadsV2Updates, *http.Response, error)
 
 	/*
+		ReportWorkloadV2UpdateResults Report WorkloadRunner update results for a cluster.
+
+		Processes all reports and returns 503 if any report could not be saved.
+
+		@param ctx context.Context - for authentication, logging, cancellation, deadlines, tracing, etc. Passed from http.Request or context.Background().
+		@return ApiReportWorkloadV2UpdateResultsRequest
+	*/
+	ReportWorkloadV2UpdateResults(ctx context.Context) ApiReportWorkloadV2UpdateResultsRequest
+
+	// ReportWorkloadV2UpdateResultsExecute executes the request
+	ReportWorkloadV2UpdateResultsExecute(r ApiReportWorkloadV2UpdateResultsRequest) (*http.Response, error)
+
+	/*
 		SetWorkloadRunState Set the run state of a workload.
 
 		Sets the run state of a specific workload by ID. The desired state is provided in the request body.
@@ -148,7 +161,7 @@ type WorkloadsV2API interface {
 	/*
 		UpdateWorkloadV2 Update workload spec.
 
-		Update the specification of an existing workload. For workloads submitted through the public YAML API, omit the manifest's metadata.name and metadata.namespace or keep their existing values. Changing either field returns HTTP 400.
+		Update the specification of an existing workload. For workloads submitted through the public YAML API, omit the manifest's metadata.name and metadata.namespace or keep their existing values. Changing either field returns HTTP 400. On clusters that support update-result reporting, another YAML update returns HTTP 409 while the current request is Pending.
 
 		@param ctx context.Context - for authentication, logging, cancellation, deadlines, tracing, etc. Passed from http.Request or context.Background().
 		@param workloadV2Id
@@ -1192,6 +1205,172 @@ func (a *WorkloadsV2APIService) GetWorkloadV2UpdatesExecute(r ApiGetWorkloadV2Up
 	return localVarReturnValue, localVarHTTPResponse, nil
 }
 
+type ApiReportWorkloadV2UpdateResultsRequest struct {
+	ctx                       context.Context
+	ApiService                WorkloadsV2API
+	clusterId                 *string
+	workloadUpdateReportEntry *[]WorkloadUpdateReportEntry
+}
+
+// The id of the cluster
+func (r ApiReportWorkloadV2UpdateResultsRequest) ClusterId(clusterId string) ApiReportWorkloadV2UpdateResultsRequest {
+	r.clusterId = &clusterId
+	return r
+}
+
+func (r ApiReportWorkloadV2UpdateResultsRequest) WorkloadUpdateReportEntry(workloadUpdateReportEntry []WorkloadUpdateReportEntry) ApiReportWorkloadV2UpdateResultsRequest {
+	r.workloadUpdateReportEntry = &workloadUpdateReportEntry
+	return r
+}
+
+func (r ApiReportWorkloadV2UpdateResultsRequest) Execute() (*http.Response, error) {
+	return r.ApiService.ReportWorkloadV2UpdateResultsExecute(r)
+}
+
+/*
+ReportWorkloadV2UpdateResults Report WorkloadRunner update results for a cluster.
+
+Processes all reports and returns 503 if any report could not be saved.
+
+	@param ctx context.Context - for authentication, logging, cancellation, deadlines, tracing, etc. Passed from http.Request or context.Background().
+	@return ApiReportWorkloadV2UpdateResultsRequest
+*/
+func (a *WorkloadsV2APIService) ReportWorkloadV2UpdateResults(ctx context.Context) ApiReportWorkloadV2UpdateResultsRequest {
+	return ApiReportWorkloadV2UpdateResultsRequest{
+		ApiService: a,
+		ctx:        ctx,
+	}
+}
+
+// Execute executes the request
+///////// RUNAI (remove isResponseFile filter on pointer)//////////
+func (a *WorkloadsV2APIService) ReportWorkloadV2UpdateResultsExecute(r ApiReportWorkloadV2UpdateResultsRequest) (*http.Response, error) {
+	var (
+		localVarHTTPMethod = http.MethodPost
+		localVarPostBody   interface{}
+		formFiles          []formFile
+	)
+	///////////////////////////
+
+	localBasePath, err := a.client.cfg.ServerURLWithContext(r.ctx, "WorkloadsV2APIService.ReportWorkloadV2UpdateResults")
+	if err != nil {
+		return nil, &GenericOpenAPIError{error: err.Error()}
+	}
+
+	localVarPath := localBasePath + "/internal/v2/workloads/update-results"
+
+	localVarHeaderParams := make(map[string]string)
+	localVarQueryParams := url.Values{}
+	localVarFormParams := url.Values{}
+	if r.clusterId == nil {
+		return nil, reportError("clusterId is required and must be specified")
+	}
+	if r.workloadUpdateReportEntry == nil {
+		return nil, reportError("workloadUpdateReportEntry is required and must be specified")
+	}
+
+	parameterAddToHeaderOrQuery(localVarQueryParams, "clusterId", r.clusterId, "form", "")
+	// to determine the Content-Type header
+	localVarHTTPContentTypes := []string{"application/json"}
+
+	// set Content-Type header
+	localVarHTTPContentType := selectHeaderContentType(localVarHTTPContentTypes)
+	if localVarHTTPContentType != "" {
+		localVarHeaderParams["Content-Type"] = localVarHTTPContentType
+	}
+
+	// to determine the Accept header
+	localVarHTTPHeaderAccepts := []string{"application/json"}
+
+	// set Accept header
+	localVarHTTPHeaderAccept := selectHeaderAccept(localVarHTTPHeaderAccepts)
+	if localVarHTTPHeaderAccept != "" {
+		localVarHeaderParams["Accept"] = localVarHTTPHeaderAccept
+	}
+	// body params
+	localVarPostBody = r.workloadUpdateReportEntry
+	req, err := a.client.prepareRequest(r.ctx, localVarPath, localVarHTTPMethod, localVarPostBody, localVarHeaderParams, localVarQueryParams, localVarFormParams, formFiles)
+	if err != nil {
+		return nil, err
+	}
+
+	localVarHTTPResponse, err := a.client.callAPI(req)
+	if err != nil || localVarHTTPResponse == nil {
+		return localVarHTTPResponse, err
+	}
+
+	localVarBody, err := io.ReadAll(localVarHTTPResponse.Body)
+	localVarHTTPResponse.Body.Close()
+	localVarHTTPResponse.Body = io.NopCloser(bytes.NewBuffer(localVarBody))
+	if err != nil {
+		return localVarHTTPResponse, err
+	}
+
+	if localVarHTTPResponse.StatusCode >= 300 {
+		newErr := &GenericOpenAPIError{
+			body:  localVarBody,
+			error: localVarHTTPResponse.Status,
+		}
+		if localVarHTTPResponse.StatusCode == 400 {
+			var v Error
+			err = a.client.decode(&v, localVarBody, localVarHTTPResponse.Header.Get("Content-Type"))
+			if err != nil {
+				newErr.error = err.Error()
+				return localVarHTTPResponse, newErr
+			}
+			newErr.error = formatErrorMessage(localVarHTTPResponse.Status, &v)
+			newErr.model = v
+			return localVarHTTPResponse, newErr
+		}
+		if localVarHTTPResponse.StatusCode == 401 {
+			var v Error
+			err = a.client.decode(&v, localVarBody, localVarHTTPResponse.Header.Get("Content-Type"))
+			if err != nil {
+				newErr.error = err.Error()
+				return localVarHTTPResponse, newErr
+			}
+			newErr.error = formatErrorMessage(localVarHTTPResponse.Status, &v)
+			newErr.model = v
+			return localVarHTTPResponse, newErr
+		}
+		if localVarHTTPResponse.StatusCode == 403 {
+			var v Error
+			err = a.client.decode(&v, localVarBody, localVarHTTPResponse.Header.Get("Content-Type"))
+			if err != nil {
+				newErr.error = err.Error()
+				return localVarHTTPResponse, newErr
+			}
+			newErr.error = formatErrorMessage(localVarHTTPResponse.Status, &v)
+			newErr.model = v
+			return localVarHTTPResponse, newErr
+		}
+		if localVarHTTPResponse.StatusCode == 500 {
+			var v Error
+			err = a.client.decode(&v, localVarBody, localVarHTTPResponse.Header.Get("Content-Type"))
+			if err != nil {
+				newErr.error = err.Error()
+				return localVarHTTPResponse, newErr
+			}
+			newErr.error = formatErrorMessage(localVarHTTPResponse.Status, &v)
+			newErr.model = v
+			return localVarHTTPResponse, newErr
+		}
+		if localVarHTTPResponse.StatusCode == 503 {
+			var v Error
+			err = a.client.decode(&v, localVarBody, localVarHTTPResponse.Header.Get("Content-Type"))
+			if err != nil {
+				newErr.error = err.Error()
+				return localVarHTTPResponse, newErr
+			}
+			newErr.error = formatErrorMessage(localVarHTTPResponse.Status, &v)
+			newErr.model = v
+		}
+		return localVarHTTPResponse, newErr
+	}
+
+	return localVarHTTPResponse, nil
+}
+
 type ApiSetWorkloadRunStateRequest struct {
 	ctx                     context.Context
 	ApiService              WorkloadsV2API
@@ -1574,7 +1753,7 @@ func (r ApiUpdateWorkloadV2Request) Execute() (*WorkloadV2, *http.Response, erro
 /*
 UpdateWorkloadV2 Update workload spec.
 
-Update the specification of an existing workload. For workloads submitted through the public YAML API, omit the manifest's metadata.name and metadata.namespace or keep their existing values. Changing either field returns HTTP 400.
+Update the specification of an existing workload. For workloads submitted through the public YAML API, omit the manifest's metadata.name and metadata.namespace or keep their existing values. Changing either field returns HTTP 400. On clusters that support update-result reporting, another YAML update returns HTTP 409 while the current request is Pending.
 
 	@param ctx context.Context - for authentication, logging, cancellation, deadlines, tracing, etc. Passed from http.Request or context.Background().
 	@param workloadV2Id

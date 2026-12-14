@@ -1,3 +1,38 @@
+get:
+  summary: Get the archived YAML configuration for a workload and queue count.
+  operationId: internal_get_manifest_snapshot
+  x-service: workloads
+  x-internal: true
+  x-no-authorization: true # workloads-manager authorizes the public workload read
+  x-test-coverage:
+    - control-plane/workloads/pkg/services/manifest_snapshot_http_test.go
+    - control-plane/workloads/pkg/services/manifest_snapshots_test.go
+  tags: [Workloads]
+  parameters:
+    - $ref: '../../../../infra/openapi/docs/parameters/path/WorkloadId.yaml'
+    - name: updateCount
+      in: path
+      required: true
+      description: Queue count assigned to the archived configuration.
+      schema:
+        type: integer
+        format: int64
+        minimum: 1
+  responses:
+    200:
+      description: The saved YAML configuration.
+      content:
+        application/json:
+          schema:
+            $ref: '../schemas/Workloads/ManifestSnapshotResponse.yaml'
+    400:
+      $ref: '../../../../infra/openapi/docs/responses/400BadRequest.yaml'
+    404:
+      $ref: '../../../../infra/openapi/docs/responses/404NotFound.yaml'
+    412:
+      $ref: '../../../../infra/openapi/docs/responses/412PreconditionFailed.yaml'
+    503:
+      $ref: '../../../../infra/openapi/docs/responses/503ServiceUnavailable.yaml'
 put:
   summary: Save the outgoing YAML configuration before its queue row is replaced.
   operationId: internal_save_manifest_snapshot
