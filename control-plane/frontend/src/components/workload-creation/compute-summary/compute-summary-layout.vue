@@ -4,7 +4,7 @@
 -->
 
 <template>
-  <section class="compute-summary-layout">
+  <section class="compute-summary-layout" @focusin="revealInvalidField">
     <div v-if="templateMode" class="column items-center q-pt-md">
       <slot />
     </div>
@@ -66,6 +66,15 @@ const props = defineProps<{
 }>();
 defineEmits<{ "step-click": [payload: { step: IRunaiWizardLayoutStep; name: string }] }>();
 
+// Quasar focuses invalid controls with preventScroll. Reveal the whole field, including its message.
+function revealInvalidField({ target }: FocusEvent) {
+  if (props.templateMode || !(target instanceof HTMLElement)) return;
+  requestAnimationFrame(() => {
+    if (document.activeElement !== target) return;
+    target.closest(".q-field--error")?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  });
+}
+
 provide(
   computeSummaryKey,
   computed(() => !props.templateMode),
@@ -101,6 +110,10 @@ $stacked-height: 32dvh;
   :deep(.compute-summary) {
     // The version and login footer takes up to 68px at the end of the page.
     max-height: calc(100dvh - $summary-top - 68px);
+  }
+  :deep(.q-field--error) {
+    scroll-margin-top: $summary-top;
+    scroll-margin-bottom: var(--space-l);
   }
   :deep(.wizard-content-scroll > section) {
     padding-top: 0;
@@ -154,6 +167,7 @@ $stacked-height: 32dvh;
       max-height: $stacked-height;
     }
     // Keep scrolled controls below the summary when it sits above the form.
+    :deep(.q-field--error),
     :deep(:is(.form-content, .panel-main) :is(input, textarea, button, select, [tabindex])) {
       scroll-margin-top: calc($summary-top + $stacked-height + var(--space-s));
     }

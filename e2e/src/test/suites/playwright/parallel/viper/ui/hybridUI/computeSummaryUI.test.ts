@@ -407,6 +407,23 @@ for (const viewport of gpuParityViewports) {
                         })
                     )
                     .toBe(true);
+
+                // Validation focuses the invalid input from the bottom of the form.
+                await page.getByRole('textbox', { name: 'Image URL' }).fill(image);
+                await fillNumber(page, 'gpu-request-input', 0);
+                await page.getByRole('button', { name: 'Continue', exact: true }).click();
+                await expect(input).toBeFocused();
+                const message = page
+                    .locator('.q-field--error')
+                    .filter({ has: input })
+                    .getByText('Enter a value over 0, up to 99', { exact: true });
+                await expect(input).toBeInViewport({ ratio: 1 });
+                await expect(message).toBeInViewport({ ratio: 1 });
+                await expect
+                    .poll(() => input.evaluate((el) => el.getBoundingClientRect().top))
+                    .toBeGreaterThanOrEqual(
+                        await summary.evaluate((el) => el.getBoundingClientRect().bottom)
+                    );
             });
 
             test('elastic workers recalculate without losing the fixed worker request', async ({
