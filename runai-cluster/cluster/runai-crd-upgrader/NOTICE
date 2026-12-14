@@ -30,7 +30,7 @@ Dependencies
 | `github.com/emicklei/go-restful/v3` | v3.14.0 | MIT | https://pkg.go.dev/github.com/emicklei/go-restful/v3@v3.14.0?tab=licenses |
 | `github.com/fxamacker/cbor/v2` | v2.10.0 | MIT | https://pkg.go.dev/github.com/fxamacker/cbor/v2@v2.10.0?tab=licenses |
 | `github.com/go-logr/logr` | v1.4.4 | Apache-2.0 | https://github.com/go-logr/logr/blob/v1.4.4/LICENSE |
-| `github.com/go-openapi/core/json` | v0.0.3 | Apache-2.0 | https://github.com/go-openapi/core/blob/json/v0.0.3/json/LICENSE |
+| `github.com/go-openapi/core/json` | v0.0.5 | Apache-2.0 | https://github.com/go-openapi/core/blob/json/v0.0.5/json/LICENSE |
 | `github.com/go-openapi/go-yaml` | v0.0.5 | Apache-2.0 | https://github.com/go-openapi/go-yaml/blob/v0.0.5/LICENSE |
 | `github.com/go-openapi/jsonpointer` | v1.0.4 | Apache-2.0 | https://github.com/go-openapi/jsonpointer/blob/v1.0.4/LICENSE |
 | `github.com/go-openapi/jsonreference` | v1.0.4 | Apache-2.0 | https://github.com/go-openapi/jsonreference/blob/v1.0.4/LICENSE |
