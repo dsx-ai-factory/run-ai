@@ -11,7 +11,7 @@
     :section-invalid="false"
   >
     <template v-if="!isGuidedView">
-      <div class="q-pb-md" aid="installation-prerequisites-intro">
+      <div class="installation-intro" aid="installation-prerequisites-intro">
         Before installing the Run:ai cluster, refer to the
         <template v-if="isManualHelmView">
           <a
@@ -47,14 +47,14 @@
         </template>
       </div>
       <div class="dashed-seperator"></div>
-      <div class="q-my-md" aid="installation-run-commands-text">
+      <div class="installation-run-commands" aid="installation-run-commands-text">
         Once all the requirements are met, run the following commands:
       </div>
     </template>
 
     <notification-alert-bar
       aid="bootstrap-token-expiry-notice"
-      class="q-mb-md"
+      :class="isGuidedView ? 'q-mb-md' : 'installation-notice'"
       :variant="ENotificationBarVariant.Info"
       orientation="vertical"
       show-h1-content
@@ -279,6 +279,15 @@ export default defineComponent({
   }
   .dashed-seperator {
     border: 1px solid $black-12;
+  }
+  .installation-intro {
+    padding-bottom: 32px;
+  }
+  .installation-run-commands {
+    margin: 32px 0;
+  }
+  .installation-notice {
+    margin-bottom: 26px;
   }
   .list {
     li {
