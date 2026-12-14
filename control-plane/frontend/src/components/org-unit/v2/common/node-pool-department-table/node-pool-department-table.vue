@@ -3,15 +3,15 @@
   SPDX-License-Identifier: Apache-2.0
 -->
 <template>
-  <section class="department-section" aria-label="Department scheduling">
+  <section class="department-section" :aria-label="`${entityTitle} scheduling`">
     <notification-alert-bar
       v-if="quotaExcess != null"
       class="quota-warning"
       role="status"
       :variant="ENotificationBarVariant.Warning"
     >
-      The total assigned quota exceeds the node pool's total by {{ quotaExcess }} GPUs. Departments may not receive their
-      full guaranteed quota.
+      The total assigned quota exceeds {{ isProject ? "the department's quota" : "the node pool's total" }} by
+      {{ quotaExcess }} GPUs. {{ entityTitle }}s may not receive their full guaranteed quota.
     </notification-alert-bar>
     <runai-page-actions
       class="scheduling-actions"
@@ -19,11 +19,12 @@
       :columns="[]"
       :filters="{ ...filters, searchTerm }"
       advanced-filters
-      search-tooltip-text="Search departments"
+      :search-tooltip-text="`Search ${entityName}s`"
       hide-cluster-filter
       hide-columns-btn
+      :show-primary-btn="!hideNewDepartment"
       hide-export-csv
-      :show-search="canView"
+      :show-search="canView && !ownRowOnly"
       :support-refresh="false"
       :primary-btn-disable="readonly"
       :selected-rows-amount="ranked ? selected.size : 0"
@@ -32,23 +33,29 @@
       @selected-actions-close="selected = new Set()"
     >
       <template #filters>
-        <scheduling-filters :filter-by="{ ...filters, searchTerm }" :ranked="ranked" @update-filter-by="updateFilters" />
+        <scheduling-filters
+          v-if="!ownRowOnly"
+          :filter-by="{ ...filters, searchTerm }"
+          :ranked="ranked"
+          :name-label="entityTitle"
+          @update-filter-by="updateFilters"
+        />
       </template>
       <template #primary-btn
         ><runai-btn
-          aid="new-department"
+          :aid="`new-${entityName}`"
           color="primary"
           icon="ph-bold ph-plus"
-          label="New department"
+          :label="`New ${entityName}`"
           :disable="readonly"
-          @click="emit('new-department')"
+          @click="emit('new-org-unit')"
       /></template>
       <template #selected-rows-actions
-        ><runai-action-button btn-action="moveToRank" aid="move-departments" @click="showMove = true"
+        ><runai-action-button btn-action="moveToRank" :aid="`move-${entityName}s`" @click="showMove = true"
       /></template>
       <template #right-actions>
         <q-btn
-          v-if="canView"
+          v-if="canView && !ownRowOnly"
           aid="reset-scheduling"
           flat
           stack
@@ -58,7 +65,7 @@
           :disable="readonly || loading || !canDiscard"
           @click="emit('discard')" />
         <q-btn
-          v-if="canView"
+          v-if="canView && !ownRowOnly"
           ref="settingsTrigger"
           aid="advanced-settings"
           flat
@@ -97,7 +104,7 @@
           :rows="canView && !resolvingFilters ? displayRows : []"
           :columns="columns"
           row-key="key"
-          :loading="loading || resolvingFilters"
+          :loading="(loading || resolvingFilters) && !showLoadingRows"
           :pagination="{ rowsPerPage: 0 }"
           hide-pagination
           :rows-per-page-options="[0]"
@@ -107,7 +114,7 @@
             ><q-tr>
               <q-th v-for="col in cols" :key="col.name" :class="`column-${col.name}`">
                 <template v-if="col.name === 'selection'">
-                  <q-icon name="ph-fill ph-question" size="20px"
+                  <q-icon name="ph-fill ph-question" size="20px" tabindex="0" role="img" aria-label="About selection"
                     ><q-tooltip class="scheduling-help-popup" max-width="340px">{{
                       headerTooltips.selection
                     }}</q-tooltip></q-icon
@@ -117,7 +124,13 @@
                   <div v-if="order(col.name)" :class="`column-order order-${col.name}`">{{ order(col.name) }}</div>
                   <div class="column-label">
                     {{ col.label }}
-                    <q-icon v-if="col.name !== 'department' || ranked" name="ph-bold ph-question" size="16px"
+                    <q-icon
+                      v-if="col.name !== 'department' || ranked"
+                      name="ph-bold ph-question"
+                      size="16px"
+                      tabindex="0"
+                      role="img"
+                      :aria-label="`About ${col.label}`"
                       ><q-tooltip class="scheduling-help-popup" max-width="340px">{{
                         headerTooltips[col.name]
                       }}</q-tooltip></q-icon
@@ -159,7 +172,17 @@
             </q-tr></template
           >
           <template #body="{ row }">
-            <q-tr v-if="row.pageEnd" :key="row.key" class="department-page-end" aria-hidden="true">
+            <q-tr
+              v-if="row.pageEnd && row.loading"
+              :key="`${row.key}-loading`"
+              class="department-page-loading"
+              :aid="`page-loading-${row.rank}`"
+              aria-busy="true"
+              :aria-label="`Loading more ${entityName}s`"
+            >
+              <q-td :colspan="columns.length"><q-skeleton type="rect" height="38px" /></q-td>
+            </q-tr>
+            <q-tr v-else-if="row.pageEnd" :key="row.key" class="department-page-end" aria-hidden="true">
               <q-td :colspan="columns.length"
                 ><div
                   v-intersection.once="
@@ -183,8 +206,13 @@
                     :aria-expanded="expanded.has(row.rank)"
                     @click="toggle(row.rank)"
                   />
-                  <span :class="{ 'rank-label-quota': draft.mode === ESchedulingMode.Guaranteed }"
-                    >{{ row.name }} ({{ row.count }} {{ row.count === 1 ? "department" : "departments" }})</span
+                  <span :class="{ 'rank-label-quota': hasQuota }"
+                    >{{ row.name }} ({{ row.count }} {{ row.count === 1 ? entityName : `${entityName}s` }})</span
+                  ><span
+                    v-if="currentDepartmentRank === row.rank && !expanded.has(row.rank)"
+                    class="current-department-chip text-b-body1 q-ml-sm"
+                    aid="current-department-rank-chip"
+                    >Current</span
                   >
                 </div></q-td
               >
@@ -194,24 +222,43 @@
                 ><q-checkbox
                   v-if="ranked"
                   :model-value="selected.has(row.id)"
-                  :disable="readonly || canEditDepartment?.(row.id) === false"
+                  :disable="readonly || cannotEdit(row.id)"
                   :aria-label="`Select ${row.name}`"
                   @update:model-value="select(row.id, $event)"
-              /></q-td>
+                /><q-tooltip v-if="ranked && cannotEdit(row.id)">{{ NO_PERMISSION_TOOLTIP }}</q-tooltip></q-td
+              >
               <department-resource-editor
-                v-if="draft.mode === ESchedulingMode.Guaranteed"
+                v-if="hasQuota"
                 :id="row.id"
                 :kind="EResourceEditorKind.Quota"
+                :entity="entity"
+                :department-name="row.name"
                 :value="row.quota"
                 :limit="maxAllocation ? row.limit : undefined"
-                :disabled="readonly || canEditDepartment?.(row.id) === false"
+                :class="{ 'resource-cell--no-permission': cannotEdit(row.id) }"
+                :disabled="readonly || cannotEdit(row.id)"
+                :disabled-tooltip="cannotEdit(row.id) ? NO_PERMISSION_TOOLTIP : ''"
                 :load-context="() => quotaContext(row)"
                 @apply="emit('edit', { id: row.id, quota: $event })"
               />
-              <q-td class="department-name"><runai-ellipsis-text-with-tooltip :text="row.name" /></q-td>
+              <q-td class="department-name"
+                ><div class="department-name-content">
+                  <runai-ellipsis-text-with-tooltip :text="row.name" /><span
+                    v-if="row.id === currentDepartmentId"
+                    class="current-department-chip text-b-body1"
+                    aid="current-department-chip"
+                    >Current</span
+                  ><span v-if="ownRowOnly && ranked && row.rank" class="own-row-rank text-b-sub" aid="own-row-rank">{{
+                    rankDisplayName(row.rank)
+                  }}</span>
+                </div></q-td
+              >
               <department-resource-editor
+                v-if="gpuFields.weight"
                 :id="row.id"
                 :kind="EResourceEditorKind.Weight"
+                :entity="entity"
+                :department-name="row.name"
                 :title="ranked ? 'Weight within rank' : 'Weight'"
                 :value="row.weight"
                 :display-value="percentage(row)"
@@ -219,21 +266,22 @@
                   !automatic && totalsComplete && hasMore && weightTotal(row) == null ? loadWeightPeers : undefined
                 "
                 :preview-weight-percentage="(weight) => previewWeightPercentage(row, weight)"
-                :disabled="readonly || automatic || canEditDepartment?.(row.id) === false"
-                :disabled-tooltip="
-                  automatic
-                    ? 'The department’s weight is proportional to its assigned GPU quota. To set a custom value, select Custom in Advanced settings.'
-                    : ''
-                "
+                :class="{ 'resource-cell--no-permission': cannotEdit(row.id) }"
+                :disabled="readonly || automatic || cannotEdit(row.id)"
+                :disabled-tooltip="cannotEdit(row.id) ? NO_PERMISSION_TOOLTIP : automatic ? automaticWeightTooltip : ''"
                 @apply="emit('edit', { id: row.id, weight: $event })"
               />
               <department-resource-editor
                 v-if="maxAllocation"
                 :id="row.id"
                 :kind="EResourceEditorKind.Limit"
+                :entity="entity"
+                :department-name="row.name"
                 :value="row.limit ?? -1"
-                :quota="draft.mode === ESchedulingMode.Guaranteed ? row.quota : undefined"
-                :disabled="readonly || canEditDepartment?.(row.id) === false"
+                :quota="hasQuota ? row.quota : undefined"
+                :class="{ 'resource-cell--no-permission': cannotEdit(row.id) }"
+                :disabled="readonly || cannotEdit(row.id)"
+                :disabled-tooltip="cannotEdit(row.id) ? NO_PERMISSION_TOOLTIP : ''"
                 @apply="emit('edit', { id: row.id, limit: $event })"
               />
               <q-td class="result-cell">
@@ -254,11 +302,7 @@
                     :unmet="simulationResults[row.id].unmet"
                     :capacity="capacity ?? 0"
                     :demand="simulationResults[row.id].demand"
-                    :guaranteed="
-                      draft.mode === ESchedulingMode.Guaranteed
-                        ? simulationResults[row.id].guaranteed
-                        : simulationResults[row.id].allocated
-                    "
+                    :guaranteed="hasQuota ? simulationResults[row.id].guaranteed : simulationResults[row.id].allocated"
                   />
                   <q-skeleton
                     v-else-if="simulation && simulationStatus === 'loading'"
@@ -330,13 +374,23 @@
             ><div v-if="!canView || (!loading && !resolvingFilters && !hasError)" class="scheduling-empty" role="status">
               {{
                 !canView
-                  ? "You’re missing permissions to view departments"
+                  ? `You’re missing permissions to view ${entityName}s`
                   : searchTerm || rankFilter || filters.advancedFilters?.length
-                    ? "No departments match your filters"
-                    : "No departments yet"
+                    ? `No ${entityName}s match your filters`
+                    : `No ${entityName}s yet`
               }}
-            </div></template
-          >
+            </div>
+            <div
+              v-else-if="showLoadingRows"
+              class="scheduling-loading-rows"
+              aid="scheduling-loading-rows"
+              aria-busy="true"
+              :aria-label="`Loading ${entityName}s`"
+            >
+              <div v-for="index in loadingRows" :key="index" class="scheduling-loading-row">
+                <q-skeleton type="rect" height="38px" />
+              </div></div
+          ></template>
         </q-table>
       </div>
     </div>
@@ -344,28 +398,33 @@
       v-if="showMove"
       :selected-count="selected.size"
       :current-rank="currentRank"
-      :entity-type="EQuotaEntity.department"
+      :entity-type="isProject ? EQuotaEntity.project : EQuotaEntity.department"
       @close="showMove = false"
       @move="move"
     />
   </section>
 </template>
 <script setup lang="ts">
-import { EResourceEditorKind } from "@/models/node-pool-scheduling.model";
-import { ENodePoolSchedulingMode as ESchedulingMode, isSupportedSchedulingMode } from "@/models/node-pool.model";
+import {
+  ESchedulingMode,
+  isSupportedSchedulingMode,
+  getGpuSchedulingFields,
+  type IGpuSchedulingFields,
+} from "@/models/scheduling-mode.model";
+import { EOrgUnitSchedulingEntity, EResourceEditorKind } from "@/models/node-pool-scheduling.model";
 
 import { NotificationAlertBar, ENotificationBarVariant } from "@/components/common/notification-alert-bar/index";
 import SchedulingResultHover from "./scheduling-result-hover.vue";
-import { SimulationResultBar } from "@/components/node-pools/simulation-result-bar";
-import { SchedulingFilters } from "@/components/node-pools/scheduling-filters";
+import { SimulationResultBar } from "@/components/org-unit/v2/common/simulation-result-bar";
+import { SchedulingFilters } from "@/components/org-unit/v2/common/scheduling-filters";
 import { computed, nextTick, ref, useId, watch } from "vue";
 import { QBtn, Intersection as vIntersection } from "quasar";
 import { RunaiPageActions } from "@/components/common/runai-page-actions/index";
 import { RunaiEllipsisTextWithTooltip } from "@/components/common/runai-ellipsis-text-with-tooltip/index";
 import { RunaiActionButton } from "@/components/common/runai-page-actions/runai-action-button/index";
 import type { IFilterBy } from "@/models/filter.model";
-import { matchesSchedulingFilters } from "@/components/node-pools/scheduling-filters/scheduling-filters.util";
-import { useNodePoolSimulation } from "@/composables/node-pool/use-node-pool-simulation.composable";
+import { matchesSchedulingFilters } from "@/components/org-unit/v2/common/scheduling-filters/scheduling-filters.util";
+import { useNodePoolSimulation } from "@/composables/org-unit/use-node-pool-simulation.composable";
 import { useNodePoolErrorNotification } from "@/composables/node-pool/use-node-pool-error-notification.composable";
 import { defaultSimulationDemand } from "@/utils/node-pool-scheduling.util/node-pool-simulation.util";
 import { integerSimulationValues } from "@/utils/node-pool-scheduling.util/node-pool-simulation-display.util";
@@ -373,20 +432,23 @@ import { formatUtil } from "@/utils/format.util/format.util";
 import { completePeerSchedulingTotals } from "@/utils/node-pool-scheduling.util/node-pool-scheduling-totals.util";
 import {
   departmentTableColumns,
+  rankDisplayName,
   schedulingColumnOrder,
   rankedDepartmentRows,
   previewDepartmentWeightPercentage,
-} from "@/components/node-pools/node-pool-department-table/node-pool-department-table.util";
+} from "@/components/org-unit/v2/common/node-pool-department-table/node-pool-department-table.util";
 import RunaiBtn from "@/components/common/runai-btn/runai-btn.vue";
 import { SchedulingMoveToRankDialog as MoveToRankModal } from "@/components/node-pools/scheduling-move-to-rank-dialog";
 import { ENTITY_PRIORITY_DEFAULT_VALUE } from "@/models/org-unit.model";
 import { EQuotaEntity } from "@/models/resource.model";
 import type { DepartmentNodePoolResources } from "@/swagger-models/org-unit-service-client/index";
+import type { SchedulingCapabilitiesNullable } from "@/swagger-models/cluster-service-client/index";
 import { DepartmentResourceEditor } from "@/components/node-pools/department-resource-editor";
 import {
   DEPARTMENT_PAGE_SIZE,
   schedulingTotalsWithEdits,
   effectiveDepartmentEdit,
+  adjustableSchedulerWeight,
   automaticWeightFromQuota,
   weightFromGuaranteedQuota,
   weightPercentage,
@@ -420,19 +482,43 @@ const props = withDefaults(
     searchTerm?: string;
     rankFilter?: string;
     loadQuotaContext?: (id: string) => Promise<IDepartmentValidationContext>;
+    currentDepartmentId?: string;
+    hideNewDepartment?: boolean;
+    loadingRows?: number;
+    // Only the department being edited is visible, so there's nothing to group, search or filter.
+    ownRowOnly?: boolean;
+    // Settings can't be changed here, so help text mustn't send users to Advanced settings.
+    settingsReadonly?: boolean;
+    entity?: EOrgUnitSchedulingEntity;
+    // Projects share their department's quota instead of the node pool's capacity; undefined when unlimited.
+    quotaCeiling?: number;
+    parentId?: string;
+    // Org-unit editors can't change the pool's settings, and the server rejects a field whose saved capability is
+    // off, so their columns follow the saved capabilities rather than what the draft's mode implies.
+    savedCapabilities?: SchedulingCapabilitiesNullable;
   }>(),
-  { totalsComplete: true, rawWeightsAvailable: true, canView: true, canDiscard: true },
+  {
+    totalsComplete: true,
+    rawWeightsAvailable: true,
+    canView: true,
+    canDiscard: true,
+    entity: EOrgUnitSchedulingEntity.Department,
+  },
 );
 const emit = defineEmits<{
   edit: [IDepartmentSchedulingEdit];
   search: [string];
   "filter-rank": [string | undefined];
   discard: [];
-  "new-department": [];
+  "new-org-unit": [];
   "advanced-settings": [];
   "close-settings": [];
   "automatic-weights": [boolean];
 }>();
+const isProject = computed(() => props.entity === EOrgUnitSchedulingEntity.Project);
+const entityName = computed(() => (isProject.value ? "project" : "department"));
+const entityTitle = computed(() => (isProject.value ? "Project" : "Department"));
+const quotaLimit = computed(() => (isProject.value ? props.quotaCeiling : props.capacity));
 const initializingCustomWeights = computed(
   () =>
     props.draft.mode === ESchedulingMode.Guaranteed &&
@@ -464,7 +550,7 @@ const baseline = computed(() => {
           ? undefined
           : weightFromGuaranteedQuota(gpu.deserved)
         : props.rawWeightsAvailable
-          ? (gpu?.overQuotaWeight ?? undefined)
+          ? adjustableSchedulerWeight(gpu?.overQuotaWeight)
           : undefined,
       quota: gpu?.deserved ?? undefined,
       limit: gpu?.limit,
@@ -476,12 +562,22 @@ const baseline = computed(() => {
 const selected = ref(new Set<string>());
 const expanded = ref(new Set<string>([ENTITY_PRIORITY_DEFAULT_VALUE]));
 const showMove = ref(false);
-const maxAllocation = computed(() => isSupportedSchedulingMode(props.draft.mode) && !!props.draft.maxAllocation);
-const ranked = computed(
-  () => isSupportedSchedulingMode(props.draft.mode) && !!toSchedulingCapabilities(props.draft).ranks,
-);
-const automatic = computed(() => props.draft.mode === ESchedulingMode.Guaranteed && props.draft.automaticWeights);
+// A saved pool whose settings match no mode keeps its saved fields; before a new pool's mode is chosen,
+// the table shows weights only.
+const gpuFields = computed<IGpuSchedulingFields>(() => {
+  if (props.savedCapabilities) return getGpuSchedulingFields(props.savedCapabilities);
+  return isSupportedSchedulingMode(props.draft.mode) || props.draft.capabilities
+    ? getGpuSchedulingFields(toSchedulingCapabilities(props.draft))
+    : { ...getGpuSchedulingFields({ quota: false, ranks: false, limits: false }), weight: true };
+});
+const hasQuota = computed(() => gpuFields.value.guaranteedGpus);
+const maxAllocation = computed(() => gpuFields.value.maxGpuAllocation);
+const ranked = computed(() => gpuFields.value.rank);
+const automatic = computed(() => gpuFields.value.automaticWeight);
 const hasMore = computed(() => props.departmentPages?.nextOffset != null);
+// Without adjustable weights the server's weightsSum is the scheduler's quota-based weights, so automatic
+// percentages don't need every row. With adjustable weights it holds the custom weights instead.
+const serverSumsAutomaticWeights = computed(() => automatic.value && !props.rawWeightsAvailable);
 const completeEffectiveRows = computed(() =>
   hasMore.value
     ? undefined
@@ -496,10 +592,10 @@ const totals = computed(() =>
   schedulingTotalsWithEdits(props.aggregates, baseline.value, props.draft.departments, automatic.value),
 );
 const quotaExcess = computed(() => {
-  const capacity = props.capacity;
+  const capacity = quotaLimit.value;
   const assigned = totals.value.all;
   if (
-    props.draft.mode !== ESchedulingMode.Guaranteed ||
+    !hasQuota.value ||
     !props.canView ||
     props.totalsComplete === false ||
     capacity == null ||
@@ -527,7 +623,7 @@ function updateFilters(value: IFilterBy) {
   if (value.searchTerm !== props.searchTerm) emit("search", value.searchTerm ?? "");
 }
 const panelVisible = computed(() => props.canView && props.settingsOpen);
-const columns = computed(() => departmentTableColumns(props.draft.mode, maxAllocation.value, ranked.value));
+const columns = computed(() => departmentTableColumns(gpuFields.value, entityTitle.value));
 const simulation = ref(false);
 const emptySimulationHint = "The demand can’t be simulated since the node pool is empty and no GPUs were found";
 const simulationHintId = useId();
@@ -565,25 +661,26 @@ const currentRank = computed(() => {
   const ranks = new Set([...selected.value].map((id) => props.draft.departments[id]?.rank ?? baseline.value[id]?.rank));
   return ranks.size === 1 ? [...ranks][0] : undefined;
 });
-const headerTooltips = computed<Record<string, string>>(() => ({
-  selection: "The numbers indicate the order in which the Scheduler considers resource allocation in real time.",
-  quota:
-    "These GPUs are guaranteed to the department and allocated before any sharing whenever its workloads request them. Cluster conditions such as fragmentation can occasionally prevent the full quota from being allocated. Across all departments, quota cannot exceed the node pool capacity.",
-  department:
-    "The highest rank receives over-quota capacity first. Unused capacity flows down to the next rank, where it is distributed proportionally by weight within the rank. Select departments to move them to another rank.",
-  weight: ranked.value
-    ? "The weight determines each department’s proportional share of the over-quota resources within its rank. Unused capacity flows down to the next rank, where it is distributed by weight."
-    : automatic.value
-      ? "Automatic weight is derived from the department’s Guaranteed GPU quota. Zero-quota departments receive a small minimum weight. Custom weights can be set in Advanced settings."
-      : "The weight determines each department’s proportional share of the resources.",
-  limit:
-    props.draft.mode === ESchedulingMode.Guaranteed
-      ? "This is the upper limit of GPUs a department can consume from a node pool, combining assigned quota and over-quota."
-      : "The maximum number of GPUs a department can use from this node pool.",
-  result:
-    "View a visual summary of each department’s resource settings. Turn on Simulate workload demand to see how GPUs would be allocated based on real-time demand.",
-}));
-const order = (name: string) => schedulingColumnOrder(name, props.draft.mode, ranked.value);
+const headerTooltips = computed<Record<string, string>>(() => {
+  const name = entityName.value;
+  return {
+    selection: "The numbers indicate the order in which the Scheduler considers resource allocation in real time.",
+    quota: `These GPUs are guaranteed to the ${name} and allocated before any sharing whenever its workloads request them. Cluster conditions such as fragmentation can occasionally prevent the full quota from being allocated. ${isProject.value ? "Across all projects, quota can’t exceed the department’s quota." : "Across all departments, quota can’t exceed the node pool’s capacity."}`,
+    department: `The highest rank receives over-quota capacity first. Unused capacity flows down to the next rank, where it is distributed proportionally by weight within the rank. Select ${name}s to move them to another rank.`,
+    weight: ranked.value
+      ? `The weight determines each ${name}’s proportional share of the over-quota resources within its rank. Unused capacity flows down to the next rank, where it is distributed by weight. A ${name} with 0 guaranteed GPUs gets the minimum weight (<0.1%${isProject.value ? " share" : ""}) and receives resources only when higher ranks or other ${name}s in its rank leave capacity unused.`
+      : automatic.value && !props.settingsReadonly
+        ? `Automatic weight is derived from the ${name}’s Guaranteed GPU quota. Zero-quota ${name}s receive a small minimum weight. Custom weights can be set in Advanced settings.`
+        : `The weight determines each ${name}’s proportional share of the resources. A ${name} with 0 guaranteed GPUs gets the minimum weight (<0.1%) and receives resources only when others leave them unused.`,
+    limit: hasQuota.value
+      ? `This is the upper limit of GPUs a ${name} can consume from a node pool, combining assigned quota and over-quota.`
+      : `The maximum number of GPUs a ${name} can use from this node pool.`,
+    result: isProject.value
+      ? "View a visual summary of each project's resource settings. Simulate workload demand to see how GPUs would be allocated based on real-time demand. The simulation assumes no other department is using GPUs."
+      : `View a visual summary of each ${name}'s resource settings. Turn on Simulate workload demand to see how GPUs would be allocated based on real-time demand.`,
+  };
+});
+const order = (name: string) => schedulingColumnOrder(name, gpuFields.value);
 const effectiveRows = computed(() => {
   const source = filters.value.advancedFilters?.length ? (props.baselineRows ?? props.rows) : props.rows;
   const visible = new Map(source.map((row) => [row.orgUnitId, row]));
@@ -595,7 +692,11 @@ const effectiveRows = computed(() => {
       (!props.searchTerm || knownRows.value[id].orgUnitName.toLowerCase().includes(props.searchTerm.toLowerCase()))
     )
       visible.set(id, knownRows.value[id]);
-  return [...visible.values()]
+  // The department being edited leads the table, and its rank group.
+  const ordered = [...visible.values()].sort(
+    (a, b) => Number(b.orgUnitId === props.currentDepartmentId) - Number(a.orgUnitId === props.currentDepartmentId),
+  );
+  return ordered
     .map((row) => ({
       key: row.orgUnitId,
       ...effectiveDepartmentEdit(baseline.value, props.draft.departments, row.orgUnitId),
@@ -609,6 +710,10 @@ const effectiveRows = computed(() => {
         matchesSchedulingFilters(row, filters.value.advancedFilters ?? []),
     );
 });
+// The placeholder rows already show progress and keep the table's height, unlike the header's loading bar.
+const showLoadingRows = computed(
+  () => !!props.loadingRows && props.loading && !props.hasError && !displayRows.value.length,
+);
 const filtering = computed(() => !!(props.searchTerm || props.rankFilter || filters.value.advancedFilters?.length));
 const resolvingFilters = computed(() => filtering.value && hasMore.value && !props.hasError);
 const noMatchingDepartments = computed(
@@ -622,8 +727,17 @@ const noMatchingDepartments = computed(
       !effectiveRows.value.length
     ),
 );
+const currentDepartmentRank = computed(
+  () => effectiveRows.value.find((row) => row.id === props.currentDepartmentId)?.rank,
+);
+const NO_PERMISSION_TOOLTIP = "You don’t have permission to perform this action";
+const cannotEdit = (id: string) => props.canEditDepartment?.(id) === false;
+const automaticWeightTooltip = computed(
+  () =>
+    `The ${entityName.value}’s weight is proportional to its assigned GPU quota. To set a custom value, ${props.settingsReadonly ? "contact your administrator" : "select Custom in Advanced settings"}.`,
+);
 const matchingRows = computed(() =>
-  ranked.value
+  ranked.value && !props.ownRowOnly
     ? rankedDepartmentRows(effectiveRows.value, {
         ranks: props.ranks,
         expanded: expanded.value,
@@ -643,20 +757,24 @@ watch([filtering, () => props.searchTerm, () => filters.value, ranked], () => {
 const displayRows = computed(() => {
   if (!props.departmentPages) return matchingRows.value;
   type Row = (typeof matchingRows.value)[number];
-  type PageEnd = { key: string; pageEnd: true; rank: string };
+  type PageEnd = { key: string; pageEnd: true; rank: string; loading: boolean };
   const result: (Row | PageEnd)[] = [];
   let rank = "all",
     shown = 0,
+    available = 0,
     count = 0;
   function finishGroup() {
-    if (props.hasError || props.loading || props.departmentPages?.loadingAll) return;
+    if (props.hasError || props.loading) return;
     if (ranked.value && !expanded.value.has(rank)) return;
+    if (ranked.value && shown >= available && props.departmentPages?.exhaustedRanks?.has(rank)) return;
     const limit = shownByRank.value[rank] ?? DEPARTMENT_PAGE_SIZE;
     if ((shown < count && (shown >= limit || hasMore.value)) || (!ranked.value && hasMore.value))
       result.push({
         key: `page-end-${rank}-${shown}-${props.departmentPages?.nextOffset ?? props.rows.length}`,
         pageEnd: true,
         rank,
+        // Loading every page has no scroll target to wait for, so the group shows it is still filling.
+        loading: !!props.departmentPages?.loadingAll || loadingPageRanks.value.has(rank),
       });
   }
   for (const row of matchingRows.value) {
@@ -665,21 +783,35 @@ const displayRows = computed(() => {
       rank = row.rank;
       count = row.count;
       shown = 0;
+      available = 0;
       result.push(row);
-    } else if (shown < (shownByRank.value[rank] ?? DEPARTMENT_PAGE_SIZE)) {
-      result.push(row);
-      shown++;
+    } else {
+      available++;
+      if (shown < (shownByRank.value[rank] ?? DEPARTMENT_PAGE_SIZE)) {
+        result.push(row);
+        shown++;
+      }
     }
   }
   if (!ranked.value) count = matchingRows.value.length;
   finishGroup();
   return result;
 });
+const loadingPageRanks = ref(new Set<string>());
+function setPageLoading(rank: string, isLoading: boolean) {
+  const next = new Set(loadingPageRanks.value);
+  if (isLoading) next.add(rank);
+  else next.delete(rank);
+  loadingPageRanks.value = next;
+}
 function showNextPage(rank: string) {
   const limit = shownByRank.value[rank] ?? DEPARTMENT_PAGE_SIZE;
   const cached = effectiveRows.value.filter((row) => rank === "all" || row.rank === rank).length;
   if (cached >= limit) shownByRank.value = { ...shownByRank.value, [rank]: limit + DEPARTMENT_PAGE_SIZE };
-  if (cached <= limit && hasMore.value) void props.departmentPages?.loadNext();
+  if (cached <= limit && hasMore.value && props.departmentPages) {
+    setPageLoading(rank, true);
+    void props.departmentPages.loadNext(rank).finally(() => setPageLoading(rank, false));
+  }
 }
 watch(
   () =>
@@ -688,7 +820,8 @@ watch(
     !props.hasError &&
     (filtering.value ||
       simulation.value ||
-      ((automatic.value || initializingCustomWeights.value) && props.totalsComplete) ||
+      (((automatic.value && !serverSumsAutomaticWeights.value) || initializingCustomWeights.value) &&
+        props.totalsComplete) ||
       Object.keys(props.draft.departments).some((id) => !baseline.value[id])),
   (needsAll) => {
     if (needsAll) void props.departmentPages?.loadAll();
@@ -735,6 +868,8 @@ const scenario = computed(() => {
     initialWeights: initialSimulationWeights.value,
     ids: visibleDepartmentIds.value,
     demand: demand.value,
+    entity: props.entity,
+    parentId: props.parentId,
   };
 });
 const {
@@ -773,19 +908,15 @@ const simulationResults = computed(() => {
 type LegendMarker = "guaranteed" | "over-quota" | "weight" | "maximum" | "unmet" | "demand";
 function resultLegend(row: IDepartmentSchedulingEdit) {
   const entries: { label: string; value: string | number; kind: LegendMarker }[] = [];
-  if (props.draft.mode === ESchedulingMode.Guaranteed)
+  if (hasQuota.value)
     entries.push({
       label: "Guaranteed GPU allocation",
       value: row.quota === -1 ? "Unlimited" : (row.quota ?? "Unknown"),
       kind: "guaranteed",
     });
-  const weightShare = rowWeightPercentage(row);
   entries.push({
     label: ranked.value ? "Weight within rank" : "Weight",
-    value:
-      weightShare == null
-        ? "Unknown"
-        : `${formatUtil.roundToDecimal(weightShare, Math.max(0, 5 - Math.floor(Math.log10(Math.abs(weightShare) || 1))))}%`,
+    value: percentage(row),
     kind: "weight",
   });
   if (maxAllocation.value)
@@ -797,17 +928,16 @@ function resultLegend(row: IDepartmentSchedulingEdit) {
   const result = simulation.value ? simulationResults.value?.[row.id] : undefined;
   if (result) {
     const display = integerSimulationValues(result);
-    const guaranteed = props.draft.mode === ESchedulingMode.Guaranteed;
-    if (guaranteed)
+    if (hasQuota.value)
       entries.push({
         label: "Expected guaranteed GPU allocation",
         value: display.guaranteed,
         kind: "guaranteed",
       });
     entries.push({
-      label: guaranteed ? "Expected over-quota GPU allocation" : "Expected GPU allocation",
-      value: guaranteed ? display.overQuota : display.allocated,
-      kind: guaranteed ? "over-quota" : "guaranteed",
+      label: hasQuota.value ? "Expected over-quota GPU allocation" : "Expected GPU allocation",
+      value: hasQuota.value ? display.overQuota : display.allocated,
+      kind: hasQuota.value ? "over-quota" : "guaranteed",
     });
     entries.push({ label: "Unmet GPU demand", value: display.unmet, kind: "unmet" });
     entries.push({
@@ -824,15 +954,14 @@ function resultLegend(row: IDepartmentSchedulingEdit) {
 function weightTotal(row: IDepartmentSchedulingEdit) {
   const key = ranked.value ? (row.rank ?? "") : "all";
   if (automatic.value || initializingCustomWeights.value) {
-    // The server's quota sum omits the zero-quota scheduler floor and unlimited defaults.
-    if (hasMore.value) return undefined;
     if (peerTotals.value)
       return automatic.value ? peerTotals.value[key]?.automaticWeightsSum : peerTotals.value[key]?.rawWeightsSum;
+    if (hasMore.value && !serverSumsAutomaticWeights.value) return undefined;
   }
   return totals.value[key]?.weightsSum ?? peerTotals.value?.[key]?.rawWeightsSum;
 }
 async function loadWeightPeers() {
-  if (!(await props.departmentPages?.loadAll())) throw new Error("Department weights are unavailable.");
+  if (!(await props.departmentPages?.loadAll())) throw new Error(`${entityTitle.value} weights are unavailable.`);
   return {};
 }
 function previewWeightPercentage(row: IDepartmentSchedulingEdit, weight: number) {
@@ -885,6 +1014,13 @@ function setDemand(row: IDepartmentSchedulingEdit, event: Event) {
   demand.value[row.id] = value;
   delete demandPreview.value[row.id];
 }
+watch(
+  () => knownRows.value[props.currentDepartmentId ?? ""]?.rank,
+  (rank) => {
+    if (rank) expanded.value = new Set([...expanded.value, rank]);
+  },
+  { immediate: true },
+);
 function toggle(rank: string) {
   const next = new Set(expanded.value);
   if (next.has(rank)) next.delete(rank);
@@ -905,13 +1041,14 @@ function move(rank: string) {
 }
 async function quotaContext(row: IDepartmentSchedulingEdit) {
   if (props.totalsComplete && hasMore.value && props.aggregates.all?.deservedSum < 0) {
-    if (!(await props.departmentPages?.loadAll())) throw new Error("Department quotas are unavailable.");
+    if (!(await props.departmentPages?.loadAll())) throw new Error(`${entityTitle.value} quotas are unavailable.`);
     await nextTick();
   }
   const result = await props.loadQuotaContext?.(row.id);
   return {
     ...result,
-    capacity: props.capacity,
+    entity: props.entity,
+    capacity: quotaLimit.value,
     totalsComplete: props.totalsComplete !== false,
     finiteQuotaSum: props.totalsComplete !== false ? totals.value.all?.finiteQuotaSum : undefined,
     unlimitedQuotaCount: props.totalsComplete !== false ? totals.value.all?.unlimitedQuotaCount : undefined,
@@ -958,7 +1095,8 @@ async function quotaContext(row: IDepartmentSchedulingEdit) {
   min-height: 60px;
   height: 60px;
 }
-.scheduling-actions :deep([aid="new-department"]) {
+.scheduling-actions :deep([aid="new-department"]),
+.scheduling-actions :deep([aid="new-project"]) {
   height: 38px;
   min-height: 38px;
   width: 174px;
@@ -967,7 +1105,8 @@ async function quotaContext(row: IDepartmentSchedulingEdit) {
   line-height: 20px;
   letter-spacing: 0;
 }
-.scheduling-actions :deep([aid="new-department"] .q-icon) {
+.scheduling-actions :deep([aid="new-department"] .q-icon),
+.scheduling-actions :deep([aid="new-project"] .q-icon) {
   width: 20px;
   height: 20px;
   font-size: 20px;
@@ -1166,6 +1305,14 @@ async function quotaContext(row: IDepartmentSchedulingEdit) {
 }
 .department-page-end div {
   height: 1px;
+}
+.scheduling-table :deep(.department-page-loading td) {
+  height: 60px;
+  padding: 0 var(--space-m);
+
+  .q-skeleton {
+    width: 100%;
+  }
 }
 .rank-header td {
   height: 60px !important;
@@ -1401,5 +1548,42 @@ async function quotaContext(row: IDepartmentSchedulingEdit) {
   background: var(--b-text-main);
   border: 2px solid var(--text-inverse);
   border-radius: 50%;
+}
+.department-name-content {
+  display: flex;
+  align-items: center;
+  gap: var(--space-s);
+  min-width: 0;
+}
+.current-department-chip {
+  flex: none;
+  padding: 0 var(--space-xs);
+  border-radius: var(--space-3xs);
+  background: var(--interactive-primary-default-bg);
+}
+// Beats the shared typography class, which sets the main text color.
+.scheduling-table .current-department-chip {
+  color: var(--text-inverse);
+}
+.scheduling-loading-rows {
+  width: 100%;
+}
+// Quasar pads its no-data area; the placeholder rows fill it edge to edge like real rows.
+.scheduling-table :deep(.q-table__bottom--nodata:has(.scheduling-loading-rows)) {
+  padding: 0;
+}
+.scheduling-loading-row {
+  display: flex;
+  align-items: center;
+  height: 60px;
+  padding: 0 var(--space-m);
+  border-bottom: 1px solid var(--border-subtle);
+
+  .q-skeleton {
+    width: 100%;
+  }
+}
+.resource-cell--no-permission :deep(.cell-trigger) {
+  color: var(--text-disabled);
 }
 </style>

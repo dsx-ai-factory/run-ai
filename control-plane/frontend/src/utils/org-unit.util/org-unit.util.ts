@@ -1059,34 +1059,39 @@ function convertMemoryValue(
     return value;
   }
 
-  const valueInMib = convertToMib(value, fromUnit);
-  if (valueInMib === null) {
+  const valueInMb = convertToMb(value, fromUnit);
+  if (valueInMb === null) {
     return null;
   }
-  return convertFromMib(valueInMib, toUnit);
+  return convertFromMb(valueInMb, toUnit);
 }
 
-function convertToMib(value: number, unit: Units): number | null {
+// Mirrors org-unit-service's conversion_utils.go: GB is 1000 MB (not GiB) and results keep 3 decimals.
+const MIB_TO_MB_FACTOR = 1.048576;
+const MB_PER_GB = 1000;
+const roundToMemoryPrecision = (value: number): number => Math.round(value * 1000) / 1000;
+
+function convertToMb(value: number, unit: Units): number | null {
   switch (unit) {
     case Units.Gb:
-      return value * 1024;
+      return value * MB_PER_GB;
     case Units.Mb:
-      return value / 1.048576;
-    case Units.Mib:
       return value;
+    case Units.Mib:
+      return value * MIB_TO_MB_FACTOR;
     default:
       return null;
   }
 }
 
-function convertFromMib(value: number, unit: Units): number | null {
+function convertFromMb(value: number, unit: Units): number | null {
   switch (unit) {
     case Units.Gb:
-      return value / 1024;
+      return Math.round(value * 1000) / (1000 * MB_PER_GB);
     case Units.Mb:
-      return value * 1.048576;
+      return roundToMemoryPrecision(value);
     case Units.Mib:
-      return value;
+      return roundToMemoryPrecision(value / MIB_TO_MB_FACTOR);
     default:
       return null;
   }

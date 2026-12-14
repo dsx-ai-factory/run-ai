@@ -55,7 +55,12 @@ import { DASHBOARD_ROUTE_NAMES } from "@/router/dashboard.routes/dashboard.route
 import { PROJECT_ROUTE_NAMES } from "@/router/project.routes/project.routes.names";
 import { DEPARTMENT_ROUTE_NAMES } from "@/router/department.routes/department.routes.names";
 import { usePermissionStore } from "@/stores/permissions.store";
-import { Action, ResourceType } from "@/swagger-models/authorization-client";
+import { Action, ResourceType, ScopeType } from "@/swagger-models/authorization-client";
+import { useAuthStore } from "@/stores/auth.store";
+import { permissionService } from "@/services/authorization/permission.service/permission.service";
+import { isDepartmentInScopes } from "@/composables/org-unit/use-department-edit-access.composable";
+import { ENABLE_ORG_UNIT_FORMS_V3 } from "@/constants/org-unit.constants";
+import { EStepNames } from "@/models/org-unit-forms.model";
 
 export interface TourOption {
   id: string;
@@ -77,6 +82,7 @@ export default defineComponent({
       appStore: useAppStore(),
       clusterStore: useClusterStore(),
       permissionStore: usePermissionStore(),
+      authStore: useAuthStore(),
     };
   },
   computed: {
@@ -117,6 +123,16 @@ export default defineComponent({
           action: this.openDepartmentCreationTour,
         },
         {
+          id: "department-projects",
+          label: "Department projects",
+          tooltip: "Learn how to allocate your department's resources to its projects",
+          aid: "department-projects-guided-steps-option",
+          labelAid: "guided-steps-option-department-projects",
+          visible: this.isDepartmentAdministrator,
+          disabled: false,
+          action: this.openDepartmentProjectsTour,
+        },
+        {
           id: "overview-dashboard",
           label: "Overview dashboard",
           tooltip: "Learn how to get the most out of the Overview dashboard",
@@ -127,6 +143,15 @@ export default defineComponent({
           action: this.openOverviewGuidedTour,
         },
       ];
+    },
+    // Department administrators edit their departments but can't create one, so the creation tour isn't theirs.
+    isDepartmentAdministrator(): boolean {
+      return (
+        ENABLE_ORG_UNIT_FORMS_V3 &&
+        !this.permissionStore.hasPermission(ResourceType.Department, Action.Create) &&
+        this.permissionStore.hasPermission(ResourceType.Department, Action.Update) &&
+        this.permissionStore.hasPermission(ResourceType.Project, Action.Read)
+      );
     },
     visibleTourOptions(): TourOption[] {
       return this.tourOptions.filter((option) => option.visible);
@@ -159,6 +184,38 @@ export default defineComponent({
           clusterId: this.clusterStore.selectedClusterId,
           t: Date.now().toString(),
         },
+      });
+    },
+    async findEditableDepartmentId(): Promise<string | undefined> {
+      if (this.$route.name === DEPARTMENT_ROUTE_NAMES.DEPARTMENT_EDIT) return this.$route.params.id?.toString();
+      try {
+        const scopes = await permissionService.getPermittedScopesForAction(ResourceType.Department, Action.Update);
+        const orgUnits = this.authStore.orgUnits.length
+          ? this.authStore.orgUnits
+          : await this.authStore.loadUserOrgUnits();
+        return orgUnits.find(
+          (unit) =>
+            unit.type === ScopeType.Department &&
+            isDepartmentInScopes(
+              scopes[Action.Update],
+              { id: unit.id, clusterId: unit.parentId },
+              this.authStore.currentUser.tenantId,
+            ),
+        )?.id;
+      } catch {
+        return undefined;
+      }
+    },
+    async openDepartmentProjectsTour(): Promise<void> {
+      const id = await this.findEditableDepartmentId();
+      if (!id) {
+        await this.$router.push({ name: DEPARTMENT_ROUTE_NAMES.DEPARTMENT_INDEX });
+        return;
+      }
+      await this.$router.push({
+        name: DEPARTMENT_ROUTE_NAMES.DEPARTMENT_EDIT,
+        params: { id },
+        query: { startTour: "true", stepName: EStepNames.Projects, t: Date.now().toString() },
       });
     },
     openDepartmentCreationTour(): void {
