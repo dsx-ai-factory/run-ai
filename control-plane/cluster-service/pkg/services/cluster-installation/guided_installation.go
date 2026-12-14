@@ -31,6 +31,9 @@ var guidedInstallationText string
 
 var guidedInstallationTemplate = template.Must(template.New("GuidedInstallationStr").Parse(strings.TrimSuffix(guidedInstallationText, "\n")))
 
+// GuidedInstaller renders the runai-installer cluster.yaml and command.
+type GuidedInstaller struct{}
+
 type guidedInstallationData struct {
 	IngressClass    string
 	Name            string

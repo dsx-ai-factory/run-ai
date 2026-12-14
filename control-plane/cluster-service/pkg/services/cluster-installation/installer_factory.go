@@ -16,12 +16,6 @@ type Installer interface {
 	Render(data *InstallationData) string
 }
 
-// HelmInstaller renders the manual helm commands.
-type HelmInstaller struct{}
-
-// GuidedInstaller renders the runai-installer cluster.yaml and command.
-type GuidedInstaller struct{}
-
 // NewInstallerFactory returns the Installer of the given type. An empty type means helm, the API default.
 func NewInstallerFactory(installationType api.ClusterInstallationTypeEnum) (Installer, error) {
 	switch installationType {
