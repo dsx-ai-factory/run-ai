@@ -4,7 +4,7 @@
 -->
 
 <template>
-  <section class="compute-summary-layout" @focusin="revealInvalidField">
+  <section class="compute-summary-layout" @focusin="revealFocusedField">
     <div v-if="templateMode" class="column items-center q-pt-md">
       <slot />
     </div>
@@ -66,12 +66,19 @@ const props = defineProps<{
 }>();
 defineEmits<{ "step-click": [payload: { step: IRunaiWizardLayoutStep; name: string }] }>();
 
-// Quasar focuses invalid controls with preventScroll. Reveal the whole field, including its message.
-function revealInvalidField({ target }: FocusEvent) {
-  if (props.templateMode || !(target instanceof HTMLElement)) return;
+function revealFocusedField({ target }: FocusEvent) {
+  if (props.templateMode || !(target instanceof HTMLElement) || !target.closest(".q-field")) return;
   requestAnimationFrame(() => {
     if (document.activeElement !== target) return;
-    target.closest(".q-field--error")?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    // Quasar focuses invalid controls with preventScroll. Include the inline message.
+    const error = target.closest(".q-field--error");
+    if (!error) {
+      // Native focus can leave an input inside the viewport but behind the stacked summary.
+      const { left, top, width } = target.getBoundingClientRect();
+      const covering = document.elementFromPoint(left + width / 2, top + 1);
+      if (!covering?.closest(".summary-panel, .panel-right")) return;
+    }
+    (error ?? target).scrollIntoView({ block: "nearest", inline: "nearest" });
   });
 }
 
