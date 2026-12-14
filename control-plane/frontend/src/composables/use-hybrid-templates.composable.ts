@@ -17,7 +17,7 @@ import { alertUtil } from "@/utils/alert.util";
 import { deepCopy } from "@/utils/common.util";
 import { workloadHybridUtil as whUtil } from "@/utils/workload-hybrid.util/workload-hybrid.util";
 import { useQuasar } from "quasar";
-import { computed, type Ref, ref } from "vue";
+import { computed, reactive, type Ref, ref, watch } from "vue";
 import { EHybridFormTypes } from "./helpers/use-hybrid-templates.mapper";
 import { useHybridTemplatesMapper } from "./helpers/use-hybrid-templates.mapper";
 import { useRoute, useRouter } from "vue-router";
@@ -40,6 +40,17 @@ export function useHybridTemplates(
 
   const hybridWorkloadModel: Ref<IUISuperWorkloadCreationRequest> = ref(initialModel);
   const selectedTemplates: Ref<THybridSelectedTemplates> = ref(whUtil.getWorkloadHybridTemplatesSetup());
+  // Each replica owns its additions while the distributed wizard remounts its steps.
+  const manuallyAddedGpuPools = reactive(new Set<string>());
+  watch(
+    [
+      () => hybridWorkloadModel.value?.clusterId,
+      () => hybridWorkloadModel.value?.projectId,
+      () => hybridWorkloadModel.value?.spec?.gpuType,
+      () => selectedTemplates.value?.[WorkloadCreationDrawerEntities.Compute]?.sectionKey,
+    ],
+    () => manuallyAddedGpuPools.clear(),
+  );
   const drawerDataEntity: Ref<WorkloadCreationDrawerEntities | null> = ref(null);
   const isDrawerOpen: Ref<boolean> = ref(false);
   const applyingSelection: Ref<boolean> = ref(false);
@@ -763,6 +774,7 @@ export function useHybridTemplates(
 
   return {
     // state
+    manuallyAddedGpuPools,
     isDrawerOpen,
     drawerDataEntity,
     applyingSelection,

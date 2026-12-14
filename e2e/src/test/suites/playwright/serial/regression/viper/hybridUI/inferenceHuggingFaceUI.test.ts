@@ -1168,14 +1168,13 @@ test.describe(
                     logger.debug(`Hugging face inference: ${inferenceName} created successfully!`);
                 });
 
-                test('should support modifying advanced setup fields, navigating back to hugging face configuration, and completing submission with the origin data', async function () {
+                test('keeps the selected model and edited GPU count in Advanced setup', async function () {
                     const servingPort = {
                         access: {
                             option: IServingPortAccessOptions.Users
                         }
                     };
 
-                    const dataSourceName = objectGenerator.generateNameByPrefix('inf-nfs-storage');
                     await inferenceFlatUIUtil.createHuggingFaceFlatWorkload({
                         clusterName: flowRootState.cluster.name,
                         projectName: project.name,
@@ -1223,13 +1222,8 @@ test.describe(
 
                     await huggingFaceElementValidationUtils.expectEnvironmentVariables(environmentVariables);
 
-                    // change the environment and compute data
-                    await inferenceFlatUIUtil.fillEnvironmentData({ assetName: 'gpt2' });
-                    await inferenceFlatUIUtil.fillComputeData({ assetName: 'two-gpus' });
-                    await inferenceFlatUIUtil.fillDataSourceData({ nfs: dataSourceName });
-
-                    // go back to the hugging face page
-                    await inference.locator('[aid="model-section"] [aid="back-btn"]').click();
+                    await inferenceFlatUIUtil.fillComputeData({ gpu: { devicesInput: '2' } });
+                    expect(await inference.locator('[aid="model-section"] [aid="back-btn"]').count()).to.equal(0);
 
                     // submit the inference
                     await inference.clickOnCreateInferenceBtn();
@@ -1268,7 +1262,7 @@ test.describe(
                         ],
                         false
                     );
-                    logger.debug(`Hugging face inference: ${inferenceName} created successfully!`);
+                    expect(inferenceWorkload.spec.compute.gpuDevicesRequest).to.equal(2);
                 });
 
 

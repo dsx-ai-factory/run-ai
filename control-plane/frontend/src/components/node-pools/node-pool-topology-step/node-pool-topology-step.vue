@@ -164,6 +164,13 @@
         </runai-expansion-item>
       </runai-expansion-wrapper>
     </runai-form-wrapper>
+    <unsaved-changes-dialog
+      v-if="dialogOpen"
+      :model-value="true"
+      @update:model-value="cancelChanges"
+      @save="saveChanges"
+      @discard="discardChanges"
+    />
     <template #content-footer>
       <div class="topology-footer">
         <runai-btn
@@ -197,6 +204,12 @@ import RunaiBtn from "@/components/common/runai-btn/runai-btn.vue";
 import NetworkTopologySelection from "@/components/node-pools/node-pool-edit-form/node-pool-network-section/network-topology-selection/network-topology-selection.vue";
 import NodePoolWizardSummary from "@/components/node-pools/node-pool-wizard-summary/node-pool-wizard-summary.vue";
 import {
+  completedNodePoolSteps,
+  markNodePoolStepComplete,
+} from "@/composables/node-pool/use-node-pool-wizard-navigation.composable";
+import { useNodePoolStepGuard } from "@/composables/node-pool/use-node-pool-step-guard.composable";
+import { UnsavedChangesDialog } from "@/components/org-unit/v2/common/unsaved-changes-dialog";
+import {
   DEFAULT_GPU_NETWORK_ACCELERATION_LABEL_KEY,
   getNodePoolWizardSteps,
   NODE_POOL_NETWORK_DISCOVERY_OPTIONS,
@@ -213,6 +226,7 @@ import { isValidKubernetesLabelKey, MAX_K8S_LABEL_KEY_CHARACTERS } from "@/commo
 import { MIN_CLUSTER_VERSION_FOR_MNNVL_DETECTION } from "@/common/version.constant";
 import { clusterService } from "@/services/control-plane/cluster.service/cluster.service";
 import { alertUtil } from "@/utils/alert.util";
+import { useNodePoolStore } from "@/stores/node-pool.store";
 import {
   topologyDraftFromPool,
   buildTopologyPatch,
@@ -271,7 +285,7 @@ const previewPool = computed(() => ({
     cpuPodsPlacementStrategy: { node: draft.value.cpuNodePlacement },
   },
 }));
-const steps = getNodePoolWizardSteps("topology");
+const steps = computed(() => getNodePoolWizardSteps(false, completedNodePoolSteps(props.pool.id)));
 const mnnvlTooltip =
   "If this node pool is configured as Multi-Node NVLink (MNNVL) capable, NVIDIA Run:ai leverages its high-bandwidth GPU interconnects to accelerate workloads.";
 const numaTooltip =
@@ -297,25 +311,46 @@ const placementOptions = {
       : "Place as many CPU pods as possible on each node to use fewer nodes and maximize available capacity.",
   })),
 };
+const { dialogOpen, requestStep, saveChanges, discardChanges, cancelChanges } = useNodePoolStepGuard("topology", {
+  isDirty: () => !!form.value?.isDirty,
+  validate: async () => !invalidMnnvlLabel.value && ((await form.value?.validate()) ?? true),
+  save: async () => !!(await persist()),
+  discard: () => {
+    draft.value = { ...initialDraft };
+    form.value?.initFirstState();
+    form.value?.updateDirtyState();
+  },
+});
 function onStepClick({ name }: { name: string }) {
-  if (busy.value) return;
-  if (name === "identity") emit("open-identity");
-  if (name === "scheduling") emit("back");
+  if (busy.value || (name !== "identity" && name !== "scheduling")) return;
+  void requestStep(() => {
+    emit("leave-approved");
+    if (name === "identity") emit("open-identity");
+    else emit("back");
+  });
 }
-async function save() {
+async function persist(): Promise<Nodepool | undefined> {
   if (busy.value || !props.canSave || invalidMnnvlLabel.value) return;
   saving.value = true;
   try {
     if (!(await form.value?.validate()) || !props.canSave) return;
     const patch = buildTopologyPatch(initialDraft, draft.value, props.supports, props.canReadTopologies);
     const saved = Object.keys(patch).length ? await clusterService.patchNodepool(props.pool.id, patch) : props.pool;
-    saving.value = false;
-    emit("saved", saved);
+    form.value?.initFirstState();
+    form.value?.updateDirtyState();
+    markNodePoolStepComplete(saved.id, "topology");
+    useNodePoolStore().removeNodePoolsByClusterId(saved.clusterId);
+    $q.notify(alertUtil.getSuccess(`Node pool ${saved.name} saved`));
+    return saved;
   } catch {
     $q.notify(alertUtil.getError(`Node pool ${props.pool.name} couldn't be saved`));
   } finally {
     saving.value = false;
   }
+}
+async function save() {
+  const saved = await persist();
+  if (saved) emit("saved", saved);
 }
 </script>
 <style scoped lang="scss">

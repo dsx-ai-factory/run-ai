@@ -27,7 +27,7 @@ var _ MappedNullable = &WorkloadV2MetadataAutoFill{}
 type WorkloadV2MetadataAutoFill struct {
 	// A unique ID of the workload.
 	Id string `json:"id"`
-	// Queue count assigned when workloads-manager saves a typed workload submitted through the internal create or update endpoint.
+	// Count assigned to the saved configuration. Returned when creating or updating a YAML workload, when getting a tracked YAML workload, and on internal create and update for native workloads.
 	UpdateCount *int64 `json:"updateCount,omitempty"`
 	Gvk         GVK    `json:"gvk"`
 	// The name of the project
