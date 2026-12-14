@@ -303,6 +303,7 @@
                   <simulation-result-bar
                     v-if="simulation && simulationResults?.[row.id]"
                     :hide-allocation-marker="wizardQuota"
+                    :independent-labels="nodePoolWizard"
                     :allocated="simulationResults[row.id].allocated"
                     :unmet="simulationResults[row.id].unmet"
                     :capacity="capacity ?? 0"

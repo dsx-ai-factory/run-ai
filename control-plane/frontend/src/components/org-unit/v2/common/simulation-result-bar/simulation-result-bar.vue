@@ -3,12 +3,7 @@
   SPDX-License-Identifier: Apache-2.0
 -->
 <template>
-  <div
-    class="simulation-values"
-    :class="{ 'hide-segment-values': hideSegmentValues }"
-    role="img"
-    :aria-label="`Allocated ${display.allocated}, unmet ${display.unmet}`"
-  >
+  <div class="simulation-values" role="img" :aria-label="`Allocated ${display.allocated}, unmet ${display.unmet}`">
     <q-resize-observer @resize="measure" />
     <div class="simulation-segments" @transitionend="measure">
       <span
@@ -16,11 +11,13 @@
         class="allocated"
         :style="{ width: `${width(allocated)}%`, '--guaranteed-share': `${guaranteedShare}%` }"
       >
-        <span ref="allocatedLabel" class="segment-value">{{ display.allocated }}</span>
+        <span ref="allocatedLabel" class="segment-value" :class="{ invisible: !showAllocated }">{{
+          display.allocated
+        }}</span>
       </span>
       <span v-if="!hideAllocationMarker" class="allocation-marker" aria-hidden="true" />
       <span ref="unmetSegment" class="unmet" :style="{ width: `${width(unmet)}%` }">
-        <span ref="unmetLabel" class="segment-value">{{ display.unmet }}</span>
+        <span ref="unmetLabel" class="segment-value" :class="{ invisible: !showUnmet }">{{ display.unmet }}</span>
       </span>
     </div>
   </div>
@@ -35,32 +32,33 @@ const props = defineProps<{
   demand: number;
   capacity: number;
   hideAllocationMarker?: boolean;
+  independentLabels?: boolean;
 }>();
 const allocatedSegment = ref<HTMLElement>();
 const unmetSegment = ref<HTMLElement>();
 const allocatedLabel = ref<HTMLElement>();
 const unmetLabel = ref<HTMLElement>();
-const hideSegmentValues = ref(false);
+const showAllocated = ref(true);
+const showUnmet = ref(true);
 const display = computed(() => integerSimulationValues(props));
 const guaranteedShare = computed(() =>
   props.allocated > 0 ? Math.min(100, Math.max(0, (props.guaranteed / props.allocated) * 100)) : 100,
 );
 const width = (value: number) => Math.min(100, Math.max(0, (value / (props.capacity || 1)) * 100));
 function measure() {
-  if (!allocatedSegment.value?.parentElement?.clientWidth) return;
-  const barWidth = allocatedSegment.value.parentElement.clientWidth;
-  hideSegmentValues.value = [
-    { segment: allocatedSegment.value, label: allocatedLabel.value, value: props.allocated },
-    { segment: unmetSegment.value, label: unmetLabel.value, value: props.unmet },
-  ].some(
-    ({ segment, label, value }) =>
-      segment &&
-      label &&
-      label.getBoundingClientRect().width + 8 > Math.min(segment.clientWidth, (barWidth * width(value)) / 100),
-  );
+  if (!allocatedSegment.value || !unmetSegment.value || !allocatedLabel.value || !unmetLabel.value) return;
+  const barWidth = allocatedSegment.value.parentElement?.clientWidth;
+  if (!barWidth) return;
+  // Check both the rendered width during a transition and the final share of the bar.
+  const fits = (segment: HTMLElement, label: HTMLElement, value: number) =>
+    label.getBoundingClientRect().width + 8 <= Math.min(segment.clientWidth, (barWidth * width(value)) / 100);
+  const allocatedFits = fits(allocatedSegment.value, allocatedLabel.value, props.allocated);
+  const unmetFits = fits(unmetSegment.value, unmetLabel.value, props.unmet);
+  showAllocated.value = allocatedFits && (props.independentLabels || unmetFits);
+  showUnmet.value = unmetFits && (props.independentLabels || allocatedFits);
 }
 watch(
-  () => [props.allocated, props.unmet, props.demand, props.capacity],
+  () => [props.allocated, props.unmet, props.demand, props.capacity, props.independentLabels],
   () => void nextTick(measure),
   { flush: "post" },
 );
@@ -105,9 +103,6 @@ onMounted(() => {
 .segment-value {
   display: inline-block;
   white-space: nowrap;
-}
-.hide-segment-values .segment-value {
-  visibility: hidden;
 }
 .allocation-marker {
   position: relative;

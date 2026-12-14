@@ -24,6 +24,7 @@ vi.mock("@/services/control-plane/org-unit.service/org-unit.service", async (imp
 const simulateNodePool = orgUnitService.simulateNodePoolFairShare;
 import Table from "@/components/org-unit/v2/common/node-pool-department-table/node-pool-department-table.vue";
 import { SchedulingFilters } from "@/components/org-unit/v2/common/scheduling-filters";
+import { SimulationResultBar } from "@/components/org-unit/v2/common/simulation-result-bar";
 import { DepartmentResourceEditor } from "@/components/node-pools/department-resource-editor";
 
 describe("rank group identity after filtering", () => {
@@ -960,6 +961,7 @@ describe("scheduling department table", () => {
       await vi.advanceTimersByTimeAsync(300);
       expect(wrapper.get(".allocated").text()).toBe("1");
       expect(wrapper.get(".unmet").text()).toBe("2");
+      expect(wrapper.getComponent(SimulationResultBar).props("independentLabels")).toBe(true);
       expect(parseFloat((wrapper.get(".allocated").element as HTMLElement).style.width)).toBeCloseTo(28, 8);
       expect(parseFloat((wrapper.get(".unmet").element as HTMLElement).style.width)).toBeCloseTo(22, 8);
       expect(wrapper.find(".guaranteed-allocation").exists()).toBe(false);
@@ -994,6 +996,7 @@ describe("scheduling department table", () => {
       expect(wrapper.find(".max-allocation-marker").exists()).toBe(false);
       await wrapper.setProps({ nodePoolWizard: false });
       expect(wrapper.text()).toContain("Expected guaranteed GPU allocation 1");
+      expect(wrapper.getComponent(SimulationResultBar).props("independentLabels")).toBe(false);
       expect(wrapper.find(".allocation-marker").exists()).toBe(true);
       expect(wrapper.find(".weight-marker").exists()).toBe(false);
       await wrapper.setProps({ nodePoolWizard: true });
