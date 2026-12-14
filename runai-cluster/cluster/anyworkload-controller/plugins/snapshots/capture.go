@@ -47,10 +47,10 @@ const (
 	// signalHTTP, the default, is for an engine with checkpoint routes of its
 	// own, such as vLLM.
 	signalHTTP = "http"
-	// signalSentinel is Snapshot's sentinel files, which a wrapper around the
-	// engine writes and waits for. Not "file": to Snapshot that is a hook on a
-	// file the workload names.
-	signalSentinel = "sentinel"
+	// signalFiles is Snapshot's sentinel files, which a wrapper around the
+	// engine writes and waits for. Not Snapshot's file hook, where the workload
+	// names the path.
+	signalFiles = "files"
 	// signalPortAnnotation is the port of those routes: a number, or the name of
 	// one of the container's ports. Unset, it is the container's only port.
 	signalPortAnnotation = "run.ai/snapshot-signal-port"
@@ -524,10 +524,10 @@ func httpSignals(workload *unstructured.Unstructured) (bool, error) {
 	switch value, set := workload.GetAnnotations()[signalAnnotation]; {
 	case !set, value == signalHTTP:
 		return true, nil
-	case value == signalSentinel:
+	case value == signalFiles:
 		return false, nil
 	default:
-		return false, fmt.Errorf("%s must be %q or %q, not %q", signalAnnotation, signalHTTP, signalSentinel, value)
+		return false, fmt.Errorf("%s must be %q or %q, not %q", signalAnnotation, signalHTTP, signalFiles, value)
 	}
 }
 

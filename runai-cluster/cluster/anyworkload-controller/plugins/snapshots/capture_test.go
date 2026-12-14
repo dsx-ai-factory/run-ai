@@ -172,8 +172,8 @@ var _ = Describe("HandleAdditionalResources", func() {
 			func() *unstructured.Unstructured {
 				return deployment(map[string]string{optInAnnotation: "true", timeoutAnnotation: "soon"}, gpu)
 			}, oneReady, timeoutAnnotation),
-		// "file" least of all: to Snapshot it is a hook, not its sentinel files.
-		Entry("a signal that is neither http nor sentinel", capturePlugin(),
+		// Not even "file": to Snapshot that is a hook, not its sentinel files.
+		Entry("a signal that is neither http nor files", capturePlugin(),
 			func() *unstructured.Unstructured {
 				return deployment(map[string]string{optInAnnotation: "true", signalAnnotation: "file"}, gpu)
 			}, oneReady, signalAnnotation+" must be"),
@@ -187,7 +187,7 @@ var _ = Describe("HandleAdditionalResources", func() {
 
 	It("uses Snapshot's sentinel files for a workload that names them", func() {
 		c := captureClient(replica("llama-a", "rs-1", 100, true))
-		workload := deployment(map[string]string{optInAnnotation: "true", signalAnnotation: signalSentinel}, gpu)
+		workload := deployment(map[string]string{optInAnnotation: "true", signalAnnotation: signalFiles}, gpu)
 
 		Expect(handle(ctx, capturePlugin(), c, workload)).To(BeEmpty())
 
