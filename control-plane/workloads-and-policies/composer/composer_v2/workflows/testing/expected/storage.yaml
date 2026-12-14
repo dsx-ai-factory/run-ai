@@ -91,9 +91,7 @@ Workflow:
           capabilities:
             drop:
             - ALL
-          runAsGroup: 0
-          runAsNonRoot: false
-          runAsUser: 0
+          runAsNonRoot: true
         volumeMounts:
         - mountPath: /runai
           name: runai-wrapper
@@ -253,9 +251,7 @@ Workflow:
           capabilities:
             drop:
             - ALL
-          runAsGroup: 0
-          runAsNonRoot: false
-          runAsUser: 0
+          runAsNonRoot: true
         volumeMounts:
         - mountPath: /runai
           name: runai-wrapper
@@ -358,9 +354,7 @@ Workflow:
           capabilities:
             drop:
             - ALL
-          runAsGroup: 0
-          runAsNonRoot: false
-          runAsUser: 0
+          runAsNonRoot: true
         volumeMounts:
         - mountPath: /runai
           name: runai-wrapper
@@ -417,9 +411,7 @@ Workflow:
           capabilities:
             drop:
             - ALL
-          runAsGroup: 0
-          runAsNonRoot: false
-          runAsUser: 0
+          runAsNonRoot: true
         volumeMounts:
         - mountPath: /runai
           name: runai-wrapper

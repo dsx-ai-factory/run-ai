@@ -246,10 +246,12 @@ func workflowWrapperImageToTemplate(src *string, target any, _ any) *workloadsAp
 	template.InitContainers = append(template.InitContainers, wfv1.UserContainer{Container: corev1.Container{
 		Name: "runai-init", Image: *src,
 		Command: []string{"/runai-wrapper"}, Args: []string{"--install", wrapperPath, "--require-command-handover"},
+		// The emptyDir is writable by all users, so the image's non-root user installs the wrapper. The user is left
+		// unset, so that a cluster that assigns users to pods, such as OpenShift, can assign one.
 		SecurityContext: &corev1.SecurityContext{
-			RunAsUser: convutils.Ref(int64(0)), RunAsGroup: convutils.Ref(int64(0)),
-			RunAsNonRoot: convutils.Ref(false), AllowPrivilegeEscalation: convutils.Ref(false),
-			Capabilities: &corev1.Capabilities{Drop: []corev1.Capability{"ALL"}},
+			RunAsNonRoot:             convutils.Ref(true),
+			AllowPrivilegeEscalation: convutils.Ref(false),
+			Capabilities:             &corev1.Capabilities{Drop: []corev1.Capability{"ALL"}},
 		},
 		VolumeMounts: []corev1.VolumeMount{{Name: wrapperVolume, MountPath: wrapperMountPath}},
 	}})

@@ -46,7 +46,8 @@ var _ = Describe("workflow wrapper", func() {
 		Expect(template.InitContainers).To(HaveLen(1))
 		Expect(template.InitContainers[0].Image).To(Equal(testWrapperImage))
 		Expect(template.InitContainers[0].Args).To(Equal([]string{"--install", wrapperPath, "--require-command-handover"}))
-		Expect(*template.InitContainers[0].SecurityContext.RunAsUser).To(Equal(int64(0)))
+		Expect(*template.InitContainers[0].SecurityContext.RunAsNonRoot).To(BeTrue())
+		Expect(template.InitContainers[0].SecurityContext.RunAsUser).To(BeNil())
 	})
 
 	DescribeTable("rejects invalid setter targets without panicking", func(target any) {

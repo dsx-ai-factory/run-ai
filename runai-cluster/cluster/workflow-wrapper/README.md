@@ -171,8 +171,9 @@ reported configuration is stored in the existing JSONB status.
 Native workflow composition uses this getter for a `runai-init` container in
 each application task. It copies the wrapper into an `emptyDir` mounted at
 `/runai`, and the main container invokes `/runai/bin/runai-wrapper` with `--`,
-the original command and its arguments. The installer runs as root to write the
-shared volume; the application's configured security context is preserved.
+the original command and its arguments. The installer runs as the image's
+non-root user, since the `emptyDir` is writable by all users; the application's
+configured security context is preserved.
 Submission returns 503 if the cluster has not reported a wrapper image. There
 is no control-plane image fallback.
 
