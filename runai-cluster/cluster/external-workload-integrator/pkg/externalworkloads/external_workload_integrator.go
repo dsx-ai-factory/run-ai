@@ -118,8 +118,9 @@ func StartExternalWorkloadIntegrator(ctx context.Context, stopCh <-chan struct{}
 
 	externalWorkloadHandler.InitMetricsExporter()
 
-	log.Info().Msgf("External Workload Integrator has started watching 3-rd party workload objects")
+	log.Info().Msg("Waiting for EWI caches to sync")
 	cachedClient.WaitForCachesToSync(ctx, stopCh)
+	log.Info().Msg("EWI caches synced, starting workers")
 
 	go executeTasks(ctx, externalWorkloadHandler)
 	go networkUpdater.ExecuteTasks(ctx)

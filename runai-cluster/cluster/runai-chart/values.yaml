@@ -32,6 +32,11 @@ global:
 # global:
 #   runtime: containerd
 clusterConfig: {}
+argoWorkflow:
+  # Kubernetes username of the external Argo workflow controller.
+  # Format: system:serviceaccount:<namespace>:<service-account>.
+  # Empty lets the webhook use the administrator's namespace annotation or the argo:argo default.
+  trustedController: ""
 thirdPartyImages:
   git-sync:
     registry: registry.k8s.io

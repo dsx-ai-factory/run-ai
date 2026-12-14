@@ -48,11 +48,6 @@ export function isDynamoV1Alpha1Served(): Promise<boolean> {
     return isDgdVersionServed(crds.dynamoGraphDeploymentCrd);
 }
 
-// Dynamo serves v1beta1 only from 1.2.0 onwards; older installations serve v1alpha1 alone.
-export function isDynamoV1Beta1Served(): Promise<boolean> {
-    return isDgdVersionServed(crds.dynamoGraphDeploymentV1Beta1Crd);
-}
-
 export async function isKnativeInstalled(clusterId = flowRootState.cluster?.uuid): Promise<boolean> {
     // Primary check: Query the cluster service for Knative availability from the dependency tree
     let knativeAvailableInClusterService = false;

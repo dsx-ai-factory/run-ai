@@ -19,25 +19,25 @@ import (
 
 	authztypes "github.com/dsx-ai-factory/run-ai/control-plane/authorization/pkg/client/generated"
 	authzmocks "github.com/dsx-ai-factory/run-ai/control-plane/authorization/pkg/client/mocks"
-	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/internal/generated/pkg/api"
+	ext_api "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/api"
 	access_control "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/business/cluster-infra/access-control"
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/business/cluster-infra/access-control/authn"
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/business/cluster-infra/access-control/authz"
-	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/database/dao"
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/database/models"
+	daomocks "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/services/mocks"
 	idmtypes "github.com/dsx-ai-factory/run-ai/control-plane/identity-manager/pkg/client/generated"
 	idmmocks "github.com/dsx-ai-factory/run-ai/control-plane/identity-manager/pkg/client/mocks"
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/runaictx"
+	"github.com/google/uuid"
 )
 
 var _ = Describe("ApiAccessControlService", func() {
-	clusterDao := dao.NewClusterDao()
-
 	const testSuite = "access_control"
 
 	type Mocks struct {
 		idmClient           *idmmocks.IIdm
 		authorizationClient *authzmocks.IAuthorizationClient
+		clusterDao          *daomocks.ClusterDao
 	}
 
 	var (
@@ -52,20 +52,21 @@ var _ = Describe("ApiAccessControlService", func() {
 		mocks = &Mocks{
 			idmClient:           &idmmocks.IIdm{},
 			authorizationClient: &authzmocks.IAuthorizationClient{},
+			clusterDao:          daomocks.NewClusterDao(GinkgoT()),
 		}
 
 		ctx = context.WithValue(context.Background(), runaictx.CfTenantId, "1001")
-		var apiErr *api.Error
-		cluster, apiErr = clusterDao.CreateCluster(ctx, &models.Cluster{
+		cluster = &models.Cluster{
+			ID:       uuid.New(),
 			Name:     clusterNameGenerator.Generate(testSuite),
 			Domain:   "domain",
 			Version:  "2.1",
 			TenantId: 1001,
-		})
-		Expect(apiErr).Should(BeNil())
+		}
+		mocks.clusterDao.On("GetClusterByIdAndTenantId", ctx, cluster.ID.String(), int32(1001), ext_api.VerbosityMetadata).Return(cluster, nil)
 
 		accessControlManager := access_control.NewClusterAccessControlManager(authn.NewAuthnManager(mocks.idmClient), authz.NewAuthzManager(mocks.authorizationClient))
-		accessControlApiService = services.NewAccessControlApiService(accessControlManager, clusterDao)
+		accessControlApiService = services.NewAccessControlApiService(accessControlManager, mocks.clusterDao)
 	})
 
 	Describe("SetClusterAccessControl", func() {

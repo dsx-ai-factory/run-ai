@@ -8,11 +8,13 @@ package v1
 import (
 	"fmt"
 	"reflect"
+	"strings"
 
 	anyworkload_controller "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1/anyworkload-controller"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1/common"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1/global"
 	runai_scheduler "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1/runai-scheduler"
+	workflow_wrapper "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1/workflow-wrapper"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	v1 "k8s.io/api/core/v1"
@@ -91,6 +93,31 @@ var _ = Describe("RunaiConfig", func() {
 			Expect(resource.Spec.Global.WorkloadInjectedContainers.UsernameLoader).NotTo(BeNil())
 			Expect(resource.Spec.Global.WorkloadInjectedContainers.GitSync).NotTo(BeNil())
 			Expect(resource.Spec.Global.WorkloadInjectedContainers.S3FileSystem).NotTo(BeNil())
+		})
+
+		It("defaults the workflow wrapper to the cluster registry and release", func() {
+			GinkgoT().Setenv("IMG_DEFAULT_REGISTRY", "mirror.example.com/runai")
+			GinkgoT().Setenv("IMG_DEFAULT_VERSION", "release-version")
+			resource := &RunaiConfig{}
+			resource.SetDefaultsWhereNeeded()
+			Expect(resource.Spec.WorkflowWrapper.Image.Reference()).To(Equal("mirror.example.com/runai/workflow-wrapper:release-version"))
+		})
+
+		It("preserves a mirrored, digest-pinned workflow wrapper across defaulting and deepcopy", func() {
+			digest := "sha256:" + strings.Repeat("a", 64)
+			resource := &RunaiConfig{Spec: RunaiConfigSpec{
+				WorkflowWrapper: &workflow_wrapper.WorkflowWrapper{Image: &common.Image{
+					Registry: ptr.To("mirror.example.com"), Name: ptr.To("custom/wrapper"), Tag: ptr.To(""), Digest: &digest,
+					PullPolicy: v1.PullIfNotPresent,
+				}},
+			}}
+			resource.SetDefaultsWhereNeeded()
+			image := resource.Spec.WorkflowWrapper.Image
+			Expect(image.Reference()).To(Equal("mirror.example.com/custom/wrapper@" + digest))
+			Expect(image.PullPolicy).To(Equal(v1.PullIfNotPresent))
+			copy := resource.DeepCopy()
+			*copy.Spec.WorkflowWrapper.Image.Digest = "sha256:" + strings.Repeat("b", 64)
+			Expect(*image.Digest).To(Equal(digest))
 		})
 
 		It("should use chart-provided images for anyworkload-controller", func() {

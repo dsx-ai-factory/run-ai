@@ -19,9 +19,11 @@ import {
   getProjectGuidedTourSteps,
   getDepartmentGuidedTourSteps,
   getNodePoolGuidedTourSteps,
+  getDepartmentV3GuidedTourSteps,
   type ProjectTourOptions,
   type DepartmentTourOptions,
   type INodePoolTourOptions,
+  type IDepartmentV3TourOptions,
 } from "@/services/guided-tour.service/guided-tours";
 import {
   DEFAULT_CONFIG,
@@ -112,6 +114,8 @@ export const useGuidedTourStore = defineStore("GuidedTour", {
     nodePoolTourPoolId: null as string | null,
     awaitingNodePoolScheduling: false,
     highlightRun: 0,
+    // Read again after creation: the tour can start before a cluster is chosen and its node pools load.
+    departmentV3TourOptions: null as (() => IDepartmentV3TourOptions) | null,
 
     // Current step data
     currentStep: null as TourStep | null,
@@ -208,6 +212,7 @@ export const useGuidedTourStore = defineStore("GuidedTour", {
       this.departmentTourCreateCallback = null;
       this.departmentTourCompletionCallback = null;
       this.departmentCreatedSuccessfully = false;
+      this.departmentV3TourOptions = null;
 
       this.isNodePoolTourActive = false;
       this.nodePoolTourPoolId = null;
@@ -949,6 +954,29 @@ export const useGuidedTourStore = defineStore("GuidedTour", {
       this.setSteps(steps);
       this.initialize();
       this.drive(0);
+    },
+    openDepartmentV3GuidedTour(
+      getOptions: () => IDepartmentV3TourOptions,
+      onStepCallback: (stepName: string) => void,
+    ): void {
+      if (this.isActive) {
+        this.destroy();
+      }
+      this.isDepartmentTourActive = true;
+      this.departmentTourStepCallback = onStepCallback;
+      this.departmentV3TourOptions = getOptions;
+      this.setConfig(DEPARTMENT_TOUR_CONFIG);
+      this.setSteps(getDepartmentV3GuidedTourSteps(getOptions()));
+      this.initialize();
+      this.drive(0);
+    },
+    // The form calls this once the department exists; a click listener with a timeout would leave the
+    // first step's popover behind when creation is slow.
+    continueDepartmentTourAfterCreate(): void {
+      if (this.isDepartmentTourActive && this.isFirstStep) {
+        if (this.departmentV3TourOptions) this.setSteps(getDepartmentV3GuidedTourSteps(this.departmentV3TourOptions()));
+        this.moveNext();
+      }
     },
     /**
      * Navigate to a specific wizard step via the step callback (used by department tour steps)

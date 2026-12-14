@@ -45,6 +45,8 @@ import { Phase } from '../../../../../modules/api/apis/workloadsApi/generated/mo
 import { WorkloadType } from '../../../../../modules/helpers/utils/WorkloadsCrudUtils';
 import { DepartmentPageV2 } from '../../../../../modules/ui/runaiV2/pages/DepartmentPageV2';
 import { ProjectPageV2 } from '../../../../../modules/ui/runaiV2/pages/ProjectPageV2';
+import { skipPlaywrightTest } from '../../../../../modules/helpers/utils/SkippedTestUtils';
+import { TestInfo } from '@playwright/test';
 
 test.describe(`Node Pool UI E2E Tests, tags: ${tags.tool.ui} ${tags.resource.workloads} ${tags.resource.nodepools} ${tags.teams.loong}, debugTags: ${DEBUG_TAGS.SYSTEM_LOGS}`, () => {
     supportedFrom(SupportedVersions.V2_18)(function () {
@@ -659,7 +661,13 @@ test.describe(`Node Pool UI E2E Tests, tags: ${tags.tool.ui} ${tags.resource.wor
             });
         });
 
-        test('T4060000: Department node pool priority', async function () {
+        test('T4060000: Department node pool priority', async function ({}, testInfo: TestInfo) {
+            skipPlaywrightTest(
+                test,
+                testInfo,
+                'Creates its department and project through the V2 form steps, which the V3 forms replace'
+            );
+
             test.setTimeout(300 * 1000);
             videoName = 'nodepool-department-priority';
 

@@ -604,6 +604,8 @@ test.describe(`AI Application UI E2E Tests, tags: ${tags.tool.ui} ${tags.resourc
                         projectName,
                         CUSTOM_URL_CHART
                     );
+                    await aiApplicationPage.getNotificationMsg();
+
                     const appId = await waitUtils.waitForAiApplicationToAppear(appName);
                     aiApplicationIds.push(appId);
 

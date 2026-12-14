@@ -26,7 +26,8 @@
               :cluster-id="clusterId"
               :available-edit-steps="availableEditSteps"
               :available-review-steps="availableReviewSteps"
-              :loading-steps="loadingNodepoolCapabilities"
+              :loading-steps="loadingNodepoolCapabilities || loadingEditAccess"
+              :can-edit="canEditSelectedDepartment"
               @open-access-rule-modal="openAccessRuleModal"
               @open-delete-modal="openDeleteModal"
               @edit-department="editDepartment"
@@ -177,9 +178,16 @@ import { EColumnFilterType, type IFreeTextFilterModel } from "@/models/filter.mo
 import { ETableFilters } from "@/models/table.model";
 import { filterService } from "@/services/filter.service/filter.service";
 import type { ISelectOption } from "@/models/global.model";
-import { filterOrgUnitSteps, stepsToSelectOptions } from "@/utils/wizard-steps.util/wizard-steps.util";
+import {
+  filterDepartmentFormV3Steps,
+  filterOrgUnitSteps,
+  stepsToSelectOptions,
+  type IStepFilterContext,
+} from "@/utils/wizard-steps.util/wizard-steps.util";
+import { ENABLE_ORG_UNIT_FORMS_V3 } from "@/constants/org-unit.constants";
 import { DEPARTMENT_FORM_WIZARD_STEPS } from "@/models/org-unit-forms.model";
 import { useNodepoolSchedulingCapabilities } from "@/composables/org-unit/use-nodepool-scheduling-capabilities.composable";
+import { useDepartmentEditAccess } from "@/composables/org-unit/use-department-edit-access.composable";
 
 const DEFAULT_WORKLOADS_MODAL_OPTIONS: IWorkloadListModalOptions = {
   entityFilter: "",
@@ -260,6 +268,7 @@ export default defineComponent({
       capabilitiesByClusterId: nodepoolCapabilitiesByClusterId,
       loadCapabilities: loadNodepoolCapabilities,
     } = useNodepoolSchedulingCapabilities();
+    const { loadingEditAccess, loadEditAccess, canEditDepartment } = useDepartmentEditAccess();
 
     const checkIfOnlyDefaultNodePool = async (): Promise<void> => {
       //we want to check if there is only default node pool only if we not all clusters selected.
@@ -437,10 +446,14 @@ export default defineComponent({
       loadingNodepoolCapabilities,
       nodepoolCapabilitiesByClusterId,
       loadNodepoolCapabilities,
+      loadingEditAccess,
+      loadEditAccess,
+      canEditDepartment,
     };
   },
   async created() {
     this.appStore.setPageLoading(false);
+    await this.loadEditAccess();
   },
   computed: {
     Action(): typeof Action {
@@ -448,6 +461,13 @@ export default defineComponent({
     },
     ResourceType(): typeof ResourceType {
       return ResourceType;
+    },
+    canEditSelectedDepartment(): boolean {
+      if (!this.selectedDepartment) return false;
+      return this.canEditDepartment({
+        id: String(this.selectedDepartment.id),
+        clusterId: this.selectedDepartment.clusterId,
+      });
     },
     primaryBtnTooltip(): string | undefined {
       return undefined;
@@ -499,20 +519,26 @@ export default defineComponent({
     availableEditSteps(): ISelectOption[] {
       if (!this.selectedDepartment?.clusterId) return [];
 
-      const filteredSteps = filterOrgUnitSteps(DEPARTMENT_FORM_WIZARD_STEPS, {
+      const context: IStepFilterContext = {
         nodepoolCapabilities: this.nodepoolCapabilitiesByClusterId[this.selectedDepartment.clusterId],
         hasPermission: (r, a) => this.permissionStore.hasPermission(r, a),
-      });
+      };
+      const filteredSteps = ENABLE_ORG_UNIT_FORMS_V3
+        ? filterDepartmentFormV3Steps(context)
+        : filterOrgUnitSteps(DEPARTMENT_FORM_WIZARD_STEPS, context);
 
       return stepsToSelectOptions(filteredSteps);
     },
     availableReviewSteps(): ISelectOption[] {
       if (!this.selectedDepartment?.clusterId) return [];
 
-      const filteredSteps = filterOrgUnitSteps(DEPARTMENT_FORM_WIZARD_STEPS, {
+      const context: IStepFilterContext = {
         nodepoolCapabilities: this.nodepoolCapabilitiesByClusterId[this.selectedDepartment.clusterId],
         hasPermission: (r, a) => this.permissionStore.hasPermission(r, a),
-      });
+      };
+      const filteredSteps = ENABLE_ORG_UNIT_FORMS_V3
+        ? filterDepartmentFormV3Steps(context)
+        : filterOrgUnitSteps(DEPARTMENT_FORM_WIZARD_STEPS, context);
 
       return stepsToSelectOptions(filteredSteps);
     },

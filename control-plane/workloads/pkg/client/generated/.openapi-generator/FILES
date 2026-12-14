@@ -582,6 +582,12 @@ docs/WorkflowFields.md
 docs/WorkflowGroupFields.md
 docs/WorkflowGroupsInner.md
 docs/WorkflowPlacementProfile.md
+docs/WorkflowProgressEntry.md
+docs/WorkflowProgressEntryType.md
+docs/WorkflowProgressResponse.md
+docs/WorkflowProgressSyncRequest.md
+docs/WorkflowProgressSyncResponse.md
+docs/WorkflowProgressUpdateRequest.md
 docs/WorkflowS3Common.md
 docs/WorkflowS3Instance.md
 docs/WorkflowS3StorageRef.md
@@ -1222,6 +1228,12 @@ model_workflow_fields.go
 model_workflow_group_fields.go
 model_workflow_groups_inner.go
 model_workflow_placement_profile.go
+model_workflow_progress_entry.go
+model_workflow_progress_entry_type.go
+model_workflow_progress_response.go
+model_workflow_progress_sync_request.go
+model_workflow_progress_sync_response.go
+model_workflow_progress_update_request.go
 model_workflow_s3_common.go
 model_workflow_s3_instance.go
 model_workflow_s3_storage_ref.go

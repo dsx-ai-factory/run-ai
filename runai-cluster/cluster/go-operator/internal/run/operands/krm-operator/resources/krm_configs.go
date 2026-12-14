@@ -51,7 +51,14 @@ func KRMConfigForRunaiConfig(ctx context.Context, k8sReader client.Reader,
 	krmConfig.Spec.Namespace = runaiConfig.GetNamespace()
 	krmConfig.Spec.Global = convertKRMGlobal(runaiConfig)
 	krmConfig.Spec.PodGroupAssigner = convertPodGroupAssigner(runaiConfig)
-	krmConfig.Spec.ProjectController = convertProjectController(runaiConfig)
+	var grantArgoAccess bool
+	if utils.ArgoSetupEnabled(runaiConfig) {
+		grantArgoAccess, err = utils.ArgoSetupAdmissionReady(ctx, k8sReader, runaiConfig.Namespace)
+		if err != nil {
+			return nil, err
+		}
+	}
+	krmConfig.Spec.ProjectController = convertProjectController(runaiConfig, grantArgoAccess)
 
 	nodePoolController, err := convertNodePoolController(ctx, k8sReader, runaiConfig)
 	if err != nil {

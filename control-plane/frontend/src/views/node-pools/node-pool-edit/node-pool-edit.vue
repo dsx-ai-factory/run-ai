@@ -40,6 +40,7 @@ import { Action, ResourceType } from "@/swagger-models/authorization-client";
 import { ExploreNewExperienceDialog } from "@/components/org-unit/v2/common/explore-new-experience-dialog";
 import { STORAGE_KEYS } from "@/models/storage.model";
 import { storageUtil } from "@/utils/storage.util";
+import { markNodePoolStepComplete } from "@/composables/node-pool/use-node-pool-wizard-navigation.composable";
 import type { Nodepool } from "@/swagger-models/cluster-service-client";
 
 export default defineComponent({
@@ -100,6 +101,7 @@ export default defineComponent({
     }
     async function onCreatedV2(pool: Nodepool, _draft: INodePoolFormDraft, destination: ENodePoolFormDestination) {
       useClusterStore().setSelectedClusterById(pool.clusterId);
+      if (destination === ENodePoolFormDestination.Continue) markNodePoolStepComplete(pool.id, "identity");
       if (guidedTourStore.isNodePoolTourActive) {
         if (destination === ENodePoolFormDestination.Close) guidedTourStore.destroy();
         else guidedTourStore.continueNodePoolTourAfterCreate(pool.id);

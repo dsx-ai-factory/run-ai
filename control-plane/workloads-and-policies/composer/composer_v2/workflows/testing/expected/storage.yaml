@@ -34,6 +34,18 @@ Workflow:
         - arguments: {}
           dependencies:
           - prepare
+          name: runai-podgroup-hil
+          template: runai-podgroup-hil
+        - arguments: {}
+          dependencies:
+          - prepare
+          name: runai-service-hil
+          template: runai-service-hil
+        - arguments: {}
+          dependencies:
+          - prepare
+          - runai-podgroup-hil
+          - runai-service-hil
           name: hil
           template: group-hil
         - arguments: {}
@@ -84,6 +96,82 @@ Workflow:
       volumes:
       - emptyDir: {}
         name: s3-out-0
+    - inputs: {}
+      metadata:
+        labels:
+          run.ai/workflow: ""
+      name: runai-podgroup-hil
+      outputs: {}
+      resource:
+        action: create
+        manifest: |
+          apiVersion: scheduling.run.ai/v2alpha2
+          kind: PodGroup
+          metadata:
+            annotations:
+              run.ai/submitted-by: tester
+            labels:
+              app: workflow
+              createdBy: Workflow
+              project: test
+              release: storage
+              run.ai/control-plane-managed: "true"
+              run.ai/converted-from-native: "true"
+              run.ai/workflow: storage
+              run.ai/workflow-group: hil
+              workloadKind: Workflow
+              workloadName: storage
+            name: storage-hil
+            ownerReferences:
+            - apiVersion: argoproj.io/v1alpha1
+              controller: true
+              kind: Workflow
+              name: storage
+              uid: '{{workflow.uid}}'
+          spec:
+            minMember: 2
+            queue: test
+            stalenessGracePeriod: -1s
+    - inputs: {}
+      metadata:
+        labels:
+          run.ai/workflow: ""
+      name: runai-service-hil
+      outputs: {}
+      resource:
+        action: create
+        manifest: |
+          apiVersion: v1
+          kind: Service
+          metadata:
+            annotations:
+              run.ai/submitted-by: tester
+            labels:
+              app: workflow
+              createdBy: Workflow
+              project: test
+              release: storage
+              run.ai/control-plane-managed: "true"
+              run.ai/converted-from-native: "true"
+              run.ai/workflow: storage
+              run.ai/workflow-group: hil
+              workloadKind: Workflow
+              workloadName: storage
+            name: storage-hil
+            ownerReferences:
+            - apiVersion: argoproj.io/v1alpha1
+              controller: true
+              kind: Workflow
+              name: storage
+              uid: '{{workflow.uid}}'
+          spec:
+            clusterIP: None
+            publishNotReadyAddresses: true
+            selector:
+              run.ai/workflow-group: hil
+              workflows.argoproj.io/workflow: storage
+          status:
+            loadBalancer: {}
     - dag:
         tasks:
         - arguments: {}
@@ -106,6 +194,8 @@ Workflow:
           valueFrom:
             fieldRef:
               fieldPath: metadata.labels['run.ai/workload-id']
+        - name: RUNAI_HOST_MONITOR
+          value: monitor.storage-hil
         image: nvcr.io/nvidia/pytorch:25.01-py3
         name: main
         resources: {}
@@ -132,6 +222,9 @@ Workflow:
               key: SecretKey
               name: robotics-s3
       metadata:
+        annotations:
+          kai.scheduler/skip-podgrouper: "true"
+          pod-group-name: storage-hil
         labels:
           run.ai/workflow-group: hil
           run.ai/workflow-task: train
@@ -167,6 +260,7 @@ Workflow:
             secretKeySecret:
               key: password
               name: minio-creds
+      podSpecPatch: '{"hostname":"train","subdomain":"storage-hil"}'
       volumes:
       - emptyDir: {}
         name: s3-out-0
@@ -184,16 +278,22 @@ Workflow:
           valueFrom:
             fieldRef:
               fieldPath: metadata.labels['run.ai/workload-id']
+        - name: RUNAI_HOST_TRAIN
+          value: train.storage-hil
         image: busybox:1.37
         name: main
         resources: {}
       inputs: {}
       metadata:
+        annotations:
+          kai.scheduler/skip-podgrouper: "true"
+          pod-group-name: storage-hil
         labels:
           run.ai/workflow-group: hil
           run.ai/workflow-task: monitor
       name: task-1-monitor
       outputs: {}
+      podSpecPatch: '{"hostname":"monitor","subdomain":"storage-hil"}'
     - container:
         args:
         - evaluate.py

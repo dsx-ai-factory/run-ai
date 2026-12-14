@@ -19,10 +19,11 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
-	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/database/dao"
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/database/models"
 	cd "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/services/cluster-delete"
+	cd_mocks "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/services/cluster-delete/mocks"
 	clusterinstall "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/services/cluster-installation/mocks"
+	dao_mocks "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/services/mocks"
 
 	authorization_client "github.com/dsx-ai-factory/run-ai/control-plane/authorization/pkg/client"
 	authorization_api "github.com/dsx-ai-factory/run-ai/control-plane/authorization/pkg/client/generated"
@@ -46,13 +47,6 @@ import (
 )
 
 var _ = Describe("ApiClustersService", Ordered, func() {
-	clusterDao := dao.NewClusterDao()
-	clusterConfigDao := dao.NewClusterConfigDao()
-	nodeDao := dao.NewNodeDao()
-	nodepoolDao := dao.NewNodepoolDao()
-	networkTopologyDao := dao.NewNetworkTopologyDao()
-	nodeNumaDao := dao.NewNodeNumaDao()
-
 	type Mocks struct {
 		clusterStateCalculator      *csc_mocks.ClusterStateCalculator
 		tenantSettingsClient        *bc_mocks.TenantSettingsClient
@@ -73,6 +67,9 @@ var _ = Describe("ApiClustersService", Ordered, func() {
 
 	var (
 		mocks              *Mocks
+		clusterDao         *dao_mocks.ClusterDao
+		nodeDao            *dao_mocks.NodeDao
+		nodeNumaDao        *dao_mocks.NodeNumaDao
 		clustersApiService api.ClustersAPIServicer
 		nodePoolApiService api.NodePoolsAPIServicer
 		ctx                context.Context
@@ -99,8 +96,18 @@ var _ = Describe("ApiClustersService", Ordered, func() {
 			Tenants: []string{tenantIdStr},
 		})
 
-		clusterDeleter := cd.NewClusterDeleter(authorization_client.NewAuthorizationClient(), mocks.orgUnitClient, nil, clusterDao, clusterConfigDao, nodeDao, nodepoolDao)
+		clusterDao = dao_mocks.NewClusterDao(GinkgoT())
+		nodeDao = dao_mocks.NewNodeDao(GinkgoT())
+		nodeNumaDao = dao_mocks.NewNodeNumaDao(GinkgoT())
+		deleterClusterDao := cd_mocks.NewClusterDao(GinkgoT())
+		deleterClusterConfigDao := cd_mocks.NewClusterConfigDao(GinkgoT())
+		deleterNodeDao := cd_mocks.NewNodeDao(GinkgoT())
+		deleterNodepoolDao := cd_mocks.NewNodepoolDao(GinkgoT())
+		clusterDeleter := cd.NewClusterDeleter(authorization_client.NewAuthorizationClient(), mocks.orgUnitClient, nil,
+			deleterClusterDao, deleterClusterConfigDao, deleterNodeDao, deleterNodepoolDao)
 		clusterInstall := clusterinstall.NewClusterInstallService(GinkgoT())
+		nodepoolDao := dao_mocks.NewNodepoolDao(GinkgoT())
+		networkTopologyDao := dao_mocks.NewNetworkTopologyDao(GinkgoT())
 		nodePoolApiService = services.NewNodePoolsApiService(mocks.tenantSettingsClient, nil, nil, clusterDao, nodepoolDao, nodeDao, networkTopologyDao)
 		clustersApiService = services.NewClustersApiService(mocks.clusterStateCalculator, mocks.idmClient, clusterDeleter, clusterInstall, nil, nodePoolApiService, mocks.orgUnitClient,
 			mocks.clusterAccessControlCreator, clusterDao)
@@ -142,25 +149,12 @@ var _ = Describe("ApiClustersService", Ordered, func() {
 
 	Describe("Cluster, Nodepool and Node Metrics", Ordered, func() {
 		var metricsCluster1Id string
-		BeforeAll(func() {
-			metricsCluster1, _ := clusterDao.CreateCluster(ctx, &models.Cluster{
-				Common:   models.Common{},
-				Name:     "cluster-metrics",
-				Version:  "2.22",
-				TenantId: tenantId,
-			})
-			metricsCluster1Id = metricsCluster1.ID.String()
-			ctx = context.WithValue(ctx, authorization_utils.PermittedScopesKey, &authorization_api.PermittedScopes{
-				Tenants: []string{tenantIdStr}, Clusters: []string{metricsCluster1Id},
-			})
-		})
-
-		AfterAll(func() {
-			err := clusterDao.DeleteCluster(ctx, metricsCluster1Id, tenantId)
-			Expect(err).To(BeNil())
+		BeforeEach(func() {
+			metricsCluster1Id = uuid.NewString()
 		})
 
 		It("Get workload count metric - without groupBy", func() {
+			clusterDao.On("GetClusterVersion", mock.Anything, int32(tenantId), uuid.MustParse(metricsCluster1Id)).Return("2.22", nil).Once()
 			numberOfSamples := int32(10)
 			nodepoolName := "nodepool-1"
 			resp, err := clustersApiService.GetClusterMetrics(ctx, metricsCluster1Id, time.Now(), time.Now().Add(-1*time.Minute),
@@ -258,13 +252,8 @@ var _ = Describe("ApiClustersService", Ordered, func() {
 		})
 
 		It("groupBy category not supported by old clusters", func() {
-			olderCluster, _ := clusterDao.CreateCluster(ctx, &models.Cluster{
-				Common:   models.Common{},
-				Name:     "old-cluster",
-				Version:  "2.21",
-				TenantId: tenantId,
-			})
-			olderClusterId := olderCluster.ID.String()
+			olderClusterId := uuid.NewString()
+			clusterDao.On("GetClusterVersion", mock.Anything, int32(tenantId), uuid.MustParse(olderClusterId)).Return("2.21", nil).Once()
 			olderClusterCtx := context.WithValue(ctx, authorization_utils.PermittedScopesKey, &authorization_api.PermittedScopes{
 				Tenants: []string{tenantIdStr}, Clusters: []string{metricsCluster1Id},
 			})
@@ -273,8 +262,6 @@ var _ = Describe("ApiClustersService", Ordered, func() {
 				[]api.MetricsType{api.METRICSTYPE_WORKLOADS_COUNT}, numberOfSamples, string(metrics_client.GroupByCategory), "")
 			Expect(err).To(BeNil())
 			Expect(resp.Code).To(Equal(http.StatusBadRequest))
-			deleteErr := clusterDao.DeleteCluster(ctx, olderClusterId, tenantId)
-			Expect(deleteErr).To(BeNil())
 		})
 
 		Context("Get node metrics", func() {
@@ -285,41 +272,28 @@ var _ = Describe("ApiClustersService", Ordered, func() {
 				cluster1Id  string
 			)
 
-			BeforeAll(func() {
+			BeforeEach(func() {
 				nodeService = services.NewNodeService(mocks.tenantSettingsClient, nil, clusterDao, nodeDao, nodeNumaDao)
-				cluster1, _ := clusterDao.CreateCluster(ctx, &models.Cluster{
-					Common:   models.Common{},
-					Name:     "cluster-1",
-					Version:  "2.19",
-					TenantId: tenantId,
-				})
-				cluster1Id = cluster1.ID.String()
+				cluster1Id = uuid.NewString()
+				nodeId = uuid.NewString()
+			})
 
-				nodeInfo := api.NodeInfo{
-					NodePool: "default",
-					Status:   "Ready",
-					GpuInfo: &api.GpuInfo{
-						GpuType:  "type",
-						GpuCount: 16,
-					},
+			expectNode := func() {
+				node := &models.Node{
+					ID:          uuid.MustParse(nodeId),
+					Name:        nodeName,
+					ClusterUuid: cluster1Id,
+					TenantId:    tenantId,
+					NodePool:    "default",
+					Status:      "Ready",
+					GpuType:     "type",
+					GpuCount:    16,
 				}
-				result, err := nodeService.UpsertNode(ctx, cluster1Id, nodeName, nodeInfo)
-				Expect(err).To(BeNil())
-				Expect(result.Code).To(Equal(http.StatusNoContent))
-
-				res, err := nodeService.GetTenantNodes(ctx, []string{fmt.Sprintf("clusterUuid==%s", cluster1Id)}, "", "", 0, 0, "")
-				Expect(err).To(BeNil())
-				apiNodes := res.Body.(api.Nodes).Nodes
-				Expect(len(apiNodes)).To(Equal(1))
-				nodeId = apiNodes[0].Id
-			})
-
-			AfterAll(func() {
-				err := clusterDao.DeleteCluster(ctx, cluster1Id, tenantId)
-				Expect(err).To(BeNil())
-			})
+				nodeDao.On("GetNodeById", mock.Anything, int32(tenantId), nodeId, mock.Anything).Return(node, nil).Once()
+			}
 
 			It("Get node metrics successfully and validate", func() {
+				expectNode()
 				res, err := nodeService.GetNodeMetrics(ctx, nodeId, []api.NodeMetricType{
 					api.NODEMETRICTYPE_GPU_MEMORY_UTILIZATION, api.NODEMETRICTYPE_CPU_UTILIZATION, api.NODEMETRICTYPE_GPU_UTILIZATION_PER_GPU,
 				},
@@ -376,6 +350,7 @@ var _ = Describe("ApiClustersService", Ordered, func() {
 			})
 
 			It("Get node metrics - cluster scoped permission without tenant scope succeeds", func() {
+				expectNode()
 				// simulate a subject that has only cluster scope on the node's cluster (no tenant scope)
 				clusterScopedCtx := context.WithValue(ctx, authorization_utils.PermittedScopesKey, &authorization_api.PermittedScopes{
 					Clusters: []string{cluster1Id},
@@ -389,6 +364,7 @@ var _ = Describe("ApiClustersService", Ordered, func() {
 			})
 
 			It("Get node metrics - cluster scoped to another cluster is denied", func() {
+				expectNode()
 				// simulate scope on a different cluster than the node's cluster
 				otherClusterId := uuid.NewString()
 				mismatchedScopeCtx := context.WithValue(ctx, authorization_utils.PermittedScopesKey, &authorization_api.PermittedScopes{
@@ -399,11 +375,11 @@ var _ = Describe("ApiClustersService", Ordered, func() {
 				},
 					time.Now(), time.Now().Add(-1*time.Minute), 10)
 				Expect(err).To(BeNil())
-				// node exists but not visible under this cluster scope → treated as not found
-				Expect(res.Code).To(Or(Equal(404), Equal(403)))
+				Expect(res.Code).To(Equal(403))
 			})
 
 			It("Get node metrics - department scoped permission is denied", func() {
+				expectNode()
 				departmentScopedCtx := context.WithValue(ctx, authorization_utils.PermittedScopesKey, &authorization_api.PermittedScopes{
 					Departments: []string{uuid.NewString()},
 				})
@@ -412,11 +388,14 @@ var _ = Describe("ApiClustersService", Ordered, func() {
 				},
 					time.Now(), time.Now().Add(-1*time.Minute), 10)
 				Expect(err).To(BeNil())
-				Expect(res.Code).To(Or(Equal(404), Equal(403)))
+				Expect(res.Code).To(Equal(403))
 			})
 
 			It("Get node metrics - unexisting node", func() {
-				res, err := nodeService.GetNodeMetrics(ctx, uuid.NewString(), []api.NodeMetricType{
+				missingNodeId := uuid.NewString()
+				nodeDao.On("GetNodeById", mock.Anything, int32(tenantId), missingNodeId, mock.Anything).
+					Return(nil, api.NewError(http.StatusNotFound, "node not found", nil)).Once()
+				res, err := nodeService.GetNodeMetrics(ctx, missingNodeId, []api.NodeMetricType{
 					api.NODEMETRICTYPE_CPU_MEMORY_UTILIZATION, api.NODEMETRICTYPE_CPU_MEMORY_USAGE_BYTES, api.NODEMETRICTYPE_GPU_MEMORY_USAGE_BYTES_PER_GPU,
 				},
 					time.Now(), time.Now().Add(-1*time.Minute), 10)
@@ -426,6 +405,7 @@ var _ = Describe("ApiClustersService", Ordered, func() {
 			})
 
 			It("Get node metrics - existing node but no permissions", func() {
+				expectNode()
 				ctx = context.WithValue(ctx, authorization_utils.PermittedScopesKey, &authorization_api.PermittedScopes{
 					Tenants: []string{"2"},
 				})
@@ -435,10 +415,11 @@ var _ = Describe("ApiClustersService", Ordered, func() {
 					time.Now(), time.Now().Add(-1*time.Minute), 10)
 				Expect(err).To(BeNil())
 				// forbidden
-				Expect(res.Code).To(Or(Equal(404), Equal(403)))
+				Expect(res.Code).To(Equal(403))
 			})
 
 			It("Get node metrics as csv", func() {
+				expectNode()
 				ctx = context.WithValue(ctx, runaictx.CfAccept, "text/csv")
 				res, err := nodeService.GetNodeMetrics(ctx, nodeId, []api.NodeMetricType{
 					api.NODEMETRICTYPE_GPU_UTILIZATION, api.NODEMETRICTYPE_CPU_USAGE_CORES, api.NODEMETRICTYPE_GPU_MEMORY_USAGE_BYTES_PER_GPU,
@@ -492,6 +473,7 @@ var _ = Describe("ApiClustersService", Ordered, func() {
 				Expect(err).To(BeNil())
 				nodeService = services.NewNodeService(mocks.tenantSettingsClient, nil, clusterDao, nodeDao, nodeNumaDao)
 
+				expectNode()
 				res, err = nodeService.GetNodeMetrics(ctx, nodeId, []api.NodeMetricType{
 					api.NODEMETRICTYPE_GPU_FP64_ENGINE_ACTIVITY_PER_GPU, api.NODEMETRICTYPE_GPU_NVLINK_RECEIVED_BANDWIDTH_PER_GPU,
 				},
@@ -530,6 +512,7 @@ var _ = Describe("ApiClustersService", Ordered, func() {
 			})
 
 			It("Get node metrics per gpu - more metrics to test", func() {
+				expectNode()
 				res, err := nodeService.GetNodeMetrics(ctx, nodeId, []api.NodeMetricType{
 					api.NODEMETRICTYPE_GPU_ALLOCATION_PER_GPU, api.NODEMETRICTYPE_GPU_MEMORY_ALLOCATION_BYTES_PER_GPU, api.NODEMETRICTYPE_GPU_IDLE_TIME_SECONDS_PER_GPU,
 				},
@@ -606,6 +589,7 @@ var _ = Describe("ApiClustersService", Ordered, func() {
 					Return(&cluster_settings.EnableAdvancedGPUMetrics{Enabled: true}, nil)
 
 				nodeService = services.NewNodeService(mocks.tenantSettingsClient, nil, clusterDao, nodeDao, nodeNumaDao)
+				expectNode()
 				res, err = nodeService.GetNodeMetrics(ctx, nodeId, []api.NodeMetricType{
 					api.NODEMETRICTYPE_GPU_NVLINK_RECEIVED_BANDWIDTH_PER_GPU,
 				},

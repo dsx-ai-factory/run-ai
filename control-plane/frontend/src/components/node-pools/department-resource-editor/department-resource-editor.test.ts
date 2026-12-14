@@ -2,7 +2,7 @@
  * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
  * SPDX-License-Identifier: Apache-2.0
  */
-import { EResourceEditorKind } from "@/models/node-pool-scheduling.model";
+import { EOrgUnitSchedulingEntity, EResourceEditorKind } from "@/models/node-pool-scheduling.model";
 import { flushPromises, mount } from "@vue/test-utils";
 import { describe, expect, it } from "vitest";
 import { QBtn, QInput, QMenu, Quasar } from "quasar";
@@ -192,7 +192,7 @@ describe("department resource editor", () => {
       },
       global: { plugins: [Quasar], stubs: { EditableCellPopup: popup } },
     });
-    expect(wrapper.get(".quota-hint").text()).toContain("from 10");
+    expect(wrapper.get(".quota-hint").text()).toContain("From 10");
     wrapper.unmount();
   });
   it("recommends and warns against the capacity remaining after other finite quotas", async () => {
@@ -243,6 +243,34 @@ describe("department resource editor", () => {
     });
     await wrapper.get("input").setValue("6");
     expect(wrapper.get(".quota-hint").text()).toContain("to 120");
+    wrapper.unmount();
+  });
+  it("lets a project's quota go down while projects are still above the department's quota, but not up", async () => {
+    const wrapper = mount(Editor, {
+      props: {
+        value: 26,
+        kind: EResourceEditorKind.Quota,
+        id: "p-1",
+        entity: EOrgUnitSchedulingEntity.Project,
+        context: {
+          entity: EOrgUnitSchedulingEntity.Project,
+          capacity: 30,
+          totalQuota: 34,
+          finiteQuotaSum: 34,
+          unlimitedQuotaCount: 0,
+          enforceQuotaLimit: true,
+        },
+      },
+      global: { plugins: [Quasar], stubs: { EditableCellPopup: popup } },
+    });
+    const menu = wrapper.findComponent(popup);
+    await wrapper.get("input").setValue("28");
+    menu.vm.$emit("apply");
+    expect(wrapper.emitted("apply")).toBeUndefined();
+    await wrapper.get("input").setValue("24");
+    expect(wrapper.find(".text-warning").exists()).toBe(true);
+    menu.vm.$emit("apply");
+    expect(wrapper.emitted("apply")).toEqual([[24]]);
     wrapper.unmount();
   });
   it("shows only blocking errors for an invalid quota, restoring advisories for a valid value", async () => {
@@ -389,6 +417,28 @@ describe("department resource editor", () => {
     wrapper.findComponent(popup).vm.$emit("apply");
     expect(wrapper.emitted("apply")?.[0]).toEqual([0]);
   });
+  it("tells the user how far to lower a quota that exceeds the maximum allocation", async () => {
+    const wrapper = mount(Editor, {
+      props: { value: 2, kind: EResourceEditorKind.Quota, id: "a", limit: 4, context: { childQuotaSum: 0 } },
+      global: { plugins: [Quasar], stubs: { EditableCellPopup: popup } },
+    });
+    await wrapper.get("input").setValue("6");
+    expect(wrapper.getComponent(QInput).props("errorMessage")).toBe(
+      "The department’s quota is above its maximum GPU device allocation. To stay within the maximum, enter a number equal to or below 4 GPUs.",
+    );
+    wrapper.unmount();
+  });
+  it.each([
+    { kind: EResourceEditorKind.Quota, value: 3, label: "Guaranteed GPUs for Alpha: 3" },
+    { kind: EResourceEditorKind.Limit, value: -1, label: "Max GPU allocation for Alpha: Unlimited" },
+  ])("names the column, department and shown value for screen readers ($label)", ({ kind, value, label }) => {
+    const wrapper = mount(Editor, {
+      props: { id: "a", kind, value, departmentName: "Alpha" },
+      global: { plugins: [Quasar], stubs: { EditableCellPopup: popup } },
+    });
+    expect(wrapper.getComponent(popup).attributes("trigger-aria-label")).toBe(label);
+    wrapper.unmount();
+  });
   it("applies finite quota with saved unlimited maximum allocation", async () => {
     const wrapper = mount(Editor, {
       props: { value: 2, kind: EResourceEditorKind.Quota, id: "a", limit: -1, context: { childQuotaSum: 0 } },
@@ -399,4 +449,62 @@ describe("department resource editor", () => {
     expect(wrapper.emitted("apply")?.[0]).toEqual([5]);
     wrapper.unmount();
   });
+});
+
+describe("quota over the node pool's total", () => {
+  const warningFor = async (context: Record<string, unknown>) => {
+    const wrapper = mount(Editor, {
+      props: { id: "a", kind: EResourceEditorKind.Quota, value: 1, loadContext: async () => context },
+      global: { plugins: [Quasar], stubs: { EditableCellPopup: popup } },
+    });
+    wrapper.getComponent(popup).vm.$emit("before-show");
+    await flushPromises();
+    await wrapper.getComponent(QInput).vm.$emit("update:modelValue", "20");
+    await flushPromises();
+    const text = wrapper.get("p.text-warning").text();
+    wrapper.unmount();
+    return text;
+  };
+
+  it("names the department and the largest quota that fits when the totals are known", async () => {
+    expect(
+      await warningFor({
+        childQuotaSum: 0,
+        capacity: 16,
+        finiteQuotaSum: 4,
+        unlimitedQuotaCount: 0,
+        totalsComplete: true,
+      }),
+    ).toBe(
+      "The department’s quota exceeds the node pool’s total. To remain within the limit, enter a number up to 13 GPUs.",
+    );
+  });
+
+  it("names the department without a number when the totals are unknown", async () => {
+    expect(await warningFor({ childQuotaSum: 0, capacity: 16 })).toBe(
+      "The department’s quota exceeds the node pool’s total. Reduce the department’s quota to remain within the limit.",
+    );
+  });
+});
+
+describe("quota hint", () => {
+  for (const tc of [
+    { name: "a department", entity: EOrgUnitSchedulingEntity.Department, want: "Node pool’s total: 144 GPUs." },
+    { name: "a project", entity: EOrgUnitSchedulingEntity.Project, want: "Department’s quota: 144 GPUs." },
+  ]) {
+    it(`names the ceiling for ${tc.name}`, () => {
+      const wrapper = mount(Editor, {
+        props: {
+          value: 1,
+          kind: EResourceEditorKind.Quota,
+          id: "a",
+          entity: tc.entity,
+          context: { childQuotaSum: 0, capacity: 144, nonPreemptibleUsage: 0 },
+        },
+        global: { plugins: [Quasar], stubs: { EditableCellPopup: popup } },
+      });
+      expect(wrapper.get(".quota-hint").text()).toContain(tc.want);
+      wrapper.unmount();
+    });
+  }
 });
