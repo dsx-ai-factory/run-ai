@@ -459,7 +459,6 @@ func (s *ClustersApiService) getClusterInstallationInfo(ctx context.Context, clu
 }
 
 func (s *ClustersApiService) GetClusterInstallInfoByUuid(ctx context.Context, clusterUuid string, version string, remoteClusterUrl string, installationType api.ClusterInstallationTypeEnum) (api.ImplResponse, error) {
-	// The generated handler only casts an optional query enum, so an unset value arrives empty and an unknown one unchecked.
 	if installationType == "" {
 		installationType = api.CLUSTERINSTALLATIONTYPEENUM_HELM
 	}

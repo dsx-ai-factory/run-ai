@@ -71,7 +71,6 @@ func privateHelmRepo(installationConfig *config.Installation) HelmRepo {
 
 type ClusterInstallService interface {
 	GetClusterSupportedVersions(ctx context.Context, config *config.Installation) (map[string]string, error)
-	// GetInstallationString renders the install instructions for the requested installation type.
 	GetInstallationString(installationType api.ClusterInstallationTypeEnum, data *InstallationData) (string, error)
 	// GetHelmRepoForVersion returns the repository whose chart should be installed for the given cluster version.
 	GetHelmRepoForVersion(ctx context.Context, config *config.Installation, version string) HelmRepo

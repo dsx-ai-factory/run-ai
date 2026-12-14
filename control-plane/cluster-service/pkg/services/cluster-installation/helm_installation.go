@@ -28,7 +28,6 @@ helm upgrade -i runai-cluster {{.RepositoryName }}/runai-cluster -n runai \
 --set cluster.uid={{.Uuid}} \
 --set cluster.url={{.RemoteClusterUrl}} --version="{{.Version}}" --create-namespace{{.IngressClassFlag}}{{.FipsModeFlag}}{{.CustomCAFlag}}`)
 
-// HelmInstaller renders the manual helm commands.
 type HelmInstaller struct{}
 
 func (h HelmInstaller) Render(data *InstallationData) string {

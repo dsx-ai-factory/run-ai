@@ -11,12 +11,10 @@ import (
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/internal/generated/pkg/api"
 )
 
-// Installer renders the install instructions of one installation type.
 type Installer interface {
 	Render(data *InstallationData) string
 }
 
-// NewInstallerFactory returns the Installer of the given type. An empty type means helm, the API default.
 func NewInstallerFactory(installationType api.ClusterInstallationTypeEnum) (Installer, error) {
 	switch installationType {
 	case "", api.CLUSTERINSTALLATIONTYPEENUM_HELM:
