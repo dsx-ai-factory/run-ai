@@ -24,7 +24,7 @@ require (
 	github.com/go-openapi/go-yaml v0.0.5 // indirect
 	github.com/go-openapi/jsonpointer v1.0.4 // indirect
 	github.com/go-openapi/jsonreference v1.0.4 // indirect
-	github.com/go-openapi/runtime/server-middleware v0.33.5 // indirect
+	github.com/go-openapi/runtime/server-middleware v0.34.0 // indirect
 	github.com/go-openapi/spec v1.0.3 // indirect
 	github.com/go-openapi/strfmt v0.28.0 // indirect
 	github.com/go-openapi/swag v0.30.0 // indirect
@@ -110,7 +110,7 @@ require (
 	github.com/emersion/go-smtp v0.25.1
 	github.com/go-chi/chi/v5 v5.5.0
 	github.com/go-openapi/loads v0.26.0
-	github.com/go-openapi/runtime v0.33.6
+	github.com/go-openapi/runtime v0.34.0
 	github.com/go-playground/validator/v10 v10.30.6
 	github.com/google/uuid v1.6.0
 	github.com/jackc/pgx/v5 v5.13.0
