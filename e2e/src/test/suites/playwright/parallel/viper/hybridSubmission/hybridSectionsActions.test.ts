@@ -259,7 +259,7 @@ test.describe(
                     openDrawer: async () => hybridForm.openComputesDrawer(),
                     resetSection: async () => hybridForm.resetComputesSection(),
                     clearSection: async () => hybridForm.clearComputesSection(),
-                    subSections: ['Extended resources', 'Nodes'],
+                    subSections: ['Extended resources', 'Node affinity'],
                     elements: [
                         {
                             name: 'gpu devices request input',
