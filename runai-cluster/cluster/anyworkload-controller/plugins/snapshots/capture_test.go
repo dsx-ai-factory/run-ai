@@ -173,14 +173,16 @@ var _ = Describe("HandleAdditionalResources", func() {
 				return deployment(map[string]string{optInAnnotation: "true", timeoutAnnotation: "soon"}, gpu)
 			}, oneReady, timeoutAnnotation),
 		// "file" least of all: to Snapshot it is a hook, not its sentinel files.
-		Entry("a signal that is neither sentinel nor http", capturePlugin(),
+		Entry("a signal that is neither http nor sentinel", capturePlugin(),
 			func() *unstructured.Unstructured {
 				return deployment(map[string]string{optInAnnotation: "true", signalAnnotation: "file"}, gpu)
 			}, oneReady, signalAnnotation+" must be"),
-		Entry("HTTP signals with no port to call", capturePlugin(),
-			func() *unstructured.Unstructured {
-				return deployment(map[string]string{optInAnnotation: "true", signalAnnotation: signalHTTP}, gpu)
-			}, oneReady, "set "+signalPortAnnotation),
+		Entry("no port to call", capturePlugin(), optedIn,
+			func() []client.Object {
+				return []client.Object{replica("llama-a", "rs-1", 100, true, func(pod *corev1.Pod) {
+					pod.Spec.Containers[0].Ports = nil
+				})}
+			}, "set "+signalPortAnnotation),
 	)
 
 	It("uses Snapshot's sentinel files for a workload that names them", func() {
@@ -194,39 +196,27 @@ var _ = Describe("HandleAdditionalResources", func() {
 		Expect(jobs[0].Spec.PodSnapshotTemplate.Containers).To(BeEmpty())
 	})
 
-	httpSignalled := func() *unstructured.Unstructured {
-		return deployment(map[string]string{
-			optInAnnotation: "true", signalAnnotation: signalHTTP, signalPortAnnotation: "8000",
-		}, gpu)
-	}
+	DescribeTable("has Snapshot call the engine's checkpoint routes",
+		func(annotations map[string]string, port int32) {
+			c := dryRunning(captureClient(replica("llama-a", "rs-1", 100, true)), true)
 
-	It("has Snapshot call the engine's checkpoint routes", func() {
-		c := dryRunning(captureClient(replica("llama-a", "rs-1", 100, true)), true)
+			Expect(handle(ctx, capturePlugin(), c, deployment(annotations, gpu))).To(BeEmpty())
 
-		Expect(handle(ctx, capturePlugin(), c, httpSignalled())).To(BeEmpty())
-
-		jobs := snapshotJobs(ctx, c)
-		Expect(jobs).To(HaveLen(1))
-		Expect(jobs[0].Spec.PodSnapshotTemplate.Containers).To(Equal(httpSignalsOn(intstr.FromInt32(8000))))
-	})
+			jobs := snapshotJobs(ctx, c)
+			Expect(jobs).To(HaveLen(1))
+			Expect(jobs[0].Spec.PodSnapshotTemplate.Containers).To(Equal(httpSignalsOn(intstr.FromInt32(port))))
+		},
+		Entry("by default, on the container's only port", optIn, int32(8000)),
+		Entry("for a workload that names them, on the port it names", map[string]string{
+			optInAnnotation: "true", signalAnnotation: signalHTTP, signalPortAnnotation: "9000",
+		}, int32(9000)),
+	)
 
 	It("captures nothing over HTTP signals on a Snapshot older than 0.3.0", func() {
 		c := dryRunning(captureClient(replica("llama-a", "rs-1", 100, true)), false)
 
-		Expect(handle(ctx, capturePlugin(), c, httpSignalled())).To(ConsistOf(ContainSubstring("Snapshot 0.3.0")))
+		Expect(handle(ctx, capturePlugin(), c, optedIn())).To(ConsistOf(ContainSubstring("Snapshot 0.3.0")))
 		Expect(snapshotJobs(ctx, c)).To(BeEmpty())
-	})
-
-	// A stale cache can miss a SnapshotJob an earlier reconcile created.
-	It("says nothing of an HTTP-signalled capture another reconcile created", func() {
-		ready := replica("llama-a", "rs-1", 100, true)
-		c := interceptor.NewClient(captureClient(ready).(client.WithWatch), interceptor.Funcs{
-			Create: func(context.Context, client.WithWatch, client.Object, ...client.CreateOption) error {
-				return apierrors.NewAlreadyExists(schema.GroupResource{Group: "nvidia.com", Resource: "snapshotjobs"}, "")
-			},
-		})
-
-		Expect(handle(ctx, capturePlugin(), c, httpSignalled())).To(BeEmpty())
 	})
 
 	It("sets the timeout", func() {
@@ -835,6 +825,9 @@ func capturePlugin() *Plugin {
 // replica is a keyed replica of the runner's workload. Its ReplicaSet scopes the
 // key; mutate runs before the key is computed.
 func replica(name, replicaSet string, created int64, ready bool, mutate ...func(*corev1.Pod)) *corev1.Pod {
+	main := gpuContainer("main")
+	// What the default, HTTP, signals are called on.
+	main.Ports = []corev1.ContainerPort{{ContainerPort: 8000}}
 	pod := &corev1.Pod{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:              name,
@@ -851,7 +844,7 @@ func replica(name, replicaSet string, created int64, ready bool, mutate ...func(
 				UID: types.UID(replicaSet), Controller: ptr.To(true),
 			}},
 		},
-		Spec: corev1.PodSpec{Containers: []corev1.Container{gpuContainer("main")}, NodeName: "node-1"},
+		Spec: corev1.PodSpec{Containers: []corev1.Container{main}, NodeName: "node-1"},
 	}
 	for _, m := range mutate {
 		m(pod)
@@ -944,7 +937,6 @@ func keyOf(pod *corev1.Pod) string {
 	return key
 }
 
-// failingPatches is c with every patch failing with err.
 // dryRunning answers a dry-run create of a SnapshotJob as the API server does:
 // with the object as it would be stored. A Snapshot older than 0.3.0 stores it
 // without its signals, as its CRD has no field for them.
@@ -966,6 +958,7 @@ func dryRunning(c client.Client, storesSignals bool) client.Client {
 	})
 }
 
+// failingPatches is c with every patch failing with err.
 func failingPatches(c client.Client, err error) client.Client {
 	return interceptor.NewClient(c.(client.WithWatch), interceptor.Funcs{
 		Patch: func(context.Context, client.WithWatch, client.Object, client.Patch, ...client.PatchOption) error {

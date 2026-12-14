@@ -44,12 +44,13 @@ const (
 	// signalAnnotation, on the workload, is how its engine says it is safe to
 	// checkpoint and learns it was restored.
 	signalAnnotation = "run.ai/snapshot-signal"
-	// signalSentinel, the default, is Snapshot's sentinel files, which a wrapper
-	// around the engine writes and waits for. Not "file": to Snapshot that is a
-	// hook on a file the workload names.
-	signalSentinel = "sentinel"
-	// signalHTTP is for an engine with checkpoint routes of its own, such as vLLM.
+	// signalHTTP, the default, is for an engine with checkpoint routes of its
+	// own, such as vLLM.
 	signalHTTP = "http"
+	// signalSentinel is Snapshot's sentinel files, which a wrapper around the
+	// engine writes and waits for. Not "file": to Snapshot that is a hook on a
+	// file the workload names.
+	signalSentinel = "sentinel"
 	// signalPortAnnotation is the port of those routes: a number, or the name of
 	// one of the container's ports. Unset, it is the container's only port.
 	signalPortAnnotation = "run.ai/snapshot-signal-port"
@@ -521,12 +522,12 @@ func captureTimeout(workload *unstructured.Unstructured) (*int64, error) {
 
 func httpSignals(workload *unstructured.Unstructured) (bool, error) {
 	switch value, set := workload.GetAnnotations()[signalAnnotation]; {
-	case !set, value == signalSentinel:
-		return false, nil
-	case value == signalHTTP:
+	case !set, value == signalHTTP:
 		return true, nil
+	case value == signalSentinel:
+		return false, nil
 	default:
-		return false, fmt.Errorf("%s must be %q or %q, not %q", signalAnnotation, signalSentinel, signalHTTP, value)
+		return false, fmt.Errorf("%s must be %q or %q, not %q", signalAnnotation, signalHTTP, signalSentinel, value)
 	}
 }
 
