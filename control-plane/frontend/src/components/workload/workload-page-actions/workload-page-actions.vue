@@ -219,15 +219,14 @@ export default defineComponent({
       );
     },
     isUpdateWorkloadDisabled(): boolean {
-      if (this.isMultipleWorkloadsSelected) return true;
+      if (this.isMultipleWorkloadsSelected || !this.isRunaiWorkload) return true;
+      if (!this.isClusterConnected || !this.isSelectedWorkloadProjectExists) return true;
       if (this.isSubmittedByWorkloadV2) {
+        if (this.isWorkloadPhaseDeleting || this.workload.phase === Phase.Terminating) return true;
         return !this.yamlUpdateState || this.yamlUpdateState === WorkloadUpdateState.Pending;
       }
       return (
-        !this.isRunaiWorkload ||
-        !this.isClusterConnected ||
         !this.canCreateWorkload ||
-        !this.isSelectedWorkloadProjectExists ||
         !this.isInferenceWorkload ||
         !this.isFlatWorkload ||
         !this.isWorkloadPhaseSupportingUpdate ||
@@ -470,15 +469,15 @@ export default defineComponent({
         return EClusterErrorMessage.NotConnected;
       }
 
-      if (this.isSubmittedByWorkloadV2) {
-        if (this.yamlUpdateState === WorkloadUpdateState.Pending) return "";
-        if (this.isWorkloadPhaseDeleting) return EWorkloadErrorMessage.WorkloadDeletingCantBeUpdated;
-        if (this.workload.phase === Phase.Terminating) return EWorkloadErrorMessage.WorkloadTerminatingCantBeUpdated;
-        return EWorkloadErrorMessage.ActionNotSupported;
-      }
-
       if (!this.isSelectedWorkloadProjectExists) {
         return EWorkloadErrorMessage.ProjectNoLongerExists;
+      }
+
+      if (this.isSubmittedByWorkloadV2) {
+        if (this.isWorkloadPhaseDeleting) return EWorkloadErrorMessage.WorkloadDeletingCantBeUpdated;
+        if (this.workload.phase === Phase.Terminating) return EWorkloadErrorMessage.WorkloadTerminatingCantBeUpdated;
+        if (this.yamlUpdateState === WorkloadUpdateState.Pending) return "";
+        return EWorkloadErrorMessage.ActionNotSupported;
       }
 
       if (!this.isInferenceWorkload || !this.isFlatWorkload || !this.isClusterSupported) {

@@ -274,14 +274,8 @@ describe("workload-yaml-new.vue", () => {
       });
     });
 
-    it.each([
-      ["a native workload", undefined],
-      [
-        "a newly pending update",
-        { updateStatus: { state: WorkloadUpdateState.Pending, updateCount: 140 }, acceptedManifest: null },
-      ],
-    ] as const)("keeps the editor closed for %s", async (_, updateInfo) => {
-      vi.mocked(workloadService.getWorkloadV2ById).mockResolvedValueOnce({ ...response, updateInfo });
+    it("keeps the editor closed for a native workload", async () => {
+      vi.mocked(workloadService.getWorkloadV2ById).mockResolvedValueOnce({ ...response, updateInfo: undefined });
       wrapper = createWrapper("a");
       await flushPromises();
       expect(wrapper.find("[aid='yaml-workload-section']").exists()).toBe(false);
@@ -312,18 +306,23 @@ describe("workload-yaml-new.vue", () => {
       expect(workloadService.createWorkloadFromYaml).not.toHaveBeenCalled();
     });
 
-    it("keeps the edited YAML and shows the server's reason if another update is pending at submit", async () => {
-      vi.mocked(workloadService.getWorkloadV2ById).mockResolvedValueOnce(response);
+    it("opens a pending workload and keeps the edits if PUT returns 409", async () => {
+      vi.mocked(workloadService.getWorkloadV2ById).mockResolvedValueOnce({
+        ...response,
+        updateInfo: { updateStatus: { state: WorkloadUpdateState.Pending, updateCount: 140 }, acceptedManifest: null },
+      });
       const message = "Another update is pending";
       vi.mocked(workloadService.updateWorkloadFromYaml).mockRejectedValueOnce({
         response: { status: 409, data: { message } },
       });
       wrapper = createWrapper("a");
       await flushPromises();
+      expect(yamlUtil.yamlToObject(wrapper.vm.yamlContent)).toEqual(requested);
       const edited = "apiVersion: apps/v1\nkind: Deployment\nspec:\n  replicas: 6";
       wrapper.vm.onYamlInput(edited);
       wrapper.vm.onYamlValidationChanged(true);
       await wrapper.vm.onSubmit();
+      expect(workloadService.updateWorkloadFromYaml).toHaveBeenCalledOnce();
       expect(mockNotify).toHaveBeenCalledWith(expect.objectContaining({ type: "negative", message }));
       expect(wrapper.vm.yamlContent).toBe(edited);
       expect(wrapper.vm.submitting).toBe(false);

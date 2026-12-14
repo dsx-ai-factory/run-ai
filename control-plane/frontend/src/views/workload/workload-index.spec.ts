@@ -86,9 +86,9 @@ describe("YAML Update selection", () => {
     expect(get.mock.calls).toEqual([["a"], ["b"]]);
   });
 
-  it("does not fetch a manifest without update permission", async () => {
+  it.each([Action.Read, Action.Update])("does not fetch a manifest with only %s permission", async (action) => {
     const get = vi.spyOn(workloadService, "getWorkloadV2ById");
-    const { select } = mountGrid([Action.Read]);
+    const { select } = mountGrid([action]);
     await select(a);
     expect(get).not.toHaveBeenCalled();
   });

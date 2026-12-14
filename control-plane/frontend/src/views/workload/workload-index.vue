@@ -595,25 +595,17 @@ const WorkloadIndex = defineComponent({
       }
       return this.workloadStore.allWorkloads.find((workload: Workload) => workload.id === selectedWorkload.id) || null;
     },
+    canUpdateYamlWorkloads(): boolean {
+      return (
+        this.isYamlSubmissionSupported &&
+        this.permissionStore.hasReadWorkloadsPermission() &&
+        this.permissionStore.hasPermission(ResourceType.Workloads, Action.Update)
+      );
+    },
     yamlUpdateCandidateId(): string | null {
+      if (this.isDeletedViewType || this.selectedRowsAmount !== 1 || !this.canUpdateYamlWorkloads) return null;
       const workload = this.selectedWorkload;
-      if (
-        !workload ||
-        this.selectedRowsAmount !== 1 ||
-        this.isDeletedViewType ||
-        !this.isClusterConnected ||
-        !this.isYamlSubmissionSupported ||
-        !workloadUtil.isWorkloadSubmittedByV2(workload) ||
-        !workloadUtil.isRunaiWorkload(workload) ||
-        workload.phase === Phase.Deleting ||
-        workload.phase === Phase.Terminating ||
-        !this.isWorkloadProjectExists(workload) ||
-        !this.permissionStore.hasReadWorkloadsPermission() ||
-        !this.permissionStore.hasPermission(ResourceType.Workloads, Action.Update)
-      ) {
-        return null;
-      }
-      return workload.id;
+      return workload && workloadUtil.isWorkloadSubmittedByV2(workload) ? workload.id : null;
     },
     selectedYamlUpdateState(): WorkloadUpdateState | null {
       return this.yamlUpdateCandidateId ? (this.yamlUpdateStatesById.get(this.yamlUpdateCandidateId) ?? null) : null;
@@ -770,7 +762,7 @@ const WorkloadIndex = defineComponent({
         // Making sure that the selected workloads are still in the list
         this.validateSelectedWorkloads();
         if (this.yamlUpdateCandidateId && this.selectedYamlUpdateState === WorkloadUpdateState.Pending) {
-          void this.loadYamlUpdateState(this.yamlUpdateCandidateId);
+          this.loadYamlUpdateState(this.yamlUpdateCandidateId);
         }
         this.loadingError = false;
         // Check for cross-page drawer navigation after workloads are loaded
@@ -1470,7 +1462,7 @@ const WorkloadIndex = defineComponent({
   watch: {
     yamlUpdateCandidateId(id: string | null) {
       if (id && !this.yamlUpdateStatesById.has(id)) {
-        void this.loadYamlUpdateState(id);
+        this.loadYamlUpdateState(id);
       }
     },
     isPodsModalOpen(isOpen: boolean) {

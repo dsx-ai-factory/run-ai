@@ -327,6 +327,20 @@ describe("workload-page-actions - Update", () => {
     expect(wrapper.vm.isUpdateWorkloadDisabled).toBe(true);
   });
 
+  it.each([Phase.Deleting, Phase.Terminating])("disables a cached YAML action when the phase is %s", async (phase) => {
+    const wrapper = mountComponent({ ...workload, phase });
+    await wrapper.setProps({ yamlUpdateState: WorkloadUpdateState.Accepted });
+    expect(wrapper.vm.isUpdateWorkloadDisabled).toBe(true);
+  });
+
+  it("disables a cached YAML action if the cluster disconnects or the project is gone", async () => {
+    const wrapper = mountComponent(workload);
+    await wrapper.setProps({ yamlUpdateState: WorkloadUpdateState.Accepted, isClusterConnected: false });
+    expect(wrapper.vm.isUpdateWorkloadDisabled).toBe(true);
+    await wrapper.setProps({ isClusterConnected: true, workload: { ...workload, projectId: "missing" } });
+    expect(wrapper.vm.isUpdateWorkloadDisabled).toBe(true);
+  });
+
   it("keeps the existing Update action for native inference", async () => {
     const wrapper = mountComponent(makeWorkload({ source: Source.ControlPlane, type: EWorkloadType.Inference }));
     await wrapper.get('[aid="update-workload-btn"]').trigger("click");

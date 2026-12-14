@@ -126,7 +126,6 @@ import { Action, ResourceType, type PermittedScopes } from "@/swagger-models/aut
 import {
   DesiredPhase,
   MnnvlMode,
-  WorkloadUpdateState,
   type WorkloadV2CreateRequest,
   type WorkloadV2,
   type WorkloadV2Metadata,
@@ -370,9 +369,6 @@ const WorkloadYamlNew = defineComponent({
           desiredPhase === DesiredPhase.Deleted
         ) {
           throw new Error("This workload can't be updated via YAML.");
-        }
-        if (updateInfo.updateStatus.state === WorkloadUpdateState.Pending) {
-          throw new Error("A workload update is already in progress.");
         }
         const yaml = yamlUtil.objectToYaml(rawManifest);
         if (!yaml) throw new Error("Failed to load the workload YAML.");
