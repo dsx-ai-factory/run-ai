@@ -120,7 +120,10 @@
             :node-pool-quota-statuses="(localProject as Project).status?.nodePoolQuotaStatuses"
             :read-only="readOnly"
             :is-only-node-pool="isSingleNodePool"
+            :resources-pending="savedResourcesStale && !savedResourcesLoadFailed"
+            :resources-load-failed="savedResourcesStale && savedResourcesLoadFailed"
             @saved="handleCpuAllocationSaved"
+            @retry-resources="retrySavedResources"
           />
           <div v-else class="step-placeholder" :aid="`project-step-${currentStep?.name}-${selectedNodePool}`" />
         </runai-expansion-item>
@@ -495,28 +498,38 @@ const handleNodePoolsReorder = (reordered: string[]): void => {
 // values, so after such a save the form's copy is stale and the next update (description, scheduling rules, pool
 // order) would undo it. Each update first takes the saved values.
 const resourcesSavedVersion = ref(0);
-let resourcesSyncedVersion = 0;
+const resourcesSyncedVersion = ref(0);
+// The CPU step derives CPU and memory limits from the GPU maximum, so it can't save from a copy older than the last
+// GPU save; a stale copy would store limits for the previous maximum.
+const savedResourcesStale = computed(() => resourcesSyncedVersion.value < resourcesSavedVersion.value);
+const savedResourcesLoadFailed = ref(false);
+// Loads can resolve out of order, so a response older than the applied one, or for another project, is dropped.
+const applySavedResources = (saved: Project, id: string, version: number): void => {
+  if (version <= resourcesSyncedVersion.value || projectId.value !== id) return;
+  const savedByPool = new Map(saved.resources.map((resource) => [resource.nodePool?.id, resource]));
+  localProject.value.resources = (localProject.value.resources as Resources[]).map((resource) => {
+    const savedResource = savedByPool.get(resource.nodePool?.id);
+    return savedResource
+      ? {
+          ...resource,
+          gpu: savedResource.gpu,
+          rank: savedResource.rank,
+          cpu: savedResource.cpu,
+          memory: savedResource.memory,
+        }
+      : resource;
+  });
+  resourcesSyncedVersion.value = version;
+  savedResourcesLoadFailed.value = false;
+};
 const syncSavedResources = async ({ notifyFailure = true } = {}): Promise<void> => {
   const version = resourcesSavedVersion.value;
   const id = projectId.value;
-  if (!id || resourcesSyncedVersion >= version) return;
+  if (!id || resourcesSyncedVersion.value >= version) return;
   try {
-    const saved = await orgUnitService.getProject(id);
-    const savedByPool = new Map(saved.resources.map((resource) => [resource.nodePool?.id, resource]));
-    localProject.value.resources = (localProject.value.resources as Resources[]).map((resource) => {
-      const savedResource = savedByPool.get(resource.nodePool?.id);
-      return savedResource
-        ? {
-            ...resource,
-            gpu: savedResource.gpu,
-            rank: savedResource.rank,
-            cpu: savedResource.cpu,
-            memory: savedResource.memory,
-          }
-        : resource;
-    });
-    resourcesSyncedVersion = Math.max(resourcesSyncedVersion, version);
+    applySavedResources(await orgUnitService.getProject(id), id, version);
   } catch (error) {
+    savedResourcesLoadFailed.value = true;
     if (notifyFailure)
       $q.notify(alertUtil.getError("The project wasn't saved: its saved node pool allocation couldn't be loaded"));
     throw error;
@@ -527,6 +540,10 @@ const syncSavedResources = async ({ notifyFailure = true } = {}): Promise<void> 
 // keeps what it saved and the next project update loads it again.
 const handleCpuAllocationSaved = async (): Promise<void> => {
   resourcesSavedVersion.value++;
+  await syncSavedResources({ notifyFailure: false }).catch(() => undefined);
+};
+const retrySavedResources = async (): Promise<void> => {
+  savedResourcesLoadFailed.value = false;
   await syncSavedResources({ notifyFailure: false }).catch(() => undefined);
 };
 
@@ -575,6 +592,16 @@ unsavedGuard.registerStepGuard(EStepNames.CPUQuota, {
   save: saveCpuAllocationStep,
   discard: () => cpuAllocationRef.value?.discard(),
 });
+
+// A GPU save changes the CPU and memory limits the CPU step sends, so entering the step loads the saved values.
+watch(
+  () => currentStep.value?.name === EStepNames.CPUQuota && savedResourcesStale.value && projectId.value,
+  async (id) => {
+    if (!id) return;
+    await syncSavedResources({ notifyFailure: false }).catch(() => undefined);
+  },
+  { immediate: true },
+);
 
 // The Access rules step can add or remove administrator rules too, so the summary reloads them.
 const handleAccessRulesCreated = (createdAccessRules: AccessRulesBatchCreateResponse): void => {

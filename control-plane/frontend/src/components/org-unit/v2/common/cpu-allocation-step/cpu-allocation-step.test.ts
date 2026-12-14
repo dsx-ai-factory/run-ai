@@ -512,6 +512,18 @@ describe("CpuAllocationStep", () => {
       expect(orgUnitService.batchPatchDepartmentNodePoolResources).not.toHaveBeenCalled();
     });
 
+    it.each([{ resourcesPending: true }, { resourcesLoadFailed: true }])(
+      "saves nothing until the latest GPU maximum loads: %o",
+      async (loadState) => {
+        await mountProjectStep(loadState);
+        await setCpu(6);
+
+        await expect(step().save()).rejects.toThrow();
+
+        expect(orgUnitService.batchPatchProjectNodePoolResources).not.toHaveBeenCalled();
+      },
+    );
+
     it("warns when the quota goes above the department's quota in the node pool", async () => {
       await mountProjectStep({ parentResources: [resource({ cpu: { deserved: 5000 } } as Partial<Resources>)] });
       expect(cpuInput().props("state")).toBe(EQuotaInputState.Default);

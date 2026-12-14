@@ -125,7 +125,7 @@ const ProjectsStepStub = defineComponent({
 
 const CpuAllocationStepStub = defineComponent({
   name: "CpuAllocationStep",
-  emits: ["saved"],
+  emits: ["saved", "retry-resources"],
   props: {
     entityType: String,
     orgUnitId: String,
@@ -134,6 +134,8 @@ const CpuAllocationStepStub = defineComponent({
     resources: Array,
     parentResources: Array,
     readOnly: Boolean,
+    resourcesPending: Boolean,
+    resourcesLoadFailed: Boolean,
   },
   setup(_, { expose, emit }) {
     exposeAllocationStep(expose, () => emit("saved"));
@@ -186,6 +188,16 @@ const mountExistingAtStep = async (stepName: string, props: Record<string, unkno
   await flushPromises();
   return wrapper;
 };
+
+const clickStep = async (wrapper: Wrapper, name: EStepNames) => {
+  wrapper.findComponent({ name: "RunaiWizardLayout" }).vm.$emit("step-click", { step: { name }, name });
+  await flushPromises();
+};
+
+const withGpu = (gpu: Project["resources"][number]["gpu"]): Project => ({
+  ...twoPoolProject,
+  resources: [{ ...twoPoolProject.resources[0], gpu }],
+});
 
 const savePayload = (wrapper: Wrapper) =>
   (wrapper.emitted("on-save")?.[0] as [ISaveOrgUnitPayload<Project | ProjectCreationRequest>])[0];
@@ -397,6 +409,48 @@ describe("ProjectEditFormV3", () => {
       expect(wrapper.findComponent(CpuAllocationStepStub).props("resources")).toMatchObject([
         { cpu: { deserved: 4000 } },
       ]);
+    });
+
+    it("holds the CPU save while the GPU maximum saved in the GPU step is still loading", async () => {
+      const wrapper = await mountExistingAtStep(EStepNames.GpuQuota);
+      wrapper.findComponent(ProjectsStepStub).vm.$emit("saved");
+      let resolveReload: (project: Project) => void = () => undefined;
+      vi.mocked(orgUnitService.getProject).mockReturnValueOnce(new Promise((resolve) => (resolveReload = resolve)));
+
+      await clickStep(wrapper, EStepNames.CPUQuota);
+      const cpuStep = () => wrapper.findComponent(CpuAllocationStepStub);
+      expect(cpuStep().props()).toMatchObject({ resourcesPending: true, resourcesLoadFailed: false });
+
+      resolveReload(withGpu({ deserved: 0, limit: -1 }));
+      await flushPromises();
+
+      expect(cpuStep().props()).toMatchObject({
+        resourcesPending: false,
+        resourcesLoadFailed: false,
+        resources: [expect.objectContaining({ gpu: { deserved: 0, limit: -1 } })],
+      });
+    });
+
+    it("blocks the CPU save when the GPU maximum saved in the GPU step fails to load, until a retry loads it", async () => {
+      const wrapper = await mountExistingAtStep(EStepNames.GpuQuota);
+      wrapper.findComponent(ProjectsStepStub).vm.$emit("saved");
+      vi.mocked(orgUnitService.getProject).mockRejectedValueOnce(new Error("Unavailable"));
+
+      await clickStep(wrapper, EStepNames.CPUQuota);
+      const cpuStep = () => wrapper.findComponent(CpuAllocationStepStub);
+      expect(cpuStep().props()).toMatchObject({ resourcesPending: false, resourcesLoadFailed: true });
+
+      const callsBeforeRetry = vi.mocked(orgUnitService.getProject).mock.calls.length;
+      vi.mocked(orgUnitService.getProject).mockResolvedValueOnce(withGpu({ deserved: 0, limit: 0 }));
+      cpuStep().vm.$emit("retry-resources");
+      await flushPromises();
+
+      expect(orgUnitService.getProject).toHaveBeenCalledTimes(callsBeforeRetry + 1);
+      expect(cpuStep().props()).toMatchObject({
+        resourcesPending: false,
+        resourcesLoadFailed: false,
+        resources: [expect.objectContaining({ gpu: { deserved: 0, limit: 0 } })],
+      });
     });
   });
 
