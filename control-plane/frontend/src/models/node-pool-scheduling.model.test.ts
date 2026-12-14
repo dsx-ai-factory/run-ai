@@ -11,6 +11,9 @@ import {
   validateDepartmentValues,
   isDepartmentLimitBelowQuota,
   schedulingTotalsWithEdits,
+  adjustableSchedulerWeight,
+  automaticWeightFromQuota,
+  EOrgUnitSchedulingEntity,
 } from "@/models/node-pool-scheduling.model";
 describe("department scheduling validation", () => {
   it("recommends the maximum known project quota and non-preemptible usage floor", () => {
@@ -100,6 +103,82 @@ describe("department scheduling validation", () => {
   });
 });
 
+describe("project scheduling validation", () => {
+  const project = { entity: EOrgUnitSchedulingEntity.Project };
+  it("needs no child quota totals for a project", () => {
+    expect(validateDepartmentEdit({ id: "p", quota: 2 }, project)).toEqual({ errors: [], warnings: [] });
+  });
+  it.each([
+    { name: "warns", enforceQuotaLimit: false, want: "warnings" },
+    { name: "rejects", enforceQuotaLimit: true, want: "errors" },
+  ] as const)("$name a quota below non-preemptible usage per the over-subscription setting", (tc) => {
+    const result = validateDepartmentEdit(
+      { id: "p", quota: 1 },
+      { ...project, nonPreemptibleUsage: 3, enforceQuotaLimit: tc.enforceQuotaLimit },
+    );
+    expect(result[tc.want]).toEqual(["Guaranteed GPUs are below non-preemptible usage."]);
+  });
+  it.each([
+    { name: "warns", enforceQuotaLimit: false, want: "warnings" },
+    { name: "rejects", enforceQuotaLimit: true, want: "errors" },
+  ] as const)("$name projects' quota above the department's per the over-subscription setting", (tc) => {
+    const result = validateDepartmentEdit(
+      { id: "p", quota: 8 },
+      { ...project, capacity: 6, enforceQuotaLimit: tc.enforceQuotaLimit },
+    );
+    expect(result[tc.want]).toEqual(["Assigned quota exceeds the department's quota."]);
+  });
+  it("only warns when a project's quota goes down while the total is still above the department's", () => {
+    const result = validateDepartmentEdit(
+      { id: "p", quota: 4 },
+      { ...project, capacity: 6, totalQuota: 8, enforceQuotaLimit: true, reducesQuota: true },
+    );
+    expect(result).toEqual({ errors: [], warnings: ["Assigned quota exceeds the department's quota."] });
+  });
+  it("only warns when a department's quota exceeds the pool, whatever the setting", () => {
+    const result = validateDepartmentEdit(
+      { id: "d", quota: 8 },
+      { childQuotaSum: 0, capacity: 6, enforceQuotaLimit: true },
+    );
+    expect(result).toEqual({ errors: [], warnings: ["Assigned quota exceeds node pool capacity."] });
+  });
+});
+describe("three-decimal GPU quotas", () => {
+  const context = {
+    entity: EOrgUnitSchedulingEntity.Project,
+    enforceQuotaLimit: true,
+    capacity: 0.3,
+    finiteQuotaSum: 0.1,
+    unlimitedQuotaCount: 0,
+  };
+  const editorCheck = (quota: number) => {
+    const budget = departmentQuotaBudget(0, context);
+    return {
+      budget,
+      ...validateDepartmentEdit(
+        { id: "p2", quota },
+        { ...context, totalQuota: (budget?.otherFiniteQuota ?? 0) + quota },
+      ),
+    };
+  };
+  const totalWith = (quota: number) =>
+    schedulingTotalsWithEdits(
+      { all: { weightsSum: 0, deservedSum: 0.1, finiteQuotaSum: 0.1, unlimitedQuotaCount: 0 } },
+      { p1: { id: "p1", quota: 0.1 }, p2: { id: "p2", quota: 0 } },
+      { p2: { id: "p2", quota } },
+      false,
+    ).all;
+
+  it("lets a 0.3 GPU department with 0.1 assigned take 0.2 more", () => {
+    expect(editorCheck(0.2)).toEqual({ budget: { available: 0.2, otherFiniteQuota: 0.1 }, errors: [], warnings: [] });
+    expect(totalWith(0.2)).toMatchObject({ finiteQuotaSum: 0.3, deservedSum: 0.3 });
+  });
+
+  it("rejects 0.201 more in the same department", () => {
+    expect(editorCheck(0.201).errors).toEqual(["Assigned quota exceeds the department's quota."]);
+    expect(totalWith(0.201)).toMatchObject({ finiteQuotaSum: 0.301 });
+  });
+});
 describe("primitive scheduling values without project context", () => {
   it("validates a merged limit without requiring child project totals", () => {
     expect(validateDepartmentValues({ id: "a", quota: 3, limit: 2 })).toEqual([
@@ -110,6 +189,27 @@ describe("primitive scheduling values without project context", () => {
   });
   it.each([NaN, Infinity, -1, 21, 1.5])("rejects an invalid weight %s consistently", (weight) => {
     expect(validateDepartmentValues({ id: "a", weight })).toEqual(["Weight must be a whole number from 0 to 20."]);
+  });
+});
+
+describe("scheduler weights", () => {
+  it.each([
+    { quota: undefined, weight: 1 },
+    { quota: 0, weight: 0.01 },
+    { quota: 4, weight: 4 },
+    { quota: -1, weight: 0 },
+    { quota: -5, weight: 0 },
+  ])("weights a quota of $quota as $weight", ({ quota, weight }) => {
+    expect(automaticWeightFromQuota(quota)).toBe(weight);
+  });
+  it.each([
+    { stored: null, weight: 1 },
+    { stored: undefined, weight: 1 },
+    { stored: 0, weight: 0 },
+    { stored: 2.5, weight: 2.5 },
+    { stored: -1, weight: 0 },
+  ])("counts a stored adjustable weight of $stored as $weight", ({ stored, weight }) => {
+    expect(adjustableSchedulerWeight(stored)).toBe(weight);
   });
 });
 

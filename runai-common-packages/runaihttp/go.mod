@@ -3,9 +3,9 @@ module github.com/dsx-ai-factory/run-ai/runai-common-packages/runaihttp
 go 1.27.5
 
 require (
-	github.com/dsx-ai-factory/run-ai/runai-common-packages/config v1.3.6
-	github.com/dsx-ai-factory/run-ai/runai-common-packages/logging v1.0.24
-	github.com/dsx-ai-factory/run-ai/runai-common-packages/runaidb v1.0.26
+	github.com/dsx-ai-factory/run-ai/runai-common-packages/config v1.3.7
+	github.com/dsx-ai-factory/run-ai/runai-common-packages/logging v1.0.25
+	github.com/dsx-ai-factory/run-ai/runai-common-packages/runaidb v1.0.27
 	github.com/go-chi/chi/v5 v5.5.0
 	github.com/jackc/pgx/v5 v5.13.0
 	github.com/stretchr/testify v1.12.1
@@ -26,7 +26,7 @@ require (
 	github.com/leodido/go-urn v1.5.0 // indirect
 	github.com/mattn/go-colorable v0.1.16 // indirect
 	github.com/mattn/go-isatty v0.0.24 // indirect
-	github.com/mattn/go-sqlite3 v1.14.53 // indirect
+	github.com/mattn/go-sqlite3 v1.14.55 // indirect
 	github.com/mitchellh/mapstructure v1.5.0 // indirect
 	github.com/pelletier/go-toml/v2 v2.4.3 // indirect
 	github.com/pkg/errors v0.9.1 // indirect

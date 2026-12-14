@@ -1069,7 +1069,13 @@ test.describe(`Project UI E2E Tests, tags: ${tags.tool.ui} ${tags.resource.proje
                 });
             });
 
-            test('T5689795: quota info display validation for projects', async () => {
+            test('T5689795: quota info display validation for projects', async ({}, testInfo: TestInfo) => {
+                skipPlaywrightTest(
+                    test,
+                    testInfo,
+                    'Creates its department through the V2 department form, which the V3 form replaces'
+                );
+
                 videoName = 'test-project-quota-info';
                 const deptName = objectGenerator.generateShortNameByPrefix('quota-info-dept', 3);
                 const proj2Name = `${projectName}-2`;

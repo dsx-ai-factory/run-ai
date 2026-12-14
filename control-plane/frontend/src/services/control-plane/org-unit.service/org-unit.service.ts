@@ -36,6 +36,9 @@ import {
   type DepartmentGetRanking,
   type NodeType,
   type GetNodeTypes200ResponseNodeTypesInner,
+  type BatchPatchDepartmentResourcesResponse,
+  type BatchPatchProjectResourcesResponse,
+  type FailedNodePoolResourcesPatchRequest,
   type BatchPatchNodePoolResourcesRequest,
   type ProjectNodePoolResourcesFilterSortFields,
   type DepartmentNodePoolResourcesFilterSortFields,
@@ -49,6 +52,7 @@ import { orgUnitUtil } from "@/utils/org-unit.util";
 import { orgTreeService } from "../rbac/org-tree.service/org-tree.service";
 import type { PermittedScopes } from "@/swagger-models/authorization-client";
 import type { OrgUnit } from "@/swagger-models/org-unit-service-client";
+import type { ENodePoolResourcesGroupBy } from "@/models/node-pool-scheduling.model";
 
 export const orgUnitService = {
   getProjects,
@@ -625,8 +629,23 @@ async function createNodeType(name: string, clusterId: string): Promise<NodeType
  * ============================================
  */
 
+export interface IBatchPatchOptions {
+  // Callers that report failed rows themselves get them back even when every row failed.
+  resolveRowFailures?: boolean;
+}
+
+// When every row fails, the batch endpoints answer 500 with the same per-row failures as a partial success.
+function batchRowFailures<T extends { failed?: FailedNodePoolResourcesPatchRequest[] }>(err: unknown): T | undefined {
+  if (typeof err !== "object" || err === null || !("response" in err)) return undefined;
+  const data = (err as { response?: { data?: unknown } }).response?.data;
+  if (typeof data !== "object" || data === null || !("failed" in data)) return undefined;
+  const response = data as T;
+  return Array.isArray(response.failed) && response.failed.length ? response : undefined;
+}
+
 async function batchPatchDepartmentNodePoolResources(
   batchPatchDepartmentResourcesRequest: BatchPatchNodePoolResourcesRequest,
+  options: IBatchPatchOptions = {},
 ) {
   try {
     const response = await orgUnitServiceApi.departmentsApi.batchPatchDepartmentNodePoolResources(
@@ -634,12 +653,17 @@ async function batchPatchDepartmentNodePoolResources(
     );
     return response.data;
   } catch (err: unknown) {
+    const rowFailures = options.resolveRowFailures
+      ? batchRowFailures<BatchPatchDepartmentResourcesResponse>(err)
+      : undefined;
+    if (rowFailures) return rowFailures;
     throw httpService.handleHttpError(err);
   }
 }
 
 async function batchPatchProjectNodePoolResources(
   batchPatchProjectResourcesRequest: BatchPatchNodePoolResourcesRequest,
+  options: IBatchPatchOptions = {},
 ) {
   try {
     const response = await orgUnitServiceApi.projectsApi.batchPatchProjectNodePoolResources(
@@ -647,13 +671,25 @@ async function batchPatchProjectNodePoolResources(
     );
     return response.data;
   } catch (err: unknown) {
+    const rowFailures = options.resolveRowFailures
+      ? batchRowFailures<BatchPatchProjectResourcesResponse>(err)
+      : undefined;
+    if (rowFailures) return rowFailures;
     throw httpService.handleHttpError(err);
   }
 }
 
-async function sumDepartmentNodePoolResources(nodepoolId: string, filterBy?: Array<string>) {
+async function sumDepartmentNodePoolResources(
+  nodepoolId: string,
+  filterBy?: Array<string>,
+  groupBy?: ENodePoolResourcesGroupBy,
+) {
   try {
-    const response = await orgUnitServiceApi.departmentsApi.sumDepartmentNodePoolResources(nodepoolId, filterBy);
+    const response = await orgUnitServiceApi.departmentsApi.sumDepartmentNodePoolResources(
+      nodepoolId,
+      filterBy,
+      groupBy,
+    );
     return response.data;
   } catch (err: unknown) {
     throw httpService.handleHttpError(err);
@@ -706,9 +742,13 @@ async function getDepartmentNodePoolResources(
   }
 }
 
-async function sumProjectNodePoolResources(nodepoolId: string, filterBy?: Array<string>) {
+async function sumProjectNodePoolResources(
+  nodepoolId: string,
+  filterBy?: Array<string>,
+  groupBy?: ENodePoolResourcesGroupBy,
+) {
   try {
-    const response = await orgUnitServiceApi.projectsApi.sumProjectNodePoolResources(nodepoolId, filterBy);
+    const response = await orgUnitServiceApi.projectsApi.sumProjectNodePoolResources(nodepoolId, filterBy, groupBy);
     return response.data;
   } catch (err: unknown) {
     throw httpService.handleHttpError(err);

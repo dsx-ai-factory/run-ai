@@ -2,7 +2,7 @@
  * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
  * SPDX-License-Identifier: Apache-2.0
  */
-import { ENodePoolSchedulingMode as ESchedulingMode } from "@/models/node-pool.model";
+import { ESchedulingMode } from "@/models/scheduling-mode.model";
 import { describe, it, expect, vi } from "vitest";
 import { buildSchedulingSave } from "@/utils/node-pool-scheduling.util/node-pool-scheduling-save.util";
 import type { Nodepool } from "@/swagger-models/cluster-service-client/index";
@@ -68,9 +68,10 @@ describe("scheduling persistence", () => {
 
       expect(saved.schedulingCapabilities?.adjustableWeights).toBe(true);
       expect(patchPool).toHaveBeenCalledTimes(1);
-      expect(patchDepartments).toHaveBeenCalledExactlyOnceWith({
-        patchRequests: [{ orgUnitId: "a", nodePoolId: "17", resources: { gpu: { overQuotaWeight: 6 } } }],
-      });
+      expect(patchDepartments).toHaveBeenCalledExactlyOnceWith(
+        { patchRequests: [{ orgUnitId: "a", nodePoolId: "17", resources: { gpu: { overQuotaWeight: 6 } } }] },
+        { resolveRowFailures: true },
+      );
       expect(patchProjects).not.toHaveBeenCalled();
     } finally {
       patchProjects.mockRestore();
