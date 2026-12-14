@@ -6,10 +6,11 @@
 <template>
   <section class="workload-yaml-new column items-center q-pt-md">
     <workload-form-wrapper
+      v-if="!workloadId || updateMetadata"
       ref="formWrapperRef"
       :form-state="{ yamlContent, selectedProjectId }"
       :submitting="submitting"
-      submit-btn-text="CREATE WORKLOAD"
+      :submit-btn-text="workloadId ? 'UPDATE WORKLOAD' : 'CREATE WORKLOAD'"
       cancel-btn-text="Cancel"
       @leave-page="redirectToPrevRoute"
       @canceled="onCancel"
@@ -17,7 +18,13 @@
     >
       <template v-if="!appStore.isPageLoading">
         <runai-expansion-wrapper>
+          <title-and-back-section
+            v-if="updateMetadata"
+            label="Cluster"
+            :summary="findClusterById(selectedClusterId)?.name || selectedClusterId"
+          />
           <runai-cluster-section
+            v-else
             entity-name="workload"
             :cluster-id="selectedClusterId"
             :disabled-cluster-options="disabledClusterOptions"
@@ -28,6 +35,7 @@
             <yaml-workload-section
               v-if="selectedClusterId && isClusterSectionValid"
               :yaml="yamlContent"
+              :is-update="!!workloadId"
               :cluster-id="selectedClusterId"
               :selected-form-values="selectedFormValues"
               @yaml-input="onYamlInput"
@@ -39,7 +47,9 @@
 
           <transition name="fade">
             <div v-if="showFormSections">
+              <title-and-back-section v-if="updateMetadata" label="Project" :summary="updateMetadata.projectName" />
               <project-section
+                v-else
                 :loading="loadingProject"
                 :selected-project-id="selectedProjectId"
                 :projects="loadedProjects"
@@ -50,6 +60,7 @@
                 @before-create-project="saveFormState"
               />
               <general-section
+                :section-disabled="!!workloadId"
                 :workload-form-type="workloadFormType"
                 :single-pod-workload="false"
                 :general-model="generalModel"
@@ -95,6 +106,7 @@ import { filterUtil } from "@/utils/filter.util/filter.util";
 
 // Components
 import { WorkloadFormWrapper } from "@/components/workload/workload-form-wrapper";
+import { TitleAndBackSection } from "@/components/section/title-and-back-section";
 import { RunaiExpansionWrapper } from "@/components/common/runai-expansion-wrapper";
 import { RunaiClusterSection } from "@/components/common/runai-cluster-selection/runai-cluster-section";
 import { ProjectSection } from "@/components/section/project-section";
@@ -111,7 +123,14 @@ import type {
   IWorkloadPriorityData,
 } from "@/components/section/general-section/general-section.model";
 import { Action, ResourceType, type PermittedScopes } from "@/swagger-models/authorization-client";
-import { MnnvlMode, type WorkloadV2CreateRequest, type WorkloadV2 } from "@/swagger-models/workloads-manager-client";
+import {
+  DesiredPhase,
+  MnnvlMode,
+  WorkloadUpdateState,
+  type WorkloadV2CreateRequest,
+  type WorkloadV2,
+  type WorkloadV2Metadata,
+} from "@/swagger-models/workloads-manager-client";
 import { NodepoolMinimalSortFields, type ClustersMinimalData } from "@/swagger-models/cluster-service-client";
 
 // Shared interface for override flags (project, priority, preemptibility)
@@ -142,11 +161,15 @@ const WorkloadYamlNew = defineComponent({
   name: "workload-yaml-new",
   components: {
     WorkloadFormWrapper,
+    TitleAndBackSection,
     RunaiExpansionWrapper,
     RunaiClusterSection,
     ProjectSection,
     GeneralSection,
     YamlWorkloadSection,
+  },
+  props: {
+    workloadId: String,
   },
   data() {
     return {
@@ -154,6 +177,7 @@ const WorkloadYamlNew = defineComponent({
       appStore: useAppStore(),
       authStore: useAuthStore(),
       workloadStore: useWorkloadStore(),
+      updateMetadata: null as WorkloadV2Metadata | null,
 
       selectedClusterId: "" as string,
       isClusterSectionValid: false as boolean,
@@ -212,6 +236,11 @@ const WorkloadYamlNew = defineComponent({
     };
   },
   async created() {
+    if (this.workloadId) {
+      await this.loadWorkloadForUpdate(this.workloadId);
+      return;
+    }
+
     // Load saved YAML content if returning from project creation
     const savedState = this.loadFormState();
     const clusterId = this.getDefaultClusterId();
@@ -231,8 +260,12 @@ const WorkloadYamlNew = defineComponent({
 
     this.appStore.setPageLoading(false);
   },
+  beforeUnmount() {
+    if (this.updateMetadata) this.appStore.setPageTitleOverride(null);
+  },
   computed: {
     showFormSections(): boolean {
+      if (this.updateMetadata) return true;
       // Show sections when YAML has content (even if invalid), hide only when empty
       return !!this.selectedClusterId && this.isClusterSectionValid && !!this.yamlContent;
     },
@@ -324,6 +357,49 @@ const WorkloadYamlNew = defineComponent({
     },
   },
   methods: {
+    async loadWorkloadForUpdate(workloadId: string): Promise<void> {
+      try {
+        const { workload, updateInfo } = await workloadService.getWorkloadV2ById(workloadId);
+        if (this.$route.params.workloadId !== workloadId) return;
+
+        const { metadata, rawManifest, desiredPhase } = workload;
+        if (
+          !updateInfo?.updateStatus ||
+          metadata.id !== workloadId ||
+          metadata.deletedAt ||
+          desiredPhase === DesiredPhase.Deleted
+        ) {
+          throw new Error("This workload can't be updated via YAML.");
+        }
+        if (updateInfo.updateStatus.state === WorkloadUpdateState.Pending) {
+          throw new Error("A workload update is already in progress.");
+        }
+        const yaml = yamlUtil.objectToYaml(rawManifest);
+        if (!yaml) throw new Error("Failed to load the workload YAML.");
+
+        this.yamlContent = yaml;
+        this.selectedClusterId = metadata.clusterId;
+        this.isClusterSectionValid = true;
+        this.selectedProjectId = Number(metadata.projectId);
+        this.generalModel.priorityClass = metadata.priority;
+        this.generalModel.preemptibility = metadata.preemptibility;
+        this.updateMetadata = metadata;
+        this.appStore.setPageTitleOverride(`Update workload ${metadata.name}`);
+      } catch (error) {
+        if (this.$route.params.workloadId !== workloadId) return;
+        this.$q.notify(alertUtil.getError(extractErrorMessages(error, "Failed to load workload")[0]));
+        this.$router.replace({ name: WORKLOAD_ROUTE_NAMES.WORKLOAD_INDEX });
+      }
+      this.appStore.setPageLoading(false);
+      if (this.updateMetadata) {
+        try {
+          await this.loadWorkloadPriorities(this.selectedClusterId);
+        } catch (error) {
+          const alert = new ErrorAlert({ generalMessage: ErrorAlert.failedLoadingMessage("workload priorities") });
+          this.$q.notify(alert.getNotification(error));
+        }
+      }
+    },
     getDefaultClusterId(): string {
       let selectedDefaultClusterId = "";
       if (this.clusterStore.clusterList.length === 1) {
@@ -349,6 +425,7 @@ const WorkloadYamlNew = defineComponent({
     },
     onYamlInput(content: string): void {
       this.yamlContent = content;
+      if (this.workloadId) return;
 
       // Update extracted values from YAML so comparisons use current content
       this.updateExtractedValues(content);
@@ -363,6 +440,7 @@ const WorkloadYamlNew = defineComponent({
       this.yamlExtractedValues = { namespace, priority, preemptibility: typedPreemptibility };
     },
     onYamlLoaded(content: string): void {
+      if (this.workloadId) return;
       // Reset all form fields when YAML is loaded/reloaded/cleared
       this.resetFormFields();
 
@@ -416,6 +494,7 @@ const WorkloadYamlNew = defineComponent({
     },
     onYamlValidationChanged(isValid: boolean): void {
       this.isYamlValid = isValid;
+      if (this.workloadId) return;
       if (isValid && this.isClusterSectionValid && this.loadedProjects.length === 0 && this.yamlContent) {
         this.loadProjects();
       }
@@ -556,7 +635,7 @@ const WorkloadYamlNew = defineComponent({
     },
     async onSubmit(): Promise<void> {
       // Validate YAML before submitting - validation is shown in the editor
-      if (!this.isYamlValid) {
+      if (!this.isYamlValid || this.submitting) {
         return;
       }
 
@@ -567,6 +646,17 @@ const WorkloadYamlNew = defineComponent({
         const manifest = yamlUtil.yamlToObject(this.yamlContent);
         if (!manifest) {
           throw new Error("Failed to parse YAML");
+        }
+
+        if (this.workloadId) {
+          if (this.updateMetadata?.id !== this.workloadId) return;
+          if (typeof manifest !== "object" || Array.isArray(manifest) || !Object.keys(manifest).length) {
+            throw new Error("Add a valid Kubernetes YAML");
+          }
+          await workloadService.updateWorkloadFromYaml(this.workloadId, { manifest });
+          this.$q.notify(alertUtil.getSuccess(`Workload ${this.updateMetadata.name} updated`));
+          this.$router.push({ name: WORKLOAD_ROUTE_NAMES.WORKLOAD_INDEX, query: { clusterId: this.selectedClusterId } });
+          return;
         }
 
         // Extract workload name from YAML
@@ -603,7 +693,10 @@ const WorkloadYamlNew = defineComponent({
         this.$q.notify(alertUtil.getSuccess(`Workload ${workloadName} created`));
         this.$router.push({ name: WORKLOAD_ROUTE_NAMES.WORKLOAD_INDEX, query: { clusterId: this.selectedClusterId } });
       } catch (error: unknown) {
-        const errorMessages = extractErrorMessages(error, "Failed to submit workload");
+        const errorMessages = extractErrorMessages(
+          error,
+          this.workloadId ? "Failed to update workload" : "Failed to submit workload",
+        );
         errorMessages.forEach((msg: string) => {
           this.$q.notify(alertUtil.getError(msg));
         });
@@ -612,7 +705,7 @@ const WorkloadYamlNew = defineComponent({
       }
     },
     redirectToPrevRoute(): void {
-      this.clearFormState();
+      if (!this.workloadId) this.clearFormState();
       this.$router.push({ name: WORKLOAD_ROUTE_NAMES.WORKLOAD_INDEX });
     },
     onCancel(): void {

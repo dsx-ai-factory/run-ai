@@ -37,6 +37,7 @@
             <workload-page-actions
               v-if="selectedWorkload"
               @action="handleWorkloadAction"
+              @update-yaml="updateYamlWorkload"
               :loading="isInitialLoader"
               :is-cluster-connected="isClusterConnected"
               :selected-workloads="selectedWorkloads"
@@ -294,7 +295,7 @@ import {
 import type { INodePoolModalOptions } from "@/models/project.model";
 import { EIntervalLabels } from "@/models/interval.model";
 import { intervalUtil } from "@/utils/interval.util";
-import { EWorkloadViewType } from "@/router/workloads.routes/workloads.routes.names";
+import { EWorkloadViewType, WORKLOAD_ROUTE_NAMES } from "@/router/workloads.routes/workloads.routes.names";
 import { TRAINING_DISTRIBUTED_MIN_VERSION } from "@/models/cluster.model";
 import { connectionAlertUtil } from "@/utils/connection-alert.util";
 import NodePoolsModal from "@/components/node-pools/node-pools-modal/node-pools-modal.vue";
@@ -880,6 +881,9 @@ const WorkloadIndex = defineComponent({
         this.deleting = false;
         this.setLoading(false);
       }
+    },
+    updateYamlWorkload(workloadId: string): void {
+      this.$router.push({ name: WORKLOAD_ROUTE_NAMES.WORKLOAD_YAML_UPDATE, params: { workloadId } });
     },
     handleWorkloadAction(action: EWorkloadAction): void {
       switch (action) {

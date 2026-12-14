@@ -8,6 +8,7 @@ import { workloadServiceApi } from "@/services/infra/client-apis/workloads-servi
 import { workloadsManagerApi } from "@/services/infra/client-apis/workloads-manager-api/workloads-manager-api";
 import {
   type WorkloadV2CreateRequest,
+  type WorkloadV2UpdateRequest,
   type WorkloadV2,
   type WorkloadV2GetResponse,
   type YamlSubmissionSetting,
@@ -103,6 +104,7 @@ export const workloadService = {
   canSubmitWorkload,
   // Create
   createWorkloadFromYaml,
+  updateWorkloadFromYaml,
   // Delete
   deleteWorkloadV2,
   deleteWorkloadManagerV2,
@@ -156,6 +158,10 @@ async function createWorkloadFromYaml(
     }
     throw httpService.handleHttpError(error);
   }
+}
+
+async function updateWorkloadFromYaml(workloadId: string, request: WorkloadV2UpdateRequest): Promise<void> {
+  await workloadsManagerApi.workloadsV2Api.updateWorkloadV2(workloadId, request);
 }
 
 async function getWorkloads(

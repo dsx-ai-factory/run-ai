@@ -5,7 +5,7 @@
 
 <template>
   <section class="workload-app">
-    <router-view></router-view>
+    <router-view :key="$route.params.workloadId?.toString()" />
   </section>
 </template>
 

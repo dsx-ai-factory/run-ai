@@ -30,6 +30,15 @@ describe("workload.service", () => {
     expect(get).toHaveBeenCalledTimes(2);
   });
 
+  it("updates YAML through the workloads-manager PUT for the selected ID", async () => {
+    const put = vi
+      .spyOn(workloadsManagerApi.workloadsV2Api, "updateWorkloadV2")
+      .mockResolvedValue({ status: 202 } as never);
+    const request = { manifest: { apiVersion: "apps/v1", kind: "Deployment" } };
+    await workloadService.updateWorkloadFromYaml("a", request);
+    expect(put).toHaveBeenCalledExactlyOnceWith("a", request);
+  });
+
   describe("run state", () => {
     const workloadV2 = {
       id: "workload-id",

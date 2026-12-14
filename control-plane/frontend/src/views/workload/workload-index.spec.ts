@@ -16,7 +16,7 @@ import { Phase, Source, SourceApi, type Workload } from "@/swagger-models/worklo
 import { Action, ResourceType } from "@/swagger-models/authorization-client";
 import { WorkloadUpdateState, type WorkloadV2GetResponse } from "@/swagger-models/workloads-manager-client";
 import { workloadService } from "@/services/cluster/workload.service/workload.service";
-import { EWorkloadViewType } from "@/router/workloads.routes/workloads.routes.names";
+import { EWorkloadViewType, WORKLOAD_ROUTE_NAMES } from "@/router/workloads.routes/workloads.routes.names";
 import { workloadIndexMock } from "./workload-index.mock";
 import WorkloadIndex from "./workload-index.vue";
 
@@ -56,6 +56,16 @@ describe("YAML Update selection", () => {
   }
 
   afterEach(() => vi.restoreAllMocks());
+
+  it("opens the YAML update route with the selected workload ID", () => {
+    const { page } = mountGrid();
+    const push = vi.spyOn(page.$router, "push").mockResolvedValue(undefined);
+    page.updateYamlWorkload(a.id);
+    expect(push).toHaveBeenCalledExactlyOnceWith({
+      name: WORKLOAD_ROUTE_NAMES.WORKLOAD_YAML_UPDATE,
+      params: { workloadId: a.id },
+    });
+  });
 
   it("checks only a single v2 selection and reuses the result for each ID, including native workloads", async () => {
     const get = vi

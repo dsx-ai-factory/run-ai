@@ -9,6 +9,14 @@ import { EWorkloadViewType, WORKLOAD_ROUTE_NAMES } from "@/router/workloads.rout
 import { EMenuSubjectNames } from "@/components/infra/runai-layout/routes-model/routes-model";
 import { useSettingStore } from "@/stores/setting.store";
 
+function requireYamlSubmission(_: RouteLocationNormalized, __: RouteLocationNormalized, next: NavigationGuardNext) {
+  if (!useSettingStore().isYamlSubmissionEnabled) {
+    next({ name: WORKLOAD_ROUTE_NAMES.WORKLOAD_INDEX });
+    return;
+  }
+  next();
+}
+
 export const workloadRoutes: RunaiRouteRecord = {
   path: "/workloads",
   component: () => import("@/views/workload/workload-app.vue"),
@@ -53,15 +61,24 @@ export const workloadRoutes: RunaiRouteRecord = {
         minPermittedActions: [Action.Create],
         parentSubject: EMenuSubjectNames.WORKLOADS_MANAGER,
       },
-      beforeEnter: (_: RouteLocationNormalized, __: RouteLocationNormalized, next: NavigationGuardNext) => {
-        const settingStore = useSettingStore();
-        if (!settingStore.isYamlSubmissionEnabled) {
-          // Redirect to workloads page if feature is not available
-          next({ name: WORKLOAD_ROUTE_NAMES.WORKLOAD_INDEX });
-        } else {
-          next();
-        }
+      beforeEnter: requireYamlSubmission,
+    },
+    {
+      path: ":workloadId/update/yaml",
+      component: () => import("@/views/workload/workload-yaml-new/workload-yaml-new.vue"),
+      name: WORKLOAD_ROUTE_NAMES.WORKLOAD_YAML_UPDATE,
+      props: true,
+      meta: {
+        pageTitle: "Update workload",
+        fullWidth: true,
+        requestToLeave: true,
+        backPageName: WORKLOAD_ROUTE_NAMES.WORKLOAD_INDEX,
+        resourceType: ResourceType.Workloads,
+        requiresAuth: true,
+        minPermittedActions: [Action.Update],
+        parentSubject: EMenuSubjectNames.WORKLOADS_MANAGER,
       },
+      beforeEnter: requireYamlSubmission,
     },
     {
       path: ":workloadId/structure",
