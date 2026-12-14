@@ -521,7 +521,9 @@ var _ = Describe("ApplyTest", Ordered, func() {
 
 			Expect(emptyPolicy.Policy.Defaults).To(BeNil())
 			Expect(emptyPolicy.Policy.Rules).To(BeNil())
-			testutils.Expect(emptyPolicy.Effective).ToEqual(dao.SystemPolicy.Policy)
+			expectedSystemPolicy := &api.WorkspacePolicyDefaultsAndRulesV2{}
+			dao.InjectSystemPolicyForTesting(expectedSystemPolicy)
+			testutils.Expect(emptyPolicy.Effective).ToEqual(expectedSystemPolicy)
 
 			//
 			//   now apply a policy to the tenant

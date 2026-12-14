@@ -32,10 +32,18 @@ var SystemPolicy = api.FallbackPolicy{
 	 ******************************************************************************/
 	Meta: api.PolicyMeta{
 		Scope: api.SCOPETYPE_SYSTEM,
-		Name:  "system-policy-v5",
+		Name:  "system-policy-v6",
 	},
 	Policy: &api.FallbackPolicyDefaultsAndRules{
 		Rules: &api.SupersetRules{
+			ServingConfiguration: &api.ServingConfigurationRules{
+				RequestTimeoutSeconds: &api.IntegerRules{
+					SourceOfRule: &api.SourceOfRule{
+						Scope: api.SCOPETYPE_SYSTEM,
+					},
+					Max: convutils.Ref(int32(600)),
+				},
+			},
 			Security: &api.SupersetRulesAllOfSecurity{
 				Privileged: &api.BooleanRules{
 					SourceOfRule: &api.SourceOfRule{
@@ -78,8 +86,9 @@ func HandleSystemPolicy() {
 				UpdatedAt: time.Now(),
 				UpdatedBy: "run:ai",
 			},
-			Name:  SystemPolicy.Meta.Name,
-			Scope: SystemPolicy.Meta.Scope,
+			Name:         SystemPolicy.Meta.Name,
+			Scope:        SystemPolicy.Meta.Scope,
+			WorkloadType: FallbackPolicyAsType,
 		},
 	}
 
@@ -171,6 +180,12 @@ func InjectSystemPolicyForTesting[T effectiveTypes](effectivePolicy *T) {
 
 	injectSystemPolicyOfSecurity(superEffective.Rules.Security, superEffective.Defaults.Security)
 	superEffective.Rules.TerminationGracePeriodSeconds = SystemPolicy.Policy.Rules.TerminationGracePeriodSeconds
+	if superEffective.Rules.ServingConfiguration == nil {
+		superEffective.Rules.ServingConfiguration = &api.ServingConfigurationRules{}
+	}
+	if superEffective.Rules.ServingConfiguration.RequestTimeoutSeconds == nil {
+		superEffective.Rules.ServingConfiguration.RequestTimeoutSeconds = SystemPolicy.Policy.Rules.ServingConfiguration.RequestTimeoutSeconds
+	}
 
 	copyErr = convutils.CopySpecs(&effectivePolicy, superEffective)
 	Expect(copyErr).To(BeNil())
