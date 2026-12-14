@@ -20,6 +20,25 @@ export const NODE_POOL_TOUR_SELECTORS = {
   continue: "[aid='scheduling-save-continue'], [aid='scheduling-continue']",
 };
 
+const MODE_SELECT_DESCRIPTION =
+  "Select a mode to set how GPU capacity, including unused capacity, is split between departments and their projects.";
+const ACTIVE_MODE_DESCRIPTIONS: Record<string, string> = {
+  "mode-proportional":
+    "Proportional splits GPU capacity, including unused capacity, between departments and their projects by weight.",
+  "mode-ranked":
+    "Ranked gives GPU capacity to higher-ranked departments and projects first, then to lower-ranked ones in rank order.",
+  "mode-guaranteed": "Guaranteed quota reserves GPU capacity for each department and redistributes unused capacity.",
+};
+
+// With one usable mode there is nothing to select, so the step describes the mode the pool will use.
+const describeSchedulingMode = (container: string): string => {
+  const modes = Array.from(document.querySelectorAll(`${container} [role='radio']`));
+  const selectable = modes.filter((mode) => mode.getAttribute("aria-disabled") !== "true");
+  if (selectable.length > 1) return MODE_SELECT_DESCRIPTION;
+  const active = modes.find((mode) => mode.getAttribute("aria-checked") === "true") ?? selectable[0];
+  return ACTIVE_MODE_DESCRIPTIONS[active?.getAttribute("aid") ?? ""] ?? MODE_SELECT_DESCRIPTION;
+};
+
 const SIMULATION_DESCRIPTION =
   "Enable to preview GPU split under real-time demand. The allocation varies depending on the selected mode.";
 const SIMULATION_UNAVAILABLE_DESCRIPTION =
@@ -54,10 +73,12 @@ export const getNodePoolGuidedTourSteps = (options: INodePoolTourOptions): TourS
       disableActiveInteraction: true,
       beforeShowStep: {
         waitForElement: NODE_POOL_TOUR_SELECTORS.schedulingMode,
+        setup: (step) => {
+          if (step.popover) step.popover.description = describeSchedulingMode(NODE_POOL_TOUR_SELECTORS.schedulingMode);
+        },
       },
       popover: {
-        description:
-          "Select a mode to set how GPU capacity, including unused capacity, is split between departments and their projects.",
+        description: MODE_SELECT_DESCRIPTION,
         side: "top",
         align: "center",
         offset: [0, 10],

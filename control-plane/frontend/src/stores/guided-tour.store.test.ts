@@ -29,4 +29,27 @@ describe("guided tour store", () => {
     expect(store.currentStep).toBeNull();
     expect(store.isActive).toBe(false);
   });
+
+  it("leaves no overlay when the tour ends between finding the target and the next frame", async () => {
+    let nextFrame: FrameRequestCallback = () => undefined;
+    vi.spyOn(window, "requestAnimationFrame").mockImplementation((callback) => {
+      nextFrame = callback;
+      return 1;
+    });
+    vi.spyOn(guidedTourService, "handleBeforeShowStep").mockResolvedValue();
+    vi.spyOn(guidedTourService, "getTargetElement").mockReturnValue(document.body);
+    const createOverlay = vi.spyOn(guidedTourService, "createOverlay");
+    const store = useGuidedTourStore();
+    store.setSteps([{ element: "body", popover: { description: "x" } }]);
+
+    const pending = store.highlightStep(0);
+    await vi.waitFor(() => expect(store.currentStep).not.toBeNull());
+    store.destroy();
+    nextFrame(0);
+    await pending;
+
+    expect(createOverlay).not.toHaveBeenCalled();
+    expect(store.showPopover).toBe(false);
+    expect(document.body.style.position).not.toBe("fixed");
+  });
 });

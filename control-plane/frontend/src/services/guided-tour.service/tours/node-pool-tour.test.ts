@@ -66,6 +66,29 @@ describe("node pool guided tour", () => {
   });
 
   it.each([
+    { enabled: ["mode-proportional", "mode-ranked", "mode-guaranteed"], expected: /^Select a mode/ },
+    { enabled: ["mode-guaranteed"], expected: /^Guaranteed quota reserves GPU capacity for each department/ },
+  ])("asks to select a mode only when there is a choice ($enabled)", async ({ enabled, expected }) => {
+    const group = document.createElement("div");
+    group.setAttribute("aid", "scheduling-mode-options");
+    for (const aid of ["mode-proportional", "mode-ranked", "mode-guaranteed"]) {
+      const mode = document.createElement("button");
+      mode.setAttribute("role", "radio");
+      mode.setAttribute("aid", aid);
+      mode.setAttribute("aria-disabled", String(!enabled.includes(aid)));
+      mode.setAttribute("aria-checked", String(aid === enabled[0]));
+      group.appendChild(mode);
+    }
+    document.body.appendChild(group);
+    const step = getNodePoolGuidedTourSteps({ canViewDepartments: true })[1];
+
+    await step.beforeShowStep?.setup?.(step, useGuidedTourStore().context);
+
+    expect(step.popover?.description).toMatch(expected);
+    group.remove();
+  });
+
+  it.each([
     { disabled: true, expected: /becomes available once this node pool has GPU capacity and departments/ },
     { disabled: false, expected: /^Enable to preview GPU split/ },
   ])("describes simulation by whether its switch is usable (disabled=$disabled)", async ({ disabled, expected }) => {

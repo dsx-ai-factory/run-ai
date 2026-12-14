@@ -290,10 +290,12 @@ export const useGuidedTourStore = defineStore("GuidedTour", {
       const onHighlightStarted = step.onHighlightStarted || this.config.onHighlightStarted;
       if (onHighlightStarted) {
         await onHighlightStarted(targetElement, step, this.context);
+        if (run !== this.highlightRun) return;
       }
 
       // Bring element into view
       await new Promise((resolve) => requestAnimationFrame(() => resolve(null)));
+      if (run !== this.highlightRun) return;
       if (targetElement) {
         guidedTourService.bringIntoView(targetElement, this.config);
       }
