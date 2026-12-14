@@ -408,15 +408,28 @@ for (const viewport of gpuParityViewports) {
                     )
                     .toBe(true);
 
-                // Validation focuses the invalid input from the bottom of the form.
-                await page.getByRole('textbox', { name: 'Image URL' }).fill(image);
-                await fillNumber(page, 'gpu-request-input', 0);
-                await page.getByRole('button', { name: 'Continue', exact: true }).click();
-                await expect(input).toBeFocused();
+                // At 200% on a 1280 × 720 display the error and next control can fit together.
+                await page.setViewportSize({ width: 640, height: 360 });
+                await input.fill('0');
                 const message = page
                     .locator('.q-field--error')
                     .filter({ has: input })
                     .getByText('Enter a value over 0, up to 99', { exact: true });
+                await expect(message).toBeVisible();
+                await page.keyboard.press('Tab');
+                await expect(input).not.toBeFocused();
+                await expect
+                    .poll(() => message.evaluate((el) => el.getBoundingClientRect().top))
+                    .toBeGreaterThanOrEqual(
+                        await summary.evaluate((el) => el.getBoundingClientRect().bottom)
+                    );
+                await expect(page.locator(':focus')).toBeInViewport({ ratio: 1 });
+
+                // Validation focuses the invalid input from the bottom of the form.
+                await page.setViewportSize({ width: 720, height: 450 });
+                await page.getByRole('textbox', { name: 'Image URL' }).fill(image);
+                await page.getByRole('button', { name: 'Continue', exact: true }).click();
+                await expect(input).toBeFocused();
                 await expect(input).toBeInViewport({ ratio: 1 });
                 await expect(message).toBeInViewport({ ratio: 1 });
                 await expect

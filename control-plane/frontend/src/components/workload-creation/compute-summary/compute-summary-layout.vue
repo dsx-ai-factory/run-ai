@@ -66,19 +66,42 @@ const props = defineProps<{
 }>();
 defineEmits<{ "step-click": [payload: { step: IRunaiWizardLayoutStep; name: string }] }>();
 
-function revealFocusedField({ target }: FocusEvent) {
-  if (props.templateMode || !(target instanceof HTMLElement) || !target.closest(".q-field")) return;
+const nearest: ScrollIntoViewOptions = { block: "nearest", inline: "nearest" };
+
+function coveredBySummary(element: Element) {
+  const { left, top, width } = element.getBoundingClientRect();
+  return document.elementFromPoint(left + width / 2, top + 1)?.closest(".summary-panel, .panel-right");
+}
+
+function revealPreviousError(error: Element, target: HTMLElement) {
+  // On Tab, show the whole invalid field or just its message if the new focus still fits.
+  const roomBelow = window.innerHeight - target.getBoundingClientRect().bottom;
+  for (const part of [error, error.querySelector(".q-field__messages")]) {
+    if (!part || !coveredBySummary(part)) continue;
+    const distance = parseFloat(getComputedStyle(part).scrollMarginTop) - part.getBoundingClientRect().top;
+    if (distance > 0 && distance <= roomBelow) {
+      part.scrollIntoView(nearest);
+      return;
+    }
+  }
+}
+
+function revealFocusedField({ target, relatedTarget }: FocusEvent) {
+  if (props.templateMode || !(target instanceof HTMLElement)) return;
+  const field = target.closest(".q-field");
+  const previousError = relatedTarget instanceof HTMLElement ? relatedTarget.closest(".q-field--error") : null;
+  if (!field && !previousError) return;
+
   requestAnimationFrame(() => {
     if (document.activeElement !== target) return;
-    // Quasar focuses invalid controls with preventScroll. Include the inline message.
-    const error = target.closest(".q-field--error");
-    if (!error) {
-      // Native focus can leave an input inside the viewport but behind the stacked summary.
-      const { left, top, width } = target.getBoundingClientRect();
-      const covering = document.elementFromPoint(left + width / 2, top + 1);
-      if (!covering?.closest(".summary-panel, .panel-right")) return;
+    if (field?.classList.contains("q-field--error")) {
+      // Quasar focuses invalid controls with preventScroll. Include the inline message.
+      field.scrollIntoView(nearest);
+    } else if (field && coveredBySummary(target)) {
+      target.scrollIntoView(nearest);
+    } else if (previousError && target.matches(":focus-visible")) {
+      revealPreviousError(previousError, target);
     }
-    (error ?? target).scrollIntoView({ block: "nearest", inline: "nearest" });
   });
 }
 
@@ -175,6 +198,7 @@ $stacked-height: 32dvh;
     }
     // Keep scrolled controls below the summary when it sits above the form.
     :deep(.q-field--error),
+    :deep(.q-field--error .q-field__messages),
     :deep(:is(.form-content, .panel-main) :is(input, textarea, button, select, [tabindex])) {
       scroll-margin-top: calc($summary-top + $stacked-height + var(--space-s));
     }
