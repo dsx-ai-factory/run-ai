@@ -59,9 +59,9 @@ func AddDRANodeAllocatableResources(ctx context.Context, pod *corev1.Pod, podDet
 	return nil
 }
 
-// getDRANodeAllocatableResources reads the Pod as unstructured because the typed Pod, which is
-// pinned to an older API version, drops the status field. An unstructured read bypasses the cache of the
-// controller-runtime client and goes to the API server.
+// getDRANodeAllocatableResources reads the Pod as unstructured because the typed Pod does not have the mapping format
+// of Kubernetes 1.37, although k8s.io/api v0.36.2 already has the status field. An unstructured read bypasses the
+// cache of the controller-runtime client and goes to the API server.
 func getDRANodeAllocatableResources(ctx context.Context, pod *corev1.Pod, reader client.Reader) (corev1.ResourceList, error) {
 	podObject := &unstructured.Unstructured{}
 	podObject.SetGroupVersionKind(corev1.SchemeGroupVersion.WithKind("Pod"))
