@@ -233,6 +233,27 @@ describe("ComputeSummary", () => {
     expect(wrapper.text()).not.toContain("Replica autoscaling");
   });
 
+  it("shares the guide suffix only for combined memory warnings in Training and Workspace", async () => {
+    const gpu = { ...half, gpuPortionLimit: 1 };
+    const compute = { ...gpu, cpuMemoryRequest: "1G", cpuMemoryLimit: "2G" };
+    const wrapper = render(estimate({ compute }));
+    const warning = wrapper.get("[aid=memory-limit-warning]");
+    expect(warning.findAll("a").map((link) => link.text())).toEqual([
+      "Dynamic GPU Memory Fractions",
+      "Requests and limits guide",
+    ]);
+    expect(warning.text()).toContain("Dynamic GPU Memory Fractions and Requests and limits guide.");
+    for (const spec of [
+      { compute: gpu },
+      { compute, numWorkers: 2 },
+      { compute, autoscaling: { minReplicas: 1, maxReplicas: 1 } },
+      { leader: { compute }, worker: single },
+    ]) {
+      await wrapper.setProps({ estimate: estimate(spec) });
+      expect(warning.get("a").text()).toBe("Dynamic GPU Memory Fractions guide");
+    }
+  });
+
   it("keeps memory warnings and relevant guides on compute assets without project quota", async () => {
     const cpu = { cpuMemoryRequest: "1G", cpuMemoryLimit: "2G" };
     const wrapper = render(estimate({ compute: { ...cpu, ...half, gpuPortionLimit: 1 } }), { asset: true });

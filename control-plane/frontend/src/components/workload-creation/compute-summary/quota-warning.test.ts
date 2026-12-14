@@ -274,6 +274,43 @@ describe("project quota warnings", () => {
     expect(min).toContain("reduce minimum workers or GPUs per pod");
   });
 
+  it.each([Preemptibility.Preemptible, Preemptibility.NonPreemptible])(
+    "describes a distributed request that cannot burst (%s)",
+    (preemptibility) => {
+      const spec = { ...single, numWorkers: 4, preemptibility };
+      expect(warning(spec, { limit: 4 })).toContain(
+        "The workload is scheduled only when all its pods fit, and will remain pending.",
+      );
+      expect(warning(spec, { limit: 4, allocated: 5 })).toContain(
+        "The workload will be scheduled only when all its pods fit",
+      );
+    },
+  );
+
+  it("distinguishes minimum worker warnings when bursting is disabled", () => {
+    const spec = {
+      ...single,
+      distributedFramework: DistributedFramework.PyTorch,
+      numWorkers: 4,
+      minReplicas: 4,
+      maxReplicas: 6,
+    };
+    expect(warning({ ...spec, ...nonPreemptible }, { limit: 4 })).toContain(
+      "The workload starts only when all minimum workers fit, and will remain pending.",
+    );
+    expect(warning({ ...spec, preemptibility: Preemptibility.Preemptible }, { limit: 4 })).toContain(
+      "The workload will start only when all minimum workers fit",
+    );
+  });
+
+  it("uses the distributed inference no-guarantee message when switching is available", () => {
+    const quota = { guaranteed: 0, allocated: 0 };
+    expect(warning({ ...distributed, ...nonPreemptible }, quota)).toContain(
+      "The workload will stay pending. Select node pools with guaranteed quota or set the workload as preemptible.",
+    );
+    expect(warning({ ...single, ...nonPreemptible }, quota)).toContain("The workload will remain pending.");
+  });
+
   it("describes gang scheduling and an actionable total for distributed training and inference", () => {
     const training = warning({ ...single, distributedFramework: DistributedFramework.Mpi, numWorkers: 4 }, {}, single);
     expect(training).toContain("only when all its pods fit");

@@ -75,9 +75,9 @@
     <div v-if="gpuLimit || cpuLimit" class="memory-warning" role="status">
       <notification-alert-bar aid="memory-limit-warning" :variant="ENotificationBarVariant.Warning">
         {{ limitMessage }} The workload may be preempted. A larger gap raises this risk. For more information, see the
-        <a v-if="gpuLimit" :href="DOCS.PLATFORM_MANAGEMENT.DYNAMIC_FRACTION" target="_blank" rel="noopener"
-          >Dynamic GPU Memory Fractions guide</a
-        >
+        <a v-if="gpuLimit" :href="DOCS.PLATFORM_MANAGEMENT.DYNAMIC_FRACTION" target="_blank" rel="noopener">{{
+          gpuGuideLabel
+        }}</a>
         <span v-if="gpuLimit && cpuLimit"> and </span>
         <a
           v-if="cpuLimit"
@@ -127,6 +127,11 @@ const poolWarning = computed(() => {
 });
 const gpuLimit = computed(() => props.estimate.groups.some((group) => group.higherGpuLimit));
 const cpuLimit = computed(() => props.estimate.groups.some((group) => group.higherCpuLimit));
+const gpuGuideLabel = computed(() => {
+  // Training and Workspace share the final “guide” suffix when both links are present.
+  const sharedSuffix = cpuLimit.value && !props.asset && !first.value.role && first.value.unit !== "replica";
+  return sharedSuffix ? "Dynamic GPU Memory Fractions" : "Dynamic GPU Memory Fractions guide";
+});
 const limitMessage = computed(() => {
   if (gpuLimit.value && cpuLimit.value) return "GPU and CPU memory limits exceed the requests.";
   return `${gpuLimit.value ? "GPU" : "CPU"} memory limit exceeds the request.`;

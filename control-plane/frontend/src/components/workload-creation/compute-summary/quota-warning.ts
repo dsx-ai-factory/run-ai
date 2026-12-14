@@ -62,7 +62,8 @@ export function quotaWarning(estimate: TComputeEstimate, allowPreemptible: boole
     if (!canStartOverQuota || (nonPreemptible && !allowPreemptible))
       return `${reason} The workload will remain pending. Select node pools with guaranteed quota.`;
     if (nonPreemptible) {
-      return `${reason} The workload will remain pending. Select node pools with guaranteed quota or set the workload as preemptible.${startupNote}`;
+      const pending = distributedInference ? "stay pending" : "remain pending";
+      return `${reason} The workload will ${pending}. Select node pools with guaranteed quota or set the workload as preemptible.${startupNote}`;
     }
     if (distributedInference)
       return `${reason} Each replica starts only when all its pods fit. Replicas may be pending or preempted.`;
@@ -88,9 +89,10 @@ export function quotaWarning(estimate: TComputeEstimate, allowPreemptible: boole
 
   if (scaling) {
     if (minimumExceeded) {
+      const start = scaling === "workers" && nonPreemptible && !quota.overQuotaAllowed ? "starts" : "will start";
       const reason = restrictedByPreemptibility
         ? `${restriction}, so the workload will remain pending.`
-        : `The workload will start only when all minimum ${scaling} fit, and ${outcome}.`;
+        : `The workload ${start} only when all minimum ${scaling} fit, and ${outcome}.`;
       const remedy = `reduce minimum ${scaling} or GPUs per ${unit} (up to ${budget} in total)`;
       return `Minimum ${scaling} exceed the project GPU quota. ${reason}${recommendation(remedy)}${startupNote}`;
     }
@@ -112,7 +114,8 @@ export function quotaWarning(estimate: TComputeEstimate, allowPreemptible: boole
   let reason = `The workload ${outcome}.`;
   let remedy = `enter up to ${budget}`;
   if (distributedTraining) {
-    reason = `The workload will be scheduled only when all its pods fit, and ${outcome}.`;
+    const scheduling = !quota.overQuotaAllowed && maxSuggested > 0 ? "is scheduled" : "will be scheduled";
+    reason = `The workload ${scheduling} only when all its pods fit, and ${outcome}.`;
     remedy = `reduce workers or GPUs per pod (up to ${budget} in total)`;
   } else if (distributedInference) {
     reason = `A replica is scheduled only when all its pods fit. Replicas over quota ${outcome}.`;
