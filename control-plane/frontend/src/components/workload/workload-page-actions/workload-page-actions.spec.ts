@@ -8,9 +8,10 @@ import { shallowMount } from "@vue/test-utils";
 import { createTestingPinia } from "@pinia/testing";
 import WorkloadPageActions from "./workload-page-actions.vue";
 import { Phase, Source, SourceApi } from "@/swagger-models/workloads-client";
+import { WorkloadUpdateState } from "@/swagger-models/workloads-manager-client";
 import type { Workload, Connection } from "@/swagger-models/workloads-client";
 import { Action, ResourceType } from "@/swagger-models/authorization-client";
-import { EWorkloadCategory, EWorkloadErrorMessage, EWorkloadType } from "@/models/workload.model";
+import { EWorkloadAction, EWorkloadCategory, EWorkloadErrorMessage, EWorkloadType } from "@/models/workload.model";
 
 const makeConnection = (overrides: Partial<Connection> = {}): Connection => ({
   name: "Jupyter",
@@ -299,6 +300,38 @@ describe("workload-page-actions - copy action", () => {
 
     expect(wrapper.vm.isCopyWorkloadDisabled).toBe(true);
     expect(wrapper.vm.copyBtnTooltip).toBe(EWorkloadErrorMessage.ActionNotSupported);
+  });
+});
+
+describe("workload-page-actions - Update", () => {
+  const workload = makeWorkload({ source: Source.ControlPlane, sourceApi: SourceApi.WorkloadsV2, type: "Deployment" });
+
+  it.each([WorkloadUpdateState.Accepted, WorkloadUpdateState.Delivered, WorkloadUpdateState.Failed])(
+    "dispatches only the YAML action for a %s result",
+    async (state) => {
+      const wrapper = mountComponent(workload);
+      await wrapper.setProps({ yamlUpdateState: state });
+      expect(wrapper.vm.isUpdateWorkloadDisabled).toBe(false);
+      await wrapper.get('[aid="update-workload-btn"]').trigger("click");
+      expect(wrapper.emitted("update-yaml")).toEqual([[workload.id]]);
+      expect(wrapper.emitted("action")).toBeUndefined();
+    },
+  );
+
+  it("keeps Update disabled without tracking, while Pending and during multiple selection", async () => {
+    const wrapper = mountComponent({ ...workload, type: EWorkloadType.Inference });
+    expect(wrapper.vm.isUpdateWorkloadDisabled).toBe(true);
+    await wrapper.setProps({ yamlUpdateState: WorkloadUpdateState.Pending });
+    expect(wrapper.vm.isUpdateWorkloadDisabled).toBe(true);
+    await wrapper.setProps({ yamlUpdateState: WorkloadUpdateState.Accepted, selectedWorkloadsAmount: 2 });
+    expect(wrapper.vm.isUpdateWorkloadDisabled).toBe(true);
+  });
+
+  it("keeps the existing Update action for native inference", async () => {
+    const wrapper = mountComponent(makeWorkload({ source: Source.ControlPlane, type: EWorkloadType.Inference }));
+    await wrapper.get('[aid="update-workload-btn"]').trigger("click");
+    expect(wrapper.emitted("action")).toEqual([[EWorkloadAction.update]]);
+    expect(wrapper.emitted("update-yaml")).toBeUndefined();
   });
 });
 

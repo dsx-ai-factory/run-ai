@@ -3,16 +3,130 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { assert, describe, expect, it, vi } from "vitest";
+import { afterEach, assert, describe, expect, it, vi } from "vitest";
+import { flushPromises, shallowMount } from "@vue/test-utils";
+import { createTestingPinia } from "@pinia/testing";
+import { Quasar } from "quasar";
+import { createMemoryHistory, createRouter } from "vue-router";
 import { EWorkloadType } from "@/models/workload.model";
 import { INFERENCE_ROUTE_NAMES } from "@/router/inference.routes/inference.routes.names";
 import { TRAINING_ROUTE_NAMES } from "@/router/training.routes/training.routes.names";
 import { WORKSPACE_ROUTE_NAMES } from "@/router/workspace.routes/workspace.routes.names";
-import { Source, type Workload } from "@/swagger-models/workloads-client";
+import { Phase, Source, SourceApi, type Workload } from "@/swagger-models/workloads-client";
+import { Action, ResourceType } from "@/swagger-models/authorization-client";
+import { WorkloadUpdateState, type WorkloadV2GetResponse } from "@/swagger-models/workloads-manager-client";
+import { workloadService } from "@/services/cluster/workload.service/workload.service";
+import { EWorkloadViewType } from "@/router/workloads.routes/workloads.routes.names";
 import { workloadIndexMock } from "./workload-index.mock";
 import WorkloadIndex from "./workload-index.vue";
 
 const assetBasedWorkload = workloadIndexMock.workloads[0];
+
+describe("YAML Update selection", () => {
+  const a = { ...assetBasedWorkload, id: "a", sourceApi: SourceApi.WorkloadsV2, phase: Phase.Running };
+  const b = { ...a, id: "b" };
+  const result = (state: WorkloadUpdateState) =>
+    ({ updateInfo: { updateStatus: { state, updateCount: 130 } } }) as WorkloadV2GetResponse;
+
+  function mountGrid(actions = [Action.Read, Action.Update]) {
+    const cluster = { uuid: a.clusterId, version: "3.1.0" };
+    const pinia = createTestingPinia({
+      createSpy: vi.fn,
+      stubActions: false,
+      initialState: {
+        Cluster: { clusters: [cluster], selectedCluster: cluster },
+        Setting: { yamlSubmissionSetting: { enabled: true } },
+        Auth: { orgUnits: [{ type: ResourceType.Project, id: a.projectId }] },
+        Permission: { resourceTypeMap: { [ResourceType.Workloads]: { actions } } },
+        WorkloadStore: { workloads: [a, b, assetBasedWorkload] },
+      },
+    });
+    const router = createRouter({ history: createMemoryHistory(), routes: [{ path: "/", component: {} }] });
+    // Drive the list refresh directly instead of starting the page timers.
+    const grid = Object.assign({}, WorkloadIndex, { created: vi.fn() });
+    const wrapper = shallowMount(grid, {
+      props: { viewType: EWorkloadViewType.Active },
+      global: { plugins: [Quasar, router, pinia] },
+    });
+    const select = async (...selectedWorkloads: Workload[]) => {
+      await wrapper.setData({ selectedWorkloads });
+      await flushPromises();
+    };
+    return { page: wrapper.vm, select };
+  }
+
+  afterEach(() => vi.restoreAllMocks());
+
+  it("checks only a single v2 selection and reuses the result for each ID, including native workloads", async () => {
+    const get = vi
+      .spyOn(workloadService, "getWorkloadV2ById")
+      .mockResolvedValueOnce(result(WorkloadUpdateState.Accepted))
+      .mockResolvedValueOnce({} as WorkloadV2GetResponse);
+    const { page, select } = mountGrid();
+    await select(assetBasedWorkload);
+    await select(a, b);
+    expect(get).not.toHaveBeenCalled();
+    await select(a);
+    expect(page.selectedYamlUpdateState).toBe(WorkloadUpdateState.Accepted);
+    await select(b);
+    expect(page.selectedYamlUpdateState).toBeNull();
+    await select(a);
+    expect(page.selectedYamlUpdateState).toBe(WorkloadUpdateState.Accepted);
+    await select(b);
+    expect(get.mock.calls).toEqual([["a"], ["b"]]);
+  });
+
+  it("does not fetch a manifest without update permission", async () => {
+    const get = vi.spyOn(workloadService, "getWorkloadV2ById");
+    const { select } = mountGrid([Action.Read]);
+    await select(a);
+    expect(get).not.toHaveBeenCalled();
+  });
+
+  it("keeps the current workload disabled when the previously selected workload responds late", async () => {
+    let resolveA!: (value: WorkloadV2GetResponse) => void;
+    const first = new Promise<WorkloadV2GetResponse>((resolve) => (resolveA = resolve));
+    vi.spyOn(workloadService, "getWorkloadV2ById")
+      .mockReturnValueOnce(first)
+      .mockResolvedValueOnce(result(WorkloadUpdateState.Pending));
+    const { page, select } = mountGrid();
+    await select(a);
+    expect(page.selectedYamlUpdateState).toBeNull();
+    await select(b);
+    resolveA(result(WorkloadUpdateState.Accepted));
+    await flushPromises();
+    expect(page.selectedYamlUpdateState).toBe(WorkloadUpdateState.Pending);
+  });
+
+  it("keeps Update disabled after a failed GET and retries on reselection", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.spyOn(workloadService, "getWorkloadV2ById")
+      .mockRejectedValueOnce(new Error("unavailable"))
+      .mockResolvedValueOnce(result(WorkloadUpdateState.Delivered));
+    const { page, select } = mountGrid();
+    await select(a);
+    expect(page.selectedYamlUpdateState).toBeNull();
+    await select();
+    await select(a);
+    expect(page.selectedYamlUpdateState).toBe(WorkloadUpdateState.Delivered);
+  });
+
+  it("rechecks only the selected Pending workload on list refresh", async () => {
+    const get = vi
+      .spyOn(workloadService, "getWorkloadV2ById")
+      .mockResolvedValueOnce(result(WorkloadUpdateState.Pending))
+      .mockResolvedValueOnce(result(WorkloadUpdateState.Failed));
+    const { page, select } = mountGrid();
+    vi.spyOn(page.workloadStore, "loadWorkloads").mockResolvedValue([a, b]);
+    await select(a);
+    expect(page.selectedYamlUpdateState).toBe(WorkloadUpdateState.Pending);
+    await page.loadWorkloads();
+    await flushPromises();
+    expect(page.selectedYamlUpdateState).toBe(WorkloadUpdateState.Failed);
+    await page.loadWorkloads();
+    expect(get).toHaveBeenCalledTimes(2);
+  });
+});
 
 function copyWorkload(type: EWorkloadType, overrides: Partial<Workload> = {}) {
   const methods = WorkloadIndex.methods;

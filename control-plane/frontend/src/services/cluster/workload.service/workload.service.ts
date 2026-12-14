@@ -451,12 +451,22 @@ async function getWorkloadById(workloadId: string): Promise<WorkloadDetailed> {
   return (await workloadServiceApi.workloadsApi.getWorkload(workloadId)).data;
 }
 
-async function getWorkloadV2ById(workloadId: string): Promise<WorkloadV2GetResponse> {
-  try {
-    return (await workloadsManagerApi.workloadsV2Api.getWorkloadV2ById(workloadId)).data;
-  } catch (err: unknown) {
-    throw httpService.handleHttpError(err);
-  }
+// Selection and the Details tab can request the same workload at the same time.
+const workloadV2Requests = new Map<string, Promise<WorkloadV2GetResponse>>();
+
+function getWorkloadV2ById(workloadId: string): Promise<WorkloadV2GetResponse> {
+  const pending = workloadV2Requests.get(workloadId);
+  if (pending) return pending;
+
+  const request = workloadsManagerApi.workloadsV2Api
+    .getWorkloadV2ById(workloadId)
+    .then(({ data }) => data)
+    .catch((err: unknown) => {
+      throw httpService.handleHttpError(err);
+    })
+    .finally(() => workloadV2Requests.delete(workloadId));
+  workloadV2Requests.set(workloadId, request);
+  return request;
 }
 
 export type CrudWorkload = Workspace | Training | DistributedWorkload | Inference | DistributedInference;

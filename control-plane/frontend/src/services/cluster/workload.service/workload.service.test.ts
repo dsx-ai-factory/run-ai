@@ -20,6 +20,16 @@ describe("workload.service", () => {
     vi.restoreAllMocks();
   });
 
+  it("shares an in-flight v2 GET with Details and releases it after completion", async () => {
+    const get = vi
+      .spyOn(workloadsManagerApi.workloadsV2Api, "getWorkloadV2ById")
+      .mockResolvedValue({ data: {} } as never);
+    await Promise.all([workloadService.getWorkloadV2ById("a"), workloadService.getWorkloadV2ById("a")]);
+    expect(get).toHaveBeenCalledTimes(1);
+    await workloadService.getWorkloadV2ById("a");
+    expect(get).toHaveBeenCalledTimes(2);
+  });
+
   describe("run state", () => {
     const workloadV2 = {
       id: "workload-id",

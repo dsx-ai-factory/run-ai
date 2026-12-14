@@ -82,7 +82,7 @@
       <runai-action-button
         btn-action="update"
         aid="update-workload-btn"
-        @click="emitAction(EWorkloadAction.update)"
+        @click="handleUpdateClick"
         :disable="isUpdateWorkloadDisabled"
       />
     </runai-tooltip-wrapper>
@@ -112,6 +112,7 @@ import { RunaiTooltipWrapper } from "@/components/common/runai-tooltip-wrapper";
 import { ToolsSelect } from "@/components/tools/tools-select";
 //model
 import { Phase, type Workload, type Connection, Source } from "@/swagger-models/workloads-client";
+import { WorkloadUpdateState } from "@/swagger-models/workloads-manager-client";
 import { Action, ResourceType } from "@/swagger-models/authorization-client";
 import { EWorkloadAction, EWorkloadEntity, EWorkloadErrorMessage, EWorkloadType } from "@/models/workload.model";
 import type { IToolItem } from "@/models/workload.model";
@@ -137,8 +138,12 @@ const multipleWorkloadsSelectedMessage =
 export default defineComponent({
   name: "workload-page-actions",
   components: { RunaiTooltipWrapper, RunaiActionButton, ToolsSelect },
-  emits: ["action"],
+  emits: ["action", "update-yaml"],
   props: {
+    yamlUpdateState: {
+      type: String as PropType<WorkloadUpdateState | null>,
+      default: null,
+    },
     selectedWorkloads: {
       type: Array as PropType<Array<Workload>>,
       required: true,
@@ -215,8 +220,10 @@ export default defineComponent({
     },
     isUpdateWorkloadDisabled(): boolean {
       if (this.isMultipleWorkloadsSelected) return true;
+      if (this.isSubmittedByWorkloadV2) {
+        return !this.yamlUpdateState || this.yamlUpdateState === WorkloadUpdateState.Pending;
+      }
       return (
-        this.isSubmittedByWorkloadV2 ||
         !this.isRunaiWorkload ||
         !this.isClusterConnected ||
         !this.canCreateWorkload ||
@@ -463,6 +470,13 @@ export default defineComponent({
         return EClusterErrorMessage.NotConnected;
       }
 
+      if (this.isSubmittedByWorkloadV2) {
+        if (this.yamlUpdateState === WorkloadUpdateState.Pending) return "";
+        if (this.isWorkloadPhaseDeleting) return EWorkloadErrorMessage.WorkloadDeletingCantBeUpdated;
+        if (this.workload.phase === Phase.Terminating) return EWorkloadErrorMessage.WorkloadTerminatingCantBeUpdated;
+        return EWorkloadErrorMessage.ActionNotSupported;
+      }
+
       if (!this.isSelectedWorkloadProjectExists) {
         return EWorkloadErrorMessage.ProjectNoLongerExists;
       }
@@ -552,6 +566,14 @@ export default defineComponent({
     },
     emitAction(action: EWorkloadAction): void {
       this.$emit("action", action);
+    },
+    handleUpdateClick(): void {
+      if (this.isUpdateWorkloadDisabled) return;
+      if (this.isSubmittedByWorkloadV2) {
+        this.$emit("update-yaml", this.workload.id);
+        return;
+      }
+      this.emitAction(EWorkloadAction.update);
     },
     getTooltipByAction(action: EWorkloadAction): string {
       const selectedWorkload = this.workload;
