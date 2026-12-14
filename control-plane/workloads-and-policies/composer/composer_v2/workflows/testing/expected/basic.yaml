@@ -54,7 +54,6 @@ Workflow:
         volumeMounts:
         - mountPath: /runai
           name: runai-wrapper
-          readOnly: true
       initContainers:
       - args:
         - --install

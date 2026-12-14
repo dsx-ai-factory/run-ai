@@ -76,7 +76,6 @@ Workflow:
           name: user-data
         - mountPath: /runai
           name: runai-wrapper
-          readOnly: true
       initContainers:
       - args:
         - --install
@@ -133,7 +132,6 @@ Workflow:
           name: user-data
         - mountPath: /runai
           name: runai-wrapper
-          readOnly: true
       initContainers:
       - args:
         - --install

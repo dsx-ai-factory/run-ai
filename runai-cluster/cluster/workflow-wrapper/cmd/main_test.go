@@ -4,8 +4,10 @@
 package main
 
 import (
+	"bufio"
 	"bytes"
 	"errors"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -69,7 +71,8 @@ func TestRun(t *testing.T) {
 		text string
 	}{
 		{name: "hello without command", text: "Hello from Run:ai workflow wrapper!"},
-		{name: "application exit status", args: []string{"--", "/bin/sh", "-c", "exit 7"}, code: 7, text: "Hello from Run:ai workflow wrapper!"},
+		{name: "application exit status", args: []string{"--", "/bin/sh", "-c", "echo application-failed; exit 7"}, code: 7, text: "application-failed"},
+		{name: "application killed by a signal", args: []string{"--", "/bin/sh", "-c", "kill -TERM $$"}, code: 143},
 		{name: "application arguments", args: []string{"--", "/bin/sh", "-c", `printf 'application:%s' "$1"`, "sh", "two words"}, text: "application:two words"},
 		{name: "command from PATH", args: []string{"sh", "-c", "echo application-from-path"}, text: "application-from-path"},
 		{name: "missing executable", args: []string{"--", "/no-such-workflow-wrapper-command"}, code: 1, text: "find application command"},
@@ -117,17 +120,35 @@ func TestApplicationContext(t *testing.T) {
 	}
 }
 
-func TestApplicationSignal(t *testing.T) {
-	command := exec.Command(os.Args[0], "-test.run=^TestWrapperProcess$", "--", "--", "/bin/sh", "-c", "kill -TERM $$")
+// TestStopSignal sends the stop signal to the wrapper's process group, as Argo's emissary does, and checks that the
+// wrapper outlives the command and returns the command's exit code.
+func TestStopSignal(t *testing.T) {
+	command := exec.Command(os.Args[0], "-test.run=^TestWrapperProcess$", "--", "--", "/bin/sh", "-c",
+		`trap 'echo stopped; exit 3' TERM; echo ready; while :; do sleep 0.1; done`)
 	command.Env = append(os.Environ(), "RUNAI_WRAPPER_TEST_PROCESS=1")
-	output, err := command.CombinedOutput()
-	var exitError *exec.ExitError
-	if !errors.As(err, &exitError) {
-		t.Fatalf("expected application signal, got %v; output=%s", err, output)
+	command.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	stdout, err := command.StdoutPipe()
+	if err != nil {
+		t.Fatal(err)
 	}
-	status, ok := exitError.Sys().(syscall.WaitStatus)
-	if !ok || !status.Signaled() || status.Signal() != syscall.SIGTERM {
-		t.Fatalf("application signal was not preserved: %v", exitError)
+	if err := command.Start(); err != nil {
+		t.Fatal(err)
+	}
+	reader := bufio.NewReader(stdout)
+	if line, err := reader.ReadString('\n'); err != nil || line != "ready\n" {
+		t.Fatalf("read the command's readiness: line=%q, err=%v", line, err)
+	}
+	if err := syscall.Kill(-command.Process.Pid, syscall.SIGTERM); err != nil {
+		t.Fatal(err)
+	}
+	output, err := io.ReadAll(reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = command.Wait()
+	var exitError *exec.ExitError
+	if !errors.As(err, &exitError) || exitError.ExitCode() != 3 || string(output) != "stopped\n" {
+		t.Fatalf("wrapper result: err=%v, output=%q, want exit code 3 and the command's output", err, output)
 	}
 }
 

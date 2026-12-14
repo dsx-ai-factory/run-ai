@@ -2,8 +2,8 @@
 
 A static Go executable and container artifact owned by the **viper Team** (see
 [artifact metadata](artifact-metadata.json)). It provides the workflow wrapper's
-image build, delivery and configuration infrastructure. It prints its platform
-and Go version, then hands execution to the supplied application command.
+image build, delivery and configuration infrastructure. It runs the supplied
+application command as a child process and exits with the command's exit code.
 
 ## Contents
 
@@ -17,24 +17,28 @@ and Go version, then hands execution to the supplied application command.
 
 ## Overview
 
-The executable installs itself with `--install <destination>`, or prints hello
-and executes an application supplied as `-- <command> <args...>`. The installer creates the destination's
+The executable installs itself with `--install <destination>`, or runs an
+application supplied as `-- <command> <args...>`. The installer creates the destination's
 parent directory and makes the installed file executable with mode `0755`,
 including when it replaces an existing file.
 
 Native workflow submission installs the cluster-reported wrapper into each
 application task's shared volume and invokes it with the task's command and
-arguments. The wrapper replaces itself with the application, preserving standard
-streams, environment, working directory, signals and exit status. It implements
-no supervision, synchronization barrier, retry handling, exit-code mapping or S3
-logic.
+arguments. The wrapper runs the application as a child process with the same
+standard streams, environment and working directory, and keeps running until the
+application ends. Argo's emissary sends each signal to the wrapper's process
+group, so the application gets the signal directly; the wrapper catches the
+signals only to outlive the application. The wrapper exits with the
+application's exit code, or 128 plus the signal number when a signal killed the
+application. It implements no synchronization barrier, retry handling, exit-code
+mapping or S3 logic.
 
 ## Repository layout
 
 ```text
 workflow-wrapper/
 ├── cmd/
-│   ├── main.go                 # Hello-world executable and installer
+│   ├── main.go                 # Installer and application runner
 │   └── main_test.go            # Installer and command-line tests
 ├── bin/                       # Generated Linux binaries; ignored by Git
 ├── licenses/                  # Apache and Go license notices
@@ -108,8 +112,9 @@ does not change the normal CI publishing destination.
 
 Installer tests compare the copied executable's contents and permissions for
 both a new destination and an existing non-executable file. Process tests check
-the greeting, application output and arguments, exit status, termination signals,
-inherited environment and working directory, and invalid installer arguments. These tests need no Kubernetes cluster or
+the greeting without a command, application output and arguments, exit status,
+an application killed by a signal, a stop signal sent to the wrapper's process
+group, inherited environment and working directory, and invalid installer arguments. These tests need no Kubernetes cluster or
 backing services.
 
 The normal service checks are:
@@ -131,7 +136,7 @@ file. Its command-line interface is:
 | Invocation | Behavior |
 | --- | --- |
 | No arguments | Print hello with the platform and Go version, then exit with code 0. |
-| `-- <command> <args...>` | Print hello, resolve the command using `PATH`, and replace the wrapper with the application. Lookup or execution errors exit with code 1. |
+| `-- <command> <args...>` | Resolve the command using `PATH`, run it as a child process, and exit with its exit code, or 128 plus the signal number when a signal killed it. Lookup or start errors exit with code 1. |
 | `--install <destination>` | Copy this executable to a writable destination, creating its parent directory and setting mode `0755`. The optional `--require-command-handover` argument verifies installer support for application execution; older hello-world installers reject it. Invalid arguments or installation errors exit with code 1. |
 
 ### Deployment image contract

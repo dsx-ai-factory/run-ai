@@ -241,7 +241,8 @@ func workflowWrapperImageToTemplate(src *string, target any, _ any) *workloadsAp
 	args = append(args, container.Args...)
 	container.Command = []string{wrapperPath}
 	container.Args = args
-	addEmptyDirVolume(template, corev1.VolumeMount{Name: wrapperVolume, MountPath: wrapperMountPath, ReadOnly: true})
+	// Writable, since the wrapper will write its result files to the volume, for the template's outputs.
+	addEmptyDirVolume(template, corev1.VolumeMount{Name: wrapperVolume, MountPath: wrapperMountPath})
 	template.InitContainers = append(template.InitContainers, wfv1.UserContainer{Container: corev1.Container{
 		Name: "runai-init", Image: *src,
 		Command: []string{"/runai-wrapper"}, Args: []string{"--install", wrapperPath, "--require-command-handover"},

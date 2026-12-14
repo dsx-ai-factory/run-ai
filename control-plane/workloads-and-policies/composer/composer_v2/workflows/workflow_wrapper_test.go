@@ -40,7 +40,7 @@ var _ = Describe("workflow wrapper", func() {
 		Expect(template.Container.Command).To(Equal([]string{wrapperPath}))
 		Expect(template.Container.Args).To(Equal(append(append([]string{"--"}, original.Command...), original.Args...)))
 		Expect(template.Container.VolumeMounts).To(ContainElement(original.VolumeMounts[0]))
-		Expect(template.Container.VolumeMounts).To(ContainElement(corev1.VolumeMount{Name: wrapperVolume, MountPath: wrapperMountPath, ReadOnly: true}))
+		Expect(template.Container.VolumeMounts).To(ContainElement(corev1.VolumeMount{Name: wrapperVolume, MountPath: wrapperMountPath}))
 		Expect(template.Volumes).To(HaveLen(1))
 		Expect(template.Volumes[0].EmptyDir).NotTo(BeNil())
 		Expect(template.InitContainers).To(HaveLen(1))

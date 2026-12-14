@@ -83,7 +83,6 @@ Workflow:
         volumeMounts:
         - mountPath: /runai
           name: runai-wrapper
-          readOnly: true
         workingDir: /workspace
       initContainers:
       - args:
@@ -244,7 +243,6 @@ Workflow:
         volumeMounts:
         - mountPath: /runai
           name: runai-wrapper
-          readOnly: true
       initContainers:
       - args:
         - --install
@@ -314,7 +312,6 @@ Workflow:
         volumeMounts:
         - mountPath: /runai
           name: runai-wrapper
-          readOnly: true
       initContainers:
       - args:
         - --install
@@ -375,7 +372,6 @@ Workflow:
         volumeMounts:
         - mountPath: /runai
           name: runai-wrapper
-          readOnly: true
       initContainers:
       - args:
         - --install
@@ -431,7 +427,6 @@ Workflow:
         volumeMounts:
         - mountPath: /runai
           name: runai-wrapper
-          readOnly: true
       initContainers:
       - args:
         - --install

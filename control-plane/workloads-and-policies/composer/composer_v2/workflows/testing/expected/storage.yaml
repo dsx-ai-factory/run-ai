@@ -76,7 +76,6 @@ Workflow:
           name: s3-out-0
         - mountPath: /runai
           name: runai-wrapper
-          readOnly: true
       initContainers:
       - args:
         - --install
@@ -239,7 +238,6 @@ Workflow:
           name: s3-out-1
         - mountPath: /runai
           name: runai-wrapper
-          readOnly: true
       initContainers:
       - args:
         - --install
@@ -345,7 +343,6 @@ Workflow:
         volumeMounts:
         - mountPath: /runai
           name: runai-wrapper
-          readOnly: true
       initContainers:
       - args:
         - --install
@@ -405,7 +402,6 @@ Workflow:
           name: s3-out-2
         - mountPath: /runai
           name: runai-wrapper
-          readOnly: true
       initContainers:
       - args:
         - --install
