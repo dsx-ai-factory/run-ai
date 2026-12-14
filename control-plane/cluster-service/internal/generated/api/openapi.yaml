@@ -3702,6 +3702,16 @@ paths:
           example: https://cluster.runai
           type: string
         style: form
+      - description: |
+          Selects which installation instructions are returned in installationStr.
+          helm returns the Helm commands. installer returns the runai-installer script, which requires cluster version 3.0 or above.
+        explode: true
+        in: query
+        name: installationType
+        required: false
+        schema:
+          $ref: '#/components/schemas/ClusterInstallationTypeEnum'
+        style: form
       responses:
         "200":
           content:
@@ -3709,6 +3719,15 @@ paths:
               schema:
                 $ref: '#/components/schemas/ClusterInstallationInfoResponse'
           description: Executed successfully.
+        "400":
+          content:
+            application/json:
+              example:
+                code: 400
+                message: Required parameter is missing
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Bad request.
         "401":
           content:
             application/json:
@@ -6293,6 +6312,17 @@ components:
       schema:
         example: https://cluster.runai
         type: string
+      style: form
+    ClusterInstallationType:
+      description: |
+        Selects which installation instructions are returned in installationStr.
+        helm returns the Helm commands. installer returns the runai-installer script, which requires cluster version 3.0 or above.
+      explode: true
+      in: query
+      name: installationType
+      required: false
+      schema:
+        $ref: '#/components/schemas/ClusterInstallationTypeEnum'
       style: form
     clusterIds:
       description: The clusters Ids of the current request.
@@ -9328,6 +9358,16 @@ components:
       - domain
       - version
       type: object
+    ClusterInstallationTypeEnum:
+      default: helm
+      description: |
+        Selects which installation instructions are returned in installationStr.
+        helm returns the Helm commands. installer returns the runai-installer script, which requires cluster version 3.0 or above.
+      enum:
+      - installer
+      - helm
+      example: helm
+      type: string
     ClusterInstallationInfoResponse:
       example:
         installationStr: helm upgrade -i runai-cluster runai/runai-cluster -n runai
@@ -9337,6 +9377,8 @@ components:
         bootstrapToken: <installer-bootstrap-jwt>
       properties:
         installationStr:
+          description: |
+            The installation commands for the requested installationType. For helm, the Helm commands. For installer, a script that generates cluster.yaml with the cluster name, version, UID, bootstrap token, control plane URL, and domain, and runs runai-installer install.
           type: string
         repositoryName:
           type: string
