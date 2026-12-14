@@ -3,7 +3,11 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 import { ESchedulingMode, getGpuSchedulingFields, isSupportedSchedulingMode } from "@/models/scheduling-mode.model";
-import type { Nodepool, NodepoolUpdateFields } from "@/swagger-models/cluster-service-client/index";
+import type {
+  Nodepool,
+  NodepoolUpdateFields,
+  SchedulingCapabilitiesNullable,
+} from "@/swagger-models/cluster-service-client/index";
 import type { NodePoolResourcesPatchRequest } from "@/swagger-models/org-unit-service-client/index";
 import { ENTITY_PRIORITY_SELECT_OPTIONS } from "@/models/org-unit.model";
 import {
@@ -58,13 +62,16 @@ export function buildSchedulingSave(pool: Nodepool, draft: SchedulingDraft) {
   return { pool: poolUpdate, departments: buildDepartmentSchedulingPatches(pool, draft) };
 }
 
-// Department rows only, so callers without permission to update the pool can still save them.
+// Department rows only, so callers without permission to update the pool can still save them. The node pool form
+// sends the capabilities its draft saves with the rows; org-unit editors pass the pool's saved ones, since the server
+// rejects a field whose capability is off.
 export function buildDepartmentSchedulingPatches(
   pool: Nodepool,
   draft: SchedulingDraft,
+  capabilities: SchedulingCapabilitiesNullable = toSchedulingCapabilities(draft),
 ): NodePoolResourcesPatchRequest[] {
   // The same fields the table edits: a saved pool can leave a capability unset, which still shows its column.
-  const fields = getGpuSchedulingFields(toSchedulingCapabilities(draft));
+  const fields = getGpuSchedulingFields(capabilities);
   const departments: NodePoolResourcesPatchRequest[] = [];
   for (const edit of Object.values(draft.departments)) {
     const gpu: NonNullable<NonNullable<NodePoolResourcesPatchRequest["resources"]>["gpu"]> = {};

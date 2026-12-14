@@ -149,6 +149,56 @@ describe("editable cell popup", () => {
     expect(wrapper.emitted("apply")).toHaveLength(1);
     wrapper.unmount();
   });
+  describe("keyboard activation", () => {
+    const mountCell = (disabled: boolean) =>
+      mount(EditableCellPopup, {
+        props: { title: "Weight", disabled },
+        attachTo: document.body,
+        global: { plugins: [Quasar] },
+      });
+    const isMenuOpen = (wrapper: ReturnType<typeof mountCell>) => wrapper.findComponent(QMenu).props("modelValue");
+    const press = async (wrapper: ReturnType<typeof mountCell>, key: string) => {
+      const trigger = wrapper.get(".cell-trigger");
+      await trigger.trigger("keydown", { key });
+      await trigger.trigger("keyup", { key, keyCode: key === "Enter" ? 13 : 32 });
+    };
+
+    it.each(["Enter", " "])("keeps a read-only cell closed on %j", async (key) => {
+      const wrapper = mountCell(true);
+      await press(wrapper, key);
+
+      expect(isMenuOpen(wrapper)).toBe(false);
+      wrapper.unmount();
+    });
+
+    it("opens an editable cell on Enter and keeps it open", async () => {
+      const wrapper = mountCell(false);
+      await press(wrapper, "Enter");
+
+      expect(isMenuOpen(wrapper)).toBe(true);
+      wrapper.unmount();
+    });
+
+    it("closes the editor when the cell becomes read-only", async () => {
+      const wrapper = mountCell(false);
+      await press(wrapper, "Enter");
+      await wrapper.setProps({ disabled: true });
+
+      expect(isMenuOpen(wrapper)).toBe(false);
+      wrapper.unmount();
+    });
+  });
+  it("doesn't apply from a read-only cell", async () => {
+    const wrapper = mount(EditableCellPopup, {
+      props: { title: "Weight", disabled: true },
+      global: { plugins: [Quasar], stubs: { QMenu: { template: "<div><slot /></div>" } } },
+    });
+    const apply = wrapper.findAllComponents(QBtn).filter((button) => button.props("label") === "APPLY")[0];
+    await apply.trigger("click");
+
+    expect(wrapper.emitted("apply")).toBeUndefined();
+    wrapper.unmount();
+  });
   it("focuses the input when it opens and applies on Enter", async () => {
     const MenuStub = defineComponent({
       emits: ["show"],

@@ -30,6 +30,16 @@
       />
       <!-- eslint-enable vuejs-accessibility/no-autofocus -->
     </div>
+    <div v-if="resourcesLoadFailed && !readOnly" class="cpu-allocation-actions row items-center justify-end no-wrap">
+      <p class="cpu-allocation-message text-negative q-mb-none" role="alert">{{ RESOURCES_LOAD_FAILED_MESSAGE }}</p>
+      <runai-btn
+        aid="retry-cpu-allocation-resources"
+        flat
+        color="primary"
+        label="Retry"
+        @click="emit('retry-resources')"
+      />
+    </div>
     <div v-if="showSaveButton" class="cpu-allocation-actions row items-center justify-end no-wrap">
       <p v-if="message" class="cpu-allocation-message text-negative q-mb-none" role="alert">{{ message }}</p>
       <runai-btn
@@ -37,8 +47,8 @@
         flat
         color="primary"
         label="Save"
-        :loading="saving"
-        :disable="!isDirty || hasError"
+        :loading="saving || resourcesPending"
+        :disable="!isDirty || hasError || resourcesLoadFailed"
         @click="saveFromCard"
       />
     </div>
@@ -58,18 +68,29 @@ import type { INodePoolTotals } from "@/models/org-unit-forms.model";
 import { orgUnitService } from "@/services/control-plane/org-unit.service/org-unit.service";
 import { extractErrorMessages } from "@/utils/error-alert.util";
 import { Units } from "@/swagger-models/org-unit-service-client";
-import type { AggregatedResources, QuotaStatusNodePool, Resources } from "@/swagger-models/org-unit-service-client";
+import type {
+  AggregatedResources,
+  QuotaStatusNodePool,
+  Resources,
+  ResourcesGpu,
+} from "@/swagger-models/org-unit-service-client";
+
+export interface ICpuStepResources extends Omit<Resources, "gpu"> {
+  gpu?: Partial<ResourcesGpu>;
+}
 
 export interface Props {
   departmentId: string;
   nodePoolId: string;
   nodePoolName: string;
-  resources?: Resources[];
+  resources?: ICpuStepResources[];
   nodePoolQuotaStatuses?: QuotaStatusNodePool[] | null;
   subordinateResources?: AggregatedResources[] | null;
   nodePoolTotals?: INodePoolTotals | null;
   readOnly?: boolean;
   isOnlyNodePool?: boolean;
+  resourcesPending?: boolean;
+  resourcesLoadFailed?: boolean;
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -79,9 +100,11 @@ const props = withDefaults(defineProps<Props>(), {
   nodePoolTotals: null,
   readOnly: false,
   isOnlyNodePool: false,
+  resourcesPending: false,
+  resourcesLoadFailed: false,
 });
 
-const emit = defineEmits<{ saved: [] }>();
+const emit = defineEmits<{ saved: []; "retry-resources": [] }>();
 
 interface ISnapshot {
   cpu: number | null;
@@ -165,7 +188,7 @@ const { cpuQuotaState, cpuQuotaMessage, memoryQuotaState, memoryQuotaMessage } =
 });
 
 // The shared hint breaks after each sentence; this step's design runs it as one paragraph.
-const flowing = (text: string) => text.replaceAll("<br>", "");
+const flowing = (text: string) => text.replace(/<br>/g, "");
 
 const hasError = computed(
   () => cpuQuotaState.value === EQuotaInputState.Error || memoryQuotaState.value === EQuotaInputState.Error,
@@ -207,6 +230,16 @@ function patchRequest() {
 }
 
 const INVALID_MESSAGE = "Fix the CPU quota before saving.";
+const RESOURCES_PENDING_MESSAGE = "Wait for the latest GPU allocation to load before saving.";
+const RESOURCES_LOAD_FAILED_MESSAGE =
+  "The latest GPU allocation couldn't be loaded, so the CPU quota can't be saved yet.";
+
+watch(
+  () => props.resourcesPending,
+  (pending) => {
+    if (!pending && message.value === RESOURCES_PENDING_MESSAGE) message.value = "";
+  },
+);
 
 function showInvalid(): void {
   if (hasError.value) message.value = INVALID_MESSAGE;
@@ -217,6 +250,10 @@ async function save(): Promise<void> {
   if (hasError.value) {
     message.value = INVALID_MESSAGE;
     throw new Error(message.value);
+  }
+  if (props.resourcesPending || props.resourcesLoadFailed) {
+    if (props.resourcesPending) message.value = RESOURCES_PENDING_MESSAGE;
+    throw new Error(props.resourcesPending ? RESOURCES_PENDING_MESSAGE : RESOURCES_LOAD_FAILED_MESSAGE);
   }
   saving.value = true;
   message.value = "";

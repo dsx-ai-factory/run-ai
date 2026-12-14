@@ -83,7 +83,7 @@
         class="quota-hint"
       >
         <template v-if="recommendedMinimum != null"
-          >Recommended: from {{ recommendedMinimum
+          >Recommended: From {{ recommendedMinimum
           }}<template v-if="quotaBudget"> to {{ quotaBudget.available }}</template
           >.<br
         /></template>
@@ -216,8 +216,8 @@ function nonPreemptibleMessage() {
 function capacityMessage() {
   if (isProject.value)
     return quotaBudget.value
-      ? `The projects’ quota exceeds the department’s quota in this node pool. To remain within the limit, enter a number up to ${quotaBudget.value.available} GPUs.`
-      : "The projects’ quota exceeds the department’s quota in this node pool. Reduce the project’s quota to remain within the limit.";
+      ? `The project’s quota exceeds the department’s quota. To remain within the quota, enter a number up to ${quotaBudget.value.available} GPUs.`
+      : "The project’s quota exceeds the department’s quota. Reduce the project’s quota to remain within the quota.";
   return quotaBudget.value
     ? `The department’s quota exceeds the node pool’s total. To remain within the limit, enter a number up to ${quotaBudget.value.available} GPUs.`
     : "The department’s quota exceeds the node pool’s total. Reduce the department’s quota to remain within the limit.";
@@ -264,7 +264,7 @@ const validation = computed(() => {
   );
   if (props.kind === EResourceEditorKind.Limit && isDepartmentLimitBelowQuota(value, props.quota))
     result.errors.push(
-      `The ${entityName.value}’s maximum GPU device allocation is below its quota. To stay above the quota, enter a number equal to or above ${props.quota} GPUs.`,
+      `The ${entityName.value}’s max GPU allocation is below its quota. To stay above the quota, enter a number equal to or above ${props.quota} GPUs.`,
     );
   if (loadError.value) result.errors.push(loadError.value);
   return result;

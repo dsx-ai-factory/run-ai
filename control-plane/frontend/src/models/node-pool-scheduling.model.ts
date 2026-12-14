@@ -97,6 +97,10 @@ export function recommendedDepartmentQuotaMinimum(context: IDepartmentValidation
   );
   return known.length ? Math.max(...known) : undefined;
 }
+// The API keeps GPU quotas to three decimals; float sums like 0.1 + 0.2 must not read as over a limit.
+export function roundGpuQuota(value: number): number {
+  return Math.round(value * 1000) / 1000;
+}
 export function departmentQuotaBudget(originalQuota: number | undefined, context: IDepartmentValidationContext) {
   const { capacity, finiteQuotaSum, unlimitedQuotaCount } = context;
   if (
@@ -116,9 +120,9 @@ export function departmentQuotaBudget(originalQuota: number | undefined, context
   )
     return undefined;
   const otherUnlimited = unlimitedQuotaCount - (originalQuota === -1 ? 1 : 0);
-  const otherFiniteQuota = finiteQuotaSum - (originalQuota >= 0 ? originalQuota : 0);
+  const otherFiniteQuota = roundGpuQuota(finiteQuotaSum - (originalQuota >= 0 ? originalQuota : 0));
   if (otherUnlimited !== 0 || otherFiniteQuota < 0) return undefined;
-  return { available: Math.max(0, capacity - otherFiniteQuota), otherFiniteQuota };
+  return { available: Math.max(0, roundGpuQuota(capacity - otherFiniteQuota)), otherFiniteQuota };
 }
 export function weightPercentage(weight: number, total: number | undefined): number | undefined {
   if (total == null || !Number.isFinite(total) || total < 0 || !Number.isFinite(weight)) return undefined;
@@ -190,8 +194,10 @@ export function validateDepartmentEdit(edit: IDepartmentSchedulingEdit, context:
   }
   if (
     context.capacity != null &&
-    ((context.totalsComplete !== false && context.totalQuota != null && context.totalQuota > context.capacity) ||
-      (edit.quota != null && edit.quota > context.capacity))
+    ((context.totalsComplete !== false &&
+      context.totalQuota != null &&
+      roundGpuQuota(context.totalQuota) > roundGpuQuota(context.capacity)) ||
+      (edit.quota != null && roundGpuQuota(edit.quota) > roundGpuQuota(context.capacity)))
   )
     if (isProject)
       (context.enforceQuotaLimit && !context.reducesQuota ? errors : warnings).push(
@@ -241,8 +247,11 @@ export function schedulingTotalsWithEdits(
       if (total.finiteQuotaSum != null && total.unlimitedQuotaCount != null) {
         const beforeFinite = original.quota != null && original.quota >= 0;
         const afterFinite = merged.quota != null && merged.quota >= 0;
-        total.finiteQuotaSum +=
-          (after && afterFinite ? (merged.quota ?? 0) : 0) - (before && beforeFinite ? (original.quota ?? 0) : 0);
+        total.finiteQuotaSum = roundGpuQuota(
+          total.finiteQuotaSum +
+            (after && afterFinite ? (merged.quota ?? 0) : 0) -
+            (before && beforeFinite ? (original.quota ?? 0) : 0),
+        );
         total.unlimitedQuotaCount += (after && !afterFinite ? 1 : 0) - (before && !beforeFinite ? 1 : 0);
         total.deservedSum = total.unlimitedQuotaCount > 0 ? -1 : total.finiteQuotaSum;
       } else if (
@@ -252,7 +261,9 @@ export function schedulingTotalsWithEdits(
         merged.quota != null &&
         merged.quota >= 0
       ) {
-        total.deservedSum += (after ? merged.quota : 0) - (before ? original.quota : 0);
+        total.deservedSum = roundGpuQuota(
+          total.deservedSum + (after ? merged.quota : 0) - (before ? original.quota : 0),
+        );
       }
     }
   }

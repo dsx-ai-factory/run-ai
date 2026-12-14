@@ -6,12 +6,35 @@
 package controller
 
 import (
+	"context"
+
 	dromosv1alpha1 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/dromos/api/v1alpha1"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	kartav1alpha1 "github.com/run-ai/karta/pkg/api/runai/v1alpha1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
+	"sigs.k8s.io/controller-runtime/pkg/client"
+	"sigs.k8s.io/controller-runtime/pkg/client/fake"
+	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
 )
+
+var _ = Describe("applyStatus", func() {
+	It("sends the reconciled runner's resourceVersion in the status patch", func(ctx SpecContext) {
+		runner := &dromosv1alpha1.WorkloadRunner{ObjectMeta: metav1.ObjectMeta{ResourceVersion: "17"}}
+		var sentVersion string
+		k8sClient := fake.NewClientBuilder().WithInterceptorFuncs(interceptor.Funcs{
+			SubResourcePatch: func(_ context.Context, _ client.Client, subresource string, obj client.Object, _ client.Patch, _ ...client.SubResourcePatchOption) error {
+				Expect(subresource).To(Equal("status"))
+				sentVersion = obj.GetResourceVersion()
+				return nil
+			},
+		}).Build()
+		controller := &WorkloadRunnerController{client: k8sClient}
+		Expect(controller.applyStatus(ctx, runner)).To(Succeed())
+		Expect(sentVersion).To(Equal(runner.ResourceVersion))
+	})
+})
 
 var _ = Describe("calcPhase", func() {
 	var (

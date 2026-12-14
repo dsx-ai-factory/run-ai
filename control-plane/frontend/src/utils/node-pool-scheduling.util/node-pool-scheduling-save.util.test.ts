@@ -28,6 +28,16 @@ const draft = (departments: SchedulingDraft["departments"], mode?: ESchedulingMo
 });
 
 describe("buildDepartmentSchedulingPatches", () => {
+  it("follows the capabilities it's given over the ones the draft's mode implies", () => {
+    const ranksOnly = { ranks: true, quota: false, adjustableWeights: false, limits: false };
+    const edits = draft({ a: { id: "a", weight: 5, rank: "High" } }, ESchedulingMode.Ranked);
+
+    expect(buildDepartmentSchedulingPatches(pool, edits)[0]?.resources?.gpu).toEqual({ overQuotaWeight: 5 });
+    expect(buildDepartmentSchedulingPatches(pool, edits, ranksOnly)).toEqual([
+      { orgUnitId: "a", nodePoolId: "pool-1", rank: "High", resources: { gpu: {} } },
+    ]);
+  });
+
   it("patches only the fields the pool supports", () => {
     const patches = buildDepartmentSchedulingPatches(
       pool,

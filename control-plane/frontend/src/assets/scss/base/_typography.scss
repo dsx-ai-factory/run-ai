@@ -115,34 +115,38 @@
   line-height: 20px;
 }
 
+$b-subtitle2-line-height: 19.5px;
+
 .text-b-subtitle2 {
   color: var(--b-text-main);
   font-size: 14px;
   font-weight: 400;
-  line-height: 19.5px;
+  line-height: $b-subtitle2-line-height;
 }
 
 // Body Text
 
-.text-b-body1-bold {
-  color: var(--b-text-main);
+@mixin text-b-body1-metrics {
   font-size: 12px;
-  font-weight: 800;
   line-height: 16.8px;
+}
+
+.text-b-body1-bold {
+  @include text-b-body1-metrics;
+  color: var(--b-text-main);
+  font-weight: 800;
 }
 
 .text-b-body1-md {
+  @include text-b-body1-metrics;
   color: var(--b-text-main);
-  font-size: 12px;
   font-weight: 500;
-  line-height: 16.8px;
 }
 
 .text-b-body1 {
+  @include text-b-body1-metrics;
   color: var(--b-text-main);
-  font-size: 12px;
   font-weight: 400;
-  line-height: 16.8px;
 }
 
 .text-b-overline {

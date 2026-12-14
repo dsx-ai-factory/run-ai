@@ -9,399 +9,618 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"testing"
 
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/internal/generated/pkg/api"
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/database/models"
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/runaidb"
-
+	dbtesting "github.com/dsx-ai-factory/run-ai/runai-common-packages/runaidb/testing"
 	"github.com/google/uuid"
 	"github.com/lib/pq"
-	. "github.com/onsi/ginkgo/v2"
-	. "github.com/onsi/gomega"
+	"github.com/stretchr/testify/require"
 )
 
-var _ = Describe("NetworkTopology DAO tests", Ordered, func() {
-	var testNetworkTopologyClusterId uuid.UUID
-	testTenantId := int32(12345)
+const (
+	sqlNTSavepoint         = `SAVEPOINT sp`
+	sqlNTRollbackSavepoint = `ROLLBACK TO SAVEPOINT sp`
+	sqlNTSoftDeleteById    = `UPDATE network_topologies SET deleted_at=?,phase=? WHERE tenant_id = ? AND cluster_id = ? AND id = ? AND network_topologies.deleted_at IS NULL`
+	sqlNTSoftDeleteByName  = `UPDATE network_topologies SET deleted_at=?,phase=? WHERE tenant_id = ? AND cluster_id = ? AND name = ? AND network_topologies.deleted_at IS NULL`
+	sqlNTBulkSoftDelete2   = `UPDATE network_topologies SET deleted_at=?,phase=? WHERE tenant_id = ? AND cluster_id = ? AND id IN (?,?) AND network_topologies.deleted_at IS NULL`
+	sqlNTClearNodepoolById = `UPDATE nodepools SET network_topology_id=?,network_topology_name=? WHERE tenant_id = ? AND cluster_id = ? AND deleted_at IS NULL AND network_topology_id = ? AND nodepools.deleted_at IS NULL`
+	sqlNTClearNodepoolName = `UPDATE nodepools SET network_topology_id=?,network_topology_name=? WHERE tenant_id = ? AND cluster_id = ? AND deleted_at IS NULL AND network_topology_name = ? AND nodepools.deleted_at IS NULL`
+	sqlNTUpdateGrove       = `UPDATE network_topologies SET grove_name=?,grove_domains=?,grove_conditions=? ` +
+		`WHERE tenant_id = ? AND cluster_id = ? AND name = ? AND source = ? AND deleted_at IS NULL AND network_topologies.deleted_at IS NULL`
+	sqlNTInsert           = `INSERT INTO network_topologies (created_at,id,name,levels,source,cluster_id,tenant_id,created_by,phase,grove_name,grove_domains,grove_conditions,deleted_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`
+	sqlNTRunAiReady1      = `UPDATE network_topologies SET phase=? WHERE tenant_id = ? AND cluster_id = ? AND source = ? AND name IN (?) AND deleted_at IS NULL AND network_topologies.deleted_at IS NULL`
+	sqlNTFindToDeleteNone = `SELECT * FROM network_topologies WHERE tenant_id = ? AND cluster_id = ? AND source = ? AND deleted_at IS NULL AND network_topologies.deleted_at IS NULL`
+	sqlNTFindToDelete1    = `SELECT * FROM network_topologies WHERE tenant_id = ? AND cluster_id = ? AND source = ? AND deleted_at IS NULL AND name NOT IN (?) AND network_topologies.deleted_at IS NULL`
 
-	BeforeAll(func() {
-		cluster, err := CreateCluster(context.Background(), &models.Cluster{
-			Common:   models.Common{},
-			Name:     "cluster-1",
-			Version:  "2.23",
-			Domain:   "test-domain",
-			TenantId: testTenantId,
-		})
+	ntTestTenantId  = int32(12345)
+	ntTestSubjectId = "subject-1"
+)
 
-		Expect(err).To(BeNil())
-		testNetworkTopologyClusterId = cluster.ID
-	})
+type ntRow struct {
+	ID   uuid.UUID
+	Name string
+}
 
-	Context("when both name and topology ID are nil", func() {
-		It("should return bad request error", func() {
-			ctx := context.Background()
+func TestDeleteNetworkTopology_SoftDeletesAndClearsNodepoolReferences(t *testing.T) {
+	ctx := context.Background()
+	mocker := newSQLMock(t)
+	clusterUuid := uuid.New()
+	clusterId := clusterUuid.String()
+	networkTopologyDao := NewNetworkTopologyDao()
+	topologyId := uuid.NewString()
+	expectExecInTx(mocker, 1, sqlNTSoftDeleteById, dbtesting.AnyTime(), models.NetworkTopologyPhaseDeleted, ntTestTenantId, clusterId, topologyId)
+	expectExecInTx(mocker, 2, sqlNTClearNodepoolById, nil, nil, ntTestTenantId, clusterId, topologyId)
 
-			err := deleteNetworkTopology(ctx, nil, testTenantId, testNetworkTopologyClusterId, nil, nil)
+	err := networkTopologyDao.DeleteNetworkTopology(ctx, ntTestTenantId, clusterUuid, topologyId)
 
-			Expect(err).NotTo(BeNil())
-			Expect(err.Code).To(Equal(int32(http.StatusBadRequest)))
-			Expect(err.Message).To(ContainSubstring("Failed to delete network topology for clusterId"))
-			Expect(err.Details).To(ContainSubstring("either name or networkTopologyId must be specified"))
-		})
-	})
+	require.Nil(t, err)
+}
 
-	Context("when deleting network topology with attached nodepools", func() {
-		var testNetworkTopology *models.NetworkTopology
-		var testNodepools []models.Nodepool
+func TestDeleteNetworkTopology_ToleratesMissingTopologyAndSkipsNodepoolCleanup(t *testing.T) {
+	ctx := context.Background()
+	mocker := newSQLMock(t)
+	clusterUuid := uuid.New()
+	clusterId := clusterUuid.String()
+	networkTopologyDao := NewNetworkTopologyDao()
+	topologyId := uuid.NewString()
+	expectExecInTx(mocker, 0, sqlNTSoftDeleteById, dbtesting.AnyTime(), models.NetworkTopologyPhaseDeleted, ntTestTenantId, clusterId, topologyId)
 
-		BeforeEach(func() {
-			ctx := context.Background()
+	err := networkTopologyDao.DeleteNetworkTopology(ctx, ntTestTenantId, clusterUuid, topologyId)
 
-			// Create a test network topology
-			testNetworkTopology = &models.NetworkTopology{
-				Name:      "test-topology-for-nodepools",
-				Levels:    []string{"level1", "level2"},
-				Source:    NetworkTopologiesRunAiSource,
-				ClusterID: testNetworkTopologyClusterId,
-				TenantID:  testTenantId,
-				Phase:     models.NetworkTopologyPhaseReady,
-			}
+	require.Nil(t, err)
+}
 
-			createdTopology, err := CreateNetworkTopology(ctx, *testNetworkTopology)
-			Expect(err).To(BeNil())
-			testNetworkTopology = createdTopology
+func TestDeleteNetworkTopology_Returns500WhenSoftDeleteFails(t *testing.T) {
+	ctx := context.Background()
+	mocker := newSQLMock(t)
+	clusterUuid := uuid.New()
+	clusterId := clusterUuid.String()
+	networkTopologyDao := NewNetworkTopologyDao()
+	topologyId := uuid.NewString()
+	expectExecErrorInTx(mocker, sqlNTSoftDeleteById, dbtesting.AnyTime(), models.NetworkTopologyPhaseDeleted, ntTestTenantId, clusterId, topologyId)
 
-			// Create test nodepools with network topology references
-			nodepool1 := models.Nodepool{
-				Name:                "nodepool-with-topology-1",
-				TenantId:            testTenantId,
-				ClusterId:           testNetworkTopologyClusterId,
-				ClusterName:         "cluster-1",
-				IsDefault:           false,
-				NetworkTopologyId:   &testNetworkTopology.ID,
-				NetworkTopologyName: &testNetworkTopology.Name,
-				CreatedBy:           "test-user",
-				UpdatedBy:           "test-user",
-			}
+	err := networkTopologyDao.DeleteNetworkTopology(ctx, ntTestTenantId, clusterUuid, topologyId)
 
-			nodepool2 := models.Nodepool{
-				Name:                "nodepool-with-topology-2",
-				TenantId:            testTenantId,
-				ClusterId:           testNetworkTopologyClusterId,
-				ClusterName:         "cluster-1",
-				IsDefault:           false,
-				NetworkTopologyId:   &testNetworkTopology.ID,
-				NetworkTopologyName: &testNetworkTopology.Name,
-				CreatedBy:           "test-user",
-				UpdatedBy:           "test-user",
-			}
+	require.NotNil(t, err)
+	require.Equal(t, int32(http.StatusInternalServerError), err.Code)
+	require.Equal(t, "Failed to delete network topology", err.Message)
+}
 
-			// Create nodepool without network topology (should not be affected)
-			nodepool3 := models.Nodepool{
-				Name:        "nodepool-without-topology",
-				TenantId:    testTenantId,
-				ClusterId:   testNetworkTopologyClusterId,
-				ClusterName: "cluster-1",
-				IsDefault:   false,
-				CreatedBy:   "test-user",
-				UpdatedBy:   "test-user",
-			}
+func TestDeleteNetworkTopology_Returns500WhenClearingNodepoolReferencesFails(t *testing.T) {
+	ctx := context.Background()
+	mocker := newSQLMock(t)
+	clusterUuid := uuid.New()
+	clusterId := clusterUuid.String()
+	networkTopologyDao := NewNetworkTopologyDao()
+	topologyId := uuid.NewString()
+	expectExecInTx(mocker, 1, sqlNTSoftDeleteById, dbtesting.AnyTime(), models.NetworkTopologyPhaseDeleted, ntTestTenantId, clusterId, topologyId)
+	expectExecErrorInTx(mocker, sqlNTClearNodepoolById, nil, nil, ntTestTenantId, clusterId, topologyId)
 
-			createdNodepool1, createErr := CreateNodepool(ctx, nodepool1)
-			Expect(createErr).To(BeNil())
-			testNodepools = append(testNodepools, createdNodepool1)
+	err := networkTopologyDao.DeleteNetworkTopology(ctx, ntTestTenantId, clusterUuid, topologyId)
 
-			createdNodepool2, createErr := CreateNodepool(ctx, nodepool2)
-			Expect(createErr).To(BeNil())
-			testNodepools = append(testNodepools, createdNodepool2)
+	require.NotNil(t, err)
+	require.Equal(t, int32(http.StatusInternalServerError), err.Code)
+	require.Equal(t, "Failed to clear network topology from nodepools", err.Message)
+}
 
-			createdNodepool3, createErr := CreateNodepool(ctx, nodepool3)
-			Expect(createErr).To(BeNil())
-			testNodepools = append(testNodepools, createdNodepool3)
+func TestDeleteNetworkTopologyInTx_Returns400WhenNameAndIdAreNil(t *testing.T) {
+	ctx := context.Background()
+	newSQLMock(t)
+	clusterUuid := uuid.New()
+	err := deleteNetworkTopology(ctx, nil, ntTestTenantId, clusterUuid, nil, nil)
 
-			// Verify nodepools were created with network topology references
-			for i := 0; i < 2; i++ {
-				Expect(testNodepools[i].NetworkTopologyId).To(Not(BeNil()))
-				Expect(testNodepools[i].NetworkTopologyName).To(Not(BeNil()))
-				Expect(*testNodepools[i].NetworkTopologyId).To(Equal(testNetworkTopology.ID))
-				Expect(*testNodepools[i].NetworkTopologyName).To(Equal(testNetworkTopology.Name))
-			}
+	require.NotNil(t, err)
+	require.Equal(t, int32(http.StatusBadRequest), err.Code)
+	require.Contains(t, err.Message, "Failed to delete network topology for clusterId")
+	require.Contains(t, err.Details, "either name or networkTopologyId must be specified")
+}
 
-			// Verify third nodepool has no network topology references
-			Expect(testNodepools[2].NetworkTopologyId).To(BeNil())
-			Expect(testNodepools[2].NetworkTopologyName).To(BeNil())
-		})
+func TestDeleteNetworkTopologyInTx_SoftDeletesByNameAndClearsNodepoolReferences(t *testing.T) {
+	ctx := context.Background()
+	mocker := newSQLMock(t)
+	clusterUuid := uuid.New()
+	clusterId := clusterUuid.String()
+	name := "topology-a"
+	tx := mocker.ExpectTransaction()
+	tx.Begin()
+	mocker.ExpectExec(sqlNTSoftDeleteByName, dbtesting.AnyTime(), models.NetworkTopologyPhaseDeleted, ntTestTenantId, clusterId, name).Returns(1)
+	mocker.ExpectExec(sqlNTClearNodepoolName, nil, nil, ntTestTenantId, clusterId, name).Returns(2)
+	tx.Commit()
 
-		AfterEach(func() {
-			ctx := context.Background()
+	db := runaidb.DB().WithContext(ctx).Begin()
+	err := deleteNetworkTopology(ctx, db, ntTestTenantId, clusterUuid, nil, &name)
+	require.Nil(t, err)
+	require.NoError(t, db.Commit())
+}
 
-			// Clean up nodepools
-			for _, nodepool := range testNodepools {
-				err := DeleteNodepool(ctx, testTenantId, "test-user", fmt.Sprintf("%d", nodepool.ID))
-				Expect(err).To(BeNil())
-			}
-			testNodepools = nil
-		})
+func TestBulkDeleteNetworkTopologies_RunsNoQueryForEmptyIdList(t *testing.T) {
+	ctx := context.Background()
+	newSQLMock(t)
+	clusterUuid := uuid.New()
+	err := bulkDeleteNetworkTopologies(ctx, runaidb.DB().WithContext(ctx), ntTestTenantId, clusterUuid, nil)
 
-		It("should clear network topology references from nodepools when deleting by ID", func() {
-			ctx := context.Background()
-			tx := runaidb.DB().WithContext(ctx).Begin()
+	require.Nil(t, err)
+}
 
-			topologyIdStr := testNetworkTopology.ID.String()
+func TestBulkDeleteNetworkTopologies_SoftDeletesAllIdsAndClearsNodepoolReferences(t *testing.T) {
+	ctx := context.Background()
+	mocker := newSQLMock(t)
+	clusterUuid := uuid.New()
+	clusterId := clusterUuid.String()
+	ids := []uuid.UUID{uuid.New(), uuid.New()}
+	tx := mocker.ExpectTransaction()
+	tx.Begin()
+	mocker.ExpectExec(sqlNTBulkSoftDelete2, dbtesting.AnyTime(), models.NetworkTopologyPhaseDeleted, ntTestTenantId, clusterId, ids[0], ids[1]).Returns(2)
+	mocker.ExpectExec(sqlNTClearNodepoolById, nil, nil, ntTestTenantId, clusterId, ids[0].String()).Returns(1)
+	mocker.ExpectExec(sqlNTClearNodepoolById, nil, nil, ntTestTenantId, clusterId, ids[1].String()).Returns(0)
+	tx.Commit()
 
-			// Delete the network topology
-			err := deleteNetworkTopology(ctx, tx, testTenantId, testNetworkTopologyClusterId, &topologyIdStr, nil)
-			Expect(err).To(BeNil())
+	db := runaidb.DB().WithContext(ctx).Begin()
+	err := bulkDeleteNetworkTopologies(ctx, db, ntTestTenantId, clusterUuid, ids)
+	require.Nil(t, err)
+	require.NoError(t, db.Commit())
+}
 
-			// Commit the transaction
-			commitErr := tx.Commit()
-			Expect(commitErr).To(BeNil())
+func TestBulkDeleteNetworkTopologies_Returns500WhenBulkSoftDeleteFails(t *testing.T) {
+	ctx := context.Background()
+	mocker := newSQLMock(t)
+	clusterUuid := uuid.New()
+	clusterId := clusterUuid.String()
+	ids := []uuid.UUID{uuid.New(), uuid.New()}
+	tx := mocker.ExpectTransaction()
+	tx.Begin()
+	mocker.ExpectExec(sqlNTBulkSoftDelete2, dbtesting.AnyTime(), models.NetworkTopologyPhaseDeleted, ntTestTenantId, clusterId, ids[0], ids[1]).ReturnsError(errDB)
+	tx.Rollback()
 
-			// Verify network topology is deleted
-			deletedTopology, getErr := GetNetworkTopologyById(ctx, testTenantId, testNetworkTopology.ID.String())
-			Expect(getErr).NotTo(BeNil())
-			Expect(deletedTopology).To(BeNil())
+	db := runaidb.DB().WithContext(ctx).Begin()
+	err := bulkDeleteNetworkTopologies(ctx, db, ntTestTenantId, clusterUuid, ids)
+	require.NotNil(t, err)
+	require.Equal(t, int32(http.StatusInternalServerError), err.Code)
+	require.NoError(t, db.Rollback())
+}
 
-			// Verify nodepools have network topology references cleared
-			for i := 0; i < 2; i++ {
-				updatedNodepool, getErr := GetNodepoolById(ctx, testTenantId, fmt.Sprintf("%d", testNodepools[i].ID))
-				Expect(getErr).To(BeNil())
-				Expect(updatedNodepool.NetworkTopologyId).To(BeNil())
-				Expect(updatedNodepool.NetworkTopologyName).To(BeNil())
-			}
+func TestUpdateClusterNetworkTopology_Returns400WhenNameIsEmpty(t *testing.T) {
+	ctx := context.Background()
+	newSQLMock(t)
+	clusterUuid := uuid.New()
+	err := updateClusterNetworkTopology(ctx, nil, ntTestTenantId, clusterUuid, api.NetworkTopologySyncFields{})
 
-			// Verify nodepool without topology is unchanged
-			unchangedNodepool, unchangedErr := GetNodepoolById(ctx, testTenantId, fmt.Sprintf("%d", testNodepools[2].ID))
-			Expect(unchangedErr).To(BeNil())
-			Expect(unchangedNodepool.NetworkTopologyId).To(BeNil())
-			Expect(unchangedNodepool.NetworkTopologyName).To(BeNil())
-		})
+	require.NotNil(t, err)
+	require.Equal(t, int32(http.StatusBadRequest), err.Code)
+}
 
-		It("should clear network topology references from nodepools when deleting by name", func() {
-			ctx := context.Background()
-			tx := runaidb.DB().WithContext(ctx).Begin()
+func TestUpdateClusterNetworkTopology_ReplacesOnlyGroveColumnsOfClusterSourceRow(t *testing.T) {
+	ctx := context.Background()
+	mocker := newSQLMock(t)
+	clusterUuid := uuid.New()
+	clusterId := clusterUuid.String()
+	fields := api.NetworkTopologySyncFields{
+		Name:   "topology-a",
+		Source: NetworkTopologiesClusterSource,
+		Levels: []string{"ignored-level"},
+		Grove: &api.NetworkTopologySyncGrove{
+			Name:    "updated-grove",
+			Domains: []string{"updated-d1", "updated-d2"},
+			Conditions: []api.NetworkTopologySyncGroveCondition{
+				{Type: "Ready", Status: "True", Reason: "Reconciled", Message: "ok", ObservedGeneration: 7},
+			},
+		},
+	}
+	conditions := `[{"type":"Ready","status":"True","reason":"Reconciled","message":"ok","observedGeneration":7}]`
+	expectExecInTx(mocker, 1, sqlNTUpdateGrove, "updated-grove", pq.StringArray{"updated-d1", "updated-d2"}, conditions,
+		ntTestTenantId, clusterId, "topology-a", NetworkTopologiesClusterSource)
 
-			topologyName := testNetworkTopology.Name
+	err := updateClusterNetworkTopology(ctx, runaidb.DB(), ntTestTenantId, clusterUuid, fields)
 
-			// Delete the network topology by name
-			err := deleteNetworkTopology(ctx, tx, testTenantId, testNetworkTopologyClusterId, nil, &topologyName)
-			Expect(err).To(BeNil())
+	require.Nil(t, err)
+}
 
-			// Commit the transaction
-			commitErr := tx.Commit()
-			Expect(commitErr).To(BeNil())
+func TestUpdateClusterNetworkTopology_ClearsGroveColumnsWhenGroveIsNil(t *testing.T) {
+	ctx := context.Background()
+	mocker := newSQLMock(t)
+	clusterUuid := uuid.New()
+	clusterId := clusterUuid.String()
+	fields := api.NetworkTopologySyncFields{Name: "topology-a", Source: NetworkTopologiesClusterSource}
+	expectExecInTx(mocker, 1, sqlNTUpdateGrove, "", nil, nil, ntTestTenantId, clusterId, "topology-a", NetworkTopologiesClusterSource)
 
-			// Verify network topology is deleted
-			deletedTopology, getErr := GetNetworkTopologyById(ctx, testTenantId, testNetworkTopology.ID.String())
-			Expect(getErr).NotTo(BeNil())
-			Expect(deletedTopology).To(BeNil())
+	err := updateClusterNetworkTopology(ctx, runaidb.DB(), ntTestTenantId, clusterUuid, fields)
 
-			// Verify nodepools have network topology references cleared
-			for i := 0; i < 2; i++ {
-				updatedNodepool, getErr := GetNodepoolById(ctx, testTenantId, fmt.Sprintf("%d", testNodepools[i].ID))
-				Expect(getErr).To(BeNil())
-				Expect(updatedNodepool.NetworkTopologyId).To(BeNil())
-				Expect(updatedNodepool.NetworkTopologyName).To(BeNil())
-			}
+	require.Nil(t, err)
+}
 
-			// Verify nodepool without topology is unchanged
-			unchangedNodepool, unchangedErr := GetNodepoolById(ctx, testTenantId, fmt.Sprintf("%d", testNodepools[2].ID))
-			Expect(unchangedErr).To(BeNil())
-			Expect(unchangedNodepool.NetworkTopologyId).To(BeNil())
-			Expect(unchangedNodepool.NetworkTopologyName).To(BeNil())
-		})
+func TestUpdateClusterNetworkTopology_OnlyTargetsClusterSourceRows(t *testing.T) {
+	ctx := context.Background()
+	mocker := newSQLMock(t)
+	clusterUuid := uuid.New()
+	clusterId := clusterUuid.String()
+	fields := api.NetworkTopologySyncFields{
+		Name:   "runai-topology",
+		Source: NetworkTopologiesRunAiSource,
+		Grove:  &api.NetworkTopologySyncGrove{Name: "should-not-stick"},
+	}
+	expectExecInTx(mocker, 0, sqlNTUpdateGrove, "should-not-stick", dbtesting.AnyArg(), dbtesting.AnyArg(),
+		ntTestTenantId, clusterId, "runai-topology", NetworkTopologiesClusterSource)
 
-		It("should clear network topology references from nodepools when bulk deleting", func() {
-			ctx := context.Background()
-			tx := runaidb.DB().WithContext(ctx).Begin()
+	err := updateClusterNetworkTopology(ctx, runaidb.DB(), ntTestTenantId, clusterUuid, fields)
 
-			topologyIDs := []uuid.UUID{testNetworkTopology.ID}
+	require.Nil(t, err)
+}
 
-			// Bulk delete the network topology
-			err := bulkDeleteNetworkTopologies(ctx, tx, testTenantId, testNetworkTopologyClusterId, topologyIDs)
-			Expect(err).To(BeNil())
+func TestUpdateClusterNetworkTopology_Returns500WhenUpdateFails(t *testing.T) {
+	ctx := context.Background()
+	mocker := newSQLMock(t)
+	clusterUuid := uuid.New()
+	clusterId := clusterUuid.String()
+	fields := api.NetworkTopologySyncFields{Name: "topology-a"}
+	expectExecErrorInTx(mocker, sqlNTUpdateGrove, dbtesting.AnyArg(), dbtesting.AnyArg(), dbtesting.AnyArg(),
+		ntTestTenantId, clusterId, "topology-a", NetworkTopologiesClusterSource)
 
-			// Commit the transaction
-			commitErr := tx.Commit()
-			Expect(commitErr).To(BeNil())
+	err := updateClusterNetworkTopology(ctx, runaidb.DB(), ntTestTenantId, clusterUuid, fields)
 
-			// Verify network topology is deleted
-			deletedTopology, getErr := GetNetworkTopologyById(ctx, testTenantId, testNetworkTopology.ID.String())
-			Expect(getErr).NotTo(BeNil())
-			Expect(deletedTopology).To(BeNil())
+	require.NotNil(t, err)
+	require.Equal(t, int32(http.StatusInternalServerError), err.Code)
+}
 
-			// Verify nodepools have network topology references cleared
-			for i := 0; i < 2; i++ {
-				updatedNodepool, getErr := GetNodepoolById(ctx, testTenantId, fmt.Sprintf("%d", testNodepools[i].ID))
-				Expect(getErr).To(BeNil())
-				Expect(updatedNodepool.NetworkTopologyId).To(BeNil())
-				Expect(updatedNodepool.NetworkTopologyName).To(BeNil())
-			}
+func TestSyncNetworkTopologiesWithoutFullSync_RunsNoQueryForEmptyRequest(t *testing.T) {
+	ctx := context.Background()
+	newSQLMock(t)
+	clusterUuid := uuid.New()
+	networkTopologyDao := NewNetworkTopologyDao()
 
-			// Verify nodepool without topology is unchanged
-			unchangedNodepool, unchangedErr := GetNodepoolById(ctx, testTenantId, fmt.Sprintf("%d", testNodepools[2].ID))
-			Expect(unchangedErr).To(BeNil())
-			Expect(unchangedNodepool.NetworkTopologyId).To(BeNil())
-			Expect(unchangedNodepool.NetworkTopologyName).To(BeNil())
-		})
-	})
+	err := networkTopologyDao.SyncNetworkTopologies(ctx, ntTestTenantId, ntTestSubjectId, clusterUuid, api.NetworkTopologySyncRequest{})
 
-	Context("when updating a cluster network topology", func() {
-		var existingTopology *models.NetworkTopology
-		originalLevels := []string{"original-level1", "original-level2"}
+	require.Nil(t, err)
+}
 
-		BeforeEach(func() {
-			ctx := context.Background()
-			existingTopology = &models.NetworkTopology{
-				Name:      fmt.Sprintf("update-test-topology-%s", uuid.NewString()),
-				Levels:    pq.StringArray(originalLevels),
-				Source:    NetworkTopologiesClusterSource,
-				ClusterID: testNetworkTopologyClusterId,
-				TenantID:  testTenantId,
-				Phase:     models.NetworkTopologyPhaseReady,
-				Grove: &models.Grove{
-					Name:    "original-grove",
-					Domains: pq.StringArray{"original-domain"},
-					Conditions: models.GroveTopologyConditions{
-						{Type: "Ready", Status: "False", Reason: "Initial", Message: "starting", ObservedGeneration: 1},
-					},
-				},
-			}
-			created, err := CreateNetworkTopology(ctx, *existingTopology)
-			Expect(err).To(BeNil())
-			existingTopology = created
-		})
+func TestSyncNetworkTopologiesWithoutFullSync_CreatesClusterSourceTopologyWhenSourceIsEmpty(t *testing.T) {
+	ctx := context.Background()
+	mocker := newSQLMock(t)
+	clusterUuid := uuid.New()
+	networkTopologyDao := NewNetworkTopologyDao()
+	request := api.NetworkTopologySyncRequest{NetworkTopologies: []api.NetworkTopologySyncFields{
+		{Name: "default-source", Levels: []string{"l1"}, Action: api.NETWORKTOPOLOGYSYNCACTION_ADD},
+	}}
+	tx := mocker.ExpectTransaction()
+	tx.Begin()
+	mocker.ExpectExec(sqlNTSavepoint).Returns(0)
+	mocker.ExpectExec(sqlNTInsert, ntInsertArgs("default-source", NetworkTopologiesClusterSource)...).Returns(1)
+	mocker.ExpectExec(sqlNTSavepoint).Returns(0)
+	tx.Commit()
 
-		AfterEach(func() {
-			ctx := context.Background()
-			tx := runaidb.DB().WithContext(ctx).Begin()
-			topologyId := existingTopology.ID.String()
-			_ = deleteNetworkTopology(ctx, tx, testTenantId, testNetworkTopologyClusterId, &topologyId, nil)
-			Expect(tx.Commit()).To(BeNil())
-		})
+	err := networkTopologyDao.SyncNetworkTopologies(ctx, ntTestTenantId, ntTestSubjectId, clusterUuid, request)
 
-		It("should return bad request when name is empty", func() {
-			ctx := context.Background()
-			tx := runaidb.DB().WithContext(ctx).Begin()
-			defer func() { _ = tx.Rollback() }()
+	require.Nil(t, err)
+}
 
-			err := updateClusterNetworkTopology(ctx, tx, testTenantId, testNetworkTopologyClusterId, api.NetworkTopologySyncFields{})
-			Expect(err).NotTo(BeNil())
-			Expect(err.Code).To(Equal(int32(http.StatusBadRequest)))
-		})
+func TestSyncNetworkTopologiesWithoutFullSync_CreatesClusterTopologiesAndMarksRunAiTopologiesReady(t *testing.T) {
+	ctx := context.Background()
+	mocker := newSQLMock(t)
+	clusterUuid := uuid.New()
+	clusterId := clusterUuid.String()
+	networkTopologyDao := NewNetworkTopologyDao()
+	request := api.NetworkTopologySyncRequest{NetworkTopologies: []api.NetworkTopologySyncFields{
+		{Name: "runai-topology", Levels: []string{"l1"}, Source: NetworkTopologiesRunAiSource, Action: api.NETWORKTOPOLOGYSYNCACTION_ADD},
+		{Name: "cluster-topology", Levels: []string{"l2"}, Source: NetworkTopologiesClusterSource, Action: api.NETWORKTOPOLOGYSYNCACTION_ADD},
+		{Name: "invalid-topology", Levels: []string{"l3"}, Source: "InvalidSource", Action: api.NETWORKTOPOLOGYSYNCACTION_ADD},
+	}}
+	tx := mocker.ExpectTransaction()
+	tx.Begin()
+	mocker.ExpectExec(sqlNTSavepoint).Returns(0)
+	mocker.ExpectExec(sqlNTInsert, ntInsertArgs("cluster-topology", NetworkTopologiesClusterSource)...).Returns(1)
+	mocker.ExpectExec(sqlNTSavepoint).Returns(0)
+	mocker.ExpectExec(sqlNTRunAiReady1, models.NetworkTopologyPhaseReady, ntTestTenantId, clusterId, NetworkTopologiesRunAiSource, "runai-topology").Returns(1)
+	tx.Commit()
 
-		It("should replace grove fields and leave levels untouched", func() {
-			ctx := context.Background()
-			tx := runaidb.DB().WithContext(ctx).Begin()
+	err := networkTopologyDao.SyncNetworkTopologies(ctx, ntTestTenantId, ntTestSubjectId, clusterUuid, request)
 
-			fields := api.NetworkTopologySyncFields{
-				Name:   existingTopology.Name,
-				Source: NetworkTopologiesClusterSource,
-				Levels: []string{"ignored-level"},
-				Grove: &api.NetworkTopologySyncGrove{
-					Name:    "updated-grove",
-					Domains: []string{"updated-d1", "updated-d2"},
-					Conditions: []api.NetworkTopologySyncGroveCondition{
-						{Type: "Ready", Status: "True", Reason: "Reconciled", Message: "ok", ObservedGeneration: 7},
-					},
-				},
-			}
+	require.Nil(t, err)
+}
 
-			err := updateClusterNetworkTopology(ctx, tx, testTenantId, testNetworkTopologyClusterId, fields)
-			Expect(err).To(BeNil())
-			Expect(tx.Commit()).To(BeNil())
+func TestSyncNetworkTopologiesWithoutFullSync_RollsBackToSavepointWhenCreateFails(t *testing.T) {
+	ctx := context.Background()
+	mocker := newSQLMock(t)
+	clusterUuid := uuid.New()
+	networkTopologyDao := NewNetworkTopologyDao()
+	request := api.NetworkTopologySyncRequest{NetworkTopologies: []api.NetworkTopologySyncFields{
+		{Name: "duplicate", Levels: []string{"l1"}, Action: api.NETWORKTOPOLOGYSYNCACTION_ADD},
+	}}
+	tx := mocker.ExpectTransaction()
+	tx.Begin()
+	mocker.ExpectExec(sqlNTSavepoint).Returns(0)
+	mocker.ExpectExec(sqlNTInsert, ntInsertArgs("duplicate", NetworkTopologiesClusterSource)...).ReturnsError(errDB)
+	mocker.ExpectExec(sqlNTRollbackSavepoint).Returns(0)
+	tx.Commit()
 
-			updated, getErr := GetNetworkTopologyById(ctx, testTenantId, existingTopology.ID.String())
-			Expect(getErr).To(BeNil())
-			Expect(updated).NotTo(BeNil())
-			Expect([]string(updated.Levels)).To(Equal(originalLevels))
-			Expect(updated.Source).To(Equal(NetworkTopologiesClusterSource))
-			Expect(updated.Grove).NotTo(BeNil())
-			Expect(updated.Grove.Name).To(Equal("updated-grove"))
-			Expect([]string(updated.Grove.Domains)).To(Equal([]string{"updated-d1", "updated-d2"}))
-			Expect(updated.Grove.Conditions).To(HaveLen(1))
-			Expect(updated.Grove.Conditions[0].Type).To(Equal("Ready"))
-			Expect(updated.Grove.Conditions[0].Status).To(Equal("True"))
-			Expect(updated.Grove.Conditions[0].Reason).To(Equal("Reconciled"))
-			Expect(updated.Grove.Conditions[0].Message).To(Equal("ok"))
-			Expect(updated.Grove.Conditions[0].ObservedGeneration).To(Equal(int64(7)))
-		})
+	err := networkTopologyDao.SyncNetworkTopologies(ctx, ntTestTenantId, ntTestSubjectId, clusterUuid, request)
 
-		It("should clear grove fields when grove is nil in the request", func() {
-			ctx := context.Background()
-			tx := runaidb.DB().WithContext(ctx).Begin()
+	require.Nil(t, err)
+}
 
-			fields := api.NetworkTopologySyncFields{
-				Name:   existingTopology.Name,
-				Source: NetworkTopologiesClusterSource,
-				Levels: originalLevels,
-				Grove:  nil,
-			}
+func TestSyncNetworkTopologiesWithoutFullSync_DeleteActionDeletesOnlyClusterSourceTopologies(t *testing.T) {
+	ctx := context.Background()
+	mocker := newSQLMock(t)
+	clusterUuid := uuid.New()
+	clusterId := clusterUuid.String()
+	networkTopologyDao := NewNetworkTopologyDao()
+	request := api.NetworkTopologySyncRequest{NetworkTopologies: []api.NetworkTopologySyncFields{
+		{Name: "cluster-topology", Source: NetworkTopologiesClusterSource, Action: api.NETWORKTOPOLOGYSYNCACTION_DELETE},
+		{Name: "runai-topology", Source: NetworkTopologiesRunAiSource, Action: api.NETWORKTOPOLOGYSYNCACTION_DELETE},
+	}}
+	tx := mocker.ExpectTransaction()
+	tx.Begin()
+	mocker.ExpectExec(sqlNTSavepoint).Returns(0)
+	mocker.ExpectExec(sqlNTSoftDeleteByName, dbtesting.AnyTime(), models.NetworkTopologyPhaseDeleted, ntTestTenantId, clusterId, "cluster-topology").Returns(1)
+	mocker.ExpectExec(sqlNTClearNodepoolName, nil, nil, ntTestTenantId, clusterId, "cluster-topology").Returns(1)
+	mocker.ExpectExec(sqlNTSavepoint).Returns(0)
+	mocker.ExpectExec(sqlNTRunAiReady1, models.NetworkTopologyPhaseReady, ntTestTenantId, clusterId, NetworkTopologiesRunAiSource, "runai-topology").Returns(0)
+	tx.Commit()
 
-			err := updateClusterNetworkTopology(ctx, tx, testTenantId, testNetworkTopologyClusterId, fields)
-			Expect(err).To(BeNil())
-			Expect(tx.Commit()).To(BeNil())
+	err := networkTopologyDao.SyncNetworkTopologies(ctx, ntTestTenantId, ntTestSubjectId, clusterUuid, request)
 
-			updated, getErr := GetNetworkTopologyById(ctx, testTenantId, existingTopology.ID.String())
-			Expect(getErr).To(BeNil())
-			Expect(updated).NotTo(BeNil())
-			Expect([]string(updated.Levels)).To(Equal(originalLevels))
-			Expect(updated.Grove).To(BeNil())
-		})
+	require.Nil(t, err)
+}
 
-		It("should not update topologies of a different source", func() {
-			ctx := context.Background()
-			runaiTopology := &models.NetworkTopology{
-				Name:      fmt.Sprintf("runai-topology-%s", uuid.NewString()),
-				Levels:    pq.StringArray{"level1"},
-				Source:    NetworkTopologiesRunAiSource,
-				ClusterID: testNetworkTopologyClusterId,
-				TenantID:  testTenantId,
-				Phase:     models.NetworkTopologyPhaseReady,
-			}
-			created, createErr := CreateNetworkTopology(ctx, *runaiTopology)
-			Expect(createErr).To(BeNil())
-			runaiTopology = created
-			defer func() {
-				tx := runaidb.DB().WithContext(ctx).Begin()
-				topoId := runaiTopology.ID.String()
-				_ = deleteNetworkTopology(ctx, tx, testTenantId, testNetworkTopologyClusterId, &topoId, nil)
-				Expect(tx.Commit()).To(BeNil())
-			}()
+func TestSyncNetworkTopologiesWithoutFullSync_ToleratesDeleteOfMissingTopology(t *testing.T) {
+	ctx := context.Background()
+	mocker := newSQLMock(t)
+	clusterUuid := uuid.New()
+	clusterId := clusterUuid.String()
+	networkTopologyDao := NewNetworkTopologyDao()
+	request := api.NetworkTopologySyncRequest{NetworkTopologies: []api.NetworkTopologySyncFields{
+		{Name: "missing", Source: NetworkTopologiesClusterSource, Action: api.NETWORKTOPOLOGYSYNCACTION_DELETE},
+	}}
+	tx := mocker.ExpectTransaction()
+	tx.Begin()
+	mocker.ExpectExec(sqlNTSavepoint).Returns(0)
+	mocker.ExpectExec(sqlNTSoftDeleteByName, dbtesting.AnyTime(), models.NetworkTopologyPhaseDeleted, ntTestTenantId, clusterId, "missing").Returns(0)
+	mocker.ExpectExec(sqlNTSavepoint).Returns(0)
+	tx.Commit()
 
-			tx := runaidb.DB().WithContext(ctx).Begin()
+	err := networkTopologyDao.SyncNetworkTopologies(ctx, ntTestTenantId, ntTestSubjectId, clusterUuid, request)
 
-			fields := api.NetworkTopologySyncFields{
-				Name:   runaiTopology.Name,
-				Source: NetworkTopologiesClusterSource,
-				Grove: &api.NetworkTopologySyncGrove{
-					Name: "should-not-stick",
-				},
-			}
+	require.Nil(t, err)
+}
 
-			err := updateClusterNetworkTopology(ctx, tx, testTenantId, testNetworkTopologyClusterId, fields)
-			Expect(err).To(BeNil())
-			Expect(tx.Commit()).To(BeNil())
+func TestSyncNetworkTopologiesWithoutFullSync_UpdatesGroveFieldsOnUpdateAction(t *testing.T) {
+	ctx := context.Background()
+	mocker := newSQLMock(t)
+	clusterUuid := uuid.New()
+	clusterId := clusterUuid.String()
+	networkTopologyDao := NewNetworkTopologyDao()
+	request := api.NetworkTopologySyncRequest{NetworkTopologies: []api.NetworkTopologySyncFields{
+		{Name: "cluster-topology", Action: api.NETWORKTOPOLOGYSYNCACTION_UPDATE, Grove: &api.NetworkTopologySyncGrove{Name: "grove"}},
+	}}
+	tx := mocker.ExpectTransaction()
+	tx.Begin()
+	mocker.ExpectExec(sqlNTSavepoint).Returns(0)
+	mocker.ExpectExec(sqlNTUpdateGrove, "grove", dbtesting.AnyArg(), dbtesting.AnyArg(),
+		ntTestTenantId, clusterId, "cluster-topology", NetworkTopologiesClusterSource).Returns(1)
+	mocker.ExpectExec(sqlNTSavepoint).Returns(0)
+	tx.Commit()
 
-			fetched, getErr := GetNetworkTopologyById(ctx, testTenantId, runaiTopology.ID.String())
-			Expect(getErr).To(BeNil())
-			Expect(fetched.Grove).To(BeNil())
-		})
+	err := networkTopologyDao.SyncNetworkTopologies(ctx, ntTestTenantId, ntTestSubjectId, clusterUuid, request)
 
-		It("should be a no-op when the topology does not exist", func() {
-			ctx := context.Background()
-			tx := runaidb.DB().WithContext(ctx).Begin()
+	require.Nil(t, err)
+}
 
-			fields := api.NetworkTopologySyncFields{
-				Name:   "non-existent-topology",
-				Source: NetworkTopologiesClusterSource,
-				Grove:  &api.NetworkTopologySyncGrove{Name: "ignored"},
-			}
+func TestSyncNetworkTopologiesWithoutFullSync_Returns500WhenMarkingRunAiTopologiesReadyFails(t *testing.T) {
+	ctx := context.Background()
+	mocker := newSQLMock(t)
+	clusterUuid := uuid.New()
+	clusterId := clusterUuid.String()
+	networkTopologyDao := NewNetworkTopologyDao()
+	request := api.NetworkTopologySyncRequest{NetworkTopologies: []api.NetworkTopologySyncFields{
+		{Name: "runai-topology", Source: NetworkTopologiesRunAiSource, Action: api.NETWORKTOPOLOGYSYNCACTION_ADD},
+	}}
+	tx := mocker.ExpectTransaction()
+	tx.Begin()
+	mocker.ExpectExec(sqlNTSavepoint).Returns(0)
+	mocker.ExpectExec(sqlNTRunAiReady1, models.NetworkTopologyPhaseReady, ntTestTenantId, clusterId, NetworkTopologiesRunAiSource, "runai-topology").ReturnsError(errDB)
+	tx.Rollback()
 
-			err := updateClusterNetworkTopology(ctx, tx, testTenantId, testNetworkTopologyClusterId, fields)
-			Expect(err).To(BeNil())
-			Expect(tx.Commit()).To(BeNil())
-		})
-	})
+	err := networkTopologyDao.SyncNetworkTopologies(ctx, ntTestTenantId, ntTestSubjectId, clusterUuid, request)
 
-})
+	require.NotNil(t, err)
+	require.Equal(t, int32(http.StatusInternalServerError), err.Code)
+	require.Equal(t, "Failed to update runAi topologies phase", err.Message)
+}
+
+func TestSyncNetworkTopologiesWithFullSync_DeletesMissingClusterTopologiesAndCreatesRequested(t *testing.T) {
+	ctx := context.Background()
+	mocker := newSQLMock(t)
+	clusterUuid := uuid.New()
+	clusterId := clusterUuid.String()
+	networkTopologyDao := NewNetworkTopologyDao()
+	staleA, staleB := uuid.New(), uuid.New()
+	request := api.NetworkTopologySyncRequest{FullSync: true, NetworkTopologies: []api.NetworkTopologySyncFields{
+		{Name: "keep", Levels: []string{"l1"}, Source: NetworkTopologiesClusterSource},
+	}}
+	tx := mocker.ExpectTransaction()
+	tx.Begin()
+	mocker.ExpectExec(sqlNTSavepoint).Returns(0)
+	mocker.ExpectQuery(sqlNTFindToDelete1, ntTestTenantId, clusterId, NetworkTopologiesClusterSource, "keep").
+		Returns([]ntRow{{ID: staleA, Name: "stale-a"}, {ID: staleB, Name: "stale-b"}})
+	mocker.ExpectExec(sqlNTBulkSoftDelete2, dbtesting.AnyTime(), models.NetworkTopologyPhaseDeleted, ntTestTenantId, clusterId, staleA, staleB).Returns(2)
+	mocker.ExpectExec(sqlNTClearNodepoolById, nil, nil, ntTestTenantId, clusterId, staleA.String()).Returns(0)
+	mocker.ExpectExec(sqlNTClearNodepoolById, nil, nil, ntTestTenantId, clusterId, staleB.String()).Returns(0)
+	mocker.ExpectExec(sqlNTSavepoint).Returns(0)
+	mocker.ExpectExec(sqlNTInsert, ntInsertArgs("keep", NetworkTopologiesClusterSource)...).Returns(1)
+	mocker.ExpectExec(sqlNTSavepoint).Returns(0)
+	mocker.ExpectExec(sqlNTSavepoint).Returns(0)
+	tx.Commit()
+
+	err := networkTopologyDao.SyncNetworkTopologies(ctx, ntTestTenantId, ntTestSubjectId, clusterUuid, request)
+
+	require.Nil(t, err)
+}
+
+func TestSyncNetworkTopologiesWithFullSync_DeletesAllClusterTopologiesForEmptyRequest(t *testing.T) {
+	ctx := context.Background()
+	mocker := newSQLMock(t)
+	clusterUuid := uuid.New()
+	clusterId := clusterUuid.String()
+	networkTopologyDao := NewNetworkTopologyDao()
+	stale := uuid.New()
+	request := api.NetworkTopologySyncRequest{FullSync: true}
+	tx := mocker.ExpectTransaction()
+	tx.Begin()
+	mocker.ExpectExec(sqlNTSavepoint).Returns(0)
+	mocker.ExpectQuery(sqlNTFindToDeleteNone, ntTestTenantId, clusterId, NetworkTopologiesClusterSource).Returns([]ntRow{{ID: stale, Name: "stale"}})
+	mocker.ExpectExec(`UPDATE network_topologies SET deleted_at=?,phase=? WHERE tenant_id = ? AND cluster_id = ? AND id IN (?) AND network_topologies.deleted_at IS NULL`,
+		dbtesting.AnyTime(), models.NetworkTopologyPhaseDeleted, ntTestTenantId, clusterId, stale).Returns(1)
+	mocker.ExpectExec(sqlNTClearNodepoolById, nil, nil, ntTestTenantId, clusterId, stale.String()).Returns(0)
+	mocker.ExpectExec(sqlNTSavepoint).Returns(0)
+	mocker.ExpectExec(sqlNTSavepoint).Returns(0)
+	tx.Commit()
+
+	err := networkTopologyDao.SyncNetworkTopologies(ctx, ntTestTenantId, ntTestSubjectId, clusterUuid, request)
+
+	require.Nil(t, err)
+}
+
+func TestSyncNetworkTopologiesWithFullSync_KeepsRunAiTopologiesAndMarksRequestedReady(t *testing.T) {
+	ctx := context.Background()
+	mocker := newSQLMock(t)
+	clusterUuid := uuid.New()
+	clusterId := clusterUuid.String()
+	networkTopologyDao := NewNetworkTopologyDao()
+	request := api.NetworkTopologySyncRequest{FullSync: true, NetworkTopologies: []api.NetworkTopologySyncFields{
+		{Name: "runai-topology", Source: NetworkTopologiesRunAiSource},
+	}}
+	tx := mocker.ExpectTransaction()
+	tx.Begin()
+	mocker.ExpectExec(sqlNTSavepoint).Returns(0)
+	mocker.ExpectQuery(sqlNTFindToDeleteNone, ntTestTenantId, clusterId, NetworkTopologiesClusterSource).Returns([]ntRow{})
+	mocker.ExpectExec(sqlNTSavepoint).Returns(0)
+	mocker.ExpectExec(sqlNTRunAiReady1, models.NetworkTopologyPhaseReady, ntTestTenantId, clusterId, NetworkTopologiesRunAiSource, "runai-topology").Returns(1)
+	mocker.ExpectExec(sqlNTSavepoint).Returns(0)
+	tx.Commit()
+
+	err := networkTopologyDao.SyncNetworkTopologies(ctx, ntTestTenantId, ntTestSubjectId, clusterUuid, request)
+
+	require.Nil(t, err)
+}
+
+func TestSyncNetworkTopologiesWithFullSync_CreatesManyTopologiesOneInsertEach(t *testing.T) {
+	ctx := context.Background()
+	mocker := newSQLMock(t)
+	clusterUuid := uuid.New()
+	clusterId := clusterUuid.String()
+	networkTopologyDao := NewNetworkTopologyDao()
+	const count = 50
+	fields := make([]api.NetworkTopologySyncFields, 0, count)
+	placeholders := ""
+	findArgs := []any{ntTestTenantId, clusterId, NetworkTopologiesClusterSource}
+	for i := range count {
+		fields = append(fields, api.NetworkTopologySyncFields{Name: fmt.Sprintf("topology-%d", i), Levels: []string{"l1"}})
+		if i > 0 {
+			placeholders += ","
+		}
+		placeholders += "?"
+		findArgs = append(findArgs, dbtesting.AnyArg())
+	}
+	request := api.NetworkTopologySyncRequest{FullSync: true, NetworkTopologies: fields}
+	findQuery := `SELECT * FROM network_topologies WHERE tenant_id = ? AND cluster_id = ? AND source = ? AND deleted_at IS NULL AND name NOT IN (` +
+		placeholders + `) AND network_topologies.deleted_at IS NULL`
+	tx := mocker.ExpectTransaction()
+	tx.Begin()
+	mocker.ExpectExec(sqlNTSavepoint).Returns(0)
+	mocker.ExpectQuery(findQuery, findArgs...).Returns([]ntRow{})
+	mocker.ExpectExec(sqlNTSavepoint).Returns(0)
+	for i := range count {
+		mocker.ExpectExec(sqlNTInsert, ntInsertArgs(fmt.Sprintf("topology-%d", i), NetworkTopologiesClusterSource)...).Returns(1)
+		mocker.ExpectExec(sqlNTSavepoint).Returns(0)
+	}
+	mocker.ExpectExec(sqlNTSavepoint).Returns(0)
+	tx.Commit()
+
+	err := networkTopologyDao.SyncNetworkTopologies(ctx, ntTestTenantId, ntTestSubjectId, clusterUuid, request)
+
+	require.Nil(t, err)
+}
+
+func TestSyncNetworkTopologiesWithFullSync_RollsBackToSavepointWhenBulkDeleteFails(t *testing.T) {
+	ctx := context.Background()
+	mocker := newSQLMock(t)
+	clusterUuid := uuid.New()
+	clusterId := clusterUuid.String()
+	networkTopologyDao := NewNetworkTopologyDao()
+	stale := uuid.New()
+	request := api.NetworkTopologySyncRequest{FullSync: true}
+	tx := mocker.ExpectTransaction()
+	tx.Begin()
+	mocker.ExpectExec(sqlNTSavepoint).Returns(0)
+	mocker.ExpectQuery(sqlNTFindToDeleteNone, ntTestTenantId, clusterId, NetworkTopologiesClusterSource).Returns([]ntRow{{ID: stale, Name: "stale"}})
+	mocker.ExpectExec(`UPDATE network_topologies SET deleted_at=?,phase=? WHERE tenant_id = ? AND cluster_id = ? AND id IN (?) AND network_topologies.deleted_at IS NULL`,
+		dbtesting.AnyTime(), models.NetworkTopologyPhaseDeleted, ntTestTenantId, clusterId, stale).ReturnsError(errDB)
+	mocker.ExpectExec(sqlNTRollbackSavepoint).Returns(0)
+	mocker.ExpectExec(sqlNTSavepoint).Returns(0)
+	tx.Commit()
+
+	err := networkTopologyDao.SyncNetworkTopologies(ctx, ntTestTenantId, ntTestSubjectId, clusterUuid, request)
+
+	require.Nil(t, err)
+}
+
+func TestSyncNetworkTopologiesWithFullSync_Returns500WhenFindingTopologiesToDeleteFails(t *testing.T) {
+	ctx := context.Background()
+	mocker := newSQLMock(t)
+	clusterUuid := uuid.New()
+	clusterId := clusterUuid.String()
+	networkTopologyDao := NewNetworkTopologyDao()
+	request := api.NetworkTopologySyncRequest{FullSync: true}
+	tx := mocker.ExpectTransaction()
+	tx.Begin()
+	mocker.ExpectExec(sqlNTSavepoint).Returns(0)
+	mocker.ExpectQuery(sqlNTFindToDeleteNone, ntTestTenantId, clusterId, NetworkTopologiesClusterSource).ReturnsError(errDB)
+	tx.Rollback()
+
+	err := networkTopologyDao.SyncNetworkTopologies(ctx, ntTestTenantId, ntTestSubjectId, clusterUuid, request)
+
+	require.NotNil(t, err)
+	require.Equal(t, int32(http.StatusInternalServerError), err.Code)
+	require.Equal(t, "Failed to query Cluster topologies not in provided names", err.Message)
+}
+
+func TestCreateNetworkTopology_InsertsAndReturnsTopologyWithGeneratedId(t *testing.T) {
+	ctx := context.Background()
+	mocker := newSQLMock(t)
+	clusterUuid := uuid.New()
+	networkTopologyDao := NewNetworkTopologyDao()
+	topology := models.NetworkTopology{
+		Name: "topology-a", Levels: pq.StringArray{"l1"}, Source: NetworkTopologiesRunAiSource,
+		ClusterID: clusterUuid, TenantID: ntTestTenantId, Phase: models.NetworkTopologyPhaseReady,
+	}
+	expectExecInTx(mocker, 1, sqlNTInsert, dbtesting.AnyTime(), dbtesting.AnyArg(), "topology-a", dbtesting.AnyArg(), NetworkTopologiesRunAiSource,
+		dbtesting.AnyArg(), ntTestTenantId, nil, models.NetworkTopologyPhaseReady, dbtesting.AnyArg(), dbtesting.AnyArg(), dbtesting.AnyArg(), dbtesting.AnyArg())
+
+	created, err := networkTopologyDao.CreateNetworkTopology(ctx, topology)
+
+	require.Nil(t, err)
+	require.NotEqual(t, uuid.Nil, created.ID)
+	require.Equal(t, "topology-a", created.Name)
+}
+
+func TestCreateNetworkTopology_Returns500WhenInsertFails(t *testing.T) {
+	ctx := context.Background()
+	mocker := newSQLMock(t)
+	clusterUuid := uuid.New()
+	networkTopologyDao := NewNetworkTopologyDao()
+	topology := models.NetworkTopology{Name: "topology-a", ClusterID: clusterUuid, TenantID: ntTestTenantId}
+	expectExecErrorInTx(mocker, sqlNTInsert)
+
+	created, err := networkTopologyDao.CreateNetworkTopology(ctx, topology)
+
+	require.Nil(t, created)
+	require.NotNil(t, err)
+	require.Equal(t, int32(http.StatusInternalServerError), err.Code)
+	require.Contains(t, err.Message, "Failed to create network topology <topology-a>")
+}
+
+func ntInsertArgs(name, source string) []any {
+	return []any{dbtesting.AnyTime(), dbtesting.AnyArg(), name, dbtesting.AnyArg(), source, dbtesting.AnyArg(), ntTestTenantId,
+		ntTestSubjectId, models.NetworkTopologyPhaseReady, dbtesting.AnyArg(), dbtesting.AnyArg(), dbtesting.AnyArg(), dbtesting.AnyArg()}
+}

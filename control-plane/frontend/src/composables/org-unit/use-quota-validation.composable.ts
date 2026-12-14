@@ -175,7 +175,7 @@ export function useQuotaValidation(options: UseQuotaValidationOptions) {
     }
     if (isNegative.value) {
       return quotaValue.value !== null && quotaValue.value < -1
-        ? `${displayLabel} cannot be less than -1`
+        ? "Enter a value equal to or above -1"
         : `${displayLabel} must be -1 (unlimited) or a number equal to or above 0`;
     }
     if (isSubordinateUnlimitedShown.value) {

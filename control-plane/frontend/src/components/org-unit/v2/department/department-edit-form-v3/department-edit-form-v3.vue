@@ -17,6 +17,7 @@
   >
     <unsaved-changes-dialog
       v-model="unsavedDialogModel"
+      :saving="isSavingUnsavedChanges"
       @save="handleSaveUnsavedChanges"
       @discard="unsavedGuard.confirmAction('discard')"
     />
@@ -152,7 +153,10 @@
             :node-pool-totals="nodePoolTotals"
             :read-only="readOnly"
             :is-only-node-pool="isSingleNodePool"
+            :resources-pending="savedResourcesStale && !savedResourcesLoadFailed"
+            :resources-load-failed="savedResourcesStale && savedResourcesLoadFailed"
             @saved="handleCpuAllocationSaved"
+            @retry-resources="retrySavedResources"
           />
           <div v-else class="step-placeholder" :aid="`department-step-${currentStep?.name}-${selectedNodePool}`" />
         </runai-expansion-item>
@@ -551,28 +555,38 @@ const handleNodePoolsReorder = (reordered: string[]): void => {
 // values, so after such a save the form's copy is stale and the next update (name, scheduling rules, pool order)
 // would undo it. Each update first takes the saved values.
 const resourcesSavedVersion = ref(0);
-let resourcesSyncedVersion = 0;
+const resourcesSyncedVersion = ref(0);
+// The CPU step derives CPU and memory limits from the GPU maximum, so it can't save from a copy older than the last
+// GPU save; a stale copy would store limits for the previous maximum.
+const savedResourcesStale = computed(() => resourcesSyncedVersion.value < resourcesSavedVersion.value);
+const savedResourcesLoadFailed = ref(false);
+// Loads can resolve out of order, so a response older than the applied one, or for another department, is dropped.
+const applySavedResources = (saved: Department, id: string, version: number): void => {
+  if (version <= resourcesSyncedVersion.value || currentDepartmentId() !== id) return;
+  const savedByPool = new Map(saved.resources.map((resource) => [resource.nodePool?.id, resource]));
+  localDepartment.value.resources = localDepartment.value.resources?.map((resource) => {
+    const savedResource = savedByPool.get(resource.nodePool?.id);
+    return savedResource
+      ? {
+          ...resource,
+          gpu: savedResource.gpu,
+          rank: savedResource.rank,
+          cpu: savedResource.cpu,
+          memory: savedResource.memory,
+        }
+      : resource;
+  });
+  resourcesSyncedVersion.value = version;
+  savedResourcesLoadFailed.value = false;
+};
 const syncSavedResources = async ({ notifyFailure = true } = {}): Promise<void> => {
   const version = resourcesSavedVersion.value;
   const id = currentDepartmentId();
-  if (!id || resourcesSyncedVersion >= version) return;
+  if (!id || resourcesSyncedVersion.value >= version) return;
   try {
-    const saved = await orgUnitService.getDepartment(id);
-    const savedByPool = new Map(saved.resources.map((resource) => [resource.nodePool?.id, resource]));
-    localDepartment.value.resources = localDepartment.value.resources?.map((resource) => {
-      const savedResource = savedByPool.get(resource.nodePool?.id);
-      return savedResource
-        ? {
-            ...resource,
-            gpu: savedResource.gpu,
-            rank: savedResource.rank,
-            cpu: savedResource.cpu,
-            memory: savedResource.memory,
-          }
-        : resource;
-    });
-    resourcesSyncedVersion = Math.max(resourcesSyncedVersion, version);
+    applySavedResources(await orgUnitService.getDepartment(id), id, version);
   } catch (error) {
+    savedResourcesLoadFailed.value = true;
     if (notifyFailure)
       $q.notify(alertUtil.getError("The department wasn't saved: its saved node pool allocation couldn't be loaded"));
     throw error;
@@ -583,6 +597,10 @@ const syncSavedResources = async ({ notifyFailure = true } = {}): Promise<void> 
 // keeps what it saved and the next department update loads it again.
 const handleCpuAllocationSaved = async (): Promise<void> => {
   resourcesSavedVersion.value++;
+  await syncSavedResources({ notifyFailure: false }).catch(() => undefined);
+};
+const retrySavedResources = async (): Promise<void> => {
+  savedResourcesLoadFailed.value = false;
   await syncSavedResources({ notifyFailure: false }).catch(() => undefined);
 };
 
@@ -657,16 +675,21 @@ unsavedGuard.registerStepGuard(EStepNames.CPUQuota, {
 
 const currentDepartmentId = (): string | undefined => (localDepartment.value as Department).id;
 
-// Projects created or edited in this form change what the CPU quota is checked against.
+// Projects created or edited in this form change what the CPU quota is checked against, and a GPU save changes the
+// CPU and memory limits the step sends, so the form's copy takes the saved values too.
 const cpuValidationDepartment = ref<Department>();
 watch(
   () => currentStep.value?.name === EStepNames.CPUQuota && currentDepartmentId(),
   async (departmentId) => {
     if (!departmentId) return;
+    const version = resourcesSavedVersion.value;
     try {
-      cpuValidationDepartment.value = await orgUnitService.getDepartment(departmentId);
+      const department = await orgUnitService.getDepartment(departmentId);
+      cpuValidationDepartment.value = department;
+      applySavedResources(department, departmentId, version);
     } catch {
       cpuValidationDepartment.value = undefined;
+      savedResourcesLoadFailed.value = true;
     }
   },
   { immediate: true },
@@ -1013,6 +1036,11 @@ watch(hasCpuQuotaPool, () => setSteps(getInitialSteps()));
 
 // Set once the user confirmed leaving or the form saved and closes, so the route guard doesn't ask again.
 const leaveApproved = ref(false);
+const hasUnsavedEdits = (): boolean =>
+  unsavedGuard.isAnyStepDirty.value ||
+  isScopeNameDirty.value ||
+  isNodePoolOrderDirty.value ||
+  hasUnsavedAdministrators.value;
 const isSameDepartmentRoute = (to: RouteLocationNormalized): boolean =>
   (to.name === DEPARTMENT_ROUTE_NAMES.DEPARTMENT_EDIT || to.name === DEPARTMENT_ROUTE_NAMES.DEPARTMENT_VIEW) &&
   !!currentDepartmentId() &&
@@ -1023,8 +1051,10 @@ onBeforeRouteLeave(async (to) => {
   if (leaveApproved.value || props.readOnly || isSameDepartmentRoute(to)) return true;
   return await requestToLeave();
 });
+// Starting a guide changes only the `t` query, which remounts the form and would drop a new department's draft.
 onBeforeRouteUpdate(async (to, from) => {
-  if (to.params.id === from.params.id || leaveApproved.value || props.readOnly) return true;
+  const isSameForm = to.params.id === from.params.id && to.query.t === from.query.t;
+  if (isSameForm || leaveApproved.value || props.readOnly || !hasUnsavedEdits()) return true;
   return await requestToLeave();
 });
 
@@ -1061,12 +1091,12 @@ const startTour = (): void => {
   markTourSeen();
   if (tourVariant === EDepartmentTourVariant.Projects) goToStep(EStepNames.Projects);
   guidedTourStore.openDepartmentV3GuidedTour(
-    {
+    () => ({
       variant: tourVariant,
       hasMultipleNodePools: !isSingleNodePool.value,
       hasProjectsStep: hasProjectsStep(),
       hasCpuQuota: hasCpuQuotaPool.value,
-    },
+    }),
     goToStep,
   );
 };

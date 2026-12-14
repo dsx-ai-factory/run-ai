@@ -34,6 +34,7 @@
       :can-discard="isDirty"
       :totals-complete="totalsComplete"
       :raw-weights-available="capabilities?.adjustableWeights === true"
+      :saved-capabilities="capabilities"
       :can-edit-department="canEditDepartment"
       :loading="loading"
       :has-error="!!loadError"

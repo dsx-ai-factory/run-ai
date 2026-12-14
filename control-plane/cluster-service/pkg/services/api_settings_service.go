@@ -26,14 +26,16 @@ type SettingsService struct {
 	settingsManager         settings.SettingsManager
 	nodePoolSettingsManager settings.NodePoolSettingsManager
 	orgUnitClient           org_unit_service_client.IOrgUnitClient
+	nodepoolDao             NodepoolDao
 }
 
 // NewSettingsService creates a new SettingsService for the settings API.
-func NewSettingsService(orgUnitClient org_unit_service_client.IOrgUnitClient) api.SettingsAPIServicer {
+func NewSettingsService(orgUnitClient org_unit_service_client.IOrgUnitClient, nodepoolDao NodepoolDao) api.SettingsAPIServicer {
 	return &SettingsService{
 		settingsManager:         *settings.NewSettingsManager(),
 		nodePoolSettingsManager: *settings.NewNodePoolSettingsManager(),
 		orgUnitClient:           orgUnitClient,
+		nodepoolDao:             nodepoolDao,
 	}
 }
 
@@ -212,5 +214,5 @@ func (s *SettingsService) propagateNodePoolSetting(ctx context.Context, key api.
 		return fmt.Errorf("invalid tenant id '%s': %w", tenantID, err)
 	}
 
-	return dao.UpdateSystemSettingsOnTenantNodepools(ctx, int32(tenantIDInt), map[string]bool{flag: enabled})
+	return s.nodepoolDao.UpdateSystemSettingsOnTenantNodepools(ctx, int32(tenantIDInt), map[string]bool{flag: enabled})
 }

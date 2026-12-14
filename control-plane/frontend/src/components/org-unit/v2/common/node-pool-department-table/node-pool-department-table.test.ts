@@ -160,6 +160,40 @@ it("explains how weight within rank allocates unused GPUs when automatic weights
   }
 });
 
+it("doesn't open an automatic weight from the keyboard", async () => {
+  const wrapper = mount(Table, {
+    attachTo: document.body,
+    props: {
+      rows,
+      draft: { ...draft, mode: ESchedulingMode.Guaranteed, automaticWeights: true },
+      aggregates: {},
+      ranks: ["MediumLow"],
+      readonly: false,
+      loading: false,
+    },
+    global: {
+      plugins: [Quasar, createTestingPinia({ createSpy: vi.fn })],
+      directives: { "click-outside": {}, permission: {} },
+    },
+  });
+  try {
+    const weightEditor = wrapper
+      .findAllComponents(DepartmentResourceEditor)
+      .find((editor) => editor.props("kind") === EResourceEditorKind.Weight);
+    const trigger = weightEditor?.get(".cell-trigger");
+    expect(trigger?.attributes("aria-disabled")).toBe("true");
+
+    await trigger?.trigger("keydown", { key: "Enter" });
+    await trigger?.trigger("keyup", { key: "Enter", keyCode: 13 });
+    await flushPromises();
+
+    expect(weightEditor?.findComponent({ name: "QMenu" }).props("modelValue")).toBe(false);
+    expect(document.querySelector(".scheduling-resource-popup--weight")).toBeNull();
+  } finally {
+    wrapper.unmount();
+  }
+});
+
 describe("header tooltips", () => {
   const mountHeaders = (mode: ESchedulingMode, entity = EOrgUnitSchedulingEntity.Department) =>
     mount(Table, {
@@ -1856,6 +1890,21 @@ describe("the department being edited", () => {
     expect(other.props("disabled")).toBe(true);
     expect(other.props("disabledTooltip")).toBe("You don’t have permission to perform this action");
     expect(other.classes()).toContain("resource-cell--no-permission");
+    wrapper.unmount();
+  });
+
+  it("hides the weight column when the pool's saved capabilities turn weights off, whatever the draft's mode", () => {
+    const ranksOnly = { ranks: true, quota: false, adjustableWeights: false, limits: false };
+    const wrapper = mountWith({
+      draft: { ...draft, mode: ESchedulingMode.Ranked, capabilities: ranksOnly },
+      savedCapabilities: ranksOnly,
+    });
+
+    const table = wrapper.findComponent({ name: "QTable" });
+    expect((table.props("columns") as { name: string }[]).map((column) => column.name)).not.toContain("weight");
+    expect(
+      wrapper.findAllComponents(DepartmentResourceEditor).some((e) => e.props("kind") === EResourceEditorKind.Weight),
+    ).toBe(false);
     wrapper.unmount();
   });
 

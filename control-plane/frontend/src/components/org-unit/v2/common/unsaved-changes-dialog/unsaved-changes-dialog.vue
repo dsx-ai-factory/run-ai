@@ -17,8 +17,15 @@
     </template>
 
     <template #footer>
-      <q-btn flat color="primary" label="Discard" @click="handleDiscard" />
-      <q-btn color="primary" label="Save changes" @click="handleSave" />
+      <q-btn
+        flat
+        color="primary"
+        label="Discard"
+        aid="unsaved-changes-discard"
+        :disable="saving"
+        @click="handleDiscard"
+      />
+      <q-btn color="primary" label="Save changes" aid="unsaved-changes-save" :loading="saving" @click="handleSave" />
     </template>
   </runai-base-dialog>
 </template>
@@ -28,9 +35,10 @@ import { RunaiBaseDialog } from "@/components/common/runai-base-dialog";
 
 export interface Props {
   modelValue: boolean;
+  saving?: boolean;
 }
 
-defineProps<Props>();
+const props = withDefaults(defineProps<Props>(), { saving: false });
 
 const emit = defineEmits<{
   (e: "update:model-value", value: boolean): void;
@@ -39,6 +47,7 @@ const emit = defineEmits<{
 }>();
 
 const handleClose = (): void => {
+  if (props.saving) return;
   emit("update:model-value", false);
 };
 
@@ -47,6 +56,7 @@ const handleSave = (): void => {
 };
 
 const handleDiscard = (): void => {
+  if (props.saving) return;
   emit("discard");
 };
 </script>

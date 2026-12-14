@@ -261,7 +261,7 @@ describe("useQuotaValidation", () => {
     it("should return error message when quotaValue is negative", () => {
       quotaValue.value = -5;
       const validation = createValidation();
-      expect(validation.quotaMessage.value).toBe("GPU quota cannot be less than -1");
+      expect(validation.quotaMessage.value).toBe("Enter a value equal to or above -1");
     });
 
     it("should return message when quota is under allocated non-preemptible", () => {
@@ -392,7 +392,7 @@ describe("useQuotaValidation", () => {
     it("should use custom resource name in error messages", () => {
       quotaValue.value = -5;
       const validation = createValidation({ resourceName: "CPU" });
-      expect(validation.quotaMessage.value).toBe("CPU quota cannot be less than -1");
+      expect(validation.quotaMessage.value).toBe("Enter a value equal to or above -1");
     });
 
     it("should use custom resource name with requireNumberGreaterOrEqualToZero", () => {
@@ -427,7 +427,7 @@ describe("useQuotaValidation", () => {
       parentLimit.value = 50;
       const validation = createValidation();
       expect(validation.quotaState.value).toBe(EQuotaInputState.Error);
-      expect(validation.quotaMessage.value).toContain("cannot be less than -1");
+      expect(validation.quotaMessage.value).toContain("Enter a value equal to or above -1");
     });
 
     it("should handle very large numbers", () => {
@@ -468,7 +468,7 @@ describe("useQuotaValidation", () => {
         resourceUnit: "cores",
       });
       expect(validation.quotaState.value).toBe(EQuotaInputState.Error);
-      expect(validation.quotaMessage.value).toBe("CPU quota cannot be less than -1");
+      expect(validation.quotaMessage.value).toBe("Enter a value equal to or above -1");
     });
 
     it("should show warning when CPU quota exceeds parent limit", () => {
@@ -600,7 +600,7 @@ describe("useQuotaValidation", () => {
         resourceUnit: "GB",
       });
       expect(validation.quotaState.value).toBe(EQuotaInputState.Error);
-      expect(validation.quotaMessage.value).toBe("Memory quota cannot be less than -1");
+      expect(validation.quotaMessage.value).toBe("Enter a value equal to or above -1");
     });
 
     it("should show warning when memory quota exceeds parent limit", () => {
@@ -1156,7 +1156,7 @@ describe("useQuotaValidation", () => {
         resourceName: "GPU",
         resourceUnit: "GPUs",
       });
-      expect(validation.quotaMessage.value).toBe("GPU quota cannot be less than -1");
+      expect(validation.quotaMessage.value).toBe("Enter a value equal to or above -1");
     });
 
     it("should use custom fieldLabel in error messages when provided", () => {
@@ -1166,7 +1166,7 @@ describe("useQuotaValidation", () => {
         resourceUnit: "GPUs",
         fieldLabel: "Maximum GPUs",
       });
-      expect(validation.quotaMessage.value).toBe("Maximum GPUs cannot be less than -1");
+      expect(validation.quotaMessage.value).toBe("Enter a value equal to or above -1");
     });
 
     it("should use custom fieldLabel for requireNumberGreaterOrEqualToZero error", () => {
@@ -1187,7 +1187,7 @@ describe("useQuotaValidation", () => {
         resourceUnit: "cores",
         fieldLabel: "CPU Limit",
       });
-      expect(validation.quotaMessage.value).toBe("CPU Limit cannot be less than -1");
+      expect(validation.quotaMessage.value).toBe("Enter a value equal to or above -1");
     });
 
     it("should use custom fieldLabel for Memory resources", () => {
@@ -1197,7 +1197,7 @@ describe("useQuotaValidation", () => {
         resourceUnit: "GB",
         fieldLabel: "Memory Limit",
       });
-      expect(validation.quotaMessage.value).toBe("Memory Limit cannot be less than -1");
+      expect(validation.quotaMessage.value).toBe("Enter a value equal to or above -1");
     });
 
     it("should not affect non-label-related error messages", () => {

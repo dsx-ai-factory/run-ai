@@ -74,6 +74,7 @@
               :workload-spec="templateModel.spec"
               :support-multi-fraction-gpu="supportMultiFractionGpu"
               :cluster-id="templateModel.clusterId"
+              :project-id="gpuInventoryProjectId"
               :support-tolerations="supportTolerations"
               :is-linked="!!selectedTemplates['compute-resource'].isLinked"
               :hide-specific-sections="{
@@ -342,6 +343,9 @@ const TemplateWorkspaceHybrid = defineComponent({
     this.appStore.setPageLoading(false);
   },
   computed: {
+    gpuInventoryProjectId(): string | undefined {
+      return scopeUtil.getGpuInventoryProject(this.templateModel, true);
+    },
     allowedScopes(): PermittedScopes {
       return this.workloadTemplateStore.actionPermissionsByScopes[Action.Create];
     },
