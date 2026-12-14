@@ -66,9 +66,17 @@ describe("node pool guided tour", () => {
   });
 
   it.each([
-    { enabled: ["mode-proportional", "mode-ranked", "mode-guaranteed"], expected: /^Select a mode/ },
-    { enabled: ["mode-guaranteed"], expected: /^Guaranteed quota reserves GPU capacity for each department/ },
-  ])("asks to select a mode only when there is a choice ($enabled)", async ({ enabled, expected }) => {
+    {
+      enabled: ["mode-proportional", "mode-ranked", "mode-guaranteed"],
+      expected: /^Select a mode/,
+      target: "group",
+    },
+    {
+      enabled: ["mode-guaranteed"],
+      expected: /^Guaranteed quota reserves GPU capacity for each department/,
+      target: "mode-guaranteed",
+    },
+  ])("asks to select a mode only when there is a choice ($enabled)", async ({ enabled, expected, target }) => {
     const group = document.createElement("div");
     group.setAttribute("aid", "scheduling-mode-options");
     for (const aid of ["mode-proportional", "mode-ranked", "mode-guaranteed"]) {
@@ -85,6 +93,9 @@ describe("node pool guided tour", () => {
     await step.beforeShowStep?.setup?.(step, useGuidedTourStore().context);
 
     expect(step.popover?.description).toMatch(expected);
+    expect(step.element).toBe(
+      target === "group" ? NODE_POOL_TOUR_SELECTORS.schedulingMode : group.querySelector(`[aid='${target}']`),
+    );
     group.remove();
   });
 

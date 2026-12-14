@@ -30,13 +30,13 @@ const ACTIVE_MODE_DESCRIPTIONS: Record<string, string> = {
   "mode-guaranteed": "Guaranteed quota reserves GPU capacity for each department and redistributes unused capacity.",
 };
 
-// With one usable mode there is nothing to select, so the step describes the mode the pool will use.
-const describeSchedulingMode = (container: string): string => {
+// With one usable mode there is nothing to select, so the step describes and points at the mode the pool will use.
+// Centered on the whole group, the arrow would point at a disabled mode.
+const findOnlySchedulingMode = (container: string): Element | undefined => {
   const modes = Array.from(document.querySelectorAll(`${container} [role='radio']`));
   const selectable = modes.filter((mode) => mode.getAttribute("aria-disabled") !== "true");
-  if (selectable.length > 1) return MODE_SELECT_DESCRIPTION;
-  const active = modes.find((mode) => mode.getAttribute("aria-checked") === "true") ?? selectable[0];
-  return ACTIVE_MODE_DESCRIPTIONS[active?.getAttribute("aid") ?? ""] ?? MODE_SELECT_DESCRIPTION;
+  if (selectable.length > 1) return undefined;
+  return modes.find((mode) => mode.getAttribute("aria-checked") === "true") ?? selectable[0];
 };
 
 const SIMULATION_DESCRIPTION =
@@ -74,7 +74,10 @@ export const getNodePoolGuidedTourSteps = (options: INodePoolTourOptions): TourS
       beforeShowStep: {
         waitForElement: NODE_POOL_TOUR_SELECTORS.schedulingMode,
         setup: (step) => {
-          if (step.popover) step.popover.description = describeSchedulingMode(NODE_POOL_TOUR_SELECTORS.schedulingMode);
+          const onlyMode = findOnlySchedulingMode(NODE_POOL_TOUR_SELECTORS.schedulingMode);
+          const onlyModeDescription = ACTIVE_MODE_DESCRIPTIONS[onlyMode?.getAttribute("aid") ?? ""];
+          step.element = onlyMode && onlyModeDescription ? onlyMode : NODE_POOL_TOUR_SELECTORS.schedulingMode;
+          if (step.popover) step.popover.description = onlyModeDescription ?? MODE_SELECT_DESCRIPTION;
         },
       },
       popover: {
