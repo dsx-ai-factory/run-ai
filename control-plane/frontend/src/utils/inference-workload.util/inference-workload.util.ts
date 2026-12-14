@@ -9,7 +9,6 @@ import {
   type IConnectionAccess,
 } from "@/components/environment/connection-access/connection-access-modal/connection-access-modal.model";
 import {
-  ARGS_PREFIX_FOR_TGI,
   ARGS_PREFIX_FOR_VLLM,
   EHuggingFaceEnvVariableNames,
   EInferenceArchitecture,
@@ -19,6 +18,7 @@ import {
   LLM_IMAGE_FOR_HUGGING_FACE,
   MAX_REPLICAS_DEFAULT_VALUE,
   MIN_REPLICAS_DEFAULT_VALUE,
+  NIM_IMAGE_FOR_HF_MODELS,
   NIM_IMAGE_PREFIX,
   NIM_WORKLOAD_LABEL,
   SERVING_PORT_SERVER_PORT,
@@ -66,6 +66,7 @@ import type {
   UnifiedPolicyInfoPerReplicaTypeRules,
   WorkspaceSpecSpecAllOfCompute,
 } from "@/swagger-models/workloads-client/api";
+import { EModelSource } from "@/components/workload-creation/hybrid-nim-model-section/model-source-selector/model-source-selector.model";
 import { ENimAccessModelMethod } from "@/components/workload-creation/hybrid-nim-model-section/nim-access-model/nim-access-model.model";
 import {
   Source,
@@ -139,6 +140,7 @@ export const inferenceWorkloadUtil = {
   getHybridInferenceModel,
   getHybridDistributedModel,
   getNimModelNameFromImage,
+  getNimModelSelection,
   getEmptyUIInferenceCreationForTemplate,
   getEmptyUISuperWorkloadModel,
   getDistributedInferenceModel,
@@ -163,23 +165,42 @@ export const inferenceWorkloadUtil = {
   _ensureDefaultEnvVar,
 };
 
-function getHFArgsForModel(modelName: string): string {
-  return `${ARGS_PREFIX_FOR_VLLM} ${modelName}`;
+const HF_MODEL_ARGUMENT = /(^|\s)(--model(?:-id)?)(?=\s|=|$)(?:(?:\s+|=)(?:"([^"]*)"|'([^']*)'|((?!-)[^\s'"]+)))?/;
+
+function getHFArgsForModel(modelName: string, existingArgs = ""): string {
+  if (HF_MODEL_ARGUMENT.test(existingArgs)) {
+    return existingArgs.replace(
+      HF_MODEL_ARGUMENT,
+      (_argument, separator, option) => `${separator}${option} ${modelName}`,
+    );
+  }
+  return [existingArgs.trimEnd(), `${ARGS_PREFIX_FOR_VLLM} ${modelName}`].filter(Boolean).join(" ");
 }
 
 function getHFModelNameFromArgs(args: string): string {
-  if (args.includes(ARGS_PREFIX_FOR_TGI)) {
-    return args.split(ARGS_PREFIX_FOR_TGI)[1].trim();
-  } else if (args.includes(ARGS_PREFIX_FOR_VLLM)) {
-    return args.split(ARGS_PREFIX_FOR_VLLM)[1].trim();
-  } else {
-    return "";
-  }
+  const match = args.match(HF_MODEL_ARGUMENT);
+  const model = (match?.[3] ?? match?.[4] ?? match?.[5] ?? "").trim();
+  return model.startsWith("-") ? "" : model;
 }
 
 function getNimModelNameFromImage(image: string): string {
   return image.replace(`${NIM_IMAGE_PREFIX}/`, "");
 }
+
+function getNimModelSelection(
+  spec: IUISuperWorkloadSpec,
+  selectedSource?: string,
+): { source: EModelSource | ""; name: string } {
+  const source =
+    selectedSource ?? (spec.image === NIM_IMAGE_FOR_HF_MODELS ? EModelSource.HuggingFace : EModelSource.Nim);
+  if (source === EModelSource.HuggingFace) {
+    const model = getEnvironmentVariableValue(ENimEnvVariableNames.NimModelName, spec.environmentVariables ?? []);
+    return { source, name: (model ?? "").replace(/^hf:\/\//, "").trim() };
+  }
+  if (source === EModelSource.Nim) return { source, name: getNimModelNameFromImage(spec.image || "").trim() };
+  return { source: "", name: "" };
+}
+
 export interface IWorkloadCreateOptions {
   storage?: {
     dataSource: PvcInstance | HostPathInstance | NfsInstance;
@@ -810,6 +831,7 @@ function prepareUpdateInferenceFlatRequest(
       : newSpec.environmentVariables,
     autoscaling: isEqual(originSpec?.autoscaling, newSpec.autoscaling) ? undefined : newSpec.autoscaling,
     compute: isEqual(compute, originSpec?.compute) ? undefined : compute,
+    gpuType: (originSpec?.gpuType || "any") === (newSpec.gpuType || "any") ? undefined : newSpec.gpuType || "any",
     nodePools: isEqual(originSpec?.nodePools, newSpec.nodePools) ? undefined : modelUi.spec.nodePools,
     nodeType: originSpec?.nodeType !== newSpec.nodeType ? undefined : modelUi.spec.nodeType,
     servingConfiguration: isEqual(originSpec?.servingConfiguration, newSpec.servingConfiguration)
@@ -1100,6 +1122,8 @@ function getHybridDistributedModel(unifiedWorkload: UnifiedWorkload): IUISuperWo
         imagePullSecrets: leader?.imagePullSecrets || null,
         labels: leader?.labels || null,
         nodeAffinityRequired: leader?.nodeAffinityRequired || null,
+        gpuType: leader?.gpuType,
+        accelerator: leader?.accelerator,
         nodeType: leader?.nodeType || null,
         podAffinity: leader?.podAffinity || null,
         probes: leader?.probes || null,
@@ -1121,6 +1145,8 @@ function getHybridDistributedModel(unifiedWorkload: UnifiedWorkload): IUISuperWo
         imagePullSecrets: worker?.imagePullSecrets || null,
         labels: worker?.labels || null,
         nodeAffinityRequired: worker?.nodeAffinityRequired || null,
+        gpuType: worker?.gpuType,
+        accelerator: worker?.accelerator,
         nodeType: worker?.nodeType || null,
         podAffinity: worker?.podAffinity || null,
         probes: worker?.probes || null,
