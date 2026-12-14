@@ -74,7 +74,11 @@ export default {
     }
   }
   .middle pre.preserve-whitespace {
-    white-space: pre-wrap;
+    white-space: pre;
+    word-break: normal;
+    overflow-wrap: normal;
+    text-overflow: clip;
+    overflow-x: auto;
   }
   .copy-btn {
     color: $black-54;
