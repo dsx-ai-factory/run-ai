@@ -213,6 +213,17 @@ describe("header tooltips", () => {
       },
     });
 
+  it("explains the node pool capacity limit for guaranteed department GPUs", () => {
+    const wrapper = mountHeaders(ESchedulingMode.Guaranteed);
+    try {
+      expect(wrapper.get("th.column-quota").text()).toContain(
+        "Across all departments, quota can’t exceed the node pool’s capacity.",
+      );
+    } finally {
+      wrapper.unmount();
+    }
+  });
+
   it("explains the minimum weight in proportional mode", () => {
     const wrapper = mountHeaders(ESchedulingMode.Proportional, EOrgUnitSchedulingEntity.Project);
     try {

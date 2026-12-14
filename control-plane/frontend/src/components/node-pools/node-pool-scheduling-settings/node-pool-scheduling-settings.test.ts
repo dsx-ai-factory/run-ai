@@ -191,6 +191,18 @@ describe("scheduling settings draft interactions", () => {
     expect(wrapper.emitted("patch")).toBeUndefined();
     wrapper.unmount();
   });
+  it("uses question marks for settings and weight options, including expanded fairshare", () => {
+    const wrapper = mount(Settings, {
+      props: { draft: { ...draft, timeFairshare: true } },
+      global: { plugins: [Quasar] },
+    });
+    try {
+      expect(wrapper.findAll(".settings-body .ph-question")).toHaveLength(9);
+      expect(wrapper.find(".settings-body .ph-info").exists()).toBe(false);
+    } finally {
+      wrapper.unmount();
+    }
+  });
   it("changes custom weights through the local radio group and prevents readonly patches", async () => {
     const wrapper = mount(Settings, {
       props: { draft },
