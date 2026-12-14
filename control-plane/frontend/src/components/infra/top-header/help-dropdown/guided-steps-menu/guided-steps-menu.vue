@@ -54,6 +54,7 @@ import { WORKLOAD_ROUTE_NAMES } from "@/router/workloads.routes/workloads.routes
 import { DASHBOARD_ROUTE_NAMES } from "@/router/dashboard.routes/dashboard.routes.names";
 import { PROJECT_ROUTE_NAMES } from "@/router/project.routes/project.routes.names";
 import { DEPARTMENT_ROUTE_NAMES } from "@/router/department.routes/department.routes.names";
+import { NODE_POOL_ROUTE_NAMES } from "@/router/node-pool.routes/node-pool.routes.names";
 import { usePermissionStore } from "@/stores/permissions.store";
 import { Action, ResourceType, ScopeType } from "@/swagger-models/authorization-client";
 import { useAuthStore } from "@/stores/auth.store";
@@ -131,6 +132,16 @@ export default defineComponent({
           visible: this.isDepartmentAdministrator,
           disabled: false,
           action: this.openDepartmentProjectsTour,
+        },
+        {
+          id: "node-pool-creation",
+          label: "Node pool creation",
+          tooltip: "Create a node pool and review scheduling",
+          aid: "node-pool-creation-guided-steps-option",
+          labelAid: "guided-steps-option-node-pool-creation",
+          visible: this.permissionStore.hasPermission(ResourceType.Nodepools, Action.Create),
+          disabled: false,
+          action: this.openNodePoolCreationTour,
         },
         {
           id: "overview-dashboard",
@@ -216,6 +227,16 @@ export default defineComponent({
         name: DEPARTMENT_ROUTE_NAMES.DEPARTMENT_EDIT,
         params: { id },
         query: { startTour: "true", stepName: EStepNames.Projects, t: Date.now().toString() },
+      });
+    },
+    openNodePoolCreationTour(): void {
+      this.$router.push({
+        name: NODE_POOL_ROUTE_NAMES.NODE_POOL_NEW,
+        query: {
+          startTour: "true",
+          clusterId: this.clusterStore.selectedClusterId,
+          t: Date.now().toString(),
+        },
       });
     },
     openDepartmentCreationTour(): void {
