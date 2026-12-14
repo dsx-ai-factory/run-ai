@@ -17,7 +17,7 @@ NVIDIA Run:ai creates the snapshot from the workload itself. You do not create i
 
 1. Replicas that start before a snapshot exists start normally, without a snapshot, and load the model. This includes every replica the workload starts with. For example, if the minimum is two replicas, both start normally.
 2. When the first of these replicas becomes ready, NVIDIA Run:ai captures a snapshot from a copy of it. Snapshot runs the copy as a temporary capture pod, checkpoints it, and then deletes it. The replicas keep serving. The capture pod uses its own GPU until the capture ends.
-3. Replicas with the same pod shape that start after the capture completes restore the snapshot. This includes the first replica after the workload scales down to zero. Replicas that start while the capture is still running start normally.
+3. Replicas of the same version that start after the capture completes restore the snapshot. This includes the first replica after the workload scales down to zero. Replicas that start while the capture is still running start normally.
 
 <Note>
 
@@ -27,7 +27,7 @@ The capture pod needs the same GPU resources as one replica, in addition to the 
 
 </Note>
 
-NVIDIA Run:ai identifies a snapshot by the shape of the pod: the target container, any init containers that run to completion, the volumes, and the pod spec. Sidecar containers, probes, scheduling settings, and metadata are not part of the shape. When you change the shape, for example by changing the container image, NVIDIA Run:ai treats it as a new version of the workload. The replicas of the new version start normally until a new snapshot is captured.
+Each version of the workload has its own snapshot. When an update rolls out a new version, for example a new container image, its replicas start normally until a snapshot of the new version is captured. For an inference workload, a change to its replica settings also rolls out a new version.
 
 ## Requirements
 
@@ -37,7 +37,7 @@ NVIDIA Run:ai uses Snapshot only for workloads that meet all of the following re
 * **One GPU container** - Exactly one container in the pod requests GPUs (`nvidia.com/gpu`). Snapshot checkpoints and restores this container.
 * **Pod labels** - NVIDIA Run:ai can add labels to the workload's pods. NVIDIA Run:ai uses a label to find the pods to restore.
 * **No seccomp profile or startup probe on the GPU container** - The GPU container does not set its own seccomp profile or startup probe. A restored pod uses the ones that Snapshot sets, so it cannot keep its own.
-* **Same shape for all replicas** - All replicas of a workload version have the same pod shape, as described in [How NVIDIA Run:ai Uses Snapshot](#how-nvidia-runai-uses-snapshot).
+* **Same pod spec for all replicas** - All replicas of a workload version have the same pod spec, apart from sidecar containers, probes, scheduling settings, and metadata.
 
 If a workload does not meet these requirements, its replicas start normally, without a snapshot, and NVIDIA Run:ai reports a warning on the workload.
 
