@@ -27,6 +27,7 @@ import { NODE_POOL_ROUTE_NAMES } from "@/router/node-pool.routes/node-pool.route
 import { alertUtil } from "@/utils/alert.util";
 import { requestToLeave } from "@/services/infra/router.service/router.service";
 import { useClusterStore } from "@/stores/cluster.store";
+import { markNodePoolStepComplete } from "@/composables/node-pool/use-node-pool-wizard-navigation.composable";
 import type { Nodepool } from "@/swagger-models/cluster-service-client";
 
 export default defineComponent({
@@ -61,6 +62,7 @@ export default defineComponent({
     });
     async function onCreatedV2(pool: Nodepool, _draft: INodePoolFormDraft, destination: ENodePoolFormDestination) {
       useClusterStore().setSelectedClusterById(pool.clusterId);
+      if (destination === ENodePoolFormDestination.Continue) markNodePoolStepComplete(pool.id, "identity");
       await router.push(
         destination === ENodePoolFormDestination.Close
           ? {

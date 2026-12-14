@@ -51,10 +51,12 @@ import {
 } from "@/models/filter.model";
 import { ENTITY_PRIORITY_SELECT_OPTIONS } from "@/models/org-unit.model";
 
-const props = defineProps<{ filterBy: IFilterBy; ranked: boolean }>();
+const props = withDefaults(defineProps<{ filterBy: IFilterBy; ranked: boolean; nameLabel?: string }>(), {
+  nameLabel: "Department",
+});
 const emit = defineEmits<{ "update-filter-by": [IFilterBy] }>();
 const filterOptions = computed<IAdvancedFilterOption[]>(() => [
-  { name: "department", field: "name", label: "Department", type: EColumnFilterType.FreeText },
+  { name: "department", field: "name", label: props.nameLabel, type: EColumnFilterType.FreeText },
   ...(props.ranked
     ? [
         {

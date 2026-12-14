@@ -2,33 +2,40 @@
  * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
  * SPDX-License-Identifier: Apache-2.0
  */
+import type { IGpuSchedulingFields } from "@/models/scheduling-mode.model";
 import type { QTableColumn } from "quasar";
-import { ENodePoolSchedulingMode as ESchedulingMode } from "@/models/node-pool.model";
 import { entityPriorityMap } from "@/models/org-unit.model";
 import { weightPercentage, type IDepartmentSchedulingEdit } from "@/models/node-pool-scheduling.model";
 import { completePeerSchedulingTotals } from "@/utils/node-pool-scheduling.util/node-pool-scheduling-totals.util";
 
-export function departmentTableColumns(
-  mode: ESchedulingMode | undefined,
-  maxAllocation: boolean,
-  ranked: boolean,
-): QTableColumn[] {
+export function departmentTableColumns(fields: IGpuSchedulingFields, nameLabel = "Department"): QTableColumn[] {
   return [
     { name: "selection", label: "", field: "id", align: "left" },
-    ...(mode === ESchedulingMode.Guaranteed
+    ...(fields.guaranteedGpus
       ? [{ name: "quota", label: "Guaranteed GPUs", field: "quota", align: "left" as const }]
       : []),
-    { name: "department", label: ranked ? "Rank" : "Department", field: "name", align: "left" },
-    { name: "weight", label: ranked ? "Weight within rank" : "Weight", field: "weight", align: "left" },
-    ...(maxAllocation ? [{ name: "limit", label: "Max GPU allocation", field: "limit", align: "left" as const }] : []),
+    { name: "department", label: fields.rank ? "Rank" : nameLabel, field: "name", align: "left" },
+    ...(fields.weight
+      ? [
+          {
+            name: "weight",
+            label: fields.rank ? "Weight within rank" : "Weight",
+            field: "weight",
+            align: "left" as const,
+          },
+        ]
+      : []),
+    ...(fields.maxGpuAllocation
+      ? [{ name: "limit", label: "Max GPU allocation", field: "limit", align: "left" as const }]
+      : []),
     { name: "result", label: "Result", field: "id", align: "left" },
   ];
 }
-export function schedulingColumnOrder(name: string, mode: ESchedulingMode | undefined, ranked: boolean) {
+export function schedulingColumnOrder(name: string, fields: IGpuSchedulingFields) {
   const order = [
-    ...(mode === ESchedulingMode.Guaranteed ? ["quota"] : []),
-    ...(ranked ? ["department"] : []),
-    "weight",
+    ...(fields.guaranteedGpus ? ["quota"] : []),
+    ...(fields.rank ? ["department"] : []),
+    ...(fields.weight ? ["weight"] : []),
     "limit",
   ];
   const index = order.indexOf(name);
@@ -62,18 +69,38 @@ export function rankedDepartmentRows<T extends IDepartmentSchedulingEdit>(
           count += (edit.rank === rank ? 1 : 0) - (original.rank === rank ? 1 : 0);
       }
     if (!count && !rows.length) return [];
-    const label = entityPriorityMap[rank] ?? rank;
     return [
       {
         key: `rank-${rank}`,
         group: true,
         rank,
-        name: label.charAt(0) + label.slice(1).toLowerCase(),
+        name: rankDisplayName(rank),
         count: Math.max(count, rows.length),
       },
       ...(expanded.has(rank) ? rows : []),
     ];
   });
+}
+export interface IDepartmentPoolValues {
+  quota?: number;
+  rank?: string;
+  weight?: number;
+  limit?: number | null;
+}
+// The summary lists only what the pool's scheduling mode lets the department set.
+export function departmentPoolSummary(fields: IGpuSchedulingFields, values: IDepartmentPoolValues): string[] {
+  const details: string[] = [];
+  if (fields.guaranteedGpus && values.quota != null)
+    details.push(`Guaranteed GPUs ${values.quota === -1 ? "Unlimited" : values.quota}`);
+  if (fields.rank && values.rank) details.push(`Rank ${rankDisplayName(values.rank)}`);
+  if (fields.weight && !fields.automaticWeight && values.weight != null) details.push(`Weight ${values.weight}`);
+  if (fields.maxGpuAllocation)
+    details.push(`Max GPU allocation ${values.limit == null || values.limit === -1 ? "Unlimited" : values.limit}`);
+  return details;
+}
+export function rankDisplayName(rank: string): string {
+  const label = entityPriorityMap[rank] ?? rank;
+  return label.charAt(0) + label.slice(1).toLowerCase();
 }
 export function previewDepartmentWeightPercentage(
   row: IDepartmentSchedulingEdit,

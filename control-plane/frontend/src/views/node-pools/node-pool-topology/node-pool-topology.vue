@@ -16,7 +16,7 @@
       :can-create-topology="canCreateTopology"
       @saving="saving = $event"
       @leave-approved="leaveApproved = true"
-      @saved="onSaved"
+      @saved="finish($event)"
       @open-identity="openStep('identity')"
       @back="openStep('scheduling')"
     />
@@ -25,7 +25,6 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { useRoute } from "vue-router";
-import { useQuasar } from "quasar";
 import { NodePoolTopologyStep } from "@/components/node-pools/node-pool-topology-step";
 import { NodePoolWizardLoadState } from "@/components/node-pools/node-pool-wizard-load-state";
 import { useNodePoolErrorNotification } from "@/composables/node-pool/use-node-pool-error-notification.composable";
@@ -33,14 +32,10 @@ import { useNodePoolWizardData } from "@/composables/node-pool/use-node-pool-wiz
 import { useNodePoolWizardNavigation } from "@/composables/node-pool/use-node-pool-wizard-navigation.composable";
 import { useNodePoolTopologySupport } from "@/composables/node-pool/use-node-pool-topology-support.composable";
 import { usePermissionStore } from "@/stores/permissions.store";
-import { useNodePoolStore } from "@/stores/node-pool.store";
 import { Action, ResourceType } from "@/swagger-models/authorization-client";
-import { alertUtil } from "@/utils/alert.util/alert.util";
 import { ErrorAlert } from "@/utils/error-alert.util";
-import type { Nodepool } from "@/swagger-models/cluster-service-client";
 
 const route = useRoute();
-const $q = useQuasar();
 const permissions = usePermissionStore();
 const poolId = computed(() => (typeof route.params.id === "string" ? route.params.id : ""));
 const { pool, resources, loading, loadError, telemetryError } = useNodePoolWizardData(poolId);
@@ -55,10 +50,4 @@ useNodePoolErrorNotification(() =>
     ? ErrorAlert.failedLoadingMessage("node pool capacity")
     : undefined,
 );
-
-async function onSaved(saved: Nodepool) {
-  useNodePoolStore().removeNodePoolsByClusterId(saved.clusterId);
-  $q.notify(alertUtil.getSuccess(`Node pool ${saved.name} saved`));
-  await finish(saved);
-}
 </script>

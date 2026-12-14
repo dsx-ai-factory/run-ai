@@ -3503,7 +3503,7 @@ paths:
       x-authorize:
         resource-type: workloads
         action: read
-        id: workloadId
+        resource-id: workloadId
   /api/v1/workloads/{workloadId}/history:
     get:
       description: "Retrieve workload history details, including events, using a workload\
