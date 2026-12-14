@@ -67,6 +67,7 @@ const TableStub = defineComponent({
     readonly: Boolean,
     draft: Object,
     savedCapabilities: Object,
+    loadQuotaContext: Function,
   },
   setup: () => () => h("div", { class: "table-stub" }),
 });
@@ -518,6 +519,22 @@ describe("ProjectsStep", () => {
         "p-1",
         "p-2",
       ]);
+    });
+
+    it("checks the non-preemptible usage of a project row loaded beyond the pages", async () => {
+      vi.mocked(orgUnitService.getProjectNodePoolResources).mockResolvedValue({
+        nodePoolResources: [
+          { ...row("p-9", 5), quotaStatus: { allocatedNonPreemptible: { gpu: 4 } } } as ProjectNodePoolResources,
+        ],
+      } as never);
+      setData({
+        loadQuotaContext: vi.fn().mockResolvedValue({ entity: "project", enforceQuotaLimit: false }),
+      });
+      await mountStep({ currentProjectId: "p-9" });
+
+      const loadQuotaContext = table().props("loadQuotaContext") as (id: string) => Promise<unknown>;
+
+      await expect(loadQuotaContext("p-9")).resolves.toMatchObject({ nonPreemptibleUsage: 4 });
     });
 
     it("reports the project's values as they're edited, for the form's summary", async () => {

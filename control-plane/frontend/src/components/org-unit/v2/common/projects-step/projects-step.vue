@@ -54,7 +54,7 @@
       :has-error="!!loadError"
       :search-term="search"
       :rank-filter="rank"
-      :load-quota-context="loadQuotaContext"
+      :load-quota-context="loadRowQuotaContext"
       :hide-new-department="readOnly || !!currentProjectId || !canCreateProject || !pool"
       :current-department-id="currentProjectId"
       settings-readonly
@@ -123,7 +123,10 @@ import {
   weightShareOfCapacity,
   type SchedulingDraft,
 } from "@/models/node-pool-scheduling.model";
-import { loadSchedulingTotals } from "@/composables/node-pool/node-pool-scheduling-data.util";
+import {
+  loadSchedulingTotals,
+  projectNonPreemptibleUsage,
+} from "@/composables/node-pool/node-pool-scheduling-data.util";
 import { ENTITY_PRIORITY_SELECT_OPTIONS } from "@/models/org-unit.model";
 import { getGpuSchedulingFields } from "@/models/scheduling-mode.model";
 import { orgUnitService } from "@/services/control-plane/org-unit.service/org-unit.service";
@@ -238,6 +241,11 @@ const rows = computed(() =>
     ? [currentRow.value, ...baselineRows.value]
     : baselineRows.value,
 );
+// The composable only sees the loaded pages, so the usage of a separately fetched current row would be missed.
+async function loadRowQuotaContext(id: string) {
+  const context = await loadQuotaContext(id);
+  return { ...context, nonPreemptibleUsage: projectNonPreemptibleUsage(rows.value.find((row) => row.orgUnitId === id)) };
+}
 
 const { draft, saving, isDirty, applyEdit, validationError, message, save, discard } = useOrgUnitSchedulingEdits({
   entity: EOrgUnitSchedulingEntity.Project,

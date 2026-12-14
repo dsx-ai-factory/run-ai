@@ -363,6 +363,51 @@ describe("ProjectEdit", () => {
       expect(byPool(mockCpuDisabledNodePool.id)).toMatchObject({ cpu: null, memory: null });
     });
 
+    describe("when the node pools fail to load", () => {
+      let logSpy: ReturnType<typeof vi.spyOn>;
+      let errorSpy: ReturnType<typeof vi.spyOn>;
+      const appStore = () => useAppStore(wrapper.vm.$pinia);
+
+      beforeEach(() => {
+        vi.mocked(clusterService.getNodepoolsMinimal).mockRejectedValue(new Error("Network error"));
+        logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
+        errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+      });
+
+      afterEach(() => {
+        logSpy.mockRestore();
+        errorSpy.mockRestore();
+      });
+
+      it("shows the failure page instead of a new project form without node pools", async () => {
+        await mountComponent();
+
+        expect(appStore().setFallback).toHaveBeenCalledWith(true);
+        expect(notifyMock).toHaveBeenCalled();
+        expect(v3Form().exists()).toBe(false);
+      });
+
+      it("shows the failure page for an existing project", async () => {
+        await mountComponent({ name: PROJECT_ROUTE_NAMES.PROJECT_EDIT, params: { id: PROJECT_ID } });
+
+        expect(appStore().setFallback).toHaveBeenCalledWith(true);
+      });
+
+      it("shows the failure page when switching the department fails to load its node pools", async () => {
+        vi.mocked(clusterService.getNodepoolsMinimal).mockResolvedValueOnce([
+          mockCpuEnabledNodePool,
+        ] as NodepoolMinimal[]);
+        await mountComponent();
+        vi.mocked(orgUnitService.getDepartment).mockClear();
+
+        v3Form().vm.$emit("update-scope", { clusterId: CLUSTER_ID, departmentId: "new-dept" });
+        await flushPromises();
+
+        expect(appStore().setFallback).toHaveBeenCalledWith(true);
+        expect(orgUnitService.getDepartment).not.toHaveBeenCalled();
+      });
+    });
+
     it("moves to the edit route after creating with Continue", async () => {
       await mountComponent();
 

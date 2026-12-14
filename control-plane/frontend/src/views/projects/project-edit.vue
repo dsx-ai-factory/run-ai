@@ -181,7 +181,13 @@ const cpuQuotaNodePoolIds = (): Set<string> =>
 const updateScope = async (scope: { clusterId: string; departmentId?: string }): Promise<void> => {
   // The V3 form builds the new project's resources from the node pools' capabilities, so they load first.
   if (ENABLE_ORG_UNIT_FORMS_V3 && scope.clusterId) {
-    await loadNodepoolsSchedulingCapabilities(scope.clusterId);
+    try {
+      await loadNodepoolsSchedulingCapabilities(scope.clusterId);
+    } catch (err) {
+      console.error(err);
+      appStore.setFallback(true);
+      return;
+    }
   }
   await loadNewProject(scope.clusterId, scope.departmentId);
   if (!ENABLE_ORG_UNIT_FORMS_V3 && scope.clusterId) {
@@ -240,13 +246,19 @@ const loadExistingProject = async (): Promise<void> => {
   }
 };
 
+// V3 builds the CPU quota and the allocation steps from the node pools, so a failed load must not read as
+// "no pools" or "CPU quota off"; it fails the page, which offers a refresh.
 const loadNodepoolsSchedulingCapabilities = async (clusterIdToFilter: string): Promise<void> => {
   try {
     const filterBy = [filterUtil.getEqualsFilterString(NodepoolSortFilterFields.ClusterId, clusterIdToFilter)];
     nodePoolsMinimal.value = await clusterService.getNodepoolsMinimal(filterBy);
   } catch (err) {
-    console.error("Failed to load node pools minimal:", err);
     nodePoolsMinimal.value = [];
+    if (ENABLE_ORG_UNIT_FORMS_V3) {
+      $q.notify(alertUtil.getError(ErrorAlert.failedLoadingMessage("node pools")));
+      throw err;
+    }
+    console.error("Failed to load node pools minimal:", err);
   }
 };
 
@@ -484,8 +496,14 @@ const clearFormState = async (): Promise<void> => {
   department.value = null;
   await nextTick(); // Ensure form unmounts before reloading
   initClusterId();
-  await loadProject(clusterId.value);
-  initialLoading.value = false;
+  try {
+    await loadProject(clusterId.value);
+  } catch (err) {
+    console.error(err);
+    appStore.setFallback(true);
+  } finally {
+    initialLoading.value = false;
+  }
 };
 
 // Reset form when tour timestamp changes (for Help menu tour start)
