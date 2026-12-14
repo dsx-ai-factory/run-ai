@@ -12009,7 +12009,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 Copyright Jonathan Picques - MIT
 License Text(https://spdx.org/licenses/MIT.html)
 Components:
-  github.com/gocarina/gocsv v0.0.0-20261129215959-9e826906d645
+  github.com/gocarina/gocsv v0.0.0-20261212214654-b282c2f0144e
 
 The MIT License (MIT)
 
@@ -15508,7 +15508,6 @@ License Text(https://spdx.org/licenses/MIT.html)
 Components:
   github.com/onsi/ginkgo/v2 v2.32.0
   github.com/onsi/ginkgo/v2 v2.33.0
-  github.com/onsi/ginkgo/v2 v2.36.0
   github.com/onsi/ginkgo/v2 v2.37.0
   github.com/onsi/gomega v1.38.2
   github.com/onsi/gomega v1.40.0
@@ -19679,7 +19678,7 @@ Copyright the authors of github.com/envoyproxy/go-control-plane/envoy, github.co
 License Text(https://spdx.org/licenses/Apache-2.0.html)
 Components:
   github.com/envoyproxy/go-control-plane/envoy v1.39.0
-  github.com/envoyproxy/go-control-plane/envoy v1.40.1-0.20261014170222-9c4befd3c419
+  github.com/envoyproxy/go-control-plane/envoy v1.40.1-0.20261213043247-eaae2ef67457
   github.com/go-logr/logr v1.4.4
   github.com/go-logr/zapr v1.3.0
   github.com/go-logr/zerologr v1.2.3
@@ -20503,7 +20502,6 @@ Components:
   github.com/cncf/xds/go v0.0.0-20260202195803-dba9d589def2
   github.com/devfile/api/v2/pkg v2.2.2
   github.com/go-logr/stdr v1.2.2
-  github.com/go-openapi/core/json v0.0.3
   github.com/go-openapi/core/json v0.0.5
   github.com/go-openapi/go-yaml v0.0.5
   github.com/go-openapi/jsonpointer v1.0.0
