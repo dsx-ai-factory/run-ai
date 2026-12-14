@@ -11,7 +11,7 @@
     }"
     :title="editorTitle"
     :trigger-aria-label="departmentName ? `${editorTitle} for ${departmentName}: ${shownValue}` : undefined"
-    :popup-class="`scheduling-resource-popup scheduling-resource-popup--${kind}`"
+    :popup-class="`scheduling-resource-popup scheduling-resource-popup--${kind}${wizardQuota ? ' wizard-quota' : ''}`"
     :display-value="shownValue"
     :disabled="disabled"
     :disabled-tooltip="disabledTooltip"
@@ -302,15 +302,16 @@ async function opened() {
   }
 }
 const applyDisabled = computed(() => {
+  if (props.nodePoolWizard) return false;
   if (loading.value || unchangedInheritedWeight.value) return true;
-  if (props.kind === EResourceEditorKind.Weight || wizardQuota.value) return false;
+  if (props.kind === EResourceEditorKind.Weight) return false;
   return unchangedUnlimitedQuota.value || validation.value.errors.length > 0;
 });
 function canApply() {
-  return !applyDisabled.value && validation.value.errors.length === 0;
+  return !loading.value && validation.value.errors.length === 0;
 }
 function apply() {
-  if (canApply() && !unchangedUnlimitedQuota.value) emit("apply", parsedValue());
+  if (canApply() && !unchangedUnlimitedQuota.value && !unchangedInheritedWeight.value) emit("apply", parsedValue());
 }
 watch(() => props.value, reset);
 </script>
@@ -368,6 +369,7 @@ p {
 }
 
 .quota-hint--wizard {
+  min-height: 68px;
   margin-top: 7px;
   color: var(--text-hint);
 }
@@ -433,6 +435,22 @@ p {
 .scheduling-resource-popup .resource-limit-input .q-field__native {
   padding-top: 19.5px;
   line-height: 19.5px;
+}
+.scheduling-resource-popup.wizard-quota {
+  .resource-editor-title {
+    display: flex;
+    line-height: 17px;
+  }
+  .q-field__control {
+    height: 31px;
+  }
+  .q-field__native {
+    line-height: 20px;
+    padding-bottom: 9px;
+  }
+  .popup-card > .q-card__section:last-child {
+    padding-bottom: 16px;
+  }
 }
 .resource-input-warning .q-field__control:before {
   border-color: var(--q-warning);

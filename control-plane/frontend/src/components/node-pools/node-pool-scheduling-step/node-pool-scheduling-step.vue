@@ -182,7 +182,7 @@
     <template #content-footer>
       <div class="scheduling-footer">
         <p v-if="validationError" class="text-negative" role="alert">{{ validationError }}</p>
-        <div class="row justify-end q-gutter-md">
+        <div class="row justify-end">
           <runai-btn
             v-if="!departmentsReadOnly"
             aid="scheduling-save-close"
@@ -819,6 +819,18 @@ async function persist(): Promise<Nodepool | undefined> {
 }
 .scheduling-footer > .row {
   margin-left: auto;
+  gap: 16px;
+}
+.scheduling-footer :deep(.runai-btn) {
+  min-height: 38px;
+  padding: 0 10px;
+  line-height: 20px;
+}
+.scheduling-footer :deep([aid="scheduling-save-close"]) {
+  min-width: 113px;
+}
+.scheduling-footer :deep([aid="scheduling-save-continue"]) {
+  min-width: 139px;
 }
 .scheduling-content {
   display: block;

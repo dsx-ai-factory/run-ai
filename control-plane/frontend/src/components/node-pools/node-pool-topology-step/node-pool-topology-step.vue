@@ -419,6 +419,12 @@ async function save() {
   gap: 20px;
   align-items: center;
 }
+.topology-footer :deep(.runai-btn) {
+  min-width: 113px;
+  min-height: 38px;
+  padding: 0 10px;
+  line-height: 20px;
+}
 .node-pool-topology-wizard :deep(.wizard-step-title) {
   white-space: nowrap;
   font-weight: 500;

@@ -84,6 +84,10 @@ describe("department resource editor", () => {
       expect(wrapper.get(".weight-percentage").text()).toBe("(75%)");
       expect(wrapper.getComponent(QInput).props("error")).toBe(false);
       expect(menu.props("isSubmitDisabled")).toBe(true);
+      await wrapper.setProps({ nodePoolWizard: true });
+      expect(menu.props("isSubmitDisabled")).toBe(false);
+      menu.vm.$emit("apply");
+      expect(wrapper.emitted("apply")).toBeUndefined();
       await wrapper.get("input").setValue("20.1");
       expect(wrapper.getComponent(QInput).props("error")).toBe(true);
       await wrapper.get("input").setValue("20");
@@ -123,9 +127,17 @@ describe("department resource editor", () => {
     { kind: EResourceEditorKind.Weight, invalid: "400", corrected: "4" },
     { kind: EResourceEditorKind.Quota, invalid: "", corrected: "0" },
     { kind: EResourceEditorKind.Quota, invalid: "-2", corrected: "6" },
+    { kind: EResourceEditorKind.Limit, invalid: "0", corrected: "134" },
   ])("keeps the wizard open for invalid $kind '$invalid' until corrected", async ({ kind, invalid, corrected }) => {
     const wrapper = mount(Editor, {
-      props: { nodePoolWizard: true, id: "a", kind, value: 2, context: { childQuotaSum: 0 } },
+      props: {
+        nodePoolWizard: true,
+        id: "a",
+        kind,
+        value: 2,
+        quota: kind === EResourceEditorKind.Limit ? 134 : undefined,
+        context: { childQuotaSum: 0 },
+      },
       global: { plugins: [Quasar] },
       attachTo: document.body,
     });
@@ -145,6 +157,43 @@ describe("department resource editor", () => {
       await apply.trigger("click");
       expect(wrapper.emitted("apply")).toEqual([[Number(corrected)]]);
       expect(wrapper.getComponent(QMenu).props("modelValue")).toBe(false);
+    } finally {
+      wrapper.unmount();
+    }
+  });
+
+  it("keeps wizard Apply enabled while quota validation is pending without accepting the value", async () => {
+    let finish!: () => void;
+    const pending = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    const wrapper = mount(Editor, {
+      props: {
+        nodePoolWizard: true,
+        kind: EResourceEditorKind.Quota,
+        id: "a",
+        value: 2,
+        loadContext: async () => {
+          await pending;
+          return { childQuotaSum: 0 };
+        },
+      },
+      global: { plugins: [Quasar] },
+      attachTo: document.body,
+    });
+    try {
+      await wrapper.get(".cell-trigger").trigger("click");
+      await flushPromises();
+      const apply = wrapper.findAllComponents(QBtn).find((btn) => btn.props("label") === "APPLY");
+      if (!apply) throw new Error("Missing Apply button");
+      expect(apply.attributes("disabled")).toBeUndefined();
+      await apply.trigger("click");
+      expect(wrapper.getComponent(QMenu).props("modelValue")).toBe(true);
+      expect(wrapper.emitted("apply")).toBeUndefined();
+      finish();
+      await flushPromises();
+      await apply.trigger("click");
+      expect(wrapper.emitted("apply")).toEqual([[2]]);
     } finally {
       wrapper.unmount();
     }

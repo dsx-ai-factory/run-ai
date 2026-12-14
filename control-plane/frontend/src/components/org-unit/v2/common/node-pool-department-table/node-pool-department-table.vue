@@ -38,6 +38,7 @@
           :filter-by="{ ...filters, searchTerm }"
           :ranked="ranked"
           :name-label="entityTitle"
+          :node-pool-wizard="nodePoolWizard"
           @update-filter-by="updateFilters"
         />
       </template>
@@ -258,6 +259,7 @@
                 v-if="gpuFields.weight"
                 :id="row.id"
                 :kind="EResourceEditorKind.Weight"
+                :node-pool-wizard="nodePoolWizard"
                 :entity="entity"
                 :department-name="row.name"
                 :title="ranked ? 'Weight within rank' : 'Weight'"

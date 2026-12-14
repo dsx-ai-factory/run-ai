@@ -22,6 +22,7 @@ import RunaiWizardLayout from "@/components/common/runai-wizard-layout/runai-wiz
 import NodePoolWizardSummary from "../node-pool-wizard-summary/node-pool-wizard-summary.vue";
 import { nodePoolUtil } from "@/utils/node-pool.util/node-pool.util";
 const { createNodePoolDraft } = nodePoolUtil;
+import { SchedulingFilters } from "@/components/org-unit/v2/common/scheduling-filters";
 import { DepartmentResourceEditor } from "../department-resource-editor";
 import type { Nodepool } from "@/swagger-models/cluster-service-client";
 
@@ -88,9 +89,11 @@ describe("temporarily restricted scheduling modes", () => {
       const fill = wrapper.get<HTMLElement>(".guaranteed-allocation");
       expect(parseFloat(fill.element.style.width)).toBeCloseTo((4 / 144) * 100);
       expect(wrapper.get<HTMLElement>(".result-bar").element.style.getPropertyValue("--max-allocation")).toBe("25%");
+      expect(wrapper.getComponent(SchedulingFilters).props("nodePoolWizard")).toBe(true);
       const editors = wrapper.findAllComponents(DepartmentResourceEditor);
       expect(editors.filter((editor) => editor.props("nodePoolWizard")).map((editor) => editor.props("kind"))).toEqual([
         "quota",
+        "weight",
         "limit",
       ]);
     } finally {
