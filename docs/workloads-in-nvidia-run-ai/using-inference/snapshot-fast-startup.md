@@ -11,7 +11,7 @@ This guide explains how to use Snapshot with inference workloads in NVIDIA Run:a
 
 ## How NVIDIA Run:ai Uses Snapshot
 
-Snapshot checkpoints and restores pods. NVIDIA Run:ai decides when to capture a snapshot and which replicas restore from it. For how checkpoint and restore work, see [Core Concepts](https://github.com/ai-dynamo/snapshot/blob/main/docs/overview/core-concepts.md) in the Snapshot documentation.
+Snapshot checkpoints and restores pods. NVIDIA Run:ai decides when to capture a snapshot and which replicas restore from it. For how checkpoint and restore work, see [Architecture](https://github.com/ai-dynamo/snapshot/blob/v0.3.2/docs/reference/architecture/README.md) in the Snapshot documentation.
 
 NVIDIA Run:ai creates the snapshot from the workload itself. You do not create it manually.
 
@@ -43,15 +43,17 @@ If a workload does not meet these requirements, its replicas start normally, wit
 
 ## Prepare the Workload
 
-Snapshot calls a workload that can be checkpointed and restored a **snapshot-ready workload**. Not every inference workload is snapshot ready. A workload must cooperate with the checkpoint and restore process: it must reach a state that is safe to checkpoint, signal when it reaches that state, and resume correctly after it is restored. Snapshot defines this in its [Workload Contract](https://github.com/ai-dynamo/snapshot/blob/main/docs/reference/workload-contract.md).
+Snapshot calls a workload that can be checkpointed and restored a **snapshot-ready workload**. Not every inference workload is snapshot ready. A workload must cooperate with the checkpoint and restore process: it must reach a state that is safe to checkpoint, signal when it reaches that state, and resume correctly after it is restored. Snapshot defines this in its [Workload Contract](https://github.com/ai-dynamo/snapshot/blob/v0.3.2/docs/reference/workload-contract.md).
 
 Snapshot provides a guide for each supported inference framework. Each guide includes an entrypoint program, `app.py`, that implements these steps for the framework:
 
-* [vLLM](https://github.com/ai-dynamo/snapshot/blob/main/docs/using-snapshot/supported-frameworks/vllm.md)
-* [SGLang](https://github.com/ai-dynamo/snapshot/blob/main/docs/using-snapshot/supported-frameworks/sglang.md)
-* [TensorRT-LLM](https://github.com/ai-dynamo/snapshot/blob/main/docs/using-snapshot/supported-frameworks/tensorrt-llm.md)
+* [vLLM](https://github.com/ai-dynamo/snapshot/blob/v0.3.2/docs/guides/vllm.md)
+* [SGLang](https://github.com/ai-dynamo/snapshot/blob/v0.3.2/docs/guides/sglang.md)
+* [TensorRT-LLM](https://github.com/ai-dynamo/snapshot/blob/v0.3.2/docs/guides/tensorrt-llm.md)
 
-To prepare the workload, create the `app.py` ConfigMap as described in **Create the app.py ConfigMap** in the guide for your framework. Create it in your project's namespace and add the label `run.ai/resource: <resource-name>`, so it can be selected as a data source. See [Creating ConfigMaps in Advance](../workload-assets/datasources.md#creating-configmaps-in-advance).
+NVIDIA Run:ai starts the first replica of the workload without Snapshot, so that replica has no Snapshot control directory. Use the `app.py` from the [examples](#examples) below. It is the `app.py` from the Snapshot guide with one change: it serves right away when the control directory is missing.
+
+To prepare the workload, create the `app.py` ConfigMap in your project's namespace and add the label `run.ai/resource: <resource-name>`, so it can be selected as a data source. See [Creating ConfigMaps in Advance](../workload-assets/datasources.md#creating-configmaps-in-advance).
 
 ## Submit the Workload
 
@@ -78,6 +80,1011 @@ Submit the inference workload with the following settings, for example by using 
 When you submit using YAML, mount the ConfigMap as a volume at `/snapshot-app` in the pod template, as shown in the manifests of the Snapshot guide for your framework, and add the annotations under `metadata.annotations` of the workload.
 
 </Note>
+
+## Examples
+
+The following examples serve Qwen3-0.6B on one GPU with vLLM, SGLang, and TensorRT-LLM. Each one is based on the recipe in the Snapshot guide for that framework ([vLLM](https://github.com/ai-dynamo/snapshot/blob/v0.3.2/docs/guides/vllm.md), [SGLang](https://github.com/ai-dynamo/snapshot/blob/v0.3.2/docs/guides/sglang.md), [TensorRT-LLM](https://github.com/ai-dynamo/snapshot/blob/v0.3.2/docs/guides/tensorrt-llm.md)), Snapshot version 0.3.2, with these changes:
+
+* `app.py` serves right away when the pod has no Snapshot control directory, as the first replica does in NVIDIA Run:ai.
+* The Deployment does not set the Snapshot control volume, the readiness check on `ready-for-snapshot`, or the seccomp profile. Snapshot adds them to the capture pod and to restored replicas.
+* The readiness probe checks the API port.
+* The `run.ai/snapshot` annotation opts the workload in.
+
+For what `app.py` must do, see the [Workload Contract](https://github.com/ai-dynamo/snapshot/blob/v0.3.2/docs/reference/workload-contract.md).
+
+### Create the Model Cache
+
+The replicas and the capture pod share a model cache. The init container downloads the model to it, and the server loads it with `HF_HUB_OFFLINE=1`, so the checkpointed process has no open Hugging Face connections. Create the cache once in your project's namespace. It needs a storage class that supports `ReadWriteMany`:
+
+```yaml
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: model-cache
+spec:
+  accessModes:
+    - ReadWriteMany
+  resources:
+    requests:
+      storage: 100Gi
+```
+
+```bash
+kubectl apply --filename model-cache-pvc.yaml --namespace <project-namespace>
+```
+
+### Submit the Example
+
+Save `app.py`, create its ConfigMap, and submit the Deployment [via YAML](../submit-via-yaml.md) in your project:
+
+<Tabs>
+
+<Tab title="vLLM">
+
+<Accordion title="app.py">
+
+```python
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
+from contextlib import nullcontext
+
+# The benchmark wrapper supplies these hooks. Normal guide runs need no helper files.
+phase = globals().get("benchmark_phase", lambda _: nullcontext())
+mark = globals().get("benchmark_mark", lambda _: None)
+benchmark_token = globals().get("benchmark_token")
+
+import asyncio
+import os
+import sys
+import json
+import traceback
+from pathlib import Path
+from uuid import uuid4
+
+# This script calls AsyncLLM directly rather than vLLM's CLI wrapper, which
+# sets this automatically when unset. Without it, worker startup defaults to
+# fork (or switches to spawn only if vLLM detects CUDA already initialized),
+# which is unreliable across checkpoint/restore.
+os.environ.setdefault("VLLM_WORKER_MULTIPROC_METHOD", "spawn")
+
+import uvicorn
+from fastapi import FastAPI
+from pydantic import BaseModel, Field
+from vllm import SamplingParams
+from vllm.engine.arg_utils import AsyncEngineArgs
+from vllm.usage.usage_lib import UsageContext
+from vllm.v1.engine.async_llm import AsyncLLM
+
+CONTROL_DIR = Path(os.environ.get("SNAPSHOT_CONTROL_DIR", "/snapshot-control"))
+# Small single-GPU sizing so the example fits alongside other GPU tenants and
+# keeps the checkpoint artifact small. Override through the Pod template.
+MAX_MODEL_LEN = int(os.environ.get("VLLM_MAX_MODEL_LEN", "2048"))
+GPU_MEMORY_UTILIZATION = float(os.environ.get("VLLM_GPU_MEMORY_UTILIZATION", "0.30"))
+TRUST_REMOTE_CODE = False
+
+
+class GenerateRequest(BaseModel):
+    prompt: str = Field(min_length=1)
+
+
+async def generate_text(
+    engine: AsyncLLM,
+    prompt: str,
+    request_id: str,
+) -> str:
+    with phase("generation"):
+        result = None
+        async for output in engine.generate(
+            prompt,
+            SamplingParams(temperature=0.0, max_tokens=8),
+            request_id,
+        ):
+            result = output
+        if result is None or not result.outputs:
+            raise RuntimeError("vLLM produced no output")
+        text = result.outputs[0].text.strip()
+        if not text:
+            raise RuntimeError("vLLM produced empty output")
+        return text
+
+
+async def serve_api(engine: AsyncLLM, restored_text: str | None) -> None:
+    app = FastAPI()
+
+    @app.post("/generate")
+    async def generate(request: GenerateRequest) -> dict[str, str]:
+        text = await generate_text(
+            engine,
+            request.prompt,
+            f"request-{uuid4().hex}",
+        )
+        return {
+            "text": text,
+            **({"checkpoint_token": benchmark_token} if benchmark_token else {}),
+        }
+
+    server = uvicorn.Server(
+        uvicorn.Config(
+            app,
+            host="0.0.0.0",
+            port=8000,
+        )
+    )
+    server_task = asyncio.create_task(server.serve())
+    while not server.started:
+        if server_task.done():
+            await server_task
+            raise RuntimeError("API stopped before startup")
+        await asyncio.sleep(0.1)
+
+    if restored_text is not None:
+        CONTROL_DIR.joinpath("vllm-restore-ready").write_text(
+            restored_text + "\n",
+            encoding="utf-8",
+        )
+    print("vLLM API listening on port 8000", flush=True)
+    await server_task
+
+
+async def main() -> None:
+    # A pod that Snapshot did not prepare has no control directory. Some
+    # platforms start the first replica this way and capture a copy of it.
+    # That replica serves right away, like the plain engine.
+    snapshot_mode = CONTROL_DIR.is_dir()
+    if snapshot_mode:
+        CONTROL_DIR.joinpath("ready-for-snapshot").unlink(missing_ok=True)
+
+    engine_args = {
+        "max_model_len": MAX_MODEL_LEN,
+        "gpu_memory_utilization": GPU_MEMORY_UTILIZATION,
+        "trust_remote_code": TRUST_REMOTE_CODE,
+        # JSON keys are AsyncEngineArgs API keyword arguments, not CLI flags.
+        **json.loads(sys.argv[1]),
+        # Capture releases KV through sleep mode.
+        "enable_sleep_mode": True,
+    }
+    mark("engine_init_begin")
+    engine = AsyncLLM.from_engine_args(
+        AsyncEngineArgs(**engine_args),
+        usage_context=UsageContext.LLM_CLASS,
+    )
+    mark("engine_init_end")
+
+    text = await generate_text(
+        engine,
+        "Reply with one word: ready",
+        "snapshot-preflight",
+    )
+    print(f"vLLM pre-checkpoint output={text!r}", flush=True)
+    mark("first_inference_complete")
+    if benchmark_token:
+        for prompt, expected in [
+            ("The capital city of France is", "paris"),
+            ("The capital city of Germany is", "berlin"),
+            ("The capital city of Japan is", "tokyo"),
+        ]:
+            answer = await generate_text(engine, prompt, "precheck-" + expected)
+            print(
+                "CR_SEMANTIC_PRECHECK "
+                + json.dumps(dict(expected=expected, answer=answer)),
+                flush=True,
+            )
+            if expected not in answer.lower():
+                raise RuntimeError("Source inference check failed: " + repr(answer))
+
+    if not snapshot_mode:
+        await serve_api(engine, None)
+        return
+
+    with phase("pause_generation"):
+        await engine.pause_generation()
+    with phase("release_kv_cache"):
+        await engine.release_kv_cache_memory()
+    CONTROL_DIR.joinpath("ready-for-snapshot").write_text(
+        "ready\n",
+        encoding="utf-8",
+    )
+
+    while True:
+        if CONTROL_DIR.joinpath("restore-complete").exists():
+            # The restore connects this process's output to the restore
+            # container's log. Also record a failure in the control directory,
+            # next to the success sentinel, where tools can read it.
+            try:
+                progress = CONTROL_DIR.joinpath("vllm-restore-progress")
+                with phase("wake"):
+                    await engine.wake_up()
+                progress.write_text("woken\n", encoding="utf-8")
+                with phase("resume_generation"):
+                    await engine.resume_generation()
+                await engine.check_health()
+                progress.write_text("generation-resumed\n", encoding="utf-8")
+                text = await generate_text(
+                    engine,
+                    "The capital city of Germany is",
+                    "snapshot-restore-check",
+                )
+                progress.write_text("generated\n", encoding="utf-8")
+                print(f"vLLM restored output={text!r}", flush=True)
+                await serve_api(engine, text)
+            except Exception:
+                CONTROL_DIR.joinpath("vllm-restore-error").write_text(
+                    traceback.format_exc(),
+                    encoding="utf-8",
+                )
+                raise
+        await asyncio.sleep(1)
+
+
+if __name__ == "__main__":
+    asyncio.run(main())
+    os._exit(0)
+```
+
+</Accordion>
+
+Create the ConfigMap from `app.py`:
+
+```bash
+kubectl create configmap vllm-app --from-file=app.py --namespace <project-namespace>
+```
+
+Submit the following Deployment via YAML:
+
+```yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: vllm-qwen3-0-6b
+  annotations:
+    run.ai/snapshot: "true"
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: vllm-qwen3-0-6b
+  template:
+    metadata:
+      labels:
+        app: vllm-qwen3-0-6b
+    spec:
+      terminationGracePeriodSeconds: 1
+      initContainers:
+        - name: model-cache
+          image: vllm/vllm-openai:v0.31.0-ubuntu2404@sha256:3fb023cc987cc7c2bca7ca14c1e0aff5ae06bd9431bf07773731ce7e8a682460
+          imagePullPolicy: IfNotPresent
+          command:
+            - python3
+            - -c
+          args:
+            - |
+              import sys
+              from huggingface_hub import snapshot_download
+              snapshot_download(repo_id=sys.argv[1])
+            - Qwen/Qwen3-0.6B
+          env:
+            - name: HF_HOME
+              value: /hf-cache
+            - name: HF_HUB_DISABLE_XET
+              value: "1"
+          volumeMounts:
+            - name: model-cache
+              mountPath: /hf-cache
+      containers:
+        - name: main
+          image: vllm/vllm-openai:v0.31.0-ubuntu2404@sha256:3fb023cc987cc7c2bca7ca14c1e0aff5ae06bd9431bf07773731ce7e8a682460
+          imagePullPolicy: IfNotPresent
+          command:
+            - python3
+            - /snapshot-app/app.py
+          args:
+            - '{"model": "Qwen/Qwen3-0.6B"}'
+          env:
+            - name: HF_HUB_DISABLE_XET
+              value: "1"
+            - name: HF_HOME
+              value: /hf-cache
+            - name: HF_HUB_OFFLINE
+              value: "1"
+            - name: VLLM_MAX_MODEL_LEN
+              value: "2048"
+            - name: VLLM_GPU_MEMORY_UTILIZATION
+              value: "0.30"
+          ports:
+            - name: api
+              containerPort: 8000
+          resources:
+            limits:
+              nvidia.com/gpu: "1"
+          readinessProbe:
+            tcpSocket:
+              port: api
+            periodSeconds: 2
+          volumeMounts:
+            - name: model-cache
+              mountPath: /hf-cache
+            - name: shm
+              mountPath: /dev/shm
+            - name: app
+              mountPath: /snapshot-app
+              readOnly: true
+      volumes:
+        - name: model-cache
+          persistentVolumeClaim:
+            claimName: model-cache
+        - name: shm
+          emptyDir:
+            medium: Memory
+            sizeLimit: 1Gi
+        - name: app
+          configMap:
+            name: vllm-app
+```
+
+</Tab>
+
+<Tab title="SGLang">
+
+<Accordion title="app.py">
+
+```python
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
+from contextlib import nullcontext
+
+# The benchmark wrapper supplies these hooks. Normal guide runs need no helper files.
+phase = globals().get("benchmark_phase", lambda _: nullcontext())
+mark = globals().get("benchmark_mark", lambda _: None)
+benchmark_token = globals().get("benchmark_token")
+
+import argparse
+import json
+import os
+import time
+import traceback
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from pathlib import Path
+from typing import Any
+
+CONTROL_DIR = Path(os.environ.get("SNAPSHOT_CONTROL_DIR", "/snapshot-control"))
+
+
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--mode", choices=("prime", "snapshot"), default="snapshot")
+    # JSON keys are Engine API keyword arguments, not CLI flags.
+    parser.add_argument("engine_args", type=json.loads)
+    return parser.parse_args()
+
+
+def configure_capture_environment() -> None:
+    os.environ.update(
+        {
+            "NCCL_IB_DISABLE": "1",
+            "NCCL_RAS_ENABLE": "0",
+            "TORCH_NCCL_ENABLE_MONITORING": "0",
+            "TORCH_NCCL_DUMP_ON_TIMEOUT": "0",
+            "HF_HUB_OFFLINE": "1",
+        }
+    )
+
+
+def create_engine(overrides: dict[str, Any], snapshot_mode: bool) -> Any:
+    import sglang as sgl
+
+    engine_args = {
+        "context_length": int(os.environ.get("SGLANG_CONTEXT_LENGTH", "10240")),
+        "page_size": int(os.environ.get("SGLANG_PAGE_SIZE", "16")),
+        "trust_remote_code": False,
+        "log_level": "info",
+        **overrides,
+        # Capture releases KV through the memory saver and keeps no CPU weight copy.
+        "enable_memory_saver": snapshot_mode,
+        "enable_weights_cpu_backup": False,
+    }
+    return sgl.Engine(**engine_args)
+
+
+def generate_text(engine: Any, prompt: str) -> str:
+    with phase("generation"):
+        result = engine.generate(
+            prompt,
+            sampling_params={"temperature": 0, "max_new_tokens": 16},
+        )
+        text = result.get("text", "").strip()
+        if not text:
+            raise RuntimeError("SGLang produced empty output")
+        return text
+
+
+def pause_generation(engine: Any) -> None:
+    from sglang.srt.managers.io_struct import PauseGenerationReqInput
+
+    # "retract" drains the scheduler before pausing: it processes any pending
+    # overlap result, clears last_batch and running_batch, and re-queues
+    # unfinished requests (there are none here; the warm-up generation has
+    # returned). release_memory_occupation() asserts is_fully_idle(), which
+    # also requires last_batch to be empty. The default "in_place" mode freezes
+    # scheduler state untouched, so pausing right after a generation leaves a
+    # stale last_batch and the release fails with "should be called only when
+    # server is idle" (SGLang 0.5.17).
+    engine.loop.run_until_complete(
+        engine.tokenizer_manager.pause_generation(
+            PauseGenerationReqInput(mode="retract")
+        )
+    )
+
+
+def continue_generation(engine: Any) -> None:
+    from sglang.srt.managers.io_struct import ContinueGenerationReqInput
+
+    engine.loop.run_until_complete(
+        engine.tokenizer_manager.continue_generation(ContinueGenerationReqInput())
+    )
+
+
+def serve_api(engine: Any, restored_text: str | None) -> None:
+    class GenerateHandler(BaseHTTPRequestHandler):
+        def do_POST(self) -> None:
+            if self.path != "/generate":
+                self.send_error(404)
+                return
+
+            try:
+                length = int(self.headers.get("Content-Length", "0"))
+                payload = json.loads(self.rfile.read(length))
+                prompt = payload["prompt"]
+                if not isinstance(prompt, str) or not prompt.strip():
+                    raise ValueError("prompt must be a non-empty string")
+                text = generate_text(engine, prompt)
+            except (json.JSONDecodeError, KeyError, TypeError, ValueError) as error:
+                self.send_error(400, str(error))
+                return
+            except Exception as error:
+                self.send_error(500, str(error))
+                return
+
+            body = json.dumps(
+                {
+                    "text": text,
+                    **(
+                        {"checkpoint_token": benchmark_token} if benchmark_token else {}
+                    ),
+                }
+            ).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+    server = HTTPServer(("0.0.0.0", 8000), GenerateHandler)
+    if restored_text is not None:
+        CONTROL_DIR.joinpath("sglang-restore-ready").write_text(
+            restored_text + "\n",
+            encoding="utf-8",
+        )
+    print("SGLang API listening on port 8000", flush=True)
+    server.serve_forever()
+
+
+def main() -> None:
+    args = parse_args()
+    # A pod that Snapshot did not prepare has no control directory. Some
+    # platforms start the first replica this way and capture a copy of it.
+    # That replica serves right away, like the plain engine.
+    serve_now = args.mode == "snapshot" and not CONTROL_DIR.is_dir()
+    snapshot_mode = args.mode == "snapshot" and not serve_now
+    if snapshot_mode:
+        configure_capture_environment()
+        CONTROL_DIR.joinpath("ready-for-snapshot").unlink(missing_ok=True)
+
+    mark("engine_init_begin")
+    engine = create_engine(args.engine_args, snapshot_mode)
+    mark("engine_init_end")
+    try:
+        text = generate_text(engine, "The capital city of France is")
+        print(f"SGLang pre-checkpoint output={text!r}", flush=True)
+        mark("first_inference_complete")
+        if benchmark_token:
+            for prompt, expected in [
+                ("The capital city of France is", "paris"),
+                ("The capital city of Germany is", "berlin"),
+                ("The capital city of Japan is", "tokyo"),
+            ]:
+                answer = generate_text(engine, prompt)
+                print(
+                    "CR_SEMANTIC_PRECHECK "
+                    + json.dumps(dict(expected=expected, answer=answer)),
+                    flush=True,
+                )
+                if expected not in answer.lower():
+                    raise RuntimeError("Source inference check failed: " + repr(answer))
+
+        if serve_now:
+            serve_api(engine, None)
+            return
+        if not snapshot_mode:
+            return
+
+        with phase("pause_generation"):
+            pause_generation(engine)
+        try:
+            with phase("release_kv_cache"):
+                engine.release_memory_occupation(tags=["kv_cache"])
+        except BaseException:
+            continue_generation(engine)
+            raise
+
+        CONTROL_DIR.joinpath("ready-for-snapshot").write_text(
+            "ready\n",
+            encoding="utf-8",
+        )
+
+        while not CONTROL_DIR.joinpath("restore-complete").exists():
+            time.sleep(1)
+
+        # The restore connects this process's output to the restore
+        # container's log. Also record a failure in the control directory,
+        # next to the success sentinel, where tools can read it.
+        try:
+            progress = CONTROL_DIR.joinpath("sglang-restore-progress")
+            with phase("wake"):
+                engine.resume_memory_occupation(tags=["kv_cache"])
+            progress.write_text("memory-resumed\n", encoding="utf-8")
+            with phase("resume_generation"):
+                continue_generation(engine)
+            progress.write_text("generation-continued\n", encoding="utf-8")
+
+            text = generate_text(engine, "The capital city of Germany is")
+            progress.write_text("generated\n", encoding="utf-8")
+            print(f"SGLang restored output={text!r}", flush=True)
+            serve_api(engine, text)
+        except Exception:
+            CONTROL_DIR.joinpath("sglang-restore-error").write_text(
+                traceback.format_exc(),
+                encoding="utf-8",
+            )
+            raise
+    finally:
+        engine.shutdown()
+
+
+if __name__ == "__main__":
+    main()
+```
+
+</Accordion>
+
+Create the ConfigMap from `app.py`:
+
+```bash
+kubectl create configmap sglang-app --from-file=app.py --namespace <project-namespace>
+```
+
+Submit the following Deployment via YAML:
+
+```yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: sglang-qwen3-0-6b
+  annotations:
+    run.ai/snapshot: "true"
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: sglang-qwen3-0-6b
+  template:
+    metadata:
+      labels:
+        app: sglang-qwen3-0-6b
+    spec:
+      terminationGracePeriodSeconds: 1
+      initContainers:
+        - name: model-cache
+          image: lmsysorg/sglang:v0.5.21@sha256:b1259f3ea3275f66237c498ea388919729018bc9f01c3d638391e06e2cf3f469
+          imagePullPolicy: IfNotPresent
+          command:
+            - python3
+            - -c
+          args:
+            - |
+              import sys
+              from huggingface_hub import snapshot_download
+              snapshot_download(repo_id=sys.argv[1])
+            - Qwen/Qwen3-0.6B
+          env:
+            - name: HF_HOME
+              value: /hf-cache
+            - name: HF_HUB_DISABLE_XET
+              value: "1"
+          volumeMounts:
+            - name: model-cache
+              mountPath: /hf-cache
+      containers:
+        - name: main
+          image: lmsysorg/sglang:v0.5.21@sha256:b1259f3ea3275f66237c498ea388919729018bc9f01c3d638391e06e2cf3f469
+          imagePullPolicy: IfNotPresent
+          command:
+            - python3
+            - -u
+            - /snapshot-app/app.py
+          args:
+            - --mode
+            - snapshot
+            - '{"model_path": "Qwen/Qwen3-0.6B"}'
+          env:
+            - name: SGLANG_CONTEXT_LENGTH
+              value: "10240"
+            - name: SGLANG_PAGE_SIZE
+              value: "16"
+            - name: HF_HOME
+              value: /hf-cache
+            - name: HF_HUB_OFFLINE
+              value: "1"
+            - name: HF_HUB_DISABLE_XET
+              value: "1"
+            - name: NCCL_IB_DISABLE
+              value: "1"
+            - name: NCCL_RAS_ENABLE
+              value: "0"
+            - name: TORCH_NCCL_ENABLE_MONITORING
+              value: "0"
+            - name: TORCH_NCCL_DUMP_ON_TIMEOUT
+              value: "0"
+          ports:
+            - name: api
+              containerPort: 8000
+          resources:
+            limits:
+              nvidia.com/gpu: "1"
+          readinessProbe:
+            tcpSocket:
+              port: api
+            periodSeconds: 2
+          volumeMounts:
+            - name: model-cache
+              mountPath: /hf-cache
+            - name: shm
+              mountPath: /dev/shm
+            - name: app
+              mountPath: /snapshot-app
+              readOnly: true
+      volumes:
+        - name: model-cache
+          persistentVolumeClaim:
+            claimName: model-cache
+        - name: shm
+          emptyDir:
+            medium: Memory
+            sizeLimit: 1Gi
+        - name: app
+          configMap:
+            name: sglang-app
+```
+
+</Tab>
+
+<Tab title="TensorRT-LLM">
+
+<Accordion title="app.py">
+
+```python
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
+from contextlib import nullcontext
+
+# The benchmark wrapper supplies these hooks. Normal guide runs need no helper files.
+phase = globals().get("benchmark_phase", lambda _: nullcontext())
+mark = globals().get("benchmark_mark", lambda _: None)
+benchmark_token = globals().get("benchmark_token")
+
+import gc
+import json
+import os
+import sys
+import time
+import traceback
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from pathlib import Path
+
+# Forked compiler workers can inherit CUDA mappings that CRIU cannot restore.
+os.environ["TORCHINDUCTOR_COMPILE_THREADS"] = "1"
+from tensorrt_llm import LLM, SamplingParams
+
+CONTROL_DIR = Path(os.environ.get("SNAPSHOT_CONTROL_DIR", "/snapshot-control"))
+# Small single-GPU sizing so the example fits alongside other GPU tenants and
+# keeps the checkpoint artifact small. Override through the Pod template.
+MAX_NUM_TOKENS = int(os.environ.get("TRTLLM_MAX_NUM_TOKENS", "1024"))
+MAX_BATCH_SIZE = int(os.environ.get("TRTLLM_MAX_BATCH_SIZE", "1"))
+FREE_GPU_MEMORY_FRACTION = float(
+    os.environ.get("TRTLLM_FREE_GPU_MEMORY_FRACTION", "0.10")
+)
+TRUST_REMOTE_CODE = False
+
+
+def generate_text(llm: LLM, prompts: list[str]) -> list[str]:
+    with phase("generation"):
+        outputs = llm.generate(
+            prompts,
+            SamplingParams(temperature=0.0, max_tokens=16),
+            use_tqdm=False,
+        )
+        texts = []
+        for output in outputs:
+            if not output.outputs:
+                raise RuntimeError("TensorRT-LLM produced no output")
+            text = output.outputs[0].text.strip()
+            if not text:
+                raise RuntimeError("TensorRT-LLM produced empty output")
+            texts.append(text)
+        return texts
+
+
+def serve_api(llm: LLM, restored_text: str | None) -> None:
+    class GenerateHandler(BaseHTTPRequestHandler):
+        def do_POST(self) -> None:
+            if self.path != "/generate":
+                self.send_error(404)
+                return
+
+            try:
+                length = int(self.headers.get("Content-Length", "0"))
+                payload = json.loads(self.rfile.read(length))
+                prompt = payload["prompt"]
+                if not isinstance(prompt, str) or not prompt.strip():
+                    raise ValueError("prompt must be a non-empty string")
+                text = generate_text(llm, [prompt])[0]
+            except (json.JSONDecodeError, KeyError, TypeError, ValueError) as error:
+                self.send_error(400, str(error))
+                return
+            except Exception as error:
+                self.send_error(500, str(error))
+                return
+
+            body = json.dumps(
+                {
+                    "text": text,
+                    **(
+                        {"checkpoint_token": benchmark_token} if benchmark_token else {}
+                    ),
+                }
+            ).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+    server = HTTPServer(("0.0.0.0", 8000), GenerateHandler)
+    if restored_text is not None:
+        CONTROL_DIR.joinpath("trtllm-restore-ready").write_text(
+            restored_text + "\n",
+            encoding="utf-8",
+        )
+    print("TensorRT-LLM API listening on port 8000", flush=True)
+    server.serve_forever()
+
+
+def main() -> None:
+    # A pod that Snapshot did not prepare has no control directory. Some
+    # platforms start the first replica this way and capture a copy of it.
+    # That replica serves right away, like the plain engine.
+    snapshot_mode = CONTROL_DIR.is_dir()
+    if snapshot_mode:
+        CONTROL_DIR.joinpath("ready-for-snapshot").unlink(missing_ok=True)
+
+    engine_args = {
+        "backend": "pytorch",
+        "dtype": "auto",
+        "trust_remote_code": TRUST_REMOTE_CODE,
+        "max_num_tokens": MAX_NUM_TOKENS,
+        "max_seq_len": 512,
+        "max_batch_size": MAX_BATCH_SIZE,
+        "enable_chunked_prefill": False,
+        "kv_cache_config": {"free_gpu_memory_fraction": FREE_GPU_MEMORY_FRACTION},
+    }
+    # JSON keys are LLM API keyword arguments, not CLI flags.
+    engine_args.update(json.loads(sys.argv[1]))
+    revision = engine_args.pop("revision", None)
+    if revision is not None:
+        from huggingface_hub import snapshot_download
+
+        # rc24 does not forward revision to every tokenizer/config read.
+        engine_args["model"] = snapshot_download(
+            repo_id=engine_args["model"], revision=revision, local_files_only=True
+        )
+    # rc24 supports KV-only sleep through its executor collective RPC.
+    # Discard KV contents and keep weights resident, without a CPU backup.
+    engine_args["kv_cache_config"]["use_kv_cache_manager_v2"] = False
+    engine_args["kv_cache_config"]["enable_block_reuse"] = False
+    engine_args["sleep_config"] = {"restore_modes": {"kv_cache": "NONE"}}
+    mark("engine_init_begin")
+    llm = LLM(**engine_args)
+    mark("engine_init_end")
+
+    for text in generate_text(
+        llm,
+        [
+            "Summarize why checkpoint and restore testing matters.",
+            "Continue this sequence with four numbers: 1, 2, 3, 4,",
+        ],
+    ):
+        print(f"TensorRT-LLM pre-checkpoint output={text!r}", flush=True)
+    mark("first_inference_complete")
+    if benchmark_token:
+        for prompt, expected in [
+            ("The capital city of France is", "paris"),
+            ("The capital city of Germany is", "berlin"),
+            ("The capital city of Japan is", "tokyo"),
+        ]:
+            answer = generate_text(llm, [prompt])[0]
+            print(
+                "CR_SEMANTIC_PRECHECK "
+                + json.dumps(dict(expected=expected, answer=answer)),
+                flush=True,
+            )
+            if expected not in answer.lower():
+                raise RuntimeError("Source inference check failed: " + repr(answer))
+
+    if not snapshot_mode:
+        serve_api(llm, None)
+        return
+
+    with phase("sleep"):
+        llm._collective_rpc("sleep", args=(["kv_cache"],))
+    gc.collect()
+    CONTROL_DIR.joinpath("ready-for-snapshot").write_text(
+        "ready\n",
+        encoding="utf-8",
+    )
+
+    while True:
+        if CONTROL_DIR.joinpath("restore-complete").exists():
+            # The restore connects this process's output to the restore
+            # container's log. Also record a failure in the control directory,
+            # next to the success sentinel, where tools can read it.
+            try:
+                progress = CONTROL_DIR.joinpath("trtllm-restore-progress")
+                with phase("wake"):
+                    llm._collective_rpc("wakeup", args=(["kv_cache"],))
+                text = generate_text(llm, ["The capital city of Germany is"])[0]
+                progress.write_text("generated\n", encoding="utf-8")
+                print(f"TensorRT-LLM restored output={text!r}", flush=True)
+                serve_api(llm, text)
+            except Exception:
+                CONTROL_DIR.joinpath("trtllm-restore-error").write_text(
+                    traceback.format_exc(),
+                    encoding="utf-8",
+                )
+                raise
+        time.sleep(1)
+
+
+if __name__ == "__main__":
+    main()
+```
+
+</Accordion>
+
+Create the ConfigMap from `app.py`:
+
+```bash
+kubectl create configmap tensorrt-llm-app --from-file=app.py --namespace <project-namespace>
+```
+
+Submit the following Deployment via YAML:
+
+```yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: tensorrt-llm-qwen3-0-6b
+  annotations:
+    run.ai/snapshot: "true"
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: tensorrt-llm-qwen3-0-6b
+  template:
+    metadata:
+      labels:
+        app: tensorrt-llm-qwen3-0-6b
+    spec:
+      terminationGracePeriodSeconds: 1
+      securityContext:
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+      initContainers:
+        - name: model-cache
+          image: nvcr.io/nvidia/tensorrt-llm/release:1.3.0rc24@sha256:16a103b8b1b682d287e8043fc674d23fa52d5b5f2127da913bf6c0643db3a073
+          imagePullPolicy: IfNotPresent
+          command:
+            - python3
+            - -c
+          args:
+            - |
+              import sys
+              from huggingface_hub import snapshot_download
+              snapshot_download(repo_id=sys.argv[1])
+            - Qwen/Qwen3-0.6B
+          env:
+            - name: HF_HOME
+              value: /hf-cache
+            - name: HF_HUB_DISABLE_XET
+              value: "1"
+          volumeMounts:
+            - name: model-cache
+              mountPath: /hf-cache
+      containers:
+        - name: main
+          image: nvcr.io/nvidia/tensorrt-llm/release:1.3.0rc24@sha256:16a103b8b1b682d287e8043fc674d23fa52d5b5f2127da913bf6c0643db3a073
+          imagePullPolicy: IfNotPresent
+          command:
+            - python3
+            - /snapshot-app/app.py
+          args:
+            - '{"model": "Qwen/Qwen3-0.6B"}'
+          env:
+            - name: TRTLLM_FREE_GPU_MEMORY_FRACTION
+              value: "0.75"
+            - name: HF_HUB_DISABLE_XET
+              value: "1"
+            - name: HF_HOME
+              value: /hf-cache
+            - name: HF_HUB_OFFLINE
+              value: "1"
+            - name: OMPI_MCA_pml
+              value: ob1
+            - name: OMPI_MCA_btl
+              value: "tcp,self"
+          ports:
+            - name: api
+              containerPort: 8000
+          resources:
+            limits:
+              nvidia.com/gpu: "1"
+          readinessProbe:
+            tcpSocket:
+              port: api
+            periodSeconds: 2
+          volumeMounts:
+            - name: model-cache
+              mountPath: /hf-cache
+            - name: shm
+              mountPath: /dev/shm
+            - name: app
+              mountPath: /snapshot-app
+              readOnly: true
+      volumes:
+        - name: model-cache
+          persistentVolumeClaim:
+            claimName: model-cache
+        - name: shm
+          emptyDir:
+            medium: Memory
+            sizeLimit: 1Gi
+        - name: app
+          configMap:
+            name: tensorrt-llm-app
+```
+
+</Tab>
+
+</Tabs>
+
+`app.py` answers `POST /generate` on port 8000. To send a request, forward the port and call it:
+
+```bash
+kubectl port-forward deployment/<deployment-name> 8000:8000 --namespace <project-namespace>
+curl -X POST http://localhost:8000/generate -H 'Content-Type: application/json' -d '{"prompt": "The capital city of France is"}'
+```
 
 ## Monitor Snapshot Activity
 
