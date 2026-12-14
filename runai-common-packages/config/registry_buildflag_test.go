@@ -113,6 +113,10 @@ func TestBuildFlag_SetStoresTheGivenValues(t *testing.T) {
 }
 
 func TestBuildFlag_InvalidFieldFailsRegistration(t *testing.T) {
+	previous := BuildFlags
+	t.Cleanup(func() { BuildFlags = previous })
+	BuildFlags = "count=1"
+
 	r := newRegistry()
 	assert.ErrorContains(t, r.Register(&TestInvalidBuildFlagConfig{}), "unsupported type int")
 	assert.ErrorContains(t, r.RegisterRoot(&TestInvalidBuildFlagConfig{}), "unsupported type int")

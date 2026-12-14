@@ -21,29 +21,27 @@ func (h *buildFlagHandler) Tag() string {
 }
 
 func (h *buildFlagHandler) HandleField(field reflect.StructField, value reflect.Value) error {
+	if h.rawBuildFlags == "" {
+		value.SetZero()
+		return nil
+	}
 	flagValues, err := h.parseBuildFlags()
 	if err != nil {
-		return fmt.Errorf("build flags: %w", err)
+		return err
 	}
-	if err := h.setBuildFlagValue(field, value, flagValues); err != nil {
-		return fmt.Errorf("build flags: %w", err)
-	}
-	return nil
+	return h.setBuildFlagValue(field, value, flagValues)
 }
 
 func (h *buildFlagHandler) parseBuildFlags() (map[string]string, error) {
 	flagValues := map[string]string{}
-	if h.rawBuildFlags == "" {
-		return flagValues, nil
-	}
 	for entry := range strings.SplitSeq(h.rawBuildFlags, ",") {
 		key, value, ok := strings.Cut(entry, "=")
 		key = strings.TrimSpace(key)
 		if !ok || key == "" {
-			return nil, fmt.Errorf("malformed entry %q, want key=value", entry)
+			return nil, fmt.Errorf("build flags error: malformed entry %q, want key=value", entry)
 		}
 		if _, duplicate := flagValues[key]; duplicate {
-			return nil, fmt.Errorf("flag %q is set twice", key)
+			return nil, fmt.Errorf("build flags error: flag %q is set twice", key)
 		}
 		flagValues[key] = strings.TrimSpace(value)
 	}
@@ -53,10 +51,10 @@ func (h *buildFlagHandler) parseBuildFlags() (map[string]string, error) {
 func (h *buildFlagHandler) setBuildFlagValue(field reflect.StructField, value reflect.Value, flagValues map[string]string) error {
 	flagKey, _, _ := strings.Cut(field.Tag.Get("mapstructure"), ",")
 	if flagKey == "" {
-		return fmt.Errorf("field %s needs a mapstructure tag to name its build flag", field.Name)
+		return fmt.Errorf("build flags error: field %s needs a mapstructure tag to name its build flag", field.Name)
 	}
 	if kind := value.Kind(); kind != reflect.Bool && kind != reflect.String {
-		return fmt.Errorf("field %s has unsupported type %s, use bool or string", field.Name, value.Type())
+		return fmt.Errorf("build flags error: field %s has unsupported type %s, use bool or string", field.Name, value.Type())
 	}
 
 	value.SetZero()
@@ -70,7 +68,7 @@ func (h *buildFlagHandler) setBuildFlagValue(field reflect.StructField, value re
 	}
 	parsed, err := strconv.ParseBool(flagValue)
 	if err != nil {
-		return fmt.Errorf("value of %q: %q is not a boolean", flagKey, flagValue)
+		return fmt.Errorf("build flags error: value of %q: %q is not a boolean", flagKey, flagValue)
 	}
 	value.SetBool(parsed)
 	return nil

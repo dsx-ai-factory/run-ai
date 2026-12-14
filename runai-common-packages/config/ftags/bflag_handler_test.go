@@ -64,13 +64,24 @@ func TestBuildFlagTagsWalkerClearsFieldsTheBuildDoesNotSet(t *testing.T) {
 	}
 }
 
+func TestBuildFlagTagsWalkerClearsFieldsMissingFromTheBuildFlags(t *testing.T) {
+	conf := &buildFlagConf{Channel: "from-env"}
+
+	if err := newBuildFlagWalker("use_mocks=true").Walk(conf); err != nil {
+		t.Fatalf("Walk: %v", err)
+	}
+
+	if !conf.UseMocks || conf.Channel != "" {
+		t.Errorf("a bflag field the build does not set must be empty: %+v", conf)
+	}
+}
+
 func TestParseBuildFlags(t *testing.T) {
 	tests := []struct {
 		name string
 		raw  string
 		want map[string]string
 	}{
-		{"no build values", "", map[string]string{}},
 		{"one flag", "use_mocks=true", map[string]string{"use_mocks": "true"}},
 		{"several flags", "use_mocks=true,edition=enterprise", map[string]string{"use_mocks": "true", "edition": "enterprise"}},
 		{"empty value", "edition=", map[string]string{"edition": ""}},
@@ -109,14 +120,14 @@ func TestBuildFlagTagsWalkerErrors(t *testing.T) {
 		conf   any
 		want   string
 	}{
-		{"entry without equals", newBuildFlagWalker("use_mocks"), &buildFlagConf{}, `build flags: malformed entry "use_mocks"`},
+		{"entry without equals", newBuildFlagWalker("use_mocks"), &buildFlagConf{}, `build flags error: malformed entry "use_mocks"`},
 		{"entry without key", newBuildFlagWalker("=true"), &buildFlagConf{}, "malformed entry"},
 		{"blank flags", newBuildFlagWalker("   "), &buildFlagConf{}, "malformed entry"},
 		{"flag set twice", newBuildFlagWalker("use_mocks=true,use_mocks=false"), &buildFlagConf{}, `flag "use_mocks" is set twice`},
-		{"value is not a boolean", newBuildFlagWalker("use_mocks=yes"), &buildFlagConf{}, `build flags: value of "use_mocks": "yes" is not a boolean`},
-		{"no mapstructure tag", newBuildFlagWalker(""), &missingKeyConf{}, "field UseMocks needs a mapstructure tag"},
-		{"unsupported type", newBuildFlagWalker(""), &unsupportedTypeConf{}, "field Replicas has unsupported type int"},
-		{"unsupported type in a nested struct", newBuildFlagWalker(""), &nestedErrorConf{}, "build flags: field Replicas has unsupported type int"},
+		{"value is not a boolean", newBuildFlagWalker("use_mocks=yes"), &buildFlagConf{}, `build flags error: value of "use_mocks": "yes" is not a boolean`},
+		{"no mapstructure tag", newBuildFlagWalker("edition=enterprise"), &missingKeyConf{}, "field UseMocks needs a mapstructure tag"},
+		{"unsupported type", newBuildFlagWalker("edition=enterprise"), &unsupportedTypeConf{}, "field Replicas has unsupported type int"},
+		{"unsupported type in a nested struct", newBuildFlagWalker("edition=enterprise"), &nestedErrorConf{}, "build flags error: field Replicas has unsupported type int"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
