@@ -4811,12 +4811,7 @@
         "required": false,
         "description": "Selects which installation instructions are returned in installationStr.\nhelm returns the Helm commands. installer returns the runai-installer script, which requires cluster version 3.0 or above.\n",
         "schema": {
-          "type": "string",
-          "enum": [
-            "installer",
-            "helm"
-          ],
-          "default": "helm"
+          "$ref": "#/components/schemas/ClusterInstallationTypeEnum"
         }
       },
       "clusterIds": {
@@ -7609,6 +7604,16 @@
             ]
           }
         }
+      },
+      "ClusterInstallationTypeEnum": {
+        "type": "string",
+        "enum": [
+          "installer",
+          "helm"
+        ],
+        "description": "Selects which installation instructions are returned in installationStr.\nhelm returns the Helm commands. installer returns the runai-installer script, which requires cluster version 3.0 or above.\n",
+        "default": "helm",
+        "example": "helm"
       },
       "ClusterInstallationInfoResponse": {
         "type": "object",

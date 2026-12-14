@@ -458,25 +458,21 @@ func (s *ClustersApiService) getClusterInstallationInfo(ctx context.Context, clu
 	return clusterInstallationInfo{name: cluster.Name, ingressClass: ingressClass, lastLiveness: cluster.LastLiveness}, nil
 }
 
-const (
-	installationTypeHelm      = "helm"
-	installationTypeInstaller = "installer"
-)
-
-func (s *ClustersApiService) GetClusterInstallInfoByUuid(ctx context.Context, clusterUuid string, version string, remoteClusterUrl string, installationType string) (api.ImplResponse, error) {
+func (s *ClustersApiService) GetClusterInstallInfoByUuid(ctx context.Context, clusterUuid string, version string, remoteClusterUrl string, installationType api.ClusterInstallationTypeEnum) (api.ImplResponse, error) {
+	// The generated handler only casts an optional query enum, so an unset value arrives empty and an unknown one unchecked.
 	if installationType == "" {
-		installationType = installationTypeHelm
+		installationType = api.CLUSTERINSTALLATIONTYPEENUM_HELM
 	}
-	if installationType != installationTypeHelm && installationType != installationTypeInstaller {
+	if !installationType.IsValid() {
 		return NewErrorResponse(&api.Error{
 			Code:    http.StatusBadRequest,
 			Message: fmt.Sprintf("Unsupported installationType %q", installationType),
 		}), nil
 	}
-	if installationType == installationTypeInstaller && !clusterinstallation.SupportsGuidedInstallation(version) {
+	if installationType == api.CLUSTERINSTALLATIONTYPEENUM_INSTALLER && !clusterinstallation.SupportsGuidedInstallation(version) {
 		return NewErrorResponse(&api.Error{
 			Code:    http.StatusBadRequest,
-			Message: fmt.Sprintf("installationType %q requires cluster version %s or above", installationTypeInstaller, clusterinstallation.MinVersionForGuidedInstallation),
+			Message: fmt.Sprintf("installationType %q requires cluster version %s or above", installationType, clusterinstallation.MinVersionForGuidedInstallation),
 		}), nil
 	}
 
@@ -534,11 +530,12 @@ func (s *ClustersApiService) GetClusterInstallInfoByUuid(ctx context.Context, cl
 		Version:              version,
 	}
 
-	var installStr string
-	if installationType == installationTypeInstaller {
-		installStr = s.clusterInstallService.GetGuidedInstallationString(&installationData)
-	} else {
-		installStr = s.clusterInstallService.GetInstallationString(&installationData)
+	installStr, err := s.clusterInstallService.GetInstallationString(installationType, &installationData)
+	if err != nil {
+		return NewErrorResponse(&api.Error{
+			Code:    http.StatusInternalServerError,
+			Message: "Failed to build the installation instructions",
+		}), nil
 	}
 	res := api.ClusterInstallationInfoResponse{
 		InstallationStr: installStr,

@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/Masterminds/semver/v3"
+	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/internal/generated/pkg/api"
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/config"
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/logging"
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/runaictx"
@@ -83,8 +84,8 @@ func privateHelmRepo(installationConfig *config.Installation) HelmRepo {
 
 type ClusterInstallService interface {
 	GetClusterSupportedVersions(ctx context.Context, config *config.Installation) (map[string]string, error)
-	GetInstallationString(data *InstallationData) string
-	GetGuidedInstallationString(data *InstallationData) string
+	// GetInstallationString renders the install instructions for the requested installation type.
+	GetInstallationString(installationType api.ClusterInstallationTypeEnum, data *InstallationData) (string, error)
 	// GetHelmRepoForVersion returns the repository whose chart should be installed for the given cluster version.
 	GetHelmRepoForVersion(ctx context.Context, config *config.Installation, version string) HelmRepo
 }
@@ -99,7 +100,15 @@ func NewClusterInstallService(helmAction HelmActions) ClusterInstallService {
 	}
 }
 
-func (v *ClusterInstallServiceImpl) GetInstallationString(data *InstallationData) string {
+func (v *ClusterInstallServiceImpl) GetInstallationString(installationType api.ClusterInstallationTypeEnum, data *InstallationData) (string, error) {
+	installer, err := NewInstallerFactory(installationType)
+	if err != nil {
+		return "", err
+	}
+	return installer.Render(data), nil
+}
+
+func (h HelmInstaller) Render(data *InstallationData) string {
 	data.RepositoryName = runaiRepoIdentifier
 	data.IngressClassFlag = buildIngressClassFlag(data.IngressClass, data.LastLiveness, data.Version)
 	data.FipsModeFlag = buildFipsModeFlag(data.FipsMode)

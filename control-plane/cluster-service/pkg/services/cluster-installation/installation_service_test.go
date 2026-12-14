@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/internal/generated/pkg/api"
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/config"
 	clusterinstallation "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/services/cluster-installation"
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/services/cluster-installation/mocks"
@@ -18,6 +19,20 @@ import (
 	. "github.com/onsi/gomega"
 	"github.com/stretchr/testify/mock"
 )
+
+func instructions(svc clusterinstallation.ClusterInstallService, installationType api.ClusterInstallationTypeEnum, data *clusterinstallation.InstallationData) string {
+	out, err := svc.GetInstallationString(installationType, data)
+	Expect(err).NotTo(HaveOccurred())
+	return out
+}
+
+func helmInstructions(svc clusterinstallation.ClusterInstallService, data *clusterinstallation.InstallationData) string {
+	return instructions(svc, api.CLUSTERINSTALLATIONTYPEENUM_HELM, data)
+}
+
+func guidedInstructions(svc clusterinstallation.ClusterInstallService, data *clusterinstallation.InstallationData) string {
+	return instructions(svc, api.CLUSTERINSTALLATIONTYPEENUM_INSTALLER, data)
+}
 
 var _ = Describe("ClusterVersionList", func() {
 	Context("getVersionList", func() {
@@ -98,7 +113,7 @@ helm upgrade -i runai-cluster runai/runai-cluster -n runai \
 
 			helmActions := mocks.NewHelmActions(GinkgoT())
 			versionHandler := clusterinstallation.NewClusterInstallService(helmActions)
-			actualInstallationStr := versionHandler.GetInstallationString(data)
+			actualInstallationStr := helmInstructions(versionHandler, data)
 
 			// Assert
 			Expect(actualInstallationStr).To(Equal(expectedInstallationStr))
@@ -124,7 +139,7 @@ helm upgrade -i runai-cluster runai/runai-cluster -n runai \
 --set cluster.url=test-cluster-url --version=">0.0.0-0" --create-namespace`
 			helmActions := mocks.NewHelmActions(GinkgoT())
 			versionHandler := clusterinstallation.NewClusterInstallService(helmActions)
-			actualInstallationStr := versionHandler.GetInstallationString(data)
+			actualInstallationStr := helmInstructions(versionHandler, data)
 
 			// Assert
 			Expect(actualInstallationStr).To(Equal(expectedInstallationStr))
@@ -156,7 +171,7 @@ helm upgrade -i runai-cluster runai/runai-cluster -n runai \
 
 			helmActions := mocks.NewHelmActions(GinkgoT())
 			versionHandler := clusterinstallation.NewClusterInstallService(helmActions)
-			actualInstallationStr := versionHandler.GetInstallationString(data)
+			actualInstallationStr := helmInstructions(versionHandler, data)
 
 			Expect(actualInstallationStr).To(Equal(expectedInstallationStr))
 		})
@@ -185,7 +200,7 @@ helm upgrade -i runai-cluster runai/runai-cluster -n runai \
 
 			helmActions := mocks.NewHelmActions(GinkgoT())
 			versionHandler := clusterinstallation.NewClusterInstallService(helmActions)
-			actualInstallationStr := versionHandler.GetInstallationString(data)
+			actualInstallationStr := helmInstructions(versionHandler, data)
 
 			Expect(actualInstallationStr).To(Equal(expectedInstallationStr))
 		})
@@ -212,7 +227,7 @@ helm upgrade -i runai-cluster runai/runai-cluster -n runai \
 
 			helmActions := mocks.NewHelmActions(GinkgoT())
 			versionHandler := clusterinstallation.NewClusterInstallService(helmActions)
-			actualInstallationStr := versionHandler.GetInstallationString(data)
+			actualInstallationStr := helmInstructions(versionHandler, data)
 
 			Expect(actualInstallationStr).To(Equal(expectedInstallationStr))
 		})
@@ -245,7 +260,7 @@ helm upgrade -i runai-cluster runai/runai-cluster -n runai \
 				versionHandler := clusterinstallation.NewClusterInstallService(helmActions)
 
 				// Act
-				actualInstallationStr := versionHandler.GetInstallationString(data)
+				actualInstallationStr := helmInstructions(versionHandler, data)
 
 				// Assert
 				Expect(actualInstallationStr).To(Equal(expectedInstallationStr))
@@ -276,7 +291,7 @@ helm upgrade -i runai-cluster runai/runai-cluster -n runai \
 				versionHandler := clusterinstallation.NewClusterInstallService(helmActions)
 
 				// Act
-				actualInstallationStr := versionHandler.GetInstallationString(data)
+				actualInstallationStr := helmInstructions(versionHandler, data)
 
 				// Assert
 				Expect(actualInstallationStr).To(Equal(expectedInstallationStr))
@@ -306,7 +321,7 @@ helm upgrade -i runai-cluster runai/runai-cluster -n runai \
 				versionHandler := clusterinstallation.NewClusterInstallService(helmActions)
 
 				// Act
-				actualInstallationStr := versionHandler.GetInstallationString(data)
+				actualInstallationStr := helmInstructions(versionHandler, data)
 
 				// Assert
 				Expect(actualInstallationStr).To(Equal(expectedInstallationStr))
@@ -336,7 +351,7 @@ helm upgrade -i runai-cluster runai/runai-cluster -n runai \
 				versionHandler := clusterinstallation.NewClusterInstallService(helmActions)
 
 				// Act
-				actualInstallationStr := versionHandler.GetInstallationString(data)
+				actualInstallationStr := helmInstructions(versionHandler, data)
 
 				// Assert
 				Expect(actualInstallationStr).To(Equal(expectedInstallationStr))
@@ -366,20 +381,20 @@ helm upgrade -i runai-cluster runai/runai-cluster -n runai \
 
 			It("should include the custom CA flag when the control plane uses a local CA", func() {
 				svc := clusterinstallation.NewClusterInstallService(mocks.NewHelmActions(GinkgoT()))
-				Expect(svc.GetInstallationString(baseData(true))).To(Equal(prefix + ` \
+				Expect(helmInstructions(svc, baseData(true))).To(Equal(prefix + ` \
 --set global.customCA.enabled=true`))
 			})
 
 			It("should not include the custom CA flag when the control plane has no local CA", func() {
 				svc := clusterinstallation.NewClusterInstallService(mocks.NewHelmActions(GinkgoT()))
-				Expect(svc.GetInstallationString(baseData(false))).To(Equal(prefix))
+				Expect(helmInstructions(svc, baseData(false))).To(Equal(prefix))
 			})
 
 			It("should place the custom CA flag after the fips mode flag", func() {
 				data := baseData(true)
 				data.FipsMode = "on"
 				svc := clusterinstallation.NewClusterInstallService(mocks.NewHelmActions(GinkgoT()))
-				Expect(svc.GetInstallationString(data)).To(Equal(prefix + ` \
+				Expect(helmInstructions(svc, data)).To(Equal(prefix + ` \
 --set global.fipsMode=on \
 --set global.customCA.enabled=true`))
 			})
@@ -409,7 +424,7 @@ helm upgrade -i runai-cluster runai/runai-cluster -n runai \
 
 				helmActions := mocks.NewHelmActions(GinkgoT())
 				versionHandler := clusterinstallation.NewClusterInstallService(helmActions)
-				actualInstallationStr := versionHandler.GetInstallationString(data)
+				actualInstallationStr := helmInstructions(versionHandler, data)
 
 				Expect(actualInstallationStr).To(Equal(expectedInstallationStr))
 			})
@@ -437,7 +452,7 @@ helm upgrade -i runai-cluster runai/runai-cluster -n runai \
 
 				helmActions := mocks.NewHelmActions(GinkgoT())
 				versionHandler := clusterinstallation.NewClusterInstallService(helmActions)
-				actualInstallationStr := versionHandler.GetInstallationString(data)
+				actualInstallationStr := helmInstructions(versionHandler, data)
 
 				Expect(actualInstallationStr).To(Equal(expectedInstallationStr))
 			})
@@ -464,7 +479,7 @@ helm upgrade -i runai-cluster runai/runai-cluster -n runai \
 
 				helmActions := mocks.NewHelmActions(GinkgoT())
 				versionHandler := clusterinstallation.NewClusterInstallService(helmActions)
-				actualInstallationStr := versionHandler.GetInstallationString(data)
+				actualInstallationStr := helmInstructions(versionHandler, data)
 
 				Expect(actualInstallationStr).To(Equal(expectedInstallationStr))
 			})
@@ -499,7 +514,7 @@ helm upgrade -i runai-cluster runai/runai-cluster -n runai \
 				versionHandler := clusterinstallation.NewClusterInstallService(helmActions)
 
 				// Act
-				actualInstallationStr := versionHandler.GetInstallationString(data)
+				actualInstallationStr := helmInstructions(versionHandler, data)
 
 				// Assert
 				Expect(actualInstallationStr).To(Equal(expectedInstallationStr))
@@ -533,7 +548,7 @@ helm upgrade -i runai-cluster runai/runai-cluster -n runai \
 				versionHandler := clusterinstallation.NewClusterInstallService(helmActions)
 
 				// Act
-				actualInstallationStr := versionHandler.GetInstallationString(data)
+				actualInstallationStr := helmInstructions(versionHandler, data)
 
 				// Assert
 				Expect(actualInstallationStr).To(Equal(expectedInstallationStr))
@@ -565,7 +580,7 @@ helm upgrade -i runai-cluster runai/runai-cluster -n runai \
 				versionHandler := clusterinstallation.NewClusterInstallService(helmActions)
 
 				// Act
-				actualInstallationStr := versionHandler.GetInstallationString(data)
+				actualInstallationStr := helmInstructions(versionHandler, data)
 
 				// Assert
 				Expect(actualInstallationStr).To(Equal(expectedInstallationStr))
@@ -598,7 +613,7 @@ helm upgrade -i runai-cluster runai/runai-cluster -n runai \
 				versionHandler := clusterinstallation.NewClusterInstallService(helmActions)
 
 				// Act
-				actualInstallationStr := versionHandler.GetInstallationString(data)
+				actualInstallationStr := helmInstructions(versionHandler, data)
 
 				// Assert
 				Expect(actualInstallationStr).To(Equal(expectedInstallationStr))
@@ -624,7 +639,7 @@ var _ = Describe("GetGuidedInstallationString", func() {
 			BootstrapToken:   "secret-token",
 		}
 
-		result := service.GetGuidedInstallationString(data)
+		result := guidedInstructions(service, data)
 
 		Expect(result).To(Equal(`cat > cluster.yaml <<'EOF'
 install:
@@ -654,7 +669,7 @@ EOF
 
 	DescribeTable("version gate",
 		func(version string, supported bool) {
-			result := service.GetGuidedInstallationString(&clusterinstallation.InstallationData{Version: version})
+			result := guidedInstructions(service, &clusterinstallation.InstallationData{Version: version})
 
 			if supported {
 				Expect(result).To(ContainSubstring("./runai-installer install"))
@@ -678,7 +693,7 @@ EOF
 	It("leaves the FIPS values out when FIPS mode is off", func() {
 		data := &clusterinstallation.InstallationData{Version: "3.1.0", FipsMode: "off"}
 
-		Expect(service.GetGuidedInstallationString(data)).NotTo(ContainSubstring("fipsMode"))
+		Expect(guidedInstructions(service, data)).NotTo(ContainSubstring("fipsMode"))
 	})
 
 	It("quotes values that are not plain YAML scalars", func() {
@@ -687,7 +702,7 @@ EOF
 			ClusterName: "evil\nEOF\nrm -rf /",
 		}
 
-		result := service.GetGuidedInstallationString(data)
+		result := guidedInstructions(service, data)
 
 		Expect(result).To(ContainSubstring("  version: <VERSION>\n"))
 		Expect(result).To(ContainSubstring(`  name: "evil\nEOF\nrm -rf /"`))
@@ -698,7 +713,7 @@ EOF
 		func(name string) {
 			data := &clusterinstallation.InstallationData{Version: "3.1.0", ClusterName: name}
 
-			Expect(service.GetGuidedInstallationString(data)).To(ContainSubstring(`  name: "` + name + `"` + "\n"))
+			Expect(guidedInstructions(service, data)).To(ContainSubstring(`  name: "` + name + `"` + "\n"))
 		},
 		Entry("null", "null"),
 		Entry("true", "true"),
@@ -709,7 +724,7 @@ EOF
 		func(host string, expected string) {
 			data := &clusterinstallation.InstallationData{Version: "3.1.0", Host: host}
 
-			Expect(service.GetGuidedInstallationString(data)).To(ContainSubstring("  controlPlaneUrl: " + expected + "\n"))
+			Expect(guidedInstructions(service, data)).To(ContainSubstring("  controlPlaneUrl: " + expected + "\n"))
 		},
 		Entry("bare host", "tenant.example.com", "https://tenant.example.com"),
 		Entry("https URL", "https://tenant.example.com", "https://tenant.example.com"),
@@ -721,14 +736,14 @@ EOF
 		liveness := time.Now()
 		data := &clusterinstallation.InstallationData{Version: "3.1.0", IngressClass: &reported, LastLiveness: &liveness}
 
-		Expect(service.GetGuidedInstallationString(data)).To(ContainSubstring("    className: nginx\n"))
+		Expect(guidedInstructions(service, data)).To(ContainSubstring("    className: nginx\n"))
 	})
 
 	DescribeTable("reads the domain from the cluster URL",
 		func(clusterUrl string, expected string) {
 			data := &clusterinstallation.InstallationData{Version: "3.1.0", RemoteClusterUrl: clusterUrl}
 
-			Expect(service.GetGuidedInstallationString(data)).To(ContainSubstring("  domain: " + expected + "\n"))
+			Expect(guidedInstructions(service, data)).To(ContainSubstring("  domain: " + expected + "\n"))
 		},
 		Entry("bare host", "tenant.example.com", "tenant.example.com"),
 		Entry("https URL", "https://tenant.example.com", "tenant.example.com"),
@@ -737,20 +752,20 @@ EOF
 	It("writes the configured FIPS mode as a string", func() {
 		data := &clusterinstallation.InstallationData{Version: "3.1.0", FipsMode: "only", BootstrapToken: "secret-token"}
 
-		Expect(service.GetGuidedInstallationString(data)).To(ContainSubstring("  bootstrapToken: secret-token\n  customHelmValues:\n    global:\n      fipsMode: only\n"))
+		Expect(guidedInstructions(service, data)).To(ContainSubstring("  bootstrapToken: secret-token\n  customHelmValues:\n    global:\n      fipsMode: only\n"))
 	})
 
 	It("omits the FIPS block when no mode is configured", func() {
 		data := &clusterinstallation.InstallationData{Version: "3.1.0"}
 
-		Expect(service.GetGuidedInstallationString(data)).NotTo(ContainSubstring("fipsMode"))
+		Expect(guidedInstructions(service, data)).NotTo(ContainSubstring("fipsMode"))
 	})
 
 	DescribeTable("resolves a non-concrete version to the control plane version",
 		func(requested string, current string, expected string) {
 			data := &clusterinstallation.InstallationData{Version: requested, CurrentVersion: current}
 
-			Expect(service.GetGuidedInstallationString(data)).To(ContainSubstring("  version: " + expected + "\n"))
+			Expect(guidedInstructions(service, data)).To(ContainSubstring("  version: " + expected + "\n"))
 		},
 		Entry("latest constraint", ">0.0.0-0", "3.1.2", "3.1.2"),
 		Entry("concrete version wins", "3.1.0", "3.1.2", "3.1.0"),
@@ -761,6 +776,24 @@ EOF
 	It("falls back to a placeholder domain when the cluster URL has no host", func() {
 		data := &clusterinstallation.InstallationData{Version: "3.1.0", RemoteClusterUrl: ""}
 
-		Expect(service.GetGuidedInstallationString(data)).To(ContainSubstring("  domain: cluster.example.com\n"))
+		Expect(guidedInstructions(service, data)).To(ContainSubstring("  domain: cluster.example.com\n"))
+	})
+})
+
+var _ = Describe("NewInstallerFactory", func() {
+	DescribeTable("returns the installer of the requested type",
+		func(installationType api.ClusterInstallationTypeEnum, expected clusterinstallation.Installer) {
+			installer, err := clusterinstallation.NewInstallerFactory(installationType)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(installer).To(BeAssignableToTypeOf(expected))
+		},
+		Entry("helm", api.CLUSTERINSTALLATIONTYPEENUM_HELM, clusterinstallation.HelmInstaller{}),
+		Entry("installer", api.CLUSTERINSTALLATIONTYPEENUM_INSTALLER, clusterinstallation.GuidedInstaller{}),
+		Entry("empty defaults to helm", api.ClusterInstallationTypeEnum(""), clusterinstallation.HelmInstaller{}),
+	)
+
+	It("rejects an unknown type", func() {
+		_, err := clusterinstallation.NewInstallerFactory(api.ClusterInstallationTypeEnum("docker"))
+		Expect(err).To(HaveOccurred())
 	})
 })

@@ -4058,6 +4058,16 @@ components:
         - cloud.provider.com/topology-block
         - cloud.provider.com/topology-rack
         - kubernetes.io/hostname
+    ClusterInstallationTypeEnum:
+      type: string
+      enum:
+        - installer
+        - helm
+      description: |
+        Selects which installation instructions are returned in installationStr.
+        helm returns the Helm commands. installer returns the runai-installer script, which requires cluster version 3.0 or above.
+      default: helm
+      example: helm
     ClusterInstallationInfoResponse:
       type: object
       required:
@@ -6465,11 +6475,7 @@ components:
         Selects which installation instructions are returned in installationStr.
         helm returns the Helm commands. installer returns the runai-installer script, which requires cluster version 3.0 or above.
       schema:
-        type: string
-        enum:
-          - installer
-          - helm
-        default: helm
+        $ref: '#/components/schemas/ClusterInstallationTypeEnum'
     FilterByCluster:
       name: clusterId
       in: query

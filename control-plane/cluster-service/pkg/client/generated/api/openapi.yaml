@@ -4051,11 +4051,7 @@ paths:
         name: installationType
         required: false
         schema:
-          default: helm
-          enum:
-          - installer
-          - helm
-          type: string
+          $ref: '#/components/schemas/ClusterInstallationTypeEnum'
         style: form
       responses:
         "200":
@@ -6678,11 +6674,7 @@ components:
       name: installationType
       required: false
       schema:
-        default: helm
-        enum:
-        - installer
-        - helm
-        type: string
+        $ref: '#/components/schemas/ClusterInstallationTypeEnum'
       style: form
     clusterIds:
       description: The clusters Ids of the current request.
@@ -9823,6 +9815,16 @@ components:
       - domain
       - version
       type: object
+    ClusterInstallationTypeEnum:
+      default: helm
+      description: |
+        Selects which installation instructions are returned in installationStr.
+        helm returns the Helm commands. installer returns the runai-installer script, which requires cluster version 3.0 or above.
+      enum:
+      - installer
+      - helm
+      example: helm
+      type: string
     ClusterInstallationInfoResponse:
       example:
         installationStr: helm upgrade -i runai-cluster runai/runai-cluster -n runai

@@ -327,7 +327,7 @@ func main() {
 	clusterUuid := "9f55255e-11ed-47c7-acef-fc4054768dbc" // string | The Universally Unique Identifier (UUID) of the cluster.
 	version := "2.16" // string | The cluster version to install
 	remoteClusterUrl := "https://cluster.runai" // string | The remote URL of the runai cluster (optional)
-	installationType := "installationType_example" // string | Selects which installation instructions are returned in installationStr. helm returns the Helm commands. installer returns the runai-installer script, which requires cluster version 3.0 or above.  (optional) (default to "helm")
+	installationType := openapiclient.ClusterInstallationTypeEnum("installer") // ClusterInstallationTypeEnum | Selects which installation instructions are returned in installationStr. helm returns the Helm commands. installer returns the runai-installer script, which requires cluster version 3.0 or above.  (optional) (default to "helm")
 
 	configuration := openapiclient.NewConfiguration()
 	apiClient := openapiclient.NewAPIClient(configuration)
@@ -359,7 +359,7 @@ Name | Type | Description  | Notes
 
  **version** | **string** | The cluster version to install | 
  **remoteClusterUrl** | **string** | The remote URL of the runai cluster | 
- **installationType** | **string** | Selects which installation instructions are returned in installationStr. helm returns the Helm commands. installer returns the runai-installer script, which requires cluster version 3.0 or above.  | [default to &quot;helm&quot;]
+ **installationType** | [**ClusterInstallationTypeEnum**](ClusterInstallationTypeEnum.md) | Selects which installation instructions are returned in installationStr. helm returns the Helm commands. installer returns the runai-installer script, which requires cluster version 3.0 or above.  | [default to &quot;helm&quot;]
 
 ### Return type
 

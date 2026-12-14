@@ -949,7 +949,7 @@ type ApiGetClusterInstallInfoByUuidRequest struct {
 	clusterUuid      string
 	version          *string
 	remoteClusterUrl *string
-	installationType *string
+	installationType *ClusterInstallationTypeEnum
 }
 
 // The cluster version to install
@@ -965,7 +965,7 @@ func (r ApiGetClusterInstallInfoByUuidRequest) RemoteClusterUrl(remoteClusterUrl
 }
 
 // Selects which installation instructions are returned in installationStr. helm returns the Helm commands. installer returns the runai-installer script, which requires cluster version 3.0 or above.
-func (r ApiGetClusterInstallInfoByUuidRequest) InstallationType(installationType string) ApiGetClusterInstallInfoByUuidRequest {
+func (r ApiGetClusterInstallInfoByUuidRequest) InstallationType(installationType ClusterInstallationTypeEnum) ApiGetClusterInstallInfoByUuidRequest {
 	r.installationType = &installationType
 	return r
 }
@@ -1029,7 +1029,7 @@ func (a *ClustersAPIService) GetClusterInstallInfoByUuidExecute(r ApiGetClusterI
 	if r.installationType != nil {
 		parameterAddToHeaderOrQuery(localVarQueryParams, "installationType", r.installationType, "form", "")
 	} else {
-		var defaultValue string = "helm"
+		var defaultValue ClusterInstallationTypeEnum = "helm"
 		r.installationType = &defaultValue
 	}
 	// to determine the Content-Type header

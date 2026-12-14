@@ -5,8 +5,4 @@ description: |
   Selects which installation instructions are returned in installationStr.
   helm returns the Helm commands. installer returns the runai-installer script, which requires cluster version 3.0 or above.
 schema:
-  type: string
-  enum:
-    - installer
-    - helm
-  default: helm
+  $ref: "../../schemas/Clusters/ClusterInstallationTypeEnum.yaml"

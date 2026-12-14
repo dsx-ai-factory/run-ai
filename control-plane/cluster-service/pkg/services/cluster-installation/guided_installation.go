@@ -42,7 +42,7 @@ type guidedInstallationData struct {
 	FipsMode        string
 }
 
-func (v *ClusterInstallServiceImpl) GetGuidedInstallationString(data *InstallationData) string {
+func (g GuidedInstaller) Render(data *InstallationData) string {
 	if !SupportsGuidedInstallation(data.Version) {
 		return ""
 	}

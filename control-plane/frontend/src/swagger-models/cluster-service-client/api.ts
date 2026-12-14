@@ -776,6 +776,20 @@ export interface ClusterInstallationInfoResponse {
     'clientSecret'?: string | null;
 }
 /**
+ * Selects which installation instructions are returned in installationStr. helm returns the Helm commands. installer returns the runai-installer script, which requires cluster version 3.0 or above. 
+ * @export
+ * @enum {string}
+ */
+
+export const ClusterInstallationTypeEnum = {
+    Installer: 'installer',
+    Helm: 'helm'
+} as const;
+
+export type ClusterInstallationTypeEnum = typeof ClusterInstallationTypeEnum[keyof typeof ClusterInstallationTypeEnum];
+
+
+/**
  * 
  * @export
  * @interface ClusterLivenessSyncRequest
@@ -5783,11 +5797,11 @@ export const ClustersApiAxiosParamCreator = function (configuration?: Configurat
          * @param {string} clusterUuid The Universally Unique Identifier (UUID) of the cluster.
          * @param {string} version The cluster version to install
          * @param {string} [remoteClusterUrl] The remote URL of the runai cluster
-         * @param {'installer' | 'helm'} [installationType] Selects which installation instructions are returned in installationStr. helm returns the Helm commands. installer returns the runai-installer script, which requires cluster version 3.0 or above. 
+         * @param {ClusterInstallationTypeEnum} [installationType] Selects which installation instructions are returned in installationStr. helm returns the Helm commands. installer returns the runai-installer script, which requires cluster version 3.0 or above. 
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        getClusterInstallInfoByUuid: async (clusterUuid: string, version: string, remoteClusterUrl?: string, installationType?: 'installer' | 'helm', options: AxiosRequestConfig = {}): Promise<RequestArgs> => {
+        getClusterInstallInfoByUuid: async (clusterUuid: string, version: string, remoteClusterUrl?: string, installationType?: ClusterInstallationTypeEnum, options: AxiosRequestConfig = {}): Promise<RequestArgs> => {
             // verify required parameter 'clusterUuid' is not null or undefined
             assertParamExists('getClusterInstallInfoByUuid', 'clusterUuid', clusterUuid)
             // verify required parameter 'version' is not null or undefined
@@ -6466,11 +6480,11 @@ export const ClustersApiFp = function(configuration?: Configuration) {
          * @param {string} clusterUuid The Universally Unique Identifier (UUID) of the cluster.
          * @param {string} version The cluster version to install
          * @param {string} [remoteClusterUrl] The remote URL of the runai cluster
-         * @param {'installer' | 'helm'} [installationType] Selects which installation instructions are returned in installationStr. helm returns the Helm commands. installer returns the runai-installer script, which requires cluster version 3.0 or above. 
+         * @param {ClusterInstallationTypeEnum} [installationType] Selects which installation instructions are returned in installationStr. helm returns the Helm commands. installer returns the runai-installer script, which requires cluster version 3.0 or above. 
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        async getClusterInstallInfoByUuid(clusterUuid: string, version: string, remoteClusterUrl?: string, installationType?: 'installer' | 'helm', options?: AxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ClusterInstallationInfoResponse>> {
+        async getClusterInstallInfoByUuid(clusterUuid: string, version: string, remoteClusterUrl?: string, installationType?: ClusterInstallationTypeEnum, options?: AxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ClusterInstallationInfoResponse>> {
             const localVarAxiosArgs = await localVarAxiosParamCreator.getClusterInstallInfoByUuid(clusterUuid, version, remoteClusterUrl, installationType, options);
             return createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration);
         },
@@ -6687,11 +6701,11 @@ export const ClustersApiFactory = function (configuration?: Configuration, baseP
          * @param {string} clusterUuid The Universally Unique Identifier (UUID) of the cluster.
          * @param {string} version The cluster version to install
          * @param {string} [remoteClusterUrl] The remote URL of the runai cluster
-         * @param {'installer' | 'helm'} [installationType] Selects which installation instructions are returned in installationStr. helm returns the Helm commands. installer returns the runai-installer script, which requires cluster version 3.0 or above. 
+         * @param {ClusterInstallationTypeEnum} [installationType] Selects which installation instructions are returned in installationStr. helm returns the Helm commands. installer returns the runai-installer script, which requires cluster version 3.0 or above. 
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        getClusterInstallInfoByUuid(clusterUuid: string, version: string, remoteClusterUrl?: string, installationType?: 'installer' | 'helm', options?: any): AxiosPromise<ClusterInstallationInfoResponse> {
+        getClusterInstallInfoByUuid(clusterUuid: string, version: string, remoteClusterUrl?: string, installationType?: ClusterInstallationTypeEnum, options?: any): AxiosPromise<ClusterInstallationInfoResponse> {
             return localVarFp.getClusterInstallInfoByUuid(clusterUuid, version, remoteClusterUrl, installationType, options).then((request) => request(axios, basePath));
         },
         /**
@@ -6902,12 +6916,12 @@ export class ClustersApi extends BaseAPI {
      * @param {string} clusterUuid The Universally Unique Identifier (UUID) of the cluster.
      * @param {string} version The cluster version to install
      * @param {string} [remoteClusterUrl] The remote URL of the runai cluster
-     * @param {'installer' | 'helm'} [installationType] Selects which installation instructions are returned in installationStr. helm returns the Helm commands. installer returns the runai-installer script, which requires cluster version 3.0 or above. 
+     * @param {ClusterInstallationTypeEnum} [installationType] Selects which installation instructions are returned in installationStr. helm returns the Helm commands. installer returns the runai-installer script, which requires cluster version 3.0 or above. 
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
      * @memberof ClustersApi
      */
-    public getClusterInstallInfoByUuid(clusterUuid: string, version: string, remoteClusterUrl?: string, installationType?: 'installer' | 'helm', options?: AxiosRequestConfig) {
+    public getClusterInstallInfoByUuid(clusterUuid: string, version: string, remoteClusterUrl?: string, installationType?: ClusterInstallationTypeEnum, options?: AxiosRequestConfig) {
         return ClustersApiFp(this.configuration).getClusterInstallInfoByUuid(clusterUuid, version, remoteClusterUrl, installationType, options).then((request) => request(this.axios, this.basePath));
     }
 

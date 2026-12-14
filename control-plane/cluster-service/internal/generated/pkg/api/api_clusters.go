@@ -1742,14 +1742,12 @@ func (c *ClustersAPIController) GetClusterInstallInfoByUuid(w http.ResponseWrite
 		remoteClusterUrlParam = param
 	} else {
 	}
-	var installationTypeParam string
+	var installationTypeParam ClusterInstallationTypeEnum
 	if query.Has("installationType") {
-		param := query.Get("installationType")
+		param := ClusterInstallationTypeEnum(query.Get("installationType"))
 
 		installationTypeParam = param
 	} else {
-		param := "helm"
-		installationTypeParam = param
 	}
 	result, err := c.service.GetClusterInstallInfoByUuid(r.Context(), clusterUuidParam, versionParam, remoteClusterUrlParam, installationTypeParam)
 	// If an error occurred, encode the error with the status code

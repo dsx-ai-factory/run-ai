@@ -29859,6 +29859,18 @@ components:
           type: object
           allOf:
             - $ref: '#/components/schemas/ClusterReportedStatus'
+    ClusterInstallationTypeEnum:
+      type: string
+      enum:
+        - installer
+        - helm
+      description: >
+        Selects which installation instructions are returned in installationStr.
+
+        helm returns the Helm commands. installer returns the runai-installer
+        script, which requires cluster version 3.0 or above.
+      default: helm
+      example: helm
     ClusterInstallationInfoResponse:
       type: object
       required:
@@ -62705,11 +62717,7 @@ components:
         helm returns the Helm commands. installer returns the runai-installer
         script, which requires cluster version 3.0 or above.
       schema:
-        type: string
-        enum:
-          - installer
-          - helm
-        default: helm
+        $ref: '#/components/schemas/ClusterInstallationTypeEnum'
     clusterIds:
       name: clusterId
       in: query
