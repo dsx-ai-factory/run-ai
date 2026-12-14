@@ -22,6 +22,14 @@ import (
 // it, so MutateResource copies it down as the label the restore webhook selects by.
 const optInAnnotation = "run.ai/snapshot"
 
+const (
+	// profileAnnotation, on an opted-in workload, names how its engine says it
+	// is safe to capture and learns it was restored. It has no default.
+	profileAnnotation = "run.ai/snapshots-profile"
+	// profileFiles is Snapshot's sentinel files, and the only profile so far.
+	profileFiles = "files"
+)
+
 // errIneligible is reported: the workload asked for snapshots, and cannot have them.
 var errIneligible = errors.New("snapshots are off for this workload")
 
@@ -29,6 +37,11 @@ var errIneligible = errors.New("snapshots are off for this workload")
 // restored, or errIneligible with the first check it fails. Callers check
 // optedIn first.
 func checkEligibility(ctx context.Context, template *unstructured.Unstructured, karta *kartav1alpha1.Karta) error {
+	if profile := template.GetAnnotations()[profileAnnotation]; profile != profileFiles {
+		return fmt.Errorf("%w: its %s annotation must be %q, not %q",
+			errIneligible, profileAnnotation, profileFiles, profile)
+	}
+
 	instances, err := podTemplates(ctx, template, karta)
 	if err != nil {
 		return err

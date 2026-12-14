@@ -28,7 +28,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
-var optIn = map[string]string{optInAnnotation: "true"}
+var optIn = map[string]string{optInAnnotation: "true", profileAnnotation: profileFiles}
 
 var _ = Describe("Status", func() {
 	var ctx context.Context
@@ -85,6 +85,14 @@ var _ = Describe("Status", func() {
 				return deployment(optIn, gpu, withStartupProbe(withSeccomp(sidecar, ownProfile)))
 			},
 			dromosv1alpha1.PluginPhaseReady, ReasonEnabled, ""),
+		Entry("no profile", deploymentKarta(),
+			func() *unstructured.Unstructured { return deployment(map[string]string{optInAnnotation: "true"}, gpu) },
+			dromosv1alpha1.PluginPhaseDisabled, ReasonIneligible, profileAnnotation),
+		Entry("a profile it doesn't know", deploymentKarta(),
+			func() *unstructured.Unstructured {
+				return deployment(map[string]string{optInAnnotation: "true", profileAnnotation: "http"}, gpu)
+			},
+			dromosv1alpha1.PluginPhaseDisabled, ReasonIneligible, profileAnnotation),
 		Entry("two pod templates", pairKarta(),
 			func() *unstructured.Unstructured { return pair(optIn, gpu) },
 			dromosv1alpha1.PluginPhaseDisabled, ReasonIneligible, "2 pod templates"),

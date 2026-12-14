@@ -169,13 +169,13 @@ var _ = Describe("HandleAdditionalResources", func() {
 		Entry("no agent nodes known", noAgent, optedIn, oneReady, "no nodes are known"),
 		Entry("a timeout that isn't a number", capturePlugin(),
 			func() *unstructured.Unstructured {
-				return deployment(map[string]string{optInAnnotation: "true", timeoutAnnotation: "soon"}, gpu)
+				return deployment(map[string]string{optInAnnotation: "true", profileAnnotation: profileFiles, timeoutAnnotation: "soon"}, gpu)
 			}, oneReady, timeoutAnnotation),
 	)
 
 	It("sets the timeout", func() {
 		c := captureClient(replica("llama-a", "rs-1", 100, true))
-		workload := deployment(map[string]string{optInAnnotation: "true", timeoutAnnotation: "7200"}, gpu)
+		workload := deployment(map[string]string{optInAnnotation: "true", profileAnnotation: profileFiles, timeoutAnnotation: "7200"}, gpu)
 
 		handle(ctx, capturePlugin(), c, workload)
 
