@@ -33,8 +33,8 @@ Each version of the workload has its own snapshot. When an update rolls out a ne
 
 NVIDIA Run:ai uses Snapshot only for workloads that meet all of the following requirements:
 
-* **One pod template** - The workload runs one kind of pod. Workloads made of several components, each with its own pod template, cannot use Snapshot.
-* **One GPU container** - Exactly one container in the pod requests GPUs (`nvidia.com/gpu`). Snapshot checkpoints and restores this container.
+* **One pod template** - The workload has a single pod template, such as a Deployment, a StatefulSet, or an inference workload. Workloads with several pod templates cannot use Snapshot, for example a distributed inference workload (LeaderWorkerSet, with a leader template and a worker template) or a Grove PodCliqueSet with several cliques.
+* **One container requests GPUs** - Exactly one container in the pod requests GPUs (`nvidia.com/gpu`). Snapshot checkpoints and restores that container. Workloads that request GPU fractions cannot use Snapshot.
 * **Pod labels** - NVIDIA Run:ai can add labels to the workload's pods. NVIDIA Run:ai uses a label to find the pods to restore.
 * **No seccomp profile or startup probe on the GPU container** - The GPU container does not set its own seccomp profile or startup probe. A restored pod uses the ones that Snapshot sets, so it cannot keep its own.
 * **Same pod spec for all replicas** - All replicas of a workload version have the same pod spec, apart from sidecar containers, probes, scheduling settings, and metadata.
