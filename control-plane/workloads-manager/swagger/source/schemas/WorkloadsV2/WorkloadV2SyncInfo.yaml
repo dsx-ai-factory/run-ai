@@ -1,8 +1,7 @@
 type: object
 description: >-
   Tracks delivery of the latest workload operation to the cluster agent.
-  Synced means the agent processed the operation successfully. For YAML
-  workloads, updateInfo reports the reconciliation result separately.
+  Synced means the agent processed the operation successfully.
 required:
   - status
 properties:

@@ -4458,9 +4458,8 @@ components:
       - Failed
       type: string
     WorkloadV2SyncInfo:
-      description: "Tracks delivery of the latest workload operation to the cluster\
-        \ agent. Synced means the agent processed the operation successfully. For\
-        \ YAML workloads, updateInfo reports the reconciliation result separately."
+      description: Tracks delivery of the latest workload operation to the cluster
+        agent. Synced means the agent processed the operation successfully.
       example:
         message: message
         status: Queued

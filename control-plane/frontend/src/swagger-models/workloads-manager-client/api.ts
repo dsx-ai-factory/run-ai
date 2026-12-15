@@ -2824,7 +2824,7 @@ export interface WorkloadV2MetadataUpdateParamsConfiguration {
     'inferenceRouting'?: WorkloadV2ConfigurationInferenceRouting | null;
 }
 /**
- * Tracks delivery of the latest workload operation to the cluster agent. Synced means the agent processed the operation successfully. For YAML workloads, updateInfo reports the reconciliation result separately.
+ * Tracks delivery of the latest workload operation to the cluster agent. Synced means the agent processed the operation successfully.
  * @export
  * @interface WorkloadV2SyncInfo
  */

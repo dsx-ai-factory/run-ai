@@ -22,7 +22,7 @@ import (
 // checks if the WorkloadV2SyncInfo type satisfies the MappedNullable interface at compile time
 var _ MappedNullable = &WorkloadV2SyncInfo{}
 
-// WorkloadV2SyncInfo Tracks delivery of the latest workload operation to the cluster agent. Synced means the agent processed the operation successfully. For YAML workloads, updateInfo reports the reconciliation result separately.
+// WorkloadV2SyncInfo Tracks delivery of the latest workload operation to the cluster agent. Synced means the agent processed the operation successfully.
 type WorkloadV2SyncInfo struct {
 	Status  WorkloadV2SyncStatus `json:"status"`
 	Message *string              `json:"message,omitempty" validate:"regexp=.*"`
