@@ -60,7 +60,7 @@ func applyPodsCompletedFilter(query orm.DB, completed string) orm.DB {
 
 func applyPodsFilters(query orm.DB, filters []queryapi.Filter) orm.DB {
 	for _, filter := range filters {
-		if filter.Field == PodsTableName+"."+models.PodsColumnWorkloadId && filter.Operator == "=" && len(filter.Values) > 0 {
+		if filter.Field == fmt.Sprintf("%s.%s", PodsTableName, models.PodsColumnWorkloadId) && filter.Operator == "=" && len(filter.Values) > 0 {
 			query = applyPodsWorkloadFilter(query, filter.Values)
 		} else {
 			query = query.WithEnricher(querydbenrich.Filters([]queryapi.Filter{filter}))
