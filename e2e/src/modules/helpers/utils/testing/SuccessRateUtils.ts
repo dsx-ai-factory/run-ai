@@ -8,7 +8,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { dirname } from 'path';
 import { config } from '../../index';
-import { cleanTestTitle, parseTeamTags } from '../../config/tags';
+import { cleanTestTitle, parseAllureTeam } from '../../config/tags';
 
 // ESM equivalent of __dirname
 const __filename = fileURLToPath(import.meta.url);
@@ -44,13 +44,10 @@ export function calculateSuccessRates(): void {
             const passed = fileData?.extra?.history?.statistic?.passed;
             const skipped = fileData?.extra?.history?.statistic?.skipped;
             const total = fileData?.extra?.history?.statistic?.total;
-            const isPlaywrightTest = fileData['labels'].some(
+            const isPlaywrightTest = fileData.labels?.some(
                 (label) => label.name === 'framework' && label.value === 'Playwright'
             );
-            if (isPlaywrightTest) {
-                fileData.fullName = fileData['labels']?.find((label) => label.name === 'titlePath')?.value;
-            }
-            const fullName = fileData.fullName ?? fileData.labels.find((label) => label.name === 'subSuite')?.value ?? '';
+            const fullName = fileData.fullName ?? '';
 
             // Check if passed, skipped, and total are valid numbers
             if (
@@ -64,8 +61,7 @@ export function calculateSuccessRates(): void {
                 continue;
             }
 
-            const teamLabels = fileData.labels.filter((label) => label.name === 'tag').map((label) => label.value);
-            const { team, tags } = parseTeamTags(fullName, teamLabels);
+            const { team, tags } = parseAllureTeam(fileData);
             const teamName = team ?? 'not specified';
 
             const lastIndex = fullName.lastIndexOf('>');

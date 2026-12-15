@@ -5,7 +5,7 @@
 
 import fs from 'fs';
 import path from 'path';
-import { cleanTestTitle, parseTeamTags } from './src/modules/helpers/config/tags';
+import { cleanTestTitle, parseAllureTeam } from './src/modules/helpers/config/tags';
 import { logger } from './src/modules/helpers';
 
 const FAILED_STATUSES = ['broken', 'failed'];
@@ -87,10 +87,7 @@ export function fetchTestResults(): TestResult[] {
         const suiteValue: string =
             parsedData.labels?.find((label) => label.name === 'suite')?.value ?? '';
 
-        const teamLabels = parsedData.labels?.filter((label) => label.name === 'tag').map((label) => label.value);
-        const title = [parsedData.fullName, subSuiteValue, suiteValue, parsedData.name].join(' ');
-        const { team, tags: labels } = parseTeamTags(title, teamLabels);
-
+        const { team, tags: labels } = parseAllureTeam(parsedData);
         const testName = cleanTestTitle(parsedData['name']);
         // Build a unique-per-test identifier. Playwright's Allure reporter sets
         // `fullName` to `file:line:col`, which is shared by every iteration of

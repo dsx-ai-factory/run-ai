@@ -4,7 +4,7 @@
  */
 
 import { expect, test } from '@playwright/test';
-import { cleanTestTitle, parseTeamTags, tags } from '../../modules/helpers/config/tags';
+import { cleanTestTitle, parseAllureTeam, parseTeamTags, tags } from '../../modules/helpers/config/tags';
 
 test.describe('E2E team ownership', () => {
     for (const [team, legacy] of [[tags.teams.runaiPlatform, '@viper'], [tags.teams.infra, '@phoenix']]) {
@@ -33,6 +33,23 @@ test.describe('E2E team ownership', () => {
             expect(parseTeamTags(`suite tags:@${tag}`).team).toBe(team);
         });
     }
+
+    test('reads historical Mocha results without labels', () => {
+        expect(parseAllureTeam({ fullName: 'submit @suricata @api' })).toEqual({
+            team: 'runai-platform', tags: ['api']
+        });
+    });
+
+    test('deduplicates mixed ownership tags across Playwright results and reports', () => {
+        const labels = [
+            { name: 'tag', value: 'phoenix' },
+            { name: 'tag', value: 'infra' },
+            { name: 'subSuite', value: 'tenant @infra @phoenix @legacy-sphinx' },
+            { name: 'titlePath', value: 'tenant @infra @phoenix @legacy-sphinx > check' }
+        ];
+        expect(parseAllureTeam({ labels })).toEqual({ team: 'infra', tags: ['legacy-sphinx'] });
+        expect(parseAllureTeam({ labels: labels.slice(2) }).team).toBe('infra');
+    });
 
     test('distinguishes cohorts and services from ownership', () => {
         const title = 'check @legacy-sphinx @workloads @infra-extra';

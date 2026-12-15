@@ -140,7 +140,7 @@ const legacySelectors = new Map([
     [teams.infra, '@phoenix']
 ]);
 
-export function teamTags(team: string): string[] {
+function teamTags(team: string): string[] {
     const selector = legacySelectors.get(team);
     return selector ? [team, selector] : [team];
 }
@@ -157,7 +157,7 @@ teamByTag.set('@suricata', teams.runaiPlatform.slice(1));
 teamByTag.set('@griffin', teams.infra.slice(1));
 teamByTag.set('@sphinx', teams.infra.slice(1));
 
-export function resolveTeam(tag: string): string | undefined {
+function resolveTeam(tag: string): string | undefined {
     return teamByTag.get(tag.startsWith('@') ? tag : `@${tag}`);
 }
 
@@ -166,6 +166,20 @@ export function parseTeamTags(title: string, labels: string[] = []): { team?: st
     const team = [...labels, ...matches].map(resolveTeam).find(Boolean);
     const tags = matches.filter((tag) => !resolveTeam(tag)).map((tag) => tag.slice(1));
     return { team, tags: [...new Set(tags)] };
+}
+
+export function parseAllureTeam(result: {
+    fullName?: string;
+    name?: string;
+    labels?: { name: string; value: string }[];
+}): { team?: string; tags: string[] } {
+    const labels = result.labels ?? [];
+    const tags = labels.filter((label) => label.name === 'tag').map((label) => label.value);
+    // Playwright may keep tags only in the describe path. Mocha uses fullName.
+    const titles = labels
+        .filter((label) => ['titlePath', 'subSuite', 'suite'].includes(label.name))
+        .map((label) => label.value);
+    return parseTeamTags([result.fullName, ...titles, result.name].join(' '), tags);
 }
 
 export function cleanTestTitle(title: string): string {
