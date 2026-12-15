@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/MicahParks/keyfunc/v3"
 	"github.com/golang-jwt/jwt/v5"
@@ -36,12 +37,17 @@ type openidConfiguration struct {
 	JWKSURI string `json:"jwks_uri"`
 }
 
+// openIDDiscoveryTimeout matches the Run:ai API client. The serve context
+// ends only on SIGTERM, and http.DefaultClient has no timeout, so a discovery
+// endpoint that accepts the connection and never answers would block startup.
+var openIDDiscoveryTimeout = 30 * time.Second
+
 func NewJWKSVerifier(ctx context.Context, cfg JWKSVerifierConfig) (*JWKSVerifier, error) {
 	if cfg.IssuerURL == "" {
 		return nil, errors.New("jwks verifier: issuer URL is required")
 	}
 	if cfg.HTTPClient == nil {
-		cfg.HTTPClient = http.DefaultClient
+		cfg.HTTPClient = &http.Client{Timeout: openIDDiscoveryTimeout}
 	}
 
 	discoveryURL := strings.TrimRight(cfg.IssuerURL, "/") + "/.well-known/openid-configuration"
