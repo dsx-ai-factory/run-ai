@@ -15,7 +15,6 @@ import {
   type ISchedulingTotals,
 } from "@/models/node-pool-scheduling.model";
 import { usePermissionStore } from "@/stores/permissions.store/index";
-import { useSettingStore } from "@/stores/setting.store/index";
 import { orgUnitSettingsService } from "@/services/control-plane/org-unit-settings.service/org-unit-settings.service";
 import { Action, ResourceType } from "@/swagger-models/authorization-client/index";
 import type { Nodepool } from "@/swagger-models/cluster-service-client/index";
@@ -51,7 +50,6 @@ export function useNodePoolSchedulingData(poolId: Ref<string>, options: INodePoo
   const resourceType = isProject ? ResourceType.Project : ResourceType.Department;
   const loadFailedMessage = isProject ? "Failed to load projects." : "Failed to load departments.";
   const permissionStore = usePermissionStore();
-  const settingStore = useSettingStore();
   const authStore = useAuthStore();
   const projectScopes = ref<Partial<Record<Action, PermittedScopes>>>({});
   const canResetResources = computed(
@@ -269,8 +267,7 @@ export function useNodePoolSchedulingData(poolId: Ref<string>, options: INodePoo
       try {
         const result = await orgUnitSettingsService.getLimitQuotaOverSubscription();
         if (scopeVersion === current) {
-          settingStore.limitQuotaOverSubscription = result;
-          quotaPolicy.value = settingStore.isLimitQuotaOverSubscriptionEnabled;
+          quotaPolicy.value = result.value;
         }
       } catch (error) {
         if (scopeVersion === current) {
