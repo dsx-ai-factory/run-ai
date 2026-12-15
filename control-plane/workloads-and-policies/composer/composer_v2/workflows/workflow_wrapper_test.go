@@ -10,7 +10,6 @@ import (
 	wfv1 "github.com/argoproj/argo-workflows/v4/pkg/apis/workflow/v1alpha1"
 	clusterApi "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/client/generated"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-and-policies/composer"
-	"github.com/dsx-ai-factory/run-ai/runai-application-packages/convutils"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	corev1 "k8s.io/api/core/v1"
@@ -38,7 +37,7 @@ var _ = Describe("workflow wrapper", func() {
 		wc := NewWorkflowComposer("Workflow", "wf", "test", "runai-test", "tester", nil, composer.FieldsComposerOptions{}, nil).
 			WithClusterStorageConfig(workflowWrapperTestConfig())
 		exitCodeOptions := []string{"--complete", "1-2", "--reschedule", "5-7"}
-		Expect(wc.fc.ComposeWorkflowWrapperImage(template, workflowWrapperImageToTemplate, exitCodeOptions)()).To(BeNil())
+		Expect(wc.fc.ComposeWorkflowWrapper(exitCodeOptions, template, workflowWrapperToTemplate, nil)()).To(BeNil())
 		Expect(template.Container.Command).To(Equal([]string{wrapperPath}))
 		wrapperArgs := append(slices.Clone(exitCodeOptions), "--exit-markers-dir", wrapperMountPath, "--")
 		Expect(template.Container.Args).To(Equal(append(append(wrapperArgs, original.Command...), original.Args...)))
@@ -61,7 +60,7 @@ var _ = Describe("workflow wrapper", func() {
 	})
 
 	DescribeTable("rejects invalid setter targets without panicking", func(target any) {
-		err := workflowWrapperImageToTemplate(convutils.Ref(testWrapperImage), target, nil)
+		err := workflowWrapperToTemplate(&composer.WorkflowWrapperInfo{Image: testWrapperImage}, target, nil)
 		Expect(err).NotTo(BeNil())
 		Expect(err.Code).To(Equal(int32(http.StatusInternalServerError)))
 	},
@@ -71,14 +70,8 @@ var _ = Describe("workflow wrapper", func() {
 		Entry("a template without a container", &wfv1.Template{}),
 	)
 
-	It("rejects a missing image at the setter boundary", func() {
-		err := workflowWrapperImageToTemplate(nil, &wfv1.Template{Container: &corev1.Container{}}, nil)
-		Expect(err).NotTo(BeNil())
-		Expect(err.Code).To(Equal(int32(http.StatusInternalServerError)))
-	})
-
-	It("rejects a cookie that isn't the wrapper's options", func() {
-		err := workflowWrapperImageToTemplate(convutils.Ref(testWrapperImage), &wfv1.Template{Container: &corev1.Container{}}, "--complete")
+	It("rejects missing wrapper info at the setter boundary", func() {
+		err := workflowWrapperToTemplate(nil, &wfv1.Template{Container: &corev1.Container{}}, nil)
 		Expect(err).NotTo(BeNil())
 		Expect(err.Code).To(Equal(int32(http.StatusInternalServerError)))
 	})
@@ -87,7 +80,7 @@ var _ = Describe("workflow wrapper", func() {
 		template := &wfv1.Template{Container: &corev1.Container{
 			VolumeMounts: []corev1.VolumeMount{{Name: "data", MountPath: path}},
 		}}
-		err := workflowWrapperImageToTemplate(convutils.Ref(testWrapperImage), template, nil)
+		err := workflowWrapperToTemplate(&composer.WorkflowWrapperInfo{Image: testWrapperImage}, template, nil)
 		Expect(err).NotTo(BeNil())
 		Expect(err.Code).To(Equal(int32(http.StatusBadRequest)))
 	}, Entry("the shared directory", "/runai"), Entry("the binary directory", "/runai/bin"),

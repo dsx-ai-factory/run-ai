@@ -277,12 +277,12 @@ func (wc *WorkflowComposer) composeTaskTemplate(groupIndex int, group *workloads
 		runner.Batch(
 			wc.composeTaskStorage(task.Storage.Get(), task.CreateHomeDir.Get(), template),
 			wc.composeStorageRefs(group, task, profiles, template),
-			wc.fc.ComposeWorkflowWrapperImage(template, workflowWrapperImageToTemplate, wrapperExitCodeOptions(task)),
+			wc.fc.ComposeWorkflowWrapper(wrapperExitCodeOptions(task), template, workflowWrapperToTemplate, nil),
 			wc.composePodSpecPatch(&patch, &template.PodSpecPatch, podSpecPatchToString, nil),
 		)
 		// A group of several tasks will restart as a whole, so only the task of a single-task group retries on its own.
 		if len(group.Tasks) == 1 {
-			runner.Run(wc.composeRetry(task.Retry.Get(), template, retryToTemplate, nil))
+			runner.Run(wc.composeTaskRetry(task.Retry.Get(), template, taskRetryToTemplate, nil))
 		}
 		if err := runner.Error(); err != nil {
 			return workloadsApi.NewError(err.Code, fmt.Sprintf("group '%s', task '%s': %s", groupName(group), name, err.Message))
@@ -304,10 +304,9 @@ func (wc *WorkflowComposer) composeWorkflowIdEnvVar(target any, setter composer.
 	}
 }
 
-// composePodSpecPatch composes the fields of the task's pod that the template has no field for, which Argo merges into
-// the pod.
-// composeRetry composes the task's retry. A task without a retry, or with a limit of 0, isn't retried.
-func (wc *WorkflowComposer) composeRetry(src *workloadsApi.TaskRetry, target any, setter fnRetrySetter, cookie any) func() *workloadsApi.Error {
+// composeTaskRetry composes the task's retry. A task without a retry, or with a limit of 0, isn't retried.
+func (wc *WorkflowComposer) composeTaskRetry(src *workloadsApi.TaskRetry, target any, setter fnTaskRetrySetter, cookie any,
+) func() *workloadsApi.Error {
 	return func() *workloadsApi.Error {
 		if src == nil || src.GetLimit() == 0 {
 			return nil
@@ -316,6 +315,8 @@ func (wc *WorkflowComposer) composeRetry(src *workloadsApi.TaskRetry, target any
 	}
 }
 
+// composePodSpecPatch composes the fields of the task's pod that the template has no field for, which Argo merges into
+// the pod.
 func (wc *WorkflowComposer) composePodSpecPatch(src *podSpecPatch, target any, setter fnPodSpecPatchSetter, cookie any,
 ) func() *workloadsApi.Error {
 	return func() *workloadsApi.Error {

@@ -36,7 +36,7 @@ const (
 	dontRescheduleParameter = "runai-dont-reschedule"
 )
 
-type fnRetrySetter func(*workloadsApi.TaskRetry, any, any) *workloadsApi.Error
+type fnTaskRetrySetter func(*workloadsApi.TaskRetry, any, any) *workloadsApi.Error
 type fnS3BucketSetter func(*s3BucketInfo, any, any) *workloadsApi.Error
 type fnS3OutputSetter func(*s3ArtifactInfo, any, any) *workloadsApi.Error
 type fnS3InputsSetter func(*s3InputsInfo, any, any) *workloadsApi.Error
@@ -228,21 +228,16 @@ func addEmptyDirVolume(template *wfv1.Template, mount corev1.VolumeMount) {
 	template.Container.VolumeMounts = append(template.Container.VolumeMounts, mount)
 }
 
-// workflowWrapperImageToTemplate runs the task's command under the wrapper. The cookie has the wrapper's options for the
-// task's exit codes, which come before the command.
-func workflowWrapperImageToTemplate(src *string, target any, cookie any) *workloadsApi.Error {
+// workflowWrapperToTemplate runs the task's command under the wrapper, with the wrapper's options for the task's exit
+// codes before the command.
+func workflowWrapperToTemplate(src *composer.WorkflowWrapperInfo, target any, _ any) *workloadsApi.Error {
 	template, ok := target.(*wfv1.Template)
 	if !ok || template == nil || template.Container == nil {
 		return workloadsApi.NewError(http.StatusInternalServerError,
-			fmt.Sprintf("workflowWrapperImageToTemplate: target type %T is not a container template", target))
+			fmt.Sprintf("workflowWrapperToTemplate: target type %T is not a container template", target))
 	}
 	if src == nil {
-		return workloadsApi.NewError(http.StatusInternalServerError, "workflowWrapperImageToTemplate: image cannot be nil")
-	}
-	exitCodeOptions, ok := cookie.([]string)
-	if !ok && cookie != nil {
-		return workloadsApi.NewError(http.StatusInternalServerError,
-			fmt.Sprintf("workflowWrapperImageToTemplate: cookie type %T is not []string", cookie))
+		return workloadsApi.NewError(http.StatusInternalServerError, "workflowWrapperToTemplate: wrapper info cannot be nil")
 	}
 	for _, mount := range template.Container.VolumeMounts {
 		mountPath := path.Clean(mount.MountPath)
@@ -251,7 +246,7 @@ func workflowWrapperImageToTemplate(src *string, target any, cookie any) *worklo
 		}
 	}
 	container := template.Container
-	args := append(slices.Clone(exitCodeOptions), "--exit-markers-dir", wrapperMountPath, "--")
+	args := append(slices.Clone(src.ExitCodeOptions), "--exit-markers-dir", wrapperMountPath, "--")
 	args = append(args, container.Command...)
 	args = append(args, container.Args...)
 	container.Command = []string{wrapperPath}
@@ -272,7 +267,7 @@ func workflowWrapperImageToTemplate(src *string, target any, cookie any) *worklo
 		},
 	)
 	template.InitContainers = append(template.InitContainers, wfv1.UserContainer{Container: corev1.Container{
-		Name: "runai-init", Image: *src,
+		Name: "runai-init", Image: src.Image,
 		Command: []string{"/runai-wrapper"}, Args: []string{"--install", wrapperPath, "--require-command-handover"},
 		// The emptyDir is writable by all users, so the image's non-root user installs the wrapper. The user is left
 		// unset, so that a cluster that assigns users to pods, such as OpenShift, can assign one.
@@ -286,13 +281,13 @@ func workflowWrapperImageToTemplate(src *string, target any, cookie any) *worklo
 	return nil
 }
 
-// retryToTemplate retries the task's attempts that ended as Error: a RESCHEDULE, which the wrapper ends as Error, or a
-// pod deleted outside Argo, such as on a preemption. An attempt that ended as Failed isn't retried.
-func retryToTemplate(src *workloadsApi.TaskRetry, target any, _ any) *workloadsApi.Error {
+// taskRetryToTemplate retries the task's attempts that ended as Error: a RESCHEDULE, which the wrapper ends as Error, or
+// a pod deleted outside Argo, such as on a preemption. An attempt that ended as Failed isn't retried.
+func taskRetryToTemplate(src *workloadsApi.TaskRetry, target any, _ any) *workloadsApi.Error {
 	template, ok := target.(*wfv1.Template)
 	if !ok || template == nil {
 		return workloadsApi.NewError(http.StatusInternalServerError,
-			fmt.Sprintf("retryToTemplate: target type %T is not a non-nil *wfv1.Template", target))
+			fmt.Sprintf("taskRetryToTemplate: target type %T is not a non-nil *wfv1.Template", target))
 	}
 
 	limit := intstr.FromInt32(src.GetLimit())
