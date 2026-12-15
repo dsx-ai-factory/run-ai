@@ -37,7 +37,6 @@
             <workload-page-actions
               v-if="selectedWorkload"
               @action="handleWorkloadAction"
-              @update-yaml="updateYamlWorkload"
               :loading="isInitialLoader"
               :is-cluster-connected="isClusterConnected"
               :selected-workloads="selectedWorkloads"
@@ -874,9 +873,6 @@ const WorkloadIndex = defineComponent({
         this.setLoading(false);
       }
     },
-    updateYamlWorkload(workloadId: string): void {
-      this.$router.push({ name: WORKLOAD_ROUTE_NAMES.WORKLOAD_YAML_UPDATE, params: { workloadId } });
-    },
     handleWorkloadAction(action: EWorkloadAction): void {
       switch (action) {
         case EWorkloadAction.run:
@@ -1189,6 +1185,15 @@ const WorkloadIndex = defineComponent({
     },
     updateWorkload(): void {
       if (this.selectedWorkload === null) return;
+
+      if (workloadUtil.isWorkloadSubmittedByV2(this.selectedWorkload)) {
+        if (!this.selectedYamlUpdateState) return;
+        this.$router.push({
+          name: WORKLOAD_ROUTE_NAMES.WORKLOAD_YAML_UPDATE,
+          params: { id: this.selectedWorkload.id },
+        });
+        return;
+      }
 
       switch (this.selectedWorkload?.source) {
         case Source.ControlPlane:

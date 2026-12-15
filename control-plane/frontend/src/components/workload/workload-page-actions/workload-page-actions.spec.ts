@@ -307,14 +307,13 @@ describe("workload-page-actions - Update", () => {
   const workload = makeWorkload({ source: Source.ControlPlane, sourceApi: SourceApi.WorkloadsV2, type: "Deployment" });
 
   it.each([WorkloadUpdateState.Accepted, WorkloadUpdateState.Delivered, WorkloadUpdateState.Failed])(
-    "dispatches only the YAML action for a %s result",
+    "emits the Update action for a %s YAML result",
     async (state) => {
       const wrapper = mountComponent(workload);
       await wrapper.setProps({ yamlUpdateState: state });
       expect(wrapper.vm.isUpdateWorkloadDisabled).toBe(false);
       await wrapper.get('[aid="update-workload-btn"]').trigger("click");
-      expect(wrapper.emitted("update-yaml")).toEqual([[workload.id]]);
-      expect(wrapper.emitted("action")).toBeUndefined();
+      expect(wrapper.emitted("action")).toEqual([[EWorkloadAction.update]]);
     },
   );
 
@@ -346,7 +345,6 @@ describe("workload-page-actions - Update", () => {
     const wrapper = mountComponent(makeWorkload({ source: Source.ControlPlane, type: EWorkloadType.Inference }));
     await wrapper.get('[aid="update-workload-btn"]').trigger("click");
     expect(wrapper.emitted("action")).toEqual([[EWorkloadAction.update]]);
-    expect(wrapper.emitted("update-yaml")).toBeUndefined();
   });
 });
 

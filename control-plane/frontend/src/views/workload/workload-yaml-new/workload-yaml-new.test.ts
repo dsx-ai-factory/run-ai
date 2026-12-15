@@ -4,6 +4,7 @@
  */
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import { reactive } from "vue";
 import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
 import { createTestingPinia } from "@pinia/testing";
 import { setActivePinia } from "pinia";
@@ -124,15 +125,14 @@ describe("workload-yaml-new.vue", () => {
 
   function createWrapper(workloadId?: string) {
     return mount(WorkloadYamlNew, {
-      props: { workloadId },
       global: {
         plugins: [Quasar, pinia],
         mocks: {
           $router: mockRouter,
-          $route: {
+          $route: reactive({
             query: { clusterId: "cluster-1" },
-            params: { workloadId },
-          },
+            params: { id: workloadId },
+          }),
           $q: {
             notify: mockNotify,
           },
@@ -247,6 +247,39 @@ describe("workload-yaml-new.vue", () => {
       expect(wrapper.find("[aid='project-section']").exists()).toBe(false);
       expect(wrapper.getComponent({ name: "GeneralSection" }).props("sectionDisabled")).toBe(true);
       expect(useWorkloadStore().getYamlFormState).not.toHaveBeenCalled();
+    });
+
+    it("resets the form when switching between Create and different workloads", async () => {
+      const secondManifest = { ...requested, metadata: { name: "second" } };
+      vi.mocked(workloadService.getWorkloadV2ById)
+        .mockResolvedValueOnce(response)
+        .mockResolvedValueOnce({
+          ...response,
+          workload: {
+            ...response.workload,
+            metadata: { ...response.workload.metadata, id: "b", name: "second" },
+            rawManifest: secondManifest,
+          },
+        });
+      wrapper = createWrapper();
+      await flushPromises();
+      wrapper.vm.onYamlInput("kind: Job");
+      wrapper.vm.$route.params.id = "a";
+      await flushPromises();
+      expect(yamlUtil.yamlToObject(wrapper.vm.yamlContent)).toEqual(requested);
+      wrapper.vm.onYamlValidationChanged(true);
+
+      wrapper.vm.$route.params.id = "b";
+      await flushPromises();
+      expect(yamlUtil.yamlToObject(wrapper.vm.yamlContent)).toEqual(secondManifest);
+      expect(wrapper.vm.isYamlValid).toBe(false);
+
+      delete wrapper.vm.$route.params.id;
+      await flushPromises();
+      expect(wrapper.vm.yamlContent).toBe("");
+      expect(wrapper.vm.selectedProjectId).toBeNull();
+      expect(wrapper.find("[aid='cluster-section']").exists()).toBe(true);
+      expect(appStore.setPageTitleOverride).toHaveBeenLastCalledWith(null);
     });
 
     it("submits only the replacement manifest and preserves the original project on paste or upload", async () => {

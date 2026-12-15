@@ -64,10 +64,9 @@ export const workloadRoutes: RunaiRouteRecord = {
       beforeEnter: requireYamlSubmission,
     },
     {
-      path: ":workloadId/update/yaml",
+      path: "update/yaml/:id",
       component: () => import("@/views/workload/workload-yaml-new/workload-yaml-new.vue"),
       name: WORKLOAD_ROUTE_NAMES.WORKLOAD_YAML_UPDATE,
-      props: true,
       meta: {
         pageTitle: "Update workload",
         fullWidth: true,

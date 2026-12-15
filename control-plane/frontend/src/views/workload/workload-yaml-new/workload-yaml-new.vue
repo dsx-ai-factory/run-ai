@@ -7,6 +7,7 @@
   <section class="workload-yaml-new column items-center q-pt-md">
     <workload-form-wrapper
       v-if="!workloadId || updateMetadata"
+      :key="workloadId"
       ref="formWrapperRef"
       :form-state="{ yamlContent, selectedProjectId }"
       :submitting="submitting"
@@ -167,9 +168,6 @@ const WorkloadYamlNew = defineComponent({
     GeneralSection,
     YamlWorkloadSection,
   },
-  props: {
-    workloadId: String,
-  },
   data() {
     return {
       clusterStore: useClusterStore(),
@@ -235,34 +233,15 @@ const WorkloadYamlNew = defineComponent({
     };
   },
   async created() {
-    if (this.workloadId) {
-      await this.loadWorkloadForUpdate(this.workloadId);
-      return;
-    }
-
-    // Load saved YAML content if returning from project creation
-    const savedState = this.loadFormState();
-    const clusterId = this.getDefaultClusterId();
-
-    await this.loadActionPermissions();
-    await this.handleClusterDependencies(clusterId);
-
-    if (clusterId) {
-      await this.loadWorkloadPriorities(clusterId);
-    }
-
-    // If YAML was restored, extract values and load projects
-    if (savedState?.yamlContent) {
-      this.updateExtractedValues(savedState.yamlContent);
-      await this.loadProjects();
-    }
-
-    this.appStore.setPageLoading(false);
+    await this.initializeForm();
   },
   beforeUnmount() {
     if (this.updateMetadata) this.appStore.setPageTitleOverride(null);
   },
   computed: {
+    workloadId(): string | undefined {
+      return this.$route.params.id?.toString();
+    },
     showFormSections(): boolean {
       if (this.updateMetadata) return true;
       // Show sections when YAML has content (even if invalid), hide only when empty
@@ -356,10 +335,35 @@ const WorkloadYamlNew = defineComponent({
     },
   },
   methods: {
+    async initializeForm(): Promise<void> {
+      if (this.workloadId) {
+        await this.loadWorkloadForUpdate(this.workloadId);
+        return;
+      }
+
+      // Load saved YAML content if returning from project creation
+      const savedState = this.loadFormState();
+      const clusterId = this.getDefaultClusterId();
+
+      await this.loadActionPermissions();
+      await this.handleClusterDependencies(clusterId);
+
+      if (clusterId) {
+        await this.loadWorkloadPriorities(clusterId);
+      }
+
+      // If YAML was restored, extract values and load projects
+      if (savedState?.yamlContent) {
+        this.updateExtractedValues(savedState.yamlContent);
+        await this.loadProjects();
+      }
+
+      this.appStore.setPageLoading(false);
+    },
     async loadWorkloadForUpdate(workloadId: string): Promise<void> {
       try {
         const { workload, updateInfo } = await workloadService.getWorkloadV2ById(workloadId);
-        if (this.$route.params.workloadId !== workloadId) return;
+        if (this.workloadId !== workloadId) return;
 
         const { metadata, rawManifest, desiredPhase } = workload;
         if (
@@ -382,7 +386,7 @@ const WorkloadYamlNew = defineComponent({
         this.updateMetadata = metadata;
         this.appStore.setPageTitleOverride(`Update workload ${metadata.name}`);
       } catch (error) {
-        if (this.$route.params.workloadId !== workloadId) return;
+        if (this.workloadId !== workloadId) return;
         this.$q.notify(alertUtil.getError(extractErrorMessages(error, "Failed to load workload")[0]));
         this.$router.replace({ name: WORKLOAD_ROUTE_NAMES.WORKLOAD_INDEX });
       }
@@ -731,6 +735,20 @@ const WorkloadYamlNew = defineComponent({
     },
     clearFormState(): void {
       this.workloadStore.clearYamlFormState();
+    },
+  },
+  watch: {
+    async workloadId() {
+      if (this.updateMetadata) this.appStore.setPageTitleOverride(null);
+      this.updateMetadata = null;
+      this.yamlContent = "";
+      this.isYamlValid = false;
+      this.selectedClusterId = "";
+      this.isClusterSectionValid = false;
+      this.loadedProjects = [];
+      this.userOverrides = { project: false, priority: false, preemptibility: false };
+      this.resetFormFields();
+      await this.initializeForm();
     },
   },
 });

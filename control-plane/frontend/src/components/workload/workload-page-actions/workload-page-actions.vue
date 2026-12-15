@@ -82,7 +82,7 @@
       <runai-action-button
         btn-action="update"
         aid="update-workload-btn"
-        @click="handleUpdateClick"
+        @click="emitAction(EWorkloadAction.update)"
         :disable="isUpdateWorkloadDisabled"
       />
     </runai-tooltip-wrapper>
@@ -138,7 +138,7 @@ const multipleWorkloadsSelectedMessage =
 export default defineComponent({
   name: "workload-page-actions",
   components: { RunaiTooltipWrapper, RunaiActionButton, ToolsSelect },
-  emits: ["action", "update-yaml"],
+  emits: ["action"],
   props: {
     yamlUpdateState: {
       type: String as PropType<WorkloadUpdateState | null>,
@@ -219,12 +219,23 @@ export default defineComponent({
       );
     },
     isUpdateWorkloadDisabled(): boolean {
-      if (this.isMultipleWorkloadsSelected || !this.isRunaiWorkload) return true;
-      if (!this.isClusterConnected || !this.isSelectedWorkloadProjectExists) return true;
-      if (this.isSubmittedByWorkloadV2) {
-        if (this.isWorkloadPhaseDeleting || this.workload.phase === Phase.Terminating) return true;
-        return !this.yamlUpdateState || this.yamlUpdateState === WorkloadUpdateState.Pending;
-      }
+      return (
+        this.isMultipleWorkloadsSelected ||
+        !this.isRunaiWorkload ||
+        !this.isClusterConnected ||
+        !this.isSelectedWorkloadProjectExists ||
+        (this.isSubmittedByWorkloadV2 ? this.isYamlUpdateDisabled : this.isInferenceUpdateDisabled)
+      );
+    },
+    isYamlUpdateDisabled(): boolean {
+      return (
+        this.isWorkloadPhaseDeleting ||
+        this.workload.phase === Phase.Terminating ||
+        !this.yamlUpdateState ||
+        this.yamlUpdateState === WorkloadUpdateState.Pending
+      );
+    },
+    isInferenceUpdateDisabled(): boolean {
       return (
         !this.canCreateWorkload ||
         !this.isInferenceWorkload ||
@@ -565,14 +576,6 @@ export default defineComponent({
     },
     emitAction(action: EWorkloadAction): void {
       this.$emit("action", action);
-    },
-    handleUpdateClick(): void {
-      if (this.isUpdateWorkloadDisabled) return;
-      if (this.isSubmittedByWorkloadV2) {
-        this.$emit("update-yaml", this.workload.id);
-        return;
-      }
-      this.emitAction(EWorkloadAction.update);
     },
     getTooltipByAction(action: EWorkloadAction): string {
       const selectedWorkload = this.workload;
