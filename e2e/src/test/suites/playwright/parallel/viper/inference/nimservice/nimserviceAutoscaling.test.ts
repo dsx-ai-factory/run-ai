@@ -34,7 +34,7 @@ import {
 
 supportedFrom(SupportedVersions.V2_24)(function () {
     test.describe(
-        `nimservice api autoscaling tests, tags: ${tags.runOn.parallelCI} ${tags.resource.mimService} ${tags.teams.viper}`,
+        `nimservice api autoscaling tests, tags: ${tags.runOn.parallelCI} ${tags.resource.mimService} ${tags.teamTitle(tags.teams.runaiPlatform)}`,
         { tag: [tags.resource.mimService] },
         function () {
             let project: Project;

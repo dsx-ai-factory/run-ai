@@ -54,7 +54,7 @@ async function skipRedirectedGap(testInfo: TestInfo, reason: string): Promise<vo
     }
 }
 
-test.describe(`Submit training jobs by CLI: ${tags.runOn.k8sFlavCertKit} ${tags.runOn.k8sFlavCertKitTemp} ${tags.resource.jobs} ${tags.tool.api} ${tags.teams.viper}`, function () {
+test.describe(`Submit training jobs by CLI: ${tags.runOn.k8sFlavCertKit} ${tags.runOn.k8sFlavCertKitTemp} ${tags.resource.jobs} ${tags.tool.api} ${tags.teamTitle(tags.teams.runaiPlatform)}`, function () {
     const gpuQuantity = '1';
     const publicUbuntuImage = 'docker.io/library/ubuntu';
     const NvidiaGPUS = 'nvidia.com/gpu';

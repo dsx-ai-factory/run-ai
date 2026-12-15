@@ -12,7 +12,7 @@ const lockedMessage = /^This can’t be modified once a node pool has been creat
 
 test.use({ testIdAttribute: 'aid' });
 
-test.describe(`Node pools UI wizard, tags: ${tags.tool.ui} ${tags.resource.nodepools} ${tags.teams.viper}`, () => {
+test.describe(`Node pools UI wizard, tags: ${tags.tool.ui} ${tags.resource.nodepools} ${tags.teamTitle(tags.teams.runaiPlatform)}`, () => {
     test('creation keeps later steps locked until the identity is saved', async ({ wizard: page }) => {
         await expect(page.getByTestId('wizard-step-item-identity')).toHaveAttribute('aria-current', 'step');
         for (const step of ['scheduling', 'topology']) {

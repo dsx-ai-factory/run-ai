@@ -24,7 +24,7 @@ const LIST_CREDENTIAL_TYPES: { type: MyCredentialType; createItems: () => string
     { type: MyCredentialType.ngcApiKey, createItems: (): string[] => ['ngc-api-key=test-key'] }
 ];
 
-test.describe(`CLI V2 my-credential list, ${tags.teams.viper}`, () => {
+test.describe(`CLI V2 my-credential list, ${tags.teamTitle(tags.teams.runaiPlatform)}`, () => {
     supportedFrom(SupportedVersions.V2_25)(() => {
         const credNames: Partial<Record<MyCredentialType, string>> = {};
 

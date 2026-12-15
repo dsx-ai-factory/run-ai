@@ -31,7 +31,7 @@ import {
     SupportedVersions
 } from '../../../../../../../modules/helpers/utils/SupporetedEnvsUtils';
 
-test.describe(`Sanity Telemetry API, tags:  ${tags.resource.metrics} ${tags.teams.viper}`, () => {
+test.describe(`Sanity Telemetry API, tags:  ${tags.resource.metrics} ${tags.teamTitle(tags.teams.runaiPlatform)}`, () => {
     let projects, workloads, gpusPerWorkload, numOfGpus, ghostWorkloads, ghostWorkloadsGroupedByProject;
     const numOfProjects = 3;
     const numOfWorkloads = 3;

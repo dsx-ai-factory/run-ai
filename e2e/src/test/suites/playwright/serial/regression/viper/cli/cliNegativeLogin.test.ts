@@ -15,7 +15,7 @@ import { ServiceAccountPostResponse } from '../../../../../../../modules/api/api
 import { IncomingMessage } from 'http';
 import { test, expect } from '@playwright/test';
 
-test.describe(`CLI V2  Negative login tests  ${tags.teams.viper}`, { tag: [tags.services.runaiCli] }, function () {
+test.describe(`CLI V2  Negative login tests  ${tags.teamTitle(tags.teams.runaiPlatform)}`, { tag: [tags.services.runaiCli] }, function () {
     const failedAuthMessage = 'Error: Authenticate failed. Authentication failed';
     const missArgMessage = 'Error: flag needs an argument';
     const wrongUsername = 'wrongUser';

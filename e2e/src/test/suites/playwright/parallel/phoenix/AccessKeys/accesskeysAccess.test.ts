@@ -28,7 +28,7 @@ import { expect } from 'chai';
 import { test } from '@playwright/test';
 
 test.describe(
-    `Access Keys Access tags: ${tags.teams.phoenix} ${tags.suites.legacySphinx} ${tags.tool.api} ${tags.runOn.k8sFlavCertKit} ${tags.runOn.k8sFlavCertKitTemp}`,
+    `Access Keys Access tags: ${tags.teamTitle(tags.teams.infra)} ${tags.suites.legacySphinx} ${tags.tool.api} ${tags.runOn.k8sFlavCertKit} ${tags.runOn.k8sFlavCertKitTemp}`,
     { tag: [tags.services.identityManager] },
     function () {
         let accessKeyName: string;

@@ -55,7 +55,7 @@ import { HybridForm } from '../../../../../../../../modules/ui/runaiV2/pages/Hyb
 import { ElementValidationUtils } from '../../../../../../../../modules/ui/utils/ElementValidationUtils';
 
 test.describe(
-    `Inferences based on template UI, tags: ${tags.tool.ui} ${tags.resource.inferenceWorkload} ${tags.teams.viper}`,
+    `Inferences based on template UI, tags: ${tags.tool.ui} ${tags.resource.inferenceWorkload} ${tags.teamTitle(tags.teams.runaiPlatform)}`,
     { tag: [tags.resource.inferenceWorkload] },
     function () {
         const suiteName = 'inference-custom-from-template';

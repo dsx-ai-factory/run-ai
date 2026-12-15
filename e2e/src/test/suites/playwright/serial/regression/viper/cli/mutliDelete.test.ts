@@ -26,7 +26,7 @@ import { runaiCliV2 } from '../../../../../../../modules/cli';
 import { Phase } from '../../../../../../../modules/api/apis/workloadsApi/generated/model/phase';
 import { test } from '@playwright/test';
 
-test.describe(`Validate workload multi delete   ${tags.teams.viper}`, function () {
+test.describe(`Validate workload multi delete   ${tags.teamTitle(tags.teams.runaiPlatform)}`, function () {
     let jobNameSuffix: string;
     let project: Project;
 

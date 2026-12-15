@@ -19,7 +19,7 @@ import { AuthPage } from '../../../../../../modules/ui/runaiV2/pages/AuthPage';
 import { expect } from 'chai';
 import { test } from '@playwright/test';
 
-test.describe(`Service Accounts API & UI Integration Tests, tags: ${tags.tool.ui} ${tags.teams.phoenix} ${tags.suites.legacySphinx}`, function () {
+test.describe(`Service Accounts API & UI Integration Tests, tags: ${tags.tool.ui} ${tags.teamTitle(tags.teams.infra)} ${tags.suites.legacySphinx}`, function () {
     let serviceAccount: { response: IncomingMessage; body: ServiceAccountPostResponse };
     let browserEngine: BrowserEngine;
     let videoName: string;

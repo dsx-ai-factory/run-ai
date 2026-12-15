@@ -45,7 +45,7 @@ import { AnyWorkloadSubmissionType } from '../../../../../../modules/helpers/uti
 const sleepInfinity = 'sleep infinity';
 
 test.describe(
-    `Basic workloads API tests, tags: ${tags.teams.viper} ${tags.resource.workloads} ${tags.runOn.parallelCI}`,
+    `Basic workloads API tests, tags: ${tags.teamTitle(tags.teams.runaiPlatform)} ${tags.resource.workloads} ${tags.runOn.parallelCI}`,
     { tag: [tags.services.workloads, tags.services.agent, tags.services.clusterSync, tags.runOn.parallelCI] },
     function () {
         supportedFrom(SupportedVersions.V2_16)(function () {
@@ -124,7 +124,7 @@ test.describe(
                 expect(workload.spec.command).to.equal(sleepInfinity);
             });
 
-            test(`Creation of training workload with non-existing node pool should fail, ${tags.teams.viper}`, function () {
+            test(`Creation of training workload with non-existing node pool should fail, ${tags.teamTitle(tags.teams.runaiPlatform)}`, function () {
                 // NOTE: IMPORTANT: locally, if you have the env var "ALLOW_DEVELOP_CLI_VERSION=true"
                 // then this test will fail!! you need to set: "export ALLOW_DEVELOP_CLI_VERSION=false"
                 // in order to run this test successfully. in CI envs this should be the case anyway.

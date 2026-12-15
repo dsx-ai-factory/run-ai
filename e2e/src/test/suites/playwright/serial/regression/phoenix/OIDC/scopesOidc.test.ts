@@ -24,7 +24,7 @@ import { test } from '@playwright/test';
 import { isOCP } from '../../../../../../../modules/helpers/utils/EnvironmentUtils';
 
 
-        test.describe(`Scopes IDP ${idpNameOidc}, tags: ${tags.teams.phoenix} ${tags.suites.legacySphinx} ${tags.tool.api} ${tags.resource.ssoConfiguration}`, { tag: [tags.services.keycloak] }, function () {
+        test.describe(`Scopes IDP ${idpNameOidc}, tags: ${tags.teamTitle(tags.teams.infra)} ${tags.suites.legacySphinx} ${tags.tool.api} ${tags.resource.ssoConfiguration}`, { tag: [tags.services.keycloak] }, function () {
             shouldRunTests(settings.isSelfHosted && !isOCP())(
                 function () {
             test.beforeAll(async function () {

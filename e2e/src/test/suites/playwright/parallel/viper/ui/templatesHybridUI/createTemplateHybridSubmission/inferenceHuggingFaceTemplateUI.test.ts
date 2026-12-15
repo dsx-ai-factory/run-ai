@@ -61,7 +61,7 @@ import { HuggingFaceElementValidationUtils } from '../../../../../../../../modul
 import { InferenceSpecSpec } from '../../../../../../../../modules/api/apis/workloadsApi/generated/api';
 
 test.describe(
-    `Inferences Template HF UI, tags: ${tags.tool.ui} ${tags.resource.inferenceWorkload} ${tags.teams.viper}`,
+    `Inferences Template HF UI, tags: ${tags.tool.ui} ${tags.resource.inferenceWorkload} ${tags.teamTitle(tags.teams.runaiPlatform)}`,
     { tag: [tags.resource.inferenceWorkload] },
     function () {
         let project: Project;

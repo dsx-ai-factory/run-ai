@@ -16,7 +16,7 @@ import { expect } from 'chai';
 import { test } from '@playwright/test';
 import { ServiceAccount } from '../../../../../../modules/api/apis/identityManagerApi/generated/api';
 
-test.describe(`Service Account UI Tests, tags: ${tags.tool.ui} ${tags.teams.phoenix} ${tags.suites.legacySphinx}`, function () {
+test.describe(`Service Account UI Tests, tags: ${tags.tool.ui} ${tags.teamTitle(tags.teams.infra)} ${tags.suites.legacySphinx}`, function () {
     let browserEngine: BrowserEngine;
     let videoName: string;
     let appUiPage: ApplicationsPage;

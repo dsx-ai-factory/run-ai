@@ -25,7 +25,7 @@ test.use({ ignoreHTTPSErrors: true, serviceWorkers: 'block', screenshot: 'only-o
 
 for (const viewport of gpuParityViewports) {
     test.describe(
-        `GPU selection in training submission, tags: ${tags.tool.ui} ${tags.resource.workloads} ${tags.teams.viper} [${viewport.width}×${viewport.height}]`,
+        `GPU selection in training submission, tags: ${tags.tool.ui} ${tags.resource.workloads} ${tags.teamTitle(tags.teams.runaiPlatform)} [${viewport.width}×${viewport.height}]`,
         gpuParityTags,
         () => {
             test.use({ viewport });

@@ -14,7 +14,7 @@ interface OpenApiSpec {
 }
 
 // /api/docs serves the OpenAPI yaml spec download in every environment (it does not redirect to an external docs site).
-test.describe(`API docs spec download, tags: ${tags.tool.api} ${tags.teams.phoenix} ${tags.suites.legacySphinx}`, function () {
+test.describe(`API docs spec download, tags: ${tags.tool.api} ${tags.teamTitle(tags.teams.infra)} ${tags.suites.legacySphinx}`, function () {
     test('Verify /api/docs serves the OpenAPI yaml spec download', async () => {
         const response = await axios.get(`${config.appUrl}/api/docs`, {
             timeout: 30000,

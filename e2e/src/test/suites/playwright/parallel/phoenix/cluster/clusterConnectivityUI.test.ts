@@ -30,7 +30,7 @@ import {
 (supportedFrom as any)(SupportedVersions.V2_17)(() => {
     if (!settings.isSelfHosted) return;
 
-    test.describe(`Cluster Connectivity UI, tags: ${tags.tool.ui} ${tags.resource.cluster} ${tags.teams.phoenix} ${tags.services.clusterService}`,
+    test.describe(`Cluster Connectivity UI, tags: ${tags.tool.ui} ${tags.resource.cluster} ${tags.teamTitle(tags.teams.infra)} ${tags.services.clusterService}`,
         { tag: [tags.services.clusterService] }, () => {
         // TODO: Restore the 30-second timeout once cluster connectivity checks complete reliably within it.
         test.use({ actionTimeout: 90 * 1000 });

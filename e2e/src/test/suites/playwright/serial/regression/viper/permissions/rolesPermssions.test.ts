@@ -290,7 +290,7 @@ async function validatePermissionsToNodePoolsMinimal(
 }
 
 test.describe(
-    `Roles access permissions tests, tags: ${tags.resource.roles} ${tags.tool.api} ${tags.teams.viper} ${tags.runOn.k8sFlavCertKit}`,
+    `Roles access permissions tests, tags: ${tags.resource.roles} ${tags.tool.api} ${tags.teamTitle(tags.teams.runaiPlatform)} ${tags.runOn.k8sFlavCertKit}`,
     { tag: [tags.services.authorization, tags.runOn.serialCI] },
     () => {
         const departmentsCount = 2,

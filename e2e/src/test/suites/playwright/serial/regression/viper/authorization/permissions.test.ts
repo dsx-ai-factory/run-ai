@@ -30,7 +30,7 @@ import { StatusCodes } from 'http-status-codes';
 import { SubjectType } from '../../../../../../../modules/api/apis/authorizationApi/generated/model/subjectType';
 import { ScopeType } from '../../../../../../../modules/api/apis/authorizationApi/generated/model/scopeType';
 
-test.describe(`Authorization API Permissions, tags: ${tags.tool.api} ${tags.teams.viper}`, function () {
+test.describe(`Authorization API Permissions, tags: ${tags.tool.api} ${tags.teamTitle(tags.teams.runaiPlatform)}`, function () {
     let userName: string;
     let password: string;
     let user: UserPostResponse;

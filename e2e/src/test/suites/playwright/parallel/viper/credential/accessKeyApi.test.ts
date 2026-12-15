@@ -28,7 +28,7 @@ const scopes = [Scope.Project, Scope.Department];
 const CONTAINER_PATH = '/test/path';
 
 test.describe(
-    `Access key API, tags: ${tags.tool.api} ${tags.resource.credential} ${tags.teams.viper}`,
+    `Access key API, tags: ${tags.tool.api} ${tags.resource.credential} ${tags.teamTitle(tags.teams.runaiPlatform)}`,
     { tag: [tags.services.assets, tags.runOn.parallelCI] },
     function () {
         let project: Project;

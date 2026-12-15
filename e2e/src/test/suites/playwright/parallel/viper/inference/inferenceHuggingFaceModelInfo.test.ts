@@ -15,7 +15,7 @@ import { test } from '@playwright/test';
 // the token allows access to the model: meta-llama/Llama-2-7b-chat-hf
 // but doesn't allow access to the model: mistralai/Codestral-22B-v0.1
 test.describe(
-    `inference workload hugging face model info v2 tests: ${tags.resource.inferenceWorkload} ${tags.teams.viper}`,
+    `inference workload hugging face model info v2 tests: ${tags.resource.inferenceWorkload} ${tags.teamTitle(tags.teams.runaiPlatform)}`,
     { tag: [tags.resource.inferenceWorkload] },
     function () {
         test.describe.configure({ retries: 1 });

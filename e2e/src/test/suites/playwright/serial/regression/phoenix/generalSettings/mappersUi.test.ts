@@ -13,7 +13,7 @@ import { isOCP } from '../../../../../../../modules/helpers/utils/EnvironmentUti
 import { shouldRunTests } from '../../../../../../../modules/helpers/utils/SupporetedEnvsUtils';
 
 test.describe(
-    `General Settings Mappers UI Validations, tags: ${tags.tool.ui} ${tags.teams.phoenix} ${tags.suites.legacySphinx}`,
+    `General Settings Mappers UI Validations, tags: ${tags.tool.ui} ${tags.teamTitle(tags.teams.infra)} ${tags.suites.legacySphinx}`,
     { tag: [tags.services.frontend, tags.runOn.serialCI] },
     () => {
         shouldRunTests(settings.isSelfHosted && !isOCP())(

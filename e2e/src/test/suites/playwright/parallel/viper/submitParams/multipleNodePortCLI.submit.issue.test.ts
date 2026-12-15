@@ -23,7 +23,7 @@ import { test } from '@playwright/test';
 import { shouldRunNativeWorkloadCrdTests } from '../../../../../../modules/helpers/utils/SupporetedEnvsUtils';
 
 shouldRunNativeWorkloadCrdTests(() => {
-test.describe(`Create multiple node ports: ${tags.tool.api} ${tags.teams.viper} ${tags.runOn.parallelCI}`, function () {
+test.describe(`Create multiple node ports: ${tags.tool.api} ${tags.teamTitle(tags.teams.runaiPlatform)} ${tags.runOn.parallelCI}`, function () {
     let projectName: string, namespace: string, project: Project;
     let jobName1: string, jobName2: string;
     let ports: object;

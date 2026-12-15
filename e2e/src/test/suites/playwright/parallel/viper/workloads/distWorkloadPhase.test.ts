@@ -69,7 +69,7 @@ function getConcreteJobCrd(type: cliV2WorkloadType): CustomResourceDefinition {
 }
 
 test.describe(
-    `Distributed workload phase  ${tags.tool.api} ${tags.teams.viper}`,
+    `Distributed workload phase  ${tags.tool.api} ${tags.teamTitle(tags.teams.runaiPlatform)}`,
     { tag: [tags.runOn.parallelCI, tags.resource.distributedTrainingWorkload] },
     function () {
         let testEnvironment: DistributedTestEnvironment;

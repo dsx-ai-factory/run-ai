@@ -78,7 +78,7 @@ WorkloadTypeParams.forEach(function (params) {
     let project: Project;
     let workload: Training | DistributedWorkload | Workspace;
 
-    test.describe(`${params.workloadType} workload BackOff limit - API, tags: ${tags.resource.workloads} ${tags.operations.submit} ${tags.teams.viper}`, function () {
+    test.describe(`${params.workloadType} workload BackOff limit - API, tags: ${tags.resource.workloads} ${tags.operations.submit} ${tags.teamTitle(tags.teams.runaiPlatform)}`, function () {
         let anyWorkloadSubmissionEnabled: boolean;
 
         test.beforeAll('create project', async function () {

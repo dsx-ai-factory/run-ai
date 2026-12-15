@@ -16,7 +16,7 @@ import { AuthPage } from '../../../../../../modules/ui/runaiV2/pages/AuthPage';
 import { BrowserEngine } from '../../../../../../modules/ui/runaiV2/pages/BrowserEngine';
 import { ClusterPage } from '../../../../../../modules/ui/runaiV2/pages/ClusterPage';
 
-test.describe(`Cluster UI, tags: ${tags.tool.ui} ${tags.resource.cluster} ${tags.teams.phoenix} ${tags.services.clusterService}`,
+test.describe(`Cluster UI, tags: ${tags.tool.ui} ${tags.resource.cluster} ${tags.teamTitle(tags.teams.infra)} ${tags.services.clusterService}`,
     { tag: [tags.services.clusterService] }, () => {
     // TODO: Restore the 30-second timeout once cluster connectivity checks complete reliably within it.
     test.use({ actionTimeout: 90 * 1000 });

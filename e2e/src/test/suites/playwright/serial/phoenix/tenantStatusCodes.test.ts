@@ -21,7 +21,7 @@ import {
 import { StatusCodes } from 'http-status-codes';
 import { Keycloak } from '../../../../../modules/helpers/utils/Keycloak';
 
-test.describe(`Tenant creation status codes SH Multi-Tenancy: ${tags.teams.phoenix} ${tags.suites.legacySphinx} ${tags.tool.api} ${tags.resource.tenant}`, () => {
+test.describe(`Tenant creation status codes SH Multi-Tenancy: ${tags.teamTitle(tags.teams.infra)} ${tags.suites.legacySphinx} ${tags.tool.api} ${tags.resource.tenant}`, () => {
     let tenantName: string;
     let token: TokenResponse;
     let tenant: TenantCreationResponse;

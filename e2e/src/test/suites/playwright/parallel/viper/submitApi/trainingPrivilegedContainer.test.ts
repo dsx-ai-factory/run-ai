@@ -27,7 +27,7 @@ import {
 import { ScopeType } from '../../../../../../modules/api/apis/policyApi';
 import { WorkloadType } from '../../../../../../modules/helpers/utils/policyUtils';
 
-test.describe(`Privileged container configuration (API) ${tags.resource.workloads} ${tags.operations.submit} ${tags.teams.viper} ${tags.runOn.k8sFlavCertKit}`, () => {
+test.describe(`Privileged container configuration (API) ${tags.resource.workloads} ${tags.operations.submit} ${tags.teamTitle(tags.teams.runaiPlatform)} ${tags.runOn.k8sFlavCertKit}`, () => {
     supportedFrom(SupportedVersions.V2_23)(function () {
         let project: Project;
         let policyName: string;

@@ -41,7 +41,7 @@ const WorkloadParams = [
 
 shouldRunNativeWorkloadCrdTests(() => {
 WorkloadParams.forEach(function (params) {
-    test.describe(`Multi-fraction ${params.wlType} workload: ${tags.teams.viper} ${tags.resource.jobs}`, function () {
+    test.describe(`Multi-fraction ${params.wlType} workload: ${tags.teamTitle(tags.teams.runaiPlatform)} ${tags.resource.jobs}`, function () {
         let jobName: string;
         let project: Project;
 

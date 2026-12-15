@@ -27,7 +27,7 @@ import {
     SupportedVersions
 } from '../../../../../../modules/helpers/utils/SupporetedEnvsUtils';
 
-test.describe(`Direct v2 workload action history ${tags.resource.workloadsV2} ${tags.tool.api} ${tags.teams.viper}`, function () {
+test.describe(`Direct v2 workload action history ${tags.resource.workloadsV2} ${tags.tool.api} ${tags.teamTitle(tags.teams.runaiPlatform)}`, function () {
     supportedFrom(SupportedVersions.V3_1)(function () {
         let project: Project;
 

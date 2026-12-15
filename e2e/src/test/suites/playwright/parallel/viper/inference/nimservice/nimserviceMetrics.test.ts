@@ -44,7 +44,7 @@ import {
     SupportedVersions
 } from '../../../../../../../modules/helpers/utils/SupporetedEnvsUtils';
 
-test.describe(`NIM Service Metrics tests, tags: ${tags.resource.inferenceWorkload} ${tags.teams.viper} ${tags.runOn.k8sFlavWorkloadsKit}`, function () {
+test.describe(`NIM Service Metrics tests, tags: ${tags.resource.inferenceWorkload} ${tags.teamTitle(tags.teams.runaiPlatform)} ${tags.runOn.k8sFlavWorkloadsKit}`, function () {
     supportedFrom(SupportedVersions.V2_24)(function () {
         let project: Project;
         let workloadName: string;

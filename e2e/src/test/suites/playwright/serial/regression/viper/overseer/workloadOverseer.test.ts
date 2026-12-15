@@ -37,7 +37,7 @@ import {
 } from '../../../../../../../modules/helpers/utils/SupporetedEnvsUtils';
 
 test.describe(
-    `Workload overseer: ${tags.teams.viper}`,
+    `Workload overseer: ${tags.teamTitle(tags.teams.runaiPlatform)}`,
     { tag: [tags.runOn.serialCI, tags.services.workloadOverseer] },
     function () {
         let projectName: string;

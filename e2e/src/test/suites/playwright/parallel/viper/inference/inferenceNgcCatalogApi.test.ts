@@ -8,7 +8,7 @@ import { test } from '@playwright/test';
 import { expect } from 'chai';
 import { workloadsCrudService } from '../../../../../../modules/api';
 
-test.describe(`inference workload ngc catalog api tests: ${tags.teams.viper}`, function () {
+test.describe(`inference workload ngc catalog api tests: ${tags.teamTitle(tags.teams.runaiPlatform)}`, function () {
     test.describe.configure({ retries: 1 });
     test.beforeEach(function () {
         workloadsCrudService.inferencesApi.accessToken = flowRootState.users.ml_engineer.accessToken;

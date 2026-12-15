@@ -72,7 +72,7 @@ pvcScopes.forEach((pvcScope) => {
         };
     }
 
-    test.describe(`2 Workloads using the same ${pvcScope} scoped PVC | ${tags.teams.viper}`, () => {
+    test.describe(`2 Workloads using the same ${pvcScope} scoped PVC | ${tags.teamTitle(tags.teams.runaiPlatform)}`, () => {
         test.beforeAll('creating project', async function () {
             project = await projectResourcesUtils.createProjectAndNamespace('project');
             workloadsCrudUtils.accessToken = flowRootState.users.system_administrator.accessToken;
@@ -89,7 +89,7 @@ pvcScopes.forEach((pvcScope) => {
         });
 
         function addInfo(): void {
-            tag(`${tags.teams.viper}`);
+            tag(`${tags.teamTitle(tags.teams.runaiPlatform)}`);
             description(
                 'Flow:\n' +
                     `1. Submit two workload using the same ${pvcScope} scope PVC.\n` +

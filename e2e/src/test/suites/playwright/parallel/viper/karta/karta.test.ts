@@ -16,7 +16,7 @@ import {
     SupportedVersions
 } from '../../../../../../modules/helpers/utils/SupporetedEnvsUtils';
 
-test.describe(`Karta operator, ${tags.teams.viper}`, () => {
+test.describe(`Karta operator, ${tags.teamTitle(tags.teams.runaiPlatform)}`, () => {
     supportedFrom(SupportedVersions.V3_0)(function () {
         const __filename = fileURLToPath(import.meta.url);
         const __dirname = path.dirname(__filename);

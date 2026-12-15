@@ -22,7 +22,7 @@ import { shouldRunTests } from '../../../../../../../modules/helpers/utils/Suppo
 import { test } from '@playwright/test';
 import { isOCP } from '../../../../../../../modules/helpers/utils/EnvironmentUtils';
 
-test.describe(`SAML SSO non-email user by minimal api, tags: ${tags.teams.phoenix} ${tags.suites.legacySphinx}`, function () {
+test.describe(`SAML SSO non-email user by minimal api, tags: ${tags.teamTitle(tags.teams.infra)} ${tags.suites.legacySphinx}`, function () {
     shouldRunTests(
         settings.isSelfHosted && !isOCP()
     )(function () {

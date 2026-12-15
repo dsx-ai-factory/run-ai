@@ -41,7 +41,7 @@ import { StatusCodes } from 'http-status-codes';
 import { Cluster } from '../../../../../../../modules/api/apis/backendClusterApi';
 
 test.describe(
-    `AccessRules API tests, tags: ${tags.resource.accessRules} ${tags.teams.viper}`,
+    `AccessRules API tests, tags: ${tags.resource.accessRules} ${tags.teamTitle(tags.teams.runaiPlatform)}`,
     { tag: [tags.services.authorization, tags.services.accessruleController, tags.runOn.serialCI] },
     () => {
         let defaultDepartment: Department;

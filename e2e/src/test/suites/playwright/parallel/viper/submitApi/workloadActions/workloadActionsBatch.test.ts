@@ -26,7 +26,7 @@ import {
     SupportedVersions
 } from '../../../../../../../modules/helpers/utils/SupporetedEnvsUtils';
 
-test.describe(`Batch workload action history ${tags.resource.workloads} ${tags.tool.api} ${tags.teams.viper}`, function () {
+test.describe(`Batch workload action history ${tags.resource.workloads} ${tags.tool.api} ${tags.teamTitle(tags.teams.runaiPlatform)}`, function () {
     supportedFrom(SupportedVersions.V3_1)(function () {
         let project: Project;
 

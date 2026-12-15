@@ -13,7 +13,7 @@ import { test } from '@playwright/test';
 import { isOCP } from '../../../../../../../modules/helpers/utils/EnvironmentUtils';
 import { shouldRunTests } from '../../../../../../../modules/helpers/utils/SupporetedEnvsUtils';
 
-   test.describe(`General Settings Security UI Validations, tags: ${tags.tool.ui} ${tags.teams.phoenix} ${tags.suites.legacySphinx}`, { tag: [tags.services.tempBackendSettings] }, () => {
+   test.describe(`General Settings Security UI Validations, tags: ${tags.tool.ui} ${tags.teamTitle(tags.teams.infra)} ${tags.suites.legacySphinx}`, { tag: [tags.services.tempBackendSettings] }, () => {
     shouldRunTests(settings.isSelfHosted && !isOCP())(
         function () {        
     let browserEngine: BrowserEngine;

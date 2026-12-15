@@ -12,7 +12,7 @@ import { test } from '@playwright/test';
 import { isOCP } from '../../../../../../../modules/helpers/utils/EnvironmentUtils';
 
 
-        test.describe(`IDP API Local User, tags: ${tags.teams.phoenix} ${tags.suites.legacySphinx} ${tags.tool.api} ${tags.resource.ssoConfiguration}`, { tag: [tags.services.identityManager, tags.services.tenantsManager] }, function () {
+        test.describe(`IDP API Local User, tags: ${tags.teamTitle(tags.teams.infra)} ${tags.suites.legacySphinx} ${tags.tool.api} ${tags.resource.ssoConfiguration}`, { tag: [tags.services.identityManager, tags.services.tenantsManager] }, function () {
             shouldRunTests(settings.isSelfHosted && !isOCP())(
                 function () {
             let createdIdp: IdpPostResponse;

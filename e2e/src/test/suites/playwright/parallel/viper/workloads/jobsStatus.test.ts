@@ -39,7 +39,7 @@ import { DistributedFramework } from '../../../../../../modules/api/apis/workloa
 import { GpuRequestType } from '../../../../../../modules/api/apis/workloadsApi/generated/model/gpuRequestType';
 
 test.describe(
-    `Job status tests, tags: ${tags.resource.jobs} ${tags.teams.viper}`,
+    `Job status tests, tags: ${tags.resource.jobs} ${tags.teamTitle(tags.teams.runaiPlatform)}`,
     { tag: [tags.services.agent, tags.services.clusterSync, tags.runOn.parallelCI] },
     function () {
         const defaultImagePath = config.quickStartImage.ubuntu;
@@ -245,7 +245,7 @@ test.describe(
     }
 );
 
-test.describe(`preemptive training job status, tags: ${tags.resource.jobs} ${tags.teams.viper}`, function () {
+test.describe(`preemptive training job status, tags: ${tags.resource.jobs} ${tags.teamTitle(tags.teams.runaiPlatform)}`, function () {
     let projectWithoutGpus: Project;
     let projectWithGpus: Project;
     let workloadInProjectWithGpus: string;

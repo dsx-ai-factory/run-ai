@@ -33,7 +33,7 @@ import { skipPlaywrightTest } from '../../../../../../../modules/helpers/utils/S
 import { TestInfo } from 'playwright/types/test';
 
 test.describe(
-    `Org tree tests, tags:  ${tags.resource.orgTree} ${tags.tool.api} ${tags.teams.viper}`,
+    `Org tree tests, tags:  ${tags.resource.orgTree} ${tags.tool.api} ${tags.teamTitle(tags.teams.runaiPlatform)}`,
     { tag: [tags.services.orgUnitService, tags.runOn.serialCI] },
     () => {
         let defaultDepartmentId: number;

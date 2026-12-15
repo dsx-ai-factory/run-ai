@@ -30,7 +30,7 @@ const invalidDocFileName: docsParams = {
 };
 
 test.describe(
-    `Runai CLI V2 Docs  ${tags.teams.viper}`,
+    `Runai CLI V2 Docs  ${tags.teamTitle(tags.teams.runaiPlatform)}`,
     { tag: [tags.runOn.parallelCI, tags.services.runaiExposer] },
     function () {
         [mainDocFileName, pfDocFileName].forEach(function (doc) {

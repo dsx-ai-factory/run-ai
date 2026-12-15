@@ -30,7 +30,7 @@ import { shouldRunNativeWorkloadCrdTests } from '../../../../../../modules/helpe
 
 shouldRunNativeWorkloadCrdTests(() => {
 test.describe(
-    `Validate workload status ${tags.teams.viper}`,
+    `Validate workload status ${tags.teamTitle(tags.teams.runaiPlatform)}`,
     { tag: [tags.runOn.parallelCI, tags.resource.trainingWorkload] },
     function () {
         const jobNameSuffix = objectGenerator.generateShortNameByPrefix('w', 5);

@@ -26,7 +26,7 @@ import { skipPlaywrightTest } from '../../../../../../modules/helpers/utils/Skip
 
 supportedFrom(SupportedVersions.V2_17)(function () {
     test.describe(
-        `inference workload network tests: ${tags.resource.inferenceWorkload} ${tags.tool.kubeCli} ${tags.teams.viper} ${tags.runOn.k8sFlavCertKit} ${tags.runOn.k8sFlavCertKitTemp}`,
+        `inference workload network tests: ${tags.resource.inferenceWorkload} ${tags.tool.kubeCli} ${tags.teamTitle(tags.teams.runaiPlatform)} ${tags.runOn.k8sFlavCertKit} ${tags.runOn.k8sFlavCertKitTemp}`,
         { tag: [tags.resource.inferenceWorkload] },
         function () {
             test.describe.configure({ retries: 1 });

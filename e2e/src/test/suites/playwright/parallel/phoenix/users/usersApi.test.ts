@@ -20,7 +20,7 @@ import { expect as expectChai } from 'chai';
 import { IncomingMessage } from 'http';
 
 test.describe(
-    `Users Create Update Delete API, tags: ${tags.resource.users} ${tags.tool.api} ${tags.teams.phoenix} ${tags.suites.legacySphinx} ${tags.runOn.k8sFlavCertKit} ${tags.runOn.k8sFlavCertKitTemp}`,
+    `Users Create Update Delete API, tags: ${tags.resource.users} ${tags.tool.api} ${tags.teamTitle(tags.teams.infra)} ${tags.suites.legacySphinx} ${tags.runOn.k8sFlavCertKit} ${tags.runOn.k8sFlavCertKitTemp}`,
     { tag: [tags.services.identityManager, tags.runOn.parallelCI] },
     function () {
         let user: { response: IncomingMessage; body: UserPostResponse };

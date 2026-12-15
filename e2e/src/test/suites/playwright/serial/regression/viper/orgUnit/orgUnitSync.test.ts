@@ -50,7 +50,7 @@ import {
 } from '../../../../../../../modules/helpers/utils/SupporetedEnvsUtils';
 
 test.describe(
-    `Org unit sync tests, tags:  ${tags.resource.projects} ${tags.resource.department} ${tags.teams.viper}`,
+    `Org unit sync tests, tags:  ${tags.resource.projects} ${tags.resource.department} ${tags.teamTitle(tags.teams.runaiPlatform)}`,
     {
         tag: [
             tags.services.orgUnitService,

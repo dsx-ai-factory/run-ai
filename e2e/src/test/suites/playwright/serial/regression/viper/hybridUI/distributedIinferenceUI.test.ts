@@ -61,7 +61,7 @@ import { ComputeAsset } from '../../../../../../../modules/api/apis/assetsApi/ge
 import { InferencePage } from '../../../../../../../modules/ui/runaiV2/pages/InferencePage';
 
 test.describe(
-    `Inferences distributed UI, tags: ${tags.tool.ui} ${tags.resource.inferenceWorkload} ${tags.teams.viper} ${tags.runOn.nightly}`,
+    `Inferences distributed UI, tags: ${tags.tool.ui} ${tags.resource.inferenceWorkload} ${tags.teamTitle(tags.teams.runaiPlatform)} ${tags.runOn.nightly}`,
     { tag: [tags.resource.inferenceWorkload] },
     function () {
         const suiteName = 'distributed-inference-ui';

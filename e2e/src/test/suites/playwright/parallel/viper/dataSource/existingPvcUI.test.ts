@@ -23,7 +23,7 @@ import { kubeCli } from '../../../../../../modules/cli';
 import { DataSourcePage } from '../../../../../../modules/ui/runaiV2/pages/DataSourcePage';
 import { expect, test } from '@playwright/test';
 
-test.describe(`Existing PVC UI, tags: ${tags.tool.ui} ${tags.resource.credential} ${tags.teams.viper}`, function () {
+test.describe(`Existing PVC UI, tags: ${tags.tool.ui} ${tags.resource.credential} ${tags.teamTitle(tags.teams.runaiPlatform)}`, function () {
     let project: Project;
     let projectB: Project;
     let secondDepartmentId: number;

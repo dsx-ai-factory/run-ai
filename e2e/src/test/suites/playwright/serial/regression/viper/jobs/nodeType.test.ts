@@ -24,7 +24,7 @@ import { test, expect } from '@playwright/test';
 import { shouldRunNativeWorkloadCrdTests } from '../../../../../../../modules/helpers/utils/SupporetedEnvsUtils';
 
 shouldRunNativeWorkloadCrdTests(() => {
-test.describe(`Test node type, tags: ${tags.resource.scheduler} ${tags.teams.viper}`, () => {
+test.describe(`Test node type, tags: ${tags.resource.scheduler} ${tags.teamTitle(tags.teams.runaiPlatform)}`, () => {
     let nodeName: string, projectName: string, namespace: string, generatedNodeType: string;
 
     test.beforeAll(async () => {

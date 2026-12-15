@@ -29,7 +29,7 @@ import { shouldRunTests } from '../../../../../../../modules/helpers/utils/Suppo
 import { settings } from '../../../../../../../modules/helpers/config/config';
 
 
-        test.describe(`General Security Users Separation, tags: ${tags.tool.ui} ${tags.teams.phoenix} ${tags.suites.legacySphinx}`, () => {
+        test.describe(`General Security Users Separation, tags: ${tags.tool.ui} ${tags.teamTitle(tags.teams.infra)} ${tags.suites.legacySphinx}`, () => {
             shouldRunTests(settings.isSelfHosted && !isOCP())(
                 function () {
             let browserEngine: BrowserEngine;

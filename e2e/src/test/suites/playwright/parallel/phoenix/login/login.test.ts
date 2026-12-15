@@ -7,7 +7,7 @@ import { expect } from 'chai';
 import { authV2Utils, flowRootState, tags } from '../../../../../../modules/helpers';
 import { test } from '@playwright/test';
 
-test.describe(`Login Screen Validation, tags: ${tags.teams.phoenix} ${tags.suites.legacySphinx} ${tags.tool.api}`, () => {
+test.describe(`Login Screen Validation, tags: ${tags.teamTitle(tags.teams.infra)} ${tags.suites.legacySphinx} ${tags.tool.api}`, () => {
     test('should validate retrieval of the login screen URL', async () => {
         const response = await authV2Utils.getLoginScreenURL(
             flowRootState.users.system_administrator.accessToken,

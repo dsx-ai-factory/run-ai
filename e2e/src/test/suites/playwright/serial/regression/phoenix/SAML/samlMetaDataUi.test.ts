@@ -15,7 +15,7 @@ import { isOCP } from '../../../../../../../modules/helpers/utils/EnvironmentUti
 
 shouldRunTests(settings.isSelfHosted && !isOCP())(
     function () {
-        test.describe(`SAML Metadata UI, tags: ${tags.tool.ui} ${tags.teams.phoenix} ${tags.suites.legacySphinx}`, () => {
+        test.describe(`SAML Metadata UI, tags: ${tags.tool.ui} ${tags.teamTitle(tags.teams.infra)} ${tags.suites.legacySphinx}`, () => {
             let browserEngine: BrowserEngine;
             let auth: AuthPage;
             let generalSettings: GeneralSettings;

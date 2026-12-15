@@ -24,7 +24,7 @@ import { UserPostResponse } from '../../../../../../../modules/api/apis/identity
 
 import { test, expect } from '@playwright/test';
 
-test.describe(`CLI V2 login tests  ${tags.teams.viper}`, { tag: [tags.services.runaiCli] }, function () {
+test.describe(`CLI V2 login tests  ${tags.teamTitle(tags.teams.runaiPlatform)}`, { tag: [tags.services.runaiCli] }, function () {
     const loginParams = [
         {
             username: 'system_administrator',

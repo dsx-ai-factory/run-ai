@@ -18,7 +18,7 @@ import { expect } from 'chai';
 import { V1StorageClass } from '@kubernetes/client-node/';
 import { test } from '@playwright/test';
 
-test.describe(`StorageClass API and sync, tags: ${tags.tool.api} ${tags.resource.credential} ${tags.teams.viper} ${tags.runOn.k8sFlavCertKit} ${tags.runOn.k8sFlavCertKitTemp}`, { tag: [tags.services.k8sObjectsTracker, tags.runOn.parallelCI] }, function () {
+test.describe(`StorageClass API and sync, tags: ${tags.tool.api} ${tags.resource.credential} ${tags.teamTitle(tags.teams.runaiPlatform)} ${tags.runOn.k8sFlavCertKit} ${tags.runOn.k8sFlavCertKitTemp}`, { tag: [tags.services.k8sObjectsTracker, tags.runOn.parallelCI] }, function () {
     let projectA: Project;
     let storageClass: V1StorageClass;
     const RunaiNamespace = 'runai';

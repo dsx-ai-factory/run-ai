@@ -12,7 +12,7 @@ import { isOCP } from '../../../../../../../modules/helpers/utils/EnvironmentUti
 
 shouldRunTests(settings.isSelfHosted && !isOCP())(
     function () {
-        test.describe(`SAML Metadata, tags: ${tags.teams.phoenix} ${tags.suites.legacySphinx} ${tags.tool.api} ${tags.resource.ssoConfiguration}`, function () {
+        test.describe(`SAML Metadata, tags: ${tags.teamTitle(tags.teams.infra)} ${tags.suites.legacySphinx} ${tags.tool.api} ${tags.resource.ssoConfiguration}`, function () {
             test('should fail inserts random text to metadata saml', async function () {
                 try {
                     await Keycloak.configLoginWithSSOSAML('testrandomname');

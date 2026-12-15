@@ -23,7 +23,7 @@ import { LocalUserSettings } from '../../../../../../modules/ui/runaiV2/pages/lo
 import { AuthPage } from '../../../../../../modules/ui/runaiV2/pages/AuthPage';
 import { IncomingMessage } from 'http';
 
-test.describe(`Access Keys UI tags: ${tags.teams.phoenix} ${tags.suites.legacySphinx} ${tags.tool.ui}`, () => {
+test.describe(`Access Keys UI tags: ${tags.teamTitle(tags.teams.infra)} ${tags.suites.legacySphinx} ${tags.tool.ui}`, () => {
     supportedFrom(SupportedVersions.V2_24)(function () {
         let browserEngine: BrowserEngine;
         let auth: AuthPage;

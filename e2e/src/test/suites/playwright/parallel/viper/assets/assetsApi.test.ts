@@ -18,7 +18,7 @@ import {
 import { Project } from '../../../../../../modules/api/apis/projectsDepartmentsApi';
 import { EnvironmentAsset, Scope } from '../../../../../../modules/api/apis/assetsApi';
 
-test.describe(`Count Assets API ${tags.teams.viper}`, { tag: [tags.services.assets, tags.runOn.parallelCI] }, () => {
+test.describe(`Count Assets API ${tags.teamTitle(tags.teams.runaiPlatform)}`, { tag: [tags.services.assets, tags.runOn.parallelCI] }, () => {
     let projectName: string;
     let namespace: string;
     let project: Project;

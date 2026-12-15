@@ -37,7 +37,7 @@ let workloadName: string;
 let workloadSpec: InferenceSpecSpec;
 
 test.describe(
-    `inference workload different timeout tests, tags: ${tags.resource.inferenceWorkload} ${tags.teams.viper} ${tags.teams.loong}`,
+    `inference workload different timeout tests, tags: ${tags.resource.inferenceWorkload} ${tags.teamTitle(tags.teams.runaiPlatform)} ${tags.teams.loong}`,
     { tag: [tags.resource.inferenceWorkload] },
     function () {
         test.setTimeout(300 * 1000);

@@ -28,7 +28,7 @@ import { UsersFilterSortFields } from '../../../../../../../modules/api/apis/ide
 import { isOCP } from '../../../../../../../modules/helpers/utils/EnvironmentUtils';
 
 
-        test.describe(`IDP API with SSO user, tags: ${tags.teams.phoenix} ${tags.suites.legacySphinx} ${tags.tool.api} ${tags.resource.ssoConfiguration}`, { tag: [tags.services.identityManager, tags.services.keycloak] }, function () {
+        test.describe(`IDP API with SSO user, tags: ${tags.teamTitle(tags.teams.infra)} ${tags.suites.legacySphinx} ${tags.tool.api} ${tags.resource.ssoConfiguration}`, { tag: [tags.services.identityManager, tags.services.keycloak] }, function () {
             shouldRunTests(settings.isSelfHosted && !isOCP())(
                 function () {
             const idpSSoUser: string = 'ssoidpusertests';

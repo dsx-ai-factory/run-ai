@@ -22,7 +22,7 @@ import { isOCP } from '../../../../../../../modules/helpers/utils/EnvironmentUti
 import { SMTP_CONFIG } from '../../../../../../../modules/helpers/utils/NotificationUtils';
 import { AuditLog } from '../../../../../../../modules/api/apis/auditApi';
 
-    test.describe(`Users Send Mail Notification, tags: ${tags.resource.users} ${tags.tool.api} ${tags.teams.phoenix} ${tags.suites.legacySphinx}`,
+    test.describe(`Users Send Mail Notification, tags: ${tags.resource.users} ${tags.tool.api} ${tags.teamTitle(tags.teams.infra)} ${tags.suites.legacySphinx}`,
         { tag: [tags.runOn.serialCI, tags.services.notificationsProxy, tags.services.notificationsService, tags.services.keycloak] },
         () => {
             shouldRunTests(!isOCP())(function () {

@@ -47,7 +47,7 @@ const checkList = (pvcList: any, pvcUnManaged: string, pvcManaged: string): void
     expect(unmanagedOk, 'unmanged pvc wasnt found, or contained invalid params').toBe(true);
 };
 
-test.describe(`Validate PVC list   ${tags.teams.viper}`, function () {
+test.describe(`Validate PVC list   ${tags.teamTitle(tags.teams.runaiPlatform)}`, function () {
     let project: Project;
     const pvcManaged = objectGenerator.generateShortNameByPrefix('pvc-managed');
     const pvcUnManaged = objectGenerator.generateShortNameByPrefix('pvc-unmanaged');

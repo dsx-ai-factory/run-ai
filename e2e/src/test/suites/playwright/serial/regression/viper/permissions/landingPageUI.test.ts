@@ -29,7 +29,7 @@ import { AuthUtils } from '../../../../../../../modules/helpers/utils/AuthUtils'
 import { AuthEntityType } from '../../../../../../../modules/api/apis/backendApi';
 import { UserPostResponse } from '../../../../../../../modules/api/apis/identityManagerApi/generated/model/userPostResponse';
 
-test.describe(`Landing page UI tests, by all users: , ${tags.tool.ui}, ${tags.teams.viper}`, () => {
+test.describe(`Landing page UI tests, by all users: , ${tags.tool.ui}, ${tags.teamTitle(tags.teams.runaiPlatform)}`, () => {
     let videoName: string;
     let browserEngine: BrowserEngine;
     let authPage: AuthPage;

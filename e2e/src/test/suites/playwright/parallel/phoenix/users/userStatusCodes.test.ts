@@ -18,7 +18,7 @@ import { expect as expectPlaywright } from '@playwright/test';
 import { expect as expectChai } from 'chai';
 import { IncomingMessage } from 'http';
 
-test.describe(`Users Status Codes, tags: ${tags.resource.users} ${tags.runOn.k8sFlavCertKit} ${tags.runOn.k8sFlavCertKitTemp} ${tags.teams.phoenix} ${tags.suites.legacySphinx}`, { tag: [tags.services.identityManager] }, function () {
+test.describe(`Users Status Codes, tags: ${tags.resource.users} ${tags.runOn.k8sFlavCertKit} ${tags.runOn.k8sFlavCertKitTemp} ${tags.teamTitle(tags.teams.infra)} ${tags.suites.legacySphinx}`, { tag: [tags.services.identityManager] }, function () {
     let user: { response: IncomingMessage; body: UserPostResponse };
 
     test.beforeEach(async function () {

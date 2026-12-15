@@ -44,7 +44,7 @@ import { IInferenceType } from '../../../../../../../modules/helpers/models/infe
 import { ElementValidationUtils } from '../../../../../../../modules/ui/utils/ElementValidationUtils';
 import { backendClusterApi } from '../../../../../../../modules/api';
 
-test.describe(`Inferences NIM Policy  UI, tags: ${tags.tool.ui} ${tags.resource.policy} ${tags.teams.viper}`, function () {
+test.describe(`Inferences NIM Policy  UI, tags: ${tags.tool.ui} ${tags.resource.policy} ${tags.teamTitle(tags.teams.runaiPlatform)}`, function () {
     test.setTimeout(60000);
 
     const suiteName = 'inference-nim-policy-ui';

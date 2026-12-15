@@ -29,7 +29,7 @@ import { Event } from '../../../../../../modules/api/apis/workloadsApi/generated
 import { WorkspaceSpecSpecAllOfCompute } from '../../../../../../modules/api/apis/workloadsApi/generated/api';
 
 test.describe(
-    `inference workload lifecycle tests, tags: ${tags.resource.inferenceWorkload} ${tags.teams.viper} ${tags.runOn.parallelCI}`,
+    `inference workload lifecycle tests, tags: ${tags.resource.inferenceWorkload} ${tags.teamTitle(tags.teams.runaiPlatform)} ${tags.runOn.parallelCI}`,
     { tag: [tags.resource.inferenceWorkload] },
     function () {
         test.describe.configure({ retries: 1 });

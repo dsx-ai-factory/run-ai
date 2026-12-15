@@ -33,7 +33,7 @@ import { isOCP } from '../../../../../../../modules/helpers/utils/EnvironmentUti
 import { workloadTourUtils } from '../../../../../../../modules/ui/utils/guidedTourUtil';
 
 
-        test.describe(`Skip SSO Login test, tags: ${tags.teams.phoenix} ${tags.suites.legacySphinx} ${tags.tool.api} ${tags.resource.authentication}`, { tag: [tags.services.identityManager, tags.services.keycloak] }, function () {
+        test.describe(`Skip SSO Login test, tags: ${tags.teamTitle(tags.teams.infra)} ${tags.suites.legacySphinx} ${tags.tool.api} ${tags.resource.authentication}`, { tag: [tags.services.identityManager, tags.services.keycloak] }, function () {
             shouldRunTests(settings.isSelfHosted && !isOCP())(
                 function () {
             let loginUi: LoginUi;

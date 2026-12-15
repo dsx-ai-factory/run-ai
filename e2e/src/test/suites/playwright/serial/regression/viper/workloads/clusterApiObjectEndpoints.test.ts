@@ -34,7 +34,7 @@ import { StatusCodes } from 'http-status-codes';
 import { test } from '@playwright/test';
 
 test.describe(
-    `Cluster-api k8s-object endpoints, tags: ${tags.teams.viper} ${tags.resource.workloads}`,
+    `Cluster-api k8s-object endpoints, tags: ${tags.teamTitle(tags.teams.runaiPlatform)} ${tags.resource.workloads}`,
     {
         tag: [tags.services.clusterApi, tags.services.workloads, tags.services.externalWorkloadIntegrator]
     },

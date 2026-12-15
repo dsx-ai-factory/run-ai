@@ -52,7 +52,7 @@ import {
 import { NimElementValidationUtils } from '../../../../../../../../modules/ui/utils/inference/NimElementValidationUtils';
 
 test.describe(
-    `Inference NIM based on template UI, tags: ${tags.tool.ui} ${tags.resource.inferenceWorkload} ${tags.teams.viper}`,
+    `Inference NIM based on template UI, tags: ${tags.tool.ui} ${tags.resource.inferenceWorkload} ${tags.teamTitle(tags.teams.runaiPlatform)}`,
     { tag: [tags.resource.inferenceWorkload] },
     function () {
         const suiteName = 'inference-nim-from-template';

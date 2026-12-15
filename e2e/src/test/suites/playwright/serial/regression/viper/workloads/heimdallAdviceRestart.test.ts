@@ -67,7 +67,7 @@ const ADVICE_CRD_URL =
     'https://raw.githubusercontent.com/dsx-ai-factory/NVIDIA-Recovery/295f5e2d16c3e1e35484daa66711c5834f183382/advice-operator/config/crd/bases/heimdall.nvidia.com_advices.yaml';
 
 test.describe(
-    `Heimdall advice restart - WorkloadRunner ${tags.teams.viper}`,
+    `Heimdall advice restart - WorkloadRunner ${tags.teamTitle(tags.teams.runaiPlatform)}`,
     // intentionally NO runOn/component tags: the label-driven CI selection regex
     // requires BOTH a PR-label tag and a runOn tag, so without them this file never
     // auto-runs on component changes - it runs only when explicitly targeted or via

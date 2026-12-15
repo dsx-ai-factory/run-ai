@@ -32,7 +32,7 @@ async function horizontalGap(left: Locator, right: Locator): Promise<number> {
 
 for (const viewport of gpuParityViewports) {
     test.describe(
-        `Worker GPU inputs, tags: ${tags.tool.ui} ${tags.resource.workloads} ${tags.teams.viper} [${viewport.width}×${viewport.height}]`,
+        `Worker GPU inputs, tags: ${tags.tool.ui} ${tags.resource.workloads} ${tags.teamTitle(tags.teams.runaiPlatform)} [${viewport.width}×${viewport.height}]`,
         gpuParityTags,
         () => {
             test.use({ viewport });

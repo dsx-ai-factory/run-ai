@@ -34,7 +34,7 @@ import { shouldRunNativeWorkloadCrdTests } from '../../../../../../../modules/he
 import { test, expect } from '@playwright/test';
 
 shouldRunNativeWorkloadCrdTests(() => {
-test.describe(`workload status api tests:  ${tags.tool.api} ${tags.resource.jobs} ${tags.teams.viper}`, function () {
+test.describe(`workload status api tests:  ${tags.tool.api} ${tags.resource.jobs} ${tags.teamTitle(tags.teams.runaiPlatform)}`, function () {
     let projectName: string, namespace: string, jobName: string;
     test.beforeAll(async function () {
         try {

@@ -29,7 +29,7 @@ const configurations = [
 
 for (const viewport of gpuParityViewports) {
     test.describe(
-        `GPU selection across distributed Training frameworks, tags: ${tags.tool.ui} ${tags.resource.workloads} ${tags.teams.viper} [${viewport.width}×${viewport.height}]`,
+        `GPU selection across distributed Training frameworks, tags: ${tags.tool.ui} ${tags.resource.workloads} ${tags.teamTitle(tags.teams.runaiPlatform)} [${viewport.width}×${viewport.height}]`,
         gpuParityTags,
         () => {
             test.use({ viewport, serviceWorkers: 'block' });

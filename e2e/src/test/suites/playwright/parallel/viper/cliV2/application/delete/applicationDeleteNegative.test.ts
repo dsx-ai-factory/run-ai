@@ -23,7 +23,7 @@ const applicationNoun = 'application' as unknown as typeof cliV2workloadNoun;
 const ERROR_APP_NOT_FOUND = /application delete failed\. application ".*" not found in project ".*"/;
 const ERROR_PROJECT_NOT_FOUND = /application delete failed\. project name: .*, not found/;
 
-test.describe(`CLI V2 AI Application Delete Negative Tests, ${tags.teams.viper},`, () => {
+test.describe(`CLI V2 AI Application Delete Negative Tests, ${tags.teamTitle(tags.teams.runaiPlatform)},`, () => {
     let project: Project;
 
     test.beforeAll(async () => {

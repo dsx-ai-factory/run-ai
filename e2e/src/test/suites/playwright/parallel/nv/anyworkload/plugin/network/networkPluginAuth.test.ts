@@ -31,7 +31,7 @@ import { test, TestInfo } from '@playwright/test';
 
 test.describe(
     'Anyworkload Controller auth',
-    { tag: [tags.resource.mimService, tags.teams.viper] },
+    { tag: [tags.resource.mimService, ...tags.teamTags(tags.teams.runaiPlatform)] },
     function () {
         let project: Project;
         let workloadName: string;

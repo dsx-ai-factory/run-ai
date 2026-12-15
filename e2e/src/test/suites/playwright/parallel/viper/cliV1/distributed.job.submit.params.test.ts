@@ -65,7 +65,7 @@ const paramsAllFrameworks: frameworkParams[] = [xgboostParams, tfParams, pytorch
 const paramsFrameworksWithNoMasterCapability: frameworkParams[] = [tfParams, pytorchParams];
 
 shouldRunNativeWorkloadCrdTests(() => {
-test.describe(`Submit distributed training job by CLI: ${tags.runOn.k8sFlavCertKit} ${tags.tool.api} ${tags.teams.viper}`, function () {
+test.describe(`Submit distributed training job by CLI: ${tags.runOn.k8sFlavCertKit} ${tags.tool.api} ${tags.teamTitle(tags.teams.runaiPlatform)}`, function () {
     unsupportedPlatforms([Platform.OPENSHIFT])(function () {
         let projectName: string, namespace: string;
         let project: Project;

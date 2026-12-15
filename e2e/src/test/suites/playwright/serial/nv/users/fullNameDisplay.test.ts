@@ -40,7 +40,7 @@ import { authorizationApi } from '../../../../../../modules/api';
 import { SubjectType } from '../../../../../../modules/api/apis/authorizationApi/generated/model/subjectType';
 import { ScopeType } from '../../../../../../modules/api/apis/authorizationApi/generated/model/scopeType';
 
-test.describe(`Full Name Display, tags: ${tags.teams.loong} ${tags.teams.phoenix} ${tags.suites.legacySphinx} ${tags.tool.ui} ${tags.resource.users}`, () => {
+test.describe(`Full Name Display, tags: ${tags.teams.loong} ${tags.teamTitle(tags.teams.infra)} ${tags.suites.legacySphinx} ${tags.tool.ui} ${tags.resource.users}`, () => {
     supportedFrom(SupportedVersions.V2_26)(function () {
         let browserEngine: BrowserEngine;
         let authPage: AuthPage;

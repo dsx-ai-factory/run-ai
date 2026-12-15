@@ -33,7 +33,7 @@ import { SubjectType } from '../../../../../../../modules/api/apis/authorization
 import { ScopeType } from '../../../../../../../modules/api/apis/authorizationApi/generated/model/scopeType';
 
 test.describe(
-    `Projects Basic API v2, tags:  ${tags.resource.projects} ${tags.operations.submit} ${tags.teams.viper}  ${tags.runOn.k8sFlavCertKit}`,
+    `Projects Basic API v2, tags:  ${tags.resource.projects} ${tags.operations.submit} ${tags.teamTitle(tags.teams.runaiPlatform)}  ${tags.runOn.k8sFlavCertKit}`,
     { tag: [tags.services.orgUnitService, tags.services.projectController, tags.runOn.serialCI] },
     function () {
 

@@ -57,7 +57,7 @@ type THybridElementTests = {
 };
 
 test.describe(
-    `Hybrid sections actions, tags: ${tags.tool.ui} ${tags.resource.workspace} ${tags.teams.viper}`,
+    `Hybrid sections actions, tags: ${tags.tool.ui} ${tags.resource.workspace} ${tags.teamTitle(tags.teams.runaiPlatform)}`,
     { tag: [tags.services.policy, tags.services.workloads, tags.services.frontend, tags.runOn.parallelCI] },
     function () {
         let project: Project;

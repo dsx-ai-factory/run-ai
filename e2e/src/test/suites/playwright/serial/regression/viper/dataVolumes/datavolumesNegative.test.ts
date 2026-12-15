@@ -25,7 +25,7 @@ import { UserPostResponse } from '../../../../../../../modules/api/apis/identity
 import { AccessRule } from '../../../../../../../modules/api/apis/authorizationApi/generated/api';
 import { Datavolume } from '../../../../../../../modules/api/apis/datavolumesApi/generated/api';
 
-test.describe(`Negative datavolume tests ${tags.teams.viper}`, { tag: [tags.services.datavolume, tags.runOn.serialCI] }, () => {
+test.describe(`Negative datavolume tests ${tags.teamTitle(tags.teams.runaiPlatform)}`, { tag: [tags.services.datavolume, tags.runOn.serialCI] }, () => {
     let proj1: Project, proj2: Project;
     let testDatavolume: Datavolume;
     const createdDatavolumes = [];

@@ -33,7 +33,7 @@ import {
 import { skipPlaywrightTest } from '../../../../../../../modules/helpers/utils/SkippedTestUtils';
 
 test.describe(
-    `CLI Port Forward test, tags:   ${tags.teams.viper}`,
+    `CLI Port Forward test, tags:   ${tags.teamTitle(tags.teams.runaiPlatform)}`,
     { tag: [tags.services.clusterApi] },
     function () {
         let project: Project;

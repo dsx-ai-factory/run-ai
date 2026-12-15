@@ -23,7 +23,7 @@ import { ScopeType } from '../../../../../../modules/api/apis/policyApi';
 import { WorkloadType } from '../../../../../../modules/helpers/utils/policyUtils';
 import { StatusCodes } from 'http-status-codes';
 
-test.describe(`Distributed Inference Workload Policy API Tests, tags: ${tags.tool.api} ${tags.resource.policy} ${tags.teams.loong} ${tags.teams.viper}`, () => {
+test.describe(`Distributed Inference Workload Policy API Tests, tags: ${tags.tool.api} ${tags.resource.policy} ${tags.teams.loong} ${tags.teamTitle(tags.teams.runaiPlatform)}`, () => {
     supportedFrom(SupportedVersions.V2_23)(function () {
         let depmtId: number;
         let defaultDepmtId: number;

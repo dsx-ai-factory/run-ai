@@ -20,7 +20,7 @@ import { test } from '@playwright/test';
 import { PVCAsset, Scope } from '../../../../../../../modules/api/apis/assetsApi';
 
 test.describe(
-    `Should block the users from creating certain resources ${tags.teams.viper}`,
+    `Should block the users from creating certain resources ${tags.teamTitle(tags.teams.runaiPlatform)}`,
     { tag: [tags.services.policy, tags.runOn.serialCI] },
     () => {
         let browserEngine: BrowserEngine;

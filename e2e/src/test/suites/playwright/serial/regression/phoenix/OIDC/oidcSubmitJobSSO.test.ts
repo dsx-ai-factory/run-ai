@@ -39,7 +39,7 @@ import { test } from '@playwright/test';
 import { isOCP } from '../../../../../../../modules/helpers/utils/EnvironmentUtils';
 
 test.describe(
-    `Submit Job with SSO OIDC, tags: ${tags.teams.phoenix} ${tags.suites.legacySphinx} ${tags.tool.api} ${tags.resource.ssoConfiguration}`,
+    `Submit Job with SSO OIDC, tags: ${tags.teamTitle(tags.teams.infra)} ${tags.suites.legacySphinx} ${tags.tool.api} ${tags.resource.ssoConfiguration}`,
     { tag: [tags.services.identityManager, tags.services.keycloak] },
     function () {
         shouldRunTests(settings.isSelfHosted && !isOCP())(

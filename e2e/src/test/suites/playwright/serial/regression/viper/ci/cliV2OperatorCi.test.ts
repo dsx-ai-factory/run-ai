@@ -33,7 +33,7 @@ import { BrowserEngine } from '../../../../../../../modules/ui/runaiV2/pages/Bro
 import { test, expect } from '@playwright/test';
 
 test.describe(
-    `CLI V2 operator ci tests  ${tags.teams.viper} ${tags.runOn.serialCI}`,
+    `CLI V2 operator ci tests  ${tags.teamTitle(tags.teams.runaiPlatform)} ${tags.runOn.serialCI}`,
     { tag: [tags.runOn.serialCI, tags.services.clusterApi] },
     function () {
         let project: Project;

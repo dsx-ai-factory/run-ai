@@ -17,7 +17,7 @@ import { AssetKind, Scope } from '../../../../../../modules/api/apis/assetsApi';
 import { test } from '@playwright/test';
 
 test.describe(
-    `Data source API, tags: ${tags.resource.datasource} ${tags.teams.viper} ${tags.runOn.k8sFlavCertKit} ${tags.runOn.k8sFlavCertKitTemp} `,
+    `Data source API, tags: ${tags.resource.datasource} ${tags.teamTitle(tags.teams.runaiPlatform)} ${tags.runOn.k8sFlavCertKit} ${tags.runOn.k8sFlavCertKitTemp} `,
     { tag: [tags.services.assets, tags.runOn.parallelCI] },
     () => {
         let project: Project;

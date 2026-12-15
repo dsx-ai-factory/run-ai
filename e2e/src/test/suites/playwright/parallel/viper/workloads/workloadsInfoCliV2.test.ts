@@ -44,7 +44,7 @@ interface WorkloadConfig {
 }
 
 test.describe(
-    `Workloads info tests CLIv2, tags: ${tags.resource.workloads} ${tags.teams.viper} ${tags.runOn.parallelCI}`,
+    `Workloads info tests CLIv2, tags: ${tags.resource.workloads} ${tags.teamTitle(tags.teams.runaiPlatform)} ${tags.runOn.parallelCI}`,
     { tag: [tags.services.runaiCli] },
     function () {
         const imagePath = config.quickStartImage.sleepInfinity;

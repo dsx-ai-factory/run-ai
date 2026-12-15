@@ -35,7 +35,7 @@ import { isOCP } from '../../../../../../../modules/helpers/utils/EnvironmentUti
 
 shouldRunTests(settings.isSelfHosted && !isOCP())(
     function () {
-        test.describe(`Submit Job with SSO SAML, tags: ${tags.teams.phoenix} ${tags.suites.legacySphinx} ${tags.tool.api} ${tags.resource.ssoConfiguration}`, function () {
+        test.describe(`Submit Job with SSO SAML, tags: ${tags.teamTitle(tags.teams.infra)} ${tags.suites.legacySphinx} ${tags.tool.api} ${tags.resource.ssoConfiguration}`, function () {
             let projectName: string;
             let namespace: string;
             let ssoUser: string;

@@ -31,7 +31,7 @@ import { DistributedFramework } from '../../../../../../modules/api/apis/workloa
 import { TrainingSpecSpec } from '../../../../../../modules/api/apis/workloadsApi/generated/model/trainingSpecSpec';
 import { StatusCodes } from 'http-status-codes';
 
-test.describe(`Submit training with multiple mount paths of the same pvc - sanity, tags: ${tags.resource.datasource} ${tags.teams.viper}`, function () {
+test.describe(`Submit training with multiple mount paths of the same pvc - sanity, tags: ${tags.resource.datasource} ${tags.teamTitle(tags.teams.runaiPlatform)}`, function () {
     supportedFrom(SupportedVersions.V2_23)(function () {
         shouldRunTests(settings.isSelfHosted && !settings.isAws)(function () {
             let project: Project;

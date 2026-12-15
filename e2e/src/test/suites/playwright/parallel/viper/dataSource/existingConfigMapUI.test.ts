@@ -23,7 +23,7 @@ import { DataSourcePage } from '../../../../../../modules/ui/runaiV2/pages/DataS
 import { expect, test } from '@playwright/test';
 
 test.describe(
-    `Existing ConfigMap UI, tags: ${tags.tool.ui} ${tags.resource.credential} ${tags.teams.viper}`,
+    `Existing ConfigMap UI, tags: ${tags.tool.ui} ${tags.resource.credential} ${tags.teamTitle(tags.teams.runaiPlatform)}`,
     { tag: [tags.services.k8sObjectsTracker, tags.services.assets, tags.runOn.parallelCI] },
     function () {
         let project: Project;

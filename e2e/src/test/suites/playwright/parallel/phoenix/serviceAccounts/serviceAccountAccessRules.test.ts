@@ -24,8 +24,8 @@ test.describe(
     'Service Account Access Rules - basic API test',
     {
         tag: [
-            tags.teams.phoenix, tags.suites.legacySphinx,
-            tags.teams.viper,
+            ...tags.teamTags(tags.teams.infra), tags.suites.legacySphinx,
+            ...tags.teamTags(tags.teams.runaiPlatform),
             tags.tool.api,
             tags.resource.accessRules,
             tags.runOn.parallelCI

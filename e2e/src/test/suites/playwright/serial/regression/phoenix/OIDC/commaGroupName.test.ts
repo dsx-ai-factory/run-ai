@@ -31,7 +31,7 @@ test.describe(
     'Group name comma handling',
     {
         tag: [
-            tags.teams.phoenix, tags.suites.legacySphinx,
+            ...tags.teamTags(tags.teams.infra), tags.suites.legacySphinx,
             tags.tool.api,
             tags.runOn.serialCI,
             tags.services.identityManager,

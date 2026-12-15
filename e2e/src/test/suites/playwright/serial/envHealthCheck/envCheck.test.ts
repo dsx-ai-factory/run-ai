@@ -27,7 +27,7 @@ test.describe('Environment Health Check', () => {
         }
     });
 
-    test.describe(`Nodes Check ${tags.teams.phoenix}`, () => {
+    test.describe(`Nodes Check ${tags.teamTitle(tags.teams.infra)}`, () => {
         test('should check that nodes condition ready', async () => {
             const nodesCheck = await runaiHealthChecker.getNodeHealthStatus();
             expect(nodesCheck).toBeTruthy();
@@ -47,13 +47,13 @@ test.describe('Environment Health Check', () => {
     });
 
     test.describe('Control Plane, Cluster', () => {
-        test(`should check that pods by ns runai condition ready ${tags.teams.phoenix}`, async () => {
+        test(`should check that pods by ns runai condition ready ${tags.teamTitle(tags.teams.infra)}`, async () => {
             const podByNs = await runaiHealthChecker.validatePodHealthStatusByNamespace('runai');
             expect(podByNs).toBe(true);
             logger.debug(`runai pods: ${JSON.stringify(podByNs)}`);
         });
 
-        test(`should check that pods by ns runai-backend condition ready ${tags.teams.phoenix} ${tags.suites.legacySphinx}`, async () => {
+        test(`should check that pods by ns runai-backend condition ready ${tags.teamTitle(tags.teams.infra)} ${tags.suites.legacySphinx}`, async () => {
             if (await runaiHealthChecker.isSelfHostedCluster()) {
                 const podByNs = await runaiHealthChecker.validatePodHealthStatusByNamespace('runai-backend');
                 expect(podByNs).toBe(true);
@@ -61,14 +61,14 @@ test.describe('Environment Health Check', () => {
             }
         });
 
-        test(`should check that pods by ns gpu-operator condition ready ${tags.teams.phoenix}`, async () => {
+        test(`should check that pods by ns gpu-operator condition ready ${tags.teamTitle(tags.teams.infra)}`, async () => {
             const gpuOperatorNamespace = await runaiHealthChecker.resolveNamespaceByContains('gpu-operator');
             const podByNs = await runaiHealthChecker.validatePodHealthStatusByNamespace(gpuOperatorNamespace);
             expect(podByNs).toBe(true);
             logger.debug(`gpu-operator pods: ${JSON.stringify(podByNs)}`);
         });
 
-        test(`should check that pods by ns monitoring condition ready ${tags.teams.phoenix}`, async () => {
+        test(`should check that pods by ns monitoring condition ready ${tags.teamTitle(tags.teams.infra)}`, async () => {
             if (settings.platform !== supportedPlatforms.ocp) {
                 const podByNs = await runaiHealthChecker.validatePodHealthStatusByNamespace('monitoring');
                 expect(podByNs).toBe(true);
@@ -78,7 +78,7 @@ test.describe('Environment Health Check', () => {
             }
         });
 
-        test(`should validate Operator status ${tags.teams.phoenix}`, async ({}, testInfo) => {
+        test(`should validate Operator status ${tags.teamTitle(tags.teams.infra)}`, async ({}, testInfo) => {
             if (await runaiHealthChecker.isClusterVersionHaveOperator()) {
                 await runaiHealthChecker.waitForRetryBackoff(testInfo.retry);
                 await runaiHealthChecker.validateOperatorStatusConditions();
@@ -90,7 +90,7 @@ test.describe('Environment Health Check', () => {
         });
     });
 
-    test.describe(`UI health check tests ${tags.teams.phoenix} ${tags.suites.legacySphinx}`, () => {
+    test.describe(`UI health check tests ${tags.teamTitle(tags.teams.infra)} ${tags.suites.legacySphinx}`, () => {
         test.beforeEach('start browser', async () => {
             await runaiV1.cluster.start();
         });
@@ -113,7 +113,7 @@ test.describe('Environment Health Check', () => {
         });
     });
 
-    test.describe(`API health check ${tags.teams.phoenix}`, () => {
+    test.describe(`API health check ${tags.teamTitle(tags.teams.infra)}`, () => {
         test('should cluster be connected', async () => {
             const adminTokens = await authUtils.authenticateUser(
                 config.controlPlaneAdminUsername,

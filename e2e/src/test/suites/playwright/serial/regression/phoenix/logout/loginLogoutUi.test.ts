@@ -21,7 +21,7 @@ import { test } from '@playwright/test';
 import { isOCP } from '../../../../../../../modules/helpers/utils/EnvironmentUtils';
 
 test.describe(
-    `Login and Logout Functionality: ${tags.teams.phoenix} ${tags.suites.legacySphinx}`,
+    `Login and Logout Functionality: ${tags.teamTitle(tags.teams.infra)} ${tags.suites.legacySphinx}`,
     { tag: [tags.services.frontend, tags.services.identityManager] },
     () => {
         shouldRunTests(settings.isSelfHosted && !isOCP())(

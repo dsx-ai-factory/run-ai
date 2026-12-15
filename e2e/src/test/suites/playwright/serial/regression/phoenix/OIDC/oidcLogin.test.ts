@@ -30,7 +30,7 @@ import { isOCP } from '../../../../../../../modules/helpers/utils/EnvironmentUti
 
 
         test.describe(
-            `Login OIDC test, tags: ${tags.teams.phoenix} ${tags.suites.legacySphinx} ${tags.tool.api} ${tags.resource.authentication} ${tags.runOn.serialCI}`,
+            `Login OIDC test, tags: ${tags.teamTitle(tags.teams.infra)} ${tags.suites.legacySphinx} ${tags.tool.api} ${tags.resource.authentication} ${tags.runOn.serialCI}`,
             { tag: [tags.services.identityManager, tags.services.keycloak, tags.services.tenantsManager , tags.runOn.basicCI] },
             function () {
                 shouldRunTests(settings.isSelfHosted && !isOCP())(

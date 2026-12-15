@@ -43,7 +43,7 @@ import {
 } from '../../../../../../../modules/helpers/utils/SupporetedEnvsUtils';
 
 test.describe(
-    `Submitting Jobs in Single Node Pool tests, tags:  ${tags.resource.nodepools} ${tags.tool.api} ${tags.operations.submit} ${tags.teams.viper}`,
+    `Submitting Jobs in Single Node Pool tests, tags:  ${tags.resource.nodepools} ${tags.tool.api} ${tags.operations.submit} ${tags.teamTitle(tags.teams.runaiPlatform)}`,
     { tag: [tags.services.nodepoolController, tags.services.clusterService, tags.services.podGroupAssigner] },
     () => {
         const defaultNodePoolName = 'default';

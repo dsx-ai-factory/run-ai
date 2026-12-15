@@ -9,7 +9,7 @@ import { BrowserEngine } from '../../../../../../modules/ui/runaiV2/pages/Browse
 import { LocalUserSettings } from '../../../../../../modules/ui/runaiV2/pages/localUserSettings';
 import { test } from '@playwright/test';
 
-test.describe(`Setting Page UI tags: ${tags.teams.phoenix} ${tags.suites.legacySphinx} ${tags.tool.ui}`, () => {
+test.describe(`Setting Page UI tags: ${tags.teamTitle(tags.teams.infra)} ${tags.suites.legacySphinx} ${tags.tool.ui}`, () => {
     let browserEngine: BrowserEngine;
     let auth: AuthPage;
     let localUserSettings: LocalUserSettings;

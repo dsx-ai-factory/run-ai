@@ -22,7 +22,7 @@ import { idpNameOidc, idpNameSaml } from '../../../../../modules/helpers/config/
 import { Keycloak } from '../../../../../modules/helpers/utils/Keycloak';
 import { StatusCodes } from 'http-status-codes';
 
-test.describe(`Phoenix tests system scope IDP: ${tags.teams.phoenix} ${tags.suites.legacySphinx} ${tags.tool.api} ${tags.resource.tenant}`, () => {
+test.describe(`Phoenix tests system scope IDP: ${tags.teamTitle(tags.teams.infra)} ${tags.suites.legacySphinx} ${tags.tool.api} ${tags.resource.tenant}`, () => {
     let tenantName1: string;
     let tenantName2: string;
     let token: TokenResponse;

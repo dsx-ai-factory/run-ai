@@ -19,7 +19,7 @@ import { AuditLog } from '../../../../../../modules/api/apis/auditApi';
 import { IncomingMessage } from 'http';
 
 test.describe(
-    `Login audit tags: ${tags.teams.phoenix} ${tags.suites.legacySphinx} ${tags.tool.api}`,
+    `Login audit tags: ${tags.teamTitle(tags.teams.infra)} ${tags.suites.legacySphinx} ${tags.tool.api}`,
     { tag: [tags.services.auditService, tags.runOn.parallelCI] },
     () => {
         test('should audit a password (Login API) authentication', async () => {

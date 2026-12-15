@@ -24,7 +24,7 @@ import { skipPlaywrightTest } from '../../../../../../../../modules/helpers/util
 import { EnvironmentCreationRequest, Scope } from '../../../../../../../../modules/api/apis/assetsApi';
 import { ScopeType, WorkloadType } from '../../../../../../../../modules/api/apis/workloadsApi/generated/api';
 
-test.describe(`CLI V2 Submit with Template and Environment Flags, ${tags.teams.viper}`, { tag: [tags.services.assets, tags.services.workloads, tags.runOn.parallelCI] }, () => {
+test.describe(`CLI V2 Submit with Template and Environment Flags, ${tags.teamTitle(tags.teams.runaiPlatform)}`, { tag: [tags.services.assets, tags.services.workloads, tags.runOn.parallelCI] }, () => {
     let project: Project;
     let templateId: string;
     let templateName: string;

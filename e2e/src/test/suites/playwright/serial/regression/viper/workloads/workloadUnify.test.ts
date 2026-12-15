@@ -38,7 +38,7 @@ import {
 } from '../../../../../../../modules/helpers/utils/AnyWorkloadSubmissionUtils';
 import { skipPlaywrightTest } from '../../../../../../../modules/helpers/utils/SkippedTestUtils';
 
-test.describe(`Workload unify tests  ${tags.teams.viper}`, function () {
+test.describe(`Workload unify tests  ${tags.teamTitle(tags.teams.runaiPlatform)}`, function () {
     const workloadListLimit = 100;
     const jobNamePrefix = objectGenerator.generateShortNameByPrefix('w', 5);
     const failCommand = '-- cat nonExistCommand';

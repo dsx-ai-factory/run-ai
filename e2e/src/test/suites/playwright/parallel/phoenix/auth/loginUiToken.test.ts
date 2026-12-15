@@ -22,7 +22,7 @@ import * as path from 'path';
 import { fileURLToPath } from 'url';
 import { dirname } from 'path';
 
-test.describe(`Token persistence across browser sessions, tags: ${tags.tool.ui} ${tags.teams.phoenix} ${tags.suites.legacySphinx}`, function () {
+test.describe(`Token persistence across browser sessions, tags: ${tags.tool.ui} ${tags.teamTitle(tags.teams.infra)} ${tags.suites.legacySphinx}`, function () {
     let userName: string;
     let password: string;
     let user: { response: IncomingMessage; body: UserPostResponse };

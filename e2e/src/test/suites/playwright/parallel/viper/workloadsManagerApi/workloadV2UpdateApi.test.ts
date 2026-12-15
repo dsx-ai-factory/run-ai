@@ -32,7 +32,7 @@ import {
 
 supportedFrom(SupportedVersions.V2_24)(function () {
     test.describe(
-        `Workloads V2 Update API tests: ${tags.resource.workloadsV2} ${tags.tool.api} ${tags.teams.viper} ${tags.teams.loong}`,
+        `Workloads V2 Update API tests: ${tags.resource.workloadsV2} ${tags.tool.api} ${tags.teamTitle(tags.teams.runaiPlatform)} ${tags.teams.loong}`,
         { tag: [tags.resource.workloadsV2] },
         function () {
             let project: Project;

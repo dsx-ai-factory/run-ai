@@ -34,7 +34,7 @@ const MNNVLLabel = 'nvidia.com/gpu.clique';
 const GpuNetworkAccelerationLabelKey = 'gpuNetworkAccelerationLabelKey';
 
 test.describe(
-    `Cluster Nodepools - GPU Network Accelerator detection, tags:  ${tags.resource.nodepools} ${tags.tool.api} ${tags.teams.viper}`,
+    `Cluster Nodepools - GPU Network Accelerator detection, tags:  ${tags.resource.nodepools} ${tags.tool.api} ${tags.teamTitle(tags.teams.runaiPlatform)}`,
     { tag: [tags.services.nodepoolController, tags.services.clusterService, tags.services.podGroupAssigner, tags.runOn.serialCI] },
     () => {
         supportedFrom(SupportedVersions.V2_23)(() => {

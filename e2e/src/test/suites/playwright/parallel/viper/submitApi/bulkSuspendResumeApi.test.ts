@@ -22,7 +22,7 @@ import { Project } from '../../../../../../modules/api/apis/projectsDepartmentsA
 import { randomUUID } from 'crypto';
 import { test } from '@playwright/test';
 
-test.describe(`Bulk Suspend & Resume API ${tags.teams.viper} ${tags.tool.api}`, function () {
+test.describe(`Bulk Suspend & Resume API ${tags.teamTitle(tags.teams.runaiPlatform)} ${tags.tool.api}`, function () {
     const phaseTimeout = settings.isSelfHosted ? 90 : 180;
     let projectName: string;
     let namespace: string;

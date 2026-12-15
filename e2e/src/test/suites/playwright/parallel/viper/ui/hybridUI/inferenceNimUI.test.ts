@@ -55,7 +55,7 @@ import { NimElementValidationUtils } from '../../../../../../../modules/ui/utils
 import { ElementValidationUtils } from '../../../../../../../modules/ui/utils/ElementValidationUtils';
 
 test.describe(
-    `Inferences NIM UI, tags: ${tags.tool.ui} ${tags.resource.inferenceWorkload} ${tags.teams.viper} ${tags.runOn.nightly}`,
+    `Inferences NIM UI, tags: ${tags.tool.ui} ${tags.resource.inferenceWorkload} ${tags.teamTitle(tags.teams.runaiPlatform)} ${tags.runOn.nightly}`,
     { tag: [tags.resource.inferenceWorkload] },
     function () {
         const suiteName = 'inference-nim-ui';

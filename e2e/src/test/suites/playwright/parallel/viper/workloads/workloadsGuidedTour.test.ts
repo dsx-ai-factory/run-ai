@@ -28,7 +28,7 @@ import {
     getWorkloadTourKeyTextPerStep
 } from '../../../../../../modules/ui/runaiV2/pages/GuidedTour';
 
-test.describe(`Workloads guided tour, tags: ${tags.tool.ui} ${tags.resource.workspace} ${tags.teams.viper}`, function () {
+test.describe(`Workloads guided tour, tags: ${tags.tool.ui} ${tags.resource.workspace} ${tags.teamTitle(tags.teams.runaiPlatform)}`, function () {
     supportedFrom(SupportedVersions.V2_23)(function () {
         let project: Project;
         let videoName: string;

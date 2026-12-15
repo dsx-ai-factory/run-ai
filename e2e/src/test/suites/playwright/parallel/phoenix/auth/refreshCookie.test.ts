@@ -20,7 +20,7 @@ import { BrowserEngine } from '../../../../../../modules/ui/runaiV2/pages/Browse
 import { AuthPage } from '../../../../../../modules/ui/runaiV2/pages/AuthPage';
 
 test.describe(
-    `Refresh cookie lifecycle on login and logout, tags: ${tags.tool.ui} ${tags.teams.phoenix} ${tags.suites.legacySphinx}`,
+    `Refresh cookie lifecycle on login and logout, tags: ${tags.tool.ui} ${tags.teamTitle(tags.teams.infra)} ${tags.suites.legacySphinx}`,
     { tag: [tags.services.frontend, tags.services.identityManager] },
     function () {
         let userName: string;

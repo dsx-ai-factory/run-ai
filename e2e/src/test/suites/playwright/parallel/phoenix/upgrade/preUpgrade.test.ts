@@ -20,7 +20,7 @@ import { runaiV1 } from '../../../../../../modules/ui';
 import { shouldRunTests } from '../../../../../../modules/helpers/utils/SupporetedEnvsUtils';
 
 shouldRunTests(settings.isUpgradesTests)(() => {
-    test.describe(`Upgrade tests: ${tags.runOn.preUpgrade} ${tags.teams.phoenix}`, () => {
+    test.describe(`Upgrade tests: ${tags.runOn.preUpgrade} ${tags.teamTitle(tags.teams.infra)}`, () => {
         test.beforeAll(async () => {
             await ensureControlPlaneCredentials();
         });

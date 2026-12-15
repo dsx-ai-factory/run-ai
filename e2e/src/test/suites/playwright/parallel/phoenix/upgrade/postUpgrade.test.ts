@@ -29,7 +29,7 @@ import {
 
 shouldRunTests(settings.isUpgradesTests)(() => {
     test.describe('Post-upgrade tests', () => {
-        test.describe(`Upgrade tests: ${tags.runOn.postUpgrade} ${tags.teams.phoenix}`, () => {
+        test.describe(`Upgrade tests: ${tags.runOn.postUpgrade} ${tags.teamTitle(tags.teams.infra)}`, () => {
             test.beforeAll(async () => {
                 await ensureControlPlaneCredentials();
             });

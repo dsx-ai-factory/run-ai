@@ -35,7 +35,7 @@ import { test } from '@playwright/test';
 const crdTimeout = 60;
 
 test.describe(
-    `Projects advanced API V2, tags:  ${tags.resource.projects} ${tags.tool.api} ${tags.teams.viper}`,
+    `Projects advanced API V2, tags:  ${tags.resource.projects} ${tags.tool.api} ${tags.teamTitle(tags.teams.runaiPlatform)}`,
     { tag: [tags.services.projectController, tags.services.orgUnitService, tags.runOn.serialCI] },
     () => {
         let defaultNodePoolId: string;

@@ -15,7 +15,7 @@ import { AuthPage } from '../../../../../../modules/ui/runaiV2/pages/AuthPage';
 import { BrowserEngine } from '../../../../../../modules/ui/runaiV2/pages/BrowserEngine';
 import { ClusterPage } from '../../../../../../modules/ui/runaiV2/pages/ClusterPage';
 
-test.describe(`Cluster Versions Installer UI, tags: ${tags.tool.ui} ${tags.teams.phoenix} ${tags.services.clusterService}`,
+test.describe(`Cluster Versions Installer UI, tags: ${tags.tool.ui} ${tags.teamTitle(tags.teams.infra)} ${tags.services.clusterService}`,
     { tag: [tags.services.clusterService] }, function () {
     let browserEngine: BrowserEngine;
     let auth: AuthPage;

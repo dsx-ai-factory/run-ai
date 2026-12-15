@@ -51,7 +51,7 @@ const testParams = [
     }
 ];
 
-test.describe(`UI sanity hybrid distributed submission, tags: ${tags.tool.ui} ${tags.resource.workloads} ${tags.teams.viper}`, function () {
+test.describe(`UI sanity hybrid distributed submission, tags: ${tags.tool.ui} ${tags.resource.workloads} ${tags.teamTitle(tags.teams.runaiPlatform)}`, function () {
     let project: Project;
     let videoName: string;
 

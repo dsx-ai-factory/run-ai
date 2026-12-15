@@ -46,7 +46,7 @@ import {
 
 shouldRunTests(process.env.GPU_TYPE === 'real')(function () {
     supportedFrom(SupportedVersions.V3_1)(function () {
-        test.describe(`inference workload snapshot tests: ${tags.resource.inferenceWorkload} ${tags.resource.workloadsV2} ${tags.tool.api} ${tags.teams.viper} ${tags.runOn.k8sFlavWorkloadsKit}`, function () {
+        test.describe(`inference workload snapshot tests: ${tags.resource.inferenceWorkload} ${tags.resource.workloadsV2} ${tags.tool.api} ${tags.teamTitle(tags.teams.runaiPlatform)} ${tags.runOn.k8sFlavWorkloadsKit}`, function () {
             let project: Project;
             let namespace: string;
             let workloadName: string;

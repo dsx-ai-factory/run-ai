@@ -31,7 +31,7 @@ import { WorkloadType } from '../../../../../../modules/helpers/utils/WorkloadsU
 import { isOCP } from '../../../../../../modules/helpers/utils/EnvironmentUtils';
 
 test.describe(
-    `Workload auth validate redirect_uri middleware tests, tags: ${tags.teams.phoenix} ${tags.suites.legacySphinx} ${tags.runOn.k8sFlavCertKit}`,
+    `Workload auth validate redirect_uri middleware tests, tags: ${tags.teamTitle(tags.teams.infra)} ${tags.suites.legacySphinx} ${tags.runOn.k8sFlavCertKit}`,
     { tag: [tags.services.identityManager, tags.services.keycloak] },
     function () {
         let project: Project;

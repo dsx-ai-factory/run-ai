@@ -28,7 +28,7 @@ import { projectsDepartmentsApi } from '../../../../../../../modules/api';
 import { StatusCodes } from 'http-status-codes';
 import { SupportedVersions } from '../../../../../../../modules/helpers/utils/SupporetedEnvsUtils';
 
-test.describe(`Departments API V2, tags:  ${tags.resource.department} ${tags.teams.viper}`, () => {
+test.describe(`Departments API V2, tags:  ${tags.resource.department} ${tags.teamTitle(tags.teams.runaiPlatform)}`, () => {
     let defaultNodePoolId: string;
     const projectCreationRequest = {
         resources: [

@@ -30,7 +30,7 @@ const consts = {
 };
 
 test.describe(
-    `Policy UI, tags: ${tags.tool.ui} ${tags.resource.policy} ${tags.teams.viper} `,
+    `Policy UI, tags: ${tags.tool.ui} ${tags.resource.policy} ${tags.teamTitle(tags.teams.runaiPlatform)} `,
     { tag: [tags.services.frontend, tags.services.policy, tags.services.workloads, tags.runOn.serialCI] },
     () => {
         let browserEngine: BrowserEngine;

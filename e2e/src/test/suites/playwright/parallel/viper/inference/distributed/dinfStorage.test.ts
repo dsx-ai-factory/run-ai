@@ -31,7 +31,7 @@ import { DistributedInferenceLeaderWorkerSpecCompute } from '../../../../../../.
 
 supportedFrom(SupportedVersions.V2_23)(function () {
     test.describe(
-        `distributed inference workload storage tests: ${tags.resource.distInferenceWorkload} ${tags.tool.api} ${tags.teams.viper} ${tags.runOn.k8sFlavCertKit}`,
+        `distributed inference workload storage tests: ${tags.resource.distInferenceWorkload} ${tags.tool.api} ${tags.teamTitle(tags.teams.runaiPlatform)} ${tags.runOn.k8sFlavCertKit}`,
         { tag: [tags.resource.distInferenceWorkload] },
         function () {
             let project: Project;

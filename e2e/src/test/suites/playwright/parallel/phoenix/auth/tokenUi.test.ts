@@ -19,7 +19,7 @@ import { ScopeType, SubjectType } from '../../../../../../modules/api/apis/autho
 import { IncomingMessage } from 'node:http';
 import { StatusCodes } from 'http-status-codes';
 
-test.describe(`Token Multi-Tab Coordination Web Locks API, tags: ${tags.tool.ui} ${tags.teams.phoenix} ${tags.suites.legacySphinx}`, function () {
+test.describe(`Token Multi-Tab Coordination Web Locks API, tags: ${tags.tool.ui} ${tags.teamTitle(tags.teams.infra)} ${tags.suites.legacySphinx}`, function () {
     let userName: string;
     let password: string;
     let user: { response: IncomingMessage; body: UserPostResponse };

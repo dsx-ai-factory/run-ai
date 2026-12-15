@@ -37,7 +37,7 @@ import { test } from '@playwright/test';
 
 supportedFrom(SupportedVersions.V2_19)(function () {
     test.describe(
-        `inference workload authorization tests: ${tags.runOn.parallelCI} ${tags.resource.inferenceWorkload} ${tags.tool.kubeCli} ${tags.teams.viper}`,
+        `inference workload authorization tests: ${tags.runOn.parallelCI} ${tags.resource.inferenceWorkload} ${tags.tool.kubeCli} ${tags.teamTitle(tags.teams.runaiPlatform)}`,
         { tag: [tags.resource.inferenceWorkload] },
         function () {
             test.describe.configure({ retries: 1 });
@@ -206,7 +206,7 @@ supportedFrom(SupportedVersions.V2_19)(function () {
 
 supportedFrom(SupportedVersions.V2_20)(function () {
     test.describe(
-        `inference workload authorization api tests: ${tags.resource.inferenceWorkload} ${tags.tool.api} ${tags.teams.viper}`,
+        `inference workload authorization api tests: ${tags.resource.inferenceWorkload} ${tags.tool.api} ${tags.teamTitle(tags.teams.runaiPlatform)}`,
         { tag: [tags.resource.inferenceWorkload] },
         function () {
             test.describe.configure({ retries: 1 });

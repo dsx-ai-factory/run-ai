@@ -31,7 +31,7 @@ import { Phase } from '../../../../../../../modules/api/apis/workloadsApi/genera
 import { DistributedInferenceSpecSpec } from '../../../../../../../modules/api/apis/workloadsApi/generated/model/distributedInferenceSpecSpec';
 import { DistributedInferenceLeaderWorkerSpecCompute } from '../../../../../../../modules/api/apis/workloadsApi/generated/api';
 
-test.describe(`real-gpu inference workload vllm tests: ${tags.resource.inferenceWorkload} ${tags.tool.api} ${tags.teams.viper} ${tags.runOn.k8sFlavWorkloadsKit}`, function () {
+test.describe(`real-gpu inference workload vllm tests: ${tags.resource.inferenceWorkload} ${tags.tool.api} ${tags.teamTitle(tags.teams.runaiPlatform)} ${tags.runOn.k8sFlavWorkloadsKit}`, function () {
     supportedFrom(SupportedVersions.V2_24)(function () {
         // Pin both tests to a validated vLLM release. `:latest` moved the
         // multi-node helper from examples/online_serving to examples/ray_serving

@@ -16,7 +16,7 @@ import {
 } from '../../../../../../modules/helpers';
 
 test.describe(
-    `Audit api tests, tags: ${tags.resource.audit} ${tags.teams.phoenix}`,
+    `Audit api tests, tags: ${tags.resource.audit} ${tags.teamTitle(tags.teams.infra)}`,
     { tag: [tags.services.auditService] },
     () => {
         let projectName: string;

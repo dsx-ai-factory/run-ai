@@ -48,7 +48,7 @@ import { ElementValidationUtils } from '../../../../../../../modules/ui/utils/El
 import { backendClusterApi } from '../../../../../../../modules/api';
 import { IInferenceType } from '../../../../../../../modules/helpers/models/inferenceBaseFlatUI.models';
 
-test.describe(`Inferences Policy based on custom UI, tags: ${tags.tool.ui} ${tags.resource.policy} ${tags.teams.viper}`, function () {
+test.describe(`Inferences Policy based on custom UI, tags: ${tags.tool.ui} ${tags.resource.policy} ${tags.teamTitle(tags.teams.runaiPlatform)}`, function () {
     test.setTimeout(60000);
 
     const suiteName = 'inference-policy-custom';

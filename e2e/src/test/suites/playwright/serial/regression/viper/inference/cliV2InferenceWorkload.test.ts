@@ -27,7 +27,7 @@ import {
 } from '../../../../../../../modules/helpers/utils/SupporetedEnvsUtils';
 
 test.describe(
-    `Inference tests  ${tags.teams.viper} ${tags.resource.inferenceWorkload}`,
+    `Inference tests  ${tags.teamTitle(tags.teams.runaiPlatform)} ${tags.resource.inferenceWorkload}`,
     { tag: [tags.resource.inferenceWorkload] },
     () => {
         async function waitForWorkloadCount(expectedCount: number): Promise<void> {

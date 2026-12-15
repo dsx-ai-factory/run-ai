@@ -8,17 +8,17 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { dirname } from 'path';
 import { config } from '../../index';
-import { teams } from '../../config/tags';
+import { cleanTestTitle, parseTeamTags } from '../../config/tags';
 
 // ESM equivalent of __dirname
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
 const teamLabels: { [key: string]: string } = {
-    Viper: 'label-purple',
-    Phoenix: 'label-cyan',
-    Scheduler: 'label-burgundy',
-    'Not specified': 'label-gray'
+    'runai-platform': 'label-purple',
+    infra: 'label-cyan',
+    scheduler: 'label-burgundy',
+    'not specified': 'label-gray'
 };
 
 const projectRoot = path.resolve(__dirname, '..', '..', '..', '..', '..');
@@ -50,7 +50,7 @@ export function calculateSuccessRates(): void {
             if (isPlaywrightTest) {
                 fileData.fullName = fileData['labels']?.find((label) => label.name === 'titlePath')?.value;
             }
-            const fullName = fileData?.fullName;
+            const fullName = fileData.fullName ?? fileData.labels.find((label) => label.name === 'subSuite')?.value ?? '';
 
             // Check if passed, skipped, and total are valid numbers
             if (
@@ -64,29 +64,15 @@ export function calculateSuccessRates(): void {
                 continue;
             }
 
-            // Extract the team name and tags
-            let teamName = 'Not specified';
-            const tags = [];
-
-            // Extract tags and determine team name
-
-            const tagMatches = fullName.match(/@\w[\w-]*/g);
-            if (tagMatches) {
-                tagMatches.forEach((tag) => {
-                    const tagName = tag.substring(1);
-                    if (teams[tagName]) {
-                        teamName = tagName.charAt(0).toUpperCase() + tagName.slice(1);
-                    } else {
-                        tags.push(tagName);
-                    }
-                });
-            }
+            const teamLabels = fileData.labels.filter((label) => label.name === 'tag').map((label) => label.value);
+            const { team, tags } = parseTeamTags(fullName, teamLabels);
+            const teamName = team ?? 'not specified';
 
             const lastIndex = fullName.lastIndexOf('>');
             const testName = isPlaywrightTest ? fileData.name : fullName.slice(lastIndex + 1).trim(); // Get text after the last '>'
 
             // Clean test name by removing tags
-            const cleanTestName = testName.replace(/@\w[\w-]*/g, '').trim();
+            const cleanTestName = cleanTestTitle(testName);
 
             // Calculate success rate if applicable
             if (total - skipped > 0) {

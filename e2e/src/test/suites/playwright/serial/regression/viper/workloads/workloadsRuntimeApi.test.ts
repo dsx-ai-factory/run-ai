@@ -37,7 +37,7 @@ import { Nodepool } from '../../../../../../../modules/api/apis/clusterApi';
 import { StatusCodes } from 'http-status-codes';
 import { get } from 'lodash-es';
 
-test.describe(`workload api advanced parallel tests: ${tags.tool.api} ${tags.resource.workloads} ${tags.teams.viper}`, () => {
+test.describe(`workload api advanced parallel tests: ${tags.tool.api} ${tags.resource.workloads} ${tags.teamTitle(tags.teams.runaiPlatform)}`, () => {
     supportedFrom(SupportedVersions.V2_23)(() => {
         // global setup's initCrds mutations don't survive the worker fork - re-apply per worker
         test.beforeAll(() => {
@@ -68,10 +68,10 @@ test.describe(`workload api advanced parallel tests: ${tags.tool.api} ${tags.res
             return { nodePoolCreateRequest };
         }
 
-        test.describe(`minGuaranteedRuntime tests ${tags.tool.api} ${tags.resource.workloads} ${tags.teams.viper}`, () => {
+        test.describe(`minGuaranteedRuntime tests ${tags.tool.api} ${tags.resource.workloads} ${tags.teamTitle(tags.teams.runaiPlatform)}`, () => {
             const nodePoolLabelKey = 'test-label-key-1';
             const nodePoolLabelValue = 'test-label-value-1';
-            test.describe(`valid minGuaranteedRuntime values ${tags.tool.api} ${tags.resource.workloads} ${tags.teams.viper}`, () => {
+            test.describe(`valid minGuaranteedRuntime values ${tags.tool.api} ${tags.resource.workloads} ${tags.teamTitle(tags.teams.runaiPlatform)}`, () => {
                 const validTestCases = [
                     {
                         minGuaranteedRuntime: '1h30m45s',
@@ -153,7 +153,7 @@ test.describe(`workload api advanced parallel tests: ${tags.tool.api} ${tags.res
                 }
             });
 
-            test.describe(`invalid minGuaranteedRuntime values ${tags.tool.api} ${tags.resource.workloads} ${tags.teams.viper}`, () => {
+            test.describe(`invalid minGuaranteedRuntime values ${tags.tool.api} ${tags.resource.workloads} ${tags.teamTitle(tags.teams.runaiPlatform)}`, () => {
                 const invalidTestCases = [
                     { minGuaranteedRuntime: '34', description: 'invalid format - just number' },
                     { minGuaranteedRuntime: 'abc', description: 'invalid format - letters only' },
@@ -222,7 +222,7 @@ test.describe(`workload api advanced parallel tests: ${tags.tool.api} ${tags.res
         });
 
         shouldRunNativeWorkloadCrdTests(() =>
-        test.describe(`guaranteedRuntimeEndsAt validation ${tags.tool.api} ${tags.resource.workloads} ${tags.teams.viper}`, () => {
+        test.describe(`guaranteedRuntimeEndsAt validation ${tags.tool.api} ${tags.resource.workloads} ${tags.teamTitle(tags.teams.runaiPlatform)}`, () => {
             let nodePoolLabelKey: string, nodePoolLabelValue: string;
             const testCases = [
                 {

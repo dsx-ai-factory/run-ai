@@ -32,7 +32,7 @@ import { ComputeAssetSpec } from '../../../../../../../modules/api/apis/assetsAp
 
 supportedFrom(SupportedVersions.V2_23)(function () {
     test.describe(
-        `distributed inference workload policy tests: ${tags.resource.distInferenceWorkload} ${tags.tool.api} ${tags.teams.viper}`,
+        `distributed inference workload policy tests: ${tags.resource.distInferenceWorkload} ${tags.tool.api} ${tags.teamTitle(tags.teams.runaiPlatform)}`,
         { tag: [tags.resource.distInferenceWorkload] },
         function () {
             let project: Project;

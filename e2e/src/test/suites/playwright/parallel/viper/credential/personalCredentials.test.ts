@@ -46,7 +46,7 @@ import { ECredentialsSource } from '../../../../../../modules/helpers/models/inf
 import { kubeCli } from '../../../../../../modules/cli';
 import { V1Pod } from '@kubernetes/client-node';
 
-test.describe(`Personal credentials, tags: ${tags.tool.ui} ${tags.resource.credential} ${tags.teams.viper}`, { tag: [tags.services.assets, tags.services.k8sObjectsTracker, tags.services.frontend, tags.runOn.parallelCI] }, function () {
+test.describe(`Personal credentials, tags: ${tags.tool.ui} ${tags.resource.credential} ${tags.teamTitle(tags.teams.runaiPlatform)}`, { tag: [tags.services.assets, tags.services.k8sObjectsTracker, tags.services.frontend, tags.runOn.parallelCI] }, function () {
     supportedFrom(SupportedVersions.V2_23)(function () {
         let browserEngine: BrowserEngine;
         let auth: AuthPage;

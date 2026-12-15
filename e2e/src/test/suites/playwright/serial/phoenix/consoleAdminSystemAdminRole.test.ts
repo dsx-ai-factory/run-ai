@@ -22,7 +22,7 @@ import {
 import { Keycloak } from '../../../../../modules/helpers/utils/Keycloak';
 import { StatusCodes } from 'http-status-codes';
 
-test.describe(`Console super admin can create a user in tenant, local admin privileges ${tags.teams.phoenix} ${tags.suites.legacySphinx}`, () => {
+test.describe(`Console super admin can create a user in tenant, local admin privileges ${tags.teamTitle(tags.teams.infra)} ${tags.suites.legacySphinx}`, () => {
     let superAdminToken: TokenResponse;
     let consoleAdminToken: TokenResponse;
     let tenant: TenantCreationResponse;

@@ -25,7 +25,7 @@ import {
 import { test } from '@playwright/test';
 
 shouldRunNativeWorkloadCrdTests(() => {
-test.describe(`Submit mpi training job by CLI:  ${tags.tool.api} ${tags.teams.viper} `, function () {
+test.describe(`Submit mpi training job by CLI:  ${tags.tool.api} ${tags.teamTitle(tags.teams.runaiPlatform)} `, function () {
     test.describe('runai job parameters - mpi', function () {
         shouldRunTests(!isOCP())(function () {
             let projectName: string, namespace: string;

@@ -29,7 +29,7 @@ import { UsersFilterSortFields } from '../../../../../../../modules/api/apis/ide
 
 shouldRunTests(settings.isSelfHosted && !isOCP())(
     function () {
-        test.describe(`Group tests with formats OIDC, tags: ${tags.teams.phoenix} ${tags.suites.legacySphinx} ${tags.tool.api} ${tags.resource.ssoConfiguration}`, { tag: [tags.services.identityManager, tags.services.keycloak] }, () => {
+        test.describe(`Group tests with formats OIDC, tags: ${tags.teamTitle(tags.teams.infra)} ${tags.suites.legacySphinx} ${tags.tool.api} ${tags.resource.ssoConfiguration}`, { tag: [tags.services.identityManager, tags.services.keycloak] }, () => {
             let clientSecret: string;
 
             test.beforeAll('Init Keycloak IDP, Client, Users', async function () {

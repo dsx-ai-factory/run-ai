@@ -29,7 +29,7 @@ import { WorkloadType } from '../../../../../../../modules/helpers/utils/policyU
 import { isLwsInstalled } from '../../../../../../../modules/helpers/utils/IsInstalledUtils';
 
 test.describe(
-    `distributed inference - security container configuration ${tags.resource.distInferenceWorkload} ${tags.operations.submit} ${tags.teams.viper}`,
+    `distributed inference - security container configuration ${tags.resource.distInferenceWorkload} ${tags.operations.submit} ${tags.teamTitle(tags.teams.runaiPlatform)}`,
     { tag: [tags.resource.distInferenceWorkload] },
     () => {
         supportedFrom(SupportedVersions.V2_23)(function () {

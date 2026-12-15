@@ -34,7 +34,7 @@ import {
 } from '../../../../../../../modules/helpers/utils/AnyWorkloadSubmissionUtils';
 import { skipPlaywrightTest } from '../../../../../../../modules/helpers/utils/SkippedTestUtils';
 
-test.describe(`CLI V2 Control Plane Tests  ${tags.teams.viper} ${tags.runOn.serialCI}`, { tag: [tags.runOn.serialCI, tags.services.runaiCli] }, function () {
+test.describe(`CLI V2 Control Plane Tests  ${tags.teamTitle(tags.teams.runaiPlatform)} ${tags.runOn.serialCI}`, { tag: [tags.runOn.serialCI, tags.services.runaiCli] }, function () {
     let project: Project;
     let clusterName: string;
     let videoName: string;

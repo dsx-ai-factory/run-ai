@@ -88,7 +88,7 @@ export interface TestCase {
     setLabels?: { [key: string]: string };
 }
 
-test.describe(`DynamoGraphDeployment external workload API tests, tags: ${tags.teams.viper} ${tags.resource.workloads}`, () => {
+test.describe(`DynamoGraphDeployment external workload API tests, tags: ${tags.teamTitle(tags.teams.runaiPlatform)} ${tags.resource.workloads}`, () => {
     supportedFrom(SupportedVersions.V2_24)(function () {
         let project: Project, namespace: string;
         let originalWorkloadType: WorkloadTypeConfig;

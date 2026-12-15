@@ -18,7 +18,7 @@ import { kubeCli } from '../../../../../../modules/cli';
 import { Node } from '../../../../../../modules/api/apis/clusterApi';
 import { V1Node } from '@kubernetes/client-node';
 
-test.describe(`Run:AI Installation Validation Suite, tags: ${tags.tool.api} ${tags.resource.cluster} ${tags.teams.phoenix} ${tags.runOn.k8sFlavCertKit}${tags.runOn.k8sFlavCertKitTemp} ${tags.services.clusterService}`,
+test.describe(`Run:AI Installation Validation Suite, tags: ${tags.tool.api} ${tags.resource.cluster} ${tags.teamTitle(tags.teams.infra)} ${tags.runOn.k8sFlavCertKit}${tags.runOn.k8sFlavCertKitTemp} ${tags.services.clusterService}`,
     { tag: [tags.services.clusterService] }, () => {
     let accessToken: string;
 

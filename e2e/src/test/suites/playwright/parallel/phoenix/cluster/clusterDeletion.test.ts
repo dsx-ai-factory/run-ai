@@ -28,7 +28,7 @@ const workloadsUtilsV2 = new WorkloadsUtilsV2();
 
 shouldRunNativeWorkloadCrdTests(() => {
     test.describe(
-        `Cluster Deletion Tests, tags:${tags.runOn.clusterDeletion} ${tags.teams.phoenix} ${tags.services.clusterService}`,
+        `Cluster Deletion Tests, tags:${tags.runOn.clusterDeletion} ${tags.teamTitle(tags.teams.infra)} ${tags.services.clusterService}`,
         { tag: [tags.services.clusterService] },
         () => {
     test.describe.configure({ retries: 0, timeout: 360_000 });

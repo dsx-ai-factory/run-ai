@@ -47,7 +47,7 @@ interface CreateWorkloadOptions {
         name: string;
     };
 }
-test.describe(`Inference workloads in Workloads UI, tags: ${tags.tool.ui} ${tags.resource.inferenceWorkload} ${tags.teams.viper}`, () => {
+test.describe(`Inference workloads in Workloads UI, tags: ${tags.tool.ui} ${tags.resource.inferenceWorkload} ${tags.teamTitle(tags.teams.runaiPlatform)}`, () => {
     let browserEngine: BrowserEngine;
     let authPage: AuthPage;
     let workloadTable: WorkloadPage;

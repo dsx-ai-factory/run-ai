@@ -32,7 +32,7 @@ import { generateHttpTraffic } from './inferenceUtils';
 import { Phase } from '../../../../../../modules/api/apis/workloadsApi/generated/model/phase';
 
 test.describe(
-    `inference workload autoscaling tests: ${tags.resource.inferenceWorkload} ${tags.tool.kubeCli} ${tags.teams.viper}`,
+    `inference workload autoscaling tests: ${tags.resource.inferenceWorkload} ${tags.tool.kubeCli} ${tags.teamTitle(tags.teams.runaiPlatform)}`,
     { tag: [tags.resource.inferenceWorkload] },
     function () {
         async function verifyNumberOfReplicas(

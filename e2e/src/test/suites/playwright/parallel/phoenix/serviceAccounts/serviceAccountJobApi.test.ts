@@ -26,7 +26,7 @@ import { ScopeType } from '../../../../../../modules/api/apis/authorizationApi/g
 import { test } from '@playwright/test';
 
 test.describe(
-    `Service Account Submit Job, tags: ${tags.teams.phoenix} ${tags.suites.legacySphinx} ${tags.tool.api} ${tags.runOn.parallelCI}`,
+    `Service Account Submit Job, tags: ${tags.teamTitle(tags.teams.infra)} ${tags.suites.legacySphinx} ${tags.tool.api} ${tags.runOn.parallelCI}`,
     { tag: [tags.services.identityManager] },
     function () {
         let serviceAccountName: string;

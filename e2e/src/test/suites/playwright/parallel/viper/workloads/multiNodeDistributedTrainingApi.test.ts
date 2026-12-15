@@ -31,7 +31,7 @@ import {
 } from '../../../../../../modules/helpers/utils/AnyWorkloadSubmissionUtils';
 
 
-test.describe(`[Multi-Node] Distributed Training API Tests, tags: ${tags.tool.api} ${tags.resource.workloads} ${tags.teams.viper} ${tags.runOn.k8sFlavWorkloadsKit}`, () => {
+test.describe(`[Multi-Node] Distributed Training API Tests, tags: ${tags.tool.api} ${tags.resource.workloads} ${tags.teamTitle(tags.teams.runaiPlatform)} ${tags.runOn.k8sFlavWorkloadsKit}`, () => {
     supportedFrom(SupportedVersions.V2_23)(function () {
         let project: Project;
         let namespace: string;

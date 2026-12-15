@@ -22,7 +22,7 @@ import { V1ObjectMeta } from '@kubernetes/client-node';
 import { kubeCli } from '../../../../../../../modules/cli';
 import { ScopeType } from '../../../../../../../modules/api/apis/backendApi';
 
-test.describe(`Data volume UI, tags: ${tags.tool.ui} ${tags.resource.datavolume} ${tags.teams.viper}`, function () {
+test.describe(`Data volume UI, tags: ${tags.tool.ui} ${tags.resource.datavolume} ${tags.teamTitle(tags.teams.runaiPlatform)}`, function () {
     let project: Project;
     let projectName: string;
     let project2: Project;

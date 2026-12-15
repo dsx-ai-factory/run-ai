@@ -91,7 +91,7 @@ const testParams = [
 ];
 testParams.forEach((params) => {
     test.describe(
-        `Hybrid ${params.workloadType} submission UI with policy, tags: ${tags.tool.ui} ${tags.resource.workspace} ${tags.teams.viper}`,
+        `Hybrid ${params.workloadType} submission UI with policy, tags: ${tags.tool.ui} ${tags.resource.workspace} ${tags.teamTitle(tags.teams.runaiPlatform)}`,
         {
             tag: [
                 tags.services.policy,

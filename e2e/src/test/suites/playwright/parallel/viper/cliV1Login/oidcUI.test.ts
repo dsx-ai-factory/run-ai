@@ -8,7 +8,7 @@ import { CliOidcPage } from '../../../../../../modules/ui/runaiV2/pages/CliOidcP
 import { logger, tags } from '../../../../../../modules/helpers';
 import { test, expect } from '@playwright/test';
 
-test.describe(`CLI login UI, tags: ${tags.tool.ui} ${tags.resource.workspace} ${tags.teams.viper}`, function () {
+test.describe(`CLI login UI, tags: ${tags.tool.ui} ${tags.resource.workspace} ${tags.teamTitle(tags.teams.runaiPlatform)}`, function () {
     let videoName: string;
     let browserEngine: BrowserEngine;
     let cliOidcPage: CliOidcPage;

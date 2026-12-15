@@ -18,7 +18,7 @@ import { Platform, supportedPlatforms } from '../../../../../../../modules/helpe
 import { test } from '@playwright/test';
 
 supportedPlatforms([Platform.OPENSHIFT])(function () {
-    test.describe(`Openshift SSO IDP tests, tags: ${tags.teams.phoenix} ${tags.suites.legacySphinx} ${tags.tool.api} ${tags.resource.ssoConfiguration}`, function () {
+    test.describe(`Openshift SSO IDP tests, tags: ${tags.teamTitle(tags.teams.infra)} ${tags.suites.legacySphinx} ${tags.tool.api} ${tags.resource.ssoConfiguration}`, function () {
         test.afterAll(async function () {
             try {
                 await idpUtils.deleteIdp(

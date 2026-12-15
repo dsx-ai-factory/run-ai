@@ -21,7 +21,7 @@ import {
 } from '../../../../../../../../../modules/cli/tools/RunaiCliV2.constants';
 import { EnvironmentCreationRequest, Scope } from '../../../../../../../../../modules/api/apis/assetsApi';
 
-test.describe(`CLI V2 Submit with Environment Asset Negative Tests, ${tags.teams.viper}, ${tags.runOn.parallelCI}`, () => {
+test.describe(`CLI V2 Submit with Environment Asset Negative Tests, ${tags.teamTitle(tags.teams.runaiPlatform)}, ${tags.runOn.parallelCI}`, () => {
     let project: Project;
     let otherProject: Project;
     let otherProjectEnvId: string;

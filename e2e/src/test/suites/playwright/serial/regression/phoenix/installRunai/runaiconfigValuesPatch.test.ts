@@ -18,7 +18,7 @@ import fs from 'fs';
 import path from 'path';
 import { shouldRunTests } from '../../../../../../../modules/helpers/utils/SupporetedEnvsUtils';
 
-    test.describe(`Helm clusterConfig values patch RunaiConfig: ${tags.teams.phoenix} ${tags.resource.patchRunaiConfig}`, () => {
+    test.describe(`Helm clusterConfig values patch RunaiConfig: ${tags.teamTitle(tags.teams.infra)} ${tags.resource.patchRunaiConfig}`, () => {
         shouldRunTests(settings.isInstallRunaiConfigValues)(() => {
         type RunaiConfigLike = { spec: any; status?: { conditions?: any[] } };
         let cluster: any;

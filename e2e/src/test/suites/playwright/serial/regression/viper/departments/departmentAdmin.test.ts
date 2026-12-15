@@ -25,7 +25,7 @@ import { test } from '@playwright/test';
 import { StatusCodes } from 'http-status-codes';
 import { UserPostResponse } from '../../../../../../../modules/api/apis/identityManagerApi/generated/model/userPostResponse';
 
-test.describe(`Department Admin, tags:  ${tags.resource.department} ${tags.tool.api} ${tags.teams.viper}`, () => {
+test.describe(`Department Admin, tags:  ${tags.resource.department} ${tags.tool.api} ${tags.teamTitle(tags.teams.runaiPlatform)}`, () => {
     test.describe('departments enabled and resources created', () => {
         const numberOfVisibleDepartments = 1;
         const numberOfVisibleProjects = 1;

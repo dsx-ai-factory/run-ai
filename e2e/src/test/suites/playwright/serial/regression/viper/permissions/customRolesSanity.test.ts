@@ -35,7 +35,7 @@ import {
 } from '../../../../../../../modules/helpers/utils/SupporetedEnvsUtils';
 
 test.describe(
-    `Custom roles CRUD, tags: ${tags.tool.api} ${tags.resource.roles} ${tags.teams.viper}`,
+    `Custom roles CRUD, tags: ${tags.tool.api} ${tags.resource.roles} ${tags.teamTitle(tags.teams.runaiPlatform)}`,
     { tag: [tags.services.authorization, tags.runOn.serialCI] },
     () => {
         supportedFrom(SupportedVersions.V2_23)(() => {

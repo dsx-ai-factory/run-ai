@@ -26,7 +26,7 @@ import { shouldRunTests } from '../../../../../../../modules/helpers/utils/Suppo
 import { test } from '@playwright/test';
 import { isOCP } from '../../../../../../../modules/helpers/utils/EnvironmentUtils';
 
-test.describe(`OIDC SSO non-email user, tags: ${tags.teams.phoenix} ${tags.suites.legacySphinx}`, function () {
+test.describe(`OIDC SSO non-email user, tags: ${tags.teamTitle(tags.teams.infra)} ${tags.suites.legacySphinx}`, function () {
     shouldRunTests(
         settings.isSelfHosted && !isOCP()
     )(function () {

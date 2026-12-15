@@ -21,7 +21,7 @@ import {
 import { StatusCodes } from 'http-status-codes';
 
 test.describe(
-    `NetworkTopologies API, tags:  ${tags.resource.networkTopologies} ${tags.tool.api} ${tags.teams.viper}`,
+    `NetworkTopologies API, tags:  ${tags.resource.networkTopologies} ${tags.tool.api} ${tags.teamTitle(tags.teams.runaiPlatform)}`,
     { tag: [tags.services.clusterService, tags.runOn.parallelCI] },
     function () {
         supportedFrom(SupportedVersions.V2_23)(function () {

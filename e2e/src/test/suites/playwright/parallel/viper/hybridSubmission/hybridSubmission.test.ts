@@ -32,7 +32,7 @@ import { V1ObjectMeta } from '@kubernetes/client-node';
 import { SecretType } from '../../../../../../modules/api/apis/k8sObjectsTrackerApi/generated/api';
 
 test.describe(
-    `Hybrid submission UI, tags: ${tags.tool.ui} ${tags.resource.workspace} ${tags.teams.viper}`,
+    `Hybrid submission UI, tags: ${tags.tool.ui} ${tags.resource.workspace} ${tags.teamTitle(tags.teams.runaiPlatform)}`,
     { tag: [tags.services.policy, tags.services.workloads, tags.services.frontend, tags.runOn.parallelCI] },
     function () {
         let project: Project;

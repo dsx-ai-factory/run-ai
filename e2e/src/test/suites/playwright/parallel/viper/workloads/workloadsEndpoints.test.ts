@@ -63,7 +63,7 @@ import {
 } from '../../../../../../modules/helpers/utils/DynamoFixtureUtils';
 
 test.describe(
-    `Workloads endpoints tests, tags: ${tags.teams.viper} ${tags.resource.workloads} ${tags.runOn.parallelCI}`,
+    `Workloads endpoints tests, tags: ${tags.teamTitle(tags.teams.runaiPlatform)} ${tags.resource.workloads} ${tags.runOn.parallelCI}`,
     { tag: [tags.services.workloads, tags.services.externalWorkloadIntegrator, tags.runOn.parallelCI] },
     function () {
         supportedFrom(SupportedVersions.V2_25)(function () {

@@ -22,7 +22,7 @@ import { test } from '@playwright/test';
 import { kubeCli } from '../../../../../../modules/cli';
 
 test.describe(
-    `validate-secrets-pvc webhook allow, tags: ${tags.teams.viper} ${tags.resource.datasource} ${tags.resource.credential}`,
+    `validate-secrets-pvc webhook allow, tags: ${tags.teamTitle(tags.teams.runaiPlatform)} ${tags.resource.datasource} ${tags.resource.credential}`,
     { tag: [tags.services.agent, tags.runOn.parallelCI] },
     function () {
         let project: Project;

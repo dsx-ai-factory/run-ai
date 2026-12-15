@@ -30,7 +30,7 @@ import { isOCP } from '../../../../../../../modules/helpers/utils/EnvironmentUti
 
 shouldRunTests(settings.isSelfHosted && !isOCP())(
     function () {
-        test.describe(`Access Keys SSO SAML tags: ${tags.teams.phoenix} ${tags.suites.legacySphinx} ${tags.tool.api}`, function () {
+        test.describe(`Access Keys SSO SAML tags: ${tags.teamTitle(tags.teams.infra)} ${tags.suites.legacySphinx} ${tags.tool.api}`, function () {
             let userToken: TokenObject;
             let userDetails: User;
             let accessRule: AccessRule;

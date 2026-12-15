@@ -23,7 +23,7 @@ import { WorkloadPage } from '../../../../../../modules/ui/runaiV2/pages/Workloa
 import { shouldRunTests } from '../../../../../../modules/helpers/utils/SupporetedEnvsUtils';
 import { test } from '@playwright/test';
 
-test.describe(`Admin Actions, tags: ${tags.tool.ui} ${tags.resource.users} ${tags.teams.viper} `, () => {
+test.describe(`Admin Actions, tags: ${tags.tool.ui} ${tags.resource.users} ${tags.teamTitle(tags.teams.runaiPlatform)} `, () => {
     shouldRunTests(!isOCP())(function () {
         let projectName: string;
         let namespace: string;

@@ -42,7 +42,7 @@ import { resetNodePoolCrdDetection } from '../../../../../../modules/helpers/uti
 const UPGRADE_ARTIFACT_PATH = '/tmp/upgradeArtifact.txt';
 
 shouldRunTests(settings.isUpgradesTests)(() => {
-    test.describe(`workload post upgrade validation ${tags.runOn.workloadPostUpgrade} ${tags.teams.viper}`, () => {
+    test.describe(`workload post upgrade validation ${tags.runOn.workloadPostUpgrade} ${tags.teamTitle(tags.teams.runaiPlatform)}`, () => {
         let upgradeArtifact: Record<string, any>;
         let project: any;
 

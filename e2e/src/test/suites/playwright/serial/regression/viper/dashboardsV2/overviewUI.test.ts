@@ -29,7 +29,7 @@ import { kubeCli } from '../../../../../../../modules/cli';
 import { Project } from '../../../../../../../modules/api/apis/projectsDepartmentsApi';
 import { shouldRunNativeWorkloadCrdTests } from '../../../../../../../modules/helpers/utils/SupporetedEnvsUtils';
 
-test.describe(`Overview UI, tags: ${tags.tool.ui} ${tags.resource.overview} ${tags.teams.viper}`, () => {
+test.describe(`Overview UI, tags: ${tags.tool.ui} ${tags.resource.overview} ${tags.teamTitle(tags.teams.runaiPlatform)}`, () => {
     let browserEngine: BrowserEngine;
     let authPage: AuthPage;
     let overviewPage: OverviewPage;

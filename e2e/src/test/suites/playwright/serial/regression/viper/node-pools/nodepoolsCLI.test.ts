@@ -28,7 +28,7 @@ import {
     SubmitFlagsMerged
 } from '../../../../../../../modules/cli/tools/RunaiCliV2.constants';
 
-test.describe(`Nodepools CLI, tags:  ${tags.resource.nodepools} ${tags.teams.viper}`, function () {
+test.describe(`Nodepools CLI, tags:  ${tags.resource.nodepools} ${tags.teamTitle(tags.teams.runaiPlatform)}`, function () {
     let imagePath: string;
     let projectName: string;
     let namespace: string;

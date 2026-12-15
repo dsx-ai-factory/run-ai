@@ -35,7 +35,7 @@ import {
 import { test, expect } from '@playwright/test';
 
 test.describe(
-    `Distributed workload suspend resume tests ${tags.teams.viper}`,
+    `Distributed workload suspend resume tests ${tags.teamTitle(tags.teams.runaiPlatform)}`,
     { tag: [tags.resource.distributedTrainingWorkload, tags.services.workloadOverseer] },
     function () {
         const jobNamePrefix = objectGenerator.generateShortNameByPrefix('w', 5);

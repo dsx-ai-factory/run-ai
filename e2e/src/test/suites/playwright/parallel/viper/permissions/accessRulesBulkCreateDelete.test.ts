@@ -31,7 +31,7 @@ import { shouldRunTests } from '../../../../../../modules/helpers/utils/Supporet
 import { ScopeType } from '../../../../../../modules/api/apis/authorizationApi/generated/model/scopeType';
 
 test.describe(
-    `Access Rules Bulk Create and Delete UI Tests, tags: ${tags.teams.viper} ${tags.tool.ui} ${tags.resource.accessRules}`,
+    `Access Rules Bulk Create and Delete UI Tests, tags: ${tags.teamTitle(tags.teams.runaiPlatform)} ${tags.tool.ui} ${tags.resource.accessRules}`,
     { tag: [tags.services.authorization, tags.services.accessruleController, tags.runOn.parallelCI] },
     () => {
         let browserEngine: BrowserEngine;

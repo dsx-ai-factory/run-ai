@@ -35,7 +35,7 @@ const getPodGpuLimit = (pod: V1Pod): number =>
         0
     );
 
-test.describe(`Submit MPI training with CLI v2: ${tags.tool.api} ${tags.teams.viper}`, function () {
+test.describe(`Submit MPI training with CLI v2: ${tags.tool.api} ${tags.teamTitle(tags.teams.runaiPlatform)}`, function () {
     shouldRunTests(!isOCP())(function () {
         let projectName: string;
         let namespace: string;

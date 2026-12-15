@@ -20,7 +20,7 @@ import { Tenant } from '../../../../../../../../modules/api/apis/tenantsManagerA
 import { AuthConfiguration } from '../../../../../../../../modules/api/apis/identityManagerApi/generated/api';
 
 test.describe(
-    `Tenant Systems API ${tags.teams.phoenix} ${tags.suites.legacySphinx}`,
+    `Tenant Systems API ${tags.teamTitle(tags.teams.infra)} ${tags.suites.legacySphinx}`,
     { tag: [tags.services.tenantsManager, tags.runOn.serialCI] },
     () => {
         let tenant: Tenant;

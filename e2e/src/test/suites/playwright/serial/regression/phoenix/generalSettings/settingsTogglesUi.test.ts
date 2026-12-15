@@ -12,7 +12,7 @@ import { GeneralSettings } from '../../../../../../../modules/ui/runaiV2/pages/G
 import { EFeatureFlagsKeys, EFeatureFlagsNames } from '../../../../../../../modules/helpers/models/featureFlags';
 import { supportedFrom, SupportedVersions } from '../../../../../../../modules/helpers/utils/SupporetedEnvsUtils';
 
-test.describe(`General Settings Toggles UI, tags: ${tags.tool.ui} ${tags.teams.phoenix} ${tags.suites.legacySphinx}`, { tag: [tags.services.tempBackendSettings] }, () => {
+test.describe(`General Settings Toggles UI, tags: ${tags.tool.ui} ${tags.teamTitle(tags.teams.infra)} ${tags.suites.legacySphinx}`, { tag: [tags.services.tempBackendSettings] }, () => {
     let browserEngine: BrowserEngine;
     let auth: AuthPage;
     let generalSettings: GeneralSettings;

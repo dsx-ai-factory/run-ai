@@ -18,7 +18,7 @@ import { Scope } from '../../../../../../modules/api/apis/assetsApi';
 import { kubeCli } from '../../../../../../modules/cli';
 import { test } from '@playwright/test';
 
-test.describe(`Cluster-wide-data-source API, tags: ${tags.resource.datasource} ${tags.teams.viper} ${tags.runOn.k8sFlavCertKit}`, { tag: [tags.services.assets, tags.runOn.parallelCI] }, () => {
+test.describe(`Cluster-wide-data-source API, tags: ${tags.resource.datasource} ${tags.teamTitle(tags.teams.runaiPlatform)} ${tags.runOn.k8sFlavCertKit}`, { tag: [tags.services.assets, tags.runOn.parallelCI] }, () => {
     let projectA: Project;
     let projectB: Project;
     let dataSourceName: string;

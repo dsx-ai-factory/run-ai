@@ -13,7 +13,7 @@ import { CliV2Modal } from '../../../../../../modules/ui/runaiV2/pages/CliV2Moda
 import { test, expect } from '@playwright/test';
 
 test.describe(
-    `CLI related UI tests ${tags.tool.ui} ${tags.teams.viper}`,
+    `CLI related UI tests ${tags.tool.ui} ${tags.teamTitle(tags.teams.runaiPlatform)}`,
     { tag: [tags.runOn.parallelCI, tags.services.runaiExposer] },
     () => {
         let browserEngine: BrowserEngine;

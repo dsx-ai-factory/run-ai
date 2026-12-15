@@ -26,7 +26,7 @@ import { V1PersistentVolumeClaim } from '@kubernetes/client-node';
 import { datavolumesService } from '../../../../../../../modules/api';
 
 test.describe(
-    `Datavolumes - positive tests ${tags.teams.viper}`,
+    `Datavolumes - positive tests ${tags.teamTitle(tags.teams.runaiPlatform)}`,
     { tag: [tags.services.datavolume, tags.runOn.serialCI] },
     () => {
         shouldRunTests(settings.isSelfHosted)(function () {

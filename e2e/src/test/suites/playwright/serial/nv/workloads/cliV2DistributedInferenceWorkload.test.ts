@@ -55,7 +55,7 @@ import {
 } from '../../../../../../modules/cli/helpers/DistributedInferenceTestHelpers';
 
 test.describe(
-    `Distributed Inference tests ${tags.teams.viper} ${tags.resource.distInferenceWorkload} ${tags.teams.loong}`,
+    `Distributed Inference tests ${tags.teamTitle(tags.teams.runaiPlatform)} ${tags.resource.distInferenceWorkload} ${tags.teams.loong}`,
     { tag: [tags.resource.distInferenceWorkload] },
     function () {
         supportedFrom(SupportedVersions.V2_24)(function () {

@@ -67,7 +67,7 @@ async function bindPvcForDataVolume(pvcName: string, namespace: string): Promise
     }
 }
 
-test.describe(`CLI V2 Submit with DataVolume Flag - Positive Tests, ${tags.teams.viper},`, { tag: [tags.services.datavolume, tags.runOn.parallelCI] }, () => {
+test.describe(`CLI V2 Submit with DataVolume Flag - Positive Tests, ${tags.teamTitle(tags.teams.runaiPlatform)},`, { tag: [tags.services.datavolume, tags.runOn.parallelCI] }, () => {
     let project1: Project;
     let workloadName: string;
 

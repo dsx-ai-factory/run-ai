@@ -24,7 +24,7 @@ import { isOCP } from '../../../../../../../modules/helpers/utils/EnvironmentUti
 
 test.describe(
     'SAML metadata update preserves entity ID',
-    { tag: [tags.teams.phoenix, tags.suites.legacySphinx, tags.tool.ui, tags.resource.ssoConfiguration] },
+    { tag: [...tags.teamTags(tags.teams.infra), tags.suites.legacySphinx, tags.tool.ui, tags.resource.ssoConfiguration] },
     () => {
         shouldRunTests(settings.isSelfHosted && !isOCP())(() => {
             let browserEngine: BrowserEngine;

@@ -45,7 +45,7 @@ import { expect } from 'chai';
  * versions behaved differently and are excluded via the supportedFrom gate.
  */
 test.describe(
-    `NIMService external workload podgrouper karta test, tags: ${tags.teams.viper} ${tags.resource.workloads} ${tags.resource.mimService}`,
+    `NIMService external workload podgrouper karta test, tags: ${tags.teamTitle(tags.teams.runaiPlatform)} ${tags.resource.workloads} ${tags.resource.mimService}`,
     { tag: [tags.services.externalWorkloadIntegrator, tags.runOn.serialCI] },
     () => {
         supportedFrom(SupportedVersions.V2_26)(function () {

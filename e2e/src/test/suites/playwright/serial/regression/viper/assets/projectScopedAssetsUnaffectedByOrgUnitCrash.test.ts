@@ -21,7 +21,7 @@ import { Scope } from '../../../../../../../modules/api/apis/assetsApi';
 import { Project } from '../../../../../../../modules/api/apis/projectsDepartmentsApi';
 import { shouldRunTests } from '../../../../../../../modules/helpers/utils/SupporetedEnvsUtils';
 
-test.describe(`Generic Secret & Pvc should be unaffected by org-unit service crash ${tags.teams.viper}`, () => {
+test.describe(`Generic Secret & Pvc should be unaffected by org-unit service crash ${tags.teamTitle(tags.teams.runaiPlatform)}`, () => {
     shouldRunTests(settings.isSelfHosted)(function () {
         test.setTimeout(240 * 1000); // this test might take longer than the default timeout
         test.describe.configure({ retries: 1 });

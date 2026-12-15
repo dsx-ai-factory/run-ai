@@ -21,7 +21,7 @@ import {
 import { ComputeCreationRequest, Scope } from '../../../../../../../../../modules/api/apis/assetsApi';
 import { submitWorkload, validateWorkload, deleteWorkload } from '../../submitTestUtils';
 
-test.describe(`CLI V2 Submit with Compute Asset, ${tags.teams.viper}`, () => {
+test.describe(`CLI V2 Submit with Compute Asset, ${tags.teamTitle(tags.teams.runaiPlatform)}`, () => {
     let project: Project;
     let computeAssetId: string;
     let computeAssetName: string;

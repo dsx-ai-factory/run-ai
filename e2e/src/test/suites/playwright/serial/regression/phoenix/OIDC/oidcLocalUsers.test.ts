@@ -20,7 +20,7 @@ import { isOCP } from '../../../../../../../modules/helpers/utils/EnvironmentUti
 
 shouldRunTests(settings.isSelfHosted && !isOCP())(
     function () {
-        test.describe(`OIDC SSO local users, tags: ${tags.teams.phoenix} ${tags.suites.legacySphinx} ${tags.tool.api} ${tags.resource.ssoConfiguration}`, { tag: [tags.services.identityManager, tags.services.keycloak] }, function () {
+        test.describe(`OIDC SSO local users, tags: ${tags.teamTitle(tags.teams.infra)} ${tags.suites.legacySphinx} ${tags.tool.api} ${tags.resource.ssoConfiguration}`, { tag: [tags.services.identityManager, tags.services.keycloak] }, function () {
             test('create local user in sso', async function () {
                 const createdUser = await usersManager.createLocalUser(
                     flowRootState.users.system_administrator.accessToken,

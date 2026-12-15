@@ -7,7 +7,7 @@ import { test, expect } from '@playwright/test';
 import { config, settings, tags } from '../../../../../modules/helpers';
 
 test.describe(
-    `OpenAPI spec endpoint ${tags.teams.phoenix} ${tags.suites.legacySphinx} ${tags.tool.api} ${tags.services.redoc}`,
+    `OpenAPI spec endpoint ${tags.teamTitle(tags.teams.infra)} ${tags.suites.legacySphinx} ${tags.tool.api} ${tags.services.redoc}`,
     () => {
         test('GET /api/docs should return the raw OpenAPI spec as a YAML download on self-hosted', async () => {
             test.skip(!settings.isSelfHosted, 'On SaaS, /api/docs redirects to the external docs site');

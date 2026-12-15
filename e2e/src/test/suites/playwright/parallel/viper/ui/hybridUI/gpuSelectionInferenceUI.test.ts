@@ -51,7 +51,7 @@ async function submittedSpec(page: Page): Promise<InferenceSpecSpec & { gpuType?
 
 for (const viewport of gpuParityViewports) {
     test.describe(
-        `GPU selection in inference submission, tags: ${tags.tool.ui} ${tags.resource.workloads} ${tags.teams.viper} [${viewport.width}×${viewport.height}]`,
+        `GPU selection in inference submission, tags: ${tags.tool.ui} ${tags.resource.workloads} ${tags.teamTitle(tags.teams.runaiPlatform)} [${viewport.width}×${viewport.height}]`,
         gpuParityTags,
         () => {
             test.use({ viewport });

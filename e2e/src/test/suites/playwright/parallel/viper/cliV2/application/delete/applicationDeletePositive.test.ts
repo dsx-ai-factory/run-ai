@@ -31,7 +31,7 @@ const CHART_REF = {
 
 const applicationNoun = 'application' as unknown as typeof cliV2workloadNoun;
 
-test.describe(`CLI V2 AI Application Delete Positive Tests, ${tags.teams.viper},`, () => {
+test.describe(`CLI V2 AI Application Delete Positive Tests, ${tags.teamTitle(tags.teams.runaiPlatform)},`, () => {
     let project: Project;
     let appToDelete: AIApplication;
     let appToForceDelete: AIApplication;

@@ -98,7 +98,7 @@ function getDeployment(
     return deployment;
 }
 
-test.describe(`deployment over kubectl and backend api, tags:  ${tags.resource.deployments} ${tags.tool.api} ${tags.teams.viper}`, () => {
+test.describe(`deployment over kubectl and backend api, tags:  ${tags.resource.deployments} ${tags.tool.api} ${tags.teamTitle(tags.teams.runaiPlatform)}`, () => {
     let clusterId: string;
     let project: Project;
 

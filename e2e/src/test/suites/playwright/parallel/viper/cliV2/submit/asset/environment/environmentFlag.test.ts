@@ -21,7 +21,7 @@ import {
 import { EnvironmentCreationRequest, Scope } from '../../../../../../../../../modules/api/apis/assetsApi';
 import { submitWorkload, validateWorkload, deleteWorkload } from '../../submitTestUtils';
 
-test.describe(`CLI V2 Submit with Environment Asset, ${tags.teams.viper}, ${tags.runOn.parallelCI}`, () => {
+test.describe(`CLI V2 Submit with Environment Asset, ${tags.teamTitle(tags.teams.runaiPlatform)}, ${tags.runOn.parallelCI}`, () => {
     let project: Project;
     let environmentAssetId: string;
     let environmentAssetName: string;

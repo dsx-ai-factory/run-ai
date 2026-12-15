@@ -32,7 +32,7 @@ const resourceTypes = [
     SecretType.Generic
 ];
 
-test.describe(`Existing Secrets UI, tags: ${tags.tool.ui} ${tags.resource.credential} ${tags.teams.viper}`, function () {
+test.describe(`Existing Secrets UI, tags: ${tags.tool.ui} ${tags.resource.credential} ${tags.teamTitle(tags.teams.runaiPlatform)}`, function () {
     let project: Project;
     let projectB: Project;
     let secondDepartmentId: number;

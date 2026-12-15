@@ -26,7 +26,7 @@ const DENY_SECRET_BODY =
     'is not permitted to do any action on Secret with the run.ai/asset label';
 
 test.describe(
-    `validate-secrets-pvc webhook deny, tags: ${tags.teams.viper} ${tags.resource.datasource} ${tags.resource.credential}`,
+    `validate-secrets-pvc webhook deny, tags: ${tags.teamTitle(tags.teams.runaiPlatform)} ${tags.resource.datasource} ${tags.resource.credential}`,
     { tag: [tags.services.agent, tags.runOn.parallelCI] },
     function () {
         let project: Project;

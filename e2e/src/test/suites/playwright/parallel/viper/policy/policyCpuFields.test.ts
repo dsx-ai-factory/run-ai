@@ -53,7 +53,7 @@ const WorkloadTypeParams = [
 ];
 WorkloadTypeParams.forEach(function (params) {
     test.describe(
-        `${params.policyType} policy - sanity checks of cpu & cpu-limit, tags: ${tags.resource.policy} ${tags.tool.api} ${tags.teams.viper}`,
+        `${params.policyType} policy - sanity checks of cpu & cpu-limit, tags: ${tags.resource.policy} ${tags.tool.api} ${tags.teamTitle(tags.teams.runaiPlatform)}`,
         { tag: [tags.services.policy, tags.runOn.parallelCI] },
         function () {
             let projectName: string;

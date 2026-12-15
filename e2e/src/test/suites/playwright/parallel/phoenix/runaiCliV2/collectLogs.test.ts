@@ -21,7 +21,7 @@ import {
 } from './collectLogsHelpers';
 
 test.describe(
-    `Validate collect diagnostic logs: ${tags.teams.phoenix}`,
+    `Validate collect diagnostic logs: ${tags.teamTitle(tags.teams.infra)}`,
     { tag: [tags.services.runaiCli] },
     () => {
         let outputDirPath: string;

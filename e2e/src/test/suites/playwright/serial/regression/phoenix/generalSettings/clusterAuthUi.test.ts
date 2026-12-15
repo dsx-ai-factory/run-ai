@@ -9,7 +9,7 @@ import { BrowserEngine } from '../../../../../../../modules/ui/runaiV2/pages/Bro
 import { GeneralSettings } from '../../../../../../../modules/ui/runaiV2/pages/GeneralSettings';
 import { test, expect } from '@playwright/test';
 
-test.describe(`General Settings authentication UI Validations, tags: ${tags.tool.ui} ${tags.teams.phoenix} ${tags.suites.legacySphinx}`, { tag: [tags.services.tempBackendSettings] }, () => {
+test.describe(`General Settings authentication UI Validations, tags: ${tags.tool.ui} ${tags.teamTitle(tags.teams.infra)} ${tags.suites.legacySphinx}`, { tag: [tags.services.tempBackendSettings] }, () => {
     let browserEngine: BrowserEngine;
     let auth: AuthPage;
     let generalSettings: GeneralSettings;

@@ -22,7 +22,7 @@ import { Project } from '../../../../../../../modules/api/apis/orgUnitApi';
 // runOn.serialCI is intentionally not added yet — re-add once the suite has
 // proven stable in scheduled regression runs (per code review feedback).
 test.describe(
-    `Quota Management UI, tags: ${tags.tool.ui} ${tags.resource.overview} ${tags.teams.viper}`,
+    `Quota Management UI, tags: ${tags.tool.ui} ${tags.resource.overview} ${tags.teamTitle(tags.teams.runaiPlatform)}`,
     { tag: [tags.services.orgUnitService] },
     () => {
         let browserEngine: BrowserEngine;

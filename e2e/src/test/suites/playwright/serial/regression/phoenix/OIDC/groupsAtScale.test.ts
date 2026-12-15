@@ -30,7 +30,7 @@ import { test } from '@playwright/test';
 import { UsersFilterSortFields } from '../../../../../../../modules/api/apis/identityManagerApi/generated/api';
 
 
-        test.describe(`Groups at scale feature, tags: ${tags.teams.phoenix} ${tags.suites.legacySphinx} ${tags.tool.api}`, () => {
+        test.describe(`Groups at scale feature, tags: ${tags.teamTitle(tags.teams.infra)} ${tags.suites.legacySphinx} ${tags.tool.api}`, () => {
             shouldRunTests(settings.isSelfHosted && !isOCP())(
                 function () {
             let clientSecret: string;

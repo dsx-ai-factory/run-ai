@@ -17,7 +17,7 @@ import { BrowserEngine } from '../../../../../../../modules/ui/runaiV2/pages/Bro
 // Constants and Types
 import { DEFAULT_NODE_POOL_NAME } from '../../../../../../../modules/ui/utils/nodePoolUtils';
 
-test.describe(`Node pools UI, tags: ${tags.tool.ui} ${tags.resource.nodepools} ${tags.teams.viper}`, () => {
+test.describe(`Node pools UI, tags: ${tags.tool.ui} ${tags.resource.nodepools} ${tags.teamTitle(tags.teams.runaiPlatform)}`, () => {
     let browserEngine: BrowserEngine;
     let authPage: AuthPage;
     let videoName: string;

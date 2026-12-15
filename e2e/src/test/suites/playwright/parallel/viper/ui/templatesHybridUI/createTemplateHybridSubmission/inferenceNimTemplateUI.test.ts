@@ -66,7 +66,7 @@ import { NimElementValidationUtils } from '../../../../../../../../modules/ui/ut
 import { InferenceSpecSpec } from '../../../../../../../../modules/api/apis/workloadsApi/generated/api';
 
 test.describe(
-    `Inferences Template Nim UI, tags: ${tags.tool.ui} ${tags.resource.inferenceWorkload} ${tags.teams.viper}`,
+    `Inferences Template Nim UI, tags: ${tags.tool.ui} ${tags.resource.inferenceWorkload} ${tags.teamTitle(tags.teams.runaiPlatform)}`,
     { tag: [tags.resource.inferenceWorkload] },
     function () {
         const suiteName = 'inference-nim-template';

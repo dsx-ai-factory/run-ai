@@ -43,7 +43,7 @@ type workloadNameTypeAndProjectId = {
 };
 
 test.describe(
-    `Submitting Jobs in Multi Node Pools tests, tags:  ${tags.resource.nodepools} ${tags.operations.submit} ${tags.teams.viper}`,
+    `Submitting Jobs in Multi Node Pools tests, tags:  ${tags.resource.nodepools} ${tags.operations.submit} ${tags.teamTitle(tags.teams.runaiPlatform)}`,
     { tag: [tags.services.nodepoolController, tags.services.clusterService, tags.services.podGroupAssigner, tags.runOn.serialCI] },
     () => {
         let numOfGpus: number;

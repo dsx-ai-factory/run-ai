@@ -17,7 +17,7 @@ import { describeFlags } from '../../../../../../../../modules/cli/tools/RunaiCl
 
 const ERROR_APP_NOT_FOUND = /application describe failed\. application ".*" not found in project ".*"/;
 
-test.describe(`CLI V2 AI Application Describe Negative Tests, ${tags.teams.viper},`, () => {
+test.describe(`CLI V2 AI Application Describe Negative Tests, ${tags.teamTitle(tags.teams.runaiPlatform)},`, () => {
     let project: Project;
 
     test.beforeAll(async () => {

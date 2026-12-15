@@ -35,7 +35,7 @@ import { IncomingMessage } from 'http';
 // uid/gid/supplementarygroups claims sourced from the real user who created them
 // (via runai.created.by), matching what regular user login tokens already carry.
 test.describe(
-    `Access key uid/gid/supplementarygroups claims, tags: ${tags.teams.phoenix} ${tags.suites.legacySphinx} ${tags.tool.api} ${tags.resource.ssoConfiguration}`,
+    `Access key uid/gid/supplementarygroups claims, tags: ${tags.teamTitle(tags.teams.infra)} ${tags.suites.legacySphinx} ${tags.tool.api} ${tags.resource.ssoConfiguration}`,
     { tag: [tags.services.identityManager, tags.services.keycloak] },
     () => {
         shouldRunTests(settings.isSelfHosted && !isOCP())(() => {

@@ -40,7 +40,7 @@ import { test, expect } from '@playwright/test';
 
 const crdTimeout = 60;
 
-test.describe(`Projects advanced API Effective, tags:  ${tags.resource.projects} ${tags.tool.api} ${tags.teams.viper}`, () => {
+test.describe(`Projects advanced API Effective, tags:  ${tags.resource.projects} ${tags.tool.api} ${tags.teamTitle(tags.teams.runaiPlatform)}`, () => {
     const defaultNodePoolName = 'default';
     let defaultNodePoolId: string;
     let testProject: Project;

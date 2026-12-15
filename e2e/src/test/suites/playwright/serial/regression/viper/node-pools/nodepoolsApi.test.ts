@@ -62,7 +62,7 @@ async function validateNodePoolNetworkTopology(
 }
 
 test.describe(
-    `Nodepools API, tags:  ${tags.resource.nodepools} ${tags.tool.api} ${tags.teams.viper}`,
+    `Nodepools API, tags:  ${tags.resource.nodepools} ${tags.tool.api} ${tags.teamTitle(tags.teams.runaiPlatform)}`,
     { tag: [tags.services.clusterService, tags.services.nodepoolController, tags.runOn.serialCI] },
     function () {
         let nodePoolLabelKeyValue: { key: string; value: string };

@@ -27,7 +27,7 @@ import {
     isAnyWorkloadSubmissionEnabled
 } from '../../../../../../modules/helpers/utils/AnyWorkloadSubmissionUtils';
 
-test.describe(`Workload with tolerations and topology, tags: ${tags.teams.viper}`, () => {
+test.describe(`Workload with tolerations and topology, tags: ${tags.teamTitle(tags.teams.runaiPlatform)}`, () => {
     let project: Project;
 
     async function getWorkloadCreationPayload(workloadName: string): Promise<WorkspaceCreationRequest> {
@@ -75,7 +75,7 @@ test.describe(`Workload with tolerations and topology, tags: ${tags.teams.viper}
     });
 
     function addInfo(): void {
-        tag(`${tags.teams.viper}`);
+        tag(`${tags.teamTitle(tags.teams.runaiPlatform)}`);
         description(
             'Flow:\n' +
                 '1. Submit a workload with tolerations and topology.\n' +

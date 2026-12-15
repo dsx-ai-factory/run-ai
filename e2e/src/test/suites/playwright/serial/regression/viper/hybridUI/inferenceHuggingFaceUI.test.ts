@@ -56,7 +56,7 @@ import { HybridForm } from '../../../../../../../modules/ui/runaiV2/pages/Hybrid
 import { HuggingFaceElementValidationUtils } from '../../../../../../../modules/ui/utils/inference/HuggingFaceElementValidationUtils';
 
 test.describe(
-    `Inferences Flat UI, tags: ${tags.tool.ui} ${tags.resource.inferenceWorkload} ${tags.teams.viper} ${tags.runOn.nightly}`,
+    `Inferences Flat UI, tags: ${tags.tool.ui} ${tags.resource.inferenceWorkload} ${tags.teamTitle(tags.teams.runaiPlatform)} ${tags.runOn.nightly}`,
     { tag: [tags.resource.inferenceWorkload] },
     function () {
         const suiteName = 'inference-hf-ui';

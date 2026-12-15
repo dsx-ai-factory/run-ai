@@ -19,7 +19,7 @@ import { test } from '@playwright/test';
 const scopes = [Scope.Project, Scope.Department, Scope.Cluster];
 
 test.describe(
-    `Generic Secrets API, tags: ${tags.tool.api} ${tags.resource.credential} ${tags.teams.viper}`,
+    `Generic Secrets API, tags: ${tags.tool.api} ${tags.resource.credential} ${tags.teamTitle(tags.teams.runaiPlatform)}`,
     { tag: [tags.services.assets, tags.services.k8sObjectsTracker, tags.runOn.parallelCI] },
     function () {
         let project: Project;

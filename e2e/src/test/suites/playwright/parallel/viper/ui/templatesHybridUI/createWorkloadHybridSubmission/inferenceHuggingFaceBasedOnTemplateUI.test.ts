@@ -55,7 +55,7 @@ import {
 import { HuggingFaceElementValidationUtils } from '../../../../../../../../modules/ui/utils/inference/HuggingFaceElementValidationUtils';
 
 test.describe(
-    `Inference Hugging Face based on template UI, tags: ${tags.tool.ui} ${tags.resource.inferenceWorkload} ${tags.teams.viper}`,
+    `Inference Hugging Face based on template UI, tags: ${tags.tool.ui} ${tags.resource.inferenceWorkload} ${tags.teamTitle(tags.teams.runaiPlatform)}`,
     { tag: [tags.resource.inferenceWorkload] },
     function () {
         const suiteName = 'inference-hf-from-template';

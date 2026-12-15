@@ -26,7 +26,7 @@ import {
     isAnyWorkloadSubmissionEnabled
 } from '../../../../../../modules/helpers/utils/AnyWorkloadSubmissionUtils';
 
-test.describe(`Create a workload with terminationGracePeriodSeconds ${tags.teams.viper}`, function () {
+test.describe(`Create a workload with terminationGracePeriodSeconds ${tags.teamTitle(tags.teams.runaiPlatform)}`, function () {
     let project: Project;
     let projectName: string;
     let namespace: string;

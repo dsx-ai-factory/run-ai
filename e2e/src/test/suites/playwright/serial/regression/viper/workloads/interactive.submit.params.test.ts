@@ -51,7 +51,7 @@ async function skipRedirectedGap(testInfo: TestInfo, reason: string): Promise<vo
     }
 }
 
-test.describe(`Submit interactive jobs by CLI: ${tags.tool.api} ${tags.resource.jobs} ${tags.teams.viper}`, function () {
+test.describe(`Submit interactive jobs by CLI: ${tags.tool.api} ${tags.resource.jobs} ${tags.teamTitle(tags.teams.runaiPlatform)}`, function () {
     shouldRunTests(!isOCP())(function () {
         test.describe('runai job parameters - general ', function () {
             let projectName: string, namespace: string;

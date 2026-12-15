@@ -39,7 +39,7 @@ import { shouldRunNativeWorkloadCrdTests } from '../../../../../../../modules/he
 import { skipPlaywrightTest } from '../../../../../../../modules/helpers/utils/SkippedTestUtils';
 
 test.describe.serial(
-    `Departments UI, tags: ${tags.tool.ui} ${tags.resource.overview} ${tags.teams.viper}`,
+    `Departments UI, tags: ${tags.tool.ui} ${tags.resource.overview} ${tags.teamTitle(tags.teams.runaiPlatform)}`,
     { tag: [tags.services.orgUnitService, tags.runOn.serialCI] },
     () => {
         const defaultDepartmentName: string = 'default';

@@ -17,7 +17,7 @@ import { shouldRunTests } from '../../../../../../../modules/helpers/utils/Suppo
 import yaml from 'js-yaml';
 
 
-test.describe(`Gateway API Validation: ${tags.teams.phoenix} ${tags.resource.gatewayApi} ${tags.runOn.serialCI}`, () => {
+test.describe(`Gateway API Validation: ${tags.teamTitle(tags.teams.infra)} ${tags.resource.gatewayApi} ${tags.runOn.serialCI}`, () => {
 
     shouldRunTests(settings.isGatewayApiWorkflow)(() => {
     type RunaiConfigLike = {

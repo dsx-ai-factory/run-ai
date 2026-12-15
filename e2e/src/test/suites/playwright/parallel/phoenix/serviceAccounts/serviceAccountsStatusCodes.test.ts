@@ -18,7 +18,7 @@ import { expect } from 'chai';
 import { StatusCodes } from 'http-status-codes';
 import { test } from '@playwright/test';
 
-test.describe(`Service Accounts Status Codes tags: ${tags.runOn.k8sFlavCertKit} ${tags.runOn.k8sFlavCertKitTemp} ${tags.teams.phoenix} ${tags.suites.legacySphinx}`, { tag: [tags.services.identityManager] }, function () {
+test.describe(`Service Accounts Status Codes tags: ${tags.runOn.k8sFlavCertKit} ${tags.runOn.k8sFlavCertKitTemp} ${tags.teamTitle(tags.teams.infra)} ${tags.suites.legacySphinx}`, { tag: [tags.services.identityManager] }, function () {
     let serviceAccountName: string;
     let createdServiceAccount: { response: IncomingMessage; body: ServiceAccountPostResponse };
 

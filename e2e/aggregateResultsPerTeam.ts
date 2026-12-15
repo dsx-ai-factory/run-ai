@@ -5,16 +5,16 @@
 
 import fs from 'fs';
 import path from 'path';
-import { teams } from './src/modules/helpers/config/tags';
+import { cleanTestTitle, parseTeamTags } from './src/modules/helpers/config/tags';
 import { logger } from './src/modules/helpers';
 
 const FAILED_STATUSES = ['broken', 'failed'];
 const SKIPPED_STATUS = ['skipped'];
 
 const emojiMap: { [key: string]: string } = {
-    phoenix: ':phoenix:',
+    infra: '🛠️',
     pegasus: ':pegasus:',
-    viper: '🐍',
+    'runai-platform': '🧩',
     scheduler: '⏱️',
     loong: ':dragon:'
 };
@@ -29,26 +29,6 @@ interface TestResult {
     skipReason: string;
 }
 
-function extractTagsFromAllure(fullTestName: string): string[] {
-    const labels: string[] = [];
-    const tagRegex = /@([\w-]+)/g;
-    let match;
-
-    while ((match = tagRegex.exec(fullTestName)) !== null) {
-        const foundLabel = match[1];
-        if (!Object.keys(teams).includes(foundLabel)) {
-            labels.push(foundLabel);
-        }
-    }
-    return labels;
-}
-
-//remove tags
-function cleanTestTitle(title: string): string {
-    return title.replace(/@\w+/g, '').trim();
-}
-
-//`@${foundLabel}`
 function filterTestResults(allTestResults: TestResult[]): TestResult[] {
     const passedTests = new Set<string>();
     const failedTests = new Set<string>();
@@ -102,36 +82,14 @@ export function fetchTestResults(): TestResult[] {
         const fileContent = fs.readFileSync(filePath, 'utf-8');
         const parsedData = JSON.parse(fileContent);
 
-        const isMochaTest = Object.keys(teams).some((team) => parsedData['fullName']?.includes(teams[team]));
-
         const subSuiteValue: string =
             parsedData.labels?.find((label) => label.name === 'subSuite')?.value ?? '';
         const suiteValue: string =
             parsedData.labels?.find((label) => label.name === 'suite')?.value ?? '';
 
-        const fullTestNameWithTags = isMochaTest ? parsedData['fullName'] : subSuiteValue;
-
-        let teamName: string | undefined = undefined;
-
-        if (isMochaTest) {
-            teamName = Object.keys(teams).find((team) => parsedData['fullName']?.includes(teams[team]));
-        } else if (parsedData.labels) {
-            teamName = parsedData.labels.find(
-                (label) => label.name === 'tag' && Object.values(teams).includes(`@${label.value}`)
-            )?.value;
-        }
-
-        // Fallback: if no team tag came back from Allure labels, look for an
-        // @<team> substring in the describe path (subSuite). Handles cases
-        // where the tag exists only in the describe title and was not lifted
-        // into a separate `tag` label by the Allure reporter.
-        if (!teamName && subSuiteValue) {
-            teamName = Object.keys(teams).find((team) => subSuiteValue.includes(teams[team]));
-        }
-
-        teamName = teamName ? teamName : 'not specified';
-
-        const labels = extractTagsFromAllure(fullTestNameWithTags);
+        const teamLabels = parsedData.labels?.filter((label) => label.name === 'tag').map((label) => label.value);
+        const title = [parsedData.fullName, subSuiteValue, suiteValue, parsedData.name].join(' ');
+        const { team, tags: labels } = parseTeamTags(title, teamLabels);
 
         const testName = cleanTestTitle(parsedData['name']);
         // Build a unique-per-test identifier. Playwright's Allure reporter sets
@@ -152,7 +110,7 @@ export function fetchTestResults(): TestResult[] {
             '';
 
         allTestResults.push({
-            team: teamName,
+            team: team ?? 'not specified',
             status: parsedData.status,
             testName,
             fullName,

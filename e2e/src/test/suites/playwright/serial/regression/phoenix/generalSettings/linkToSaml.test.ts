@@ -23,7 +23,7 @@ import { idpNameSaml, samlUser } from '../../../../../../../modules/helpers/conf
 import { shouldRunTests } from '../../../../../../../modules/helpers/utils/SupporetedEnvsUtils';
 import { isOCP } from '../../../../../../../modules/helpers/utils/EnvironmentUtils';
 
-test.describe(`Link to SAML, tags: ${tags.tool.ui} ${tags.teams.phoenix} ${tags.suites.legacySphinx}`, { tag: [tags.services.tempBackendSettings] }, () => {
+test.describe(`Link to SAML, tags: ${tags.tool.ui} ${tags.teamTitle(tags.teams.infra)} ${tags.suites.legacySphinx}`, { tag: [tags.services.tempBackendSettings] }, () => {
 shouldRunTests(settings.isSelfHosted && !isOCP())(
     function () {
             let browserEngine: BrowserEngine;

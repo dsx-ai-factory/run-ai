@@ -33,7 +33,7 @@ import {
 
 import { test } from '@playwright/test';
 
-test.describe(`Test URL Already Exist, tags: ${tags.tool.ui} ${tags.resource.jobs} ${tags.teams.viper}`, function () {
+test.describe(`Test URL Already Exist, tags: ${tags.tool.ui} ${tags.resource.jobs} ${tags.teamTitle(tags.teams.runaiPlatform)}`, function () {
     shouldRunTests(!isOCP())(function () {
         let projectName: string;
         let project: Project;

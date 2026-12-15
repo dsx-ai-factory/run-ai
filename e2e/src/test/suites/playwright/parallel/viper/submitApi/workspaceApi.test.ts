@@ -27,7 +27,7 @@ let project: Project;
 let anyWorkloadSubmissionEnabled: boolean;
 
 test.describe(
-    `Workspace API, tags: ${tags.resource.workloads} ${tags.operations.submit} ${tags.teams.viper}`,
+    `Workspace API, tags: ${tags.resource.workloads} ${tags.operations.submit} ${tags.teamTitle(tags.teams.runaiPlatform)}`,
     { tag: [tags.services.workloads, tags.runOn.parallelCI] },
     () => {
         test.beforeAll(async () => {

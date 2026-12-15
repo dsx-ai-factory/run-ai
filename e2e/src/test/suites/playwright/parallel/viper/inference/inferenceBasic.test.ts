@@ -22,7 +22,7 @@ import { test } from '@playwright/test';
 import { skipPlaywrightTest } from '../../../../../../modules/helpers/utils/SkippedTestUtils';
 
 test.describe(
-    `inference workload basic tests: ${tags.resource.inferenceWorkload} ${tags.tool.kubeCli} ${tags.teams.viper}`,
+    `inference workload basic tests: ${tags.resource.inferenceWorkload} ${tags.tool.kubeCli} ${tags.teamTitle(tags.teams.runaiPlatform)}`,
     { tag: [tags.resource.inferenceWorkload] },
     function () {
         test.describe.configure({ retries: 1 });

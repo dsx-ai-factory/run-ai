@@ -81,7 +81,7 @@ const paramsAllFrameworks: frameworkParams[] = [
 const UPGRADE_ARTIFACT_PATH = '/tmp/upgradeArtifact.txt';
 
 shouldRunTests(settings.isUpgradesTests)(() => {
-    test.describe(`generate pre upgrade workload data ${tags.runOn.workloadPreUpgrade} ${tags.teams.viper}`, () => {
+    test.describe(`generate pre upgrade workload data ${tags.runOn.workloadPreUpgrade} ${tags.teamTitle(tags.teams.runaiPlatform)}`, () => {
         const imagePath = config.quickStartImage.ubuntu;
 
         const jobKindTraining = 'training';

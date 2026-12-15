@@ -19,7 +19,7 @@ import {
 } from '../../../../../../../modules/helpers/utils/AnyWorkloadSubmissionUtils';
 import { skipPlaywrightTest } from '../../../../../../../modules/helpers/utils/SkippedTestUtils';
 
-test.describe(`CLI flags test  ${tags.teams.viper}`, { tag: [tags.services.runaiCli] }, function () {
+test.describe(`CLI flags test  ${tags.teamTitle(tags.teams.runaiPlatform)}`, { tag: [tags.services.runaiCli] }, function () {
     let project: Project;
     let jobName: string;
     const expectedString = 'These shell commands are defined internally';

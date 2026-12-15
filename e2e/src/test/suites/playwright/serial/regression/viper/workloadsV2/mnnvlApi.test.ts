@@ -35,7 +35,7 @@ import { skipPlaywrightTest } from '../../../../../../../modules/helpers/utils/S
 import { NodePool } from '../../../../../../../modules/api/apis/backendClusterApi';
 
 supportedFrom(SupportedVersions.V2_24)(function () {
-    test.describe(`MNNVL API tests: ${tags.resource.workloads} ${tags.tool.api} ${tags.teams.viper} ${tags.teams.viper}`, function () {
+    test.describe(`MNNVL API tests: ${tags.resource.workloads} ${tags.tool.api} ${tags.teamTitle(tags.teams.runaiPlatform)} ${tags.teamTitle(tags.teams.runaiPlatform)}`, function () {
         let mnnvlProject: Project;
         let nonMnnvlProject: Project;
         let testDepartment: Department;

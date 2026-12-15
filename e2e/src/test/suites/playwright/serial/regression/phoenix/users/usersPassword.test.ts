@@ -22,7 +22,7 @@ import { expect } from 'chai';
 import { test } from '@playwright/test';
 import { IncomingMessage } from 'http';
 
-test.describe(`Users Password, tags: ${tags.resource.users} ${tags.tool.api} ${tags.teams.phoenix} ${tags.suites.legacySphinx}`, { tag: [tags.services.identityManager, tags.services.notificationsService, tags.services.notificationsProxy] }, function () {
+test.describe(`Users Password, tags: ${tags.resource.users} ${tags.tool.api} ${tags.teamTitle(tags.teams.infra)} ${tags.suites.legacySphinx}`, { tag: [tags.services.identityManager, tags.services.notificationsService, tags.services.notificationsProxy] }, function () {
     let user: { response: IncomingMessage; body: UserPostResponse };
     let token: TokenObject;
     let getUser: User;

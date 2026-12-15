@@ -54,7 +54,7 @@ const definition = (supported: boolean, served = true): V1CustomResourceDefiniti
     }
 });
 
-test.describe(`Dynamo mock runtime selection, tags: ${tags.teams.viper}`, () => {
+test.describe(`Dynamo mock runtime selection, tags: ${tags.teamTitle(tags.teams.runaiPlatform)}`, () => {
     for (const version of ['v1alpha1', 'v1beta1']) {
         test(`${version}: omits unsupported fields on older CRDs`, () => {
             expect(resolveDynamoMockRuntimeVersion(definition(false), version, [])).toBeUndefined();

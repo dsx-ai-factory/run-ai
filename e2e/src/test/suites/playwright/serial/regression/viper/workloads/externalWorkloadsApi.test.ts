@@ -21,7 +21,7 @@ import { test } from '@playwright/test';
 import { BaseWorkload } from '../../../../../../../modules/helpers';
 
 test.describe(
-    `External workloads API tests, tags: , ${tags.teams.viper}, ${tags.resource.workloads}`,
+    `External workloads API tests, tags: , ${tags.teamTitle(tags.teams.runaiPlatform)}, ${tags.resource.workloads}`,
     { tag: [tags.services.externalWorkloadIntegrator, tags.runOn.serialCI] },
     () => {
         let project: Project, namespace: string;

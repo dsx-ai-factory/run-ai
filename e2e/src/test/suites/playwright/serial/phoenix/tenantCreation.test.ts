@@ -22,7 +22,7 @@ import {
 import { Browser, chromium } from 'playwright';
 import { Keycloak } from '../../../../../modules/helpers/utils/Keycloak';
 
-test.describe(`Phoenix tests creation Tenant SH Multi-Tenancy: ${tags.teams.phoenix} ${tags.suites.legacySphinx} ${tags.tool.api} ${tags.resource.tenant}`, () => {
+test.describe(`Phoenix tests creation Tenant SH Multi-Tenancy: ${tags.teamTitle(tags.teams.infra)} ${tags.suites.legacySphinx} ${tags.tool.api} ${tags.resource.tenant}`, () => {
     let tenantName: string;
     let token: TokenResponse;
     let tenant: TenantCreationResponse;

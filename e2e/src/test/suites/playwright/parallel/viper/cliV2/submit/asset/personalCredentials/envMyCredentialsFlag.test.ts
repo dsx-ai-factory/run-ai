@@ -58,7 +58,7 @@ const ENV_CRED_PREFIX: Record<MyCredentialType, string> = {
     [MyCredentialType.ngcApiKey]: 'm-ng'
 };
 
-test.describe(`CLI V2 Submit --env-my-credentials, ${tags.teams.viper}`, () => {
+test.describe(`CLI V2 Submit --env-my-credentials, ${tags.teamTitle(tags.teams.runaiPlatform)}`, () => {
     supportedFrom(SupportedVersions.V2_25)(() => {
         let project: Project;
         let workloadName: string;

@@ -19,7 +19,7 @@ import { test } from '@playwright/test';
 import { IncomingMessage } from 'node:http';
 
 test.describe(
-    `Authentication API Token Validation, tags: ${tags.tool.api} ${tags.teams.phoenix} ${tags.suites.legacySphinx} ${tags.runOn.k8sFlavCertKit}`,
+    `Authentication API Token Validation, tags: ${tags.tool.api} ${tags.teamTitle(tags.teams.infra)} ${tags.suites.legacySphinx} ${tags.runOn.k8sFlavCertKit}`,
     { tag: [tags.services.identityManager, tags.services.keycloak, tags.runOn.parallelCI] },
     function () {
         let userName: string;

@@ -41,7 +41,7 @@ const WorkloadPhaseParams = [
 ];
 
 test.describe(
-    `Workload phase, tags: ${tags.teams.viper}`,
+    `Workload phase, tags: ${tags.teamTitle(tags.teams.runaiPlatform)}`,
     { tag: [tags.runOn.parallelCI, tags.resource.trainingWorkload] },
     function () {
         const defaultImagePath = config.quickStartImage.ubuntu;

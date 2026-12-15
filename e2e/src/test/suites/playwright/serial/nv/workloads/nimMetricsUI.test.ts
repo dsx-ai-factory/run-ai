@@ -39,7 +39,7 @@ import { WorkloadType } from '../../../../../../modules/helpers/utils/WorkloadsC
 import { test } from '@playwright/test';
 
 test.describe(
-    `NIM metrics tests, tags: ${tags.resource.inferenceWorkload} ${tags.teams.loong} ${tags.teams.viper}`,
+    `NIM metrics tests, tags: ${tags.resource.inferenceWorkload} ${tags.teams.loong} ${tags.teamTitle(tags.teams.runaiPlatform)}`,
     { tag: [tags.resource.inferenceWorkload] },
     function () {
         supportedFrom(SupportedVersions.V2_24)(function () {

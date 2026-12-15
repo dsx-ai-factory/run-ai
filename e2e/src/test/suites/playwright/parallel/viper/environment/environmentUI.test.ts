@@ -23,7 +23,7 @@ import { AssetsScopeSection } from '../../../../../../modules/ui/runaiV2/compone
 import { Scope } from '../../../../../../modules/api/apis/assetsApi';
 import { test } from '@playwright/test';
 
-test.describe(`Environment UI, tags: ${tags.tool.ui} ${tags.resource.environment} ${tags.teams.viper} `, () => {
+test.describe(`Environment UI, tags: ${tags.tool.ui} ${tags.resource.environment} ${tags.teamTitle(tags.teams.runaiPlatform)} `, () => {
     let browserEngine: BrowserEngine;
     let auth: AuthPage;
     let environment: EnvironmentPage;

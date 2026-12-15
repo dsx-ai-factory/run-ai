@@ -10,7 +10,7 @@ import { AuthPage } from '../../../../../../modules/ui/runaiV2/pages/AuthPage';
 import { ApplicationsPage } from '../../../../../../modules/ui/runaiV2/pages/ApplicationPage';
 import { StatusCodes } from 'http-status-codes';
 
-test.describe(`Login Screen Validation, tags: ${tags.teams.phoenix} ${tags.suites.legacySphinx} ${tags.tool.ui}`, () => {
+test.describe(`Login Screen Validation, tags: ${tags.teamTitle(tags.teams.infra)} ${tags.suites.legacySphinx} ${tags.tool.ui}`, () => {
     let browserEngine: BrowserEngine;
     let auth: AuthPage;
     let applicationsPage: ApplicationsPage;

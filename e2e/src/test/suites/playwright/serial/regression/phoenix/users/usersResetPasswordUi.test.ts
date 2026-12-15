@@ -21,7 +21,7 @@ import { ScopeType } from '../../../../../../../modules/api/apis/authorizationAp
 import { SubjectType } from '../../../../../../../modules/api/apis/authorizationApi/generated/model/subjectType';
 import http from 'node:http';
 
-test.describe(`User Password Reset via UI tags: ${tags.teams.phoenix} ${tags.suites.legacySphinx} ${tags.tool.ui}`, function () {
+test.describe(`User Password Reset via UI tags: ${tags.teamTitle(tags.teams.infra)} ${tags.suites.legacySphinx} ${tags.tool.ui}`, function () {
     let videoName: string;
     let browserEngine: BrowserEngine;
     let auth: AuthPage;

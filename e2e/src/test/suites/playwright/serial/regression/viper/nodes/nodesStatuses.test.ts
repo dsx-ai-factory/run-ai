@@ -34,7 +34,7 @@ import StatusEnum = Node.StatusEnum;
 import { Phase } from '../../../../../../../modules/api/apis/workloadsApi/generated/model/phase';
 import { shouldRunNativeWorkloadCrdTests } from '../../../../../../../modules/helpers/utils/SupporetedEnvsUtils';
 
-test.describe(`Nodes statuses test, tags: ${tags.resource.nodes} ${tags.tool.api} ${tags.teams.viper}`, () => {
+test.describe(`Nodes statuses test, tags: ${tags.resource.nodes} ${tags.tool.api} ${tags.teamTitle(tags.teams.runaiPlatform)}`, () => {
     let foundNodeName: string;
 
     test.beforeAll(async () => {
@@ -176,7 +176,7 @@ const STAGED_DRIVER_REASON = 'GPUDriverVersionUnsupported';
 const STAGED_DRIVER_MESSAGE =
     'CUDA driver major version 595 is below minimum supported major version 615';
 
-test.describe(`GPU fractioning node readiness, tags: ${tags.resource.nodes} ${tags.tool.api} ${tags.teams.viper}`, () => {
+test.describe(`GPU fractioning node readiness, tags: ${tags.resource.nodes} ${tags.tool.api} ${tags.teamTitle(tags.teams.runaiPlatform)}`, () => {
     let gpuNodeName: string;
     let labelOwnedByTest = false;
     let originalCondition: StagedNodeCondition | undefined;
@@ -309,7 +309,7 @@ test.describe(`GPU fractioning node readiness, tags: ${tags.resource.nodes} ${ta
     });
 });
 
-test.describe(`GPU fractioning cluster readiness, tags: ${tags.resource.nodes} ${tags.tool.api} ${tags.teams.viper}`, () => {
+test.describe(`GPU fractioning cluster readiness, tags: ${tags.resource.nodes} ${tags.tool.api} ${tags.teamTitle(tags.teams.runaiPlatform)}`, () => {
     test('Should select the CUDA-native GPU sharing mode in the KAI config', async () => {
         const kaiConfig = await kubeCli.getCrd<KubernetesObject & {
             spec?: { global?: { gpuSharingMode?: string } };

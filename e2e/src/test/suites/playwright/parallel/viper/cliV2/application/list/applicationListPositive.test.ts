@@ -30,7 +30,7 @@ const CHART_REF = {
     chartVersion: '18.1.11'
 };
 
-test.describe(`CLI V2 AI Application List Positive Tests, ${tags.teams.viper},`, () => {
+test.describe(`CLI V2 AI Application List Positive Tests, ${tags.teamTitle(tags.teams.runaiPlatform)},`, () => {
     let projectA: Project;
     let projectB: Project;
     let appOne: AIApplication;

@@ -20,7 +20,7 @@ import { test } from '@playwright/test';
 import { UserPostResponse } from '../../../../../../../modules/api/apis/identityManagerApi/generated/api';
 import { IncomingMessage } from 'http';
 
-test.describe(`User without roles, tags: ${tags.teams.phoenix} ${tags.suites.legacySphinx} ${tags.tool.api} ${tags.resource.users}`, function () {
+test.describe(`User without roles, tags: ${tags.teamTitle(tags.teams.infra)} ${tags.suites.legacySphinx} ${tags.tool.api} ${tags.resource.users}`, function () {
     shouldRunTests(settings.isSelfHosted)(function () {
         let browserEngine: BrowserEngine;
         let auth: AuthPage;

@@ -33,7 +33,7 @@ import { saasConsoleUrl, tenantClientSecret } from '../../../../../../../modules
 import { shouldRunNativeWorkloadCrdTests } from '../../../../../../../modules/helpers/utils/SupporetedEnvsUtils';
 
 test.describe(
-    `Notifications Service Tests - Email Notifications for Workload Events, tags: ${tags.tool.ui} ${tags.tool.api} ${tags.teams.phoenix}`,
+    `Notifications Service Tests - Email Notifications for Workload Events, tags: ${tags.tool.ui} ${tags.tool.api} ${tags.teamTitle(tags.teams.infra)}`,
     {
         tag: [
             tags.runOn.serialCI,

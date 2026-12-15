@@ -40,7 +40,7 @@ const monitoringSnapshotName = (): string => {
         .slice(0, 63);
 };
 
-test.describe(`Environment Health Check: ${tags.runOn.upgradeHealthCheck} ${tags.teams.phoenix}`, () => {
+test.describe(`Environment Health Check: ${tags.runOn.upgradeHealthCheck} ${tags.teamTitle(tags.teams.infra)}`, () => {
         test.skip(!settings.isUpgradesTests, 'Upgrade health checks only run in upgrade environments');
 
         test.beforeAll(async ({}, testInfo) => {

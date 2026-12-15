@@ -30,7 +30,7 @@ import {
 let project: Project;
 
 test.describe(
-    `Distributed training submission, tags: ${tags.resource.workloads} ${tags.operations.submit} ${tags.teams.viper}`,
+    `Distributed training submission, tags: ${tags.resource.workloads} ${tags.operations.submit} ${tags.teamTitle(tags.teams.runaiPlatform)}`,
     { tag: [tags.services.workloads, tags.services.agent, tags.runOn.serialCI] },
     function () {
         test.beforeAll('creating project', async function () {

@@ -33,7 +33,7 @@ import {
     isAnyWorkloadSubmissionEnabled
 } from '../../../../../../../modules/helpers/utils/AnyWorkloadSubmissionUtils';
 
-test.describe(`Workload restart policy   ${tags.teams.viper}`, { tag: [tags.resource.trainingWorkload] }, function () {
+test.describe(`Workload restart policy   ${tags.teamTitle(tags.teams.runaiPlatform)}`, { tag: [tags.resource.trainingWorkload] }, function () {
     supportedFrom(SupportedVersions.V2_23)(function () {
         let project: Project;
         const runningCommand = '-- sleep 99999';

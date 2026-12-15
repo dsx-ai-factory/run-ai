@@ -27,7 +27,7 @@ import {
     SupportedVersions
 } from '../../../../../../../modules/helpers/utils/SupporetedEnvsUtils';
 
-test.describe(`Workload action history through the NIM API ${tags.resource.inferenceWorkload} ${tags.tool.api} ${tags.teams.viper}`, function () {
+test.describe(`Workload action history through the NIM API ${tags.resource.inferenceWorkload} ${tags.tool.api} ${tags.teamTitle(tags.teams.runaiPlatform)}`, function () {
     supportedFrom(SupportedVersions.V3_1)(function () {
         let project: Project;
         let workloadId: string | undefined;

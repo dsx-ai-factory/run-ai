@@ -20,7 +20,7 @@ import { IncomingMessage } from 'node:http';
 import { StatusCodes } from 'http-status-codes';
 
 test.describe(
-    `Token Session Not Active, tags: ${tags.tool.api} ${tags.teams.phoenix} ${tags.suites.legacySphinx} ${tags.runOn.k8sFlavCertKit}`,
+    `Token Session Not Active, tags: ${tags.tool.api} ${tags.teamTitle(tags.teams.infra)} ${tags.suites.legacySphinx} ${tags.runOn.k8sFlavCertKit}`,
     { tag: [tags.services.identityManager, tags.services.keycloak] },
     function () {
         let userName: string;

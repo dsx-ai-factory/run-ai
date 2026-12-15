@@ -32,7 +32,7 @@ import {
 import { skipPlaywrightTest } from '../../../../../../../modules/helpers/utils/SkippedTestUtils';
 import { SupportedVersions } from '../../../../../../../modules/helpers/utils/SupporetedEnvsUtils';
 
-test.describe(`Validate workload status   ${tags.teams.viper}`, { tag: [tags.resource.trainingWorkload] }, function () {
+test.describe(`Validate workload status   ${tags.teamTitle(tags.teams.runaiPlatform)}`, { tag: [tags.resource.trainingWorkload] }, function () {
     const jobNameSuffix = objectGenerator.generateShortNameByPrefix('issues', 5);
     let project: Project;
     const failCommand = '-- cat nonExistCommand';

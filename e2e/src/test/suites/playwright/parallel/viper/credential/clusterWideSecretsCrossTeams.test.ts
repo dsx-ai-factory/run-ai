@@ -30,7 +30,7 @@ import {
 import { V1Secret } from '@kubernetes/client-node/';
 import { kubeCli } from '../../../../../../modules/cli';
 
-test.describe(`Cluster-wide secrets, tags:  ${tags.resource.projects} ${tags.teams.viper}`, () => {
+test.describe(`Cluster-wide secrets, tags:  ${tags.resource.projects} ${tags.teamTitle(tags.teams.runaiPlatform)}`, () => {
     const numberOfProjects = 3;
     const projects: Project[] = [];
     const runaiNamespace = 'runai';
@@ -110,7 +110,7 @@ test.describe(`Cluster-wide secrets, tags:  ${tags.resource.projects} ${tags.tea
         let testPassword: Password;
         let testAccessKey: AccessKey;
 
-        await test.step(`Create a password with clusterWideLabel, ${tags.teams.viper}`, async () => {
+        await test.step(`Create a password with clusterWideLabel, ${tags.teamTitle(tags.teams.runaiPlatform)}`, async () => {
             const passwordToCreate = new PasswordCreationRequest();
             passwordToCreate.meta = new AssetCreationRequest();
             passwordToCreate.spec = new PasswordCreationSpec();
@@ -127,13 +127,13 @@ test.describe(`Cluster-wide secrets, tags:  ${tags.resource.projects} ${tags.tea
             expect(res.response.statusCode).toBe(StatusCodes.ACCEPTED);
         });
 
-        await test.step(`Validate password secret replication for projects, ${tags.teams.viper}`, async () => {
+        await test.step(`Validate password secret replication for projects, ${tags.teamTitle(tags.teams.runaiPlatform)}`, async () => {
             for (const project of projects) {
                 await waitForSecretCreationInCluster(`password-${testPassword.meta.name}`, project.namespace);
             }
         });
 
-        await test.step(`Create an access key with clusterWideLabel, ${tags.teams.viper}`, async () => {
+        await test.step(`Create an access key with clusterWideLabel, ${tags.teamTitle(tags.teams.runaiPlatform)}`, async () => {
             const accessKeyToCreate = new AccessKeyCreationRequest();
             accessKeyToCreate.meta = new AssetCreationRequest();
             accessKeyToCreate.spec = new AccessKeyCreationSpec();
@@ -150,7 +150,7 @@ test.describe(`Cluster-wide secrets, tags:  ${tags.resource.projects} ${tags.tea
             expect(res.response.statusCode).toBe(StatusCodes.ACCEPTED);
         });
 
-        await test.step(`Validate access key secret replication for projects, ${tags.teams.viper}`, async () => {
+        await test.step(`Validate access key secret replication for projects, ${tags.teamTitle(tags.teams.runaiPlatform)}`, async () => {
             for (const project of projects) {
                 await waitForSecretCreationInCluster(
                     `accesskey-${testAccessKey.meta.name}`,

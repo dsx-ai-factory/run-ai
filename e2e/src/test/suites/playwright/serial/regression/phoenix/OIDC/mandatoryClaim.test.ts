@@ -29,7 +29,7 @@ import { UsersFilterSortFields } from '../../../../../../../modules/api/apis/ide
 import { isOCP } from '../../../../../../../modules/helpers/utils/EnvironmentUtils';
 
 
-        test.describe(`OIDC mandatory claim ${tags.teams.phoenix} ${tags.suites.legacySphinx} `, () => {
+        test.describe(`OIDC mandatory claim ${tags.teamTitle(tags.teams.infra)} ${tags.suites.legacySphinx} `, () => {
             shouldRunTests(settings.isSelfHosted && !isOCP())(
                 function () {
             let auth: AuthPage;
@@ -229,7 +229,7 @@ import { isOCP } from '../../../../../../../modules/helpers/utils/EnvironmentUti
 );
 shouldRunTests(settings.isSelfHosted && !isOCP())(
     function () {
-        test.describe(`OIDC mandatory claim multiple values ${tags.teams.phoenix} ${tags.suites.legacySphinx} `, () => {
+        test.describe(`OIDC mandatory claim multiple values ${tags.teamTitle(tags.teams.infra)} ${tags.suites.legacySphinx} `, () => {
             let browserEngine: BrowserEngine;
             let videoName: string;
 

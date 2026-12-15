@@ -26,7 +26,7 @@ import { Phase } from '../../../../../../modules/api/apis/workloadsApi/generated
 import { WorkloadType } from '../../../../../../modules/helpers/utils/WorkloadsUtilsV2';
 
 test.describe(
-    `CLI basic data leak tests , tags: ${tags.teams.viper}`,
+    `CLI basic data leak tests , tags: ${tags.teamTitle(tags.teams.runaiPlatform)}`,
     { tag: [tags.runOn.basicCI, tags.runOn.parallelCI] },
     function () {
         let firstProject: Project;

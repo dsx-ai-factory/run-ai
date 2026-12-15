@@ -26,7 +26,7 @@ import { ScopeType } from '../../../../../../../../modules/api/apis/policyApi';
 import { WorkloadType } from '../../../../../../../../modules/helpers/utils/policyUtils';
 import { policyApi as policyApiHandler } from '../../../../../../../../modules/api';
 
-test.describe(`CLI V2 Submit --privileged, ${tags.teams.viper}`, () => {
+test.describe(`CLI V2 Submit --privileged, ${tags.teamTitle(tags.teams.runaiPlatform)}`, () => {
     let project: Project;
     const workloadName = objectGenerator.generateNameByPrefix('t');
     let policyName: string;

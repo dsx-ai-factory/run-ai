@@ -15,7 +15,7 @@ const CHART_URL = 'https://charts.bitnami.com/bitnami/nginx-18.1.11.tgz';
 const ERROR_PROJECT_NOT_FOUND = /failed to create application\. project name: .*, not found/;
 const ERROR_CREDENTIAL_NOT_FOUND = /credential.*not found/i;
 
-test.describe(`CLI V2 AI Application Submit Negative Tests, ${tags.teams.viper},`, () => {
+test.describe(`CLI V2 AI Application Submit Negative Tests, ${tags.teamTitle(tags.teams.runaiPlatform)},`, () => {
     let project: Project;
 
     test.beforeAll(async () => {

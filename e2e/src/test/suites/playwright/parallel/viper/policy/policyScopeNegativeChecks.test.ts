@@ -53,7 +53,7 @@ const WorkloadTypeParams = [
 ];
 
 WorkloadTypeParams.forEach(function (params) {
-    test.describe(`${params.policyType} policy scope - negative checks: ${tags.resource.policy} ${tags.tool.api} ${tags.teams.viper}`, function () {
+    test.describe(`${params.policyType} policy scope - negative checks: ${tags.resource.policy} ${tags.tool.api} ${tags.teamTitle(tags.teams.runaiPlatform)}`, function () {
         let projectName: string;
         let namespace: string;
         let project: Project;

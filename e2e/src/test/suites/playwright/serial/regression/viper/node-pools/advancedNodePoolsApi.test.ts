@@ -19,7 +19,7 @@ import { test, expect } from '@playwright/test';
 
 const clusterNodePoolsApi = clusterApi.nodepoolsApi;
 
-test.describe(`Advanced Nodepools With Labels, tags:  ${tags.resource.nodepools} ${tags.tool.api} ${tags.teams.viper}`, () => {
+test.describe(`Advanced Nodepools With Labels, tags:  ${tags.resource.nodepools} ${tags.tool.api} ${tags.teamTitle(tags.teams.runaiPlatform)}`, () => {
     let testNodePoolCreated;
     let testNodePoolLabelKey;
     let testNodePoolLabelValue;

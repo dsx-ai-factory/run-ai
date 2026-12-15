@@ -35,7 +35,7 @@ import {
 import { BASELINE_RESOURCES, CRUD_ACTIONS, SETTINGS_RESOURCES } from './generalSettingsRbac.consts';
 import { EFeatureFlagsKeys, EFeatureFlagsNames } from '../../../../../../modules/helpers/models/featureFlags';
 
-test.describe(`General Settings per-section RBAC, tags: ${tags.teams.phoenix} ${tags.suites.legacySphinx} ${tags.teams.loong} ${tags.tool.ui} ${tags.resource.roles}`, () => {
+test.describe(`General Settings per-section RBAC, tags: ${tags.teamTitle(tags.teams.infra)} ${tags.suites.legacySphinx} ${tags.teams.loong} ${tags.tool.ui} ${tags.resource.roles}`, () => {
     supportedFrom(SupportedVersions.V2_26)(function () {
         let browserEngine: BrowserEngine;
         let authPage: AuthPage;

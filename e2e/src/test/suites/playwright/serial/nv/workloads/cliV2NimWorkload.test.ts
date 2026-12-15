@@ -56,7 +56,7 @@ import {
 } from '../../../../../../modules/cli/helpers/NimCliTestHelpers';
 
 test.describe(
-    `NIM CLI tests ${tags.teams.viper} ${tags.resource.mimService} ${tags.tool.runaiCli}`,
+    `NIM CLI tests ${tags.teamTitle(tags.teams.runaiPlatform)} ${tags.resource.mimService} ${tags.tool.runaiCli}`,
     { tag: [tags.resource.mimService, tags.tool.runaiCli] },
     function () {
         supportedFrom(SupportedVersions.V2_25)(function () {

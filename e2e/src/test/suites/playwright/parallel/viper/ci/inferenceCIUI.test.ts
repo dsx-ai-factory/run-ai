@@ -42,7 +42,7 @@ import { InferenceFlatUIUtil } from '../../../../../../modules/ui/utils/inferenc
 import { skipPlaywrightTest } from '../../../../../../modules/helpers/utils/SkippedTestUtils';
 
 test.describe(
-    `Inferences CI UI, tags: ${tags.tool.ui} ${tags.runOn.parallelCI} ${tags.resource.inferenceWorkload} ${tags.teams.viper}`,
+    `Inferences CI UI, tags: ${tags.tool.ui} ${tags.runOn.parallelCI} ${tags.resource.inferenceWorkload} ${tags.teamTitle(tags.teams.runaiPlatform)}`,
     { tag: [tags.resource.inferenceWorkload] },
     function () {
         let project: Project;

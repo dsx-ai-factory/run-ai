@@ -11,7 +11,7 @@ import { UsersV2 } from '../../../../../../modules/ui/runaiV2/pages/UsersV2';
 import { test } from '@playwright/test';
 import { expect } from '@playwright/test';
 
-test.describe(`Duplicate Email Error On User Creation UI, tags: ${tags.teams.phoenix} ${tags.suites.legacySphinx} ${tags.tool.ui}`, () => {
+test.describe(`Duplicate Email Error On User Creation UI, tags: ${tags.teamTitle(tags.teams.infra)} ${tags.suites.legacySphinx} ${tags.tool.ui}`, () => {
     let videoName: string;
     let browserEngine: BrowserEngine;
     let auth: AuthPage;

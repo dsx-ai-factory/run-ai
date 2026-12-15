@@ -51,7 +51,7 @@ import {
 import { kubeCli } from '../../../../../../../modules/cli';
 import { skipPlaywrightTest } from '../../../../../../../modules/helpers/utils/SkippedTestUtils';
 
-test.describe(`Workload Ownership Protection tests, tags: ${tags.tool.api} ${tags.operations.submit} ${tags.resource.users} ${tags.teams.viper}`, function () {
+test.describe(`Workload Ownership Protection tests, tags: ${tags.tool.api} ${tags.operations.submit} ${tags.resource.users} ${tags.teamTitle(tags.teams.runaiPlatform)}`, function () {
     // Type for requirement check results
     type RequirementCheckResult = {
         supported: boolean;
@@ -62,7 +62,7 @@ test.describe(`Workload Ownership Protection tests, tags: ${tags.tool.api} ${tag
         {
             type: WorkloadType.TRAINING,
             displayName: 'Training',
-            teamTag: tags.teams.viper,
+            teamTag: tags.teamTitle(tags.teams.runaiPlatform),
             crd: crds.runaiTrainingWorkloadCrd,
             apiService: (): typeof workloadsCrudService.trainingsApi => workloadsCrudService.trainingsApi,
             getFunction: workloadsCrudUtils.getTraining,
@@ -83,7 +83,7 @@ test.describe(`Workload Ownership Protection tests, tags: ${tags.tool.api} ${tag
         {
             type: WorkloadType.INFERENCE,
             displayName: 'Inference',
-            teamTag: tags.teams.viper,
+            teamTag: tags.teamTitle(tags.teams.runaiPlatform),
             crd: crds.runaiInferenceWorkloadCrd,
             apiService: (): typeof workloadsCrudService.inferencesApi => workloadsCrudService.inferencesApi,
             getFunction: workloadsCrudUtils.getInference,
@@ -106,7 +106,7 @@ test.describe(`Workload Ownership Protection tests, tags: ${tags.tool.api} ${tag
         {
             type: WorkloadType.DISTRIBUTED_INFERENCE,
             displayName: 'Distributed Inference',
-            teamTag: tags.teams.viper,
+            teamTag: tags.teamTitle(tags.teams.runaiPlatform),
             crd: crds.runaiDistributedInferenceWorkloadCrd,
             apiService: (): typeof workloadsCrudService.distributedInferencesApi =>
                 workloadsCrudService.distributedInferencesApi,

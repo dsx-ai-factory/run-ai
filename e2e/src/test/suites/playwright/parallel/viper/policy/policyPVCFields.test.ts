@@ -59,7 +59,7 @@ const WorkloadTypeParams = [
 ];
 
 WorkloadTypeParams.forEach(function (params) {
-    test.describe(`${params.policyType} policy - sanity checks of pvc rules, tags: ${tags.resource.policy} ${tags.tool.api} ${tags.teams.viper} ${tags.runOn.parallelCI} ${tags.runOn.k8sFlavCertKit} ${tags.runOn.k8sFlavCertKitTemp}`, function () {
+    test.describe(`${params.policyType} policy - sanity checks of pvc rules, tags: ${tags.resource.policy} ${tags.tool.api} ${tags.teamTitle(tags.teams.runaiPlatform)} ${tags.runOn.parallelCI} ${tags.runOn.k8sFlavCertKit} ${tags.runOn.k8sFlavCertKitTemp}`, function () {
         let projectName: string;
         let namespace: string;
         let project: Project;

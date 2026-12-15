@@ -33,7 +33,7 @@ import { BrowserEngine } from '../../../../../../../modules/ui/runaiV2/pages/Bro
 import { AuthPage } from '../../../../../../../modules/ui/runaiV2/pages/AuthPage';
 import { UsersV2 } from '../../../../../../../modules/ui/runaiV2/pages/UsersV2';
 
-    test.describe(`Group Tests with SSO OIDC, tags: ${tags.teams.phoenix} ${tags.suites.legacySphinx} `, { tag: [tags.services.identityManager, tags.services.keycloak] }, () => {
+    test.describe(`Group Tests with SSO OIDC, tags: ${tags.teamTitle(tags.teams.infra)} ${tags.suites.legacySphinx} `, { tag: [tags.services.identityManager, tags.services.keycloak] }, () => {
             shouldRunTests(settings.isSelfHosted && !isOCP())(
                 function () {
             let clientSecret: string;

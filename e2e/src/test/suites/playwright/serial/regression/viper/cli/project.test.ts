@@ -23,7 +23,7 @@ import {
 } from '../../../../../../../modules/cli/tools/RunaiCliV2.constants';
 import { Phase } from '../../../../../../../modules/api/apis/workloadsApi/generated/model/phase';
 
-test.describe(`CLI project tests , tags: ${tags.runOn.serialCI}  ${tags.teams.viper}`, function () {
+test.describe(`CLI project tests , tags: ${tags.runOn.serialCI}  ${tags.teamTitle(tags.teams.runaiPlatform)}`, function () {
     test.describe('Submit 2 workloads to 2 different projects - validate default project', function () {
         let defaultProject: Project;
         let specificProject: Project;

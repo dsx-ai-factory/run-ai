@@ -21,7 +21,7 @@ import { randomUUID } from 'crypto';
 import { test } from '@playwright/test';
 
 test.describe(
-    `Bulk Deletion API ${tags.teams.viper} ${tags.tool.api}`,
+    `Bulk Deletion API ${tags.teamTitle(tags.teams.runaiPlatform)} ${tags.tool.api}`,
     { tag: [tags.services.workloads, tags.runOn.parallelCI] },
     function () {
         let projectName: string;

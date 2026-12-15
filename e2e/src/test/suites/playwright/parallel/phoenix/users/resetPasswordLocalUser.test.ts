@@ -19,7 +19,7 @@ import { test } from '@playwright/test';
 import { IncomingMessage } from 'http';
 
 
-test.describe(`Reset Password for Local User via Profile (Non-SSO), tags: ${tags.teams.phoenix} ${tags.suites.legacySphinx} ${tags.tool.ui} ${tags.resource.users}`, () => {
+test.describe(`Reset Password for Local User via Profile (Non-SSO), tags: ${tags.teamTitle(tags.teams.infra)} ${tags.suites.legacySphinx} ${tags.tool.ui} ${tags.resource.users}`, () => {
     let videoName: string;
     let browserEngine: BrowserEngine;
     let auth: AuthPage;

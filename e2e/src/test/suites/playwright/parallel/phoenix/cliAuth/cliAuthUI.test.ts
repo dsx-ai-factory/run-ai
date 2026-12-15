@@ -9,7 +9,7 @@ import { BrowserEngine } from '../../../../../../modules/ui/runaiV2/pages/Browse
 import { LoginUi } from '../../../../../../modules/ui/runaiV2/pages/LoginUiUtils';
 import { test } from '@playwright/test';
 
-test.describe(`CLI login: browser-cli-auth, tags: ${tags.teams.phoenix} ${tags.suites.legacySphinx} ${tags.runOn.parallelCI}`, function () {
+test.describe(`CLI login: browser-cli-auth, tags: ${tags.teamTitle(tags.teams.infra)} ${tags.suites.legacySphinx} ${tags.runOn.parallelCI}`, function () {
     let browserEngine: BrowserEngine;
     let loginUi: LoginUi;
 

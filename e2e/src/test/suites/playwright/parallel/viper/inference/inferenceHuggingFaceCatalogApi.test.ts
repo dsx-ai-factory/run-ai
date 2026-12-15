@@ -14,7 +14,7 @@ import type {
 import type { IncomingMessage } from 'http';
 
 test.describe(
-    `inference workload huggingface catalog api tests: ${tags.resource.inferenceWorkload} ${tags.teams.viper}`,
+    `inference workload huggingface catalog api tests: ${tags.resource.inferenceWorkload} ${tags.teamTitle(tags.teams.runaiPlatform)}`,
     { tag: [tags.resource.inferenceWorkload] },
     function () {
         test.describe.configure({ retries: 1 });

@@ -36,7 +36,7 @@ import {
 shouldRunTests(settings.isSelfHosted)(function () {
     shouldRunNativeWorkloadCrdTests(() => {
     test.describe(
-        `Export workload metrics tests, tags: ${tags.resource.metrics} ${tags.teams.phoenix}`,
+        `Export workload metrics tests, tags: ${tags.resource.metrics} ${tags.teamTitle(tags.teams.infra)}`,
         { tag: [tags.services.metricsService, tags.services.workloads, tags.runOn.parallelCI] },
         () => {
             type TestContext = {

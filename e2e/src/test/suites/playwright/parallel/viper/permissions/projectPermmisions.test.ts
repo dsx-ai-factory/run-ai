@@ -29,7 +29,7 @@ import { test } from '@playwright/test';
 import { UserPostResponse } from '../../../../../../modules/api/apis/identityManagerApi/generated/model/userPostResponse';
 
 test.describe(
-    `Basic permission tests, tags: ${tags.teams.viper}`,
+    `Basic permission tests, tags: ${tags.teamTitle(tags.teams.runaiPlatform)}`,
     { tag: [tags.services.authorization, tags.runOn.parallelCI] },
     () => {
         // This e2e test is used to verify that only authorized users can submit jobs

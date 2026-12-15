@@ -23,7 +23,7 @@ import { Phase } from '../../../../../../modules/api/apis/workloadsApi/generated
 
 test.describe('Environment sanity tests', { tag: [tags.runOn.basicCI, tags.runOn.parallelCI] }, () => {
     // Smoke Test 1: Check runai pods health
-    test('should verify runai namespace pods are healthy', { tag: [tags.teams.phoenix] }, async () => {
+    test('should verify runai namespace pods are healthy', { tag: [...tags.teamTags(tags.teams.infra)] }, async () => {
         const podByNs = await runaiHealthChecker.validatePodHealthStatusByNamespace('runai');
         expect(podByNs, 'all pods in the runai namespace should be healthy').toBe(true);
         logger.info(' All runai namespace pods are healthy');
@@ -32,7 +32,7 @@ test.describe('Environment sanity tests', { tag: [tags.runOn.basicCI, tags.runOn
     // Smoke Test 2: Check runai-backend pods health (only self-hosted)
     test(
         'should verify runai-backend namespace pods are healthy (self-hosted only)',
-        { tag: [tags.teams.phoenix, tags.suites.legacySphinx] },
+        { tag: [...tags.teamTags(tags.teams.infra), tags.suites.legacySphinx] },
         async () => {
             const isSelfHosted = await runaiHealthChecker.isSelfHostedCluster();
             test.skip(!isSelfHosted, 'Not a self-hosted cluster');
@@ -43,7 +43,7 @@ test.describe('Environment sanity tests', { tag: [tags.runOn.basicCI, tags.runOn
     );
 
     // Smoke Test 3: Check nodes health
-    test('should verify all cluster nodes are ready', { tag: [tags.teams.phoenix] }, async () => {
+    test('should verify all cluster nodes are ready', { tag: [...tags.teamTags(tags.teams.infra)] }, async () => {
         const nodesCheck = await runaiHealthChecker.getNodeHealthStatus();
         expect(nodesCheck, 'cluster node health status should be returned').toBeTruthy();
         expect(nodesCheck.length, 'at least one node should be present in the cluster').toBeGreaterThan(0);
@@ -56,14 +56,14 @@ test.describe('Environment sanity tests', { tag: [tags.runOn.basicCI, tags.runOn
     });
 
     // Smoke Test 4: Check GPU operator pods
-    test('should verify gpu-operator namespace pods are healthy', { tag: [tags.teams.phoenix] }, async () => {
+    test('should verify gpu-operator namespace pods are healthy', { tag: [...tags.teamTags(tags.teams.infra)] }, async () => {
         const podByNs = await runaiHealthChecker.validatePodHealthStatusByNamespace('gpu-operator');
         expect(podByNs, 'all pods in the gpu-operator namespace should be healthy').toBe(true);
         logger.info('All gpu-operator namespace pods are healthy');
     });
 
     // Smoke Test 5: Check GPUs are available in cluster
-    test('should verify GPUs are available in the cluster', { tag: [tags.teams.phoenix] }, async () => {
+    test('should verify GPUs are available in the cluster', { tag: [...tags.teamTags(tags.teams.infra)] }, async () => {
         await waitUtils.waitForCondition(
             async () => (await kubeCli.getNumOfGpus()) > 0,
             'wait for gpus to be available in the cluster',
@@ -78,7 +78,7 @@ test.describe('Environment sanity tests', { tag: [tags.runOn.basicCI, tags.runOn
     // Job Test: Submit and verify a training job completes successfully
     test(
         'should submit and verify a training job completes successfully',
-        { tag: [tags.teams.viper] },
+        { tag: [...tags.teamTags(tags.teams.runaiPlatform)] },
         async () => {
             let project: Project;
             let workloadName: string;
@@ -119,7 +119,7 @@ test.describe('Environment sanity tests', { tag: [tags.runOn.basicCI, tags.runOn
     // Random Test: Verify cluster connectivity and API access
     test(
         'should verify cluster is connected and API is accessible',
-        { tag: [tags.teams.phoenix] },
+        { tag: [...tags.teamTags(tags.teams.infra)] },
         async () => {
             const clusters = await clusterService.getClusters(
                 flowRootState.users.system_administrator.accessToken

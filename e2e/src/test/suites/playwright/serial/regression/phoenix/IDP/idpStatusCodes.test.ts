@@ -13,7 +13,7 @@ import { test } from '@playwright/test';
 import { isOCP } from '../../../../../../../modules/helpers/utils/EnvironmentUtils';
 
 
-        test.describe(`IDP Status Codes tests, tags: ${tags.teams.phoenix} ${tags.suites.legacySphinx} ${tags.tool.api} ${tags.resource.ssoConfiguration}`, function () {
+        test.describe(`IDP Status Codes tests, tags: ${tags.teamTitle(tags.teams.infra)} ${tags.suites.legacySphinx} ${tags.tool.api} ${tags.resource.ssoConfiguration}`, function () {
             shouldRunTests(settings.isSelfHosted && !isOCP())(
                 function () {
             let createdIdp: IdpPostResponse;

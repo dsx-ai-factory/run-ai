@@ -25,7 +25,7 @@ import { shouldRunTests } from '../../../../../../../modules/helpers/utils/Suppo
 import { expect } from 'chai';
 import { test } from '@playwright/test';
 
-test.describe(`Access Rule User: ${tags.teams.phoenix} ${tags.suites.legacySphinx} ${tags.tool.api} ${tags.resource.accessRules} ${tags.resource.users}`, function () {
+test.describe(`Access Rule User: ${tags.teamTitle(tags.teams.infra)} ${tags.suites.legacySphinx} ${tags.tool.api} ${tags.resource.accessRules} ${tags.resource.users}`, function () {
     shouldRunTests(settings.isSelfHosted)(function () {
         let userV2: UserPostResponse;
         let userEmail: string;

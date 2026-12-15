@@ -9,7 +9,7 @@ import { TokenResponse } from '../../../../../modules/api/apis/identityManagerAp
 import { authUtils, config, logger, serviceAccountUtils, settings, tags } from '../../../../../modules/helpers';
 import { Keycloak } from '../../../../../modules/helpers/utils/Keycloak';
 
-test.describe(`Phoenix tests service accounts SH Multi-Tenancy: ${tags.teams.phoenix} ${tags.suites.legacySphinx}`, () => {
+test.describe(`Phoenix tests service accounts SH Multi-Tenancy: ${tags.teamTitle(tags.teams.infra)} ${tags.suites.legacySphinx}`, () => {
     let token: TokenResponse;
 
     test.beforeAll(async function () {

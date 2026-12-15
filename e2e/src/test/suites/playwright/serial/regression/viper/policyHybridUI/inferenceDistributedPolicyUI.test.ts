@@ -48,7 +48,7 @@ import { WorkloadType as PolicyWorkloadType } from '../../../../../../../modules
 import { ElementValidationUtils } from '../../../../../../../modules/ui/utils/ElementValidationUtils';
 import { backendClusterApi } from '../../../../../../../modules/api';
 
-test.describe(`Inferences Policy based on distributed UI, tags: ${tags.tool.ui} ${tags.resource.policy} ${tags.resource.inferenceWorkload} ${tags.teams.viper}`, function () {
+test.describe(`Inferences Policy based on distributed UI, tags: ${tags.tool.ui} ${tags.resource.policy} ${tags.resource.inferenceWorkload} ${tags.teamTitle(tags.teams.runaiPlatform)}`, function () {
     test.setTimeout(60000);
 
     const suiteName = 'inference-policy-distributed';

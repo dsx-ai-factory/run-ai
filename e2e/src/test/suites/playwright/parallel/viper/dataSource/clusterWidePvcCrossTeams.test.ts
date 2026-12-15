@@ -19,7 +19,7 @@ import { Project } from '../../../../../../modules/api/apis/projectsDepartmentsA
 import { kubeCli } from '../../../../../../modules/cli';
 import { PVCAsset, Scope } from '../../../../../../modules/api/apis/assetsApi';
 
-test.describe(`Cluster-wide pvcs tests ${tags.teams.viper}`, () => {
+test.describe(`Cluster-wide pvcs tests ${tags.teamTitle(tags.teams.runaiPlatform)}`, () => {
     const RunaiNamespace = 'runai';
     const numberOfProjects = 3;
     const notReplicatedPvcName = objectGenerator.generateShortNameByPrefix('pvc-not-replicated');
@@ -86,7 +86,7 @@ test.describe(`Cluster-wide pvcs tests ${tags.teams.viper}`, () => {
     test('Cluster-wide PVC behavior end-to-end', async ({}, testInfo) => {
         assetsApi.credentialsApi.accessToken = flowRootState.users.system_administrator.accessToken;
 
-        await test.step(`Create pvc in project namespace, ${tags.teams.viper}`, async () => {
+        await test.step(`Create pvc in project namespace, ${tags.teamTitle(tags.teams.runaiPlatform)}`, async () => {
             const pvcPayload = dataSourcesUtils.getPvcCreationPayload({
                 name: notReplicatedPvcName,
                 scope: Scope.Project,
@@ -98,14 +98,14 @@ test.describe(`Cluster-wide pvcs tests ${tags.teams.viper}`, () => {
             await waitUtils.waitForPvc(projectScopedPvc.meta.name, projectOfNonReplicatedPvc.namespace);
         });
 
-        await test.step(`Create a pvc with clusterWideLabel and validate it is in runai namespace, ${tags.teams.viper}`, async () => {
+        await test.step(`Create a pvc with clusterWideLabel and validate it is in runai namespace, ${tags.teamTitle(tags.teams.runaiPlatform)}`, async () => {
             clusterWidePvc = await dataSourcesUtils.createPVC(ClusterScopedPvcName, Scope.Cluster, undefined);
             expect(clusterWidePvc).toBeDefined();
 
             await waitUtils.waitForPvc(ClusterScopedPvcName, RunaiNamespace);
         });
 
-        await test.step(`Validate PVC replicated to all project namespaces (if needed), ${tags.teams.viper}`, async () => {
+        await test.step(`Validate PVC replicated to all project namespaces (if needed), ${tags.teamTitle(tags.teams.runaiPlatform)}`, async () => {
             for (const project of projects) {
                 if (project.name === projectOfNonReplicatedPvc.name) continue;
 
@@ -122,7 +122,7 @@ test.describe(`Cluster-wide pvcs tests ${tags.teams.viper}`, () => {
             }
         });
 
-        await test.step(`Validate PVC without clusterWideLabel is not replicated to project namespaces, ${tags.teams.viper}`, async () => {
+        await test.step(`Validate PVC without clusterWideLabel is not replicated to project namespaces, ${tags.teamTitle(tags.teams.runaiPlatform)}`, async () => {
             const [pvc1Exists, pvc2Exists] = await Promise.all([
                 doesPvcExist(notReplicatedPvcName, projects[1].namespace),
                 doesPvcExist(notReplicatedPvcName, projects[2].namespace)
@@ -131,19 +131,19 @@ test.describe(`Cluster-wide pvcs tests ${tags.teams.viper}`, () => {
             expect(pvc2Exists).toBeFalsy();
         });
 
-        await test.step(`Delete a project and validate the cluster-wide PVC still exists in runai namespace, ${tags.teams.viper}`, async () => {
+        await test.step(`Delete a project and validate the cluster-wide PVC still exists in runai namespace, ${tags.teamTitle(tags.teams.runaiPlatform)}`, async () => {
             deletedProjectId = projects[1].id;
             await operations.deleteProjectAndNamespace(deletedProjectId);
             const pvcExists = await doesPvcExist(ClusterScopedPvcName, RunaiNamespace);
             expect(pvcExists).toBeTruthy();
         });
 
-        await test.step(`Delete created pvcs in runai namespace, ${tags.teams.viper}`, async () => {
+        await test.step(`Delete created pvcs in runai namespace, ${tags.teamTitle(tags.teams.runaiPlatform)}`, async () => {
             await dataSourcesUtils.deletePvcAsset(clusterWidePvc.meta.id);
             await waitUtils.waitForPvc(clusterWidePvc.meta.name, RunaiNamespace, 60, false);
         });
 
-        await test.step(`Validate PVC deleted from all project namespaces, ${tags.teams.viper}`, async () => {
+        await test.step(`Validate PVC deleted from all project namespaces, ${tags.teamTitle(tags.teams.runaiPlatform)}`, async () => {
             const prms: Promise<void>[] = [];
             for (const project of projects) {
                 if (project.name === projectOfNonReplicatedPvc.name) {

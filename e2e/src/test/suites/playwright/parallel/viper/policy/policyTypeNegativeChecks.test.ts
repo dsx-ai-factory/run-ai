@@ -31,7 +31,7 @@ import {
     isAnyWorkloadSubmissionEnabled
 } from '../../../../../../modules/helpers/utils/AnyWorkloadSubmissionUtils';
 
-test.describe(`policy type - negative checks: ${tags.resource.policy} ${tags.tool.api} ${tags.teams.viper}`, function () {
+test.describe(`policy type - negative checks: ${tags.resource.policy} ${tags.tool.api} ${tags.teamTitle(tags.teams.runaiPlatform)}`, function () {
     let projectName: string;
     let namespace: string;
     let project: Project;

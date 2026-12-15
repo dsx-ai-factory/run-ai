@@ -21,7 +21,7 @@ import { shouldRunTests } from '../../../../../../../modules/helpers/utils/Suppo
 import { test } from '@playwright/test';
 import { isOCP } from '../../../../../../../modules/helpers/utils/EnvironmentUtils';
 
-        test.describe(`SAML, tags: ${tags.teams.phoenix} ${tags.suites.legacySphinx} ${tags.tool.api} ${tags.resource.ssoConfiguration}`, function () {
+        test.describe(`SAML, tags: ${tags.teamTitle(tags.teams.infra)} ${tags.suites.legacySphinx} ${tags.tool.api} ${tags.resource.ssoConfiguration}`, function () {
             shouldRunTests(settings.isSelfHosted && !isOCP())(
                 function () {
             let ssoUser: string;

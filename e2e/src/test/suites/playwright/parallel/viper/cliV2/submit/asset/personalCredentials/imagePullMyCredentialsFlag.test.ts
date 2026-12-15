@@ -45,7 +45,7 @@ const IP_CRED_PREFIX: Record<MyCredentialType.dockerRegistry | MyCredentialType.
     [MyCredentialType.ngcApiKey]: 'ipn'
 };
 
-test.describe(`CLI V2 Submit --image-pull-my-credentials, ${tags.teams.viper}`, () => {
+test.describe(`CLI V2 Submit --image-pull-my-credentials, ${tags.teamTitle(tags.teams.runaiPlatform)}`, () => {
     supportedFrom(SupportedVersions.V2_25)(() => {
         let project: Project;
         let workloadName: string;

@@ -30,7 +30,7 @@ import { isOCP } from '../../../../../../../modules/helpers/utils/EnvironmentUti
 
 shouldRunTests(settings.isSelfHosted && !isOCP())(
     function () {
-        test.describe(`Authenticate External Token Exchange, tags: ${tags.teams.phoenix} ${tags.suites.legacySphinx} ${tags.tool.api} ${tags.resource.authentication}`, function () {
+        test.describe(`Authenticate External Token Exchange, tags: ${tags.teamTitle(tags.teams.infra)} ${tags.suites.legacySphinx} ${tags.tool.api} ${tags.resource.authentication}`, function () {
             test.beforeAll(async function () {
                 // Cleanup existing resources from failed previous runs
                 try {

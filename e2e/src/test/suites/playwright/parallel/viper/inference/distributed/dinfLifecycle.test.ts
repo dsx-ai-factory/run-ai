@@ -34,7 +34,7 @@ import {
 
 supportedFrom(SupportedVersions.V2_23)(function () {
     test.describe(
-        `distributed inference workload lifecycle tests: ${tags.resource.distInferenceWorkload} ${tags.tool.api} ${tags.teams.viper}`,
+        `distributed inference workload lifecycle tests: ${tags.resource.distInferenceWorkload} ${tags.tool.api} ${tags.teamTitle(tags.teams.runaiPlatform)}`,
         { tag: [tags.resource.distInferenceWorkload] },
         function () {
             let project: Project;

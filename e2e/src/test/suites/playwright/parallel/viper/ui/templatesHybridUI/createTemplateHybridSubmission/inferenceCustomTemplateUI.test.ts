@@ -60,7 +60,7 @@ import { PVCAssetSpec } from '../../../../../../../../modules/api/apis/assetsApi
 import { PVCCreationRequest } from '../../../../../../../../modules/api/apis/assetsApi/generated/model/pVCCreationRequest';
 
 test.describe(
-    `Inferences Template Custom UI, tags: ${tags.tool.ui} ${tags.resource.inferenceWorkload} ${tags.teams.viper}`,
+    `Inferences Template Custom UI, tags: ${tags.tool.ui} ${tags.resource.inferenceWorkload} ${tags.teamTitle(tags.teams.runaiPlatform)}`,
     { tag: [tags.resource.inferenceWorkload] },
     function () {
         let project: Project;

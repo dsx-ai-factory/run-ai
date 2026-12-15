@@ -24,7 +24,7 @@ import { test } from '@playwright/test';
 import { StatusCodes } from 'http-status-codes';
 
 test.describe(
-    `Access Keys Delete tags: ${tags.teams.phoenix} ${tags.suites.legacySphinx} ${tags.tool.api} ${tags.runOn.k8sFlavCertKit} ${tags.runOn.k8sFlavCertKitTemp}`,
+    `Access Keys Delete tags: ${tags.teamTitle(tags.teams.infra)} ${tags.suites.legacySphinx} ${tags.tool.api} ${tags.runOn.k8sFlavCertKit} ${tags.runOn.k8sFlavCertKitTemp}`,
     { tag: [tags.services.identityManager] },
     function () {
         let accessKeyName: string;

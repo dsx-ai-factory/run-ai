@@ -25,7 +25,7 @@ import { installRayOperator } from '../../../../../../../../../modules/helpers/u
 import { test } from '@playwright/test';
 
 test.describe(
-    `Ray job cluster submission rbac test  ${tags.teams.viper}`,
+    `Ray job cluster submission rbac test  ${tags.teamTitle(tags.teams.runaiPlatform)}`,
     { tag: [tags.services.externalWorkloadIntegrator] },
     function () {
         let project: Project;

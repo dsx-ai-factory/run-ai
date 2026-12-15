@@ -36,7 +36,7 @@ import {
 } from '../../../../../../modules/helpers/utils/AuthorizationUtils';
 import { PROPERTY_TO_ROLE_MAPPING } from '../../../../../../modules/helpers/config/roleMapping';
 
-test.describe(`Workloads UI, tags: ${tags.tool.ui} ${tags.resource.workloads} ${tags.teams.viper}`, () => {
+test.describe(`Workloads UI, tags: ${tags.tool.ui} ${tags.resource.workloads} ${tags.teamTitle(tags.teams.runaiPlatform)}`, () => {
     let browserEngine: BrowserEngine;
     let authPage: AuthPage;
     let workloadTable: WorkloadPage;
@@ -77,7 +77,7 @@ test.describe(`Workloads UI, tags: ${tags.tool.ui} ${tags.resource.workloads} ${
                 await browserEngine.stopAndArchive(testInfo, 'workloads-' + videoName);
             });
 
-            test.describe(`workloads table, tags: ${tags.teams.viper}`, () => {
+            test.describe(`workloads table, tags: ${tags.teamTitle(tags.teams.runaiPlatform)}`, () => {
                 test('validate the presence of the Workload page', async () => {
                     videoName = 'table-exists';
                     await workloadTable.validateCurrentPageIsWorkload();

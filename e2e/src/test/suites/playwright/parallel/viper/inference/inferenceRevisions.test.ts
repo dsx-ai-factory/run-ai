@@ -33,7 +33,7 @@ import { HistoryRecordType } from '../../../../../../modules/api/apis/workloadsA
 shouldRunNativeWorkloadCrdTests(() => {
 supportedFrom(SupportedVersions.V2_23)(function () {
     test.describe.serial(
-        `inference workload revisions lifecycle tests, tags: ${tags.runOn.nightly} ${tags.resource.inferenceWorkload} ${tags.teams.viper}`,
+        `inference workload revisions lifecycle tests, tags: ${tags.runOn.nightly} ${tags.resource.inferenceWorkload} ${tags.teamTitle(tags.teams.runaiPlatform)}`,
         { tag: [tags.resource.inferenceWorkload] },
         function () {
             let project: Project;

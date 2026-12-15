@@ -38,7 +38,7 @@ import {
 } from '../../../../../../modules/helpers/utils/AnyWorkloadSubmissionUtils';
 
 test.describe(
-    `Policy API, tags: ${tags.resource.policy} ${tags.tool.api} ${tags.teams.viper} ${tags.runOn.k8sFlavCertKit} ${tags.runOn.k8sFlavCertKitTemp}`,
+    `Policy API, tags: ${tags.resource.policy} ${tags.tool.api} ${tags.teamTitle(tags.teams.runaiPlatform)} ${tags.runOn.k8sFlavCertKit} ${tags.runOn.k8sFlavCertKitTemp}`,
     { tag: [tags.services.policy, tags.runOn.parallelCI] },
     function () {
         let projectName: string;

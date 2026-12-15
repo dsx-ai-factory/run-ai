@@ -33,7 +33,7 @@ import { Phase } from '../../../../../../modules/api/apis/workloadsApi/generated
 // more advanced tests are in advanceSuite/inference
 
 test.describe(
-    `Inference workloads over kubectl, tags: ${tags.runOn.parallelCI} ${tags.resource.inferenceWorkload} ${tags.tool.api} ${tags.teams.viper}`,
+    `Inference workloads over kubectl, tags: ${tags.runOn.parallelCI} ${tags.resource.inferenceWorkload} ${tags.tool.api} ${tags.teamTitle(tags.teams.runaiPlatform)}`,
     { tag: [tags.resource.inferenceWorkload] },
     () => {
         test.describe.configure({ retries: 1 });

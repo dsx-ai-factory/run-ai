@@ -17,7 +17,7 @@ import { expect } from 'chai';
 import { StatusCodes } from 'http-status-codes';
 import { test } from '@playwright/test';
 
-test.describe(`Access Keys Status Codes tags: ${tags.teams.phoenix} ${tags.suites.legacySphinx} ${tags.runOn.k8sFlavCertKit} ${tags.runOn.k8sFlavCertKitTemp}`, { tag: [tags.services.identityManager] }, function () {
+test.describe(`Access Keys Status Codes tags: ${tags.teamTitle(tags.teams.infra)} ${tags.suites.legacySphinx} ${tags.runOn.k8sFlavCertKit} ${tags.runOn.k8sFlavCertKitTemp}`, { tag: [tags.services.identityManager] }, function () {
     let accessKeyName: string;
     let createdAccessKey: { response: IncomingMessage; body: AccessKeyPostResponse };
 

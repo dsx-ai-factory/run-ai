@@ -11,7 +11,7 @@ import { shouldRunTests } from '../../../../../../../modules/helpers/utils/Suppo
 import { isOCP } from '../../../../../../../modules/helpers/utils/EnvironmentUtils';
 
 
-        test.describe(`Security General Settings API, tags: ${tags.tool.api} ${tags.teams.phoenix} ${tags.suites.legacySphinx}`, { tag: [tags.services.tempBackendSettings] }, () => {
+        test.describe(`Security General Settings API, tags: ${tags.tool.api} ${tags.teamTitle(tags.teams.infra)} ${tags.suites.legacySphinx}`, { tag: [tags.services.tempBackendSettings] }, () => {
             shouldRunTests(settings.isSelfHosted && !isOCP())(
                 function () {
             test.beforeAll(async function () {

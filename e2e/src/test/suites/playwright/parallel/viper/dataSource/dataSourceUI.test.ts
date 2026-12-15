@@ -20,7 +20,7 @@ import { AssetKind, Scope } from '../../../../../../modules/api/apis/assetsApi';
 import { test } from '@playwright/test';
 
 test.describe(
-    `Data source UI, tags: ${tags.tool.ui} ${tags.resource.datasource} ${tags.teams.viper}`,
+    `Data source UI, tags: ${tags.tool.ui} ${tags.resource.datasource} ${tags.teamTitle(tags.teams.runaiPlatform)}`,
     { tag: [tags.services.frontend] },
     () => {
         let browserEngine: BrowserEngine;

@@ -97,7 +97,7 @@ const WorkloadTypeParams = [
 ];
 
 WorkloadTypeParams.forEach(function (params) {
-    test.describe(`${params.workloadType} basic API, tags: ${tags.runOn.k8sFlavCertKit}${tags.operations.submit}  ${tags.teams.viper}`, function () {
+    test.describe(`${params.workloadType} basic API, tags: ${tags.runOn.k8sFlavCertKit}${tags.operations.submit}  ${tags.teamTitle(tags.teams.runaiPlatform)}`, function () {
         test.beforeAll('creating project', async function () {
             if (params.workloadType === 'inference') {
                 if (!(await isKnativeInstalled())) {

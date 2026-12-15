@@ -12,7 +12,7 @@ import { shouldRunTests } from '../../../../../../../modules/helpers/utils/Suppo
 import { isOCP } from '../../../../../../../modules/helpers/utils/EnvironmentUtils';
 import { samlCertificateFixtures } from '../../../../../../../modules/helpers/utils/SamlCertificateFixtures';
 
-test.describe('SAML certificate status', { tag: [tags.teams.phoenix, tags.suites.legacySphinx, tags.tool.ui, tags.runOn.serialCI] }, () => {
+test.describe('SAML certificate status', { tag: [...tags.teamTags(tags.teams.infra), tags.suites.legacySphinx, tags.tool.ui, tags.runOn.serialCI] }, () => {
     shouldRunTests(settings.isSelfHosted && !isOCP())(() => {
         let browserEngine: BrowserEngine;
         let auth: AuthPage;

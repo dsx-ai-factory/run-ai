@@ -11,7 +11,7 @@ import { listFlags } from '../../../../../../../../modules/cli/tools/RunaiCliV2.
 
 const ERROR_PROJECT_NOT_FOUND = /applications list failed\. project name: .*, not found/;
 
-test.describe(`CLI V2 AI Application List Negative Tests, ${tags.teams.viper},`, () => {
+test.describe(`CLI V2 AI Application List Negative Tests, ${tags.teamTitle(tags.teams.runaiPlatform)},`, () => {
     test('application list with an unknown project fails', () => {
         expect(() => {
             runaiCliV2.list(

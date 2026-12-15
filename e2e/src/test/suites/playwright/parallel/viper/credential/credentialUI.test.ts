@@ -20,7 +20,7 @@ import { CredentialPage } from '../../../../../../modules/ui/runaiV2/pages/Crede
 import { AssetKind, Scope } from '../../../../../../modules/api/apis/assetsApi';
 import { test } from '@playwright/test';
 
-test.describe(`Credential UI, tags: ${tags.tool.ui} ${tags.resource.credential} ${tags.teams.viper}`, function () {
+test.describe(`Credential UI, tags: ${tags.tool.ui} ${tags.resource.credential} ${tags.teamTitle(tags.teams.runaiPlatform)}`, function () {
     let browserEngine: BrowserEngine;
     let auth: AuthPage;
     let credential: CredentialPage;

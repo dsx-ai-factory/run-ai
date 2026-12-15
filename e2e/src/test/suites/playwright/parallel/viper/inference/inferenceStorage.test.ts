@@ -29,7 +29,7 @@ import { InferenceSpecSpec } from '../../../../../../modules/api/apis/workloadsA
 import { test } from '@playwright/test';
 
 test.describe(
-    `inference workload storage tests: ${tags.resource.inferenceWorkload} ${tags.tool.kubeCli} ${tags.teams.viper} ${tags.runOn.k8sFlavCertKit} ${tags.runOn.k8sFlavCertKitTemp}`,
+    `inference workload storage tests: ${tags.resource.inferenceWorkload} ${tags.tool.kubeCli} ${tags.teamTitle(tags.teams.runaiPlatform)} ${tags.runOn.k8sFlavCertKit} ${tags.runOn.k8sFlavCertKitTemp}`,
     { tag: [tags.resource.inferenceWorkload] },
     function () {
         function verifyContainerStatus(pod: any): void {

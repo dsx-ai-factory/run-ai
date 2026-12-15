@@ -23,7 +23,7 @@ import { expect } from 'chai';
 import { test } from '@playwright/test';
 import { IncomingMessage } from 'http';
 
-test.describe(`Access Keys Audit tags: ${tags.resource.audit} ${tags.teams.phoenix} ${tags.suites.legacySphinx} ${tags.tool.api}`, function () {
+test.describe(`Access Keys Audit tags: ${tags.resource.audit} ${tags.teamTitle(tags.teams.infra)} ${tags.suites.legacySphinx} ${tags.tool.api}`, function () {
     let editorUser: { response: IncomingMessage; body: UserPostResponse };
     let editorUserToken: TokenObject;
 

@@ -25,7 +25,7 @@ import { test } from '@playwright/test';
 import { kubeCli } from '../../../../../../../modules/cli';
 
 test.describe(
-    `Jobs Sync tests, tags: ${tags.resource.jobs} ${tags.tool.api} ${tags.teams.viper}`,
+    `Jobs Sync tests, tags: ${tags.resource.jobs} ${tags.tool.api} ${tags.teamTitle(tags.teams.runaiPlatform)}`,
     { tag: [tags.services.agent, tags.services.clusterSync, tags.runOn.serialCI] },
     () => {
         let projects = new Array<Project>(0);

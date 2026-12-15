@@ -55,7 +55,7 @@ import { InferenceFlatUIUtil } from '../../../../../../../modules/ui/utils/infer
 import { skipPlaywrightTest } from '../../../../../../../modules/helpers/utils/SkippedTestUtils';
 
 test.describe(
-    `Inferences Custom UI, tags: ${tags.tool.ui} ${tags.resource.inferenceWorkload} ${tags.teams.viper} ${tags.runOn.parallelCI} ${tags.runOn.nightly}`,
+    `Inferences Custom UI, tags: ${tags.tool.ui} ${tags.resource.inferenceWorkload} ${tags.teamTitle(tags.teams.runaiPlatform)} ${tags.runOn.parallelCI} ${tags.runOn.nightly}`,
     { tag: [tags.resource.inferenceWorkload] },
     function () {
         const suiteName = 'inference-custom-ui';

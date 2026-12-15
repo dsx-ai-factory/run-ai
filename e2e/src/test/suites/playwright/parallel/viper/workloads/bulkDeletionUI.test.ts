@@ -25,7 +25,7 @@ import { BrowserEngine } from '../../../../../../modules/ui/runaiV2/pages/Browse
 import { AuthPage } from '../../../../../../modules/ui/runaiV2/pages/AuthPage';
 import { test } from '@playwright/test';
 
-test.describe(`Bulk Deletion UI ${tags.teams.viper} ${tags.tool.ui}`, function () {
+test.describe(`Bulk Deletion UI ${tags.teamTitle(tags.teams.runaiPlatform)} ${tags.tool.ui}`, function () {
     shouldRunTests(settings.isSelfHosted)(function () {
         let projectName: string;
         let namespace: string;

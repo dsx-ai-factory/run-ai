@@ -30,7 +30,7 @@ import { Keycloak } from '../../../../../../../modules/helpers/utils/Keycloak';
 import { shouldRunTests } from '../../../../../../../modules/helpers/utils/SupporetedEnvsUtils';
 
 shouldRunTests(settings.isMultiTenancyCluster)(() => {
-    test.describe(`System template tenant isolation API, tags: ${tags.tool.api} ${tags.resource.templateV2} ${tags.teams.viper}`, () => {
+    test.describe(`System template tenant isolation API, tags: ${tags.tool.api} ${tags.resource.templateV2} ${tags.teamTitle(tags.teams.runaiPlatform)}`, () => {
         interface TestTenant {
             response: TenantCreationResponse;
             url: string;

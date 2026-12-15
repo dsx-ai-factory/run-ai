@@ -28,7 +28,7 @@ import {
     SupportedVersions
 } from '../../../../../../../modules/helpers/utils/SupporetedEnvsUtils';
 
-test.describe(`Shared Volume PVC, tags:  ${tags.resource.datasource} ${tags.teams.viper}`, { tag: [tags.services.k8sObjectsTracker, tags.services.assets, tags.runOn.serialCI] }, function () {
+test.describe(`Shared Volume PVC, tags:  ${tags.resource.datasource} ${tags.teamTitle(tags.teams.runaiPlatform)}`, { tag: [tags.services.k8sObjectsTracker, tags.services.assets, tags.runOn.serialCI] }, function () {
     supportedFrom(SupportedVersions.V2_23)(function () {
         supportedPlatforms([Platform.GCP])(function () {
             let browserEngine;

@@ -21,7 +21,7 @@ import { test } from '@playwright/test';
 import { Department } from '../../../../../../../modules/api/apis/orgUnitApi';
 
 test.describe(
-    `Departments Basic API v2, tags:  ${tags.resource.department} ${tags.teams.viper}`,
+    `Departments Basic API v2, tags:  ${tags.resource.department} ${tags.teamTitle(tags.teams.runaiPlatform)}`,
     { tag: [tags.services.orgUnitService, tags.runOn.serialCI] },
     () => {
         let defaultNodePoolId: string;

@@ -20,7 +20,7 @@ test.describe(
     'Installer bootstrap token cluster scope validation',
     {
         tag: [
-            tags.teams.phoenix,
+            ...tags.teamTags(tags.teams.infra),
             tags.tool.api,
             tags.resource.cluster,
             tags.services.clusterService,

@@ -40,7 +40,7 @@ import {
     SupportedVersions
 } from '../../../../../../../modules/helpers/utils/SupporetedEnvsUtils';
 
-test.describe(`workload api advanced tests:  ${tags.tool.api} ${tags.resource.workloads} ${tags.teams.viper}`, () => {
+test.describe(`workload api advanced tests:  ${tags.tool.api} ${tags.resource.workloads} ${tags.teamTitle(tags.teams.runaiPlatform)}`, () => {
     const projectDeservedGpus = 2;
 
     let project: Project;

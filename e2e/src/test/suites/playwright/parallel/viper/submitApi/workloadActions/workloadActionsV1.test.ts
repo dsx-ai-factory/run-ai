@@ -131,7 +131,7 @@ const workloadTypesRequiringKubeflow = [WorkloadType.DISTRIBUTED] as const;
 const workloadTypesUsingBackendPhaseWait = [WorkloadType.DISTRIBUTED] as const;
 
 WorkloadTypeParams.forEach(function (params) {
-    test.describe(`${params.workloadType} v1 action history ${tags.resource.workloads} ${tags.tool.api} ${tags.teams.viper}`, function () {
+    test.describe(`${params.workloadType} v1 action history ${tags.resource.workloads} ${tags.tool.api} ${tags.teamTitle(tags.teams.runaiPlatform)}`, function () {
         supportedFrom(SupportedVersions.V3_1)(function () {
             let project: Project;
 

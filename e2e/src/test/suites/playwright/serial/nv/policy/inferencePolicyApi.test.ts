@@ -23,7 +23,7 @@ import { WorkloadType } from '../../../../../../modules/helpers/utils/policyUtil
 import { StatusCodes } from 'http-status-codes';
 import { PolicyDefaultsType } from '../../../../../../modules/helpers/config/types';
 
-test.describe(`Inference Workload Policy API Tests, tags: ${tags.tool.api} ${tags.resource.policy} ${tags.teams.loong} ${tags.teams.viper}`, () => {
+test.describe(`Inference Workload Policy API Tests, tags: ${tags.tool.api} ${tags.resource.policy} ${tags.teams.loong} ${tags.teamTitle(tags.teams.runaiPlatform)}`, () => {
     supportedFrom(SupportedVersions.V2_23)(function () {
         let projectName: string;
         let namespace: string;
