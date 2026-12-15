@@ -2,12 +2,6 @@
  * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
  * SPDX-License-Identifier: Apache-2.0
  */
-import { roundToDecimal } from "@/utils/format.util/index";
-
-export function formatWizardWeightPercentage(value: number | undefined): string {
-  return value == null || !Number.isFinite(value) ? "Unknown" : `${roundToDecimal(value, 4)}%`;
-}
-
 export interface ISimulationDisplaySource {
   demand: number;
   allocated: number;

@@ -439,10 +439,7 @@ import { matchesSchedulingFilters } from "@/components/org-unit/v2/common/schedu
 import { useNodePoolSimulation } from "@/composables/org-unit/use-node-pool-simulation.composable";
 import { useNodePoolErrorNotification } from "@/composables/node-pool/use-node-pool-error-notification.composable";
 import { defaultSimulationDemand } from "@/utils/node-pool-scheduling.util/node-pool-simulation.util";
-import {
-  formatWizardWeightPercentage,
-  integerSimulationValues,
-} from "@/utils/node-pool-scheduling.util/node-pool-simulation-display.util";
+import { integerSimulationValues } from "@/utils/node-pool-scheduling.util/node-pool-simulation-display.util";
 import { formatUtil } from "@/utils/format.util/format.util";
 import { completePeerSchedulingTotals } from "@/utils/node-pool-scheduling.util/node-pool-scheduling-totals.util";
 import {
@@ -1000,9 +997,8 @@ function rowWeightPercentage(row: IDepartmentSchedulingEdit): number | undefined
 }
 function percentage(row: IDepartmentSchedulingEdit) {
   const value = rowWeightPercentage(row);
-  if (props.nodePoolWizard) return formatWizardWeightPercentage(value);
   if (value == null || !Number.isFinite(value)) return "Unknown";
-  if (value > 0 && value < 0.1) return "<0.1%";
+  if (!props.nodePoolWizard && value > 0 && value < 0.1) return "<0.1%";
   return `${formatUtil.roundToDecimal(value, 2)}%`;
 }
 function showWeightMarker(row: IDepartmentSchedulingEdit) {

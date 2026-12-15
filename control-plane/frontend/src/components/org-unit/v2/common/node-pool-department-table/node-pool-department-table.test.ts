@@ -971,7 +971,7 @@ describe("scheduling department table", () => {
       const entries = wrapper.findAll(".result-tooltip-description").map((entry) => entry.text());
       expect(entries).toEqual([
         "Guaranteed GPU allocation 0.6",
-        "Weight within rank 12.345%",
+        "Weight within rank 12.35%",
         "Max GPU allocation 3.7",
         "Expected over-quota GPU allocation 0",
         "Unmet GPU demand 2",
@@ -980,7 +980,7 @@ describe("scheduling department table", () => {
       const weightCell = wrapper
         .findAllComponents({ name: "DepartmentResourceEditor" })
         .find((editor) => editor.props("title") === "Weight within rank");
-      expect(weightCell?.props("displayValue")).toBe("12.345%");
+      expect(weightCell?.props("displayValue")).toBe("12.35%");
       const allocationMarkers = () =>
         wrapper
           .findAll(".result-tooltip-entry")
@@ -1017,7 +1017,7 @@ describe("scheduling department table", () => {
   it.each([
     { value: 0.006, automatic: false, display: "0.06%", marker: "0.06%" },
     { value: 0.001, automatic: true, display: "0.01%", marker: "0.01%" },
-    { value: 0, automatic: true, display: "0.0999%", marker: "0.0999001%" },
+    { value: 0, automatic: true, display: "0.1%", marker: "0.0999001%" },
     { value: 4.996, automatic: true, display: "49.96%", marker: "49.96%" },
     { value: 4.996, automatic: false, display: "49.96%", marker: "49.96%" },
   ])(

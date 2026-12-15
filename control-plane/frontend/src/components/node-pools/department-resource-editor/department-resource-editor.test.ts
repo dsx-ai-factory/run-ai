@@ -467,7 +467,7 @@ describe("department resource editor", () => {
     expect(wrapper.emitted("apply")?.[1]).toEqual([5.5]);
     wrapper.unmount();
   });
-  it("shows up to four decimal places in the wizard weight preview", async () => {
+  it("shows up to two decimal places in the wizard weight preview", () => {
     const wrapper = mount(Editor, {
       props: {
         id: "a",
@@ -478,8 +478,6 @@ describe("department resource editor", () => {
       },
       global: { plugins: [Quasar], stubs: { EditableCellPopup: popup } },
     });
-    expect(wrapper.get(".weight-percentage").text()).toBe("(0.0588%)");
-    await wrapper.setProps({ nodePoolWizard: false });
     expect(wrapper.get(".weight-percentage").text()).toBe("(0.06%)");
     wrapper.unmount();
   });

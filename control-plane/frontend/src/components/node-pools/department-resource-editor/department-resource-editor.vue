@@ -103,7 +103,6 @@
   </editable-cell-popup>
 </template>
 <script setup lang="ts">
-import { formatWizardWeightPercentage } from "@/utils/node-pool-scheduling.util/node-pool-simulation-display.util";
 import { roundToDecimal } from "@/utils/format.util/index";
 import { EResourceEditorKind, ESchedulingValidationMessage } from "@/models/node-pool-scheduling.model";
 import { numericKeydown, numericPaste, numericBeforeInput } from "@/utils/numeric-input.util/numeric-input.util";
@@ -195,7 +194,6 @@ const proposedWeightPercentage = computed(() => {
   const value = parsedValue();
   if (!unchangedInheritedWeight.value && !isValidSchedulingWeight(value)) return "Unknown";
   const percentage = props.previewWeightPercentage?.(value);
-  if (props.nodePoolWizard) return formatWizardWeightPercentage(percentage);
   return percentage == null || !Number.isFinite(percentage) ? "Unknown" : `${roundToDecimal(percentage)}%`;
 });
 const context = ref<IDepartmentValidationContext>(props.context ?? {});
