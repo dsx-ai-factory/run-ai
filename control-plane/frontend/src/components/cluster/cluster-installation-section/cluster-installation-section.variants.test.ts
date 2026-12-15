@@ -111,7 +111,27 @@ describe("cluster-installation-section variants", () => {
     expect(wrapper.find('[aid="bootstrap-token-expiry-notice"]').exists()).toBe(false);
   });
 
-  it("the installation-info request fails: shows the error inline and as a notification", async () => {
+  it("guided with no preloaded commands: shows a loading state, not the Helm intro or empty boxes", async () => {
+    vi.mocked(clusterService.getClusterInstallationInfo).mockReturnValueOnce(new Promise(() => {}));
+    const wrapper = mountSection("3.0", ClusterInstallationTypeEnum.Installer, null);
+    await flushPromises();
+
+    expect(wrapper.find('[aid="installation-info-loading"]').exists()).toBe(true);
+    expect(wrapper.find('[aid="installation-prerequisites-intro"]').exists()).toBe(false);
+    expect(wrapper.find('[aid="guided-install-box"]').exists()).toBe(false);
+  });
+
+  it("guided request fails: the Helm intro is not shown above the error", async () => {
+    vi.mocked(clusterService.getClusterInstallationInfo).mockRejectedValueOnce(new Error("boom"));
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const wrapper = mountSection("3.0", ClusterInstallationTypeEnum.Installer, null);
+    await flushPromises();
+
+    expect(wrapper.find('[aid="installation-info-error"]').exists()).toBe(true);
+    expect(wrapper.find('[aid="installation-prerequisites-intro"]').exists()).toBe(false);
+  });
+
+  it("the installation-info request fails: shows the error inline only", async () => {
     vi.mocked(clusterService.getClusterInstallationInfo).mockRejectedValueOnce(new Error("boom"));
     vi.spyOn(console, "error").mockImplementation(() => {});
     const wrapper = mountSection("3.0", ClusterInstallationTypeEnum.Installer, null);
@@ -121,6 +141,6 @@ describe("cluster-installation-section variants", () => {
       "Couldn't load the installation instructions.",
     );
     expect(wrapper.find('[aid="guided-install-box"]').exists()).toBe(false);
-    expect(notify).toHaveBeenCalledTimes(1);
+    expect(notify).not.toHaveBeenCalled();
   });
 });

@@ -283,18 +283,26 @@ export default defineComponent({
       this.installationInfo = undefined;
       const version = this.clusterFormModel.version;
       const installationType = this.clusterFormModel.installationType;
+      const clusterUrl = this.clusterFormModel.prerequisites.clusterUrl;
       const clusterUuid = this.createdCluster?.uuid;
       if (!clusterUuid || !this.operatorVersionsMap || !version) return;
       try {
         const response = await clusterService.getClusterInstallationInfo(
           clusterUuid,
           String(this.operatorVersionsMap[version]),
-          this.clusterFormModel.prerequisites.clusterUrl,
+          clusterUrl,
           installationType,
         );
-        // The type changed while the request was in flight: drop the stale response so the
-        // installation step loads instructions for the current type.
-        if (this.clusterFormModel.installationType !== installationType) return;
+        // The request inputs changed while it was in flight: drop the stale response so the
+        // installation step loads instructions for the current ones.
+        if (
+          this.clusterFormModel.installationType !== installationType ||
+          this.clusterFormModel.version !== version ||
+          this.clusterFormModel.prerequisites.clusterUrl !== clusterUrl ||
+          this.createdCluster?.uuid !== clusterUuid
+        ) {
+          return;
+        }
         this.installationInfo = response?.data;
         if (installationType && this.installationInfo?.installationStr) {
           saveInstallationType(clusterUuid, installationType);

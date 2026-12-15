@@ -22,6 +22,10 @@
     >
       To try again, go to the Clusters table, select the cluster, and click "Get installation instructions".
     </notification-alert-bar>
+    <div v-else-if="loading" class="row justify-center q-pa-lg">
+      <!-- no RunAI wrapper -->
+      <q-spinner-dots aid="installation-info-loading" size="32px" color="primary" />
+    </div>
     <template v-else>
       <notification-alert-bar
         aid="bootstrap-token-expiry-notice"
@@ -59,7 +63,6 @@ import { HelmInstallationIntro } from "./helm-installation-intro";
 import { EClusterInstallVariant } from "@/models/cluster.model";
 import type { IClusterInstalltionModel, TInstallerPlatform } from "@/models/cluster.model";
 import { buildInstallerDownloadCommand, detectInstallerPlatform } from "@/utils/cluster-install.util";
-import { ErrorAlert } from "@/utils/error-alert.util";
 // types
 import type { PropType } from "vue";
 import { defineComponent } from "vue";
@@ -114,11 +117,14 @@ export default defineComponent({
       installationInfo: this.preloadedInfo as ClusterInstallationInfoResponse | undefined,
       installerPlatform: undefined as TInstallerPlatform | undefined,
       loadFailed: false,
+      loading: !this.preloadedInfo?.installationStr,
       ENotificationBarVariant,
     };
   },
   async created() {
-    detectInstallerPlatform().then((platform) => (this.installerPlatform = platform));
+    detectInstallerPlatform()
+      .then((platform) => (this.installerPlatform = platform))
+      .catch((error: unknown) => console.error("Failed to detect the installer platform:", error));
     if (this.installationInfo?.installationStr) return;
     // The parent's preload failed or came back without commands: retry once, then show an
     // error rather than an empty command box.
@@ -126,9 +132,10 @@ export default defineComponent({
       this.installationInfo = await this.getInstallationInfo();
       this.loadFailed = !this.installationInfo?.installationStr;
     } catch (error: unknown) {
+      console.error("Failed to load installation instructions:", error);
       this.loadFailed = true;
-      const errorAlert = new ErrorAlert({ generalMessage: "Failed to load installation instructions" });
-      this.$q.notify(errorAlert.getNotification(error));
+    } finally {
+      this.loading = false;
     }
   },
   computed: {
@@ -136,10 +143,10 @@ export default defineComponent({
       return buildInstallerDownloadCommand(this.getClusterVersion, this.installerPlatform);
     },
     isGuidedView(): boolean {
-      return this.installVariant === EClusterInstallVariant.GUIDED && !!this.installationInfo?.installationStr;
+      return this.installVariant === EClusterInstallVariant.GUIDED;
     },
     isManualHelmView(): boolean {
-      return !this.isGuidedView && this.installVariant !== EClusterInstallVariant.LEGACY_HELM;
+      return this.installVariant === EClusterInstallVariant.MANUAL_HELM;
     },
     showHelmInstructions(): boolean {
       return !this.isHigherClusterVersion;
