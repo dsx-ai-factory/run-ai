@@ -7,7 +7,9 @@ package profiles
 
 import (
 	"fmt"
+	"path"
 	"slices"
+	"strings"
 
 	snapshotv1alpha1 "github.com/ai-dynamo/snapshot/api/v1alpha1"
 	corev1 "k8s.io/api/core/v1"
@@ -45,6 +47,12 @@ func (Vllm) Enrich(snapshotJob *snapshotv1alpha1.SnapshotJob, annotations map[st
 	if err != nil {
 		return err
 	}
+	// Refused here: its engine would never prepare, and the capture would hold
+	// its GPU until it timed out.
+	if dropsAddedArgs(container) {
+		return fmt.Errorf("container %s runs a shell's -c script with nothing after it, so %s can't reach the engine: "+
+			"run the engine directly, or end the script with \"$@\" and put -- after it", container.Name, prepareOnStartupArg)
+	}
 	// On the capture pod only: a replica started with it would wait, prepared,
 	// for a resume call that nothing sends.
 	container.Args = append(container.Args, prepareOnStartupArg)
@@ -64,6 +72,22 @@ func (Vllm) Enrich(snapshotJob *snapshotv1alpha1.SnapshotJob, annotations map[st
 		},
 	}}
 	return nil
+}
+
+// shells take the words after a -c script as its $0, $1 and so on.
+var shells = []string{"sh", "bash", "dash", "ash", "zsh", "ksh"}
+
+// dropsAddedArgs reports whether the container runs a shell's -c script with
+// nothing after it. An arg added there is the script's $0, which "$@" leaves
+// out, so the script can't pass it on to the engine.
+func dropsAddedArgs(container *corev1.Container) bool {
+	argv := slices.Concat(container.Command, container.Args)
+	if len(argv) < 3 || !slices.Contains(shells, path.Base(argv[0])) {
+		return false
+	}
+	// The script is the last word when the one before it is the options with c.
+	options := argv[len(argv)-2]
+	return strings.HasPrefix(options, "-") && !strings.HasPrefix(options, "--") && strings.Contains(options, "c")
 }
 
 func signalPort(container *corev1.Container, annotated string) (intstr.IntOrString, error) {
