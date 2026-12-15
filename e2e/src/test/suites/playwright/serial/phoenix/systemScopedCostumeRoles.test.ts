@@ -40,8 +40,8 @@ import { RoleActiveFields } from '../../../../../modules/api/apis/authorizationA
 import { ScopeType } from '../../../../../modules/api/apis/authorizationApi/generated/model/scopeType';
 
 test.describe(
-    `Costume Roles In System Scope Tests, tags: ${tags.teams.viper} ${tags.resource.roles}`,
-    { tag: [tags.teams.viper, tags.resource.roles, tags.runOn.serialCI] },
+    `Costume Roles In System Scope Tests, tags: ${tags.teamTitle(tags.teams.runaiPlatform)} ${tags.resource.roles}`,
+    { tag: [...tags.teamTags(tags.teams.runaiPlatform), tags.resource.roles, tags.runOn.serialCI] },
     function () {
         supportedFrom(SupportedVersions.V2_23)(function () {
             shouldRunTests(settings.isSelfHosted)(function () {
@@ -96,7 +96,7 @@ test.describe(
                     // process; workers re-import config/settings fresh and
                     // don't see the mutations to config.tenantUrl /
                     // settings.tenantClientSecret. Re-derive both here, matching
-                    // the pattern in sibling phoenix playwright tests.
+                    // the pattern in sibling infra Playwright tests.
                     const baseUrl = config.tenantUrl.replace('https://', '');
                     consoleTenantUrl = `https://console.${baseUrl}`;
                     settings.tenantClientSecret = await Keycloak.getClientSecretFromSpecificClient(

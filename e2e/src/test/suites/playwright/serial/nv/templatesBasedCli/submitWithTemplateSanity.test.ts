@@ -100,7 +100,7 @@ const WorkloadTypeParams = [
     }
 ];
 
-test.describe(`CLI Submit With Template - Sanity Tests, tags: ${tags.resource.templateV2} ${tags.teams.viper}`, () => {
+test.describe(`CLI Submit With Template - Sanity Tests, tags: ${tags.resource.templateV2} ${tags.teamTitle(tags.teams.runaiPlatform)}`, () => {
     supportedFrom(SupportedVersions.V2_23)(function () {
         let projectName: string;
         let namespace: string;

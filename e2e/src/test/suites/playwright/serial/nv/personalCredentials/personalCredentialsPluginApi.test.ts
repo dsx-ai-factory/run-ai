@@ -42,7 +42,7 @@ import {
 import {
     enableAnyWorkloadSubmission,
     RestoreAnyWorkload
-} from '../../regression/viper/anyWorkloadSubmission';
+} from '../../regression/runai-platform/anyWorkloadSubmission';
 import { StatusCodes } from 'http-status-codes';
 import { ScopeType } from '../../../../../../modules/api/apis/authorizationApi/generated/api';
 import { SubjectType } from '../../../../../../modules/api/apis/authorizationApi/generated/model/subjectType';

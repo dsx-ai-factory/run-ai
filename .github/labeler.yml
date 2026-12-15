@@ -27,22 +27,23 @@ e2e:
   - any-glob-to-any-file:
     - 'e2e/**'
 
-phoenix:
+infra:
 - changed-files:
   - any-glob-to-any-file:
-    - 'e2e/src/test/suites/playwright/parallel/phoenix/**'
+    - 'e2e/src/test/suites/playwright/parallel/infra/**'
+    - 'e2e/src/test/suites/playwright/serial/regression/infra/**'
+    # Legacy suite paths (see e2e/README.md).
     - 'e2e/src/test/suites/playwright/serial/phoenix/**'
-    - 'e2e/src/test/suites/playwright/serial/regression/phoenix/**'
+    - 'e2e/src/test/suites/playwright/serial/regression/phoenix/installRunai/**'
+    - 'e2e/src/test/suites/playwright/serial/regression/phoenix/multiTenant/**'
 
-viper:
+runai-platform:
 - changed-files:
   - any-glob-to-any-file:
-    - 'e2e/src/test/suites/playwright/parallel/viper/**'
-    - 'e2e/src/test/suites/playwright/serial/regression/viper/**'
-    - 'e2e/src/test/suites/playwright/parallel/suricata/**'
-    - 'e2e/src/test/suites/playwright/serial/regression/suricata/**'
-    - 'e2e/src/test/suites/playwright/serial/regression/00-suricata-pre/**'
-    - 'e2e/src/test/suites/playwright/serial/regression/00-viper-pre/**'
+    - 'e2e/src/test/suites/playwright/parallel/runai-platform/**'
+    - 'e2e/src/test/suites/playwright/serial/regression/runai-platform/**'
+    - 'e2e/src/test/suites/playwright/serial/regression/00-runai-platform-pre/**'
+    - 'e2e/src/test/suites/playwright/serial/regression/viper/multiTenant/**'
 
 loong:
 - changed-files:

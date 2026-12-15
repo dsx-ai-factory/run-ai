@@ -34,8 +34,8 @@ import {
     SubmitFlagsMerged
 } from '../../../../../../modules/cli/tools/RunaiCliV2.constants';
 import { WorkloadDetailsDrawer } from '../../../../../../modules/ui/runaiV2/pages/WorkloadDetailsDrawer';
-import { getBaseWorkloadSpec } from '../../viper/inference/distributed/dinfUtils';
-import { createDistributedInference } from '../../viper/inference/inferenceUtils';
+import { getBaseWorkloadSpec } from '../../runai-platform/inference/distributed/dinfUtils';
+import { createDistributedInference } from '../../runai-platform/inference/inferenceUtils';
 
 test.describe(`Workload Config at Glance, tags: ${tags.resource.workloads} ${tags.teams.loong}`, () => {
     supportedFrom(SupportedVersions.V2_24)(function () {

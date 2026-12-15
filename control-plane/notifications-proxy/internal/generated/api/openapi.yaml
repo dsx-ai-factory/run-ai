@@ -94,7 +94,7 @@ paths:
       x-no-authorization: true
       x-service: notifications-proxy
       x-test-coverage:
-      - src/test/suites/playwright/serial/regression/phoenix/notifications/notifications.test.ts
+      - e2e/src/test/suites/playwright/serial/regression/infra/notifications/notifications.test.ts
   /api/v1/notification-state:
     get:
       deprecated: true
@@ -167,7 +167,7 @@ paths:
       x-no-authorization: true
       x-service: notifications-proxy
       x-test-coverage:
-      - src/test/suites/playwright/serial/regression/phoenix/notifications/notifications.test.ts
+      - e2e/src/test/suites/playwright/serial/regression/infra/notifications/notifications.test.ts
     patch:
       deprecated: true
       description: Update tenant notifications state
@@ -255,7 +255,7 @@ paths:
         action: create
       x-service: notifications-proxy
       x-test-coverage:
-      - src/test/suites/playwright/serial/regression/phoenix/notifications/notifications.test.ts
+      - e2e/src/test/suites/playwright/serial/regression/infra/notifications/notifications.test.ts
       x-audit: true
   /api/v1/notification-state/detailed:
     get:
@@ -331,7 +331,7 @@ paths:
         action: read
       x-service: notifications-proxy
       x-test-coverage:
-      - src/test/suites/playwright/serial/regression/phoenix/notifications/notifications.test.ts
+      - e2e/src/test/suites/playwright/serial/regression/infra/notifications/notifications.test.ts
   /api/v1/email:
     delete:
       description: Delete email notification channel
@@ -838,7 +838,7 @@ paths:
       x-no-authorization: true
       x-service: notifications-proxy
       x-test-coverage:
-      - src/test/suites/playwright/serial/regression/phoenix/notification/notification.test.ts
+      - e2e/src/test/suites/playwright/serial/regression/infra/notifications/notifications.test.ts
     patch:
       description: Update tenant email notification state
       operationId: updateEmailNotificationState
@@ -925,7 +925,7 @@ paths:
         action: create
       x-service: notifications-proxy
       x-test-coverage:
-      - src/test/suites/playwright/serial/regression/phoenix/notification/notification.test.ts
+      - e2e/src/test/suites/playwright/serial/regression/infra/notifications/notifications.test.ts
       x-audit: true
   /api/v1/email/validate:
     post:
@@ -1023,7 +1023,7 @@ paths:
         action: update
       x-service: notifications-proxy
       x-test-coverage:
-      - src/test/suites/playwright/serial/regression/phoenix/notifications/notifications.test.ts
+      - e2e/src/test/suites/playwright/serial/regression/infra/notifications/notifications.test.ts
   /api/v1/notification-channels:
     get:
       description: Get supported Notification Channels
@@ -1097,7 +1097,7 @@ paths:
       x-no-authorization: true
       x-service: notifications-proxy
       x-test-coverage:
-      - src/test/suites/playwright/serial/regression/phoenix/notifications/notifications.test.ts
+      - e2e/src/test/suites/playwright/serial/regression/infra/notifications/notifications.test.ts
     post:
       description: Create notification channel
       operationId: createNotificationChannel
@@ -1190,7 +1190,7 @@ paths:
       x-service: notifications-proxy
       x-audit: true
       x-test-coverage:
-      - src/test/suites/playwright/serial/regression/phoenix/notifications/notifications.test.ts
+      - e2e/src/test/suites/playwright/serial/regression/infra/notifications/notifications.test.ts
   /api/v1/slack:
     get:
       description: Get slack notification channel
@@ -1379,7 +1379,7 @@ paths:
       x-no-authorization: true
       x-service: notifications-proxy
       x-test-coverage:
-      - src/test/suites/playwright/serial/regression/phoenix/notifications/notifications.test.ts
+      - e2e/src/test/suites/playwright/serial/regression/infra/notifications/notifications.test.ts
     patch:
       description: Update tenant slack notification state
       operationId: updateSlackNotificationState
@@ -1466,7 +1466,7 @@ paths:
         action: create
       x-service: notifications-proxy
       x-test-coverage:
-      - src/test/suites/playwright/serial/regression/phoenix/notifications/notifications.test.ts
+      - e2e/src/test/suites/playwright/serial/regression/infra/notifications/notifications.test.ts
       x-audit: true
   /api/v1/slack/state/detailed:
     get:
@@ -1541,7 +1541,7 @@ paths:
         action: read
       x-service: notifications-proxy
       x-test-coverage:
-      - src/test/suites/playwright/serial/regression/phoenix/notifications/notifications.test.ts
+      - e2e/src/test/suites/playwright/serial/regression/infra/notifications/notifications.test.ts
   /api/v1/slack/app:
     delete:
       description: Delete Slack app
@@ -1933,7 +1933,7 @@ paths:
         action: read
       x-service: notifications-proxy
       x-test-coverage:
-      - src/test/suites/playwright/serial/regression/phoenix/notifications/notifications.test.ts
+      - e2e/src/test/suites/playwright/serial/regression/infra/notifications/notifications.test.ts
   /api/v1/notification-channels/slack/auth-app:
     get:
       deprecated: true
@@ -2201,7 +2201,7 @@ paths:
         action: delete
       x-service: notifications-proxy
       x-test-coverage:
-      - src/test/suites/playwright/serial/regression/phoenix/notifications/notifications.test.ts
+      - e2e/src/test/suites/playwright/serial/regression/infra/notifications/notifications.test.ts
     get:
       description: Get notification channel
       operationId: getNotificationChannel
@@ -2294,7 +2294,7 @@ paths:
         action: read
       x-service: notifications-proxy
       x-test-coverage:
-      - src/test/suites/playwright/serial/regression/phoenix/notifications/notifications.test.ts
+      - e2e/src/test/suites/playwright/serial/regression/infra/notifications/notifications.test.ts
     patch:
       description: Patch notification channel
       operationId: patchNotificationChannel
@@ -2389,7 +2389,7 @@ paths:
       x-service: notifications-proxy
       x-audit: true
       x-test-coverage:
-      - src/test/suites/playwright/serial/regression/phoenix/notifications/notifications.test.ts
+      - e2e/src/test/suites/playwright/serial/regression/infra/notifications/notifications.test.ts
     put:
       description: Update notification channel
       operationId: updateNotificationChannel
@@ -2483,7 +2483,7 @@ paths:
         action: update
       x-service: notifications-proxy
       x-test-coverage:
-      - src/test/suites/playwright/serial/regression/phoenix/notifications/notifications.test.ts
+      - e2e/src/test/suites/playwright/serial/regression/infra/notifications/notifications.test.ts
   /api/v1/validate-notification-channel:
     post:
       deprecated: true
@@ -2582,7 +2582,7 @@ paths:
         action: read
       x-service: notifications-proxy
       x-test-coverage:
-      - src/test/suites/playwright/serial/regression/phoenix/notifications/notifications.test.ts
+      - e2e/src/test/suites/playwright/serial/regression/infra/notifications/notifications.test.ts
   /api/v1/subscriptions:
     get:
       description: Get user subscriptions
@@ -2654,7 +2654,7 @@ paths:
       x-no-authorization: true
       x-service: notifications-proxy
       x-test-coverage:
-      - src/test/suites/playwright/serial/regression/phoenix/notifications/notifications.test.ts
+      - e2e/src/test/suites/playwright/serial/regression/infra/notifications/notifications.test.ts
     post:
       description: Create user subscription
       operationId: createSubscription
@@ -2739,7 +2739,7 @@ paths:
       x-no-authorization: true
       x-service: notifications-proxy
       x-test-coverage:
-      - src/test/suites/playwright/serial/regression/phoenix/notifications/notifications.test.ts
+      - e2e/src/test/suites/playwright/serial/regression/infra/notifications/notifications.test.ts
   /api/v1/subscriptions/{id}:
     delete:
       description: Delete user subscription
@@ -2827,7 +2827,7 @@ paths:
       x-no-authorization: true
       x-service: notifications-proxy
       x-test-coverage:
-      - src/test/suites/playwright/serial/regression/phoenix/notifications/notifications.test.ts
+      - e2e/src/test/suites/playwright/serial/regression/infra/notifications/notifications.test.ts
     put:
       description: Update user subscription
       operationId: updateSubscription
@@ -2924,7 +2924,7 @@ paths:
       x-service: notifications-proxy
       x-audit: true
       x-test-coverage:
-      - src/test/suites/playwright/serial/regression/phoenix/notifications/notifications.test.ts
+      - e2e/src/test/suites/playwright/serial/regression/infra/notifications/notifications.test.ts
 components:
   parameters:
     NotificationChannelName:

@@ -42,7 +42,7 @@ import { shouldRunTests } from '../../../../../../../modules/helpers/utils/Suppo
 import { Cluster } from '../../../../../../../modules/api/apis/backendClusterApi';
 
 shouldRunTests(settings.isMultiTenancyCluster)(() => {
-    test.describe(`Multi-Tenancy Control Plane Installation E2E: ${tags.teams.phoenix} ${tags.tool.api} ${tags.resource.tenant} ${tags.runOn.multiTenancyUpgrade}`, () => {
+    test.describe(`Multi-Tenancy Control Plane Installation E2E: ${tags.teamTitle(tags.teams.infra)} ${tags.tool.api} ${tags.resource.tenant} ${tags.runOn.multiTenancyUpgrade}`, () => {
         let superAdminToken: TokenResponse;
         let tenantUrl: string;
         let browser: Browser | null = null;

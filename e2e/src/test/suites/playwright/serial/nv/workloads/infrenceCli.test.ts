@@ -21,7 +21,7 @@ import { Project } from '../../../../../../modules/api/apis/projectsDepartmentsA
 import { isKnativeInstalled } from '../../../../../../modules/helpers/utils/IsInstalledUtils';
 import { Phase } from '../../../../../../modules/api/apis/workloadsApi/generated/model/phase';
 import { kubeCli } from '../../../../../../modules/cli';
-import { createInference, sendInferenceRequest } from '../../../parallel/viper/inference/inferenceUtils.js';
+import { createInference, sendInferenceRequest } from '../../../parallel/runai-platform/inference/inferenceUtils.js';
 import { InferenceSpecSpec } from '../../../../../../modules/api/apis/workloadsApi/generated/model/inferenceSpecSpec';
 import {
     supportedFrom,
@@ -37,7 +37,7 @@ let workloadName: string;
 let workloadSpec: InferenceSpecSpec;
 
 test.describe(
-    `inference workload different timeout tests, tags: ${tags.resource.inferenceWorkload} ${tags.teams.viper} ${tags.teams.loong}`,
+    `inference workload different timeout tests, tags: ${tags.resource.inferenceWorkload} ${tags.teamTitle(tags.teams.runaiPlatform)} ${tags.teams.loong}`,
     { tag: [tags.resource.inferenceWorkload] },
     function () {
         test.setTimeout(300 * 1000);

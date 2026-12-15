@@ -24,7 +24,7 @@ import {
     createInference,
     createNimMetricsFixtureSpec,
     createDistributedInference
-} from '../../../parallel/viper/inference/inferenceUtils.js';
+} from '../../../parallel/runai-platform/inference/inferenceUtils.js';
 import { InferenceSpecSpec } from '../../../../../../modules/api/apis/workloadsApi/generated/model/inferenceSpecSpec';
 import { DistributedInferenceSpecSpec } from '../../../../../../modules/api/apis/workloadsApi/generated/model/distributedInferenceSpecSpec';
 import {
@@ -39,7 +39,7 @@ import { WorkloadType } from '../../../../../../modules/helpers/utils/WorkloadsC
 import { test } from '@playwright/test';
 
 test.describe(
-    `NIM metrics tests, tags: ${tags.resource.inferenceWorkload} ${tags.teams.loong} ${tags.teams.viper}`,
+    `NIM metrics tests, tags: ${tags.resource.inferenceWorkload} ${tags.teams.loong} ${tags.teamTitle(tags.teams.runaiPlatform)}`,
     { tag: [tags.resource.inferenceWorkload] },
     function () {
         supportedFrom(SupportedVersions.V2_24)(function () {

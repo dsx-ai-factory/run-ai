@@ -2,7 +2,7 @@ post:
   summary: Create tenant
   x-service: tenants-manager
   x-test-coverage:
-    - e2e/src/test/suites/sphinxSuite/tenant.test.ts
+    - e2e/src/test/suites/playwright/serial/phoenix/tenant.test.ts
   operationId: create_tenant_internal
   x-no-authorization: true
   tags:

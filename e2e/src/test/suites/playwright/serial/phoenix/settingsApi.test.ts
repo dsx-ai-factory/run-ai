@@ -18,7 +18,7 @@ import { HttpBearerAuth } from '../../../../../modules/api/apis/tempBackendSetti
 import { EFeatureFlagsKeys } from '../../../../../modules/helpers/models/featureFlags';
 
 test.describe(
-    `Settings in Multi-Tenancy: ${tags.teams.phoenix} ${tags.suites.legacySphinx} ${tags.tool.api} ${tags.resource.tenant}`,
+    `Settings in Multi-Tenancy: ${tags.teamTitle(tags.teams.infra)} ${tags.suites.legacySphinx} ${tags.tool.api} ${tags.resource.tenant}`,
     () => {
         const settingKey = EFeatureFlagsKeys.ALLOW_GPT2_MODEL;
         let tenantName: string;

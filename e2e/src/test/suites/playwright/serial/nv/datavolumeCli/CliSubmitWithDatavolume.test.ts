@@ -27,7 +27,7 @@ import {
     SubmitFlagsMerged
 } from '../../../../../../modules/cli/tools/RunaiCliV2.constants';
 import { PVCCreationRequest, Scope } from '../../../../../../modules/api/apis/assetsApi';
-import { submitWorkload, validateWorkload } from '../../../parallel/viper/cliV2/submit/submitTestUtils';
+import { submitWorkload, validateWorkload } from '../../../parallel/runai-platform/cliV2/submit/submitTestUtils';
 import {
     supportedFrom,
     SupportedVersions

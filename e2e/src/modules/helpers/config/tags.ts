@@ -126,14 +126,68 @@ const runOn = {
 };
 
 export const teams = {
-    viper: '@viper',
-    phoenix: '@phoenix',
+    runaiPlatform: '@runai-platform',
+    infra: '@infra',
     scheduler: '@scheduler',
     loong: '@loong',
     pegasus: '@pegasus'
 };
 
+// Keep each tag separate so Playwright can match either name exactly.
+const legacySelectors = new Map([
+    [teams.runaiPlatform, '@viper'],
+    [teams.infra, '@phoenix']
+]);
+
+function teamTags(team: string): string[] {
+    const selector = legacySelectors.get(team);
+    return selector ? [team, selector] : [team];
+}
+
+const teamByTag = new Map<string, string>();
+for (const team of Object.values(teams)) {
+    for (const tag of teamTags(team)) {
+        teamByTag.set(tag, team.slice(1));
+    }
+}
+
+// Historical Allure results predate the Viper and Phoenix selectors.
+teamByTag.set('@suricata', teams.runaiPlatform.slice(1));
+teamByTag.set('@griffin', teams.infra.slice(1));
+teamByTag.set('@sphinx', teams.infra.slice(1));
+
+function resolveTeam(tag: string): string | undefined {
+    return teamByTag.get(tag.startsWith('@') ? tag : `@${tag}`);
+}
+
+export function parseTeamTags(title: string, labels: string[] = []): { team?: string; tags: string[] } {
+    const matches = title.match(/@[\w-]+/g) ?? [];
+    const team = [...labels, ...matches].map(resolveTeam).find(Boolean);
+    const tags = matches.filter((tag) => !resolveTeam(tag)).map((tag) => tag.slice(1));
+    return { team, tags: [...new Set(tags)] };
+}
+
+export function parseAllureTeam(result: {
+    fullName?: string;
+    name?: string;
+    labels?: { name: string; value: string }[];
+}): { team?: string; tags: string[] } {
+    const labels = result.labels ?? [];
+    const tags = labels.filter((label) => label.name === 'tag').map((label) => label.value);
+    // Playwright may keep tags only in the describe path. Mocha uses fullName.
+    const titles = labels
+        .filter((label) => ['titlePath', 'subSuite', 'suite'].includes(label.name))
+        .map((label) => label.value);
+    return parseTeamTags([result.fullName, ...titles, result.name].join(' '), tags);
+}
+
+export function cleanTestTitle(title: string): string {
+    return title.replace(/@[\w-]+/g, '').trim();
+}
+
 export const tags = {
+    teamTags,
+    teamTitle: (team: string): string => teamTags(team).join(' '),
     resource: resources,
     support: support,
     tool: tools,

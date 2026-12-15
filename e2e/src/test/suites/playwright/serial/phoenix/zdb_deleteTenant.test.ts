@@ -34,7 +34,7 @@ import { kubeCli } from '../../../../../modules/cli';
 import { clusterApi } from '../../../../../modules/api';
 import { ClusterState } from '../../../../../modules/api/apis/clusterApi';
 
-test.describe(`Phoenix tests Delete Tenant SH Multi-Tenancy: ${tags.teams.phoenix} ${tags.suites.legacySphinx} ${tags.tool.api} ${tags.resource.tenant}`, () => {
+test.describe(`Infra tests Delete Tenant SH Multi-Tenancy: ${tags.teamTitle(tags.teams.infra)} ${tags.suites.legacySphinx} ${tags.tool.api} ${tags.resource.tenant}`, () => {
     let tenantName: string;
     let token: TokenResponse;
     let tenant: TenantCreationResponse;
@@ -65,7 +65,7 @@ test.describe(`Phoenix tests Delete Tenant SH Multi-Tenancy: ${tags.teams.phoeni
         logger.info(
             `Tenant created: status:${tenant.tenant.status} and name:${tenant.tenant.name} and id:${tenant.tenant.id}`
         );
-        logger.debug('Before all Phoenix hook successful ended');
+        logger.debug('Before all Infra hook successful ended');
         await new Promise((resolve) => setTimeout(resolve, 60000));
     });
 

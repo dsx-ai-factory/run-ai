@@ -147,7 +147,7 @@ async function testGrpcExternalAccess(
 }
 
 test.describe(
-    `nimservice api tests, tags: ${tags.resource.mimService} ${tags.teams.viper}`,
+    `nimservice api tests, tags: ${tags.resource.mimService} ${tags.teamTitle(tags.teams.runaiPlatform)}`,
     { tag: [tags.resource.mimService] },
     function () {
         supportedFrom(SupportedVersions.V2_24)(function () {

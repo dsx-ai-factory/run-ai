@@ -22,7 +22,7 @@ import { idpNameOidc, idpNameSaml } from '../../../../../modules/helpers/config/
 import { Keycloak } from '../../../../../modules/helpers/utils/Keycloak';
 import { StatusCodes } from 'http-status-codes';
 
-test.describe(`Phoenix tests system scope IDP: ${tags.teams.phoenix} ${tags.suites.legacySphinx} ${tags.tool.api} ${tags.resource.tenant}`, () => {
+test.describe(`Infra tests system scope IDP: ${tags.teamTitle(tags.teams.infra)} ${tags.suites.legacySphinx} ${tags.tool.api} ${tags.resource.tenant}`, () => {
     let tenantName1: string;
     let tenantName2: string;
     let token: TokenResponse;
@@ -89,9 +89,9 @@ test.describe(`Phoenix tests system scope IDP: ${tags.teams.phoenix} ${tags.suit
         logger.info(`Tenant deleted: ${deleted2.uid}`);
     });
     test.beforeEach(async function () {
-        logger.debug('Before each Phoenix hook Started');
+        logger.debug('Before each Infra hook Started');
         settings.tenantClientSecret = await Keycloak.getClientSecretFromSpecificClient('console', 'default');
-        logger.debug('Before each Phoenix hook successful ended');
+        logger.debug('Before each Infra hook successful ended');
     });
     test('should create tenant and validate name', async function () {
         const token1 = await tenantUtils.waitUntilNewTenantIsReadyAndRetrieveToken(

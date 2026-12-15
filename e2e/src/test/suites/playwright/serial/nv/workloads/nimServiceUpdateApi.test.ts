@@ -49,7 +49,7 @@ import { workloadsManagerService } from '../../../../../../modules/api';
 import { NimServiceRemovableFields } from '../../../../../../modules/api/apis/workloadsManagerApi/generated/model/nimServiceRemovableFields';
 
 test.describe(
-    `nimservice update api tests, tags: ${tags.teams.viper} ${tags.teams.loong}`,
+    `nimservice update api tests, tags: ${tags.teamTitle(tags.teams.runaiPlatform)} ${tags.teams.loong}`,
     function () {
         supportedFrom(SupportedVersions.V2_24)(function () {
             let project: Project;

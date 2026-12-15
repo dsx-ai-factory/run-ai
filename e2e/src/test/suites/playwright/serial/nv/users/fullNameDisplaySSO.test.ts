@@ -30,7 +30,7 @@ import { Keycloak } from '../../../../../../modules/helpers/utils/Keycloak';
 import { idpNameOidc, keycloakClientName, realmName } from '../../../../../../modules/helpers/config/const';
 import { UsersFilterSortFields } from '../../../../../../modules/api/apis/identityManagerApi/generated/api';
 
-test.describe(`Full Name Display SSO, tags: ${tags.teams.loong} ${tags.teams.phoenix} ${tags.suites.legacySphinx} ${tags.tool.ui} ${tags.resource.users} ${tags.resource.ssoConfiguration}`, () => {
+test.describe(`Full Name Display SSO, tags: ${tags.teams.loong} ${tags.teamTitle(tags.teams.infra)} ${tags.suites.legacySphinx} ${tags.tool.ui} ${tags.resource.users} ${tags.resource.ssoConfiguration}`, () => {
     shouldRunTests(settings.isSelfHosted && !isOCP() && process.env.INIT_SSO_USERS_AND_IDP !== 'true')(
         function () {
             supportedFrom(SupportedVersions.V2_26)(function () {

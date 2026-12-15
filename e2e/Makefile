@@ -23,6 +23,7 @@ validate: ## Run validate (no-op for e2e).
 	# no-op
 .PHONY: validate
 
+# Exclude the dedicated serial suite while keeping serial/regression in the regular selection.
 build: ## Detect and cache changed playwright test files.
 	@ echo "Detecting changed test files..."
 	@ mkdir -p $(REPORT_DIR)
@@ -31,24 +32,21 @@ build: ## Detect and cache changed playwright test files.
 	  echo "Base ref: $$BASE_REF"; \
 	  echo "Head sha: $$HEAD_SHA"; \
 	  git -C .. fetch origin $$BASE_REF || true; \
-	  # Playwright parallel tests
-	  git -C .. diff --name-only origin/$$BASE_REF...$$HEAD_SHA -- \
-	    e2e/src/test/suites/playwright/parallel/**/* \
+	  git -C .. diff --name-only --diff-filter=d "origin/$$BASE_REF...$$HEAD_SHA" -- \
+	    'e2e/src/test/suites/playwright/parallel/' \
 	    | grep -v '^$$' > "$(REPORT_DIR)/playwright_parallel_modified.txt" || true; \
-	  # Playwright serial tests (excluding phoenix)
-	  git -C .. diff --name-only origin/$$BASE_REF...$$HEAD_SHA -- \
-	    e2e/src/test/suites/playwright/serial/**/* \
+	  git -C .. diff --name-only --diff-filter=d "origin/$$BASE_REF...$$HEAD_SHA" -- \
+	    'e2e/src/test/suites/playwright/serial/' \
 	    ':(exclude)e2e/src/test/suites/playwright/serial/phoenix/**' \
 	    | grep -v '^$$' > "$(REPORT_DIR)/playwright_serial_modified.txt" || true; \
-	  # Convert to JSON arrays for caching/consumption
 	  PW_PAR_JSON=$$(cat "$(REPORT_DIR)/playwright_parallel_modified.txt" 2>/dev/null | jq -R -s -c 'split("\n")[:-1]' 2>/dev/null || echo "[]"); \
 	  PW_SER_JSON=$$(cat "$(REPORT_DIR)/playwright_serial_modified.txt" 2>/dev/null | jq -R -s -c 'split("\n")[:-1]' 2>/dev/null || echo "[]"); \
 	  echo "$$PW_PAR_JSON" > "$(REPORT_DIR)/modified-playwright-parallel-tests.json"; \
 	  echo "$$PW_SER_JSON" > "$(REPORT_DIR)/modified-playwright-serial-tests.json"; \
 	  jq -n --argjson pw_parallel "$$PW_PAR_JSON" \
 	        --argjson pw_serial "$$PW_SER_JSON" \
-	        '{modified_pw_parallel: $pw_parallel, modified_pw_serial: $pw_serial}' \
-	        > "$(REPORT_DIR)/changed-tests-summary.json"; \
+	        '{modified_pw_parallel: $$pw_parallel, modified_pw_serial: $$pw_serial}' \
+	        > "$(REPORT_DIR)/changed-tests-summary.json" && \
 	  echo "Changed tests cached under $(REPORT_DIR)"
 .PHONY: build
 

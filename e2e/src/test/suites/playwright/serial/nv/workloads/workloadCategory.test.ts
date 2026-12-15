@@ -34,8 +34,8 @@ import { MetricsType } from '../../../../../../modules/api/apis/clusterApi/gener
 import { Phase } from '../../../../../../modules/api/apis/workloadsApi/generated/model/phase';
 import { WorkloadTelemetryType } from '../../../../../../modules/api/apis/workloadsApi/generated/model/workloadTelemetryType';
 import { OverviewPage } from '../../../../../../modules/ui/runaiV2/pages/OverviewPage';
-import { getBaseWorkloadSpec } from '../../../parallel/viper/inference/distributed/dinfUtils';
-import { createDistributedInference } from '../../../parallel/viper/inference/inferenceUtils';
+import { getBaseWorkloadSpec } from '../../../parallel/runai-platform/inference/distributed/dinfUtils';
+import { createDistributedInference } from '../../../parallel/runai-platform/inference/inferenceUtils';
 
 test.describe(`Workload Categories ${tags.tool.ui} ${tags.resource.workloads} ${tags.teams.loong}`, function () {
     supportedFrom(SupportedVersions.V2_23)(function () {

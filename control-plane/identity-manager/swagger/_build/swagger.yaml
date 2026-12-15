@@ -1189,7 +1189,7 @@ paths:
       x-service: identity-manager
       x-test-coverage:
         - src/test/suites/parallel/applicationsV2/applicationsApi.test.ts
-        - src/test/suites/sphinxSuite/apps.test.ts
+        - e2e/src/test/suites/playwright/serial/phoenix/serviceAccount.test.ts
       operationId: get_service_accounts
       x-authorize:
         resource-type: service-account
@@ -1963,7 +1963,7 @@ paths:
       deprecated: true
       x-service: identity-manager
       x-test-coverage:
-        - src/test/suites/sphinxSuite/tenant.test.ts
+        - e2e/src/test/suites/playwright/serial/phoenix/tenant.test.ts
       description: |
         Create tokens using the `grant_type` parameter.
         This endpoint is deprecated. Use `/api/v2/token` instead.

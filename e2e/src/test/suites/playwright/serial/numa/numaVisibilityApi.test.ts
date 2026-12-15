@@ -26,7 +26,7 @@ import {
 import { NumaTestNodePool, NumaUtils } from '../../../../../modules/helpers/utils/NumaUtils';
 
 test.describe(
-    `NUMA-aware scheduling visibility API, tags: ${tags.resource.nodepools} ${tags.resource.nodes} ${tags.tool.api} ${tags.runOn.numa} ${tags.teams.viper}`,
+    `NUMA-aware scheduling visibility API, tags: ${tags.resource.nodepools} ${tags.resource.nodes} ${tags.tool.api} ${tags.runOn.numa} ${tags.teamTitle(tags.teams.runaiPlatform)}`,
     { tag: [tags.services.nodepoolController, tags.services.clusterSync, tags.services.clusterService] },
     () => {
         shouldRunTests(settings.isNumaWorkflow)(() => {

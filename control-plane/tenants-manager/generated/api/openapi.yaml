@@ -108,7 +108,7 @@ paths:
       - Tenant
       x-service: tenants-manager
       x-test-coverage:
-      - e2e/src/test/suites/sphinxSuite/tenant.test.ts
+      - e2e/src/test/suites/playwright/serial/phoenix/tenant.test.ts
       x-authorize:
         resource-type: tenant
         action: read
@@ -196,7 +196,7 @@ paths:
       - Tenant
       x-service: tenants-manager
       x-test-coverage:
-      - e2e/src/test/suites/sphinxSuite/tenant.test.ts
+      - e2e/src/test/suites/playwright/serial/phoenix/tenant.test.ts
       x-authorize:
         resource-type: tenant
         action: create
@@ -290,7 +290,7 @@ paths:
       - Tenant
       x-service: tenants-manager
       x-test-coverage:
-      - e2e/src/test/suites/sphinxSuite/delete_scripts/deleteScript.test.ts
+      - e2e/src/test/suites/playwright/serial/phoenix/zdb_deleteTenant.test.ts
       x-authorize:
         resource-type: tenant
         action: delete
@@ -365,7 +365,7 @@ paths:
       - Tenant
       x-service: tenants-manager
       x-test-coverage:
-      - e2e/src/test/suites/sphinxSuite/tenantCreation.test.ts
+      - e2e/src/test/suites/playwright/serial/phoenix/tenantCreation.test.ts
       x-authorize:
         resource-type: tenant
         action: read
@@ -689,7 +689,7 @@ paths:
       - tenants
       x-service: tenants-manager
       x-test-coverage:
-      - e2e/src/test/suites/sphinxSuite/tenant.test.ts
+      - e2e/src/test/suites/playwright/serial/phoenix/tenant.test.ts
       x-no-authorization: true
     x-internal: true
   /internal/api/v1/tenants/{tenantId}:

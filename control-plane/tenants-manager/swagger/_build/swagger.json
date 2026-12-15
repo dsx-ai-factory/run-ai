@@ -43,7 +43,7 @@
         "description": "Retrieve a list of tenants and their details.",
         "x-service": "tenants-manager",
         "x-test-coverage": [
-          "e2e/src/test/suites/sphinxSuite/tenant.test.ts"
+          "e2e/src/test/suites/playwright/serial/phoenix/tenant.test.ts"
         ],
         "operationId": "get_tenants",
         "x-authorize": {
@@ -97,7 +97,7 @@
         "summary": "Create tenant",
         "x-service": "tenants-manager",
         "x-test-coverage": [
-          "e2e/src/test/suites/sphinxSuite/tenant.test.ts"
+          "e2e/src/test/suites/playwright/serial/phoenix/tenant.test.ts"
         ],
         "operationId": "create_tenant",
         "x-authorize": {
@@ -161,7 +161,7 @@
         "summary": "Get tenant",
         "x-service": "tenants-manager",
         "x-test-coverage": [
-          "e2e/src/test/suites/sphinxSuite/tenantCreation.test.ts"
+          "e2e/src/test/suites/playwright/serial/phoenix/tenantCreation.test.ts"
         ],
         "operationId": "get_tenant_by_id",
         "x-authorize": {
@@ -273,7 +273,7 @@
         "summary": "soft/hard delete tenant",
         "x-service": "tenants-manager",
         "x-test-coverage": [
-          "e2e/src/test/suites/sphinxSuite/delete_scripts/deleteScript.test.ts"
+          "e2e/src/test/suites/playwright/serial/phoenix/zdb_deleteTenant.test.ts"
         ],
         "operationId": "delete_tenant_by_id",
         "x-authorize": {
@@ -378,7 +378,7 @@
         "summary": "Create tenant",
         "x-service": "tenants-manager",
         "x-test-coverage": [
-          "e2e/src/test/suites/sphinxSuite/tenant.test.ts"
+          "e2e/src/test/suites/playwright/serial/phoenix/tenant.test.ts"
         ],
         "operationId": "create_tenant_internal",
         "x-no-authorization": true,
