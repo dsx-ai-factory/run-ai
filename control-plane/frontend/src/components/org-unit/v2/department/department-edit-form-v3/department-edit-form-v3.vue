@@ -144,7 +144,7 @@
             v-else-if="currentStep?.name === EStepNames.CPUQuota && currentDepartmentId() && selectedNodePoolId"
             ref="cpuAllocationRef"
             :key="selectedNodePoolId"
-            :department-id="currentDepartmentId() ?? ''"
+            :org-unit-id="currentDepartmentId() ?? ''"
             :node-pool-id="selectedNodePoolId"
             :node-pool-name="selectedNodePool"
             :resources="localDepartment.resources ?? []"
@@ -241,8 +241,8 @@ import { STORAGE_KEYS } from "@/models/storage.model";
 import { UnsavedChangesDialog } from "@/components/org-unit/v2/common/unsaved-changes-dialog";
 import { NodePoolsPriorityList } from "@/components/org-unit/v2/common/node-pools-priority-list";
 import { GpuAllocationStep } from "@/components/org-unit/v2/department/steps/gpu-allocation-step";
-import { ProjectsStep } from "@/components/org-unit/v2/department/steps/projects-step";
-import { CpuAllocationStep } from "@/components/org-unit/v2/department/steps/cpu-allocation-step";
+import { ProjectsStep } from "@/components/org-unit/v2/common/projects-step";
+import { CpuAllocationStep } from "@/components/org-unit/v2/common/cpu-allocation-step";
 import { SchedulingRulesStep } from "@/components/org-unit/v2/common/scheduling-rules-step";
 import { AccessRulesStep } from "@/components/org-unit/v2/common/access-rules-step";
 import { ScopeNameStep } from "@/components/org-unit/v2/department/steps/scope-name-step";

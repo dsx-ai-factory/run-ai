@@ -46,6 +46,7 @@ vi.mock("@/services/control-plane/org-unit.service/org-unit.service", () => ({
     getDepartmentNodePoolResources: vi.fn(),
     sumDepartmentNodePoolResources: vi.fn(),
     batchPatchProjectNodePoolResources: vi.fn(),
+    getProjectNodePoolResources: vi.fn(),
   },
 }));
 vi.mock("@/stores/permissions.store/index", () => ({
@@ -62,9 +63,11 @@ const TableStub = defineComponent({
     quotaCeiling: Number,
     capacity: Number,
     hideNewDepartment: Boolean,
+    currentDepartmentId: String,
     readonly: Boolean,
     draft: Object,
     savedCapabilities: Object,
+    loadQuotaContext: Function,
   },
   setup: () => () => h("div", { class: "table-stub" }),
 });
@@ -482,5 +485,72 @@ describe("ProjectsStep", () => {
 
     expect(wrapper.find('[aid="save-projects"]').exists()).toBe(false);
     expect(table().props("hideNewDepartment")).toBe(true);
+  });
+
+  describe("in the project form", () => {
+    beforeEach(() => {
+      vi.mocked(orgUnitService.getProjectNodePoolResources)
+        .mockReset()
+        .mockResolvedValue({ nodePoolResources: [row("p-9", 5)] } as never);
+    });
+
+    const currentValues = () => wrapper.emitted("update:current-values")?.at(-1);
+
+    it("marks the project's row as the current one and offers no New project action", async () => {
+      await mountStep({ currentProjectId: "p-1" });
+
+      expect(table().props()).toMatchObject({ currentDepartmentId: "p-1", hideNewDepartment: true });
+      expect(wrapper.find('[aid="project-gpu-allocation-default"]').exists()).toBe(true);
+      expect(orgUnitService.getProjectNodePoolResources).not.toHaveBeenCalled();
+    });
+
+    it("loads the project's row first when it isn't among the loaded projects", async () => {
+      await mountStep({ currentProjectId: "p-9" });
+
+      expect(orgUnitService.getProjectNodePoolResources).toHaveBeenCalledWith(
+        [`clusterId==${POOL.clusterId}`, `nodePoolId==${POOL.id}`, "orgUnitId==p-9"],
+        "orgUnitId",
+        "asc",
+        0,
+        1,
+      );
+      expect((table().props("rows") as ProjectNodePoolResources[]).map((item) => item.orgUnitId)).toEqual([
+        "p-9",
+        "p-1",
+        "p-2",
+      ]);
+    });
+
+    it("checks the non-preemptible usage of a project row loaded beyond the pages", async () => {
+      vi.mocked(orgUnitService.getProjectNodePoolResources).mockResolvedValue({
+        nodePoolResources: [
+          { ...row("p-9", 5), quotaStatus: { allocatedNonPreemptible: { gpu: 4 } } } as ProjectNodePoolResources,
+        ],
+      } as never);
+      setData({
+        loadQuotaContext: vi.fn().mockResolvedValue({ entity: "project", enforceQuotaLimit: false }),
+      });
+      await mountStep({ currentProjectId: "p-9" });
+
+      const loadQuotaContext = table().props("loadQuotaContext") as (id: string) => Promise<unknown>;
+
+      await expect(loadQuotaContext("p-9")).resolves.toMatchObject({ nonPreemptibleUsage: 4 });
+    });
+
+    it("reports the project's values as they're edited, for the form's summary", async () => {
+      await mountStep({ currentProjectId: "p-1" });
+      expect(currentValues()).toEqual([POOL.name, { quota: 2, rank: "MEDIUM_LOW", weight: 2, limit: -1 }]);
+
+      table().vm.$emit("edit", { id: "p-1", quota: 4 });
+      await flushPromises();
+
+      expect(currentValues()).toEqual([POOL.name, expect.objectContaining({ quota: 4 })]);
+    });
+
+    it("reports nothing about a current project in the department form", async () => {
+      await mountStep();
+
+      expect(wrapper.emitted("update:current-values")).toBeUndefined();
+    });
   });
 });
