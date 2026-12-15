@@ -2090,7 +2090,7 @@ export interface WorkloadRunStateRequest {
     'value': RunState;
 }
 /**
- * Update tracking for a public YAML workload.
+ * Tracks configuration updates for workloads submitted through the public YAML API.
  * @export
  * @interface WorkloadUpdateInfo
  */
@@ -2229,7 +2229,7 @@ export type WorkloadUpdateState = typeof WorkloadUpdateState[keyof typeof Worklo
 
 
 /**
- * Result of the latest requested configuration.
+ * Reports the delivery and reconciliation status of the latest requested configuration, identified by its updateCount. The controller can report success before the agent acknowledges delivery, so the state can be Accepted while syncInfo.status is still Applying.
  * @export
  * @interface WorkloadUpdateStatus
  */
@@ -2824,7 +2824,7 @@ export interface WorkloadV2MetadataUpdateParamsConfiguration {
     'inferenceRouting'?: WorkloadV2ConfigurationInferenceRouting | null;
 }
 /**
- * 
+ * Tracks delivery of the latest workload operation to the cluster agent. Synced means the agent processed the operation successfully. For YAML workloads, updateInfo reports the reconciliation result separately.
  * @export
  * @interface WorkloadV2SyncInfo
  */

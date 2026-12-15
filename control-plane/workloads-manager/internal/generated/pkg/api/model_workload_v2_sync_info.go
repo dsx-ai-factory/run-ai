@@ -20,6 +20,7 @@ var dummyWorkloadV2SyncInfo = runaihttp.AssertPattern
 
 ////////////////////////// RUNAI END ////////////////////////////
 
+// WorkloadV2SyncInfo - Tracks delivery of the latest workload operation to the cluster agent. Synced means the agent processed the operation successfully. For YAML workloads, updateInfo reports the reconciliation result separately.
 type WorkloadV2SyncInfo struct {
 
 	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
