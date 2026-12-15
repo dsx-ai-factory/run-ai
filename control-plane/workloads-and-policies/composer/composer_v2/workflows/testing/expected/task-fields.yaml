@@ -48,6 +48,8 @@ Workflow:
       outputs: {}
     - container:
         args:
+        - --result-dir
+        - /runai
         - --
         - python
         - train.py
@@ -101,7 +103,15 @@ Workflow:
           run.ai/workflow-group: train
           run.ai/workflow-task: train
       name: task-0-train
-      outputs: {}
+      outputs:
+        parameters:
+        - name: runai-exit-code
+          valueFrom:
+            default: none
+            path: /runai/exit-code
+        - name: runai-dont-reschedule
+          valueFrom:
+            path: /runai/dont-reschedule
       podSpecPatch: '{"terminationGracePeriodSeconds":60}'
       volumes:
       - emptyDir: {}
@@ -110,6 +120,8 @@ Workflow:
         name: runai-wrapper
     - container:
         args:
+        - --result-dir
+        - /runai
         - --
         - python
         - evaluate.py
@@ -155,7 +167,15 @@ Workflow:
           run.ai/workflow-group: evaluate
           run.ai/workflow-task: evaluate
       name: task-1-evaluate
-      outputs: {}
+      outputs:
+        parameters:
+        - name: runai-exit-code
+          valueFrom:
+            default: none
+            path: /runai/exit-code
+        - name: runai-dont-reschedule
+          valueFrom:
+            path: /runai/dont-reschedule
       volumes:
       - emptyDir: {}
         name: user-data

@@ -36,4 +36,5 @@ const (
 	AllowConsolidatingReclaim   = "allow-consolidating-reclaim"
 	DefaultStalenessGracePeriod = "default-staleness-grace-period"
 	NumOfStatusRecordingWorkers = "num-of-status-recording-workers"
+	UpdatePodEvictionCondition  = "update-pod-eviction-condition"
 )

@@ -26,12 +26,20 @@ Native workflow submission installs the cluster-reported wrapper into each
 application task's shared volume and invokes it with the task's command and
 arguments. The wrapper runs the application as a child process with the same
 standard streams, environment and working directory, and keeps running until the
-application ends. Argo's emissary sends each signal to the wrapper's process
-group, so the application gets the signal directly; the wrapper catches the
-signals only to outlive the application. The wrapper exits with the
-application's exit code, or 128 plus the signal number when a signal killed the
-application. It implements no synchronization barrier, retry handling, exit-code
-mapping or S3 logic.
+application ends. Like Argo's emissary, it runs the application in a process
+group of its own, catches every signal and forwards each one, except `SIGCHLD`
+and `SIGURG`, to the application's group. Under a terminal, the application
+stays in the wrapper's group, which gets each signal directly.
+
+The wrapper maps the application's exit code to an action: `COMPLETE` for 0 or
+a code in `--complete`, `RESCHEDULE` for a code in `--reschedule`, and `FAIL`
+for any other code. A stop signal (`SIGTERM`, `SIGINT`, `SIGHUP` or `SIGQUIT`)
+received while the application runs makes the action `RESCHEDULE`, whatever the
+exit code. With `--result-dir`, the wrapper writes `<code>:<action>` to
+`exit-code`, and creates `dont-reschedule` for every action but `RESCHEDULE`.
+It exits with the application's exit code on `FAIL`, and with 0 otherwise. The
+exit code is 128 plus the signal number when a signal killed the application.
+It implements no synchronization barrier or S3 logic.
 
 ## Repository layout
 
@@ -113,9 +121,11 @@ does not change the normal CI publishing destination.
 Installer tests compare the copied executable's contents and permissions for
 both a new destination and an existing non-executable file. Process tests check
 the greeting without a command, application output and arguments, exit status,
-an application killed by a signal, a stop signal sent to the wrapper's process
-group, inherited environment and working directory, and invalid installer arguments. These tests need no Kubernetes cluster or
-backing services.
+an application killed by a signal, the actions and result files of exit codes,
+signals forwarded from the wrapper's process group, a stop signal as
+`RESCHEDULE`, an application that signals its own group, inherited environment
+and working directory, and invalid options and installer arguments. These tests
+need no Kubernetes cluster or backing services.
 
 The normal service checks are:
 
@@ -136,7 +146,7 @@ file. Its command-line interface is:
 | Invocation | Behavior |
 | --- | --- |
 | No arguments | Print hello with the platform and Go version, then exit with code 0. |
-| `-- <command> <args...>` | Resolve the command using `PATH`, run it as a child process, and exit with its exit code, or 128 plus the signal number when a signal killed it. Lookup or start errors exit with code 1. |
+| `[--complete <codes>] [--reschedule <codes>] [--result-dir <dir>] -- <command> <args...>` | Resolve the command using `PATH`, run it as a child process, map its exit code to an action, write the result files to `--result-dir`, and exit with the exit code on `FAIL` or with 0 otherwise. `<codes>` are exit codes and ranges of them, separated by commas, such as `0-2,5`. Lookup or start errors are a `FAIL` with code 1; invalid options exit with code 1 without result files. |
 | `--install <destination>` | Copy this executable to a writable destination, creating its parent directory and setting mode `0755`. The optional `--require-command-handover` argument verifies installer support for application execution; older hello-world installers reject it. Invalid arguments or installation errors exit with code 1. |
 
 ### Deployment image contract
@@ -170,8 +180,12 @@ reported configuration is stored in the existing JSONB status.
 
 Native workflow composition uses this getter for a `runai-init` container in
 each application task. It copies the wrapper into an `emptyDir` mounted at
-`/runai`, and the main container invokes `/runai/bin/runai-wrapper` with `--`,
-the original command and its arguments. The installer runs as the image's
+`/runai`, and the main container invokes `/runai/bin/runai-wrapper` with the
+task's `successExitCodes` as `--complete`, its `retry.onExitCodes` as
+`--reschedule`, `--result-dir /runai`, `--`, the original command and its
+arguments. The task's outputs `runai-exit-code` and `runai-dont-reschedule`
+read the result files, and a single-task group with a `retry.limit` above 0
+retries its task with `retryPolicy: OnError`. The installer runs as the image's
 non-root user, since the `emptyDir` is writable by all users; the application's
 configured security context is preserved.
 Submission returns 503 if the cluster has not reported a wrapper image. There

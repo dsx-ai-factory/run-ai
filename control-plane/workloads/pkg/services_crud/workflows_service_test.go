@@ -167,7 +167,7 @@ var _ = Describe("workflows service validations", func() {
 			Expect(marshalErr).NotTo(HaveOccurred())
 			Expect(string(manifest)).To(ContainSubstring("registry.example.com/workflow-wrapper:test"))
 			Expect(string(manifest)).To(ContainSubstring(`"command":["/runai/bin/runai-wrapper"]`))
-			Expect(string(manifest)).To(ContainSubstring(`"args":["--","echo"]`))
+			Expect(string(manifest)).To(ContainSubstring(`"args":["--result-dir","/runai","--","echo"]`))
 		})
 
 		It("rejects a cluster that has not reported a wrapper image before queueing", func() {
