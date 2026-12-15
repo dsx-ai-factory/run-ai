@@ -74,6 +74,53 @@ var _ = Describe("Pods API tests", Ordered, func() {
 	})
 
 	Context("Get workload pod by id", func() {
+		DescribeTable("fetches a listed task pod only within its tenant and identity",
+			func(sibling bool, otherTenant bool, deleted bool, expectedStatus int) {
+				response, err := podsService.GetWorkloadPods(ctx, testing.TestUuid1, false, 0, 0, "", "", "", nil)
+				Expect(err).NotTo(HaveOccurred())
+				Expect(response.Code).To(Equal(http.StatusOK))
+				workflowPods := httpResponseBodyToPodsResponse(response).Pods
+				Expect(workflowPods).To(HaveLen(1))
+				taskPod := workflowPods[0]
+
+				response, err = podsService.GetWorkloadPods(ctx, taskPod.Id, false, 0, 0, "", "", "", nil)
+				Expect(err).NotTo(HaveOccurred())
+				Expect(response.Code).To(Equal(http.StatusOK))
+				Expect(httpResponseBodyToPodsResponse(response).Pods).To(Equal(workflowPods))
+
+				podId := taskPod.Id
+				if sibling {
+					pod := SetupBasePod(uuid.NewString(), testing.TestUuid1, DefaultProjectId, testing.ClusterUuid1)
+					createdPods = append(createdPods, pod)
+					response, err = podsService.UpsertPod(ctx, pod.Id, pod)
+					Expect(err).NotTo(HaveOccurred())
+					Expect(response.Code).To(Equal(http.StatusNoContent))
+					podId = pod.Id
+				}
+				if deleted {
+					response, err = podsService.DeletePod(ctx, taskPod.Id)
+					Expect(err).NotTo(HaveOccurred())
+					Expect(response.Code).To(Equal(http.StatusNoContent))
+				}
+				requestCtx := ctx
+				if otherTenant {
+					requestCtx = testing.SetContext(testing.TestTenant2, testing.TestUser, nil)
+				}
+
+				response, err = podsService.GetWorkloadPod(requestCtx, taskPod.Id, podId)
+				Expect(err).NotTo(HaveOccurred())
+				Expect(response.Code).To(Equal(expectedStatus))
+				if expectedStatus == http.StatusOK {
+					Expect(httpResponseBodyToPod(response)).To(Equal(taskPod))
+					Expect(httpResponseBodyToPod(response).WorkloadId).To(Equal(testing.TestUuid1))
+				}
+			},
+			Entry("returns the task's own pod with its workflow ownership", false, false, false, http.StatusOK),
+			Entry("rejects a sibling in the same workflow", true, false, false, http.StatusNotFound),
+			Entry("rejects the task's pod from another tenant", false, true, false, http.StatusNotFound),
+			Entry("rejects a soft-deleted task pod", false, false, true, http.StatusNotFound),
+		)
+
 		It("Returns the pod when it exists in the workload", func() {
 			// testing.TestUuid1 is the workload of a seeded pod (see Get workload pods context).
 			workloadPods, _ := podsService.GetWorkloadPods(ctx, testing.TestUuid1, false, 0, 0, "", "", "", nil)

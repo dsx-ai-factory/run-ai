@@ -42,7 +42,7 @@ const (
 	podsRevisionDeleted = `SELECT * FROM pods WHERE tenant_id = ? AND revision_id = ? AND deleted_at IS NOT NULL`
 	podsRevisionPaged   = `SELECT * FROM pods WHERE tenant_id = ? AND revision_id = ? AND (search_vector @@ to_tsquery('english', ? || ':*')) AND pods.deleted_at IS NULL LIMIT ? OFFSET ?`
 
-	podsGetPod          = `SELECT * FROM pods WHERE (pods.tenant_id = ? AND pods.workload_id = ? AND pods.id = ?) AND pods.deleted_at IS NULL ORDER BY pods.id LIMIT ?`
+	podsGetPod          = `SELECT * FROM pods WHERE pods.tenant_id = ? AND ((pods.workload_id IN (?) OR pods.id IN (?))) AND pods.id = ? AND pods.deleted_at IS NULL ORDER BY pods.id LIMIT ?`
 	podsGetContainers   = `SELECT * FROM containers WHERE containers.pod_id = ?`
 	podsGetElements     = `SELECT * FROM pod_elements WHERE pod_elements.pod_id = ?`
 	podsGetPodClusterId = `SELECT cluster_id FROM pods WHERE tenant_id = ? AND workload_id = ? AND id = ? AND pods.deleted_at IS NULL ORDER BY pods.id LIMIT ?`
@@ -403,17 +403,22 @@ var _ = Describe("DbGetRevisionPods", func() {
 })
 
 var _ = Describe("DbGetPod", func() {
-	It("returns the pod with its containers and elements", func() {
-		m := setupDaoMock(GinkgoT())
-		m.ExpectQuery(podsGetPod).Returns([]podRow{{ID: podsTestPodIdStr}})
-		m.ExpectQuery(podsGetContainers).Returns([]podRow{})
-		m.ExpectQuery(podsGetElements).Returns([]podRow{})
+	DescribeTable("returns the pod with its containers and elements",
+		func(workloadId string) {
+			m := setupDaoMock(GinkgoT())
+			m.ExpectQuery(podsGetPod, uint(1), workloadId, workloadId, uuid.MustParse(podsTestPodIdStr), 1).
+				Returns([]podRow{{ID: podsTestPodIdStr}})
+			m.ExpectQuery(podsGetContainers).Returns([]podRow{})
+			m.ExpectQuery(podsGetElements).Returns([]podRow{})
 
-		pod, apiErr := DbGetPod(testCtx(1), 1, uuid.MustParse(podsTestWorkloadIdStr), uuid.MustParse(podsTestPodIdStr))
+			pod, apiErr := DbGetPod(testCtx(1), 1, uuid.MustParse(workloadId), uuid.MustParse(podsTestPodIdStr))
 
-		Expect(apiErr).To(BeNil())
-		Expect(pod.ID).To(Equal(uuid.MustParse(podsTestPodIdStr)))
-	})
+			Expect(apiErr).To(BeNil())
+			Expect(pod.ID).To(Equal(uuid.MustParse(podsTestPodIdStr)))
+		},
+		Entry("through its owning workload", podsTestWorkloadIdStr),
+		Entry("through its task identity", podsTestPodIdStr),
+	)
 
 	It("returns an error when the query fails", func() {
 		m := setupDaoMock(GinkgoT())

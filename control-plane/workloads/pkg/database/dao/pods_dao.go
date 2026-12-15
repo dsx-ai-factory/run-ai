@@ -41,6 +41,9 @@ import (
 const (
 	PodsTableName           = "pods"
 	ContainersTableName     = "containers"
+	podsIDColumn            = PodsTableName + ".id"
+	podsTenantIDColumn      = PodsTableName + ".tenant_id"
+	podsWorkloadIDColumn    = PodsTableName + ".workload_id"
 	podElementsJoinClause   = "LEFT JOIN pod_elements ON pod_elements.pod_id = pods.id"
 	podElementsColumnPrefix = "pod_elements."
 	completedParamTrue      = "true"
@@ -60,14 +63,18 @@ func applyPodsCompletedFilter(query orm.DB, completed string) orm.DB {
 
 func applyPodsFilters(query orm.DB, filters []queryapi.Filter) orm.DB {
 	for _, filter := range filters {
-		if filter.Field == "pods.workload_id" && filter.Operator == "=" && len(filter.Values) > 0 {
-			// A workflow task has the pod's ID, while the pod's workload_id belongs to the workflow.
-			query = query.Where("(pods.workload_id IN ? OR pods.id IN ?)", filter.Values, filter.Values)
+		if filter.Field == podsWorkloadIDColumn && filter.Operator == "=" && len(filter.Values) > 0 {
+			query = applyPodsWorkloadFilter(query, filter.Values)
 		} else {
 			query = query.WithEnricher(querydbenrich.Filters([]queryapi.Filter{filter}))
 		}
 	}
 	return query
+}
+
+func applyPodsWorkloadFilter(query orm.DB, workloadIDs []string) orm.DB {
+	// A workflow task has the pod's ID, while the pod's workload_id belongs to the workflow.
+	return query.Where("("+podsWorkloadIDColumn+" IN ? OR "+podsIDColumn+" IN ?)", workloadIDs, workloadIDs)
 }
 
 func DbCountPods(ctx context.Context, tenantId uint, deleted bool, filterBy []queryapi.Filter, search string, completed string, permittedScopes *openapi.PermittedScopes) (int64, *api.Error) {
@@ -280,9 +287,11 @@ func DbGetRevisionPods(ctx context.Context, tenantId uint, revisionId string, de
 // resolve the row.
 func DbGetPod(ctx context.Context, tenantId uint, workloadId uuid.UUID, podId uuid.UUID) (*models.Pod, *api.Error) {
 	var pod models.Pod
-	err := runaidb.DB().WithContext(ctx).
+	query := runaidb.DB().WithContext(ctx).
 		Table(PodsTableName).
-		Where("pods.tenant_id = ? AND pods.workload_id = ? AND pods.id = ?", tenantId, workloadId, podId).
+		Where(podsTenantIDColumn+" = ?", tenantId)
+	query = applyPodsWorkloadFilter(query, []string{workloadId.String()})
+	err := query.Where(podsIDColumn+" = ?", podId).
 		Preload("Containers").
 		Preload("Elements").
 		First(&pod)
