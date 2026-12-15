@@ -159,13 +159,9 @@ export default defineComponent({
     &:not(.disabled):hover {
       background-color: var(--interactive-secondary-pressed-bg);
 
-      // Keep Quasar's overlay from tinting the badge and text a second time.
+      // Keep Quasar's overlay from tinting the badge and text.
       > .q-focus-helper {
         display: none;
-      }
-
-      .recommendation-badge {
-        background-color: $light-green-2;
       }
     }
   }
