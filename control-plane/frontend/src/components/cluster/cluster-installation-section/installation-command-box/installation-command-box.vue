@@ -78,6 +78,7 @@ export default {
     word-break: normal;
     overflow-wrap: normal;
     overflow-x: auto;
+    text-overflow: clip;
   }
   .copy-btn {
     color: $black-54;
