@@ -25,6 +25,7 @@ import { requestToLeave } from "@/services/infra/router.service/router.service";
 import { ResourceType } from "@/swagger-models/authorization-client";
 import { usePermissionStore } from "@/stores/permissions.store";
 import { useAppStore } from "@/stores/app.store";
+import { useGuidedTourStore } from "@/stores/guided-tour.store";
 import { NODE_POOL_ROUTE_NAMES } from "@/router/node-pool.routes/node-pool.routes.names";
 
 vi.mock("@/services/control-plane/cluster.service/cluster.service", () => ({
@@ -336,6 +337,27 @@ describe("scheduling route", () => {
     expect(clusterService.createNodepool).not.toHaveBeenCalled();
     expect(clusterService.updateNodepool).not.toHaveBeenCalled();
     wrapper.unmount();
+  });
+
+  it("lets a waiting guided tour continue once the pool has loaded, or ends it when the pool can't load", async () => {
+    vi.mocked(clusterService.getNodepool).mockResolvedValue(pool);
+    const loaded = await render();
+    const tour = useGuidedTourStore();
+    tour.awaitingNodePoolScheduling = true;
+    await flushPromises();
+    expect(tour.nodePoolSchedulingReady).toHaveBeenCalledWith("one");
+    loaded.wrapper.unmount();
+
+    vi.mocked(clusterService.getNodepool).mockRejectedValueOnce(new Error("Service unavailable"));
+    const failed = await render();
+    const failedTour = useGuidedTourStore();
+    failedTour.awaitingNodePoolScheduling = true;
+    await flushPromises();
+    expect(failedTour.destroy).toHaveBeenCalled();
+    expect(failedTour.nodePoolSchedulingReady).not.toHaveBeenCalled();
+    dismissNotification("Node pool couldn't be loaded");
+    await vi.waitFor(() => expect(findNotification("Node pool couldn't be loaded")).toBeUndefined());
+    failed.wrapper.unmount();
   });
 
   it("dismisses a load failure without reloading or showing stale data", async () => {

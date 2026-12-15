@@ -10,6 +10,7 @@ const TOUR_SEEN_KEYS = [
     'overview-tour-seen',
     'project-tour-seen',
     'department-tour-seen',
+    'node-pool-tour-seen',
     'department-v3-tour-seen'
 ];
 

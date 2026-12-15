@@ -44,11 +44,11 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
 import { RunaiBaseDialog } from "@/components/common/runai-base-dialog";
 import { GuidedTourLeaveConfirmModal } from "@/components/common/guided-tour-popup";
 
-export type EntityType = "project" | "department" | "department-v3";
+export type EntityType = "project" | "department" | "department-v3" | "node-pool";
 
 interface IDialogContent {
   title: string;
@@ -58,6 +58,11 @@ interface IDialogContent {
 const DEPARTMENT_V3_CONTENT: IDialogContent = {
   title: "Department Creation Just Got Better",
   body: "We've refined the experience you already know, with a clearer layout, faster setup, and more control over resource distribution. Take a quick tour to see what's changed.",
+};
+
+const NODE_POOL_CONTENT: IDialogContent = {
+  title: "Node Pool Creation Just Got Better",
+  body: "Get to know the new node pool creation experience, which gives you more visibility and control over resource distribution.",
 };
 
 const props = withDefaults(
@@ -79,13 +84,23 @@ const emit = defineEmits<{
 const showConfirmModal = ref(false);
 const isLeaving = ref(false);
 
+// Stays set while the dialog hides, so a second click can't act again; a later open starts fresh.
+watch(
+  () => props.modelValue,
+  (open) => {
+    if (open) isLeaving.value = false;
+  },
+);
+
 const content = computed<IDialogContent>(() =>
-  props.entityType === "department-v3"
-    ? DEPARTMENT_V3_CONTENT
-    : {
-        title: "Explore the New Experience",
-        body: `Start a guided tour to explore the new ${props.entityType} creation experience, which gives you more visibility and control over resource distribution.`,
-      },
+  props.entityType === "node-pool"
+    ? NODE_POOL_CONTENT
+    : props.entityType === "department-v3"
+      ? DEPARTMENT_V3_CONTENT
+      : {
+          title: "Explore the New Experience",
+          body: `Start a guided tour to explore the new ${props.entityType} creation experience, which gives you more visibility and control over resource distribution.`,
+        },
 );
 
 const dialogAid = computed(() => `explore-new-experience-dialog-${props.entityType}`);

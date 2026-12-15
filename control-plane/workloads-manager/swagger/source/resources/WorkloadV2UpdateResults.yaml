@@ -1,0 +1,36 @@
+post:
+  summary: Report WorkloadRunner update results for a cluster.
+  description: Processes all reports and returns 503 if any report could not be saved.
+  operationId: report_workload_v2_update_results
+  x-service: workloads-manager
+  x-internal: true
+  x-test-coverage:
+    - control-plane/workloads-manager/pkg/services/services_test.go
+  x-authorize:
+    resource-type: workloads
+    action: sync
+  tags:
+    - Workloads V2
+  parameters:
+    - $ref: '../../../../infra/openapi/docs/parameters/query/mandatory/ClusterIdRequired.yaml'
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          type: array
+          items:
+            $ref: '../schemas/WorkloadsV2/WorkloadUpdateReportEntry.yaml'
+  responses:
+    204:
+      description: All reports were recorded or no longer apply to their workloads.
+    400:
+      $ref: '../../../../infra/openapi/docs/responses/400BadRequest.yaml'
+    401:
+      $ref: '../../../../infra/openapi/docs/responses/401Unauthorized.yaml'
+    403:
+      $ref: '../../../../infra/openapi/docs/responses/403Forbidden.yaml'
+    500:
+      $ref: '../../../../infra/openapi/docs/responses/500InternalServerError.yaml'
+    503:
+      $ref: '../../../../infra/openapi/docs/responses/503ServiceUnavailable.yaml'

@@ -7,6 +7,8 @@ package dao
 
 import (
 	"context"
+	"database/sql"
+	"errors"
 	"fmt"
 	"net/http"
 	"strconv"
@@ -40,43 +42,77 @@ func DbUpdateWorkloadOptimistic(ctx context.Context, record *models.WorkloadsQue
 		models.WorkloadsQueueColumnUpdatedBy:         record.UpdatedBy,
 	}
 
-	rowsAffected, err := runaidb.DB().WithContext(ctx).
-		Table(models.WorkloadsQueueTableName).
-		Where(fmt.Sprintf("%s = ? AND %s = ? AND %s = ?",
-			models.WorkloadsQueueColumnId,
-			models.WorkloadsQueueColumnUpdateCount,
-			models.WorkloadsQueueColumnTenantId),
-			record.ID, expectedUpdateCount, record.TenantId).
-		Updates(updates)
+	return writeWorkloadQueueRecord(ctx, record, func(tx orm.DB) *api.Error {
+		write := tx.Table(models.WorkloadsQueueTableName).
+			Where(fmt.Sprintf("%s = ? AND %s = ? AND %s = ?",
+				models.WorkloadsQueueColumnId,
+				models.WorkloadsQueueColumnUpdateCount,
+				models.WorkloadsQueueColumnTenantId),
+				record.ID, expectedUpdateCount, record.TenantId)
+		if record.IsPublicYAMLSubmission() {
+			write = write.Model(record).Clauses(clause.Returning{Columns: []clause.Column{{Name: models.WorkloadsQueueColumnUpdateCount}}})
+		}
+		rowsAffected, err := write.Updates(updates)
 
-	if err != nil {
-		dbErr := api.NewError(http.StatusServiceUnavailable,
-			fmt.Sprintf("Failed to update %s", record.DebugInfo()), nil)
-		logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("%s: %v", dbErr.Message, err)
-		return dbErr.WithDetails(err)
-	}
+		if err != nil {
+			dbErr := api.NewError(http.StatusServiceUnavailable,
+				fmt.Sprintf("Failed to update %s", record.DebugInfo()), nil)
+			logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("%s: %v", dbErr.Message, err)
+			return dbErr.WithDetails(err)
+		}
 
-	if rowsAffected == 0 {
-		return api.NewError(http.StatusConflict,
-			"workload was modified by a concurrent request; retry", nil)
-	}
+		if rowsAffected == 0 {
+			return api.NewError(http.StatusConflict,
+				"workload was modified by a concurrent request; retry", nil)
+		}
 
-	return nil
+		return nil
+	})
 }
 
 func DbUpsertWorkload(ctx context.Context, qRecord *models.WorkloadsQueueRecord) *api.Error {
-	dbErr := api.NewError(http.StatusServiceUnavailable, fmt.Sprintf("Failed to upsert %s", qRecord.DebugInfo()), nil)
+	return writeWorkloadQueueRecord(ctx, qRecord, func(tx orm.DB) *api.Error {
+		dbErr := api.NewError(http.StatusServiceUnavailable, fmt.Sprintf("Failed to upsert %s", qRecord.DebugInfo()), nil)
 
-	// The trigger assigns the count. Reading it from this write keeps it paired
-	// with this configuration even if another request updates the same row.
-	_, err := runaidb.DB().WithContext(ctx).Table(models.WorkloadsQueueTableName).
-		Clauses(clause.Returning{Columns: []clause.Column{{Name: models.WorkloadsQueueColumnUpdateCount}}}).
-		Save(qRecord)
-	if err != nil {
-		logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("%s: %v", dbErr.Message, err)
-		return dbErr.WithDetails(err)
+		// The trigger assigns the count. Reading it from this write keeps it paired
+		// with this configuration even if another request updates the same row.
+		_, err := tx.Table(models.WorkloadsQueueTableName).
+			Clauses(clause.Returning{Columns: []clause.Column{{Name: models.WorkloadsQueueColumnUpdateCount}}}).
+			Save(qRecord)
+		if err != nil {
+			logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("%s: %v", dbErr.Message, err)
+			return dbErr.WithDetails(err)
+		}
+
+		return nil
+	})
+}
+
+// Capture the trigger-assigned count before another write can change it. Deletion
+// has its own queue writer and deliberately leaves the configuration count alone.
+func writeWorkloadQueueRecord(ctx context.Context, workload *models.WorkloadsQueueRecord, write func(orm.DB) *api.Error) *api.Error {
+	db := runaidb.DB().WithContext(ctx)
+	if !workload.IsPublicYAMLSubmission() {
+		return write(db)
 	}
-
+	err := db.Transaction(func(tx orm.DB) error {
+		if writeErr := write(tx); writeErr != nil {
+			return writeErr
+		}
+		_, err := tx.Exec(`INSERT INTO sync_status
+			(workload_id, tenant_id, cluster_id, department_id, project_id, deleting, sent_to_agent, processed_by_agent, latest_requested_update_count)
+			VALUES (?, ?, ?, ?, ?, false, 0, 0, ?)
+			ON CONFLICT (workload_id) DO UPDATE SET latest_requested_update_count = EXCLUDED.latest_requested_update_count`,
+			workload.ID, workload.TenantId, workload.ClusterId, workload.DepartmentId, workload.ProjectId, workload.UpdateCount)
+		return err
+	})
+	if err != nil {
+		var writeErr *api.Error
+		if errors.As(err, &writeErr) {
+			return writeErr
+		}
+		return api.NewError(http.StatusServiceUnavailable, "could not save workload configuration and update count", nil).WithDetails(err)
+	}
 	return nil
 }
 
@@ -99,6 +135,37 @@ func DbMarkWorkloadDeleted(ctx context.Context, record *models.WorkloadsQueueRec
 }
 
 func DbGetWorkload(ctx context.Context, workloadId string, permittedScopes *authorization.PermittedScopes) (*models.WorkloadsQueueRecord, *api.Error) {
+	return getWorkload(ctx, runaidb.DB().WithContext(ctx), workloadId, permittedScopes)
+}
+
+// Read the manifest and result from the same database snapshot. A concurrent PUT
+// can otherwise pair the old manifest with the latest requested count.
+func DbGetWorkloadWithSyncStatus(ctx context.Context, workloadID string, scopes *authorization.PermittedScopes) (*models.WorkloadsQueueRecord, *models.SyncStatusRecord, *api.Error) {
+	var workload *models.WorkloadsQueueRecord
+	var status *models.SyncStatusRecord
+	err := runaidb.DB().WithContext(ctx).Transaction(func(tx orm.DB) error {
+		var readErr *api.Error
+		workload, readErr = getWorkload(ctx, tx, workloadID, scopes)
+		if readErr != nil {
+			return readErr
+		}
+		status, readErr = getSyncStatus(ctx, tx, workloadID)
+		if readErr != nil && readErr.Code != http.StatusNotFound {
+			return readErr
+		}
+		return nil
+	}, &sql.TxOptions{Isolation: sql.LevelRepeatableRead, ReadOnly: true})
+	if err != nil {
+		var readErr *api.Error
+		if errors.As(err, &readErr) {
+			return nil, nil, readErr
+		}
+		return nil, nil, api.NewError(http.StatusServiceUnavailable, "could not read workload and sync status", err)
+	}
+	return workload, status, nil
+}
+
+func getWorkload(ctx context.Context, db orm.DB, workloadId string, permittedScopes *authorization.PermittedScopes) (*models.WorkloadsQueueRecord, *api.Error) {
 	dbErr := api.NewError(http.StatusServiceUnavailable, fmt.Sprintf("Failed to get by id: %s", workloadId), nil)
 
 	var record models.WorkloadsQueueRecord
@@ -107,7 +174,7 @@ func DbGetWorkload(ctx context.Context, workloadId string, permittedScopes *auth
 		ID: workloadId,
 	}
 
-	tx := runaidb.DB().WithContext(ctx).Model(record).Unscoped().Where(&filters)
+	tx := db.Model(record).Unscoped().Where(&filters)
 	tx = addPermittedScopesQueries(tx, ctx, permittedScopes)
 
 	if err := tx.First(&record); err != nil {

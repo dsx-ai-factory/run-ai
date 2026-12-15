@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"path"
 	"slices"
 	"strings"
 
@@ -21,6 +22,12 @@ import (
 	pcreds "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/personalcreds"
 	"github.com/ghodss/yaml"
 	corev1 "k8s.io/api/core/v1"
+)
+
+const (
+	wrapperVolume    = "runai-wrapper"
+	wrapperMountPath = "/runai"
+	wrapperPath      = wrapperMountPath + "/bin/runai-wrapper"
 )
 
 type fnS3BucketSetter func(*s3BucketInfo, any, any) *workloadsApi.Error
@@ -139,7 +146,7 @@ func s3OutputToTemplate(src *s3ArtifactInfo, target any, _ any) *workloadsApi.Er
 			fmt.Sprintf("s3OutputToTemplate: target type %T is not a non-nil *wfv1.Template with a container", target))
 	}
 
-	addEmptyDirVolume(template, src.Name, src.Path)
+	addEmptyDirVolume(template, corev1.VolumeMount{Name: src.Name, MountPath: src.Path})
 	template.Outputs.Artifacts = append(template.Outputs.Artifacts, wfv1.Artifact{
 		Name: src.Name,
 		Path: src.Path,
@@ -159,7 +166,7 @@ func s3InputsToTemplate(src *s3InputsInfo, target any, _ any) *workloadsApi.Erro
 	}
 
 	for _, folder := range src.Folders {
-		addEmptyDirVolume(template, folder.VolumeName, folder.Path)
+		addEmptyDirVolume(template, corev1.VolumeMount{Name: folder.VolumeName, MountPath: folder.Path})
 	}
 	for _, input := range src.Artifacts {
 		template.Inputs.Artifacts = append(template.Inputs.Artifacts, wfv1.Artifact{
@@ -209,7 +216,44 @@ func resourceToTemplate(src any, target any, _ any) *workloadsApi.Error {
 	return nil
 }
 
-func addEmptyDirVolume(template *wfv1.Template, name, mountPath string) {
-	template.Volumes = append(template.Volumes, corev1.Volume{Name: name, VolumeSource: corev1.VolumeSource{EmptyDir: &corev1.EmptyDirVolumeSource{}}})
-	template.Container.VolumeMounts = append(template.Container.VolumeMounts, corev1.VolumeMount{Name: name, MountPath: mountPath})
+func addEmptyDirVolume(template *wfv1.Template, mount corev1.VolumeMount) {
+	template.Volumes = append(template.Volumes, corev1.Volume{Name: mount.Name, VolumeSource: corev1.VolumeSource{EmptyDir: &corev1.EmptyDirVolumeSource{}}})
+	template.Container.VolumeMounts = append(template.Container.VolumeMounts, mount)
+}
+
+func workflowWrapperImageToTemplate(src *string, target any, _ any) *workloadsApi.Error {
+	template, ok := target.(*wfv1.Template)
+	if !ok || template == nil || template.Container == nil {
+		return workloadsApi.NewError(http.StatusInternalServerError,
+			fmt.Sprintf("workflowWrapperImageToTemplate: target type %T is not a container template", target))
+	}
+	if src == nil {
+		return workloadsApi.NewError(http.StatusInternalServerError, "workflowWrapperImageToTemplate: image cannot be nil")
+	}
+	for _, mount := range template.Container.VolumeMounts {
+		mountPath := path.Clean(mount.MountPath)
+		if mountPath == wrapperMountPath || mountPath == path.Dir(wrapperPath) || mountPath == wrapperPath {
+			return badRequest(fmt.Sprintf("mount path '%s' conflicts with the workflow wrapper", mount.MountPath))
+		}
+	}
+	container := template.Container
+	args := append([]string{"--"}, container.Command...)
+	args = append(args, container.Args...)
+	container.Command = []string{wrapperPath}
+	container.Args = args
+	// Writable, since the wrapper will write its result files to the volume, for the template's outputs.
+	addEmptyDirVolume(template, corev1.VolumeMount{Name: wrapperVolume, MountPath: wrapperMountPath})
+	template.InitContainers = append(template.InitContainers, wfv1.UserContainer{Container: corev1.Container{
+		Name: "runai-init", Image: *src,
+		Command: []string{"/runai-wrapper"}, Args: []string{"--install", wrapperPath, "--require-command-handover"},
+		// The emptyDir is writable by all users, so the image's non-root user installs the wrapper. The user is left
+		// unset, so that a cluster that assigns users to pods, such as OpenShift, can assign one.
+		SecurityContext: &corev1.SecurityContext{
+			RunAsNonRoot:             convutils.Ref(true),
+			AllowPrivilegeEscalation: convutils.Ref(false),
+			Capabilities:             &corev1.Capabilities{Drop: []corev1.Capability{"ALL"}},
+		},
+		VolumeMounts: []corev1.VolumeMount{{Name: wrapperVolume, MountPath: wrapperMountPath}},
+	}})
+	return nil
 }

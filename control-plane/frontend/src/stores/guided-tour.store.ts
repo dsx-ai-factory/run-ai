@@ -18,9 +18,11 @@ import {
   OVERVIEW_GUIDED_TOUR_STEPS,
   getProjectGuidedTourSteps,
   getDepartmentGuidedTourSteps,
+  getNodePoolGuidedTourSteps,
   getDepartmentV3GuidedTourSteps,
   type ProjectTourOptions,
   type DepartmentTourOptions,
+  type INodePoolTourOptions,
   type IDepartmentV3TourOptions,
 } from "@/services/guided-tour.service/guided-tours";
 import {
@@ -28,6 +30,7 @@ import {
   OVERVIEW_TOUR_CONFIG,
   PROJECT_TOUR_CONFIG,
   DEPARTMENT_TOUR_CONFIG,
+  NODE_POOL_TOUR_CONFIG,
 } from "@/services/guided-tour.service/guided-tour-configs";
 import { usePermissionStore } from "./permissions.store";
 import { Action, ResourceType } from "@/swagger-models/authorization-client";
@@ -107,6 +110,10 @@ export const useGuidedTourStore = defineStore("GuidedTour", {
     // Flag to track if department was created successfully (used by nextOn eventCondition)
     departmentCreatedSuccessfully: false,
 
+    isNodePoolTourActive: false,
+    nodePoolTourPoolId: null as string | null,
+    awaitingNodePoolScheduling: false,
+    highlightRun: 0,
     // Read again after creation: the tour can start before a cluster is chosen and its node pools load.
     departmentV3TourOptions: null as (() => IDepartmentV3TourOptions) | null,
 
@@ -207,6 +214,11 @@ export const useGuidedTourStore = defineStore("GuidedTour", {
       this.departmentCreatedSuccessfully = false;
       this.departmentV3TourOptions = null;
 
+      this.isNodePoolTourActive = false;
+      this.nodePoolTourPoolId = null;
+      this.awaitingNodePoolScheduling = false;
+      this.highlightRun++;
+
       // Clean up current state
       guidedTourService.removeOverlay(this.tourState);
 
@@ -238,11 +250,16 @@ export const useGuidedTourStore = defineStore("GuidedTour", {
         return;
       }
 
+      const run = ++this.highlightRun;
+
       // Handle beforeShowStep setup
       if (step.beforeShowStep) {
         try {
           await guidedTourService.handleBeforeShowStep(step, this.config, this.tourState);
+          // The tour may have ended or moved on while waiting; showing this step now would revive it.
+          if (run !== this.highlightRun) return;
         } catch (error) {
+          if (run !== this.highlightRun) return;
           console.error("beforeShowStep failed, cancelling tour:", error);
           // Cancel the tour if critical elements are not found
           this.destroy();
@@ -278,10 +295,12 @@ export const useGuidedTourStore = defineStore("GuidedTour", {
       const onHighlightStarted = step.onHighlightStarted || this.config.onHighlightStarted;
       if (onHighlightStarted) {
         await onHighlightStarted(targetElement, step, this.context);
+        if (run !== this.highlightRun) return;
       }
 
       // Bring element into view
       await new Promise((resolve) => requestAnimationFrame(() => resolve(null)));
+      if (run !== this.highlightRun) return;
       if (targetElement) {
         guidedTourService.bringIntoView(targetElement, this.config);
       }
@@ -1009,6 +1028,31 @@ export const useGuidedTourStore = defineStore("GuidedTour", {
       if (callback) {
         callback();
       }
+    },
+    openNodePoolGuidedTour(options: INodePoolTourOptions): void {
+      if (this.isActive) {
+        this.destroy();
+      }
+
+      this.isNodePoolTourActive = true;
+
+      this.setConfig(NODE_POOL_TOUR_CONFIG);
+      this.setSteps(getNodePoolGuidedTourSteps(options));
+      this.initialize();
+      this.drive(0);
+    },
+    // The creation form calls this once the node pool exists. The next step waits for the scheduling view to load
+    // that pool rather than for its element, which would time out when the pool details are slow.
+    continueNodePoolTourAfterCreate(poolId: string): void {
+      if (!this.isNodePoolTourActive || !this.isFirstStep) return;
+      this.nodePoolTourPoolId = poolId;
+      this.awaitingNodePoolScheduling = true;
+      this.showPopover = false;
+    },
+    nodePoolSchedulingReady(poolId: string): void {
+      if (!this.awaitingNodePoolScheduling || this.nodePoolTourPoolId !== poolId) return;
+      this.awaitingNodePoolScheduling = false;
+      this.moveNext();
     },
     async setWorkloadTourAllowed(): Promise<void> {
       const permissionStore = usePermissionStore();
