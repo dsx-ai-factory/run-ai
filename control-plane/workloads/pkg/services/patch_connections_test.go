@@ -441,6 +441,45 @@ var _ = Describe("patching test", func() {
 			Expect(envs[0].Connections[0].Url).To(Equal("tensorboard-lb.example.com:80"))
 		})
 
+		It("patches load balancer connections with a bracketed IPv6 ingress ip", func() {
+			envs := []api.Environment{
+				{
+					Connections: []api.Connection{
+						{
+							Name:           "tensorboard",
+							ConnectionType: TypeLoadBalancer,
+							ContainerPort:  6006,
+						},
+					},
+				},
+			}
+			networkStatus := &api.WorkloadNetworkStatus{
+				Services: []api.WorkloadNetworkStatusServicesInner{
+					{
+						Name: "svc-tensorboard",
+						LoadBalancer: api.WorkloadNetworkStatusServicesInnerLoadBalancer{
+							Ingress: []api.WorkloadNetworkStatusServicesInnerLoadBalancerIngressInner{
+								{Ip: "2600:1f18::1"},
+							},
+						},
+						Ports: []api.WorkloadNetworkStatusServicesInnerPortsInner{
+							{
+								Port:       80,
+								TargetPort: "6006",
+								Protocol:   "TCP",
+							},
+						},
+					},
+				},
+			}
+
+			method, err := patchConnections(bg, envs, nil, networkStatus)
+
+			Expect(err).To(BeNil())
+			Expect(method).To(Equal(PatchingMethodNetworkStatNoPreProc))
+			Expect(envs[0].Connections[0].Url).To(Equal("[2600:1f18::1]:80"))
+		})
+
 		It("patches load balancer connections by service and port metadata before target port fallback", func() {
 			envs := []api.Environment{
 				{
