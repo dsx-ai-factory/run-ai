@@ -93,8 +93,10 @@ type SupersetSpec struct {
 	Ports  []Port         `json:"ports,omitempty"`
 	Probes NullableProbes `json:"probes,omitempty"`
 	// Set of URLs that are related to the workload.
-	RelatedUrls []RelatedUrl                           `json:"relatedUrls,omitempty"`
-	Security    NullableWorkspaceSpecSpecAllOfSecurity `json:"security,omitempty"`
+	RelatedUrls []RelatedUrl `json:"relatedUrls,omitempty"`
+	// The Kubernetes runtime class the workload runs under. A cluster may install several container runtimes, for example a sandboxed runtime that runs each workload in a virtual machine. Leave it unset to use the node default. The available names are reported on the cluster.
+	RuntimeClassName NullableString                         `json:"runtimeClassName,omitempty" validate:"regexp=.*"`
+	Security         NullableWorkspaceSpecSpecAllOfSecurity `json:"security,omitempty"`
 	// The number of workers per topology segment. Workers in the same segment will be placed on nodes that are as close as possible, reducing latency between them. Set this to match your application's parallel segment size. Omit this field to disable segmentation.
 	SegmentSize NullableInt32 `json:"segmentSize,omitempty"`
 	// Specifies the number of slots per worker used in hostfile. Defaults to 1. (applicable only for MPI)
@@ -1925,6 +1927,49 @@ func (o *SupersetSpec) SetRelatedUrls(v []RelatedUrl) {
 	o.RelatedUrls = v
 }
 
+// GetRuntimeClassName returns the RuntimeClassName field value if set, zero value otherwise (both if not set or set to explicit null).
+func (o *SupersetSpec) GetRuntimeClassName() string {
+	if o == nil || IsNil(o.RuntimeClassName.Get()) {
+		var ret string
+		return ret
+	}
+	return *o.RuntimeClassName.Get()
+}
+
+// GetRuntimeClassNameOk returns a tuple with the RuntimeClassName field value if set, nil otherwise
+// and a boolean to check if the value has been set.
+// NOTE: If the value is an explicit nil, `nil, true` will be returned
+func (o *SupersetSpec) GetRuntimeClassNameOk() (*string, bool) {
+	if o == nil {
+		return nil, false
+	}
+	return o.RuntimeClassName.Get(), o.RuntimeClassName.IsSet()
+}
+
+// HasRuntimeClassName returns a boolean if a field has been set.
+func (o *SupersetSpec) HasRuntimeClassName() bool {
+	if o != nil && o.RuntimeClassName.IsSet() {
+		return true
+	}
+
+	return false
+}
+
+// SetRuntimeClassName gets a reference to the given NullableString and assigns it to the RuntimeClassName field.
+func (o *SupersetSpec) SetRuntimeClassName(v string) {
+	o.RuntimeClassName.Set(&v)
+}
+
+// SetRuntimeClassNameNil sets the value for RuntimeClassName to be an explicit nil
+func (o *SupersetSpec) SetRuntimeClassNameNil() {
+	o.RuntimeClassName.Set(nil)
+}
+
+// UnsetRuntimeClassName ensures that no value is present for RuntimeClassName, not even an explicit nil
+func (o *SupersetSpec) UnsetRuntimeClassName() {
+	o.RuntimeClassName.Unset()
+}
+
 // GetSecurity returns the Security field value if set, zero value otherwise (both if not set or set to explicit null).
 func (o *SupersetSpec) GetSecurity() WorkspaceSpecSpecAllOfSecurity {
 	if o == nil || IsNil(o.Security.Get()) {
@@ -2526,6 +2571,9 @@ func (o SupersetSpec) ToMap() (map[string]interface{}, error) {
 	}
 	if o.RelatedUrls != nil {
 		toSerialize["relatedUrls"] = o.RelatedUrls
+	}
+	if o.RuntimeClassName.IsSet() {
+		toSerialize["runtimeClassName"] = o.RuntimeClassName.Get()
 	}
 	if o.Security.IsSet() {
 		toSerialize["security"] = o.Security.Get()

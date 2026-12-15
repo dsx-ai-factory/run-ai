@@ -103,6 +103,11 @@ type DistributedInferenceLeaderWorkerRulesV2 struct {
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
 
 	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
+	//RuntimeClassName *StringRules `json:"runtimeClassName,omitempty"`
+	RuntimeClassName *StringRules `json:"runtimeClassName,omitempty" gorm:"serializer:json; type:jsonb;"`
+	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
+
+	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
 	//Security *DistributedInferenceLeaderWorkerRulesV2Security `json:"security,omitempty"`
 	Security *DistributedInferenceLeaderWorkerRulesV2Security `json:"security,omitempty" gorm:"serializer:json; type:jsonb;"`
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
@@ -202,6 +207,11 @@ func AssertDistributedInferenceLeaderWorkerRulesV2Required(obj DistributedInfere
 	}
 	if obj.Probes != nil {
 		if err := AssertProbesRulesRequired(*obj.Probes); err != nil {
+			return err
+		}
+	}
+	if obj.RuntimeClassName != nil {
+		if err := AssertStringRulesRequired(*obj.RuntimeClassName); err != nil {
 			return err
 		}
 	}
@@ -387,6 +397,16 @@ func AssertDistributedInferenceLeaderWorkerRulesV2Constraints(obj DistributedInf
 	//////////////////////// RUNAI END //////////////////////////
 	if obj.Probes != nil {
 		if err := AssertProbesRulesConstraints(*obj.Probes); err != nil {
+			return err
+		}
+	}
+	//////////////////////// RUNAI START (18.2) //////////////////////////
+	//////////////////////// RUNAI END //////////////////////////
+	//////////////////////// RUNAI START (2.1) //////////////////////////
+
+	//////////////////////// RUNAI END //////////////////////////
+	if obj.RuntimeClassName != nil {
+		if err := AssertStringRulesConstraints(*obj.RuntimeClassName); err != nil {
 			return err
 		}
 	}

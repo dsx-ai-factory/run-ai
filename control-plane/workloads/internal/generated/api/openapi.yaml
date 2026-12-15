@@ -27783,6 +27783,17 @@ components:
       minLength: 1
       nullable: true
       type: string
+    RuntimeClassName:
+      description: "The Kubernetes runtime class the workload runs under. A cluster\
+        \ may install several container runtimes, for example a sandboxed runtime\
+        \ that runs each workload in a virtual machine. Leave it unset to use the\
+        \ node default. The available names are reported on the cluster."
+      example: kata-qemu-nvidia-gpu-runtime-rs
+      maxLength: 253
+      minLength: 1
+      nullable: true
+      pattern: .*
+      type: string
     AllowPrivilegeEscalation:
       description: "Allow the container running the workload and all launched processes\
         \ to gain additional privileges after the workload starts. For more information\
@@ -28915,6 +28926,8 @@ components:
             $ref: '#/components/schemas/RelatedUrls'
           restartPolicy:
             $ref: '#/components/schemas/RestartPolicy'
+          runtimeClassName:
+            $ref: '#/components/schemas/RuntimeClassName'
           security:
             $ref: '#/components/schemas/WorkspaceSpecSpec_allOf_security'
           stdin:
@@ -29477,6 +29490,7 @@ components:
           cpuCoreRequest: 0.5
           gpuPortionLimit: 0.5
         preemptibility: preemptible
+        runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
         security:
           privileged: ""
           capabilities:
@@ -30450,6 +30464,7 @@ components:
             cpuCoreRequest: 0.5
             gpuPortionLimit: 0.5
           preemptibility: preemptible
+          runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
           security:
             privileged: ""
             capabilities:
@@ -31538,6 +31553,7 @@ components:
             cpuCoreRequest: 0.5
             gpuPortionLimit: 0.5
           preemptibility: preemptible
+          runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
           security:
             privileged: ""
             capabilities:
@@ -32206,6 +32222,17 @@ components:
           $ref: '#/components/schemas/PodAffinity'
         probes:
           $ref: '#/components/schemas/Probes'
+        runtimeClassName:
+          description: "The Kubernetes runtime class the workload runs under. A cluster\
+            \ may install several container runtimes, for example a sandboxed runtime\
+            \ that runs each workload in a virtual machine. Leave it unset to use\
+            \ the node default. The available names are reported on the cluster."
+          example: kata-qemu-nvidia-gpu-runtime-rs
+          maxLength: 253
+          minLength: 1
+          nullable: true
+          pattern: .*
+          type: string
         security:
           $ref: '#/components/schemas/DistributedInferenceLeaderWorkerSpecSecurity'
         storage:
@@ -32853,6 +32880,8 @@ components:
             $ref: '#/components/schemas/RelatedUrls'
           restartPolicy:
             $ref: '#/components/schemas/SupersetRestartPolicy'
+          runtimeClassName:
+            $ref: '#/components/schemas/RuntimeClassName'
           security:
             $ref: '#/components/schemas/WorkspaceSpecSpec_allOf_security'
           segmentSize:
@@ -33736,6 +33765,7 @@ components:
           exclude: false
           toolType: pytorch
           toolName: my-pytorch
+        runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
         security:
           privileged: ""
           capabilities:
@@ -34469,6 +34499,7 @@ components:
           cpuCoreRequest: 0.5
           gpuPortionLimit: 0.5
         preemptibility: null
+        runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
         security:
           privileged: ""
           capabilities:
@@ -35048,6 +35079,17 @@ components:
           type: array
         restartPolicy:
           $ref: '#/components/schemas/RestartPolicy'
+        runtimeClassName:
+          description: "The Kubernetes runtime class the workload runs under. A cluster\
+            \ may install several container runtimes, for example a sandboxed runtime\
+            \ that runs each workload in a virtual machine. Leave it unset to use\
+            \ the node default. The available names are reported on the cluster."
+          example: kata-qemu-nvidia-gpu-runtime-rs
+          maxLength: 253
+          minLength: 1
+          nullable: true
+          pattern: .*
+          type: string
         security:
           $ref: '#/components/schemas/WorkspaceSpecSpec_allOf_security'
         stdin:
@@ -35718,6 +35760,7 @@ components:
             cpuCoreRequest: 0.5
             gpuPortionLimit: 0.5
           preemptibility: null
+          runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
           security:
             privileged: ""
             capabilities:
@@ -36982,6 +37025,7 @@ components:
             exclude: false
             toolType: pytorch
             toolName: my-pytorch
+          runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
           security:
             privileged: ""
             capabilities:
@@ -37694,6 +37738,7 @@ components:
               cpuCoreRequest: 0.5
               gpuPortionLimit: 0.5
             preemptibility: null
+            runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
             security:
               privileged: ""
               capabilities:
@@ -38958,6 +39003,7 @@ components:
               exclude: false
               toolType: pytorch
               toolName: my-pytorch
+            runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
             security:
               privileged: ""
               capabilities:
@@ -39681,6 +39727,7 @@ components:
                 cpuCoreRequest: 0.5
                 gpuPortionLimit: 0.5
               preemptibility: null
+              runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
               security:
                 privileged: ""
                 capabilities:
@@ -40945,6 +40992,7 @@ components:
                 exclude: false
                 toolType: pytorch
                 toolName: my-pytorch
+              runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
               security:
                 privileged: ""
                 capabilities:
@@ -41655,6 +41703,7 @@ components:
                 cpuCoreRequest: 0.5
                 gpuPortionLimit: 0.5
               preemptibility: null
+              runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
               security:
                 privileged: ""
                 capabilities:
@@ -42919,6 +42968,7 @@ components:
                 exclude: false
                 toolType: pytorch
                 toolName: my-pytorch
+              runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
               security:
                 privileged: ""
                 capabilities:
@@ -43163,6 +43213,8 @@ components:
             $ref: '#/components/schemas/RelatedUrls'
           restartPolicy:
             $ref: '#/components/schemas/RestartPolicy'
+          runtimeClassName:
+            $ref: '#/components/schemas/RuntimeClassName'
           security:
             $ref: '#/components/schemas/WorkspaceSpecSpec_allOf_security'
           stdin:
@@ -43726,6 +43778,7 @@ components:
           cpuCoreRequest: 0.5
           gpuPortionLimit: 0.5
         preemptibility: preemptible
+        runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
         security:
           privileged: ""
           capabilities:
@@ -44701,6 +44754,7 @@ components:
             cpuCoreRequest: 0.5
             gpuPortionLimit: 0.5
           preemptibility: preemptible
+          runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
           security:
             privileged: ""
             capabilities:
@@ -45668,6 +45722,7 @@ components:
             cpuCoreRequest: 0.5
             gpuPortionLimit: 0.5
           preemptibility: preemptible
+          runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
           security:
             privileged: ""
             capabilities:
@@ -46150,6 +46205,8 @@ components:
             $ref: '#/components/schemas/RelatedUrls'
           restartPolicy:
             $ref: '#/components/schemas/RestartPolicy'
+          runtimeClassName:
+            $ref: '#/components/schemas/RuntimeClassName'
           security:
             $ref: '#/components/schemas/WorkspaceSpecSpec_allOf_security'
           segmentSize:
@@ -46721,6 +46778,7 @@ components:
           gpuPortionLimit: 0.5
         preemptibility: preemptible
         cleanPodPolicy: None
+        runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
         security:
           privileged: ""
           capabilities:
@@ -47713,6 +47771,7 @@ components:
             cpuCoreRequest: 0.5
             gpuPortionLimit: 0.5
           preemptibility: null
+          runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
           security:
             privileged: ""
             capabilities:
@@ -48670,6 +48729,7 @@ components:
             gpuPortionLimit: 0.5
           preemptibility: preemptible
           cleanPodPolicy: None
+          runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
           security:
             privileged: ""
             capabilities:
@@ -49641,6 +49701,7 @@ components:
             cpuCoreRequest: 0.5
             gpuPortionLimit: 0.5
           preemptibility: null
+          runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
           security:
             privileged: ""
             capabilities:
@@ -50595,6 +50656,7 @@ components:
             gpuPortionLimit: 0.5
           preemptibility: preemptible
           cleanPodPolicy: None
+          runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
           security:
             privileged: ""
             capabilities:
@@ -51412,6 +51474,8 @@ components:
             $ref: '#/components/schemas/Probes'
           relatedUrls:
             $ref: '#/components/schemas/RelatedUrls'
+          runtimeClassName:
+            $ref: '#/components/schemas/RuntimeClassName'
           security:
             $ref: '#/components/schemas/InferenceSpecSpec_allOf_security'
           servingPort:
@@ -51956,6 +52020,7 @@ components:
           cpuCoreRequest: 0.5
           gpuPortionLimit: 0.5
         preemptibility: preemptible
+        runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
         security:
           capabilities:
           - CHOWN
@@ -52927,6 +52992,7 @@ components:
             cpuCoreRequest: 0.5
             gpuPortionLimit: 0.5
           preemptibility: preemptible
+          runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
           security:
             capabilities:
             - CHOWN
@@ -53890,6 +53956,7 @@ components:
             cpuCoreRequest: 0.5
             gpuPortionLimit: 0.5
           preemptibility: preemptible
+          runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
           security:
             capabilities:
             - CHOWN
@@ -54597,6 +54664,7 @@ components:
             cpuCoreRequest: 0.5
             gpuPortionLimit: 0.5
           preemptibility: preemptible
+          runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
           servingConfiguration:
             requestTimeoutSeconds: 1
             initializationTimeoutSeconds: 1
@@ -73595,6 +73663,7 @@ components:
           cpuCoreRequest: 0.5
           gpuPortionLimit: 0.5
         preemptibility: preemptible
+        runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
         security:
           privileged: ""
           capabilities:
@@ -74166,6 +74235,17 @@ components:
           type: array
         restartPolicy:
           $ref: '#/components/schemas/RestartPolicy'
+        runtimeClassName:
+          description: "The Kubernetes runtime class the workload runs under. A cluster\
+            \ may install several container runtimes, for example a sandboxed runtime\
+            \ that runs each workload in a virtual machine. Leave it unset to use\
+            \ the node default. The available names are reported on the cluster."
+          example: kata-qemu-nvidia-gpu-runtime-rs
+          maxLength: 253
+          minLength: 1
+          nullable: true
+          pattern: .*
+          type: string
         security:
           $ref: '#/components/schemas/WorkspaceSpecSpec_allOf_security'
         stdin:
@@ -74756,6 +74836,7 @@ components:
             cpuCoreRequest: 0.5
             gpuPortionLimit: 0.5
           preemptibility: preemptible
+          runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
           security:
             privileged: ""
             capabilities:
@@ -75755,6 +75836,7 @@ components:
             cpuCoreRequest: 0.5
             gpuPortionLimit: 0.5
           preemptibility: preemptible
+          runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
           security:
             privileged: ""
             capabilities:
@@ -77049,6 +77131,7 @@ components:
             exclude: false
             toolType: pytorch
             toolName: my-pytorch
+          runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
           security:
             privileged: ""
             capabilities:
@@ -77723,6 +77806,7 @@ components:
               cpuCoreRequest: 0.5
               gpuPortionLimit: 0.5
             preemptibility: preemptible
+            runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
             security:
               privileged: ""
               capabilities:
@@ -78986,6 +79070,7 @@ components:
             exclude: false
             toolType: pytorch
             toolName: my-pytorch
+          runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
           security:
             privileged: ""
             capabilities:
@@ -79674,6 +79759,7 @@ components:
               cpuCoreRequest: 0.5
               gpuPortionLimit: 0.5
             preemptibility: preemptible
+            runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
             security:
               privileged: ""
               capabilities:
@@ -80968,6 +81054,7 @@ components:
               exclude: false
               toolType: pytorch
               toolName: my-pytorch
+            runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
             security:
               privileged: ""
               capabilities:
@@ -81642,6 +81729,7 @@ components:
                 cpuCoreRequest: 0.5
                 gpuPortionLimit: 0.5
               preemptibility: preemptible
+              runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
               security:
                 privileged: ""
                 capabilities:
@@ -82905,6 +82993,7 @@ components:
               exclude: false
               toolType: pytorch
               toolName: my-pytorch
+            runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
             security:
               privileged: ""
               capabilities:
@@ -83572,6 +83661,7 @@ components:
               cpuCoreRequest: 0.5
               gpuPortionLimit: 0.5
             preemptibility: preemptible
+            runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
             security:
               privileged: ""
               capabilities:
@@ -84866,6 +84956,7 @@ components:
               exclude: false
               toolType: pytorch
               toolName: my-pytorch
+            runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
             security:
               privileged: ""
               capabilities:
@@ -85540,6 +85631,7 @@ components:
                 cpuCoreRequest: 0.5
                 gpuPortionLimit: 0.5
               preemptibility: preemptible
+              runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
               security:
                 privileged: ""
                 capabilities:
@@ -86803,6 +86895,7 @@ components:
               exclude: false
               toolType: pytorch
               toolName: my-pytorch
+            runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
             security:
               privileged: ""
               capabilities:
@@ -87017,6 +87110,8 @@ components:
             $ref: '#/components/schemas/RelatedUrls'
           restartPolicy:
             $ref: '#/components/schemas/RestartPolicy'
+          runtimeClassName:
+            $ref: '#/components/schemas/RuntimeClassName'
           security:
             $ref: '#/components/schemas/WorkspaceSpecSpec_allOf_security'
           stdin:
@@ -87563,6 +87658,7 @@ components:
           cpuCoreRequest: 0.5
           gpuPortionLimit: 0.5
         preemptibility: preemptible
+        runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
         security:
           privileged: ""
           capabilities:
@@ -88538,6 +88634,7 @@ components:
             cpuCoreRequest: 0.5
             gpuPortionLimit: 0.5
           preemptibility: preemptible
+          runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
           security:
             privileged: ""
             capabilities:
@@ -89472,6 +89569,7 @@ components:
             cpuCoreRequest: 0.5
             gpuPortionLimit: 0.5
           preemptibility: preemptible
+          runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
           security:
             privileged: ""
             capabilities:
@@ -90441,6 +90539,7 @@ components:
             cpuCoreRequest: 0.5
             gpuPortionLimit: 0.5
           preemptibility: preemptible
+          runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
           security:
             privileged: ""
             capabilities:
@@ -91375,6 +91474,7 @@ components:
             cpuCoreRequest: 0.5
             gpuPortionLimit: 0.5
           preemptibility: preemptible
+          runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
           security:
             privileged: ""
             capabilities:
@@ -92342,6 +92442,7 @@ components:
               cpuCoreRequest: 0.5
               gpuPortionLimit: 0.5
             preemptibility: preemptible
+            runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
             security:
               privileged: ""
               capabilities:
@@ -93276,6 +93377,7 @@ components:
               cpuCoreRequest: 0.5
               gpuPortionLimit: 0.5
             preemptibility: preemptible
+            runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
             security:
               privileged: ""
               capabilities:
@@ -94240,6 +94342,7 @@ components:
               cpuCoreRequest: 0.5
               gpuPortionLimit: 0.5
             preemptibility: preemptible
+            runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
             security:
               privileged: ""
               capabilities:
@@ -95174,6 +95277,7 @@ components:
               cpuCoreRequest: 0.5
               gpuPortionLimit: 0.5
             preemptibility: preemptible
+            runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
             security:
               privileged: ""
               capabilities:
@@ -96178,6 +96282,7 @@ components:
             cpuCoreRequest: 0.5
             gpuPortionLimit: 0.5
           preemptibility: preemptible
+          runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
           security:
             privileged: ""
             capabilities:
@@ -97154,6 +97259,7 @@ components:
             cpuCoreRequest: 0.5
             gpuPortionLimit: 0.5
           preemptibility: preemptible
+          runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
           security:
             privileged: ""
             capabilities:
@@ -98153,6 +98259,7 @@ components:
             cpuCoreRequest: 0.5
             gpuPortionLimit: 0.5
           preemptibility: preemptible
+          runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
           security:
             privileged: ""
             capabilities:
@@ -98616,6 +98723,8 @@ components:
             $ref: '#/components/schemas/RelatedUrls'
           restartPolicy:
             $ref: '#/components/schemas/RestartPolicy'
+          runtimeClassName:
+            $ref: '#/components/schemas/RuntimeClassName'
           security:
             $ref: '#/components/schemas/WorkspaceSpecSpec_allOf_security'
           stdin:
@@ -99163,6 +99272,7 @@ components:
           cpuCoreRequest: 0.5
           gpuPortionLimit: 0.5
         preemptibility: preemptible
+        runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
         security:
           privileged: ""
           capabilities:
@@ -100136,6 +100246,7 @@ components:
             cpuCoreRequest: 0.5
             gpuPortionLimit: 0.5
           preemptibility: preemptible
+          runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
           security:
             privileged: ""
             capabilities:
@@ -101072,6 +101183,7 @@ components:
             cpuCoreRequest: 0.5
             gpuPortionLimit: 0.5
           preemptibility: preemptible
+          runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
           security:
             privileged: ""
             capabilities:
@@ -102043,6 +102155,7 @@ components:
             cpuCoreRequest: 0.5
             gpuPortionLimit: 0.5
           preemptibility: preemptible
+          runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
           security:
             privileged: ""
             capabilities:
@@ -102979,6 +103092,7 @@ components:
             cpuCoreRequest: 0.5
             gpuPortionLimit: 0.5
           preemptibility: preemptible
+          runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
           security:
             privileged: ""
             capabilities:
@@ -103948,6 +104062,7 @@ components:
               cpuCoreRequest: 0.5
               gpuPortionLimit: 0.5
             preemptibility: preemptible
+            runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
             security:
               privileged: ""
               capabilities:
@@ -104884,6 +104999,7 @@ components:
               cpuCoreRequest: 0.5
               gpuPortionLimit: 0.5
             preemptibility: preemptible
+            runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
             security:
               privileged: ""
               capabilities:
@@ -105850,6 +105966,7 @@ components:
               cpuCoreRequest: 0.5
               gpuPortionLimit: 0.5
             preemptibility: preemptible
+            runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
             security:
               privileged: ""
               capabilities:
@@ -106786,6 +106903,7 @@ components:
               cpuCoreRequest: 0.5
               gpuPortionLimit: 0.5
             preemptibility: preemptible
+            runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
             security:
               privileged: ""
               capabilities:
@@ -107752,6 +107870,7 @@ components:
             cpuCoreRequest: 0.5
             gpuPortionLimit: 0.5
           preemptibility: preemptible
+          runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
           security:
             privileged: ""
             capabilities:
@@ -108705,6 +108824,7 @@ components:
             cpuCoreRequest: 0.5
             gpuPortionLimit: 0.5
           preemptibility: preemptible
+          runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
           security:
             privileged: ""
             capabilities:
@@ -109662,6 +109782,7 @@ components:
             cpuCoreRequest: 0.5
             gpuPortionLimit: 0.5
           preemptibility: preemptible
+          runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
           security:
             privileged: ""
             capabilities:
@@ -110134,6 +110255,8 @@ components:
             $ref: '#/components/schemas/RelatedUrls'
           restartPolicy:
             $ref: '#/components/schemas/RestartPolicy'
+          runtimeClassName:
+            $ref: '#/components/schemas/RuntimeClassName'
           security:
             $ref: '#/components/schemas/WorkspaceSpecSpec_allOf_security'
           segmentSize:
@@ -110689,6 +110812,7 @@ components:
           gpuPortionLimit: 0.5
         preemptibility: preemptible
         cleanPodPolicy: None
+        runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
         security:
           privileged: ""
           capabilities:
@@ -111649,6 +111773,7 @@ components:
             cpuCoreRequest: 0.5
             gpuPortionLimit: 0.5
           preemptibility: preemptible
+          runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
           security:
             privileged: ""
             capabilities:
@@ -112610,6 +112735,7 @@ components:
             gpuPortionLimit: 0.5
           preemptibility: preemptible
           cleanPodPolicy: None
+          runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
           security:
             privileged: ""
             capabilities:
@@ -113557,6 +113683,7 @@ components:
               cpuCoreRequest: 0.5
               gpuPortionLimit: 0.5
             preemptibility: preemptible
+            runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
             security:
               privileged: ""
               capabilities:
@@ -114510,6 +114637,7 @@ components:
             gpuPortionLimit: 0.5
           preemptibility: preemptible
           cleanPodPolicy: None
+          runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
           security:
             privileged: ""
             capabilities:
@@ -115455,6 +115583,7 @@ components:
             cpuCoreRequest: 0.5
             gpuPortionLimit: 0.5
           preemptibility: preemptible
+          runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
           security:
             privileged: ""
             capabilities:
@@ -116423,6 +116552,7 @@ components:
             gpuPortionLimit: 0.5
           preemptibility: preemptible
           cleanPodPolicy: None
+          runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
           security:
             privileged: ""
             capabilities:
@@ -117370,6 +117500,7 @@ components:
               cpuCoreRequest: 0.5
               gpuPortionLimit: 0.5
             preemptibility: preemptible
+            runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
             security:
               privileged: ""
               capabilities:
@@ -118323,6 +118454,7 @@ components:
             gpuPortionLimit: 0.5
           preemptibility: preemptible
           cleanPodPolicy: None
+          runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
           security:
             privileged: ""
             capabilities:
@@ -119266,6 +119398,7 @@ components:
               cpuCoreRequest: 0.5
               gpuPortionLimit: 0.5
             preemptibility: preemptible
+            runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
             security:
               privileged: ""
               capabilities:
@@ -120234,6 +120367,7 @@ components:
               gpuPortionLimit: 0.5
             preemptibility: preemptible
             cleanPodPolicy: None
+            runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
             security:
               privileged: ""
               capabilities:
@@ -121181,6 +121315,7 @@ components:
                 cpuCoreRequest: 0.5
                 gpuPortionLimit: 0.5
               preemptibility: preemptible
+              runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
               security:
                 privileged: ""
                 capabilities:
@@ -122134,6 +122269,7 @@ components:
               gpuPortionLimit: 0.5
             preemptibility: preemptible
             cleanPodPolicy: None
+            runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
             security:
               privileged: ""
               capabilities:
@@ -123074,6 +123210,7 @@ components:
               cpuCoreRequest: 0.5
               gpuPortionLimit: 0.5
             preemptibility: preemptible
+            runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
             security:
               privileged: ""
               capabilities:
@@ -124042,6 +124179,7 @@ components:
               gpuPortionLimit: 0.5
             preemptibility: preemptible
             cleanPodPolicy: None
+            runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
             security:
               privileged: ""
               capabilities:
@@ -124989,6 +125127,7 @@ components:
                 cpuCoreRequest: 0.5
                 gpuPortionLimit: 0.5
               preemptibility: preemptible
+              runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
               security:
                 privileged: ""
                 capabilities:
@@ -125942,6 +126081,7 @@ components:
               gpuPortionLimit: 0.5
             preemptibility: preemptible
             cleanPodPolicy: None
+            runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
             security:
               privileged: ""
               capabilities:
@@ -126924,6 +127064,7 @@ components:
             gpuPortionLimit: 0.5
           preemptibility: preemptible
           cleanPodPolicy: None
+          runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
           security:
             privileged: ""
             capabilities:
@@ -127871,6 +128012,7 @@ components:
               cpuCoreRequest: 0.5
               gpuPortionLimit: 0.5
             preemptibility: preemptible
+            runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
             security:
               privileged: ""
               capabilities:
@@ -128834,6 +128976,7 @@ components:
             gpuPortionLimit: 0.5
           preemptibility: preemptible
           cleanPodPolicy: None
+          runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
           security:
             privileged: ""
             capabilities:
@@ -129781,6 +129924,7 @@ components:
               cpuCoreRequest: 0.5
               gpuPortionLimit: 0.5
             preemptibility: preemptible
+            runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
             security:
               privileged: ""
               capabilities:
@@ -130748,6 +130892,7 @@ components:
             gpuPortionLimit: 0.5
           preemptibility: preemptible
           cleanPodPolicy: None
+          runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
           security:
             privileged: ""
             capabilities:
@@ -131695,6 +131840,7 @@ components:
               cpuCoreRequest: 0.5
               gpuPortionLimit: 0.5
             preemptibility: preemptible
+            runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
             security:
               privileged: ""
               capabilities:
@@ -132147,6 +132293,8 @@ components:
             $ref: '#/components/schemas/Probes'
           relatedUrls:
             $ref: '#/components/schemas/RelatedUrls'
+          runtimeClassName:
+            $ref: '#/components/schemas/RuntimeClassName'
           security:
             $ref: '#/components/schemas/InferenceSpecSpec_allOf_security'
           servingPort:
@@ -132675,6 +132823,7 @@ components:
           cpuCoreRequest: 0.5
           gpuPortionLimit: 0.5
         preemptibility: preemptible
+        runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
         security:
           capabilities:
           - CHOWN
@@ -133646,6 +133795,7 @@ components:
             cpuCoreRequest: 0.5
             gpuPortionLimit: 0.5
           preemptibility: preemptible
+          runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
           security:
             capabilities:
             - CHOWN
@@ -134578,6 +134728,7 @@ components:
             cpuCoreRequest: 0.5
             gpuPortionLimit: 0.5
           preemptibility: preemptible
+          runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
           security:
             capabilities:
             - CHOWN
@@ -135545,6 +135696,7 @@ components:
             cpuCoreRequest: 0.5
             gpuPortionLimit: 0.5
           preemptibility: preemptible
+          runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
           security:
             capabilities:
             - CHOWN
@@ -136477,6 +136629,7 @@ components:
             cpuCoreRequest: 0.5
             gpuPortionLimit: 0.5
           preemptibility: preemptible
+          runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
           security:
             capabilities:
             - CHOWN
@@ -137442,6 +137595,7 @@ components:
               cpuCoreRequest: 0.5
               gpuPortionLimit: 0.5
             preemptibility: preemptible
+            runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
             security:
               capabilities:
               - CHOWN
@@ -138374,6 +138528,7 @@ components:
               cpuCoreRequest: 0.5
               gpuPortionLimit: 0.5
             preemptibility: preemptible
+            runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
             security:
               capabilities:
               - CHOWN
@@ -139336,6 +139491,7 @@ components:
               cpuCoreRequest: 0.5
               gpuPortionLimit: 0.5
             preemptibility: preemptible
+            runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
             security:
               capabilities:
               - CHOWN
@@ -140268,6 +140424,7 @@ components:
               cpuCoreRequest: 0.5
               gpuPortionLimit: 0.5
             preemptibility: preemptible
+            runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
             security:
               capabilities:
               - CHOWN
@@ -141231,6 +141388,7 @@ components:
             cpuCoreRequest: 0.5
             gpuPortionLimit: 0.5
           preemptibility: preemptible
+          runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
           security:
             capabilities:
             - CHOWN
@@ -142181,6 +142339,7 @@ components:
             cpuCoreRequest: 0.5
             gpuPortionLimit: 0.5
           preemptibility: preemptible
+          runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
           security:
             capabilities:
             - CHOWN
@@ -143135,6 +143294,7 @@ components:
             cpuCoreRequest: 0.5
             gpuPortionLimit: 0.5
           preemptibility: preemptible
+          runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
           security:
             capabilities:
             - CHOWN
@@ -143641,6 +143801,17 @@ components:
           $ref: '#/components/schemas/PodAffinity'
         probes:
           $ref: '#/components/schemas/Probes'
+        runtimeClassName:
+          description: "The Kubernetes runtime class the workload runs under. A cluster\
+            \ may install several container runtimes, for example a sandboxed runtime\
+            \ that runs each workload in a virtual machine. Leave it unset to use\
+            \ the node default. The available names are reported on the cluster."
+          example: kata-qemu-nvidia-gpu-runtime-rs
+          maxLength: 253
+          minLength: 1
+          nullable: true
+          pattern: .*
+          type: string
         security:
           $ref: '#/components/schemas/DistributedInferenceLeaderWorkerSpecSecurity'
         storage:
@@ -144637,6 +144808,17 @@ components:
           $ref: '#/components/schemas/PodAffinity'
         probes:
           $ref: '#/components/schemas/Probes'
+        runtimeClassName:
+          description: "The Kubernetes runtime class the workload runs under. A cluster\
+            \ may install several container runtimes, for example a sandboxed runtime\
+            \ that runs each workload in a virtual machine. Leave it unset to use\
+            \ the node default. The available names are reported on the cluster."
+          example: kata-qemu-nvidia-gpu-runtime-rs
+          maxLength: 253
+          minLength: 1
+          nullable: true
+          pattern: .*
+          type: string
         security:
           $ref: '#/components/schemas/DistributedInferenceLeaderWorkerDefaultsV2Security'
         storage:
@@ -144957,6 +145139,8 @@ components:
             $ref: '#/components/schemas/RelatedUrlsDefaults'
           restartPolicy:
             $ref: '#/components/schemas/SupersetRestartPolicy'
+          runtimeClassName:
+            $ref: '#/components/schemas/RuntimeClassName'
           security:
             $ref: '#/components/schemas/SupersetDefaultsAllOfSecurity'
           servingPort:
@@ -145741,6 +145925,8 @@ components:
           $ref: '#/components/schemas/PodAffinityRules'
         probes:
           $ref: '#/components/schemas/ProbesRules'
+        runtimeClassName:
+          $ref: '#/components/schemas/StringRules'
         security:
           $ref: '#/components/schemas/DistributedInferenceLeaderWorkerRulesV2_security'
         storage:
@@ -146255,6 +146441,8 @@ components:
           relatedUrls:
             $ref: '#/components/schemas/RelatedUrlsRules'
           restartPolicy:
+            $ref: '#/components/schemas/StringRules'
+          runtimeClassName:
             $ref: '#/components/schemas/StringRules'
           security:
             $ref: '#/components/schemas/SupersetRulesAllOfSecurity'
@@ -154015,6 +154203,8 @@ components:
             $ref: '#/components/schemas/PriorityClass'
           probes:
             $ref: '#/components/schemas/Probes'
+          runtimeClassName:
+            $ref: '#/components/schemas/RuntimeClassName'
           workingDir:
             $ref: '#/components/schemas/WorkingDir'
         type: object
@@ -154286,6 +154476,7 @@ components:
           cpuCoreRequest: 0.5
           gpuPortionLimit: 0.5
         preemptibility: preemptible
+        runtimeClassName: kata-qemu-nvidia-gpu-runtime-rs
         servingConfiguration:
           requestTimeoutSeconds: 1
           initializationTimeoutSeconds: 1

@@ -35,6 +35,14 @@ rules:
   - apiGroups:
       - ""
     resources:
+      - nodes
+    verbs:
+      - list
+      - get
+      - watch
+  - apiGroups:
+      - ""
+    resources:
       - secrets
     verbs:
       - get

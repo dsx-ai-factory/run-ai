@@ -240,6 +240,11 @@ type SupersetRules struct {
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
 
 	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
+	//RuntimeClassName *StringRules `json:"runtimeClassName,omitempty"`
+	RuntimeClassName *StringRules `json:"runtimeClassName,omitempty" gorm:"serializer:json; type:jsonb;"`
+	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
+
+	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
 	//Security *SupersetRulesAllOfSecurity `json:"security,omitempty"`
 	Security *SupersetRulesAllOfSecurity `json:"security,omitempty" gorm:"serializer:json; type:jsonb;"`
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
@@ -504,6 +509,11 @@ func AssertSupersetRulesRequired(obj SupersetRules) error {
 	}
 	if obj.RelatedUrls != nil {
 		if err := AssertRelatedUrlsRulesRequired(*obj.RelatedUrls); err != nil {
+			return err
+		}
+	}
+	if obj.RuntimeClassName != nil {
+		if err := AssertStringRulesRequired(*obj.RuntimeClassName); err != nil {
 			return err
 		}
 	}
@@ -989,6 +999,16 @@ func AssertSupersetRulesConstraints(obj SupersetRules) error {
 	//////////////////////// RUNAI END //////////////////////////
 	if obj.RelatedUrls != nil {
 		if err := AssertRelatedUrlsRulesConstraints(*obj.RelatedUrls); err != nil {
+			return err
+		}
+	}
+	//////////////////////// RUNAI START (18.2) //////////////////////////
+	//////////////////////// RUNAI END //////////////////////////
+	//////////////////////// RUNAI START (2.1) //////////////////////////
+
+	//////////////////////// RUNAI END //////////////////////////
+	if obj.RuntimeClassName != nil {
+		if err := AssertStringRulesConstraints(*obj.RuntimeClassName); err != nil {
 			return err
 		}
 	}

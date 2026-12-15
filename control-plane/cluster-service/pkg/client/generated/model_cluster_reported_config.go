@@ -29,6 +29,8 @@ type ClusterReportedConfig struct {
 	SubdomainEnabled NullableBool `json:"subdomainEnabled,omitempty"`
 	// the ingress class that is configured for the cluster
 	IngressClass NullableString `json:"ingressClass,omitempty"`
+	// the runtime classes installed on the cluster, as reported by the operator
+	RuntimeClasses []string `json:"runtimeClasses,omitempty"`
 	// indicates if Ingress or Route resources should be created for workload external URLs
 	IngressEnabled NullableBool `json:"ingressEnabled,omitempty"`
 	// the name of the Gateway API gateway resource configured for the cluster
@@ -261,6 +263,39 @@ func (o *ClusterReportedConfig) SetIngressClassNil() {
 // UnsetIngressClass ensures that no value is present for IngressClass, not even an explicit nil
 func (o *ClusterReportedConfig) UnsetIngressClass() {
 	o.IngressClass.Unset()
+}
+
+// GetRuntimeClasses returns the RuntimeClasses field value if set, zero value otherwise (both if not set or set to explicit null).
+func (o *ClusterReportedConfig) GetRuntimeClasses() []string {
+	if o == nil {
+		var ret []string
+		return ret
+	}
+	return o.RuntimeClasses
+}
+
+// GetRuntimeClassesOk returns a tuple with the RuntimeClasses field value if set, nil otherwise
+// and a boolean to check if the value has been set.
+// NOTE: If the value is an explicit nil, `nil, true` will be returned
+func (o *ClusterReportedConfig) GetRuntimeClassesOk() ([]string, bool) {
+	if o == nil || IsNil(o.RuntimeClasses) {
+		return nil, false
+	}
+	return o.RuntimeClasses, true
+}
+
+// HasRuntimeClasses returns a boolean if a field has been set.
+func (o *ClusterReportedConfig) HasRuntimeClasses() bool {
+	if o != nil && !IsNil(o.RuntimeClasses) {
+		return true
+	}
+
+	return false
+}
+
+// SetRuntimeClasses gets a reference to the given []string and assigns it to the RuntimeClasses field.
+func (o *ClusterReportedConfig) SetRuntimeClasses(v []string) {
+	o.RuntimeClasses = v
 }
 
 // GetIngressEnabled returns the IngressEnabled field value if set, zero value otherwise (both if not set or set to explicit null).
@@ -1402,6 +1437,9 @@ func (o ClusterReportedConfig) ToMap() (map[string]interface{}, error) {
 	}
 	if o.IngressClass.IsSet() {
 		toSerialize["ingressClass"] = o.IngressClass.Get()
+	}
+	if o.RuntimeClasses != nil {
+		toSerialize["runtimeClasses"] = o.RuntimeClasses
 	}
 	if o.IngressEnabled.IsSet() {
 		toSerialize["ingressEnabled"] = o.IngressEnabled.Get()

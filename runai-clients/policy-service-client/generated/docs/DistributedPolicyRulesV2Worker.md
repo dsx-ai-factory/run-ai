@@ -30,6 +30,7 @@ Name | Type | Description | Notes
 **Probes** | Pointer to [**NullableProbesRules**](ProbesRules.md) |  | [optional] 
 **RelatedUrls** | Pointer to [**NullableRelatedUrlsRules**](RelatedUrlsRules.md) |  | [optional] 
 **RestartPolicy** | Pointer to [**NullableRestartPolicyRule**](RestartPolicyRule.md) |  | [optional] 
+**RuntimeClassName** | Pointer to [**NullableStringRules**](StringRules.md) |  | [optional] 
 **Security** | Pointer to [**NullableSupersetRulesAllOfSecurity**](SupersetRulesAllOfSecurity.md) |  | [optional] 
 **Stdin** | Pointer to [**NullableBooleanRules**](BooleanRules.md) |  | [optional] 
 **Storage** | Pointer to [**NullableSupersetRulesAllOfStorage**](SupersetRulesAllOfStorage.md) |  | [optional] 
@@ -976,6 +977,41 @@ HasRestartPolicy returns a boolean if a field has been set.
 `func (o *DistributedPolicyRulesV2Worker) UnsetRestartPolicy()`
 
 UnsetRestartPolicy ensures that no value is present for RestartPolicy, not even an explicit nil
+### GetRuntimeClassName
+
+`func (o *DistributedPolicyRulesV2Worker) GetRuntimeClassName() StringRules`
+
+GetRuntimeClassName returns the RuntimeClassName field if non-nil, zero value otherwise.
+
+### GetRuntimeClassNameOk
+
+`func (o *DistributedPolicyRulesV2Worker) GetRuntimeClassNameOk() (*StringRules, bool)`
+
+GetRuntimeClassNameOk returns a tuple with the RuntimeClassName field if it's non-nil, zero value otherwise
+and a boolean to check if the value has been set.
+
+### SetRuntimeClassName
+
+`func (o *DistributedPolicyRulesV2Worker) SetRuntimeClassName(v StringRules)`
+
+SetRuntimeClassName sets RuntimeClassName field to given value.
+
+### HasRuntimeClassName
+
+`func (o *DistributedPolicyRulesV2Worker) HasRuntimeClassName() bool`
+
+HasRuntimeClassName returns a boolean if a field has been set.
+
+### SetRuntimeClassNameNil
+
+`func (o *DistributedPolicyRulesV2Worker) SetRuntimeClassNameNil(b bool)`
+
+ SetRuntimeClassNameNil sets the value for RuntimeClassName to be an explicit nil
+
+### UnsetRuntimeClassName
+`func (o *DistributedPolicyRulesV2Worker) UnsetRuntimeClassName()`
+
+UnsetRuntimeClassName ensures that no value is present for RuntimeClassName, not even an explicit nil
 ### GetSecurity
 
 `func (o *DistributedPolicyRulesV2Worker) GetSecurity() SupersetRulesAllOfSecurity`

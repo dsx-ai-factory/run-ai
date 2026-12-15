@@ -93,6 +93,8 @@ allOf:
       $ref: ../workloads_spec/connectivity/RelatedUrls.yaml
     restartPolicy:
       $ref: ../workloads_spec/advanced/RestartPolicy.yaml
+    runtimeClassName:
+      $ref: ../workloads_spec/resources/RuntimeClassName.yaml
     security:
       nullable: true
       properties:

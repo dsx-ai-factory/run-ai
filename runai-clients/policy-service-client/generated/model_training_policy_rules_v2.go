@@ -50,6 +50,7 @@ type TrainingPolicyRulesV2 struct {
 	Probes                                 NullableProbesRules                `json:"probes,omitempty"`
 	RelatedUrls                            NullableRelatedUrlsRules           `json:"relatedUrls,omitempty"`
 	RestartPolicy                          NullableRestartPolicyRule          `json:"restartPolicy,omitempty"`
+	RuntimeClassName                       NullableStringRules                `json:"runtimeClassName,omitempty"`
 	Security                               NullableSupersetRulesAllOfSecurity `json:"security,omitempty"`
 	Stdin                                  NullableBooleanRules               `json:"stdin,omitempty"`
 	Storage                                NullableSupersetRulesAllOfStorage  `json:"storage,omitempty"`
@@ -1281,6 +1282,49 @@ func (o *TrainingPolicyRulesV2) UnsetRestartPolicy() {
 	o.RestartPolicy.Unset()
 }
 
+// GetRuntimeClassName returns the RuntimeClassName field value if set, zero value otherwise (both if not set or set to explicit null).
+func (o *TrainingPolicyRulesV2) GetRuntimeClassName() StringRules {
+	if o == nil || IsNil(o.RuntimeClassName.Get()) {
+		var ret StringRules
+		return ret
+	}
+	return *o.RuntimeClassName.Get()
+}
+
+// GetRuntimeClassNameOk returns a tuple with the RuntimeClassName field value if set, nil otherwise
+// and a boolean to check if the value has been set.
+// NOTE: If the value is an explicit nil, `nil, true` will be returned
+func (o *TrainingPolicyRulesV2) GetRuntimeClassNameOk() (*StringRules, bool) {
+	if o == nil {
+		return nil, false
+	}
+	return o.RuntimeClassName.Get(), o.RuntimeClassName.IsSet()
+}
+
+// HasRuntimeClassName returns a boolean if a field has been set.
+func (o *TrainingPolicyRulesV2) HasRuntimeClassName() bool {
+	if o != nil && o.RuntimeClassName.IsSet() {
+		return true
+	}
+
+	return false
+}
+
+// SetRuntimeClassName gets a reference to the given NullableStringRules and assigns it to the RuntimeClassName field.
+func (o *TrainingPolicyRulesV2) SetRuntimeClassName(v StringRules) {
+	o.RuntimeClassName.Set(&v)
+}
+
+// SetRuntimeClassNameNil sets the value for RuntimeClassName to be an explicit nil
+func (o *TrainingPolicyRulesV2) SetRuntimeClassNameNil() {
+	o.RuntimeClassName.Set(nil)
+}
+
+// UnsetRuntimeClassName ensures that no value is present for RuntimeClassName, not even an explicit nil
+func (o *TrainingPolicyRulesV2) UnsetRuntimeClassName() {
+	o.RuntimeClassName.Unset()
+}
+
 // GetSecurity returns the Security field value if set, zero value otherwise (both if not set or set to explicit null).
 func (o *TrainingPolicyRulesV2) GetSecurity() SupersetRulesAllOfSecurity {
 	if o == nil || IsNil(o.Security.Get()) {
@@ -1718,6 +1762,9 @@ func (o TrainingPolicyRulesV2) ToMap() (map[string]interface{}, error) {
 	}
 	if o.RestartPolicy.IsSet() {
 		toSerialize["restartPolicy"] = o.RestartPolicy.Get()
+	}
+	if o.RuntimeClassName.IsSet() {
+		toSerialize["runtimeClassName"] = o.RuntimeClassName.Get()
 	}
 	if o.Security.IsSet() {
 		toSerialize["security"] = o.Security.Get()

@@ -47,6 +47,7 @@ Name | Type | Description | Notes
 **Ports** | Pointer to [**NullablePortsRules**](PortsRules.md) |  | [optional] 
 **Probes** | Pointer to [**NullableProbesRules**](ProbesRules.md) |  | [optional] 
 **RelatedUrls** | Pointer to [**NullableRelatedUrlsRules**](RelatedUrlsRules.md) |  | [optional] 
+**RuntimeClassName** | Pointer to [**NullableStringRules**](StringRules.md) |  | [optional] 
 **Security** | Pointer to [**NullableSupersetRulesAllOfSecurity**](SupersetRulesAllOfSecurity.md) |  | [optional] 
 **SlotsPerWorker** | Pointer to [**NullableIntegerRules**](IntegerRules.md) |  | [optional] 
 **SshAuthMountPath** | Pointer to [**NullableStringRules**](StringRules.md) |  | [optional] 
@@ -1582,6 +1583,41 @@ HasRelatedUrls returns a boolean if a field has been set.
 `func (o *SupersetRules) UnsetRelatedUrls()`
 
 UnsetRelatedUrls ensures that no value is present for RelatedUrls, not even an explicit nil
+### GetRuntimeClassName
+
+`func (o *SupersetRules) GetRuntimeClassName() StringRules`
+
+GetRuntimeClassName returns the RuntimeClassName field if non-nil, zero value otherwise.
+
+### GetRuntimeClassNameOk
+
+`func (o *SupersetRules) GetRuntimeClassNameOk() (*StringRules, bool)`
+
+GetRuntimeClassNameOk returns a tuple with the RuntimeClassName field if it's non-nil, zero value otherwise
+and a boolean to check if the value has been set.
+
+### SetRuntimeClassName
+
+`func (o *SupersetRules) SetRuntimeClassName(v StringRules)`
+
+SetRuntimeClassName sets RuntimeClassName field to given value.
+
+### HasRuntimeClassName
+
+`func (o *SupersetRules) HasRuntimeClassName() bool`
+
+HasRuntimeClassName returns a boolean if a field has been set.
+
+### SetRuntimeClassNameNil
+
+`func (o *SupersetRules) SetRuntimeClassNameNil(b bool)`
+
+ SetRuntimeClassNameNil sets the value for RuntimeClassName to be an explicit nil
+
+### UnsetRuntimeClassName
+`func (o *SupersetRules) UnsetRuntimeClassName()`
+
+UnsetRuntimeClassName ensures that no value is present for RuntimeClassName, not even an explicit nil
 ### GetSecurity
 
 `func (o *SupersetRules) GetSecurity() SupersetRulesAllOfSecurity`

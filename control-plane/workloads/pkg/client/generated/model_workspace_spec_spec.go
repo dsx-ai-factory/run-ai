@@ -65,9 +65,11 @@ type WorkspaceSpecSpec struct {
 	PriorityClass NullableString `json:"priorityClass,omitempty" validate:"regexp=.*"`
 	Probes        NullableProbes `json:"probes,omitempty"`
 	// Set of URLs that are related to the workload.
-	RelatedUrls   []RelatedUrl                           `json:"relatedUrls,omitempty"`
-	RestartPolicy NullableRestartPolicy                  `json:"restartPolicy,omitempty"`
-	Security      NullableWorkspaceSpecSpecAllOfSecurity `json:"security,omitempty"`
+	RelatedUrls   []RelatedUrl          `json:"relatedUrls,omitempty"`
+	RestartPolicy NullableRestartPolicy `json:"restartPolicy,omitempty"`
+	// The Kubernetes runtime class the workload runs under. A cluster may install several container runtimes, for example a sandboxed runtime that runs each workload in a virtual machine. Leave it unset to use the node default. The available names are reported on the cluster.
+	RuntimeClassName NullableString                         `json:"runtimeClassName,omitempty" validate:"regexp=.*"`
+	Security         NullableWorkspaceSpecSpecAllOfSecurity `json:"security,omitempty"`
 	// Whether this container should allocate a buffer for stdin in the container runtime. If this is not set, reads from stdin in the container will always result in EOF
 	Stdin   NullableBool                          `json:"stdin,omitempty"`
 	Storage NullableWorkspaceSpecSpecAllOfStorage `json:"storage,omitempty"`
@@ -1141,6 +1143,49 @@ func (o *WorkspaceSpecSpec) UnsetRestartPolicy() {
 	o.RestartPolicy.Unset()
 }
 
+// GetRuntimeClassName returns the RuntimeClassName field value if set, zero value otherwise (both if not set or set to explicit null).
+func (o *WorkspaceSpecSpec) GetRuntimeClassName() string {
+	if o == nil || IsNil(o.RuntimeClassName.Get()) {
+		var ret string
+		return ret
+	}
+	return *o.RuntimeClassName.Get()
+}
+
+// GetRuntimeClassNameOk returns a tuple with the RuntimeClassName field value if set, nil otherwise
+// and a boolean to check if the value has been set.
+// NOTE: If the value is an explicit nil, `nil, true` will be returned
+func (o *WorkspaceSpecSpec) GetRuntimeClassNameOk() (*string, bool) {
+	if o == nil {
+		return nil, false
+	}
+	return o.RuntimeClassName.Get(), o.RuntimeClassName.IsSet()
+}
+
+// HasRuntimeClassName returns a boolean if a field has been set.
+func (o *WorkspaceSpecSpec) HasRuntimeClassName() bool {
+	if o != nil && o.RuntimeClassName.IsSet() {
+		return true
+	}
+
+	return false
+}
+
+// SetRuntimeClassName gets a reference to the given NullableString and assigns it to the RuntimeClassName field.
+func (o *WorkspaceSpecSpec) SetRuntimeClassName(v string) {
+	o.RuntimeClassName.Set(&v)
+}
+
+// SetRuntimeClassNameNil sets the value for RuntimeClassName to be an explicit nil
+func (o *WorkspaceSpecSpec) SetRuntimeClassNameNil() {
+	o.RuntimeClassName.Set(nil)
+}
+
+// UnsetRuntimeClassName ensures that no value is present for RuntimeClassName, not even an explicit nil
+func (o *WorkspaceSpecSpec) UnsetRuntimeClassName() {
+	o.RuntimeClassName.Unset()
+}
+
 // GetSecurity returns the Security field value if set, zero value otherwise (both if not set or set to explicit null).
 func (o *WorkspaceSpecSpec) GetSecurity() WorkspaceSpecSpecAllOfSecurity {
 	if o == nil || IsNil(o.Security.Get()) {
@@ -1562,6 +1607,9 @@ func (o WorkspaceSpecSpec) ToMap() (map[string]interface{}, error) {
 	}
 	if o.RestartPolicy.IsSet() {
 		toSerialize["restartPolicy"] = o.RestartPolicy.Get()
+	}
+	if o.RuntimeClassName.IsSet() {
+		toSerialize["runtimeClassName"] = o.RuntimeClassName.Get()
 	}
 	if o.Security.IsSet() {
 		toSerialize["security"] = o.Security.Get()

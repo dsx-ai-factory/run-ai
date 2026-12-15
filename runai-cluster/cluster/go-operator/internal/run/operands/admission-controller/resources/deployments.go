@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"strconv"
 
+	controller_utils "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/go-operator/pkg/controller-utils"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/go-operator/pkg/operands"
 	outils "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/go-operator/pkg/operands/utils"
 	runaiv1 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1"
@@ -101,6 +102,10 @@ func DeploymentForRunaiConfig(ctx context.Context, k8sReader client.Reader,
 
 					if global.KubevirtCluster.Enabled {
 						args = append(args, "--runai-kubevirt-enabled-cluster")
+					}
+
+					if controller_utils.GPUStack(ctx, k8sReader).HasKrabGPUStack() {
+						args = append(args, "--runai-krab-gpu-stack")
 					}
 
 					if global.ScheduleWorkflowPods.Enabled != nil && *global.ScheduleWorkflowPods.Enabled {

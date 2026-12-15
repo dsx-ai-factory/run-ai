@@ -61,6 +61,8 @@ allOf:
       $ref: ../../../../../infra/openapi/docs/schemas/workloads_spec/connectivity/RelatedUrlsDefaults.yaml
     restartPolicy:
       $ref: ../../../../../infra/openapi/docs/schemas/workloads_spec/advanced/RestartPolicy.yaml
+    runtimeClassName:
+      $ref: ../../../../../infra/openapi/docs/schemas/workloads_spec/resources/RuntimeClassName.yaml
     security:
       $ref: ../../../../../infra/openapi/docs/schemas/workloads_spec/security/SupersetDefaultsAllOfSecurity.yaml
     stdin:

@@ -82,12 +82,14 @@ type SupersetDefaults struct {
 	// the number of workers that will be allocated for running the workload.
 	NumWorkers NullableInt32 `json:"numWorkers,omitempty"`
 	// Used with Hyperparameter Optimization. Specifies the maximum number of pods the workload should run at any given time (applicable to standard training only).
-	Parallelism NullableInt32                         `json:"parallelism,omitempty"`
-	PodAffinity NullablePodAffinity                   `json:"podAffinity,omitempty"`
-	Ports       NullablePortsDefaults                 `json:"ports,omitempty"`
-	Probes      NullableProbes                        `json:"probes,omitempty"`
-	RelatedUrls NullableRelatedUrlsDefaults           `json:"relatedUrls,omitempty"`
-	Security    NullableSupersetDefaultsAllOfSecurity `json:"security,omitempty"`
+	Parallelism NullableInt32               `json:"parallelism,omitempty"`
+	PodAffinity NullablePodAffinity         `json:"podAffinity,omitempty"`
+	Ports       NullablePortsDefaults       `json:"ports,omitempty"`
+	Probes      NullableProbes              `json:"probes,omitempty"`
+	RelatedUrls NullableRelatedUrlsDefaults `json:"relatedUrls,omitempty"`
+	// The Kubernetes runtime class the workload runs under. A cluster may install several container runtimes, for example a sandboxed runtime that runs each workload in a virtual machine. Leave it unset to use the node default. The available names are reported on the cluster.
+	RuntimeClassName NullableString                        `json:"runtimeClassName,omitempty" validate:"regexp=.*"`
+	Security         NullableSupersetDefaultsAllOfSecurity `json:"security,omitempty"`
 	// Specifies the number of slots per worker used in hostfile. Defaults to 1. (applicable only for MPI)
 	SlotsPerWorker NullableInt32 `json:"slotsPerWorker,omitempty"`
 	// Specifies the directory where SSH keys are mounted. (applicable only for MPI)
@@ -1985,6 +1987,49 @@ func (o *SupersetDefaults) UnsetRelatedUrls() {
 	o.RelatedUrls.Unset()
 }
 
+// GetRuntimeClassName returns the RuntimeClassName field value if set, zero value otherwise (both if not set or set to explicit null).
+func (o *SupersetDefaults) GetRuntimeClassName() string {
+	if o == nil || IsNil(o.RuntimeClassName.Get()) {
+		var ret string
+		return ret
+	}
+	return *o.RuntimeClassName.Get()
+}
+
+// GetRuntimeClassNameOk returns a tuple with the RuntimeClassName field value if set, nil otherwise
+// and a boolean to check if the value has been set.
+// NOTE: If the value is an explicit nil, `nil, true` will be returned
+func (o *SupersetDefaults) GetRuntimeClassNameOk() (*string, bool) {
+	if o == nil {
+		return nil, false
+	}
+	return o.RuntimeClassName.Get(), o.RuntimeClassName.IsSet()
+}
+
+// HasRuntimeClassName returns a boolean if a field has been set.
+func (o *SupersetDefaults) HasRuntimeClassName() bool {
+	if o != nil && o.RuntimeClassName.IsSet() {
+		return true
+	}
+
+	return false
+}
+
+// SetRuntimeClassName gets a reference to the given NullableString and assigns it to the RuntimeClassName field.
+func (o *SupersetDefaults) SetRuntimeClassName(v string) {
+	o.RuntimeClassName.Set(&v)
+}
+
+// SetRuntimeClassNameNil sets the value for RuntimeClassName to be an explicit nil
+func (o *SupersetDefaults) SetRuntimeClassNameNil() {
+	o.RuntimeClassName.Set(nil)
+}
+
+// UnsetRuntimeClassName ensures that no value is present for RuntimeClassName, not even an explicit nil
+func (o *SupersetDefaults) UnsetRuntimeClassName() {
+	o.RuntimeClassName.Unset()
+}
+
 // GetSecurity returns the Security field value if set, zero value otherwise (both if not set or set to explicit null).
 func (o *SupersetDefaults) GetSecurity() SupersetDefaultsAllOfSecurity {
 	if o == nil || IsNil(o.Security.Get()) {
@@ -2553,6 +2598,9 @@ func (o SupersetDefaults) ToMap() (map[string]interface{}, error) {
 	}
 	if o.RelatedUrls.IsSet() {
 		toSerialize["relatedUrls"] = o.RelatedUrls.Get()
+	}
+	if o.RuntimeClassName.IsSet() {
+		toSerialize["runtimeClassName"] = o.RuntimeClassName.Get()
 	}
 	if o.Security.IsSet() {
 		toSerialize["security"] = o.Security.Get()

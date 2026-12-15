@@ -49,6 +49,7 @@ func (dinfComposer *DistributedInferenceToLWSComposer) processReplica(
 			dinfComposer.fc.ComposeAnnotations(src.Annotations, &target.Annotations, composer.MapToMapString, nil),
 			dinfComposer.fc.CopyString(common.Category.Get(), &target.Labels, composer.StringToMapString, composer.WorkloadCategoryLabel),
 			dinfComposer.fc.CopyString(src.NodeType.Get(), &podSpec.NodeSelector, composer.StringToMapString, "run.ai/node-type"), //nolint:staticcheck // NodeType is deprecated but still supported for backward compatibility
+			dinfComposer.fc.CopyString(src.RuntimeClassName.Get(), &podSpec.RuntimeClassName, composer.StringToString, nil),
 			dinfComposer.fc.ComposePreemptibility(ctx, common.Preemptibility.Get(), &target.Labels, composer.PreemptibilityToK8sLabel, nil),
 			dinfComposer.fc.ComposePriorityClass(ctx, common.PriorityClass.Get(), &podSpec.PriorityClassName, composer.StringToString, nil, nil, nil),
 		)

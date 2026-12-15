@@ -35,6 +35,7 @@ Name | Type | Description | Notes
 **Probes** | Pointer to [**NullableProbes**](Probes.md) |  | [optional] 
 **RelatedUrls** | Pointer to [**[]RelatedUrl**](RelatedUrl.md) | Set of URLs that are related to the workload. | [optional] 
 **RestartPolicy** | Pointer to [**NullableRestartPolicy**](RestartPolicy.md) |  | [optional] 
+**RuntimeClassName** | Pointer to **NullableString** | The Kubernetes runtime class the workload runs under. A cluster may install several container runtimes, for example a sandboxed runtime that runs each workload in a virtual machine. Leave it unset to use the node default. The available names are reported on the cluster. | [optional] 
 **Security** | Pointer to [**NullableWorkspaceSpecSpecAllOfSecurity**](WorkspaceSpecSpecAllOfSecurity.md) |  | [optional] 
 **SegmentSize** | Pointer to **NullableInt32** | The number of workers per topology segment. Workers in the same segment will be placed on nodes that are as close as possible, reducing latency between them. Set this to match your application&#39;s parallel segment size. Omit this field to disable segmentation.  | [optional] 
 **SlotsPerWorker** | Pointer to **NullableInt32** | Specifies the number of slots per worker used in hostfile. Defaults to 1. (applicable only for MPI) | [optional] [default to 1]
@@ -1151,6 +1152,41 @@ HasRestartPolicy returns a boolean if a field has been set.
 `func (o *DistributedTemplateSpec) UnsetRestartPolicy()`
 
 UnsetRestartPolicy ensures that no value is present for RestartPolicy, not even an explicit nil
+### GetRuntimeClassName
+
+`func (o *DistributedTemplateSpec) GetRuntimeClassName() string`
+
+GetRuntimeClassName returns the RuntimeClassName field if non-nil, zero value otherwise.
+
+### GetRuntimeClassNameOk
+
+`func (o *DistributedTemplateSpec) GetRuntimeClassNameOk() (*string, bool)`
+
+GetRuntimeClassNameOk returns a tuple with the RuntimeClassName field if it's non-nil, zero value otherwise
+and a boolean to check if the value has been set.
+
+### SetRuntimeClassName
+
+`func (o *DistributedTemplateSpec) SetRuntimeClassName(v string)`
+
+SetRuntimeClassName sets RuntimeClassName field to given value.
+
+### HasRuntimeClassName
+
+`func (o *DistributedTemplateSpec) HasRuntimeClassName() bool`
+
+HasRuntimeClassName returns a boolean if a field has been set.
+
+### SetRuntimeClassNameNil
+
+`func (o *DistributedTemplateSpec) SetRuntimeClassNameNil(b bool)`
+
+ SetRuntimeClassNameNil sets the value for RuntimeClassName to be an explicit nil
+
+### UnsetRuntimeClassName
+`func (o *DistributedTemplateSpec) UnsetRuntimeClassName()`
+
+UnsetRuntimeClassName ensures that no value is present for RuntimeClassName, not even an explicit nil
 ### GetSecurity
 
 `func (o *DistributedTemplateSpec) GetSecurity() WorkspaceSpecSpecAllOfSecurity`

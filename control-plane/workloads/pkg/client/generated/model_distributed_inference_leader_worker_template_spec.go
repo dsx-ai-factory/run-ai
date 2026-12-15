@@ -44,11 +44,13 @@ type DistributedInferenceLeaderWorkerTemplateSpec struct {
 	NodeAffinityRequired NullableNodeAffinityRequired `json:"nodeAffinityRequired,omitempty"`
 	// Deprecated: use a workload policy node selector to target node types instead. Nodes (machines), or a group of nodes on which the workload will run. To use this feature, your Administrator will need to label nodes. For more information, see [Group Nodes](https://docs.run.ai/latest/admin/researcher-setup/limit-to-node-group). When using this flag with with Project-based affinity, it refines the list of allowable node groups set in the Project. For more information, see [Projects](https://docshub.run.ai/guides/platform-management/aiinitiatives/organization/projects).
 	// Deprecated
-	NodeType    NullableString                                       `json:"nodeType,omitempty" validate:"regexp=.*"`
-	PodAffinity NullablePodAffinity                                  `json:"podAffinity,omitempty"`
-	Probes      NullableProbes                                       `json:"probes,omitempty"`
-	Security    NullableDistributedInferenceLeaderWorkerSpecSecurity `json:"security,omitempty"`
-	Storage     NullableDistributedInferenceLeaderWorkerSpecStorage  `json:"storage,omitempty"`
+	NodeType    NullableString      `json:"nodeType,omitempty" validate:"regexp=.*"`
+	PodAffinity NullablePodAffinity `json:"podAffinity,omitempty"`
+	Probes      NullableProbes      `json:"probes,omitempty"`
+	// The Kubernetes runtime class the workload runs under. A cluster may install several container runtimes, for example a sandboxed runtime that runs each workload in a virtual machine. Leave it unset to use the node default. The available names are reported on the cluster.
+	RuntimeClassName NullableString                                       `json:"runtimeClassName,omitempty" validate:"regexp=.*"`
+	Security         NullableDistributedInferenceLeaderWorkerSpecSecurity `json:"security,omitempty"`
+	Storage          NullableDistributedInferenceLeaderWorkerSpecStorage  `json:"storage,omitempty"`
 	// Set of tolerations to apply to the workload.
 	Tolerations []Toleration `json:"tolerations,omitempty"`
 	// Container's working directory. If not specified, the container runtime default will be used. This may be configured in the container image.
@@ -690,6 +692,49 @@ func (o *DistributedInferenceLeaderWorkerTemplateSpec) UnsetProbes() {
 	o.Probes.Unset()
 }
 
+// GetRuntimeClassName returns the RuntimeClassName field value if set, zero value otherwise (both if not set or set to explicit null).
+func (o *DistributedInferenceLeaderWorkerTemplateSpec) GetRuntimeClassName() string {
+	if o == nil || IsNil(o.RuntimeClassName.Get()) {
+		var ret string
+		return ret
+	}
+	return *o.RuntimeClassName.Get()
+}
+
+// GetRuntimeClassNameOk returns a tuple with the RuntimeClassName field value if set, nil otherwise
+// and a boolean to check if the value has been set.
+// NOTE: If the value is an explicit nil, `nil, true` will be returned
+func (o *DistributedInferenceLeaderWorkerTemplateSpec) GetRuntimeClassNameOk() (*string, bool) {
+	if o == nil {
+		return nil, false
+	}
+	return o.RuntimeClassName.Get(), o.RuntimeClassName.IsSet()
+}
+
+// HasRuntimeClassName returns a boolean if a field has been set.
+func (o *DistributedInferenceLeaderWorkerTemplateSpec) HasRuntimeClassName() bool {
+	if o != nil && o.RuntimeClassName.IsSet() {
+		return true
+	}
+
+	return false
+}
+
+// SetRuntimeClassName gets a reference to the given NullableString and assigns it to the RuntimeClassName field.
+func (o *DistributedInferenceLeaderWorkerTemplateSpec) SetRuntimeClassName(v string) {
+	o.RuntimeClassName.Set(&v)
+}
+
+// SetRuntimeClassNameNil sets the value for RuntimeClassName to be an explicit nil
+func (o *DistributedInferenceLeaderWorkerTemplateSpec) SetRuntimeClassNameNil() {
+	o.RuntimeClassName.Set(nil)
+}
+
+// UnsetRuntimeClassName ensures that no value is present for RuntimeClassName, not even an explicit nil
+func (o *DistributedInferenceLeaderWorkerTemplateSpec) UnsetRuntimeClassName() {
+	o.RuntimeClassName.Unset()
+}
+
 // GetSecurity returns the Security field value if set, zero value otherwise (both if not set or set to explicit null).
 func (o *DistributedInferenceLeaderWorkerTemplateSpec) GetSecurity() DistributedInferenceLeaderWorkerSpecSecurity {
 	if o == nil || IsNil(o.Security.Get()) {
@@ -906,6 +951,9 @@ func (o DistributedInferenceLeaderWorkerTemplateSpec) ToMap() (map[string]interf
 	}
 	if o.Probes.IsSet() {
 		toSerialize["probes"] = o.Probes.Get()
+	}
+	if o.RuntimeClassName.IsSet() {
+		toSerialize["runtimeClassName"] = o.RuntimeClassName.Get()
 	}
 	if o.Security.IsSet() {
 		toSerialize["security"] = o.Security.Get()

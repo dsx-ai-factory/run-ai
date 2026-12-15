@@ -39,6 +39,22 @@ func TestDcgmTotalMemoryMatchesExporterPodName(t *testing.T) {
 	}
 }
 
+func TestDcgmTotalMemoryFromInGuestExporter(t *testing.T) {
+	newTester(t).Test(TestCase{
+		Interval: "1m",
+		Inputs: []Input{
+			{Series: `DCGM_FI_DEV_FB_USED{instance="10.0.0.2:9400", UUID="gpu-1", gpu="0", modelName="Tesla T4", pod="burn", namespace="team-a"}`, Values: "8000x3"},
+			{Series: `DCGM_FI_DEV_FB_FREE{instance="10.0.0.2:9400", UUID="gpu-1", gpu="0", modelName="Tesla T4", pod="burn", namespace="team-a"}`, Values: "7000x3"},
+			{Series: `kube_pod_info{created_by_name="burn-owner", pod_ip="10.0.0.2", node="n1"}`, Values: "1x3"},
+			{Series: `runai_node_nodepool_excluded{node="n1", nodepool="default"}`, Values: "1x3"},
+		},
+		Tests: []Test{
+			{Expr: `sum(runai_dcgm_gpu_total_mebibytes{node="n1"})`, EvalTime: "2m", Samples: []Sample{{Value: 15000}}},
+			{Expr: `sum(runai_dcgm_gpu_total_mebibytes{pod_name="burn", pod_namespace="team-a"})`, EvalTime: "2m", Samples: []Sample{{Value: 15000}}},
+		},
+	})
+}
+
 // --- Total GPUs ---
 
 func TestGpuCountPerNode(t *testing.T) {

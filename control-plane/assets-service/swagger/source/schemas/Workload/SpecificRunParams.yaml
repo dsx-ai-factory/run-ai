@@ -46,6 +46,8 @@ allOf:
       $ref: ../../../../../infra/openapi/docs/schemas/workloads_spec/security/RunAsGid.yaml
     runAsUid:
       $ref: ../../../../../infra/openapi/docs/schemas/workloads_spec/security/RunAsUid.yaml
+    runtimeClassName:
+      $ref: ../../../../../infra/openapi/docs/schemas/workloads_spec/resources/RuntimeClassName.yaml
     supplementalGroups:
       $ref: ../../../../../infra/openapi/docs/schemas/workloads_spec/security/SupplementalGroups.yaml
     terminateAfterPreemption:

@@ -8,6 +8,7 @@ Name | Type | Description | Notes
 **WorkloadOwnershipProtection** | Pointer to **NullableBool** | indicates if the cluster workload ownership protection is enabled | [optional] 
 **SubdomainEnabled** | Pointer to **NullableBool** | indicates if the cluster subdomain is enabled | [optional] 
 **IngressClass** | Pointer to **NullableString** | the ingress class that is configured for the cluster | [optional] 
+**RuntimeClasses** | Pointer to **[]string** | the runtime classes installed on the cluster, as reported by the operator | [optional] 
 **IngressEnabled** | Pointer to **NullableBool** | indicates if Ingress or Route resources should be created for workload external URLs | [optional] 
 **GatewayName** | Pointer to **NullableString** | the name of the Gateway API gateway resource configured for the cluster | [optional] 
 **GatewayNamespace** | Pointer to **NullableString** | the namespace of the Gateway API gateway resource configured for the cluster | [optional] 
@@ -194,6 +195,41 @@ HasIngressClass returns a boolean if a field has been set.
 `func (o *ClusterReportedConfig) UnsetIngressClass()`
 
 UnsetIngressClass ensures that no value is present for IngressClass, not even an explicit nil
+### GetRuntimeClasses
+
+`func (o *ClusterReportedConfig) GetRuntimeClasses() []string`
+
+GetRuntimeClasses returns the RuntimeClasses field if non-nil, zero value otherwise.
+
+### GetRuntimeClassesOk
+
+`func (o *ClusterReportedConfig) GetRuntimeClassesOk() (*[]string, bool)`
+
+GetRuntimeClassesOk returns a tuple with the RuntimeClasses field if it's non-nil, zero value otherwise
+and a boolean to check if the value has been set.
+
+### SetRuntimeClasses
+
+`func (o *ClusterReportedConfig) SetRuntimeClasses(v []string)`
+
+SetRuntimeClasses sets RuntimeClasses field to given value.
+
+### HasRuntimeClasses
+
+`func (o *ClusterReportedConfig) HasRuntimeClasses() bool`
+
+HasRuntimeClasses returns a boolean if a field has been set.
+
+### SetRuntimeClassesNil
+
+`func (o *ClusterReportedConfig) SetRuntimeClassesNil(b bool)`
+
+ SetRuntimeClassesNil sets the value for RuntimeClasses to be an explicit nil
+
+### UnsetRuntimeClasses
+`func (o *ClusterReportedConfig) UnsetRuntimeClasses()`
+
+UnsetRuntimeClasses ensures that no value is present for RuntimeClasses, not even an explicit nil
 ### GetIngressEnabled
 
 `func (o *ClusterReportedConfig) GetIngressEnabled() bool`

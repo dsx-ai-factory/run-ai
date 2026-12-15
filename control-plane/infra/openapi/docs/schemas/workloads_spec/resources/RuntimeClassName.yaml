@@ -1,0 +1,7 @@
+description: 'The Kubernetes runtime class the workload runs under. A cluster may install several container runtimes, for example a sandboxed runtime that runs each workload in a virtual machine. Leave it unset to use the node default. The available names are reported on the cluster.'
+type: string
+minLength: 1
+maxLength: 253
+example: kata-qemu-nvidia-gpu-runtime-rs
+nullable: true
+pattern: .*

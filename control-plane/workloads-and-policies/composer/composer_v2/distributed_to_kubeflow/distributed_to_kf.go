@@ -700,6 +700,7 @@ func (dkc *DistributedToKubeflowComposer) processReplicaFields(ctx context.Conte
 
 	runner.Batch(
 		dkc.fc.CopyString(src.NodeType.Get(), &podSpec.NodeSelector, composer.StringToMapString, "run.ai/node-type"), //nolint:staticcheck // NodeType is deprecated but still supported for backward compatibility
+		dkc.fc.CopyString(src.RuntimeClassName.Get(), &podSpec.RuntimeClassName, composer.StringToString, nil),
 
 		dkc.fc.CopyString(src.Category.Get(), &podMeta.Labels, composer.StringToMapString, composer.WorkloadCategoryLabel),
 

@@ -131,6 +131,7 @@ const (
 	LabelNIMWorkloadMetricsService   = "run.ai/nim-workload-metrics-service"
 	LabelVLLMWorkload                = "run.ai/vllm-workload"
 	LabelVLLMWorkloadMetricsService  = "run.ai/vllm-workload-metrics-service"
+	LabelInGuestDcgmExporter         = "run.ai/in-guest-dcgm-exporter"
 
 	LabelWorkloadName      = "workloadName"
 	LabelWorkloadKind      = "workloadKind"

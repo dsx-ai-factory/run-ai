@@ -47,6 +47,7 @@ Name | Type | Description | Notes
 **Ports** | Pointer to [**[]Port**](Port.md) | Set of container ports that the workload exposes. | [optional] 
 **Probes** | Pointer to [**NullableProbes**](Probes.md) |  | [optional] 
 **RelatedUrls** | Pointer to [**[]RelatedUrl**](RelatedUrl.md) | Set of URLs that are related to the workload. | [optional] 
+**RuntimeClassName** | Pointer to **NullableString** | The Kubernetes runtime class the workload runs under. A cluster may install several container runtimes, for example a sandboxed runtime that runs each workload in a virtual machine. Leave it unset to use the node default. The available names are reported on the cluster. | [optional] 
 **Security** | Pointer to [**NullableSupersetSpecAllOfSecurity**](SupersetSpecAllOfSecurity.md) |  | [optional] 
 **SegmentSize** | Pointer to **NullableInt32** | The number of workers per topology segment. Workers in the same segment will be placed on nodes that are as close as possible, reducing latency between them. Set this to match your application&#39;s parallel segment size. Omit this field to disable segmentation.  | [optional] 
 **SlotsPerWorker** | Pointer to **NullableInt32** | Specifies the number of slots per worker used in hostfile. Defaults to 1. (applicable only for MPI) | [optional] [default to 1]
@@ -1583,6 +1584,41 @@ HasRelatedUrls returns a boolean if a field has been set.
 `func (o *SupersetSpec) UnsetRelatedUrls()`
 
 UnsetRelatedUrls ensures that no value is present for RelatedUrls, not even an explicit nil
+### GetRuntimeClassName
+
+`func (o *SupersetSpec) GetRuntimeClassName() string`
+
+GetRuntimeClassName returns the RuntimeClassName field if non-nil, zero value otherwise.
+
+### GetRuntimeClassNameOk
+
+`func (o *SupersetSpec) GetRuntimeClassNameOk() (*string, bool)`
+
+GetRuntimeClassNameOk returns a tuple with the RuntimeClassName field if it's non-nil, zero value otherwise
+and a boolean to check if the value has been set.
+
+### SetRuntimeClassName
+
+`func (o *SupersetSpec) SetRuntimeClassName(v string)`
+
+SetRuntimeClassName sets RuntimeClassName field to given value.
+
+### HasRuntimeClassName
+
+`func (o *SupersetSpec) HasRuntimeClassName() bool`
+
+HasRuntimeClassName returns a boolean if a field has been set.
+
+### SetRuntimeClassNameNil
+
+`func (o *SupersetSpec) SetRuntimeClassNameNil(b bool)`
+
+ SetRuntimeClassNameNil sets the value for RuntimeClassName to be an explicit nil
+
+### UnsetRuntimeClassName
+`func (o *SupersetSpec) UnsetRuntimeClassName()`
+
+UnsetRuntimeClassName ensures that no value is present for RuntimeClassName, not even an explicit nil
 ### GetSecurity
 
 `func (o *SupersetSpec) GetSecurity() SupersetSpecAllOfSecurity`

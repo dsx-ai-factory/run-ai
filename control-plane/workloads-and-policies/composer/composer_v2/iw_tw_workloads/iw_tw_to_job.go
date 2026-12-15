@@ -215,6 +215,7 @@ func (itc *InterTrainToJobComposer) Compose(ctx context.Context, src *workloadsA
 
 		runner.Batch(
 			itc.fc.CopyString(src.NodeType.Get(), &podSpec.NodeSelector, composer.StringToMapString, "run.ai/node-type"), //nolint:staticcheck // NodeType is deprecated but still supported for backward compatibility
+			itc.fc.CopyString(src.RuntimeClassName.Get(), &podSpec.RuntimeClassName, composer.StringToString, nil),
 			itc.fc.CopyString(src.Category.Get(), &jobMeta.Labels, composer.StringToMapString, composer.WorkloadCategoryLabel),
 
 			itc.fc.ComposePriorityClass(ctx, src.PriorityClass.Get(), &podSpec.PriorityClassName, composer.StringToString,

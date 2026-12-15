@@ -77,6 +77,8 @@ allOf:
       $ref: ./connectivity/RelatedUrlsDefaults.yaml
     restartPolicy:
       $ref: ./supersetHack/SupersetRestartPolicy.yaml
+    runtimeClassName:
+      $ref: ./resources/RuntimeClassName.yaml
     security:
       $ref: ./security/SupersetDefaultsAllOfSecurity.yaml
     servingPort:

@@ -57,6 +57,8 @@ allOf:
       $ref: ../../../../../infra/openapi/docs/schemas/workloads_spec/connectivity/RelatedUrlsRules.yaml
     restartPolicy:
       $ref: ../../../../../infra/openapi/docs/schemas/workloads_spec/advanced/RestartPolicyRule.yaml
+    runtimeClassName:
+      $ref: ../../../../../infra/openapi/docs/schemas/policy_rules/StringRules.yaml
     security:
       $ref: ../../../../../infra/openapi/docs/schemas/workloads_spec/security/SupersetRulesAllOfSecurity.yaml
     stdin:

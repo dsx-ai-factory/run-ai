@@ -69,6 +69,8 @@ type PublicConfiguration struct {
 	// SnapshotAgentNodeSelector is the node selector on the NVIDIA Snapshot agent DaemonSet.
 	SnapshotAgentNodeSelector *string `yaml:"snapshotAgentNodeSelector,omitempty"`
 
+	RuntimeClasses []string `yaml:"runtimeClasses,omitempty"`
+
 	// DistGPUNetworkAcceleration mirrors AnyWorkload's GPUNetworkAccelerationEnabled for distributed training.
 	DistGPUNetworkAcceleration *bool `yaml:"distGPUNetworkAcceleration,omitempty"`
 	// DinfGPUNetworkAcceleration mirrors AnyWorkload's GPUNetworkAccelerationEnabled for distributed inference.

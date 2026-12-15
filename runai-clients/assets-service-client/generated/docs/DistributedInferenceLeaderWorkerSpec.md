@@ -20,6 +20,7 @@ Name | Type | Description | Notes
 **NodeType** | Pointer to **NullableString** | Deprecated: use a workload policy node selector to target node types instead. Nodes (machines), or a group of nodes on which the workload will run. To use this feature, your Administrator will need to label nodes. For more information, see [Group Nodes](https://docs.run.ai/latest/admin/researcher-setup/limit-to-node-group). When using this flag with with Project-based affinity, it refines the list of allowable node groups set in the Project. For more information, see [Projects](https://docshub.run.ai/guides/platform-management/aiinitiatives/organization/projects). | [optional] 
 **PodAffinity** | Pointer to [**NullablePodAffinity**](PodAffinity.md) |  | [optional] 
 **Probes** | Pointer to [**NullableProbes**](Probes.md) |  | [optional] 
+**RuntimeClassName** | Pointer to **NullableString** | The Kubernetes runtime class the workload runs under. A cluster may install several container runtimes, for example a sandboxed runtime that runs each workload in a virtual machine. Leave it unset to use the node default. The available names are reported on the cluster. | [optional] 
 **Security** | Pointer to [**NullableDistributedInferenceLeaderWorkerSpecSecurity**](DistributedInferenceLeaderWorkerSpecSecurity.md) |  | [optional] 
 **Storage** | Pointer to [**NullableDistributedInferenceLeaderWorkerSpecStorage**](DistributedInferenceLeaderWorkerSpecStorage.md) |  | [optional] 
 **Tolerations** | Pointer to [**[]Toleration**](Toleration.md) | Set of tolerations to apply to the workload. | [optional] 
@@ -604,6 +605,41 @@ HasProbes returns a boolean if a field has been set.
 `func (o *DistributedInferenceLeaderWorkerSpec) UnsetProbes()`
 
 UnsetProbes ensures that no value is present for Probes, not even an explicit nil
+### GetRuntimeClassName
+
+`func (o *DistributedInferenceLeaderWorkerSpec) GetRuntimeClassName() string`
+
+GetRuntimeClassName returns the RuntimeClassName field if non-nil, zero value otherwise.
+
+### GetRuntimeClassNameOk
+
+`func (o *DistributedInferenceLeaderWorkerSpec) GetRuntimeClassNameOk() (*string, bool)`
+
+GetRuntimeClassNameOk returns a tuple with the RuntimeClassName field if it's non-nil, zero value otherwise
+and a boolean to check if the value has been set.
+
+### SetRuntimeClassName
+
+`func (o *DistributedInferenceLeaderWorkerSpec) SetRuntimeClassName(v string)`
+
+SetRuntimeClassName sets RuntimeClassName field to given value.
+
+### HasRuntimeClassName
+
+`func (o *DistributedInferenceLeaderWorkerSpec) HasRuntimeClassName() bool`
+
+HasRuntimeClassName returns a boolean if a field has been set.
+
+### SetRuntimeClassNameNil
+
+`func (o *DistributedInferenceLeaderWorkerSpec) SetRuntimeClassNameNil(b bool)`
+
+ SetRuntimeClassNameNil sets the value for RuntimeClassName to be an explicit nil
+
+### UnsetRuntimeClassName
+`func (o *DistributedInferenceLeaderWorkerSpec) UnsetRuntimeClassName()`
+
+UnsetRuntimeClassName ensures that no value is present for RuntimeClassName, not even an explicit nil
 ### GetSecurity
 
 `func (o *DistributedInferenceLeaderWorkerSpec) GetSecurity() DistributedInferenceLeaderWorkerSpecSecurity`
