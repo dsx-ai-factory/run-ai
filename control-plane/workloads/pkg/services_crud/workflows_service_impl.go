@@ -82,9 +82,14 @@ func createWorkflow(ctx context.Context, params *createWorkloadParams, spec *wor
 		return optionsErr
 	}
 
+	clusterStorageConfig, configErr := buildClusterStorageConfig(ctx, params.Response.ClusterId)
+	if configErr != nil {
+		return configErr
+	}
+
 	composed := &workflows.WorkflowTarget{}
 	workflowComposer := workflows.NewWorkflowComposer(params.WorkloadType, params.Response.Name, target.project.Name, target.namespace,
-		params.Response.CreatedBy, params.Response.AssetsMapping, options, actualNodePools)
+		params.Response.CreatedBy, params.Response.AssetsMapping, options, actualNodePools).WithClusterStorageConfig(clusterStorageConfig)
 	if composerErr := workflowComposer.Compose(spec, composed)(); composerErr != nil {
 		return workloadsApi.NewSubmissionErrorV2(composerErr.Code, composerErr.Message)
 	}

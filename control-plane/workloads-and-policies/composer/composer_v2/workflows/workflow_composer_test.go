@@ -60,7 +60,7 @@ var _ = Describe("workflow composer", func() {
 		var spec workloadsApi.WorkflowSpecSpec
 		Expect(yaml.Unmarshal(specYaml, &spec)).To(Succeed())
 
-		workflowComposer := NewWorkflowComposer("Workflow", specFname, "test", "runai-test", "tester", assetsMapping, options, actualNodePools)
+		workflowComposer := NewWorkflowComposer("Workflow", specFname, "test", "runai-test", "tester", assetsMapping, options, actualNodePools).WithClusterStorageConfig(workflowWrapperTestConfig())
 		target := &WorkflowTarget{}
 		return workflowComposer, target, workflowComposer.Compose(&spec, target)()
 	}

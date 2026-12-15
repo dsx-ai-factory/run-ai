@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"time"
 
+	clusterApi "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/client/generated"
 	clientsclusterservice "github.com/dsx-ai-factory/run-ai/control-plane/workloads-and-policies/clients/clusterservice"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads/internal/generated/pkg/api"
 	bc_mocks "github.com/dsx-ai-factory/run-ai/control-plane/workloads/mocks/pkg/clients/backend"
@@ -77,6 +78,7 @@ var _ = Describe("workflows service validations", func() {
 	var randoms *testutils.RandomValues
 	var managerMock *workloadsMgrMock
 	var managerWorkloadId string
+	var reportedCluster *clusterApi.DisplayedCluster
 
 	mockTenantSettingsClient := &bc_mocks.TenantSettingsClient{}
 
@@ -113,7 +115,13 @@ var _ = Describe("workflows service validations", func() {
 
 		org_unit.SetMock(org_unit.NewSimpleMock().WithProject(randoms.ProjectIdStr, GetProjectResponse(*randoms)))
 
-		clusterservice.SetMock(clientsclusterservice.NewSimpleMock().WithDefaultNodePool(randoms.ClusterId))
+		reportedConfig := clusterApi.ClusterReportedConfig{}
+		reportedConfig.SetWorkflowWrapperImage("registry.example.com/workflow-wrapper:test")
+		reportedStatus := clusterApi.ClusterDisplayedStatus{}
+		reportedStatus.SetConfig(reportedConfig)
+		reportedCluster = &clusterApi.DisplayedCluster{}
+		reportedCluster.Status.Set(&reportedStatus)
+		clusterservice.SetMock(clientsclusterservice.NewSimpleMock().WithDefaultNodePool(randoms.ClusterId).WithCluster(randoms.ClusterId, reportedCluster))
 
 		originalManager := workloadsMgrClient.Get()
 		DeferCleanup(func() { workloadsMgrClient.SetMock(originalManager) })
@@ -155,6 +163,25 @@ var _ = Describe("workflows service validations", func() {
 			Expect(*metadata.Category.Get()).To(Equal(workflowDefaultCategory))
 			Expect(*metadata.Priority.Get()).To(Equal(workflowDefaultPriority))
 			Expect(managerMock.createRequest.Manifest).NotTo(HaveKey("status"))
+			manifest, marshalErr := json.Marshal(managerMock.createRequest.Manifest)
+			Expect(marshalErr).NotTo(HaveOccurred())
+			Expect(string(manifest)).To(ContainSubstring("registry.example.com/workflow-wrapper:test"))
+			Expect(string(manifest)).To(ContainSubstring(`"command":["/runai/bin/runai-wrapper"]`))
+			Expect(string(manifest)).To(ContainSubstring(`"args":["--","echo"]`))
+		})
+
+		It("rejects a cluster that has not reported a wrapper image before queueing", func() {
+			reportedCluster.Status.Get().Config.Get().SetWorkflowWrapperImage("")
+			response, _ := workflowsService.CreateWorkflow(ctx, *createWorkflowRequest("wf-1", randoms.ProjectIdStr, randoms.ClusterId, "", ""))
+			Expect(response.Code).To(Equal(http.StatusServiceUnavailable))
+			Expect(managerMock.createRequest).To(BeNil())
+		})
+
+		It("does not queue a workflow when fetching the cluster configuration fails", func() {
+			clusterservice.SetMock(clientsclusterservice.NewSimpleMock().WithDefaultNodePool(randoms.ClusterId))
+			response, _ := workflowsService.CreateWorkflow(ctx, *createWorkflowRequest("wf-1", randoms.ProjectIdStr, randoms.ClusterId, "", ""))
+			Expect(response.Code).To(Equal(http.StatusServiceUnavailable))
+			Expect(managerMock.createRequest).To(BeNil())
 		})
 
 		It("generates the name from the requested prefix", func() {
@@ -236,7 +263,8 @@ var _ = Describe("workflows service validations", func() {
 		})
 
 		It("places a group's tasks in the group's node pools", func() {
-			clusterservice.SetMock(clientsclusterservice.NewSimpleMock().WithDefaultNodePool(randoms.ClusterId).WithNodePools(randoms.ClusterId, "robotics"))
+			clusterservice.SetMock(clientsclusterservice.NewSimpleMock().WithDefaultNodePool(randoms.ClusterId).
+				WithNodePools(randoms.ClusterId, "robotics").WithCluster(randoms.ClusterId, reportedCluster))
 			request := createWorkflowRequest("wf-1", randoms.ProjectIdStr, randoms.ClusterId, "", "")
 			request.Spec.Groups[0].NodePools = &[]string{"robotics"}
 
