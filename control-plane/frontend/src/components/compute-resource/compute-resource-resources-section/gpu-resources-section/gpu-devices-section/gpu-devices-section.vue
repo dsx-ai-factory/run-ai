@@ -4,12 +4,12 @@
 -->
 
 <template>
-  <section class="gpu-devices-section row items-center q-gutter-x-sm">
+  <section class="gpu-devices-section row items-center">
     <policy-number-input
       ref="devices"
       aid="gpu-devices-input"
       :rules="[validateDeviceCount]"
-      class="col-3 q-mr-lg"
+      class="col-3 gpu-devices-input"
       label="GPU devices"
       :min-value="0"
       :model-value="modelValue.gpuDevicesRequest"
@@ -27,7 +27,10 @@
       :tooltip="fractioningDisabledTooltip"
       aid="gpu-fraction-toggle"
     />
-    <runai-tooltip tooltip-text="Enable GPU fractioning to allocate a portion of the GPU memory to each device" />
+    <runai-tooltip
+      class="q-ml-sm"
+      tooltip-text="Enable GPU fractioning to allocate a portion of the GPU memory to each device"
+    />
   </section>
 </template>
 
@@ -168,6 +171,11 @@ export default defineComponent({
 </script>
 <style lang="scss" scoped>
 .gpu-devices-section {
-  margin-bottom: 30px;
+  margin-bottom: 18px;
+}
+
+.gpu-devices-input {
+  // Quasar insets the visible switch by 10px inside its click target.
+  margin-inline-end: calc(var(--space-xl, 26px) - 10px);
 }
 </style>
