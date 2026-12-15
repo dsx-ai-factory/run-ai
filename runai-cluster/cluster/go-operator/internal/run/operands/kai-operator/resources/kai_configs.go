@@ -42,8 +42,13 @@ func KAIConfigForRunaiConfig(
 		return nil, err
 	}
 
+	gpuSharingMode, err := gpuSharingModeFor(ctx, k8sReader)
+	if err != nil {
+		return nil, err
+	}
+
 	kaiConfig.Spec.Namespace = runaiConfig.GetNamespace()
-	kaiConfig.Spec.Global = convertKAIGlobal(runaiConfig)
+	kaiConfig.Spec.Global = convertKAIGlobal(runaiConfig, gpuSharingMode)
 	kaiConfig.Spec.Binder = convertBinderConfig(runaiConfig)
 	kaiConfig.Spec.PodGrouper = convertPodGrouperConfig(runaiConfig)
 	kaiConfig.Spec.QueueController = convertQueueControllerConfig(runaiConfig)
