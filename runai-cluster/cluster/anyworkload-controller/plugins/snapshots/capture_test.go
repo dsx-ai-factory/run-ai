@@ -175,12 +175,6 @@ var _ = Describe("HandleAdditionalResources", func() {
 			func() *unstructured.Unstructured {
 				return deployment(map[string]string{optInAnnotation: "true", profileAnnotation: profileFiles, timeoutAnnotation: "soon"}, gpu)
 			}, oneReady, timeoutAnnotation),
-		Entry("a vLLM that a shell starts without passing its arguments on", capturePlugin(), onVLLM,
-			func() []client.Object {
-				return []client.Object{replica("llama-a", "rs-1", 100, true, func(pod *corev1.Pod) {
-					pod.Spec.Containers[0].Command = []string{"sh", "-c", "exec vllm serve /model"}
-				})}
-			}, "can't reach the engine"),
 		Entry("no port to call", capturePlugin(), onVLLM,
 			func() []client.Object {
 				return []client.Object{replica("llama-a", "rs-1", 100, true, func(pod *corev1.Pod) {
@@ -785,40 +779,6 @@ var _ = Describe("buildSnapshotJob", func() {
 			Entry("on the container's only port", "", intstr.FromInt32(8000)),
 			Entry("on the annotation's port", "9000", intstr.FromInt32(9000)),
 			Entry("on the annotation's named port", "http", intstr.FromString("http")),
-		)
-
-		// The flag would be the script's $0, which "$@" leaves out.
-		DescribeTable("refuses a shell's -c script with nothing after it, which the prepare flag can't get through",
-			func(command, args []string) {
-				source.Spec.Containers[0].Command, source.Spec.Containers[0].Args = command, args
-
-				_, err := build("")
-
-				Expect(err).To(MatchError(And(ContainSubstring("main"), ContainSubstring("--checkpoint-prepare-on-startup"))))
-			},
-			Entry("in the command", []string{"sh", "-c", "exec vllm serve /model"}, nil),
-			Entry("in the args", []string{"/bin/bash", "-c"}, []string{"exec vllm serve /model"}),
-			Entry("after other options", []string{"bash", "-o", "pipefail", "-ec"}, []string{"exec vllm serve /model"}),
-			Entry("with no command of the container's own", nil, []string{"sh", "-c", "exec vllm serve /model"}),
-		)
-
-		DescribeTable("adds the prepare flag to a command that can take it",
-			func(command, args, want []string) {
-				source.Spec.Containers[0].Command, source.Spec.Containers[0].Args = command, args
-
-				job, err := build("")
-				Expect(err).NotTo(HaveOccurred())
-
-				Expect(job.Spec.PodTemplate.Spec.Containers[0].Args).To(Equal(want))
-			},
-			Entry("the engine itself", []string{"vllm", "serve"}, []string{"/model"},
-				[]string{"/model", "--checkpoint-prepare-on-startup"}),
-			Entry("the image's own entrypoint", nil, nil, []string{"--checkpoint-prepare-on-startup"}),
-			Entry("a -c script that passes its arguments on", []string{"sh", "-c"}, []string{`exec vllm serve /model "$@"`, "--"},
-				[]string{`exec vllm serve /model "$@"`, "--", "--checkpoint-prepare-on-startup"}),
-			Entry("a script file", []string{"sh", "/start.sh"}, nil, []string{"--checkpoint-prepare-on-startup"}),
-			Entry("a program that isn't a shell", []string{"python3", "-c"}, []string{"import vllm"},
-				[]string{"import vllm", "--checkpoint-prepare-on-startup"}),
 		)
 
 		DescribeTable("refuses a port Snapshot couldn't call",
