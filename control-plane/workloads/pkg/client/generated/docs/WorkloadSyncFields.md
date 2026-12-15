@@ -24,6 +24,7 @@ Name | Type | Description | Notes
 **Phase** | [**Phase**](Phase.md) |  | 
 **Source** | [**Source**](Source.md) |  | 
 **Conditions** | Pointer to [**[]Condition**](Condition.md) |  | [optional] 
+**UpdateResult** | Pointer to [**NullableWorkloadUpdateReport**](WorkloadUpdateReport.md) |  | [optional]
 **PhaseMessage** | Pointer to **string** |  | [optional] 
 **K8sPhase** | **string** |  | 
 **RequestedPods** | Pointer to [**RequestedPods**](RequestedPods.md) |  | [optional] 
@@ -516,6 +517,41 @@ SetConditions sets Conditions field to given value.
 
 HasConditions returns a boolean if a field has been set.
 
+### GetUpdateResult
+
+`func (o *WorkloadSyncFields) GetUpdateResult() WorkloadUpdateReport`
+
+GetUpdateResult returns the UpdateResult field if non-nil, zero value otherwise.
+
+### GetUpdateResultOk
+
+`func (o *WorkloadSyncFields) GetUpdateResultOk() (*WorkloadUpdateReport, bool)`
+
+GetUpdateResultOk returns a tuple with the UpdateResult field if it's non-nil, zero value otherwise
+and a boolean to check if the value has been set.
+
+### SetUpdateResult
+
+`func (o *WorkloadSyncFields) SetUpdateResult(v WorkloadUpdateReport)`
+
+SetUpdateResult sets UpdateResult field to given value.
+
+### HasUpdateResult
+
+`func (o *WorkloadSyncFields) HasUpdateResult() bool`
+
+HasUpdateResult returns a boolean if a field has been set.
+
+### SetUpdateResultNil
+
+`func (o *WorkloadSyncFields) SetUpdateResultNil(b bool)`
+
+ SetUpdateResultNil sets the value for UpdateResult to be an explicit nil
+
+### UnsetUpdateResult
+`func (o *WorkloadSyncFields) UnsetUpdateResult()`
+
+UnsetUpdateResult ensures that no value is present for UpdateResult, not even an explicit nil
 ### GetPhaseMessage
 
 `func (o *WorkloadSyncFields) GetPhaseMessage() string`

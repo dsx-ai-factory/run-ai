@@ -24,6 +24,14 @@ describe("complete department peer totals", () => {
     expect(completePeerSchedulingTotals(unknown, { excludeId: "hidden" }).all.rawWeightsSum).toBe(2);
     expect(completePeerSchedulingTotals(rows, { rawWeightsAvailable: false }).all.rawWeightsSum).toBeUndefined();
   });
+  it("counts a negative weight as zero", () => {
+    expect(
+      completePeerSchedulingTotals([
+        { id: "a", weight: -1 },
+        { id: "b", weight: 2 },
+      ]).all.rawWeightsSum,
+    ).toBe(2);
+  });
   it("counts stored fractional weights on reopened custom pools", () => {
     const peers = [{ id: "a", weight: 1.5 }];
     expect(completePeerSchedulingTotals(peers).all.rawWeightsSum).toBe(1.5);

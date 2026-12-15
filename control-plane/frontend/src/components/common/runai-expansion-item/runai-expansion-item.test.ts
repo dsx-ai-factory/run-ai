@@ -6,9 +6,38 @@
 import { describe, expect, it } from "vitest";
 import { mount } from "@vue/test-utils";
 import { Quasar } from "quasar";
+import { ref } from "vue";
 import { RunaiExpansionItem } from "./index";
+import { RunaiViewOnlyBadge, VIEW_ONLY_SECTIONS_KEY } from "@/components/common/runai-view-only-badge";
 
 describe("runai-expansion-item", () => {
+  describe("view-only badge", () => {
+    const mountWithViewOnly = (provided?: boolean) =>
+      mount(RunaiExpansionItem, {
+        global: {
+          plugins: [Quasar],
+          provide: provided === undefined ? {} : { [VIEW_ONLY_SECTIONS_KEY as symbol]: ref(provided) },
+        },
+        props: { label: "Projects", defaultOpened: true },
+        slots: { default: "<div>content</div>" },
+      });
+
+    it("shows the badge in the header when the form marks its sections view-only", () => {
+      const cmp = mountWithViewOnly(true);
+
+      expect(cmp.findComponent(RunaiViewOnlyBadge).exists()).toBe(true);
+      expect(cmp.find(".runai-expansion-header").text()).toContain("View only");
+      expect(cmp.find(".runai-expansion-header").text()).toContain("You can only view this page");
+    });
+
+    it.each([
+      { name: "the form marks them editable", provided: false },
+      { name: "no form provides it", provided: undefined },
+    ])("hides the badge when $name", ({ provided }) => {
+      expect(mountWithViewOnly(provided).findComponent(RunaiViewOnlyBadge).exists()).toBe(false);
+    });
+  });
+
   it("should not display the content when there is not default slot", async () => {
     const slotContent = "the content inside the card";
     const subheader = "<div>this is the subheader</div>";

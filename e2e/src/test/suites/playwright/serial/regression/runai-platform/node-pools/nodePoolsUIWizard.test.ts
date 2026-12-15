@@ -32,7 +32,7 @@ test.describe(`Node pools UI wizard, tags: ${tags.tool.ui} ${tags.resource.nodep
         await name.fill('unsaved-wizard-draft');
         const exit = page.getByRole('button', { name: 'Leave this page', exact: true });
         await exit.click();
-        await page.getByRole('button', { name: 'Stay On Page', exact: true }).click();
+        await page.getByRole('button', { name: 'Stay on page', exact: true }).click();
         await expect(name).toHaveValue('unsaved-wizard-draft');
         await exit.click();
         await page.getByRole('button', { name: 'Leave', exact: true }).click();
