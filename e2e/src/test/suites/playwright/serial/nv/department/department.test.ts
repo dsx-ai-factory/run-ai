@@ -17,9 +17,10 @@ import {
     supportedFrom,
     SupportedVersions
 } from '../../../../../../modules/helpers/utils/SupporetedEnvsUtils';
-import { test, expect } from '@playwright/test';
+import { test, expect, TestInfo } from '@playwright/test';
 import { runaiCliV2 } from '../../../../../../modules/cli';
 import { ProjectPageV2 } from '../../../../../../modules/ui/runaiV2/pages/ProjectPageV2';
+import { skipPlaywrightTest } from '../../../../../../modules/helpers/utils/SkippedTestUtils';
 
 test.describe(`Department E2E Tests, tags: ${tags.teams.loong} ${tags.tool.ui} ${tags.resource.department}`, () => {
     supportedFrom(SupportedVersions.V2_20)(function () {
@@ -68,7 +69,13 @@ test.describe(`Department E2E Tests, tags: ${tags.teams.loong} ${tags.tool.ui} $
             createdProjectIds = [];
         });
 
-        test('T3929487: Department administrator can list all projects under the department', async () => {
+        test('T3929487: Department administrator can list all projects under the department', async ({}, testInfo: TestInfo) => {
+            skipPlaywrightTest(
+                test,
+                testInfo,
+                'Drives the V2 project form steps, which the V3 form replaces'
+            );
+
             videoName = 'dept-admin-list-projects';
             const projectNames: string[] = [];
 

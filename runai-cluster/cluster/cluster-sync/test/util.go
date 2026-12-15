@@ -53,6 +53,7 @@ import (
 
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/cluster-sync/pkg/config"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/cluster-sync/pkg/constants"
+	argov1alpha1 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/cluster-sync/pkg/thirdpartyapi/argo/v1alpha1"
 	runaijobv1 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1alpha1"
 	v2 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v2"
@@ -1199,6 +1200,7 @@ func GetTestScheme() *runtime.Scheme {
 		_ = kartav1alpha1.AddToScheme(scheme)
 		_ = kaiorg.AddToScheme(scheme)
 		_ = nrtv1alpha2.AddToScheme(scheme)
+		_ = argov1alpha1.AddToScheme(scheme)
 	})
 	return scheme
 }

@@ -159,11 +159,11 @@
             :policy="policy?.policyData"
             :support-multi-fraction-gpu="supportMultiFractionGpu"
             :cluster-id="modelValue.clusterId"
+            :project-id="gpuInventoryProjectId"
             :auto-scale-options="clusterConfig.autoScaleOptions"
             :support-tolerations="supportTolerations"
             :support-linking="uiState.isWorkloadTemplate"
             :is-linked="!!sectionTemplates.selectedTemplates['compute-resource'].isLinked"
-            section-sub-title="Set the resources for each replica"
             @load-section-templates="$emit(EEmitName.DisplayComputesList)"
             @update="handleWorkloadSpecUpdate"
             @reset="
@@ -445,6 +445,9 @@ const InferenceSubmitForm = defineComponent({
     }
   },
   computed: {
+    gpuInventoryProjectId(): string | undefined {
+      return scopeUtil.getGpuInventoryProject(this.modelValue, !!this.uiState.isWorkloadTemplate);
+    },
     allowedScopes(): PermittedScopes {
       return this.workloadTemplateStore.actionPermissionsByScopes[Action.Create];
     },

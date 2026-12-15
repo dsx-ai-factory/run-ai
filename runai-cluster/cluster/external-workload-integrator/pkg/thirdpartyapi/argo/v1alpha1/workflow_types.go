@@ -53,7 +53,12 @@ type WorkflowSpec struct {
 
 type Template struct {
 	Name      string            `json:"name,omitempty"`
+	Metadata  Metadata          `json:"metadata,omitempty"`
 	Container *corev1.Container `json:"container,omitempty"`
+}
+
+type Metadata struct {
+	Labels map[string]string `json:"labels,omitempty"`
 }
 
 type WorkflowStatus struct {
@@ -82,11 +87,12 @@ const (
 )
 
 type NodeStatus struct {
-	Name       string      `json:"name,omitempty"`
-	Type       NodeType    `json:"type,omitempty"`
-	Phase      NodePhase   `json:"phase,omitempty"`
-	Message    string      `json:"message,omitempty"`
-	FinishedAt metav1.Time `json:"finishedAt,omitempty"`
+	Name         string      `json:"name,omitempty"`
+	Type         NodeType    `json:"type,omitempty"`
+	TemplateName string      `json:"templateName,omitempty"`
+	Phase        NodePhase   `json:"phase,omitempty"`
+	Message      string      `json:"message,omitempty"`
+	FinishedAt   metav1.Time `json:"finishedAt,omitempty"`
 }
 
 type Conditions []Condition

@@ -25,6 +25,7 @@ type ClientInterface interface {
 	CreateWorkload(ctx context.Context, workload workloadsApi.WorkloadCreationFields) (*workloadsApi.Workload, *workloadsApi.Error)
 	CreateWorkloadActions(ctx context.Context, request workloadsApi.CreateWorkloadActionsRequest) *workloadsApi.Error
 	SaveManifestSnapshot(ctx context.Context, workloadId string, updateCount int64, snapshot workloadsApi.ManifestSnapshotRequest) *workloadsApi.Error
+	GetManifestSnapshot(ctx context.Context, workloadId string, updateCount int64) (*workloadsApi.ManifestSnapshotResponse, *workloadsApi.Error)
 
 	CountWorkloads(ctx context.Context, filter []string, search string, includeDeleted bool, precise bool) (int64, *workloadsApi.Error)
 

@@ -19,7 +19,7 @@ products:
     versions:
       - display-name: "v3.0"
         slug: v3.0
-        path: products/self-hosted.yml
+        ref: release-3.0
       - display-name: "v2.26"
         slug: v2.26
         path: archived-versions.yml
@@ -35,7 +35,7 @@ products:
     versions:
       - display-name: "v3.0"
         slug: v3.0
-        path: products/multi-tenant.yml
+        ref: release-3.0
       - display-name: "v2.26"
         slug: v2.26
         path: archived-versions.yml

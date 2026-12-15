@@ -94,10 +94,11 @@ func NewWorkflowComposer(workloadType string, workloadName string, projectName s
 }
 
 // Compose translates the workflow spec into an Argo Workflow. Each task becomes a container template, a group of several
-// tasks also becomes a DAG template of its tasks, and the workflow's main DAG runs the groups by their dependencies.
+// tasks also becomes a DAG template of its tasks, and the workflow's main DAG runs the groups by their dependencies,
+// after the resource tasks that create the PodGroup and the Service of each group of several tasks.
 func (wc *WorkflowComposer) Compose(src *workloadsApi.WorkflowSpecSpec, target *WorkflowTarget) func() *workloadsApi.Error {
 	return func() *workloadsApi.Error {
-		if validationErr := validateWorkflowSpec(src); validationErr != nil {
+		if validationErr := validateWorkflowSpec(wc.fc.WorkloadName, src); validationErr != nil {
 			return validationErr
 		}
 
@@ -172,6 +173,30 @@ func (wc *WorkflowComposer) composeTemplates(src *workloadsApi.WorkflowSpecSpec,
 			if len(tasksTemplates) == 1 {
 				groupTask.Template = tasksTemplates[0].Name
 			} else {
+				resourcesTemplates := make([]wfv1.Template, 2)
+				runner.Batch(
+					wc.composeGroupPodGroup(src, group, &target.Workflow, &resourcesTemplates[0]),
+					wc.composeGroupService(group, &target.Workflow, &resourcesTemplates[1]),
+				)
+				if err := runner.Error(); err != nil {
+					return err
+				}
+				// The resource tasks are in the main DAG rather than in the group's DAG, since a retry of the group runs
+				// its DAG again, and creating an object that exists fails. They wait for the group's dependencies, so that
+				// the PodGroup is created right before its pods: KRM's pod-group-assigner retries a PodGroup without pods
+				// as an error. The group keeps its own dependencies, which its progress lists.
+				dependencies := groupTask.Dependencies
+				groupTask.Dependencies = slices.Clone(dependencies)
+				for _, resourceTemplate := range resourcesTemplates {
+					main.DAG.Tasks = append(main.DAG.Tasks, wfv1.DAGTask{
+						Name:         resourceTemplate.Name,
+						Template:     resourceTemplate.Name,
+						Dependencies: dependencies,
+					})
+					groupTask.Dependencies = append(groupTask.Dependencies, resourceTemplate.Name)
+				}
+				groupsTemplates = append(groupsTemplates, resourcesTemplates...)
+
 				groupTemplate := wfv1.Template{Name: groupTemplatePrefix + groupName(group), DAG: &wfv1.DAGTemplate{}}
 				for taskIndex := range group.Tasks {
 					groupTemplate.DAG.Tasks = append(groupTemplate.DAG.Tasks, wfv1.DAGTask{
@@ -210,6 +235,8 @@ func (wc *WorkflowComposer) composeTaskTemplate(groupIndex int, group *workloads
 			wc.fc.CopyString(convutils.Ref(groupName(group)), &template.Metadata.Labels, composer.StringToMapString, workflowGroupLabel),
 			wc.fc.CopyString(&name, &template.Metadata.Labels, composer.StringToMapString, workflowTaskLabel),
 			wc.fc.ComposeAnnotations(task.Annotations, &template.Metadata.Annotations, composer.MapToMapString, nil),
+			// After the task's annotations, so that the task can't leave its group's PodGroup.
+			wc.composeJoinPodGroup(group, &template.Metadata.Annotations),
 
 			wc.fc.CopyString(task.Image.Get(), &container.Image, composer.StringToString, nil),
 			wc.fc.CopyString(composer.EnumToString(task.ImagePullPolicy.Get()), &container.ImagePullPolicy, composer.StringToString, nil),
@@ -219,6 +246,8 @@ func (wc *WorkflowComposer) composeTaskTemplate(groupIndex int, group *workloads
 			// After the task's environment variables, so that a variable that the task sets itself is kept.
 			wc.fc.ComposeHomeDirEnvVar(task.CreateHomeDir.Get(), &container.Env, composer.EnvVarsToK8sEnv, nil),
 			wc.composeWorkflowIdEnvVar(&container.Env, composer.EnvVarsToK8sEnv, nil),
+			wc.composeGroupHostsEnvVars(group, name, &container.Env, composer.EnvVarsToK8sEnv, nil),
+			wc.composeGroupHostname(group, name, &patch),
 			wc.fc.CopyString(task.WorkingDir.Get(), &container.WorkingDir, composer.StringToString, nil),
 			wc.fc.CopyBoolean(task.Stdin.Get(), &container.Stdin, composer.BoolToBool, nil),
 			wc.fc.CopyBoolean(task.Tty.Get(), &container.TTY, composer.BoolToBool, nil),

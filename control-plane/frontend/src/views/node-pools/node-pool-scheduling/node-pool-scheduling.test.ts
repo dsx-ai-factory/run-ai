@@ -2,6 +2,8 @@
  * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
  * SPDX-License-Identifier: Apache-2.0
  */
+import { UnsavedChangesDialog } from "@/components/org-unit/v2/common/unsaved-changes-dialog";
+import { PROPORTIONAL_CAPABILITIES } from "@/models/scheduling-mode.model";
 import { mount, flushPromises } from "@vue/test-utils";
 import { createMemoryHistory, createRouter, RouterView } from "vue-router";
 import { createTestingPinia } from "@pinia/testing";
@@ -15,14 +17,15 @@ import { orgUnitService } from "@/services/control-plane/org-unit.service/org-un
 import { permissionService } from "@/services/authorization/permission.service/permission.service";
 import { nodePoolUtil } from "@/utils/node-pool.util/node-pool.util";
 const { createNodePoolDraft } = nodePoolUtil;
-import { NodePoolDepartmentTable as Table } from "@/components/node-pools/node-pool-department-table";
-import { GUARANTEED_QUOTA_CAPABILITIES, PROPORTIONAL_CAPABILITIES } from "@/models/node-pool.model";
+import { NodePoolDepartmentTable as Table } from "@/components/org-unit/v2/common/node-pool-department-table";
+import { GUARANTEED_QUOTA_CAPABILITIES } from "@/models/node-pool.model";
 import type { Nodepool } from "@/swagger-models/cluster-service-client";
 import { ForbiddenError, NotFoundError } from "@/models/http-response.model";
 import { requestToLeave } from "@/services/infra/router.service/router.service";
 import { ResourceType } from "@/swagger-models/authorization-client";
 import { usePermissionStore } from "@/stores/permissions.store";
 import { useAppStore } from "@/stores/app.store";
+import { useGuidedTourStore } from "@/stores/guided-tour.store";
 import { NODE_POOL_ROUTE_NAMES } from "@/router/node-pool.routes/node-pool.routes.names";
 
 vi.mock("@/services/control-plane/cluster.service/cluster.service", () => ({
@@ -267,7 +270,7 @@ describe("scheduling route", () => {
     wrapper.unmount();
   });
 
-  it("asks before leaving a dirty scheduling draft and navigates without saving on discard", async () => {
+  it("asks to save or discard a dirty draft on a stepper click, and navigates without saving on discard", async () => {
     vi.mocked(clusterService.getNodepool).mockResolvedValue(proportionalPool);
     const { wrapper, router } = await render(true, "editor");
     await flushPromises();
@@ -275,13 +278,14 @@ describe("scheduling route", () => {
     const topology = wrapper.get('[aid="wizard-step-item-topology"]');
     await topology.trigger("click");
     await flushPromises();
-    (document.querySelector('[aid="leave-page-modal-stay-btn"]') as HTMLButtonElement).click();
+    expect(document.querySelector('[aid="leave-page-modal-stay-btn"]')).toBeNull();
+    wrapper.findComponent(UnsavedChangesDialog).vm.$emit("update:model-value", false);
     await flushPromises();
     expect(router.currentRoute.value.fullPath).toBe("/node-pools/edit/one?stepName=scheduling");
     expect(wrapper.get('[aid="mode-guaranteed"]').attributes("aria-checked")).toBe("true");
     await topology.trigger("click");
     await flushPromises();
-    (document.querySelector('[aid="leave-page-modal-cancel-btn"]') as HTMLButtonElement).click();
+    wrapper.findComponent(UnsavedChangesDialog).vm.$emit("discard");
     await flushPromises();
     expect(router.currentRoute.value.query.stepName).toBe("topology");
     expect(clusterService.patchNodepool).not.toHaveBeenCalled();
@@ -333,6 +337,27 @@ describe("scheduling route", () => {
     expect(clusterService.createNodepool).not.toHaveBeenCalled();
     expect(clusterService.updateNodepool).not.toHaveBeenCalled();
     wrapper.unmount();
+  });
+
+  it("lets a waiting guided tour continue once the pool has loaded, or ends it when the pool can't load", async () => {
+    vi.mocked(clusterService.getNodepool).mockResolvedValue(pool);
+    const loaded = await render();
+    const tour = useGuidedTourStore();
+    tour.awaitingNodePoolScheduling = true;
+    await flushPromises();
+    expect(tour.nodePoolSchedulingReady).toHaveBeenCalledWith("one");
+    loaded.wrapper.unmount();
+
+    vi.mocked(clusterService.getNodepool).mockRejectedValueOnce(new Error("Service unavailable"));
+    const failed = await render();
+    const failedTour = useGuidedTourStore();
+    failedTour.awaitingNodePoolScheduling = true;
+    await flushPromises();
+    expect(failedTour.destroy).toHaveBeenCalled();
+    expect(failedTour.nodePoolSchedulingReady).not.toHaveBeenCalled();
+    dismissNotification("Node pool couldn't be loaded");
+    await vi.waitFor(() => expect(findNotification("Node pool couldn't be loaded")).toBeUndefined());
+    failed.wrapper.unmount();
   });
 
   it("dismisses a load failure without reloading or showing stale data", async () => {

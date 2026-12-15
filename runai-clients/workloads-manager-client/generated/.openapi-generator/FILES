@@ -89,7 +89,14 @@ docs/SystemInfo.md
 docs/Toleration.md
 docs/TolerationEffect.md
 docs/TolerationOperator.md
+docs/WorkloadConfigurationSnapshot.md
 docs/WorkloadRunStateRequest.md
+docs/WorkloadUpdateInfo.md
+docs/WorkloadUpdateReport.md
+docs/WorkloadUpdateReportEntry.md
+docs/WorkloadUpdateReportState.md
+docs/WorkloadUpdateState.md
+docs/WorkloadUpdateStatus.md
 docs/WorkloadV2.md
 docs/WorkloadV2Configuration.md
 docs/WorkloadV2ConfigurationInferenceRouting.md
@@ -99,6 +106,7 @@ docs/WorkloadV2Metadata.md
 docs/WorkloadV2MetadataAutoFill.md
 docs/WorkloadV2MetadataCreateParams.md
 docs/WorkloadV2MetadataResponse.md
+docs/WorkloadV2MetadataUpdateConfiguration.md
 docs/WorkloadV2MetadataUpdateParams.md
 docs/WorkloadV2SyncInfo.md
 docs/WorkloadV2SyncStatus.md
@@ -204,7 +212,14 @@ model_system_info.go
 model_toleration.go
 model_toleration_effect.go
 model_toleration_operator.go
+model_workload_configuration_snapshot.go
 model_workload_run_state_request.go
+model_workload_update_info.go
+model_workload_update_report.go
+model_workload_update_report_entry.go
+model_workload_update_report_state.go
+model_workload_update_state.go
+model_workload_update_status.go
 model_workload_v2.go
 model_workload_v2_configuration.go
 model_workload_v2_configuration_inference_routing.go
@@ -214,6 +229,7 @@ model_workload_v2_metadata.go
 model_workload_v2_metadata_auto_fill.go
 model_workload_v2_metadata_create_params.go
 model_workload_v2_metadata_response.go
+model_workload_v2_metadata_update_configuration.go
 model_workload_v2_metadata_update_params.go
 model_workload_v2_sync_info.go
 model_workload_v2_sync_status.go

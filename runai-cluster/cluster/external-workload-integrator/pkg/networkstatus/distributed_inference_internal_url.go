@@ -27,6 +27,17 @@ const (
 	defaultHTTPServicePort           = int32(80)
 )
 
+// networkingInputService is a Service of the WorkloadRunner networking input.
+type networkingInputService struct {
+	name string
+	// authProxyName is the Service the networking plugin puts in front of name
+	// when protected is set. It is empty for the legacy networking shape.
+	authProxyName string
+	// protected reports that the networking input has auth on the Service, so
+	// callers must go through the auth proxy and the Service itself skips the auth check.
+	protected bool
+}
+
 // reconcileDistributedInferenceInternalURL publishes the cluster-local URL owned by an
 // internal-only distributed-inference networking instruction. ExternalWorkload.spec.urls
 // is the EWI-owned URL carrier consumed by cluster-sync and endpoint discovery.
@@ -53,7 +64,7 @@ func (n *NetworkStatusUpdater) reconcileDistributedInferenceInternalURL(
 		return fmt.Errorf("get WorkloadRunner %s/%s: %w", externalWorkload.Namespace, workloadRunnerName, err)
 	}
 
-	serviceNames, hasExternalAccess, err := distributedInferenceNetworkingInput(workloadRunner)
+	services, hasExternalAccess, err := distributedInferenceNetworkingInput(workloadRunner)
 	if err != nil {
 		return fmt.Errorf("read WorkloadRunner %s/%s networking input: %w",
 			externalWorkload.Namespace, workloadRunnerName, err)
@@ -62,11 +73,11 @@ func (n *NetworkStatusUpdater) reconcileDistributedInferenceInternalURL(
 	desiredURLs := preserveHigherPriorityDistributedInferenceURLs(
 		externalWorkload.Spec.Urls,
 		externalWorkload.Namespace,
-		serviceNames,
+		services,
 	)
 	if len(desiredURLs) == 0 && !hasExternalAccess {
 		desiredURL, err := n.distributedInferenceInternalServiceURL(
-			ctx, externalWorkload.Namespace, serviceNames)
+			ctx, externalWorkload.Namespace, services)
 		if err != nil {
 			return err
 		}
@@ -91,9 +102,12 @@ func (n *NetworkStatusUpdater) reconcileDistributedInferenceInternalURL(
 // distributedInferenceNetworkingInput normalizes the two networking input shapes
 // supported by the WorkloadRunner networking plugin. Generated-native workloads use
 // the run.ai/endpoints annotation, while older clients use spec.instructions.networking.
+// A Service is protected when the plugin puts an auth proxy in front of it: the Service
+// has auth and its endpoint has no inference routing. The internal URL is published only
+// without external access, which inference routing requires, so auth alone decides here.
 func distributedInferenceNetworkingInput(
 	workloadRunner *dromosv1alpha1.WorkloadRunner,
-) ([]string, bool, error) {
+) ([]networkingInputService, bool, error) {
 	var legacyNetworking *dromosv1alpha1.NetworkingConfig
 	if workloadRunner.Spec.Instructions != nil {
 		legacyNetworking = workloadRunner.Spec.Instructions.Networking
@@ -109,7 +123,7 @@ func distributedInferenceNetworkingInput(
 	}
 
 	if endpointConfig != nil {
-		serviceNames := make([]string, 0)
+		services := make([]networkingInputService, 0)
 		hasExternalAccess := false
 		for i := range endpointConfig.Endpoints {
 			endpoint := &endpointConfig.Endpoints[i]
@@ -122,41 +136,54 @@ func distributedInferenceNetworkingInput(
 				} else if service.Ref != nil {
 					serviceName = service.Ref.Name
 				}
-				serviceNames = appendUniqueServiceName(serviceNames, serviceName)
+				services = appendUniqueService(services, networkingInputService{
+					name:          serviceName,
+					authProxyName: endpoints.AuthProxyName(serviceName),
+					protected:     service.Auth != nil,
+				})
 			}
 		}
-		return serviceNames, hasExternalAccess, nil
+		return services, hasExternalAccess, nil
 	}
 
 	if legacyNetworking == nil {
 		return nil, false, nil
 	}
-	serviceNames := make([]string, 0, len(legacyNetworking.Services))
+	services := make([]networkingInputService, 0, len(legacyNetworking.Services))
 	for i := range legacyNetworking.Services {
-		serviceNames = appendUniqueServiceName(serviceNames, configuredServiceName(legacyNetworking.Services[i]))
+		// The legacy shape rejects auth without external access at admission, so
+		// a legacy Service never has an internal URL behind an auth proxy.
+		services = appendUniqueService(services, networkingInputService{
+			name: configuredServiceName(legacyNetworking.Services[i]),
+		})
 	}
-	return serviceNames, legacyNetworking.ExternalAccess != nil, nil
+	return services, legacyNetworking.ExternalAccess != nil, nil
 }
 
-func appendUniqueServiceName(serviceNames []string, serviceName string) []string {
-	if serviceName == "" || slices.Contains(serviceNames, serviceName) {
-		return serviceNames
+func appendUniqueService(
+	services []networkingInputService,
+	service networkingInputService,
+) []networkingInputService {
+	if service.name == "" || slices.ContainsFunc(services, func(existing networkingInputService) bool {
+		return existing.name == service.name
+	}) {
+		return services
 	}
-	return append(serviceNames, serviceName)
+	return append(services, service)
 }
 
 func (n *NetworkStatusUpdater) distributedInferenceInternalServiceURL(
 	ctx context.Context,
 	namespace string,
-	serviceNames []string,
+	services []networkingInputService,
 ) (string, error) {
-	for _, serviceName := range serviceNames {
+	for _, configured := range services {
 		service := &corev1.Service{}
-		if err := n.cachedClient.Get(ctx, types.NamespacedName{Name: serviceName, Namespace: namespace}, service); err != nil {
+		if err := n.cachedClient.Get(ctx, types.NamespacedName{Name: configured.name, Namespace: namespace}, service); err != nil {
 			if apierrors.IsNotFound(err) {
 				continue
 			}
-			return "", fmt.Errorf("get Service %s/%s: %w", namespace, serviceName, err)
+			return "", fmt.Errorf("get Service %s/%s: %w", namespace, configured.name, err)
 		}
 		if service.Spec.Type != corev1.ServiceTypeClusterIP {
 			continue
@@ -166,25 +193,36 @@ func (n *NetworkStatusUpdater) distributedInferenceInternalServiceURL(
 			if port.Name != distributedInferenceServicePort || port.Port <= 0 {
 				continue
 			}
-			host := fmt.Sprintf("%s.%s.svc.cluster.local", service.Name, namespace)
-			if port.Port != defaultHTTPServicePort {
-				host = fmt.Sprintf("%s:%d", host, port.Port)
+			if configured.protected {
+				return clusterLocalServiceURL(configured.authProxyName, namespace, endpoints.AuthProxyServicePort), nil
 			}
-			return "http://" + host, nil
+			return clusterLocalServiceURL(service.Name, namespace, port.Port), nil
 		}
 	}
 
 	return "", nil
 }
 
+func clusterLocalServiceHost(serviceName, namespace string) string {
+	return fmt.Sprintf("%s.%s.svc.cluster.local", serviceName, namespace)
+}
+
+func clusterLocalServiceURL(serviceName, namespace string, port int32) string {
+	host := clusterLocalServiceHost(serviceName, namespace)
+	if port != defaultHTTPServicePort {
+		host = fmt.Sprintf("%s:%d", host, port)
+	}
+	return protocolHTTP + "://" + host
+}
+
 func preserveHigherPriorityDistributedInferenceURLs(
 	existingURLs []string,
 	namespace string,
-	serviceNames []string,
+	services []networkingInputService,
 ) []string {
 	preservedURLs := make([]string, 0, len(existingURLs))
 	for _, existingURL := range existingURLs {
-		if !isManagedDistributedInferenceURL(existingURL, namespace, serviceNames) {
+		if !isManagedDistributedInferenceURL(existingURL, namespace, services) {
 			preservedURLs = append(preservedURLs, existingURL)
 		}
 	}
@@ -208,7 +246,7 @@ func configuredServiceName(configuredService dromosv1alpha1.NetworkingServiceIte
 func isManagedDistributedInferenceURL(
 	rawURL string,
 	namespace string,
-	serviceNames []string,
+	services []networkingInputService,
 ) bool {
 	parsedURL, err := url.Parse(rawURL)
 	if err != nil || parsedURL.Scheme != protocolHTTP || parsedURL.User != nil ||
@@ -216,8 +254,14 @@ func isManagedDistributedInferenceURL(
 		return false
 	}
 
-	for _, serviceName := range serviceNames {
-		if parsedURL.Hostname() == fmt.Sprintf("%s.%s.svc.cluster.local", serviceName, namespace) {
+	// Both addresses are managed whatever the current auth setting is, so the
+	// URL published before auth was added or removed is replaced.
+	for _, service := range services {
+		if parsedURL.Hostname() == clusterLocalServiceHost(service.name, namespace) {
+			return true
+		}
+		if service.authProxyName != "" &&
+			parsedURL.Hostname() == clusterLocalServiceHost(service.authProxyName, namespace) {
 			return true
 		}
 	}

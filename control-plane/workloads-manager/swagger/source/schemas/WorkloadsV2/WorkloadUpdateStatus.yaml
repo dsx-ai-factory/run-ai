@@ -1,0 +1,16 @@
+type: object
+description: Result of the latest requested configuration.
+required:
+  - updateCount
+  - state
+properties:
+  updateCount:
+    $ref: "../../../../../infra/openapi/docs/schemas/sync/UpdateCount.yaml"
+  state:
+    $ref: "./WorkloadUpdateState.yaml"
+  reason:
+    type: string
+    x-go-pointer: true
+  message:
+    type: string
+    x-go-pointer: true

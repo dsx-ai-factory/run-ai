@@ -11,14 +11,6 @@ Before you start, make sure:
 * You have created a [project](../../../platform-management/aiinitiatives/organization/projects.md) or have one created for you.
 * The project has an assigned quota of at least 1 GPU.
 
-<Note>
-
-**Note**
-
-Flexible workload submission is enabled by default. If unavailable, contact your administrator to enable it under **General settings** → Workloads → Flexible workload submission.
-
-</Note>
-
 ## Step 1: Logging In
 
 <Tabs>
@@ -51,7 +43,7 @@ To use the API, you will need to obtain a token as shown in [API authentication]
 
 <Tabs>
 
-<Tab title="UI - Flexible">
+<Tab title="UI">
 
 1. Go to the Workload manager → Workloads
 2. Click **+NEW WORKLOAD** and select **Training**
@@ -71,42 +63,6 @@ To use the API, you will need to obtain a token as shown in [API authentication]
       * Optional: set the **CPU compute** per pod - 0.1 cores (default)
       * Optional: set the **CPU memory** per pod - 100 MB (default)
 12. Click **CREATE TRAINING**
-
-</Tab>
-
-<Tab title="UI - Original">
-
-1. Go to the Workload manager → Workloads
-2. Click **+NEW WORKLOAD** and select **Training**
-3. Select under which **cluster** to create the workload
-4. Select the **project** in which your workload will run
-5. Under **Workload architecture**, select **Standard**
-6. Select **Start from scratch** to launch a new workload quickly
-7. Enter a **name** for the standard training workload (if the name already exists in the project, you will be requested to submit a different name)
-8.  Click **CONTINUE**
-
-    In the next step:
-9.  Create an environment for your workload
-
-    * Click **+NEW ENVIRONMENT**
-    * Enter quick-start as the **name** for the environment. The name must be unique.
-    * Enter `kubeflow/pytorch-dist-mnist:latest` as the **Image URL**
-    * Set the runtime settings for the environment. Click **+COMMAND & ARGUMENTS** and enter the arguments - `--epochs 100`
-    * Click **CREATE ENVIRONMENT**
-
-    The newly created environment will be selected automatically
-10. Select the **‘one-gpu’** compute resource for your workload
-
-    * If ‘one-gpu’ is not displayed in the gallery, follow the below steps:
-      * Click **+NEW COMPUTE RESOURCE**
-      * Enter one-gpu as the **name** for the compute resource. The name must be unique.
-      * Set **GPU devices** per pod - 1
-      * Optional: set the **CPU compute per pod** - 0.1 cores (default)
-      * Optional: set the **CPU memory per pod** - 100 MB (default)
-      * Click **CREATE COMPUTE RESOURCE**
-
-    The newly created compute resource will be selected automatically
-11. Click **CREATE TRAINING**
 
 </Tab>
 

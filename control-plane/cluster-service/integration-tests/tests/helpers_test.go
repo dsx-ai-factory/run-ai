@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	openapi "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/client/generated"
 	"github.com/google/uuid"
@@ -51,4 +52,86 @@ func createCluster(t *testing.T, client *openapi.APIClient, name, version string
 		}
 	})
 	return cluster
+}
+
+func cleanupResult(t *testing.T, what string, resp *http.Response, err error, tolerated ...int) {
+	t.Helper()
+	if err == nil {
+		return
+	}
+	if resp != nil {
+		for _, code := range tolerated {
+			if resp.StatusCode == code {
+				return
+			}
+		}
+	}
+	t.Errorf("delete %s during cleanup: %v", what, err)
+}
+
+func createTestNodepool(t *testing.T, client *openapi.APIClient, clusterID, name string, topologyID *string) *openapi.Nodepool {
+	t.Helper()
+	fields := openapi.NewNodepoolCreateFields(name, "pool", name, clusterID)
+	if topologyID != nil {
+		fields.SetNetworkTopologyId(*topologyID)
+	}
+	nodepool, resp, err := client.NodePoolsAPI.CreateNodepool(context.Background()).NodepoolCreateFields(*fields).Execute()
+	require.NoError(t, err)
+	require.Equal(t, http.StatusCreated, resp.StatusCode)
+	t.Cleanup(func() {
+		_, resp, err := client.NodePoolsAPI.DeleteNodepool(context.Background(), nodepool.Id).Execute()
+		cleanupResult(t, "nodepool "+nodepool.Id, resp, err, http.StatusBadRequest, http.StatusNotFound)
+	})
+	return nodepool
+}
+
+func syncPoolPhases(t *testing.T, client *openapi.APIClient, clusterID string, deleteMissing bool, phases map[string]openapi.NodepoolPhase) {
+	t.Helper()
+	request := openapi.SyncNodepoolsStatusRequest{Nodepools: []openapi.NodepoolSyncFields{}}
+	request.SetDeleteMissing(deleteMissing)
+	for name, phase := range phases {
+		request.Nodepools = append(request.Nodepools, openapi.NodepoolSyncFields{
+			Name:   name,
+			Phase:  phase.Ptr(),
+			Status: &openapi.NodepoolSyncFieldsStatus{Nodes: []string{}},
+		})
+	}
+	resp, err := client.NodePoolsAPI.SyncNodepoolsStatus(context.Background(), clusterID).SyncNodepoolsStatusRequest(request).Execute()
+	require.NoError(t, err)
+	require.Equal(t, http.StatusNoContent, resp.StatusCode)
+}
+
+func putTestNode(t *testing.T, client *openapi.APIClient, clusterID, nodeName, nodepoolName string, gpu *openapi.GpuInfo, labels map[string]string) {
+	t.Helper()
+	info := openapi.NewNodeInfo("Ready", nodepoolName, time.Now().UTC())
+	if gpu != nil {
+		info.SetGpuInfo(*gpu)
+	}
+	if labels != nil {
+		info.SetLabels(labels)
+	}
+	resp, err := client.NodesAPI.UpsertNode(context.Background(), clusterID, nodeName).NodeInfo(*info).Execute()
+	require.NoError(t, err)
+	require.Equal(t, http.StatusNoContent, resp.StatusCode)
+	t.Cleanup(func() {
+		resp, err := client.NodesAPI.DeleteNode(context.Background(), clusterID, nodeName).Execute()
+		cleanupResult(t, "node "+nodeName, resp, err, http.StatusNotFound)
+	})
+}
+
+func createTestTopology(t *testing.T, client *openapi.APIClient, clusterID, name string) *openapi.NetworkTopology {
+	t.Helper()
+	request := openapi.NetworkTopologyCreateRequest{Name: name, Levels: []string{"rack", "host"}, ClusterId: clusterID}
+	topology, resp, err := client.NetworkTopologiesAPI.CreateNetworkTopology(context.Background()).NetworkTopologyCreateRequest(request).Execute()
+	require.NoError(t, err)
+	require.Equal(t, http.StatusCreated, resp.StatusCode)
+	t.Cleanup(func() {
+		resp, err := client.NetworkTopologiesAPI.DeleteNetworkTopology(context.Background(), topology.Id).Execute()
+		cleanupResult(t, "network topology "+topology.Id, resp, err, http.StatusNotFound)
+	})
+	return topology
+}
+
+func clusterFilter(clusterID string) []string {
+	return []string{"clusterId==" + clusterID}
 }

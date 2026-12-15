@@ -8,11 +8,19 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const batchDeleteReportsMock = vi.fn();
 const simulateMock = vi.fn();
 const departmentMock = vi.fn();
+const batchPatchProjectsMock = vi.fn();
+const batchPatchDepartmentsMock = vi.fn();
 
 vi.mock("@/services/infra/client-apis/org-unit-service-api/org-unit-service-api", () => ({
   orgUnitServiceApi: {
     orgUnitApi: { simulateNodePoolFairShare: (...args: unknown[]) => simulateMock(...args) },
-    departmentsApi: { getDepartment: (...args: unknown[]) => departmentMock(...args) },
+    departmentsApi: {
+      getDepartment: (...args: unknown[]) => departmentMock(...args),
+      batchPatchDepartmentNodePoolResources: (...args: unknown[]) => batchPatchDepartmentsMock(...args),
+    },
+    projectsApi: {
+      batchPatchProjectNodePoolResources: (...args: unknown[]) => batchPatchProjectsMock(...args),
+    },
     reportsApi: {
       batchDeleteReports: (...args: unknown[]) => batchDeleteReportsMock(...args),
     },
@@ -113,5 +121,46 @@ describe("orgUnitService scheduling API boundaries", () => {
     await expect(
       orgUnitService.getDepartmentSubordinateGpuQuota("a", { nodePoolId: "p", clusterId: "c" }),
     ).rejects.toThrow("Department does not belong to this cluster.");
+  });
+});
+
+describe("orgUnitService batch node pool patches", () => {
+  const request = { patchRequests: [{ orgUnitId: "p-1", nodePoolId: "17", resources: { gpu: { deserved: 4 } } }] };
+  const allRowsFailed = {
+    response: {
+      status: 500,
+      data: {
+        succeeded: [],
+        failed: [{ payload: request.patchRequests[0], message: "exceeds the department's quota" }],
+      },
+    },
+  };
+
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    batchPatchProjectsMock.mockReset().mockRejectedValue(allRowsFailed);
+    batchPatchDepartmentsMock.mockReset().mockRejectedValue(allRowsFailed);
+  });
+
+  it("returns the row failures when every row failed and the caller reports them", async () => {
+    await expect(
+      orgUnitService.batchPatchProjectNodePoolResources(request, { resolveRowFailures: true }),
+    ).resolves.toEqual(allRowsFailed.response.data);
+    await expect(
+      orgUnitService.batchPatchDepartmentNodePoolResources(request, { resolveRowFailures: true }),
+    ).resolves.toEqual(allRowsFailed.response.data);
+  });
+
+  it("still throws for callers that don't report row failures", async () => {
+    await expect(orgUnitService.batchPatchProjectNodePoolResources(request)).rejects.toBeDefined();
+    await expect(orgUnitService.batchPatchDepartmentNodePoolResources(request)).rejects.toBeDefined();
+  });
+
+  it("throws an error that carries no row failures", async () => {
+    batchPatchProjectsMock.mockRejectedValue({ response: { status: 500, data: { message: "boom" } } });
+
+    await expect(
+      orgUnitService.batchPatchProjectNodePoolResources(request, { resolveRowFailures: true }),
+    ).rejects.toBeDefined();
   });
 });

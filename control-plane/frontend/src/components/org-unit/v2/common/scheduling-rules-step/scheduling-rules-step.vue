@@ -19,13 +19,18 @@
       :show-save-button="!isSingleNodePool"
       prevent-top-padding-when-open
       hide-loading-skeleton
-      @save="handleSave"
+      @save="saveFromButton()"
     />
 
     <!-- Single node pool: show footer-style buttons (like first step) -->
     <q-card-section v-if="isSingleNodePool && !readOnly" class="row justify-end q-gutter-x-sm q-px-none">
       <q-btn flat color="primary" label="Close" @click="emit('close')" />
-      <q-btn color="primary" label="Save & Continue" :loading="loading" @click="handleSaveAndContinue" />
+      <q-btn
+        color="primary"
+        :label="isLastStep ? 'Save & Close' : 'Save & Continue'"
+        :loading="loading"
+        @click="saveFromButton(true)"
+      />
     </q-card-section>
   </div>
 </template>
@@ -54,6 +59,10 @@ export interface Props {
   readOnly?: boolean;
   /** When true, hides the inner save button and shows footer-style buttons instead */
   isSingleNodePool?: boolean;
+  /** When true, the footer-style save button closes the form instead of continuing */
+  isLastStep?: boolean;
+  /** When true, the rules count as saved only once the parent calls the payload's onSaved */
+  confirmsSave?: boolean;
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -64,12 +73,20 @@ const props = withDefaults(defineProps<Props>(), {
   loading: false,
   readOnly: false,
   isSingleNodePool: false,
+  isLastStep: false,
+  confirmsSave: false,
 });
 
 const emit = defineEmits<{
   (
     e: "save-scheduling-rules",
-    payload: { schedulingRules: SchedulingRules | null; nodeTypes?: NodeTypesPerWorkload; navigateAfterSave?: boolean },
+    payload: {
+      schedulingRules: SchedulingRules | null;
+      nodeTypes?: NodeTypesPerWorkload;
+      navigateAfterSave?: boolean;
+      onSaved?: () => void;
+      onFailed?: () => void;
+    },
   ): void;
   (e: "close"): void;
 }>();
@@ -144,19 +161,34 @@ watch(
   { immediate: true, deep: true },
 );
 
-const handleSave = (navigateAfterSave = false) => {
-  emit("save-scheduling-rules", {
-    schedulingRules: localSchedulingRules.value ? deepCopy(localSchedulingRules.value) : null,
-    nodeTypes: localNodeTypes.value ? deepCopy(localNodeTypes.value) : undefined,
-    navigateAfterSave,
+const handleSave = (navigateAfterSave = false): Promise<void> => {
+  const schedulingRules = cloneSchedulingRules(localSchedulingRules.value);
+  const nodeTypes = cloneNodeTypes(localNodeTypes.value);
+  const markSaved = () => {
+    savedSchedulingRules.value = cloneSchedulingRules(schedulingRules);
+    savedNodeTypes.value = cloneNodeTypes(nodeTypes);
+  };
+  if (!props.confirmsSave) {
+    emit("save-scheduling-rules", { schedulingRules, nodeTypes, navigateAfterSave });
+    markSaved();
+    return Promise.resolve();
+  }
+  return new Promise((resolve, reject) => {
+    emit("save-scheduling-rules", {
+      schedulingRules,
+      nodeTypes,
+      navigateAfterSave,
+      onSaved: () => {
+        markSaved();
+        resolve();
+      },
+      onFailed: () => reject(new Error("The scheduling rules weren't saved")),
+    });
   });
-  savedSchedulingRules.value = cloneSchedulingRules(localSchedulingRules.value);
-  savedNodeTypes.value = cloneNodeTypes(localNodeTypes.value);
 };
 
-const handleSaveAndContinue = () => {
-  handleSave(true);
-};
+// The parent already tells the user why a save failed.
+const saveFromButton = (navigateAfterSave = false) => handleSave(navigateAfterSave).catch(() => undefined);
 
 const handleDiscard = () => {
   localSchedulingRules.value = cloneSchedulingRules(savedSchedulingRules.value);

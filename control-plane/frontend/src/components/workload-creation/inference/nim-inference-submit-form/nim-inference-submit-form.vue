@@ -105,6 +105,7 @@
           />
 
           <hybrid-compute-resource-section
+            v-if="showModelResources"
             :key="`hc-${sectionTemplates.selectedTemplates['compute-resource'].sectionKey}`"
             :render-key="sectionTemplates.selectedTemplates['compute-resource'].renderKey.toString()"
             :selected-name="sectionTemplates.selectedComputeName"
@@ -114,6 +115,7 @@
             :policy="policy?.policyData"
             :support-multi-fraction-gpu="features.supportMultiFractionGpu"
             :cluster-id="modelValue.clusterId"
+            :project-id="gpuInventoryProjectId"
             :auto-scale-options="clusterConfig.autoScaleOptions"
             :support-tolerations="features.supportTolerations"
             :support-linking="uiState.isWorkloadTemplate"
@@ -131,6 +133,7 @@
           />
 
           <hybrid-data-source-section
+            v-if="showModelResources"
             :default-opened="dataSources.shouldOpenModelStoreSection"
             :workload-storage="modelValue.spec.storage"
             :policy-rules="policy?.policyData?.rules?.storage"
@@ -262,6 +265,7 @@ import { useWorkloadStore } from "@/stores/workload.store";
 import { useWorkloadTemplateStore } from "@/stores/workload-template.store";
 
 // utils
+import { inferenceWorkloadUtil } from "@/utils/inference-workload.util/inference-workload.util";
 import { scopeUtil } from "@/utils/scope.util";
 
 // validators
@@ -384,6 +388,15 @@ export default defineComponent({
     };
   },
   computed: {
+    gpuInventoryProjectId(): string | undefined {
+      return scopeUtil.getGpuInventoryProject(this.modelValue, !!this.uiState.isWorkloadTemplate);
+    },
+    showModelResources(): boolean {
+      return (
+        !!this.uiState.isWorkloadTemplate ||
+        !!inferenceWorkloadUtil.getNimModelSelection(this.modelValue.spec, this.uiState.uiState.selectedModelSource).name
+      );
+    },
     allowedScopes(): PermittedScopes {
       return this.workloadTemplateStore.actionPermissionsByScopes[Action.Create];
     },
