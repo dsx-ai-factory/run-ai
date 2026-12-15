@@ -44,6 +44,13 @@
                 <template v-if="resources?.gpus != null && resources.nodes !== 0">
                   <span class="capacity-number">{{ resources.gpus }}</span> <span class="capacity-unit">GPUs</span>
                 </template>
+                <q-spinner v-else-if="loading && !resources" size="24px" aria-label="Loading capacity" />
+                <span
+                  v-else-if="resources?.nodes || (!resources && pool.status?.nodes?.length)"
+                  class="capacity-number"
+                  aria-label="GPU capacity unavailable"
+                  >—</span
+                >
                 <span v-else class="capacity-number">Empty</span>
               </div>
               <div class="mode-selector">

@@ -5,11 +5,21 @@
 import { reactive, ref, watch, onScopeDispose } from "vue";
 import { clusterService } from "@/services/control-plane/cluster.service/cluster.service";
 import { ErrorAlert } from "@/utils/error-alert.util/error-alert.util";
-import { ConflictError } from "@/models/http-response.model";
+import { ConflictError, ForbiddenError, UnauthorizedError } from "@/models/http-response.model";
 import { deepCopy } from "@/utils/common.util";
 import { filterUtil } from "@/utils/filter.util/filter.util";
 import { NodepoolSortFilterFields, type Nodepool } from "@/swagger-models/cluster-service-client";
 import { nodePoolUtil } from "@/utils/node-pool.util/node-pool.util";
+
+const DISCOVERY_INTERVAL_MS = 2000;
+const DISCOVERY_TIMEOUT_MS = 60000;
+
+function hasDiscoveredNodes(pool: Nodepool) {
+  if (pool.phase === "Creating" || pool.phase === "Updating") return false;
+  if (pool.phase === "Empty") return true;
+  // An explicit zero during reconciliation is not confirmation of an empty pool.
+  return (pool.status?.nodes?.length ?? pool.gpuTypes?.length ?? 0) > 0;
+}
 
 export function useNodePoolForm(clusterId: string) {
   const draft = reactive(nodePoolUtil.createNodePoolDraft(clusterId));
@@ -28,8 +38,10 @@ export function useNodePoolForm(clusterId: string) {
   const created = ref<Nodepool>();
   let requestId = 0;
   let disposed = false;
+  let cancelDiscovery: (() => void) | undefined;
   onScopeDispose(() => {
     disposed = true;
+    cancelDiscovery?.();
     requestId++;
   });
   async function loadPools() {
@@ -72,16 +84,58 @@ export function useNodePoolForm(clusterId: string) {
       draft.labelValue = "";
     },
   );
-  async function create() {
+  function waitForNodes(pool: Nodepool): Promise<Nodepool | undefined> {
+    if (hasDiscoveredNodes(pool)) return Promise.resolve(pool);
+
+    return new Promise((resolve) => {
+      let retry: ReturnType<typeof setTimeout>;
+      const deadline = setTimeout(() => finish(), DISCOVERY_TIMEOUT_MS);
+      function finish(result?: Nodepool) {
+        clearTimeout(deadline);
+        clearTimeout(retry);
+        cancelDiscovery = undefined;
+        resolve(result);
+      }
+      const cancel = () => finish();
+      cancelDiscovery = cancel;
+      async function check() {
+        try {
+          const latest = await clusterService.getNodepool(pool.id);
+          if (cancelDiscovery !== cancel) return;
+          if (latest.phase === "Deleted" || latest.phase === "Deleting" || latest.phase === "MissingPrerequisites")
+            return finish();
+          if (hasDiscoveredNodes(latest)) return finish(latest);
+        } catch (error) {
+          if (cancelDiscovery !== cancel) return;
+          if (error instanceof ForbiddenError || error instanceof UnauthorizedError) return finish();
+        }
+        retry = setTimeout(check, DISCOVERY_INTERVAL_MS);
+      }
+      void check();
+    });
+  }
+  async function create({ waitForDiscovery = false } = {}) {
     if (submitting.value || loading.value || poolLookupFailed.value || !draft.clusterId || disposed) return;
-    if (created.value) return created.value;
     submitting.value = true;
     submitError.value = "";
+    try {
+      // Retrying discovery must never submit the creation request again.
+      if (!created.value) await submitPool();
+      if (disposed || !created.value) return;
+      if (!waitForDiscovery) return created.value;
+      const ready = await waitForNodes(created.value);
+      if (disposed || !ready) return;
+      created.value = ready;
+      return ready;
+    } finally {
+      submitting.value = false;
+    }
+  }
+  async function submitPool() {
     const payload = deepCopy(draft);
     try {
-      created.value = await clusterService.createNodepool(payload);
-      if (disposed) return;
-      return created.value;
+      const result = await clusterService.createNodepool(payload);
+      if (!disposed) created.value = result;
     } catch (error) {
       if (disposed) return;
       // Duplicate names currently arrive as a generic server error. Refresh the
@@ -93,8 +147,6 @@ export function useNodePoolForm(clusterId: string) {
       const context = ErrorAlert.failedCreateMessage(`node pool ${payload.name}`);
       const { message } = new ErrorAlert({ generalMessage: context }).getNotification(error);
       submitError.value = typeof message === "string" && message !== context ? `${context} ${message}` : context;
-    } finally {
-      submitting.value = false;
     }
   }
   return { draft, pools, loading, poolLookupFailed, submitError, submitting, created, nameConflict, loadPools, create };

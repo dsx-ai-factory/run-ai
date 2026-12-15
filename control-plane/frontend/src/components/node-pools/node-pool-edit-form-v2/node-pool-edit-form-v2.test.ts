@@ -17,7 +17,7 @@ import { eventEmitter } from "@/services/infra/event-emitter.service/event-emitt
 import { NAVIGATION_EVENTS } from "@/common/event.constant";
 import type { Nodepool } from "@/swagger-models/cluster-service-client";
 vi.mock("@/services/control-plane/cluster.service/cluster.service", () => ({
-  clusterService: { getNodepools: vi.fn().mockResolvedValue([]), createNodepool: vi.fn() },
+  clusterService: { getNodepool: vi.fn(), getNodepools: vi.fn().mockResolvedValue([]), createNodepool: vi.fn() },
 }));
 vi.mock("@/services/control-plane/node-labels.service/node-labels.service", () => ({
   nodeLabelsService: { keys: vi.fn().mockResolvedValue([]), values: vi.fn().mockResolvedValue([]) },
@@ -145,7 +145,7 @@ describe("Step 1 form", () => {
         discard ? { key: "Escape", keyCode: 27 } : { key: "Enter", keyCode: 13 },
       );
       await flushPromises();
-      vi.mocked(clusterService.createNodepool).mockResolvedValueOnce({ id: "new" } as Nodepool);
+      vi.mocked(clusterService.createNodepool).mockResolvedValueOnce({ id: "new", phase: "Empty" } as Nodepool);
       await create.trigger("click");
       await flushPromises();
       expect(clusterService.createNodepool).toHaveBeenCalledWith(
@@ -194,7 +194,7 @@ describe("Step 1 form", () => {
       expect(clusterService.createNodepool).not.toHaveBeenCalled();
       wrapper.getComponent(RunaiNameValidation).vm.$emit("update:modelValue", "new-pool");
       value.vm.$emit("update:modelValue", "free");
-      vi.mocked(clusterService.createNodepool).mockResolvedValueOnce({ id: "new" } as Nodepool);
+      vi.mocked(clusterService.createNodepool).mockResolvedValueOnce({ id: "new", phase: "Empty" } as Nodepool);
       await flushPromises();
       await create.trigger("click");
       await flushPromises();
@@ -248,7 +248,7 @@ describe("Step 1 form", () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     vi.mocked(clusterService.createNodepool)
       .mockRejectedValueOnce(new BadRequestError("This label is reserved by the cluster administrator"))
-      .mockResolvedValueOnce({ id: "created-pool", name: "valid-pool", clusterId: "cluster" } as never);
+      .mockResolvedValueOnce({ id: "created-pool", name: "valid-pool", clusterId: "cluster", phase: "Empty" } as never);
     const wrapper = renderForm("cluster");
     const notify = vi.spyOn(wrapper.vm.$q, "notify").mockImplementation(() => () => {});
     await flushPromises();
@@ -300,6 +300,74 @@ describe("Step 1 form", () => {
     expect(clusterService.createNodepool).not.toHaveBeenCalled();
     wrapper.unmount();
   });
+  it.each(["continue", "close", "retry"])(
+    "keeps the label and spinner on the clicked %s action and prevents duplicate submission",
+    async (target) => {
+      const wrapper = renderForm("cluster");
+      const notify = vi.spyOn(wrapper.vm.$q, "notify").mockImplementation(() => () => {});
+      let finish!: (pool: Nodepool) => void;
+      let discover!: (pool: Nodepool) => void;
+      const pool = { id: "new", name: "training", phase: "Creating" } as Nodepool;
+      vi.mocked(clusterService.createNodepool).mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            finish = resolve;
+          }),
+      );
+      vi.mocked(clusterService.getNodepool).mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            discover = resolve;
+          }),
+      );
+      try {
+        await flushPromises();
+        wrapper.getComponent(RunaiNameValidation).vm.$emit("update:modelValue", "training");
+        for (const label of ["Key", "Value"]) {
+          wrapper
+            .findAllComponents(QSelect)
+            .find((c) => c.props("label") === label)
+            ?.vm.$emit("update:modelValue", "training");
+          await flushPromises();
+        }
+        const action = target === "close" ? "close" : "continue";
+        const button = wrapper.get('[aid="create-node-pool-' + action + '"]');
+        await button.trigger("click");
+        await flushPromises();
+        expect(button.text()).toContain("Create node pool & " + action);
+        expect(button.find(".q-spinner").exists()).toBe(true);
+        expect(button.attributes("aria-busy")).toBe("true");
+        expect(wrapper.findAll(".creation-footer .q-spinner")).toHaveLength(1);
+        expect(wrapper.findAll(".creation-footer button:disabled")).toHaveLength(2);
+        finish(pool);
+        await flushPromises();
+        if (action === "continue") {
+          expect(wrapper.emitted("created")).toBeUndefined();
+          expect(button.find(".q-spinner").exists()).toBe(true);
+          expect(notify).not.toHaveBeenCalled();
+          await button.trigger("click");
+          if (target === "retry") {
+            discover({ ...pool, phase: "MissingPrerequisites" });
+            await flushPromises();
+            expect(wrapper.emitted("created")).toBeUndefined();
+            expect(button.text()).toBe("Retry");
+            expect(notify).toHaveBeenCalledWith(expect.objectContaining({ type: "warning" }));
+            notify.mockClear();
+            vi.mocked(clusterService.getNodepool).mockResolvedValueOnce({ ...pool, phase: "Empty" });
+            await button.trigger("click");
+          } else discover({ ...pool, phase: "Empty" });
+          await flushPromises();
+        } else expect(clusterService.getNodepool).not.toHaveBeenCalled();
+        expect(clusterService.createNodepool).toHaveBeenCalledTimes(1);
+        expect(wrapper.emitted("created")).toHaveLength(1);
+        expect(notify).toHaveBeenCalledTimes(1);
+      } finally {
+        vi.mocked(clusterService.getNodepool).mockReset();
+        wrapper.unmount();
+        notify.mockRestore();
+      }
+    },
+  );
   it("refuses header Close while creation is pending without queuing a leave dialog", async () => {
     let finish!: (value: Nodepool) => void;
     vi.mocked(clusterService.getNodepools).mockResolvedValue([]);
@@ -339,7 +407,7 @@ describe("Step 1 form", () => {
       expect(wrapper.emitted("leave-approved")).toBeUndefined();
     } finally {
       eventEmitter.emit(NAVIGATION_EVENTS.LEAVE_PAGE_STATUS, { allowToLeave: false });
-      finish?.({ id: "created", name: "pending-pool", clusterId: "cluster" } as Nodepool);
+      finish?.({ id: "created", name: "pending-pool", clusterId: "cluster", phase: "Empty" } as Nodepool);
       await flushPromises();
       wrapper.unmount();
     }

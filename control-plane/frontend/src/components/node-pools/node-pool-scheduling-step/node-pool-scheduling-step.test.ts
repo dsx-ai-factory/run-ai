@@ -692,11 +692,19 @@ describe("scheduling step with all modes enabled", () => {
     wrapper.unmount();
   });
 
-  it("shows Empty until capacity is reported and preserves a measured zero for a nonempty pool", async () => {
+  it("does not flash Empty while loading the first capacity snapshot", async () => {
+    const wrapper = render();
+    await wrapper.setProps({ loading: true });
+    expect(wrapper.get('[aid="pool-gpu-capacity"]').text()).not.toContain("Empty");
+    await wrapper.setProps({ resources: { nodes: 2, gpus: 4 } });
+    expect(wrapper.get('[aid="pool-gpu-capacity"]').text()).toBe("4 GPUs");
+    wrapper.unmount();
+  });
+  it("distinguishes missing GPU data on a populated pool from an empty pool and measured zero", async () => {
     const wrapper = render();
     expect(wrapper.get('[aid="pool-gpu-capacity"]').text()).toBe("Empty");
     await wrapper.setProps({ resources: { nodes: 2 } });
-    expect(wrapper.get('[aid="pool-gpu-capacity"]').text()).toBe("Empty");
+    expect(wrapper.get('[aid="pool-gpu-capacity"]').text()).toBe("—");
     expect(wrapper.getComponent(Table).props("capacity")).toBeUndefined();
     await wrapper.setProps({ resources: { nodes: 2, gpus: 8 } });
     expect(wrapper.get('[aid="pool-gpu-capacity"]').text()).toBe("8 GPUs");

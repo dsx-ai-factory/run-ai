@@ -156,21 +156,25 @@
         <div class="creation-footer row justify-end">
           <runai-btn
             aid="create-node-pool-close"
-            :label="created ? 'Close' : 'Create node pool & close'"
             flat
             color="primary"
-            :loading="submitting && destination === ENodePoolFormDestination.Close"
+            :aria-busy="closing"
             :disable="busy"
             @click="close"
-          />
+          >
+            <q-spinner v-if="closing" size="18px" class="q-mr-sm" aria-hidden="true" />
+            {{ retryDiscovery ? "Close" : "Create node pool & close" }}
+          </runai-btn>
           <runai-btn
             aid="create-node-pool-continue"
-            label="Create node pool & continue"
             color="primary"
-            :loading="submitting && destination === ENodePoolFormDestination.Continue"
+            :aria-busy="continuing"
             :disable="busy"
             @click="submit(ENodePoolFormDestination.Continue)"
-          />
+          >
+            <q-spinner v-if="continuing" size="18px" class="q-mr-sm" aria-hidden="true" />
+            {{ retryDiscovery ? "Retry" : "Create node pool & continue" }}
+          </runai-btn>
         </div>
       </template>
       <template #right-sidebar>
@@ -229,7 +233,10 @@ const $q = useQuasar();
 const form = ref<InstanceType<typeof RunaiFormWrapper>>();
 const nameConflictRule = computed(() => (nameConflict.value ? () => errorMessages.NAME_ALREADY_EXIST : () => true));
 const validating = ref(false);
+const retryDiscovery = ref(false);
 const destination = ref<ENodePoolFormDestination>(ENodePoolFormDestination.Continue);
+const closing = computed(() => submitting.value && destination.value === ENodePoolFormDestination.Close);
+const continuing = computed(() => submitting.value && destination.value === ENodePoolFormDestination.Continue);
 // Disabling a Quasar field clears its validation errors, so lock only once saving starts.
 const locked = computed(() => submitting.value || !!created.value);
 const busy = computed(() => validating.value || submitting.value || loading.value);
@@ -244,16 +251,12 @@ const { steps, activeStep, handleStepClick, markStepComplete } = useWizardLayout
   getNodePoolWizardSteps(true),
   "identity",
 );
-watch(created, (pool) => {
-  if (pool) markStepComplete("identity");
-});
 const unsavedGuard = provideUnsavedChangesGuard();
 const initialDraft = deepCopy(draft);
 const unregisterGuard = unsavedGuard.registerStepGuard("identity", {
   isDirty: () => !!form.value?.isDirty,
   save: async () => {
-    await submit(ENodePoolFormDestination.Continue);
-    if (!created.value) throw new Error(errorMessages.NODE_POOL_SAVE_FAILED);
+    if (!(await submit(ENodePoolFormDestination.Continue))) throw new Error(errorMessages.NODE_POOL_SAVE_FAILED);
   },
   discard: () => {
     delete labelEdits.labelKey;
@@ -384,18 +387,28 @@ async function submit(target: ENodePoolFormDestination) {
     }
     if (!valid) return;
   }
-  const result = await create();
+  const result = await create({ waitForDiscovery: target === ENodePoolFormDestination.Continue });
+  if (!form.value) return;
   if (created.value) {
     nodePoolStore.removeNodePoolsByClusterId(draft.clusterId);
     form.value?.initFirstState();
     form.value?.updateDirtyState();
   }
   if (!result) {
-    if (submitError.value) $q.notify(alertUtil.getError(`Node pool ${draft.name} couldn't be created`));
+    if (created.value) {
+      retryDiscovery.value = true;
+      $q.notify(
+        alertUtil.getWarning(
+          `Node pool ${draft.name} was created, but its nodes couldn't be confirmed. Retry or close.`,
+        ),
+      );
+    } else if (submitError.value) $q.notify(alertUtil.getError(`Node pool ${draft.name} couldn't be created`));
     return;
   }
   $q.notify(alertUtil.getSuccess(`Node pool ${draft.name} created`));
+  markStepComplete("identity");
   emit("created", result, deepCopy(draft), target);
+  return true;
 }
 </script>
 <style scoped lang="scss">
@@ -415,6 +428,9 @@ async function submit(target: ENodePoolFormDestination) {
 .label-field {
   max-width: 380px;
   margin-top: 26px;
+}
+.creation-footer :deep(.runai-btn[aria-busy="true"]) {
+  opacity: 1 !important;
 }
 .creation-footer {
   gap: 16px;
