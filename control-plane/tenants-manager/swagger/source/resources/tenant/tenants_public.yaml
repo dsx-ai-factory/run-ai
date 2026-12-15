@@ -3,7 +3,7 @@ get:
   description: Retrieve a list of tenants and their details.
   x-service: tenants-manager
   x-test-coverage:
-  - e2e/src/test/suites/sphinxSuite/tenant.test.ts
+  - e2e/src/test/suites/playwright/serial/phoenix/tenant.test.ts
   operationId: get_tenants
   x-authorize:
     resource-type: tenant
@@ -36,7 +36,7 @@ post:
   summary: Create tenant
   x-service: tenants-manager
   x-test-coverage:
-  - e2e/src/test/suites/sphinxSuite/tenant.test.ts
+  - e2e/src/test/suites/playwright/serial/phoenix/tenant.test.ts
   operationId: create_tenant
   x-authorize:
     resource-type: tenant

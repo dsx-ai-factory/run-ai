@@ -2,7 +2,7 @@ get:
   summary: Get tenant
   x-service: tenants-manager
   x-test-coverage:
-  - e2e/src/test/suites/sphinxSuite/tenantCreation.test.ts
+  - e2e/src/test/suites/playwright/serial/phoenix/tenantCreation.test.ts
   operationId: get_tenant_by_id
   x-authorize:
     resource-type: tenant
@@ -75,7 +75,7 @@ delete:
   summary: soft/hard delete tenant
   x-service: tenants-manager
   x-test-coverage:
-  - e2e/src/test/suites/sphinxSuite/delete_scripts/deleteScript.test.ts
+  - e2e/src/test/suites/playwright/serial/phoenix/zdb_deleteTenant.test.ts
   operationId: delete_tenant_by_id
   x-authorize:
     resource-type: tenant

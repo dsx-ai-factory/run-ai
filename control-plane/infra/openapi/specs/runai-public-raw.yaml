@@ -4669,7 +4669,7 @@ paths:
       x-service: org-unit-service
       x-test-coverage:
         - >-
-          e2e/src/test/suites/playwright/serial/regression/suricata/orgUnit/orgUnitSync.test.ts
+          e2e/src/test/suites/playwright/serial/regression/runai-platform/orgUnit/orgUnitSync.test.ts
       tags:
         - Projects
       parameters:
@@ -4713,7 +4713,7 @@ paths:
       x-service: org-unit-service
       x-test-coverage:
         - >-
-          e2e/src/test/suites/playwright/serial/regression/suricata/orgUnit/orgUnitSync.test.ts
+          e2e/src/test/suites/playwright/serial/regression/runai-platform/orgUnit/orgUnitSync.test.ts
       tags:
         - Projects
       requestBody:
@@ -4756,7 +4756,7 @@ paths:
       x-service: org-unit-service
       x-test-coverage:
         - >-
-          e2e/src/test/suites/playwright/serial/regression/suricata/orgUnit/orgUnitSync.test.ts
+          e2e/src/test/suites/playwright/serial/regression/runai-platform/orgUnit/orgUnitSync.test.ts
       tags:
         - Departments
       parameters:
@@ -12497,7 +12497,7 @@ paths:
       x-internal: true
       x-test-coverage:
         - >-
-          e2e/src/test/suites/playwright/parallel/viper/dataSource/storageClassApi.test.ts
+          e2e/src/test/suites/playwright/parallel/runai-platform/dataSource/storageClassApi.test.ts
       x-service: k8s-objects-tracker
       x-audit: false
       x-authorize:
@@ -12898,7 +12898,7 @@ paths:
       x-service: authorization
       x-test-coverage:
         - >-
-          e2e/src/test/suites/playwright/serial/sphinx/systemScopedCostumeRoles.test.ts
+          e2e/src/test/suites/playwright/serial/phoenix/systemScopedCostumeRoles.test.ts
       x-authorize:
         resource-type: roles
         action: create
@@ -12941,7 +12941,7 @@ paths:
           e2e/src/test/suites/advancedSuite/permissions/applicationAggregatedApi.test.ts
         - e2e/src/test/suites/advancedSuite/permissions/accessRulesApi.test.ts
         - >-
-          e2e/src/test/suites/playwright/serial/sphinx/systemScopedCostumeRoles.test.ts
+          e2e/src/test/suites/playwright/serial/phoenix/systemScopedCostumeRoles.test.ts
       x-authorize:
         resource-type: roles
         action: read
@@ -15518,7 +15518,7 @@ paths:
       x-service: identity-manager
       x-test-coverage:
         - src/test/suites/parallel/applicationsV2/applicationsApi.test.ts
-        - src/test/suites/sphinxSuite/apps.test.ts
+        - e2e/src/test/suites/playwright/serial/phoenix/serviceAccount.test.ts
       operationId: get_service_accounts
       x-authorize:
         resource-type: service-account
@@ -16325,7 +16325,7 @@ paths:
       deprecated: true
       x-service: identity-manager
       x-test-coverage:
-        - src/test/suites/sphinxSuite/tenant.test.ts
+        - e2e/src/test/suites/playwright/serial/phoenix/tenant.test.ts
       description: |
         Create tokens using the `grant_type` parameter.
         This endpoint is deprecated. Use `/api/v2/token` instead.
@@ -19374,7 +19374,7 @@ paths:
       x-service: workloads
       x-test-coverage:
         - >-
-          e2e/src/test/suites/playwright/parallel/viper/inference/distributed/dinfLifecycle.test.ts
+          e2e/src/test/suites/playwright/parallel/runai-platform/inference/distributed/dinfLifecycle.test.ts
       x-authorize:
         resource-type: inferences
         action: sync
@@ -19411,7 +19411,7 @@ paths:
       x-service: workloads
       x-test-coverage:
         - >-
-          e2e/src/test/suites/playwright/parallel/viper/inference/distributed/dinfLifecycle.test.ts
+          e2e/src/test/suites/playwright/parallel/runai-platform/inference/distributed/dinfLifecycle.test.ts
       x-authorize:
         resource-type: inferences
         action: sync
@@ -19520,7 +19520,7 @@ paths:
       x-service: workloads
       x-test-coverage:
         - >-
-          e2e/src/test/suites/playwright/parallel/viper/inference/inferenceLifecycle.test.ts
+          e2e/src/test/suites/playwright/parallel/runai-platform/inference/inferenceLifecycle.test.ts
       x-authorize:
         resource-type: inferences
         action: sync
@@ -19557,7 +19557,7 @@ paths:
       x-service: workloads
       x-test-coverage:
         - >-
-          e2e/src/test/suites/playwright/parallel/viper/inference/inferenceLifecycle.test.ts
+          e2e/src/test/suites/playwright/parallel/runai-platform/inference/inferenceLifecycle.test.ts
       x-authorize:
         resource-type: inferences
         action: sync
@@ -23616,7 +23616,7 @@ paths:
       description: Retrieve a list of tenants and their details.
       x-service: tenants-manager
       x-test-coverage:
-        - e2e/src/test/suites/sphinxSuite/tenant.test.ts
+        - e2e/src/test/suites/playwright/serial/phoenix/tenant.test.ts
       operationId: get_tenants
       x-authorize:
         resource-type: tenant
@@ -23649,7 +23649,7 @@ paths:
       summary: Create tenant
       x-service: tenants-manager
       x-test-coverage:
-        - e2e/src/test/suites/sphinxSuite/tenant.test.ts
+        - e2e/src/test/suites/playwright/serial/phoenix/tenant.test.ts
       operationId: create_tenant
       x-authorize:
         resource-type: tenant
@@ -23691,7 +23691,7 @@ paths:
       summary: Get tenant
       x-service: tenants-manager
       x-test-coverage:
-        - e2e/src/test/suites/sphinxSuite/tenantCreation.test.ts
+        - e2e/src/test/suites/playwright/serial/phoenix/tenantCreation.test.ts
       operationId: get_tenant_by_id
       x-authorize:
         resource-type: tenant
@@ -23764,7 +23764,7 @@ paths:
       summary: soft/hard delete tenant
       x-service: tenants-manager
       x-test-coverage:
-        - e2e/src/test/suites/sphinxSuite/delete_scripts/deleteScript.test.ts
+        - e2e/src/test/suites/playwright/serial/phoenix/zdb_deleteTenant.test.ts
       operationId: delete_tenant_by_id
       x-authorize:
         resource-type: tenant
@@ -25695,7 +25695,7 @@ paths:
       x-service: notifications-proxy
       x-test-coverage:
         - >-
-          src/test/suites/playwright/serial/regression/phoenix/notifications/notifications.test.ts
+          e2e/src/test/suites/playwright/serial/regression/infra/notifications/notifications.test.ts
       tags:
         - Notification Types
       operationId: getNotificationTypes
@@ -25727,7 +25727,7 @@ paths:
       x-service: notifications-proxy
       x-test-coverage:
         - >-
-          src/test/suites/playwright/serial/regression/phoenix/notifications/notifications.test.ts
+          e2e/src/test/suites/playwright/serial/regression/infra/notifications/notifications.test.ts
       tags:
         - Notification State
       operationId: getNotificationState
@@ -25760,7 +25760,7 @@ paths:
       x-service: notifications-proxy
       x-test-coverage:
         - >-
-          src/test/suites/playwright/serial/regression/phoenix/notifications/notifications.test.ts
+          e2e/src/test/suites/playwright/serial/regression/infra/notifications/notifications.test.ts
       x-audit: true
       tags:
         - Notification State
@@ -25803,7 +25803,7 @@ paths:
       x-service: notifications-proxy
       x-test-coverage:
         - >-
-          src/test/suites/playwright/serial/regression/phoenix/notifications/notifications.test.ts
+          e2e/src/test/suites/playwright/serial/regression/infra/notifications/notifications.test.ts
       tags:
         - Notification State
       operationId: getDetailedNotificationState
@@ -26022,7 +26022,7 @@ paths:
       x-service: notifications-proxy
       x-test-coverage:
         - >-
-          src/test/suites/playwright/serial/regression/phoenix/notification/notification.test.ts
+          e2e/src/test/suites/playwright/serial/regression/infra/notifications/notifications.test.ts
       tags:
         - Email
       operationId: getEmailNotificationState
@@ -26054,7 +26054,7 @@ paths:
       x-service: notifications-proxy
       x-test-coverage:
         - >-
-          src/test/suites/playwright/serial/regression/phoenix/notification/notification.test.ts
+          e2e/src/test/suites/playwright/serial/regression/infra/notifications/notifications.test.ts
       x-audit: true
       tags:
         - Email
@@ -26095,7 +26095,7 @@ paths:
       x-service: notifications-proxy
       x-test-coverage:
         - >-
-          src/test/suites/playwright/serial/regression/phoenix/notifications/notifications.test.ts
+          e2e/src/test/suites/playwright/serial/regression/infra/notifications/notifications.test.ts
       tags:
         - Email
       operationId: validateEmail
@@ -26135,7 +26135,7 @@ paths:
       x-service: notifications-proxy
       x-test-coverage:
         - >-
-          src/test/suites/playwright/serial/regression/phoenix/notifications/notifications.test.ts
+          e2e/src/test/suites/playwright/serial/regression/infra/notifications/notifications.test.ts
       tags:
         - NotificationChannels
       operationId: getNotificationChannels
@@ -26170,7 +26170,7 @@ paths:
       x-audit: true
       x-test-coverage:
         - >-
-          src/test/suites/playwright/serial/regression/phoenix/notifications/notifications.test.ts
+          e2e/src/test/suites/playwright/serial/regression/infra/notifications/notifications.test.ts
       tags:
         - NotificationChannels
       operationId: createNotificationChannel
@@ -26269,7 +26269,7 @@ paths:
       x-service: notifications-proxy
       x-test-coverage:
         - >-
-          src/test/suites/playwright/serial/regression/phoenix/notifications/notifications.test.ts
+          e2e/src/test/suites/playwright/serial/regression/infra/notifications/notifications.test.ts
       tags:
         - Slack
       operationId: getSlackNotificationState
@@ -26301,7 +26301,7 @@ paths:
       x-service: notifications-proxy
       x-test-coverage:
         - >-
-          src/test/suites/playwright/serial/regression/phoenix/notifications/notifications.test.ts
+          e2e/src/test/suites/playwright/serial/regression/infra/notifications/notifications.test.ts
       x-audit: true
       tags:
         - Slack
@@ -26343,7 +26343,7 @@ paths:
       x-service: notifications-proxy
       x-test-coverage:
         - >-
-          src/test/suites/playwright/serial/regression/phoenix/notifications/notifications.test.ts
+          e2e/src/test/suites/playwright/serial/regression/infra/notifications/notifications.test.ts
       tags:
         - Slack
       operationId: getDetailedSlackNotificationState
@@ -26534,7 +26534,7 @@ paths:
       x-service: notifications-proxy
       x-test-coverage:
         - >-
-          src/test/suites/playwright/serial/regression/phoenix/notifications/notifications.test.ts
+          e2e/src/test/suites/playwright/serial/regression/infra/notifications/notifications.test.ts
       tags:
         - Slack
       operationId: validateSlack
@@ -26690,7 +26690,7 @@ paths:
       x-service: notifications-proxy
       x-test-coverage:
         - >-
-          src/test/suites/playwright/serial/regression/phoenix/notifications/notifications.test.ts
+          e2e/src/test/suites/playwright/serial/regression/infra/notifications/notifications.test.ts
       tags:
         - NotificationChannels
       operationId: getNotificationChannel
@@ -26725,7 +26725,7 @@ paths:
       x-audit: true
       x-test-coverage:
         - >-
-          src/test/suites/playwright/serial/regression/phoenix/notifications/notifications.test.ts
+          e2e/src/test/suites/playwright/serial/regression/infra/notifications/notifications.test.ts
       tags:
         - NotificationChannels
       operationId: patchNotificationChannel
@@ -26760,7 +26760,7 @@ paths:
       x-service: notifications-proxy
       x-test-coverage:
         - >-
-          src/test/suites/playwright/serial/regression/phoenix/notifications/notifications.test.ts
+          e2e/src/test/suites/playwright/serial/regression/infra/notifications/notifications.test.ts
       tags:
         - NotificationChannels
       operationId: updateNotificationChannel
@@ -26795,7 +26795,7 @@ paths:
       x-service: notifications-proxy
       x-test-coverage:
         - >-
-          src/test/suites/playwright/serial/regression/phoenix/notifications/notifications.test.ts
+          e2e/src/test/suites/playwright/serial/regression/infra/notifications/notifications.test.ts
       tags:
         - NotificationChannels
       operationId: deleteNotificationChannel
@@ -26827,7 +26827,7 @@ paths:
       deprecated: true
       x-test-coverage:
         - >-
-          src/test/suites/playwright/serial/regression/phoenix/notifications/notifications.test.ts
+          e2e/src/test/suites/playwright/serial/regression/infra/notifications/notifications.test.ts
       tags:
         - NotificationChannels
       operationId: validateNotificationChannel
@@ -26868,7 +26868,7 @@ paths:
       x-service: notifications-proxy
       x-test-coverage:
         - >-
-          src/test/suites/playwright/serial/regression/phoenix/notifications/notifications.test.ts
+          e2e/src/test/suites/playwright/serial/regression/infra/notifications/notifications.test.ts
       tags:
         - Subscriptions
       operationId: getUserSubscriptions
@@ -26898,7 +26898,7 @@ paths:
       x-service: notifications-proxy
       x-test-coverage:
         - >-
-          src/test/suites/playwright/serial/regression/phoenix/notifications/notifications.test.ts
+          e2e/src/test/suites/playwright/serial/regression/infra/notifications/notifications.test.ts
       tags:
         - Subscriptions
       operationId: createSubscription
@@ -26939,7 +26939,7 @@ paths:
       x-audit: true
       x-test-coverage:
         - >-
-          src/test/suites/playwright/serial/regression/phoenix/notifications/notifications.test.ts
+          e2e/src/test/suites/playwright/serial/regression/infra/notifications/notifications.test.ts
       tags:
         - Subscriptions
       operationId: updateSubscription
@@ -26976,7 +26976,7 @@ paths:
       x-service: notifications-proxy
       x-test-coverage:
         - >-
-          src/test/suites/playwright/serial/regression/phoenix/notifications/notifications.test.ts
+          e2e/src/test/suites/playwright/serial/regression/infra/notifications/notifications.test.ts
       tags:
         - Subscriptions
       operationId: deleteSubscription

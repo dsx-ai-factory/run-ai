@@ -3814,7 +3814,7 @@
         ],
         "x-internal": true,
         "x-test-coverage": [
-          "e2e/src/test/suites/playwright/parallel/viper/dataSource/storageClassApi.test.ts"
+          "e2e/src/test/suites/playwright/parallel/runai-platform/dataSource/storageClassApi.test.ts"
         ],
         "x-service": "k8s-objects-tracker",
         "x-audit": false,

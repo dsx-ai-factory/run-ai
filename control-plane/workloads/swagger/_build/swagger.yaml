@@ -2406,7 +2406,7 @@ paths:
       x-internal: true
       x-service: workloads
       x-test-coverage:
-        - e2e/src/test/suites/playwright/parallel/viper/inference/distributed/dinfLifecycle.test.ts
+        - e2e/src/test/suites/playwright/parallel/runai-platform/inference/distributed/dinfLifecycle.test.ts
       x-authorize:
         resource-type: inferences
         action: sync
@@ -2439,7 +2439,7 @@ paths:
       x-internal: true
       x-service: workloads
       x-test-coverage:
-        - e2e/src/test/suites/playwright/parallel/viper/inference/distributed/dinfLifecycle.test.ts
+        - e2e/src/test/suites/playwright/parallel/runai-platform/inference/distributed/dinfLifecycle.test.ts
       x-authorize:
         resource-type: inferences
         action: sync
@@ -2547,7 +2547,7 @@ paths:
       x-internal: true
       x-service: workloads
       x-test-coverage:
-        - e2e/src/test/suites/playwright/parallel/viper/inference/inferenceLifecycle.test.ts
+        - e2e/src/test/suites/playwright/parallel/runai-platform/inference/inferenceLifecycle.test.ts
       x-authorize:
         resource-type: inferences
         action: sync
@@ -2580,7 +2580,7 @@ paths:
       x-internal: true
       x-service: workloads
       x-test-coverage:
-        - e2e/src/test/suites/playwright/parallel/viper/inference/inferenceLifecycle.test.ts
+        - e2e/src/test/suites/playwright/parallel/runai-platform/inference/inferenceLifecycle.test.ts
       x-authorize:
         resource-type: inferences
         action: sync

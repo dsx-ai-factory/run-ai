@@ -4,7 +4,7 @@ post:
   operationId: create_role
   x-service: authorization
   x-test-coverage:
-    - e2e/src/test/suites/playwright/serial/sphinx/systemScopedCostumeRoles.test.ts
+    - e2e/src/test/suites/playwright/serial/phoenix/systemScopedCostumeRoles.test.ts
   x-authorize:
     resource-type: roles
     action: create
@@ -42,7 +42,7 @@ get:
   x-test-coverage:
     - e2e/src/test/suites/advancedSuite/permissions/applicationAggregatedApi.test.ts
     - e2e/src/test/suites/advancedSuite/permissions/accessRulesApi.test.ts
-    - e2e/src/test/suites/playwright/serial/sphinx/systemScopedCostumeRoles.test.ts
+    - e2e/src/test/suites/playwright/serial/phoenix/systemScopedCostumeRoles.test.ts
   x-authorize:
     resource-type: roles
     action: read

@@ -6,7 +6,7 @@ get:
     action: read
   x-service: notifications-proxy
   x-test-coverage:
-    - src/test/suites/playwright/serial/regression/phoenix/notifications/notifications.test.ts
+    - e2e/src/test/suites/playwright/serial/regression/infra/notifications/notifications.test.ts
   tags:
     - Notification State
   operationId: getDetailedNotificationState

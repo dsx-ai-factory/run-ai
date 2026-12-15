@@ -2489,7 +2489,7 @@ paths:
       x-service: identity-manager
       x-test-coverage:
       - src/test/suites/parallel/applicationsV2/applicationsApi.test.ts
-      - src/test/suites/sphinxSuite/apps.test.ts
+      - e2e/src/test/suites/playwright/serial/phoenix/serviceAccount.test.ts
       x-authorize:
         resource-type: service-account
         action: read
@@ -4191,7 +4191,7 @@ paths:
       - Tokens
       x-service: identity-manager
       x-test-coverage:
-      - src/test/suites/sphinxSuite/tenant.test.ts
+      - e2e/src/test/suites/playwright/serial/phoenix/tenant.test.ts
       x-no-authorization: true
       x-audit: true
     x-scope:

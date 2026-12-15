@@ -5,7 +5,7 @@ post:
   deprecated: true
   x-service: identity-manager
   x-test-coverage:
-  - src/test/suites/sphinxSuite/tenant.test.ts
+  - e2e/src/test/suites/playwright/serial/phoenix/tenant.test.ts
   description: |
     Create tokens using the `grant_type` parameter.
     This endpoint is deprecated. Use `/api/v2/token` instead.

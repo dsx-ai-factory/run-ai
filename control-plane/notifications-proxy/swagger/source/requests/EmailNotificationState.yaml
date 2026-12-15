@@ -2,7 +2,7 @@ get:
   x-no-authorization: true
   x-service: notifications-proxy
   x-test-coverage:
-    - src/test/suites/playwright/serial/regression/phoenix/notification/notification.test.ts
+    - e2e/src/test/suites/playwright/serial/regression/infra/notifications/notifications.test.ts
   tags:
     - Email
   operationId: getEmailNotificationState
@@ -33,7 +33,7 @@ patch:
     action: create
   x-service: notifications-proxy
   x-test-coverage:
-    - src/test/suites/playwright/serial/regression/phoenix/notification/notification.test.ts
+    - e2e/src/test/suites/playwright/serial/regression/infra/notifications/notifications.test.ts
   x-audit: true
   tags:
     - Email
