@@ -98,14 +98,11 @@ describe("documentation URL resolution", () => {
     }
   });
 
-  it.each(["customInstallation"] as const)(
-    "leaves unconfirmed v2 destination %s unavailable",
-    (key) => {
-      expect(getDocsLink(key)).toBeTruthy();
-      bootConfigState.catalogVersion = "v2";
-      expect(getDocsLink(key)).toBeUndefined();
-    },
-  );
+  it.each(["customInstallation"] as const)("leaves unconfirmed v2 destination %s unavailable", (key) => {
+    expect(getDocsLink(key)).toBeTruthy();
+    bootConfigState.catalogVersion = "v2";
+    expect(getDocsLink(key)).toBeUndefined();
+  });
 });
 
 describe("embedded documentation references", () => {
