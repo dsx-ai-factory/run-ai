@@ -9,6 +9,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/anyworkload-controller/internal/snapshotkey"
 	kartautils "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/dromos/pkg/utils/karta"
@@ -22,6 +23,20 @@ import (
 // it, so MutateResource copies it down as the label the restore webhook selects by.
 const optInAnnotation = "run.ai/snapshot"
 
+const (
+	// profileAnnotation, on an opted-in workload, names how its engine says it
+	// is safe to capture and learns it was restored. It has no default.
+	profileAnnotation = "run.ai/snapshot-profile"
+	// profileFiles is Snapshot's sentinel files, which a wrapper around the
+	// engine writes and waits for.
+	profileFiles = "files"
+	// profileVLLM is vLLM's own checkpoint routes and prepare flag.
+	profileVLLM = "vllm"
+)
+
+// profiles are the ones a workload can name.
+var profiles = []string{profileFiles, profileVLLM}
+
 // errIneligible is reported: the workload asked for snapshots, and cannot have them.
 var errIneligible = errors.New("snapshots are off for this workload")
 
@@ -29,6 +44,11 @@ var errIneligible = errors.New("snapshots are off for this workload")
 // restored, or errIneligible with the first check it fails. Callers check
 // optedIn first.
 func checkEligibility(ctx context.Context, template *unstructured.Unstructured, karta *kartav1alpha1.Karta) error {
+	if profile := template.GetAnnotations()[profileAnnotation]; !slices.Contains(profiles, profile) {
+		return fmt.Errorf("%w: its %s annotation must be one of %q, not %q",
+			errIneligible, profileAnnotation, profiles, profile)
+	}
+
 	instances, err := podTemplates(ctx, template, karta)
 	if err != nil {
 		return err

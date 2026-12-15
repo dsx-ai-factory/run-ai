@@ -47,6 +47,8 @@ var _ = Describe("HandleAdditionalResources", func() {
 
 	gpu := gpuContainer("main")
 	optedIn := func() *unstructured.Unstructured { return deployment(optIn, gpu) }
+	vllm := map[string]string{optInAnnotation: "true", profileAnnotation: profileVLLM}
+	onVLLM := func() *unstructured.Unstructured { return deployment(vllm, gpu) }
 
 	It("captures the newest uncaptured replica, labelled with its runner and owned by it", func() {
 		older := replica("llama-old", "rs-old", 100, true)
@@ -170,14 +172,9 @@ var _ = Describe("HandleAdditionalResources", func() {
 		Entry("no agent nodes known", noAgent, optedIn, oneReady, "no nodes are known"),
 		Entry("a timeout that isn't a number", capturePlugin(),
 			func() *unstructured.Unstructured {
-				return deployment(map[string]string{optInAnnotation: "true", timeoutAnnotation: "soon"}, gpu)
+				return deployment(map[string]string{optInAnnotation: "true", profileAnnotation: profileFiles, timeoutAnnotation: "soon"}, gpu)
 			}, oneReady, timeoutAnnotation),
-		// Not even "file": to Snapshot that is a hook, not its sentinel files.
-		Entry("a signal that is neither http nor files", capturePlugin(),
-			func() *unstructured.Unstructured {
-				return deployment(map[string]string{optInAnnotation: "true", signalAnnotation: "file"}, gpu)
-			}, oneReady, signalAnnotation+" must be"),
-		Entry("no port to call", capturePlugin(), optedIn,
+		Entry("no port to call", capturePlugin(), onVLLM,
 			func() []client.Object {
 				return []client.Object{replica("llama-a", "rs-1", 100, true, func(pod *corev1.Pod) {
 					pod.Spec.Containers[0].Ports = nil
@@ -185,18 +182,17 @@ var _ = Describe("HandleAdditionalResources", func() {
 			}, "set "+signalPortAnnotation),
 	)
 
-	It("uses Snapshot's sentinel files for a workload that names them", func() {
+	It("uses Snapshot's sentinel files with the files profile", func() {
 		c := captureClient(replica("llama-a", "rs-1", 100, true))
-		workload := deployment(map[string]string{optInAnnotation: "true", signalAnnotation: signalFiles}, gpu)
 
-		Expect(handle(ctx, capturePlugin(), c, workload)).To(BeEmpty())
+		Expect(handle(ctx, capturePlugin(), c, optedIn())).To(BeEmpty())
 
 		jobs := snapshotJobs(ctx, c)
 		Expect(jobs).To(HaveLen(1))
 		Expect(jobs[0].Spec.PodSnapshotTemplate.Containers).To(BeEmpty())
 	})
 
-	DescribeTable("has Snapshot call the engine's checkpoint routes",
+	DescribeTable("has Snapshot call the engine's checkpoint routes with the vllm profile",
 		func(annotations map[string]string, port int32) {
 			c := dryRunning(captureClient(replica("llama-a", "rs-1", 100, true)), true)
 
@@ -206,22 +202,22 @@ var _ = Describe("HandleAdditionalResources", func() {
 			Expect(jobs).To(HaveLen(1))
 			Expect(jobs[0].Spec.PodSnapshotTemplate.Containers).To(Equal(httpSignalsOn(intstr.FromInt32(port))))
 		},
-		Entry("by default, on the container's only port", optIn, int32(8000)),
-		Entry("for a workload that names them, on the port it names", map[string]string{
-			optInAnnotation: "true", signalAnnotation: signalHTTP, signalPortAnnotation: "9000",
+		Entry("on the container's only port", vllm, int32(8000)),
+		Entry("on the port the workload names", map[string]string{
+			optInAnnotation: "true", profileAnnotation: profileVLLM, signalPortAnnotation: "9000",
 		}, int32(9000)),
 	)
 
-	It("captures nothing over HTTP signals on a Snapshot older than 0.3.0", func() {
+	It("captures nothing with the vllm profile on a Snapshot older than 0.3.0", func() {
 		c := dryRunning(captureClient(replica("llama-a", "rs-1", 100, true)), false)
 
-		Expect(handle(ctx, capturePlugin(), c, optedIn())).To(ConsistOf(ContainSubstring("Snapshot 0.3.0")))
+		Expect(handle(ctx, capturePlugin(), c, onVLLM())).To(ConsistOf(ContainSubstring("Snapshot 0.3.0")))
 		Expect(snapshotJobs(ctx, c)).To(BeEmpty())
 	})
 
 	It("sets the timeout", func() {
 		c := captureClient(replica("llama-a", "rs-1", 100, true))
-		workload := deployment(map[string]string{optInAnnotation: "true", timeoutAnnotation: "7200"}, gpu)
+		workload := deployment(map[string]string{optInAnnotation: "true", profileAnnotation: profileFiles, timeoutAnnotation: "7200"}, gpu)
 
 		handle(ctx, capturePlugin(), c, workload)
 
@@ -748,7 +744,7 @@ var _ = Describe("buildSnapshotJob", func() {
 	Context("for an engine that signals over HTTP", func() {
 		build := func(port string) (*snapshotv1alpha1.SnapshotJob, error) {
 			return buildSnapshotJob(testRunner(), source, captureInput{
-				key: "k1", agentNodeSelector: agentSelector, httpSignals: true, signalPort: port,
+				key: "k1", agentNodeSelector: agentSelector, profile: profileVLLM, httpSignalPort: port,
 			})
 		}
 
@@ -826,7 +822,7 @@ func capturePlugin() *Plugin {
 // key; mutate runs before the key is computed.
 func replica(name, replicaSet string, created int64, ready bool, mutate ...func(*corev1.Pod)) *corev1.Pod {
 	main := gpuContainer("main")
-	// What the default, HTTP, signals are called on.
+	// What the vllm profile's routes are called on.
 	main.Ports = []corev1.ContainerPort{{ContainerPort: 8000}}
 	pod := &corev1.Pod{
 		ObjectMeta: metav1.ObjectMeta{
