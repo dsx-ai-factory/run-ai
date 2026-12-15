@@ -7,22 +7,25 @@ package login
 
 import "testing"
 
-func TestListenAddress(t *testing.T) {
-	for _, tc := range []struct {
-		name string
-		host string
-		port int
-		want string
-	}{
-		{name: "hostname", host: "localhost", port: 43121, want: "localhost:43121"},
-		{name: "ipv4", host: "127.0.0.1", port: 43121, want: "127.0.0.1:43121"},
-		{name: "ipv6", host: "::1", port: 43121, want: "[::1]:43121"},
-		{name: "bracketed ipv6", host: "[::1]", port: 43121, want: "[::1]:43121"},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			if got := listenAddress(tc.host, tc.port); got != tc.want {
-				t.Fatalf("listenAddress(%q, %d) = %q, want %q", tc.host, tc.port, got, tc.want)
-			}
-		})
+func TestListenAddress_Hostname(t *testing.T) {
+	assertListenAddress(t, "localhost", 43121, "localhost:43121")
+}
+
+func TestListenAddress_IPv4(t *testing.T) {
+	assertListenAddress(t, "127.0.0.1", 43121, "127.0.0.1:43121")
+}
+
+func TestListenAddress_IPv6(t *testing.T) {
+	assertListenAddress(t, "::1", 43121, "[::1]:43121")
+}
+
+func TestListenAddress_BracketedIPv6(t *testing.T) {
+	assertListenAddress(t, "[::1]", 43121, "[::1]:43121")
+}
+
+func assertListenAddress(t *testing.T, host string, port int, want string) {
+	t.Helper()
+	if got := listenAddress(host, port); got != want {
+		t.Fatalf("listenAddress(%q, %d) = %q, want %q", host, port, got, want)
 	}
 }

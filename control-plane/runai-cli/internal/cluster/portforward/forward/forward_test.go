@@ -7,23 +7,29 @@ package forward
 
 import "testing"
 
-func TestGetAddressUrl(t *testing.T) {
-	for _, tc := range []struct {
-		name    string
-		address string
-		port    int32
-		want    string
-	}{
-		{name: "ipv4 loopback", address: "127.0.0.1", port: 8080, want: "127.0.0.1:8080"},
-		{name: "hostname", address: "localhost", port: 18082, want: "localhost:18082"},
-		{name: "ipv6 loopback", address: "::1", port: 18082, want: "[::1]:18082"},
-		{name: "ipv6 any", address: "::", port: 80, want: "[::]:80"},
-		{name: "bracketed ipv6 loopback", address: "[::1]", port: 18082, want: "[::1]:18082"},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			if got := getAddressUrl(tc.address, tc.port); got != tc.want {
-				t.Fatalf("getAddressUrl(%q, %d) = %q, want %q", tc.address, tc.port, got, tc.want)
-			}
-		})
+func TestGetAddressUrl_IPv4Loopback(t *testing.T) {
+	assertAddressUrl(t, "127.0.0.1", 8080, "127.0.0.1:8080")
+}
+
+func TestGetAddressUrl_Hostname(t *testing.T) {
+	assertAddressUrl(t, "localhost", 18082, "localhost:18082")
+}
+
+func TestGetAddressUrl_IPv6Loopback(t *testing.T) {
+	assertAddressUrl(t, "::1", 18082, "[::1]:18082")
+}
+
+func TestGetAddressUrl_IPv6Any(t *testing.T) {
+	assertAddressUrl(t, "::", 80, "[::]:80")
+}
+
+func TestGetAddressUrl_BracketedIPv6Loopback(t *testing.T) {
+	assertAddressUrl(t, "[::1]", 18082, "[::1]:18082")
+}
+
+func assertAddressUrl(t *testing.T, address string, port int32, want string) {
+	t.Helper()
+	if got := getAddressUrl(address, port); got != want {
+		t.Fatalf("getAddressUrl(%q, %d) = %q, want %q", address, port, got, want)
 	}
 }

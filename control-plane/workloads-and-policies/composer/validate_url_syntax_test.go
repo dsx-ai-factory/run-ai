@@ -6,26 +6,32 @@
 package composer
 
 import (
+	"testing"
+
 	"github.com/dsx-ai-factory/run-ai/runai-application-packages/convutils"
-	. "github.com/onsi/ginkgo/v2"
-	. "github.com/onsi/gomega"
+	"github.com/stretchr/testify/require"
 )
 
-var _ = Describe("ValidateUrlSyntax", func() {
-	DescribeTable("host validation",
-		func(url string, valid bool) {
-			err := ValidateUrlSyntax(convutils.Ref(url), false)
-			if valid {
-				Expect(err).To(BeNil())
-			} else {
-				Expect(err).NotTo(BeNil())
-			}
-		},
-		Entry("domain", "http://example.com/path", true),
-		Entry("domain with port", "http://example.com:8080", true),
-		Entry("ipv4 with port", "http://10.0.0.1:8080", true),
-		Entry("ipv6 literal", "http://[2600:1f18::1]", true),
-		Entry("ipv6 literal with port", "http://[2600:1f18::1]:8080/path", true),
-		Entry("single label host", "http://localhost", false),
-	)
-})
+func TestValidateUrlSyntax_Domain(t *testing.T) {
+	require.Nil(t, ValidateUrlSyntax(convutils.Ref("http://example.com/path"), false))
+}
+
+func TestValidateUrlSyntax_DomainWithPort(t *testing.T) {
+	require.Nil(t, ValidateUrlSyntax(convutils.Ref("http://example.com:8080"), false))
+}
+
+func TestValidateUrlSyntax_IPv4WithPort(t *testing.T) {
+	require.Nil(t, ValidateUrlSyntax(convutils.Ref("http://10.0.0.1:8080"), false))
+}
+
+func TestValidateUrlSyntax_IPv6Literal(t *testing.T) {
+	require.Nil(t, ValidateUrlSyntax(convutils.Ref("http://[2600:1f18::1]"), false))
+}
+
+func TestValidateUrlSyntax_IPv6LiteralWithPort(t *testing.T) {
+	require.Nil(t, ValidateUrlSyntax(convutils.Ref("http://[2600:1f18::1]:8080/path"), false))
+}
+
+func TestValidateUrlSyntax_SingleLabelHostRejected(t *testing.T) {
+	require.NotNil(t, ValidateUrlSyntax(convutils.Ref("http://localhost"), false))
+}
