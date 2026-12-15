@@ -11,6 +11,8 @@ import {
 } from "@/models/cluster.model";
 import { ClusterInstallationTypeEnum } from "@/swagger-models/cluster-service-client";
 import { isNewerVersion } from "@/utils/version.util";
+import { storageUtil } from "@/utils/storage.util";
+import { CLUSTER_INSTALLATION_TYPES } from "@/common/storage.constant";
 
 interface INavigatorUAData {
   platform?: string;
@@ -32,6 +34,32 @@ export function getDefaultInstallationType(
 ): ClusterInstallationTypeEnum | undefined {
   if (!canChooseInstallationType(version, isMultiTenant)) return undefined;
   return current ?? ClusterInstallationTypeEnum.Installer;
+}
+
+// The cluster record has no installation type, so the last type a user loaded instructions for is
+// kept per cluster in this browser. Editing the cluster preselects it instead of the default.
+type TSavedInstallationTypes = Record<string, ClusterInstallationTypeEnum>;
+
+function getSavedInstallationTypes(): Map<string, ClusterInstallationTypeEnum> {
+  return new Map(Object.entries(storageUtil.get<TSavedInstallationTypes>(CLUSTER_INSTALLATION_TYPES) ?? {}));
+}
+
+function setSavedInstallationTypes(saved: Map<string, ClusterInstallationTypeEnum>): void {
+  storageUtil.save<TSavedInstallationTypes>(CLUSTER_INSTALLATION_TYPES, Object.fromEntries(saved));
+}
+
+export function getSavedInstallationType(clusterUuid: string): ClusterInstallationTypeEnum | undefined {
+  const saved = getSavedInstallationTypes().get(clusterUuid);
+  return saved && Object.values(ClusterInstallationTypeEnum).includes(saved) ? saved : undefined;
+}
+
+export function saveInstallationType(clusterUuid: string, installationType: ClusterInstallationTypeEnum): void {
+  setSavedInstallationTypes(getSavedInstallationTypes().set(clusterUuid, installationType));
+}
+
+export function removeSavedInstallationType(clusterUuid: string): void {
+  const saved = getSavedInstallationTypes();
+  if (saved.delete(clusterUuid)) setSavedInstallationTypes(saved);
 }
 
 export function getInstallVariant(

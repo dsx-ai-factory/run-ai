@@ -8,5 +8,8 @@ export {
   detectInstallerPlatform,
   getDefaultInstallationType,
   getInstallVariant,
+  getSavedInstallationType,
   isGuidedInstallerSupported,
+  removeSavedInstallationType,
+  saveInstallationType,
 } from "./cluster-install.util";

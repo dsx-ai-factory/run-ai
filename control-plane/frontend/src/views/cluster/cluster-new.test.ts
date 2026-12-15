@@ -18,6 +18,7 @@ import { clusterService } from "@/services/control-plane/cluster.service/cluster
 import { CLUSTER_ROUTE_NAMES } from "@/router/cluster.routes/cluster.routes.names";
 import { ClusterState, type DisplayedCluster } from "@/swagger-models/cluster-service-client";
 import { useAppStore } from "@/stores/app.store";
+import { getSavedInstallationType, saveInstallationType } from "@/utils/cluster-install.util";
 
 vi.mock("@/services/control-plane/cluster.service/cluster.service");
 vi.mock("@/services/cluster/cluster-api.service/cluster-api.service");
@@ -126,6 +127,7 @@ describe("cluster-new.vue", () => {
   afterEach(() => {
     vi.clearAllMocks();
     vi.resetAllMocks();
+    localStorage.clear();
   });
 
   test("component is loading properly", async () => {
@@ -161,6 +163,20 @@ describe("cluster-new.vue", () => {
 
     expect(clusterNewCmp.vm.clusterFormModel.prerequisites.location).toEqual(location);
     expect(clusterNewCmp.vm.clusterFormModel.prerequisites.clusterUrl).toEqual(clusterUrl ?? domain);
+  });
+
+  test.each([
+    { name: "the type saved for the cluster", saved: ClusterInstallationTypeEnum.Helm },
+    { name: "Guided when nothing was saved", saved: undefined },
+  ])("edit mode: preselects $name", async ({ saved }) => {
+    if (saved) saveInstallationType(clusters[0].uuid, saved);
+    vi.mocked(clusterStore.getClusterById).mockImplementation(() => ({ ...clusters[0], version: "3.0.1" }));
+
+    mountComponent({}, { id: clusters[0].uuid }, { ...operatorVersionsMap, "3.0": "3.0.1" });
+    await flushPromises();
+
+    expect(clusterNewCmp.vm.clusterFormModel.version).toBe("3.0");
+    expect(clusterNewCmp.vm.clusterFormModel.installationType).toBe(saved ?? ClusterInstallationTypeEnum.Installer);
   });
 
   test("edit mode: cluster without a domain opens as remote in multi-tenant", async () => {
@@ -329,6 +345,7 @@ describe("cluster-new.vue", () => {
       ClusterInstallationTypeEnum.Installer,
     );
     expect(clusterNewCmp.vm.installationInfo).toEqual({ installationStr: "guided-command" });
+    expect(getSavedInstallationType("new-id")).toBe(ClusterInstallationTypeEnum.Installer);
   });
 
   test("drops a preloaded response when the installation type changed while it was loading", async () => {

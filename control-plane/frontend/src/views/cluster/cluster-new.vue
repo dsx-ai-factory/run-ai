@@ -80,13 +80,22 @@ import { alertUtil } from "@/utils/alert.util";
 import { ErrorAlert } from "@/utils/error-alert.util";
 import { clusterService } from "@/services/control-plane/cluster.service/cluster.service";
 import { clusterUtil } from "@/utils/cluster.util";
-import { getDefaultInstallationType, getInstallVariant } from "@/utils/cluster-install.util";
+import {
+  getDefaultInstallationType,
+  getInstallVariant,
+  getSavedInstallationType,
+  saveInstallationType,
+} from "@/utils/cluster-install.util";
 // models
 import { CLUSTER_ROUTE_NAMES } from "@/router/cluster.routes/cluster.routes.names";
 import { HttpErrorResponse } from "@/models/http-response.model";
 import { defineComponent } from "vue";
 import { getVersionWithoutPatch } from "@/utils/version.util/version.util";
-import type { ClusterInstallationInfoResponse, ClustersMinimalData } from "@/swagger-models/cluster-service-client";
+import type {
+  ClusterInstallationInfoResponse,
+  ClusterInstallationTypeEnum,
+  ClustersMinimalData,
+} from "@/swagger-models/cluster-service-client";
 import DOCS from "@/constants/docs";
 
 export default defineComponent({
@@ -194,13 +203,14 @@ export default defineComponent({
       this.clusterFormModel.prerequisites.location = isSameAsControlPlane
         ? EClusterLocations.CONTROL_PLANE
         : EClusterLocations.REMOTE;
-      this.setDefaultInstallationType();
+      this.setDefaultInstallationType(getSavedInstallationType(selectedCluster.uuid));
       this.isClusterEditMode = true;
     },
-    setDefaultInstallationType(): void {
+    setDefaultInstallationType(saved?: ClusterInstallationTypeEnum): void {
       this.clusterFormModel.installationType = getDefaultInstallationType(
         this.clusterFormModel.version,
         this.isMultiTenant,
+        saved,
       );
     },
     setClusterDataCreateMode(): void {
@@ -273,10 +283,11 @@ export default defineComponent({
       this.installationInfo = undefined;
       const version = this.clusterFormModel.version;
       const installationType = this.clusterFormModel.installationType;
-      if (!this.createdCluster?.uuid || !this.operatorVersionsMap || !version) return;
+      const clusterUuid = this.createdCluster?.uuid;
+      if (!clusterUuid || !this.operatorVersionsMap || !version) return;
       try {
         const response = await clusterService.getClusterInstallationInfo(
-          this.createdCluster.uuid,
+          clusterUuid,
           String(this.operatorVersionsMap[version]),
           this.clusterFormModel.prerequisites.clusterUrl,
           installationType,
@@ -285,6 +296,9 @@ export default defineComponent({
         // installation step loads instructions for the current type.
         if (this.clusterFormModel.installationType !== installationType) return;
         this.installationInfo = response?.data;
+        if (installationType && this.installationInfo?.installationStr) {
+          saveInstallationType(clusterUuid, installationType);
+        }
       } catch (error: unknown) {
         console.error("Failed to preload installation instructions:", error);
       }

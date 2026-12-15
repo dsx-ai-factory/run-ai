@@ -11,8 +11,12 @@ import {
   detectInstallerPlatform,
   getDefaultInstallationType,
   getInstallVariant,
+  getSavedInstallationType,
   isGuidedInstallerSupported,
+  removeSavedInstallationType,
+  saveInstallationType,
 } from "./cluster-install.util";
+import { CLUSTER_INSTALLATION_TYPES } from "@/common/storage.constant";
 
 describe("isGuidedInstallerSupported", () => {
   it.each([
@@ -60,6 +64,30 @@ describe("getDefaultInstallationType", () => {
   it("has no installation type below the threshold or for multi-tenant", () => {
     expect(getDefaultInstallationType("2.26", false, ClusterInstallationTypeEnum.Installer)).toBeUndefined();
     expect(getDefaultInstallationType("3.0", true)).toBeUndefined();
+  });
+});
+
+describe("saved installation type", () => {
+  afterEach(() => localStorage.clear());
+
+  it("keeps one type per cluster and forgets a removed cluster", () => {
+    saveInstallationType("a", ClusterInstallationTypeEnum.Helm);
+    saveInstallationType("b", ClusterInstallationTypeEnum.Installer);
+    saveInstallationType("a", ClusterInstallationTypeEnum.Installer);
+
+    expect(getSavedInstallationType("a")).toBe(ClusterInstallationTypeEnum.Installer);
+    expect(getSavedInstallationType("b")).toBe(ClusterInstallationTypeEnum.Installer);
+
+    removeSavedInstallationType("a");
+    expect(getSavedInstallationType("a")).toBeUndefined();
+    expect(getSavedInstallationType("b")).toBe(ClusterInstallationTypeEnum.Installer);
+  });
+
+  it("ignores a missing cluster and a value that is not a known type", () => {
+    localStorage.setItem(CLUSTER_INSTALLATION_TYPES, JSON.stringify({ a: "guided" }));
+
+    expect(getSavedInstallationType("a")).toBeUndefined();
+    expect(getSavedInstallationType("unknown")).toBeUndefined();
   });
 });
 
