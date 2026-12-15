@@ -27,22 +27,28 @@ e2e:
   - any-glob-to-any-file:
     - 'e2e/**'
 
-phoenix:
+# Route both layouts to DSX teams while Playwright suites migrate.
+infra:
 - changed-files:
   - any-glob-to-any-file:
     - 'e2e/src/test/suites/playwright/parallel/phoenix/**'
+    - 'e2e/src/test/suites/playwright/parallel/infra/**'
     - 'e2e/src/test/suites/playwright/serial/phoenix/**'
     - 'e2e/src/test/suites/playwright/serial/regression/phoenix/**'
+    - 'e2e/src/test/suites/playwright/serial/regression/infra/**'
 
-viper:
+runai-platform:
 - changed-files:
   - any-glob-to-any-file:
     - 'e2e/src/test/suites/playwright/parallel/viper/**'
+    - 'e2e/src/test/suites/playwright/parallel/runai-platform/**'
     - 'e2e/src/test/suites/playwright/serial/regression/viper/**'
+    - 'e2e/src/test/suites/playwright/serial/regression/runai-platform/**'
     - 'e2e/src/test/suites/playwright/parallel/suricata/**'
     - 'e2e/src/test/suites/playwright/serial/regression/suricata/**'
     - 'e2e/src/test/suites/playwright/serial/regression/00-suricata-pre/**'
     - 'e2e/src/test/suites/playwright/serial/regression/00-viper-pre/**'
+    - 'e2e/src/test/suites/playwright/serial/regression/00-runai-platform-pre/**'
 
 loong:
 - changed-files:
