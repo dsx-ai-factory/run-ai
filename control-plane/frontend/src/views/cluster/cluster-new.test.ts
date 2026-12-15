@@ -331,6 +331,26 @@ describe("cluster-new.vue", () => {
     expect(clusterNewCmp.vm.installationInfo).toEqual({ installationStr: "guided-command" });
   });
 
+  test("drops a preloaded response when the installation type changed while it was loading", async () => {
+    vi.mocked(clusterStore.create).mockResolvedValue({ uuid: "new-id", name: "some-name" } as DisplayedCluster);
+    let resolveInfo!: (value: Awaited<ReturnType<typeof clusterService.getClusterInstallationInfo>>) => void;
+    vi.mocked(clusterService.getClusterInstallationInfo).mockReturnValueOnce(
+      new Promise((resolve) => (resolveInfo = resolve)),
+    );
+    mountComponent({}, {}, { ...operatorVersionsMap, "3.0": "3.0.1" });
+    await setGuidedRemoteFormModel();
+
+    await clickContiuneButton();
+    await vi.waitFor(() => expect(clusterService.getClusterInstallationInfo).toHaveBeenCalled());
+    clusterNewCmp.vm.clusterFormModel.installationType = ClusterInstallationTypeEnum.Helm;
+    resolveInfo({ data: { installationStr: "guided-command" } } as Awaited<
+      ReturnType<typeof clusterService.getClusterInstallationInfo>
+    >);
+    await flushPromises();
+
+    expect(clusterNewCmp.vm.installationInfo).toBeUndefined();
+  });
+
   test("moves to the installation step and lets it load the command itself when preloading fails", async () => {
     vi.mocked(clusterStore.create).mockResolvedValue({ uuid: "new-id", name: "some-name" } as DisplayedCluster);
     vi.mocked(clusterService.getClusterInstallationInfo)

@@ -13,28 +13,40 @@
     <helm-installation-intro v-if="!isGuidedView" :is-manual-helm="isManualHelmView" />
 
     <notification-alert-bar
-      aid="bootstrap-token-expiry-notice"
-      :class="isGuidedView ? 'q-mb-md' : 'q-mb-lg'"
-      :variant="ENotificationBarVariant.Info"
+      v-if="loadFailed"
+      aid="installation-info-error"
+      :variant="ENotificationBarVariant.Error"
       orientation="vertical"
       show-h1-content
-      title="Bootstrap token expires after 2 hours."
+      title="Couldn't load the installation instructions."
     >
-      For a new one, go to the Clusters table, select the cluster, and click "Get installation instructions".
+      To try again, go to the Clusters table, select the cluster, and click "Get installation instructions".
     </notification-alert-bar>
+    <template v-else>
+      <notification-alert-bar
+        aid="bootstrap-token-expiry-notice"
+        :class="isGuidedView ? 'q-mb-md' : 'q-mb-lg'"
+        :variant="ENotificationBarVariant.Info"
+        orientation="vertical"
+        show-h1-content
+        title="Bootstrap token expires after 2 hours."
+      >
+        For a new one, go to the Clusters table, select the cluster, and click "Get installation instructions".
+      </notification-alert-bar>
 
-    <guided-installation-commands
-      v-if="isGuidedView"
-      :download-command="guidedDownloadStr"
-      :install-command="installationInfo?.installationStr ?? ''"
-    />
-    <helm-installation-commands
-      v-else
-      :created-cluster="createdCluster"
-      :selected-installation-model="selectedInstallationModel"
-      :show-values-file="showHelmInstructions"
-      :install-command="installationInfo?.installationStr"
-    />
+      <guided-installation-commands
+        v-if="isGuidedView"
+        :download-command="guidedDownloadStr"
+        :install-command="installationInfo?.installationStr ?? ''"
+      />
+      <helm-installation-commands
+        v-else
+        :created-cluster="createdCluster"
+        :selected-installation-model="selectedInstallationModel"
+        :show-values-file="showHelmInstructions"
+        :install-command="installationInfo?.installationStr"
+      />
+    </template>
   </runai-expansion-item>
 </template>
 <script lang="ts">
@@ -47,6 +59,7 @@ import { HelmInstallationIntro } from "./helm-installation-intro";
 import { EClusterInstallVariant } from "@/models/cluster.model";
 import type { IClusterInstalltionModel, TInstallerPlatform } from "@/models/cluster.model";
 import { buildInstallerDownloadCommand, detectInstallerPlatform } from "@/utils/cluster-install.util";
+import { ErrorAlert } from "@/utils/error-alert.util";
 // types
 import type { PropType } from "vue";
 import { defineComponent } from "vue";
@@ -100,13 +113,23 @@ export default defineComponent({
     return {
       installationInfo: this.preloadedInfo as ClusterInstallationInfoResponse | undefined,
       installerPlatform: undefined as TInstallerPlatform | undefined,
+      loadFailed: false,
       ENotificationBarVariant,
     };
   },
   async created() {
     detectInstallerPlatform().then((platform) => (this.installerPlatform = platform));
-    if (this.preloadedInfo !== undefined) return;
-    this.installationInfo = await this.getInstallationInfo();
+    if (this.installationInfo?.installationStr) return;
+    // The parent's preload failed or came back without commands: retry once, then show an
+    // error rather than an empty command box.
+    try {
+      this.installationInfo = await this.getInstallationInfo();
+      this.loadFailed = !this.installationInfo?.installationStr;
+    } catch (error: unknown) {
+      this.loadFailed = true;
+      const errorAlert = new ErrorAlert({ generalMessage: "Failed to load installation instructions" });
+      this.$q.notify(errorAlert.getNotification(error));
+    }
   },
   computed: {
     guidedDownloadStr(): string {

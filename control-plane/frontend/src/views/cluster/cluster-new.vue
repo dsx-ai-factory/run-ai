@@ -272,14 +272,18 @@ export default defineComponent({
     async loadInstallationInstructions(): Promise<void> {
       this.installationInfo = undefined;
       const version = this.clusterFormModel.version;
+      const installationType = this.clusterFormModel.installationType;
       if (!this.createdCluster?.uuid || !this.operatorVersionsMap || !version) return;
       try {
         const response = await clusterService.getClusterInstallationInfo(
           this.createdCluster.uuid,
           String(this.operatorVersionsMap[version]),
           this.clusterFormModel.prerequisites.clusterUrl,
-          this.clusterFormModel.installationType,
+          installationType,
         );
+        // The type changed while the request was in flight: drop the stale response so the
+        // installation step loads instructions for the current type.
+        if (this.clusterFormModel.installationType !== installationType) return;
         this.installationInfo = response?.data;
       } catch (error: unknown) {
         console.error("Failed to preload installation instructions:", error);

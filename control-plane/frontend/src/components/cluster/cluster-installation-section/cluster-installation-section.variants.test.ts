@@ -4,10 +4,11 @@
  */
 
 import { describe, expect, it, vi } from "vitest";
-import { mount } from "@vue/test-utils";
+import { flushPromises, mount } from "@vue/test-utils";
 import { Quasar } from "quasar";
 import { createTestingPinia } from "@pinia/testing";
 import ClusterInstallationSection from "./cluster-installation-section.vue";
+import { clusterService } from "@/services/control-plane/cluster.service/cluster.service";
 import { getInstallVariant } from "@/utils/cluster-install.util";
 import {
   ClusterInstallationTypeEnum,
@@ -24,7 +25,13 @@ const GUIDED_INFO = {
 
 const HELM_INFO = { installationStr: "helm upgrade -i runai-cluster" } as ClusterInstallationInfoResponse;
 
-function mountSection(version: string, installationType?: ClusterInstallationTypeEnum, info = HELM_INFO) {
+const notify = vi.fn();
+
+function mountSection(
+  version: string,
+  installationType?: ClusterInstallationTypeEnum,
+  info: ClusterInstallationInfoResponse | null = HELM_INFO,
+) {
   return mount(ClusterInstallationSection, {
     props: {
       createdCluster: { uuid: "cluster-uuid", name: "c1" } as never,
@@ -34,9 +41,16 @@ function mountSection(version: string, installationType?: ClusterInstallationTyp
       selectedInstallationModel: { name: "c1", version, installationType, prerequisites: {} } as never,
       versionsMap: { [version]: `${version}.0` },
       installVariant: getInstallVariant(version, installationType),
-      preloadedInfo: info,
+      preloadedInfo: info ?? undefined,
     },
-    global: { plugins: [Quasar, createTestingPinia({ stubActions: false })] },
+    global: {
+      // Swap in a spy on Quasar's own $q, which the component calls from created().
+      plugins: [
+        Quasar,
+        { install: (app) => (app.config.globalProperties.$q.notify = notify) },
+        createTestingPinia({ stubActions: false }),
+      ],
+    },
   });
 }
 
@@ -79,10 +93,34 @@ describe("cluster-installation-section variants", () => {
     expect(wrapper.text()).not.toContain("helm upgrade -i runai-cluster");
   });
 
-  it("guided selected but the server returned no commands: falls back to the Helm instructions", () => {
+  it("guided selected but the server returned no commands: retries once, then shows an error instead of an empty box", async () => {
+    vi.mocked(clusterService.getClusterInstallationInfo).mockResolvedValueOnce({ data: {} } as Awaited<
+      ReturnType<typeof clusterService.getClusterInstallationInfo>
+    >);
     const wrapper = mountSection("3.0", ClusterInstallationTypeEnum.Installer, {} as ClusterInstallationInfoResponse);
+    await flushPromises();
 
+    expect(clusterService.getClusterInstallationInfo).toHaveBeenCalledWith(
+      "cluster-uuid",
+      "3.0.0",
+      undefined,
+      ClusterInstallationTypeEnum.Installer,
+    );
+    expect(wrapper.find('[aid="installation-info-error"]').exists()).toBe(true);
     expect(wrapper.find('[aid="guided-install-box"]').exists()).toBe(false);
-    expect(wrapper.find('[aid="installation-prerequisites-intro"]').text()).toContain("Preparations");
+    expect(wrapper.find('[aid="bootstrap-token-expiry-notice"]').exists()).toBe(false);
+  });
+
+  it("the installation-info request fails: shows the error inline and as a notification", async () => {
+    vi.mocked(clusterService.getClusterInstallationInfo).mockRejectedValueOnce(new Error("boom"));
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const wrapper = mountSection("3.0", ClusterInstallationTypeEnum.Installer, null);
+    await flushPromises();
+
+    expect(wrapper.find('[aid="installation-info-error"]').text()).toContain(
+      "Couldn't load the installation instructions.",
+    );
+    expect(wrapper.find('[aid="guided-install-box"]').exists()).toBe(false);
+    expect(notify).toHaveBeenCalledTimes(1);
   });
 });
