@@ -74,10 +74,9 @@ export default {
     }
   }
   .middle pre.preserve-whitespace {
-    white-space: pre;
-    word-break: normal;
-    overflow-wrap: normal;
-    overflow-x: auto;
+    white-space: pre-wrap;
+    word-break: break-all;
+    overflow-wrap: anywhere;
     text-overflow: clip;
   }
   .copy-btn {
