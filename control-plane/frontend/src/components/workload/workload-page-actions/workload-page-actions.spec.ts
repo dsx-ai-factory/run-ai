@@ -323,6 +323,7 @@ describe("workload-page-actions - Update", () => {
     expect(wrapper.vm.isUpdateWorkloadDisabled).toBe(true);
     await wrapper.setProps({ yamlUpdateState: WorkloadUpdateState.Pending });
     expect(wrapper.vm.isUpdateWorkloadDisabled).toBe(true);
+    expect(wrapper.vm.updateBtnTooltip).toBe(EWorkloadErrorMessage.WorkloadUpdatePending);
     await wrapper.setProps({ yamlUpdateState: WorkloadUpdateState.Accepted, selectedWorkloadsAmount: 2 });
     expect(wrapper.vm.isUpdateWorkloadDisabled).toBe(true);
   });

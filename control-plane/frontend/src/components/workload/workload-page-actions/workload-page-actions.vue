@@ -476,7 +476,7 @@ export default defineComponent({
       if (this.isSubmittedByWorkloadV2) {
         if (this.isWorkloadPhaseDeleting) return EWorkloadErrorMessage.WorkloadDeletingCantBeUpdated;
         if (this.workload.phase === Phase.Terminating) return EWorkloadErrorMessage.WorkloadTerminatingCantBeUpdated;
-        if (this.yamlUpdateState === WorkloadUpdateState.Pending) return "";
+        if (this.yamlUpdateState === WorkloadUpdateState.Pending) return EWorkloadErrorMessage.WorkloadUpdatePending;
         return EWorkloadErrorMessage.ActionNotSupported;
       }
 
