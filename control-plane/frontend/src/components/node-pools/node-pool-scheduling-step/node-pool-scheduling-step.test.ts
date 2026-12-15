@@ -396,16 +396,16 @@ describe("scheduling step with all modes enabled", () => {
       expect(labels()).toEqual(["Unknown", "Unknown"]);
       expect(pages.loadAll).toHaveBeenCalledOnce();
       await wrapper.setProps({ rows: peers, baselineRows: peers, departmentPages: { ...pages, nextOffset: undefined } });
-      expect(labels()).toEqual(["33.28%", "0.17%", "66.56%"]);
+      expect(labels()).toEqual(["33.2779%", "0.1664%", "66.5557%"]);
       expect(weights()[0].props("value")).toBe(2);
       expect(weights()[0].props("previewWeightPercentage")?.(4)).toBeCloseTo(49.94);
       weights()[0].vm.$emit("apply", 4);
       await wrapper.vm.$nextTick();
-      expect(labels()).toEqual(["49.94%", "0.12%", "49.94%"]);
+      expect(labels()).toEqual(["49.9376%", "0.1248%", "49.9376%"]);
       await wrapper.get('[aid="radio-option-Automatic"]').trigger("click");
-      expect(labels()).toEqual(["0%", "0.25%", "99.75%"]);
+      expect(labels()).toEqual(["0%", "0.2494%", "99.7506%"]);
       await wrapper.get('[aid="radio-option-Custom"]').trigger("click");
-      expect(labels()).toEqual(["33.28%", "0.17%", "66.56%"]);
+      expect(labels()).toEqual(["33.2779%", "0.1664%", "66.5557%"]);
       expect(table.props("draft").departments["0"]?.weight).toBeUndefined();
     } finally {
       wrapper.unmount();

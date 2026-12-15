@@ -467,6 +467,22 @@ describe("department resource editor", () => {
     expect(wrapper.emitted("apply")?.[1]).toEqual([5.5]);
     wrapper.unmount();
   });
+  it("shows up to four decimal places in the wizard weight preview", async () => {
+    const wrapper = mount(Editor, {
+      props: {
+        id: "a",
+        kind: EResourceEditorKind.Weight,
+        value: 1,
+        nodePoolWizard: true,
+        previewWeightPercentage: () => 0.058789,
+      },
+      global: { plugins: [Quasar], stubs: { EditableCellPopup: popup } },
+    });
+    expect(wrapper.get(".weight-percentage").text()).toBe("(0.0588%)");
+    await wrapper.setProps({ nodePoolWizard: false });
+    expect(wrapper.get(".weight-percentage").text()).toBe("(0.06%)");
+    wrapper.unmount();
+  });
   it("enforces the Figma weight range and separates percentage from the input", async () => {
     const wrapper = mount(Editor, {
       props: {

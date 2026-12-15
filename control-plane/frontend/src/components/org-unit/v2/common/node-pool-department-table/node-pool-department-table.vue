@@ -439,7 +439,10 @@ import { matchesSchedulingFilters } from "@/components/org-unit/v2/common/schedu
 import { useNodePoolSimulation } from "@/composables/org-unit/use-node-pool-simulation.composable";
 import { useNodePoolErrorNotification } from "@/composables/node-pool/use-node-pool-error-notification.composable";
 import { defaultSimulationDemand } from "@/utils/node-pool-scheduling.util/node-pool-simulation.util";
-import { integerSimulationValues } from "@/utils/node-pool-scheduling.util/node-pool-simulation-display.util";
+import {
+  formatWizardWeightPercentage,
+  integerSimulationValues,
+} from "@/utils/node-pool-scheduling.util/node-pool-simulation-display.util";
 import { formatUtil } from "@/utils/format.util/format.util";
 import { completePeerSchedulingTotals } from "@/utils/node-pool-scheduling.util/node-pool-scheduling-totals.util";
 import {
@@ -677,15 +680,16 @@ const currentRank = computed(() => {
 });
 const headerTooltips = computed<Record<string, string>>(() => {
   const name = entityName.value;
+  const minimumWeightHint = props.nodePoolWizard ? "" : ` (<0.1%${isProject.value && ranked.value ? " share" : ""})`;
   return {
     selection: "The numbers indicate the order in which the Scheduler considers resource allocation in real time.",
     quota: `These GPUs are guaranteed to the ${name} and allocated before any sharing whenever its workloads request them. Cluster conditions such as fragmentation can occasionally prevent the full quota from being allocated. ${isProject.value ? "Across all projects, quota can’t exceed the department’s quota." : "Across all departments, quota can’t exceed the node pool’s capacity."}`,
     department: `The highest rank receives over-quota capacity first. Unused capacity flows down to the next rank, where it is distributed proportionally by weight within the rank. Select ${name}s to move them to another rank.`,
     weight: ranked.value
-      ? `The weight determines each ${name}’s proportional share of the over-quota resources within its rank. Unused capacity flows down to the next rank, where it is distributed by weight. A ${name} with 0 guaranteed GPUs gets the minimum weight (<0.1%${isProject.value ? " share" : ""}) and receives resources only when higher ranks or other ${name}s in its rank leave capacity unused.`
+      ? `The weight determines each ${name}’s proportional share of the over-quota resources within its rank. Unused capacity flows down to the next rank, where it is distributed by weight. A ${name} with 0 guaranteed GPUs gets the minimum weight${minimumWeightHint} and receives resources only when higher ranks or other ${name}s in its rank leave capacity unused.`
       : automatic.value && !props.settingsReadonly
         ? `Automatic weight is derived from the ${name}’s Guaranteed GPU quota. Zero-quota ${name}s receive a small minimum weight. Custom weights can be set in Advanced settings.`
-        : `The weight determines each ${name}’s proportional share of the resources. A ${name} with 0 guaranteed GPUs gets the minimum weight (<0.1%) and receives resources only when others leave them unused.`,
+        : `The weight determines each ${name}’s proportional share of the resources. A ${name} with 0 guaranteed GPUs gets the minimum weight${minimumWeightHint} and receives resources only when others leave them unused.`,
     limit: hasQuota.value
       ? `This is the upper limit of GPUs a ${name} can consume from a node pool, combining assigned quota and over-quota.`
       : `The maximum number of GPUs a ${name} can use from this node pool.`,
@@ -996,6 +1000,7 @@ function rowWeightPercentage(row: IDepartmentSchedulingEdit): number | undefined
 }
 function percentage(row: IDepartmentSchedulingEdit) {
   const value = rowWeightPercentage(row);
+  if (props.nodePoolWizard) return formatWizardWeightPercentage(value);
   if (value == null || !Number.isFinite(value)) return "Unknown";
   if (value > 0 && value < 0.1) return "<0.1%";
   return `${formatUtil.roundToDecimal(value, 2)}%`;
