@@ -6,6 +6,7 @@
 export {
   buildInstallerDownloadCommand,
   detectInstallerPlatform,
+  getDefaultInstallationType,
   getInstallVariant,
   isGuidedInstallerSupported,
 } from "./cluster-install.util";

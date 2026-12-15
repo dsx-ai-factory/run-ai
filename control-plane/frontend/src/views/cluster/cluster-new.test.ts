@@ -12,7 +12,8 @@ import { Quasar } from "quasar";
 import { createTestingPinia } from "@pinia/testing";
 import { useAuthStore } from "@/stores/auth.store";
 import { useClusterStore } from "@/stores/cluster.store";
-import { EClusterDistIds, EClusterInstallationTypes, EClusterLocations } from "@/models/cluster.model";
+import { EClusterDistIds, EClusterLocations } from "@/models/cluster.model";
+import { ClusterInstallationTypeEnum } from "@/swagger-models/cluster-service-client";
 import { clusterService } from "@/services/control-plane/cluster.service/cluster.service";
 import { CLUSTER_ROUTE_NAMES } from "@/router/cluster.routes/cluster.routes.names";
 import { ClusterState, type DisplayedCluster } from "@/swagger-models/cluster-service-client";
@@ -292,7 +293,7 @@ describe("cluster-new.vue", () => {
     expect(clusterNewCmp.vm.installationInfo).toEqual({ installationStr: "preloaded-install-command" });
     expect(clusterNewCmp.text()).toContain("preloaded-install-command");
     expect(clusterService.getClusterInstallationInfo).toHaveBeenCalledTimes(1);
-    expect(clusterService.getClusterInstallationInfo).toHaveBeenCalledWith("new-id", "2.23.17", "");
+    expect(clusterService.getClusterInstallationInfo).toHaveBeenCalledWith("new-id", "2.23.17", "", undefined);
   });
 
   async function setGuidedRemoteFormModel() {
@@ -300,7 +301,7 @@ describe("cluster-new.vue", () => {
       clusterFormModel: {
         name: "some-name",
         version: "3.0",
-        installationType: EClusterInstallationTypes.GUIDED,
+        installationType: ClusterInstallationTypeEnum.Installer,
         prerequisites: {
           location: EClusterLocations.REMOTE,
           clusterUrl: "remote.example.com",
@@ -325,38 +326,9 @@ describe("cluster-new.vue", () => {
       "new-id",
       "3.0.1",
       "remote.example.com",
-      "installer",
+      ClusterInstallationTypeEnum.Installer,
     );
-    expect(clusterNewCmp.vm.installationInfo).toEqual({
-      installationStr: "guided-command",
-      installationType: "installer",
-    });
-  });
-
-  test("falls back to the Helm commands when the guided response has no command", async () => {
-    vi.mocked(clusterStore.create).mockResolvedValue({ uuid: "new-id", name: "some-name" } as DisplayedCluster);
-    vi.mocked(clusterService.getClusterInstallationInfo)
-      .mockResolvedValueOnce({ data: {} } as Awaited<ReturnType<typeof clusterService.getClusterInstallationInfo>>)
-      .mockResolvedValueOnce({ data: { installationStr: "helm upgrade -i runai-cluster" } } as Awaited<
-        ReturnType<typeof clusterService.getClusterInstallationInfo>
-      >);
-    mountComponent({}, {}, { ...operatorVersionsMap, "3.0": "3.0.1" });
-    await setGuidedRemoteFormModel();
-
-    await clickContiuneButton();
-    await flushPromises();
-
-    expect(clusterService.getClusterInstallationInfo).toHaveBeenNthCalledWith(
-      2,
-      "new-id",
-      "3.0.1",
-      "remote.example.com",
-    );
-    expect(clusterNewCmp.vm.installationInfo).toEqual({
-      installationStr: "helm upgrade -i runai-cluster",
-      installationType: "helm",
-    });
-    expect(clusterNewCmp.text()).toContain("helm upgrade -i runai-cluster");
+    expect(clusterNewCmp.vm.installationInfo).toEqual({ installationStr: "guided-command" });
   });
 
   test("moves to the installation step and lets it load the command itself when preloading fails", async () => {

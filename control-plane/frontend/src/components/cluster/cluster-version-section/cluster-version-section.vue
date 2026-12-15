@@ -25,11 +25,15 @@
         />
       </div>
     </section>
-    <section v-if="showInstallationType" class="installation-type q-mt-lg" aid="installation-type-section">
+    <section
+      v-if="showInstallationType && installationType"
+      class="installation-type q-mt-lg"
+      aid="installation-type-section"
+    >
       <div class="q-mb-sm">Installation type</div>
       <runai-radio-options
         class="installation-type-options"
-        :model-value="installationType ?? ''"
+        :model-value="installationType"
         :options="installationTypeOptions"
         color="primary"
         @update:model-value="$emit('update:installation-type', $event)"
@@ -44,7 +48,8 @@ import { errorMessages } from "@/common/error-message.constant";
 import { RunaiExpansionItem } from "@/components/common/runai-expansion-item";
 import { RunaiSelect } from "@/components/common/runai-select";
 import { RunaiRadioOptions } from "@/components/common/runai-radio-options";
-import { GUIDED_INSTALLATION_TYPE_OPTIONS, type EClusterInstallationTypes } from "@/models/cluster.model";
+import { GUIDED_INSTALLATION_TYPE_OPTIONS } from "@/models/cluster.model";
+import type { ClusterInstallationTypeEnum } from "@/swagger-models/cluster-service-client";
 // helpers
 import { isEmpty, isNotEmpty } from "@/common/form.validators";
 // types
@@ -70,7 +75,7 @@ export default {
       default: false,
     },
     installationType: {
-      type: String as PropType<EClusterInstallationTypes | undefined>,
+      type: String as PropType<ClusterInstallationTypeEnum | undefined>,
       default: undefined,
     },
   },

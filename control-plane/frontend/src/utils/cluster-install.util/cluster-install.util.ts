@@ -5,10 +5,11 @@
 
 import {
   clusterGuidedInstallerThreshold,
-  EClusterInstallationTypes,
   EClusterInstallVariant,
+  INSTALLER_RELEASES_URL,
   type TInstallerPlatform,
 } from "@/models/cluster.model";
+import { ClusterInstallationTypeEnum } from "@/swagger-models/cluster-service-client";
 import { isNewerVersion } from "@/utils/version.util";
 
 interface INavigatorUAData {
@@ -20,15 +21,28 @@ export function isGuidedInstallerSupported(version?: string): boolean {
   return !!version && isNewerVersion(version, clusterGuidedInstallerThreshold);
 }
 
+function canChooseInstallationType(version: string | undefined, isMultiTenant: boolean): boolean {
+  return !isMultiTenant && isGuidedInstallerSupported(version);
+}
+
+export function getDefaultInstallationType(
+  version: string | undefined,
+  isMultiTenant: boolean,
+  current?: ClusterInstallationTypeEnum,
+): ClusterInstallationTypeEnum | undefined {
+  if (!canChooseInstallationType(version, isMultiTenant)) return undefined;
+  return current ?? ClusterInstallationTypeEnum.Installer;
+}
+
 export function getInstallVariant(
   version: string | undefined,
-  installationType: EClusterInstallationTypes | undefined,
+  installationType: ClusterInstallationTypeEnum | undefined,
   isMultiTenant = false,
 ): EClusterInstallVariant {
-  if (isMultiTenant || !isGuidedInstallerSupported(version)) return EClusterInstallVariant.LEGACY_HELM;
-  return installationType === EClusterInstallationTypes.MANUAL
-    ? EClusterInstallVariant.MANUAL_HELM
-    : EClusterInstallVariant.GUIDED;
+  if (!canChooseInstallationType(version, isMultiTenant)) return EClusterInstallVariant.LEGACY_HELM;
+  return installationType === ClusterInstallationTypeEnum.Installer
+    ? EClusterInstallVariant.GUIDED
+    : EClusterInstallVariant.MANUAL_HELM;
 }
 
 function toPlatform(os: string, architecture: string): TInstallerPlatform | undefined {
@@ -50,18 +64,9 @@ export async function detectInstallerPlatform(): Promise<TInstallerPlatform | un
     if (detected) return detected;
   }
   const userAgent = navigator.userAgent ?? "";
-  if (/android/i.test(userAgent)) return undefined;
-  const os = /mac/i.test(userAgent)
-    ? "mac"
-    : /windows/i.test(userAgent)
-      ? "windows"
-      : /linux/i.test(userAgent)
-        ? "linux"
-        : "";
-  return toPlatform(os, /\b(arm|aarch64)/i.test(userAgent) ? "arm" : "");
+  return toPlatform(userAgent, /\b(arm|aarch64)/i.test(userAgent) ? "arm" : "");
 }
 
-const INSTALLER_RELEASES_URL = "https://github.com/dsx-ai-factory/run-ai/releases/download";
 const DEFAULT_INSTALLER_PLATFORM: TInstallerPlatform = "mac-arm";
 const INSTALLER_PLATFORMS: Record<TInstallerPlatform, { label: string; asset: string }> = {
   "linux-x86": { label: "Linux, AMD64 (x86_64)", asset: "linux-amd64" },

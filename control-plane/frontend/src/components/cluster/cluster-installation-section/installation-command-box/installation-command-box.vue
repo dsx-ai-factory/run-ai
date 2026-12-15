@@ -77,7 +77,6 @@ export default {
     white-space: pre;
     word-break: normal;
     overflow-wrap: normal;
-    text-overflow: clip;
     overflow-x: auto;
   }
   .copy-btn {

@@ -15,6 +15,7 @@
             :cluster-form-model="clusterFormModel"
             :versions="sortedVersions"
             :is-higher-cluster-version="isHigherClusterVersion"
+            :install-variant="installVariant"
             @update-form-model="onUpdateCreationFormModel"
           ></cluster-creation-step>
         </runai-form-wrapper>
@@ -29,6 +30,7 @@
           :created-cluster="createdCluster"
           :versions-map="operatorVersionsMap"
           :is-higher-cluster-version="isHigherClusterVersion"
+          :install-variant="installVariant"
           :preloaded-info="installationInfo"
         ></cluster-installation-step>
       </div>
@@ -58,10 +60,8 @@
 <script lang="ts">
 import {
   clusterNewInstallerThreshold,
-  EClusterInstallationTypes,
-  EClusterInstallVariant,
+  type EClusterInstallVariant,
   EClusterLocations,
-  type IClusterInstallationInfo,
   type IClusterInstalltionModel,
 } from "@/models/cluster.model";
 // stores
@@ -79,15 +79,14 @@ import { isNewerVersion } from "@/utils/version.util";
 import { alertUtil } from "@/utils/alert.util";
 import { ErrorAlert } from "@/utils/error-alert.util";
 import { clusterService } from "@/services/control-plane/cluster.service/cluster.service";
-import { installationService } from "@/services/control-plane/installation.service/installation.service";
 import { clusterUtil } from "@/utils/cluster.util";
-import { getInstallVariant, isGuidedInstallerSupported } from "@/utils/cluster-install.util";
+import { getDefaultInstallationType, getInstallVariant } from "@/utils/cluster-install.util";
 // models
 import { CLUSTER_ROUTE_NAMES } from "@/router/cluster.routes/cluster.routes.names";
 import { HttpErrorResponse } from "@/models/http-response.model";
 import { defineComponent } from "vue";
 import { getVersionWithoutPatch } from "@/utils/version.util/version.util";
-import type { ClustersMinimalData } from "@/swagger-models/cluster-service-client";
+import type { ClusterInstallationInfoResponse, ClustersMinimalData } from "@/swagger-models/cluster-service-client";
 import DOCS from "@/constants/docs";
 
 export default defineComponent({
@@ -113,7 +112,7 @@ export default defineComponent({
         },
       } as IClusterInstalltionModel,
       operatorVersionsMap: null as Record<string, string> | null,
-      installationInfo: undefined as IClusterInstallationInfo | undefined,
+      installationInfo: undefined as ClusterInstallationInfoResponse | undefined,
     };
   },
   async created() {
@@ -150,6 +149,13 @@ export default defineComponent({
     isHigherClusterVersion(): boolean {
       if (!this.clusterFormModel.version) return false;
       return isNewerVersion(this.clusterFormModel.version, clusterNewInstallerThreshold);
+    },
+    installVariant(): EClusterInstallVariant {
+      return getInstallVariant(
+        this.clusterFormModel.version,
+        this.clusterFormModel.installationType,
+        this.isMultiTenant,
+      );
     },
   },
   methods: {
@@ -192,8 +198,10 @@ export default defineComponent({
       this.isClusterEditMode = true;
     },
     setDefaultInstallationType(): void {
-      const canUseGuided = !this.isMultiTenant && isGuidedInstallerSupported(this.clusterFormModel.version);
-      this.clusterFormModel.installationType = canUseGuided ? EClusterInstallationTypes.GUIDED : undefined;
+      this.clusterFormModel.installationType = getDefaultInstallationType(
+        this.clusterFormModel.version,
+        this.isMultiTenant,
+      );
     },
     setClusterDataCreateMode(): void {
       this.clusterFormModel.version = this.sortedVersions[0];
@@ -265,16 +273,14 @@ export default defineComponent({
       this.installationInfo = undefined;
       const version = this.clusterFormModel.version;
       if (!this.createdCluster?.uuid || !this.operatorVersionsMap || !version) return;
-      const isGuided =
-        getInstallVariant(version, this.clusterFormModel.installationType, this.isMultiTenant) ===
-        EClusterInstallVariant.GUIDED;
       try {
-        this.installationInfo = await installationService.fetchClusterInstallationInfo(
+        const response = await clusterService.getClusterInstallationInfo(
           this.createdCluster.uuid,
           String(this.operatorVersionsMap[version]),
           this.clusterFormModel.prerequisites.clusterUrl,
-          isGuided,
+          this.clusterFormModel.installationType,
         );
+        this.installationInfo = response?.data;
       } catch (error: unknown) {
         console.error("Failed to preload installation instructions:", error);
       }

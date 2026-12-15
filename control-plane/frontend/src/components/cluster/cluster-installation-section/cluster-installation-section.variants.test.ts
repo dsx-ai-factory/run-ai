@@ -8,19 +8,23 @@ import { mount } from "@vue/test-utils";
 import { Quasar } from "quasar";
 import { createTestingPinia } from "@pinia/testing";
 import ClusterInstallationSection from "./cluster-installation-section.vue";
-import { EClusterInstallationTypes, type IClusterInstallationInfo } from "@/models/cluster.model";
+import { getInstallVariant } from "@/utils/cluster-install.util";
+import {
+  ClusterInstallationTypeEnum,
+  type ClusterInstallationInfoResponse,
+} from "@/swagger-models/cluster-service-client";
 
 vi.mock("@/services/control-plane/cluster.service/cluster.service", () => ({
   clusterService: { getClusterInstallationInfo: vi.fn() },
 }));
 
-const GUIDED_INFO: IClusterInstallationInfo = {
+const GUIDED_INFO = {
   installationStr: "cat > cluster.yaml <<'EOF'\ninstall:\n  mode: runai_cluster_only\nEOF",
-};
+} as ClusterInstallationInfoResponse;
 
-const HELM_INFO: IClusterInstallationInfo = { installationStr: "helm upgrade -i runai-cluster" };
+const HELM_INFO = { installationStr: "helm upgrade -i runai-cluster" } as ClusterInstallationInfoResponse;
 
-function mountSection(version: string, installationType?: EClusterInstallationTypes, info = HELM_INFO) {
+function mountSection(version: string, installationType?: ClusterInstallationTypeEnum, info = HELM_INFO) {
   return mount(ClusterInstallationSection, {
     props: {
       createdCluster: { uuid: "cluster-uuid", name: "c1" } as never,
@@ -29,6 +33,7 @@ function mountSection(version: string, installationType?: EClusterInstallationTy
       isMultiTenant: false,
       selectedInstallationModel: { name: "c1", version, installationType, prerequisites: {} } as never,
       versionsMap: { [version]: `${version}.0` },
+      installVariant: getInstallVariant(version, installationType),
       preloadedInfo: info,
     },
     global: { plugins: [Quasar, createTestingPinia({ stubActions: false })] },
@@ -47,7 +52,7 @@ describe("cluster-installation-section variants", () => {
   });
 
   it(">=3.0 manual: Preparations sentence instead of system/network, same Helm command", () => {
-    const wrapper = mountSection("3.0", EClusterInstallationTypes.MANUAL);
+    const wrapper = mountSection("3.0", ClusterInstallationTypeEnum.Helm);
     const intro = wrapper.find('[aid="installation-prerequisites-intro"]').text();
 
     expect(intro).toContain("Preparations");
@@ -58,7 +63,7 @@ describe("cluster-installation-section variants", () => {
   });
 
   it(">=3.0 guided: no intro sentence, divider or run-commands line; two numbered blocks from the server", () => {
-    const wrapper = mountSection("3.0", EClusterInstallationTypes.GUIDED, GUIDED_INFO);
+    const wrapper = mountSection("3.0", ClusterInstallationTypeEnum.Installer, GUIDED_INFO);
 
     expect(wrapper.find('[aid="installation-prerequisites-intro"]').exists()).toBe(false);
     expect(wrapper.find('[aid="installation-run-commands-text"]').exists()).toBe(false);
@@ -75,20 +80,9 @@ describe("cluster-installation-section variants", () => {
   });
 
   it("guided selected but the server returned no commands: falls back to the Helm instructions", () => {
-    const wrapper = mountSection("3.0", EClusterInstallationTypes.GUIDED, {});
+    const wrapper = mountSection("3.0", ClusterInstallationTypeEnum.Installer, {} as ClusterInstallationInfoResponse);
 
     expect(wrapper.find('[aid="guided-install-box"]').exists()).toBe(false);
     expect(wrapper.find('[aid="installation-prerequisites-intro"]').text()).toContain("Preparations");
-  });
-
-  it("guided selected but the Helm commands were loaded instead: shows them in the Manual Helm view", () => {
-    const wrapper = mountSection("3.0", EClusterInstallationTypes.GUIDED, {
-      installationStr: "helm upgrade -i runai-cluster",
-      installationType: "helm",
-    });
-
-    expect(wrapper.find('[aid="guided-install-box"]').exists()).toBe(false);
-    expect(wrapper.text()).toContain("helm upgrade -i runai-cluster");
-    expect(wrapper.find('[aid="manual-helm-guide-link"]').exists()).toBe(true);
   });
 });

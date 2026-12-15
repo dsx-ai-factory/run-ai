@@ -20,6 +20,7 @@
       :is-higher-cluster-version="isHigherClusterVersion"
       :is-multi-tenant="isMultiTenant"
       :versions-map="versionsMap"
+      :install-variant="installVariant"
       :preloaded-info="preloadedInfo"
     />
   </runai-form-wrapper>
@@ -37,10 +38,9 @@ import {
   clusterLocationText,
 } from "@/models/cluster.model";
 import { EClusterInstallVariant } from "@/models/cluster.model";
-import type { IClusterInstallationInfo, IClusterInstalltionModel } from "@/models/cluster.model";
-import { getInstallVariant } from "@/utils/cluster-install.util";
+import type { IClusterInstalltionModel } from "@/models/cluster.model";
 import type { PropType } from "vue";
-import type { ClustersMinimalData } from "@/swagger-models/cluster-service-client";
+import type { ClusterInstallationInfoResponse, ClustersMinimalData } from "@/swagger-models/cluster-service-client";
 
 export default {
   components: {
@@ -70,17 +70,18 @@ export default {
       type: Boolean as PropType<boolean>,
       required: true,
     },
+    installVariant: {
+      type: String as PropType<EClusterInstallVariant>,
+      required: true,
+    },
     preloadedInfo: {
-      type: Object as PropType<IClusterInstallationInfo>,
+      type: Object as PropType<ClusterInstallationInfoResponse>,
       required: false,
     },
   },
   computed: {
     showSettingsSummary(): boolean {
-      return (
-        getInstallVariant(this.clusterFormModel.version, this.clusterFormModel.installationType, this.isMultiTenant) !==
-        EClusterInstallVariant.GUIDED
-      );
+      return this.installVariant !== EClusterInstallVariant.GUIDED;
     },
     nameSummary(): string {
       return this.clusterFormModel.name || "None";

@@ -8,6 +8,8 @@ import { mount } from "@vue/test-utils";
 import { Quasar } from "quasar";
 import { createTestingPinia } from "@pinia/testing";
 import ClusterInstallationSection from "./cluster-installation-section.vue";
+import { EClusterInstallVariant } from "@/models/cluster.model";
+import type { ClusterInstallationInfoResponse } from "@/swagger-models/cluster-service-client";
 
 vi.mock("@/services/control-plane/cluster.service/cluster.service", () => ({
   clusterService: { getClusterInstallationInfo: vi.fn() },
@@ -22,7 +24,8 @@ function createWrapper() {
       isMultiTenant: false,
       selectedInstallationModel: { name: "c1", version: "v1", prerequisites: {} } as never,
       versionsMap: { v1: "3.0.0" },
-      preloadedInfo: { installationStr: "helm upgrade -i runai-cluster" },
+      installVariant: EClusterInstallVariant.LEGACY_HELM,
+      preloadedInfo: { installationStr: "helm upgrade -i runai-cluster" } as ClusterInstallationInfoResponse,
     },
     global: { plugins: [Quasar, createTestingPinia({ stubActions: false })] },
   });

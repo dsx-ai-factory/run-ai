@@ -8,7 +8,12 @@ import { flushPromises, mount } from "@vue/test-utils";
 import ClusterInstallationStep from "./cluster-installation-step.vue";
 import { afterEach, beforeEach, describe, expect, test, vi as vitestVi } from "vitest";
 import { Quasar } from "quasar";
-import { EClusterDistIds, EClusterLocations, type IClusterInstalltionModel } from "@/models/cluster.model";
+import {
+  EClusterDistIds,
+  EClusterInstallVariant,
+  EClusterLocations,
+  type IClusterInstalltionModel,
+} from "@/models/cluster.model";
 import { createTestingPinia } from "@pinia/testing";
 import { useAuthStore } from "@/stores/auth.store";
 import { clusterService } from "@/services/control-plane/cluster.service/cluster.service";
@@ -69,6 +74,7 @@ describe("cluster-installation-step.vue", () => {
           "2.14": "2.14",
         } as Record<string, string>,
         isHigherClusterVersion: false,
+        installVariant: EClusterInstallVariant.LEGACY_HELM,
       },
     });
   });

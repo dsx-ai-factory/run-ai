@@ -8,6 +8,7 @@ import type { VueWrapper } from "@vue/test-utils";
 import ClusterVersionSection from "./cluster-version-section.vue";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { Quasar } from "quasar";
+import { ClusterInstallationTypeEnum } from "@/swagger-models/cluster-service-client";
 
 describe("cluster-version-section.vue", () => {
   let clusterVersionSectionCmp: VueWrapper<InstanceType<typeof ClusterVersionSection>>;
@@ -78,14 +79,16 @@ describe("cluster-version-section.vue installation type", () => {
   });
 
   test("renders Guided (recommended) and Manual Helm with tooltips and emits the selected type", async () => {
-    const wrapper = mountWith({ showInstallationType: true, installationType: "guided" });
+    const wrapper = mountWith({ showInstallationType: true, installationType: ClusterInstallationTypeEnum.Installer });
     const section = wrapper.find('[aid="installation-type-section"]');
 
     expect(section.text()).toContain("Installation type");
     expect(section.text()).toContain("Guided (recommended)");
     expect(section.text()).toContain("Manual Helm");
 
-    await wrapper.findComponent({ name: "runai-radio-options" }).vm.$emit("update:model-value", "manual");
-    expect(wrapper.emitted("update:installation-type")).toEqual([["manual"]]);
+    await wrapper
+      .findComponent({ name: "runai-radio-options" })
+      .vm.$emit("update:model-value", ClusterInstallationTypeEnum.Helm);
+    expect(wrapper.emitted("update:installation-type")).toEqual([[ClusterInstallationTypeEnum.Helm]]);
   });
 });

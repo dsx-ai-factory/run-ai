@@ -37,11 +37,10 @@ import { ClusterVersionSection } from "@/components/cluster/cluster-version-sect
 import { ClusterPrerequisitesSection } from "@/components/cluster/cluster-prerequisites-section";
 // utils
 import { isNewerVersion } from "@/utils/version.util";
-import { getInstallVariant, isGuidedInstallerSupported } from "@/utils/cluster-install.util";
+import { getDefaultInstallationType } from "@/utils/cluster-install.util";
 // type
 import {
   EClusterDistIds,
-  EClusterInstallationTypes,
   EClusterInstallVariant,
   EClusterLocations,
   type IClusterInstalltionModel,
@@ -50,6 +49,7 @@ import {
   clusterK8SDistributionOptions,
   clusterNewInstallerThreshold,
 } from "@/models/cluster.model";
+import type { ClusterInstallationTypeEnum } from "@/swagger-models/cluster-service-client";
 import type { PropType } from "vue";
 import { defineComponent } from "vue";
 
@@ -82,6 +82,10 @@ export default defineComponent({
       type: Boolean as PropType<boolean>,
       required: true,
     },
+    installVariant: {
+      type: String as PropType<EClusterInstallVariant>,
+      required: true,
+    },
   },
   data() {
     return {
@@ -91,17 +95,14 @@ export default defineComponent({
   },
   computed: {
     isGuidedSupported(): boolean {
-      return !this.isMultiTenant && isGuidedInstallerSupported(this.clusterFormModel.version);
+      return this.installVariant !== EClusterInstallVariant.LEGACY_HELM;
     },
     showSettings(): boolean {
-      return (
-        getInstallVariant(this.clusterFormModel.version, this.clusterFormModel.installationType, this.isMultiTenant) !==
-        EClusterInstallVariant.GUIDED
-      );
+      return this.installVariant !== EClusterInstallVariant.GUIDED;
     },
   },
   methods: {
-    updateInstallationType(installationType: EClusterInstallationTypes): void {
+    updateInstallationType(installationType: ClusterInstallationTypeEnum): void {
       this.updateFormModel({ ...this.clusterFormModel, installationType });
     },
     updateClusterName(name: string): void {
@@ -112,10 +113,7 @@ export default defineComponent({
       const newModel: IClusterInstalltionModel = {
         ...this.clusterFormModel,
         version: val,
-        installationType:
-          !this.isMultiTenant && isGuidedInstallerSupported(val)
-            ? (this.clusterFormModel.installationType ?? EClusterInstallationTypes.GUIDED)
-            : undefined,
+        installationType: getDefaultInstallationType(val, this.isMultiTenant, this.clusterFormModel.installationType),
         prerequisites: this.resetModelPrerequisites(val),
       };
       this.updateFormModel(newModel);

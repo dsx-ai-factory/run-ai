@@ -4,10 +4,12 @@
  */
 
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { EClusterInstallationTypes, EClusterInstallVariant } from "@/models/cluster.model";
+import { EClusterInstallVariant } from "@/models/cluster.model";
+import { ClusterInstallationTypeEnum } from "@/swagger-models/cluster-service-client";
 import {
   buildInstallerDownloadCommand,
   detectInstallerPlatform,
+  getDefaultInstallationType,
   getInstallVariant,
   isGuidedInstallerSupported,
 } from "./cluster-install.util";
@@ -30,18 +32,34 @@ describe("isGuidedInstallerSupported", () => {
 
 describe("getInstallVariant", () => {
   it("uses the legacy Helm instructions below the guided threshold, whatever the type", () => {
-    expect(getInstallVariant("2.26", EClusterInstallationTypes.GUIDED)).toBe(EClusterInstallVariant.LEGACY_HELM);
+    expect(getInstallVariant("2.26", ClusterInstallationTypeEnum.Installer)).toBe(EClusterInstallVariant.LEGACY_HELM);
     expect(getInstallVariant("2.24", undefined)).toBe(EClusterInstallVariant.LEGACY_HELM);
   });
 
-  it("offers guided (default) and manual Helm from the guided threshold", () => {
-    expect(getInstallVariant("3.0", undefined)).toBe(EClusterInstallVariant.GUIDED);
-    expect(getInstallVariant("3.0", EClusterInstallationTypes.GUIDED)).toBe(EClusterInstallVariant.GUIDED);
-    expect(getInstallVariant("3.0", EClusterInstallationTypes.MANUAL)).toBe(EClusterInstallVariant.MANUAL_HELM);
+  it("offers guided and manual Helm from the guided threshold, matching the type sent to the API", () => {
+    expect(getInstallVariant("3.0", ClusterInstallationTypeEnum.Installer)).toBe(EClusterInstallVariant.GUIDED);
+    expect(getInstallVariant("3.0", ClusterInstallationTypeEnum.Helm)).toBe(EClusterInstallVariant.MANUAL_HELM);
+    expect(getInstallVariant("3.0", undefined)).toBe(EClusterInstallVariant.MANUAL_HELM);
   });
 
   it("keeps the legacy Helm instructions for multi-tenant", () => {
-    expect(getInstallVariant("3.1", EClusterInstallationTypes.GUIDED, true)).toBe(EClusterInstallVariant.LEGACY_HELM);
+    expect(getInstallVariant("3.1", ClusterInstallationTypeEnum.Installer, true)).toBe(
+      EClusterInstallVariant.LEGACY_HELM,
+    );
+  });
+});
+
+describe("getDefaultInstallationType", () => {
+  it("defaults to the installer from the guided threshold and keeps an existing choice", () => {
+    expect(getDefaultInstallationType("3.0", false)).toBe(ClusterInstallationTypeEnum.Installer);
+    expect(getDefaultInstallationType("3.1", false, ClusterInstallationTypeEnum.Helm)).toBe(
+      ClusterInstallationTypeEnum.Helm,
+    );
+  });
+
+  it("has no installation type below the threshold or for multi-tenant", () => {
+    expect(getDefaultInstallationType("2.26", false, ClusterInstallationTypeEnum.Installer)).toBeUndefined();
+    expect(getDefaultInstallationType("3.0", true)).toBeUndefined();
   });
 });
 
