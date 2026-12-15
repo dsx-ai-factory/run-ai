@@ -20,7 +20,7 @@ import {
 } from '../../../../../../../../modules/cli/tools/RunaiCliV2.constants';
 import { ScopeType, WorkloadType } from '../../../../../../../../modules/api/apis/workloadsApi/generated/api';
 
-test.describe(`CLI V2 Submit with Template Negative Tests, ${tags.teamTitle(tags.teams.runaiPlatform)}, ${tags.runOn.parallelCI}`, { tag: [tags.services.assets, tags.services.workloads, tags.runOn.parallelCI] }, () => {
+test.describe(`CLI V2 Submit with Template Negative Tests, ${tags.teamTitle(tags.teams.runaiPlatform)} ${tags.runOn.parallelCI}`, { tag: [tags.services.assets, tags.services.workloads, tags.runOn.parallelCI] }, () => {
     let project: Project;
     let otherProject: Project;
     let otherProjectTemplateId: string;

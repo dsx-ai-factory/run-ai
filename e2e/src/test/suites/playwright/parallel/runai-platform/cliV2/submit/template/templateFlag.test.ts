@@ -20,7 +20,7 @@ import {
 import { ScopeType, WorkloadType } from '../../../../../../../../modules/api/apis/workloadsApi/generated/api';
 import { submitWorkload, validateWorkload, deleteWorkload } from '../submitTestUtils';
 
-test.describe(`CLI V2 Submit with Template, ${tags.teamTitle(tags.teams.runaiPlatform)}, ${tags.runOn.parallelCI}`, { tag: [tags.services.assets, tags.services.workloads, tags.runOn.parallelCI] }, () => {
+test.describe(`CLI V2 Submit with Template, ${tags.teamTitle(tags.teams.runaiPlatform)} ${tags.runOn.parallelCI}`, { tag: [tags.services.assets, tags.services.workloads, tags.runOn.parallelCI] }, () => {
     let project: Project;
     let templateId: string;
     let templateName: string;

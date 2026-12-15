@@ -20,7 +20,7 @@ import { runaiCliV2 } from '../../../../../../../../modules/cli';
 import { listFlags } from '../../../../../../../../modules/cli/tools/RunaiCliV2.constants';
 import { PVCCreationRequest, Scope } from '../../../../../../../../modules/api/apis/assetsApi';
 
-test.describe(`CLI V2 Datavolume List Tests, ${tags.teamTitle(tags.teams.runaiPlatform)},`, { tag: [tags.services.datavolume, tags.runOn.parallelCI] }, () => {
+test.describe(`CLI V2 Datavolume List Tests, ${tags.teamTitle(tags.teams.runaiPlatform)}`, { tag: [tags.services.datavolume, tags.runOn.parallelCI] }, () => {
     let project1: Project;
 
     let pvcProjectName: string;

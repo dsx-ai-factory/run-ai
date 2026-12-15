@@ -25,7 +25,7 @@ const CHART_REF = {
     chartVersion: '18.1.11'
 };
 
-test.describe(`CLI V2 AI Application Describe Positive Tests, ${tags.teamTitle(tags.teams.runaiPlatform)},`, () => {
+test.describe(`CLI V2 AI Application Describe Positive Tests, ${tags.teamTitle(tags.teams.runaiPlatform)}`, () => {
     let project: Project;
     let app: AIApplication;
 

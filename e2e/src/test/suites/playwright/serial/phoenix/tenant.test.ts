@@ -13,7 +13,7 @@ import {
 import { authUtils, config, logger, settings, tags, tenantUtils } from '../../../../../modules/helpers';
 import { Keycloak } from '../../../../../modules/helpers/utils/Keycloak';
 
-test.describe(`Phoenix tests tenant SH Multi-Tenancy: ${tags.teamTitle(tags.teams.infra)} ${tags.suites.legacySphinx} ${tags.tool.api} ${tags.resource.tenant}`, () => {
+test.describe(`Infra tests tenant SH Multi-Tenancy: ${tags.teamTitle(tags.teams.infra)} ${tags.suites.legacySphinx} ${tags.tool.api} ${tags.resource.tenant}`, () => {
     let tenantName: string;
     let token: TokenResponse;
     let tenant: TenantCreationResponse;
@@ -44,7 +44,7 @@ test.describe(`Phoenix tests tenant SH Multi-Tenancy: ${tags.teamTitle(tags.team
         logger.info(
             `Tenant created: status:${tenant.tenant.status} and name:${tenant.tenant.name} and id:${tenant.tenant.id}`
         );
-        logger.debug('Phoenix tenant test setup successful');
+        logger.debug('Infra tenant test setup successful');
     });
 
     test.afterAll(async function () {
@@ -54,7 +54,7 @@ test.describe(`Phoenix tests tenant SH Multi-Tenancy: ${tags.teamTitle(tags.team
 
     test.beforeEach(async function () {
         settings.tenantClientSecret = await Keycloak.getClientSecretFromSpecificClient('console', 'default');
-        logger.debug('Before each Phoenix hook successful started');
+        logger.debug('Before each Infra hook successful started');
     });
 
     test('should create tenant and validate name', function () {

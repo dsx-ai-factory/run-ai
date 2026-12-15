@@ -41,7 +41,7 @@ interface DatasourceTestCase {
     requiresExternalInfra?: boolean; // Skip if true (NFS, S3, Git need real servers)
 }
 
-test.describe(`CLI V2 Submit with Datasource Asset, ${tags.teamTitle(tags.teams.runaiPlatform)}, ${tags.runOn.parallelCI}`, () => {
+test.describe(`CLI V2 Submit with Datasource Asset, ${tags.teamTitle(tags.teams.runaiPlatform)} ${tags.runOn.parallelCI}`, () => {
     let project: Project;
     let workloadName: string;
 

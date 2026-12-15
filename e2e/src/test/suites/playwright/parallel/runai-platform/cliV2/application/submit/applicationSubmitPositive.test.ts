@@ -23,7 +23,7 @@ import { applicationSubmitFlags } from '../../../../../../../../modules/cli/tool
 
 const CHART_URL = 'https://charts.bitnami.com/bitnami/nginx-18.1.11.tgz';
 
-test.describe(`CLI V2 AI Application Submit Positive Tests, ${tags.teamTitle(tags.teams.runaiPlatform)},`, () => {
+test.describe(`CLI V2 AI Application Submit Positive Tests, ${tags.teamTitle(tags.teams.runaiPlatform)}`, () => {
     let project: Project;
     const createdAppIds: string[] = [];
 

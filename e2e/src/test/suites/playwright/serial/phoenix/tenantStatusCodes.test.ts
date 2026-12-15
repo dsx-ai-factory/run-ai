@@ -28,7 +28,7 @@ test.describe(`Tenant creation status codes SH Multi-Tenancy: ${tags.teamTitle(t
 
     test.beforeEach(async function () {
         settings.tenantClientSecret = await Keycloak.getClientSecretFromSpecificClient('console', 'default');
-        logger.debug('Before each Phoenix hook successful started');
+        logger.debug('Before each Infra hook successful started');
     });
 
     test.afterEach(async function () {

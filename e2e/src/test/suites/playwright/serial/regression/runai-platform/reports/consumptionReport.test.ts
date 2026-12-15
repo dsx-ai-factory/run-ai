@@ -61,7 +61,7 @@ function sumMetricsByDepartment(projectReport: Record<string, any>): Record<stri
     return departmentMetrics;
 }
 
-test.describe(`Consumption report tests, tags: ${tags.teamTitle(tags.teams.runaiPlatform)}, ${tags.tool.api}`, () => {
+test.describe(`Consumption report tests, tags: ${tags.teamTitle(tags.teams.runaiPlatform)} ${tags.tool.api}`, () => {
     test.beforeAll(async () => {
         // Reports are SaaS only, so not generating them there is expected. Anywhere else
         // it means setup broke, and skipping would hide it the way it was hidden before.

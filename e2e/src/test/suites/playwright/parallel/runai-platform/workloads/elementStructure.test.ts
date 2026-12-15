@@ -24,7 +24,7 @@ import { test, expect } from '@playwright/test';
 const normalizeIds = (ids: string[]): string[] => [...ids].sort();
 
 test.describe(
-    `Element structure e2e (Deployment), tags: ${tags.teamTitle(tags.teams.runaiPlatform)}, ${tags.resource.workloads}`,
+    `Element structure e2e (Deployment), tags: ${tags.teamTitle(tags.teams.runaiPlatform)} ${tags.resource.workloads}`,
     { tag: [tags.services.externalWorkloadIntegrator, tags.runOn.parallelCI] },
     () => {
         test.describe.configure({ mode: 'serial', timeout: 180_000 });

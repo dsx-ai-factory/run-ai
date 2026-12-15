@@ -45,8 +45,8 @@ build: ## Detect and cache changed playwright test files.
 	  echo "$$PW_SER_JSON" > "$(REPORT_DIR)/modified-playwright-serial-tests.json"; \
 	  jq -n --argjson pw_parallel "$$PW_PAR_JSON" \
 	        --argjson pw_serial "$$PW_SER_JSON" \
-	        '{modified_pw_parallel: $pw_parallel, modified_pw_serial: $pw_serial}' \
-	        > "$(REPORT_DIR)/changed-tests-summary.json"; \
+	        '{modified_pw_parallel: $$pw_parallel, modified_pw_serial: $$pw_serial}' \
+	        > "$(REPORT_DIR)/changed-tests-summary.json" && \
 	  echo "Changed tests cached under $(REPORT_DIR)"
 .PHONY: build
 

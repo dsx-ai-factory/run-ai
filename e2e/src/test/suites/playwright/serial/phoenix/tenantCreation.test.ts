@@ -22,7 +22,7 @@ import {
 import { Browser, chromium } from 'playwright';
 import { Keycloak } from '../../../../../modules/helpers/utils/Keycloak';
 
-test.describe(`Phoenix tests creation Tenant SH Multi-Tenancy: ${tags.teamTitle(tags.teams.infra)} ${tags.suites.legacySphinx} ${tags.tool.api} ${tags.resource.tenant}`, () => {
+test.describe(`Infra tests creation Tenant SH Multi-Tenancy: ${tags.teamTitle(tags.teams.infra)} ${tags.suites.legacySphinx} ${tags.tool.api} ${tags.resource.tenant}`, () => {
     let tenantName: string;
     let token: TokenResponse;
     let tenant: TenantCreationResponse;
@@ -54,7 +54,7 @@ test.describe(`Phoenix tests creation Tenant SH Multi-Tenancy: ${tags.teamTitle(
         logger.info(
             `Tenant created: status:${tenant.tenant.status} and name:${tenant.tenant.name} and id:${tenant.tenant.id}`
         );
-        logger.debug('Phoenix tenant creation test setup successful');
+        logger.debug('Infra tenant creation test setup successful');
     });
 
     test.afterAll(async function () {
@@ -66,9 +66,9 @@ test.describe(`Phoenix tests creation Tenant SH Multi-Tenancy: ${tags.teamTitle(
     });
 
     test.beforeEach(async function () {
-        logger.debug('Before each Phoenix hook Started');
+        logger.debug('Before each Infra hook Started');
         settings.tenantClientSecret = await Keycloak.getClientSecretFromSpecificClient('console', 'default');
-        logger.debug('Before each Phoenix hook successful started');
+        logger.debug('Before each Infra hook successful started');
     });
 
     test('should completely create tenant and validate status is ready', async function () {

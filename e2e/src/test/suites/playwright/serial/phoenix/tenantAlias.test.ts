@@ -14,7 +14,7 @@ import {
 import { authUtils, config, logger, settings, tags, tenantUtils, Utils } from '../../../../../modules/helpers';
 import { Keycloak } from '../../../../../modules/helpers/utils/Keycloak';
 
-test.describe(`Phoenix tests tenant alias SH Multi-Tenancy: ${tags.teamTitle(tags.teams.infra)} ${tags.suites.legacySphinx} ${tags.resource.tenant}`, () => {
+test.describe(`Infra tests tenant alias SH Multi-Tenancy: ${tags.teamTitle(tags.teams.infra)} ${tags.suites.legacySphinx} ${tags.resource.tenant}`, () => {
 
     let token: TokenResponse;
     let tenant: TenantCreationResponse;

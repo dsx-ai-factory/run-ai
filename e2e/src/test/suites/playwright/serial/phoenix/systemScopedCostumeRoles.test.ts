@@ -96,7 +96,7 @@ test.describe(
                     // process; workers re-import config/settings fresh and
                     // don't see the mutations to config.tenantUrl /
                     // settings.tenantClientSecret. Re-derive both here, matching
-                    // the pattern in sibling phoenix playwright tests.
+                    // the pattern in sibling infra Playwright tests.
                     const baseUrl = config.tenantUrl.replace('https://', '');
                     consoleTenantUrl = `https://console.${baseUrl}`;
                     settings.tenantClientSecret = await Keycloak.getClientSecretFromSpecificClient(
