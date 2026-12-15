@@ -21,6 +21,7 @@ var dummyClusterInstallationInfoResponse = runaihttp.AssertPattern
 
 type ClusterInstallationInfoResponse struct {
 
+	// The installation commands for the requested installationType. For helm, the Helm commands. For installer, a script that generates cluster.yaml with the cluster name, version, UID, bootstrap token, control plane URL, and domain, and runs runai-installer install.
 	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
 	//InstallationStr string `json:"installationStr"`
 	InstallationStr string `json:"installationStr" gorm:"not null;"`
