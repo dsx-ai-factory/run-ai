@@ -80,4 +80,15 @@ describe("cluster-installation-section variants", () => {
     expect(wrapper.find('[aid="guided-install-box"]').exists()).toBe(false);
     expect(wrapper.find('[aid="installation-prerequisites-intro"]').text()).toContain("Preparations");
   });
+
+  it("guided selected but the Helm commands were loaded instead: shows them in the Manual Helm view", () => {
+    const wrapper = mountSection("3.0", EClusterInstallationTypes.GUIDED, {
+      installationStr: "helm upgrade -i runai-cluster",
+      installationType: "helm",
+    });
+
+    expect(wrapper.find('[aid="guided-install-box"]').exists()).toBe(false);
+    expect(wrapper.text()).toContain("helm upgrade -i runai-cluster");
+    expect(wrapper.find('[aid="manual-helm-guide-link"]').exists()).toBe(true);
+  });
 });

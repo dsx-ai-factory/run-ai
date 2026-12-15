@@ -79,6 +79,7 @@ import { isNewerVersion } from "@/utils/version.util";
 import { alertUtil } from "@/utils/alert.util";
 import { ErrorAlert } from "@/utils/error-alert.util";
 import { clusterService } from "@/services/control-plane/cluster.service/cluster.service";
+import { installationService } from "@/services/control-plane/installation.service/installation.service";
 import { clusterUtil } from "@/utils/cluster.util";
 import { getInstallVariant, isGuidedInstallerSupported } from "@/utils/cluster-install.util";
 // models
@@ -268,14 +269,12 @@ export default defineComponent({
         getInstallVariant(version, this.clusterFormModel.installationType, this.isMultiTenant) ===
         EClusterInstallVariant.GUIDED;
       try {
-        const clusterUrl = isGuided ? "" : this.clusterFormModel.prerequisites.clusterUrl;
-        const response = await clusterService.getClusterInstallationInfo(
+        this.installationInfo = await installationService.fetchClusterInstallationInfo(
           this.createdCluster.uuid,
           String(this.operatorVersionsMap[version]),
-          clusterUrl,
-          isGuided ? "installer" : undefined,
+          this.clusterFormModel.prerequisites.clusterUrl,
+          isGuided,
         );
-        this.installationInfo = response?.data;
       } catch (error: unknown) {
         console.error("Failed to preload installation instructions:", error);
       }

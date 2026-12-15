@@ -12,7 +12,7 @@ import { Quasar } from "quasar";
 import { createTestingPinia } from "@pinia/testing";
 import { useAuthStore } from "@/stores/auth.store";
 import { useClusterStore } from "@/stores/cluster.store";
-import { EClusterDistIds, EClusterLocations } from "@/models/cluster.model";
+import { EClusterDistIds, EClusterInstallationTypes, EClusterLocations } from "@/models/cluster.model";
 import { clusterService } from "@/services/control-plane/cluster.service/cluster.service";
 import { CLUSTER_ROUTE_NAMES } from "@/router/cluster.routes/cluster.routes.names";
 import { ClusterState, type DisplayedCluster } from "@/swagger-models/cluster-service-client";
@@ -63,8 +63,8 @@ describe("cluster-new.vue", () => {
     };
   }
 
-  function mountComponent(query = {}, params = {}) {
-    mockOperatorVersions();
+  function mountComponent(query = {}, params = {}, versionsMap: Record<string, string> = operatorVersionsMap) {
+    mockOperatorVersions(versionsMap);
     clusterNewCmp = mount(ClusterNew, {
       global: {
         plugins: [Quasar, pinia],
@@ -91,9 +91,9 @@ describe("cluster-new.vue", () => {
     "2.23": "2.23.17",
   } as Record<string, string>;
 
-  function mockOperatorVersions() {
+  function mockOperatorVersions(versionsMap: Record<string, string> = operatorVersionsMap) {
     (clusterService.getOperatorVersions as MockedFunction<typeof clusterService.getOperatorVersions>).mockResolvedValue(
-      operatorVersionsMap,
+      versionsMap,
     );
   }
 
@@ -292,7 +292,71 @@ describe("cluster-new.vue", () => {
     expect(clusterNewCmp.vm.installationInfo).toEqual({ installationStr: "preloaded-install-command" });
     expect(clusterNewCmp.text()).toContain("preloaded-install-command");
     expect(clusterService.getClusterInstallationInfo).toHaveBeenCalledTimes(1);
-    expect(clusterService.getClusterInstallationInfo).toHaveBeenCalledWith("new-id", "2.23.17", "", undefined);
+    expect(clusterService.getClusterInstallationInfo).toHaveBeenCalledWith("new-id", "2.23.17", "");
+  });
+
+  async function setGuidedRemoteFormModel() {
+    await clusterNewCmp.setData({
+      clusterFormModel: {
+        name: "some-name",
+        version: "3.0",
+        installationType: EClusterInstallationTypes.GUIDED,
+        prerequisites: {
+          location: EClusterLocations.REMOTE,
+          clusterUrl: "remote.example.com",
+          k8sDistribution: EClusterDistIds.VANILLA,
+        },
+      },
+    });
+  }
+
+  test("guided install of a remote cluster sends its saved URL instead of an empty one", async () => {
+    vi.mocked(clusterStore.create).mockResolvedValue({ uuid: "new-id", name: "some-name" } as DisplayedCluster);
+    vi.mocked(clusterService.getClusterInstallationInfo).mockResolvedValue({
+      data: { installationStr: "guided-command" },
+    } as Awaited<ReturnType<typeof clusterService.getClusterInstallationInfo>>);
+    mountComponent({}, {}, { ...operatorVersionsMap, "3.0": "3.0.1" });
+    await setGuidedRemoteFormModel();
+
+    await clickContiuneButton();
+    await flushPromises();
+
+    expect(clusterService.getClusterInstallationInfo).toHaveBeenCalledWith(
+      "new-id",
+      "3.0.1",
+      "remote.example.com",
+      "installer",
+    );
+    expect(clusterNewCmp.vm.installationInfo).toEqual({
+      installationStr: "guided-command",
+      installationType: "installer",
+    });
+  });
+
+  test("falls back to the Helm commands when the guided response has no command", async () => {
+    vi.mocked(clusterStore.create).mockResolvedValue({ uuid: "new-id", name: "some-name" } as DisplayedCluster);
+    vi.mocked(clusterService.getClusterInstallationInfo)
+      .mockResolvedValueOnce({ data: {} } as Awaited<ReturnType<typeof clusterService.getClusterInstallationInfo>>)
+      .mockResolvedValueOnce({ data: { installationStr: "helm upgrade -i runai-cluster" } } as Awaited<
+        ReturnType<typeof clusterService.getClusterInstallationInfo>
+      >);
+    mountComponent({}, {}, { ...operatorVersionsMap, "3.0": "3.0.1" });
+    await setGuidedRemoteFormModel();
+
+    await clickContiuneButton();
+    await flushPromises();
+
+    expect(clusterService.getClusterInstallationInfo).toHaveBeenNthCalledWith(
+      2,
+      "new-id",
+      "3.0.1",
+      "remote.example.com",
+    );
+    expect(clusterNewCmp.vm.installationInfo).toEqual({
+      installationStr: "helm upgrade -i runai-cluster",
+      installationType: "helm",
+    });
+    expect(clusterNewCmp.text()).toContain("helm upgrade -i runai-cluster");
   });
 
   test("moves to the installation step and lets it load the command itself when preloading fails", async () => {

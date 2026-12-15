@@ -185,6 +185,7 @@ export type TInstallerPlatform = "linux-x86" | "linux-arm" | "mac-x86" | "mac-ar
 
 export interface IClusterInstallationInfo {
   installationStr?: string;
+  installationType?: "installer" | "helm";
 }
 
 export interface IClusterInstalltionModel {

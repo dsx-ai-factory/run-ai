@@ -4,6 +4,7 @@
  */
 
 import { clusterService } from "@/services/control-plane/cluster.service/cluster.service";
+import type { IClusterInstallationInfo } from "@/models/cluster.model";
 import type { DisplayedCluster } from "@/swagger-models/cluster-service-client";
 import { InstallationErrorType } from "@/components/onboarding/models/admin-onboarding.model";
 import type { InstallationResult } from "@/components/onboarding/models/admin-onboarding.model";
@@ -137,6 +138,25 @@ const prepareInstallation = async (
   }
 };
 
+const fetchClusterInstallationInfo = async (
+  clusterId: string,
+  version: string,
+  clusterUrl: string,
+  guided: boolean,
+): Promise<IClusterInstallationInfo | undefined> => {
+  if (guided) {
+    const guidedResponse = await clusterService.getClusterInstallationInfo(clusterId, version, clusterUrl, "installer");
+    if (guidedResponse?.data?.installationStr) {
+      return { ...guidedResponse.data, installationType: "installer" };
+    }
+    const helmResponse = await clusterService.getClusterInstallationInfo(clusterId, version, clusterUrl);
+    return helmResponse?.data && { ...helmResponse.data, installationType: "helm" };
+  }
+  const response = await clusterService.getClusterInstallationInfo(clusterId, version, clusterUrl);
+  return response?.data;
+};
+
 export const installationService = {
   prepareInstallation,
+  fetchClusterInstallationInfo,
 };

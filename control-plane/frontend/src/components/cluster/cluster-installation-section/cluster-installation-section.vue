@@ -132,7 +132,9 @@
         <template #bottom>
           <div class="italic">
             For more information, see the
-            <a target="_blank" :href="DOCS.INSTALLATION.MANUAL_HELM_PREPARATIONS">Manual Helm</a>
+            <a aid="manual-helm-guide-link" target="_blank" :href="DOCS.INSTALLATION.MANUAL_HELM_PREPARATIONS"
+              >Manual Helm</a
+            >
             guide
           </div>
         </template>
@@ -157,7 +159,7 @@ import { buildInstallerDownloadCommand, detectInstallerPlatform, getInstallVaria
 import type { PropType } from "vue";
 import { useAuthStore } from "@/stores/auth.store";
 import { defineComponent } from "vue";
-import { clusterService } from "@/services/control-plane/cluster.service/cluster.service";
+import { installationService } from "@/services/control-plane/installation.service/installation.service";
 import type { ClustersMinimalData } from "@/swagger-models/cluster-service-client";
 import { DOCS } from "@/constants/docs";
 
@@ -224,7 +226,11 @@ export default defineComponent({
       return buildInstallerDownloadCommand(this.getClusterVersion, this.installerPlatform);
     },
     isGuidedView(): boolean {
-      return this.installVariant === EClusterInstallVariant.GUIDED && !!this.installationInfo?.installationStr;
+      return (
+        this.installVariant === EClusterInstallVariant.GUIDED &&
+        !!this.installationInfo?.installationStr &&
+        this.installationInfo.installationType !== "helm"
+      );
     },
     isManualHelmView(): boolean {
       return !this.isGuidedView && this.installVariant !== EClusterInstallVariant.LEGACY_HELM;
@@ -260,14 +266,12 @@ export default defineComponent({
   },
   methods: {
     async getInstallationInfo(): Promise<IClusterInstallationInfo | undefined> {
-      const isGuided = this.installVariant === EClusterInstallVariant.GUIDED;
-      const response = await clusterService.getClusterInstallationInfo(
+      return installationService.fetchClusterInstallationInfo(
         this.createdCluster?.uuid as string,
         String(this.getClusterVersion),
-        isGuided ? "" : this.selectedInstallationModel.prerequisites.clusterUrl,
-        isGuided ? "installer" : undefined,
+        this.selectedInstallationModel.prerequisites.clusterUrl,
+        this.installVariant === EClusterInstallVariant.GUIDED,
       );
-      return response?.data;
     },
   },
 });
