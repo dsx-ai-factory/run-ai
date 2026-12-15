@@ -344,10 +344,10 @@ type AppConfig struct {
 useMocks := config.Get[*AppConfig]().UseMocks
 ```
 
-The value is passed through one linker variable, a comma-separated `key=value` list, where the key is the field's `mapstructure` name:
+The value is passed through one linker variable, a comma-separated `key:value` list, where the key is the field's `mapstructure` name:
 
 ```sh
-go build -ldflags "-X github.com/dsx-ai-factory/run-ai/runai-common-packages/config.BuildFlags=use_mocks=true"
+go build -ldflags "-X github.com/dsx-ai-factory/run-ai/runai-common-packages/config.BuildFlags=use_mocks:true"
 ```
 
 - Supported field types are `bool` and `string`.

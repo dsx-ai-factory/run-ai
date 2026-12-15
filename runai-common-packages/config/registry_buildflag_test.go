@@ -115,7 +115,7 @@ func TestBuildFlag_SetStoresTheGivenValues(t *testing.T) {
 func TestBuildFlag_InvalidFieldFailsRegistration(t *testing.T) {
 	previous := BuildFlags
 	t.Cleanup(func() { BuildFlags = previous })
-	BuildFlags = "count=1"
+	BuildFlags = "count:1"
 
 	r := newRegistry()
 	assert.ErrorContains(t, r.Register(&TestInvalidBuildFlagConfig{}), "unsupported type int")
@@ -125,7 +125,7 @@ func TestBuildFlag_InvalidFieldFailsRegistration(t *testing.T) {
 func TestBuildFlag_RegistryReadsBuildFlags(t *testing.T) {
 	previous := BuildFlags
 	t.Cleanup(func() { BuildFlags = previous })
-	BuildFlags = "use_mocks=true,edition=enterprise"
+	BuildFlags = "use_mocks:true,edition:enterprise"
 	t.Setenv("USE_MOCKS", "false")
 	t.Setenv("EDITION", "from-env")
 

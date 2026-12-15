@@ -19,5 +19,5 @@ func NewSecretTagsWalker[C any]() *Walker[C] {
 }
 
 func NewBuildFlagTagsWalker[C any](rawBuildFlags string) *Walker[C] {
-	return &Walker[C]{handler: &buildFlagHandler{rawBuildFlags: rawBuildFlags}}
+	return &Walker[C]{handler: newBuildFlagHandler(rawBuildFlags)}
 }
