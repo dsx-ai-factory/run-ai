@@ -1964,7 +1964,7 @@ describe("projects of a department", () => {
     await wrapper.get('[aid="new-project"]').trigger("click");
     expect(wrapper.emitted("new-org-unit")).toHaveLength(1);
     expect(wrapper.get('[aid="new-project"]').text()).toContain("New project");
-    expect(wrapper.findComponent(RunaiPageActions).props("searchTooltipText")).toBe("Search projects");
+    expect(wrapper.findComponent(RunaiPageActions).props("searchTooltipText")).toBe("");
     expect(wrapper.findComponent(SchedulingFilters).props("nameLabel")).toBe("Project");
     expect(wrapper.findAll(".column-department").at(0)?.text()).toContain("Project");
 

@@ -31,7 +31,6 @@
       :readonly="readOnly || saving"
       :can-view="permissions.view"
       :settings-open="showSettings"
-      :can-discard="isDirty"
       :totals-complete="totalsComplete"
       :raw-weights-available="capabilities?.adjustableWeights === true"
       :saved-capabilities="capabilities"

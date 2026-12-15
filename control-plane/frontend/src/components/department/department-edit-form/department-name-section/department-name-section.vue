@@ -12,7 +12,7 @@
     </template>
     <div class="row">
       <div class="col-7">
-        <runai-tooltip-wrapper :display-tooltip="isInputDisabled" :tooltip-text="disabledTooltipText">
+        <runai-tooltip-wrapper :display-tooltip="isInputDisabled" :tooltip-text="disabledTooltipText" follow-pointer>
           <runai-name-validation
             aid="department-name-input"
             :disable="isInputDisabled"

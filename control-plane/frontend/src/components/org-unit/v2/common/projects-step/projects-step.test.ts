@@ -464,6 +464,7 @@ describe("ProjectsStep", () => {
 
   it("creates a project under the department and reloads the table", async () => {
     await mountStep({ clusterName: "tokyo" });
+    const notify = vi.spyOn(wrapper.vm.$q, "notify");
     table().vm.$emit("new-org-unit");
     await flushPromises();
 
@@ -473,10 +474,11 @@ describe("ProjectsStep", () => {
       departmentId: DEPARTMENT_ID,
       clusterName: "tokyo",
     });
-    dialog.vm.$emit("created", { id: "p-3" });
+    dialog.vm.$emit("created", { id: "p-3", name: "vision" });
     await flushPromises();
 
-    expect(wrapper.emitted("project-created")?.[0]).toEqual([{ id: "p-3" }]);
+    expect(notify).toHaveBeenCalledWith(expect.objectContaining({ message: "Project vision created" }));
+    expect(wrapper.emitted("project-created")?.[0]).toEqual([{ id: "p-3", name: "vision" }]);
     expect(refresh).toHaveBeenCalled();
   });
 

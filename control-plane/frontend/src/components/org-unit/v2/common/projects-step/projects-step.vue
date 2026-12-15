@@ -45,7 +45,6 @@
       :readonly="readOnly || saving"
       :can-view="permissions.view"
       :settings-open="showSettings"
-      :can-discard="isDirty"
       :totals-complete="totalsComplete"
       :raw-weights-available="capabilities?.adjustableWeights === true"
       :saved-capabilities="capabilities"
@@ -104,6 +103,7 @@
 
 <script setup lang="ts">
 import { computed, nextTick, ref, toRef, watch } from "vue";
+import { useQuasar } from "quasar";
 import RunaiBtn from "@/components/common/runai-btn/runai-btn.vue";
 import { RunaiSectionTitle } from "@/components/common/runai-section-title";
 import { NodePoolDepartmentTable } from "@/components/org-unit/v2/common/node-pool-department-table";
@@ -140,6 +140,7 @@ import {
 import type { IDepartmentPoolValues } from "@/components/org-unit/v2/common/node-pool-department-table/node-pool-department-table.util";
 import type { Nodepool, NodepoolMinimal } from "@/swagger-models/cluster-service-client";
 import { filterUtil } from "@/utils/filter.util/filter.util";
+import { alertUtil } from "@/utils/alert.util/alert.util";
 
 export interface Props {
   departmentId: string;
@@ -161,6 +162,7 @@ const props = withDefaults(defineProps<Props>(), {
   loadingRows: 5,
 });
 
+const $q = useQuasar();
 const emit = defineEmits<{
   "update:current-values": [nodePoolName: string, values: IDepartmentPoolValues | undefined];
   "update:table-rows": [count: number];
@@ -416,6 +418,7 @@ const savesInFooter = computed(() => !props.readOnly && props.isOnlyNodePool);
 const showSaveButton = computed(() => !props.readOnly && permissions.value.view && !savesInFooter.value);
 
 async function projectCreated(project: Project): Promise<void> {
+  $q.notify(alertUtil.getSuccess(`Project ${project.name} created`));
   emit("project-created", project);
   await refresh();
 }

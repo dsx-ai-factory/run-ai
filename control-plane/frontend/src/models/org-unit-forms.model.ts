@@ -10,7 +10,7 @@ import type { IRunaiWizardLayoutStep } from "./runai-wizard-layout.model";
  */
 export enum EOrgUnitFormTooltip {
   ProjectCannotBeModified = "This can't be modified once a project has been created.",
-  DepartmentScopeLockedV3 = "This can't be modified once a node pool has been created.",
+  DepartmentScopeLockedV3 = "This can't be modified once a department has been created.",
   StepsDisabledUntilScopeComplete = "Complete the first step to enable the steps that follow",
   GpuQuotaAvailabilityProject = "Unassigned: The number of GPUs not assigned as quota to subordinate projects. Total: The total GPU quota assigned to the department in this node pool.",
   GpuQuotaAvailabilityDepartment = "Unassigned: The number of GPUs not assigned to subordinate projects. Total: The total number of GPUs assigned to the department in this node pool.",
