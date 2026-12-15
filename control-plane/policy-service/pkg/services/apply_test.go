@@ -618,6 +618,8 @@ var _ = Describe("ApplyTest", Ordered, func() {
 			err = json.Unmarshal(response.Body.Bytes(), &actualResp)
 			Expect(err).To(BeNil())
 			Expect(*actualResp.Policy.Defaults.Security.Privileged).To(Equal(*addBody.Policy.Defaults.Security.Privileged))
+			Expect(*actualResp.Effective.Defaults.Security.Privileged).To(BeFalse())
+			Expect(*actualResp.Effective.Rules.Security.Privileged.CanEdit).To(BeFalse())
 		})
 	})
 

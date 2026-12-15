@@ -20,7 +20,6 @@ import (
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-and-policies/clients/orgunit"
 	"github.com/dsx-ai-factory/run-ai/runai-application-packages/convutils"
 	"github.com/dsx-ai-factory/run-ai/runai-application-packages/testutils"
-	"github.com/dsx-ai-factory/run-ai/runai-common-packages/runaidb"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 )
@@ -50,14 +49,6 @@ var _ = Describe("ApplyTest", func() {
 	})
 
 	Context("inference request timeout", func() {
-		It("persists the system policy version", func() {
-			policy, err := dao.FindGivenPolicyOfOrgUnit(tenantContextForTest(0), runaidb.DB(), api.SCOPETYPE_SYSTEM,
-				nil, nil, nil, dao.FallbackPolicyAsType, false)
-			Expect(err).To(BeNil())
-			Expect(policy).ToNot(BeNil())
-			Expect(policy.Name).To(Equal(dao.SystemPolicy.Meta.Name))
-		})
-
 		It("inherits the default maximum from the system policy", func() {
 			policy := getInferencePolicyForTest(router, 2, urlPolicyInference+"?scope=project&projectId=2111")
 			rule := policy.Effective.Rules.ServingConfiguration.RequestTimeoutSeconds

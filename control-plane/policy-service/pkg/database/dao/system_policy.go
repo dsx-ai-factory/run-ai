@@ -86,9 +86,8 @@ func HandleSystemPolicy() {
 				UpdatedAt: time.Now(),
 				UpdatedBy: "run:ai",
 			},
-			Name:         SystemPolicy.Meta.Name,
-			Scope:        SystemPolicy.Meta.Scope,
-			WorkloadType: FallbackPolicyAsType,
+			Name:  SystemPolicy.Meta.Name,
+			Scope: SystemPolicy.Meta.Scope,
 		},
 	}
 
