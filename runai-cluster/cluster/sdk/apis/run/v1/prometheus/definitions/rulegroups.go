@@ -528,7 +528,7 @@ func DefaultRuleGroups(ruleGroupsConfig *RuleGroupsConfig) []monitoringv1.RuleGr
 			// ============================ Used GPU Memory Mebibytes ==============================
 			{
 				Record: "runai_dcgm_gpu_used_mebibytes",
-				Expr:   intstr.FromString(dcgmMetricsRule(`DCGM_FI_DEV_FB_USED or DCGM_FI_DEV_FB_USED_BYTES/1048576`)),
+				Expr:   intstr.FromString(dcgmMetricsRule(`DCGM_FI_DEV_FB_USED or DCGM_FI_DEV_FB_USED_BYTES/(1024*1024)`)),
 			},
 			{
 				Record: "runai_amd_gpu_memory_used_mebibytes",
@@ -591,7 +591,7 @@ func DefaultRuleGroups(ruleGroupsConfig *RuleGroupsConfig) []monitoringv1.RuleGr
 			// ============================ Total GPU Memory Mebibytes =============================
 			{
 				Record: "runai_dcgm_gpu_total_mebibytes",
-				Expr:   intstr.FromString(dcgmMetricsRule(`(DCGM_FI_DEV_FB_USED+DCGM_FI_DEV_FB_FREE) or (DCGM_FI_DEV_FB_USED_BYTES+DCGM_FI_DEV_FB_FREE_BYTES)/1048576`)),
+				Expr:   intstr.FromString(dcgmMetricsRule(`(DCGM_FI_DEV_FB_USED+DCGM_FI_DEV_FB_FREE) or (DCGM_FI_DEV_FB_USED_BYTES+DCGM_FI_DEV_FB_FREE_BYTES)/(1024*1024)`)),
 			},
 			{
 				Record: "runai_amd_gpu_memory_total_mebibytes",
@@ -1053,7 +1053,7 @@ func DefaultRuleGroups(ruleGroupsConfig *RuleGroupsConfig) []monitoringv1.RuleGr
 			// ============================== NVLink Bandwidth Metrics ==============================
 			{
 				Record: "runai_dcgm_nvlink_bandwidth_total_bytes",
-				Expr:   intstr.FromString(dcgmMetricsRule("DCGM_FI_DEV_NVLINK_BANDWIDTH_TOTAL")),
+				Expr:   intstr.FromString(dcgmMetricsRule("DCGM_FI_DEV_NVLINK_BANDWIDTH_TOTAL or DCGM_FI_DEV_NVLINK_THROUGHPUT_BYTES_PER_SECOND/1e6")),
 			},
 			{
 				Record: "runai_dcgm_nvlink_bandwidth_total_bytes_per_whole_pod_per_gpu",
