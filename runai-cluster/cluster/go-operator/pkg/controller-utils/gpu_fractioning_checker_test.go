@@ -6,12 +6,16 @@
 package controller_utils
 
 import (
+	"context"
+
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+	"k8s.io/apimachinery/pkg/api/meta"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime"
 	rclient "sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
+	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
 )
 
 func gpuFractioningTestScheme() *runtime.Scheme {
@@ -184,12 +188,28 @@ var _ = Describe("CheckGpuFractioningReadiness", func() {
 		Expect(*status.Available).To(BeTrue())
 	})
 
-	It("reports available when the GpuFractioningConfig CR does not exist", func() {
+	It("reports unavailable when the GpuFractioningConfig CR does not exist", func() {
 		k8s = newClient()
 
 		status := CheckGpuFractioningReadiness(apiAccessContext, k8s)
-		Expect(*status.Available).To(BeTrue())
-		Expect(status.Reason).To(BeEmpty())
+		Expect(*status.Available).To(BeFalse())
+		Expect(status.Reason).To(Equal(gpuFractioningConfigMissingReason))
+	})
+
+	It("reports unavailable when the GpuFractioningConfig API is not installed", func() {
+		k8s = fake.NewClientBuilder().WithScheme(gpuFractioningTestScheme()).
+			WithInterceptorFuncs(interceptor.Funcs{
+				Get: func(_ context.Context, _ rclient.WithWatch, _ rclient.ObjectKey, _ rclient.Object, _ ...rclient.GetOption) error {
+					return &meta.NoKindMatchError{
+						GroupKind:        gpuFractioningConfigGVK.GroupKind(),
+						SearchedVersions: []string{gpuFractioningConfigGVK.Version},
+					}
+				},
+			}).Build()
+
+		status := CheckGpuFractioningReadiness(apiAccessContext, k8s)
+		Expect(*status.Available).To(BeFalse())
+		Expect(status.Reason).To(Equal(gpuFractioningNotInstalledReason))
 	})
 })
 
