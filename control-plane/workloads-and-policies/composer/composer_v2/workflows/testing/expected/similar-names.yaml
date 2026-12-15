@@ -52,7 +52,7 @@ Workflow:
       outputs: {}
     - container:
         args:
-        - --result-dir
+        - --exit-markers-dir
         - /runai
         - --
         - "true"
@@ -196,7 +196,7 @@ Workflow:
       outputs: {}
     - container:
         args:
-        - --result-dir
+        - --exit-markers-dir
         - /runai
         - --
         - "true"
@@ -258,7 +258,7 @@ Workflow:
         name: runai-wrapper
     - container:
         args:
-        - --result-dir
+        - --exit-markers-dir
         - /runai
         - --
         - "true"
@@ -320,7 +320,7 @@ Workflow:
         name: runai-wrapper
     - container:
         args:
-        - --result-dir
+        - --exit-markers-dir
         - /runai
         - --
         - "true"

@@ -24,7 +24,7 @@ const (
 	actionReschedule = "RESCHEDULE"
 )
 
-// The result files, which the task's outputs read.
+// The exit markers, which the task's outputs read.
 const (
 	exitCodeFile       = "exit-code"
 	dontRescheduleFile = "dont-reschedule"
@@ -40,8 +40,8 @@ type options struct {
 	complete []exitCodeRange
 	// reschedule are the exit codes that retry the task.
 	reschedule []exitCodeRange
-	// resultDir is the folder of the result files. Without it, the wrapper writes none.
-	resultDir string
+	// markersDir is the folder of the exit markers. Without it, the wrapper writes none.
+	markersDir string
 }
 
 // exitCodeRange is a range of exit codes, including both ends.
@@ -84,7 +84,7 @@ func run(args []string) (int, error) {
 		// A command that can't run fails its task, rather than retrying it.
 		code, action = 1, actionFail
 	}
-	if err := writeResult(opts.resultDir, code, action); err != nil {
+	if err := writeMarkers(opts.markersDir, code, action); err != nil {
 		return 0, errors.Join(runErr, err)
 	}
 	if runErr != nil {
@@ -100,7 +100,7 @@ func run(args []string) (int, error) {
 // parseArgs returns the wrapper's options and the command that follows them, after an optional --.
 func parseArgs(args []string) (options, []string, error) {
 	var opts options
-	for len(args) > 0 && slices.Contains([]string{"--complete", "--reschedule", "--result-dir"}, args[0]) {
+	for len(args) > 0 && slices.Contains([]string{"--complete", "--reschedule", "--exit-markers-dir"}, args[0]) {
 		if len(args) < 2 {
 			return options{}, nil, fmt.Errorf("option %s requires a value", args[0])
 		}
@@ -114,7 +114,7 @@ func parseArgs(args []string) (options, []string, error) {
 		case "--reschedule":
 			opts.reschedule, err = parseExitCodeRanges(value)
 		default:
-			opts.resultDir = value
+			opts.markersDir = value
 		}
 		if err != nil {
 			return options{}, nil, fmt.Errorf("option %s: %w", option, err)
@@ -169,22 +169,22 @@ func (o *options) action(code int, stopped bool) string {
 	}
 }
 
-// writeResult writes the command's exit code and its action to the result files. The task's outputs require
+// writeMarkers writes the command's exit code and its action to the exit markers. The task's outputs require
 // dont-reschedule, which is written for every action but RESCHEDULE: on a RESCHEDULE, Argo's wait container fails on
 // the missing file, so Argo ends the attempt as Error, which the task's retry strategy retries, rather than as Failed.
-func writeResult(dir string, code int, action string) error {
+func writeMarkers(dir string, code int, action string) error {
 	if dir == "" {
 		return nil
 	}
 	// Readable by all users, since Argo's wait container, which reads them, can run as another user.
-	result := fmt.Appendf(nil, "%d:%s", code, action)
-	if err := os.WriteFile(filepath.Join(dir, exitCodeFile), result, 0644); err != nil { // #nosec G306,G703 -- The composer supplies the result folder, which Argo's wait container must read.
+	content := fmt.Appendf(nil, "%d:%s", code, action)
+	if err := os.WriteFile(filepath.Join(dir, exitCodeFile), content, 0644); err != nil { // #nosec G306,G703 -- The composer supplies the markers folder, which Argo's wait container must read.
 		return fmt.Errorf("write %s: %w", exitCodeFile, err)
 	}
 	if action == actionReschedule {
 		return nil
 	}
-	if err := os.WriteFile(filepath.Join(dir, dontRescheduleFile), nil, 0644); err != nil { // #nosec G306,G703 -- The composer supplies the result folder, which Argo's wait container must read.
+	if err := os.WriteFile(filepath.Join(dir, dontRescheduleFile), nil, 0644); err != nil { // #nosec G306,G703 -- The composer supplies the markers folder, which Argo's wait container must read.
 		return fmt.Errorf("write %s: %w", dontRescheduleFile, err)
 	}
 	return nil

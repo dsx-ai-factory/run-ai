@@ -40,7 +40,7 @@ var _ = Describe("workflow wrapper", func() {
 		exitCodeOptions := []string{"--complete", "1-2", "--reschedule", "5-7"}
 		Expect(wc.fc.ComposeWorkflowWrapperImage(template, workflowWrapperImageToTemplate, exitCodeOptions)()).To(BeNil())
 		Expect(template.Container.Command).To(Equal([]string{wrapperPath}))
-		wrapperArgs := append(slices.Clone(exitCodeOptions), "--result-dir", wrapperMountPath, "--")
+		wrapperArgs := append(slices.Clone(exitCodeOptions), "--exit-markers-dir", wrapperMountPath, "--")
 		Expect(template.Container.Args).To(Equal(append(append(wrapperArgs, original.Command...), original.Args...)))
 		Expect(template.Outputs.Parameters).To(HaveLen(2))
 		Expect(template.Outputs.Parameters[0].Name).To(Equal(exitCodeParameter))

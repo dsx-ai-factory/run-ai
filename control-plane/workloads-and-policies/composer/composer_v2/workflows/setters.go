@@ -30,7 +30,7 @@ const (
 	wrapperMountPath = "/runai"
 	wrapperPath      = wrapperMountPath + "/bin/runai-wrapper"
 
-	// The task's outputs read the wrapper's result files: the command's exit code with its action, and dont-reschedule,
+	// The task's outputs read the wrapper's exit markers: the command's exit code with its action, and dont-reschedule,
 	// which the wrapper writes for every action but RESCHEDULE.
 	exitCodeParameter       = "runai-exit-code"
 	dontRescheduleParameter = "runai-dont-reschedule"
@@ -251,12 +251,12 @@ func workflowWrapperImageToTemplate(src *string, target any, cookie any) *worklo
 		}
 	}
 	container := template.Container
-	args := append(slices.Clone(exitCodeOptions), "--result-dir", wrapperMountPath, "--")
+	args := append(slices.Clone(exitCodeOptions), "--exit-markers-dir", wrapperMountPath, "--")
 	args = append(args, container.Command...)
 	args = append(args, container.Args...)
 	container.Command = []string{wrapperPath}
 	container.Args = args
-	// Writable, since the wrapper writes its result files to the volume, for the template's outputs.
+	// Writable, since the wrapper writes its exit markers to the volume, for the template's outputs.
 	addEmptyDirVolume(template, corev1.VolumeMount{Name: wrapperVolume, MountPath: wrapperMountPath})
 	// Argo saves the outputs in order, and stops at the first one that is missing. The exit code comes first, so that
 	// it's saved also on a RESCHEDULE, when dont-reschedule is missing, and has a default for when the wrapper was killed

@@ -63,7 +63,7 @@ Workflow:
         - 1-2,9-9
         - --reschedule
         - 5-7
-        - --result-dir
+        - --exit-markers-dir
         - /runai
         - --
         - python
@@ -213,7 +213,7 @@ Workflow:
         args:
         - --reschedule
         - 5-5
-        - --result-dir
+        - --exit-markers-dir
         - /runai
         - --
         - ./run-robot.sh
@@ -275,7 +275,7 @@ Workflow:
         name: runai-wrapper
     - container:
         args:
-        - --result-dir
+        - --exit-markers-dir
         - /runai
         - --
         - ./monitor.sh
@@ -339,7 +339,7 @@ Workflow:
         args:
         - --reschedule
         - 3-4
-        - --result-dir
+        - --exit-markers-dir
         - /runai
         - --
         - python

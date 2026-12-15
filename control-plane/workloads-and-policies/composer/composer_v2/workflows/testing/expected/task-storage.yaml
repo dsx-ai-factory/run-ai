@@ -37,7 +37,7 @@ Workflow:
       outputs: {}
     - container:
         args:
-        - --result-dir
+        - --exit-markers-dir
         - /runai
         - --
         - python

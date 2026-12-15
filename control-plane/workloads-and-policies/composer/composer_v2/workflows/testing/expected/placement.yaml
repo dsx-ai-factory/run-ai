@@ -68,7 +68,7 @@ Workflow:
                 - cpu
       container:
         args:
-        - --result-dir
+        - --exit-markers-dir
         - /runai
         - --
         - echo
@@ -240,7 +240,7 @@ Workflow:
                 - robotics-spare
       container:
         args:
-        - --result-dir
+        - --exit-markers-dir
         - /runai
         - --
         - python
@@ -346,7 +346,7 @@ Workflow:
                 - robotics-spare
       container:
         args:
-        - --result-dir
+        - --exit-markers-dir
         - /runai
         - --
         - ./ctrl.sh
@@ -430,7 +430,7 @@ Workflow:
                 - robotics-spare
       container:
         args:
-        - --result-dir
+        - --exit-markers-dir
         - /runai
         - --
         - echo
@@ -505,7 +505,7 @@ Workflow:
                 - NVIDIA-H100-80GB-HBM3
       container:
         args:
-        - --result-dir
+        - --exit-markers-dir
         - /runai
         - --
         - python

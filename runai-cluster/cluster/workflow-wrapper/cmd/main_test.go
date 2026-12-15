@@ -78,7 +78,7 @@ func TestRun(t *testing.T) {
 		{name: "missing executable", args: []string{"--", "/no-such-workflow-wrapper-command"}, code: 1, text: "find application command"},
 		{name: "missing command after separator", args: []string{"--"}, code: 1, text: "application command is required"},
 		{name: "missing command after options", args: []string{"--complete", "1"}, code: 1, text: "application command is required"},
-		{name: "option without a value", args: []string{"--result-dir"}, code: 1, text: "requires a value"},
+		{name: "option without a value", args: []string{"--exit-markers-dir"}, code: 1, text: "requires a value"},
 		{name: "reversed exit code range", args: []string{"--complete", "3-1", "--", "true"}, code: 1, text: "invalid exit code range"},
 		{name: "exit code out of range", args: []string{"--reschedule", "256", "--", "true"}, code: 1, text: "invalid exit code range"},
 		{name: "install verifies command handover support", args: []string{"--install", filepath.Join(t.TempDir(), "runai-wrapper"), "--require-command-handover"}, text: "Installed"},
@@ -130,11 +130,11 @@ func TestResult(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			directory := t.TempDir()
-			output, err := wrapperCommand(append([]string{"--result-dir", directory}, tc.args...)...).CombinedOutput()
+			output, err := wrapperCommand(append([]string{"--exit-markers-dir", directory}, tc.args...)...).CombinedOutput()
 			if code := exitCode(t, err); code != tc.code {
 				t.Fatalf("exit=%d, want %d; output=%q", code, tc.code, output)
 			}
-			checkResult(t, directory, tc.result, tc.dontReschedule)
+			checkMarkers(t, directory, tc.result, tc.dontReschedule)
 		})
 	}
 }
@@ -155,7 +155,7 @@ func TestSignals(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			directory := t.TempDir()
-			command := wrapperCommand("--result-dir", directory, "--", "/bin/sh", "-c", tc.trap+"; echo ready; while :; do sleep 0.1; done")
+			command := wrapperCommand("--exit-markers-dir", directory, "--", "/bin/sh", "-c", tc.trap+"; echo ready; while :; do sleep 0.1; done")
 			stdout, err := command.StdoutPipe()
 			if err != nil {
 				t.Fatal(err)
@@ -177,7 +177,7 @@ func TestSignals(t *testing.T) {
 			if code := exitCode(t, command.Wait()); code != 0 || string(output) != tc.output {
 				t.Fatalf("exit=%d, output=%q, want exit code 0 and output %q", code, output, tc.output)
 			}
-			checkResult(t, directory, tc.result, tc.dontReschedule)
+			checkMarkers(t, directory, tc.result, tc.dontReschedule)
 		})
 	}
 }
@@ -202,7 +202,7 @@ func exitCode(t *testing.T, err error) int {
 	return exitError.ExitCode()
 }
 
-func checkResult(t *testing.T, directory, result string, dontReschedule bool) {
+func checkMarkers(t *testing.T, directory, result string, dontReschedule bool) {
 	t.Helper()
 	got, err := os.ReadFile(filepath.Join(directory, exitCodeFile))
 	if err != nil || string(got) != result {

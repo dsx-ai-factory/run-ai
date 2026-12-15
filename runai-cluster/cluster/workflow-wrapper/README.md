@@ -35,8 +35,9 @@ The wrapper maps the application's exit code to an action: `COMPLETE` for 0 or
 a code in `--complete`, `RESCHEDULE` for a code in `--reschedule`, and `FAIL`
 for any other code. A stop signal (`SIGTERM`, `SIGINT`, `SIGHUP` or `SIGQUIT`)
 received while the application runs makes the action `RESCHEDULE`, whatever the
-exit code. With `--result-dir`, the wrapper writes `<code>:<action>` to
-`exit-code`, and creates `dont-reschedule` for every action but `RESCHEDULE`.
+exit code. With `--exit-markers-dir`, the wrapper writes its exit markers to
+that folder: `<code>:<action>` to `exit-code`, and an empty `dont-reschedule`
+for every action but `RESCHEDULE`.
 It exits with the application's exit code on `FAIL`, and with 0 otherwise. The
 exit code is 128 plus the signal number when a signal killed the application.
 It implements no synchronization barrier or S3 logic.
@@ -121,7 +122,7 @@ does not change the normal CI publishing destination.
 Installer tests compare the copied executable's contents and permissions for
 both a new destination and an existing non-executable file. Process tests check
 the greeting without a command, application output and arguments, exit status,
-an application killed by a signal, the actions and result files of exit codes,
+an application killed by a signal, the actions and exit markers of exit codes,
 signals forwarded from the wrapper's process group, a stop signal as
 `RESCHEDULE`, an application that signals its own group, inherited environment
 and working directory, and invalid options and installer arguments. These tests
@@ -146,7 +147,7 @@ file. Its command-line interface is:
 | Invocation | Behavior |
 | --- | --- |
 | No arguments | Print hello with the platform and Go version, then exit with code 0. |
-| `[--complete <codes>] [--reschedule <codes>] [--result-dir <dir>] -- <command> <args...>` | Resolve the command using `PATH`, run it as a child process, map its exit code to an action, write the result files to `--result-dir`, and exit with the exit code on `FAIL` or with 0 otherwise. `<codes>` are exit codes and ranges of them, separated by commas, such as `0-2,5`. Lookup or start errors are a `FAIL` with code 1; invalid options exit with code 1 without result files. |
+| `[--complete <codes>] [--reschedule <codes>] [--exit-markers-dir <dir>] -- <command> <args...>` | Resolve the command using `PATH`, run it as a child process, map its exit code to an action, write the exit markers to `--exit-markers-dir`, and exit with the exit code on `FAIL` or with 0 otherwise. `<codes>` are exit codes and ranges of them, separated by commas, such as `0-2,5`. Lookup or start errors are a `FAIL` with code 1; invalid options exit with code 1 without exit markers. |
 | `--install <destination>` | Copy this executable to a writable destination, creating its parent directory and setting mode `0755`. The optional `--require-command-handover` argument verifies installer support for application execution; older hello-world installers reject it. Invalid arguments or installation errors exit with code 1. |
 
 ### Deployment image contract
@@ -182,9 +183,9 @@ Native workflow composition uses this getter for a `runai-init` container in
 each application task. It copies the wrapper into an `emptyDir` mounted at
 `/runai`, and the main container invokes `/runai/bin/runai-wrapper` with the
 task's `successExitCodes` as `--complete`, its `retry.onExitCodes` as
-`--reschedule`, `--result-dir /runai`, `--`, the original command and its
+`--reschedule`, `--exit-markers-dir /runai`, `--`, the original command and its
 arguments. The task's outputs `runai-exit-code` and `runai-dont-reschedule`
-read the result files, and a single-task group with a `retry.limit` above 0
+read the exit markers, and a single-task group with a `retry.limit` above 0
 retries its task with `retryPolicy: OnError`. The installer runs as the image's
 non-root user, since the `emptyDir` is writable by all users; the application's
 configured security context is preserved.

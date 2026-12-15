@@ -9,7 +9,7 @@ that build does not deploy the image or enable injection.
 
 - The wrapper installs itself, runs the task's command as a child process in a
   process group of its own, forwards signals to it, and maps its exit code to
-  an action with result files. Add the synchronization barrier or S3 handling
+  an action with exit markers. Add the synchronization barrier or S3 handling
   only when explicitly requested.
 - Build both Linux architectures through the shared Makefile targets; the
   Dockerfile packages the cached binaries using TARGETARCH.
