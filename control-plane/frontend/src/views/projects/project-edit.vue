@@ -515,4 +515,10 @@ watch(
     }
   },
 );
+
+// The router turns page loading on for every route name change, and only onMounted turns it off.
+watch(
+  () => route.name,
+  () => appStore.setPageLoading(false),
+);
 </script>

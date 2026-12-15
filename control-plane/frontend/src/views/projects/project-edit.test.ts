@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { reactive } from "vue";
 import { describe, vi, it, expect, afterEach, beforeEach } from "vitest";
 import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
 import { Quasar } from "quasar";
@@ -71,15 +72,16 @@ const mockRouter = {
   replace: vi.fn(),
 };
 
-const createMockRoute = (overrides = {}) => ({
-  name: PROJECT_ROUTE_NAMES.PROJECT_NEW,
-  params: { id: "" },
-  query: { clusterId: "test-cluster-id" },
-  meta: {
-    backPageName: PROJECT_ROUTE_NAMES.PROJECT_INDEX,
-  },
-  ...overrides,
-});
+const createMockRoute = (overrides = {}) =>
+  reactive({
+    name: PROJECT_ROUTE_NAMES.PROJECT_NEW,
+    params: { id: "" },
+    query: { clusterId: "test-cluster-id" },
+    meta: {
+      backPageName: PROJECT_ROUTE_NAMES.PROJECT_INDEX,
+    },
+    ...overrides,
+  });
 
 let mockRoute = createMockRoute();
 
@@ -418,6 +420,17 @@ describe("ProjectEdit", () => {
         expect.objectContaining({ name: PROJECT_ROUTE_NAMES.PROJECT_EDIT, params: { id: PROJECT_ID } }),
       );
       expect(mockRouter.push).not.toHaveBeenCalled();
+    });
+
+    it("stops the page loading after moving from the new route to the edit route", async () => {
+      await mountComponent();
+      const appStore = useAppStore(wrapper.vm.$pinia);
+      vi.mocked(appStore.setPageLoading).mockClear();
+
+      mockRoute.name = PROJECT_ROUTE_NAMES.PROJECT_EDIT;
+      await flushPromises();
+
+      expect(appStore.setPageLoading).toHaveBeenLastCalledWith(false);
     });
 
     it("goes back to the projects page after creating with Close", async () => {
