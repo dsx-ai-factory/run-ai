@@ -54,7 +54,7 @@ import {
     SupportedVersions
 } from '../../../../../../modules/helpers/utils/SupporetedEnvsUtils';
 import { Endpoint } from '../../../../../../modules/api/apis/workloadsApi/generated/model/endpoint';
-import { createInference } from '../../viper/inference/inferenceUtils';
+import { createInference } from '../../runai-platform/inference/inferenceUtils';
 import { AIApplicationVerbosity } from '../../../../../../modules/api/apis/workloadsApi/generated/model/aIApplicationVerbosity';
 import { skipPlaywrightTest } from '../../../../../../modules/helpers/utils/SkippedTestUtils';
 import {

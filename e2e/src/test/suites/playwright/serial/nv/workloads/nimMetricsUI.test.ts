@@ -24,7 +24,7 @@ import {
     createInference,
     createNimMetricsFixtureSpec,
     createDistributedInference
-} from '../../../parallel/viper/inference/inferenceUtils.js';
+} from '../../../parallel/runai-platform/inference/inferenceUtils.js';
 import { InferenceSpecSpec } from '../../../../../../modules/api/apis/workloadsApi/generated/model/inferenceSpecSpec';
 import { DistributedInferenceSpecSpec } from '../../../../../../modules/api/apis/workloadsApi/generated/model/distributedInferenceSpecSpec';
 import {

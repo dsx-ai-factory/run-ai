@@ -105,7 +105,7 @@ This repository contains the application E2E tests for `main` and `release-3.0` 
 
 ### Product and test changes
 
-When a product change needs an E2E update, submit both in the same PR against the same target branch. For example, a workspace submission change can update [the workloads service](../control-plane/workloads/) and [its workspace API tests](src/test/suites/playwright/parallel/viper/submitApi/workspaceApi.test.ts) together. Test-only PRs do not need a product change.
+When a product change needs an E2E update, submit both in the same PR against the same target branch. For example, a workspace submission change can update [the workloads service](../control-plane/workloads/) and [its workspace API tests](src/test/suites/playwright/parallel/runai-platform/submitApi/workspaceApi.test.ts) together. Test-only PRs do not need a product change.
 
 Run the [local E2E checks](#how-to-run) before submitting. If you also change product code, run that service's checks as described in [CONTRIBUTING.md](../CONTRIBUTING.md#step-4-test-locally).
 
@@ -204,3 +204,25 @@ Use `E2E_PRESERVED_USERS` for any additional accounts that shared-environment cl
 Local Allure reports and the shared result aggregation do not require Slack credentials. The Slack template has an empty destination; private CI supplies its webhook at runtime. No webhook, CQA credential, or Mailtrap credential belongs in committed configuration. Mailtrap-backed notification tests require environment credentials.
 
 For investigation guidance, see [Debug information collection](docs/DEBUG_INFO_COLLECTION_GUIDE.md).
+
+## Playwright team ownership
+
+Use `tags.teams.runaiPlatform` or `tags.teams.infra` for new tests in the
+`runai-platform` or `infra` folders. Use `tags.teamTitle(tags.teams.infra)` in
+describe titles and `tags.teamTags(tags.teams.infra)` for Playwright's `tag`
+array. Keep the `00-runai-platform-pre` setup ahead of regression tests.
+The `workloads` PR label identifies the control-plane service.
+
+### Compatibility with private CI
+
+- The helpers emit `@viper` alongside `@runai-platform` and `@phoenix` alongside
+  `@infra` until private selectors and triage recognize the new tags. Reports
+  also accept Suricata, Griffin and Sphinx while historical results use them.
+- Keep `@legacy-sphinx` as a separate execution cohort until the dedicated
+  CI jobs retire it. It does not identify an owner.
+- Keep `serial/phoenix` and its changed-test exclusion until the private
+  `phoenix-playwright.config.ts` profile and shared runner migrate together.
+- Under `serial/regression`, the private multi-tenancy profile selects
+  `phoenix/multiTenant` and `viper/multiTenant/systemTemplateTenantIsolationApi.test.ts`.
+  The patch profile selects `phoenix/installRunai`. Move these paths once the
+  corresponding profiles support the new folders. Keep them in normal regression discovery.

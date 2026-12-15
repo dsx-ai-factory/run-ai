@@ -46,7 +46,7 @@ import { WorkloadPage } from '../../../../../../modules/ui/runaiV2/pages/Workloa
 import {
     enableAnyWorkloadSubmission,
     RestoreAnyWorkload
-} from '../../regression/viper/anyWorkloadSubmission';
+} from '../../regression/runai-platform/anyWorkloadSubmission';
 
 // §1 P1 — v2-form trigger: generic secret (multi-key) + docker registry on a training, NGC API key on a workspace.
 test.describe(

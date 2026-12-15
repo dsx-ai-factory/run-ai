@@ -41,7 +41,7 @@ import {
 import {
     enableAnyWorkloadSubmission,
     RestoreAnyWorkload
-} from '../../regression/viper/anyWorkloadSubmission';
+} from '../../regression/runai-platform/anyWorkloadSubmission';
 test.describe.skip(
     `Personal Credentials Plugin multi-credential via CLI, tags: ${tags.tool.runaiCli} ${tags.resource.credential} ${tags.teams.loong}`,
     () => {
