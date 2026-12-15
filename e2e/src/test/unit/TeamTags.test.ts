@@ -7,7 +7,7 @@ import { expect, test } from '@playwright/test';
 import { cleanTestTitle, parseAllureTeam, parseTeamTags, tags } from '../../modules/helpers/config/tags';
 
 test.describe('E2E team ownership', () => {
-    test('keeps original selectors for suites awaiting migration', () => {
+    test('preserves original team selectors', () => {
         expect(tags.teams.viper).toBe('@viper');
         expect(tags.teams.phoenix).toBe('@phoenix');
         expect(parseAllureTeam({ labels: [{ name: 'tag', value: 'viper,' }] }).team).toBe('runai-platform');

@@ -133,15 +133,14 @@ const canonicalTeams = {
     pegasus: '@pegasus'
 };
 
-// Keep unmigrated suites discoverable with their original titles and tags.
+// Preserve existing describe titles and tag filters.
 export const teams = {
     ...canonicalTeams,
     viper: '@viper',
     phoenix: '@phoenix'
 };
 
-// Private selectors and triage still consume the previous names. Keep each
-// Playwright tag separate even when both appear in a describe title.
+// Keep each tag separate so Playwright can match either name exactly.
 const legacySelectors = new Map([
     [teams.runaiPlatform, teams.viper],
     [teams.infra, teams.phoenix]

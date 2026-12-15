@@ -308,7 +308,7 @@ control-plane/infra/openapi/scripts/openapi-scanner @dsx-ai-factory/appsec-guild
 /e2e/certificate_kit/ @dsx-ai-factory/e2e
 /e2e/src/test/suites/playwright/serial/envHealthCheck/ @dsx-ai-factory/e2e
 
-# Route both layouts to DSX teams while Playwright suites migrate.
+# Playwright ownership for current and legacy paths.
 /e2e/src/test/suites/playwright/parallel/phoenix/ @dsx-ai-factory/infra
 /e2e/src/test/suites/playwright/parallel/infra/ @dsx-ai-factory/infra
 /e2e/src/test/suites/playwright/parallel/suricata/ @dsx-ai-factory/runai-platform

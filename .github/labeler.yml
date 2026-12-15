@@ -27,7 +27,7 @@ e2e:
   - any-glob-to-any-file:
     - 'e2e/**'
 
-# Route both layouts to DSX teams while Playwright suites migrate.
+# Playwright ownership for current and legacy paths.
 infra:
 - changed-files:
   - any-glob-to-any-file:
