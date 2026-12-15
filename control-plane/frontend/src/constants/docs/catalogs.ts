@@ -69,7 +69,7 @@ export const DOCS_CATALOG_V2 = {
   clusterOverview: "documentation/getting-started/overview#nvidia-runai-cluster",
   systemRequirements: "documentation/installation-and-configuration/system-requirements",
   clusterPrerequisites: "documentation/installation-and-configuration/install/manual-helm/prerequisites-and-features",
-  networkRequirements: null,
+  networkRequirements: "documentation/installation-and-configuration/system-requirements/networking-setup",
   clusterInstallation: "documentation/installation-and-configuration/install/manual-helm/install-the-cluster",
   customInstallation: null,
   uninstallation: "documentation/installation-and-configuration/install/manual-helm/uninstall",

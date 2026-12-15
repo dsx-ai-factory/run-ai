@@ -51,7 +51,7 @@ export default defineComponent({
 </script>
 <style scoped lang="scss">
 // Figma gap between the intro, divider and run-commands line; not on the Quasar spacing scale.
-$installation-step-gap: 32px;
+$installation-step-gap: 16px;
 
 .installation-intro {
   padding-bottom: $installation-step-gap;
