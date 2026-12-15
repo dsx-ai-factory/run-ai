@@ -360,6 +360,7 @@ const WorkloadIndex = defineComponent({
       isInitialLoader: true as boolean,
       selectedWorkloads: [] as Array<Workload>,
       yamlUpdateStatesById: new Map<string, WorkloadUpdateState | null>(),
+      loadingYamlUpdateIds: new Set<string>(),
       loadingPolicies: false as boolean,
       isDrawerOpen: false as boolean,
       isClusterConnected: true as boolean,
@@ -747,11 +748,15 @@ const WorkloadIndex = defineComponent({
       }
     },
     async loadYamlUpdateState(id: string): Promise<void> {
+      if (this.loadingYamlUpdateIds.has(id)) return;
+      this.loadingYamlUpdateIds.add(id);
       try {
         const { updateInfo } = await workloadService.getWorkloadV2ById(id);
         this.yamlUpdateStatesById.set(id, updateInfo?.updateStatus.state ?? null);
       } catch (error) {
         console.error("Failed to load workload update status", error);
+      } finally {
+        this.loadingYamlUpdateIds.delete(id);
       }
     },
     async loadWorkloads(): Promise<void> {
@@ -760,8 +765,9 @@ const WorkloadIndex = defineComponent({
         await this.workloadStore.loadWorkloads(this.filterBy, this.isDeletedViewType);
         // Making sure that the selected workloads are still in the list
         this.validateSelectedWorkloads();
-        if (this.yamlUpdateCandidateId && this.selectedYamlUpdateState === WorkloadUpdateState.Pending) {
-          this.loadYamlUpdateState(this.yamlUpdateCandidateId);
+        const id = this.yamlUpdateCandidateId;
+        if (id && (!this.yamlUpdateStatesById.has(id) || this.selectedYamlUpdateState === WorkloadUpdateState.Pending)) {
+          this.loadYamlUpdateState(id);
         }
         this.loadingError = false;
         // Check for cross-page drawer navigation after workloads are loaded

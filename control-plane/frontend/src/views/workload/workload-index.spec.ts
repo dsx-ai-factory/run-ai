@@ -139,7 +139,24 @@ describe("Update selection", () => {
     expect(page.selectedYamlUpdateState).toBe(WorkloadUpdateState.Pending);
   });
 
-  it("keeps Update disabled after a failed GET and retries on reselection", async () => {
+  it("avoids overlapping GETs for the same workload on reselection and refresh", async () => {
+    let resolveA!: (value: WorkloadV2GetResponse) => void;
+    const first = new Promise<WorkloadV2GetResponse>((resolve) => (resolveA = resolve));
+    const get = vi.spyOn(workloadService, "getWorkloadV2ById").mockReturnValue(first);
+    const { page, select } = mountGrid();
+    vi.spyOn(page.workloadStore, "loadWorkloads").mockResolvedValue([a, b]);
+    await select(a);
+    await select();
+    await select(a);
+    await page.loadWorkloads();
+    expect(get).toHaveBeenCalledTimes(1);
+
+    resolveA(result(WorkloadUpdateState.Pending));
+    await flushPromises();
+    expect(page.selectedYamlUpdateState).toBe(WorkloadUpdateState.Pending);
+  });
+
+  it.each(["reselection", "refresh"])("keeps Update disabled after a failed GET and retries on %s", async (retry) => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     vi.spyOn(workloadService, "getWorkloadV2ById")
       .mockRejectedValueOnce(new Error("unavailable"))
@@ -147,12 +164,28 @@ describe("Update selection", () => {
     const { page, select } = mountGrid();
     await select(a);
     expect(page.selectedYamlUpdateState).toBeNull();
-    await select();
-    await select(a);
+    if (retry === "refresh") {
+      vi.spyOn(page.workloadStore, "loadWorkloads").mockResolvedValue([a, b]);
+      await page.loadWorkloads();
+      await flushPromises();
+    } else {
+      await select();
+      await select(a);
+    }
     expect(page.selectedYamlUpdateState).toBe(WorkloadUpdateState.Delivered);
   });
 
-  it("rechecks only the selected Pending workload on list refresh", async () => {
+  it("doesn't retry a successful GET without update tracking on refresh", async () => {
+    const get = vi.spyOn(workloadService, "getWorkloadV2ById").mockResolvedValue({} as WorkloadV2GetResponse);
+    const { page, select } = mountGrid();
+    vi.spyOn(page.workloadStore, "loadWorkloads").mockResolvedValue([a, b]);
+    await select(a);
+    await page.loadWorkloads();
+    expect(get).toHaveBeenCalledTimes(1);
+    expect(page.selectedYamlUpdateState).toBeNull();
+  });
+
+  it("stops refreshing a selected Pending workload once its result arrives", async () => {
     const get = vi
       .spyOn(workloadService, "getWorkloadV2ById")
       .mockResolvedValueOnce(result(WorkloadUpdateState.Pending))

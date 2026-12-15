@@ -174,6 +174,7 @@ const WorkloadYamlNew = defineComponent({
       appStore: useAppStore(),
       authStore: useAuthStore(),
       workloadStore: useWorkloadStore(),
+      formRequestToken: 0,
       updateMetadata: null as WorkloadV2Metadata | null,
 
       selectedClusterId: "" as string,
@@ -236,6 +237,7 @@ const WorkloadYamlNew = defineComponent({
     await this.initializeForm();
   },
   beforeUnmount() {
+    this.formRequestToken++;
     if (this.updateMetadata) this.appStore.setPageTitleOverride(null);
   },
   computed: {
@@ -336,8 +338,9 @@ const WorkloadYamlNew = defineComponent({
   },
   methods: {
     async initializeForm(): Promise<void> {
+      const requestToken = ++this.formRequestToken;
       if (this.workloadId) {
-        await this.loadWorkloadForUpdate(this.workloadId);
+        await this.loadWorkloadForUpdate(this.workloadId, requestToken);
         return;
       }
 
@@ -360,10 +363,11 @@ const WorkloadYamlNew = defineComponent({
 
       this.appStore.setPageLoading(false);
     },
-    async loadWorkloadForUpdate(workloadId: string): Promise<void> {
+    async loadWorkloadForUpdate(workloadId: string, requestToken: number): Promise<void> {
+      const isCurrentLoad = () => this.formRequestToken === requestToken && this.workloadId === workloadId;
       try {
         const { workload, updateInfo } = await workloadService.getWorkloadV2ById(workloadId);
-        if (this.workloadId !== workloadId) return;
+        if (!isCurrentLoad()) return;
 
         const { metadata, rawManifest, desiredPhase } = workload;
         if (
@@ -386,7 +390,7 @@ const WorkloadYamlNew = defineComponent({
         this.updateMetadata = metadata;
         this.appStore.setPageTitleOverride(`Update workload ${metadata.name}`);
       } catch (error) {
-        if (this.workloadId !== workloadId) return;
+        if (!isCurrentLoad()) return;
         this.$q.notify(alertUtil.getError(extractErrorMessages(error, "Failed to load workload")[0]));
         this.$router.replace({ name: WORKLOAD_ROUTE_NAMES.WORKLOAD_INDEX });
       }
@@ -395,6 +399,7 @@ const WorkloadYamlNew = defineComponent({
         try {
           await this.loadWorkloadPriorities(this.selectedClusterId);
         } catch (error) {
+          if (!isCurrentLoad()) return;
           const alert = new ErrorAlert({ generalMessage: ErrorAlert.failedLoadingMessage("workload priorities") });
           this.$q.notify(alert.getNotification(error));
         }

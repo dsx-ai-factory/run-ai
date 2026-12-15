@@ -282,6 +282,37 @@ describe("workload-yaml-new.vue", () => {
       expect(appStore.setPageTitleOverride).toHaveBeenLastCalledWith(null);
     });
 
+    it.each(["resolves", "rejects"])("ignores an old GET that %s after returning to workload A", async (outcome) => {
+      let finishFirst!: () => void;
+      const first = new Promise<void>((resolve) => (finishFirst = resolve));
+      vi.mocked(workloadService.getWorkloadV2ById)
+        .mockImplementationOnce(async () => {
+          await first;
+          if (outcome === "rejects") throw new Error("Workload unavailable");
+          return response;
+        })
+        .mockResolvedValueOnce({
+          ...response,
+          workload: { ...response.workload, metadata: { ...response.workload.metadata, id: "b" } },
+        })
+        .mockResolvedValueOnce(response);
+      wrapper = createWrapper("a");
+      await flushPromises();
+      wrapper.vm.$route.params.id = "b";
+      await flushPromises();
+      wrapper.vm.$route.params.id = "a";
+      await flushPromises();
+      expect(yamlUtil.yamlToObject(wrapper.vm.yamlContent)).toEqual(requested);
+
+      const draft = "apiVersion: apps/v1\nkind: Deployment\nspec:\n  replicas: 5";
+      wrapper.vm.onYamlInput(draft);
+      finishFirst();
+      await flushPromises();
+      expect(wrapper.vm.yamlContent).toBe(draft);
+      expect(mockRouter.replace).not.toHaveBeenCalled();
+      expect(mockNotify).not.toHaveBeenCalled();
+    });
+
     it("submits only the replacement manifest and preserves the original project on paste or upload", async () => {
       vi.mocked(workloadService.getWorkloadV2ById).mockResolvedValueOnce(response);
       wrapper = createWrapper("a");
