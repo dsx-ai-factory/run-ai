@@ -230,6 +230,24 @@ Manually configure the settings below as needed. The changes will apply to this 
 2. Optionally, customize any of the compute resource's predefined fields as shown below. The changes will apply to this workload only and will not affect the selected compute resource.
 3. Alternatively, click the **➕** icon in the side pane to create a new compute resource. For step-by-step instructions, see [Compute resources](../workload-assets/compute-resources.md).
 
+**Use a GPU recommendation**
+
+When you select a model from the NGC catalog while creating a workload, the compute resources side pane lists GPU recommendations above the saved compute resources. A recommendation shows the minimum GPU type, number of GPU devices, and GPU memory per device that one replica needs to start. For how a recommendation is calculated and its limits, see [GPU Sizing Recommendations for NVIDIA NIM](nim-gpu-sizing.md).
+
+1. Click the **load** icon. A side pane appears. Recommendations are listed first, one for each GPU type and GPU memory size that the project can use.
+2. Select a recommendation and apply it. The GPU type, GPU devices, and GPU memory fields are filled in, and the matching node pools are selected in the order of priority.
+3. Optionally, edit the allocation. Click **Reset** to apply the recommendation again, or **Clear** to restore the previous GPU settings and node pool priorities.
+
+<Note>
+
+**Note**
+
+* A recommendation applies to this workload only and does not create a compute resource.
+* If the image has no tag, the recommendation is for the `latest` tag, which may be out of date. Use an exact image tag to get a current recommendation.
+* Recommendations are not shown for models selected from Hugging Face, for other images, when you create a workload template, or when the model has no matching profile. In these cases, select a saved compute resource or provide your own settings.
+
+</Note>
+
 **Provide your own settings**
 
 Manually configure the settings below as needed. The changes will apply to this workload only.

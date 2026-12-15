@@ -468,12 +468,13 @@ navigation:
       - page: NVIDIA Run:ai Inference Overview
         slug: inference-overview
         path: ../../docs/workloads-in-nvidia-run-ai/using-inference/nvidia-run-ai-inference-overview.md
-      - page: Deploy Inference Workloads with NVIDIA NIM
+      - section: Deploy Inference Workloads with NVIDIA NIM
         slug: nim-inference
         path: ../../docs/workloads-in-nvidia-run-ai/using-inference/nim-inference.md
-      - page: GPU Sizing Recommendations for NVIDIA NIM
-        slug: nim-gpu-sizing
-        path: ../../docs/workloads-in-nvidia-run-ai/using-inference/nim-gpu-sizing.md
+        contents:
+        - page: GPU Sizing Recommendations for NVIDIA NIM
+          slug: nim-gpu-sizing
+          path: ../../docs/workloads-in-nvidia-run-ai/using-inference/nim-gpu-sizing.md
       - page: Deploy Inference Workloads with vLLM
         slug: hugging-face-inference
         path: ../../docs/workloads-in-nvidia-run-ai/using-inference/hugging-face-inference.md
