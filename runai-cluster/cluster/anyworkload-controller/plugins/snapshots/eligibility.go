@@ -9,9 +9,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
+	"strings"
 
+	snapshotv1alpha1 "github.com/ai-dynamo/snapshot/api/v1alpha1"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/anyworkload-controller/internal/snapshotkey"
+	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/anyworkload-controller/plugins/snapshots/profiles"
 	kartautils "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/dromos/pkg/utils/karta"
 	kartav1alpha1 "github.com/run-ai/karta/pkg/api/runai/v1alpha1"
 	kartaresource "github.com/run-ai/karta/pkg/resource"
@@ -19,7 +23,7 @@ import (
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 )
 
-// optInAnnotation is the workload's own opt-in (REQ-02-1). Its pods never carry
+// optInAnnotation is the workload's own opt-in. Its pods never carry
 // it, so MutateResource copies it down as the label the restore webhook selects by.
 const optInAnnotation = "run.ai/snapshot"
 
@@ -34,8 +38,20 @@ const (
 	profileVLLM = "vllm"
 )
 
-// profiles are the ones a workload can name.
-var profiles = []string{profileFiles, profileVLLM}
+// profile is what a workload names in profileAnnotation. It reads its own
+// settings from the workload's annotations.
+type profile interface {
+	// Validate refuses settings the profile couldn't capture with.
+	Validate(annotations map[string]string) error
+	// Enrich adds what the profile needs to the capture of a replica.
+	Enrich(sj *snapshotv1alpha1.SnapshotJob, annotations map[string]string) error
+}
+
+// profileByName are the ones a workload can name.
+var profileByName = map[string]profile{
+	profileFiles: profiles.Files{},
+	profileVLLM:  profiles.Vllm{},
+}
 
 // errIneligible is reported: the workload asked for snapshots, and cannot have them.
 var errIneligible = errors.New("snapshots are off for this workload")
@@ -44,9 +60,16 @@ var errIneligible = errors.New("snapshots are off for this workload")
 // restored, or errIneligible with the first check it fails. Callers check
 // optedIn first.
 func checkEligibility(ctx context.Context, template *unstructured.Unstructured, karta *kartav1alpha1.Karta) error {
-	if profile := template.GetAnnotations()[profileAnnotation]; !slices.Contains(profiles, profile) {
+	annotations := snapshotAnnotations(template)
+	name := annotations[profileAnnotation]
+	named, known := profileByName[name]
+	if !known {
 		return fmt.Errorf("%w: its %s annotation must be one of %q, not %q",
-			errIneligible, profileAnnotation, profiles, profile)
+			errIneligible, profileAnnotation, slices.Sorted(maps.Keys(profileByName)), name)
+	}
+	// Here and not only at the capture, which reports nothing until a replica is Ready.
+	if err := named.Validate(annotations); err != nil {
+		return fmt.Errorf("%w: %w", errIneligible, err)
 	}
 
 	instances, err := podTemplates(ctx, template, karta)
@@ -119,6 +142,18 @@ func podTemplates(
 
 func optedIn(workload *unstructured.Unstructured) bool {
 	return workload.GetAnnotations()[optInAnnotation] == "true"
+}
+
+// snapshotAnnotations are the workload's annotations that are this plugin's:
+// each of them starts with optInAnnotation.
+func snapshotAnnotations(workload *unstructured.Unstructured) map[string]string {
+	own := map[string]string{}
+	for name, value := range workload.GetAnnotations() {
+		if strings.HasPrefix(name, optInAnnotation) {
+			own[name] = value
+		}
+	}
+	return own
 }
 
 func podContainers(instance kartaresource.ExtractedInstance) []corev1.Container {

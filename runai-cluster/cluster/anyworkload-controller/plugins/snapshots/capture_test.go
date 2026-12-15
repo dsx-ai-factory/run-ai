@@ -13,6 +13,7 @@ import (
 
 	snapshotv1alpha1 "github.com/ai-dynamo/snapshot/api/v1alpha1"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/anyworkload-controller/internal/snapshotkey"
+	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/anyworkload-controller/plugins/snapshots/profiles"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants"
 	dromosv1alpha1 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/dromos/api/v1alpha1"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/dromos/pkg/plugin/framework"
@@ -179,7 +180,7 @@ var _ = Describe("HandleAdditionalResources", func() {
 				return []client.Object{replica("llama-a", "rs-1", 100, true, func(pod *corev1.Pod) {
 					pod.Spec.Containers[0].Ports = nil
 				})}
-			}, "set "+signalPortAnnotation),
+			}, "set "+profiles.SignalPortAnnotation),
 	)
 
 	It("uses Snapshot's sentinel files with the files profile", func() {
@@ -204,9 +205,26 @@ var _ = Describe("HandleAdditionalResources", func() {
 		},
 		Entry("on the container's only port", vllm, int32(8000)),
 		Entry("on the port the workload names", map[string]string{
-			optInAnnotation: "true", profileAnnotation: profileVLLM, signalPortAnnotation: "9000",
+			optInAnnotation: "true", profileAnnotation: profileVLLM, profiles.SignalPortAnnotation: "9000",
 		}, int32(9000)),
 	)
+
+	It("gives the profile only the workload's snapshot annotations", func() {
+		recording := &recordingProfile{}
+		profileByName["recording"] = recording
+		DeferCleanup(func() { delete(profileByName, "recording") })
+		c := captureClient(replica("llama-a", "rs-1", 100, true))
+		workload := deployment(map[string]string{
+			optInAnnotation: "true", profileAnnotation: "recording",
+			"run.ai/other": "x", "example.com/snapshot": "y",
+		}, gpu)
+
+		Expect(handle(ctx, capturePlugin(), c, workload)).To(BeEmpty())
+
+		own := map[string]string{optInAnnotation: "true", profileAnnotation: "recording"}
+		Expect(recording.validated).To(Equal(own))
+		Expect(recording.enriched).To(Equal(own))
+	})
 
 	It("sets the timeout", func() {
 		c := captureClient(replica("llama-a", "rs-1", 100, true))
@@ -737,7 +755,8 @@ var _ = Describe("buildSnapshotJob", func() {
 	Context("for an engine that signals over HTTP", func() {
 		build := func(port string) (*snapshotv1alpha1.SnapshotJob, error) {
 			return buildSnapshotJob(testRunner(), source, captureInput{
-				key: "k1", agentNodeSelector: agentSelector, profile: profileVLLM, httpSignalPort: port,
+				key: "k1", agentNodeSelector: agentSelector, profile: profileVLLM,
+				annotations: map[string]string{profiles.SignalPortAnnotation: port},
 			})
 		}
 
@@ -770,13 +789,13 @@ var _ = Describe("buildSnapshotJob", func() {
 
 				Expect(err).To(MatchError(ContainSubstring(want)))
 			},
-			Entry("none declared", "", nil, "set "+signalPortAnnotation),
+			Entry("none declared", "", nil, "set "+profiles.SignalPortAnnotation),
 			Entry("several declared", "",
-				[]corev1.ContainerPort{{ContainerPort: 8000}, {ContainerPort: 9090}}, "set "+signalPortAnnotation),
-			Entry("below the range", "0", nil, signalPortAnnotation+" must be"),
-			Entry("above the range", "65536", nil, signalPortAnnotation+" must be"),
+				[]corev1.ContainerPort{{ContainerPort: 8000}, {ContainerPort: 9090}}, "set "+profiles.SignalPortAnnotation),
+			Entry("below the range", "0", nil, profiles.SignalPortAnnotation+" must be"),
+			Entry("above the range", "65536", nil, profiles.SignalPortAnnotation+" must be"),
 			Entry("a name the container doesn't declare", "metrics",
-				[]corev1.ContainerPort{{Name: "http", ContainerPort: 8000}}, signalPortAnnotation+" must be"),
+				[]corev1.ContainerPort{{Name: "http", ContainerPort: 8000}}, profiles.SignalPortAnnotation+" must be"),
 		)
 	})
 })
@@ -796,6 +815,21 @@ func httpSignalsOn(port intstr.IntOrString) []snapshotv1alpha1.ContainerSnapshot
 			},
 		}},
 	}}
+}
+
+// recordingProfile keeps the annotations it is given.
+type recordingProfile struct {
+	validated, enriched map[string]string
+}
+
+func (r *recordingProfile) Validate(annotations map[string]string) error {
+	r.validated = annotations
+	return nil
+}
+
+func (r *recordingProfile) Enrich(_ *snapshotv1alpha1.SnapshotJob, annotations map[string]string) error {
+	r.enriched = annotations
+	return nil
 }
 
 func testRunner() *dromosv1alpha1.WorkloadRunner {

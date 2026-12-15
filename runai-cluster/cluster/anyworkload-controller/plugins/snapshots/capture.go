@@ -31,7 +31,6 @@ import (
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/labels"
 	"k8s.io/apimachinery/pkg/types"
-	"k8s.io/apimachinery/pkg/util/intstr"
 	"k8s.io/client-go/tools/record"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
@@ -39,18 +38,6 @@ import (
 // timeoutAnnotation, on the workload, bounds a capture: scheduling, warm-up and
 // the dump. Unset, Snapshot's one-hour default applies.
 const timeoutAnnotation = "run.ai/snapshot-capture-timeout-seconds"
-
-// signalPortAnnotation, with the vllm profile, is the port of the engine's
-// checkpoint routes: a number, or the name of one of the container's ports.
-// Unset, it is the container's only port.
-const signalPortAnnotation = "run.ai/snapshot-signal-port"
-
-// The checkpoint routes and flag that vLLM and SGLang share.
-const (
-	checkpointStatusPath  = "/checkpoint/status"
-	checkpointRestorePath = "/checkpoint/restore"
-	prepareOnStartupArg   = "--checkpoint-prepare-on-startup"
-)
 
 var (
 	// errShapeDrift is reported: a capture would not match the replicas it restores into.
@@ -84,7 +71,8 @@ type captureInput struct {
 	serviceSelectors  []map[string]string
 	timeoutSeconds    *int64
 	profile           string
-	httpSignalPort    string
+	// annotations are the workload's, which its profile reads its settings from.
+	annotations map[string]string
 }
 
 // HandleAdditionalResources deletes the workload's snapshots that are no longer
@@ -165,9 +153,9 @@ func (p *Plugin) capture(ctx context.Context, c client.Client, runner *dromosv1a
 	if in.timeoutSeconds, err = captureTimeout(workload); err != nil {
 		return err
 	}
-	// One of profiles: checkEligibility refuses any other.
+	// One of profileByName: checkEligibility refuses any other.
 	in.profile = workload.GetAnnotations()[profileAnnotation]
-	in.httpSignalPort = workload.GetAnnotations()[signalPortAnnotation]
+	in.annotations = snapshotAnnotations(workload)
 	if in.serviceSelectors, err = serviceSelectors(ctx, c, runner.Namespace); err != nil {
 		return err
 	}
@@ -499,58 +487,6 @@ func captureTimeout(workload *unstructured.Unstructured) (*int64, error) {
 	return &seconds, nil
 }
 
-// vllmSignalOverHTTP has the capture pod's engine prepare for a checkpoint as soon
-// as it has loaded, and Snapshot call its checkpoint routes: the status route to
-// learn it is prepared, and the restore route to resume a replica restored from
-// the snapshot.
-func vllmSignalOverHTTP(container *corev1.Container, annotatedPort string) ([]snapshotv1alpha1.ContainerSnapshotConfig, error) {
-	port, err := signalPort(container, annotatedPort)
-	if err != nil {
-		return nil, err
-	}
-	// On the capture pod only: a replica started with it would wait, prepared,
-	// for a resume call that nothing sends.
-	container.Args = append(container.Args, prepareOnStartupArg)
-	return []snapshotv1alpha1.ContainerSnapshotConfig{{
-		Name: container.Name,
-		CheckpointReadinessProbe: &snapshotv1alpha1.CheckpointReadinessProbe{
-			CheckpointReadinessProbeHandler: snapshotv1alpha1.CheckpointReadinessProbeHandler{
-				HTTPGet: &snapshotv1alpha1.HTTPGetAction{Path: checkpointStatusPath, Port: port},
-			},
-		},
-		Lifecycle: &snapshotv1alpha1.SnapshotLifecycle{
-			PostRestore: &snapshotv1alpha1.PostRestoreAction{
-				PostRestoreHandler: snapshotv1alpha1.PostRestoreHandler{
-					HTTPPost: &snapshotv1alpha1.HTTPPostAction{Path: checkpointRestorePath, Port: port},
-				},
-			},
-		},
-	}}, nil
-}
-
-func signalPort(container *corev1.Container, annotated string) (intstr.IntOrString, error) {
-	if annotated == "" {
-		if len(container.Ports) != 1 {
-			return intstr.IntOrString{}, fmt.Errorf("set %s: container %s declares %d ports, not one",
-				signalPortAnnotation, container.Name, len(container.Ports))
-		}
-		return intstr.FromInt32(container.Ports[0].ContainerPort), nil
-	}
-	port := intstr.Parse(annotated)
-	valid := port.IntVal >= 1 && port.IntVal <= 65535
-	// Snapshot resolves a name against the container's ports.
-	if port.Type == intstr.String {
-		valid = slices.ContainsFunc(container.Ports, func(declared corev1.ContainerPort) bool {
-			return declared.Name == annotated
-		})
-	}
-	if !valid {
-		return port, fmt.Errorf("%s must be a port from 1 to 65535 or the name of one of container %s's ports, not %q",
-			signalPortAnnotation, container.Name, annotated)
-	}
-	return port, nil
-}
-
 func serviceSelectors(ctx context.Context, c client.Reader, namespace string) ([]map[string]string, error) {
 	services := &corev1.ServiceList{}
 	if err := c.List(ctx, services, client.InNamespace(namespace)); err != nil {
@@ -609,17 +545,11 @@ func buildSnapshotJob(runner *dromosv1alpha1.WorkloadRunner, replica *corev1.Pod
 
 // enrichByProfile adds what the workload's profile needs to its capture.
 func enrichByProfile(sj *snapshotv1alpha1.SnapshotJob, in captureInput) error {
-	switch in.profile {
-	case profileFiles:
-		// Snapshot's defaults: nothing to add.
-	case profileVLLM:
-		signals, err := vllmSignalOverHTTP(&sj.Spec.PodTemplate.Spec.Containers[0], in.httpSignalPort)
-		if err != nil {
-			return err
-		}
-		sj.Spec.PodSnapshotTemplate.Containers = signals
+	named, known := profileByName[in.profile]
+	if !known {
+		return nil
 	}
-	return nil
+	return named.Enrich(sj, in.annotations)
 }
 
 // captureSpec is the replica's pod spec as its capture pod runs it.
