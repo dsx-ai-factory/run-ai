@@ -251,7 +251,7 @@ func TestSetOverrides_SucceedsWhenUnexportedFieldIsZero(t *testing.T) {
 	require.NoError(t, registry.Register(&ConfigWithUnexported{}))
 
 	result := registry.Get(&ConfigWithUnexported{}).(*ConfigWithUnexported)
-	assert.Equal(t, "kept", result.unexported, "unexported fields are left alone by removeSecretValuesRecursive")
+	assert.Equal(t, "kept", result.unexported, "unexported fields are left alone when secret fields are cleared")
 
 	err := registry.SetOverrides(&ConfigWithUnexported{Exported: "value"})
 	require.NoError(t, err)
@@ -837,8 +837,6 @@ func TestReloadItem_ConcurrentWithRegistryMutations(t *testing.T) {
 }
 
 func TestRegister_UnexportedFieldsDoNotPanic(t *testing.T) {
-	// Without field.IsExported(), removeSecretValuesRecursive panics on
-	// Addr()/SetZero of unexported fields (e.g. sync.Mutex, secretPrivate).
 	tests := map[string]struct {
 		conf     Configer
 		register func(*registry, Configer) error
