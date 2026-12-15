@@ -213,16 +213,13 @@ describe titles and `tags.teamTags(tags.teams.infra)` for Playwright's `tag`
 array. Keep the `00-runai-platform-pre` setup ahead of regression tests.
 The `workloads` PR label identifies the control-plane service.
 
-### Compatibility with private CI
+### Compatibility with existing test filters
 
-- The helpers emit `@viper` alongside `@runai-platform` and `@phoenix` alongside
-  `@infra` until private selectors and triage recognize the new tags. Reports
-  also accept Suricata, Griffin and Sphinx while historical results use them.
-- Keep `@legacy-sphinx` as a separate execution cohort until the dedicated
-  CI jobs retire it. It does not identify an owner.
-- Keep `serial/phoenix` and its changed-test exclusion until the private
-  `phoenix-playwright.config.ts` profile and shared runner migrate together.
-- Under `serial/regression`, the private multi-tenancy profile selects
-  `phoenix/multiTenant` and `viper/multiTenant/systemTemplateTenantIsolationApi.test.ts`.
-  The patch profile selects `phoenix/installRunai`. Move these paths once the
-  corresponding profiles support the new folders. Keep them in normal regression discovery.
+- Emit `@viper` alongside `@runai-platform` and `@phoenix` alongside `@infra`
+  while existing filters use the older names. Reports also accept Suricata,
+  Griffin and Sphinx for historical results.
+- Keep `@legacy-sphinx` as a suite filter. It does not identify an owner.
+- Keep `serial/phoenix` separate from regular changed-test selection.
+- Under `serial/regression`, retain `phoenix/multiTenant`, `viper/multiTenant`
+  and `phoenix/installRunai` until path-based filters use the new folders.
+  These tests remain part of regression discovery.

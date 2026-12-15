@@ -320,7 +320,7 @@ control-plane/infra/openapi/scripts/openapi-scanner @dsx-ai-factory/appsec-guild
 /e2e/src/test/suites/playwright/serial/regression/infra/ @dsx-ai-factory/infra
 /e2e/src/test/suites/playwright/serial/regression/runai-platform/ @dsx-ai-factory/runai-platform
 
-# Private profiles still select these regression paths (see e2e/README.md).
+# Legacy regression paths (see e2e/README.md).
 /e2e/src/test/suites/playwright/serial/regression/phoenix/installRunai/ @dsx-ai-factory/infra
 /e2e/src/test/suites/playwright/serial/regression/phoenix/multiTenant/ @dsx-ai-factory/infra
 /e2e/src/test/suites/playwright/serial/regression/viper/multiTenant/ @dsx-ai-factory/runai-platform

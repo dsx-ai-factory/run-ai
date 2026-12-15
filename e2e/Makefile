@@ -23,7 +23,7 @@ validate: ## Run validate (no-op for e2e).
 	# no-op
 .PHONY: validate
 
-# Private multi-tenancy CI owns serial/phoenix. Keep serial/regression in the regular selection.
+# Exclude the dedicated serial suite while keeping serial/regression in the regular selection.
 build: ## Detect and cache changed playwright test files.
 	@ echo "Detecting changed test files..."
 	@ mkdir -p $(REPORT_DIR)

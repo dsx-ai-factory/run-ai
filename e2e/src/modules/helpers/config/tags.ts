@@ -133,8 +133,7 @@ export const teams = {
     pegasus: '@pegasus'
 };
 
-// Private selectors and triage still consume the previous names. Keep each
-// Playwright tag separate even when both appear in a describe title.
+// Keep each tag separate so Playwright can match either name exactly.
 const legacySelectors = new Map([
     [teams.runaiPlatform, '@viper'],
     [teams.infra, '@phoenix']

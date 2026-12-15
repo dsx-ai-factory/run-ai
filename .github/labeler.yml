@@ -32,7 +32,7 @@ infra:
   - any-glob-to-any-file:
     - 'e2e/src/test/suites/playwright/parallel/infra/**'
     - 'e2e/src/test/suites/playwright/serial/regression/infra/**'
-    # Private profile paths (see e2e/README.md).
+    # Legacy suite paths (see e2e/README.md).
     - 'e2e/src/test/suites/playwright/serial/phoenix/**'
     - 'e2e/src/test/suites/playwright/serial/regression/phoenix/installRunai/**'
     - 'e2e/src/test/suites/playwright/serial/regression/phoenix/multiTenant/**'
