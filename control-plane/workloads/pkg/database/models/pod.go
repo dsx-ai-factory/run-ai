@@ -14,6 +14,12 @@ import (
 	"gorm.io/gorm"
 )
 
+const (
+	PodsColumnId         = "id"
+	PodsColumnTenantId   = "tenant_id"
+	PodsColumnWorkloadId = "workload_id"
+)
+
 type Pod struct {
 	ID                         uuid.UUID `gorm:"type:uuid;primaryKey"`
 	CreatedAt                  time.Time
