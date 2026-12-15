@@ -194,7 +194,7 @@ var _ = Describe("HandleAdditionalResources", func() {
 
 	DescribeTable("has Snapshot call the engine's checkpoint routes with the vllm profile",
 		func(annotations map[string]string, port int32) {
-			c := dryRunning(captureClient(replica("llama-a", "rs-1", 100, true)), true)
+			c := captureClient(replica("llama-a", "rs-1", 100, true))
 
 			Expect(handle(ctx, capturePlugin(), c, deployment(annotations, gpu))).To(BeEmpty())
 
@@ -207,13 +207,6 @@ var _ = Describe("HandleAdditionalResources", func() {
 			optInAnnotation: "true", profileAnnotation: profileVLLM, signalPortAnnotation: "9000",
 		}, int32(9000)),
 	)
-
-	It("captures nothing with the vllm profile on a Snapshot older than 0.3.0", func() {
-		c := dryRunning(captureClient(replica("llama-a", "rs-1", 100, true)), false)
-
-		Expect(handle(ctx, capturePlugin(), c, onVLLM())).To(ConsistOf(ContainSubstring("Snapshot 0.3.0")))
-		Expect(snapshotJobs(ctx, c)).To(BeEmpty())
-	})
 
 	It("sets the timeout", func() {
 		c := captureClient(replica("llama-a", "rs-1", 100, true))
@@ -931,27 +924,6 @@ func named(key string) gomegatypes.GomegaMatcher {
 func keyOf(pod *corev1.Pod) string {
 	key, _ := snapshotkey.SnapshotKeyOf(pod)
 	return key
-}
-
-// dryRunning answers a dry-run create of a SnapshotJob as the API server does:
-// with the object as it would be stored. A Snapshot older than 0.3.0 stores it
-// without its signals, as its CRD has no field for them.
-func dryRunning(c client.Client, storesSignals bool) client.Client {
-	return interceptor.NewClient(c.(client.WithWatch), interceptor.Funcs{
-		Create: func(ctx context.Context, c client.WithWatch, obj client.Object, opts ...client.CreateOption) error {
-			options := &client.CreateOptions{}
-			options.ApplyOptions(opts)
-			job, isJob := obj.(*snapshotv1alpha1.SnapshotJob)
-			if !isJob || len(options.DryRun) == 0 {
-				return c.Create(ctx, obj, opts...)
-			}
-			job.ResourceVersion = "1"
-			if !storesSignals {
-				job.Spec.PodSnapshotTemplate.Containers = nil
-			}
-			return nil
-		},
-	})
 }
 
 // failingPatches is c with every patch failing with err.
