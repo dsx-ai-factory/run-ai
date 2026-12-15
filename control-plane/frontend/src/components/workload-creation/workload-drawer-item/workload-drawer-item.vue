@@ -8,10 +8,15 @@
     class="workload-drawer-item q-pa-md"
     :clickable="!item.disabled"
     :focused="focused"
-    :class="{ selected, focused: focused && !selected, 'workload-drawer-item--recommendation': item.recommendation }"
+    :class="{
+      selected,
+      focused: focused && !selected,
+      'workload-drawer-item--compute': isCompute,
+      'workload-drawer-item--recommendation': item.recommendation,
+    }"
     @click.stop="$emit('item-clicked', { id: item.id, name: item.name, kind: item.kind })"
   >
-    <section class="icons-section row items-center" :class="[disabledClass, item.recommendation ? 'b-mr-s' : 'q-mr-md']">
+    <section class="icons-section row items-center" :class="[disabledClass, { 'q-mr-md': !isCompute }]">
       <q-icon
         v-if="item.recommendation"
         name="ph-bold ph-sparkle"
@@ -22,12 +27,15 @@
       <item-icon-with-counter v-else :icons="icons" />
     </section>
     <q-item-section class="text-section row justify-center" :class="disabledClass">
-      <template v-if="item.recommendation">
-        <q-badge class="recommendation-badge text-b-body1-md self-start" label="Recommended" />
-        <div class="recommendation-title row no-wrap items-start full-width">
-          <span class="item-label text-b-h6-md col-shrink">{{ item.name }}</span>
-          <gpu-recommendation-help class="recommendation-help col-auto" />
-        </div>
+      <template v-if="isCompute">
+        <template v-if="item.recommendation">
+          <q-badge class="recommendation-badge text-b-body1-md self-start" label="Recommended" />
+          <div class="recommendation-title row no-wrap justify-center items-center full-width">
+            <span class="item-label text-b-h6-md col-shrink">{{ item.name }}</span>
+            <gpu-recommendation-help class="recommendation-help col-auto" />
+          </div>
+        </template>
+        <span v-else class="item-label text-b-h6-md ellipsis">{{ item.name }}</span>
         <span v-if="item.description" class="item-description text-b-body1 text-b-sub">{{ item.description }}</span>
       </template>
       <template v-else>
@@ -72,6 +80,7 @@
 
 <script lang="ts">
 import type { IDrawerListItem, IDrawerListItemIcon } from "@/models/workload-creation-drawer-model";
+import { AssetKind } from "@/swagger-models/assets-service-client";
 import { ItemIconWithCounter } from "../item-icon-with-counter";
 import GpuRecommendationHelp from "./gpu-recommendation-help.vue";
 import { defineComponent } from "vue";
@@ -99,6 +108,9 @@ export default defineComponent({
     },
   },
   computed: {
+    isCompute(): boolean {
+      return !!this.item.recommendation || this.item.kind === AssetKind.Compute;
+    },
     icons(): IDrawerListItemIcon[] {
       return this.item.icons || [];
     },
@@ -132,10 +144,9 @@ export default defineComponent({
   &.focused {
     background-color: rgba(238, 238, 238, 0.9);
   }
-  &.workload-drawer-item--recommendation {
+  &.workload-drawer-item--compute {
     min-height: 80px;
-    padding-block: var(--space-2xs);
-    padding-inline-end: var(--space-xs);
+    column-gap: 8px;
 
     .text-section {
       gap: var(--space-3xs);
@@ -146,6 +157,11 @@ export default defineComponent({
       min-width: 0;
       overflow-wrap: anywhere;
     }
+  }
+  &.workload-drawer-item--recommendation {
+    padding: var(--space-m);
+    gap: 24px;
+
     .recommendation-help {
       min-width: 20px;
       min-height: 20px;
@@ -175,7 +191,7 @@ export default defineComponent({
     background-color: var(--bg-primary-pressed);
     color: var(--text-brand);
   }
-  &:not(.workload-drawer-item--recommendation) .text-section {
+  &:not(.workload-drawer-item--compute) .text-section {
     .item-label {
       font-size: 16px;
       font-weight: 700;

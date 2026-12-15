@@ -113,6 +113,7 @@ import { UI_EMPTY_DIR_KIND, UI_VOLUME_KIND } from "@/models/data-source.model";
 import type { IUIComputeAssetFields, THybridSelectedTemplates } from "@/models/workload-hybrid.model";
 import { isBoolean } from "../common.util/common.util";
 import { computeResourceUtil } from "@/utils/compute-resource.util";
+import { computeAssetDescription } from "@/utils/compute-resource.util/compute-resource-description";
 import { EAccessOptions } from "@/components/environment/connection-access/connection-access-modal/connection-access-modal.model";
 import {
   MIN_CLUSTER_VERSION_FOR_COMPLETIONS_AND_PARALLELISM,
@@ -196,7 +197,7 @@ function computeListToDrawerItems(computes: ComputeAsset[]): IDrawerListItem[] {
     name: compute.meta.name,
     id: compute.meta.id,
     kind: compute.meta.kind,
-    description: [compute.meta.description, compute.spec.gpuType].filter(Boolean).join(" · "),
+    description: computeAssetDescription(compute.spec) || compute.meta.description || "",
     icons: [{ name: "default", icon: "ph-bold ph-hard-drives" }],
     policy: compute.compliance,
     createdAt: compute.meta.createdAt,

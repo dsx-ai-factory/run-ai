@@ -15,10 +15,14 @@ import {
 } from "@/swagger-models/catalog-service-client";
 import type { NodepoolGpuTypeDetails } from "@/swagger-models/cluster-service-client";
 import { GpuRequestType } from "@/swagger-models/workloads-client";
+import {
+  formatComputeMemory,
+  formatGpuDevices,
+  formatGpuPercent,
+} from "@/utils/compute-resource.util/compute-resource-description";
 
 const MB = 1e6;
 const GB = 1e9;
-const sizingFormat = new Intl.NumberFormat("en", { maximumFractionDigits: 2 });
 export const GPU_RECOMMENDATION_ID_PREFIX = "gpu-recommendation:";
 
 export interface IGpuRecommendation {
@@ -52,7 +56,7 @@ export function getGpuRecommendationLabel({
   gpuMemoryCapacityBytes,
   hasMultipleCapacities,
 }: IGpuRecommendation): string {
-  return hasMultipleCapacities ? gpuType + " (" + formatGpuMemory(gpuMemoryCapacityBytes) + ")" : gpuType;
+  return hasMultipleCapacities ? gpuType + " (" + formatComputeMemory(gpuMemoryCapacityBytes) + ")" : gpuType;
 }
 
 // The form submits memory in whole decimal MB, so validate that same quantity.
@@ -112,32 +116,23 @@ export function getGpuRecommendations(
   );
 }
 
-function formatGpuMemory(bytes: number): string {
-  return bytes < GB ? sizingFormat.format(bytes / MB) + " MB" : sizingFormat.format(bytes / GB) + " GB";
-}
-
-function getGpuModelLabel(gpuType: string): string {
-  // Use the model token from labels like "NVIDIA-A100-SXM4-40GB" or "H100 NVIDIA Multiprocessor".
-  return gpuType.match(/^(?:(?:NVIDIA|Tesla)[ -])?([A-Z]{1,2}\d+[A-Z]*)(?:[ -]|$)/i)?.[1] ?? gpuType;
-}
-
 export function gpuRecommendationToDrawerItem(recommendation: IGpuRecommendation): IDrawerListItem {
   const { gpuType, gpuCount, gpuMemoryPerDeviceBytes, gpuMemoryCapacityBytes } = recommendation;
-  const devices = `${gpuCount} ${getGpuModelLabel(gpuType)} ${gpuCount === 1 ? "GPU" : "GPUs"}`;
-  const memory = formatGpuMemory(gpuMemoryPerDeviceBytes);
-  const percent = sizingFormat.format((100 * gpuMemoryPerDeviceBytes) / gpuMemoryCapacityBytes) + "%";
+  const devices = formatGpuDevices(gpuCount, gpuType);
+  const memory = formatComputeMemory(gpuMemoryPerDeviceBytes);
+  const percent = formatGpuPercent((100 * gpuMemoryPerDeviceBytes) / gpuMemoryCapacityBytes);
   return {
     id: getGpuRecommendationId(recommendation),
     name: getGpuRecommendationLabel(recommendation) + " - Min resources",
     description:
       recommendation.allocationType === RecommendationAllocationType.Memory
-        ? `${devices} ${percent} per device, ${formatGpuMemory(gpuMemoryCapacityBytes)}`
+        ? `${devices} ${percent} per device, ${formatComputeMemory(gpuMemoryCapacityBytes)}`
         : devices,
     recommendation: true,
     details: [
       { title: "GPU type", content: [gpuType] },
       ...(recommendation.hasMultipleCapacities
-        ? [{ title: "GPU capacity", content: [formatGpuMemory(gpuMemoryCapacityBytes)] }]
+        ? [{ title: "GPU capacity", content: [formatComputeMemory(gpuMemoryCapacityBytes)] }]
         : []),
       { title: "GPU devices", content: [String(gpuCount)] },
       { title: "GPU memory per device", content: [memory + " (" + percent + ")"] },

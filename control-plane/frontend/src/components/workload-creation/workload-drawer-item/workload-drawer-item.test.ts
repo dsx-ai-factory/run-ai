@@ -29,17 +29,30 @@ describe("workload-drawer-item.vue", () => {
     ],
   };
 
-  it("keeps the existing line limits for saved assets", () => {
+  it("keeps the existing line limits for other asset types", () => {
     const wrapper = mount(WorkloadDrawerItem, {
       global: {
         plugins: [Quasar],
       },
-      props: { item },
+      props: { item: { ...item, kind: AssetKind.Environment } },
     });
     expect(wrapper.find(".item-label").text()).toBe(item.name);
     expect(wrapper.find(".item-description").text()).toBe(item.description);
     expect(wrapper.get(".item-label").classes()).toContain("ellipsis");
     expect(wrapper.get(".item-description").attributes("style")).toContain("-webkit-line-clamp: 2");
+  });
+
+  it("wraps saved compute summaries without adding recommendation controls", () => {
+    const description = "2 H100 GPUs 50% per device, 8 cores, 32 GB";
+    const wrapper = mount(WorkloadDrawerItem, {
+      global: { plugins: [Quasar] },
+      props: { item: { ...item, description } },
+    });
+
+    expect(wrapper.get(".item-label").text()).toBe(item.name);
+    expect(wrapper.get(".item-description").text()).toBe(description);
+    expect(wrapper.get(".item-description").attributes("style") ?? "").not.toContain("line-clamp");
+    expect(wrapper.find(".recommendation-badge, .recommendation-icon, .recommendation-help").exists()).toBe(false);
   });
 
   it("keeps long recommendation titles and descriptions free of line limits", () => {
