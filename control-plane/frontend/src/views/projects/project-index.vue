@@ -219,12 +219,18 @@ import { alertUtil } from "@/utils/alert.util";
 import { orgUnitUtil } from "@/utils/org-unit.util";
 import { policyUtil, type IPolicyScopeProperties } from "@/utils/policy.util/policy.util";
 import { enrichScopeEntityWithAccessRules } from "@/utils/rbac.util/access-rule.util/access-rule.util";
-import { computed, defineComponent, ref, type DefineComponent } from "vue";
+import { computed, defineComponent, ref, watch, type DefineComponent } from "vue";
 import { useRoute } from "vue-router";
 import { filterUtil } from "@/utils/filter.util/filter.util";
 import { PROJECT_FORM_WIZARD_STEPS } from "@/models/org-unit-forms.model";
 import type { ISelectOption } from "@/models/global.model";
-import { filterOrgUnitSteps, stepsToSelectOptions } from "@/utils/wizard-steps.util";
+import {
+  filterOrgUnitSteps,
+  filterProjectFormV3Steps,
+  stepsToSelectOptions,
+  type IStepFilterContext,
+} from "@/utils/wizard-steps.util";
+import { ENABLE_ORG_UNIT_FORMS_V3 } from "@/constants/org-unit.constants";
 import { RunaiSelectMenu } from "@/components/common/runai-select-menu";
 import { useNodepoolSchedulingCapabilities } from "@/composables/org-unit/use-nodepool-scheduling-capabilities.composable";
 
@@ -308,10 +314,24 @@ const ProjectsIndex = defineComponent({
       loadCapabilities: loadNodepoolCapabilities,
     } = useNodepoolSchedulingCapabilities();
 
+    // With the V3 forms CPU quota is a node pool setting, so the CPU columns follow the selected cluster's pools.
+    const showCpuColumns = computed<boolean>(() =>
+      ENABLE_ORG_UNIT_FORMS_V3
+        ? !!nodepoolCapabilitiesByClusterId[clusterStore.selectedClusterId]?.cpuQuota
+        : settingStore.isCPUResourcesQuotaEnabled,
+    );
+    if (ENABLE_ORG_UNIT_FORMS_V3) {
+      watch(
+        () => clusterStore.selectedClusterId,
+        (id) => id && loadNodepoolCapabilities(id),
+        { immediate: true },
+      );
+    }
+
     const columns = computed<ITableColumn[]>(() => {
       return projectIndexColumns.filter((col: ITableColumn) => {
         if (projectDependentColumns.cpu.has(col.name)) {
-          return settingStore.isCPUResourcesQuotaEnabled;
+          return showCpuColumns.value;
         }
         if (projectDependentColumns.accessRules.has(col.name)) {
           return permissionStore.hasPermission(ResourceType.AccessRules, Action.Read);
@@ -619,10 +639,13 @@ const ProjectsIndex = defineComponent({
     availableEditSteps(): ISelectOption[] {
       if (!this.selectedProject?.clusterId) return [];
 
-      const filteredSteps = filterOrgUnitSteps(PROJECT_FORM_WIZARD_STEPS, {
+      const context: IStepFilterContext = {
         nodepoolCapabilities: this.nodepoolCapabilitiesByClusterId[this.selectedProject.clusterId],
         hasPermission: (r, a) => this.permissionStore.hasPermission(r, a),
-      });
+      };
+      const filteredSteps = ENABLE_ORG_UNIT_FORMS_V3
+        ? filterProjectFormV3Steps(context)
+        : filterOrgUnitSteps(PROJECT_FORM_WIZARD_STEPS, context);
 
       return stepsToSelectOptions(filteredSteps);
     },
@@ -747,6 +770,7 @@ const ProjectsIndex = defineComponent({
       this.isDeleting = true;
       try {
         await orgUnitService.deleteProject(project.id, deleteType, force);
+        this.$q.notify(alertUtil.getSuccess(`Project ${project.name} deleted`));
         this.clearLastCreated();
         await this.refreshList();
 
