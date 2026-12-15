@@ -81,6 +81,24 @@ async function mountForm() {
 }
 
 describe("NIM recommendations in the submission form", () => {
+  it("dismisses the hint only for the current inference form, including after reselecting its model", async () => {
+    const { wrapper, vm, modelValue } = await mountForm();
+    expect(vm.showRecommendationHint).toBe(true);
+    wrapper.getComponent({ name: "WorkloadCreationDrawer" }).vm.$emit("recommendations-revealed");
+    expect(vm.showRecommendationHint).toBe(false);
+
+    await wrapper.setProps({ modelValue: { ...modelValue, spec: { ...modelValue.spec, image: "" } } });
+    await flushPromises();
+    await wrapper.setProps({ modelValue });
+    await flushPromises();
+    expect(vm.gpuRecommendationItems).toHaveLength(2);
+    expect(vm.showRecommendationHint).toBe(false);
+
+    wrapper.unmount();
+    const next = await mountForm();
+    expect(next.vm.showRecommendationHint).toBe(true);
+  });
+
   it("aborts the old lookup and ignores its late response after a model change", async () => {
     let resolveOld!: (response: RecommendationResponse) => void;
     const lookup = vi.mocked(catalogService.recommendInferenceResources);

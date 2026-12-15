@@ -26,7 +26,7 @@
         <q-badge class="recommendation-badge text-b-body1-md self-start" label="Recommended" />
         <div class="recommendation-title row no-wrap items-start full-width">
           <span class="item-label text-b-h6-md col-shrink">{{ item.name }}</span>
-          <gpu-recommendation-help class="recommendation-help col-auto" :estimated="item.recommendation.estimated" />
+          <gpu-recommendation-help class="recommendation-help col-auto" />
         </div>
         <span v-if="item.description" class="item-description text-b-body1 text-b-sub">{{ item.description }}</span>
       </template>
@@ -155,11 +155,26 @@ export default defineComponent({
     &.focused {
       background-color: var(--bg-primary-hover);
     }
+
+    &:not(.disabled):hover {
+      background-color: var(--interactive-secondary-pressed-bg);
+
+      // Keep Quasar's overlay from tinting the badge and text a second time.
+      > .q-focus-helper {
+        display: none;
+      }
+
+      .recommendation-badge {
+        background-color: $light-green-2;
+      }
+    }
   }
   .recommendation-icon {
     color: var(--text-brand);
   }
   .recommendation-badge {
+    line-height: 18px;
+    border-radius: var(--b-border-radius-radius-xs);
     padding: var(--space-3xs) var(--space-2xs);
     background-color: var(--bg-primary-pressed);
     color: var(--text-brand);

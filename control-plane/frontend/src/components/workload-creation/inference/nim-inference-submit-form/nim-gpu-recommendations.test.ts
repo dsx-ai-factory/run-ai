@@ -90,7 +90,6 @@ describe("NIM GPU recommendations", () => {
       gpuMemoryCapacityBytes: capacity,
       gpuMemoryPerDeviceBytes: capacity / 2,
       allocationType: "gpu_memory",
-      estimated: false,
     });
     expect(item.name).toBe(gpuType + " - Min resources");
     expect(item.description).toBe(description);
@@ -110,7 +109,6 @@ describe("NIM GPU recommendations", () => {
       gpuMemoryCapacityBytes: 40e9,
       gpuMemoryPerDeviceBytes: 40e9,
       allocationType: "gpu_count",
-      estimated: false,
     });
     expect(item.description).toBe(description);
     expect(item.details).toContainEqual({ title: "GPU memory per device", content: ["40 GB (100%)"] });

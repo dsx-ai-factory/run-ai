@@ -139,11 +139,10 @@
             <template #load-action>
               <q-badge
                 v-if="showRecommendationHint"
-                outline
-                class="recommendations-hint q-ml-sm q-pa-xs"
+                class="recommendations-hint text-b-body1-md"
                 aid="gpu-recommendations-hint"
               >
-                <q-icon name="ph-bold ph-sparkle" size="16px" class="q-mr-xs" />
+                <q-icon name="ph-bold ph-sparkle" size="16px" />
                 Recommendations
               </q-badge>
             </template>
@@ -228,7 +227,7 @@
       "
       :apply-item-modifications-after-loaded="applyItemModificationsAfterLoaded"
       :recommendations="gpuRecommendationItems"
-      @recommendations-revealed="markRecommendationsRevealed"
+      @recommendations-revealed="recommendationsRevealed = true"
       :recommendations-loading="recommendationsLoading"
     />
   </section>
@@ -280,7 +279,6 @@ import { useAppStore } from "@/stores/app.store";
 import { useInferenceStore } from "@/stores/inference.store";
 import { useClusterStore } from "@/stores/cluster.store";
 import { useAuthStore } from "@/stores/auth.store";
-import { STORAGE_KEYS } from "@/models/storage.model";
 import { useDataSourceStore } from "@/stores/data-source.store";
 import { useWorkloadStore } from "@/stores/workload.store";
 import { useWorkloadTemplateStore } from "@/stores/workload-template.store";
@@ -421,7 +419,7 @@ export default defineComponent({
       workloadFormWrapper: "workloadFormWrapper" as string,
       selectedRecommendation: null as IGpuRecommendation | null,
       previousGpuSettings: null as ReturnType<typeof getGpuSettings> | null,
-      recommendationsRevealed: sessionStorage.getItem(STORAGE_KEYS.NIM_GPU_RECOMMENDATIONS_DISPLAYED) === "true",
+      recommendationsRevealed: false,
       EEmitName,
       ENimInferenceSubmitFormDrawerActionType,
       EInferenceSubmitFormNavigationActionType,
@@ -500,11 +498,6 @@ export default defineComponent({
     },
   },
   methods: {
-    markRecommendationsRevealed(): void {
-      if (this.recommendationsRevealed) return;
-      this.recommendationsRevealed = true;
-      sessionStorage.setItem(STORAGE_KEYS.NIM_GPU_RECOMMENDATIONS_DISPLAYED, "true");
-    },
     applyRecommendation(recommendation: IGpuRecommendation): void {
       const spec = applyGpuRecommendation(this.modelValue.spec, recommendation);
       if (!this.uiState.isWorkloadTemplate) {
@@ -626,18 +619,26 @@ export default defineComponent({
 <style scoped>
 .recommendations-hint {
   position: relative;
+  gap: var(--space-s);
+  min-height: 30px;
+  margin-left: 14px;
+  padding: 4px var(--space-xs) 4px 4px;
+  border: 2px solid var(--border-pressed);
+  border-radius: 2px;
   color: var(--text-brand);
   background: var(--bg-primary-default);
+  line-height: 18px;
 }
 
 .recommendations-hint::before {
   position: absolute;
   top: 50%;
-  left: -4px;
-  width: 6px;
-  height: 6px;
-  border: solid currentColor;
-  border-width: 0 0 1px 1px;
+  left: -7px;
+  width: 10px;
+  height: 10px;
+  border: solid var(--border-pressed);
+  border-width: 0 0 2px 2px;
+  border-bottom-left-radius: 2px;
   background: inherit;
   content: "";
   transform: translateY(-50%) rotate(45deg);

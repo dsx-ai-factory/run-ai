@@ -13,7 +13,6 @@ export const STORAGE_KEYS = {
   LOCATION: "location",
   HYBRID_PREVIEW: "hybrid-preview",
   NIM_INFO_BOX_CLOSED: "nim-info-box-closed",
-  NIM_GPU_RECOMMENDATIONS_DISPLAYED: "nim-gpu-recommendations-displayed",
   ONBOARDING_SKIPPED_SSO: "onboarding-skipped-sso",
   ONBOARDING_SKIPPED_TEAM_SETUP: "onboarding-skipped-team-setup",
   ONBOARDING_SKIPPED_EMAIL_SERVER_SETUP: "onboarding-skipped-email-server-setup",

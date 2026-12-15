@@ -6,7 +6,7 @@
 import { mount } from "@vue/test-utils";
 import WorkloadDrawerItem from "./workload-drawer-item.vue";
 import type { IDrawerListItem } from "@/models/workload-creation-drawer-model";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { Quasar } from "quasar";
 import { AssetKind } from "@/swagger-models/assets-service-client";
 
@@ -47,7 +47,7 @@ describe("workload-drawer-item.vue", () => {
     const description = "2 H100 GPUs 50% per device, 100 MB";
     const wrapper = mount(WorkloadDrawerItem, {
       global: { plugins: [Quasar] },
-      props: { item: { ...item, name, description, recommendation: { estimated: false } } },
+      props: { item: { ...item, name, description, recommendation: true } },
     });
 
     expect(wrapper.get(".item-label").text()).toBe(name);
@@ -61,10 +61,18 @@ describe("workload-drawer-item.vue", () => {
   it("lets users open recommendation help without selecting the recommendation", async () => {
     const wrapper = mount(WorkloadDrawerItem, {
       global: { plugins: [Quasar] },
-      props: { item: { ...item, recommendation: { estimated: true } } },
+      props: { item: { ...item, recommendation: true } },
     });
 
-    await wrapper.get('button[aid="gpu-recommendation-help"]').trigger("click");
+    const help = wrapper.get('button[aid="gpu-recommendation-help"]');
+    const title = "Minimum recommended GPU resources for the selected model";
+    expect(help.attributes("aria-label")).toBe(title);
+    await help.trigger("click");
+    await vi.waitFor(() => {
+      const tooltip = document.querySelector(".gpu-recommendation-tooltip");
+      expect(tooltip?.querySelector("strong")?.textContent).toBe(title);
+      expect(tooltip?.textContent).toContain("Estimated based on model size, KV cache, and overhead");
+    });
     expect(wrapper.emitted("item-clicked")).toBeUndefined();
     wrapper.unmount();
   });

@@ -87,7 +87,7 @@ describe("workload-creation-drawer-content", () => {
     id: "recommendation:h100",
     name: "H100 - Min resources",
     description: "1 H100 GPU 50% per device, 80 GB",
-    recommendation: { estimated: false },
+    recommendation: true,
     icons: [{ name: "default", icon: "ph-bold ph-sparkle" }],
     details: [{ title: "GPU type", content: ["H100"] }],
   };

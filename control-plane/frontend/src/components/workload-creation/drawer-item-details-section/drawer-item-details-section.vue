@@ -16,10 +16,7 @@
         />
         <item-icon-with-counter v-else :icons="displayedItem.icons || []" />
         <span>{{ displayedItem.name }}</span>
-        <gpu-recommendation-help
-          v-if="displayedItem.recommendation"
-          :estimated="displayedItem.recommendation.estimated"
-        />
+        <gpu-recommendation-help v-if="displayedItem.recommendation" />
       </span>
     </template>
 

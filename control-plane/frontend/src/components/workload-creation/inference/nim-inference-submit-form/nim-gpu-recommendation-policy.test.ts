@@ -13,7 +13,6 @@ const whole: IGpuRecommendation = {
   gpuMemoryCapacityBytes: 40e9,
   gpuCount: 2,
   gpuMemoryPerDeviceBytes: 40e9,
-  estimated: false,
   allocationType: "gpu_count",
 };
 const fraction: IGpuRecommendation = { ...whole, allocationType: "gpu_memory", gpuMemoryPerDeviceBytes: 10_000_000_001 };

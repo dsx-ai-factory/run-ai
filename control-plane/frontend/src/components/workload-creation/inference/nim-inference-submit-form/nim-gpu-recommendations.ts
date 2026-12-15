@@ -21,15 +21,12 @@ const GB = 1e9;
 const sizingFormat = new Intl.NumberFormat("en", { maximumFractionDigits: 2 });
 export const GPU_RECOMMENDATION_ID_PREFIX = "gpu-recommendation:";
 
-type RecommendationResult = RecommendationResponseResultsInner & { estimated?: boolean };
-
 export interface IGpuRecommendation {
   gpuType: string;
   gpuCount: number;
   gpuMemoryPerDeviceBytes: number;
   gpuMemoryCapacityBytes: number;
   allocationType: RecommendationAllocationType;
-  estimated: boolean;
   hasMultipleCapacities?: boolean;
 }
 
@@ -64,7 +61,7 @@ function roundedMemoryBytes(bytes: number) {
 }
 
 export function getGpuRecommendations(
-  results: RecommendationResult[],
+  results: RecommendationResponseResultsInner[],
   projectGpus: NodepoolGpuTypeDetails[],
   isAllowed: (recommendation: IGpuRecommendation) => boolean = () => true,
 ): IGpuRecommendation[] {
@@ -94,7 +91,6 @@ export function getGpuRecommendations(
       gpuMemoryPerDeviceBytes,
       gpuMemoryCapacityBytes,
       allocationType,
-      estimated: result.estimated === true,
       // Placement must distinguish capacities even if only one has a viable model profile.
       hasMultipleCapacities: projectGpus.some(
         (gpu) => gpu.type === gpuType && gpu.gpuMemoryBytes !== gpuMemoryCapacityBytes,
@@ -126,7 +122,7 @@ function getGpuModelLabel(gpuType: string): string {
 }
 
 export function gpuRecommendationToDrawerItem(recommendation: IGpuRecommendation): IDrawerListItem {
-  const { gpuType, gpuCount, gpuMemoryPerDeviceBytes, gpuMemoryCapacityBytes, estimated } = recommendation;
+  const { gpuType, gpuCount, gpuMemoryPerDeviceBytes, gpuMemoryCapacityBytes } = recommendation;
   const devices = `${gpuCount} ${getGpuModelLabel(gpuType)} ${gpuCount === 1 ? "GPU" : "GPUs"}`;
   const memory = formatGpuMemory(gpuMemoryPerDeviceBytes);
   const percent = sizingFormat.format((100 * gpuMemoryPerDeviceBytes) / gpuMemoryCapacityBytes) + "%";
@@ -137,7 +133,7 @@ export function gpuRecommendationToDrawerItem(recommendation: IGpuRecommendation
       recommendation.allocationType === RecommendationAllocationType.Memory
         ? `${devices} ${percent} per device, ${formatGpuMemory(gpuMemoryCapacityBytes)}`
         : devices,
-    recommendation: { estimated },
+    recommendation: true,
     details: [
       { title: "GPU type", content: [gpuType] },
       ...(recommendation.hasMultipleCapacities

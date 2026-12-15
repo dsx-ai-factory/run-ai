@@ -319,7 +319,6 @@ export const useAuthStore = defineStore("Auth", {
 
       const tokens: IRefreshTokenResponse = await authService.exchangeCode(code, redirectUri, codeVerifier);
       sessionStorage.removeItem(PKCE_CODE_VERIFIER);
-      sessionStorage.removeItem(STORAGE_KEYS.NIM_GPU_RECOMMENDATIONS_DISPLAYED);
       this.setTokens(tokens);
     },
     setTokens(tokens: IRefreshTokenResponse, shouldInitClients = true): void {
