@@ -11,6 +11,7 @@ import (
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/cluster-api/internal/api"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/cluster-api/internal/pods"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/getters"
+	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1alpha1"
 	"github.com/rs/zerolog/log"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
@@ -70,6 +71,11 @@ func (p *Pods) GetPod(ctx context.Context, workload *Workload, preferredPod stri
 }
 
 func (p *Pods) getPod(ctx context.Context, workload *Workload, preferredPod, workloadUID string) (*corev1.Pod, error) {
+	if external, ok := workload.Original.(*v1alpha1.ExternalWorkload); ok &&
+		workload.Type == api.External && external.Spec.Type == "Task" && external.Spec.OriginalWorkloadKind == "Pod" {
+		return p.getExternalPod(ctx, workload, external, preferredPod)
+	}
+
 	if preferredPod != "" {
 		return getters.GetPodOfWorkload(ctx, workloadUID, workload.Namespace, preferredPod, p.k8sClient)
 	}
@@ -99,4 +105,30 @@ func (p *Pods) getPod(ctx context.Context, workload *Workload, preferredPod, wor
 	}
 
 	return nil, apierrors.NewNotFound(corev1.Resource("Pod"), "no pods were found for requested workload")
+}
+
+func (p *Pods) getExternalPod(ctx context.Context, workload *Workload, external *v1alpha1.ExternalWorkload,
+	podName string,
+) (*corev1.Pod, error) {
+	// A workflow task's top-owner label belongs to the workflow. Its own identity is the pod UID.
+	if podName == "" {
+		for _, owner := range external.OwnerReferences {
+			if owner.APIVersion == "v1" && owner.Kind == "Pod" && owner.UID == external.Spec.OriginalWorkloadUID {
+				podName = owner.Name
+				break
+			}
+		}
+	}
+	if podName == "" {
+		return nil, apierrors.NewNotFound(corev1.Resource("Pod"), "no pod reference found for requested workload")
+	}
+
+	pod := &corev1.Pod{}
+	if err := p.k8sClient.Get(ctx, client.ObjectKey{Namespace: workload.Namespace, Name: podName}, pod); err != nil {
+		return nil, err
+	}
+	if pod.UID != external.Spec.OriginalWorkloadUID {
+		return nil, apierrors.NewNotFound(corev1.Resource("Pod"), "pod not found for workload")
+	}
+	return pod, nil
 }

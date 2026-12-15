@@ -126,6 +126,22 @@ func podsTestElement() models.PodElement {
 }
 
 var _ = Describe("DbCountPods", func() {
+	It("counts a task's own pod as well as pods owned by a workload within the tenant", func() {
+		m := setupDaoMock(GinkgoT())
+		m.ExpectQuery(`SELECT count(*) FROM pods WHERE tenant_id = ? AND pods.deleted_at IS NULL AND ((pods.workload_id IN (?,?) OR pods.id IN (?,?))) AND pods.name = ?`,
+			uint(1), podsTestWorkloadIdStr, podsTestPodIdStr, podsTestWorkloadIdStr, podsTestPodIdStr, "task-pod").
+			Returns([]countRow{{Count: 1}})
+		filters := []queryapi.Filter{
+			{Field: "pods.workload_id", Operator: "=", Values: []string{podsTestWorkloadIdStr, podsTestPodIdStr}},
+			{Field: "pods.name", Operator: "=", Values: []string{"task-pod"}},
+		}
+
+		count, apiErr := DbCountPods(testCtx(1), 1, false, filters, "", "", nil)
+
+		Expect(apiErr).To(BeNil())
+		Expect(count).To(Equal(int64(1)))
+	})
+
 	It("counts pods with no filters", func() {
 		m := setupDaoMock(GinkgoT())
 		m.ExpectQuery(podsCountBasic).Returns([]countRow{{Count: 3}})
@@ -242,6 +258,21 @@ var _ = Describe("DbCountPods", func() {
 })
 
 var _ = Describe("DbListPods", func() {
+	It("lists a task's own pod as well as pods owned by a workload within the tenant", func() {
+		m := setupDaoMock(GinkgoT())
+		m.ExpectQuery(`SELECT * FROM pods WHERE pods.tenant_id = ? AND ((pods.workload_id IN (?) OR pods.id IN (?))) AND pods.name = ? AND pods.deleted_at IS NULL ORDER BY id DESC`,
+			uint(1), podsTestPodIdStr, podsTestPodIdStr, "task-pod").Returns([]podRow{})
+		filters := []queryapi.Filter{
+			{Field: "pods.workload_id", Operator: "=", Values: []string{podsTestPodIdStr}},
+			{Field: "pods.name", Operator: "=", Values: []string{"task-pod"}},
+		}
+
+		result, apiErr := DbListPods(testCtx(1), 1, false, 0, 0, "", "", filters, ext_api.VerbosityBrief, "", "", nil)
+
+		Expect(apiErr).To(BeNil())
+		Expect(result).NotTo(BeNil())
+	})
+
 	It("lists pods with brief verbosity", func() {
 		m := setupDaoMock(GinkgoT())
 		m.ExpectQuery(podsListBrief).Returns([]podRow{})

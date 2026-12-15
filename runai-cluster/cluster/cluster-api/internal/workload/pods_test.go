@@ -85,6 +85,84 @@ var _ = Describe("Pods", func() {
 		)
 	})
 
+	Describe("workflow task pods", func() {
+		It("preserves label selection for other pod-backed external workloads", func() {
+			external := &v1alpha1.ExternalWorkload{Spec: v1alpha1.ExternalWorkloadSpec{
+				Type: "Pod", OriginalWorkloadKind: "Pod", OriginalWorkloadUID: "pod-uid",
+			}}
+			requested := &Workload{Namespace: "project", Type: api.External, JobType: api.ExternalJob, Original: external}
+			pod := &corev1.Pod{ObjectMeta: metav1.ObjectMeta{
+				Name: "ordinary-pod", Namespace: "project", UID: "pod-uid",
+				Labels: map[string]string{commonconstants.ClusterTopOwnerUidLabel: "pod-uid"},
+			}}
+			Expect(fakeClient.Create(ctx, pod)).To(Succeed())
+
+			actual, err := podGetter.GetPod(ctx, requested, "")
+			Expect(err).NotTo(HaveOccurred())
+			Expect(actual.Name).To(Equal(pod.Name))
+		})
+
+		DescribeTable("resolves only the backing pod",
+			func(preferredPod string, backingPodUID string, hasReference bool, podNamespace string, wantError bool) {
+				external := &v1alpha1.ExternalWorkload{
+					ObjectMeta: metav1.ObjectMeta{Namespace: "project"},
+					Spec: v1alpha1.ExternalWorkloadSpec{
+						OriginalWorkloadUID:  "task-pod-uid",
+						OriginalWorkloadKind: "Pod",
+						OriginalWorkloadName: "workflow.group.task(1)",
+						Type:                 "Task",
+					},
+				}
+				if hasReference {
+					external.OwnerReferences = []metav1.OwnerReference{{
+						APIVersion: "v1", Kind: "Pod", Name: "task-pod", UID: "task-pod-uid",
+					}}
+				}
+				requested := &Workload{
+					Name: "task-external-workload", Namespace: "project", Type: api.External,
+					JobType: api.ExternalJob, Original: external,
+				}
+				for _, name := range []string{"task-pod", "sibling-pod"} {
+					pod := &corev1.Pod{ObjectMeta: metav1.ObjectMeta{
+						Name: name, Namespace: podNamespace,
+						Labels: map[string]string{commonconstants.ClusterTopOwnerUidLabel: "workflow-uid"},
+					}}
+					if name == "task-pod" {
+						pod.UID = UID(backingPodUID).ToK8sUID()
+					} else {
+						pod.UID = "sibling-pod-uid"
+					}
+					Expect(fakeClient.Create(ctx, pod)).To(Succeed())
+				}
+
+				pod, err := podGetter.GetPod(ctx, requested, preferredPod)
+				if wantError {
+					Expect(err).To(HaveOccurred())
+					Expect(pod).To(BeNil())
+					if preferredPod == "" {
+						Expect(err).To(BeAssignableToTypeOf(&api.NotReadyError{}))
+					} else {
+						Expect(err).To(BeAssignableToTypeOf(&api.NotFoundError{}))
+					}
+					return
+				}
+				Expect(err).NotTo(HaveOccurred())
+				Expect(pod.Name).To(Equal("task-pod"))
+				Expect(pod.UID).To(Equal(external.Spec.OriginalWorkloadUID))
+			},
+			Entry("automatic selection uses the pod reference, not the Argo node name", "", "task-pod-uid", true, "project", false),
+			Entry("explicit selection accepts the task pod despite its workflow label", "task-pod", "task-pod-uid", true, "project", false),
+			Entry("explicit selection needs no owner reference", "task-pod", "task-pod-uid", false, "project", false),
+			Entry("rejects a sibling or another attempt in the same workflow", "sibling-pod", "task-pod-uid", true, "project", true),
+			Entry("rejects a recreated pod during automatic selection", "", "replacement-uid", true, "project", true),
+			Entry("rejects a recreated pod during explicit selection", "task-pod", "replacement-uid", true, "project", true),
+			Entry("does not fall back to a sibling when the reference is missing", "", "task-pod-uid", false, "project", true),
+			Entry("keeps automatic selection in the workload namespace", "", "task-pod-uid", true, "another-project", true),
+			Entry("keeps explicit selection in the workload namespace", "task-pod", "task-pod-uid", true, "another-project", true),
+			Entry("reports an explicitly missing pod", "missing-pod", "task-pod-uid", true, "project", true),
+		)
+	})
+
 	Describe("getPod", func() {
 		BeforeEach(func() {
 			err := CreateResourceForWorkload(workloadWithBackendUUID, fakeClient)

@@ -190,6 +190,30 @@ var _ = Describe("Pods API tests", Ordered, func() {
 	})
 
 	Context("Get workload pods", func() {
+		It("lists and counts a task pod without changing its workflow ownership", func() {
+			response, err := podsService.GetWorkloadPods(ctx, testing.TestUuid1, false, 0, 0, "", "", "", nil)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(response.Code).To(Equal(http.StatusOK))
+			workflowPods := httpResponseBodyToPodsResponse(response).Pods
+			Expect(workflowPods).To(HaveLen(1))
+			taskId := workflowPods[0].Id
+
+			response, err = podsService.GetWorkloadPods(ctx, taskId, false, 0, 0, "", "", "", nil)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(response.Code).To(Equal(http.StatusOK))
+			Expect(httpResponseBodyToPodsResponse(response).Pods).To(Equal(workflowPods))
+
+			response, err = podsService.CountPods(ctx, false, []string{"workloadId==" + taskId}, "", "")
+			Expect(err).NotTo(HaveOccurred())
+			Expect(response.Code).To(Equal(http.StatusOK))
+			Expect(httpResponseBodyToWorkloadsCountResponse(response).Count).To(Equal(int64(1)))
+
+			response, err = podsService.GetWorkloadPods(ctx, taskId, false, 0, 0, "", "", "", []string{"name==another-task"})
+			Expect(err).NotTo(HaveOccurred())
+			Expect(response.Code).To(Equal(http.StatusOK))
+			Expect(httpResponseBodyToPodsResponse(response).Pods).To(BeEmpty())
+		})
+
 		It("Workload with pod", func() {
 			apiResponse, _ := podsService.GetWorkloadPods(ctx, testing.TestUuid1, false, 0, 0, "", "", "", nil)
 			Expect(apiResponse.Code).To(Equal(http.StatusOK))

@@ -58,6 +58,18 @@ func applyPodsCompletedFilter(query orm.DB, completed string) orm.DB {
 	}
 }
 
+func applyPodsFilters(query orm.DB, filters []queryapi.Filter) orm.DB {
+	for _, filter := range filters {
+		if filter.Field == "pods.workload_id" && filter.Operator == "=" && len(filter.Values) > 0 {
+			// A workflow task has the pod's ID, while the pod's workload_id belongs to the workflow.
+			query = query.Where("(pods.workload_id IN ? OR pods.id IN ?)", filter.Values, filter.Values)
+		} else {
+			query = query.WithEnricher(querydbenrich.Filters([]queryapi.Filter{filter}))
+		}
+	}
+	return query
+}
+
 func DbCountPods(ctx context.Context, tenantId uint, deleted bool, filterBy []queryapi.Filter, search string, completed string, permittedScopes *openapi.PermittedScopes) (int64, *api.Error) {
 	dbErr := api.NewError(http.StatusInternalServerError, "Failed to count pods", nil)
 
@@ -101,7 +113,7 @@ func DbCountPods(ctx context.Context, tenantId uint, deleted bool, filterBy []qu
 
 	query = applyPodsCompletedFilter(query, completed)
 
-	query = query.WithEnricher(querydbenrich.Filters(filterBy))
+	query = applyPodsFilters(query, filterBy)
 
 	if needsElementJoin {
 		query = query.Distinct("pods.id")
@@ -179,7 +191,7 @@ func DbListPods(ctx context.Context, tenantId uint, deleted bool, offset int32, 
 
 	query = query.Preload("Containers").Preload("Elements")
 
-	query = query.WithEnricher(querydbenrich.Filters(filterBy))
+	query = applyPodsFilters(query, filterBy)
 
 	if sortBy != "" {
 		query = query.Order(querydbenrich.FormatSortClause(sortBy, sortOrder))
