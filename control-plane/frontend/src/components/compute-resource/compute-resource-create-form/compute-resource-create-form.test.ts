@@ -284,6 +284,9 @@ describe("compute-resource-create-form.vue", () => {
         picker.vm.$emit("update:model-value", "H100");
         await flushPromises();
         expect(computeCreateFormCmp.vm.computeModel.spec.gpuType).toBe("H100");
+        expect(computeCreateFormCmp.text()).toContain("Enter a value above 0");
+        await computeCreateFormCmp.vm.save();
+        expect(computeCreateFormCmp.emitted("submit")).toBeUndefined();
         let finish!: () => void;
         pools.mockImplementationOnce(async () => {
           await new Promise<void>((resolve) => {
@@ -305,10 +308,15 @@ describe("compute-resource-create-form.vue", () => {
           { label: option, value: option },
         ]);
         if (failed) expect(picker.props("hint")).toBe("GPU types could not be loaded");
+        if (expected) {
+          await computeCreateFormCmp.get('input[aid="gpu-devices-input"]').setValue("1");
+          await flushPromises();
+        }
+        expect(computeCreateFormCmp.text()).not.toContain("Enter a value above 0");
         await computeCreateFormCmp.vm.save();
         const submitted = computeCreateFormCmp.emitted<[IUIComputeResourceCreation]>("submit")?.[0][0];
         expect(submitted?.meta.projectId).toBe(25);
-        expect(submitted?.spec).toMatchObject({ gpuType: expected, gpuDevicesRequest: 0 });
+        expect(submitted?.spec).toMatchObject({ gpuType: expected, gpuDevicesRequest: expected ? 1 : 0 });
       } finally {
         pools.mockRestore();
       }

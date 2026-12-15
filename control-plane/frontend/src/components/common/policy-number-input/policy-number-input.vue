@@ -279,6 +279,9 @@ export default defineComponent({
         errorMessages.VALUE_MUST_FOLLOW_STEPS_OF.replace("${step}", `${step}`)
       );
     },
+    validate(): void {
+      (this.$refs[this.customRef] as QInput)?.validate();
+    },
     updateValue(val: string | number | null): void {
       this.$emit("update:model-value", val);
     },
@@ -310,7 +313,7 @@ export default defineComponent({
   watch: {
     policyRules: {
       handler(): void {
-        (this.$refs[this.customRef] as QInput)?.validate();
+        this.validate();
       },
     },
   },

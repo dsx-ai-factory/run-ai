@@ -457,6 +457,7 @@ export default defineComponent({
     },
     resourcesModel(): IResourcesSectionModel {
       return {
+        gpuType: this.workloadSpec.gpuType,
         gpuDevicesRequest: this.workloadSpec.compute?.gpuDevicesRequest || 0,
         gpuRequestType: this.workloadSpec.compute?.gpuRequestType,
         gpuPortionRequest: this.workloadSpec.compute?.gpuPortionRequest,

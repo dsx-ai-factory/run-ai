@@ -6,7 +6,9 @@
 <template>
   <section class="gpu-devices-section row items-center q-gutter-x-sm">
     <policy-number-input
+      ref="devices"
       aid="gpu-devices-input"
+      :rules="[validateDeviceCount]"
       class="col-3 q-mr-lg"
       label="GPU devices"
       :min-value="0"
@@ -31,6 +33,7 @@
 
 <script lang="ts">
 import { defineComponent, type PropType } from "vue";
+import { errorMessages } from "@/common/error-message.constant";
 // Components
 import { PolicyNumberInput } from "@/components/common/policy-number-input";
 import { RunaiTooltip } from "@/components/common/runai-tooltip";
@@ -89,6 +92,9 @@ export default defineComponent({
     },
   },
   computed: {
+    hasSpecificGpuType(): boolean {
+      return !!this.modelValue.gpuType && this.modelValue.gpuType !== "any";
+    },
     isFractioning(): boolean {
       return !!this.modelValue.gpuRequestType;
     },
@@ -114,6 +120,9 @@ export default defineComponent({
     },
   },
   methods: {
+    validateDeviceCount(value: number): boolean | string {
+      return !this.hasSpecificGpuType || value > 0 || errorMessages.VALUE_ABOVE_ZERO;
+    },
     updateIsFractioning(value: boolean): void {
       const defaultPortionLimit = this.supportGpuLimit ? this.policyDefaults?.gpuPortionLimit || 0.5 : undefined;
 
@@ -143,6 +152,16 @@ export default defineComponent({
           gpuDevicesRequest: +gpuDevicesRequest,
         });
       }
+    },
+  },
+  watch: {
+    hasSpecificGpuType: {
+      immediate: true,
+      handler(specific: boolean, previous?: boolean) {
+        if (specific || previous) {
+          this.$nextTick(() => (this.$refs.devices as InstanceType<typeof PolicyNumberInput>)?.validate());
+        }
+      },
     },
   },
 });
