@@ -48,7 +48,10 @@ var _ = Describe("HandleAdditionalResources", func() {
 
 	gpu := gpuContainer("main")
 	optedIn := func() *unstructured.Unstructured { return deployment(optIn, gpu) }
-	vllm := map[string]string{optInAnnotation: "true", profileAnnotation: profileVLLM}
+	vllm := map[string]string{
+		optInAnnotation:   "true",
+		profileAnnotation: profileVLLM,
+	}
 	onVLLM := func() *unstructured.Unstructured { return deployment(vllm, gpu) }
 
 	It("captures the newest uncaptured replica, labelled with its runner and owned by it", func() {

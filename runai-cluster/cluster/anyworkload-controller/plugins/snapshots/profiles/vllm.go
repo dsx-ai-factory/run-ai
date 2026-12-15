@@ -7,6 +7,7 @@ package profiles
 
 import (
 	"fmt"
+	"math"
 	"slices"
 
 	snapshotv1alpha1 "github.com/ai-dynamo/snapshot/api/v1alpha1"
@@ -97,7 +98,7 @@ func signalPort(container *corev1.Container, annotated string) (intstr.IntOrStri
 		return intstr.FromInt32(container.Ports[0].ContainerPort), nil
 	}
 	port := intstr.Parse(annotated)
-	valid := port.IntVal >= 1 && port.IntVal <= 65535
+	valid := port.IntVal >= 1 && port.IntVal <= math.MaxUint16
 	if port.Type == intstr.String {
 		valid = declaresPort(container, annotated)
 	}
