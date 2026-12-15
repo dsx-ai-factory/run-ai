@@ -15295,7 +15295,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 Copyright Jeff Wendling, Yann Collet - BSD-2-Clause
 License Text(https://spdx.org/licenses/BSD-2-Clause.html)
 Components:
-  github.com/zeebo/xxh3 v1.2.0
+  github.com/zeebo/xxh3 v1.2.1
 
 BSD 2-Clause License
 
@@ -23746,7 +23746,7 @@ License Text(https://spdx.org/licenses/Apache-2.0.html)
 Components:
   @kubernetes/client-node 1.4.0
   github.com/envoyproxy/go-control-plane/envoy v1.39.0
-  github.com/envoyproxy/go-control-plane/envoy v1.40.1-0.20261214144137-44f74ff3b133
+  github.com/envoyproxy/go-control-plane/envoy v1.40.1-0.20261214234440-9bcb12d3a530
   github.com/go-logr/logr v1.4.3
   github.com/go-logr/logr v1.4.4
   github.com/go-logr/zapr v1.3.0
@@ -23784,7 +23784,7 @@ Components:
   sigs.k8s.io/controller-runtime/pkg v0.25.2
   sigs.k8s.io/controller-runtime/pkg v0.25.3
   sigs.k8s.io/gateway-api-inference-extension v1.3.0
-  sigs.k8s.io/karpenter/pkg v1.15.2
+  sigs.k8s.io/karpenter/pkg v1.15.3
   sigs.k8s.io/kustomize/api v0.21.1
   sigs.k8s.io/kustomize/api v0.21.2
   sigs.k8s.io/kustomize/kyaml v0.21.1
@@ -24018,7 +24018,7 @@ Components:
   github.com/devfile/api/v2/pkg v2.2.2
   github.com/go-logr/stdr v1.2.2
   github.com/go-openapi/core/json v0.0.5
-  github.com/go-openapi/go-yaml v0.0.5
+  github.com/go-openapi/go-yaml v0.0.6
   github.com/go-openapi/jsonpointer v1.0.0
   github.com/go-openapi/jsonpointer v1.0.1
   github.com/go-openapi/jsonpointer v1.0.2
@@ -25502,6 +25502,7 @@ License Text(https://spdx.org/licenses/Apache-2.0.html)
 Components:
   github.com/aws/smithy-go/ptr v1.28.5
   github.com/aws/smithy-go/ptr v1.30.1
+  github.com/aws/smithy-go/ptr v1.31.0
   github.com/awslabs/operatorpkg v0.0.0-20261030165915-63f6f735c934
   github.com/russellhaering/goxmldsig v1.6.1
   github.com/santhosh-tekuri/jsonschema/v6 v6.0.2
@@ -33534,6 +33535,7 @@ NOTICE of github.com/aws/smithy-go, github.com/awslabs/operatorpkg
 Components:
   github.com/aws/smithy-go v1.28.5
   github.com/aws/smithy-go v1.30.1
+  github.com/aws/smithy-go v1.31.0
   github.com/awslabs/operatorpkg v0.0.0-20261030165915-63f6f735c934
 
 Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
@@ -33563,7 +33565,7 @@ This product includes software developed at CoreOS, Inc.
 --------------------------------------------------------------------------------
 NOTICE of github.com/go-openapi/go-yaml
 Components:
-  github.com/go-openapi/go-yaml v0.0.5
+  github.com/go-openapi/go-yaml v0.0.6
 
 Copyright 2026 go-swagger maintainers
 
@@ -43104,7 +43106,7 @@ limitations under the License.
 --------------------------------------------------------------------------------
 NOTICE of sigs.k8s.io/karpenter
 Components:
-  sigs.k8s.io/karpenter v1.15.2
+  sigs.k8s.io/karpenter v1.15.3
 
 When donating the karpenter-core project to the CNCF, not all contributors were reached
 to sign the CNCF CLA prior to donation. As such, according to the CNCF rules to donate a repository,
