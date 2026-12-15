@@ -49,6 +49,9 @@ func (g GuidedInstaller) Render(data *InstallationData) string {
 		return ""
 	}
 	ingressClass := defaultIngressClass
+	if data.ControlPlaneIngressClass != "" {
+		ingressClass = data.ControlPlaneIngressClass
+	}
 	if data.LastLiveness != nil && data.IngressClass != nil && *data.IngressClass != "" {
 		ingressClass = *data.IngressClass
 	}
