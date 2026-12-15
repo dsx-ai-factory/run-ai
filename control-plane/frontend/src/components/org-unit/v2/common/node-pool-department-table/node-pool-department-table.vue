@@ -3,7 +3,11 @@
   SPDX-License-Identifier: Apache-2.0
 -->
 <template>
-  <section class="department-section" :aria-label="`${entityTitle} scheduling`">
+  <section
+    class="department-section"
+    :class="{ 'department-section--view-only': wizardViewOnly }"
+    :aria-label="`${entityTitle} scheduling`"
+  >
     <notification-alert-bar
       v-if="quotaExcess != null"
       class="quota-warning"
@@ -24,7 +28,7 @@
       hide-columns-btn
       :show-primary-btn="!hideNewDepartment"
       hide-export-csv
-      :show-search="canView && !ownRowOnly"
+      :show-search="showToolbarActions"
       :support-refresh="false"
       :primary-btn-disable="readonly"
       :selected-rows-amount="ranked ? selected.size : 0"
@@ -35,6 +39,7 @@
       <template #filters>
         <scheduling-filters
           v-if="!ownRowOnly"
+          :inert="wizardViewOnly || undefined"
           :filter-by="{ ...filters, searchTerm }"
           :ranked="ranked"
           :name-label="entityTitle"
@@ -56,7 +61,7 @@
       /></template>
       <template #right-actions>
         <q-btn
-          v-if="canView && !ownRowOnly"
+          v-if="showToolbarActions"
           aid="reset-scheduling"
           flat
           stack
@@ -66,7 +71,7 @@
           :disable="readonly || loading || !canDiscard"
           @click="emit('discard')" />
         <q-btn
-          v-if="canView && !ownRowOnly"
+          v-if="showToolbarActions"
           ref="settingsTrigger"
           aid="advanced-settings"
           flat
@@ -429,7 +434,8 @@ import { NotificationAlertBar, ENotificationBarVariant } from "@/components/comm
 import SchedulingResultHover from "./scheduling-result-hover.vue";
 import { SimulationResultBar } from "@/components/org-unit/v2/common/simulation-result-bar";
 import { SchedulingFilters } from "@/components/org-unit/v2/common/scheduling-filters";
-import { computed, nextTick, ref, useId, watch } from "vue";
+import { computed, inject, nextTick, ref, useId, watch } from "vue";
+import { VIEW_ONLY_SECTIONS_KEY } from "@/components/common/runai-view-only-badge";
 import { QBtn, Intersection as vIntersection } from "quasar";
 import { RunaiPageActions } from "@/components/common/runai-page-actions/index";
 import { RunaiEllipsisTextWithTooltip } from "@/components/common/runai-ellipsis-text-with-tooltip/index";
@@ -636,7 +642,10 @@ function updateFilters(value: IFilterBy) {
   filters.value = value;
   if (value.searchTerm !== props.searchTerm) emit("search", value.searchTerm ?? "");
 }
-const panelVisible = computed(() => props.canView && props.settingsOpen);
+const viewOnlySections = inject(VIEW_ONLY_SECTIONS_KEY, null);
+const wizardViewOnly = computed(() => props.nodePoolWizard && viewOnlySections?.value);
+const showToolbarActions = computed(() => props.canView && !props.ownRowOnly && !wizardViewOnly.value);
+const panelVisible = computed(() => props.canView && props.settingsOpen && !wizardViewOnly.value);
 const columns = computed(() => departmentTableColumns(gpuFields.value, entityTitle.value));
 const simulation = ref(false);
 const emptySimulationHint = "The demand can’t be simulated since the node pool is empty and no GPUs were found";
@@ -1382,6 +1391,42 @@ async function quotaContext(row: IDepartmentSchedulingEdit) {
 .scheduling-table :deep(.unlimited-allocation .cell-trigger) {
   color: var(--text-disabled);
   border-color: var(--interactive-secondary-disabled-border);
+}
+.department-section--view-only {
+  :deep([aid="new-department"]:disabled) {
+    opacity: 0.5 !important;
+  }
+  :deep(.advanced-filters) {
+    opacity: 0.4;
+  }
+  .scheduling-table {
+    --text-disabled: #{$black-40};
+  }
+  .rank-row,
+  .department-name-content {
+    color: var(--text-disabled);
+  }
+  .rank-row {
+    gap: 22px;
+  }
+  .rank-row > .q-btn {
+    color: var(--icon-disabled);
+  }
+  .department-name-content {
+    line-height: 19.5px;
+  }
+  :deep(td.column-selection) {
+    padding: 0;
+    text-align: center;
+  }
+  :deep(.column-selection .q-checkbox.disabled) {
+    opacity: 1 !important;
+  }
+  :deep(.column-selection .q-checkbox__bg) {
+    border-width: 1.5px;
+    border-radius: var(--b-border-radius-radius-xs);
+    border-color: var(--interactive-secondary-disabled-border);
+  }
 }
 .selected-department {
   background: var(--bg-primary-pressed);

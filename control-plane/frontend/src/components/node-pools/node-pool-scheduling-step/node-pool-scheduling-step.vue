@@ -32,12 +32,6 @@
             disable-closing
             body-no-padding
           >
-            <template #header
-              ><span>Scheduling mode</span
-              ><span v-if="departmentsReadOnly" class="view-only"
-                ><q-icon name="ph-fill ph-eye" /> View only</span
-              ></template
-            >
             <div class="scheduling-overview">
               <div class="capacity-label text-b-subtitle1">Total node pool capacity</div>
               <div class="capacity" aid="pool-gpu-capacity">
@@ -239,7 +233,8 @@ import {
 import { useNodePoolStepGuard } from "@/composables/node-pool/use-node-pool-step-guard.composable";
 import { UnsavedChangesDialog } from "@/components/org-unit/v2/common/unsaved-changes-dialog";
 
-import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
+import { computed, nextTick, onBeforeUnmount, provide, ref, watch } from "vue";
+import { VIEW_ONLY_SECTIONS_KEY } from "@/components/common/runai-view-only-badge";
 import { buildSchedulingSave } from "@/utils/node-pool-scheduling.util/node-pool-scheduling-save.util";
 import {
   switchingToCustomWeights,
@@ -339,6 +334,7 @@ const modeExplanations: Record<string, string> = {
 const steps = computed(() => getNodePoolWizardSteps(false, completedNodePoolSteps(props.pool.id)));
 const topologySupport = useNodePoolTopologySupport(() => props.pool.clusterId);
 const departmentsReadOnly = computed(() => !props.canViewDepartments || !props.canEditDepartments);
+provide(VIEW_ONLY_SECTIONS_KEY, departmentsReadOnly);
 const customWeightsReadOnly = computed(
   () =>
     departmentsReadOnly.value ||
@@ -892,13 +888,12 @@ async function persist(): Promise<Nodepool | undefined> {
   animation: none;
   background-color: var(--b-bg-secondary-default);
 }
-.view-only {
-  margin-left: 10px;
-  border: 1px solid var(--border-default);
-  color: var(--b-text-sub);
-  font-size: 12px;
-  padding: 2px 8px;
-  border-radius: 2px;
+.scheduling-mode-section :deep(.runai-view-only-badge) {
+  padding: 2px 15px;
+  cursor: default;
+}
+.scheduling-mode-section :deep(.runai-expansion-header:has(.runai-view-only-badge:hover) > .q-focus-helper) {
+  opacity: 0;
 }
 .mode-cards :deep(.runai-segment--disabled) {
   background: var(--bg-primary-hover);

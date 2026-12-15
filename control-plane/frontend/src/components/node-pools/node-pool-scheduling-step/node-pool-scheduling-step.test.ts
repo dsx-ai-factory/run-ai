@@ -64,6 +64,54 @@ function notificationText() {
 }
 
 describe("temporarily restricted scheduling modes", () => {
+  it("shows a view-only badge and keeps simulation available only when departments are visible", async () => {
+    const wrapper = render({
+      ...pool,
+      schedulingCapabilities: { quota: true, ranks: true, adjustableWeights: true, cpuQuota: false, limits: true },
+    });
+    try {
+      await wrapper.setProps({
+        resources: { gpus: 144 },
+        ranks: ["MediumLow"],
+        rows: ["Research", "Training"].map((name, index) => ({
+          id: `resource-${index}`,
+          orgUnitId: String(index),
+          orgUnitName: name,
+          rank: "MediumLow",
+          clusterId: pool.clusterId,
+          nodePoolId: pool.id,
+          nodePoolName: pool.name,
+          resources: { gpu: { deserved: 4, overQuotaWeight: 5, limit: 36 } },
+        })),
+        canEditDepartments: false,
+      });
+
+      const badge = '[aid="view-only-section-badge"]';
+      const tools = '.runai-general-search, [aid="reset-scheduling"], [aid="advanced-settings"]';
+      expect(wrapper.get(badge).text()).toContain("You can only view this page");
+      expect(wrapper.findAll(tools)).toHaveLength(0);
+      expect(wrapper.get('[aid="new-department"]').attributes("disabled")).toBeDefined();
+      expect(wrapper.find(".advanced-filters[inert] .add-filter-btn").exists()).toBe(true);
+      expect(wrapper.findAll(".department-name").map((item) => item.text())).toEqual(["Research", "Training"]);
+      expect(wrapper.findAll('.cell-trigger[aria-disabled="true"]')).toHaveLength(6);
+      expect(wrapper.findAll('.column-selection [role="checkbox"][aria-disabled="true"]')).toHaveLength(2);
+      expect(wrapper.get('[aid="simulate-demand"]').attributes("aria-disabled")).not.toBe("true");
+
+      await wrapper.setProps({ canViewDepartments: false });
+      expect(wrapper.get(badge).text()).toContain("You can only view this page");
+      expect(wrapper.findAll(tools)).toHaveLength(0);
+      expect(wrapper.find(".department-name").exists()).toBe(false);
+      expect(wrapper.get('[aid="simulate-demand"]').attributes("aria-disabled")).toBe("true");
+
+      await wrapper.setProps({ canViewDepartments: true, canEditDepartments: true });
+      expect(wrapper.find(badge).exists()).toBe(false);
+      expect(wrapper.findAll(tools)).toHaveLength(3);
+      expect(wrapper.find(".advanced-filters[inert]").exists()).toBe(false);
+    } finally {
+      wrapper.unmount();
+    }
+  });
+
   it("shows the configured GPU share and wizard editors before simulation", async () => {
     const wrapper = render({
       ...pool,
