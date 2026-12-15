@@ -6,8 +6,6 @@
 package resources
 
 import (
-	"maps"
-
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	"k8s.io/utils/ptr"
@@ -17,17 +15,10 @@ import (
 	runai_scheduler "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1/runai-scheduler"
 )
 
-// withDefaults adds the args that buildShardArgs sets unless extraArgs overrides them.
-func withDefaults(args map[string]string) map[string]string {
-	all := map[string]string{schedulingshardargs.UpdatePodEvictionCondition: "true"}
-	maps.Copy(all, args)
-	return all
-}
-
 var _ = Describe("buildShardArgs", func() {
 	Context("when both inputs are nil", func() {
-		It("returns only the defaults", func() {
-			Expect(buildShardArgs(nil, nil)).To(Equal(withDefaults(nil)))
+		It("returns an empty map", func() {
+			Expect(buildShardArgs(nil, nil)).To(BeEmpty())
 		})
 	})
 
@@ -44,7 +35,8 @@ var _ = Describe("buildShardArgs", func() {
 
 		It("does not translate NFDGPULabel (it has no scheduler arg)", func() {
 			args := buildShardArgs(nil, &global.NodeAffinity{NFDGPULabel: "nvidia.com/gpu.present"})
-			Expect(args).To(Equal(withDefaults(map[string]string{schedulingshardargs.RestrictNodeScheduling: "false"})))
+			Expect(args).To(HaveLen(1))
+			Expect(args).To(HaveKey(schedulingshardargs.RestrictNodeScheduling))
 		})
 	})
 
@@ -62,7 +54,7 @@ var _ = Describe("buildShardArgs", func() {
 		})
 
 		It("omits unset fields", func() {
-			Expect(buildShardArgs(&runai_scheduler.RunAIScheduler{}, nil)).To(Equal(withDefaults(nil)))
+			Expect(buildShardArgs(&runai_scheduler.RunAIScheduler{}, nil)).To(BeEmpty())
 		})
 
 		It("does not translate scheduler-deployment fields (resources, vpa, ...)", func() {
@@ -71,7 +63,7 @@ var _ = Describe("buildShardArgs", func() {
 				GOGC:                 ptr.To(200),
 				InferencePreemptible: ptr.To(true),
 			}
-			Expect(buildShardArgs(config, nil)).To(Equal(withDefaults(nil)))
+			Expect(buildShardArgs(config, nil)).To(BeEmpty())
 		})
 	})
 
@@ -93,7 +85,7 @@ var _ = Describe("buildShardArgs", func() {
 				},
 			}
 
-			Expect(buildShardArgs(config, nil)).To(Equal(withDefaults(map[string]string{
+			Expect(buildShardArgs(config, nil)).To(Equal(map[string]string{
 				schedulingshardargs.Verbosity:                   "6",
 				schedulingshardargs.SchedulerName:               "kai-scheduler",
 				schedulingshardargs.SchedulePeriod:              "1s",
@@ -105,31 +97,23 @@ var _ = Describe("buildShardArgs", func() {
 				schedulingshardargs.AllowConsolidatingReclaim:   "true",
 				schedulingshardargs.DefaultStalenessGracePeriod: "60s",
 				schedulingshardargs.NumOfStatusRecordingWorkers: "5",
-			})))
+			}))
 		})
 
 		It("omits args that are unset", func() {
 			config := &runai_scheduler.RunAIScheduler{Args: &runai_scheduler.Args{Verbosity: ptr.To(6)}}
 			args := buildShardArgs(config, nil)
-			Expect(args).To(Equal(withDefaults(map[string]string{schedulingshardargs.Verbosity: "6"})))
+			Expect(args).To(HaveLen(1))
+			Expect(args).To(HaveKeyWithValue(schedulingshardargs.Verbosity, "6"))
 		})
 	})
 
 	Context("RunAIScheduler.Args.ExtraArgs", func() {
 		It("forwards extra args", func() {
 			config := &runai_scheduler.RunAIScheduler{Args: &runai_scheduler.Args{
-				ExtraArgs: map[string]string{"other": "x"},
+				ExtraArgs: map[string]string{"update-pod-eviction-condition": "true"},
 			}}
-			Expect(buildShardArgs(config, nil)).To(Equal(withDefaults(map[string]string{"other": "x"})))
-		})
-
-		It("lets extra args turn the eviction condition off", func() {
-			config := &runai_scheduler.RunAIScheduler{Args: &runai_scheduler.Args{
-				ExtraArgs: map[string]string{schedulingshardargs.UpdatePodEvictionCondition: "false"},
-			}}
-			Expect(buildShardArgs(config, nil)).To(Equal(map[string]string{
-				schedulingshardargs.UpdatePodEvictionCondition: "false",
-			}))
+			Expect(buildShardArgs(config, nil)).To(Equal(map[string]string{"update-pod-eviction-condition": "true"}))
 		})
 
 		It("lets a typed field win over the same key in extra args", func() {
@@ -157,12 +141,12 @@ var _ = Describe("buildShardArgs", func() {
 
 		It("skips empty keys", func() {
 			config := &runai_scheduler.RunAIScheduler{Args: &runai_scheduler.Args{ExtraArgs: map[string]string{"": "x"}}}
-			Expect(buildShardArgs(config, nil)).To(Equal(withDefaults(nil)))
+			Expect(buildShardArgs(config, nil)).To(BeEmpty())
 		})
 
 		It("is a no-op when nil or empty", func() {
-			Expect(buildShardArgs(&runai_scheduler.RunAIScheduler{Args: &runai_scheduler.Args{}}, nil)).To(Equal(withDefaults(nil)))
-			Expect(buildShardArgs(&runai_scheduler.RunAIScheduler{Args: &runai_scheduler.Args{ExtraArgs: map[string]string{}}}, nil)).To(Equal(withDefaults(nil)))
+			Expect(buildShardArgs(&runai_scheduler.RunAIScheduler{Args: &runai_scheduler.Args{}}, nil)).To(BeEmpty())
+			Expect(buildShardArgs(&runai_scheduler.RunAIScheduler{Args: &runai_scheduler.Args{ExtraArgs: map[string]string{}}}, nil)).To(BeEmpty())
 		})
 	})
 
@@ -173,11 +157,11 @@ var _ = Describe("buildShardArgs", func() {
 				Args:              &runai_scheduler.Args{Verbosity: ptr.To(6)},
 			}
 
-			Expect(buildShardArgs(config, &global.NodeAffinity{RestrictScheduling: true})).To(Equal(withDefaults(map[string]string{
+			Expect(buildShardArgs(config, &global.NodeAffinity{RestrictScheduling: true})).To(Equal(map[string]string{
 				schedulingshardargs.RestrictNodeScheduling: "true",
 				schedulingshardargs.DetailedFitErrors:      "true",
 				schedulingshardargs.Verbosity:              "6",
-			})))
+			}))
 		})
 	})
 })

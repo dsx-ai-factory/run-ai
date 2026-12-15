@@ -26,9 +26,11 @@ import (
 )
 
 const (
-	wrapperVolume    = "runai-wrapper"
-	wrapperMountPath = "/runai"
-	wrapperPath      = wrapperMountPath + "/bin/runai-wrapper"
+	wrapperVolume      = "runai-wrapper"
+	wrapperMountPath   = "/runai"
+	wrapperPath        = wrapperMountPath + "/bin/runai-wrapper"
+	exitCodePath       = wrapperMountPath + "/exit-code"
+	dontReschedulePath = wrapperMountPath + "/dont-reschedule"
 
 	// The task's outputs read the wrapper's exit markers: the command's exit code with its action, and dont-reschedule,
 	// which the wrapper writes for every action but RESCHEDULE.
@@ -239,9 +241,10 @@ func workflowWrapperToTemplate(src *composer.WorkflowWrapperInfo, target any, _ 
 	if src == nil {
 		return workloadsApi.NewError(http.StatusInternalServerError, "workflowWrapperToTemplate: wrapper info cannot be nil")
 	}
+	// A mount on the wrapper's paths would hide the wrapper, or the exit markers that the task's outputs read.
+	wrapperPaths := []string{wrapperMountPath, path.Dir(wrapperPath), wrapperPath, exitCodePath, dontReschedulePath}
 	for _, mount := range template.Container.VolumeMounts {
-		mountPath := path.Clean(mount.MountPath)
-		if mountPath == wrapperMountPath || mountPath == path.Dir(wrapperPath) || mountPath == wrapperPath {
+		if slices.Contains(wrapperPaths, path.Clean(mount.MountPath)) {
 			return badRequest(fmt.Sprintf("mount path '%s' conflicts with the workflow wrapper", mount.MountPath))
 		}
 	}
@@ -259,11 +262,11 @@ func workflowWrapperToTemplate(src *composer.WorkflowWrapperInfo, target any, _ 
 	template.Outputs.Parameters = append(template.Outputs.Parameters,
 		wfv1.Parameter{
 			Name:      exitCodeParameter,
-			ValueFrom: &wfv1.ValueFrom{Path: wrapperMountPath + "/exit-code", Default: wfv1.AnyStringPtr("none")},
+			ValueFrom: &wfv1.ValueFrom{Path: exitCodePath, Default: wfv1.AnyStringPtr("none")},
 		},
 		wfv1.Parameter{
 			Name:      dontRescheduleParameter,
-			ValueFrom: &wfv1.ValueFrom{Path: wrapperMountPath + "/dont-reschedule"},
+			ValueFrom: &wfv1.ValueFrom{Path: dontReschedulePath},
 		},
 	)
 	template.InitContainers = append(template.InitContainers, wfv1.UserContainer{Container: corev1.Container{

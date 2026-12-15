@@ -84,5 +84,6 @@ var _ = Describe("workflow wrapper", func() {
 		Expect(err).NotTo(BeNil())
 		Expect(err.Code).To(Equal(int32(http.StatusBadRequest)))
 	}, Entry("the shared directory", "/runai"), Entry("the binary directory", "/runai/bin"),
-		Entry("the binary", wrapperPath), Entry("a normalized conflicting path", "/runai/data/../bin"))
+		Entry("the binary", wrapperPath), Entry("a normalized conflicting path", "/runai/data/../bin"),
+		Entry("the exit code marker", "/runai/exit-code"), Entry("the dont-reschedule marker", "/runai/dont-reschedule/"))
 })

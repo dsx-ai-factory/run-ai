@@ -34,9 +34,7 @@ func marshalShardArgs(schedulerConfig *runai_scheduler.RunAIScheduler, nodeAffin
 }
 
 func buildShardArgs(config *runai_scheduler.RunAIScheduler, nodeAffinity *global.NodeAffinity) map[string]string {
-	// The eviction condition lets a workflow tell a task that the scheduler evicted, which it reschedules, from one that
-	// failed. It's on by default, and extraArgs can turn it off.
-	args := map[string]string{schedulingshardargs.UpdatePodEvictionCondition: "true"}
+	args := map[string]string{}
 	// Seeded first so every typed or derived key below overwrites a conflicting extraArgs entry.
 	if config != nil && config.Args != nil {
 		for k, v := range config.Args.ExtraArgs {
