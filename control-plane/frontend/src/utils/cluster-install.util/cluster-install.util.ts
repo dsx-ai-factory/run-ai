@@ -36,7 +36,7 @@ function toPlatform(os: string, architecture: string): TInstallerPlatform | unde
   if (/mac/i.test(os)) {
     return !architecture || isArm ? "mac-arm" : "mac-x86";
   }
-  if (/linux/i.test(os) && !/android/i.test(os)) {
+  if (/windows/i.test(os) || (/linux/i.test(os) && !/android/i.test(os))) {
     return isArm ? "linux-arm" : "linux-x86";
   }
   return undefined;
@@ -51,7 +51,13 @@ export async function detectInstallerPlatform(): Promise<TInstallerPlatform | un
   }
   const userAgent = navigator.userAgent ?? "";
   if (/android/i.test(userAgent)) return undefined;
-  const os = /mac/i.test(userAgent) ? "mac" : /linux/i.test(userAgent) ? "linux" : "";
+  const os = /mac/i.test(userAgent)
+    ? "mac"
+    : /windows/i.test(userAgent)
+      ? "windows"
+      : /linux/i.test(userAgent)
+        ? "linux"
+        : "";
   return toPlatform(os, /\b(arm|aarch64)/i.test(userAgent) ? "arm" : "");
 }
 

@@ -76,9 +76,15 @@ describe("detectInstallerPlatform", () => {
     expect(await detectInstallerPlatform()).toBe("linux-arm");
   });
 
-  it("returns undefined when it can't tell, so the server default applies", async () => {
+  it("offers the Linux installer on Windows, which has no installer of its own", async () => {
     stubNavigator("Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/120.0");
-    expect(await detectInstallerPlatform()).toBeUndefined();
+    expect(await detectInstallerPlatform()).toBe("linux-x86");
+
+    stubNavigator("", { getHighEntropyValues: async () => ({ platform: "Windows", architecture: "arm" }) });
+    expect(await detectInstallerPlatform()).toBe("linux-arm");
+  });
+
+  it("returns undefined when it can't tell, so the server default applies", async () => {
     stubNavigator("Mozilla/5.0 (Linux; Android 14) Chrome/120.0 Mobile");
     expect(await detectInstallerPlatform()).toBeUndefined();
   });
