@@ -12,7 +12,10 @@ import (
 	snapshotv1alpha1 "github.com/ai-dynamo/snapshot/api/v1alpha1"
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/util/intstr"
+	"k8s.io/apimachinery/pkg/util/version"
 )
+
+const supportedFrom = "0.3.0"
 
 // SignalPortAnnotation is the port of the engine's checkpoint routes: a number,
 // or the name of one of the container's ports. Unset, it is the container's
@@ -29,10 +32,29 @@ const (
 // Vllm is vLLM's own checkpoint routes and prepare flag.
 type Vllm struct{}
 
-// Validate refuses nothing: the port is checked against a replica's container,
-// which only a capture has.
-func (Vllm) Validate(map[string]string) error {
+// Validate refuses a Snapshot from before it called HTTP routes: it would drop
+// them from the capture, which then waits for sentinel files the engine never
+// writes. Pods are labelled by it too, so a workload rolls when Snapshot
+// crosses that release. The port is not checked here, but against a replica's
+// container, which only a capture has.
+func (Vllm) Validate(annotations map[string]string, installedSnapshot string) error {
+	if installedSnapshot != "" && installedSnapshotBefore(installedSnapshot) {
+		return fmt.Errorf("vLLM profile needs Snapshot %s or later, and %s is installed",
+			supportedFrom, installedSnapshot)
+	}
 	return nil
+}
+
+// installedSnapshotBefore is false for what tells nothing: no version, not a
+// version, or 0.0.0, which every build of Snapshot's main branch carries
+// whatever release it follows.
+func installedSnapshotBefore(installedSnapshot string) bool {
+	release := version.MustParseSemantic(supportedFrom)
+	installed, err := version.ParseSemantic(installedSnapshot)
+	if err != nil {
+		return false
+	}
+	return installed.Major()+installed.Minor()+installed.Patch() != 0 && installed.LessThan(release)
 }
 
 // Enrich has the capture pod's engine prepare for a checkpoint as soon as it

@@ -16,7 +16,7 @@ import (
 // nothing.
 type Files struct{}
 
-func (Files) Validate(map[string]string) error {
+func (Files) Validate(map[string]string, string) error {
 	return nil
 }
 

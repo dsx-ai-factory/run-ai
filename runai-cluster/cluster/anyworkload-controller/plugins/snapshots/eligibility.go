@@ -42,7 +42,7 @@ const (
 // settings from the workload's annotations.
 type profile interface {
 	// Validate refuses settings the profile couldn't capture with.
-	Validate(annotations map[string]string) error
+	Validate(annotations map[string]string, installedSnapshot string) error
 	// Enrich adds what the profile needs to the capture of a replica.
 	Enrich(sj *snapshotv1alpha1.SnapshotJob, annotations map[string]string) error
 }
@@ -56,6 +56,10 @@ var profileByName = map[string]profile{
 // errIneligible is reported: the workload asked for snapshots, and cannot have them.
 var errIneligible = errors.New("snapshots are off for this workload")
 
+// InstalledSnapshot is the installed Snapshot release as the operator reports
+// it, empty when it doesn't. main sets it before any workload is checked.
+var InstalledSnapshot string
+
 // checkEligibility returns nil for an opted-in workload that can be captured and
 // restored, or errIneligible with the first check it fails. Callers check
 // optedIn first.
@@ -68,7 +72,7 @@ func checkEligibility(ctx context.Context, template *unstructured.Unstructured, 
 			errIneligible, profileAnnotation, slices.Sorted(maps.Keys(profileByName)), name)
 	}
 	// Here and not only at the capture, which reports nothing until a replica is Ready.
-	if err := named.Validate(annotations); err != nil {
+	if err := named.Validate(annotations, InstalledSnapshot); err != nil {
 		return fmt.Errorf("%w: %w", errIneligible, err)
 	}
 

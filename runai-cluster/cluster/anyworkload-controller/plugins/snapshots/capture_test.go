@@ -822,7 +822,7 @@ type recordingProfile struct {
 	validated, enriched map[string]string
 }
 
-func (r *recordingProfile) Validate(annotations map[string]string) error {
+func (r *recordingProfile) Validate(annotations map[string]string, _ string) error {
 	r.validated = annotations
 	return nil
 }

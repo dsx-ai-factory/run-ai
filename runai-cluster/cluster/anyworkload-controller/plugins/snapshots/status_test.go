@@ -120,6 +120,39 @@ var _ = Describe("Status", func() {
 			dromosv1alpha1.PluginPhaseDisabled, ReasonIneligible, "startup probe"),
 	)
 
+	DescribeTable("refuses a profile the installed Snapshot is too old for",
+		func(installed, profileName, wantReason, wantIssue string) {
+			InstalledSnapshot = installed
+			DeferCleanup(func() { InstalledSnapshot = "" })
+			plugin := newPlugin(kartaStub{karta: deploymentKarta()}, true)
+			workload := deployment(map[string]string{optInAnnotation: "true", profileAnnotation: profileName}, gpu)
+			status := &dromosv1alpha1.PluginStatus{Phase: dromosv1alpha1.PluginPhaseUnknown}
+			state := reconcile.New()
+
+			Expect(plugin.Status(ctx, runnerFor(workload), captureClient(), status, state)).To(Succeed())
+
+			if wantIssue == "" {
+				Expect(status.Conditions).To(haveEnabled(metav1.ConditionTrue, wantReason))
+				Expect(state.PluginIssues(plugin)).To(BeEmpty())
+				return
+			}
+			Expect(status.Phase).To(Equal(dromosv1alpha1.PluginPhaseDisabled))
+			Expect(status.Conditions).To(haveEnabled(metav1.ConditionFalse, wantReason))
+			Expect(status.Conditions).To(ContainElement(HaveField("Message", ContainSubstring(wantIssue))))
+		},
+		Entry("vllm before Snapshot called HTTP routes", "v0.2.0", profileVLLM,
+			ReasonIneligible, "vLLM profile needs Snapshot 0.3.0 or later, and v0.2.0 is installed"),
+		Entry("vllm on a release candidate of the first that does", "v0.3.0-rc.1", profileVLLM,
+			ReasonIneligible, "v0.3.0-rc.1 is installed"),
+		Entry("vllm on the first Snapshot that does", "v0.3.0", profileVLLM, ReasonEnabled, ""),
+		Entry("vllm on a later Snapshot", "1.2.0", profileVLLM, ReasonEnabled, ""),
+		// Every build of Snapshot's main branch is 0.0.0, whatever release it follows.
+		Entry("vllm on a build of Snapshot's main branch", "v0.0.0-g232361e5", profileVLLM, ReasonEnabled, ""),
+		Entry("vllm when the operator reports no version", "", profileVLLM, ReasonEnabled, ""),
+		Entry("vllm when what it reports is not a version", "latest", profileVLLM, ReasonEnabled, ""),
+		Entry("files on any Snapshot", "v0.2.0", profileFiles, ReasonEnabled, ""),
+	)
+
 	// The framework starts a plugin at Unknown, which holds the workload in
 	// Initializing, and keeps its conditions between reconciles; a failed lookup
 	// must leave neither that phase nor an earlier answer.
