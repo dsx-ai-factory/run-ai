@@ -37,7 +37,7 @@
         <runai-data-tooltip class="quota-tooltip" heading="GPU memory" :rows="rows" />
       </q-tooltip>
     </button>
-    <div class="legend">
+    <div class="legend" :class="{ 'replica-legend': minimum != null }">
       <span v-for="segment in segments" :key="segment.label">
         <i :style="{ backgroundColor: segment.dotColor }" aria-hidden="true" />{{ segment.label }}
       </span>
@@ -171,6 +171,12 @@ const description = computed(() => rows.value.map((row) => `${row.label} ${row.v
     display: inline-flex;
     align-items: center;
     gap: var(--space-xs);
+  }
+  &.replica-legend {
+    gap: var(--space-s);
+    span {
+      gap: var(--space-3xs);
+    }
   }
   i {
     width: 12px;
