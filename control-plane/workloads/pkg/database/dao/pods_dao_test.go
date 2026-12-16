@@ -45,7 +45,7 @@ const (
 	podsGetPod          = `SELECT * FROM pods WHERE pods.tenant_id = ? AND ((pods.workload_id IN (?) OR pods.id IN (?))) AND pods.id = ? AND pods.deleted_at IS NULL ORDER BY pods.id LIMIT ?`
 	podsGetContainers   = `SELECT * FROM containers WHERE containers.pod_id = ?`
 	podsGetElements     = `SELECT * FROM pod_elements WHERE pod_elements.pod_id = ?`
-	podsGetPodClusterId = `SELECT cluster_id FROM pods WHERE tenant_id = ? AND workload_id = ? AND id = ? AND pods.deleted_at IS NULL ORDER BY pods.id LIMIT ?`
+	podsGetPodClusterId = `SELECT cluster_id FROM pods WHERE tenant_id = ? AND ((pods.workload_id IN (?) OR pods.id IN (?))) AND id = ? AND pods.deleted_at IS NULL ORDER BY pods.id LIMIT ?`
 
 	podsDelete       = `UPDATE pods SET deleted_at=? WHERE tenant_id = ? AND pods.id = ? AND pods.deleted_at IS NULL`
 	podsUpdateByNode = `UPDATE pods SET network_topology_label_values=? WHERE tenant_id = ? AND cluster_id = ? AND node_name = ? AND phase = 'Running' AND deleted_at IS NULL`
@@ -817,15 +817,18 @@ var _ = Describe("DbGetElementTopologyLca", func() {
 })
 
 var _ = Describe("DbGetPodClusterId", func() {
-	It("returns the cluster id of the pod", func() {
+	DescribeTable("returns the cluster id of the pod", func(workloadID string) {
 		m := setupDaoMock(GinkgoT())
-		m.ExpectQuery(podsGetPodClusterId).Returns([]podClusterIdRow{{ClusterID: podsTestClusterIdStr}})
+		m.ExpectQuery(podsGetPodClusterId, uint(1), workloadID, workloadID, podsTestPodIdStr, 1).Returns([]podClusterIdRow{{ClusterID: podsTestClusterIdStr}})
 
-		clusterId, apiErr := DbGetPodClusterId(testCtx(1), 1, podsTestWorkloadIdStr, podsTestPodIdStr)
+		clusterId, apiErr := DbGetPodClusterId(testCtx(1), 1, workloadID, podsTestPodIdStr)
 
 		Expect(apiErr).To(BeNil())
 		Expect(clusterId).To(Equal(uuid.MustParse(podsTestClusterIdStr)))
-	})
+	},
+		Entry("through its owning workload", podsTestWorkloadIdStr),
+		Entry("through its task identity", podsTestPodIdStr),
+	)
 
 	It("returns an error when the query fails", func() {
 		m := setupDaoMock(GinkgoT())

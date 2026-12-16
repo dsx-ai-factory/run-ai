@@ -72,7 +72,7 @@ func (p *Pods) GetPod(ctx context.Context, workload *Workload, preferredPod stri
 
 func (p *Pods) getPod(ctx context.Context, workload *Workload, preferredPod, workloadUID string) (*corev1.Pod, error) {
 	if external, ok := workload.Original.(*v1alpha1.ExternalWorkload); ok &&
-		workload.Type == api.External && external.Spec.Type == "Task" && external.Spec.OriginalWorkloadKind == "Pod" {
+		workload.Type == api.External && external.Spec.Type == v1alpha1.WorkflowTaskType && external.Spec.OriginalWorkloadKind == "Pod" {
 		return p.getExternalPod(ctx, workload, external, preferredPod)
 	}
 
@@ -113,7 +113,7 @@ func (p *Pods) getExternalPod(ctx context.Context, workload *Workload, external 
 	// A workflow task's top-owner label belongs to the workflow. Its own identity is the pod UID.
 	if podName == "" {
 		for _, owner := range external.OwnerReferences {
-			if owner.APIVersion == "v1" && owner.Kind == "Pod" && owner.UID == external.Spec.OriginalWorkloadUID {
+			if owner.APIVersion == corev1.SchemeGroupVersion.String() && owner.Kind == "Pod" && owner.UID == external.Spec.OriginalWorkloadUID {
 				podName = owner.Name
 				break
 			}

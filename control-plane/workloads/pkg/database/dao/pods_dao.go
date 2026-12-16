@@ -573,9 +573,8 @@ func DbGetPodClusterId(ctx context.Context, tenantId uint, workloadId string, po
 	pod := &models.Pod{}
 	query := tx.Table(PodsTableName).
 		Select("cluster_id").
-		Where("tenant_id = ?", tenantId).
-		Where("workload_id = ?", workloadId).
-		Where("id = ?", podId)
+		Where("tenant_id = ?", tenantId)
+	query = applyPodsWorkloadFilter(query, []string{workloadId}).Where("id = ?", podId)
 
 	err := query.First(pod)
 	if err != nil {
