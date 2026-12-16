@@ -489,6 +489,27 @@ describe("Compute Summary quota messages", () => {
   });
 });
 
+describe("fully used positive guarantee", () => {
+  const full = { allocated: 4, limit: 4 };
+
+  it("keeps the pending warning without recommending zero GPUs", () => {
+    const spec = { ...single, preemptibility: nonPreemptible };
+    expect(warning(spec, full)).toBe("Requested GPUs exceed the project quota. The workload will remain pending.");
+    expect(warning({ ...inference, preemptibility: nonPreemptible }, full)).toBe(warning(spec, full));
+    expect(warning({ ...spec, compute: { gpuDevicesRequest: 2 } }, { ...full, allocated: 3 })).toContain("up to 1 GPU.");
+  });
+
+  it("keeps the preemptible outcome and skips numeric advice for scaling", () => {
+    expect(warning({ ...maxReplicas, preemptibility: preemptible }, { allocated: 4 })).toBe(
+      "Requested GPUs exceed the project quota. The workload may be pending or preempted.",
+    );
+    expect(warning({ ...maxWorkers, preemptibility: nonPreemptible }, full)).toBe(
+      "Requested GPUs exceed the project quota. The workload is scheduled only when all its pods fit, and will remain pending.",
+    );
+    expect(warning({}, full)).toBeUndefined();
+  });
+});
+
 describe("states without a quota message", () => {
   it("stays silent for CPU only, unknown capacity, missing guarantees and exact fits", () => {
     expect(warning({}, noGuarantee)).toBeUndefined();
@@ -532,8 +553,7 @@ describe("states without a quota message", () => {
     ).toBeUndefined();
   });
 
-  it("does not treat full quota as overuse or invent a zero budget for an unrepresentable remainder", () => {
-    expect(warning(single, { allocated: 4 })).toBeUndefined();
+  it("does not invent a zero budget for an unrepresentable remainder", () => {
     expect(warning(single, { allocated: 3.99999999 })).toBeUndefined();
   });
 

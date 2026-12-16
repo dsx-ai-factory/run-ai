@@ -91,6 +91,7 @@ export function quotaWarning(estimate: TComputeEstimate): string | undefined {
   // Only select an alert when every matching model agrees on the quota scenario.
   if (!exceedsGpu(max.low, available)) return;
   const overused = exceedsGpu(inUse, guaranteed);
+  const full = Math.abs(available) <= GPU_TOLERANCE;
   const restricted = nonPreemptible && overQuotaAllowed;
   const outcome = overQuotaAllowed ? mayBePreempted : pending;
 
@@ -99,8 +100,8 @@ export function quotaWarning(estimate: TComputeEstimate): string | undefined {
     if (scaling === "replicas" && overQuotaAllowed && !nonPreemptible) return;
     if (inference && nonPreemptible && !overQuotaAllowed)
       return `Requested GPUs exceed the project quota. ${restriction} and will remain pending. To stay within quota, enter up to ${gpuBudget(available)}.`;
-  } else {
-    // No numeric guidance is defined when the quota is exactly full or the remaining amount rounds down to zero.
+  } else if (!full) {
+    // A positive remainder smaller than the display precision cannot provide a usable budget.
     if (available + GPU_TOLERANCE < 1 / gpuScale) return;
     if (scaling) return scalingWarning(first, min, scaling, available, overQuotaAllowed, nonPreemptible);
   }
@@ -117,7 +118,7 @@ export function quotaWarning(estimate: TComputeEstimate): string | undefined {
     else if (overused || !nonPreemptible)
       reason = `A replica is scheduled only when all its pods fit. Replicas over quota ${outcome}.`;
   }
-  if (overused) return `${subject} ${reason}${restricted ? " Set the workload as preemptible." : ""}`;
+  if (full || overused) return `${subject} ${reason}${restricted ? " Set the workload as preemptible." : ""}`;
 
   const budget = gpuBudget(available);
   const remedy = distributedTraining
