@@ -33,11 +33,17 @@
           >{{ segment.value }}</span
         >
       </span>
-      <q-tooltip no-parent-event :model-value="focused || hovered" class="no-padding bg-transparent shadow-0">
+      <q-tooltip
+        no-parent-event
+        :model-value="focused || hovered"
+        anchor="top middle"
+        self="bottom left"
+        class="no-padding bg-transparent shadow-0"
+      >
         <runai-data-tooltip class="quota-tooltip" heading="GPU memory" :rows="rows" />
       </q-tooltip>
     </button>
-    <div class="legend" :class="{ 'replica-legend': minimum != null }">
+    <div class="legend">
       <span v-for="segment in segments" :key="segment.label">
         <i :style="{ backgroundColor: segment.dotColor }" aria-hidden="true" />{{ segment.label }}
       </span>
@@ -74,7 +80,7 @@ const segments = computed(() => {
       ? [segment("This workload", request, "var(--quota-request)")]
       : [
           segment("Min replicas", minimum, "var(--quota-minimum)"),
-          segment("Additional replicas", Math.max(0, request - minimum), "var(--quota-request)"),
+          segment("Max replicas", Math.max(0, request - minimum), "var(--quota-request)"),
         ];
   return [
     segment("In use", inUse, CHART_COLOR_PALETTE.PURPLE),
@@ -130,7 +136,7 @@ const description = computed(() => rows.value.map((row) => `${row.label} ${row.v
 }
 
 .quota-breakdown {
-  margin-top: var(--space-l);
+  margin-top: var(--space-s);
 }
 .quota-bar {
   display: flex;
@@ -139,7 +145,7 @@ const description = computed(() => rows.value.map((row) => `${row.label} ${row.v
   padding: 0;
   color: inherit;
   font: inherit;
-  cursor: help;
+  cursor: default;
   border: 1px solid var(--border-default);
   border-radius: var(--b-border-radius-radius-xs);
   overflow: hidden;
@@ -171,12 +177,6 @@ const description = computed(() => rows.value.map((row) => `${row.label} ${row.v
     display: inline-flex;
     align-items: center;
     gap: var(--space-xs);
-  }
-  &.replica-legend {
-    gap: var(--space-s);
-    span {
-      gap: var(--space-3xs);
-    }
   }
   i {
     width: 12px;

@@ -7,6 +7,7 @@ import { enableAutoUnmount, mount } from "@vue/test-utils";
 import { QResizeObserver, QTooltip, Quasar } from "quasar";
 import { afterEach, describe, expect, it } from "vitest";
 import { nextTick } from "vue";
+import { RunaiDataTooltip } from "@/components/common/runai-data-tooltip";
 import { ESchedulingMode } from "@/models/scheduling-mode.model";
 import type { IUISuperWorkloadSpec } from "@/models/workload.model";
 import { DistributedFramework, GpuRequestType } from "@/swagger-models/workloads-client";
@@ -190,7 +191,7 @@ describe("ComputeSummary", () => {
     expect(wrapper.get("[aid=project-quota]").text()).toContain("2.5 / 4");
   });
 
-  it("shows per-replica demand and splits projected usage between minimum and additional replicas", () => {
+  it("labels the incremental GPU demand as Max replicas in the legend, tooltip and accessible breakdown", async () => {
     const wrapper = render(estimate({ compute: half, autoscaling: { minReplicas: 2, maxReplicas: 5 } }));
     expect(wrapper.get("[aid=compute-summary-total]").text()).toBe("0.5");
     expect(wrapper.text()).toContain("GPU per replica");
@@ -198,9 +199,23 @@ describe("ComputeSummary", () => {
     expect(wrapper.text()).toContain("Replica autoscaling");
     expect(wrapper.get(".scaling-rows").text()).toContain("1 device");
     expect(wrapper.get(".scaling-rows").text()).toContain("2.5 devices");
-    expect(wrapper.get("[aid=quota-breakdown]").attributes("aria-label")).toBe(
-      "Quota 4, In use 1, Min replicas 1, Additional replicas 1.5, Free 0.5",
+    const bar = wrapper.get("[aid=quota-breakdown]");
+    expect(bar.attributes("aria-label")).toBe("Quota 4, In use 1, Min replicas 1, Max replicas 1.5, Free 0.5");
+    expect(wrapper.findAll(".legend span").map((label) => label.text())).toEqual([
+      "In use",
+      "Min replicas",
+      "Max replicas",
+      "Free",
+    ]);
+
+    await bar.trigger("mouseenter");
+    const tooltip = wrapper.getComponent(QTooltip);
+    expect(tooltip.props()).toMatchObject({ modelValue: true, anchor: "top middle", self: "bottom left" });
+    expect(wrapper.getComponent(RunaiDataTooltip).props("rows")).toContainEqual(
+      expect.objectContaining({ label: "Max replicas", value: "1.5" }),
     );
+    await bar.trigger("mouseleave");
+    expect(tooltip.props("modelValue")).toBe(false);
   });
 
   it.each([
