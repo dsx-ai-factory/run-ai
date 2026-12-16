@@ -7,7 +7,10 @@ package steps
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"testing"
 	"time"
 
@@ -15,6 +18,7 @@ import (
 	"github.com/dsx-ai-factory/run-ai/runai-installer/installer/internal/model"
 	stepsmocks "github.com/dsx-ai-factory/run-ai/runai-installer/installer/internal/prereq/steps/mocks"
 	k8smocks "github.com/dsx-ai-factory/run-ai/runai-installer/installer/internal/utils/k8sclient/mocks"
+	"github.com/stretchr/testify/require"
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -23,6 +27,77 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 )
+
+func TestPatchDeployment_UsesDeployedOperatorImage(t *testing.T) {
+	for _, tc := range []struct {
+		tag string
+		jax bool
+	}{
+		{tag: "v1-04f9f13"},
+		{tag: "v1-93c5489", jax: true},
+	} {
+		t.Run(tc.tag, func(t *testing.T) {
+			type patchOperation struct {
+				Path  string          `json:"path"`
+				Value json.RawMessage `json:"value"`
+			}
+
+			patches := make(chan []patchOperation, 1)
+			deployment := &appsv1.Deployment{
+				TypeMeta:   metav1.TypeMeta{APIVersion: "apps/v1", Kind: "Deployment"},
+				ObjectMeta: metav1.ObjectMeta{ResourceVersion: "1"},
+				Spec: appsv1.DeploymentSpec{Template: corev1.PodTemplateSpec{Spec: corev1.PodSpec{
+					Containers: []corev1.Container{
+						{Name: "sidecar", Image: "sidecar:latest"},
+						{Name: trainingOperatorContainerName, Image: "ghcr.io/kubeflow/training-v1/training-operator:" + tc.tag},
+					},
+				}}},
+			}
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				w.Header().Set("Content-Type", "application/json")
+
+				if r.Method == http.MethodPatch {
+					var patch []patchOperation
+					if err := json.NewDecoder(r.Body).Decode(&patch); err != nil {
+						http.Error(w, err.Error(), http.StatusBadRequest)
+						return
+					}
+					patches <- patch
+				}
+
+				if err := json.NewEncoder(w).Encode(deployment); err != nil {
+					t.Error(err)
+				}
+			}))
+
+			defer server.Close()
+
+			clients := k8smocks.NewMockK8sClients(t)
+			clients.On("GetConfig").Return(&rest.Config{Host: server.URL})
+
+			require.NoError(t, patchDeployment(clients))
+			select {
+			case patch := <-patches:
+				require.Len(t, patch, 2)
+				require.Equal(t, "/metadata/resourceVersion", patch[0].Path)
+				require.Equal(t, "/spec/template/spec/containers/1/args", patch[1].Path)
+
+				var args []string
+
+				require.NoError(t, json.Unmarshal(patch[1].Value, &args))
+				require.NotContains(t, args, "--enable-scheme=mpijob")
+
+				if tc.jax {
+					require.Contains(t, args, "--enable-scheme=jaxjob")
+				} else {
+					require.NotContains(t, args, "--enable-scheme=jaxjob")
+				}
+			default:
+				t.Fatal("training operator deployment was not patched")
+			}
+		})
+	}
+}
 
 func setupMockK8sClientsForTraining(t *testing.T, objects ...client.Object) *k8smocks.MockK8sClients {
 	scheme := runtime.NewScheme()
@@ -64,15 +139,6 @@ func TestNewTrainingOperatorInstallStep(t *testing.T) {
 	trainingOp := step.(*TrainingOperatorInstallStep)
 	if trainingOp.version != "v1.8.1" {
 		t.Errorf("expected version 'v1.8.1', got %s", trainingOp.version)
-	}
-
-	executor, ok := trainingOp.executor.(*DefaultTrainingOperatorExecutor)
-	if !ok {
-		t.Fatal("expected default training operator executor")
-	}
-
-	if executor.version != trainingOp.version {
-		t.Errorf("executor version %q does not match operator version %q", executor.version, trainingOp.version)
 	}
 }
 

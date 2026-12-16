@@ -9,6 +9,7 @@ import (
 	"context"
 	"errors"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/dsx-ai-factory/run-ai/runai-installer/installer/component-tests/harness"
@@ -17,8 +18,17 @@ import (
 	"github.com/dsx-ai-factory/run-ai/runai-installer/installer/internal/specrun"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	appsv1 "k8s.io/api/apps/v1"
+	corev1 "k8s.io/api/core/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
+	"k8s.io/apimachinery/pkg/runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
+)
+
+const (
+	kubeflowTestNamespace = "kubeflow"
+	kubeflowTestOperator  = "training-operator"
 )
 
 // runFeaturesInstall executes a connected install whose Features block is set by
@@ -254,7 +264,13 @@ func TestConnectedInstall_NIMOperator_FailureFailsRun(t *testing.T) {
 func runKubeflowInstall(t *testing.T, k8s *harness.FakeK8sExecutor, mutate func(*installconfig.Config)) (*harness.FakeManifestProvider, []map[string]any) {
 	t.Helper()
 	helm := harness.NewFakeHelmWithReleases()
-	manifests := &harness.FakeManifestProvider{}
+	manifests := &harness.FakeManifestProvider{AfterRender: func(tarballURL string) {
+		imageTag := "v1-04f9f13"
+		if strings.HasSuffix(tarballURL, "/v1.9.4") {
+			imageTag = "v1-93c5489"
+		}
+		k8s.SeedObject(trainingOperatorDeployment(t, imageTag))
+	}}
 	_, provider := harness.NewFakeRunAIClientProvider(helm)
 	deps := orchestrator2.Deps{K8sExecutor: k8s, HelmInstaller: helm, RunAIClientProvider: provider, ClusterProbe: okProbe(), ManifestProvider: manifests}
 
@@ -265,6 +281,22 @@ func runKubeflowInstall(t *testing.T, k8s *harness.FakeK8sExecutor, mutate func(
 
 	require.NoError(t, specrun.Execute(context.Background(), cfg.ToSpec(opts), deps, term, execOpts()))
 	return manifests, readEvents(t, eventsPath)
+}
+
+func trainingOperatorDeployment(t *testing.T, imageTag string) *unstructured.Unstructured {
+	t.Helper()
+
+	deployment := &appsv1.Deployment{
+		TypeMeta:   metav1.TypeMeta{APIVersion: "apps/v1", Kind: "Deployment"},
+		ObjectMeta: metav1.ObjectMeta{Name: kubeflowTestOperator, Namespace: kubeflowTestNamespace, ResourceVersion: "1"},
+		Spec: appsv1.DeploymentSpec{Template: corev1.PodTemplateSpec{Spec: corev1.PodSpec{
+			Containers: []corev1.Container{{Name: kubeflowTestOperator, Image: "ghcr.io/kubeflow/training-v1/training-operator:" + imageTag}},
+		}}},
+	}
+	object, err := runtime.DefaultUnstructuredConverter.ToUnstructured(deployment)
+	require.NoError(t, err)
+
+	return &unstructured.Unstructured{Object: object}
 }
 
 // TestConnectedInstall_KubeflowTraining verifies the training operator installs
@@ -464,6 +496,29 @@ func TestConnectedInstall_KubeflowAndMPI_OlderOperatorExcludesJAX(t *testing.T) 
 	require.Len(t, patches, 1)
 	assert.NotContains(t, string(patches[0].PatchData), "--enable-scheme=jaxjob")
 	assert.NotContains(t, string(patches[0].PatchData), "--enable-scheme=mpijob")
+	assert.Contains(t, string(patches[0].PatchData), "--enable-scheme=pytorchjob")
+}
+
+func TestConnectedInstall_KubeflowAndMPI_PreexistingOlderOperator(t *testing.T) {
+	k8s := &harness.FakeK8sExecutor{SeededObjects: map[client.ObjectKey]*unstructured.Unstructured{
+		{Name: "mpijobs.kubeflow.org"}:                                 mpijobsCRD("v1"),
+		{Namespace: kubeflowTestNamespace, Name: kubeflowTestOperator}: trainingOperatorDeployment(t, "v1-04f9f13"),
+	}}
+	manifests, evs := runKubeflowInstall(t, k8s, func(c *installconfig.Config) {
+		c.ControlPlane.Version = "3.0.28"
+		c.Cluster.Version = "3.0.28"
+		c.Features = &installconfig.Features{
+			Kubeflow:    &installconfig.Dependency{Mode: "install"},
+			MPIOperator: &installconfig.Dependency{Mode: "install"},
+		}
+	})
+
+	assert.Empty(t, manifests.CallsByOp("kustomize"), "the preexisting older operator is retained")
+	require.NotNil(t, findEvent(evs, "step_skipped", "install-training-operator"))
+
+	patches := k8s.CallsByVerb("patch")
+	require.Len(t, patches, 1)
+	assert.NotContains(t, string(patches[0].PatchData), "--enable-scheme=jaxjob")
 	assert.Contains(t, string(patches[0].PatchData), "--enable-scheme=pytorchjob")
 }
 

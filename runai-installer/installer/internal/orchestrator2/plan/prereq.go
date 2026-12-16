@@ -169,8 +169,7 @@ func buildFeatureFlows(s *spec.Spec, deps orchestrator2.Deps) ([]*orchestrator2.
 	// (no version), so it is appended directly rather than via add() to keep
 	// it out of the component list.
 	if f.Kubeflow.IsInstall() && f.MPIOperator.IsInstall() {
-		version := locks.VersionFor(compat.Kubeflow, f.Kubeflow.Version)
-		flows = append(flows, flowTitled("training-mpi-coexistence", "Training/MPI coexistence", steps.NewMPICoexistence(version, deps)))
+		flows = append(flows, flowTitled("training-mpi-coexistence", "Training/MPI coexistence", steps.NewMPICoexistence(deps)))
 	}
 	if dep := f.MPIOperator; dep.IsInstall() {
 		version := locks.VersionFor(compat.MPIOperator, dep.Version)

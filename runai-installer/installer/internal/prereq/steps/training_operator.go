@@ -26,6 +26,8 @@ import (
 
 const TrainingOperatorStepName = "Installing Kubeflow Training Operator"
 
+const trainingOperatorContainerName = "training-operator"
+
 // TrainingOperatorExecutor defines the operations needed to install Training Operator
 type TrainingOperatorExecutor interface {
 	ApplyTrainingOperatorKubectl(version string) error
@@ -35,16 +37,14 @@ type TrainingOperatorExecutor interface {
 }
 
 // DefaultTrainingOperatorExecutor implements the actual installation logic
-type DefaultTrainingOperatorExecutor struct {
-	version string
-}
+type DefaultTrainingOperatorExecutor struct{}
 
 func (e *DefaultTrainingOperatorExecutor) ApplyTrainingOperatorKubectl(version string) error {
 	return applyTrainingOperatorKubectl(version)
 }
 
 func (e *DefaultTrainingOperatorExecutor) PatchDeployment(k8sClient k8s.K8sClients) error {
-	return patchDeployment(k8sClient, e.version)
+	return patchDeployment(k8sClient)
 }
 
 func (e *DefaultTrainingOperatorExecutor) DeleteCRD(k8sClient k8s.K8sClients) error {
@@ -67,7 +67,7 @@ func NewTrainingOperatorInstallStep(k8sClient k8s.K8sClients, version string) st
 	t := &TrainingOperatorInstallStep{
 		RunAIInstallStepImpl: step.NewRunAIInstallStepImpl(TrainingOperatorStepName),
 		crdChecker:           &DefaultCRDChecker{},
-		executor:             &DefaultTrainingOperatorExecutor{version: version},
+		executor:             &DefaultTrainingOperatorExecutor{},
 		k8sClient:            k8sClient,
 		version:              version,
 	}
@@ -191,7 +191,7 @@ func applyTrainingOperatorKubectl(version string) error {
 	return err
 }
 
-func patchDeployment(k8sClient k8s.K8sClients, version string) error {
+func patchDeployment(k8sClient k8s.K8sClients) error {
 	logging.Infof("[Prereq] Patching deployment 'training-operator' in namespace 'kubeflow'...")
 	clientset, err := kubernetes.NewForConfig(k8sClient.GetConfig())
 	if err != nil {
@@ -199,16 +199,48 @@ func patchDeployment(k8sClient k8s.K8sClients, version string) error {
 		return err
 	}
 
-	args, err := trainingoperator.NonMPISchemes(version)
+	deployment, err := clientset.AppsV1().Deployments("kubeflow").Get(context.Background(), "training-operator", metav1.GetOptions{})
 	if err != nil {
-		return err
+		return fmt.Errorf("get training operator deployment: %w", err)
 	}
 
-	patch := []map[string]interface{}{
+	var args []string
+
+	containerIndex := -1
+
+	for i, container := range deployment.Spec.Template.Spec.Containers {
+		if container.Name != trainingOperatorContainerName {
+			continue
+		}
+
+		args, err = trainingoperator.NonMPISchemesForImage(container.Image)
+		if err != nil {
+			return err
+		}
+
+		containerIndex = i
+
+		break
+	}
+
+	if containerIndex < 0 {
+		return fmt.Errorf("training operator container not found")
+	}
+
+	patch := []struct {
+		Op    string `json:"op"`
+		Path  string `json:"path"`
+		Value any    `json:"value"`
+	}{
 		{
-			"op":    "add",
-			"path":  "/spec/template/spec/containers/0/args",
-			"value": args,
+			Op:    "test",
+			Path:  "/metadata/resourceVersion",
+			Value: deployment.ResourceVersion,
+		},
+		{
+			Op:    "add",
+			Path:  fmt.Sprintf("/spec/template/spec/containers/%d/args", containerIndex),
+			Value: args,
 		},
 	}
 
