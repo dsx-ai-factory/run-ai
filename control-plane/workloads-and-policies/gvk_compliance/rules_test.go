@@ -6,6 +6,7 @@
 package gvk_compliance
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"strings"
@@ -369,7 +370,7 @@ func runPolicyApplyTest(tc policyApplyTestCase, basePath string) {
 		specSelectors = *bd.SpecSelectors
 	}
 
-	apiErrs := RunRulesWithDependencies(input.Workload, resolvedRules, specSelectors, maxErrors, AllCycles)
+	apiErrs := RunRulesWithDependencies(context.Background(), input.Workload, resolvedRules, specSelectors, maxErrors, AllCycles)
 
 	// Build the result snapshot. The policy view is echoed back so the
 	// expected file shows what was applied next to the resulting workload.

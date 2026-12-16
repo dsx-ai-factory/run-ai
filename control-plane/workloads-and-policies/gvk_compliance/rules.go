@@ -123,14 +123,14 @@ func ResolveRules(pol *policyApi.GetGvkPolicyResp) []ResolvedRule {
 	return resolved
 }
 
-func RunRules(_ context.Context, manifest map[string]any, rules []ResolvedRule, maxErrors int, cycles []int) []*policyApi.Error {
-	return RunRulesWithDependencies(manifest, rules, nil, maxErrors, cycles)
+func RunRules(ctx context.Context, manifest map[string]any, rules []ResolvedRule, maxErrors int, cycles []int) []*policyApi.Error {
+	return RunRulesWithDependencies(ctx, manifest, rules, nil, maxErrors, cycles)
 }
 
 // RunRulesWithDependencies runs policy rules with spec selector dependency resolution.
 // When specSelectors is provided and cycles includes CycleSetValues, this ensures
 // that dependency paths exist in the manifest before running SET/DEFAULT enforcements.
-func RunRulesWithDependencies(manifest map[string]any, rules []ResolvedRule, specSelectors map[string]policyApi.BreakdownSpecSelector, maxErrors int, cycles []int) []*policyApi.Error {
+func RunRulesWithDependencies(ctx context.Context, manifest map[string]any, rules []ResolvedRule, specSelectors map[string]policyApi.BreakdownSpecSelector, maxErrors int, cycles []int) []*policyApi.Error {
 	var errors []*policyApi.Error
 
 	// Ensure dependency paths before the SET cycle
@@ -151,7 +151,7 @@ func RunRulesWithDependencies(manifest map[string]any, rules []ResolvedRule, spe
 				return errors
 			}
 			rule := &rules[i]
-			if apiErr := RunRuleCycle(manifest, rule, cycle); apiErr != nil {
+			if apiErr := RunRuleCycle(ctx, manifest, rule, cycle); apiErr != nil {
 				errors = append(errors, policyApi.NewError(apiErr.Code, apiErr.Message))
 			}
 		}
@@ -182,7 +182,7 @@ func ensureDependenciesForRules(manifest map[string]any, rules []ResolvedRule, s
 // It returns the first *policyApi.Error encountered (if any); once an error is
 // produced, the remaining items/enforcements of this rule in this cycle are
 // skipped, and the caller moves on to the next rule.
-func RunRuleCycle(manifest map[string]any, rule *ResolvedRule, cycle int) *policyApi.Error {
+func RunRuleCycle(_ context.Context, manifest map[string]any, rule *ResolvedRule, cycle int) *policyApi.Error {
 	relevantEnforcements := enforcementsOfCycle(cycle, *rule)
 	if len(relevantEnforcements) == 0 {
 		return nil
