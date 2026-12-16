@@ -23,7 +23,7 @@
       :columns="[]"
       :filters="{ ...filters, searchTerm }"
       advanced-filters
-      :search-tooltip-text="`Search ${entityName}s`"
+      :search-tooltip-text="nodePoolWizard ? '' : `Search ${entityName}s`"
       hide-cluster-filter
       hide-columns-btn
       :show-primary-btn="!hideNewDepartment"

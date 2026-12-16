@@ -133,6 +133,19 @@ function renderSimulation(capacity?: number, attachTo?: HTMLElement) {
   });
 }
 
+it("keeps department search available without a hover tooltip in the node pool wizard", async () => {
+  const wrapper = renderSimulation(16);
+  try {
+    await wrapper.setProps({ nodePoolWizard: true, readonly: false });
+    const search = wrapper.get('.runai-general-search input[aria-label="Search"]');
+    expect(wrapper.getComponent(RunaiPageActions).props("searchTooltipText")).toBe("");
+    await search.setValue("Alpha");
+    await vi.waitFor(() => expect(wrapper.emitted("search")).toEqual([["Alpha"]]));
+  } finally {
+    wrapper.unmount();
+  }
+});
+
 it("explains how weight within rank allocates unused GPUs when automatic weights are enabled", () => {
   const wrapper = mount(Table, {
     props: {
