@@ -18,15 +18,15 @@ NVIDIA Run:ai provides three scheduling modes:
 
 ## Scheduling Capabilities by Mode
 
-Each mode turns a set of capabilities on or off for the node pool. The mode fixes **Guaranteed GPUs** and **Rank**. For the other capabilities, the mode determines whether they are available, and you adjust them in the node pool's [advanced settings](#advanced-settings). The department and project forms show only the inputs that the mode of each node pool supports.
+Each mode turns a set of capabilities on or off for the node pool. The mode fixes **Guaranteed GPUs** and **Rank**. For the other capabilities, the mode determines whether they are available, and you set them when you configure the node pool. For more details, refer to [Node Pools](resources/node-pools.md). The department and project forms show only the inputs that the mode of each node pool supports.
 
 | Capability | Proportional | Ranked | Guaranteed quota |
 |---|---|---|---|
 | Guaranteed GPUs | Off | Off | On |
 | Rank | Off | On | On |
-| Weight within rank | On | Optional | Optional |
+| Weight within rank | On | Optional | On |
 | CPU quota | Off | Off | Optional |
-| Max GPU allocation | Off | Optional | Optional |
+| Max GPU allocation | Optional | Optional | Optional |
 
 <Note>
 
@@ -36,17 +36,7 @@ Each mode turns a set of capabilities on or off for the node pool. The mode fixe
 
 </Note>
 
-[Engineering/Product to confirm: (1) the Optional value of **Weight within rank** in **Ranked** node pools, and where it is set, because the advanced settings show **Weight within rank** only in **Guaranteed quota** node pools; (2) the Off value of **Max GPU allocation** in **Proportional** node pools, because the advanced settings show the **Max GPU allocation** toggle in every mode. Remove this line after confirmation.]
-
-## Advanced Settings
-
-The **Scheduling mode** step of the node pool form has an **Advanced settings** panel. To open it, click **ADVANCED SETTINGS**. The following settings are scheduling capabilities:
-
-* **Weight within rank** - Available in **Guaranteed quota** node pools. Select **Automatic** to give each department and project a share of the unused resources in proportion to its quota. Select **Custom** to set the share of each department and project.
-* **Max GPU allocation** - Turn on to set a Max GPU allocation for each department and project. When you turn it off, the Max GPU allocation of all departments in the node pool is reset to **Unlimited**.
-* **CPU quota** - Available in **Guaranteed quota** node pools. Turn on to set CPU resources for each department and project. When you turn it off, the CPU compute and CPU memory quotas of departments and projects in the node pool are removed, their limit is set to **Auto**, and running workloads are not affected.
-
-The panel also has settings that are not tied to the mode, such as **Time-based fairshare** and **Minimum guaranteed runtime**. For more details, refer to [Node Pools](resources/node-pools.md).
+[Engineering/Product to confirm: the Optional value of **Weight within rank** in **Ranked** node pools, and where it is set, because the node pool form shows **Weight within rank** only in **Guaranteed quota** node pools. Remove this line after confirmation.]
 
 ## How Resources Are Divided
 
@@ -100,7 +90,7 @@ In **Ranked** and **Proportional** node pools, no department or project has a de
 
 ### Guaranteed Quota
 
-The Scheduler runs both steps. Each department and project first receives its deserved quota. The Scheduler then divides the unused GPUs by rank and, within each rank, by weight. By default, the weight equals the quota, so the over-quota resources follow the same proportions as the quota. To set a custom weight, select **Custom** for **Weight within rank** in the node pool's [advanced settings](#advanced-settings).
+The Scheduler runs both steps. Each department and project first receives its deserved quota. The Scheduler then divides the unused GPUs by rank and, within each rank, by weight. By default, the weight equals the quota, so the over-quota resources follow the same proportions as the quota. To set a custom weight, select **Custom** for **Weight within rank** when you configure the node pool.
 
 Choose this mode when departments and projects need a deserved amount of GPUs, such as in a production or a team-owned node pool.
 
@@ -110,17 +100,15 @@ The mode is set on the node pool, but it determines what each department and pro
 
 | Mode | Each department and project sets |
 |---|---|
-| **Proportional** | Weight. |
-| **Ranked** | Rank. Weight within rank, as noted in the confirmation above. Max GPU allocation is available when you turn it on in the advanced settings. |
-| **Guaranteed quota** | Guaranteed GPUs and rank. The weight is calculated from Guaranteed GPUs by default, or set manually when you select **Custom** for **Weight within rank**. Max GPU allocation and CPU quota are available when you turn them on in the advanced settings. |
+| **Proportional** | Weight. Max GPU allocation is available when you turn it on for the node pool. |
+| **Ranked** | Rank. Weight within rank, as noted in the confirmation above. Max GPU allocation is available when you turn it on for the node pool. |
+| **Guaranteed quota** | Guaranteed GPUs and rank. The weight is calculated from Guaranteed GPUs by default, or set manually when you select **Custom** for **Weight within rank**. Max GPU allocation and CPU quota are available when you turn them on for the node pool. |
 
 Because each node pool has its own mode, the same department or project can have Guaranteed GPUs in one node pool and only a weight in another.
 
 ## Simulating the Division
 
-In the **Scheduling mode** step of the node pool form, you can preview how the node pool's GPUs would be divided between departments before you save. The preview uses the Scheduler's [fairshare](../runai-scheduler/scheduling/concepts-and-principles.md#fairshare-and-fairshare-balancing) calculation, as described in [How Resources Are Divided](#how-resources-are-divided), with the values that you entered, including unsaved changes.
-
-To preview the division, turn on **Simulate workload demand** in the **Result** column. Hover over the result bar of a department to see its **Expected guaranteed GPU allocation** and **Expected over-quota GPU allocation**, which are the GPUs that it would receive within its quota and over quota, its **Unmet GPU demand**, and the **Simulated real-time GPU demand**. In **Proportional** and **Ranked** node pools, which have no quota, the result is a single **Expected GPU allocation**. To see how the division changes, drag the demand of a department. By default, the simulation assumes that each department requests half of the node pool's GPUs, capped by its Max GPU allocation.
+You can preview how a node pool would divide its GPUs between departments before you save it. The preview uses the Scheduler's [fairshare](../runai-scheduler/scheduling/concepts-and-principles.md#fairshare-and-fairshare-balancing) calculation, as described in [How Resources Are Divided](#how-resources-are-divided), with the values that you entered, including unsaved changes. For the steps, refer to [Node Pools](resources/node-pools.md#simulating-and-saving).
 
 <Note>
 
@@ -133,7 +121,7 @@ The simulation shows the fairshare, which is the Scheduler's target. Actual allo
 ## Considerations
 
 * Each node pool has its own scheduling mode. A department or project can therefore use different modes in different node pools.
-* **Guaranteed GPUs** is not available on a node pool that uses **Ranked** or **Proportional**. After you save a node pool, its scheduling mode cannot be changed.
+* After you save a node pool, its scheduling mode cannot be changed.
 
 ## Next Steps
 
