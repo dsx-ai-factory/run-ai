@@ -18890,7 +18890,6 @@ Copyright the authors of github.com/aws/smithy-go/ptr, github.com/awslabs/operat
 License Text(https://spdx.org/licenses/Apache-2.0.html)
 Components:
   github.com/aws/smithy-go/ptr v1.28.5
-  github.com/aws/smithy-go/ptr v1.30.1
   github.com/aws/smithy-go/ptr v1.31.0
   github.com/awslabs/operatorpkg v0.0.0-20261030165915-63f6f735c934
   github.com/russellhaering/goxmldsig v1.6.1
@@ -19676,7 +19675,7 @@ Copyright the authors of github.com/envoyproxy/go-control-plane/envoy, github.co
 License Text(https://spdx.org/licenses/Apache-2.0.html)
 Components:
   github.com/envoyproxy/go-control-plane/envoy v1.39.0
-  github.com/envoyproxy/go-control-plane/envoy v1.40.1-0.20261215193512-901e7bfa075c
+  github.com/envoyproxy/go-control-plane/envoy v1.40.1-0.20261215220259-902cfaf5c0e6
   github.com/go-logr/logr v1.4.4
   github.com/go-logr/zapr v1.3.0
   github.com/go-logr/zerologr v1.2.3
@@ -20501,7 +20500,7 @@ Components:
   github.com/devfile/api/v2/pkg v2.2.2
   github.com/go-logr/stdr v1.2.2
   github.com/go-openapi/core/json v0.0.5
-  github.com/go-openapi/go-yaml v0.0.6
+  github.com/go-openapi/go-yaml v0.0.7
   github.com/go-openapi/jsonpointer v1.0.0
   github.com/go-openapi/jsonpointer v1.0.1
   github.com/go-openapi/jsonpointer v1.0.2
@@ -22745,11 +22744,9 @@ Components:
   golang.org/x/crypto v0.57.0
   golang.org/x/crypto v0.58.0
   golang.org/x/crypto v0.59.0
-  golang.org/x/crypto v0.61.0
   golang.org/x/crypto v0.62.0
   golang.org/x/crypto/sha3 v0.57.0
   golang.org/x/crypto/sha3 v0.58.0
-  golang.org/x/crypto/sha3 v0.61.0
   golang.org/x/crypto/sha3 v0.62.0
   golang.org/x/exp v0.0.0-20250103183323-7d7fa50e5329
   golang.org/x/exp v0.0.0-20260410095643-746e56fc9e2f
@@ -26504,7 +26501,6 @@ Copyright 2014-2015 Stripe, Inc.
 NOTICE of github.com/aws/smithy-go, github.com/awslabs/operatorpkg
 Components:
   github.com/aws/smithy-go v1.28.5
-  github.com/aws/smithy-go v1.30.1
   github.com/aws/smithy-go v1.31.0
   github.com/awslabs/operatorpkg v0.0.0-20261030165915-63f6f735c934
 
@@ -26535,7 +26531,7 @@ This product includes software developed at CoreOS, Inc.
 --------------------------------------------------------------------------------
 NOTICE of github.com/go-openapi/go-yaml
 Components:
-  github.com/go-openapi/go-yaml v0.0.6
+  github.com/go-openapi/go-yaml v0.0.7
 
 Copyright 2026 go-swagger maintainers
 
