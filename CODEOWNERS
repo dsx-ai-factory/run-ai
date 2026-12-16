@@ -303,9 +303,33 @@ control-plane/infra/openapi/scripts/openapi-scanner @dsx-ai-factory/appsec-guild
 /e2e/** @dsx-ai-factory/infra @dsx-ai-factory/runai-platform
 
 # Pegasus-owned E2E infrastructure.
+/e2e/src/conditionPolling/ @dsx-ai-factory/e2e
+/e2e/src/modules/helpers/ @dsx-ai-factory/e2e
+/e2e/src/modules/preflight/ @dsx-ai-factory/e2e
+/e2e/src/test/helpers/ @dsx-ai-factory/e2e
+/e2e/src/test/unit/ @dsx-ai-factory/e2e
+/e2e/playwright-config/ @dsx-ai-factory/e2e
+/e2e/aggregateResultsPerTeam.ts @dsx-ai-factory/e2e
+/e2e/exportFailedTestsAndTheirOwner.ts @dsx-ai-factory/e2e
+/e2e/testCasesCollector.ts @dsx-ai-factory/e2e
+/e2e/api-codegen.mjs @dsx-ai-factory/e2e
+/e2e/cli.js @dsx-ai-factory/e2e
+/e2e/Makefile @dsx-ai-factory/e2e
+/e2e/package.json @dsx-ai-factory/e2e
+/e2e/package-lock.json @dsx-ai-factory/e2e
+/e2e/package-metadata.json @dsx-ai-factory/e2e
+/e2e/tsconfig.json @dsx-ai-factory/e2e
+/e2e/.eslintrc.json @dsx-ai-factory/e2e
+/e2e/.eslintignore @dsx-ai-factory/e2e
+/e2e/.prettierrc @dsx-ai-factory/e2e
+/e2e/.prettierignore @dsx-ai-factory/e2e
+/e2e/.slackReporterConfig.json @dsx-ai-factory/e2e
 /e2e/playwright.config.ts @dsx-ai-factory/e2e
 /e2e/playwright-global-setup.ts @dsx-ai-factory/e2e
+/e2e/playwright-global-teardown.ts @dsx-ai-factory/e2e
 /e2e/certificate_kit/ @dsx-ai-factory/e2e
+/e2e/workloads_kit/ @dsx-ai-factory/e2e
+/e2e/kit-common/ @dsx-ai-factory/e2e
 /e2e/src/test/suites/playwright/serial/envHealthCheck/ @dsx-ai-factory/e2e
 
 # Per-team Playwright parallel suites.
