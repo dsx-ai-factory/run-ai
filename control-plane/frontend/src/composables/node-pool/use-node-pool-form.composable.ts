@@ -149,5 +149,17 @@ export function useNodePoolForm(clusterId: string) {
       submitError.value = typeof message === "string" && message !== context ? `${context} ${message}` : context;
     }
   }
-  return { draft, pools, loading, poolLookupFailed, submitError, submitting, created, nameConflict, loadPools, create };
+  return {
+    draft,
+    pools,
+    loading,
+    poolLookupFailed,
+    submitError,
+    submitting,
+    created,
+    nameConflict,
+    loadPools,
+    create,
+    cancelDiscovery: () => cancelDiscovery?.(),
+  };
 }

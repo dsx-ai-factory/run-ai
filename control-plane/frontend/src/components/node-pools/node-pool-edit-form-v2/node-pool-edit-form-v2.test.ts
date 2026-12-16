@@ -12,6 +12,7 @@ import RunaiNameValidation from "@/components/common/runai-name-validation/runai
 import RunaiDescriptionInput from "@/components/common/runai-description-input/runai-description-input.vue";
 import NodePoolEditFormV2 from "./node-pool-edit-form-v2.vue";
 import { BadRequestError } from "@/models/http-response.model";
+import * as unsavedChanges from "@/composables/org-unit/use-unsaved-changes-guard.composable";
 import { requestToLeave } from "@/services/infra/router.service/router.service";
 import { eventEmitter } from "@/services/infra/event-emitter.service/event-emitter.service";
 import { NAVIGATION_EVENTS } from "@/common/event.constant";
@@ -300,6 +301,103 @@ describe("Step 1 form", () => {
     expect(clusterService.createNodepool).not.toHaveBeenCalled();
     wrapper.unmount();
   });
+  async function fillCreateForm(wrapper: ReturnType<typeof renderForm>) {
+    await flushPromises();
+    wrapper.getComponent(RunaiNameValidation).vm.$emit("update:modelValue", "training");
+    for (const label of ["Key", "Value"]) {
+      wrapper
+        .findAllComponents(QSelect)
+        .find((select) => select.props("label") === label)
+        ?.vm.$emit("update:modelValue", "training");
+      await flushPromises();
+    }
+  }
+
+  it("saves through the unsaved changes dialog without waiting for nodes or navigating twice", async () => {
+    const provide = vi.spyOn(unsavedChanges, "provideUnsavedChangesGuard");
+    const wrapper = renderForm("cluster");
+    const notify = vi.spyOn(wrapper.vm.$q, "notify").mockImplementation(() => () => {});
+    try {
+      await fillCreateForm(wrapper);
+      const guard = provide.mock.results[0].value as unsavedChanges.IUnsavedChangesGuard;
+      const proceed = vi.fn();
+      vi.mocked(clusterService.createNodepool).mockResolvedValueOnce({ id: "new", phase: "Creating" } as Nodepool);
+      const decision = guard.requestAction({ stepName: "identity", onProceed: proceed });
+      await flushPromises();
+      expect(guard.dialog.isOpen.value).toBe(true);
+      await guard.confirmAction("save");
+      expect(await decision).toBe(true);
+      expect(proceed).toHaveBeenCalledTimes(1);
+      expect(clusterService.createNodepool).toHaveBeenCalledTimes(1);
+      expect(clusterService.getNodepool).not.toHaveBeenCalled();
+      expect(wrapper.emitted("created")).toBeUndefined();
+      expect(notify).toHaveBeenCalledWith(expect.objectContaining({ message: "Node pool training created" }));
+    } finally {
+      wrapper.unmount();
+      provide.mockRestore();
+      notify.mockRestore();
+    }
+  });
+
+  it.each(["footer", "header", "timeout", "retry"])("completes creation exactly once on %s exit", async (exit) => {
+    const wrapper = renderForm("cluster");
+    const dismiss = vi.fn();
+    const notify = vi.spyOn(wrapper.vm.$q, "notify").mockReturnValue(dismiss);
+    const pool = { id: "new", phase: "Creating", name: "training" } as Nodepool;
+    let finish!: (value: Nodepool) => void;
+    const read = vi.mocked(clusterService.getNodepool);
+    const retryShown = exit === "timeout" || exit === "retry";
+    vi.mocked(clusterService.createNodepool).mockResolvedValueOnce(pool);
+    if (retryShown) read.mockResolvedValueOnce({ ...pool, phase: "MissingPrerequisites" });
+    if (exit !== "timeout")
+      read.mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            finish = resolve;
+          }),
+      );
+    try {
+      await fillCreateForm(wrapper);
+      const next = wrapper.get('[aid="create-node-pool-continue"]');
+      const close = wrapper.get('[aid="create-node-pool-close"]');
+      await next.trigger("click");
+      await flushPromises();
+      if (retryShown) {
+        expect(next.text()).toBe("Retry");
+        expect(notify).toHaveBeenCalledWith(expect.objectContaining({ type: "warning" }));
+        if (exit === "retry") {
+          await next.trigger("click");
+          await flushPromises();
+          expect(dismiss).toHaveBeenCalledTimes(1);
+        }
+      }
+      expect(close.text()).toBe("Close");
+      expect(close.attributes("disabled")).toBeUndefined();
+      expect(wrapper.emitted("busy-change")?.at(-1)).toEqual([false]);
+      if (exit !== "timeout") expect(next.find(".q-spinner").exists()).toBe(true);
+      if (exit === "header") {
+        await expect(requestToLeave()).resolves.toBe(true);
+        expect(wrapper.emitted("leave-approved")).toHaveLength(1);
+        expect(wrapper.emitted("created")).toBeUndefined();
+      } else {
+        await close.trigger("click");
+        await close.trigger("click");
+        expect(wrapper.emitted("created")).toEqual([[pool, expect.anything(), "close"]]);
+      }
+      if (exit !== "timeout") finish({ ...pool, phase: "Empty" });
+      await flushPromises();
+      expect(clusterService.createNodepool).toHaveBeenCalledTimes(1);
+      expect(wrapper.emitted("created") ?? []).toHaveLength(exit === "header" ? 0 : 1);
+      expect(dismiss).toHaveBeenCalledTimes(retryShown ? 1 : 0);
+      expect(notify).toHaveBeenCalledTimes(retryShown ? 2 : 1);
+      expect(notify).toHaveBeenLastCalledWith(expect.objectContaining({ message: "Node pool training created" }));
+    } finally {
+      read.mockReset();
+      wrapper.unmount();
+      notify.mockRestore();
+    }
+  });
+
   it.each(["continue", "close", "retry"])(
     "keeps the label and spinner on the clicked %s action and prevents duplicate submission",
     async (target) => {
@@ -321,15 +419,7 @@ describe("Step 1 form", () => {
           }),
       );
       try {
-        await flushPromises();
-        wrapper.getComponent(RunaiNameValidation).vm.$emit("update:modelValue", "training");
-        for (const label of ["Key", "Value"]) {
-          wrapper
-            .findAllComponents(QSelect)
-            .find((c) => c.props("label") === label)
-            ?.vm.$emit("update:modelValue", "training");
-          await flushPromises();
-        }
+        await fillCreateForm(wrapper);
         const action = target === "close" ? "close" : "continue";
         const button = wrapper.get('[aid="create-node-pool-' + action + '"]');
         await button.trigger("click");

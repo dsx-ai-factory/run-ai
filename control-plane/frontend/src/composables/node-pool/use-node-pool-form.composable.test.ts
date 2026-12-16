@@ -97,6 +97,35 @@ describe("node pool creation", () => {
     expect(read).toHaveBeenCalledTimes(2);
     expect(clusterService.createNodepool).toHaveBeenCalledTimes(1);
   });
+  it.each(["Creating", "Empty"])("keeps the saved pool when the read returns %s after Close", async (phase) => {
+    const state = await newPool();
+    let resolveLate!: (value: never) => void;
+    const read = vi.mocked(clusterService.getNodepool);
+    read.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveLate = resolve;
+        }),
+    );
+    const pending = state.create({ waitForDiscovery: true });
+    await flushPromises();
+    expect(read).toHaveBeenCalledWith("123");
+    expect(state.submitting.value).toBe(true);
+    const saved = state.created.value;
+    expect(saved).toMatchObject({ id: "123", phase: "Creating" });
+    state.cancelDiscovery();
+    expect(await pending).toBeUndefined();
+    expect(state.submitting.value).toBe(false);
+    expect(vi.getTimerCount()).toBe(0);
+
+    resolveLate({ id: "123", phase } as never);
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(state.created.value).toBe(saved);
+    expect(await state.create()).toBe(saved);
+    expect(clusterService.createNodepool).toHaveBeenCalledTimes(1);
+    expect(read).toHaveBeenCalledTimes(1);
+    expect(vi.getTimerCount()).toBe(0);
+  });
   it("cancels discovery on disposal", async () => {
     const state = await newPool();
     vi.mocked(clusterService.getNodepool).mockResolvedValue({ phase: "Creating" } as never);
