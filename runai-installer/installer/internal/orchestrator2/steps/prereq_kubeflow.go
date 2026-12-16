@@ -37,10 +37,13 @@ const (
 // applied only when both are installed (see the coexistence step). It is a
 // strategic-merge patch targeting the "training-operator" container by name, so
 // it does not depend on the container's position in the pod spec.
-var trainingOperatorMPIPatch = []byte(`{"spec":{"template":{"spec":{"containers":[{"name":"training-operator","args":["--enable-scheme=tfjob","--enable-scheme=pytorchjob","--enable-scheme=xgboostjob"]}]}}}}`)
+var trainingOperatorMPIPatch = []byte(`{"spec":{"template":{"spec":{"containers":[{
+"name":"training-operator",
+"args":["--enable-scheme=tfjob","--enable-scheme=pytorchjob","--enable-scheme=xgboostjob","--enable-scheme=jaxjob"]
+}]}}}}`)
 
 // NewKubeflowTraining builds the Kubeflow Training Operator install step
-// (TFJob/PyTorchJob/XGBoostJob, distributed via a kustomize overlay rather than
+// (TFJob/PyTorchJob/XGBoostJob/JAXJob, distributed via a kustomize overlay rather than
 // a Helm chart). Detect is the standard Deployment sentinel.
 func NewKubeflowTraining(version string, deps orchestrator2.Deps) orchestrator2.Step {
 	action := actions.ApplyKustomize{

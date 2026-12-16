@@ -429,6 +429,9 @@ func TestConnectedInstall_KubeflowAndMPI_Coexistence(t *testing.T) {
 	assert.Equal(t, "application/strategic-merge-patch+json", patches[0].PatchType)
 	assert.Contains(t, string(patches[0].PatchData), `"name":"training-operator"`)
 	assert.Contains(t, string(patches[0].PatchData), "--enable-scheme=tfjob")
+	assert.Contains(t, string(patches[0].PatchData), "--enable-scheme=pytorchjob")
+	assert.Contains(t, string(patches[0].PatchData), "--enable-scheme=xgboostjob")
+	assert.Contains(t, string(patches[0].PatchData), "--enable-scheme=jaxjob")
 	assert.NotContains(t, string(patches[0].PatchData), "mpijob", "MPI scheme must not be enabled in the training operator")
 
 	deletes := k8s.CallsByVerb("delete")

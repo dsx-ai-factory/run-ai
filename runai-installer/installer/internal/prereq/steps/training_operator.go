@@ -200,7 +200,7 @@ func patchDeployment(k8sClient k8s.K8sClients) error {
 		{
 			"op":    "add",
 			"path":  "/spec/template/spec/containers/0/args",
-			"value": []string{"--enable-scheme=tfjob", "--enable-scheme=pytorchjob", "--enable-scheme=xgboostjob"},
+			"value": []string{"--enable-scheme=tfjob", "--enable-scheme=pytorchjob", "--enable-scheme=xgboostjob", "--enable-scheme=jaxjob"},
 		},
 	}
 	patchBytes, _ := json.Marshal(patch)
