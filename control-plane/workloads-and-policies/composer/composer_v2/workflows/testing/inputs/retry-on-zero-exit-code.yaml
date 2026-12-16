@@ -1,0 +1,10 @@
+groups:
+- name: prepare
+  tasks:
+  - image: busybox:1.37
+    command: ./prepare.sh
+    retry:
+      limit: 2
+      onExitCodes:
+      - from: 0
+        to: 1
