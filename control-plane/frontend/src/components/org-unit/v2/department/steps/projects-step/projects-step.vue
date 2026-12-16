@@ -180,18 +180,19 @@ const savedDraft = computed<SchedulingDraft>(() =>
   savedSchedulingDraft(capabilities.value, pool.value?.schedulingConfiguration),
 );
 
-const { draft, saving, isDirty, applyEdit, validationError, message, save, discard } = useOrgUnitSchedulingEdits({
-  entity: EOrgUnitSchedulingEntity.Project,
-  pool,
-  savedDraft,
-  rows: baselineRows,
-  readOnly: () => props.readOnly,
-  canEdit: (id) => canEditDepartment(id) !== false,
-  refresh,
-  batchPatch: (request) => orgUnitService.batchPatchProjectNodePoolResources(request, { resolveRowFailures: true }),
-  validateDraft: projectsOverDepartmentQuota,
-  onSaved: () => emit("saved"),
-});
+const { draft, saving, isDirty, applyEdit, validationError, message, save, discard, getEditState } =
+  useOrgUnitSchedulingEdits({
+    entity: EOrgUnitSchedulingEntity.Project,
+    pool,
+    savedDraft,
+    rows: baselineRows,
+    readOnly: () => props.readOnly,
+    canEdit: (id) => canEditDepartment(id) !== false,
+    refresh,
+    batchPatch: (request) => orgUnitService.batchPatchProjectNodePoolResources(request, { resolveRowFailures: true }),
+    validateDraft: projectsOverDepartmentQuota,
+    onSaved: () => emit("saved"),
+  });
 
 function projectsOverDepartmentQuota(edited: SchedulingDraft): string | undefined {
   const ceiling = quotaCeiling.value;
@@ -335,7 +336,7 @@ async function saveFromCard(): Promise<void> {
   await save().catch(() => undefined);
 }
 
-defineExpose({ save, discard, isDirty, savesInFooter });
+defineExpose({ save, discard, isDirty, savesInFooter, getEditState });
 </script>
 
 <style scoped lang="scss">

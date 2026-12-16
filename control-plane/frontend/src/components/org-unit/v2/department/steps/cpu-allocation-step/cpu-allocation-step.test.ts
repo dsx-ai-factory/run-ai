@@ -73,6 +73,27 @@ describe("CpuAllocationStep", () => {
 
   afterEach(() => wrapper?.unmount());
 
+  it("disables both real numeric controls and explains the ownership lock", async () => {
+    await mountStep({ readOnly: true, readOnlyMessage: "Quotas are managed by Kubernetes." });
+    expect(cpuInput().vm.$attrs.disable).toBe(true);
+    expect(memoryInput().vm.$attrs.disable).toBe(true);
+    expect(wrapper.findAll("input").every((input) => input.attributes("disabled") !== undefined)).toBe(true);
+    expect(wrapper.get('[role="status"]').text()).toContain("Kubernetes");
+    await setCpu(6);
+    await step().save();
+    expect(orgUnitService.batchPatchDepartmentNodePoolResources).not.toHaveBeenCalled();
+  });
+
+  it("sends the department's ownership revision with CPU and memory changes", async () => {
+    await mountStep({ quotaManagementRevision: 13 });
+    await setCpu(6);
+    await step().save();
+    expect(orgUnitService.batchPatchDepartmentNodePoolResources).toHaveBeenCalledWith(
+      { patchRequests: [expect.objectContaining({ quotaManagementRevision: 13 })] },
+      { resolveRowFailures: true },
+    );
+  });
+
   it("shows the pool's saved CPU quota in cores and its memory quota in its unit", async () => {
     await mountStep();
 

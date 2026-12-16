@@ -3,6 +3,11 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import OrgUnitQuotaSource from "@/components/org-unit/v2/common/org-unit-quota-source/org-unit-quota-source.vue";
+import { defaultQuotaManagement } from "@/models/quota-management.model";
+import { RunaiSelect } from "@/components/common/runai-select";
+import { CpuAllocationStep } from "@/components/org-unit/v2/department/steps/cpu-allocation-step";
+import { CpuQuotaInput } from "@/components/org-unit/v2/common/cpu-quota-input";
 import { flushPromises, mount } from "@vue/test-utils";
 import { afterEach, describe, it, expect, vi, beforeEach } from "vitest";
 import { createTestingPinia } from "@pinia/testing";
@@ -95,6 +100,8 @@ vi.mock("@/services/control-plane/org-unit.service/org-unit.service", () => ({
     isDepartmentNameUnique: vi.fn().mockResolvedValue(true),
     getDepartment: vi.fn(),
     countProjects: vi.fn().mockResolvedValue(4),
+    updateQuotaSource: vi.fn(),
+    getQuotaSource: vi.fn(),
   },
 }));
 
@@ -288,6 +295,133 @@ describe("DepartmentEditFormV3", () => {
     administrators.validation = { valid: true };
     administrators.hasPending = true;
     administrators.save.mockReset().mockResolvedValue(undefined);
+  });
+
+  describe("quota ownership in the enabled V3 form", () => {
+    it("shows the real quota source section only for existing departments and refreshes asynchronously", async () => {
+      const refreshQuotaObject = vi.fn().mockResolvedValue(undefined);
+      const wrapper = await mountAtStep(EStepNames.QuotaSource, {
+        isNewDepartment: false,
+        refreshQuotaObject,
+        department: { ...twoPoolDepartment, quotaManagement: defaultQuotaManagement },
+      });
+      expect(wrapper.findComponent(OrgUnitQuotaSource).exists()).toBe(true);
+      expect(wrapper.get('[aria-label="Quota management"]').text()).toContain("Quota sync:");
+      expect(wrapper.findComponent(RunaiSelect).props("modelValue")).toBe("runai");
+      await wrapper.get('[aid="quota-source-refresh"]').trigger("click");
+      await flushPromises();
+      expect(refreshQuotaObject).toHaveBeenCalledWith(true, expect.any(String));
+      expect((wrapper.vm as unknown as { getActiveStep: () => string }).getActiveStep()).toBe(EStepNames.QuotaSource);
+      wrapper.unmount();
+      const creation = mountForm();
+      expect(wizardSteps(creation).map(({ name }) => name)).not.toContain(EStepNames.QuotaSource);
+      creation.unmount();
+    });
+
+    it("switches source through the real V3 source controls with a revision and draft-fenced refresh", async () => {
+      const refreshQuotaObject = vi.fn().mockResolvedValue(undefined);
+      const invalidateQuotaRefresh = vi.fn();
+      vi.mocked(orgUnitService.updateQuotaSource).mockResolvedValue({ ...defaultQuotaManagement, revision: 9 });
+      mockRouteQuery.stepName = EStepNames.QuotaSource;
+      const wrapper = mountForm(
+        {
+          isNewDepartment: false,
+          refreshQuotaObject,
+          invalidateQuotaRefresh,
+          department: {
+            ...twoPoolDepartment,
+            quotaManagement: { ...defaultQuotaManagement, source: "kubernetes", revision: 8, canEditQuotas: false },
+          },
+        },
+        { QDialog: { template: "<div><slot /></div>" } },
+      );
+      await flushPromises();
+      wrapper.findComponent(RunaiSelect).vm.$emit("update:model-value", "runai");
+      await flushPromises();
+      await wrapper.get('[aid="quota-source-confirm"]').trigger("click");
+      await flushPromises();
+      expect(orgUnitService.updateQuotaSource).toHaveBeenCalledWith("departments", twoPoolDepartment.id, "runai", 8);
+      expect(invalidateQuotaRefresh).toHaveBeenCalledOnce();
+      expect(refreshQuotaObject).toHaveBeenCalledWith(true, expect.any(String));
+      wrapper.unmount();
+    });
+
+    it.each([
+      { source: "kubernetes", phase: "synced" },
+      { source: "runai", phase: "pending" },
+    ])("locks CPU numbers, not lifecycle or independent projects, for $source/$phase", async ({ source, phase }) => {
+      const wrapper = await mountAtStep(EStepNames.CPUQuota, {
+        isNewDepartment: false,
+        department: {
+          ...twoPoolDepartment,
+          quotaManagement: {
+            ...defaultQuotaManagement,
+            source,
+            revision: 5,
+            canEditQuotas: false,
+            syncStatus: { phase },
+          },
+        },
+      });
+      expect(wrapper.findComponent(CpuAllocationStepStub).props("readOnly")).toBe(true);
+      expect(wrapper.findComponent(CpuAllocationStepStub).vm.$attrs["read-only-message"]).toBeTruthy();
+      await clickStep(wrapper, EStepNames.GpuQuota);
+      expect(wrapper.findComponent(GpuAllocationStepStub).props("readOnly")).toBe(false);
+      expect(wrapper.findComponent(GpuAllocationStepStub).vm.$attrs["quotas-locked"]).toBe(true);
+      expect(wrapper.findComponent(NodePoolsPriorityList).props("disableReorder")).toBe(false);
+      await clickStep(wrapper, EStepNames.Projects);
+      expect(wrapper.findComponent(ProjectsStepStub).props("readOnly")).toBe(false);
+      await clickStep(wrapper, EStepNames.SchedulingRules);
+      expect(wrapper.findComponent(SchedulingRulesStep).props("readOnly")).toBe(false);
+      wrapper.unmount();
+    });
+
+    it("keeps the refresh fingerprint stable when opening a clean real allocation step, but tracks dirty CPU edits", async () => {
+      mockRouteQuery.stepName = EStepNames.QuotaSource;
+      const wrapper = mountForm({ isNewDepartment: false }, { CpuAllocationStep: false });
+      await flushPromises();
+      const form = wrapper.vm as unknown as { getEditState: () => string; hasUnsavedChanges: () => boolean };
+      const cleanSourceState = form.getEditState();
+
+      await clickStep(wrapper, EStepNames.CPUQuota);
+      expect(wrapper.findComponent(CpuAllocationStep).exists()).toBe(true);
+      expect(form.hasUnsavedChanges()).toBe(false);
+      expect(form.getEditState()).toBe(cleanSourceState);
+
+      wrapper.findComponent(CpuQuotaInput).vm.$emit("update:model-value", 6);
+      await flushPromises();
+      expect(form.hasUnsavedChanges()).toBe(true);
+      const firstDraft = form.getEditState();
+      expect(firstDraft).not.toBe(cleanSourceState);
+      wrapper.findComponent(CpuQuotaInput).vm.$emit("update:model-value", 7);
+      await flushPromises();
+      expect(form.getEditState()).not.toBe(firstDraft);
+      (wrapper.findComponent(CpuAllocationStep).vm as unknown as { discard: () => void }).discard();
+      await flushPromises();
+      expect(form.getEditState()).toBe(cleanSourceState);
+      wrapper.unmount();
+    });
+
+    it("exposes changing draft state even while the form remains dirty, and discards it", async () => {
+      const wrapper = mountForm({ isNewDepartment: false }, { ScopeNameStep: true });
+      await flushPromises();
+      const form = wrapper.vm as unknown as {
+        getEditState: () => string;
+        hasUnsavedChanges: () => boolean;
+        discard: () => void;
+      };
+      wrapper.findComponent(ScopeNameStep).vm.$emit("update:description", "first edit");
+      await flushPromises();
+      const first = form.getEditState();
+      wrapper.findComponent(ScopeNameStep).vm.$emit("update:description", "second edit");
+      await flushPromises();
+      expect(form.hasUnsavedChanges()).toBe(true);
+      expect(form.getEditState()).not.toBe(first);
+      form.discard();
+      await flushPromises();
+      expect(form.hasUnsavedChanges()).toBe(false);
+      wrapper.unmount();
+    });
   });
 
   it("shows the six steps with Steps 2–6 disabled until Step 1 is done", async () => {

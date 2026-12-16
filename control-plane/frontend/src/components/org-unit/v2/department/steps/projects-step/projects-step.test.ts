@@ -137,6 +137,32 @@ describe("ProjectsStep", () => {
 
   afterEach(() => wrapper?.unmount());
 
+  it("edits independently Run:ai-owned projects and fences each row's numeric write", async () => {
+    const management = {
+      source: "runai",
+      requestedSource: "runai",
+      revision: 12,
+      canEditQuotas: true,
+      syncStatus: { phase: "synced" },
+    };
+    setData({
+      baselineRows: ref([
+        { ...row("p-1", 2), quotaManagement: management },
+        { ...row("p-2", 1), quotaManagement: { ...management, source: "kubernetes", canEditQuotas: false } },
+      ]),
+    });
+    await mountStep();
+    table().vm.$emit("edit", { id: "p-2", quota: 9 });
+    await flushPromises();
+    expect(step().isDirty).toBe(false);
+    table().vm.$emit("edit", { id: "p-1", quota: 4 });
+    await step().save();
+    expect(orgUnitService.batchPatchProjectNodePoolResources).toHaveBeenCalledWith(
+      { patchRequests: [expect.objectContaining({ orgUnitId: "p-1", quotaManagementRevision: 12 })] },
+      { resolveRowFailures: true },
+    );
+  });
+
   it("loads the department's projects and shows them in the projects table", async () => {
     await mountStep();
 

@@ -18,7 +18,9 @@
       >{{ loadError
       }}<template #action><runai-btn aid="retry-gpu-allocation" flat label="Retry" @click="refresh" /></template
     ></q-banner>
+    <p v-if="readOnlyMessage" role="status" class="q-px-md">{{ readOnlyMessage }}</p>
     <node-pool-department-table
+      :numeric-read-only="numericReadOnly"
       :pool-id="nodePoolId"
       :department-pages="departmentPages"
       :rows="rows"
@@ -115,6 +117,8 @@ export interface Props {
   nodePoolId: string;
   nodePoolName: string;
   readOnly?: boolean;
+  quotasLocked?: boolean;
+  readOnlyMessage?: string;
   isOnlyNodePool?: boolean;
   // The pool's settings from the node pool list, so the columns are right before the pool itself loads.
   minimalNodePool?: NodepoolMinimal;
@@ -263,18 +267,21 @@ const rows = computed(() =>
     : baselineRows.value,
 );
 
-const { draft, saving, isDirty, applyEdit, validationError, message, save, discard } = useOrgUnitSchedulingEdits({
-  entity: EOrgUnitSchedulingEntity.Department,
-  pool,
-  savedDraft,
-  rows,
-  readOnly: () => props.readOnly,
-  canEdit: (id) => canEditDepartment(id) !== false,
-  refresh,
-  batchPatch: (request) => orgUnitService.batchPatchDepartmentNodePoolResources(request, { resolveRowFailures: true }),
-  validateBeforeSave: validateProjectQuotas,
-  onSaved: () => emit("saved"),
-});
+const numericReadOnly = (id: string) => id === props.departmentId && !!props.quotasLocked;
+const { draft, saving, isDirty, applyEdit, validationError, message, save, discard, getEditState } =
+  useOrgUnitSchedulingEdits({
+    entity: EOrgUnitSchedulingEntity.Department,
+    pool,
+    savedDraft,
+    rows,
+    readOnly: () => props.readOnly,
+    numericReadOnly,
+    canEdit: (id) => canEditDepartment(id) !== false,
+    refresh,
+    batchPatch: (request) => orgUnitService.batchPatchDepartmentNodePoolResources(request, { resolveRowFailures: true }),
+    validateBeforeSave: validateProjectQuotas,
+    onSaved: () => emit("saved"),
+  });
 
 const stepRef = ref<HTMLElement>();
 watch(
@@ -339,7 +346,7 @@ async function saveFromCard(): Promise<void> {
   }
 }
 
-defineExpose({ save, discard, isDirty, savesInFooter });
+defineExpose({ save, discard, isDirty, savesInFooter, getEditState });
 </script>
 
 <style scoped lang="scss">
