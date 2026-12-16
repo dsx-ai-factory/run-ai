@@ -1398,6 +1398,133 @@ func (_c *ProjectsAPI_GetProjectNodePoolResourcesExecute_Call) RunAndReturn(run 
 	return _c
 }
 
+// GetProjectQuotaSource provides a mock function for the type ProjectsAPI
+func (_mock *ProjectsAPI) GetProjectQuotaSource(ctx context.Context, projectId string) openapi.ApiGetProjectQuotaSourceRequest {
+	ret := _mock.Called(ctx, projectId)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetProjectQuotaSource")
+	}
+
+	var r0 openapi.ApiGetProjectQuotaSourceRequest
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) openapi.ApiGetProjectQuotaSourceRequest); ok {
+		r0 = returnFunc(ctx, projectId)
+	} else {
+		r0 = ret.Get(0).(openapi.ApiGetProjectQuotaSourceRequest)
+	}
+	return r0
+}
+
+// ProjectsAPI_GetProjectQuotaSource_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetProjectQuotaSource'
+type ProjectsAPI_GetProjectQuotaSource_Call struct {
+	*mock.Call
+}
+
+// GetProjectQuotaSource is a helper method to define mock.On call
+//   - ctx context.Context
+//   - projectId string
+func (_e *ProjectsAPI_Expecter) GetProjectQuotaSource(ctx any, projectId any) *ProjectsAPI_GetProjectQuotaSource_Call {
+	return &ProjectsAPI_GetProjectQuotaSource_Call{Call: _e.mock.On("GetProjectQuotaSource", ctx, projectId)}
+}
+
+func (_c *ProjectsAPI_GetProjectQuotaSource_Call) Run(run func(ctx context.Context, projectId string)) *ProjectsAPI_GetProjectQuotaSource_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *ProjectsAPI_GetProjectQuotaSource_Call) Return(apiGetProjectQuotaSourceRequest openapi.ApiGetProjectQuotaSourceRequest) *ProjectsAPI_GetProjectQuotaSource_Call {
+	_c.Call.Return(apiGetProjectQuotaSourceRequest)
+	return _c
+}
+
+func (_c *ProjectsAPI_GetProjectQuotaSource_Call) RunAndReturn(run func(ctx context.Context, projectId string) openapi.ApiGetProjectQuotaSourceRequest) *ProjectsAPI_GetProjectQuotaSource_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// GetProjectQuotaSourceExecute provides a mock function for the type ProjectsAPI
+func (_mock *ProjectsAPI) GetProjectQuotaSourceExecute(r openapi.ApiGetProjectQuotaSourceRequest) (*openapi.QuotaManagement, *http.Response, error) {
+	ret := _mock.Called(r)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetProjectQuotaSourceExecute")
+	}
+
+	var r0 *openapi.QuotaManagement
+	var r1 *http.Response
+	var r2 error
+	if returnFunc, ok := ret.Get(0).(func(openapi.ApiGetProjectQuotaSourceRequest) (*openapi.QuotaManagement, *http.Response, error)); ok {
+		return returnFunc(r)
+	}
+	if returnFunc, ok := ret.Get(0).(func(openapi.ApiGetProjectQuotaSourceRequest) *openapi.QuotaManagement); ok {
+		r0 = returnFunc(r)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*openapi.QuotaManagement)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(openapi.ApiGetProjectQuotaSourceRequest) *http.Response); ok {
+		r1 = returnFunc(r)
+	} else {
+		if ret.Get(1) != nil {
+			r1 = ret.Get(1).(*http.Response)
+		}
+	}
+	if returnFunc, ok := ret.Get(2).(func(openapi.ApiGetProjectQuotaSourceRequest) error); ok {
+		r2 = returnFunc(r)
+	} else {
+		r2 = ret.Error(2)
+	}
+	return r0, r1, r2
+}
+
+// ProjectsAPI_GetProjectQuotaSourceExecute_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetProjectQuotaSourceExecute'
+type ProjectsAPI_GetProjectQuotaSourceExecute_Call struct {
+	*mock.Call
+}
+
+// GetProjectQuotaSourceExecute is a helper method to define mock.On call
+//   - r openapi.ApiGetProjectQuotaSourceRequest
+func (_e *ProjectsAPI_Expecter) GetProjectQuotaSourceExecute(r any) *ProjectsAPI_GetProjectQuotaSourceExecute_Call {
+	return &ProjectsAPI_GetProjectQuotaSourceExecute_Call{Call: _e.mock.On("GetProjectQuotaSourceExecute", r)}
+}
+
+func (_c *ProjectsAPI_GetProjectQuotaSourceExecute_Call) Run(run func(r openapi.ApiGetProjectQuotaSourceRequest)) *ProjectsAPI_GetProjectQuotaSourceExecute_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 openapi.ApiGetProjectQuotaSourceRequest
+		if args[0] != nil {
+			arg0 = args[0].(openapi.ApiGetProjectQuotaSourceRequest)
+		}
+		run(
+			arg0,
+		)
+	})
+	return _c
+}
+
+func (_c *ProjectsAPI_GetProjectQuotaSourceExecute_Call) Return(quotaManagement *openapi.QuotaManagement, response *http.Response, err error) *ProjectsAPI_GetProjectQuotaSourceExecute_Call {
+	_c.Call.Return(quotaManagement, response, err)
+	return _c
+}
+
+func (_c *ProjectsAPI_GetProjectQuotaSourceExecute_Call) RunAndReturn(run func(r openapi.ApiGetProjectQuotaSourceRequest) (*openapi.QuotaManagement, *http.Response, error)) *ProjectsAPI_GetProjectQuotaSourceExecute_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // GetProjects provides a mock function for the type ProjectsAPI
 func (_mock *ProjectsAPI) GetProjects(ctx context.Context) openapi.ApiGetProjectsRequest {
 	ret := _mock.Called(ctx)
@@ -2600,6 +2727,133 @@ func (_c *ProjectsAPI_UpdateProjectExecute_Call) Return(project *openapi.Project
 }
 
 func (_c *ProjectsAPI_UpdateProjectExecute_Call) RunAndReturn(run func(r openapi.ApiUpdateProjectRequest) (*openapi.Project, *http.Response, error)) *ProjectsAPI_UpdateProjectExecute_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// UpdateProjectQuotaSource provides a mock function for the type ProjectsAPI
+func (_mock *ProjectsAPI) UpdateProjectQuotaSource(ctx context.Context, projectId string) openapi.ApiUpdateProjectQuotaSourceRequest {
+	ret := _mock.Called(ctx, projectId)
+
+	if len(ret) == 0 {
+		panic("no return value specified for UpdateProjectQuotaSource")
+	}
+
+	var r0 openapi.ApiUpdateProjectQuotaSourceRequest
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) openapi.ApiUpdateProjectQuotaSourceRequest); ok {
+		r0 = returnFunc(ctx, projectId)
+	} else {
+		r0 = ret.Get(0).(openapi.ApiUpdateProjectQuotaSourceRequest)
+	}
+	return r0
+}
+
+// ProjectsAPI_UpdateProjectQuotaSource_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'UpdateProjectQuotaSource'
+type ProjectsAPI_UpdateProjectQuotaSource_Call struct {
+	*mock.Call
+}
+
+// UpdateProjectQuotaSource is a helper method to define mock.On call
+//   - ctx context.Context
+//   - projectId string
+func (_e *ProjectsAPI_Expecter) UpdateProjectQuotaSource(ctx any, projectId any) *ProjectsAPI_UpdateProjectQuotaSource_Call {
+	return &ProjectsAPI_UpdateProjectQuotaSource_Call{Call: _e.mock.On("UpdateProjectQuotaSource", ctx, projectId)}
+}
+
+func (_c *ProjectsAPI_UpdateProjectQuotaSource_Call) Run(run func(ctx context.Context, projectId string)) *ProjectsAPI_UpdateProjectQuotaSource_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *ProjectsAPI_UpdateProjectQuotaSource_Call) Return(apiUpdateProjectQuotaSourceRequest openapi.ApiUpdateProjectQuotaSourceRequest) *ProjectsAPI_UpdateProjectQuotaSource_Call {
+	_c.Call.Return(apiUpdateProjectQuotaSourceRequest)
+	return _c
+}
+
+func (_c *ProjectsAPI_UpdateProjectQuotaSource_Call) RunAndReturn(run func(ctx context.Context, projectId string) openapi.ApiUpdateProjectQuotaSourceRequest) *ProjectsAPI_UpdateProjectQuotaSource_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// UpdateProjectQuotaSourceExecute provides a mock function for the type ProjectsAPI
+func (_mock *ProjectsAPI) UpdateProjectQuotaSourceExecute(r openapi.ApiUpdateProjectQuotaSourceRequest) (*openapi.QuotaManagement, *http.Response, error) {
+	ret := _mock.Called(r)
+
+	if len(ret) == 0 {
+		panic("no return value specified for UpdateProjectQuotaSourceExecute")
+	}
+
+	var r0 *openapi.QuotaManagement
+	var r1 *http.Response
+	var r2 error
+	if returnFunc, ok := ret.Get(0).(func(openapi.ApiUpdateProjectQuotaSourceRequest) (*openapi.QuotaManagement, *http.Response, error)); ok {
+		return returnFunc(r)
+	}
+	if returnFunc, ok := ret.Get(0).(func(openapi.ApiUpdateProjectQuotaSourceRequest) *openapi.QuotaManagement); ok {
+		r0 = returnFunc(r)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*openapi.QuotaManagement)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(openapi.ApiUpdateProjectQuotaSourceRequest) *http.Response); ok {
+		r1 = returnFunc(r)
+	} else {
+		if ret.Get(1) != nil {
+			r1 = ret.Get(1).(*http.Response)
+		}
+	}
+	if returnFunc, ok := ret.Get(2).(func(openapi.ApiUpdateProjectQuotaSourceRequest) error); ok {
+		r2 = returnFunc(r)
+	} else {
+		r2 = ret.Error(2)
+	}
+	return r0, r1, r2
+}
+
+// ProjectsAPI_UpdateProjectQuotaSourceExecute_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'UpdateProjectQuotaSourceExecute'
+type ProjectsAPI_UpdateProjectQuotaSourceExecute_Call struct {
+	*mock.Call
+}
+
+// UpdateProjectQuotaSourceExecute is a helper method to define mock.On call
+//   - r openapi.ApiUpdateProjectQuotaSourceRequest
+func (_e *ProjectsAPI_Expecter) UpdateProjectQuotaSourceExecute(r any) *ProjectsAPI_UpdateProjectQuotaSourceExecute_Call {
+	return &ProjectsAPI_UpdateProjectQuotaSourceExecute_Call{Call: _e.mock.On("UpdateProjectQuotaSourceExecute", r)}
+}
+
+func (_c *ProjectsAPI_UpdateProjectQuotaSourceExecute_Call) Run(run func(r openapi.ApiUpdateProjectQuotaSourceRequest)) *ProjectsAPI_UpdateProjectQuotaSourceExecute_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 openapi.ApiUpdateProjectQuotaSourceRequest
+		if args[0] != nil {
+			arg0 = args[0].(openapi.ApiUpdateProjectQuotaSourceRequest)
+		}
+		run(
+			arg0,
+		)
+	})
+	return _c
+}
+
+func (_c *ProjectsAPI_UpdateProjectQuotaSourceExecute_Call) Return(quotaManagement *openapi.QuotaManagement, response *http.Response, err error) *ProjectsAPI_UpdateProjectQuotaSourceExecute_Call {
+	_c.Call.Return(quotaManagement, response, err)
+	return _c
+}
+
+func (_c *ProjectsAPI_UpdateProjectQuotaSourceExecute_Call) RunAndReturn(run func(r openapi.ApiUpdateProjectQuotaSourceRequest) (*openapi.QuotaManagement, *http.Response, error)) *ProjectsAPI_UpdateProjectQuotaSourceExecute_Call {
 	_c.Call.Return(run)
 	return _c
 }
