@@ -2608,6 +2608,9 @@ var _ = Describe("Datavolumes API tests", Ordered, func() {
 				request.Name = "dv-2"
 				res, err = datavolumesApiService.InternalCreateDatavolume(ctx, request)
 				Expect(err).To(BeNil())
+				if dv, ok := res.Body.(*models.Datavolume); ok {
+					dataVolumeIds = append(dataVolumeIds, dv.ID.String())
+				}
 				Expect(res.Code).To(Equal(http.StatusConflict))
 				apiErr := res.Body.(api.Error)
 				Expect(apiErr.Message).To(Equal("Failed to create and share datavolume: cluster scope datavolume with the same cluster and pvc name already exists"))
@@ -2628,6 +2631,9 @@ var _ = Describe("Datavolumes API tests", Ordered, func() {
 				request.Name = "dv-2"
 				res, err = datavolumesApiService.InternalCreateDatavolume(ctx, request)
 				Expect(err).To(BeNil())
+				if dv, ok := res.Body.(*models.Datavolume); ok {
+					dataVolumeIds = append(dataVolumeIds, dv.ID.String())
+				}
 				Expect(res.Code).To(Equal(http.StatusConflict))
 				apiErr := res.Body.(api.Error)
 				Expect(apiErr.Message).To(Equal("Failed to create and share datavolume: department scope datavolume with the same department and pvc name already exists"))
