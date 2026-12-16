@@ -42,12 +42,12 @@ func emptySummary() *api.NodePoolSchedulingSummary {
 
 var _ = Describe("Scheduling flags", func() {
 	type scenario struct {
-		cpu, weights                                                    bool
+		quota, cpu, weights                                             bool
 		hasQuota, hasLimit, hasGpuQuota, hasGpuLimit, hasNonDefaultRank bool
 		wantQuota, wantRanks, wantLimits                                bool
 	}
 	DescribeTable("derives capabilities in one request", func(tc scenario) {
-		pool := cluster.Nodepool{AllowCpuQuota: tc.cpu, AllowAdjustableWeights: tc.weights}
+		pool := schedulingPool{AllowQuota: tc.quota, AllowCpuQuota: tc.cpu, AllowAdjustableWeights: tc.weights}
 		calls := 0
 		client := summaryFunc(func(context.Context, string) (*api.NodePoolSchedulingSummary, error) {
 			calls++
@@ -58,15 +58,21 @@ var _ = Describe("Scheduling flags", func() {
 		})
 		Expect(deriveScheduling(context.Background(), client, &pool)).To(Succeed())
 		Expect(calls).To(Equal(1))
-		Expect(pool.AllowQuota).To(Equal(tc.wantQuota))
-		Expect(pool.AllowRanks).To(Equal(tc.wantRanks))
-		Expect(pool.AllowLimits).To(Equal(tc.wantLimits))
+		Expect(pool.newQuota).To(Equal(tc.wantQuota))
+		Expect(pool.newRanks).To(Equal(tc.wantRanks))
+		Expect(pool.newLimits).To(Equal(tc.wantLimits))
+		Expect(pool.AllowQuota).To(Equal(tc.quota))
 		Expect(pool.AllowCpuQuota).To(Equal(tc.cpu))
 		Expect(pool.AllowAdjustableWeights).To(Equal(tc.weights))
 	},
 		Entry("legacy Custom ignores hidden CPU data", scenario{hasQuota: true, hasLimit: true}),
-		Entry("independent GPU cap", scenario{weights: true, hasLimit: true, hasGpuLimit: true, wantLimits: true}),
-		Entry("rank only", scenario{cpu: true, hasNonDefaultRank: true, wantRanks: true}),
+		Entry("unused quota stays available with automatic weights", scenario{quota: true, wantQuota: true, wantRanks: true}),
+		Entry("GPU cap alone keeps unused quota available", scenario{
+			quota: true, hasLimit: true, hasGpuLimit: true, wantQuota: true, wantRanks: true, wantLimits: true,
+		}),
+		Entry("GPU cap alone keeps Custom when quota was disabled", scenario{hasLimit: true, hasGpuLimit: true, wantLimits: true}),
+		Entry("adjustable weights take precedence over unused quota", scenario{quota: true, weights: true}),
+		Entry("rank takes precedence over unused quota", scenario{quota: true, cpu: true, hasNonDefaultRank: true, wantRanks: true}),
 		Entry("active zero CPU entitlement", scenario{cpu: true, hasQuota: true, wantQuota: true, wantRanks: true}),
 		Entry("finite CPU cap", scenario{
 			cpu: true, weights: true, hasQuota: true, hasLimit: true,
@@ -97,13 +103,16 @@ var _ = Describe("Scheduling migration", func() {
 		cutoff, err = InitializeSchedulingCutoff(ctx)
 		Expect(err).NotTo(HaveOccurred())
 		// Isolate fixtures, status changes and failure-injection constraints per spec.
-		db = runaidb.DB().Actual().Begin()
+		// The readiness suite drops and recreates columns, invalidating cached SELECT * plans.
+		db = runaidb.DB().Actual().Session(&gorm.Session{QueryFields: true}).Begin()
 		Expect(db.Error).NotTo(HaveOccurred())
 		DeferCleanup(func() { Expect(db.Rollback().Error).To(Succeed()) })
 		for tenant := int32(1); tenant <= database.TestTenantsCount; tenant++ {
 			Expect(database.SetMigrationStatus(db, conf.MigrationVersion, &tenant, models.COMPLETED)).To(Succeed())
 		}
-		Expect(db.Exec("UPDATE nodepools SET allow_cpu_quota = ?, created_at = ? WHERE tenant_id IN ?", false, cutoff.Add(-time.Minute), []int{1, 2}).Error).To(Succeed())
+		// Empty summaries convert these pools to Proportional, exercising real flag changes on retry.
+		Expect(db.Exec("UPDATE nodepools SET allow_cpu_quota = false, allow_adjustable_weights = true, created_at = ? WHERE tenant_id IN ?",
+			cutoff.Add(-time.Minute), []int{1, 2}).Error).To(Succeed())
 	})
 
 	It("reports cancellation without changing a completed tenant", func() {
@@ -193,22 +202,38 @@ var _ = Describe("Scheduling migration", func() {
 		Expect(pool.AllowCpuQuota).To(BeFalse())
 	})
 
-	It("keeps a concurrent weight edit without restarting the tenant", func() {
-		client = func(_ context.Context, id string) (*api.NodePoolSchedulingSummary, error) {
+	It("keeps Guaranteed quota with automatic weights and retains the existing CPU setting", func() {
+		Expect(db.Exec("UPDATE nodepools SET allow_adjustable_weights = false, allow_cpu_quota = true WHERE id = 1").Error).To(Succeed())
+		Expect(migrateScheduling(ctx, db, conf, client)).To(Succeed())
+		var pool cluster.Nodepool
+		Expect(db.Take(&pool, 1).Error).To(Succeed())
+		Expect(pool.AllowQuota).To(BeTrue())
+		Expect(pool.AllowRanks).To(BeTrue())
+		Expect(pool.AllowAdjustableWeights).To(BeFalse())
+		Expect(pool.AllowCpuQuota).To(BeTrue())
+		Expect(pool.AllowLimits).To(BeFalse())
+	})
+
+	DescribeTable("re-evaluates unused quota on retry", func(edit string, wantWeights bool) {
+		Expect(db.Exec("UPDATE nodepools SET allow_adjustable_weights = false WHERE id = 1").Error).To(Succeed())
+		editing := summaryFunc(func(_ context.Context, id string) (*api.NodePoolSchedulingSummary, error) {
 			if id == "1" {
-				Expect(db.Exec("UPDATE nodepools SET allow_adjustable_weights = NOT allow_adjustable_weights WHERE id = ?", 1).Error).To(Succeed())
+				Expect(db.Exec(edit).Error).To(Succeed())
 			}
 			return emptySummary(), nil
-		}
-		var before, after bool
-		read := func(target *bool) {
-			Expect(db.Raw("SELECT allow_adjustable_weights FROM nodepools WHERE id = ?", 1).Scan(target).Error).To(Succeed())
-		}
-		read(&before)
+		})
+		Expect(migrateScheduling(ctx, db, conf, editing)).To(MatchError(ContainSubstring("pool 1")))
+		expectTenantFailed(1)
 		Expect(migrateScheduling(ctx, db, conf, client)).To(Succeed())
-		read(&after)
-		Expect(after).To(Equal(!before))
-	})
+		var pool cluster.Nodepool
+		Expect(db.Take(&pool, 1).Error).To(Succeed())
+		Expect(pool.AllowQuota).To(BeFalse())
+		Expect(pool.AllowRanks).To(BeFalse())
+		Expect(pool.AllowAdjustableWeights).To(Equal(wantWeights))
+	},
+		Entry("when adjustable weights were enabled", "UPDATE nodepools SET allow_adjustable_weights = true WHERE id = 1", true),
+		Entry("when quota was disabled", "UPDATE nodepools SET allow_quota = false WHERE id = 1", false),
+	)
 
 	It("rolls back stale CPU decisions and uses the new CPU setting on retry", func() {
 		client = func(_ context.Context, id string) (*api.NodePoolSchedulingSummary, error) {

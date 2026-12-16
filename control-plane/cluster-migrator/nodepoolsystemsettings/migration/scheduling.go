@@ -92,6 +92,16 @@ func eligiblePools(db *gorm.DB, tenant int32, cutoff time.Time) *gorm.DB {
 	return db.Table(cluster.NodepoolTable).Where("tenant_id = ? AND deleted_at IS NULL AND created_at < ?", tenant, cutoff)
 }
 
+// Keep the original inputs for the conditional update after the Summary call.
+type schedulingPool struct {
+	ID                     int32
+	AllowQuota             bool
+	AllowCpuQuota          bool
+	AllowAdjustableWeights bool
+
+	newQuota, newRanks, newLimits bool
+}
+
 func migrateSchedulingTenant(ctx context.Context, db *gorm.DB, client summaryClient, tenant int32, cutoff time.Time, settingsVersion string) (err error) {
 	// Retries can resume STARTED or FAILED, but must never reopen COMPLETED.
 	start := db.Clauses(clause.OnConflict{
@@ -118,8 +128,10 @@ func migrateSchedulingTenant(ctx context.Context, db *gorm.DB, client summaryCli
 	if err != nil {
 		return err
 	}
-	var pools []cluster.Nodepool
-	if err = eligiblePools(db, tenant, cutoff).Select("id", cluster.CpuQuotaColumn).Order("id").Find(&pools).Error; err != nil {
+	var pools []schedulingPool
+	if err = eligiblePools(db, tenant, cutoff).
+		Select("id", cluster.QuotaColumn, cluster.CpuQuotaColumn, cluster.AdjustableWeightsColumn).
+		Order("id").Find(&pools).Error; err != nil {
 		return fmt.Errorf("list pools: %w", err)
 	}
 	if !ready && len(pools) > 0 {
@@ -134,7 +146,7 @@ func migrateSchedulingTenant(ctx context.Context, db *gorm.DB, client summaryCli
 	return commitScheduling(db, tenant, cutoff, pools)
 }
 
-func commitScheduling(db *gorm.DB, tenant int32, cutoff time.Time, pools []cluster.Nodepool) error {
+func commitScheduling(db *gorm.DB, tenant int32, cutoff time.Time, pools []schedulingPool) error {
 	return db.Transaction(func(tx *gorm.DB) error {
 		// A competing worker may have failed during the HTTP calls. Only a
 		// completed worker owns the result. Claim the row before writing pools.
@@ -149,23 +161,23 @@ func commitScheduling(db *gorm.DB, tenant int32, cutoff time.Time, pools []clust
 		}
 		updatedAt := time.Now()
 		for _, pool := range pools {
-			// Retry if the CPU setting used to interpret the summary changed.
 			result := eligiblePools(tx, tenant, cutoff).
 				Where("id = ? AND allow_cpu_quota = ?", pool.ID, pool.AllowCpuQuota).
+				Where("allow_quota = ? AND allow_adjustable_weights = ?", pool.AllowQuota, pool.AllowAdjustableWeights).
 				UpdateColumns(map[string]any{
 					cluster.UpdatedAtColumn: updatedAt,
-					cluster.QuotaColumn:     pool.AllowQuota,
-					cluster.RanksColumn:     pool.AllowRanks,
-					cluster.LimitsColumn:    pool.AllowLimits,
+					cluster.QuotaColumn:     pool.newQuota,
+					cluster.RanksColumn:     pool.newRanks,
+					cluster.LimitsColumn:    pool.newLimits,
 					// Only pools converted to quota mode inherit CPU quota. A later
 					// PATCH must explicitly enable it if quota is turned back on.
-					cluster.CpuQuotaColumn: pool.AllowCpuQuota && pool.AllowQuota,
+					cluster.CpuQuotaColumn: pool.AllowCpuQuota && pool.newQuota,
 				})
 			if result.Error != nil {
 				return fmt.Errorf("update pool %d: %w", pool.ID, result.Error)
 			}
 			if result.RowsAffected != 1 {
-				return fmt.Errorf("pool %d is no longer eligible or its CPU quota setting changed", pool.ID)
+				return fmt.Errorf("pool %d is no longer eligible or its scheduling settings changed", pool.ID)
 			}
 		}
 		return nil
@@ -190,7 +202,7 @@ func reconcileFailure(db *gorm.DB, tenant int32, cause error) error {
 	return errors.Join(cause, err)
 }
 
-func deriveScheduling(ctx context.Context, client summaryClient, pool *cluster.Nodepool) error {
+func deriveScheduling(ctx context.Context, client summaryClient, pool *schedulingPool) error {
 	summary, err := client.NodePoolSchedulingSummary(ctx, fmt.Sprint(pool.ID))
 	if err != nil {
 		return fmt.Errorf("scheduling summary: %w", err)
@@ -200,10 +212,15 @@ func deriveScheduling(ctx context.Context, client summaryClient, pool *cluster.N
 		summary.HasGpuQuota == nil || summary.HasGpuLimit == nil || summary.HasNonDefaultRank == nil {
 		return errors.New("missing or null scheduling summary or flag")
 	}
-	pool.AllowQuota, pool.AllowLimits = *summary.HasGpuQuota, *summary.HasGpuLimit
+	pool.newQuota, pool.newLimits = *summary.HasGpuQuota, *summary.HasGpuLimit
 	if pool.AllowCpuQuota {
-		pool.AllowQuota, pool.AllowLimits = *summary.HasQuota, *summary.HasLimit
+		pool.newQuota, pool.newLimits = *summary.HasQuota, *summary.HasLimit
 	}
-	pool.AllowRanks = pool.AllowQuota || *summary.HasNonDefaultRank
+	// Preserve the ability to assign a first quota when neither Ranked nor
+	// Proportional applies. A GPU limit remains independent of this choice.
+	if !*summary.HasNonDefaultRank && !pool.AllowAdjustableWeights && pool.AllowQuota {
+		pool.newQuota = true
+	}
+	pool.newRanks = pool.newQuota || *summary.HasNonDefaultRank
 	return nil
 }
