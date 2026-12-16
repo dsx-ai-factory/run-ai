@@ -274,8 +274,6 @@ ENV PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1
 # dependencies change rather than on every edit to a test.
 WORKDIR /app/e2e
 COPY package.json package-lock.json ./
-# Resolve the generated clients’ request imports to the local Axios adapter.
-COPY generated-client-transport/ ./generated-client-transport/
 RUN case "$TARGETARCH" in amd64) CPU=x64 ;; *) CPU="$TARGETARCH" ;; esac && \
     npm ci --ignore-scripts --os=linux --cpu="$CPU" --no-audit --no-fund
 

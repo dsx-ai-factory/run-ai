@@ -5,6 +5,7 @@ import { expect, test } from '@playwright/test';
 import { createServer, IncomingMessage } from 'node:http';
 import { AddressInfo } from 'node:net';
 import { NodesApi } from '../../modules/api/apis/clusterApi/generated/api/nodesApi';
+import { WorkloadsV2Api } from '../../modules/api/apis/workloadsManagerApi/generated/api/workloadsV2Api';
 import apiRequest from 'request';
 
 test.describe('Generated API transport', () => {
@@ -16,7 +17,7 @@ test.describe('Generated API transport', () => {
             return res.end();
         }
         if (req.url === '/binary') return res.end(Buffer.from([0, 255]));
-        if (req.url.includes('/nodes/count')) res.statusCode = 403;
+        if (req.url.includes('/nodes/count') || req.url.includes('/api/v2/workloads')) res.statusCode = 403;
         res.end(
             JSON.stringify({
                 url: req.url,
@@ -59,12 +60,23 @@ test.describe('Generated API transport', () => {
         });
     });
 
-    test('serializes JSON, interceptor data and token forms', async () => {
+    test('serializes JSON and token forms', async () => {
         expect((await post({ body: { id: 1 } })).data).toBe('{"id":1}');
-        expect((await post({ body: { id: 1 }, data: { id: 2 } })).data).toBe('{"id":2}');
         expect(await post({ form: { code: 'a+b' } })).toMatchObject({
             data: 'code=a%2Bb',
             contentType: 'application/x-www-form-urlencoded'
+        });
+    });
+
+    test('interceptor forwards the raw workload to the server', async () => {
+        const api = new WorkloadsV2Api(base);
+        const raw = { metadata: { name: 'example', projectId: '1' }, manifest: { unexpected: true } };
+        api.addInterceptor((options) => {
+            options.body = raw;
+        });
+        await expect(api.createWorkloadV2({ metadata: raw.metadata })).rejects.toMatchObject({
+            statusCode: 403,
+            body: { data: JSON.stringify(raw) }
         });
     });
 
