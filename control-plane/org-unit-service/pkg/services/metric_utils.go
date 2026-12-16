@@ -9,6 +9,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"slices"
 	"sort"
 	"time"
 
@@ -27,12 +28,21 @@ import (
 
 const (
 	GpuMemoryUtilizationPerOrgUnitClusterMinVersion = "2.21"
+	// VLLMTokenUsagePerOrgUnitClusterMinVersion is the first cluster version that records the per-pod vLLM token counters.
+	VLLMTokenUsagePerOrgUnitClusterMinVersion = "3.1.0"
 
 	maxAllowedMetricsInRequest = 10
 )
 
 var metricsOnlySupportedFromVersion = map[api.OrgUnitMetricType]string{
-	api.ORGUNITMETRICTYPE_GPU_MEMORY_UTILIZATION: GpuMemoryUtilizationPerOrgUnitClusterMinVersion,
+	api.ORGUNITMETRICTYPE_GPU_MEMORY_UTILIZATION:       GpuMemoryUtilizationPerOrgUnitClusterMinVersion,
+	api.ORGUNITMETRICTYPE_VLLM_PROMPT_TOKENS_TOTAL:     VLLMTokenUsagePerOrgUnitClusterMinVersion,
+	api.ORGUNITMETRICTYPE_VLLM_GENERATION_TOKENS_TOTAL: VLLMTokenUsagePerOrgUnitClusterMinVersion,
+}
+
+var vllmTokenUsageMetricNames = map[api.OrgUnitMetricType]runaimetrics.VLLMTokenUsageMetricName{
+	api.ORGUNITMETRICTYPE_VLLM_PROMPT_TOKENS_TOTAL:     runaimetrics.VLLMPromptTokensTotal,
+	api.ORGUNITMETRICTYPE_VLLM_GENERATION_TOKENS_TOTAL: runaimetrics.VLLMGenerationTokensTotal,
 }
 
 var rankingMetricsOnlySupportedFromVersion = map[api.RankingMetricType]string{
@@ -44,6 +54,20 @@ var rankingMetricsOnlySupportedFromVersion = map[api.RankingMetricType]string{
 func ValidateRequestedMetrics(metricTypesLen int) *api.Error {
 	if metricTypesLen > maxAllowedMetricsInRequest {
 		return api.NewError(http.StatusBadRequest, fmt.Sprintf("Too many metrics requested. Max allowed is %d", maxAllowedMetricsInRequest), nil)
+	}
+
+	return nil
+}
+
+func validateVLLMTokenUsagePeriod(metricTypes []api.OrgUnitMetricType, start time.Time, end time.Time) error {
+	requested := slices.ContainsFunc(metricTypes, func(metricType api.OrgUnitMetricType) bool {
+		_, ok := vllmTokenUsageMetricNames[metricType]
+		return ok
+	})
+	// metrics-service passes the period to Prometheus in whole seconds, so a shorter period
+	// would become an empty range.
+	if requested && end.Sub(start) < time.Second {
+		return fmt.Errorf("end must be at least one second later than start for vLLM token usage metrics")
 	}
 
 	return nil
@@ -154,6 +178,26 @@ func QueryProjectMetric(ctx context.Context,
 				NodePool:   nodePoolFilter,
 				Department: departmentsFilter,
 			},
+		}
+	case api.ORGUNITMETRICTYPE_VLLM_PROMPT_TOKENS_TOTAL, api.ORGUNITMETRICTYPE_VLLM_GENERATION_TOKENS_TOTAL:
+		name := vllmTokenUsageMetricNames[metricType]
+		if projectName != nil && *projectName != "" {
+			metric = runaimetrics.RunaiVLLMTokenUsagePerProjectMetric{
+				Name: name,
+				Filters: runaimetrics.RunaiVLLMTokenUsagePerProjectFilters{
+					ClusterId:  clusterFilter,
+					Department: departmentsFilter,
+					Project:    projectsFilter,
+				},
+			}
+		} else {
+			metric = runaimetrics.RunaiVLLMTokenUsagePerDepartmentMetric{
+				Name: name,
+				Filters: runaimetrics.RunaiVLLMTokenUsagePerDepartmentFilters{
+					ClusterId:  clusterFilter,
+					Department: departmentsFilter,
+				},
+			}
 		}
 	case api.ORGUNITMETRICTYPE_WORKLOADS_COUNT:
 		metricGroupBy := metrics_client.GroupByDepartment

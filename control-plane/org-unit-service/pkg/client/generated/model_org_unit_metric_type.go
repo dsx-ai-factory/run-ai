@@ -18,22 +18,24 @@ import (
 	"fmt"
 )
 
-// OrgUnitMetricType Specify which metric data to request.
+// OrgUnitMetricType Specify which metric data to request.  The vLLM token usage metrics require cluster version 3.1 or later. Each returns one value for the requested `start` to `end` period, so `numberOfSamples` and `nodepoolName` do not apply. The period must be at least one second. If no vLLM inference workloads ran in the period, the measurement has no values.  - `VLLM_PROMPT_TOKENS_TOTAL` - Input tokens processed in the period by the vLLM inference workloads of the project or department, including cached input tokens. - `VLLM_GENERATION_TOKENS_TOTAL` - Output tokens generated in the period by the vLLM inference workloads of the project or department.
 type OrgUnitMetricType string
 
 // List of OrgUnitMetricType
 const (
-	ORGUNITMETRICTYPE_GPU_QUOTA                 OrgUnitMetricType = "GPU_QUOTA"
-	ORGUNITMETRICTYPE_CPU_QUOTA_MILLICORES      OrgUnitMetricType = "CPU_QUOTA_MILLICORES"
-	ORGUNITMETRICTYPE_CPU_MEMORY_QUOTA_MB       OrgUnitMetricType = "CPU_MEMORY_QUOTA_MB"
-	ORGUNITMETRICTYPE_GPU_ALLOCATION            OrgUnitMetricType = "GPU_ALLOCATION"
-	ORGUNITMETRICTYPE_CPU_ALLOCATION_MILLICORES OrgUnitMetricType = "CPU_ALLOCATION_MILLICORES"
-	ORGUNITMETRICTYPE_CPU_MEMORY_ALLOCATION_MB  OrgUnitMetricType = "CPU_MEMORY_ALLOCATION_MB"
-	ORGUNITMETRICTYPE_GPU_MEMORY_UTILIZATION    OrgUnitMetricType = "GPU_MEMORY_UTILIZATION"
-	ORGUNITMETRICTYPE_GPU_UTILIZATION           OrgUnitMetricType = "GPU_UTILIZATION"
-	ORGUNITMETRICTYPE_CPU_UTILIZATION           OrgUnitMetricType = "CPU_UTILIZATION"
-	ORGUNITMETRICTYPE_CPU_MEMORY_UTILIZATION    OrgUnitMetricType = "CPU_MEMORY_UTILIZATION"
-	ORGUNITMETRICTYPE_WORKLOADS_COUNT           OrgUnitMetricType = "WORKLOADS_COUNT"
+	ORGUNITMETRICTYPE_GPU_QUOTA                    OrgUnitMetricType = "GPU_QUOTA"
+	ORGUNITMETRICTYPE_CPU_QUOTA_MILLICORES         OrgUnitMetricType = "CPU_QUOTA_MILLICORES"
+	ORGUNITMETRICTYPE_CPU_MEMORY_QUOTA_MB          OrgUnitMetricType = "CPU_MEMORY_QUOTA_MB"
+	ORGUNITMETRICTYPE_GPU_ALLOCATION               OrgUnitMetricType = "GPU_ALLOCATION"
+	ORGUNITMETRICTYPE_CPU_ALLOCATION_MILLICORES    OrgUnitMetricType = "CPU_ALLOCATION_MILLICORES"
+	ORGUNITMETRICTYPE_CPU_MEMORY_ALLOCATION_MB     OrgUnitMetricType = "CPU_MEMORY_ALLOCATION_MB"
+	ORGUNITMETRICTYPE_GPU_MEMORY_UTILIZATION       OrgUnitMetricType = "GPU_MEMORY_UTILIZATION"
+	ORGUNITMETRICTYPE_GPU_UTILIZATION              OrgUnitMetricType = "GPU_UTILIZATION"
+	ORGUNITMETRICTYPE_CPU_UTILIZATION              OrgUnitMetricType = "CPU_UTILIZATION"
+	ORGUNITMETRICTYPE_CPU_MEMORY_UTILIZATION       OrgUnitMetricType = "CPU_MEMORY_UTILIZATION"
+	ORGUNITMETRICTYPE_WORKLOADS_COUNT              OrgUnitMetricType = "WORKLOADS_COUNT"
+	ORGUNITMETRICTYPE_VLLM_PROMPT_TOKENS_TOTAL     OrgUnitMetricType = "VLLM_PROMPT_TOKENS_TOTAL"
+	ORGUNITMETRICTYPE_VLLM_GENERATION_TOKENS_TOTAL OrgUnitMetricType = "VLLM_GENERATION_TOKENS_TOTAL"
 )
 
 // All allowed values of OrgUnitMetricType enum
@@ -49,6 +51,8 @@ var AllowedOrgUnitMetricTypeEnumValues = []OrgUnitMetricType{
 	"CPU_UTILIZATION",
 	"CPU_MEMORY_UTILIZATION",
 	"WORKLOADS_COUNT",
+	"VLLM_PROMPT_TOKENS_TOTAL",
+	"VLLM_GENERATION_TOKENS_TOTAL",
 }
 
 func (v *OrgUnitMetricType) UnmarshalJSON(src []byte) error {

@@ -25,6 +25,10 @@
 
 * `WORKLOADS_COUNT` (value: `"WORKLOADS_COUNT"`)
 
+* `VLLM_PROMPT_TOKENS_TOTAL` (value: `"VLLM_PROMPT_TOKENS_TOTAL"`)
+
+* `VLLM_GENERATION_TOKENS_TOTAL` (value: `"VLLM_GENERATION_TOKENS_TOTAL"`)
+
 
 [[Back to Model list]](../README.md#documentation-for-models) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to README]](../README.md)
 
