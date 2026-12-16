@@ -18,7 +18,11 @@ import { Action, ResourceType } from "@/swagger-models/authorization-client";
 import NodePoolApp from "../node-pool-app.vue";
 import NodePoolEdit from "./node-pool-edit.vue";
 import { NODE_POOL_ROUTE_NAMES } from "@/router/node-pool.routes/node-pool.routes.names";
+import type { Nodepool } from "@/swagger-models/cluster-service-client";
 import { clusterService } from "@/services/control-plane/cluster.service/cluster.service";
+vi.mock("@/services/control-plane/org-unit-settings.service/org-unit-settings.service", () => ({
+  orgUnitSettingsService: { getLimitQuotaOverSubscription: vi.fn().mockResolvedValue({ value: false }) },
+}));
 vi.mock("@/services/control-plane/cluster.service/cluster.service", () => ({
   clusterService: {
     getNodepool: vi.fn().mockResolvedValue({ id: "saved", name: "saved-pool", clusterId: "cluster" }),
@@ -127,6 +131,91 @@ describe("shared node pool new/edit entry", () => {
       wrapper.unmount();
     }
   });
+
+  it.each(["identity", "creation"])(
+    "keeps the loaded pool visible when entering Scheduling from %s while the next read is pending",
+    async (from) => {
+      const pool = {
+        id: "training",
+        name: "training",
+        clusterId: "cluster",
+        clusterName: "Cluster A",
+        description: "confirmed description",
+        phase: "Ready",
+        status: { nodes: ["worker"] },
+        gpuTypes: [{ type: "H100", totalDevices: 8 }],
+      } as Nodepool;
+      const router = createRouter({
+        history: createMemoryHistory(),
+        routes: [
+          { path: "/node-pools/new", name: NODE_POOL_ROUTE_NAMES.NODE_POOL_NEW, component: NodePoolEdit },
+          { path: "/node-pools/edit/:id", name: NODE_POOL_ROUTE_NAMES.NODE_POOL_EDIT, component: NodePoolEdit },
+        ],
+      });
+      await router.push(from === "identity" ? "/node-pools/edit/training" : "/node-pools/new");
+      const read = vi.mocked(clusterService.getNodepool);
+      if (from === "identity") {
+        read.mockResolvedValueOnce({ ...pool, description: "original" });
+        vi.mocked(clusterService.patchNodepool).mockResolvedValueOnce(pool);
+      }
+      // Any further pool read stays pending so a full-page loading flash cannot be missed.
+      read.mockImplementation(() => new Promise(() => {}));
+      const pinia = createTestingPinia({ createSpy: vi.fn });
+      vi.mocked(usePermissionStore(pinia).hasPermission).mockImplementation(
+        (resource) => resource === ResourceType.Nodepools,
+      );
+      const wrapper = mount(NodePoolApp, {
+        global: {
+          plugins: [[Quasar, { plugins: { Notify } }], pinia, router],
+          stubs: {
+            NodePoolEditFormV2: {
+              name: "NodePoolEditFormV2",
+              emits: ["created", "leave-approved"],
+              template: "<div />",
+            },
+            ExploreNewExperienceDialog: true,
+            NodePoolDepartmentTable: true,
+            NetworkTopologySelection: true,
+          },
+        },
+      });
+      try {
+        if (from === "identity") {
+          await vi.waitFor(() => expect(wrapper.find('[aid="identity-save-continue"]').exists()).toBe(true));
+          await wrapper.get("textarea").setValue(pool.description);
+          await wrapper.get('[aid="identity-save-continue"]').trigger("click");
+        } else {
+          const form = wrapper.getComponent({ name: "NodePoolEditFormV2" });
+          form.vm.$emit("leave-approved");
+          form.vm.$emit("created", pool, {}, "continue");
+        }
+        await vi.waitFor(() => expect(router.currentRoute.value.query.stepName).toBe("scheduling"));
+        await flushPromises();
+        expect(wrapper.find(".runai-default-loader").exists()).toBe(false);
+        expect(wrapper.get('[aria-current="step"]').attributes("aria-label")).toBe("Scheduling mode");
+        expect(wrapper.get('[aid="pool-gpu-capacity"]').text()).toContain("8 GPUs");
+        expect(wrapper.get(".resource-rows").text()).toContain("H100");
+        await router.push("/node-pools/edit/training?stepName=topology");
+        await flushPromises();
+        expect(wrapper.get('[aria-current="step"]').attributes("aria-label")).toBe("Topology & placement");
+        expect(wrapper.get(".resource-rows").text()).toContain("H100");
+        await router.push("/node-pools/edit/training?stepName=identity");
+        await flushPromises();
+        expect(wrapper.get('[aria-current="step"]').attributes("aria-label")).toBe("Cluster & name");
+        expect(wrapper.get(".resource-rows").text()).toContain("H100");
+        expect(wrapper.get<HTMLTextAreaElement>("textarea").element.value).toBe(pool.description);
+        await router.push("/node-pools/edit/another");
+        await flushPromises();
+        expect(wrapper.find(".runai-default-loader").exists()).toBe(true);
+        expect(wrapper.text()).not.toContain("H100");
+        expect(wrapper.text()).not.toContain("Cluster A");
+        expect(read).toHaveBeenCalledWith("another");
+      } finally {
+        wrapper.unmount();
+        read.mockReset();
+      }
+    },
+  );
 
   it("loads the saved pool when Create & continue navigates from new to edit", async () => {
     const router = createRouter({

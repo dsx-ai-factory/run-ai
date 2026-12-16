@@ -4,7 +4,13 @@
 -->
 
 <template>
-  <runai-section :title="title" :tooltip-text="titleTooltip" :tooltip-width="titleTooltipWidth" tooltip-position="right">
+  <runai-section
+    :title="$slots.title ? undefined : title"
+    :tooltip-text="titleTooltip"
+    :tooltip-width="titleTooltipWidth"
+    tooltip-position="right"
+  >
+    <slot v-if="title" name="title" :title="title" />
     <div v-if="showSearch" class="q-pl-sm q-pr-md q-pb-sm sticky-search w-25">
       <q-input v-model="searchTerm" type="search" dense placeholder="Search...">
         <template v-slot:prepend>
