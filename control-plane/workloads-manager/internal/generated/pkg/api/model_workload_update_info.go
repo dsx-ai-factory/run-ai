@@ -20,7 +20,7 @@ var dummyWorkloadUpdateInfo = runaihttp.AssertPattern
 
 ////////////////////////// RUNAI END ////////////////////////////
 
-// WorkloadUpdateInfo - Update tracking for a public YAML workload.
+// WorkloadUpdateInfo - Tracks configuration updates for workloads submitted through the public YAML API.
 type WorkloadUpdateInfo struct {
 
 	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////

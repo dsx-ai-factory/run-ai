@@ -48,6 +48,11 @@ type Config struct {
 	// then: where capture pods must run without the profile, so must the
 	// replicas restored from them.
 	SnapshotSeccompProfileApplied bool `mapstructure:"SNAPSHOT_SECCOMP_PROFILE_APPLIED"`
+
+	// SnapshotVersion is the installed Snapshot release, which decides the
+	// profiles a workload can be captured with. The operator reads it off the
+	// Snapshot operator's Deployment; empty when it couldn't.
+	SnapshotVersion string `mapstructure:"SNAPSHOT_VERSION"`
 }
 
 // SetDefaults applies defaults to c.
