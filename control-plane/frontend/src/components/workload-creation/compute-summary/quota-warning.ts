@@ -64,6 +64,7 @@ export function quotaWarning(estimate: TComputeEstimate, allowPreemptible: boole
   // can prevent scaling permanently, even after other workloads release their GPUs.
   const maximumRemaining = quota.limit - quota.knownAllocated;
   if (
+    !nonPreemptible &&
     quota.overQuotaAllowed &&
     (dependsOnGpuModel(startup, maximumRemaining) || dependsOnGpuModel(max, maximumRemaining))
   )

@@ -96,6 +96,18 @@ describe("project quota warnings", () => {
     expect(warning({ compute }, { ...missing, limit: 3 })).toContain("may be pending or preempted");
   });
 
+  it.each([undefined, 0])(
+    "keeps a non-preemptible request pending without a guarantee when allocated is %s",
+    (allocated) => {
+      const compute = { gpuDevicesRequest: 4, gpuRequestType: GpuRequestType.Memory, gpuMemoryRequest: "30G" };
+      const quota = { guaranteed: 0, limit: 2, allocated };
+      expect(warning({ compute, ...nonPreemptible }, quota)).toBe(
+        "The project has no guaranteed quota in the selected node pools. The workload will remain pending. Select node pools with guaranteed quota.",
+      );
+      expect(warning({ compute, preemptibility: Preemptibility.Preemptible }, quota)).toContain("GPU model");
+    },
+  );
+
   it("checks the cheapest startup and maximum separately when memory varies by card", () => {
     const compute = { gpuDevicesRequest: 4, gpuRequestType: GpuRequestType.Memory, gpuMemoryRequest: "30G" };
     const scaled = (minReplicas: number, maxReplicas: number, limit: number) =>
