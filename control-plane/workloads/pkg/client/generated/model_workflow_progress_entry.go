@@ -25,7 +25,7 @@ var _ MappedNullable = &WorkflowProgressEntry{}
 
 // WorkflowProgressEntry A group of a workflow, an attempt of the group, or a task of the attempt, with its status.
 type WorkflowProgressEntry struct {
-	// The name of the entry's group, then the number of its attempt in parentheses, then the name of its task after a dot, such as train(1).worker, where the attempt is the same as the entry's attempt, starting at 1. A group's path is its name, and a task that has no attempt yet has no number in its path, such as train.worker.
+	// The name of the entry's group, then the number of an attempt in parentheses, then the name of a task after a dot. A group's path is its name, such as train. An attempt's path adds the attempt's number, which starts at 1, such as train(1), and is the same as the attempt field, which only an attempt's entry has. A task's path adds the task's name to its attempt's path, such as train(1).worker, and a task that has no attempt yet has no number in its path, such as train.worker.
 	Path string                    `json:"path"`
 	Type WorkflowProgressEntryType `json:"type"`
 	// The name of the group or the task. An attempt has the name of its group.

@@ -23655,7 +23655,7 @@ export interface WorkflowPlacementProfile {
  */
 export interface WorkflowProgressEntry {
     /**
-     * The name of the entry\'s group, then the number of its attempt in parentheses, then the name of its task after a dot, such as train(1).worker, where the attempt is the same as the entry\'s attempt, starting at 1. A group\'s path is its name, and a task that has no attempt yet has no number in its path, such as train.worker. 
+     * The name of the entry\'s group, then the number of an attempt in parentheses, then the name of a task after a dot. A group\'s path is its name, such as train. An attempt\'s path adds the attempt\'s number, which starts at 1, such as train(1), and is the same as the attempt field, which only an attempt\'s entry has. A task\'s path adds the task\'s name to its attempt\'s path, such as train(1).worker, and a task that has no attempt yet has no number in its path, such as train.worker. 
      * @type {string}
      * @memberof WorkflowProgressEntry
      */
@@ -23740,7 +23740,7 @@ export interface WorkflowProgressEntry {
     'action'?: string | null;
 }
 /**
- * The status of the entry. NotStarted - the group or the task hasn\'t started yet. Pending - the entry was created, and waits for resources or for its pods to start. Running - the entry is running. Completed - the entry ended successfully. Failed - the entry ended with a failure. Omitted - the group won\'t run, since a group that it depends on failed. Preempted - the task was preempted. 
+ * The status of the entry. NotStarted - the group or the task hasn\'t started yet. Pending - the entry was created, and waits for resources or for its pods to start. Running - the entry is running. Completed - the entry ended successfully. Failed - the entry ended with a failure. Omitted - the group won\'t run, since a group that it depends on failed. Preempted - reserved for a task that was preempted. A preempted task is currently reported as Failed. 
  * @export
  * @enum {string}
  */

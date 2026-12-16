@@ -4,7 +4,7 @@
 
 Name | Type | Description | Notes
 ------------ | ------------- | ------------- | -------------
-**Path** | **string** | The name of the entry&#39;s group, then the number of its attempt in parentheses, then the name of its task after a dot, such as train(1).worker, where the attempt is the same as the entry&#39;s attempt, starting at 1. A group&#39;s path is its name, and a task that has no attempt yet has no number in its path, such as train.worker.  | 
+**Path** | **string** | The name of the entry&#39;s group, then the number of an attempt in parentheses, then the name of a task after a dot. A group&#39;s path is its name, such as train. An attempt&#39;s path adds the attempt&#39;s number, which starts at 1, such as train(1), and is the same as the attempt field, which only an attempt&#39;s entry has. A task&#39;s path adds the task&#39;s name to its attempt&#39;s path, such as train(1).worker, and a task that has no attempt yet has no number in its path, such as train.worker.  | 
 **Type** | [**WorkflowProgressEntryType**](WorkflowProgressEntryType.md) |  | 
 **Name** | **string** | The name of the group or the task. An attempt has the name of its group. | 
 **ParentPath** | Pointer to **NullableString** | The path of the group of an attempt, or of the attempt of a task. A task that has no attempt yet has its group as its parent.  | [optional] 
