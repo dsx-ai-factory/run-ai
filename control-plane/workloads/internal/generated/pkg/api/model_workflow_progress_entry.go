@@ -28,7 +28,7 @@ var dummyWorkflowProgressEntry = runaihttp.AssertPattern
 // WorkflowProgressEntry - A group of a workflow, an attempt of the group, or a task of the attempt, with its status.
 type WorkflowProgressEntry struct {
 
-	// The name of the entry's group, then the index of its attempt in parentheses, then the name of its task after a dot, such as train(1).worker, where an attempt's index starts at 0. A group's path is its name, and a task that has no attempt yet has no index in its path, such as train.worker.
+	// The name of the entry's group, then the number of its attempt in parentheses, then the name of its task after a dot, such as train(1).worker, where the attempt is the same as the entry's attempt, starting at 1. A group's path is its name, and a task that has no attempt yet has no number in its path, such as train.worker.
 	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
 	//Path string `json:"path"`
 	Path string `json:"path" gorm:"not null;"`
@@ -63,10 +63,9 @@ type WorkflowProgressEntry struct {
 	Attempt *int32 `json:"attempt,omitempty" gorm:""`
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
 
-	// The status of the entry.
 	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
-	//Status string `json:"status"`
-	Status string `json:"status" gorm:"not null;"`
+	//Status WorkflowProgressEntryStatus `json:"status"`
+	Status WorkflowProgressEntryStatus `json:"status" gorm:"not null;"`
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
 
 	// The reason for the status, if any.
@@ -87,7 +86,7 @@ type WorkflowProgressEntry struct {
 	FinishedAt *time.Time `json:"finishedAt,omitempty" gorm:""`
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
 
-	// The ID of the pod of a task.
+	// The ID of the pod of a task. Each attempt of a task is also a workload of its own, whose ID is the ID of its pod.
 	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
 	//PodId *string `json:"podId,omitempty"`
 	PodId *string `json:"podId,omitempty" gorm:""`
@@ -105,7 +104,7 @@ type WorkflowProgressEntry struct {
 	ExitCode *int32 `json:"exitCode,omitempty" gorm:""`
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
 
-	// The action that a task's exit code asks for, such as COMPLETE, FAIL or RESCHEDULE.
+	// The action that a task's exit code asks for. COMPLETE - the exit code is 0 or one of the task's successExitCodes. RESCHEDULE - the exit code is one of the task's retry.onExitCodes, or the task was stopped, such as when it was preempted, so it's retried while it has retries left. FAIL - any other exit code.
 	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
 	//Action *string `json:"action,omitempty"`
 	Action *string `json:"action,omitempty" gorm:""`
@@ -178,11 +177,12 @@ func AssertWorkflowProgressEntryConstraints(obj WorkflowProgressEntry) error {
 
 	//////////////////////// RUNAI END //////////////////////////
 	//////////////////////// RUNAI START (18.2) //////////////////////////
-	if maxLengthErr := runaihttp.AssertMaxLength(obj.Status, "Status", 63); maxLengthErr != nil {
-		return &ParsingError{Param: "Status", Err: maxLengthErr}
-	}
 	//////////////////////// RUNAI END //////////////////////////
 	//////////////////////// RUNAI START (2.1) //////////////////////////
+
+	if okValue := obj.Status.IsValid(); !okValue {
+		return &UnsupportedValueError{Field: "Status", Value: string(obj.Status)}
+	}
 
 	//////////////////////// RUNAI END //////////////////////////
 	//////////////////////// RUNAI START (18.2) //////////////////////////

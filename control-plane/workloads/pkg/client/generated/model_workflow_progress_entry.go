@@ -25,7 +25,7 @@ var _ MappedNullable = &WorkflowProgressEntry{}
 
 // WorkflowProgressEntry A group of a workflow, an attempt of the group, or a task of the attempt, with its status.
 type WorkflowProgressEntry struct {
-	// The name of the entry's group, then the index of its attempt in parentheses, then the name of its task after a dot, such as train(1).worker, where an attempt's index starts at 0. A group's path is its name, and a task that has no attempt yet has no index in its path, such as train.worker.
+	// The name of the entry's group, then the number of its attempt in parentheses, then the name of its task after a dot, such as train(1).worker, where the attempt is the same as the entry's attempt, starting at 1. A group's path is its name, and a task that has no attempt yet has no number in its path, such as train.worker.
 	Path string                    `json:"path"`
 	Type WorkflowProgressEntryType `json:"type"`
 	// The name of the group or the task. An attempt has the name of its group.
@@ -35,22 +35,21 @@ type WorkflowProgressEntry struct {
 	// The paths of the groups that a group depends on, which are the groups' names.
 	DependsOn []string `json:"dependsOn,omitempty"`
 	// The number of an attempt, starting at 1.
-	Attempt NullableInt32 `json:"attempt,omitempty"`
-	// The status of the entry.
-	Status string `json:"status"`
+	Attempt NullableInt32               `json:"attempt,omitempty"`
+	Status  WorkflowProgressEntryStatus `json:"status"`
 	// The reason for the status, if any.
 	Message NullableString `json:"message,omitempty"`
 	// The time that the entry started.
 	StartedAt NullableTime `json:"startedAt,omitempty"`
 	// The time that the entry ended.
 	FinishedAt NullableTime `json:"finishedAt,omitempty"`
-	// The ID of the pod of a task.
+	// The ID of the pod of a task. Each attempt of a task is also a workload of its own, whose ID is the ID of its pod.
 	PodId NullableString `json:"podId,omitempty"`
 	// The name of the node that the pod of a task runs on.
 	NodeName NullableString `json:"nodeName,omitempty"`
 	// The exit code of a task's command.
 	ExitCode NullableInt32 `json:"exitCode,omitempty"`
-	// The action that a task's exit code asks for, such as COMPLETE, FAIL or RESCHEDULE.
+	// The action that a task's exit code asks for. COMPLETE - the exit code is 0 or one of the task's successExitCodes. RESCHEDULE - the exit code is one of the task's retry.onExitCodes, or the task was stopped, such as when it was preempted, so it's retried while it has retries left. FAIL - any other exit code.
 	Action NullableString `json:"action,omitempty"`
 }
 
@@ -60,7 +59,7 @@ type _WorkflowProgressEntry WorkflowProgressEntry
 // This constructor will assign default values to properties that have it defined,
 // and makes sure properties required by API are set, but the set of arguments
 // will change when the set of required properties is changed
-func NewWorkflowProgressEntry(path string, type_ WorkflowProgressEntryType, name string, status string) *WorkflowProgressEntry {
+func NewWorkflowProgressEntry(path string, type_ WorkflowProgressEntryType, name string, status WorkflowProgressEntryStatus) *WorkflowProgressEntry {
 	this := WorkflowProgressEntry{}
 	this.Path = path
 	this.Type = type_
@@ -269,9 +268,9 @@ func (o *WorkflowProgressEntry) UnsetAttempt() {
 }
 
 // GetStatus returns the Status field value
-func (o *WorkflowProgressEntry) GetStatus() string {
+func (o *WorkflowProgressEntry) GetStatus() WorkflowProgressEntryStatus {
 	if o == nil {
-		var ret string
+		var ret WorkflowProgressEntryStatus
 		return ret
 	}
 
@@ -280,7 +279,7 @@ func (o *WorkflowProgressEntry) GetStatus() string {
 
 // GetStatusOk returns a tuple with the Status field value
 // and a boolean to check if the value has been set.
-func (o *WorkflowProgressEntry) GetStatusOk() (*string, bool) {
+func (o *WorkflowProgressEntry) GetStatusOk() (*WorkflowProgressEntryStatus, bool) {
 	if o == nil {
 		return nil, false
 	}
@@ -288,7 +287,7 @@ func (o *WorkflowProgressEntry) GetStatusOk() (*string, bool) {
 }
 
 // SetStatus sets field value
-func (o *WorkflowProgressEntry) SetStatus(v string) {
+func (o *WorkflowProgressEntry) SetStatus(v WorkflowProgressEntryStatus) {
 	o.Status = v
 }
 

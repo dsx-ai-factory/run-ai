@@ -12151,7 +12151,7 @@ export interface ManifestSnapshotResponse {
     'configuration'?: string;
 }
 /**
- *
+ * 
  * @export
  * @interface MasterSpec
  */
@@ -19809,7 +19809,7 @@ export interface TaskExitCodeRange {
     'to'?: number | null;
 }
 /**
- * When and how many times the task is retried. Each retry runs the task again as a new attempt. Retrying a task that decides its group\'s result restarts the whole group.
+ * When and how many times the task is retried. Each retry runs the task again as a new attempt. Only the task of a group with a single task can have a retry.
  * @export
  * @interface TaskRetry
  */
@@ -23655,7 +23655,7 @@ export interface WorkflowPlacementProfile {
  */
 export interface WorkflowProgressEntry {
     /**
-     * The name of the entry\'s group, then the index of its attempt in parentheses, then the name of its task after a dot, such as train(1).worker, where an attempt\'s index starts at 0. A group\'s path is its name, and a task that has no attempt yet has no index in its path, such as train.worker. 
+     * The name of the entry\'s group, then the number of its attempt in parentheses, then the name of its task after a dot, such as train(1).worker, where the attempt is the same as the entry\'s attempt, starting at 1. A group\'s path is its name, and a task that has no attempt yet has no number in its path, such as train.worker. 
      * @type {string}
      * @memberof WorkflowProgressEntry
      */
@@ -23691,11 +23691,11 @@ export interface WorkflowProgressEntry {
      */
     'attempt'?: number | null;
     /**
-     * The status of the entry.
-     * @type {string}
+     * 
+     * @type {WorkflowProgressEntryStatus}
      * @memberof WorkflowProgressEntry
      */
-    'status': string;
+    'status': WorkflowProgressEntryStatus;
     /**
      * The reason for the status, if any.
      * @type {string}
@@ -23715,7 +23715,7 @@ export interface WorkflowProgressEntry {
      */
     'finishedAt'?: string | null;
     /**
-     * The ID of the pod of a task.
+     * The ID of the pod of a task. Each attempt of a task is also a workload of its own, whose ID is the ID of its pod. 
      * @type {string}
      * @memberof WorkflowProgressEntry
      */
@@ -23733,12 +23733,31 @@ export interface WorkflowProgressEntry {
      */
     'exitCode'?: number | null;
     /**
-     * The action that a task\'s exit code asks for, such as COMPLETE, FAIL or RESCHEDULE.
+     * The action that a task\'s exit code asks for. COMPLETE - the exit code is 0 or one of the task\'s successExitCodes. RESCHEDULE - the exit code is one of the task\'s retry.onExitCodes, or the task was stopped, such as when it was preempted, so it\'s retried while it has retries left. FAIL - any other exit code. 
      * @type {string}
      * @memberof WorkflowProgressEntry
      */
     'action'?: string | null;
 }
+/**
+ * The status of the entry. NotStarted - the group or the task hasn\'t started yet. Pending - the entry was created, and waits for resources or for its pods to start. Running - the entry is running. Completed - the entry ended successfully. Failed - the entry ended with a failure. Omitted - the group won\'t run, since a group that it depends on failed. Preempted - the task was preempted. 
+ * @export
+ * @enum {string}
+ */
+
+export const WorkflowProgressEntryStatus = {
+    NotStarted: 'NotStarted',
+    Pending: 'Pending',
+    Running: 'Running',
+    Completed: 'Completed',
+    Failed: 'Failed',
+    Omitted: 'Omitted',
+    Preempted: 'Preempted'
+} as const;
+
+export type WorkflowProgressEntryStatus = typeof WorkflowProgressEntryStatus[keyof typeof WorkflowProgressEntryStatus];
+
+
 /**
  * Whether the entry is a group, an attempt of a group, or a task of an attempt.
  * @export
@@ -23936,7 +23955,7 @@ export interface WorkflowS3StorageRef {
     'output'?: WorkflowS3StorageRefOutput | null;
 }
 /**
- * The folder in which the task writes its output. Its files are kept in the storage, in a folder of the task\'s own.
+ * The folder in which the task writes its output. When the task ends, its files are copied to the storage\'s bucket, under <namespace>/<workflow>/<group>/<task>/0/, where the namespace is the project\'s namespace. Every attempt of the task copies its files to the same folder.
  * @export
  * @interface WorkflowS3StorageRefOutput
  */
@@ -24067,13 +24086,13 @@ export interface WorkflowStorageProfile {
  */
 export interface WorkflowStorageRefInput {
     /**
-     * The name of the group. It must be unique in the workflow, begin with a letter, and end with a letter or a digit. (mandatory)
+     * The group of the task whose output the task reads. It must be a group that the task\'s group depends on, directly or through other groups. (mandatory)
      * @type {string}
      * @memberof WorkflowStorageRefInput
      */
     'group'?: string | null;
     /**
-     * The name of the task. It must be unique in its group, begin with a letter, and end with a letter or a digit. It can be omitted in a group with a single task, which then takes the group\'s name.
+     * The task whose output the task reads, which must have an output in the same storage. It can be omitted when the group has a single task.
      * @type {string}
      * @memberof WorkflowStorageRefInput
      */
@@ -26529,7 +26548,7 @@ export interface WorkloadSyncFields {
      */
     'conditions'?: Array<Condition>;
     /**
-     *
+     * 
      * @type {WorkloadSyncFieldsUpdateResult}
      * @memberof WorkloadSyncFields
      */
@@ -26723,19 +26742,19 @@ export interface WorkloadSyncFieldsTopology {
     'requiredPlacement'?: string;
 }
 /**
- *
+ * 
  * @export
  * @interface WorkloadSyncFieldsUpdateResult
  */
 export interface WorkloadSyncFieldsUpdateResult {
     /**
-     *
+     * 
      * @type {string}
      * @memberof WorkloadSyncFieldsUpdateResult
      */
     'runnerUid': string;
     /**
-     *
+     * 
      * @type {number}
      * @memberof WorkloadSyncFieldsUpdateResult
      */
@@ -26747,19 +26766,19 @@ export interface WorkloadSyncFieldsUpdateResult {
      */
     'observedGeneration'?: number | null;
     /**
-     *
+     * 
      * @type {WorkloadUpdateReportState}
      * @memberof WorkloadSyncFieldsUpdateResult
      */
     'state': WorkloadUpdateReportState;
     /**
-     *
+     * 
      * @type {string}
      * @memberof WorkloadSyncFieldsUpdateResult
      */
     'reason'?: string;
     /**
-     *
+     * 
      * @type {string}
      * @memberof WorkloadSyncFieldsUpdateResult
      */
@@ -27439,13 +27458,13 @@ export interface WorkloadTypesForSync {
  */
 export interface WorkloadUpdateReport {
     /**
-     *
+     * 
      * @type {string}
      * @memberof WorkloadUpdateReport
      */
     'runnerUid': string;
     /**
-     *
+     * 
      * @type {number}
      * @memberof WorkloadUpdateReport
      */
@@ -27457,26 +27476,26 @@ export interface WorkloadUpdateReport {
      */
     'observedGeneration'?: number | null;
     /**
-     *
+     * 
      * @type {WorkloadUpdateReportState}
      * @memberof WorkloadUpdateReport
      */
     'state': WorkloadUpdateReportState;
     /**
-     *
+     * 
      * @type {string}
      * @memberof WorkloadUpdateReport
      */
     'reason'?: string;
     /**
-     *
+     * 
      * @type {string}
      * @memberof WorkloadUpdateReport
      */
     'message'?: string;
 }
 /**
- *
+ * 
  * @export
  * @enum {string}
  */
@@ -35320,7 +35339,7 @@ export class UnifiedApi extends BaseAPI {
 export const WorkflowsApiAxiosParamCreator = function (configuration?: Configuration) {
     return {
         /**
-         * Create a workflow using container related fields.
+         * Create a workflow of groups of tasks. A group starts once the groups that it depends on have completed, and the tasks of a group are scheduled together. 
          * @summary Create a workflow.
          * @param {WorkflowCreationRequest} [workflowCreationRequest] 
          * @param {*} [options] Override http request option.
@@ -35576,7 +35595,7 @@ export const WorkflowsApiFp = function(configuration?: Configuration) {
     const localVarAxiosParamCreator = WorkflowsApiAxiosParamCreator(configuration)
     return {
         /**
-         * Create a workflow using container related fields.
+         * Create a workflow of groups of tasks. A group starts once the groups that it depends on have completed, and the tasks of a group are scheduled together. 
          * @summary Create a workflow.
          * @param {WorkflowCreationRequest} [workflowCreationRequest] 
          * @param {*} [options] Override http request option.
@@ -35655,7 +35674,7 @@ export const WorkflowsApiFactory = function (configuration?: Configuration, base
     const localVarFp = WorkflowsApiFp(configuration)
     return {
         /**
-         * Create a workflow using container related fields.
+         * Create a workflow of groups of tasks. A group starts once the groups that it depends on have completed, and the tasks of a group are scheduled together. 
          * @summary Create a workflow.
          * @param {WorkflowCreationRequest} [workflowCreationRequest] 
          * @param {*} [options] Override http request option.
@@ -35728,7 +35747,7 @@ export const WorkflowsApiFactory = function (configuration?: Configuration, base
  */
 export class WorkflowsApi extends BaseAPI {
     /**
-     * Create a workflow using container related fields.
+     * Create a workflow of groups of tasks. A group starts once the groups that it depends on have completed, and the tasks of a group are scheduled together. 
      * @summary Create a workflow.
      * @param {WorkflowCreationRequest} [workflowCreationRequest] 
      * @param {*} [options] Override http request option.
@@ -41067,7 +41086,7 @@ export const WorkloadsApiAxiosParamCreator = function (configuration?: Configura
             };
         },
         /**
-         *
+         * 
          * @summary Get the archived YAML configuration for a workload and queue count.
          * @param {string} workloadId The  Universally Unique Identifier (UUID) of the workload.
          * @param {number} updateCount Queue count assigned to the archived configuration.
@@ -41098,7 +41117,7 @@ export const WorkloadsApiAxiosParamCreator = function (configuration?: Configura
             await setBearerAuthToObject(localVarHeaderParameter, configuration)
 
 
-
+    
             setSearchParams(localVarUrlObj, localVarQueryParameter);
             let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
             localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
@@ -41876,7 +41895,7 @@ export const WorkloadsApiFp = function(configuration?: Configuration) {
             return createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration);
         },
         /**
-         *
+         * 
          * @summary Get the archived YAML configuration for a workload and queue count.
          * @param {string} workloadId The  Universally Unique Identifier (UUID) of the workload.
          * @param {number} updateCount Queue count assigned to the archived configuration.
@@ -42254,7 +42273,7 @@ export const WorkloadsApiFactory = function (configuration?: Configuration, base
             return localVarFp.internalEnrichOrgUnitRanking(internalEnrichOrgUnitRankingRequest, options).then((request) => request(axios, basePath));
         },
         /**
-         *
+         * 
          * @summary Get the archived YAML configuration for a workload and queue count.
          * @param {string} workloadId The  Universally Unique Identifier (UUID) of the workload.
          * @param {number} updateCount Queue count assigned to the archived configuration.
@@ -42653,7 +42672,7 @@ export class WorkloadsApi extends BaseAPI {
     }
 
     /**
-     *
+     * 
      * @summary Get the archived YAML configuration for a workload and queue count.
      * @param {string} workloadId The  Universally Unique Identifier (UUID) of the workload.
      * @param {number} updateCount Queue count assigned to the archived configuration.
