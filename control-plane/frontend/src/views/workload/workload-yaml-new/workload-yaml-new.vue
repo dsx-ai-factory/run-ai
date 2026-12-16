@@ -92,6 +92,7 @@ import { useRoute } from "vue-router";
 import { useClusterStore } from "@/stores/cluster.store";
 import { useAppStore } from "@/stores/app.store";
 import { useAuthStore } from "@/stores/auth.store";
+import { useSettingStore } from "@/stores/setting.store";
 import { useWorkloadStore } from "@/stores/workload.store";
 
 // Services
@@ -173,6 +174,7 @@ const WorkloadYamlNew = defineComponent({
       clusterStore: useClusterStore(),
       appStore: useAppStore(),
       authStore: useAuthStore(),
+      settingStore: useSettingStore(),
       workloadStore: useWorkloadStore(),
       formRequestToken: 0,
       updateMetadata: null as WorkloadV2Metadata | null,
@@ -339,6 +341,11 @@ const WorkloadYamlNew = defineComponent({
   methods: {
     async initializeForm(): Promise<void> {
       const requestToken = ++this.formRequestToken;
+      // On refresh the route resolves before the authenticated page loads settings.
+      if (!this.settingStore.isYamlSubmissionEnabled) {
+        await this.$router.replace({ name: WORKLOAD_ROUTE_NAMES.WORKLOAD_INDEX });
+        return;
+      }
       if (this.workloadId) {
         await this.loadWorkloadForUpdate(this.workloadId, requestToken);
         return;
