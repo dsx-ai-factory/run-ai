@@ -14,6 +14,7 @@
     <runai-form-wrapper class="compute-resource-form" :form-state="computeModel" :enter-callback="save">
       <q-form ref="elComputeResourceForm">
         <runai-scope-section
+          prevent-top-padding-when-open
           kind-of-asset="compute resource"
           :read-only="!isScopeSelectable || isEditMode"
           :scope-model="scopeModel"

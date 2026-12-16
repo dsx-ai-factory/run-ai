@@ -8,6 +8,7 @@
     class="compute-resources-section"
     label="Compute resources"
     default-opened
+    prevent-top-padding-when-open
     aid="compute-resources-section"
   >
     <template #subheader>
