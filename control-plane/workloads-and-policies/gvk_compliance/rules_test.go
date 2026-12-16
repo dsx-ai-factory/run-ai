@@ -15,20 +15,18 @@ import (
 	"github.com/dsx-ai-factory/run-ai/runai-application-packages/convutils"
 	"github.com/dsx-ai-factory/run-ai/runai-application-packages/testutils"
 	policyApi "github.com/dsx-ai-factory/run-ai/runai-clients/policy-service-client/generated"
+	"github.com/dsx-ai-factory/run-ai/runai-common-packages/runaictx"
 	"github.com/ghodss/yaml"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	"github.com/stretchr/testify/assert"
 )
 
-// policyApplyTestCase selects the input and the expected output file for a
-// single policy execution test case. A single filename is used for both
-// (testing/inputs/<fname>.yaml and testing/expected/<fname>.yaml). The
-// expected file always captures the whole result — the workload after the
-// policy ran plus any validation errors — so mutations performed by
-// set/default enforcements are observable alongside the errors.
+// policyApplyTestCase uses fname for both YAML files unless inputFname is set.
 type policyApplyTestCase struct {
-	fname string
+	fname      string
+	inputFname string
+	idpClaims  map[runaictx.ContextField]string
 	// maxErrors overrides the default error cap for this test case.
 	// Zero means use testMaxErrors.
 	maxErrors int
@@ -85,6 +83,25 @@ type brokenRuleSnapshot struct {
 const testMaxErrors = 100
 
 var policyApplyTests = []TableEntry{
+	Entry("sets UID, GID, and supplemental groups from valid IdP claims", policyApplyTestCase{
+		fname: "set_ids_from_idp_token",
+		idpClaims: map[runaictx.ContextField]string{
+			runaictx.CfUId: "0", runaictx.CfGId: "2001", runaictx.CfSupplementalGroups: "03001, invalid, +3002",
+		},
+	}),
+	Entry("defaults only omitted security fields from IdP claims", policyApplyTestCase{
+		fname: "default_ids_from_idp_token",
+		idpClaims: map[runaictx.ContextField]string{
+			runaictx.CfUId: "1001", runaictx.CfGId: "2001", runaictx.CfSupplementalGroups: "3001,3002",
+		},
+	}),
+	Entry("skips token defaults and their selector paths when claims are unavailable", policyApplyTestCase{
+		fname: "default_ids_without_idp_claims", inputFname: "default_ids_from_idp_token",
+		idpClaims: map[runaictx.ContextField]string{
+			runaictx.CfUId: "invalid", runaictx.CfSupplementalGroups: "[]",
+		},
+	}),
+
 	// image fails options, command fails minLen -> two accumulated errors.
 	Entry("image and command violations", policyApplyTestCase{
 		fname: "image_and_command_violations",
@@ -314,8 +331,11 @@ func gvkFromWorkload(workload map[string]interface{}) (policyApi.GVK, error) {
 func runPolicyApplyTest(tc policyApplyTestCase, basePath string) {
 	testBrief := fmt.Sprintf("fname: %s", tc.fname)
 
-	// Load input.
-	inputYaml, err := testutils.LoadInputFile(tc.fname, basePath)
+	inputName := tc.fname
+	if tc.inputFname != "" {
+		inputName = tc.inputFname
+	}
+	inputYaml, err := testutils.LoadInputFile(inputName, basePath)
 	Expect(err).To(BeNil(), fmt.Sprintf("failed to load %s.yaml", tc.fname))
 
 	var input policyApplyTestInput
@@ -370,7 +390,11 @@ func runPolicyApplyTest(tc policyApplyTestCase, basePath string) {
 		specSelectors = *bd.SpecSelectors
 	}
 
-	apiErrs := RunRulesWithDependencies(context.Background(), input.Workload, resolvedRules, specSelectors, maxErrors, AllCycles)
+	ctx := context.Background()
+	for field, claim := range tc.idpClaims {
+		ctx = context.WithValue(ctx, field, claim)
+	}
+	apiErrs := RunRulesWithDependencies(ctx, input.Workload, resolvedRules, specSelectors, maxErrors, AllCycles)
 
 	// Build the result snapshot. The policy view is echoed back so the
 	// expected file shows what was applied next to the resulting workload.

@@ -139,7 +139,7 @@ func RunRulesWithDependencies(ctx context.Context, manifest map[string]any, rule
 	for _, cycle := range cycles {
 		// Ensure dependencies just before the SET cycle
 		if cycle == CycleSetValues && !dependenciesEnsured && specSelectors != nil {
-			if depErr := ensureDependenciesForRules(manifest, rules, specSelectors); depErr != nil {
+			if depErr := ensureDependenciesForRules(ctx, manifest, rules, specSelectors); depErr != nil {
 				errors = append(errors, depErr)
 				// Continue with other cycles - dependency errors don't block validation
 			}
@@ -162,8 +162,8 @@ func RunRulesWithDependencies(ctx context.Context, manifest map[string]any, rule
 
 // ensureDependenciesForRules builds and ensures all spec selector dependency paths.
 // Returns an error if there's a cycle in the dependency graph (mapping configuration error).
-func ensureDependenciesForRules(manifest map[string]any, rules []ResolvedRule, specSelectors map[string]policyApi.BreakdownSpecSelector) *policyApi.Error {
-	deps := CollectDependencies(rules, specSelectors)
+func ensureDependenciesForRules(ctx context.Context, manifest map[string]any, rules []ResolvedRule, specSelectors map[string]policyApi.BreakdownSpecSelector) *policyApi.Error {
+	deps := CollectDependencies(ctx, rules, specSelectors)
 	if len(deps) == 0 {
 		return nil
 	}
@@ -182,7 +182,7 @@ func ensureDependenciesForRules(manifest map[string]any, rules []ResolvedRule, s
 // It returns the first *policyApi.Error encountered (if any); once an error is
 // produced, the remaining items/enforcements of this rule in this cycle are
 // skipped, and the caller moves on to the next rule.
-func RunRuleCycle(_ context.Context, manifest map[string]any, rule *ResolvedRule, cycle int) *policyApi.Error {
+func RunRuleCycle(ctx context.Context, manifest map[string]any, rule *ResolvedRule, cycle int) *policyApi.Error {
 	relevantEnforcements := enforcementsOfCycle(cycle, *rule)
 	if len(relevantEnforcements) == 0 {
 		return nil
@@ -200,12 +200,16 @@ func RunRuleCycle(_ context.Context, manifest map[string]any, rule *ResolvedRule
 	concreteEnforcements := make([]Enforcement, 0, len(relevantEnforcements))
 
 	for _, enforcement := range relevantEnforcements {
-		concrete := newEnforcement(enforcement)
-		if concrete == nil {
-			LogBrokenRule(rule.rule, "unknown enforcement type on field %s", fieldName)
-			continue
+		concrete, err := newEnforcement(ctx, rule, enforcement)
+		if err != nil {
+			return err
 		}
-		concreteEnforcements = append(concreteEnforcements, concrete)
+		if concrete != nil {
+			concreteEnforcements = append(concreteEnforcements, concrete)
+		}
+	}
+	if len(concreteEnforcements) == 0 {
+		return nil
 	}
 
 	iter := newPathTrackingIter(rule.compiledQuery, rule.pathQuery, manifest, argsValue)
