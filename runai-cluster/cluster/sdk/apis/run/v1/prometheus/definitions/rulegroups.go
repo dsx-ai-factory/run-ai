@@ -1053,7 +1053,7 @@ func DefaultRuleGroups(ruleGroupsConfig *RuleGroupsConfig) []monitoringv1.RuleGr
 			// ============================== NVLink Bandwidth Metrics ==============================
 			{
 				Record: "runai_dcgm_nvlink_bandwidth_total_bytes",
-				Expr:   intstr.FromString(dcgmMetricsRule("DCGM_FI_DEV_NVLINK_BANDWIDTH_TOTAL or DCGM_FI_DEV_NVLINK_THROUGHPUT_BYTES_PER_SECOND/1e6")),
+				Expr:   intstr.FromString(dcgmMetricsRule("DCGM_FI_DEV_NVLINK_BANDWIDTH_TOTAL or DCGM_FI_DEV_NVLINK_THROUGHPUT_BYTES_PER_SECOND/(1024*1000)")),
 			},
 			{
 				Record: "runai_dcgm_nvlink_bandwidth_total_bytes_per_whole_pod_per_gpu",

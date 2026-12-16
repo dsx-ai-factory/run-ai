@@ -82,7 +82,7 @@ func TestDcgmRulesReadOldAndNewExporterNames(t *testing.T) {
 			name:   "NVLink bandwidth: MB/s and bytes per second",
 			record: "runai_dcgm_nvlink_bandwidth_total_bytes",
 			old:    []Input{{Series: `DCGM_FI_DEV_NVLINK_BANDWIDTH_TOTAL{instance="10.0.0.1:9400", UUID="gpu-1", gpu="0", modelName="A100"}`, Values: "1500x3"}},
-			new:    []Input{{Series: `DCGM_FI_DEV_NVLINK_THROUGHPUT_BYTES_PER_SECOND{instance="10.0.0.2:9400", UUID="gpu-2", gpu="0", modelName="A100"}`, Values: "1500000000x3"}},
+			new:    []Input{{Series: `DCGM_FI_DEV_NVLINK_THROUGHPUT_BYTES_PER_SECOND{instance="10.0.0.2:9400", UUID="gpu-2", gpu="0", modelName="A100"}`, Values: "1536000000x3"}},
 			want:   1500,
 		},
 		profilingCase("runai_dcgm_gr_engine_active", "GR_ENGINE_ACTIVE", "GR_ENGINE_UTIL_RATIO"),
