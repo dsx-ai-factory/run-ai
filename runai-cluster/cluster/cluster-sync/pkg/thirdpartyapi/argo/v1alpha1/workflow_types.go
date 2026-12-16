@@ -102,4 +102,11 @@ type NodeStatus struct {
 
 type Outputs struct {
 	ExitCode *string `json:"exitCode,omitempty"`
+	// Parameters include the exit code of the task's command and its action, which the wrapper reports.
+	Parameters []Parameter `json:"parameters,omitempty"`
+}
+
+type Parameter struct {
+	Name  string `json:"name"`
+	Value string `json:"value,omitempty"`
 }

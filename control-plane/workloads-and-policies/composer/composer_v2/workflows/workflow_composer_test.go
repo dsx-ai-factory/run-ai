@@ -127,6 +127,10 @@ var _ = Describe("workflow composer", func() {
 			specFname:     "security",
 			expectedFname: "security",
 		}),
+		Entry("exit codes that the wrapper maps, and a retry only with a limit", composerTest{
+			specFname:     "exit-codes",
+			expectedFname: "exit-codes",
+		}),
 	)
 
 	DescribeTable("requires the GPU optimization setting", func(specFname string, required bool) {
@@ -441,6 +445,26 @@ var _ = Describe("workflow composer", func() {
 		Entry("an input from a task without an output in the storage",
 			"input-from-task-without-outputs",
 			"group 'evaluate', task 'evaluate': storageRef 'data': inputs[0]: task 'monitor' of group 'hil' has no output in storage 'data'",
+		),
+		Entry("a range of exit codes without its last code",
+			"exit-code-range-without-to",
+			"group 'prepare', task 'prepare': successExitCodes[0]: values for 'from' and 'to' must be provided",
+		),
+		Entry("a range of exit codes whose first code is greater than its last",
+			"reversed-exit-code-range",
+			"group 'prepare', task 'prepare': retry.onExitCodes[0]: 'from' 7 can't be greater than 'to' 5",
+		),
+		Entry("a retry on exit code 0",
+			"retry-on-zero-exit-code",
+			"group 'prepare', task 'prepare': retry.onExitCodes can't include 0, which always ends the task as succeeded",
+		),
+		Entry("an exit code that both succeeds and retries",
+			"overlapping-exit-codes",
+			"group 'prepare', task 'prepare': the exit codes 5-7 of retry.onExitCodes and 1-5 of successExitCodes overlap",
+		),
+		Entry("a retry of a task in a group of several tasks",
+			"retry-in-group",
+			"group 'hil', task 'robot': retry is not supported yet in a group of several tasks",
 		),
 	)
 })

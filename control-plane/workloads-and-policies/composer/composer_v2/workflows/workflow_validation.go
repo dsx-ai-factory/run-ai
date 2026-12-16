@@ -206,8 +206,53 @@ func validateTask(group *workloadsApi.WorkflowGroupsInner, taskIndex int, task *
 	if err := validateReservedMetadata(location, task); err != nil {
 		return err
 	}
+	// A group of several tasks will restart as a whole, which isn't supported yet, so its tasks can't retry.
+	if retry := task.GetRetry(); len(group.Tasks) > 1 && (retry.GetLimit() > 0 || len(retry.OnExitCodes) > 0) {
+		return badRequest(location + ": retry is not supported yet in a group of several tasks")
+	}
+	if err := validateExitCodes(location, task); err != nil {
+		return err
+	}
 
 	return validateNoArgoTags(location, task)
+}
+
+// validateExitCodes verifies the ranges of the task's exit codes. Each exit code maps to a single action, so the codes
+// that end the task as succeeded and those that retry it can't overlap, and 0, which always succeeds, can't retry it.
+func validateExitCodes(location string, task *workloadsApi.WorkflowTask) *workloadsApi.Error {
+	retry := task.GetRetry()
+	if err := validateExitCodeRanges(location+": successExitCodes", task.SuccessExitCodes); err != nil {
+		return err
+	}
+	if err := validateExitCodeRanges(location+": retry.onExitCodes", retry.OnExitCodes); err != nil {
+		return err
+	}
+	for _, onExitCode := range retry.OnExitCodes {
+		if onExitCode.GetFrom() == 0 {
+			return badRequest(location + ": retry.onExitCodes can't include 0, which always ends the task as succeeded")
+		}
+		for _, successExitCode := range task.SuccessExitCodes {
+			if onExitCode.GetFrom() <= successExitCode.GetTo() && successExitCode.GetFrom() <= onExitCode.GetTo() {
+				return badRequest(fmt.Sprintf("%s: the exit codes %d-%d of retry.onExitCodes and %d-%d of successExitCodes overlap",
+					location, onExitCode.GetFrom(), onExitCode.GetTo(), successExitCode.GetFrom(), successExitCode.GetTo()))
+			}
+		}
+	}
+	return nil
+}
+
+func validateExitCodeRanges(location string, ranges []workloadsApi.TaskExitCodeRange) *workloadsApi.Error {
+	for index := range ranges {
+		exitCodes := &ranges[index]
+		if exitCodes.From.Get() == nil || exitCodes.To.Get() == nil {
+			return badRequest(fmt.Sprintf("%s[%d]: values for 'from' and 'to' must be provided", location, index))
+		}
+		if exitCodes.GetFrom() > exitCodes.GetTo() {
+			return badRequest(fmt.Sprintf("%s[%d]: 'from' %d can't be greater than 'to' %d", location, index,
+				exitCodes.GetFrom(), exitCodes.GetTo()))
+		}
+	}
+	return nil
 }
 
 // validateReservedMetadata verifies that the task's labels and annotations don't replace those that identify the pod's
