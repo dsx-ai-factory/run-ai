@@ -49,7 +49,7 @@ Dependencies
 | `openid-client` | 5.7.1 | MIT | https://www.npmjs.com/package/openid-client/v/6.8.2 |
 | `undici-types` | 7.19.2 | MIT | https://www.npmjs.com/package/undici-types/v/7.16.0 |
 | `@pkgjs/parseargs` | 0.11.0 | MIT | https://www.npmjs.com/package/@pkgjs/parseargs/v/0.11.0 |
-| `@playwright/test` | 1.59.1 | Apache-2.0 | https://www.npmjs.com/package/@playwright/test/v/1.59.1 |
+| `@playwright/test` | 1.61.1 | Apache-2.0 | https://www.npmjs.com/package/@playwright/test/v/1.61.1 |
 | `@so-ric/colorspace` | 1.1.6 | MIT | https://www.npmjs.com/package/@so-ric/colorspace/v/1.1.6 |
 | `@types/chai` | 4.3.20 | MIT | https://www.npmjs.com/package/@types/chai/v/4.3.20 |
 | `@types/js-yaml` | 4.0.9 | MIT | https://www.npmjs.com/package/@types/js-yaml/v/4.0.9 |
@@ -285,8 +285,8 @@ Dependencies
 | `phin-retry` | 1.0.3 | MIT | https://www.npmjs.com/package/phin-retry/v/1.0.3 |
 | `phinx` | 1.1.0 | ISC | https://www.npmjs.com/package/phinx/v/1.1.0 |
 | `picomatch` | 2.3.2 | MIT | https://www.npmjs.com/package/picomatch/v/2.3.2 |
-| `playwright` | 1.59.1 | Apache-2.0 | https://www.npmjs.com/package/playwright/v/1.59.1 |
-| `playwright-core` | 1.59.1 | Apache-2.0 | https://www.npmjs.com/package/playwright-core/v/1.59.1 |
+| `playwright` | 1.61.1 | Apache-2.0 | https://www.npmjs.com/package/playwright/v/1.61.1 |
+| `playwright-core` | 1.61.1 | Apache-2.0 | https://www.npmjs.com/package/playwright-core/v/1.61.1 |
 | `fsevents` | 2.3.2 | MIT | https://www.npmjs.com/package/fsevents/v/2.3.2 |
 | `postgres-array` | 2.0.0 | MIT | https://www.npmjs.com/package/postgres-array/v/2.0.0 |
 | `postgres-bytea` | 1.0.1 | MIT | https://www.npmjs.com/package/postgres-bytea/v/1.0.1 |
@@ -8804,9 +8804,9 @@ section 4(d) of the Apache License, Version 2.0 requires.
 
 --------------------------------------------------------------------------------
 Notice of:
-  - `@playwright/test` 1.59.1
-  - `playwright` 1.59.1
-  - `playwright-core` 1.59.1
+  - `@playwright/test` 1.61.1
+  - `playwright` 1.61.1
+  - `playwright-core` 1.61.1
 --------------------------------------------------------------------------------
 
 Playwright
