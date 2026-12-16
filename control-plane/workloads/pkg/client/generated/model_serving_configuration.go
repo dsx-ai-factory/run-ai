@@ -26,6 +26,10 @@ type ServingConfiguration struct {
 	InitializationTimeoutSeconds NullableInt32 `json:"initializationTimeoutSeconds,omitempty"`
 	// The maximum time (in seconds) allowed to process an end-user request. If no response is returned within this time, the request will be ignored.Supported from Cluster version 2.22
 	RequestTimeoutSeconds NullableInt32 `json:"requestTimeoutSeconds,omitempty"`
+	// The maximum time (in seconds) to wait for the first byte of a response after a request is received. Must not be larger than requestTimeoutSeconds.
+	ResponseStartTimeoutSeconds NullableInt32 `json:"responseStartTimeoutSeconds,omitempty"`
+	// The maximum time (in seconds) a response may go without sending any bytes, for example between chunks of a streamed response. Must not be larger than requestTimeoutSeconds.
+	IdleTimeoutSeconds NullableInt32 `json:"idleTimeoutSeconds,omitempty"`
 }
 
 // NewServingConfiguration instantiates a new ServingConfiguration object
@@ -131,6 +135,92 @@ func (o *ServingConfiguration) UnsetRequestTimeoutSeconds() {
 	o.RequestTimeoutSeconds.Unset()
 }
 
+// GetResponseStartTimeoutSeconds returns the ResponseStartTimeoutSeconds field value if set, zero value otherwise (both if not set or set to explicit null).
+func (o *ServingConfiguration) GetResponseStartTimeoutSeconds() int32 {
+	if o == nil || IsNil(o.ResponseStartTimeoutSeconds.Get()) {
+		var ret int32
+		return ret
+	}
+	return *o.ResponseStartTimeoutSeconds.Get()
+}
+
+// GetResponseStartTimeoutSecondsOk returns a tuple with the ResponseStartTimeoutSeconds field value if set, nil otherwise
+// and a boolean to check if the value has been set.
+// NOTE: If the value is an explicit nil, `nil, true` will be returned
+func (o *ServingConfiguration) GetResponseStartTimeoutSecondsOk() (*int32, bool) {
+	if o == nil {
+		return nil, false
+	}
+	return o.ResponseStartTimeoutSeconds.Get(), o.ResponseStartTimeoutSeconds.IsSet()
+}
+
+// HasResponseStartTimeoutSeconds returns a boolean if a field has been set.
+func (o *ServingConfiguration) HasResponseStartTimeoutSeconds() bool {
+	if o != nil && o.ResponseStartTimeoutSeconds.IsSet() {
+		return true
+	}
+
+	return false
+}
+
+// SetResponseStartTimeoutSeconds gets a reference to the given NullableInt32 and assigns it to the ResponseStartTimeoutSeconds field.
+func (o *ServingConfiguration) SetResponseStartTimeoutSeconds(v int32) {
+	o.ResponseStartTimeoutSeconds.Set(&v)
+}
+
+// SetResponseStartTimeoutSecondsNil sets the value for ResponseStartTimeoutSeconds to be an explicit nil
+func (o *ServingConfiguration) SetResponseStartTimeoutSecondsNil() {
+	o.ResponseStartTimeoutSeconds.Set(nil)
+}
+
+// UnsetResponseStartTimeoutSeconds ensures that no value is present for ResponseStartTimeoutSeconds, not even an explicit nil
+func (o *ServingConfiguration) UnsetResponseStartTimeoutSeconds() {
+	o.ResponseStartTimeoutSeconds.Unset()
+}
+
+// GetIdleTimeoutSeconds returns the IdleTimeoutSeconds field value if set, zero value otherwise (both if not set or set to explicit null).
+func (o *ServingConfiguration) GetIdleTimeoutSeconds() int32 {
+	if o == nil || IsNil(o.IdleTimeoutSeconds.Get()) {
+		var ret int32
+		return ret
+	}
+	return *o.IdleTimeoutSeconds.Get()
+}
+
+// GetIdleTimeoutSecondsOk returns a tuple with the IdleTimeoutSeconds field value if set, nil otherwise
+// and a boolean to check if the value has been set.
+// NOTE: If the value is an explicit nil, `nil, true` will be returned
+func (o *ServingConfiguration) GetIdleTimeoutSecondsOk() (*int32, bool) {
+	if o == nil {
+		return nil, false
+	}
+	return o.IdleTimeoutSeconds.Get(), o.IdleTimeoutSeconds.IsSet()
+}
+
+// HasIdleTimeoutSeconds returns a boolean if a field has been set.
+func (o *ServingConfiguration) HasIdleTimeoutSeconds() bool {
+	if o != nil && o.IdleTimeoutSeconds.IsSet() {
+		return true
+	}
+
+	return false
+}
+
+// SetIdleTimeoutSeconds gets a reference to the given NullableInt32 and assigns it to the IdleTimeoutSeconds field.
+func (o *ServingConfiguration) SetIdleTimeoutSeconds(v int32) {
+	o.IdleTimeoutSeconds.Set(&v)
+}
+
+// SetIdleTimeoutSecondsNil sets the value for IdleTimeoutSeconds to be an explicit nil
+func (o *ServingConfiguration) SetIdleTimeoutSecondsNil() {
+	o.IdleTimeoutSeconds.Set(nil)
+}
+
+// UnsetIdleTimeoutSeconds ensures that no value is present for IdleTimeoutSeconds, not even an explicit nil
+func (o *ServingConfiguration) UnsetIdleTimeoutSeconds() {
+	o.IdleTimeoutSeconds.Unset()
+}
+
 func (o ServingConfiguration) MarshalJSON() ([]byte, error) {
 	toSerialize, err := o.ToMap()
 	if err != nil {
@@ -146,6 +236,12 @@ func (o ServingConfiguration) ToMap() (map[string]interface{}, error) {
 	}
 	if o.RequestTimeoutSeconds.IsSet() {
 		toSerialize["requestTimeoutSeconds"] = o.RequestTimeoutSeconds.Get()
+	}
+	if o.ResponseStartTimeoutSeconds.IsSet() {
+		toSerialize["responseStartTimeoutSeconds"] = o.ResponseStartTimeoutSeconds.Get()
+	}
+	if o.IdleTimeoutSeconds.IsSet() {
+		toSerialize["idleTimeoutSeconds"] = o.IdleTimeoutSeconds.Get()
 	}
 	return toSerialize, nil
 }

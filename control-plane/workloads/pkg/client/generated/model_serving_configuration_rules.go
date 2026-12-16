@@ -24,6 +24,8 @@ var _ MappedNullable = &ServingConfigurationRules{}
 type ServingConfigurationRules struct {
 	InitializationTimeoutSeconds NullableIntegerRules `json:"initializationTimeoutSeconds,omitempty"`
 	RequestTimeoutSeconds        NullableIntegerRules `json:"requestTimeoutSeconds,omitempty"`
+	ResponseStartTimeoutSeconds  NullableIntegerRules `json:"responseStartTimeoutSeconds,omitempty"`
+	IdleTimeoutSeconds           NullableIntegerRules `json:"idleTimeoutSeconds,omitempty"`
 }
 
 // NewServingConfigurationRules instantiates a new ServingConfigurationRules object
@@ -129,6 +131,92 @@ func (o *ServingConfigurationRules) UnsetRequestTimeoutSeconds() {
 	o.RequestTimeoutSeconds.Unset()
 }
 
+// GetResponseStartTimeoutSeconds returns the ResponseStartTimeoutSeconds field value if set, zero value otherwise (both if not set or set to explicit null).
+func (o *ServingConfigurationRules) GetResponseStartTimeoutSeconds() IntegerRules {
+	if o == nil || IsNil(o.ResponseStartTimeoutSeconds.Get()) {
+		var ret IntegerRules
+		return ret
+	}
+	return *o.ResponseStartTimeoutSeconds.Get()
+}
+
+// GetResponseStartTimeoutSecondsOk returns a tuple with the ResponseStartTimeoutSeconds field value if set, nil otherwise
+// and a boolean to check if the value has been set.
+// NOTE: If the value is an explicit nil, `nil, true` will be returned
+func (o *ServingConfigurationRules) GetResponseStartTimeoutSecondsOk() (*IntegerRules, bool) {
+	if o == nil {
+		return nil, false
+	}
+	return o.ResponseStartTimeoutSeconds.Get(), o.ResponseStartTimeoutSeconds.IsSet()
+}
+
+// HasResponseStartTimeoutSeconds returns a boolean if a field has been set.
+func (o *ServingConfigurationRules) HasResponseStartTimeoutSeconds() bool {
+	if o != nil && o.ResponseStartTimeoutSeconds.IsSet() {
+		return true
+	}
+
+	return false
+}
+
+// SetResponseStartTimeoutSeconds gets a reference to the given NullableIntegerRules and assigns it to the ResponseStartTimeoutSeconds field.
+func (o *ServingConfigurationRules) SetResponseStartTimeoutSeconds(v IntegerRules) {
+	o.ResponseStartTimeoutSeconds.Set(&v)
+}
+
+// SetResponseStartTimeoutSecondsNil sets the value for ResponseStartTimeoutSeconds to be an explicit nil
+func (o *ServingConfigurationRules) SetResponseStartTimeoutSecondsNil() {
+	o.ResponseStartTimeoutSeconds.Set(nil)
+}
+
+// UnsetResponseStartTimeoutSeconds ensures that no value is present for ResponseStartTimeoutSeconds, not even an explicit nil
+func (o *ServingConfigurationRules) UnsetResponseStartTimeoutSeconds() {
+	o.ResponseStartTimeoutSeconds.Unset()
+}
+
+// GetIdleTimeoutSeconds returns the IdleTimeoutSeconds field value if set, zero value otherwise (both if not set or set to explicit null).
+func (o *ServingConfigurationRules) GetIdleTimeoutSeconds() IntegerRules {
+	if o == nil || IsNil(o.IdleTimeoutSeconds.Get()) {
+		var ret IntegerRules
+		return ret
+	}
+	return *o.IdleTimeoutSeconds.Get()
+}
+
+// GetIdleTimeoutSecondsOk returns a tuple with the IdleTimeoutSeconds field value if set, nil otherwise
+// and a boolean to check if the value has been set.
+// NOTE: If the value is an explicit nil, `nil, true` will be returned
+func (o *ServingConfigurationRules) GetIdleTimeoutSecondsOk() (*IntegerRules, bool) {
+	if o == nil {
+		return nil, false
+	}
+	return o.IdleTimeoutSeconds.Get(), o.IdleTimeoutSeconds.IsSet()
+}
+
+// HasIdleTimeoutSeconds returns a boolean if a field has been set.
+func (o *ServingConfigurationRules) HasIdleTimeoutSeconds() bool {
+	if o != nil && o.IdleTimeoutSeconds.IsSet() {
+		return true
+	}
+
+	return false
+}
+
+// SetIdleTimeoutSeconds gets a reference to the given NullableIntegerRules and assigns it to the IdleTimeoutSeconds field.
+func (o *ServingConfigurationRules) SetIdleTimeoutSeconds(v IntegerRules) {
+	o.IdleTimeoutSeconds.Set(&v)
+}
+
+// SetIdleTimeoutSecondsNil sets the value for IdleTimeoutSeconds to be an explicit nil
+func (o *ServingConfigurationRules) SetIdleTimeoutSecondsNil() {
+	o.IdleTimeoutSeconds.Set(nil)
+}
+
+// UnsetIdleTimeoutSeconds ensures that no value is present for IdleTimeoutSeconds, not even an explicit nil
+func (o *ServingConfigurationRules) UnsetIdleTimeoutSeconds() {
+	o.IdleTimeoutSeconds.Unset()
+}
+
 func (o ServingConfigurationRules) MarshalJSON() ([]byte, error) {
 	toSerialize, err := o.ToMap()
 	if err != nil {
@@ -144,6 +232,12 @@ func (o ServingConfigurationRules) ToMap() (map[string]interface{}, error) {
 	}
 	if o.RequestTimeoutSeconds.IsSet() {
 		toSerialize["requestTimeoutSeconds"] = o.RequestTimeoutSeconds.Get()
+	}
+	if o.ResponseStartTimeoutSeconds.IsSet() {
+		toSerialize["responseStartTimeoutSeconds"] = o.ResponseStartTimeoutSeconds.Get()
+	}
+	if o.IdleTimeoutSeconds.IsSet() {
+		toSerialize["idleTimeoutSeconds"] = o.IdleTimeoutSeconds.Get()
 	}
 	return toSerialize, nil
 }

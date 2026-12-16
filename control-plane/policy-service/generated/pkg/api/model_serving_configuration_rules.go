@@ -31,6 +31,16 @@ type ServingConfigurationRules struct {
 	//RequestTimeoutSeconds *IntegerRules `json:"requestTimeoutSeconds,omitempty"`
 	RequestTimeoutSeconds *IntegerRules `json:"requestTimeoutSeconds,omitempty" gorm:"serializer:json; type:jsonb;"`
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
+
+	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
+	//ResponseStartTimeoutSeconds *IntegerRules `json:"responseStartTimeoutSeconds,omitempty"`
+	ResponseStartTimeoutSeconds *IntegerRules `json:"responseStartTimeoutSeconds,omitempty" gorm:"serializer:json; type:jsonb;"`
+	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
+
+	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
+	//IdleTimeoutSeconds *IntegerRules `json:"idleTimeoutSeconds,omitempty"`
+	IdleTimeoutSeconds *IntegerRules `json:"idleTimeoutSeconds,omitempty" gorm:"serializer:json; type:jsonb;"`
+	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
 }
 
 // AssertServingConfigurationRulesRequired checks if the required fields are not zero-ed
@@ -42,6 +52,16 @@ func AssertServingConfigurationRulesRequired(obj ServingConfigurationRules) erro
 	}
 	if obj.RequestTimeoutSeconds != nil {
 		if err := AssertIntegerRulesRequired(*obj.RequestTimeoutSeconds); err != nil {
+			return err
+		}
+	}
+	if obj.ResponseStartTimeoutSeconds != nil {
+		if err := AssertIntegerRulesRequired(*obj.ResponseStartTimeoutSeconds); err != nil {
+			return err
+		}
+	}
+	if obj.IdleTimeoutSeconds != nil {
+		if err := AssertIntegerRulesRequired(*obj.IdleTimeoutSeconds); err != nil {
 			return err
 		}
 	}
@@ -67,6 +87,26 @@ func AssertServingConfigurationRulesConstraints(obj ServingConfigurationRules) e
 	//////////////////////// RUNAI END //////////////////////////
 	if obj.RequestTimeoutSeconds != nil {
 		if err := AssertIntegerRulesConstraints(*obj.RequestTimeoutSeconds); err != nil {
+			return err
+		}
+	}
+	//////////////////////// RUNAI START (18.2) //////////////////////////
+	//////////////////////// RUNAI END //////////////////////////
+	//////////////////////// RUNAI START (2.1) //////////////////////////
+
+	//////////////////////// RUNAI END //////////////////////////
+	if obj.ResponseStartTimeoutSeconds != nil {
+		if err := AssertIntegerRulesConstraints(*obj.ResponseStartTimeoutSeconds); err != nil {
+			return err
+		}
+	}
+	//////////////////////// RUNAI START (18.2) //////////////////////////
+	//////////////////////// RUNAI END //////////////////////////
+	//////////////////////// RUNAI START (2.1) //////////////////////////
+
+	//////////////////////// RUNAI END //////////////////////////
+	if obj.IdleTimeoutSeconds != nil {
+		if err := AssertIntegerRulesConstraints(*obj.IdleTimeoutSeconds); err != nil {
 			return err
 		}
 	}

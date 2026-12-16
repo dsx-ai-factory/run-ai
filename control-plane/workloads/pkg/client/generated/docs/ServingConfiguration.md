@@ -6,6 +6,8 @@ Name | Type | Description | Notes
 ------------ | ------------- | ------------- | -------------
 **InitializationTimeoutSeconds** | Pointer to **NullableInt32** | The maximum time (in seconds) allowed for a workload to initialize and become ready. If the workload does not start within this time, it will be moved to failed state. | [optional] 
 **RequestTimeoutSeconds** | Pointer to **NullableInt32** | The maximum time (in seconds) allowed to process an end-user request. If no response is returned within this time, the request will be ignored.Supported from Cluster version 2.22 | [optional] 
+**ResponseStartTimeoutSeconds** | Pointer to **NullableInt32** | The maximum time (in seconds) to wait for the first byte of a response after a request is received. Must not be larger than requestTimeoutSeconds. | [optional] 
+**IdleTimeoutSeconds** | Pointer to **NullableInt32** | The maximum time (in seconds) a response may go without sending any bytes, for example between chunks of a streamed response. Must not be larger than requestTimeoutSeconds. | [optional] 
 
 ## Methods
 
@@ -96,6 +98,76 @@ HasRequestTimeoutSeconds returns a boolean if a field has been set.
 `func (o *ServingConfiguration) UnsetRequestTimeoutSeconds()`
 
 UnsetRequestTimeoutSeconds ensures that no value is present for RequestTimeoutSeconds, not even an explicit nil
+### GetResponseStartTimeoutSeconds
+
+`func (o *ServingConfiguration) GetResponseStartTimeoutSeconds() int32`
+
+GetResponseStartTimeoutSeconds returns the ResponseStartTimeoutSeconds field if non-nil, zero value otherwise.
+
+### GetResponseStartTimeoutSecondsOk
+
+`func (o *ServingConfiguration) GetResponseStartTimeoutSecondsOk() (*int32, bool)`
+
+GetResponseStartTimeoutSecondsOk returns a tuple with the ResponseStartTimeoutSeconds field if it's non-nil, zero value otherwise
+and a boolean to check if the value has been set.
+
+### SetResponseStartTimeoutSeconds
+
+`func (o *ServingConfiguration) SetResponseStartTimeoutSeconds(v int32)`
+
+SetResponseStartTimeoutSeconds sets ResponseStartTimeoutSeconds field to given value.
+
+### HasResponseStartTimeoutSeconds
+
+`func (o *ServingConfiguration) HasResponseStartTimeoutSeconds() bool`
+
+HasResponseStartTimeoutSeconds returns a boolean if a field has been set.
+
+### SetResponseStartTimeoutSecondsNil
+
+`func (o *ServingConfiguration) SetResponseStartTimeoutSecondsNil(b bool)`
+
+ SetResponseStartTimeoutSecondsNil sets the value for ResponseStartTimeoutSeconds to be an explicit nil
+
+### UnsetResponseStartTimeoutSeconds
+`func (o *ServingConfiguration) UnsetResponseStartTimeoutSeconds()`
+
+UnsetResponseStartTimeoutSeconds ensures that no value is present for ResponseStartTimeoutSeconds, not even an explicit nil
+### GetIdleTimeoutSeconds
+
+`func (o *ServingConfiguration) GetIdleTimeoutSeconds() int32`
+
+GetIdleTimeoutSeconds returns the IdleTimeoutSeconds field if non-nil, zero value otherwise.
+
+### GetIdleTimeoutSecondsOk
+
+`func (o *ServingConfiguration) GetIdleTimeoutSecondsOk() (*int32, bool)`
+
+GetIdleTimeoutSecondsOk returns a tuple with the IdleTimeoutSeconds field if it's non-nil, zero value otherwise
+and a boolean to check if the value has been set.
+
+### SetIdleTimeoutSeconds
+
+`func (o *ServingConfiguration) SetIdleTimeoutSeconds(v int32)`
+
+SetIdleTimeoutSeconds sets IdleTimeoutSeconds field to given value.
+
+### HasIdleTimeoutSeconds
+
+`func (o *ServingConfiguration) HasIdleTimeoutSeconds() bool`
+
+HasIdleTimeoutSeconds returns a boolean if a field has been set.
+
+### SetIdleTimeoutSecondsNil
+
+`func (o *ServingConfiguration) SetIdleTimeoutSecondsNil(b bool)`
+
+ SetIdleTimeoutSecondsNil sets the value for IdleTimeoutSeconds to be an explicit nil
+
+### UnsetIdleTimeoutSeconds
+`func (o *ServingConfiguration) UnsetIdleTimeoutSeconds()`
+
+UnsetIdleTimeoutSeconds ensures that no value is present for IdleTimeoutSeconds, not even an explicit nil
 
 [[Back to Model list]](../README.md#documentation-for-models) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to README]](../README.md)
 

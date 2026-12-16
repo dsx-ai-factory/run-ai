@@ -38,6 +38,18 @@ type ServingConfiguration struct {
 	//RequestTimeoutSeconds *int32 `json:"requestTimeoutSeconds,omitempty"`
 	RequestTimeoutSeconds *int32 `json:"requestTimeoutSeconds,omitempty" gorm:""`
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
+
+	// The maximum time (in seconds) to wait for the first byte of a response after a request is received. Must not be larger than requestTimeoutSeconds.
+	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
+	//ResponseStartTimeoutSeconds *int32 `json:"responseStartTimeoutSeconds,omitempty"`
+	ResponseStartTimeoutSeconds *int32 `json:"responseStartTimeoutSeconds,omitempty" gorm:""`
+	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
+
+	// The maximum time (in seconds) a response may go without sending any bytes, for example between chunks of a streamed response. Must not be larger than requestTimeoutSeconds.
+	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
+	//IdleTimeoutSeconds *int32 `json:"idleTimeoutSeconds,omitempty"`
+	IdleTimeoutSeconds *int32 `json:"idleTimeoutSeconds,omitempty" gorm:""`
+	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
 }
 
 // AssertServingConfigurationRequired checks if the required fields are not zero-ed
@@ -57,6 +69,22 @@ func AssertServingConfigurationConstraints(obj ServingConfiguration) error {
 	//////////////////////// RUNAI END //////////////////////////
 	if obj.RequestTimeoutSeconds != nil && *obj.RequestTimeoutSeconds < 1 {
 		return &ParsingError{Param: "RequestTimeoutSeconds", Err: errors.New(errMsgMinValueConstraint)}
+	}
+	//////////////////////// RUNAI START (18.2) //////////////////////////
+	//////////////////////// RUNAI END //////////////////////////
+	//////////////////////// RUNAI START (2.1) //////////////////////////
+
+	//////////////////////// RUNAI END //////////////////////////
+	if obj.ResponseStartTimeoutSeconds != nil && *obj.ResponseStartTimeoutSeconds < 1 {
+		return &ParsingError{Param: "ResponseStartTimeoutSeconds", Err: errors.New(errMsgMinValueConstraint)}
+	}
+	//////////////////////// RUNAI START (18.2) //////////////////////////
+	//////////////////////// RUNAI END //////////////////////////
+	//////////////////////// RUNAI START (2.1) //////////////////////////
+
+	//////////////////////// RUNAI END //////////////////////////
+	if obj.IdleTimeoutSeconds != nil && *obj.IdleTimeoutSeconds < 1 {
+		return &ParsingError{Param: "IdleTimeoutSeconds", Err: errors.New(errMsgMinValueConstraint)}
 	}
 	//////////////////////// RUNAI START (18.2) //////////////////////////
 	//////////////////////// RUNAI END //////////////////////////

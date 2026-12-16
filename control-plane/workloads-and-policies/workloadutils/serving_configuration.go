@@ -8,6 +8,7 @@ package workloadutils
 import (
 	"context"
 	"errors"
+	"fmt"
 
 	workloadsApi "github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/client/generated"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/common/cluster-capabilities/checker"
@@ -32,6 +33,33 @@ func ValidateAndHandelServingConfigurationFields(ctx context.Context, responseSp
 	}
 
 	SynchronizeInitializationTimeouts(responseSpec)
+	return nil
+}
+
+// ValidateServingTimeouts rejects a responseStartTimeoutSeconds or idleTimeoutSeconds that is
+// larger than an explicitly set requestTimeoutSeconds, since the request timeout would always
+// fire first. When requestTimeoutSeconds is not set, Knative's revision timeout applies and
+// the values are not compared here.
+func ValidateServingTimeouts(sc *workloadsApi.ServingConfiguration) error {
+	if sc == nil {
+		return nil
+	}
+	requestTimeout := sc.RequestTimeoutSeconds.Get()
+	if requestTimeout == nil {
+		return nil
+	}
+	for _, t := range []struct {
+		name  string
+		value *int32
+	}{
+		{"responseStartTimeoutSeconds", sc.ResponseStartTimeoutSeconds.Get()},
+		{"idleTimeoutSeconds", sc.IdleTimeoutSeconds.Get()},
+	} {
+		if t.value != nil && *t.value > *requestTimeout {
+			return fmt.Errorf("servingConfiguration.%s (%d) must not be larger than servingConfiguration.requestTimeoutSeconds (%d)",
+				t.name, *t.value, *requestTimeout)
+		}
+	}
 	return nil
 }
 

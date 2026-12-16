@@ -185,6 +185,9 @@ func UpdateInferenceSpec(ctx context.Context, workloadId string, tenantSettingsC
 			apiErr := NewSubmissionErrorWithDetails(http.StatusBadRequest, scErr.Error(), nil)
 			return api.Response(int(apiErr.Code), apiErr), nil
 		}
+		if nativeErr := validateNativeServingTimeouts(nativeWorkload.Spec); nativeErr != nil {
+			return api.Response(int(nativeErr.Code), nativeErr), nil
+		}
 
 		clusterCapabilityChecker := checker.NewClusterCapabilitiesChecker(nativeWorkload.ClusterId)
 

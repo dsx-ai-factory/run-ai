@@ -3,5 +3,9 @@ properties:
     $ref: "../../policy_rules/IntegerRules.yaml"
   requestTimeoutSeconds:
     $ref: "../../policy_rules/IntegerRules.yaml"
+  responseStartTimeoutSeconds:
+    $ref: "../../policy_rules/IntegerRules.yaml"
+  idleTimeoutSeconds:
+    $ref: "../../policy_rules/IntegerRules.yaml"
 nullable: true
 type: object

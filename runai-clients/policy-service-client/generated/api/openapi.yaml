@@ -7567,6 +7567,21 @@ components:
           minimum: 1
           nullable: true
           type: integer
+        responseStartTimeoutSeconds:
+          description: The maximum time (in seconds) to wait for the first byte of
+            a response after a request is received. Must not be larger than requestTimeoutSeconds.
+          format: int32
+          minimum: 1
+          nullable: true
+          type: integer
+        idleTimeoutSeconds:
+          description: "The maximum time (in seconds) a response may go without sending\
+            \ any bytes, for example between chunks of a streamed response. Must not\
+            \ be larger than requestTimeoutSeconds."
+          format: int32
+          minimum: 1
+          nullable: true
+          type: integer
       type: object
     ServingConfigurationField:
       properties:
@@ -12109,6 +12124,10 @@ components:
         initializationTimeoutSeconds:
           $ref: '#/components/schemas/IntegerRules'
         requestTimeoutSeconds:
+          $ref: '#/components/schemas/IntegerRules'
+        responseStartTimeoutSeconds:
+          $ref: '#/components/schemas/IntegerRules'
+        idleTimeoutSeconds:
           $ref: '#/components/schemas/IntegerRules'
       type: object
     InferenceFieldsRules:

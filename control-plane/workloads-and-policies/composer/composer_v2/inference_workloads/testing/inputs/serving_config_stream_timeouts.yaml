@@ -1,0 +1,8 @@
+image: my-llm:latest
+servingPort:
+  container: 8080
+  authorizationType: public
+servingConfiguration:
+  requestTimeoutSeconds: 600
+  responseStartTimeoutSeconds: 60
+  idleTimeoutSeconds: 30
