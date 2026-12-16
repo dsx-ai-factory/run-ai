@@ -38,6 +38,8 @@ const (
 	profileVLLM = "vllm"
 	// profileCustom is the signals and capture args the workload names itself.
 	profileCustom = "custom"
+	// profileTriton is Triton Inference Server's readiness route.
+	profileTriton = "triton"
 )
 
 // profile is what a workload names in profileAnnotation. It reads its own
@@ -54,6 +56,7 @@ var profileByName = map[string]profile{
 	profileFiles:  profiles.Files{},
 	profileVLLM:   profiles.Vllm{},
 	profileCustom: profiles.Custom{},
+	profileTriton: profiles.Triton{},
 }
 
 // errIneligible is reported: the workload asked for snapshots, and cannot have them.

@@ -91,6 +91,11 @@ var _ = Describe("Status", func() {
 				return deployment(map[string]string{optInAnnotation: "true", profileAnnotation: profileVLLM}, gpu)
 			},
 			dromosv1alpha1.PluginPhaseReady, ReasonEnabled, ""),
+		Entry("the triton profile", deploymentKarta(),
+			func() *unstructured.Unstructured {
+				return deployment(map[string]string{optInAnnotation: "true", profileAnnotation: profileTriton}, gpu)
+			},
+			dromosv1alpha1.PluginPhaseReady, ReasonEnabled, ""),
 		Entry("no profile", deploymentKarta(),
 			func() *unstructured.Unstructured { return deployment(map[string]string{optInAnnotation: "true"}, gpu) },
 			dromosv1alpha1.PluginPhaseDisabled, ReasonIneligible, profileAnnotation),
@@ -178,6 +183,8 @@ var _ = Describe("Status", func() {
 		Entry("files on any Snapshot", "v0.2.0", profileFiles, ReasonEnabled, ""),
 		Entry("custom before Snapshot took a workload's own signals", "v0.2.0", profileCustom,
 			ReasonIneligible, "custom profile needs Snapshot 0.3.0 or later, and v0.2.0 is installed"),
+		Entry("triton before Snapshot called HTTP routes", "v0.2.0", profileTriton,
+			ReasonIneligible, "Triton profile needs Snapshot 0.3.0 or later, and v0.2.0 is installed"),
 	)
 
 	// The framework starts a plugin at Unknown, which holds the workload in

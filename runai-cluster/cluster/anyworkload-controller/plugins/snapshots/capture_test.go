@@ -238,6 +238,25 @@ var _ = Describe("HandleAdditionalResources", func() {
 		Expect(jobs[0].Spec.PodTemplate.Spec.Containers[0].Args).To(Equal([]string{"--my-prepare-flag"}))
 	})
 
+	It("has Snapshot capture once Triton is ready, with no args and no resume call, with the triton profile", func() {
+		c := captureClient(replica("llama-a", "rs-1", 100, true))
+		workload := deployment(map[string]string{optInAnnotation: "true", profileAnnotation: profileTriton}, gpu)
+
+		Expect(handle(ctx, capturePlugin(), c, workload)).To(BeEmpty())
+
+		jobs := snapshotJobs(ctx, c)
+		Expect(jobs).To(HaveLen(1))
+		Expect(jobs[0].Spec.PodSnapshotTemplate.Containers).To(Equal([]snapshotv1alpha1.ContainerSnapshotConfig{{
+			Name: "main",
+			CheckpointReadinessProbe: &snapshotv1alpha1.CheckpointReadinessProbe{
+				CheckpointReadinessProbeHandler: snapshotv1alpha1.CheckpointReadinessProbeHandler{
+					HTTPGet: &snapshotv1alpha1.HTTPGetAction{Path: "/v2/health/ready", Port: intstr.FromInt32(8000)},
+				},
+			},
+		}}))
+		Expect(jobs[0].Spec.PodTemplate.Spec.Containers[0].Args).To(BeEmpty())
+	})
+
 	It("gives the profile only the workload's snapshot annotations", func() {
 		recording := &recordingProfile{}
 		profileByName["recording"] = recording
