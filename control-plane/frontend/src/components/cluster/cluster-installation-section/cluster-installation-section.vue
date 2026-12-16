@@ -27,6 +27,17 @@
       <q-spinner-dots aid="installation-info-loading" size="32px" color="primary" />
     </div>
     <template v-else>
+      <notification-alert-bar
+        aid="bootstrap-token-expiry-notice"
+        :class="isGuidedView ? 'q-mb-md' : 'q-mb-lg'"
+        :variant="ENotificationBarVariant.Info"
+        orientation="vertical"
+        show-h1-content
+        title="Bootstrap token expires after 2 hours."
+      >
+        For a new one, go to the Clusters table, select the cluster, and click "Get installation instructions".
+      </notification-alert-bar>
+
       <guided-installation-commands
         v-if="isGuidedView"
         :download-command="guidedDownloadStr"
