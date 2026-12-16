@@ -19759,7 +19759,7 @@ THE SOFTWARE.
 Copyright Naoya Inada <naoina@kuune.org> - MIT
 License Text(https://spdx.org/licenses/MIT.html)
 Components:
-  github.com/go-openapi/runtime/middleware/denco v0.34.0
+  github.com/go-openapi/runtime/middleware/denco v0.34.1
 
 Copyright (c) 2014 Naoya Inada <naoina@kuune.org>
 
@@ -20599,13 +20599,13 @@ Components:
   github.com/onsi/ginkgo/v2 v2.27.2
   github.com/onsi/ginkgo/v2 v2.32.0
   github.com/onsi/ginkgo/v2 v2.33.0
-  github.com/onsi/ginkgo/v2 v2.37.0
+  github.com/onsi/ginkgo/v2 v2.38.0
   github.com/onsi/gomega v1.38.2
   github.com/onsi/gomega v1.40.0
   github.com/onsi/gomega v1.41.0
   github.com/onsi/gomega v1.42.1
   github.com/onsi/gomega v1.43.1
-  github.com/onsi/gomega v1.45.0
+  github.com/onsi/gomega v1.45.1
 
 Copyright (c) 2013-2014 Onsi Fakhouri
 
@@ -23746,7 +23746,7 @@ License Text(https://spdx.org/licenses/Apache-2.0.html)
 Components:
   @kubernetes/client-node 1.4.0
   github.com/envoyproxy/go-control-plane/envoy v1.39.0
-  github.com/envoyproxy/go-control-plane/envoy v1.40.1-0.20261214234440-9bcb12d3a530
+  github.com/envoyproxy/go-control-plane/envoy v1.40.1-0.20261215193512-901e7bfa075c
   github.com/go-logr/logr v1.4.3
   github.com/go-logr/logr v1.4.4
   github.com/go-logr/zapr v1.3.0
@@ -24019,6 +24019,7 @@ Components:
   github.com/go-logr/stdr v1.2.2
   github.com/go-openapi/core/json v0.0.5
   github.com/go-openapi/go-yaml v0.0.6
+  github.com/go-openapi/go-yaml v0.0.7
   github.com/go-openapi/jsonpointer v1.0.0
   github.com/go-openapi/jsonpointer v1.0.1
   github.com/go-openapi/jsonpointer v1.0.2
@@ -24058,7 +24059,7 @@ Components:
   github.com/run-ai/karta/pkg v0.1.0
   github.com/run-ai/karta/pkg v0.1.1-0.20260708043952-998140308a96
   github.com/run-ai/karta/pkg/jq v0.1.1-0.20260708043952-998140308a96
-  github.com/spiffe/go-spiffe/v2 v2.10.0
+  github.com/spiffe/go-spiffe/v2 v2.11.0
   github.com/spiffe/go-spiffe/v2 v2.8.1
   go.opentelemetry.io/auto/sdk v1.2.1
   go.opentelemetry.io/auto/sdk v1.2.2
@@ -24650,7 +24651,7 @@ Components:
   cloud.google.com/go/monitoring v1.32.1
   cloud.google.com/go/storage v1.68.0
   cloud.google.com/go/storage v1.71.1
-  dompurify 3.4.17
+  dompurify 3.5.0
   github.com/GoogleCloudPlatform/opentelemetry-operations-go/detectors/gcp v1.37.0
   github.com/GoogleCloudPlatform/opentelemetry-operations-go/exporter/metric v0.61.0
   github.com/GoogleCloudPlatform/opentelemetry-operations-go/exporter/metric v0.63.0
@@ -24666,7 +24667,7 @@ Components:
   github.com/envoyproxy/protoc-gen-validate/validate v1.3.3
   github.com/go-jose/go-jose/v4 v4.1.6
   github.com/go-jose/go-jose/v4 v4.1.9
-  github.com/go-openapi/analysis v1.0.3
+  github.com/go-openapi/analysis v1.0.4
   github.com/go-openapi/errors v0.22.9
   github.com/go-openapi/jsonpointer v0.22.1
   github.com/go-openapi/jsonreference v0.21.2
@@ -24675,60 +24676,60 @@ Components:
   github.com/go-openapi/jsonreference v1.0.2
   github.com/go-openapi/jsonreference v1.0.3
   github.com/go-openapi/jsonreference v1.0.4
-  github.com/go-openapi/loads v0.26.0
-  github.com/go-openapi/runtime v0.34.0
-  github.com/go-openapi/runtime/server-middleware v0.34.0
-  github.com/go-openapi/spec v1.0.3
-  github.com/go-openapi/strfmt v0.28.0
+  github.com/go-openapi/loads v0.26.1
+  github.com/go-openapi/runtime v0.34.1
+  github.com/go-openapi/runtime/server-middleware v0.34.1
+  github.com/go-openapi/spec v1.0.4
+  github.com/go-openapi/strfmt v0.28.1
   github.com/go-openapi/swag v0.25.1
   github.com/go-openapi/swag v0.27.1
   github.com/go-openapi/swag v0.29.2
-  github.com/go-openapi/swag v0.30.0
+  github.com/go-openapi/swag v0.30.1
   github.com/go-openapi/swag/cmdutils v0.25.1
   github.com/go-openapi/swag/cmdutils v0.27.1
   github.com/go-openapi/swag/cmdutils v0.29.2
-  github.com/go-openapi/swag/cmdutils v0.30.0
+  github.com/go-openapi/swag/cmdutils v0.30.1
   github.com/go-openapi/swag/conv v0.25.1
   github.com/go-openapi/swag/conv v0.27.1
   github.com/go-openapi/swag/conv v0.29.2
-  github.com/go-openapi/swag/conv v0.30.0
+  github.com/go-openapi/swag/conv v0.30.1
   github.com/go-openapi/swag/fileutils v0.25.1
   github.com/go-openapi/swag/fileutils v0.27.1
   github.com/go-openapi/swag/fileutils v0.29.2
-  github.com/go-openapi/swag/fileutils v0.30.0
+  github.com/go-openapi/swag/fileutils v0.30.1
   github.com/go-openapi/swag/jsonname v0.25.1
   github.com/go-openapi/swag/jsonutils v0.25.1
   github.com/go-openapi/swag/jsonutils v0.27.1
   github.com/go-openapi/swag/jsonutils v0.29.2
-  github.com/go-openapi/swag/jsonutils v0.30.0
+  github.com/go-openapi/swag/jsonutils v0.30.1
   github.com/go-openapi/swag/loading v0.25.1
   github.com/go-openapi/swag/loading v0.27.1
   github.com/go-openapi/swag/loading v0.29.2
-  github.com/go-openapi/swag/loading v0.30.0
+  github.com/go-openapi/swag/loading v0.30.1
   github.com/go-openapi/swag/mangling v0.25.1
   github.com/go-openapi/swag/mangling v0.27.1
   github.com/go-openapi/swag/mangling v0.29.2
-  github.com/go-openapi/swag/mangling v0.30.0
+  github.com/go-openapi/swag/mangling v0.30.1
   github.com/go-openapi/swag/netutils v0.25.1
   github.com/go-openapi/swag/netutils v0.27.1
   github.com/go-openapi/swag/netutils v0.29.2
-  github.com/go-openapi/swag/netutils v0.30.0
+  github.com/go-openapi/swag/netutils v0.30.1
   github.com/go-openapi/swag/pools v0.27.1
   github.com/go-openapi/swag/pools v0.29.2
-  github.com/go-openapi/swag/pools v0.30.0
+  github.com/go-openapi/swag/pools v0.30.1
   github.com/go-openapi/swag/stringutils v0.25.1
   github.com/go-openapi/swag/stringutils v0.27.1
   github.com/go-openapi/swag/stringutils v0.29.2
-  github.com/go-openapi/swag/stringutils v0.30.0
+  github.com/go-openapi/swag/stringutils v0.30.1
   github.com/go-openapi/swag/typeutils v0.25.1
   github.com/go-openapi/swag/typeutils v0.27.1
   github.com/go-openapi/swag/typeutils v0.29.2
-  github.com/go-openapi/swag/typeutils v0.30.0
+  github.com/go-openapi/swag/typeutils v0.30.1
   github.com/go-openapi/swag/yamlutils v0.25.1
   github.com/go-openapi/swag/yamlutils v0.27.1
   github.com/go-openapi/swag/yamlutils v0.29.2
-  github.com/go-openapi/swag/yamlutils v0.30.0
-  github.com/go-openapi/validate v1.0.5
+  github.com/go-openapi/swag/yamlutils v0.30.1
+  github.com/go-openapi/validate v1.0.6
   github.com/golang/mock/gomock v1.6.0
   github.com/google/btree v1.1.3
   github.com/google/gnostic-models v0.7.0
@@ -25501,7 +25502,6 @@ Copyright the authors of github.com/aws/smithy-go/ptr, github.com/awslabs/operat
 License Text(https://spdx.org/licenses/Apache-2.0.html)
 Components:
   github.com/aws/smithy-go/ptr v1.28.5
-  github.com/aws/smithy-go/ptr v1.30.1
   github.com/aws/smithy-go/ptr v1.31.0
   github.com/awslabs/operatorpkg v0.0.0-20261030165915-63f6f735c934
   github.com/russellhaering/goxmldsig v1.6.1
@@ -29199,9 +29199,10 @@ Components:
   golang.org/x/crypto v0.57.0
   golang.org/x/crypto v0.58.0
   golang.org/x/crypto v0.61.0
+  golang.org/x/crypto v0.62.0
   golang.org/x/crypto/sha3 v0.52.0
   golang.org/x/crypto/sha3 v0.58.0
-  golang.org/x/crypto/sha3 v0.61.0
+  golang.org/x/crypto/sha3 v0.62.0
   golang.org/x/exp v0.0.0-20250103183323-7d7fa50e5329
   golang.org/x/exp v0.0.0-20260410095643-746e56fc9e2f
   golang.org/x/exp v0.0.0-20261014143641-f0251eb4aa3e
@@ -33534,7 +33535,6 @@ Copyright 2014-2015 Stripe, Inc.
 NOTICE of github.com/aws/smithy-go, github.com/awslabs/operatorpkg
 Components:
   github.com/aws/smithy-go v1.28.5
-  github.com/aws/smithy-go v1.30.1
   github.com/aws/smithy-go v1.31.0
   github.com/awslabs/operatorpkg v0.0.0-20261030165915-63f6f735c934
 
@@ -33566,6 +33566,7 @@ This product includes software developed at CoreOS, Inc.
 NOTICE of github.com/go-openapi/go-yaml
 Components:
   github.com/go-openapi/go-yaml v0.0.6
+  github.com/go-openapi/go-yaml v0.0.7
 
 Copyright 2026 go-swagger maintainers
 
@@ -33834,7 +33835,7 @@ limitations under the License.
 --------------------------------------------------------------------------------
 NOTICE of github.com/go-openapi/runtime
 Components:
-  github.com/go-openapi/runtime v0.34.0
+  github.com/go-openapi/runtime v0.34.1
 
 Copyright 2015-2025 go-swagger maintainers
 
