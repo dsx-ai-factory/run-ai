@@ -21,8 +21,6 @@ import (
 const gpuFractioningConfigName = "default"
 
 var (
-	// gpuClusterListGVK is the GPU Operator's GPUCluster, which exists only when the operator runs
-	// in GPUCluster (DRA-only) mode. A cluster runs either a ClusterPolicy or a GPUCluster.
 	gpuClusterListGVK = schema.GroupVersionKind{
 		Group:   "nvidia.com",
 		Version: "v1alpha1",
