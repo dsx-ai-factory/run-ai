@@ -40,6 +40,27 @@ test.describe('E2E team ownership', () => {
         });
     }
 
+    test('retains Playwright tags declared only in metadata', () => {
+        expect(parseTeamTags('submit', ['@viper', '@workloads', '@basic-ci,'])).toEqual({
+            team: 'runai-platform',
+            tags: ['workloads', 'basic-ci']
+        });
+    });
+
+    test('merges Allure metadata and title tags without duplicates or team aliases', () => {
+        const labels = [
+            { name: 'tag', value: 'phoenix,' },
+            { name: 'tag', value: 'workloads' },
+            { name: 'tag', value: '@workloads,' },
+            { name: 'tag', value: 'api,' },
+            { name: 'subSuite', value: 'check @infra @api @legacy-sphinx' }
+        ];
+        expect(parseAllureTeam({ labels })).toEqual({
+            team: 'infra',
+            tags: ['workloads', 'api', 'legacy-sphinx']
+        });
+    });
+
     test('reads historical Mocha results without labels', () => {
         expect(parseAllureTeam({ fullName: 'submit @suricata @api' })).toEqual({
             team: 'runai-platform', tags: ['api']

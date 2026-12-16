@@ -163,16 +163,21 @@ teamByTag.set('@suricata', teams.runaiPlatform.slice(1));
 teamByTag.set('@griffin', teams.infra.slice(1));
 teamByTag.set('@sphinx', teams.infra.slice(1));
 
-function resolveTeam(tag: string): string | undefined {
-    // Some existing describe titles leave a comma attached to the Playwright tag.
-    return teamByTag.get(`@${tag.replace(/^@|,$/g, '')}`);
-}
-
 export function parseTeamTags(title: string, labels: string[] = []): { team?: string; tags: string[] } {
-    const matches = title.match(/@[\w-]+/g) ?? [];
-    const team = [...labels, ...matches].map(resolveTeam).find(Boolean);
-    const tags = matches.filter((tag) => !resolveTeam(tag)).map((tag) => tag.slice(1));
-    return { team, tags: [...new Set(tags)] };
+    const tags = new Set<string>();
+    let team: string | undefined;
+    for (const raw of [...labels, ...(title.match(/@[\w-]+/g) ?? [])]) {
+        // Metadata may omit the @ or retain a comma from the describe title.
+        const tag = raw.match(/^@?([\w-]+),?$/)?.[1];
+        if (!tag) continue;
+        const owner = teamByTag.get(`@${tag}`);
+        if (owner) {
+            team ??= owner;
+        } else {
+            tags.add(tag);
+        }
+    }
+    return { team, tags: [...tags] };
 }
 
 export function parseAllureTeam(result: {
