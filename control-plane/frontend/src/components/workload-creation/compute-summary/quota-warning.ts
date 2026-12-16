@@ -84,7 +84,7 @@ export function quotaWarning(estimate: TComputeEstimate, allowPreemptible: boole
       const pending = distributedInference ? "stay pending" : "remain pending";
       return `${reason} The workload will ${pending}. Select node pools with guaranteed quota or set the workload as preemptible.${startupNote}`;
     }
-    if (distributedInference)
+    if (distributedInference && preemptibility !== Preemptibility.Preemptible)
       return `${reason} Each replica starts only when all its pods fit. Replicas may be pending or preempted.`;
     return `${reason} ${scaling === "replicas" ? "Replicas" : "The workload"} may be pending or preempted.${startupNote}`;
   }
@@ -144,7 +144,9 @@ export function quotaWarning(estimate: TComputeEstimate, allowPreemptible: boole
     reason = `The workload ${scheduling} only when all its pods fit, and ${outcome}.`;
     remedy = `reduce workers or GPUs per pod (up to ${budget} in total)`;
   } else if (distributedInference) {
-    reason = `A replica is scheduled only when all its pods fit. Replicas over quota ${outcome}.`;
+    // An exhausted pool keeps the per-replica wording even for non-preemptible workloads.
+    if (!nonPreemptible || quota.overQuotaAllowed || maxSuggested <= 0)
+      reason = `A replica is scheduled only when all its pods fit. Replicas over quota ${outcome}.`;
     remedy = `reduce replicas, workers or GPUs per pod (up to ${budget} in total)`;
   }
 

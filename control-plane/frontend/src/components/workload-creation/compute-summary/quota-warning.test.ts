@@ -435,6 +435,23 @@ describe("project quota warnings", () => {
     );
   });
 
+  it("uses the workload wording for distributed inference with no guarantee or a capped non-preemptible request", () => {
+    const preemptible = { ...distributed, preemptibility: Preemptibility.Preemptible };
+    expect(warning(preemptible, { guaranteed: 0, allocated: 0 })).toBe(
+      "The project has no guaranteed quota in the selected node pools. The workload may be pending or preempted.",
+    );
+    const capped = { ...distributed, ...nonPreemptible };
+    for (const allocated of [1, 2]) {
+      expect(warning(capped, { allocated, limit: 4 })).toBe(
+        `Requested GPUs exceed the project quota. The workload will remain pending. To stay within quota, reduce replicas, workers or GPUs per pod (up to ${4 - allocated} GPUs in total).`,
+      );
+    }
+    expect(warning(preemptible, { limit: 4 })).toContain("Replicas over quota will remain pending");
+    expect(warning(capped, { allocated: 5, limit: 4 })).toBe(
+      "Requested GPUs exceed the project quota. A replica is scheduled only when all its pods fit. Replicas over quota will remain pending.",
+    );
+  });
+
   it("uses the distributed inference no-guarantee message when switching is available", () => {
     const quota = { guaranteed: 0, allocated: 0 };
     expect(warning({ ...distributed, ...nonPreemptible }, quota)).toContain(
