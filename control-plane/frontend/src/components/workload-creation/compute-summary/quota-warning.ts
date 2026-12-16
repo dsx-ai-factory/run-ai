@@ -50,14 +50,19 @@ export function quotaWarning(estimate: TComputeEstimate, allowPreemptible: boole
     if (exceedsGpu(startup.low, quota.limit))
       return "Requested GPUs exceed the project GPU limit. Reduce the GPU request or select other node pools.";
     if (exceedsGpu(max.low, quota.limit)) return "The project GPU limit prevents scaling to the maximum.";
-    if (scaling && exceedsGpu(max.low, quota.guaranteed) && dependsOnGpuModel(min, quota.guaranteed))
-      return `Maximum ${scaling} exceed the project GPU quota. Whether the minimum fits depends on the GPU model and current usage.`;
-    if (dependsOnGpuModel(max, quota.guaranteed))
-      return "Depending on the GPU model, the request may exceed the project quota. Current GPU usage is unavailable.";
   }
   const available = quota.guaranteed - (quota.inUse ?? 0);
   if (!exceedsGpu(max.high, available)) return;
   const nonPreemptible = preemptibility === Preemptibility.NonPreemptible;
+  // Only the high end may exceed the guarantee. A cheaper matching card can still fit.
+  if (quota.inUse == null || nonPreemptible || !quota.overQuotaAllowed) {
+    if (scaling && exceedsGpu(max.low, available) && dependsOnGpuModel(min, available))
+      return `Maximum ${scaling} exceed the project GPU quota. Whether the minimum fits depends on the GPU model and current usage.`;
+    if (dependsOnGpuModel(max, available)) {
+      const note = quota.inUse == null ? " Current GPU usage is unavailable." : "";
+      return `Depending on the GPU model, the request may exceed the project quota.${note}`;
+    }
+  }
   const distributedInference = groups[0].role === "leader";
   const distributedTraining = groups[0].role === "worker";
   // Switching priority cannot free capacity already in use. Only the absolute limit

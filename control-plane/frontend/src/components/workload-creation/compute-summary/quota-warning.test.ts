@@ -108,6 +108,24 @@ describe("project quota warnings", () => {
     },
   );
 
+  it.each([1, 4])(
+    "qualifies a pending outcome when the cheapest placement fits the remaining guarantee at limit %i",
+    (limit) => {
+      const compute = { gpuDevicesRequest: 2, gpuRequestType: GpuRequestType.Memory, gpuMemoryRequest: "30G" };
+      const spec = { compute, ...nonPreemptible };
+      const quota = { guaranteed: 1, allocated: 0, limit };
+      const message = warning(spec, quota);
+      expect(message).toContain("GPU model");
+      expect(message).not.toContain("will remain pending");
+      expect(warning(spec, { ...quota, allocated: 0.25 })).toContain("GPU model");
+      expect(warning(spec, { ...quota, allocated: 0.5 })).toContain("will remain pending");
+      expect(warning(spec, { ...quota, guaranteed: 1.5, limit: 4 })).toBeUndefined();
+      const scaled = { ...spec, autoscaling: { minReplicas: 1, maxReplicas: 3 } };
+      expect(warning(scaled, quota)).toContain("Maximum replicas exceed");
+      expect(warning(scaled, quota)).not.toContain("Minimum replicas exceed");
+    },
+  );
+
   it("checks the cheapest startup and maximum separately when memory varies by card", () => {
     const compute = { gpuDevicesRequest: 4, gpuRequestType: GpuRequestType.Memory, gpuMemoryRequest: "30G" };
     const scaled = (minReplicas: number, maxReplicas: number, limit: number) =>
