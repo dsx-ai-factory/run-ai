@@ -27,8 +27,8 @@ const (
 
 	noTargetNodesUnavailableReason = "GPU fractions are not deployed on any node: kai-gpu-fractioning has no target nodes"
 
-	gpuFractioningNotInstalledReason  = "GPU fractions are not installed on this cluster: the GpuFractioningConfig API is missing"
-	gpuFractioningConfigMissingReason = "GPU fractions are not installed on this cluster: GpuFractioningConfig \"default\" does not exist"
+	gpuFractioningAPIMissingReason    = "GPU fractions are unavailable: the GpuFractioningConfig API (gpu-fractioning.kai.scheduler/v1alpha1) is not served by the cluster"
+	gpuFractioningConfigMissingReason = "GPU fractions are unavailable: GpuFractioningConfig \"default\" was not found"
 )
 
 var gpuFractioningConfigGVK = schema.GroupVersionKind{
@@ -43,7 +43,7 @@ func CheckGpuFractioningReadiness(ctx context.Context, reader client.Reader) run
 
 	if err := reader.Get(ctx, types.NamespacedName{Name: gpuFractioningConfigName}, config); err != nil {
 		if meta.IsNoMatchError(err) {
-			return unavailableGpuFractioning(gpuFractioningNotInstalledReason)
+			return unavailableGpuFractioning(gpuFractioningAPIMissingReason)
 		}
 		if kerrors.IsNotFound(err) {
 			return unavailableGpuFractioning(gpuFractioningConfigMissingReason)

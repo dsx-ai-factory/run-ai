@@ -11,8 +11,7 @@ import (
 	"k8s.io/utils/ptr"
 )
 
-// GPUSharing is left unset on purpose: KAI derives it from the global GpuSharingMode, so
-// admission rejects fractional pods exactly where the mode is Disabled.
+// GPUSharing is left unset on purpose: KAI derives it from the global GpuSharingMode.
 func convertAdmissionConfig() *kaiadmission.Admission {
 	return &kaiadmission.Admission{
 		Service:                            &kaicommon.Service{},

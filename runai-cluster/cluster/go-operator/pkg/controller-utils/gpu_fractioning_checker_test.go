@@ -209,7 +209,7 @@ var _ = Describe("CheckGpuFractioningReadiness", func() {
 
 		status := CheckGpuFractioningReadiness(apiAccessContext, k8s)
 		Expect(*status.Available).To(BeFalse())
-		Expect(status.Reason).To(Equal(gpuFractioningNotInstalledReason))
+		Expect(status.Reason).To(Equal(gpuFractioningAPIMissingReason))
 	})
 })
 
