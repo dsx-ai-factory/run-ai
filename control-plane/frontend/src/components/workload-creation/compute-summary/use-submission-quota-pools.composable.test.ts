@@ -277,7 +277,9 @@ describe("submission quota pools", () => {
     onTestFinished,
   }) => {
     vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
-    onTestFinished(() => vi.useRealTimers());
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
     vi.mocked(orgUnitService.getProject)
       .mockResolvedValueOnce({ ...project, id: "other" })
       .mockResolvedValueOnce(project);
