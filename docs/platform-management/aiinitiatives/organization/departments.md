@@ -122,82 +122,115 @@ Click one of the values of Workload(s) column, to view the list of workloads and
 To create a new Department:
 
 1. Click **+NEW DEPARTMENT**
-2. Select a **scope**.\
-   By default, the field contains the scope of the current UI context cluster, viewable at the top left side of your screen. You can change the current UI context cluster by clicking the ‘Cluster: cluster-name’ field and applying another cluster as the UI context. Alternatively, you can choose another cluster within the ‘+ New Department’ form by clicking the organizational tree icon on the right side of the scope field, opening the organizational tree and selecting one of the available clusters.
-3. Enter a **name** for the department. Department names must start with a letter and can only contain lower case latin letters, numbers or a hyphen ('-’).
-4.  Choose how to proceed:
+2. In the **Cluster & name** step, select the **cluster** under which to create the department.\
+   By default, the field contains the current UI context cluster, viewable at the top left side of your screen. You can change the current UI context cluster by clicking the 'Cluster: cluster-name' field and applying another cluster as the UI context. Alternatively, select another cluster from the **Cluster** list in the form.
+3. Enter a **name** for the department. Department names must start with a letter and can only contain lower case latin letters, numbers or a hyphen ('-').
+4. Enter a **description** for the department (up to 250 characters).
+5. Set the department **administrators**. Department administrators can manage the department and its projects. Adding them here enables an access rule scoped to the department:
+   * Click **+ ADMINISTRATOR**.
+   * Select a **subject** type, and then select one or more subjects.
+   * Select a **role**. The default is **Department administrator**. The list shows only the roles you are allowed to assign, which are the **Department administrator** role and custom roles that can update projects.
+   * Select at least one subject. You can remove an administrator you added, or delete one that already exists, by using the buttons next to it.
+6. Choose how to proceed:
 
-    * Click **CREATE DEPARTMENT & CLOSE** to create the department without assigning resources.
-    * Click **CREATE DEPARTMENT & CONTINUE** to assign resources and scheduling behavior.
+    * Click **CREATE DEPARTMENT & CLOSE** to create the department, with its administrators, and close the form, without assigning resources.
+    * Click **CREATE DEPARTMENT & CONTINUE** to create the department, with its administrators, and continue to the **GPU allocation** step to assign resources and scheduling behavior.
 
-    <Note><p><strong>Note</strong></p><ul><li>The department is created and appears in the <strong>Departments</strong> grid.</li><li><p>When you select <strong>CREATE DEPARTMENT &#x26; CLOSE</strong>, the department is created without assigned resources. The department's quota is set to 0, which means workloads can run only when spare GPUs are available in the node pool. The following default settings are applied:</p><ul><li>The department is created with a <strong>Medium Low</strong> rank.</li><li>Over quota weight is always applied when distributing over-quota GPUs among departments in the same rank. By default, the department’s weight is derived proportionally from its assigned GPU quota. Since the quota is set to 0, the effective weight is 0. If <strong>Over quota weight</strong> is enabled via <strong>General settings</strong>, the department is assigned a default weight of 2.</li></ul></li></ul></Note>
+    <Note><p><strong>Note</strong></p><ul><li>The department is created and appears in the <strong>Departments</strong> grid.</li><li><p>When you select <strong>CREATE DEPARTMENT &#x26; CLOSE</strong>, the department is created without assigned resources. Workloads can run only when spare GPUs are available in the node pool. The following default settings are applied in every node pool:</p><ul><li>The GPU quota is 0.</li><li>The department is created with a <strong>Medium Low</strong> rank.</li><li>The weight is 0. The weight follows the GPU quota, which is 0.</li><li>The <strong>Max GPU allocation</strong> is <strong>Unlimited</strong>.</li></ul></li></ul></Note>
 
-### Assigning GPU Quota
+### GPU Allocation
 
-Assign GPUs to the department and define how the [Scheduler](../../runai-scheduler/scheduling/concepts-and-principles.md) prioritizes node pools when running the project’s workloads.
+In the **GPU allocation** step, set how the GPUs of each node pool are divided between departments. The table, and the settings in it, depend on the **scheduling mode** of the node pool. The scheduling mode is set when the node pool is created and cannot be changed. For details about each mode, see [Scheduling Modes](../scheduling-modes.md).
 
 1. Review the **node pools** available to the department. The list includes all node pools configured in the platform and represents the department’s default (suggested) configuration. This configuration determines which node pools and priority order are applied to newly created projects in the department. Administrators can override this configuration per project by selecting different node pools and adjusting their order.
-2.  Add **node pools** and set the default order in which workloads will be scheduled to use them. The leftmost node pool is the first one workloads will attempt to schedule onto. The Scheduler first tries to allocate resources using the highest priority node pool, then the next in priority, until it reaches the lowest priority node pool list, then the Scheduler starts from the highest again.
+2. Set the default order in which workloads will be scheduled to use the **node pools**. The leftmost node pool is the first one workloads will attempt to schedule onto. The Scheduler first tries to allocate resources using the highest priority node pool, then the next in priority, until it reaches the lowest priority node pool list, then the Scheduler starts from the highest again.
 
     <Note><p><strong>Note</strong></p><ul><li>When no node pools are configured, you can assign quota for the whole department, instead of per node pool. After node pools are created, you can assign quota for each node pool separately.</li><li>The order of node pools can be overridden during workload submission by an admin policy or by the user.</li></ul></Note>
-3. Review the GPU quota per node pool:
-   * **Unassigned** - The number of GPUs not assigned to subordinate projects.
-   * **Total** - The total number of GPUs assigned to the department in this node pool.
-4. Set the department's **GPU quota** in the selected node pool. A **Quota distribution** next to the department visualizes how GPUs are distributed across the department for that node pool. The graph reflects:
-   * **Assigned quota** - The number of GPUs from the node pool that are assigned to this department.
-   * **Unassigned quota** - The number of GPUs still available in the node pool that are not yet assigned for any department.
-   *   **Sum of other departments’ assigned quota** - The total number of GPUs already assigned to all other departments in this same node pool.
-
-       <Note><p><strong>Note</strong></p><p>When assigning a department GPU quota that exceeds the node pool’s available GPUs, or setting the department quota to <strong>Unlimited</strong>, the system may display warnings, but the quota is not enforced. Actual GPU consumption is constrained by the physical capacity of the node pool or cluster, regardless of the assigned quota.</p></Note>
-5. You can adjust **other departments' quotas** to free up additional resources. A table lists all departments and their assigned GPU quotas. Updating these values redistributes the department’s assigned and unassigned GPU quota across projects for the selected node pool, as reflected in the **Quota distribution** graph next to each department:
-   * Use the **Search** icon to find a department
-   * Click the **GPU** quota value and set the number of GPUs
-   * Click **APPLY**
-6. These steps apply to the selected node pool. If multiple node pools are configured, repeat the process for each.
-7. Click **SAVE & CONTINUE**
-
-### Defining GPU Over Quota
-
-Define how workloads can consume GPUs beyond the department's assigned quota when additional resources are available.
-
-1.  **Allow workloads to exceed the department’s quota** is enabled by default, allowing workloads in the department to consume GPUs beyond the assigned quota. If disabled, workloads from the department will run only within the assigned quota and will not consume additional GPUs, even if resources are available.
-
-    <Note><p><strong>Note</strong></p><p>Workloads running over quota are <strong>opportunistic</strong> and may be preempted or stopped at any time when higher priority workloads require resources.</p></Note>
-2. Set the **max GPU allocation**. This value defines the maximum GPU device allocation the department can get from the node pool, representing the maximum sum of assigned quota and over-quota GPUs:
-   * By default, this field is set to **Unlimited**, allowing the department to consume any available over-quota GPUs
-   * Enter a **number** equal to or above the assigned quota
-3. Rank departments in the order in which their workloads will be scheduled. A department’s **rank** determines the scheduling priority of its workloads only when competing for over-quota GPUs within the same node pool. By default, departments are assigned a **Medium Low** rank. Departments with a higher rank are scheduled before departments with a lower rank when over-quota GPUs become available. When multiple departments share the same rank, available over-quota GPUs are distributed according to each department's **weight**:
-   * Filter the list of departments:
-     * Click **Add filter**
-     * Select **Rank** to filter by rank level, or **Department** to filter by department name
-     * Enter or select the filter criteria and click **APPLY**
-   * Locate and select departments:
-     * Locate the department or departments whose rank you want to change
-     * Select one or more departments
-   *   Change the rank:
-
-       * Click **MOVE TO RANK**
-       * In the **Move to Rank** dialog, select the destination rank
-       * Click **MOVE \<n> DEPARTMENTS** to confirm the change
-
-       To learn more about department ranks, see [The NVIDIA Run:ai Scheduler: concepts and principles](../../runai-scheduler/scheduling/concepts-and-principles.md).
-4. Assign **weights** to determine the departments' share of resources. A department’s weight determines how available over-quota GPUs are distributed between departments that have the same rank within the same node pool. Weight behavior depends on whether **Over quota weight** is enabled or disabled via **General settings**. When disabled, the department’s weight is proportional to its assigned GPU quota, displayed for reference, and cannot be edited. When enabled, all departments within the same rank are assigned a **default weight of 2**, and the value can be adjusted per department:
-   * Filter the list of departments:
-     * Click **Add filter**
-     * Select **Rank** to filter by rank level, or **Department** to filter by department name
-     * Enter or select the filter criteria and click **APPLY**
-   * Review weight distribution:
-     * Departments are grouped by rank
-     * For each department, the **Weight distribution** graph shows:
-       * The departments **weight**
-       * The **total weight of other departments** in the same rank
-   * Edit the department's weight (when Over quota weight is enabled):
-     * Click the **Weight** value for the project and enter a value
-     * Click **APPLY**
+3. Select a node pool. Above the table, the capacity of the node pool is shown. It depends on the scheduling mode of the node pool:
+   * **Guaranteed quota** - **Department / Node pool capacity** shows the Guaranteed GPUs of the department out of the GPUs of the node pool, for example 0/16 GPUs.
+   * **Proportional** - **Department / Node pool capacity** shows the approximate number of GPUs that the department's weight gives it out of the GPUs of the node pool, for example ~4/16 GPUs. Capacity is allocated by department weight and isn't guaranteed. The department can use more when other departments leave capacity unused.
+   * **Ranked** - **Total node pool capacity** shows the GPUs of the node pool.
+4. The table lists the departments of the node pool, with the current department marked **Current**. Set the values in the table for the department, following the steps for the scheduling mode of the node pool: [Proportional](#proportional-node-pool), [Ranked](#ranked-node-pool), or [Guaranteed Quota](#guaranteed-quota-node-pool). In every mode, you can also:
+   * Click **Add filter** to filter the departments by rank or by department name, and click **APPLY**.
+   * Click **SEARCH** to find a department.
+   * Click **ADVANCED SETTINGS** to view the settings of the node pool, such as **Max GPU allocation** and **Weight within rank**. The settings are read-only here. They are set in the node pool, as described in [Node Pools](../resources/node-pools.md#setting-the-scheduling-mode).
+   * Turn on **Simulate workload demand** in the **Result** column to preview how the GPUs would be divided. Hover over the result bar of a department to see its settings, its expected GPU allocation, and its unmet GPU demand.
+   * Click **RESET** to discard your unsaved changes.
 5. These steps apply to the selected node pool. If multiple node pools are configured, repeat the process for each.
-6. Click **SAVE &** **CONTINUE**
+6. Click **SAVE** to save the changes of the selected node pool. When the department has only one node pool, click **SAVE & CONTINUE**.
 
-### Assigning CPU Quota
+#### Proportional Node Pool
+
+In a **Proportional** node pool, departments have no guaranteed quota and no rank. The share of a department depends only on its weight relative to the weights of the other departments.
+
+1. Set the **Weight** of the department. The weight determines the department's proportional share of the resources. A department with 0 guaranteed GPUs gets the minimum weight (<0.1%) and receives resources only when others leave them unused. The weight is shown as a percentage of the total weight. Enter a whole number from 0 to 20:
+   * Click the **Weight** value of the department
+   * Enter the new value
+   * Click **APPLY**
+2. Review the **Max GPU allocation** of the department. This is the maximum number of GPUs that the department can use from this node pool. The column is shown only when **Max GPU allocation** is turned on in the **ADVANCED SETTINGS** of the node pool. When it is off, the maximum is unlimited. To set a limit:
+   * Click the **Unlimited** field of the department
+   * Enter the maximum number of GPUs
+   * Click **APPLY**
+
+#### Ranked Node Pool
+
+In a **Ranked** node pool, higher-ranked departments receive GPU resources first. Remaining capacity goes to lower-ranked ones, in rank order, and departments in the same rank share the GPUs by weight. Departments have no guaranteed quota.
+
+1. Rank departments in the order in which their workloads will be scheduled. The highest rank receives over-quota capacity first. Unused capacity flows down to the next rank, where it is distributed proportionally by weight within the rank. The table groups departments by rank, and by default all departments are in the **Medium low** rank. Select departments to move them to another rank:
+   * Select one or more departments
+   * Click **MOVE TO RANK**
+   * Select the **Destination rank**
+   * Click **MOVE \<n> DEPARTMENTS** to confirm the change
+
+   To learn more about ranks, see [The NVIDIA Run:ai Scheduler: concepts and principles](../../runai-scheduler/scheduling/concepts-and-principles.md#project-and-department-rank).
+2. Set the **Weight within rank** of the department. The weight determines the department's proportional share of the over-quota resources within its rank. Unused capacity flows down to the next rank, where it is distributed by weight. The weight is shown as a percentage of the total weight in the rank. Enter a whole number from 0 to 20:
+   * Click the **Weight within rank** value of the department
+   * Enter the new value
+   * Click **APPLY**
+3. Review the **Max GPU allocation** of the department. This is the maximum number of GPUs that the department can use from this node pool. The column is shown only when **Max GPU allocation** is turned on in the **ADVANCED SETTINGS** of the node pool. When it is off, the maximum is unlimited. To set a limit:
+   * Click the **Unlimited** field of the department
+   * Enter the maximum number of GPUs
+   * Click **APPLY**
+
+#### Guaranteed Quota Node Pool
+
+In a **Guaranteed quota** node pool, each department has a guaranteed GPU quota. The department first receives its quota, up to the amount that its workloads request. Any unused quota is redistributed by rank and weight.
+
+1. Set the **Guaranteed GPUs** of the department. These GPUs are guaranteed to the department and allocated before any sharing whenever its workloads request them. Cluster conditions such as fragmentation can occasionally prevent the full quota from being allocated. Across all departments, quota cannot exceed the node pool's capacity:
+   * Click the **Guaranteed GPUs** value of the department
+   * Enter the new value
+   * Click **APPLY**
+
+   <Note>
+
+   **Note**
+
+   * When the total quota of all departments exceeds the node pool's capacity, a warning shows above the table: "The total assigned quota exceeds the node pool's total by N GPUs. Departments may not receive their full guaranteed quota."
+   * When you enter a quota below the quota already assigned to the projects of the department, the form shows the warning "The department's quota is less than the quota assigned to its subordinate projects. To remain within the limit, enter a number equal to or above N GPUs." When **Limit projects from exceeding department quota** is turned on in **General settings**, this is an error instead of a warning.
+
+   </Note>
+2. Rank departments in the order in which their workloads will be scheduled. The highest rank receives over-quota capacity first. Unused capacity flows down to the next rank, where it is distributed proportionally by weight within the rank. Select departments to move them to another rank:
+   * Select one or more departments
+   * Click **MOVE TO RANK**
+   * Select the **Destination rank**
+   * Click **MOVE \<n> DEPARTMENTS** to confirm the change
+
+   To learn more about ranks, see [The NVIDIA Run:ai Scheduler: concepts and principles](../../runai-scheduler/scheduling/concepts-and-principles.md#project-and-department-rank).
+3. Review the **Weight within rank** of the department. The weight determines the department's proportional share of the over-quota resources within its rank. Unused capacity flows down to the next rank, where it is distributed by weight. A department with 0 guaranteed GPUs gets the minimum weight (<0.1%) and receives resources only when higher ranks or other departments in its rank leave capacity unused. The weight is shown as a percentage of the total weight in the rank. The department's weight is proportional to its assigned GPU quota, and you cannot set it here. To set a custom value, contact your administrator.
+4. Review the **Max GPU allocation** of the department. This is the upper limit of GPUs that the department can consume from this node pool, combining assigned quota and over-quota. By default, the Max GPU allocation is **Unlimited**. The column is shown only when **Max GPU allocation** is turned on in the **ADVANCED SETTINGS** of the node pool, which is the default in a Guaranteed quota node pool. To set a limit:
+   * Click the **Unlimited** field of the department
+   * Enter the maximum number of GPUs
+   * Click **APPLY**
+
+   <Note>
+
+   **Note**
+
+   The **Max GPU allocation** of a department cannot be below its **Guaranteed GPUs**. The form shows the error "Maximum allocation must be at least guaranteed GPUs."
+
+   </Note>
+
+### CPU Allocation
 
 Assign CPU resources (cores and memory) to the project and define the maximum CPU usage per node pool. This form is displayed only if **CPU quota** is enabled via the **General settings**.
 
@@ -207,6 +240,102 @@ Assign CPU resources (cores and memory) to the project and define the maximum CP
     <Note><p><strong>Note</strong></p><ul><li>When assigning a department CPU quota that exceeds the node pool’s available CPUs, or setting the CPU quota to <strong>Unlimited</strong>, the system may display warnings, but the quota is not enforced. Actual CPU consumption is constrained by the physical capacity of the node pool or cluster, regardless of the assigned quota.</li><li>When the <strong>CPU quota</strong> feature flag is disabled, any previously set CPU quotas for a project are automatically removed.</li></ul></Note>
 3. These steps apply to the selected node pool. If multiple node pools are configured, repeat the process for each.
 4. Click **SAVE & CONTINUE**
+
+### Projects
+
+In the **Projects** step, set how the GPUs of each node pool are divided between the projects of the department. The table, and the settings in it, depend on the **scheduling mode** of the node pool, in the same way as in the **GPU allocation** step. The scheduling mode is set when the node pool is created and cannot be changed.
+
+1. Select a node pool from the **Node pools** list. Above the table, the capacity of the node pool is shown. It depends on the scheduling mode of the node pool:
+   * **Guaranteed quota** - **Department / Node pool capacity** shows the Guaranteed GPUs of the department out of the GPUs of the node pool, for example 5/16 GPUs.
+   * **Proportional** - **Department / Node pool capacity** shows the approximate number of GPUs that the department's weight gives it out of the GPUs of the node pool, for example ~30/144 GPUs. Capacity is allocated by department weight and isn't guaranteed. The department can use more when other departments leave capacity unused.
+   * **Ranked** - **Total node pool capacity** shows the GPUs of the node pool.
+2. The table lists the projects of the department in the node pool. To create a project without leaving the form, click **+NEW PROJECT**, and then:
+   * Review the **Cluster**. It is the cluster of the department, and you cannot change it.
+   * Enter a **name** for the project.
+   * Enter a **description** for the project.
+   * Select the **namespace** associated with the project. By default, the namespace is created from the project name. Alternatively, enter an existing namespace from the cluster. The namespace can be associated with only one project and cannot be one of the Kubernetes system default namespaces.
+   * Set the project **administrators**. Project administrators can manage the project. Adding them here enables an access rule scoped to the project. Click **+ ADMINISTRATOR**, select a **subject** type and one or more subjects, and select a **role**. The default is **Project administrator**.
+   * Click **CREATE PROJECT**. The project is created when you click **CREATE PROJECT**, even if you do not save the step. If the role assignments of the administrators fail, click **RETRY ROLE ASSIGNMENTS**.
+3. Set the values in the table for each project, following the steps for the scheduling mode of the node pool: [Proportional](#proportional-node-pool-projects), [Ranked](#ranked-node-pool-projects), or [Guaranteed Quota](#guaranteed-quota-node-pool-projects). In every mode, you can also:
+   * Click **Add filter** to filter the projects by rank or by project name, and click **APPLY**.
+   * Click **SEARCH** to find a project.
+   * Click **ADVANCED SETTINGS** to view the settings of the node pool, such as **Max GPU allocation** and **Weight within rank**. The settings are read-only here. They are set in the node pool, as described in [Node Pools](../resources/node-pools.md#setting-the-scheduling-mode).
+   * Turn on **Simulate workload demand** in the **Result** column to preview how the GPUs would be divided. Hover over the result bar of a project to see its settings, its expected GPU allocation, and its unmet GPU demand.
+   * Click **RESET** to discard your unsaved changes.
+4. These steps apply to the selected node pool. If multiple node pools are configured, repeat the process for each.
+5. Click **SAVE** to save the changes of the selected node pool. When the department has only one node pool, click **SAVE & CONTINUE**.
+
+#### Proportional Node Pool: Projects
+
+In a **Proportional** node pool, projects have no guaranteed quota and no rank. The share of a project depends only on its weight relative to the weights of the other projects.
+
+1. Set the **Weight** of the project. The weight determines the project's proportional share of the resources. A project with 0 guaranteed GPUs gets the minimum weight (<0.1%) and receives resources only when others leave them unused. The weight is shown as a percentage of the total weight. Enter a whole number from 0 to 20:
+   * Click the **Weight** value of the project
+   * Enter the new value
+   * Click **APPLY**
+2. Review the **Max GPU allocation** of the project. This is the maximum number of GPUs that the project can use from this node pool. The column is shown only when **Max GPU allocation** is turned on in the **ADVANCED SETTINGS** of the node pool. When it is off, the maximum is unlimited. To set a limit:
+   * Click the **Unlimited** field of the project
+   * Enter the maximum number of GPUs
+   * Click **APPLY**
+
+#### Ranked Node Pool: Projects
+
+In a **Ranked** node pool, higher-ranked projects receive GPU resources first. Remaining capacity goes to lower-ranked ones, in rank order, and projects in the same rank share the GPUs by weight. Projects have no guaranteed quota.
+
+1. Rank projects in the order in which their workloads will be scheduled. The highest rank receives over-quota capacity first. Unused capacity flows down to the next rank, where it is distributed proportionally by weight within the rank. The table groups projects by rank, and by default all projects are in the **Medium low** rank. Select projects to move them to another rank:
+   * Select one or more projects
+   * Click **MOVE TO RANK**
+   * Select the **Destination rank**
+   * Click **MOVE \<n> PROJECTS** to confirm the change
+
+   To learn more about ranks, see [The NVIDIA Run:ai Scheduler: concepts and principles](../../runai-scheduler/scheduling/concepts-and-principles.md#project-and-department-rank).
+2. Set the **Weight within rank** of the project. The weight determines the project's proportional share of the over-quota resources within its rank. Unused capacity flows down to the next rank, where it is distributed by weight. A project with 0 guaranteed GPUs gets the minimum weight (<0.1% share) and receives resources only when higher ranks or other projects in its rank leave capacity unused. The weight is shown as a percentage of the total weight in the rank. Enter a whole number from 0 to 20:
+   * Click the **Weight within rank** value of the project
+   * Enter the new value
+   * Click **APPLY**
+3. Review the **Max GPU allocation** of the project. This is the maximum number of GPUs that the project can use from this node pool. The column is shown only when **Max GPU allocation** is turned on in the **ADVANCED SETTINGS** of the node pool. When it is off, the maximum is unlimited. To set a limit:
+   * Click the **Unlimited** field of the project
+   * Enter the maximum number of GPUs
+   * Click **APPLY**
+
+#### Guaranteed Quota Node Pool: Projects
+
+In a **Guaranteed quota** node pool, each project has a guaranteed GPU quota. The project first receives its quota, up to the amount that its workloads request. Any unused quota is redistributed by rank and weight.
+
+1. Set the **Guaranteed GPUs** of the project. These GPUs are guaranteed to the project and allocated before any sharing whenever its workloads request them. Cluster conditions such as fragmentation can occasionally prevent the full quota from being allocated. Across all projects, quota cannot exceed the department's quota:
+   * Click the **Guaranteed GPUs** value of the project
+   * Enter the new value
+   * Click **APPLY**
+
+   <Note>
+
+   **Note**
+
+   * When the total quota of all projects exceeds the department's quota, a warning shows above the table: "The total assigned quota exceeds the department's quota by N GPUs. Projects may not receive their full guaranteed quota."
+   * When **Limit projects from exceeding department quota** is turned on in **General settings**, this is an error and you cannot save: "Projects' quota totals N GPUs, above the department's quota of N GPUs. Reduce projects' quota to save."
+   * When the department's quota is **Unlimited**, there is no limit on the quota of its projects.
+
+   </Note>
+2. Rank projects in the order in which their workloads will be scheduled. The highest rank receives over-quota capacity first. Unused capacity flows down to the next rank, where it is distributed proportionally by weight within the rank. Select projects to move them to another rank:
+   * Select one or more projects
+   * Click **MOVE TO RANK**
+   * Select the **Destination rank**
+   * Click **MOVE \<n> PROJECTS** to confirm the change
+
+   To learn more about ranks, see [The NVIDIA Run:ai Scheduler: concepts and principles](../../runai-scheduler/scheduling/concepts-and-principles.md#project-and-department-rank).
+3. Review the **Weight within rank** of the project. The weight determines the project's proportional share of the over-quota resources within its rank. Unused capacity flows down to the next rank, where it is distributed by weight. A project with 0 guaranteed GPUs gets the minimum weight (<0.1% share) and receives resources only when higher ranks or other projects in its rank leave capacity unused. The weight is shown as a percentage of the total weight in the rank. The project's weight is proportional to its assigned GPU quota, and you cannot set it here. To set a custom value, contact your administrator.
+4. Review the **Max GPU allocation** of the project. This is the upper limit of GPUs that the project can consume from this node pool, combining assigned quota and over-quota. By default, the Max GPU allocation is **Unlimited**. The column is shown only when **Max GPU allocation** is turned on in the **ADVANCED SETTINGS** of the node pool, which is the default in a Guaranteed quota node pool. To set a limit:
+   * Click the **Unlimited** field of the project
+   * Enter the maximum number of GPUs
+   * Click **APPLY**
+
+   <Note>
+
+   **Note**
+
+   The **Max GPU allocation** of a project cannot be below its **Guaranteed GPUs**. The form shows the error "Maximum allocation must be at least guaranteed GPUs."
+
+   </Note>
 
 ### Setting Scheduling Rules
 
