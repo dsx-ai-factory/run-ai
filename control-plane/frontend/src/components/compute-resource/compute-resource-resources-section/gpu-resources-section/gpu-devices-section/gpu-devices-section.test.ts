@@ -170,7 +170,7 @@ describe("gpu-devices-section.vue", () => {
         policyRules,
         policyDefaults: request,
       });
-      expect(wrapper.vm.fractioningDisabledTooltip).toBe("To use GPU fractioning, set at least 1 GPU device");
+      expect(wrapper.vm.fractioningDisabledTooltip).toBe(errorMessages.GPU_FRACTIONING_REQUIRES_DEVICE);
       await wrapper.findComponent({ name: "policy-number-input" }).vm.$emit("update:model-value", 1);
       expect(wrapper.emitted("update:model-value")).toEqual([[{ gpuDevicesRequest: 1, ...request }]]);
     });
@@ -185,6 +185,7 @@ describe("gpu-devices-section.vue", () => {
         });
         const input = wrapper.getComponent(QInput);
         expect(await input.vm.validate()).toBe(true);
+        expect(wrapper.vm.isValidDeviceCount(2)).toBe(errorMessages.GPU_FRACTIONING_REQUIRES_SINGLE_DEVICE);
         for (const devices of [2, 1]) {
           await input.get("input").setValue(String(devices));
           const draft = wrapper.emitted<[IGpuRequestModel]>("update:model-value")?.at(-1)?.[0];
@@ -301,7 +302,7 @@ describe("gpu-devices-section.vue", () => {
 
     it("shows minimum device tooltip when no gpu devices are set", () => {
       wrapper = createWrapper({ modelValue: { gpuDevicesRequest: 0 } });
-      expect(wrapper.vm.fractioningDisabledTooltip).toBe("To use GPU fractioning, set at least 1 GPU device");
+      expect(wrapper.vm.fractioningDisabledTooltip).toBe(errorMessages.GPU_FRACTIONING_REQUIRES_DEVICE);
     });
   });
 });

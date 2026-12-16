@@ -112,14 +112,14 @@ export default defineComponent({
       if (this.modelValue.gpuDevicesRequest > 1 && !this.supportMultiFractionGpu) {
         return "Cluster version does not support GPU fractioning for multiple devices, to enable this set 1 GPU device";
       }
-      if (this.modelValue.gpuDevicesRequest < 1) return "To use GPU fractioning, set at least 1 GPU device";
+      if (this.modelValue.gpuDevicesRequest < 1) return errorMessages.GPU_FRACTIONING_REQUIRES_DEVICE;
       return errorMessages.CANT_BE_MODIFIED_POLICY;
     },
   },
   methods: {
     isValidDeviceCount(devices: number): boolean | string {
       if (this.isFractioning && !this.supportMultiFractionGpu && devices > 1) {
-        return "Set GPU devices to 1 to use GPU fractioning on this cluster";
+        return errorMessages.GPU_FRACTIONING_REQUIRES_SINGLE_DEVICE;
       }
       return true;
     },

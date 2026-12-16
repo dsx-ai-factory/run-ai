@@ -227,7 +227,7 @@ export default defineComponent({
       return !isNullOrUndefined(val) || this.customRequiredMessage || errorMessages.REQUIRED_FIELD;
     },
     integerRule(val: number | string | null): boolean | string {
-      return isNullOrUndefined(val) || Number.isInteger(Number(val)) || "Enter a whole number";
+      return isNullOrUndefined(val) || Number.isInteger(Number(val)) || errorMessages.ENTER_A_WHOLE_NUMBER;
     },
     maxRule(val: number): boolean | string {
       if ((val === null || val === undefined) && !this.policyRules?.required) return true;

@@ -280,6 +280,7 @@ describe("policy-number-input.vue", () => {
       expect(await input.vm.validate(0)).toBe(true);
       expect(await input.vm.validate(2)).toBe(true);
       expect(await input.vm.validate(2.5)).toBe(false);
+      expect(wrapper.vm.integerRule(2.5)).toBe(errorMessages.ENTER_A_WHOLE_NUMBER);
       expect(await input.vm.validate("1e-1")).toBe(false);
       expect(await input.vm.validate(null)).toBe(true);
     });
