@@ -239,7 +239,7 @@ export async function mockGpuMemoryLimit(page: Page, enabled: boolean): Promise<
 export async function mockPoolInventory(
     page: Page,
     pools: (Pick<NodepoolMinimal, 'id' | 'name' | 'gpuTypes' | 'schedulingCapabilities'> & {
-        projectGpu?: { deserved: number; allocated: number; limit?: number | null };
+        projectGpu?: { deserved: number; allocated: number | null; limit?: number | null };
     })[],
     allowed: string[],
     policy: {
@@ -247,7 +247,7 @@ export async function mockPoolInventory(
         canEdit?: boolean;
         options?: string[];
         lockedMode?: string;
-        lockNonPreemptible?: boolean;
+        preemptibility?: { value: 'preemptible' | 'non-preemptible'; canEdit?: boolean };
     } = {}
 ): Promise<void> {
     const { selected = allowed, canEdit = true, options = allowed } = policy;
@@ -277,7 +277,8 @@ export async function mockPoolInventory(
                 nodePoolQuotaStatuses: assigned.map(({ id, name, projectGpu }) => ({
                     nodePoolId: id,
                     nodePoolName: name,
-                    allocated: { gpu: projectGpu?.allocated ?? 0 },
+                    allocated:
+                        projectGpu?.allocated === null ? undefined : { gpu: projectGpu?.allocated ?? 0 },
                     allocatedNonPreemptible: { gpu: 0 }
                 }))
             };
@@ -295,12 +296,14 @@ export async function mockPoolInventory(
             rolePolicy.defaults = { ...rolePolicy.defaults, nodePools: selected };
             rolePolicy.rules = { ...rolePolicy.rules, nodePools: nodePoolRule };
         }
-        if (policy.lockNonPreemptible) {
+        if (policy.preemptibility) {
             const workerPolicy = body.policyInfo.worker;
-            const value = 'non-preemptible';
+            const { value, canEdit } = policy.preemptibility;
             body.spec.worker.preemptibility = value;
             workerPolicy.defaults.preemptibility = value;
-            workerPolicy.rules.preemptibility = { canEdit: false, options: [{ value }] };
+            if (canEdit === false) {
+                workerPolicy.rules.preemptibility = { canEdit, options: [{ value }] };
+            }
         }
         if (policy.lockedMode) {
             const workerPolicy = body.policyInfo.worker;

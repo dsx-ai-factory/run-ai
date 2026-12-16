@@ -34,6 +34,14 @@ const pools = ['guaranteed', 'ranked', 'proportional'].map((name, index) => ({
 }));
 const names = pools.map((pool) => pool.name);
 const image = 'registry.k8s.io/pause:3.10';
+const preemptible = { preemptibility: { value: 'preemptible' } } as const;
+const lockedPriority = { preemptibility: { value: 'non-preemptible', canEdit: false } } as const;
+const gpuMemoryWarning =
+    'GPU memory limit exceeds the request. The workload may be preempted. A larger gap raises this risk. For more information, see the Dynamic GPU Memory Fractions guide.';
+const noGuaranteeWarning =
+    'The project has no guaranteed quota in the selected node pools. The workload may be pending or preempted.';
+const overQuotaWarning = (available: number): string =>
+    `Requested GPUs exceed the project quota. The workload may be pending or preempted. To stay within quota, enter up to ${available} ${available === 1 ? 'GPU' : 'GPUs'}.`;
 
 for (const viewport of gpuParityViewports) {
     test.describe(
@@ -60,7 +68,7 @@ for (const viewport of gpuParityViewports) {
                         ? pool
                         : { ...pool, projectGpu: { ...pool.projectGpu, allocated: 4 } }
                 );
-                await mockPoolInventory(page, mixedPools, names);
+                await mockPoolInventory(page, mixedPools, names, preemptible);
                 await openTraining();
                 const quota = page.locator('[aid=project-quota]');
                 const warning = page.locator('[aid=quota-warning]');
@@ -69,15 +77,15 @@ for (const viewport of gpuParityViewports) {
                 await expect(page.locator('[aid=quota-breakdown]')).toBeVisible();
                 await expect(warning).toBeHidden();
                 await page.getByRole('button', { name: 'Remove guaranteed', exact: true }).click();
-                await expect(warning).toContainText('The project has no guaranteed quota');
+                await expect(warning).toHaveText(noGuaranteeWarning);
                 await expect(page.locator('[aid=quota-breakdown]')).toBeHidden();
                 await page.getByRole('button', { name: 'Remove ranked', exact: true }).click();
-                await expect(warning).toContainText('The project has no guaranteed quota');
+                await expect(warning).toHaveText(noGuaranteeWarning);
                 await page.getByRole('button', { name: 'Add node pool' }).click();
                 await page.getByRole('menuitem', { name: 'guaranteed', exact: true }).click();
                 await expect(quota).toContainText('3 / 3');
                 await setDevices(page, 3);
-                await expect(warning).toContainText('Requested GPUs exceed the project quota.');
+                await expect(warning).toHaveText(overQuotaWarning(2));
                 await page.getByRole('textbox', { name: 'Image URL' }).fill(image);
                 const submit = page.getByRole('button', { name: /^Create training$/i });
                 await submit.scrollIntoViewIfNeeded();
@@ -138,17 +146,17 @@ for (const viewport of gpuParityViewports) {
                 expect(submission.postDataJSON().spec.compute.gpuPortionRequest).toBe(0.501);
             });
 
-            test('a locked preemptibility policy only suggests changes the user can make', async ({
+            test('a locked preemptibility policy keeps the standard non-preemptible quota warning', async ({
                 page,
                 openTraining
             }) => {
-                await mockPoolInventory(page, pools, names, { lockNonPreemptible: true });
+                await mockPoolInventory(page, pools, names, lockedPriority);
                 await openTraining();
                 await setDevices(page, 3);
                 const warning = page.locator('[aid=quota-warning]');
-                await expect(warning).toContainText('will remain pending');
-                await expect(warning).toContainText('enter up to 2 GPUs');
-                await expect(warning).not.toContainText('set the workload as preemptible');
+                await expect(warning).toHaveText(
+                    'Requested GPUs exceed the project quota. Non-preemptible workloads can\'t use over-quota GPUs and will remain pending. To stay within quota, enter up to 2 GPUs or set the workload as preemptible.'
+                );
                 await setDevices(page, 2);
                 await expect(warning).toBeHidden();
             });
@@ -158,7 +166,7 @@ for (const viewport of gpuParityViewports) {
                 openTraining
             }) => {
                 const changing = structuredClone(pools);
-                await mockPoolInventory(page, changing, names);
+                await mockPoolInventory(page, changing, names, preemptible);
                 await openTraining();
                 await setDevices(page, 2);
                 const quota = page.locator('[aid=project-quota]');
@@ -169,7 +177,7 @@ for (const viewport of gpuParityViewports) {
                 changing[0].projectGpu.allocated = 2;
                 await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
                 await expect(quota).toContainText('4 / 3');
-                await expect(warning).toContainText('Requested GPUs exceed');
+                await expect(warning).toHaveText(overQuotaWarning(1));
 
                 changing[0].projectGpu.allocated = 0;
                 await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
@@ -255,7 +263,7 @@ for (const viewport of gpuParityViewports) {
                     await page.getByRole('option', { name: unit, exact: true }).click();
                     await fillNumber(page, 'gpu-request-input', value);
                     await fillNumber(page, 'gpu-limit-input', maximum);
-                    await expect(page.locator('[aid=memory-limit-warning]')).toBeVisible();
+                    await expect(page.locator('[aid=memory-limit-warning]')).toHaveText(gpuMemoryWarning);
                     for (const input of [request, limit]) {
                         expect(
                             await input.evaluate((field: HTMLInputElement) => field.validity.stepMismatch)
@@ -282,7 +290,7 @@ for (const viewport of gpuParityViewports) {
                 await fillNumber(page, 'gpu-request-input', 25);
                 await fillNumber(page, 'gpu-limit-input', 75);
                 await expect(total).toHaveText('0.5');
-                await expect(page.locator('[aid=memory-limit-warning]')).toBeVisible();
+                await expect(page.locator('[aid=memory-limit-warning]')).toHaveText(gpuMemoryWarning);
                 await page.getByRole('radio', { name: /SM sharing/ }).click();
                 await expect(total).toHaveText('0.5');
                 await page.locator('[aid=gpu-type-select]').click();
@@ -290,10 +298,12 @@ for (const viewport of gpuParityViewports) {
                 await fillNumber(page, 'gpu-request-input', 40);
                 await expect(total).toHaveText('1');
                 await fillNumber(page, 'gpu-request-input', 90);
-                await expect(page.locator('[aid=node-pool-warning]')).toBeVisible();
+                await expect(total).toHaveText('—');
+                await expect(page.locator('[aid=node-pool-warning]')).toHaveCount(0);
+                await expect(page.locator('[aid=quota-warning]')).toHaveCount(0);
                 await fillNumber(page, 'gpu-request-input', 20);
-                await expect(page.locator('[aid=node-pool-warning]')).toBeHidden();
                 await expect(total).toHaveText('0.5');
+                await expect(page.locator('[aid=node-pool-warning]')).toHaveCount(0);
                 await page.locator('[aid=gpu-fraction-toggle]').click();
                 await expect(total).toHaveText('2');
             });
@@ -302,7 +312,9 @@ for (const viewport of gpuParityViewports) {
                 page,
                 openInference
             }) => {
-                await mockPoolInventory(page, pools, names);
+                await mockPoolInventory(page, pools, names, {
+                    preemptibility: { value: 'non-preemptible' }
+                });
                 await openInference();
                 await setDevices(page, 1);
                 await page.locator('[aid=compute-section-auto-scale-btn]').click();
@@ -310,15 +322,19 @@ for (const viewport of gpuParityViewports) {
                 await fillNumber(page, 'min-rep-input', 1);
                 const warning = page.locator('[aid=quota-warning]');
                 await expect(page.locator('[aid=compute-summary-total]')).toHaveText('1');
-                await expect(warning).toContainText('Maximum replicas exceed the project GPU quota.');
+                await expect(warning).toHaveText(
+                    'Maximum replicas exceed the project GPU quota. Non-preemptible workloads can\'t use over-quota GPUs, so additional replicas will remain pending. To stay within quota, enter up to 2 replicas or set the workload as preemptible.'
+                );
                 await fillNumber(page, 'min-rep-input', 3);
-                await expect(warning).toContainText('Minimum replicas exceed the project GPU quota.');
+                await expect(warning).toHaveText(
+                    'Minimum replicas exceed the project GPU quota. Non-preemptible workloads can\'t use over-quota GPUs, so the workload will remain pending. To stay within quota, reduce minimum replicas or GPUs per replica (up to 2 GPUs in total) or set the workload as preemptible.'
+                );
                 await fillNumber(page, 'min-rep-input', 1);
                 await fillNumber(page, 'max-rep-input', 2);
                 await expect(warning).toBeHidden();
             });
 
-            test('scale-to-zero inference only offers preemption when the first replica fits the GPU limit', async ({
+            test('scale-to-zero inference follows the over-quota policy when usage exceeds quota', async ({
                 page,
                 openInference
             }) => {
@@ -342,35 +358,52 @@ for (const viewport of gpuParityViewports) {
                     await page.getByRole('option', { name, exact: true }).click();
                     await expect(priority).toContainText(name);
                 };
-                for (const name of ['Preemptible', 'Non-preemptible']) {
-                    await selectPriority(name);
-                    await expect(warning).toContainText('Maximum replicas exceed the project GPU quota.');
-                    await expect(warning).toContainText('will remain pending');
-                    await expect(warning).not.toContainText(
-                        /set the workload as preemptible|enter up to|reduce GPUs/i
+                const refreshLimit = async (limit: number): Promise<void> => {
+                    projectGpu.limit = limit;
+                    const updated = page.waitForResponse(
+                        (response) =>
+                            /\/api\/v1\/org-unit\/projects\/\d+$/.test(new URL(response.url()).pathname) &&
+                            response.ok()
                     );
-                }
-
-                projectGpu.limit = 6;
-                await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
-                await expect(warning).toContainText(/set the workload as preemptible/i);
+                    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+                    await updated;
+                };
+                const overQuotaAllowed =
+                    'Requested GPUs exceed the project quota. Non-preemptible workloads can\'t use over-quota GPUs and will remain pending. Set the workload as preemptible.';
                 await selectPriority('Preemptible');
-                await expect(warning).toContainText('may be pending or preempted');
-                await expect(warning).not.toContainText(/set the workload as preemptible/i);
+                await expect(warning).toHaveCount(0);
+                await selectPriority('Non-preemptible');
+                await expect(warning).toHaveText(overQuotaAllowed);
+
+                await refreshLimit(6);
+                await expect(warning).toHaveText(overQuotaAllowed);
+                await selectPriority('Preemptible');
+                await expect(warning).toHaveCount(0);
+
+                await refreshLimit(4);
+                await expect(warning).toHaveText(
+                    'Requested GPUs exceed the project quota. The workload will remain pending.'
+                );
+                await selectPriority('Non-preemptible');
+                await expect(warning).toHaveText(
+                    'Requested GPUs exceed the project quota. Non-preemptible workloads can\'t use over-quota GPUs and will remain pending. To stay within quota, enter up to 0 GPUs.'
+                );
             });
 
             test('the summary stays below the header and clear of keyboard focus on short viewports', async ({
                 page,
                 openTraining
             }) => {
-                await mockPoolInventory(page, pools, names);
+                await mockPoolInventory(page, pools, names, preemptible);
                 await mockGpuMemoryLimit(page, false);
                 await openTraining(true);
                 await setDevices(page, 1);
                 await fillNumber(page, 'workers-input', 5);
                 await page.locator('[aid=gpu-fraction-toggle]').click();
                 await fillNumber(page, 'gpu-request-input', 50);
-                await expect(page.locator('[aid=quota-warning]')).toBeVisible();
+                await expect(page.locator('[aid=quota-warning]')).toHaveText(
+                    'Requested GPUs exceed the project quota. The workload will be scheduled only when all its pods fit, and may be pending or preempted. To stay within quota, reduce workers or GPUs per pod (up to 2 GPUs in total).'
+                );
                 const header = page.locator('.runai-header');
                 const summary = page.locator('[aid=compute-summary]');
                 const frame = page.locator('.app-main .scroll').first();
@@ -448,7 +481,7 @@ for (const viewport of gpuParityViewports) {
                 page,
                 openTraining
             }) => {
-                await mockPoolInventory(page, pools, names);
+                await mockPoolInventory(page, pools, names, preemptible);
                 await openTraining(true);
                 await setDevices(page, 1);
                 await fillNumber(page, 'workers-input', 2);
@@ -458,7 +491,9 @@ for (const viewport of gpuParityViewports) {
                 await page.locator('[aid=worker-elasticity-sub-section]').click();
                 await fillNumber(page, 'min-workers-input', 1);
                 await fillNumber(page, 'max-workers-input', 4);
-                await expect(warning).toContainText('Maximum workers exceed the project GPU quota.');
+                await expect(warning).toHaveText(
+                    'Maximum workers exceed the project GPU quota. Additional workers may be pending or preempted. To stay within quota, enter up to 2 workers.'
+                );
                 await fillNumber(page, 'max-workers-input', 2);
                 await expect(warning).toBeHidden();
             });
@@ -519,9 +554,66 @@ for (const viewport of gpuParityViewports) {
                 await page.locator('[aid=cpu-resources-sub-section]').click();
                 await fillNumber(page, 'memory-request-input', 1000);
                 await fillNumber(page, 'memory-limit-input', 2000);
-                await expect(page.locator('[aid=memory-limit-warning]')).toBeVisible();
+                await expect(page.locator('[aid=memory-limit-warning]')).toHaveText(
+                    'CPU memory limit exceeds the request. The workload may be preempted. A larger gap raises this risk. For more information, see the Requests and limits guide.'
+                );
                 await fillNumber(page, 'memory-limit-input', 1000);
                 await expect(page.locator('[aid=memory-limit-warning]')).toBeHidden();
+            });
+
+            test('a known quota without usage does not generate a quota or hard-limit warning', async ({
+                page,
+                openTraining
+            }) => {
+                const pool = { ...pools[0], projectGpu: { deserved: 1, allocated: null, limit: 1 } };
+                await mockPoolInventory(page, [pool], [pool.name]);
+                await openTraining();
+                await setDevices(page, 2);
+                await expect(page.locator('[aid=compute-summary-total]')).toHaveText('2');
+                await expect(page.locator('[aid=project-quota]')).toContainText('— / 1');
+                await expect(page.locator('[aid=quota-breakdown]')).toHaveCount(0);
+                await expect(page.locator('[aid=quota-warning]')).toHaveCount(0);
+            });
+
+            test('a GPU memory estimate spanning the quota displays the range without a warning', async ({
+                page,
+                openTraining
+            }) => {
+                const pool = {
+                    ...pools[0],
+                    projectGpu: { deserved: 0.75, allocated: 0, limit: 0.75 },
+                    gpuTypes: [40e9, 80e9].map((gpuMemoryBytes) => ({
+                        ...pools[0].gpuTypes[0],
+                        gpuMemoryBytes
+                    }))
+                };
+                await mockPoolInventory(page, [pool], [pool.name]);
+                await mockGpuMemoryLimit(page, false);
+                await openTraining();
+                await selectGpuModel(page, 'A100');
+                await setDevices(page, 2);
+                await page.locator('[aid=gpu-fraction-toggle]').click();
+                await page.locator('[aid=gpu-type-select]').click();
+                await page.getByRole('option', { name: 'GB', exact: true }).click();
+                await fillNumber(page, 'gpu-request-input', 20);
+                await expect(page.locator('[aid=compute-summary-total]')).toHaveText('0.5–1');
+                await expect(page.locator('[aid=project-quota]')).toContainText('1 / 0.75');
+                await expect(page.locator('[aid=quota-warning]')).toHaveCount(0);
+            });
+
+            test('distributed inference keeps the zero-quota warning with a locked priority', async ({
+                page,
+                openInference
+            }) => {
+                const pool = { ...pools[0], projectGpu: { deserved: 0, allocated: 0, limit: 0 } };
+                await mockPoolInventory(page, [pool], [pool.name], lockedPriority);
+                await openInference(true);
+                await setDevices(page, 1);
+                await expect(page.locator('[aid=project-quota]')).toContainText('1 / 0');
+                await expect(page.locator('[aid=quota-warning]')).toHaveText(
+                    'The project has no guaranteed quota in the selected node pools. The workload will stay pending. Select node pools with guaranteed quota or set the workload as preemptible.'
+                );
+                await expect(page.locator('[aid=node-pool-warning]')).toHaveCount(0);
             });
         }
     );
