@@ -246,7 +246,8 @@ const rows = computed(() =>
 // The composable only sees the loaded pages, so the usage of a separately fetched current row would be missed.
 async function loadRowQuotaContext(id: string) {
   const context = await loadQuotaContext(id);
-  return { ...context, nonPreemptibleUsage: projectNonPreemptibleUsage(rows.value.find((row) => row.orgUnitId === id)) };
+  const row = rows.value.find((candidate) => candidate.orgUnitId === id);
+  return { ...context, nonPreemptibleUsage: projectNonPreemptibleUsage(row as ProjectNodePoolResources | undefined) };
 }
 
 const { draft, saving, isDirty, applyEdit, validationError, message, save, discard } = useOrgUnitSchedulingEdits({
