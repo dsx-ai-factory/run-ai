@@ -605,7 +605,7 @@ const WorkloadIndex = defineComponent({
     yamlUpdateCandidateId(): string | null {
       if (this.isDeletedViewType || this.selectedRowsAmount !== 1 || !this.canUpdateYamlWorkloads) return null;
       const workload = this.selectedWorkload;
-      return workload && workloadUtil.isWorkloadSubmittedByV2(workload) ? workload.id : null;
+      return workload && workloadUtil.isYamlUpdateCandidate(workload) ? workload.id : null;
     },
     selectedYamlUpdateState(): WorkloadUpdateState | null {
       return this.yamlUpdateCandidateId ? (this.yamlUpdateStatesById.get(this.yamlUpdateCandidateId) ?? null) : null;
@@ -1192,7 +1192,7 @@ const WorkloadIndex = defineComponent({
     updateWorkload(): void {
       if (this.selectedWorkload === null) return;
 
-      if (workloadUtil.isWorkloadSubmittedByV2(this.selectedWorkload)) {
+      if (workloadUtil.isYamlUpdateCandidate(this.selectedWorkload)) {
         if (!this.selectedYamlUpdateState) return;
         this.$router.push({
           name: WORKLOAD_ROUTE_NAMES.WORKLOAD_YAML_UPDATE,

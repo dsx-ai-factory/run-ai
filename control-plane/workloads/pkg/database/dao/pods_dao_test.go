@@ -42,10 +42,10 @@ const (
 	podsRevisionDeleted = `SELECT * FROM pods WHERE tenant_id = ? AND revision_id = ? AND deleted_at IS NOT NULL`
 	podsRevisionPaged   = `SELECT * FROM pods WHERE tenant_id = ? AND revision_id = ? AND (search_vector @@ to_tsquery('english', ? || ':*')) AND pods.deleted_at IS NULL LIMIT ? OFFSET ?`
 
-	podsGetPod          = `SELECT * FROM pods WHERE (pods.tenant_id = ? AND pods.workload_id = ? AND pods.id = ?) AND pods.deleted_at IS NULL ORDER BY pods.id LIMIT ?`
+	podsGetPod          = `SELECT * FROM pods WHERE pods.tenant_id = ? AND ((pods.workload_id IN (?) OR pods.id IN (?))) AND pods.id = ? AND pods.deleted_at IS NULL ORDER BY pods.id LIMIT ?`
 	podsGetContainers   = `SELECT * FROM containers WHERE containers.pod_id = ?`
 	podsGetElements     = `SELECT * FROM pod_elements WHERE pod_elements.pod_id = ?`
-	podsGetPodClusterId = `SELECT cluster_id FROM pods WHERE tenant_id = ? AND workload_id = ? AND id = ? AND pods.deleted_at IS NULL ORDER BY pods.id LIMIT ?`
+	podsGetPodClusterId = `SELECT cluster_id FROM pods WHERE tenant_id = ? AND ((pods.workload_id IN (?) OR pods.id IN (?))) AND id = ? AND pods.deleted_at IS NULL ORDER BY pods.id LIMIT ?`
 
 	podsDelete       = `UPDATE pods SET deleted_at=? WHERE tenant_id = ? AND pods.id = ? AND pods.deleted_at IS NULL`
 	podsUpdateByNode = `UPDATE pods SET network_topology_label_values=? WHERE tenant_id = ? AND cluster_id = ? AND node_name = ? AND phase = 'Running' AND deleted_at IS NULL`
@@ -126,6 +126,22 @@ func podsTestElement() models.PodElement {
 }
 
 var _ = Describe("DbCountPods", func() {
+	It("counts a task's own pod as well as pods owned by a workload within the tenant", func() {
+		m := setupDaoMock(GinkgoT())
+		m.ExpectQuery(`SELECT count(*) FROM pods WHERE tenant_id = ? AND pods.deleted_at IS NULL AND ((pods.workload_id IN (?,?) OR pods.id IN (?,?))) AND pods.name = ?`,
+			uint(1), podsTestWorkloadIdStr, podsTestPodIdStr, podsTestWorkloadIdStr, podsTestPodIdStr, "task-pod").
+			Returns([]countRow{{Count: 1}})
+		filters := []queryapi.Filter{
+			{Field: "pods.workload_id", Operator: "=", Values: []string{podsTestWorkloadIdStr, podsTestPodIdStr}},
+			{Field: "pods.name", Operator: "=", Values: []string{"task-pod"}},
+		}
+
+		count, apiErr := DbCountPods(testCtx(1), 1, false, filters, "", "", nil)
+
+		Expect(apiErr).To(BeNil())
+		Expect(count).To(Equal(int64(1)))
+	})
+
 	It("counts pods with no filters", func() {
 		m := setupDaoMock(GinkgoT())
 		m.ExpectQuery(podsCountBasic).Returns([]countRow{{Count: 3}})
@@ -242,6 +258,21 @@ var _ = Describe("DbCountPods", func() {
 })
 
 var _ = Describe("DbListPods", func() {
+	It("lists a task's own pod as well as pods owned by a workload within the tenant", func() {
+		m := setupDaoMock(GinkgoT())
+		m.ExpectQuery(`SELECT * FROM pods WHERE pods.tenant_id = ? AND ((pods.workload_id IN (?) OR pods.id IN (?))) AND pods.name = ? AND pods.deleted_at IS NULL ORDER BY id DESC`,
+			uint(1), podsTestPodIdStr, podsTestPodIdStr, "task-pod").Returns([]podRow{})
+		filters := []queryapi.Filter{
+			{Field: "pods.workload_id", Operator: "=", Values: []string{podsTestPodIdStr}},
+			{Field: "pods.name", Operator: "=", Values: []string{"task-pod"}},
+		}
+
+		result, apiErr := DbListPods(testCtx(1), 1, false, 0, 0, "", "", filters, ext_api.VerbosityBrief, "", "", nil)
+
+		Expect(apiErr).To(BeNil())
+		Expect(result).NotTo(BeNil())
+	})
+
 	It("lists pods with brief verbosity", func() {
 		m := setupDaoMock(GinkgoT())
 		m.ExpectQuery(podsListBrief).Returns([]podRow{})
@@ -372,17 +403,22 @@ var _ = Describe("DbGetRevisionPods", func() {
 })
 
 var _ = Describe("DbGetPod", func() {
-	It("returns the pod with its containers and elements", func() {
-		m := setupDaoMock(GinkgoT())
-		m.ExpectQuery(podsGetPod).Returns([]podRow{{ID: podsTestPodIdStr}})
-		m.ExpectQuery(podsGetContainers).Returns([]podRow{})
-		m.ExpectQuery(podsGetElements).Returns([]podRow{})
+	DescribeTable("returns the pod with its containers and elements",
+		func(workloadId string) {
+			m := setupDaoMock(GinkgoT())
+			m.ExpectQuery(podsGetPod, uint(1), workloadId, workloadId, uuid.MustParse(podsTestPodIdStr), 1).
+				Returns([]podRow{{ID: podsTestPodIdStr}})
+			m.ExpectQuery(podsGetContainers).Returns([]podRow{})
+			m.ExpectQuery(podsGetElements).Returns([]podRow{})
 
-		pod, apiErr := DbGetPod(testCtx(1), 1, uuid.MustParse(podsTestWorkloadIdStr), uuid.MustParse(podsTestPodIdStr))
+			pod, apiErr := DbGetPod(testCtx(1), 1, uuid.MustParse(workloadId), uuid.MustParse(podsTestPodIdStr))
 
-		Expect(apiErr).To(BeNil())
-		Expect(pod.ID).To(Equal(uuid.MustParse(podsTestPodIdStr)))
-	})
+			Expect(apiErr).To(BeNil())
+			Expect(pod.ID).To(Equal(uuid.MustParse(podsTestPodIdStr)))
+		},
+		Entry("through its owning workload", podsTestWorkloadIdStr),
+		Entry("through its task identity", podsTestPodIdStr),
+	)
 
 	It("returns an error when the query fails", func() {
 		m := setupDaoMock(GinkgoT())
@@ -781,15 +817,18 @@ var _ = Describe("DbGetElementTopologyLca", func() {
 })
 
 var _ = Describe("DbGetPodClusterId", func() {
-	It("returns the cluster id of the pod", func() {
+	DescribeTable("returns the cluster id of the pod", func(workloadID string) {
 		m := setupDaoMock(GinkgoT())
-		m.ExpectQuery(podsGetPodClusterId).Returns([]podClusterIdRow{{ClusterID: podsTestClusterIdStr}})
+		m.ExpectQuery(podsGetPodClusterId, uint(1), workloadID, workloadID, podsTestPodIdStr, 1).Returns([]podClusterIdRow{{ClusterID: podsTestClusterIdStr}})
 
-		clusterId, apiErr := DbGetPodClusterId(testCtx(1), 1, podsTestWorkloadIdStr, podsTestPodIdStr)
+		clusterId, apiErr := DbGetPodClusterId(testCtx(1), 1, workloadID, podsTestPodIdStr)
 
 		Expect(apiErr).To(BeNil())
 		Expect(clusterId).To(Equal(uuid.MustParse(podsTestClusterIdStr)))
-	})
+	},
+		Entry("through its owning workload", podsTestWorkloadIdStr),
+		Entry("through its task identity", podsTestPodIdStr),
+	)
 
 	It("returns an error when the query fails", func() {
 		m := setupDaoMock(GinkgoT())
