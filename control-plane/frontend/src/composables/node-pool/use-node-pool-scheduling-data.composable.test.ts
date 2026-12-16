@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { createPinia, setActivePinia } from "pinia";
 import { effectScope, ref } from "vue";
 import { flushPromises } from "@vue/test-utils";
 const permissionMocks = vi.hoisted(() => ({ hasPermission: vi.fn(() => true) }));
@@ -25,9 +26,6 @@ vi.mock("@/services/control-plane/org-unit.service/org-unit.service", async (ori
 vi.mock("@/stores/permissions.store/index", () => ({
   usePermissionStore: () => ({ hasPermission: permissionMocks.hasPermission }),
 }));
-vi.mock("@/stores/setting.store/index", () => ({
-  useSettingStore: () => ({ isLimitQuotaOverSubscriptionEnabled: false }),
-}));
 vi.mock("@/services/control-plane/org-unit-settings.service/org-unit-settings.service", () => ({
   orgUnitSettingsService: { getLimitQuotaOverSubscription: vi.fn().mockResolvedValue({ value: false }) },
 }));
@@ -37,6 +35,8 @@ vi.mock("@/services/authorization/permission.service/permission.service", () => 
   },
 }));
 vi.mock("@/stores/auth.store/index", () => ({ useAuthStore: () => ({ currentUser: { tenantId: "tenant" } }) }));
+import { useSettingStore } from "@/stores/setting.store/index";
+import { orgUnitSettingsService } from "@/services/control-plane/org-unit-settings.service/org-unit-settings.service";
 import { clusterService } from "@/services/control-plane/cluster.service/cluster.service";
 import { orgUnitService } from "@/services/control-plane/org-unit.service/org-unit.service";
 import {
@@ -57,6 +57,8 @@ import { useNodePoolSchedulingData } from "@/composables/node-pool/use-node-pool
 import { permissionService } from "@/services/authorization/permission.service/permission.service";
 import { Action, ResourceType } from "@/swagger-models/authorization-client/index";
 beforeEach(() => {
+  vi.clearAllMocks();
+  setActivePinia(createPinia());
   permissionMocks.hasPermission.mockReturnValue(true);
   vi.mocked(permissionService.getPermittedScopesForAction).mockResolvedValue({
     read: { system: true },
@@ -67,6 +69,26 @@ beforeEach(() => {
   });
 });
 describe("scoped scheduling reads", () => {
+  it("reads the current quota policy without replacing the General Settings label and description", async () => {
+    const settings = useSettingStore();
+    const cached = {
+      value: false,
+      displayName: "Limit projects from exceeding department quota",
+      description: "Quota help",
+    };
+    settings.limitQuotaOverSubscription = { ...cached };
+    vi.mocked(orgUnitSettingsService.getLimitQuotaOverSubscription).mockResolvedValueOnce({ value: true });
+    vi.mocked(clusterService.getNodepool).mockResolvedValue({ id: "p", clusterId: "c", name: "pool" } as never);
+    vi.mocked(clusterService.getNodepoolMetrics).mockResolvedValue({ measurements: [] });
+    vi.mocked(orgUnitService.getDepartmentNodePoolResources).mockResolvedValue({ nodePoolResources: [] });
+
+    const data = useNodePoolSchedulingData(ref("p"));
+    await flushPromises();
+
+    expect(data.quotaPolicy.value).toBe(true);
+    expect(settings.limitQuotaOverSubscription).toEqual(cached);
+  });
+
   it("loads one page initially, keeps full rank counts and shares subsequent scroll and complete reads", async () => {
     const rows = Array.from({ length: 158 }, (_, i) => ({
       id: String(i),

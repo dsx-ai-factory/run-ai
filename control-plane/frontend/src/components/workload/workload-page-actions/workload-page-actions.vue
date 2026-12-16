@@ -112,6 +112,7 @@ import { RunaiTooltipWrapper } from "@/components/common/runai-tooltip-wrapper";
 import { ToolsSelect } from "@/components/tools/tools-select";
 //model
 import { Phase, type Workload, type Connection, Source } from "@/swagger-models/workloads-client";
+import { WorkloadUpdateState } from "@/swagger-models/workloads-manager-client";
 import { Action, ResourceType } from "@/swagger-models/authorization-client";
 import { EWorkloadAction, EWorkloadEntity, EWorkloadErrorMessage, EWorkloadType } from "@/models/workload.model";
 import type { IToolItem } from "@/models/workload.model";
@@ -139,6 +140,10 @@ export default defineComponent({
   components: { RunaiTooltipWrapper, RunaiActionButton, ToolsSelect },
   emits: ["action"],
   props: {
+    yamlUpdateState: {
+      type: String as PropType<WorkloadUpdateState | null>,
+      default: null,
+    },
     selectedWorkloads: {
       type: Array as PropType<Array<Workload>>,
       required: true,
@@ -214,13 +219,25 @@ export default defineComponent({
       );
     },
     isUpdateWorkloadDisabled(): boolean {
-      if (this.isMultipleWorkloadsSelected) return true;
       return (
-        this.isSubmittedByWorkloadV2 ||
+        this.isMultipleWorkloadsSelected ||
         !this.isRunaiWorkload ||
         !this.isClusterConnected ||
-        !this.canCreateWorkload ||
         !this.isSelectedWorkloadProjectExists ||
+        (this.isSubmittedByWorkloadV2 ? this.isYamlUpdateDisabled : this.isInferenceUpdateDisabled)
+      );
+    },
+    isYamlUpdateDisabled(): boolean {
+      return (
+        this.isWorkloadPhaseDeleting ||
+        this.workload.phase === Phase.Terminating ||
+        !this.yamlUpdateState ||
+        this.yamlUpdateState === WorkloadUpdateState.Pending
+      );
+    },
+    isInferenceUpdateDisabled(): boolean {
+      return (
+        !this.canCreateWorkload ||
         !this.isInferenceWorkload ||
         !this.isFlatWorkload ||
         !this.isWorkloadPhaseSupportingUpdate ||
@@ -465,6 +482,13 @@ export default defineComponent({
 
       if (!this.isSelectedWorkloadProjectExists) {
         return EWorkloadErrorMessage.ProjectNoLongerExists;
+      }
+
+      if (this.isSubmittedByWorkloadV2) {
+        if (this.isWorkloadPhaseDeleting) return EWorkloadErrorMessage.WorkloadDeletingCantBeUpdated;
+        if (this.workload.phase === Phase.Terminating) return EWorkloadErrorMessage.WorkloadTerminatingCantBeUpdated;
+        if (this.yamlUpdateState === WorkloadUpdateState.Pending) return EWorkloadErrorMessage.WorkloadUpdatePending;
+        return EWorkloadErrorMessage.ActionNotSupported;
       }
 
       if (!this.isInferenceWorkload || !this.isFlatWorkload || !this.isClusterSupported) {
