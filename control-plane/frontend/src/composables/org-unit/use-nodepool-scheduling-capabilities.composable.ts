@@ -82,3 +82,8 @@ export function useNodepoolSchedulingCapabilities() {
     loadCapabilities,
   };
 }
+
+export const hasCpuQuotaInClusters = (
+  capabilitiesByClusterId: Record<string, INodepoolSchedulingCapabilities>,
+  clusterIds: string[],
+): boolean => clusterIds.some((clusterId) => capabilitiesByClusterId[clusterId]?.cpuQuota === true);

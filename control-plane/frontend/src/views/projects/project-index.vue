@@ -232,7 +232,10 @@ import {
 } from "@/utils/wizard-steps.util";
 import { ENABLE_ORG_UNIT_FORMS_V3 } from "@/constants/org-unit.constants";
 import { RunaiSelectMenu } from "@/components/common/runai-select-menu";
-import { useNodepoolSchedulingCapabilities } from "@/composables/org-unit/use-nodepool-scheduling-capabilities.composable";
+import {
+  hasCpuQuotaInClusters,
+  useNodepoolSchedulingCapabilities,
+} from "@/composables/org-unit/use-nodepool-scheduling-capabilities.composable";
 
 const DEFAULT_WORKLOADS_MODAL_OPTIONS: IWorkloadListModalOptions = {
   entityFilter: "",
@@ -314,18 +317,25 @@ const ProjectsIndex = defineComponent({
       loadCapabilities: loadNodepoolCapabilities,
     } = useNodepoolSchedulingCapabilities();
 
-    // With the V3 forms CPU quota is a node pool setting, so the CPU columns follow the selected cluster's pools.
+    // The table's cluster filter, set once the filters exist; empty means all clusters. The store's selected
+    // cluster keeps the last single cluster picked, so it can't tell which clusters the table shows.
+    const filteredClusterId = ref<string>();
+    const shownClusterIds = computed<string[]>(() => {
+      if (!clusterStore.isMultiCluster || filteredClusterId.value === undefined) {
+        return clusterStore.selectedClusterId ? [clusterStore.selectedClusterId] : [];
+      }
+      return filteredClusterId.value
+        ? [filteredClusterId.value]
+        : clusterStore.clusterList.map((cluster) => cluster.uuid);
+    });
+    // With the V3 forms CPU quota is a node pool setting, so the CPU columns follow the shown clusters' pools.
     const showCpuColumns = computed<boolean>(() =>
       ENABLE_ORG_UNIT_FORMS_V3
-        ? !!nodepoolCapabilitiesByClusterId[clusterStore.selectedClusterId]?.cpuQuota
+        ? hasCpuQuotaInClusters(nodepoolCapabilitiesByClusterId, shownClusterIds.value)
         : settingStore.isCPUResourcesQuotaEnabled,
     );
     if (ENABLE_ORG_UNIT_FORMS_V3) {
-      watch(
-        () => clusterStore.selectedClusterId,
-        (id) => id && loadNodepoolCapabilities(id),
-        { immediate: true },
-      );
+      watch(shownClusterIds, (ids) => ids.forEach((id) => loadNodepoolCapabilities(id)), { immediate: true });
     }
 
     const columns = computed<ITableColumn[]>(() => {
@@ -466,6 +476,11 @@ const ProjectsIndex = defineComponent({
       EAdvancedIndexPages.PROJECT,
       getProject,
       getProjectsWithAdditionalData,
+    );
+    watch(
+      () => filterBy.value.clusterUuid,
+      (clusterUuid) => (filteredClusterId.value = clusterUuid ?? ""),
+      { immediate: true },
     );
     if (route.query[ProjectFilterSortFields.Name]) {
       setProjectNameFilter();

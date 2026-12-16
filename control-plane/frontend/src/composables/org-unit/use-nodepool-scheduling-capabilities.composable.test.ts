@@ -9,7 +9,10 @@ import { defineComponent } from "vue";
 import { Quasar } from "quasar";
 
 import type { INodepoolSchedulingCapabilities } from "@/composables/org-unit/use-nodepool-scheduling-capabilities.composable";
-import { useNodepoolSchedulingCapabilities } from "@/composables/org-unit/use-nodepool-scheduling-capabilities.composable";
+import {
+  hasCpuQuotaInClusters,
+  useNodepoolSchedulingCapabilities,
+} from "@/composables/org-unit/use-nodepool-scheduling-capabilities.composable";
 import { clusterService } from "@/services/control-plane/cluster.service/cluster.service";
 import type { NodepoolMinimal, SchedulingCapabilities } from "@/swagger-models/cluster-service-client";
 
@@ -308,5 +311,22 @@ describe("useNodepoolSchedulingCapabilities", () => {
 
       expect(clusterService.getNodepoolsMinimal).toHaveBeenCalledWith([`clusterId==${CLUSTER_ID_1}`]);
     });
+  });
+});
+
+describe("hasCpuQuotaInClusters", () => {
+  const capabilities = {
+    [CLUSTER_ID_1]: { cpuQuota: false, quota: true },
+    [CLUSTER_ID_2]: { cpuQuota: true, quota: true },
+  };
+
+  it.each([
+    { name: "a cluster without CPU quota", clusterIds: [CLUSTER_ID_1], expected: false },
+    { name: "a cluster with CPU quota", clusterIds: [CLUSTER_ID_2], expected: true },
+    { name: "several clusters where one has CPU quota", clusterIds: [CLUSTER_ID_1, CLUSTER_ID_2], expected: true },
+    { name: "a cluster whose capabilities haven't loaded", clusterIds: ["cluster-3"], expected: false },
+    { name: "no clusters", clusterIds: [], expected: false },
+  ])("returns $expected for $name", ({ clusterIds, expected }) => {
+    expect(hasCpuQuotaInClusters(capabilities, clusterIds)).toBe(expected);
   });
 });
