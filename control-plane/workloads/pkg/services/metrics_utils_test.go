@@ -7,6 +7,7 @@ package services
 
 import (
 	"context"
+	"net/http"
 	"time"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -248,6 +249,7 @@ var _ = Describe("vLLM metrics", func() {
 			"VLLM_NUM_REQUESTS_WAITING":                     "num_requests_waiting",
 			"VLLM_REQUEST_SUCCESS":                          "request_success_per_second",
 			"VLLM_REQUEST_SUCCESS_RATE":                     "request_success_rate",
+			"VLLM_REQUEST_FAILURE_RATE":                     "request_failure_rate",
 			"VLLM_KV_CACHE_USAGE_PERC":                      "kv_cache_usage_perc",
 			"VLLM_PROMPT_TOKENS_PER_SECOND":                 "prompt_tokens_per_second",
 			"VLLM_GENERATION_TOKENS_PER_SECOND":             "generation_tokens_per_second",
@@ -300,6 +302,19 @@ var _ = Describe("vLLM metrics", func() {
 	It("accepts vLLM metrics at the capability boundary", func() {
 		err := validateMetricsClusterVersions(ctx, newClusterId, []string{"VLLM_NUM_REQUESTS_RUNNING"}, supportedWorkloadsMetricsVersion)
 		Expect(err).To(BeNil())
+	})
+
+	It("gates the request failure rate at the same version as the success rate", func() {
+		for _, metricType := range []string{"VLLM_REQUEST_SUCCESS_RATE", "VLLM_REQUEST_FAILURE_RATE"} {
+			for _, versions := range []map[string]int{supportedWorkloadsMetricsVersion, supportedPodMetricsVersion} {
+				err := validateMetricsClusterVersions(ctx, oldClusterId, []string{metricType}, versions)
+				Expect(err).NotTo(BeNil())
+				Expect(err.Code).To(BeEquivalentTo(http.StatusBadRequest))
+				Expect(err.Message).To(ContainSubstring(metricType + " metric is not supported"))
+
+				Expect(validateMetricsClusterVersions(ctx, newClusterId, []string{metricType}, versions)).To(BeNil())
+			}
+		}
 	})
 
 	It("rejects vLLM token usage metrics on a cluster that has only the 3.0 vLLM metrics", func() {

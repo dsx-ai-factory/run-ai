@@ -7,6 +7,7 @@ package services
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"time"
 
@@ -26,6 +27,7 @@ var _ = Describe("vLLM metrics", func() {
 				api.WORKLOADMETRICTYPE_VLLM_NUM_REQUESTS_WAITING,
 				api.WORKLOADMETRICTYPE_VLLM_REQUEST_SUCCESS,
 				api.WORKLOADMETRICTYPE_VLLM_REQUEST_SUCCESS_RATE,
+				api.WORKLOADMETRICTYPE_VLLM_REQUEST_FAILURE_RATE,
 				api.WORKLOADMETRICTYPE_VLLM_TIME_TO_FIRST_TOKEN_SECONDS,
 				api.WORKLOADMETRICTYPE_VLLM_TIME_TO_FIRST_TOKEN_SECONDS_PERCENTILES,
 				api.WORKLOADMETRICTYPE_VLLM_E2_E_REQUEST_LATENCY_SECONDS,
@@ -43,6 +45,7 @@ var _ = Describe("vLLM metrics", func() {
 				api.PODMETRICTYPE_VLLM_NUM_REQUESTS_WAITING,
 				api.PODMETRICTYPE_VLLM_REQUEST_SUCCESS,
 				api.PODMETRICTYPE_VLLM_REQUEST_SUCCESS_RATE,
+				api.PODMETRICTYPE_VLLM_REQUEST_FAILURE_RATE,
 				api.PODMETRICTYPE_VLLM_TIME_TO_FIRST_TOKEN_SECONDS,
 				api.PODMETRICTYPE_VLLM_TIME_TO_FIRST_TOKEN_SECONDS_PERCENTILES,
 				api.PODMETRICTYPE_VLLM_E2_E_REQUEST_LATENCY_SECONDS,
@@ -108,6 +111,50 @@ var _ = Describe("vLLM metrics", func() {
 			Expect(apiErr).NotTo(BeNil())
 			Expect(apiErr.Code).To(BeEquivalentTo(http.StatusBadRequest))
 		})
+	})
+
+	Context("request rates without traffic", func() {
+		build := func(metricType string, isPodMetric bool, data []metricsapi.Result) (api.MetricsCompositeResponse, int) {
+			response := metricsapi.GetMetrics200Response{Status: "success", IsRange: true, Data: data}
+			composite := api.MetricsCompositeResponse{}
+			statusCode := http.StatusOK
+			buildMetricsComposite(context.Background(), metricType, &composite, &statusCode, &response, isPodMetric)
+			return composite, statusCode
+		}
+		series := func(values ...string) []metricsapi.Result {
+			measurements := []metricsapi.Measurement{}
+			for i, v := range values {
+				measurements = append(measurements, metricsapi.Measurement{Timestamp: time.Unix(int64(i), 0), Value: v})
+			}
+			return []metricsapi.Result{{MetricLabels: map[string]string{}, Measurements: measurements}}
+		}
+
+		for _, isPodMetric := range []bool{false, true} {
+			// No finished requests: the series is missing (no counters yet) or 0/0 (counters idle).
+			for _, tc := range []struct {
+				name string
+				data []metricsapi.Result
+			}{
+				{name: "no series", data: []metricsapi.Result{}},
+				{name: "idle counters", data: series("NaN", "NaN")},
+				{name: "traffic, no errors", data: series("0", "0")},
+			} {
+				data := tc.data
+				It(fmt.Sprintf("returns the failure rate like the success rate (pod=%t, %s)", isPodMetric, tc.name), func() {
+					success, successCode := build(string(api.WORKLOADMETRICTYPE_VLLM_REQUEST_SUCCESS_RATE), isPodMetric, data)
+					failure, failureCode := build(string(api.WORKLOADMETRICTYPE_VLLM_REQUEST_FAILURE_RATE), isPodMetric, data)
+
+					Expect(failureCode).To(Equal(http.StatusOK))
+					Expect(failureCode).To(Equal(successCode))
+					Expect(failure.Histogram).To(BeNil())
+					Expect(failure.Measurements).To(HaveLen(len(success.Measurements)))
+					Expect(failure.Measurements).To(HaveLen(1))
+					Expect(failure.Measurements[0].Type).To(Equal(string(api.WORKLOADMETRICTYPE_VLLM_REQUEST_FAILURE_RATE)))
+					Expect(failure.Measurements[0].Labels).To(Equal(success.Measurements[0].Labels))
+					Expect(failure.Measurements[0].Values).To(Equal(success.Measurements[0].Values))
+				})
+			}
+		}
 	})
 
 	Context("request success labels", func() {

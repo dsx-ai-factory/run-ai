@@ -25,6 +25,7 @@ var _ = Describe("vLLM metric names", func() {
 				VLLMNumRequestsWaiting,
 				VLLMRequestSuccess,
 				VLLMRequestSuccessRate,
+				VLLMRequestFailureRate,
 				VLLMKVCacheUsagePerc,
 				VLLMPromptTokensPerSecond,
 				VLLMGenerationTokensPerSecond,
