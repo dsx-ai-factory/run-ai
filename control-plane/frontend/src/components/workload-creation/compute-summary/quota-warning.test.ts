@@ -57,6 +57,25 @@ describe("project quota warnings", () => {
     ).toBeUndefined();
   });
 
+  it("warns about a hard limit without assuming how much quota is in use", () => {
+    const missingUsage = { allocated: undefined, limit: 4 };
+    expect(warning({ compute: { gpuDevicesRequest: 5 } }, missingUsage)).toContain(
+      "Requested GPUs exceed the project GPU limit",
+    );
+    expect(warning(request, missingUsage)).toBeUndefined();
+    expect(warning(request, { ...missingUsage, guaranteed: 2 })).toBeUndefined();
+    const variable = { compute: { ...request.compute, gpuRequestType: GpuRequestType.Memory, gpuMemoryRequest: "30G" } };
+    expect(warning(variable, { ...missingUsage, guaranteed: 2, limit: 2 })).toBeUndefined();
+  });
+
+  it("distinguishes an impossible maximum from an impossible start when usage is missing", () => {
+    const missingUsage = { allocated: undefined, limit: 4 };
+    const scaled = (minReplicas: number) =>
+      warning({ ...single, autoscaling: { minReplicas, maxReplicas: 6 } }, missingUsage);
+    expect(scaled(2)).toContain("prevents scaling to the maximum");
+    expect(scaled(5)).toContain("Requested GPUs exceed the project GPU limit");
+  });
+
   it.each([ESchedulingMode.Ranked, ESchedulingMode.Proportional])(
     "keeps %s usage out of the guarantee but counts it against the hard limit",
     (mode) => {

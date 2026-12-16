@@ -34,11 +34,18 @@ function roleLimitWarning(groups: TComputeEstimate["groups"], projectLimit = Inf
 export function quotaWarning(estimate: TComputeEstimate, allowPreemptible: boolean): string | undefined {
   const { quota, min, max, groups, scaling, preemptibility } = estimate;
   // A known role limit still applies when another role prevents a complete estimate.
-  if (!quota || !max || !min || (quota.guaranteed && quota.inUse == null)) return roleLimitWarning(groups);
+  if (!quota || !max || !min) return roleLimitWarning(groups);
   if (!max.high) return;
 
   const roleWarning = roleLimitWarning(groups, quota.limit, min.low);
   if (roleWarning) return roleWarning;
+  if (quota.inUse == null) {
+    // Even an empty project cannot fit a request whose cheapest placement exceeds its limit.
+    if (exceedsGpu(min.low, quota.limit))
+      return "Requested GPUs exceed the project GPU limit. Reduce the GPU request or select other node pools.";
+    if (exceedsGpu(max.low, quota.limit)) return "The project GPU limit prevents scaling to the maximum.";
+    if (quota.guaranteed) return;
+  }
   const available = quota.guaranteed - (quota.inUse ?? 0);
   if (!exceedsGpu(max.high, available)) return;
   const nonPreemptible = preemptibility === Preemptibility.NonPreemptible;
