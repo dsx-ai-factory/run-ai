@@ -7,12 +7,7 @@
   <runai-form-wrapper class="cluster-form" :form-state="{}">
     <runai-expansion-item class="name-section" label="Cluster name" :subheader="nameSummary"></runai-expansion-item>
     <runai-expansion-item class="version" label="Run:ai version" :subheader="versionSummary"></runai-expansion-item>
-    <runai-expansion-item
-      v-if="showSettingsSummary"
-      class="settings"
-      label="Settings"
-      :subheader="prerequisitesSummary"
-    ></runai-expansion-item>
+    <runai-expansion-item class="settings" label="Settings" :subheader="prerequisitesSummary"></runai-expansion-item>
     <cluster-installation-section
       :created-cluster="createdCluster"
       :selected-installation-model="clusterFormModel"
@@ -80,8 +75,8 @@ export default {
     },
   },
   computed: {
-    showSettingsSummary(): boolean {
-      return this.installVariant !== EClusterInstallVariant.GUIDED;
+    isGuided(): boolean {
+      return this.installVariant === EClusterInstallVariant.GUIDED;
     },
     nameSummary(): string {
       return this.clusterFormModel.name || "None";
@@ -90,6 +85,7 @@ export default {
       return this.clusterFormModel.version || "None";
     },
     prerequisitesSummary(): string {
+      if (this.isGuided) return this.guidedLocationSummary;
       const isShowLocation: boolean =
         !(
           this.isHigherClusterVersion &&
@@ -117,6 +113,10 @@ export default {
           ? `Kubernetes distribution: ${selectedDistName} ${", " + clusterLocation || ""}`
           : "None";
       }
+    },
+    guidedLocationSummary(): string {
+      const domain = this.createdCluster?.domain;
+      return clusterLocationText(!!domain && domain !== window.location.hostname);
     },
     showCertificateInstructions(): boolean {
       if (

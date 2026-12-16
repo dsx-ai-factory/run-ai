@@ -123,6 +123,26 @@ describe("cluster-installation-step.vue", () => {
     expect(clusterInstallationStepCmp.find(".version").text()).toContain("2.10");
   });
 
+  test.each([
+    { name: "a new cluster", domain: undefined, text: "Same as control plane" },
+    { name: "a cluster on the control plane domain", domain: "dummy.com", text: "Same as control plane" },
+    { name: "a cluster with another domain", domain: "remote.example.com", text: "Remote control plane" },
+  ])("guided summary shows the effective location for $name", async ({ domain, text }) => {
+    await clusterInstallationStepCmp.setProps({
+      createdCluster: { uuid: "abcd", domain } as DisplayedCluster,
+      installVariant: EClusterInstallVariant.GUIDED,
+      isHigherClusterVersion: true,
+      clusterFormModel: {
+        name: "test-cluster",
+        version: "3.0",
+        prerequisites: { location: EClusterLocations.REMOTE, clusterUrl: "wrong.example.org", k8sDistribution: "" },
+      } as IClusterInstalltionModel,
+    });
+
+    expect(clusterInstallationStepCmp.find(".settings").text()).toContain(`Cluster location: ${text}`);
+    expect(clusterInstallationStepCmp.find(".settings").text()).not.toContain("wrong.example.org");
+  });
+
   test("renders settings summary correctly", async () => {
     await clusterInstallationStepCmp.setProps({
       clusterFormModel: {
