@@ -32,15 +32,8 @@ const (
 	mpiJobsCRD = "mpijobs.kubeflow.org"
 )
 
-// trainingOperatorMPIPatch disables the training operator's built-in MPI v1
-// reconciler so it does not fight the standalone MPI operator over MPIJob. It is
-// applied only when both are installed (see the coexistence step). It is a
-// strategic-merge patch targeting the "training-operator" container by name, so
-// it does not depend on the container's position in the pod spec.
-var trainingOperatorMPIPatch = []byte(`{"spec":{"template":{"spec":{"containers":[{"name":"training-operator","args":["--enable-scheme=tfjob","--enable-scheme=pytorchjob","--enable-scheme=xgboostjob"]}]}}}}`)
-
 // NewKubeflowTraining builds the Kubeflow Training Operator install step
-// (TFJob/PyTorchJob/XGBoostJob, distributed via a kustomize overlay rather than
+// (TFJob/PyTorchJob/XGBoostJob/JAXJob, distributed via a kustomize overlay rather than
 // a Helm chart). Detect is the standard Deployment sentinel.
 func NewKubeflowTraining(version string, deps orchestrator2.Deps) orchestrator2.Step {
 	action := actions.ApplyKustomize{
@@ -128,7 +121,7 @@ func crdHasVersion(crd *unstructured.Unstructured, name string) bool {
 
 func (s *mpiCoexistenceStep) BuildActions(*spec.Spec) ([]orchestrator2.PerformAction, error) {
 	return []orchestrator2.PerformAction{
-		actions.PatchDeployment{Namespace: trainingOperatorNamespace, Name: trainingOperatorSentinel, StrategicMergePatch: trainingOperatorMPIPatch},
+		actions.TrainingOperatorMPICoexistence{Namespace: trainingOperatorNamespace, Name: trainingOperatorSentinel},
 		actions.DeleteCRD{Name: mpiJobsCRD},
 		actions.WaitForCRDDeleted{Name: mpiJobsCRD},
 	}, nil
