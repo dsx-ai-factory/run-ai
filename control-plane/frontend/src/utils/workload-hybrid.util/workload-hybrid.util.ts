@@ -113,6 +113,7 @@ import { UI_EMPTY_DIR_KIND, UI_VOLUME_KIND } from "@/models/data-source.model";
 import type { THybridSelectedTemplates } from "@/models/workload-hybrid.model";
 import { isBoolean } from "../common.util/common.util";
 import { computeResourceUtil } from "@/utils/compute-resource.util";
+import { portionToPercent } from "@/utils/format.util";
 import { EAccessOptions } from "@/components/environment/connection-access/connection-access-modal/connection-access-modal.model";
 import {
   MIN_CLUSTER_VERSION_FOR_COMPLETIONS_AND_PARALLELISM,
@@ -507,8 +508,8 @@ function _parseGpuMemory(computeSpec: ComputeAssetSpec): string[] {
 
   const output: string[] = [];
   if (gpuRequestType === GpuRequestType.Portion) {
-    _hasValue(gpuPortionRequest) && output.push(`Request: ${(gpuPortionRequest ?? 0) * 100}%`);
-    _hasValue(gpuPortionLimit) && output.push(`Limit: ${(gpuPortionLimit ?? 0) * 100}%`);
+    _hasValue(gpuPortionRequest) && output.push(`Request: ${portionToPercent(gpuPortionRequest ?? 0)}`);
+    _hasValue(gpuPortionLimit) && output.push(`Limit: ${portionToPercent(gpuPortionLimit ?? 0)}`);
   } else if (gpuRequestType === GpuRequestType.Memory) {
     gpuMemoryRequest && output.push(`Request: ${_parseMemoryValue(gpuMemoryRequest)}`);
     gpuMemoryLimit && output.push(`Limit: ${_parseMemoryValue(gpuMemoryLimit)}`);

@@ -10,6 +10,7 @@ import {
   numberWithPercentFormat,
   onlyPercentFormat,
   toPercent,
+  portionToPercent,
   roundToDecimal,
   convertToBytes,
   parseSizeString,
@@ -161,6 +162,22 @@ describe("format.util", () => {
       expect(toPercent(1, 3)).toBe("33.33%");
       expect(toPercent(0, 3)).toBe("0.00%");
       expect(toPercent(3, 3)).toBe("100.00%");
+    });
+  });
+
+  describe("format.util::portionToPercent", () => {
+    it.each([
+      { portion: 0, expected: "0" },
+      { portion: 0.07, expected: "7" },
+      { portion: 0.29, expected: "29" },
+      { portion: 0.57, expected: "57" },
+      { portion: 0.5, expected: "50" },
+      { portion: 1, expected: "100" },
+      { portion: 0.124, expected: "12" },
+      { portion: 0.126, expected: "13" },
+    ])("formats $portion as $expected percent with or without the suffix", ({ portion, expected }) => {
+      expect(portionToPercent(portion)).toBe(`${expected}%`);
+      expect(portionToPercent(portion, false)).toBe(expected);
     });
   });
 

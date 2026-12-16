@@ -74,6 +74,7 @@ import { GpuRequestType, type ComputeAsset } from "@/swagger-models/assets-servi
 
 // utils
 import { spaceToDash, toLowerCase } from "@/utils/string.util";
+import { portionToPercent } from "@/utils/format.util";
 import { policyNonComplianceCardWrapper } from "../../policy-non-compliance-card-wrapper";
 
 export default defineComponent({
@@ -141,8 +142,8 @@ export default defineComponent({
             : this.getMemoryUnitAndValue(String(gpuMemoryRequest)).val;
         case GpuRequestType.Portion:
           return showLimit && gpuPortionLimit
-            ? `${(gpuPortionRequest || 0) * 100}-${(gpuPortionLimit || 0) * 100}`
-            : String((gpuPortionRequest || 0) * 100);
+            ? `${portionToPercent(gpuPortionRequest || 0, false)}-${portionToPercent(gpuPortionLimit || 0, false)}`
+            : portionToPercent(gpuPortionRequest || 0, false);
         default:
           return "";
       }
