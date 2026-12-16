@@ -137,38 +137,46 @@ To create a new node pool:
 
 In the **Scheduling mode** step, set how the node pool's GPUs are divided between departments. Select a **scheduling mode** - **Proportional**, **Ranked**, or **Guaranteed quota**. After you save the node pool, the scheduling mode cannot be changed. For details about each mode, see [Scheduling Modes](../scheduling-modes.md).
 
-For each mode, the order of its settings is the order in which the Scheduler considers them when it divides the GPUs of the node pool. For more details about how the Scheduler divides the GPUs, see [How Resources Are Divided](../scheduling-modes.md#how-resources-are-divided).
+For each mode, the order of its settings is the order in which the Scheduler considers resource allocation in real time. For more details about how the Scheduler divides the GPUs, see [How Resources Are Divided](../scheduling-modes.md#how-resources-are-divided).
 
-| Mode | Settings, in order | How the Scheduler divides the GPUs |
-|---|---|---|
-| **Proportional** | Weight, Max GPU allocation | The Scheduler divides the GPUs by weight. The Max GPU allocation is the upper limit of what a department can receive. |
-| **Ranked** | Rank, Weight within rank, Max GPU allocation | The Scheduler divides the GPUs by rank and, within each rank, by weight. The Max GPU allocation is the upper limit of what a department can receive. |
-| **Guaranteed quota** | Guaranteed GPUs, Rank, Weight within rank, Max GPU allocation | The Scheduler first gives each department its Guaranteed GPUs, then divides the remaining GPUs by rank and, within each rank, by weight. The Max GPU allocation is the upper limit of what a department can receive. |
+| Mode | Settings, in order |
+|---|---|
+| **Proportional** | Weight, Max GPU allocation |
+| **Ranked** | Rank, Weight within rank, Max GPU allocation |
+| **Guaranteed quota** | Guaranteed GPUs, Rank, Weight within rank, Max GPU allocation |
 
 In every mode, you can also:
 
-* Turn on **Simulate workload demand** to preview how the GPUs would be divided. For more details, see [Simulating and Saving](#simulating-and-saving).
-* Click **ADVANCED SETTINGS** to set time-based fairshare, the minimum guaranteed runtime, and, in **Guaranteed quota** mode, CPU quota. For more details, see [Advanced Settings](#advanced-settings).
-* Click **+NEW DEPARTMENT** to create a department without leaving the form. The department is created when you click **CREATE DEPARTMENT**, even if you do not save the step. For more details, see [Adding a New Department](../organization/departments.md#adding-a-new-department).
+* Click **Add filter** to filter the departments by rank or by department name, and click **APPLY**.
+* Click **SEARCH** to find a department.
+* Turn on **Simulate workload demand** to preview how the GPUs would be divided. For more details, see [Simulating Workload Demand](#simulating-workload-demand).
+* Click **ADVANCED SETTINGS** to set additional scheduling settings for the node pool. For more details, see [Advanced Settings](#advanced-settings).
+* Click **+NEW DEPARTMENT** to create a department without leaving the form. The department is created when you click **CREATE DEPARTMENT**, even if you do not save the step.
+* Click **RESET** to discard your unsaved changes.
 
-#### Proportional
+#### Proportional Mode
 
 This scheduling mode distributes GPU resources proportionally according to each department's weight. Departments have no guaranteed quota and no rank, so the share of a department depends only on its weight relative to the weights of the other departments. Use it when you want to divide the node pool by proportion, with no precedence between departments.
+
+While you set the following, you can turn on **Simulate workload demand** to preview how the GPUs would be divided. For more details, see [Simulating Workload Demand](#simulating-workload-demand).
 
 1. Set the **Weight** of each department. The weight determines each department's proportional share of the GPUs in the node pool, shown as a percentage of the total weight. For example, a department with a weight of 2, where the weights total 20, receives 10% of the GPUs when every department requests at least its share. Enter a whole number from 0 to 20:
    * Click the **Weight** value of the department
    * Enter the new value
    * Click **APPLY**
-2. Set the **Max GPU allocation** of each department. This is the maximum number of GPUs that a department can use from this node pool. The **Max GPU allocation** toggle in **ADVANCED SETTINGS** is off by default. When disabled, the maximum is unlimited. To set a limit:
+2. Set the **Max GPU allocation** of each department. This is the maximum number of GPUs that a department can use from this node pool. The [Max GPU allocation](#advanced-settings) toggle in **ADVANCED SETTINGS** is off by default. When disabled, the maximum is unlimited. To set a limit:
    * Click **ADVANCED SETTINGS** and turn on **Max GPU allocation**
    * Click the **Unlimited** field of the department
    * Enter the maximum number of GPUs
    * Click **APPLY**
-3. Continue with [Advanced Settings](#advanced-settings) and [Simulating and Saving](#simulating-and-saving).
+3. Click **ADVANCED SETTINGS** to set additional scheduling settings for the node pool. For more details, see [Advanced Settings](#advanced-settings).
+4. Click **SAVE & CONTINUE**
 
-#### Ranked
+#### Ranked Mode
 
 This scheduling mode gives higher-ranked departments GPU resources first. Remaining capacity goes to lower-ranked ones, in rank order, and departments in the same rank share the GPUs by weight. Departments have no guaranteed quota. Use it when some departments take precedence over others and you do not want to reserve GPUs for any of them.
+
+While you set the following, you can turn on **Simulate workload demand** to preview how the GPUs would be divided. For more details, see [Simulating Workload Demand](#simulating-workload-demand).
 
 1. Rank departments in the order in which their workloads will be scheduled. The highest rank receives over-quota capacity first. Unused capacity flows down to the next rank, where it is distributed proportionally by weight within the rank. The table groups departments by rank, and by default all departments are in the **Medium low** rank. Select departments to move them to another rank:
    * Select one or more departments
@@ -181,16 +189,19 @@ This scheduling mode gives higher-ranked departments GPU resources first. Remain
    * Click the **Weight within rank** value of the department
    * Enter the new value
    * Click **APPLY**
-3. Set the **Max GPU allocation** of each department. This is the maximum number of GPUs that a department can use from this node pool. The **Max GPU allocation** toggle in **ADVANCED SETTINGS** is off by default. When disabled, the maximum is unlimited. To set a limit:
+3. Set the **Max GPU allocation** of each department. This is the maximum number of GPUs that a department can use from this node pool. The [Max GPU allocation](#advanced-settings) toggle in **ADVANCED SETTINGS** is off by default. When disabled, the maximum is unlimited. To set a limit:
    * Click **ADVANCED SETTINGS** and turn on **Max GPU allocation**
    * Click the **Unlimited** field of the department
    * Enter the maximum number of GPUs
    * Click **APPLY**
-4. Continue with [Advanced Settings](#advanced-settings) and [Simulating and Saving](#simulating-and-saving).
+4. Click **ADVANCED SETTINGS** to set additional scheduling settings for the node pool. For more details, see [Advanced Settings](#advanced-settings).
+5. Click **SAVE & CONTINUE**
 
-#### Guaranteed Quota
+#### Guaranteed Quota Mode
 
 This scheduling mode gives each department a guaranteed GPU quota. Each department first receives its quota, up to the amount that its workloads request. Any unused quota is redistributed by rank and weight. Use it when departments need a deserved amount of GPUs, such as in a production or team-owned node pool.
+
+While you set the following, you can turn on **Simulate workload demand** to preview how the GPUs would be divided. For more details, see [Simulating Workload Demand](#simulating-workload-demand).
 
 1. Set the **Guaranteed GPUs** of each department. These GPUs are guaranteed to the department and allocated before any sharing whenever its workloads request them. Cluster conditions such as fragmentation can occasionally prevent the full quota from being allocated. Across all departments, quota cannot exceed the node pool's capacity:
    * Click the **Guaranteed GPUs** value of the department
@@ -212,10 +223,12 @@ This scheduling mode gives each department a guaranteed GPU quota. Each departme
    * Click **MOVE \<n> DEPARTMENTS** to confirm the change
 
    To learn more about ranks, see [The NVIDIA Run:ai Scheduler: concepts and principles](../../runai-scheduler/scheduling/concepts-and-principles.md#project-and-department-rank).
-3. Set the **Weight within rank** of each department. The weight determines each department's proportional share of the over-quota resources within its rank. Unused capacity flows down to the next rank, where it is distributed by weight. A department with 0 guaranteed GPUs gets the minimum weight (<0.1%) and receives resources only when higher ranks or other departments in its rank leave capacity unused. The weight is shown as a percentage of the total weight in the rank. To choose how the weight is set, click **ADVANCED SETTINGS** and select one of the following for **Weight within rank**:
-   * **Automatic** - A department gets a proportion of unused resources relative to its quota, and the weight cannot be modified. This is the default.
-   * **Custom** - Set the proportion of unused resources a department can get on top of its quota. Click the **Weight within rank** value of the department, enter the new value, and click **APPLY**.
-4. Set the **Max GPU allocation** of each department. This is the upper limit of GPUs that a department can consume from this node pool, combining assigned quota and over-quota. By default, the Max GPU allocation is **Unlimited** and the **Max GPU allocation** toggle in **ADVANCED SETTINGS** is on. When enabled, the maximum can be set. When disabled, the maximum is "unlimited." To set a limit:
+3. Set the **Weight within rank** of each department. The weight determines each department's proportional share of the over-quota resources within its rank. Unused capacity flows down to the next rank, where it is distributed by weight. A department with 0 guaranteed GPUs gets the minimum weight (<0.1%) and receives resources only when higher ranks or other departments in its rank leave capacity unused. The weight is shown as a percentage of the total weight in the rank. By default, the weight is set automatically from the quota. To set it yourself:
+   * Click **ADVANCED SETTINGS** and select **Custom** for [Weight within rank](#advanced-settings)
+   * Click the **Weight within rank** value of the department
+   * Enter the new value
+   * Click **APPLY**
+4. Set the **Max GPU allocation** of each department. This is the upper limit of GPUs that a department can consume from this node pool, combining assigned quota and over-quota. By default, the Max GPU allocation is **Unlimited** and the [Max GPU allocation](#advanced-settings) toggle in **ADVANCED SETTINGS** is on. When enabled, the maximum can be set. When disabled, the maximum is "unlimited." To set a limit:
    * Click the **Unlimited** field of the department
    * Enter the maximum number of GPUs
    * Click **APPLY**
@@ -225,16 +238,20 @@ This scheduling mode gives each department a guaranteed GPU quota. Each departme
    **Note**
 
    * The **Max GPU allocation** of a department cannot be below its **Guaranteed GPUs**. The form shows the error "Maximum allocation must be at least guaranteed GPUs."
-   * When you turn off the **Max GPU allocation** toggle in **ADVANCED SETTINGS**, a dialog warns that "Disabling this will reset the max GPU allocation of all departments in this node pool to "Unlimited"." Click **Reset & disable** to confirm. If you have unsaved changes, they are lost.
 
    </Note>
-5. Continue with [Advanced Settings](#advanced-settings) and [Simulating and Saving](#simulating-and-saving).
+5. Click **ADVANCED SETTINGS** to set additional scheduling settings for the node pool. For more details, see [Advanced Settings](#advanced-settings).
+6. Click **SAVE & CONTINUE**
 
 #### Advanced Settings
 
 Click **ADVANCED SETTINGS** to set the following. These settings apply to every scheduling mode, except where noted.
 
-1. **Time-based fairshare** - When enabled, the Scheduler adjusts fairshare scores based on each project’s weight and historical resource usage. Historical usage data is not persisted by default. When disabled, the Scheduler uses the default fairshare, where scheduling fairness is based on the project’s current weight and resource usage. For more details, see [Time-based fairshare](../../runai-scheduler/scheduling/concepts-and-principles.md#time-based-fairshare). To persist historical usage data across restarts, enable persistent data at the cluster level. For details, see [Advanced cluster configurations](../../../installation-and-configuration/configuration/cluster-config.md#time-based-fairshare).
+1. **Weight within rank** - Available in **Guaranteed quota** mode. Select how the weight of each department is set:
+   * **Automatic** - A department gets a proportion of unused resources relative to its quota, and the weight cannot be modified. This is the default.
+   * **Custom** - Set the proportion of unused resources a department can get on top of its quota. You set the weight of each department in the table.
+2. **Max GPU allocation** - When enabled, you can set the maximum number of GPUs each department can use from this node pool. In **Guaranteed quota** mode, this is the maximum sum of quota and over-quota GPUs. When disabled, the maximum is unlimited. The toggle is on by default in **Guaranteed quota** mode and off by default in **Proportional** and **Ranked** modes. When you turn it off, a dialog warns that "Disabling this will reset the max GPU allocation of all departments in this node pool to "Unlimited"." Click **Reset & disable** to confirm. If you have unsaved changes, they are lost.
+3. **Time-based fairshare** - When enabled, the Scheduler adjusts fairshare scores based on each project’s weight and historical resource usage. Historical usage data is not persisted by default. When disabled, the Scheduler uses the default fairshare, where scheduling fairness is based on the project’s current weight and resource usage. For more details, see [Time-based fairshare](../../runai-scheduler/scheduling/concepts-and-principles.md#time-based-fairshare). To persist historical usage data across restarts, enable persistent data at the cluster level. For details, see [Advanced cluster configurations](../../../installation-and-configuration/configuration/cluster-config.md#time-based-fairshare).
 
    * **Historical usage weight** - Set the weight value that determines how a project's historical resource usage affects its fairshare. Default is 1. The weight determines how strongly historical resource usage influences fairshare scores:
      * **0** - History is ignored; fairshare is based on current weight only.
@@ -244,24 +261,28 @@ Click **ADVANCED SETTINGS** to set the following. These settings apply to every 
    * **Historical usage window** - Set the duration of the historical usage window in **Days**, **Hours**, and **Minutes**. Default is 7 days. The duration defines the sliding window used to calculate historical resource usage. At any given moment, the system looks only at usage within this duration from the current time. As time passes, the window slides forward continuously, including new usage and dropping old usage that falls outside the window.
 
    Administrators can customize additional time-based fairshare configuration parameters at the node pool level using the [Node pools](api:main-api:GET/api/v1/node-pools) API.
-2. **Minimum guaranteed runtime** - The minimum time a preemptible workload is guaranteed to run once it is scheduled in this node pool, before it can be preempted and its resources reallocated to other workloads. You can set the value in days, hours, minutes, and seconds. Default is 0.
-3. **CPU quota** - Available in **Guaranteed quota** mode. When enabled, CPU resources can be set per department or project. For more details, see [Departments](../organization/departments.md) and [Projects](../organization/projects.md). When you turn it off, the CPU compute and CPU memory quotas of departments and projects in the node pool are removed, and their limit is set to Auto. Running workloads are not affected.
+4. **Minimum guaranteed runtime** - The minimum time a preemptible workload is guaranteed to run once it is scheduled in this node pool, before it can be preempted and its resources reallocated to other workloads. You can set the value in days, hours, minutes, and seconds. Default is 0.
+5. **CPU quota** - Available in **Guaranteed quota** mode. When enabled, CPU resources can be set per department or project. For more details, see [Departments](../organization/departments.md) and [Projects](../organization/projects.md). When you turn it off, the CPU compute and CPU memory quotas of departments and projects in the node pool are removed, and their limit is set to Auto. Running workloads are not affected.
 
-#### Simulating and Saving
+#### Simulating Workload Demand
 
-1. Turn on **Simulate workload demand** in the **Result** column to preview how the GPUs would be divided. Hover over the result bar of a department to see:
-   * **Guaranteed GPU allocation** - The Guaranteed GPUs of the department. Shown in **Guaranteed quota** mode.
-   * **Weight within rank** - The weight of the department as a percentage of the total weight in its rank. In **Proportional** mode, the field is **Weight**.
-   * **Max GPU allocation** - The maximum number of GPUs that the department can use. Shown when the **Max GPU allocation** toggle is on.
-   * **Expected guaranteed GPU allocation** - The GPUs that the department would receive within its guaranteed quota. Shown in **Guaranteed quota** mode.
-   * **Expected over-quota GPU allocation** - The GPUs that the department would receive above its quota. In **Proportional** and **Ranked** modes, this is **Expected GPU allocation**.
-   * **Unmet GPU demand** - The part of the simulated demand that the department would not receive.
-   * **Simulated real-time GPU demand** - The demand that the simulation uses for the department. By default, it is half of the GPUs of the node pool. To change it, drag the demand.
+Turn on **Simulate workload demand** in the **Result** column to preview how the GPUs would be divided. Hover over the result bar of a department to see:
 
-   For more details, see [Simulating the Division](../scheduling-modes.md#simulating-the-division).
-2. Choose how to proceed:
-   * Click **SAVE & CLOSE** to save the settings and return to the Node pools table.
-   * Click **SAVE & CONTINUE** to save the settings and set the topology and placement.
+* **Guaranteed GPU allocation** - The Guaranteed GPUs of the department. Shown in **Guaranteed quota** mode.
+* **Weight within rank** - The weight of the department as a percentage of the total weight in its rank. In **Proportional** mode, the field is **Weight**.
+* **Max GPU allocation** - The maximum number of GPUs that the department can use. Shown when the **Max GPU allocation** toggle is on.
+* **Expected guaranteed GPU allocation** - The GPUs that the department would receive within its guaranteed quota. Shown in **Guaranteed quota** mode.
+* **Expected over-quota GPU allocation** - The GPUs that the department would receive above its quota. In **Proportional** and **Ranked** modes, this is **Expected GPU allocation**.
+* **Unmet GPU demand** - The part of the simulated demand that the department would not receive.
+* **Simulated real-time GPU demand** - The demand that the simulation uses for the department. By default, it is half of the GPUs of the node pool. To change it, drag the demand.
+
+<Note>
+
+**Note**
+
+The simulation shows the fairshare, which is the Scheduler's target. Actual allocation can differ, for example, because GPUs are allocated as whole devices, workloads are scheduled as gangs, and reclaiming resources takes time.
+
+</Note>
 
 ### Setting Topology and Placement
 
@@ -334,12 +355,23 @@ Refer to the provider-specific documentation below for guidance on how to config
 
 ## Editing a Node Pool
 
-1. Select the node pool you want to edit.
-2. Click **EDIT** and select the step to edit:
-   * **Description** - Opens the **Cluster & name** step. Only the description can be changed. The cluster, name, and label cannot be modified after the node pool is created.
-   * **Scheduling mode** - Opens the **Scheduling mode** step. You can change the department values and the advanced settings. After a node pool is saved, the scheduling mode cannot be changed.
-   * **Topology & placement** - Opens the **Topology & placement** step. All settings can be changed.
-3. Update the node pool and click **SAVE & CLOSE**. In the **Cluster & name** and **Scheduling mode** steps, you can also click **SAVE & CONTINUE** to save and open the next step.
+1. Select the node pool you want to edit
+2. Click **EDIT**
+3. From the dropdown menu, select the form you want to modify
+4. Update the settings and click **SAVE & CONTINUE**
+
+<Note>
+
+**Note**
+
+When editing a node pool:
+
+* You can navigate directly to a specific form without completing the full node pool creation flow again.
+* Changes apply only to the selected form; previously configured settings in other forms remain unchanged.
+* In the **Cluster & name** form, only the description can be changed. The cluster, name, and label cannot be modified after the node pool is created.
+* The scheduling mode cannot be changed after the node pool is saved.
+
+</Note>
 
 ## Deleting a Node Pool
 

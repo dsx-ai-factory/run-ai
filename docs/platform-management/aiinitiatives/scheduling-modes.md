@@ -1,12 +1,14 @@
 # Scheduling Modes
 
-A scheduling mode defines how a node pool divides its resources between departments and projects. Each mode is a predefined combination of scheduling capabilities: whether the node pool uses **Guaranteed GPUs**, **Rank**, **Weight within rank**, **CPU quota**, and **Max GPU allocation**. You set the mode on the node pool because a node pool usually represents one use case, such as training, prototyping, or production inference, and each use case has its own resource management needs. For more details, refer to [Node Pools](resources/node-pools.md).
+A scheduling mode determines how the NVIDIA Run:ai Scheduler allocates resources among departments and projects within a [node pool](resources/node-pools.md).
 
-NVIDIA Run:ai provides three scheduling modes:
+You can configure a different scheduling mode for each node pool to meet the resource allocation requirements of different workloads, such as training, prototyping, and production inference. Each mode defines which scheduling capabilities are available, including guaranteed GPU quotas, ranks, weights, CPU quotas, and maximum GPU allocations.
 
-* **Proportional** - The Scheduler distributes GPU resources in proportion to the weight of each department and project.
-* **Ranked** - Higher-ranked departments and projects receive GPU resources first. Remaining capacity goes to lower-ranked ones, in rank order.
-* **Guaranteed quota** - Each department and project has a deserved GPU quota. The Scheduler redistributes unused quota by rank and weight.
+NVIDIA Run:ai supports three scheduling modes:
+
+* **Proportional** - The Scheduler distributes GPU resources based on the relative weight of each department and project.
+* **Ranked** - The Scheduler allocates GPU resources to higher-ranked departments and projects first, then distributes the remaining resources in rank order.
+* **Guaranteed quota** - Each department and project is entitled to a specified GPU quota. The Scheduler redistributes unused resources based on rank and weight.
 
 ## Choosing a Scheduling Mode
 
@@ -60,7 +62,7 @@ The following table describes how each capability changes the calculation:
 | Weight within rank | You set the over-quota weight of each department and project. | The weight equals the deserved quota. A department or project with a quota of 0 gets the minimum weight of 0.01. When Guaranteed GPUs is also off, all weights are equal. |
 | Max GPU allocation | Each department and project receives no more than its Max GPU allocation. | No cap is applied. |
 
-In the **Scheduling mode** step of the node pool form, the columns of the department table are numbered in the order in which the Scheduler applies them: **Guaranteed GPUs** (step 1), then **Rank** and **Weight within rank** (step 2), and **Max GPU allocation**, which limits both steps. The table shows only the capabilities that the mode of the node pool uses, so the numbers differ between modes. For example, in a **Ranked** node pool, **Rank** is column 1.
+The Scheduler considers resource allocation in real time.
 
 ## How Each Mode Works
 
@@ -108,7 +110,7 @@ Because each node pool has its own mode, the same department or project can have
 
 ## Simulating the Division
 
-You can preview how a node pool would divide its GPUs between departments before you save it. The preview uses the Scheduler's [fairshare](../runai-scheduler/scheduling/concepts-and-principles.md#fairshare-and-fairshare-balancing) calculation, as described in [How Resources Are Divided](#how-resources-are-divided), with the values that you entered, including unsaved changes. For the steps, refer to [Node Pools](resources/node-pools.md#simulating-and-saving).
+You can preview how a node pool would divide its GPUs between departments before you save it. The preview uses the Scheduler's [fairshare](../runai-scheduler/scheduling/concepts-and-principles.md#fairshare-and-fairshare-balancing) calculation, as described in [How Resources Are Divided](#how-resources-are-divided), with the values that you entered, including unsaved changes. For the steps, refer to [Node Pools](resources/node-pools.md#simulating-workload-demand).
 
 <Note>
 

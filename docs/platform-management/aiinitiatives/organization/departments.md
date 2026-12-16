@@ -143,23 +143,22 @@ To create a new Department:
 In the **GPU allocation** step, set how the GPUs of each node pool are divided between departments. The table, and the settings in it, depend on the **scheduling mode** of the node pool. The scheduling mode is set when the node pool is created and cannot be changed. For details about each mode, see [Scheduling Modes](../scheduling-modes.md).
 
 1. Review the **node pools** available to the department. The list includes all node pools configured in the platform and represents the department’s default (suggested) configuration. This configuration determines which node pools and priority order are applied to newly created projects in the department. Administrators can override this configuration per project by selecting different node pools and adjusting their order.
-2. Set the default order in which workloads will be scheduled to use the **node pools**. The leftmost node pool is the first one workloads will attempt to schedule onto. The Scheduler first tries to allocate resources using the highest priority node pool, then the next in priority, until it reaches the lowest priority node pool list, then the Scheduler starts from the highest again.
+2. Use the arrows to set the default order by which workloads are scheduled onto the **node pools**. Workloads try the first (top) node pool and then move to the next available one. Workload submitters can override this order.
 
     <Note><p><strong>Note</strong></p><ul><li>When no node pools are configured, you can assign quota for the whole department, instead of per node pool. After node pools are created, you can assign quota for each node pool separately.</li><li>The order of node pools can be overridden during workload submission by an admin policy or by the user.</li></ul></Note>
 3. Select a node pool. Above the table, the capacity of the node pool is shown. It depends on the scheduling mode of the node pool:
    * **Guaranteed quota** - **Department / Node pool capacity** shows the Guaranteed GPUs of the department out of the GPUs of the node pool, for example 0/16 GPUs.
    * **Proportional** - **Department / Node pool capacity** shows the approximate number of GPUs that the department's weight gives it out of the GPUs of the node pool, for example ~4/16 GPUs. Capacity is allocated by department weight and isn't guaranteed. The department can use more when other departments leave capacity unused.
    * **Ranked** - **Total node pool capacity** shows the GPUs of the node pool.
-4. The table lists the departments of the node pool, with the current department marked **Current**. Set the values in the table for the department, following the steps for the scheduling mode of the node pool: [Proportional](#proportional-node-pool), [Ranked](#ranked-node-pool), or [Guaranteed Quota](#guaranteed-quota-node-pool). In every mode, you can also:
+4. The table lists the departments of the node pool, with the current department marked **Current**. Set the values in the table for the department, following the steps for the scheduling mode of the node pool: [Proportional](#proportional-mode), [Ranked](#ranked-mode), or [Guaranteed Quota](#guaranteed-quota-mode). In every mode, you can also:
    * Click **Add filter** to filter the departments by rank or by department name, and click **APPLY**.
    * Click **SEARCH** to find a department.
    * Click **ADVANCED SETTINGS** to view the settings of the node pool, such as **Max GPU allocation** and **Weight within rank**. The settings are read-only here. They are set in the node pool, as described in [Node Pools](../resources/node-pools.md#setting-the-scheduling-mode).
    * Turn on **Simulate workload demand** in the **Result** column to preview how the GPUs would be divided. Hover over the result bar of a department to see its settings, its expected GPU allocation, and its unmet GPU demand.
    * Click **RESET** to discard your unsaved changes.
-5. These steps apply to the selected node pool. If multiple node pools are configured, repeat the process for each.
-6. Click **SAVE** to save the changes of the selected node pool. When the department has only one node pool, click **SAVE & CONTINUE**.
+5. The steps for each scheduling mode apply to the selected node pool. If multiple node pools are configured, repeat them for each node pool.
 
-#### Proportional Node Pool
+#### Proportional Mode
 
 In a **Proportional** node pool, departments have no guaranteed quota and no rank. The share of a department depends only on its weight relative to the weights of the other departments.
 
@@ -171,8 +170,9 @@ In a **Proportional** node pool, departments have no guaranteed quota and no ran
    * Click the **Unlimited** field of the department
    * Enter the maximum number of GPUs
    * Click **APPLY**
+3. Click **SAVE** to save the changes of the selected node pool. When the department has only one node pool, click **SAVE & CONTINUE**.
 
-#### Ranked Node Pool
+#### Ranked Mode
 
 In a **Ranked** node pool, higher-ranked departments receive GPU resources first. Remaining capacity goes to lower-ranked ones, in rank order, and departments in the same rank share the GPUs by weight. Departments have no guaranteed quota.
 
@@ -191,8 +191,9 @@ In a **Ranked** node pool, higher-ranked departments receive GPU resources first
    * Click the **Unlimited** field of the department
    * Enter the maximum number of GPUs
    * Click **APPLY**
+4. Click **SAVE** to save the changes of the selected node pool. When the department has only one node pool, click **SAVE & CONTINUE**.
 
-#### Guaranteed Quota Node Pool
+#### Guaranteed Quota Mode
 
 In a **Guaranteed quota** node pool, each department has a guaranteed GPU quota. The department first receives its quota, up to the amount that its workloads request. Any unused quota is redistributed by rank and weight.
 
@@ -229,6 +230,7 @@ In a **Guaranteed quota** node pool, each department has a guaranteed GPU quota.
    The **Max GPU allocation** of a department cannot be below its **Guaranteed GPUs**. The form shows the error "Maximum allocation must be at least guaranteed GPUs."
 
    </Note>
+5. Click **SAVE** to save the changes of the selected node pool. When the department has only one node pool, click **SAVE & CONTINUE**.
 
 ### CPU Allocation
 
@@ -256,16 +258,15 @@ In the **Projects** step, set how the GPUs of each node pool are divided between
    * Select the **namespace** associated with the project. By default, the namespace is created from the project name. Alternatively, enter an existing namespace from the cluster. The namespace can be associated with only one project and cannot be one of the Kubernetes system default namespaces.
    * Set the project **administrators**. Project administrators can manage the project. Adding them here enables an access rule scoped to the project. Click **+ ADMINISTRATOR**, select a **subject** type and one or more subjects, and select a **role**. The default is **Project administrator**.
    * Click **CREATE PROJECT**. The project is created when you click **CREATE PROJECT**, even if you do not save the step. If the role assignments of the administrators fail, click **RETRY ROLE ASSIGNMENTS**.
-3. Set the values in the table for each project, following the steps for the scheduling mode of the node pool: [Proportional](#proportional-node-pool-projects), [Ranked](#ranked-node-pool-projects), or [Guaranteed Quota](#guaranteed-quota-node-pool-projects). In every mode, you can also:
+3. Set the values in the table for each project, following the steps for the scheduling mode of the node pool: [Proportional](#proportional-mode-1), [Ranked](#ranked-mode-1), or [Guaranteed Quota](#guaranteed-quota-mode-1). In every mode, you can also:
    * Click **Add filter** to filter the projects by rank or by project name, and click **APPLY**.
    * Click **SEARCH** to find a project.
    * Click **ADVANCED SETTINGS** to view the settings of the node pool, such as **Max GPU allocation** and **Weight within rank**. The settings are read-only here. They are set in the node pool, as described in [Node Pools](../resources/node-pools.md#setting-the-scheduling-mode).
    * Turn on **Simulate workload demand** in the **Result** column to preview how the GPUs would be divided. Hover over the result bar of a project to see its settings, its expected GPU allocation, and its unmet GPU demand.
    * Click **RESET** to discard your unsaved changes.
-4. These steps apply to the selected node pool. If multiple node pools are configured, repeat the process for each.
-5. Click **SAVE** to save the changes of the selected node pool. When the department has only one node pool, click **SAVE & CONTINUE**.
+4. The steps for each scheduling mode apply to the selected node pool. If multiple node pools are configured, repeat them for each node pool.
 
-#### Proportional Node Pool: Projects
+#### Proportional Mode
 
 In a **Proportional** node pool, projects have no guaranteed quota and no rank. The share of a project depends only on its weight relative to the weights of the other projects.
 
@@ -277,8 +278,9 @@ In a **Proportional** node pool, projects have no guaranteed quota and no rank. 
    * Click the **Unlimited** field of the project
    * Enter the maximum number of GPUs
    * Click **APPLY**
+3. Click **SAVE** to save the changes of the selected node pool. When the department has only one node pool, click **SAVE & CONTINUE**.
 
-#### Ranked Node Pool: Projects
+#### Ranked Mode
 
 In a **Ranked** node pool, higher-ranked projects receive GPU resources first. Remaining capacity goes to lower-ranked ones, in rank order, and projects in the same rank share the GPUs by weight. Projects have no guaranteed quota.
 
@@ -297,8 +299,9 @@ In a **Ranked** node pool, higher-ranked projects receive GPU resources first. R
    * Click the **Unlimited** field of the project
    * Enter the maximum number of GPUs
    * Click **APPLY**
+4. Click **SAVE** to save the changes of the selected node pool. When the department has only one node pool, click **SAVE & CONTINUE**.
 
-#### Guaranteed Quota Node Pool: Projects
+#### Guaranteed Quota Mode
 
 In a **Guaranteed quota** node pool, each project has a guaranteed GPU quota. The project first receives its quota, up to the amount that its workloads request. Any unused quota is redistributed by rank and weight.
 
@@ -336,8 +339,9 @@ In a **Guaranteed quota** node pool, each project has a guaranteed GPU quota. Th
    The **Max GPU allocation** of a project cannot be below its **Guaranteed GPUs**. The form shows the error "Maximum allocation must be at least guaranteed GPUs."
 
    </Note>
+5. Click **SAVE** to save the changes of the selected node pool. When the department has only one node pool, click **SAVE & CONTINUE**.
 
-### Setting Scheduling Rules
+### Scheduling Rules
 
 Scheduling rules control how compute resources are used by workloads. The restrict either the resources (nodes) on which workloads can run or the duration of the run time. Scheduling rules are set for departments and apply to specific workload types. See [Scheduling rules](../../policies/scheduling-rules.md) for more details.
 
@@ -359,7 +363,7 @@ Setting scheduling rules in a department enforces the rules on all associated pr
 
 </Note>
 
-### Applying Access Rules
+### Access Rules
 
 1. Click **+ACCESS RULE**
 2. Select a subject - **User, SSO Group, Service account**, or **All authenticated users and service accounts**
@@ -386,8 +390,7 @@ When editing a department:
 
 * You can navigate directly to a specific form without completing the full department creation flow again.
 * Changes apply only to the selected form; previously configured settings in other forms remain unchanged.
-* You cannot set GPU and CPU quotas below the quotas currently consumed by **non-preemptible workloads**.
-* You cannot set CPU or GPU quotas that are less than the quota already assigned to its **subordinate projects**.
+* In the **Cluster & name** form, only the description and administrators can be changed. The cluster and name cannot be modified after the department is created.
 
 </Note>
 
