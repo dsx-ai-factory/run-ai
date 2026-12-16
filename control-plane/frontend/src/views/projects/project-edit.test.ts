@@ -143,6 +143,35 @@ describe("ProjectEdit", () => {
   };
 
   describe("quota refresh section preservation", () => {
+    it("applies a delayed terminal refresh after clean navigation to the real GPU quota step", async () => {
+      await mountComponent({ name: PROJECT_ROUTE_NAMES.PROJECT_EDIT, params: { id: PROJECT_ID } });
+      await navigateTo("quota-source");
+      let resolveRefresh!: (project: Project) => void;
+      vi.mocked(orgUnitService.getProject).mockReturnValueOnce(
+        new Promise((resolve) => {
+          resolveRefresh = resolve;
+        }),
+      );
+      wrapper.findComponent({ name: "ProjectEditFormV2" }).vm.$emit("refresh");
+      await navigateTo("gpu-quota");
+      expect(wrapper.findComponent({ name: "GpuQuotaStep" }).exists()).toBe(true);
+      const fresh = structuredClone(mockProject) as Project;
+      fresh.resources[0].gpu.deserved = 7;
+      fresh.quotaManagement = {
+        source: "kubernetes",
+        requestedSource: "kubernetes",
+        revision: 2,
+        canEditQuotas: false,
+        syncStatus: { phase: "synced" },
+      };
+      resolveRefresh(fresh);
+      await flushPromises();
+      expect(wrapper.findComponent({ name: "RunaiWizardLayout" }).props("activeStep")).toBe("gpu-quota");
+      const gpu = wrapper.findComponent({ name: "GpuQuotaStep" });
+      expect(gpu.props("orgUnit").resources[0].gpu.deserved).toBe(7);
+      expect(gpu.props("orgUnit").quotaManagement.revision).toBe(2);
+      expect(gpu.props("readOnly")).toBe(true);
+    });
     it.each([
       ["runai", "kubernetes", "synced"],
       ["kubernetes", "runai", "synced"],
@@ -292,6 +321,53 @@ describe("ProjectEdit", () => {
   });
 
   describe("quota source metadata", () => {
+    it.each([false, true])(
+      "normalizes only edited revision-zero pools with adjustable weights %s",
+      async (adjustable) => {
+        const managed = structuredClone(mockProject) as Project;
+        managed.quotaManagement = {
+          source: "runai",
+          requestedSource: "runai",
+          revision: 0,
+          canEditQuotas: true,
+          syncStatus: { phase: "synced" },
+        };
+        managed.resources[0].gpu = { deserved: 1, limit: 3, overQuotaWeight: 17 };
+        managed.resources[0].cpu = { deserved: 125, limit: 337, overQuotaWeight: 19 };
+        managed.resources[0].memory = { deserved: 0.125, units: "Mib", limit: 1.375, overQuotaWeight: 23 };
+        const unchanged = { ...structuredClone(managed.resources[0]), nodePool: { id: "untouched", name: "untouched" } };
+        managed.resources.push(unchanged);
+        vi.mocked(orgUnitService.getProject).mockResolvedValue(managed);
+        vi.mocked(clusterService.getNodepoolsMinimal).mockResolvedValue([
+          {
+            ...mockCpuEnabledNodePool,
+            id: managed.resources[0].nodePool?.id,
+            schedulingCapabilities: { ...mockCpuEnabledNodePool.schedulingCapabilities, adjustableWeights: adjustable },
+          },
+        ] as NodepoolMinimal[]);
+        await mountComponent({ name: PROJECT_ROUTE_NAMES.PROJECT_EDIT, params: { id: PROJECT_ID } });
+        const form = wrapper.findComponent({ name: "ProjectEditFormV2" });
+        const edited = structuredClone(managed);
+        edited.resources[0].gpu.deserved = 5;
+        form.vm.$emit("on-save", { project: edited, action: ESaveOrgUnitAction.Save });
+        await flushPromises();
+        const request = vi.mocked(orgUnitService.updateProject).mock.calls[0][1];
+        expect(request.quotaManagementRevision).toBe(0);
+        expect(request.resources?.[0].gpu).toMatchObject({
+          deserved: 5,
+          limit: 5,
+          overQuotaWeight: adjustable ? 17 : 5,
+        });
+        expect(request.resources?.[0].cpu).toMatchObject({ deserved: 125, limit: 125, overQuotaWeight: 125 });
+        expect(request.resources?.[0].memory).toMatchObject({
+          deserved: 0.125,
+          limit: 0.125,
+          overQuotaWeight: 0.125,
+          units: "Mib",
+        });
+        expect(request.resources?.[1]).toEqual(unchanged);
+      },
+    );
     it("does not overwrite a description edited while a poll-triggered object refresh is in flight", async () => {
       await mountComponent({ name: PROJECT_ROUTE_NAMES.PROJECT_EDIT, params: { id: PROJECT_ID } });
       const form = wrapper.findComponent({ name: "ProjectEditFormV2" });
@@ -483,38 +559,39 @@ describe("ProjectEdit", () => {
         "New description after confirmation",
       );
     });
-    it.each(["runai", "kubernetes"] as const)(
-      "preserves exact quotas and revision on a %s description save",
-      async (source) => {
-        const managed = structuredClone(mockProject) as Project;
-        managed.quotaManagement = {
-          source,
-          requestedSource: source,
-          revision: 42,
-          canEditQuotas: source === "runai",
-          syncStatus: { phase: "synced" },
-        };
-        managed.resources[0].cpu = { deserved: 125, limit: 337, overQuotaWeight: 19 };
-        managed.resources[0].memory = { deserved: 0.125, units: "Mib", limit: 1.375, overQuotaWeight: 23 };
-        managed.resources[0].gpu = { deserved: 1, limit: 3, overQuotaWeight: 17 };
-        vi.mocked(orgUnitService.getProject).mockResolvedValue(managed);
-        await mountComponent({ name: PROJECT_ROUTE_NAMES.PROJECT_EDIT, params: { id: PROJECT_ID } });
-        const form = wrapper.findComponent({ name: "ProjectEditFormV2" });
-        form.vm.$emit("on-save", {
-          project: { ...form.props("project"), description: "Changed description" },
-          action: ESaveOrgUnitAction.Save,
-        });
-        await flushPromises();
-        expect(orgUnitService.updateProject).toHaveBeenCalledWith(
-          PROJECT_ID,
-          expect.objectContaining({
-            description: "Changed description",
-            resources: managed.resources,
-            quotaManagementRevision: 42,
-          }),
-        );
-      },
-    );
+    it.each([
+      ["runai", 0],
+      ["runai", 42],
+      ["kubernetes", 42],
+    ] as const)("preserves exact quotas on a %s revision %s description save", async (source, revision) => {
+      const managed = structuredClone(mockProject) as Project;
+      managed.quotaManagement = {
+        source,
+        requestedSource: source,
+        revision,
+        canEditQuotas: source === "runai",
+        syncStatus: { phase: "synced" },
+      };
+      managed.resources[0].cpu = { deserved: 125, limit: 337, overQuotaWeight: 19 };
+      managed.resources[0].memory = { deserved: 0.125, units: "Mib", limit: 1.375, overQuotaWeight: 23 };
+      managed.resources[0].gpu = { deserved: 1, limit: 3, overQuotaWeight: 17 };
+      vi.mocked(orgUnitService.getProject).mockResolvedValue(managed);
+      await mountComponent({ name: PROJECT_ROUTE_NAMES.PROJECT_EDIT, params: { id: PROJECT_ID } });
+      const form = wrapper.findComponent({ name: "ProjectEditFormV2" });
+      form.vm.$emit("on-save", {
+        project: { ...form.props("project"), description: "Changed description" },
+        action: ESaveOrgUnitAction.Save,
+      });
+      await flushPromises();
+      expect(orgUnitService.updateProject).toHaveBeenCalledWith(
+        PROJECT_ID,
+        expect.objectContaining({
+          description: "Changed description",
+          resources: managed.resources,
+          quotaManagementRevision: revision,
+        }),
+      );
+    });
   });
 
   // ==========================================================================

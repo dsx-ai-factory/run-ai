@@ -440,7 +440,14 @@ const handleScopeUpdate = (scope: { clusterId: string; departmentId?: string }) 
 
 const savePeerOrgUnitQuotaBatch = async (peerChanges: Array<IPeerOrgUnitQuotaChange>): Promise<void> => {
   // If batch patch fails, the error propagates up and prevents the main project update.
-  const batchRequest = orgUnitUtil.buildNodePoolBatchPatchRequest(peerChanges, isOverQuotaPriorityEnabled.value);
+  const batchRequest = {
+    patchRequests: peerChanges.flatMap((change) => {
+      const adjustableWeights =
+        props.nodePoolsMinimal?.find((pool) => pool.id === change.nodePoolId)?.schedulingCapabilities
+          ?.adjustableWeights ?? isOverQuotaPriorityEnabled.value;
+      return orgUnitUtil.buildNodePoolBatchPatchRequest([change], adjustableWeights).patchRequests;
+    }),
+  };
 
   await orgUnitService.batchPatchProjectNodePoolResources(batchRequest);
 };

@@ -512,7 +512,14 @@ const handleSaveCpuQuota = async (payload: {
 
 const savePeerOrgUnitQuotaBatch = async (peerChanges: Array<IPeerOrgUnitQuotaChange>): Promise<void> => {
   // If batch patch fails, the error propagates up and prevents the main department update.
-  const batchRequest = orgUnitUtil.buildNodePoolBatchPatchRequest(peerChanges, settingStore.isOverQuotaPriorityEnabled);
+  const batchRequest = {
+    patchRequests: peerChanges.flatMap((change) => {
+      const adjustableWeights =
+        props.nodePoolsMinimal?.find((pool) => pool.id === change.nodePoolId)?.schedulingCapabilities
+          ?.adjustableWeights ?? settingStore.isOverQuotaPriorityEnabled;
+      return orgUnitUtil.buildNodePoolBatchPatchRequest([change], adjustableWeights).patchRequests;
+    }),
+  };
   await orgUnitService.batchPatchDepartmentNodePoolResources(batchRequest);
 };
 

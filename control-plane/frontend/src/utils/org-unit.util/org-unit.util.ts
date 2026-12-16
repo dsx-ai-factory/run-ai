@@ -698,7 +698,7 @@ function buildNodePoolBatchPatchRequest(
     originalLimit: number | null;
     originalOverQuotaWeight: number | null;
   }>,
-  isOverQuotaPriorityEnabled: boolean,
+  adjustableWeights: boolean,
 ): BatchPatchNodePoolResourcesRequest {
   const patchRequests: NodePoolResourcesPatchRequest[] = peerChanges.map((change) => {
     if (quotasLocked(change))
@@ -706,10 +706,7 @@ function buildNodePoolBatchPatchRequest(
     const isUnlimited =
       change.originalLimit === null || change.originalLimit === -1 || change.originalLimit === undefined;
 
-    const overQuotaWeight =
-      isOverQuotaPriorityEnabled || change.quotaManagementRevision !== undefined
-        ? change.originalOverQuotaWeight
-        : undefined;
+    const overQuotaWeight = adjustableWeights ? change.originalOverQuotaWeight : undefined;
 
     const resources: ResourcesPerNodePoolNullable = {
       gpu: {

@@ -25,7 +25,7 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted, watch, nextTick } from "vue";
-import { getQuotaManagement, quotasLocked } from "@/models/quota-management.model";
+import { quotasLocked } from "@/models/quota-management.model";
 import { useRoute, useRouter } from "vue-router";
 import { useQuasar } from "quasar";
 import { PROJECT_ROUTE_NAMES } from "@/router/project.routes/project.routes.names";
@@ -320,23 +320,20 @@ const adjustUnlimitedCpuByDepartment = (resources: Resources[]): Resources[] => 
 const prepareProjectForSave = (projectData: Project | ProjectCreationRequest): Project | ProjectCreationRequest => {
   const prepared = deepCopy(projectData) as Project | ProjectCreationRequest;
 
-  // Transform resources
-  if (
-    prepared.resources?.length &&
-    !getQuotaManagement(projectData) &&
-    (isNewProject.value || JSON.stringify(prepared.resources) !== JSON.stringify(project.value?.resources))
-  ) {
-    // Default null (unlimited) CPU/memory to 0 when department has a finite quota
-    prepared.resources = adjustUnlimitedCpuByDepartment(prepared.resources as Resources[]);
-    // Align CPU/Memory limits with GPU over-quota state and reset over-quota weights to deserved
-    prepared.resources = orgUnitUtil.alignCpuAndMemoryLimitsByGpu(prepared.resources as Resources[]);
-    // Ensure limits are not less than deserved to prevent API validation errors
-    prepared.resources = orgUnitUtil.ensureLimitsNotBelowDeserved(prepared.resources as Resources[]);
-    if (!settingStore.isOverQuotaPriorityEnabled) {
-      // Reset over-quota weights to deserved if priority feature is disabled
-      prepared.resources = orgUnitUtil.updateOverQuotaWeightToDeserved(prepared.resources as Resources[]);
-    }
-  }
+  prepared.resources = prepared.resources?.map((resource) => {
+    const original = project.value?.resources?.find((pool) => pool.nodePool?.id === resource.nodePool?.id);
+    // Description-only saves and untouched pools must preserve the observed quota values exactly.
+    if (!isNewProject.value && JSON.stringify(resource) === JSON.stringify(original)) return resource;
+    let resources = adjustUnlimitedCpuByDepartment([resource] as Resources[]);
+    resources = orgUnitUtil.alignCpuAndMemoryLimitsByGpu(resources);
+    resources = orgUnitUtil.ensureLimitsNotBelowDeserved(resources);
+    const adjustable =
+      nodePoolsMinimal.value.find((pool) => pool.id === resource.nodePool?.id)?.schedulingCapabilities
+        ?.adjustableWeights ?? settingStore.isOverQuotaPriorityEnabled;
+    const normalized = orgUnitUtil.updateOverQuotaWeightToDeserved(deepCopy(resources))[0];
+    if (adjustable) normalized.gpu.overQuotaWeight = resources[0].gpu.overQuotaWeight;
+    return normalized;
+  });
 
   // Update scheduling rules
   if (department.value?.schedulingRules && prepared.schedulingRules) {

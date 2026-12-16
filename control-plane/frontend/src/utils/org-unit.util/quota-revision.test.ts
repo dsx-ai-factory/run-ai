@@ -50,6 +50,24 @@ describe("quota write revision fences", () => {
       resources: { gpu: { deserved: 2, overQuotaWeight: 7, limit: null } },
     });
   });
+  it.each([false, true])("uses adjustable weights %s independently of revision zero", (adjustable) => {
+    const request = orgUnitUtil.buildNodePoolBatchPatchRequest(
+      [
+        {
+          orgUnitId: "peer",
+          nodePoolId: "pool",
+          nodePoolName: "default",
+          gpuQuota: 5,
+          originalLimit: 3,
+          originalOverQuotaWeight: 7,
+          quotaManagementRevision: 0,
+        },
+      ],
+      adjustable,
+    );
+    expect(request.patchRequests[0].quotaManagementRevision).toBe(0);
+    expect(request.patchRequests[0].resources?.gpu?.overQuotaWeight).toBe(adjustable ? 7 : undefined);
+  });
   it("carries the observed peer revision in combined rank and weight patches", () => {
     const request = orgUnitUtil.buildNodePoolOrgUnitChangesBatchPatchRequest([
       { orgUnitId: "peer", nodePoolId: "pool", newWeight: 9, newRank: "a", quotaManagementRevision: 12 },

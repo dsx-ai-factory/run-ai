@@ -7,6 +7,8 @@ import { mount, flushPromises, type VueWrapper } from "@vue/test-utils";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { createTestingPinia } from "@pinia/testing";
 import { usePermissionStore } from "@/stores/permissions.store";
+import { useSettingStore } from "@/stores/setting.store";
+import { orgUnitService } from "@/services/control-plane/org-unit.service/org-unit.service";
 import { Quasar } from "quasar";
 import { nextTick } from "vue";
 import type { ComponentPublicInstance } from "vue";
@@ -300,6 +302,72 @@ describe("DepartmentEditFormV2", () => {
         disabled: false,
       });
     });
+  });
+
+  describe("peer GPU quota batches", () => {
+    it.each([false, true])(
+      "batches revision-zero peers by pool capability with tenant weights %s",
+      async (tenantEnabled) => {
+        const pools = [false, true, undefined].map((adjustableWeights, index) => ({
+          ...mockFullCapabilitiesNodePools[0],
+          id: `pool-${index + 1}`,
+          schedulingCapabilities:
+            adjustableWeights === undefined
+              ? undefined
+              : {
+                  adjustableWeights,
+                  ranks: true,
+                  quota: true,
+                  cpuQuota: true,
+                  limits: false,
+                },
+        }));
+        setMockRouteStepName(ETestStepNames.GpuQuota);
+        const wrapper = createWrapper({
+          props: { isNewDepartment: false },
+          nodePoolsMinimal: pools,
+          hasPermission: true,
+          stubs: { GpuQuotaStep: true },
+        });
+        useSettingStore(wrapper.vm.$pinia).$patch({ projectManualOverQuota: { value: tenantEnabled } });
+        const batch = vi.spyOn(orgUnitService, "batchPatchDepartmentNodePoolResources").mockResolvedValue({
+          id: "batch",
+          totalRequested: 3,
+          totalSuccessful: 3,
+          totalFailed: 0,
+        });
+        try {
+          await flushPromises();
+          wrapper.findComponent({ name: "GpuQuotaStep" }).vm.$emit("save-gpu-quota", {
+            nodePoolName: "default",
+            gpuQuota: 2,
+            peerDepartmentChanges: pools.map((pool) => ({
+              orgUnitId: "peer",
+              nodePoolId: pool.id,
+              nodePoolName: pool.name,
+              gpuQuota: 2,
+              originalLimit: 1,
+              originalOverQuotaWeight: 1,
+              quotaManagementRevision: 0,
+            })),
+          });
+          await flushPromises();
+          expect(batch).toHaveBeenCalledOnce();
+          const patches = batch.mock.calls[0][0].patchRequests;
+          expect(patches).toHaveLength(3);
+          expect(patches.map((patch) => patch.quotaManagementRevision)).toEqual([0, 0, 0]);
+          expect(patches.map((patch) => patch.resources?.gpu?.overQuotaWeight)).toEqual([
+            undefined,
+            1,
+            tenantEnabled ? 1 : undefined,
+          ]);
+          expect(patches[0].resources?.gpu?.deserved).toBe(2);
+        } finally {
+          batch.mockRestore();
+          wrapper.unmount();
+        }
+      },
+    );
   });
 
   describe("CPU Quota Step Visibility", () => {
