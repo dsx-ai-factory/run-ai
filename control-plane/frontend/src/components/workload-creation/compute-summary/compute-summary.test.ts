@@ -135,14 +135,38 @@ describe("ComputeSummary", () => {
     expect(wrapper.find("[aid=quota-warning]").exists()).toBe(false);
   });
 
-  it("identifies an incompatible pool separately from quota exhaustion", () => {
-    const wrapper = render(estimate({ ...single, gpuType: "H100" }));
-    expect(wrapper.get("[aid=node-pool-warning]").text()).toContain("gpu-east");
-    expect(wrapper.find("[aid=quota-warning]").exists()).toBe(false);
+  it("shows the request without a pool warning when no selected pool or only some pools can run it", async () => {
+    const other = { ...pool, name: "gpu-west", gpuTypes: [{ type: "H100", totalDevices: 4 }] };
+    const spec = { ...single, gpuType: "H100" };
+    const wrapper = render(estimate(spec));
+    expect(wrapper.get("[aid=compute-summary-total]").text()).toBe("1");
+    expect(wrapper.get("[aid=project-quota]").text()).toContain("GPU quota estimate unavailable");
+    expect(wrapper.find("[role=status]").exists()).toBe(false);
     expect(wrapper.find("[aid=quota-breakdown]").exists()).toBe(false);
+
+    await wrapper.setProps({ estimate: estimate(spec, [pool, other]) });
+    expect(wrapper.get("[aid=project-quota]").text()).toContain("2 / 4");
+    expect(wrapper.find("[role=status]").exists()).toBe(false);
   });
 
-  it("treats a pool that can host either distributed role as eligible and identifies an unsupported role", async () => {
+  it("keeps PyTorch worker and master totals without a warning for incompatible ranked and weighted pools", () => {
+    const nodePools = ["qa3988-rank", "qa3988-weight"];
+    const worker = { ...single, nodePools, distributedFramework: DistributedFramework.PyTorch, numWorkers: 2 };
+    const input = computeSummaryInput(worker, { ...single, nodePools });
+    const wrapper = render(
+      estimateCompute(input, [
+        { name: nodePools[0], mode: ESchedulingMode.Ranked, gpuTypes: [] },
+        { name: nodePools[1], mode: ESchedulingMode.Proportional, gpuTypes: [] },
+      ]),
+    );
+    expect(wrapper.get("[aid=compute-summary-total]").text()).toBe("3");
+    expect(wrapper.text()).toContain("2 workers × 1 GPU + master × 1 GPU");
+    expect(wrapper.get("[aid=project-quota]").text()).toContain("GPU quota estimate unavailable");
+    expect(wrapper.find("[role=status]").exists()).toBe(false);
+    expect(wrapper.text()).not.toContain("qa3988-");
+  });
+
+  it("counts each distributed inference role's eligible pools without warning about an unmatched role", async () => {
     const spec = {
       leader: { ...single, gpuType: "A100" },
       worker: { ...single, gpuType: "H100" },
@@ -152,14 +176,11 @@ describe("ComputeSummary", () => {
     const other = { ...pool, name: "gpu-west", gpuTypes: [{ type: "H100", totalDevices: 4 }] };
     const wrapper = render(estimate(spec, [pool, other]));
     expect(wrapper.get("[aid=project-quota]").text()).toContain("4 / 8");
-    expect(wrapper.find("[aid=node-pool-warning]").exists()).toBe(false);
-    await wrapper.setProps({ estimate: estimate(spec, [pool]) });
-    expect(wrapper.get("[aid=node-pool-warning]").text()).toContain("worker");
-    await wrapper.setProps({ estimate: estimate(spec, [other]) });
-    expect(wrapper.get("[aid=node-pool-warning]").text()).toContain("leader");
-    await wrapper.setProps({ estimate: estimate(spec, [other, pool, { ...pool, name: "cpu-only", gpuTypes: [] }]) });
-    expect(wrapper.get("[aid=node-pool-warning]").text()).toContain("cpu-only");
-    expect(wrapper.get("[aid=node-pool-warning]").text()).not.toContain("gpu-west");
+    for (const eligible of [pool, other]) {
+      await wrapper.setProps({ estimate: estimate(spec, [eligible]) });
+      expect(wrapper.get("[aid=project-quota]").text()).toContain("3 / 4");
+      expect(wrapper.find("[role=status]").exists()).toBe(false);
+    }
   });
 
   it("labels a fixed multi-replica request per replica and projects the combined usage", () => {

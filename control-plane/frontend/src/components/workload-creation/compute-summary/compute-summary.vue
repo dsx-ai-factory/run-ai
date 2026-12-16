@@ -63,11 +63,8 @@
         </div>
       </template>
       <div v-else>GPU quota estimate unavailable</div>
-      <div v-if="warning || poolWarning" class="warnings" role="status">
-        <notification-alert-bar v-if="poolWarning" aid="node-pool-warning" :variant="ENotificationBarVariant.Warning">
-          {{ poolWarning }} Select another pool or adjust the request.
-        </notification-alert-bar>
-        <notification-alert-bar v-if="warning" aid="quota-warning" :variant="ENotificationBarVariant.Warning">
+      <div v-if="warning" class="quota-warning" role="status">
+        <notification-alert-bar aid="quota-warning" :variant="ENotificationBarVariant.Warning">
           {{ warning }}
         </notification-alert-bar>
       </div>
@@ -126,13 +123,6 @@ const projected = computed(() => {
 });
 const precision = computed(() => quotaPrecision(projected.value, quota.value?.guaranteed));
 const warning = computed(() => quotaWarning(props.estimate, props.allowPreemptible));
-const poolWarning = computed(() => {
-  const { unmatchedRoles, incompatible } = props.estimate;
-  if (unmatchedRoles.length) return `No selected node pool can meet the ${unmatchedRoles.join(" or ")} GPU request.`;
-  if (!incompatible.length) return undefined;
-  const label = incompatible.length === 1 ? "node pool" : "node pools";
-  return `The GPU request cannot be met in ${label} ${incompatible.join(", ")}.`;
-});
 const gpuLimit = computed(() => props.estimate.groups.some((group) => group.higherGpuLimit));
 const cpuLimit = computed(() => props.estimate.groups.some((group) => group.higherCpuLimit));
 const gpuGuideLabel = computed(() => {
@@ -250,9 +240,7 @@ h3 {
 .memory-warning {
   padding: 0 var(--space-m) var(--space-m);
 }
-.warnings {
+.quota-warning {
   margin-top: var(--space-m);
-  display: grid;
-  gap: var(--space-s);
 }
 </style>

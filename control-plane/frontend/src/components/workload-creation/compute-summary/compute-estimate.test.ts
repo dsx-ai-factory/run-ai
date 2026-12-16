@@ -99,13 +99,13 @@ describe("compute estimate", () => {
     { gpuType: "A100", compute: { ...memory, gpuMemoryRequest: "81G" } },
     { gpuType: "A100", compute: { gpuDevicesRequest: 5 } },
     { gpuType: "H100", compute: { gpuDevicesRequest: 2 } },
-  ])("identifies incompatible models, memory and per-node counts for %j", (spec) => {
+  ])("excludes pools that cannot meet the model, memory or per-node count for %j", (spec) => {
     const result = estimateCompute(computeSummaryInput(spec), [mixed, { ...mixed, name: "cpu", gpuTypes: [] }]);
-    expect(result.incompatible).toEqual(["mixed", "cpu"]);
+    expect(result.groups[0].eligible).toEqual([]);
     expect(result.quota).toBeUndefined();
   });
 
-  it("keeps a zero replica minimum and marks unknown memory costs unavailable without inventing a fit warning", () => {
+  it("keeps a zero replica minimum and marks unknown memory costs unavailable", () => {
     const input = computeSummaryInput({ compute: memory, autoscaling: { minReplicas: 0, maxReplicas: 3 } });
     const result = estimateCompute(input, [
       mixed,
@@ -115,7 +115,7 @@ describe("compute estimate", () => {
     expect(result.min).toEqual({ low: 0, high: 0 });
     expect(result.max).toBeUndefined();
     expect(result.quota).toBeUndefined();
-    expect(result.incompatible).toEqual([]);
+    expect(result.groups[0].eligible).toEqual(["mixed", "unreported", "unknown"]);
   });
 
   it("keeps known guarantees when only a ranked allocation is unavailable", () => {
@@ -176,11 +176,10 @@ describe("compute estimate", () => {
     );
     const result = estimateCompute(input, [mixed, { ...mixed, name: "launcher", gpuTypes: [] }]);
     expect(result.requested).toEqual({ low: 2, high: 2 });
-    expect(result.incompatible).toEqual([]);
     expect(result.quota?.guaranteed).toBe(3);
   });
 
-  it("counts every distributed inference replica's leader and workers and de-duplicates incompatible pools", () => {
+  it("counts every distributed inference replica's leader and workers without double-counting quota", () => {
     const input = computeSummaryInput({
       replicas: 3,
       workers: 2,
@@ -188,7 +187,7 @@ describe("compute estimate", () => {
       worker: { compute: memory, gpuType: "A100" },
     });
     const result = estimateCompute(input, [mixed, { ...mixed, name: "cpu", gpuTypes: [] }]);
-    expect(result.incompatible).toEqual(["cpu"]);
+    expect(result.groups.map((group) => group.eligible)).toEqual([["mixed"], ["mixed"]]);
     expect(result.requested).toEqual({ low: 6, high: 9 });
     expect(result.scaling).toBeUndefined();
     expect(result.quota?.guaranteed).toBe(3);

@@ -47,7 +47,6 @@ function gpuLimit(pools: ISubmissionQuotaPool[]) {
 
 function matchPools({ devices, gpuType, memory, nodePools }: IComputeSummaryGroup, pools: ISubmissionQuotaPool[]) {
   const selected = new Set(nodePools);
-  const incompatible: string[] = [];
   const matchingPools: ISubmissionQuotaPool[] = [];
   let smallest = Infinity;
   let largest = 0;
@@ -76,17 +75,16 @@ function matchPools({ devices, gpuType, memory, nodePools }: IComputeSummaryGrou
       largest = Math.max(largest, bytes);
     }
     if (matches || !devices) matchingPools.push(pool);
-    else incompatible.push(pool.name);
   }
 
   // Missing capacity is unknown, never a zero-cost request.
   const capacity = !unknownCapacity && largest ? { low: smallest, high: largest } : undefined;
-  return { matchingPools, incompatible, capacity };
+  return { matchingPools, capacity };
 }
 
 function estimateGroup(group: IComputeSummaryGroup, pools: ISubmissionQuotaPool[]) {
   const { devices, gpuType, memory } = group;
-  const { matchingPools, incompatible, capacity } = matchPools(group, pools);
+  const { matchingPools, capacity } = matchPools(group, pools);
   // An absolute request can consume different fractions on different cards.
   let fraction: IGpuRange | undefined;
   let bytes: IGpuRange | undefined;
@@ -100,7 +98,7 @@ function estimateGroup(group: IComputeSummaryGroup, pools: ISubmissionQuotaPool[
   }
   const eligible = matchingPools.map((pool) => pool.name);
   const limit = group.role && eligible.length ? gpuLimit(matchingPools) : undefined;
-  return { ...group, fraction, bytes, perPod: multiply(fraction, devices), eligible, incompatible, limit };
+  return { ...group, fraction, bytes, perPod: multiply(fraction, devices), eligible, limit };
 }
 
 export type TGroupEstimate = ReturnType<typeof estimateGroup>;
@@ -145,21 +143,13 @@ function projectQuota(pools: ISubmissionQuotaPool[]): IQuotaEstimate | undefined
 export function estimateCompute(input: IComputeSummaryInput, pools: ISubmissionQuotaPool[]) {
   const groups = input.groups.map((group) => estimateGroup(group, pools));
   const gpuGroups = groups.filter((group) => group.devices > 0);
-  // A leader and its workers can run on different models. Each pool only needs
-  // to serve one role, but each role needs at least one eligible pool.
+  // A pool may serve multiple roles. Count its quota only once.
   const eligibleNames = new Set(gpuGroups.flatMap((group) => group.eligible));
-  const rejectedNames = new Set(gpuGroups.flatMap((group) => group.incompatible));
   const eligible = gpuGroups.length ? pools.filter((pool) => eligibleNames.has(pool.name)) : pools;
-  const incompatible = [...rejectedNames].filter((name) => !eligibleNames.has(name));
-  const unmatchedRoles = gpuGroups.flatMap((group) =>
-    group.role && group.incompatible.length && !group.eligible.length ? [group.role] : [],
-  );
   const first = groups[0];
   const replicas = first.unit === "replica" && !first.role && (first.min !== first.max || first.max > 1);
   return {
     groups,
-    incompatible,
-    unmatchedRoles: eligible.length ? unmatchedRoles : [],
     preemptibility: input.preemptibility,
     quota: projectQuota(eligible),
     requested: total(groups, (group) => group.count),

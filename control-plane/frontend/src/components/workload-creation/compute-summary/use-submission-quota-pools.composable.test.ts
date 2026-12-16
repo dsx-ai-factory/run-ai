@@ -532,7 +532,7 @@ describe("quota changes while a submission is open", () => {
     expect(clusterService.getNodepoolsMinimal).toHaveBeenCalledTimes(1);
   });
 
-  it("flags a selected pool only after a successful refresh confirms its removal", async () => {
+  it("excludes a selected pool only after a successful refresh confirms its removal", async () => {
     const removed = {
       ...project,
       resources: project.resources.filter(({ nodePool }) => nodePool?.id !== "id-guaranteed"),
@@ -555,20 +555,19 @@ describe("quota changes while a submission is open", () => {
 
     await vi.advanceTimersByTimeAsync(30_000);
     expect(form.error.value).toBe(true);
-    expect(estimate().incompatible).toEqual([]);
+    expect(estimate().groups[0].eligible).toEqual(["guaranteed"]);
     expect(estimate().quota).toBeUndefined();
 
     await vi.advanceTimersByTimeAsync(30_000);
     expect(form.error.value).toBe(false);
     expect(form.worker.gpuTypes.value).toEqual([]);
-    expect(estimate().incompatible).toEqual(["guaranteed"]);
     expect(estimate().groups[0].eligible).toEqual([]);
     expect(estimate().quota).toBeUndefined();
     expect(form.names.value).toEqual(["guaranteed"]);
 
     await vi.advanceTimersByTimeAsync(30_000);
     expect(form.worker.gpuTypes.value).toEqual(["A100"]);
-    expect(estimate().incompatible).toEqual([]);
+    expect(estimate().groups[0].eligible).toEqual(["guaranteed"]);
     expect(estimate().quota?.guaranteed).toBe(1.5);
     expect(clusterService.getNodepoolsMinimal).toHaveBeenCalledTimes(1);
   });
