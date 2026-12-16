@@ -2743,6 +2743,30 @@ var _ = Describe("Workloads types API tests", Ordered, func() {
 			Expect(response.Body).To(ContainSubstring("category Id must be a valid uuid"))
 		})
 
+		It("Update with empty body should return 400", func() {
+			workloadTypeConfig := findWorkloadTypeByName(ctx, workloadPropertiesService, "Job", true)
+			Expect(workloadTypeConfig).ToNot(BeNil())
+
+			response, err := workloadPropertiesService.UpdateWorkloadType(ctx, workloadTypeConfig.Id, api.WorkloadTypeUpdateFields{})
+			Expect(err).To(BeNil())
+			Expect(response.Code).To(Equal(http.StatusBadRequest))
+			Expect(response.Body).To(ContainSubstring("at least one of categoryId, priorityId or preemptibility must be provided"))
+		})
+
+		It("Update with only kartas should return 400", func() {
+			workloadTypeConfig := findWorkloadTypeByName(ctx, workloadPropertiesService, "Job", true)
+			Expect(workloadTypeConfig).ToNot(BeNil())
+
+			updateFields := api.WorkloadTypeUpdateFields{
+				Kartas: ptr.To(buildRDsForGvk("batch", "v1", "Job")),
+			}
+
+			response, err := workloadPropertiesService.UpdateWorkloadType(ctx, workloadTypeConfig.Id, updateFields)
+			Expect(err).To(BeNil())
+			Expect(response.Code).To(Equal(http.StatusBadRequest))
+			Expect(response.Body).To(ContainSubstring("at least one of categoryId, priorityId or preemptibility must be provided"))
+		})
+
 		It("should fail to update native workload type with resource interfaces", func() {
 			train := findWorkloadTypeByName(ctx, workloadPropertiesService, "TrainingWorkload", false)
 			Expect(train).ToNot(BeNil())
