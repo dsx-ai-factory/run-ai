@@ -52,7 +52,7 @@
         "await-spawn": "^4.0.2",
         "axios": "^1.8.4",
         "chai": "^4.3.6",
-        "cross-spawn": "^7.0.3",
+        "cross-spawn": "^7.1.0",
         "crypto": "^1.0.1",
         "crypto-js": "^4.1.1",
         "dotenv": "^16.0.1",
